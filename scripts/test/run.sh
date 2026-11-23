@@ -1076,6 +1076,7 @@ CASES=(
   case_isolation_is_read_with_the_machines_git_config_shut_out
   case_an_ac_bullet_reader_does_not_fail_when_the_body_runs_on_after_the_bullet
   case_every_core_case_is_defined_where_the_shipped_add_ons_are
+  case_unstamp_accepts_only_what_the_old_manifest_row_proves
   case_isolation
 )
 
