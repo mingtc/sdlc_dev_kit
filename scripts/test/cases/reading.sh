@@ -188,10 +188,25 @@ _rd_skills() {
   done
 }
 
-# _rd_reach <root> <leg> <dir> — derive the leg's sets into <dir>: roots, forced, cands, pool (every text read).
+# _rd_note_forced <root> <file> <bare> <dir> [<also>] — stdin is a text that forces reads: the .md paths it names join
+# <dir>/forced (and <also>), each with the whole text, folded to one line, in <dir>/forcetext.
+_rd_note_forced() {
+  local p folded
+  cat > "$4/force.txt"
+  folded="$(tr '\n' ' ' < "$4/force.txt" | tr -s ' ')"
+  _rd_paths "$1" "$2" "$3" < "$4/force.txt" > "$4/force.paths"
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    printf '%s\n' "$p" >> "$4/forced"
+    [ -z "${5:-}" ] || printf '%s\n' "$p" >> "$5"
+    printf '%s%s%s\n' "$p" "$_RD_SEP" "$folded" >> "$4/forcetext"
+  done < "$4/force.paths"
+}
+
+# _rd_reach <root> <leg> <dir> — derive the leg's sets into <dir>: roots, forced (and forcetext), cands, pool (every text read).
 _rd_reach() {
-  local root="$1" leg="$2" d="$3" kind f a b c line p todo
-  : > "$d/roots"; : > "$d/forced"; : > "$d/cands"; : > "$d/pool"; : > "$d/closure"; : > "$d/unresolved"
+  local root="$1" leg="$2" d="$3" kind f a b p
+  : > "$d/roots"; : > "$d/forced"; : > "$d/forcetext"; : > "$d/cands"; : > "$d/pool"; : > "$d/closure"; : > "$d/unresolved"
   while IFS="$_RD_SEP" read -r kind f a b; do
     [ -n "$kind" ] || continue
     case "$kind" in
@@ -202,11 +217,11 @@ _rd_reach() {
           _rd_skills "$root" < "$d/text" >> "$d/cands"
         else printf 'root %s %s\n' "$f" "$a" >> "$d/unresolved"; fi ;;
       range)
-        if [ -f "$root/$f" ]; then _rd_range "$root" "$f" "$a" "$b" | _rd_paths "$root" "$f" 0 >> "$d/forced"
+        if [ -f "$root/$f" ]; then _rd_range "$root" "$f" "$a" "$b" | _rd_note_forced "$root" "$f" 0 "$d"
         else printf 'root %s\n' "$f" >> "$d/unresolved"; fi ;;
       line)
         if _rd_text "$root" "$f" "$a" > "$d/text" 2>/dev/null; then
-          RD_L="$b" awk '$0 ~ ENVIRON["RD_L"]' "$d/text" | _rd_paths "$root" "$f" 1 >> "$d/forced"
+          RD_L="$b" awk '$0 ~ ENVIRON["RD_L"]' "$d/text" | _rd_note_forced "$root" "$f" 1 "$d"
         else printf 'root %s %s\n' "$f" "$a" >> "$d/unresolved"; fi ;;
     esac
   done <<RD_ROOTS_EOF
@@ -221,9 +236,8 @@ RD_ROOTS_EOF
       printf '%s\n' "$p" >> "$d/closure"
       cat "$root/$p" >> "$d/pool"
       [ "$p" = "process/MANUAL.md" ] || _rd_skills "$root" < "$root/$p" >> "$d/cands"
-      _rd_range "$root" "$p" '^## Read order' '^## ' | _rd_paths "$root" "$p" 0 >> "$d/next"
+      _rd_range "$root" "$p" '^## Read order' '^## ' | _rd_note_forced "$root" "$p" 0 "$d" "$d/next"
     done < "$d/todo"
-    cat "$d/next" >> "$d/forced"
     awk '!seen[$0]++' "$d/next" > "$d/todo"
   done
   awk '!seen[$0]++' "$d/forced" > "$d/f.u"; mv "$d/f.u" "$d/forced"
@@ -241,14 +255,36 @@ _rd_in_pool() {
     END { exit !found }' "$1"
 }
 
-# _rd_check <root> — K1 to K5 findings, one `K<n> <leg>: <what>` line each, then one `SUM <leg> <bytes> <bar>` line per leg.
+# _rd_in_force <forcetext> <path> <quote> — the quote is in a text that forces <path>.
+_rd_in_force() {
+  RD_P="$2" RD_Q="$3" awk -F"$_RD_SEP" '
+    BEGIN { q = ENVIRON["RD_Q"]; gsub(/[ \t\n]+/, " ", q) }
+    $1 == ENVIRON["RD_P"] && index($2, q) { found = 1 }
+    END { exit !found }' "$1"
+}
+
+# _rd_force_ok <rows> <leg> <path> <forcetext> — a forced path is covered when the leg holds a `read` row for the whole
+# file, or an `on-demand` one for the whole file whose quote is in the text that forces it: the text itself says it is not read.
+_rd_force_ok() {
+  local cls q
+  while IFS="$_RD_SEP" read -r cls q; do
+    [ "$cls" = read ] && return 0
+    [ "$cls" = on-demand ] && [ -n "$q" ] && _rd_in_force "$4" "$3" "$q" && return 0
+  done <<RD_FORCE_EOF
+$(awk -F"$_RD_SEP" -v l="$2" -v f="$3" '$1 == l && $3 == f && $4 == "" { print $5 FS $7 }' "$1")
+RD_FORCE_EOF
+  return 1
+}
+
+# _rd_check <root> — findings, one `K<n> <leg>: <what>` line each; then per leg `SUM <leg> <bytes> <bar>`, and a
+# `RAISE <leg> <bar_base> <bar_bytes> <percent of base> <why>` line for each bar above its base.
 _rd_check() {
-  local root="$1" tsv="${RD_TSV:-$1/process/READING.tsv}" tmp leg d rows n bytes bar sum p own
-  local rleg role file section class trigger quote cbar barf
+  local root="$1" tsv="${RD_TSV:-$1/process/READING.tsv}" tmp leg d rows n bytes bar sum p own top
+  local rleg role file section class trigger quote cbar cbase why barf base
   [ -f "$tsv" ] || { echo "K4 -: $tsv is absent, so no leg has a reading set"; return 0; }
   tmp="$(mktemp -d)" || return 1
   rows="$tmp/rows"
-  awk -F'\t' '/^#/ || /^[ \t]*$/ { next } NF != 8 { printf "K4 -: a row of the table has %d fields, not 8: %s\n", NF, $3 > "/dev/stderr" } { print }' "$tsv" 2>"$tmp/shape" | tr '\t' '\037' > "$rows"
+  awk -F'\t' '/^#/ || /^[ \t]*$/ { next } NF != 10 { printf "K4 -: a row of the table has %d fields, not 10: %s\n", NF, $3 > "/dev/stderr" } { print }' "$tsv" 2>"$tmp/shape" | tr '\t' '\037' > "$rows"
   cat "$tmp/shape"
   for leg in $_RD_LEGS; do
     d="$tmp/$leg"; mkdir -p "$d"
@@ -258,14 +294,15 @@ _rd_check() {
     while IFS= read -r p; do echo "K4 $leg: the anchor $p does not resolve in this tree"; done < "$d/unresolved"
     while IFS= read -r p; do
       [ -n "$p" ] || continue
-      _rd_has_row "$rows" "$leg" "$p" || echo "K1 $leg: $p is named by a read line and has no row"
+      _rd_has_row "$rows" "$leg" "$p" \
+        || echo "K1 $leg: $p is named by a read line and has no row. Next: add the row to process/READING.tsv, or reword the text that names it."
     done < "$d/forced"
     while IFS= read -r p; do
       [ -n "$p" ] || continue
-      _rd_has_row "$rows" "$leg" "$p" || echo "K3 $leg: $p is linked by the text this leg reads and has no row"
+      _rd_has_row "$rows" "$leg" "$p" || echo "K3 $leg: $p is linked by the text this leg reads and has no row. Next: add a read or on-demand row for it to process/READING.tsv."
     done < "$d/cands"
-    sum=0; barf=0; bar=""
-    while IFS="$_RD_SEP" read -r rleg role file section class trigger quote cbar; do
+    sum=0; barf=0; bar=""; base=""; : > "$d/sizes"
+    while IFS="$_RD_SEP" read -r rleg role file section class trigger quote cbar cbase why; do
       [ "$rleg" = "$leg" ] || continue
       case "$class" in read|on-demand) ;; *) echo "K4 $leg: $file has class '$class', which is neither read nor on-demand" ;; esac
       own=0
@@ -281,19 +318,32 @@ _rd_check() {
         continue
       fi
       if [ -n "$quote" ]; then
-        _rd_in_pool "$d/pool" "$quote" || echo "K4 $leg: the quote for $file '$section' is in no text this leg reads: $quote"
+          _rd_in_pool "$d/pool" "$quote" \
+            || echo "K4 $leg: the quote for $file '$section' is in no text this leg reads: $quote. Next: the text changed; set the row's class and quote in process/READING.tsv to what the leg now reads."
       elif [ "$class" = "read" ] && [ "$own" = 0 ]; then
         echo "K4 $leg: the read row for $file '$section' has no quote of the text that mandates it"
       fi
       if [ "$class" = "read" ]; then
         bytes="$(wc -c < "$tmp/row" | tr -d ' ')"
         sum=$(( sum + bytes ))
+        printf '%s %s %s\n' "$bytes" "$file" "$section" >> "$d/sizes"
       fi
-      if [ -n "$cbar" ]; then barf=$(( barf + 1 )); bar="$cbar"; fi
+      if [ -n "$cbar" ]; then
+        barf=$(( barf + 1 )); bar="$cbar"; base="$cbase"
+        if [ -z "$cbase" ]; then echo "K4 $leg: the root row has a bar_bytes and no bar_base"
+        elif [ "$cbar" -gt "$cbase" ]; then
+          if [ -z "$why" ]; then
+            echo "K6 $leg: bar_bytes $cbar is above bar_base $cbase and the why is empty. Next: say why in the row's why column, or set bar_bytes back to the sum."
+          else
+            echo "RAISE $leg $cbase $cbar $(awk -v a="$cbar" -v b="$cbase" 'BEGIN { printf "%.1f%%", (a - b) * 100 / b }') $why"
+          fi
+        fi
+      fi
     done < "$rows"
     [ "$barf" -eq 1 ] || echo "K4 $leg: the leg carries $barf bars, not one"
     if [ "$barf" -eq 1 ] && [ "$sum" -gt "$bar" ]; then
-      echo "K5 $leg: reads $sum bytes, above its bar of $bar"
+      top="$(sort -rn "$d/sizes" | awk 'NR <= 3 { printf "%s%s (%d B)", sep, $2 ($3 != "" ? " " $3 : ""), $1; sep = ", " }')"
+      echo "K5 $leg: reads $sum bytes, above its bar of $bar. Largest rows: $top. Table: process/READING.tsv. Next: shrink what the leg reads, or raise bar_bytes in the table with a why; then re-measure with ./scripts/test/run.sh --cases case_reading_set_is_derived_and_under_its_bar."
     fi
     echo "SUM $leg $sum ${bar:--}"
   done
@@ -302,7 +352,7 @@ _rd_check() {
 
 # _rd_fixture <name> <root> <into> — a copy of <root> with one fault planted, for the fixtures below.
 _rd_fixture() {
-  local n="$1" src="$2" dst="$3" f
+  local n="$1" src="$2" dst="$3" f t="$3/process/READING.tsv"
   rm -rf "$dst"; mkdir -p "$dst"
   ( cd "$src" && tar cf - . ) | ( cd "$dst" && tar xf - ) || return 1
   case "$n" in
@@ -310,7 +360,7 @@ _rd_fixture() {
     F1) f="$dst/.claude/agents/dev-worker.md"
         awk '/^## Provisioning contract/ { print "`process/doctrine/rigor-tiers.md`"; print "" } { print }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F2: a row for a file no read line names
-    F2) printf 'dev-dispatched\tDev\tprocess/doctrine/rigor-tiers.md\t\tread\t\tthe quote\t\n' >> "$dst/process/READING.tsv" ;;
+    F2) printf 'dev-dispatched\tDev\tprocess/doctrine/rigor-tiers.md\t\tread\t\tthe quote\t\t\t\n' >> "$t" ;;
     # F3: a skill the dev role doc links and the table does not class
     F3) printf '\n4b. **Plan.** Invoke [product-brainstorming](../skills/product-brainstorming/)\n' >> "$dst/.claude/roles/dev.md" ;;
     # F4: bytes in a section row (the adapter without its comments)
@@ -323,6 +373,14 @@ _rd_fixture() {
         sed 's/^### The leg-report contract/### The leg report contract/' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F7: an adopted project: the stub is gone and an adapter stands in its place
     F7) printf '# AGENTS.md — a project that finished day one\n' > "$dst/AGENTS.md" ;;
+    # F8: a mandated file is reclassed on-demand, which takes it out of the sum
+    F8) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == "PROJECT.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so"; $7 = "" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    # F9: the whole-file read row of a mandated file is swapped for a row of one section
+    F9) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == "PROJECT.md" && $4 == "" { $4 = "## Stack & run commands" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    # F10: a bar raised above its base with no why
+    F10) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $8 + 1000 } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    # F11: the same raise with a why, which is allowed and printed
+    F11) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $8 + 1000; $10 = "a plain reason" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
   esac
 }
 
@@ -330,14 +388,15 @@ _rd_fixture() {
 # CASE — THE READING SET IS DERIVED FROM THE TEXT AND HELD UNDER ITS BAR.
 #
 # process/READING.tsv is a projection of the kit's own read lines plus a bar per leg, held to them by
-# derivation (the header above). The bar is a ratchet: each leg's bar is its measured sum, so no
-# leg grows and every cut lowers it. Each fixture plants one fault in a scratch copy and must be
-# caught by the check built for it; a fixture that is not caught means the check no longer sees it.
+# derivation (the header above). The bar is a ratchet: bar_base is the bar at the last cut, a lane may raise
+# bar_bytes above it with a why in the same commit, and the case prints each raise as a percentage of the base
+# without gating on its size. Each fixture plants one fault in a scratch copy and must be caught by the check built
+# for it; a fixture that is not caught means the check no longer sees it.
 # N/A on a tree past day one: the project owns its adapter and its PROJECT.md there.
 # =============================================================================
 case_reading_set_is_derived_and_under_its_bar() {
   cf_reset
-  local L="the reading set is derived from the kit's text and every leg is within its bar" base fx out n leg
+  local L="the reading set is derived from the kit's text and every leg is within its bar" base fx out n
   if _rd_adopted "$REAL_REPO_ROOT"; then
     skp_lived "$L" "AGENTS.md no longer carries the scaffolding sentinel, so process/READING.tsv does not describe what this project reads"
     return
@@ -351,9 +410,11 @@ case_reading_set_is_derived_and_under_its_bar() {
   n="$(printf '%s\n' "$out" | awk '/^SUM / { n++ } END { print n + 0 }')"
   [ "$n" -eq "$(printf '%s\n' $_RD_LEGS | awk 'END { print NR }')" ] \
     || cf "(instrument) the check answered for $n leg(s), not for each of: $_RD_LEGS"
-  printf '%s\n' "$out" | awk '/^SUM / { printf "  reading: %-15s %7d B (~%d tokens)  bar %s B\n", $2, $3, int($3 / 4 + 0.5), $4 }'
+  printf '%s\n' "$out" | awk '/^SUM / { printf "  reading: %-15s %7d B (~%d tokens)  bar %s B\n", $2, $3, int($3 / 4 + 0.5), $4
+    if ($4 != "-" && $3 < $4) printf "  reading note: %s: the bar exceeds the sum by %d B; lower it\n", $2, $4 - $3 }'
+  printf '%s\n' "$out" | awk '/^RAISE / { w = $6; for (i = 7; i <= NF; i++) w = w " " $i; printf "  reading raise: %s bar_bytes %d is %s above bar_base %d: %s\n", $2, $4, $5, $3, w }'
   n="$(printf '%s\n' "$out" | awk '/^K[0-9]/ { c++ } END { print c + 0 }')"
-  [ "$n" -eq 0 ] || cf "$(printf '%s\n' "$out" | awk '/^K[0-9]/ && c++ < 4' | tr '\n' ';')"
+  [ "$n" -eq 0 ] || cf "$(printf '%s\n' "$out" | awk '/^K[0-9]/ { printf "%s%s", sep, $0; sep = "; " }')"
 
   # The fixtures: each plants one fault and must draw its own finding.
   local f tag needle
@@ -364,6 +425,11 @@ case_reading_set_is_derived_and_under_its_bar() {
       continue
     fi
     out="$(_rd_check "$fx")"
+    if [ "$f" = F11 ]; then
+      printf '%s\n' "$out" | awk '/^K[0-9]/ { bad = 1 } /^RAISE dev-dispatched / { r = 1 } END { exit !(r && !bad) }' \
+        || cf "$f: a raise with a why was refused or not printed"
+      continue
+    fi
     printf '%s\n' "$out" | awk -v t="$tag" -v n="$needle" 'index($0, t " ") == 1 && index($0, n) { found = 1 } END { exit !found }' \
       || cf "$f: planted a fault that $tag names, and $tag did not report $needle"
   done <<RD_FIXTURES_EOF
@@ -374,6 +440,8 @@ F4 K5 above its bar
 F5 K5 above its bar
 F6 K4 does not resolve
 F7 - -
+F10 K6 why is empty
+F11 - -
 RD_FIXTURES_EOF
   rm -rf "$base" "$fx"
   finish "$L"
