@@ -796,7 +796,7 @@ kit_trunk_gate_check() {
 # section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
 kit_qa_verdict_rows() {
   LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$1" \
-    | { grep -E '^\|' || true; } | { grep -vE '^\|[[:space:]]*(AC id|-+)[[:space:]]*\|' || true; }
+    | { grep -E '^\|' || true; } | { grep -viE '^\|[[:space:]]*(ac id|:?-+:?)[[:space:]]*\|' || true; }
 }
 
 # kit_qa_verdict_begun <card-file> — true if QA has begun to fill the card's '## QA Verdict' table: some

@@ -19,7 +19,8 @@
 #   1  Refused or failed WITH NOTHING LANDED (a missing <ID> or a surplus argument
 #      included). Safe to fix the cause and re-run.
 #   2  Usage error: an unknown option, a missing option value, or a required option left out.
-#      Nothing was read or touched.
+#      Nothing was changed. (The trunk-copy comparison ran first, before any option is read, so where
+#      it refuses, a bad option exits 1 with its `lander-not-trunk-copy` refusal.)
 #   3  LANDED BUT NOT FINISHED. The squash IS on the trunk; a follow-up step did
 #      not complete. **Do NOT re-run this script** — run the recovery it printed.
 #
@@ -65,8 +66,8 @@
 # --note "...": the Activity entry's body; omitted, it is composed from what the run did. A note you
 #   pass keeps its words and gets ` (verdict read at <sha>)` appended, the revision the QA Verdict
 #   was read at, unless it already says "verdict read at".
-# --worktree <path>: run the BLOCKING pre-merge gate against a genuine git worktree of THIS
-#   repo (QA's own checkout of the branch) instead of the main checkout — needed when the main
+# --worktree <path>: the checkout that must hold the committed scripts/verify.sh at the branch tip, a genuine
+#   git worktree of THIS repo (QA's own checkout of the branch), instead of the main checkout — needed when the main
 #   checkout belongs to a parallel leg. The gate ALWAYS runs the trunk's committed
 #   scripts/verify.sh --quick, in a fresh detached worktree at the branch tip (prepared by
 #   POST_MERGE_PREP when config.sh declares one), so nothing uncommitted or untracked in the gate
@@ -76,6 +77,7 @@
 #   changes it is not moved, and a fresh worktree is read instead (prepared by POST_MERGE_PREP when config.sh declares one).
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step.
+# --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
 # --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0
 #   before the blocking pre-merge gate runs, so a clean dry run does not predict that the gate,
 #   or the landing, will pass.
@@ -117,6 +119,7 @@ lib/card-field.sh
 lib/decision-register.sh
 lib/exit-trap.sh
 lib/glob-array.sh
+lib/hat-file.sh
 lib/hold-output.sh
 lib/kanban-worktree.sh
 lib/progress-record.sh
@@ -222,6 +225,9 @@ kwt_hold_output
 . "$SCRIPT_DIR/lib/card-field.sh"
 # shellcheck source=lib/branch-rev.sh
 . "$SCRIPT_DIR/lib/branch-rev.sh"
+# Where a session declares its hat: read once below, to say so when it is not the seat this landing signs as.
+# shellcheck source=lib/hat-file.sh
+. "$SCRIPT_DIR/lib/hat-file.sh"
 
 usage_help() { kit_usage "${BASH_SOURCE[0]}"; }   # --help: the whole header; the path is an ARGUMENT — see lib/usage.sh
 # A USAGE ERROR PRINTS THE ERROR, ONE LINE OF SYNOPSIS AND WHERE THE REST IS, not the whole header (91 lines).
@@ -262,6 +268,12 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown arg: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
+# A DRY RUN CHANGES NOTHING, and --discard-dirty resets the board worktree over an uncommitted change before the plan is printed.
+if [ "$DRY_RUN" = true ] && [ "$DISCARD_DIRTY" = true ]; then
+  echo "Error: --dry-run and --discard-dirty cannot be combined: a dry run changes nothing, and --discard-dirty resets the board worktree over its uncommitted changes. Drop one." >&2
+  usage >&2
+  exit 2
+fi
 
 # THE SEAT THIS SCRIPT ACTS AS, read once: the squash subject, the --role passed to the mover and
 # the recovery text must agree.
@@ -272,6 +284,23 @@ kit_require_role "$SCRIPT_DIR/.." "$ROLE" FINISH_PR_ROLE
 
 # Resolve repo root + trunk (works from any worktree, incl. a feature branch).
 kwt_resolve
+
+# THE HAT THE SESSION DECLARED IS NOT THE SEAT THIS LANDING SIGNS AS: "QA lands, Dev never does" was held by the default role tag alone, because this
+# script never read the declaration. A warning, not a refusal: the file is session state (it is absent in an unattended or hookless run), and it
+# cannot say which role was right, only which was declared (process/contracts/role-gate.md § 5). Its first word, compared without regard to case.
+_hat_decl=""
+for _hf in "$MAIN_ROOT/$KIT_HAT_FILE_REL" "$(git rev-parse --show-toplevel 2>/dev/null || true)/$KIT_HAT_FILE_REL"; do
+  [ -f "$_hf" ] || continue
+  _hat_decl="$(head -n 1 "$_hf" 2>/dev/null | awk '{ print $1 }')"
+  [ -z "$_hat_decl" ] || break
+done
+if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$ROLE" | tr 'A-Z' 'a-z')" ]; then
+  {
+    echo "Warning: this session's declared hat is '$_hat_decl', and this landing signs as '$ROLE'. The seat that lands a change is the reviewing one,"
+    echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). Nothing here checks which hat is right: if '$_hat_decl' wrote"
+    echo "         this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
+  } >&2
+fi
 
 # ── THE GATE EXECUTABLE IS NEVER CALLER-CHOSEN. The pre-merge gate runs a TRACKED
 #    scripts/verify.sh that finish-pr.sh chooses. FINISH_PR_PREMERGE_CMD / FINISH_PR_VERIFY_CMD
@@ -320,8 +349,8 @@ if [ -n "$WORKTREE" ]; then
   if [ -n "$_err" ]; then
     kit_refuse 1 worktree-not-a-gate-checkout \
       "Error: $_err — refusing before any destructive step." \
-      "       --worktree must name a genuine worktree of this repo whose tracked" \
-      "       scripts/verify.sh is what runs (the executable is never caller-chosen)." \
+      "       --worktree must name a genuine worktree of this repo that holds scripts/verify.sh committed and" \
+      "       unmodified (the gate itself runs in a fresh detached worktree at the branch tip; the executable is never caller-chosen)." \
       "Next: pass --worktree <path> naming a worktree of THIS repo (git worktree list) whose scripts/verify.sh is committed and unmodified, or omit --worktree to gate the main checkout."
   fi
   # ABSOLUTE: the post-merge reading runs the gate from inside this checkout, where a relative
@@ -330,7 +359,7 @@ if [ -n "$WORKTREE" ]; then
 fi
 
 # A trunk holding commits its remote lacks is refused BEFORE the lock, the bootstrap and the sync: a landing goes on
-# the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check all five landers share).
+# the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check every lander shares).
 git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
 
 # Take the lock + bootstrap + sync the worktree to <remote>/<trunk> BEFORE reading
@@ -397,6 +426,17 @@ if [ -z "$BRANCH" ]; then
   fi
 fi
 
+# A BRANCH NAME IS PRINTED INTO COMMANDS below (Next: lines, the recovery), so it must be a plain one: git's own rules, no leading '-', and none
+# of the characters a shell reads. The card's `branch:` value and --branch are both typed by someone; neither is trusted to be one.
+_branch_ok=true
+case "$BRANCH" in -*|*[!A-Za-z0-9._/@+=%,#-]*) _branch_ok=false ;; esac
+git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || _branch_ok=false
+if [ "$_branch_ok" != true ]; then
+  kit_refuse 1 branch-name-unsafe \
+    "Error: '${BRANCH}' is a branch name this tool will not print into a command: it is not a plain one (git's rules for a name, no leading '-', and none of the characters a shell reads). NOTHING WAS CHANGED." \
+    "Next: correct the card's branch: line (or the --branch value) to the branch that holds the work, then re-run: ./scripts/finish-pr.sh ${ISSUE_ID}"
+fi
+
 # A title for the squash commit subject.
 TITLE="$(kit_card_field "$SRC" title --raw)"   # a title is free text: a '#' in it is not a comment
 [ -z "$TITLE" ] && TITLE="$ISSUE_ID"
@@ -429,6 +469,8 @@ fi
 # (a tag of the same name would win that lookup). Every check reads this sha; the squash merges it,
 # after the branch is shown not to have moved.
 QA_READ_FULL="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${BRANCH_REF}^{commit}" 2>/dev/null || true)"
+# DEFENSIVE: kit_card_branch_rev above already proved this ref resolves, so this and the `-z "$QA_READ_FULL"` tests below cannot fire today; they stay so
+# that a change to the reader cannot let an empty revision through to a squash.
 if [ -z "$QA_READ_FULL" ]; then
   _branch_missing_next
   kit_refuse 1 branch-not-found \
@@ -478,7 +520,7 @@ _stk_refuse_if_squashed() {
             "Error: '${BRANCH}' has already landed on ${DEFAULT_BRANCH} (as ${t:0:9}): its whole diff is that commit." \
             "       A landing cut short after its push leaves this state: the commit is on ${DEFAULT_BRANCH} and the card is still in dev_complete/." \
             "Next: record the landing, then delete '${BRANCH}' if it is still there:" \
-            "         ${SCRIPT_DIR}/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${t} --note '<what the review found>'" \
+            "         '${SCRIPT_DIR}/move-issue.sh' ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${t} --note '<what the review found>'" \
             "       NOTHING WAS CHANGED."
         fi
         kit_refuse 1 stacked-branch-squashed-base \
@@ -487,7 +529,7 @@ _stk_refuse_if_squashed() {
           "       landing '${BRANCH}' as-is would re-apply them and conflict." \
           ${note:+"$note"} \
           "Next: hand the branch to its Dev to rebase past the squash, then re-run:" \
-          "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} ${cand} ${BRANCH}" \
+          "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} ${cand} '${BRANCH}'" \
           "       NOTHING WAS CHANGED."
       fi
     done <<< "$_stk_trunk_only"
@@ -520,7 +562,7 @@ if [ -n "$_stk_ahead" ]; then
       "       ${BRANCH} carries ${_stk_old_base}'s commits; landing it now would try to land ${_stk_old_base}'s" \
       "       work too, unreviewed under this issue." \
       "Next: land or drop '${_stk_old_base}', hand the branch to its Dev to rebase, then re-run:" \
-      "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} ${_stk_old_base} ${BRANCH}" \
+      "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} '${_stk_old_base}' '${BRANCH}'" \
       "       NOTHING WAS CHANGED."
   fi
   # (b) SQUASH-LANDED, no base ref left: every prefix of $BRANCH's commits is a candidate.
@@ -601,7 +643,12 @@ if [ "$ALLOW_STUB" != "true" ]; then
     _gate_err="LOCALLY MODIFIED — $_gate_v differs from the committed copy at ${_gate_head:0:9}"
   fi
   if [ -n "$_gate_err" ]; then
-    if [ -n "$_gate_absent" ]; then
+    if [ -n "$_gate_absent" ] && git -C "$KWT" cat-file -e HEAD:scripts/verify.sh 2>/dev/null; then
+      # ${DEFAULT_BRANCH} holds the runner and this checkout does not: a branch that deleted it, or a checkout without it. Writing one is the wrong advice.
+      _gate_next="Next: ${DEFAULT_BRANCH} holds scripts/verify.sh and the gate checkout '$GATE_WORKTREE' does not: the branch '${BRANCH}' deleted it, or it is not checked out there.
+    • restore it on the branch (git checkout ${DEFAULT_BRANCH} -- scripts/verify.sh, commit, push), then re-run
+    • or gate from a worktree that has it: ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-on-${BRANCH}>"
+    elif [ -n "$_gate_absent" ]; then
       _gate_next="Next: there is no usable gate here at all. The gate runner is a HARD landing
   precondition, not a recommendation (process/contracts/verify-gate.md):
     • write it — scripts/verify.sh ships as a frame with an EMPTY gate table;
@@ -678,6 +725,15 @@ _trunk_gate=""
 # detached worktree at the branch tip, so an uncommitted edit or an untracked file in the checkout
 # cannot green a red branch. The trunk's POST_MERGE_PREP, read as text, prepares it (empty = nothing runs).
 _pre_tree="$GATE_WORKTREE"; _pre_fresh=""
+# A SQUASH STARTED AND NOT COMMITTED IS RESET ON THE WAY OUT: `merge --squash` stages the branch's whole change in the board worktree and the commit follows a
+# few lines later; a signal between them left that change staged, where the next board refusal's own "Keep them" recipe publishes it to the trunk.
+_squash_pending=false
+_squash_reset() {
+  if [ "$_squash_pending" = true ] && [ "${KWT_LOCK_HELD:-false}" = true ]; then
+    git -C "$KWT" reset --hard -q >/dev/null 2>&1 || true
+  fi
+  _squash_pending=false
+}
 _pre_cleanup() {
   if [ -n "$_pre_fresh" ]; then
     chmod -R u+w "$_pre_fresh" 2>/dev/null || true
@@ -689,7 +745,7 @@ _pre_cleanup() {
 # A KILLED RUN REMOVES THE PRE-MERGE WORKTREE TOO: the lock's exit hook (kwt_lock arms `kwt_unlock`, and a TERM, HUP or INT
 # is turned into an exit by the traps beside it) ran alone, so a signal mid-gate left the worktree, the trunk's runner staged
 # in it (`scripts/.verify-trunk.*`) and its registration in the repository. One trap, one owner: this replaces the hook.
-kit_on_exit '_pre_cleanup; kwt_unlock'
+kit_on_exit '_pre_cleanup; _squash_reset; kwt_unlock'
 if ! { [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; }; then
   _pre_tip="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${QA_READ_FULL}^{commit}" 2>/dev/null || true)"
   _pre_tmp="${TMPDIR:-/tmp}"; _pre_tmp="${_pre_tmp%/}"
@@ -809,6 +865,7 @@ fi
 #    It merges the sha that was read and gated, which the check above showed is the branch's tip.
 echo ""
 echo "Squash-merging '${BRANCH}' → ${DEFAULT_BRANCH}..."
+_squash_pending=true
 if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
   # Name the issue file only when it IS a conflicted path, matched by basename (the mover may
   # already have moved it on the trunk).
@@ -846,6 +903,7 @@ fi
 kwt_commit "$SQUASH_MSG" "the squash" "the branch's own content is what was refused (a hook names the staged path, for example a hat file the branch committed): fix it on '${BRANCH}', push the branch, then run finish-pr.sh again. ${ISSUE_ID} stays in dev_complete/."
 # Two lines, the second after the push: a push race rebases and remakes the commit, so the
 # local sha is not yet the published one.
+_squash_pending=false   # committed: what is in the worktree now is a commit, not a staged change
 SHA=$(git -C "$KWT" rev-parse --short HEAD)
 echo "Squash commit: ${SHA} — made locally in the kanban worktree; publishing to the trunk next."
 # Push HEAD → trunk and keep the operator's checkout / local ref current.
@@ -857,7 +915,7 @@ if ! kwt_finalize; then
     "       The squash commit is local in '$KWT'; every later board command refuses until it is published." \
     "Next: publish the squash commit as the Next: line above says, then finish the landing by hand (re-running finish-pr.sh would find nothing left to merge):" \
     "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'" \
-    "         $SCRIPT_DIR/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'"
+    "         '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'"
 fi
 # The PUBLISHED sha, from the library that read it back off the ref. If the rebase
 # above remade the commit, this is the one on the trunk and ${SHA} is not.
@@ -870,7 +928,7 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   echo "   If this run stops here — killed, timed out, disconnected — the landing is"
   echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps:"
   echo "     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'"
-  echo "     4. $SCRIPT_DIR/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
+  echo "     4. '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   echo "   Both are safe to re-run: each half of step 3 may report the branch not found, and"
   echo "   step 4 refuses an issue that is no longer in dev_complete/."
   echo ""
@@ -1054,7 +1112,7 @@ if ! "$SCRIPT_DIR/move-issue.sh" "${MOVE_ARGS[@]}"; then
     echo "         DO NOT re-run this script: the branch is merged and the squash would have"
     echo "         nothing to do. Finish with just the move (the mover runs only as the trunk's copy, so"
     echo "         bring this checkout to the trunk first):"
-    echo "           git switch ${DEFAULT_BRANCH} && git pull --ff-only && $SCRIPT_DIR/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
+    echo "           git switch ${DEFAULT_BRANCH} && git pull --ff-only && '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   } >&2
 fi
 

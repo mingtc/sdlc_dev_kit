@@ -99,3 +99,240 @@ SHIM
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — finish-pr.sh REFUSES A BRANCH NAME IT CANNOT PRINT INTO A COMMAND.
+# The card's `branch:` value (or --branch) went unvalidated into the `Next:` lines of its refusals, several of them with the name
+# unquoted: a value like `feature/x;touch HOSTILE` printed a command that does something else when it is pasted. A name that is not
+# a plain branch name (git's own rules, no leading `-`, and none of the characters a shell reads) is refused before anything moves.
+#   (a) a card whose branch is `feature/x;touch HOSTILE`: refused, nothing created;  (b) `--branch -x`: refused;
+#   (c) CONTROL: a safe name still reaches its dry-run plan.
+# =============================================================================
+case_finish_pr_refuses_a_branch_name_it_cannot_print_into_a_command() {
+  cf_reset
+  local L="finish-pr.sh refuses a branch name with a shell character or a leading dash, from the card or from --branch, before anything moves; a plain name still plans"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" out rc
+  if [ ! -f "$fp" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  seed_issue dev_complete "$SB_PREFIX-780" hostile chore "A hostile branch name" 'feature/x;touch HOSTILE'
+  seed_issue dev_complete "$SB_PREFIX-781" plain chore "A plain branch name" "feature/$SB_PREFIX-781-plain"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-781" plain PLAIN.txt
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-780" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) a hostile branch name exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F 'will not print into a command' >/dev/null || cf "(a) the refusal does not say why the name is refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  [ ! -e "$SB_WORK/HOSTILE" ] && [ ! -e "$SB_WORK/.kanban-wt/HOSTILE" ] || cf "(a) the hostile command ran"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-781" --branch -x 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(b) --branch -x exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F 'will not print into a command' >/dev/null || cf "(b) --branch -x is not refused as a name: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-781" --dry-run 2>&1 )" || rc=$?
+  { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -F 'Plan:' >/dev/null; } || cf "(c control) a plain branch name did not reach its plan (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — finish-pr.sh PRINTS NO COMMAND WITH AN UNQUOTED PATH OR BRANCH.
+# `${SCRIPT_DIR}/move-issue.sh` and the branch went into printed recovery commands bare, so a project path with a space (or a branch
+# with a character a shell reads) printed a line that does not paste. Textual, over the script's own text.
+# =============================================================================
+case_finish_pr_prints_no_command_with_an_unquoted_path_or_branch() {
+  cf_reset
+  local L="finish-pr.sh prints its mover path and the branch of a rebase it names in quotes"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" n
+  if [ ! -f "$fp" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  n="$(grep -vE '^[[:space:]]*#' "$fp" | grep -cE "[^'\"]\\\$\\{?SCRIPT_DIR\\}?/move-issue\\.sh" || true)"
+  [ "${n:-0}" -eq 0 ] || cf "(a) $n line(s) print \$SCRIPT_DIR/move-issue.sh with no quote before it, so a path with a space does not paste: $(grep -vE '^[[:space:]]*#' "$fp" | grep -nE "[^'\"]\\\$\\{?SCRIPT_DIR\\}?/move-issue\\.sh" | head -2 | cut -c1-120 | tr '\n' '|')"
+  n="$(grep -vE '^[[:space:]]*#' "$fp" | grep -cE 'rebase --onto [^ ]+ [^ ]+ \$\{?BRANCH\}?([^A-Za-z0-9_]|$)' || true)"
+  [ "${n:-0}" -eq 0 ] || cf "(b) $n printed 'git rebase --onto' line(s) name the branch with no quote"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — --dry-run WITH --discard-dirty IS REFUSED AND DISCARDS NOTHING.
+# `--discard-dirty` set KWT_DISCARD_DIRTY before the sync, which runs before the dry-run exit, so a dry run that said "no changes made"
+# had reset the board worktree over an uncommitted change. The two flags are contradictory: the combination is a usage error.
+# =============================================================================
+case_finish_pr_dry_run_with_discard_dirty_is_refused_and_discards_nothing() {
+  cf_reset
+  local L="finish-pr.sh --dry-run --discard-dirty exits 2 saying the flags cannot be combined, and an uncommitted change in the board worktree is still there"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" out rc kwt="$SB_WORK/.kanban-wt"
+  if [ ! -f "$fp" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  seed_issue dev_complete "$SB_PREFIX-782" dirty chore "A dry run over a dirty board worktree" "feature/$SB_PREFIX-782-dirty"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-782" dirty DIRTY.txt
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-782" --dry-run 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_finish_pr_dry_run_with_discard_dirty: the plain dry run (which creates the board worktree) exited $rc: $out"
+  printf 'an uncommitted edit\n' >> "$kwt/README.md"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-782" --dry-run --discard-dirty 2>&1 )" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(a) --dry-run --discard-dirty exited $rc, not 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -F 'cannot be combined' >/dev/null || cf "(a) the refusal does not say the flags cannot be combined: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep -F 'an uncommitted edit' "$kwt/README.md" >/dev/null 2>&1 || cf "(b) the uncommitted change in the board worktree was discarded"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A SIGNAL AFTER THE SQUASH LEAVES NO STAGED CODE IN THE BOARD WORKTREE.
+# `git merge --squash` stages the branch's whole change in the board worktree and the commit follows a few lines later; a TERM in
+# between ended the run with that change staged, where the next board refusal's own "Keep them" recipe publishes it to the trunk. The
+# exit hook now resets the worktree when a squash was started and no commit was made. A `git` shim runs the real squash and then
+# sends TERM to the script's own pid, once.
+# =============================================================================
+case_finish_pr_ended_by_a_signal_after_the_squash_leaves_no_staged_code() {
+  cf_reset
+  local L="a TERM to finish-pr.sh after its squash leaves the board worktree clean and the lock released, and nothing landed"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" out rc kwt="$SB_WORK/.kanban-wt" bin="$SB_TMP/ln-bin2" real
+  if [ ! -f "$fp" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  seed_issue dev_complete "$SB_PREFIX-783" term chore "A landing ended after its squash" "feature/$SB_PREFIX-783-term"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-783" term TERM.txt
+  real="$(command -v git)"
+  _ln_shim_dir "$bin"
+  cat > "$bin/git" <<'SHIM'
+#!/bin/sh
+case " $* " in
+  *.kanban-wt*" merge --squash "*)
+    "$LN_REAL_GIT" "$@"; rc=$?
+    kill -TERM "$PPID"
+    exit $rc ;;
+esac
+exec "$LN_REAL_GIT" "$@"
+SHIM
+  chmod +x "$bin/git"
+  rc=0; out="$( cd "$SB_WORK" && env PATH="$bin:$PATH" LN_REAL_GIT="$real" "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-783" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(prereq) the landing ended by TERM exited 0"
+  [ -d "$kwt" ] || _fixture_die "case_finish_pr_ended_by_a_signal_after_the_squash: no board worktree after the run"
+  [ -z "$(git -C "$kwt" status --porcelain 2>/dev/null)" ] || cf "(a) the board worktree holds the squash's staged change: $(git -C "$kwt" status --porcelain | tr '\n' '|' | cut -c1-160)"
+  [ ! -d "$SB_WORK/.kanban-wt.lock" ] || cf "(b) the board lock was not released"
+  [ -z "$(git -C "$SB_ORIGIN" ls-tree --name-only -r "$SB_TRUNK" 2>/dev/null | grep -x 'TERM.txt')" ] || cf "(c) the change reached the trunk although the landing was ended before its commit"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — finish-pr.sh SAYS SO WHEN THE DECLARED HAT IS NOT THE LANDING SEAT.
+# "QA lands, Dev never does" is stated in many places and was enforced by one default role tag: finish-pr.sh never read the hat the
+# session declared, so a session wearing Dev landed under [QA]. It reads the declaration (lib/hat-file.sh) and warns, loudly and
+# before anything moves, when its first word is not the role the landing signs as. A warning and not a refusal: a hat file is session state, and an
+# unattended or hookless run has none.
+#   (a) a Dev hat and the default QA landing: a warning naming both;  (b) CONTROL: a QA hat, and no hat file: none.
+# =============================================================================
+case_finish_pr_says_so_when_the_declared_hat_is_not_the_landing_seat() {
+  cf_reset
+  local L="finish-pr.sh warns when the session's declared hat differs from the role it lands as, and says nothing for a matching hat or none"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" out rc hat="$SB_WORK/.kit/session-role"
+  if [ ! -f "$fp" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  seed_issue dev_complete "$SB_PREFIX-784" hat chore "A landing under another hat" "feature/$SB_PREFIX-784-hat"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-784" hat HAT.txt
+  mkdir -p "$SB_WORK/.kit"; printf 'Dev\n' > "$hat"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(prereq) the dry run under a Dev hat exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -E "^Warning: .*'Dev'.*'QA'|^Warning: .*'QA'.*'Dev'" >/dev/null || cf "(a) no warning names the Dev hat and the QA landing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf 'QA\n' > "$hat"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) a matching hat is warned about"
+  rm -f "$hat"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) no hat file is warned about"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A BRANCH THAT DELETES THE GATE RUNNER IS TOLD TO RESTORE IT, NOT TO WRITE ONE.
+# With the branch checked out and scripts/verify.sh deleted on it, the provenance block said the runner was missing and gave the advice for
+# a project that has none ("write it ... or run kit-init"), although the trunk holds it. Where the trunk has the runner, the advice is to
+# restore the file on the branch or to gate from a worktree that has it.
+# =============================================================================
+case_a_branch_that_deletes_the_gate_runner_is_told_to_restore_it_not_to_write_one() {
+  cf_reset
+  local L="a branch that deletes scripts/verify.sh while the trunk holds it is refused with advice to restore the file, not to write a runner"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" out rc br="feature/$SB_PREFIX-785-gone"
+  if [ ! -f "$fp" ] || [ ! -f "$SB_WORK/scripts/verify.sh" ]; then skp "$L" "finish-pr.sh or verify.sh absent"; teardown; return; fi
+  seed_issue dev_complete "$SB_PREFIX-785" gone chore "A branch that deletes the gate runner" "$br"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-785" gone GONE.txt
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 && git -C "$SB_WORK" rm -q scripts/verify.sh >/dev/null 2>&1 \
+    && sbcommit -q -m "[Dev] $SB_PREFIX-785: delete the gate runner" >/dev/null 2>&1 && git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 \
+    || _fixture_die "case_a_branch_that_deletes_the_gate_runner: could not make the branch that deletes the runner"
+  rc=0; out="$( cd "$SB_WORK" && env FINISH_PR_ROLE=QA "$fp" "$SB_PREFIX-785" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(prereq) the landing exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F 'landing gate is MISSING' >/dev/null || cf "(prereq) the refusal is not the missing-gate one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -E 'write it|kit-init' >/dev/null && cf "(a) a branch that deleted the runner is told to write one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'restore' >/dev/null || cf "(b) the advice does not say to restore the runner: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE VERDICT-TABLE READER SKIPS AN ALIGNED SEPARATOR AND A HEADER IN ANY CASE.
+# kit_qa_verdict_rows dropped the header and the separator with `AC id` (exact case) and `-+`; a table written `AC ID` or aligned with
+# colons (`|:---|:---:|`) gave two extra "rows", which the landing then refused under a confusing row name.
+# =============================================================================
+case_the_verdict_table_reader_skips_an_aligned_separator_and_a_header_in_any_case() {
+  cf_reset
+  local L="kit_qa_verdict_rows returns only the data rows of a table written with an AC ID header and a colon-aligned separator"
+  make_sandbox
+  local lib="$SB_WORK/scripts/lib/qa-gate.sh" card="$SB_TMP/ln-card.md" out n
+  if [ ! -f "$lib" ]; then skp "$L" "scripts/lib/qa-gate.sh absent"; teardown; return; fi
+  printf '%s\n' '# a card' '' '## QA Verdict' '' '| AC ID | Verdict | Evidence |' '|:---|:---:|---:|' '| AC1 | PASS | `x` |' '| shadow-check | PASS | `y` |' '' '## Next' > "$card"
+  out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_rows "$1"' _ "$card" 2>&1 )"
+  n="$(printf '%s\n' "$out" | grep -c . || true)"
+  [ "${n:-0}" -eq 2 ] || cf "(a) $n rows read from a table with 2 data rows: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -E '^\| AC1 ' >/dev/null || cf "(b) the AC1 row is not among them"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — verify.sh DOES NOT SAY "NOTHING WAS MEASURED" OF A GATE THAT PRINTED ITS OWN RESULTS.
+# Any gate exit of 126 or 127 was reported as "the command never executed; NOTHING was measured", including a gate that ran, printed
+# "3 checks run" and then met a missing inner tool. The line now says that the gate, or a command inside it, could not be executed, and
+# the gate's own output stays above it.
+# =============================================================================
+case_verify_does_not_say_nothing_was_measured_of_a_gate_that_printed_its_own_results() {
+  cf_reset
+  local L="verify.sh: a gate that prints and then exits 127 is reported as one whose gate or inner command could not be executed, with its own output kept"
+  make_sandbox
+  local out rc
+  if [ ! -x "$SB_WORK/scripts/verify.sh" ]; then skp "$L" "scripts/verify.sh absent"; teardown; return; fi
+  printf '#!/bin/sh\necho "t: 3 checks run"\nnosuchtool-ln-983\n' > "$SB_WORK/inner-gate"; chmod +x "$SB_WORK/inner-gate"
+  _declare_gate 'inner|core|./inner-gate'
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/verify.sh 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 't: 3 checks run' >/dev/null || cf "(prereq) the gate's own output is not in the run: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep '^UNRUNNABLE  inner ' >/dev/null || cf "(prereq) the gate was not reported UNRUNNABLE (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep '^UNRUNNABLE  inner ' | grep -F 'never executed' >/dev/null && cf "(a) the result line says the command never executed, of a gate that printed its own results"
+  printf '%s\n' "$out" | grep '^UNRUNNABLE  inner ' | grep -F 'or a command inside it' >/dev/null || cf "(b) the result line does not say the gate or a command inside it could not be executed: $(printf '%s\n' "$out" | grep '^UNRUNNABLE  inner ' | cut -c1-200)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE LANDING SCRIPTS' HEADERS SAY WHAT THEIR EXITS AND REFUSALS DO.
+# Four statements that were wrong, held as text: read-verdict.sh names exit 2 (usage) and the trunk-unreadable refusal beside exit 1;
+# finish-pr.sh's exit table says a usage error is found after the trunk-copy comparison (so where that refuses the exit is 1);
+# its `worktree-not-a-gate-checkout` text no longer says the checkout's tracked verify.sh is what runs; and the landers share "every
+# lander", not a count of five typed at its call sites.
+# =============================================================================
+case_the_landing_scripts_headers_say_what_their_exits_and_refusals_do() {
+  cf_reset
+  local L="read-verdict.sh and finish-pr.sh headers name their usage exit, the comparison that runs first and no count of landers, and the --worktree refusal does not say the checkout's file runs"
+  make_sandbox
+  local rv="$SB_WORK/scripts/read-verdict.sh" fp="$SB_WORK/scripts/finish-pr.sh" pr="$SB_WORK/scripts/lib/push-retry.sh"
+  if [ ! -f "$rv" ] || [ ! -f "$fp" ]; then skp "$L" "read-verdict.sh or finish-pr.sh absent"; teardown; return; fi
+  head -30 "$rv" | grep -E 'exit 2|usage' >/dev/null || cf "(a) read-verdict.sh's header does not name its usage exit (2)"
+  head -30 "$rv" | grep -F 'trunk-unreadable' >/dev/null || cf "(a) read-verdict.sh's header does not name trunk-unreadable among its refusals"
+  head -30 "$fp" | grep -F 'comparison ran first' >/dev/null || cf "(b) finish-pr.sh's exit table does not say the trunk-copy comparison runs before the options are read"
+  grep -F 'is what runs' "$fp" >/dev/null && cf "(c) the worktree-not-a-gate-checkout text still says the checkout's tracked verify.sh is what runs"
+  grep -E 'all five landers|the five landers' "$fp" "$pr" >/dev/null 2>&1 && cf "(d) a count of landers is typed in finish-pr.sh or push-retry.sh"
+  finish "$L"
+  teardown
+}

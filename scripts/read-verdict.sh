@@ -19,7 +19,9 @@
 # (exit 1) leave the usual refusal record.
 #
 # Exit 0 when it printed. It refuses (exit 1) when it cannot read: the card is on no trunk
-# column, more than one file claims the id, or the card has no '## QA Verdict' table.
+# column, more than one file claims the id, the card has no '## QA Verdict' table, or the trunk's
+# files cannot be read (`trunk-unreadable`). A usage error (no id, a surplus argument, an unknown
+# option) exits 2.
 #
 # Usage:   ./scripts/read-verdict.sh <id>
 # Example: ./scripts/read-verdict.sh <PREFIX>-012
