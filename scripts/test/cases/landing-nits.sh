@@ -336,3 +336,47 @@ case_the_landing_scripts_headers_say_what_their_exits_and_refusals_do() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A TERM WHILE THE TRUNK'S QUICK GATE RUNS LEAVES NO WORKTREE BEHIND.
+# kit_trunk_gate_check (the gate a move to qa_complete/ runs on the trunk tip when no finish-pr.sh landing vouches for the card) runs it in a
+# fresh detached worktree under TMPDIR and removed that worktree only after the gate returned, so a TERM, HUP or INT mid-gate left a full checkout
+# and its registration in the repository, run after run. It now removes the worktree on those signals and exits with the signal's status. The caller's
+# own signal traps are put back when the check returns.
+#   (a) the whole process group is sent TERM while the gate sleeps: TMPDIR holds no move-issue-gate directory and `git worktree list` names none;
+#   (b) CONTROL: a gate that passes leaves the same nothing, and the caller's TERM trap is the one it had before.
+# =============================================================================
+case_a_killed_trunk_gate_leaves_no_worktree_behind() {
+  cf_reset
+  local L="a TERM to a caller of kit_trunk_gate_check while the trunk's quick gate runs leaves no move-issue-gate worktree in TMPDIR or in git's list; a passing gate leaves none either and restores the caller's TERM trap"
+  make_sandbox
+  local lib="$SB_WORK/scripts/lib/qa-gate.sh" tmpd="$SB_TMP/tg-tmp" mark="$SB_TMP/tg-started" pid i rc left out
+  if [ ! -f "$lib" ] || [ ! -f "$SB_WORK/scripts/verify.sh" ]; then skp "$L" "qa-gate.sh or verify.sh absent"; teardown; return; fi
+  mkdir -p "$tmpd"
+  printf '#!/usr/bin/env bash\n: > "%s"\nexec sleep 120\n' "$mark" > "$SB_WORK/hang-gate"; chmod +x "$SB_WORK/hang-gate"
+  _declare_gate 'hang|core|./hang-gate'
+  git -C "$SB_WORK" add -A >/dev/null 2>&1 && sbcommit -q -m "[PM] declare a gate that hangs" >/dev/null 2>&1 \
+    || _fixture_die "case_a_killed_trunk_gate_leaves_no_worktree_behind: could not commit the hanging gate"
+  ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u MOVE_ISSUE_TEST_ALLOW_STUB -u MOVE_ISSUE_GATE_CMD TMPDIR="$tmpd" bash -c '. scripts/lib/refuse.sh; . scripts/lib/qa-gate.sh; kit_trunk_gate_check "$PWD" HEAD "$PWD" "$1" QA' _ "$SB_PREFIX-1" ) > "$SB_TMP/tg.out" 2>&1 &
+  pid=$!
+  for i in $(seq 1 600); do [ -e "$mark" ] && break; sleep 0.2; done
+  if [ ! -e "$mark" ]; then kill -KILL "-$pid" 2>/dev/null; cf "(a) the gate never started within 120 s: $(tail -3 "$SB_TMP/tg.out" | tr '\n' '|' | cut -c1-200)"; finish "$L"; teardown; return; fi
+  kill -TERM "-$pid" 2>/dev/null
+  for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+  if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "(a) the check was still running 30 s after TERM"; fi
+  wait "$pid" 2>/dev/null; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) a killed check exited 0"
+  left="$(ls -d "$tmpd"/move-issue-gate.* 2>/dev/null | tr '\n' ' ')"
+  [ -z "$left" ] || cf "(a) the gate's worktree directory was left in TMPDIR: $left"
+  git -C "$SB_WORK" worktree list 2>/dev/null | grep 'move-issue-gate' >/dev/null && cf "(a) the gate's worktree is still registered: $(git -C "$SB_WORK" worktree list | grep move-issue-gate | head -1)"
+  # (b) a passing gate, and the caller's own TERM trap put back
+  _declare_gate 'ok|core|true'
+  git -C "$SB_WORK" add -A >/dev/null 2>&1 && sbcommit -q -m "[PM] a gate that passes" >/dev/null 2>&1 || _fixture_die "case_a_killed_trunk_gate_leaves_no_worktree_behind: could not commit the passing gate"
+  mkdir -p "$SB_TMP/tg-tmp2"
+  out="$( cd "$SB_WORK" && env -u MOVE_ISSUE_TEST_ALLOW_STUB -u MOVE_ISSUE_GATE_CMD TMPDIR="$SB_TMP/tg-tmp2" bash -c '. scripts/lib/refuse.sh; . scripts/lib/qa-gate.sh; trap "echo CALLER-TERM" TERM; kit_trunk_gate_check "$PWD" HEAD "$PWD" "$1" QA; echo "AFTER: $(trap -p TERM)"' _ "$SB_PREFIX-1" 2>&1 )" || cf "(b control) a passing gate refused the move: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -E "trap -- 'echo CALLER-TERM' (SIG)?TERM" >/dev/null || cf "(b control) the caller's TERM trap is not what it was before the check: $(printf '%s' "$out" | tail -2 | tr '\n' '|' | cut -c1-200)"
+  left="$(ls -d "$SB_TMP/tg-tmp2"/move-issue-gate.* 2>/dev/null | tr '\n' ' ')"
+  [ -z "$left" ] || cf "(b control) a passing gate left its worktree directory: $left"
+  finish "$L"
+  teardown
+}
