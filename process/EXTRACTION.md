@@ -868,7 +868,7 @@ between them is the finding — never a reason to widen one of them until they a
 | `grep -lF -- "$ROLES"` | the set in exactly the shipped spelling | any other spacing, any partial copy, any copy assembled at runtime |
 | the tool's OWN OUTPUT — run `--help` and read what it prints | what the operator is actually told, whatever produced it | a copy that is never printed |
 
-*The second one is why the harness (`scripts/test/cases/kit-init.sh`) carries
+*The second one is why the harness (`scripts/test/cases/kit-init.sh`, in the `selftest` pack until it is unpacked) carries
 `case_help_advertises_exactly_what_the_role_arm_accepts`: it parses the advertised set out of `--help`
 and compares it to what `kit-init` was told on its command line, so neither operand is read through
 an expression the kit ships. **The case that already asserted "no seam keeps the old set" could not
