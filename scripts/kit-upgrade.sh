@@ -199,6 +199,11 @@ mod_lib_load() {
     MODTMP="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-modules.XXXXXX")" || { MODTMP=""; return 3; }   # return-class: predicate
     scratch_on_exit
     KIT_MOD_ROOT="$TGT"; KIT_MOD_SRC="${SRC:-$TGT}"; KIT_MOD_TMP="$MODTMP"; KIT_MOD_FAIL_RETURNS=1
+    # A module the new kit ships inside a pack is read where it lies: unpacked into scratch, beside the loose ones.
+    if [ -n "$SRC" ] && [ -n "${PK_DIR:-}" ] && [ -d "$SRC/$PK_DIR" ]; then
+      kit_mod_src_overlay "$SRC" "$MODTMP/src" && KIT_MOD_SRC="$MODTMP/src" \
+        || kit_refuse 1 upgrade-source-not-a-kit "Error: a module pack in the new kit cannot be read." "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
+    fi
   fi
   return 0
 }
@@ -1095,7 +1100,7 @@ MODPEND_EOF
         [ -z "$vcmd" ] || mline="$mline — Verify: $vcmd"
         MOD_ACTION+=("$mline")
       done <<MODITEMS_EOF
-$(notes_items "$SRC/modules/$mn/$KMU_NOTES")
+$(notes_items "$KIT_MOD_SRC/modules/$mn/$KMU_NOTES")
 MODITEMS_EOF
     fi
   done <<MODNAMES_EOF
@@ -1260,7 +1265,7 @@ fi
   done; } > "$ST/$STAGED_ITEMS" || fail_write "$STAGE_DIR/$STAGED_ITEMS"
 # Each live module's release notes, staged beside the core's: --finish reads their Verify: commands from these copies.
 for l in ${MOD_NOTES[@]+"${MOD_NOTES[@]}"}; do
-  put "$SRC/modules/${l%%|*}/${l#*|}" "$ST/$STAGED_MODULE_NOTES/${l%%|*}.kit-new" || fail_write "$STAGE_DIR/$STAGED_MODULE_NOTES/${l%%|*}.kit-new"
+  put "$KIT_MOD_SRC/modules/${l%%|*}/${l#*|}" "$ST/$STAGED_MODULE_NOTES/${l%%|*}.kit-new" || fail_write "$STAGE_DIR/$STAGED_MODULE_NOTES/${l%%|*}.kit-new"
 done
 # The new kit's own scripts/lib/, staged so the landing checks are read from it at --finish too.
 for p in "$SRC/scripts/lib/"*.sh; do

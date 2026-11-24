@@ -212,3 +212,52 @@ case_kit_upgrade_replaces_a_pack_like_any_shipped_file() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — a module the new kit ships inside a pack is a module the new kit ships
+# =============================================================================
+# The module scan read the new kit's modules/<name>/ and found none, so an enabled module read as "no longer shipped" and its
+# placed files were never compared. The control is the same new kit with the module loose: the upgrade must leave the project's
+# files, the staged module copies and the checklist items the same, but for the one item about the files that moved into the pack.
+case_kit_upgrade_scans_modules_in_packs() {
+  cf_reset
+  local L="kit-upgrade.sh over a project with a module enabled, the new kit shipping that module inside a pack, reads the module as shipped: no item says the new kit no longer ships it, and the project's files, the staged module copies and the checklist items equal those of the same upgrade with the module loose, but for one item about the files that moved"
+  _mu_reason="$(_mu_example_reason)"; if [ -n "$_mu_reason" ]; then skp_lived "$L" "$_mu_reason"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _mu_subject_ok || { finish "$L"; return; }
+  _mu_pair
+  _mu_project_edits; _mu_land "the project's edits to the module"
+  _mu_new_version
+  local loose="$SB_TMP/new-kit-loose" stage="$SB_TMP/pk-stage" ctl="$SB_TMP/project-loose" packed="$SB_WORK" rcl rcp lo pa
+  cp -R "$MU_NEW" "$loose"; cp -R "$SB_WORK" "$ctl"
+  mkdir -p "$stage/modules" "$MU_NEW/packs"
+  cp -R "$MU_NEW/modules/example" "$stage/modules/example"
+  sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$stage" "$MU_NEW/packs/example.kitpack" example 1700000000 >/dev/null 2>&1 \
+    || { _fixture_die "case_kit_upgrade_scans_modules_in_packs: the module pack was not built."; return; }
+  rm -rf "$MU_NEW/modules/example"; _mu_manifest "$MU_NEW"
+  # the fixture's manifest rows only scripts/ and modules/; the pack is the one row it adds
+  printf '%s  packs/example.kitpack  KIT  -\n' "$(_ku_sha "$MU_NEW/packs/example.kitpack")" >> "$MU_NEW/process/KIT-MANIFEST"
+  [ ! -e "$MU_NEW/modules/example" ] && [ -f "$MU_NEW/packs/example.kitpack" ] || { _fixture_die "case_kit_upgrade_scans_modules_in_packs: the new kit still holds the module loose."; return; }
+
+  local new_save="$MU_NEW"
+  MU_NEW="$loose"; _mu_up "$ctl"; rcl="$_mu_rc"; lo="$_mu_out"
+  MU_NEW="$new_save"; _mu_up "$packed"; rcp="$_mu_rc"; pa="$_mu_out"
+  [ "$rcl" -eq 0 ] || cf "(control) the loose upgrade exited $rcl: $(printf '%s' "$lo" | tr '\n' '|' | cut -c1-240)"
+  [ "$rcp" -eq 0 ] || cf "(packed) the upgrade exited $rcp: $(printf '%s' "$pa" | tr '\n' '|' | cut -c1-240)"
+  grep -F 'module example is enabled here and the new kit no longer ships it' "$packed/process/UPGRADE-CHECKLIST.md" >/dev/null 2>&1 \
+    && cf "(packed) an item says the new kit no longer ships the module: $(grep -F 'no longer ships it' "$packed/process/UPGRADE-CHECKLIST.md" | cut -c1-160 | head -1)"
+  grep -F 'removed upstream: modules/example/' "$packed/process/UPGRADE-CHECKLIST.md" >/dev/null 2>&1 \
+    && cf "(packed) a member of the module's pack is listed as removed upstream ($(grep -cF 'removed upstream: modules/example/' "$packed/process/UPGRADE-CHECKLIST.md") of them; the control lists $(grep -cF 'removed upstream: modules/example/' "$ctl/process/UPGRADE-CHECKLIST.md")): $(grep -F 'removed upstream: modules/example/' "$packed/process/UPGRADE-CHECKLIST.md" | sed 's/ — .*//' | head -3 | tr '\n' '|')"
+  [ "$(printf '%s\n' "$lo" | grep -F 'enabled modules (example)')" = "$(printf '%s\n' "$pa" | grep -F 'enabled modules (example)')" ] \
+    || cf "(packed) the module's findings differ from the loose control's: [$(printf '%s\n' "$pa" | grep -F 'enabled modules' | cut -c1-200)] against [$(printf '%s\n' "$lo" | grep -F 'enabled modules' | cut -c1-200)]"
+  diff -r -x .git -x .kit-upgrade -x packs -x UPGRADE-CHECKLIST.md "$ctl" "$packed" >/dev/null 2>&1 \
+    || cf "(packed) the project's files differ from the loose control's: $(diff -rq -x .git -x .kit-upgrade -x packs -x UPGRADE-CHECKLIST.md "$ctl" "$packed" 2>&1 | head -3 | tr '\n' '|' | cut -c1-300)"
+  diff -r "$ctl/.kit-upgrade/modules" "$packed/.kit-upgrade/modules" >/dev/null 2>&1 \
+    || cf "(packed) the staged module copies differ from the loose control's: $(diff -rq "$ctl/.kit-upgrade/modules" "$packed/.kit-upgrade/modules" 2>&1 | head -3 | tr '\n' '|' | cut -c1-300)"
+  [ "$(grep '^- \[ \]' "$ctl/process/UPGRADE-CHECKLIST.md" | sort)" = "$(grep '^- \[ \]' "$packed/process/UPGRADE-CHECKLIST.md" | grep -v '^- \[ \] files moved into a pack' | sort)" ] \
+    || cf "(packed) the checklist items differ from the loose control's beyond the grouped item: $(grep '^- \[ \]' "$packed/process/UPGRADE-CHECKLIST.md" | cut -c1-90 | head -4 | tr '\n' '|')"
+  grep -c '^- \[ \] files moved into a pack: .*packs/example.kitpack' "$packed/process/UPGRADE-CHECKLIST.md" 2>/dev/null | grep -qx 1 \
+    || cf "(packed) the checklist does not carry exactly one grouped item for the module's pack"
+  finish "$L"
+  teardown
+}
