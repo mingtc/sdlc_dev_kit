@@ -717,14 +717,11 @@ fi
 echo ""
 # No executability check here, and do not add one: the gate-provenance block above already
 # refuses a missing or non-executable gate, with the advice on what to do about it.
-# THE JUDGE IS THE TRUNK'S RUNNER (contracts/landing-gate.md § 2): where the branch changes
-# scripts/verify.sh, the trunk's copy runs in the branch's tree, from a sibling file because the
-# runner roots itself at its own directory's parent. A killed run can leave that file behind.
-_trunk_gate=""
-# THE TREE IT READS IS THE REVISION THAT LANDS, NEVER THE GATE CHECKOUT'S WORKING FILES: a fresh
-# detached worktree at the branch tip, so an uncommitted edit or an untracked file in the checkout
-# cannot green a red branch. The trunk's POST_MERGE_PREP, read as text, prepares it (empty = nothing runs).
-_pre_tree="$GATE_WORKTREE"; _pre_fresh=""
+# THE MEASUREMENT IS THE MOVER'S (lib/qa-gate.sh kit_gate_run): the quick gate in a fresh detached worktree at the revision that lands,
+# prepared by the trunk's POST_MERGE_PREP (read as text; empty = nothing runs), so an uncommitted edit or an untracked file in the gate
+# checkout cannot green a red branch. THE JUDGE IS THE TRUNK'S RUNNER (contracts/landing-gate.md § 2): where the branch changes
+# scripts/verify.sh, the trunk's copy runs in the branch's tree, from a sibling file because the runner roots itself at its own
+# directory's parent. This script keeps its own refusal ids and texts below; the call and its signal cleanup are the library's.
 # A SQUASH STARTED AND NOT COMMITTED IS RESET ON THE WAY OUT: `merge --squash` stages the branch's whole change in the board worktree and the commit follows a
 # few lines later; a signal between them left that change staged, where the next board refusal's own "Keep them" recipe publishes it to the trunk.
 _squash_pending=false
@@ -734,117 +731,65 @@ _squash_reset() {
   fi
   _squash_pending=false
 }
-_pre_cleanup() {
-  if [ -n "$_pre_fresh" ]; then
-    chmod -R u+w "$_pre_fresh" 2>/dev/null || true
-    git -C "$MAIN_ROOT" worktree remove --force "$_pre_fresh/tree" >/dev/null 2>&1 || true
-    rm -rf "${_pre_fresh:?}" 2>/dev/null || true
-    _pre_fresh=""
-  fi
-}
-# A KILLED RUN REMOVES THE PRE-MERGE WORKTREE TOO: the lock's exit hook (kwt_lock arms `kwt_unlock`, and a TERM, HUP or INT
-# is turned into an exit by the traps beside it) ran alone, so a signal mid-gate left the worktree, the trunk's runner staged
-# in it (`scripts/.verify-trunk.*`) and its registration in the repository. One trap, one owner: this replaces the hook.
-kit_on_exit '_pre_cleanup; _squash_reset; kwt_unlock'
-if ! { [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; }; then
-  _pre_tip="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${QA_READ_FULL}^{commit}" 2>/dev/null || true)"
-  _pre_tmp="${TMPDIR:-/tmp}"; _pre_tmp="${_pre_tmp%/}"
-  if [ -z "$_pre_tip" ] || ! _pre_fresh="$(mktemp -d "${_pre_tmp}/finish-pr-premerge.XXXXXX" 2>/dev/null)" \
-     || ! git -C "$MAIN_ROOT" worktree add --detach --quiet "$_pre_fresh/tree" "$_pre_tip" >/dev/null 2>&1; then
-    _pre_cleanup
+kit_on_exit '_squash_reset; kwt_unlock'
+_pre_tip="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${QA_READ_FULL}^{commit}" 2>/dev/null || true)"
+_pre_tmp="${TMPDIR:-/tmp}"; _pre_tmp="${_pre_tmp%/}"
+if [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; then
+  echo "Pre-merge gate (blocking): ${FINISH_PR_PREMERGE_CMD}"
+  kit_gate_run "$MAIN_ROOT" "$_pre_tip" "$KWT" finish-pr-premerge --stub "${FINISH_PR_PREMERGE_CMD}" "$PWD"
+else
+  _pre_nl='
+'
+  kit_gate_run "$MAIN_ROOT" "$_pre_tip" "$KWT" finish-pr-premerge \
+    --prep-line "Preparing the pre-merge worktree with POST_MERGE_PREP: " \
+    --banner "Pre-merge gate (blocking): %TREE%/scripts/verify.sh --quick" \
+    --staged-banner "Pre-merge gate (blocking): ${DEFAULT_BRANCH}'s scripts/verify.sh --quick, run in %TREE%${_pre_nl}  '${BRANCH}' changes scripts/verify.sh, so ${DEFAULT_BRANCH}'s copy judges it; the branch's governs from the next landing."
+fi
+_pre_rc="$KIT_GATE_RC"
+case "$KIT_GATE_CLASS" in
+  pass)
+    if [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; then
+      echo "  pre-merge verify --quick: STUB — a test-only command ran in the gate's place; nothing was measured"
+    else
+      echo "  pre-merge verify --quick: PASS"
+    fi ;;
+  unavailable)
     kit_refuse 1 premerge-tree-unavailable \
       "Error: could not make a fresh worktree at ${QA_READ_FULL:0:9}, the revision of '${BRANCH}' being landed, to run the pre-merge gate in." \
       "       No squash, no push, no branch deletion, no issue advance." \
-      "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), check  git -C '$MAIN_ROOT' worktree list  for a broken entry (git worktree prune), then re-run finish-pr.sh."
-  fi
-  _pre_tree="$_pre_fresh/tree"
-  _pre_prep="$(kit_declared_value "$KWT/scripts/config.sh" POST_MERGE_PREP 2>/dev/null || true)"
-  if [ -n "$_pre_prep" ]; then
-    echo "Preparing the pre-merge worktree with POST_MERGE_PREP: ${_pre_prep}"
-    _pre_prep_rc=0
-    ( cd "$_pre_tree" && sh -c "$_pre_prep" </dev/null ) || _pre_prep_rc=$?
-    if [ "$_pre_prep_rc" -ne 0 ]; then
-      _pre_cleanup
-      kit_refuse 1 premerge-prep-failed \
-        "Error: POST_MERGE_PREP exited ${_pre_prep_rc} in the fresh pre-merge worktree — the gate did not run; refusing to merge '${BRANCH}'." \
-        "       No squash, no push, no branch deletion, no issue advance." \
-        "Next: fix the POST_MERGE_PREP command in scripts/config.sh on ${DEFAULT_BRANCH} (it prepares every fresh tree the gate runs in), then re-run finish-pr.sh."
-    fi
-  fi
-fi
-if [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; then
-  # shellcheck disable=SC2086  # intentional word-split of the test-only stub
-  PREMERGE_CMD=(${FINISH_PR_PREMERGE_CMD})
-elif git -C "$KWT" cat-file -e HEAD:scripts/verify.sh 2>/dev/null \
-     && ! git -C "$KWT" diff --quiet HEAD "$QA_READ_FULL" -- scripts/verify.sh 2>/dev/null; then
-  if ! { _trunk_gate="$(mktemp "$_pre_tree/scripts/.verify-trunk.XXXXXX")" \
-         && git -C "$KWT" show HEAD:scripts/verify.sh > "$_trunk_gate" && chmod +x "$_trunk_gate"; }; then
-    [ -z "$_trunk_gate" ] || rm -f "$_trunk_gate"
-    _pre_cleanup
-    echo "Error: could not stage ${DEFAULT_BRANCH}'s scripts/verify.sh in '${_pre_tree}/scripts/' — refusing to merge '${BRANCH}'." >&2
-    exit 1   # exit-class: internal
-  fi
-  PREMERGE_CMD=("$_trunk_gate" --quick)
-else
-  PREMERGE_CMD=("$_pre_tree/scripts/verify.sh" --quick)
-fi
-# The banner names the runner that actually runs.
-if [ -n "$_trunk_gate" ]; then
-  echo "Pre-merge gate (blocking): ${DEFAULT_BRANCH}'s scripts/verify.sh --quick, run in ${_pre_tree}"
-  echo "  '${BRANCH}' changes scripts/verify.sh, so ${DEFAULT_BRANCH}'s copy judges it; the branch's governs from the next landing."
-else
-  echo "Pre-merge gate (blocking): ${PREMERGE_CMD[*]}"
-fi
-if "${PREMERGE_CMD[@]}"; then
-  [ -z "$_trunk_gate" ] || rm -f "$_trunk_gate"
-  _pre_cleanup
-  if [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; then
-    echo "  pre-merge verify --quick: STUB — a test-only command ran in the gate's place; nothing was measured"
-  else
-    echo "  pre-merge verify --quick: PASS"
-  fi
-else
-  _pre_rc=$?
-  # A runner that refused on an EMPTY gates table is the one refusal with a route out: the table
-  # has to be on the trunk before the trunk's runner can judge anything, and a branch that
-  # declares the gates cannot get them there through this landing. `verify.sh --list` says so in
-  # these words. Asked before the trunk's staged copy is removed; a stubbed gate is not asked.
-  _pre_empty=""
-  if [ "$_pre_rc" -eq 2 ] && [ -z "${FINISH_PR_PREMERGE_CMD:-}" ]; then
-    _pre_list="$("${PREMERGE_CMD[0]}" --list 2>/dev/null || true)"
-    case "$_pre_list" in *"the table is empty"*) _pre_empty=1 ;; esac
-  fi
-  [ -z "$_trunk_gate" ] || rm -f "$_trunk_gate"
-  _pre_cleanup
-  # All three reds refuse, named apart: verify.sh exits 2 when it never ran at all (a
-  # configuration problem — nothing was measured, nothing was even attempted) and 3 when a gate
-  # could not run (nothing was measured either, but the runner did start). Only a plain FAIL
-  # (exit 1, or anything else) means the branch itself measured red.
-  if [ "$_pre_rc" -eq 2 ] && [ -n "$_pre_empty" ]; then
+      "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), check  git -C '$MAIN_ROOT' worktree list  for a broken entry (git worktree prune), then re-run finish-pr.sh." ;;
+  prep-failed)
+    kit_refuse 1 premerge-prep-failed \
+      "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh pre-merge worktree — the gate did not run; refusing to merge '${BRANCH}'." \
+      "       No squash, no push, no branch deletion, no issue advance." \
+      "Next: fix the POST_MERGE_PREP command in scripts/config.sh on ${DEFAULT_BRANCH} (it prepares every fresh tree the gate runs in), then re-run finish-pr.sh." ;;
+  stage-failed)
+    echo "Error: could not stage ${DEFAULT_BRANCH}'s scripts/verify.sh beside the branch's tree — refusing to merge '${BRANCH}'." >&2
+    exit 1 ;;   # exit-class: internal
+  empty-table)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: the GATES table is empty) — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
       "       ${DEFAULT_BRANCH}'s GATES table is empty, and a runner with no gate authorises no landing, so ${DEFAULT_BRANCH}'s runner has nothing to judge this branch by." \
-      "Next: land the gate table on ${DEFAULT_BRANCH} first: declare the gates in scripts/verify.sh in this checkout, run  ./scripts/register-commit.sh --role $ROLE --message \"declare the gates\" scripts/verify.sh  (it commits to ${DEFAULT_BRANCH} and leaves this branch as it is), then re-run finish-pr.sh; if that then says the branch is stacked on a base that already landed (the table was its only change), follow the rebase it names."
-  elif [ "$_pre_rc" -eq 2 ]; then
+      "Next: land the gate table on ${DEFAULT_BRANCH} first: declare the gates in scripts/verify.sh in this checkout, run  ./scripts/register-commit.sh --role $ROLE --message \"declare the gates\" scripts/verify.sh  (it commits to ${DEFAULT_BRANCH} and leaves this branch as it is), then re-run finish-pr.sh; if that then says the branch is stacked on a base that already landed (the table was its only change), follow the rebase it names." ;;
+  refused)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: an empty or malformed GATES table, an unknown argument, a narrowed run's precondition, or --quick over a table whose every gate is class full) — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured: this is the gate's own configuration, not the branch." \
-      "Next: fix scripts/verify.sh (its own refusal names what it needs), then re-run finish-pr.sh."
-  elif [ "$_pre_rc" -eq 3 ]; then
+      "Next: fix scripts/verify.sh (its own refusal names what it needs), then re-run finish-pr.sh." ;;
+  could-not-run)
     kit_refuse 1 premerge-gate-could-not-run \
       "Error: pre-merge gate COULD NOT RUN (verify.sh exit 3: a gate never executed, and none failed) — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured." \
-      "Next: fix what the gate needs to start (its summary names it), then re-run finish-pr.sh."
-  else
+      "Next: fix what the gate needs to start (its summary names it), then re-run finish-pr.sh." ;;
+  failed)
     kit_refuse 1 premerge-gate-failed \
       "Error: pre-merge gate FAILED — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
-      "Next: fix the branch so the quick gate is green (QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"), then re-run finish-pr.sh."
-  fi
-fi
+      "Next: fix the branch so the quick gate is green (QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"), then re-run finish-pr.sh." ;;
+esac
 
 # ── THE BRANCH MUST STILL BE THE REVISION THAT WAS READ. The QA Verdict, the gate checkout and the
 #    gate all used the tip resolved above; the gate can run long, and a commit that reached the branch
