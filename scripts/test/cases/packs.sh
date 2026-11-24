@@ -922,6 +922,54 @@ case_run_says_how_many_cases_are_in_a_pack() {
 }
 
 # =============================================================================
+# CASE — NO LOOSE HARNESS FILE USES A HELPER ONLY A PACK DEFINES.
+# A tree that is not unpacked loads the loose harness (the entry point, the libraries, the smoke and pack case files)
+# and each add-on's own case files, and runs them. A `_`-led function or variable they call that only a case file in a
+# pack defines is a command not found, or an unbound variable that ends the whole run. The names a pack's case files
+# define are read from the pack, so the answer is the same before an unpack and after it.
+# =============================================================================
+case_no_loose_harness_file_uses_a_helper_only_a_pack_defines() {
+  cf_reset
+  local L="no loose harness file or add-on case file uses a _-led function or variable that only a case file in a pack defines"
+  local names dir ext kp="$REAL_SCRIPTS/lib/kitpack.sh" pk m t f n npk=0 bad="" nloose=0 tab
+  tab="$(printf '\t')"
+  names="$(_pkc_names)"; dir="${names%% *}"; ext="${names#* }"; ext="${ext%% *}"
+  t="$(mktemp -d)" || _fixture_die "case_no_loose_harness_file_uses_a_helper_only_a_pack_defines: no scratch directory"
+  : > "$t/packed"; : > "$t/loose-defs"
+  for pk in "$REAL_REPO_ROOT/$dir"/*."$ext"; do
+    [ -f "$pk" ] || continue
+    while IFS= read -r m; do
+      case "$m" in scripts/test/cases/*.sh) ;; *) continue ;; esac
+      npk=$(( npk + 1 ))
+      sh "$kp" cat "$pk" "$m" </dev/null 2>/dev/null | sed -n 's/^\(_[A-Za-z0-9_]*\)() *{.*/\1/p; s/^\(_[A-Za-z0-9_]*\)=.*/\1/p' | sed "s|\$|${tab}$m|" >> "$t/packed"
+    done <<EOF_NLP_MEMBERS
+$(sh "$kp" ls "$pk" </dev/null 2>/dev/null | sed 's/^[0-9]* //')
+EOF_NLP_MEMBERS
+  done
+  if [ "$npk" -eq 0 ]; then skp "$L" "no pack of this tree holds a case file, so there is nothing a loose file could lean on"; rm -rf "$t"; return; fi
+  [ -s "$t/packed" ] || _fixture_die "case_no_loose_harness_file_uses_a_helper_only_a_pack_defines: $npk packed case file(s) were read and not one _-led name was found, so the reader found nothing to compare with"
+  for f in "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR/cases/smoke.sh" "$HARNESS_DIR/cases/packs.sh" "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh; do
+    [ -f "$f" ] || continue
+    nloose=$(( nloose + 1 ))
+    sed -n 's/^\(_[A-Za-z0-9_]*\)() *{.*/\1/p; s/^\(_[A-Za-z0-9_]*\)=.*/\1/p' "$f" >> "$t/loose-defs"
+  done
+  [ "$nloose" -gt 0 ] || _fixture_die "case_no_loose_harness_file_uses_a_helper_only_a_pack_defines: no loose harness file was read"
+  LC_ALL=C sort -u "$t/loose-defs" > "$t/loose-defs.s"
+  for f in "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR/cases/smoke.sh" "$HARNESS_DIR/cases/packs.sh" "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh; do
+    [ -f "$f" ] || continue
+    grep -v '^[[:space:]]*#' "$f" | grep -o -w -E '_[A-Za-z0-9_]+' | LC_ALL=C sort -u > "$t/used"
+    cut -f1 "$t/packed" | LC_ALL=C sort -u | LC_ALL=C comm -12 - "$t/used" | LC_ALL=C comm -23 - "$t/loose-defs.s" > "$t/hits"
+    while IFS= read -r n; do
+      [ -n "$n" ] || continue
+      bad="$bad ${f#"$REAL_REPO_ROOT"/} uses $n (defined in $(awk -F'\t' -v n="$n" '$1 == n { print $2; exit }' "$t/packed"));"
+    done < "$t/hits"
+  done
+  [ -z "$bad" ] || cf "a loose file uses a helper that only a case file in a pack defines, so a tree that is not unpacked runs it into a command not found or an unbound variable:$bad Next: move the helper to scripts/test/lib/fixtures.sh, where the loose files are loaded with it"
+  finish "$L, read from $npk packed case file(s) and $nloose loose file(s)"
+  rm -rf "$t"
+}
+
+# =============================================================================
 # CASE — A CASE IS DEFINED AND LISTED PER POPULATION, AND STRICTLY.
 # On a miniature harness with scripts/test/CASE-LIST on disk: a case defined and not listed, one listed and not
 # defined, one named in both the CASES array and CASE-LIST, a name that is not a case's and one listed twice each

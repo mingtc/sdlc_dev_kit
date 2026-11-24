@@ -992,3 +992,154 @@ $(notes_files)
 NOTES_FILES
   return 1
 }
+
+
+# =============================================================================
+# Helpers the loose add-on cases (modules/<name>/test/cases/) share with cases that ship in a pack. They are here,
+# in a loose library, because a tree that is not unpacked runs the add-on's cases without the pack's case files.
+# =============================================================================
+
+# _seed_subtask <parent> <suffix> <status> <slug> <title> [<branch>] — a slice card shaped like
+# SUBTASK.template.md's live fields: AC1, a well-formed QA Verdict table, forks: none, and an
+# EMPTY '## Ablation' section header with no placeholder body (the shipped default section has
+# placeholder Broken:/Red line: lines; most cases here want "no section at all" or "a well-formed
+# one" and plant precisely, so this seeds withOUT an Ablation section — matching what a slice
+# whose diff never touched a test path leaves it, since the template's own instruction says it
+# is filled "only if" the diff touches one).
+# The AC1 row's pointer names the sandbox's ARCHIVE.md at line 1, as seed_issue does — a real
+# path:line the gate's pointer-resolution and quote checks both pass, and never the slice's own file.
+_seed_subtask() {
+  local parent="$1" suffix="$2" status="$3" slug="$4" title="$5" branch="${6:-n/a}"
+  local id="${parent}-${suffix}"
+  local dir="$SB_WORK/progress/subtasks/${parent}/${status}"
+  mkdir -p "$dir"
+  local f="$dir/${id}-${slug}.md"
+  local ac1_text="- [ ] AC1 — the sandbox's seeded behaviour holds."
+  cat > "$f" <<EOF
+---
+id: ${id}
+type: subtask
+parent: ${parent}
+title: ${title}
+size: S
+prd: n/a
+stories: []
+branch: ${branch}
+pr: null
+created_at: 2026-01-01
+created_by: Orchestrator
+forks: none
+---
+
+# ${id} — ${title}
+
+## Why this slice exists
+
+Seeded for the sandbox self-test.
+
+## Acceptance Criteria (sliced from the parent)
+
+${ac1_text}
+
+## QA Verdict
+
+| AC id | verdict | evidence kind | evidence pointer |
+|---|---|---|---|
+| AC1 | PASS | test | ARCHIVE.md:1 "condensed index of completed issues" |
+| shadow-check | — | — | assertions removed: none |
+
+## Out of Scope
+
+- n/a
+
+## Spec / Plan
+
+- Plan: n/a
+
+## Activity
+
+- 2026-01-01 [Orchestrator] Created under ${parent} — decomposition slice ${suffix}.
+EOF
+  printf '%s' "$f"
+}
+
+# _seed_parent <id> [<status>] — the minimal parent card a subtask tree needs to exist under
+# (subtask.sh move never reads the parent card itself, but a realistic tree has one).
+_seed_parent() {
+  local id="$1" status="${2:-in_progress}"
+  seed_issue "$status" "$id" parent chore "Decomposed parent"
+}
+
+# _fence_shape <name> — a card body holding the fence shape <name>, every AC tagged (UI) so a reader that grades
+# only the tagged ones reads the same set. One definition for the rows that read a fence shape, wherever they live.
+_fence_shape() {
+  local head tail='' f='```'
+  head="$(printf '%s\n' '---' 'id: X-1' '---' '' '## Acceptance Criteria' '' '- [ ] AC1 — (UI) a.' '')"
+  case "$1" in
+    nested-tilde)  tail="$(printf '%s\n' '~~~' "$f" '~~~' '' '- [ ] AC2 — (UI) b.')" ;;
+    longer-outer)  tail="$(printf '%s\n' '````' "$f" '- [ ] AC9 — (UI) ex.' "$f" '````' '' '- [ ] AC2 — (UI) b.')" ;;
+    unclosed)      tail="$(printf '%s\n' "$f" '- [ ] AC9 — (UI) ex.')" ;;
+    four-indented) tail="$(printf '%s\n' "    $f" '- [ ] AC2 — (UI) b.' "    $f" '- [ ] AC3 — (UI) c.')" ;;
+    tab-indented)  tail="$(printf '%s\n' "$(printf '\t')$f" '- [ ] AC2 — (UI) b.' "$(printf '\t')$f")" ;;
+    inline-span)   tail="$(printf '%s\n' "${f}js${f} is inline code at the start of a line." '' '- [ ] AC2 — (UI) b.')" ;;
+    trailing-text) tail="$(printf '%s\n' "$f" 'code' "$f trailing" '- [ ] AC9 — (UI) ex.' "$f" '' '- [ ] AC2 — (UI) b.')" ;;
+    in-item)       tail="$(printf '%s\n' "  $f" '  - [ ] AC9 — (UI) in item.' "  $f" '- [ ] AC2 — (UI) b.')" ;;
+    item-four)     tail="$(printf '%s\n' '  The page shows:' "    $f" '    - [ ] step one' "    $f" '- [ ] AC2 — (UI) b.')" ;;
+    item-five)     tail="$(printf '%s\n' '  The page shows:' '' "     $f" '     - [ ] step one' "     $f" '- [ ] AC2 — (UI) b.')" ;;
+    top-tab)       tail="$(printf '%s\n' 'Some prose.' "$(printf '\t')$f" '- [ ] AC2 — (UI) b.')" ;;
+    item-tab)      tail="$(printf '%s\n' '  The page shows:' "$(printf '\t')$f" "$(printf '\t')- [ ] step one" "$(printf '\t')$f" '- [ ] AC2 — (UI) b.')" ;;
+    item-unclosed) tail="$(printf '%s\n' "  $f" '  make test' '- [ ] AC3 — (UI) c.')" ;;
+    doctest)       tail="$(printf '%s\n' '  The REPL prints four:' "  ${f}python" '  >>> f(2)' '  4' "  $f" '- [ ] AC2 — (UI) b.')" ;;
+    shell-continue) tail="$(printf '%s\n' "  ${f}sh" '  make \' '  > out.txt' "  $f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-item-open) tail="$(printf '%s\n' '  > a banner the page shows' '  The page then shows:' '' "     $f" '     make test' '- [ ] AC2 — (UI) b.')" ;;
+    quote-bare-end) tail="$(printf '%s\n' '' '>' '' "     $f" '     make test' '- [ ] AC2 — (UI) b.')" ;;
+    item-fence)    tail="$(printf '%s\n' "- $f" '  code' "  $f" '- [ ] AC2 — (UI) b.')" ;;
+    item-tilde-open) tail="$(printf '%s\n' '- ~~~' '  code' '- [ ] AC2 — (UI) b.')" ;;
+    numbered-fence) tail="$(printf '%s\n' "1. $f" '   code' "   $f" '- [ ] AC2 — (UI) b.')" ;;
+    item-quote-fence) tail="$(printf '%s\n' "- > $f" '  > code' "  > $f" '- [ ] AC2 — (UI) b.')" ;;
+    ten-quote-fence) tail="$(printf '%s\n' "10. >  $f" '    > code' "    > $f" '- [ ] AC2 — (UI) b.')" ;;
+    two-markers)   tail="$(printf '%s\n' "- - ${f}sh" '    code' "    $f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-item-fence) tail="$(printf '%s\n' "> - $f" '>   code' ">   $f" '- [ ] AC2 — (UI) b.')" ;;
+    item-task-box) tail="$(printf '%s\n' "- [ ] $f" '  code' '- [ ] AC2 — (UI) b.')" ;;
+    item-code-five) tail="$(printf '%s\n' "-     $f" '  y' '- [ ] AC2 — (UI) b.')" ;;
+    item-info-tick) tail="$(printf '%s\n' "- $f a\`b" '- [ ] AC2 — (UI) b.')" ;;
+    hr-dashes)     tail="$(printf '%s\n' '- - -' "    $f" '- [ ] AC2 — (UI) b.')" ;;
+    hr-stars)      tail="$(printf '%s\n' '* * *' "    $f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-tab-card) tail="$(printf '%s\n' "$(printf '>\t')$f" '> - [ ] AC9 — (UI) ex.' "$(printf '>\t')$f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-tab-body) tail="$(printf '%s\n' "$(printf '>\t')$f" "$(printf '>\t')code" "$(printf '>\t')$f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-space-tab) tail="$(printf '%s\n' "$(printf '> \t')$f" '> code' "$(printf '> \t')$f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-tab-two) tail="$(printf '%s\n' "$(printf '>\t\t')$f" "$(printf '>\t\t')x" '- [ ] AC2 — (UI) b.')" ;;
+    marker-tab)    tail="$(printf '%s\n' "$(printf -- '-\t')$f" "$(printf '\t')code" "$(printf '\t')$f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-bare-gt) tail="$(printf '%s\n' "> > $f" '> > - [ ] AC9 — (UI) ex.' '>' "> > $f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-blank-hole) tail="$(printf '%s\n' "> $f" '' '> - [ ] AC9 — (UI) quoted.' "> $f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-blank-deep) tail="$(printf '%s\n' "> > $f" '> > x' '' "> > $f" '- [ ] AC2 — (UI) b.')" ;;
+    quote-bare-same) tail="$(printf '%s\n' "> $f" '> x' '>' "> $f" '- [ ] AC2 — (UI) b.')" ;;
+    gt-in-fence)   tail="$(printf '%s\n' "${f}text" '>>> f(2)' "> $f" 'still code' "$f" '' '- [ ] AC2 — (UI) b.')" ;;
+    quote-fence)   tail="$(printf '%s\n' '' "> $f" '> - [ ] AC9 — (UI) ex.' "> $f" '' '- [ ] AC2 — (UI) b.')" ;;
+    quote-open)    tail="$(printf '%s\n' '' "> $f" '> make test' '' '- [ ] AC2 — (UI) b.')" ;;
+    deep-nested)   tail="$(printf '%s\n' '  - one' '    - two' '      - three' "        $f" '        - [ ] AC9 — (UI) deep' "        $f" '- [ ] AC2 — (UI) b.')" ;;
+    deep-unclosed) tail="$(printf '%s\n' '  - one' '    - two' '      - three' "        $f" '        make test' '- [ ] AC2 — (UI) b.')" ;;
+    ten-item)      tail="$(printf '%s\n' '' '10. [ ] AC3 — (UI) c.' "       $f" '       - [ ] AC9 — (UI) deep' "       $f" '- [ ] AC4 — (UI) d.')" ;;
+    frontmatter)   head="$(printf '%s\n' '---' 'id: X-1' 'note: |' "  $f" '---' '' '## Acceptance Criteria' '' '- [ ] AC1 — (UI) a.' '')"
+                   tail="$(printf '%s\n' '- [ ] AC2 — (UI) b.')" ;;
+    context-open)  head="$(printf '%s\n' '---' 'id: X-1' '---' '' '## Context' '' "${f}sh" 'make test' '' '## Acceptance Criteria' '')"
+                   tail="$(printf '%s\n' '- [ ] AC1 — (UI) a.' '- [ ] AC2 — (UI) b.')" ;;
+  esac
+  printf '%s\n%s\n' "$head" "$tail"
+}
+_fence_shapes="nested-tilde longer-outer unclosed four-indented tab-indented inline-span trailing-text in-item context-open item-four item-five item-tab top-tab quote-fence quote-open deep-nested deep-unclosed ten-item frontmatter doctest shell-continue gt-in-fence quote-item-open quote-bare-end item-fence item-tilde-open numbered-fence item-quote-fence ten-quote-fence two-markers quote-item-fence item-task-box item-code-five item-info-tick hr-dashes hr-stars quote-tab-card quote-tab-body quote-space-tab quote-tab-two marker-tab quote-bare-gt quote-blank-hole quote-blank-deep quote-bare-same"
+# _fence_shape_cm <name> — what a CommonMark parser makes of that shape, for the shapes whose answer shows in the
+# fence lines and not in the ids: one flag per line of the body (1 for a fence delimiter or a line inside a fence),
+# then, after a space, the line the first fence nothing closes opened on. Read off markdown-it's commonmark preset
+# and checked against the spec, not off either reader.
+_fence_shape_cm() {
+  case "$1" in
+    item-fence|numbered-fence|item-quote-fence|ten-quote-fence|two-markers|quote-item-fence|quote-tab-card|quote-tab-body|quote-space-tab|marker-tab) echo "00000001110" ;;
+    item-tilde-open) echo "0000000110 8" ;;
+    item-task-box|item-code-five|hr-dashes|hr-stars|quote-tab-two) echo "0000000000" ;;
+    item-info-tick) echo "000000000" ;;
+    quote-bare-gt|quote-blank-deep) echo "000000011010 8" ;;
+    quote-blank-hole) echo "000000010010 8" ;;
+    quote-bare-same) echo "000000011110" ;;
+  esac
+}

@@ -343,6 +343,7 @@ CASES=(
   case_run_says_how_many_cases_are_in_a_pack
   case_defined_equals_listed_per_population
   case_unpack_all_restores_the_full_population
+  case_no_loose_harness_file_uses_a_helper_only_a_pack_defines
   case_isolation
 )
 
