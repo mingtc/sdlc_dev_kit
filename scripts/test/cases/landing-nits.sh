@@ -105,7 +105,7 @@ SHIM
 # The card's `branch:` value (or --branch) went unvalidated into the `Next:` lines of its refusals, several of them with the name
 # unquoted: a value like `feature/x;touch HOSTILE` printed a command that does something else when it is pasted. A name that is not
 # a plain branch name (git's own rules, no leading `-`, and none of the characters a shell reads) is refused before anything moves.
-#   (a) a card whose branch is `feature/x;touch HOSTILE`: refused, nothing created;  (b) `--branch -x`: refused;
+#   (a) a card whose branch is `feature/x;touch${IFS}HOSTILE` (no space, so git's own check passes it and only the character rule refuses it): refused, nothing created;  (b) `--branch -x`: refused;
 #   (c) CONTROL: a safe name still reaches its dry-run plan.
 # =============================================================================
 case_finish_pr_refuses_a_branch_name_it_cannot_print_into_a_command() {
@@ -114,7 +114,7 @@ case_finish_pr_refuses_a_branch_name_it_cannot_print_into_a_command() {
   make_sandbox
   local fp="$SB_WORK/scripts/finish-pr.sh" out rc
   if [ ! -f "$fp" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
-  seed_issue dev_complete "$SB_PREFIX-780" hostile chore "A hostile branch name" 'feature/x;touch HOSTILE'
+  seed_issue dev_complete "$SB_PREFIX-780" hostile chore "A hostile branch name" 'feature/x;touch${IFS}HOSTILE'
   seed_issue dev_complete "$SB_PREFIX-781" plain chore "A plain branch name" "feature/$SB_PREFIX-781-plain"
   publish_sandbox
   seed_branch "$SB_PREFIX-781" plain PLAIN.txt
@@ -238,6 +238,9 @@ case_finish_pr_says_so_when_the_declared_hat_is_not_the_landing_seat() {
   printf 'QA\n' > "$hat"
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) a matching hat is warned about"
+  printf 'qa extra words\n' > "$hat"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) a hat that matches without regard to case, with more words after it, is warned about"
   rm -f "$hat"
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) no hat file is warned about"
