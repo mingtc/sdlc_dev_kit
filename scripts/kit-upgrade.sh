@@ -810,9 +810,17 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
       || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's pack $pk cannot be read: $(head -1 "$PKD/err")" "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
     : > "$PKD/$pn.oldls"; : > "$PKD/$pn.oldsha"; oldp=""
     oldrow="$( [ -f "$OLD_MAN" ] && awk -F'  ' -v p="$pk" '!/^#/ && $2 == p { print $1; exit }' "$OLD_MAN" )"
-    if [ -n "$oldrow" ] && [ -f "$TGT/$pk" ] && [ ! -L "$TGT/$pk" ] && [ "$(sha_of "$TGT/$pk")" = "$oldrow" ] \
-       && sh "$SCRIPT_DIR/lib/kitpack.sh" ls "$TGT/$pk" > "$PKD/$pn.oldls" 2>/dev/null \
-       && mkdir -p "$PKD/old/$pn" && sh "$SCRIPT_DIR/lib/kitpack.sh" unpack "$TGT/$pk" "$PKD/old/$pn" > /dev/null 2>&1; then
+    # The old pack is the project's own copy when it is what the old manifest says the old kit shipped; a run killed after it
+    # replaced the pack finds the old one in the project's last commit (the tree is clean where this run writes, so a run
+    # in progress has committed nothing). Neither: the old side of the members is unknown and each is judged as such.
+    oldpk=""
+    if [ -n "$oldrow" ]; then
+      if [ -f "$TGT/$pk" ] && [ ! -L "$TGT/$pk" ] && [ "$(sha_of "$TGT/$pk")" = "$oldrow" ]; then oldpk="$TGT/$pk"
+      elif git -C "$TGT" cat-file blob "HEAD:$pk" > "$PKD/$pn.headpack" 2>/dev/null && [ "$(sha_of "$PKD/$pn.headpack")" = "$oldrow" ]; then oldpk="$PKD/$pn.headpack"; fi
+    fi
+    if [ -n "$oldpk" ] \
+       && sh "$SCRIPT_DIR/lib/kitpack.sh" ls "$oldpk" > "$PKD/$pn.oldls" 2>/dev/null \
+       && mkdir -p "$PKD/old/$pn" && sh "$SCRIPT_DIR/lib/kitpack.sh" unpack "$oldpk" "$PKD/old/$pn" > /dev/null 2>&1; then
       oldp=1
       while read -r _ m; do [ -n "$m" ] && printf '%s\t%s\n' "$m" "$(sha_of "$PKD/old/$pn/$m")"; done < "$PKD/$pn.oldls" > "$PKD/$pn.oldsha"
     else
@@ -1022,9 +1030,7 @@ fi
 # The kit's libraries go first: the values stub names scripts/lib/config-lib.sh, and a `-Role` line is read by scripts/lib/role-set.sh,
 # so a run killed anywhere leaves a tree whose every file can still read what it was given.
 W2=(); for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in scripts/lib/*) W2+=("$q") ;; esac; done
-for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in scripts/lib/*|scripts/githooks/commit-msg|"$PK_DIR"/*."$PK_EXT") ;; *) W2+=("$q") ;; esac; done
-# A pack goes after its members: until it is replaced, a run killed partway can still read the old pack and so the members' old hashes.
-for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in "$PK_DIR"/*."$PK_EXT") W2+=("$q") ;; esac; done
+for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in scripts/lib/*|scripts/githooks/commit-msg) ;; *) W2+=("$q") ;; esac; done
 # The hook goes LAST: its ROLE_PREFIXES line is where a rerun reads which set this project was stamped with, so it is the one thing
 # that must still say so until every script carrying the same set has been put back.
 for q in ${WRITE[@]+"${WRITE[@]}"}; do [ "$q" = scripts/githooks/commit-msg ] && W2+=("$q"); done

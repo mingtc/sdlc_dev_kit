@@ -261,3 +261,45 @@ case_kit_upgrade_scans_modules_in_packs() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — an upgrade over a pack, killed before each of its writes in turn and run again, ends as an uninterrupted one
+# =============================================================================
+# The pack file is written after its members: a run killed between the two can still read the old pack, whose members' hashes are
+# the old side of every member's row. Written first, the old pack is gone when the run is started again, the old side is unknown,
+# and a member the project had left alone reads as one it edited.
+case_kit_upgrade_killed_at_every_write_over_a_pack_ends_as_an_uninterrupted_run_does() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh over a pack, killed with SIGKILL before each of its writes in turn and then run again, leaves the project and its checklist exactly as an uninterrupted run does, wherever the kill fell, in the release that moves the files into the pack and in the next"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the kill stand-ins cannot walk the process tree"; teardown; return; }
+  _md_make_count_shim
+  local mode run="$SB_TMP/run" clean="$SB_TMP/clean" n total rootp rc
+  for mode in crossing steady; do
+    _upk_world "$mode" || { _fixture_die "${FUNCNAME[0]}: the fixture world ($mode) was not built."; return; }
+    rm -rf "$clean"; cp -R "$KU_T" "$clean"
+    _ku_run "clean-$mode" --into "$clean"
+    [ "$(_ku_rc "clean-$mode")" = 0 ] || { cf "($mode, control) the uninterrupted upgrade exited $(_ku_rc "clean-$mode"): $(_ku_out "clean-$mode")"; continue; }
+    n=1; total=0
+    while [ "$n" -le 200 ]; do
+      rm -rf "$run"; cp -R "$KU_T" "$run"
+      rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
+      rc=0
+      ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" \
+          KILL_COUNT="$SB_TMP/count" KILL_PID_FILE="$SB_TMP/kill-pid" \
+          bash -c 'echo $$ > "$KILL_PID_FILE"; exec "$@"' _ "$KU_NEW/scripts/kit-upgrade.sh" --into "$run" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
+      if [ "$rc" -eq 0 ]; then total=$((n - 1)); break; fi
+      if [ "$rc" -ne 137 ]; then cf "($mode, write $n) exit $rc, want the kill's 137: $(tr '\n' '|' < "$SB_TMP/killed.out" | cut -c1-300)"; n=$((n + 1)); continue; fi
+      _ku_run "again-$mode" --into "$run"
+      if [ "$(_ku_rc "again-$mode")" != 0 ]; then cf "($mode, write $n) running the killed upgrade again exited $(_ku_rc "again-$mode"): $(_ku_out "again-$mode")"; n=$((n + 1)); continue; fi
+      diff -r -x .git "$clean" "$run" >/dev/null 2>&1 \
+        || cf "($mode, write $n) the project after the rerun differs from an uninterrupted run's: $(diff -rq -x .git "$clean" "$run" 2>&1 | head -2 | tr '\n' '|' | cut -c1-300)"
+      n=$((n + 1))
+    done
+    [ "$total" -ge 5 ] || cf "($mode, control) the kill stand-ins counted only $total write(s), so the enumeration did not reach the writes of the pack's members"
+  done
+  finish "$L"
+  teardown
+}
