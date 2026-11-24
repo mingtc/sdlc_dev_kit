@@ -644,11 +644,30 @@ _kit_mod_reader_blockers() {
 # _kit_mod_lc <text> — lower case, because a case-insensitive filesystem reads `.GIT/` as `.git/`.
 _kit_mod_lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
-# _kit_mod_is_core <path> — status 0 when the kit's shipped manifest lists the path (any case).
-_kit_mod_is_core() {
-  local m="$KIT_MOD_ROOT/process/KIT-MANIFEST"
+# _kit_mod_core_paths — status 0 when $KIT_MOD_TMP/core-paths holds, one per line in lower case, the paths the kit's shipped
+# manifest lists and the files of each pack it lists (a pack stands for files that sit at project paths once unpacked).
+# Built once per run; a pack the project no longer holds, or git cannot read, stands for nothing.
+_kit_mod_core_paths() {
+  local m="$KIT_MOD_ROOT/process/KIT-MANIFEST" f="$KIT_MOD_TMP/core-paths" kp="$KIT_MOD_ROOT/scripts/lib/kitpack.sh" dir="" ext="" rel
   [ -f "$m" ] || return 1   # return-class: predicate
-  awk -F'  ' -v p="$(_kit_mod_lc "$1")" '!/^#/ && tolower($2) == p { f = 1 } END { exit !f }' "$m"
+  [ -f "$f" ] && return 0   # return-class: predicate
+  awk -F'  ' '!/^#/ { print tolower($2) }' "$m" > "$f.new" || return 1   # return-class: predicate
+  if [ -f "$kp" ]; then
+    read -r dir ext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+    if [ -n "$dir" ] && [ -n "$ext" ]; then
+      while IFS= read -r rel; do
+        [ -f "$KIT_MOD_ROOT/$rel" ] || continue
+        sh "$kp" ls "$KIT_MOD_ROOT/$rel" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | tr '[:upper:]' '[:lower:]' >> "$f.new" || true
+      done < <(awk -F'  ' -v d="$dir/" -v e=".$ext" '!/^#/ && index($2, d) == 1 && substr($2, length($2) - length(e) + 1) == e { print $2 }' "$m")
+    fi
+  fi
+  mv "$f.new" "$f" || return 1   # return-class: predicate
+}
+
+# _kit_mod_is_core <path> — status 0 when the kit's shipped manifest lists the path, or a pack it lists holds it (any case).
+_kit_mod_is_core() {
+  _kit_mod_core_paths || return 1   # return-class: predicate
+  grep -q -x -F -e "$(_kit_mod_lc "$1")" "$KIT_MOD_TMP/core-paths"
 }
 
 # _kit_mod_slot_present <file> <slot> — status 0 when the file has the slot line.

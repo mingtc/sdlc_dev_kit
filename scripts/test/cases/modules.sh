@@ -1262,3 +1262,40 @@ case_module_list_shows_a_packed_module() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A MODULE IS REFUSED A PATH A PACK THE MANIFEST LISTS HOLDS, AS IT IS ONE A LOOSE CORE FILE HOLDS.
+#   The manifest lists the pack, not its members: the pack's files are the kit's own all the same, whether it is unpacked
+#   (the path is taken) or not (a later unpack would collide with what the module placed). Operand: the example module
+#   places .claude/roles/example.md, and a fixture pack that holds that path is the only row that names it.
+# =============================================================================
+case_module_enable_refuses_a_path_a_listed_pack_holds() {
+  cf_reset
+  local L="module.sh enable refuses a path a pack listed in the shipped manifest holds, as the kit's own file, with a Next line, a record and nothing written, and a manifest that lists no such pack refuses nothing"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _md_sandbox
+  local names pdir pext s0="$SB_TMP/snap0" s1="$SB_TMP/snap1"
+  names="$(_pkc_names)"; pdir="${names%% *}"; pext="${names#* }"; pext="${pext%% *}"
+  mkdir -p "$SB_TMP/psrc/.claude/roles" "$SB_WORK/$pdir" "$SB_WORK/process" || _fixture_die "${FUNCNAME[0]}: no fixture directory"
+  printf 'the kit own role doc\n' > "$SB_TMP/psrc/.claude/roles/Example.md"
+  sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/psrc" "$SB_WORK/$pdir/fix.$pext" fix 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the pack was not built"
+  printf '%s  %s  KIT  -\n' "$(printf '%064d' 0)" "$pdir/fix.$pext" > "$SB_WORK/process/KIT-MANIFEST"
+  _md_snap "$SB_WORK" > "$s0"
+  _md_mod enable example
+  [ "$_md_rc" -eq 1 ] || cf "(a) enable exited $_md_rc, want 1: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F "one of the kit's own files" >/dev/null || cf "(a) the refusal does not say the path is one of the kit's own files: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F '.claude/roles/example.md' >/dev/null || cf "(a) the refusal does not name the path"
+  printf '%s\n' "$_md_out" | grep -F 'Next:' >/dev/null || cf "(a) no Next: line"
+  [ "$(_md_recs module-enable-conflict)" -ge 1 ] || cf "(a) no refusal=module-enable-conflict record"
+  _md_snap "$SB_WORK" > "$s1"
+  cmp -s "$s0" "$s1" || cf "(a) the refusal changed the tree"
+  # (b) control: a pack that does not hold the path.
+  rm -f "$SB_WORK/$pdir/fix.$pext"
+  mkdir -p "$SB_TMP/psrc2/docs" && printf 'x\n' > "$SB_TMP/psrc2/docs/x.md" \
+    && sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/psrc2" "$SB_WORK/$pdir/fix.$pext" fix 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the control pack was not built"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(b) enable refused when no pack the manifest lists holds the path (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  finish "$L"
+  teardown
+}
