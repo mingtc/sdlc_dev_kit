@@ -500,7 +500,7 @@ case "$CMD" in
     # THE ROLE IS VALIDATED HERE, BEFORE ANY MUTATION: a role the commit-msg hook rejects
     # would fail mid-operation, leaving the git mv and the Activity entry uncommitted in the
     # shared kanban worktree. Refusing here costs a re-run; at the hook, a reconciliation.
-    # Derived by lib/role-set.sh kit_role_resolve; this literal is only its stamped default (see there).
+    # Derived by lib/role-set.sh kit_role_resolve; this literal is only its shipped default (the project's set is process/ROLES; see there).
     ROLE_SET_DEFAULT='PM|Dev|QA|Refactorer|UIDesigner|Orchestrator|Architect'
     if command -v kit_role_resolve >/dev/null 2>&1; then
       kit_role_resolve "$SCRIPT_DIR/.." "$ROLE_SET_DEFAULT"

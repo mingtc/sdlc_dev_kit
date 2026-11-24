@@ -4,7 +4,8 @@
 # To add a role after day one, add a line here and commit and push it; no script is edited. The
 # hook, the board scripts' --role checks and check-board.sh read the set through
 # scripts/lib/role-set.sh (process/EXTRACTION.md § 2.4 has the layers and the rest of a new role's
-# checklist). To remove a role the hook's own line declares, use `kit-init --roles`.
+# checklist). To REMOVE a role the kit's set holds, write `-<Tag>` on a line of its own (for example `-Refactorer`):
+# it leaves the set the hook and every --role check enforce, and never empties it. `kit-init --roles` writes these lines.
 #
 # A Tag is letters, digits, `_` or `-`, opening with a letter. `#` starts a comment. A line that does
 # not fit is skipped, and its role is then refused by the hook: the visible failure, never a guess.

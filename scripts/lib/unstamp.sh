@@ -49,6 +49,8 @@ kit_us_init() {
   KUS_TRUNK="$(printf '%s' "$receipt" | sed -n 's/.*prefix [^ ,]*, trunk \([^ ]*\) (kit-init.sh.*/\1/p')"
   [ -n "$KUS_PFX" ] && [ -n "$KUS_TRUNK" ] || { KUS_STATE=bad-receipt; return 1; }   # return-class: predicate
   KUS_OLD_TRUNK="$(sed -n 's/^KWT_TRUNK_LAST_RESORT="\${KWT_TRUNK_LAST_RESORT:-\([^}]*\)}"/\1/p' "$KUS_SRC/scripts/lib/kanban-worktree.sh" 2>/dev/null | head -1)"
+  # The role-set read is the kit's one expression (scripts/lib/role-set.sh). FALLBACK POLICY HERE: empty, and an
+  # unreadable set makes no role-set script a member (kit_us_member), so none is touched.
   KUS_OLD_ROLES="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" "$KUS_SRC/scripts/githooks/commit-msg" 2>/dev/null | head -1)"
   KUS_PROJ_ROLES="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" "$KUS_TGT/scripts/githooks/commit-msg" 2>/dev/null | head -1)"
   [ -n "$KUS_OLD_TRUNK" ] || { KUS_STATE=bad-receipt; return 1; }   # return-class: predicate
@@ -130,4 +132,43 @@ kit_us_prove() {
     *) sed -e "s@$(kit_us_lit "$KUS_PROJ_ROLES")@${KUS_OLD_ROLES}@g" "$f" > "$out" ;;
   esac
   [ -n "$oh" ] && [ "$(kit_us_sha "$out")" = "$oh" ]   # return-class: predicate
+}
+
+# kit_us_convert_config <out> — the project's scripts/config.sh as the NEW kit's frozen values stub, carrying the
+# project's own value lines and regions copied byte for byte (the five declarations, the CODE_GLOBS and TEST_GLOBS
+# regions with whatever comment lines sit inside them) and kit-init's receipt. The function text and the prose are not
+# copied: they are the library's now. Status 1 when the new kit's stub is not there to build on.
+kit_us_convert_config() {
+  local n="$KUS_SRC/scripts/config.sh" f="$KUS_TGT/scripts/config.sh" receipt
+  [ -f "$n" ] && [ -f "$KUS_SRC/scripts/lib/config-lib.sh" ] || return 1   # return-class: predicate
+  receipt="$(grep -F "$KUS_RECEIPT" "$f" | tail -1)"
+  [ -n "$receipt" ] || return 1   # return-class: predicate
+  PI="$(grep -m1 '^ISSUE_PREFIX=' "$f")" PP="$(grep -m1 '^PRD_PREFIX=' "$f")" PN="$(grep -m1 '^PROJECT_NAME=' "$f")" \
+  PQ="$(grep -m1 '^QA_COMPLETE_THRESHOLD=' "$f")" PM="$(grep -m1 '^POST_MERGE_PREP=' "$f")" \
+  PC="$(_kit_us_region "$f" CODE_GLOBS)" PT="$(_kit_us_region "$f" TEST_GLOBS)" PR="$receipt" awk '
+    skip { if ($0 == ")") skip = 0; next }
+    /^ISSUE_PREFIX=/ && ENVIRON["PI"] != "" { print ENVIRON["PI"]; next }
+    /^PRD_PREFIX=/ && ENVIRON["PP"] != "" { print ENVIRON["PP"]; next }
+    /^PROJECT_NAME=/ && ENVIRON["PN"] != "" { print ENVIRON["PN"]; next }
+    /^QA_COMPLETE_THRESHOLD=/ && ENVIRON["PQ"] != "" { print ENVIRON["PQ"]; next }
+    /^POST_MERGE_PREP=/ && ENVIRON["PM"] != "" { print ENVIRON["PM"]; next }
+    /^CODE_GLOBS=\($/ && ENVIRON["PC"] != "" { print ENVIRON["PC"]; skip = 1; next }
+    /^TEST_GLOBS=\($/ && ENVIRON["PT"] != "" { print ENVIRON["PT"]; skip = 1; next }
+    { print }
+    END { print ""; print ENVIRON["PR"] }' "$n" > "$1"
+}
+
+# kit_us_role_lines <process/ROLES file or nothing> — what the project's role set adds to process/ROLES: a `-Role` line for each role
+# the kit's set holds and the project's does not, a plain line for each role the project has and the kit does not, minus
+# the lines already there. Nothing on stdout when the sets agree.
+kit_us_role_lines() {
+  local r
+  [ -n "$KUS_PROJ_ROLES" ] && [ "$KUS_PROJ_ROLES" != "$KUS_OLD_ROLES" ] || return 0   # return-class: predicate
+  for r in $(printf '%s' "$KUS_OLD_ROLES" | tr '|' ' '); do
+    case "|$KUS_PROJ_ROLES|" in *"|$r|"*) ;; *) { [ -f "$1" ] && grep -qxF -- "-$r" "$1"; } || printf -- '-%s\n' "$r" ;; esac
+  done
+  for r in $(printf '%s' "$KUS_PROJ_ROLES" | tr '|' ' '); do
+    case "|$KUS_OLD_ROLES|" in *"|$r|"*) ;; *) { [ -f "$1" ] && grep -qxE -- "$r([[:space:]].*)?" "$1"; } || printf '%s\n' "$r" ;; esac
+  done
+  return 0
 }

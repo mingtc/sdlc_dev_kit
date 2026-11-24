@@ -54,7 +54,7 @@ US_EOF
   printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: KIT — the trunk resolution.' 'KWT_TRUNK_LAST_RESORT="${KWT_TRUNK_LAST_RESORT:-main}"' > "$d/scripts/lib/kanban-worktree.sh"
   printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: MIXED — the commit-message hook.' "ROLE_PREFIXES='PM|Dev|QA|Architect|Refactorer'" 'echo hook' > "$d/scripts/githooks/commit-msg"
   printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: KIT — the mover.' "ROLE_SET_DEFAULT='PM|Dev|QA|Architect|Refactorer'" 'echo move' > "$d/scripts/move-issue.sh"
-  _ku_manifest "$d"
+  [ "${2:-manifest}" = nomanifest ] || _ku_manifest "$d"
 }
 
 # _us_legacy_stamp <dir> <prefix> <trunk> [<roles>] — what an older kit-init.sh did to those files: the prefix
@@ -162,4 +162,234 @@ case_unstamp_accepts_only_what_the_old_manifest_row_proves() {
   [ "$v" = "STATE no-receipt" ] || cf "(h) a tree with no receipt did not say so: $(printf '%s' "$v" | tr '\n' '|')"
   rm -rf "${d:?}"
   finish "$L"
+}
+
+# _us_upgrade_pair <edit> [<roles>] — KU_OLD, KU_NEW, KU_T, KU_ELSE for an upgrade 0.1.0 -> 0.2.0 of a stamped project. The old kit holds
+# the small stampable files of _us_old_kit; the new kit changes one line of dev.md, leaves the two templates and pm.md as they were, turns
+# scripts/config.sh into the values stub beside scripts/lib/config-lib.sh, and brings scripts/lib/role-set.sh, scripts/lib/unstamp.sh and
+# process/ROLES. The target is the old kit, committed, stamped the way an older kit-init.sh did (prefix XYZ, trunk main, the role set
+# <roles> when given), committed, then <edit>: `none`, or `dev` (a line appended to dev.md), and committed.
+_us_upgrade_pair() {
+  KU_OLD="$SB_TMP/kit-old"; KU_NEW="$SB_TMP/kit-new"; KU_T="$SB_TMP/project"; KU_ELSE="$SB_TMP/elsewhere"
+  rm -rf "$KU_OLD" "$KU_NEW" "$KU_T" "$KU_ELSE"; mkdir -p "$KU_ELSE"
+  _ku_kit "$KU_OLD" 0.1.0 old; _ku_kit "$KU_NEW" 0.2.0 new
+  _us_old_kit "$KU_OLD" nomanifest
+  _us_old_kit "$KU_NEW" nomanifest
+  printf 'Kit rule added in the new release.\n' >> "$KU_NEW/.claude/roles/dev.md"
+  printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: MIXED — kit FRAME (scripts/lib/config-lib.sh, which this file sources); PROJECT VALUES (the declarations below). See process/EXTRACTION.md.' \
+    '# KIT-DISPOSITION: FILL — yours.' 'ISSUE_PREFIX="${ISSUE_PREFIX:-KIT}"' 'PRD_PREFIX="${PRD_PREFIX:-PRD}"' 'PROJECT_NAME="${PROJECT_NAME:-Demo Project}"' \
+    'QA_COMPLETE_THRESHOLD="${QA_COMPLETE_THRESHOLD:-10}"' 'CODE_GLOBS=(' ')' 'TEST_GLOBS=(' ')' "POST_MERGE_PREP=''" '' \
+    '. "${BASH_SOURCE[0]%/*}/lib/config-lib.sh" || return 1' > "$KU_NEW/scripts/config.sh"
+  printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: KIT — the config frame.' "validate_slug() { printf '%s' \"\$1\" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*\$'; }" > "$KU_NEW/scripts/lib/config-lib.sh"
+  cp "$REAL_SCRIPTS/lib/role-set.sh" "$REAL_SCRIPTS/lib/unstamp.sh" "$KU_NEW/scripts/lib/"
+  cp "$REAL_REPO_ROOT/process/ROLES" "$KU_NEW/process/ROLES"
+  _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+  mkdir -p "$KU_T"; cp -R "$KU_OLD/." "$KU_T/"
+  git init -q "$KU_T"; git -C "$KU_T" config user.email "test@sandbox.invalid"; git -C "$KU_T" config user.name "Sandbox Test"; git -C "$KU_T" config commit.gpgsign false
+  git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "kit, as shipped"
+  _us_legacy_stamp "$KU_T" XYZ main "${2:-}"
+  git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "kit-init, as an older kit ran it"
+  case "$1" in dev) printf 'our own rule\n' >> "$KU_T/.claude/roles/dev.md"; git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "local law" ;; esac
+}
+
+# =============================================================================
+# CASE — A STAMPED FILE THE MIGRATION CAN PROVE IS REPLACED WITHOUT A MERGE ITEM. The card's own repro: the kit changes one line of
+# a role document, the project's copy differs from the old shipped one only by the stamps; before, that was a merge item with 22 stamped
+# lines on the project's side, now the file is the new kit's copy byte for byte and nothing is left to merge.
+# Rows: dev.md equals the new kit's copy and is no merge item; the values reach scripts/config.sh (the stub, with the project's prefix and
+# receipt, beside the library the upgrade placed); the checklist carries no "stamp what arrived" item.
+# =============================================================================
+case_upgrade_replaces_a_proven_stamped_file_without_a_merge_item() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh puts the new kit's copy over a stamped file it can prove holds only stamps (dev.md, one kit line changed): byte-identical, no merge item, scripts/config.sh becomes the values stub with the project's prefix and receipt beside the library, and no \"stamp what arrived\" item is written"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree (the migration is deleted two releases after the stamping stopped)"; teardown; return; }
+  _us_upgrade_pair none
+  local cl="$KU_T/$KU_CHECKLIST_REL"
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "the upgrade exited $(_ku_rc up), want 0: $(_ku_out up)"
+  cmp -s "$KU_T/.claude/roles/dev.md" "$KU_NEW/.claude/roles/dev.md" || cf "dev.md is not the new kit's copy: $(head -3 "$KU_T/.claude/roles/dev.md" | tr '\n' '|')"
+  grep -F 'merge .claude/roles/dev.md' "$cl" >/dev/null && cf "dev.md is a merge item although the migration can prove it holds only stamps"
+  grep -q 'lib/config-lib.sh' "$KU_T/scripts/config.sh" && grep -q 'ISSUE_PREFIX:-XYZ' "$KU_T/scripts/config.sh" && grep -q '^# Stamped by scripts/kit-init.sh' "$KU_T/scripts/config.sh" \
+    || cf "scripts/config.sh is not the values stub with the project's prefix and receipt: $(cat "$KU_T/scripts/config.sh" | tr '\n' '|' | cut -c1-300)"
+  [ -f "$KU_T/scripts/lib/config-lib.sh" ] || cf "scripts/lib/config-lib.sh did not arrive, so the stub has nothing to source"
+  grep -F 'stamp what arrived' "$cl" >/dev/null && cf "the checklist still carries a 'stamp what arrived' item: nothing is stamped any more"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A PROVEN STAMPED FILE THE KIT DID NOT CHANGE IS PUT BACK TO ITS SHIPPED BYTES TOO. The ordinary pass leaves a file the kit did
+# not change as the project has it, which for a stamped template means it stays stamped for ever; the migration restores it, so the
+# next release that does change it replaces it like any other file.
+# Rows: pm.md and both templates (unchanged by the kit) equal the new kit's copies after the run, and are counted as put back, not as merge items.
+# =============================================================================
+case_upgrade_restores_a_proven_file_the_kit_did_not_change() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh restores a proven stamped file the kit did not change (pm.md and the templates) to its shipped bytes, and reports them as put back"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
+  _us_upgrade_pair none
+  local f
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "the upgrade exited $(_ku_rc up), want 0: $(_ku_out up)"
+  for f in .claude/roles/pm.md .claude/templates/ISSUE.template.md .claude/templates/PRD.template.md; do
+    cmp -s "$KU_T/$f" "$KU_NEW/$f" || cf "$f, which the kit did not change, was left stamped: $(grep -m1 'XYZ' "$KU_T/$f")"
+  done
+  grep -F "put back to the kit's copy" "$SB_TMP/up.out" >/dev/null || cf "the summary does not say files were put back: $(_ku_out up)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A STAMPED FILE THE MIGRATION CANNOT PROVE IS NAMED, WITH THE REASON, AND LEFT EXACTLY AS IT IS. The adopter appended a line to dev.md:
+# reversing the stamps does not give the old shipped bytes, so the file is the adopter's. It is not a run refusal (the contract keeps those for
+# the run as a whole); it is a merge item that says the cause is the adopter's edit and not the kit's stamp, and one line says what to do.
+# Rows: dev.md keeps the adopter's line and the stamps; its merge item carries the new reason and the new copy is staged; a Next line is in the
+# checklist; the other files the migration could prove are still put back.
+# =============================================================================
+case_upgrade_names_an_unprovable_file_and_why() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh leaves a stamped file it cannot prove untouched and names it as a merge item with the reason that this project changed it beyond what kit-init stamps, with a next step, while the files it can prove are still put back"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
+  _us_upgrade_pair dev
+  local cl="$KU_T/$KU_CHECKLIST_REL" item
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "the upgrade exited $(_ku_rc up), want 0 (an unprovable file is a merge item, not a refusal): $(_ku_out up)"
+  grep -qx 'our own rule' "$KU_T/.claude/roles/dev.md" && grep -q 'XYZ-' "$KU_T/.claude/roles/dev.md" || cf "dev.md was touched although it could not be proven"
+  item="$(grep -F 'merge .claude/roles/dev.md' "$cl" | head -1)"
+  [ -n "$item" ] || cf "dev.md is not a merge item"
+  [[ "$item" == *"beyond what kit-init stamps"* ]] || cf "dev.md's merge item does not say why: $item"
+  [[ "$item" == *".kit-upgrade/files/_claude/roles/dev.md.kit-new"* ]] || cf "dev.md's merge item does not name its staged new copy: $item"
+  [ -f "$KU_T/.kit-upgrade/files/_claude/roles/dev.md.kit-new" ] || cf "dev.md's new copy is not staged"
+  grep -F 'beyond kit-init' "$cl" | grep -F 'leave <PREFIX> and <trunk> as written' >/dev/null || cf "the checklist carries no line saying what to do with such a merge item"
+  cmp -s "$KU_T/.claude/roles/pm.md" "$KU_NEW/.claude/roles/pm.md" || cf "pm.md, which could be proven, was not put back"
+  finish "$L"
+  teardown
+}
+
+# _us_verify_line — the Verify: line of the Action required item that tells a project to commit what the upgrade did to its stamped files, read
+# from the notes the kit ships. Empty when the notes have no such item.
+_us_verify_line() {
+  awk '/^- \*\*Commit what the upgrade did to your stamped files/ { f = 1; next } f && /^  Verify: / { sub(/^  Verify: /, ""); print; exit } f && /^- / { exit }' "$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" 2>/dev/null
+}
+
+# _us_verify_tree <dir> <prefix> <docs: stamped|shipped> <config: old|stub|stub-nolib> — a project as that Verify: line reads it: the twelve
+# role documents and templates it names, scripts/config.sh as the old full file or the values stub, and the library (or not).
+_us_verify_tree() {
+  local d="$1" p="$2" f
+  mkdir -p "$d/.claude/roles/archive" "$d/.claude/templates" "$d/scripts/lib"
+  for f in architect dev orchestrator pm qa refactorer; do printf 'Throughout, `<PREFIX>-NNN` is an id.\n' > "$d/.claude/roles/$f.md"; done
+  printf 'Throughout, `<PREFIX>-NNN` is an id.\n' > "$d/.claude/roles/archive/ui-designer.md"
+  for f in BUG ISSUE PRD REFACTOR SUBTASK; do printf 'id: <PREFIX>-NNN\n' > "$d/.claude/templates/$f.template.md"; done
+  if [ "$3" = stamped ]; then
+    for f in "$d"/.claude/roles/*.md "$d"/.claude/roles/archive/*.md "$d"/.claude/templates/*.md; do sed -i.bak "s|<PREFIX>|$p|g" "$f"; rm -f "$f.bak"; done
+  fi
+  case "$4" in
+    old) printf '%s\n' "ISSUE_PREFIX=\"\${ISSUE_PREFIX:-$p}\"" "validate_slug() { :; }" > "$d/scripts/config.sh" ;;
+    stub|stub-nolib)
+      printf '%s\n' "ISSUE_PREFIX=\"\${ISSUE_PREFIX:-$p}\"" '. "${BASH_SOURCE[0]%/*}/lib/config-lib.sh"' > "$d/scripts/config.sh"
+      [ "$4" = stub-nolib ] || printf '%s\n' 'validate_slug() { :; }' > "$d/scripts/lib/config-lib.sh" ;;
+  esac
+}
+
+# =============================================================================
+# CASE — THE VERIFY LINE OF THE UNSTAMP ACTION IS RIGHT ON EVERY TREE IT MEETS. --finish runs it in the project and refuses while it
+# fails, so it must fail where the action is not done (the old config still in place, or the library lost) and where a role document or
+# template still carries the project's prefix, and pass where it is done: a project whose prefix is itself PRD (the shipped text says
+# PRD-NNN for the PRD id, so the prefix check cannot apply there) included.
+# Rows (run with bash -c in each tree): old config + stamped docs 1; stub + stamped docs 1; stub + shipped docs 0; stub without the
+# library 1; another prefix 0; prefix PRD 0; one leftover stamped id after a hand merge 1.
+# =============================================================================
+case_verify_line_of_the_unstamp_action() {
+  cf_reset
+  local L="the Verify: line of the unstamp Action required item exits 1 for the old config with stamped documents, a stub with stamped documents, a stub whose library is gone and a hand merge that left one stamped id, and 0 for a stub with the shipped documents, another prefix and a prefix that is PRD"
+  local line d rc
+  line="$(_us_verify_line)"
+  [ -n "$line" ] || { skp "$L" "the notes carry no such Action required item in this tree (the migration is deleted two releases after the stamping stopped)"; return; }
+  d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _v() {  # <name> <want rc> <prefix> <docs> <config> [<hand-edit: leftover>]
+    mkdir -p "$d/$1"; _us_verify_tree "$d/$1" "$3" "$4" "$5"
+    [ "${6:-}" != leftover ] || printf 'a hand merge kept %s-NNN\n' "$3" >> "$d/$1/.claude/roles/dev.md"
+    rc=0; ( cd "$d/$1" && bash -c "$line" >/dev/null 2>&1 ) || rc=$?
+    if [ "$2" = 0 ]; then [ "$rc" -eq 0 ] || cf "$1: the Verify line exited $rc, want 0"; else [ "$rc" -ne 0 ] || cf "$1: the Verify line exited 0, want non-zero"; fi
+  }
+  _v a-old 1 XYZ stamped old
+  _v a-conv 1 XYZ stamped stub
+  _v a-new 0 XYZ shipped stub
+  _v a-nolib 1 XYZ shipped stub-nolib
+  _v b-new 0 ABC shipped stub
+  _v a-prd 0 PRD shipped stub
+  _v a-hand 1 XYZ shipped stub leftover
+  rm -rf "${d:?}"
+  finish "$L"
+}
+
+# _us_up <project> [VAR=value…] — the NEW kit's kit-upgrade.sh over <project>, from outside both trees, marked so the kill stand-ins can
+# find it (the modules cases' way); status in _us_rc, output in _us_out. A run given KILL_NTH gets a TMPDIR of its own, which teardown removes.
+_us_rc=0; _us_out=""
+_us_up() {
+  local proj="$1" kt=""; shift
+  case " $* " in *" KILL_NTH="*) kt="$(_md_kill_tmp)" ;; esac
+  rm -rf "$SB_TMP/up-records"; _us_rc=0
+  _us_out="$( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/up-records" KILL_PID_FILE="$SB_TMP/kill-pid" ${kt:+"TMPDIR=$kt"} "$@" bash -c 'echo $$ > "$KILL_PID_FILE"; exec "$@"' _ "$KU_NEW/scripts/kit-upgrade.sh" --into "$proj" 2>&1 </dev/null )" || _us_rc=$?
+}
+
+# =============================================================================
+# CASE — THE MIGRATION SURVIVES A KILL BEFORE EACH OF ITS WRITES. It writes a library, the values stub, the role lines and the restored files, in an
+# order chosen so that every kill point leaves a tree that still works, and running the upgrade again finishes it:
+# the library comes before the stub that sources it, and `-Role` lines before the scripts whose stamped set they replace.
+# Rows, after each kill: scripts/config.sh sources, gives the project's prefix and defines the library's functions; the effective role set is
+# never wider than the project's own; running the upgrade again reaches the tree an uninterrupted run leaves, byte for byte.
+# Kill points: the boundaries, the writes around config.sh, the library, process/ROLES and the checklist, and one in eight (_md_kill_points);
+# KIT_TEST_KILL_ALL=1 runs every write.
+# =============================================================================
+case_unstamp_survives_a_kill_at_every_write() {
+  cf_reset
+  make_sandbox
+  local L="a kit-upgrade that moves a stamped project's values, killed before each of its writes in turn, leaves scripts/config.sh sourcing with the project's prefix, an effective role set never wider than the project's, and a rerun that reaches the tree an uninterrupted run leaves"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
+  _us_upgrade_pair none 'PM|Dev|QA|Architect'
+  _md_make_count_shim
+  local clean="$SB_TMP/clean" run="$SB_TMP/run" rootp pts n total set_ t
+  cp -R "$KU_T" "$clean"
+  _us_up "$clean"
+  [ "$_us_rc" -eq 0 ] || { cf "(control) the uninterrupted upgrade exited $_us_rc: $(printf '%s' "$_us_out" | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
+  [ -f "$clean/scripts/lib/config-lib.sh" ] && grep -qx -- '-Refactorer' "$clean/process/ROLES" || cf "(control) the uninterrupted upgrade did not convert the stamped project (no library, or no -Refactorer line): the kill points below would measure nothing"
+  _md_snap "$clean" > "$SB_TMP/clean.snap"
+  rm -rf "$run"; cp -R "$KU_T" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"
+  _us_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace"
+  total="$(cat "$SB_TMP/count")"
+  [ "$total" -ge 10 ] || cf "(control) the kill stand-ins counted only $total write(s) in the upgrade"
+  pts="$(_md_kill_points "$SB_TMP/trace" "$rootp" 'scripts/config\.sh|scripts/lib/|process/ROLES|githooks/commit-msg|UPGRADE-CHECKLIST')"
+  for n in $pts; do
+    rm -rf "$run"; cp -R "$KU_T" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
+    _us_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" KILL_COUNT="$SB_TMP/count"
+    if [ "$_us_rc" -ne 137 ]; then cf "(write $n) exit $_us_rc, want the kill's 137"; continue; fi
+    # (a) the project's values still source
+    t="$(bash -c 'cd "$1" && . scripts/config.sh && printf "%s|%s" "$ISSUE_PREFIX" "$(type -t validate_slug)"' _ "$run" 2>&1)"
+    [ "$t" = "XYZ|function" ] || cf "(write $n) after the kill scripts/config.sh gives '$t', want XYZ|function"
+    # (b) the effective role set is never wider than the project's own (read with the new kit's library, as the project's scripts will be)
+    set_="$(bash -c '. "$1"; kit_role_set "$2"' _ "$KU_NEW/scripts/lib/role-set.sh" "$run" 2>&1)"
+    for t in $(printf '%s' "$set_" | tr '|' ' '); do
+      case "|PM|Dev|QA|Architect|" in *"|$t|"*) ;; *) cf "(write $n) after the kill the effective role set '$set_' holds $t, which the project does not" ;; esac
+    done
+    # (c) the rerun
+    _us_up "$run"
+    [ "$_us_rc" -eq 0 ] || { cf "(write $n) running the killed upgrade again exited $_us_rc: $(printf '%s' "$_us_out" | tr '\n' '|' | cut -c1-300)"; continue; }
+    _md_snap "$run" > "$SB_TMP/run.snap"
+    cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(write $n) the rerun did not reach the tree an uninterrupted run leaves: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
+  done
+  echo "      (the upgrade makes $total write(s) into the project; $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them were kill points)"
+  finish "$L"
+  teardown
 }

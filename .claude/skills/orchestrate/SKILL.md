@@ -13,9 +13,8 @@ policy/constitution; this skill is the procedure that runs it. Do not restate th
 here; defer to the role doc for the pause law, the conductor's belt, the gates, the QA
 fresh-eyes rule, the sub-issue rule, the confidence rubric, and what stays manual.
 
-Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the initializer stamps
-the real prefix into the board scripts and templates) and `<trunk>` is the project's single
-trunk branch, default `main`.
+Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX`
+in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 
 ## Invocation
 

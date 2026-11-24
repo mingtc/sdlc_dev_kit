@@ -403,7 +403,7 @@ if [ "$NOTE_ONLY" -eq 0 ]; then
   fi
 fi
 
-# Derived by lib/role-set.sh kit_role_resolve; this literal is only its stamped default (see there).
+# Derived by lib/role-set.sh kit_role_resolve; this literal is only its shipped default (the project's set is process/ROLES; see there).
 ROLE_SET_DEFAULT='PM|Dev|QA|Refactorer|UIDesigner|Orchestrator|Architect'
 if command -v kit_role_resolve >/dev/null 2>&1; then
   kit_role_resolve "$SCRIPT_DIR/.." "$ROLE_SET_DEFAULT"

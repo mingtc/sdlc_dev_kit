@@ -214,114 +214,6 @@ EOF
 }
 
 # =============================================================================
-# THE UPGRADE NOTES' "MUST PRINT NOTHING" STAMP CHECKS PRINT NOTHING ON A FRESH ADOPTED TREE
-# =============================================================================
-# The notes tell an upgrade seat to run two `git grep` lines and expect no output. A role doc
-# legitimately names process/KIT-FEEDBACK.md, so a check that does not exempt that protected name
-# prints on every correctly stamped tree and the seat learns to ignore it. THE COMMANDS ARE READ
-# FROM THE NOTES FILE AT RUN TIME, never typed here: a copy stays green through any edit to the real
-# text. Each is the notes' own line that searches .claude/roles or .claude/templates.
-case_release_notes_stamp_checks_print_nothing_on_an_adopted_tree() {
-  cf_reset
-  local title="release notes: the printed stamp checks print nothing on a fresh adopted tree"
-  if ! has_kit_init; then skp "$title" "scripts/kit-init.sh absent"; return; fi
-  if ! has_issue_template; then skp "$title" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md"
-  [ -f "$notes" ] || { skp "$title" "process/KIT-RELEASE-NOTES.md absent"; return; }
-
-  # THE OPERAND — the printed lines, extracted before anything runs.
-  local cmds=() c
-  while IFS= read -r c; do
-    [ -n "$c" ] && cmds+=("$c")
-  done < <(sed -n -E 's/^[[:space:]]+(git grep -nE .* -- \.claude\/(roles|templates) .*)$/\1/p' "$notes")
-  [ "${#cmds[@]}" -eq 2 ] \
-    || { cf "expected exactly 2 printed stamp-check commands in process/KIT-RELEASE-NOTES.md (one over .claude/roles, one over .claude/templates), found ${#cmds[@]} — the extraction no longer reads the notes' shape, so the assertion has no operand"; finish "$title"; return; }
-
-  kit_init_sandbox
-  publish_sandbox
-
-  local out rc
-  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)"; rc=$?
-  [ "$rc" -eq 0 ] || { cf "kit-init exited $rc: $out"; finish "$title"; teardown; return; }
-
-  # The tree must hold what the checks search, or silence proves nothing.
-  [ -n "$(git -C "$SB_WORK" ls-files -- .claude/roles)" ] \
-    || cf "the adopted tree tracks no file under .claude/roles — the checks have nothing to search"
-
-  local got
-  for c in "${cmds[@]}"; do
-    got="$(cd "$SB_WORK" && eval "$c" 2>&1 || true)"
-    [ -z "$got" ] \
-      || cf "the notes' printed check '$c' printed on a correctly stamped tree:
-$(printf '%s' "$got" | sed 's/^/      /')"
-  done
-
-  finish "$title (commands read from the notes at run time)"
-  teardown
-}
-
-# =============================================================================
-# THE NOTES' `--roles` STAMP CHECK WORKS ON BOTH UPGRADE ROUTES
-# =============================================================================
-# The check lists scripts that still carry the release's SHIPPED role set. It must name that set
-# from something both routes hold. The git route has a `kit` branch; the default route
-# (kit-upgrade.sh) has none, so a check that reads one collapses to an empty pattern and lists every
-# script. THE COMMAND IS READ FROM THE NOTES FILE AT RUN TIME; the zip it names is the one operand
-# substituted, and only if the notes name it.
-case_release_notes_roles_stamp_check_works_on_both_routes() {
-  cf_reset
-  local title="release notes: the --roles stamp check prints nothing on a stamped tree on either upgrade route and names an unstamped script"
-  if ! has_kit_init; then skp "$title" "scripts/kit-init.sh absent"; return; fi
-  if ! has_issue_template; then skp "$title" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  command -v zip >/dev/null 2>&1 || { skp "$title" "zip absent"; return; }
-  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md"
-  [ -f "$notes" ] || { skp "$title" "process/KIT-RELEASE-NOTES.md absent"; return; }
-
-  # THE OPERAND, extracted before anything runs.
-  local cmds=() c
-  while IFS= read -r c; do
-    [ -n "$c" ] && cmds+=("$c")
-  done < <(sed -n -E 's/^[[:space:]]+(grep -lF -- .* scripts\/\*\.sh scripts\/githooks\/\*)$/\1/p' "$notes")
-  [ "${#cmds[@]}" -eq 1 ] \
-    || { cf "expected exactly 1 printed --roles stamp check in process/KIT-RELEASE-NOTES.md, found ${#cmds[@]} — the extraction no longer reads the notes' shape, so the assertion has no operand"; finish "$title"; return; }
-
-  kit_init_sandbox
-  publish_sandbox
-
-  # The release as shipped: a zip holding the hook before kit-init stamps it.
-  local zip="$SB_TMP/project-kit-vX.zip" placeholder='<path-to>/project-kit-v<X.Y.Z>.zip'
-  ( cd "$SB_WORK" && zip -q "$zip" scripts/githooks/commit-msg ) \
-    || _fixture_die "case_release_notes_roles_stamp_check_works_on_both_routes: could not zip the shipped hook"
-  c="${cmds[0]//"$placeholder"/$zip}"
-
-  local new='Alpha|Beta|Gamma' out rc=0 got
-  out="$(KIT_INIT_ROLE="$(printf '%s' "$new" | cut -d'|' -f1)" "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --roles "$new" 2>&1)" || rc=$?
-  [ "$rc" -eq 0 ] || { cf "kit-init --roles exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"; finish "$title"; teardown; return; }
-
-  # (a) the kit-upgrade.sh route: no `kit` branch exists.
-  git -C "$SB_WORK" rev-parse -q --verify refs/heads/kit >/dev/null 2>&1 \
-    && _fixture_die "case_release_notes_roles_stamp_check_works_on_both_routes: the sandbox already has a kit branch, so route (a) is not the default route"
-  got="$(cd "$SB_WORK" && eval "$c" 2>/dev/null || true)"
-  [ -z "$got" ] || cf "(a) default route (no kit branch): the notes' --roles check printed on a correctly stamped tree: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-200)"
-
-  # (b) the git route: the kit branch exists.
-  git -C "$SB_WORK" branch kit >/dev/null 2>&1 || _fixture_die "case_release_notes_roles_stamp_check_works_on_both_routes: could not make the kit branch"
-  got="$(cd "$SB_WORK" && eval "$c" 2>/dev/null || true)"
-  [ -z "$got" ] || cf "(b) git route (kit branch present): the notes' --roles check printed on a correctly stamped tree: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-200)"
-
-  # (control) the check is not silent for want of a pattern: one script carrying the shipped set again is named.
-  perl -i -pe "s/^ROLE_PREFIXES='.*'\$/ROLE_PREFIXES='$KIT_NEUTRAL_ROLE_PREFIXES'/" "$SB_WORK/scripts/githooks/commit-msg"
-  grep -qF -- "'$KIT_NEUTRAL_ROLE_PREFIXES'" "$SB_WORK/scripts/githooks/commit-msg" \
-    || _fixture_die "case_release_notes_roles_stamp_check_works_on_both_routes: the shipped set was not planted back"
-  got="$(cd "$SB_WORK" && eval "$c" 2>/dev/null || true)"
-  [ "$got" = "scripts/githooks/commit-msg" ] \
-    || cf "(control) the check did not name exactly the script that carries the shipped set again: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-200)"
-
-  finish "$title (command read from the notes at run time)"
-  teardown
-}
-
-# =============================================================================
 # kit-init's OWN COMMITS DECLARE THE PRE-ROLE HAT. A day-one tree has no session hat and the
 # commit guard refuses a commit with none, so the initializer declares its hat (the pre-role hat
 # the subject names) for each commit it makes: the initialization commit and the self-check's.
@@ -799,18 +691,20 @@ case_kit_init_happy() {
   [ "$rc" -eq 0 ] || cf "kit-init exited $rc: $out"
   printf '%s\n' "$out" | grep 'kit-init COMPLETE and PROVEN' >/dev/null || cf "no COMPLETE-and-PROVEN line: $out"
   printf '%s\n' "$out" | grep '✗' >/dev/null && cf "a self-check assertion failed: $out"
-  # The prefix reached the TEMPLATE BODY — the check a silent substitution no-op fails.
+  # The prefix reached the project's own files and the MINTED card, and NO kit file: the scratch card carries the
+  # real prefix, the templates keep their notation.
   printf '%s\n' "$out" | grep "id: SBX-000" >/dev/null \
-    || cf "the self-check did not report the stamped frontmatter id: $out"
-  grep -q 'ISSUE_PREFIX:-SBX' "$SB_WORK/scripts/config.sh" || cf "scripts/config.sh was not stamped"
-  grep -q 'SBX-' "$SB_WORK/.claude/templates/ISSUE.template.md" || cf "the ISSUE template body was not stamped"
+    || cf "the self-check did not report the minted frontmatter id: $out"
+  grep -q 'ISSUE_PREFIX:-SBX' "$SB_WORK/scripts/config.sh" || cf "scripts/config.sh did not get the project's prefix"
   grep -q '<PREFIX>' "$SB_WORK/.claude/templates/ISSUE.template.md" \
-    && cf "the angle-bracket prefix placeholder SURVIVED in the template"
-  # The CENSUS is asserted, not promised.
-  printf '%s\n' "$out" | grep "census — prefix placeholders" >/dev/null \
-    || cf "the census did not report on prefix placeholders: $out"
-  printf '%s\n' "$out" | grep -E "census — prefix placeholders[^:]*: 0 in" >/dev/null \
-    || cf "the census did not report ZERO surviving prefix placeholders: $out"
+    || cf "the angle-bracket prefix placeholder is GONE from the template: kit-init stamped a kit file"
+  grep -q 'SBX-' "$SB_WORK/.claude/templates/ISSUE.template.md" \
+    && cf "the ISSUE template carries the project's prefix: kit-init stamped a kit file"
+  # The CENSUS is asserted, not promised: nothing stamped.
+  printf '%s\n' "$out" | grep -E "census — nothing stamped" >/dev/null \
+    || cf "the census did not report on what was stamped: $out"
+  printf '%s\n' "$out" | grep -E "census — .*was changed on day one" >/dev/null \
+    && cf "the census says a kit file was changed on day one: $out"
   # A hat declaration is session state.
   printf '%s\n' "$out" | grep 'hat declaration is invisible to git status' >/dev/null \
     || cf "the self-check did not prove the session-role ignore entry: $out"
@@ -1024,53 +918,6 @@ case_kit_init_trunk_stamp_spares_main_as_a_place() {
   grep -qF "from the primary checkout on the trunk" "$SB_WORK/.claude/roles/dev.md" || cf "dev.md does not name the trunk where it means the trunk"
   teardown
   finish "kit-init --trunk develop: a place stays a place, the trunk is stamped where it is meant"
-}
-
-# =============================================================================
-# CASE — kit-init matches the seams' current defaults literally, or refuses them
-#
-# The old name, prefix and trunk are read from the seams, not typed, so a hand-edited default
-# reaches the stamp's pattern side. Matched as a regular expression, a name default 'o.e' would
-# rewrite 'role', a prefix default '.I.' would rewrite 'JIT-', and a last-resort trunk 'rel.1'
-# would rewrite 'relx1'.
-# =============================================================================
-case_kit_init_matches_old_values_literally() {
-  cf_reset
-  local L="kit-init: the name and last-resort trunk defaults are matched literally, a non-alphanumeric prefix default refused"
-  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
-  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local out rc doc
-  kit_init_sandbox
-  doc="$(probe_pick "$SB_WORK/.claude/roles" -name '*.md')" || true
-  if [ -z "$doc" ]; then teardown; skp "$L" "no role doc to stamp"; return; fi
-  sed -i.bak 's/^PROJECT_NAME=.*/PROJECT_NAME="${PROJECT_NAME:-o.e}"/' "$SB_WORK/scripts/config.sh"
-  printf '\nmarker: o.e ohe\n' >> "$doc"; rm -f "$SB_WORK/scripts/config.sh.bak"
-  publish_sandbox
-  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --project-name Foo 2>&1)" || rc=$?
-  [ "$rc" -eq 0 ] || cf "name 'o.e': kit-init exited $rc: $(printf '%s' "$out" | grep -m2 '✗' | tr '\n' '|' | cut -c1-200)"
-  grep -qx 'marker: Foo ohe' "$doc" || cf "name 'o.e': the planted line reads '$(grep '^marker:' "$doc")', not 'marker: Foo ohe'"
-  teardown
-
-  kit_init_sandbox
-  sed -i.bak 's/^ISSUE_PREFIX=.*/ISSUE_PREFIX="${ISSUE_PREFIX:-K.T}"/' "$SB_WORK/scripts/config.sh"
-  rm -f "$SB_WORK/scripts/config.sh.bak"
-  publish_sandbox
-  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
-  [ "$rc" -ne 0 ] || cf "prefix 'K.T': kit-init exited 0"
-  printf '%s' "$out" | grep -F "ISSUE_PREFIX default 'K.T'" >/dev/null || cf "prefix 'K.T': the refusal does not name the default"
-  [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "prefix 'K.T': the tree was modified before the refusal"
-  teardown
-
-  kit_init_sandbox
-  doc="$(probe_pick "$SB_WORK/.claude/roles" -name '*.md')" || true
-  sed -i.bak 's/^KWT_TRUNK_LAST_RESORT=.*/KWT_TRUNK_LAST_RESORT="${KWT_TRUNK_LAST_RESORT:-rel.1}"/' "$SB_WORK/scripts/lib/kanban-worktree.sh"
-  printf '\nmarker: rel.1 relx1\n' >> "$doc"; rm -f "$SB_WORK/scripts/lib/kanban-worktree.sh.bak"
-  publish_sandbox
-  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
-  [ "$rc" -eq 0 ] || cf "trunk 'rel.1': kit-init exited $rc: $(printf '%s' "$out" | grep -m2 '✗' | tr '\n' '|' | cut -c1-200)"
-  grep -qx "marker: $SB_TRUNK relx1" "$doc" || cf "trunk 'rel.1': the planted line reads '$(grep '^marker:' "$doc")', not 'marker: $SB_TRUNK relx1'"
-  teardown
-  finish "$L"
 }
 
 # =============================================================================
@@ -3450,50 +3297,6 @@ case_minted_prd_free_card_names_no_prd() {
   [ "$n" -ge 2 ] || _fixture_die "case_minted_prd_free_card_names_no_prd: only $n card(s) read."
 
   finish "$L"
-  teardown
-}
-
-# =============================================================================
-# CASE — THE TEMPLATE HEADER SURVIVES THE STAMP IT DESCRIBES.
-#
-# Each card template's header explains the prefix and trunk substitutions. If it spells the
-# tokens out, kit-init rewrites its own explanation into a sentence with no referent. Only an
-# end-to-end kit-init run can see readability after the stamp.
-# =============================================================================
-case_template_header_survives_the_stamp() {
-  cf_reset
-  if ! has_kit_init; then skp "the template header survives the stamp" "scripts/kit-init.sh absent"; return; fi
-  if ! has_issue_template; then skp "the template header survives the stamp" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  kit_init_sandbox
-  publish_sandbox
-
-  local out rc=0 t base hdr n=0
-  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
-  [ "$rc" -eq 0 ] || { cf "kit-init exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"; finish "the template header survives the stamp"; teardown; return; }
-
-  # ── INSTRUMENT CHECK FIRST. Every assertion below is "a token is ABSENT from the
-  #    header", which a kit-init that did nothing at all satisfies perfectly.
-  grep -q 'SBX-' "$SB_WORK/.claude/templates/ISSUE.template.md" \
-    || cf "(instrument) the ISSUE template BODY was not stamped — kit-init did nothing, and every absence asserted below is meaningless"
-
-  for t in "$SB_WORK"/.claude/templates/*.template.md; do
-    [ -e "$t" ] || continue
-    base="$(basename "$t")"; n=$((n+1))
-    hdr="$(awk '/^<!-- KIT-CLASS:/{p=1} p{print} p && /-->/{exit}' "$t")"
-    [ -n "$hdr" ] || { cf "$base: no KIT-CLASS header block after init"; continue; }
-    # THE STAMPED VALUES MUST NOT APPEAR INSIDE THE EXPLANATION.
-    printf '%s\n' "$hdr" | grep -w 'SBX' >/dev/null \
-      && cf "$base: the post-init header names the stamped PREFIX value — kit-init rewrote the sentence that explains kit-init, and the adopter reads a claim with no referent"
-    printf '%s\n' "$hdr" | grep -w "$SB_TRUNK" >/dev/null \
-      && cf "$base: the post-init header names the stamped TRUNK value where it should be describing a token"
-    # …and the instruction that is still in force survived.
-    printf '%s\n' "$hdr" | grep -i 'never leave' >/dev/null \
-      || cf "$base: the post-init header lost its fill instruction"
-  done
-  [ "$n" -ge 5 ] || { _member_removed .claude/templates/REFACTOR.template.md && [ "$n" -ge 4 ]; } \
-    || cf "only $n template(s) were examined — the glob stopped matching the tree, which is NOT proof the tree is clean"
-
-  finish "the template header survives the stamp: across $n template(s), the post-init KIT-CLASS block names neither stamped value and keeps its fill instruction, while the bodies are demonstrably stamped"
   teardown
 }
 

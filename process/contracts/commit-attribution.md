@@ -99,7 +99,7 @@ judgement about the change's content.
 
 - `scripts/githooks/commit-msg` — KIT-CLASS **MIXED**: this sheet describes the **kit half**
   (the closed set, enforced at write time, with an instructive refusal). The set's *membership*
-  is the project's law and must be replaced on adoption — the initializer stamps it.
+  is the project's law and is set on adoption — `kit-init --roles` writes the project's difference from the kit's set into `process/ROLES`.
 - `scripts/githooks/applypatch-msg` — KIT-CLASS: KIT. The same rule on the patch-application
   entrance.
 - `scripts/githooks/prepare-commit-msg` — KIT-CLASS: KIT. The same rule on the replay entrance: it

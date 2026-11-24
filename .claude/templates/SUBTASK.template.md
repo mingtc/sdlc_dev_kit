@@ -1,9 +1,7 @@
-<!-- KIT-CLASS: KIT — subtask template (the Orchestrator's decomposition slice). Two
-     placeholders are STAMPED by the
-     initializer: the ISSUE-PREFIX token and the TRUNK token, and this directory is one the
-     initializer reaches. **The tokens are described rather than spelled here on purpose** — a
-     header that names them literally is rewritten by the very substitution it is explaining, and
-     every initialized tree then carried a sentence with no referent.
+<!-- KIT-CLASS: KIT — subtask template (the Orchestrator's decomposition slice). `<PREFIX>` and `<trunk>` below are NOTATION: the
+     initializer does not rewrite this file, so a project's copy stays byte-identical to the kit's and an
+     upgrade replaces it. The creating script writes the card's own id and dates; the prefix is
+     `ISSUE_PREFIX` in scripts/config.sh and the trunk is the project's single trunk branch.
      Everything else in angle brackets is for the author to fill in — never leave one in a live
      issue; no script refuses a card for them (the move to dev_complete only warns). If your initializer has not wired a key, substitute it by hand before first use.
      NO `blocks:` / `blocked_by:` in this frontmatter, by decision: a dependency outside the parent

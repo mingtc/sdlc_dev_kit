@@ -183,7 +183,7 @@ and a disposition at the same time.
 | Disposition | Meaning | Members in this seed |
 |---|---|---|
 | **KEEP** | Travels unedited; stays visibly the kit's. **Some surfaces inside `process/**` are declared blanks and are named here rather than counted:** the *your project's instance* section that MOST doctrine sheets carry (not all — a sheet that is pure pattern has none, and **says so in its own header, which is the signal to read**: `grep -LiE '^<!-- KIT-CLASS:.*(fill-in|instance)' process/doctrine/*.md` — the header is where each sheet declares its split, so ask the header, not the prose), this manifest's § 4 debt list, the hygiene checklist's evidence column, and everything under `process/templates/`, which is hand-filled shapes throughout (see its own row below). *They are still `KEEP`, because what travels unedited is the SHEET — a bounded blank inside it is where the project's own text goes, not an edit to the kit's half. Read "travels unedited" without this and a reader leaves every one of them empty.* | `process/**`, `.claude/skills/**` |
-| **STAMP** | The initializer rewrites values; the structure stays the kit's. | `.claude/templates/`, `.claude/roles/`, `scripts/config.sh`'s `ISSUE_PREFIX`/`PRD_PREFIX`/`PROJECT_NAME`, and under `--roles` the enforcing seams § 2.4 marks *Stamped* |
+| **STAMP** | *Retired.* The initializer once rewrote values into kit files, and every later upgrade of them was a hand merge. It now fills only FILL files, so no file carries this class. | — (the role documents and templates keep `<PREFIX>-NNN` and `<trunk>`; the project's values are in `scripts/config.sh`, which is FILL, and `process/ROLES`) |
 | **FILL** | Ships as a shape with blanks. **Not done until no blank remains.** | `PROJECT.md`, `.env.example`, `.gitignore`'s build section, `scripts/verify.sh`'s `GATES`, `scripts/release.sh`'s config block, `setup.sh`'s runtime half, `scripts/config.sh`'s `CODE_GLOBS`/`TEST_GLOBS` — **the initializer never stamps these two**, the same FILL shape as `GATES`, not done until filled or declared deliberately empty |
 | **REPLACE** | Ships as **scaffolding to be thrown away and rewritten** — never edited into shape. | `AGENTS.md`, `README.md` |
 | **SEED** | Ships empty or skeletal; accumulates this project's own content. | `progress.md`, `ARCHIVE.md`, `progress/**`, `requirements/CORPUS.md`, `requirements/DECISIONS.md`, `dev/**`, `process/ROLES` |
@@ -269,8 +269,8 @@ mistaken for a finished one will be.
 
 - **KEEP** — nothing. Leaving it alone is the correct action, and an edit to a KEEP file is drift
   the next extraction pays for.
-- **STAMP** — the initializer, once, at setup. A STAMP file nobody stamped still holds the kit's
-  placeholder values.
+- **STAMP** — retired: no file is rewritten by the initializer any more (the class stays in this table so a project stamped by an
+  older kit can read what it was).
 - **FILL** — a human or an agent, by hand, reading the blank's own instruction. **A blank left in a
   FILL file is not a cosmetic debt:** `verify.sh`'s `GATES` ships empty, so an unfilled one is a
   gate runner with nothing to run, and the first landing sets the precedent that landings are
@@ -375,7 +375,7 @@ names the guard whose job is to keep it honest.
 | `.claude/skills/` | The named practices, one directory each, plus an index. |
 | `.claude/agents/` | Leaf-worker agent definitions — **this is where the model/effort ladder's defaults physically live** ([`doctrine/model-provisioning.md`](doctrine/model-provisioning.md) § B.1). |
 | `.claude/workflows/` | The serial and paired multi-issue runners. |
-| `.claude/templates/` | **COPY — and every file in it is marked `KIT-CLASS: KIT`, which is the authority.** The item templates travel whole; `kit-init.sh` stamps values INTO them, and § 4.6 states exactly how far that stamp reaches. |
+| `.claude/templates/` | **COPY — and every file in it is marked `KIT-CLASS: KIT`, which is the authority.** The item templates travel whole; `kit-init.sh` leaves them byte-identical (they say `<PREFIX>-NNN` and `<trunk>`), and § 4.6 says what the older stamp reached, for a project that still carries it. |
 | **The kanban script set** — § 1.1 | The executable half of the kit. |
 | `setup.sh` | **MIXED**: the frame is the kit's, the language runtime is yours. See § 1.1. |
 | `modules/` | **Optional overlays, shipped DISARMED and off.** One directory per module (`module.manifest`, its files, a `SETUP.md` and an optional `setup.sh`, an optional `RELEASE-NOTES.md`, its own self-test cases under `test/`); a harness-facing name is stored as the core stores it (`_claude/`), so nothing here is read by a harness. A file that is copied into a shared file or minted into a card carries no `KIT-CLASS:` marker, since it would be copied with it; its class is the module's. `scripts/module.sh enable <name>` places a module and records it, with the sha256 of each file, in `process/MODULES` — **a state file `module.sh` writes and the zip never ships, `MIXED`**, so an upgrade has no copy of it to replace. Delete a module's directory, or `modules/`, to decline it; [`MODULES.md`](MODULES.md) is the guide and [`contracts/module-lifecycle.md`](contracts/module-lifecycle.md) the contract. |
@@ -414,8 +414,8 @@ where they record what they chose.
 Every category below is named **exhaustively**, so counting its own list is the census — no
 subtotal is stated separately (§ The one rule about counting).
 
-**Bootstrap (KIT):** `kit-init.sh` — **the executable initializer; run it first.** It stamps the
-seams, creates the board, wires the git hooks path, then **proves** the result with a self-check. § 1.3 is
+**Bootstrap (KIT):** `kit-init.sh` — **the executable initializer; run it first.** It fills the
+project's values into the files that are the project's, creates the board, wires the git hooks path, then **proves** the result with a self-check. § 1.3 is
 written around it.
 
 **Upgrade (KIT):** `kit-upgrade.sh` — run from a NEWER kit's unzipped copy against an adopted tree:
@@ -743,8 +743,9 @@ table below is the list, and the table is the count — and naming only the adap
 drifts: a hook that accepts a role the board mover does not leaves the seat that holds it
 unable to move a card, borrowing another hat.
 
-**THE TABLE HAS TWO REGISTERS AND THEY BEHAVE OPPOSITELY.** Some rows are seams `kit-init --roles`
-**stamps**; others are documentation it **deliberately never touches**. A reader who cannot tell them
+**THE TABLE HAS TWO REGISTERS AND THEY BEHAVE OPPOSITELY.** Some rows are seams that carry the kit's
+own role set (`kit-init --roles` used to rewrite them; it now writes the project's difference into `process/ROLES` and edits none, so a
+`yes` below says the seam holds the kit's literal); others are documentation it **deliberately never touches**. A reader who cannot tell them
 apart can go wrong in two opposite directions:
 add a new enforcing seam and assume the initializer would find it, or "fix" the initializer to also
 rewrite the adapter. The `Stamped?` column is the register, and it is mechanical rather than prose.
@@ -800,8 +801,8 @@ orchestrator's ladder, no `set-models.sh` class. Arm `[s]` compares pins with la
 model-table rows still `<fill in>` only in a role doc that has such a table, so a role doc without
 one is not reported.
 
-**Derive the STAMPED register rather than trusting this table to be current** (what `kit-init --roles`
-rewrites) — the table is the statement of intent, the recipe is the measurement, and a disagreement
+**Derive the register of seams that carry the kit's role set rather than trusting this table to be current**
+— the table is the statement of intent, the recipe is the measurement, and a disagreement
 between them is a finding:
 
 ```sh

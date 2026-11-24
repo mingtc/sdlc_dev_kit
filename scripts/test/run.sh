@@ -694,8 +694,6 @@ CASES=(
   case_kit_init_disposition_markers_intact
   case_kit_init_prefix_stamp_keeps_the_prd_template_slot_line
   case_kit_init_prefix_stamp_keeps_shipped_file_names
-  case_release_notes_stamp_checks_print_nothing_on_an_adopted_tree
-  case_release_notes_roles_stamp_check_works_on_both_routes
   case_archive_requires_the_retired_store
   case_archive_missing_index_lists_the_store
   case_archive_refuses_a_name_already_retired
@@ -879,7 +877,6 @@ CASES=(
   case_kit_init_roles_refuses_what_it_cannot_stamp
   case_kit_init_stamps_any_legal_trunk
   case_kit_init_trunk_stamp_spares_main_as_a_place
-  case_kit_init_matches_old_values_literally
   case_kit_init_stamps_project_md
   case_kit_init_signs_with_the_pre_role_hat
   case_kit_init_generated_runner_speaks_the_frame
@@ -938,7 +935,6 @@ CASES=(
   case_minted_card_carries_what_the_mint_knew
   case_minted_card_claims_only_what_it_was_given
   case_minted_prd_free_card_names_no_prd
-  case_template_header_survives_the_stamp
   case_leaf_workers_carry_the_common_sections
   case_provisioning_ceiling_keeps_the_seat_rule
   case_agent_model_pins_match_their_declaration
@@ -1077,6 +1073,16 @@ CASES=(
   case_an_ac_bullet_reader_does_not_fail_when_the_body_runs_on_after_the_bullet
   case_every_core_case_is_defined_where_the_shipped_add_ons_are
   case_unstamp_accepts_only_what_the_old_manifest_row_proves
+  case_upgrade_replaces_a_proven_stamped_file_without_a_merge_item
+  case_upgrade_restores_a_proven_file_the_kit_did_not_change
+  case_upgrade_names_an_unprovable_file_and_why
+  case_verify_line_of_the_unstamp_action
+  case_unstamp_survives_a_kill_at_every_write
+  case_kit_init_leaves_kit_files_byte_identical
+  case_cards_mint_from_unstamped_templates
+  case_config_stub_is_frozen
+  case_config_split_sources_like_the_single_file
+  case_roles_file_removes_with_a_minus_line
   case_isolation
 )
 
