@@ -19,12 +19,17 @@
 #   ./scripts/notify/stall.sh --quiet-minutes 90            # report; exit 3 if stalled
 #   ./scripts/notify/stall.sh --quiet-minutes 90 --notify    # ...and send through notify.sh
 #   ./scripts/notify/stall.sh --quiet-minutes 90 --remote upstream
+#   ./scripts/notify/stall.sh --quiet-minutes 90 --notify --session <label>   # the label the message carries (default stall-watch)
 #   ./scripts/notify/stall.sh --help
+#
+# --notify reaches somebody only when a backend is configured (NOTIFY_BACKEND, scripts/notify.sh); with none, it
+# prints "NOT DELIVERED" and the finding stands on this output alone. Nothing here schedules the run.
 #
 # Exit codes, because a caller needs to branch on them:
 #   0  moving   — something on the remote is newer than the threshold
 #   3  STALLED  — nothing has moved within the threshold. NOT an error; a finding.
-#   1  unknown  — the remote could not be read. Unknown and alive are different answers.
+#   1  unknown  — the remote could not be read, or its newest head is dated more than 15 minutes ahead of
+#                 this clock (a bad date, not a sign of life). Unknown and alive are different answers.
 #   2  usage error: a missing, bad or unknown argument. Nothing was read.
 set -uo pipefail
 
@@ -89,6 +94,13 @@ fi
 NOW="$(date +%s)"
 QUIET_SECONDS=$(( QUIET_MINUTES * 60 ))
 AGE=$(( NOW - NEWEST ))
+# A DATE AHEAD OF THIS CLOCK IS NOT A SIGN OF LIFE: one head committed with a future date would read as "moving" for as
+# long as the date lies ahead. Beyond a skew allowance it is UNKNOWN, naming the ref; within it, the age is zero.
+if [ "$AGE" -lt -900 ]; then
+  echo "stall.sh: UNKNOWN — the newest head on '$REMOTE', '$NEWEST_REF', is dated $(( (NEWEST - NOW) / 60 ))m ahead of this clock (more than 15m of skew). A bad committer date or a wrong clock cannot say whether work is moving, so this reports unknown rather than moving." >&2
+  exit 1   # exit-class: internal
+fi
+[ "$AGE" -ge 0 ] || AGE=0
 AGE_MIN=$(( AGE / 60 ))
 HEADS="$(printf '%s\n' "$LS" | grep -c 'refs/heads/' || true)"
 
@@ -102,7 +114,7 @@ if [ "$AGE" -gt "$QUIET_SECONDS" ]; then
   echo "$MSG"
   if [ "$DO_NOTIFY" = true ]; then
     if [ -x "$SCRIPT_DIR/../notify.sh" ]; then
-      "$SCRIPT_DIR/../notify.sh" attention "$MSG" --session "$SESSION" || true
+      "$SCRIPT_DIR/../notify.sh" attention "$MSG" --session "$SESSION" --warn-if-skipped || true
     else
       echo "stall.sh: scripts/notify.sh is not executable or not present, so --notify reached nobody. THE FINDING ABOVE STANDS AND WAS NOT DELIVERED." >&2
     fi
