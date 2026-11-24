@@ -684,12 +684,26 @@ case_kit_init_happy() {
   if ! has_kit_init; then skp "kit-init: end-to-end init + self-check" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "kit-init: end-to-end init + self-check" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
+  # THE CENSUS'S OPERAND: a manifest holding the rows of the role documents and templates this sandbox carries byte for byte
+  # as shipped (a sandbox copy the neutralizer changed has no row to be held to). Without it the self-check says "not counted"
+  # and a stamp that crept back into a role document would pass.
+  local cm="$SB_WORK/process/KIT-MANIFEST" cn=0 ch cpath crest
+  if [ -f "$REAL_REPO_ROOT/process/KIT-MANIFEST" ]; then
+    mkdir -p "$SB_WORK/process"; : > "$cm"
+    while IFS='  ' read -r ch cpath crest; do
+      case "$cpath" in .claude/roles/*.md|.claude/templates/*.md) ;; *) continue ;; esac
+      [ -f "$SB_WORK/$cpath" ] && [ "$(_old_sha "$SB_WORK/$cpath")" = "$ch" ] || continue
+      printf '%s  %s  %s\n' "$ch" "$cpath" "$crest" >> "$cm"; cn=$((cn + 1))
+    done < <(grep -v '^#' "$REAL_REPO_ROOT/process/KIT-MANIFEST" 2>/dev/null)
+  fi
   publish_sandbox
 
   local out rc
   out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || cf "kit-init exited $rc: $out"
   printf '%s\n' "$out" | grep 'kit-init COMPLETE and PROVEN' >/dev/null || cf "no COMPLETE-and-PROVEN line: $out"
+  [ "$cn" -eq 0 ] || printf '%s\n' "$out" | grep -F "census — nothing stamped: $cn of $cn file(s)" >/dev/null \
+    || cf "the census did not count the $cn role document(s) and template(s) the sandbox carries as shipped: $(printf '%s\n' "$out" | grep -m3 'census' | tr '\n' '|')"
   printf '%s\n' "$out" | grep '✗' >/dev/null && cf "a self-check assertion failed: $out"
   # The prefix reached the project's own files and the MINTED card, and NO kit file: the scratch card carries the
   # real prefix, the templates keep their notation.

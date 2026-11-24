@@ -305,7 +305,7 @@ _us_verify_tree() {
 # fails, so it must fail where the action is not done (the old config still in place, or the library lost) and where a role document or
 # template still carries the project's prefix, and pass where it is done: a project whose prefix is itself PRD (the shipped text says
 # PRD-NNN for the PRD id, so the prefix check cannot apply there) included.
-# Rows (run with bash -c in each tree): old config + stamped docs 1; stub + stamped docs 1; stub + shipped docs 0; stub without the
+# Rows (run with bash -c in each tree): old config + stamped docs 1; old config + shipped docs 1; stub + stamped docs 1; stub + shipped docs 0; stub without the
 # library 1; another prefix 0; prefix PRD 0; one leftover stamped id after a hand merge 1.
 # =============================================================================
 case_verify_line_of_the_unstamp_action() {
@@ -323,6 +323,7 @@ case_verify_line_of_the_unstamp_action() {
   }
   _v a-old 1 XYZ stamped old
   _v a-conv 1 XYZ stamped stub
+  _v a-oldcfg 1 XYZ shipped old
   _v a-new 0 XYZ shipped stub
   _v a-nolib 1 XYZ shipped stub-nolib
   _v b-new 0 ABC shipped stub
