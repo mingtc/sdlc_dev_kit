@@ -150,7 +150,7 @@ declared, never that it was the right one. (The one **warning** a mismatching su
 - `scripts/hooks/session-start.sh` — KIT-CLASS: KIT. Clears the declaration at session start,
   which is what makes it per-session; it runs only where `.claude/settings.json` wires it.
 - `scripts/lib/hat-file.sh` — KIT-CLASS: KIT. The declaration's location, `KIT_HAT_FILE_REL`, defined
-  once and read by both hooks, the commit gate and the initializer so a test can derive it rather than restate it —
+  once and read by both hooks, the commit gate, the landing script (a warning) and the initializer so a test can derive it rather than restate it —
   the single-definition rule from [config-seam.md](config-seam.md). It lies outside `.claude/`
   because the harness refuses a session's write there in every permission mode but bypass, and an
   unattended session could then never declare a hat. With the lib unreadable the gate blocks.

@@ -13,9 +13,10 @@
 #   - A CONFLICTING rebase is aborted, reported and returned non-zero: never resolved, never
 #     looped. Silent conflict resolution on the trunk is worse than the race.
 #   - Bounded by GIT_PUSH_RETRY_MAX. The final failure NAMES the commits that did not land.
-#   - A REJECTION IS RETRIED ONLY WHEN GIT SAYS THE REMOTE IS AHEAD (non-fast-forward, fetch first). Anything else (a hook that
-#     declines, a protected branch, a credential, a network error) is refused the same way every time, so the first attempt
-#     stops and prints what git said; it used to be called "remote advanced" five times and its words thrown away.
+#   - A REFUSAL KNOWN TO BE FINAL IS NOT RETRIED: a hook that declines, a protected branch, a credential, a remote that cannot be
+#     reached are refused the same way every time, so the first attempt stops and prints what git said. Every other rejection is
+#     retried within the bound, because a lost race is worded differently by each server ("incorrect old value provided",
+#     "failed to update ref", "fetch first", "non-fast-forward") and a list of those words would be one more thing to outgrow.
 #   - A retry waits a short RANDOM pause first (at most GIT_PUSH_RETRY_SLEEP seconds, default 1), so two landings that lost the
 #     same race do not retry in step. No pause follows the last attempt.
 #
@@ -78,10 +79,11 @@ git_push_with_retry() {
       return 0
     fi
 
-    # Retried only when git says the remote moved ahead (or says nothing: a push that fails with no words is not shown to be refused).
+    # Stopped only for a refusal known to be final. Words that say the remote moved ahead win over the final ones (a hook can
+    # print them); anything unrecognised is retried within the bound, as it always was.
     case "$push_err" in
-      ''|*"non-fast-forward"*|*"fetch first"*|*"stale info"*|*"cannot lock ref"*) ;;
-      *)
+      *"non-fast-forward"*|*"fetch first"*|*"stale info"*|*"cannot lock ref"*|*"incorrect old value"*|*"failed to lock"*|*"failed to update ref"*) ;;
+      *"hook declined"*|*"protected branch"*|*"rule violations"*|*"ermission denied"*|*"denied to"*|*"Authentication failed"*|*"could not read Username"*|*"could not read Password"*|*"Could not resolve host"*|*"Could not read from remote repository"*|*"Repository not found"*|*"Connection refused"*|*"Connection timed out"*|*"unable to access"*)
         {
           echo "Error: git_push_with_retry: $remote refused the push of HEAD to $branch at attempt $attempt/$max, and not because it moved ahead — stopping: a retry would be refused the same way. git said:"
           printf '%s\n' "$push_err" | sed 's/^/         /'
@@ -92,9 +94,10 @@ git_push_with_retry() {
         } >&2
         return 1   # return-class: internal
         ;;
+      *) ;;
     esac
 
-    echo "Warning: git_push_with_retry: push to $remote/$branch rejected (attempt $attempt/$max) — remote advanced; fetching + rebasing onto its tip." >&2
+    echo "Warning: git_push_with_retry: push to $remote/$branch rejected (attempt $attempt/$max) — not a refusal known to be final, so taken as a lost race; fetching + rebasing onto its tip." >&2
     [ "$attempt" -ge "$max" ] || _gpr_pause
 
     if ! git -C "$repo" fetch "$remote" "$branch" --quiet; then

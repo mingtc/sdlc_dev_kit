@@ -425,15 +425,16 @@ if [ -z "$BRANCH" ]; then
   fi
 fi
 
-# A BRANCH NAME IS PRINTED INTO COMMANDS below (Next: lines, the recovery), so it must be a plain one: git's own rules, no leading '-', and none
-# of the characters a shell reads. The card's `branch:` value and --branch are both typed by someone; neither is trusted to be one.
+# A BRANCH NAME IS PRINTED INTO COMMANDS below (Next: lines, the recovery), always inside single quotes, so it must be a name git accepts with no
+# leading '-' and no single quote (the one character a quoted name cannot carry). Every other name git allows, a non-ASCII one included, is quoted as it
+# stands. The card's `branch:` value and --branch are both typed by someone; neither is trusted to be one.
 _branch_ok=true
-case "$BRANCH" in -*|*[!A-Za-z0-9._/@+=%,#-]*) _branch_ok=false ;; esac
+case "$BRANCH" in -*|*\'*) _branch_ok=false ;; esac
 git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || _branch_ok=false
 if [ "$_branch_ok" != true ]; then
   kit_refuse 1 branch-name-unsafe \
-    "Error: '${BRANCH}' is a branch name this tool will not print into a command: it is not a plain one (git's rules for a name, no leading '-', and none of the characters a shell reads). NOTHING WAS CHANGED." \
-    "Next: correct the card's branch: line (or the --branch value) to the branch that holds the work, then re-run: ./scripts/finish-pr.sh ${ISSUE_ID}"
+    "Error: '${BRANCH}' is a branch name this tool will not print into a command: git does not accept it as a branch name, or it starts with '-', or it holds a single quote (the one character a printed, quoted command cannot carry). NOTHING WAS CHANGED." \
+    "Next: if the branch really has this name, rename it (git branch -m <this name> <a name without a leading '-' or a single quote>, then push the new one), set the card's branch: line to it and re-run; otherwise correct the card's branch: line (or the --branch value) to the branch that holds the work. Then: ./scripts/finish-pr.sh ${ISSUE_ID}"
 fi
 
 # A title for the squash commit subject.
@@ -448,9 +449,9 @@ TITLE="$(kit_card_field "$SRC" title --raw)"   # a title is free text: a '#' in 
 _branch_missing_next() {
   local _bm_rc=0
   GIT_TERMINAL_PROMPT=0 git -C "$MAIN_ROOT" ls-remote --exit-code --heads "$KWT_REMOTE" "$BRANCH" >/dev/null 2>&1 || _bm_rc=$?
-  BM_NEXT="Next: pass --branch <name> naming the local branch, or, if ${KWT_REMOTE} has it (it could not be asked), create it with  git fetch ${KWT_REMOTE} ${BRANCH}:${BRANCH}  and re-run."
+  BM_NEXT="Next: pass --branch <name> naming the local branch, or, if ${KWT_REMOTE} has it (it could not be asked), create it with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
   if [ "$_bm_rc" -eq 0 ]; then
-    BM_NEXT="Next: pass --branch <name> naming the local branch, or create it from the remote with  git fetch ${KWT_REMOTE} ${BRANCH}:${BRANCH}  and re-run."
+    BM_NEXT="Next: pass --branch <name> naming the local branch, or create it from the remote with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
   elif [ "$_bm_rc" -eq 2 ]; then
     BM_NEXT="Next: ${KWT_REMOTE} has no '${BRANCH}' either, so this card has no code to land. If Dev never pushed it, send the card back:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"no branch: <what happened>\"  or pass --branch <name> for the branch that holds the work."
   fi
@@ -645,7 +646,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
     if [ ! -e "$_gate_v" ] && git -C "$KWT" cat-file -e HEAD:scripts/verify.sh 2>/dev/null; then
       # ${DEFAULT_BRANCH} holds the runner and this checkout does not: a branch that deleted it, or a checkout without it. Writing one is the wrong advice.
       _gate_next="Next: ${DEFAULT_BRANCH} holds scripts/verify.sh and the gate checkout '$GATE_WORKTREE' does not: the branch '${BRANCH}' deleted it, or it is not checked out there.
-    • restore it on the branch (git checkout ${DEFAULT_BRANCH} -- scripts/verify.sh, commit, push), then re-run
+    • restore it on the branch (git fetch ${KWT_REMOTE} && git checkout ${KWT_REMOTE}/${DEFAULT_BRANCH} -- scripts/verify.sh, commit, push), then re-run
     • or gate from a worktree that has it: ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-on-${BRANCH}>"
     elif [ -n "$_gate_absent" ]; then
       _gate_next="Next: there is no usable gate here at all. The gate runner is a HARD landing

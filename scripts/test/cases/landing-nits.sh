@@ -12,7 +12,7 @@ _ln_shim_dir() { rm -rf "$1"; mkdir -p "$1"; }
 # CASE — A PUSH THE REMOTE REFUSES STOPS AT ITS FIRST ATTEMPT AND PRINTS WHAT GIT SAID.
 # git_push_with_retry sent the push's stderr to /dev/null and called EVERY rejection "remote advanced": a hook or a protection
 # rule that refuses the push was retried five times, each time with the wrong diagnosis, and the remote's own message never reached
-# the reader. A push is retried only when git says it was rejected because the remote is ahead (non-fast-forward, fetch first).
+# the reader. A refusal known to be final (a hook that declines, a protection, a credential, an unreachable remote) now stops at attempt 1; every other rejection is retried.
 #   (a) a pre-receive hook that refuses: the output carries the hook's own words;
 #   (b) one attempt, not five;  (c) the text does not say "remote advanced" for a refusal that is not one.
 # =============================================================================
@@ -38,7 +38,7 @@ case_a_push_the_remote_refuses_stops_at_its_first_attempt_and_prints_what_git_sa
 # =============================================================================
 # CASE — A PUSH THAT LOST A RACE IS RETRIED AFTER A RANDOM PAUSE, WITHIN THE BOUND.
 # The retry loop slept for nothing: five attempts in under two seconds against a rejecting remote, and two landings that lost the
-# same race retried in step. A rejection for non-fast-forward is retried after a short random pause (at most GIT_PUSH_RETRY_SLEEP
+# same race retried in step. A rejection that is not known to be final (here, non-fast-forward) is retried after a short random pause (at most GIT_PUSH_RETRY_SLEEP
 # seconds, default 1, never between the last attempt and the final failure), and GIT_PUSH_RETRY_MAX still bounds it. Shims on PATH:
 # `git` makes the first push lose to a commit another clone lands first, or rejects every push as non-fast-forward; `sleep` records
 # what it was asked for and does not sleep.
@@ -104,29 +104,41 @@ SHIM
 # CASE — finish-pr.sh REFUSES A BRANCH NAME IT CANNOT PRINT INTO A COMMAND.
 # The card's `branch:` value (or --branch) went unvalidated into the `Next:` lines of its refusals, several of them with the name
 # unquoted: a value like `feature/x;touch HOSTILE` printed a command that does something else when it is pasted. A name that is not
-# a plain branch name (git's own rules, no leading `-`, and none of the characters a shell reads) is refused before anything moves.
-#   (a) a card whose branch is `feature/x;touch${IFS}HOSTILE` (no space, so git's own check passes it and only the character rule refuses it): refused, nothing created;  (b) `--branch -x`: refused;
-#   (c) CONTROL: a safe name still reaches its dry-run plan.
+# a name that cannot be printed inside single quotes (git's own rules, no leading `-`, no single quote) is refused before anything moves; any other name git
+# allows is printed quoted and lands.
+#   (a) a card whose branch is `feature/it's;touch${IFS}HOSTILE` (git's own check passes it; only the quote rule refuses it): refused, nothing created, and the Next: says to rename;  (b) `--branch -x` and `--branch feature/a..b` (a name git itself refuses): refused;
+#   (c) CONTROL: a safe name still reaches its dry-run plan;  (d) CONTROL: a name with a shell's characters in it and a non-ASCII one (`feature/x;y`, `feature/café`) are not refused.
 # =============================================================================
 case_finish_pr_refuses_a_branch_name_it_cannot_print_into_a_command() {
   cf_reset
-  local L="finish-pr.sh refuses a branch name with a shell character or a leading dash, from the card or from --branch, before anything moves; a plain name still plans"
+  local L="finish-pr.sh refuses a branch name with a single quote or a leading dash, from the card or from --branch, before anything moves, and says to rename it; a plain name, a non-ASCII one and one with shell characters still plan"
   make_sandbox
-  local fp="$SB_WORK/scripts/finish-pr.sh" out rc
+  local fp="$SB_WORK/scripts/finish-pr.sh" out rc n
   if [ ! -f "$fp" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
-  seed_issue dev_complete "$SB_PREFIX-780" hostile chore "A hostile branch name" 'feature/x;touch${IFS}HOSTILE'
+  seed_issue dev_complete "$SB_PREFIX-780" hostile chore "A hostile branch name" "feature/it's;touch"'${IFS}'"HOSTILE"
   seed_issue dev_complete "$SB_PREFIX-781" plain chore "A plain branch name" "feature/$SB_PREFIX-781-plain"
+  seed_issue dev_complete "$SB_PREFIX-782" accent chore "A non-ASCII branch name" "feature/$SB_PREFIX-782-café"
+  seed_issue dev_complete "$SB_PREFIX-783" shellish chore "A branch name with shell characters" "feature/$SB_PREFIX-783-x;y"
   publish_sandbox
   seed_branch "$SB_PREFIX-781" plain PLAIN.txt
+  seed_branch "$SB_PREFIX-782" café ACCENT.txt
+  seed_branch "$SB_PREFIX-783" 'x;y' SHELLISH.txt
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-780" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(a) a hostile branch name exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -F 'will not print into a command' >/dev/null || cf "(a) the refusal does not say why the name is refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -F 'git branch -m' >/dev/null || cf "(a) the Next: does not say to rename a branch that really has this name: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   [ ! -e "$SB_WORK/HOSTILE" ] && [ ! -e "$SB_WORK/.kanban-wt/HOSTILE" ] || cf "(a) the hostile command ran"
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-781" --branch -x 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(b) --branch -x exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -F 'will not print into a command' >/dev/null || cf "(b) --branch -x is not refused as a name: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-781" --branch 'feature/a..b' 2>&1 )" || rc=$?
+  { [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F 'will not print into a command' >/dev/null; } || cf "(b) a name git itself refuses (feature/a..b) is not refused as a name (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-781" --dry-run 2>&1 )" || rc=$?
   { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -F 'Plan:' >/dev/null; } || cf "(c control) a plain branch name did not reach its plan (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  for n in 782 783; do
+    rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-$n" --dry-run 2>&1 )" || rc=$?
+    { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -F 'Plan:' >/dev/null; } || cf "(d control) a branch name git allows ($n) did not reach its plan (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  done
   finish "$L"
   teardown
 }
@@ -146,6 +158,8 @@ case_finish_pr_prints_no_command_with_an_unquoted_path_or_branch() {
   [ "${n:-0}" -eq 0 ] || cf "(a) $n line(s) print \$SCRIPT_DIR/move-issue.sh with no quote before it, so a path with a space does not paste: $(grep -vE '^[[:space:]]*#' "$fp" | grep -nE "[^'\"]\\\$\\{?SCRIPT_DIR\\}?/move-issue\\.sh" | head -2 | cut -c1-120 | tr '\n' '|')"
   n="$(grep -vE '^[[:space:]]*#' "$fp" | grep -cE 'rebase --onto [^ ]+ [^ ]+ \$\{?BRANCH\}?([^A-Za-z0-9_]|$)' || true)"
   [ "${n:-0}" -eq 0 ] || cf "(b) $n printed 'git rebase --onto' line(s) name the branch with no quote"
+  n="$(grep -vE '^[[:space:]]*#' "$fp" | grep -cE 'git fetch [^ ]+ \$\{?BRANCH\}?:' || true)"
+  [ "${n:-0}" -eq 0 ] || cf "(c) $n printed 'git fetch <remote> <branch>:<branch>' line(s) name the branch with no quote"
   finish "$L"
   teardown
 }
@@ -380,6 +394,74 @@ case_a_killed_trunk_gate_leaves_no_worktree_behind() {
   printf '%s\n' "$out" | grep -E "trap -- 'echo CALLER-TERM' (SIG)?TERM" >/dev/null || cf "(b control) the caller's TERM trap is not what it was before the check: $(printf '%s' "$out" | tail -2 | tr '\n' '|' | cut -c1-200)"
   left="$(ls -d "$SB_TMP/tg-tmp2"/move-issue-gate.* 2>/dev/null | tr '\n' ' ')"
   [ -z "$left" ] || cf "(b control) a passing gate left its worktree directory: $left"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A PUSH THAT LOSES A REAL SERVER-SIDE RACE IS RETRIED AND LANDS, WHATEVER WORDS THE SERVER USES.
+# A lost race is worded by the server: a push whose receive-pack started before another push updated the ref prints
+# `! [remote rejected] HEAD -> <trunk> (incorrect old value provided)` on one git, `failed to update ref` or `failed to lock` on another, with none of
+# "fetch first", "non-fast-forward" or "cannot lock ref" in it. A retry list of those words stopped such a landing at attempt 1 and left the squash local.
+# The rule is inverted: only a refusal known to be final (a hook that declines, a protection, a credential, an unreachable remote) stops at once; everything
+# else is retried within the bound.
+#   (a) a REAL race: a pre-receive hook holds this push until a second clone's push has landed; this push is retried, rebased and published, whatever git printed;
+#   (b) the words a server may use ("incorrect old value provided", "failed to update ref", "failed to lock") and words no list of ours names at all: each is retried once and lands;
+#   (c) a hook that declines (git's `(pre-receive hook declined)`) still stops at attempt 1 (the control, in the case above).
+# =============================================================================
+case_a_push_that_loses_a_real_server_side_race_is_retried_and_lands() {
+  cf_reset
+  local L="a push held by a pre-receive hook while another clone's push lands is retried and published, and so is a rejection worded 'incorrect old value provided', 'failed to update ref' or 'failed to lock'"
+  make_sandbox
+  local lib="$SB_WORK/scripts/lib/push-retry.sh" D="$SB_TMP/ln-race" bin="$SB_TMP/ln-bin2" real out rc i apid phrase n
+  if [ ! -f "$lib" ]; then skp "$L" "scripts/lib/push-retry.sh absent"; teardown; return; fi
+  publish_sandbox
+  real="$(command -v git)"
+  rm -rf "$D"; mkdir -p "$D"
+  git clone -q "$SB_ORIGIN" "$SB_TMP/ln-other2" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not clone the origin"
+  git -C "$SB_TMP/ln-other2" config user.email t@sandbox.invalid; git -C "$SB_TMP/ln-other2" config user.name t
+  # (a) the first push to reach the hook takes `held` and waits (at most 30 s) for `go`; any other push passes at once.
+  printf '#!/bin/sh\nD=%s\nif mkdir "$D/held" 2>/dev/null; then n=0; while [ ! -e "$D/go" ] && [ "$n" -lt 150 ]; do sleep 0.2; n=$((n+1)); done; fi\nexit 0\n' "'$D'" > "$SB_ORIGIN/hooks/pre-receive"
+  chmod +x "$SB_ORIGIN/hooks/pre-receive"
+  MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[Dev] local work" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not make the local commit"
+  ( cd "$SB_WORK" && env MSG_OK=1 GIT_PUSH_RETRY_SLEEP=0 bash -c '. scripts/lib/push-retry.sh; git_push_with_retry "$PWD" origin "$1"' _ "$SB_TRUNK" > "$D/a.out" 2>&1; echo $? > "$D/a.rc" ) &
+  apid=$!
+  for i in $(seq 1 100); do [ -e "$D/held" ] && break; sleep 0.2; done
+  if [ ! -e "$D/held" ]; then touch "$D/go"; kill "$apid" 2>/dev/null; cf "(a) the push under test never reached the hook within 20 s: $(tr '\n' '|' < "$D/a.out" | cut -c1-200)"; finish "$L"; teardown; return; fi
+  ( cd "$SB_TMP/ln-other2" && MSG_OK=1 "$real" commit -q --allow-empty -m "[Dev] raced ahead" && "$real" push -q origin "HEAD:$SB_TRUNK" ) >/dev/null 2>&1 || cf "(a) the second clone's push did not land"
+  : > "$D/go"
+  for i in $(seq 1 150); do [ -e "$D/a.rc" ] && break; sleep 0.2; done
+  if [ ! -e "$D/a.rc" ]; then kill "$apid" 2>/dev/null; cf "(a) the push under test was still running 30 s after the other landed"; finish "$L"; teardown; return; fi
+  wait "$apid" 2>/dev/null
+  out="$(cat "$D/a.out")"; rc="$(cat "$D/a.rc")"
+  [ "$rc" -eq 0 ] || cf "(a) a push that lost a real race exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  git -C "$SB_ORIGIN" log --format=%s -5 "$SB_TRUNK" 2>/dev/null | grep -F 'local work' >/dev/null || cf "(a) the commit that lost the race did not reach the remote"
+  git -C "$SB_ORIGIN" log --format=%s -5 "$SB_TRUNK" 2>/dev/null | grep -F 'raced ahead' >/dev/null || cf "(a) the commit that won the race is gone from the remote"
+  # (b) rejections worded in ways no list of ours names: shim `git` to print the words once for the first push, then push for real.
+  _ln_shim_dir "$bin"
+  cat > "$bin/git" <<'SHIM'
+#!/bin/sh
+case " $* " in
+  *" push "*)
+    if [ ! -e "$LN_FLAG" ]; then
+      : > "$LN_FLAG"
+      echo " ! [remote rejected] HEAD -> $LN_TRUNK ($LN_WORDS)" >&2
+      echo "error: failed to push some refs to 'origin'" >&2
+      exit 1
+    fi ;;
+esac
+exec "$LN_REAL_GIT" "$@"
+SHIM
+  chmod +x "$bin/git"
+  rm -f "$SB_ORIGIN/hooks/pre-receive"
+  for phrase in 'incorrect old value provided' 'failed to update ref' 'failed to lock' 'a rejection whose words no list names'; do
+    n="$(printf '%s' "$phrase" | tr -c 'a-z' '_')"
+    MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[Dev] work after $phrase" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not make the local commit"
+    rc=0; out="$( cd "$SB_WORK" && env MSG_OK=1 PATH="$bin:$PATH" LN_REAL_GIT="$real" LN_FLAG="$SB_TMP/ln-flag-$n" LN_TRUNK="$SB_TRUNK" LN_WORDS="$phrase" GIT_PUSH_RETRY_SLEEP=0 \
+      bash -c '. scripts/lib/push-retry.sh; git_push_with_retry "$PWD" origin "$1"' _ "$SB_TRUNK" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(b) a rejection worded '$phrase' was not retried to a landing (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_ORIGIN" log --format=%s -3 "$SB_TRUNK" 2>/dev/null | grep -F "work after $phrase" >/dev/null || cf "(b) the commit pushed after '$phrase' did not reach the remote"
+  done
   finish "$L"
   teardown
 }
