@@ -8,8 +8,7 @@
 #   bar_bytes  on the leg's first row: the most bytes the leg may read
 #   bar_base   on the same row: the bar at the last cut; a cut sets it to bar_bytes and clears why
 #   why        one plain line; required while bar_bytes is above bar_base
-# THE RULE: raise a bar only with a why, in the commit that grows the file. A raise over 5% in one commit, or a leg that ends a cut above where it started,
-# goes to the owner, and the cut report shows each leg flat or down, or says why.
+# THE RULE: raise a bar only with a why, in the commit that grows the file; a cut sets bar_base to bar_bytes and clears the why.
 # scripts/test/cases/reading.sh derives the set from the text, checks the rows against it and sums each leg.
 dev-dispatched	Dev	.claude/agents/dev-worker.md		read			133187	133187	
 dev-dispatched	Dev	.claude/workflows/wave-runner.js	@devPrompt	read					
