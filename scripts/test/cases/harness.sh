@@ -680,9 +680,9 @@ case_ship_state() {
     cf "scripts/lib/kanban-worktree.sh is absent — it declares the trunk last resort"
   fi
 
-  # THE ROLE SET. It has no unstamped source to check against (`kit-init --roles` rewrites
-  # every copy), so a drifted KIT_NEUTRAL_ROLE_PREFIXES would silently neutralize sandboxes
-  # to a set the kit no longer ships.
+  # THE ROLE SET. It has no source of its own to check against (a project's own set lives in
+  # process/ROLES, which a sandbox does not have), so a drifted KIT_NEUTRAL_ROLE_PREFIXES would
+  # silently neutralize sandboxes to a set the kit no longer ships.
   local rh="$REAL_SCRIPTS/githooks/commit-msg"
   if [ -f "$rh" ]; then
     _ship_line "$rh" "ROLE_PREFIXES='${KIT_NEUTRAL_ROLE_PREFIXES}'"

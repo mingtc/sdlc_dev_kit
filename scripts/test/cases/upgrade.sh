@@ -1238,7 +1238,7 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   [ -z "$cmd" ] || bash -c "$cmd" >/dev/null 2>&1
   _ku_run f4-fin2 --finish --into "$KU_T"
   [ "$(_ku_recs "$KU_T/.progress-records" upgrade-verify-failed)" -eq 1 ] || cf "f4: after the printed restore, --finish did not reach the Verify: step: $(_ku_out f4-fin2)"
-  _ku_judge_stage f6; st6="$(_ku_stamp_line "$KU_CL")"; [ -n "$st6" ] || cf "f6: the first run wrote no 'stamp what arrived' item, so the restart below measures nothing"
+  _ku_judge_stage f6; st6="$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')"; [ -n "$st6" ] || cf "f6: the first run wrote no checklist, so the restart below measures nothing"
   rm -f "$KU_T/.kit-upgrade/action-items"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "edit" >/dev/null 2>&1
   _ku_hook_live
   _ku_run f6-fin --finish --into "$KU_T"
@@ -1249,7 +1249,7 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   [ -z "$(git -C "$KU_T" status --porcelain -- . ':!.progress-records' 2>/dev/null)" ] || cf "f6: after the printed command the tree is not clean: $(git -C "$KU_T" status --porcelain | tr '\n' '|')"
   _ku_run f6-up --into "$KU_T"
   { [ "$(_ku_rc f6-up)" = 0 ] && [ -f "$KU_CL" ] && [ -f "$KU_T/.kit-upgrade/action-items" ]; } || cf "f6: the first run after the printed command did not stage again: $(_ku_out f6-up)"
-  [ "$(_ku_stamp_line "$KU_CL")" = "$st6" ] || cf "f6: the restart after the printed discard lost or changed the 'stamp what arrived' item: first run '$st6', restart '$(_ku_stamp_line "$KU_CL")'"
+  [ "$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')" = "$st6" ] || cf "f6: the restart after the printed discard wrote different items from the first run's: first run '$st6', restart '$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')'"
   # With no sha256 tool the archive says what was not compared, and prints no list headed as equal to the kit's files.
   _ku_judge_stage n; printf 'x\n' > "$KU_T/DONE-MARKER"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "marker" >/dev/null 2>&1
   local nb="$SB_TMP/nosha" nf nn
@@ -1418,7 +1418,7 @@ KU_PTR_EOF
     || cf "the config.sh merge item does not say what to keep: $(grep -F 'merge scripts/' "$cl" | tr '\n' '|')"
   grep -F 'merge scripts/verify.sh' "$cl" | grep -F 'GATES' >/dev/null \
     || cf "the verify.sh merge item does not say what to keep: $(grep -F 'merge scripts/' "$cl" | tr '\n' '|')"
-  grep -F 'merge scripts/githooks/commit-msg' "$cl" | grep -F 'ROLE_PREFIXES' | grep -F 'role-set block' >/dev/null \
+  grep -F 'merge scripts/githooks/commit-msg' "$cl" | grep -F 'ROLE_PREFIXES' | grep -F 'process/ROLES' >/dev/null \
     || cf "the commit-msg merge item does not say what to keep: $(grep -F 'merge scripts/' "$cl" | tr '\n' '|')"
   grep -F 'merge b.txt' "$cl" | grep -F 'GATES' >/dev/null && cf "an ordinary merge item carries the verify.sh wording"
   finish "$L"
@@ -1428,15 +1428,14 @@ KU_PTR_EOF
 # =============================================================================
 # CASE — AN UPGRADE KILLED AT ANY CORE WRITE, RUN AGAIN, LEAVES THE CHECKLIST AN UNINTERRUPTED RUN LEAVES.
 #
-# The "stamp what arrived" item counts the files the upgrade ADDED and REPLACED. A file a killed run had
-# already written reads as current on the re-run, so a count taken from the files' state loses it, and the
-# item shrinks or goes. The kill is a real SIGKILL at the Nth write into the project (the counting stand-ins
-# of lib/modules.sh), for every N, and the checklists are compared byte for byte, nothing stripped from either.
+# A file a killed run had already written reads as current on the re-run, so the checklist must not depend on how
+# far the first run got. The kill is a real SIGKILL at the Nth write into the project (the counting stand-ins of
+# lib/modules.sh), for every N, and the checklists are compared byte for byte, nothing stripped from either.
 # =============================================================================
-case_a_killed_core_upgrade_rerun_keeps_the_stamp_item_whole() {
+case_a_killed_core_upgrade_rerun_writes_the_checklist_an_uninterrupted_run_writes() {
   cf_reset
   make_sandbox
-  local L="kit-upgrade.sh killed with SIGKILL before each of its writes in turn, then run again, writes a checklist byte-identical to an uninterrupted run's, so the 'stamp what arrived' item counts every file the killed run had already replaced or added"
+  local L="kit-upgrade.sh killed with SIGKILL before each of its writes in turn, then run again, writes a checklist byte-identical to an uninterrupted run's, wherever the kill fell"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the kill stand-ins cannot walk the process tree"; teardown; return; }
@@ -1446,8 +1445,7 @@ case_a_killed_core_upgrade_rerun_keeps_the_stamp_item_whole() {
   cp -R "$KU_T" "$clean"
   _ku_run clean --into "$clean"
   [ "$(_ku_rc clean)" = 0 ] || { cf "(control) the uninterrupted upgrade exited $(_ku_rc clean): $(_ku_out clean)"; finish "$L"; teardown; return; }
-  grep -F 'stamp what arrived' "$clean/$cl_rel" >/dev/null \
-    || _fixture_die "${FUNCNAME[0]}: the uninterrupted checklist has no 'stamp what arrived' item, so nothing below measures it."
+  [ -f "$clean/$cl_rel" ] || _fixture_die "${FUNCNAME[0]}: the uninterrupted run wrote no checklist, so nothing below measures it."
   while [ "$n" -le 200 ]; do
     rm -rf "$run"; cp -R "$KU_T" "$run"
     rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
@@ -1465,53 +1463,6 @@ case_a_killed_core_upgrade_rerun_keeps_the_stamp_item_whole() {
   done
   [ "$total" -ge 5 ] || cf "(control) the kill stand-ins counted only $total write(s) in the upgrade, so the enumeration did not reach the core writes"
   echo "      (the upgrade makes $total write(s) into the project; each was a kill point)"
-  finish "$L"
-  teardown
-}
-
-# =============================================================================
-# CASE — A RECORD OF WHAT ARRIVED IS BELIEVED ONLY FOR THE VERSION IT WAS WRITTEN FOR.
-#
-# .kit-upgrade/arrived outlives a killed run so the re-run can count the files that run had placed. It is
-# believed only for the version it was written for: one a run for another target left is not this run's. A row for
-# a file committed since (the upgrade's own staging commit, or a hand-applied copy that carries the same unstamped
-# lines) still counts. Each row plants a record in a tree and compares the "stamp what arrived" line with
-# the line of the same tree run with no record at all.
-# =============================================================================
-_ku_stamp_line() { grep -F 'stamp what arrived' "$1" | sed 's/^- \[.\] //'; }
-case_an_arrived_record_is_believed_only_for_its_own_target_version() {
-  cf_reset
-  make_sandbox
-  local L="the 'stamp what arrived' line ignores a .kit-upgrade/arrived record written for another target version, and counts a row for this target's file whether it is committed or not"
-  _ku_subject_or_fail "$L" || return
-  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
-  _ku_pair 0.1.0 0.3.0
-  local cl_rel="process/UPGRADE-CHECKLIST.md" tag state ver t want got
-  # <tag> <a.txt state in the project> <the version the record names>
-  while read -r tag state ver; do
-    for t in rec ctl; do
-      rm -rf "${SB_TMP:?}/$t"; cp -R "$KU_T" "$SB_TMP/$t"
-      cp "$KU_NEW/a.txt" "$SB_TMP/$t/a.txt"
-      [ "$state" != committed ] || git -C "$SB_TMP/$t" commit -qam "hand-applied a.txt"
-    done
-    mkdir -p "$SB_TMP/rec/.kit-upgrade"
-    printf 'V\t%s\nR\ta.txt\n' "$ver" > "$SB_TMP/rec/.kit-upgrade/arrived"
-    _ku_run "rec-$tag" --into "$SB_TMP/rec"
-    _ku_run "ctl-$tag" --into "$SB_TMP/ctl"
-    if [ "$(_ku_rc "rec-$tag")" != 0 ] || [ "$(_ku_rc "ctl-$tag")" != 0 ]; then
-      cf "($tag) exits: with the record $(_ku_rc "rec-$tag"), without it $(_ku_rc "ctl-$tag"): $(_ku_out "rec-$tag")"; continue
-    fi
-    want="$(_ku_stamp_line "$SB_TMP/ctl/$cl_rel")"; got="$(_ku_stamp_line "$SB_TMP/rec/$cl_rel")"
-    if [ "$tag" != other-version ]; then
-      [ "$got" != "$want" ] || cf "($tag) the record of a file this target's run placed changed nothing: '$got'"
-    else
-      [ "$got" = "$want" ] || cf "($tag) the record moved the count: with it '$got', without it '$want'"
-    fi
-  done <<'KU_ROWS_EOF'
-other-version dirty 0.2.0
-committed-still-counted committed 0.3.0
-this-target-dirty dirty 0.3.0
-KU_ROWS_EOF
   finish "$L"
   teardown
 }
@@ -1747,40 +1698,27 @@ case_two_same_version_upgrades_with_real_work_archive_under_different_names() {
 }
 
 # =============================================================================
-# CASE — A .kit-upgrade/arrived RECORD WITH NO OTHER WORK IS WORK: THE RUN GOES THE FULL WAY.
+# CASE — AN .kit-upgrade/arrived RECORD AN OLDER KIT'S KILLED RUN LEFT IS DISCARDED, NOT COUNTED.
 #
-# A file a killed run had placed reads as current on the re-run and is counted from the arrived record as added or
-# replaced, not as a write. With nothing else to do the run must still stage and write the "stamp what arrived"
-# item, not print "Nothing to do" and leave the record behind. The same tree with no record has nothing to do.
+# Older kits wrote .kit-upgrade/arrived before their first file and counted from it. This kit writes and reads none, so a
+# tree a killed older run left must not be taken for work, and the record must not outlive the run that finds it.
 # =============================================================================
-case_an_arrived_record_alone_is_work_and_is_not_nothing_to_do() {
+case_an_arrived_record_an_older_kit_left_is_discarded() {
   cf_reset
   make_sandbox
-  local L="a tree whose every file is current but for an .kit-upgrade/arrived record of this target is not 'Nothing to do': the run writes the 'stamp what arrived' item and keeps the record; the same tree without the record has nothing to do"
+  local L="a tree whose every file is current but for a .kit-upgrade/arrived record an older kit's killed run left is answered 'Nothing to do', and the record is removed"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   _ku_pair 0.1.0 0.1.0
   cp "$KU_T/process/KIT-MANIFEST" "$SB_TMP/old-manifest"
   cp -R "$KU_NEW/." "$KU_T/"; rm -f "$KU_T/c.txt"; cp "$SB_TMP/old-manifest" "$KU_T/process/KIT-MANIFEST"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "every file current" >/dev/null 2>&1
-  rm -rf "${SB_TMP:?}/ctl"; cp -R "$KU_T" "$SB_TMP/ctl"
-  _ku_run ctl --into "$SB_TMP/ctl"
-  grep -F -- 'Nothing to do' "$SB_TMP/ctl.out" >/dev/null || cf "the control (no record) is not 'Nothing to do': $(_ku_out ctl)"
-  local tag row want
-  # <tag> <the arrived row> <the count the item must state>
-  while IFS='|' read -r tag row want; do
-    rm -rf "${SB_TMP:?}/$tag"; cp -R "$SB_TMP/ctl" "$SB_TMP/$tag"; rm -rf "$SB_TMP/$tag/.kit-upgrade" "$SB_TMP/$tag/$KU_CHECKLIST_REL"
-    mkdir -p "$SB_TMP/$tag/.kit-upgrade"; printf 'V\t0.1.0\n%b\n' "$row" > "$SB_TMP/$tag/.kit-upgrade/arrived"
-    _ku_run "$tag" --into "$SB_TMP/$tag"
-    [ "$(_ku_rc "$tag")" = 0 ] || cf "($tag) exited $(_ku_rc "$tag"): $(_ku_out "$tag")"
-    ! grep -F -- 'Nothing to do' "$SB_TMP/$tag.out" >/dev/null || cf "($tag) the run printed 'Nothing to do' over an arrived record: $(_ku_out "$tag")"
-    grep -F -- "stamp what arrived: the $want" "$SB_TMP/$tag/$KU_CHECKLIST_REL" >/dev/null 2>&1 \
-      || cf "($tag) no 'stamp what arrived' item stating $want: $(tr '\n' '|' < "$SB_TMP/$tag/$KU_CHECKLIST_REL" 2>/dev/null | cut -c1-300)"
-    [ -f "$SB_TMP/$tag/.kit-upgrade/arrived" ] || cf "($tag) the arrived record was dropped before --finish"
-  done <<'KU_ROWS_EOF'
-replaced|R\ta.txt|0 added and 1 replaced
-added|A\te.txt|1 added and 0 replaced
-KU_ROWS_EOF
+  mkdir -p "$KU_T/.kit-upgrade"; printf 'V\t0.1.0\nR\ta.txt\nA\te.txt\n' > "$KU_T/.kit-upgrade/arrived"
+  _ku_run stale --into "$KU_T"
+  [ "$(_ku_rc stale)" = 0 ] || cf "the run exited $(_ku_rc stale): $(_ku_out stale)"
+  grep -F -- 'Nothing to do' "$SB_TMP/stale.out" >/dev/null || cf "a record of files no longer in play was taken for work: $(_ku_out stale)"
+  [ ! -e "$KU_T/.kit-upgrade/arrived" ] || cf "the stale arrived record was left in the tree"
+  [ ! -e "$KU_T/$KU_CHECKLIST_REL" ] || cf "the run wrote a checklist for nothing"
   finish "$L"
   teardown
 }

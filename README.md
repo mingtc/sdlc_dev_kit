@@ -146,8 +146,8 @@ harness — see [`AGENTS.md`](AGENTS.md).
 
 ## Day one, the mechanical version
 
-**The copy is already done** — you are looking at the kit, in place. What is left is to *stamp* it
-with your project's values and to prove it works. `/start` walks this with you conversationally;
+**The copy is already done** — you are looking at the kit, in place. What is left is to give it
+your project's values (they go in `scripts/config.sh`, `PROJECT.md` and your gate, never into a kit file) and to prove it works. `/start` walks this with you conversationally;
 here is the same sequence as raw commands, for reference or for scripting it yourself:
 
 ```sh
@@ -171,8 +171,8 @@ so the first commit lands on `master` and a later `git switch -c main` leaves a 
 for. *(`-b` needs git 2.28 or newer. On older git, `git symbolic-ref HEAD refs/heads/main` right after
 `git init` does the same.)*
 
-`--prefix XYZ` makes your issue files `XYZ-001-<slug>.md`; until you stamp it, `scripts/config.sh`
-carries a neutral placeholder, and the generic documents say `<PREFIX>` before and after. `--trunk`
+`--prefix XYZ` makes your issue files `XYZ-001-<slug>.md`; until you run it, `scripts/config.sh`
+carries a neutral placeholder; the generic documents say `<PREFIX>` before and after, and `<PREFIX>` is the prefix in `scripts/config.sh`. `--trunk`
 is **required and confirmed, never inferred** — if it disagrees with the remote's own HEAD, the initializer
 refuses rather than letting the scripts pick. `--gate-command` declares your first gate (one command, run as
 plain words: put shell syntax such as `&&` in a script and name the script): the seed ships
@@ -293,8 +293,8 @@ without one.
   `VERSION_FILES` seam declares, and the two must never be the same file.
 - **[`process/KIT-RELEASE-NOTES.md`](process/KIT-RELEASE-NOTES.md)** — what changed in the kit,
   release by release, and **what an adopted project has to do about it**. Upgrading runs the newer
-  kit's `scripts/kit-upgrade.sh`, which never overwrites a file you changed: the kit became yours the
-  day you stamped it.
+  kit's `scripts/kit-upgrade.sh`, which replaces a file only when you have not changed it (the files
+  `kit-init.sh` fills in on day one are yours; every other file it leaves byte-identical to the kit).
 - **[`process/KIT-RELEASE-HISTORY.md`](process/KIT-RELEASE-HISTORY.md)** — the older releases' sections
   of those notes, unchanged. `kit-upgrade.sh` reads it with them.
 
