@@ -118,7 +118,7 @@ _upk_rows() {
   [ "$(cat "$d/keepedit.txt" 2>/dev/null)" = 'k1 mine' ] || cf "($mode) keepedit.txt, which the kit did not change, lost the project's edit: '$(cat "$d/keepedit.txt" 2>/dev/null)'"
   [ "$(cat "$d/merge.txt" 2>/dev/null)" = 'g1 mine' ] || cf "($mode) merge.txt, edited here and changed by the kit, was written over: '$(cat "$d/merge.txt" 2>/dev/null)'"
   printf '%s\n' "$items" | grep -F 'merge mod/merge.txt' >/dev/null || cf "($mode) merge.txt has no merge item: $(printf '%s' "$items" | cut -c1-160 | head -3 | tr '\n' '|')"
-  n="$(find "$t/.kit-upgrade/files" -type f -name 'merge.txt*' 2>/dev/null | head -1)"
+  n="$(find "$t/.kit-upgrade/files" -type f -name 'merge.txt*' 2>/dev/null)"; n="$(printf '%s\n' "$n" | sed -n 1p)"
   { [ -n "$n" ] && [ "$(cat "$n")" = g2 ]; } || cf "($mode) the staged copy of merge.txt is not the new pack's bytes: '${n:-none}'"
   [ "$(cat "$d/same.txt" 2>/dev/null)" = s2 ] || cf "($mode) same.txt, which the project already held as the new kit has it, changed: '$(cat "$d/same.txt" 2>/dev/null)'"
   printf '%s\n' "$items" | grep -E 'mod/(same|replace|keepedit|f[0-9][0-9])\.txt' >/dev/null \
@@ -245,7 +245,7 @@ case_kit_upgrade_scans_modules_in_packs() {
   [ "$rcl" -eq 0 ] || cf "(control) the loose upgrade exited $rcl: $(printf '%s' "$lo" | tr '\n' '|' | cut -c1-240)"
   [ "$rcp" -eq 0 ] || cf "(packed) the upgrade exited $rcp: $(printf '%s' "$pa" | tr '\n' '|' | cut -c1-240)"
   grep -F 'module example is enabled here and the new kit no longer ships it' "$packed/process/UPGRADE-CHECKLIST.md" >/dev/null 2>&1 \
-    && cf "(packed) an item says the new kit no longer ships the module: $(grep -F 'no longer ships it' "$packed/process/UPGRADE-CHECKLIST.md" | cut -c1-160 | head -1)"
+    && cf "(packed) an item says the new kit no longer ships the module: $(grep -F 'no longer ships it' "$packed/process/UPGRADE-CHECKLIST.md" | cut -c1-160 | sed -n 1p)"
   grep -F 'removed upstream: modules/example/' "$packed/process/UPGRADE-CHECKLIST.md" >/dev/null 2>&1 \
     && cf "(packed) a member of the module's pack is listed as removed upstream ($(grep -cF 'removed upstream: modules/example/' "$packed/process/UPGRADE-CHECKLIST.md") of them; the control lists $(grep -cF 'removed upstream: modules/example/' "$ctl/process/UPGRADE-CHECKLIST.md")): $(grep -F 'removed upstream: modules/example/' "$packed/process/UPGRADE-CHECKLIST.md" | sed 's/ — .*//' | head -3 | tr '\n' '|')"
   [ "$(printf '%s\n' "$lo" | grep -F 'enabled modules (example)')" = "$(printf '%s\n' "$pa" | grep -F 'enabled modules (example)')" ] \
@@ -256,7 +256,7 @@ case_kit_upgrade_scans_modules_in_packs() {
     || cf "(packed) the staged module copies differ from the loose control's: $(diff -rq "$ctl/.kit-upgrade/modules" "$packed/.kit-upgrade/modules" 2>&1 | head -3 | tr '\n' '|' | cut -c1-300)"
   [ "$(grep '^- \[ \]' "$ctl/process/UPGRADE-CHECKLIST.md" | sort)" = "$(grep '^- \[ \]' "$packed/process/UPGRADE-CHECKLIST.md" | grep -v '^- \[ \] files moved into a pack' | sort)" ] \
     || cf "(packed) the checklist items differ from the loose control's beyond the grouped item: $(grep '^- \[ \]' "$packed/process/UPGRADE-CHECKLIST.md" | cut -c1-90 | head -4 | tr '\n' '|')"
-  grep -c '^- \[ \] files moved into a pack: .*packs/example.kitpack' "$packed/process/UPGRADE-CHECKLIST.md" 2>/dev/null | grep -qx 1 \
+  [ "$(grep -c '^- \[ \] files moved into a pack: .*packs/example.kitpack' "$packed/process/UPGRADE-CHECKLIST.md" 2>/dev/null)" = 1 ] \
     || cf "(packed) the checklist does not carry exactly one grouped item for the module's pack"
   finish "$L"
   teardown
