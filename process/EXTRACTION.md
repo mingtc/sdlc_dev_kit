@@ -427,8 +427,9 @@ module placed, by the sha256 `process/MODULES` records ([`MODULES.md`](MODULES.m
 **Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not.
 
 **Modules (KIT):** `module.sh` — lists, enables and disables the optional modules under `modules/`; `lib/modules.sh` is its
-manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module; `kit-init.sh --with`
-enables one on day one. See [`MODULES.md`](MODULES.md).
+manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module;
+`lib/pack-overlay.sh` builds the tree of module sources they read, a packed module read in place;
+`kit-init.sh --with` enables one on day one. See [`MODULES.md`](MODULES.md).
 
 **Packs (KIT):** `pack.sh` — lists, verifies, unpacks and removes the packs a project holds; `lib/kitpack.sh` is the format's one reader
 and builder, which the release build calls too. See [`MODULES.md`](MODULES.md) § Packs and [`contracts/pack.md`](contracts/pack.md).
@@ -445,7 +446,7 @@ route: `move-issue.sh`'s kanban-worktree machinery, generalized from a board mov
 register/PRD/`dev/` path, for a caller sitting in a linked worktree on a branch of its own. `drift-ack.sh` is the one
 writer of `progress/drift-acknowledged.tsv`, which `check-board.sh` reads (`process/contracts/drift-report.md` § 2).
 
-**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/usage.sh` ·
+**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/pack-overlay.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/usage.sh` ·
 `hooks/agent-record.sh` · `hooks/require-role.sh` · `hooks/session-start.sh` · `hooks/stop-ask.sh` (wired only in the
 unattended launch profile — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
 `githooks/commit-msg`, which is MIXED — the table below — because the role-set membership it
