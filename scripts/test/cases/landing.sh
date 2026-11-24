@@ -814,7 +814,7 @@ case_finish_pr_refusals_name_a_route_out() {
   git -C "$SB_WORK" branch -D "$br" --quiet >/dev/null 2>&1
   out="$( cd "$SB_WORK" && ./scripts/finish-pr.sh "$id" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || _control_did_not_run "(c) get a card whose branch is only on the remote refused (rc=0)"
-  printf '%s\n' "$out" | grep -F "git fetch origin $br:$br" >/dev/null \
+  printf '%s\n' "$out" | grep -F "git fetch origin '$br:$br'" >/dev/null \
     || cf "(c) a branch that is on the remote is not offered the fetch: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
   teardown
 
@@ -1527,6 +1527,9 @@ case_finish_pr_gate_absent_says_write_one() {
 
   # --- (a) verify.sh MISSING from the gate checkout ---------------------------
   make_sandbox
+  # A PROJECT WITH NO GATE: the runner is gone from the trunk too. (Removing it from one checkout only is a runner the trunk still holds, which a branch
+  # that deleted it is told to restore: cases/landing-nits.sh.)
+  rm -f "$SB_WORK/scripts/verify.sh"   # before publish_sandbox commits the tree: the trunk never holds the runner
   seed_issue dev_complete "$SB_PREFIX-795" nogate chore "No gate at all" "feature/$SB_PREFIX-795-nogate"
   publish_sandbox
   seed_branch "$SB_PREFIX-795" nogate CHANGE795.txt
@@ -2672,7 +2675,7 @@ case_verify_unrunnable_vs_fail() {
     || cf "no 'UNRUNNABLE  missing-interp' line — the fourth state is not being reported: $out"
   printf '%s\n' "$out" | grep '^UNRUNNABLE  missing-interp ' | grep 'rc=127' >/dev/null \
     || cf "the UNRUNNABLE line does not carry rc=127: $(printf '%s\n' "$out" | grep '^UNRUNNABLE')"
-  printf '%s\n' "$out" | grep '^UNRUNNABLE  missing-interp ' | grep -i 'NOTHING was measured' >/dev/null \
+  printf '%s\n' "$out" | grep '^UNRUNNABLE  missing-interp ' | grep -i 'could not be executed' >/dev/null \
     || cf "the UNRUNNABLE line does not say nothing was measured — the label alone leaves the reader to guess: $(printf '%s\n' "$out" | grep '^UNRUNNABLE')"
 
   # --- THE SECOND DIRECTION: the states must not have collapsed either way ---
@@ -2794,7 +2797,7 @@ case_finish_pr_stacked_branch_unlanded_base_refuses() {
   [ "$rc" -eq 1 ] || cf "finish-pr exited $rc (expected 1 — refused): $out"
   printf '%s\n' "$out" | grep -F "stacked on 'feature/$SB_PREFIX-820-a'" >/dev/null \
     || cf "refusal does not name the unlanded base branch: $out"
-  printf '%s\n' "$out" | grep -F "git fetch origin && git rebase --onto origin/$SB_TRUNK feature/$SB_PREFIX-820-a feature/$SB_PREFIX-820-b" >/dev/null \
+  printf '%s\n' "$out" | grep -F "git fetch origin && git rebase --onto origin/$SB_TRUNK 'feature/$SB_PREFIX-820-a' 'feature/$SB_PREFIX-820-b'" >/dev/null \
     || cf "refusal does not print the exact rebase --onto step: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-820-stacked.md" \
     && cf "NOTHING WAS CHANGED was violated — the issue advanced anyway"
@@ -2861,7 +2864,7 @@ case_finish_pr_stacked_branch_squashed_base_refuses() {
     || cf "(red) refusal does not say the base already squash-landed: $out"
   local rebase_cmd
   # Either spelling is taken, so the STALE row below, not this pattern, decides where it rebases onto.
-  rebase_cmd="$(printf '%s\n' "$out" | grep -oE "(git fetch origin && )?git rebase --onto [^ ]+ [0-9a-f]+ feature/$SB_PREFIX-821-b" | head -1)"
+  rebase_cmd="$(printf '%s\n' "$out" | grep -oE "(git fetch origin && )?git rebase --onto [^ ]+ [0-9a-f]+ 'feature/$SB_PREFIX-821-b'" | head -1)"
   [ -n "$rebase_cmd" ] || cf "(red) refusal does not print a git rebase --onto step naming the branch: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-822-bstacked.md" \
     && cf "(red) NOTHING WAS CHANGED was violated — the issue advanced anyway"
@@ -2926,7 +2929,7 @@ case_finish_pr_stacked_branch_landed_base_ref_kept_refuses_as_squash_landed() {
   printf '%s\n' "$out" | grep -F "feature/$SB_PREFIX-823-a" >/dev/null \
     || cf "refusal does not name the surviving base branch: $out"
   local rebase_cmd
-  rebase_cmd="$(printf '%s\n' "$out" | grep -oE "git fetch origin && git rebase --onto origin/$SB_TRUNK [0-9a-f]+ feature/$SB_PREFIX-823-b" | head -1)"
+  rebase_cmd="$(printf '%s\n' "$out" | grep -oE "git fetch origin && git rebase --onto origin/$SB_TRUNK [0-9a-f]+ 'feature/$SB_PREFIX-823-b'" | head -1)"
   [ -n "$rebase_cmd" ] || cf "refusal does not print a git rebase --onto step naming the branch: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-824-ktop.md" \
     && cf "NOTHING WAS CHANGED was violated — the issue advanced anyway"

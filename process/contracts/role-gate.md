@@ -54,8 +54,11 @@ is acting as.
   for a change it made hatless earlier; the refusal names the declaration, and the change is
   untouched.
   *Why:* a gate on three tools is a property of those tools, not of the repository.
-  *Limit, stated rather than implied:* a change left uncommitted is not seen, and a commit made
-  under the git hooks' documented escape is not refused. The commit gate bounds what lands; it
+  *Limits, stated rather than implied:* a change left uncommitted is not seen, and a commit made
+  under the git hooks' documented escape (`MSG_OK=1`) or with `git commit --no-verify` is not refused; nor is a merge commit that stages no
+  path, a commit a script makes through the kanban worktree (`register-commit.sh`, `move-issue.sh`), or one made under the one-commit
+  declaration a script's own commit carries (`KIT_COMMIT_HAT`). **`--no-verify` and `MSG_OK=1` are not for a session's own commits**: each
+  refusal prints a one-variable bypass for a script's commit, and nothing records its use. The commit gate bounds what lands; it
   does not record who changed what.
 - **No gating matcher is added for shell commands.** (The shipped `Bash` matchers only record which
   agent made a commit — [`agent-record.md`](agent-record.md) — and block nothing.) A matcher cannot tell a command that
@@ -119,10 +122,7 @@ the PM's own judgement, not this record.
 **Out:** allow or block; on block, an instructive message. On any input it cannot interpret:
 allow.
 **Not in:** deciding *which* role is appropriate for the change. The gate checks that a hat was
-declared, never that it was the right one. The commit-msg hook adds one **warning**, never a refusal: a
-subject whose role tag differs from the declaration's first word (compared without regard to case) prints a line on stderr and the commit
-proceeds. It stays silent with no declaration (the commit gate decides that), under the operator waiver,
-under a script's per-commit declaration, on a replayed commit (it carries another seat's tag on purpose) and in the standing kanban worktree.
+declared, never that it was the right one. (The one **warning** a mismatching subject draws is the commit-msg hook's, described in § 6.)
 
 ## 6. REFERENCE IMPLEMENTATION
 
@@ -143,10 +143,14 @@ under a script's per-commit declaration, on a replayed commit (it carries anothe
   detached and linked, holds no session, and every board script that commits there names a role,
   checked against the declared role set, in the subject the commit-msg hook holds. Every other
   committer — a session's own checkout, detached or not — declares the file.
+- `scripts/githooks/commit-msg` — KIT-CLASS: KIT. Adds one **warning**, never a refusal: a subject whose role tag differs from the declaration's
+  first word (compared without regard to case) prints a line on stderr and the commit proceeds. It stays silent with no declaration (the commit
+  gate decides that), under the operator waiver, under a script's per-commit declaration, on a replayed commit (it carries another seat's tag on
+  purpose) and in the standing kanban worktree.
 - `scripts/hooks/session-start.sh` — KIT-CLASS: KIT. Clears the declaration at session start,
   which is what makes it per-session; it runs only where `.claude/settings.json` wires it.
 - `scripts/lib/hat-file.sh` — KIT-CLASS: KIT. The declaration's location, `KIT_HAT_FILE_REL`, defined
-  once and read by both hooks, the commit gate and the initializer so a test can derive it rather than restate it —
+  once and read by both hooks, the commit gate, the landing script (a warning) and the initializer so a test can derive it rather than restate it —
   the single-definition rule from [config-seam.md](config-seam.md). It lies outside `.claude/`
   because the harness refuses a session's write there in every permission mode but bypass, and an
   unattended session could then never declare a hat. With the lib unreadable the gate blocks.
