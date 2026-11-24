@@ -36,9 +36,9 @@ them on disk and to take them off again without a hand edit and without touching
   record does not name would be read on the next run as the project's own and left by `remove`.
 - **Remove deletes only a member the record names that is still byte-equal to the pack's copy, then the
   record, and names every member it kept.** An edited member, a member replaced by a link, a member under a
-  link and a file the project had before the unpack are the project's.
-  *Why:* an edited file is work, and a file the project had is not the pack's to take back. The same rule the
-  kit upgrade and `module.sh disable` apply.
+  link, a member git tracks and a file the project had before the unpack are the project's.
+  *Why:* an edited file is work, a file the project had is not the pack's to take back, and a commit made an
+  unpacked member the project's whatever the record says. The same rule the kit upgrade and `module.sh disable` apply.
 - **Neither verb commits, and a refusal from a check changes nothing.** A write that fails partway is not a check: it
   leaves the members already written, and its message names the record.
   *Why:* what lands in the project's history is the project's decision.
@@ -58,7 +58,7 @@ them on disk and to take them off again without a hand edit and without touching
 1. `verify` exits 0 only when every pack named is whole and every member is allowed.
 2. `unpack` then `remove` leaves the tree as it was, apart from directories that were empty before; a file the
    project had before the `unpack` stays. So does a failed `unpack` followed by `remove`.
-3. `remove` after an edit keeps the edited member and says so; a second `remove`, with no record left, does
+3. `remove` after an edit, or a commit of the member, keeps that member and says so; a second `remove`, with no record left, does
    nothing and says so.
 
 ## 5. MINIMAL INTERFACE

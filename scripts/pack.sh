@@ -26,8 +26,8 @@
 #           that fails or is interrupted partway leaves the members already written, each in the record.
 # remove    delete each member this project unpacked (it is in the record) that is still byte-equal to the
 #           pack's copy, then the directories that emptied, then the record. A member the project edited,
-#           replaced by a link, placed under a link, or already had before the unpack is kept. Run on a
-#           pack with no record, it does nothing and says so.
+#           replaced by a link, placed under a link, committed (git tracks it), or already had before the
+#           unpack is kept. Run on a pack with no record, it does nothing and says so.
 # -h, --help  this text.
 #
 # Exit 0: done (for verify, every pack named is whole). Exit 1: a refusal; the message names the file
@@ -81,6 +81,7 @@ PK_TMP="$(mktemp -d "${TMPDIR:-/tmp}/kit-pack.XXXXXX")" || kit_refuse 1 pack-no-
 kit_on_exit 'rm -rf "$PK_TMP"'
 
 NEXT_DAMAGED="Next: restore the pack from the kit's zip, or with git checkout -- <the pack file named above>; a pack is never edited by hand."
+NEXT_COLLIDE="Next: unpack the packs one at a time, by name, and see which path stops it; packs the kit ships never collide, so if these came with it, report that as kit feedback."
 NEXT_WAY="Next: move or delete what the line above names (a symlink, or a directory where a file belongs), then re-run the same command."
 
 # pack_file <name> — the pack's path, refusing a name that is not one this project holds.
@@ -173,7 +174,7 @@ paths_collide() {
     END { for (k in own) { s = k
             while (s ~ /\//) { sub(/\/[^\/]*$/, "", s)
               if (s in own) print "  " path[s] " (" own[s] ") is a file where " path[k] " (" own[k] ") needs a directory" } } }' "$PK_TMP/all" | LC_ALL=C sort | head -5)"
-  [ -z "$bad" ] || kit_refuse 1 pack-paths-collide "Error: these packs cannot be unpacked together, so nothing was written for any of them:" "$bad" "$NEXT_DAMAGED"
+  [ -z "$bad" ] || kit_refuse 1 pack-paths-collide "Error: these packs cannot be unpacked together, so nothing was written for any of them:" "$bad" "$NEXT_COLLIDE"
 }
 
 case "$CMD" in
@@ -230,8 +231,7 @@ case "$CMD" in
         REFUSAL_TAIL="nothing was written for it.${wrote_packs:+ Already written before it:$wrote_packs.}"
         reader unpack --missing --record "$rec" "$PK_FILE" "$ROOT" || rc=$?
         if [ "$rc" -ne 0 ]; then
-          [ ! -s "$rec" ] || REFUSAL_TAIL="it may be partly written."
-          [ ! -s "$rec" ] || PK_PARTIAL="Members it may have written are recorded in $PACK_DIR/$n.wrote; $(basename "$0") remove $n takes back those still byte-equal to the pack."
+          [ ! -s "$rec" ] || PK_PARTIAL="Members it may have written are recorded in $PACK_DIR/$n.wrote; $(basename "$0") remove $n takes back those still byte-equal to the pack.${wrote_packs:+ Already written before it:$wrote_packs.}"
           reader_refusal "$n" "$rc"
         fi
         w=0; k=0
@@ -256,6 +256,7 @@ case "$CMD" in
     rc=0; reader unpack "$PK_FILE" "$PK_TMP/copy" || rc=$?
     [ "$rc" -eq 0 ] || reader_refusal "$ARG" "$rc"
     LC_ALL=C sort -u "$rec" > "$PK_TMP/recorded" || kit_refuse 1 pack-record-failed "Error: could not read the record $PACK_DIR/$ARG.wrote." "Next: check the temp directory (TMPDIR), then re-run."
+    git -C "$ROOT" -c core.quotepath=off ls-files > "$PK_TMP/tracked" 2>/dev/null || : > "$PK_TMP/tracked"
     removed=0; absent=0; kept=""; nkept=0
     while IFS= read -r p; do
       [ -n "$p" ] || continue
@@ -266,6 +267,8 @@ case "$CMD" in
       if [ -L "$ROOT/$p" ]; then kept="$kept
   $p (a symlink)"; nkept=$(( nkept + 1 )); continue; fi
       if [ ! -e "$ROOT/$p" ]; then absent=$(( absent + 1 )); prune_dirs "$p"; continue; fi
+      if grep -qxF -- "$p" "$PK_TMP/tracked"; then kept="$kept
+  $p (tracked by git, so the project's)"; nkept=$(( nkept + 1 )); continue; fi
       if [ -f "$ROOT/$p" ] && cmp -s "$ROOT/$p" "$PK_TMP/copy/$p"; then
         rm -f "$ROOT/$p" || kit_refuse 1 pack-remove-failed "Error: could not remove $p." "Next: check that the file and its directory are writable, then re-run: $(basename "$0") remove $ARG."
         removed=$(( removed + 1 ))
@@ -277,7 +280,7 @@ case "$CMD" in
     if [ "$removed" -eq 0 ] && [ "$nkept" -eq 0 ]; then echo "$ARG: no member is present, so nothing to remove."
     else
       printf '%s: removed %s member(s) byte-equal to the pack'"'"'s copy; kept %s.\n' "$ARG" "$removed" "$nkept"
-      [ "$nkept" -eq 0 ] || printf 'KEPT (not what the pack holds; they are the project'"'"'s now):%s\n' "$kept"
+      [ "$nkept" -eq 0 ] || printf 'KEPT (edited, replaced or tracked by git; they are the project'"'"'s now):%s\n' "$kept"
       echo "Nothing is committed. Next: review, then commit the removal."
     fi ;;
 esac

@@ -674,7 +674,7 @@ case_pack_unpack_then_remove_leaves_the_tree_as_it_was() {
 # CASE — REMOVE KEEPS WHAT THE PROJECT CHANGED, AND NAMES IT.
 # After an unpack: one member edited, one replaced by a symlink, a foreign file added beside the third.
 # remove deletes only the member that is byte-equal, keeps and names the other two, keeps the foreign file and
-# its directory, and exits 0; the kept members are the project's now.
+# its directory, and exits 0; the kept members are the project's now. So is a member a commit tracks.
 # =============================================================================
 case_pack_remove_keeps_an_edited_member() {
   cf_reset
@@ -703,7 +703,20 @@ case_pack_remove_keeps_an_edited_member() {
   _pkc_pack remove fix
   [ "$(cat "$t/outside/c.md")" = doc ] || cf "(d) remove reached through a symlinked directory and deleted a file outside the project"
 
-  finish "after an unpack, remove deletes only the byte-equal member, keeps and names the edited one and the one replaced by a symlink, leaves the project's own file and its directory, exits 0, and never deletes through a symlinked directory"
+  # A member a commit has made the project's is kept and named, though it is still byte-equal to the pack's copy; the untracked one goes.
+  _pkc_project "$t/g" || _fixture_die "case_pack_remove_keeps_an_edited_member: the tracked-member project was not built"
+  PKC_ROOT="$t/g"; _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] || _fixture_die "case_pack_remove_keeps_an_edited_member: the second unpack did not work: $PKC_OUT"
+  ( cd "$t/g" && git init -q . && git add docs/c.md scripts/ex/a.sh && git -c user.email=t@k.invalid -c user.name=t -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m members ) >/dev/null 2>&1 \
+    || _fixture_die "case_pack_remove_keeps_an_edited_member: the commit of two members did not work"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] || cf "(e) remove exited $PKC_RC: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|')"
+  case "$PKC_OUT" in *"removed 1 member"*"kept 2"*) ;; *) cf "(e) remove did not say it removed 1 and kept 2: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+  case "$PKC_OUT" in *"docs/c.md (tracked by git"*) ;; *) cf "(e) the tracked member is not named as kept: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+  { [ -f "$t/g/docs/c.md" ] && [ -f "$t/g/scripts/ex/a.sh" ]; } || cf "(e) remove deleted a member that git tracks"
+  [ ! -e "$t/g/scripts/ex/sub/b.txt" ] || cf "(e) remove kept the member git does not track"
+
+  finish "after an unpack, remove deletes only the byte-equal member, keeps and names the edited one, the one replaced by a symlink and the one git tracks, leaves the project's own file and its directory, exits 0, and never deletes through a symlinked directory"
   rm -rf "$t"
 }
 
@@ -785,6 +798,8 @@ case_pack_refusals_name_their_next_step() {
       || cf "(overlap '$p1' / '$p2') exit $PKC_RC; want 1 naming both packs and a Next: line: $(printf '%s' "$PKC_OUT" | head -4 | tr '\n' '|' | cut -c1-240)"
     [ ! -e "$t/o/$p1" ] && [ ! -e "$t/o/docs/c.md" ] && [ ! -e "$t/o/scripts/ex" ] || cf "(overlap '$p1' / '$p2') a member was written before the overlap was found"
     [ ! -e "$t/o/$PKC_PDIR/fix.wrote" ] && [ ! -e "$t/o/$PKC_PDIR/c1.wrote" ] || cf "(overlap '$p1' / '$p2') a record was written for a refused set"
+    case "$PKC_OUT" in *"restore the pack"*) cf "(overlap '$p1' / '$p2') the Next: line sends the reader to restore a pack that is whole: $(printf '%s' "$PKC_OUT" | tail -1 | cut -c1-200)" ;; esac
+    case "$PKC_OUT" in *"Next: unpack the packs one at a time, by name"*"report"*) ;; *) cf "(overlap '$p1' / '$p2') the Next: line does not say to unpack the packs by name or to report the collision: $(printf '%s' "$PKC_OUT" | tail -1 | cut -c1-200)" ;; esac
     rm -rf "$t/o" "$t/o1" "$t/o2"
   done
   # control: packs that do not overlap are all unpacked
@@ -795,7 +810,17 @@ case_pack_refusals_name_their_next_step() {
   PKC_ROOT="$t/o"; _pkc_pack unpack --all
   [ "$PKC_RC" -eq 0 ] && [ -f "$t/o/a/one.txt" ] && [ -f "$t/o/a/two.txt" ] && [ -f "$t/o/docs/c.md" ] || cf "(overlap control) packs that share a directory and no path were not all unpacked (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|' | cut -c1-200)"
 
-  finish "every refusal (an unknown or malformed name, a missing or surplus argument, an unknown command or option, remove --all, a damaged pack on verify and on unpack, a pack file named other than its ref, a symlink in the way, on one pack or in a set unpacked with --all, and packs of one set that write the same path, a file where another needs a directory or two paths that differ only by case) exits non-zero with a Next: line and, for the damaged and in-the-way rows, the file named, and writes nothing, for any pack; --help answers first in any position; list keeps listing a pack beside a broken one and exits 1; a member already on disk is left as it is and counted"
+  # a write that fails partway through a set names the record and the packs written before it
+  _pkc_project "$t/w" || _fixture_die "case_pack_refusals_name_their_next_step: the partial-write project was not built"
+  mkdir -p "$t/w1/a"; printf '1\n' > "$t/w1/a/one.txt"
+  sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/w1" "$t/w/$PKC_PDIR/c1.$PKC_PEXT" c1 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the first pack of the partial-write set was not built"
+  _pkc_failing_git "$t/wshim" || _fixture_die "case_pack_refusals_name_their_next_step: the failing git was not built"
+  PKC_ROOT="$t/w"; _pkc_pack_failing "$t/wshim" 3 unpack --all
+  [ "$PKC_RC" -ne 0 ] && [ -f "$t/w/a/one.txt" ] && [ -f "$t/w/docs/c.md" ] || cf "(partial write) the third write did not fail after two members were written, so the row proves nothing (exit $PKC_RC)"
+  case "$PKC_OUT" in *"$PKC_PDIR/fix.wrote"*) ;; *) cf "(partial write) the refusal does not name the record of the pack that failed: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-260)" ;; esac
+  case "$PKC_OUT" in *"Already written before it: c1"*) ;; *) cf "(partial write) the refusal does not name the pack written before the one that failed: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-260)" ;; esac
+
+  finish "every refusal (an unknown or malformed name, a missing or surplus argument, an unknown command or option, remove --all, a damaged pack on verify and on unpack, a pack file named other than its ref, a symlink in the way, on one pack or in a set unpacked with --all, and packs of one set that write the same path, a file where another needs a directory or two paths that differ only by case) exits non-zero with a Next: line and, for the damaged and in-the-way rows, the file named, and writes nothing, for any pack (a collision between packs says to unpack them by name or report it, not to restore a pack that is whole); --help answers first in any position; list keeps listing a pack beside a broken one and exits 1; a member already on disk is left as it is and counted; a write that fails partway through a set names the record and the packs written before it"
   rm -rf "$t"
 }
 
