@@ -131,10 +131,10 @@ case_stall_says_when_notify_reaches_nobody_and_reads_a_future_dated_head_as_unkn
   make_sandbox
   local st="$SB_WORK/scripts/notify/stall.sh" rec="$SB_TMP/nk-rec2.txt" old fut near out rc soon
   _nk_adapter "$SB_WORK/scripts/notify/zzrec.sh" "$rec"
-  old="$(_nk_stall_remote old "1577836800 +0000")" || _fixture_die "case_stall_says_when_notify_reaches_nobody: could not make the old remote"
-  fut="$(_nk_stall_remote fut "4070908800 +0000")" || _fixture_die "case_stall_says_when_notify_reaches_nobody: could not make the future remote"
+  old="$(_nk_stall_remote old "1577836800 +0000")" || _fixture_die "case_stall_says_when_notify_reaches_nobody_and_reads_a_future_dated_head_as_unknown: could not make the old remote"
+  fut="$(_nk_stall_remote fut "4070908800 +0000")" || _fixture_die "case_stall_says_when_notify_reaches_nobody_and_reads_a_future_dated_head_as_unknown: could not make the future remote"
   soon="$(perl -e 'print time + 300')"
-  near="$(_nk_stall_remote near "$soon +0000")" || _fixture_die "case_stall_says_when_notify_reaches_nobody: could not make the near remote"
+  near="$(_nk_stall_remote near "$soon +0000")" || _fixture_die "case_stall_says_when_notify_reaches_nobody_and_reads_a_future_dated_head_as_unknown: could not make the near remote"
   rc=0; out="$( cd "$old" && env -u NOTIFY_BACKEND "$st" --quiet-minutes 60 --notify 2>&1 )" || rc=$?
   [ "$rc" -eq 3 ] || cf "(prereq) a head dated 2020 was not STALLED (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -F 'NOT DELIVERED' >/dev/null || cf "(a) --notify with no backend says nothing of non-delivery: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
