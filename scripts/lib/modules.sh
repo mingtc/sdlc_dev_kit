@@ -137,11 +137,11 @@ _kit_mod_src() { printf '%s' "${KIT_MOD_SRC:-$KIT_MOD_ROOT}"; }
 # <dest> is the caller's scratch; nothing outside it is written. Status 1 when a pack cannot be read or <dest> cannot be written.
 kit_mod_src_overlay() {
   local root="$1" dest="$2" d n pk pdir pext reader mods m loose
-  mkdir -p "$dest/modules" || return 1
+  mkdir -p "$dest/modules" || return 1   # return-class: internal
   for d in "$root"/modules/*/; do
     [ -f "${d}module.manifest" ] || continue
     n="${d%/}"; n="${n##*/}"
-    ln -s "${d%/}" "$dest/modules/$n" || return 1
+    ln -s "${d%/}" "$dest/modules/$n" || return 1   # return-class: internal
   done
   reader="${BASH_SOURCE[0]%/*}/kitpack.sh"
   [ -f "$reader" ] || return 0
@@ -152,14 +152,14 @@ KMO_NAMES_EOF
   for pk in "$root/$pdir"/*."$pext"; do
     [ -f "$pk" ] || continue
     mods="$(sh "$reader" ls "$pk" 2>/dev/null | awk '$2 ~ /^modules\/[^\/]+\/module[.]manifest$/ { split($2, a, "/"); print a[2] }')" \
-      || return 1
+      || return 1   # return-class: internal
     [ -n "$mods" ] || continue
     loose=""
     while IFS= read -r m; do [ -n "$m" ] || continue; [ -e "$dest/modules/$m" ] || [ -L "$dest/modules/$m" ] && loose=1; done <<KMO_MODS_EOF
 $mods
 KMO_MODS_EOF
     [ -z "$loose" ] || continue
-    sh "$reader" unpack "$pk" "$dest" >/dev/null 2>&1 || return 1
+    sh "$reader" unpack "$pk" "$dest" >/dev/null 2>&1 || return 1   # return-class: internal
   done
   return 0
 }
