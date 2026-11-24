@@ -271,8 +271,7 @@ done
 # A DRY RUN CHANGES NOTHING, and --discard-dirty resets the board worktree over an uncommitted change before the plan is printed.
 if [ "$DRY_RUN" = true ] && [ "$DISCARD_DIRTY" = true ]; then
   echo "Error: --dry-run and --discard-dirty cannot be combined: a dry run changes nothing, and --discard-dirty resets the board worktree over its uncommitted changes. Drop one." >&2
-  usage >&2
-  exit 2
+  usage >&2; exit 2
 fi
 
 # THE SEAT THIS SCRIPT ACTS AS, read once: the squash subject, the --role passed to the mover and

@@ -23,7 +23,7 @@ case_a_push_the_remote_refuses_stops_at_its_first_attempt_and_prints_what_git_sa
   local lib="$SB_WORK/scripts/lib/push-retry.sh" out rc n
   if [ ! -f "$lib" ]; then skp "$L" "scripts/lib/push-retry.sh absent"; teardown; return; fi
   publish_sandbox
-  MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[Dev] local work" >/dev/null 2>&1 || _fixture_die "case_a_push_the_remote_refuses: could not make the local commit"
+  MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[Dev] local work" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not make the local commit"
   printf '#!/bin/sh\necho "no pushes to this branch today" >&2\nexit 1\n' > "$SB_ORIGIN/hooks/pre-receive"; chmod +x "$SB_ORIGIN/hooks/pre-receive"
   rc=0; out="$( cd "$SB_WORK" && GIT_PUSH_RETRY_SLEEP=0 bash -c '. scripts/lib/push-retry.sh; git_push_with_retry "$PWD" origin "$1"' _ "$SB_TRUNK" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(prereq) a refused push exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
@@ -53,7 +53,7 @@ case_a_push_that_lost_a_race_is_retried_after_a_random_pause_within_the_bound() 
   if [ ! -f "$lib" ]; then skp "$L" "scripts/lib/push-retry.sh absent"; teardown; return; fi
   publish_sandbox
   real="$(command -v git)"
-  git clone -q "$SB_ORIGIN" "$SB_TMP/ln-other" >/dev/null 2>&1 || _fixture_die "case_a_push_that_lost_a_race: could not clone the origin"
+  git clone -q "$SB_ORIGIN" "$SB_TMP/ln-other" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not clone the origin"
   git -C "$SB_TMP/ln-other" config user.email t@sandbox.invalid; git -C "$SB_TMP/ln-other" config user.name t
   _ln_shim_dir "$bin"
   cat > "$bin/sleep" <<'SHIM'
@@ -77,7 +77,7 @@ esac
 exec "$LN_REAL_GIT" "$@"
 SHIM
   chmod +x "$bin/sleep" "$bin/git"
-  MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[Dev] local work" >/dev/null 2>&1 || _fixture_die "case_a_push_that_lost_a_race: could not make the local commit"
+  MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[Dev] local work" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not make the local commit"
   : > "$slp"
   rc=0; out="$( cd "$SB_WORK" && env MSG_OK=1 PATH="$bin:$PATH" LN_REAL_GIT="$real" LN_FLAG="$flag" LN_OTHER="$SB_TMP/ln-other" LN_TRUNK="$SB_TRUNK" LN_SLEEPS="$slp" GIT_PUSH_RETRY_SLEEP=1 \
     bash -c '. scripts/lib/push-retry.sh; git_push_with_retry "$PWD" origin "$1"' _ "$SB_TRUNK" 2>&1 )" || rc=$?
@@ -165,7 +165,7 @@ case_finish_pr_dry_run_with_discard_dirty_is_refused_and_discards_nothing() {
   publish_sandbox
   seed_branch "$SB_PREFIX-782" dirty DIRTY.txt
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-782" --dry-run 2>&1 )" || rc=$?
-  [ "$rc" -eq 0 ] || _fixture_die "case_finish_pr_dry_run_with_discard_dirty: the plain dry run (which creates the board worktree) exited $rc: $out"
+  [ "$rc" -eq 0 ] || _fixture_die "landing-nits.sh: the plain dry run (which creates the board worktree) exited $rc: $out"
   printf 'an uncommitted edit\n' >> "$kwt/README.md"
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-782" --dry-run --discard-dirty 2>&1 )" || rc=$?
   [ "$rc" -eq 2 ] || cf "(a) --dry-run --discard-dirty exited $rc, not 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
@@ -206,7 +206,7 @@ SHIM
   chmod +x "$bin/git"
   rc=0; out="$( cd "$SB_WORK" && env PATH="$bin:$PATH" LN_REAL_GIT="$real" "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-783" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(prereq) the landing ended by TERM exited 0"
-  [ -d "$kwt" ] || _fixture_die "case_finish_pr_ended_by_a_signal_after_the_squash: no board worktree after the run"
+  [ -d "$kwt" ] || _fixture_die "landing-nits.sh: no board worktree after the run"
   [ -z "$(git -C "$kwt" status --porcelain 2>/dev/null)" ] || cf "(a) the board worktree holds the squash's staged change: $(git -C "$kwt" status --porcelain | tr '\n' '|' | cut -c1-160)"
   [ ! -d "$SB_WORK/.kanban-wt.lock" ] || cf "(b) the board lock was not released"
   [ -z "$(git -C "$SB_ORIGIN" ls-tree --name-only -r "$SB_TRUNK" 2>/dev/null | grep -x 'TERM.txt')" ] || cf "(c) the change reached the trunk although the landing was ended before its commit"
@@ -265,7 +265,7 @@ case_a_branch_that_deletes_the_gate_runner_is_told_to_restore_it_not_to_write_on
   seed_branch "$SB_PREFIX-785" gone GONE.txt
   git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 && git -C "$SB_WORK" rm -q scripts/verify.sh >/dev/null 2>&1 \
     && sbcommit -q -m "[Dev] $SB_PREFIX-785: delete the gate runner" >/dev/null 2>&1 && git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 \
-    || _fixture_die "case_a_branch_that_deletes_the_gate_runner: could not make the branch that deletes the runner"
+    || _fixture_die "landing-nits.sh: could not make the branch that deletes the runner"
   rc=0; out="$( cd "$SB_WORK" && env FINISH_PR_ROLE=QA "$fp" "$SB_PREFIX-785" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(prereq) the landing exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -F 'landing gate is MISSING' >/dev/null || cf "(prereq) the refusal is not the missing-gate one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
@@ -359,7 +359,7 @@ case_a_killed_trunk_gate_leaves_no_worktree_behind() {
   printf '#!/usr/bin/env bash\n: > "%s"\nexec sleep 120\n' "$mark" > "$SB_WORK/hang-gate"; chmod +x "$SB_WORK/hang-gate"
   _declare_gate 'hang|core|./hang-gate'
   git -C "$SB_WORK" add -A >/dev/null 2>&1 && sbcommit -q -m "[PM] declare a gate that hangs" >/dev/null 2>&1 \
-    || _fixture_die "case_a_killed_trunk_gate_leaves_no_worktree_behind: could not commit the hanging gate"
+    || _fixture_die "landing-nits.sh: could not commit the hanging gate"
   ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u MOVE_ISSUE_TEST_ALLOW_STUB -u MOVE_ISSUE_GATE_CMD TMPDIR="$tmpd" bash -c '. scripts/lib/refuse.sh; . scripts/lib/qa-gate.sh; kit_trunk_gate_check "$PWD" HEAD "$PWD" "$1" QA' _ "$SB_PREFIX-1" ) > "$SB_TMP/tg.out" 2>&1 &
   pid=$!
   for i in $(seq 1 600); do [ -e "$mark" ] && break; sleep 0.2; done
@@ -374,7 +374,7 @@ case_a_killed_trunk_gate_leaves_no_worktree_behind() {
   git -C "$SB_WORK" worktree list 2>/dev/null | grep 'move-issue-gate' >/dev/null && cf "(a) the gate's worktree is still registered: $(git -C "$SB_WORK" worktree list | grep move-issue-gate | head -1)"
   # (b) a passing gate, and the caller's own TERM trap put back
   _declare_gate 'ok|core|true'
-  git -C "$SB_WORK" add -A >/dev/null 2>&1 && sbcommit -q -m "[PM] a gate that passes" >/dev/null 2>&1 || _fixture_die "case_a_killed_trunk_gate_leaves_no_worktree_behind: could not commit the passing gate"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1 && sbcommit -q -m "[PM] a gate that passes" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not commit the passing gate"
   mkdir -p "$SB_TMP/tg-tmp2"
   out="$( cd "$SB_WORK" && env -u MOVE_ISSUE_TEST_ALLOW_STUB -u MOVE_ISSUE_GATE_CMD TMPDIR="$SB_TMP/tg-tmp2" bash -c '. scripts/lib/refuse.sh; . scripts/lib/qa-gate.sh; trap "echo CALLER-TERM" TERM; kit_trunk_gate_check "$PWD" HEAD "$PWD" "$1" QA; echo "AFTER: $(trap -p TERM)"' _ "$SB_PREFIX-1" 2>&1 )" || cf "(b control) a passing gate refused the move: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   printf '%s\n' "$out" | grep -E "trap -- 'echo CALLER-TERM' (SIG)?TERM" >/dev/null || cf "(b control) the caller's TERM trap is not what it was before the check: $(printf '%s' "$out" | tail -2 | tr '\n' '|' | cut -c1-200)"
