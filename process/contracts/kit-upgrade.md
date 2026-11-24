@@ -27,7 +27,7 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   scripts. For each, the upgrade reverses the stamps (the values read as text from the receipt in `scripts/config.sh`) and compares the result with
   the project's own old manifest row; equal means the file is the old shipped copy plus the stamps, so the new copy replaces it (`scripts/config.sh` becomes the
   values stub, its values copied byte for byte beside the library; the role set moves to `process/ROLES`); anything else is left exactly as it is and
-  is a merge item that says the project changed it beyond the stamps. A wrong reverse can only refuse, never replace: the row is the judge. Not a run
+  is a merge item that says the kit cannot tell the project's own edits from the stamps, and how to merge. A wrong reverse can only refuse, never replace: the row is the judge. Not a run
   refusal. `scripts/lib/unstamp.sh` carries it and is deleted two releases after the stamping stopped.
   *Why:* every later upgrade of a stamped file was a hand merge with no base.
 - **A file the kit did not change is left as the project has it**, edited or not; a file the project

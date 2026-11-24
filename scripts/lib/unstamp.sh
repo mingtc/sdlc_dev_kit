@@ -90,6 +90,9 @@ _kit_us_restore() {
 # the new kit has too is left as it is; a line that is the new kit's line with the stamp applied goes back to it; any other line
 # is the kit's changed text, and `keep` leaves it while `rev` reverses every whole word on it. The caller proves the result by
 # its hash, so a wrong guess costs a refusal and never a wrong file.
+# LIMIT: a line the new kit REWROTE that holds both the shipped trunk word and a word equal to the project's trunk (a trunk named `trunk`,
+# against a line that says "the trunk branch (default `main`)") has no counterpart to guide it, and neither reading rebuilds the old file: the
+# file is refused and named as a merge item, never rewritten.
 # LIMIT: the project name, which the old stamp also wrote into the role documents wherever the shipped text held the blank, is not reversed here;
 # the shipped documents of the releases this reverses carry no such blank, so a document that does is refused and named, never rewritten.
 _kit_us_trunk() {

@@ -26,6 +26,7 @@ US_EOF
 <!-- KIT-CLASS: KIT — a role document. -->
 `<trunk>` is the project's single trunk branch (default `main`).
 A card is `<PREFIX>-001`, its parent `<PREFIX>-Y`.
+The dev rhythm, the release train and the trunk line are the document's own words, whatever the project calls its trunk.
 US_EOF
   cat > "$d/.claude/templates/ISSUE.template.md" <<'US_EOF'
 <!-- KIT-CLASS: KIT — the card template. KIT-DISPOSITION: - -->
@@ -203,7 +204,7 @@ case_unstamp_proves_the_shipped_documents_for_a_trunk_named_like_their_own_words
   finish "$L"
 }
 
-# _us_upgrade_pair <edit> [<roles>] — KU_OLD, KU_NEW, KU_T, KU_ELSE for an upgrade 0.1.0 -> 0.2.0 of a stamped project. The old kit holds
+# _us_upgrade_pair <edit> [<roles> [<trunk>]] — KU_OLD, KU_NEW, KU_T, KU_ELSE for an upgrade 0.1.0 -> 0.2.0 of a stamped project. The old kit holds
 # the small stampable files of _us_old_kit; the new kit changes one line of dev.md, leaves the two templates and pm.md as they were, turns
 # scripts/config.sh into the values stub beside scripts/lib/config-lib.sh, and brings scripts/lib/role-set.sh, scripts/lib/unstamp.sh and
 # process/ROLES. The target is the old kit, committed, stamped the way an older kit-init.sh did (prefix XYZ, trunk main, the role set
@@ -226,7 +227,7 @@ _us_upgrade_pair() {
   mkdir -p "$KU_T"; cp -R "$KU_OLD/." "$KU_T/"
   git init -q "$KU_T"; git -C "$KU_T" config user.email "test@sandbox.invalid"; git -C "$KU_T" config user.name "Sandbox Test"; git -C "$KU_T" config commit.gpgsign false
   git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "kit, as shipped"
-  _us_legacy_stamp "$KU_T" XYZ main "${2:-}"
+  _us_legacy_stamp "$KU_T" XYZ "${3:-main}" "${2:-}"
   git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "kit-init, as an older kit ran it"
   case "$1" in dev) printf 'our own rule\n' >> "$KU_T/.claude/roles/dev.md"; git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "local law" ;; esac
 }
@@ -294,7 +295,7 @@ case_upgrade_restores_a_proven_file_the_kit_did_not_change() {
 case_upgrade_names_an_unprovable_file_and_why() {
   cf_reset
   make_sandbox
-  local L="kit-upgrade.sh leaves a stamped file it cannot prove untouched and names it as a merge item with the reason that this project changed it beyond what kit-init stamps, with a next step, while the files it can prove are still put back"
+  local L="kit-upgrade.sh leaves a stamped file it cannot prove untouched and names it as a merge item with the reason that the kit cannot tell this project's edits from kit-init's stamps, with a next step, while the files it can prove are still put back"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
@@ -305,10 +306,10 @@ case_upgrade_names_an_unprovable_file_and_why() {
   grep -qx 'our own rule' "$KU_T/.claude/roles/dev.md" && grep -q 'XYZ-' "$KU_T/.claude/roles/dev.md" || cf "dev.md was touched although it could not be proven"
   item="$(grep -F 'merge .claude/roles/dev.md' "$cl" | head -1)"
   [ -n "$item" ] || cf "dev.md is not a merge item"
-  [[ "$item" == *"beyond what kit-init stamps"* ]] || cf "dev.md's merge item does not say why: $item"
+  [[ "$item" == *"cannot tell this project's own edits from kit-init's stamps"* ]] || cf "dev.md's merge item does not say why: $item"
   [[ "$item" == *".kit-upgrade/files/_claude/roles/dev.md.kit-new"* ]] || cf "dev.md's merge item does not name its staged new copy: $item"
   [ -f "$KU_T/.kit-upgrade/files/_claude/roles/dev.md.kit-new" ] || cf "dev.md's new copy is not staged"
-  grep -F 'beyond kit-init' "$cl" | grep -F 'leave <PREFIX> and <trunk> as written' >/dev/null || cf "the checklist carries no line saying what to do with such a merge item"
+  grep -F 'could not be rebuilt: diff this project' "$cl" | grep -F 'leave <PREFIX> and <trunk> as written' >/dev/null || cf "the checklist carries no line saying what to do with such a merge item"
   cmp -s "$KU_T/.claude/roles/pm.md" "$KU_NEW/.claude/roles/pm.md" || cf "pm.md, which could be proven, was not put back"
   finish "$L"
   teardown
@@ -435,6 +436,51 @@ case_unstamp_role_script_item_names_a_route_a_rerun_is_not() {
   [ -n "$item" ] || { cf "scripts/move-issue.sh, whose set could not move, is not a merge item: $(grep '^- \[' "$cl" | cut -c1-100 | tr '\n' '|')"; finish "$L"; teardown; return; }
   [[ "$item" != *"run this again"* ]] || cf "the item sends the adopter to run the upgrade again, which changes nothing: $item"
   [[ "$item" == *"-Architect"* && "$item" == *"-Refactorer"* ]] || cf "the item does not name the lines the project's set needs in process/ROLES: $item"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A LINE THE NEW KIT REWROTE CANNOT GUIDE THE REVERSAL, AND SAYS SO TRUTHFULLY. The reversal of the trunk is guided by the new kit's
+# own lines (a line the kit still has proves the documents' native words are not stamps). Where the kit rewrote the one line that holds both the
+# shipped trunk word and a word equal to the project's trunk, nothing guides it: with a trunk named `trunk` the file cannot be rebuilt, and is a merge
+# item that says the kit cannot tell the project's edits from the stamps, with the route; every other file, and every other trunk, still proves.
+# Rows, an old kit (0.1.0) stamped with each of main, dev, release and trunk and a new kit (0.2.0) that rewrote dev.md's line 3: pm.md (whose
+# unrewritten line holds the words dev, release and trunk of its own) and both templates are replaced by the new copy for every trunk; dev.md is
+# replaced for main, dev and release and is a merge item for trunk.
+# =============================================================================
+case_unstamp_names_what_it_cannot_tell_when_the_kit_rewrote_the_line() {
+  cf_reset
+  make_sandbox
+  local L="over an old-to-new pair, a trunk named like the documents' own words still proves every file the kit left alone (main, dev, release, trunk), and the one file whose trunk line the kit rewrote is replaced for main, dev and release and is a merge item for trunk that says the kit cannot tell edits from stamps"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
+  local t cl item f
+  for t in main dev release trunk; do
+    _us_upgrade_pair none '' "$t"
+    # the kit rewrote the line that holds its own trunk word, in the one document that says it
+    sed -i.bak 's/^`<trunk>` is the project.s single trunk branch (default `main`)\.$/`<trunk>` names the single branch work lands on (the kit assumes `main` when nothing says otherwise)./' "$KU_NEW/.claude/roles/dev.md"; rm -f "$KU_NEW/.claude/roles/dev.md.bak"
+    grep -qF 'names the single branch work lands on' "$KU_NEW/.claude/roles/dev.md" || _fixture_die "${FUNCNAME[0]}: the fixture did not rewrite dev.md's trunk line, so nothing below measures it."
+    _ku_manifest "$KU_NEW"
+    cl="$KU_T/$KU_CHECKLIST_REL"
+    _ku_run "up-$t" --into "$KU_T"
+    [ "$(_ku_rc "up-$t")" = 0 ] || { cf "(trunk $t) the upgrade exited $(_ku_rc "up-$t"): $(_ku_out "up-$t")"; continue; }
+    for f in .claude/roles/pm.md .claude/templates/ISSUE.template.md .claude/templates/PRD.template.md; do
+      cmp -s "$KU_T/$f" "$KU_NEW/$f" || cf "(trunk $t) $f, which the kit left alone, was not replaced by the new copy"
+      ! grep -F "merge $f" "$cl" >/dev/null || cf "(trunk $t) $f became a merge item"
+    done
+    item="$(grep -F 'merge .claude/roles/dev.md' "$cl" | head -1)"
+    if [ "$t" = trunk ]; then
+      [ -n "$item" ] || cf "(trunk trunk) dev.md, which cannot be rebuilt, is not a merge item"
+      [[ "$item" == *"cannot tell this project's own edits from kit-init's stamps"* ]] || cf "(trunk trunk) dev.md's merge item does not say what is true: $item"
+      [[ "$item" != *"changed it beyond"* ]] || cf "(trunk trunk) dev.md's merge item still blames the project's edits: $item"
+      grep -q 'XYZ-' "$KU_T/.claude/roles/dev.md" || cf "(trunk trunk) dev.md was touched although it could not be proven"
+    else
+      [ -z "$item" ] || cf "(trunk $t) dev.md became a merge item: $item"
+      cmp -s "$KU_T/.claude/roles/dev.md" "$KU_NEW/.claude/roles/dev.md" || cf "(trunk $t) dev.md was not replaced by the new copy"
+    fi
+  done
   finish "$L"
   teardown
 }

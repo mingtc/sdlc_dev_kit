@@ -881,7 +881,7 @@ while IFS="$(printf '\t')" read -r p nh oh; do
   fi
   MERGE+=("$p")
   if [ -n "$SHA" ] && [ -n "$known_old" ] && case "$NL$UNS_REFUSED_N" in *"$NL$p$TAB"*) true ;; *) false ;; esac; then
-    MERGE_WHY+=("this project changed it beyond what kit-init stamps (the old shipped copy cannot be rebuilt from it: $(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" -v p="$p" '$1 == p { print $2; exit }') lines differ from the new copy), and so did the kit; the new copy carries no stamp to redo")
+    MERGE_WHY+=("the old shipped copy cannot be rebuilt from this project's file, so the kit cannot tell this project's own edits from kit-init's stamps ($(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" -v p="$p" '$1 == p { print $2; exit }') lines differ from the new copy), and the kit changed it too; the new copy carries no stamp to redo")
   elif [ -n "$UNS_RECEIPT_BAD" ] && [ -n "$known_old" ] && unstamp_pop "$p"; then
     MERGE_WHY+=("kit-init's stamp could not be read back from scripts/config.sh, so this file could not be shown to hold only stamps; the new copy carries no stamp to redo")
   elif [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit")
@@ -1237,7 +1237,7 @@ MODNAMES_EOF
       echo "- [ ] merge ${MERGE[$i]} — ${MERGE_WHY[$i]}$(merge_keep "${MERGE[$i]}"); the new copy is $(staged_rel "${MERGE[$i]}")"
       i=$((i + 1))
     done
-    [ -z "$UNS_REFUSED_N" ] || [ "${#MERGE[@]}" -eq 0 ] || echo "- [ ] for each merge item above that this project changed beyond kit-init's stamps: open its new copy, re-apply only your own edits to it (leave <PREFIX> and <trunk> as written), save it as the project's file, and tick the item; --finish checks only that no role document or template still reads <your prefix>-NNN, not the trunk"
+    [ -z "$UNS_REFUSED_N" ] || [ "${#MERGE[@]}" -eq 0 ] || echo "- [ ] for each merge item above whose old shipped copy could not be rebuilt: diff this project's file against its new copy, keep only your own lines in the new copy (leave <PREFIX> and <trunk> as written), save it as the project's file, and tick the item; --finish checks only that no role document or template still reads <your prefix>-NNN, not the trunk"
     for l in ${MOD_STAGED[@]+"${MOD_STAGED[@]}"}; do
       IFS='|' read -r mn t s w mst <<< "$l"
       echo "- [ ] merge $t$([ "$s" = - ] || echo " (block, slot $s)") — module $mn: $w; the module's new copy is $mst"
