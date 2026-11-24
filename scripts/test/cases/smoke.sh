@@ -1190,7 +1190,7 @@ FLOOR_POP_EOF
       fi
     done
   done <<EOF
-$(grep -v '^#' "$man" | awk '{print $2}')
+$(_shipped_paths "$REAL_REPO_ROOT")
 EOF
 
   # ── INSTRUMENT CHECK: every manifest row was reached. No typed minimum.

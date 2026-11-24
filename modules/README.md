@@ -13,4 +13,4 @@ A new module joins this table, and the catalogue it points at, in the same chang
 | Module | What it is |
 |---|---|
 | [`example`](example/module.manifest) | Described, with what it needs, in [`process/MODULES.md`](../process/MODULES.md) § The catalogue. |
-| [`design`](design/README.md) | Described in [`process/MODULES.md`](../process/MODULES.md) § The catalogue. |
+| [`design`](../process/MODULES.md#the-catalogue) | Described in [`process/MODULES.md`](../process/MODULES.md) § The catalogue. It ships as a pack: `module.sh` reads it in place, and `./scripts/pack.sh unpack design` writes a loose copy here. |
