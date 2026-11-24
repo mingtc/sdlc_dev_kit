@@ -40,7 +40,7 @@ _RD_ADAPTER='process/templates/AGENTS-adapter.template.md'
 # The one phrase that un-mandates a read: the C1 wording. An on-demand row of a forced path must quote it, so a reclass needs the text itself rewritten.
 _RD_UNMANDATE='read the section a step cites'
 # Paths the adapter and the stub name without telling a session to read them (a module hint, a rule cite, a log it writes to, the template SEED builds from):
-# an on-demand row of one needs only a quote of the text that names it.
+# an on-demand row of one needs only a quote of the text that names it, while the line that names it holds no "read" (_rd_cite_clean).
 _RD_CITED='process/MODULES.md process/contracts/role-gate.md progress.md process/templates/AGENTS-adapter.template.md'
 
 # _rd_adopted <root> — AGENTS.md no longer carries the scaffolding sentinel: the project is the owner of its adapter,
@@ -205,13 +205,14 @@ _rd_note_forced() {
     printf '%s\n' "$p" >> "$4/forced"
     [ -z "${5:-}" ] || printf '%s\n' "$p" >> "$5"
     printf '%s%s%s\n' "$p" "$_RD_SEP" "$folded" >> "$4/forcetext"
+    printf '%s%s%s\n' "$p" "$_RD_SEP" "$(grep -F -- "$p" "$4/force.txt" | tr '\n' ' ')" >> "$4/forceline"
   done < "$4/force.paths"
 }
 
 # _rd_reach <root> <leg> <dir> — derive the leg's sets into <dir>: roots, forced (and forcetext), cands, pool (every text read).
 _rd_reach() {
   local root="$1" leg="$2" d="$3" kind f a b p
-  : > "$d/roots"; : > "$d/forced"; : > "$d/forcetext"; : > "$d/cands"; : > "$d/pool"; : > "$d/closure"; : > "$d/unresolved"
+  : > "$d/roots"; : > "$d/forced"; : > "$d/forcetext"; : > "$d/forceline"; : > "$d/cands"; : > "$d/pool"; : > "$d/closure"; : > "$d/unresolved"
   while IFS="$_RD_SEP" read -r kind f a b; do
     [ -n "$kind" ] || continue
     case "$kind" in
@@ -271,11 +272,23 @@ _rd_in_force() {
 # _rd_unmandates <quote> — the quote holds the one un-mandating phrase, in any case.
 _rd_unmandates() { RD_Q="$1" RD_M="$_RD_UNMANDATE" awk 'BEGIN { exit !index(tolower(ENVIRON["RD_Q"]), tolower(ENVIRON["RD_M"])) }'; }
 
-# _rd_force_ok <rows> <leg> <path> <forcetext> — a forced path is covered when the leg holds a `read` row for the whole
+# _rd_cite_clean <forceline> <path> — the lines that name <path> hold no mandating "read" (a whole word, any case) once the
+# un-mandating phrase is taken out.
+_rd_cite_clean() {
+  RD_P="$2" RD_M="$_RD_UNMANDATE" awk -F"$_RD_SEP" '
+    $1 == ENVIRON["RD_P"] { t = tolower($2); m = tolower(ENVIRON["RD_M"])
+      while ((i = index(t, m)) > 0) t = substr(t, 1, i - 1) " " substr(t, i + length(m))
+      gsub(/[^a-z]+/, " ", t); n = split(t, w, " ")
+      for (j = 1; j <= n; j++) if (w[j] == "read") bad = 1 }
+    END { exit bad }' "$1"
+}
+
+# _rd_force_ok <rows> <leg> <path> <forcetext> <forceline> — a forced path is covered when the leg holds a `read` row for the whole
 # file, or an `on-demand` one for the whole file whose quote is in the text that forces it: the text itself says it is not read.
 _rd_force_ok() {
   local cls q ok
   case " $_RD_CITED " in *" $3 "*) ok=1 ;; *) ok=0 ;; esac
+  [ "$ok" = 0 ] || _rd_cite_clean "$5" "$3" || ok=0
   while IFS="$_RD_SEP" read -r cls q; do
     [ "$cls" = read ] && return 0
     [ "$cls" = on-demand ] && [ -n "$q" ] && _rd_in_force "$4" "$3" "$q" && { [ "$ok" = 1 ] || _rd_unmandates "$q"; } && return 0
@@ -303,8 +316,8 @@ _rd_check() {
     while IFS= read -r p; do echo "K4 $leg: the anchor $p does not resolve in this tree"; done < "$d/unresolved"
     while IFS= read -r p; do
       [ -n "$p" ] || continue
-      _rd_force_ok "$rows" "$leg" "$p" "$d/forcetext" \
-        || echo "K1 $leg: $p is named by a read line and has no read row for the whole file, nor an on-demand row whose quote is in the text that names it and holds "read the section a step cites". Next: add the row to process/READING.tsv, or reword the text that names it."
+      _rd_force_ok "$rows" "$leg" "$p" "$d/forcetext" "$d/forceline" \
+        || echo "K1 $leg: $p is named by a read line and has no read row for the whole file, nor an on-demand row whose quote is in the text that names it and holds 'read the section a step cites'. Next: add the row to process/READING.tsv, or reword the text that names it."
     done < "$d/forced"
     while IFS= read -r p; do
       [ -n "$p" ] || continue
@@ -394,6 +407,9 @@ _rd_fixture() {
     F9) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == "PROJECT.md" && $4 == "" { $4 = "## Stack & run commands" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F10: a bar raised above its base with no why
     F10) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $8 + 1000 } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    # F13: a cited path gets a mandate on the line that names it
+    F13) f="$dst/$_RD_ADAPTER"
+         sed 's|^\*\*Optional modules ship off\.\*\* |&Read `process/MODULES.md` first. |' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F12: the same reclass with the mandating sentence kept as the quote
     F12) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == "PROJECT.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F11: the same raise with a why, which is allowed and printed
@@ -461,6 +477,7 @@ F8 K1 PROJECT.md
 F9 K1 PROJECT.md
 F10 K6 why is empty
 F12 K1 PROJECT.md
+F13 K1 process/MODULES.md
 F11 - -
 RD_FIXTURES_EOF
   rm -rf "$base" "$fx"
