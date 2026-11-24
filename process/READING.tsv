@@ -68,7 +68,7 @@ day-one	-	AGENTS.md		read			72678
 day-one	-	.claude/skills/start/SKILL.md		read			
 day-one	-	.claude/skills/*/SKILL.md	@descriptions	read			
 day-one	-	process/SEED.md		read		**Read [`process/SEED.md`](process/SEED.md).**	
-day-one	-	process/MANUAL.md		on-demand	a step cites a section of it	Read the section a step cites.	
+day-one	-	process/MANUAL.md		on-demand	a step cites a section of it	Read the section a step cites	
 day-one	-	PROJECT.md		read		**Fill in `PROJECT.md` IN PLACE**	
 day-one	-	process/templates/AGENTS-adapter.template.md		on-demand	SEED step 5 builds the adapter from it		
 day-one	-	process/MODULES.md		on-demand	the person asks for something a disabled module provides	When the person asks for something a disabled module provides	
