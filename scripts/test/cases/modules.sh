@@ -1299,3 +1299,66 @@ case_module_enable_refuses_a_path_a_listed_pack_holds() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — NO FILE A PACKED MODULE PLACES, AND NO LINE ENABLE PRINTS FOR IT, POINTS INTO A modules/<name>/ THE PROJECT LACKS.
+#   A module read from its pack leaves no modules/<name>/ in the project, so a path into it that does not say how to
+#   unpack it (./scripts/pack.sh unpack <name>) leads nowhere. Read: each source the manifest places, the SETUP.md enable
+#   prints, and enable's own output on a packed module (the example module, packed). The control is a planted module.
+# =============================================================================
+_pm_sources() {  # <module dir> — each source file the manifest places, and SETUP.md
+  sed -n -e 's/^file: *\([^ ]*\) -> .*/\1/p' -e 's/^arm: *\([^ ]*\) -> .*/\1/p' -e 's/^move-check: *\([^ ]*\) -> .*/\1/p' \
+    -e 's/^qa-cell: *\([^ ]*\) -> .*/\1/p' -e 's/^fragment: *[A-Za-z]* *[^ ]* *\([^ ]*\).*/\1/p' \
+    -e 's/^block: *[^ ]* *[^ ]* *\([^ ]*\).*/\1/p' -e 's/^gitignore: *\([^ ]*\).*/\1/p' "$1/module.manifest"
+  echo SETUP.md
+}
+_pm_dangling() {  # <module dir> <name> — "<file>:<line>" for each placed source or printed SETUP.md line naming modules/<name> without the unpack command
+  local d="$1" n="$2" f
+  while IFS= read -r f; do
+    [ -f "$d/$f" ] || continue
+    # enable prints SETUP.md without its KIT-CLASS marker, which says where the file stays in the kit.
+    { if [ "$f" = SETUP.md ]; then sed '/^<!-- KIT-CLASS:.*-->$/d' "$d/$f"; else cat "$d/$f"; fi; } \
+      | grep -n -F -e "modules/$n" | grep -v -F -e "pack.sh unpack $n" | sed "s|^|$f:|" || true
+  done <<PM_SRC_EOF
+$(_pm_sources "$d")
+PM_SRC_EOF
+  return 0
+}
+case_a_packed_module_names_no_path_a_packed_project_lacks() {
+  cf_reset
+  local L="no source file a module places, no SETUP.md and no line enable prints on a packed module names a modules/<name>/ path without the command that unpacks it, in the example module packed and in each module pack the kit ships"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  local t got kp="$REAL_SCRIPTS/lib/kitpack.sh" pack n members
+  t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  # THE CONTROL: one placed file and a SETUP.md that point into the module, one line that says how to unpack it.
+  mkdir -p "$t/c"
+  printf 'name: pk\nfile: a.md -> .claude/a.md\nfile: b.md -> .claude/b.md\n' > "$t/c/module.manifest"
+  printf 'see modules/pk/SETUP.md\n' > "$t/c/a.md"; printf 'run ./scripts/pack.sh unpack pk, then modules/pk/x\n' > "$t/c/b.md"
+  printf 'read modules/pk/README.md\n' > "$t/c/SETUP.md"
+  got="$(_pm_dangling "$t/c" pk | tr '\n' '|')"
+  [ "$got" = "a.md:1:see modules/pk/SETUP.md|SETUP.md:1:read modules/pk/README.md|" ] || cf "(instrument) the scan read its planted module as [$got]; the verdict below is untrustworthy"
+  rm -rf "$t"
+  _md_sandbox
+  got="$(_pm_dangling "$SB_WORK/modules/example" example)"
+  [ -z "$got" ] || cf "(a) the example module's own files point into modules/example/ without the unpack command: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-240)"
+  _mp_pack_example || _fixture_die "${FUNCNAME[0]}: the example module was not packed"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(b) enable exited $_md_rc on a packed module: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  got="$(printf '%s\n' "$_md_out" | grep -F -e 'modules/example' | grep -v -F -e 'pack.sh unpack example' || true)"
+  [ -z "$got" ] || cf "(b) enable's output on a packed module points into modules/example/ without the unpack command: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F 'pack.sh unpack example' >/dev/null || cf "(b) enable's output does not say how to get the module's setup script out of the pack"
+  # THE SHIPPED PACKS: each module pack this tree holds, read for the same.
+  t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
+    [ -f "$pack" ] || continue
+    n="${pack##*/}"; n="${n%.*}"
+    members="$(sh "$kp" ls "$pack" 2>/dev/null </dev/null)" || { cf "(c) the pack $n cannot be read: ./scripts/pack.sh verify $n says why"; continue; }
+    grep -q "^[0-7]* modules/$n/module.manifest\$" <<< "$members" || continue
+    mkdir -p "$t/$n" && sh "$kp" unpack "$pack" "$t/$n" >/dev/null 2>&1 </dev/null || { cf "(c) the pack $n was not unpacked"; continue; }
+    got="$(_pm_dangling "$t/$n/modules/$n" "$n")"
+    [ -z "$got" ] || cf "(c) the module pack $n places or prints a pointer into modules/$n/ that a packed project lacks: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-240)"
+  done
+  rm -rf "$t"
+  finish "$L"
+  teardown
+}

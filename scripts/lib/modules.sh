@@ -1000,7 +1000,7 @@ _kit_mod_fragment_faults() {
 # a no-op with a message; an interrupted enable is finished. Sets KIT_MOD_TOUCHED (the paths written, one
 # per line, plus the record).
 kit_mod_enable() {
-  local name="$1" plan="$KIT_MOD_TMP/plan" rows="$KIT_MOD_TMP/rows" placed_f="$KIT_MOD_TMP/placed" conflicts blockers kind tgt rend extra dst placed=0 blocks=0 bid out resuming=0 sha has next_text unfilled="" hint
+  local name="$1" plan="$KIT_MOD_TMP/plan" rows="$KIT_MOD_TMP/rows" placed_f="$KIT_MOD_TMP/placed" conflicts blockers kind tgt rend extra dst placed=0 blocks=0 bid out resuming=0 sha has next_text unfilled="" hint run_at
   KIT_MOD_TOUCHED=""; KIT_MOD_STATE_NOTE=""
   _kit_mod_clean_strays "$KIT_MOD_STATE_REL"   # before any refusal, as disable does: a killed run's side file of the record
   kit_mod_plan "$name" "$plan"
@@ -1137,11 +1137,14 @@ kit_mod_enable() {
   awk -F' ' '{ print "    " $3 }' "$rows" | sort -u
   _kit_mod_req_lines "$KIT_MOD_TMP/req-results" warn
   if [ -n "$KIT_MOD_SETUP" ]; then
-    echo "  setup — the steps no script can do (modules/$name/SETUP.md):"
+    echo "  setup — the steps no script can do:"
     sed -e '/^<!-- KIT-CLASS:.*-->$/d' -e 's/^/    /' "$(_kit_mod_src)/$KIT_MOD_SETUP"
   fi
   if [ -n "$KIT_MOD_SETUP_SH" ]; then
-    echo "  setup script: sh $KIT_MOD_SETUP_SH   (nothing in the kit runs it; run it yourself, or have an agent run it on your yes)"
+    # A module read from its pack has no setup.sh in the project until it is unpacked.
+    if [ -f "$KIT_MOD_ROOT/$KIT_MOD_SETUP_SH" ]; then run_at="sh $KIT_MOD_SETUP_SH"
+    else run_at="./scripts/pack.sh unpack $name, then sh $KIT_MOD_SETUP_SH"; fi
+    echo "  setup script: $run_at   (nothing in the kit runs it; run it yourself, or have an agent run it on your yes)"
   fi
   return 0
 }

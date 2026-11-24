@@ -7,4 +7,4 @@ worked:
 2. The command to run afterwards, and what it prints when it worked.
 
 `enable` prints this file after the module's files are in place. `setup.sh` beside it is optional and does the
-part a script can; the kit never runs it, so run `sh modules/example/setup.sh` yourself.
+part a script can; the kit never runs it, so run it yourself: the line `enable` prints after these steps says how.
