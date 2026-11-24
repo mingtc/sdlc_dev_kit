@@ -3949,7 +3949,7 @@ C1_ROWS_EOF
 case_core_names_no_packed_module() {
   cf_reset
   local L="no file the manifest lists, but the catalogue, the manifest and the release notes and history, spells the path of a module the kit ships packed, and the modules index links to none of them"
-  local kp="$REAL_SCRIPTS/lib/kitpack.sh" man="$REAL_REPO_ROOT/process/KIT-MANIFEST" pack n names=() t got
+  local kp="$REAL_SCRIPTS/lib/kitpack.sh" man="$REAL_REPO_ROOT/process/KIT-MANIFEST" pack n names=() t got members
   [ -f "$kp" ] && [ -f "$man" ] || { cf "scripts/lib/kitpack.sh or process/KIT-MANIFEST is absent: there is nothing to read the packs or the files from"; finish "$L"; return; }
   t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
   # THE CONTROL: a tree whose manifest lists a file that names the packed module, one that does not, and an index that links to it.
@@ -3963,7 +3963,8 @@ case_core_names_no_packed_module() {
   for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
     [ -f "$pack" ] || continue
     n="${pack##*/}"; n="${n%.*}"
-    if sh "$kp" ls "$pack" 2>/dev/null </dev/null | grep -q "^[0-7]* modules/$n/module.manifest\$"; then names+=("$n"); fi
+    members="$(sh "$kp" ls "$pack" 2>/dev/null </dev/null)" || { cf "the pack $n cannot be read: ./scripts/pack.sh verify $n says why"; continue; }
+    if grep -q "^[0-7]* modules/$n/module.manifest\$" <<< "$members"; then names+=("$n"); fi
   done
   if [ "${#names[@]}" -eq 0 ]; then skp_lived "$L" "no module pack is held in this tree: scripts/pack.sh list names none"; return; fi
   got="$(_c1_scan "$REAL_REPO_ROOT" "${names[@]}" | sort -u | tr '\n' ' ')"
@@ -3983,7 +3984,7 @@ case_core_names_no_packed_module() {
 case_manifest_walking_checks_see_pack_members() {
   cf_reset
   local L="the shipped paths a census walks include a file a pack holds once it is on disk, so a planted call past the floor in a module pack's script is found as in a loose one, and none is listed while the pack is unpacked nowhere"
-  local kp="$REAL_SCRIPTS/lib/kitpack.sh" t got w i1='py''thon3' pack n nm=0 want
+  local kp="$REAL_SCRIPTS/lib/kitpack.sh" t got w i1='py''thon3' pack n nm=0 want members
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "$L"; return; }
   t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
   mkdir -p "$t/r/process" "$t/r/scripts/lib" "$t/r/packs" "$t/src/modules/pk/hooks"
@@ -4005,9 +4006,10 @@ case_manifest_walking_checks_see_pack_members() {
   for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
     [ -f "$pack" ] || continue
     n="${pack##*/}"; n="${n%.*}"
-    sh "$kp" ls "$pack" 2>/dev/null </dev/null | grep -q "^[0-7]* modules/$n/module.manifest\$" || continue
+    members="$(sh "$kp" ls "$pack" 2>/dev/null </dev/null)" || { cf "(e) the pack $n cannot be read: ./scripts/pack.sh verify $n says why"; continue; }
+    grep -q "^[0-7]* modules/$n/module.manifest\$" <<< "$members" || continue
     nm=$(( nm + 1 ))
-    want="$(sh "$kp" ls "$pack" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | while IFS= read -r w; do [ -f "$REAL_REPO_ROOT/$w" ] && printf '%s\n' "$w"; done | sort)"
+    want="$(sed 's/^[0-7]* //' <<< "$members" | while IFS= read -r w; do [ -f "$REAL_REPO_ROOT/$w" ] && printf '%s\n' "$w"; done | sort)"
     got="$(_shipped_paths "$REAL_REPO_ROOT" | sort | comm -12 - <(printf '%s\n' "$want"))"
     [ "$got" = "$want" ] || cf "(e) the shipped paths lack a file of the module pack $n that is on disk: $(comm -13 <(printf '%s\n' "$got") <(printf '%s\n' "$want") | head -3 | tr '\n' ' ')"
   done
