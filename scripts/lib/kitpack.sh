@@ -8,12 +8,14 @@
 #   verify <pack>                     the pack is whole and every member is allowed; prints "ok: N members"
 #   ls     <pack>                     "<mode> <path>" for each member
 #   cat    <pack> <path>              one member's bytes on stdout
-#   unpack [--missing] [--check] <pack> <dir>
+#   unpack [--missing] [--check] [--record <file>] <pack> <dir>
 #                                     writes the members under <dir> and prints "wrote <path>" for each.
 #                                     No member is overwritten: one already there refuses the unpack before
 #                                     anything is written; with --missing it is left as it is and printed
 #                                     as "kept <path>". Each member lands whole or not at all. With --check
-#                                     every check runs and nothing is written or printed.
+#                                     every check runs and nothing is written or printed. With --record
+#                                     each path is appended to <file> before its member is written, so a
+#                                     run that stops partway has named every member it may have written.
 #   build  <srcdir> <out> <name> <epoch> [<zlib level, default 9>]
 #                                     the builder's half: every file under <srcdir> becomes a member.
 #                                     The bytes are a function of the members, the name and the epoch.
@@ -225,10 +227,10 @@ _pk_parents_ok() {  # <dest> <member path>: no component on the way to the membe
   return 0
 }
 
-pack_unpack() {  # [--missing] [--check] <pack> <dest>: every check runs before the first byte is written
-  missing=0; check=0
+pack_unpack() {  # [--missing] [--check] [--record <file>] <pack> <dest>: every check runs before the first byte is written
+  missing=0; check=0; record=""
   while :; do
-    case "${1:-}" in --missing) missing=1 ;; --check) check=1 ;; *) break ;; esac
+    case "${1:-}" in --missing) missing=1 ;; --check) check=1 ;; --record) record=$2; shift ;; *) break ;; esac
     shift
   done
   dest=$2
@@ -253,6 +255,7 @@ pack_unpack() {  # [--missing] [--check] <pack> <dest>: every check runs before 
     _pu_skip=0
     while IFS= read -r _pu_s; do [ "$_pu_s" = "$p" ] && { _pu_skip=1; break; }; done < "$PK_S/skip"
     if [ "$_pu_skip" = 1 ]; then printf 'kept %s\n' "$p"; continue; fi
+    [ -z "$record" ] || printf '%s\n' "$p" >> "$record" || _pk_die 3 "unpack: could not record $p in $record (it was not written)."
     mkdir -p "$dest/$(dirname "$p")" || _pk_die 3 "unpack: could not create the directory for $p."
     PK_T="$(mktemp "$dest/$(dirname "$p")/.kitpack.XXXXXX")" || _pk_die 3 "unpack: could not create a file beside $p."
     git cat-file blob "$sha" > "$PK_T" || _pk_die 3 "unpack: could not write $p."
@@ -274,8 +277,11 @@ _pk_main() {
             pack_ls "$1" ;;
     cat)    [ $# -eq 2 ] || { _pk_usage >&2; exit 2; }   # exit-class: usage
             pack_cat "$1" "$2" ;;
-    unpack) _pm_n=2
-            for _pm_a in "$@"; do case "$_pm_a" in --missing|--check) _pm_n=$(( _pm_n + 1 )) ;; esac; done
+    unpack) _pm_n=2; _pm_skip=0
+            for _pm_a in "$@"; do
+              if [ "$_pm_skip" = 1 ]; then _pm_skip=0; continue; fi
+              case "$_pm_a" in --missing|--check) _pm_n=$(( _pm_n + 1 )) ;; --record) _pm_n=$(( _pm_n + 2 )); _pm_skip=1 ;; esac
+            done
             [ $# -eq "$_pm_n" ] || { _pk_usage >&2; exit 2; }   # exit-class: usage
             pack_unpack "$@" ;;
     build)  { [ $# -eq 4 ] || [ $# -eq 5 ]; } || { _pk_usage >&2; exit 2; }   # exit-class: usage

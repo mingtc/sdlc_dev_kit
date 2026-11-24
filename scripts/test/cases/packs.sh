@@ -571,6 +571,20 @@ _pkc_project() {
 # _pkc_pack <args…> — scripts/pack.sh in $PKC_ROOT; sets PKC_OUT (stdout and stderr), PKC_RC.
 _pkc_pack() { PKC_OUT="$( cd "$PKC_ROOT" && ./scripts/pack.sh "$@" </dev/null 2>&1 )"; PKC_RC=$?; }
 
+# _pkc_failing_git <dir> — a `git` for a PATH, in <dir>, that fails the KC_FAIL'th `cat-file` it is asked for and passes everything
+# else to KC_REALGIT: the write of the one member that fails, in a pack unpack, without a permission the tester may not lack.
+_pkc_failing_git() {
+  mkdir -p "$1" || return 1
+  printf '%s\n' '#!/bin/sh' 'if [ "${1:-}" = cat-file ]; then' '  n=$(cat "$KC_COUNT" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$KC_COUNT"' '  [ "$n" -ne "$KC_FAIL" ] || exit 1' 'fi' 'exec "$KC_REALGIT" "$@"' > "$1/git" && chmod 755 "$1/git"
+}
+
+# _pkc_pack_failing <dir> <n> <args…> — scripts/pack.sh in $PKC_ROOT with the n'th member written failing; sets PKC_OUT, PKC_RC.
+_pkc_pack_failing() {
+  local d="$1" n="$2"; shift 2
+  rm -f "$d/count"
+  PKC_OUT="$( cd "$PKC_ROOT" && env PATH="$d:$PATH" KC_REALGIT="$(command -v git)" KC_COUNT="$d/count" KC_FAIL="$n" ./scripts/pack.sh "$@" </dev/null 2>&1 )"; PKC_RC=$?
+}
+
 # =============================================================================
 # CASE — UNPACK THEN REMOVE LEAVES THE TREE AS IT WAS.
 # A project with a pack and a file of its own beside a member. unpack writes the three members (the
@@ -633,7 +647,26 @@ case_pack_unpack_then_remove_leaves_the_tree_as_it_was() {
   { [ "$(cat "$t/r/docs/other.md" 2>/dev/null)" = mine ] && [ "$(cat "$t/outside.txt" 2>/dev/null)" = precious ] && [ -f "$t/members" ]; } || cf "(j) remove deleted a path the record names that the pack does not hold"
   [ ! -e "$t/r/scripts/ex" ] || cf "(j) the recorded members were not removed"
 
-  finish "unpack writes a pack's three members (the executable one executable) and never overwrites; list and verify report them; remove takes back exactly those and the directories it emptied, leaving the project's own file beside one, so the tree equals the tree before; a second unpack finds all three on disk and a second remove does nothing and says so; a member the project already had is kept by unpack and by remove, and a record naming what the pack does not hold deletes nothing"
+  # (k) a write that fails partway leaves the members it wrote in the record: remove takes them back, and a re-run does not read them as the project's own
+  _pkc_project "$t/s" || _fixture_die "case_pack_unpack_then_remove_leaves_the_tree_as_it_was: the fourth project was not built"
+  cp -R "$t/s" "$t/s0"
+  _pkc_failing_git "$t/shim" || _fixture_die "case_pack_unpack_then_remove_leaves_the_tree_as_it_was: the failing git was not built"
+  PKC_ROOT="$t/s"; _pkc_pack_failing "$t/shim" 2 unpack fix
+  [ "$PKC_RC" -ne 0 ] || cf "(k) an unpack whose second write failed exited 0"
+  [ "$(cat "$t/s/docs/c.md" 2>/dev/null)" = doc ] || cf "(k) the member written before the failure is not on disk, so the row proves nothing"
+  case "$(cat "$t/s/$PKC_PDIR/fix.wrote" 2>/dev/null)" in *"docs/c.md"*) ;; *) cf "(k) the member written before the failure is not in the record ($PKC_PDIR/fix.wrote)" ;; esac
+  case "$PKC_OUT" in *"fix.wrote"*"remove fix"*) ;; *) cf "(k) the refusal does not name the record and the remove that takes the written members back: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-260)" ;; esac
+  cp -R "$t/s" "$t/s1"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] && case "$PKC_OUT" in *"removed 1 member"*) true ;; *) false ;; esac || cf "(k) remove after a failed unpack did not remove the one member it wrote (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')"
+  _pkc_same_tree "$t/s0" "$t/s" || cf "(k) after a failed unpack and a remove the tree is not as it was: $(diff -r "$t/s0" "$t/s" 2>&1 | head -3 | tr '\n' '|')"
+  PKC_ROOT="$t/s1"; _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] && case "$PKC_OUT" in *"wrote 2 member"*"1 already on disk"*) true ;; *) false ;; esac || cf "(k) the re-run of a failed unpack did not write 2 and find 1 (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] && case "$PKC_OUT" in *"removed 3 member"*"kept 0"*) true ;; *) false ;; esac || cf "(k) remove after a failed unpack and its re-run did not remove all 3 (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')"
+  _pkc_same_tree "$t/s0" "$t/s1" || cf "(k) after a failed unpack, its re-run and a remove the tree is not as it was: $(diff -r "$t/s0" "$t/s1" 2>&1 | head -3 | tr '\n' '|')"
+
+  finish "unpack writes a pack's three members (the executable one executable) and never overwrites; list and verify report them; remove takes back exactly those and the directories it emptied, leaving the project's own file beside one, so the tree equals the tree before; a second unpack finds all three on disk and a second remove does nothing and says so; a member the project already had is kept by unpack and by remove, and a record naming what the pack does not hold deletes nothing; a write that fails partway leaves the members already written in the record, so remove takes them back, and a re-run of that unpack does not read them as the project's own"
   rm -rf "$t"
 }
 
@@ -739,7 +772,30 @@ case_pack_refusals_name_their_next_step() {
   _pkc_pack unpack fix
   [ "$PKC_RC" -eq 0 ] && [ "$(cat "$t/p/docs/c.md")" = "mine too" ] && case "$PKC_OUT" in *"wrote 2 member"*"1 already on disk"*) true ;; *) false ;; esac || cf "(existing member) exit $PKC_RC; the member was changed or the count is wrong: $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|' | cut -c1-200)"
 
-  finish "every refusal (an unknown or malformed name, a missing or surplus argument, an unknown command or option, remove --all, a damaged pack on verify and on unpack, a pack file named other than its ref, a symlink in the way, on one pack or in a set unpacked with --all) exits non-zero with a Next: line and, for the damaged and in-the-way rows, the file named, and writes nothing, for any pack; --help answers first in any position; list keeps listing a pack beside a broken one and exits 1; a member already on disk is left as it is and counted"
+  # packs that overlap are refused together, before any is written: the same path, a file where another pack needs a directory, two paths that differ only by case
+  local ov p1 p2
+  for ov in 'same.txt|same.txt' 'zq|zq/b' 'Tw.txt|tw.txt'; do
+    _pkc_project "$t/o" || _fixture_die "case_pack_refusals_name_their_next_step: the overlap project was not built"
+    p1="${ov%%|*}"; p2="${ov##*|}"
+    mkdir -p "$t/o1/$(dirname "$p1")" "$t/o2/$(dirname "$p2")"; printf '1\n' > "$t/o1/$p1"; printf '2\n' > "$t/o2/$p2"
+    sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/o1" "$t/o/$PKC_PDIR/c1.$PKC_PEXT" c1 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the first overlap pack was not built"
+    sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/o2" "$t/o/$PKC_PDIR/c2.$PKC_PEXT" c2 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the second overlap pack was not built"
+    PKC_ROOT="$t/o"; _pkc_pack unpack --all
+    [ "$PKC_RC" -eq 1 ] && case "$PKC_OUT" in *"c1"*"Next: "*) true ;; *) false ;; esac && case "$PKC_OUT" in *"c2"*"Next: "*) true ;; *) false ;; esac \
+      || cf "(overlap '$p1' / '$p2') exit $PKC_RC; want 1 naming both packs and a Next: line: $(printf '%s' "$PKC_OUT" | head -4 | tr '\n' '|' | cut -c1-240)"
+    [ ! -e "$t/o/$p1" ] && [ ! -e "$t/o/docs/c.md" ] && [ ! -e "$t/o/scripts/ex" ] || cf "(overlap '$p1' / '$p2') a member was written before the overlap was found"
+    [ ! -e "$t/o/$PKC_PDIR/fix.wrote" ] && [ ! -e "$t/o/$PKC_PDIR/c1.wrote" ] || cf "(overlap '$p1' / '$p2') a record was written for a refused set"
+    rm -rf "$t/o" "$t/o1" "$t/o2"
+  done
+  # control: packs that do not overlap are all unpacked
+  _pkc_project "$t/o" || _fixture_die "case_pack_refusals_name_their_next_step: the control project was not built"
+  mkdir -p "$t/o1/a" "$t/o2/a"; printf '1\n' > "$t/o1/a/one.txt"; printf '2\n' > "$t/o2/a/two.txt"
+  sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/o1" "$t/o/$PKC_PDIR/c1.$PKC_PEXT" c1 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the first control pack was not built"
+  sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/o2" "$t/o/$PKC_PDIR/c2.$PKC_PEXT" c2 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the second control pack was not built"
+  PKC_ROOT="$t/o"; _pkc_pack unpack --all
+  [ "$PKC_RC" -eq 0 ] && [ -f "$t/o/a/one.txt" ] && [ -f "$t/o/a/two.txt" ] && [ -f "$t/o/docs/c.md" ] || cf "(overlap control) packs that share a directory and no path were not all unpacked (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|' | cut -c1-200)"
+
+  finish "every refusal (an unknown or malformed name, a missing or surplus argument, an unknown command or option, remove --all, a damaged pack on verify and on unpack, a pack file named other than its ref, a symlink in the way, on one pack or in a set unpacked with --all, and packs of one set that write the same path, a file where another needs a directory or two paths that differ only by case) exits non-zero with a Next: line and, for the damaged and in-the-way rows, the file named, and writes nothing, for any pack; --help answers first in any position; list keeps listing a pack beside a broken one and exits 1; a member already on disk is left as it is and counted"
   rm -rf "$t"
 }
 
