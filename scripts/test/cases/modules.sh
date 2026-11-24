@@ -1422,6 +1422,9 @@ case_module_list_leaves_quietly_when_its_reader_closes_and_shows_a_failed_write(
   ( cd "$P" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" 1</dev/null ) || rc=$?
   [ "$rc" -ne 0 ] || cf "(control) module.sh list with an unwritable standard output exited 0"
   grep -F 'write error' "$err" >/dev/null || cf "(control) module.sh list with an unwritable standard output did not report the failed write: $(tr '\n' '|' < "$err" | cut -c1-200)"
+  err="$SB_TMP/mq-shut.err"; rc=0
+  ( cd "$P" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" >&- </dev/null ) || rc=$?
+  [ "$rc" -ne 0 ] || cf "(closed) module.sh list with standard output closed exited 0"
   finish "$L"
   teardown
 }

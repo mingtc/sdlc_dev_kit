@@ -101,7 +101,7 @@ commit_hint() {
 # write failure is shown and ends it with status 1.
 _ml_say() {
   local err rc=0
-  err="$(printf "$@" 2>&1 1>&3)" || rc=$?
+  err="$(LC_ALL=C; printf "$@" 2>&1 1>&3)" || rc=$?   # C: the message matched below is English
   [ "$rc" -ne 0 ] || return 0
   [ "$rc" -ne 141 ] || exit 0   # SIGPIPE, with the signal at its default
   case "$err" in *"Broken pipe"*) exit 0 ;; esac
@@ -111,6 +111,7 @@ _ml_say() {
 
 case "$CMD" in
   list)
+    : 3>&1 || exit 1   # exit-class: internal (standard output is closed)
     _ml_say '%s\n' "modules this kit ships (modules/):"
     avail="$(kit_mod_available)" || exit "$?"   # exit-class: internal
     if [ -z "$avail" ]; then _ml_say '  none\n'; else
