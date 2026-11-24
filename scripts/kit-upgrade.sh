@@ -200,7 +200,9 @@ mod_lib_load() {
     scratch_on_exit
     KIT_MOD_ROOT="$TGT"; KIT_MOD_SRC="${SRC:-$TGT}"; KIT_MOD_TMP="$MODTMP"; KIT_MOD_FAIL_RETURNS=1
     # A module the new kit ships inside a pack is read where it lies: unpacked into scratch, beside the loose ones.
-    if [ -n "${SRC:-}" ] && [ -n "${PK_DIR:-}" ] && [ -d "$SRC/$PK_DIR" ]; then
+    if [ -n "${SRC:-}" ] && [ -n "${PK_DIR:-}" ] && [ -d "$SRC/$PK_DIR" ] && [ -f "$SCRIPT_DIR/lib/pack-overlay.sh" ]; then
+      # shellcheck source=lib/pack-overlay.sh
+      . "$SCRIPT_DIR/lib/pack-overlay.sh"
       kit_mod_src_overlay "$SRC" "$MODTMP/src" && KIT_MOD_SRC="$MODTMP/src" \
         || kit_refuse 1 upgrade-source-not-a-kit "Error: a module pack in the new kit cannot be read." "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
     fi
@@ -807,7 +809,7 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
     pn="${pk#"$PK_DIR"/}"; pn="${pn%."$PK_EXT"}"
     [ -f "$SRC/$pk" ] || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's manifest names $pk, which the kit does not hold." "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
     { sh "$SCRIPT_DIR/lib/kitpack.sh" ls "$SRC/$pk" > "$PKD/$pn.newls" && sh "$SCRIPT_DIR/lib/kitpack.sh" unpack "$SRC/$pk" "$PK_NEW" > /dev/null; } 2> "$PKD/err" \
-      || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's pack $pk cannot be read: $(head -1 "$PKD/err")" "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
+      || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's pack $pk cannot be read: $(head -1 "$PKD/err")" "Next: sh $SCRIPT_DIR/lib/kitpack.sh verify $SRC/$pk names what is wrong with it; unzip the release again from the original zip and run its copy, and if the fresh unzip fails the same way the release is damaged: report it."
     : > "$PKD/$pn.oldls"; : > "$PKD/$pn.oldsha"; oldp=""
     oldrow="$( [ -f "$OLD_MAN" ] && awk -F'  ' -v p="$pk" '!/^#/ && $2 == p { print $1; exit }' "$OLD_MAN" )"
     # The old pack is the project's own copy when it is what the old manifest says the old kit shipped; a run killed after it

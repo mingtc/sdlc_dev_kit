@@ -742,18 +742,21 @@ if [ -n "$WITH_NEW" ]; then
   [ "$ENABLE_HOOKS" != "true" ] || _with_own="$_with_own .claude/settings.json"
   [ "$GATE_MODE" != "write" ] || _with_own="$_with_own scripts/verify.sh"
   _with_tmp="$(mktemp -d "${TMPDIR:-/tmp}/kit-init-with.XXXXXX")" || { echo "Error: could not make a scratch directory." >&2; exit 1; }   # exit-class: internal
-  if [ ! -x "$SCRIPT_DIR/module.sh" ] || [ ! -f "$SCRIPT_DIR/lib/modules.sh" ] || [ ! -f "$SCRIPT_DIR/lib/marker-block.sh" ] || [ ! -f "$SCRIPT_DIR/lib/card-head.sh" ]; then
-    pf "--with: scripts/module.sh, scripts/lib/modules.sh, scripts/lib/marker-block.sh or scripts/lib/card-head.sh is missing, so no module can be enabled. Restore them:  git checkout -- scripts/module.sh scripts/lib/modules.sh scripts/lib/marker-block.sh scripts/lib/card-head.sh"
+  if [ ! -x "$SCRIPT_DIR/module.sh" ] || [ ! -f "$SCRIPT_DIR/lib/modules.sh" ] || [ ! -f "$SCRIPT_DIR/lib/marker-block.sh" ] || [ ! -f "$SCRIPT_DIR/lib/card-head.sh" ] || [ ! -f "$SCRIPT_DIR/lib/pack-overlay.sh" ]; then
+    pf "--with: scripts/module.sh, scripts/lib/modules.sh, scripts/lib/marker-block.sh, scripts/lib/card-head.sh or scripts/lib/pack-overlay.sh is missing, so no module can be enabled. Restore them:  git checkout -- scripts/module.sh scripts/lib/modules.sh scripts/lib/marker-block.sh scripts/lib/card-head.sh scripts/lib/pack-overlay.sh"
   else
     # `read -a` drops a trailing empty element, so the stray comma is looked for in the string itself.
     case ",$WITH_NEW," in *,,*) pf "--with '$WITH_NEW' names an empty module (a stray comma)." ;; esac
     IFS=',' read -r -a _with_list <<< "$WITH_NEW"
+    # The modules the kit ships, loose or packed, read where they lie (a scratch tree removed with the rest).
+    . "$SCRIPT_DIR/lib/pack-overlay.sh"
+    kit_mod_src_overlay "$ROOT" "$_with_tmp/src" || pf "--with: could not read the modules this kit ships. Check that the temp directory (TMPDIR) is writable, then re-run."
     for _wn in ${_with_list[@]+"${_with_list[@]}"}; do
       [ -n "$_wn" ] || continue
       case " ${WITH_NAMES[*]:-} " in *" $_wn "*) continue ;; esac
       WITH_NAMES+=("$_wn")
       # A subshell: a manifest that does not read refuses and exits, and the refusal's words are the answer.
-      if _wo="$( ( set +e; KIT_MOD_ROOT="$ROOT"; KIT_MOD_SRC="$ROOT"; KIT_MOD_TMP="$_with_tmp"; KIT_PROGRESS_DIR="$_with_tmp/records"
+      if _wo="$( ( set +e; KIT_MOD_ROOT="$ROOT"; KIT_MOD_SRC="$_with_tmp/src"; KIT_MOD_TMP="$_with_tmp"; KIT_PROGRESS_DIR="$_with_tmp/records"
                    . "$SCRIPT_DIR/lib/modules.sh" || exit 1   # exit-class: internal
                    _wp="$(kit_mod_would_place "$_wn" $_with_own)" || exit 1   # exit-class: internal
                    [ -z "$_wp" ] || { printf '%s\n' "$_wp"; exit 3; }   # exit-class: internal
@@ -765,7 +768,7 @@ $(printf '%s\n' "$_wo" | sed 's/^/        /')"
       fi
     done
     # Each module was asked alone; two that place one path are asked here.
-    if _wo="$( ( set +e; KIT_MOD_ROOT="$ROOT"; KIT_MOD_SRC="$ROOT"; KIT_MOD_TMP="$_with_tmp"; KIT_PROGRESS_DIR="$_with_tmp/records"
+    if _wo="$( ( set +e; KIT_MOD_ROOT="$ROOT"; KIT_MOD_SRC="$_with_tmp/src"; KIT_MOD_TMP="$_with_tmp"; KIT_PROGRESS_DIR="$_with_tmp/records"
                  . "$SCRIPT_DIR/lib/modules.sh" || exit 1   # exit-class: internal
                  kit_mod_plans_collide ${WITH_NAMES[@]+"${WITH_NAMES[@]}"}
                ) 2>&1 )" && [ -n "$_wo" ]; then
@@ -1177,7 +1180,7 @@ if [ ${#WITH_NAMES[@]} -gt 0 ]; then
     while read -r _mk _ms _mp _mx; do
       case "$_mk" in file|block) if [ -e "$ROOT/$_mp" ]; then ADD_PATHS+=("$_mp"); fi ;; esac
     done <<WITH_ROWS_EOF
-$( ( set +e; KIT_MOD_ROOT="$ROOT"; KIT_MOD_SRC="$ROOT"; KIT_MOD_TMP="${TMPDIR:-/tmp}"; . "$SCRIPT_DIR/lib/modules.sh" && kit_mod_rows "$_wn" ) )
+$( ( set +e; KIT_MOD_ROOT="$ROOT"; KIT_MOD_TMP="${TMPDIR:-/tmp}"; . "$SCRIPT_DIR/lib/modules.sh" && kit_mod_rows "$_wn" ) )
 WITH_ROWS_EOF
   done
 fi

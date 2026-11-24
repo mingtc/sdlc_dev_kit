@@ -34,8 +34,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   section** being over threshold decides and the **whole file** being over threshold reports only —
   a deliberate asymmetry, because rotating answers the section and cannot shrink the accumulated
   file, so a deciding whole-file reading would be a finding with no operation that clears it.
-  **Without this sentence the posture lived only in the implementation's own comment**, and a reader
-  of this sheet would take a hard invariant to be hard in both of its readings.
+  A reader of this sheet would otherwise take a hard invariant to be hard in both of its readings.
 - **4 — Identifier integrity across EVERY state and EVERY identifier space the process
   maintains — each space named separately, and each skipped one skipped with its own reason.**
   Every item declares an identifier; identifiers are unique across the whole lifecycle; each
@@ -373,7 +372,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
    `PROJECT.md` (its FILL line says `NOT COUNTED` and `COMPLETE` is withheld), arm [v]'s reads of
    `process/KIT-MANIFEST` and `scripts/` (a failed read says DID NOT RUN, withholds its `✓` and sets `drift`), and
    `verify.sh --quick` (it refuses when no gate is one it runs). **The remaining arms**
-   ([b] [e] [f] [h] [k] [o] [s], and [g]'s other reads) read byte-wise (`LC_ALL=C`), which removes the one
+   ([b] [e] [e2] [f] [h] [k] [o] [s], and [g]'s other reads) read byte-wise (`LC_ALL=C`), which removes the one
    trigger observed, a byte the locale cannot decode, but do not check a reader's exit status: that is a known
    gap, not a property. ([f] names branches and worktrees from their names and git's own output; it opens no
    card.) An arm in
@@ -439,7 +438,8 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   count of them. **[f0]** is a reading of neither home: it reports the primary checkout's uncommitted
   and untracked paths, which no other arm reads, and carries a `⚠` only for a path in a place an arm
   would read. It reports only. So do **[f3]**, a remote branch left behind by a landed card, and
-  **[f4]**, a linked worktree left behind; each prints under its own header.
+  **[f4]**, a linked worktree left behind; both print under the one `[f]` header. Invariant 5 is implemented by
+  `scripts/drift-ack.sh` (the record's one writer) and `scripts/lib/drift-window.sh` (the window and its reader), not by `check-board.sh`.
 - **THE LETTERING RUNS PAST THE NUMBERED INVARIANTS.** § 2's unnumbered invariants are contracted
   too, and their arms follow **[g]**; the implementation also carries lettered sections that
   implement no § 2 invariant — reports it finds worth printing. *"In the order above" binds the arms

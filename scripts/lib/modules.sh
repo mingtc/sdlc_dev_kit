@@ -130,39 +130,6 @@ _kit_mod_need_name() {
 }
 
 _kit_mod_src() { printf '%s' "${KIT_MOD_SRC:-$KIT_MOD_ROOT}"; }
-# kit_mod_src_overlay <kit-root> <dest> — <dest>/modules/<name>/ for every module the kit at <kit-root> ships, whether it lies loose
-# there or inside a pack: a loose module is a link to its directory, and a pack that holds a module (a member
-# modules/<name>/module.manifest) is unpacked into <dest>. The caller then sets KIT_MOD_SRC=<dest>, and every reader of a module's
-# source reads it where it always did. A module held loose AND packed is read loose: the pack that holds it is not unpacked.
-# <dest> is the caller's scratch; nothing outside it is written. Status 1 when a pack cannot be read or <dest> cannot be written.
-kit_mod_src_overlay() {
-  local root="$1" dest="$2" d n pk pdir pext reader mods m loose
-  mkdir -p "$dest/modules" || return 1   # return-class: internal
-  for d in "$root"/modules/*/; do
-    [ -f "${d}module.manifest" ] || continue
-    n="${d%/}"; n="${n##*/}"
-    ln -s "${d%/}" "$dest/modules/$n" || return 1   # return-class: internal
-  done
-  reader="${BASH_SOURCE[0]%/*}/kitpack.sh"
-  [ -f "$reader" ] || return 0
-  read -r pdir pext <<KMO_NAMES_EOF
-$( ( . "$reader" >/dev/null 2>&1; printf '%s %s\n' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" ) )
-KMO_NAMES_EOF
-  [ -n "$pdir" ] && [ -n "$pext" ] || return 0
-  for pk in "$root/$pdir"/*."$pext"; do
-    [ -f "$pk" ] || continue
-    mods="$(sh "$reader" ls "$pk" 2>/dev/null | awk '$2 ~ /^modules\/[^\/]+\/module[.]manifest$/ { split($2, a, "/"); print a[2] }')" \
-      || return 1   # return-class: internal
-    [ -n "$mods" ] || continue
-    loose=""
-    while IFS= read -r m; do [ -n "$m" ] || continue; [ -e "$dest/modules/$m" ] || [ -L "$dest/modules/$m" ] && loose=1; done <<KMO_MODS_EOF
-$mods
-KMO_MODS_EOF
-    [ -z "$loose" ] || continue
-    sh "$reader" unpack "$pk" "$dest" >/dev/null 2>&1 || return 1   # return-class: internal
-  done
-  return 0
-}
 _kit_mod_state() { printf '%s/%s' "$KIT_MOD_ROOT" "$KIT_MOD_STATE_REL"; }
 
 # ── the record ────────────────────────────────────────────────────────────────
@@ -677,11 +644,30 @@ _kit_mod_reader_blockers() {
 # _kit_mod_lc <text> — lower case, because a case-insensitive filesystem reads `.GIT/` as `.git/`.
 _kit_mod_lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
-# _kit_mod_is_core <path> — status 0 when the kit's shipped manifest lists the path (any case).
-_kit_mod_is_core() {
-  local m="$KIT_MOD_ROOT/process/KIT-MANIFEST"
+# _kit_mod_core_paths — status 0 when $KIT_MOD_TMP/core-paths holds, one per line in lower case, the paths the kit's shipped
+# manifest lists and the files of each pack it lists (a pack stands for files that sit at project paths once unpacked).
+# Built once per run; a pack the project no longer holds, or git cannot read, stands for nothing.
+_kit_mod_core_paths() {
+  local m="$KIT_MOD_ROOT/process/KIT-MANIFEST" f="$KIT_MOD_TMP/core-paths" kp="$KIT_MOD_ROOT/scripts/lib/kitpack.sh" dir="" ext="" rel
   [ -f "$m" ] || return 1   # return-class: predicate
-  awk -F'  ' -v p="$(_kit_mod_lc "$1")" '!/^#/ && tolower($2) == p { f = 1 } END { exit !f }' "$m"
+  [ -f "$f" ] && return 0   # return-class: predicate
+  awk -F'  ' '!/^#/ { print tolower($2) }' "$m" > "$f.new" || return 1   # return-class: predicate
+  if [ -f "$kp" ]; then
+    read -r dir ext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+    if [ -n "$dir" ] && [ -n "$ext" ]; then
+      while IFS= read -r rel; do
+        [ -f "$KIT_MOD_ROOT/$rel" ] || continue
+        sh "$kp" ls "$KIT_MOD_ROOT/$rel" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | tr '[:upper:]' '[:lower:]' >> "$f.new" || true
+      done < <(awk -F'  ' -v d="$dir/" -v e=".$ext" '!/^#/ && index($2, d) == 1 && substr($2, length($2) - length(e) + 1) == e { print $2 }' "$m")
+    fi
+  fi
+  mv "$f.new" "$f" || return 1   # return-class: predicate
+}
+
+# _kit_mod_is_core <path> — status 0 when the kit's shipped manifest lists the path, or a pack it lists holds it (any case).
+_kit_mod_is_core() {
+  _kit_mod_core_paths || return 1   # return-class: predicate
+  grep -q -x -F -e "$(_kit_mod_lc "$1")" "$KIT_MOD_TMP/core-paths"
 }
 
 # _kit_mod_slot_present <file> <slot> — status 0 when the file has the slot line.
@@ -1014,7 +1000,7 @@ _kit_mod_fragment_faults() {
 # a no-op with a message; an interrupted enable is finished. Sets KIT_MOD_TOUCHED (the paths written, one
 # per line, plus the record).
 kit_mod_enable() {
-  local name="$1" plan="$KIT_MOD_TMP/plan" rows="$KIT_MOD_TMP/rows" placed_f="$KIT_MOD_TMP/placed" conflicts blockers kind tgt rend extra dst placed=0 blocks=0 bid out resuming=0 sha has next_text unfilled="" hint
+  local name="$1" plan="$KIT_MOD_TMP/plan" rows="$KIT_MOD_TMP/rows" placed_f="$KIT_MOD_TMP/placed" conflicts blockers kind tgt rend extra dst placed=0 blocks=0 bid out resuming=0 sha has next_text unfilled="" hint run_at
   KIT_MOD_TOUCHED=""; KIT_MOD_STATE_NOTE=""
   _kit_mod_clean_strays "$KIT_MOD_STATE_REL"   # before any refusal, as disable does: a killed run's side file of the record
   kit_mod_plan "$name" "$plan"
@@ -1151,11 +1137,14 @@ kit_mod_enable() {
   awk -F' ' '{ print "    " $3 }' "$rows" | sort -u
   _kit_mod_req_lines "$KIT_MOD_TMP/req-results" warn
   if [ -n "$KIT_MOD_SETUP" ]; then
-    echo "  setup — the steps no script can do (modules/$name/SETUP.md):"
+    echo "  setup — the steps no script can do:"
     sed -e '/^<!-- KIT-CLASS:.*-->$/d' -e 's/^/    /' "$(_kit_mod_src)/$KIT_MOD_SETUP"
   fi
   if [ -n "$KIT_MOD_SETUP_SH" ]; then
-    echo "  setup script: sh $KIT_MOD_SETUP_SH   (nothing in the kit runs it; run it yourself, or have an agent run it on your yes)"
+    # A module read from its pack has no setup.sh in the project until it is unpacked.
+    if [ -f "$KIT_MOD_ROOT/$KIT_MOD_SETUP_SH" ]; then run_at="sh $KIT_MOD_SETUP_SH"
+    else run_at="./scripts/pack.sh unpack $name, then sh $KIT_MOD_SETUP_SH"; fi
+    echo "  setup script: $run_at   (nothing in the kit runs it; run it yourself, or have an agent run it on your yes)"
   fi
   return 0
 }

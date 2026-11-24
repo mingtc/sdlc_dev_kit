@@ -71,7 +71,7 @@ _upk_kit() {
   if [ "$st" = new ]; then
     mkdir -p "$d/scripts/lib"
     cp "$REAL_SCRIPTS/kit-upgrade.sh" "$d/scripts/"
-    for l in progress-record.sh kitpack.sh $(sed -n 's/^\. "\$SCRIPT_DIR\/lib\/\([^"]*\)"$/\1/p' "$REAL_SCRIPTS/kit-upgrade.sh" 2>/dev/null); do
+    for l in progress-record.sh kitpack.sh pack-overlay.sh $(sed -n 's/^\. "\$SCRIPT_DIR\/lib\/\([^"]*\)"$/\1/p' "$REAL_SCRIPTS/kit-upgrade.sh" 2>/dev/null); do
       cp "$REAL_SCRIPTS/lib/$l" "$d/scripts/lib/" 2>/dev/null
     done
   fi
