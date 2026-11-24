@@ -44,7 +44,7 @@ commands and the quality bar.
 ## What already binds you, before any of that
 
 [`process/MANUAL.md`](process/MANUAL.md) is **the process itself** and is already true — it needs no
-configuring and you do not rewrite it. Read it once. It is the board, roles worn as hats, the
+configuring and you do not rewrite it. Read the section a step cites. It is the board, roles worn as hats, the
 Dev → QA boundary, and the session rituals. Everything the manual deliberately does not know — the
 trunk, what counts as code here, the role set, which gates bind — is what the adapter you are about
 to write will supply; the gate commands go in [`PROJECT.md`](PROJECT.md). **True whether you are the

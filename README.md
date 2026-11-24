@@ -224,7 +224,7 @@ operations, and every step there names the authority that holds the law. Wire th
 |---|---|---|
 | 1 | **This file** | What the kit is, and how to stamp it. |
 | 2 | [`process/SEED.md`](process/SEED.md) **or** [`process/EXTRACTION.md`](process/EXTRACTION.md) | **SEED** is the *you-have-nothing* path: an empty directory and a sentence. **EXTRACTION** is the *extract-from-a-working-project* path: you have a working repository in front of you and want to know what to copy. Both end in the same place. |
-| 3 | [`process/MANUAL.md`](process/MANUAL.md) | **The operating manual** — roles, the board, the Dev → QA boundary, the rituals, the execution discipline. Read once, in full. Adopt unedited. |
+| 3 | [`process/MANUAL.md`](process/MANUAL.md) | **The operating manual** — roles, the board, the Dev → QA boundary, the rituals, the execution discipline. Read the section a step cites. Adopt unedited. |
 | 4 | [`AGENTS.md`](AGENTS.md) | **On day one, the bootstrap stub** — it says the project is not set up yet and sends you to [`process/SEED.md`](process/SEED.md). **You replace it** at SEED step 5 with **the adapter** — this project's own law, and the values the manual deliberately does not know — built from [`process/templates/AGENTS-adapter.template.md`](process/templates/AGENTS-adapter.template.md). From then on, read it every session alongside [`PROJECT.md`](PROJECT.md). |
 
 Then, as needed: [`process/contracts/README.md`](process/contracts/README.md) (one sheet per gate —
