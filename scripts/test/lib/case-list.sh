@@ -98,13 +98,22 @@ $PACKED_CASES
 }
 
 # _harness_packed_in <case name> — the pack file whose case list names it, when this tree does not run it and the
-# pack holds it; nothing otherwise. A lookup is one pattern match on PACKED_LOOKUP, which _harness_packed_note builds
-# once, so it never walks the list.
+# pack holds it; nothing otherwise. A miss is one pattern match on PACKED_LOOKUP (built once by _harness_packed_note);
+# a hit costs one awk, never a strip over the whole list, whose time grows with where the name sits in it.
 _harness_packed_in() {
   local nl='
-' tab=$'\t' r
+' tab=$'\t'
   case "${PACKED_LOOKUP:-}" in
-    *"$nl$1$tab"*) r="${PACKED_LOOKUP#*"$nl$1$tab"}"; printf '%s' "${r%%"$nl"*}" ;;
+    *"$nl$1$tab"*) awk -F"$tab" -v c="$1" '$1 == c { print $2; exit }' <<< "$PACKED_CASES" ;;
   esac
+  return 0
+}
+
+# _harness_packed_classify <case name>… — one line "<name><TAB><pack file>" for each name, in order; the pack file is
+# empty when no pack holds the name. One awk for the whole set, for a caller that asks about many names.
+_harness_packed_classify() {
+  [ "$#" -gt 0 ] || return 0
+  awk -F'\t' 'NR == FNR { if (!($1 in pk)) pk[$1] = $2; next } { print $0 "\t" ($0 in pk ? pk[$0] : "") }' \
+    <(printf '%s\n' "${PACKED_CASES:-}") <(printf '%s\n' "$@")
   return 0
 }

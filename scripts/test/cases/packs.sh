@@ -970,6 +970,19 @@ case_run_says_how_many_cases_are_in_a_pack() {
     || cf "(b3) an add-on case named as a case in $dir/fxrest.$ext is not refused with the pack named (exit $SMK_RC): $(printf '%s' "$SMK_OUT" | grep -A3 'REFUSING' | tr '\n' '|' | cut -c1-300)"
   rm -rf "$fx/modules/fxclash"
 
+  # (b4) a pack whose list is long answers --cases for several of its last names in seconds: a lookup does not walk the list
+  local big="$t/big" tm1 tm2
+  _smk_mini "$big" "$core" "$iso" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the second miniature harness was not built"
+  mkdir -p "$t/s4/scripts/test"
+  awk -v p="$P" 'BEGIN { for (i = 1; i <= 1200; i++) printf "%sfx_big_%04d_padding_to_make_a_long_name\n", p, i }' > "$t/s4/scripts/test/CASE-LIST"
+  _smk_pack "$big" fxbig "$t/s4" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the long pack was not built"
+  tm1=$SECONDS
+  _smk_run "$big" --cases "${P}fx_big_1198_padding_to_make_a_long_name,${P}fx_big_1199_padding_to_make_a_long_name,${P}fx_big_1200_padding_to_make_a_long_name"
+  tm2=$(( SECONDS - tm1 ))
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"held in $dir/fxbig.$ext"*"${P}fx_big_1198_"*"${P}fx_big_1200_"*) true ;; *) false ;; esac; } \
+    || cf "(b4) --cases over the last names of a long pack (exit $SMK_RC) does not name them as held in $dir/fxbig.$ext: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-200)"
+  [ "$tm2" -lt 6 ] || cf "(b4) --cases over three names at the end of a 1200-name pack took ${tm2}s, want under 6s: the lookup walks the list"
+
   rc=0; ( cd "$fx" && ./scripts/pack.sh unpack --all >/dev/null 2>&1 ) || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: pack.sh unpack --all exited $rc in the miniature"
   _smk_run "$fx" --list

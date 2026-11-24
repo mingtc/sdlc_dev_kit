@@ -709,17 +709,21 @@ if [ -n "$SEL_CORE" ]; then
   # (process/MODULES.md): a listed case this tree does not define is left out and named, never a refusal whose
   # route (copy a name from --list) cannot lead out. The list's freshness is held where the add-ons are, by
   # case_every_core_case_is_defined_where_the_shipped_add_ons_are. A name typed to --cases still refuses.
-  _core_keep=""; _core_out=""; _core_n_out=0; _core_packed=""; _core_n_packed=0; _core_in=""
+  _core_keep=""; _core_out=""; _core_n_out=0; _core_packed=""; _core_n_packed=0; _core_in=""; _core_rest=""
   for _n in "${CORE_CASES[@]}"; do
     _found=""
     for _c in "${CASES[@]}"; do [ "$_c" = "$_n" ] && { _found=1; break; }; done
-    if [ -n "$_found" ]; then _core_keep="$_core_keep $_n"; continue; fi
-    _pk="$(_harness_packed_in "$_n")"
+    if [ -n "$_found" ]; then _core_keep="$_core_keep $_n"; else _core_rest="$_core_rest $_n"; fi
+  done
+  while IFS=$'\t' read -r _n _pk; do
+    [ -n "$_n" ] || continue
     if [ -n "$_pk" ]; then
       _core_packed="$_core_packed $_n"; _core_n_packed=$(( _core_n_packed + 1 ))
       case " $_core_in " in *" $_pk "*) ;; *) _core_in="${_core_in:+$_core_in, }$_pk" ;; esac
     else _core_out="$_core_out $_n"; _core_n_out=$(( _core_n_out + 1 )); fi
-  done
+  done <<CORE_REST_EOF
+$(_harness_packed_classify $_core_rest)
+CORE_REST_EOF
   SEL_VIA="--core"; SEL_LIST="${_core_keep# }"
   [ "$_core_n_out" -eq 0 ] || echo "core: left out $_core_n_out listed case(s) this tree does not define (an add-on whose directory was removed):$_core_out"
   [ "$_core_n_packed" -eq 0 ] || echo "core: left out $_core_n_packed listed case(s) held in $_core_in, which is not unpacked:$_core_packed. Next: ./scripts/pack.sh unpack --all, then run --core again."
@@ -740,13 +744,15 @@ if [ -n "$SEL_VIA" ]; then
   done
   if [ -n "$_sel_unknown" ]; then
     _sel_packed=""; _sel_nopack=""; _sel_in=""
-    for _n in $_sel_unknown; do
-      _pk="$(_harness_packed_in "$_n")"
+    while IFS=$'\t' read -r _n _pk; do
+      [ -n "$_n" ] || continue
       if [ -n "$_pk" ]; then
         _sel_packed="$_sel_packed $_n"
         case " $_sel_in " in *" $_pk "*) ;; *) _sel_in="${_sel_in:+$_sel_in, }$_pk" ;; esac
       else _sel_nopack="$_sel_nopack $_n"; fi
-    done
+    done <<SEL_UNKNOWN_EOF
+$(_harness_packed_classify $_sel_unknown)
+SEL_UNKNOWN_EOF
     if [ -n "$_sel_packed" ]; then
       echo "run.sh: REFUSING — $SEL_VIA names case(s) held in $_sel_in, which is not unpacked:$_sel_packed" >&2
       echo "        Nothing ran. Next: ./scripts/pack.sh unpack --all, then run this again." >&2
