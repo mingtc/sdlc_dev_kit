@@ -66,7 +66,9 @@ tree and checklist (step 2), the marked checklist (step 3), the archive (step 6)
    (`--finish` runs it against the tree: [`contracts/kit-upgrade.md`](contracts/kit-upgrade.md) § 7). An item you cannot apply as written is a `K-NN` in
    `process/KIT-FEEDBACK.md` (kit feedback is off if `PROJECT.md` says so); an item blocked on the
    project's own decision is a card on its board.
-4. **Verify the kit's side, in the worktree:** `./scripts/test/run.sh`. It runs longer than one tool call:
+4. **Verify the kit's side, in the worktree:** `./scripts/test/run.sh`, which runs the install smoke alone unless
+   `./scripts/pack.sh unpack selftest` ran first (then `./scripts/pack.sh remove selftest` before the landing, so what that
+   unpack wrote is not committed; `remove` keeps a member the project already committed). The full run is longer than one tool call:
    run it in the background and wait for it to finish inside the same turn. Never end the turn on a
    statement while it runs, since a headless session's exit stops its background work. Put its tally in
    the handoff. Then

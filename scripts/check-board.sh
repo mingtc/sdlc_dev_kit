@@ -2357,7 +2357,8 @@ fi
 
 # ── [v] scripts/ against process/KIT-MANIFEST: presence only, never a hash. A project's own scripts are
 #    expected in the difference, so an unlisted file is named, not a ⚠; a listed file that is gone is the
-#    finding, unless the manifest marks it DELETE-IF-UNUSED, which a project may delete.
+#    finding, unless the manifest marks it DELETE-IF-UNUSED, which a project may delete. A member of a listed
+#    pack is the kit's own whether or not it is unpacked: it is neither a finding when absent nor the project's when present.
 echo "[v] scripts/ against process/KIT-MANIFEST (reports only; its findings never change the verdict below unless it could not run) — $(cb_src):"
 # BEGIN scripts-manifest arm
 v_man="$CB_TREE/process/KIT-MANIFEST"
@@ -2380,11 +2381,28 @@ else
       done)" || cb_rd_note "git ls-files exited non-zero reading scripts/"
     fi
   fi
+  # The manifest holds one row per pack and none per member. A pack's members under scripts/ are the kit's own, on disk or
+  # not (a project unpacks them or does not), so they are read from the pack; a pack that cannot be read is a failed reader.
+  v_packed=""
+  if [ -f "$CB_TREE/scripts/lib/kitpack.sh" ]; then
+    read -r v_pkd v_pke <<< "$( . "$CB_TREE/scripts/lib/kitpack.sh" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+    if [ -n "${v_pkd:-}" ] && [ -n "${v_pke:-}" ]; then
+      while IFS= read -r v_pk; do
+        [ -n "$v_pk" ] && [ -f "$CB_TREE/$v_pk" ] || continue
+        if v_mem="$(sh "$CB_TREE/scripts/lib/kitpack.sh" ls "$CB_TREE/$v_pk" 2>&1 </dev/null)"; then
+          v_packed="$v_packed$(printf '%s\n' "$v_mem" | sed -n 's|^[0-9]* \(scripts/.*\)$|\1|p')"$'\n'
+        else
+          cb_rd_note "could not read $v_pk ($(printf '%s' "$v_mem" | head -1 | cut -c1-120))"
+        fi
+      done <<< "$(cb_awk -F'  ' -v pfx="$v_pkd/" -v ext=".$v_pke" '!/^#/ && NF >= 2 && index($2, pfx) == 1 && substr($2, length($2) - length(ext) + 1) == ext { print $2 }' "$v_man" 2>/dev/null || true)"
+    fi
+  fi
   if cb_rd_dead; then
     cb_rd_say "      "
   else
     v_paths="$(printf '%s\n' "$v_listed" | cut -f1 | LC_ALL=C sort)"
     v_disk="$(printf '%s\n' "$v_disk" | LC_ALL=C sort)"
+    v_packed="$(printf '%s' "$v_packed" | LC_ALL=C sort -u)"
     v_gone=0; v_unused=0; v_extra=0
     while IFS= read -r v_p; do
       [ -n "$v_p" ] || continue
@@ -2401,11 +2419,15 @@ else
       [ -n "$v_p" ] || continue
       echo "      – $v_p — not in the manifest (the project's own, or placed by an enabled module)"
       v_extra=$((v_extra + 1))
-    done <<< "$(comm -13 <(printf '%s\n' "$v_paths") <(printf '%s\n' "$v_disk"))"
+    done <<< "$(comm -13 <(printf '%s\n' "$v_paths") <(printf '%s\n' "$v_disk") | comm -23 - <(printf '%s\n' "$v_packed"))"
+    v_inpack=""
+    if [ -n "$v_packed" ]; then
+      v_inpack=", $(printf '%s\n' "$v_packed" | grep -c . || true) in packs ($(comm -12 <(printf '%s\n' "$v_packed") <(printf '%s\n' "$v_disk") | grep -c . || true) of them $v_on)"
+    fi
     if cb_rd_dead; then
       cb_rd_say "      "
     elif [ "$v_gone" -eq 0 ]; then
-      echo "      ✓ none missing: $(printf '%s\n' "$v_paths" | grep -c . || true) listed, $(printf '%s\n' "$v_disk" | grep -c . || true) $v_on, $v_unused deleted as unused, $v_extra not in the manifest"
+      echo "      ✓ none missing: $(printf '%s\n' "$v_paths" | grep -c . || true) listed, $(printf '%s\n' "$v_disk" | grep -c . || true) $v_on, $v_unused deleted as unused, $v_extra not in the manifest$v_inpack"
     fi
   fi
 fi

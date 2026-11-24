@@ -7,7 +7,8 @@
 # rule that a case nobody listed never runs: a case an add-on defines and does not list, lists and
 # does not define, or names as another case does, refuses the whole run. A case is a function
 # written `case_<name>() {` at the start of a line, as the core's are. A tree with no such directory
-# runs the core cases only.
+# runs the core cases only; an add-on whose directory is in a pack that is not unpacked is counted from the
+# pack, in the run's output (lib/case-list.sh), and its cases are not run.
 # =============================================================================
 
 # _harness_add_addon_cases <root> — check every add-on's cases against its list and put the listed
@@ -60,6 +61,11 @@ _harness_add_addon_cases() {
           return 1
         fi
       done
+      c="$(_harness_packed_in "$fn")"
+      if [ -n "$c" ]; then
+        _harness_addon_refuse "$name" "modules/$name/test/CASE-LIST lists a name that a case held in $c already carries (it is not unpacked, so it would clash when it is):" "$fn" "Rename the add-on's case; a core case's name is not the add-on's to take."
+        return 1
+      fi
       extra+=("$fn")
     done <<ADDON_LIST_EOF
 $listed

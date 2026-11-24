@@ -123,7 +123,7 @@ cases a run would run, and the count of any held in a pack, and runs none.
 > One implementation, not the definition.
 
 - `scripts/test/run.sh`, the entry point, which sources `scripts/test/lib/<name>.sh` then
-  `scripts/test/cases/<name>.sh` — KIT-CLASS **MIXED**: this sheet describes the **kit half** (the
+  `scripts/test/cases/<name>.sh` (all but the smoke's and the pack cases' are in the `selftest` pack until it is unpacked) — KIT-CLASS **MIXED**: this sheet describes the **kit half** (the
   disposable sandbox with its own publication target, the three-way accounting, the capability
   probes, the test-only marker). Any case family that pins one installation's own facts is
   marked as such in [`../EXTRACTION.md`](../EXTRACTION.md) § 1.1, whose "Take but EDIT" table carries
@@ -135,9 +135,9 @@ cases a run would run, and the count of any held in a pack, and runs none.
   unless this harness has set the marker.
 - **The ablation-is-an-artifact invariant is doctrine, NOT a gate, and the ruling has a
   measurement behind it.** The obvious mechanisation — refuse a run in which any case lacks a
-  companion ablation — was considered and rejected. **Derive the split on your own tree before
-  reasoning about it**, because it moves with every case added, and no number for it is written
-  here (`doctrine/staleness.md` § C):
+  companion ablation — was considered and rejected. **Derive the split on your own tree, after
+  `./scripts/pack.sh unpack selftest` (most case files are in that pack until then), before reasoning about it**, because it moves
+  with every case added, and no number for it is written here (`doctrine/staleness.md` § C):
 
   ```sh
   # cases defined — over the whole harness, not its entry point

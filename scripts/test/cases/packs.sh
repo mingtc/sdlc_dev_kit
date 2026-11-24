@@ -571,6 +571,20 @@ _pkc_project() {
 # _pkc_pack <args…> — scripts/pack.sh in $PKC_ROOT; sets PKC_OUT (stdout and stderr), PKC_RC.
 _pkc_pack() { PKC_OUT="$( cd "$PKC_ROOT" && ./scripts/pack.sh "$@" </dev/null 2>&1 )"; PKC_RC=$?; }
 
+# _pkc_failing_git <dir> — a `git` for a PATH, in <dir>, that fails the KC_FAIL'th `cat-file` it is asked for and passes everything
+# else to KC_REALGIT: the write of the one member that fails, in a pack unpack, without a permission the tester may not lack.
+_pkc_failing_git() {
+  mkdir -p "$1" || return 1
+  printf '%s\n' '#!/bin/sh' 'if [ "${1:-}" = cat-file ]; then' '  n=$(cat "$KC_COUNT" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$KC_COUNT"' '  [ "$n" -ne "$KC_FAIL" ] || exit 1' 'fi' 'exec "$KC_REALGIT" "$@"' > "$1/git" && chmod 755 "$1/git"
+}
+
+# _pkc_pack_failing <dir> <n> <args…> — scripts/pack.sh in $PKC_ROOT with the n'th member written failing; sets PKC_OUT, PKC_RC.
+_pkc_pack_failing() {
+  local d="$1" n="$2"; shift 2
+  rm -f "$d/count"
+  PKC_OUT="$( cd "$PKC_ROOT" && env PATH="$d:$PATH" KC_REALGIT="$(command -v git)" KC_COUNT="$d/count" KC_FAIL="$n" ./scripts/pack.sh "$@" </dev/null 2>&1 )"; PKC_RC=$?
+}
+
 # =============================================================================
 # CASE — UNPACK THEN REMOVE LEAVES THE TREE AS IT WAS.
 # A project with a pack and a file of its own beside a member. unpack writes the three members (the
@@ -633,15 +647,48 @@ case_pack_unpack_then_remove_leaves_the_tree_as_it_was() {
   { [ "$(cat "$t/r/docs/other.md" 2>/dev/null)" = mine ] && [ "$(cat "$t/outside.txt" 2>/dev/null)" = precious ] && [ -f "$t/members" ]; } || cf "(j) remove deleted a path the record names that the pack does not hold"
   [ ! -e "$t/r/scripts/ex" ] || cf "(j) the recorded members were not removed"
 
-  finish "unpack writes a pack's three members (the executable one executable) and never overwrites; list and verify report them; remove takes back exactly those and the directories it emptied, leaving the project's own file beside one, so the tree equals the tree before; a second unpack finds all three on disk and a second remove does nothing and says so; a member the project already had is kept by unpack and by remove, and a record naming what the pack does not hold deletes nothing"
+  # (k) a write that fails partway leaves the members it wrote in the record: remove takes them back, and a re-run does not read them as the project's own
+  _pkc_project "$t/s" || _fixture_die "case_pack_unpack_then_remove_leaves_the_tree_as_it_was: the fourth project was not built"
+  cp -R "$t/s" "$t/s0"
+  _pkc_failing_git "$t/shim" || _fixture_die "case_pack_unpack_then_remove_leaves_the_tree_as_it_was: the failing git was not built"
+  PKC_ROOT="$t/s"; _pkc_pack_failing "$t/shim" 2 unpack fix
+  [ "$PKC_RC" -ne 0 ] || cf "(k) an unpack whose second write failed exited 0"
+  [ "$(cat "$t/s/docs/c.md" 2>/dev/null)" = doc ] || cf "(k) the member written before the failure is not on disk, so the row proves nothing"
+  case "$(cat "$t/s/$PKC_PDIR/fix.wrote" 2>/dev/null)" in *"docs/c.md"*) ;; *) cf "(k) the member written before the failure is not in the record ($PKC_PDIR/fix.wrote)" ;; esac
+  case "$PKC_OUT" in *"fix.wrote"*"remove fix"*) ;; *) cf "(k) the refusal does not name the record and the remove that takes the written members back: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-260)" ;; esac
+  cp -R "$t/s" "$t/s1"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] && case "$PKC_OUT" in *"removed 1 member"*) true ;; *) false ;; esac || cf "(k) remove after a failed unpack did not remove the one member it wrote (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')"
+  _pkc_same_tree "$t/s0" "$t/s" || cf "(k) after a failed unpack and a remove the tree is not as it was: $(diff -r "$t/s0" "$t/s" 2>&1 | head -3 | tr '\n' '|')"
+  PKC_ROOT="$t/s1"; _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] && case "$PKC_OUT" in *"wrote 2 member"*"1 already on disk"*) true ;; *) false ;; esac || cf "(k) the re-run of a failed unpack did not write 2 and find 1 (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] && case "$PKC_OUT" in *"removed 3 member"*"kept 0"*) true ;; *) false ;; esac || cf "(k) remove after a failed unpack and its re-run did not remove all 3 (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')"
+  _pkc_same_tree "$t/s0" "$t/s1" || cf "(k) after a failed unpack, its re-run and a remove the tree is not as it was: $(diff -r "$t/s0" "$t/s1" 2>&1 | head -3 | tr '\n' '|')"
+
+  finish "unpack writes a pack's three members (the executable one executable) and never overwrites; list and verify report them; remove takes back exactly those and the directories it emptied, leaving the project's own file beside one, so the tree equals the tree before; a second unpack finds all three on disk and a second remove does nothing and says so; a member the project already had is kept by unpack and by remove, and a record naming what the pack does not hold deletes nothing; a write that fails partway leaves the members already written in the record, so remove takes them back, and a re-run of that unpack does not read them as the project's own"
   rm -rf "$t"
+}
+
+# _pkc_fold_row <dir> <true|false> — a project whose pack is unpacked and whose git index tracks docs/C.md (a member is docs/c.md)
+# with core.ignorecase set as given, then `remove fix`; sets PKC_OUT, PKC_RC. Returns 1 after a fixture failure.
+_pkc_fold_row() {
+  local d="$1" fold="$2" b
+  _pkc_project "$d" || return 1
+  PKC_ROOT="$d"; _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] || return 1
+  ( cd "$d" && git init -q . && git config core.ignorecase "$fold" ) >/dev/null 2>&1 || return 1
+  b="$(cd "$d" && git hash-object -w docs/c.md)" && ( cd "$d" && git update-index --add --cacheinfo "100644,$b,docs/C.md" ) >/dev/null 2>&1 || return 1
+  _pkc_pack remove fix
+  return 0
 }
 
 # =============================================================================
 # CASE — REMOVE KEEPS WHAT THE PROJECT CHANGED, AND NAMES IT.
 # After an unpack: one member edited, one replaced by a symlink, a foreign file added beside the third.
 # remove deletes only the member that is byte-equal, keeps and names the other two, keeps the foreign file and
-# its directory, and exits 0; the kept members are the project's now.
+# its directory, and exits 0; the kept members are the project's now. So is a member a commit tracks, and so is the record
+# when a commit holds it; a tracked path that differs only by case is the member's when core.ignorecase is true and not when false.
 # =============================================================================
 case_pack_remove_keeps_an_edited_member() {
   cf_reset
@@ -670,7 +717,48 @@ case_pack_remove_keeps_an_edited_member() {
   _pkc_pack remove fix
   [ "$(cat "$t/outside/c.md")" = doc ] || cf "(d) remove reached through a symlinked directory and deleted a file outside the project"
 
-  finish "after an unpack, remove deletes only the byte-equal member, keeps and names the edited one and the one replaced by a symlink, leaves the project's own file and its directory, exits 0, and never deletes through a symlinked directory"
+  # A member a commit has made the project's is kept and named, though it is still byte-equal to the pack's copy; the untracked one goes.
+  _pkc_project "$t/g" || _fixture_die "case_pack_remove_keeps_an_edited_member: the tracked-member project was not built"
+  PKC_ROOT="$t/g"; _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] || _fixture_die "case_pack_remove_keeps_an_edited_member: the second unpack did not work: $PKC_OUT"
+  ( cd "$t/g" && git init -q . && git add docs/c.md scripts/ex/a.sh && git -c user.email=t@k.invalid -c user.name=t -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m members ) >/dev/null 2>&1 \
+    || _fixture_die "case_pack_remove_keeps_an_edited_member: the commit of two members did not work"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] || cf "(e) remove exited $PKC_RC: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|')"
+  case "$PKC_OUT" in *"removed 1 member"*"kept 2"*) ;; *) cf "(e) remove did not say it removed 1 and kept 2: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+  case "$PKC_OUT" in *"docs/c.md (tracked by git"*) ;; *) cf "(e) the tracked member is not named as kept: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+  { [ -f "$t/g/docs/c.md" ] && [ -f "$t/g/scripts/ex/a.sh" ]; } || cf "(e) remove deleted a member that git tracks"
+  [ ! -e "$t/g/scripts/ex/sub/b.txt" ] || cf "(e) remove kept the member git does not track"
+
+  # (f) a record that git tracks stays: unpack, commit the members and the record, remove keeps every member and leaves the tree clean
+  _pkc_project "$t/h" || _fixture_die "case_pack_remove_keeps_an_edited_member: the committed-record project was not built"
+  PKC_ROOT="$t/h"; _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] || _fixture_die "case_pack_remove_keeps_an_edited_member: the third unpack did not work: $PKC_OUT"
+  ( cd "$t/h" && git init -q . && git add -A && git -c user.email=t@k.invalid -c user.name=t -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m all ) >/dev/null 2>&1 \
+    || _fixture_die "case_pack_remove_keeps_an_edited_member: the commit of the members and the record did not work"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] && case "$PKC_OUT" in *"kept 3"*) true ;; *) false ;; esac || cf "(f) remove over committed members did not keep all 3 (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|' | cut -c1-200)"
+  [ -z "$(cd "$t/h" && git status --porcelain 2>&1)" ] || cf "(f) remove left the committed tree unclean: $(cd "$t/h" && git status --porcelain 2>&1 | head -3 | tr '\n' '|')"
+
+  # (g) with core.ignorecase true, a tracked path that differs only by case is the member's: git tracks the file
+  _pkc_fold_row "$t/i" true || _fixture_die "case_pack_remove_keeps_an_edited_member: the core.ignorecase=true project was not built"
+  case "$PKC_OUT" in *"removed 2 member"*"kept 1"*) ;; *) cf "(g) with core.ignorecase=true remove did not keep the member git tracks under another case: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|' | cut -c1-240)" ;; esac
+  [ -f "$t/i/docs/c.md" ] || cf "(g) with core.ignorecase=true remove deleted a member git tracks under another case"
+  # (h) with it false the match is exact: the same tracked name is another file, and the member goes
+  _pkc_fold_row "$t/j" false || _fixture_die "case_pack_remove_keeps_an_edited_member: the core.ignorecase=false project was not built"
+  case "$PKC_OUT" in *"removed 3 member"*"kept 0"*) ;; *) cf "(h) with core.ignorecase=false remove kept a member that no tracked path equals: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|' | cut -c1-240)" ;; esac
+  # (i) on a filesystem that folds case, the rename git records is the real thing; elsewhere only this row is skipped
+  mkdir "$t/fs" && : > "$t/fs/x"
+  if [ -e "$t/fs/X" ]; then
+    _pkc_project "$t/k" || _fixture_die "case_pack_remove_keeps_an_edited_member: the renamed-member project was not built"
+    PKC_ROOT="$t/k"; _pkc_pack unpack fix
+    ( cd "$t/k" && git init -q . && git config core.ignorecase true && git add -A && git mv docs/c.md docs/C.md && git -c user.email=t@k.invalid -c user.name=t -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m renamed ) >/dev/null 2>&1 \
+      || _fixture_die "case_pack_remove_keeps_an_edited_member: the case-only rename did not commit"
+    _pkc_pack remove fix
+    [ -f "$t/k/docs/C.md" ] && [ -z "$(cd "$t/k" && git status --porcelain 2>&1)" ] || cf "(i) remove deleted a member git tracks under a case-only rename: $(cd "$t/k" && git status --porcelain 2>&1 | head -3 | tr '\n' '|')"
+  else echo "  note: this filesystem does not fold case, so row (i), a real case-only rename, was skipped; (g) and (h) ran"; fi
+
+  finish "after an unpack, remove deletes only the byte-equal member, keeps and names the edited one, the one replaced by a symlink and the one git tracks, leaves the project's own file and its directory, exits 0, and never deletes through a symlinked directory"
   rm -rf "$t"
 }
 
@@ -739,7 +827,42 @@ case_pack_refusals_name_their_next_step() {
   _pkc_pack unpack fix
   [ "$PKC_RC" -eq 0 ] && [ "$(cat "$t/p/docs/c.md")" = "mine too" ] && case "$PKC_OUT" in *"wrote 2 member"*"1 already on disk"*) true ;; *) false ;; esac || cf "(existing member) exit $PKC_RC; the member was changed or the count is wrong: $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|' | cut -c1-200)"
 
-  finish "every refusal (an unknown or malformed name, a missing or surplus argument, an unknown command or option, remove --all, a damaged pack on verify and on unpack, a pack file named other than its ref, a symlink in the way, on one pack or in a set unpacked with --all) exits non-zero with a Next: line and, for the damaged and in-the-way rows, the file named, and writes nothing, for any pack; --help answers first in any position; list keeps listing a pack beside a broken one and exits 1; a member already on disk is left as it is and counted"
+  # packs that overlap are refused together, before any is written: the same path, a file where another pack needs a directory, two paths that differ only by case
+  local ov p1 p2
+  for ov in 'same.txt|same.txt' 'zq|zq/b' 'Tw.txt|tw.txt'; do
+    _pkc_project "$t/o" || _fixture_die "case_pack_refusals_name_their_next_step: the overlap project was not built"
+    p1="${ov%%|*}"; p2="${ov##*|}"
+    mkdir -p "$t/o1/$(dirname "$p1")" "$t/o2/$(dirname "$p2")"; printf '1\n' > "$t/o1/$p1"; printf '2\n' > "$t/o2/$p2"
+    sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/o1" "$t/o/$PKC_PDIR/c1.$PKC_PEXT" c1 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the first overlap pack was not built"
+    sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/o2" "$t/o/$PKC_PDIR/c2.$PKC_PEXT" c2 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the second overlap pack was not built"
+    PKC_ROOT="$t/o"; _pkc_pack unpack --all
+    [ "$PKC_RC" -eq 1 ] && case "$PKC_OUT" in *"c1"*"Next: "*) true ;; *) false ;; esac && case "$PKC_OUT" in *"c2"*"Next: "*) true ;; *) false ;; esac \
+      || cf "(overlap '$p1' / '$p2') exit $PKC_RC; want 1 naming both packs and a Next: line: $(printf '%s' "$PKC_OUT" | head -4 | tr '\n' '|' | cut -c1-240)"
+    [ ! -e "$t/o/$p1" ] && [ ! -e "$t/o/docs/c.md" ] && [ ! -e "$t/o/scripts/ex" ] || cf "(overlap '$p1' / '$p2') a member was written before the overlap was found"
+    [ ! -e "$t/o/$PKC_PDIR/fix.wrote" ] && [ ! -e "$t/o/$PKC_PDIR/c1.wrote" ] || cf "(overlap '$p1' / '$p2') a record was written for a refused set"
+    case "$PKC_OUT" in *"restore the pack"*) cf "(overlap '$p1' / '$p2') the Next: line sends the reader to restore a pack that is whole: $(printf '%s' "$PKC_OUT" | tail -1 | cut -c1-200)" ;; esac
+    case "$PKC_OUT" in *"Next: unpack the packs one at a time, by name"*"report"*) ;; *) cf "(overlap '$p1' / '$p2') the Next: line does not say to unpack the packs by name or to report the collision: $(printf '%s' "$PKC_OUT" | tail -1 | cut -c1-200)" ;; esac
+    rm -rf "$t/o" "$t/o1" "$t/o2"
+  done
+  # control: packs that do not overlap are all unpacked
+  _pkc_project "$t/o" || _fixture_die "case_pack_refusals_name_their_next_step: the control project was not built"
+  mkdir -p "$t/o1/a" "$t/o2/a"; printf '1\n' > "$t/o1/a/one.txt"; printf '2\n' > "$t/o2/a/two.txt"
+  sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/o1" "$t/o/$PKC_PDIR/c1.$PKC_PEXT" c1 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the first control pack was not built"
+  sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/o2" "$t/o/$PKC_PDIR/c2.$PKC_PEXT" c2 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the second control pack was not built"
+  PKC_ROOT="$t/o"; _pkc_pack unpack --all
+  [ "$PKC_RC" -eq 0 ] && [ -f "$t/o/a/one.txt" ] && [ -f "$t/o/a/two.txt" ] && [ -f "$t/o/docs/c.md" ] || cf "(overlap control) packs that share a directory and no path were not all unpacked (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|' | cut -c1-200)"
+
+  # a write that fails partway through a set names the record and the packs written before it
+  _pkc_project "$t/w" || _fixture_die "case_pack_refusals_name_their_next_step: the partial-write project was not built"
+  mkdir -p "$t/w1/a"; printf '1\n' > "$t/w1/a/one.txt"
+  sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$t/w1" "$t/w/$PKC_PDIR/c1.$PKC_PEXT" c1 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_refusals_name_their_next_step: the first pack of the partial-write set was not built"
+  _pkc_failing_git "$t/wshim" || _fixture_die "case_pack_refusals_name_their_next_step: the failing git was not built"
+  PKC_ROOT="$t/w"; _pkc_pack_failing "$t/wshim" 3 unpack --all
+  [ "$PKC_RC" -ne 0 ] && [ -f "$t/w/a/one.txt" ] && [ -f "$t/w/docs/c.md" ] || cf "(partial write) the third write did not fail after two members were written, so the row proves nothing (exit $PKC_RC)"
+  case "$PKC_OUT" in *"$PKC_PDIR/fix.wrote"*) ;; *) cf "(partial write) the refusal does not name the record of the pack that failed: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-260)" ;; esac
+  case "$PKC_OUT" in *"Already written before it: c1"*) ;; *) cf "(partial write) the refusal does not name the pack written before the one that failed: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-260)" ;; esac
+
+  finish "every refusal (an unknown or malformed name, a missing or surplus argument, an unknown command or option, remove --all, a damaged pack on verify and on unpack, a pack file named other than its ref, a symlink in the way, on one pack or in a set unpacked with --all, and packs of one set that write the same path, a file where another needs a directory or two paths that differ only by case) exits non-zero with a Next: line and, for the damaged and in-the-way rows, the file named, and writes nothing, for any pack (a collision between packs says to unpack them by name or report it, not to restore a pack that is whole); --help answers first in any position; list keeps listing a pack beside a broken one and exits 1; a member already on disk is left as it is and counted; a write that fails partway through a set names the record and the packs written before it"
   rm -rf "$t"
 }
 
@@ -825,6 +948,43 @@ case_run_says_how_many_cases_are_in_a_pack() {
     || cf "(b) the run (exit $SMK_RC) does not say, on the line after its summary, what is in the packs: [$after]"
   case "$SMK_OUT" in *"2 PASS, 0 FAIL"*) ;; *) cf "(b) the run's tally is not the two loose cases'" ;; esac
 
+  # (b2) a name left out of --core, or refused by --cases, because its pack is not unpacked, says so and names the pack and the route
+  perl -0pi -e "s/\nCORE_CASES=\(\n.*?\n\)\n/\nCORE_CASES=(\n  ${P}fx_core\n  ${P}fx_rest_1\n  ${P}fx_gone\n)\n/s" "$fx/scripts/test/run.sh" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the miniature's CORE_CASES block was not replaced (run.sh's block moved?)"
+  _smk_run "$fx" --core
+  [ "$SMK_RC" -eq 3 ] || cf "(b2) --core over a name in a pack exited $SMK_RC, want 3: $(printf '%s' "$SMK_OUT" | grep -E '^(core|run.sh):' | head -3 | tr '\n' '|' | cut -c1-240)"
+  case "$SMK_OUT" in *"core: left out 1 listed case(s) held in $dir/fxrest.$ext"*"${P}fx_rest_1"*"./scripts/pack.sh unpack"*) ;; *) cf "(b2) --core does not say the left-out case is held in $dir/fxrest.$ext and how to unpack it: $(printf '%s' "$SMK_OUT" | grep '^core:' | cut -c1-300)" ;; esac
+  case "$SMK_OUT" in *"core: left out 1 listed case(s) this tree does not define (an add-on whose directory was removed): ${P}fx_gone"*) ;; *) cf "(b2) --core does not still say a name nothing holds is not defined: $(printf '%s' "$SMK_OUT" | grep '^core:' | cut -c1-300)" ;; esac
+  _smk_run "$fx" --cases "${P}fx_rest_2"
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"held in $dir/fxrest.$ext"*"${P}fx_rest_2"*"./scripts/pack.sh unpack"*) true ;; *) false ;; esac && case "$SMK_OUT" in *"does not define"*) false ;; *) true ;; esac; } \
+    || cf "(b2) --cases over a case in a pack (exit $SMK_RC) does not say it is held in $dir/fxrest.$ext, nor name the unpack, or calls it undefined: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-240)"
+  _smk_run "$fx" --cases "${P}fx_nosuch"
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"names a case this harness does not define: ${P}fx_nosuch"*) true ;; *) false ;; esac && case "$SMK_OUT" in *"held in"*) false ;; *) true ;; esac; } \
+    || cf "(b2) --cases over a name nothing holds (exit $SMK_RC) does not say it is not defined, or says it is in a pack: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-240)"
+
+  # (b3) an add-on's case that takes the name of a case a pack holds is refused now, naming the pack, and not when the pack is unpacked
+  mkdir -p "$fx/modules/fxclash/test/cases"
+  printf '%sfx_rest_3\n' "$P" > "$fx/modules/fxclash/test/CASE-LIST"
+  printf '%sfx_rest_3() { ok "fx clash ran"; }\n' "$P" > "$fx/modules/fxclash/test/cases/c.sh"
+  _smk_run "$fx" --list
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"held in $dir/fxrest.$ext"*"${P}fx_rest_3"*) true ;; *) false ;; esac; } \
+    || cf "(b3) an add-on case named as a case in $dir/fxrest.$ext is not refused with the pack named (exit $SMK_RC): $(printf '%s' "$SMK_OUT" | grep -A3 'REFUSING' | tr '\n' '|' | cut -c1-300)"
+  rm -rf "$fx/modules/fxclash"
+
+  # (b4) the names --cases cannot run are looked up in the packs by one pass over the list, not by a walk of it for each name:
+  # an awk shim on PATH logs each call, and the program that holds the packs' names and the asked names together runs once
+  local big="$t/big" shim="$t/awkshim" calls
+  _smk_mini "$big" "$core" "$iso" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the second miniature harness was not built"
+  mkdir -p "$t/s4/scripts/test" "$shim"
+  awk -v p="$P" 'BEGIN { for (i = 1; i <= 1200; i++) printf "%sfx_big_%04d_padding_to_make_a_long_name\n", p, i }' > "$t/s4/scripts/test/CASE-LIST"
+  _smk_pack "$big" fxbig "$t/s4" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the long pack was not built"
+  printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" >> "$AWKLOG"' 'exec "$AWKREAL" "$@"' > "$shim/awk" && chmod 755 "$shim/awk" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the awk shim was not built"
+  : > "$t/awk.log"
+  SMK_OUT="$( cd "$big" && env -u KIT_TEST_CASES PATH="$shim:$PATH" AWKLOG="$t/awk.log" AWKREAL="$(command -v awk)" bash scripts/test/run.sh --cases "${P}fx_big_1198_padding_to_make_a_long_name,${P}fx_big_1199_padding_to_make_a_long_name,${P}fx_big_1200_padding_to_make_a_long_name" 2>&1 )"; SMK_RC=$?
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"held in $dir/fxbig.$ext"*"${P}fx_big_1198_"*"${P}fx_big_1200_"*) true ;; *) false ;; esac; } \
+    || cf "(b4) --cases over the last names of a long pack (exit $SMK_RC) does not name them as held in $dir/fxbig.$ext: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-200)"
+  calls="$(grep -c 'NR == FNR' "$t/awk.log" || true)"
+  [ "$calls" = 1 ] || cf "(b4) the lookup of three names in a 1200-name pack made ${calls:-0} pass(es) of one awk over the packs' names and the asked names, want exactly 1 (a walk of the list for each name, or an awk for each, is not one pass)"
+
   rc=0; ( cd "$fx" && ./scripts/pack.sh unpack --all >/dev/null 2>&1 ) || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: pack.sh unpack --all exited $rc in the miniature"
   _smk_run "$fx" --list
@@ -840,6 +1000,54 @@ case_run_says_how_many_cases_are_in_a_pack() {
   rm -f "$fx/$dir/fxbad.$ext"
 
   finish "run.sh --list and the line after the run's summary name each pack that holds a case list, with the count a separate reader finds in the fixture, name no pack that holds none, list and run only the loose cases while they are packed, print nothing about packs once pack.sh unpack --all has put them on disk, when every case is listed and runs, and name a pack that cannot be read with the command that checks it"
+  rm -rf "$t"
+}
+
+# =============================================================================
+# CASE — NO LOOSE HARNESS FILE USES A HELPER ONLY A PACK DEFINES.
+# A tree that is not unpacked loads the loose harness (the entry point, the libraries, the smoke and pack case files)
+# and each add-on's own case files, and runs them. A `_`-led function or variable they call that only a case file in a
+# pack defines is a command not found, or an unbound variable that ends the whole run. The names a pack's case files
+# define are read from the pack, so the answer is the same before an unpack and after it.
+# =============================================================================
+case_no_loose_harness_file_uses_a_helper_only_a_pack_defines() {
+  cf_reset
+  local L="no loose harness file or add-on case file uses a _-led function or variable that only a case file in a pack defines"
+  local names dir ext kp="$REAL_SCRIPTS/lib/kitpack.sh" pk m t f n npk=0 bad="" nloose=0 tab
+  tab="$(printf '\t')"
+  names="$(_pkc_names)"; dir="${names%% *}"; ext="${names#* }"; ext="${ext%% *}"
+  t="$(mktemp -d)" || _fixture_die "case_no_loose_harness_file_uses_a_helper_only_a_pack_defines: no scratch directory"
+  : > "$t/packed"; : > "$t/loose-defs"
+  for pk in "$REAL_REPO_ROOT/$dir"/*."$ext"; do
+    [ -f "$pk" ] || continue
+    while IFS= read -r m; do
+      case "$m" in scripts/test/cases/*.sh) ;; *) continue ;; esac
+      npk=$(( npk + 1 ))
+      sh "$kp" cat "$pk" "$m" </dev/null 2>/dev/null | sed -n 's/^\(_[A-Za-z0-9_]*\)() *{.*/\1/p; s/^\(_[A-Za-z0-9_]*\)=.*/\1/p' | sed "s|\$|${tab}$m|" >> "$t/packed"
+    done <<EOF_NLP_MEMBERS
+$(sh "$kp" ls "$pk" </dev/null 2>/dev/null | sed 's/^[0-9]* //')
+EOF_NLP_MEMBERS
+  done
+  if [ "$npk" -eq 0 ]; then skp "$L" "no pack of this tree holds a case file, so there is nothing a loose file could lean on"; rm -rf "$t"; return; fi
+  [ -s "$t/packed" ] || _fixture_die "case_no_loose_harness_file_uses_a_helper_only_a_pack_defines: $npk packed case file(s) were read and not one _-led name was found, so the reader found nothing to compare with"
+  for f in "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR/cases/smoke.sh" "$HARNESS_DIR/cases/packs.sh" "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh; do
+    [ -f "$f" ] || continue
+    nloose=$(( nloose + 1 ))
+    sed -n 's/^\(_[A-Za-z0-9_]*\)() *{.*/\1/p; s/^\(_[A-Za-z0-9_]*\)=.*/\1/p' "$f" >> "$t/loose-defs"
+  done
+  [ "$nloose" -gt 0 ] || _fixture_die "case_no_loose_harness_file_uses_a_helper_only_a_pack_defines: no loose harness file was read"
+  LC_ALL=C sort -u "$t/loose-defs" > "$t/loose-defs.s"
+  for f in "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR/cases/smoke.sh" "$HARNESS_DIR/cases/packs.sh" "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh; do
+    [ -f "$f" ] || continue
+    grep -v '^[[:space:]]*#' "$f" | grep -o -w -E '_[A-Za-z0-9_]+' | LC_ALL=C sort -u > "$t/used"
+    cut -f1 "$t/packed" | LC_ALL=C sort -u | LC_ALL=C comm -12 - "$t/used" | LC_ALL=C comm -23 - "$t/loose-defs.s" > "$t/hits"
+    while IFS= read -r n; do
+      [ -n "$n" ] || continue
+      bad="$bad ${f#"$REAL_REPO_ROOT"/} uses $n (defined in $(awk -F'\t' -v n="$n" '$1 == n { print $2; exit }' "$t/packed"));"
+    done < "$t/hits"
+  done
+  [ -z "$bad" ] || cf "a loose file uses a helper that only a case file in a pack defines, so a tree that is not unpacked runs it into a command not found or an unbound variable:$bad Next: move the helper to scripts/test/lib/fixtures.sh, where the loose files are loaded with it"
+  finish "$L, read from $npk packed case file(s) and $nloose loose file(s)"
   rm -rf "$t"
 }
 
@@ -901,20 +1109,33 @@ case_defined_equals_listed_per_population() {
 case_unpack_all_restores_the_full_population() {
   cf_reset
   local t fx f rel names dir ext op="$HARNESS_DIR/full-case-names.tsv" want got n_list n_arr
-  local L="after pack.sh unpack --all, run.sh --list prints every name of scripts/test/full-case-names.tsv once, and before it, only the loose list and a count of what the pack holds"
+  local L="after pack.sh unpack --all, run.sh --list prints every name of scripts/test/full-case-names.tsv once, and before it, only the loose list and a count of what the pack holds; after remove, the loose list again"
   [ -f "$op" ] || { cf "scripts/test/full-case-names.tsv, this case's operand, is absent"; finish "$L"; return; }
-  if [ ! -f "$HARNESS_DIR/CASE-LIST" ]; then skp "$L" "scripts/test/CASE-LIST is not on disk: the cases it lists are in a pack. Next: ./scripts/pack.sh unpack --all, then run this case again."; return; fi
   names="$(_pkc_names)"; dir="${names%% *}"; ext="${names#* }"; ext="${ext%% *}"
+  # Where the cases are: on disk (an unpacked tree), or in the pack of this tree that holds the list (a tree that is not unpacked).
+  local held=""
+  if [ ! -f "$HARNESS_DIR/CASE-LIST" ]; then
+    for f in "$REAL_REPO_ROOT/$dir"/*."$ext"; do
+      [ -f "$f" ] || continue
+      case "$(sh "$REAL_SCRIPTS/lib/kitpack.sh" ls "$f" 2>/dev/null </dev/null)" in *" scripts/test/CASE-LIST"*) held="$f"; break ;; esac
+    done
+    if [ -z "$held" ]; then skp "$L" "scripts/test/CASE-LIST is on disk nowhere and no pack of this tree holds it, so there is no full population to restore. Next: restore the pack from the kit's zip."; return; fi
+  fi
   t="$(mktemp -d)" || _fixture_die "case_unpack_all_restores_the_full_population: no scratch directory"
   fx="$t/fx"; mkdir -p "$fx/scripts" "$fx/process" "$t/src/scripts/test/cases" || _fixture_die "case_unpack_all_restores_the_full_population: no fixture directory"
   cp -R "$HARNESS_DIR" "$fx/scripts/test" && cp -R "$REAL_SCRIPTS/lib" "$fx/scripts/" && cp "$REAL_SCRIPTS/config.sh" "$REAL_SCRIPTS/pack.sh" "$fx/scripts/" || _fixture_die "case_unpack_all_restores_the_full_population: the harness was not copied"
   : > "$fx/process/KIT-MANIFEST"
-  # What leaves for the pack: the case list and every case file but the two that stay loose.
-  cp "$fx/scripts/test/CASE-LIST" "$t/src/scripts/test/CASE-LIST" && rm "$fx/scripts/test/CASE-LIST"
-  for f in "$fx"/scripts/test/cases/*.sh; do
-    case "${f##*/}" in smoke.sh|packs.sh) continue ;; esac
-    mv "$f" "$t/src/scripts/test/cases/" || _fixture_die "case_unpack_all_restores_the_full_population: could not move ${f##*/}"
-  done
+  if [ -n "$held" ]; then
+    # What the pack holds is what the fixture's pack is rebuilt from.
+    sh "$REAL_SCRIPTS/lib/kitpack.sh" unpack "$held" "$t/src" >/dev/null 2>&1 || _fixture_die "case_unpack_all_restores_the_full_population: the pack of this tree was not read"
+  else
+    # What leaves for the pack: the case list and every case file but the two that stay loose.
+    cp "$fx/scripts/test/CASE-LIST" "$t/src/scripts/test/CASE-LIST" && rm "$fx/scripts/test/CASE-LIST"
+    for f in "$fx"/scripts/test/cases/*.sh; do
+      case "${f##*/}" in smoke.sh|packs.sh) continue ;; esac
+      mv "$f" "$t/src/scripts/test/cases/" || _fixture_die "case_unpack_all_restores_the_full_population: could not move ${f##*/}"
+    done
+  fi
   _smk_pack "$fx" fxselftest "$t/src" || _fixture_die "case_unpack_all_restores_the_full_population: the fixture pack was not built"
   ( cd "$fx" && git init -q . >/dev/null 2>&1 )
 
@@ -934,6 +1155,11 @@ case_unpack_all_restores_the_full_population() {
   got="$(uniq -d "$t/got" | head -5 | tr '\n' ' ')"; [ -z "$got" ] || cf "(b) --list prints a case twice: $got"
   [ "$(wc -l < "$t/got" | tr -d ' ')" -eq $(( n_arr + n_list )) ] || cf "(b) after the unpack --list prints $(wc -l < "$t/got" | tr -d ' ') names, want the array's $n_arr and the list's $n_list"
   case "$SMK_OUT" in *"in packs"*) cf "(b) after the unpack the packs line is still printed" ;; esac
+  # (c) remove takes the tree back to what it was before the unpack: only the loose cases, and the pack's count again
+  ( cd "$fx" && ./scripts/pack.sh remove fxselftest >/dev/null 2>&1 ) || cf "(c) pack.sh remove fxselftest failed in the miniature"
+  _smk_run "$fx" --list
+  [ "$(printf '%s\n' "$SMK_OUT" | grep -c '^case_')" -eq "$n_arr" ] || cf "(c) after remove --list prints $(printf '%s\n' "$SMK_OUT" | grep -c '^case_') names, want the array's $n_arr"
+  case "$SMK_OUT" in *"$n_list in $dir/fxselftest.$ext"*) ;; *) cf "(c) after remove --list does not say $n_list case(s) are in $dir/fxselftest.$ext again" ;; esac
 
   finish "$L"
   rm -rf "$t"

@@ -54,13 +54,15 @@ _harness_list_refuse() {
   } >&2
 }
 
-# _harness_packed_note <root> — sets PACKED_NOTE to one line naming each pack that holds a case list its tree
-# lacks (scripts/test/CASE-LIST or modules/<name>/test/CASE-LIST) and how many cases that list names, and each
-# pack the reader could not read, with the command that checks it; empty when there is nothing to say.
-# The reader's own program lists and reads the pack, so nothing is unpacked.
+# _harness_packed_note <root> — reads each pack's case lists without unpacking it. Sets PACKED_CASES to one line
+# "<case>	<pack file>" for each case a list in a pack names and this tree does not run (a case a tree lists on disk is
+# not one of them), and PACKED_NOTE to one line naming each pack that holds such a list and how many cases it names,
+# and each pack the reader could not read, with the command that checks it; both are empty when there is nothing to say.
+# PACKED_LOOKUP is PACKED_CASES between newlines, for _harness_packed_in.
+# The lists are scripts/test/CASE-LIST and modules/<name>/test/CASE-LIST. The reader's own program lists and reads the pack.
 _harness_packed_note() {
-  local root="$1" kp="$1/scripts/lib/kitpack.sh" dir ext pk members list p n note="" bad="" total=0 LC_ALL=C
-  PACKED_NOTE=""
+  local root="$1" kp="$1/scripts/lib/kitpack.sh" dir ext pk members list p n note="" bad="" total=0 npk=0 sum c route="" nm LC_ALL=C
+  PACKED_NOTE=""; PACKED_CASES=""; PACKED_LOOKUP=""
   [ -f "$kp" ] || return 0
   read -r dir ext _ <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
   [ -n "$dir" ] && [ -n "$ext" ] || return 0
@@ -72,14 +74,46 @@ _harness_packed_note() {
       case "$p" in scripts/test/CASE-LIST|modules/*/test/CASE-LIST) ;; *) continue ;; esac
       [ ! -e "$root/$p" ] || continue
       list="$(sh "$kp" cat "$pk" "$p" 2>/dev/null </dev/null)" || { bad="${bad:+$bad, }$dir/${pk##*/}"; break; }
-      n="$(printf '%s\n' "$list" | sed 's/\r$//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' | grep -c . || true)"
+      list="$(printf '%s\n' "$list" | sed 's/\r$//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' | grep . || true)"
+      n="$(printf '%s\n' "$list" | grep -c . || true)"
       [ "${n:-0}" -gt 0 ] || continue
-      note="${note:+$note, }${n} in $dir/${pk##*/}"; total=$(( total + n ))
+      note="${note:+$note, }${n} in $dir/${pk##*/}"; total=$(( total + n )); npk=$(( npk + 1 ))
+      nm="${pk##*/}"; nm="${nm%."$ext"}"
+      case " $route " in *" $nm "*) ;; *) route="${route:+$route, }./scripts/pack.sh unpack $nm" ;; esac
+      while IFS= read -r c; do PACKED_CASES="${PACKED_CASES:+$PACKED_CASES
+}$c	$dir/${pk##*/}"; done <<PACKED_NAMES_EOF
+$list
+PACKED_NAMES_EOF
     done <<PACKED_MEMBERS_EOF
 $members
 PACKED_MEMBERS_EOF
   done
-  [ -z "$note" ] || PACKED_NOTE="in packs, not in this run: $note ($total case(s)). Next: ./scripts/pack.sh unpack --all, then run this again for the whole list."
+  [ -z "$PACKED_CASES" ] || PACKED_LOOKUP="
+$PACKED_CASES
+"
+  sum=""; if [ "$npk" -gt 1 ]; then sum=1; fi   # the total only when it adds to a count the line shows
+  [ -z "$note" ] || PACKED_NOTE="in packs, not in this run: $note${sum:+ ($total case(s))}. Next: $route (or ./scripts/pack.sh unpack --all), then run this again for the whole list."
   [ -z "$bad" ] || PACKED_NOTE="${PACKED_NOTE:+$PACKED_NOTE }packs this run could not read: $bad. Next: ./scripts/pack.sh verify <name> says what is wrong; restore the pack from the zip."
+  return 0
+}
+
+# _harness_packed_in <case name> — the pack file whose case list names it, when this tree does not run it and the
+# pack holds it; nothing otherwise. A miss is one pattern match on PACKED_LOOKUP (built once by _harness_packed_note);
+# a hit costs one awk, never a strip over the whole list, whose time grows with where the name sits in it.
+_harness_packed_in() {
+  local nl='
+' tab=$'\t'
+  case "${PACKED_LOOKUP:-}" in
+    *"$nl$1$tab"*) awk -F"$tab" -v c="$1" '$1 == c { print $2; exit }' <<< "$PACKED_CASES" ;;
+  esac
+  return 0
+}
+
+# _harness_packed_classify <case name>… — one line "<name><TAB><pack file>" for each name, in order; the pack file is
+# empty when no pack holds the name. One awk for the whole set, for a caller that asks about many names.
+_harness_packed_classify() {
+  [ "$#" -gt 0 ] || return 0
+  awk -F'\t' 'NR == FNR { if (!($1 in pk)) pk[$1] = $2; next } { print $0 "\t" ($0 in pk ? pk[$0] : "") }' \
+    <(printf '%s\n' "${PACKED_CASES:-}") <(printf '%s\n' "$@")
   return 0
 }
