@@ -158,17 +158,18 @@ kit_us_convert_config() {
     END { print ""; print ENVIRON["PR"] }' "$n" > "$1"
 }
 
-# kit_us_role_lines <process/ROLES file or nothing> — what the project's role set adds to process/ROLES: a `-Role` line for each role
-# the kit's set holds and the project's does not, a plain line for each role the project has and the kit does not, minus
+# kit_us_role_lines <process/ROLES file or nothing> — what the project's role set adds to process/ROLES: a plain line for each role
+# the project has and the kit's set does not, then a `-Role` line for each role the kit's set holds and the project's does not, minus
 # the lines already there. Nothing on stdout when the sets agree.
 kit_us_role_lines() {
   local r
   [ -n "$KUS_PROJ_ROLES" ] && [ "$KUS_PROJ_ROLES" != "$KUS_OLD_ROLES" ] || return 0   # return-class: predicate
-  for r in $(printf '%s' "$KUS_OLD_ROLES" | tr '|' ' '); do
-    case "|$KUS_PROJ_ROLES|" in *"|$r|"*) ;; *) { [ -f "$1" ] && grep -qxF -- "-$r" "$1"; } || printf -- '-%s\n' "$r" ;; esac
-  done
+  # The plain lines come first: the library never lets a `-Role` line empty the set built so far.
   for r in $(printf '%s' "$KUS_PROJ_ROLES" | tr '|' ' '); do
     case "|$KUS_OLD_ROLES|" in *"|$r|"*) ;; *) { [ -f "$1" ] && grep -qxE -- "$r([[:space:]].*)?" "$1"; } || printf '%s\n' "$r" ;; esac
+  done
+  for r in $(printf '%s' "$KUS_OLD_ROLES" | tr '|' ' '); do
+    case "|$KUS_PROJ_ROLES|" in *"|$r|"*) ;; *) { [ -f "$1" ] && grep -qxF -- "-$r" "$1"; } || printf -- '-%s\n' "$r" ;; esac
   done
   return 0
 }

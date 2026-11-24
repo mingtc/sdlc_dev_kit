@@ -898,11 +898,13 @@ if [ -n "$ROLES_NEW" ]; then
   # reads the set through that one library, so the hook, the --role checks and check-board.sh all see it.
   ROLES_FILE="$ROOT/process/ROLES"
   ROLES_LINES=""
-  for r in $(printf '%s' "$OLD_ROLES" | tr '|' ' '); do
-    case "|$ROLES_NEW|" in *"|$r|"*) ;; *) ROLES_LINES="${ROLES_LINES}-${r}"$'\n' ;; esac
-  done
+  # The additions come first: the library never lets a removal empty the set, so a removal that came while the set held
+  # only the member it removes would be skipped.
   for r in $(printf '%s' "$ROLES_NEW" | tr '|' ' '); do
     case "|$OLD_ROLES|" in *"|$r|"*) ;; *) ROLES_LINES="${ROLES_LINES}${r}"$'\n' ;; esac
+  done
+  for r in $(printf '%s' "$OLD_ROLES" | tr '|' ' '); do
+    case "|$ROLES_NEW|" in *"|$r|"*) ;; *) ROLES_LINES="${ROLES_LINES}-${r}"$'\n' ;; esac
   done
   if [ -n "$ROLES_LINES" ]; then
     if [ ! -f "$ROLES_FILE" ]; then

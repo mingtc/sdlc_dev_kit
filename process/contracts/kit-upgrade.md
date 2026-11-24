@@ -56,12 +56,10 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   full path, whose output says to review the whole diff.
   *Why:* a checklist with no items, a second commit and an archive of nothing cost the adopter three steps for one
   write, and a second such run under the same version was once refused for the archive's name.
-- **What the upgrade adds or replaces is written down before the first file is.** A file a killed run had already
-  placed reads as current on the run that finishes it, so the summary counts them from the record in
-  `.kit-upgrade/arrived`, not from the files' state; the record is used only when its first row names the kit being
-  installed, and `--finish` removes it with the rest of `.kit-upgrade/`. A file counted from the record is work: a
-  tree whose every file is current but for that record is staged with the item, not answered "Nothing to do".
-  *Why:* a count taken from the tree loses them in proportion to how far the first run got.
+- **A file a killed run had already placed reads as current on the run that finishes it, and the summary counts it so.**
+  Nothing is written down beforehand: no item asks the adopter to do anything to the files an upgrade placed, since
+  nothing arrives stamped, so the count they once carried is not needed. *Why this replaced a record of what arrived:* the
+  record existed to size the "stamp what arrived" item after a kill; with that item gone it had no reader.
 - **Nothing staged carries a live name.** A staged copy sits inside the project's repository, so it
   is disarmed: no path component a harness loads configuration from, and no file name a harness or
   git reads as configuration or instructions.

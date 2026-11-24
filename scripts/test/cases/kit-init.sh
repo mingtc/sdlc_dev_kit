@@ -796,16 +796,16 @@ case_kit_init_repairs_hook_mode() {
 }
 
 # =============================================================================
-# CASE — kit-init --roles refuses a set it cannot stamp, and writes nothing
+# CASE — kit-init --roles refuses a set it cannot write down, and writes nothing
 #
-# The set goes into a sed replacement and a single-quoted shell line, so '&' would stamp a
-# garbled ROLE_PREFIXES, '@' would kill the sed with the tree half-stamped, and a quote would
-# break the commit-msg hook. Each is refused before anything is written. The control stamps.
+# The set goes into process/ROLES as one line per role. '&', '@' and a quote are not role names, an empty member
+# is not a member and a name that opens with a digit is not a tag a commit subject can carry. Each is refused by
+# value before anything is written. The control writes the file.
 # =============================================================================
 case_kit_init_roles_refuses_what_it_cannot_stamp() {
   cf_reset
-  if ! has_kit_init; then skp "kit-init --roles: refuses what it cannot stamp" "scripts/kit-init.sh absent"; return; fi
-  if ! has_issue_template; then skp "kit-init --roles: refuses what it cannot stamp" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  if ! has_kit_init; then skp "kit-init --roles: refuses what it cannot write" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "kit-init --roles: refuses what it cannot write" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local head set out rc
   # A fresh sandbox per value: an accepted one publishes, and would make the next look lived.
   for set in 'PM|A&B' 'PM|Dev@X' "PM|O'Brien" 'PM||Dev' 'PM|Dev QA' 'PM|9ers'; do
@@ -813,7 +813,7 @@ case_kit_init_roles_refuses_what_it_cannot_stamp() {
     publish_sandbox
     head="$(git -C "$SB_WORK" rev-parse HEAD)"
     rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --roles "$set" 2>&1)" || rc=$?
-    [ "$rc" -ne 0 ] || cf "'$set' was accepted: $(grep '^ROLE_PREFIXES' "$SB_WORK/scripts/githooks/commit-msg")"
+    [ "$rc" -ne 0 ] || cf "'$set' was accepted: $(cat "$SB_WORK/process/ROLES" 2>/dev/null | tr '\n' '|' | cut -c1-200)"
     printf '%s' "$out" | grep -F -- "--roles '$set'" >/dev/null || cf "'$set': the refusal does not name the value: $(printf '%s' "$out" | grep -m2 -E 'sed:|•' | tr '\n' '|' | cut -c1-160)"
     [ -z "$(git -C "$SB_WORK" status --porcelain)" ] && [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$head" ] \
       || cf "'$set': the refused run wrote to the tree"
@@ -823,8 +823,9 @@ case_kit_init_roles_refuses_what_it_cannot_stamp() {
   publish_sandbox
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --roles 'PM|Dev|QA' 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || cf "(control) --roles 'PM|Dev|QA' was refused (rc=$rc): $(printf '%s' "$out" | grep -m2 '•' | tr '\n' '|')"
-  grep -qxF "ROLE_PREFIXES='PM|Dev|QA'" "$SB_WORK/scripts/githooks/commit-msg" || cf "(control) the set was not stamped"
-  finish "kit-init --roles: a set with a character or a name shape it cannot stamp is refused by value before anything is written, and a plain set still stamps"
+  [ "$(cd "$SB_WORK" && bash -c '. scripts/lib/role-set.sh && kit_role_set .' 2>/dev/null)" = 'PM|Dev|QA' ] \
+    || cf "(control) the effective role set is not PM|Dev|QA: $(cd "$SB_WORK" && bash -c '. scripts/lib/role-set.sh && kit_role_set .' 2>&1 | cut -c1-200)"
+  finish "kit-init --roles: a set with a character or a name shape it cannot write down is refused by value before anything is written, and a plain set is written to process/ROLES"
   teardown
 }
 
@@ -960,60 +961,38 @@ case_kit_init_stamps_project_md() {
 }
 
 # =============================================================================
-# CASE — kit-init --roles LEAVES NO SEAM BEHIND.
+# CASE — kit-init --roles WRITES THE SET ONCE, AND EVERY READER FOLLOWS IT.
 #
-# The seam list is derived; this case makes its completeness assertable. A missed seam gives a
-# project that renamed its roles a tool that rejects every role it declared.
-#
-# THE CONSEQUENCE PROBE IS THE POINT: "every file carries the new string" cannot tell a stamped
-# whitelist from a stamped comment. subtask.sh validates --role before kwt_resolve, so its
-# whitelist is reachable without a real card.
+# The set lives in process/ROLES. kit-init edits no script and no hook, so there is no seam to leave out; what is
+# measured is the consequence: subtask.sh validates --role before kwt_resolve, so its whitelist is reachable without
+# a real card, and it must accept a role the project declared and refuse one it withdrew. The effect probe is
+# paired with a control that must fire, so a whitelist that was never reached cannot read as a pass.
 # =============================================================================
 case_kit_init_roles_leave_no_seam() {
   cf_reset
-  if ! has_kit_init; then skp "kit-init --roles: no seam keeps the old set" "scripts/kit-init.sh absent"; return; fi
-  if ! has_issue_template; then skp "kit-init --roles: no seam keeps the old set" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  if ! has_kit_init; then skp "kit-init --roles: one file holds the set" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "kit-init --roles: one file holds the set" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   publish_sandbox
 
-  local old="$KIT_NEUTRAL_ROLE_PREFIXES" new='Alpha|Beta|Gamma' before f out rc=0
-
-  # THE OPERAND, measured before the act: which files carry the set.
-  before="$( cd "$SB_WORK" && { grep -lF -- "$old" scripts/*.sh scripts/githooks/* 2>/dev/null || true; } | sort )"
-  # An empty derivation is a probe that lost its subject, not a finding: abort, never cf.
-  [ -n "$before" ] \
-    || _fixture_die "case_kit_init_roles_leave_no_seam: no shipped script carries the role set before kit-init ran, so the derivation found nothing to stamp and every assertion below would pass over an empty population."
-  # No hand-typed member is required: the set is derived, and a file may legitimately drop its
-  # copy.
+  local old="$KIT_NEUTRAL_ROLE_PREFIXES" new='Alpha|Beta|Gamma' before after out rc=0 f
+  before="$( cd "$SB_WORK" && git ls-files -- scripts .claude | grep -vx 'scripts/config.sh' | sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object -- "$f")" "$f"; done )"
+  [ -n "$before" ] || _fixture_die "case_kit_init_roles_leave_no_seam: the sandbox lists no script, so nothing below measures an untouched one."
 
   # THE HAT IS NAMED, because this set does not contain the pre-role hat and kit-init refuses to
   # sign its own commits with a hat the set would reject (it names KIT_INIT_ROLE when it does).
   out="$(KIT_INIT_ROLE="$(printf '%s' "$new" | cut -d'|' -f1)" "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --roles "$new" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || cf "kit-init --roles exited $rc: $(printf '%s' "$out" | tr '\n' '|')"
 
-  # THE EFFECT, PER SEAM, both directions: "carries the new" alone is satisfied by a file that
-  # carries both.
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    grep -qF -- "$new" "$SB_WORK/$f" \
-      || cf "$f carried the role set before kit-init --roles and does not carry the new one after it — this seam was left out of the stamping list"
-    grep -qF -- "$old" "$SB_WORK/$f" \
-      && cf "$f still carries the SHIPPED set after kit-init --roles — the substitution did not reach it"
-  done <<SEAM_EOF
-$before
-SEAM_EOF
+  # THE EFFECT: the declared set is what the library reads, process/ROLES is the file that holds it, the receipt names it.
+  [ "$(cd "$SB_WORK" && bash -c '. scripts/lib/role-set.sh && kit_role_set .' 2>/dev/null)" = "$new" ] \
+    || cf "the effective role set after kit-init --roles is not '$new': $(cd "$SB_WORK" && bash -c '. scripts/lib/role-set.sh && kit_role_set .' 2>&1 | cut -c1-200)"
+  [ -f "$SB_WORK/process/ROLES" ] || cf "process/ROLES was not written"
+  printf '%s\n' "$out" | grep -F 'process/ROLES' >/dev/null || cf "the run's receipt does not name process/ROLES"
 
-  # THE RECEIPT NAMES every member of the derived set; a receipt reporting a subset is how a
-  # seam gets stamped and not reported.
-  local unreported=""
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    printf '%s\n' "$out" | grep -F "$f" >/dev/null || unreported="$unreported $f"
-  done <<RECEIPT_EOF
-$before
-RECEIPT_EOF
-  [ -z "$unreported" ] \
-    || cf "the run's role-set receipt does not name$unreported among the seams it stamped, although the derivation says they carried the set — a receipt reporting a subset is how a seam gets stamped and not reported, or reported and not stamped: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  # NOTHING ELSE CARRIES IT: every script and every kit document is the bytes it was before.
+  after="$( cd "$SB_WORK" && printf '%s\n' "$before" | while IFS=' ' read -r _ f; do [ -f "$f" ] && printf '%s %s\n' "$(git hash-object -- "$f")" "$f"; done )"
+  [ "$after" = "$before" ] || cf "kit-init --roles changed a tracked script or kit document: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | grep '^[<>]' | head -3 | tr '\n' '|' | cut -c1-200)"
 
   # THE CONSEQUENCE, as behaviour. The names are BUILT, never typed:
   # case_role_literals_are_declared scans the harness for `--role <Name>` literals.
@@ -1022,14 +1001,14 @@ RECEIPT_EOF
   outsider="$(printf '%s' "$old" | cut -d'|' -f1)"
   accepted="$( cd "$SB_WORK" && ./scripts/subtask.sh move SBX-001-s1 in_progress --role "$mine" --note n 2>&1 || true )"
   printf '%s' "$accepted" | grep -- '--role must be' >/dev/null \
-    && cf "subtask.sh refused '$mine', a member of the set kit-init just declared — its whitelist was not stamped"
+    && cf "subtask.sh refused '$mine', a member of the set kit-init just declared — its whitelist does not follow process/ROLES"
   # INSTRUMENT: the probe above is a NEGATIVE and is satisfied by any unreachable code
   # path. The same probe must FIRE on a role the project no longer declares.
   refused="$( cd "$SB_WORK" && ./scripts/subtask.sh move SBX-001-s1 in_progress --role "$outsider" --note n 2>&1 || true )"
   printf '%s' "$refused" | grep -- '--role must be' >/dev/null \
     || cf "(control) subtask.sh did NOT refuse '$outsider', which the project's declared set no longer contains — the probe above cannot tell an accepted role from a whitelist it never reached"
 
-  finish "kit-init --roles: every seam that carried the role set carries the new one and none keeps the old, the receipt names them, and subtask.sh's whitelist follows (accepts a declared role, refuses a withdrawn one)"
+  finish "kit-init --roles: writes the set to process/ROLES and edits no script, the library reads it back, and subtask.sh's whitelist follows (accepts a declared role, refuses a withdrawn one)"
   teardown
 }
 

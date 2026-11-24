@@ -49,15 +49,12 @@
 # manifest above cannot see; process/contracts/module-lifecycle.md § 2 has the rules for a file and
 # process/contracts/kit-upgrade.md § 2 what the checklist carries. The checklist is written LAST, after a work order for each
 # module's record (.kit-upgrade/module-records/), so a run killed anywhere is finished by running this again.
-# The files the run adds or replaces are written down first (.kit-upgrade/arrived), so a run killed part-way through
-# them still counts every one in its summary when it is run again, though they now read as current.
 #
 # A PROJECT AN OLDER kit-init.sh STAMPED holds role documents, templates, scripts/config.sh (and, with --roles, role-set scripts) with its
 # prefix, trunk and role set written into them. For each such file the pass reverses the stamps (lib/unstamp.sh) and compares the result with the
 # project's own old manifest row: equal, and the new kit's copy replaces it (scripts/config.sh becomes the values stub, its values copied;
 # the role set moves to process/ROLES); not equal, and the file is untouched and, when the kit changed it, a merge item that says why.
 # process/contracts/kit-upgrade.md § 2 has the rule. The library and this block are deleted two releases after the stamping stopped.
-# The record names its target version on its first row and is used only when that is the kit being installed.
 #
 # THE OPEN CARDS: the new kit's landing checks (forks:, the QA Verdict table, the Ablation section),
 # read from the staged copy of the NEW kit's scripts/lib/ in .kit-upgrade/lib/ and never from the
@@ -126,7 +123,6 @@ STAGED_NOTES='KIT-RELEASE-NOTES.md.kit-new'
 STAGED_HISTORY='KIT-RELEASE-HISTORY.md.kit-new'
 STAGED_MODULE_NOTES='module-notes'   # in the stage: <module>.kit-new, each enabled module's release notes
 STAGED_ITEMS='action-items'   # in the stage: the key of each Action required item the first run wrote to the checklist, one per line
-STAGED_ARRIVED='arrived'  # in the stage: one "A<TAB>path" or "R<TAB>path" row per file this run adds or replaces
 
 # THE SCAFFOLDING SENTINEL — the exact whole line scripts/check-board.sh arm (g1) matches with
 # `grep -qxF` (process/EXTRACTION.md § The marker and graduation). Declared here rather than read
@@ -446,10 +442,10 @@ st_sha() {
 # undo_gone — remove the scratch copy --finish keeps of what the stamp writes.
 undo_gone() { [ -z "${UNDO_DIR:-}" ] || rm -rf "$UNDO_DIR"; }
 # st_discard_cmd — the one command line that discards a staged upgrade the way the first run can start over from: the
-# checklist and everything in .kit-upgrade/ but the record of what the first run was writing, with the deletion committed.
+# checklist and everything in .kit-upgrade/, with the deletion committed.
 st_discard_cmd() {
-  printf "  rm -f '%s/%s' && find '%s/%s' -mindepth 1 -maxdepth 1 ! -name '%s' -exec rm -rf {} + ; git -C '%s' add -A -- '%s' '%s' && MSG_OK=1 git -C '%s' commit -q -m '[PM] Discard the staged kit upgrade' -- '%s' '%s'" \
-    "$TGT" "$UPGRADE_CHECKLIST" "$TGT" "$STAGE_DIR" "$STAGED_ARRIVED" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR"
+  printf "  rm -f '%s/%s' && rm -rf '%s/%s' ; git -C '%s' add -A -- '%s' '%s' && MSG_OK=1 git -C '%s' commit -q -m '[PM] Discard the staged kit upgrade' -- '%s' '%s'" \
+    "$TGT" "$UPGRADE_CHECKLIST" "$TGT" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR"
 }
 # st_restore_cmd <path under the stage> — a command line restoring a staged file from the commit that added it, and committing
 # that; nothing when git knows no such commit.
@@ -710,12 +706,11 @@ ver_ok "$CUR_V" || kit_refuse 1 upgrade-version-unreadable \
 # A staging directory with no checklist beside it, none of it committed, is what a run killed before its checklist left:
 # the checklist is the last thing written, so there is nothing to resume from and the run starts over.
 if [ ! -f "$CL" ] && [ -e "$ST" ] && [ -z "$(cd "$TGT" && git ls-files -- "$STAGE_DIR" 2>/dev/null | sed -n '1p')" ]; then
-  # Everything but the record of what that run was writing: the new run needs it, and it must outlive a second kill.
-  find "$ST" -mindepth 1 -maxdepth 1 ! -name "$STAGED_ARRIVED" -exec rm -rf {} + 2>/dev/null
+  rm -rf "$ST" 2>/dev/null
   rmdir "$ST" 2>/dev/null
   echo "kit-upgrade: an earlier run was killed before it wrote its checklist; starting that upgrade over."
 fi
-if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 ! -name "$STAGED_ARRIVED" 2>/dev/null | sed -n '1p')" ]; then
+if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed -n '1p')" ]; then
   prog_v="$(read_version "$ST/KIT-VERSION")"
   [ -n "$prog_v" ] || prog_v="$(sed -n 's/^target:[[:space:]]*//p' "$CL" 2>/dev/null | sed -n '1p')"
   if [ "$prog_v" != "$NEW_V" ]; then
@@ -793,13 +788,6 @@ WRITE=(); ADDED=(); REPLACED=(); MERGE=(); MERGE_WHY=(); REMOVED=(); REMOVED_CHA
 n_current=0; n_kept=0
 NL='
 '; TAB="$(printf '\t')"
-PRIOR=""   # the rows a run killed before its checklist wrote down (STAGED_ARRIVED), each ended by a newline
-if [ -f "$ST/$STAGED_ARRIVED" ]; then
-  # A record written for another target, or by a run that stamped none, is not this run's.
-  case "$(sed -n '1p' "$ST/$STAGED_ARRIVED" 2>/dev/null)" in
-    "V$TAB$NEW_V") PRIOR="$(cat "$ST/$STAGED_ARRIVED" 2>/dev/null)$NL" ;;
-  esac
-fi
 while IFS="$(printf '\t')" read -r p nh oh; do
   [ -n "$p" ] || continue
   case "$p" in /*|../*|*/../*|*/..) kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's manifest names an unsafe path: $p" "Next: unzip the release again from the original zip and run its copy; if the fresh copy refuses the same way, stop and hand off." ;; esac
@@ -818,13 +806,9 @@ while IFS="$(printf '\t')" read -r p nh oh; do
   src="$SRC/$p"
   [ -f "$src" ] || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's manifest names $p, which the kit does not hold." "Next: unzip the release again from the original zip and run its copy; if the fresh copy refuses the same way, stop and hand off."
   known_old=""; [ -n "$oh" ] && [ "$oh" != "?" ] && known_old=1
-  # process/ROLES as an earlier run of this pass left it (the project's role set moved into it): current, and it still arrived.
+  # process/ROLES as an earlier run of this pass left it (the project's role set moved into it): current.
   if [ "$p" = process/ROLES ] && [ -f "$dst" ] && grep -qF "$UNS_ROLES_MARK" "$dst" 2>/dev/null; then
-    case "$NL$PRIOR" in
-      *"$NL""A$TAB$p$NL"*) ADDED+=("$p") ;;
-      *"$NL""R$TAB$p$NL"*) REPLACED+=("$p") ;;
-      *) n_current=$((n_current + 1)) ;;
-    esac
+    n_current=$((n_current + 1))
     continue
   fi
   proven=""
@@ -859,12 +843,7 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     case "$p" in scripts/*) UNS_PROVEN_ROLE+=("$p"); continue ;; esac
   fi
   if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
-    # Current because a run killed part-way through its writes had already placed it: it still arrived.
-    case "$NL$PRIOR" in
-      *"$NL""A$TAB$p$NL"*) ADDED+=("$p") ;;
-      *"$NL""R$TAB$p$NL"*) REPLACED+=("$p") ;;
-      *) n_current=$((n_current + 1)) ;;
-    esac
+    n_current=$((n_current + 1))
     continue
   fi
   # The scaffolding guard (header).
@@ -1041,7 +1020,7 @@ fi
 # ── NOTHING UNCOMMITTED WHERE IT WRITES ───────────────────────────────────────
 # process/MODULES is left out: only scripts/module.sh and this script write it, and a copy a killed run left
 # changed is finished by running this again.
-dirty="$(cd "$TGT" && git status --porcelain --untracked-files=all -- ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"} "$UPGRADE_CHECKLIST" "$STAGE_DIR" ":(exclude)$STAGE_DIR/$STAGED_ARRIVED" 2>/dev/null)"
+dirty="$(cd "$TGT" && git status --porcelain --untracked-files=all -- ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"} "$UPGRADE_CHECKLIST" "$STAGE_DIR" 2>/dev/null)"
 if [ -n "$dirty" ]; then
   # A file whose only changes are blocks of enabled modules that a killed run of this upgrade wrote is that run's work.
   if [ -n "$MOD_LIVE" ]; then
@@ -1145,16 +1124,6 @@ MODNAMES_EOF
 fi
 # The staging directory is the run's own: a link in it takes a staged copy, or a copy --finish reads, to wherever it points.
 [ -z "$(staging_link)" ] || refuse_staging_link
-# What arrives is written down BEFORE the first file is: a file this loop has placed reads as current on a re-run, and
-# the summary must still count it. The rows replace a killed run's by a rename.
-if [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -gt 0 ]; then
-  mkdir -p "$ST" || fail_write "$STAGE_DIR/"
-  {
-    printf 'V\t%s\n' "$NEW_V"
-    for p in ${ADDED[@]+"${ADDED[@]}"}; do printf 'A\t%s\n' "$p"; done
-    for p in ${REPLACED[@]+"${REPLACED[@]}"}; do printf 'R\t%s\n' "$p"; done
-  } > "$ST/$STAGED_ARRIVED.new" && mv "$ST/$STAGED_ARRIVED.new" "$ST/$STAGED_ARRIVED" || fail_write "$STAGE_DIR/$STAGED_ARRIVED"
-fi
 for p in ${WRITE[@]+"${WRITE[@]}"}; do put "$(write_src "$p")" "$TGT/$p" || fail_write "$p"; N_WROTE=$((N_WROTE + 1)); done
 # The enabled modules' files, and their record.
 while IFS= read -r mn; do
@@ -1254,7 +1223,7 @@ MODNAMES_EOF
     done
   fi
 
-  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#ADDED[@]} + ${#REPLACED[@]} + ${#BLOCKED[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
+  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
     echo; echo "## Files"; echo
     i=0
     while [ "$i" -lt "${#MERGE[@]}" ]; do

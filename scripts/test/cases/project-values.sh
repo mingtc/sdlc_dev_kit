@@ -182,6 +182,7 @@ case_roles_file_removes_with_a_minus_line() {
     kit_init_sandbox
     publish_sandbox
     local base hook_before rc set_asked="PM|Dev|Writer" role_files pre
+    # FALLBACK POLICY HERE: _fixture_die. An empty read leaves nothing to keep, so the two checks below stop the case.
     base="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" "$SB_WORK/scripts/githooks/commit-msg" | head -1)"
     hook_before="$(cat "$SB_WORK/scripts/githooks/commit-msg")"; pre="$(git -C "$SB_WORK" rev-parse HEAD)"
     case "|$base|" in *"|PM|"*) ;; *) _fixture_die "${FUNCNAME[0]}: the shipped role set '$base' holds no PM, which the request below keeps." ;; esac
