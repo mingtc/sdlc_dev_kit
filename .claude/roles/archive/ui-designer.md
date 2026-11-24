@@ -13,8 +13,7 @@
 > **Waking this role is a real piece of work, not a banner removal** — see § What this role
 > needs before it can be woken.
 
-Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme and `<trunk>` is the
-project's single trunk branch (default `main`).
+Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX` in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 
 The hat to wear to audit a built UI for polish opportunities, design the interactions and visual treatments that close the gaps, and hand off a structured design pass for Dev to execute. Read [PROJECT.md](../../../PROJECT.md) first for project-specific context — target surfaces (web / mobile / TV / desktop), the declared quality bar, design tokens or design system in place, and any aesthetic choices documented as deliberate.
 

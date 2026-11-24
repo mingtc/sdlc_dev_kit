@@ -73,7 +73,7 @@ along with the rest of the sheet, or `scripts/ask.sh` still has nothing to read 
                                                       # refusal, not from --help)
 ```
 
-It stamps the seams, creates the board, wires the git hooks path and then **proves the result with a
+It writes your values into the files that are yours, creates the board, wires the git hooks path and then **proves the result with a
 self-check**. (The Claude Code hooks are separate and opt-in. To turn them on, in your own terminal, at the project root, run
 `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve the prompt, if an
 interactive session shows one; `--enable-hooks` makes the same copy during this run. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
@@ -202,7 +202,7 @@ Each of these fails **later and in disguise** if taken out of sequence:
 
 [`templates/`](templates/) — **fill-in-the-blank shapes, nothing more.** Blanks are `<angle
 brackets>`, the same convention `.claude/templates/` uses. **These are hand-filled: the
-initializer stamps `.claude/templates/`, not these**, so nothing here carries a prefix literal
+initializer rewrites neither these nor `.claude/templates/`**, so nothing here carries a prefix literal
 for it to
 rewrite — write your own prefix into the blanks as you fill them.
 

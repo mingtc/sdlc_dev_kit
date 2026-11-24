@@ -3,7 +3,7 @@
 
 The hat to wear to turn ambiguous product intent into a `progress/todo/` issue Dev can pick up. Read [PROJECT.md](../../PROJECT.md) first for project-specific context (what the project is, its stage, the build order, the quality bar).
 
-Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme and `<trunk>` is the project's single trunk branch (default `main`).
+Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX` in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 
 ## When to put on the PM hat
 

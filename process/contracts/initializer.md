@@ -8,8 +8,10 @@ precondition the process depends on and then demonstrating each one working.
 
 ## 2. HARD INVARIANTS
 
-- **It CONFIGURES; it does not copy the process in.** The list of what travels is authored in the
-  manifest, and the initializer does not carry a second copy of it.
+- **It CONFIGURES; it does not copy the process in, and it writes no kit file.** The list of what travels is authored in the
+  manifest, and the initializer does not carry a second copy of it. What it writes is the project's own: the values in
+  `scripts/config.sh`, the blanks of `PROJECT.md`, the gate in `scripts/verify.sh` and the role set in `process/ROLES`. Every
+  other file stays the bytes the zip carried, so an upgrade replaces it; a file the initializer stamped was a hand merge at every release.
   *Why:* two copy-lists drift, and the executable one wins by accident.
   The build ships a machine-readable manifest, `process/KIT-MANIFEST`, generated from the tree;
   reading it is not carrying a second copy. The preflight uses it for exactly ONE question — is any
@@ -49,7 +51,8 @@ precondition the process depends on and then demonstrating each one working.
   part of installation.
   *Why:* measured — versioned session state forks per branch, blocks a branch switch, and reaches
   a landing gate as a merge conflict over a fact nobody was collaborating on.
-- **A substitution NAMES THE SPACE IT REWRITES, and a convention's KEY is not in it.** The stamper
+- **A substitution NAMES THE SPACE IT REWRITES, and a convention's KEY is not in it.** (It rewrote the role
+  documents and templates once; it no longer touches them, and the rule stays for the files it does fill.) The stamper
   rewrites **values** — an identifier prefix, a trunk name, a project name. It never rewrites the
   **key** of a convention, even where that key is spelled with the same characters as the
   placeholder being replaced, **nor the name of a file the kit ships and cites** (a role doc's
@@ -135,7 +138,7 @@ the only thing that can, because a clone starts with neither.
   refuse. A frame whose gate table is still empty is not refused here: the runner refuses to run
   until a gate is declared. The landing gate depends on a declared gate existing before the first
   landing, not eventually.
-- The post-stamp census finds a surviving foreign value ⇒ **fail loudly** — not *refuse*
+- The post-stamp census finds a kit file (a role document or a template) that no longer hashes to its manifest row ⇒ **fail loudly** — not *refuse*
   ([config-seam.md](config-seam.md) § 4.3). *The verb is exact and the distinction is this sheet's
   own: a refusal means **nothing was written**, and this census runs **after** the initializing
   commit. The tree is initialized when it fires. It reports a bad result; it cannot un-write one.*

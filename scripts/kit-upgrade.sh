@@ -37,8 +37,7 @@
 #
 # The checklist gets one item per Action required entry in each process/KIT-RELEASE-NOTES.md
 # (and process/KIT-RELEASE-HISTORY.md, which holds the older releases) section newer than the project's process/KIT-VERSION (an X.Y.Z+<tree> version is read as that
-# file's § How versions work defines it), plus one per merge, removal or blocked scaffolding path,
-# and one "stamp what arrived" item whenever any file was added or replaced.
+# file's § How versions work defines it), plus one per merge, removal or blocked scaffolding path.
 # The first run never stamps process/KIT-VERSION. --finish refuses while any item is "- [ ]", or
 # while the marked checklist is uncommitted or lacks an item the first run wrote, or while a staged
 # copy of the new kit's notes is missing or edited, or while an Action required item that carries a Verify:
@@ -50,9 +49,12 @@
 # manifest above cannot see; process/contracts/module-lifecycle.md § 2 has the rules for a file and
 # process/contracts/kit-upgrade.md § 2 what the checklist carries. The checklist is written LAST, after a work order for each
 # module's record (.kit-upgrade/module-records/), so a run killed anywhere is finished by running this again.
-# The files the run adds or replaces are written down first (.kit-upgrade/arrived), so a run killed part-way through
-# them still counts every one in the "stamp what arrived" item when it is run again, though they now read as current.
-# The record names its target version on its first row and is used only when that is the kit being installed.
+#
+# A PROJECT AN OLDER kit-init.sh STAMPED holds role documents, templates, scripts/config.sh (and, with --roles, role-set scripts) with its
+# prefix, trunk and role set written into them. For each such file the pass reverses the stamps (lib/unstamp.sh) and compares the result with the
+# project's own old manifest row: equal, and the new kit's copy replaces it (scripts/config.sh becomes the values stub, its values copied;
+# the role set moves to process/ROLES); not equal, and the file is untouched and, when the kit changed it, a merge item that says why.
+# process/contracts/kit-upgrade.md § 2 has the rule. The library and this block are deleted two releases after the stamping stopped.
 #
 # THE OPEN CARDS: the new kit's landing checks (forks:, the QA Verdict table, the Ablation section),
 # read from the staged copy of the NEW kit's scripts/lib/ in .kit-upgrade/lib/ and never from the
@@ -121,7 +123,6 @@ STAGED_NOTES='KIT-RELEASE-NOTES.md.kit-new'
 STAGED_HISTORY='KIT-RELEASE-HISTORY.md.kit-new'
 STAGED_MODULE_NOTES='module-notes'   # in the stage: <module>.kit-new, each enabled module's release notes
 STAGED_ITEMS='action-items'   # in the stage: the key of each Action required item the first run wrote to the checklist, one per line
-STAGED_ARRIVED='arrived'  # in the stage: one "A<TAB>path" or "R<TAB>path" row per file this run adds or replaces
 
 # THE SCAFFOLDING SENTINEL — the exact whole line scripts/check-board.sh arm (g1) matches with
 # `grep -qxF` (process/EXTRACTION.md § The marker and graduation). Declared here rather than read
@@ -180,12 +181,12 @@ read_version() {  # <file> — its one line, or nothing
 # mod_lib_load — source the modules library when the project records enabled modules (process/MODULES) and point it at the
 # project. Status 1 when the project has none. The library comes from the copy of the kit this script sits in; a copy that
 # lacks it is refused by the caller that needs it, before it writes.
-MODTMP=""; UNDO_DIR=""; FINISHED_N=0
+MODTMP=""; UNDO_DIR=""; UNS_DIR=""; FINISHED_N=0
 # scratch_on_exit — remove the run's scratch directories (the modules library's, and --finish's undo copy) when the script
 # ends, however it ends: a refusal, or a TERM, HUP or INT. One trap owns both, so registering one never drops the other.
 scratch_on_exit() {
   command -v kit_on_exit >/dev/null 2>&1 || { [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] && . "$SCRIPT_DIR/lib/exit-trap.sh"; } || return 0   # return-class: internal
-  kit_on_exit 'rm -rf "${MODTMP:-}" "${UNDO_DIR:-}"'
+  kit_on_exit 'rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}"'
 }
 mod_lib_load() {
   [ -f "$TGT/process/MODULES" ] || return 1   # return-class: predicate
@@ -441,10 +442,10 @@ st_sha() {
 # undo_gone — remove the scratch copy --finish keeps of what the stamp writes.
 undo_gone() { [ -z "${UNDO_DIR:-}" ] || rm -rf "$UNDO_DIR"; }
 # st_discard_cmd — the one command line that discards a staged upgrade the way the first run can start over from: the
-# checklist and everything in .kit-upgrade/ but the record of what the first run was writing, with the deletion committed.
+# checklist and everything in .kit-upgrade/, with the deletion committed.
 st_discard_cmd() {
-  printf "  rm -f '%s/%s' && find '%s/%s' -mindepth 1 -maxdepth 1 ! -name '%s' -exec rm -rf {} + ; git -C '%s' add -A -- '%s' '%s' && MSG_OK=1 git -C '%s' commit -q -m '[PM] Discard the staged kit upgrade' -- '%s' '%s'" \
-    "$TGT" "$UPGRADE_CHECKLIST" "$TGT" "$STAGE_DIR" "$STAGED_ARRIVED" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR"
+  printf "  rm -f '%s/%s' && rm -rf '%s/%s' ; git -C '%s' add -A -- '%s' '%s' && MSG_OK=1 git -C '%s' commit -q -m '[PM] Discard the staged kit upgrade' -- '%s' '%s'" \
+    "$TGT" "$UPGRADE_CHECKLIST" "$TGT" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR"
 }
 # st_restore_cmd <path under the stage> — a command line restoring a staged file from the commit that added it, and committing
 # that; nothing when git knows no such commit.
@@ -705,12 +706,11 @@ ver_ok "$CUR_V" || kit_refuse 1 upgrade-version-unreadable \
 # A staging directory with no checklist beside it, none of it committed, is what a run killed before its checklist left:
 # the checklist is the last thing written, so there is nothing to resume from and the run starts over.
 if [ ! -f "$CL" ] && [ -e "$ST" ] && [ -z "$(cd "$TGT" && git ls-files -- "$STAGE_DIR" 2>/dev/null | sed -n '1p')" ]; then
-  # Everything but the record of what that run was writing: the new run needs it, and it must outlive a second kill.
-  find "$ST" -mindepth 1 -maxdepth 1 ! -name "$STAGED_ARRIVED" -exec rm -rf {} + 2>/dev/null
+  rm -rf "$ST" 2>/dev/null
   rmdir "$ST" 2>/dev/null
   echo "kit-upgrade: an earlier run was killed before it wrote its checklist; starting that upgrade over."
 fi
-if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 ! -name "$STAGED_ARRIVED" 2>/dev/null | sed -n '1p')" ]; then
+if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed -n '1p')" ]; then
   prog_v="$(read_version "$ST/KIT-VERSION")"
   [ -n "$prog_v" ] || prog_v="$(sed -n 's/^target:[[:space:]]*//p' "$CL" 2>/dev/null | sed -n '1p')"
   if [ "$prog_v" != "$NEW_V" ]; then
@@ -764,17 +764,30 @@ JOINED="$(awk -F'  ' '
   END { for (p in old) if (!(p in newseen)) printf "%s\t-\t%s\n", p, old[p] }
 ' "$( [ -f "$OLD_MAN" ] && printf '%s' "$OLD_MAN" || printf '/dev/null' )" "$NEW_MAN")"
 
+# ── THE STAMPS AN OLDER kit-init.sh WROTE ─────────────────────────────────────
+# kit-init.sh no longer writes into kit files. A project it stamped before still holds stamped role documents, card
+# templates and scripts/config.sh (and, with --roles, role-set scripts), each a hand merge at every upgrade. This pass
+# puts the kit's copy back where lib/unstamp.sh can SHOW the file differs from the project's own old manifest row by nothing but
+# the stamps; any other file is untouched and, if the kit changed it, a merge item that says why. It reads the project's
+# own scripts/config.sh receipt for what was stamped. A copy of the kit without the library does none of this.
+UNS_ROLES_MARK="# Written by scripts/kit-upgrade.sh: the role set this project's scripts were stamped with"
+UNS_STATE=""; UNS_STAMPED=(); UNS_PROVEN_ROLE=(); UNS_REFUSED_N=""; UNS_ROLES_WANTED=""; UNS_RECEIPT_BAD=""
+if [ -n "$SHA" ] && [ -f "$OLD_MAN" ] && [ -f "$SCRIPT_DIR/lib/unstamp.sh" ]; then
+  # shellcheck source=lib/unstamp.sh
+  . "$SCRIPT_DIR/lib/unstamp.sh"
+  UNS_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-unstamp.XXXXXX" 2>/dev/null)" || UNS_DIR=""
+  if [ -n "$UNS_DIR" ]; then
+    scratch_on_exit
+    kit_us_init "$TGT" "$SRC" || { UNS_STATE="$KUS_STATE"; [ "$UNS_STATE" != bad-receipt ] || UNS_RECEIPT_BAD=1; }
+  fi
+fi
+# unstamp_pop <path> — status 0 when <path> is one of the files a stamp touched (roles, templates, config.sh), for the reason
+# a merge item gives when the stamp could not be read back.
+unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/config.sh) return 0 ;; esac; return 1; }
 WRITE=(); ADDED=(); REPLACED=(); MERGE=(); MERGE_WHY=(); REMOVED=(); REMOVED_CHANGED=(); BLOCKED=()
 n_current=0; n_kept=0
 NL='
 '; TAB="$(printf '\t')"
-PRIOR=""   # the rows a run killed before its checklist wrote down (STAGED_ARRIVED), each ended by a newline
-if [ -f "$ST/$STAGED_ARRIVED" ]; then
-  # A record written for another target, or by a run that stamped none, is not this run's.
-  case "$(sed -n '1p' "$ST/$STAGED_ARRIVED" 2>/dev/null)" in
-    "V$TAB$NEW_V") PRIOR="$(cat "$ST/$STAGED_ARRIVED" 2>/dev/null)$NL" ;;
-  esac
-fi
 while IFS="$(printf '\t')" read -r p nh oh; do
   [ -n "$p" ] || continue
   case "$p" in /*|../*|*/../*|*/..) kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's manifest names an unsafe path: $p" "Next: unzip the release again from the original zip and run its copy; if the fresh copy refuses the same way, stop and hand off." ;; esac
@@ -793,16 +806,46 @@ while IFS="$(printf '\t')" read -r p nh oh; do
   src="$SRC/$p"
   [ -f "$src" ] || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's manifest names $p, which the kit does not hold." "Next: unzip the release again from the original zip and run its copy; if the fresh copy refuses the same way, stop and hand off."
   known_old=""; [ -n "$oh" ] && [ "$oh" != "?" ] && known_old=1
+  # process/ROLES as an earlier run of this pass left it (the project's role set moved into it): current.
+  # Only when what stands before that mark IS the new kit's copy: a kit that changed the file since is not hidden behind the mark.
+  if [ "$p" = process/ROLES ] && [ -f "$dst" ] && grep -qF "$UNS_ROLES_MARK" "$dst" 2>/dev/null \
+     && [ "$(awk -v m="$UNS_ROLES_MARK" 'index($0, m) == 1 { exit } { print }' "$dst" 2>/dev/null)" = "$(cat "$src" 2>/dev/null)" ]; then
+    n_current=$((n_current + 1))
+    continue
+  fi
+  proven=""
+  if [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] && [ -n "$known_old" ] && [ -f "$dst" ] && [ ! -L "$dst" ] && kit_us_member "$p"; then
+    if [ "$p" = scripts/config.sh ] && grep -qF 'lib/config-lib.sh' "$dst" 2>/dev/null && kit_us_is_new_stub "$dst" "$nh" "$UNS_DIR/stubcheck"; then
+      n_kept=$((n_kept + 1)); continue          # already the NEW kit's values stub with the project's values: an earlier run of this pass converted it
+    fi
+    if [ "$(sha_of "$dst")" != "$oh" ]; then
+      if kit_us_prove "$p" "$oh" "$UNS_DIR/proof"; then
+        proven=1
+        if [ "$p" = scripts/config.sh ]; then   # its values have no home in the kit's copy: build the stub from the project's own lines
+          mkdir -p "$UNS_DIR/conv/scripts" && kit_us_convert_config "$UNS_DIR/conv/scripts/config.sh" \
+            && { WRITE+=("$p"); UNS_STAMPED+=("$p"); continue; }
+          proven=""; rm -f "$UNS_DIR/conv/scripts/config.sh"
+        fi
+      fi
+      if [ -z "$proven" ]; then
+        UNS_REFUSED_N="$UNS_REFUSED_N$p$TAB$(diff "$UNS_DIR/proof" "$src" 2>/dev/null | grep -c '^[<>]')$NL"
+      fi
+    fi
+  fi
   if [ -n "$known_old" ] && [ "$oh" = "$nh" ]; then
+    if [ -n "$proven" ]; then
+      case "$p" in
+        scripts/*) UNS_PROVEN_ROLE+=("$p"); continue ;;   # a role-set script: the post-pass below decides (it needs process/ROLES)
+        *) UNS_STAMPED+=("$p"); WRITE+=("$p"); continue ;; # the kit did not change it: put back its shipped bytes
+      esac
+    fi
     n_kept=$((n_kept + 1)); continue            # the kit did not change it: whatever is here stays
   fi
+  if [ -n "$proven" ]; then
+    case "$p" in scripts/*) UNS_PROVEN_ROLE+=("$p"); continue ;; esac
+  fi
   if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
-    # Current because a run killed part-way through its writes had already placed it: it still arrived.
-    case "$NL$PRIOR" in
-      *"$NL""A$TAB$p$NL"*) ADDED+=("$p") ;;
-      *"$NL""R$TAB$p$NL"*) REPLACED+=("$p") ;;
-      *) n_current=$((n_current + 1)) ;;
-    esac
+    n_current=$((n_current + 1))
     continue
   fi
   # The scaffolding guard (header).
@@ -830,15 +873,65 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     else MERGE_WHY+=("absent here, and with no manifest there is no telling whether it is new or was removed"); fi
     continue
   fi
+  if [ -n "$proven" ]; then
+    UNS_STAMPED+=("$p"); REPLACED+=("$p"); WRITE+=("$p"); continue
+  fi
   if [ -n "$SHA" ] && [ -n "$known_old" ] && [ "$(sha_of "$dst")" = "$oh" ]; then
     REPLACED+=("$p"); WRITE+=("$p"); continue
   fi
   MERGE+=("$p")
-  if [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit")
+  if [ -n "$SHA" ] && [ -n "$known_old" ] && case "$NL$UNS_REFUSED_N" in *"$NL$p$TAB"*) true ;; *) false ;; esac; then
+    MERGE_WHY+=("the old shipped copy cannot be rebuilt from this project's file, so the kit cannot tell this project's own edits from kit-init's stamps ($(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" -v p="$p" '$1 == p { print $2; exit }') lines differ from the new copy), and the kit changed it too; the new copy carries no stamp to redo")
+  elif [ -n "$UNS_RECEIPT_BAD" ] && [ -n "$known_old" ] && unstamp_pop "$p"; then
+    MERGE_WHY+=("kit-init's stamp could not be read back from scripts/config.sh, so this file could not be shown to hold only stamps; the new copy carries no stamp to redo")
+  elif [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit")
   else MERGE_WHY+=("the kit changed it and it differs here; nothing tells whether this project changed it"); fi
 done <<JOINED_EOF
 $JOINED
 JOINED_EOF
+
+# ── THE ROLE SET AN OLDER kit-init.sh --roles STAMPED INTO SCRIPTS ───────────────────────────────────────────────
+# The project's set moves to process/ROLES (a `-Role` line for each kit role it dropped, a plain line for each it added) and the
+# scripts go back to the kit's bytes. That is only safe when the library that reads those lines is the new one and process/ROLES
+# can take them: otherwise the scripts stay stamped and each is a merge item that says so, and nothing is half-moved.
+if [ "${#UNS_PROVEN_ROLE[@]}" -gt 0 ]; then
+  roles_ok=1; in_write=""
+  for q in ${MERGE[@]+"${MERGE[@]}"}; do case "$q" in process/ROLES|scripts/lib/role-set.sh) roles_ok="" ;; esac; done
+  for q in ${WRITE[@]+"${WRITE[@]}"}; do [ "$q" = scripts/lib/role-set.sh ] && in_write=1; done
+  [ -n "$in_write" ] || { [ -f "$TGT/scripts/lib/role-set.sh" ] && cmp -s "$SRC/scripts/lib/role-set.sh" "$TGT/scripts/lib/role-set.sh"; } || roles_ok=""
+  if [ -n "$roles_ok" ]; then
+    in_write=""; for q in ${WRITE[@]+"${WRITE[@]}"}; do [ "$q" = process/ROLES ] && in_write=1; done
+    if [ -n "$in_write" ] || [ ! -f "$TGT/process/ROLES" ]; then roles_base="$SRC/process/ROLES"; else roles_base="$TGT/process/ROLES"; fi
+    role_lines="$(kit_us_role_lines "$roles_base")"
+    if [ -n "$role_lines" ]; then
+      mkdir -p "$UNS_DIR/conv/process" || roles_ok=""
+      if [ -n "$roles_ok" ]; then
+        { cat "$roles_base"; [ -z "$(tail -c1 "$roles_base" 2>/dev/null)" ] || printf '\n'
+          printf "%s, as the difference from the kit's.\n%s\n" "$UNS_ROLES_MARK" "$role_lines"; } > "$UNS_DIR/conv/process/ROLES" || roles_ok=""
+        [ -z "$in_write" ] && WRITE+=(process/ROLES)
+      fi
+    fi
+  fi
+  roles_say=""
+  if [ -z "$roles_ok" ]; then
+    roles_say="$(kit_us_role_lines "$TGT/process/ROLES" | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 } END { if (n) printf "" }')"
+    [ -z "$roles_say" ] || roles_say="the line(s) ${roles_say}"
+  fi
+  for q in "${UNS_PROVEN_ROLE[@]}"; do
+    if [ -n "$roles_ok" ]; then UNS_STAMPED+=("$q"); WRITE+=("$q")
+    else
+      MERGE+=("$q"); MERGE_WHY+=("this project's role set is stamped into it, and so did the kit change it; the set moves to process/ROLES only once the new scripts/lib/role-set.sh and that file are in place, which this run could not do because one of them is a merge item above: take those two first, add ${roles_say:-the lines for the role set} to process/ROLES, then take this file's new copy as it is")
+    fi
+  done
+fi
+# The kit's libraries go first: the values stub names scripts/lib/config-lib.sh, and a `-Role` line is read by scripts/lib/role-set.sh,
+# so a run killed anywhere leaves a tree whose every file can still read what it was given.
+W2=(); for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in scripts/lib/*) W2+=("$q") ;; esac; done
+for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in scripts/lib/*|scripts/githooks/commit-msg) ;; *) W2+=("$q") ;; esac; done
+# The hook goes LAST: its ROLE_PREFIXES line is where a rerun reads which set this project was stamped with, so it is the one thing
+# that must still say so until every script carrying the same set has been put back.
+for q in ${WRITE[@]+"${WRITE[@]}"}; do [ "$q" = scripts/githooks/commit-msg ] && W2+=("$q"); done
+WRITE=(${W2[@]+"${W2[@]}"})
 
 # ── THE ACTION REQUIRED ITEMS ─────────────────────────────────────────────────
 # select_core_items (above) says which entries; this writes each as a checklist line.
@@ -934,7 +1027,7 @@ fi
 # ── NOTHING UNCOMMITTED WHERE IT WRITES ───────────────────────────────────────
 # process/MODULES is left out: only scripts/module.sh and this script write it, and a copy a killed run left
 # changed is finished by running this again.
-dirty="$(cd "$TGT" && git status --porcelain --untracked-files=all -- ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"} "$UPGRADE_CHECKLIST" "$STAGE_DIR" ":(exclude)$STAGE_DIR/$STAGED_ARRIVED" 2>/dev/null)"
+dirty="$(cd "$TGT" && git status --porcelain --untracked-files=all -- ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"} "$UPGRADE_CHECKLIST" "$STAGE_DIR" 2>/dev/null)"
 if [ -n "$dirty" ]; then
   # A file whose only changes are blocks of enabled modules that a killed run of this upgrade wrote is that run's work.
   if [ -n "$MOD_LIVE" ]; then
@@ -961,7 +1054,7 @@ merge_keep() {
   case "$1" in
     scripts/config.sh) printf '%s' "; this file holds the project's own stamped values, so merge the new copy into it and keep ISSUE_PREFIX, PROJECT_NAME and POST_MERGE_PREP, and CODE_GLOBS and TEST_GLOBS (with their # DECLARED EMPTY comments), and kit-init's stamp receipt line" ;;
     scripts/verify.sh) printf '%s' "; this file holds the project's own gates, so merge the new copy into it and keep the project's GATES table" ;;
-    scripts/githooks/commit-msg) printf '%s' "; this file holds the project's own stamped values, so merge the new copy into it, keep your ROLE_PREFIXES line, and take the role-set block" ;;
+    scripts/githooks/commit-msg) printf '%s' "; an older kit-init wrote this project's role set into its ROLE_PREFIXES line, and the kit now reads the project's set from process/ROLES, so take the new copy as it is and put the set there (a -Role line removes a role the kit has, a plain line adds one)" ;;
   esac
 }
 disarm_path() {
@@ -974,6 +1067,9 @@ staged_rel() {
 # directory of the module's own, so the two never share a name.
 staged_mod_rel() {
   printf '%s/modules/%s/%s%s.kit-new' "$STAGE_DIR" "$1" "$(disarm_path "$2")" "$([ "$3" = - ] || printf '.%s-block' "$3")"
+}
+write_src() {  # <path> — where its new bytes come from: the converted copy this run built (config.sh, process/ROLES), else the new kit's
+  if [ -n "$UNS_DIR" ] && [ -f "$UNS_DIR/conv/$1" ]; then printf '%s' "$UNS_DIR/conv/$1"; else printf '%s' "$SRC/$1"; fi
 }
 put() {  # <src> <dst> — copy, carrying the executable bit; never through a symbolic link at <dst>
   [ ! -L "$2" ] || return 1
@@ -1035,17 +1131,7 @@ MODNAMES_EOF
 fi
 # The staging directory is the run's own: a link in it takes a staged copy, or a copy --finish reads, to wherever it points.
 [ -z "$(staging_link)" ] || refuse_staging_link
-# What arrives is written down BEFORE the first file is: a file this loop has placed reads as current on a re-run, and
-# the "stamp what arrived" item must still count it. The rows replace a killed run's by a rename.
-if [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -gt 0 ]; then
-  mkdir -p "$ST" || fail_write "$STAGE_DIR/"
-  {
-    printf 'V\t%s\n' "$NEW_V"
-    for p in ${ADDED[@]+"${ADDED[@]}"}; do printf 'A\t%s\n' "$p"; done
-    for p in ${REPLACED[@]+"${REPLACED[@]}"}; do printf 'R\t%s\n' "$p"; done
-  } > "$ST/$STAGED_ARRIVED.new" && mv "$ST/$STAGED_ARRIVED.new" "$ST/$STAGED_ARRIVED" || fail_write "$STAGE_DIR/$STAGED_ARRIVED"
-fi
-for p in ${WRITE[@]+"${WRITE[@]}"}; do put "$SRC/$p" "$TGT/$p" || fail_write "$p"; N_WROTE=$((N_WROTE + 1)); done
+for p in ${WRITE[@]+"${WRITE[@]}"}; do put "$(write_src "$p")" "$TGT/$p" || fail_write "$p"; N_WROTE=$((N_WROTE + 1)); done
 # The enabled modules' files, and their record.
 while IFS= read -r mn; do
   [ -n "$mn" ] || continue
@@ -1144,13 +1230,14 @@ MODNAMES_EOF
     done
   fi
 
-  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#ADDED[@]} + ${#REPLACED[@]} + ${#BLOCKED[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
+  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
     echo; echo "## Files"; echo
     i=0
     while [ "$i" -lt "${#MERGE[@]}" ]; do
       echo "- [ ] merge ${MERGE[$i]} — ${MERGE_WHY[$i]}$(merge_keep "${MERGE[$i]}"); the new copy is $(staged_rel "${MERGE[$i]}")"
       i=$((i + 1))
     done
+    [ -z "$UNS_REFUSED_N" ] || [ "${#MERGE[@]}" -eq 0 ] || echo "- [ ] for each merge item above whose old shipped copy could not be rebuilt: diff this project's file against its new copy, keep only your own lines in the new copy (leave <PREFIX> and <trunk> as written), save it as the project's file, and tick the item; --finish checks only that no role document or template still reads <your prefix>-NNN, not the trunk"
     for l in ${MOD_STAGED[@]+"${MOD_STAGED[@]}"}; do
       IFS='|' read -r mn t s w mst <<< "$l"
       echo "- [ ] merge $t$([ "$s" = - ] || echo " (block, slot $s)") — module $mn: $w; the module's new copy is $mst"
@@ -1183,9 +1270,6 @@ MODNAMES_EOF
         echo "- [ ] kept, not replaced: $p — the new kit ships this as day-one scaffolding, and this project is past day one; your own copy is kept"
       fi
     done
-    if [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -gt 0 ]; then
-      echo "- [ ] stamp what arrived: the ${#ADDED[@]} added and ${#REPLACED[@]} replaced file(s) are unstamped — run the checks in process/KIT-RELEASE-NOTES.md § How to upgrade (\"A line the kit ADDS arrives unstamped\")"
-    fi
   fi
 } > "$CL.new" && mv "$CL.new" "$CL" || fail_write "$UPGRADE_CHECKLIST"
 # The checklist is on disk: the merge items are written down, so the modules' rows and versions may move.
@@ -1193,6 +1277,8 @@ finish_module_records quiet
 
 echo "kit-upgrade: $TGT, kit $CUR_V → $NEW_V (staged; process/KIT-VERSION is unchanged)."
 echo "  replaced ${#REPLACED[@]}, added ${#ADDED[@]}, already current $n_current, unchanged upstream (kept as you have them) $n_kept"
+[ "${#UNS_STAMPED[@]}" -eq 0 ] || echo "  stamped by an older kit-init.sh and put back to the kit's copy, with the project's values kept in scripts/config.sh and process/ROLES: ${#UNS_STAMPED[@]}"
+[ -z "$UNS_REFUSED_N" ] || echo "  stamped files that could not be shown to hold only stamps, left as they are: $(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF { n++ } END { print n+0 }') (each is a merge item when the kit changed it)"
 echo "  to merge ${#MERGE[@]} (new copies in $STAGE_DIR/files/), removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
 [ "${#BLOCKED[@]}" -eq 0 ] || echo "  kept, not replaced (this project is past the kit's day-one scaffolding there) ${#BLOCKED[@]}"
 [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): written $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"

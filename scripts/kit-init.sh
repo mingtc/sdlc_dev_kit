@@ -7,11 +7,11 @@
 # WHAT IT DOES (in this order — nothing is written until every check passes)
 #   1. PREFLIGHT   — every precondition, all reported at once, then refuse.
 #   2. STAMP       — the prefix / trunk / project name / role set / gate command,
-#                    through the EXISTING seams only (scripts/config.sh,
-#                    .claude/templates/, .claude/roles/, PROJECT.md, githooks/commit-msg +
-#                    move-issue.sh + check-board.sh, scripts/verify.sh). It
-#                    creates NO parallel config file, and it COUNTS what it left
-#                    behind (see "The census" in --help).
+#                    into the files that are THE PROJECT'S: the values in scripts/config.sh,
+#                    the blanks of PROJECT.md, the gate in scripts/verify.sh and the role
+#                    set in process/ROLES. It writes NO kit file: the role documents, the
+#                    card templates and the scripts stay byte-identical to the zip, so an
+#                    upgrade replaces them, and it COUNTS that (see "The census" in --help).
 #   3. BOARD       — the status folders with their .gitkeep files, the
 #                    progress.md skeleton, the ARCHIVE.md stub, the .gitignore
 #                    entries the kanban worktree needs.
@@ -64,39 +64,10 @@ STAMP_MARK='# Stamped by scripts/kit-init.sh'
 SCRATCH_NUM='000'
 SCRATCH_SLUG='kit-init-self-check'
 
-# The angle-bracket placeholder the travelling docs and templates use for the
-# issue prefix (house style: placeholders are <angle-bracketed>). It is stamped
-# alongside the config default derived below, because the two forms coexist: the
-# shipped templates say `<PREFIX>-NNN`, while config.sh's own default is a real
-# token so its derivation regex can read it.
+# The angle-bracket placeholder PROJECT.md uses for the issue prefix (house style: placeholders are
+# <angle-bracketed>). PROJECT.md is a fill the project owns; the role documents and the card templates
+# carry the same notation and are never rewritten.
 PREFIX_PLACEHOLDER='<PREFIX>'
-# THE MARKER KEYS, and the file name the role docs cite (KIT-FEEDBACK), are the kit's own words, not
-# the issue prefix; they only LOOK like the shipped placeholder prefix `KIT`. The prefix substitutions
-# below match `<OLD_PREFIX>-`, so each is hidden behind its own sentinel first, or every stamped file
-# would read `XYZ-CLASS:` / `XYZ-DISPOSITION:` / `XYZ-FEEDBACK.md`. ONE LIST: a later key or shipped
-# name joins this line and nowhere else; the hiding, the census exclusion and the self-check all
-# read it. Space-separated (bash 3.2 has no nameref). KIT-CLASS: stays first: the harness reads it.
-MARKER_KEYS='KIT-CLASS: KIT-DISPOSITION: KIT-MODULES: KIT-FEEDBACK'
-# marker_sentinel <key> → that key's own sentinel, derived from the key so no second list of
-# sentinels can drift out of step with MARKER_KEYS.
-marker_sentinel() { printf '@@KITMARKER-%s@@' "$(printf '%s' "$1" | tr -cd 'A-Za-z0-9')"; }
-# MARKER_EXCL_RE — every marker key, alternated, for census's per-line exclusion (3rd argument).
-MARKER_EXCL_RE="$(printf '%s' "$MARKER_KEYS" | sed -E 's/ +/|/g')"
-# marker_hide <file> / marker_restore <file> — hide every marker key behind its own sentinel (or
-# restore it), one `sed -i` per call, each key its own expression inside it so a file carrying
-# more than one key keeps both. The caller runs hide, then its prefix rewrite, then restore, as
-# three sequential calls on the same file — sequential, not one sed invocation, but still nothing
-# else touches the file in between, which is the atomicity the marker protection needs.
-marker_hide() {
-  local f="$1" key args=()
-  for key in $MARKER_KEYS; do args+=(-e "s|${key}|$(marker_sentinel "$key")|g"); done
-  sed -i.bak -E "${args[@]}" "$f"; rm -f "$f.bak"
-}
-marker_restore() {
-  local f="$1" key args=()
-  for key in $MARKER_KEYS; do args+=(-e "s|$(marker_sentinel "$key")|${key}|g"); done
-  sed -i.bak -E "${args[@]}" "$f"; rm -f "$f.bak"
-}
 
 # THE HAT THIS SCRIPT'S OWN COMMITS CARRY — the PRE-ROLE HAT, process/contracts/role-gate.md
 # § 2a's default; KIT_INIT_ROLE overrides it. Never derived by position: seat identity is not a
@@ -210,13 +181,11 @@ The census (a measurement, not a promise):
   process/contracts/config-seam.md says a search of the travelling files for another
   project's values (here, the shipped placeholders) must return NOTHING — "a count, run by
   the adopter, not a promise made by the kit". This script runs that count itself, over
-  .claude/roles/ and .claude/templates/, for all three shipped tokens — prefix,
-  trunk and project name, every one DERIVED from a seam rather than typed in
-  here — prints it, and the self-check FAILS when it is non-zero. What the census
-  deliberately does NOT count: an identifier of the shape <PREFIX>-<digits>,
-  which is a PROVENANCE citation ("this rule is the lesson of issue 374"). Rewriting
-  those would manufacture a reference to an issue your project never had; they
-  are reported separately, as known residue you may delete by hand.
+  .claude/roles/ and .claude/templates/: each file must still hash to its row in
+  process/KIT-MANIFEST, because this script writes no kit file. It prints the count,
+  and the self-check FAILS when a file differs. The prefix, trunk and project name
+  are not written into those files: they say <PREFIX>-NNN and <trunk>, and the
+  prefix is ISSUE_PREFIX in scripts/config.sh.
 
 Idempotency:
   A second run REFUSES. It names what is already stamped and writes nothing —
@@ -902,50 +871,10 @@ rm -f "$CONFIG.bak"
 printf '\n%s on %s — prefix %s, trunk %s (kit-init.sh --help explains the re-run refusal).\n' \
   "$STAMP_MARK" "$(date +%Y-%m-%d)" "$PREFIX" "$TRUNK" >> "$CONFIG"
 
-# --- the templates ---------------------------------------------------------
-# Their BODY prose spells the prefix out in examples. TWO forms are stamped: the
-# angle-bracket placeholder (<PREFIX>-NNN) and the config default's own token. A
-# substitution that matched neither would leave every minted card with a placeholder id.
-TPL_HITS=0
-if [ -d "$ROOT/.claude/templates" ]; then
-  for t in "$ROOT"/.claude/templates/*.md; do
-    [ -e "$t" ] || continue
-    hit=0
-    if grep -qF "${PREFIX_PLACEHOLDER}" "$t"; then
-      sed -i.bak -e "s|${PREFIX_PLACEHOLDER}|${PREFIX}|g" "$t"; rm -f "$t.bak"; hit=1
-    fi
-    if [ "$PREFIX" != "$OLD_PREFIX" ] && grep -q "${OLD_PREFIX}-" "$t"; then
-      # Hide every marker key, rewrite the prefix, put the keys back — nothing else touches
-      # the file between the three, so a file carrying more than one marker key keeps both.
-      marker_hide "$t"
-      sed -i.bak -e "s|${OLD_PREFIX}-|${PREFIX}-|g" "$t"; rm -f "$t.bak"
-      marker_restore "$t"
-      hit=1
-    fi
-    [ "$hit" -eq 1 ] && TPL_HITS=$((TPL_HITS+1))
-  done
-fi
-say "  .claude/templates/: prefix (${PREFIX_PLACEHOLDER} and ${OLD_PREFIX}-) → ${PREFIX}- in ${TPL_HITS} template(s)"
-
 # repl_esc <value> <delimiter> — <value>, literal in the replacement half of s<d>…<d>…<d>.
 # A legal branch name may carry '&', '|' or '@', so the trunk is escaped, never refused.
 repl_esc() { printf '%s' "$1" | sed -e "s/[\\\\&$2]/\\\\&/g"; }
 TRUNK_R_PIPE="$(repl_esc "$TRUNK" '|')"
-TRUNK_R_AT="$(repl_esc "$TRUNK" '@')"
-
-# The templates carry the explicit placeholder `<trunk>`, stamped here on its own: the
-# role-doc substitution below runs only when .claude/roles/ exists.
-TRUNK_TPL_HITS=0
-if [ -d "$ROOT/.claude/templates" ]; then
-  for t in "$ROOT"/.claude/templates/*.md; do
-    [ -e "$t" ] || continue
-    if grep -q '<trunk>' "$t"; then
-      sed -i.bak -e "s|<trunk>|${TRUNK_R_PIPE}|g" "$t"; rm -f "$t.bak"
-      TRUNK_TPL_HITS=$((TRUNK_TPL_HITS+1))
-    fi
-  done
-fi
-say "  .claude/templates/: <trunk> → ${TRUNK} in ${TRUNK_TPL_HITS} template(s)"
 
 # --- PROJECT.md: the three blanks this run already holds -------------------
 # Left blank, the adopter types them again and the two copies can diverge. Every other blank
@@ -959,107 +888,37 @@ if [ -f "$PM" ]; then
   say "  PROJECT.md: <project name>, ${PREFIX_PLACEHOLDER}, <trunk> → ${NEW_NAME}, ${PREFIX}, ${TRUNK} (${PM_HITS} blank(s))"
 fi
 
-# --- the ROLE DOCS ---------------------------------------------------------
-# Substituted here, then COUNTED (the census below). The tokens:
-#   • the prefix — the angle-bracket placeholder, plus the config default's token
-#     ONLY in its PLACEHOLDER shape (<TOKEN> followed by a non-digit: -NNN, -XXX).
-#     <TOKEN>-<digits> is a PROVENANCE citation and is deliberately left alone:
-#     rewriting it would invent a citation to an issue the adopter never had.
-#     (The templates above keep their blanket rewrite — a template carries examples.)
-#   • the trunk — whole word only, via a delimiter-guarded pattern run TWICE so
-#     two adjacent occurrences both land. Without the guard, `development`
-#     becomes `<trunk>ment`.
-#   • the project name — blanket; every occurrence is the shipped placeholder.
-# RECURSIVE on purpose: a parked role doc is one the adopter will one day wake.
-md_files() { [ -d "$1" ] && find "$1" -type f -name '*.md' | sort || true; }
-census_count() {  # <dir> <ere> [exclude-line-ere] → occurrences across the dir's .md files
-  # THE THIRD ARGUMENT mirrors the substitution's marker exemption: every key in $MARKER_KEYS
-  # matches the residue pattern `KIT-[^0-9]`, so the two must move together. The exclusion is
-  # per LINE, so a placeholder sharing a line with a marker would go uncounted.
-  local dir="$1" re="$2" excl="${3:-}" n=0 f
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    if [ -n "$excl" ]; then
-      n=$(( n + $(grep -vE "$excl" "$f" 2>/dev/null | grep -oE "$re" 2>/dev/null | wc -l | tr -d ' ') ))
-    else
-      n=$(( n + $(grep -oE "$re" "$f" 2>/dev/null | wc -l | tr -d ' ') ))
-    fi
-  done < <(md_files "$dir")
-  echo "$n"
-}
-PLACEHOLDER_RE="(${PREFIX_PLACEHOLDER}|${OLD_PREFIX}-[^0-9])"
-# `(^|…)` IS AN ERE EXTENSION: on a `grep` stricter than the system one it matches nothing
-# and the CENSUS under-reports. `sed -E` handles it, so the tree is rewritten right and only
-# the printed count would be wrong. The floor stays git + a POSIX shell rather than naming a
-# grep. When this file is open for another reason, replace it with a portable equivalent
-# proven against a strict and a lenient matcher.
-# ere_lit <value> — <value> as an ERE matching only itself, inside s|…| or s@…@. The old trunk
-# and name are whatever the seams' defaults say, so they are matched literally.
-ere_lit() { printf '%s' "$1" | sed -e 's/[]$.*(){}+?|[@]/[&]/g' -e 's/[\\^]/\\&/g'; }
-TRUNK_LIT="$(ere_lit "$OLD_TRUNK")"
-TRUNK_RE="(^|[^A-Za-z])${TRUNK_LIT}([^A-Za-z]|\$)"
-NAME_RE="$(ere_lit "$OLD_NAME")"
-
-ROLES_DIR="$ROOT/.claude/roles"
-if [ -d "$ROLES_DIR" ]; then
-  RD_BEFORE_P="$(census_count "$ROLES_DIR" "$PLACEHOLDER_RE" "$MARKER_EXCL_RE")"
-  RD_BEFORE_T="$(census_count "$ROLES_DIR" "$TRUNK_RE")"
-  RD_BEFORE_N="$(census_count "$ROLES_DIR" "$NAME_RE")"
-  for d in "$ROLES_DIR" "$ROOT/.claude/templates"; do
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      sed -i.bak -e "s|${PREFIX_PLACEHOLDER}|${PREFIX}|g" "$f"; rm -f "$f.bak"
-      if [ "$PREFIX" != "$OLD_PREFIX" ]; then
-        marker_hide "$f"
-        sed -i.bak -E -e "s|${OLD_PREFIX}-([^0-9])|${PREFIX}-\1|g" "$f"; rm -f "$f.bak"
-        marker_restore "$f"
-      fi
-      if [ "$TRUNK" != "$OLD_TRUNK" ]; then
-        sed -i.bak -E "s@(^|[^A-Za-z])${TRUNK_LIT}([^A-Za-z]|\$)@\1${TRUNK_R_AT}\2@g" "$f"
-        sed -i.bak -E "s@(^|[^A-Za-z])${TRUNK_LIT}([^A-Za-z]|\$)@\1${TRUNK_R_AT}\2@g" "$f"
-      fi
-      [ "$NEW_NAME" = "$OLD_NAME" ] || sed -i.bak -E -e "s|${NAME_RE}|${NEW_NAME}|g" "$f"
-      rm -f "$f.bak"
-    done < <(md_files "$d")
-  done
-  say "  .claude/roles/: prefix placeholders ${RD_BEFORE_P} → $(census_count "$ROLES_DIR" "$PLACEHOLDER_RE" "$MARKER_EXCL_RE"), trunk '${OLD_TRUNK}' ${RD_BEFORE_T} → $(census_count "$ROLES_DIR" "$TRUNK_RE"), name '${OLD_NAME}' ${RD_BEFORE_N} → $(census_count "$ROLES_DIR" "$NAME_RE")"
-else
-  say "  .claude/roles/: absent — nothing to substitute (copy the role docs if you want them stamped)"
-fi
-
-# --- the role set: every ENFORCING script seam at once ---------------------
+# --- the role set: the project's own file, process/ROLES -------------------
 # THE CANONICAL READ — byte-identical to scripts/lib/role-set.sh's _kit_role_base (this script
 # does not source lib/role-set.sh; the self-test holds the sites identical). FALLBACK POLICY
-# HERE: fatal — an initializer that cannot read the set it is about to rewrite must not guess.
+# HERE: fatal — an initializer that cannot read the set it is about to change must not guess.
 OLD_ROLES="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" "$COMMITMSG" | head -1)"
 [ -n "$OLD_ROLES" ] || { echo "Error: could not read ROLE_PREFIXES out of scripts/githooks/commit-msg." >&2; exit 1; }   # exit-class: internal
 if [ -n "$ROLES_NEW" ]; then
-  # NOTE the '@' delimiter: the role set is a '|'-separated ERE alternation, so
-  # the usual s|…|…| would be cut in half by its own data.
-  # EVERY SEAM THAT ENFORCES THE SET, DERIVED rather than listed: a seam left unstamped
-  # refuses the project's own roles.
-  # NON-RECURSIVE, AND THAT IS THE WHOLE SAFETY OF IT: a recursive sweep reaches the self-test
-  # under scripts/test/, which asserts what the kit SHIPS, and would rewrite its assertions to
-  # match what they measure. The glob excludes it by shape.
-  # Substring safety rests on the already-lived refusal (OLD_ROLES is the shipped alternation,
-  # not one short token); the glob bounds the blast radius. Keep it.
-  STAMPED_SEAMS="$( { grep -lF -- "$OLD_ROLES" "$ROOT"/scripts/*.sh "$ROOT"/scripts/githooks/* 2>/dev/null || true; } )"
-  # ASSERTED, NOT ASSUMED: an empty derivation means the tree moved under this run, and
-  # stamping nothing while reporting success is the failure to avoid.
-  [ -n "$STAMPED_SEAMS" ] || {
-    echo "Error: no shipped script carries the role set that was just read out of scripts/githooks/commit-msg — refusing to report a stamping that did not happen." >&2; exit 1; }   # exit-class: internal
-  STAMPED_REL=""
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    sed -i.bak -e "s@${OLD_ROLES}@${ROLES_NEW}@g" "$f"; rm -f "$f.bak"
-    STAMPED_REL="${STAMPED_REL}${STAMPED_REL:+ }${f#"$ROOT"/}"
-  done <<STAMP_EOF
-$STAMPED_SEAMS
-STAMP_EOF
-  # Nothing rewrites the hook's help text: it derives the list from ROLE_PREFIXES at print time.
+  # NO SCRIPT IS EDITED. The hook's line and the board scripts' fallbacks stay the kit's bytes, and the project's set is
+  # the difference from them, written where scripts/lib/role-set.sh already reads the project's roles: a role the kit has
+  # and the project does not want becomes `-Role`, a role the project adds becomes a plain line. Every enforcing script
+  # reads the set through that one library, so the hook, the --role checks and check-board.sh all see it.
+  ROLES_FILE="$ROOT/process/ROLES"
+  ROLES_LINES=""
+  # The additions come first: the library never lets a removal empty the set, so a removal that came while the set held
+  # only the member it removes would be skipped.
+  for r in $(printf '%s' "$ROLES_NEW" | tr '|' ' '); do
+    case "|$OLD_ROLES|" in *"|$r|"*) ;; *) ROLES_LINES="${ROLES_LINES}${r}"$'\n' ;; esac
+  done
+  for r in $(printf '%s' "$OLD_ROLES" | tr '|' ' '); do
+    case "|$ROLES_NEW|" in *"|$r|"*) ;; *) ROLES_LINES="${ROLES_LINES}-${r}"$'\n' ;; esac
+  done
+  if [ -n "$ROLES_LINES" ]; then
+    if [ ! -f "$ROLES_FILE" ]; then
+      mkdir -p "$ROOT/process"
+      printf '# KIT-CLASS: MIXED — the roles this project adds to or removes from its role set, one per line. See process/EXTRACTION.md.\n' > "$ROLES_FILE"
+    fi
+    [ -z "$(tail -c1 "$ROLES_FILE" 2>/dev/null)" ] || printf '\n' >> "$ROLES_FILE"
+    printf '# Written by scripts/kit-init.sh --roles: the difference between the role set you asked for and the kit'"'"'s.\n%s' "$ROLES_LINES" >> "$ROLES_FILE"
+  fi
   ROLES="$ROLES_NEW"
-  # The receipt names what was actually stamped.
-  say "  role set → '${ROLES}' in ${STAMPED_REL}"
+  say "  role set → '${ROLES}': process/ROLES now says$( [ -n "$ROLES_LINES" ] && printf ' %s' $ROLES_LINES || printf ' nothing new' ) — no script was edited"
 else
   ROLES="$OLD_ROLES"
   say "  role set left as copied: '${ROLES}' (change it with --roles)"
@@ -1517,58 +1376,29 @@ else
 fi
 [ "$SR_PRE_EXISTING" = true ] || { rm -f "$SR_FILE"; rmdir "$SR_DIR" 2>/dev/null || true; }
 
-# --- (6) THE CENSUS — asserted rather than promised --------------------------
-# process/contracts/config-seam.md: the shipped values in the travelling files are COUNTED,
-# by the adopter. A token whose new value EQUALS the shipped one is skipped: counting it
-# would fail the adopter for agreeing with the kit.
-CENSUS_TOTAL=0
-census_report() {  # <label> <ere> <changed?> [exclude-line-ere]
-  local label="$1" re="$2" changed="$3" excl="${4:-}" n=0 d
-  if [ "$changed" != "true" ]; then
-    sc_ok "census — ${label}: not counted (your value is the shipped one)"
-    return
-  fi
-  for d in "$ROOT/.claude/roles" "$ROOT/.claude/templates"; do
-    n=$(( n + $(census_count "$d" "$re" "$excl") ))
-  done
-  CENSUS_TOTAL=$(( CENSUS_TOTAL + n ))
-  if [ "$n" -eq 0 ]; then sc_ok "census — ${label}: 0 in .claude/roles + .claude/templates"
-  else sc_bad "census — ${label}: ${n} occurrence(s) survive in .claude/roles + .claude/templates"; fi
-}
-# NO COLON IN THIS LABEL: the harness asserts on `census — prefix placeholders[^:]*: 0 in`.
-# `$MARKER_EXCL_RE` lists every marker key's own word, with no trailing colon of its own.
-census_report "prefix placeholders (${PREFIX_PLACEHOLDER} / ${OLD_PREFIX}-, excluding the marker keys)" "$PLACEHOLDER_RE" "true" "$MARKER_EXCL_RE"
-census_report "trunk '${OLD_TRUNK}'"       "$TRUNK_RE" "$( [ "$TRUNK" != "$OLD_TRUNK" ] && echo true || echo false )"
-census_report "project name '${OLD_NAME}'" "$NAME_RE"  "$( [ "$NEW_NAME" != "$OLD_NAME" ] && echo true || echo false )"
-
-# THE MARKERS SURVIVED — one row PER KEY, so a stamped `<PREFIX>-DISPOSITION:` or `<PREFIX>-FEEDBACK`
-# is caught exactly as a stamped `<PREFIX>-CLASS:` is. The defaced spelling must be ABSENT for every key; the key
-# must be PRESENT only for KIT-CLASS: (contracts/initializer.md § 2: either alone passes on deleted
-# markers), because every role doc carries a class while a disposition marker may legitimately be
-# gone (its file removed on purpose).
-for mkey in $MARKER_KEYS; do
-  mk_ok=0; mk_bad=0
-  for d in "$ROOT/.claude/roles" "$ROOT/.claude/templates"; do
-    # `|| true` INSIDE the substitution is load-bearing: a no-match grep under pipefail would
-    # abort `set -e` on a healthy tree.
-    mk_ok=$((  mk_ok  + $( { grep -rl "$mkey" "$d" 2>/dev/null || true; } | wc -l | tr -d ' ') ))
-    mk_bad=$(( mk_bad + $( { grep -rl "${PREFIX}-${mkey#KIT-}" "$d" 2>/dev/null || true; } | wc -l | tr -d ' ') ))
-  done
-  if [ "$mk_bad" -gt 0 ]; then
-    sc_bad "protected names: ${mk_bad} file(s) now read '${PREFIX}-${mkey#KIT-}' — the stamper rewrote a convention's KEY or a shipped name, not a value"
-  elif [ "$mk_ok" -eq 0 ] && [ "$mkey" = KIT-CLASS: ]; then
-    sc_bad "protected names: NONE found carrying '${mkey}' in .claude/roles + .claude/templates — expected the shipped markers to be intact"
-  else
-    sc_ok "protected names intact — ${mk_ok} file(s) carry '${mkey}', 0 read '${PREFIX}-${mkey#KIT-}'"
-  fi
-done
-# Reported, never asserted: <TOKEN>-<digits> is a provenance citation, and
-# rewriting it would manufacture a reference the adopter's history never had.
-PROV=0
-for d in "$ROOT/.claude/roles" "$ROOT/.claude/templates"; do
-  PROV=$(( PROV + $(census_count "$d" "${OLD_PREFIX}-[0-9]") ))
-done
-say "  ℹ ${PROV} provenance citation(s) of the shape ${OLD_PREFIX}-<digits> remain, on purpose — delete them by hand if they distract."
+# --- (6) THE CENSUS — nothing was stamped, asserted rather than promised ---------------------
+# process/contracts/config-seam.md: a kit file is never rewritten for a project. The role documents and the
+# card templates are counted against the manifest the zip carries: each must still hash to its own row, so a
+# stamp that crept back (a prefix, a trunk, a name written into one of them) fails here, on day one, and not at
+# the first upgrade. No manifest (a clone of the kit) or no sha256 tool: said, not counted.
+CENSUS_SEEN=0; CENSUS_SAME=0; CENSUS_MAN="$ROOT/process/KIT-MANIFEST"; CENSUS_SHA=""
+if command -v shasum >/dev/null 2>&1; then CENSUS_SHA="shasum -a 256"
+elif command -v sha256sum >/dev/null 2>&1; then CENSUS_SHA="sha256sum"; fi
+if [ -f "$CENSUS_MAN" ] && [ -n "$CENSUS_SHA" ]; then
+  while IFS='  ' read -r c_hash c_path c_rest; do
+    case "$c_path" in
+      .claude/roles/*.md|.claude/templates/*.md) ;;
+      *) continue ;;
+    esac
+    [ -f "$ROOT/$c_path" ] || continue
+    CENSUS_SEEN=$((CENSUS_SEEN + 1))
+    if [ "$($CENSUS_SHA "$ROOT/$c_path" | awk '{print $1}')" = "$c_hash" ]; then CENSUS_SAME=$((CENSUS_SAME + 1))
+    else sc_bad "census — $c_path was changed on day one: it no longer hashes to its process/KIT-MANIFEST row, so every upgrade of it would be a hand merge"; fi
+  done < <(grep -v '^#' "$CENSUS_MAN" 2>/dev/null || true)
+  [ "$CENSUS_SEEN" -eq "$CENSUS_SAME" ] && sc_ok "census — nothing stamped: ${CENSUS_SAME} of ${CENSUS_SEEN} file(s) in .claude/roles + .claude/templates hash to their manifest row"
+else
+  sc_ok "census — nothing stamped: not counted (this tree has no process/KIT-MANIFEST or no sha256 tool, so there is no row to compare)"
+fi
 
 # --- (7) leave the board pristine -------------------------------------------
 LEFTOVER="$(find "$ROOT/progress" -type f -name "${SCRATCH_ID}-*.md" 2>/dev/null | head -1)"
