@@ -1432,7 +1432,7 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   [ -z "$cmd" ] || bash -c "$cmd" >/dev/null 2>&1
   _ku_run f4-fin2 --finish --into "$KU_T"
   [ "$(_ku_recs "$KU_T/.progress-records" upgrade-verify-failed)" -eq 1 ] || cf "f4: after the printed restore, --finish did not reach the Verify: step: $(_ku_out f4-fin2)"
-  _ku_judge_stage f6; st6="$(grep '^- \[' "$KU_CL")"; [ -n "$st6" ] || cf "f6: the first run wrote no checklist, so the restart below measures nothing"
+  _ku_judge_stage f6; st6="$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')"; [ -n "$st6" ] || cf "f6: the first run wrote no checklist, so the restart below measures nothing"
   rm -f "$KU_T/.kit-upgrade/action-items"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "edit" >/dev/null 2>&1
   _ku_hook_live
   _ku_run f6-fin --finish --into "$KU_T"
@@ -1443,7 +1443,7 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   [ -z "$(git -C "$KU_T" status --porcelain -- . ':!.progress-records' 2>/dev/null)" ] || cf "f6: after the printed command the tree is not clean: $(git -C "$KU_T" status --porcelain | tr '\n' '|')"
   _ku_run f6-up --into "$KU_T"
   { [ "$(_ku_rc f6-up)" = 0 ] && [ -f "$KU_CL" ] && [ -f "$KU_T/.kit-upgrade/action-items" ]; } || cf "f6: the first run after the printed command did not stage again: $(_ku_out f6-up)"
-  [ "$(grep '^- \[' "$KU_CL")" = "$st6" ] || cf "f6: the restart after the printed discard wrote different items from the first run's: first run '$st6', restart '$(grep '^- \[' "$KU_CL")'"
+  [ "$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')" = "$st6" ] || cf "f6: the restart after the printed discard wrote different items from the first run's: first run '$st6', restart '$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')'"
   # With no sha256 tool the archive says what was not compared, and prints no list headed as equal to the kit's files.
   _ku_judge_stage n; printf 'x\n' > "$KU_T/DONE-MARKER"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "marker" >/dev/null 2>&1
   local nb="$SB_TMP/nosha" nf nn

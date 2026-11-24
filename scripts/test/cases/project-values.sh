@@ -130,6 +130,10 @@ case_config_split_sources_like_the_single_file() {
   mkdir -p "$d/scripts/lib"; cp "$REAL_SCRIPTS/config.sh" "$d/scripts/config.sh"; cp "$lib" "$d/scripts/lib/config-lib.sh"; cp "$REAL_SCRIPTS/lib/glob-array.sh" "$d/scripts/lib/"
   fns="$(sed -n 's/^\([a-z_][a-z_0-9]*\)() {.*/\1/p' "$lib")"
   [ -n "$fns" ] || _fixture_die "${FUNCNAME[0]}: no function derived from lib/config-lib.sh — the row below would pass over nothing."
+  # A function the library lost cannot be found by deriving the list from the library itself, so the ones the board scripts call are named.
+  for f in sed_repl validate_slug validate_issue_id kit_trunk_ref kit_first_card_numbered print_push_before_move; do
+    case " $(printf '%s' "$fns" | tr '\n' ' ') " in *" $f "*) ;; *) cf "(a) scripts/lib/config-lib.sh no longer defines $f, which the board scripts call" ;; esac
+  done
   out="$(bash -c '
     . "$1/scripts/config.sh" || exit 3
     for v in ISSUE_PREFIX PRD_PREFIX PROJECT_NAME QA_COMPLETE_THRESHOLD POST_MERGE_PREP; do eval "[ \"\${$v+set}\" = set ]" || echo "unset $v"; done
