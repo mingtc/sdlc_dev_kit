@@ -970,18 +970,20 @@ case_run_says_how_many_cases_are_in_a_pack() {
     || cf "(b3) an add-on case named as a case in $dir/fxrest.$ext is not refused with the pack named (exit $SMK_RC): $(printf '%s' "$SMK_OUT" | grep -A3 'REFUSING' | tr '\n' '|' | cut -c1-300)"
   rm -rf "$fx/modules/fxclash"
 
-  # (b4) a pack whose list is long answers --cases for several of its last names in seconds: a lookup does not walk the list
-  local big="$t/big" tm1 tm2
+  # (b4) the names --cases cannot run are looked up in the packs by one pass over the list, not by a walk of it for each name:
+  # an awk shim on PATH logs each call, and the program that holds the packs' names and the asked names together runs once
+  local big="$t/big" shim="$t/awkshim" calls
   _smk_mini "$big" "$core" "$iso" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the second miniature harness was not built"
-  mkdir -p "$t/s4/scripts/test"
+  mkdir -p "$t/s4/scripts/test" "$shim"
   awk -v p="$P" 'BEGIN { for (i = 1; i <= 1200; i++) printf "%sfx_big_%04d_padding_to_make_a_long_name\n", p, i }' > "$t/s4/scripts/test/CASE-LIST"
   _smk_pack "$big" fxbig "$t/s4" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the long pack was not built"
-  tm1=$SECONDS
-  _smk_run "$big" --cases "${P}fx_big_1198_padding_to_make_a_long_name,${P}fx_big_1199_padding_to_make_a_long_name,${P}fx_big_1200_padding_to_make_a_long_name"
-  tm2=$(( SECONDS - tm1 ))
+  printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" >> "$AWKLOG"' 'exec "$AWKREAL" "$@"' > "$shim/awk" && chmod 755 "$shim/awk" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the awk shim was not built"
+  : > "$t/awk.log"
+  SMK_OUT="$( cd "$big" && env -u KIT_TEST_CASES PATH="$shim:$PATH" AWKLOG="$t/awk.log" AWKREAL="$(command -v awk)" bash scripts/test/run.sh --cases "${P}fx_big_1198_padding_to_make_a_long_name,${P}fx_big_1199_padding_to_make_a_long_name,${P}fx_big_1200_padding_to_make_a_long_name" 2>&1 )"; SMK_RC=$?
   { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"held in $dir/fxbig.$ext"*"${P}fx_big_1198_"*"${P}fx_big_1200_"*) true ;; *) false ;; esac; } \
     || cf "(b4) --cases over the last names of a long pack (exit $SMK_RC) does not name them as held in $dir/fxbig.$ext: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-200)"
-  [ "$tm2" -lt 6 ] || cf "(b4) --cases over three names at the end of a 1200-name pack took ${tm2}s, want under 6s: the lookup walks the list"
+  calls="$(grep -c 'NR == FNR' "$t/awk.log" || true)"
+  [ "$calls" = 1 ] || cf "(b4) the lookup of three names in a 1200-name pack made ${calls:-0} pass(es) of one awk over the packs' names and the asked names, want exactly 1 (a walk of the list for each name, or an awk for each, is not one pass)"
 
   rc=0; ( cd "$fx" && ./scripts/pack.sh unpack --all >/dev/null 2>&1 ) || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: pack.sh unpack --all exited $rc in the miniature"
