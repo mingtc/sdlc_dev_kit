@@ -894,6 +894,15 @@ case_run_says_how_many_cases_are_in_a_pack() {
   { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"names a case this harness does not define: ${P}fx_nosuch"*) true ;; *) false ;; esac && case "$SMK_OUT" in *"held in"*) false ;; *) true ;; esac; } \
     || cf "(b2) --cases over a name nothing holds (exit $SMK_RC) does not say it is not defined, or says it is in a pack: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-240)"
 
+  # (b3) an add-on's case that takes the name of a case a pack holds is refused now, naming the pack, and not when the pack is unpacked
+  mkdir -p "$fx/modules/fxclash/test/cases"
+  printf '%sfx_rest_3\n' "$P" > "$fx/modules/fxclash/test/CASE-LIST"
+  printf '%sfx_rest_3() { ok "fx clash ran"; }\n' "$P" > "$fx/modules/fxclash/test/cases/c.sh"
+  _smk_run "$fx" --list
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"held in $dir/fxrest.$ext"*"${P}fx_rest_3"*) true ;; *) false ;; esac; } \
+    || cf "(b3) an add-on case named as a case in $dir/fxrest.$ext is not refused with the pack named (exit $SMK_RC): $(printf '%s' "$SMK_OUT" | grep -A3 'REFUSING' | tr '\n' '|' | cut -c1-300)"
+  rm -rf "$fx/modules/fxclash"
+
   rc=0; ( cd "$fx" && ./scripts/pack.sh unpack --all >/dev/null 2>&1 ) || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: pack.sh unpack --all exited $rc in the miniature"
   _smk_run "$fx" --list
