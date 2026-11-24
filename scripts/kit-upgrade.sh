@@ -200,7 +200,7 @@ mod_lib_load() {
     scratch_on_exit
     KIT_MOD_ROOT="$TGT"; KIT_MOD_SRC="${SRC:-$TGT}"; KIT_MOD_TMP="$MODTMP"; KIT_MOD_FAIL_RETURNS=1
     # A module the new kit ships inside a pack is read where it lies: unpacked into scratch, beside the loose ones.
-    if [ -n "$SRC" ] && [ -n "${PK_DIR:-}" ] && [ -d "$SRC/$PK_DIR" ]; then
+    if [ -n "${SRC:-}" ] && [ -n "${PK_DIR:-}" ] && [ -d "$SRC/$PK_DIR" ]; then
       kit_mod_src_overlay "$SRC" "$MODTMP/src" && KIT_MOD_SRC="$MODTMP/src" \
         || kit_refuse 1 upgrade-source-not-a-kit "Error: a module pack in the new kit cannot be read." "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
     fi
