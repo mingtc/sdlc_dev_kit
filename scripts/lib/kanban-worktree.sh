@@ -226,6 +226,10 @@ KWT_SYNCED=false
 # Set by kwt_commit to the commit it made; cleared by kwt_finalize once that commit is pushed (or reported).
 # Still set when kwt_unlock runs means the op ended between the two. A report, not a knob.
 KWT_UNPUSHED=""
+# Set by kwt_commit to the board worktree's HEAD BEFORE `git commit` runs and cleared once it returns. Still set when
+# kwt_unlock runs means the op ended INSIDE the commit (a signal): if HEAD moved, the commit exists and is unpushed
+# although KWT_UNPUSHED, which is set after the command returns, never was. A report, not a knob.
+KWT_COMMITTING_FROM=""
 # True once kwt_sync has found no rebase in progress in the kanban worktree: a rebase seen at the exit that is rebasing
 # this op's own commit (kwt__rebase_is_ours) is then the retry's, and only that one is aborted. A report for kwt_unlock, not a knob.
 KWT_REBASE_OURS=false
@@ -235,6 +239,15 @@ KWT_REBASE_OURS=false
 kwt__publish_next() {
   echo "         git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH"
   echo "         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
+}
+
+# The other way out of a commit left in $KWT, for kwt_finalize's push failure and kwt_sync's unpushed refusal: when the
+# commit is one op's own and that op's command is still known, discard it and run the command again. Printed as an
+# option under the publish route, never as the route: a commit that is not one op's own is not this tool's to discard.
+kwt__discard_next() {
+  echo "      Or, if EVERY commit left there is one op's own and you still have that op's command, discard them and run the command again;"
+  echo "      the board is then as the trunk has it, and nothing else is lost:"
+  echo "         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH"
 }
 
 # Set by kwt_finalize to the commit that ACTUALLY LANDED, read after the push. Callers print
@@ -408,6 +421,17 @@ kwt_unlock() {
     fi
     if [ -n "$_kwt_gd" ] && { [ -d "$_kwt_gd/rebase-merge" ] || [ -d "$_kwt_gd/rebase-apply" ]; }; then _kwt_midrebase=true; fi
   fi
+  # An op ended INSIDE `git commit` (kwt_commit): the commit may exist while KWT_UNPUSHED, set after the command returns,
+  # is not. HEAD moved since kwt_commit began and is not on the remote's ref: the commit exists and is unpushed.
+  if [ -z "$KWT_UNPUSHED" ] && [ -n "$KWT_COMMITTING_FROM" ] && [ "$KWT_LOCK_HELD" = "true" ] && [ -n "${KWT:-}" ]; then
+    local _kwt_now
+    _kwt_now="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
+    if [ -n "$_kwt_now" ] && [ "$_kwt_now" != "$KWT_COMMITTING_FROM" ] \
+       && ! git -C "$KWT" merge-base --is-ancestor "$_kwt_now" "refs/remotes/$KWT_REMOTE/${DEFAULT_BRANCH:-}" 2>/dev/null; then
+      KWT_UNPUSHED="$_kwt_now"
+    fi
+  fi
+  KWT_COMMITTING_FROM=""
   # The op ended with its commit made and no push landed: killed between the two. kwt_finalize
   # reports its own failures and clears this first, so what reaches here was cut off. The same signal can land after a
   # push that succeeded and before kwt_finalize clears it. The remote's tracking ref, which that push updated, then holds
@@ -466,7 +490,7 @@ kwt_bootstrap() {
   if [ -e "$KWT" ]; then
     kit_refuse 1 kanban-wt-unregistered \
       "Error: $KWT exists but is not a registered worktree." \
-      "Next: look at what it holds (ls -a '$KWT'), then move it aside, which loses nothing, and re-run, which recreates it as the board worktree:  mv '$KWT' '$KWT.stale-$(date +%Y%m%d%H%M%S)'"
+      "Next: look at what it holds (ls -a '$KWT'), then move it aside, which loses nothing, and re-run, which recreates it as the board worktree. It goes inside the git directory, where git status does not list it and a blanket add cannot carry it into a commit:  mv '$KWT' '$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null || echo "$MAIN_ROOT/.git")/kanban-wt.stale-$(date +%Y%m%d%H%M%S)'"
   fi
 
   if ! git -C "$MAIN_ROOT" worktree add --detach "$KWT" "$DEFAULT_BRANCH" --quiet 2>/dev/null; then
@@ -680,6 +704,8 @@ kwt_sync() {
       "      Publish only if you saw an op of yours fail and name every one of these commits in its \"Commits that did NOT land\" list (or in the exit text of an op that ended after its commit while its push was still to run or in flight). The author column cannot tell you an op made a commit: a commit made by hand carries the same author, and can carry a move's subject. Then re-run:" \
       "        git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH" \
       "        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH" \
+      "      Or, if EVERY commit above is one op's own and you still have that op's command (the exit text or the failed op's output named it), discard them and run the command again; the board is then as the trunk has it, and nothing else is lost:" \
+      "        git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH" \
       "      A commit that  git log $KWT_REMOTE/$DEFAULT_BRANCH..$DEFAULT_BRANCH  run in your main checkout also lists is local work of the main checkout, which this worktree was built from. It is not this tool's to publish: the person who made it publishes it from the main checkout when it is ready, never through this worktree. If you did not make it, ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")." \
       "      Any other commit — made by hand, or another author's — publish none of them and discard none of them: ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
   fi
@@ -695,10 +721,13 @@ kwt_sync() {
 # the op is lost. <what> is the noun the Error line names ("the move"); <next> (text only, no "Next:") replaces the default.
 kwt_commit() {
   local msg="$1" what="${2:-this change}" nxt="${3:-}"
+  KWT_COMMITTING_FROM="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
   if git -C "$KWT" commit -m "$msg" --quiet; then
     KWT_UNPUSHED="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
+    KWT_COMMITTING_FROM=""
     return 0
   fi
+  KWT_COMMITTING_FROM=""
   if git -C "$KWT" reset -q --hard HEAD >/dev/null 2>&1; then
     kit_refuse 1 kanban-commit-refused \
       "Error: the commit in the kanban worktree was refused (the reason is printed above), so ${what} was not made." \
@@ -737,6 +766,7 @@ kwt_finalize() {
     echo "       so it is not about to be destroyed — but nothing else will publish it either." >&2
     echo "Next: publish it once $KWT_REMOTE answers (a rebase that conflicts: resolve, git rebase --continue), then push:" >&2
     kwt__publish_next >&2
+    kwt__discard_next >&2
     return 1   # return-class: refusal
   fi
 

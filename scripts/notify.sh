@@ -13,11 +13,13 @@
 # whole subsystem is inert until a project configures it.
 #
 # Usage:
-#   ./scripts/notify.sh <class> <message> --session <slug> [--ref X] [--progress k/N]
+#   ./scripts/notify.sh <class> <message> --session <slug> [--ref X] [--progress k/N] [--warn-if-skipped]
 #   ./scripts/notify.sh <class> --message <text> --session <slug> [...]   # the message once, either way
 #   ./scripts/notify.sh test [--session <slug>]
 #   Without --session a send is a no-op that exits 0 (SESSION SLUG, below): silent when the backend is
 #   off or the class unrouted, else a one-line stderr warning. `test` is the exception.
+#   --warn-if-skipped says NOT DELIVERED on stderr when nothing is sent because the backend is none or the
+#   class is unrouted, where it would exit silently: a watchdog's finding (stall.sh --notify) must not vanish.
 #
 # Classes:  attention | blocked | done | milestone | progress
 #   attention = needs your input (gate / permission / approval)
@@ -35,6 +37,17 @@
 #   credentials. The kit reads `.env` at the repo root because that is where a
 #   project's secrets already live; that file is the PROJECT's to own and must never
 #   be committed (state the variable in your own credential doc).
+#   THE FILE IS READ AS DATA, NEVER SOURCED: one NAME=value per line (an `export ` prefix, one layer of
+#   quotes and a trailing ` # comment` are understood; nothing is expanded or run). Only two groups of
+#   names are taken: NOTIFY_*, then, once a backend other than none is chosen, that backend's own names,
+#   which start with its name in capitals (TELEGRAM_BOT_TOKEN for telegram). Any other name in the file (a
+#   database password, say) is never read, never reaches the adapter and cannot abort a send. A name in
+#   the file wins over the same name in the environment.
+#
+# WHAT AN ADAPTER RECEIVES, in its environment: NOTIFY_TEXT (the whole line), NOTIFY_CLASS, NOTIFY_SESSION,
+#   NOTIFY_REF, NOTIFY_SILENT (true = deliver without an alert), NOTIFY_PROJECT_RESOLVED, and its own names
+#   above. The shipped adapter reads NOTIFY_TEXT, NOTIFY_SILENT and NOTIFY_PROJECT_RESOLVED; the others are
+#   there for an adapter that routes by class, session or reference.
 #
 # Delivery is BEST-EFFORT: a failed send NEVER aborts the caller (exit 0), but
 # prints a loud "⚠ delivery FAILED" so the calling agent can track it and tell
@@ -58,11 +71,31 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 # shellcheck source=lib/usage.sh
 . "$ROOT/scripts/lib/usage.sh"
 
-# Load the environment file (best-effort; comments and blank lines are ignored by
-# the shell).
-if [ -f "$ROOT/.env" ]; then
-  set -a; . "$ROOT/.env"; set +a
-fi
+# Read the project's environment file as DATA (see "Config" above): every NAME=value line whose name
+# matches the pattern given is exported, the last one wins, and no line is ever run or expanded.
+_notify_env() {   # <regex for the names to take>
+  local line name val re="^($1)\$"
+  [ -f "$ROOT/.env" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in ''|'#'*) continue ;; esac
+    case "$line" in 'export'[[:space:]]*) line="${line#export}"; line="${line#"${line%%[![:space:]]*}"}" ;; esac
+    name="${line%%=*}"
+    [ "$name" != "$line" ] || continue
+    name="${name%"${name##*[![:space:]]}"}"
+    [[ "$name" =~ $re ]] || continue
+    val="${line#*=}"
+    val="${val#"${val%%[![:space:]]*}"}"
+    case "$val" in
+      '"'*) val="${val#\"}"; val="${val%%\"*}" ;;
+      "'"*) val="${val#\'}"; val="${val%%\'*}" ;;
+      *) val="${val%%[[:space:]]#*}"; val="${val%"${val##*[![:space:]]}"}" ;;
+    esac
+    export "$name=$val"
+  done < "$ROOT/.env"
+  return 0
+}
+_notify_env 'NOTIFY_[A-Za-z0-9_]*'
 
 NOTIFY_BACKEND="${NOTIFY_BACKEND:-none}"
 NOTIFY_WITH_MSG_AND_ALERT="${NOTIFY_WITH_MSG_AND_ALERT:-attention,blocked,done}"
@@ -92,7 +125,7 @@ case "$CMD" in
   *) warn "unknown class/command '$CMD' (use: attention|blocked|done|milestone|progress|test)"; exit 2 ;;   # exit-class: usage
 esac
 
-MESSAGE=""; SESSION=""; REF=""; PROGRESS=""
+MESSAGE=""; SESSION=""; REF=""; PROGRESS=""; WARN_SKIP=0
 # A LEADING '-' IS NEVER A POSITIONAL MESSAGE (issue-creation.md § 3): a forgotten message must not
 # send the next flag as its body. Text that starts with '-' travels as --message <text>.
 _has_msg=0; for _a in "$@"; do [ "$_a" != --message ] || _has_msg=1; done
@@ -116,6 +149,7 @@ while [ $# -gt 0 ]; do
     --session) need_val "$@"; SESSION="$2"; shift 2 ;;
     --ref) need_val "$@"; REF="$2"; shift 2 ;;
     --progress) need_val "$@"; PROGRESS="$2"; shift 2 ;;
+    --warn-if-skipped) WARN_SKIP=1; shift ;;
     --message) need_val "$@"
                [ -z "$MESSAGE" ] || { echo "Error: the message is given twice. Give it once, positionally or as --message." >&2; exit 2; }   # exit-class: usage
                MESSAGE="$2"; shift 2 ;;
@@ -131,6 +165,8 @@ ADAPTER="$ROOT/scripts/notify/${NOTIFY_BACKEND}.sh"
 if [ "$NOTIFY_BACKEND" = "none" ]; then
   if [ "$MODE" = "test" ]; then
     echo "notify: disabled (NOTIFY_BACKEND=none). Notifications are optional — set NOTIFY_BACKEND in your environment file to enable."
+  elif [ "$WARN_SKIP" = 1 ]; then
+    warn "NOT DELIVERED — NOTIFY_BACKEND is none, so nothing was sent. Set NOTIFY_BACKEND in your environment file for this to reach anyone."
   fi
   exit 0   # silent no-op for sends
 fi
@@ -154,9 +190,13 @@ if [ ! -f "$ADAPTER" ] || [ "$_is_stall" = true ] || [ "$_bad_name" = true ]; th
   exit 0
 fi
 
+# The backend's own names, now that one is chosen: those that start with its name in capitals (see "Config").
+_notify_pfx="$(printf '%s' "$NOTIFY_BACKEND" | tr 'a-z' 'A-Z' | tr -c 'A-Z0-9' '_')"
+_notify_env "${_notify_pfx}_[A-Za-z0-9_]*"
+
 export NOTIFY_PROJECT_RESOLVED="$PROJECT"
 export NOTIFY_SESSION="$SESSION"
-export NOTIFY_REF="$REF"   # no shipped adapter reads it
+export NOTIFY_REF="$REF"   # for an adapter that routes by reference; the shipped one does not read it
 
 if [ "$MODE" = "test" ]; then
   if bash "$ADAPTER" test; then
@@ -177,7 +217,8 @@ case ",$NOTIFY_WITH_MSG_AND_ALERT," in
   *)
     case ",$NOTIFY_WITH_MSG_ONLY," in
       *",$CLASS,"*) NOTIFY_SILENT="true" ;;
-      *) exit 0 ;;   # in neither list — silent no-op (not sent)
+      *) [ "$WARN_SKIP" = 0 ] || warn "NOT DELIVERED — class '$CLASS' is in neither NOTIFY_WITH_MSG_AND_ALERT nor NOTIFY_WITH_MSG_ONLY, so it is not sent."
+         exit 0 ;;   # in neither list — silent no-op (not sent)
     esac
     ;;
 esac

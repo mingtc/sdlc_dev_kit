@@ -181,12 +181,13 @@ kit_progress() {
   return 0
 }
 
-# kit_progress_tail [n] — the operator's read, for a person with nothing running but a terminal.
+# kit_progress_tail [n] — the operator's read, for a person with nothing running but a terminal. From a terminal:
+#   bash scripts/lib/progress-record.sh tail [n]        (the last n records, default 20; see the end of this file)
 kit_progress_tail() {
-  local n="${1:-20}" dir; dir="$(kit_progress_dir)"
+  local n="${1:-20}" dir f; dir="$(kit_progress_dir)"
   [ -d "$dir" ] || { echo "no progress records under $dir"; return 0; }
-  # shellcheck disable=SC2012  # ls is fine here: the names are ISO dates, never odd.
-  cat $(ls "$dir"/*.tsv 2>/dev/null | sort) 2>/dev/null | tail -n "$n" \
+  # A quoted glob, never `cat $(ls …)`: that split a path holding a space and printed nothing, with exit 0. The glob sorts.
+  for f in "$dir"/*.tsv; do [ -f "$f" ] && cat "$f"; done 2>/dev/null | tail -n "$n" \
     | awk -F'\t' '{printf "%s  %-22s %-7s %s%s\n", $1, $2, $3, $4, ($5 != "" ? "  [" $5 "]" : "")}'
   return 0
 }
@@ -197,4 +198,14 @@ kit_progress_tail() {
 if ! command -v kit_role_set >/dev/null 2>&1 && [ -r "$(dirname "${BASH_SOURCE[0]}")/role-set.sh" ]; then
   # shellcheck source=role-set.sh
   . "$(dirname "${BASH_SOURCE[0]}")/role-set.sh" 2>/dev/null || true
+fi
+
+# RUN AS A COMMAND, NOT SOURCED: `bash scripts/lib/progress-record.sh tail [n]` prints the last n records (default 20),
+# the operator's read above. Nothing else is a command here; sourcing the file runs none of this.
+if [ "${BASH_SOURCE[0]:-}" = "$0" ]; then
+  case "${1:-}" in
+    tail) kit_progress_tail "${2:-20}"; exit 0 ;;
+    *) echo "usage: bash scripts/lib/progress-record.sh tail [n]   — print the last n progress records (default 20)" >&2
+       exit 2 ;;   # exit-class: usage
+  esac
 fi
