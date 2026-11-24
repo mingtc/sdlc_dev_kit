@@ -71,7 +71,7 @@ case_cards_mint_from_unstamped_templates() {
     else rc=0; out="$(cd "$SB_WORK" && "./scripts/$s" "probe-${s%.sh}" --id "SBX-$((600 + n))" 2>&1)" || rc=$?; fi
     n=$((n + 1))
     [ "$rc" -eq 0 ] || { cf "$s exited $rc on the unstamped template: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"; continue; }
-    card="$(find "$SB_WORK/progress" "$SB_WORK/requirements" -type f -name "*probe-${s%.sh}*.md" 2>/dev/null | head -1)"
+    card="$(find "$SB_WORK/progress" "$SB_WORK/requirements" -type f -name "*probe-${s%.sh}*.md" 2>/dev/null)"; card="$(printf '%s\n' "$card" | sed -n 1p)"
     [ -n "$card" ] || { cf "$s printed success and made no card named probe-${s%.sh}"; continue; }
     case "$s" in
       new-prd.sh) case "${card##*/}" in SPC-[0-9]*) ;; *) cf "$s: the PRD's file name does not start with the PRD prefix: ${card##*/}" ;; esac ;;
@@ -145,7 +145,7 @@ case_config_split_sources_like_the_single_file() {
   out="$(cd "$d/scripts" && bash -c '. ./config.sh && printf ok' 2>&1)"; [ "$out" = ok ] || cf "(c) sourcing as ./config.sh failed: $out"
   out="$(cd "$d/scripts" && PATH=".:$PATH" bash -c '. config.sh && printf ok' 2>&1)"; [ "$out" = ok ] || cf "(c) sourcing by bare name failed: $out"
   # a filled array reads back through the one reader
-  perl -0pi -e 's/CODE_GLOBS=\(\n\)/CODE_GLOBS=(\n  "src\/*"\n)/' "$d/scripts/config.sh"
+  perl -0pi -e 's/CODE_GLOBS=\(\n.*?\n\)/CODE_GLOBS=(\n  "src\/*"\n)/s' "$d/scripts/config.sh"
   out="$(bash -c '. "$1/scripts/lib/glob-array.sh"; kit_glob_array CODE_GLOBS "$1/scripts/config.sh"' _ "$d" 2>&1)"
   [ "$out" = "E|src/*" ] || cf "(d) a filled CODE_GLOBS did not read back as E|src/*: '$out'"
   # the library gone: the message, and a failure, never a silent carry-on

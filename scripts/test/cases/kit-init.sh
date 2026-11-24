@@ -400,7 +400,18 @@ case_kit_init_refuses_an_uncommitted_kit() {
   for state in empty committed deleted ignored claude-ignored; do
     kit_init_sandbox
     mkdir -p "$SB_WORK/process"
-    cp "$REAL_REPO_ROOT/process/KIT-MANIFEST" "$SB_WORK/process/KIT-MANIFEST"
+    # The real manifest, less the role-document and template rows whose sandbox copy is not byte for byte as shipped: kit-init's
+    # census holds those rows to the file, and an adopted tree's role documents are the project's own filled ones, so a row for
+    # them would make a correct kit-init report a change it did not make.
+    : > "$SB_WORK/process/KIT-MANIFEST"
+    while IFS= read -r _ln; do
+      _cp="$(printf '%s\n' "$_ln" | awk -F'  ' 'NF>=2 && $1 !~ /^#/ {print $2}')"
+      case "$_cp" in
+        .claude/roles/*.md|.claude/templates/*.md)
+          [ -f "$SB_WORK/$_cp" ] && [ "$(_old_sha "$SB_WORK/$_cp")" = "${_ln%%  *}" ] || continue ;;
+      esac
+      printf '%s\n' "$_ln" >> "$SB_WORK/process/KIT-MANIFEST"
+    done < "$REAL_REPO_ROOT/process/KIT-MANIFEST"
     # PREMISE: the manifest names setup.sh and the sandbox holds it, else (a) and (c) have no
     # subject. Drained, not read by an early-exiting reader (run.sh's PIPEFAIL RULE).
     awk -F'  ' '!/^#/ && NF>=2 {print $2}' "$SB_WORK/process/KIT-MANIFEST" | grep -x 'setup.sh' >/dev/null \

@@ -50,7 +50,7 @@ CODE_GLOBS=(
 TEST_GLOBS=(
 )
 POST_MERGE_PREP=''
-validate_slug() { printf '%s' "$1" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; }
+validate_slug() { printf '%s' "$1" | grep -E '^[a-z0-9]+(-[a-z0-9]+)*$' >/dev/null; }
 US_EOF
   printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: KIT — the trunk resolution.' 'KWT_TRUNK_LAST_RESORT="${KWT_TRUNK_LAST_RESORT:-main}"' > "$d/scripts/lib/kanban-worktree.sh"
   printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: MIXED — the commit-message hook.' "ROLE_PREFIXES='PM|Dev|QA|Architect|Refactorer'" 'echo hook' > "$d/scripts/githooks/commit-msg"
@@ -220,7 +220,7 @@ _us_upgrade_pair() {
     '# KIT-DISPOSITION: FILL — yours.' 'ISSUE_PREFIX="${ISSUE_PREFIX:-KIT}"' 'PRD_PREFIX="${PRD_PREFIX:-PRD}"' 'PROJECT_NAME="${PROJECT_NAME:-Demo Project}"' \
     'QA_COMPLETE_THRESHOLD="${QA_COMPLETE_THRESHOLD:-10}"' 'CODE_GLOBS=(' ')' 'TEST_GLOBS=(' ')' "POST_MERGE_PREP=''" '' \
     '. "${BASH_SOURCE[0]%/*}/lib/config-lib.sh" || return 1' > "$KU_NEW/scripts/config.sh"
-  printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: KIT — the config frame.' "validate_slug() { printf '%s' \"\$1\" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*\$'; }" > "$KU_NEW/scripts/lib/config-lib.sh"
+  printf '%s\n' '#!/usr/bin/env bash' '# KIT-CLASS: KIT — the config frame.' "validate_slug() { printf '%s' \"\$1\" | grep -E '^[a-z0-9]+(-[a-z0-9]+)*\$' >/dev/null; }" > "$KU_NEW/scripts/lib/config-lib.sh"
   cp "$REAL_SCRIPTS/lib/role-set.sh" "$REAL_SCRIPTS/lib/unstamp.sh" "$KU_NEW/scripts/lib/"
   cp "$REAL_REPO_ROOT/process/ROLES" "$KU_NEW/process/ROLES"
   _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
