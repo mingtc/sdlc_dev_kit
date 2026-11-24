@@ -17,9 +17,12 @@
 # the vendor: a notification backend that fails with "send failed" teaches the
 # operator nothing, so each branch below prints a DIAGNOSIS and the next action.
 #
-# Reads from the environment (exported by notify.sh, or sourced from the project's
-# environment file when run standalone):
+# Reads from the environment (exported by notify.sh, or, when run standalone, the first two read
+# from the project's environment file as DATA, never sourced):
 #   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, NOTIFY_TEXT, NOTIFY_PROJECT_RESOLVED.
+#
+# THE BOT TOKEN IS NEVER AN ARGUMENT TO curl: it is part of the URL, and a program's arguments are
+# visible to every local user for as long as it runs. The URL goes to curl on its standard input.
 
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -28,21 +31,35 @@ ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../lib/refuse.sh
 . "$SCRIPT_DIR/../lib/refuse.sh"
 
-# Standalone setup commands (chatid/test run by hand) need credentials loaded.
-if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] && [ -f "$ROOT/.env" ]; then
-  set -a; . "$ROOT/.env"; set +a
+# Standalone setup commands (chatid/test run by hand) need credentials. The file is read as DATA, as notify.sh
+# reads it (one NAME=value line, one layer of quotes, a trailing ` # comment`): never sourced, so another name in
+# it can neither abort this script nor run, and only these two names are taken.
+_env_get() {   # NAME — the last NAME=value line of .env, or nothing
+  local v
+  v="$(sed -n "s/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}$1[[:space:]]*=[[:space:]]*//p" "$ROOT/.env" 2>/dev/null | tail -n 1)"
+  case "$v" in
+    '"'*) v="${v#\"}"; v="${v%%\"*}" ;;
+    "'"*) v="${v#\'}"; v="${v%%\'*}" ;;
+    *) v="${v%%[[:space:]]#*}"; v="${v%"${v##*[![:space:]]}"}" ;;
+  esac
+  printf '%s' "$v"
+}
+if [ -f "$ROOT/.env" ]; then
+  [ -n "${TELEGRAM_BOT_TOKEN:-}" ] || TELEGRAM_BOT_TOKEN="$(_env_get TELEGRAM_BOT_TOKEN)"
+  [ -n "${TELEGRAM_CHAT_ID:-}" ] || TELEGRAM_CHAT_ID="$(_env_get TELEGRAM_CHAT_ID)"
 fi
 
 API="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN:-}"
 err() { printf 'telegram: %s\n' "$*" >&2; }
 
-# POST helper → echoes "BODY\nHTTPCODE"; returns non-0 only on transport failure.
+# POST helper → echoes "BODY\nHTTPCODE"; returns non-0 only on transport failure. The URL, which holds the token,
+# is a config line on curl's stdin, not an argument.
 tg_post() {
   local method="$1"; shift
-  curl -sS -m 10 -w '\n%{http_code}' -X POST "$API/$method" "$@" 2>/dev/null
+  printf 'url = "%s/%s"\n' "$API" "$method" | curl -sS -m 10 -w '\n%{http_code}' -X POST --config - "$@" 2>/dev/null
 }
 tg_get() {
-  curl -sS -m 10 -w '\n%{http_code}' "$API/$1" 2>/dev/null
+  printf 'url = "%s/%s"\n' "$API" "$1" | curl -sS -m 10 -w '\n%{http_code}' --config - 2>/dev/null
 }
 code_of() { printf '%s' "$1" | tail -n1; }
 body_of() { printf '%s' "$1" | sed '$d'; }

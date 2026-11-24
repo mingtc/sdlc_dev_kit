@@ -78,8 +78,12 @@ guard can see a commit the operator makes by hand.
 
 ## 3. REFUSAL CONDITIONS
 
-- The publication remote or the trunk cannot be resolved ⇒ refuse **before** any change, naming
-  what to configure.
+- The trunk is not confirmed (`<remote>/HEAD` is not set) ⇒ **warn, naming what to configure, and
+  go on** with the next step of the chain in § 2; a read-only caller (the drift report at session
+  start) must still run, so the chain ends in a named last resort and never refuses. The initializer
+  is where the trunk is confirmed (§ 6), so an initialized repository stays on the first step.
+  *Why it is not a refusal:* the earlier wording promised one and the implementation warned, which
+  left a reader to find out by running a move against a guessed trunk.
 - The lock cannot be acquired within its bound, and the holder is alive ⇒ refuse with the holder
   named, and, once the lock is older than an op runs, the check of the holder and the command that
   removes the lock. Waiting forever and stealing the lock are both worse.
@@ -161,7 +165,9 @@ guard can see a commit the operator makes by hand.
 **Out:** the published commit identifier, the trunk it landed on, whether the operator's
 workspace was brought forward, the ahead/behind state on exit (when the trunk is checked out in the main checkout), and a non-zero exit for every
 refusal above.
-**Not in:** what the change is. This machinery does not know a board from a document.
+**Not in:** what the change is. The worktree library does not know a board from a document; the
+`register-commit.sh` and pre-commit refusals in § 3 are those scripts' own, listed here because no
+other sheet carries them.
 
 ## 6. REFERENCE IMPLEMENTATION
 
@@ -170,10 +176,10 @@ refusal above.
 - `scripts/lib/kanban-worktree.sh` — KIT-CLASS: KIT. A standing detached worktree at the
   repository root, excluded from tracked content, lock-serialized, reset to the remote trunk on
   each operation.
-- Its consumers are `scripts/move-issue.sh`, `scripts/finish-pr.sh`, `scripts/archive.sh` and
-  `scripts/subtask.sh` — contracted in [board-mover.md](board-mover.md),
-  [landing-gate.md](landing-gate.md), [archive-sweep.md](archive-sweep.md) and
-  [issue-creation.md](issue-creation.md).
+- Its consumers are the scripts that source it (derive them: `grep -l kanban-worktree.sh
+  scripts/*.sh`). The four that move or land a card are contracted in
+  [board-mover.md](board-mover.md), [landing-gate.md](landing-gate.md),
+  [archive-sweep.md](archive-sweep.md) and [issue-creation.md](issue-creation.md).
 - `scripts/register-commit.sh` — KIT-CLASS: KIT. The same machinery, generalized from a board
   move to ANY metadata path: it reads the caller's checkout (wherever it sits — a linked worktree
   on a branch of its own included) and writes that content into this worktree, already synced to
