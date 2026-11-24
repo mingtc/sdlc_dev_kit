@@ -26,9 +26,9 @@ SOFTWARE.
 (`scripts/`), its process doctrine (`process/`), its skills and role docs (`.claude/`) — the parts
 that stay recognizably the kit's rather than becoming your project's own content. Two PM skills,
 `.claude/skills/write-spec/` and `.claude/skills/product-brainstorming/`, are adapted from Apache-2.0
-upstream skills, and a module placed into your project may carry third-party Apache-2.0 code under its
-`scripts/` (`modules/design/scripts/design/vendor/`); each carries its licence text and a `NOTICE` beside
-it. That material is not relicensed here.
+upstream skills; each carries its licence text and a `NOTICE` in its own directory. The design module
+carries Apache-2.0 code, whose licence and notice are in `LICENSE-THIRD-PARTY`. That material is not
+relicensed here.
 
 **It is MIT, specifically, because part of what ships here is not this kit's to relicense.** The
 Dev skill set under `.claude/skills/` (`brainstorming`, `writing-plans`, `executing-plans`,

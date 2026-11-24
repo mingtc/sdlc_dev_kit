@@ -6,7 +6,8 @@
 # nothing there, so a module that is off costs nothing). Enabling it copies its files into place,
 # registers it with the extension points process/MODULES.md lists, and records it, with the sha256 of
 # each file, in process/MODULES. Disabling it removes every file still byte-equal to what enable wrote,
-# and REPORTS, never deletes, one you edited.
+# and REPORTS, never deletes, one you edited. A module the zip ships as a pack is read where it lies: nothing is
+# unpacked into the project, and ./scripts/pack.sh unpack <name> ejects an editable copy (a loose copy is read first).
 #
 # Usage:
 #   ./scripts/module.sh list
@@ -46,6 +47,8 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 . "$SCRIPT_DIR/lib/refuse.sh"
 # shellcheck source=lib/modules.sh
 . "$SCRIPT_DIR/lib/modules.sh"
+# shellcheck source=lib/pack-overlay.sh
+. "$SCRIPT_DIR/lib/pack-overlay.sh"
 
 usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see lib/usage.sh
 # A usage request always succeeds, in any position, before any argument is interpreted
@@ -77,6 +80,11 @@ KIT_MOD_ROOT="$ROOT"; KIT_MOD_SRC="$ROOT"
 KIT_MOD_TMP="$(mktemp -d "${TMPDIR:-/tmp}/kit-module.XXXXXX")" || kit_refuse 1 module-no-scratch \
   "Error: could not make a scratch directory." "Next: check the temp directory (TMPDIR), then re-run."
 kit_on_exit 'rm -rf "$KIT_MOD_TMP"'
+# A module the kit ships packed is read in place from a scratch copy; list reads each manifest alone.
+_ov=""; [ "$CMD" != list ] || _ov="--manifests"
+kit_mod_src_overlay "$ROOT" "$KIT_MOD_TMP/src" $_ov || kit_refuse 1 module-no-source \
+  "Error: could not read the modules this kit ships." "Next: check that the temp directory (TMPDIR) is writable, then re-run."
+KIT_MOD_SRC="$KIT_MOD_TMP/src"
 
 # commit_hint <paths> <trunk-note> — what to commit, and the trunk caveat when the module added something the board reads from the trunk.
 commit_hint() {
@@ -100,6 +108,7 @@ case "$CMD" in
         kv="$(kit_mod_kept_version "$n")" || exit "$?"   # exit-class: internal
         needs="$(kit_mod_needs "$n")" || exit "$?"   # exit-class: internal
         kept=""; [ -z "$kv" ] || kept="  [files kept from an earlier disable: ./scripts/module.sh status $n]"
+        case " $KIT_MOD_SHADOWED " in *" $n "*) kept="$kept  [a loose copy of it is read; the module also ships packed]" ;; esac
         printf '  %-16s %-8s %s  %s%s\n' "$n" "$v" "$st" "$p" "$kept"
         printf '  %-16s needs: %s\n' "" "$needs"
       done <<< "$avail"

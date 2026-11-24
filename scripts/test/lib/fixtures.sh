@@ -545,6 +545,26 @@ _member_removed_in() {
   return 1
 }
 
+# _shipped_paths <root> — every path the shipped tree holds, one per line: process/KIT-MANIFEST's rows, and each file a
+# listed pack holds that is on disk (a pack's members are no rows, so a census over the rows alone shrinks by every file a
+# pack holds once it is unpacked). A member the pack still holds alone is not on disk and is not printed.
+_shipped_paths() {
+  local root="$1" kp="$1/scripts/lib/kitpack.sh" dir ext pk m
+  grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}'
+  [ -f "$kp" ] || return 0
+  read -r dir ext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+  [ -n "$dir" ] && [ -n "$ext" ] || return 0
+  for pk in "$root/$dir"/*."$ext"; do
+    [ -f "$pk" ] || continue
+    while IFS= read -r m; do
+      [ -n "$m" ] && [ -f "$root/$m" ] && printf '%s\n' "$m"
+    done <<SHIPPED_PACK_EOF
+$(sh "$kp" ls "$pk" 2>/dev/null </dev/null | sed 's/^[0-7]* //')
+SHIPPED_PACK_EOF
+  done
+  return 0
+}
+
 # _member_removed <path from the tree root> — is this OPTIONAL member (a DELETE-IF-UNUSED member the
 # shipped manifest names) absent from a tree that has been adopted? Only then may a case skip what
 # it would do with the member; on a tree that has not been adopted its absence is a defect and the

@@ -15,7 +15,7 @@ What you do, once, before the Designer is useful. The checkers need Python 3.9 o
 5. **If you use Claude Design:** run the Designer in a Claude Code CLI or desktop session signed in with `/login` (artifacts are off by
    default in the Agent SDK and with `-p`); the Designer creates the canvas and keeps `CANVAS.md` current. **The Designer authors the
    screens** with the artifact tools and carries nothing to you: you look at the canvas, approve the gates and may change it by hand.
-   Two habits matter. To make the Designer act on a comment, use **Send to Claude**: a plain comment was invisible to it (seen on the claude-artifacts server), and a sent one is answered only while a session watches the canvas (`modules/design/README.md`). To have a
+   Two habits matter. To make the Designer act on a comment, use **Send to Claude**: a plain comment was invisible to it (seen on the claude-artifacts server), and a sent one is answered only while a session watches the canvas (the module's `README.md`, which `./scripts/pack.sh unpack design` writes out where the module ships packed). To have a
    PNG of a state, use **Copy as PNG** on the canvas (it is 2x); no tool exports one. Comments reach a session only for a canvas
    private to you or shared within your organisation.
 6. **Run the design gate.** `check-design-links.py --strict` is the module's row in the `PROJECT.md` gates table, and no script runs it for you: add
@@ -23,6 +23,6 @@ What you do, once, before the Designer is useful. The checkers need Python 3.9 o
 
 **What the packaged commands need.** `/design-pull` and `/design-publish` need Claude Code 2.1.228 or later (`claude --version`; comments came in 2.1.221 and
 automatic replies in 2.1.228; `enable` checks and only warns, since the checkers need none of it) and a claude.ai account signed in to it: run `/login`. The skills make one
-read-only call first (`list_artifacts`) and stop with a `Next:` naming this file when it is refused. The Designer runs `/design-pull` before it changes anything
+read-only call first (`list_artifacts`) and stop with a `Next:` naming `/login` when it is refused. The Designer runs `/design-pull` before it changes anything
 and after you have edited the canvas by hand: it shows you what changed and commits only on your go-ahead. `m3-tokens.mjs` needs Node 22 or later; `render.py` needs Chrome or Chromium and a copy of the design runtime
 that you or a Claude Code session with the built-in Artifact tool provide (the module cannot ship it).

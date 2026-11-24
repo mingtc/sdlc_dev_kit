@@ -1171,3 +1171,194 @@ case_the_module_file_writer_refuses_a_linked_directory_above_its_destination() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A MODULE THE KIT SHIPS PACKED IS READ IN PLACE: ENABLE PLACES WHAT A LOOSE COPY PLACES, AND DISABLE IS ITS INVERSE.
+#   Operand: the shipped example module, as a pack built in the sandbox (modules/example is removed from it) against a
+#   loose control. The pack is unpacked nowhere in the project: after enable no modules/ directory holds the module.
+# =============================================================================
+
+# _mp_pack_example — in the sandbox, modules/example becomes a module pack of its own name, committed.
+_mp_pack_example() {
+  local names pdir pext
+  names="$(_pkc_names)"; pdir="${names%% *}"; pext="${names#* }"; pext="${pext%% *}"
+  mkdir -p "$SB_TMP/psrc/modules" "$SB_WORK/$pdir" || return 1
+  cp -R "$SB_WORK/modules/example" "$SB_TMP/psrc/modules/example" || return 1
+  sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/psrc" "$SB_WORK/$pdir/example.$pext" example 1700000000 >/dev/null 2>&1 || return 1
+  rm -rf "$SB_WORK/modules/example"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1
+  sbcommit -m "[PM] ship the example module packed" --quiet >/dev/null 2>&1
+}
+# _mp_snap_without_module — _md_snap of the sandbox, less the module's own source (its loose directory, or the packs).
+_mp_snap_without_module() { _md_snap "$SB_WORK" | grep -v -e '  \./modules/example/' -e '  \./packs/' || true; }
+
+case_module_enable_reads_a_pack_and_disable_is_its_inverse() {
+  cf_reset
+  local L="module.sh enable reads a module out of its pack and places the files, the record and the git status a loose copy places, unpacking nothing into the project, and disable leaves the tree byte-identical to before"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  local ctl_snap ctl_status ctl_rec pre post st
+  _md_sandbox
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(control) the loose enable exited $_md_rc: $_md_out"
+  ctl_snap="$(_mp_snap_without_module)"; ctl_status="$(git -C "$SB_WORK" status --short)"; ctl_rec="$(cat "$SB_WORK/process/MODULES" 2>/dev/null)"
+  teardown
+  _md_sandbox
+  _mp_pack_example || _fixture_die "${FUNCNAME[0]}: the example module was not packed"
+  [ ! -e "$SB_WORK/modules/example" ] || _fixture_die "${FUNCNAME[0]}: the loose copy is still in the sandbox"
+  pre="$(_md_snap "$SB_WORK")"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(a) enable exited $_md_rc on a packed module: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  post="$(_mp_snap_without_module)"
+  [ "$post" = "$ctl_snap" ] || cf "(a) the files enable placed differ from the loose control's: $(diff <(printf '%s\n' "$ctl_snap") <(printf '%s\n' "$post") | head -4 | tr '\n' '|')"
+  [ "$(git -C "$SB_WORK" status --short)" = "$ctl_status" ] || cf "(a) git status differs from the loose control's"
+  [ "$(cat "$SB_WORK/process/MODULES" 2>/dev/null)" = "$ctl_rec" ] || cf "(a) process/MODULES differs from the loose control's"
+  [ ! -e "$SB_WORK/modules/example" ] || cf "(a) enable left a modules/example directory in the project"
+  _md_mod disable example
+  [ "$_md_rc" -eq 0 ] || cf "(b) disable exited $_md_rc: $_md_out"
+  st="$(git -C "$SB_WORK" status --short)"
+  [ -z "$st" ] || cf "(b) git status is not clean after disable: $(printf '%s' "$st" | tr '\n' '|' | cut -c1-200)"
+  [ "$(_md_snap "$SB_WORK")" = "$pre" ] || cf "(b) the tree after disable is not the tree before enable"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — module.sh list SHOWS A PACKED MODULE, READS A LOOSE COPY OF IT FIRST AND SAYS SO, AND PASSES OVER A PACK THAT IS NOT ONE.
+#   A tree pack beside the module pack is not listed and not read past its member list; a pack git cannot read is
+#   named with the command that says why, and the listing still shows the module.
+# =============================================================================
+case_module_list_shows_a_packed_module() {
+  cf_reset
+  local L="module.sh list shows a packed module with its version and 'disabled', reads a loose copy of it first and says so, lists no pack that holds no module, and names a pack it cannot read without losing the listing"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _md_sandbox
+  local names pdir pext line
+  names="$(_pkc_names)"; pdir="${names%% *}"; pext="${names#* }"; pext="${pext%% *}"
+  cp -R "$SB_WORK/modules/example" "$SB_TMP/loose-example"
+  _mp_pack_example || _fixture_die "${FUNCNAME[0]}: the example module was not packed"
+  mkdir -p "$SB_TMP/tsrc/docs" && printf 'x\n' > "$SB_TMP/tsrc/docs/x.md" \
+    && sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/tsrc" "$SB_WORK/$pdir/notmodule.$pext" notmodule 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the tree pack was not built"
+  _md_mod list
+  [ "$_md_rc" -eq 0 ] || cf "(a) list exited $_md_rc: $_md_out"
+  line="$(printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +disabled' || true)"
+  [ -n "$line" ] || cf "(a) list does not show the packed example module with its version and 'disabled': $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F 'notmodule' >/dev/null && cf "(b) list names a pack that holds no module"
+  printf '%s\n' "$_md_out" | grep -F 'loose copy' >/dev/null && cf "(a) list prints a shadow note with no loose copy"
+  printf 'not a bundle\n' > "$SB_WORK/$pdir/broken.$pext"
+  _md_mod list
+  [ "$_md_rc" -eq 0 ] || cf "(c) list exited $_md_rc beside an unreadable pack: $_md_out"
+  printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +disabled' >/dev/null || cf "(c) the listing lost the module beside an unreadable pack"
+  printf '%s\n' "$_md_out" | grep -F 'pack.sh verify broken' >/dev/null || cf "(c) the unreadable pack is not named with the command that says why: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  rm -f "$SB_WORK/$pdir/broken.$pext"
+  cp -R "$SB_TMP/loose-example" "$SB_WORK/modules/example"
+  sed -i.bak 's/^version:.*/version: 9.9.9/' "$SB_WORK/modules/example/module.manifest"; rm -f "$SB_WORK/modules/example/module.manifest.bak"
+  _md_mod list
+  printf '%s\n' "$_md_out" | grep -E '^  example +9\.9\.9 ' >/dev/null || cf "(d) list does not read the loose copy of a module that is also packed: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F 'a loose copy of it is read' >/dev/null || cf "(d) list does not say the loose copy is the one read"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(d) enable exited $_md_rc with a loose and a packed copy: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  grep -F '9.9.9' "$SB_WORK/process/MODULES" >/dev/null || cf "(d) enable did not read the loose copy: process/MODULES does not record its version"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A MODULE IS REFUSED A PATH A PACK THE MANIFEST LISTS HOLDS, AS IT IS ONE A LOOSE CORE FILE HOLDS.
+#   The manifest lists the pack, not its members: the pack's files are the kit's own all the same, whether it is unpacked
+#   (the path is taken) or not (a later unpack would collide with what the module placed). Operand: the example module
+#   places .claude/roles/example.md, and a fixture pack that holds that path is the only row that names it.
+# =============================================================================
+case_module_enable_refuses_a_path_a_listed_pack_holds() {
+  cf_reset
+  local L="module.sh enable refuses a path a pack listed in the shipped manifest holds, as the kit's own file, with a Next line, a record and nothing written, and a manifest that lists no such pack refuses nothing"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _md_sandbox
+  local names pdir pext s0="$SB_TMP/snap0" s1="$SB_TMP/snap1"
+  names="$(_pkc_names)"; pdir="${names%% *}"; pext="${names#* }"; pext="${pext%% *}"
+  mkdir -p "$SB_TMP/psrc/.claude/roles" "$SB_WORK/$pdir" "$SB_WORK/process" || _fixture_die "${FUNCNAME[0]}: no fixture directory"
+  printf 'the kit own role doc\n' > "$SB_TMP/psrc/.claude/roles/Example.md"
+  sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/psrc" "$SB_WORK/$pdir/fix.$pext" fix 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the pack was not built"
+  printf '%s  %s  KIT  -\n' "$(printf '%064d' 0)" "$pdir/fix.$pext" > "$SB_WORK/process/KIT-MANIFEST"
+  _md_snap "$SB_WORK" > "$s0"
+  _md_mod enable example
+  [ "$_md_rc" -eq 1 ] || cf "(a) enable exited $_md_rc, want 1: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F "one of the kit's own files" >/dev/null || cf "(a) the refusal does not say the path is one of the kit's own files: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F '.claude/roles/example.md' >/dev/null || cf "(a) the refusal does not name the path"
+  printf '%s\n' "$_md_out" | grep -F 'Next:' >/dev/null || cf "(a) no Next: line"
+  [ "$(_md_recs module-enable-conflict)" -ge 1 ] || cf "(a) no refusal=module-enable-conflict record"
+  _md_snap "$SB_WORK" > "$s1"
+  cmp -s "$s0" "$s1" || cf "(a) the refusal changed the tree"
+  # (b) control: a pack that does not hold the path.
+  rm -f "$SB_WORK/$pdir/fix.$pext"
+  mkdir -p "$SB_TMP/psrc2/docs" && printf 'x\n' > "$SB_TMP/psrc2/docs/x.md" \
+    && sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/psrc2" "$SB_WORK/$pdir/fix.$pext" fix 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the control pack was not built"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(b) enable refused when no pack the manifest lists holds the path (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — NO FILE A PACKED MODULE PLACES, AND NO LINE ENABLE PRINTS FOR IT, POINTS INTO A modules/<name>/ THE PROJECT LACKS.
+#   A module read from its pack leaves no modules/<name>/ in the project, so a path into it that does not say how to
+#   unpack it (./scripts/pack.sh unpack <name>) leads nowhere. Read: each source the manifest places, the SETUP.md enable
+#   prints, and enable's own output on a packed module (the example module, packed). The control is a planted module.
+# =============================================================================
+_pm_sources() {  # <module dir> — each source file the manifest places, and SETUP.md
+  sed -n -e 's/^file: *\([^ ]*\) -> .*/\1/p' -e 's/^arm: *\([^ ]*\) -> .*/\1/p' -e 's/^move-check: *\([^ ]*\) -> .*/\1/p' \
+    -e 's/^qa-cell: *\([^ ]*\) -> .*/\1/p' -e 's/^fragment: *[A-Za-z]* *[^ ]* *\([^ ]*\).*/\1/p' \
+    -e 's/^block: *[^ ]* *[^ ]* *\([^ ]*\).*/\1/p' -e 's/^gitignore: *\([^ ]*\).*/\1/p' "$1/module.manifest"
+  echo SETUP.md
+}
+_pm_dangling() {  # <module dir> <name> — "<file>:<line>" for each placed source or printed SETUP.md line naming modules/<name> without the unpack command
+  local d="$1" n="$2" f
+  while IFS= read -r f; do
+    [ -f "$d/$f" ] || continue
+    # enable prints SETUP.md without its KIT-CLASS marker, which says where the file stays in the kit.
+    { if [ "$f" = SETUP.md ]; then sed '/^<!-- KIT-CLASS:.*-->$/d' "$d/$f"; else cat "$d/$f"; fi; } \
+      | grep -n -F -e "modules/$n" | grep -v -F -e "pack.sh unpack $n" | sed "s|^|$f:|" || true
+  done <<PM_SRC_EOF
+$(_pm_sources "$d")
+PM_SRC_EOF
+  return 0
+}
+case_a_packed_module_names_no_path_a_packed_project_lacks() {
+  cf_reset
+  local L="no source file a module places, no SETUP.md and no line enable prints on a packed module names a modules/<name>/ path without the command that unpacks it, in the example module packed and in each module pack the kit ships"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  local t got kp="$REAL_SCRIPTS/lib/kitpack.sh" pack n members
+  t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  # THE CONTROL: one placed file and a SETUP.md that point into the module, one line that says how to unpack it.
+  mkdir -p "$t/c"
+  printf 'name: pk\nfile: a.md -> .claude/a.md\nfile: b.md -> .claude/b.md\n' > "$t/c/module.manifest"
+  printf 'see modules/pk/SETUP.md\n' > "$t/c/a.md"; printf 'run ./scripts/pack.sh unpack pk, then modules/pk/x\n' > "$t/c/b.md"
+  printf 'read modules/pk/README.md\n' > "$t/c/SETUP.md"
+  got="$(_pm_dangling "$t/c" pk | tr '\n' '|')"
+  [ "$got" = "a.md:1:see modules/pk/SETUP.md|SETUP.md:1:read modules/pk/README.md|" ] || cf "(instrument) the scan read its planted module as [$got]; the verdict below is untrustworthy"
+  rm -rf "$t"
+  _md_sandbox
+  got="$(_pm_dangling "$SB_WORK/modules/example" example)"
+  [ -z "$got" ] || cf "(a) the example module's own files point into modules/example/ without the unpack command: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-240)"
+  _mp_pack_example || _fixture_die "${FUNCNAME[0]}: the example module was not packed"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(b) enable exited $_md_rc on a packed module: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  got="$(printf '%s\n' "$_md_out" | grep -F -e 'modules/example' | grep -v -F -e 'pack.sh unpack example' || true)"
+  [ -z "$got" ] || cf "(b) enable's output on a packed module points into modules/example/ without the unpack command: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F 'pack.sh unpack example' >/dev/null || cf "(b) enable's output does not say how to get the module's setup script out of the pack"
+  # THE SHIPPED PACKS: each module pack this tree holds, read for the same.
+  t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
+    [ -f "$pack" ] || continue
+    n="${pack##*/}"; n="${n%.*}"
+    members="$(sh "$kp" ls "$pack" 2>/dev/null </dev/null)" || { cf "(c) the pack $n cannot be read: ./scripts/pack.sh verify $n says why"; continue; }
+    grep -q "^[0-7]* modules/$n/module.manifest\$" <<< "$members" || continue
+    mkdir -p "$t/$n" && sh "$kp" unpack "$pack" "$t/$n" >/dev/null 2>&1 </dev/null || { cf "(c) the pack $n was not unpacked"; continue; }
+    got="$(_pm_dangling "$t/$n/modules/$n" "$n")"
+    [ -z "$got" ] || cf "(c) the module pack $n places or prints a pointer into modules/$n/ that a packed project lacks: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-240)"
+  done
+  rm -rf "$t"
+  finish "$L"
+  teardown
+}

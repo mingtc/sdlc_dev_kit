@@ -21,10 +21,10 @@ Name your surface in one line before anything else: look at your tools.
 - **A: the `claude-artifacts` server.** `list_files`, `read_file` and `publish_files` are among them. This skill is written for A.
 - **B: the built-in `Artifact` tool.** `Artifact` is among them. Its steps differ in the notes marked **On B**, which come from the documentation and one short run (2026-11), not from many.
 - **Both:** use A. **Neither:** do not improvise and write no local stand-in. Say: "No artifact tools in this session, so nothing was sent to the canvas."
-  End with `Next: run the Designer in a Claude Code session signed in with /login (modules/design/SETUP.md).`
+  End with `Next: run the Designer in a Claude Code session signed in with /login.`
 
 Then make the sign-in call once: `list_artifacts` with `limit: 1` (A) or the `Artifact` tool's `list` (B). If it is refused, stop with
-`Next: run /login in Claude Code, then run /design-publish again (modules/design/SETUP.md).` An empty list is a pass.
+`Next: run /login in Claude Code, then run /design-publish again.` An empty list is a pass.
 
 Then `bash scripts/design/trunk-sync.sh check`. It stops, with a `Next:`, when local `<trunk>` is ahead of, behind or diverged from `origin/<trunk>`: carry that out or hand it to the human, then run it again.
 
