@@ -807,14 +807,16 @@ while IFS="$(printf '\t')" read -r p nh oh; do
   [ -f "$src" ] || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's manifest names $p, which the kit does not hold." "Next: unzip the release again from the original zip and run its copy; if the fresh copy refuses the same way, stop and hand off."
   known_old=""; [ -n "$oh" ] && [ "$oh" != "?" ] && known_old=1
   # process/ROLES as an earlier run of this pass left it (the project's role set moved into it): current.
-  if [ "$p" = process/ROLES ] && [ -f "$dst" ] && grep -qF "$UNS_ROLES_MARK" "$dst" 2>/dev/null; then
+  # Only when what stands before that mark IS the new kit's copy: a kit that changed the file since is not hidden behind the mark.
+  if [ "$p" = process/ROLES ] && [ -f "$dst" ] && grep -qF "$UNS_ROLES_MARK" "$dst" 2>/dev/null \
+     && [ "$(awk -v m="$UNS_ROLES_MARK" 'index($0, m) == 1 { exit } { print }' "$dst" 2>/dev/null)" = "$(cat "$src" 2>/dev/null)" ]; then
     n_current=$((n_current + 1))
     continue
   fi
   proven=""
   if [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] && [ -n "$known_old" ] && [ -f "$dst" ] && [ ! -L "$dst" ] && kit_us_member "$p"; then
-    if [ "$p" = scripts/config.sh ] && grep -qF 'lib/config-lib.sh' "$dst" 2>/dev/null; then
-      n_kept=$((n_kept + 1)); continue          # already the values stub: an earlier run of this pass converted it
+    if [ "$p" = scripts/config.sh ] && grep -qF 'lib/config-lib.sh' "$dst" 2>/dev/null && kit_us_is_new_stub "$dst" "$nh" "$UNS_DIR/stubcheck"; then
+      n_kept=$((n_kept + 1)); continue          # already the NEW kit's values stub with the project's values: an earlier run of this pass converted it
     fi
     if [ "$(sha_of "$dst")" != "$oh" ]; then
       if kit_us_prove "$p" "$oh" "$UNS_DIR/proof"; then
@@ -910,10 +912,15 @@ if [ "${#UNS_PROVEN_ROLE[@]}" -gt 0 ]; then
       fi
     fi
   fi
+  roles_say=""
+  if [ -z "$roles_ok" ]; then
+    roles_say="$(kit_us_role_lines "$TGT/process/ROLES" | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 } END { if (n) printf "" }')"
+    [ -z "$roles_say" ] || roles_say="the line(s) ${roles_say}"
+  fi
   for q in "${UNS_PROVEN_ROLE[@]}"; do
     if [ -n "$roles_ok" ]; then UNS_STAMPED+=("$q"); WRITE+=("$q")
     else
-      MERGE+=("$q"); MERGE_WHY+=("this project's role set is stamped into it, and so did the kit change it; the set moves to process/ROLES only once the new scripts/lib/role-set.sh and that file are in place, so merge those first and run this again")
+      MERGE+=("$q"); MERGE_WHY+=("this project's role set is stamped into it, and so did the kit change it; the set moves to process/ROLES only once the new scripts/lib/role-set.sh and that file are in place, which this run could not do because one of them is a merge item above: take those two first, add ${roles_say:-the lines for the role set} to process/ROLES, then take this file's new copy as it is")
     fi
   done
 fi
@@ -1047,7 +1054,7 @@ merge_keep() {
   case "$1" in
     scripts/config.sh) printf '%s' "; this file holds the project's own stamped values, so merge the new copy into it and keep ISSUE_PREFIX, PROJECT_NAME and POST_MERGE_PREP, and CODE_GLOBS and TEST_GLOBS (with their # DECLARED EMPTY comments), and kit-init's stamp receipt line" ;;
     scripts/verify.sh) printf '%s' "; this file holds the project's own gates, so merge the new copy into it and keep the project's GATES table" ;;
-    scripts/githooks/commit-msg) printf '%s' "; this file holds the project's own stamped values, so merge the new copy into it, keep your ROLE_PREFIXES line, and take the role-set block" ;;
+    scripts/githooks/commit-msg) printf '%s' "; an older kit-init wrote this project's role set into its ROLE_PREFIXES line, and the kit now reads the project's set from process/ROLES, so take the new copy as it is and put the set there (a -Role line removes a role the kit has, a plain line adds one)" ;;
   esac
 }
 disarm_path() {
@@ -1230,7 +1237,7 @@ MODNAMES_EOF
       echo "- [ ] merge ${MERGE[$i]} — ${MERGE_WHY[$i]}$(merge_keep "${MERGE[$i]}"); the new copy is $(staged_rel "${MERGE[$i]}")"
       i=$((i + 1))
     done
-    [ -z "$UNS_REFUSED_N" ] || [ "${#MERGE[@]}" -eq 0 ] || echo "- [ ] for each merge item above that this project changed beyond kit-init's stamps: open its new copy, re-apply only your own edits to it (leave <PREFIX> and <trunk> as written), save it as the project's file, and tick the item; --finish checks that no stamped id is left"
+    [ -z "$UNS_REFUSED_N" ] || [ "${#MERGE[@]}" -eq 0 ] || echo "- [ ] for each merge item above that this project changed beyond kit-init's stamps: open its new copy, re-apply only your own edits to it (leave <PREFIX> and <trunk> as written), save it as the project's file, and tick the item; --finish checks only that no role document or template still reads <your prefix>-NNN, not the trunk"
     for l in ${MOD_STAGED[@]+"${MOD_STAGED[@]}"}; do
       IFS='|' read -r mn t s w mst <<< "$l"
       echo "- [ ] merge $t$([ "$s" = - ] || echo " (block, slot $s)") — module $mn: $w; the module's new copy is $mst"

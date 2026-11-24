@@ -64,7 +64,8 @@ US_EOF
 _us_legacy_stamp() {
   local d="$1" p="$2" t="$3" r="${4:-}" f keys='KIT-CLASS: KIT-DISPOSITION: KIT-MODULES: KIT-FEEDBACK' k hide=() back=()
   for k in $keys; do hide+=(-e "s|$k|@@KM$(printf '%s' "$k" | tr -cd 'A-Za-z0-9')@@|g"); back+=(-e "s|@@KM$(printf '%s' "$k" | tr -cd 'A-Za-z0-9')@@|$k|g"); done
-  for f in "$d"/.claude/roles/*.md "$d"/.claude/templates/*.md; do
+  for f in "$d"/.claude/roles/*.md "$d"/.claude/roles/archive/*.md "$d"/.claude/templates/*.md; do
+    [ -f "$f" ] || continue
     sed -i.bak -e "s|<PREFIX>|$p|g" "$f"
     sed -i.bak -E "${hide[@]}" "$f"
     sed -i.bak -E -e "s|KIT-([^0-9])|$p-\1|g" "$f"
@@ -160,6 +161,44 @@ case_unstamp_accepts_only_what_the_old_manifest_row_proves() {
   _us_tree n1 XYZ main; grep -v 'Stamped by scripts/kit-init.sh' "$d/n1/scripts/config.sh" > "$d/n1/c" && mv "$d/n1/c" "$d/n1/scripts/config.sh"
   v="$(_us_verdicts "$d/n1" "$old")"
   [ "$v" = "STATE no-receipt" ] || cf "(h) a tree with no receipt did not say so: $(printf '%s' "$v" | tr '\n' '|')"
+  rm -rf "${d:?}"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — A TRUNK NAMED LIKE ONE OF THE DOCUMENTS' OWN WORDS DOES NOT STOP THE PROOF. The old stamp rewrote the word `main` in a role
+# document and the blank `<trunk>` in a template; a project whose trunk is `dev`, `trunk` or `release` has those very words all through
+# the shipped text, and reversing every whole word equal to the trunk puts `main` where the kit never had it, so no document of such a
+# project could be proven and every one became a merge item that asked an adopter who changed nothing to re-apply their edits.
+# This case runs the role documents and templates this kit SHIPS through the old stamp and back, for the trunks that collide with them
+# and for two that do not (main, develop): every one proves.
+# =============================================================================
+case_unstamp_proves_the_shipped_documents_for_a_trunk_named_like_their_own_words() {
+  cf_reset
+  local L="the stamp migration proves every shipped role document and template after the old stamp for the trunks main, develop, dev, trunk and release, the three that are words of the documents themselves included"
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree (the migration is deleted two releases after the stamping stopped)"; return; }
+  [ -d "$REAL_REPO_ROOT/.claude/roles" ] && [ -d "$REAL_REPO_ROOT/.claude/templates" ] || { skp "$L" "this tree holds no .claude/roles or .claude/templates to run through the stamp"; return; }
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifest with"; return; }
+  local d old t v want
+  d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  old="$d/old"; _us_old_kit "$old" nomanifest
+  rm -rf "$old/.claude/roles" "$old/.claude/templates"; mkdir -p "$old/.claude"
+  cp -R "$REAL_REPO_ROOT/.claude/roles" "$old/.claude/roles"; cp -R "$REAL_REPO_ROOT/.claude/templates" "$old/.claude/templates"
+  # What this tree ships may itself carry a project's stamp (an adopted tree whose documents were never reverted): only the notation is the operand.
+  grep -rqF '<PREFIX>' "$old/.claude/roles" "$old/.claude/templates" 2>/dev/null \
+    || { rm -rf "${d:?}"; skp "$L" "the role documents this tree holds carry no <PREFIX> notation, so there is no shipped text to stamp"; return; }
+  # This kit's templates explain their own notation in a header ("`<PREFIX>` and `<trunk>` below are NOTATION"), a sentence no older kit shipped
+  # and one the old stamp would have rewritten without a trailing dash: the lines are taken out so the operand is the shape the old stamp worked on.
+  find "$old/.claude" -type f -name '*.md' -exec sed -i.bak '/<PREFIX>[^-]/d' {} + && find "$old/.claude" -name '*.bak' -delete
+  _ku_manifest "$old"
+  want="$(cd "$old" && find .claude/roles .claude/templates -type f -name '*.md' | wc -l | tr -d ' ')"
+  [ "$want" -gt 0 ] || _fixture_die "${FUNCNAME[0]}: no shipped document found to stamp."
+  for t in main develop dev trunk release; do
+    cp -R "$old" "$d/p-$t"; _us_legacy_stamp "$d/p-$t" ABC "$t"
+    v="$(_us_verdicts "$d/p-$t" "$old" | grep '^\.claude/')"
+    [ "$(printf '%s\n' "$v" | grep -c ' PROVEN$')" -eq "$want" ] \
+      || cf "(trunk $t) the stamped documents did not all prove: $(printf '%s\n' "$v" | grep REFUSED | tr '\n' '|' | cut -c1-300)"
+  done
   rm -rf "${d:?}"
   finish "$L"
 }
@@ -332,6 +371,72 @@ case_verify_line_of_the_unstamp_action() {
   _v a-hand 1 XYZ shipped stub leftover
   rm -rf "${d:?}"
   finish "$L"
+}
+
+# =============================================================================
+# CASE — THE TWO "ALREADY CONVERTED" SKIPS CANNOT HIDE A LATER KIT CHANGE. A run that put the values stub and process/ROLES in place and was
+# killed before its checklist is run again; both files then already read as converted, and a skip that looked only for the mark or for the
+# library's name would leave them as they are even when the kit's copy has changed in the meantime. The skip holds only when what is there is
+# the NEW kit's copy plus the project's own lines; otherwise the ordinary rules list the file.
+# =============================================================================
+case_unstamp_skips_do_not_hide_a_kit_change_made_after_the_first_run() {
+  cf_reset
+  make_sandbox
+  local L="a values stub and a process/ROLES that an earlier run of the migration put in place are skipped only while they match the new kit's copy: once the kit has changed either, the run lists it as a merge item"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
+  _us_upgrade_pair none 'PM|Dev|QA'
+  local cl="$KU_T/$KU_CHECKLIST_REL"
+  _ku_run up1 --into "$KU_T"
+  [ "$(_ku_rc up1)" = 0 ] || { cf "(control) the first run exited $(_ku_rc up1): $(_ku_out up1)"; finish "$L"; teardown; return; }
+  grep -qF 'lib/config-lib.sh' "$KU_T/scripts/config.sh" && grep -qF 'Written by scripts/kit-upgrade.sh' "$KU_T/process/ROLES" \
+    || { cf "(control) the first run converted neither scripts/config.sh nor process/ROLES"; finish "$L"; teardown; return; }
+  # killed after its writes and before its checklist: the checklist and the staging are gone, what it wrote is committed
+  rm -rf "$KU_T/.kit-upgrade" "$cl"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the converted files" >/dev/null 2>&1
+  # (control) the same kit again: neither file is listed
+  _ku_run up2 --into "$KU_T"
+  if [ "$(_ku_rc up2)" = 0 ] && [ -f "$cl" ]; then
+    grep -F 'merge scripts/config.sh' "$cl" >/dev/null && cf "(control) the unchanged kit made scripts/config.sh a merge item"
+    grep -F 'merge process/ROLES' "$cl" >/dev/null && cf "(control) the unchanged kit made process/ROLES a merge item"
+  fi
+  rm -rf "$KU_T/.kit-upgrade" "$cl"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "again" >/dev/null 2>&1
+  # the kit changes both since
+  printf '# a line the kit added to the stub after the first run\n' >> "$KU_NEW/scripts/config.sh"
+  printf '# a line the kit added to its role file after the first run\n' >> "$KU_NEW/process/ROLES"
+  _ku_manifest "$KU_NEW"
+  _ku_run up3 --into "$KU_T"
+  [ "$(_ku_rc up3)" = 0 ] || { cf "the run over the changed kit exited $(_ku_rc up3): $(_ku_out up3)"; finish "$L"; teardown; return; }
+  grep -F 'merge scripts/config.sh' "$cl" >/dev/null || cf "the kit changed the values stub and the run did not list scripts/config.sh: $(grep '^- \[' "$cl" | cut -c1-100 | tr '\n' '|')"
+  grep -F 'merge process/ROLES' "$cl" >/dev/null || cf "the kit changed process/ROLES and the run did not list it: $(grep '^- \[' "$cl" | cut -c1-100 | tr '\n' '|')"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A ROLE SCRIPT THE MIGRATION COULD NOT MOVE TO process/ROLES NAMES A ROUTE THAT WORKS. When process/ROLES or the new
+# scripts/lib/role-set.sh is itself a merge item, the stamped role set cannot be moved in this run. The item must not say "run this again"
+# (a run again over a staged upgrade changes nothing); it names the lines to add to process/ROLES and what to do with the file.
+# =============================================================================
+case_unstamp_role_script_item_names_a_route_a_rerun_is_not() {
+  cf_reset
+  make_sandbox
+  local L="a stamped role script whose set could not move to process/ROLES (that file being a merge item) is a merge item that names the lines to add there and does not tell the adopter to run the upgrade again"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
+  _us_upgrade_pair none 'PM|Dev|QA'
+  local cl="$KU_T/$KU_CHECKLIST_REL" item
+  printf '# the project'"'"'s own role file\nSpecial\n' > "$KU_T/process/ROLES"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "own roles" >/dev/null 2>&1
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || { cf "the upgrade exited $(_ku_rc up): $(_ku_out up)"; finish "$L"; teardown; return; }
+  grep -F 'merge process/ROLES' "$cl" >/dev/null || cf "(control) process/ROLES is not a merge item, so the role scripts had a place to move to"
+  item="$(grep -F 'merge scripts/move-issue.sh' "$cl" | head -1)"
+  [ -n "$item" ] || { cf "scripts/move-issue.sh, whose set could not move, is not a merge item: $(grep '^- \[' "$cl" | cut -c1-100 | tr '\n' '|')"; finish "$L"; teardown; return; }
+  [[ "$item" != *"run this again"* ]] || cf "the item sends the adopter to run the upgrade again, which changes nothing: $item"
+  [[ "$item" == *"-Architect"* && "$item" == *"-Refactorer"* ]] || cf "the item does not name the lines the project's set needs in process/ROLES: $item"
+  finish "$L"
+  teardown
 }
 
 # _us_up <project> [VAR=value…] — the NEW kit's kit-upgrade.sh over <project>, from outside both trees, marked so the kill stand-ins can

@@ -22,8 +22,8 @@
 # Issue / bug prefix. Generated filenames look like ${ISSUE_PREFIX}-001-<slug>.md.
 # Who reads it:  grep -rlF ISSUE_PREFIX scripts --include='*.sh'
 #
-# `KIT` is the SHIPPED PLACEHOLDER, not a recommendation. kit-init.sh derives the old value
-# from this line, so it must stay alphanumeric and start with a letter. Replace it on day one:
+# `KIT` is the SHIPPED PLACEHOLDER, not a recommendation. kit-init.sh reads the shipped value from the
+# declaration in scripts/config.sh, so it must stay alphanumeric and start with a letter. Replace it on day one:
 #   ./scripts/kit-init.sh --prefix XYZ --trunk main
 
 # PRD prefix. Generated filenames look like ${PRD_PREFIX}-001-<slug>.md; the default is fine
@@ -33,8 +33,8 @@
 # THE ONE FALLBACK LITERAL FOR THIS NAME: consumers source this file and write "${PRD_PREFIX}"
 # bare. A second ":-PRD" in a consumer is a second authority.
 
-# Project name, as the role docs and templates spell it. kit-init.sh reads this default to
-# learn the name the travelling docs carry, rewrites them, and counts what it left behind.
+# Project name, as PROJECT.md spells it. kit-init.sh writes the project's name into the declaration in
+# scripts/config.sh on day one; no kit file carries it.
 
 # Archive sweep threshold: how many issues progress/qa_complete/ may hold before
 # check-board.sh's arm (b) flags it as due for a sweep (./scripts/archive.sh --apply).

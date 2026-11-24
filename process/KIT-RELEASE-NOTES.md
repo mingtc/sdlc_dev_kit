@@ -319,7 +319,7 @@ columns and never the cards.*
 
 ### Changed
 
-- **`kit-init.sh` writes no kit file, so a file you never touched is a file an upgrade replaces.** Day one used to write your issue prefix, trunk and role set into the role documents, the card templates, `scripts/config.sh` and, with `--roles`, five scripts, and every later upgrade of those files was a hand merge with no base. Now the role documents and templates keep `<PREFIX>-NNN` and `<trunk>` as notation, your values live in `scripts/config.sh` (a short file of seven declarations that sources `scripts/lib/config-lib.sh`, the kit's code and the prose that explains each knob) and `process/ROLES`, and the checks that counted stamps now count that nothing was changed. The upgrade no longer lists "stamp what arrived".
+- **`kit-init.sh` writes no kit file, so a file you never touched is a file an upgrade replaces.** Day one used to write your issue prefix, trunk and role set into the role documents, the card templates, `scripts/config.sh` and, with `--roles`, the scripts that carried the role set, and every later upgrade of those files was a hand merge with no base. Now the role documents and templates keep `<PREFIX>-NNN` and `<trunk>` as notation, your values live in `scripts/config.sh` (a short file of just the declarations that sources `scripts/lib/config-lib.sh`, the kit's code and the prose that explains each knob) and `process/ROLES`, and the checks that counted stamps now count that nothing was changed. The upgrade no longer lists "stamp what arrived".
 
 ## [0.13.1] — 2026-11-24
 

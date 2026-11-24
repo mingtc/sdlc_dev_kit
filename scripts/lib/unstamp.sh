@@ -2,7 +2,7 @@
 # KIT-CLASS: KIT — the one-time migration for a project that kit-init.sh stamped: show, by the project's own manifest row, that a file differs from what the old kit shipped by nothing but the stamps. See process/EXTRACTION.md.
 #
 # WHAT IT IS FOR. Older kit-init.sh runs wrote the project's issue prefix, trunk and role set into kit-owned
-# files (the role documents, the card templates, scripts/config.sh and, with --roles, five scripts), so every
+# files (the role documents, the card templates, scripts/config.sh and, with --roles, the scripts that carried the role set), so every
 # later upgrade of those files was a hand merge with no base. kit-init.sh no longer does that. A project that
 # was stamped before still holds stamped copies; kit-upgrade.sh sources this file and, for each such file,
 # asks one question: reverse the stamps, and is the result byte-equal to the project's OWN old manifest row?
@@ -83,18 +83,54 @@ _kit_us_restore() {
   sed -E "${a[@]}"
 }
 
-# _kit_us_doc <file> <role|tpl> — the file as the old kit shipped it, at the anchors the stamp wrote: the
-# prefix (every shipped <PREFIX> is followed by `-`), and the trunk word — in a role document only when the
-# trunk is not the shipped one, in a template always (templates are rewritten even when it is).
+# _kit_us_trunk <role|tpl> <keep|rev> <the new kit's copy of the file> — the trunk half of the reversal, a filter. The old stamp wrote
+# the trunk in exactly two ways: the word the kit shipped as its trunk (`main`) in a role document, and the blank `<trunk>` in a
+# template (templates also took the word). A word that merely EQUALS this project's trunk (`dev`, `trunk`, `release`) was never
+# stamped, so no blanket replacement can tell them apart. The new kit's copy of the file tells them apart line by line: a line
+# the new kit has too is left as it is; a line that is the new kit's line with the stamp applied goes back to it; any other line
+# is the kit's changed text, and `keep` leaves it while `rev` reverses every whole word on it. The caller proves the result by
+# its hash, so a wrong guess costs a refusal and never a wrong file.
+_kit_us_trunk() {
+  KT="$KUS_TRUNK" KO="$KUS_OLD_TRUNK" awk -v kind="$1" -v var="$2" -v nf="$3" '
+    function isl(c) { return c != "" && index("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", c) > 0 }
+    function wrep(s, from, to,   out, i, n, b, a) {
+      out = ""; n = length(from); prev = ""
+      while ((i = index(s, from)) > 0) {
+        b = (i == 1) ? prev : substr(s, i - 1, 1); a = substr(s, i + n, 1)
+        if (!isl(b) && !isl(a)) { out = out substr(s, 1, i - 1) to; prev = substr(from, n, 1) }
+        else { out = out substr(s, 1, i + n - 1); prev = substr(from, n, 1) }
+        s = substr(s, i + n)
+      }
+      return out s
+    }
+    function lit(s, from, to,   out, i) {
+      out = ""
+      while ((i = index(s, from)) > 0) { out = out substr(s, 1, i - 1) to; s = substr(s, i + length(from)) }
+      return out s
+    }
+    function stamped(l,   r) {
+      r = l
+      if (kind == "tpl") r = lit(r, "<trunk>", ENVIRON["KT"])
+      if (ENVIRON["KT"] != ENVIRON["KO"]) r = wrep(r, ENVIRON["KO"], ENVIRON["KT"])
+      return r
+    }
+    function back(l) { return (kind == "tpl") ? wrep(l, ENVIRON["KT"], "<trunk>") : wrep(l, ENVIRON["KT"], ENVIRON["KO"]) }
+    BEGIN { while ((getline l < nf) > 0) { have[l] = 1; st = stamped(l); if (st != l && !(st in map)) map[st] = l } }
+    { if ($0 in have) print
+      else if ($0 in map) print map[$0]
+      else if (var == "rev") print back($0)
+      else print }'
+}
+
+# _kit_us_doc <file> <role|tpl> <keep|rev> <the new kit's copy> — the file as the old kit shipped it, at the anchors the stamp wrote:
+# the prefix (every shipped <PREFIX> is followed by `-`), then the trunk (above). A role document is only touched when the project's
+# trunk is not the shipped one; a template always is.
 _kit_us_doc() {
-  local f="$1" kind="$2" rep
-  if [ "$kind" = role ]; then rep="$KUS_OLD_TRUNK"; else rep='<trunk>'; fi
+  local f="$1" kind="$2"
   _kit_us_hide < "$f" \
     | sed -E -e "s/(^|[^A-Za-z0-9])${KUS_PFX}-/\1<PREFIX>-/g" -e "s/(^|[^A-Za-z0-9])${KUS_PFX}-/\1<PREFIX>-/g" \
-    | { if [ "$kind" = tpl ] || [ "$KUS_TRUNK" != "$KUS_OLD_TRUNK" ]; then
-          sed -E -e "s@(^|[^A-Za-z])${KUS_TRUNK_LIT}([^A-Za-z]|\$)@\1${rep}\2@g" -e "s@(^|[^A-Za-z])${KUS_TRUNK_LIT}([^A-Za-z]|\$)@\1${rep}\2@g"
-        else cat; fi; } \
-    | _kit_us_restore
+    | _kit_us_restore \
+    | { if [ "$kind" = tpl ] || [ "$KUS_TRUNK" != "$KUS_OLD_TRUNK" ]; then _kit_us_trunk "$kind" "$3" "$4"; else cat; fi; }
 }
 
 _kit_us_region() { awk -v n="$2" '$0 == n"=(" {p=1} p {print} p && $0 == ")" {exit}' "$1"; }
@@ -127,15 +163,27 @@ kit_us_prove() {
   [ -f "$f" ] || return 1   # return-class: predicate
   case "$p" in
     scripts/config.sh)   _kit_us_config "$f" > "$out" ;;
-    .claude/roles/*)     _kit_us_doc "$f" role > "$out" ;;
-    .claude/templates/*) _kit_us_doc "$f" tpl > "$out" ;;
+    .claude/roles/*|.claude/templates/*)
+      # Two readings of a line the new kit does not have; the hash decides which, if either, is the old kit's file.
+      local kind=role v; case "$p" in .claude/templates/*) kind=tpl ;; esac
+      for v in keep rev; do
+        _kit_us_doc "$f" "$kind" "$v" "$KUS_SRC/$p" > "$out"
+        [ -n "$oh" ] && [ "$(kit_us_sha "$out")" = "$oh" ] && return 0   # return-class: predicate
+      done ;;
     *) sed -e "s@$(kit_us_lit "$KUS_PROJ_ROLES")@${KUS_OLD_ROLES}@g" "$f" > "$out" ;;
   esac
   [ -n "$oh" ] && [ "$(kit_us_sha "$out")" = "$oh" ]   # return-class: predicate
 }
 
+# kit_us_is_new_stub <the project's scripts/config.sh> <sha256 of the new kit's copy> <scratch file> — 0 only when the file is that copy with
+# the project's own values and the receipt in it, which is what a run of this pass leaves; a stub the kit has changed since is not.
+kit_us_is_new_stub() {
+  [ -f "$1" ] && [ -n "$2" ] || return 1   # return-class: predicate
+  _kit_us_config "$1" > "$3" 2>/dev/null && [ "$(kit_us_sha "$3")" = "$2" ]   # return-class: predicate
+}
+
 # kit_us_convert_config <out> — the project's scripts/config.sh as the NEW kit's frozen values stub, carrying the
-# project's own value lines and regions copied byte for byte (the five declarations, the CODE_GLOBS and TEST_GLOBS
+# project's own value lines and regions copied byte for byte (the scalar declarations, the CODE_GLOBS and TEST_GLOBS
 # regions with whatever comment lines sit inside them) and kit-init's receipt. The function text and the prose are not
 # copied: they are the library's now. Status 1 when the new kit's stub is not there to build on.
 kit_us_convert_config() {
