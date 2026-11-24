@@ -26,6 +26,7 @@
 #   scripts/update_vendored.sh --print-unfilled  # the seams still holding a <blank>, one per line
 #   scripts/update_vendored.sh --print-config    # CONSUMER_CONFIG, one NAME=... line each (for setup-consumer.sh)
 #   scripts/update_vendored.sh --print-install-hint <artifact path>  # the first-install hint (for setup-consumer.sh)
+#   scripts/update_vendored.sh --print-docs      # the release documents it drops into ./vendor/, one file name each (for setup-consumer.sh)
 #
 # TWO PATHS, and you never have to choose. It first tries the DISTRIBUTION-BRANCH
 # FAST PATH — a shallow clone of the upstream's consumer-only branch, which
@@ -276,7 +277,7 @@ case "${1:-}" in
     -h|--help) usage; exit 0 ;;
     # An unrecognised option exits 2 and names itself (process/contracts/issue-creation.md
     # § 3). The known flags are matched first.
-    --check|--print-seams|--print-unfilled|--print-config|--print-install-hint) : ;;
+    --check|--print-seams|--print-unfilled|--print-config|--print-install-hint|--print-docs) : ;;
     -?*) printf '%s: unknown option %s\n' "$(basename "$0")" "$1" >&2
          printf '       Run  %s --help  for the usage.\n' "$(basename "$0")" >&2
          exit 2 ;;
@@ -308,6 +309,12 @@ fi
 if [ "${1:-}" = "--print-config" ]; then   # one `NAME=...  # what` line per CONSUMER_CONFIG entry
     for _e in ${CONSUMER_CONFIG[@]+"${CONSUMER_CONFIG[@]}"}; do
         printf '%-24s # %s\n' "${_e%%|*}=..." "${_e#*|}"
+    done
+    exit 0
+fi
+if [ "${1:-}" = "--print-docs" ]; then   # the file each RELEASE_DOCS row is dropped as, in ./vendor/
+    for _e in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
+        printf '%s-%s.md\n' "$VENDORED_NAME" "${_e##*|}"
     done
     exit 0
 fi
@@ -413,13 +420,24 @@ notes_subsections() {   # <release document> <version>
     ' "$1"
 }
 
+# The file a RELEASE_DOCS row's path is dropped as in ./vendor/, or empty when no row has that path.
+dropped_doc_name() {   # <repo-relative path>
+    local _e
+    for _e in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
+        if [ "${_e%%|*}" = "$1" ]; then printf '%s-%s.md' "$VENDORED_NAME" "${_e##*|}"; return 0; fi
+    done
+    return 0
+}
+
 # Report what changed between the vendored version and the latest tag, from a
 # THROWAWAY shallow clone deleted before this returns. STRICTLY REPORT-ONLY:
 # nothing in the consumer repo is written, every failure path prints a note and
 # returns SUCCESS, and output goes to stderr so --check's stdout stays one line.
 print_notes_delta() {   # <vendored version> <latest version> <latest tag>
     local from="$1" to="$2" tag="$3"
-    local work clone notes changelog span v header
+    local work clone notes changelog span v header notes_name changelog_name
+    notes_name="$(dropped_doc_name "$NOTES_DOC_PATH")"
+    changelog_name=""; [ -z "$CHANGELOG_DOC_PATH" ] || changelog_name="$(dropped_doc_name "$CHANGELOG_DOC_PATH")"
 
     if [ -z "$NOTES_DOC_PATH" ]; then
         log "NOTE: no release-notes document is configured (NOTES_DOC_PATH) — skipping the what-changed report."
@@ -472,7 +490,7 @@ print_notes_delta() {   # <vendored version> <latest version> <latest tag>
         header="$(notes_headers "$notes" | grep "^${v}|" | head -1 | cut -d'|' -f2- || true)"
         if [ -z "$header" ]; then
             log "  NOTE: ${v} has no release-notes section — see" \
-                "${VENDORED_NAME}-CHANGELOG.md for that release."
+                "${changelog_name:-${CHANGELOG_DOC_PATH:-the changelog}} for that release."
             continue
         fi
         log "  $header"
@@ -482,7 +500,8 @@ print_notes_delta() {   # <vendored version> <latest version> <latest tag>
     done <<SPAN
 $span
 SPAN
-    log "  (full text: ${VENDOR_DIR}/${VENDORED_NAME}-RELEASE_NOTES.md, refreshed when you update)"
+    if [ -n "$notes_name" ]; then log "  (full text: ${VENDOR_DIR}/${notes_name}, refreshed when you update)"
+    else log "  (full text: ${NOTES_DOC_PATH} in the upstream repository)"; fi
     log ""
     rm -rf "$work"
 }
@@ -653,11 +672,6 @@ git -C "$CLONE" checkout --quiet "refs/tags/$TAG" 2>/dev/null \
     || git -C "$CLONE" checkout --quiet "$TAG" \
     || die "tag not found: $TAG"
 
-# The release documents are dropped from the CHECKED-OUT TAG's own tree, before
-# and independently of the build, so a consumer can see what changed in-band.
-mkdir -p "$VENDOR_DIR"
-drop_release_docs "$CLONE" tag
-
 log "Building the artifact…"
 build_artifact "$WORK/dist" "$CLONE"
 
@@ -670,8 +684,12 @@ ARTIFACT=$(printf '%s\n' "$ARTIFACTS" | head -1)
 ARTIFACT_NAME="${ARTIFACT##*/}"
 
 # Remove older vendored artifacts so EXACTLY ONE is pinned.
+mkdir -p "$VENDOR_DIR"
 rm -f "$VENDOR_DIR"/$ARTIFACT_GLOB
 cp "$ARTIFACT" "$VENDOR_DIR/$ARTIFACT_NAME"
+# The release documents come from the CHECKED-OUT TAG's own tree, once the build has produced the artifact they
+# describe: a failed build leaves the older documents beside the older artifact.
+drop_release_docs "$CLONE" tag
 
 log ""
 log "Vendored: $VENDOR_DIR/$ARTIFACT_NAME  (built from tag $TAG)"

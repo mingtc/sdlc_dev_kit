@@ -22,6 +22,12 @@
 > have said: "Residue: none" is a claim, and § Residue is where it gets checked. An empty section
 > says so explicitly.
 >
+> **A short form, for a run of one or two issues with no incident.** Write § 1 (the landing table, with
+> each gate's verbatim result in its row), § 9 (decisions) and § 10 (residue), and put one line under the
+> STATUS banner naming every other section and why it is left out ("§§ 2–8 and 11 omitted: <n> issue(s),
+> no incident, gates quoted in § 1"), so each still says what it would have said. The independence clause
+> and the closing checklist stand. Any incident, or a third issue, is the full report.
+>
 > **Open it early, write it as you go.** A report started at close is a report reconstructed from
 > memory. Open it after the first leg, keep the landing table current, and mark unfinished issues
 > `IN FLIGHT` / `NOT STARTED` so an interrupted run leaves a truthful artifact.

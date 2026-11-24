@@ -188,6 +188,11 @@ DIST_ARTIFACT_GLOB=""
 # ships without it.
 DIST_DOCS=(
 )
+# With no BUILD_COMMAND the manifest is the build, and its tarball is <stem>-X.Y.Z.tar.gz: set the
+# stem to the VENDORED_NAME the consumer updater (consumers/update_vendored.sh) is configured with;
+# empty, it is this checkout's directory name. A document's name on the branch is that updater's
+# `<VENDORED_NAME>-<LABEL>.md`.
+DIST_ARTIFACT_NAME=""
 DIST_BRANCH="${RELEASE_DIST_BRANCH:-dist}"
 
 # ── WHAT LEAVES THE BUILDING (gate g) ────────────────────────────────────────
@@ -306,15 +311,22 @@ _bump_expr() {  # <line-prefix> <quote> <replacement>  → prints the sed expres
 _sha256_of() {
   if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
   elif command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
-  else printf 'NO-SHA256-TOOL-ON-THIS-HOST'; fi
+  else return 1; fi
 }
+# A host with neither tool would hash every file to nothing, and a manifest checked there would match.
+if { [ "$APPROVE_SHIPPED" = true ] || [ -n "$SHIP_MANIFEST" ]; } \
+   && ! command -v shasum >/dev/null 2>&1 && ! command -v sha256sum >/dev/null 2>&1; then
+  kit_refuse 1 sha256-tool-missing \
+    "release.sh: neither shasum nor sha256sum is on this host, so the ship manifest cannot be hashed. Nothing was written." \
+    "Next: install one of them (shasum comes with perl; sha256sum with coreutils), then re-run."
+fi
 _ship_manifest_paths() {
   grep -v '^[[:space:]]*#' "$REPO_ROOT/$SHIP_MANIFEST" 2>/dev/null \
-    | awk 'NF{ $1=""; sub(/^[[:space:]]+/,""); print }'
+    | awk 'NF{ sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/,""); print }'
 }
 _ship_recorded_hash() {  # <path> → the hash the manifest records for it
   grep -v '^[[:space:]]*#' "$REPO_ROOT/$SHIP_MANIFEST" 2>/dev/null \
-    | awk -v p="$1" '{ h=$1; $1=""; sub(/^[[:space:]]+/,""); if ($0==p) print h }' | head -1
+    | awk -v p="$1" '{ h=$1; l=$0; sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/,"",l); if (l==p) print h }' | head -1
 }
 _ship_hash() {  # <file-on-disk> <its-repo-relative-path> → sha256, version normalised out
   local f="$1" rel="$2" rec v_path v_rest prefix q tmp out
@@ -334,7 +346,12 @@ _ship_hash() {  # <file-on-disk> <its-repo-relative-path> → sha256, version no
 # ── --approve-shipped: re-record what may leave, after a person has looked. ───
 #
 # The hash proves somebody re-approved AFTER the change, not that they read the diff; so the
-# diffs are PRINTED rather than summarised.
+# diffs are PRINTED rather than summarised: against the commit the last record names in its
+# `# approved-at:` line, because a change that is committed or staged is no diff of the working tree.
+_approved_at_line() {  # → the manifest's header line naming the commit this record was made at
+  local sha; sha="$(git -C "$REPO_ROOT" rev-parse --verify -q HEAD 2>/dev/null || true)"
+  [ -z "$sha" ] || printf '# approved-at: %s\n' "$sha"
+}
 if [ "$APPROVE_SHIPPED" = true ]; then
   if [ -z "$SHIP_MANIFEST" ]; then
     _as_out="release/shipped.sha256"
@@ -345,6 +362,7 @@ if [ "$APPROVE_SHIPPED" = true ]; then
       echo "# DELETE EVERY LINE THAT MUST NOT LEAVE before setting SHIP_MANIFEST to this path."
       echo "# progress/ is listed below and is the thing to think hardest about: this process"
       echo "# fills it with candid review notes, by design."
+      _approved_at_line
     } > "$REPO_ROOT/$_as_out"
     _as_n=0
     while IFS= read -r _as_f; do
@@ -354,7 +372,7 @@ if [ "$APPROVE_SHIPPED" = true ]; then
       printf '%s  %s\n' "$(_ship_hash "$REPO_ROOT/$_as_f" "$_as_f")" "$_as_f" >> "$REPO_ROOT/$_as_out"
       _as_n=$(( _as_n + 1 ))
     done <<EOF
-$(git -C "$REPO_ROOT" ls-files)
+$(git -C "$REPO_ROOT" -c core.quotePath=false ls-files)
 EOF
     echo "release.sh: wrote a DRAFT manifest of $_as_n tracked file(s) to $_as_out."
     echo "            It lists EVERYTHING. Read it, delete what must not leave, then set"
@@ -365,14 +383,21 @@ EOF
     || kit_refuse 1 ship-manifest-missing \
          "release.sh: SHIP_MANIFEST names '$SHIP_MANIFEST', which does not exist." \
          "Next: correct SHIP_MANIFEST in the config block, or clear it and run  ./scripts/release.sh --approve-shipped  to draft a manifest."
-  _as_changed=0
+  _as_changed=0; _as_nodiff=0
+  _as_base="$(sed -n 's/^# approved-at: \([0-9a-f]\{7,64\}\)$/\1/p' "$REPO_ROOT/$SHIP_MANIFEST" | head -1)"
+  [ -z "$_as_base" ] || git -C "$REPO_ROOT" rev-parse --verify -q "$_as_base^{commit}" >/dev/null 2>&1 || _as_base=""
   while IFS= read -r _as_f; do
     [ -n "$_as_f" ] || continue
     if [ ! -f "$REPO_ROOT/$_as_f" ]; then echo "── GONE     $_as_f"; _as_changed=$(( _as_changed + 1 )); continue; fi
     if [ "$(_ship_recorded_hash "$_as_f")" != "$(_ship_hash "$REPO_ROOT/$_as_f" "$_as_f")" ]; then
       _as_changed=$(( _as_changed + 1 ))
       echo "── CHANGED  $_as_f"
-      git -C "$REPO_ROOT" --no-pager diff --no-color -- "$_as_f" | sed 's/^/    /' || true
+      _as_diff="$(git -C "$REPO_ROOT" --no-pager diff --no-color ${_as_base:+"$_as_base"} -- "$_as_f" || true)"
+      if [ -n "$_as_diff" ]; then printf '%s\n' "$_as_diff" | sed 's/^/    /'
+      else
+        _as_nodiff=$(( _as_nodiff + 1 ))
+        echo "    (no diff to show${_as_base:+ against $_as_base}: read it with  git log -p -- $_as_f )"
+      fi
     fi
   done <<EOF
 $(_ship_manifest_paths)
@@ -382,7 +407,8 @@ EOF
     exit 0
   fi
   _as_tmp="$(mktemp)"
-  grep '^[[:space:]]*#' "$REPO_ROOT/$SHIP_MANIFEST" > "$_as_tmp" 2>/dev/null || true
+  grep '^[[:space:]]*#' "$REPO_ROOT/$SHIP_MANIFEST" 2>/dev/null | grep -v '^# approved-at: ' > "$_as_tmp" || true
+  _approved_at_line >> "$_as_tmp"
   while IFS= read -r _as_f; do
     [ -n "$_as_f" ] || continue
     [ -f "$REPO_ROOT/$_as_f" ] || continue
@@ -393,7 +419,12 @@ EOF
   mv "$_as_tmp" "$REPO_ROOT/$SHIP_MANIFEST"
   echo
   echo "release.sh: re-recorded $_as_changed changed path(s) in $SHIP_MANIFEST."
-  echo "            THIS RECORDS THAT YOU RE-APPROVED, NOT THAT YOU READ. The diffs are above."
+  if [ "$_as_nodiff" -eq 0 ]; then
+    echo "            THIS RECORDS THAT YOU RE-APPROVED, NOT THAT YOU READ. The diffs are above."
+  else
+    echo "            THIS RECORDS THAT YOU RE-APPROVED, NOT THAT YOU READ. No diff could be shown for $_as_nodiff"
+    echo "            path(s) above: read each with  git log -p -- <path>."
+  fi
   exit 0
 fi
 
@@ -426,7 +457,13 @@ NUM_RE="${NUM//./\\.}"                      # dot-escaped for grep -E
 
 # ── Resolve the trunk. Same three-step chain as the kanban worktree, and the last
 #    link is READ FROM that library rather than re-typed here.
+# A URL has no refs/remotes/<URL>/HEAD and nothing to set one on: it names its trunk by what it answers.
+_REMOTE_IS_URL=false
+git remote get-url "$REMOTE" >/dev/null 2>&1 || _REMOTE_IS_URL=true
 DEFAULT_BRANCH="$(git symbolic-ref --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null | sed "s|^$REMOTE/||" || true)"
+if [ -z "$DEFAULT_BRANCH" ] && [ "$_REMOTE_IS_URL" = true ] && [ "$NO_FETCH" != true ]; then
+  DEFAULT_BRANCH="$(git ls-remote --symref "$REMOTE" HEAD 2>/dev/null | sed -n 's|^ref: refs/heads/\([^[:space:]]*\)[[:space:]]*HEAD$|\1|p' | head -1 || true)"
+fi
 if [ -z "$DEFAULT_BRANCH" ]; then
   DEFAULT_BRANCH="$(git config --get init.defaultBranch 2>/dev/null || true)"
   # STEP 2 IS A FALLBACK AND IT WARNS, like every link below the first: init.defaultBranch is
@@ -437,11 +474,18 @@ if [ -z "$DEFAULT_BRANCH" ]; then
       echo "            ('$DEFAULT_BRANCH'), because $REMOTE/HEAD is not set. That is this MACHINE's"
       echo "            preference for new repositories, not what $REMOTE calls its trunk, and the"
       echo "            two are not required to agree. Settle it:"
-      echo "              git remote set-head $REMOTE <your-trunk>"
-      echo "            NOT --auto: it asks the REMOTE for its HEAD, and in this state the remote"
-      echo "            does not have a usable one — measured, it exits 1 with \"Cannot determine"
-      echo "            remote HEAD\" against a bare repo whose HEAD names a branch nothing pushed."
-      echo "            Where you control the bare side, set it there instead:"
+      if [ "$_REMOTE_IS_URL" = true ]; then
+        echo "              $REMOTE is a URL, so it has no HEAD to set: name it as a remote"
+        echo "              (git remote add <name> $REMOTE; RELEASE_REMOTE=<name>), then:"
+        echo "              git remote set-head <name> <your-trunk>"
+        echo "            Where you control the bare side, set it there instead:"
+      else
+        echo "              git remote set-head $REMOTE <your-trunk>"
+        echo "            NOT --auto: it asks the REMOTE for its HEAD, and in this state the remote"
+        echo "            does not have a usable one — measured, it exits 1 with \"Cannot determine"
+        echo "            remote HEAD\" against a bare repo whose HEAD names a branch nothing pushed."
+        echo "            Where you control the bare side, set it there instead:"
+      fi
       echo "              git -C <repo>.git symbolic-ref HEAD refs/heads/<your-trunk>"
     } >&2
   fi
@@ -453,7 +497,11 @@ if [ -z "$DEFAULT_BRANCH" ]; then
     echo "release.sh: the trunk is a GUESS ('$DEFAULT_BRANCH') — neither $REMOTE/HEAD nor"
     echo "            init.defaultBranch is set. Cutting a release against a guessed trunk is"
     echo "            not something this script will do quietly. Settle it first:"
-    echo "              git remote set-head $REMOTE <your-trunk>"
+    if [ "$_REMOTE_IS_URL" = true ]; then
+      echo "              git remote add <name> $REMOTE; git remote set-head <name> <your-trunk>; RELEASE_REMOTE=<name>"
+    else
+      echo "              git remote set-head $REMOTE <your-trunk>"
+    fi
   } >&2
 fi
 [ -n "$DEFAULT_BRANCH" ] || kit_refuse 1 trunk-unresolvable \
@@ -483,13 +531,28 @@ publish_configured() {
   return 0
 }
 
+# A DIST_DOCS destination named README.md would be overwritten by the generated README.
+_dist_docs_readme_clash() {  # → prints each source whose destination is README.md, any case
+  local rec dst
+  for rec in ${DIST_DOCS[@]+"${DIST_DOCS[@]}"}; do
+    dst="$(printf '%s' "${rec#*|}" | tr '[:upper:]' '[:lower:]')"; dst="${dst#./}"
+    [ "$dst" = "readme.md" ] && printf ' %s' "${rec%%|*}"
+  done
+  return 0
+}
+check_dist_docs_names() {
+  local clash; clash="$(_dist_docs_readme_clash)"
+  [ -z "$clash" ] || kit_refuse 1 dist-docs-readme-clash \
+    "release.sh: DIST_DOCS sends$clash to README.md, the name of the distribution branch's generated README, which would silently replace it. Nothing was written." \
+    "Next: give each a destination other than README.md (the second field of its DIST_DOCS record), then re-run."
+}
+
 publish_dist() {
   local work tagtree distdir artifact rec src dst _pd_list
   publish_configured || return 1
   work="$(mktemp -d)" || { echo "release.sh: could not create a temp dir for the publish step." >&2; return 1; }
   _PUBLISH_WORK="$work"
-  # shellcheck disable=SC2064
-  trap "rm -rf '$work'; _PUBLISH_WORK=''; git -C '$REPO_ROOT' worktree prune >/dev/null 2>&1 || true" RETURN
+  trap 'rm -rf "$_PUBLISH_WORK"; _PUBLISH_WORK=""; git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1 || true' RETURN
 
   # Build AT THE TAG, never from the working tree. A detached worktree gets the
   # tag's tree without moving the operator's checkout.
@@ -503,12 +566,12 @@ publish_dist() {
     # THE PATHS AND THE MANIFEST ITSELF COME FROM THE TAG'S TREE, so a later edit cannot
     # change what gate (g) checked.
     mkdir -p "$work/out"
-    artifact="$work/out/$(basename "$REPO_ROOT")-${TAG}.tar.gz"
+    artifact="$work/out/${DIST_ARTIFACT_NAME:-$(basename "$REPO_ROOT")}-${NUM}.tar.gz"
     [ -f "$tagtree/$SHIP_MANIFEST" ] \
       || { echo "release.sh: $TAG does not carry '$SHIP_MANIFEST', so what it may ship cannot be read from the tag." >&2; return 1; }
     _pd_list="$work/paths.txt"
     grep -v '^[[:space:]]*#' "$tagtree/$SHIP_MANIFEST" \
-      | awk 'NF{ $1=""; sub(/^[[:space:]]+/,""); print }' > "$_pd_list"
+      | awk 'NF{ sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/,""); print }' > "$_pd_list"
     [ -s "$_pd_list" ] \
       || { echo "release.sh: the ship manifest at $TAG names no paths, so the tarball would be empty." >&2; return 1; }
     echo "── publish: taring $(wc -l < "$_pd_list" | tr -d ' ') declared path(s) out of ${TAG}…"
@@ -571,6 +634,7 @@ if [ "$PUBLISH_ONLY" = "true" ]; then
       "release.sh: --publish-only needs tag $TAG to exist already; it does not." \
       "Next: cut the release first (./scripts/release.sh $NUM), or name a version whose tag exists."
   fi
+  check_dist_docs_names
   # Above the gates means above the dry-run stop point, so this path honours --dry-run
   # itself; otherwise a rehearsal would force-push, possibly rolling the branch back. The
   # config is checked first, so the rehearsal refuses where the run would.
@@ -840,6 +904,7 @@ done
 # ── Preflight 8 (gate g): WHAT LEAVES THE BUILDING. ──────────────────────────
 # Runs BEFORE any mutation, against the state the ritual WILL produce (the bump is simulated):
 # a check at the tag could only report an irreversible step already taken.
+[ "$RELEASE_PUBLISH" != "true" ] || check_dist_docs_names
 if [ -z "$SHIP_MANIFEST" ]; then
   # THE ONE CONFIGURATION THIS REFUSES: publishing ON with no build, so the repository itself
   # would ship and nothing says what of it may leave. A build's DIST_ARTIFACT_GLOB is already
