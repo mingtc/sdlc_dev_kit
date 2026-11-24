@@ -121,8 +121,8 @@ _upk_rows() {
   n="$(find "$t/.kit-upgrade/files" -type f -name 'merge.txt*' 2>/dev/null)"; n="$(printf '%s\n' "$n" | sed -n 1p)"
   { [ -n "$n" ] && [ "$(cat "$n")" = g2 ]; } || cf "($mode) the staged copy of merge.txt is not the new pack's bytes: '${n:-none}'"
   [ "$(cat "$d/same.txt" 2>/dev/null)" = s2 ] || cf "($mode) same.txt, which the project already held as the new kit has it, changed: '$(cat "$d/same.txt" 2>/dev/null)'"
-  printf '%s\n' "$items" | grep -E 'mod/(same|replace|keepedit|f[0-9][0-9])\.txt' >/dev/null \
-    && cf "($mode) a member the three-way rule settles has an item of its own: $(printf '%s\n' "$items" | grep -E 'mod/(same|replace|keepedit|f[0-9][0-9])\.txt' | cut -c1-140 | head -2 | tr '\n' '|')"
+  printf '%s\n' "$items" | grep -v '^- \[ \] files moved into a pack' | grep -E 'mod/(same|replace|keepedit|f[0-9][0-9])\.txt' >/dev/null \
+    && cf "($mode) a member the three-way rule settles has an item of its own: $(printf '%s\n' "$items" | grep -v '^- \[ \] files moved into a pack' | grep -E 'mod/(same|replace|keepedit|f[0-9][0-9])\.txt' | cut -c1-140 | head -2 | tr '\n' '|')"
   [ ! -e "$d/absent.txt" ] || cf "($mode) absent.txt, deleted by the project, came back"
   printf '%s\n' "$items" | grep -F 'mod/absent.txt' >/dev/null && cf "($mode) absent.txt, deleted by the project, has an item"
   [ "$(cat "$d/fresh.txt" 2>/dev/null)" = fresh1 ] || cf "($mode) fresh.txt, new in a pack the project has unpacked, was not added: '$(cat "$d/fresh.txt" 2>/dev/null)'"
@@ -151,11 +151,25 @@ case_kit_upgrade_groups_files_that_moved_into_a_pack() {
   [ "$flood" -le 1 ] || cf "(a) $flood members are listed one by one as removed upstream (only mod/gone.txt really was): $(printf '%s\n' "$items" | grep 'removed upstream: mod/' | cut -c1-100 | head -3 | tr '\n' '|')"
   grp="$(printf '%s\n' "$items" | grep -F "packs/$_UPK_NAME.kitpack" | grep -v '^- \[ \] merge')"
   [ "$(printf '%s\n' "$grp" | grep -c .)" = 1 ] || cf "(a) the pack has $(printf '%s\n' "$grp" | grep -c .) grouped items, want exactly one: $(printf '%s' "$items" | cut -c1-200 | head -4 | tr '\n' '|')"
-  printf '%s' "$grp" | grep -F "./scripts/pack.sh remove $_UPK_NAME" >/dev/null || cf "(a) the grouped item does not name the command that slims the tree: $grp"
+  printf '%s' "$grp" | grep -F "xargs git rm -qf -- < .kit-upgrade/moved/$_UPK_NAME.paths" >/dev/null || cf "(a) the grouped item does not name the command that slims the tree: $grp"
   printf '%s' "$grp" | grep -F "./scripts/pack.sh unpack $_UPK_NAME" >/dev/null || cf "(a) the grouped item does not name the command that brings the files back: $grp"
+  printf '%s' "$grp" | grep -F 'pack.sh remove' >/dev/null && cf "(a) the grouped item still sends the project to pack.sh remove, which keeps every file git tracks: $grp"
   printf '%s' "$grp" | grep -E '(^|[^0-9])1[0-9] files' >/dev/null || cf "(a) the grouped item does not carry the count of files it covers (15 members on disk): $grp"
   [ -f "$KU_T/$_UPK_DIR/f01.txt" ] && [ -f "$KU_T/$_UPK_DIR/gone.txt" ] || cf "(a) an upgrade deleted a file it moved into the pack"
   _upk_rows crossing a
+  # (a2) the command the item names, run in the state it appears in (loose, git-tracked copies): the tree slims, an edited member stays
+  local paths="$KU_T/.kit-upgrade/moved/$_UPK_NAME.paths"
+  [ -f "$paths" ] || cf "(a2) the item's list of files, .kit-upgrade/moved/$_UPK_NAME.paths, was not written"
+  grep -qxF "$_UPK_DIR/keepedit.txt" "$paths" 2>/dev/null && cf "(a2) the list holds keepedit.txt, which the project edited"
+  grep -qxF "$_UPK_DIR/merge.txt" "$paths" 2>/dev/null && cf "(a2) the list holds merge.txt, which the project edited"
+  grep -qxF "$_UPK_DIR/f01.txt" "$paths" 2>/dev/null || cf "(a2) the list does not hold f01.txt, which is byte-equal to the pack's"
+  ( cd "$KU_T" && bash -c "xargs git rm -qf -- < .kit-upgrade/moved/$_UPK_NAME.paths" ) >/dev/null 2>&1 \
+    || cf "(a2) the command the item names exited non-zero"
+  [ ! -e "$KU_T/$_UPK_DIR/f01.txt" ] && [ ! -e "$KU_T/$_UPK_DIR/replace.txt" ] && [ ! -e "$KU_T/$_UPK_DIR/same.txt" ] \
+    || cf "(a2) the command did not slim the tree: $(ls "$KU_T/$_UPK_DIR" 2>/dev/null | head -5 | tr '\n' ' ')"
+  [ "$(cat "$KU_T/$_UPK_DIR/keepedit.txt" 2>/dev/null)" = 'k1 mine' ] && [ "$(cat "$KU_T/$_UPK_DIR/merge.txt" 2>/dev/null)" = 'g1 mine' ] \
+    || cf "(a2) the command removed a member the project edited"
+  printf '%s' "$grp" | grep -F 'keepedit.txt' >/dev/null || cf "(a2) the item does not name the edited members it keeps: $grp"
 
   # (b) a project that slimmed the tree before (it holds no member): nothing of the pack is written or listed.
   _upk_world crossing || { _fixture_die "case_kit_upgrade_groups_files_that_moved_into_a_pack: the fixture world (b) was not built."; return; }
@@ -265,9 +279,10 @@ case_kit_upgrade_scans_modules_in_packs() {
 # =============================================================================
 # CASE — an upgrade over a pack, killed before each of its writes in turn and run again, ends as an uninterrupted one
 # =============================================================================
-# The pack file is written after its members: a run killed between the two can still read the old pack, whose members' hashes are
-# the old side of every member's row. Written first, the old pack is gone when the run is started again, the old side is unknown,
-# and a member the project had left alone reads as one it edited.
+# The pack file is replaced where the manifest puts it, before the checklist: a run killed after that starts again with no old pack in
+# the working tree, and the old side of every member's row (its hash in the old pack) would be unknown, so a member the project had
+# left alone would read as one it edited. The old pack is therefore read from the project's last commit when the working copy is no
+# longer it; this case holds that at every write.
 case_kit_upgrade_killed_at_every_write_over_a_pack_ends_as_an_uninterrupted_run_does() {
   cf_reset
   make_sandbox
@@ -299,6 +314,38 @@ case_kit_upgrade_killed_at_every_write_over_a_pack_ends_as_an_uninterrupted_run_
       n=$((n + 1))
     done
     [ "$total" -ge 5 ] || cf "($mode, control) the kill stand-ins counted only $total write(s), so the enumeration did not reach the writes of the pack's members"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — when the old side of a pack's members cannot be told, no member is added, and one item says what was left out
+# =============================================================================
+# The project's own copy of the old pack was edited and committed (or deleted and committed): the old manifest holds a row for the pack
+# and none for the members, so "the project deleted it" cannot be told from "new in the pack". A member the project deleted must not
+# come back; nothing is added.
+case_kit_upgrade_adds_no_member_when_the_old_pack_cannot_be_read() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh over a pack whose old copy the project edited and committed adds no member the project does not hold, writes nothing over a member it holds, and lists the members it left out in one item that names the unpack"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local w items
+  for w in edited deleted; do
+    _upk_world steady || { _fixture_die "${FUNCNAME[0]}: the fixture world ($w) was not built."; return; }
+    if [ "$w" = edited ]; then printf 'damaged\n' >> "$KU_T/packs/$_UPK_NAME.kitpack"
+    else rm -f "$KU_T/packs/$_UPK_NAME.kitpack"; fi
+    git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the pack, $w" >/dev/null 2>&1
+    _ku_run "$w" --into "$KU_T"
+    [ "$(_ku_rc "$w")" = 0 ] || cf "($w) exited $(_ku_rc "$w"): $(_ku_out "$w")"
+    items="$(_upk_items)"
+    [ ! -e "$KU_T/$_UPK_DIR/absent.txt" ] || cf "($w) absent.txt, deleted by the project, was added back although the old side cannot be told"
+    [ ! -e "$KU_T/$_UPK_DIR/fresh.txt" ] || cf "($w) fresh.txt was added although the project's old pack cannot be read"
+    [ "$(cat "$KU_T/$_UPK_DIR/keepedit.txt" 2>/dev/null)" = 'k1 mine' ] && [ "$(cat "$KU_T/$_UPK_DIR/merge.txt" 2>/dev/null)" = 'g1 mine' ] \
+      || cf "($w) a member the project edited was written over"
+    printf '%s\n' "$items" | grep -F 'files in a pack this project does not hold' | grep -F "./scripts/pack.sh unpack $_UPK_NAME" | grep -F 'absent.txt' >/dev/null \
+      || cf "($w) no item says the members left out (absent.txt, fresh.txt) and the unpack that writes them: $(printf '%s' "$items" | cut -c1-150 | head -4 | tr '\n' '|')"
   done
   finish "$L"
   teardown

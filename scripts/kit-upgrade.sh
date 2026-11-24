@@ -780,7 +780,7 @@ JOINED="$(awk -F'  ' '
 # deleted gets none, so nothing brings it back, and a member new in the pack is added. A pack the project holds no member of
 # gets no row at all. A member the new pack no longer holds is listed as removed upstream, as before.
 # ONE item per pack says what moved (PK_MOVED). lib/kitpack.sh is the one reader; process/contracts/pack.md has the format.
-PK_NEW=""; PKD=""; PK_MOVED=()
+PK_NEW=""; PKD=""; PK_MOVED=(); PK_UNDET=()
 # The directory and the extension are named once, in the reader; ask it (a subshell: the reader sets options of its own).
 PK_DIR=""; PK_EXT=""
 if [ -f "$SCRIPT_DIR/lib/kitpack.sh" ]; then
@@ -826,6 +826,16 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
     else
       : > "$PKD/$pn.oldls"
     fi
+    # Is the old side of the members KNOWN? The old pack was read, or the old manifest lists members of this pack and no row for the pack
+    # (the release that moved them). Neither (the old pack was edited, or deleted and committed): which members the project deleted
+    # and which are new cannot be told, so none is added; one item says what was left out.
+    determined=""
+    [ -z "$oldp" ] || determined=1
+    if [ -z "$determined" ] && [ -z "$oldrow" ] && [ -f "$OLD_MAN" ]; then
+      awk '{ print $2 }' "$PKD/$pn.newls" > "$PKD/$pn.newpaths"
+      awk -F'  ' 'NR == FNR { n[$1] = 1; next } !/^#/ && ($2 in n) { f = 1 } END { exit !f }' "$PKD/$pn.newpaths" "$OLD_MAN" && determined=1
+    fi
+    ismod=""; awk '$2 ~ /^modules\/[^\/]+\/module[.]manifest$/ { f = 1 } END { exit !f }' "$PKD/$pn.newls" && ismod=1
     unpacked=""
     while read -r _ m; do
       [ -n "$m" ] || continue
@@ -837,7 +847,7 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
         if [ -e "$TGT/$m" ] || [ -L "$TGT/$m" ]; then unpacked=1; break; fi
       done < "$PKD/$pn.oldls"
     fi
-    moved=0
+    moved=0; nundet=0; : > "$PKD/$pn.slim"; : > "$PKD/$pn.keep"; : > "$PKD/$pn.undet"
     while read -r _ m; do
       [ -n "$m" ] || continue
       printf '%s\n' "$m" >> "$PKD/paths"
@@ -849,9 +859,15 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
       [ -n "$unpacked" ] || continue
       if [ -n "$here" ]; then
         printf '%s\t%s\t%s\n' "$m" "$ns" "$os" >> "$PKD/rows"
-        [ -z "$os" ] || [ -n "$oldp" ] || moved=$((moved + 1))
-      elif [ -z "$os" ]; then
+        if [ -n "$os" ] && [ -z "$oldp" ]; then   # the release that moved it: the project holds it loose
+          moved=$((moved + 1))
+          cur="$( [ -L "$TGT/$m" ] || sha_of "$TGT/$m" )"
+          if [ -n "$cur" ] && { [ "$cur" = "$ns" ] || [ "$cur" = "$os" ]; }; then printf '%s\n' "$m" >> "$PKD/$pn.slim"; else printf '%s\n' "$m" >> "$PKD/$pn.keep"; fi
+        fi
+      elif [ -z "$os" ] && [ -n "$determined" ]; then
         printf '%s\t%s\t\n' "$m" "$ns" >> "$PKD/rows"      # new in the pack, and the project has unpacked it: added
+      elif [ -z "$determined" ]; then
+        nundet=$((nundet + 1)); printf '%s\n' "$m" >> "$PKD/$pn.undet"   # the old side is unknown: never added
       fi                                                    # else the project deleted it: nothing brings it back
     done < "$PKD/$pn.newls"
     # a member only the old pack held
@@ -860,12 +876,14 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
       awk -v m="$m" '$2 == m { f = 1 } END { exit !f }' "$PKD/$pn.newls" && continue
       printf '%s\t-\t%s\n' "$m" "$(awk -F'\t' -v m="$m" '$1 == m { print $2; exit }' "$PKD/$pn.oldsha")" >> "$PKD/rows"
     done < "$PKD/$pn.oldls"
-    [ "$moved" -eq 0 ] || PK_MOVED+=("$pn|$moved")
+    [ "$moved" -eq 0 ] || PK_MOVED+=("$pn|$moved|$(awk 'END { print NR }' "$PKD/$pn.slim")|$(awk 'END { print NR }' "$PKD/$pn.keep")|$ismod")
+    [ "$nundet" -eq 0 ] || PK_UNDET+=("$pn|$nundet")
   done <<PKLIST_EOF
 $PK_LIST
 PKLIST_EOF
   JOINED="$( { printf '%s\n' "$JOINED" | awk -F'\t' -v f="$PKD/paths" 'BEGIN { while ((getline l < f) > 0) drop[l] = 1 } !($1 in drop)'; cat "$PKD/rows"; } )"
 fi
+[ -z "$PK_LIST" ] || [ -n "$SHA" ] || echo "kit-upgrade: this kit ships files in a pack and this machine has no sha256 tool (shasum or sha256sum), so the pack's members were not compared with this project's: nothing about them is in the checklist." >&2
 
 # ── THE STAMPS AN OLDER kit-init.sh WROTE ─────────────────────────────────────
 # kit-init.sh no longer writes into kit files. A project it stamped before still holds stamped role documents, card
@@ -1120,7 +1138,7 @@ fi
   "  NOTHING WAS CHANGED." \
   "Next: fix each file named above under $SRC (take the line or the byte out), then run this again."
 
-total=$(( ${#ACTION[@]} + ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#MOD_ACTION[@]} + MOD_N_MERGE + MOD_N_REMOVED ))
+total=$(( ${#ACTION[@]} + ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#MOD_ACTION[@]} + MOD_N_MERGE + MOD_N_REMOVED ))
 if [ "$CUR_V" = "$NEW_V" ] && [ "$total" -eq 0 ] && [ "${#WRITE[@]}" -eq 0 ] && [ "$MOD_N_WRITE" -eq 0 ] && [ "$MOD_N_RECORD" -eq 0 ] \
    && [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -eq 0 ]; then
   echo "kit-upgrade: $TGT already runs kit $NEW_V, and every file is current. Nothing to do."
@@ -1244,6 +1262,9 @@ done <<MODNAMES_EOF
 $MOD_LIVE
 MODNAMES_EOF
 mkdir -p "$ST/files" || fail_write "$STAGE_DIR/"
+for l in ${PK_MOVED[@]+"${PK_MOVED[@]}"}; do
+  mkdir -p "$ST/moved" && cp "$PKD/${l%%|*}.slim" "$ST/moved/${l%%|*}.paths" || fail_write "$STAGE_DIR/moved/${l%%|*}.paths"
+done
 for p in ${MERGE[@]+"${MERGE[@]}"}; do put "$(new_src "$p")" "$TGT/$(staged_rel "$p")" || fail_write "$(staged_rel "$p")"; done
 MOD_STAGED=()
 while IFS= read -r mn; do
@@ -1334,7 +1355,7 @@ MODNAMES_EOF
     done
   fi
 
-  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
+  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
     echo; echo "## Files"; echo
     i=0
     while [ "$i" -lt "${#MERGE[@]}" ]; do
@@ -1356,7 +1377,16 @@ MODNAMES_EOF
 $MOD_LIVE
 MODNAMES_EOF
     for l in ${PK_MOVED[@]+"${PK_MOVED[@]}"}; do
-      echo "- [ ] files moved into a pack: ${l#*|} files this project holds now ship inside $PK_DIR/${l%%|*}.$PK_EXT, the kit's copy; nothing was deleted, and your copies are kept and upgraded by the same rules (replaced when as the old kit shipped them, never over your own edit). To slim the tree: \`./scripts/pack.sh remove ${l%%|*}\` (it deletes only files identical to the pack's and names the ones you edited); to bring them back after that: \`./scripts/pack.sh unpack ${l%%|*}\`"
+      IFS='|' read -r mv_n mv_total mv_slim mv_keep mv_mod <<< "$l"
+      mv_keepnames="$(awk 'NR <= 4 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } NR == 5 { printf ", and more" }' "$PKD/$mv_n.keep" 2>/dev/null)"
+      if [ -n "$mv_mod" ]; then mv_what="a module the kit now ships in $PK_DIR/$mv_n.$PK_EXT and reads from there; a loose copy under modules/ is read first, so it shadows the pack until it is removed"
+      else mv_what="files the kit now ships inside $PK_DIR/$mv_n.$PK_EXT"; fi
+      echo "- [ ] files moved into a pack: $mv_total files this project holds are $mv_what. Nothing was deleted, and your copies are kept and upgraded by the same rules (replaced when as the old kit shipped them, never over your own edit). To slim the tree now, before --finish: \`xargs git rm -qf -- < $STAGE_DIR/moved/$mv_n.paths\` removes the $mv_slim files that are byte-equal to the pack's$([ "$mv_keep" -eq 0 ] || echo ", and keeps the $mv_keep you edited ($mv_keepnames), which stay this project's own")$([ -z "$mv_mod" ] || echo "; with them gone the module is read from the pack"). To bring the files back afterwards: \`./scripts/pack.sh unpack $mv_n\`"
+    done
+    for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
+      IFS='|' read -r un_n un_c <<< "$l"
+      un_names="$(awk 'NR <= 4 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } NR == 5 { printf ", and more" }' "$PKD/$un_n.undet" 2>/dev/null)"
+      echo "- [ ] files in a pack this project does not hold: the kit ships $un_c files in $PK_DIR/$un_n.$PK_EXT that are not in this tree ($un_names) and were not added, because this project's own copy of the old pack cannot be read (it was edited, or deleted and committed), so a file it deleted cannot be told from one that is new. If you want them: \`./scripts/pack.sh unpack $un_n\` writes the missing ones and touches no file you hold"
     done
     for p in ${REMOVED[@]+"${REMOVED[@]}"}; do
       if [ "$p" = CLAUDE.md ] && [ -n "$migrate_claude" ]; then
