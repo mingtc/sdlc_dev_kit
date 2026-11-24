@@ -54,13 +54,14 @@ _harness_list_refuse() {
   } >&2
 }
 
-# _harness_packed_note <root> — sets PACKED_NOTE to one line naming each pack that holds a case list its tree
-# lacks (scripts/test/CASE-LIST or modules/<name>/test/CASE-LIST) and how many cases that list names, and each
-# pack the reader could not read, with the command that checks it; empty when there is nothing to say.
-# The reader's own program lists and reads the pack, so nothing is unpacked.
+# _harness_packed_note <root> — reads each pack's case lists without unpacking it. Sets PACKED_CASES to one line
+# "<case>	<pack file>" for each case a list in a pack names and this tree does not run (a case a tree lists on disk is
+# not one of them), and PACKED_NOTE to one line naming each pack that holds such a list and how many cases it names,
+# and each pack the reader could not read, with the command that checks it; both are empty when there is nothing to say.
+# The lists are scripts/test/CASE-LIST and modules/<name>/test/CASE-LIST. The reader's own program lists and reads the pack.
 _harness_packed_note() {
-  local root="$1" kp="$1/scripts/lib/kitpack.sh" dir ext pk members list p n note="" bad="" total=0 LC_ALL=C
-  PACKED_NOTE=""
+  local root="$1" kp="$1/scripts/lib/kitpack.sh" dir ext pk members list p n note="" bad="" total=0 c route="" nm LC_ALL=C
+  PACKED_NOTE=""; PACKED_CASES=""
   [ -f "$kp" ] || return 0
   read -r dir ext _ <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
   [ -n "$dir" ] && [ -n "$ext" ] || return 0
@@ -72,14 +73,33 @@ _harness_packed_note() {
       case "$p" in scripts/test/CASE-LIST|modules/*/test/CASE-LIST) ;; *) continue ;; esac
       [ ! -e "$root/$p" ] || continue
       list="$(sh "$kp" cat "$pk" "$p" 2>/dev/null </dev/null)" || { bad="${bad:+$bad, }$dir/${pk##*/}"; break; }
-      n="$(printf '%s\n' "$list" | sed 's/\r$//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' | grep -c . || true)"
+      list="$(printf '%s\n' "$list" | sed 's/\r$//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' | grep . || true)"
+      n="$(printf '%s\n' "$list" | grep -c . || true)"
       [ "${n:-0}" -gt 0 ] || continue
       note="${note:+$note, }${n} in $dir/${pk##*/}"; total=$(( total + n ))
+      nm="${pk##*/}"; nm="${nm%."$ext"}"
+      case " $route " in *" $nm "*) ;; *) route="${route:+$route, }./scripts/pack.sh unpack $nm" ;; esac
+      while IFS= read -r c; do PACKED_CASES="${PACKED_CASES:+$PACKED_CASES
+}$c	$dir/${pk##*/}"; done <<PACKED_NAMES_EOF
+$list
+PACKED_NAMES_EOF
     done <<PACKED_MEMBERS_EOF
 $members
 PACKED_MEMBERS_EOF
   done
-  [ -z "$note" ] || PACKED_NOTE="in packs, not in this run: $note ($total case(s)). Next: ./scripts/pack.sh unpack --all, then run this again for the whole list."
+  [ -z "$note" ] || PACKED_NOTE="in packs, not in this run: $note ($total case(s)). Next: $route (or ./scripts/pack.sh unpack --all), then run this again for the whole list."
   [ -z "$bad" ] || PACKED_NOTE="${PACKED_NOTE:+$PACKED_NOTE }packs this run could not read: $bad. Next: ./scripts/pack.sh verify <name> says what is wrong; restore the pack from the zip."
+  return 0
+}
+
+# _harness_packed_in <case name> — the pack file whose case list names it, when this tree does not run it and the
+# pack holds it; nothing otherwise. Reads PACKED_CASES, set by _harness_packed_note.
+_harness_packed_in() {
+  local c p
+  while IFS="$(printf '\t')" read -r c p; do
+    [ "$c" != "$1" ] || { printf '%s' "$p"; return 0; }
+  done <<PACKED_IN_EOF
+${PACKED_CASES:-}
+PACKED_IN_EOF
   return 0
 }

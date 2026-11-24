@@ -15,7 +15,8 @@
 #   The path column is the population and needs no tools to read; the hash column needs a sha256 tool
 #   (shasum or sha256sum), which the kit does not otherwise require. The class column is the file's own
 #   `KIT-CLASS:` marker, `-` where it has none, read from the first KIT_CLASS_WINDOW lines (a skill or
-#   agent doc opens with frontmatter, so the marker sits below line 3). A marker found below the window
+#   agent doc opens with frontmatter, so the marker sits below line 3); a pack, a binary that carries no
+#   marker, is KIT (scripts/lib/kitpack.sh names the pack directory and extension). A marker found below the window
 #   refuses: either it is not at the top, or the window is too narrow, and neither is "unmarked". The
 #   disposition column is the file's `KIT-DISPOSITION:` declaration from its first
 #   KIT_DISPOSITION_WINDOW lines, `-` where it declares none; a marker quoted deeper in a sheet as an
@@ -32,7 +33,11 @@ _kit_manifest_sha256() {
 }
 
 kit_manifest_write() {
-  local tree="${1:-}" out rel cls deep dsp listed=0 present
+  local tree="${1:-}" out rel cls deep dsp listed=0 present pdir="" pext="" here="${BASH_SOURCE[0]%/*}"
+  [ "$here" != "${BASH_SOURCE[0]}" ] || here=.
+  if [ -f "$here/kitpack.sh" ]; then
+    read -r pdir pext <<< "$( . "$here/kitpack.sh" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+  fi
   if [ -z "$tree" ] || [ ! -d "$tree" ]; then
     echo "kit_manifest_write: '${tree}' is not a directory." >&2
     return 1   # return-class: usage
@@ -50,7 +55,9 @@ kit_manifest_write() {
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
     [ "$rel" = "$KIT_MANIFEST_REL" ] && continue          # it cannot hash itself
-    cls="$(sed -n "1,${KIT_CLASS_WINDOW}p" "$tree/$rel" 2>/dev/null | sed -n 's/.*KIT-CLASS:[[:space:]]*\([A-Z][A-Z]*\).*/\1/p' | head -1)"
+    cls=""
+    if [ -n "$pdir" ] && [ -n "$pext" ]; then case "$rel" in "$pdir"/*."$pext") cls=KIT ;; esac; fi
+    [ -n "$cls" ] || cls="$(sed -n "1,${KIT_CLASS_WINDOW}p" "$tree/$rel" 2>/dev/null | sed -n 's/.*KIT-CLASS:[[:space:]]*\([A-Z][A-Z]*\).*/\1/p' | head -1)"
     if [ -z "$cls" ]; then
       # `|| true`: under pipefail a grep that matches nothing, the normal case for an unmarked file, fails the pipeline.
       deep="$(grep -n 'KIT-CLASS:[[:space:]]*[A-Z]' "$tree/$rel" 2>/dev/null | head -1 || true)"

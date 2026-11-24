@@ -881,6 +881,19 @@ case_run_says_how_many_cases_are_in_a_pack() {
     || cf "(b) the run (exit $SMK_RC) does not say, on the line after its summary, what is in the packs: [$after]"
   case "$SMK_OUT" in *"2 PASS, 0 FAIL"*) ;; *) cf "(b) the run's tally is not the two loose cases'" ;; esac
 
+  # (b2) a name left out of --core, or refused by --cases, because its pack is not unpacked, says so and names the pack and the route
+  perl -0pi -e "s/\nCORE_CASES=\(\n.*?\n\)\n/\nCORE_CASES=(\n  ${P}fx_core\n  ${P}fx_rest_1\n  ${P}fx_gone\n)\n/s" "$fx/scripts/test/run.sh" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the miniature's CORE_CASES block was not replaced (run.sh's block moved?)"
+  _smk_run "$fx" --core
+  [ "$SMK_RC" -eq 3 ] || cf "(b2) --core over a name in a pack exited $SMK_RC, want 3: $(printf '%s' "$SMK_OUT" | grep -E '^(core|run.sh):' | head -3 | tr '\n' '|' | cut -c1-240)"
+  case "$SMK_OUT" in *"core: left out 1 listed case(s) held in $dir/fxrest.$ext"*"${P}fx_rest_1"*"./scripts/pack.sh unpack"*) ;; *) cf "(b2) --core does not say the left-out case is held in $dir/fxrest.$ext and how to unpack it: $(printf '%s' "$SMK_OUT" | grep '^core:' | cut -c1-300)" ;; esac
+  case "$SMK_OUT" in *"core: left out 1 listed case(s) this tree does not define (an add-on whose directory was removed): ${P}fx_gone"*) ;; *) cf "(b2) --core does not still say a name nothing holds is not defined: $(printf '%s' "$SMK_OUT" | grep '^core:' | cut -c1-300)" ;; esac
+  _smk_run "$fx" --cases "${P}fx_rest_2"
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"held in $dir/fxrest.$ext"*"${P}fx_rest_2"*"./scripts/pack.sh unpack"*) true ;; *) false ;; esac && case "$SMK_OUT" in *"does not define"*) false ;; *) true ;; esac; } \
+    || cf "(b2) --cases over a case in a pack (exit $SMK_RC) does not say it is held in $dir/fxrest.$ext, nor name the unpack, or calls it undefined: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-240)"
+  _smk_run "$fx" --cases "${P}fx_nosuch"
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"names a case this harness does not define: ${P}fx_nosuch"*) true ;; *) false ;; esac && case "$SMK_OUT" in *"held in"*) false ;; *) true ;; esac; } \
+    || cf "(b2) --cases over a name nothing holds (exit $SMK_RC) does not say it is not defined, or says it is in a pack: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-240)"
+
   rc=0; ( cd "$fx" && ./scripts/pack.sh unpack --all >/dev/null 2>&1 ) || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: pack.sh unpack --all exited $rc in the miniature"
   _smk_run "$fx" --list
@@ -957,20 +970,33 @@ case_defined_equals_listed_per_population() {
 case_unpack_all_restores_the_full_population() {
   cf_reset
   local t fx f rel names dir ext op="$HARNESS_DIR/full-case-names.tsv" want got n_list n_arr
-  local L="after pack.sh unpack --all, run.sh --list prints every name of scripts/test/full-case-names.tsv once, and before it, only the loose list and a count of what the pack holds"
+  local L="after pack.sh unpack --all, run.sh --list prints every name of scripts/test/full-case-names.tsv once, and before it, only the loose list and a count of what the pack holds; after remove, the loose list again"
   [ -f "$op" ] || { cf "scripts/test/full-case-names.tsv, this case's operand, is absent"; finish "$L"; return; }
-  if [ ! -f "$HARNESS_DIR/CASE-LIST" ]; then skp "$L" "scripts/test/CASE-LIST is not on disk: the cases it lists are in a pack. Next: ./scripts/pack.sh unpack --all, then run this case again."; return; fi
   names="$(_pkc_names)"; dir="${names%% *}"; ext="${names#* }"; ext="${ext%% *}"
+  # Where the cases are: on disk (an unpacked tree), or in the pack of this tree that holds the list (a tree that is not unpacked).
+  local held=""
+  if [ ! -f "$HARNESS_DIR/CASE-LIST" ]; then
+    for f in "$REAL_REPO_ROOT/$dir"/*."$ext"; do
+      [ -f "$f" ] || continue
+      case "$(sh "$REAL_SCRIPTS/lib/kitpack.sh" ls "$f" 2>/dev/null </dev/null)" in *" scripts/test/CASE-LIST"*) held="$f"; break ;; esac
+    done
+    if [ -z "$held" ]; then skp "$L" "scripts/test/CASE-LIST is on disk nowhere and no pack of this tree holds it, so there is no full population to restore. Next: restore the pack from the kit's zip."; return; fi
+  fi
   t="$(mktemp -d)" || _fixture_die "case_unpack_all_restores_the_full_population: no scratch directory"
   fx="$t/fx"; mkdir -p "$fx/scripts" "$fx/process" "$t/src/scripts/test/cases" || _fixture_die "case_unpack_all_restores_the_full_population: no fixture directory"
   cp -R "$HARNESS_DIR" "$fx/scripts/test" && cp -R "$REAL_SCRIPTS/lib" "$fx/scripts/" && cp "$REAL_SCRIPTS/config.sh" "$REAL_SCRIPTS/pack.sh" "$fx/scripts/" || _fixture_die "case_unpack_all_restores_the_full_population: the harness was not copied"
   : > "$fx/process/KIT-MANIFEST"
-  # What leaves for the pack: the case list and every case file but the two that stay loose.
-  cp "$fx/scripts/test/CASE-LIST" "$t/src/scripts/test/CASE-LIST" && rm "$fx/scripts/test/CASE-LIST"
-  for f in "$fx"/scripts/test/cases/*.sh; do
-    case "${f##*/}" in smoke.sh|packs.sh) continue ;; esac
-    mv "$f" "$t/src/scripts/test/cases/" || _fixture_die "case_unpack_all_restores_the_full_population: could not move ${f##*/}"
-  done
+  if [ -n "$held" ]; then
+    # What the pack holds is what the fixture's pack is rebuilt from.
+    sh "$REAL_SCRIPTS/lib/kitpack.sh" unpack "$held" "$t/src" >/dev/null 2>&1 || _fixture_die "case_unpack_all_restores_the_full_population: the pack of this tree was not read"
+  else
+    # What leaves for the pack: the case list and every case file but the two that stay loose.
+    cp "$fx/scripts/test/CASE-LIST" "$t/src/scripts/test/CASE-LIST" && rm "$fx/scripts/test/CASE-LIST"
+    for f in "$fx"/scripts/test/cases/*.sh; do
+      case "${f##*/}" in smoke.sh|packs.sh) continue ;; esac
+      mv "$f" "$t/src/scripts/test/cases/" || _fixture_die "case_unpack_all_restores_the_full_population: could not move ${f##*/}"
+    done
+  fi
   _smk_pack "$fx" fxselftest "$t/src" || _fixture_die "case_unpack_all_restores_the_full_population: the fixture pack was not built"
   ( cd "$fx" && git init -q . >/dev/null 2>&1 )
 
@@ -990,6 +1016,11 @@ case_unpack_all_restores_the_full_population() {
   got="$(uniq -d "$t/got" | head -5 | tr '\n' ' ')"; [ -z "$got" ] || cf "(b) --list prints a case twice: $got"
   [ "$(wc -l < "$t/got" | tr -d ' ')" -eq $(( n_arr + n_list )) ] || cf "(b) after the unpack --list prints $(wc -l < "$t/got" | tr -d ' ') names, want the array's $n_arr and the list's $n_list"
   case "$SMK_OUT" in *"in packs"*) cf "(b) after the unpack the packs line is still printed" ;; esac
+  # (c) remove takes the tree back to what it was before the unpack: only the loose cases, and the pack's count again
+  ( cd "$fx" && ./scripts/pack.sh remove fxselftest >/dev/null 2>&1 ) || cf "(c) pack.sh remove fxselftest failed in the miniature"
+  _smk_run "$fx" --list
+  [ "$(printf '%s\n' "$SMK_OUT" | grep -c '^case_')" -eq "$n_arr" ] || cf "(c) after remove --list prints $(printf '%s\n' "$SMK_OUT" | grep -c '^case_') names, want the array's $n_arr"
+  case "$SMK_OUT" in *"$n_list in $dir/fxselftest.$ext"*) ;; *) cf "(c) after remove --list does not say $n_list case(s) are in $dir/fxselftest.$ext again" ;; esac
 
   finish "$L"
   rm -rf "$t"

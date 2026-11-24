@@ -7,7 +7,8 @@
 #   ./scripts/test/run.sh          # run every case; exit 0 iff none FAILed
 #   ./scripts/test/run.sh --cases <name>[,<name>...]   # run only the named cases (or KIT_TEST_CASES=<names>)
 #   ./scripts/test/run.sh --core   # the fast core: a partial run of the CORE_CASES list below (a measured, dated list);
-#                                  # a listed case this tree does not define (a removed add-on's) is left out and named
+#                                  # a listed case this tree does not define is left out and named: one held in a pack
+#                                  # that is not unpacked says so, one of a removed add-on says that
 #   ./scripts/test/run.sh --list   # print the case names, one a line, and run nothing; cases held in a pack are counted, not listed
 #   A SELECTED RUN IS A PARTIAL RUN, AND IS NEVER A GREEN FULL RUN: it prints a `partial:` line, exits 1 when a
 #   selected case FAILs and exits 3 (never 0) when every selected case passed. Exit 0 is the full list's alone.
@@ -349,7 +350,7 @@ CASES=(
 # case that took at most two seconds, the shortest case of each cases file that has none, and the whole-tree census
 # cases (the exit and refusal classifications, the cited case names, the shipped tree's citation check), which catch
 # what a change's own cases miss. It is a snapshot: a case added later is outside it until it is listed here, and a
-# listed name this tree does not define (a removed add-on's case) is left out of `--core` and named, and the self-test
+# listed name this tree does not define (a removed add-on's case, or one held in a pack not unpacked) is left out of `--core` and named, and the self-test
 # holds the list to the shipped tree. The full run, which only the full list's
 # exit 0 stands for, still gates a cut.
 CORE_CASES=(
@@ -707,14 +708,20 @@ if [ -n "$SEL_CORE" ]; then
   # (process/MODULES.md): a listed case this tree does not define is left out and named, never a refusal whose
   # route (copy a name from --list) cannot lead out. The list's freshness is held where the add-ons are, by
   # case_every_core_case_is_defined_where_the_shipped_add_ons_are. A name typed to --cases still refuses.
-  _core_keep=""; _core_out=""; _core_n_out=0
+  _core_keep=""; _core_out=""; _core_n_out=0; _core_packed=""; _core_n_packed=0; _core_in=""
   for _n in "${CORE_CASES[@]}"; do
     _found=""
     for _c in "${CASES[@]}"; do [ "$_c" = "$_n" ] && { _found=1; break; }; done
-    if [ -n "$_found" ]; then _core_keep="$_core_keep $_n"; else _core_out="$_core_out $_n"; _core_n_out=$(( _core_n_out + 1 )); fi
+    if [ -n "$_found" ]; then _core_keep="$_core_keep $_n"; continue; fi
+    _pk="$(_harness_packed_in "$_n")"
+    if [ -n "$_pk" ]; then
+      _core_packed="$_core_packed $_n"; _core_n_packed=$(( _core_n_packed + 1 ))
+      case " $_core_in " in *" $_pk "*) ;; *) _core_in="${_core_in:+$_core_in, }$_pk" ;; esac
+    else _core_out="$_core_out $_n"; _core_n_out=$(( _core_n_out + 1 )); fi
   done
   SEL_VIA="--core"; SEL_LIST="${_core_keep# }"
   [ "$_core_n_out" -eq 0 ] || echo "core: left out $_core_n_out listed case(s) this tree does not define (an add-on whose directory was removed):$_core_out"
+  [ "$_core_n_packed" -eq 0 ] || echo "core: left out $_core_n_packed listed case(s) held in $_core_in, which is not unpacked:$_core_packed. Next: ./scripts/pack.sh unpack --all, then run --core again."
 fi
 if [ -n "$SEL_VIA" ]; then
   _sel_names="$SEL_LIST"
@@ -731,8 +738,22 @@ if [ -n "$SEL_VIA" ]; then
     [ -n "$_found" ] || _sel_unknown="$_sel_unknown $_n"
   done
   if [ -n "$_sel_unknown" ]; then
-    echo "run.sh: REFUSING — $SEL_VIA names a case this harness does not define:$_sel_unknown" >&2
-    echo "        Nothing ran. Next: ./scripts/test/run.sh --list prints the defined case names; copy one from there." >&2
+    _sel_packed=""; _sel_nopack=""; _sel_in=""
+    for _n in $_sel_unknown; do
+      _pk="$(_harness_packed_in "$_n")"
+      if [ -n "$_pk" ]; then
+        _sel_packed="$_sel_packed $_n"
+        case " $_sel_in " in *" $_pk "*) ;; *) _sel_in="${_sel_in:+$_sel_in, }$_pk" ;; esac
+      else _sel_nopack="$_sel_nopack $_n"; fi
+    done
+    if [ -n "$_sel_packed" ]; then
+      echo "run.sh: REFUSING — $SEL_VIA names case(s) held in $_sel_in, which is not unpacked:$_sel_packed" >&2
+      echo "        Nothing ran. Next: ./scripts/pack.sh unpack --all, then run this again." >&2
+    fi
+    if [ -n "$_sel_nopack" ]; then
+      echo "run.sh: REFUSING — $SEL_VIA names a case this harness does not define:$_sel_nopack" >&2
+      echo "        Nothing ran. Next: ./scripts/test/run.sh --list prints the defined case names; copy one from there." >&2
+    fi
     exit 2
   fi
   _total_cases=${#CASES[@]}
