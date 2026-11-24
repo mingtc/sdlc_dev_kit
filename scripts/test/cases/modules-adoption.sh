@@ -1578,8 +1578,7 @@ case_a_real_kit_upgrade_with_a_module_enabled_runs_to_finish() {
   grep -F 'the project own line' "$old/.claude/skills/example-skill/SKILL.md" >/dev/null || cf "(a) the project's edit to the skill was lost"
   grep -F "module example, Action required, [$newv] item 1: Take the sign-off line." "$cl" | grep '^- \[ \] ' >/dev/null || cf "(a) no unmarked item carries the module's Action required entry"
   grep -F 'merge .claude/skills/example-skill/SKILL.md — module example' "$cl" | grep '^- \[ \] ' >/dev/null || cf "(a) no unmarked item asks for the skill's merge"
-  grep -F 'stamp what arrived' "$cl" | grep '^- \[ \] ' >/dev/null || cf "(a) no unmarked item asks to stamp what arrived"
-  [ "$(grep -c '^- \[ \] ' "$cl")" = 3 ] || cf "(a) the checklist holds $(grep -c '^- \[ \] ' "$cl") item(s), want the module's two and the stamp item and nothing else: $(grep '^- \[' "$cl" | cut -c1-120 | tr '\n' '|')"
+  [ "$(grep -c '^- \[ \] ' "$cl")" = 2 ] || cf "(a) the checklist holds $(grep -c '^- \[ \] ' "$cl") item(s), want the module's two and nothing else: $(grep '^- \[' "$cl" | cut -c1-120 | tr '\n' '|')"
 
   # mark, commit, finish.
   sed -i.bak 's/^- \[ \] /- [x] /' "$cl"; rm -f "$cl.bak"

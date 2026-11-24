@@ -65,7 +65,7 @@ unzip -q <path-to>/project-kit-v<X.Y.Z>.zip -d <scratch> && <scratch>/scripts/ki
 ```
 
 1. **It stages the upgrade and commits nothing.** (A run whose only work is a module's record writes it and stops, with no checklist and no `--finish`: [`contracts/kit-upgrade.md`](contracts/kit-upgrade.md) § 2.) Every file you never changed is replaced by the new
-   copy, and new files are added. A file you changed, or `kit-init.sh` stamped, that the kit changed
+   copy, and new files are added. A file you changed that the kit changed
    too is left as it is, with the new copy under `.kit-upgrade/files/`, disarmed: `.kit-new` on every
    name, `_claude/` for `.claude/`, so no harness or git reads it as live. Nothing is deleted.
    `process/UPGRADE-CHECKLIST.md` lists what is left: every **Action required** entry newer than your
@@ -73,7 +73,7 @@ unzip -q <path-to>/project-kit-v<X.Y.Z>.zip -d <scratch> && <scratch>/scripts/ki
    already hold are flagged: diff each before applying it), every file to merge, every file dropped
    upstream, every day-one scaffolding file it did not write because your project is past day one,
    every open card (`in_progress/`, `dev_complete/`, `blocked/`) the new kit's landing checks would
-   refuse, every open card whose branch does not contain the trunk, and the stamping checks for what arrived.
+   refuse, and every open card whose branch does not contain the trunk.
 2. **Commit it through your own board and gates**, the checklist and `.kit-upgrade/` included. The
    upgrade is ordinary work: declare your hat first (`.kit/session-role`, one line `<Role> <scope>`;
    [`contracts/role-gate.md`](contracts/role-gate.md)), or the commit guard refuses the commit.
@@ -113,10 +113,10 @@ include your own local law, which is not drift.
 predates it, the read in § Without the script), and the notes are still how you decide every conflict this produces. Nothing here ships: it is plain git over your own history.
 
 **What it needs is the release you are running, exactly as shipped** — and if you followed the kit's
-`README.md` § Day one, you probably have it: the `init` commit is made *before* `kit-init.sh` stamps
-anything, so your first commit **is** that release. With it as the base, git applies the new release
+`README.md` § Day one, you probably have it: the `init` commit is made *before* `kit-init.sh` runs,
+so your first commit **is** that release. With it as the base, git applies the new release
 three ways: a line the kit changed and you did not arrives by itself; a line you changed and the kit
-did not stays yours — **including every value `kit-init.sh` stamped**, which is exactly what adopting
+did not stays yours — **including every value you put in `scripts/config.sh`**, which is exactly what adopting
 a newer copy of the whole file loses (§ Known gaps, below); and a line you *both* changed is left as
 a conflict for you to decide.
 
@@ -231,37 +231,13 @@ the route (or, for a release that predates it, the read in § Without the script
 - **A clean hunk arrives without a question.** That is what makes this cheap, and it is why nothing
   is committed for you: `git diff --cached` is everything you are about to adopt, and it gets the
   review any change gets.
-- **A line the kit ADDS arrives unstamped**, clean or conflicted: `kit-init.sh` stamped the lines
-  that existed when it ran. What it stamps: in `.claude/roles/` and `.claude/templates/`, `<PREFIX>`
-  becomes your prefix, and so does `KIT-` (before a non-digit in the role docs, before anything in
-  the templates); `<project name>` becomes your project name; `<trunk>` (templates) and the word
-  `main` (both, and only if your trunk is something else) become your trunk. In `scripts/`: your
-  prefix, PRD prefix and project name in `config.sh`, your gate in `verify.sh`, and — if you passed
-  `--roles` — your role set in every script that enforces the shipped one. In `PROJECT.md`: your project name, prefix and
-  trunk. **In these checks the
-  angle-bracket tokens are literal** — they are what to search for, not blanks to fill. The first two
-  lines must print nothing; the third must show **your** prefix (the § Known gaps check):
-
-  ```sh
-  git grep -nE '<PREFIX>|<project name>|KIT-[^0-9]' -- .claude/roles | grep -vE 'KIT-CLASS:|KIT-DISPOSITION:|KIT-MODULES:|KIT-FEEDBACK'
-  git grep -nE '<PREFIX>|<project name>|<trunk>|KIT-' -- .claude/templates | grep -vE 'KIT-CLASS:|KIT-DISPOSITION:|KIT-MODULES:|KIT-FEEDBACK'
-  ./scripts/new-issue.sh --help | grep -o -- '--id [A-Z]*-NNN'
-  ```
-
-  If your trunk is not `main`, this must print nothing too:
-
-  ```sh
-  git grep -nw main -- .claude/roles .claude/templates
-  ```
-
-  And if you passed `--roles`, so must this. It reads the release's shipped role set from the zip you
-  upgraded to, so it runs the same after `kit-upgrade.sh` and after the git route:
-
-  ```sh
-  grep -lF -- "'$(unzip -p <path-to>/project-kit-v<X.Y.Z>.zip scripts/githooks/commit-msg | sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p")'" scripts/*.sh scripts/githooks/*
-  ```
-
-  Stamp by hand whatever they print.
+- **A tree an older `kit-init.sh` stamped conflicts on every stamped line.** From the release that stopped
+  stamping, `kit-init.sh` writes no kit file, so there is nothing to stamp by hand after this route; but a
+  tree that was stamped before holds the project's prefix, trunk and role set inside its role documents, card
+  templates and `scripts/config.sh`, and a three-way merge turns each of those lines into a conflict. Use
+  `kit-upgrade.sh` for that tree: it puts the kit's copy back wherever it can show, from your own manifest,
+  that the only difference is the stamp, and names the files it cannot (the first Action required item says
+  what to do next).
 - **A file you replaced or deleted conflicts whenever the kit changes it.** A `README.md` or
   `AGENTS.md` you made your own is left as a content conflict (`git checkout --ours <file>` keeps
   yours); a shipped file you deleted is left as modify/delete (`git rm <file>` keeps it gone). Read
@@ -275,7 +251,7 @@ git commit -m '[<Role>] Upgrade the kit to <X.Y.Z>'
 
 **And one thing it gives you that the read does not.** Once an upgrade has landed,
 `git diff --name-status kit` lists every shipped file your project has changed (`M`) or removed (`D`)
-and every file of your own (`A`) — `kit-init.sh`'s stamps among them. That is the enumeration
+and every file of your own (`A`) — your values in `scripts/config.sh` among them. That is the enumeration
 § Known gaps says the kit does not ship; here your own history makes it.
 
 ## Known gaps
@@ -301,8 +277,9 @@ files those are. **Derive the list against your own version rather than trusting
 diff -rq <that-scratch-tree> . -x .git -x .kanban-wt
 ```
 
-Every file that differs and that you did not edit yourself is a file the initializer stamped. **Do
-that before adopting, and re-check those files after.**
+Every file that differs and that you did not edit yourself is a file `kit-init.sh` filled in
+(`scripts/config.sh`, `PROJECT.md`, the gate in `scripts/verify.sh`) or, in a project an older `kit-init.sh`
+stamped, one the upgrade's migration has not put back. **Do that before adopting, and re-check those files after.**
 
 **Two behaviours to know, because they fail differently:**
 
@@ -342,6 +319,9 @@ columns and never the cards.*
 - **`./scripts/test/run.sh` now runs the install smoke; the rest of the self-test ships as the `selftest` pack, and a gate that needs the full result unpacks it first.** The zip no longer carries the case files the smoke does not run, or `scripts/test/CASE-LIST`: they are `packs/selftest.kitpack`. A run says on the line after its case list, and after its summary, how many cases are in the pack. `./scripts/pack.sh unpack selftest` writes them (nothing is committed, and `./scripts/pack.sh remove selftest` takes back what it wrote), and the next run is the whole list. A run that left cases in the pack is the smoke's result and not the whole list's: add the unpack to a CI job, a release gate or an upgrade step that gates on the full tally. Cases you added to the `CASES` array in `scripts/test/run.sh` stay in it. A case of yours that calls a helper defined only in a packed case file ends the run before an unpack, so unpack first. An add-on whose case list names a case the pack holds is refused with the pack named: rename the add-on's case.
   Verify: [ -f packs/selftest.kitpack ] && ./scripts/pack.sh verify selftest >/dev/null
 
+- **Commit what the upgrade did to your stamped files, and hand-merge any it named as not provable, before you run `kit-upgrade.sh --finish`.** `kit-init.sh` no longer edits kit files. For each of the files it used to stamp (your role documents and card templates, and `scripts/config.sh`), this upgrade put back the copy the kit ships, but only where it could show, from the hash in your own `process/KIT-MANIFEST`, that your file differed from the old shipped copy by nothing except `kit-init`'s stamps. Role documents and templates now say `<PREFIX>-NNN` and `<trunk>` where they used to say your prefix and trunk (the prefix is `ISSUE_PREFIX` in `scripts/config.sh`). `scripts/config.sh` is now your own short file of values: every value you had is kept as written, and the code that used to share the file is `scripts/lib/config-lib.sh`, which upgrades replace. A file it could not show this for is left exactly as you had it and is a merge item with the reason: open its new copy, re-apply only your own edits to it, and leave `<PREFIX>` and `<trunk>` as written. `PROJECT.md` and `scripts/verify.sh` are yours, as before. If you set a role set with `--roles`, it is now in `process/ROLES` (a `-Tag` line for each role you removed) and the scripts that carried it are the kit's.
+  Verify: [ -f scripts/lib/config-lib.sh ] && grep -q "lib/config-lib.sh" scripts/config.sh && ( . scripts/config.sh && [ -n "${ISSUE_PREFIX:-}" ] && type validate_slug >/dev/null 2>&1 && { [ "$ISSUE_PREFIX" = PRD ] || ! grep -qF -- "${ISSUE_PREFIX}-NNN" .claude/roles/architect.md .claude/roles/archive/ui-designer.md .claude/roles/dev.md .claude/roles/orchestrator.md .claude/roles/pm.md .claude/roles/qa.md .claude/roles/refactorer.md .claude/templates/BUG.template.md .claude/templates/ISSUE.template.md .claude/templates/PRD.template.md .claude/templates/REFACTOR.template.md .claude/templates/SUBTASK.template.md; } )
+
 ### Changed
 
 - **Two doctrine rules read differently.** `commit-hygiene.md` § A.3 now asks you to confirm a hand-made commit against the remote (`git ls-remote` of the trunk equals `HEAD`) after reading `git status -sb`, because `[ahead N]` goes silent with no upstream or a stale one; and `staleness.md` § D says the predecessor's stamp commits direct to the trunk only when the change that causes it is itself metadata, otherwise in the causing commit on its branch. Nothing to do.
@@ -361,6 +341,7 @@ columns and never the cards.*
 - **Two PM skills are adapted, not authored here.** `.claude/skills/write-spec/` and `.claude/skills/product-brainstorming/` come from Anthropic's `knowledge-work-plugins` under the Apache License 2.0; each directory now carries that `LICENSE` and a `NOTICE` saying what this kit changed, and the kit's `LICENSE` and `README.md` say the material is not relicensed. Nothing to do; if you redistribute those two skills, keep their `LICENSE` and `NOTICE` with them.
 - **`LICENSE-THIRD-PARTY` holds the licence and notice of the Apache-2.0 code the design module vendors.** The module ships packed, so the kit's `LICENSE` and `README.md` point there and not into the module's directory. Nothing to do; keep the file with a redistribution of the module.
 - **`module.sh` reads a pack whose own ref names another pack as unreadable, as `pack.sh` does, and `module.sh list` is quiet when its reader closes.** A pack file read as one module while its ref named another was listed and enabled; it is now left out and named with `./scripts/pack.sh verify <name>`. `module.sh list | grep -q …` no longer prints `printf: write error: Broken pipe`; a write that fails for any other reason is still reported.
+- **`kit-init.sh` writes no kit file, so a file you never touched is a file an upgrade replaces.** Day one used to write your issue prefix, trunk and role set into the role documents, the card templates, `scripts/config.sh` and, with `--roles`, the scripts that carried the role set, and every later upgrade of those files was a hand merge with no base. Now the role documents and templates keep `<PREFIX>-NNN` and `<trunk>` as notation, your values live in `scripts/config.sh` (a short file of just the declarations that sources `scripts/lib/config-lib.sh`, the kit's code and the prose that explains each knob) and `process/ROLES`, and the checks that counted stamps now count that nothing was changed. The upgrade no longer lists "stamp what arrived".
 
 ## [0.13.1] — 2026-11-24
 

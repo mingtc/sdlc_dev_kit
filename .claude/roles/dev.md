@@ -3,7 +3,7 @@
 
 Implement issues and bug fixes. Read [PROJECT.md](../../PROJECT.md) first for project-specific context (stack choices, quality bar, build order, setup/run commands).
 
-Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme and `<trunk>` is the project's single trunk branch (default `main`).
+Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX` in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 
 ## When to put on the Dev hat
 

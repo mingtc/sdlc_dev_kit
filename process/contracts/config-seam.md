@@ -57,7 +57,7 @@ process is an edit rather than an excavation.
   *Why:* trying a change should not require a commit, and a sandbox must be able to run the real
   tooling with different values.
 - **NO project-specific value is baked into anything that travels.** A file that travels unedited
-  contains no adopter's name, prefix, trunk or paths.
+  contains no adopter's name, prefix, trunk or paths. The initializer fills the project's own files (`scripts/config.sh`, `PROJECT.md`, `scripts/verify.sh`'s gate, `process/ROLES`) and writes none that travels.
   *Why:* every such literal is a trap the next adopter finds by failure rather than by reading.
 - **Changing a configured value takes effect at the next invocation and NEVER rewrites existing
   records.** History keeps the identifiers it was born with.
@@ -88,9 +88,9 @@ process is an edit rather than an excavation.
    FAILS LOUDLY on a non-zero result**, so this line is an assertion rather than a sentence (§ 6
    names where). *The verb is not "refuses": a refusal means **nothing was written**, and this
    census runs **after** the initializing commit — it reports a bad result, it cannot un-write one.*
-   **And it is a floor, not the whole travelling set:** the census spans the stamped role docs and
-   templates — the directories the initializer itself writes — which is where a surviving foreign
-   value would be its own doing. A value that travelled into a file outside them is **the adopter's
+   **And it is a floor, not the whole travelling set:** the census spans the role docs and
+   templates — the directories the initializer once wrote into — and holds each to its manifest row, which is
+   where a surviving foreign value would be its own doing. A value that travelled into a file outside them is **the adopter's
    own search to run** — this contract does not run it for you, and § 6 names where the census is
    implemented if you want to model yours on it.
    Two things make the count honest: every token searched for is **derived from the seam**, never
@@ -116,12 +116,14 @@ process is an edit rather than an excavation.
 
 > One implementation, not the definition.
 
-- `scripts/config.sh` — KIT-CLASS: KIT. The prefix knobs, the project-name knob, their
-  environment overrides, the optional `POST_MERGE_PREP` command (single-quoted;
-  [`landing-gate.md`](landing-gate.md) § 4), and the shared identifier validation.
-- `scripts/kit-init.sh` — KIT-CLASS: KIT. Stamps the seams (including the role docs and the
-  harness templates) and then runs § 4.3's **census**: it derives each placeholder token from the
-  seam, counts what survives, and fails when the count is non-zero. That is the promise turned into
+- `scripts/config.sh` — KIT-CLASS: MIXED, KIT-DISPOSITION: FILL. The project's values: the prefix knobs, the
+  project-name knob, the optional `POST_MERGE_PREP` command (single-quoted; [`landing-gate.md`](landing-gate.md) § 4),
+  `CODE_GLOBS` and `TEST_GLOBS`. It ships frozen and an upgrade never replaces it; it sources
+  `scripts/lib/config-lib.sh` (KIT-CLASS: KIT), which holds what each knob means, the environment overrides and the shared identifier validation, and
+  is where a knob added later takes its default.
+- `scripts/kit-init.sh` — KIT-CLASS: KIT. Fills the project's values into the seams (not the role docs or
+  the harness templates, which it leaves byte-identical) and then runs § 4.3's **census**: it holds each
+  role doc and template to its manifest row and fails when one differs. That is the promise turned into
   a measurement.
 - [`../EXTRACTION.md`](../EXTRACTION.md) § 2 — the full knob table, including the
   publication-remote knob and the trunk-resolution chain that motivates the

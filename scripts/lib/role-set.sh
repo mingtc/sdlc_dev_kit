@@ -13,15 +13,16 @@
 # false seat into git history, and a one-member set cannot express the distinction at all.
 #
 # THE SET IS LAYERED, and a project or an add-on extends it by ADDING A FILE, never by editing code:
-#   1. BASE      the ROLE_PREFIXES line of scripts/githooks/commit-msg, the set `kit-init --roles`
-#                stamps; the only layer whose absence makes the whole set unreadable;
-#   2. PROJECT   process/ROLES, one role per line;
+#   1. BASE      the ROLE_PREFIXES line of scripts/githooks/commit-msg, the kit's own set, which no
+#                project edits; the only layer whose absence makes the whole set unreadable;
+#   2. PROJECT   process/ROLES, one role per line, or `-Role` to take one the layers below it hold out;
 #   3. ADD-ONS   process/roles.d/<name>, same line shape, one file per add-on, so removing the
 #                add-on removes its file and nothing shared is edited.
 # A line is `<Tag> [free text]`; `#` starts a comment. A Tag is letters, digits, `_` or `-`, opening
 # with a letter; any other line is skipped, because a tag with a `|` or a quote would be a hole in
-# the commit-msg hook's pattern. The layers only ADD: removing a base role is `kit-init --roles`.
-# process/ROLES ships with no role line, so an upgrade that adds it cannot widen a stamped set.
+# the commit-msg hook's pattern. A `-Tag` line takes that tag out of the set built so far (BASE and the
+# lines above it), never empties the set, and is a quiet no-op for a tag that is not in it; `kit-init --roles`
+# writes the difference between the set it was given and the BASE here. process/ROLES ships with no role line.
 #
 # Its consumers are the files that SOURCE it (a filename grep also returns files that only name it):
 #   grep -rlE '^[^#]*\.[[:space:]]+"\$SCRIPT_DIR/lib/role-set\.sh"' scripts --include='*.sh'
@@ -43,16 +44,23 @@ _kit_role_extras() {
   local f
   for f in "$1/process/ROLES" "$1"/process/roles.d/*; do
     [ -f "$f" ] && [ -r "$f" ] || continue
-    awk '{ sub(/\r$/, ""); sub(/#.*/, ""); if (NF && $1 ~ /^[A-Za-z][A-Za-z0-9_-]*$/) print $1 }' "$f" 2>/dev/null || true
+    awk '{ sub(/\r$/, ""); sub(/#.*/, ""); if (NF && $1 ~ /^-?[A-Za-z][A-Za-z0-9_-]*$/) print $1 }' "$f" 2>/dev/null || true
   done
 }
 
 # kit_role_extend <repo-root> <base-set> — <base-set> with every layer above it appended,
 # `|`-joined, in the order read, each tag once. Never empty when <base-set> is not.
 kit_role_extend() {
-  local set_="$2" t
+  local set_="$2" t m rest
   while IFS= read -r t; do
     [ -n "$t" ] || continue
+    case "$t" in
+      -*) # a removal: it takes <tag> out of the set built so far, and never empties it; a tag not in the set is a no-op
+          t="${t#-}"; rest=""
+          for m in $(printf '%s' "$set_" | tr '|' ' '); do [ "$m" = "$t" ] || rest="${rest:+$rest|}$m"; done
+          [ -z "$rest" ] || set_="$rest"
+          continue ;;
+    esac
     case "|$set_|" in *"|$t|"*) continue ;; esac
     set_="${set_:+$set_|}$t"
   done <<EXTRAS_EOF
@@ -105,8 +113,7 @@ kit_role_display() {
 # drift from it. It must SAY it is a fallback, so KIT_ROLE_SRC exists to be printed.
 #
 # THE DEFAULT IS AN ARGUMENT, and every caller's ROLE_SET_DEFAULT literal points here: it must be
-# stampable, and `kit-init --roles` rewrites scripts/*.sh and scripts/githooks/* but never
-# scripts/lib/. The POLICY lives here once; the VALUE lives in the caller.
+# the kit's own set, and `kit-init --roles` edits no script (it writes process/ROLES). The POLICY lives here once; the VALUE lives in the caller.
 #
 # Globals, because the provenance must reach the operator alongside the set.
 kit_role_resolve() {

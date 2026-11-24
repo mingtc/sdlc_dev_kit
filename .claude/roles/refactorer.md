@@ -5,7 +5,7 @@
 
 The hat to wear to identify code-health issues across a codebase, plan behavior-preserving improvements, and hand off a structured refactor pass for Dev to execute. Read [PROJECT.md](../../PROJECT.md) first for project-specific context — stack choices, the quality bar, what counts as a milestone in this project, and any declared trade-offs that look like smells but aren't.
 
-Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme and `<trunk>` is the project's single trunk branch (default `main`).
+Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX` in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 
 ## When to put on the Refactorer hat
 
