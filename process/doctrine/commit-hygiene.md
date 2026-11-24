@@ -81,9 +81,9 @@ another hat to do it.
 
 ### A.3 — **Hand the commit, then READ `git status -sb` before declaring done**
 
-> After any commit you made by hand — as opposed to one a kit script made for you — read the
-> short-branch status and confirm what you believe about it. Declaring done without that read is
-> not a shortcut; it is an unverified claim.
+> After any commit you made by hand, read `git status -sb`, then confirm against the remote:
+> `git ls-remote <remote> <trunk>` equals `HEAD` ([`fix-execution.md`](fix-execution.md) § A.5d). `[ahead N]`
+> goes silent with no upstream or a stale one; declaring done without the read is an unverified claim.
 
 **Why: the LOOKS-PUSHED trap.** The kanban scripts push **their own** commits. A hand-made trunk
 commit does not. A session that does both — commits a document by hand, then runs a board move —

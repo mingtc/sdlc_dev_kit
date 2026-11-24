@@ -87,8 +87,8 @@ to change and making every change self-recording.
 - **A REFUSAL LEAVES NOTHING BEHIND — and where it cannot promise that outright, it tries.**
   Every refusal decided from the invocation alone — argument shape, which of the two operations,
   target legality, actor legality — is decided before the tool creates, locks or synchronises
-  anything. A refusal that depends on the board's CONTENTS cannot make that promise
-  unconditionally, because reading the published board may mean materializing it; it is held to
+  anything but its own progress record ([progress-record.md](progress-record.md) § 1a; the TTL
+  expires it). A refusal that depends on the board's CONTENTS cannot make that promise unconditionally, because reading the published board may mean materializing it; it is held to
   the weaker, still-testable form instead: **the cheap read is attempted first, it may only
   REFUSE, and a read that cannot answer falls through rather than refusing.** Inspecting a
   published ref is not building a checkout, and that is where the line sits: the first leaves
