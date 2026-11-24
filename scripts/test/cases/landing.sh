@@ -1527,6 +1527,9 @@ case_finish_pr_gate_absent_says_write_one() {
 
   # --- (a) verify.sh MISSING from the gate checkout ---------------------------
   make_sandbox
+  # A PROJECT WITH NO GATE: the runner is gone from the trunk too. (Removing it from one checkout only is a runner the trunk still holds, which a branch
+  # that deleted it is told to restore: cases/landing-nits.sh.)
+  rm -f "$SB_WORK/scripts/verify.sh"   # before publish_sandbox commits the tree: the trunk never holds the runner
   seed_issue dev_complete "$SB_PREFIX-795" nogate chore "No gate at all" "feature/$SB_PREFIX-795-nogate"
   publish_sandbox
   seed_branch "$SB_PREFIX-795" nogate CHANGE795.txt

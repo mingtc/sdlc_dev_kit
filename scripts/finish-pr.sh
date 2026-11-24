@@ -642,7 +642,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
     _gate_err="LOCALLY MODIFIED — $_gate_v differs from the committed copy at ${_gate_head:0:9}"
   fi
   if [ -n "$_gate_err" ]; then
-    if [ -n "$_gate_absent" ] && git -C "$KWT" cat-file -e HEAD:scripts/verify.sh 2>/dev/null; then
+    if [ ! -e "$_gate_v" ] && git -C "$KWT" cat-file -e HEAD:scripts/verify.sh 2>/dev/null; then
       # ${DEFAULT_BRANCH} holds the runner and this checkout does not: a branch that deleted it, or a checkout without it. Writing one is the wrong advice.
       _gate_next="Next: ${DEFAULT_BRANCH} holds scripts/verify.sh and the gate checkout '$GATE_WORKTREE' does not: the branch '${BRANCH}' deleted it, or it is not checked out there.
     • restore it on the branch (git checkout ${DEFAULT_BRANCH} -- scripts/verify.sh, commit, push), then re-run
