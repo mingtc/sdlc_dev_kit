@@ -15,7 +15,7 @@
 #   ./scripts/release.sh --approve-shipped # re-record SHIP_MANIFEST (cuts nothing; with none declared it WRITES a draft: release/shipped.sha256)
 #
 # WHAT IT DOES, in order (it ABORTS NONZERO on the first failure, BEFORE mutating
-# anything — a red preflight leaves the repo byte-for-byte untouched):
+# anything — a red preflight changes no tracked file, ref or tag):
 #
 #   PREFLIGHT (read-only)
 #     0. the target parses as X.Y.Z semver                     (else refuse)
@@ -188,7 +188,7 @@ DIST_ARTIFACT_GLOB=""
 # ships without it.
 DIST_DOCS=(
 )
-# With no BUILD_COMMAND the manifest is the build, and its tarball is <stem>-X.Y.Z.tar.gz: set the
+# With no BUILD_COMMAND the manifest is the build, and its tarball is <stem>-vX.Y.Z.tar.gz (the tag): set the
 # stem to the VENDORED_NAME the consumer updater (consumers/update_vendored.sh) is configured with;
 # empty, it is this checkout's directory name. A document's name on the branch is that updater's
 # `<VENDORED_NAME>-<LABEL>.md`.
@@ -566,7 +566,7 @@ publish_dist() {
     # THE PATHS AND THE MANIFEST ITSELF COME FROM THE TAG'S TREE, so a later edit cannot
     # change what gate (g) checked.
     mkdir -p "$work/out"
-    artifact="$work/out/${DIST_ARTIFACT_NAME:-$(basename "$REPO_ROOT")}-${NUM}.tar.gz"
+    artifact="$work/out/${DIST_ARTIFACT_NAME:-$(basename "$REPO_ROOT")}-${TAG}.tar.gz"
     [ -f "$tagtree/$SHIP_MANIFEST" ] \
       || { echo "release.sh: $TAG does not carry '$SHIP_MANIFEST', so what it may ship cannot be read from the tag." >&2; return 1; }
     _pd_list="$work/paths.txt"
@@ -709,7 +709,7 @@ else
   echo "[a] HEAD is $REMOTE/$DEFAULT_BRANCH's tip (fetching)..."
   # No timeout: POSIX has none, and inventing one would be a second policy nobody asked
   # for. A hung remote hangs HERE, which is safe — release-ritual.md § 2 guarantees a red
-  # preflight leaves the repository byte-for-byte untouched, so Ctrl-C costs nothing.
+  # preflight changes no tracked file, ref or tag, so Ctrl-C costs nothing.
   if ! FETCH_ERR="$(git fetch "$REMOTE" "$DEFAULT_BRANCH" 2>&1 >/dev/null)"; then
     kit_refuse 1 remote-fetch-failed \
       "release.sh: could not fetch '$DEFAULT_BRANCH' from '$REMOTE' — refusing to cut $TAG." \

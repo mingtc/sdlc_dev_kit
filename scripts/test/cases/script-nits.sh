@@ -178,6 +178,12 @@ case_verify_names_the_missing_file_of_a_gate_that_could_not_run() {
   _declare_gate 'missing-interp|core|/nonexistent-dir-for-the-harness/interpreter tests/test_hello.sh'
   out="$( cd "$SB_WORK" && "$v" 2>&1 )" || true
   _has_text "$out" "interpreter/binary path" || cf "(b) a missing interpreter no longer says to check the interpreter path: $(printf '%s\n' "$out" | grep -A3 'could NOT RUN' | tr '\n' '|' | cut -c1-300)"
+  # (c) A tool the wrapper could not find, followed by a path that is also absent: the tool is the cause, not that path.
+  _neu_array "$v" GATES
+  _declare_gate 'wrapped|core|env no-such-tool-xyz out/report.txt'
+  out="$( cd "$SB_WORK" && "$v" 2>&1 )" || true
+  _has_text "$out" "out/report.txt" && _has_text "$out" "does not exist" && cf "(c) a missing tool behind env is reported as a missing file: $(printf '%s\n' "$out" | grep -A3 'could NOT RUN' | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" "interpreter/binary path" || cf "(c) a missing tool behind env no longer says to check the binary path"
   finish "$L"
   teardown
 }

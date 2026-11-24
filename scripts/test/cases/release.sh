@@ -1824,7 +1824,7 @@ case_release_refuses_the_ship_manifest_on_a_host_with_no_sha256_tool() {
   [ "$rc" -ne 0 ] || cf "(a) --approve-shipped wrote a draft on a host with no hash tool (rc=0)"
   _has_text "$out" 'Next:' && _has_text "$out" 'sha256sum' || cf "(a) the refusal does not name the tools: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   [ ! -e "$SB_WORK/release/shipped.sha256" ] || cf "(a) a draft manifest was written with no hash tool"
-  # With no manifest declared and no draft asked for, nothing needs a hash: the cut is not refused for it.
+  # A cut that declares a manifest needs a hash too, and is refused.
   rel_set 'SHIP_MANIFEST=""' 'SHIP_MANIFEST="release/shipped.sha256"'
   mkdir -p "$SB_WORK/release"; printf 'x  VERSION\n' > "$SB_WORK/release/shipped.sha256"
   publish_sandbox
@@ -1832,7 +1832,18 @@ case_release_refuses_the_ship_manifest_on_a_host_with_no_sha256_tool() {
   out="$(run_release 1.1.0)"; rc=$?
   [ "$rc" -ne 0 ] && _has_text "$out" 'sha256sum' || cf "(b) a declared manifest on a host with no hash tool was not refused for it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   assert_release_unmutated 1.1.0
-  finish "a host with neither shasum nor sha256sum refuses --approve-shipped and a cut that declares a ship manifest, names both tools, and writes nothing"
+  teardown
+
+  # (c) The control: with no manifest declared and no draft asked for, nothing needs a hash, and the cut goes through.
+  make_sandbox
+  seed_release_files 1.1.0
+  perl -i -pe 's/command -v (shasum|sha256sum) /command -v $1-absent-by-the-case /g' "$SB_WORK/scripts/release.sh"
+  publish_sandbox
+  write_board_stub "$SB_TMP/board-clean.sh" clean
+  out="$(run_release 1.1.0)"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a cut with no manifest was refused on a host with no hash tool (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  [ "$(git -C "$SB_WORK" cat-file -t v1.1.0 2>/dev/null)" = tag ] || cf "(c) the cut made no tag"
+  finish "a host with neither shasum nor sha256sum refuses --approve-shipped and a cut that declares a ship manifest, names both tools, and writes nothing; a cut with no manifest still goes through"
   teardown
 }
 
@@ -2021,11 +2032,11 @@ case_update_vendored_drops_documents_after_the_build_and_names_them_from_its_row
 
 # =============================================================================
 # CASE — A RELEASE PUBLISHED FROM THE SHIP MANIFEST IS VENDORED BY THE UPDATER'S FAST PATH.
-# The tarball is named <stem>-X.Y.Z.tar.gz, with the stem DIST_ARTIFACT_NAME names, so the updater reads its version.
+# The tarball is named <stem>-vX.Y.Z.tar.gz, with the stem DIST_ARTIFACT_NAME names; the updater reads its version past the tag prefix.
 # =============================================================================
 case_release_manifest_tarball_is_vendored_by_the_updaters_fast_path() {
   cf_reset
-  local L="a cut published from the ship manifest puts <stem>-X.Y.Z.tar.gz on the dist branch, and update_vendored.sh vendors it by its fast path"
+  local L="a cut published from the ship manifest puts <stem>-vX.Y.Z.tar.gz on the dist branch, and update_vendored.sh vendors it by its fast path"
   if ! has_release; then skp "$L" "scripts/release.sh absent"; return; fi
   make_sandbox
   if [ ! -f "$SB_WORK/consumers/update_vendored.sh" ]; then teardown; skp "$L" "consumers/ absent"; return; fi
@@ -2045,7 +2056,7 @@ case_release_manifest_tarball_is_vendored_by_the_updaters_fast_path() {
   out="$(run_release 1.1.0)"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) the manifest-mode cut failed (rc=$rc): $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
   [ "$(dist_files | grep -c 'tar.gz')" = 1 ] || cf "(a) the dist branch does not carry exactly one tarball: $(dist_files | tr '\n' ' ')"
-  dist_files | grep -qx 'thing-1.1.0.tar.gz' || cf "(a) the tarball is not named thing-1.1.0.tar.gz: $(dist_files | tr '\n' ' ')"
+  dist_files | grep -qx 'thing-v1.1.0.tar.gz' || cf "(a) the tarball is not named thing-v1.1.0.tar.gz: $(dist_files | tr '\n' ' ')"
 
   # (b) a consumer vendors it, by the dist branch and not by a build.
   mkdir -p "$P"
@@ -2055,7 +2066,7 @@ case_release_manifest_tarball_is_vendored_by_the_updaters_fast_path() {
   out="$( cd "$P/consumer" && env VENDORED_NAME=thing ARTIFACT_GLOB='thing-*.tar.gz' VENDORED_REPO_URL="file://$SB_ORIGIN" bash "$upd" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) the updater failed (rc=$rc): $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
   _has_text "$out" 'fast path — no build' || cf "(b) the updater did not take the dist fast path: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
-  [ -f "$P/consumer/vendor/thing-1.1.0.tar.gz" ] || cf "(b) the tarball was not vendored: $(ls "$P/consumer/vendor" 2>/dev/null | tr '\n' ' ')"
+  [ -f "$P/consumer/vendor/thing-v1.1.0.tar.gz" ] || cf "(b) the tarball was not vendored: $(ls "$P/consumer/vendor" 2>/dev/null | tr '\n' ' ')"
   finish "$L"
   teardown
 }

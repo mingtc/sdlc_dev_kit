@@ -180,14 +180,16 @@ build_artifact() {   # <output dir> <source dir>
 }
 
 # 2. VERSION FROM AN ARTIFACT FILENAME. Empty when it cannot be read.
-#    The default reads the first digits-and-dots run after `<name>-`, which
-#    covers `<name>-1.2.3-<anything>.<ext>` and `<name>-1.2.3.<ext>`. A project
+#    The default reads the first digits-and-dots run after `<name>-` and an
+#    optional TAG_PREFIX, which covers `<name>-1.2.3-<anything>.<ext>`,
+#    `<name>-1.2.3.<ext>` and `<name>-v1.2.3.<ext>`. A project
 #    whose versions are not digits-and-dots replaces THIS FUNCTION ONLY — and
 #    then also replaces ver_gt(), notes_headers(), notes_subsections() and the `--sort=-v:refname` tag picks below,
 #    which assume digits-and-dots.
 artifact_version() {   # <path or filename>
     local base="${1##*/}" v
     base="${base#${VENDORED_NAME}-}"
+    base="${base#${TAG_PREFIX}}"
     v="$(printf '%s' "$base" | sed -n 's/^\([0-9][0-9.]*\).*$/\1/p')"
     printf '%s\n' "${v%.}"
 }

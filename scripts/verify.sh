@@ -432,11 +432,13 @@ run_gate() {
     UNRUNNABLE=$(( UNRUNNABLE + 1 ))
     # `warning`, not `error`: an unknown is not a measured failure.
     kit_progress "verify.sh" warning "GATE COULD NOT RUN: $name" "gate=$name" "event=end" "outcome=unrunnable" "rc=$rc"
-    # The interpreter resolves and a path the command names does not: the file is what is missing.
+    # The interpreter resolves and the file it was asked to run (its first non-option argument) does not exist.
     local _a _missing=""
     if command -v "$1" >/dev/null 2>&1; then
       for _a in "${@:2}"; do
-        case "$_a" in -*|/*|*[[:space:]]*) continue ;; */*|*.[a-z]*) [ -e "$_a" ] || { _missing="$_a"; break; } ;; esac
+        case "$_a" in -*) continue ;; esac
+        case "$_a" in /*|*[[:space:]]*) ;; */*|*.[a-z]*) [ -e "$_a" ] || _missing="$_a" ;; esac
+        break
       done
     fi
     {
