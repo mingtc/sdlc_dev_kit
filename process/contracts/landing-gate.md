@@ -55,11 +55,17 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   *Why:* the two halves diverging is exactly the drift the board exists to prevent.
 - **A red gate leaves the repository untouched.** Every check runs before the first mutation.
   *Why:* a partial landing is harder to diagnose than no landing.
-- **A landing whose publication fails is reported as NOT LANDED, in the item's own log.** The
-  merge existing locally is not the landing; the trunk commit reaching the publication target is.
+- **A landing whose publication fails is reported as NOT LANDED, in the run's own output and the progress record, and the item is left where it was.** The
+  merge existing locally is not the landing; the trunk commit reaching the publication target is. The item's own log is not written: a card that said
+  "publication failed" would itself be a board change that has not been published.
   *Why:* the board is the artifact everyone else reads, and a board claiming a landing that sits
   in one checkout is worse than an obviously unfinished one. See
   [`../doctrine/commit-hygiene.md`](../doctrine/commit-hygiene.md) § A.4.
+- **The landing actor is the reviewing seat, not the authoring one.** The squash is signed with the reviewing role (QA, by default); the checker
+  recorded for the item's review must not be the author of its code (§ 3, [`agent-record.md`](agent-record.md)). The script reads the hat the session
+  declared and **warns, before anything moves,** when it is not the role the landing signs as; it cannot refuse, because the declaration is session
+  state a hookless or unattended run does not have ([`role-gate.md`](role-gate.md) § 5: the gate checks that a hat was declared, never that it was the right one).
+  *Why:* "QA lands, Dev never does" was held by a default role tag alone, and nothing said so in one place.
 
 ## 3. REFUSAL CONDITIONS
 
@@ -242,8 +248,8 @@ code-review object — the item's `## QA Verdict` table **is** the review record
 - `scripts/finish-pr.sh` — KIT-CLASS: KIT. Pure version control, no forge API: the squash, the
   push, the branch deletion and the state advance. Forge-native flavours are an optional extra —
   [`../GIT-HOSTING.md`](../GIT-HOSTING.md).
-- The caller-supplied-gate-command invariant in § 2 is written as a refusal at the top of that
-  file, before any state is read.
+- The caller-supplied-gate-command invariant in § 2 is written as a refusal near the top of that
+  file, before any mutation (the trunk-copy comparison, the role-set read and the board worktree's resolution come first and change nothing).
 - `scripts/lib/qa-gate.sh` — the QA-verdict, `forks:`, ablation and board-property checks of § 3, each a
   `kit_refuse` call with its own rule id; the stacking, moved-branch, squash and no-net-change
   refusals are `scripts/finish-pr.sh`'s own.

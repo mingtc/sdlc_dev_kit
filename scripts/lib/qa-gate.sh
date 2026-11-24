@@ -745,8 +745,16 @@ kit_md_row_cell() {
 # Exit 0 passes. 1 (or any other status) is a red, 2 a runner that did not run, 3 a gate that could not run: each is
 # refused through kit_refuse with its own rule id, before the move changes anything. The test seam
 # MOVE_ISSUE_GATE_CMD stands in for the runner only behind MOVE_ISSUE_TEST_ALLOW_STUB=1, and is then marked STUB.
+# _kqg_gate_cleanup — remove the fresh worktree kit_trunk_gate_check made (its repository and directory are in _KQG_REPO and _KQG_TMP); nothing when none is made.
+_kqg_gate_cleanup() {
+  [ -n "${_KQG_TMP:-}" ] || return 0
+  chmod -R u+w "$_KQG_TMP" 2>/dev/null || true
+  git -C "$_KQG_REPO" worktree remove --force "$_KQG_TMP/tree" >/dev/null 2>&1 || true
+  rm -rf "${_KQG_TMP:?}" 2>/dev/null || true
+  _KQG_TMP=""
+}
 kit_trunk_gate_check() {
-  local repo="$1" rev="$2" kwt="$3" id="$4" role="$5" tip tmp="" prep rc=0
+  local repo="$1" rev="$2" kwt="$3" id="$4" role="$5" tip tmp="" prep rc=0 _kq_t _kq_h _kq_i
   tip="$(git -C "$repo" rev-parse --verify --quiet "${rev}^{commit}" 2>/dev/null || true)"
   [ -n "$tip" ] || kit_refuse 1 qa-complete-gate-tree-unavailable \
     "Error: ${id} cannot move to qa_complete/: the trunk tip '${rev}' does not resolve, so there is no revision to run the gate on." \
@@ -763,6 +771,13 @@ kit_trunk_gate_check() {
         "Error: ${id} cannot move to qa_complete/: could not make a fresh worktree at ${tip:0:9}, the trunk tip, to run the gate in." \
         "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git -C '$repo' worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED."
     fi
+    # A SIGNAL WHILE THE GATE RUNS REMOVES THE WORKTREE: it was removed only after the gate returned, so a TERM, HUP or INT left a full checkout and its
+    # registration in the repository. The caller's own traps (the lock's, which turn a signal into an exit) are saved here and put back below.
+    _KQG_REPO="$repo"; _KQG_TMP="$tmp"
+    _kq_t="$(trap -p TERM)"; _kq_h="$(trap -p HUP)"; _kq_i="$(trap -p INT)"
+    trap '_kqg_gate_cleanup; exit 143' TERM
+    trap '_kqg_gate_cleanup; exit 129' HUP
+    trap '_kqg_gate_cleanup; exit 130' INT
     prep="$(kit_declared_value "$kwt/scripts/config.sh" POST_MERGE_PREP 2>/dev/null || true)"
     if [ -n "$prep" ] && ! ( cd "$tmp/tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1; then
       git -C "$repo" worktree remove --force "$tmp/tree" > /dev/null 2>&1 || true; rm -rf "$tmp"
@@ -773,6 +788,8 @@ kit_trunk_gate_check() {
     echo "Trunk gate (blocking): scripts/verify.sh --quick, run in a fresh worktree at ${tip:0:9}"
     if [ -x "$tmp/tree/scripts/verify.sh" ]; then ( cd "$tmp/tree" && ./scripts/verify.sh --quick ) || rc=$?; else rc=2; fi
     git -C "$repo" worktree remove --force "$tmp/tree" > /dev/null 2>&1 || true; rm -rf "$tmp"
+    _KQG_TMP=""
+    eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
   fi
   case "$rc" in
     0) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
@@ -796,7 +813,7 @@ kit_trunk_gate_check() {
 # section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
 kit_qa_verdict_rows() {
   LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$1" \
-    | { grep -E '^\|' || true; } | { grep -vE '^\|[[:space:]]*(AC id|-+)[[:space:]]*\|' || true; }
+    | { grep -E '^\|' || true; } | { grep -viE '^\|[[:space:]]*(ac id|:?-+:?)[[:space:]]*\|' || true; }
 }
 
 # kit_qa_verdict_begun <card-file> — true if QA has begun to fill the card's '## QA Verdict' table: some

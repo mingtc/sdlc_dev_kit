@@ -702,7 +702,7 @@ case_a_term_to_the_ops_pid_waits_for_its_push_and_its_rebase_before_the_lock_goe
   rm -f "$SB_ORIGIN/hooks/pre-receive"
   # (rebase): the first push is held until the trunk has moved, then rejected; the retry's rebase is held too
   local gate="$SB_TMP/gate" go="$SB_TMP/go" rbhold="$SB_TMP/in-rebase"
-  printf '#!/bin/sh\nif mkdir "%s" 2>/dev/null; then touch "%s"; n=0; while [ ! -e "%s" ] && [ $n -lt 60 ]; do sleep 1; n=$((n+1)); done; exit 1; fi\nexit 0\n' "$gate" "$hold.2" "$go" > "$SB_ORIGIN/hooks/pre-receive"
+  printf '#!/bin/sh\nif mkdir "%s" 2>/dev/null; then touch "%s"; n=0; while [ ! -e "%s" ] && [ $n -lt 60 ]; do sleep 1; n=$((n+1)); done; echo "rejected (fetch first): a stand-in for a lost race" >&2; exit 1; fi\nexit 0\n' "$gate" "$hold.2" "$go" > "$SB_ORIGIN/hooks/pre-receive"
   chmod +x "$SB_ORIGIN/hooks/pre-receive"
   printf '#!/bin/sh\nif mkdir "%s.d" 2>/dev/null; then touch "%s"; sleep 6; fi\nexit 0\n' "$rbhold" "$rbhold" > "$SB_WORK/scripts/githooks/pre-rebase"; chmod +x "$SB_WORK/scripts/githooks/pre-rebase"
   ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u MSG_OK ./scripts/move-issue.sh "$id2" in_progress --role Dev --note "rebased then ended" ) > "$SB_TMP/term4.out" 2>&1 &
@@ -914,7 +914,7 @@ case_a_signal_during_a_conflicting_rebase_leaves_no_rebase_in_progress() {
     local gate="$SB_TMP/gate2" go="$SB_TMP/go2" rbhold="$SB_TMP/in-rebase2" shim="$SB_TMP/shim5" abhit="$SB_TMP/abort-hit"
     seed_issue todo "$id" conflictrb chore "A card whose op is terminated while its rebase conflicts"
     publish_sandbox
-    printf '#!/bin/sh\nif mkdir "%s" 2>/dev/null; then touch "%s"; n=0; while [ ! -e "%s" ] && [ $n -lt 60 ]; do sleep 1; n=$((n+1)); done; exit 1; fi\nexit 0\n' "$gate" "$hold" "$go" > "$SB_ORIGIN/hooks/pre-receive"
+    printf '#!/bin/sh\nif mkdir "%s" 2>/dev/null; then touch "%s"; n=0; while [ ! -e "%s" ] && [ $n -lt 60 ]; do sleep 1; n=$((n+1)); done; echo "rejected (fetch first): a stand-in for a lost race" >&2; exit 1; fi\nexit 0\n' "$gate" "$hold" "$go" > "$SB_ORIGIN/hooks/pre-receive"
     chmod +x "$SB_ORIGIN/hooks/pre-receive"
     printf '#!/bin/sh\nif mkdir "%s.d" 2>/dev/null; then touch "%s"; sleep 6; fi\nexit 0\n' "$rbhold" "$rbhold" > "$SB_WORK/scripts/githooks/pre-rebase"; chmod +x "$SB_WORK/scripts/githooks/pre-rebase"
     real="$(command -v git)"; mkdir -p "$shim"

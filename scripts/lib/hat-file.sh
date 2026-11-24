@@ -1,6 +1,6 @@
 # KIT-CLASS: KIT — the one definition of where a session declares its hat. See process/contracts/role-gate.md.
 #   Sourced by scripts/hooks/require-role.sh (reads it), scripts/hooks/session-start.sh (clears it),
-#   scripts/githooks/pre-commit (reads it at the commit), scripts/kit-init.sh (writes the
+#   scripts/githooks/pre-commit (reads it at the commit), scripts/finish-pr.sh (reads it to warn when the hat is not the landing seat), scripts/kit-init.sh (writes the
 #   gitignore entry for it and proves the entry, and takes the commit variable below from this file)
 #   and scripts/release.sh (takes the commit variable below too). Nothing else names the path.
 #

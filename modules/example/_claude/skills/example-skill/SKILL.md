@@ -6,5 +6,5 @@ description: Use only to see a module's skill arrive and leave; it does nothing 
 
 # Example skill
 
-A stub. It is stored disarmed under `modules/example/_claude/skills/` and appears under
+A stub. It is stored disarmed in the module's `_claude/skills/` and appears under
 `.claude/skills/` only while the module is enabled.

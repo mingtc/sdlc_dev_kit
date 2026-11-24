@@ -25,7 +25,7 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   rewrite would erase the distinction the declaration exists to keep.
 - **A class the project's ladder does not name is refused, not guessed.** The mechanism reads the
   ladder to learn which classes exist; it does not invent one.
-  *Why:* a work class is a project decision (`model-provisioning.md` § A.2); a tool that accepts
+  *Why:* a work class is a project decision (`model-provisioning.md` § B.2, your project's ladder); a tool that accepts
   any string silently grows the ladder by typo.
 - **The runner default is its own target, not a row.** `defaultModel`/`defaultEffort` provisions
   any UNTYPED leg regardless of which class it turns out to be, so it is set on its own, or
