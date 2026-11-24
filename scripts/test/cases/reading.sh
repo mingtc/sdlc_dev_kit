@@ -294,8 +294,8 @@ _rd_check() {
     while IFS= read -r p; do echo "K4 $leg: the anchor $p does not resolve in this tree"; done < "$d/unresolved"
     while IFS= read -r p; do
       [ -n "$p" ] || continue
-      _rd_has_row "$rows" "$leg" "$p" \
-        || echo "K1 $leg: $p is named by a read line and has no row. Next: add the row to process/READING.tsv, or reword the text that names it."
+      _rd_force_ok "$rows" "$leg" "$p" "$d/forcetext" \
+        || echo "K1 $leg: $p is named by a read line and has no read row for the whole file, nor an on-demand row whose quote is in the text that names it. Next: add the row to process/READING.tsv, or reword the text that names it."
     done < "$d/forced"
     while IFS= read -r p; do
       [ -n "$p" ] || continue
@@ -318,8 +318,14 @@ _rd_check() {
         continue
       fi
       if [ -n "$quote" ]; then
+        # a whole-file row of a forced path is held to the text that forces it; any other row to the text the leg reads
+        if [ -z "$section" ] && grep -qxF "$file" "$d/forced"; then
+          _rd_in_force "$d/forcetext" "$file" "$quote" \
+            || echo "K4 $leg: the quote for $file is not in the text that names it: $quote. Next: the text changed; set the row's class and quote in process/READING.tsv to what the leg now reads."
+        else
           _rd_in_pool "$d/pool" "$quote" \
             || echo "K4 $leg: the quote for $file '$section' is in no text this leg reads: $quote. Next: the text changed; set the row's class and quote in process/READING.tsv to what the leg now reads."
+        fi
       elif [ "$class" = "read" ] && [ "$own" = 0 ]; then
         echo "K4 $leg: the read row for $file '$section' has no quote of the text that mandates it"
       fi
@@ -440,6 +446,8 @@ F4 K5 above its bar
 F5 K5 above its bar
 F6 K4 does not resolve
 F7 - -
+F8 K1 PROJECT.md
+F9 K1 PROJECT.md
 F10 K6 why is empty
 F11 - -
 RD_FIXTURES_EOF
