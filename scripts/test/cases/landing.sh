@@ -814,7 +814,7 @@ case_finish_pr_refusals_name_a_route_out() {
   git -C "$SB_WORK" branch -D "$br" --quiet >/dev/null 2>&1
   out="$( cd "$SB_WORK" && ./scripts/finish-pr.sh "$id" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || _control_did_not_run "(c) get a card whose branch is only on the remote refused (rc=0)"
-  printf '%s\n' "$out" | grep -F "git fetch origin $br:$br" >/dev/null \
+  printf '%s\n' "$out" | grep -F "git fetch origin '$br:$br'" >/dev/null \
     || cf "(c) a branch that is on the remote is not offered the fetch: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
   teardown
 
