@@ -199,7 +199,7 @@ _mvg_run() {   # <id> [VAR=value…] — the mover to qa_complete, the harness's
 # older python behind the name counts as absent.
 _md_tool_here() {
   command -v "$1" >/dev/null 2>&1 || return 1
-  [ "$1" != python3 ] || python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1
+  [ "$1" != python3 ] || { command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; }
 }
 
 # _gates_blank_commands <file> — <file>'s content with the COMMAND field of every verify.sh
