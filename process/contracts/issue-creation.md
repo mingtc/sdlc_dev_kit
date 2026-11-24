@@ -264,4 +264,4 @@ edits.
 - `scripts/new-issue.sh`, `scripts/new-bug.sh`, `scripts/new-refactor.sh`,
   `scripts/new-prd.sh`, `scripts/subtask.sh` — KIT-CLASS: KIT, one per item kind.
 - The templates themselves live under the agent-harness directory (`.claude/templates/`), which is
-  path-pinned; the manifest names them, and the initializer stamps them.
+  path-pinned; the manifest names them, and the initializer leaves them byte-identical (they keep `<PREFIX>-NNN`; the creating script writes the card's own id).

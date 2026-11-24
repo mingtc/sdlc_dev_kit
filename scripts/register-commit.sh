@@ -161,7 +161,7 @@ for rel in "${PATHS[@]}"; do
   esac
 done
 
-# Derived by lib/role-set.sh kit_role_resolve; this literal is only its stamped default (see
+# Derived by lib/role-set.sh kit_role_resolve; this literal is only its shipped default (the project's set is process/ROLES; see
 # there) — SAME SHAPE move-issue.sh uses, validated BEFORE the worktree is touched: an
 # unvalidated role would otherwise reach the commit subject and the hook would reject it
 # mid-operation, after the kanban worktree already holds the change.

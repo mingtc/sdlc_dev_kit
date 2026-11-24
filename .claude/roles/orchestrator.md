@@ -13,8 +13,7 @@ stage collapse to **one conversation that carries state across stages and stops 
 events in § The pause law**, batching the rest into the run report. It sits *above* PM/Dev/QA; it invokes their workflows, it does not replace
 them.
 
-Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme and `<trunk>` is the
-project's single trunk branch (default `main`).
+Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX` in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 
 ## When to put on the Orchestrator hat
 
