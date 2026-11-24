@@ -847,7 +847,7 @@ is stale.** That is a good trade and a real blind spot, and § A.4 is where it g
 ## § C — Worked example: this kit's own self-test harness
 
 > Not anonymized, because it is ours. Read `scripts/test/cases/` (`check-board.sh`, `landing.sh`,
-> `harness.sh`) and `scripts/test/lib/fixtures.sh` alongside this; `scripts/test/run.sh` is only the
+> `harness.sh`; after `./scripts/pack.sh unpack selftest`) and `scripts/test/lib/fixtures.sh` alongside this; `scripts/test/run.sh` is only the
 > entry point.
 >
 > **These examples are the harness's DESIGN, not its bugs:** structure that exists **because** the

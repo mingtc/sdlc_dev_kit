@@ -81,6 +81,6 @@ itself.
 - `scripts/lib/model-pins.sh` — KIT-CLASS: KIT. The class table, the ladder-cell and pin readers and the
   record, shared by `set-models.sh` and `check-board.sh` arm `[s]`.
 - The self-test's `case_agent_model_pins_match_their_declaration`
-  (`scripts/test/cases/runners.sh`) is the consistency check this contract's § 2 invariants are
+  (`scripts/test/cases/runners.sh`, in the `selftest` pack) is the consistency check this contract's § 2 invariants are
   measured by, distinguishing the shipped tree (asserts the kit's own declared pattern) from an
   adopted one (asserts agreement with the project's own ladder, or N/A while it is unfilled).

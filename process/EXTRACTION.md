@@ -521,7 +521,8 @@ census that does not read the first marker per file counts the generator as its 
 
 **Run `./scripts/test/run.sh` right after extraction.** Its own summary prints its
 passed, failed, skipped and N/A-on-lived-tree counts (the last is expected only on an adopted tree);
-their total must equal an independent count of its defined cases. The families
+their total must equal an independent count of its defined cases (after `./scripts/pack.sh unpack selftest`;
+before it the run is the smoke list, and the line after its summary says how many cases are in a pack). The families
 that pin an installation's own facts are the ones expected to redden first — that is the harness
 working, not a broken extraction.
 

@@ -172,5 +172,5 @@ record dropped; every refusal as above. Nothing is committed: the caller is told
 - `scripts/kit-init.sh` — KIT-CLASS: KIT. `--with`: the preflight, the enable after the stamp, the commit.
 - `scripts/kit-upgrade.sh` with `lib/modules.sh`'s `kit_mod_upgrade_*` — the upgrade over enabled modules.
 - `process/MODULES.md` — what a module is, each extension point, and how to write one.
-- `scripts/test/cases/modules.sh`, `modules-adoption.sh` and `modules-requirements.sh` — the self-test cases for each of § 4's
+- `scripts/test/cases/modules.sh`, `modules-adoption.sh` and `modules-requirements.sh` (the `selftest` pack) — the self-test cases for each of § 4's
   lines (the second for day one and the upgrade, the third for requirements, setup and the catalogue); the module's own cases ride with them under `modules/<name>/test/`.

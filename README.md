@@ -16,7 +16,8 @@ requires only **git** and a **POSIX shell**; an optional module you enable (`pro
 every file reads as executable, a new script is committed without its exec bit, and two names that differ only in letter case
 are one file. Native Windows (Git Bash, PowerShell) is not supported.
 Run the self-test (`./scripts/test/run.sh`) as an ordinary user, not root: the cases that make a file unreadable cannot prove
-anything as root and say so. In a container, start the container with an init (`docker run --init`): without one nothing reaps an
+anything as root and say so. It runs the install smoke; `./scripts/pack.sh unpack selftest` puts the rest on disk first
+([`process/MODULES.md`](process/MODULES.md) § Packs). In a container, start the container with an init (`docker run --init`): without one nothing reaps an
 orphaned process that exits, and a full self-test run leaves many of these zombies behind. Built with
 [Claude Code](https://claude.com/claude-code) in
 mind — that's where the skills, agent definitions and hooks under `.claude/` actually run (the hooks stay
