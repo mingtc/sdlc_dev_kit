@@ -188,7 +188,7 @@ pack's files at the paths they have in the kit and never overwrites one; `remove
 has not changed ([`contracts/pack.md`](contracts/pack.md)). Reading one needs git and a POSIX shell
 (`scripts/lib/kitpack.sh`); the format's rules, and what the reader refuses, are in that file's header.
 
-**A module may ship as a pack.** `module.sh` reads it where it lies, from a scratch copy it removes at exit, so `list`,
+**A module may ship as a pack.** `module.sh` reads it from the pack, through a scratch copy it removes at exit, so `list`,
 `status`, `enable` and `disable` work as for a loose module and nothing is unpacked into the project: `disable` leaves
 the tree as it was before `enable`. `./scripts/pack.sh unpack <name>` ejects the module as a loose, editable `modules/<name>/`, which
 `module.sh` then reads in place of the pack (`list` says so); `./scripts/pack.sh remove <name>` takes the unedited files back out.
