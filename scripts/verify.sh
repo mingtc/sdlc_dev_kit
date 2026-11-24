@@ -424,11 +424,11 @@ run_gate() {
     PASSED=$(( PASSED + 1 ))
     kit_progress "verify.sh" status "GATE PASSED: $name" "gate=$name" "event=end" "outcome=pass" "rc=0"
   elif [ "$rc" -eq 127 ] || [ "$rc" -eq 126 ]; then
-    # UNRUNNABLE IS NOT FAIL, AND BOTH ARE RED: 127/126 mean the gate never executed, so nothing
-    # was measured (process/doctrine/instruments.md § A.9). The commonest cause: a RELATIVE
+    # UNRUNNABLE IS NOT FAIL, AND BOTH ARE RED: 127/126 mean the gate, or a command inside it, could not be executed, so what
+    # it had not yet run was not measured (process/doctrine/instruments.md § A.9). The commonest cause: a RELATIVE
     # interpreter path, which resolves against this checkout's root and is absent in a linked
     # worktree.
-    RESULTS+=("UNRUNNABLE  $name (rc=$rc — the command never executed; NOTHING was measured)")
+    RESULTS+=("UNRUNNABLE  $name (rc=$rc — the gate, or a command inside it, could not be executed; what it printed first is above)")
     UNRUNNABLE=$(( UNRUNNABLE + 1 ))
     # `warning`, not `error`: an unknown is not a measured failure.
     kit_progress "verify.sh" warning "GATE COULD NOT RUN: $name" "gate=$name" "event=end" "outcome=unrunnable" "rc=$rc"
@@ -444,12 +444,13 @@ run_gate() {
     {
       echo "verify.sh: gate '$name' could NOT RUN (rc=$rc). This is not a test failure —"
       if [ -n "$_missing" ]; then
-        echo "  nothing was measured. The file '$_missing', which the command names, does not exist:"
+        echo "  the gate could not be executed: the file '$_missing', which the command names, does not exist:"
         echo "    \$ $*"
         echo "  Resolved from: $REPO_ROOT"
         echo "  Create it, or correct the path in the gate's record."
       else
-        echo "  nothing was measured. Check the command's interpreter/binary path:"
+        echo "  the gate, or a command inside it, could not be executed: whatever the gate printed first is above, and what it had not"
+        echo "  yet run was not measured. Check the command's interpreter/binary path, and the tools the gate calls:"
         echo "    \$ $*"
         echo "  Resolved from: $REPO_ROOT"
         echo "  A RELATIVE interpreter path resolves against THAT root. If you are in a"

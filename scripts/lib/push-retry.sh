@@ -13,6 +13,12 @@
 #   - A CONFLICTING rebase is aborted, reported and returned non-zero: never resolved, never
 #     looped. Silent conflict resolution on the trunk is worse than the race.
 #   - Bounded by GIT_PUSH_RETRY_MAX. The final failure NAMES the commits that did not land.
+#   - A REFUSAL KNOWN TO BE FINAL IS NOT RETRIED: a hook that declines, a protected branch, a credential, a remote that cannot be
+#     reached are refused the same way every time, so the first attempt stops and prints what git said. Every other rejection is
+#     retried within the bound, because a lost race is worded differently by each server ("incorrect old value provided",
+#     "failed to update ref", "fetch first", "non-fast-forward") and a list of those words would be one more thing to outgrow.
+#   - A retry waits a short RANDOM pause first (at most GIT_PUSH_RETRY_SLEEP seconds, default 1), so two landings that lost the
+#     same race do not retry in step. No pause follows the last attempt.
 #
 # Usage:
 #   git_push_with_retry <repo_dir> <remote> <branch> [max_retries]
@@ -22,11 +28,20 @@
 # names both the local and remote branch. Returns 0 once pushed; 1 (reason and unlanded commits
 # on stderr) when the bound is exhausted, the initial fetch fails (offline: retrying wastes the
 # bound), or a rebase conflicts.
-GIT_PUSH_RETRY_MAX="${GIT_PUSH_RETRY_MAX:-5}"   # the bound — override only for tests.
+GIT_PUSH_RETRY_MAX="${GIT_PUSH_RETRY_MAX:-5}"   # the bound; a test sets it to exercise the exhaustion (cases/landing-nits.sh).
 
 # Every trunk push also carries the agent records (refs/kit-agent/*), never fatally.
 # shellcheck source=agent-record.sh
 . "$(dirname "${BASH_SOURCE[0]}")/agent-record.sh"
+
+# _gpr_pause — a random pause of 0.1 to GIT_PUSH_RETRY_SLEEP seconds (default 1; a value that is not a number is read as 1).
+_gpr_pause() {
+  local s="${GIT_PUSH_RETRY_SLEEP:-1}" d
+  case "$s" in ''|*[!0-9.]*) s=1 ;; esac
+  d="$(awk -v s="$s" -v r="$RANDOM" 'BEGIN { printf "%.1f", (r % 1000) / 1000 * s + 0.1 }')"
+  echo "         waiting ${d}s before the retry (a random pause, so two landings that lost the same race do not retry in step)." >&2
+  sleep "$d"
+}
 
 git_push_with_retry() {
   local repo="$1" remote="$2" branch="$3" max="${4:-$GIT_PUSH_RETRY_MAX}"
@@ -55,13 +70,35 @@ git_push_with_retry() {
   while [ "$attempt" -lt "$max" ]; do
     attempt=$(( attempt + 1 ))
 
-    if git -C "$repo" push "$remote" "HEAD:$branch" --quiet 2>/dev/null; then
+    # THE PUSH'S OWN WORDS ARE KEPT: they are the only place the remote says why it refused.
+    local push_err push_rc=0
+    push_err="$(git -C "$repo" push "$remote" "HEAD:$branch" --quiet 2>&1)" || push_rc=$?
+    if [ "$push_rc" -eq 0 ]; then
       echo "git_push_with_retry: pushed HEAD -> $remote/$branch (attempt $attempt/$max)."
       kit_agent_records_push "$repo" "$remote"
       return 0
     fi
 
-    echo "Warning: git_push_with_retry: push to $remote/$branch rejected (attempt $attempt/$max) — remote advanced; fetching + rebasing onto its tip." >&2
+    # Stopped only for a refusal known to be final. Words that say the remote moved ahead win over the final ones (a hook can
+    # print them); anything unrecognised is retried within the bound, as it always was.
+    case "$push_err" in
+      *"non-fast-forward"*|*"fetch first"*|*"stale info"*|*"cannot lock ref"*|*"incorrect old value"*|*"failed to lock"*|*"failed to update ref"*) ;;
+      *"hook declined"*|*"protected branch"*|*"rule violations"*|*"ermission denied"*|*"denied to"*|*"Authentication failed"*|*"could not read Username"*|*"could not read Password"*|*"Could not resolve host"*|*"Could not read from remote repository"*|*"Repository not found"*|*"Connection refused"*|*"Connection timed out"*|*"unable to access"*)
+        {
+          echo "Error: git_push_with_retry: $remote refused the push of HEAD to $branch at attempt $attempt/$max, and not because it moved ahead — stopping: a retry would be refused the same way. git said:"
+          printf '%s\n' "$push_err" | sed 's/^/         /'
+          echo "       Commits that did NOT land:"
+          git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
+          echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then, by hand:"
+          echo "         git -C '$repo' push $remote HEAD:$branch"
+        } >&2
+        return 1   # return-class: internal
+        ;;
+      *) ;;
+    esac
+
+    echo "Warning: git_push_with_retry: push to $remote/$branch rejected (attempt $attempt/$max) — not a refusal known to be final, so taken as a lost race; fetching + rebasing onto its tip." >&2
+    [ "$attempt" -ge "$max" ] || _gpr_pause
 
     if ! git -C "$repo" fetch "$remote" "$branch" --quiet; then
       echo "Error: git_push_with_retry: re-fetch of $remote/$branch failed mid-retry." >&2
