@@ -36,7 +36,8 @@ them on disk and to take them off again without a hand edit and without touching
   record does not name would be read on the next run as the project's own and left by `remove`.
 - **Remove deletes only a member the record names that is still byte-equal to the pack's copy, then the
   record, and names every member it kept.** An edited member, a member replaced by a link, a member under a
-  link, a member git tracks and a file the project had before the unpack are the project's.
+  link, a member git tracks (its case folded where `core.ignorecase` is true) and a file the project had before the
+  unpack are the project's, and the record stays when git tracks it.
   *Why:* an edited file is work, a file the project had is not the pack's to take back, and a commit made an
   unpacked member the project's whatever the record says. The same rule the kit upgrade and `module.sh disable` apply.
 - **Neither verb commits, and a refusal from a check changes nothing.** A write that fails partway is not a check: it

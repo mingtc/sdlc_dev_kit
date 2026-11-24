@@ -670,11 +670,25 @@ case_pack_unpack_then_remove_leaves_the_tree_as_it_was() {
   rm -rf "$t"
 }
 
+# _pkc_fold_row <dir> <true|false> — a project whose pack is unpacked and whose git index tracks docs/C.md (a member is docs/c.md)
+# with core.ignorecase set as given, then `remove fix`; sets PKC_OUT, PKC_RC. Returns 1 after a fixture failure.
+_pkc_fold_row() {
+  local d="$1" fold="$2" b
+  _pkc_project "$d" || return 1
+  PKC_ROOT="$d"; _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] || return 1
+  ( cd "$d" && git init -q . && git config core.ignorecase "$fold" ) >/dev/null 2>&1 || return 1
+  b="$(cd "$d" && git hash-object -w docs/c.md)" && ( cd "$d" && git update-index --add --cacheinfo "100644,$b,docs/C.md" ) >/dev/null 2>&1 || return 1
+  _pkc_pack remove fix
+  return 0
+}
+
 # =============================================================================
 # CASE — REMOVE KEEPS WHAT THE PROJECT CHANGED, AND NAMES IT.
 # After an unpack: one member edited, one replaced by a symlink, a foreign file added beside the third.
 # remove deletes only the member that is byte-equal, keeps and names the other two, keeps the foreign file and
-# its directory, and exits 0; the kept members are the project's now. So is a member a commit tracks.
+# its directory, and exits 0; the kept members are the project's now. So is a member a commit tracks, and so is the record
+# when a commit holds it; a tracked path that differs only by case is the member's when core.ignorecase is true and not when false.
 # =============================================================================
 case_pack_remove_keeps_an_edited_member() {
   cf_reset
@@ -715,6 +729,34 @@ case_pack_remove_keeps_an_edited_member() {
   case "$PKC_OUT" in *"docs/c.md (tracked by git"*) ;; *) cf "(e) the tracked member is not named as kept: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
   { [ -f "$t/g/docs/c.md" ] && [ -f "$t/g/scripts/ex/a.sh" ]; } || cf "(e) remove deleted a member that git tracks"
   [ ! -e "$t/g/scripts/ex/sub/b.txt" ] || cf "(e) remove kept the member git does not track"
+
+  # (f) a record that git tracks stays: unpack, commit the members and the record, remove keeps every member and leaves the tree clean
+  _pkc_project "$t/h" || _fixture_die "case_pack_remove_keeps_an_edited_member: the committed-record project was not built"
+  PKC_ROOT="$t/h"; _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] || _fixture_die "case_pack_remove_keeps_an_edited_member: the third unpack did not work: $PKC_OUT"
+  ( cd "$t/h" && git init -q . && git add -A && git -c user.email=t@k.invalid -c user.name=t -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m all ) >/dev/null 2>&1 \
+    || _fixture_die "case_pack_remove_keeps_an_edited_member: the commit of the members and the record did not work"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] && case "$PKC_OUT" in *"kept 3"*) true ;; *) false ;; esac || cf "(f) remove over committed members did not keep all 3 (exit $PKC_RC): $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|' | cut -c1-200)"
+  [ -z "$(cd "$t/h" && git status --porcelain 2>&1)" ] || cf "(f) remove left the committed tree unclean: $(cd "$t/h" && git status --porcelain 2>&1 | head -3 | tr '\n' '|')"
+
+  # (g) with core.ignorecase true, a tracked path that differs only by case is the member's: git tracks the file
+  _pkc_fold_row "$t/i" true || _fixture_die "case_pack_remove_keeps_an_edited_member: the core.ignorecase=true project was not built"
+  case "$PKC_OUT" in *"removed 2 member"*"kept 1"*) ;; *) cf "(g) with core.ignorecase=true remove did not keep the member git tracks under another case: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|' | cut -c1-240)" ;; esac
+  [ -f "$t/i/docs/c.md" ] || cf "(g) with core.ignorecase=true remove deleted a member git tracks under another case"
+  # (h) with it false the match is exact: the same tracked name is another file, and the member goes
+  _pkc_fold_row "$t/j" false || _fixture_die "case_pack_remove_keeps_an_edited_member: the core.ignorecase=false project was not built"
+  case "$PKC_OUT" in *"removed 3 member"*"kept 0"*) ;; *) cf "(h) with core.ignorecase=false remove kept a member that no tracked path equals: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|' | cut -c1-240)" ;; esac
+  # (i) on a filesystem that folds case, the rename git records is the real thing; elsewhere only this row is skipped
+  mkdir "$t/fs" && : > "$t/fs/x"
+  if [ -e "$t/fs/X" ]; then
+    _pkc_project "$t/k" || _fixture_die "case_pack_remove_keeps_an_edited_member: the renamed-member project was not built"
+    PKC_ROOT="$t/k"; _pkc_pack unpack fix
+    ( cd "$t/k" && git init -q . && git config core.ignorecase true && git add -A && git mv docs/c.md docs/C.md && git -c user.email=t@k.invalid -c user.name=t -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m renamed ) >/dev/null 2>&1 \
+      || _fixture_die "case_pack_remove_keeps_an_edited_member: the case-only rename did not commit"
+    _pkc_pack remove fix
+    [ -f "$t/k/docs/C.md" ] && [ -z "$(cd "$t/k" && git status --porcelain 2>&1)" ] || cf "(i) remove deleted a member git tracks under a case-only rename: $(cd "$t/k" && git status --porcelain 2>&1 | head -3 | tr '\n' '|')"
+  else echo "  note: this filesystem does not fold case, so row (i), a real case-only rename, was skipped; (g) and (h) ran"; fi
 
   finish "after an unpack, remove deletes only the byte-equal member, keeps and names the edited one, the one replaced by a symlink and the one git tracks, leaves the project's own file and its directory, exits 0, and never deletes through a symlinked directory"
   rm -rf "$t"

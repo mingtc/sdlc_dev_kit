@@ -26,8 +26,9 @@
 #           that fails or is interrupted partway leaves the members already written, each in the record.
 # remove    delete each member this project unpacked (it is in the record) that is still byte-equal to the
 #           pack's copy, then the directories that emptied, then the record. A member the project edited,
-#           replaced by a link, placed under a link, committed (git tracks it), or already had before the
-#           unpack is kept. Run on a pack with no record, it does nothing and says so.
+#           replaced by a link, placed under a link, committed (git tracks it; its case folds when
+#           core.ignorecase is true) or already had before the unpack is kept, and so is a record git tracks.
+#           Run on a pack with no record, it does nothing and says so.
 # -h, --help  this text.
 #
 # Exit 0: done (for verify, every pack named is whole). Exit 1: a refusal; the message names the file
@@ -257,6 +258,9 @@ case "$CMD" in
     [ "$rc" -eq 0 ] || reader_refusal "$ARG" "$rc"
     LC_ALL=C sort -u "$rec" > "$PK_TMP/recorded" || kit_refuse 1 pack-record-failed "Error: could not read the record $PACK_DIR/$ARG.wrote." "Next: check the temp directory (TMPDIR), then re-run."
     git -C "$ROOT" -c core.quotepath=off ls-files > "$PK_TMP/tracked" 2>/dev/null || : > "$PK_TMP/tracked"
+    # Where git folds case (core.ignorecase) a tracked path that differs only by case is the same file, as it is to the checks below.
+    fold=0; [ "$(git -C "$ROOT" config --get core.ignorecase 2>/dev/null)" = true ] && fold=1
+    if [ "$fold" -eq 1 ]; then LC_ALL=C tr 'A-Z' 'a-z' < "$PK_TMP/tracked" > "$PK_TMP/tracked.fold" && mv "$PK_TMP/tracked.fold" "$PK_TMP/tracked"; fi
     removed=0; absent=0; kept=""; nkept=0
     while IFS= read -r p; do
       [ -n "$p" ] || continue
@@ -267,7 +271,8 @@ case "$CMD" in
       if [ -L "$ROOT/$p" ]; then kept="$kept
   $p (a symlink)"; nkept=$(( nkept + 1 )); continue; fi
       if [ ! -e "$ROOT/$p" ]; then absent=$(( absent + 1 )); prune_dirs "$p"; continue; fi
-      if grep -qxF -- "$p" "$PK_TMP/tracked"; then kept="$kept
+      q="$p"; [ "$fold" -eq 0 ] || q="$(printf '%s' "$p" | LC_ALL=C tr 'A-Z' 'a-z')"
+      if grep -qxF -- "$q" "$PK_TMP/tracked"; then kept="$kept
   $p (tracked by git, so the project's)"; nkept=$(( nkept + 1 )); continue; fi
       if [ -f "$ROOT/$p" ] && cmp -s "$ROOT/$p" "$PK_TMP/copy/$p"; then
         rm -f "$ROOT/$p" || kit_refuse 1 pack-remove-failed "Error: could not remove $p." "Next: check that the file and its directory are writable, then re-run: $(basename "$0") remove $ARG."
@@ -276,11 +281,16 @@ case "$CMD" in
       else kept="$kept
   $p (edited since it was unpacked)"; nkept=$(( nkept + 1 )); fi
     done < "$PK_TMP/recorded"
-    rm -f "$rec" || kit_refuse 1 pack-remove-failed "Error: could not remove the record $PACK_DIR/$ARG.wrote." "Next: delete it by hand, then re-run: $(basename "$0") remove $ARG."
+    q="$PACK_DIR/$ARG.wrote"; [ "$fold" -eq 0 ] || q="$(printf '%s' "$q" | LC_ALL=C tr 'A-Z' 'a-z')"
+    if grep -qxF -- "$q" "$PK_TMP/tracked"; then rec_tracked=1; else
+      rec_tracked=0
+      rm -f "$rec" || kit_refuse 1 pack-remove-failed "Error: could not remove the record $PACK_DIR/$ARG.wrote." "Next: delete it by hand, then re-run: $(basename "$0") remove $ARG."
+    fi
     if [ "$removed" -eq 0 ] && [ "$nkept" -eq 0 ]; then echo "$ARG: no member is present, so nothing to remove."
     else
       printf '%s: removed %s member(s) byte-equal to the pack'"'"'s copy; kept %s.\n' "$ARG" "$removed" "$nkept"
       [ "$nkept" -eq 0 ] || printf 'KEPT (edited, replaced or tracked by git; they are the project'"'"'s now):%s\n' "$kept"
+      [ "$rec_tracked" -eq 0 ] || echo "The record $PACK_DIR/$ARG.wrote is tracked by git, so it stays."
       echo "Nothing is committed. Next: review, then commit the removal."
     fi ;;
 esac
