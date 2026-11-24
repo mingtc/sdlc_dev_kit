@@ -6030,6 +6030,57 @@ case_check_board_scripts_against_the_manifest() {
 }
 
 # =============================================================================
+# CASE — arm [v] HOLDS FOR A PACK'S MEMBERS, BEFORE AN UNPACK, AFTER IT AND AFTER A REMOVE.
+# The manifest lists a pack by one row and its members by none. A member under scripts/ is the kit's own: not a
+# finding when it is absent (the project did not unpack it), not "the project's own" when it is present. Rows:
+# (packed) the members are absent: ✓, no line for them. (unpacked) both are on disk: ✓, no "not in the manifest"
+# line for them, one for the project's own script beside them, and the count says how many are in packs.
+# (removed) absent again: as (packed). (damaged) a pack the reader cannot read: the arm says it did not run, and
+# prints no ✓. In each the verdict is the control's, except the damaged pack's.
+# =============================================================================
+case_check_board_scripts_against_the_manifest_holds_for_a_packed_member() {
+  cf_reset
+  make_sandbox
+  local names dir ext out sec base src="$SB_TMP/pk-src" kp="$REAL_SCRIPTS/lib/kitpack.sh"
+  names="$(_pkc_names)"; dir="${names%% *}"; ext="${names#* }"; ext="${ext%% *}"
+  mkdir -p "$src/scripts/zz" "$src/docs" "$SB_WORK/$dir"
+  printf '#!/bin/sh\necho packed\n' > "$src/scripts/zz/a.sh"; chmod 755 "$src/scripts/zz/a.sh"
+  printf 'packed\n' > "$src/scripts/zz/b.txt"; printf 'packed\n' > "$src/docs/zz.md"
+  sh "$kp" build "$src" "$SB_WORK/$dir/fx.$ext" fx 1700000000 >/dev/null 2>&1 || _fixture_die "case_check_board_scripts_against_the_manifest_holds_for_a_packed_member: the fixture pack was not built"
+  _cb_seed_manifest "$(printf '%064d  %s  KIT  -' 0 "$dir/fx.$ext")"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"; base="$(printf '%s\n' "$out" | grep '^── board-drift')"
+  printf '%s\n' "$sec" | grep -F '✓ none missing' >/dev/null || cf "(packed) members absent from disk are not a ✓: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$sec" | grep -F 'zz/' >/dev/null && cf "(packed) a line names a member of the pack: $(printf '%s' "$sec" | grep -F 'zz/' | head -1 | cut -c1-200)"
+  printf '%s\n' "$sec" | grep -F '2 in packs (0 of them' >/dev/null || cf "(packed) the ✓ line does not say 2 members are in packs and none are on disk: $(printf '%s' "$sec" | grep -F '✓' | cut -c1-300)"
+  printf '%s\n' "$base" | grep -F 'clean' >/dev/null || cf "(packed) the fixture board does not read clean: $base"
+
+  ( cd "$SB_WORK" && sh "$kp" unpack "$SB_WORK/$dir/fx.$ext" "$SB_WORK" >/dev/null 2>&1 ) || _fixture_die "case_check_board_scripts_against_the_manifest_holds_for_a_packed_member: the pack was not unpacked"
+  printf '#!/bin/sh\necho mine\n' > "$SB_WORK/scripts/my-own.sh"
+  _cb_republish
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
+  printf '%s\n' "$sec" | grep -F '✓ none missing' >/dev/null || cf "(unpacked) members on disk are not a ✓: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$sec" | grep -F 'scripts/zz/' | grep -F 'not in the manifest' >/dev/null && cf "(unpacked) a member of the pack is named as the project's own: $(printf '%s' "$sec" | grep -F 'scripts/zz/' | head -1 | cut -c1-200)"
+  printf '%s\n' "$sec" | grep -F 'scripts/my-own.sh' | grep -F "not in the manifest" >/dev/null || cf "(unpacked) the project's own script beside the members is no longer named: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$sec" | grep -F '2 in packs (2 of them' >/dev/null || cf "(unpacked) the ✓ line does not say 2 members are in packs and both are on disk: $(printf '%s' "$sec" | grep -F '✓' | cut -c1-300)"
+  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(unpacked) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
+
+  rm -rf "$SB_WORK/scripts/zz" "$SB_WORK/scripts/my-own.sh"
+  _cb_republish
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
+  printf '%s\n' "$sec" | grep -F '2 in packs (0 of them' >/dev/null || cf "(removed) the ✓ line does not say 2 members are in packs and none are on disk: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(removed) a ⚠ after the members were taken back out"
+
+  head -c 200 "$SB_WORK/$dir/fx.$ext" > "$SB_WORK/$dir/fx.part"; mv "$SB_WORK/$dir/fx.part" "$SB_WORK/$dir/fx.$ext"
+  _cb_republish
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
+  printf '%s\n' "$sec" | grep -F 'DID NOT RUN' | grep -F "$dir/fx.$ext" >/dev/null || cf "(damaged) a pack the reader cannot read is not named in a DID NOT RUN line: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(damaged) a ✓ although a pack could not be read"
+  finish "arm [v] reads a listed pack's members, so a member under scripts/ is no finding when it is absent and is not named as the project's own when it is on disk, before an unpack, after it and after a remove, while a script of the project's beside them is still named; a pack it cannot read is a DID NOT RUN line naming it, with no ✓"
+  teardown
+}
+
+# =============================================================================
 # CASE — arm [v] AT ITS EDGES: A FAILED MANIFEST READ, A SYMLINK, AND WORKING-TREE MODE.
 # (unreadable) when the manifest read fails the arm says DID NOT RUN and prints no "not in the
 # manifest" line, which would attribute every script to the project from a list it never read.
