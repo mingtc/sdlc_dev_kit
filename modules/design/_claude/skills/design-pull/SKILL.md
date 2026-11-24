@@ -24,10 +24,10 @@ Name your surface in one line before anything else: look at your tools.
 - **B: the built-in `Artifact` tool.** `Artifact` is among them. Its steps differ in the notes marked **On B**. They come from the documentation
   and one short run (2026-11), not from many.
 - **Both:** use A. **Neither:** do not improvise and write no local stand-in. Say: "No artifact tools in this session, so nothing was pulled."
-  End with `Next: run the Designer in a Claude Code session signed in with /login (modules/design/SETUP.md).`
+  End with `Next: run the Designer in a Claude Code session signed in with /login.`
 
 Then make the sign-in call once: `list_artifacts` with `limit: 1` (A) or the `Artifact` tool's `list` (B). If it is refused, stop with
-`Next: run /login in Claude Code, then run /design-pull again (modules/design/SETUP.md).` An empty list is a pass.
+`Next: run /login in Claude Code, then run /design-pull again.` An empty list is a pass.
 
 Then make sure the working tree holds nothing of the canvas that is not committed: `git status --porcelain requirements/design/<canvas>` must print nothing.
 If it prints something, **stop**: commit it if it is the Designer's own work, otherwise tell the human what it is and wait (with no human present, the role's rule 11 applies: end the pull here). A pull lays files over `project/`, and its undo would destroy an uncommitted file.

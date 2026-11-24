@@ -59,7 +59,7 @@ belongs in the body, where removing the classification cannot remove it.
 case below them is a third way a file can lack a `KIT-CLASS:` comment, which is why no count is
 written here: *the list is the list.*
 
-- **A vendored third-party directory inside a module carries no in-file class; it travels and is deletable with its module.** `modules/design/scripts/design/vendor/` holds Apache-2.0 code and data (`material-color-utilities`, material-web's token values), the kit's only non-MIT shipped code; `LICENSE` is the Apache text, `NOTICE` lists every change (it records licence and changes, not a class), and the files keep their upstream headers and carry no `KIT-CLASS:` marker (an upstream re-copy would erase one).
+- **A vendored third-party directory inside a module carries no in-file class; it travels and is deletable with its module.** The directory holds third-party code and data under its own licence (the kit's only non-MIT shipped code is a module's Apache-2.0 vendor directory); its `LICENSE` is that text, its `NOTICE` lists every change (it records licence and changes, not a class), and the files keep their upstream headers and carry no `KIT-CLASS:` marker (an upstream re-copy would erase one).
 - **Vendored skill directories are classified by the `Class` column of
   `.claude/skills/README.md`'s provenance table, not in-file.** *Why:* updating a skill from upstream is a **re-fetch and copy the folder over**, which
   **erases an in-file marker** — so a marker there would be a classification that silently disappears
@@ -354,6 +354,7 @@ names the guard whose job is to keep it honest.
 |---|---|
 | `LICENSE` | MIT — covers the kit's own mechanism (`scripts/`, `process/`, `.claude/`). Travels unedited; see its own text for why MIT specifically (the vendored Dev skill set). |
 | `LICENSE-CONTENT` | CC0-1.0 — covers the scaffold content you copy, edit and eventually delete (templates, the bootstrap files). Travels unedited. |
+| `LICENSE-THIRD-PARTY` | Apache-2.0 — the licence and notice of code the design module vendors, kept in core because the module ships packed. Travels unedited; no in-file class, as `LICENSE`. |
 | `docs/README.md` | The `docs/` directory's purpose statement — reference material the project did not write. Travels unedited; **everything else you put in there is yours.** |
 | `dev/` | The working-records tree. Its index (`dev/README.md`) carries a discipline that travels and rows that are yours — every file you add there gets one; the folder READMEs travel unedited; `dev/downtime-queue.md` is `MIXED` — the queue's shape travels, every row is yours. Everything you add there is yours. |
 | `process/MANUAL.md` | The transferable operating manual. Adopt unedited. |
@@ -427,8 +428,9 @@ module placed, by the sha256 `process/MODULES` records ([`MODULES.md`](MODULES.m
 **Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not.
 
 **Modules (KIT):** `module.sh` — lists, enables and disables the optional modules under `modules/`; `lib/modules.sh` is its
-manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module; `kit-init.sh --with`
-enables one on day one. See [`MODULES.md`](MODULES.md).
+manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module;
+`lib/pack-overlay.sh` builds the tree of module sources they read, a packed module read in place;
+`kit-init.sh --with` enables one on day one. See [`MODULES.md`](MODULES.md).
 
 **Packs (KIT):** `pack.sh` — lists, verifies, unpacks and removes the packs a project holds; `lib/kitpack.sh` is the format's one reader
 and builder, which the release build calls too. See [`MODULES.md`](MODULES.md) § Packs and [`contracts/pack.md`](contracts/pack.md).
@@ -445,7 +447,7 @@ route: `move-issue.sh`'s kanban-worktree machinery, generalized from a board mov
 register/PRD/`dev/` path, for a caller sitting in a linked worktree on a branch of its own. `drift-ack.sh` is the one
 writer of `progress/drift-acknowledged.tsv`, which `check-board.sh` reads (`process/contracts/drift-report.md` § 2).
 
-**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/usage.sh` ·
+**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/pack-overlay.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/usage.sh` ·
 `hooks/agent-record.sh` · `hooks/require-role.sh` · `hooks/session-start.sh` · `hooks/stop-ask.sh` (wired only in the
 unattended launch profile — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
 `githooks/commit-msg`, which is MIXED — the table below — because the role-set membership it

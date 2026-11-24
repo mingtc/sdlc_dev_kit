@@ -13,6 +13,12 @@ what "enabled" and "disabled" must mean.
   name a harness reads written disarmed (`_claude/`, never `.claude/`), so a session in the project
   loads none of it.
   *Why:* a module that is off but loaded costs the tokens it exists to save.
+- **A module the kit ships as a pack is read where it lies, and enable and disable leave no copy of it in the project.**
+  `module.sh` reads each module from `modules/<name>/` or, when the kit ships none there, from the module's pack, unpacked
+  to a scratch directory removed at exit. A loose copy of a packed module is read in place of the pack. `disable` after `enable`
+  leaves the tree as it was before `enable`.
+  *Why:* a module unpacked into the project on enable is a second copy of its source that `disable` would have to
+  tell from one the project ejected on purpose, and a recursive search would find the source twice.
 - **Enable writes only what the module's manifest names, and records each file by its sha256.**
   The record, `process/MODULES`, is the one statement of what is enabled and of what enable wrote.
   *Why:* disable can tell a file the module wrote from one the project then edited only by comparing

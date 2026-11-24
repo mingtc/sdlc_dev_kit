@@ -5,6 +5,13 @@ Each release is a `## [X.Y.Z]` section, newest first. An entry under `### Action
 the upgrade checklist of a project that has the module enabled and last took an older version; entries under
 any other heading are not read. Nothing here is read while the module is disabled.
 
+## [0.7.0]
+
+### Changed
+
+- **The module ships as a pack and is read in place.** `module.sh` takes it from the pack with nothing unpacked into the project, and `disable` leaves the tree as it was before `enable`. The files `enable` places are the same.
+- **`/design-pull`, `/design-publish` and `SETUP.md` no longer point into `modules/design/`, which a packed project lacks.** The skills' refusal lines name `/login` and no file; `SETUP.md` says `./scripts/pack.sh unpack design` writes the module's `README.md` out.
+
 ## [0.6.4]
 
 ### Fixed
