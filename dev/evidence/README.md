@@ -30,3 +30,41 @@ A file is committed in one place, by Dev or the project's tooling, and which pla
   `git show <commit>:<path to the render> > dev/evidence/<card-id>/<the check's name for it>`.
 - **A file is never edited after a verdict cites it.** A changed render is a new file, cited from that AC's row.
 - The table still needs one row the gate re-reads a line for: a `test` or `file:line` row with a quote, or an `artifact` row whose pointer cell ends `; <path>:<line> "<quote>"` (the gate re-reads that line); a passing `qa-cell` check does not stand in for it.
+
+## Mutants — what QA writes so the landing can run the boundary
+
+A **mutant** is a one-line-sized change to the code that the project's tests should notice. QA writes one for each boundary a PASS row's AC names, commits it **on the trunk**
+(`./scripts/register-commit.sh --role QA --message "<message>" <paths>`), and `finish-pr.sh` runs it; a mutant the tests do not notice refuses the landing. **This is the one home
+of the format.** The gate reads every mutant, the declaration and the card from the trunk's tip, never from the branch, so a branch can neither delete a mutant nor soften what it is judged by.
+
+```
+dev/evidence/<card-id>/mutants/<AC id>-<nn>.patch     one mutant (nn = 01, 02, …)
+dev/evidence/<card-id>/mutants/waivers.txt            one line per AC with nothing to mutate: <AC id>: <a reason of at least two words>
+```
+
+A `.patch` is three header lines, a blank line, then the output of `git diff` against the branch's code:
+
+```
+AC: AC2
+Boundary: input exactly 10 is accepted
+Expect: "RED: ten should be ok"
+
+diff --git a/src/limit.sh b/src/limit.sh
+…
+```
+
+- **`Expect:`** is text the declared command prints when it goes red because of THIS change. QA applies the patch, runs the command by hand, sees the red line and copies the part
+  that names the assertion. A red run without that text is `mutant-wrong-red`, never a kill. While QA has not run it, the line is `Expect: ?`, and the landing refuses `?`.
+- **What a patch may change:** lines of code only. No new, deleted or renamed file; no path under `TEST_GLOBS`; not `scripts/verify.sh` or `scripts/config.sh`; at most 10 changed lines;
+  at most 4 mutants for one AC and 12 for a card.
+- **Coverage:** every `PASS` or `PASS_AC_CORRECTED` row needs at least one mutant for its AC or a line in `waivers.txt`. A waiver is a committed, countable line with a reason; it is not a
+  `HUMAN_NEEDED` row (that says QA cannot decide whether the AC is met).
+- **Armed when** the trunk's `scripts/config.sh` declares `MUTANT_CMD='<command>'` (the project's own: typically `scripts/verify.sh --quick`; it runs in a plain export of the branch with no
+  `.git`, after `POST_MERGE_PREP`), `CODE_GLOBS` and `TEST_GLOBS` are both declared and not empty, and the branch changes a `CODE_GLOBS` path. Otherwise the landing prints one
+  `MUTANT_CHECK: did not run — <why>` line and refuses nothing: the lever is off, and the line says so.
+- **What the gate does:** the command once on the unmutated export (not green: nothing measured, `mutant-check-could-not-run`), then once per mutant. `mutant-survived` (exits 0),
+  `mutant-wrong-red`, `mutant-unusable` (a header, an AC, a path, a size, a coverage or an `Expect:` fault, or a patch that no longer applies: QA re-cuts it at the branch tip),
+  `mutant-check-could-not-run` (a red baseline, a prep that failed, a hang past three times the baseline), `mutant-inputs-changed` (a mutant, the command or the card moved while it ran: run it again).
+  The runs come before the lock; every refusal says what to do next.
+- **A limit, said plainly:** the lever is only as good as QA's mutants. A bogus kill is no worse than no mutant, so the check can only add refusals; it cannot prove the tests complete.
+

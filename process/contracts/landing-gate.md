@@ -152,6 +152,10 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   with no acceptance criterion ⇒ refuse.
 - The branch touches a declared test path and the item has no well-formed `## Ablation` section ⇒
   refuse, naming what the section lacks.
+- The project declares `MUTANT_CMD` on the trunk and the branch changes a declared code path, and a mutant QA committed on the trunk (`dev/evidence/README.md`, the one home of the
+  format) is not killed by it, dies for another reason than the one it names, cannot be used, or could not be run, or a PASS row has neither a mutant nor a waiver ⇒ refuse, naming each
+  file and what to do (`mutant-survived`, `mutant-wrong-red`, `mutant-unusable`, `mutant-check-could-not-run`). The runs come before the lock and their inputs are compared under it
+  (`mutant-inputs-changed`). With `MUTANT_CMD` undeclared the landing prints one line and refuses nothing.
 - The branch is stacked on a base that has not landed, or has already squash-landed, or it moved while
   the gate ran (the landing resolves the branch once, as `refs/heads/<name>`, so a same-named tag decides nothing; every check reads that revision and the squash merges it), or the squash
   hits conflicts, or leaves no net change against the trunk ⇒ refuse before any destructive step.
