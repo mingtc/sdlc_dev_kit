@@ -106,7 +106,7 @@ kit_mutant_gate() {
     echo "MUTANT_CHECK: did not run — the card is not in progress/dev_complete/ on the trunk"; rm -rf "$tmp"; return 0
   fi
   if [ -z "$cmd" ]; then
-    echo "MUTANT_CHECK: did not run — MUTANT_CMD is undeclared in scripts/config.sh (the lever is off)"; rm -rf "$tmp"; return 0
+    echo "MUTANT_CHECK: did not run — MUTANT_CMD is not set in scripts/config.sh (the lever is off)"; rm -rf "$tmp"; return 0
   fi
   if ! [ -s "$cg" ] || [ "$(sed -n '1p' "$cg")" = D ] || ! [ -s "$tg" ] || [ "$(sed -n '1p' "$tg")" = D ]; then
     echo "MUTANT_CHECK: did not run — CODE_GLOBS and TEST_GLOBS must both be declared and non-empty in scripts/config.sh (the path rule needs both)"; rm -rf "$tmp"; return 0

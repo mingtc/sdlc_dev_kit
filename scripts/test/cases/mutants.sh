@@ -172,7 +172,7 @@ case_finish_pr_mutant_undeclared_does_not_run() {
   _mz_mutant "$id" AC1 01 'RED: nothing' 's/echo untested/echo changed/'
   _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" a
   [ "$MZ_RC" -eq 0 ] || cf "MUTANT_CMD undeclared — finish-pr.sh exited $MZ_RC: $(printf '%s' "$MZ_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)"
-  case "$MZ_OUT" in *"MUTANT_CHECK: did not run — MUTANT_CMD is undeclared"*) : ;; *) cf "no 'did not run — MUTANT_CMD is undeclared' line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$MZ_OUT" in *"MUTANT_CHECK: did not run — MUTANT_CMD is not set"*) : ;; *) cf "no 'did not run — MUTANT_CMD is not set' line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
   finish "finish-pr.sh with MUTANT_CMD undeclared on the trunk lands as before and prints one MUTANT_CHECK did-not-run line, running nothing"
   teardown
 }
