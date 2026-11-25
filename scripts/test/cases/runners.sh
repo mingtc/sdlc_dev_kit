@@ -1783,12 +1783,12 @@ case_runner_read_line_reads_project_md_by_section() {
     line="$(printf '%s\n' "$out" | grep '^- Read PROJECT.md' | sed -n '1p')"
     [ -n "$line" ] || { echo "the Dev brief has no '- Read PROJECT.md' line"; return; }
     heads="$(printf '%s\n' "$line" | grep -o '"#\{2,3\} [^"]*"' | sed 's/^"//; s/"$//')"
-    [ -n "$heads" ] || { echo "the read line names no PROJECT.md section, so it sends the worker to the whole file"; return; }
+    [ -n "$heads" ] || { echo "the read line names no PROJECT.md section, so it sends the worker to the whole file. Next: name the sections the role reads in the runner's read line"; return; }
     printf '%s\n' "$heads" | grep -Fx -- '### The binding gate' >/dev/null \
       || echo "the read line does not name \"### The binding gate\", which QA reads"
     while IFS= read -r h; do
       awk -v h="$h" 'index($0, h) == 1 { c = substr($0, length(h) + 1, 1); if (c == "" || c == " ") f = 1 } END { exit !f }' "$proj" \
-        || echo "the read line names '$h', and PROJECT.md has no such heading"
+        || echo "the read line names '$h', and PROJECT.md has no such heading. Next: restore the heading, or edit the runner's read line (a hand merge at the next upgrade)"
     done <<EOF
 $heads
 EOF
