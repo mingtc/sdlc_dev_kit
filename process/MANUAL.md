@@ -58,20 +58,15 @@ selection-neutrality — are the whole of what an adopter owes.
 
 ## Session start
 
-1. **Read the project doc.** What the project is, the stack/run commands, the quality bar, and
-   the binding gates.
-2. **Check the board.** List the status folders (`ls $(ls -d progress/*/ | grep -v -e /done/ -e /history/)`: all but
-   the long, terminal `done/` and `history/`) — each filename is `<PREFIX>-NNN-<slug>.md` (the prefix comes from `scripts/config.sh`); **the folder
-   is the status**. `declined/` is terminal and usually short, and it is listed rather than left out
-   because a refusal you do not see is a refusal you re-argue. Run
-   **`./scripts/check-board.sh`** for a drift report.
-3. **Pick a hat.** Say which role you are wearing (see § Roles as hats). The role doc in
-   `.claude/roles/` is your workflow. **Declare it before you change anything, by any tool** — an
-   editor, a shell command, a commit — by writing `.kit/session-role` (create `.kit/` if absent; the
-   path is outside `.claude/` because the harness refuses a session's write there in every mode but
-   bypass). The declaration is made whether or not any hook is wired; the `require-role` hook (see
-   `.claude/settings.json.example`) refuses an editor-tool change without it, and the pre-commit
-   guard refuses a commit without it.
+The steps are the adapter's `## Session start` in `AGENTS.md`; this section holds what the adapter
+points here for, and the close is § Session close ritual below.
+
+**Declaring the hat.** Say which role you are wearing (see § Roles as hats) and write
+`.kit/session-role` before you change anything, by any tool: an editor, a shell command, a commit.
+Create `.kit/` if absent; the path is outside `.claude/` because the harness refuses a session's
+write there in every mode but bypass. The declaration is made whether or not any hook is wired; the
+`require-role` hook (see `.claude/settings.json.example`) refuses an editor-tool change without it,
+and the pre-commit guard refuses a commit without it.
 
 > **What goes in `.kit/session-role`.** **One line:** `<Role> <scope>` — e.g.
 > `Dev <PREFIX>-001`; or, **only** when the operator has explicitly waived the hat,
@@ -212,7 +207,8 @@ version control by the initializer, not left for each actor to discover
 - If `progress/qa_complete/` is over the threshold, run `./scripts/archive.sh --apply` and
   the sweep commits and pushes itself. It commits as the `ARCHIVE_ROLE` seat (default
   `Orchestrator`); a role set without that tag needs `ARCHIVE_ROLE=<tag>` on the command.
-- **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** answer the session-close questions and end your `progress.md` entry with `kit-feedback: none` or `kit-feedback: K-NN[, K-NN…]` — `process/MANUAL.md` § Kit feedback.
+- **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** answer the session-close questions and end your `progress.md` entry with `kit-feedback: none` or `kit-feedback: K-NN[, K-NN…]` — as a dispatched leg, instead put one `kit-finding: <what; kit file:line or "silent">` line per finding in your entry, and the orchestrator writes the entries — § Kit feedback.
+- If notifications are configured, fire a `done` ping: `./scripts/notify.sh done "<Role>: <what was done>" --session <slug>` (§ Notifications); it is a no-op when they are off.
 
 ## Kanban rules
 

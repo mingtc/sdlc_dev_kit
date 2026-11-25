@@ -386,7 +386,7 @@ _rd_fixture() {
   case "$n" in
     # F1: a path joins the dev worker's read order, and the table does not show it
     F1) f="$dst/.claude/agents/dev-worker.md"
-        awk '/^## Provisioning contract/ { print "`process/doctrine/rigor-tiers.md`"; print "" } { print }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
+        awk '/^## You are a leaf worker/ { print "`process/doctrine/rigor-tiers.md`"; print "" } { print }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F2: a row for a file no read line names
     F2) printf 'dev-dispatched\tDev\tprocess/doctrine/rigor-tiers.md\t\tread\t\tthe quote\t\t\t\n' >> "$t" ;;
     # F3: a skill the dev role doc links and the table does not class
@@ -402,18 +402,18 @@ _rd_fixture() {
     # F7: an adopted project: the stub is gone and an adapter stands in its place
     F7) printf '# AGENTS.md — a project that finished day one\n' > "$dst/AGENTS.md" ;;
     # F8: a mandated file is reclassed on-demand, which takes it out of the sum
-    F8) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == "PROJECT.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so"; $7 = "" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    F8) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == ".claude/roles/dev.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so"; $7 = "" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F9: the whole-file read row of a mandated file is swapped for a row of one section
-    F9) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == "PROJECT.md" && $4 == "" { $4 = "## Stack & run commands" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    F9) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == ".claude/roles/dev.md" && $4 == "" { $4 = "## Handoff to QA" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F10: a bar raised above its base with no why
-    F10) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $8 + 1000 } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    F10) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $9 + 1000; $10 = "" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F13: a cited path gets a mandate on the line that names it
     F13) f="$dst/$_RD_ADAPTER"
          sed 's|^\*\*Optional modules ship off\.\*\* |&Read `process/MODULES.md` first. |' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F12: the same reclass with the mandating sentence kept as the quote
-    F12) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == "PROJECT.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    F12) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == ".claude/roles/dev.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F11: the same raise with a why, which is allowed and printed
-    F11) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $8 + 1000; $10 = "a plain reason" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    F11) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $9 + 1000; $10 = "a plain reason" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
   esac
 }
 
@@ -473,10 +473,10 @@ F4 K5 above its bar
 F5 K5 above its bar
 F6 K4 does not resolve
 F7 - -
-F8 K1 PROJECT.md
-F9 K1 PROJECT.md
+F8 K1 .claude/roles/dev.md
+F9 K1 .claude/roles/dev.md
 F10 K6 why is empty
-F12 K1 PROJECT.md
+F12 K1 .claude/roles/dev.md
 F13 K1 process/MODULES.md
 F11 - -
 RD_FIXTURES_EOF

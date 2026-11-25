@@ -1,0 +1,73 @@
+<!-- KIT-CLASS: KIT — Dev workflow variations read on demand: a bug or refactor card, and a seated session choosing how to fan out. See process/EXTRACTION.md. -->
+# Dev variations
+
+Read the section the card or the session needs; the workflow, the Definition of Done and the handoff are in [dev.md](../dev.md).
+
+## Bug-fix variation
+
+Starts from a `type: bug` issue in `progress/todo/` (not a feature). Most of the chain is the same; the differences:
+
+| Step | Feature flow | Bug-fix flow |
+| --- | --- | --- |
+| Branch name | `feature/<PREFIX>-NNN-<slug>` (from frontmatter) | `fix/<PREFIX>-NNN-<slug>` (from frontmatter) |
+| First action | [brainstorming] / [writing-plans] | **[systematic-debugging](../../skills/systematic-debugging/) Phase 1 first** — read the RIDER bug report carefully, reproduce consistently, check recent changes. No fixes until root cause is identified. |
+| First test | A normal AC test | **A failing test that reproduces the bug** (per [systematic-debugging] Phase 4 Step 1 + [test-driven-development] "Debugging Integration"). Becomes the permanent regression test. |
+| Verification | [verification-before-completion] on AC | Same, **plus** red-green-revert-red on the regression test to prove it actually catches the bug. |
+| Done bar | All AC pass | AC pass **and** the bug's reproduction is now a permanent test in the suite. |
+| Handoff notes | Standard | Add a `## Root cause` section to the issue's Handoff-to-QA notes per [systematic-debugging] — what was wrong, why, what test prevents recurrence. |
+
+If three fix attempts fail per [systematic-debugging] **Phase 4, step 5** ("If 3+ Fixes Failed: Question Architecture"): **stop**, run `./scripts/move-issue.sh <PREFIX>-NNN blocked --role Dev --note "Three fix attempts failed; needs design conversation."`, and escalate to PM. Do not attempt fix #4 in the same shape.
+
+## Refactor variation
+
+Starts from a `type: refactor` issue in `progress/todo/` (created by the Refactorer per [.claude/roles/refactorer.md](../refactorer.md), in a project that keeps that role). Most of the workflow is the same — issue pickup, branch push, kanban moves, QA handoff. The differences:
+
+| Step | Feature flow | Refactor flow |
+| --- | --- | --- |
+| Issue body | Acceptance Criteria | **Behaviors Preserved** (existing + characterization tests) + **Move Sequence** (Fowler primitives, ordered) + **Safety-Net Assessment** + **Migration Plan** (if applicable). The contract is "these behaviors continue to work," not "this new behavior exists." |
+| Branch name | `feature/<PREFIX>-NNN-<slug>` | `refactor/<PREFIX>-NNN-<slug>` |
+| First action | [brainstorming] / [writing-plans] | **Verify the safety-net claims still hold.** Check out the baseline tag (e.g. `refactor-baseline-<UTC instant>`), run the full suite — green? Read the Refactorer's Move Sequence. **If you disagree with the plan, see "Disagreeing with the plan" below.** |
+| First test | A failing test for new behavior | **No new failing test.** The existing tests + characterization tests added during safety-net-check *are* the test scaffold. |
+| TDD loop | Red → Green → Refactor | **Green → Move → Green → Commit per Fowler primitive.** Each move is one commit named for the primitive (e.g. `[Dev] <PREFIX>-NNN: Extract Function <name>`). After every move, the full suite must pass; if it doesn't, revert the move and either re-attempt smaller or escalate. |
+| Multiple moves in one commit | Allowed (within a single AC slice) | **Forbidden.** Each Fowler primitive is its own commit. Horizontal sweeps may group commits by directory or rule application but never mix primitives. |
+| Verification | [verification-before-completion] on AC | Same skill, different assertion: **every behavior in "Behaviors Preserved" still passes** + the full gate runner green + **no behavior outside "Intentionally unconstrained" has observably changed**. |
+| Done bar | All AC pass | All Behaviors Preserved still pass + Move Sequence executed (no skipped moves without a `progress.md` deviation note) + no public surface changed beyond what's listed in Migration Plan. |
+| Handoff notes | Standard | Fill in the card's existing `## Behaviors Preserved` (do not add a second one) with each behavior's verifying test, and add a `## Commit-by-Move log` listing each Fowler primitive and its commit SHA. |
+
+### Disagreeing with the plan
+
+The Refactorer's plan is a starting position. If on reading it you see a better move sequence, a missed target, or an ill-advised migration, you have two options:
+
+- **(a) Discuss with the Refactorer.** Append a note to the issue's Activity log explaining the disagreement, then `./scripts/move-issue.sh <PREFIX>-NNN blocked --role Dev --note "Refactor plan disputed: <one-sentence reason>."` Refactorer reads, decides, and either updates the plan or proceeds, recording the decision in the Activity log; the PM, who triages `blocked/`, then moves the issue back: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role PM --note "Plan decided: <outcome>."`
+- **(b) Proceed with your judgment and document the deviation.** Append a `progress.md` line and a note in the issue Activity. This is the existing Dev practice for plan deviations — same standard applies. QA will see the deviation in the issue's Activity log / Handoff-to-QA notes.
+
+The second opinion is the point of the Dev role being a separate hat from Refactorer. Use it.
+
+### If the planned refactor reveals a logic / semantic change
+
+If during execution it becomes clear that the moves are not behavior-preserving — the planning underestimated the change, or a "rename" turns out to require shape changes that callers can observe — STOP and escalate:
+
+1. `./scripts/move-issue.sh <PREFIX>-NNN blocked --role Dev --note "Refactor reveals semantic change: <one sentence>. Needs PM/Refactorer call."`
+2. Append a clear `## Blocker` section inside the issue body with what you found.
+3. Append a `progress.md` line.
+4. Pick a different issue from `todo/`, or end the session.
+
+The Refactorer or PM will decide whether to convert to a PRD-level change (logic / interface decision), reshape the refactor plan, or defer.
+
+## Subagent strategy
+
+> **Seated hat only.** This section is for the human-partnered Dev hat choosing how to run its
+> own session. A **dispatched** Dev worker is a **leaf** — it does not spawn subagents
+> (a worker spawned for the Dev hat does not spawn subagents; [orchestrator.md § Model & effort contract](../orchestrator.md#model--effort-contract)). Fan-out is a coordinator decision, not a worker's.
+
+| Mode | When to pick | Source |
+| --- | --- | --- |
+| **Do it yourself, inline** | Plan tightly coupled (each task depends on the last's runtime context), or no plan yet | [subagent-driven-development] decision tree |
+| **[subagent-driven-development](../../skills/subagent-driven-development/)** | Written plan, tasks mostly independent, stay in this session. Good default where each task is self-contained. | The skill's "When to Use" |
+| **[dispatching-parallel-agents](../../skills/dispatching-parallel-agents/)** | 2+ truly independent investigations (e.g. 3 unrelated test files broken). Not for executing a sequential plan. | "One agent per independent problem domain" |
+
+Concrete rules from the skills:
+
+- [subagent-driven-development] runs subagents **serially** (one implementer at a time) with two-stage review per task. Do not fan out implementers in parallel — explicit red flag.
+- [dispatching-parallel-agents] is for **investigation/debugging fan-out**, not implementation of a sequential plan.
+- Subagents do not inherit session context. Construct exactly what they need (task text, scene-setting, constraints).
