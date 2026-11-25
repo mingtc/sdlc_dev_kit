@@ -299,6 +299,7 @@ case_the_movers_header_and_neighbours_say_what_they_do() {
 case_a_note_with_a_newline_is_refused_at_the_door_of_the_lander_and_the_slice_mover() {
   cf_reset
   local L="finish-pr.sh and subtask.sh move refuse a --note holding a newline at argument parsing, before anything lands, with the mover's rule id and a Next:; a --set-pr value with a backslash-n stays one line on the card"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local fp="$SB_WORK/scripts/finish-pr.sh" st="$SB_WORK/scripts/subtask.sh" mv="$SB_WORK/scripts/move-issue.sh" out rc trunk_before
   if [ ! -f "$fp" ] || [ ! -f "$st" ] || [ ! -f "$mv" ]; then skp "$L" "finish-pr.sh, subtask.sh or move-issue.sh absent"; teardown; return; fi

@@ -496,7 +496,7 @@ case "$CMD" in
       *$'\n'*)
         kit_refuse 1 note-holds-newline \
           "Error: --note holds a newline. A note is written as ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
-      "Next: re-run with the note on one line (say it in one sentence, or run subtask.sh move once per entry)." ;;
+          "Next: re-run with the note on one line (say it in one sentence, or run subtask.sh move once per entry)." ;;
     esac
     [[ "$TARGET" =~ ^($SUBTASK_FOLDERS)$ ]] || kit_refuse 1 unknown-target \
       "Error: bad target '$TARGET' (one of: ${STATUSES[*]})." \
