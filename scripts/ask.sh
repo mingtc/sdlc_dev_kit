@@ -121,7 +121,7 @@ done
 # file's own `**To answer:**` line, so such a line is no answer to it, but a human reading the file, or a later reader that counts by line alone, would take it for one.
 # Nothing here knows who wrote an answer block; refusing the one shape a question can forge is all this script can do (process/contracts/ask.md § 2).
 for _txt in "$QUESTION" "$DEFAULT_TXT"; do
-  if printf '%s\n' "$_txt" | grep -qE '^[[:space:]]*\*\*Answer'; then
+  if grep -qE '^[[:space:]]*\*\*Answer' <<< "$_txt"; then
     kit_refuse 1 ask-answer-line-in-question \
       "Error: the question or the --default holds a line that starts '**Answer'. In a question file that line is the principal's answer block, and a question must not carry one. Nothing was written." \
       "Next: reword it so no line starts '**Answer' (quote the line with a leading '> ', or drop the bold), then re-run."
