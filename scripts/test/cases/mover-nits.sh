@@ -83,6 +83,7 @@ case_move_issue_refuses_a_note_that_holds_a_newline() {
 case_new_prd_numbers_after_the_trunks_highest_and_stamps_no_updated_at() {
   cf_reset
   local L="new-prd.sh mints PRD-002 when the trunk holds PRD-001 and the checkout does not, PRD-001 when neither does, and writes no updated_at"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local np="$SB_WORK/scripts/new-prd.sh" tpl="$REAL_REPO_ROOT/.claude/templates/PRD.template.md" out rc f
   if [ ! -f "$np" ] || [ ! -f "$tpl" ]; then skp "$L" "new-prd.sh or the PRD template absent"; teardown; return; fi
