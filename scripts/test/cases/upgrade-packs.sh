@@ -93,7 +93,7 @@ _upk_world() {
   _upk_kit "$KU_NEW" 0.2.0 packed new || return 1
   t="$KU_T"
   mkdir -p "$t"; cp -R "$KU_OLD/." "$t/"
-  if [ "$mode" = steady ]; then
+  if [ "$mode" = steady ] || [ "$mode" = edited ]; then
     sh "$REAL_SCRIPTS/lib/kitpack.sh" unpack "$KU_OLD/packs/$_UPK_NAME.kitpack" "$t" >/dev/null 2>&1 || return 1
   fi
   git init -q "$t" >/dev/null 2>&1
@@ -103,6 +103,8 @@ _upk_world() {
   printf 'g1 mine\n' > "$t/$_UPK_DIR/merge.txt"
   printf 's2\n' > "$t/$_UPK_DIR/same.txt"
   rm -f "$t/$_UPK_DIR/absent.txt"
+  # edited: the project's own copy of the old pack was edited and committed, so the old side of its members cannot be told
+  [ "$mode" != edited ] || printf 'damaged\n' >> "$t/packs/$_UPK_NAME.kitpack"
   git -C "$t" add -A && git -C "$t" commit -qm "local law" >/dev/null 2>&1
   return 0
 }
@@ -292,7 +294,7 @@ case_kit_upgrade_killed_at_every_write_over_a_pack_ends_as_an_uninterrupted_run_
   command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the kill stand-ins cannot walk the process tree"; teardown; return; }
   _md_make_count_shim
   local mode run="$SB_TMP/run" clean="$SB_TMP/clean" n total rootp rc
-  for mode in crossing steady; do
+  for mode in crossing steady edited; do
     _upk_world "$mode" || { _fixture_die "${FUNCNAME[0]}: the fixture world ($mode) was not built."; return; }
     rm -rf "$clean"; cp -R "$KU_T" "$clean"
     _ku_run "clean-$mode" --into "$clean"
