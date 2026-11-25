@@ -346,7 +346,59 @@ case_kit_upgrade_adds_no_member_when_the_old_pack_cannot_be_read() {
       || cf "($w) a member the project edited was written over"
     printf '%s\n' "$items" | grep -F 'files in a pack this project does not hold' | grep -F "./scripts/pack.sh unpack $_UPK_NAME" | grep -F 'absent.txt' >/dev/null \
       || cf "($w) no item says the members left out (absent.txt, fresh.txt) and the unpack that writes them: $(printf '%s' "$items" | cut -c1-150 | head -4 | tr '\n' '|')"
+    printf '%s\n' "$items" | grep -F 'files in a pack this project does not hold' | grep -F "cp .kit-upgrade/packs/$_UPK_NAME.kitpack packs/$_UPK_NAME.kitpack" >/dev/null \
+      || cf "($w) the item does not give the first step, the copy of the kit's pack: $(printf '%s\n' "$items" | grep -F 'does not hold' | cut -c1-300)"
+    # the two steps the item gives, run in the state it appears in: the member the kit ships comes back, a member the project holds is not touched
+    mkdir -p "$KU_T/scripts" && cp "$REAL_SCRIPTS/pack.sh" "$KU_T/scripts/" && cp -R "$REAL_SCRIPTS/lib" "$KU_T/scripts/" 2>/dev/null
+    ( cd "$KU_T" && cp .kit-upgrade/packs/$_UPK_NAME.kitpack packs/$_UPK_NAME.kitpack && ./scripts/pack.sh unpack "$_UPK_NAME" ) >"$SB_TMP/steps-$w.out" 2>&1 \
+      || cf "($w) the two steps the item gives did not both succeed: $(tr '\n' '|' < "$SB_TMP/steps-$w.out" | cut -c1-300)"
+    [ "$(cat "$KU_T/$_UPK_DIR/absent.txt" 2>/dev/null)" = b2 ] && [ "$(cat "$KU_T/$_UPK_DIR/fresh.txt" 2>/dev/null)" = fresh1 ] \
+      || cf "($w) after the item's two steps the members the kit ships are not there: absent.txt='$(cat "$KU_T/$_UPK_DIR/absent.txt" 2>/dev/null)' fresh.txt='$(cat "$KU_T/$_UPK_DIR/fresh.txt" 2>/dev/null)'"
+    [ "$(cat "$KU_T/$_UPK_DIR/keepedit.txt" 2>/dev/null)" = 'k1 mine' ] || cf "($w) the unpack touched a member the project holds"
   done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — nothing byte-equal to the pack's gives no slim command
+# =============================================================================
+# An empty list must not become `xargs git rm` (BSD xargs runs the command once with no paths).
+case_kit_upgrade_gives_no_slim_command_when_no_member_matches_the_pack() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh over a project that edited every member it holds says there is nothing to slim and gives no xargs git rm command"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local f g
+  _upk_world crossing || { _fixture_die "${FUNCNAME[0]}: the fixture world was not built."; return; }
+  for f in "$KU_T/$_UPK_DIR"/*.txt; do printf 'mine\n' >> "$f"; done
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "edit every member" >/dev/null 2>&1
+  _ku_run a --into "$KU_T"
+  [ "$(_ku_rc a)" = 0 ] || cf "exited $(_ku_rc a): $(_ku_out a)"
+  g="$(_upk_items | grep -F 'files moved into a pack')"
+  printf '%s' "$g" | grep -F 'Nothing to slim' >/dev/null || cf "the item does not say there is nothing to slim: $g"
+  printf '%s' "$g" | grep -F 'xargs git rm' >/dev/null && cf "the item gives a slim command for an empty list: $g"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — a pack in the new kit that cannot be read refuses the upgrade before anything is written
+# =============================================================================
+case_kit_upgrade_refuses_a_new_pack_it_cannot_read() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh refuses, writing nothing, when a pack in the new kit cannot be read, and its Next names the reader's verify"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _upk_world crossing || { _fixture_die "${FUNCNAME[0]}: the fixture world was not built."; return; }
+  printf 'not a pack\n' > "$KU_NEW/packs/$_UPK_NAME.kitpack"; _ku_manifest "$KU_NEW"
+  _ku_run a --into "$KU_T"
+  [ "$(_ku_rc a)" = 1 ] || cf "exited $(_ku_rc a), want the refusal's 1: $(_ku_out a)"
+  grep -F "kitpack.sh verify" "$SB_TMP/a.out" >/dev/null || cf "the refusal's Next does not name the reader's verify: $(_ku_out a)"
+  # a refusal's own progress record (.progress-records/) is not a change the upgrade made
+  [ -z "$(git -C "$KU_T" status --porcelain 2>/dev/null | grep -v '^?? .progress-records/')" ] || cf "a refused upgrade left changes in the project: $(git -C "$KU_T" status --porcelain | head -3 | tr '\n' '|')"
   finish "$L"
   teardown
 }

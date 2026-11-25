@@ -204,7 +204,7 @@ mod_lib_load() {
       # shellcheck source=lib/pack-overlay.sh
       . "$SCRIPT_DIR/lib/pack-overlay.sh"
       kit_mod_src_overlay "$SRC" "$MODTMP/src" && KIT_MOD_SRC="$MODTMP/src" \
-        || kit_refuse 1 upgrade-source-not-a-kit "Error: a module pack in the new kit cannot be read." "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
+        || kit_refuse 1 upgrade-source-not-a-kit "Error: could not write the overlay of the new kit's modules to $MODTMP/src." "Next: check that the temp directory (TMPDIR) is writable, then run this again."
     fi
   fi
   return 0
@@ -885,7 +885,7 @@ $PK_LIST
 PKLIST_EOF
   JOINED="$( { printf '%s\n' "$JOINED" | awk -F'\t' -v f="$PKD/paths" 'BEGIN { while ((getline l < f) > 0) drop[l] = 1 } !($1 in drop)'; cat "$PKD/rows"; } )"
 fi
-[ -z "$PK_LIST" ] || [ -n "$SHA" ] || echo "kit-upgrade: this kit ships files in a pack and this machine has no sha256 tool (shasum or sha256sum), so the pack's members were not compared with this project's: nothing about them is in the checklist." >&2
+[ -z "$PK_LIST" ] || [ -n "$SHA" ] || echo "kit-upgrade: the new kit ships files in a pack ($SRC/$PK_DIR/) and this machine has no sha256 tool (shasum or sha256sum), so its members were not compared with this project's files: nothing about them is in the checklist." >&2
 
 # ── THE STAMPS AN OLDER kit-init.sh WROTE ─────────────────────────────────────
 # kit-init.sh no longer writes into kit files. A project it stamped before still holds stamped role documents, card
@@ -1267,6 +1267,9 @@ mkdir -p "$ST/files" || fail_write "$STAGE_DIR/"
 for l in ${PK_MOVED[@]+"${PK_MOVED[@]}"}; do
   mkdir -p "$ST/moved" && cp "$PKD/${l%%|*}.slim" "$ST/moved/${l%%|*}.paths" || fail_write "$STAGE_DIR/moved/${l%%|*}.paths"
 done
+for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
+  mkdir -p "$ST/packs" && cp "$SRC/$PK_DIR/${l%%|*}.$PK_EXT" "$ST/packs/${l%%|*}.$PK_EXT" || fail_write "$STAGE_DIR/packs/${l%%|*}.$PK_EXT"
+done
 for p in ${MERGE[@]+"${MERGE[@]}"}; do put "$(new_src "$p")" "$TGT/$(staged_rel "$p")" || fail_write "$(staged_rel "$p")"; done
 MOD_STAGED=()
 while IFS= read -r mn; do
@@ -1383,12 +1386,12 @@ MODNAMES_EOF
       mv_keepnames="$(awk 'NR <= 4 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } NR == 5 { printf ", and more" }' "$PKD/$mv_n.keep" 2>/dev/null)"
       if [ -n "$mv_mod" ]; then mv_what="a module the kit now ships in $PK_DIR/$mv_n.$PK_EXT and reads from there; a loose copy under modules/ is read first, so it shadows the pack until it is removed"
       else mv_what="files the kit now ships inside $PK_DIR/$mv_n.$PK_EXT"; fi
-      echo "- [ ] files moved into a pack: $mv_total files this project holds are $mv_what. Nothing was deleted, and your copies are kept and upgraded by the same rules (replaced when as the old kit shipped them, never over your own edit). To slim the tree now, before --finish: \`xargs git rm -qf -- < $STAGE_DIR/moved/$mv_n.paths\` removes the $mv_slim files that are byte-equal to the pack's$([ "$mv_keep" -eq 0 ] || echo ", and keeps the $mv_keep you edited ($mv_keepnames), which stay this project's own")$([ -z "$mv_mod" ] || echo "; with them gone the module is read from the pack"). To bring the files back afterwards: \`./scripts/pack.sh unpack $mv_n\`"
+      echo "- [ ] files moved into a pack: $mv_total files this project holds are $mv_what. Nothing was deleted, and your copies are kept and upgraded by the same rules (replaced when as the old kit shipped them, never over your own edit). $(if [ "$mv_slim" -gt 0 ]; then echo "To slim the tree now, before --finish: \`xargs git rm -qf -- < $STAGE_DIR/moved/$mv_n.paths\` removes the $mv_slim files that are byte-equal to the pack's$([ "$mv_keep" -eq 0 ] || echo ", and keeps the $mv_keep you edited ($mv_keepnames), which stay this project's own")$([ -z "$mv_mod" ] || echo "; with them gone the module is read from the pack"). To bring the files back afterwards: \`./scripts/pack.sh unpack $mv_n\`"; else echo "Nothing to slim: every one of them differs from the pack's ($mv_keepnames), so each stays this project's own."; fi)"
     done
     for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
       IFS='|' read -r un_n un_c <<< "$l"
       un_names="$(awk 'NR <= 4 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } NR == 5 { printf ", and more" }' "$PKD/$un_n.undet" 2>/dev/null)"
-      echo "- [ ] files in a pack this project does not hold: the kit ships $un_c files in $PK_DIR/$un_n.$PK_EXT that are not in this tree ($un_names) and were not added, because this project's own copy of the old pack cannot be read (it was edited, or deleted and committed), so a file it deleted cannot be told from one that is new. If you want them: \`./scripts/pack.sh unpack $un_n\` writes the missing ones and touches no file you hold"
+      echo "- [ ] files in a pack this project does not hold: the kit ships $un_c files in $PK_DIR/$un_n.$PK_EXT that are not in this tree ($un_names) and were not added, because this project's own copy of the old pack cannot be read (it was edited, or deleted and committed), so a file it deleted cannot be told from one that is new. If you want them, in this order: \`cp $STAGE_DIR/packs/$un_n.$PK_EXT $PK_DIR/$un_n.$PK_EXT\` (the kit's pack, which the merge item for the pack above stages too) and then \`./scripts/pack.sh unpack $un_n\`, which writes the missing files and touches none you hold"
     done
     for p in ${REMOVED[@]+"${REMOVED[@]}"}; do
       if [ "$p" = CLAUDE.md ] && [ -n "$migrate_claude" ]; then
