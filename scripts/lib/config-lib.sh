@@ -125,7 +125,21 @@ validate_slug() {
     echo "Error: <slug> is required — see process/contracts/issue-creation.md § 5." >&2
     return 1   # return-class: usage
   fi
-  printf '%s' "$slug" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$' && return 0
+  # A VALUE IS NOT A LINE. `grep` reads line by line, so a value with ONE matching line passed (`ab<newline>cd` made a two-line file name); a newline is refused
+  # first, by name, and the shape is tested on the whole string. A slug also becomes a file name and a branch name, so it is capped (no file name over 255 bytes, with
+  # the id, the prefix and the extension in front of and behind it, and a path no one can type).
+  case "$slug" in
+    *$'\n'*)
+      echo "Error: <slug> holds a newline — one line only, lower-case letters, digits and single hyphens (process/contracts/issue-creation.md § 5)." >&2
+      echo "       It is not rewritten for you: the name you type is the name you get." >&2
+      return 1 ;;   # return-class: usage
+  esac
+  if [ "${#slug}" -gt 60 ]; then
+    echo "Error: <slug> is ${#slug} characters; the limit is 60 — it becomes a file name and a branch name. Shorten it." >&2
+    return 1   # return-class: usage
+  fi
+  local _re='^[a-z0-9]+(-[a-z0-9]+)*$'
+  [[ "$slug" =~ $_re ]] && return 0
 
   # NAME THE POSITION AND THE CHARACTER (§ 3): the commonest offender, a trailing space, is
   # invisible.
@@ -193,8 +207,10 @@ validate_issue_id() {
     echo "       These scripts are stateless — the caller passes the number in." >&2
     return 1   # return-class: usage
   fi
-  if ! printf '%s' "$id" | grep -qE "^${ISSUE_PREFIX}-[0-9]+$"; then
-    echo "Error: --id '$id' must look like ${ISSUE_PREFIX}-NNN." >&2
+  # The whole string is tested, not its lines: an id with a newline after a good one is not an id (see validate_slug).
+  local _idre="^${ISSUE_PREFIX}-[0-9]+\$"
+  if ! [[ "$id" =~ $_idre ]]; then
+    echo "Error: --id '$id' must look like ${ISSUE_PREFIX}-NNN, on one line." >&2
     return 1   # return-class: usage
   fi
   # AN ID IS ITS INTEGER: ABC-1, ABC-001 and ABC-0001 are one number (next-id.sh compares integers), so

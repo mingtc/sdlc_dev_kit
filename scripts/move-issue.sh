@@ -350,6 +350,16 @@ if [ -n "$LANDED_AT" ] && { [ "$NOTE_ONLY" -eq 1 ] || [ "$TARGET" != "qa_complet
     "Next: re-run without --landed-at."
 fi
 
+# A NOTE IS ONE LINE: it becomes ONE Activity bullet, and a second line of it was written as a second bullet (a forged entry under another role and date, or a
+# heading) with the call returning 0. The commit subject is folded to one line already; the card's entry is refused rather than folded, because the caller who
+# typed two lines meant two things.
+case "$NOTE" in
+  *$'\n'*)
+    kit_refuse 1 note-holds-newline \
+      "Error: --note holds a newline. A note is written as ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
+      "Next: re-run with the note on one line (say it in one sentence, or run --note-only once per entry)." ;;
+esac
+
 # A NOTE-ONLY APPEND WITHOUT A NOTE IS AN EMPTY RECORD. The move has a defensible
 # default note ("git mv to <target>/.") because the move itself is the fact being
 # recorded; a note-only append has no such fact — the note IS the whole content.

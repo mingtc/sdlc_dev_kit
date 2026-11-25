@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KIT-CLASS: KIT — PRD creation from the kit templates. See process/EXTRACTION.md.
 # Create a new PRD file in requirements/ from the PRD template, with
-# pre-filled id, created_at, and updated_at frontmatter.
+# pre-filled id and created_at frontmatter (no updated_at: nothing would ever touch it; the file's history has the date).
 #
 # Usage:   ./scripts/new-prd.sh <slug>
 # Example: ./scripts/new-prd.sh feature-resource
@@ -100,8 +100,16 @@ SLUG="$1"
 validate_slug "$SLUG" || exit 2   # exit-class: usage
 
 # PRD ids are derived here rather than passed in: PRDs are few and authored by one role
-# (process/contracts/id-minting.md § "Spaces and streams").
-LAST_NUM=$(find "$DEST_DIR" -maxdepth 1 -name "${PRD_PREFIX}-*.md" -type f 2>/dev/null \
+# (process/contracts/id-minting.md § "Spaces and streams"). The number is the highest in this checkout AND on the trunk (as last fetched, never fetched:
+# next-id.sh reads the trunk the same way for cards), plus one, so a checkout behind the trunk does not reissue a number the trunk holds.
+_prd_names="$(find "$DEST_DIR" -maxdepth 1 -name "${PRD_PREFIX}-*.md" -type f 2>/dev/null || true)"
+_prd_ref=""; _prd_rc=0
+_prd_ref="$(kit_trunk_ref "$ROOT")" || _prd_rc=$?
+if [ "$_prd_rc" -eq 0 ] && [ -n "$_prd_ref" ]; then
+  _prd_names="$_prd_names
+$(git -C "$ROOT" ls-tree --name-only "refs/remotes/$_prd_ref" -- requirements/ 2>/dev/null || true)"
+fi
+LAST_NUM=$(printf '%s\n' "$_prd_names" \
   | sed -nE "s@.*/${PRD_PREFIX}-0*([0-9]+)(-.*)?\\.md\$@\\1@p" \
   | sort -n | tail -1)
 NEXT_NUM=$(( ${LAST_NUM:-0} + 1 ))
@@ -127,7 +135,6 @@ cp "$TEMPLATE" "$WORK"
 sed -i.bak \
   -e "s|^id: .*|id: ${ID}|" \
   -e "s|^created_at: YYYY-MM-DD|created_at: ${TODAY}|" \
-  -e "s|^updated_at: YYYY-MM-DD|updated_at: ${TODAY}|" \
   "$WORK"
 rm -f "${WORK}.bak"
 
