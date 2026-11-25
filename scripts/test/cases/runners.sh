@@ -1852,6 +1852,44 @@ case_runner_brief_carries_the_issues_tier() {
   finish "both runners' Dev brief carries the issue's tier (or says none is set) and refuse a tier outside 1, 2 and 3 by name at 0 agents, each check ablation-proven ($n runner(s), nothing dispatched)"
 }
 
+# CASE — each runner's Dev brief states one TDD rule, the same for a code issue and a docs one.
+#
+# A brief that says "no TDD cycle" for docs and "no exceptions" for code, beside a role doc that says
+# "TDD loop inside every task", leaves a worker to pick one. The rule is keyed on whether the diff touches a
+# test path, which the project declares in TEST_GLOBS.
+case_runner_dev_brief_states_one_tdd_rule() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" dir stub r d out k n=0 abl rule='TDD for code; none for a docs-only diff'
+  [ -d "$wf" ] || _fixture_die "case_runner_dev_brief_states_one_tdd_rule: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's Dev brief states one TDD rule" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _td_findings() {   # <runner file> -> one finding per line
+    local o k
+    for k in '' ',"docsPath":true'; do
+      o="$(_rb_brief "$stub" "$1" "$k")"
+      [ "$(printf '%s\n' "$o" | grep -F -c -- "$rule")" = 1 ] || echo "the brief${k:+ of a docs issue} does not state '$rule' exactly once"
+      printf '%s\n' "$o" | grep -F 'TEST_GLOBS' >/dev/null || echo "the brief${k:+ of a docs issue} does not key the rule on TEST_GLOBS"
+      printf '%s\n' "$o" | grep -F -e 'no TDD cycle' -e 'no exceptions' >/dev/null && echo "the brief${k:+ of a docs issue} still holds a second TDD rule ('no TDD cycle' or 'no exceptions')"
+    done
+  }
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    out="$(_td_findings "$wf/$r")"
+    [ -z "$out" ] || cf "$r: $(printf '%s' "$out" | tr '\n' ' ')"
+    abl="$dir/$r"
+    sed 's/TDD for code; none for a docs-only diff/TDD for code, docs excepted/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) '$rule' is not in $r — re-anchor this case"
+    else [ -n "$(_td_findings "$abl")" ] || cf "(ablation) the rule reworded in a copy of $r was not found — the rule check cannot bite"; fi
+    sed 's/TEST_GLOBS/the test globs/' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) TEST_GLOBS taken out of a copy of $r was not found — the key check cannot bite"
+    sed 's/failing test first/failing test first, no exceptions/' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) a second TDD rule added to a copy of $r was not found — the second-rule check cannot bite"
+  done
+  rm -rf "$dir"
+  unset -f _td_findings
+  finish "both runners' Dev brief states '$rule' once, keyed on TEST_GLOBS, for a code issue and a docs one, with no second TDD rule, each check ablation-proven ($n runner(s), nothing dispatched)"
+}
+
 # CASE — settings.json.example never glosses a placeholder it does not contain.
 #
 # Bidirectional: every glossed <token> appears in the file (a gloss must not outlive its
