@@ -1743,3 +1743,330 @@ case_release_a_signalled_cut_stops() {
     finish "a signal to release.sh's own pid (TERM, and HUP unless it is ignored here) ends the cut non-zero with no tag on the remote: during the release commit (and the account says the commit exists), during a commit that fails (the bump is restored), while a version file is rewritten (every file is restored), during the first push, and during the distribution push (the account carries the publish command and no worktree is left)"
   fi
 }
+
+# =============================================================================
+# CASE — THE SHIP MANIFEST KEEPS A PATH AS WRITTEN: a run of spaces, and a non-ASCII name.
+# The draft lists every tracked file, a re-record keeps a path with two spaces in it, and a
+# change to that file is reported as CHANGED, never GONE.
+# =============================================================================
+case_release_ship_manifest_keeps_a_path_with_a_run_of_spaces_and_a_non_ascii_name() {
+  cf_reset
+  if ! has_release; then skp "ship manifest paths" "scripts/release.sh absent"; return; fi
+  local out man="release/shipped.sha256" sp="odd/a  b.md" na="odd/é.md" before
+  make_sandbox
+  seed_release_files 1.1.0
+  mkdir -p "$SB_WORK/odd"
+  printf 'one\n' > "$SB_WORK/$sp"; printf 'two\n' > "$SB_WORK/$na"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1 || true
+  ( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped >/dev/null 2>&1 ) || true
+  [ -f "$SB_WORK/$man" ] || _fixture_die "case_release_ship_manifest_keeps_a_path_with_a_run_of_spaces_and_a_non_ascii_name: --approve-shipped wrote no draft."
+  grep -qF "  $sp" "$SB_WORK/$man" || cf "(a) the draft lost the run of spaces in '$sp': $(grep 'odd/' "$SB_WORK/$man" | tr '\n' '|')"
+  grep -qF "  $na" "$SB_WORK/$man" || cf "(a) the draft omits the non-ASCII name '$na', though it says it lists everything: $(grep 'odd' "$SB_WORK/$man" | tr '\n' '|')"
+  grep -E '^[0-9a-f]+  odd/' "$SB_WORK/$man" > "$SB_WORK/$man.keep" || true
+  mv "$SB_WORK/$man.keep" "$SB_WORK/$man"
+  rel_set 'SHIP_MANIFEST=""' "SHIP_MANIFEST=\"$man\""
+  out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || true
+  _has_text "$out" 'no shipped file has changed' \
+    || cf "(b) a manifest just drafted reads as changed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf 'three\n' > "$SB_WORK/$sp"
+  before="$(wc -l < "$SB_WORK/$man" | tr -d ' ')"
+  out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || true
+  _has_text "$out" "CHANGED  $sp" || cf "(c) the changed file with a run of spaces is not reported CHANGED: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  _has_text "$out" "GONE" && cf "(c) a file that is there is reported GONE: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  [ "$(wc -l < "$SB_WORK/$man" | tr -d ' ')" = "$before" ] \
+    || cf "(c) the re-record dropped a path: $before lines before, $(wc -l < "$SB_WORK/$man" | tr -d ' ') after"
+  out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || true
+  _has_text "$out" 'no shipped file has changed' \
+    || cf "(d) the re-recorded manifest still reads as changed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  finish "the ship manifest keeps a path as written: the draft lists a name with a run of spaces and a non-ASCII name, a change to the spaced path is CHANGED and not GONE, and the re-record keeps every path"
+  teardown
+}
+
+# =============================================================================
+# CASE — A CUT FROM A CHECKOUT WHOSE PATH HOLDS AN APOSTROPHE: the publish step's cleanup runs.
+# =============================================================================
+case_release_publish_from_a_path_with_an_apostrophe() {
+  cf_reset
+  if ! has_release; then skp "release.sh publish cleanup" "scripts/release.sh absent"; return; fi
+  local out rc
+  make_sandbox "it's here"
+  seed_release_files 1.1.0
+  enable_publish
+  publish_sandbox
+  write_board_stub "$SB_TMP/board-clean.sh" clean
+  write_build_stub "$SB_TMP/build-stub.sh"
+  out="$(run_release_publish 1.1.0)"; rc=$?
+  [ "$rc" -eq 0 ] || cf "the cut from an apostrophe path exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'syntax error' && cf "the publish cleanup trap is malformed for an apostrophe path: $(printf '%s' "$out" | grep -i 'syntax\|unexpected' | head -2 | tr '\n' '|')"
+  _has_text "$out" 'unexpected EOF' && cf "the publish cleanup trap is malformed for an apostrophe path: $(printf '%s' "$out" | grep -i 'unexpected' | head -2 | tr '\n' '|')"
+  [ -n "$(git -C "$SB_ORIGIN" rev-parse -q --verify refs/heads/dist 2>/dev/null)" ] || cf "the dist branch was not published from an apostrophe path"
+  [ "$(git -C "$SB_WORK" worktree list | wc -l | tr -d ' ')" = 1 ] \
+    || cf "the publish step left a worktree registered: $(git -C "$SB_WORK" worktree list | tr '\n' '|')"
+  finish "a cut that publishes from a checkout path with an apostrophe completes with no malformed cleanup trap and leaves no worktree"
+  teardown
+}
+
+# =============================================================================
+# CASE — A HOST WITH NO SHA-256 TOOL REFUSES THE SHIP MANIFEST, rather than hashing every file alike.
+# The tools are hidden by naming them out of the sandbox's copy of the script.
+# =============================================================================
+case_release_refuses_the_ship_manifest_on_a_host_with_no_sha256_tool() {
+  cf_reset
+  if ! has_release; then skp "release.sh no sha256 tool" "scripts/release.sh absent"; return; fi
+  local out rc
+  make_sandbox
+  seed_release_files 1.1.0
+  perl -i -pe 's/command -v (shasum|sha256sum) /command -v $1-absent-by-the-case /g' "$SB_WORK/scripts/release.sh"
+  [ "$(grep -c 'absent-by-the-case' "$SB_WORK/scripts/release.sh")" -ge 2 ] \
+    || _fixture_die "case_release_refuses_the_ship_manifest_on_a_host_with_no_sha256_tool: the two tool probes were not hidden."
+  git -C "$SB_WORK" add -A >/dev/null 2>&1 || true
+  out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) --approve-shipped wrote a draft on a host with no hash tool (rc=0)"
+  _has_text "$out" 'Next:' && _has_text "$out" 'sha256sum' || cf "(a) the refusal does not name the tools: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  [ ! -e "$SB_WORK/release/shipped.sha256" ] || cf "(a) a draft manifest was written with no hash tool"
+  # A cut that declares a manifest needs a hash too, and is refused.
+  rel_set 'SHIP_MANIFEST=""' 'SHIP_MANIFEST="release/shipped.sha256"'
+  mkdir -p "$SB_WORK/release"; printf 'x  VERSION\n' > "$SB_WORK/release/shipped.sha256"
+  publish_sandbox
+  write_board_stub "$SB_TMP/board-clean.sh" clean
+  out="$(run_release 1.1.0)"; rc=$?
+  [ "$rc" -ne 0 ] && _has_text "$out" 'sha256sum' || cf "(b) a declared manifest on a host with no hash tool was not refused for it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  assert_release_unmutated 1.1.0
+  teardown
+
+  # (c) The control: with no manifest declared and no draft asked for, nothing needs a hash, and the cut goes through.
+  make_sandbox
+  seed_release_files 1.1.0
+  perl -i -pe 's/command -v (shasum|sha256sum) /command -v $1-absent-by-the-case /g' "$SB_WORK/scripts/release.sh"
+  publish_sandbox
+  write_board_stub "$SB_TMP/board-clean.sh" clean
+  out="$(run_release 1.1.0)"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a cut with no manifest was refused on a host with no hash tool (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  [ "$(git -C "$SB_WORK" cat-file -t v1.1.0 2>/dev/null)" = tag ] || cf "(c) the cut made no tag"
+  finish "a host with neither shasum nor sha256sum refuses --approve-shipped and a cut that declares a ship manifest, names both tools, and writes nothing; a cut with no manifest still goes through"
+  teardown
+}
+
+# =============================================================================
+# CASE — A DIST_DOCS DESTINATION CALLED README.md IS REFUSED, not silently replaced by the generated README.
+# =============================================================================
+case_release_refuses_a_dist_docs_destination_named_readme() {
+  cf_reset
+  if ! has_release; then skp "release.sh DIST_DOCS README" "scripts/release.sh absent"; return; fi
+  local out rc
+  make_sandbox
+  seed_release_files 1.1.0
+  rel_set 'RELEASE_PUBLISH=false' 'RELEASE_PUBLISH=true'
+  rel_set 'DIST_ARTIFACT_GLOB=' 'DIST_ARTIFACT_GLOB="sandbox-*.pkg"'
+  rel_insert DIST_DOCS '"NOTES.md|readme.MD"'
+  publish_sandbox
+  write_board_stub "$SB_TMP/board-clean.sh" clean
+  write_build_stub "$SB_TMP/build-stub.sh"
+  out="$(run_release_publish 1.1.0 --dry-run)"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) a dry run accepted a DIST_DOCS destination of README.md"
+  _has_text "$out" 'README.md' && _has_text "$out" 'Next:' || cf "(a) the refusal does not name README.md and a next step: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  out="$(run_release_publish 1.1.0)"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(b) the cut accepted a DIST_DOCS destination of README.md"
+  assert_release_unmutated 1.1.0
+  finish "a DIST_DOCS record whose destination is README.md, in any case, is refused in preflight naming README.md and a next step, with nothing written"
+  teardown
+}
+
+# =============================================================================
+# CASE — A URL IN RELEASE_REMOTE NAMES ITS TRUNK BY WHAT IT ANSWERS, and no set-head command is printed for it.
+# =============================================================================
+case_release_reads_the_trunk_of_a_url_remote_from_what_it_answers() {
+  cf_reset
+  if ! has_release; then skp "release.sh URL remote trunk" "scripts/release.sh absent"; return; fi
+  local out rc
+  make_sandbox
+  seed_release_files 1.1.0
+  publish_sandbox
+  write_board_stub "$SB_TMP/board-clean.sh" clean
+  # The machine's own preference is a branch the remote does not have: only the remote's answer can be the trunk.
+  git -C "$SB_WORK" config init.defaultBranch not-this-one
+  out="$( cd "$SB_WORK" && RELEASE_REMOTE="$SB_ORIGIN" RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true \
+            RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" "$SB_WORK/scripts/release.sh" 1.1.0 --dry-run 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) a URL remote did not resolve the trunk the remote answers (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'set-head' && cf "(a) a set-head command is printed for a URL: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # Offline, nothing is asked of it: the fallback warns, and its route is not a set-head on the URL.
+  out="$( cd "$SB_WORK" && RELEASE_REMOTE="$SB_ORIGIN" RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true \
+            RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" "$SB_WORK/scripts/release.sh" 1.1.0 --dry-run --no-fetch 2>&1 )"; rc=$?
+  _has_text "$out" "set-head $SB_ORIGIN" && cf "(b) the fallback prints a set-head command for the URL, which cannot work: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'git remote add <name>' || cf "(b) the fallback names no route that works for a URL: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "a RELEASE_REMOTE that is a URL has its trunk read from the remote's own HEAD (no set-head printed), and offline the fallback names a named remote instead of a set-head on the URL"
+  teardown
+}
+
+# =============================================================================
+# CASE — --approve-shipped SHOWS A CHANGE THAT IS ALREADY COMMITTED, and does not say it showed what it could not.
+# A re-record names the commit it was made at; the next review diffs against it. A manifest with no such line
+# says no diff could be shown, and names the command that can.
+# =============================================================================
+case_release_approve_shipped_diffs_against_the_commit_it_was_recorded_at() {
+  cf_reset
+  if ! has_release; then skp "release.sh --approve-shipped diff" "scripts/release.sh absent"; return; fi
+  local out man="release/shipped.sha256"
+  make_sandbox
+  seed_release_files 1.1.0
+  mkdir -p "$SB_WORK/odd"; printf 'first line\n' > "$SB_WORK/odd/f.md"
+  publish_sandbox
+  ( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped >/dev/null 2>&1 ) || true
+  [ -f "$SB_WORK/$man" ] || _fixture_die "case_release_approve_shipped_diffs_against_the_commit_it_was_recorded_at: no draft manifest was written."
+  grep -E '^#|^[0-9a-f]+  odd/f\.md$' "$SB_WORK/$man" > "$SB_WORK/$man.keep" || true
+  mv "$SB_WORK/$man.keep" "$SB_WORK/$man"
+  grep -q '^# approved-at: [0-9a-f]' "$SB_WORK/$man" || cf "(a) the draft does not name the commit it was made at"
+  rel_set 'SHIP_MANIFEST=""' "SHIP_MANIFEST=\"$man\""
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -qm "[Dev] the manifest" >/dev/null 2>&1
+  printf 'second line\n' >> "$SB_WORK/odd/f.md"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -qm "[Dev] change a shipped file" >/dev/null 2>&1
+  cp "$SB_WORK/$man" "$SB_TMP/manifest.before"
+  out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || true
+  _has_text "$out" '+second line' || cf "(b) a committed change to a shipped file is shown no diff: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)"
+  _has_text "$out" 'The diffs are above' || cf "(b) the re-record does not say the diffs are above: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)"
+  grep -q "^# approved-at: $(git -C "$SB_WORK" rev-parse HEAD)$" "$SB_WORK/$man" || cf "(c) the re-record did not name the commit it was made at"
+  [ "$(grep -c '^# approved-at: ' "$SB_WORK/$man")" = 1 ] || cf "(c) the re-record left more than one approved-at line"
+  # A manifest recorded before the line existed: nothing to diff against, and the account says so.
+  cp "$SB_TMP/manifest.before" "$SB_WORK/$man"
+  grep -v '^# approved-at: ' "$SB_WORK/$man" > "$SB_WORK/$man.new"; mv "$SB_WORK/$man.new" "$SB_WORK/$man"
+  out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || true
+  _has_text "$out" 'The diffs are above' && cf "(d) with no diff to show, the re-record still says the diffs are above: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)"
+  _has_text "$out" 'git log -p -- odd/f.md' || cf "(d) the account does not name the command that shows the change: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)"
+  finish "--approve-shipped diffs a changed shipped file against the commit the last record names, so a committed change is shown; a manifest with no such line is told it can show nothing, with the command that can, and the re-record never says the diffs are above when none were"
+  teardown
+}
+
+# =============================================================================
+# CASE — setup-consumer.sh NAMES THE DOCUMENTS THE UPDATER DROPS (from the updater, not from a fixed list), and
+# NEVER REPLACES A CONSUMER'S DIFFERENT updater copy. An updater that predates --print-docs still onboards.
+# =============================================================================
+case_setup_consumer_names_the_dropped_documents_and_keeps_a_different_updater() {
+  cf_reset
+  local L="setup-consumer.sh names the release documents update_vendored.sh drops, refuses to replace a consumer's differing updater copy, and onboards with an updater that cannot name its documents"
+  make_sandbox
+  if [ ! -f "$SB_WORK/consumers/setup-consumer.sh" ] || [ ! -f "$SB_WORK/consumers/update_vendored.sh" ]; then
+    teardown; skp "$L" "consumers/ absent"; return
+  fi
+  local P="$SB_TMP/cp" out rc upd
+  mkdir -p "$P"
+  _consumer_project "$P"
+  upd="$P/consumers/update_vendored.sh"
+  _consumer_fill "$upd" pin first refresh config docs
+
+  # (a) the documents are the updater's own RELEASE_DOCS rows: no GUIDE row here, so no GUIDE named.
+  _consumer_setup "$P"
+  [ "$rc" -eq 0 ] || cf "(a) onboarding failed (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+  _has_text "$out" 'vendor/thing-CHANGELOG.md' || cf "(a) the to-do list does not name a document the updater drops: $(printf '%s' "$out" | grep -i 'carry' -A6 | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'thing-GUIDE.md' && cf "(a) the to-do list names a GUIDE the updater does not drop"
+
+  # (b) the same onboarding again: the copy is identical, so nothing refuses.
+  _consumer_setup "$P"
+  [ "$rc" -eq 0 ] || cf "(b) a second onboarding with an identical updater copy failed (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
+
+  # (c) the consumer's own copy differs: refused, named, left as it was.
+  printf '# kept by the consumer\n' >> "$P/consumer/scripts/update_vendored.sh"
+  _consumer_setup "$P"
+  [ "$rc" -ne 0 ] || cf "(c) onboarding replaced a consumer's differing updater copy (rc=0)"
+  _has_text "$out" 'diff ' && _has_text "$out" 'Next:' || cf "(c) the refusal names no way forward: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  grep -qF '# kept by the consumer' "$P/consumer/scripts/update_vendored.sh" || cf "(c) the consumer's copy was overwritten"
+
+  # (d) an updater that does not know --print-docs: onboarding still completes.
+  _consumer_reset "$P"
+  _consumer_fill "$upd" pin first refresh config docs
+  perl -i -pe 's/\|--print-docs\)/)/' "$upd"
+  grep -qF -- '--print-docs)' "$upd" && _fixture_die "case_setup_consumer_names_the_dropped_documents_and_keeps_a_different_updater: the updater still accepts --print-docs"
+  _consumer_setup "$P"
+  [ "$rc" -eq 0 ] || cf "(d) an updater without --print-docs blocked onboarding (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE UPDATER'S BUILD-FROM-TAG PATH DROPS THE RELEASE DOCUMENTS ONLY AFTER THE BUILD, and its what-changed
+# report names the documents by the RELEASE_DOCS rows its notes paths match.
+# =============================================================================
+case_update_vendored_drops_documents_after_the_build_and_names_them_from_its_rows() {
+  cf_reset
+  local L="update_vendored.sh leaves the vendored documents alone when the build fails and refreshes them when it succeeds, and --check names the changelog and notes files by their RELEASE_DOCS labels"
+  make_sandbox
+  if [ ! -f "$SB_WORK/consumers/update_vendored.sh" ]; then teardown; skp "$L" "consumers/ absent"; return; fi
+  local P="$SB_TMP/cp" out rc upd up G
+  mkdir -p "$P"
+  _consumer_project "$P"
+  upd="$P/consumers/update_vendored.sh"; up="$P/upstream"
+  G=(git -C "$up" -c user.email=t@t.invalid -c user.name=t)
+  printf '## [1.0.0] — 2026-01-01\n### Added\n- one\n' > "$up/RELEASE_NOTES.md"
+  printf '## [1.0.0] — 2026-01-01\n- one\n' > "$up/CHANGELOG.md"
+  "${G[@]}" add RELEASE_NOTES.md CHANGELOG.md; "${G[@]}" commit -q -m "docs 1.0.0"; "${G[@]}" tag -f v1.0.0 >/dev/null
+  printf '## [1.1.0] — 2026-02-01\n- two\n\n' | cat - "$up/CHANGELOG.md" > "$up/CHANGELOG.new"; mv "$up/CHANGELOG.new" "$up/CHANGELOG.md"
+  "${G[@]}" add CHANGELOG.md; "${G[@]}" commit -q -m "changelog 1.1.0"; "${G[@]}" tag v1.1.0
+  _consumer_fill "$upd" pin first refresh config docs
+  mkdir -p "$P/consumer/vendor"; : > "$P/consumer/vendor/thing-1.0.0.tgz"; printf 'OLD\n' > "$P/consumer/vendor/thing-CHANGELOG.md"
+  local run="env VENDORED_NAME=thing ARTIFACT_GLOB=thing-*.tgz VENDORED_REPO_URL=file://$P/upstream VENDORED_NO_DIST=1"
+
+  # (a) the build is the template's unfilled one: it fails, and the documents are still the older release's.
+  out="$( cd "$P/consumer" && $run bash "$upd" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || _fixture_die "case_update_vendored_drops_documents_after_the_build_and_names_them_from_its_rows: the unfilled build did not fail, so the build-failure arm measures nothing."
+  [ "$(cat "$P/consumer/vendor/thing-CHANGELOG.md")" = OLD ] \
+    || cf "(a) a failed build left newer release documents beside the older artifact: $(head -2 "$P/consumer/vendor/thing-CHANGELOG.md" | tr '\n' '|')"
+
+  # (b) a build that succeeds: the documents are the tag's.
+  perl -0pi -e 's/    die "build_artifact\(\) is unfilled.*?\$outdir\)\."\n/    mkdir -p "\$outdir"; printf built > "\$outdir\/thing-1.1.0.tgz"\n/s' "$upd"
+  grep -qF 'thing-1.1.0.tgz' "$upd" || _fixture_die "case_update_vendored_drops_documents_after_the_build_and_names_them_from_its_rows: the build was not filled."
+  out="$( cd "$P/consumer" && $run bash "$upd" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the build-from-tag path failed (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  grep -qF '## [1.1.0]' "$P/consumer/vendor/thing-CHANGELOG.md" 2>/dev/null || cf "(b) a successful build did not refresh the changelog beside the artifact"
+  [ -f "$P/consumer/vendor/thing-1.1.0.tgz" ] || cf "(b) the artifact was not vendored"
+
+  # (c) --check: the labels are the rows', not fixed names.
+  rm -f "$P/consumer/vendor/thing-1.1.0.tgz"; : > "$P/consumer/vendor/thing-1.0.0.tgz"
+  perl -i -pe 's/^(\s*"CHANGELOG\.md\|)CHANGELOG"/${1}LOG"/; s/^(\s*"RELEASE_NOTES\.md\|)RELEASE_NOTES"/${1}NOTES"/' "$upd"
+  grep -qF 'CHANGELOG.md|LOG"' "$upd" || _fixture_die "case_update_vendored_drops_documents_after_the_build_and_names_them_from_its_rows: the rows were not relabelled."
+  out="$( cd "$P/consumer" && $run bash "$upd" --check 2>&1 )" || true
+  _has_text "$out" 'thing-LOG.md' || cf "(c) the un-noted release does not point at the changelog's own label: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  _has_text "$out" 'thing-CHANGELOG.md' && cf "(c) the report names a changelog file the updater does not drop"
+  _has_text "$out" 'thing-NOTES.md' || cf "(c) the full-text pointer does not name the notes file by its label: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A RELEASE PUBLISHED FROM THE SHIP MANIFEST IS VENDORED BY THE UPDATER'S FAST PATH.
+# The tarball is named <stem>-vX.Y.Z.tar.gz, with the stem DIST_ARTIFACT_NAME names; the updater reads its version past the tag prefix.
+# =============================================================================
+case_release_manifest_tarball_is_vendored_by_the_updaters_fast_path() {
+  cf_reset
+  local L="a cut published from the ship manifest puts <stem>-vX.Y.Z.tar.gz on the dist branch, and update_vendored.sh vendors it by its fast path"
+  if ! has_release; then skp "$L" "scripts/release.sh absent"; return; fi
+  make_sandbox
+  if [ ! -f "$SB_WORK/consumers/update_vendored.sh" ]; then teardown; skp "$L" "consumers/ absent"; return; fi
+  local out rc man="release/shipped.sha256" P="$SB_TMP/cp" upd
+  seed_release_files 1.1.0
+  mkdir -p "$SB_WORK/release"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1 || true
+  ( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped >/dev/null 2>&1 ) || true
+  grep -E '^#|^[0-9a-f]+  (VERSION|pkg\.conf)$' "$SB_WORK/$man" > "$SB_WORK/$man.keep" 2>/dev/null || true
+  mv "$SB_WORK/$man.keep" "$SB_WORK/$man"
+  rel_set 'SHIP_MANIFEST=""' "SHIP_MANIFEST=\"$man\""
+  rel_set 'RELEASE_PUBLISH=false' 'RELEASE_PUBLISH=true'
+  # The seam may be absent (a release.sh that predates it): then the tarball name below fails, which is the finding.
+  ! grep -q '^DIST_ARTIFACT_NAME=""$' "$SB_WORK/scripts/release.sh" || rel_set 'DIST_ARTIFACT_NAME=""' 'DIST_ARTIFACT_NAME="thing"'
+  publish_sandbox
+  write_board_stub "$SB_TMP/board-clean.sh" clean
+  out="$(run_release 1.1.0)"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) the manifest-mode cut failed (rc=$rc): $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  [ "$(dist_files | grep -c 'tar.gz')" = 1 ] || cf "(a) the dist branch does not carry exactly one tarball: $(dist_files | tr '\n' ' ')"
+  dist_files | grep -x 'thing-v1.1.0.tar.gz' >/dev/null || cf "(a) the tarball is not named thing-v1.1.0.tar.gz: $(dist_files | tr '\n' ' ')"
+
+  # (b) a consumer vendors it, by the dist branch and not by a build.
+  mkdir -p "$P"
+  _consumer_project "$P"
+  upd="$P/consumers/update_vendored.sh"
+  _consumer_fill "$upd" pin first refresh config docs
+  out="$( cd "$P/consumer" && env VENDORED_NAME=thing ARTIFACT_GLOB='thing-*.tar.gz' VENDORED_REPO_URL="file://$SB_ORIGIN" bash "$upd" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the updater failed (rc=$rc): $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'fast path — no build' || cf "(b) the updater did not take the dist fast path: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  [ -f "$P/consumer/vendor/thing-v1.1.0.tar.gz" ] || cf "(b) the tarball was not vendored: $(ls "$P/consumer/vendor" 2>/dev/null | tr '\n' ' ')"
+  finish "$L"
+  teardown
+}

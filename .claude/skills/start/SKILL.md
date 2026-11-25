@@ -29,7 +29,7 @@ your memory of it.
   only on the human's yes. Once it has run the flag is refused, so offer only the `cp` above;
   unattended, ask through `scripts/ask.sh` once `PROJECT.md` names the principal (SEED step 3),
   and on a yes the human runs that `cp`. Record the consent as a register entry. An unattended
-  launch also passes `.claude/settings.unattended.json.example`.
+  launch uses the line in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
 - **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
   needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only
   (`python3 --version`). Check for these only if the adapter (once one exists — see section 3 of this skill) says

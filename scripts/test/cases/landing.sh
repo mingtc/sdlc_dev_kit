@@ -1798,14 +1798,20 @@ _held_land() {
   rc=0; out="$( cd "$1" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" "$1/scripts/finish-pr.sh" "$HELD_ID" --worktree "$1" 2>&1 )" || rc=$?
 }
 
-# _held_refused <label> <expected file> — the assertions every refused landing shares.
-_held_refused() {
+# _held_refusal_text <label> <expected file> — the refusal's own text, from $rc and $out: exit 1, "is not the trunk's
+# committed copy", the file named, a Next: line. Every refused tool run shares it.
+_held_refusal_text() {
   local lab="$1" file="$2"
   [ "$rc" -eq 1 ] || cf "$lab exit $rc, expected 1: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
   printf '%s\n' "$out" | grep -F "is not $SB_TRUNK's committed copy" >/dev/null \
     || cf "$lab the refusal does not say the tool is not the trunk's copy: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
   printf '%s\n' "$out" | grep -F "$file" >/dev/null || cf "$lab the refusal does not name $file"
   printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "$lab the refusal names no next action"
+}
+# _held_refused <label> <expected file> — the text, and the held landing left as it was.
+_held_refused() {
+  local lab="$1" file="$2"
+  _held_refusal_text "$lab" "$file"
   assert_landing_untouched "$lab" "$HELD_ID" held "feature/$HELD_ID-work" "CHANGE${HELD_ID##*-}.txt"
 }
 
@@ -1988,11 +1994,7 @@ case_the_tools_hold_a_copy_of_scripts_outside_the_repository() {
   rm -rf "$oot/scripts"; cp -R "$SB_WORK/scripts" "$oot/scripts"
   perl -i -pe 's/^(\s*)kit_qa_verdict_check "\$SRC".*$/$1:/' "$oot/scripts/move-issue.sh"
   rc=0; out="$( cd "$SB_WORK" && "$oot/scripts/move-issue.sh" "$id" qa_complete --role QA --note "review" 2>&1 )" || rc=$?
-  [ "$rc" -eq 1 ] || cf "(outside mover) exit $rc, expected 1: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
-  printf '%s\n' "$out" | grep -F "is not $SB_TRUNK's committed copy" >/dev/null \
-    || cf "(outside mover) the refusal does not say the tool is not the trunk's copy: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
-  printf '%s\n' "$out" | grep -F 'scripts/move-issue.sh' >/dev/null || cf "(outside mover) the refusal does not name scripts/move-issue.sh"
-  printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "(outside mover) the refusal names no next action"
+  _held_refusal_text "(outside mover)" scripts/move-issue.sh
   origin_has_path "progress/qa_complete/$id-oot.md" && cf "(outside mover) the FAIL card was published to qa_complete/"
   finish "a copy of scripts/ outside the repository, run from the project, is held to the project's trunk: an edited finish-pr.sh, a gutted qa-gate.sh and an edited move-issue.sh are each refused with nothing landed or published"
   teardown
@@ -3443,12 +3445,12 @@ case_move_to_qa_complete_without_a_landing_runs_the_gate_on_the_trunk_tip() {
     [ "$(git -C "$W" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "$1: the trunk moved during a refused move"
   }
 
-  # (a) BA-05: a branch card, the change squash-merged by hand onto a trunk whose gate is red.
+  # (a) a branch card, the change squash-merged by hand onto a trunk whose gate is red.
   _mvg_marker red "[QA] $ida: squash-merge by hand"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 701
   _mvg_refused "(a) hand squash-merge, red trunk" 701 "$ida-hand.md" "FAILED" "fix the trunk"
-  # (b) BA-06: a branchless card closed after a direct red commit.
+  # (b) a branchless card closed after a direct red commit.
   _mvg_marker red "[Dev] $idb: direct red change"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 702

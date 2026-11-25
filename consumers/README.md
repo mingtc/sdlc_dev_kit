@@ -225,7 +225,7 @@ your `git pull` stays fast.
 
 | File | Purpose |
 |------|---------|
-| [`setup-consumer.sh`](setup-consumer.sh) | One-time onboarding: copies the scripts, vendors the artifact, prints your to-do list. |
+| [`setup-consumer.sh`](setup-consumer.sh) | One-time onboarding: copies the scripts, vendors the artifact, prints your to-do list. It refuses, copying nothing, when the consumer already holds a different `scripts/update_vendored.sh`. |
 | [`update_vendored.sh`](update_vendored.sh) | The refresh script (copied into your `scripts/`). Builds/vendors an artifact; `--check` reports only. **All project values are named seams at the top of the file.** |
 | [`hooks/post-merge`](hooks/post-merge) | Advisory git-hook template (nag only). `setup-consumer.sh` copies it into your `scripts/`. |
 | [`skills/`](skills/README.md) | The router-pack pattern, the citation guard, and one skeleton (`EXAMPLE-start-here/`). Author your own routers here; `install-skills.sh` skips the README and `EXAMPLE-*`. |
@@ -268,7 +268,10 @@ worth a re-copy note in the release documents.
 The kit's own harness (`scripts/test/run.sh`) carries a consumer-updater family gated on the
 `CONSUMER_SCRIPT` seam: a project that declares an updater sets it (in the harness config or
 env) and gets contract smoke checks — syntax, a working `--help`, and `--check` proven
-report-only. **Consumers never run this**; it is the kit maintainer's gate. The DEEP scenario
+report-only. Other cases run whenever `consumers/` exists, with no seam set: they drive
+`install-skills.sh`, `update_vendored.sh` and `setup-consumer.sh` themselves against a throwaway
+upstream, and skip only when `consumers/` is absent. **Consumers never run this**; it is the kit
+maintainer's gate. The DEEP scenario
 matrix (the three verdicts, the multi-artifact refusal, the reachable no-artifact failure) is
 per-project by nature — the artifacts it must fabricate are the project's — and belongs in the
 distributing project's own test surface.

@@ -16,8 +16,8 @@ rather than deleting the row, so the decision is visible.
   the ritual, and it happens only after the last read-only check has passed.
   *Why:* a red gate discovered after the bump leaves a repository that claims a version it never
   earned, and the cleanup is a rewrite of published history.
-- **A red preflight leaves the repository byte-for-byte untouched.** Not rolled back; never
-  touched.
+- **A red preflight changes no tracked file, ref or tag.** Not rolled back; never
+  touched. (A fetch writes `FETCH_HEAD`, and the progress records are untracked.)
   *Why:* rollback is a second thing that can fail, at the worst moment.
 - **The release documents are REQUIRED, and each missing one refuses in its own words.** Every
   released version has its section in each required document before the version exists.

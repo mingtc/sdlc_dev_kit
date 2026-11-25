@@ -97,11 +97,24 @@ commit_hint() {
   fi
 }
 
+# _ml_say <printf args> — a line of the listing. A reader that has gone (`| grep -q`) ends the listing quietly; any other
+# write failure is shown and ends it with status 1.
+_ml_say() {
+  local err rc=0
+  err="$(LC_ALL=C; printf "$@" 2>&1 1>&3)" || rc=$?   # C: the message matched below is English
+  [ "$rc" -ne 0 ] || return 0
+  [ "$rc" -ne 141 ] || exit 0   # SIGPIPE, with the signal at its default
+  case "$err" in *"Broken pipe"*) exit 0 ;; esac
+  printf '%s\n' "$err" >&2
+  exit 1   # exit-class: internal
+} 3>&1
+
 case "$CMD" in
   list)
-    echo "modules this kit ships (modules/):"
+    : 3>&1 || exit 1   # exit-class: internal (standard output is closed)
+    _ml_say '%s\n' "modules this kit ships (modules/):"
     avail="$(kit_mod_available)" || exit "$?"   # exit-class: internal
-    if [ -z "$avail" ]; then echo "  none"; else
+    if [ -z "$avail" ]; then _ml_say '  none\n'; else
       while read -r n v p; do
         if kit_mod_is_enabled "$n"; then st="enabled "; elif kit_mod_is_pending "$n"; then st="UNFINISHED"; else st="disabled"; fi
         # Assignments, not substitutions inside the printf: a refusal inside a substitution ends only the substitution.
@@ -109,11 +122,11 @@ case "$CMD" in
         needs="$(kit_mod_needs "$n")" || exit "$?"   # exit-class: internal
         kept=""; [ -z "$kv" ] || kept="  [files kept from an earlier disable: ./scripts/module.sh status $n]"
         case " $KIT_MOD_SHADOWED " in *" $n "*) kept="$kept  [a loose copy of it is read; the module also ships packed]" ;; esac
-        printf '  %-16s %-8s %s  %s%s\n' "$n" "$v" "$st" "$p" "$kept"
-        printf '  %-16s needs: %s\n' "" "$needs"
+        _ml_say '  %-16s %-8s %s  %s%s\n' "$n" "$v" "$st" "$p" "$kept"
+        _ml_say '  %-16s needs: %s\n' "" "$needs"
       done <<< "$avail"
     fi
-    echo "Enable one with: ./scripts/module.sh enable <name>   (process/MODULES.md § The catalogue says what each does; enable checks what it needs)" ;;
+    _ml_say '%s\n' "Enable one with: ./scripts/module.sh enable <name>   (process/MODULES.md § The catalogue says what each does; enable checks what it needs)" ;;
   status)
     kit_mod_stray_note
     if [ -n "$NAME" ]; then kit_mod_status "$NAME"

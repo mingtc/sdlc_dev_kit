@@ -35,7 +35,7 @@
 #
 # It refuses through kit_refuse — never asking is not a silent success: a required argument
 # missing (exit 2), --role not among the declared roles (exit 1), --card not shaped like a card id
-# (exit 2) or naming no card on the board (exit 1), no principal or channel declared in
+# (exit 2) or naming no card on the board (exit 1), a question or default holding a line that starts `**Answer` (exit 1), no principal or channel declared in
 # PROJECT.md, an unusable channel, or --role equal to the declared principal (exit 1; the asker
 # may not be the seat that answers). Every rule id is in process/contracts/ask.md § 3.
 #
@@ -116,6 +116,17 @@ done
   "Error: no --default \"<working default>\": what does the session proceed under while it waits?" \
   "Next: re-run with --default \"<what this session proceeds under while it waits>\"." \
   "      A question with no working default is a blocked session, not an ask: if nothing can be done under any default, stop and hand off with the question in your report."
+
+# A QUESTION MUST NOT CARRY A LINE THAT OPENS `**Answer`: in a question file that line is the principal's answer block. The reader counts an answer only after the
+# file's own `**To answer:**` line, so such a line is no answer to it, but a human reading the file, or a later reader that counts by line alone, would take it for one.
+# Nothing here knows who wrote an answer block; refusing the one shape a question can forge is all this script can do (process/contracts/ask.md § 2).
+for _txt in "$QUESTION" "$DEFAULT_TXT"; do
+  if grep -qE '^[[:space:]]*\*\*Answer' <<< "$_txt"; then
+    kit_refuse 1 ask-answer-line-in-question \
+      "Error: the question or the --default holds a line that starts '**Answer'. In a question file that line is the principal's answer block, and a question must not carry one. Nothing was written." \
+      "Next: reword it so no line starts '**Answer' (quote the line with a leading '> ', or drop the bold), then re-run."
+  fi
+done
 
 # THE PARKED CARD, when named, is an id shaped like a card's (`<PREFIX>-N`, or a slice's
 # `<PREFIX>-N-sM`) and a card file the board holds: in the working tree, or in the board mover's

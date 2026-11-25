@@ -82,7 +82,7 @@ EOF
 }
 
 # EVERY SHIPPED RUNNER, disarmed or armed tree — the ONE authoring site for that enumeration.
-# Dual spelling: the maintainer repository stores the kit disarmed (`_claude/`) and a built
+# Dual spelling: a source tree stores the kit disarmed (`_claude/`) and a built
 # kit ships it armed (`.claude/`), so reading whichever exists finds the real shipped tree.
 # It does NOT make an in-place run a witness (run.sh's header). case_shipped_runners_parse
 # globs the wider `workflows/*.js` on purpose, since a file that cannot parse matters
@@ -226,7 +226,7 @@ EOF
 # A shared module could carry data only (a child workflow returns no functions, and nesting is
 # one level), so the runners copy what they share, and this case holds the copies together:
 #   • each block below, anchor line through end line, identical once whole-line comments and
-#     blank lines are dropped (maintainer notes may differ; code may not);
+#     blank lines are dropped (comments may differ; code may not);
 #   • COMMON line for line, except the lines each runner declares its own in the
 #     `// Own COMMON lines` comment above it. A declaration must name exactly one line its
 #     twin lacks, so a stale or over-broad one reds instead of exempting a shared line;

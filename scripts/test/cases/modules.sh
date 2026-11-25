@@ -799,6 +799,11 @@ case_fixture_library_lists_follow_the_scripts_source_lines() {
   printf '%s\n' '. "$SB_ROOT/scripts/lib/a-odd.sh"' > "$SB_TMP/fl-odd.sh"
   got="$(script_libs "$SB_TMP/fl-odd.sh")"
   [ "$got" = 'UNPARSED: . "$SB_ROOT/scripts/lib/a-odd.sh"' ] || cf "(script_libs unparsed) a source line in an unlisted spelling came out as '$got', not UNPARSED: <line>"
+  # (two on a line) a line that sources two libraries names both, and a `;` or `||` joins them as `&&` does.
+  printf '%s\n' 'f() { [ -f "$SCRIPT_DIR/lib/t-one.sh" ] \' '  && . "$SCRIPT_DIR/lib/t-two.sh" && . "$SCRIPT_DIR/lib/t-three.sh"; }' \
+    '. "$SCRIPT_DIR/lib/t-four.sh"; . "$SCRIPT_DIR/lib/t-five.sh" || . "$SCRIPT_DIR/lib/t-six.sh"' > "$SB_TMP/fl-two.sh"
+  got="$(script_libs "$SB_TMP/fl-two.sh" | tr '\n' ' ')"
+  [ "$got" = "t-two.sh t-three.sh t-four.sh t-five.sh t-six.sh " ] || cf "(script_libs two on a line) read '$got', not every library the lines source"
   # (nested) a library found through `../lib` is read in turn, from the directory that spelling names.
   mkdir -p "$SB_TMP/fl-n/notify" "$SB_TMP/fl-n/lib"
   printf '%s\n' '. "$SCRIPT_DIR/../lib/n-one.sh"' > "$SB_TMP/fl-n/notify/t.sh"
@@ -1251,6 +1256,14 @@ case_module_list_shows_a_packed_module() {
   printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +disabled' >/dev/null || cf "(c) the listing lost the module beside an unreadable pack"
   printf '%s\n' "$_md_out" | grep -F 'pack.sh verify broken' >/dev/null || cf "(c) the unreadable pack is not named with the command that says why: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
   rm -f "$SB_WORK/$pdir/broken.$pext"
+  # (c2) a pack whose own ref names another pack is refused as pack.sh refuses it: not listed, named with the command that says why.
+  mkdir -p "$SB_TMP/msrc/modules" && cp -R "$SB_TMP/loose-example" "$SB_TMP/msrc/modules/mislabeled" \
+    && sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/msrc" "$SB_WORK/$pdir/mislabeled.$pext" other 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the mislabelled pack was not built"
+  _md_mod list
+  printf '%s\n' "$_md_out" | grep -E '^  mislabeled ' >/dev/null && cf "(c2) list shows a module from a pack whose ref names another pack: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F 'pack.sh verify mislabeled' >/dev/null || cf "(c2) the mislabelled pack is not named with the command that says why: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +disabled' >/dev/null || cf "(c2) the listing lost the module beside the mislabelled pack"
+  rm -f "$SB_WORK/$pdir/mislabeled.$pext"
   cp -R "$SB_TMP/loose-example" "$SB_WORK/modules/example"
   sed -i.bak 's/^version:.*/version: 9.9.9/' "$SB_WORK/modules/example/module.manifest"; rm -f "$SB_WORK/modules/example/module.manifest.bak"
   _md_mod list
@@ -1359,6 +1372,59 @@ case_a_packed_module_names_no_path_a_packed_project_lacks() {
     [ -z "$got" ] || cf "(c) the module pack $n places or prints a pointer into modules/$n/ that a packed project lacks: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-240)"
   done
   rm -rf "$t"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE OUTCOME LINES CARRY NO COLOUR CODE WHEN STDOUT IS NOT A TERMINAL.
+# PASS, FAIL, SKIP and N/A lines written to a file, a pipe or a CI log hold the plain words; the
+# recorded results are the same either way.
+# =============================================================================
+case_the_outcome_lines_carry_no_colour_code_off_a_terminal() {
+  cf_reset
+  local L="the outcome recorders print plain PASS, FAIL, SKIP and N/A lines when stdout is a file, with no colour code on any of them" f out
+  make_sandbox
+  f="$SB_TMP/outcome-lines"
+  ( ok "c-pass"; bad "c-fail" "why"; skp "c-skip" "why"; skp_lived "c-lived" "needs CLAUDE.md" ) > "$f" 2>&1
+  [ -s "$f" ] || cf "(a) the recorders printed nothing"
+  out="$(tr -d '\033' < "$f" | cmp - "$f" >/dev/null 2>&1 && echo plain)"
+  [ "$out" = plain ] || cf "(a) an escape character reached the file: $(sed -n l "$f" | head -2 | tr '\n' '|')"
+  [ "$(grep -c -E '^  (PASS|FAIL|SKIP|N/A) ' "$f")" = 4 ] || cf "(b) the four lines are not '  <WORD> <name>': $(head -4 "$f" | tr '\n' '|')"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — module.sh list LEAVES QUIETLY WHEN ITS READER HAS GONE, AND SHOWS A WRITE THAT REALLY FAILS.
+#   Operand: module.sh list into `grep -q` on its first line, with a read of a module's kept version that
+#   takes a second (so the reader has gone before the next line is written), SIGPIPE ignored and at its default.
+#   The control opens standard output read-only (any write to it fails): the failure is shown.
+# =============================================================================
+case_module_list_leaves_quietly_when_its_reader_closes_and_shows_a_failed_write() {
+  cf_reset
+  local L="module.sh list into a reader that has gone says nothing and exits 0, with SIGPIPE ignored or at its default, and a standard output that cannot be written is reported on stderr with a nonzero exit"
+  [ -f "$REAL_SCRIPTS/module.sh" ] || { cf "scripts/module.sh is absent from the tree under test"; finish "$L"; return; }
+  make_sandbox
+  local P="$SB_TMP/mq" mode err rc
+  _mx_proj "$P"
+  _mx_mod "$P" ma 0.1.0 'file: h.sh -> tools/ma.sh'; _mx_put "$P/modules/ma/h.sh" 'echo a'
+  printf '%s\n' 'kit_mod_kept_version() { sleep 1; return 0; }' >> "$P/scripts/lib/modules.sh"
+  for mode in default ignored; do
+    err="$SB_TMP/mq-$mode.err"; rc=0
+    ( cd "$P" && [ "$mode" = default ] || trap '' PIPE
+      set -o pipefail
+      env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" </dev/null | { IFS= read -r _l && case "$_l" in *'modules this kit ships'*) ;; *) false ;; esac; } ) || rc=$?
+    [ "$rc" -eq 0 ] || cf "($mode) module.sh list into a reader that stopped after the first line made the pipeline exit $rc"
+    [ ! -s "$err" ] || cf "($mode) module.sh list wrote to stderr after its reader had gone: $(tr '\n' '|' < "$err" | cut -c1-200)"
+  done
+  err="$SB_TMP/mq-closed.err"; rc=0
+  ( cd "$P" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" 1</dev/null ) || rc=$?
+  [ "$rc" -ne 0 ] || cf "(control) module.sh list with an unwritable standard output exited 0"
+  grep -F 'write error' "$err" >/dev/null || cf "(control) module.sh list with an unwritable standard output did not report the failed write: $(tr '\n' '|' < "$err" | cut -c1-200)"
+  err="$SB_TMP/mq-shut.err"; rc=0
+  ( cd "$P" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" >&- </dev/null ) || rc=$?
+  [ "$rc" -ne 0 ] || cf "(closed) module.sh list with standard output closed exited 0"
   finish "$L"
   teardown
 }
