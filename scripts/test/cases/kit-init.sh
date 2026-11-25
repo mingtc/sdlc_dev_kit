@@ -738,95 +738,94 @@ case_kit_init_roles_refuses_what_it_cannot_stamp() {
 }
 
 # =============================================================================
-# CASE — kit-init stamps a legal trunk name that is a sed metacharacter, verbatim
+# CASE — kit-init records any legal trunk name where the project's values live, verbatim, and the trunk scripts read it back
 #
-# git accepts '&', '|' and '@' in a branch name, and each is a sed metacharacter: unescaped,
-# 'a&b' would stamp role docs reading a`main`b and '|' or '@' would kill the sed with the tree
-# half-stamped. The name is legal, so it is escaped, never refused.
+# git accepts '&', '|', '@', '/' and '.' in a branch name, and the first three are sed metacharacters: unescaped, 'a&b' would write a`main`b into
+# PROJECT.md's blank and '|' or '@' would kill the sed half-way. The name is legal, so it is escaped, never refused. Since kit-init writes no kit file,
+# the trunk is recorded in the two places it writes: PROJECT.md's <trunk> blank and the receipt line of scripts/config.sh; the trunk scripts take it from
+# the remote's HEAD, which is the same name (kit_trunk_ref prints <remote>/<trunk>). No part of this case may skip on a tree that has kit-init.sh.
 # =============================================================================
-case_kit_init_stamps_any_legal_trunk() {
+case_kit_init_records_any_legal_trunk_and_the_scripts_read_it_back() {
   cf_reset
-  if ! has_kit_init; then skp "kit-init --trunk: any legal branch name stamps verbatim" "scripts/kit-init.sh absent"; return; fi
-  if ! has_issue_template; then skp "kit-init --trunk: any legal branch name stamps verbatim" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local t out rc n old
-  for t in 'a&b' 'a|b' 'a@b'; do
-    git check-ref-format --branch "$t" >/dev/null 2>&1 || _fixture_die "case_kit_init_stamps_any_legal_trunk: git rejects '$t' as a branch name here."
+  local L="kit-init --trunk: a legal branch name (with '&', '|', '@', '/', '.', '-', and develop and trunk) is recorded verbatim in PROJECT.md's blank and in config.sh's receipt line, the self-check passes, and kit_trunk_ref reads the same name back"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local t out rc got
+  for t in 'a&b' 'a|b' 'a@b' 'rel/1.0' 'my-trunk' 'develop' 'trunk'; do
+    git check-ref-format --branch "$t" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: git rejects '$t' as a branch name here."
     kit_init_sandbox
-    # PROJECT.md's <trunk> blank is stamped too (case_kit_init_stamps_project_md); absent on a lived tree.
-    grep -qF '<trunk>' "$REAL_REPO_ROOT/PROJECT.md" 2>/dev/null && cp "$REAL_REPO_ROOT/PROJECT.md" "$SB_WORK/PROJECT.md"
+    # PROJECT.md's <trunk> blank is filled too (case_kit_init_stamps_project_md); the kit's own sheet is the operand.
+    [ -f "$REAL_REPO_ROOT/PROJECT.md" ] && cp "$REAL_REPO_ROOT/PROJECT.md" "$SB_WORK/PROJECT.md"
     publish_sandbox
-    # What kit-init replaces is the kit's last-resort trunk, read as kit-init reads it.
-    old="$(sed -n 's/^KWT_TRUNK_LAST_RESORT="\${KWT_TRUNK_LAST_RESORT:-\([^}]*\)}"/\1/p' "$SB_WORK/scripts/lib/kanban-worktree.sh" | head -1)"
-    if [ -z "$old" ] || ! grep -rqE "(^|[^A-Za-z])$old([^A-Za-z]|\$)" "$SB_WORK/.claude/roles" 2>/dev/null; then
-      teardown
-      skp "kit-init --trunk: any legal branch name stamps verbatim" "the role docs name no '${old:-<unreadable>}' to stamp (an adopted tree's docs carry its own trunk)"
-      return
-    fi
     git -C "$SB_WORK" push -q origin "$SB_TRUNK:refs/heads/$t" >/dev/null 2>&1 \
       && git -C "$SB_ORIGIN" symbolic-ref HEAD "refs/heads/$t" \
       && git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1 \
       && git -C "$SB_WORK" checkout -q -b "$t" "origin/$t" \
       && git -C "$SB_WORK" remote set-head origin "$t" >/dev/null \
-      || _fixture_die "case_kit_init_stamps_any_legal_trunk: could not make '$t' the remote's trunk."
+      || _fixture_die "${FUNCNAME[0]}: could not make '$t' the remote's trunk."
     rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$t" 2>&1)" || rc=$?
     [ "$rc" -eq 0 ] || cf "'$t': kit-init exited $rc: $(printf '%s' "$out" | grep -m2 -E 'sed:|✗' | tr '\n' '|' | cut -c1-200)"
-    n="$(grep -rF -- "$t" "$SB_WORK/.claude/roles" 2>/dev/null | wc -l | tr -d ' ')"
-    [ "$n" -gt 0 ] || cf "'$t': no role doc carries the trunk name after the stamp"
-    if [ -f "$SB_WORK/PROJECT.md" ] && ! grep -qF -- "\`$t\`" "$SB_WORK/PROJECT.md"; then
-      cf "'$t': PROJECT.md's trunk blank does not read \`$t\`"
+    grep -F "prefix SBX, trunk $t" "$SB_WORK/scripts/config.sh" >/dev/null 2>&1 || cf "'$t': scripts/config.sh's receipt line does not read 'prefix SBX, trunk $t': $(grep -F 'prefix SBX' "$SB_WORK/scripts/config.sh" | cut -c1-160)"
+    if grep -qF '<trunk>' "$REAL_REPO_ROOT/PROJECT.md" 2>/dev/null; then
+      grep -qF -- "\`$t\`" "$SB_WORK/PROJECT.md" 2>/dev/null || cf "'$t': PROJECT.md's trunk blank does not read \`$t\`"
     fi
+    got="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh 2>/dev/null; . scripts/config.sh; kit_trunk_ref "$PWD"' 2>/dev/null )"
+    [ "$got" = "origin/$t" ] || cf "'$t': the trunk scripts read the trunk back as '$got', want 'origin/$t'"
     teardown
   done
-  finish "kit-init --trunk: a legal branch name carrying '&', '|' or '@' is stamped verbatim, and the self-check passes"
+  finish "$L"
 }
 
 # =============================================================================
-# CASE — a non-main trunk is stamped where the docs mean the trunk, never where they mean a place
+# CASE — a trunk other than main changes no kit file, and a place a document names stays that place
 #
-# The stamp rewrites every whole-word `main` in the role docs and templates. A sentence that uses the word
-# for the checkout, the session or the board is not about the trunk, so it must not say `main`: stamped, it
-# would read "the develop checkout". The expected strings are typed here, not read from the tree judged.
+# kit-init used to rewrite every whole-word `main` in the role docs and templates when the trunk was not `main`, so a sentence that used the word for
+# the checkout, the session or the board came out as "the develop checkout". It writes no kit file now: after `--trunk develop`, no role document, template
+# or script differs from the tree before the run (config.sh and verify.sh are the project's own), the trunk's name appears in the documents as often as it
+# did, and no place reads as the trunk. The expected strings are typed here, not read from the tree judged. No part of this case may skip on a tree that has kit-init.sh.
 # =============================================================================
-case_kit_init_trunk_stamp_spares_main_as_a_place() {
+case_kit_init_trunk_develop_leaves_the_word_main_alone() {
   cf_reset
-  if ! has_kit_init; then skp "kit-init --trunk develop: places stay places" "scripts/kit-init.sh absent"; return; fi
-  if ! has_issue_template; then skp "kit-init --trunk develop: places stay places" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local t='develop' out rc old r f flat
+  local L="kit-init --trunk develop: no role document, template or script is changed, the trunk's name is written into no document, and no place reads as the trunk"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local t='develop' out rc pre changed f bad="" r flat n_main
   kit_init_sandbox
   publish_sandbox
-  old="$(sed -n 's/^KWT_TRUNK_LAST_RESORT="\${KWT_TRUNK_LAST_RESORT:-\([^}]*\)}"/\1/p' "$SB_WORK/scripts/lib/kanban-worktree.sh" | head -1)"
-  if [ "$old" != "main" ] || ! grep -rqE '(^|[^A-Za-z])main([^A-Za-z]|$)' "$SB_WORK/.claude/roles" 2>/dev/null; then
-    teardown
-    skp "kit-init --trunk develop: places stay places" "the role docs name no 'main' to stamp (an adopted tree's docs carry its own trunk)"
-    return
-  fi
   git -C "$SB_WORK" push -q origin "$SB_TRUNK:refs/heads/$t" >/dev/null 2>&1 \
     && git -C "$SB_ORIGIN" symbolic-ref HEAD "refs/heads/$t" \
     && git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1 \
     && git -C "$SB_WORK" checkout -q -b "$t" "origin/$t" \
     && git -C "$SB_WORK" remote set-head origin "$t" >/dev/null \
-    || _fixture_die "case_kit_init_trunk_stamp_spares_main_as_a_place: could not make '$t' the remote's trunk."
+    || _fixture_die "${FUNCNAME[0]}: could not make '$t' the remote's trunk."
+  pre="$(git -C "$SB_WORK" rev-parse HEAD)"
+  # the trunk's name in the documents before the run: the old stamp wrote it into them, so a run that does must change this count
+  n_main="$(grep -rhoE "(^|[^A-Za-z])${t}([^A-Za-z]|\$)" "$SB_WORK/.claude/roles" "$SB_WORK/.claude/templates" 2>/dev/null | wc -l | tr -d ' ')"
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$t" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || cf "kit-init --trunk $t exited $rc: $(printf '%s' "$out" | grep -m2 -E 'sed:|✗' | tr '\n' '|' | cut -c1-200)"
+  changed="$(git -C "$SB_WORK" diff --name-only "$pre" HEAD)"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case "$f" in .claude/*|scripts/*) case "$f" in scripts/config.sh|scripts/verify.sh) ;; *) bad="$bad $f" ;; esac ;; esac
+  done <<CHG_EOF
+$changed
+CHG_EOF
+  [ -z "$bad" ] || cf "kit-init --trunk $t changed kit file(s):$bad"
+  [ "$(grep -rhoE "(^|[^A-Za-z])${t}([^A-Za-z]|\$)" "$SB_WORK/.claude/roles" "$SB_WORK/.claude/templates" 2>/dev/null | wc -l | tr -d ' ')" = "$n_main" ] \
+    || cf "the number of whole-word '$t' in the role documents and templates changed across the run (was $n_main): the trunk's name was written into a kit file"
   for r in .claude/roles/dev.md .claude/roles/orchestrator.md .claude/roles/qa.md .claude/roles/architect.md .claude/templates/SUBTASK.template.md; do
     f="$SB_WORK/$r"
-    [ -f "$f" ] || { cf "$r is absent from the stamped tree"; continue; }
+    [ -f "$f" ] || { cf "$r is absent from the tree"; continue; }
     flat="$(tr '\n' ' ' < "$f")"
-    if grep -qE "$t (checkout|board|session)|below the $t" <<<"$flat"; then
-      cf "$r: a place reads as the trunk ('$t checkout', '$t board', '$t session', 'below the $t')"
-    fi
+    if grep -qE "$t (checkout|board|session)|below the $t" <<<"$flat"; then cf "$r: a place reads as the trunk ('$t checkout', '$t board', '$t session', 'below the $t')"; fi
   done
   grep -qF 'primary checkout' "$SB_WORK/.claude/roles/dev.md" || cf "dev.md no longer says 'primary checkout' for the checkout"
   grep -qF 'primary checkout' "$SB_WORK/.claude/roles/orchestrator.md" || cf "orchestrator.md no longer says 'primary checkout' for the checkout"
   grep -qF 'primary checkout' "$SB_WORK/.claude/roles/qa.md" || cf "qa.md no longer says 'primary checkout' for the checkout"
-  flat="$(tr '\n' ' ' < "$SB_WORK/.claude/roles/architect.md")"
-  grep -qE 'below the top-level( >)? session' <<<"$flat" \
-    || cf "architect.md no longer says 'top-level session' for the session"
+  grep -qE 'below the top-level( >)? session' <<<"$(tr '\n' ' ' < "$SB_WORK/.claude/roles/architect.md")" || cf "architect.md no longer says 'top-level session' for the session"
   grep -qF 'on the board' "$SB_WORK/.claude/templates/SUBTASK.template.md" || cf "SUBTASK.template.md no longer says 'on the board'"
-  grep -qF "(default \`$t\`)" "$SB_WORK/.claude/roles/dev.md" || cf "dev.md's trunk clause was not stamped to \`$t\`"
-  grep -qF "from the primary checkout on the trunk" "$SB_WORK/.claude/roles/dev.md" || cf "dev.md does not name the trunk where it means the trunk"
+  finish "$L"
   teardown
-  finish "kit-init --trunk develop: a place stays a place, the trunk is stamped where it is meant"
 }
 
 # =============================================================================
