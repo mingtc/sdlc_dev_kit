@@ -36,8 +36,8 @@
 # is the move `git mv -f CLAUDE.md AGENTS.md`.
 #
 # The checklist gets one item per Action required entry in each process/KIT-RELEASE-NOTES.md
-# (and process/KIT-RELEASE-HISTORY.md, which holds the older releases) section newer than the project's process/KIT-VERSION (an X.Y.Z+<tree> version is read as that
-# file's § How versions work defines it), plus one per merge, removal or blocked scaffolding path.
+# (and process/KIT-RELEASE-HISTORY.md, which holds the older releases) section newer than the project's process/KIT-VERSION (an X.Y.Z+<tree> version is read as
+# process/KIT-RELEASE-NOTES.md § How versions work defines it), plus one per merge, removal or blocked scaffolding path.
 # The first run never stamps process/KIT-VERSION. --finish refuses while any item is "- [ ]", or
 # while the marked checklist is uncommitted or lacks an item the first run wrote, or while a staged
 # copy of the new kit's notes is missing or edited, or while an Action required item that carries a Verify:
@@ -254,9 +254,9 @@ finish_module_records() {
 # leaving a record; the rule id is what kit_refuse hands that writer.
 LC_REFUSED=(); LC_UNCHECKED=(); LC_DIDNOT=(); LC_NOTE=""; LC_NO_VERDICT=0; LC_NOT_DEVCOMPLETE=0; LC_BEHIND=(); LC_TODO=0; LC_CARDS=0
 lc_trunk() {
-  local r
-  for r in "$(git -C "$TGT" symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null)" \
-           refs/remotes/origin/main refs/remotes/origin/master refs/heads/main refs/heads/master; do
+  local r rem="${KWT_REMOTE:-origin}"   # the remote every kit script reads: .env.example's one name for it
+  for r in "$(git -C "$TGT" symbolic-ref -q "refs/remotes/$rem/HEAD" 2>/dev/null)" \
+           "refs/remotes/$rem/main" "refs/remotes/$rem/master" refs/heads/main refs/heads/master; do
     [ -n "$r" ] && git -C "$TGT" rev-parse --verify -q "$r^{commit}" >/dev/null 2>&1 && { printf '%s' "$r"; return 0; }
   done
   return 1
@@ -303,7 +303,7 @@ lc_run() {
   if [ ! -f "$LC_DIR/qa-gate.sh" ] || [ ! -f "$LC_DIR/refuse.sh" ] || [ ! -f "$LC_DIR/decision-register.sh" ]; then
     LC_NOTE="$STAGE_DIR/lib/ does not hold the new kit's landing checks"
   elif ! trunk="$(lc_trunk)"; then
-    LC_NOTE="no trunk branch (origin/HEAD, main or master) resolves in $TGT"
+    LC_NOTE="no trunk branch (${KWT_REMOTE:-origin}/HEAD, main or master) resolves in $TGT"
   fi
   cboard="$TGT/scripts/check-board.sh"
   for line in ${cards[@]+"${cards[@]}"}; do
@@ -698,7 +698,7 @@ if [ ! -f "$NEW_MAN" ] || [ ! -f "$SRC/process/KIT-VERSION" ]; then
 fi
 [ "$SRC" != "$TGT" ] || kit_refuse 1 upgrade-source-is-target \
   "Error: this is the project's own copy of kit-upgrade.sh, so it would upgrade $TGT to itself." \
-  "Next: run the NEW release's copy: unzip -q project-kit-v<X.Y.Z>.zip -d <scratch> && <scratch>/scripts/kit-upgrade.sh --into $TGT"
+  "Next: run the NEW release's copy (unzip, or any zip extractor, opens the release): unzip -q project-kit-v<X.Y.Z>.zip -d <scratch> && <scratch>/scripts/kit-upgrade.sh --into $TGT"
 
 NEW_V="$(read_version "$SRC/process/KIT-VERSION")"
 CUR_V="$(read_version "$TGT/process/KIT-VERSION")"
@@ -1143,7 +1143,7 @@ fi
 total=$(( ${#ACTION[@]} + ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#MOD_ACTION[@]} + MOD_N_MERGE + MOD_N_REMOVED ))
 if [ "$CUR_V" = "$NEW_V" ] && [ "$total" -eq 0 ] && [ "${#WRITE[@]}" -eq 0 ] && [ "$MOD_N_WRITE" -eq 0 ] && [ "$MOD_N_RECORD" -eq 0 ] \
    && [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -eq 0 ]; then
-  echo "kit-upgrade: $TGT already runs kit $NEW_V, and every file is current. Nothing to do."
+  echo "kit-upgrade: $TGT already runs kit $NEW_V, and the kit has changed nothing since this version. Nothing to do."
   exit 0
 fi
 
@@ -1175,7 +1175,7 @@ fi
 # merge_keep <path> — what a merge item for a file holding the project's own stamped values must keep.
 merge_keep() {
   case "$1" in
-    scripts/config.sh) printf '%s' "; this file holds the project's own stamped values, so merge the new copy into it and keep ISSUE_PREFIX, PROJECT_NAME and POST_MERGE_PREP, and CODE_GLOBS and TEST_GLOBS (with their # DECLARED EMPTY comments), and kit-init's stamp receipt line" ;;
+    scripts/config.sh) printf '%s' "; this file holds the project's own stamped values, so merge the new copy into it and keep ISSUE_PREFIX, PRD_PREFIX, PROJECT_NAME, POST_MERGE_PREP and QA_COMPLETE_THRESHOLD, and CODE_GLOBS and TEST_GLOBS (with their # DECLARED EMPTY comments), and kit-init's stamp receipt line" ;;
     "$PK_DIR"/*."$PK_EXT") printf '%s' "; never edit a pack: take the new copy as it is, and put a change to a file in the pack in the file itself once it is unpacked (./scripts/pack.sh unpack <name>); the kit reads only an unchanged pack" ;;
     scripts/verify.sh) printf '%s' "; this file holds the project's own gates, so merge the new copy into it and keep the project's GATES table" ;;
     scripts/githooks/commit-msg) printf '%s' "; an older kit-init wrote this project's role set into its ROLE_PREFIXES line, and the kit now reads the project's set from process/ROLES, so take the new copy as it is and put the set there (a -Role line removes a role the kit has, a plain line adds one)" ;;
@@ -1246,7 +1246,7 @@ MODNAMES_EOF
     done <<MODNAMES_EOF
 $MOD_REC_NAMES
 MODNAMES_EOF
-    echo "kit-upgrade: $TGT already runs kit $NEW_V and every file is current; moved the record of enabled module(s) $(printf '%s' "$MOD_REC_NAMES" | tr '\n' ' ' | sed 's/ *$//') to the version this kit holds${rec_pend:+, and cleared the pending section of $(printf '%s' "$rec_pend" | sed 's/ *$//')} ($KIT_MOD_STATE_REL)."
+    echo "kit-upgrade: $TGT already runs kit $NEW_V and the kit has changed nothing since this version; moved the record of enabled module(s) $(printf '%s' "$MOD_REC_NAMES" | tr '\n' ' ' | sed 's/ *$//') to the version this kit holds${rec_pend:+, and cleared the pending section of $(printf '%s' "$rec_pend" | sed 's/ *$//')} ($KIT_MOD_STATE_REL)."
     echo "  No checklist was written and nothing is staged."
     echo
     echo "Nothing is committed. Next: commit $KIT_MOD_STATE_REL through your own board and gates."
@@ -1429,11 +1429,18 @@ if [ "$LC_CARDS" -gt 0 ]; then
   echo "  open cards: $LC_CARDS read, ${#LC_REFUSED[@]} the new kit's landing checks would refuse, ${#LC_UNCHECKED[@]} not checkable"
   lc_report
 fi
+# The contract defers a script change under a leg that is mid-card (process/contracts/kit-upgrade.md § 2). The run does not refuse, since
+# staging it in a worktree makes the write harmless there; it says so where the person is reading.
+n_flight=0; n_scripts=0
+for p in "$TGT"/progress/in_progress/*.md "$TGT"/progress/dev_complete/*.md; do [ -f "$p" ] && n_flight=$((n_flight + 1)); done
+for p in ${WRITE[@]+"${WRITE[@]}"}; do case "$p" in scripts/*) n_scripts=$((n_scripts + 1)) ;; esac; done
+[ "$n_flight" -eq 0 ] || [ "$n_scripts" -eq 0 ] \
+  || echo "  note: $n_flight card(s) are in in_progress/ or dev_complete/ and this run wrote $n_scripts file(s) under scripts/ in $TGT. The contract defers a script change under a card in flight; staging the upgrade in a worktree (process/UPGRADE-SEAT.md) keeps the write off the checkout those cards run in."
 [ "$LC_TODO" -eq 0 ] || echo "  todo/ cards not read: $LC_TODO (no branch to check; each is judged at its own landing)"
 echo
 echo "Nothing is committed. Next:"
 echo "  1. Review: git -C $TGT status; git -C $TGT diff"
-echo "  2. Commit it — $UPGRADE_CHECKLIST and $STAGE_DIR/ included — through your own board and gates."
+echo "  2. Commit it — $UPGRADE_CHECKLIST and $STAGE_DIR/ included — through your own board and gates, and move no card until it is pushed (process/UPGRADE-SEAT.md has the route that lands it from a worktree)."
 echo "  3. Work through $UPGRADE_CHECKLIST, marking each item \"- [x]\"."
 echo "  4. $TGT/scripts/kit-upgrade.sh --finish --into $TGT, then commit that too."
 exit 0

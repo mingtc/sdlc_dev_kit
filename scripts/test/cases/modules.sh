@@ -170,6 +170,9 @@ scripts/move-issue.sh|kit_move_checks
 scripts/subtask.sh|kit_move_checks
 scripts/new-prd.sh|kit_card_fragments
 scripts/new-issue.sh|kit_card_fragments
+scripts/new-bug.sh|kit_card_fragments
+scripts/new-refactor.sh|kit_card_fragments
+scripts/subtask.sh|kit_card_fragments
 .claude/templates/PRD.template.md|KIT-MODULES:story-fields"
   # (control) with every reader in place the module enables, so every refusal below is the damage's.
   _md_mod enable example
@@ -1229,6 +1232,38 @@ case_module_enable_reads_a_pack_and_disable_is_its_inverse() {
 }
 
 # =============================================================================
+# CASE — A REFUSAL OVER A PACKED MODULE'S FILE SAYS WHERE TO FIX IT: A PACK HOLDS NO modules/<name>/ TO EDIT.
+#   The same unreadable manifest, once in a loose module and once in the module's pack. Both refuse the same way and
+#   change nothing; the loose refusal sends the reader to modules/<name>/, the packed one to eject the module first.
+# =============================================================================
+case_a_packed_modules_manifest_refusal_says_to_eject_the_module_before_fixing_it() {
+  cf_reset
+  local L="module.sh enable on an unreadable manifest names modules/<name>/ for a loose module, and for a packed one says ./scripts/pack.sh unpack <name> ejects the editable copy first; both refuse (exit 1) and the unreadable-manifest record is the same"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  local loose_out
+  _md_sandbox
+  printf 'frobnicate: yes\n' >> "$SB_WORK/modules/example/module.manifest"
+  _md_mod enable example
+  [ "$_md_rc" -eq 1 ] || cf "(loose) enable exited $_md_rc on an unreadable manifest, not 1: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  loose_out="$_md_out"
+  printf '%s\n' "$loose_out" | grep -F 'Next: fix the manifest in modules/example/ (' >/dev/null \
+    || cf "(loose) the Next: line does not send the reader to modules/example/: $(printf '%s' "$loose_out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$loose_out" | grep -F 'pack.sh unpack' >/dev/null && cf "(loose) a loose module's refusal talks of unpacking a pack"
+  teardown
+  _md_sandbox
+  printf 'frobnicate: yes\n' >> "$SB_WORK/modules/example/module.manifest"
+  _mp_pack_example || _fixture_die "${FUNCNAME[0]}: the example module was not packed"
+  _md_mod enable example
+  [ "$_md_rc" -eq 1 ] || cf "(packed) enable exited $_md_rc on an unreadable manifest, not 1: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F "Next: fix the manifest in modules/example/, after ./scripts/pack.sh unpack example ejects it" >/dev/null \
+    || cf "(packed) the Next: line does not say to eject the module before fixing its manifest: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(_md_recs module-manifest-bad)" = 1 ] || cf "(packed) no single refusal=module-manifest-bad record"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — module.sh list SHOWS A PACKED MODULE, READS A LOOSE COPY OF IT FIRST AND SAYS SO, AND PASSES OVER A PACK THAT IS NOT ONE.
 #   A tree pack beside the module pack is not listed and not read past its member list; a pack git cannot read is
 #   named with the command that says why, and the listing still shows the module.
@@ -1309,6 +1344,12 @@ case_module_enable_refuses_a_path_a_listed_pack_holds() {
     && sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/psrc2" "$SB_WORK/$pdir/fix.$pext" fix 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the control pack was not built"
   _md_mod enable example
   [ "$_md_rc" -eq 0 ] || cf "(b) enable refused when no pack the manifest lists holds the path (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  # (c) a pack whose own ref names another pack is read as nothing, as pack.sh and the module reader read it: the path it holds is taken.
+  _md_mod disable example >/dev/null 2>&1 || true
+  rm -f "$SB_WORK/$pdir/fix.$pext"
+  sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/psrc" "$SB_WORK/$pdir/fix.$pext" other 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the mis-named pack was not built"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(c) a pack named fix by its file and other by its own ref was read as fix (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
   finish "$L"
   teardown
 }
@@ -1425,6 +1466,273 @@ case_module_list_leaves_quietly_when_its_reader_closes_and_shows_a_failed_write(
   err="$SB_TMP/mq-shut.err"; rc=0
   ( cd "$P" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" >&- </dev/null ) || rc=$?
   [ "$rc" -ne 0 ] || cf "(closed) module.sh list with standard output closed exited 0"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A PROJECT THAT DELETED AN ADD-ON'S DIRECTORY KEEPS ITS MANIFEST ROWS, AND THE CASES THAT READ THE MANIFEST SAY SO.
+#
+# process/MODULES.md lets a project delete an add-on's directory and keep its row. The self-test cases that walk the shipped
+# manifest (the paths exist; the cited case names are defined) must then read the add-on's files as removed, not as a tree
+# that lost them, or the first self-test run after that deletion is red for no defect. The add-on's directory is recognised
+# by the one row only an add-on's directory holds, its module.manifest; a path under any other missing directory is not
+# excused, a path under a PRESENT add-on directory is not excused, and an unadopted tree excuses nothing (its absence is a
+# defect there). Rows are known-correct answers on a fabricated root; the expectation is typed here because deriving it from
+# the manifest under test would agree with a broken reader.
+# =============================================================================
+case_a_deleted_add_on_directory_is_read_as_removed_in_an_adopted_tree() {
+  cf_reset
+  make_sandbox
+  local L="a path under an add-on directory that a project deleted (its module.manifest row kept) is read as removed on an adopted tree and as a defect on an unadopted one; a path under a missing directory that holds no module.manifest row, and a path under an add-on directory that is present, are never excused"
+  local r="$SB_TMP/fab" h; h="$(printf '%064d' 0)"
+  mkdir -p "$r/process" "$r/scripts" "$r/modules/kept/test"
+  : > "$r/modules/kept/module.manifest"
+  {
+    printf '%s  %s  %s  %s\n' "$h" modules/gone/module.manifest KIT -
+    printf '%s  %s  %s  %s\n' "$h" modules/gone/test/cases/gone.sh KIT -
+    printf '%s  %s  %s  %s\n' "$h" modules/kept/module.manifest KIT -
+    printf '%s  %s  %s  %s\n' "$h" modules/kept/test/cases/kept.sh KIT -
+    printf '%s  %s  %s  %s\n' "$h" process/deeper/file.md KIT -
+  } > "$r/process/KIT-MANIFEST"
+  _member_removed_in "$r" modules/gone/test/cases/gone.sh || cf "a file under a deleted add-on directory (its module.manifest row kept) was not read as removed"
+  _member_removed_in "$r" modules/gone/module.manifest || cf "the deleted add-on's own module.manifest row was not read as removed"
+  _member_removed_in "$r" modules/kept/test/cases/kept.sh && cf "a file missing from an add-on directory that is still PRESENT was excused"
+  _member_removed_in "$r" process/deeper/file.md && cf "a file under a missing directory that holds no add-on row was excused: an accidental deletion would pass"
+  local real_root="$REAL_REPO_ROOT" real_scripts="$REAL_SCRIPTS"
+  REAL_REPO_ROOT="$r"; REAL_SCRIPTS="$r/scripts"
+  _member_removed modules/gone/test/cases/gone.sh && cf "an unadopted tree excused a deleted add-on's file: its absence is a defect there"
+  printf '%s\n' "$KIT_STAMP_MARK" > "$r/scripts/config.sh"
+  _member_removed modules/gone/test/cases/gone.sh || cf "an adopted tree (kit-init's stamp receipt present) did not read a deleted add-on's file as removed"
+  _member_removed process/deeper/file.md && cf "an adopted tree excused a file under a missing directory that is no add-on's"
+  REAL_REPO_ROOT="$real_root"; REAL_SCRIPTS="$real_scripts"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — disable AND status OF A NAME THE KIT SHIPS NO MODULE FOR AND THE PROJECT'S RECORD DOES NOT KNOW ARE REFUSED, AS enable IS.
+#   The contract refuses an unknown module, pointing at the list. A name the record holds (enabled, unfinished or kept) stays
+#   reachable when the kit no longer holds its directory, since disable is how a project takes such a record back. Operand: a
+#   name nothing holds (refused, nothing changes), a shipped module that was never enabled (nothing to do, exit 0) and an
+#   enabled example module whose directory was then deleted (status and disable both work).
+# =============================================================================
+case_disable_and_status_refuse_a_module_nothing_holds_and_reach_a_recorded_one() {
+  cf_reset
+  local L="module.sh disable and status refuse (exit 1, module-unknown, a Next: line, nothing changed) a name the kit ships no module for and process/MODULES does not record, say 'nothing to do' for a shipped module never enabled, and still reach a recorded module whose directory was deleted, where disable's commit hint carries the trunk caveat enable's does"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  local cmd s0="$SB_TMP/snap0" s1
+  _md_sandbox
+  s0="$SB_TMP/snap-a"; _md_snap "$SB_WORK" > "$s0"
+  for cmd in disable status; do
+    _md_mod "$cmd" no-such-module
+    [ "$_md_rc" -eq 1 ] || cf "($cmd) an unknown name exited $_md_rc, not 1: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+    printf '%s\n' "$_md_out" | grep -F "no module 'no-such-module'" >/dev/null || cf "($cmd) the refusal does not name the module: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+    printf '%s\n' "$_md_out" | grep -F 'Next:' >/dev/null || cf "($cmd) no Next: line"
+    [ "$(_md_recs module-unknown)" = 1 ] || cf "($cmd) no single refusal=module-unknown record"
+  done
+  s1="$SB_TMP/snap-b"; _md_snap "$SB_WORK" > "$s1"
+  cmp -s "$s0" "$s1" || cf "an unknown name changed the tree"
+  _md_mod disable example
+  { [ "$_md_rc" -eq 0 ] && printf '%s\n' "$_md_out" | grep -F 'not enabled; nothing to do' >/dev/null; } || cf "(control) disable of a shipped module never enabled did not say there is nothing to do (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the example module did not enable: $_md_out"
+  rm -rf "$SB_WORK/modules/example"
+  _md_mod status example
+  { [ "$_md_rc" -eq 0 ] && printf '%s\n' "$_md_out" | grep -F 'enabled' >/dev/null; } || cf "(recorded) status of an enabled module whose directory was deleted did not report it (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  _md_mod disable example
+  [ "$_md_rc" -eq 0 ] || cf "(recorded) disable of an enabled module whose directory was deleted exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$_md_out" | grep -F 'read the TRUNK' | grep -F 'keeps acting' >/dev/null \
+    || cf "(trunk) disable does not say what the module added keeps acting until the commit is pushed, as enable says it acts only once pushed: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-260)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE git add LINE A DISABLE PRINTS NAMES ONLY PATHS GIT CAN ADD.
+#   An enable that was never committed leaves git no record of the files; a disable then removes them, and a printed
+#   `git add -A -- <path>` over a path that is neither on disk nor in the index is a pathspec error. Operand: the example
+#   module enabled and disabled with nothing committed in between (the line is not printed; the output says there is
+#   nothing to commit), and enabled, committed, then disabled (the line is printed, and running it succeeds).
+# =============================================================================
+case_the_commit_line_a_disable_prints_names_only_paths_git_can_add() {
+  cf_reset
+  local L="module.sh disable prints no git add line, and says there is nothing to commit, when the enable it takes back was never committed, and prints one that runs without a pathspec error when it was"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  local line rc
+  _md_sandbox
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] the sandbox before the enable" >/dev/null 2>&1
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the example module did not enable: $_md_out"
+  _md_mod disable example
+  [ "$_md_rc" -eq 0 ] || cf "(uncommitted) disable exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$_md_out" | grep -F 'git add -A --' >/dev/null && cf "(uncommitted) disable printed a git add line for files git never held: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F 'nothing to commit' >/dev/null || cf "(uncommitted) disable does not say there is nothing to commit: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  _md_mod enable example
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] the example module enabled" >/dev/null 2>&1
+  _md_mod disable example
+  [ "$_md_rc" -eq 0 ] || cf "(committed) disable exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  line="$(printf '%s\n' "$_md_out" | grep -F 'git add -A --' | sed -n '1p')"
+  [ -n "$line" ] || cf "(committed) disable printed no git add line for files git holds: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  if [ -n "$line" ]; then
+    rc=0; ( cd "$SB_WORK" && sh -c "$line" ) >/dev/null 2>&1 || rc=$?
+    [ "$rc" -eq 0 ] || cf "(committed) the printed line failed (exit $rc): $line"
+  fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — enable's HINT SAYS THE ENABLE IS THE PERSON'S YES, RECORDED IN THE DECISION REGISTER IN THE SAME COMMIT.
+#   process/MODULES.md says it once; the agent that runs enable reads what enable prints, so the line is printed there, and
+#   it names the file the register is. A disable's hint does not carry it: taking a module back is not the yes.
+# =============================================================================
+case_enable_says_to_record_the_persons_yes_in_the_decision_register() {
+  cf_reset
+  local L="module.sh enable prints that the enable is the person's yes, to be recorded in requirements/DECISIONS.md in the same commit, and disable does not"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _md_sandbox
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the example module did not enable: $_md_out"
+  printf '%s\n' "$_md_out" | grep -F 'requirements/DECISIONS.md' | grep -F "person's yes" >/dev/null \
+    || cf "(enable) the hint does not say to record the person's yes in requirements/DECISIONS.md: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+  [ -f "$REAL_REPO_ROOT/requirements/DECISIONS.md" ] || cf "(control) requirements/DECISIONS.md, the file the hint names, is not in this tree"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] the example module enabled" >/dev/null 2>&1
+  _md_mod disable example
+  printf '%s\n' "$_md_out" | grep -F 'DECISIONS.md' >/dev/null && cf "(disable) a disable's hint carries the enable's decision line"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — TWO enable OR disable RUNS IN ONE PROJECT DO NOT OVERLAP: THE SECOND REFUSES WHILE THE FIRST LIVES, AND A DEAD HOLDER'S LOCK IS TAKEN OVER.
+#   A pair of enables of one module, run together, shared one side file of the record and each took out the other's writes,
+#   leaving the module recorded as enabled with files missing. The lock is a directory in the git directory holding its
+#   holder's pid. Operand: a lock held by a live process (the run refuses module-busy, exit 1, a Next: line, nothing
+#   written), a lock held by a pid that is gone (taken over; the run completes), a lock with no pid yet and a fresh
+#   directory (refused: its holder is between two statements), and a plain run (no lock left behind).
+# =============================================================================
+case_a_second_enable_or_disable_refuses_while_the_first_holds_the_project_lock() {
+  cf_reset
+  local L="module.sh enable and disable refuse (exit 1, module-busy, a Next: line, nothing written) while another run's lock is held by a live process or is brand new with no pid, take over the lock of a process that is gone, and leave no lock after a plain run"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _md_sandbox
+  local gd lock live dead s0="$SB_TMP/snap0" s1="$SB_TMP/snap1" cmd
+  gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
+  lock="$gd/kit-module.lock"
+  sleep 60 & live=$!
+  ( exit 0 ) & dead=$!; wait "$dead" 2>/dev/null
+  _md_snap "$SB_WORK" > "$s0"
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"
+  for cmd in enable disable; do
+    _md_mod "$cmd" example
+    [ "$_md_rc" -eq 1 ] || cf "(live, $cmd) the run exited $_md_rc, not 1: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+    printf '%s\n' "$_md_out" | grep -F "pid $live" >/dev/null || cf "(live, $cmd) the refusal does not name the holder's pid: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+    printf '%s\n' "$_md_out" | grep -F 'Next:' | grep -F "$lock" >/dev/null || cf "(live, $cmd) the Next: line does not name the lock to remove"
+    [ "$(_md_recs module-busy)" = 1 ] || cf "(live, $cmd) no single refusal=module-busy record"
+  done
+  _md_snap "$SB_WORK" > "$s1"
+  cmp -s "$s0" "$s1" || cf "(live) a refused run changed the tree"
+  [ -d "$lock" ] || cf "(live) a refused run removed the other run's lock"
+  kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
+  rm -rf "$lock"; mkdir "$lock"
+  _md_mod enable example
+  [ "$_md_rc" -eq 1 ] || cf "(fresh, no pid) a lock with no pid yet was taken over at once (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  rm -rf "$lock"; mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(dead) the lock of a process that is gone was not taken over (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  [ ! -e "$lock" ] || cf "(dead) the run left its lock behind"
+  _md_mod disable example
+  [ "$_md_rc" -eq 0 ] && [ ! -e "$lock" ] || cf "(plain) a plain disable exited $_md_rc or left a lock behind"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — AN ENABLE OVER FILES AN EARLIER DISABLE KEPT DOES NOT LOSE THE RECORD OF THEM WHEN IT IS KILLED OR FAILS A WRITE.
+#   A disable keeps a role layer while commits carry its role, and records it under `kept <name>`. An enable begun over it
+#   wrote its own `pending` section in the place of that one, so a kill and then a disable left the role layer in force
+#   with nothing recording whose it was, and the next enable was refused over the orphan. Operand: the example module,
+#   a commit that carries its role, a disable (the layer is kept), then an enable killed at the move of one file
+#   (a disable then must keep the layer recorded; a rerun of the enable must finish), and an enable that fails a write
+#   (the kept record is put back).
+# =============================================================================
+case_an_enable_over_kept_files_keeps_their_record_when_killed_or_failed() {
+  cf_reset
+  local L="a re-enable of a module whose role layer a disable kept, killed part-way or failing a write, leaves the kept record in place: a disable after the kill still records the layer as kept, the rerun of the enable finishes, and a failed write puts the kept record back"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the stand-in cannot find the process tree to kill"; return; }
+  _md_sandbox
+  local role victim="scripts/check-board.d/50-example.sh" rec="$SB_WORK/process/MODULES"
+  role="$(sed -n 's/^role:[[:space:]]*\([A-Za-z0-9_-]*\).*/\1/p' "$SB_WORK/modules/example/module.manifest" | sed -n '1p')"
+  [ -n "$role" ] || _fixture_die "${FUNCNAME[0]}: the example module declares no role, so a disable has no layer to keep"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the example module did not enable: $_md_out"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[$role] $SB_PREFIX-731: uses the role" >/dev/null 2>&1
+  _md_mod disable example
+  grep -E '^kept example ' "$rec" >/dev/null || { cf "(premise) the disable did not keep the role layer (no 'kept example' record): $(tr '\n' '|' < "$rec" 2>/dev/null | cut -c1-200)"; finish "$L"; teardown; return; }
+
+  # (a) the kill.
+  _md_make_kill_shim
+  _md_kill_enable "$victim"
+  [ "$_md_rc" -ge 128 ] || cf "(a) the stand-in did not kill the re-enable (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  grep -E '^pending example ' "$rec" >/dev/null || cf "(a) the killed re-enable left no pending record"
+  grep -E '^kept example ' "$rec" >/dev/null || cf "(a) the killed re-enable's pending record took out the kept record"
+  # (b) a disable after the kill.
+  _md_mod disable example
+  [ "$_md_rc" -eq 0 ] || cf "(b) disable after the kill exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  [ -f "$SB_WORK/process/roles.d/example" ] || cf "(b) the premise failed: the kept role layer is gone from the tree"
+  grep -E '^kept example ' "$rec" >/dev/null || cf "(b) the role layer is in force and no record names it: $(tr '\n' '|' < "$rec" 2>/dev/null | cut -c1-200)"
+  _md_mod status example
+  printf '%s\n' "$_md_out" | grep -F 'roles.d/example' >/dev/null || cf "(b) status does not name the kept role layer: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(b) an enable after that disable was refused (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  _md_mod disable example
+
+  # (c) a re-enable that fails a write is taken back with the kept record in place.
+  if [ "$(id -u)" -ne 0 ]; then
+    chmod 555 "$SB_WORK/scripts/check-board.d"
+    _md_mod enable example
+    chmod 755 "$SB_WORK/scripts/check-board.d"
+    [ "$_md_rc" -eq 1 ] || cf "(c) the premise failed: an enable into a directory that cannot be written exited $_md_rc"
+    grep -E '^kept example ' "$rec" >/dev/null || cf "(c) the failed re-enable took out the kept record: $(tr '\n' '|' < "$rec" 2>/dev/null | cut -c1-200)"
+    grep -E '^pending example ' "$rec" >/dev/null && cf "(c) the failed re-enable left a pending record"
+  fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A COMMIT SUBJECT COUNTS AS USING A ROLE ONLY WHEN THE TAG OPENS IT.
+#   A disable keeps a module's role layer while history uses its role; the commit hook and the board read a role as the
+#   tag that opens a subject. A subject that merely names `[<Role>] ` further in does not use it.
+# =============================================================================
+case_history_uses_a_role_only_when_the_tag_opens_a_subject() {
+  cf_reset
+  local L="module.sh disable keeps a role layer for a commit subject that opens with the role's tag and removes it when the tag only appears inside a subject"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  local role
+  _md_sandbox
+  role="$(sed -n 's/^role:[[:space:]]*\([A-Za-z0-9_-]*\).*/\1/p' "$SB_WORK/modules/example/module.manifest" | sed -n '1p')"
+  [ -n "$role" ] || _fixture_die "${FUNCNAME[0]}: the example module declares no role"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the example module did not enable: $_md_out"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] $SB_PREFIX-740: the module is enabled" >/dev/null 2>&1
+  sbcommit -q --allow-empty -m "[PM] $SB_PREFIX-741: a note that names [$role] [$role] in passing" >/dev/null 2>&1
+  _md_mod disable example
+  [ "$_md_rc" -eq 0 ] || cf "(mid) disable exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  [ -f "$SB_WORK/process/roles.d/example" ] && cf "(mid) a subject that names the tag inside it kept the role layer"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the example module did not enable again: $_md_out"
+  sbcommit -q --allow-empty -m "[$role] $SB_PREFIX-742: a commit that uses the role" >/dev/null 2>&1
+  _md_mod disable example
+  [ -f "$SB_WORK/process/roles.d/example" ] || cf "(open) a subject that opens with the tag did not keep the role layer"
   finish "$L"
   teardown
 }

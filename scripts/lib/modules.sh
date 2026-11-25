@@ -129,6 +129,54 @@ _kit_mod_need_name() {
     "Next: ./scripts/module.sh list names the modules this kit ships."
 }
 
+# _kit_mod_need_known <name> — refuses a name the kit ships no module for and the project's record knows nothing of, as
+# enable does for a module with no manifest. A recorded name (enabled, unfinished or kept) stays known when the kit no
+# longer holds its directory: disable and status must still reach what that record names.
+_kit_mod_need_known() {
+  [ -f "$(_kit_mod_src)/modules/$1/module.manifest" ] && return 0   # return-class: predicate
+  kit_mod_is_enabled "$1" && return 0   # return-class: predicate
+  kit_mod_is_pending "$1" && return 0   # return-class: predicate
+  [ -z "$(kit_mod_kept_version "$1")" ] || return 0   # return-class: predicate
+  kit_refuse 1 module-unknown \
+    "Error: this kit has no module '$1' (no modules/$1/module.manifest), and process/MODULES records none by that name." \
+    "Next: ./scripts/module.sh list names the modules this kit ships."
+}
+
+# _kit_mod_lock — takes the one lock an enable or a disable holds, a directory in the project's git directory (so a commit
+# never sees it) with the holder's pid in it. A second run in the same checkout refuses while the holder lives, where two
+# runs together shared one side file of the record and each took out the other's writes. A lock whose holder is gone
+# (a kill leaves it) is taken over; a lock with no pid yet belongs to a holder between its mkdir and its write, and is
+# taken over only once a minute old. A tree with no git directory takes no lock. _kit_mod_unlock is the exit trap's half.
+KIT_MOD_LOCK=""
+_kit_mod_lock() {
+  local gd d pid n=0
+  gd="$(git -C "$KIT_MOD_ROOT" rev-parse --git-dir 2>/dev/null)" || return 0
+  case "$gd" in /*) ;; *) gd="$KIT_MOD_ROOT/$gd" ;; esac
+  d="$gd/kit-module.lock"
+  while [ "$n" -lt 3 ]; do
+    if mkdir "$d" 2>/dev/null; then
+      printf '%s\n' "$$" > "$d/pid" 2>/dev/null || true
+      KIT_MOD_LOCK="$d"
+      return 0
+    fi
+    pid="$(cat "$d/pid" 2>/dev/null || true)"
+    if [ -n "$pid" ]; then
+      kill -0 "$pid" 2>/dev/null && break
+    elif [ -z "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
+      break
+    fi
+    rm -rf "$d"; n=$((n + 1))
+  done
+  kit_refuse 1 module-busy \
+    "Error: another module.sh${pid:+ (pid $pid)} is enabling or disabling a module in this project; two at once would share the record's side file and undo each other." \
+    "Next: wait for it to finish, then run this again. If no such process is running, remove $d and run this again."
+}
+_kit_mod_unlock() {
+  [ -z "$KIT_MOD_LOCK" ] || rm -rf "$KIT_MOD_LOCK"
+  KIT_MOD_LOCK=""
+  return 0
+}
+
 _kit_mod_src() { printf '%s' "${KIT_MOD_SRC:-$KIT_MOD_ROOT}"; }
 _kit_mod_state() { printf '%s/%s' "$KIT_MOD_ROOT" "$KIT_MOD_STATE_REL"; }
 
@@ -174,8 +222,9 @@ $rows
 ROWS_EOF
   [ -z "$rows" ] || printf '%s\n' "$rows"
 }
-# kit_mod_rows <name> — `<kind> <sha> <path> [<slot>]`, one per line, of an enabled or interrupted module.
-kit_mod_rows() { _kit_mod_rows_of "$1" module pending; }
+# kit_mod_rows <name> — `<kind> <sha> <path> [<slot>]`, one per line, of an enabled or interrupted module, and the rows
+# an earlier disable kept when an enable of the module began again over them and did not finish.
+kit_mod_rows() { _kit_mod_rows_of "$1" module pending kept; }
 # kit_mod_pending_rows <name> — the rows an interrupted enable of <name> recorded ahead of its writes.
 kit_mod_pending_rows() { _kit_mod_rows_of "$1" pending; }
 # kit_mod_rows_merged <name> — `<kind> <sha>|<sha>… <path> [<slot>]`, one row per thing: the shas a path may hold when an upgrade
@@ -191,8 +240,6 @@ _kit_mod_sha_in() {
   case "|$2|" in *"|$1|"*) return 0 ;; esac
   return 1   # return-class: predicate
 }
-# _kit_mod_sha_pick <current sha> <alternatives> — the alternative the tree holds, else the first one.
-_kit_mod_sha_pick() { if _kit_mod_sha_in "$1" "$2"; then printf '%s' "$1"; else printf '%s' "${2%%|*}"; fi; }
 # kit_mod_kept_rows <name> — the rows a disable of <name> left in the tree, as recorded then.
 kit_mod_kept_rows() { _kit_mod_rows_of "$1" kept; }
 # kit_mod_kept_version <name> — the version <name> had when it was disabled with files kept, or nothing.
@@ -201,7 +248,8 @@ kit_mod_kept_version() {
   awk -v n="$1" '$1 == "kept" && $2 == n { print $3; exit }' "$(_kit_mod_state)"
 }
 # _kit_mod_state_put <name> <version> <rows-file> [module|pending|kept] — replace (or add) the module's
-# record, dropping any record of it of another kind; an empty <version> only drops. With nothing left the
+# record, dropping any record of it of another kind (a `pending` section is the one exception: it is written beside a
+# `kept` one, which an enable that has not finished must not lose); an empty <version> only drops. With nothing left the
 # file is removed. The new copy is written beside the record and moved over it, so a kill never leaves a
 # half-written record.
 _kit_mod_state_put() {
@@ -216,7 +264,7 @@ _kit_mod_state_put() {
       '# `pending` line is an enable that has not finished: run enable again to finish it, or disable to take it back.' \
       '# Do not edit this file by hand.'
     if [ -f "$f" ]; then
-      awk -v n="$name" '$1 == "module" || $1 == "kept" || $1 == "pending" { skip = ($2 == n) } skip { next } /^#/ || NF == 0 { next } { print }' "$f"
+      awk -v n="$name" -v kw="$kw" '$1 == "module" || $1 == "kept" || $1 == "pending" { skip = ($2 == n && !(kw == "pending" && $1 == "kept")) } skip { next } /^#/ || NF == 0 { next } { print }' "$f"
     fi
     if [ -n "$ver" ]; then
       printf '%s %s %s\n' "$kw" "$name" "$ver"
@@ -256,10 +304,17 @@ _kit_mod_state_fail() {
 
 # ── the manifest and the plan ─────────────────────────────────────────────────
 
+# _kit_mod_edit_where <name> — where to fix a file of a module, for a Next: line. A module read from its pack has no
+# modules/<name>/ in the project until `./scripts/pack.sh unpack <name>` ejects one; a loose copy is read first.
+_kit_mod_edit_where() {
+  if [ -f "$KIT_MOD_ROOT/modules/$1/module.manifest" ]; then printf 'modules/%s/' "$1"
+  else printf 'modules/%s/, after ./scripts/pack.sh unpack %s ejects it (this module is read from its pack, and nothing in the project holds the file)' "$1" "$1"; fi
+}
+
 _kit_mod_bad() {  # <name> <what>
   kit_refuse 1 module-manifest-bad \
     "Error: modules/$1/module.manifest: $2" \
-    "Next: fix the manifest (process/MODULES.md § Writing a module says what each line takes), or restore the module from the release; nothing was changed."
+    "Next: fix the manifest in $(_kit_mod_edit_where "$1") (process/MODULES.md § Writing a module says what each line takes), or restore the module from the release; nothing was changed."
 }
 
 # _kit_mod_stamp — sets KMS_PREFIX, KMS_TRUNK, KMS_NAME from what kit-init stamped, or all empty
@@ -628,7 +683,10 @@ _kit_mod_reader_blockers() {
         fragment)
           printf '%s|%s|%s\n' scripts/lib/card-head.sh kit_card_fragments "no fragment would be minted"
           if [ "$a" = PRD ]; then printf '%s|%s|%s\n' scripts/new-prd.sh kit_card_fragments "new-prd.sh would not mint the module's PRD fragment"
-          else printf '%s|%s|%s\n' scripts/new-issue.sh kit_card_fragments "new-issue.sh would not mint the module's card fragment"; fi
+          else printf '%s|%s|%s\n' scripts/new-issue.sh kit_card_fragments "new-issue.sh would not mint the module's card fragment" \
+                                  scripts/new-bug.sh kit_card_fragments "new-bug.sh would not mint the module's card fragment" \
+                                  scripts/new-refactor.sh kit_card_fragments "new-refactor.sh would not mint the module's card fragment" \
+                                  scripts/subtask.sh kit_card_fragments "subtask.sh would not mint the module's card fragment into a slice"; fi
           if [ -n "$b" ]; then printf '%s|%s|%s\n' ".claude/templates/$a.template.md" "<!-- KIT-MODULES:$b" "the $a template has no '$b' slot line to place the module's fragment at"; fi ;;
       esac
     done
@@ -648,7 +706,7 @@ _kit_mod_lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 # manifest lists and the files of each pack it lists (a pack stands for files that sit at project paths once unpacked).
 # Built once per run; a pack the project no longer holds, or git cannot read, stands for nothing.
 _kit_mod_core_paths() {
-  local m="$KIT_MOD_ROOT/process/KIT-MANIFEST" f="$KIT_MOD_TMP/core-paths" kp="$KIT_MOD_ROOT/scripts/lib/kitpack.sh" dir="" ext="" rel
+  local m="$KIT_MOD_ROOT/process/KIT-MANIFEST" f="$KIT_MOD_TMP/core-paths" kp="$KIT_MOD_ROOT/scripts/lib/kitpack.sh" dir="" ext="" rel pn
   [ -f "$m" ] || return 1   # return-class: predicate
   [ -f "$f" ] && return 0   # return-class: predicate
   awk -F'  ' '!/^#/ { print tolower($2) }' "$m" > "$f.new" || return 1   # return-class: predicate
@@ -657,7 +715,8 @@ _kit_mod_core_paths() {
     if [ -n "$dir" ] && [ -n "$ext" ]; then
       while IFS= read -r rel; do
         [ -f "$KIT_MOD_ROOT/$rel" ] || continue
-        sh "$kp" ls "$KIT_MOD_ROOT/$rel" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | tr '[:upper:]' '[:lower:]' >> "$f.new" || true
+        pn="${rel##*/}"; pn="${pn%."$ext"}"   # a pack is read under its own file's name, as pack.sh and the overlay read it
+        KITPACK_EXPECT_NAME="$pn" sh "$kp" ls "$KIT_MOD_ROOT/$rel" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | tr '[:upper:]' '[:lower:]' >> "$f.new" || true
       done < <(awk -F'  ' -v d="$dir/" -v e=".$ext" '!/^#/ && index($2, d) == 1 && substr($2, length($2) - length(e) + 1) == e { print $2 }' "$m")
     fi
   fi
@@ -1001,9 +1060,12 @@ _kit_mod_fragment_faults() {
 # per line, plus the record).
 kit_mod_enable() {
   local name="$1" plan="$KIT_MOD_TMP/plan" rows="$KIT_MOD_TMP/rows" placed_f="$KIT_MOD_TMP/placed" conflicts blockers kind tgt rend extra dst placed=0 blocks=0 bid out resuming=0 sha has next_text unfilled="" hint run_at
+  local kept_ver kept_f="$KIT_MOD_TMP/kept-keep"
   KIT_MOD_TOUCHED=""; KIT_MOD_STATE_NOTE=""
   _kit_mod_clean_strays "$KIT_MOD_STATE_REL"   # before any refusal, as disable does: a killed run's side file of the record
   kit_mod_plan "$name" "$plan"
+  # What an earlier disable kept stays recorded until this enable finishes: a run that fails and is taken back puts it back.
+  kept_ver="$(kit_mod_kept_version "$name")"; kit_mod_kept_rows "$name" > "$kept_f"
   if kit_mod_is_enabled "$name"; then
     # the one reader status uses; an enabled module with something missing is not "nothing to do"
     hint="$(_kit_mod_missing_hint "$name" "$plan")"
@@ -1049,8 +1111,8 @@ kit_mod_enable() {
     "Next: merge each file named above from the kit release (a kit upgrade lists them as merge items), then run ./scripts/module.sh enable $name again."
   blockers="$(_kit_mod_fragment_faults "$plan" "$name")"
   if [ -n "$blockers" ]; then
-    if [ "$resuming" = 1 ]; then next_text="fix each file named above in modules/$name/, then run ./scripts/module.sh enable $name again to finish it, or ./scripts/module.sh disable $name to take it back."
-    else next_text="fix each file named above in modules/$name/ (take the line or the byte out), then run ./scripts/module.sh enable $name again."; fi
+    if [ "$resuming" = 1 ]; then next_text="fix each file named above in $(_kit_mod_edit_where "$name"), then run ./scripts/module.sh enable $name again to finish it, or ./scripts/module.sh disable $name to take it back."
+    else next_text="fix each file named above in $(_kit_mod_edit_where "$name") (take the line or the byte out), then run ./scripts/module.sh enable $name again."; fi
     kit_refuse 1 module-fragment-bad \
       "Error: module $name would place fragments that every mint of their template refuses:" \
       "$blockers" \
@@ -1094,7 +1156,7 @@ kit_mod_enable() {
           _kit_mod_clean_strays "$tgt"
           _kit_mod_unplace "$placed_f"
           KIT_MOD_STATE_NOTE="Could not write $tgt either; what this run had placed was taken back."
-          [ "$resuming" = 1 ] || _kit_mod_state_put "$name" "" /dev/null
+          [ "$resuming" = 1 ] || _kit_mod_state_put "$name" "$kept_ver" "$kept_f" kept
           kit_refuse 1 module-write-failed \
             "Error: could not write $tgt; what this run had placed was taken back." \
             "Next: fix the write failure (permissions, free space), then run ./scripts/module.sh enable $name again." \
@@ -1110,7 +1172,7 @@ kit_mod_enable() {
         if ! out="$( _kit_mod_put_block "$dst" "$bid" "$extra" "$rend" 2>&1 )"; then
           _kit_mod_unplace "$placed_f"
           KIT_MOD_STATE_NOTE="Could not put the block into $tgt either; what this run had placed was taken back."
-          [ "$resuming" = 1 ] || _kit_mod_state_put "$name" "" /dev/null
+          [ "$resuming" = 1 ] || _kit_mod_state_put "$name" "$kept_ver" "$kept_f" kept
           kit_refuse 1 module-write-failed \
             "Error: could not put module $name's block into $tgt; what this run had placed was taken back." \
             "$(printf '%s\n' "$out" | sed 's/^/  /')" \
@@ -1188,7 +1250,8 @@ _kit_mod_history_uses_role() {
   git -C "$KIT_MOD_ROOT" rev-parse --verify --quiet "refs/remotes/origin/HEAD" >/dev/null 2>&1 && refs="$refs refs/remotes/origin/HEAD"   # card-read-exempt: the trunk's ref, not a card's branch
   # shellcheck disable=SC2086
   subjects="$(git -C "$KIT_MOD_ROOT" log --format=%s $refs 2>/dev/null || true)"
-  grep -qF -- "[$1] " <<< "$subjects"
+  # The tag opens the subject, as the commit hook and the board read it; a tag named in the middle of one does not count.
+  awk -v t="[$1] " 'index($0, t) == 1 { f = 1 } END { exit !f }' <<< "$subjects"
 }
 
 # _kit_mod_disable_blockers <rows-file> <name> — why a disable cannot run to the end, one line each, or
@@ -1218,6 +1281,7 @@ kit_mod_disable() {
   KIT_MOD_TOUCHED=""; KIT_MOD_KEPT=""; KIT_MOD_ROLES_KEPT=""; KIT_MOD_STATE_NOTE=""
   _kit_mod_clean_strays "$KIT_MOD_STATE_REL"   # before the name is checked, as enable does: a run killed between the record's copy and its move leaves the copy, with no row naming it
   _kit_mod_need_name "$name"
+  _kit_mod_need_known "$name"
   if ! kit_mod_is_enabled "$name" && ! kit_mod_is_pending "$name"; then
     echo "module: $name is not enabled; nothing to do."
     return 0
@@ -1408,7 +1472,7 @@ _kit_mod_status_rows() {
 # kit_mod_stray_note — status changes no byte, so the record's side file that a killed run left is named, not removed.
 kit_mod_stray_note() {
   if [ -e "${KIT_MOD_ROOT:?}/$KIT_MOD_STATE_REL.kit-mod-new" ]; then
-    echo "note: $KIT_MOD_STATE_REL.kit-mod-new is the leftover of a killed run. Delete the file; ./scripts/module.sh enable <name> also removes it, but places that module if it is not enabled. Do not disable a working module for this."
+    echo "note: $KIT_MOD_STATE_REL.kit-mod-new is the leftover of a killed run. The next ./scripts/module.sh enable or disable removes it (an enable of a module that is not enabled also places that module), and deleting the file is safe; do not disable a working module for this."
   fi
   return 0
 }
@@ -1417,6 +1481,7 @@ kit_mod_stray_note() {
 kit_mod_status() {
   local name="$1" kv
   _kit_mod_need_name "$name"
+  _kit_mod_need_known "$name"
   if kit_mod_is_pending "$name" && ! kit_mod_is_enabled "$name"; then
     echo "module: $name is NOT enabled: an enable of it did not finish. Each recorded thing and its state:"
     kit_mod_pending_rows "$name" > "$KIT_MOD_TMP/status-rows"

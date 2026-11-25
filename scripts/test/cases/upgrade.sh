@@ -892,6 +892,74 @@ case_kit_upgrade_checks_open_cards_against_the_new_kit() {
   teardown
 }
 
+# =============================================================================
+# CASE — THE OPEN-CARD CHECKS FIND THE TRUNK THROUGH THE REMOTE NAME EVERY KIT SCRIPT READS.
+#
+# .env.example says KWT_REMOTE is the one remote name the kit's scripts honour. The upgrade's open-card checks read the
+# trunk from the project: with a project whose trunk is `develop` and whose publication remote is `upstream` (no `origin`,
+# no main, no master), they find it only through KWT_REMOTE. Unset, the cards are listed as not checked and the note names
+# the remote it looked for; set, the same cards are judged. Both runs are over the same fixture.
+# =============================================================================
+case_kit_upgrade_finds_the_trunk_through_the_remote_the_scripts_honour() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh finds the project's trunk through KWT_REMOTE: a project with only an 'upstream' remote has its open cards judged when it is set, and listed as not checked (the note naming the remote it looked for) when it is not"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local run cl
+  for run in unset set; do
+    _ku_cards_pair
+    cl="$KU_T/$KU_CHECKLIST_REL"
+    git -C "$KU_T" branch -m main develop >/dev/null 2>&1
+    git -C "$KU_T" update-ref refs/remotes/upstream/develop develop
+    git -C "$KU_T" symbolic-ref refs/remotes/upstream/HEAD refs/remotes/upstream/develop
+    if [ "$run" = set ]; then
+      ( export KWT_REMOTE=upstream; _ku_run "$run" --into "$KU_T" )
+    else
+      ( unset KWT_REMOTE; _ku_run "$run" --into "$KU_T" )
+    fi
+    [ "$(_ku_rc "$run")" = 0 ] || cf "($run) staging exited $(_ku_rc "$run"): $(_ku_out "$run")"
+    if [ "$run" = set ]; then
+      grep -F 'open card ROTA-001 (dev_complete)' "$cl" | grep -F 'forks-missing' >/dev/null \
+        || cf "(set) KWT_REMOTE=upstream, yet ROTA-001 was not judged: $(grep -F ROTA-001 "$cl" | tr '\n' '|')"
+    else
+      grep -F 'open card ROTA-001' "$cl" | grep -F 'no trunk branch (origin/HEAD' >/dev/null \
+        || cf "(unset) a project with no origin, main or master did not list ROTA-001 as not checked, naming origin/HEAD: $(grep -F ROTA-001 "$cl" | tr '\n' '|')"
+      grep -F 'forks-missing' "$cl" >/dev/null && cf "(unset) a card was judged although no trunk resolved"
+    fi
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — AN UPGRADE THAT WRITES SCRIPTS UNDER A CARD IN FLIGHT SAYS SO.
+#
+# The contract defers a script change under a leg that is mid-card. The run does not refuse (staging in a worktree makes
+# the write harmless), so it says it where the person reads: one note when a card is in in_progress/ or dev_complete/
+# and the run wrote files under scripts/, and none when the only cards are in todo/.
+# =============================================================================
+case_kit_upgrade_says_when_it_writes_scripts_under_a_card_in_flight() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh prints a note when a card is in in_progress/ or dev_complete/ and the run wrote files under scripts/, and prints none with only a todo/ card"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_cards_pair
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "(flight) staging exited $(_ku_rc up): $(_ku_out up)"
+  grep -F 'note:' "$SB_TMP/up.out" | grep -F 'in flight' | grep -F 'UPGRADE-SEAT.md' >/dev/null \
+    || cf "(flight) no note says scripts were written under cards in flight: $(grep -F 'file(s) under scripts/' "$SB_TMP/up.out" | tr '\n' '|')"
+  grep -E 'note: [0-9]+ card' "$SB_TMP/up.out" | grep -F 'wrote 0 file' >/dev/null && cf "(flight) the note counts no script written"
+  _ku_cards_base
+  _ku_todo_card ROTA-010
+  _ku_run up2 --into "$KU_T"
+  [ "$(_ku_rc up2)" = 0 ] || cf "(todo) staging exited $(_ku_rc up2): $(_ku_out up2)"
+  grep -F 'in flight' "$SB_TMP/up2.out" >/dev/null && cf "(todo) a note about cards in flight was printed with only a todo/ card"
+  finish "$L"
+  teardown
+}
+
 # _ku_todo_card <id> — a card minted and left in todo/: no branch, and no forks: line, which the new
 # kit's landing would refuse if it were read.
 _ku_todo_card() {
@@ -1414,7 +1482,7 @@ KU_PTR_EOF
   [ "$bad" -eq 0 ] || cf "$bad of $seen pointers do not resolve"
   grep -F 'Action required, [0.2.0] item 2:' "$cl" | grep -F 'process/KIT-RELEASE-HISTORY.md § [0.2.0]' >/dev/null \
     || cf "a skipped release's item does not name the history: $(grep -F 'Action required' "$cl" | tr '\n' '|')"
-  grep -F 'merge scripts/config.sh' "$cl" | grep -F 'ISSUE_PREFIX' | grep -F 'stamp receipt' >/dev/null \
+  grep -F 'merge scripts/config.sh' "$cl" | grep -F 'ISSUE_PREFIX' | grep -F 'PRD_PREFIX' | grep -F 'QA_COMPLETE_THRESHOLD' | grep -F 'stamp receipt' >/dev/null \
     || cf "the config.sh merge item does not say what to keep: $(grep -F 'merge scripts/' "$cl" | tr '\n' '|')"
   grep -F 'merge scripts/verify.sh' "$cl" | grep -F 'GATES' >/dev/null \
     || cf "the verify.sh merge item does not say what to keep: $(grep -F 'merge scripts/' "$cl" | tr '\n' '|')"

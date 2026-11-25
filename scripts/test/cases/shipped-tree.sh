@@ -3611,6 +3611,29 @@ case_cited_case_names_exist() {
   [ "$got" = "$ghost
 $ghostpre" ] || cf "(control) the resolver did not report exactly the two undefined tokens: $(printf '%s' "$got" | tr '\n' '|')"
 
+  # CONTROL, the add-on arm: scripts/test/run.sh's CORE_CASES list names add-on cases, and a project that deleted an
+  # add-on's directory (process/MODULES.md lets it keep the manifest row) no longer defines them. The harness leaves
+  # such a name out of --core and names it, so the census excuses it in that list and nowhere else — and only in a tree
+  # that has been adopted, and only while the add-on's directory is gone. Three fabricated roots: directory gone (the
+  # names come back), directory present (none), no add-on row (none).
+  local rac rname="case_""zz_addon_core" ctl_got
+  rac="$(mktemp -d)"
+  mkdir -p "$rac/process" "$rac/scripts/test"
+  printf '%s\n' "CORE_CASES=(" "  $rname" ")" > "$rac/scripts/test/run.sh"
+  printf '%s\n' "aaaa  scripts/test/run.sh  KIT  -" "bbbb  modules/zz/module.manifest  KIT  -" > "$rac/process/KIT-MANIFEST"
+  ctl_got="$(_removed_addon_core_names "$rac")"
+  [ "$ctl_got" = "$rname" ] || cf "(control) an add-on's directory is gone and its manifest row kept, but _removed_addon_core_names did not return the core list's name: '$ctl_got'"
+  mkdir -p "$rac/modules/zz"
+  ctl_got="$(_removed_addon_core_names "$rac")"
+  [ -z "$ctl_got" ] || cf "(control) the add-on's directory is present, yet _removed_addon_core_names excused: '$ctl_got'"
+  printf '%s\n' "aaaa  scripts/test/run.sh  KIT  -" > "$rac/process/KIT-MANIFEST"
+  rmdir "$rac/modules/zz"
+  ctl_got="$(_removed_addon_core_names "$rac")"
+  [ -z "$ctl_got" ] || cf "(control) the manifest names no add-on, yet _removed_addon_core_names excused: '$ctl_got'"
+  rm -rf "$rac"
+  local excuse="" nexcused=0 excused_names="" tok
+  [ -z "$(_tree_has_lived)" ] || excuse="$(_removed_addon_core_names "$REAL_REPO_ROOT")"
+
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
     f="$REAL_REPO_ROOT/$rel"
@@ -3622,6 +3645,14 @@ $ghostpre" ] || cf "(control) the resolver did not report exactly the two undefi
     ncited=$((ncited + $(printf '%s\n' "$got" | grep -c .)))
     # shellcheck disable=SC2046
     got="$(_case_names_missing "$defined" $(printf '%s\n' "$got" | tr '\n' ' '))"
+    if [ -n "$got" ] && [ -n "$excuse" ] && [ "$rel" = "scripts/test/run.sh" ]; then
+      for tok in $got; do
+        if printf '%s\n' "$excuse" | grep -qxF -- "$tok"; then
+          nexcused=$((nexcused + 1)); excused_names="$excused_names $tok"
+          got="$(printf '%s\n' "$got" | grep -vxF -- "$tok" || true)"
+        fi
+      done
+    fi
     [ -z "$got" ] || miss="$miss $rel:$(printf '%s' "$got" | tr '\n' ',')"
   done <<EOF_MAN
 $(awk '!/^#/ && NF >= 2 { print $2 }' "$man")
@@ -3629,7 +3660,9 @@ EOF_MAN
   [ "$n" -gt 0 ] || cf "(control) no path was read from process/KIT-MANIFEST, so the scan covered nothing"
   [ "$ncited" -gt 20 ] || cf "(control) only $ncited case name(s) were found cited across $n file(s) — the pattern stopped matching"
   [ -z "$miss" ] || cf "shipped prose cites a case that no file under scripts/test/cases/ or modules/*/test/cases/ defines:$miss"
-  finish "every case_* name cited in the $n shipped file(s) the manifest lists is defined under scripts/test/cases/ (or, for a trailing-star prefix, matches a defined name) — $ncited citation(s) read; the resolver was shown to report a planted undefined name"
+  local xnote=""
+  [ "$nexcused" -eq 0 ] || xnote="; $nexcused name(s) in scripts/test/run.sh's core list belong to an add-on whose directory this project removed and are not read as dangling:$excused_names"
+  finish "every case_* name cited in the $n shipped file(s) the manifest lists is defined under scripts/test/cases/ (or, for a trailing-star prefix, matches a defined name) — $ncited citation(s) read; the resolver was shown to report a planted undefined name$xnote"
 }
 
 # =============================================================================
