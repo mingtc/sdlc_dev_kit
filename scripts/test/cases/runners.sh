@@ -1753,6 +1753,60 @@ case_wave_brief_matches_the_legs_checkout() {
   finish "wave-runner: the main-checkout leg is never told to work in its own worktree, and the worktree leg is still told never to switch in the main checkout"
 }
 
+# THE RUNNERS' BRIEFS, as one worker reads them: `_rb_args` builds a payload of one issue, `_rb_brief` composes the Dev brief
+# (nothing is dispatched) and prints it raw.
+_rb_args() {   # <runner file name> <extra per-issue keys: a leading comma, or empty>
+  case "$1" in
+    tranche-runner.js) printf '{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t"%s}]}' "$2" ;;
+    *)                 printf '{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","phase":"W"%s}]}' "$2" ;;
+  esac
+}
+_rb_brief() {   # <driver> <runner file> <extra keys> [<leg label prefix, default dev:>]
+  node "$1" "$2" "$(_rb_args "$(basename "$2")" "$3")" "${4:-dev:}" 2>&1
+}
+
+# CASE — each runner's read line sends a worker to the PROJECT.md sections it reads, not the whole file.
+#
+# The headings are derived from the line itself and checked against the project's PROJECT.md, so a
+# renamed heading reddens here instead of sending a worker to a section that is not there.
+case_runner_read_line_reads_project_md_by_section() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" proj="$REAL_REPO_ROOT/PROJECT.md" dir stub r n=0 f abl
+  [ -d "$wf" ] || _fixture_die "case_runner_read_line_reads_project_md_by_section: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  [ -f "$proj" ] || _fixture_die "case_runner_read_line_reads_project_md_by_section: no PROJECT.md at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's read line names PROJECT.md sections" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _rl_findings() {   # <runner file> -> one finding per line
+    local out line heads h
+    out="$(_rb_brief "$stub" "$1" '')"
+    line="$(printf '%s\n' "$out" | grep '^- Read PROJECT.md' | sed -n '1p')"
+    [ -n "$line" ] || { echo "the Dev brief has no '- Read PROJECT.md' line"; return; }
+    heads="$(printf '%s\n' "$line" | grep -o '"## [^"]*"' | sed 's/^"//; s/"$//')"
+    [ -n "$heads" ] || { echo "the read line names no PROJECT.md section, so it sends the worker to the whole file"; return; }
+    while IFS= read -r h; do
+      awk -v h="$h" 'index($0, h) == 1 { c = substr($0, length(h) + 1, 1); if (c == "" || c == " ") f = 1 } END { exit !f }' "$proj" \
+        || echo "the read line names '$h', and PROJECT.md has no such heading"
+    done <<EOF
+$heads
+EOF
+  }
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    f="$(_rl_findings "$wf/$r")"
+    [ -z "$f" ] || cf "$r: $(printf '%s' "$f" | tr '\n' ' ')"
+    # ABLATION, one per check: a heading renamed in a copy, and the line put back to the whole file.
+    abl="$dir/$r"
+    sed 's/"## Quality bar"/"## Quality barr"/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the heading \"## Quality bar\" is not in $r's read line — re-anchor this case"
+    else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) a heading renamed in $r's read line was not found — the heading check cannot bite"; fi
+    sed 's/^- Read PROJECT.md first.*$/- Read PROJECT.md first, then AGENTS.md, then your role doc, then the issue file./' "$wf/$r" > "$abl"
+    [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the whole-file read line passed for $r — the section check cannot bite"
+  done
+  rm -rf "$dir"
+  unset -f _rl_findings
+  finish "both runners' read line names PROJECT.md sections that exist, never the whole file, and each check is ablation-proven ($n runner(s), nothing dispatched)"
+}
+
 # CASE — settings.json.example never glosses a placeholder it does not contain.
 #
 # Bidirectional: every glossed <token> appears in the file (a gloss must not outlive its
