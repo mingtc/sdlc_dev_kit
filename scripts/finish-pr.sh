@@ -268,6 +268,14 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown arg: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
+# A NOTE IS ONE LINE (move-issue.sh refuses a second one): refused here, at argument parsing, because the mover only sees the note after the squash, the push and the
+# branch delete, and its refusal then would leave the code on the trunk with the card still in dev_complete/.
+case "$NOTE" in
+  *$'\n'*)
+    kit_refuse 1 note-holds-newline \
+      "Error: --note holds a newline. A note is written as ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
+      "Next: re-run with the note on one line (say it in one sentence, or run move-issue.sh --note-only once per entry)." ;;
+esac
 # A DRY RUN CHANGES NOTHING, and --discard-dirty resets the board worktree over an uncommitted change before the plan is printed.
 if [ "$DRY_RUN" = true ] && [ "$DISCARD_DIRTY" = true ]; then
   echo "Error: --dry-run and --discard-dirty cannot be combined: a dry run changes nothing, and --discard-dirty resets the board worktree over its uncommitted changes. Drop one." >&2

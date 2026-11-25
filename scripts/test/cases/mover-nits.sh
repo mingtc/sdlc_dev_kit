@@ -113,13 +113,14 @@ _mn_ap_repo() {
 }
 
 # =============================================================================
-# CASE — A SESSION WRITTEN IN THE KIT'S OWN SHAPE IS ONE ENTRY.
+# CASE — A SESSION WRITTEN IN THE KIT'S OWN SHAPE IS ONE ENTRY, AND A NEWER FLAT ENTRY AFTER IT IS JUDGED BY ITS OWN DATE.
 # archive-progress.sh took a bare or bulleted `YYYY-MM-DD` line under a `### YYYY-MM-DD` session heading as a boundary of its own, so a session was split across the
 # cut (its kit-feedback line left behind) and counted more than once. A session heading now owns what follows it, as a `## DATE` heading already did.
 #   (a) two sessions, the first with a bare and a bulleted dated line in it: `--keep-last 1` rotates the first whole (the chunk holds its sub-lines; progress.md
-#       holds only the second), and the index counts ONE entry;  (c) CONTROL: three flat sessions still rotate by the same rule.
+#       holds only the second), and the index counts ONE entry;  (c) CONTROL: three flat sessions still rotate by the same rule;  (d) the review's probe: a 2026-01-05 session
+#       followed by flat entries dated in November, `--before 2026-02-01`: the session rotates, both November lines stay;  (e) the recovery row counts such a session once.
 # =============================================================================
-case_archive_progress_keeps_a_session_whole_and_leading_lines_in_the_log() {
+case_archive_progress_counts_a_session_once_and_judges_a_newer_flat_entry_by_its_own_date() {
   cf_reset
   local L="archive-progress.sh rotates a ### session with its bare and bulleted dated lines as ONE entry (counted once), and still rotates flat sessions"
   make_sandbox
@@ -139,6 +140,23 @@ case_archive_progress_keeps_a_session_whole_and_leading_lines_in_the_log() {
   grep -F 'inside the session' "$R/progress.md" >/dev/null && cf "(a) a line of the rotated session stayed in progress.md: the session was split"
   grep -F 'the second session' "$R/progress.md" >/dev/null || cf "(a) the retained session's own line is gone from progress.md"
   grep -E '^\| \[`keep.md`\]\(keep.md\) \| [^|]+\| 1 \|' "$idx" >/dev/null || cf "(a) the index does not count ONE entry for the rotated session: $(grep -F 'keep.md' "$idx" | cut -c1-160)"
+  # (d) THE REVIEW'S PROBE: a session ends at the next flat dated line NEWER than it, which is then judged by its own date. A `### 2026-01-05` session followed by
+  # flat entries dated in November: `--before 2026-02-01` rotates the session and leaves both November lines in progress.md.
+  rm -rf "$R"; _mn_ap_repo "$R"
+  { echo "## Log"; echo "### 2026-01-05 old session"; echo "x"; echo ""; echo "2026-11-20 a newer flat entry"; echo "- 2026-11-24 newest flat entry"; } > "$R/progress.md"
+  rc=0; out="$( "$ap" --repo-root "$R" --milestone probe --before 2026-02-01 --apply 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) the probe's rotation exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep -F '2026-11-20 a newer flat entry' "$R/progress.md" >/dev/null || cf "(d) the flat entry of 2026-11-20 left progress.md with the old session"
+  grep -F '2026-11-24 newest flat entry' "$R/progress.md" >/dev/null || cf "(d) the flat entry of 2026-11-24 left progress.md with the old session"
+  grep -F 'old session' "$R/progress/history/probe.md" >/dev/null || cf "(d) the old session was not rotated"
+  grep -F 'newer flat entry' "$R/progress/history/probe.md" >/dev/null && cf "(d) a November flat entry reached the chunk"
+  grep -E '^\| \[`probe.md`\]\(probe.md\) \| [^|]+\| 1 \|' "$R/progress/history/INDEX.md" >/dev/null || cf "(d) the index does not count one rotated entry: $(grep -F 'probe.md' "$R/progress/history/INDEX.md" | cut -c1-160)"
+  # (e) the recovery row for an unindexed chunk counts a session with its own-day sub-lines once, by the same rule
+  rm -rf "$R"; _mn_ap_repo "$R"
+  printf '## Log\n### 2026-08-22 c\nz\n' > "$R/progress.md"
+  printf -- '---\narchived_at: 2026-08-20T23:30:00Z\ncutoff: 2026-08-19\nsource: progress.md\nrotated_on: 2026-08-21\n---\n\n### 2026-08-19 old\n- 2026-08-19 a sub-line of the session\n2026-08-19 another\n' > "$R/progress/history/stray.md"
+  rc=0; out="$( "$ap" --repo-root "$R" --milestone later --keep-last 1 --apply 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -E '\| 1 \| 2026-08-21 \|' >/dev/null || cf "(e) the recovery row does not count the session once: $(printf '%s' "$out" | grep -F 'stray.md' | tr '\n' '|' | cut -c1-240)"
   rm -rf "$R"; _mn_ap_repo "$R"
   { echo "## Log"; echo "### 2026-08-20 a"; echo "x"; echo "### 2026-08-21 b"; echo "y"; echo "### 2026-08-22 c"; echo "z"; } > "$R/progress.md"
   rc=0; out="$( "$ap" --repo-root "$R" --milestone flat --keep-last 1 --apply 2>&1 )" || rc=$?
@@ -266,6 +284,43 @@ case_the_movers_header_and_neighbours_say_what_they_do() {
     grep -F "reference implementation's defaults" "$bm" >/dev/null || cf "(e) board-mover.md does not call its folder names the reference implementation's defaults"
     grep -F 'holds a newline' "$bm" >/dev/null || cf "(e) board-mover.md does not list a note holding a newline among its refusals"
   fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A NOTE WITH A NEWLINE IS REFUSED WHERE IT IS GIVEN, BEFORE ANYTHING LANDS AND IN EVERY TOOL THAT WRITES IT.
+# finish-pr.sh passed a multi-line --note to the mover only after the squash, the push and the branch delete; the mover's refusal then fired at the last step, with the
+# code on the trunk and the card still in dev_complete/. subtask.sh move wrote the same forged second entry the mover now refuses. And `--set-pr` went through
+# `awk -v`, which turns `\n` in its value into a real newline. Each is refused or carried as one line at the door.
+#   (a) finish-pr.sh --note with a newline: refused (note-holds-newline, rc 1, a Next:) with the trunk unmoved and the card where it was;  (b) CONTROL: --dry-run with a one-line note plans;
+#   (c) subtask.sh move --note with a newline: refused by the same rule id before any state is read;  (d) a --set-pr value holding backslash-n lands on the card as ONE line, literally.
+# =============================================================================
+case_a_note_with_a_newline_is_refused_at_the_door_of_the_lander_and_the_slice_mover() {
+  cf_reset
+  local L="finish-pr.sh and subtask.sh move refuse a --note holding a newline at argument parsing, before anything lands, with the mover's rule id and a Next:; a --set-pr value with a backslash-n stays one line on the card"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" st="$SB_WORK/scripts/subtask.sh" mv="$SB_WORK/scripts/move-issue.sh" out rc trunk_before
+  if [ ! -f "$fp" ] || [ ! -f "$st" ] || [ ! -f "$mv" ]; then skp "$L" "finish-pr.sh, subtask.sh or move-issue.sh absent"; teardown; return; fi
+  seed_issue dev_complete "$SB_PREFIX-956" lander chore "A card the lander lands" "feature/$SB_PREFIX-956-lander"
+  seed_issue todo "$SB_PREFIX-957" prurl chore "A card whose pr is set"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-956" lander LANDER.txt
+  trunk_before="$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK" 2>/dev/null)"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-956" --note $'Review passed.\n- [QA] 2099-01-01 forged' 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) finish-pr.sh with a two-line --note exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -i 'newline' >/dev/null || cf "(a) the refusal does not name the newline: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "(a) the refusal gives no Next:"
+  [ "$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK" 2>/dev/null)" = "$trunk_before" ] || cf "(a) the trunk moved: the lander landed before it refused"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-956" --dry-run --note "Review passed." 2>&1 )" || rc=$?
+  { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -F 'Plan:' >/dev/null; } || cf "(b control) a one-line note did not reach the plan (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK "$st" move "$SB_PREFIX-957-s1" in_progress --role Orchestrator --note $'one\n- 2099-01-01 [QA] forged' 2>&1 )" || rc=$?
+  { [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -i 'newline' >/dev/null; } || cf "(c) subtask.sh move with a two-line note was not refused for its newline (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$SB_PREFIX-957" in_progress --role Dev --set-pr 'x\ny' --note "Picked up." 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) a move with --set-pr 'x\\ny' exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  out="$(git -C "$SB_WORK" show "origin/$SB_TRUNK:progress/in_progress/$SB_PREFIX-957-prurl.md" 2>/dev/null)"
+  printf '%s\n' "$out" | grep -Fx 'pr: x\ny' >/dev/null || cf "(d) the card's pr: line is not the literal 'x\\ny': $(printf '%s' "$out" | grep -n -A1 '^pr:' | tr '\n' '|' | cut -c1-200)"
   finish "$L"
   teardown
 }

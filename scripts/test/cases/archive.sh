@@ -521,8 +521,8 @@ EOF
   # the line.
   local reported routed
   reported="$(printf '%s\n' "$out" | sed -n 's/^Found \([0-9][0-9]*\) entries.*/\1/p')"
-  # The same nesting the script routes by: a bare or bulleted dated line is a boundary only outside a `## DATE` entry and a `### DATE` session.
-  routed="$(awk '/^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; dh = 1; next } /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; h3 = !dh; next } /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh && !h3 { n++ } END { print n + 0 }' "$chunk")"
+  # The same nesting the script routes by: a bare or bulleted dated line is a boundary outside a `## DATE` entry, and under a `### DATE` session only when it is later than the session.
+  routed="$(awk 'function dateof(l) { match(l, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/); return substr(l, RSTART, 10) } /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; dh = 1; next } /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; if (!dh) { h3 = 1; h3d = dateof($0) } next } /^### / { h3 = 0; next } /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh { if (h3 && dateof($0) <= h3d) next; n++; h3 = 0 } END { print n + 0 }' "$chunk")"
   [ "$reported" = "$routed" ] \
     || cf "count != routed: it reported '$reported' but the awk routed '$routed' boundaries"
   grep -qxF '### 2026-07-19' "$chunk" || cf "the date-at-EOL header is missing from the history chunk"

@@ -740,7 +740,7 @@ if [ -n "$SET_PR" ]; then
       echo "pr:    already '${SET_PR}' — left unchanged (idempotent)."
     else
       PR_TMP="$(mktemp)"
-      LC_ALL=C awk -v repl="$DESIRED_LINE" 'BEGIN{done=0} done==0 && /^pr:/{print repl; done=1; next} {print}' "$DEST" > "$PR_TMP"  # card-read-exempt: writes the pr: line; the read above goes through kit_card_field
+      KIT_PR_LINE="$DESIRED_LINE" LC_ALL=C awk 'BEGIN{done=0} done==0 && /^pr:/{print ENVIRON["KIT_PR_LINE"]; done=1; next} {print}' "$DEST" > "$PR_TMP"  # card-read-exempt: writes the pr: line; the read above goes through kit_card_field
       mv "$PR_TMP" "$DEST"
       echo "pr:    set to '${SET_PR}' (was: '${CUR_PR}')"
     fi

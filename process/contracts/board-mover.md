@@ -120,7 +120,7 @@ to change and making every change self-recording.
   This refusal is **scoped to a move** and must never reach a note-only append: applying it there is
   precisely what makes a mandated declaration unperformable by its named tool.
 - A **note that holds a newline**, on a move or a note-only append ⇒ refuse (`note-holds-newline`): a note is
-  one Activity entry, and a second line of it would be a second entry under another role and date.
+  one Activity entry, and a second line of it would be a second entry under another role and date. The landing script and the slice mover refuse it at argument parsing, before anything lands.
 - A **note-only append with no note** ⇒ refuse. A move has a defensible default note, because the
   move itself is the fact being recorded; here the note is the entire content.
 - A **note-only append whose note would read as a status declaration** — it carries a transition
