@@ -12,7 +12,7 @@
 # An on-demand row of a path the text names to read quotes that text saying "read the section a step cites"; any other wording is a read.
 
 # scripts/test/cases/reading.sh derives the set from the text, checks the rows against it and sums each leg.
-dev-dispatched	Dev	.claude/agents/dev-worker.md		read			133030	133369	
+dev-dispatched	Dev	.claude/agents/dev-worker.md		read			133310	133369	the HUMAN_NEEDED verdict and its gate text in the role doc and the QA prompt
 dev-dispatched	Dev	.claude/workflows/wave-runner.js	@devPrompt	read					
 dev-dispatched	Dev	PROJECT.md		read		`PROJECT.md` → `AGENTS.md` → `.claude/roles/dev.md` → the issue file			
 dev-dispatched	Dev	.claude/roles/dev.md		read		`PROJECT.md` → `AGENTS.md` → `.claude/roles/dev.md` → the issue file			
@@ -36,7 +36,7 @@ dev-dispatched	Dev	.claude/skills/finishing-a-development-branch/SKILL.md		on-de
 dev-dispatched	Dev	.claude/skills/requesting-code-review/SKILL.md		on-demand	a subagent loop, or a review before the handoff				
 dev-dispatched	Dev	.claude/skills/receiving-code-review/SKILL.md		on-demand	QA or a reviewer responds				
 dev-dispatched	Dev	.claude/skills/dispatching-parallel-agents/SKILL.md		on-demand	two or more independent investigations				
-qa-dispatched	QA	.claude/agents/qa-worker.md		read			106839	107178	
+qa-dispatched	QA	.claude/agents/qa-worker.md		read			108727	107178	the HUMAN_NEEDED verdict and its gate text in the role doc and the QA prompt
 qa-dispatched	QA	.claude/workflows/wave-runner.js	@qaPrompt	read					
 qa-dispatched	QA	PROJECT.md		read		`PROJECT.md` → `AGENTS.md` → `.claude/roles/qa.md` → the issue file			
 qa-dispatched	QA	.claude/roles/qa.md		read		`PROJECT.md` → `AGENTS.md` → `.claude/roles/qa.md` → the issue file			

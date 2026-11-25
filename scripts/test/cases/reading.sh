@@ -406,7 +406,7 @@ _rd_fixture() {
     # F9: the whole-file read row of a mandated file is swapped for a row of one section
     F9) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == "PROJECT.md" && $4 == "" { $4 = "## Stack & run commands" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F10: a bar raised above its base with no why
-    F10) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $8 + 1000 } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
+    F10) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $8 != "" { $8 = $8 + 1000; $10 = "" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F13: a cited path gets a mandate on the line that names it
     F13) f="$dst/$_RD_ADAPTER"
          sed 's|^\*\*Optional modules ship off\.\*\* |&Read `process/MODULES.md` first. |' "$f" > "$f.n" && mv "$f.n" "$f" ;;
