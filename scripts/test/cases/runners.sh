@@ -1890,6 +1890,37 @@ case_runner_dev_brief_states_one_tdd_rule() {
   finish "both runners' Dev brief states '$rule' once, keyed on TEST_GLOBS, for a code issue and a docs one, with no second TDD rule, each check ablation-proven ($n runner(s), nothing dispatched)"
 }
 
+# CASE — the wave runner's Dev brief gives each leg one procedure for its branch.
+#
+# The main-checkout leg creates its branch where it works; a worktree leg gets its branch from the worktree it
+# adds. A brief that tells a worktree leg to create its branch too leaves two procedures, one of which is in the
+# main checkout the leg must never touch.
+case_wave_brief_has_one_branch_procedure_per_leg() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows/wave-runner.js" dir stub abl out
+  [ -f "$wf" ] || _fixture_die "case_wave_brief_has_one_branch_procedure_per_leg: no wave-runner.js in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "the wave runner's Dev brief gives each leg one branch procedure" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _bp_findings() {   # <runner file> -> one finding per line
+    local o
+    o="$(_rb_brief "$stub" "$1" '')"
+    printf '%s\n' "$o" | grep -F 'create branch b' >/dev/null || echo "the main-checkout leg's brief no longer says to create its branch"
+    printf '%s\n' "$o" | grep -F 'git worktree add' >/dev/null && echo "the main-checkout leg's brief carries a worktree procedure"
+    o="$(_rb_brief "$stub" "$1" ',"worktreeMode":"self"')"
+    printf '%s\n' "$o" | grep -F 'git worktree add' >/dev/null || echo "the worktree leg's brief no longer says how to add its worktree"
+    printf '%s\n' "$o" | grep -F 'create branch' >/dev/null && echo "the worktree leg's brief also tells it to create its branch, a second procedure"
+  }
+  out="$(_bp_findings "$wf")"
+  [ -z "$out" ] || cf "$(printf '%s' "$out" | tr '\n' ' ')"
+  abl="$dir/wave-runner.js"
+  sed 's/^    : issue\.worktreeMode$/    : false/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation) the worktree branch of the CODE PATH line is not where this case expects — re-anchor it"
+  else [ -n "$(_bp_findings "$abl")" ] || cf "(ablation) the CODE PATH line told the worktree leg to create its branch and the check passed — it cannot bite"; fi
+  rm -rf "$dir"
+  unset -f _bp_findings
+  finish "wave-runner: the main-checkout leg creates its branch, the worktree leg gets it from its worktree and is not told to create it, and the check is ablation-proven (nothing dispatched)"
+}
+
 # CASE — settings.json.example never glosses a placeholder it does not contain.
 #
 # Bidirectional: every glossed <token> appears in the file (a gloss must not outlive its
