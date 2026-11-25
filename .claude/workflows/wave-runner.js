@@ -350,7 +350,7 @@ function devPrompt(issue, fixNotes) {
   const workMode = issue.docsPath
     ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need a code path, STOP and return blocked: mis-scoped.`
     : issue.worktreeMode
-      ? `CODE PATH: branch ${issue.branch} is made by WORKTREE MODE below.`
+      ? `CODE PATH: branch ${issue.branch} is made by WORKTREE MODE above.`
       : `CODE PATH: create branch ${issue.branch} from a fresh ${CFG.remote}/${CFG.trunk} and work there.`
   const resume = fixNotes
     ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ' on the SAME branch (do not recreate it)'}:\n${fixNotes}`
