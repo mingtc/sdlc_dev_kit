@@ -77,7 +77,7 @@ pm	PM	process/contracts/role-gate.md		on-demand	a commit is refused for the miss
 pm	PM	progress.md		on-demand	the seat writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			
 pm	PM	.claude/skills/write-spec/SKILL.md		on-demand	a PRD is written				
 pm	PM	.claude/skills/product-brainstorming/SKILL.md		on-demand	the product question is open				
-day-one	-	AGENTS.md		read			72606	72936	
+day-one	-	AGENTS.md		read			72572	72936	
 day-one	-	.claude/skills/start/SKILL.md		read					
 day-one	-	.claude/skills/*/SKILL.md	@descriptions	read					
 day-one	-	process/SEED.md		read		**Read [`process/SEED.md`](process/SEED.md).**			

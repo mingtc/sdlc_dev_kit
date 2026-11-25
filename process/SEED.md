@@ -287,8 +287,8 @@ you want to know how a stranger meets what you shipped.
 - **the orchestrator's `Model & effort contract` ladder rows are filled.** `./scripts/set-models.sh` fills
   them (what it writes: `process/contracts/model-provisioning-seam.md`);
   `check-board`'s `[s]` counts the rows still `<fill in>` (it reports, it does not gate). A row for a
-  class this project does not use says `DECLARED NONE` anywhere in it and is not counted. A class whose
-  worker file was removed under `DELETE-IF-UNUSED` is not counted;
+  class this project does not use says `DECLARED NONE` anywhere in it and is not counted, as is a class whose
+  worker file was removed;
 - **one** issue has gone `todo → in_progress → dev_complete → qa_complete` with its evidence in its
   `## QA Verdict` table — a row per acceptance criterion, which the `qa_complete` move refuses to
   proceed without — and its handoff in its own Activity log.
