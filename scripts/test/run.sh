@@ -658,6 +658,7 @@ CORE_CASES=(
   case_the_example_modules_release_notes_hold_no_action_required_entry_to_copy_as_one
   case_an_ac_bullet_reader_does_not_fail_when_the_body_runs_on_after_the_bullet
   case_isolation
+  case_probe_victim_selection_survives_pipefail
 )
 
 # The cases in scripts/test/CASE-LIST join the list here, then an add-on's.
