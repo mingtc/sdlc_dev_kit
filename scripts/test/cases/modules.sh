@@ -1538,6 +1538,7 @@ case_disable_and_status_refuse_a_module_nothing_holds_and_reach_a_recorded_one()
   { [ "$_md_rc" -eq 0 ] && printf '%s\n' "$_md_out" | grep -F 'not enabled; nothing to do' >/dev/null; } || cf "(control) disable of a shipped module never enabled did not say there is nothing to do (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
   _md_mod enable example
   [ "$_md_rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the example module did not enable: $_md_out"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] the example module enabled" >/dev/null 2>&1
   rm -rf "$SB_WORK/modules/example"
   _md_mod status example
   { [ "$_md_rc" -eq 0 ] && printf '%s\n' "$_md_out" | grep -F 'enabled' >/dev/null; } || cf "(recorded) status of an enabled module whose directory was deleted did not report it (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
