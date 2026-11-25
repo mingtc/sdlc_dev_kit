@@ -3930,7 +3930,7 @@ case_the_design_pass_directory_is_design_passes_and_indexed() {
 # its pack's members, and are not read. The control plants a file that names a packed module and finds it.
 # =============================================================================
 _c1_scan() {  # <root> <module name>… — "<file>" for each file the manifest lists, outside the allowed few, that names a module
-  local root="$1" n f rel list=() allow=" process/MODULES.md process/KIT-MANIFEST process/KIT-RELEASE-NOTES.md process/KIT-RELEASE-HISTORY.md "
+  local root="$1" n en f rel list=() allow=" process/MODULES.md process/KIT-MANIFEST process/KIT-RELEASE-NOTES.md process/KIT-RELEASE-HISTORY.md "
   shift
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
@@ -3941,7 +3941,9 @@ _c1_scan() {  # <root> <module name>… — "<file>" for each file the manifest 
 $(grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}')
 C1_ROWS_EOF
   for n in "$@"; do
-    ( cd "$root" && grep -l -I -F -e "modules/$n" "${list[@]}" 2>/dev/null | while IFS= read -r f; do case "$f" in modules/"$n"/*) ;; *) printf '%s\n' "$f" ;; esac; done ) || true
+    # The module's own path, not a longer name that starts with it or a directory that ends in `modules`.
+    en="$(printf '%s' "$n" | sed 's/[][\.*^$/]/\\&/g')"
+    ( cd "$root" && grep -l -I -E -e "(^|[^A-Za-z0-9_-])modules/$en([^A-Za-z0-9_-]|\$)" "${list[@]}" 2>/dev/null | while IFS= read -r f; do case "$f" in modules/"$n"/*) ;; *) printf '%s\n' "$f" ;; esac; done ) || true
     grep -F -e "]($n/" "$root/modules/README.md" >/dev/null 2>&1 && printf 'modules/README.md\n'
   done
   return 0
@@ -3954,11 +3956,12 @@ case_core_names_no_packed_module() {
   t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
   # THE CONTROL: a tree whose manifest lists a file that names the packed module, one that does not, and an index that links to it.
   mkdir -p "$t/c/process" "$t/c/docs" "$t/c/modules"
-  printf 'aa  docs/names.md  KIT  -\naa  docs/clean.md  KIT  -\naa  modules/README.md  KIT  -\naa  process/MODULES.md  KIT  -\n' > "$t/c/process/KIT-MANIFEST"
+  printf 'aa  docs/names.md  KIT  -\naa  docs/clean.md  KIT  -\naa  docs/near.md  KIT  -\naa  modules/README.md  KIT  -\naa  process/MODULES.md  KIT  -\n' > "$t/c/process/KIT-MANIFEST"
   printf 'see modules/pk/README.md\n' > "$t/c/docs/names.md"; printf 'nothing\n' > "$t/c/docs/clean.md"
+  printf 'see modules/pk-other/x and submodules/pk/y and modules/pkx\n' > "$t/c/docs/near.md"
   printf '| [`pk`](pk/README.md) | x |\n' > "$t/c/modules/README.md"; printf 'modules/pk is described here\n' > "$t/c/process/MODULES.md"
   got="$(_c1_scan "$t/c" pk | sort | tr '\n' ' ')"
-  [ "$got" = "docs/names.md modules/README.md " ] || cf "(instrument) the scan read its planted control as [$got], want [docs/names.md modules/README.md ]; the verdict below is untrustworthy"
+  [ "$got" = "docs/names.md modules/README.md " ] || cf "(instrument) the scan read its planted control as [$got], want [docs/names.md modules/README.md ] (a file naming only modules/pk-other, submodules/pk or modules/pkx is not one); the verdict below is untrustworthy"
   rm -rf "$t"
   for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
     [ -f "$pack" ] || continue

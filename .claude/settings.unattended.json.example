@@ -2,20 +2,81 @@
   "_KIT_CLASS": "KIT — the opt-in unattended launch profile, as a shape. JSON has no comment syntax, so its classification marker is this KEY, the same carve-out settings.json.example states — process/EXTRACTION.md § The one file classification convention.",
   "_README": "Kit template — an ADDITIONAL settings file for a session nobody is watching (an overnight run, a scheduled one), passed at launch rather than copied to .claude/settings.json. It does not replace settings.json.example: the two are launched TOGETHER (the harness reads every settings source given to it). Naming which profile a launch uses is the adapter's job — process/templates/AGENTS-adapter.template.md § What is ON and what is OFF here.",
 
-  "_WHAT_THIS_FILE_MAY_CONTAIN": "ONLY SETTINGS KEYS WHOSE EFFECT THE KIT CAN DEMONSTRATE — the same rule settings.json.example states. This file exists because TWO things clear that bar for an unattended launch: denying the harness's own interactive-question tool, verified to be enforced (not merely a hint) even under a permissive mode, by removing the tool from the model's context before any permission check runs; and a Stop hook that catches a turn ending on an unaddressed question.",
+  "_LAUNCH_LINE": "claude -p \"/start\" --settings .claude/settings.unattended.json.example --permission-mode dontAsk --max-turns <turns> --max-budget-usd <dollars>   (the project's own .claude/settings.json is read by itself: its hooks load, its allow rules do not, which is why this file is passed). `dontAsk` denies every tool call that no allow rule below covers, instead of waiting for an answer nobody gives; `--max-turns` and `--max-budget-usd` are the run's only mechanical bound (the harness documents no wall-clock flag: a scheduler's own timeout is the operator's, and the kit ships none). A launch with neither cap is unbounded. Do not add `--bare`: it skips the hooks this file wires. The flags are the harness's documented ones as read on 2026-11-25; re-read them when the harness changes.",
+
+  "_WHAT_THIS_FILE_MAY_CONTAIN": "TWO KINDS OF KEY. (1) Keys whose effect the kit demonstrates: denying the harness's own interactive-question tool, verified to be enforced (not merely a hint) even under a permissive mode, by removing the tool from the model's context before any permission check runs; and a Stop hook that catches a turn ending on an unaddressed question. (2) The allow and deny lists, whose effect is the harness's own, as its documentation states it — not demonstrated here, because the self-test has no harness to run. What the kit holds for them is only that every `./scripts/` rule names a script the kit ships and that every script the role docs and skills tell an agent to run is either allowed below or named in _NOT_ALLOWED_UNATTENDED (the cases in scripts/test/cases/ask.sh).",
 
   "_WHY_A_SEPARATE_FILE_AND_NOT_A_KEY_IN_THE_BASE_ONE": "Denying the interactive-question tool, and blocking a turn that ends on an unaddressed one, are both right for an unattended launch and wrong for an attended one — a human session that cannot ask, or whose every question-ending turn gets bounced back, is worse off, not safer. settings.json.example is COPY, meant for every project alike; this file is the launch-time choices the kit ships pre-made, activated only when the operator passes it.",
 
-  "_HOW_A_HEADLESS_SESSION_GETS_ITS_ALLOW_RULES": "A headless `claude -p` session does not apply the `permissions.allow` rules in a project's `.claude/settings.json` (its hooks do load, and a rule in the same file is not applied whether the file is tracked or not); it does apply rules from `.claude/settings.local.json`, from a `--settings <file>` and from `--allowedTools`. Give an unattended launch its allow rules through one of those three; the session must be able to Write the hat file (process/contracts/role-gate.md) or the role gate refuses every mutation.",
+  "_HOW_A_HEADLESS_SESSION_GETS_ITS_ALLOW_RULES": "A headless `claude -p` session does not apply the `permissions.allow` rules in a project's `.claude/settings.json` (its hooks do load, and a rule in the same file is not applied whether the file is tracked or not); it does apply rules from `.claude/settings.local.json`, from a `--settings <file>` and from `--allowedTools`. This file is passed with `--settings`, so the list below is applied. The session must be able to edit the hat file (process/contracts/role-gate.md) or the role gate refuses every mutation: the bare `Edit` rule covers it, because an `Edit` rule applies to every tool that writes a file.",
 
-  "_WHAT_THIS_DOES_NOT_DO": "It does not make a session ask nothing — it removes ONE route back to a blocked wait and catches ONE shape of stall. The session still needs `scripts/ask.sh` and a declared `principal:` (PROJECT.md § Who answers when nobody is watching) to have anywhere to put a question instead. The Stop hook judges only how the last turn's text ENDS (its final paragraph, with code removed, holds a sentence ending in a literal \"?\") — a statement-shaped stall or a request with no \"?\", and a question in an earlier paragraph, are not caught.",
+  "_THE_ALLOW_LIST_AND_WHERE_IT_CAME_FROM": "MEASURED, not guessed: a session's own tool calls are the only ones a rule has to cover (a script the session runs runs its children without asking), so the list is what the role docs and skills tell an agent to type: every `./scripts/<name>.sh` they name, and the git commands they name. Re-derive it with: grep -rhoE '\\./scripts/[a-z0-9-]+\\.sh' .claude/roles .claude/skills | sort -u. Reading is never prompted, so no rule lists it. `Edit` is bare because the kit cannot know which code a project's Dev edits; the deny rules fence what must not be edited. A compound command (&&, ||, ;, |) runs only when every part is allowed, and an allow rule does not match past a leading `NAME=value` assignment, so `MSG_OK=1 git commit` is refused here by the allow list itself; the `MSG_OK=*` deny below is a second line, not the first.",
+
+  "_NOT_ALLOWED_UNATTENDED": "module.sh — it changes which modules the project runs, which is the operator's act. Also not allowed, though named in the docs: `git push --force-with-lease`, the step of Dev's stacked-branch rebase (roles/dev.md), and `git reset --hard` (safety-net-check's revert, a human's call). Under dontAsk each of the three is a denied call, and the session carries on: roles/dev.md § Getting blocked has an unattended Dev file the question through scripts/ask.sh and continue under the working default it records (that section names a decision that blocks a card, not a denied call; it is the same route). TO ALLOW A STEP BACK, work in your own copy (cp .claude/settings.unattended.json.example .claude/settings.unattended.json, and pass the copy to --settings): add `Bash(./scripts/module.sh:*)`, `Bash(git reset --hard:*)` or `Bash(git push --force-with-lease:*)` to permissions.allow. For the push, also delete the `git push` force rules from permissions.deny, which win over an allow and would still block it; that frees a plain force push too.",
+
+  "_WHAT_A_SKIP_PERMISSIONS_LAUNCH_GIVES_UP": "`--dangerously-skip-permissions` (the same as `--permission-mode bypassPermissions`) makes every allow rule above moot: the session may run any command, and only the deny rules still bind. The lists above are for the launch line, not for that.",
+
+  "_WHAT_THIS_DOES_NOT_DO": "It does not make a session ask nothing — it removes ONE route back to a blocked wait and catches ONE shape of stall. The session still needs `scripts/ask.sh` and a declared `principal:` (PROJECT.md § Who answers when nobody is watching) to have anywhere to put a question instead. The Stop hook judges only how the last turn's text ENDS (its final paragraph, with code removed, holds a sentence ending in a literal \"?\") — a statement-shaped stall or a request with no \"?\", and a question in an earlier paragraph, are not caught. The caps stop a runaway session; they do not say whether a session that is still running is making progress — that is the liveness watchdog's question (process/contracts/liveness-watchdog.md).",
 
   "env": {
     "KIT_UNATTENDED": "1"
   },
 
   "permissions": {
-    "deny": ["AskUserQuestion"]
+    "allow": [
+      "Edit",
+      "Bash(./scripts/move-issue.sh:*)",
+      "Bash(./scripts/finish-pr.sh:*)",
+      "Bash(./scripts/check-board.sh:*)",
+      "Bash(./scripts/register-commit.sh:*)",
+      "Bash(./scripts/verify.sh:*)",
+      "Bash(./scripts/new-issue.sh:*)",
+      "Bash(./scripts/new-bug.sh:*)",
+      "Bash(./scripts/new-refactor.sh:*)",
+      "Bash(./scripts/new-prd.sh:*)",
+      "Bash(./scripts/next-id.sh:*)",
+      "Bash(./scripts/ask.sh:*)",
+      "Bash(./scripts/notify.sh:*)",
+      "Bash(./scripts/subtask.sh:*)",
+      "Bash(./scripts/read-verdict.sh:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git mv:*)",
+      "Bash(git switch:*)",
+      "Bash(git checkout:*)",
+      "Bash(git fetch:*)",
+      "Bash(git pull --ff-only:*)",
+      "Bash(git push:*)",
+      "Bash(git rebase:*)",
+      "Bash(git branch -d:*)",
+      "Bash(git tag:*)",
+      "Bash(git worktree:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git merge-base:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git ls-remote:*)",
+      "Bash(git check-ignore:*)",
+      "Bash(ls:*)"
+    ],
+    "deny": [
+      "AskUserQuestion",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push *--force*)",
+      "Bash(git push * -f*)",
+      "Bash(MSG_OK=*)",
+      "Edit(scripts/githooks/**)",
+      "Edit(.claude/settings.json)"
+    ]
   },
 
   "hooks": {

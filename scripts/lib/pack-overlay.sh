@@ -8,6 +8,7 @@
 #       a link into a scratch unpack of the module's pack. The caller sets KIT_MOD_SRC=<dest>, and
 #       removes <dest> (it belongs under KIT_MOD_TMP). Nothing under <kit-root> is written.
 #       --manifests unpacks only each packed module's module.manifest, which is all `list` reads.
+#       A pack whose own ref names another pack is refused, as `scripts/pack.sh` refuses it.
 #       A pack is read for its member list first and unpacked only when it holds
 #       modules/<its name>/module.manifest, so a pack of anything else costs one listing.
 #       A module that is both loose and packed is read loose: its name goes in KIT_MOD_SHADOWED
@@ -30,18 +31,18 @@ kit_mod_src_overlay() {
   for pk in "$root/$dir"/*."$ext"; do
     [ -f "$pk" ] || continue
     n="${pk##*/}"; n="${n%."$ext"}"
-    if ! members="$(sh "$kp" ls "$pk" 2>/dev/null </dev/null)"; then
+    if ! members="$(KITPACK_EXPECT_NAME="$n" sh "$kp" ls "$pk" 2>/dev/null </dev/null)"; then
       echo "module source: the pack $n cannot be read, so a module in it is not listed. Next: ./scripts/pack.sh verify $n says what is wrong." >&2
       continue
     fi
-    grep -q "^[0-7]* modules/$n/module.manifest\$" <<< "$members" || continue
+    W="modules/$n/module.manifest" awk '{ sub(/^[0-7]* /, "") } $0 == ENVIRON["W"] { f = 1 } END { exit !f }' <<< "$members" || continue
     if [ -e "$dest/modules/$n" ]; then KIT_MOD_SHADOWED="${KIT_MOD_SHADOWED:+$KIT_MOD_SHADOWED }$n"; continue; fi
     mkdir -p "$dest/.pk/$n" || { echo "Error: could not make $dest/.pk/$n." >&2; return 1; }
     if [ "$only" = --manifests ]; then
       mkdir -p "$dest/.pk/$n/modules/$n" \
-        && sh "$kp" cat "$pk" "modules/$n/module.manifest" > "$dest/.pk/$n/modules/$n/module.manifest" 2>/dev/null </dev/null
+        && KITPACK_EXPECT_NAME="$n" sh "$kp" cat "$pk" "modules/$n/module.manifest" > "$dest/.pk/$n/modules/$n/module.manifest" 2>/dev/null </dev/null
     else
-      sh "$kp" unpack "$pk" "$dest/.pk/$n" >/dev/null 2>&1 </dev/null
+      KITPACK_EXPECT_NAME="$n" sh "$kp" unpack "$pk" "$dest/.pk/$n" >/dev/null 2>&1 </dev/null
     fi || { echo "module source: the pack $n could not be read, so its module is not listed. Next: ./scripts/pack.sh verify $n says what is wrong." >&2; continue; }
     ln -s "$dest/.pk/$n/modules/$n" "$dest/modules/$n" || { echo "Error: could not link the module $n into $dest/modules." >&2; return 1; }
   done

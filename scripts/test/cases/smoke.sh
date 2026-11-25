@@ -10,6 +10,11 @@ ISSUE_TEMPLATE_REL='.claude/templates/ISSUE.template.md'
 ISSUE_TEMPLATE_ABSENT="$ISSUE_TEMPLATE_REL absent (copy-list incomplete)"
 KU_CHECKLIST_REL='process/UPGRADE-CHECKLIST.md'
 
+# Read arm [g]'s SECTION from a check-board report: from its header to the next arm's header or
+# the `──` verdict line. Never a fixed `grep -A<n>` window: a line added to the arm pushes an
+# assertion out of it, and a missing match then reads as a finding. Both stops are needed: the
+# header test alone runs into the verdict when [g] is the last arm, and `──` alone would not
+# stop at a following arm.
 _cb_g_section() {  # reads a check-board report on stdin
   awk '/^\[g\]/ { f = 1 }
        f && /^──/ { exit }

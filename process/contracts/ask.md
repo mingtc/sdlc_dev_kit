@@ -47,6 +47,8 @@ interactive prompt nothing will answer.
   first seat that reads it (§ 5).
   *Why:* committing on a session's behalf hides whose decision it was to land the record, and
   when.
+- **An answer carries no provenance.** The question file records that an `**Answer` block stands below its `**To answer:**` line and the name the answerer typed in it, never who wrote it: anyone with write access to the channel can add one, and nothing here can tell it from the principal's. The question's own text cannot forge one, because the script refuses a line that opens `**Answer` there (§ 3). A project that needs an answer to be the principal's reads it against the commit that added it.
+  *Why:* the file is plain text in a repository; a promise of provenance the format cannot keep reads as a guarantee.
 - **Every refusal leaves one countable record**, through `kit_refuse`
   ([`progress-record.md`](progress-record.md) § 1a), naming a stable rule id.
   *Why:* a refusal seen only on a terminal cannot be audited after the session ends.
@@ -58,6 +60,7 @@ interactive prompt nothing will answer.
 | `ask-no-role` | no `--role` given |
 | `ask-no-question` | no question given |
 | `ask-no-default` | no `--default "<working default>"` given |
+| `ask-answer-line-in-question` | the question or the `--default` holds a line that starts `**Answer`, the shape of the principal's answer block; `Next:` reword it so no line starts so (quote it with a leading `> `) |
 | `ask-role-not-declared` | `--role` is not a member of the project's declared role set |
 | `ask-no-project-md` | no `PROJECT.md` to read the principal and channel from |
 | `ask-no-principal` | `PROJECT.md`'s `principal:` is missing or still `<angle-bracket>` |
