@@ -1327,7 +1327,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   for n in 'Read(./.env)' 'Bash(git push --force' 'Bash(MSG_OK=*)' 'Edit(scripts/githooks/**)'; do
     grep -qF "\"$n" "$f" || cf "(d) the deny list does not hold $n"
   done
-  grep -E '^[[:space:]]*"_LAUNCH_LINE"' "$f" | grep -F -- '--permission-mode dontAsk' | grep -F -- '--max-turns <' | grep -qF -- '--max-budget-usd <' \
+  grep -E '^[[:space:]]*"_LAUNCH_LINE"' "$f" | grep -F -- '--permission-mode dontAsk' | grep -F -- '--max-turns <' | grep -F -- '--max-budget-usd <' >/dev/null \
     || cf "(e) the launch line lacks --permission-mode dontAsk, or a --max-turns or --max-budget-usd with its value (the prose after the line does not count)"
   grep -qF '_LAUNCH_LINE' "$t/.claude/skills/start/SKILL.md" || cf "(e) the start skill does not point at the launch line"
   ! grep -qF -- '--max-turns' "$t/.claude/skills/start/SKILL.md" || cf "(e) the start skill restates the launch line's flags: one home, and it is the settings example"
