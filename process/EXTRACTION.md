@@ -806,8 +806,7 @@ its fallback set in its output, and the `--role` arms do the same.
 **A human-partnered seat has no ladder row.** A role that is no dispatched worker (a person's own
 hat, worn in session) takes steps 1 to 4 and no more: no `.claude/agents/` file, no row in the
 orchestrator's ladder, no `set-models.sh` class. Arm `[s]` compares pins with ladder cells and counts
-model-table rows still `<fill in>` only in a role doc that has such a table, so a role doc without
-one is not reported.
+the ladder's rows still `<fill in>`, so a role with no row is not reported.
 
 **Derive the register of seams that carry the kit's role set rather than trusting this table to be current**
 — the table is the statement of intent, the recipe is the measurement, and a disagreement
@@ -1064,7 +1063,7 @@ census.
 adopter wants cannot live only in the one file that never travels**. **What remains yours:** subject
 *style* only. **Check:** your adapter's house rules should *point* at that sheet, not restate it.
 
-### 4.2 Role docs are kit workflow that accretes project law — the class question is settled, the residual is not
+### 4.2 Role docs are kit workflow that accretes project law — settled
 An implementer/reviewer role doc naturally accretes project-specific duties **inside** its
 Definition-of-Done and review checklists, and a seat contract is written around one project's gates
 and release policy. They are genuinely transferable **workflows** wearing project **law**.
@@ -1075,11 +1074,9 @@ in this seed is `KIT`. Derive it rather than trusting this line:
 real, and what resolved it was giving the project law somewhere else to live, not deciding the docs
 were purer than they looked.*
 **Also paid:** the adapter template ships a named **"Project duties — filled by the adapter"** block,
-so there is a home for them. **The residual, still open:** whether every role doc *points* at that
-block instead of inlining its own list. *A home existing is not the same as everything having moved
-into it — that gap is the debt this section is now about.*
-**Check:** `grep -c 'Project duties' .claude/roles/*.md`, and read any Definition-of-Done item that
-names a file your project does not have.
+so there is a home for them, and the dispatched role docs point at it instead of inlining a list.
+*A home existing is not the same as everything having moved into it — that gap was the debt.*
+**Check:** read any Definition-of-Done item that names a file your project does not have.
 **Cost if unpaid:** an adopter inherits checklist items citing files that were never delivered.
 
 ### 4.3 (PAID) — the gate runner's seam

@@ -35,7 +35,7 @@
 #       `requirements/` refuses a finding it introduces).
 #   (s) model pins vs the ladder — a leaf-worker pin that disagrees with its ladder cell, or, where
 #       that cell is unfilled, with what scripts/set-models.sh last wrote; and a line counting the
-#       role docs' hand-kept model-table rows still `<fill in>` (advisory).
+#       ladder rows still `<fill in>` (advisory).
 #   (t) answered, not reconciled — a question file in the project's question channel that carries an
 #       `**Answer` block below its own `**To answer:**` line and that no register line has named since
 #       the answer, with the card it parks; and one whose answer this checkout holds but the trunk does not (advisory).

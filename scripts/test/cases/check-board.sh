@@ -3145,24 +3145,22 @@ case_check_board_model_pins_arm() {
 }
 
 # =============================================================================
-# CASE — ARM (s) NAMES THE ROLE DOCS' MODEL TABLES THAT STILL HOLD `<fill in>`.
+# CASE — ARM (s) NAMES THE ORCHESTRATOR'S LADDER ROWS THAT STILL HOLD `<fill in>`.
 #
-# set-models.sh writes the ladder row and the pin; the per-role tables are kept by hand, so a tree
-# whose seam ran can still carry blank tables. The role docs are copied from the real tree and their
-# table rows then set to a known state by this case's own writers (the real docs may be filled,
-# on a lived tree). Order as in use: blank tables, the seam, the report; then the hand fill, the report.
-# Controls: the seam fills orchestrator.md's table and so removes only that file from the line;
-# a hand-filled tree prints no line; the line carries 'reports only' and never moves the verdict;
-# and without the arm's call the line is gone.
+# The ladder in orchestrator.md § Model & effort contract is the one table that holds a project's
+# (model, effort) rows, and set-models.sh fills it. The report counts the rows still `<fill in>` and
+# says which command fills them; a row answered `DECLARED NONE`, or the optional class whose pin file the
+# project removed, is not a blank left. A role doc's own table is not read. Order as in use: the blank
+# ladder, the report; the seam, the report; the ladder blanked again, the report.
+# Controls: a role doc holding a blank table of its own is not counted; the line carries 'reports only'
+# and never moves the verdict; without the arm's call the line is gone.
 # =============================================================================
 case_check_board_model_pins_arm_names_blank_role_doc_tables() {
   cf_reset
   make_sandbox
-  local ad orch out sec src d f line n want total=0 s v_blank
+  local ad orch out sec line n want s v_blank
   read -r ad orch <<<"$(_seed_provisioning_sandbox)"
-  if [ -z "$ad" ]; then skp "arm (s): blank role-doc model tables" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
-  src=""
-  for d in "$REAL_REPO_ROOT/_claude" "$REAL_REPO_ROOT/.claude"; do [ -d "$d/roles" ] && src="$d"; done
+  if [ -z "$ad" ]; then skp "arm (s): blank ladder rows" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   _rows_in_table() {  # the table data rows (a backticked cell) of the doc's Model & effort section
     awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) } s && /^\|/ && /`/ { c++ } END { print c + 0 }' "$1"
   }
@@ -3176,69 +3174,48 @@ case_check_board_model_pins_arm_names_blank_role_doc_tables() {
         print o; next }
       { print }' "$1" > "$1.new" && mv "$1.new" "$1"
   }
-  for f in dev qa pm refactorer; do
-    [ -f "$src/roles/$f.md" ] && cp "$src/roles/$f.md" "$SB_WORK/.claude/roles/$f.md"
-  done
-  for f in "$SB_WORK"/.claude/roles/*.md; do
-    _set_table_cells "$f" "<fill in>"
-    n="$(_rows_in_table "$f")"
-    [ "$n" -gt 0 ] || _fixture_die "$f has no model-table rows to blank"
-    total=$((total + n))
-  done
-  local sm="$SB_WORK/scripts/set-models.sh"
-  [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "arm (s): blank role-doc model tables"; teardown; return; }
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort e-one >/dev/null 2>&1 ) \
-    || _fixture_die "set-models.sh --all refused in the sandbox"
-  # The seam filled the ladder rows, so those rows no longer count; derive that population from the doc.
-  want="$(awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) } s && /^\|/ && /<fill in/ { c++ } END { print c + 0 }' "$orch")"
+  _set_table_cells "$orch" "<fill in>"
+  want="$(_rows_in_table "$orch")"
+  [ "$want" -gt 0 ] || _fixture_die "$orch has no ladder rows to blank"
   # A project that removed the Refactorer leaves its optional ladder row blank (the seam skips a class
-  # whose leaf worker is gone) and arm (s) never counts ladder rows, so that row is not a blank left.
-  if _member_removed .claude/agents/refactorer-worker.md && [ "$want" -gt 0 ]; then want=$((want - 1)); fi
+  # whose leaf worker is gone), and that row is not a blank left.
+  if _member_removed .claude/agents/refactorer-worker.md; then want=$((want - 1)); fi
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   v_blank="$(printf '%s\n' "$out" | grep '^── board-drift')"
-  line="$(printf '%s\n' "$sec" | grep 'role-doc model row')"
-  [ -n "$line" ] || cf "blank per-role tables after set-models.sh --all: no role-doc line in [s]: $sec"
-  for f in dev qa pm; do
-    [ -f "$SB_WORK/.claude/roles/$f.md" ] && { printf '%s\n' "$line" | grep -F "$f.md (" >/dev/null || cf "the line does not name $f.md: $line"; }
-  done
-  printf '%s\n' "$line" | grep -F "orchestrator.md" >/dev/null && [ "$want" -eq 0 ] \
-    && cf "the line names orchestrator.md though the seam filled its table: $line"
-  n="$(printf '%s\n' "$line" | sed -n 's/^ *⚠ \([0-9]*\) role-doc.*/\1/p')"
-  [ "$n" = "$((total - $(_rows_in_table "$orch") + want))" ] \
-    || cf "the count is '$n', not the blank rows left ($((total - $(_rows_in_table "$orch") + want))): $line"
+  line="$(printf '%s\n' "$sec" | grep 'ladder row')"
+  [ -n "$line" ] || cf "a blank ladder: no ladder-row line in [s]: $sec"
+  n="$(printf '%s\n' "$line" | sed -n 's/^ *⚠ \([0-9]*\) ladder.*/\1/p')"
+  [ "$n" = "$want" ] || cf "the count is '$n', not the blank ladder rows ($want): $line"
+  printf '%s\n' "$line" | grep -F 'set-models.sh' >/dev/null || cf "the line does not name the command that fills the rows: $line"
   printf '%s\n' "$line" | grep -i 'reports only' >/dev/null || cf "the line does not say it only reports: $line"
 
-  # The ladder rows set-models.sh writes are not counted even while blank: orchestrator.md blanked
-  # again, the line still names none of them and the count does not move.
-  _set_table_cells "$orch" "<fill in>"
+  # The seam fills the ladder: no line, and the verdict is the same as with the blanks.
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort e-one >/dev/null 2>&1 ) \
+    || _fixture_die "set-models.sh --all refused in the sandbox"
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
-  line="$(printf '%s\n' "$sec" | grep 'role-doc model row')"
-  printf '%s\n' "$line" | grep -F "orchestrator.md" >/dev/null \
-    && cf "the line counts orchestrator.md's ladder rows, which set-models.sh writes: $line"
-  [ "$(printf '%s\n' "$line" | sed -n 's/^ *⚠ \([0-9]*\) role-doc.*/\1/p')" = "$n" ] \
-    || cf "blanking the ladder rows moved the count from $n: $line"
-
-  # Hand-filled: no line, and the verdict is the same as with the blanks.
-  for f in "$SB_WORK"/.claude/roles/*.md; do _set_table_cells "$f" "m-two"; done
-  publish_sandbox
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
-  printf '%s\n' "$sec" | grep 'role-doc model row' >/dev/null && cf "(control) filled tables still print the line: $sec"
+  printf '%s\n' "$sec" | grep 'ladder row' >/dev/null && cf "(control) a filled ladder still prints the line: $sec"
   [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$v_blank" ] \
     || cf "the line moved the verdict: '$v_blank' with blanks, '$(printf '%s\n' "$out" | grep '^── board-drift')' filled"
 
-  # Ablation: blank again, strip the arm's call, the line is gone.
-  _set_table_cells "$SB_WORK/.claude/roles/dev.md" "<fill in>"
+  # A role doc's own table is no longer read: a blank one in dev.md leaves the filled ladder's report as it was.
+  printf '\n## Model & effort contract\n\n| Work class | Model | Effort |\n| --- | --- | --- |\n| **Dev (default)** | `<fill in>` | `<fill in>` |\n' >> "$SB_WORK/.claude/roles/dev.md"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep 'ladder row\|role-doc' >/dev/null && cf "(control) a blank table in a role doc is counted: $sec"
+
+  # Ablation: the ladder blanked again, strip the arm's call, the line is gone.
+  _set_table_cells "$orch" "<fill in>"
   s="$SB_WORK/scripts/check-board.sh"
   grep -q 'kit_model_blank_rows' "$s" || cf "(control) check-board.sh never calls kit_model_blank_rows — cannot ablate"
   sed -i.bak 's/^  kit_model_blank_rows "\$CB_TREE"$/  :/' "$s"; rm -f "$s.bak"
   bash -n "$s" || cf "(control) the ablated check-board.sh no longer parses"
   publish_sandbox
   out="$(cb_run)"
-  printf '%s\n' "$out" | grep 'role-doc model row' >/dev/null && cf "(control) the ablation left the line printing"
+  printf '%s\n' "$out" | grep 'ladder row' >/dev/null && cf "(control) the ablation left the line printing"
 
-  finish "arm (s) names the role docs whose own model table still holds <fill in> (count and files), skips the one the seam filled, prints nothing once they are filled, never moves the verdict, and goes silent without its call"
+  finish "arm (s) names the ladder rows of orchestrator.md still holding <fill in> (count and the command that fills them), prints nothing once the seam filled them, reads no role doc's own table, never moves the verdict, and goes silent without its call"
   teardown
 }
 
@@ -5566,17 +5543,12 @@ case_check_board_declared_none_answers_one_member_one_glob_one_row() {
   printf '%s\n' "$out" | _cb_g_section | grep 'scripts/config.sh TEST_GLOBS' | grep -F 'matching a file' | grep -F '⚠' >/dev/null \
     || cf "(live) the finding is gone once every entry is marked"
 
-  # ── Model-table rows: the marker anywhere in the row answers it; an unanswered row warns. ───
-  local ad orch src d rd role n_all n_marked
+  # ── Ladder rows: the marker anywhere in the row answers it; an unanswered row warns. ───
+  local ad orch n_all n_marked
   read -r ad orch <<<"$(_seed_provisioning_sandbox)"
-  src=""
-  for d in "$REAL_REPO_ROOT/_claude" "$REAL_REPO_ROOT/.claude"; do [ -d "$d/roles" ] && src="$d"; done
-  if [ -z "$ad" ] || [ -z "$src" ]; then
+  if [ -z "$ad" ]; then
     skp "check-board declared-none (model rows)" "no .claude/agents + roles in the real tree"
   else
-    for role in dev qa pm refactorer; do
-      [ -f "$src/roles/$role.md" ] && cp "$src/roles/$role.md" "$SB_WORK/.claude/roles/$role.md"
-    done
     _blank_rows() {  # <doc> — every row of the Model & effort section is left <fill in> in both cells
       awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) }
         s && /^\|/ && /`/ { n = split($0, p, "|"); o = p[1]
@@ -5596,31 +5568,28 @@ case_check_board_declared_none_answers_one_member_one_glob_one_row() {
     _unanswered() {  # <doc> — rows of the section still <fill in> and not marked
       awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) } s && /^\|/ && /<fill in/ && !/DECLARED NONE/ { c++ } END { print c + 0 }' "$1"
     }
-    _count() { printf '%s\n' "$1" | grep 'role-doc model row' | sed -n 's/^ *⚠ \([0-9]*\) role-doc.*/\1/p'; }
-    for rd in "$SB_WORK"/.claude/roles/*.md; do [ "${rd##*/}" = orchestrator.md ] || _blank_rows "$rd"; done
+    _count() { printf '%s\n' "$1" | grep 'ladder row' | sed -n 's/^ *⚠ \([0-9]*\) ladder.*/\1/p'; }
+    _blank_rows "$orch"
     publish_sandbox
     out="$(cb_run)"; n_all="$(_count "$out")"
-    [ -n "$n_all" ] && [ "$n_all" -gt 1 ] || _fixture_die "the blanked role docs print no usable role-doc count (got '${n_all:-none}')"
-    _mark_first_row "$SB_WORK/.claude/roles/dev.md"
-    grep -F 'DECLARED NONE' "$SB_WORK/.claude/roles/dev.md" >/dev/null || _fixture_die "the marker was not written to the sandbox's dev.md"
+    [ -n "$n_all" ] && [ "$n_all" -gt 1 ] || _fixture_die "the blanked ladder prints no usable ladder-row count (got '${n_all:-none}')"
+    _mark_first_row "$orch"
+    grep -F 'DECLARED NONE' "$orch" >/dev/null || _fixture_die "the marker was not written to the sandbox's orchestrator.md"
     publish_sandbox
     out="$(cb_run)"; n_marked="$(_count "$out")"
     [ "$n_marked" = "$((n_all - 1))" ] \
       || cf "(row) one row marked 'DECLARED NONE' in its model cell should leave $((n_all - 1)) blank row(s), the report counts '${n_marked:-none}'"
-    # Every row of every hand-kept table answered: the line is gone and the verdict has not moved.
-    for rd in "$SB_WORK"/.claude/roles/*.md; do
-      [ "${rd##*/}" = orchestrator.md ] && continue
-      while [ "$(_unanswered "$rd")" -gt 0 ]; do _mark_first_row "$rd"; done
-    done
+    # Every row answered: the line is gone and the verdict has not moved.
+    while [ "$(_unanswered "$orch")" -gt 0 ]; do _mark_first_row "$orch"; done
     publish_sandbox
     out="$(cb_run)"
-    printf '%s\n' "$out" | grep 'role-doc model row' >/dev/null \
-      && cf "(row) every hand-kept row answered with 'DECLARED NONE' and the report still counts blanks: $(printf '%s\n' "$out" | grep 'role-doc model row')"
+    printf '%s\n' "$out" | grep 'ladder row' >/dev/null \
+      && cf "(row) every ladder row answered with 'DECLARED NONE' and the report still counts blanks: $(printf '%s\n' "$out" | grep 'ladder row')"
     [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$v_plain" ] \
       || cf "(row) declared-none rows moved the verdict"
   fi
 
-  finish "check-board: 'DECLARED NONE' answers a TEST_GLOBS entry (trailing comment) and a model-table row (anywhere in it); an unanswered one at each place still warns; a glob marked DECLARED NONE that matches a file is a finding that holds graduation back; a DELETE-IF-UNUSED member marked DECLARED NONE is not decided and the finding says to delete it; the verdict is unmoved"
+  finish "check-board: 'DECLARED NONE' answers a TEST_GLOBS entry (trailing comment) and a ladder row (anywhere in it); an unanswered one at each place still warns; a glob marked DECLARED NONE that matches a file is a finding that holds graduation back; a DELETE-IF-UNUSED member marked DECLARED NONE is not decided and the finding says to delete it; the verdict is unmoved"
   teardown
 }
 

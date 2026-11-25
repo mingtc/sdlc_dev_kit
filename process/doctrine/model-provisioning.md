@@ -17,9 +17,10 @@ one project's calibration and is therefore a blank you fill.
    combination the project has decided is waste), the ceiling that needs sign-off to exceed, and
    the **leaf clause** — *a dispatched worker does not spawn subagents*, because fan-out is a
    coordinator decision and an unbounded tree is where a quota surprise comes from.
-4. **The ladder is written in the role docs, not only in a study.** Each worker role doc carries
-   its own row (its § "Model & effort contract"), so a worker reading its own doc is already
-   provisioned correctly; the study is the reasoning, the role doc is the contract.
+4. **The ladder is written in the project, not only in a study.** One table, the orchestrator's § "Model & effort
+   contract", carries every class's row, and a worker role doc points at it: a copy in each doc
+   is a second place to change and a hand merge for every project that filled one. The study is the
+   reasoning, the table is the contract.
 5. **Harness-managed knobs are not project knobs.** Anything the harness owns (output-token
    ceilings, thinking defaults it decides for you) is documented as *not a lever*, so nobody
    spends a session tuning something they do not control.
@@ -101,7 +102,7 @@ write what you find into your § B.2 with the date you checked.**
    `--class` writes one class's pin(s) and ladder row and leaves the untyped-leg fallback alone, on purpose.
    A parked role's pin is outside the ladder and the arm, and is edited by hand. Editing any other pin or the table by hand is how they drift. `check-board.sh` arm `[s]` reports a pin that
    disagrees with its ladder cell (or, where the cell is unfilled, with what `set-models.sh` last wrote). It also counts the
-   role docs' hand-kept model-table rows still unfilled — not the ladder rows `set-models.sh` writes — and ticks only over fields it compared.
+   ladder rows still unfilled, and ticks only over fields it compared.
 
 ---
 
@@ -139,7 +140,7 @@ write what you find into your § B.2 with the date you checked.**
 - **The seat is outside the ladder** — the human-partnered instance is not a provisionable worker,
   so it gets no row. Say so explicitly; otherwise someone provisions it.
 
-**Where to write it down:** each worker role doc's § "Model & effort contract", and a one-paragraph
+**Where to write it down:** the orchestrator's § "Model & effort contract" table, and a one-paragraph
 summary in the adapter's house rules. **The per-tier ladder itself lives in
 [`rigor-tiers.md`](rigor-tiers.md) and is pointed at, never restated** — a second copy of a ladder
 is the thing that goes stale while still reading as authoritative. The seat's own contract stays deliberately silent, per the rider above.

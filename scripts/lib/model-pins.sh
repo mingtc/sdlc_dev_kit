@@ -124,32 +124,31 @@ kit_model_drift() {
   echo "      $n_lad pin field(s) compared with the ladder, $n_rec with set-models.sh's record, $n_none not checkable (no filled ladder cell and no record line)$verdict"
 }
 
-# kit_model_blank_rows <root> — one line, only when some hand-kept row of a role doc's § Model &
-# effort contract table still holds a `<fill in…>` cell: how many rows, and in which files. The rows
-# set-models.sh writes — orchestrator.md's ladder rows, one per class label — are not counted: it
-# fills them, and the line would stay true of rows it just wrote. Nothing else shows the per-role
-# tables are blank. A row carrying `DECLARED NONE` anywhere in it is answered: the project has no use for
-# that class, and the row is not counted. Reads <root> only; prints nothing when none is blank or <root>
-# has no role docs.
+# kit_model_blank_rows <root> — one line, only when some row of orchestrator.md's § Model & effort
+# contract ladder still holds a `<fill in…>` cell: how many rows. The ladder is the one table that holds a
+# project's (model, effort) rows; set-models.sh fills it, and the line names that command. A row
+# carrying `DECLARED NONE` anywhere in it is answered: the project has no use for that class, and the
+# row is not counted. Nor is the row of an optional class whose pin file the project removed. Reads
+# <root> only; prints nothing when none is blank or <root> has no orchestrator.md.
 kit_model_blank_rows() {
-  local cdir f n total=0 names="" labels
+  local cdir orch n skip="" class label
   cdir="$(kit_model_claude_dir "$1")"
-  [ -n "$cdir" ] || return 0
-  labels="$(printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: '{ print $2 }' | tr '\n' '|')"
-  for f in "$cdir"/roles/*.md; do
-    [ -f "$f" ] || continue
-    n="$(awk -v ladder="$([ "$(basename "$f")" = orchestrator.md ] && echo 1)" -v labels="$labels" '
-      BEGIN { k = split(labels, L, "|") }
-      /^## /{ s = ($0 ~ /^## Model & effort contract/) }
-      s && /^\|/ && /<fill in/ && !/DECLARED NONE([^A-Za-z0-9_]|$)/ {
-        if (ladder) { for (i = 1; i <= k; i++) if (L[i] != "" && index($0, "| **" L[i]) == 1) next }
-        c++
-      }
-      END { print c + 0 }' "$f")"
-    [ "$n" -gt 0 ] || continue
-    total=$((total + n))
-    names="${names:+$names, }$(basename "$f") ($n)"
+  orch="$cdir/roles/orchestrator.md"
+  [ -n "$cdir" ] && [ -f "$orch" ] || return 0
+  for class in $KIT_MODEL_CLASSES; do
+    kit_model_class_optional "$class" || continue
+    [ -f "$cdir/agents/$(kit_model_class_pin "$class")" ] && continue
+    label="$(kit_model_class_label "$class")"
+    skip="${skip:+$skip|}$label"
   done
-  [ "$total" -gt 0 ] || return 0
-  echo "      ⚠ $total role-doc model row(s) still \`<fill in>\`: $names — set-models.sh does not write the role docs' own tables; fill them by hand, or write \`DECLARED NONE\` in a row this project has no use for (reports only)"
+  n="$(awk -v skip="$skip" '
+    BEGIN { k = split(skip, L, "|") }
+    /^## /{ s = ($0 ~ /^## Model & effort contract/) }
+    s && /^\|/ && /<fill in/ && !/DECLARED NONE([^A-Za-z0-9_]|$)/ {
+      for (i = 1; i <= k; i++) if (index($0, "| **" L[i]) == 1) next
+      c++
+    }
+    END { print c + 0 }' "$orch")"
+  [ "$n" -gt 0 ] || return 0
+  echo "      ⚠ $n ladder row(s) of orchestrator.md § Model & effort contract still \`<fill in>\`: run ./scripts/set-models.sh, or write \`DECLARED NONE\` in a row this project has no use for (reports only)"
 }

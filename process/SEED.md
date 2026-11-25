@@ -148,7 +148,7 @@ basename and not a sentence that merely says you kept it.
 is not one for a member, and `[g]` names such a line as not counting. The marker is the one answer for
 two other decided absences, written the same way: a `TEST_GLOBS` entry that matches nothing on purpose
 (a trailing `# DECLARED NONE — <why>` comment on its line in `scripts/config.sh`; `[g]` flags one that
-does match a file) and a model-table row for a class the project does not use (the words anywhere in
+does match a file) and a ladder row for a class the project does not use (the words anywhere in
 the row). `[g]` and `[s]` stop warning about what carries it and warn as before about what does not.
 
 **Why it is a closing step and not an opening one:** on day zero you have no contradictions yet,
@@ -284,11 +284,11 @@ you want to know how a stranger meets what you shipped.
   if sessions here will ever run in parallel, the standing-obligations line step 8 seeds**, because
   that one cannot be carried by a prompt;
 - **`PRD-001` exists** (step 6) and the first issue cites it;
-- **the role docs' `Model & effort contract` rows are filled.** `./scripts/set-models.sh` does not fill
+- **the orchestrator's `Model & effort contract` ladder rows are filled.** `./scripts/set-models.sh` fills
   them (what it writes: `process/contracts/model-provisioning-seam.md`);
   `check-board`'s `[s]` counts the rows still `<fill in>` (it reports, it does not gate). A row for a
-  class this project does not use says `DECLARED NONE` anywhere in it and is not counted. A role doc
-  removed under `DELETE-IF-UNUSED` takes its rows with it;
+  class this project does not use says `DECLARED NONE` anywhere in it and is not counted. A class whose
+  worker file was removed under `DELETE-IF-UNUSED` is not counted;
 - **one** issue has gone `todo → in_progress → dev_complete → qa_complete` with its evidence in its
   `## QA Verdict` table — a row per acceptance criterion, which the `qa_complete` move refuses to
   proceed without — and its handoff in its own Activity log.
