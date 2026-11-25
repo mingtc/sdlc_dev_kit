@@ -539,7 +539,7 @@ if [ -f "$KIT_MANIFEST_FILE" ] && git -C "$ROOT" rev-parse --verify --quiet HEAD
       pf "${_uk_n} shipped kit path(s) are on disk but NOT COMMITTED (e.g. ${_uk_eg}) — kit-init commits only the paths it writes, so the rest would never reach '$TRUNK'.${_uk_ign_note}
         Commit exactly the shipped paths still on disk (nothing else of yours), then push:
           cd \"\$(git rev-parse --show-toplevel)\" && { echo process/KIT-MANIFEST; awk -F'  ' '!/^#/ && NF>=2 {print \$2}' process/KIT-MANIFEST; } | while IFS= read -r p; do [ ! -e \"\$p\" ] || echo \"\$p\"; done | git --literal-pathspecs add -f --pathspec-from-file=-
-          MSG_OK=1 git commit -m '[PM] commit the kit files' && git push"
+          ${KIT_HAT_ENV}=PM git commit -m '[PM] commit the kit files' && git push"
     fi
   fi
 elif [ ! -f "$KIT_MANIFEST_FILE" ]; then
@@ -568,7 +568,7 @@ if git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
         if [ -d "$ROOT/$_p" ]; then _kc_neg="$_kc_neg'!/$_p/' "; else _kc_neg="$_kc_neg'!/$_p' "; fi
       done
       pf "path(s) kit-init commits are IGNORED: ${_kc_ign[*]} — its commit step would fail on them AFTER stamping, leaving a half-initialized repository with no resume path. 'git check-ignore -v --no-index <path>' names the rule. Un-ignore them in this repository (a line in .gitignore overrides .git/info/exclude and a global excludes file), commit that, then push:
-          cd \"\$(git rev-parse --show-toplevel)\" && printf '%s\\n' ${_kc_neg}>> .gitignore && git add .gitignore && MSG_OK=1 git commit -m '[PM] un-ignore the paths the kit commits' && git push"
+          cd \"\$(git rev-parse --show-toplevel)\" && printf '%s\\n' ${_kc_neg}>> .gitignore && git add .gitignore && ${KIT_HAT_ENV}=PM git commit -m '[PM] un-ignore the paths the kit commits' && git push"
     else
       pf "git cannot stage the paths kit-init commits (a dry run of its own 'git add' failed) — it would fail AFTER stamping. git said: $(printf '%s' "$_kc_out" | tr '\n' ' ' | cut -c1-300)"
     fi
@@ -652,7 +652,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_div:+"        git pull --rebase ${REMOTE} ${TRUNK}"} \
       ${_lv_ff:+"        git merge --ff-only ${_lv_ff}"} \
       "        git revert --no-commit ${_lv_shas}" \
-      "        MSG_OK=1 git commit -m '[${SELF_ROLE}] undo kit-init'" \
+      "        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'" \
       "        git push" \
       "  On a repository that has lived, make the changes by hand."
   fi
@@ -802,7 +802,7 @@ if [ ${#PF[@]} -gt 0 ]; then
         git -C /path/to/${_bare} symbolic-ref HEAD refs/heads/${TRUNK:-<your-trunk>}   # the bare side's HEAD names the trunk
         git remote add $REMOTE /path/to/${_bare}
     2.  git switch -c ${TRUNK:-<your-trunk>}          # if the trunk does not exist yet
-        git add -A && MSG_OK=1 git commit -m 'init'   # if there are no commits yet: commit the kit AS UNZIPPED
+        git add -A && git commit -m 'init'   # if there are no commits yet: commit the kit AS UNZIPPED
     3.  git push -u $REMOTE ${TRUNK:-<your-trunk>}
     4.  git remote set-head $REMOTE ${TRUNK:-<your-trunk>}   # ← the step whose absence is SILENT
 

@@ -57,7 +57,10 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
 # Exempt by one rule: a commit in the standing kanban worktree (`.kanban-wt`, detached, linked). It
 # is no session's checkout and holds no hat file; every board script that commits there names a role,
 # checked against the declared role set, in the subject the commit-msg hook holds.
-# Not seen: a change left uncommitted, and a commit made under MSG_OK (the escape above).
+# Not seen: a change left uncommitted, a commit made under MSG_OK (the escape above), and a clean merge —
+# git makes a merge commit that needs no conflict resolution without running pre-commit, so no guard in this file
+# sees it. Running the guard for it would refuse a trunk merged into a branch, which carries the trunk's own
+# metadata changes; the limit is stated instead (process/contracts/role-gate.md § 2).
 KIT_HAT_FILE_REL=""; KIT_HAT_ENV=""
 # shellcheck source=../lib/hat-file.sh
 if [ -n "$HOOK_DIR" ] && [ -r "$HOOK_DIR/../lib/hat-file.sh" ]; then
@@ -73,6 +76,7 @@ case "$ROOT" in
 esac
 if [ "$_hat_exempt" -eq 0 ]; then
   hm1=""; hm2=""; hm4=""; hm5=""
+  _hat_dir=""; case "$KIT_HAT_FILE_REL" in */*) _hat_dir="${KIT_HAT_FILE_REL%/*}" ;; esac
   if [ -z "$KIT_HAT_FILE_REL" ] || [ -z "$KIT_HAT_ENV" ]; then
     # Without the lib the hat file's path is unknown, and a gate that allows on doubt reads as armed.
     hm1="✗ pre-commit guard: scripts/lib/hat-file.sh is unreadable, so the hat file's path is unknown — refusing the commit."
@@ -88,7 +92,7 @@ if [ "$_hat_exempt" -eq 0 ]; then
        && [ -z "${!KIT_HAT_ENV:-}" ]; then
       hm1="✗ pre-commit guard: no hat is declared ($KIT_HAT_FILE_REL does not exist) — refusing a commit that changes the repository with no role behind it."
       hm2="  process/contracts/role-gate.md § 2: changing the repository needs a hat, through any tool; a shell command or a script is not exempt."
-      hm4="Next: declare your hat, then commit again. Write $KIT_HAT_FILE_REL (create .kit/ if absent) with a single line:  <Role> <scope>"
+      hm4="Next: declare your hat, then commit again. Write $KIT_HAT_FILE_REL${_hat_dir:+ (create $_hat_dir/ if absent)} with a single line:  <Role> <scope>"
       hm5="      e.g.  Dev <PREFIX>-001
     or — ONLY when the operator explicitly waived the hat —  none — operator override: <reason>
   A hat file is session state and is never committed. Read-only work needs no hat."
@@ -339,7 +343,7 @@ if [ -n "$_ev_held" ]; then
   ev2="  A QA verdict row may cite such a file by its blob sha, and landing this branch would put other bytes under that sha (dev/evidence/README.md)."
   ev3="Next: leave the file as the trunk has it, and add a new file beside it under dev/evidence/ (a changed render is a new file):  git restore --source=$_ev_ref --staged --worktree -- <path>"
   ev4="  Files:"
-  ev5="  Genuinely need to change it anyway?  MSG_OK=1 git commit …"
+  ev5="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …"
   if command -v kit_refuse >/dev/null 2>&1; then
     kit_refuse 1 pre-commit-evidence-trunk-file "$ev1" "$ev2" "" "$ev3" "" "$ev4" "$_ev_held" "" "$ev5"
   fi
@@ -417,12 +421,11 @@ PC_CARDS
   fi
   msg10="  Staged paths:"
   msg11="$(printf '%s\n' "$STAGED" | sed 's/^/    /')"
-  msg12="  Genuinely need to commit here anyway (importing a third party's commit verbatim, or a"
-  msg13="  one-off this project has already judged)?  MSG_OK=1 git commit …"
+  msg12="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …"
   if command -v kit_refuse >/dev/null 2>&1; then
-    kit_refuse 1 pre-commit-metadata-off-trunk "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12" "$msg13"
+    kit_refuse 1 pre-commit-metadata-off-trunk "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12"
   fi
-  printf '%s\n' "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12" "$msg13" >&2
+  printf '%s\n' "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12" >&2
   exit 1   # exit-class: fallback
 fi
 

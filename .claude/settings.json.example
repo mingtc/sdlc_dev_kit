@@ -10,6 +10,10 @@
 
   "_WHAT_THE_BASH_HOOKS_RECORD": "agent-record.sh, around every Bash call: which session and agent (the harness's per-agent id, or `main` for the session's own thread) made each commit that call created, as refs/kit-agent/<sha>. finish-pr.sh and subtask.sh read it to refuse a QA verdict committed by the same agent, in the same session, as the code. The demonstration: process/contracts/agent-record.md § 4, and the self-test's agent-record cases. It rewrites no command and blocks nothing.",
 
+  "_WHAT_THE_ATTRIBUTION_KEY_DOES": "Claude Code's own `attribution` setting. With both texts empty the harness adds no co-author trailer to a commit message and no generated-with line to a pull request description. The commit-msg hook (scripts/githooks/commit-msg, rule 2) refuses that trailer, so a project that wires the hooks copies this key with them; the refusal's Next: line names it.",
+
+  "attribution": { "commit": "", "pr": "" },
+
   "hooks": {
     "PreToolUse": [
       {

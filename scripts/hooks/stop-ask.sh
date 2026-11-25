@@ -115,6 +115,6 @@ if ! grep -Eq -- '\?[])*_"'"'"']*([[:space:]]|$)' <<< "$final_para"; then
 fi
 
 # ── BLOCK ONCE. The reason is embedded in JSON unescaped, so it must hold no double quote.
-reason="This turn ended on a question with no one here to answer it (an unattended launch). File it with scripts/ask.sh --role <the role you are acting as, never the principal's> then the question, --default <working default>, and continue under that default, or state the next action and take it. Do not end the turn on an unaddressed question again."
+reason="This turn ended on a question with no one here to answer it (an unattended launch). File it with scripts/ask.sh --role <the role you are acting as, never the principal's> then the question, --default <working default>, and continue under that default, or state the next action and take it. If you already filed this question, or answered it yourself, say so in plain words and continue. Do not end the turn on an unaddressed question again."
 printf '{"decision":"block","reason":"%s"}' "$reason"
 exit 0
