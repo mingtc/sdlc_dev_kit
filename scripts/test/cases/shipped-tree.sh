@@ -3647,7 +3647,7 @@ $ghostpre" ] || cf "(control) the resolver did not report exactly the two undefi
     got="$(_case_names_missing "$defined" $(printf '%s\n' "$got" | tr '\n' ' '))"
     if [ -n "$got" ] && [ -n "$excuse" ] && [ "$rel" = "scripts/test/run.sh" ]; then
       for tok in $got; do
-        if printf '%s\n' "$excuse" | grep -qxF -- "$tok"; then
+        if printf '%s\n' "$excuse" | grep -xF -- "$tok" >/dev/null; then
           nexcused=$((nexcused + 1)); excused_names="$excused_names $tok"
           got="$(printf '%s\n' "$got" | grep -vxF -- "$tok" || true)"
         fi
