@@ -12,9 +12,13 @@ export const meta = {
 //         defaultModel?, defaultEffort?,
 //         issues: [{id, branch, title, devModel, devEffort, qaModel, qaEffort,
 //                   devAgentType?, qaAgentType?, gates?, depends_on?, extraDev?, extraQA?,
-//                   role?, docsPath?, parkable?, signoff?}] }
+//                   role?, docsPath?, parkable?, signoff?, tier?}] }
 //
 // There is no `slug` field, deliberately: the mover resolves the card path from the id.
+//
+// `tier` is 1, 2 or 3, the issue's rigor tier from the run plan: the Dev brief states it, and TIER 1
+// skips brainstorming and writing-plans. Unset, the leg runs the full skill chain; any other value is
+// refused by name at 0 agents.
 //
 // `parkable: true` means a Dev status=blocked MAY close the issue, never unreviewed: a park is a
 // CLOSE, and every close gets fresh eyes. A park-QA leg verifies the park is TRUE. PASS →

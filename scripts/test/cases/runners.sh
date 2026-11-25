@@ -1828,6 +1828,7 @@ case_runner_brief_carries_the_issues_tier() {
     done
     out="$(_rb_brief "$stub" "$wf/$r" ',"tier":"2"')"
     printf '%s\n' "$out" | grep -F -- '- Tier: TIER 2' >/dev/null || cf "$r: a tier given as the string \"2\" is not carried as TIER 2"
+    case "$r" in tranche-runner.js) grep -F 'tier?' "$wf/$r" >/dev/null || cf "$r: the // args: comment does not list tier?, so the parse refusal points at a shape that omits it" ;; esac
     out="$(_rb_brief "$stub" "$wf/$r" '')"
     printf '%s\n' "$out" | grep -F -- '- Tier: not set' >/dev/null || cf "$r: an issue with no tier says nothing about it in the Dev brief"
     out="$(node "$stub2" "$wf/$r" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
