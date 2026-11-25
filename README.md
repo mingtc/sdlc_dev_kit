@@ -66,7 +66,7 @@ exceptions (throwaway prototypes, generated code) rather than a vague "use your 
 one row per acceptance criterion, each row naming its own verdict, the *kind* of evidence behind it
 (one of the kinds `kit_qa_evidence_kinds` reads in `scripts/lib/qa-gate.sh`), and a pointer to that
 evidence — so a reviewer checks the row's claim against its own proof, not against a paragraph summarizing it. Verdicts are
-one of four stable tokens (`PASS`, `PASS_AC_CORRECTED`, `FAIL_AC`, `FAIL_REGRESSION`), and the table
+one of the stable tokens of [`process/MANUAL.md`](process/MANUAL.md) step 6, and the table
 carries a dedicated check for the easy-to-miss failure mode: a new check silently shadowing an older
 one's coverage, so the suite stays green while a real gap opens underneath it.
 

@@ -164,7 +164,7 @@ KIT_QAV_PLACEHOLDER_RE='^(n/a|na|none|tbd|see above|see below|-|—|x|\.\.\.|\?|
 
 # The verdict tokens a QA Verdict row may carry, exactly and case-sensitively — the set process/MANUAL.md
 # step 6 ratifies. A cell outside it is refused (qa-verdict-token-invalid), never read as a pass.
-KIT_QAV_VERDICTS='PASS PASS_AC_CORRECTED FAIL_AC FAIL_REGRESSION'
+KIT_QAV_VERDICTS='PASS PASS_AC_CORRECTED FAIL_AC FAIL_REGRESSION HUMAN_NEEDED'
 
 # THE EVIDENCE KINDS a QA Verdict row's third cell may carry, exactly and case-sensitively: the
 # built-in list below, plus one kind per line of every file under process/evidence-kinds.d/ (`#`
@@ -934,7 +934,7 @@ kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
   local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
-  local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
+  local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
   local _qrow _qid _qverdict _qkind _qptr _qptr_stripped
   local _qav_cell_dir=0 _qav_cell_bad="" _qav_cell_broken="" _qav_cell_res _qav_cell_next="" _qav_cell_bnext=""
@@ -1144,6 +1144,7 @@ kit_qa_verdict_check() {
     esac
     case "$_qverdict" in
       FAIL_AC|FAIL_REGRESSION) _qav_fail_rows="${_qav_fail_rows}${_qav_fail_rows:+, }${_qid}" ;;
+      HUMAN_NEEDED) _qav_human_rows="${_qav_human_rows}${_qav_human_rows:+, }${_qid}" ;;
     esac
   done <<< "$_qav_rows"
 
@@ -1229,7 +1230,7 @@ kit_qa_verdict_check() {
       "       NOTHING WAS CHANGED."
   fi
 
-  if [ -n "$_qav_table_ids" ] && [ "$_qav_quoted_rows" -eq 0 ] && [ -z "$_qav_fail_rows" ]; then   # a FAIL row is refused below as the reason this is no PASS landing
+  if [ -n "$_qav_table_ids" ] && [ "$_qav_quoted_rows" -eq 0 ] && [ -z "$_qav_fail_rows" ] && [ -z "$_qav_human_rows" ]; then   # a FAIL row is refused below as the reason this is no PASS landing
     local _qav_k _qav_unquoted=""
     for _qav_k in $_qav_kinds; do
       case "$_qav_k" in test|file:line) ;; *) _qav_unquoted="${_qav_unquoted}${_qav_unquoted:+|}${_qav_k}" ;; esac
@@ -1247,7 +1248,7 @@ kit_qa_verdict_check() {
 
   if [ -n "$_qav_token_bad" ]; then
     kit_refuse 1 qa-verdict-token-invalid \
-      "Error: ${issue_id}'s QA Verdict table has row(s) whose verdict is not one of the four tokens: ${_qav_token_bad}" \
+      "Error: ${issue_id}'s QA Verdict table has row(s) whose verdict is not one of the ratified tokens: ${_qav_token_bad}" \
       "       A row's verdict is exactly one of ${KIT_QAV_VERDICTS// / | }," \
       "       spelled so (case-sensitive) and nothing else. (.claude/roles/qa.md step 6.)" \
       "Next: set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md step 6); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
@@ -1260,6 +1261,15 @@ kit_qa_verdict_check() {
       "       A row whose own verdict is FAIL_AC or FAIL_REGRESSION cannot ship under an overall PASS." \
       "       (.claude/roles/qa.md step 4, step 6.)" \
       "Next: this is not a PASS landing. Record the card's verdict as FAIL_AC or FAIL_REGRESSION and send it back to Dev (.claude/roles/qa.md step 6); do not change a row's verdict to make it land." \
+      "       NOTHING WAS CHANGED."
+  fi
+
+  if [ -n "$_qav_human_rows" ]; then
+    kit_refuse 1 qa-verdict-human-needed \
+      "Error: ${issue_id}'s QA Verdict table has HUMAN_NEEDED row(s): ${_qav_human_rows}" \
+      "       QA could not verify these AC(s): the row is a question to a human, not a PASS, so this is not a PASS landing." \
+      "       (.claude/roles/qa.md step 6.)" \
+      "Next: the principal answers the question the row cites (./scripts/ask.sh wrote it; the Answer block ends the file), or the card waits in blocked/ with a --note naming the question. Then QA re-walks the AC with the answer and sets the row to PASS (the answer is the new evidence), FAIL_AC (back to Dev), or PASS_AC_CORRECTED with [decision: D-NN] on the AC bullet; commit the card with ./scripts/register-commit.sh and re-run." \
       "       NOTHING WAS CHANGED."
   fi
 

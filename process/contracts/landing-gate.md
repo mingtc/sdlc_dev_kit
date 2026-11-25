@@ -98,8 +98,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   the one the landing would produce, by the same code the board report runs, with the report's
   operands read from the trunk. A finding the trunk already carries is the report's, not the
   branch's: refusing it would hold every landing shut on a defect nobody in the branch made.
-- The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the four
-  tokens, a FAIL row, evidence of the wrong kind, a `path:line` that does not resolve, a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
+- The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the
+  ratified tokens, a FAIL row, a `HUMAN_NEEDED` row (a question to a human, not a PASS), evidence of the wrong kind, a `path:line` that does not resolve, a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
   to the card's own file (in any board column, `progress/<status>/`: the card records the review, it is not the content reviewed),
   a pointer with no quote of its own, a quote shorter than eight characters (unless it is the cited range's
   whole text) or not on the line its own pointer cites (backticks ignored on both sides; a pointer's

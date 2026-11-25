@@ -230,7 +230,7 @@ const DEV_SCHEMA = {
 // Authoring site: process/MANUAL.md § The Dev → QA handoff, step 6. If these disagree with that
 // list, the list wins. The verdict (did the review pass) and `landing` (did the change reach the
 // trunk) are separate axes: collapsing them halts runs that succeeded.
-const VERDICTS = ['PASS', 'PASS_AC_CORRECTED', 'FAIL_AC', 'FAIL_REGRESSION']
+const VERDICTS = ['PASS', 'PASS_AC_CORRECTED', 'FAIL_AC', 'FAIL_REGRESSION', 'HUMAN_NEEDED']
 
 // THE RUN-OUTCOME VOCABULARY: the runner's summary of one issue, composed from the QA verdict and
 // `landing` (LANDED and LAND_READY are both PASS). It projects process/MANUAL.md § The RUN-OUTCOME
@@ -243,6 +243,7 @@ const OUTCOME = Object.freeze({
   PARK_UNVERIFIED:        'PARK_UNVERIFIED',         // parked, park not verifiable as written
   FAILED_AFTER_FIX_ROUND: 'FAILED_AFTER_FIX_ROUND',  // QA FAIL, and the fix round brought no PASS (a second FAIL, or the fix Dev did not complete)
   BLOCKED_DEV:            'BLOCKED_DEV',             // Dev could not proceed and the issue is not parkable
+  HUMAN_NEEDED:           'HUMAN_NEEDED',            // a QA leg returned HUMAN_NEEDED — a question to a human: halts, spends no fix round, NOT a FAIL
   NO_VERDICT:             'NO_VERDICT',              // a QA leg formed no ratified verdict — a precondition failure, NOT a FAIL
   LEG_ABORTED:            'LEG_ABORTED',             // a leg's agent() THREW (budget ceiling, refused call) — state unknown, NOT a FAIL
 })
@@ -277,7 +278,7 @@ const QA_SCHEMA = {
     verdict: { enum: VERDICTS },
     // `verdict` is not required: on a precondition failure (MANUAL step 6) the reviewer sends
     // precondition_failure instead, filed as NO_VERDICT. A separate field keeps VERDICTS at the
-    // four ratified tokens.
+    // ratified tokens.
     precondition_failure: { type: 'string', description: 'OPTIONAL. Set ONLY when no verdict can be formed (MANUAL step 6): a gate that could not run, or an AC naming a gate this tree does not hold. Name it. When set, omit verdict and send landing=not_applicable; the run files it as NO_VERDICT, never as a failure. Otherwise OMIT this field — never an empty string, and never a filler such as "N/A" or "none": ANY non-empty value halts the run.' },
     landing: { enum: LANDING, description: 'landed = the landing script completed; deferred = verified but deliberately not landed (blocked-push regime) — a SUCCESS, not a failure; not_applicable = there was nothing to land (docs path)' },
     // A third axis, neither verdict nor landing: the issue's own premise, refuted by what it
@@ -300,7 +301,7 @@ const PARK_SCHEMA = {
     verdict: { enum: VERDICTS },
     // `verdict` is not required: on a precondition failure (MANUAL step 6) the reviewer sends
     // precondition_failure instead, filed as NO_VERDICT. A separate field keeps VERDICTS at the
-    // four ratified tokens.
+    // ratified tokens.
     precondition_failure: { type: 'string', description: 'OPTIONAL. Set ONLY when no verdict can be formed (MANUAL step 6): a gate that could not run, or an AC naming a gate this tree does not hold. Name it. When set, omit verdict and send landing=not_applicable; the run files it as NO_VERDICT, never as a failure. Otherwise OMIT this field — never an empty string, and never a filler such as "N/A" or "none": ANY non-empty value halts the run.' },
     // A park lands nothing, so `not_applicable` is the true value.
     landing: { enum: LANDING, description: 'ALWAYS not_applicable for a park — nothing is merged and the issue stays in blocked/' },
@@ -377,7 +378,7 @@ Procedure (the Dev → QA boundary, code-work flavor):
 3. Run ${CFG.gateCmd} — anything red that is not pre-existing on ${CFG.trunk} → FAIL outright. This step is UNCONDITIONAL: a docs-path issue has no branch, and it still has a gate.
 4. Walk the AC line by line; record PASS/FAIL per bullet with concrete evidence. An AC whose deliverable is prose describing code behaviour is graded claim by claim: each behavioural claim tied to a falsifier the suite resolves (name the test) or checked by you at a named file:line. A claim you cannot tie to a test or locate at a file:line leaves the bullet unmet — FAIL_AC, naming the claim; "it is a description" does not excuse it (.claude/roles/qa.md step 4). Record the walk in the card's ## QA Verdict table, one row per AC id plus the shadow-check row (qa.md step 4): both the board move to qa_complete and the landing refuse without it.
 5. Binding cross-cut gates for this issue: ${gatesOf(issue)}. A green suite alone is NOT a PASS where a binding gate applies.${driftStep}
-6. Verdict — the four ratified tokens, from process/MANUAL.md § The Dev → QA handoff step 6, which is their one authoring site: PASS · PASS_AC_CORRECTED (the implementation is right and the AC's own illustration was wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION. Report the verdict and the landing SEPARATELY — they are two different facts and this schema keeps them apart.
+6. Verdict — the ratified tokens, from process/MANUAL.md § The Dev → QA handoff step 6, which is their one authoring site: PASS · PASS_AC_CORRECTED (the implementation is right and the AC's own illustration was wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION · HUMAN_NEEDED (you cannot decide whether an AC is met: write the question with ask.sh and cite it as the row's artifact; the run halts for a human and this is never filed as a FAIL). Report the verdict and the landing SEPARATELY — they are two different facts and this schema keeps them apart.
    On a pass (all AC + gates, and at least one OBSERVED claim in observed — a PASS reported with none is filed NO_VERDICT) → ${issue.docsPath ? `close it — ./scripts/move-issue.sh ${issue.id} qa_complete --role QA --note "<verdict summary>", then set landing=not_applicable: a docs path has NOTHING to land, which is a true statement rather than a workaround.` : !landsOnPass(issue) ? holdLanding(issue) : `land via ./scripts/finish-pr.sh ${issue.id} FROM THE MAIN REPO DIR, then set landing=landed only if that script COMPLETED. If you verified the change but deliberately did not land it — a blocked-push regime, a held trunk — that is landing=deferred, and it is a SUCCESS: report it and do not downgrade the verdict to make it look like one.`}
    Append the progress.md QA line. On a fail → ./scripts/move-issue.sh ${issue.id} in_progress --role QA --note "<unmet AC>" and return FAIL_AC (an AC bullet is unmet) or FAIL_REGRESSION (a previously-green test broke, at any severity; or behaviour the suite does not cover broke at Blocker/Critical severity — a Major/Minor one there is filed and does not fail the review). Do NOT fix code yourself.
    If ${CFG.gateCmd} reports a gate that COULD NOT RUN — or an AC names a gate this tree does not hold — you have no evidence about the implementation and therefore no verdict to issue: stop, set precondition_failure to name it, OMIT verdict, and send landing=not_applicable. Do not spend FAIL_AC or FAIL_REGRESSION on it — both assert something false about the code.
@@ -435,6 +436,7 @@ async function runIssue(issue) {
         return { id: issue.id, outcome: OUTCOME.NO_VERDICT, dev, park }
       }
       if (isPass(park.verdict)) { log(`${issue.id}: PARKED and verified`); return { id: issue.id, outcome: OUTCOME.PARKED_OK, dev, park } }
+      if (park.verdict === 'HUMAN_NEEDED') { log(`${issue.id}: HUMAN_NEEDED — park review: the park awaits a human`); return { id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, park } }
       return { id: issue.id, outcome: OUTCOME.PARK_UNVERIFIED, dev, park }
     }
     return { id: issue.id, outcome: OUTCOME.BLOCKED_DEV, dev }
@@ -444,6 +446,11 @@ async function runIssue(issue) {
   // Only a ratified FAIL spends the one bounded fix round (formedVerdict reads VERDICTS, so a new
   // token still reaches here); no verdict is NO_VERDICT, below. There is no third round: a second
   // FAIL calls for a different approach or author (process/doctrine/fix-execution.md § A.5c).
+  // A HUMAN_NEEDED row is a question, not a FAIL: it halts here and Dev is not sent to fix an AC that needs an answer.
+  if (formedVerdict(qa) && qa.verdict === 'HUMAN_NEEDED') {
+    log(`${issue.id}: HUMAN_NEEDED — the issue awaits a human; no fix round`)
+    return { id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, qa }
+  }
   if (formedVerdict(qa) && !isPass(qa.verdict)) {
     log(`${issue.id}: QA ${qa.verdict} — one bounded fix round`)
     const notes = `${(qa.unmet_ac || []).join('\n')}\n${qa.notes || ''}`
@@ -460,6 +467,7 @@ async function runIssue(issue) {
     log(`${issue.id}: NO_VERDICT — ${noVerdictWhy(qa)}; the issue is unreviewed`)
     return { id: issue.id, outcome: OUTCOME.NO_VERDICT, dev, qa }
   }
+  if (qa.verdict === 'HUMAN_NEEDED') return { id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, qa }
   if (!isPass(qa.verdict)) {
     return { id: issue.id, outcome: OUTCOME.FAILED_AFTER_FIX_ROUND, dev, qa }
   }
