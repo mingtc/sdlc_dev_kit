@@ -176,9 +176,9 @@ HARD CAP — YOU ARE A LEAF WORKER: do NOT spawn subagents, and do not run workf
 this work yourself, in this context. Fan-out is the coordinator's decision, never yours.
 
 Ground rules (non-negotiable):
-- Read PROJECT.md first, only its "## Stack & run commands" and "## Quality bar" (QA also "## Quality gates"), then AGENTS.md, then your role doc, then the issue file. The issue's AC is the contract.
+- Read PROJECT.md first (only its "## Stack & run commands" and "## Quality bar"; QA also "## Quality gates"), then AGENTS.md, your role doc and the issue file.
 - QUOTA-LEAN: targeted reads only; NEVER Read an image or a binary file and never screenshot (verify an artifact by hash / size / listing; a QA leg may cite an artifact row by path plus full blob sha, never reading the image); no full-suite or repeated-build runs beyond the gates named below.
-- OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact (what+why, no transcripts); Activity and progress.md notes carry evidence POINTERS (file:line, command + its result line), not pasted output.
+- OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact (what+why, no transcripts); Activity and progress.md notes carry evidence POINTERS, not pasted output.
 - REPORT CONTRACT (process/MANUAL.md § The leg-report contract): type every claim in the structured result — observed (a command with its output, or a path, a line and a verbatim quote of that line), inferred (with what you concluded it from), not_checked (what you did not check). A claim you did not see yourself is not observed. You dispatch nothing, so children is none.
 - No AI co-author trailers in commits. Never commit a secrets file. Role-prefixed commit subjects.
 - ZERO-DRIFT discipline unless the issue explicitly consents otherwise: NO change to the project's pinned output. Any golden/snapshot/fixture diff caused by your change is a bug in your change, not a fixture to update.
@@ -320,10 +320,10 @@ function devPrompt(issue, fixNotes) {
   // schema rejects.
   const deps = Array.isArray(issue.depends_on) ? issue.depends_on : []
   const chain = deps.length
-    ? `DEPENDENCY CHAIN — VERIFY FIRST: this issue depends on ${deps.join(', ')} being LANDED on ${CFG.trunk}. Before any work: git log --oneline --grep to confirm each predecessor's "→ qa_complete" landing commit exists on ${CFG.trunk} AND its issue file sits in progress/qa_complete/ or progress/done/. If any link is missing, STOP immediately: return status=blocked with the evidence. Never work past a missing chain.`
-    : `This issue has no dependencies inside the tranche.`
+    ? `DEPENDENCY CHAIN — VERIFY FIRST: this issue depends on ${deps.join(', ')} being LANDED on ${CFG.trunk}. Before any work: git log --oneline --grep to confirm each predecessor's "→ qa_complete" landing commit exists on ${CFG.trunk} AND its issue file sits in progress/qa_complete/ or progress/done/. If any link is missing, STOP: return status=blocked with the evidence.`
+    : ''
   const workMode = issue.docsPath
-    ? `DOCS/PROCESS PATH (the direct-to-trunk lite variant per AGENTS.md — this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you find yourself needing to touch a code path, STOP and return blocked — that would be mis-scoped.`
+    ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need to touch a code path, STOP and return blocked: it is mis-scoped.`
     : `CODE PATH: create branch ${issue.branch} from a fresh ${CFG.remote}/${CFG.trunk} and work there.`
   const resume = fixNotes
     ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch (git switch ${issue.branch}, do not recreate it)`}:\n${fixNotes}`
@@ -333,8 +333,8 @@ ${COMMON}
 ${chain}
 ${resume}
 Requirements:
-- Tier: ${tierOf(issue)}. TIER 1 skips brainstorming and writing-plans; TIER 2 and 3 run the full chain.
-- TDD for code; none for a docs-only diff. A diff that touches a path TEST_GLOBS declares (scripts/config.sh) is code: failing test first. Each AC still needs its own evidence pointer (file:line or command + result).
+- Tier: ${tierOf(issue)}. TIER 1 skips brainstorming and writing-plans.
+- TDD for code; none for a docs-only diff. A diff that touches a path TEST_GLOBS declares is code: failing test first. Each AC still needs its own evidence pointer.
 - ${CFG.gateCmd} green before handoff; paste the observed result line into test_evidence.
 - Every AC has a passing test, or a documented justification in progress.md for why it cannot be automated. For an AC whose deliverable is prose describing code behaviour, being a description is NOT that justification: each behavioural claim needs a test or a file:line QA can check it against.
 - ${issue.docsPath ? `Ensure all commits are pushed to ${CFG.trunk}. THEN the board move:` : 'Push the work branch. THEN the board move:'} ./scripts/move-issue.sh ${issue.id} dev_complete --role ${role} --note "..." — the dev_complete move IS part of done-ness; the issue is not done until the board says so.

@@ -180,9 +180,9 @@ HARD CAP — YOU ARE A LEAF WORKER: do NOT spawn subagents, and do not run workf
 this work yourself, in this context. Fan-out is the coordinator's decision, never yours.
 
 Ground rules (non-negotiable):
-- Read PROJECT.md first, only its "## Stack & run commands" and "## Quality bar" (QA also "## Quality gates"), then AGENTS.md, then your role doc, then the issue file. The issue's AC is the contract.
+- Read PROJECT.md first (only its "## Stack & run commands" and "## Quality bar"; QA also "## Quality gates"), then AGENTS.md, your role doc and the issue file.
 - QUOTA-LEAN: targeted reads only; NEVER Read an image or a binary file and never screenshot (verify an artifact by hash / size / listing; a QA leg may cite an artifact row by path plus full blob sha, never reading the image); no full-suite or repeated-build runs beyond the gates named below.
-- OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact (what+why, no transcripts); Activity and progress.md notes carry evidence POINTERS (file:line, command + its result line), not pasted output.
+- OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact (what+why, no transcripts); Activity and progress.md notes carry evidence POINTERS, not pasted output.
 - REPORT CONTRACT (process/MANUAL.md § The leg-report contract): type every claim in the structured result — observed (a command with its output, or a path, a line and a verbatim quote of that line), inferred (with what you concluded it from), not_checked (what you did not check). A claim you did not see yourself is not observed. You dispatch nothing, so children is none.
 - No AI co-author trailers in commits. Never commit a secrets file. Role-prefixed commit subjects.
 - ZERO-DRIFT discipline unless the issue explicitly consents otherwise: NO change to the project's pinned output. Any golden/snapshot/fixture diff caused by your change is a bug in your change, not a fixture to update.
@@ -339,8 +339,8 @@ function devPrompt(issue, fixNotes) {
   // `depends_on` throws and takes the whole wave down at its first issue.
   const deps = Array.isArray(issue.depends_on) ? issue.depends_on : []
   const chain = deps.length
-    ? `DEPENDENCY CHAIN — VERIFY FIRST: this issue depends on ${deps.join(', ')} being LANDED on ${CFG.trunk}. Before any work: git log --oneline --grep to confirm each predecessor's "→ qa_complete" landing commit exists on ${CFG.trunk} AND its issue file sits in progress/qa_complete/ or progress/done/. If any link is missing, STOP immediately: return status=blocked with the evidence. Never work past a missing chain.`
-    : `This issue has no dependencies inside this wave.`
+    ? `DEPENDENCY CHAIN — VERIFY FIRST: this issue depends on ${deps.join(', ')} being LANDED on ${CFG.trunk}. Before any work: git log --oneline --grep to confirm each predecessor's "→ qa_complete" landing commit exists on ${CFG.trunk} AND its issue file sits in progress/qa_complete/ or progress/done/. If any link is missing, STOP: return status=blocked with the evidence.`
+    : ''
   const restart = issue.restartNote || ''
   const wt = issue.worktreeMode ? WORKTREE_MODE : ''
   // `role` is read here, as in tranche-runner's devPrompt. It drives the hat, the role doc, the
@@ -348,9 +348,9 @@ function devPrompt(issue, fixNotes) {
   const role = issue.role || 'Dev'
   const roleDoc = role === 'Refactorer' ? '.claude/roles/refactorer.md' : '.claude/roles/dev.md'
   const workMode = issue.docsPath
-    ? `DOCS/PROCESS PATH (the direct-to-trunk lite variant per AGENTS.md — this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you find yourself needing to touch a code path, STOP and return blocked — that would be mis-scoped.`
+    ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need to touch a code path, STOP and return blocked: it is mis-scoped.`
     : issue.worktreeMode
-      ? `CODE PATH: branch ${issue.branch} comes from WORKTREE MODE below, never from the main checkout.`
+      ? `CODE PATH: branch ${issue.branch} is made by WORKTREE MODE below.`
       : `CODE PATH: create branch ${issue.branch} from a fresh ${CFG.remote}/${CFG.trunk} and work there.`
   const resume = fixNotes
     ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ' on the SAME branch (do not recreate it)'}:\n${fixNotes}`
@@ -360,8 +360,8 @@ ${COMMON}${wt}
 ${chain}
 ${resume}
 Requirements:
-- Tier: ${tierOf(issue)}. TIER 1 skips brainstorming and writing-plans; TIER 2 and 3 run the full chain.
-- TDD for code; none for a docs-only diff. A diff that touches a path TEST_GLOBS declares (scripts/config.sh) is code: failing test first. Each AC still needs its own evidence pointer (file:line or command + result).
+- Tier: ${tierOf(issue)}. TIER 1 skips brainstorming and writing-plans.
+- TDD for code; none for a docs-only diff. A diff that touches a path TEST_GLOBS declares is code: failing test first. Each AC still needs its own evidence pointer.
 - ${CFG.gateCmd} green before handoff; paste the observed result line into test_evidence.
 - Every AC has a passing test, or a documented justification in progress.md for why it cannot be automated. For an AC whose deliverable is prose describing code behaviour, being a description is NOT that justification: each behavioural claim needs a test or a file:line QA can check it against.
 - ${issue.docsPath ? `Ensure all commits are pushed to ${CFG.trunk}. THEN the board move:` : 'Push the work branch. THEN the board move:'} ./scripts/move-issue.sh ${issue.id} dev_complete --role ${role} --note "..." — the dev_complete move IS part of done-ness.
@@ -391,7 +391,7 @@ Procedure (the Dev → QA boundary, code-work flavor):
 3. Run ${CFG.gateCmd} — anything red that is not pre-existing on ${CFG.trunk} → FAIL outright. This step is UNCONDITIONAL: a docs-path issue has no branch, and it still has a gate.
 4. Walk the AC line by line; record PASS/FAIL per bullet with concrete evidence. An AC whose deliverable is prose describing code behaviour is graded claim by claim: each behavioural claim tied to a falsifier the suite resolves (name the test) or checked by you at a named file:line. A claim you cannot tie to a test or locate at a file:line leaves the bullet unmet — FAIL_AC, naming the claim; "it is a description" does not excuse it (.claude/roles/qa.md step 4). Record the walk in the card's ## QA Verdict table, one row per AC id plus the shadow-check row (qa.md step 4): both the board move to qa_complete and the landing refuse without it.
 5. Binding cross-cut gates for this issue: ${gatesOf(issue)}. A green suite alone is NOT a PASS where a binding gate applies.${driftStep}
-6. Verdict — the ratified tokens, from process/MANUAL.md § The Dev → QA handoff step 6, which is their one authoring site: PASS · PASS_AC_CORRECTED (the implementation is right and the AC's own illustration was wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION · HUMAN_NEEDED (you cannot decide whether an AC is met: write the question with ask.sh and cite it as the row's artifact; the run halts for a human and this is never filed as a FAIL). Report the verdict and the landing SEPARATELY — they are two different facts and this schema keeps them apart.
+6. Verdict — the ratified tokens, from process/MANUAL.md § The Dev → QA handoff step 6, which is their one authoring site: PASS · PASS_AC_CORRECTED (the implementation is right and the AC's own illustration was wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION · HUMAN_NEEDED (you cannot decide whether an AC is met: write the question with ask.sh and cite it as the row's artifact; the run halts for a human and this is never filed as a FAIL). Report the verdict and the landing SEPARATELY: they are two facts.
    On a pass (all AC + gates, and at least one OBSERVED claim in observed — a PASS reported with none is filed NO_VERDICT) → ${issue.docsPath ? `close it — ./scripts/move-issue.sh ${issue.id} qa_complete --role QA --note "<verdict summary>", then set landing=not_applicable: a docs path has NOTHING to land, which is a true statement rather than a workaround.` : !landsOnPass(issue) ? holdLanding(issue) : `land via ./scripts/finish-pr.sh ${issue.id} FROM THE MAIN REPO DIR, then set landing=landed only if that script COMPLETED. If you verified the change but deliberately did not land it — a blocked-push regime, a held trunk — that is landing=deferred, and it is a SUCCESS: report it and do not downgrade the verdict to make it look like one.`}
    Append the progress.md QA line. On a fail → ./scripts/move-issue.sh ${issue.id} in_progress --role QA --note "<unmet AC>" and return FAIL_AC (an AC bullet is unmet) or FAIL_REGRESSION (a previously-green test broke, at any severity; or behaviour the suite does not cover broke at Blocker/Critical severity — a Major/Minor one there is filed and does not fail the review). Do NOT fix code yourself.
    If ${CFG.gateCmd} reports a gate that COULD NOT RUN — or an AC names a gate this tree does not hold — you have no evidence about the implementation and therefore no verdict to issue: stop, set precondition_failure to name it, OMIT verdict, and send landing=not_applicable. Do not spend FAIL_AC or FAIL_REGRESSION on it — both assert something false about the code.
