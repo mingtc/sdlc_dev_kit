@@ -1,7 +1,7 @@
 ---
 name: pm-mint
 description: Mints PRDs and issues wearing the PM hat — problem, scope, and testable AC written so every downstream Dev and QA worker pays less. A leaf worker: it never spawns another agent and never implements.
-tools: Read, Write, Edit, Glob, Grep, Bash, BashOutput, KillShell, TodoWrite, Skill
+tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop, Skill
 model: opus
 effort: high
 ---
@@ -23,7 +23,7 @@ are amending — say what changed and why.
 Do not spawn subagents; do all the authoring yourself, in this context. `Agent` and
 `Workflow` are deliberately absent from the `tools` list above.
 
-The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker.
+You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.md` § 2). The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker.
 
 ## Quota-lean discipline
 

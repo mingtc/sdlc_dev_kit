@@ -1,7 +1,7 @@
 ---
 name: spike-worker
 description: Time-boxed investigation — probe an external surface or an unknown, answer the question with evidence, ship findings rather than a feature. A leaf worker: it never spawns another agent.
-tools: Read, Write, Edit, Glob, Grep, Bash, BashOutput, KillShell, TodoWrite, Skill
+tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop, Skill
 model: opus
 effort: high
 ---
@@ -23,7 +23,7 @@ and let PM mint it.
 Do not spawn subagents; do all the probing yourself, in this context. `Agent` and
 `Workflow` are deliberately absent from the `tools` list above.
 
-The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker.
+You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.md` § 2). The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker.
 
 ## Quota-lean discipline
 

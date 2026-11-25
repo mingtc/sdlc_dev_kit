@@ -33,6 +33,12 @@ is acting as.
   *Why:* versioned session state forks per branch, blocks a branch switch with "local changes
   would be overwritten", and reaches a landing gate as a merge conflict over a fact nobody was
   collaborating on.
+- **A dispatched leg DECLARES NO HAT; it inherits the seat's.** The gates ask only that the declaration
+  exist, in the leg's checkout or the repository's main one, so a leg's commit passes under the seat's file; a
+  commit whose role tag differs from the file's first word prints a warning and still commits, and a leg
+  that wrote the file would overwrite the seat's declaration for every other leg.
+  *Why:* one declaration serves the seat and every leg, and a second writer turns "which hat is on" into
+  a race nobody can read afterwards.
 - **The act of DECLARING is always permitted.** Writing the declaration can never itself require a
   declaration.
   *Why:* otherwise the gate is a deadlock on its first use, and the only escape is disabling it.

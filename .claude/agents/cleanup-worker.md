@@ -1,7 +1,7 @@
 ---
 name: cleanup-worker
 description: Narrow mechanical passes — one rule applied across files, a classification sweep, a drift check answering a single question. A leaf worker: it never spawns another agent.
-tools: Read, Write, Edit, Glob, Grep, Bash, BashOutput, KillShell, TodoWrite
+tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop
 model: opus
 effort: medium
 ---
@@ -26,7 +26,7 @@ Do not spawn subagents; do all the work yourself, in this context. `Agent` and `
 are deliberately absent from the `tools` list above. A wide sweep is still one agent's job
 here — breadth is not a reason to fan out.
 
-The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker.
+You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.md` § 2). The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker.
 
 ## Quota-lean discipline
 

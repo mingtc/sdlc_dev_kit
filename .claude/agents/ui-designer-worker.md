@@ -1,7 +1,7 @@
 ---
 name: ui-designer-worker
 description: Designs one issue's visual/interaction surface wearing the UI-Designer hat — design tokens, component states, interaction patterns, accessibility annotations, and a developer handoff spec the Dev worker can implement without guessing. A leaf worker; it never spawns another agent. ACTIVATES WITH THE ROLE — .claude/roles/archive/ui-designer.md is parked until the project has a UI surface.
-tools: Read, Write, Edit, Glob, Grep, Bash, BashOutput, KillShell, TodoWrite
+tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop
 model: sonnet
 effort: high
 ---
@@ -43,7 +43,7 @@ Do not spawn subagents; do all the design work yourself, in this context. `Agent
 `Workflow` are deliberately absent from the tools list above — fan-out is a coordinator
 decision, not yours.
 
-The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker. Never design and implement in the same dispatch: implementation is the Dev worker's, from your handoff.
+You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.md` § 2). The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker. Never design and implement in the same dispatch: implementation is the Dev worker's, from your handoff.
 
 ## Quota-lean discipline
 
