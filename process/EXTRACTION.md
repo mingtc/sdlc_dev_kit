@@ -362,6 +362,7 @@ names the guard whose job is to keep it honest.
 | `process/GIT-HOSTING.md` | Local-only, bare-repo and hosted-forge options. The kit assumes **git**, not a forge. |
 | `process/UPGRADE-SEAT.md` | The brief an owner hands to one dispatched seat to apply a newer kit: authority recorded once, staged in a worktree and landed on the trunk by `register-commit.sh`, checklist, self-test, the project's own gates, finish, handoff. Adopt unedited; it names no project. |
 | `process/ROLES` | The roles this project adds to its role set, one line each; ships with no role line. `MIXED`, `SEED`: the shape is the kit's, the lines are yours (§ 2.4). Adopt as shipped and add lines. |
+| `process/READING.tsv` | What each way of starting a session reads before its first edit, and the bar each is held to; `scripts/test/cases/reading.sh` derives the set from the text and fails above a bar. `KIT`. Adopt unedited; it describes the kit's own text, and the case is N/A once the project owns its adapter. |
 | `process/MODULES.md` | What an optional module is, how to enable and disable one, each extension point it can use, and how to write one. Adopt unedited; it names no project. |
 | `process/KIT-RELEASE-NOTES.md` | The adopter-facing notes: § How to upgrade, then the newest release's section and an unreleased section. Adopt unedited; `scripts/kit-upgrade.sh` reads it. |
 | `process/KIT-VERSION` | The one version literal of the kit you adopted, and nothing else. Adopt unedited; it is what an upgrade compares against. |
