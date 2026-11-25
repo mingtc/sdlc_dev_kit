@@ -1009,7 +1009,7 @@ case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip
   local ch="dev/questions" q="dev/questions/2026-10-27T000000Z-dev-ask.md" out rc n=0
   mkdir -p "$SB_WORK/requirements" "$SB_WORK/dev/questions"
   printf '# DECISIONS.md\n\n## A. test bucket\n\n---\n' > "$SB_WORK/requirements/DECISIONS.md"
-  _ask_pm_section 'Nadia, shop manager' "$ch" > "$SB_WORK/PROJECT.md"
+  _ask_pm_section 'Sam, the owner' "$ch" > "$SB_WORK/PROJECT.md"
   : > "$SB_WORK/dev/questions/.gitkeep"
   publish_sandbox
   _cite() {  # <D-id> — also writes the answered question, which no publish_sandbox may carry to the trunk
@@ -1029,7 +1029,7 @@ case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip
   git -C "$SB_WORK" checkout -- requirements/DECISIONS.md >/dev/null 2>&1; rm -f "$SB_WORK/$q"
 
   # (b) control: the slash spelling refuses.
-  _ask_pm_section 'Nadia, shop manager' "$ch/" > "$SB_WORK/PROJECT.md"; publish_sandbox
+  _ask_pm_section 'Sam, the owner' "$ch/" > "$SB_WORK/PROJECT.md"; publish_sandbox
   _cite D-02; _try D-02
   [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F "**Answer is in your checkout and not on the trunk" >/dev/null || cf "(b) control: the slash spelling was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" checkout -- requirements/DECISIONS.md >/dev/null 2>&1; rm -f "$SB_WORK/$q"
@@ -1038,8 +1038,8 @@ case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip
   local spec tok want
   for spec in "c|<who answers>|declares no channel" "d|/etc/questions/|not a path inside the repository" "e|dev/questions.md|is one file"; do
     tok="${spec#*|}"; want="${tok#*|}"; tok="${tok%%|*}"
-    if [ "${spec%%|*}" = c ]; then printf '<!-- KIT-CLASS: KIT -->\n# PROJECT.md\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Nadia`\n- **Their channel:** <the directory>\n' > "$SB_WORK/PROJECT.md"
-    else _ask_pm_section 'Nadia, shop manager' "$tok" > "$SB_WORK/PROJECT.md"; fi
+    if [ "${spec%%|*}" = c ]; then printf '<!-- KIT-CLASS: KIT -->\n# PROJECT.md\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Sam`\n- **Their channel:** <the directory>\n' > "$SB_WORK/PROJECT.md"
+    else _ask_pm_section 'Sam, the owner' "$tok" > "$SB_WORK/PROJECT.md"; fi
     publish_sandbox; _cite "D-${spec%%|*}"; _try "D-${spec%%|*}"
     [ "$rc" -eq 0 ] || cf "(${spec%%|*}) the call was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     printf '%s\n' "$out" | grep -F 'the unlanded-answer guard did not run' | grep -F "$want" >/dev/null \
@@ -1048,7 +1048,7 @@ case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip
   done
 
   # (f) the trunk's REGISTERS declaration unreadable.
-  _ask_pm_section 'Nadia, shop manager' "$ch/" > "$SB_WORK/PROJECT.md"
+  _ask_pm_section 'Sam, the owner' "$ch/" > "$SB_WORK/PROJECT.md"
   sed -i.bak 's/^REGISTERS=/XREGISTERS=/' "$SB_WORK/scripts/check-board.sh"; rm -f "$SB_WORK/scripts/check-board.sh.bak"
   publish_sandbox; _cite D-f; _try D-f
   printf '%s\n' "$out" | grep -F 'the unlanded-answer guard did not run: no REGISTERS declaration' >/dev/null \
@@ -1060,12 +1060,12 @@ case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip
   rm -f "$SB_WORK/$q"; git -C "$SB_WORK" checkout -- . >/dev/null 2>&1
   sed -i.bak 's/^XREGISTERS=/REGISTERS=/' "$SB_WORK/scripts/check-board.sh"; rm -f "$SB_WORK/scripts/check-board.sh.bak"
   local ga gt gf
-  _ask_pm_section 'Nadia, shop manager' "$ch" > "$SB_WORK/PROJECT.md"; publish_sandbox
+  _ask_pm_section 'Sam, the owner' "$ch" > "$SB_WORK/PROJECT.md"; publish_sandbox
   ga="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/recg" ./scripts/ask.sh --role Dev "Question g?" --default "G." 2>&1 )" || cf "(g) ask.sh refused a no-slash directory channel: $ga"
   printf '%s\n' "$ga" | grep -E "question written to .*/$ch/[^/]+-ask\.md" >/dev/null || cf "(g) ask.sh did not write inside the no-slash directory channel: $ga"
   gt="$(cb_run | _cb_t_section)"
   [ -n "$gt" ] && ! printf '%s\n' "$gt" | grep '(skipped)' >/dev/null || cf "(g) [t] skipped a no-slash directory channel: $gt"
-  _ask_pm_section 'Nadia, shop manager' "dev/questions.md" > "$SB_WORK/PROJECT.md"; publish_sandbox
+  _ask_pm_section 'Sam, the owner' "dev/questions.md" > "$SB_WORK/PROJECT.md"; publish_sandbox
   gf="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/recf" ./scripts/ask.sh --role Dev "Question f?" --default "F." 2>&1 )" || cf "(g) ask.sh refused a file channel: $gf"
   [ -f "$SB_WORK/dev/questions.md" ] || cf "(g) ask.sh wrote no file for a file channel: $gf"
   gt="$(cb_run | _cb_t_section)"

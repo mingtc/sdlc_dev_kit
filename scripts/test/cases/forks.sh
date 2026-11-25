@@ -1707,8 +1707,8 @@ case_forks_check_unattributed_exits_and_window() {
 case_a_provenance_that_spells_the_cards_id_with_other_zeros_attributes_the_entry() {
   cf_reset
   make_sandbox
-  local d="$SB_TMP/f945" prov lo out
-  _n945_run() {  # <label> <provenance> <want first field, or none>
+  local d="$SB_TMP/prov-zeros" prov lo out
+  _prov_run() {  # <label> <provenance> <want first field, or none>
     rm -rf "$d"; mkdir -p "$d/progress/todo" "$d/progress/in_progress" "$d/progress/subtasks/XYZ-008/todo" "$d/requirements"
     git -C "$d" init -q . >/dev/null 2>&1
     _forks_seed_register "$d/requirements/DECISIONS.md"
@@ -1729,13 +1729,13 @@ case_a_provenance_that_spells_the_cards_id_with_other_zeros_attributes_the_entry
       _ "$REAL_SCRIPTS" "$d" "$lo" 2>&1 </dev/null | cut -f1 | sort | tr '\n' ' ' | sed 's/ $//')"
     [ "$out" = "$3" ] || cf "($1) a Provenance of '$2' printed [$out], want [$3]"
   }
-  _n945_run a 'The owner, 2026-11-01; XYZ-8.' MINE
-  _n945_run b 'The owner, 2026-11-01; XYZ-0008.' MINE
-  _n945_run c 'The owner, 2026-11-01; XYZ-008.' MINE
-  _n945_run d 'The owner, 2026-11-01; XYZ-80.' UNATTRIBUTED
-  _n945_run e 'The owner, 2026-11-01; XYZ-9.' ''
-  _n945_run f 'The owner, 2026-11-01; XYZ-8-s1.' ''
-  _n945_run g 'The owner, 2026-11-01.' UNATTRIBUTED
+  _prov_run a 'The owner, 2026-11-01; XYZ-8.' MINE
+  _prov_run b 'The owner, 2026-11-01; XYZ-0008.' MINE
+  _prov_run c 'The owner, 2026-11-01; XYZ-008.' MINE
+  _prov_run d 'The owner, 2026-11-01; XYZ-80.' UNATTRIBUTED
+  _prov_run e 'The owner, 2026-11-01; XYZ-9.' ''
+  _prov_run f 'The owner, 2026-11-01; XYZ-8-s1.' ''
+  _prov_run g 'The owner, 2026-11-01.' UNATTRIBUTED
   finish "a register entry whose Provenance spells the card's id with other leading zeros (XYZ-8, XYZ-0008) is attributed to the card, a number that only begins with the same digits is not, another card's id attributes the entry to that card, and a slice is not its parent"
   teardown
 }
@@ -2049,7 +2049,7 @@ case_a_numbered_ac_list_is_compared_item_by_item() {
   local num par out
   num="$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three.')"
   par="$(printf -- '1) [ ] AC1 — one.\n2) [ ] AC2 — two.\n3) [ ] AC3 — three.')"
-  _n942_names() {  # <label> <out> <named> <not named>… — refused, naming only the first id
+  _ac_names() {  # <label> <out> <named> <not named>… — refused, naming only the first id
     local lbl="$1" o="$2" want="$3" id; shift 3
     _ac808_want "$lbl" "$o" 1 "of its own: $want"
     for id in "$@"; do
@@ -2057,9 +2057,9 @@ case_a_numbered_ac_list_is_compared_item_by_item() {
     done
   }
   out="$(_ac808_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three, widened.')" - yes)"
-  _n942_names a "$out" AC3 AC1 AC2
+  _ac_names a "$out" AC3 AC1 AC2
   out="$(_ac808_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two, widened.\n3. [ ] AC3 — three.')" - yes)"
-  _n942_names b "$out" AC2 AC1 AC3
+  _ac_names b "$out" AC2 AC1 AC3
   out="$(_ac808_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three.\n4. [ ] AC4 — four.')" - yes)"
   _ac808_want c "$out" 0
   out="$(_ac808_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three, widened. [decision: D-01]')" - yes)"
@@ -2067,9 +2067,9 @@ case_a_numbered_ac_list_is_compared_item_by_item() {
   out="$(_ac808_run "$par" "$(printf -- '1) [ ] AC1 — one.\n2) [ ] AC2 — two.\n3) [ ] AC3 — three, widened. [decision: D-01]')" - yes)"
   _ac808_want e "$out" 0
   out="$(_ac808_run "$(printf -- '- [ ] AC1 — one.\n2024. was the year.')" "$(printf -- '- [ ] AC1 — one.\n2025. was the year.')" - yes)"
-  _n942_names f "$out" AC1
+  _ac_names f "$out" AC1
   out="$(_ac808_run "$(printf -- '1. [ ] AC1 — one.\n14) only when beta.')" "$(printf -- '1. [ ] AC1 — one.\n14) only when NOT beta.')" - yes)"
-  _n942_names g "$out" AC1
+  _ac_names g "$out" AC1
   finish "a numbered AC list is compared item by item: an edit to one AC refuses that AC alone, an added AC lands, a cited edit lands (with '.' and ')' markers), and a lazy line that is no sibling of the AC's list stays part of its item"
   teardown
 }

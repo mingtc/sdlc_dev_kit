@@ -37,11 +37,7 @@ _lived_signals() {  # prints one line per signal present; empty output means "no
   return 0
 }
 
-# Read arm [g]'s SECTION from a check-board report: from its header to the next arm's header or
-# the `──` verdict line. Never a fixed `grep -A<n>` window: a line added to the arm pushes an
-# assertion out of it, and a missing match then reads as a finding. Both stops are needed: the
-# header test alone runs into the verdict when [g] is the last arm, and `──` alone would not
-# stop at a following arm.
+# Same shape as _cb_g_section, for arm [a] (folder against last-Activity drift).
 _cb_a_section() {  # reads a check-board report on stdin
   awk '/^\[a\]/ { f = 1; print; next }
        f && /^(\[|──)/ { exit }
@@ -759,7 +755,7 @@ EOF
   printf '%s\n' "$out" | _cb_l_section | grep '⚠' | grep 'D-77' >/dev/null \
     || cf "(2) a dangling citation was NOT reported: $out"
   printf '%s\n' "$out" | grep 'board-drift: findings above' >/dev/null \
-    || cf "(2) the dangling citation did not reach the verdict — the maintainer ruled this arm DECIDING: $out"
+    || cf "(2) the dangling citation did not reach the verdict — arm [l] is DECIDING, so a dangling citation must reach the verdict: $out"
   # THROUGH THE REAL CONSUMER: kit-init's board self-check drops advisory arms by token.
   printf '%s\n' "$out" \
     | awk '/^\[[a-z]\]/ { adv = (index($0, "reports only") > 0) } adv { next } { print }' \
@@ -3342,7 +3338,7 @@ REG
     || cf "3: $r2 stopped being listed although no entry cites it: $sec"
 
   # 4. A FILE CHANNEL: the arm cannot attribute an answer to a question and says so.
-  printf '<!-- KIT-CLASS: KIT -->\n# PROJECT.md\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Nadia, shop manager`\n- **Their channel:** `dev/questions.md`\n' > "$SB_WORK/PROJECT.md"
+  printf '<!-- KIT-CLASS: KIT -->\n# PROJECT.md\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Sam, the owner`\n- **Their channel:** `dev/questions.md`\n' > "$SB_WORK/PROJECT.md"
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' >/dev/null && cf "4: a file channel produced a finding: $sec"
@@ -3574,7 +3570,7 @@ case_check_board_answered_question_discharged_in_place() {
 ### D-02 — the retention period
 
 **Ruling.** WITHDRAWN 2026-09-20 — the prior period was revoked pending a new one.
-**Why.** The shop manager asked for a review.
+**Why.** The owner asked for a review.
 **Provenance.** withdrawn 2026-09-20, project log.
 
 ### D-03 — the weekday

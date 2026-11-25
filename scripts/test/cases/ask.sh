@@ -23,7 +23,7 @@ _ask_pm_section() {
 # _ask_fill_pm <dir> — a synthetic PROJECT.md with `principal:` and its channel FILLED.
 _ask_fill_pm() {
   local dir="$1"
-  _ask_pm_section 'Nadia, shop manager' 'dev/questions/' > "$dir/PROJECT.md"
+  _ask_pm_section 'Sam, the owner' 'dev/questions/' > "$dir/PROJECT.md"
 }
 
 # _ask_pm_section_bare <principal-bare-text> <channel-backtick-span> — the SAME two-line shape,
@@ -340,7 +340,7 @@ case_ask_channel_stays_inside_the_repository() {
   local out rc chan n=0 outside_parent; outside_parent="$(dirname "$SB_WORK")"
   for chan in "$SB_TMP/abs-chan/" "../escape-chan/"; do
     n=$((n+1))
-    _ask_pm_section 'Nadia, shop manager' "$chan" > "$SB_WORK/PROJECT.md"
+    _ask_pm_section 'Sam, the owner' "$chan" > "$SB_WORK/PROJECT.md"
     out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role Dev "q?" --default "d" 2>&1 )"; rc=$?
     [ "$rc" -ne 0 ] || cf "channel '$chan': ask.sh exited 0 — a question was filed outside the repository's own tree"
     grep -q 'refusal=ask-channel-unusable' "$SB_TMP/rec-$n"/*.tsv 2>/dev/null \
@@ -467,7 +467,7 @@ case_ask_channel_through_a_symlink_out_of_the_repository_is_refused() {
   local chan out rc n=0
   for chan in 'lnk/q/' 'lnk/q' 'dangling/q/' 'filelink.md'; do
     n=$((n+1))
-    _ask_pm_section 'Nadia, shop manager' "$chan" > "$SB_WORK/PROJECT.md"
+    _ask_pm_section 'Sam, the owner' "$chan" > "$SB_WORK/PROJECT.md"
     out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role Dev "q?" --default "d" 2>&1 )"; rc=$?
     [ "$rc" -ne 0 ] || cf "channel '$chan': exited 0 — a question left the repository"
     grep -q 'refusal=ask-channel-unusable' "$SB_TMP/rec-$n"/*.tsv 2>/dev/null \
@@ -478,7 +478,7 @@ case_ask_channel_through_a_symlink_out_of_the_repository_is_refused() {
 
   # THE CONTROL: a symlink that stays inside the tree files its question.
   mkdir -p "$SB_WORK/real-q"; ln -s real-q "$SB_WORK/inlnk"
-  _ask_pm_section 'Nadia, shop manager' 'inlnk/' > "$SB_WORK/PROJECT.md"
+  _ask_pm_section 'Sam, the owner' 'inlnk/' > "$SB_WORK/PROJECT.md"
   out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/ask.sh --role Dev "q?" --default "d" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(control) an in-repository symlink channel exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   set -- "$SB_WORK"/real-q/*-ask.md
@@ -514,7 +514,7 @@ case_ask_writes_one_file_and_returns() {
 ### D-09 — shared folder policy
 
 **Ruling.** WITHDRAWN 2026-09-20 — the prior "read-only" ruling was revoked pending a new one.
-**Why.** The shop manager asked for a review; no replacement is ruled yet.
+**Why.** The owner asked for a review; no replacement is ruled yet.
 **Provenance.** withdrawn 2026-09-20, project log.
 
 ---
@@ -546,7 +546,7 @@ EOF
     || cf "requirements/DECISIONS.md's WITHDRAWN D-09 entry was not amended to a WORKING DEFAULT (provisional, asked …) ruling"
   grep -q 'dev/questions/.*-Dev-ask\.md' "$SB_WORK/requirements/DECISIONS.md" \
     || cf "D-09's new Ruling line does not carry the question file's channel-relative path — the register cannot point a reader at the record"
-  grep -q '\*\*Why\.\*\* The shop manager asked for a review' "$SB_WORK/requirements/DECISIONS.md" \
+  grep -q '\*\*Why\.\*\* The owner asked for a review' "$SB_WORK/requirements/DECISIONS.md" \
     || cf "D-09's Why field was touched — only the Ruling field should change"
 
   # ── EXACTLY ONE PROGRESS RECORD, carrying asked=.
