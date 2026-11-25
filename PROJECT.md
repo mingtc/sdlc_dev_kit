@@ -89,9 +89,9 @@ carries, and the values `config.sh` holds.
 
 **A command the sheet ships filled is the kit's shipped default: leave it.** Change one only if you
 reimplement the gate in another toolchain, and then the contract sheet, not the row, is what you must
-satisfy. Fill the blanks, the rows with no shipped script; write `TODO` where a command is not yet
-known, and `N/A` with the reason for a gate you do not keep, rather than deleting the row.
-**Prune: when every blank is filled, delete this paragraph.**
+satisfy. Write `TODO` where a command is not yet known, and `N/A` with the reason for a gate you do
+not keep, rather than deleting the row. Fill the blanks, the rows with no shipped script; once every
+blank in this table is filled, delete this sentence.
 
 | Gate | Your command | The contract it implements |
 |---|---|---|
