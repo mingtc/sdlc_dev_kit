@@ -37,8 +37,9 @@ a disposable repository, so that the tools that guard the project are themselves
   accident**.
 - **No case reaches the network, a real remote, or a live credential.**
   *Why:* a self-test that needs the outside world is a self-test that stops being run.
-- **Accounting is EXPLICIT: passed, failed and skipped are counted separately and all three are
-  printed.** A skip is never folded into a pass.
+- **Accounting is EXPLICIT: passed, failed, skipped and N/A-on-lived-tree are counted separately and all
+  four are printed.** A skip is never folded into a pass. N/A-on-lived-tree is a case whose subject (a
+  shipped file) is gone from a tree that finished day one; it is expected only on an adopted tree.
   *Why:* a suite that hides skips slowly becomes a suite that runs nothing and reports success.
 - **A capability the environment lacks makes a case SKIP LOUDLY, with its reason.** It never
   silently passes.
@@ -101,10 +102,14 @@ a disposable repository, so that the tools that guard the project are themselves
 - Any case fails ⇒ the run is red, and the failing case is named.
 - The count of cases the run discovered is zero ⇒ refuse. A suite that selected nothing must never
   report success.
+- `perl`, which rewrites sandbox fixtures, is absent at startup ⇒ refuse, naming it.
+- A selected run names a case that is not defined ⇒ refuse before anything runs.
+- A case that recorded no outcome, or two ⇒ refuse the run, naming it: such a case is invisible in every
+  count, or makes the table ambiguous.
 
 ## 4. WHAT GREEN MEANS
 
-1. The run prints **passed / failed / skipped as three numbers**, and failed is zero.
+1. The run prints **passed / failed / skipped / N/A-on-lived-tree as four numbers**, and failed is zero.
 2. The number of cases that ran equals the number the tree declares — an independent count of the
    defined cases matches the reported one. A case held in a pack that is not unpacked is neither: the run
    counts it from the pack and says so on the line after its case list and the line after its summary,
@@ -114,7 +119,7 @@ a disposable repository, so that the tools that guard the project are themselves
 ## 5. MINIMAL INTERFACE
 
 **In:** the process machinery under test; a disposable working area.
-**Out:** one line per case, then the three counts, then a non-zero exit if any case failed. `run.sh --list` prints the
+**Out:** one line per case, then the four counts, then a non-zero exit if any case failed. `run.sh --list` prints the
 cases a run would run, and the count of any held in a pack, and runs none.
 **Not in:** the project's own product tests. Different subject, different runner.
 
@@ -124,7 +129,7 @@ cases a run would run, and the count of any held in a pack, and runs none.
 
 - `scripts/test/run.sh`, the entry point, which sources `scripts/test/lib/<name>.sh` then
   `scripts/test/cases/<name>.sh` (all but the smoke's and the pack cases' are in the `selftest` pack until it is unpacked) — KIT-CLASS **MIXED**: this sheet describes the **kit half** (the
-  disposable sandbox with its own publication target, the three-way accounting, the capability
+  disposable sandbox with its own publication target, the four-way accounting, the capability
   probes, the test-only marker). Any case family that pins one installation's own facts is
   marked as such in [`../EXTRACTION.md`](../EXTRACTION.md) § 1.1, whose "Take but EDIT" table carries
   the row *"any case family that pins **your** facts"* — a class, deliberately not an enumeration,
@@ -141,11 +146,11 @@ cases a run would run, and the count of any held in a pack, and runs none.
 
   ```sh
   # cases defined — over the whole harness, not its entry point
-  cat scripts/test/run.sh scripts/test/lib/*.sh scripts/test/cases/*.sh | grep -cE '^case_[a-z_]*\(\)'
+  cat scripts/test/run.sh scripts/test/lib/*.sh scripts/test/cases/*.sh | grep -cE '^case_[a-z_0-9]*\(\)'
   # of those, the ones carrying an ablation IN THEIR OWN BODY — the closing-brace reset is
   # load-bearing: without it the last case name carries past the function and mentions in the
   # comments between cases are attributed to whichever case happened to precede them.
-  awk '/^case_[a-z_]*\(\)/{n=$1; inb=1} /^}/{inb=0; n=""} /[Aa]blat/{if(inb && n!="")print n}' \
+  awk '/^case_[a-z_0-9]*\(\)/{n=$1; inb=1} /^}/{inb=0; n=""} /[Aa]blat/{if(inb && n!="")print n}' \
     scripts/test/run.sh scripts/test/lib/*.sh scripts/test/cases/*.sh | sort -u | wc -l
   ```
 
