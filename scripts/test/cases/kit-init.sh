@@ -777,16 +777,16 @@ case_kit_init_records_any_legal_trunk_and_the_scripts_read_it_back() {
 }
 
 # =============================================================================
-# CASE — a trunk other than main changes no kit file, and a `main` that means a place stays `main`
+# CASE — a trunk other than main changes no kit file, and a place a document names stays that place
 #
 # kit-init used to rewrite every whole-word `main` in the role docs and templates when the trunk was not `main`, so a sentence that used the word for
 # the checkout, the session or the board came out as "the develop checkout". It writes no kit file now: after `--trunk develop`, no role document, template
-# or script differs from the tree before the run (config.sh and verify.sh are the project's own), the word `main` is still in the documents, and no place
-# reads as the trunk. The expected strings are typed here, not read from the tree judged. No part of this case may skip on a tree that has kit-init.sh.
+# or script differs from the tree before the run (config.sh and verify.sh are the project's own), the trunk's name appears in the documents as often as it
+# did, and no place reads as the trunk. The expected strings are typed here, not read from the tree judged. No part of this case may skip on a tree that has kit-init.sh.
 # =============================================================================
 case_kit_init_trunk_develop_leaves_the_word_main_alone() {
   cf_reset
-  local L="kit-init --trunk develop: no role document, template or script is changed, the documents still say main where they mean a place, and no place reads as the trunk"
+  local L="kit-init --trunk develop: no role document, template or script is changed, the trunk's name is written into no document, and no place reads as the trunk"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local t='develop' out rc pre changed f bad="" r flat n_main
@@ -799,8 +799,8 @@ case_kit_init_trunk_develop_leaves_the_word_main_alone() {
     && git -C "$SB_WORK" remote set-head origin "$t" >/dev/null \
     || _fixture_die "${FUNCNAME[0]}: could not make '$t' the remote's trunk."
   pre="$(git -C "$SB_WORK" rev-parse HEAD)"
-  n_main="$(grep -rhoE '(^|[^A-Za-z])main([^A-Za-z]|$)' "$SB_WORK/.claude/roles" "$SB_WORK/.claude/templates" 2>/dev/null | wc -l | tr -d ' ')"
-  [ "$n_main" -gt 0 ] || _fixture_die "${FUNCNAME[0]}: the role documents and templates hold no 'main' at all, so nothing below could be told from a rewrite."
+  # the trunk's name in the documents before the run: the old stamp wrote it into them, so a run that does must change this count
+  n_main="$(grep -rhoE "(^|[^A-Za-z])${t}([^A-Za-z]|\$)" "$SB_WORK/.claude/roles" "$SB_WORK/.claude/templates" 2>/dev/null | wc -l | tr -d ' ')"
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$t" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || cf "kit-init --trunk $t exited $rc: $(printf '%s' "$out" | grep -m2 -E 'sed:|✗' | tr '\n' '|' | cut -c1-200)"
   changed="$(git -C "$SB_WORK" diff --name-only "$pre" HEAD)"
@@ -811,8 +811,8 @@ case_kit_init_trunk_develop_leaves_the_word_main_alone() {
 $changed
 CHG_EOF
   [ -z "$bad" ] || cf "kit-init --trunk $t changed kit file(s):$bad"
-  [ "$(grep -rhoE '(^|[^A-Za-z])main([^A-Za-z]|$)' "$SB_WORK/.claude/roles" "$SB_WORK/.claude/templates" 2>/dev/null | wc -l | tr -d ' ')" = "$n_main" ] \
-    || cf "the number of whole-word 'main' in the role documents and templates changed across the run (was $n_main)"
+  [ "$(grep -rhoE "(^|[^A-Za-z])${t}([^A-Za-z]|\$)" "$SB_WORK/.claude/roles" "$SB_WORK/.claude/templates" 2>/dev/null | wc -l | tr -d ' ')" = "$n_main" ] \
+    || cf "the number of whole-word '$t' in the role documents and templates changed across the run (was $n_main): the trunk's name was written into a kit file"
   for r in .claude/roles/dev.md .claude/roles/orchestrator.md .claude/roles/qa.md .claude/roles/architect.md .claude/templates/SUBTASK.template.md; do
     f="$SB_WORK/$r"
     [ -f "$f" ] || { cf "$r is absent from the tree"; continue; }
