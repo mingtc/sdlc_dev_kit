@@ -218,6 +218,9 @@ kwt_hold_output
 # slice's own card. See lib/qa-gate.sh's header for each function's contract.
 # shellcheck source=lib/qa-gate.sh
 . "$SCRIPT_DIR/lib/qa-gate.sh"
+# QA-authored mutants the landing executes (disarmed unless MUTANT_CMD is declared on the trunk); dev/evidence/README.md has the format.
+# shellcheck source=lib/mutants.sh
+. "$SCRIPT_DIR/lib/mutants.sh"
 # Which agent made each commit — the records the Bash hooks write; read by the same-agent check.
 # shellcheck source=lib/agent-record.sh
 . "$SCRIPT_DIR/lib/agent-record.sh"
@@ -360,6 +363,20 @@ fi
 # A trunk holding commits its remote lacks is refused BEFORE the lock, the bootstrap and the sync: a landing goes on
 # the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check every lander shares).
 git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
+
+# THE MUTANT RUNS COME BEFORE THE LOCK (lib/mutants.sh): they run the project's command once per mutant, and every board operation waits for the lock
+# only KWT_LOCK_WAIT seconds. Phase 1 reads the card, the mutants, MUTANT_CMD and the branch from what this repository last fetched of the trunk,
+# touching nothing; it prints its key, and phase 2 under the lock (after the verdict and ablation checks) recomputes it. A landing with
+# MUTANT_CMD undeclared pays one printed line.
+_mut_key=""; _mut_ran=""
+if [ "$DRY_RUN" != "true" ]; then
+  git -C "$MAIN_ROOT" fetch -q "$KWT_REMOTE" "$DEFAULT_BRANCH" >/dev/null 2>&1 || true
+  _mut_rev="$(kit_mutant_branch "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$BRANCH")"
+  if [ -n "$_mut_rev" ]; then
+    kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$_mut_rev" run
+    _mut_key="$KIT_MUTANT_KEY"; _mut_ran=1
+  fi
+fi
 
 # Take the lock + bootstrap + sync the worktree to <remote>/<trunk> BEFORE reading
 # the issue file, so the branch read sees the current trunk state.
@@ -597,6 +614,15 @@ kit_qa_verdict_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${QA_READ_FULL:-$BRANCH}" 
 #    TEST_GLOBS (scripts/config.sh) read as the UNION of the trunk's copy and the branch's.
 #    Undeclared TEST_GLOBS makes the check UNRUNNABLE, reported on stdout, never a silent pass.
 kit_ablation_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_READ_FULL"
+
+#    The mutant check's phase 2, under the lock: the inputs phase 1 read are the inputs now (a hash, not a run). A difference means QA, a landing or
+#    Dev changed a mutant, the declared command, the card's table or the branch between the two, and the results printed above do not stand.
+if [ -n "$_mut_ran" ]; then
+  kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" key
+  [ "$KIT_MUTANT_KEY" = "$_mut_key" ] || kit_refuse 1 mutant-inputs-changed \
+    "Error: the mutants, MUTANT_CMD, the card's verdict table or the branch of ${ISSUE_ID} changed while the mutant check ran, so its result does not stand." \
+    "Next: re-run ./scripts/finish-pr.sh ${ISSUE_ID} (the check runs again on the inputs as they now are). NOTHING WAS CHANGED."
+fi
 
 #    Board properties: check-board.sh's arms [d] [i] [l] [p] [r] [q] — the same functions, run on the
 #    tree this landing would produce (the trunk with the branch squash-merged and the card moved to
