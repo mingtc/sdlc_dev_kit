@@ -60,7 +60,7 @@ diff --git a/src/limit.sh b/src/limit.sh
 - **Coverage:** every `PASS` or `PASS_AC_CORRECTED` row needs at least one mutant for its AC or a line in `waivers.txt`. A waiver is a committed, countable line with a reason; it is not a
   `HUMAN_NEEDED` row (that says QA cannot decide whether the AC is met).
 - **Armed when** the trunk's `scripts/config.sh` declares `MUTANT_CMD='<command>'` (the project's own: typically `scripts/verify.sh --quick`; it runs in a plain export of the branch with no
-  `.git`, after `POST_MERGE_PREP`), `CODE_GLOBS` and `TEST_GLOBS` are both declared and not empty, and the branch changes a `CODE_GLOBS` path. Otherwise the landing prints one
+  `.git`, after `POST_MERGE_PREP`; no git repository is found from it, so a command whose gates call git there fails on the unmutated export and is refused `mutant-check-could-not-run`), `CODE_GLOBS` and `TEST_GLOBS` are both declared and not empty, and the branch changes a `CODE_GLOBS` path. Otherwise the landing prints one
   `MUTANT_CHECK: did not run — <why>` line and refuses nothing: the lever is off, and the line says so.
 - **What the gate does:** the command once on the unmutated export (not green: nothing measured, `mutant-check-could-not-run`), then once per mutant. `mutant-survived` (exits 0),
   `mutant-wrong-red`, `mutant-unusable` (a header, an AC, a path, a size, a coverage or an `Expect:` fault, or a patch that no longer applies: QA re-cuts it at the branch tip),
