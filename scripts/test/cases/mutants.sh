@@ -125,7 +125,8 @@ case_finish_pr_mutant_unusable_refuses() {
   cf_reset
   make_sandbox
   local id="$SB_PREFIX-775" d
-  _mz_world "$id"
+  # the declared command leaves a marker when it runs: an unusable mutant is refused BEFORE any run, so the marker must not exist
+  _mz_world "$id" "sh tests/run.sh && touch \"$SB_TMP/mz-ran\""
   d="$SB_WORK/dev/evidence/$id/mutants"; mkdir -p "$d"
   # (a) Expect: ?   (b) an AC the card does not have   (c) a patch of the test file
   _mz_mutant "$id" AC1 01 '?' 's/-le 10/-lt 10/'
@@ -135,6 +136,7 @@ case_finish_pr_mutant_unusable_refuses() {
   git -C "$SB_WORK" checkout -- tests/run.sh
   _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" a
   _mz_refused mutant-unusable a "unusable"
+  [ ! -e "$SB_TMP/mz-ran" ] || cf "MUTANT_CMD ran although the mutants were unusable: the static checks come before any run"
   case "$MZ_OUT" in *"AC1-01.patch: Expect: ?"*) : ;; *) cf "(a) 'Expect: ?' is not named: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$MZ_OUT" in *"AC9-01.patch: AC: AC9 is not an AC id"*) : ;; *) cf "(b) the unknown AC is not named: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$MZ_OUT" in *"AC1-03.patch: touches tests/run.sh"*) : ;; *) cf "(c) the patch of a test file is not named: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
