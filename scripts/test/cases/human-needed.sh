@@ -97,6 +97,7 @@ case_read_verdict_prints_a_human_needed_row_and_the_refusal() {
   [ "$rc" -eq 0 ] || cf "exit $rc, want 0 — a HUMAN_NEEDED row is printed, not refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -E '^ +AC1 +HUMAN_NEEDED$' >/dev/null || cf "no AC1 HUMAN_NEEDED row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   case "$out" in *"would REFUSE"*"qa-verdict-human-needed"*) : ;; *) cf "no would-REFUSE line naming qa-verdict-human-needed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"Next:"*"ask.sh"*) : ;; *) cf "read-verdict.sh does not print the refusal's Next (the human's route, ask.sh) for a HUMAN_NEEDED row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   finish "read-verdict.sh prints a HUMAN_NEEDED row and the gate's would-REFUSE line naming qa-verdict-human-needed"
   teardown
 }

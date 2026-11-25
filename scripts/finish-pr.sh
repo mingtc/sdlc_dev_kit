@@ -370,13 +370,17 @@ git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
 # touching nothing; it prints its key, and phase 2 under the lock (after the verdict and ablation checks) recomputes it. A landing with
 # MUTANT_CMD undeclared pays one printed line.
 _mut_key=""; _mut_ran=""
-if [ "$DRY_RUN" != "true" ]; then
-  git -C "$MAIN_ROOT" fetch -q "$KWT_REMOTE" "$DEFAULT_BRANCH" >/dev/null 2>&1 || true
-  _mut_rev="$(kit_mutant_branch "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$BRANCH")"
-  if [ -n "$_mut_rev" ]; then
-    kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$_mut_rev" run
-    _mut_key="$KIT_MUTANT_KEY"; _mut_ran=1
-  fi
+git -C "$MAIN_ROOT" fetch -q "$KWT_REMOTE" "$DEFAULT_BRANCH" >/dev/null 2>&1 || true
+_mut_rev="$(kit_mutant_branch "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$BRANCH")"
+if [ "$DRY_RUN" = "true" ]; then
+  kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$_mut_rev" plan
+elif [ -n "$_mut_rev" ]; then
+  kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$_mut_rev" run
+  _mut_key="$KIT_MUTANT_KEY"; _mut_ran=1
+else
+  # the branch cannot be read before the lock: the key is taken with no revision, and phase 2 refuses if the lever is on and a revision exists by then
+  kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "" key
+  _mut_key="$KIT_MUTANT_KEY"; _mut_ran=1
 fi
 
 # Take the lock + bootstrap + sync the worktree to <remote>/<trunk> BEFORE reading
@@ -620,7 +624,7 @@ kit_ablation_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRAN
 #    Dev changed a mutant, the declared command, the card's table or the branch between the two, and the results printed above do not stand.
 if [ -n "$_mut_ran" ]; then
   kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" key
-  [ "$KIT_MUTANT_KEY" = "$_mut_key" ] || kit_refuse 1 mutant-inputs-changed \
+  [ "$KIT_MUTANT_KEY" = "$_mut_key" ] || [ -z "$KIT_MUTANT_CMDSET" ] || kit_refuse 1 mutant-inputs-changed \
     "Error: the mutants, MUTANT_CMD, the card's verdict table or the branch of ${ISSUE_ID} changed while the mutant check ran, so its result does not stand." \
     "Next: re-run ./scripts/finish-pr.sh ${ISSUE_ID} (the check runs again on the inputs as they now are). NOTHING WAS CHANGED."
 fi
@@ -811,7 +815,7 @@ case "$KIT_GATE_CLASS" in
       "       No squash, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured." \
       "Next: fix what the gate needs to start (its summary names it), then re-run finish-pr.sh." ;;
-  failed)
+  failed|*)
     kit_refuse 1 premerge-gate-failed \
       "Error: pre-merge gate FAILED — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \

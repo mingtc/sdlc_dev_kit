@@ -36,6 +36,23 @@ _mut_under_glob() {
   return 1   # return-class: predicate
 }
 
+# _mut_tree <pid> — <pid> and every process below it, one pid a line, read from the process table by parent pid: what this run started, and nothing it matched by name.
+_mut_tree() {
+  ps -axo pid=,ppid= 2> /dev/null | awk -v r="$1" '
+    { pid[NR] = $1; par[$1] = $2 }
+    END { seen[r] = 1; grew = 1
+          while (grew) { grew = 0; for (i = 1; i <= NR; i++) { c = pid[i]; if (!(c in seen) && (par[c] in seen)) { seen[c] = 1; grew = 1 } } }
+          for (c in seen) print c }'
+}
+# _mut_kill_tree <pid> — TERM, then KILL, to the pids of _mut_tree <pid>: a hung command's own children and grandchildren go with it.
+_mut_kill_tree() {
+  local list p
+  list="$(_mut_tree "$1")"
+  for p in $list; do kill -TERM "$p" 2> /dev/null || true; done
+  sleep 0.3
+  for p in $list; do kill -KILL "$p" 2> /dev/null || true; done
+}
+
 # _mut_bounded <limit seconds> <dir> <command> <out file> — the command in <dir>, output to <out file>, killed at the limit. Status 124 on a timeout.
 _mut_bounded() {
   local lim="$1" dir="$2" cmd="$3" out="$4" pid ticks=0 max rc=0
@@ -44,7 +61,7 @@ _mut_bounded() {
   pid=$!
   while kill -0 "$pid" 2> /dev/null; do
     if [ "$ticks" -ge "$max" ]; then
-      { pkill -P "$pid"; kill "$pid"; } > /dev/null 2>&1 || true
+      _mut_kill_tree "$pid"
       wait "$pid" > /dev/null 2>&1 || true
       return 124   # return-class: relay
     fi
@@ -52,6 +69,15 @@ _mut_bounded() {
   done
   wait "$pid" || rc=$?
   return "$rc"   # return-class: relay
+}
+
+# _mut_sum <tree> <numstat file> — one hash of the bytes of every file a patch names, as the export holds them now ("missing" for one it does not).
+_mut_sum() {
+  local a d f
+  while IFS=$'\t' read -r a d f; do
+    [ -n "$f" ] || continue
+    if [ -f "$1/$f" ]; then git hash-object --no-filters -- "$1/$f" 2> /dev/null || echo unreadable; else echo missing; fi
+  done < "$2" | git hash-object --stdin 2> /dev/null
 }
 
 # _mut_field <patch file> <Name> — the header line `Name: value`, trimmed; empty when absent.
@@ -86,6 +112,7 @@ kit_mutant_gate() {
   cfg="$tmp/config.sh"; _mut_cfg "$repo" "$trunk" "$cfg"
   cmd="$(kit_declared_value "$cfg" MUTANT_CMD 2>/dev/null || true)"
   prep="$(kit_declared_value "$cfg" POST_MERGE_PREP 2>/dev/null || true)"
+  KIT_MUTANT_CMDSET="$cmd"   # the caller reads it: a key that moved matters only where the lever is on
   cg="$tmp/code.globs"; tg="$tmp/test.globs"
   _mut_globs "$cfg" CODE_GLOBS > "$cg"; _mut_globs "$cfg" TEST_GLOBS > "$tg"
   card_rel="$(git -C "$repo" ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
@@ -96,7 +123,8 @@ kit_mutant_gate() {
 
   # THE KEY: everything the check reads. A landing computes it before the lock (the runs are slow and the lock is not) and under it; a difference
   # means a mutant, the declared command or the card moved between the two, and the results do not stand.
-  { printf 'rev %s\ncmd %s\nprep %s\n' "$rev" "$cmd" "$prep"; cat "$cg" "$tg" "$tmp/listing"
+  { printf 'rev %s\ncmd %s\nprep %s\nverify %s\n' "$rev" "$cmd" "$prep" "$(git -C "$repo" rev-parse --verify --quiet "$trunk:scripts/verify.sh" 2>/dev/null || echo none)"
+    cat "$cg" "$tg" "$tmp/listing"
     kit_qa_verdict_rows "$card_file" | while IFS= read -r _r; do printf '%s %s\n' "$(kit_md_row_cell "$_r" 1)" "$(kit_md_row_cell "$_r" 2)"; done; } > "$tmp/key.in"
   KIT_MUTANT_KEY="$(git hash-object --stdin < "$tmp/key.in" 2>/dev/null || echo unreadable)"
   if [ "$mode" = key ]; then rm -rf "$tmp"; return 0; fi
@@ -116,9 +144,23 @@ kit_mutant_gate() {
   if [ "$n" -eq 0 ]; then
     echo "MUTANT_CHECK: did not run — the branch changes no CODE_GLOBS path (no code change)"; rm -rf "$tmp"; return 0
   fi
-  # in a subshell: a refusal inside exits it, and the scratch directory is removed here whichever way it ended
-  local rc=0
-  ( _mut_armed "$repo" "$trunk" "$id" "$rev" "$tmp" "$cmd" "$prep" "$cg" "$tg" "$card_file" "$mdir" ) || rc=$?
+  if [ "$mode" = plan ]; then
+    echo "MUTANT_CHECK (dry run): armed — MUTANT_CMD would run once on the unmutated export of the branch and once for each of the $(grep -c '[.]patch$' "$tmp/listing") mutant file(s) on the trunk, before the lock"
+    rm -rf "$tmp"; return 0
+  fi
+  local rc=0 sub _kq_t _kq_h _kq_i
+  # THE CARD'S OWN VERDICT COMES FIRST: a card the table refuses (a FAIL row, a HUMAN_NEEDED row, no evidence) is refused for that reason, without paying for the runs
+  ( kit_qa_verdict_check "$card_file" "$id" "$repo" "$rev" "$trunk" ) || { rc=$?; rm -rf "$tmp"; exit "$rc"; }
+  # THE RUNS ARE A BACKGROUND JOB WITH A RECORDED PID, so a TERM, HUP or INT to this script (before the lock, nothing else is armed) reaps the run's whole tree and removes
+  # the scratch directory; a refusal inside exits the job with its status, and the directory is removed here whichever way it ended.
+  _kq_t="$(trap -p TERM)"; _kq_h="$(trap -p HUP)"; _kq_i="$(trap -p INT)"
+  ( _mut_armed "$repo" "$trunk" "$id" "$rev" "$tmp" "$cmd" "$prep" "$cg" "$tg" "$card_file" "$mdir" ) &
+  sub=$!
+  trap '_mut_kill_tree "$sub"; rm -rf "$tmp"; exit 143' TERM
+  trap '_mut_kill_tree "$sub"; rm -rf "$tmp"; exit 129' HUP
+  trap '_mut_kill_tree "$sub"; rm -rf "$tmp"; exit 130' INT
+  wait "$sub" || rc=$?
+  eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
   rm -rf "$tmp"
   [ "$rc" -eq 0 ] || exit "$rc"
   return 0
@@ -128,8 +170,11 @@ kit_mutant_gate() {
 _mut_armed() {
   local repo="$1" trunk="$2" id="$3" rev="$4" tmp="$5" cmd="$6" prep="$7" cg="$8" tg="$9" card_file="${10}" mdir="${11}"
   local blob path p ac boundary expect lines per_ac bad="" ids pass_ids waived="" counts="" n_total=0 line row v a d
-  local tree="$tmp/tree" t0 t1 base_s lim bout rc survivors="" wrong="" n_killed=0 nm
+  local tree="$tmp/tree" t0 t1 base_s lim bout rc survivors="" wrong="" n_killed=0 nm before
   : > "$tmp/patches"; : > "$tmp/waivers"
+  # THE EXPORT HAS NO .git, AND NO REPOSITORY ABOVE IT MAY BE FOUND: a TMPDIR inside a work tree would otherwise let `git apply` see that repository, ignore the patch's
+  # paths and exit 0, and the mutant would "survive" without ever being applied. Every git call here and the declared command inherit the ceiling.
+  GIT_CEILING_DIRECTORIES="$(cd "$tmp" && pwd -P)"; export GIT_CEILING_DIRECTORIES
   while IFS=$'\t' read -r blob path; do
     case "$path" in
       */waivers.txt) git -C "$repo" show "$trunk:$path" > "$tmp/waivers" 2>/dev/null || true ;;
@@ -201,6 +246,11 @@ _mut_armed() {
   bout="$tmp/baseline.out"; t0="$(date +%s)"
   rc=0; _mut_bounded 3600 "$tree" "$cmd" "$bout" || rc=$?
   t1="$(date +%s)"; base_s=$((t1 - t0))
+  if [ "$rc" -eq 124 ]; then
+    kit_refuse 1 mutant-check-could-not-run \
+      "Error: MUTANT_CMD (${cmd}) TIMED OUT after an hour on the UNMUTATED export of ${rev:0:9}, so no result on a mutant would mean anything." \
+      "Next: the project owner shortens MUTANT_CMD (it should be the quick gate), then re-run. NOTHING WAS CHANGED."
+  fi
   if [ "$rc" -ne 0 ]; then
     kit_refuse 1 mutant-check-could-not-run \
       "Error: MUTANT_CMD (${cmd}) exited ${rc} on the UNMUTATED export of ${rev:0:9}, so no result on a mutant would mean anything." \
@@ -216,12 +266,16 @@ _mut_armed() {
     if ! ( cd "$tree" && git apply --check "$p.diff" ) > /dev/null 2>&1; then
       bad="${bad}  ${nm}: does not apply to the branch at ${rev:0:9} (Dev moved the lines it names; QA re-cuts it at the branch tip)"$'\n'; continue
     fi
-    ( cd "$tree" && git apply "$p.diff" ) > /dev/null 2>&1
+    before="$(_mut_sum "$tree" "$p.num")"
+    if ! ( cd "$tree" && git apply "$p.diff" ) > /dev/null 2>&1 || [ "$(_mut_sum "$tree" "$p.num")" = "$before" ]; then
+      ( cd "$tree" && git apply -R "$p.diff" ) > /dev/null 2>&1 || true
+      bad="${bad}  ${nm}: applying it changed no byte of the export (the file it names is not the one the branch holds)"$'\n'; continue
+    fi
     rc=0; _mut_bounded "$lim" "$tree" "$cmd" "$tmp/run.out" || rc=$?
     if ! ( cd "$tree" && git apply -R "$p.diff" ) > /dev/null 2>&1; then
       kit_refuse 1 mutant-check-could-not-run \
-        "Error: ${nm} could not be taken back out of the scratch export, so the next result would mean nothing." \
-        "Next: the project owner reads ${tree} is a plain directory made for this run; re-run finish-pr.sh. NOTHING WAS CHANGED."
+        "Error: ${nm} could not be taken back out of the scratch export (git apply -R failed), so the next result would mean nothing." \
+        "Next: re-run finish-pr.sh; if it fails the same way, the project owner reads ${tree}, a plain directory made for this run, and the patch's last hunk. NOTHING WAS CHANGED."
     fi
     if [ "$rc" -eq 124 ]; then
       kit_refuse 1 mutant-check-could-not-run \

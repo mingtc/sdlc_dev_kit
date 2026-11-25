@@ -206,8 +206,10 @@ case_finish_pr_mutant_runs_before_the_lock() {
   local id="$SB_PREFIX-779"
   # the declaration is single-quoted in config.sh, so the path is double-quoted inside it
   _mz_world "$id" "sh tests/run.sh && test ! -e \"$SB_WORK/.kanban-wt.lock\""
+  mkdir -p "$SB_TMP/tmpd"
   _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
-  _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" a
+  _mz_commit_trunk "$id"; _mz_branch "$id"; MZ_ENV="TMPDIR=$SB_TMP/tmpd" _mz_land "$id" a
+  ls "$SB_TMP/tmpd" 2>/dev/null | grep 'finish-pr-mutants' >/dev/null && cf "the mutant check left its scratch directory behind: $(ls "$SB_TMP/tmpd" | tr '\n' ' ')"
   [ "$MZ_RC" -eq 0 ] || cf "MUTANT_CMD asserts the board lock is not held, and a landing that runs it before the lock exited $MZ_RC: $(printf '%s' "$MZ_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)"
   case "$MZ_OUT" in *"MUTANT_CHECK: PASS — 1 killed"*) : ;; *) cf "the mutant check did not run and pass: $(printf '%s' "$MZ_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   [ ! -e "$SB_WORK/.kanban-wt.lock" ] || cf "a lock is left behind: $(ls -la "$SB_WORK/.kanban-wt.lock" | head -2 | tr '\n' ' ')"
@@ -221,11 +223,118 @@ case_finish_pr_mutant_hang_is_could_not_run_not_killed() {
   make_sandbox
   local id="$SB_PREFIX-780"
   _mz_world "$id"
-  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/ok() { \[ "\$1" -le 10 \]; }/ok() { while :; do :; done; }/'
+  # the mutant makes `ok` start a child (sleep 3171) that outlives a kill of the shell alone: the watchdog must take the whole tree
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/ok() { \[ "\$1" -le 10 \]; }/ok() { sleep 3171; }/'
   _mz_commit_trunk "$id"; _mz_branch "$id"
   MZ_ENV="KIT_MUTANT_MIN_SECONDS=2" _mz_land "$id" a
   _mz_refused mutant-check-could-not-run a "a hang"
+  pgrep -f 'sleep 3171' >/dev/null 2>&1 && { cf "the watchdog left the hung command's child (sleep 3171) running"; pkill -f 'sleep 3171' >/dev/null 2>&1 || true; }
   case "$MZ_OUT" in *"did not finish within"*) : ;; *) cf "the refusal does not say the run did not finish: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
   finish "finish-pr.sh reads a MUTANT_CMD that hangs with a mutant applied as could-not-run, never as a kill"
+  teardown
+}
+
+# R1 — a TMPDIR inside a git work tree must not let git find that repository from the export
+case_finish_pr_mutant_export_ignores_an_outer_work_tree() {
+  cf_reset
+  make_sandbox
+  local id="$SB_PREFIX-781"
+  _mz_world "$id"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"; _mz_branch "$id"
+  mkdir -p "$SB_WORK/.tmpx"; printf '.tmpx/\n' >> "$SB_WORK/.git/info/exclude"
+  MZ_ENV="TMPDIR=$SB_WORK/.tmpx" _mz_land "$id" a
+  [ "$MZ_RC" -eq 0 ] || cf "a killed mutant with TMPDIR inside the project's work tree — finish-pr.sh exited $MZ_RC: $(printf '%s' "$MZ_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)"
+  case "$MZ_OUT" in *"mutant-survived"*|*"surviving mutant"*) cf "a mutant git never applied (it found the outer repository) was read as surviving: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+  finish "the mutant export is judged on its own: with TMPDIR inside a git work tree a correct branch is not refused for a mutant that git never applied"
+  teardown
+}
+
+# R2 — a signal during the runs reaps the run's whole tree and leaves no scratch
+case_finish_pr_mutant_runs_are_reaped_on_a_signal() {
+  cf_reset
+  make_sandbox
+  local id="$SB_PREFIX-782" pid n=0
+  _mz_world "$id"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/ok() { \[ "\$1" -le 10 \]; }/ok() { sleep 3172; }/'
+  _mz_commit_trunk "$id"; _mz_branch "$id"
+  mkdir -p "$SB_TMP/tmpsig"
+  bash -c 'cd "$1" && exec env FINISH_PR_TEST_ALLOW_STUB=1 FINISH_PR_VERIFY_CMD=true FINISH_PR_PREMERGE_CMD=true KIT_PROGRESS_DIR="$2" TMPDIR="$3" "$1/scripts/finish-pr.sh" "$4"' _ "$SB_WORK" "$SB_TMP/rec-sig" "$SB_TMP/tmpsig" "$id" > "$SB_TMP/sig.out" 2>&1 &
+  pid=$!
+  while [ "$n" -lt 300 ] && ! pgrep -f 'sleep 3172' >/dev/null 2>&1; do sleep 0.5; n=$((n + 1)); done
+  pgrep -f 'sleep 3172' >/dev/null 2>&1 || cf "the hung mutant command never started, so the signal row has no subject"
+  kill -TERM "$pid" 2>/dev/null || true
+  n=0; while [ "$n" -lt 100 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.3; n=$((n + 1)); done
+  kill -0 "$pid" 2>/dev/null && { cf "finish-pr.sh did not exit after a TERM"; kill -KILL "$pid" 2>/dev/null || true; }
+  sleep 1
+  pgrep -f 'sleep 3172' >/dev/null 2>&1 && { cf "the hung command's process survived the signal (sleep 3172)"; pkill -f 'sleep 3172' >/dev/null 2>&1 || true; }
+  ls "$SB_TMP/tmpsig" 2>/dev/null | grep 'finish-pr-mutants' >/dev/null && cf "the mutant check left its scratch directory after a signal: $(ls "$SB_TMP/tmpsig" | tr '\n' ' ')"
+  origin_has_path "src/other.sh" && cf "the branch was merged"
+  finish "a TERM to finish-pr.sh while the mutant runs are going reaps the run's whole process tree and removes its scratch directory"
+  teardown
+}
+
+# R3 — the key: an input that moves between the runs and the lock refuses. Two inputs, each in a sandbox of its own: a mutant file on the trunk, and the trunk's runner.
+_mz_inputs_changed() {   # <waivers|verify>
+  local id="$SB_PREFIX-783"
+  _mz_world "$id" "sh tests/run.sh && sh \"$SB_TMP/bump.sh\""
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"; _mz_branch "$id"
+  local edit
+  case "$1" in
+    waivers) edit="printf 'AC9: two words here\\n' >> \"dev/evidence/$id/mutants/waivers.txt\"" ;;
+    verify)  edit="printf '# a trunk edit to the runner\\n' >> scripts/verify.sh" ;;
+  esac
+  # the declared command, run once, edits the remote trunk: an input the check read has moved when the lock is taken
+  cat > "$SB_TMP/bump.sh" <<BUMP_EOF
+#!/bin/sh
+[ -e "$SB_TMP/bumped" ] && exit 0
+touch "$SB_TMP/bumped"
+rm -rf "$SB_TMP/bump"
+git clone -q "$SB_ORIGIN" "$SB_TMP/bump" && cd "$SB_TMP/bump" && git config user.email t@t.invalid && git config user.name t \\
+  && git checkout -q "$SB_TRUNK" && $edit && git add -A && git commit -qm bump && git push -q origin "$SB_TRUNK"
+BUMP_EOF
+  _mz_land "$id" a
+  _mz_refused mutant-inputs-changed a "$1 changed"
+}
+case_finish_pr_mutant_inputs_changed_refuses() {
+  cf_reset
+  make_sandbox
+  _mz_inputs_changed waivers
+  teardown
+  make_sandbox
+  _mz_inputs_changed verify
+  finish "finish-pr.sh refuses with mutant-inputs-changed, merging nothing, when a mutant file on the trunk, or the trunk's scripts/verify.sh, changed while the mutant runs were going"
+  teardown
+}
+
+# R4 — the card's own verdict is refused before any mutant is paid for
+case_finish_pr_verdict_refusal_comes_before_the_mutant_runs() {
+  cf_reset
+  make_sandbox
+  local id="$SB_PREFIX-784"
+  _mz_world "$id" "sh tests/run.sh && touch \"$SB_TMP/mz-ran\""
+  _hn_plant "$SB_WORK/progress/dev_complete/$id-mut.md"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" a
+  [ "$MZ_RC" -ne 0 ] || cf "a HUMAN_NEEDED card landed"
+  _mz_refused_with a qa-verdict-human-needed || cf "no refusal=qa-verdict-human-needed record: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-300)"
+  [ ! -e "$SB_TMP/mz-ran" ] || cf "MUTANT_CMD ran for a card whose table the verdict check refuses"
+  finish "finish-pr.sh refuses a HUMAN_NEEDED card for its verdict before it pays for any mutant run"
+  teardown
+}
+
+# R5 — a dry run says whether the mutants would run, and runs none
+case_finish_pr_dry_run_says_whether_mutants_would_run() {
+  cf_reset
+  make_sandbox
+  local ida="$SB_PREFIX-785" out
+  _mz_world "$ida" "sh tests/run.sh && touch \"$SB_TMP/mz-ran\""
+  _mz_mutant "$ida" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$ida"; _mz_branch "$ida"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$ida" --dry-run 2>&1 )"
+  case "$out" in *"MUTANT_CHECK (dry run): armed"*) : ;; *) cf "a dry run of an armed landing does not say the mutants would run: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  [ ! -e "$SB_TMP/mz-ran" ] || cf "a dry run ran MUTANT_CMD"
+  finish "finish-pr.sh --dry-run says the mutant runs would happen, before the lock, and runs none"
   teardown
 }
