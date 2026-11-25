@@ -809,7 +809,7 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
     pn="${pk#"$PK_DIR"/}"; pn="${pn%."$PK_EXT"}"
     [ -f "$SRC/$pk" ] || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's manifest names $pk, which the kit does not hold." "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
     { sh "$SCRIPT_DIR/lib/kitpack.sh" ls "$SRC/$pk" > "$PKD/$pn.newls" && sh "$SCRIPT_DIR/lib/kitpack.sh" unpack "$SRC/$pk" "$PK_NEW" > /dev/null; } 2> "$PKD/err" \
-      || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's pack $pk cannot be read: $(head -1 "$PKD/err")" "Next: sh $SCRIPT_DIR/lib/kitpack.sh verify $SRC/$pk names what is wrong with it; unzip the release again from the original zip and run its copy, and if the fresh unzip fails the same way the release is damaged: report it."
+      || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's pack $pk cannot be read: $(head -1 "$PKD/err")" "Next: sh $SCRIPT_DIR/lib/kitpack.sh verify $SRC/$pk names what is wrong with it; take the release again from the original zip and run its copy, and if the fresh copy fails the same way the release is damaged: report it."
     : > "$PKD/$pn.oldls"; : > "$PKD/$pn.oldsha"; oldp=""
     oldrow="$( [ -f "$OLD_MAN" ] && awk -F'  ' -v p="$pk" '!/^#/ && $2 == p { print $1; exit }' "$OLD_MAN" )"
     # The old pack is the project's own copy when it is what the old manifest says the old kit shipped; a run killed after it
@@ -1268,7 +1268,7 @@ for l in ${PK_MOVED[@]+"${PK_MOVED[@]}"}; do
   mkdir -p "$ST/moved" && cp "$PKD/${l%%|*}.slim" "$ST/moved/${l%%|*}.paths" || fail_write "$STAGE_DIR/moved/${l%%|*}.paths"
 done
 for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
-  mkdir -p "$ST/packs" && cp "$SRC/$PK_DIR/${l%%|*}.$PK_EXT" "$ST/packs/${l%%|*}.$PK_EXT" || fail_write "$STAGE_DIR/packs/${l%%|*}.$PK_EXT"
+  mkdir -p "$ST/$PK_DIR" && cp "$SRC/$PK_DIR/${l%%|*}.$PK_EXT" "$ST/$PK_DIR/${l%%|*}.$PK_EXT" || fail_write "$STAGE_DIR/$PK_DIR/${l%%|*}.$PK_EXT"
 done
 for p in ${MERGE[@]+"${MERGE[@]}"}; do put "$(new_src "$p")" "$TGT/$(staged_rel "$p")" || fail_write "$(staged_rel "$p")"; done
 MOD_STAGED=()
@@ -1391,7 +1391,7 @@ MODNAMES_EOF
     for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
       IFS='|' read -r un_n un_c <<< "$l"
       un_names="$(awk 'NR <= 4 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } NR == 5 { printf ", and more" }' "$PKD/$un_n.undet" 2>/dev/null)"
-      echo "- [ ] files in a pack this project does not hold: the kit ships $un_c files in $PK_DIR/$un_n.$PK_EXT that are not in this tree ($un_names) and were not added, because this project's own copy of the old pack cannot be read (it was edited, or deleted and committed), so a file it deleted cannot be told from one that is new. If you want them, in this order: \`cp $STAGE_DIR/packs/$un_n.$PK_EXT $PK_DIR/$un_n.$PK_EXT\` (the kit's pack, which the merge item for the pack above stages too) and then \`./scripts/pack.sh unpack $un_n\`, which writes the missing files and touches none you hold"
+      echo "- [ ] files in a pack this project does not hold: the kit ships $un_c files in $PK_DIR/$un_n.$PK_EXT that are not in this tree ($un_names) and were not added, because this project's own copy of the old pack cannot be read (it was edited, or deleted and committed), so a file it deleted cannot be told from one that is new. If you want them, in this order: \`cp $STAGE_DIR/$PK_DIR/$un_n.$PK_EXT $PK_DIR/$un_n.$PK_EXT\` (the kit's pack, which the merge item for the pack above stages too) and then \`./scripts/pack.sh unpack $un_n\`, which writes the missing files and touches none you hold"
     done
     for p in ${REMOVED[@]+"${REMOVED[@]}"}; do
       if [ "$p" = CLAUDE.md ] && [ -n "$migrate_claude" ]; then
