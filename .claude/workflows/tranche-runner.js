@@ -180,7 +180,7 @@ HARD CAP — YOU ARE A LEAF WORKER: do NOT spawn subagents, and do not run workf
 this work yourself, in this context. Fan-out is the coordinator's decision, never yours.
 
 Ground rules (non-negotiable):
-- Read PROJECT.md first (only its "## Stack & run commands" and "## Quality bar"; QA also "## Quality gates"), then AGENTS.md, your role doc and the issue file.
+- Read PROJECT.md first (only its "## Stack & run commands" and "## Quality bar"; QA also "### The binding gate"), then AGENTS.md, your role doc and the issue file.
 - QUOTA-LEAN: targeted reads only; NEVER Read an image or a binary file and never screenshot (verify an artifact by hash / size / listing; a QA leg may cite an artifact row by path plus full blob sha, never reading the image); no full-suite or repeated-build runs beyond the gates named below.
 - OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact (what+why, no transcripts); Activity and progress.md notes carry evidence POINTERS, not pasted output.
 - REPORT CONTRACT (process/MANUAL.md § The leg-report contract): type every claim in the structured result — observed (a command with its output, or a path, a line and a verbatim quote of that line), inferred (with what you concluded it from), not_checked (what you did not check). A claim you did not see yourself is not observed. You dispatch nothing, so children is none.

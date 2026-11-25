@@ -1782,8 +1782,10 @@ case_runner_read_line_reads_project_md_by_section() {
     out="$(_rb_brief "$stub" "$1" '')"
     line="$(printf '%s\n' "$out" | grep '^- Read PROJECT.md' | sed -n '1p')"
     [ -n "$line" ] || { echo "the Dev brief has no '- Read PROJECT.md' line"; return; }
-    heads="$(printf '%s\n' "$line" | grep -o '"## [^"]*"' | sed 's/^"//; s/"$//')"
+    heads="$(printf '%s\n' "$line" | grep -o '"#\{2,3\} [^"]*"' | sed 's/^"//; s/"$//')"
     [ -n "$heads" ] || { echo "the read line names no PROJECT.md section, so it sends the worker to the whole file"; return; }
+    printf '%s\n' "$heads" | grep -Fx -- '### The binding gate' >/dev/null \
+      || echo "the read line does not name \"### The binding gate\", which QA reads"
     while IFS= read -r h; do
       awk -v h="$h" 'index($0, h) == 1 { c = substr($0, length(h) + 1, 1); if (c == "" || c == " ") f = 1 } END { exit !f }' "$proj" \
         || echo "the read line names '$h', and PROJECT.md has no such heading"
@@ -1800,6 +1802,9 @@ EOF
     sed 's/"## Quality bar"/"## Quality barr"/' "$wf/$r" > "$abl"
     if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the heading \"## Quality bar\" is not in $r's read line — re-anchor this case"
     else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) a heading renamed in $r's read line was not found — the heading check cannot bite"; fi
+    sed 's/; QA also "### The binding gate"//' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) QA's binding-gate heading is not in $r's read line — re-anchor this case"
+    else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the binding gate dropped from $r's read line was not found — the QA check cannot bite"; fi
     sed 's/^- Read PROJECT.md first.*$/- Read PROJECT.md first, then AGENTS.md, then your role doc, then the issue file./' "$wf/$r" > "$abl"
     [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the whole-file read line passed for $r — the section check cannot bite"
   done
