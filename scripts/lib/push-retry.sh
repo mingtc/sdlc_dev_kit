@@ -131,7 +131,7 @@ git_push_with_retry() {
           echo "       The rebase was aborted, so HEAD is back where this attempt started: $at_head."
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
-          echo "       Replay them with the escape (it also waives the guard's trailer rule for them), then push:"
+          echo "       Replay them with the escape (it also waives the guard's trailer rule for them; process/MANUAL.md, § Role-attribution commit prefixes), then push:"
           echo "         MSG_OK=1 git -C '$repo' rebase $remote/$branch"
           echo "         git -C '$repo' push $remote HEAD:$branch"
         } >&2

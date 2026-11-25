@@ -12,7 +12,7 @@
 #   • any other non-zero → non-blocking error (the call still proceeds)
 #
 # Behaviour:
-#   • the hat file EXISTS                    → allow (the hat is declared).
+#   • the hat file EXISTS and is not blank   → allow (the hat is declared; an empty file declares nothing).
 #   • target is the hat file itself          → allow (BOOTSTRAP: the agent must be
 #                                              able to CREATE the role file, else the
 #                                              gate is a permanent deadlock).
@@ -52,7 +52,10 @@ ROLE_FILE=""; [ -n "$ROLE_REL" ] && ROLE_FILE="$REPO_ROOT/$ROLE_REL"
 payload="$(cat 2>/dev/null || true)"
 
 # ── ALLOW #1 — the hat is declared. FIRST + unconditional (bulletproof).
-if [ -n "$REPO_ROOT" ] && [ -n "$ROLE_FILE" ] && [ -e "$ROLE_FILE" ]; then
+# A hat file with no non-blank character declares nothing, so it is the same as no file; one this user cannot read is
+# not judged (a gate that cannot read the file must not lock out a session that wrote it).
+if [ -n "$REPO_ROOT" ] && [ -n "$ROLE_FILE" ] && [ -e "$ROLE_FILE" ] \
+   && { [ ! -r "$ROLE_FILE" ] || grep '[^[:space:]]' "$ROLE_FILE" >/dev/null 2>&1; }; then
   exit 0
 fi
 
@@ -127,6 +130,7 @@ if [ -z "$ROLE_REL" ]; then
   msg4="  Read-only work needs no role; paths outside the repo are never gated."
 else
   msg1="✗ Role-declaration gate: no $ROLE_REL — refusing to mutate a repo file."
+  [ ! -e "$ROLE_FILE" ] || msg1="✗ Role-declaration gate: $ROLE_REL is empty, and a hat file with no role in it declares nothing — refusing to mutate a repo file."
   msg3="Next: confirm your hat BEFORE changing anything (the manual's § Execution discipline):
     write $ROLE_REL with a single line:  <Role> <scope>
       e.g.  Dev <PREFIX>-001

@@ -169,7 +169,9 @@ case_the_stop_hook_reason_lets_a_filed_question_be_reported() {
 # names; MSG_OK stays for a commit the actor did not write (an import, a replay). Each offer of it in the two hooks that
 # refuse says that, in one sentence, instead of five.
 #   (a) kit-init.sh prints no `MSG_OK=1 git commit -m`;
-#   (b) every refusal line in commit-msg and pre-commit that offers `MSG_OK=1 git commit …` carries "a commit you did not write".
+#   (b) every refusal line in commit-msg and pre-commit that offers `MSG_OK=1 git commit …` carries "a commit you did not write";
+#   (c) every such offer, and push-retry.sh's printed replay recipe, cites the manual's paragraph;
+#   (d) process/MANUAL.md carries that paragraph: what MSG_OK waives, and that it is for a commit you did not write.
 # =============================================================================
 case_the_printed_recipes_declare_a_hat_and_every_msg_ok_offer_states_one_condition() {
   cf_reset
@@ -182,7 +184,12 @@ case_the_printed_recipes_declare_a_hat_and_every_msg_ok_offer_states_one_conditi
     [ -f "$REAL_SCRIPTS/githooks/$f" ] || { cf "(b) githooks/$f is absent"; continue; }
     bad="$(grep -v '^[[:space:]]*#' "$REAL_SCRIPTS/githooks/$f" | grep 'MSG_OK=1 git commit …' | grep -vF 'a commit you did not write' || true)"
     [ -z "$bad" ] || cf "(b) githooks/$f offers MSG_OK without the one condition: $(printf '%s' "$bad" | tr '\n' '|' | cut -c1-200)"
+    bad="$(grep -v '^[[:space:]]*#' "$REAL_SCRIPTS/githooks/$f" | grep 'MSG_OK=1 git commit …' | grep -vF 'process/MANUAL.md' || true)"
+    [ -z "$bad" ] || cf "(c) githooks/$f offers MSG_OK without citing the manual's paragraph: $(printf '%s' "$bad" | tr '\n' '|' | cut -c1-200)"
   done
+  grep -F 'process/MANUAL.md' "$REAL_SCRIPTS/lib/push-retry.sh" >/dev/null || cf "(c) push-retry.sh's printed MSG_OK recipe does not cite the manual's paragraph"
+  grep -F 'MSG_OK=1' "$REAL_REPO_ROOT/process/MANUAL.md" >/dev/null || cf "(d) process/MANUAL.md has no paragraph on MSG_OK: the offers cite a home that does not exist"
+  grep -F 'you did not write' "$REAL_REPO_ROOT/process/MANUAL.md" >/dev/null || cf "(d) the manual's MSG_OK paragraph does not say it is for a commit you did not write"
   finish "$L"
 }
 
@@ -256,6 +263,89 @@ case_the_hat_mismatch_warning_names_the_next_step_that_applies() {
   err="$( cd "$leg" && env -u MSG_OK -u "$env_name" "$hook" "$SB_TMP/hn-msg2.txt" 2>&1 >/dev/null )"
   out="$(cd "$leg" && pwd -P)"
   printf '%s\n' "$err" | grep -F "rewrite $out/$rel" >/dev/null || cf "(b) against the checkout's own hat file the Next: does not say to rewrite it: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE DRIFT SCAN EXEMPTS THE SUBJECTS THE COMMIT HOOK EXEMPTS, FROM ONE FUNCTION, AND NO OTHERS.
+# check-board.sh arm [e] kept its own list of git's subjects "mirroring commit-msg's", and the two had drifted: the scan still
+# exempted the unquoted `Merge branch x` shapes and git's squash template that the hook refuses, so a hand-typed subject passed the
+# hook's neighbour and was never reported. Both now ask lib/attrib-trailer.sh's kit_subject_exemption, which holds the only list.
+#   (a) a quoted merge subject is not reported; an unquoted look-alike and the squash template are;
+#   (b) neither script carries a second copy of the merge shapes, and both call the function.
+# =============================================================================
+case_the_drift_scan_reads_the_commit_hooks_exemptions_from_one_function() {
+  cf_reset
+  local L="check-board arm [e] reports an unquoted merge subject and git's squash template, passes the quoted merge, and neither script carries a second list"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/commit-msg" cbs="$SB_WORK/scripts/check-board.sh" out f
+  [ -f "$hook" ] && [ -f "$cbs" ] || _fixture_die "case_the_drift_scan_reads_the_commit_hooks_exemptions_from_one_function: the sandbox ships no commit-msg hook or no check-board.sh"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1
+  sbcommit -q -m "init" >/dev/null 2>&1
+  sbcommit -q --allow-empty -m "[PM] a properly prefixed landing" >/dev/null 2>&1
+  sbcommit -q --allow-empty -m "Merge branch 'feature/x' into main" >/dev/null 2>&1
+  sbcommit -q --allow-empty -m "Merge branch cleanup of the board" >/dev/null 2>&1
+  sbcommit -q --allow-empty -m "Squashed commit of the following:" >/dev/null 2>&1
+  publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep -F 'subject lacks a [Role] prefix: Merge branch cleanup of the board' >/dev/null \
+    || cf "(a) an unquoted 'Merge branch cleanup …' subject was not reported: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'subject lacks a [Role] prefix: Squashed commit of the following:' >/dev/null \
+    || cf "(a) git's squash template was not reported"
+  printf '%s\n' "$out" | grep -F "subject lacks a [Role] prefix: Merge branch 'feature/x'" >/dev/null \
+    && cf "(a) a quoted merge subject was reported: the scan is narrower than the hook"
+  for f in "$hook" "$cbs"; do
+    grep -F '"Merge remote-tracking branch' "$f" >/dev/null && cf "(b) $(basename "$f") still carries its own list of merge shapes"
+    grep -F 'kit_subject_exemption' "$f" >/dev/null || cf "(b) $(basename "$f") does not call kit_subject_exemption"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — AN EMPTY HAT FILE DECLARES NO HAT.
+# Both gates tested only that the hat file exists, so `: > .kit/session-role` opened the editor gate and the commit gate with no
+# role behind them. A file with no non-blank character is now the same as no file, and the refusal says the file is empty, with the
+# Next: that already says how to declare one. A declaration that has text, the operator's waiver included, still passes.
+#   (a) require-role.sh blocks (exit 2) on a zero-byte and a blank-lines-only file, naming it empty; passes a role line and the waiver;
+#   (b) pre-commit refuses the same two, naming it empty, and does not call a role line or the waiver undeclared.
+# =============================================================================
+case_an_empty_hat_file_declares_no_hat() {
+  cf_reset
+  local L="require-role.sh and pre-commit refuse an empty or whitespace-only hat file, naming it empty, and pass a declared role and the operator waiver"
+  make_sandbox
+  local rr="$SB_WORK/scripts/hooks/require-role.sh" pc="$SB_WORK/scripts/githooks/pre-commit" rel row want body out rc payload
+  if [ ! -x "$rr" ] || [ ! -x "$pc" ]; then skp "$L" "require-role.sh or pre-commit absent"; teardown; return; fi
+  rel="$(_sandbox_hat_file)"
+  [ -n "$rel" ] || _fixture_die "hook-nits.sh: scripts/lib/hat-file.sh declares no KIT_HAT_FILE_REL"
+  publish_sandbox
+  payload="$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s/x.txt"},"cwd":"%s"}' "$SB_WORK" "$SB_WORK")"
+  echo x >> "$SB_WORK/ARCHIVE.md"; git -C "$SB_WORK" add ARCHIVE.md
+  for row in 'zero-byte:block' 'blank-lines:block' 'role:allow' 'waiver:allow'; do
+    want="${row##*:}"
+    mkdir -p "$SB_WORK/$(dirname "$rel")"
+    case "${row%%:*}" in
+      zero-byte)   : > "$SB_WORK/$rel" ;;
+      blank-lines) printf ' \n\t\n\n' > "$SB_WORK/$rel" ;;
+      role)        printf 'Dev SBX-001\n' > "$SB_WORK/$rel" ;;
+      waiver)      printf 'none — operator override: a test\n' > "$SB_WORK/$rel" ;;
+    esac
+    rc=0; out="$(printf '%s' "$payload" | env CLAUDE_PROJECT_DIR="$SB_WORK" "$rr" 2>&1)" || rc=$?
+    if [ "$want" = block ]; then
+      [ "$rc" -eq 2 ] || cf "(a) ${row%%:*}: require-role.sh exited $rc, want 2"
+      printf '%s\n' "$out" | grep -F 'empty' >/dev/null || cf "(a) ${row%%:*}: the refusal does not say the hat file is empty: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    else
+      [ "$rc" -eq 0 ] || cf "(a) ${row%%:*}: require-role.sh refused a declared hat (exit $rc): $out"
+    fi
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_COMMIT_HAT "$pc" 2>&1 )" || rc=$?
+    if [ "$want" = block ]; then
+      [ "$rc" -ne 0 ] || cf "(b) ${row%%:*}: pre-commit accepted a commit under an empty hat file"
+      printf '%s\n' "$out" | grep -F 'empty' >/dev/null || cf "(b) ${row%%:*}: the refusal does not say the hat file is empty: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    else
+      printf '%s\n' "$out" | grep -F 'no hat is declared' >/dev/null && cf "(b) ${row%%:*}: pre-commit called a declared hat undeclared: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    fi
+  done
   finish "$L"
   teardown
 }
