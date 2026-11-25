@@ -1874,7 +1874,7 @@ case_runner_dev_brief_states_one_tdd_rule() {
     for k in '' ',"docsPath":true'; do
       o="$(_rb_brief "$stub" "$1" "$k")"
       [ "$(printf '%s\n' "$o" | grep -F -c -- "$rule")" = 1 ] || echo "the brief${k:+ of a docs issue} does not state '$rule' exactly once"
-      printf '%s\n' "$o" | grep -F 'TEST_GLOBS' >/dev/null || echo "the brief${k:+ of a docs issue} does not key the rule on TEST_GLOBS"
+      printf '%s\n' "$o" | grep -F 'CODE_GLOBS or TEST_GLOBS' >/dev/null || echo "the brief${k:+ of a docs issue} does not key the rule on CODE_GLOBS or TEST_GLOBS"
       printf '%s\n' "$o" | grep -F -e 'no TDD cycle' -e 'no exceptions' >/dev/null && echo "the brief${k:+ of a docs issue} still holds a second TDD rule ('no TDD cycle' or 'no exceptions')"
     done
   }
@@ -1888,12 +1888,14 @@ case_runner_dev_brief_states_one_tdd_rule() {
     else [ -n "$(_td_findings "$abl")" ] || cf "(ablation) the rule reworded in a copy of $r was not found — the rule check cannot bite"; fi
     sed 's/TEST_GLOBS/the test globs/' "$wf/$r" > "$abl"
     [ -n "$(_td_findings "$abl")" ] || cf "(ablation) TEST_GLOBS taken out of a copy of $r was not found — the key check cannot bite"
+    sed 's/CODE_GLOBS or //' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) CODE_GLOBS taken out of a copy of $r was not found — the code key check cannot bite"
     sed 's/failing test first/failing test first, no exceptions/' "$wf/$r" > "$abl"
     [ -n "$(_td_findings "$abl")" ] || cf "(ablation) a second TDD rule added to a copy of $r was not found — the second-rule check cannot bite"
   done
   rm -rf "$dir"
   unset -f _td_findings
-  finish "both runners' Dev brief states '$rule' once, keyed on TEST_GLOBS, for a code issue and a docs one, with no second TDD rule, each check ablation-proven ($n runner(s), nothing dispatched)"
+  finish "both runners' Dev brief states '$rule' once, keyed on CODE_GLOBS or TEST_GLOBS, for a code issue and a docs one, with no second TDD rule, each check ablation-proven ($n runner(s), nothing dispatched)"
 }
 
 # CASE — the wave runner's Dev brief gives each leg one procedure for its branch.
