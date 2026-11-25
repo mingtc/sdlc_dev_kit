@@ -164,7 +164,7 @@ KIT_QAV_PLACEHOLDER_RE='^(n/a|na|none|tbd|see above|see below|-|—|x|\.\.\.|\?|
 
 # The verdict tokens a QA Verdict row may carry, exactly and case-sensitively — the set process/MANUAL.md
 # step 6 ratifies. A cell outside it is refused (qa-verdict-token-invalid), never read as a pass.
-KIT_QAV_VERDICTS='PASS PASS_AC_CORRECTED FAIL_AC FAIL_REGRESSION'
+KIT_QAV_VERDICTS='PASS PASS_AC_CORRECTED FAIL_AC FAIL_REGRESSION HUMAN_NEEDED'
 
 # THE EVIDENCE KINDS a QA Verdict row's third cell may carry, exactly and case-sensitively: the
 # built-in list below, plus one kind per line of every file under process/evidence-kinds.d/ (`#`
@@ -738,14 +738,21 @@ kit_md_row_cell() {
   }'
 }
 
-# kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role> — the gate on the trunk tip, for a move
-# to qa_complete/ that no finish-pr.sh landing vouches for (a change squash-merged by hand, a direct-to-trunk close).
-# It runs the trunk's committed `scripts/verify.sh --quick` in a fresh detached worktree at <trunk-rev>, prepared by
-# the trunk's POST_MERGE_PREP, so an edit or an untracked file in the caller's checkout cannot green a red trunk.
-# Exit 0 passes. 1 (or any other status) is a red, 2 a runner that did not run, 3 a gate that could not run: each is
-# refused through kit_refuse with its own rule id, before the move changes anything. The test seam
-# MOVE_ISSUE_GATE_CMD stands in for the runner only behind MOVE_ISSUE_TEST_ALLOW_STUB=1, and is then marked STUB.
-# _kqg_gate_cleanup — remove the fresh worktree kit_trunk_gate_check made (its repository and directory are in _KQG_REPO and _KQG_TMP); nothing when none is made.
+# kit_gate_run <repo> <tip> <kanban worktree> <tmp prefix> [options] — THE ONE MEASUREMENT of the quick gate: `scripts/verify.sh --quick` run in a
+# fresh detached worktree at <tip>, prepared by the trunk's POST_MERGE_PREP, so an edit or an untracked file in the caller's checkout
+# cannot green a red revision. Two callers state the question differently, the mover for the trunk tip at a move to qa_complete/ and the landing
+# for the branch tip about to merge, and each keeps its own refusal ids and texts; the measurement is this function's and nobody else's.
+#   --banner <text>         printed before the run; %TREE% is the worktree's path
+#   --staged-banner <text>  printed (a line each, \n separated) instead when the trunk's runner judges the tip: where <tip> changes
+#                           scripts/verify.sh, the kanban worktree's HEAD copy is staged beside it and runs in its place
+#                           (a sibling file, because the runner roots itself at its own directory's parent). Without this option the tip's own runner runs.
+#   --prep-line <text>      print this line before POST_MERGE_PREP runs, and let it and the runner print; otherwise both run quiet
+#   --stub <cmd> <dir>      the test seam: <cmd> runs in <dir> in the runner's place, and nothing is measured (--stub-quiet silences it)
+# It sets KIT_GATE_CLASS to pass, unavailable (no tree could be made), prep-failed (KIT_GATE_PREP_RC), stage-failed, refused (runner
+# exit 2), empty-table (exit 2, and `--list` says the table is empty), could-not-run (3) or failed (anything else), and KIT_GATE_RC. It
+# returns 0 whatever the class, so the caller decides; the worktree and the staged runner are gone when it returns, and a TERM, HUP or INT
+# while it runs removes them before the caller's own traps (saved here and put back) turn the signal into an exit.
+# _kqg_gate_cleanup — remove the fresh worktree kit_gate_run made (its repository and directory are in _KQG_REPO and _KQG_TMP); nothing when none is made.
 _kqg_gate_cleanup() {
   [ -n "${_KQG_TMP:-}" ] || return 0
   chmod -R u+w "$_KQG_TMP" 2>/dev/null || true
@@ -753,51 +760,109 @@ _kqg_gate_cleanup() {
   rm -rf "${_KQG_TMP:?}" 2>/dev/null || true
   _KQG_TMP=""
 }
-kit_trunk_gate_check() {
-  local repo="$1" rev="$2" kwt="$3" id="$4" role="$5" tip tmp="" prep rc=0 _kq_t _kq_h _kq_i
-  tip="$(git -C "$repo" rev-parse --verify --quiet "${rev}^{commit}" 2>/dev/null || true)"
-  [ -n "$tip" ] || kit_refuse 1 qa-complete-gate-tree-unavailable \
-    "Error: ${id} cannot move to qa_complete/: the trunk tip '${rev}' does not resolve, so there is no revision to run the gate on." \
-    "Next: fetch the remote's trunk (git -C '$repo' fetch), check the remote is reachable, then re-run the move. NOTHING WAS CHANGED."
-  if [ "${MOVE_ISSUE_TEST_ALLOW_STUB:-}" = "1" ] && [ -n "${MOVE_ISSUE_GATE_CMD:-}" ]; then
-    echo "Trunk gate: STUB — a test-only command ran in the gate's place; nothing was measured."
-    # shellcheck disable=SC2086  # the test seam's command is word-split on purpose
-    ( cd "$repo" && ${MOVE_ISSUE_GATE_CMD} ) > /dev/null 2>&1 || rc=$?
+kit_gate_run() {
+  local repo="$1" tip="$2" kwt="$3" prefix="$4" tmp="" tree prep runner="" staged="" list rc=0 _kq_t _kq_h _kq_i
+  local banner="" sbanner="" preplabel="" stub="" stubdir="" stubquiet=""
+  shift 4
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --banner) banner="$2"; shift 2 ;;
+      --staged-banner) sbanner="$2"; shift 2 ;;
+      --prep-line) preplabel="$2"; shift 2 ;;
+      --stub) stub="$2"; stubdir="$3"; shift 3 ;;
+      --stub-quiet) stubquiet=1; shift ;;
+      *) shift ;;
+    esac
+  done
+  KIT_GATE_CLASS=""; KIT_GATE_RC=0; KIT_GATE_PREP_RC=0
+  if [ -n "$stub" ]; then
+    if [ -n "$stubquiet" ]; then
+      # shellcheck disable=SC2086  # the test seam's command is word-split on purpose
+      ( cd "$stubdir" && ${stub} ) > /dev/null 2>&1 || rc=$?
+    else
+      # shellcheck disable=SC2086
+      ( cd "$stubdir" && ${stub} ) || rc=$?
+    fi
   else
-    if ! tmp="$(mktemp -d "${TMPDIR:-/tmp}/move-issue-gate.XXXXXX" 2>/dev/null)" \
+    if [ -z "$tip" ] || ! tmp="$(mktemp -d "${TMPDIR:-/tmp}/${prefix}.XXXXXX" 2>/dev/null)" \
        || ! git -C "$repo" worktree add --detach --quiet "$tmp/tree" "$tip" > /dev/null 2>&1; then
       [ -z "$tmp" ] || rm -rf "$tmp"
-      kit_refuse 1 qa-complete-gate-tree-unavailable \
-        "Error: ${id} cannot move to qa_complete/: could not make a fresh worktree at ${tip:0:9}, the trunk tip, to run the gate in." \
-        "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git -C '$repo' worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED."
+      KIT_GATE_CLASS=unavailable; return 0
     fi
-    # A SIGNAL WHILE THE GATE RUNS REMOVES THE WORKTREE: it was removed only after the gate returned, so a TERM, HUP or INT left a full checkout and its
-    # registration in the repository. The caller's own traps (the lock's, which turn a signal into an exit) are saved here and put back below.
+    tree="$tmp/tree"
     _KQG_REPO="$repo"; _KQG_TMP="$tmp"
     _kq_t="$(trap -p TERM)"; _kq_h="$(trap -p HUP)"; _kq_i="$(trap -p INT)"
     trap '_kqg_gate_cleanup; exit 143' TERM
     trap '_kqg_gate_cleanup; exit 129' HUP
     trap '_kqg_gate_cleanup; exit 130' INT
     prep="$(kit_declared_value "$kwt/scripts/config.sh" POST_MERGE_PREP 2>/dev/null || true)"
-    if [ -n "$prep" ] && ! ( cd "$tmp/tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1; then
-      git -C "$repo" worktree remove --force "$tmp/tree" > /dev/null 2>&1 || true; rm -rf "$tmp"
-      kit_refuse 1 qa-complete-gate-prep-failed \
-        "Error: POST_MERGE_PREP failed in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
-        "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in), then re-run the move. NOTHING WAS CHANGED."
+    if [ -n "$prep" ]; then
+      [ -z "$preplabel" ] || echo "${preplabel}${prep}"
+      if [ -n "$preplabel" ]; then ( cd "$tree" && sh -c "$prep" < /dev/null ) || KIT_GATE_PREP_RC=$?
+      else ( cd "$tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1 || KIT_GATE_PREP_RC=$?; fi
+      if [ "$KIT_GATE_PREP_RC" -ne 0 ]; then
+        _kqg_gate_cleanup
+        eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
+        KIT_GATE_CLASS=prep-failed; return 0
+      fi
     fi
-    echo "Trunk gate (blocking): scripts/verify.sh --quick, run in a fresh worktree at ${tip:0:9}"
-    if [ -x "$tmp/tree/scripts/verify.sh" ]; then ( cd "$tmp/tree" && ./scripts/verify.sh --quick ) || rc=$?; else rc=2; fi
-    git -C "$repo" worktree remove --force "$tmp/tree" > /dev/null 2>&1 || true; rm -rf "$tmp"
-    _KQG_TMP=""
+    runner="$tree/scripts/verify.sh"
+    if [ -n "$sbanner" ] && git -C "$kwt" cat-file -e HEAD:scripts/verify.sh 2>/dev/null \
+       && ! git -C "$kwt" diff --quiet HEAD "$tip" -- scripts/verify.sh 2>/dev/null; then
+      if ! { runner="$(mktemp "$tree/scripts/.verify-trunk.XXXXXX")" \
+             && git -C "$kwt" show HEAD:scripts/verify.sh > "$runner" && chmod +x "$runner"; }; then
+        [ -z "$runner" ] || rm -f "$runner"
+        _kqg_gate_cleanup
+        eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
+        KIT_GATE_CLASS=stage-failed; return 0
+      fi
+      staged=1
+    fi
+    if [ -n "$staged" ]; then printf '%s\n' "${sbanner//%TREE%/$tree}"; else printf '%s\n' "${banner//%TREE%/$tree}"; fi
+    if [ -x "$runner" ]; then ( cd "$tree" && "$runner" --quick ) || rc=$?; else rc=2; fi
+    if [ "$rc" -eq 2 ] && [ -x "$runner" ]; then
+      list="$("$runner" --list 2>/dev/null || true)"
+      case "$list" in *"the table is empty"*) KIT_GATE_CLASS=empty-table ;; esac
+    fi
+    _kqg_gate_cleanup
     eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
   fi
-  case "$rc" in
-    0) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
-    2) kit_refuse 1 qa-complete-gate-refused-to-run \
+  KIT_GATE_RC="$rc"
+  [ -n "$KIT_GATE_CLASS" ] && return 0
+  case "$rc" in 0) KIT_GATE_CLASS=pass ;; 2) KIT_GATE_CLASS=refused ;; 3) KIT_GATE_CLASS=could-not-run ;; *) KIT_GATE_CLASS=failed ;; esac
+  return 0
+}
+
+# kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role> — the gate on the trunk tip, for a move
+# to qa_complete/ that no finish-pr.sh landing vouches for (a change squash-merged by hand, a direct-to-trunk close).
+# It runs the measurement of kit_gate_run on <trunk-rev>. Exit 0 passes. 1 (or any other status) is a red, 2 a runner that did not
+# run, 3 a gate that could not run: each is refused through kit_refuse with its own rule id, before the move changes anything.
+# The test seam MOVE_ISSUE_GATE_CMD stands in for the runner only behind MOVE_ISSUE_TEST_ALLOW_STUB=1, and is then marked STUB.
+kit_trunk_gate_check() {
+  local repo="$1" rev="$2" kwt="$3" id="$4" role="$5" tip
+  tip="$(git -C "$repo" rev-parse --verify --quiet "${rev}^{commit}" 2>/dev/null || true)"
+  [ -n "$tip" ] || kit_refuse 1 qa-complete-gate-tree-unavailable \
+    "Error: ${id} cannot move to qa_complete/: the trunk tip '${rev}' does not resolve, so there is no revision to run the gate on." \
+    "Next: fetch the remote's trunk (git -C '$repo' fetch), check the remote is reachable, then re-run the move. NOTHING WAS CHANGED."
+  if [ "${MOVE_ISSUE_TEST_ALLOW_STUB:-}" = "1" ] && [ -n "${MOVE_ISSUE_GATE_CMD:-}" ]; then
+    echo "Trunk gate: STUB — a test-only command ran in the gate's place; nothing was measured."
+    kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --stub "${MOVE_ISSUE_GATE_CMD}" "$repo" --stub-quiet
+  else
+    kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --banner "Trunk gate (blocking): scripts/verify.sh --quick, run in a fresh worktree at ${tip:0:9}"
+  fi
+  case "$KIT_GATE_CLASS" in
+    pass) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
+    unavailable) kit_refuse 1 qa-complete-gate-tree-unavailable \
+        "Error: ${id} cannot move to qa_complete/: could not make a fresh worktree at ${tip:0:9}, the trunk tip, to run the gate in." \
+        "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git -C '$repo' worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
+    prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
+        "Error: POST_MERGE_PREP failed in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
+        "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in), then re-run the move. NOTHING WAS CHANGED." ;;
+    refused|empty-table) kit_refuse 1 qa-complete-gate-refused-to-run \
          "Error: the trunk's quick gate REFUSED TO RUN (verify.sh exit 2: an empty or malformed GATES table, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
          "       Nothing about the trunk was measured: this is the gate's own configuration. A move that no finish-pr.sh landing vouches for needs a gate that runs." \
          "Next: declare at least one gate of class core or select in the GATES table of scripts/verify.sh on the trunk (./scripts/verify.sh --list prints the table; the runner's own refusal names anything else it needs) and land it with ./scripts/register-commit.sh, then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
-    3) kit_refuse 1 qa-complete-gate-could-not-run \
+    could-not-run) kit_refuse 1 qa-complete-gate-could-not-run \
          "Error: the trunk's quick gate COULD NOT RUN (verify.sh exit 3: a gate never executed, and none failed) — ${id} cannot move to qa_complete/." \
          "       Nothing about the trunk was measured." \
          "Next: fix what the gate needs to start (its summary names it: a command it could not execute, the runner itself, or the trunk's POST_MERGE_PREP), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
@@ -869,7 +934,7 @@ kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
   local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
-  local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
+  local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
   local _qrow _qid _qverdict _qkind _qptr _qptr_stripped
   local _qav_cell_dir=0 _qav_cell_bad="" _qav_cell_broken="" _qav_cell_res _qav_cell_next="" _qav_cell_bnext=""
@@ -1079,6 +1144,7 @@ kit_qa_verdict_check() {
     esac
     case "$_qverdict" in
       FAIL_AC|FAIL_REGRESSION) _qav_fail_rows="${_qav_fail_rows}${_qav_fail_rows:+, }${_qid}" ;;
+      HUMAN_NEEDED) _qav_human_rows="${_qav_human_rows}${_qav_human_rows:+, }${_qid}" ;;
     esac
   done <<< "$_qav_rows"
 
@@ -1164,7 +1230,7 @@ kit_qa_verdict_check() {
       "       NOTHING WAS CHANGED."
   fi
 
-  if [ -n "$_qav_table_ids" ] && [ "$_qav_quoted_rows" -eq 0 ] && [ -z "$_qav_fail_rows" ]; then   # a FAIL row is refused below as the reason this is no PASS landing
+  if [ -n "$_qav_table_ids" ] && [ "$_qav_quoted_rows" -eq 0 ] && [ -z "$_qav_fail_rows" ] && [ -z "$_qav_human_rows" ]; then   # a FAIL row is refused below as the reason this is no PASS landing
     local _qav_k _qav_unquoted=""
     for _qav_k in $_qav_kinds; do
       case "$_qav_k" in test|file:line) ;; *) _qav_unquoted="${_qav_unquoted}${_qav_unquoted:+|}${_qav_k}" ;; esac
@@ -1182,7 +1248,7 @@ kit_qa_verdict_check() {
 
   if [ -n "$_qav_token_bad" ]; then
     kit_refuse 1 qa-verdict-token-invalid \
-      "Error: ${issue_id}'s QA Verdict table has row(s) whose verdict is not one of the four tokens: ${_qav_token_bad}" \
+      "Error: ${issue_id}'s QA Verdict table has row(s) whose verdict is not one of the ratified tokens: ${_qav_token_bad}" \
       "       A row's verdict is exactly one of ${KIT_QAV_VERDICTS// / | }," \
       "       spelled so (case-sensitive) and nothing else. (.claude/roles/qa.md step 6.)" \
       "Next: set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md step 6); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
@@ -1195,6 +1261,15 @@ kit_qa_verdict_check() {
       "       A row whose own verdict is FAIL_AC or FAIL_REGRESSION cannot ship under an overall PASS." \
       "       (.claude/roles/qa.md step 4, step 6.)" \
       "Next: this is not a PASS landing. Record the card's verdict as FAIL_AC or FAIL_REGRESSION and send it back to Dev (.claude/roles/qa.md step 6); do not change a row's verdict to make it land." \
+      "       NOTHING WAS CHANGED."
+  fi
+
+  if [ -n "$_qav_human_rows" ]; then
+    kit_refuse 1 qa-verdict-human-needed \
+      "Error: ${issue_id}'s QA Verdict table has HUMAN_NEEDED row(s): ${_qav_human_rows}" \
+      "       QA could not verify these AC(s): the row is a question to a human, not a PASS, so this is not a PASS landing." \
+      "       (.claude/roles/qa.md step 6.)" \
+      "Next: the principal answers the question the row cites (./scripts/ask.sh wrote it; the Answer block ends the file), or the card waits in blocked/ with a --note naming the question. Then QA re-walks the AC with the answer and sets the row to PASS (the answer is the new evidence), FAIL_AC (back to Dev), or PASS_AC_CORRECTED with [decision: D-NN] on the AC bullet; commit the card with ./scripts/register-commit.sh and re-run." \
       "       NOTHING WAS CHANGED."
   fi
 
