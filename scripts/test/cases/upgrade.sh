@@ -500,6 +500,13 @@ case_kit_upgrade_no_op_skips_only_a_removed_optional_member() {
   done <<MR_ROWS_EOF
 $(awk -F'  ' '!/^#/ && NF >= 4 && $4 == "DELETE-IF-UNUSED" { print $2 }' "$REAL_REPO_ROOT/process/KIT-MANIFEST")
 MR_ROWS_EOF
+  # An add-on whose directory this project deleted leaves its manifest rows behind, so the control is no more whole there.
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    [ -e "$REAL_REPO_ROOT/${rel%/*}" ] || { skp_lived "$L" "$rel is the manifest of an add-on this project removed, so the control with every member present has no subject"; teardown; return; }
+  done <<MR_MOD_EOF
+$(awk -F'  ' '!/^#/ && $2 ~ /\/module\.manifest$/ { print $2 }' "$REAL_REPO_ROOT/process/KIT-MANIFEST")
+MR_MOD_EOF
   [ -f "$REAL_REPO_ROOT/consumers/README.md" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: consumers/README.md, the member this case removes, is not in this tree."
   [ -f "$REAL_REPO_ROOT/process/MANUAL.md" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: process/MANUAL.md is the KEEP file this case removes, and it is absent."
   local out
