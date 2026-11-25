@@ -176,7 +176,9 @@ enumeration is a normal close and **completes without error** — a retirement s
 a run that armed nothing would make every clean close look broken, which is how a step gets
 skipped.
 **Not in:** killing the run. Deciding to stop work is a human's call informed by these
-observations.
+observations. **Also not in: the bound on one runaway session.** An unattended launch's turn and
+spend caps (`.claude/settings.unattended.json.example`, its `_LAUNCH_LINE`) stop a session that never ends;
+the harness documents no wall-clock cap, so none is shipped, and the scheduler's own timeout is the operator's.
 
 ## 6. REFERENCE IMPLEMENTATION
 
