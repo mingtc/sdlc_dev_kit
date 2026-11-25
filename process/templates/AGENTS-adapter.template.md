@@ -24,7 +24,7 @@
 
 **How this project is developed.** <project name> runs a **filesystem-as-kanban** process with **roles
 as hats**. The transferable half of that process is [`process/MANUAL.md`](process/MANUAL.md) —
-**read it; this file does not repeat it.** The project-specific facts (stack, run commands, the
+**a reference: read the section a step cites; this file does not repeat it.** The project-specific facts (stack, run commands, the
 quality bar, the gates, credentials, the active-roles table) live in
 [`PROJECT.md`](PROJECT.md) — **read that first, every session.**
 
@@ -44,7 +44,7 @@ it needs, and offer to enable it; enable one only on their yes.
 
 1. Read [`PROJECT.md`](PROJECT.md).
 2. Check the board: `<the command that lists the status folders>` — the folder IS the status.
-3. Run the drift report: `<your check-board command>`.
+3. Run the drift report: `<your check-board command>`, unless the session-start hook already printed it.
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool**
    (an editor, a shell command, a commit): write `.kit/session-role`, one line `<Role> <scope>`
    (create `.kit/` if absent). A commit is refused without it. The role doc in `.claude/roles/` is
