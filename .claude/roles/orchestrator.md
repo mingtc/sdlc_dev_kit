@@ -116,14 +116,14 @@ paste; the skill loads this role doc and drives the flow below. Variants:
        now so the human pre-answers and the run doesn't stop mid-flight.
      - *GATE B*: confirm the policy — act on clear-cut, park uncertain.
    - Hand-back — anything that's actually new PM scope, not orchestratable.
-2. Wait for approval + the human's answers to any pre-surfaced decisions — attended only.
+2. **Wait for approval** + the human's answers to any pre-surfaced decisions — attended only.
    Unattended (`KIT_UNATTENDED=1`) there is nobody to wait for: the plan and each
    pre-surfaced decision are filed through `scripts/ask.sh` with a working default (the
    skill's step 0.4 has the calls), the plan stands as that recorded default, and the run
    goes on to step 3. A decision that blocks one issue parks that issue, never the run
    ([`process/doctrine/orchestration.md`](../../process/doctrine/orchestration.md) § A.5's
    unattended corollary); the launch line is in `.claude/settings.unattended.json.example`.
-3. Run continuously through the approved set per § The two-phase model, under the pause
+3. **Run continuously** through the approved set per § The two-phase model, under the pause
    law below. Do not pause between issues.
 
 ### An answered question is ready work
