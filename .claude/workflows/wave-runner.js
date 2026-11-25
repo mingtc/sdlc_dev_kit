@@ -82,13 +82,18 @@ function holdLanding(issue) {
   return `do NOT land it: no ./scripts/finish-pr.sh and no merge by hand. This issue records no sign-off decision (signoff is unset), and a runner QA leg never merges net-new public surface on its own PASS: park it. Leave the branch unmerged and the issue in dev_complete/, append the progress.md QA line as "verified, not landed: sign-off not recorded", and report landing=deferred. That is a SUCCESS (LAND_READY), not a failure: the operator lands it after reading the diff, or sets signoff and re-runs.`
 }
 
+// THE TIER LINE, shared with tranche-runner.js and held identical by the self-test. The run plan places each issue on
+// the rigor-tier ladder (process/doctrine/rigor-tiers.md); the runner carries that into the Dev brief and invents none.
+const TIERS = ['1', '2', '3']
+const tierOf = issue => issue.tier === undefined ? 'not set, so place the change on the rigor-tier ladder yourself' : `TIER ${issue.tier}`
+
 // A misspelled per-issue key is refused by name: `depends_on` defaults to [], so a typo
 // (`depends_ons`) would otherwise run the issue solo. Derive this set from the fields this file
 // reads, not from tranche-runner's (this runner also reads worktreeMode, phase, restartNote):
 //   grep -oE 'issue\.[a-zA-Z_]+' .claude/workflows/wave-runner.js | sort -u | grep -v '^issue\.sh$'
 const ISSUE_KEYS = new Set(['id', 'branch', 'title', 'devModel', 'devEffort', 'qaModel', 'qaEffort',
   'devAgentType', 'qaAgentType', 'gates', 'depends_on', 'extraDev', 'extraQA', 'role', 'docsPath',
-  'parkable', 'worktreeMode', 'phase', 'restartNote', 'signoff'])
+  'parkable', 'worktreeMode', 'phase', 'restartNote', 'tier', 'signoff'])
 {
   const strays = []
   for (const w of ['wave1', 'wave2']) {
@@ -106,6 +111,11 @@ const ISSUE_KEYS = new Set(['id', 'branch', 'title', 'devModel', 'devEffort', 'q
     if (it && typeof it === 'object' && it.signoff !== undefined && !SIGNOFF.includes(it.signoff)) badSignoff.push(`${w}:${it.id || '<no id>'}.signoff=${JSON.stringify(it.signoff)}`)
   }
   if (badSignoff.length) throw new Error(`wave-runner: signoff must be ${SIGNOFF.join(' or ')}, or omitted (which holds the landing): ${badSignoff.join(', ')}`)
+  const badTier = []
+  for (const w of ['wave1', 'wave2']) for (const it of (ARGS[w] ?? [])) {
+    if (it && typeof it === 'object' && it.tier !== undefined && !TIERS.includes(String(it.tier))) badTier.push(`${w}:${it.id || '<no id>'}.tier=${JSON.stringify(it.tier)}`)
+  }
+  if (badTier.length) throw new Error(`wave-runner: tier must be ${TIERS.join(', ')}, or omitted: ${badTier.join(', ')}`)
 }
 
 if ((ARGS.wave1 ?? []).length === 0 && (ARGS.wave2 ?? []).length === 0) {
@@ -348,6 +358,7 @@ ${COMMON}${wt}
 ${chain}
 ${resume}
 Requirements:
+- Tier: ${tierOf(issue)}. TIER 1 skips brainstorming and writing-plans; TIER 2 and 3 run the full chain.
 - ${issue.docsPath ? 'Docs work: no TDD cycle — each AC still needs its own evidence pointer (file:line or command + result).' : 'TDD per the test-driven-development skill: failing test first, no exceptions.'}
 - ${CFG.gateCmd} green before handoff; paste the observed result line into test_evidence.
 - Every AC has a passing test, or a documented justification in progress.md for why it cannot be automated. For an AC whose deliverable is prose describing code behaviour, being a description is NOT that justification: each behavioural claim needs a test or a file:line QA can check it against.

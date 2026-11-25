@@ -242,6 +242,7 @@ QA_SCHEMA|^const QA_SCHEMA =|^}
 PARK_SCHEMA|^const PARK_SCHEMA =|^}
 gatesOf()|^function gatesOf[(]|^}
 the sign-off gate|^const SIGNOFF =|^}
+the tier line|^const TIERS =|^const tierOf =
 the leg-report contract helpers|^const CHILDREN =|^const settled ='
 
 # <file> <start ERE> <end ERE>: the start line through the first LATER line matching end.
@@ -1805,6 +1806,50 @@ EOF
   rm -rf "$dir"
   unset -f _rl_findings
   finish "both runners' read line names PROJECT.md sections that exist, never the whole file, and each check is ablation-proven ($n runner(s), nothing dispatched)"
+}
+
+# CASE — each runner's Dev brief carries the issue's rigor tier, and refuses a tier that is not one.
+#
+# The tier is the one signal that sends a Dev leg down the lite chain (TIER 1 skips brainstorming and
+# writing-plans). A runner that cannot carry it leaves every leg on the full chain; one that takes any value
+# would carry a typo as an instruction.
+case_runner_brief_carries_the_issues_tier() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" dir stub stub2 r t out n=0 abl
+  [ -d "$wf" ] || _fixture_die "case_runner_brief_carries_the_issues_tier: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's Dev brief carries the issue's tier" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; stub2="$dir/brief.mjs"
+  _runner_record_stub "$stub"; _wf_brief_stub "$stub2"
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    for t in 1 2 3; do
+      out="$(_rb_brief "$stub" "$wf/$r" ",\"tier\":$t")"
+      printf '%s\n' "$out" | grep -F -- "- Tier: TIER $t" >/dev/null || cf "$r: a tier $t issue's Dev brief has no '- Tier: TIER $t' line"
+    done
+    out="$(_rb_brief "$stub" "$wf/$r" ',"tier":"2"')"
+    printf '%s\n' "$out" | grep -F -- '- Tier: TIER 2' >/dev/null || cf "$r: a tier given as the string \"2\" is not carried as TIER 2"
+    out="$(_rb_brief "$stub" "$wf/$r" '')"
+    printf '%s\n' "$out" | grep -F -- '- Tier: not set' >/dev/null || cf "$r: an issue with no tier says nothing about it in the Dev brief"
+    out="$(node "$stub2" "$wf/$r" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
+    { printf '%s' "$out" | grep -F '"ok":false' >/dev/null && printf '%s' "$out" | grep -F '"briefs":0' >/dev/null && printf '%s' "$out" | grep -F 'tier' >/dev/null; } \
+      || cf "$r did not refuse tier 4 by name at 0 agents: $(printf '%s' "$out" | cut -c1-200)"
+    # ABLATION, one per check: the value check removed, and the key dropped from the admitted set.
+    abl="$dir/$r"
+    sed 's/!TIERS\.includes(String(it\.tier))/false/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the value check '!TIERS.includes(String(it.tier))' is not in $r — re-anchor this case"
+    else
+      out="$(node "$stub2" "$abl" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
+      printf '%s' "$out" | grep -F '"ok":true' >/dev/null || cf "(ablation) with the value check removed, $r still refused tier 4 — the refusal check cannot bite"
+    fi
+    sed "s/'tier', //" "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) 'tier' is not in $r's ISSUE_KEYS — re-anchor this case"
+    else
+      out="$(node "$stub2" "$abl" "$(_rb_args "$r" ',"tier":1')" 2>&1)"
+      printf '%s' "$out" | grep -F '"ok":false' >/dev/null || cf "(ablation) with 'tier' out of ISSUE_KEYS, $r still took a tier — the admitted-key check cannot bite"
+    fi
+  done
+  rm -rf "$dir"
+  finish "both runners' Dev brief carries the issue's tier (or says none is set) and refuse a tier outside 1, 2 and 3 by name at 0 agents, each check ablation-proven ($n runner(s), nothing dispatched)"
 }
 
 # CASE — settings.json.example never glosses a placeholder it does not contain.
