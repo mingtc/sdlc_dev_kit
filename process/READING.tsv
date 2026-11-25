@@ -52,7 +52,7 @@ qa-dispatched	QA	process/MODULES.md		on-demand	the person asks for something a d
 qa-dispatched	QA	process/contracts/role-gate.md		on-demand	a commit is refused for the missing hat, or the form of `.kit/session-role` is in doubt	Rule: [`process/contracts/role-gate.md`]			
 qa-dispatched	QA	progress.md		on-demand	the leg writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			
 qa-dispatched	QA	.claude/skills/test-driven-development/SKILL.md		on-demand	the review judges a test the diff added				
-orchestrator	Orchestrator	.claude/skills/orchestrate/SKILL.md		read			97974	120471	
+orchestrator	Orchestrator	.claude/skills/orchestrate/SKILL.md		read			97982	120471	
 orchestrator	Orchestrator	.claude/roles/orchestrator.md		read		Read only what isn't loaded yet:			
 orchestrator	Orchestrator	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 orchestrator	Orchestrator	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
