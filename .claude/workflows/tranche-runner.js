@@ -87,7 +87,7 @@ function holdLanding(issue) {
 // THE TIER LINE, shared with wave-runner.js and held identical by the self-test. The run plan places each issue on
 // the rigor-tier ladder (process/doctrine/rigor-tiers.md); the runner carries that into the Dev brief and invents none.
 const TIERS = ['1', '2', '3']
-const tierOf = issue => issue.tier === undefined ? 'not set, so place the change on the rigor-tier ladder yourself' : `TIER ${issue.tier}`
+const tierOf = issue => issue.tier === undefined ? 'not set, so run the full skill chain' : `TIER ${issue.tier}`
 
 // An omitted issue list is refused by name, at 0 agents. A misspelled per-issue key is refused by
 // name too: `depends_on` defaults to [], so a typo (`depends_ons`) would otherwise run the issue
