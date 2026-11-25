@@ -2056,7 +2056,7 @@ case_release_manifest_tarball_is_vendored_by_the_updaters_fast_path() {
   out="$(run_release 1.1.0)"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) the manifest-mode cut failed (rc=$rc): $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
   [ "$(dist_files | grep -c 'tar.gz')" = 1 ] || cf "(a) the dist branch does not carry exactly one tarball: $(dist_files | tr '\n' ' ')"
-  dist_files | grep -qx 'thing-v1.1.0.tar.gz' || cf "(a) the tarball is not named thing-v1.1.0.tar.gz: $(dist_files | tr '\n' ' ')"
+  dist_files | grep -x 'thing-v1.1.0.tar.gz' >/dev/null || cf "(a) the tarball is not named thing-v1.1.0.tar.gz: $(dist_files | tr '\n' ' ')"
 
   # (b) a consumer vendors it, by the dist branch and not by a build.
   mkdir -p "$P"
