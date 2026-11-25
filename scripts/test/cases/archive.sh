@@ -510,7 +510,7 @@ EOF
   local recon="$R/reconstructed.md"
   {
     sed -n '1,/^## Log[[:space:]]*$/p' "$R/progress.md"   # preamble (through "## Log")
-    sed '1,6d' "$chunk"                                    # archived pre (strip the YAML header)
+    sed '1,7d' "$chunk"                                    # archived pre (strip the YAML header: four keys, the closing rule and the blank line)
     sed '1,/^## Log[[:space:]]*$/d' "$R/progress.md"       # retained post
   } > "$recon"
   if ! diff -q "$R/original.md" "$recon" >/dev/null 2>&1; then
@@ -521,7 +521,8 @@ EOF
   # the line.
   local reported routed
   reported="$(printf '%s\n' "$out" | sed -n 's/^Found \([0-9][0-9]*\) entries.*/\1/p')"
-  routed="$(grep -cE '^## [0-9]{4}-[0-9]{2}-[0-9]{2}|^### [0-9]{4}-[0-9]{2}-[0-9]{2}|^(- )?[0-9]{4}-[0-9]{2}-[0-9]{2} ' "$chunk")"
+  # The same nesting the script routes by: a bare or bulleted dated line is a boundary outside a `## DATE` entry, and under a `### DATE` session only when it is later than the session.
+  routed="$(awk 'function dateof(l) { match(l, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/); return substr(l, RSTART, 10) } /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; dh = 1; next } /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; if (!dh) { h3 = 1; h3d = dateof($0) } next } /^### / { h3 = 0; next } /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh { if (h3 && dateof($0) <= h3d) next; n++; h3 = 0 } END { print n + 0 }' "$chunk")"
   [ "$reported" = "$routed" ] \
     || cf "count != routed: it reported '$reported' but the awk routed '$routed' boundaries"
   grep -qxF '### 2026-07-19' "$chunk" || cf "the date-at-EOL header is missing from the history chunk"

@@ -93,7 +93,7 @@
 #                    a second lane — a parallel worker, an orchestrated tranche, a
 #                    background job that also moves cards — it can destroy work you
 #                    never saw.
-#   --landed-at <sha>  For finish-pr.sh only, on a move to qa_complete: the squash commit it just
+#   --landed-at <sha>  Normally passed by finish-pr.sh, on a move to qa_complete: the squash commit it just
 #                    landed after checking the branch. The `## QA Verdict` and AC-drift checks are skipped for
 #                    that move (a refusal after the squash would leave the code merged with the card still
 #                    in dev_complete/). <sha> must be that card's own squash commit on the trunk, or
@@ -215,12 +215,23 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
          git switch ${_held_trunk} && git pull --ff-only && ./scripts/move-issue.sh <the same arguments>${_held_edit}
        If the trunk's copy cannot do this, ask the human: there is no override."
   fi
+  # THE TOOL ACTS ON THE REPOSITORY OF THE WORKING DIRECTORY, not the one its own scripts/ sits in. Run by path from another repository, the trunk it cannot find
+  # is that repository's, and a Next: that says to fetch it sends the reader the wrong way: say whose project each is.
+  _held_mine="$(cd "$SCRIPT_DIR/.." 2>/dev/null && _gc="$(git rev-parse --git-common-dir 2>/dev/null)" && [ -n "$_gc" ] && cd "$_gc" 2>/dev/null && pwd -P || true)"
+  _held_here="$(_gc="$(git rev-parse --git-common-dir 2>/dev/null)" && [ -n "$_gc" ] && cd "$_gc" 2>/dev/null && pwd -P || true)"
+  if [ -n "$_held_mine" ] && [ "$_held_here" != "$_held_mine" ]; then
+    if [ -n "$_held_here" ]; then _held_where="repository ${_held_here%/.git}"; else _held_where="which is not inside a git repository"; fi
+    _held_err="$_held_err
+       The working directory ($PWD, $_held_where) is not the project this copy of the tool belongs to (${_held_mine%/.git}): the tool acts on the repository it is run from."
+    _held_next="Next: run it from inside ${_held_mine%/.git} (cd there), or use the scripts/ of the repository you are in. If you meant this directory, the steps below apply.
+       ${_held_next#Next: }"
+  fi
   # NOTHING IS SOURCED HERE, not even the refusal helper: a library that has just failed the comparison
   # could redefine `exit`. So the refusal is printed in plain shell, and its progress record is not written.
   printf '%s\n%s\n' "$_held_err" "$_held_next" >&2
   exit 1   # exit-class: internal
 fi
-unset _held_files _held_help _held_rem _held_trunk _held_off _held_noref _held_rl _a _f
+unset _held_files _held_help _held_rem _held_trunk _held_off _held_noref _held_rl _held_mine _held_here _held_where _a _f
 
 # shellcheck source=lib/kanban-worktree.sh
 . "$SCRIPT_DIR/lib/kanban-worktree.sh"
@@ -255,11 +266,8 @@ kwt_hold_output
 # ── THE PROGRESS RECORD — OPTIONAL (process/contracts/progress-record.md). This script is the
 #    role-side consumer: the caller's --role and id assign the `<role>:<issue-id>` actor, so no
 #    role doc reports it. Guarded like role-set.sh; absent, every call is a no-op.
-# shellcheck source=lib/progress-record.sh
-if [ ! -r "$SCRIPT_DIR/lib/progress-record.sh" ] || ! . "$SCRIPT_DIR/lib/progress-record.sh" \
-   || ! command -v kit_progress >/dev/null 2>&1; then
-  kit_progress() { :; }
-fi
+#    lib/refuse.sh (sourced above) loads lib/progress-record.sh itself; this is only the fallback for a tree that lacks it.
+command -v kit_progress >/dev/null 2>&1 || kit_progress() { :; }
 
 # THE TARGETS THIS TOOL ACCEPTS are the board's status folders, from the one file that declares
 # them; the header token, the refusal and the checks below read the variable.
@@ -349,6 +357,16 @@ if [ -n "$LANDED_AT" ] && { [ "$NOTE_ONLY" -eq 1 ] || [ "$TARGET" != "qa_complet
     "Error: --landed-at belongs to a move to qa_complete (got '${TARGET:-no target}')." \
     "Next: re-run without --landed-at."
 fi
+
+# A NOTE IS ONE LINE: it becomes ONE Activity bullet, and a second line of it was written as a second bullet (a forged entry under another role and date, or a
+# heading) with the call returning 0. The commit subject is folded to one line already; the card's entry is refused rather than folded, because the caller who
+# typed two lines meant two things.
+case "$NOTE" in
+  *$'\n'*)
+    kit_refuse 1 note-holds-newline \
+      "Error: --note holds a newline. A note is written as ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
+      "Next: re-run with the note on one line (say it in one sentence, or run --note-only once per entry)." ;;
+esac
 
 # A NOTE-ONLY APPEND WITHOUT A NOTE IS AN EMPTY RECORD. The move has a defensible
 # default note ("git mv to <target>/.") because the move itself is the fact being
@@ -486,7 +504,7 @@ if probe_board "$PROBE_REF" && [ "$PROBE_SEEN" -gt 0 ] && [ "$PROBE_HIT" -eq 0 ]
 fi
 
 # A trunk holding commits its remote lacks is refused BEFORE the lock, the bootstrap and the sync: a landing goes on
-# the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check all five landers share).
+# the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check every lander shares).
 git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
 
 # Acquire the lock BEFORE touching the worktree (never a half-applied move).
@@ -622,7 +640,7 @@ else
          || { case "$_mv_subj" in "["*"] ${ISSUE_ID}: "*" (squash-merge "*")") false ;; *) true ;; esac; }; then
         kit_refuse 1 landed-at-unverified \
           "Error: --landed-at '${LANDED_AT}' is not ${ISSUE_ID}'s squash commit on ${_mv_trunk}, so the QA Verdict check was not skipped." \
-          "       finish-pr.sh passes the commit it landed; nothing else is exempt." \
+          "       finish-pr.sh passes the commit it landed (by hand only where its own Next: says so); the sha is verified either way." \
           "Next: drop --landed-at — the move then reads the card's table on the trunk — and, if the table is not filled yet, fill it and commit it to the trunk with ./scripts/register-commit.sh first. NOTHING WAS CHANGED."
       fi
       _mv_qa_check="skipped-landed-at:${_mv_landed:0:12}"
@@ -722,7 +740,7 @@ if [ -n "$SET_PR" ]; then
       echo "pr:    already '${SET_PR}' — left unchanged (idempotent)."
     else
       PR_TMP="$(mktemp)"
-      LC_ALL=C awk -v repl="$DESIRED_LINE" 'BEGIN{done=0} done==0 && /^pr:/{print repl; done=1; next} {print}' "$DEST" > "$PR_TMP"  # card-read-exempt: writes the pr: line; the read above goes through kit_card_field
+      KIT_PR_LINE="$DESIRED_LINE" LC_ALL=C awk 'BEGIN{done=0} done==0 && /^pr:/{print ENVIRON["KIT_PR_LINE"]; done=1; next} {print}' "$DEST" > "$PR_TMP"  # card-read-exempt: writes the pr: line; the read above goes through kit_card_field
       mv "$PR_TMP" "$DEST"
       echo "pr:    set to '${SET_PR}' (was: '${CUR_PR}')"
     fi
