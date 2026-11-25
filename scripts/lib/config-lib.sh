@@ -14,6 +14,8 @@
 #
 # Override a scalar knob at runtime via env var (not POST_MERGE_PREP, not the glob arrays), e.g.:
 #   ISSUE_PREFIX=TEST ./scripts/new-issue.sh foo --id TEST-001
+# QA_COMPLETE_THRESHOLD and PRD_PREFIX are also read by check-board.sh from scripts/config.sh's text, never from the environment, so an override of those two
+# reaches the scripts that source this file and not the board report's archive-sweep arm or its PRD surface.
 #
 # The TRUNK is deliberately NOT a knob here: it resolves from <remote>/HEAD
 # (scripts/lib/kanban-worktree.sh kwt_resolve), and the project adapter states it

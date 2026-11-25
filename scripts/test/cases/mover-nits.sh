@@ -206,3 +206,61 @@ case_the_archive_index_unescapes_a_title_and_names_a_blank_one() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — THE MOVER SAYS SO WHEN IT IS RUN FROM A DIFFERENT PROJECT THAN ITS OWN.
+# move-issue.sh acts on the repository of the WORKING DIRECTORY, not the one its own scripts/ sits in (a design several board scripts share, stated only in code
+# comments). Run by path from another repository it refused for the trunk it could not find there, with a Next: that sent the reader to fetch a trunk in the wrong
+# repository. The refusal now names both: the project this copy belongs to, and the repository it was run in.
+#   (a) run from a repository with no trunk to read: refused, rc 1, and the output says the working directory is not the project the tool belongs to, naming both paths;
+#   (b) CONTROL: --help from the same place still exits 0 (a usage request always succeeds).
+# =============================================================================
+case_the_mover_names_the_project_when_run_from_another_repository() {
+  cf_reset
+  local L="move-issue.sh run from another repository refuses saying the working directory is not the project its scripts/ belongs to, naming both, and --help still exits 0 there"
+  make_sandbox
+  local mv="$SB_WORK/scripts/move-issue.sh" other="$SB_TMP/otherrepo" out rc
+  [ -f "$mv" ] || { skp "$L" "move-issue.sh absent"; teardown; return; }
+  mkdir -p "$other"; git -C "$other" init -q >/dev/null 2>&1; git -C "$other" config user.email t@sandbox.invalid; git -C "$other" config user.name t
+  : > "$other/f"; git -C "$other" add f >/dev/null 2>&1; MSG_OK=1 git -C "$other" commit -q -m "[PM] a repository that is not the project" >/dev/null 2>&1 || _fixture_die "mover-nits.sh: could not commit in the other repository"
+  rc=0; out="$( cd "$other" && "$mv" "$SB_PREFIX-1" in_progress --role Dev 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) run from another repository exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -F 'is not the project this copy of the tool belongs to' >/dev/null || cf "(a) the refusal does not say the working directory is not the tool's project: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "$other" >/dev/null || cf "(a) the refusal does not name the repository it was run in ($other)"
+  printf '%s\n' "$out" | grep -F "$SB_WORK" >/dev/null || cf "(a) the refusal does not name the project the tool belongs to ($SB_WORK)"
+  rc=0; ( cd "$other" && "$mv" --help >/dev/null 2>&1 ) || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b control) --help from another repository exited $rc"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — WHAT THE MOVER'S HEADER AND ITS NEIGHBOURS SAY, HELD TO WHAT THEY DO.
+# Five small statements the code had drifted from, held as one textual case because each is a sentence over a fact the scripts and contracts already carry:
+#   (a) `--landed-at` is "normally passed by finish-pr.sh", since the landing's own `branch-already-landed` Next: has the operator pass it by hand (the sha is verified either way);
+#   (b) no script types the count of landers ("all five landers"): it says "every lander" (finish-pr.sh and push-retry.sh already do);
+#   (c) move-issue.sh does not source progress-record.sh a second time (lib/refuse.sh loads it) and keeps only the no-op fallback;
+#   (d) lib/config-lib.sh says QA_COMPLETE_THRESHOLD and PRD_PREFIX are read from scripts/config.sh's text by check-board.sh, so an environment override does not reach them;
+#   (e) board-mover.md calls the folder names it uses the reference implementation's defaults, and lists a note holding a newline among its refusals.
+# =============================================================================
+case_the_movers_header_and_neighbours_say_what_they_do() {
+  cf_reset
+  local L="move-issue.sh's --landed-at is said to be normally passed by finish-pr.sh; no mover script types a count of landers; move-issue.sh does not re-source progress-record.sh; config-lib.sh names the two knobs check-board reads from text; board-mover.md says its folder names are defaults and lists the newline refusal"
+  make_sandbox
+  local mv="$SB_WORK/scripts/move-issue.sh" ar="$SB_WORK/scripts/archive.sh" cl="$SB_WORK/scripts/lib/config-lib.sh" bm="$REAL_REPO_ROOT/process/contracts/board-mover.md" n
+  [ -f "$mv" ] && [ -f "$cl" ] || { skp "$L" "move-issue.sh or config-lib.sh absent"; teardown; return; }
+  grep -F 'For finish-pr.sh only' "$mv" >/dev/null && cf "(a) the usage still says --landed-at is 'For finish-pr.sh only'"
+  grep -F 'Normally passed by finish-pr.sh' "$mv" >/dev/null || cf "(a) the usage does not say --landed-at is normally passed by finish-pr.sh"
+  n="$(grep -c 'all five landers' "$mv" "$ar" 2>/dev/null | awk -F: '{ s += $2 } END { print s + 0 }')"
+  [ "$n" -eq 0 ] || cf "(b) $n line(s) of move-issue.sh and archive.sh still type 'all five landers'"
+  n="$(grep -cE '^[[:space:]]*(if .*)?\. "\$SCRIPT_DIR/lib/progress-record\.sh"' "$mv" || true)"
+  [ "${n:-0}" -eq 0 ] || cf "(c) move-issue.sh still sources lib/progress-record.sh itself ($n line(s)); lib/refuse.sh loads it"
+  grep -E 'command -v kit_progress.*\|\| *kit_progress\(\)' "$mv" >/dev/null || cf "(c) move-issue.sh has no 'command -v kit_progress || kit_progress() { :; }' fallback"
+  grep -F 'read by check-board.sh from scripts/config.sh' "$cl" >/dev/null || cf "(d) config-lib.sh does not say check-board.sh reads QA_COMPLETE_THRESHOLD and PRD_PREFIX from scripts/config.sh's text"
+  if [ -f "$bm" ]; then
+    grep -F "reference implementation's defaults" "$bm" >/dev/null || cf "(e) board-mover.md does not call its folder names the reference implementation's defaults"
+    grep -F 'holds a newline' "$bm" >/dev/null || cf "(e) board-mover.md does not list a note holding a newline among its refusals"
+  fi
+  finish "$L"
+  teardown
+}

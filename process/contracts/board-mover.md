@@ -119,6 +119,8 @@ to change and making every change self-recording.
   because "already there, nothing to do" is false for the caller who wanted to record something.
   This refusal is **scoped to a move** and must never reach a note-only append: applying it there is
   precisely what makes a mandated declaration unperformable by its named tool.
+- A **note that holds a newline**, on a move or a note-only append ⇒ refuse (`note-holds-newline`): a note is
+  one Activity entry, and a second line of it would be a second entry under another role and date.
 - A **note-only append with no note** ⇒ refuse. A move has a defensible default note, because the
   move itself is the fact being recorded; here the note is the entire content.
 - A **note-only append whose note would read as a status declaration** — it carries a transition
@@ -220,7 +222,7 @@ checkout contract's problem, and a reimplementation may solve it any way it like
   without touching the operator's workspace; contracted separately in
   [kanban-worktree.md](kanban-worktree.md).
 - The lifecycle's member states are configuration, not contract — the project's set is named in
-  its own adapter document.
+  its own adapter document; the folder names this sheet uses (`todo/`, `dev_complete`, `qa_complete`, `done/`) are the reference implementation's defaults.
 - **`--discard-dirty` is the § 2 wait-never-discard invariant's explicit escape hatch, and it is
   SINGLE-OPERATOR-ONLY.** It exists for the case where you know the uncommitted state is your own
   half-applied move. In any run with a **second lane** — a parallel worker, an orchestrated
