@@ -1414,7 +1414,7 @@ case_module_list_leaves_quietly_when_its_reader_closes_and_shows_a_failed_write(
     err="$SB_TMP/mq-$mode.err"; rc=0
     ( cd "$P" && [ "$mode" = default ] || trap '' PIPE
       set -o pipefail
-      env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" </dev/null | grep -q 'modules this kit ships' ) || rc=$?
+      env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" </dev/null | { IFS= read -r _l && case "$_l" in *'modules this kit ships'*) ;; *) false ;; esac; } ) || rc=$?
     [ "$rc" -eq 0 ] || cf "($mode) module.sh list into a reader that stopped after the first line made the pipeline exit $rc"
     [ ! -s "$err" ] || cf "($mode) module.sh list wrote to stderr after its reader had gone: $(tr '\n' '|' < "$err" | cut -c1-200)"
   done
