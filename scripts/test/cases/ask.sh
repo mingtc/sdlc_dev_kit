@@ -1294,7 +1294,7 @@ _ask_posture_named() { grep -rhoE '\./scripts/[a-z0-9-]+\.sh' "$1/.claude/roles"
 _ask_posture_gaps() {
   local f="$1" t="$2" n
   for n in $(_ask_posture_named "$t"); do
-    _ask_posture_allowed "$f" | grep -qx "$n" || _ask_posture_exempt "$f" | grep -qx "$n" || echo "$n"
+    _ask_posture_allowed "$f" | grep -x "$n" >/dev/null || _ask_posture_exempt "$f" | grep -x "$n" >/dev/null || echo "$n"
   done
   echo '--'
   for n in $(_ask_posture_allowed "$f"); do [ -f "$t/scripts/$n" ] || echo "$n"; done
@@ -1322,7 +1322,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   n="$(printf '%s\n' "$out" | awk 'f {print} /^--$/ {f=1}' | tr '\n' ' ')"
   [ -z "$n" ] || cf "(a) the allow list names script(s) the kit does not ship: $n"
   for n in $(_ask_posture_exempt "$f"); do
-    _ask_posture_named "$t" | grep -qx "$n" || cf "(c) _NOT_ALLOWED_UNATTENDED exempts $n, which no role doc or skill names any more"
+    _ask_posture_named "$t" | grep -x "$n" >/dev/null || cf "(c) _NOT_ALLOWED_UNATTENDED exempts $n, which no role doc or skill names any more"
   done
   for n in 'Read(./.env)' 'Bash(git push --force' 'Bash(MSG_OK=*)' 'Edit(scripts/githooks/**)'; do
     grep -qF "\"$n" "$f" || cf "(d) the deny list does not hold $n"
