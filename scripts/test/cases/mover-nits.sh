@@ -186,7 +186,7 @@ case_the_recovery_index_row_uses_the_local_day_the_chunk_recorded() {
 # with `title: "<one-line summary>"` was indexed under that placeholder with nothing said. The line now holds the unescaped title, and the preview (which is what a
 # person reads before --apply) names a title that still holds an `<angle-bracket>` blank, once, with the card.
 #   (a) a title written `"He said \"no\" and a \\ slash"` is indexed as `He said "no" and a \ slash`;  (b) a title `"<one-line summary>"` draws a warning naming the card;
-#   (c) CONTROL: a plain title draws none.
+#   (c) CONTROL: a plain title draws none;  (d) ids 999 and 1000 are listed in numeric order, 1000 first.
 # =============================================================================
 case_the_archive_index_unescapes_a_title_and_names_a_blank_one() {
   cf_reset
@@ -197,12 +197,16 @@ case_the_archive_index_unescapes_a_title_and_names_a_blank_one() {
   seed_issue qa_complete "$SB_PREFIX-953" escaped chore '"He said \"no\" and a \\ slash"'
   seed_issue qa_complete "$SB_PREFIX-954" blank chore '"<one-line summary>"'
   seed_issue qa_complete "$SB_PREFIX-955" plain chore "A plain title"
+  seed_issue qa_complete "$SB_PREFIX-999" nines chore "Id nine ninety-nine"
+  seed_issue qa_complete "$SB_PREFIX-1000" thousand chore "Id one thousand"
   publish_sandbox
   rc=0; out="$( cd "$SB_WORK" && ./scripts/archive.sh 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "the preview exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   printf '%s\n' "$out" | grep -F -- '- '"$SB_PREFIX"'-953 [chore] He said "no" and a \ slash' >/dev/null || cf "(a) the escaped title is not indexed unescaped: $(printf '%s' "$out" | grep -F "$SB_PREFIX-953" | cut -c1-200)"
   { printf '%s\n' "$out" | grep -F 'Warning: a title below still holds an <angle-bracket> blank' >/dev/null && printf '%s\n' "$out" | grep -F "  $SB_PREFIX-954: <one-line summary>" >/dev/null; } || cf "(b) a title that is still a blank draws no warning naming the card: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -E "^  $SB_PREFIX-(953|955): " >/dev/null && cf "(c control) a title that is filled was named in the blank-title warning"
+  # (d) the swept files are listed by the id's NUMBER, so id 1000 comes before id 999 (a name sort put 999 first)
+  [ "$(printf '%s\n' "$out" | grep -nE "^- $SB_PREFIX-1000 " | cut -d: -f1)" -lt "$(printf '%s\n' "$out" | grep -nE "^- $SB_PREFIX-999 " | cut -d: -f1)" ] 2>/dev/null || cf "(d) id 1000 is not listed before id 999: $(printf '%s' "$out" | grep -E "^- $SB_PREFIX-(999|1000) " | tr '\n' '|' | cut -c1-200)"
   finish "$L"
   teardown
 }
