@@ -73,6 +73,7 @@ checkable:
 - <e.g. an error is loud: no silent fallback, no swallowed exception>
 - <e.g. consumer-facing documentation is corrected in the SAME change as the surface it describes>
 - <the drift guards you keep, if any — a document that must move when a surface moves>
+- <how many times an item may come back from review before that is a splitting signal; the default is twice — [`process/doctrine/rigor-tiers.md`](process/doctrine/rigor-tiers.md)>
 
 ## Quality gates — and the contract each one implements
 

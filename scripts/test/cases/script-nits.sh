@@ -156,3 +156,34 @@ case_release_bump_keeps_the_mode_of_the_file_it_rewrites() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A GATE THAT COULD NOT RUN BECAUSE A FILE ITS COMMAND NAMES IS MISSING SAYS SO, not that the interpreter path is wrong.
+# `sh tests/test_hello.sh` before the file exists exits 127 like a missing interpreter does; the control keeps the
+# interpreter wording for an interpreter that is not there.
+# =============================================================================
+case_verify_names_the_missing_file_of_a_gate_that_could_not_run() {
+  cf_reset
+  local L="verify.sh names the file a gate's command cannot open when the interpreter is there, and keeps the interpreter wording when it is not"
+  make_sandbox
+  local v="$SB_WORK/scripts/verify.sh" out
+  _neu_array "$v" GATES
+  _declare_gate 'tests|core|sh tests/test_hello.sh'
+  publish_sandbox
+  out="$( cd "$SB_WORK" && "$v" 2>&1 )" || true
+  _has_text "$out" "'tests/test_hello.sh', which the command names, does not exist" \
+    || cf "(a) the gate's missing file is not named: $(printf '%s\n' "$out" | grep -A3 'could NOT RUN' | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" "interpreter/binary path" && cf "(a) the interpreter path is blamed for a missing test file"
+  _neu_array "$v" GATES
+  _declare_gate 'missing-interp|core|/nonexistent-dir-for-the-harness/interpreter tests/test_hello.sh'
+  out="$( cd "$SB_WORK" && "$v" 2>&1 )" || true
+  _has_text "$out" "interpreter/binary path" || cf "(b) a missing interpreter no longer says to check the interpreter path: $(printf '%s\n' "$out" | grep -A3 'could NOT RUN' | tr '\n' '|' | cut -c1-300)"
+  # (c) A tool the wrapper could not find, followed by a path that is also absent: the tool is the cause, not that path.
+  _neu_array "$v" GATES
+  _declare_gate 'wrapped|core|env no-such-tool-xyz out/report.txt'
+  out="$( cd "$SB_WORK" && "$v" 2>&1 )" || true
+  _has_text "$out" "out/report.txt" && _has_text "$out" "does not exist" && cf "(c) a missing tool behind env is reported as a missing file: $(printf '%s\n' "$out" | grep -A3 'could NOT RUN' | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" "interpreter/binary path" || cf "(c) a missing tool behind env no longer says to check the binary path"
+  finish "$L"
+  teardown
+}

@@ -814,7 +814,7 @@ case_finish_pr_refusals_name_a_route_out() {
   git -C "$SB_WORK" branch -D "$br" --quiet >/dev/null 2>&1
   out="$( cd "$SB_WORK" && ./scripts/finish-pr.sh "$id" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || _control_did_not_run "(c) get a card whose branch is only on the remote refused (rc=0)"
-  printf '%s\n' "$out" | grep -F "git fetch origin $br:$br" >/dev/null \
+  printf '%s\n' "$out" | grep -F "git fetch origin '$br:$br'" >/dev/null \
     || cf "(c) a branch that is on the remote is not offered the fetch: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
   teardown
 
@@ -1527,6 +1527,9 @@ case_finish_pr_gate_absent_says_write_one() {
 
   # --- (a) verify.sh MISSING from the gate checkout ---------------------------
   make_sandbox
+  # A PROJECT WITH NO GATE: the runner is gone from the trunk too. (Removing it from one checkout only is a runner the trunk still holds, which a branch
+  # that deleted it is told to restore: cases/landing-nits.sh.)
+  rm -f "$SB_WORK/scripts/verify.sh"   # before publish_sandbox commits the tree: the trunk never holds the runner
   seed_issue dev_complete "$SB_PREFIX-795" nogate chore "No gate at all" "feature/$SB_PREFIX-795-nogate"
   publish_sandbox
   seed_branch "$SB_PREFIX-795" nogate CHANGE795.txt
@@ -1795,14 +1798,20 @@ _held_land() {
   rc=0; out="$( cd "$1" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" "$1/scripts/finish-pr.sh" "$HELD_ID" --worktree "$1" 2>&1 )" || rc=$?
 }
 
-# _held_refused <label> <expected file> — the assertions every refused landing shares.
-_held_refused() {
+# _held_refusal_text <label> <expected file> — the refusal's own text, from $rc and $out: exit 1, "is not the trunk's
+# committed copy", the file named, a Next: line. Every refused tool run shares it.
+_held_refusal_text() {
   local lab="$1" file="$2"
   [ "$rc" -eq 1 ] || cf "$lab exit $rc, expected 1: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
   printf '%s\n' "$out" | grep -F "is not $SB_TRUNK's committed copy" >/dev/null \
     || cf "$lab the refusal does not say the tool is not the trunk's copy: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
   printf '%s\n' "$out" | grep -F "$file" >/dev/null || cf "$lab the refusal does not name $file"
   printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "$lab the refusal names no next action"
+}
+# _held_refused <label> <expected file> — the text, and the held landing left as it was.
+_held_refused() {
+  local lab="$1" file="$2"
+  _held_refusal_text "$lab" "$file"
   assert_landing_untouched "$lab" "$HELD_ID" held "feature/$HELD_ID-work" "CHANGE${HELD_ID##*-}.txt"
 }
 
@@ -1985,11 +1994,7 @@ case_the_tools_hold_a_copy_of_scripts_outside_the_repository() {
   rm -rf "$oot/scripts"; cp -R "$SB_WORK/scripts" "$oot/scripts"
   perl -i -pe 's/^(\s*)kit_qa_verdict_check "\$SRC".*$/$1:/' "$oot/scripts/move-issue.sh"
   rc=0; out="$( cd "$SB_WORK" && "$oot/scripts/move-issue.sh" "$id" qa_complete --role QA --note "review" 2>&1 )" || rc=$?
-  [ "$rc" -eq 1 ] || cf "(outside mover) exit $rc, expected 1: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
-  printf '%s\n' "$out" | grep -F "is not $SB_TRUNK's committed copy" >/dev/null \
-    || cf "(outside mover) the refusal does not say the tool is not the trunk's copy: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
-  printf '%s\n' "$out" | grep -F 'scripts/move-issue.sh' >/dev/null || cf "(outside mover) the refusal does not name scripts/move-issue.sh"
-  printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "(outside mover) the refusal names no next action"
+  _held_refusal_text "(outside mover)" scripts/move-issue.sh
   origin_has_path "progress/qa_complete/$id-oot.md" && cf "(outside mover) the FAIL card was published to qa_complete/"
   finish "a copy of scripts/ outside the repository, run from the project, is held to the project's trunk: an edited finish-pr.sh, a gutted qa-gate.sh and an edited move-issue.sh are each refused with nothing landed or published"
   teardown
@@ -2670,7 +2675,7 @@ case_verify_unrunnable_vs_fail() {
     || cf "no 'UNRUNNABLE  missing-interp' line — the fourth state is not being reported: $out"
   printf '%s\n' "$out" | grep '^UNRUNNABLE  missing-interp ' | grep 'rc=127' >/dev/null \
     || cf "the UNRUNNABLE line does not carry rc=127: $(printf '%s\n' "$out" | grep '^UNRUNNABLE')"
-  printf '%s\n' "$out" | grep '^UNRUNNABLE  missing-interp ' | grep -i 'NOTHING was measured' >/dev/null \
+  printf '%s\n' "$out" | grep '^UNRUNNABLE  missing-interp ' | grep -i 'could not be executed' >/dev/null \
     || cf "the UNRUNNABLE line does not say nothing was measured — the label alone leaves the reader to guess: $(printf '%s\n' "$out" | grep '^UNRUNNABLE')"
 
   # --- THE SECOND DIRECTION: the states must not have collapsed either way ---
@@ -2792,7 +2797,7 @@ case_finish_pr_stacked_branch_unlanded_base_refuses() {
   [ "$rc" -eq 1 ] || cf "finish-pr exited $rc (expected 1 — refused): $out"
   printf '%s\n' "$out" | grep -F "stacked on 'feature/$SB_PREFIX-820-a'" >/dev/null \
     || cf "refusal does not name the unlanded base branch: $out"
-  printf '%s\n' "$out" | grep -F "git fetch origin && git rebase --onto origin/$SB_TRUNK feature/$SB_PREFIX-820-a feature/$SB_PREFIX-820-b" >/dev/null \
+  printf '%s\n' "$out" | grep -F "git fetch origin && git rebase --onto origin/$SB_TRUNK 'feature/$SB_PREFIX-820-a' 'feature/$SB_PREFIX-820-b'" >/dev/null \
     || cf "refusal does not print the exact rebase --onto step: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-820-stacked.md" \
     && cf "NOTHING WAS CHANGED was violated — the issue advanced anyway"
@@ -2859,7 +2864,7 @@ case_finish_pr_stacked_branch_squashed_base_refuses() {
     || cf "(red) refusal does not say the base already squash-landed: $out"
   local rebase_cmd
   # Either spelling is taken, so the STALE row below, not this pattern, decides where it rebases onto.
-  rebase_cmd="$(printf '%s\n' "$out" | grep -oE "(git fetch origin && )?git rebase --onto [^ ]+ [0-9a-f]+ feature/$SB_PREFIX-821-b" | head -1)"
+  rebase_cmd="$(printf '%s\n' "$out" | grep -oE "(git fetch origin && )?git rebase --onto [^ ]+ [0-9a-f]+ 'feature/$SB_PREFIX-821-b'" | head -1)"
   [ -n "$rebase_cmd" ] || cf "(red) refusal does not print a git rebase --onto step naming the branch: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-822-bstacked.md" \
     && cf "(red) NOTHING WAS CHANGED was violated — the issue advanced anyway"
@@ -2924,7 +2929,7 @@ case_finish_pr_stacked_branch_landed_base_ref_kept_refuses_as_squash_landed() {
   printf '%s\n' "$out" | grep -F "feature/$SB_PREFIX-823-a" >/dev/null \
     || cf "refusal does not name the surviving base branch: $out"
   local rebase_cmd
-  rebase_cmd="$(printf '%s\n' "$out" | grep -oE "git fetch origin && git rebase --onto origin/$SB_TRUNK [0-9a-f]+ feature/$SB_PREFIX-823-b" | head -1)"
+  rebase_cmd="$(printf '%s\n' "$out" | grep -oE "git fetch origin && git rebase --onto origin/$SB_TRUNK [0-9a-f]+ 'feature/$SB_PREFIX-823-b'" | head -1)"
   [ -n "$rebase_cmd" ] || cf "refusal does not print a git rebase --onto step naming the branch: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-824-ktop.md" \
     && cf "NOTHING WAS CHANGED was violated — the issue advanced anyway"
@@ -3440,12 +3445,12 @@ case_move_to_qa_complete_without_a_landing_runs_the_gate_on_the_trunk_tip() {
     [ "$(git -C "$W" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "$1: the trunk moved during a refused move"
   }
 
-  # (a) BA-05: a branch card, the change squash-merged by hand onto a trunk whose gate is red.
+  # (a) a branch card, the change squash-merged by hand onto a trunk whose gate is red.
   _mvg_marker red "[QA] $ida: squash-merge by hand"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 701
   _mvg_refused "(a) hand squash-merge, red trunk" 701 "$ida-hand.md" "FAILED" "fix the trunk"
-  # (b) BA-06: a branchless card closed after a direct red commit.
+  # (b) a branchless card closed after a direct red commit.
   _mvg_marker red "[Dev] $idb: direct red change"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 702

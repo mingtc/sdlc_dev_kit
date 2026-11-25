@@ -71,6 +71,13 @@ CONSUMER="$(cd "$CONSUMER" && pwd)" || die "consumer path does not exist: ${1:-$
 
 log "Onboarding consumer: $CONSUMER"
 
+# A copy there already that differs is the consumer's own (an older release's, or one it edited): replacing it
+# unasked would discard what it kept. An identical copy is the same file; copying it again changes nothing.
+if [ -f "$CONSUMER/scripts/update_vendored.sh" ] && ! cmp -s "$UPDATE_SRC" "$CONSUMER/scripts/update_vendored.sh"; then
+    die "$CONSUMER/scripts/update_vendored.sh already exists and differs from $UPDATE_SRC; nothing was copied.
+Next: compare them with  diff \"$CONSUMER/scripts/update_vendored.sh\" \"$UPDATE_SRC\"  and merge what you need into yours; to replace it as it is, delete it, then re-run."
+fi
+
 # 1. Copy the canonical refresh script into the consumer's scripts/.
 mkdir -p "$CONSUMER/scripts"
 cp "$UPDATE_SRC" "$CONSUMER/scripts/update_vendored.sh"
@@ -125,6 +132,13 @@ ARTIFACT_PATH="$ARTIFACTS"
 # (install_hint(), CONSUMER_CONFIG); this script holds no copy of either.
 FIRST_INSTALL_HINT="$(bash "$UPDATE_SRC" --print-install-hint "$ARTIFACT_PATH")"
 CONFIG_LINES="$(bash "$UPDATE_SRC" --print-config | sed 's/^/     /')"
+# An updater that predates --print-docs cannot say which documents it drops; the directory still holds them.
+if DOC_NAMES="$(bash "$UPDATE_SRC" --print-docs 2>/dev/null)"; then
+    DOC_LINES="$(printf '%s\n' "$DOC_NAMES" | sed "/^\$/d; s|^|     ${VENDOR_DIR}/|")"
+    [ -n "$DOC_LINES" ] || DOC_LINES="     (none — this project ships no release documents)"
+else
+    DOC_LINES="     the release documents beside the artifact in ${VENDOR_DIR}/"
+fi
 [ -n "$CONFIG_LINES" ] || CONFIG_LINES="     (none — this project needs no configuration of its own)"
 
 # 5. Tell the human/agent what remains.
@@ -158,8 +172,9 @@ ${FIRST_INSTALL_HINT}
 ${CONFIG_LINES}
 
    The authoritative, per-operation list is the one the vendored documents
-   carry — read ${VENDOR_DIR}/${VENDORED_NAME}-GUIDE.md rather than this note,
-   which names only the minimum.
+   carry — read them rather than this note, which names only the minimum:
+
+${DOC_LINES}
 
 3) (Recommended) Wire the ADVISORY update nag. It only TELLS you when a newer
    release exists; it NEVER auto-updates, never touches ${VENDOR_DIR}/, and

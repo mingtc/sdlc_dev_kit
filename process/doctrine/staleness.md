@@ -186,8 +186,8 @@ must be one of three things, never a fourth:
    get wrong; it is a projection.*
 2. **Dated and attributed** — carrying an as-of date plus the tree state or command it was read
    from, so a reader can tell drift from error without re-measuring.
-3. **Not stated** — replaced by the ordinal or qualitative claim that stays true ("the largest
-   shipped file", "most of the guide"). A precise number bought at the price of going wrong in a
+3. **Not stated** — replaced by a qualitative claim that stays true ("a long file", "several of the
+   guide's sections"), never a superlative. A precise number bought at the price of going wrong in a
    week is a bad trade in a maintained document.
 
 The fourth thing — **a bare number, or a bare "every/all/none", with no date and no derivation,
@@ -287,9 +287,9 @@ stated in full; every other surface cites it (naming a § or a symbol) or derive
 ## § D — Who pays, stated as a rule (the pattern)
 
 - **The Definition of Done for any change that lands a successor document, closes a plan, or
-  overturns a recorded conclusion includes the predecessor's stamp, in the same commit.** These
-  files are metadata, so the stamp commits **direct to `<trunk>`** (the adapter's code-vs-metadata
-  rule): no branch, no work item, no ceremony. The marginal cost is one blockquote.
+  overturns a recorded conclusion includes the predecessor's stamp, in the same commit.** Where
+  that change is itself metadata, it and the stamp commit **direct to `<trunk>`** (the adapter's
+  code-vs-metadata rule); otherwise the stamp rides in the causing commit on its branch. The marginal cost is one blockquote.
 - **No retirement backlog and no retirement sweep.** A stamp not paid at the causing change is
   not scheduled — it is owed by the **next** change that touches the file, and until then it
   stands as **measured debt**: a guard's redness is that debt made visible instead of accumulated

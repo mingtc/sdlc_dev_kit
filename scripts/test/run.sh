@@ -657,6 +657,7 @@ CORE_CASES=(
   case_the_audit_reads_a_targets_size_as_the_browser_does_a_pair_in_its_own_namespace_and_no_unpaired_overlay_as_unread
   case_the_example_modules_release_notes_hold_no_action_required_entry_to_copy_as_one
   case_an_ac_bullet_reader_does_not_fail_when_the_body_runs_on_after_the_bullet
+  case_probe_victim_selection_survives_pipefail
   case_isolation
 )
 

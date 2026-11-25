@@ -5647,6 +5647,13 @@ _dm_rl_gone() {  # <dir> <seconds> — 0 once none of the stand-in's processes i
   done
 }
 _dm_rl_pid=""; _dm_rl_rc=0
+_dm_rl_pidfile() {  # <dir> <seconds> — 0 once the stand-in has written <dir>/fake.pid, 1 if it has not within the bound
+  local n=$(( $2 * 10 ))
+  while [ ! -f "$1/fake.pid" ]; do
+    [ "$n" -le 0 ] && return 1
+    n=$((n - 1)); sleep 0.1
+  done
+}
 _dm_rl_start() {  # <dir> <timeout> — render.py in the background over the stand-in, its output in <dir>/out.txt
   rm -f "$1/fake.pid" "$1/child.pid" "$1/helper.pid" "$1/out.txt"
   ( cd "$SB_WORK" && exec env PYTHONDONTWRITEBYTECODE=1 python3 "$REAL_REPO_ROOT/modules/design/scripts/design/render.py" "$1/project" "$1/png" \
@@ -5687,14 +5694,14 @@ EOF
   _dm_rl_start "$d" 2; _dm_rl_wait 20
   { [ "$_dm_rl_rc" -eq 1 ] && grep -q 'FAIL A.dc.html' "$d/out.txt" && grep -qx 'Chrome did not finish in 2 s' "$d/out.txt"; } || cf "(a) a timed-out board is not FAIL with exit 1 within 20 s, or its reason is not a line of its own (exit $_dm_rl_rc): $(tr '\n' '|' < "$d/out.txt" | cut -c1-200)"
   # (b) after it returned, the stand-in and both its helpers are gone
-  [ -f "$d/fake.pid" ] || cf "(b) the stand-in never ran (no pidfile), so nothing was measured"
+  _dm_rl_pidfile "$d" 10 || cf "(b) the stand-in wrote no pidfile within 10 s, so nothing was measured"
   _dm_rl_gone "$d" 5 || cf "(b) after a timed-out board render.py returned and Chrome's processes still run (pids$_dm_rl_left)"
   _dm_rl_reap
   # (c) a signal to render.py while Chrome runs: it ends with 128+n and leaves none of them running
   for i in TERM:143 HUP:129; do
     w="${i%:*}"; want="${i#*:}"
     _dm_rl_start "$d" 120
-    n=100; while [ ! -f "$d/fake.pid" ] && [ "$n" -gt 0 ]; do n=$((n - 1)); sleep 0.1; done
+    _dm_rl_pidfile "$d" 10
     sleep 0.3
     if [ -f "$d/fake.pid" ]; then
       kill -"$w" "$_dm_rl_pid" 2>/dev/null
@@ -5713,6 +5720,25 @@ EOF
   { [ "$_dm_rl_rc" -eq 1 ] && grep -q 'FAIL A.dc.html' "$d/out.txt"; } || cf "(d) a timed-out board over a Chrome that ignores TERM is not FAIL with exit 1 within 20 s (exit $_dm_rl_rc)"
   _dm_rl_gone "$d" 5 || cf "(d) a Chrome that ignores TERM still runs after render.py returned (pids$_dm_rl_left)"
   _dm_rl_reap
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE WAIT FOR THE STAND-IN'S PIDFILE IS BOUNDED, AND ENDS WHEN THE FILE IS THERE.
+#   Operand: _dm_rl_pidfile over a file written after a delay, and over one never written.
+# =============================================================================
+case_the_stand_in_pidfile_wait_returns_when_the_file_appears_and_gives_up_at_its_bound() {
+  cf_reset
+  local L="the wait for the stand-in's pidfile returns as soon as the file is there, however late within its bound, and returns 1 at the bound when it never comes"
+  make_sandbox
+  local d="$SB_TMP/pf"
+  mkdir -p "$d"
+  ( sleep 1; : > "$d/fake.pid" ) &
+  _dm_rl_pidfile "$d" 10 || cf "(a) a pidfile written after 1 s was not seen within 10 s"
+  wait
+  rm -f "$d/fake.pid"
+  _dm_rl_pidfile "$d" 1 && cf "(b) a pidfile that never came was reported present"
   finish "$L"
   teardown
 }
@@ -6092,8 +6118,8 @@ case_a_start_tag_never_closed_with_many_quoted_attributes_is_read_in_bounded_tim
   _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers need it"; return; }
   local m="$REAL_REPO_ROOT/modules/design/scripts/design"
   _md_sandbox
-  mkdir -p "$SB_TMP/p955"
-  cat > "$SB_TMP/p955/drive.py" <<'PYEOF'
+  mkdir -p "$SB_TMP/drive"
+  cat > "$SB_TMP/drive/drive.py" <<'PYEOF'
 import subprocess, sys
 M = sys.argv[1]
 CHILD = r'''
@@ -6142,7 +6168,7 @@ for s, w in [
     check("sample " + s, s, w)
 PYEOF
   local out line
-  out="$(python3 -I "$SB_TMP/p955/drive.py" "$m" 2>&1)"
+  out="$(python3 -I "$SB_TMP/drive/drive.py" "$m" 2>&1)"
   while IFS= read -r line; do
     case "$line" in
       ok$'\t'*) ;;

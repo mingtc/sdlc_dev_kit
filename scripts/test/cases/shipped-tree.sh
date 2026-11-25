@@ -3921,3 +3921,101 @@ case_the_design_pass_directory_is_design_passes_and_indexed() {
   fi
   finish "$L"
 }
+
+# =============================================================================
+# CASE — NO SHIPPED FILE BUT THE CATALOGUE NAMES A MODULE THE KIT SHIPS PACKED.
+# A path a core file spells (`modules/<name>`) leads nowhere in a tree that has not unpacked the pack, and a link in the
+# modules index to the module's own directory dangles. The modules index, the catalogue, the manifest and the release
+# notes and history are the places a module is named. The scan reads what the manifest lists; the module's own files are
+# its pack's members, and are not read. The control plants a file that names a packed module and finds it.
+# =============================================================================
+_c1_scan() {  # <root> <module name>… — "<file>" for each file the manifest lists, outside the allowed few, that names a module
+  local root="$1" n en f rel list=() allow=" process/MODULES.md process/KIT-MANIFEST process/KIT-RELEASE-NOTES.md process/KIT-RELEASE-HISTORY.md "
+  shift
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    case "$allow" in *" $rel "*) continue ;; esac
+    case "$rel" in packs/*) continue ;; esac
+    [ -f "$root/$rel" ] && list+=("$rel")
+  done <<C1_ROWS_EOF
+$(grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}')
+C1_ROWS_EOF
+  for n in "$@"; do
+    # The module's own path, not a longer name that starts with it or a directory that ends in `modules`.
+    en="$(printf '%s' "$n" | sed 's/[][\.*^$/]/\\&/g')"
+    ( cd "$root" && grep -l -I -E -e "(^|[^A-Za-z0-9_-])modules/$en([^A-Za-z0-9_-]|\$)" "${list[@]}" 2>/dev/null | while IFS= read -r f; do case "$f" in modules/"$n"/*) ;; *) printf '%s\n' "$f" ;; esac; done ) || true
+    grep -F -e "]($n/" "$root/modules/README.md" >/dev/null 2>&1 && printf 'modules/README.md\n'
+  done
+  return 0
+}
+case_core_names_no_packed_module() {
+  cf_reset
+  local L="no file the manifest lists, but the catalogue, the manifest and the release notes and history, spells the path of a module the kit ships packed, and the modules index links to none of them"
+  local kp="$REAL_SCRIPTS/lib/kitpack.sh" man="$REAL_REPO_ROOT/process/KIT-MANIFEST" pack n names=() t got members
+  [ -f "$kp" ] && [ -f "$man" ] || { cf "scripts/lib/kitpack.sh or process/KIT-MANIFEST is absent: there is nothing to read the packs or the files from"; finish "$L"; return; }
+  t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  # THE CONTROL: a tree whose manifest lists a file that names the packed module, one that does not, and an index that links to it.
+  mkdir -p "$t/c/process" "$t/c/docs" "$t/c/modules"
+  printf 'aa  docs/names.md  KIT  -\naa  docs/clean.md  KIT  -\naa  docs/near.md  KIT  -\naa  modules/README.md  KIT  -\naa  process/MODULES.md  KIT  -\n' > "$t/c/process/KIT-MANIFEST"
+  printf 'see modules/pk/README.md\n' > "$t/c/docs/names.md"; printf 'nothing\n' > "$t/c/docs/clean.md"
+  printf 'see modules/pk-other/x and submodules/pk/y and modules/pkx\n' > "$t/c/docs/near.md"
+  printf '| [`pk`](pk/README.md) | x |\n' > "$t/c/modules/README.md"; printf 'modules/pk is described here\n' > "$t/c/process/MODULES.md"
+  got="$(_c1_scan "$t/c" pk | sort | tr '\n' ' ')"
+  [ "$got" = "docs/names.md modules/README.md " ] || cf "(instrument) the scan read its planted control as [$got], want [docs/names.md modules/README.md ] (a file naming only modules/pk-other, submodules/pk or modules/pkx is not one); the verdict below is untrustworthy"
+  rm -rf "$t"
+  for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
+    [ -f "$pack" ] || continue
+    n="${pack##*/}"; n="${n%.*}"
+    members="$(sh "$kp" ls "$pack" 2>/dev/null </dev/null)" || { cf "the pack $n cannot be read: ./scripts/pack.sh verify $n says why"; continue; }
+    if grep -q "^[0-7]* modules/$n/module.manifest\$" <<< "$members"; then names+=("$n"); fi
+  done
+  if [ "${#names[@]}" -eq 0 ]; then skp_lived "$L" "no module pack is held in this tree: scripts/pack.sh list names none"; return; fi
+  got="$(_c1_scan "$REAL_REPO_ROOT" "${names[@]}" | sort -u | tr '\n' ' ')"
+  [ -z "$got" ] || cf "a file outside the catalogue names a module the kit ships packed: $got"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — A CENSUS THAT WALKS THE SHIPPED PATHS SEES THE FILES A PACK HOLDS ONCE THEY ARE ON DISK.
+# The manifest lists a pack, never its members, so a walk over its rows alone shrinks by every program a module pack holds. The
+# shared reader (_shipped_paths) adds each member that is on disk; the interpreter-floor census reads it. The control is a
+# module pack with a script that calls an interpreter the floor does not name, unpacked: the reader lists it, and the census's
+# own detector finds the call there. With the pack read taken away, or the pack not unpacked, the script is not listed.
+# check-board.sh arm [v] reads scripts/, and the builder refuses a module pack that holds a path outside modules/<name>/
+# (scripts/test-build-packs.sh holds that refusal), so the arm has no module member to miss.
+# =============================================================================
+case_manifest_walking_checks_see_pack_members() {
+  cf_reset
+  local L="the shipped paths a census walks include a file a pack holds once it is on disk, so a planted call past the floor in a module pack's script is found as in a loose one, and none is listed while the pack is unpacked nowhere"
+  local kp="$REAL_SCRIPTS/lib/kitpack.sh" t got w i1='py''thon3' pack n nm=0 want members
+  [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "$L"; return; }
+  t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  mkdir -p "$t/r/process" "$t/r/scripts/lib" "$t/r/packs" "$t/src/modules/pk/hooks"
+  cp "$kp" "$t/r/scripts/lib/kitpack.sh"
+  printf 'name: pk\n' > "$t/src/modules/pk/module.manifest"
+  printf '#!/bin/sh\n%s -c "print(1)"\n' "$i1" > "$t/src/modules/pk/hooks/x.sh"
+  sh "$kp" build "$t/src" "$t/r/packs/pk.kitpack" pk 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the control pack was not built"
+  printf 'aa  packs/pk.kitpack  KIT  -\nbb  scripts/lib/kitpack.sh  KIT  -\n' > "$t/r/process/KIT-MANIFEST"
+  got="$(_shipped_paths "$t/r" | sort | tr '\n' ' ')"
+  [ "$got" = "packs/pk.kitpack scripts/lib/kitpack.sh " ] || cf "(a) with the pack unpacked nowhere the paths are [$got], want the manifest's two rows alone"
+  sh "$kp" unpack "$t/src/../r/packs/pk.kitpack" "$t/r" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the control pack was not unpacked"
+  got="$(_shipped_paths "$t/r" | sort | tr '\n' ' ')"
+  want="modules/pk/hooks/x.sh modules/pk/module.manifest packs/pk.kitpack scripts/lib/kitpack.sh "
+  [ "$got" = "$want" ] || cf "(b) with the pack unpacked the paths are [$got], want [$want]"
+  [ -n "$(_floor_hits "$i1" "$t/r" "$t/r/modules/pk/hooks/x.sh")" ] || cf "(c) the census's detector does not find the planted call in the member"
+  got="$(grep -v '^#' "$t/r/process/KIT-MANIFEST" | awk '{print $2}' | sort | tr '\n' ' ')"
+  case "$got" in *modules/pk/hooks/x.sh*) cf "(d) the manifest alone lists the member, so the ablation below proves nothing" ;; esac
+  # THE TREE: each shell program a module pack holds, on disk, is among the paths.
+  for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
+    [ -f "$pack" ] || continue
+    n="${pack##*/}"; n="${n%.*}"
+    members="$(sh "$kp" ls "$pack" 2>/dev/null </dev/null)" || { cf "(e) the pack $n cannot be read: ./scripts/pack.sh verify $n says why"; continue; }
+    grep -q "^[0-7]* modules/$n/module.manifest\$" <<< "$members" || continue
+    nm=$(( nm + 1 ))
+    want="$(sed 's/^[0-7]* //' <<< "$members" | while IFS= read -r w; do [ -f "$REAL_REPO_ROOT/$w" ] && printf '%s\n' "$w"; done | sort)"
+    got="$(_shipped_paths "$REAL_REPO_ROOT" | sort | comm -12 - <(printf '%s\n' "$want"))"
+    [ "$got" = "$want" ] || cf "(e) the shipped paths lack a file of the module pack $n that is on disk: $(comm -13 <(printf '%s\n' "$got") <(printf '%s\n' "$want") | head -3 | tr '\n' ' ')"
+  done
+  rm -rf "$t"
+  finish "$L"
+}

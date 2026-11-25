@@ -128,7 +128,7 @@ reason.**
   instance. A sweep matching literal paths reports the shipped example as uncovered; it is not.
 <!-- EXEMPT-CLASSES:END -->
 
-**A file `process/MODULES` records** — one a module placed in this project on enable — is the project's, not the kit's, and the self-test's census of travelling scripts skips it: no sheet is owed for a module's script.
+**A file `process/MODULES` records** — one a module placed in this project on enable — is the project's, not the kit's, and the self-test's census of travelling scripts skips it: no sheet is owed for a module's script. The census reads `scripts/`, `consumers/` and `setup.sh` only, never `modules/`: a module's own source is covered by [module-lifecycle.md](module-lifecycle.md) as a whole.
 
 **THE HAZARD THIS BLOCK'S SHAPE ANSWERS, stated here because it cannot be stated inside the block.**
 The self-test derives the exempt prefixes from the block above, so **anything in that block that

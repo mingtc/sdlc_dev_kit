@@ -173,8 +173,8 @@ can wait, nor the reverse.**
 
 ## § B — Your project's instance — **fill this in**
 
-> **PROJECT INSTANCE.** Nothing here is inherited. On day one no document is large enough and this
-> section correctly holds only its own measurement command.
+> **PROJECT INSTANCE.** Nothing here is inherited. The kit ships files already over § A.1's trigger
+> (the process manual and the larger role docs) with no index of their own: they are your first rows.
 
 **What goes here:**
 

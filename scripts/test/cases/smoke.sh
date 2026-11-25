@@ -10,6 +10,11 @@ ISSUE_TEMPLATE_REL='.claude/templates/ISSUE.template.md'
 ISSUE_TEMPLATE_ABSENT="$ISSUE_TEMPLATE_REL absent (copy-list incomplete)"
 KU_CHECKLIST_REL='process/UPGRADE-CHECKLIST.md'
 
+# Read arm [g]'s SECTION from a check-board report: from its header to the next arm's header or
+# the `──` verdict line. Never a fixed `grep -A<n>` window: a line added to the arm pushes an
+# assertion out of it, and a missing match then reads as a finding. Both stops are needed: the
+# header test alone runs into the verdict when [g] is the last arm, and `──` alone would not
+# stop at a following arm.
 _cb_g_section() {  # reads a check-board report on stdin
   awk '/^\[g\]/ { f = 1 }
        f && /^──/ { exit }
@@ -199,7 +204,7 @@ _mvg_run() {   # <id> [VAR=value…] — the mover to qa_complete, the harness's
 # older python behind the name counts as absent.
 _md_tool_here() {
   command -v "$1" >/dev/null 2>&1 || return 1
-  [ "$1" != python3 ] || python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1
+  [ "$1" != python3 ] || { command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; }
 }
 
 # _gates_blank_commands <file> — <file>'s content with the COMMAND field of every verify.sh
@@ -1190,7 +1195,7 @@ FLOOR_POP_EOF
       fi
     done
   done <<EOF
-$(grep -v '^#' "$man" | awk '{print $2}')
+$(_shipped_paths "$REAL_REPO_ROOT")
 EOF
 
   # ── INSTRUMENT CHECK: every manifest row was reached. No typed minimum.

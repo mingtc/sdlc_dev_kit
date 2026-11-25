@@ -71,7 +71,7 @@ Orchestrator's § *Subtask model*.
 *Why this is a signal and not a rule, and why it is worth having anyway:* a second rejection can
 equally be two genuine independent defects. **It is a prompt to ask whether this is one item, not an
 answer** — so it is read advisory and never enforced, because a gate here would teach a reviewer not
-to send work back, which destroys the reading. **The number is yours to change**: it comes from a
+to send work back, which destroys the reading. **The number is the project's**: write it in `PROJECT.md` § Quality bar (twice is the default when it says nothing); it comes from a
 measured three-round instance, and a threshold the kit fixed for every project would be an alarm on a
 borrowed number.
 

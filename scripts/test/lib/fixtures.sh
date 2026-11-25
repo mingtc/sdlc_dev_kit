@@ -69,9 +69,12 @@ CONSUMER_SCRIPT="${CONSUMER_SCRIPT:-}"
 # --- Result accounting -------------------------------------------------------
 PASS=0; FAIL=0; SKIP=0; LIVED=0
 declare -a RESULTS
-ok()   { PASS=$((PASS+1)); RESULTS+=("PASS  $1"); printf '  \033[32mPASS\033[0m  %s\n' "$1"; }
-bad()  { FAIL=$((FAIL+1)); RESULTS+=("FAIL  $1${2:+ — $2}"); printf '  \033[31mFAIL\033[0m  %s%s\n' "$1" "${2:+ — $2}"; }
-skp()  { SKIP=$((SKIP+1)); RESULTS+=("SKIP  $1${2:+ — $2}"); printf '  \033[33mSKIP\033[0m  %s%s\n' "$1" "${2:+ — $2}"; }
+# _paint <colour code> <word> sets _P to the word, coloured only when stdout is a terminal and NO_COLOR is unset.
+# A function that prints through a command substitution would see a pipe, so the caller reads _P.
+_paint() { if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then _P=$'\033['"$1"'m'"$2"$'\033[0m'; else _P="$2"; fi; }
+ok()   { PASS=$((PASS+1)); RESULTS+=("PASS  $1"); _paint 32 PASS; printf '  %s  %s\n' "$_P" "$1"; }
+bad()  { FAIL=$((FAIL+1)); RESULTS+=("FAIL  $1${2:+ — $2}"); _paint 31 FAIL; printf '  %s  %s%s\n' "$_P" "$1" "${2:+ — $2}"; }
+skp()  { SKIP=$((SKIP+1)); RESULTS+=("SKIP  $1${2:+ — $2}"); _paint 33 SKIP; printf '  %s  %s%s\n' "$_P" "$1" "${2:+ — $2}"; }
 
 # ── N/A ON A LIVED TREE — a FOURTH outcome kind, and a CLOSED one. ────────────
 #
@@ -92,7 +95,7 @@ skp_lived() {  # <case finish line> <why the subject is absent on a tree that ha
     bad "$1" "REFUSED by skp_lived: the reason must NAME THE FILE whose shipped shape is absent, and this one names none — '${2:-}'. A reason that names no file cannot be checked by anyone, which is how a case goes N/A forever. (The check is a SHAPE test: a token with a known file extension. It does not verify the file exists.)"
     return
   fi
-  LIVED=$((LIVED+1)); RESULTS+=("N/A   $1 — $2"); printf '  \033[36mN/A\033[0m   %s — %s\n' "$1" "$2"
+  LIVED=$((LIVED+1)); RESULTS+=("N/A   $1 — $2"); _paint 36 N/A; printf '  %s   %s — %s\n' "$_P" "$1" "$2"
 }
 
 # Per-case failure accumulator. A case notes each unmet check, then finalizes
@@ -116,13 +119,14 @@ _script_libs_of() {
   local dir l found kind name
   [ -f "$1" ] || return 0
   # Each hit is `<kind> <name>`: L sits beside the script's lib/ (or is it), U in ../lib, R in the tree's scripts/lib.
-  found="$(sed -n -E -e '/^[[:space:]]*#/d' \
+  # A line is split at `;`, `&&` and `||` first, so a line sourcing two libraries names both.
+  found="$(sed '/^[[:space:]]*#/d' "$1" | tr ';&|' '\n\n\n' | sed -n -E \
       -e 's/^(.*[[:space:];&|!(])?\. "\$\{?SCRIPT_DIR\}?\/\.\.\/lib\/([^"]*)".*/U \2/p;t' \
       -e 's/^(.*[[:space:];&|!(])?\. "\$\{?SCRIPT_DIR\}?\/lib\/([^"]*)".*/L \2/p;t' \
       -e 's/^(.*[[:space:];&|!(])?\. "\$\{?ROOT\}?\/scripts\/lib\/([^"]*)".*/R \2/p;t' \
       -e 's/^(.*[[:space:];&|!(])?\. "\$\{?[A-Z_]*LIB_DIR\}?\/([^"]*)".*/L \2/p;t' \
       -e 's/^(.*[[:space:];&|!(])?\. "\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)\/([^"]*)".*/L \2/p;t' \
-      -e '/(^|[[:space:];&|!(])(\.|source)[[:space:]]+".*(\/lib\/|LIB_DIR|BASH_SOURCE)/s/^[[:space:]]*/X UNPARSED: /p' "$1")"
+      -e '/(^|[[:space:];&|!(])(\.|source)[[:space:]]+".*(\/lib\/|LIB_DIR|BASH_SOURCE)/s/^[[:space:]]*/X UNPARSED: /p')"
   [ -n "$found" ] || return 0
   while IFS= read -r l; do
     kind="${l%% *}"; name="${l#* }"
@@ -543,6 +547,26 @@ _member_removed_in() {
     _manifest_row_is_optional "$man" "$d/README.md" && return 0
   done
   return 1
+}
+
+# _shipped_paths <root> — every path the shipped tree holds, one per line: process/KIT-MANIFEST's rows, and each file a
+# listed pack holds that is on disk (a pack's members are no rows, so a census over the rows alone shrinks by every file a
+# pack holds once it is unpacked). A member the pack still holds alone is not on disk and is not printed.
+_shipped_paths() {
+  local root="$1" kp="$1/scripts/lib/kitpack.sh" dir ext pk m
+  grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}'
+  [ -f "$kp" ] || return 0
+  read -r dir ext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+  [ -n "$dir" ] && [ -n "$ext" ] || return 0
+  for pk in "$root/$dir"/*."$ext"; do
+    [ -f "$pk" ] || continue
+    while IFS= read -r m; do
+      [ -n "$m" ] && [ -f "$root/$m" ] && printf '%s\n' "$m"
+    done <<SHIPPED_PACK_EOF
+$(sh "$kp" ls "$pk" 2>/dev/null </dev/null | sed 's/^[0-7]* //')
+SHIPPED_PACK_EOF
+  done
+  return 0
 }
 
 # _member_removed <path from the tree root> — is this OPTIONAL member (a DELETE-IF-UNUSED member the
