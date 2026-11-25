@@ -104,3 +104,105 @@ case_new_prd_numbers_after_the_trunks_highest_and_stamps_no_updated_at() {
   finish "$L"
   teardown
 }
+
+# _mn_ap_repo <dir> — a progress.md with a log and a rotation index of its own (the shape archive.sh's cases use).
+_mn_ap_repo() {
+  mkdir -p "$1/progress/history"
+  printf '# rotation index\n\n| Chunk | Covers | Entries | Rotated | Cut |\n|---|---|---|---|---|\n' > "$1/progress/history/INDEX.md"
+}
+
+# =============================================================================
+# CASE — A SESSION WRITTEN IN THE KIT'S OWN SHAPE IS ONE ENTRY.
+# archive-progress.sh took a bare or bulleted `YYYY-MM-DD` line under a `### YYYY-MM-DD` session heading as a boundary of its own, so a session was split across the
+# cut (its kit-feedback line left behind) and counted more than once. A session heading now owns what follows it, as a `## DATE` heading already did.
+#   (a) two sessions, the first with a bare and a bulleted dated line in it: `--keep-last 1` rotates the first whole (the chunk holds its sub-lines; progress.md
+#       holds only the second), and the index counts ONE entry;  (c) CONTROL: three flat sessions still rotate by the same rule.
+# =============================================================================
+case_archive_progress_keeps_a_session_whole_and_leading_lines_in_the_log() {
+  cf_reset
+  local L="archive-progress.sh rotates a ### session with its bare and bulleted dated lines as ONE entry (counted once), and still rotates flat sessions"
+  make_sandbox
+  local ap="$SB_WORK/scripts/archive-progress.sh" R="$SB_TMP/apkeep" out rc chunk idx
+  [ -f "$ap" ] || { skp "$L" "archive-progress.sh absent"; teardown; return; }
+  _mn_ap_repo "$R"
+  { echo "# progress.md"; echo ""; echo "## Log"; echo ""
+    echo "### 2026-08-20 session one"; echo "2026-08-20 a bare dated line inside the session"; echo "- 2026-08-20 a bulleted dated line inside the session"
+    echo "kit-feedback: none for session one"; echo ""
+    echo "### 2026-08-21 session two"; echo "- 2026-08-21 the second session's own line"; echo ""
+  } > "$R/progress.md"
+  rc=0; out="$( "$ap" --repo-root "$R" --milestone keep --keep-last 1 --apply 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) the rotation exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  chunk="$R/progress/history/keep.md"; idx="$R/progress/history/INDEX.md"
+  grep -F 'a bulleted dated line inside the session' "$chunk" >/dev/null || cf "(a) the first session's bulleted line is not in the chunk with its session"
+  grep -F 'kit-feedback: none for session one' "$chunk" >/dev/null || cf "(a) the first session's kit-feedback line was left behind"
+  grep -F 'inside the session' "$R/progress.md" >/dev/null && cf "(a) a line of the rotated session stayed in progress.md: the session was split"
+  grep -F 'the second session' "$R/progress.md" >/dev/null || cf "(a) the retained session's own line is gone from progress.md"
+  grep -E '^\| \[`keep.md`\]\(keep.md\) \| [^|]+\| 1 \|' "$idx" >/dev/null || cf "(a) the index does not count ONE entry for the rotated session: $(grep -F 'keep.md' "$idx" | cut -c1-160)"
+  rm -rf "$R"; _mn_ap_repo "$R"
+  { echo "## Log"; echo "### 2026-08-20 a"; echo "x"; echo "### 2026-08-21 b"; echo "y"; echo "### 2026-08-22 c"; echo "z"; } > "$R/progress.md"
+  rc=0; out="$( "$ap" --repo-root "$R" --milestone flat --keep-last 1 --apply 2>&1 )" || rc=$?
+  { [ "$rc" -eq 0 ] && grep -E '^\| \[`flat.md`\]\(flat.md\) \| [^|]+\| 2 \|' "$R/progress/history/INDEX.md" >/dev/null; } || cf "(c control) three flat sessions did not rotate two (exit $rc): $(grep -F 'flat.md' "$R/progress/history/INDEX.md" | cut -c1-160)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE RECOVERY INDEX ROW NAMES THE SAME LOCAL DAY THE NORMAL ROW DOES.
+# The Rotated column of a normal rotation is the local calendar day; the row printed for a chunk an interrupted rotation left unindexed took its day from the
+# chunk's `archived_at`, a UTC instant, so one rotation could be dated two days. The chunk now carries `rotated_on:` (the local day) and the recovery row reads it;
+# a chunk from before it falls back to the UTC date.
+#   (a) a rotation writes `rotated_on: <today, local>` into the chunk's header, and its index row carries the same day;
+#   (b) an unindexed chunk whose archived_at is UTC day 2026-08-20 and whose rotated_on is 2026-08-21 gets a recovery row dated 2026-08-21;
+#   (c) CONTROL: an unindexed chunk with no rotated_on (an older one) still gets the archived_at date.
+# =============================================================================
+case_the_recovery_index_row_uses_the_local_day_the_chunk_recorded() {
+  cf_reset
+  local L="a rotation writes rotated_on (the local day) into its chunk, the recovery row for an unindexed chunk reads it, and an older chunk falls back to its archived_at day"
+  make_sandbox
+  local ap="$SB_WORK/scripts/archive-progress.sh" R="$SB_TMP/aprec" out rc today
+  [ -f "$ap" ] || { skp "$L" "archive-progress.sh absent"; teardown; return; }
+  today="$(date +%Y-%m-%d)"
+  _mn_ap_repo "$R"
+  { echo "## Log"; echo "### 2026-08-20 a"; echo "x"; echo "### 2026-08-21 b"; echo "y"; } > "$R/progress.md"
+  rc=0; out="$( "$ap" --repo-root "$R" --milestone rec --keep-last 1 --apply 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) the rotation exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  grep -E "^rotated_on: $today\$" "$R/progress/history/rec.md" >/dev/null || cf "(a) the chunk's header has no rotated_on: $today: $(sed -n 1,7p "$R/progress/history/rec.md" | tr '\n' '|')"
+  grep -E "^\| \[\`rec.md\`\]\(rec.md\) \| [^|]+\| 1 \| $today \|" "$R/progress/history/INDEX.md" >/dev/null || cf "(a) the index row does not carry $today"
+  rm -rf "$R"; _mn_ap_repo "$R"
+  printf '## Log\n### 2026-08-22 c\nz\n' > "$R/progress.md"
+  printf -- '---\narchived_at: 2026-08-20T23:30:00Z\ncutoff: 2026-08-19\nsource: progress.md\nrotated_on: 2026-08-21\n---\n\n### 2026-08-19 old\nq\n' > "$R/progress/history/stray.md"
+  rc=0; out="$( "$ap" --repo-root "$R" --milestone later --keep-last 1 --apply 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F '| 2026-08-21 |' >/dev/null || cf "(b) the recovery row is not dated with the chunk's rotated_on, 2026-08-21: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf -- '---\narchived_at: 2026-08-20T23:30:00Z\ncutoff: 2026-08-19\nsource: progress.md\n---\n\n### 2026-08-19 old\nq\n' > "$R/progress/history/stray.md"
+  rc=0; out="$( "$ap" --repo-root "$R" --milestone later --keep-last 1 --apply 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F '| 2026-08-20 |' >/dev/null || cf "(c control) a chunk with no rotated_on did not fall back to its archived_at day: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE ARCHIVE INDEX LINE HOLDS THE TITLE AS WRITTEN, AND A TITLE THAT IS STILL A BLANK IS SAID TO BE ONE.
+# The title was read with its YAML escapes (`\"`, `\\`) and written into ARCHIVE.md as they stood, so an index line read `He said \"no\"`; and a card that reached the sweep
+# with `title: "<one-line summary>"` was indexed under that placeholder with nothing said. The line now holds the unescaped title, and the preview (which is what a
+# person reads before --apply) names a title that still holds an `<angle-bracket>` blank, once, with the card.
+#   (a) a title written `"He said \"no\" and a \\ slash"` is indexed as `He said "no" and a \ slash`;  (b) a title `"<one-line summary>"` draws a warning naming the card;
+#   (c) CONTROL: a plain title draws none.
+# =============================================================================
+case_the_archive_index_unescapes_a_title_and_names_a_blank_one() {
+  cf_reset
+  local L="the archive preview writes a YAML-escaped title unescaped, warns once about a title that is still an <angle-bracket> blank naming the card, and says nothing of a plain title"
+  make_sandbox
+  local ar="$SB_WORK/scripts/archive.sh" out rc
+  [ -f "$ar" ] || { skp "$L" "archive.sh absent"; teardown; return; }
+  seed_issue qa_complete "$SB_PREFIX-953" escaped chore '"He said \"no\" and a \\ slash"'
+  seed_issue qa_complete "$SB_PREFIX-954" blank chore '"<one-line summary>"'
+  seed_issue qa_complete "$SB_PREFIX-955" plain chore "A plain title"
+  publish_sandbox
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/archive.sh 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "the preview exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -F -- '- '"$SB_PREFIX"'-953 [chore] He said "no" and a \ slash' >/dev/null || cf "(a) the escaped title is not indexed unescaped: $(printf '%s' "$out" | grep -F "$SB_PREFIX-953" | cut -c1-200)"
+  { printf '%s\n' "$out" | grep -F 'Warning: a title below still holds an <angle-bracket> blank' >/dev/null && printf '%s\n' "$out" | grep -F "  $SB_PREFIX-954: <one-line summary>" >/dev/null; } || cf "(b) a title that is still a blank draws no warning naming the card: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -E "^  $SB_PREFIX-(953|955): " >/dev/null && cf "(c control) a title that is filled was named in the blank-title warning"
+  finish "$L"
+  teardown
+}

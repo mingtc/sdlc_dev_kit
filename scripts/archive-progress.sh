@@ -57,8 +57,8 @@
 #     stop at the next "##", so a "##" dated entry ends § Log for them. It carries every line up to the next
 #     "## " heading, which is why the other two forms are not boundaries beneath it.
 #   * a bare/bulleted "YYYY-MM-DD ..." or "- YYYY-MM-DD ..." line — the oldest,
-#     flattest form. Same nesting rule as "###": a boundary only when not under a
-#     "## " section.
+#     flattest form. A boundary only when not under a "## " section and not under a
+#     "### " session heading, which owns every line up to the next heading of its own.
 #
 # Manual review before commit: this script does NOT `git add`.
 # Review with `git status` / `git diff` and stage + commit yourself.
@@ -274,8 +274,8 @@ if [ -n "$KEEP_LAST" ]; then
     in_log != 1 { next }
     /^##[[:space:]]/ && !/^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { exit }
     /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; dh = 1; next }
-    /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !dh { n++; next }
-    /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh { n++; next }
+    /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !dh { n++; h3 = 1; next }
+    /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh && !h3 { n++; next }
     END { print n + 0 }
   ' "$PROGRESS")
   CUT_AFTER=$(( TOTAL_ENTRIES - KEEP_LAST ))
@@ -290,7 +290,7 @@ awk -v before="$BEFORE" \
     -v pre_file="$PRE_TMP" \
     -v post_file="$POST_TMP" \
     -v tail_file="$TAIL_TMP" '
-  BEGIN { in_log = 0; bucket = ""; dh_active = 0; ord = 0 }
+  BEGIN { in_log = 0; bucket = ""; dh_active = 0; h3_active = 0; ord = 0 }
 
   # ONE DECISION POINT FOR BOTH KNIVES, called from all three boundary arms, so
   # the two selectors cannot drift apart in how they bucket a line. cut_after < 0
@@ -331,8 +331,9 @@ awk -v before="$BEFORE" \
   /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !dh_active {
     match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/); date = substr($0, RSTART, 10)
     bucket = decide(date)
+    h3_active = 1
   }
-  /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh_active {
+  /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh_active && !h3_active {
     match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/); date = substr($0, RSTART, 10)
     bucket = decide(date)
   }
@@ -350,7 +351,11 @@ awk -v before="$BEFORE" \
 # Count pre-cutoff entries: boundary-shaped LINES in the pre bucket, with the SAME three arms
 # as the awk above ("## " and "### " need no trailing space; the bullet arm does). A "### DATE"
 # nested under a "## DATE" is counted too — it is physically in the pre bucket.
-PRE_COUNT=$(grep -cE '^## [0-9]{4}-[0-9]{2}-[0-9]{2}|^### [0-9]{4}-[0-9]{2}-[0-9]{2}|^(- )?[0-9]{4}-[0-9]{2}-[0-9]{2} ' "$PRE_TMP" || true)
+PRE_COUNT=$(awk '
+  /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; dh = 1; next }
+  /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { n++; h3 = !dh; next }
+  /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh && !h3 { n++ }
+  END { print n + 0 }' "$PRE_TMP")
 
 # A CHUNK THE INDEX DOES NOT NAME is a rotation cut off between its writes, found on every run, whatever the cut asks
 # for now. Either the log was already rewritten (its entries are gone from progress.md: only the index row is
@@ -376,7 +381,9 @@ if [ -f "$INDEX" ]; then
     _u_first="$(printf '%s\n' "$_ubody" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | sort | sed -n '1p' || true)"
     _u_last="$(printf '%s\n' "$_ubody" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | sort | sed -n '$p' || true)"
     _u_n="$(printf '%s\n' "$_ubody" | grep -cE '^## [0-9]{4}-[0-9]{2}-[0-9]{2}|^### [0-9]{4}-[0-9]{2}-[0-9]{2}|^(- )?[0-9]{4}-[0-9]{2}-[0-9]{2} ' || true)"
-    _u_day="$(sed -n 's/^archived_at: \([0-9-]*\)T.*/\1/p' "$_uc" | sed -n '1p')"
+    # The local day the rotation recorded, else (a chunk from before it) the UTC date of archived_at.
+    _u_day="$(sed -n 's/^rotated_on: \([0-9-]*\)$/\1/p' "$_uc" | sed -n '1p')"
+    [ -n "$_u_day" ] || _u_day="$(sed -n 's/^archived_at: \([0-9-]*\)T.*/\1/p' "$_uc" | sed -n '1p')"
     _u_cut="$(sed -n 's/^cutoff: //p' "$_uc" | sed -n '1p')"
     case "$_u_cut" in
       "none (kept the newest "*) _u_cut="${_u_cut#none (kept the newest }"; _u_cut="\`--keep-last ${_u_cut%% *}\`" ;;
@@ -553,6 +560,7 @@ _ap_stage_failed() {  # <file>
   echo "archived_at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "cutoff: $CUT_FIELD"
   echo "source: progress.md"
+  echo "rotated_on: $(date +%Y-%m-%d)"
   echo "---"
   echo ""
   cat "$PRE_TMP"

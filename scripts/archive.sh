@@ -279,12 +279,14 @@ for f in "${FILES[@]}"; do
 done
 
 # Build entries.
-ENTRIES=""
+ENTRIES=""; BLANK_TITLES=""
 for f in "${FILES[@]}"; do
   ID="$(kit_card_field "$f" id)"
   TYPE="$(kit_card_field "$f" type)"
   # TITLE is free text (it may legitimately contain '#'), so take it verbatim.
   TITLE="$(kit_card_field "$f" title --raw)"
+  # A title that is still a template blank would be indexed as that text, for good; the preview says so (a blank is also legal prose, so it warns, never refuses).
+  case "$TITLE" in *'<'[a-z]*'>'*) BLANK_TITLES+="  ${ID}: ${TITLE}"$'\n' ;; esac
   # pr / stories template lines may carry an inline "# comment"; kit_card_field strips it so the
   # index isn't polluted.
   PR="$(kit_card_field "$f" pr)"
@@ -320,6 +322,14 @@ printf '%s' "$ENTRIES"
 echo ""
 echo "And move the ${#FILES[@]} full file(s) into progress/done/."
 echo ""
+if [ -n "$BLANK_TITLES" ]; then
+  {
+    echo "Warning: a title below still holds an <angle-bracket> blank, and the index line above carries it as it stands:"
+    printf '%s' "$BLANK_TITLES"
+    echo "  Fill the card's title (and commit it to the trunk) before --apply, or accept an index line with a placeholder in it. (Not a refusal.)"
+  } >&2
+  echo "" >&2
+fi
 
 if [ ${#SUBTASK_TREES[@]} -gt 0 ]; then
   echo "And sweep ${#SUBTASK_TREES[@]} completed subtask tree(s) (parent now in done/) → progress/done/subtasks/:"
