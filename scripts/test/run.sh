@@ -22,10 +22,10 @@
 #                                  # the cases that kill a program before each of its writes use every write
 #                                  # and every order of enabling, not the bounded set (lib/modules.sh)
 #
-# It exits 0 when no case FAILs, and NONZERO when any does, printing a summary at the end of four
-# outcomes: PASS, FAIL, SKIP, and N/A-on-lived-tree — a case whose subject (a shipped file) is
-# gone from a tree that finished day one. N/A is expected only on an adopted tree, and the
-# four add up to the number of cases defined.
+# A full run exits 0 when no case FAILs and 1 when any does (a selected run is a partial run, above: 3 when
+# every selected case passed), printing a summary at the end of four outcomes: PASS, FAIL, SKIP, and
+# N/A-on-lived-tree — a case whose subject (a shipped file) is gone from a tree that finished day one. N/A is
+# expected only on an adopted tree, and the four add up to the number of cases run (every case defined, on a full run).
 #
 # WHAT IT IS — and IS NOT
 #   • Pure bash + git, plus `perl`, which rewrites sandbox fixtures and is PROBED AT

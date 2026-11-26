@@ -85,3 +85,22 @@ HARNESS_BASHN_EOF
   [ -z "$hits" ] || cf "(b) a script or case checks syntax from stdin: $(printf '%s' "$hits" | cut -c1-200 | tr '\n' '|')"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — case_isolation DOES NOT PASS WHERE THE TREE IT GUARDS IS NOT A GIT WORK TREE.
+# In a plain unpacked directory `git rev-parse HEAD` and `git status` print nothing both before and after the run, so the case compared two empty
+# answers, passed, and said the real tree's HEAD and working tree were unchanged: it had measured nothing. It SKIPs there and says so.
+# The case runs case_isolation against a directory that is no work tree, with the before-values a run there would hold, and reads what it prints.
+# =============================================================================
+case_isolation_does_not_pass_where_the_tree_is_not_a_git_work_tree() {
+  cf_reset
+  local L="case_isolation skips, saying nothing was measured, where the tree it guards is not a git work tree, and does not print PASS there"
+  local d out
+  d="$(mktemp -d)" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  out="$( REAL_REPO_ROOT="$d" REAL_HEAD_BEFORE="(no HEAD yet)" REAL_STATUS_BEFORE="" REAL_RECORDS_BEFORE="" case_isolation 2>&1 )" || true
+  rm -rf "$d"
+  case "$out" in *PASS*) cf "case_isolation passed on a directory that is not a git work tree: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *SKIP*) : ;; *) cf "case_isolation did not SKIP on a directory that is not a git work tree: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *"not a git work tree"*) : ;; *) cf "its SKIP does not say the tree is not a git work tree: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  finish "$L"
+}

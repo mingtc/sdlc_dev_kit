@@ -8,7 +8,7 @@ This file describes the development-process kit you are running — not your pro
 release notes are whatever your `scripts/release.sh` declares in its `RELEASE_DOCS` seam.
 
 - **Which version am I on?** [`KIT-VERSION`](KIT-VERSION), one line, beside this file.
-- **Older releases** are in [`KIT-RELEASE-HISTORY.md`](KIT-RELEASE-HISTORY.md), unchanged but for added `Verify:` lines; `kit-upgrade.sh` reads both files.
+- **Older releases** are in [`KIT-RELEASE-HISTORY.md`](KIT-RELEASE-HISTORY.md), unchanged but for added `Verify:` lines and two grouped obligations (its header says which); `kit-upgrade.sh` reads both files.
 - **The full engineering log** — every change with its reasoning, and the change file behind it —
   lives with whoever maintains the kit (`PROJECT.md` § The kit, upstream names them), not in this copy. A copy of it here would go stale the day
   you started editing your kit, and it links to files that exist only where the kit is maintained.
