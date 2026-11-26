@@ -96,7 +96,7 @@ MAX_BYTES = 4 * 1024 * 1024
 #
 #    EDIT THIS for your tree: name your source, test and build roots. It is the only place;
 #    the instruments import it and neither redefines it.
-DEFAULT_EXCLUDED_PREFIXES = ("progress/", "src/", "tests/", "test/", "dist/", "build/")
+DEFAULT_EXCLUDED_PREFIXES = ("progress/", "src/", "tests/", "test/", "scripts/test/", "modules/", "dist/", "build/")
 
 _MD_LINK = re.compile(r"\]\(\s*(?:<([^>]+)>|([^)\s]+))")
 _PATH_TOKEN = re.compile(r"(?:\.{1,2}/)?[\w.\-${}]+(?:/[\w.\-${}]+)+")

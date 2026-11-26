@@ -133,7 +133,7 @@ Options:
                       runner is written around <C>. Refuses if verify.sh already
                       declares a gate, or is not the frame — that file is yours.
                       <C> is run as plain words, never interpreted by a shell:
-                      shell syntax (&& ; > < ( ) $ ` \) is refused — put it in
+                      shell syntax (&& ; > < ( ) $ ` \ ' ") is refused — put it in
                       a script and name the script.
                       Omit it and an existing, executable scripts/verify.sh is a
                       REQUIRED precondition instead: finish-pr.sh REFUSES to land
@@ -316,10 +316,13 @@ step "kit-init preflight"
 # A required option not given is a usage error (status 2, as everywhere); every other unmet
 # precondition is a state refusal (status 1). The refusal lists them all and exits 2 if any is a
 # missing required option, else 1.
+# _kit_whole <value> <ERE> — true when the WHOLE value matches. `grep` reads line by line, so a value with ONE matching
+# line (`SBX<newline>x`) passed `printf '%s' "$v" | grep -qE '^…$'` and broke the stamp later; a newline is refused first.
+_kit_whole() { case "$1" in *$'\n'*) return 1 ;; esac; printf '%s' "$1" | grep -qE "$2"; }   # return-class: predicate
 PF_STATUS=1
 [ -n "$PREFIX" ] || { pf "--prefix is required (e.g. --prefix XYZ)."; PF_STATUS=2; }
 [ -n "$TRUNK"  ] || { pf "--trunk is required (e.g. --trunk main) — the trunk is confirmed, never inferred."; PF_STATUS=2; }
-if [ -n "$PREFIX" ] && ! printf '%s' "$PREFIX" | grep -qE '^[A-Za-z][A-Za-z0-9]*$'; then
+if [ -n "$PREFIX" ] && ! _kit_whole "$PREFIX" '^[A-Za-z][A-Za-z0-9]*$'; then
   pf "--prefix '$PREFIX' must be alphanumeric and start with a letter (it becomes ${PREFIX}-001-<slug>.md)."
 fi
 # THE SHIPPED PLACEHOLDER IS NOT A PREFIX: the census skips a value equal to it, so the stamp would change nothing
@@ -336,12 +339,12 @@ if [ -n "$PREFIX" ] && [ -n "$_cfg_head" ] && [ -z "$_cfg_stamped" ]; then
 fi
 # THE SAME RULE FOR --prd-prefix: the hygiene instruments derive their PRD id pattern
 # (`[A-Za-z0-9]+`) from it, so a prefix outside that class makes them silently miss PRD ids.
-if [ -n "$PRD_PREFIX_NEW" ] && ! printf '%s' "$PRD_PREFIX_NEW" | grep -qE '^[A-Za-z][A-Za-z0-9]*$'; then
+if [ -n "$PRD_PREFIX_NEW" ] && ! _kit_whole "$PRD_PREFIX_NEW" '^[A-Za-z][A-Za-z0-9]*$'; then
   pf "--prd-prefix '$PRD_PREFIX_NEW' must be alphanumeric and start with a letter (it becomes ${PRD_PREFIX_NEW}-001-<slug>.md, and the hygiene instruments derive their id pattern from it)."
 fi
 # AND FOR --roles, which is stamped through a sed replacement into single-quoted shell lines:
 # '&', '@' and a quote each mis-stamp or break a seam.
-if [ -n "$ROLES_NEW" ] && ! printf '%s' "$ROLES_NEW" | grep -qE '^[A-Za-z][A-Za-z0-9]*(\|[A-Za-z][A-Za-z0-9]*)*$'; then
+if [ -n "$ROLES_NEW" ] && ! _kit_whole "$ROLES_NEW" '^[A-Za-z][A-Za-z0-9]*(\|[A-Za-z][A-Za-z0-9]*)*$'; then
   _r_ok="${ROLES_NEW%%[!A-Za-z0-9|]*}"
   if [ "${#_r_ok}" -lt "${#ROLES_NEW}" ]; then
     _r_why="'${ROLES_NEW:${#_r_ok}:1}' at position $(( ${#_r_ok} + 1 )) is not allowed"
@@ -688,12 +691,12 @@ verify_is_empty_frame() {  # true iff verify.sh is the frame and its GATES table
 GATE_MODE=""   # write | fill | "" (no --gate-command)
 if [ -n "$GATE_CMD" ]; then
   case "$GATE_CMD" in
-    *'|'*|*'"'*) pf "--gate-command '$GATE_CMD' contains '|' or '\"' — the GATES table's record format cannot carry either; put the command in a script and name the script." ;;
+    *'|'*|*'"'*) pf "--gate-command $(printf '%q' "$GATE_CMD") contains '|' or '\"' — the GATES table's record format cannot carry either; put the command in a script and name the script." ;;
   esac
   # verify.sh word-splits the command and runs the words, so shell syntax is not interpreted: `cd . && false`
   # runs `cd` with arguments, and the gate can pass while the command fails.
   case "$GATE_CMD" in
-    *[\&\;\<\>\(\)\$\`\\]*|*$'\n'*) pf "--gate-command '$GATE_CMD' contains shell syntax (one of & ; < > ( ) \$ \` \\ or a newline) — verify.sh runs the words of the command, it does not interpret them; put the command in a script and name the script." ;;
+    *[\&\;\<\>\(\)\$\`\\\']*|*$'\n'*) pf "--gate-command $(printf '%q' "$GATE_CMD") contains shell syntax (one of & ; < > ( ) \$ \` \\ ' or a newline) — verify.sh runs the words of the command, it does not interpret them; put the command in a script and name the script." ;;
   esac
   if [ ! -e "$VERIFY" ]; then
     GATE_MODE=write
@@ -843,7 +846,7 @@ OLD_PREFIX="$(sed -n 's/^ISSUE_PREFIX="\${ISSUE_PREFIX:-\([^}]*\)}"/\1/p' "$CONF
   "Error: could not read the current ISSUE_PREFIX default out of scripts/config.sh." \
   "Next: restore scripts/config.sh from the kit's copy (git checkout -- scripts/config.sh) and re-run; nothing was written."
 # It is matched below as a regex, so it keeps --prefix's shape (config.sh says so beside it).
-printf '%s' "$OLD_PREFIX" | grep -qE '^[A-Za-z][A-Za-z0-9]*$' || kit_refuse 1 config-prefix-default-malformed \
+_kit_whole "$OLD_PREFIX" '^[A-Za-z][A-Za-z0-9]*$' || kit_refuse 1 config-prefix-default-malformed \
   "Error: scripts/config.sh's ISSUE_PREFIX default '$OLD_PREFIX' must be alphanumeric and start with a letter. Nothing was written." \
   "Next: restore scripts/config.sh's ISSUE_PREFIX default to an alphanumeric word starting with a letter (git checkout -- scripts/config.sh), then re-run."
 OLD_NAME="$(sed -n 's/^PROJECT_NAME="\${PROJECT_NAME:-\([^}]*\)}"/\1/p' "$CONFIG" | head -1)"

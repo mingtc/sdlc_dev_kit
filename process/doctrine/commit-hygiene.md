@@ -43,8 +43,10 @@ An absolute is a rule a hook can enforce and a reviewer can check by looking.
 commit-message guard (`scripts/githooks/commit-msg`, delegated to from `applypatch-msg` and `prepare-commit-msg` so the
 patch-application and replay entrances judge the same way) reads the whole message rather than only the
 subject and refuses the attribution-trailer family (`Co-Authored-By:`, `Assisted-by:`,
-`Signed-off-by:`, and siblings) naming a **tool** — or a *"Generated with/by …"* or *"Written
-with/by …"* line; a trailer naming a **human** is legitimate practice and is accepted, and the
+`Signed-off-by:`, and siblings) that is a **tool's** own (its whole name part is a tool's name, or its address is a
+vendor's no-reply address, or it is a `[bot]` login) — or a *"Generated with/by …"* or *"Written
+with/by …"* line naming one; a trailer naming a **human** is legitimate practice and is accepted, a person whose name
+merely holds a marker word (`Claude Monet`) included, and the
 documented bypass exists for carrying somebody else's commit verbatim, not for your own. The
 wording family has one authoring site, the hook itself (`scripts/githooks/commit-msg`), and
 `scripts/lib/attrib-trailer.sh` reads it from there and is the one reader both the hook and
