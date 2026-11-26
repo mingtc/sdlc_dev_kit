@@ -756,8 +756,9 @@ fi
 #     epoch can be derived). Plain history, never
 #     --first-parent: a forge squash-merge puts the real `[Role] <ID> …` subject on PARENT 2 of a
 #     merge commit, so a merge is judged by parent 2 and a non-merge by its own subject.
-#     Git/host subjects (Merge/Revert/Squash/autosquash) are exempt, mirroring commit-msg's list
-#     and its narrowness. The prefixes and the subjects are read from the same source.
+#     Git/host subjects (Merge/Revert/autosquash) are exempt by the ONE function commit-msg calls,
+#     lib/attrib-trailer.sh's kit_subject_exemption: no second list. The prefixes and the subjects are
+#     read from the same source.
 # ---------------------------------------------------------------------------
 echo
 # The canonical read, byte-identical to scripts/lib/role-set.sh's _kit_role_base (the self-test
@@ -883,6 +884,7 @@ cb_fixup_matches() {
   return 0
 }
 
+command -v kit_subject_exemption >/dev/null 2>&1 || role_src="$role_src; scripts/lib/attrib-trailer.sh did not load, so no git-generated subject is exempt"
 echo "[e] [Role]-prefix scan (commits of $CB_RULE_REV since the rule began, squash-aware) — prefixes $role_src:"
 role_hits=0
 role_scanned=0
@@ -918,19 +920,15 @@ if git -C "$REPO_ROOT" rev-parse --verify --quiet "$CB_RULE_REV" >/dev/null 2>&1
       role_hits=$((role_hits+1)); drift=1
       continue
     fi
-    # "Merge commit '" REQUIRES the quote — the literal shape `git merge <sha>` writes
-    # (`Merge commit '<full-hash>'`) — or this exemption also swallows an ordinary,
-    # human-authored subject that happens to start with the same two words
-    # ("Merge commit messages into one doc"), which is never git-generated and would be
-    # silently counted as scanned-and-exempt rather than as a missing [Role] prefix.
-    case "$subj" in
-      "Merge branch "*|"Merge remote-tracking branch "*|"Merge pull request "*|"Merge tag "*|"Merge commit '"*) role_exempt=$((role_exempt+1)); continue ;;
-      "Squashed commit of the following:"*) role_exempt=$((role_exempt+1)); continue ;;   # narrowed with commit-msg's
-      "Revert \""*|"Revert '"*)
+    # The subjects git and the host write come from the one function the commit hook calls; the class says what else to
+    # check. With the library unread nothing is exempt, and the arm's heading says so.
+    case "$(kit_subject_exemption "$subj" 2>/dev/null || true)" in
+      merge) role_exempt=$((role_exempt+1)); continue ;;
+      revert)
         # Exempt only when the diff undoes the commit the body names; the subject alone proves nothing.
         if cb_revert_matches "$target"; then role_exempt=$((role_exempt+1)); continue; fi
         role_why=" (a Revert whose diff does not undo a commit it names)" ;;
-      "fixup! "*|"squash! "*|"amend! "*)
+      fixup)
         # Exempt only when it names an earlier commit and touches nothing that commit did not.
         if cb_fixup_matches "$target" "$subj"; then role_exempt=$((role_exempt+1)); continue; fi
         role_why=" (a fixup!/squash!/amend! whose target is missing or whose diff leaves the target's files)" ;;

@@ -14,7 +14,7 @@ loads until it does.
 ## The catalogue
 
 What the kit ships, enabled or not; nothing here is read by a harness. The words in a row are the manifest's (its `purpose`, and the ids of its requirements or `declares nothing`), and
-`./scripts/module.sh list` prints them from the manifests. A project that deleted a module's directory may keep its row.
+`./scripts/module.sh list` prints them from the manifests. A module's placed files are the live copy and its directory is only what `enable` copies from, so a project may delete the directory after enabling and keep its row (`disable` reads the record, and the self-test reads the deletion as intended once the project has finished day one).
 
 | Module | What it enables | What it needs |
 |---|---|---|
@@ -64,7 +64,7 @@ agent on the person's yes. `status` runs the module's checks again, so a require
 
 **After a kill.** Enable records the module as `pending`, one row ahead of each path it writes, and writes each
 file beside its target and moves it in. Run `enable` again to finish it, or `disable` to take it back; both
-trust only the rows that record names. Nothing has to be deleted by hand.
+trust only the rows that record names. Nothing has to be deleted by hand (a killed run may leave a `kit-module.*` directory in the temp directory, which the system's temp cleanup removes).
 
 **Enable fills the project's prefix, trunk and name into a module's files, so it asks for a project that has
 been through `scripts/kit-init.sh`** and refuses one that has not, when a file of the module carries those
@@ -98,7 +98,7 @@ one list of them**; each point's contract is stated once, in the sheet it cites.
 | `evidence-kind: <kind> [text]` | a QA evidence kind, pointer-only (a `qa-cell:` check judges its row; the landing still needs an observed row, [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3) | `process/evidence-kinds.d/<name>` | `kit_qa_evidence_kinds`, on the trunk; [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3 |
 | `qa-cell: <source> -> <kind>/NN-<name>.sh` | a check on each PASS row of that kind | `scripts/qa-cell.d/<kind>/NN-<name>.sh` | the QA gate, from the trunk; [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3 |
 | `move-check: <source> -> <status folder>/NN-<name>.sh` | a check before a card moves to that folder | `scripts/move-check.d/<status folder>/NN-<name>.sh` | the board mover, the landing script, `subtask.sh` and the archive sweep, from the trunk; [`contracts/board-mover.md`](contracts/board-mover.md) § 3 |
-| `fragment: <PRD\|ISSUE> <mode> <source>` | text minted into every new PRD or card; `<mode>` is `frontmatter`, `body-end` or `slot-<slot>` | `process/fragments.d/<template>/<name>.<mode>` | `new-prd.sh` and `new-issue.sh`; [`contracts/issue-creation.md`](contracts/issue-creation.md) § 3 |
+| `fragment: <PRD\|ISSUE> <mode> <source>` | text minted into every new PRD or card; `<mode>` is `frontmatter`, `body-end` or `slot-<slot>` | `process/fragments.d/<template>/<name>.<mode>` | `new-prd.sh`, `new-issue.sh`, `new-bug.sh`, `new-refactor.sh` and `subtask.sh`; [`contracts/issue-creation.md`](contracts/issue-creation.md) § 3 |
 | `release-notes: <source>` | the module's own release notes, in the kit's notes shape (`## [X.Y.Z]` sections, entries under `### Action required`) | stays in `modules/<name>/` | `kit-upgrade.sh`, only while the module is enabled; [`contracts/kit-upgrade.md`](contracts/kit-upgrade.md) |
 | `block: <file> <slot> <source>` | the module's own table, in a shared file | between `KIT-MODULE:<name>:<slot>` markers, before the file's `KIT-MODULES:<slot>` line | `scripts/lib/marker-block.sh` |
 | `gitignore: <source>` | ignore lines | a block at the end of `.gitignore` (the file is created when absent, and deleted again by the disable that leaves it empty) | `scripts/lib/marker-block.sh` |
@@ -111,7 +111,7 @@ template and mode, and the name in `<name>.<mode>` is the module's.
 
 ## Writing a module
 
-Layout, in the kit source (`kit/modules/<name>/`; the zip carries it unchanged):
+Layout of a module's directory (`modules/<name>/`):
 
 ```
 modules/<name>/module.manifest
@@ -150,8 +150,8 @@ runs. `list` shows the ids and never runs a check.
 
 **Rules for a module's files.**
 - **Stored disarmed.** A source path never carries a name a harness reads (`KIT_MOD_ARMED_NAMES` in
-  `scripts/lib/modules.sh` holds the list): `scripts/module.sh` refuses the manifest and `build-kit.sh` refuses
-  the build.
+  `scripts/lib/modules.sh` holds the list): `scripts/module.sh` refuses the manifest, and so does the build that
+  makes the kit's zip.
 - **Placeholders, never a project's values:** `<PREFIX>`, `<trunk>`, `<project name>`. A literal `main` or issue
   prefix is not stamped.
 - **`SETUP.md` is shipped by every module** and opens with a one-line `KIT-CLASS` comment, which `enable` does not print.

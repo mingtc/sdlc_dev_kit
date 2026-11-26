@@ -727,6 +727,13 @@ reason). The **set of legal prefixes is the project's** —
 it is declared in the adapter's table (a role added after day one is a line in `process/ROLES`,
 [`EXTRACTION.md`](EXTRACTION.md) § 2.4) and enforced from the hook, and the two must agree.
 
+**`MSG_OK=1` is the commit hooks' one escape, and it is for a commit you did not write.** It makes `commit-msg` and
+`pre-commit` exit before any check, so it waives the role tag, the generated-attribution rule, the hat gate and the
+metadata guards together. Use it to import a third party's commit verbatim (`MSG_OK=1 git cherry-pick`, `git am`) or to
+replay commits a rebase refuses on their message; never for your own commit, which takes a role tag and, from a script,
+declares its hat for the one commit through the variable `scripts/lib/hat-file.sh` names. Every refusal that offers the
+escape cites this paragraph.
+
 Two attribution rules are the kit's:
 
 - **The Orchestrator prefix is narration only.** Coordination notes carry it; the work its

@@ -531,10 +531,17 @@ _manifest_row_is_optional() {
   awk -F'  ' -v p="$2" '!/^#/ && NF >= 4 && $2 == p && $4 == "DELETE-IF-UNUSED" { f = 1 } END { exit !f }' "$1"
 }
 
-# _member_removed_in <root> <path from the tree root> — is <path> absent from <root> because a
-# DELETE-IF-UNUSED member was removed? Yes when the manifest names <path> itself as one, or when a
+# _manifest_names_row <manifest> <path> — does the manifest hold a row for <path>, whatever its disposition?
+_manifest_names_row() {
+  awk -F'  ' -v p="$2" '!/^#/ && $2 == p { f = 1 } END { exit !f }' "$1"
+}
+
+# _member_removed_in <root> <path from the tree root> — is <path> absent from <root> because an
+# optional member was removed? Yes when the manifest names <path> itself as DELETE-IF-UNUSED; when a
 # directory above it is gone and that directory's README.md is one (a directory is removed whole, and
-# only its README.md carries the declaration). The manifest is the record that survives the removal:
+# only its README.md carries the declaration); or when a directory above it is gone and the manifest
+# names a module.manifest row inside it, which is an add-on's directory (process/MODULES.md lets a
+# project delete one and keep its row). The manifest is the record that survives the removal:
 # the declaration in the file's own header goes with the file. Lifted out so a FABRICATED root can
 # control it.
 _member_removed_in() {
@@ -545,8 +552,27 @@ _member_removed_in() {
     d="${d%/*}"
     [ -e "$1/$d" ] && return 1
     _manifest_row_is_optional "$man" "$d/README.md" && return 0
+    _manifest_names_row "$man" "$d/module.manifest" && return 0
   done
   return 1
+}
+
+# _removed_addon_core_names <root> — the names in <root>'s scripts/test/run.sh CORE_CASES list, one per line, when the
+# manifest names at least one add-on (a module.manifest row) whose directory is gone from <root>; nothing otherwise.
+# The core list names add-on cases too, and the harness leaves out and names one the tree does not define
+# (run.sh says so beside the list), so a census of what prose cites must not read that name as a dangling pointer.
+# The caller decides whether the tree has been adopted; this reads only <root>.
+_removed_addon_core_names() {
+  local root="$1" man="$1/process/KIT-MANIFEST" rel gone=""
+  [ -f "$man" ] && [ -f "$root/scripts/test/run.sh" ] || return 0
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    [ -e "$root/${rel%/*}" ] || gone=1
+  done <<RAC_EOF
+$(awk -F'  ' '!/^#/ && $2 ~ /\/module\.manifest$/ { print $2 }' "$man")
+RAC_EOF
+  [ -n "$gone" ] || return 0
+  awk '/^CORE_CASES=\(/{f=1;next} f&&/^\)/{exit} f{gsub(/^[[:space:]]+|[[:space:]]+$/,""); if($0!="") print}' "$root/scripts/test/run.sh"
 }
 
 # _shipped_paths <root> — every path the shipped tree holds, one per line: process/KIT-MANIFEST's rows, and each file a

@@ -79,7 +79,7 @@ esac
 KIT_MOD_ROOT="$ROOT"; KIT_MOD_SRC="$ROOT"
 KIT_MOD_TMP="$(mktemp -d "${TMPDIR:-/tmp}/kit-module.XXXXXX")" || kit_refuse 1 module-no-scratch \
   "Error: could not make a scratch directory." "Next: check the temp directory (TMPDIR), then re-run."
-kit_on_exit 'rm -rf "$KIT_MOD_TMP"'
+kit_on_exit '_kit_mod_unlock; rm -rf "$KIT_MOD_TMP"'
 # A module the kit ships packed is read in place from a scratch copy; list reads each manifest alone.
 _ov=""; [ "$CMD" != list ] || _ov="--manifests"
 kit_mod_src_overlay "$ROOT" "$KIT_MOD_TMP/src" $_ov || kit_refuse 1 module-no-source \
@@ -88,12 +88,36 @@ KIT_MOD_SRC="$KIT_MOD_TMP/src"
 
 # commit_hint <paths> <trunk-note> — what to commit, and the trunk caveat when the module added something the board reads from the trunk.
 commit_hint() {
+  local paths="$1" p keep=""
+  # A disable removes files an enable placed. When that enable was never committed git has never heard of them, and
+  # `git add -A -- <path>` on a path that is neither on disk nor in the index is a pathspec error, and one the disable put back
+  # as it was has nothing to add: name only the paths git shows as changed.
+  if [ "${3:-enable}" = disable ]; then
+    while IFS= read -r p; do
+      [ -n "$p" ] || continue
+      if [ -n "$(git -C "$ROOT" status --porcelain -- "$p" 2>/dev/null)" ]; then keep="$keep$p
+"; fi
+    done <<COMMIT_HINT_EOF
+$paths
+COMMIT_HINT_EOF
+    paths="$keep"
+    if [ -z "$paths" ]; then
+      echo
+      echo "Nothing is committed, and there is nothing to commit: what this disable removed was never committed, so the tree is as it was before the enable."
+      return 0
+    fi
+  fi
   echo
   echo "Nothing is committed. Next: review, then commit and push through your own board:"
-  printf '%s' "$1" | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/^/  git add -A -- /; s/ *$//'
+  printf '%s' "$paths" | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/^/  git add -A -- /; s/ *$//'
   echo
+  [ "${3:-enable}" = disable ] || echo "  A module is enabled on the person's yes: record it in requirements/DECISIONS.md in the same commit (process/MODULES.md)."
   if [ -n "${2:-}" ]; then
-    echo "  check-board.sh's role arm, the move checks, the cell checks and the evidence-kind list read the TRUNK: what this module added to them acts only once that commit is pushed."
+    if [ "${3:-enable}" = disable ]; then
+      echo "  check-board.sh's role arm, the move checks, the cell checks and the evidence-kind list read the TRUNK: what this module added to them keeps acting, and its checks keep refusing, until that commit is pushed."
+    else
+      echo "  check-board.sh's role arm, the move checks, the cell checks and the evidence-kind list read the TRUNK: what this module added to them acts only once that commit is pushed."
+    fi
   fi
 }
 
@@ -139,6 +163,7 @@ case "$CMD" in
       fi
     fi ;;
   enable)
+    _kit_mod_lock
     kit_mod_enable "$NAME"
     if [ -n "$KIT_MOD_TOUCHED" ]; then
       trunk_note=""
@@ -146,9 +171,12 @@ case "$CMD" in
       commit_hint "$KIT_MOD_TOUCHED" "$trunk_note"
     fi ;;
   disable)
+    _kit_mod_lock
     kit_mod_disable "$NAME"
     if [ -n "$KIT_MOD_TOUCHED" ]; then
-      commit_hint "$KIT_MOD_TOUCHED" ""
+      trunk_note=""
+      case "$KIT_MOD_TOUCHED" in *process/roles.d/*|*process/evidence-kinds.d/*|*scripts/move-check.d/*|*scripts/qa-cell.d/*) trunk_note=1 ;; esac
+      commit_hint "$KIT_MOD_TOUCHED" "$trunk_note" disable
     fi ;;
 esac
 exit 0
