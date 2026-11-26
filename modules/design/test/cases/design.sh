@@ -2396,7 +2396,7 @@ EOF
   # (j) the generator's own spacing group reaches the converter's output
   mkdir -p "$d/g/out"
   _dm_py "$m/dtcg-convert.py" "$d/a/requirements/design/tokens" --out "$d/g/out"
-  { [ "$_dm_rc" -eq 0 ] && grep -F -- '--spacing-space-16: 16px;' "$d/g/out/tokens.css" >/dev/null && ! _dm_has "$_dm_out" "spacing.space-"; } || cf "(j) the generator's spacing tokens are not in the converted tokens.css: $(printf '%s' "$_dm_out" | tr '\n' '|' | cut -c1-200)"
+  { [ "$_dm_rc" -eq 0 ] && grep -F -- '--spacing-16: 16px;' "$d/g/out/tokens.css" >/dev/null && ! _dm_has "$_dm_out" "spacing.16"; } || cf "(j) the generator's spacing tokens are not in the converted tokens.css: $(printf '%s' "$_dm_out" | tr '\n' '|' | cut -c1-200)"
   # (k) the converter reads #rgb and a colour object's alpha, and a token it cannot read is said and fails the exit status
   rm -rf "$d/k"; mkdir -p "$d/k/t" "$d/k/out"
   printf '%s\n' '{"color":{"surface":{"$value":"#fff"},"on-surface":{"$value":"#111"},"soft":{"$value":{"colorSpace":"srgb","components":[0,0,0],"alpha":0.2,"hex":"#000000"}}},"space-0":{"$value":0},"space-4":{"$value":"4px"}}' > "$d/k/t/k.tokens.json"
@@ -6252,4 +6252,78 @@ case_a_fence_a_list_item_ended_before_it_closed_is_reported_with_its_cause_and_a
   _dm_line_has "$_dm_out" "FENCE" "Next: close the fence, or indent every line of it to the item" || cf "(c) the FENCE line names no next action: $(_dm_brief 400)"
   finish "$L"
   teardown
+}
+
+# =============================================================================
+# CASE — THE TOKEN GENERATOR'S NAMES DO NOT REPEAT THE GROUP WORD.
+# The generator wrote `spacing` with tokens `space-16` and `radius` with tokens `corner-medium`, and the converter names a token by its
+# path, so a screen declared `--spacing-space-16` and `--radius-corner-medium`: the word twice, in every screen. A group word names the
+# group and the token's own word says which one: `spacing.16` is `--spacing-16` and `radius.medium` is `--radius-medium`. Colour and
+# elevation keep their names, and the converter's path-to-name rule is unchanged.
+#   (a) the generator's spacing group holds the steps by their number and its radius group the shapes by their size word;
+#   (b) the converter's tokens.css names them `--spacing-16` and `--radius-medium`, and none of the old names;
+#   (c) the designer role's rule 8 shows the names a generated file gives, not the old ones.
+# =============================================================================
+case_the_token_generator_does_not_repeat_the_group_word_in_a_name() {
+  cf_reset
+  local L="m3-tokens.mjs writes spacing.16 and radius.medium (not spacing.space-16, radius.corner-medium), dtcg-convert.py names them --spacing-16 and --radius-medium, and the designer role says so"
+  if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
+  _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
+  _dm_node || { skp "$L" "Node 22 or later is absent: m3-tokens.mjs needs it (the module's manifest says optional)"; return; }
+  _md_sandbox
+  local m="$REAL_REPO_ROOT/modules/design/scripts/design" d="$SB_TMP/gn" role="$REAL_REPO_ROOT/modules/design/_claude/roles/designer.md" sp rd
+  mkdir -p "$d/out"
+  node "$m/m3-tokens.mjs" '#2F6FEB' --name app --out "$d/tokens" >/dev/null 2>&1 || { cf "(prereq) m3-tokens.mjs did not run on a seed"; finish "$L"; return; }
+  sp="$(python3 -c 'import json,sys; g=json.load(open(sys.argv[1]))["spacing"]; print(" ".join(sorted((k for k in g if not k.startswith("$")), key=lambda x: (len(x), x))))' "$d/tokens/app.tokens.json" 2>&1)"
+  rd="$(python3 -c 'import json,sys; g=json.load(open(sys.argv[1]))["radius"]; print(" ".join(sorted(k for k in g if not k.startswith("$"))))' "$d/tokens/app.tokens.json" 2>&1)"
+  [ "$sp" = "0 2 4 8 12 16 20 24 32 40 48 56 64" ] || cf "(a) the spacing group's tokens are '$sp', not the steps by their number"
+  [ "$rd" = "extra-large extra-small full large medium none small" ] || cf "(a) the radius group's tokens are '$rd', not the shapes by their size word"
+  python3 "$m/dtcg-convert.py" "$d/tokens" --out "$d/out" >/dev/null 2>&1
+  grep -F -- '--spacing-16: 16px;' "$d/out/tokens.css" >/dev/null || cf "(b) tokens.css has no --spacing-16: 16px"
+  grep -F -- '--radius-medium: 12px;' "$d/out/tokens.css" >/dev/null || cf "(b) tokens.css has no --radius-medium: 12px"
+  grep -E -- '--spacing-space-|--radius-corner-' "$d/out/tokens.css" >/dev/null && cf "(b) tokens.css still carries a doubled name"
+  if [ -f "$role" ]; then
+    grep -F -- '--spacing-16' "$role" >/dev/null || cf "(c) the designer role does not show --spacing-16"
+    grep -E -- 'spacing-space|radius-corner' "$role" >/dev/null && cf "(c) the designer role still shows a doubled name"
+  else
+    cf "(c) the designer role is not in the module at modules/design/_claude/roles/designer.md"
+  fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE 0.8.0 ACTION REQUIRED ITEM'S Verify: LINE FINDS THE OLD GENERATED NAMES AND ONLY THEM.
+# A project that generated tokens before the rename holds a spacing group of `space-N` tokens, a radius group of `corner-X` tokens and
+# screens that declare `--spacing-space-N` and `--radius-corner-X`; it re-generates the tokens and replaces the names. The line reads the
+# token files' own groups (not a grep of the text, so a hand-written flat `space-4` is no finding) and greps the screens and stylesheets.
+#   (a) an empty tree, a tree with new-named generated tokens, a hand-written flat `space-4` and a `--radius-medium` custom property: exit 0;
+#   (b) a spacing group holding `space-16`, a radius group holding `corner-medium`, and a stylesheet under project/ declaring
+#       `--spacing-space-16`: nonzero.
+# =============================================================================
+case_the_token_rename_verify_line_finds_the_old_generated_names_and_only_them() {
+  cf_reset
+  local L="the 0.8.0 Verify line exits 0 on an empty tree, new-named generated tokens, a flat hand-written space-4 and --radius-medium, and nonzero on a spacing.space-16, a radius.corner-medium and a --spacing-space-16"
+  if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
+  _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
+  _md_sandbox
+  local v w="$SB_TMP/rn" rc row
+  v="$(sed -n '/^## \[0.8.0\]/,/^## \[0.7.0\]/p' "$REAL_REPO_ROOT/modules/design/RELEASE-NOTES.md" | grep 'Verify:' | sed 's/^ *Verify: *//')"
+  if [ -z "$v" ]; then cf "(prereq) the 0.8.0 notes carry no Verify line"; finish "$L"; return; fi
+  for row in empty:0 new:0 flat:0 custom:0 space:1 corner:1 sheet:1; do
+    rm -rf "$w"; mkdir -p "$w/requirements/design/tokens" "$w/project"
+    case "${row%%:*}" in
+      empty)  : ;;
+      new)    printf '%s\n' '{"spacing":{"$type":"dimension","16":{"$value":"16px"}},"radius":{"$type":"dimension","medium":{"$value":"12px"}}}' > "$w/requirements/design/tokens/app.tokens.json" ;;
+      flat)   printf '%s\n' '{"space-4":{"$value":"4px","$type":"dimension"},"color":{"primary":{"$value":"#336699"}}}' > "$w/requirements/design/tokens/app.tokens.json" ;;
+      custom) printf ':root { --radius-medium: 12px; --spacing-16: 16px; }\n' > "$w/project/ds.css" ;;
+      space)  printf '%s\n' '{"spacing":{"$type":"dimension","space-16":{"$value":"16px"}}}' > "$w/requirements/design/tokens/app.tokens.json" ;;
+      corner) printf '%s\n' '{"radius":{"$type":"dimension","corner-medium":{"$value":"12px"}}}' > "$w/requirements/design/tokens/app.tokens.json" ;;
+      sheet)  printf ':root { --spacing-space-16: 16px; }\n' > "$w/project/ds.css" ;;
+    esac
+    rc=0; ( cd "$w" && bash -c "$v" >/dev/null 2>&1 ) || rc=$?
+    if [ "${row##*:}" = 0 ]; then [ "$rc" -eq 0 ] || cf "(a) ${row%%:*}: the Verify line exited $rc, not 0"
+    else [ "$rc" -ne 0 ] || cf "(b) ${row%%:*}: the Verify line exited 0 on an old generated name"; fi
+  done
+  finish "$L"
 }

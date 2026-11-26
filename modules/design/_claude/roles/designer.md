@@ -135,7 +135,7 @@ a literal.
 Material 3 colour roles from one seed as `<ns>.tokens.json`, `<ns>.dark.tokens.json` and `<ns>.wire.tokens.json` (greyscale at the
 light tones), plus shape, spacing and elevation. The seed's hue and chroma are kept (`primary` is tone 40 of them, the seed hex is
 `primary-container`); `--pin-primary` makes the seed the `primary` and warns, since it can fail AA. Same seed, same bytes. The names
-are the role's path, no prefix (`color.primary` is `--color-primary`). `scripts/design/dtcg-convert.py --out <dir>` turns the token
+are the role's path, no prefix (`color.primary` is `--color-primary`, `spacing.16` is `--spacing-16`, `radius.medium` is `--radius-medium`). `scripts/design/dtcg-convert.py --out <dir>` turns the token
 files into a design system's `tokens.json` and `tokens.css` in the shape the design type's compiler writes (`:root, [data-theme="light"]`,
 then `[data-theme="<id>"]`): the page does not generate the sheet, so the Designer writes it with this tool and puts it under `project/ds/<folder>/`
 (§ The canvas, design system). Elevation tokens stay in the token files and are left out of `tokens.css`: the converter writes colours, spacing and
@@ -261,7 +261,7 @@ Today I need help with: <task>
 7. **A screen is never renamed or renumbered**; a retired one is `superseded` and its file kept.
 8. **Tokens are written by hand or generated, and a screen uses only tokens.** The Designer writes, or generates from a seed (§ Tokens), `requirements/design/tokens/*.tokens.json`
    (DTCG); a screen, or a stylesheet under `project/` that every screen links, declares one custom property per token it uses, named for the
-   token's path with hyphens for dots and no prefix (`color.primary` is `--color-primary`) and holding the token's value (a different one is
+   token's path with hyphens for dots and no prefix (`color.primary` is `--color-primary`, a generated `spacing.16` is `--spacing-16`) and holding the token's value (a different one is
    a `TOKEN-VALUE` finding). A stylesheet or script is a file under `project/` linked by a relative path, never an upload. A colour literal
    in a screen's CSS is a finding of the link check and fails the gate, except as the value of a custom property named for a token and
    as the `#hex` fallback of `var(--<token>, #hex)` when it equals that token's value. A colour of a link (`a`, `a:hover`) is a `var()`
