@@ -12,7 +12,7 @@
 # An on-demand row of a path the text names to read quotes that text saying "read the section a step cites"; any other wording is a read.
 
 # scripts/test/cases/reading.sh derives the set from the text, checks the rows against it and sums each leg.
-dev-dispatched	Dev	.claude/agents/dev-worker.md		read			63118	133369	
+dev-dispatched	Dev	.claude/agents/dev-worker.md		read			50854	133369	
 dev-dispatched	Dev	.claude/workflows/wave-runner.js	@devPrompt	read					
 dev-dispatched	Dev	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 dev-dispatched	Dev	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
@@ -36,7 +36,7 @@ dev-dispatched	Dev	.claude/skills/verification-before-completion/SKILL.md		on-de
 dev-dispatched	Dev	.claude/skills/finishing-a-development-branch/SKILL.md		on-demand	workflow step 12, after the first edit				
 dev-dispatched	Dev	.claude/skills/requesting-code-review/SKILL.md		on-demand	a subagent loop, or a review before the handoff				
 dev-dispatched	Dev	.claude/skills/receiving-code-review/SKILL.md		on-demand	QA or a reviewer responds				
-qa-dispatched	QA	.claude/agents/qa-worker.md		read			73386	107178	
+qa-dispatched	QA	.claude/agents/qa-worker.md		read			58911	107178	
 qa-dispatched	QA	.claude/workflows/wave-runner.js	@qaPrompt	read					
 qa-dispatched	QA	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 qa-dispatched	QA	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
