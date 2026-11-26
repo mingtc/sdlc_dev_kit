@@ -34,7 +34,8 @@ is acting as.
   would be overwritten", and reaches a landing gate as a merge conflict over a fact nobody was
   collaborating on.
 - **A dispatched leg DECLARES NO HAT; it inherits the seat's.** The gates ask only that the declaration
-  exist, in the leg's checkout or the repository's main one, so a leg's commit passes under the seat's file; a
+  exist: the commit gate in the leg's checkout or the repository's main one, the editor-tool hook in the session's
+  project directory (`CLAUDE_PROJECT_DIR`, else its own repository root), so a leg's commit passes under the seat's file; a
   commit whose role tag differs from the file's first word prints a warning and still commits, and a leg
   that wrote the file would overwrite the seat's declaration for every other leg.
   *Why:* one declaration serves the seat and every leg, and a second writer turns "which hat is on" into
@@ -73,7 +74,7 @@ is acting as.
   as covering all, or would refuse the reads the first invariant exempts.
   *Why:* a partial gate that reads as complete is worse than the exact one at the commit.
 - **The editor-tool gate is OPT-IN, and the process works without it.** It hardens a rule the
-  process already states in prose, and by default guarantees less than it reads: the hooks do nothing until installed, the gate asks only that a declaration exist, and a board script's commit or one made under `KIT_COMMIT_HAT` passes without one.
+  process already states in prose, and by default guarantees less than it reads: the hooks do nothing until installed, and the gate asks only that a declaration exist (the Limits above list the commits that pass without one).
   *Why:* a process that only works with a particular harness wired in is not transferable.
 
 ## 2a. THE PRE-ROLE HAT — a SETTING, declared here with its default
