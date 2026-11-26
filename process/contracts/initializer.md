@@ -132,6 +132,19 @@ the only thing that can, because a clone starts with neither.
   command **fills** the shipped frame's empty table, or writes a minimal runner where none exists —
   see § 6.)
 - The supplied trunk disagrees with the remote's own default ⇒ refuse; do not pick a winner.
+- The operator's checkout is not on the trunk, or has uncommitted changes to tracked files ⇒ refuse.
+  *Why:* the board lives on the trunk, and the initializer commits the tree it initializes, so a
+  run from another branch or over a dirty tree would commit what is not its own. No committer
+  identity configured ⇒ refuse for the same reason: the run commits.
+- A supplied value fails its declared shape (a prefix, a role list, a project name, an empty
+  gate command) ⇒ refuse, naming the value and the shape ([config-seam.md](config-seam.md) § 3).
+- The adopter's own untracked, non-ignored files lie under a path the initializer commits ⇒
+  refuse, naming them, before anything is written. *Why:* the commit step stages those paths
+  whole, so the files would be committed and pushed with the init commit, and the contract says
+  it commits only what it writes. An ignored file is not the commit's and is not asked about, and
+  neither are the two files the initializer itself edits or copies: `.gitignore`, and
+  `.claude/settings.json` when it is byte-equal to the example (a differing one is the project's
+  own, and is named).
 - The repository shows signs of already being configured, or of already having lived ⇒ refuse,
   naming the evidence.
 - A required gate runner is absent (no `scripts/verify.sh`) and no gate command was supplied ⇒
