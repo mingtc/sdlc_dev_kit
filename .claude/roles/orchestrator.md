@@ -44,7 +44,7 @@ Standing riders, binding wherever this ladder is cited. These travel with the ki
 not per-project choices:
 
 - The lowest effort tier is never used for real work.
-- Never `max` effort, anywhere. `set-models.sh` writes only these (the harness's names): `medium`, `high`, `xhigh`.
+- Never `max` effort, anywhere.
 - Never spawn above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2,
   which also says what binds while it is unwritten). The seat is the human-partnered architect
   instance, not a provisionable worker; it sits outside the ladder.

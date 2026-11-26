@@ -35,21 +35,10 @@ kit_model_class_pin()   { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$
 # kit_model_class_optional <class> — succeeds when the class's pin file may be absent by design.
 kit_model_class_optional() { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$1" '$1==c && $4=="optional" { f=1 } END { exit !f }'; }
 
-# kit_model_effort_rider <orchestrator.md> <forbidden|accepted> — the ladder's effort rider is the one home of
-# which efforts exist: on the `- Never \`<effort>\` effort` line, the first backticked name is the effort the
-# ladder forbids and the backticked names after its first ": " are the ones set-models.sh writes. One name per
-# line; nothing when the line, or its list, is absent.
+# kit_model_effort_rider <orchestrator.md> — the effort the ladder's rider forbids: the first backticked name on
+# the `- Never `<effort>` effort` line of its § Model & effort contract. Nothing when no such line exists.
 kit_model_effort_rider() {
-  awk -v want="$2" '
-    function toks(s, one,   v) {
-      while (match(s, /`[^`]*`/)) { v = substr(s, RSTART + 1, RLENGTH - 2); print v; if (one) return; s = substr(s, RSTART + RLENGTH) }
-    }
-    /^- Never `[^`]*` effort/ {
-      c = index($0, ": ")
-      if (want == "forbidden") toks($0, 1)
-      else if (c) toks(substr($0, c + 2), 0)
-      exit
-    }' "$1"
+  awk '/^- Never `[^`]*` effort/ { if (match($0, /`[^`]*`/)) print substr($0, RSTART + 1, RLENGTH - 2); exit }' "$1"
 }
 
 # kit_model_claude_dir <root> — the harness directory under <root>: _claude/ in a tree where it
@@ -136,7 +125,7 @@ kit_model_drift() {
   done
   # An effort the ladder's rider forbids, written by hand into a pin or a ladder cell: reported, never a refusal.
   local bad eff
-  bad="$(kit_model_effort_rider "$orch" forbidden)"
+  bad="$(kit_model_effort_rider "$orch")"
   if [ -n "$bad" ]; then
     for class in $KIT_MODEL_CLASSES; do
       label="$(kit_model_class_label "$class")"; pin="$(kit_model_class_pin "$class")"

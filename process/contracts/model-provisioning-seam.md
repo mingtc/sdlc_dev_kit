@@ -37,8 +37,9 @@ ladder and tooling still expect. This contract is what "changed" must mean.
 
 - The named class does not appear in the project's ladder ⇒ refuse, naming the classes the ladder
   does declare.
-- The model or effort value is empty, or the effort is one the ladder's rider forbids or does not list ⇒ refuse; a
-  blank pin is worse than the placeholder it replaces. The rider is the orchestrator ladder's; the script reads it.
+- The model or effort value is empty, or the effort is the one the ladder's rider forbids ⇒ refuse; a blank pin is
+  worse than the placeholder it replaces. The rider is the orchestrator ladder's; the script reads it, and no list of
+  efforts ships.
 - A target file the mechanism must edit is missing or unreadable ⇒ refuse naming the path, rather
   than silently touching only the files that do exist. Every target is checked before the first
   write, so a refusal leaves every file as it was. The one exception is a class whose pin file is an
