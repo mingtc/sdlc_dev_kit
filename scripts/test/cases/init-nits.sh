@@ -34,6 +34,24 @@ case_kit_init_refuses_the_adopters_untracked_files_in_the_paths_it_commits_and_n
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || cf "(b) an untracked file outside the committed paths refused the run (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" ls-files --error-unmatch zz-notes-outside-the-paths.txt >/dev/null 2>&1 && cf "(b) the init commit holds a file outside its paths"
+  # (c) the initializer's own two files are not the adopter's: an untracked .gitignore, and a settings.json equal to the example, are not refused;
+  # (d) a settings.json that differs from the example is the project's own and is named.
+  teardown
+  kit_init_sandbox
+  cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json.example" 2>/dev/null || true
+  publish_sandbox
+  printf '%s\n' '.env' > "$SB_WORK/.gitignore"
+  [ ! -f "$SB_WORK/.claude/settings.json.example" ] || cp "$SB_WORK/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) an untracked .gitignore and a settings.json equal to the example refused the run (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  teardown
+  kit_init_sandbox
+  cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json.example" 2>/dev/null || true
+  publish_sandbox
+  printf '{"mine": true}\n' > "$SB_WORK/.claude/settings.json"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) kit-init completed over an untracked .claude/settings.json that differs from the example"
+  printf '%s\n' "$out" | grep -F '.claude/settings.json' >/dev/null || cf "(d) the refusal does not name the project's own settings.json: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   finish "$L"
   teardown
 }

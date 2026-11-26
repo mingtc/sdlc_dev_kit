@@ -588,6 +588,15 @@ fi
 # files; ignored files are not the commit's and are not asked about. (A shipped kit path left uncommitted is the check above's.)
 if [ -z "${UNCOMMITTED_KIT:-}" ] && git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1 && [ ${#_kc_present[@]} -gt 0 ]; then
   _own_untracked="$(git -C "$ROOT" ls-files --others --exclude-standard -- "${_kc_present[@]}" 2>/dev/null || true)"
+  # Two files are the initializer's own to commit and are not asked about: `.gitignore` (it adds the entries the kit needs and commits the file),
+  # and `.claude/settings.json` when it is byte-equal to the example (what --enable-hooks would make; a differing one is the project's own).
+  _own_untracked="$(printf '%s\n' "$_own_untracked" | while IFS= read -r _f; do
+    case "$_f" in
+      .gitignore) continue ;;
+      .claude/settings.json) [ -f "$ROOT/.claude/settings.json.example" ] && cmp -s "$ROOT/$_f" "$ROOT/.claude/settings.json.example" && continue ;;
+    esac
+    printf '%s\n' "$_f"
+  done)"
   if [ -n "$_own_untracked" ]; then
     _ou_n="$(printf '%s\n' "$_own_untracked" | wc -l | tr -d ' ')"
     _ou_eg="$(printf '%s\n' "$_own_untracked" | sed -n '1,5p' | tr '\n' ' ')"
