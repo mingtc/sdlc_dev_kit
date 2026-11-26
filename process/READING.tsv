@@ -37,6 +37,7 @@ dev-dispatched	Dev	.claude/skills/finishing-a-development-branch/SKILL.md		on-de
 dev-dispatched	Dev	.claude/skills/requesting-code-review/SKILL.md		on-demand	a subagent loop, or a review before the handoff				
 dev-dispatched	Dev	.claude/skills/receiving-code-review/SKILL.md		on-demand	QA or a reviewer responds				
 qa-dispatched	QA	.claude/agents/qa-worker.md		read			73173	107178	
+dev-dispatched	Dev	.claude/skills/dispatching-parallel-agents/SKILL.md		on-demand	two or more independent investigations				
 qa-dispatched	QA	.claude/workflows/wave-runner.js	@qaPrompt	read					
 qa-dispatched	QA	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 qa-dispatched	QA	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
