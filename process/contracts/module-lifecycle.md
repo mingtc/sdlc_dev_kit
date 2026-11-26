@@ -107,12 +107,13 @@ what "enabled" and "disabled" must mean.
   *Why:* a module that cannot be taken back cleanly is one nobody tries, and a record that says "disabled"
   while the module's arm still runs is a record that is false.
 - **A module adds to the kit and edits none of it.** It reaches the kit only through the extension points
-  [`MODULES.md`](../MODULES.md) lists, and no core file names a module.
+  [`MODULES.md`](../MODULES.md) lists, and no core script, hook, template or role doc names a module.
   *Why:* a core that names its module is a hardcode with extra directories.
 
 ## 3. REFUSAL CONDITIONS
 
-- An unknown module, or a name that is not a module name ⇒ refuse, pointing at the list.
+- An unknown module (one the kit ships none of and the record does not name), or a name that is not a module name ⇒ refuse, pointing at the list.
+- An enable or a disable while another one's lock in this project's git directory is held by a live process ⇒ refuse (`module-busy`), writing nothing: two at once shared the record's side file and undid each other.
 - A manifest that does not read (a missing name or version, an unknown key, a source that is not a
   file of the module, a source carrying an armed name, a path not in canonical form, two entries on one
   path or two blocks in one slot of one file) ⇒ refuse, naming the line.

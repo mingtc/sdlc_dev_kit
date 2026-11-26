@@ -172,7 +172,9 @@ if [ "$hit" = 1 ] && [ -n "${KILL_NTH:-}" ]; then
 fi
 exec @REAL@ "$@"
 CSHIM_EOF
-    sed -i.bak "s|@REAL@|$real|" "$SB_TMP/cshim/$c"; rm -f "$SB_TMP/cshim/$c.bak"
+    # The path goes in quoted (printf %q) and through the environment, so a space, a `|` or a backslash in it breaks nothing.
+    Q="$(printf '%q' "$real")" awk '$0 == "exec @REAL@ \"$@\"" { print "exec " ENVIRON["Q"] " \"$@\""; next } { print }' "$SB_TMP/cshim/$c" > "$SB_TMP/cshim/$c.new" \
+      && mv -f "$SB_TMP/cshim/$c.new" "$SB_TMP/cshim/$c"
     chmod +x "$SB_TMP/cshim/$c"
   done
   _md_make_kill_walk "$SB_TMP/cshim"
