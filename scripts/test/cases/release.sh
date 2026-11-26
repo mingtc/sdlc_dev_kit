@@ -1907,9 +1907,13 @@ case_release_reads_the_trunk_of_a_url_remote_from_what_it_answers() {
   [ "$rc" -eq 1 ] || cf "(c) a mistyped RELEASE_REMOTE exited $rc, not the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   _has_text "$out" "'orgin' is not a remote of this repository" || cf "(c) the refusal does not say 'orgin' is no remote: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   _has_text "$out" 'Next:' || cf "(c) the refusal gives no Next:"
-  _has_text "$out" 'origin' || cf "(c) the refusal does not name the remotes there are (origin): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'Remotes here: origin' || cf "(c) the refusal does not list the remotes there are (Remotes here: origin): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   _has_text "$out" 'GUESS' && cf "(c) a mistyped remote name went on to guess a trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  finish "a RELEASE_REMOTE that is a URL has its trunk read from the remote's own HEAD (no set-head printed), offline the fallback names a named remote instead of a set-head on the URL, and a mistyped remote name is refused (release-remote-unknown) with the remotes there are"
+  # (d) an scp-style value with no user part (`host:path`, `alias:path`) is a URL git accepts, not a mistyped name.
+  out="$( cd "$SB_WORK" && RELEASE_REMOTE="myalias:org/repo.git" RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true \
+            RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" "$SB_WORK/scripts/release.sh" 1.1.0 --dry-run --no-fetch 2>&1 )"; rc=$?
+  _has_text "$out" 'is not a remote of this repository' && cf "(d) a user-less scp-style remote was refused as a mistyped name: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "a RELEASE_REMOTE that is a URL has its trunk read from the remote's own HEAD (no set-head printed), offline the fallback names a named remote instead of a set-head on the URL, a mistyped remote name is refused (release-remote-unknown) with the remotes there are, and a user-less scp-style URL is not taken for one"
   teardown
 }
 
@@ -1986,7 +1990,7 @@ case_setup_consumer_names_the_dropped_documents_and_keeps_a_different_updater() 
   grep -qF '# kept by the consumer' "$P/consumer/scripts/update_vendored.sh" || cf "(c) the consumer's copy was overwritten"
   # (c2) the refusal names the route that keeps the consumer's own updater, and that route works and leaves it as it is.
   _has_text "$out" '--keep-updater' || cf "(c2) the refusal names no route that keeps the consumer's own updater: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
-  _consumer_setup "$P" --keep-updater
+  _consumer_setup "$P" "$P/consumer" --keep-updater   # after the path as well as before it
   [ "$rc" -eq 0 ] || cf "(c2) onboarding with --keep-updater over a differing updater failed (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
   grep -qF '# kept by the consumer' "$P/consumer/scripts/update_vendored.sh" || cf "(c2) --keep-updater replaced the consumer's copy"
   _has_text "$out" 'Copied scripts/update_vendored.sh' && cf "(c2) --keep-updater says it copied the updater"

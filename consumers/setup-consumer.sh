@@ -24,7 +24,7 @@
 # Usage:
 #   /path/to/<project>/consumers/setup-consumer.sh            # consumer = CWD
 #   /path/to/<project>/consumers/setup-consumer.sh /repo/root # explicit root
-#   /path/to/<project>/consumers/setup-consumer.sh --keep-updater [/repo/root]
+#   /path/to/<project>/consumers/setup-consumer.sh [/repo/root] --keep-updater   # before or after the path
 #       # the consumer already holds its own, different scripts/update_vendored.sh: keep it as it is
 #       # (merge what you need from the canonical one first) and onboard with it
 
@@ -33,6 +33,10 @@ set -euo pipefail
 # Usage and unknown-option arms sit above every preflight and cd
 # (process/contracts/issue-creation.md § 3): --help always succeeds, in any position; an unknown option exits 2.
 for _a in "$@"; do case "$_a" in -h|--help) set -- --help; break ;; esac; done
+# --keep-updater is read wherever it stands among the arguments, then taken out of them.
+KEEP_UPDATER=0; _rest=()
+for _a in "$@"; do case "$_a" in --keep-updater) KEEP_UPDATER=1 ;; *) _rest+=("$_a") ;; esac; done
+set -- ${_rest[@]+"${_rest[@]}"}
 case "${1:-}" in
   -h|--help)
     # Start and end derived: the KIT-CLASS marker's last line cites EXTRACTION.md.
@@ -42,11 +46,8 @@ case "${1:-}" in
     _h_end="$(awk -v s="$_h_start" 'NR>=s && !/^#/{print NR-1; exit}' "${BASH_SOURCE[0]:-$0}")"
     sed -n "${_h_start},${_h_end:-26}p" "${BASH_SOURCE[0]:-$0}" | sed 's|^# \{0,1\}||'
     exit 0 ;;
-  --keep-updater) ;;
   -*) echo "Error: unknown option: $1" >&2; exit 2 ;;
 esac
-KEEP_UPDATER=0
-if [ "${1:-}" = "--keep-updater" ]; then KEEP_UPDATER=1; shift; fi
 
 log() { printf '%s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }

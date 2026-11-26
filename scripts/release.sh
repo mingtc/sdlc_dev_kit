@@ -466,7 +466,7 @@ NUM_RE="${NUM//./\\.}"                      # dot-escaped for grep -E
 _REMOTE_IS_URL=false
 if ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
   case "$REMOTE" in
-    *://*|*@*:*|/*|./*|../*|~*) _REMOTE_IS_URL=true ;;
+    *:*|/*|./*|../*|~*) _REMOTE_IS_URL=true ;;   # a name has no colon, so any value with one is a URL (scp-style `host:path`, with or without a user)
     *) kit_refuse 1 release-remote-unknown \
          "release.sh: '$REMOTE' is not a remote of this repository, and it is not shaped like a URL or a path. Remotes here: $(git remote | tr '\n' ' ')" \
          "Next: correct RELEASE_REMOTE (or KWT_REMOTE) to one of those names, or add the remote:  git remote add $REMOTE <url>" ;;

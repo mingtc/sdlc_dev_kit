@@ -265,12 +265,14 @@ _harness_population_is_whole() {
     || cf "(population) the harness text this case read defines ${n:-0} case_*() function(s) and the shell running it defines ${d:-0}. Either _harness_sources no longer names every file the entry point loads (this census has shrunk to part of the harness and would stay green about the rest), or a case_*() is defined in a shape this count does not read — it reads 'name() {' at column 0 — or text that is not a definition matches it"
 }
 
-# _harness_duplicate_functions [file…] — one line per function name the harness would define twice, `<name>: <file> <file>…`: a name defined
-# at the top level (column 0, so at load) in one file and again in another file at any indentation, or at the top level of two. Every file is
-# sourced into one shell and a helper a case defines in its own body is defined at run time into the same namespace, so the later definition
-# replaces the earlier one without a word (a case's `_hk_run` replaced cases/kit-init.sh's own and a full run died under `set -u`). A name two
-# cases each define inside their own bodies is not named: each defines it before it uses it. The files are read, not run, and here-document text
-# (a script a fixture plants) is skipped. With no argument it reads the files of this harness, `_harness_sources`.
+# _harness_duplicate_functions [file…] — one line per function name the harness would define twice, `<name>: <file> <file>…`: a name defined at the
+# top level (column 0, so at load) that is defined again anywhere else, in another file at any indentation or in the same file (inside a case body, where
+# it replaces the helper for every later case), or at the top level twice. Every file is sourced into one shell and a helper a case defines in its own
+# body is defined at run time into the same namespace, so the later definition replaces the earlier one without a word (a case's `_hk_run` replaced
+# cases/kit-init.sh's own and a full run died under `set -u`). A name two cases each define inside their own bodies, with no top-level twin, is not named:
+# each defines it before it uses it. The files are read, not run, and here-document text (a script a fixture plants) and comment lines are skipped; a file that ENDS inside
+# a here-document (an opener the scan took for one, in a string or a `$((1<<n))`, or a real one never closed) is named as `! <file>: …`, because the rest of
+# it was not read. With no argument it reads the files of this harness, `_harness_sources`.
 _harness_duplicate_functions() {
   local f files=()
   if [ "$#" -gt 0 ]; then files=("$@")
@@ -283,25 +285,31 @@ HARNESS_DUP_EOF
     [ -f "$f" ] || continue
     LC_ALL=C awk -v F="${f#"$REAL_REPO_ROOT"/}" '
       heredoc != "" { t = $0; sub(/^\t+/, "", t); if (t == heredoc) heredoc = ""; next }
+      /^[[:space:]]*#/ { next }
       /^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(\)/ {
         n = $0; sub(/^[[:space:]]*(function[[:space:]]+)?/, "", n); sub(/[[:space:]]*\(\).*$/, "", n)
-        print n, F, ($0 ~ /^[A-Za-z_]/ ? "top" : "local"); next
+        print n, F, ($0 ~ /^[A-Za-z_]/ ? "top" : "local"), FNR; next
       }
       $0 !~ /<<</ && match($0, /<<-?[ \t]*["\047]?[A-Za-z_][A-Za-z0-9_]*/) {
-        s = substr($0, RSTART, RLENGTH); sub(/^<<-?[ \t]*["\047]?/, "", s); heredoc = s
-      }' "$f"
+        s = substr($0, RSTART, RLENGTH); sub(/^<<-?[ \t]*["\047]?/, "", s); heredoc = s; hdline = FNR
+      }
+      END { if (heredoc != "") print "!", F, "unclosed", hdline }' "$f"
   done | LC_ALL=C sort -u | LC_ALL=C awk '
-    { if (!(($1 SUBSEP $2) in seen)) { seen[$1, $2] = 1; nf[$1]++; fl[$1] = fl[$1] " " $2 }
+    $1 == "!" { bad[$2] = $4; next }
+    { defs[$1]++; if (!(($1 SUBSEP $2) in seen)) { seen[$1, $2] = 1; fl[$1] = fl[$1] " " $2 }
       if ($3 == "top") top[$1] = 1 }
-    END { for (k in nf) if (nf[k] > 1 && (k in top)) print k ":" fl[k] }' | LC_ALL=C sort
+    END {
+      for (k in defs) if ((k in top) && defs[k] > 1) print k ":" fl[k]
+      for (f in bad) print "! " f ": ends inside a here-document opened at line " bad[f] " that never closes, so the rest of it was not read for definitions"
+    }' | LC_ALL=C sort
   return 0
 }
 _hs_dups="$(_harness_duplicate_functions)"
 if [ -n "$_hs_dups" ]; then
   {
-    echo "run.sh: REFUSING — a function name is defined in more than one harness file, and the one loaded or run later silently replaces the other (a helper of the same name once killed a full run under set -u):"
+    echo "run.sh: REFUSING — a function name is defined more than once in the harness (in two files, or again inside a case body of its own file) and the later definition silently replaces the earlier (a helper of the same name once killed a full run under set -u), or a file ends inside an unclosed here-document and was not read to its end:"
     printf '%s\n' "$_hs_dups" | sed 's/^/  /'
-    echo "Next: rename one of them (a case-local helper takes a prefix of its own file, e.g. _<file>_run), then re-run."
+    echo "Next: rename one of them (a case-local helper takes a prefix of its own file, e.g. _<file>_run), or close the here-document the file names, then re-run."
   } >&2
   exit 2
 fi
