@@ -9,6 +9,10 @@
 #   ...work through process/UPGRADE-CHECKLIST.md, marking each item "- [x]"...
 #   <your project>/scripts/kit-upgrade.sh --finish --into <your project>
 #
+# To see what the first run would do, run it with --dry-run: it classifies every path as the first run does,
+# prints the plan and writes nothing in the project (no file, no staging, no checklist, no record, no refusal record),
+# and refuses what the first run would refuse. process/contracts/kit-upgrade.md § 5 has the guarantee.
+#
 # The kit this script sits in is the NEW kit. The project's process/KIT-MANIFEST records every kit
 # file as its release shipped it, so for each file the new kit ships:
 #   the kit did not change it           kept as the project has it, edited or not
@@ -132,15 +136,20 @@ SCAFFOLD_MARK='<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes wh
 # is_scaffold <file> — does it still carry the sentinel, the exact whole line? A missing file does not.
 is_scaffold() { [ -f "$1" ] && grep -qxF "$SCAFFOLD_MARK" "$1" 2>/dev/null; }
 
-INTO=""; FINISH=false
+INTO=""; FINISH=false; DRY=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --into)   need_val "$@"; INTO="$2"; shift 2 ;;
     --finish) FINISH=true; shift ;;
+    --dry-run) DRY=true; shift ;;
     -*) kit_refuse 2 unknown-option "Error: unknown option: $1" "Next: run $(basename "$0") --help, then re-run with one of the options it lists." ;;
     *)  kit_refuse 1 unexpected-argument "Error: unexpected argument: $1" "Next: re-run naming the project with --into <dir>." ;;
   esac
 done
+
+[ "$DRY" = false ] || [ "$FINISH" = false ] || kit_refuse 2 upgrade-dry-run-finish \
+  "Error: --dry-run previews the first run; --finish has no preview." \
+  "Next: run it without --finish to see the plan, or without --dry-run to finish."
 
 [ -n "$INTO" ] || kit_refuse 2 upgrade-no-target \
   "Error: no --into <dir>: name the project to upgrade." \
@@ -162,6 +171,12 @@ fi
 
 CL="$TGT/$UPGRADE_CHECKLIST"
 ST="$TGT/$STAGE_DIR"
+# A dry run writes nothing in the project, so a refusal's progress record goes to a scratch directory removed at the end.
+DRY_REC=""
+if [ "$DRY" = true ]; then
+  DRY_REC="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-dry.XXXXXX")" || DRY_REC=""
+  [ -z "$DRY_REC" ] || { KIT_PROGRESS_DIR="$DRY_REC"; export KIT_PROGRESS_DIR; }
+fi
 
 # ver_ok <v> — X.Y.Z, or X.Y.Z+<tree> (process/KIT-RELEASE-NOTES.md § How versions work).
 ver_ok() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-f]+)?$ ]]; }
@@ -186,8 +201,9 @@ MODTMP=""; UNDO_DIR=""; UNS_DIR=""; FINISHED_N=0
 # ends, however it ends: a refusal, or a TERM, HUP or INT. One trap owns both, so registering one never drops the other.
 scratch_on_exit() {
   command -v kit_on_exit >/dev/null 2>&1 || { [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] && . "$SCRIPT_DIR/lib/exit-trap.sh"; } || return 0   # return-class: internal
-  kit_on_exit 'rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}" "${PKD:-}"'
+  kit_on_exit 'rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}" "${PKD:-}" "${DRY_REC:-}"'
 }
+[ -z "$DRY_REC" ] || scratch_on_exit
 mod_lib_load() {
   [ -f "$TGT/process/MODULES" ] || return 1   # return-class: predicate
   if [ -z "$MODTMP" ]; then
@@ -713,9 +729,13 @@ ver_ok "$CUR_V" || kit_refuse 1 upgrade-version-unreadable \
 # A staging directory with no checklist beside it, none of it committed, is what a run killed before its checklist left:
 # the checklist is the last thing written, so there is nothing to resume from and the run starts over.
 if [ ! -f "$CL" ] && [ -e "$ST" ] && [ -z "$(cd "$TGT" && git ls-files -- "$STAGE_DIR" 2>/dev/null | sed -n '1p')" ]; then
-  rm -rf "$ST" 2>/dev/null
-  rmdir "$ST" 2>/dev/null
-  echo "kit-upgrade: an earlier run was killed before it wrote its checklist; starting that upgrade over."
+  if [ "$DRY" = true ]; then
+    echo "kit-upgrade --dry-run: $STAGE_DIR/ is what a run killed before its checklist left; the first run would remove it and start over."
+  else
+    rm -rf "$ST" 2>/dev/null
+    rmdir "$ST" 2>/dev/null
+    echo "kit-upgrade: an earlier run was killed before it wrote its checklist; starting that upgrade over."
+  fi
 fi
 if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed -n '1p')" ]; then
   prog_v="$(read_version "$ST/KIT-VERSION")"
@@ -724,6 +744,11 @@ if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed 
     kit_refuse 1 upgrade-checklist-other-version \
       "Error: an upgrade to ${prog_v:-<unknown>} is in progress in $TGT ($UPGRADE_CHECKLIST, $STAGE_DIR/), and this kit is $NEW_V." \
       "Next: finish it (--finish), or delete both and commit that, then run this again."
+  fi
+  if [ "$DRY" = true ]; then
+    echo "kit-upgrade --dry-run: the upgrade to $NEW_V is already staged in $TGT ($UPGRADE_CHECKLIST, $STAGE_DIR/). Nothing was written, and a first run would write nothing either."
+    echo "  $(grep -c '^- \[ \]' "$CL" 2>/dev/null || true) item(s) unmarked in $UPGRADE_CHECKLIST. When none is: $TGT/scripts/kit-upgrade.sh --finish --into $TGT"
+    exit 0
   fi
   finish_module_records
   if [ "$FINISHED_N" -gt 0 ]; then echo "kit-upgrade: the upgrade to $NEW_V is already staged in $TGT; the record above was the only change."
@@ -1168,6 +1193,36 @@ DIRTY_EOF
     "Error: $TGT has uncommitted changes under paths this upgrade would write:" \
     "$(printf '%s\n' "$dirty" | sed 's/^/  /')" \
     "Next: commit them, or stash only them ('git stash push -u -- $(printf '%s\n' "$dirty" | cut -c4- | tr '\n' ' ' | sed 's/ $//')'; a bare 'git stash' also takes what an earlier, killed run of this upgrade wrote), so that undoing the upgrade can never discard work of yours, then run this again; once it has finished, commit the upgrade's changes first and only then run 'git stash pop' (git refuses a pop over uncommitted changes to the same paths)."
+fi
+
+# ── --dry-run: THE PLAN, AND NOTHING WRITTEN ──────────────────────────────────
+# Everything above ran as the first run runs it, refusals included; this is where the first run would start writing.
+if [ "$DRY" = true ]; then
+  dry_list() {  # <heading> <count> <items…> — a heading with its count, then one path to a line
+    local h="$1" n="$2"; shift 2
+    [ "$n" -gt 0 ] || return 0
+    echo "  $h ($n):"
+    local i; for i in "$@"; do echo "    $i"; done
+  }
+  echo "kit-upgrade --dry-run: $TGT, kit $CUR_V → $NEW_V. NOTHING WAS WRITTEN: no file, no staging, no checklist, no record."
+  echo "  Counts as a first run would print them: replaced ${#REPLACED[@]}, added ${#ADDED[@]}, to merge ${#MERGE[@]}, removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
+  dry_list "would replace, as shipped and untouched" "${#REPLACED[@]}" ${REPLACED[@]+"${REPLACED[@]}"}
+  dry_list "would add" "${#ADDED[@]}" ${ADDED[@]+"${ADDED[@]}"}
+  if [ "${#MERGE[@]}" -gt 0 ]; then
+    echo "  would stage a new copy and ask for a merge (${#MERGE[@]}):"
+    i=0; while [ "$i" -lt "${#MERGE[@]}" ]; do echo "    ${MERGE[$i]} — ${MERGE_WHY[$i]}"; i=$((i + 1)); done
+  fi
+  dry_list "no longer shipped, would be listed and never deleted" "${#REMOVED[@]}" ${REMOVED[@]+"${REMOVED[@]}"}
+  dry_list "kept, not replaced (this project is past the kit's day-one scaffolding there)" "${#BLOCKED[@]}" ${BLOCKED[@]+"${BLOCKED[@]}"}
+  dry_list "stamped by an older kit-init and would be put back to the kit's copy" "${#UNS_STAMPED[@]}" ${UNS_STAMPED[@]+"${UNS_STAMPED[@]}"}
+  dry_list "Action required, one checklist item each" "${#ACTION[@]}" ${ACTION[@]+"${ACTION[@]}"}
+  [ "${#PK_MOVED[@]}" -eq 0 ] && [ "${#PK_UNDET[@]}" -eq 0 ] || echo "  packs: ${#PK_MOVED[@]} with files that moved into them, ${#PK_UNDET[@]} that could not be determined (one checklist item each)"
+  [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): would write $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"
+  [ -z "$DEGRADED" ] || echo "  every file the kit changed that differs here is a merge item, because $DEGRADED."
+  echo "  Not run in a dry run: the new kit's landing checks over the open cards (they read the staged copy of the new kit's libraries, which the first run stages)."
+  echo
+  echo "Nothing was changed. To do it: $SRC/scripts/kit-upgrade.sh --into $TGT"
+  exit 0
 fi
 
 # ── WRITE ─────────────────────────────────────────────────────────────────────

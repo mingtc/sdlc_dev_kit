@@ -141,6 +141,7 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) Â
 | Rule id | When |
 |---|---|
 | `upgrade-no-target` | no tree to upgrade was named (a usage error) |
+| `upgrade-dry-run-finish` | `--dry-run` was given with `--finish`, which has no preview (a usage error) |
 | `upgrade-target-not-a-repo` | the named tree is not the top level of a git work tree |
 | `upgrade-source-not-a-kit` | the running copy is not inside an unpacked kit (the message names which of `process/KIT-MANIFEST` and `process/KIT-VERSION` is missing; a clone of the kit's repository has no manifest until `scripts/kit-manifest.sh` writes it), or its manifest names a file it lacks or an unsafe path |
 | `upgrade-source-is-target` | the running copy is the tree's own, so it would upgrade the tree to itself |
@@ -186,11 +187,19 @@ there becomes a merge item, and the run says why. Never a guess.
 
 ## 5. MINIMAL INTERFACE
 
-**In:** the new kit; the tree to upgrade; whether to start or to finish.
+**In:** the new kit; the tree to upgrade; whether to start, to finish, or only to preview the start (`--dry-run`).
 **Out:** a tree with the unconflicted files taken, the rest staged, and a checklist â€” or, on finish, a
 stamped version; a summary of what was done and what to commit.
 **Not in:** committing, resolving a merge, or applying an Action required item. Those are the
 project's work.
+
+**The preview.** `--dry-run` runs the start exactly as far as the point where it would first write, and prints the plan there:
+the files it would replace, add, stage for a merge, or list as no longer shipped, the Action required items, and the counts
+a real run prints. It writes nothing in the tree: no file, no staging directory, no checklist, no module record, and no
+progress record for a refusal (a refusal the start would make is made, with its message and exit status, and its record goes
+to a scratch directory). It does not run the landing checks over the open cards, which read the staged copy of the new kit's
+libraries, and says so. *Why:* an adopter must be able to ask what an upgrade will do without being left a half-staged tree.
+It does not combine with `--finish`.
 
 ## 6. REFERENCE IMPLEMENTATION
 

@@ -967,6 +967,54 @@ case_kit_upgrade_says_when_it_writes_scripts_under_a_card_in_flight() {
   teardown
 }
 
+# =============================================================================
+# CASE — kit-upgrade.sh --dry-run PRINTS THE PLAN AND WRITES NOTHING, AND REFUSES WHAT THE FIRST RUN WOULD REFUSE.
+#
+# An adopter who wants to know what an upgrade will do could not ask. --dry-run classifies every path as the first run
+# does and prints the plan; the project is byte-identical afterwards (no file, no staging directory, no checklist, no
+# record of a refusal), and a first run after it does what the plan said. A tree with uncommitted changes where the
+# first run would write is refused the same way, naming the same paths, and still writes nothing.
+# =============================================================================
+case_kit_upgrade_dry_run_prints_the_plan_and_writes_nothing() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh --dry-run prints the plan (the files it would replace, add and ask a merge for) and leaves the project byte-identical, refuses an uncommitted tree as the first run does and writes no record of that refusal, and does not combine with --finish; the first run after it does what the plan said"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_pair 0.1.0 0.2.0
+  local before after rc
+  _ku_snap() { ( cd "$1" && find . \( -path ./.git \) -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(_old_sha "$f")" "$f"; done; git status --porcelain --untracked-files=all; git rev-parse HEAD ); }
+  before="$(_ku_snap "$KU_T")"
+  _ku_run dry --dry-run --into "$KU_T"
+  [ "$(_ku_rc dry)" = 0 ] || cf "(plan) --dry-run exited $(_ku_rc dry): $(_ku_out dry)"
+  after="$(_ku_snap "$KU_T")"
+  [ "$before" = "$after" ] || cf "(plan) the project changed under --dry-run: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | head -4 | tr '\n' '|')"
+  [ ! -e "$KU_T/$KU_CHECKLIST_REL" ] && [ ! -e "$KU_T/.kit-upgrade" ] || cf "(plan) --dry-run left a checklist or a staging directory"
+  grep -F 'NOTHING WAS WRITTEN' "$SB_TMP/dry.out" >/dev/null || cf "(plan) the plan does not say nothing was written: $(_ku_out dry)"
+  grep -F 'a.txt' "$SB_TMP/dry.out" >/dev/null || cf "(plan) a file the first run replaces (a.txt) is not named: $(_ku_out dry)"
+  grep -F 'b.txt — this project changed it' "$SB_TMP/dry.out" >/dev/null || cf "(plan) a file the first run asks a merge for (b.txt, which the project changed) is not named: $(_ku_out dry)"
+  grep -F 'scripts/kit-upgrade.sh --into' "$SB_TMP/dry.out" >/dev/null || cf "(plan) the plan does not say how to run the upgrade for real"
+  # (refuse) the first run's refusal, with no record in the project
+  chmod +x "$KU_T/a.txt"   # same bytes as shipped, so the first run would write it, and git shows it modified
+  before="$(_ku_snap "$KU_T")"
+  _ku_run dryd --dry-run --into "$KU_T"; rc="$(_ku_rc dryd)"
+  [ "$rc" = 1 ] || cf "(refuse) an uncommitted file the upgrade would write exited $rc, not 1: $(_ku_out dryd)"
+  grep -F 'a.txt' "$SB_TMP/dryd.out" | grep -F 'uncommitted' >/dev/null || grep -F 'uncommitted changes under paths' "$SB_TMP/dryd.out" >/dev/null || cf "(refuse) the refusal does not name the uncommitted change: $(_ku_out dryd)"
+  after="$(_ku_snap "$KU_T")"
+  [ "$before" = "$after" ] || cf "(refuse) the refused --dry-run changed the project (a refusal record is the usual culprit): $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | head -4 | tr '\n' '|')"
+  chmod -x "$KU_T/a.txt"
+  # (finish) not combinable
+  _ku_run dryf --dry-run --finish --into "$KU_T"
+  [ "$(_ku_rc dryf)" = 2 ] || cf "(finish) --dry-run with --finish exited $(_ku_rc dryf), not 2: $(_ku_out dryf)"
+  # (after) the first run after the preview does what the plan said
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "(after) the first run after a dry run exited $(_ku_rc up): $(_ku_out up)"
+  [ "$(cat "$KU_T/a.txt")" = a2 ] || cf "(after) a.txt, which the plan said would be replaced, reads '$(cat "$KU_T/a.txt")'"
+  grep -F 'merge b.txt' "$KU_T/$KU_CHECKLIST_REL" >/dev/null || cf "(after) the checklist has no merge item for b.txt, which the plan named"
+  finish "$L"
+  teardown
+}
+
 # _ku_todo_card <id> — a card minted and left in todo/: no branch, and no forks: line, which the new
 # kit's landing would refuse if it were read.
 _ku_todo_card() {
