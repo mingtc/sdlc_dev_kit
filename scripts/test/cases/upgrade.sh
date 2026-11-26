@@ -1413,7 +1413,8 @@ case_kit_upgrade_finish_leaves_no_scratch_directory_after_a_refusal_or_a_signal(
 
   # (a) the staged record of an enabled module cannot be carried out: process/ is read-only.
   if [ "$(id -u)" = 0 ]; then
-    skp "$L" "row (a) cannot run as root, where a read-only directory is still writable"
+    # row (b) has run: report its verdict rather than a SKIP that would drop a failure of it
+    finish "$L — NOT COVERED on this host: row (a) cannot run as root, where a read-only directory is still writable"
     teardown; return
   fi
   _ku_judge_stage m; printf 'x\n' > "$KU_T/DONE-MARKER"

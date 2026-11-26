@@ -24,12 +24,19 @@
 # Usage:
 #   /path/to/<project>/consumers/setup-consumer.sh            # consumer = CWD
 #   /path/to/<project>/consumers/setup-consumer.sh /repo/root # explicit root
+#   /path/to/<project>/consumers/setup-consumer.sh [/repo/root] --keep-updater   # before or after the path
+#       # the consumer already holds its own, different scripts/update_vendored.sh: keep it as it is
+#       # (merge what you need from the canonical one first) and onboard with it
 
 set -euo pipefail
 
 # Usage and unknown-option arms sit above every preflight and cd
 # (process/contracts/issue-creation.md § 3): --help always succeeds, in any position; an unknown option exits 2.
 for _a in "$@"; do case "$_a" in -h|--help) set -- --help; break ;; esac; done
+# --keep-updater is read wherever it stands among the arguments, then taken out of them.
+KEEP_UPDATER=0; _rest=()
+for _a in "$@"; do case "$_a" in --keep-updater) KEEP_UPDATER=1 ;; *) _rest+=("$_a") ;; esac; done
+set -- ${_rest[@]+"${_rest[@]}"}
 case "${1:-}" in
   -h|--help)
     # Start and end derived: the KIT-CLASS marker's last line cites EXTRACTION.md.
@@ -73,16 +80,25 @@ log "Onboarding consumer: $CONSUMER"
 
 # A copy there already that differs is the consumer's own (an older release's, or one it edited): replacing it
 # unasked would discard what it kept. An identical copy is the same file; copying it again changes nothing.
+# --keep-updater says the consumer's own copy is the one to onboard with (after the merge the refusal asks for, a re-run would otherwise refuse again).
+KEPT_UPDATER=0
 if [ -f "$CONSUMER/scripts/update_vendored.sh" ] && ! cmp -s "$UPDATE_SRC" "$CONSUMER/scripts/update_vendored.sh"; then
+  if [ "$KEEP_UPDATER" -eq 1 ]; then
+    KEPT_UPDATER=1
+    log "Keeping the consumer's own scripts/update_vendored.sh as it is (--keep-updater)."
+  else
     die "$CONSUMER/scripts/update_vendored.sh already exists and differs from $UPDATE_SRC; nothing was copied.
-Next: compare them with  diff \"$CONSUMER/scripts/update_vendored.sh\" \"$UPDATE_SRC\"  and merge what you need into yours; to replace it as it is, delete it, then re-run."
+Next: compare them with  diff \"$CONSUMER/scripts/update_vendored.sh\" \"$UPDATE_SRC\"  and merge what you need into yours, then re-run with --keep-updater to onboard with yours as it is; to replace it as it is, delete it, then re-run."
+  fi
 fi
 
-# 1. Copy the canonical refresh script into the consumer's scripts/.
-mkdir -p "$CONSUMER/scripts"
-cp "$UPDATE_SRC" "$CONSUMER/scripts/update_vendored.sh"
-chmod +x "$CONSUMER/scripts/update_vendored.sh"
-log "Copied scripts/update_vendored.sh into the consumer."
+# 1. Copy the canonical refresh script into the consumer's scripts/ (not over a copy --keep-updater keeps).
+if [ "$KEPT_UPDATER" -eq 0 ]; then
+  mkdir -p "$CONSUMER/scripts"
+  cp "$UPDATE_SRC" "$CONSUMER/scripts/update_vendored.sh"
+  chmod +x "$CONSUMER/scripts/update_vendored.sh"
+  log "Copied scripts/update_vendored.sh into the consumer."
+fi
 
 # 2. Copy the advisory git-hook template so the nag can be wired with no path
 #    edits (see the printed one-liner below). It is NOT installed automatically —
