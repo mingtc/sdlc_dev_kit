@@ -230,7 +230,7 @@ tree and changes nothing. The notes' first `Verify:` line of an entry is the one
 is `notes_items` in `scripts/kit-upgrade.sh`.
 
 The same entry may carry one indented `Delete: <path> …` line, which lists, separated by spaces, the paths it requires
-deleted (a directory path stands for everything under it). The checklist item for a file the new kit no longer ships,
+deleted (a directory path stands for everything under it; `notes_deletes` in `scripts/kit-upgrade.sh` reads it, leaving `notes_items`' rows as the release gate reads them). The checklist item for a file the new kit no longer ships,
 when the list names it, says the release notes require it deleted and names the entry, and does not offer to keep it; a
 removed file no entry names keeps the keep-or-delete item. *Why:* an entry's `Verify:` line refuses the file's presence,
 so an item that offered to keep it contradicted the entry and could only end in a refusal at the finish.

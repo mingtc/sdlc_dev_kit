@@ -366,15 +366,12 @@ lc_report() {
 
 # notes_items <release notes> [<release history>] — the ONE reader of the Action required entries, one row per entry:
 # <section> TAB <n> TAB <title> TAB <the file it was read from, as the zip writes it:
-# process/<name>> TAB <its Delete: list, or `-'> TAB <its Verify: command, or empty>. The Verify: line is an indented
-# line of the entry that starts `Verify:`; the first one wins. So is the Delete: line, which lists the paths the entry
-# requires deleted, separated by spaces (a path with a space in it cannot be listed): the checklist item for such a file
-# then does not offer to keep it. The list sits before the Verify: command because a reader splitting on tabs loses an empty field
-# in the middle.
+# process/<name>> TAB <its Verify: command, or empty>. The Verify: line is an indented line of the entry that
+# starts `Verify:`; the first one wins.
 notes_items() {
   awk '
     FNR == 1 { flush(); sec = ""; inact = 0; n = 0; src = FILENAME; sub(/^.*\//, "", src); sub(/\.kit-new$/, "", src); src = "process/" src }
-    function flush() { if (pend) printf "%s\t%d\t%s\t%s\t%s\t%s\n", psec, pn, pt, psrc, (pd == "" ? "-" : pd), pv; pend = 0 }
+    function flush() { if (pend) printf "%s\t%d\t%s\t%s\t%s\n", psec, pn, pt, psrc, pv; pend = 0 }
     /^## / { flush(); sec = ""; if ($0 ~ /^## \[/) { sec = $0; sub(/^## \[/, "", sec); sub(/\].*$/, "", sec) }
              inact = 0; n = 0; next }
     /^###+ Action required/ { flush(); inact = (sec != ""); next }
@@ -382,12 +379,27 @@ notes_items() {
     inact && /^- / { flush(); n++; t = substr($0, 3)
       if (substr(t, 1, 2) == "**") { t = substr(t, 3); i = index(t, "**"); if (i) t = substr(t, 1, i - 1); else t = t "..." }
       if (length(t) > 110) t = substr(t, 1, 107) "..."
-      pend = 1; psec = sec; psrc = src; pn = n; pt = t; pv = ""; pd = ""; next }
-    inact && pend && pd == "" && /^[[:space:]]+Delete:[[:space:]]/ {
-      d = $0; sub(/^[[:space:]]+Delete:[[:space:]]+/, "", d); sub(/[[:space:]]+$/, "", d); gsub(/\t/, " ", d); pd = d; next }
+      pend = 1; psec = sec; psrc = src; pn = n; pt = t; pv = ""; next }
     inact && pend && pv == "" && /^[[:space:]]+Verify:[[:space:]]/ {
       v = $0; sub(/^[[:space:]]+Verify:[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v); gsub(/\t/, " ", v); pv = v; next }
     END { flush() }
+  ' "$@" 2>/dev/null
+}
+# notes_deletes <release notes> [<release history>] — one row per Action required entry that carries a `Delete: <path> …`
+# line (indented under the bullet, like Verify:; the first one wins): <section> TAB <n> TAB <the paths, separated by
+# spaces>. A separate reader, with notes_items' own entry numbering, so notes_items' rows keep the shape the release gate
+# reads (its Verify: command is the last field there).
+notes_deletes() {
+  awk '
+    FNR == 1 { sec = ""; inact = 0; n = 0; got = 0 }
+    /^## / { sec = ""; if ($0 ~ /^## \[/) { sec = $0; sub(/^## \[/, "", sec); sub(/\].*$/, "", sec) }
+             inact = 0; n = 0; next }
+    /^###+ Action required/ { inact = (sec != ""); next }
+    /^##/ { inact = 0; next }
+    inact && /^- / { n++; got = 0; next }
+    inact && !got && /^[[:space:]]+Delete:[[:space:]]/ {
+      d = $0; sub(/^[[:space:]]+Delete:[[:space:]]+/, "", d); sub(/[[:space:]]+$/, "", d); gsub(/\t/, " ", d)
+      if (d != "") { printf "%s\t%d\t%s\n", sec, n, d; got = 1 }; next }
   ' "$@" 2>/dev/null
 }
 
@@ -416,7 +428,7 @@ vf_run() {
       [ ! -f "$ST/$STAGED_MODULE_NOTES/$mn.kit-new" ] || mrows="$(notes_items "$ST/$STAGED_MODULE_NOTES/$mn.kit-new")"
     fi
     row="$(printf '%s\n' "$mrows" | awk -F'\t' -v s="$sec" -v n="$n" '$1 == s && $2 == n { print; exit }')"
-    title="$(printf '%s' "$row" | cut -f3)"; cmd="$(printf '%s' "$row" | cut -f6)"
+    title="$(printf '%s' "$row" | cut -f3)"; cmd="$(printf '%s' "$row" | cut -f5)"
     if [ -z "$cmd" ]; then VF_NONE+=("$lbl[$sec] item $n: ${title:-<not in the staged notes>}"); continue; fi
     # The item was written while the module was enabled; one disabled since contributes nothing.
     if [ -n "$mn" ] && ! mod_enabled_now "$mn"; then VF_SKIPPED+=("$lbl[$sec] item $n: $title — module $mn is not enabled now"); continue; fi
@@ -435,7 +447,7 @@ VF_EOF
 # only when the new kit is a build. From a build (X.Y.Z+<tree>), the release after X.Y.Z may already be held, and so may
 # Unreleased when both are builds after one release.
 select_core_items() {
-  local cur_v="$1" new_v="$2" items cur_b new_b next_rel="" sec n t srcf vcmd held vdel
+  local cur_v="$1" new_v="$2" items cur_b new_b next_rel="" sec n t srcf vcmd held
   shift 2
   [ "$cur_v" != "$new_v" ] || return 0
   cur_b="$(ver_base "$cur_v")"; new_b="$(ver_base "$new_v")"
@@ -447,7 +459,7 @@ select_core_items() {
   done <<SCI_EOF
 $items
 SCI_EOF
-  while IFS="$(printf '\t')" read -r sec n t srcf vdel vcmd; do
+  while IFS="$(printf '\t')" read -r sec n t srcf vcmd; do
     [ -n "$sec" ] || continue
     held="-"
     if [ "$sec" = Unreleased ]; then
@@ -457,7 +469,7 @@ SCI_EOF
       [ "$(ver_cmp "$sec" "$cur_b")" = 1 ] && [ "$(ver_cmp "$sec" "$new_b")" != 1 ] || continue
       ver_is_build "$cur_v" && [ "$sec" = "$next_rel" ] && held=1
     fi
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$sec" "$n" "$t" "$srcf" "$held" "$vdel" "$vcmd"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$sec" "$n" "$t" "$srcf" "$held" "$vcmd"
   done <<SCI_EOF
 $items
 SCI_EOF
@@ -1122,11 +1134,8 @@ else
   ITEMS="$(select_core_items "$CUR_V" "$NEW_V" "$SRC/process/KIT-RELEASE-NOTES.md")"
 fi
 ACTION=()
-MUSTDEL=""   # one line per path an Action required entry requires deleted: <path>|<section>|<item>
-while IFS="$(printf '\t')" read -r sec n t srcf held vdel vcmd; do
+while IFS="$(printf '\t')" read -r sec n t srcf held vcmd; do
   [ -n "$sec" ] || continue
-  if [ "$vdel" != - ]; then for dp in $vdel; do MUSTDEL="$MUSTDEL$dp|$sec|$n
-"; done; fi
   line="Action required, [$sec] item $n: $t — $srcf § [$sec]"
   [ "$held" = - ] || line="$line (this tree is a build after $CUR_B, so it may already hold this: diff before applying)"
   [ -z "$vcmd" ] || line="$line — Verify: $vcmd"
@@ -1134,6 +1143,16 @@ while IFS="$(printf '\t')" read -r sec n t srcf held vdel vcmd; do
 done <<ITEMS_EOF
 $ITEMS
 ITEMS_EOF
+# The paths an entry in this upgrade's items requires deleted (its Delete: line): <path>|<section>|<item>, one to a line.
+MUSTDEL=""
+while IFS="$(printf '\t')" read -r dsec dn dpaths; do
+  [ -n "$dsec" ] || continue
+  printf '%s\n' "$ITEMS" | awk -F'\t' -v s="$dsec" -v n="$dn" '$1 == s && $2 == n { f = 1 } END { exit !f }' || continue
+  for dp in $dpaths; do MUSTDEL="$MUSTDEL$dp|$dsec|$dn
+"; done
+done <<DEL_EOF
+$(if [ -f "$SRC/process/KIT-RELEASE-HISTORY.md" ]; then notes_deletes "$SRC/process/KIT-RELEASE-NOTES.md" "$SRC/process/KIT-RELEASE-HISTORY.md"; else notes_deletes "$SRC/process/KIT-RELEASE-NOTES.md"; fi)
+DEL_EOF
 
 # ── THE ENABLED MODULES: what the new kit changes in the files they placed. ───
 # Scanned now, and written with the other files below. MOD_NAMES is every module process/MODULES records as
@@ -1180,7 +1199,7 @@ MODPEND_EOF
     # The module's own Action required entries between the version recorded here and the one the kit holds.
     [ -z "$KMU_NOTES" ] || MOD_NOTES+=("$mn|$KMU_NOTES")
     if [ -n "$KMU_NOTES" ] && ver_ok "$KMU_OLD_VERSION" && ver_ok "$KMU_VERSION"; then
-      while IFS="$(printf '\t')" read -r sec n t _ _ vcmd; do
+      while IFS="$(printf '\t')" read -r sec n t _ vcmd; do
         [ -n "$sec" ] && [ "$sec" != Unreleased ] || continue
         [ "$(ver_cmp "$sec" "$KMU_OLD_VERSION")" = 1 ] && [ "$(ver_cmp "$sec" "$KMU_VERSION")" != 1 ] || continue
         mline="module $mn, Action required, [$sec] item $n: $t — modules/$mn/$KMU_NOTES § [$sec]"
