@@ -4398,8 +4398,9 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   [ "$n" -le "$HOOK_DELIVERY_BOUND" ] || cf "(a) the hook printed $n bytes on a sandbox board, over the $HOOK_DELIVERY_BOUND delivery bound"
 
   # The stub board: the hook runs a check-board.sh of the case's own, whose report is the heredoc each row writes.
-  local stub_root="$SB_TMP/stubroot" i VERDICT_LINE
+  local stub_root="$SB_TMP/stubroot" i VERDICT_LINE CLEAN_VERDICT
   VERDICT_LINE="── board-drift: findings above ⚠ (informational; exit 0 by convention)"
+  CLEAN_VERDICT="── board-drift: clean (no ⚠ above)"   # a verdict that is not clean with no finding anywhere means an arm set it without saying so: nothing is called clean then
   mkdir -p "$stub_root/scripts"
   _hk_run() {  # the report on stdin; the hook's output on stdout
     { printf '#!/bin/sh\ncat <<'"'"'HK_EOF'"'"'\n'; cat; printf 'HK_EOF\n'; } > "$stub_root/scripts/check-board.sh"
@@ -4422,7 +4423,7 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   # (b) CLEAN BOARD: thirty arms and no finding, over the budget. Every arm folds into ONE line, no heading is printed, no finding is claimed hidden.
   local rep="" t="thirty arms and no finding, each long enough to be a heading"
   for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
-  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _hk_run)"
+  out="$(printf '%s\n%s\n' "$rep" "$CLEAN_VERDICT" | _hk_run)"
   [ "$(printf '%s\n' "$out" | grep -c '^✓ clean:')" -eq 1 ] || cf "(b) a board with no finding did not print exactly one '✓ clean:' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep '^\[x' >/dev/null && cf "(b) a clean arm kept its heading"
   for i in 1 15 30; do case "$out" in *"[x$i]"*) : ;; *) cf "(b) the clean line does not name [x$i]" ;; esac; done
@@ -4465,7 +4466,39 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   else [ "$notshown" -eq $((total - shown)) ] || cf "(d) the not-shown line says $notshown, but $total findings were planted and $shown are shown"; fi
   _hk_ends_verdict_then_notshown d "$out" yes
 
-  finish "the SessionStart hook's output holds its finding lines to $HOOK_OUTPUT_BUDGET bytes and keeps, uncut, each arm's heading that has a finding, one clean line for the rest, the verdict and a last line counting the findings not shown: a clean board, a 36-finding board and a board where every arm has one"
+  # (e) AN ARM THAT DID NOT RUN IS NOT CLEAN: [c] and [t] say so (check-board leaves both out of its folded line), so the hook names them on a
+  #     `not run:` line of their own, after the clean line and before the verdict, and keeps them off the clean line. A finding repeated three
+  #     times is shown once and the two it dropped are counted in N; an id the report repeats is named once; the note says the findings were cut
+  #     only when the not-shown line prints.
+  rep="[a] first arm — read from: origin/main: clean"$'\n'"    ✓ none"
+  rep="$rep"$'\n'"[c] progress.md — THIS CHECK DID NOT RUN: no CODE_GLOBS declared  (skipped)"
+  rep="$rep"$'\n'"[t] answered — read from: origin/main:  (skipped)"
+  for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
+  rep="$rep"$'\n'"[x1] a second section of the same arm — read from: origin/main: quiet"$'\n'"    ✓ none"
+  rep="$rep"$'\n'"[e] prefix scan — read from: origin/main:"
+  for i in 1 2 3; do rep="$rep"$'\n'"    ⚠ REPEATED-FINDING subject lacks a [Role] prefix"; done
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _hk_run)"
+  printf '%s\n' "$out" | grep '^not run:.*\[c\].*\[t\]' >/dev/null || cf "(e) the arms that did not run are not named on a 'not run:' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep '^✓ clean:' | grep -E '\[c\]|\[t\]' >/dev/null && cf "(e) an arm that did not run is on the clean line"
+  printf '%s\n' "$out" | grep '^✓ clean:' | grep '\[a\]' >/dev/null || cf "(e) the clean line lost a clean arm, [a]"
+  [ "$(printf '%s\n' "$out" | grep '^✓ clean:' | grep -o '\[x1\]' | wc -l | tr -d ' ')" -eq 1 ] || cf "(e) the clean line names [x1] more than once"
+  local nr clv; nr="$(printf '%s\n' "$out" | grep -n '^not run:' | head -1 | cut -d: -f1)"; clv="$(printf '%s\n' "$out" | grep -n '^── board-drift:' | head -1 | cut -d: -f1)"
+  [ -n "$nr" ] && [ -n "$clv" ] && [ "$nr" -lt "$clv" ] || cf "(e) the not-run line is not before the verdict"
+  [ "$(printf '%s\n' "$out" | grep -c 'REPEATED-FINDING')" -eq 1 ] || cf "(e) a finding repeated three times is not shown exactly once"
+  [ "$(_hk_notshown "$out")" = 2 ] || cf "(e) the two dropped repeats are not counted in N: '$(_hk_notshown "$out")'"
+  _hk_ends_verdict_then_notshown e "$out" yes
+  # a board over the budget with nothing cut and nothing dropped must not say its findings were cut
+  rep=""; for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
+  out="$(printf '%s\n%s\n' "$rep" "$CLEAN_VERDICT" | _hk_run)"
+  printf '%s\n' "$out" | grep -i 'cut to fit' >/dev/null && cf "(e) the note says findings were cut on a board where none were"
+  # the hook's skip wording is check-board's own: the one regex the fold uses to keep an arm out of its folded line
+  local hk_re cb_re
+  hk_re="$(sed -n "s/^SKIP_RE='\(.*\)'\$/\1/p" "$hook" | head -1)"
+  cb_re="$(sed -n 's#^.*if (\$0 ~ /\(DID NOT RUN[^/]*\)/) skip\[n\] = 1$#\1#p' "$SB_WORK/scripts/check-board.sh" | head -1)"
+  [ -n "$cb_re" ] || cf "(instrument) check-board.sh's skip wording was not found, so the hook's cannot be held to it"
+  [ "$hk_re" = "$cb_re" ] || cf "(e) the hook's SKIP_RE ('$hk_re') is not check-board.sh's fold wording ('$cb_re')"
+
+  finish "the SessionStart hook's output holds its finding lines to $HOOK_OUTPUT_BUDGET bytes and keeps, uncut, each arm's heading that has a finding, one clean line for the arms that ran and found nothing, one not-run line for those that did not run, the verdict and a last line counting the findings not shown (dropped repeats too): a clean board, a 36-finding board, a board where every arm has one and a board with arms that did not run"
   teardown
 }
 
