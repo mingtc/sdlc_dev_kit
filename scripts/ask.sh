@@ -27,7 +27,8 @@
 #      standing ruling: that ruling is NEVER touched — it is what work proceeds under until the
 #      principal answers, and this call only records the question. With --decision D-NN naming
 #      an entry that already holds a WORKING DEFAULT from an earlier ask: that default is left as
-#      it is too, and the output says the entry holds a provisional default, not a standing ruling. Without --decision, or with
+#      it is too, the session proceeds under it, and this call's --default is a proposal only.
+#      Without --decision, or with
 #      an id naming no live entry: records nothing in the register — the question file itself IS
 #      where the default is recorded, and the principal answers by adding an `**Answer` block to it.
 #   3. writes ONE progress record (class=info, actor <role>, `asked=<rule-id-shaped slug>`) so
@@ -37,7 +38,8 @@
 #
 # It refuses through kit_refuse — never asking is not a silent success: a required argument
 # missing (exit 2), --role not among the declared roles (exit 1), --card not shaped like a card id
-# (exit 2) or naming no card on the board (exit 1), --decision not shaped like an id (exit 2), a question or default holding a line that starts `**Answer` (exit 1), no principal or channel declared in
+# (exit 2) or naming no card on the board (exit 1), --decision not an id of the declared shape (exit 2),
+# a question or default holding a line that starts `**Answer` (exit 1), no principal or channel declared in
 # PROJECT.md, an unusable channel, or --role equal to the declared principal (exit 1; the asker
 # may not be the seat that answers). Every rule id is in process/contracts/ask.md § 3.
 #
@@ -50,8 +52,8 @@
 #   --role <role>        who is asking — one of this project's declared roles, and not the
 #                         declared principal (PROJECT.md `principal:`). Required.
 #   --default "<text>"   the working default to proceed under. Required.
-#   --decision <D-NN>    the requirements/DECISIONS.md entry this question could overturn (letters,
-#                         a hyphen, digits). Optional; without it the question file alone carries the default.
+#   --decision <D-NN>    the requirements/DECISIONS.md entry this question could overturn (an id of the
+#                         shape REGISTERS declares for it). Optional; without it the question file alone carries the default.
 #   --card <ID>          the card this question parks (a card in `blocked/` on it, or about to be):
 #                         recorded in the question file so a later reader can tie the answer to the
 #                         card. Optional; a question that parks no card is legal. Name the question
@@ -130,12 +132,23 @@ for _txt in "$QUESTION" "$DEFAULT_TXT"; do
   fi
 done
 
-# THE DECISION, when named, is an id: letters, a hyphen and digits, as a card id is. It reaches two patterns below (the heading grep and the awk that
-# amends a withdrawn entry's Ruling line), so a `.`, a `*`, a bracket or a newline in it would match other headings or none.
+# THE DECISION, when named, is an id of the shape the project's REGISTERS declares for requirements/DECISIONS.md (check-board.sh, read by
+# lib/decision-register.sh: the one declaration, never re-typed here). Letters, a hyphen and digits is the fallback only where that declaration cannot
+# be read. It reaches two patterns below (the heading grep and the awk that amends a withdrawn entry's Ruling line), so a space, a newline or a regex
+# character outside its shape would match other headings or none; its regex characters are escaped before it is used as a pattern.
+DECISION_RE=""
 if [ -n "$DECISION" ]; then
-  [[ "$DECISION" =~ ^[A-Za-z][A-Za-z0-9]*-[0-9]+$ ]] || kit_refuse 2 ask-decision-malformed \
-    "Error: --decision is not a decision id (letters, a hyphen and digits, e.g. D-09). Nothing was written." \
+  _dec_shape=""
+  if command -v kit_registers_declared >/dev/null 2>&1; then
+    _dec_shape="$(kit_registers_declared "$SCRIPT_DIR/check-board.sh" 2>/dev/null | LC_ALL=C awk 'index($0, "requirements/DECISIONS.md|") == 1 { sub(/^[^|]*\|[^|]*\|/, ""); print; exit }')" || _dec_shape=""
+  fi
+  [ -n "$_dec_shape" ] || _dec_shape='[A-Za-z][A-Za-z0-9]*-[0-9]+'
+  _dec_ok=0
+  case "$DECISION" in *[[:space:]]*) : ;; *) [[ "$DECISION" =~ ^(${_dec_shape})$ ]] && _dec_ok=1 ;; esac
+  [ "$_dec_ok" -eq 1 ] || kit_refuse 2 ask-decision-malformed \
+    "Error: --decision is not a decision id of the shape this project declares ($_dec_shape; e.g. D-09). Nothing was written." \
     "Next: re-run with --decision set to the id of the requirements/DECISIONS.md entry this question could overturn (grep '^### ' requirements/DECISIONS.md), or leave --decision off."
+  DECISION_RE="$(printf '%s' "$DECISION" | sed 's#[][\.*^$+?(){}|/]#\\&#g')"
 fi
 
 # THE PARKED CARD, when named, is an id shaped like a card's (`<PREFIX>-N`, or a slice's
@@ -282,8 +295,8 @@ QREL="${QFILE#"$ROOT"/}"
 DEC="$ROOT/requirements/DECISIONS.md"
 DECISION_STATE="none"        # none | withdrawn | provisional | standing
 CUR_RULING=""
-if [ -n "$DECISION" ] && [ -f "$DEC" ] && grep -qE "^### ${DECISION}( |—|$)" "$DEC" 2>/dev/null; then
-  CUR_RULING="$(KIT_ASK_ID="$DECISION" awk '
+if [ -n "$DECISION" ] && [ -f "$DEC" ] && grep -qE "^### ${DECISION_RE}( |—|$)" "$DEC" 2>/dev/null; then
+  CUR_RULING="$(KIT_ASK_ID="$DECISION_RE" awk '
     BEGIN { id = ENVIRON["KIT_ASK_ID"] }
     /^### / { in_entry = ($0 ~ ("^### " id "( |—|$)")) }
     in_entry && /^\*\*Ruling\.\*\*/ { sub(/^\*\*Ruling\.\*\* /, ""); print; exit }
@@ -302,7 +315,7 @@ case "$DECISION_STATE" in
     ANSWER_ROUTE="requirements/DECISIONS.md, entry $DECISION — was WITHDRAWN (no current ruling); this call gives it a WORKING DEFAULT (provisional, asked $TODAY, $QREL)"
     ;;
   provisional)
-    ANSWER_ROUTE="requirements/DECISIONS.md, entry $DECISION — already holds a WORKING DEFAULT (provisional) from an earlier ask, left untouched; that default is only provisional, so no ruling stands on it yet. This file records this question and its own default, and the principal answers both"
+    ANSWER_ROUTE="requirements/DECISIONS.md, entry $DECISION — already holds a WORKING DEFAULT (provisional) from an earlier ask, left untouched; that is what this session proceeds under until the principal answers, and the default given here is a proposal only"
     ;;
   standing)
     ANSWER_ROUTE="requirements/DECISIONS.md, entry $DECISION — HAS A STANDING RULING, left untouched. That ruling is what this session proceeds under, not the working default; the principal answers whether to change it"
@@ -316,23 +329,33 @@ case "$DECISION_STATE" in
     ;;
 esac
 
+ADOPTS="the working default above"
+[ "$DECISION_STATE" != "provisional" ] || ADOPTS="the entry's existing working default (the default above is a proposal only)"
 {
   printf '# Question from %s, %s\n\n' "$ROLE" "$TS"
   printf '**Asker:** %s\n' "$ROLE"
   printf '**Time:** %s\n' "$TS"
   [ -z "$CARD" ] || printf '**Parks card:** %s\n' "$CARD"
   printf '**Question:** %s\n\n' "$QUESTION"
-  printf '**Working default (provisional):** %s\n\n' "$DEFAULT_TXT"
+  if [ "$DECISION_STATE" = "provisional" ]; then
+    printf '**Proposed default (a proposal only; the entry'"'"'s own working default stands):** %s\n\n' "$DEFAULT_TXT"
+  else
+    printf '**Working default (provisional):** %s\n\n' "$DEFAULT_TXT"
+  fi
   if [ "$DECISION_STATE" = "standing" ]; then
     printf 'The session is proceeding under requirements/DECISIONS.md entry %s'"'"'s STANDING\n' "$DECISION"
     printf 'RULING (unchanged by this call), not under the working default above, until the\n'
     printf 'principal answers.\n'
+  elif [ "$DECISION_STATE" = "provisional" ]; then
+    printf 'The session is proceeding under requirements/DECISIONS.md entry %s'"'"'s existing WORKING DEFAULT\n' "$DECISION"
+    printf '(provisional, from an earlier ask; unchanged by this call), not under the proposed default above,\n'
+    printf 'until the principal answers.\n'
   else
     printf 'The session is proceeding under the working default above and is NOT waiting on this\n'
     printf 'file — %s.\n' "process/doctrine/orchestration.md § A.5's unattended corollary: record and keep working"
   fi
   printf '\n**How the answer is recorded:** %s\n' "$ANSWER_ROUTE"
-  printf '\n**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`. An answer that hands the decision back ("use your judgement") adopts the working default above as the ruling. The first seat to read the answer lands this file with `scripts/register-commit.sh` (it refuses a register line that cites an answer the trunk lacks); the answer is reconciled once a requirements/DECISIONS.md line naming this file'"'"'s path is written or edited at or after the answer.\n'
+  printf '\n**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`. An answer that hands the decision back ("use your judgement") adopts %s as the ruling. The first seat to read the answer lands this file with `scripts/register-commit.sh` (it refuses a register line that cites an answer the trunk lacks); the answer is reconciled once a requirements/DECISIONS.md line naming this file'"'"'s path is written or edited at or after the answer.\n' "$ADOPTS"
 } >> "$QFILE" || kit_refuse 1 ask-write-failed \
   "Error: could not write the question to $QFILE." \
   "Next: check that the channel's directory is writable and the disk has room, then re-run. If it still fails, stop and hand off with the question in your report."
@@ -344,7 +367,7 @@ if [ "$DECISION_STATE" = "withdrawn" ]; then
   # appended beside them (DECISIONS.md § The FOURTH state). The pointer to the question file is
   # IN the token, so a reader of the register alone can find it.
   # The text reaches awk through the environment: `-v` would process backslash escapes in it.
-  KIT_ASK_ID="$DECISION" KIT_ASK_TOK="WORKING DEFAULT (provisional, asked $TODAY, $QREL) — $DEFAULT_TXT" awk '
+  KIT_ASK_ID="$DECISION_RE" KIT_ASK_TOK="WORKING DEFAULT (provisional, asked $TODAY, $QREL) — $DEFAULT_TXT" awk '
     BEGIN { in_entry = 0; done = 0; id = ENVIRON["KIT_ASK_ID"]; tok = ENVIRON["KIT_ASK_TOK"] }
     /^### / { in_entry = ($0 ~ ("^### " id "( |—|$)")) }
     in_entry && /^\*\*Ruling\.\*\*/ && !done {
@@ -366,6 +389,9 @@ echo "  Working default recorded in: $DECISION_NOTE"
 if [ "$DECISION_STATE" = "standing" ]; then
   echo "  Proceeding under entry $DECISION's STANDING RULING — unchanged. Nothing here is committed —"
   echo "  commit the question file through your ordinary metadata commit route."
+elif [ "$DECISION_STATE" = "provisional" ]; then
+  echo "  Proceeding under entry $DECISION's existing WORKING DEFAULT — unchanged; this call's --default is a proposal only."
+  echo "  Nothing here is committed — commit the question file through your ordinary metadata commit route."
 else
   echo "  Proceeding under the working default. Nothing here is committed — commit the question file"
   echo "  (and requirements/DECISIONS.md, if amended) through your ordinary metadata commit route."
