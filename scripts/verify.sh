@@ -410,6 +410,25 @@ PASSED=0
 FAILEDN=0
 UNRUNNABLE=0
 SKIPPED=0
+# _gate_missing_file <rc> <command words...> — prints the file the command names that does not exist, or nothing. The decision is the FILE's: the gate's first
+# non-option operand, when the command's own word resolves. Status 126 or 127 (a shell that could not execute it) accepts any path-like operand; any other
+# non-zero status (dash exits 2 for a script it cannot open, bash 127) accepts only an operand that names a script file by its extension, so a missing path
+# that a failing tool merely mentions is not mistaken for a gate that could not run.
+_gate_missing_file() {
+  local rc="$1" a; shift
+  command -v "$1" >/dev/null 2>&1 || return 0
+  for a in "${@:2}"; do
+    case "$a" in -*) continue ;; esac
+    case "$a" in /*|*[[:space:]]*) return 0 ;; esac
+    case "$a" in
+      */*|*.[a-z]*)
+        [ -e "$a" ] && return 0
+        case "$rc" in 126|127) printf '%s' "$a"; return 0 ;; esac
+        case "$a" in *.sh|*.bash|*.zsh|*.py|*.js|*.mjs|*.cjs|*.rb|*.pl|*.php|*.bats|*.ts|*.lua) printf '%s' "$a" ;; esac ;;
+    esac
+    return 0
+  done
+}
 run_gate() {
   local name="$1"; shift
   echo
@@ -417,13 +436,14 @@ run_gate() {
   echo "   \$ $*"
   # The actor is this script, not a role: no hat is worn to run a gate.
   kit_progress "verify.sh" status "GATE: $name" "gate=$name" "event=start"
-  local rc=0
+  local rc=0 _missing=""
   "$@" || rc=$?
+  [ "$rc" -eq 0 ] || _missing="$(_gate_missing_file "$rc" "$@")"
   if [ "$rc" -eq 0 ]; then
     RESULTS+=("PASS  $name")
     PASSED=$(( PASSED + 1 ))
     kit_progress "verify.sh" status "GATE PASSED: $name" "gate=$name" "event=end" "outcome=pass" "rc=0"
-  elif [ "$rc" -eq 127 ] || [ "$rc" -eq 126 ]; then
+  elif [ "$rc" -eq 127 ] || [ "$rc" -eq 126 ] || [ -n "$_missing" ]; then
     # UNRUNNABLE IS NOT FAIL, AND BOTH ARE RED: 127/126 mean the gate, or a command inside it, could not be executed, so what
     # it had not yet run was not measured (process/doctrine/instruments.md § A.9). The commonest cause: a RELATIVE
     # interpreter path, which resolves against this checkout's root and is absent in a linked
@@ -432,15 +452,7 @@ run_gate() {
     UNRUNNABLE=$(( UNRUNNABLE + 1 ))
     # `warning`, not `error`: an unknown is not a measured failure.
     kit_progress "verify.sh" warning "GATE COULD NOT RUN: $name" "gate=$name" "event=end" "outcome=unrunnable" "rc=$rc"
-    # The interpreter resolves and the file it was asked to run (its first non-option argument) does not exist.
-    local _a _missing=""
-    if command -v "$1" >/dev/null 2>&1; then
-      for _a in "${@:2}"; do
-        case "$_a" in -*) continue ;; esac
-        case "$_a" in /*|*[[:space:]]*) ;; */*|*.[a-z]*) [ -e "$_a" ] || _missing="$_a" ;; esac
-        break
-      done
-    fi
+    # The interpreter resolves and the file it was asked to run (its first non-option argument) does not exist: _missing, read above from the file.
     {
       echo "verify.sh: gate '$name' could NOT RUN (rc=$rc). This is not a test failure —"
       if [ -n "$_missing" ]; then

@@ -98,8 +98,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   the one the landing would produce, by the same code the board report runs, with the report's
   operands read from the trunk. A finding the trunk already carries is the report's, not the
   branch's: refusing it would hold every landing shut on a defect nobody in the branch made.
-- The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the four
-  tokens, a FAIL row, evidence of the wrong kind, a `path:line` that does not resolve, a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
+- The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the
+  ratified tokens, a FAIL row, a `HUMAN_NEEDED` row (a question to a human, not a PASS), evidence of the wrong kind, a `path:line` that does not resolve, a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
   to the card's own file (in any board column, `progress/<status>/`: the card records the review, it is not the content reviewed),
   a pointer with no quote of its own, a quote shorter than eight characters (unless it is the cited range's
   whole text) or not on the line its own pointer cites (backticks ignored on both sides; a pointer's
@@ -152,6 +152,10 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   with no acceptance criterion ⇒ refuse.
 - The branch touches a declared test path and the item has no well-formed `## Ablation` section ⇒
   refuse, naming what the section lacks.
+- The project declares `MUTANT_CMD` on the trunk and the branch changes a declared code path, and a mutant QA committed on the trunk (`dev/evidence/README.md`, the one home of the
+  format) is not killed by it, dies for another reason than the one it names, cannot be used, or could not be run, or a PASS row has neither a mutant nor a waiver ⇒ refuse, naming each
+  file and what to do (`mutant-survived`, `mutant-wrong-red`, `mutant-unusable`, `mutant-check-could-not-run`). The runs come before the lock and their inputs are compared under it
+  (`mutant-inputs-changed`). With `MUTANT_CMD` undeclared the landing prints one line and refuses nothing.
 - The branch is stacked on a base that has not landed, or has already squash-landed, or it moved while
   the gate ran (the landing resolves the branch once, as `refs/heads/<name>`, so a same-named tag decides nothing; every check reads that revision and the squash merges it), or the squash
   hits conflicts, or leaves no net change against the trunk ⇒ refuse before any destructive step.

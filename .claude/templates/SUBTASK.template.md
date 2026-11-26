@@ -59,7 +59,7 @@ Filled by QA at review time ([qa.md § Workflow: review pass / fail](../../../..
 
 | AC id | verdict | evidence kind | evidence pointer |
 |---|---|---|---|
-| AC<n> | `<PASS \| PASS_AC_CORRECTED \| FAIL_AC \| FAIL_REGRESSION>` | `<placeholder>` | `<placeholder>` |
+| AC<n> | `<PASS \| PASS_AC_CORRECTED \| FAIL_AC \| FAIL_REGRESSION \| HUMAN_NEEDED>` | `<placeholder>` | `<placeholder>` |
 | shadow-check | — | — | `<assertions removed: none — or each removed or weakened assertion, with its replacement>` |
 
 ## Out of Scope

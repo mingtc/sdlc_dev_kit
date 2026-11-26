@@ -1315,7 +1315,7 @@ STUBEOF
       [ -n "$got" ] || { cf "$f: no $leg schema was seen — the drive did not reach that leg, so the schema arm checked nothing"; continue; }
       case "$got" in *verdict-required*) cf "$f $leg: verdict is still REQUIRED — a reviewer obeying step 6 has no legal reply" ;; esac
       case "$got" in *pf-absent*) cf "$f $leg: no precondition_failure property — nowhere to say that no verdict was possible" ;; esac
-      case "$got" in *'["PASS","PASS_AC_CORRECTED","FAIL_AC","FAIL_REGRESSION"]'*) ;; *) cf "$f $leg: the verdict enum is not exactly the four ratified tokens — the precondition failure must be a separate field, not a fifth token: [$got]" ;; esac
+      case "$got" in *'["PASS","PASS_AC_CORRECTED","FAIL_AC","FAIL_REGRESSION","HUMAN_NEEDED"]'*) ;; *) cf "$f $leg: the verdict enum is not exactly the five ratified tokens (HUMAN_NEEDED is QA's 'cannot verify', a verdict) — a precondition failure must be a separate field, never a further token: [$got]" ;; esac
       n=$(( n + 1 ))
     done
   done
@@ -1352,7 +1352,7 @@ ROWS
   unset -f _pf_args
 
   rm -rf "$(dirname "$stub")"
-  finish "both runners' QA and park schemas let a reviewer report a precondition failure instead of inventing a verdict — verdict not required, precondition_failure declared, the enum still the four ratified tokens — and such a reply is NO_VERDICT whatever token came with it, while a real FAIL, a PASS, a park PASS and a PASS beside an empty string keep their outcomes ($n check(s), nothing dispatched)"
+  finish "both runners' QA and park schemas let a reviewer report a precondition failure instead of inventing a verdict — verdict not required, precondition_failure declared, the enum exactly the five ratified tokens — and such a reply is NO_VERDICT whatever token came with it, while a real FAIL, a PASS, a park PASS and a PASS beside an empty string keep their outcomes ($n check(s), nothing dispatched)"
 }
 
 # CASE — every record a runner returns carries each leg's free text, SUCCESS INCLUDED.

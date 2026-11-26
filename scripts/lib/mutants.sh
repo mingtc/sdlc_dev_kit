@@ -1,0 +1,331 @@
+# KIT-CLASS: KIT — QA-authored mutants the landing gate executes: the one reader, the static checks and the run. See process/EXTRACTION.md.
+# =============================================================================
+# scripts/lib/mutants.sh — sourced by scripts/finish-pr.sh (after lib/qa-gate.sh), never run on its own.
+#
+# A MUTANT is one text file, dev/evidence/<card id>/mutants/<AC id>-<nn>.patch: three header lines, a blank line, then the output of
+# `git diff`. The format has ONE home, dev/evidence/README.md. QA commits the files ON THE TRUNK, and the gate reads them, the declared
+# command and the card from the trunk's tip with `git show`, never from the branch: a branch can neither delete a mutant nor declare, undeclare
+# or alter the command it is judged by.
+#
+#   kit_mutant_gate <repo> <remote trunk ref> <card id> <branch rev> <run|key>
+#       key   prints the hash of every input the check reads; the landing computes it before the lock and again under it.
+#       run   arms the lever or says why not, and when it is armed runs the static checks and then the declared command on a plain export of
+#             the branch (no .git, so nothing in the repository is touched and a kill leaves nothing to undo): once on the unmutated export
+#             (a red baseline means nothing measured), then once with each mutant applied. A surviving mutant, one that dies for another
+#             reason than the boundary it names, an unusable patch and a run that could not be made are each refused with their own rule id
+#             and a printed route; it prints one MUTANT_CHECK line otherwise. It sets KIT_MUTANT_KEY.
+#
+# THE CHECK ONLY ADDS REFUSALS: it never turns a refusal into a pass, and a bogus kill is no worse than no mutant. Without MUTANT_CMD in the
+# trunk's scripts/config.sh (or with CODE_GLOBS or TEST_GLOBS declared empty, or a branch that changes no CODE_GLOBS path) it prints a
+# `did not run` line and refuses nothing: the lever is off, and the line says so, never a silent pass.
+# =============================================================================
+
+# _mut_cfg <repo> <trunk ref> <file> — the trunk's scripts/config.sh copied to <file>; empty when the trunk has none.
+_mut_cfg() { git -C "$1" show "$2:scripts/config.sh" > "$3" 2>/dev/null || : > "$3"; }
+
+# _mut_globs <config file> <NAME> — the declared globs of an array, one a line; prints `D` when the array is declared empty on purpose.
+_mut_globs() { kit_glob_array "$2" "$1" 2>/dev/null | sed -n 's/^E|//p;s/^D$/D/p'; }
+
+# _mut_under_glob <path> <glob file> — status 0 when <path> matches one of the globs in <glob file>.
+_mut_under_glob() {
+  local _p="$1" _g
+  while IFS= read -r _g; do
+    [ -n "$_g" ] && [ "$_g" != D ] || continue
+    case "$_p" in $_g) return 0 ;; esac
+  done < "$2"
+  return 1   # return-class: predicate
+}
+
+# _mut_tree <pid> — <pid> and every process below it, one pid a line, read from the process table by parent pid: what this run started, and nothing it matched by name.
+_mut_tree() {
+  ps -axo pid=,ppid= 2> /dev/null | awk -v r="$1" '
+    { pid[NR] = $1; par[$1] = $2 }
+    END { seen[r] = 1; grew = 1
+          while (grew) { grew = 0; for (i = 1; i <= NR; i++) { c = pid[i]; if (!(c in seen) && (par[c] in seen)) { seen[c] = 1; grew = 1 } } }
+          for (c in seen) print c }'
+}
+# _mut_kill_tree <pid> — TERM, then KILL, to the pids of _mut_tree <pid>: a hung command's own children and grandchildren go with it.
+_mut_kill_tree() {
+  local list p
+  list="$(_mut_tree "$1")"
+  for p in $list; do kill -TERM "$p" 2> /dev/null || true; done
+  sleep 0.3
+  for p in $list; do kill -KILL "$p" 2> /dev/null || true; done
+}
+
+# _mut_bounded <limit seconds> <dir> <command> <out file> — the command in <dir>, output to <out file>, killed at the limit. Status 124 on a timeout.
+_mut_bounded() {
+  local lim="$1" dir="$2" cmd="$3" out="$4" pid ticks=0 max rc=0
+  max=$(( lim * 5 ))
+  ( cd "$dir" && sh -c "$cmd" < /dev/null > "$out" 2>&1 ) &
+  pid=$!
+  while kill -0 "$pid" 2> /dev/null; do
+    if [ "$ticks" -ge "$max" ]; then
+      _mut_kill_tree "$pid"
+      wait "$pid" > /dev/null 2>&1 || true
+      return 124   # return-class: relay
+    fi
+    sleep 0.2; ticks=$((ticks + 1))
+  done
+  wait "$pid" || rc=$?
+  return "$rc"   # return-class: relay
+}
+
+# _mut_sum <tree> <numstat file> — one hash of the bytes of every file a patch names, as the export holds them now ("missing" for one it does not).
+_mut_sum() {
+  local a d f
+  while IFS=$'\t' read -r a d f; do
+    [ -n "$f" ] || continue
+    if [ -f "$1/$f" ]; then git hash-object --no-filters -- "$1/$f" 2> /dev/null || echo unreadable; else echo missing; fi
+  done < "$2" | git hash-object --stdin 2> /dev/null
+}
+
+# _mut_field <patch file> <Name> — the header line `Name: value`, trimmed; empty when absent.
+_mut_field() { sed -n "1,/^\$/{s/^$2:[[:space:]]*//p;}" "$1" | sed -n '1p' | sed -E 's/[[:space:]]+$//'; }
+
+# _mut_ids <card file> <any|pass> — the AC ids of the card's verdict table (shadow-check excluded), those whose verdict is PASS or PASS_AC_CORRECTED with `pass`.
+# A function and not a substitution: bash 3.2 misreads the `)` of a case pattern inside `$( )`.
+_mut_ids() {
+  local row v id
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    id="$(kit_md_row_cell "$row" 1)"
+    [ "$id" != shadow-check ] || continue
+    if [ "$2" = pass ]; then
+      v="$(kit_md_row_cell "$row" 2 | tr -d '`*')"
+      case "$v" in PASS|PASS_AC_CORRECTED) printf '%s\n' "$id" ;; esac
+    else
+      printf '%s\n' "$id"
+    fi
+  done <<< "$(kit_qa_verdict_rows "$1")"
+}
+
+kit_mutant_gate() {
+  local repo="$1" trunk="$2" id="$3" rev="$4" mode="${5:-run}"
+  local tmp cfg cmd cg tg card_rel card_file mdir f key_in cmd_text prep n
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/finish-pr-mutants.XXXXXX" 2>/dev/null)" || {
+    [ "$mode" = key ] && { KIT_MUTANT_KEY="unreadable"; return 0; }
+    kit_refuse 1 mutant-check-could-not-run \
+      "Error: could not make a scratch directory for the mutant check." \
+      "Next: free disk space or make the temporary directory (TMPDIR) writable, then re-run finish-pr.sh. NOTHING WAS CHANGED."
+  }
+  cfg="$tmp/config.sh"; _mut_cfg "$repo" "$trunk" "$cfg"
+  cmd="$(kit_declared_value "$cfg" MUTANT_CMD 2>/dev/null || true)"
+  prep="$(kit_declared_value "$cfg" POST_MERGE_PREP 2>/dev/null || true)"
+  KIT_MUTANT_CMDSET="$cmd"   # the caller reads it: a key that moved matters only where the lever is on
+  cg="$tmp/code.globs"; tg="$tmp/test.globs"
+  _mut_globs "$cfg" CODE_GLOBS > "$cg"; _mut_globs "$cfg" TEST_GLOBS > "$tg"
+  card_rel="$(git -C "$repo" ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
+  card_file="$tmp/card.md"; : > "$card_file"
+  [ -z "$card_rel" ] || git -C "$repo" show "$trunk:$card_rel" > "$card_file" 2>/dev/null || true
+  mdir="dev/evidence/$id/mutants"
+  git -C "$repo" ls-tree -r "$trunk" -- "$mdir/" 2>/dev/null | sed 's/^[0-7]* blob //' | LC_ALL=C sort > "$tmp/listing"   # "<blob>TAB<path>"
+
+  # THE KEY: everything the check reads. A landing computes it before the lock (the runs are slow and the lock is not) and under it; a difference
+  # means a mutant, the declared command or the card moved between the two, and the results do not stand.
+  { printf 'rev %s\ncmd %s\nprep %s\nverify %s\n' "$rev" "$cmd" "$prep" "$(git -C "$repo" rev-parse --verify --quiet "$trunk:scripts/verify.sh" 2>/dev/null || echo none)"
+    cat "$cg" "$tg" "$tmp/listing"
+    kit_qa_verdict_rows "$card_file" | while IFS= read -r _r; do printf '%s %s\n' "$(kit_md_row_cell "$_r" 1)" "$(kit_md_row_cell "$_r" 2)"; done; } > "$tmp/key.in"
+  KIT_MUTANT_KEY="$(git hash-object --stdin < "$tmp/key.in" 2>/dev/null || echo unreadable)"
+  if [ "$mode" = key ]; then rm -rf "$tmp"; return 0; fi
+
+  # ARMED? Each missing piece says so, and none refuses.
+  if [ -z "$card_rel" ]; then
+    echo "MUTANT_CHECK: did not run — the card is not in progress/dev_complete/ on the trunk"; rm -rf "$tmp"; return 0
+  fi
+  if [ -z "$cmd" ]; then
+    echo "MUTANT_CHECK: did not run — MUTANT_CMD is not set in scripts/config.sh (the lever is off)"; rm -rf "$tmp"; return 0
+  fi
+  if ! [ -s "$cg" ] || [ "$(sed -n '1p' "$cg")" = D ] || ! [ -s "$tg" ] || [ "$(sed -n '1p' "$tg")" = D ]; then
+    echo "MUTANT_CHECK: did not run — CODE_GLOBS and TEST_GLOBS must both be declared and non-empty in scripts/config.sh (the path rule needs both)"; rm -rf "$tmp"; return 0
+  fi
+  git -C "$repo" diff --no-renames --name-only "$trunk...$rev" 2>/dev/null > "$tmp/changed"
+  n=0; while IFS= read -r f; do [ -n "$f" ] || continue; _mut_under_glob "$f" "$cg" && n=$((n + 1)); done < "$tmp/changed"
+  if [ "$n" -eq 0 ]; then
+    echo "MUTANT_CHECK: did not run — the branch changes no CODE_GLOBS path (no code change)"; rm -rf "$tmp"; return 0
+  fi
+  if [ "$mode" = plan ]; then
+    echo "MUTANT_CHECK (dry run): armed — MUTANT_CMD would run once on the unmutated export of the branch and once for each of the $(grep -c '[.]patch$' "$tmp/listing") mutant file(s) on the trunk, before the lock"
+    rm -rf "$tmp"; return 0
+  fi
+  local rc=0 sub _kq_t _kq_h _kq_i
+  # THE CARD'S OWN VERDICT COMES FIRST: a card the table refuses (a FAIL row, a HUMAN_NEEDED row, no evidence) is refused for that reason, without paying for the runs
+  ( kit_qa_verdict_check "$card_file" "$id" "$repo" "$rev" "$trunk" ) || { rc=$?; rm -rf "$tmp"; exit "$rc"; }
+  # THE RUNS ARE A BACKGROUND JOB WITH A RECORDED PID, so a TERM, HUP or INT to this script (before the lock, nothing else is armed) reaps the run's whole tree and removes
+  # the scratch directory; a refusal inside exits the job with its status, and the directory is removed here whichever way it ended.
+  # the traps come BEFORE the job starts: a signal between the two would otherwise orphan the run (an empty $sub is skipped)
+  _kq_t="$(trap -p TERM)"; _kq_h="$(trap -p HUP)"; _kq_i="$(trap -p INT)"; sub=""
+  trap '[ -z "$sub" ] || _mut_kill_tree "$sub"; rm -rf "$tmp"; exit 143' TERM
+  trap '[ -z "$sub" ] || _mut_kill_tree "$sub"; rm -rf "$tmp"; exit 129' HUP
+  trap '[ -z "$sub" ] || _mut_kill_tree "$sub"; rm -rf "$tmp"; exit 130' INT
+  ( _mut_armed "$repo" "$trunk" "$id" "$rev" "$tmp" "$cmd" "$prep" "$cg" "$tg" "$card_file" "$mdir" ) &
+  sub=$!
+  wait "$sub" || rc=$?
+  eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
+  rm -rf "$tmp"
+  [ "$rc" -eq 0 ] || exit "$rc"
+  return 0
+}
+
+# _mut_armed — the static checks, then the runs. Not for callers: kit_mutant_gate is the entry, and its scratch directory is <tmp>.
+_mut_armed() {
+  local repo="$1" trunk="$2" id="$3" rev="$4" tmp="$5" cmd="$6" prep="$7" cg="$8" tg="$9" card_file="${10}" mdir="${11}"
+  local blob path p ac boundary expect lines per_ac bad="" ids pass_ids waived="" counts="" n_total=0 line row v a d
+  local tree="$tmp/tree" t0 t1 base_s lim bout rc survivors="" wrong="" n_killed=0 nm before
+  : > "$tmp/patches"; : > "$tmp/waivers"
+  # THE EXPORT HAS NO .git, AND NO REPOSITORY ABOVE IT MAY BE FOUND: a TMPDIR inside a work tree would otherwise let `git apply` see that repository, ignore the patch's
+  # paths and exit 0, and the mutant would "survive" without ever being applied. Every git call here and the declared command inherit the ceiling.
+  GIT_CEILING_DIRECTORIES="$(cd "$tmp" && pwd -P)"; export GIT_CEILING_DIRECTORIES
+  while IFS=$'\t' read -r blob path; do
+    case "$path" in
+      */waivers.txt) git -C "$repo" show "$trunk:$path" > "$tmp/waivers" 2>/dev/null || true ;;
+      *.patch) printf '%s\n' "$path" >> "$tmp/patches" ;;
+    esac
+  done < "$tmp/listing"
+  ids="$(_mut_ids "$card_file" any)"
+  pass_ids="$(_mut_ids "$card_file" pass)"
+
+  # ── the static checks: collected, not stopped at the first ────────────────────
+  : > "$tmp/ac-count"
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    p="$tmp/m-$(printf '%s' "${path##*/}" | tr -c 'A-Za-z0-9._-' '_')"
+    git -C "$repo" show "$trunk:$path" > "$p" 2>/dev/null || { bad="${bad}  ${path##*/}: could not be read at the trunk"$'\n'; continue; }
+    ac="$(_mut_field "$p" AC)"; boundary="$(_mut_field "$p" Boundary)"; expect="$(_mut_field "$p" Expect)"
+    if [ -z "$ac" ] || [ -z "$boundary" ] || [ -z "$expect" ]; then bad="${bad}  ${path##*/}: the header needs AC:, Boundary: and Expect: lines"$'\n'; continue; fi
+    if [ "$expect" = '?' ] || [ "$expect" = '"?"' ]; then bad="${bad}  ${path##*/}: Expect: ? — QA has not run the mutant and copied the red line it produces"$'\n'; continue; fi
+    grep -qxF -- "$ac" <<< "$ids" || { bad="${bad}  ${path##*/}: AC: ${ac} is not an AC id on the card"$'\n'; continue; }
+    sed -n '/^diff --git /,$p' "$p" > "$p.diff"
+    [ -s "$p.diff" ] || { bad="${bad}  ${path##*/}: no diff after the header"$'\n'; continue; }
+    if ! git apply --numstat "$p.diff" > "$p.num" 2>/dev/null || [ ! -s "$p.num" ]; then bad="${bad}  ${path##*/}: git cannot read it as a patch"$'\n'; continue; fi
+    git apply --summary "$p.diff" 2>/dev/null | grep -E '^ (create|delete|rename) ' > /dev/null && { bad="${bad}  ${path##*/}: creates, deletes or renames a file (a mutant changes lines)"$'\n'; continue; }
+    lines=0
+    while IFS=$'\t' read -r a d f; do
+      case "$a$d" in *[!0-9]*) lines=999 ;; *) lines=$((lines + a + d)) ;; esac
+      if _mut_under_glob "$f" "$tg" || [ "$f" = scripts/verify.sh ] || [ "$f" = scripts/config.sh ]; then bad="${bad}  ${path##*/}: touches ${f}, a test or gate path (a mutant may change code only)"$'\n'; fi
+    done < "$p.num"
+    [ "$lines" -le 10 ] || bad="${bad}  ${path##*/}: changes ${lines} lines (the cap is 10)"$'\n'
+    printf '%s\t%s\t%s\t%s\n' "$ac" "$path" "$boundary" "$expect" >> "$tmp/ac-count"
+    n_total=$((n_total + 1))
+  done < "$tmp/patches"
+  while IFS= read -r ac; do
+    [ -n "$ac" ] || continue
+    per_ac="$(awk -F'\t' -v a="$ac" '$1 == a' "$tmp/ac-count" | awk 'END { print NR + 0 }')"
+    [ "$per_ac" -le 4 ] || bad="${bad}  ${ac}: ${per_ac} mutants (the cap is 4 for one AC)"$'\n'
+  done <<< "$(awk -F'\t' '{ print $1 }' "$tmp/ac-count" | sort -u)"
+  [ "$n_total" -le 12 ] || bad="${bad}  the card has ${n_total} mutants (the cap is 12)"$'\n'
+  while IFS= read -r ac; do
+    [ -n "$ac" ] || continue
+    if awk -F'\t' -v a="$ac" '$1 == a { f = 1 } END { exit !f }' "$tmp/ac-count"; then continue; fi
+    line="$(sed -n "s/^${ac}:[[:space:]]*//p" "$tmp/waivers" | sed -n '1p')"
+    if [ "$(printf '%s' "$line" | wc -w | tr -d ' ')" -ge 2 ]; then waived="${waived}${waived:+, }${ac}"
+    else bad="${bad}  ${ac}: a PASS row with no mutant and no waiver (waivers.txt: \"${ac}: <a reason of at least two words>\")"$'\n'; fi
+  done <<< "$pass_ids"
+  if [ -n "$bad" ]; then
+    kit_refuse 1 mutant-unusable \
+      "Error: ${id}'s mutants under ${mdir}/ at the trunk cannot be used, or a PASS row has neither a mutant nor a waiver:" \
+      "$(printf '%s' "$bad" | sed 's/^/    /')" \
+      "Next: QA fixes each file named above on the trunk (./scripts/register-commit.sh --role QA --message \"<what changed>\" <paths>); the format is in dev/evidence/README.md. NOTHING WAS CHANGED."
+  fi
+
+  # ── the runs ──────────────────────────────────────────────────────────────────
+  mkdir -p "$tree" || kit_refuse 1 mutant-check-could-not-run "Error: could not make the scratch export for the mutant check." "Next: free disk space, then re-run. NOTHING WAS CHANGED."
+  if ! { git -C "$repo" archive "$rev" | tar -x -C "$tree"; } 2>/dev/null; then
+    kit_refuse 1 mutant-check-could-not-run \
+      "Error: could not export the branch at ${rev:0:9} to run the mutants in." \
+      "Next: check that tar is available and the temporary directory (TMPDIR) has room, then re-run finish-pr.sh. NOTHING WAS CHANGED."
+  fi
+  # the trunk's runner judges, as at the pre-merge gate: a branch that loosens scripts/verify.sh cannot loosen what it is mutated against
+  if git -C "$repo" cat-file -e "$trunk:scripts/verify.sh" 2>/dev/null; then
+    mkdir -p "$tree/scripts"; git -C "$repo" show "$trunk:scripts/verify.sh" > "$tree/scripts/verify.sh" 2>/dev/null && chmod +x "$tree/scripts/verify.sh"
+  fi
+  if [ -n "$prep" ] && ! ( cd "$tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1; then
+    kit_refuse 1 mutant-check-could-not-run \
+      "Error: POST_MERGE_PREP failed in the export of ${rev:0:9}, so the mutants did not run." \
+      "Next: fix POST_MERGE_PREP in scripts/config.sh on the trunk, then re-run finish-pr.sh. NOTHING WAS CHANGED."
+  fi
+  bout="$tmp/baseline.out"; t0="$(date +%s)"
+  rc=0; _mut_bounded 3600 "$tree" "$cmd" "$bout" || rc=$?
+  t1="$(date +%s)"; base_s=$((t1 - t0))
+  if [ "$rc" -eq 124 ]; then
+    kit_refuse 1 mutant-check-could-not-run \
+      "Error: MUTANT_CMD (${cmd}) TIMED OUT after an hour on the UNMUTATED export of ${rev:0:9}, so no result on a mutant would mean anything." \
+      "Next: the project owner shortens MUTANT_CMD (it should be the quick gate), then re-run. NOTHING WAS CHANGED."
+  fi
+  if [ "$rc" -ne 0 ]; then
+    kit_refuse 1 mutant-check-could-not-run \
+      "Error: MUTANT_CMD (${cmd}) exited ${rc} on the UNMUTATED export of ${rev:0:9}, so no result on a mutant would mean anything." \
+      "       Last output: $(tail -n 3 "$bout" | tr '\n' ' ' | cut -c1-240)" \
+      "Next: the project owner makes MUTANT_CMD green on a plain export of the branch (an export has no .git and no untracked file; PREP is POST_MERGE_PREP), then re-run. NOTHING WAS CHANGED."
+  fi
+  lim=$(( base_s * 3 )); [ "$lim" -ge "${KIT_MUTANT_MIN_SECONDS:-60}" ] || lim="${KIT_MUTANT_MIN_SECONDS:-60}"   # the floor is a test seam
+  while IFS=$'\t' read -r ac path boundary expect; do
+    [ -n "$ac" ] || continue
+    p="$tmp/m-$(printf '%s' "${path##*/}" | tr -c 'A-Za-z0-9._-' '_')"
+    nm="${path##*/}"
+    if grep -qF -- "$expect" "$bout"; then bad="${bad}  ${nm}: its Expect: text already appears in the output of the unmutated run, so it proves nothing"$'\n'; continue; fi
+    if ! ( cd "$tree" && git apply --check "$p.diff" ) > /dev/null 2>&1; then
+      bad="${bad}  ${nm}: does not apply to the branch at ${rev:0:9} (Dev moved the lines it names; QA re-cuts it at the branch tip)"$'\n'; continue
+    fi
+    before="$(_mut_sum "$tree" "$p.num")"
+    if ! ( cd "$tree" && git apply "$p.diff" ) > /dev/null 2>&1 || [ "$(_mut_sum "$tree" "$p.num")" = "$before" ]; then
+      ( cd "$tree" && git apply -R "$p.diff" ) > /dev/null 2>&1 || true
+      bad="${bad}  ${nm}: applying it changed no byte of the export (the file it names is not the one the branch holds)"$'\n'; continue
+    fi
+    rc=0; _mut_bounded "$lim" "$tree" "$cmd" "$tmp/run.out" || rc=$?
+    if ! ( cd "$tree" && git apply -R "$p.diff" ) > /dev/null 2>&1; then
+      kit_refuse 1 mutant-check-could-not-run \
+        "Error: ${nm} could not be taken back out of the scratch export (git apply -R failed), so the next result would mean nothing." \
+        "Next: re-run finish-pr.sh; if it fails the same way, the project owner reads ${tree}, a plain directory made for this run, and the patch's last hunk. NOTHING WAS CHANGED."
+    fi
+    if [ "$rc" -eq 124 ]; then
+      kit_refuse 1 mutant-check-could-not-run \
+        "Error: MUTANT_CMD did not finish within ${lim}s with ${nm} applied (the unmutated run took ${base_s}s). A hang names no assertion, so it is not a kill." \
+        "Next: QA replaces the mutant with one that fails by assertion, or the project owner shortens MUTANT_CMD. NOTHING WAS CHANGED."
+    elif [ "$rc" -eq 0 ]; then
+      survivors="${survivors}  ${nm} (${ac}: ${boundary}) — MUTANT_CMD still exits 0 with it applied"$'\n'
+    elif grep -qF -- "$expect" "$tmp/run.out"; then
+      n_killed=$((n_killed + 1)); counts="${counts}${ac} "
+    else
+      wrong="${wrong}  ${nm} (${ac}) — red, but not on the Expect: text; the first red line was: $(sed -n '1p' "$tmp/run.out" | cut -c1-160)"$'\n'
+    fi
+  done < "$tmp/ac-count"
+  if [ -n "$bad" ]; then
+    kit_refuse 1 mutant-unusable \
+      "Error: ${id}'s mutants cannot be run against the branch at ${rev:0:9}:" \
+      "$(printf '%s' "$bad" | sed 's/^/    /')" \
+      "Next: QA re-cuts each file named above on the trunk at the branch tip (./scripts/register-commit.sh --role QA ...). NOTHING WAS CHANGED."
+  fi
+  if [ -n "$survivors" ]; then
+    kit_refuse 1 mutant-survived \
+      "Error: ${id} has surviving mutant(s) — each is a change to the code that nothing in the project's tests notices:" \
+      "$(printf '%s' "$survivors" | sed 's/^/    /')" \
+      ${wrong:+"       Also red for another reason than the boundary they name:" "$(printf '%s' "$wrong" | sed 's/^/    /')"} \
+      "Next: Dev adds the test that fails on that change and passes on the real code, then the card is re-reviewed. QA: if a mutant is equivalent to the real code (the same behaviour), replace it with one that is not, or waive its AC with a reason; if QA cannot tell, write HUMAN_NEEDED for the AC (.claude/roles/qa.md). NOTHING WAS CHANGED."
+  fi
+  if [ -n "$wrong" ]; then
+    kit_refuse 1 mutant-wrong-red \
+      "Error: ${id} has mutant(s) that turn MUTANT_CMD red for a reason other than the boundary they name, so they prove nothing about it:" \
+      "$(printf '%s' "$wrong" | sed 's/^/    /')" \
+      "Next: QA reads the first red line above: either its Expect: names the right assertion under other words (fix it), or the mutant dies for another reason (replace it). NOTHING WAS CHANGED."
+  fi
+  counts="$(printf '%s\n' $counts | sort | uniq -c | awk '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $2, $1 }')"
+  echo "MUTANT_CHECK: PASS — ${n_killed} killed (${counts:-none})${waived:+, waived ($waived)}; baseline ${base_s}s"
+  return 0
+}
+
+# kit_mutant_branch <repo> <remote trunk ref> <card id> [<branch name>] — the full sha of the branch the card names (or <branch name>, when given), from the
+# trunk's copy of the card: what a landing resolves under its lock, resolved here before it. Prints nothing when the card or the branch cannot be found.
+kit_mutant_branch() {
+  local repo="$1" trunk="$2" id="$3" br="${4:-}" t rel
+  if [ -z "$br" ]; then
+    rel="$(git -C "$repo" ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
+    [ -n "$rel" ] || return 0
+    t="$(mktemp "${TMPDIR:-/tmp}/finish-pr-card.XXXXXX" 2>/dev/null)" || return 0
+    git -C "$repo" show "$trunk:$rel" > "$t" 2>/dev/null || true
+    br="$(kit_card_field "$t" branch 2>/dev/null || true)"
+    rm -f "$t"
+  fi
+  [ -n "$br" ] || return 0
+  git -C "$repo" rev-parse --verify --quiet "refs/heads/${br}^{commit}" 2>/dev/null || true
+}

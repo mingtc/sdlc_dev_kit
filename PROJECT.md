@@ -78,46 +78,46 @@ checkable:
 ## Quality gates — and the contract each one implements
 
 **Every row names its contract sheet.** The sheet states what must be TRUE; the command is *your*
-implementation of it. Fill the command column; do not edit the sheet column — if a row has no
-command yet, write `TODO` rather than deleting the row, so the gap stays visible.
+implementation of it. Do not edit the sheet column.
 
-**SOME ROWS ARE NOT BLANKS, AND THEY ARE MARKED SO.** If you run the shipped scripts, the verify
-gate, the board mover, the configuration seam and the landing gate itself are reached by FIXED paths:
-`finish-pr.sh` checks itself against the trunk's copy at its own path, preflights and invokes `scripts/verify.sh` by literal name — its own refusal says the executable
-*"is never caller-chosen"* — and calls `move-issue.sh` the same way, and the minting scripts and
-`archive.sh` source `scripts/config.sh`. A rename breaks every script that calls the old name, so these
-rows record what the kit does rather than inviting a substitution. (The shipped scripts call one another
-by name elsewhere too, so renaming any of them means editing its callers; the marked rows are the ones
-the landing path or the minting scripts cannot run without.) What is still yours is what goes INSIDE them: the
-gates `verify.sh` runs, the statuses your board carries, and the values `config.sh` holds.
-Reimplementing the kit's scripts in another toolchain is the case where the names are yours again —
-and then the contract sheet, not this row, is what you must satisfy.
+**Rows marked "the NAME is fixed" are called by literal name:** `finish-pr.sh` checks itself against the
+trunk's copy at its own path and invokes `scripts/verify.sh` and `move-issue.sh` by name (*"is never
+caller-chosen"*), and the minting scripts and `archive.sh` source `scripts/config.sh`. A rename breaks
+every caller, so those rows record what the kit does; the other shipped scripts call one another by name
+too. What stays yours is what goes INSIDE them: the gates `verify.sh` runs, the statuses your board
+carries, and the values `config.sh` holds.
+
+**A command the sheet ships filled is the kit's shipped default: leave it.** Change one only if you
+reimplement the gate in another toolchain, and then the contract sheet, not the row, is what you must
+satisfy. Write `TODO` where a command is not yet known, and `N/A` with the reason for a gate you do
+not keep, rather than deleting the row. Fill the blanks, the rows with no shipped script; once every
+blank in this table is filled, delete this sentence.
 
 | Gate | Your command | The contract it implements |
 |---|---|---|
 | The verify gate — one runner, all gates, deterministic order | `./scripts/verify.sh` — the NAME is fixed, the GATES inside it are yours | [`process/contracts/verify-gate.md`](process/contracts/verify-gate.md) |
 | The landing gate — gate, squash, advance the board | `./scripts/finish-pr.sh ID` — the NAME is fixed (it checks itself against the trunk's `scripts/finish-pr.sh`) | [`process/contracts/landing-gate.md`](process/contracts/landing-gate.md) |
 | The board mover — the ONE way status changes | `./scripts/move-issue.sh ID STATUS` — the NAME is fixed | [`process/contracts/board-mover.md`](process/contracts/board-mover.md) |
-| Commit attribution — the write-time role guard | `<e.g. the commit-msg hook>` | [`process/contracts/commit-attribution.md`](process/contracts/commit-attribution.md) |
-| Id minting — monotonic, collision-free | `<e.g. ./scripts/next-id.sh>` | [`process/contracts/id-minting.md`](process/contracts/id-minting.md) |
-| Issue / requirement creation | `<e.g. ./scripts/new-issue.sh>` | [`process/contracts/issue-creation.md`](process/contracts/issue-creation.md) |
-| The drift report | `<e.g. ./scripts/check-board.sh>` | [`process/contracts/drift-report.md`](process/contracts/drift-report.md) |
-| The archive sweep | `<e.g. ./scripts/archive.sh --apply>` | [`process/contracts/archive-sweep.md`](process/contracts/archive-sweep.md) |
-| The auxiliary trunk checkout | `<e.g. the kanban worktree>` | [`process/contracts/kanban-worktree.md`](process/contracts/kanban-worktree.md) |
-| The release ritual | `<e.g. ./scripts/release.sh — or N/A with the reason if the project ships nothing>` | [`process/contracts/release-ritual.md`](process/contracts/release-ritual.md) |
+| Commit attribution — the write-time role guard | `scripts/githooks/commit-msg` | [`process/contracts/commit-attribution.md`](process/contracts/commit-attribution.md) |
+| Id minting — monotonic, collision-free | `./scripts/next-id.sh` | [`process/contracts/id-minting.md`](process/contracts/id-minting.md) |
+| Issue / requirement creation | `./scripts/new-issue.sh` | [`process/contracts/issue-creation.md`](process/contracts/issue-creation.md) |
+| The drift report | `./scripts/check-board.sh` | [`process/contracts/drift-report.md`](process/contracts/drift-report.md) |
+| The archive sweep | `./scripts/archive.sh --apply` | [`process/contracts/archive-sweep.md`](process/contracts/archive-sweep.md) |
+| The auxiliary trunk checkout | `scripts/lib/kanban-worktree.sh` | [`process/contracts/kanban-worktree.md`](process/contracts/kanban-worktree.md) |
+| The release ritual | `./scripts/release.sh` — `N/A` and the reason if the project ships nothing | [`process/contracts/release-ritual.md`](process/contracts/release-ritual.md) |
 | The configuration seam | `scripts/config.sh` — the NAME is fixed, the VALUES are yours | [`process/contracts/config-seam.md`](process/contracts/config-seam.md) |
-| The initializer | `<e.g. ./scripts/kit-init.sh>` | [`process/contracts/initializer.md`](process/contracts/initializer.md) |
+| The initializer | `./scripts/kit-init.sh` | [`process/contracts/initializer.md`](process/contracts/initializer.md) |
 | The role gate | `<e.g. write .kit/session-role — one line, the role then its scope>` | [`process/contracts/role-gate.md`](process/contracts/role-gate.md) |
-| Outbound notification (optional — silent when unconfigured) | `<e.g. ./scripts/notify.sh>` | [`process/contracts/notification.md`](process/contracts/notification.md) |
-| The process self-test harness | `<e.g. ./scripts/test/run.sh>` | [`process/contracts/self-test-harness.md`](process/contracts/self-test-harness.md) |
+| Outbound notification (optional — silent when unconfigured) | `./scripts/notify.sh` | [`process/contracts/notification.md`](process/contracts/notification.md) |
+| The process self-test harness | `./scripts/test/run.sh` | [`process/contracts/self-test-harness.md`](process/contracts/self-test-harness.md) |
 | Liveness (i) — DURATION: is a long run still alive? | `<how a long run is watched, or N/A with the reason>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 1a |
 | Liveness (ii) — ABSENCE: has work stopped moving? **N/A is not a legal answer here** | `<what reads the remote's freshest ref, at what threshold, and who it reaches>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 2a |
 | The acceptance tier (a lens, never a gate — **no shipped implementation**) | `<how membership is marked in your runner — or "not adopted">` | [`process/contracts/acceptance-tier.md`](process/contracts/acceptance-tier.md) |
 | Retention completeness (only if you retire documents under a ledger) | `<e.g. a pre-commit hook you write (the kit ships none) — or "N/A: park only">` | [`process/contracts/retention-completeness.md`](process/contracts/retention-completeness.md) |
 | The progress record (optional — a no-op when its writer is absent, never a gate) | `<where transient progress records go — e.g. .progress-records/, or "not adopted">` | [`process/contracts/progress-record.md`](process/contracts/progress-record.md) |
-| The kit upgrade — take a newer kit without overwriting local law | `<e.g. the new kit's scripts/kit-upgrade.sh --into .>` | [`process/contracts/kit-upgrade.md`](process/contracts/kit-upgrade.md) |
-| The non-blocking ask — a question that returns | `<e.g. ./scripts/ask.sh>` | [`process/contracts/ask.md`](process/contracts/ask.md) |
-| The model-provisioning seam — one pair per work class, everywhere it is written | `<e.g. ./scripts/set-models.sh>` | [`process/contracts/model-provisioning-seam.md`](process/contracts/model-provisioning-seam.md) |
+| The kit upgrade — take a newer kit without overwriting local law | the new kit's `scripts/kit-upgrade.sh --into .` | [`process/contracts/kit-upgrade.md`](process/contracts/kit-upgrade.md) |
+| The non-blocking ask — a question that returns | `./scripts/ask.sh` | [`process/contracts/ask.md`](process/contracts/ask.md) |
+| The model-provisioning seam — one pair per work class, everywhere it is written | `./scripts/set-models.sh` | [`process/contracts/model-provisioning-seam.md`](process/contracts/model-provisioning-seam.md) |
 | The unattended Stop hook (optional — launched only with the unattended profile) | `<e.g. the Stop hook in .claude/settings.unattended.json.example>` | [`process/contracts/stop-ask.md`](process/contracts/stop-ask.md) |
 | The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the Bash hooks in .claude/settings.json.example; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
 | The module lifecycle — enable and disable an optional module without a hand edit | `./scripts/module.sh` | [`process/contracts/module-lifecycle.md`](process/contracts/module-lifecycle.md) |

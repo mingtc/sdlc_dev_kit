@@ -234,7 +234,7 @@ of every fragment an enabled module's new copy would write; each refuses before 
 **The short name has a declared SHAPE, and this is where it is declared.** A short name is
 **lower-case letters, digits, and single hyphens between them** — it starts and ends with a letter
 or digit, and carries nothing else: no spaces, no dots, no slashes, no underscores, no upper case,
-no leading or trailing hyphen, no run of two hyphens. **Anything outside that shape is refused at
+no leading or trailing hyphen, no run of two hyphens, no more than 60 characters, one line. **Anything outside that shape is refused at
 the door under § 3's existing rule**, naming the position and the character; it is never silently
 rewritten into legality, because a caller who asked for one name and got another has lost the one
 thing they typed.

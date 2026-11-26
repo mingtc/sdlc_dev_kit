@@ -197,6 +197,7 @@ if [ "$_hat_exempt" -eq 0 ]; then
         # A cell check's own step rides on the library's Next: line, prefixed with the AC id: carry it whole.
         _qa_step=""
         case "$_qa_rule" in
+          refusal=qa-verdict-human-needed) _qa_step="$(printf '%s\n' "$_qa_out" | sed -n '/^Next:/,$p' | sed '/^       NOTHING WAS CHANGED/d')" ;;
           refusal=qa-verdict-cell-refused) _qa_step="$(printf '%s\n' "$_qa_out" | sed -n '/^Next:/,$p' | sed '/^       NOTHING WAS CHANGED/d')" ;;
         esac
         _qa_old="$(git -C "$ROOT" diff --cached --name-only --no-renames --diff-filter=D -- 'progress/*/'"${_qa_id}"'-*.md' 2>/dev/null | head -1 || true)"

@@ -346,10 +346,21 @@ is the Dev's act.
    key: prose describing code behaviour
    copies: .claude/roles/qa.md .claude/roles/dev.md .claude/templates/ISSUE.template.md .claude/workflows/wave-runner.js .claude/workflows/tranche-runner.js
    RULE-COPIES:END -->
+   - **HUMAN_NEEDED — a question to a human, never a PASS.** QA could not decide whether an AC is
+     met: the behaviour needs an environment the tree cannot exercise (a device, production data, an
+     external service), the AC has two readings the tests satisfy equally, it asks for a human
+     judgement (copy, look), or a surviving mutant is one QA cannot call equivalent or a real gap.
+     QA first runs `./scripts/ask.sh --role QA "<the question>" --default "<the working default>" --card <ID>`,
+     commits the file it wrote, and cites it as the row's `artifact` pointer. The landing, the move to
+     `qa_complete` and a slice's move refuse a card whose table holds the token (`qa-verdict-human-needed`);
+     the card waits in `blocked/` with a `--note` naming the question. A human's answer is the new
+     evidence: QA re-walks the AC and sets the row to `PASS`, `FAIL_AC`, or `PASS_AC_CORRECTED`. It is
+     not a way to pass an AC nobody checked, and it is not a precondition failure: a run that cannot form
+     a verdict at all is still `NO_VERDICT`.
 5. **QA runs the binding cross-cut check.** For any change touching the surface the project doc
    declares binding, run the project's **live round-trip check** and restore the fixture it used
    to baseline. A green unit suite alone is not a PASS for that surface.
-6. **QA decides. THIS LIST IS THE AUTHORING SITE FOR THE VERDICT VOCABULARY** — four members, each
+6. **QA decides. THIS LIST IS THE AUTHORING SITE FOR THE VERDICT VOCABULARY** — the members of the table below, each
    with a stable token, **plus a separate and orthogonal statement about whether the change
    landed.** Every schema, runner and report that carries a verdict **projects this list**; none of
    them re-enumerates it.
@@ -360,8 +371,9 @@ is the Dev's act.
    | FAIL on AC | `FAIL_AC` |
    | FAIL on regression | `FAIL_REGRESSION` |
    | PASS-with-AC-correction — an AC's *illustration* was wrong, never its *requirement* | `PASS_AC_CORRECTED` |
+   | Cannot verify — a question to a human, never a PASS | `HUMAN_NEEDED` |
 
-   **And `landing` is its OWN field, not a fifth verdict and not a boolean:**
+   **And `landing` is its OWN field, not a verdict and not a boolean:**
    `landed` · `deferred` · `not_applicable`.
 
    **And `premise_refuted` is a THIRD axis, optional, orthogonal to both.** An issue can be
@@ -385,7 +397,7 @@ is the Dev's act.
 
    **A gate that could not RUN produces no verdict at all.** If the gate runner reports that a gate
    never executed, there is no evidence about the implementation, so there is nothing for any of the
-   four tokens to be true of — this is a **precondition failure that halts before a verdict is
+   tokens to be true of — this is a **precondition failure that halts before a verdict is
    formed**, reported as itself. Do not reach for `FAIL_AC` or `FAIL_REGRESSION`: both assert
    something false about the code. *(This is why the gate runner names an unrunnable gate in its own
    word rather than spelling it as a failure — `contracts/verify-gate.md` § 3.)*
@@ -401,7 +413,7 @@ is the Dev's act.
 
    **A review leg that returns no verdict is the same precondition failure, one layer out.** When
    an orchestrated run's review leg — of the issue, or of its **park** — comes back with nothing
-   (the agent returned nothing: it died or was skipped) or with a value outside the four tokens,
+   (the agent returned nothing: it died or was skipped) or with a value outside the tokens above,
    the **last** review formed no verdict. The runner reports **`NO_VERDICT`** (§ The RUN-OUTCOME vocabulary, below) and halts.
    It does not spend the fix round on it, and it never files it as `FAILED_AFTER_FIX_ROUND` — or,
    for a park, as `PARK_UNVERIFIED` — both of which assert a FAIL that was never formed. The issue
@@ -410,9 +422,9 @@ is the Dev's act.
    schema carries an optional `precondition_failure` field, and `verdict` is no longer required.
    A reply that names one is `NO_VERDICT` whatever token came with it — the precondition failure
    says no verdict was possible, so a token beside it was invented to fill a slot. It is a separate
-   field and not a fifth token, so the four above stay the whole verdict vocabulary.
+   field and not a token, so the table above stays the whole verdict vocabulary.
 
-   The four, in full:
+   The tokens, in full:
    - **PASS** — *all* of: every AC PASS with evidence; suite green (no new failures vs the
      trunk); no `Blocker`/`Critical` bug; adjacent shipped behavior still works (a `Major`/`Minor`
      break there is filed, not failed — next bullet but one). Action:
@@ -475,7 +487,8 @@ produces this.
 | `PARK_UNVERIFIED` | — | parked, park not verifiable as written — the LAST park review returned a FAIL verdict |
 | `FAILED_AFTER_FIX_ROUND` | verdict FAIL · the one fix round did not bring a PASS (a second FAIL, or a fix Dev that answered `blocked`) | failed, and the one fix round did not cure it |
 | `BLOCKED_DEV` | — | Dev could not proceed and the issue is not parkable |
-| `NO_VERDICT` | no verdict formed — step 6's precondition failure, not a verdict · no landing | the last review leg — of the issue or of its park — returned nothing, a value outside the four tokens, a named `precondition_failure`, a PASS with no OBSERVED claim behind it, or a report still waiting on a child: **unreviewed, not failed** — halts |
+| `HUMAN_NEEDED` | verdict `HUMAN_NEEDED` · no landing | the last review leg returned the token: the run halts and reports the question; the fix round is NOT spent and it is not filed as `FAILED_AFTER_FIX_ROUND` |
+| `NO_VERDICT` | no verdict formed — step 6's precondition failure, not a verdict · no landing | the last review leg — of the issue or of its park — returned nothing, a value outside the tokens above, a named `precondition_failure`, a PASS with no OBSERVED claim behind it, or a report still waiting on a child: **unreviewed, not failed** — halts |
 | `LEG_ABORTED` | — | a leg's call THREW — the run's token budget ran out, or the call was refused — or a Dev leg returned nothing (or a status outside its schema), before the issue reached an outcome: **state unknown, not failed** — halts |
 
 **`LANDED` and `LAND_READY` are both verdict PASS** and differ only in whether the landing happened.

@@ -78,7 +78,7 @@ Filled by QA at review time ([qa.md § Workflow: review pass / fail](../../.clau
 
 | AC id | verdict | evidence kind | evidence pointer |
 |---|---|---|---|
-| AC1 | `<PASS \| PASS_AC_CORRECTED \| FAIL_AC \| FAIL_REGRESSION>` | `<placeholder>` | `<placeholder>` |
+| AC1 | `<PASS \| PASS_AC_CORRECTED \| FAIL_AC \| FAIL_REGRESSION \| HUMAN_NEEDED>` | `<placeholder>` | `<placeholder>` |
 | shadow-check | — | — | `<assertions removed: none — or each removed or weakened assertion, with its replacement>` |
 
 ## I — Impact

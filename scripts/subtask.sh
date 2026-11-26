@@ -491,6 +491,13 @@ case "$CMD" in
       -*) echo "Error: unknown option: $1" >&2; usage >&2; exit 2 ;;
       *) echo "Unknown arg: $1" >&2; usage >&2; exit 1 ;;
     esac; done
+    # A NOTE IS ONE LINE, as move-issue.sh has it: it becomes one Activity entry, and a second line would be a second entry under another role and date.
+    case "$NOTE" in
+      *$'\n'*)
+        kit_refuse 1 note-holds-newline \
+          "Error: --note holds a newline. A note is written as ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
+          "Next: re-run with the note on one line (say it in one sentence, or run subtask.sh move once per entry)." ;;
+    esac
     [[ "$TARGET" =~ ^($SUBTASK_FOLDERS)$ ]] || kit_refuse 1 unknown-target \
       "Error: bad target '$TARGET' (one of: ${STATUSES[*]})." \
       "Next: re-run with one of those folders as the target."

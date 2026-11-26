@@ -3960,6 +3960,69 @@ Owner: <owner>.'
 }
 
 # =============================================================================
+# CASE — arm (g2) READS THE SHIPPED SHEET'S FIXED GATE ROWS AS FILLED, AND A BLANK PUT BACK STILL COUNTS
+#
+# A gate row whose command names a script the kit ships is a fixed row: the sheet ships the command, so
+# the adopter has nothing to type and the row must not read as unfilled. The set is DERIVED from the
+# shipped sheet and tree (a row whose command column names a scripts/ path that exists), never listed
+# here. The shipped sheet is then filled everywhere EXCEPT those rows and read by the arm itself:
+#   (1) no fixed row holds an <angle-bracket> blank;
+#   (2) the arm counts 0 blanks over the sheet filled outside them;
+#   (3) THE CONTROL: one fixed row given its blank back is counted, so a real blank still holds
+#       graduation back.
+# =============================================================================
+case_check_board_fill_arm_reads_the_shipped_fixed_gate_rows() {
+  cf_reset
+  make_sandbox
+  local pm="$REAL_REPO_ROOT/PROJECT.md" fixed="$SB_TMP/fixed-gate-rows" rows row cell tok nfixed first
+  [ -f "$pm" ] || { skp "check (g2): the shipped fixed gate rows" "PROJECT.md absent from this tree"; teardown; return; }
+  : > "$fixed"
+  rows="$(awk '/^\| Gate \|/ { t = 1 } t && !/^\|/ { t = 0 } t' "$pm")"
+  while IFS= read -r row; do
+    cell="$(printf '%s\n' "$row" | awk -F'|' '{ print $3 }')"
+    for tok in $(printf '%s\n' "$cell" | grep -oE 'scripts/[A-Za-z0-9_./-]+'); do
+      tok="${tok%.}"
+      [ -f "$REAL_REPO_ROOT/$tok" ] && { printf '%s\n' "$row" >> "$fixed"; break; }
+    done
+  done <<ROWS_EOF
+$rows
+ROWS_EOF
+  nfixed="$(wc -l < "$fixed" | tr -d ' ')"
+  [ "${nfixed:-0}" -ge 1 ] \
+    || _fixture_die "case_check_board_fill_arm_reads_the_shipped_fixed_gate_rows: no gate row names a shipped script, so the derivation lost its operand."
+
+  # (1) no fixed row holds a blank
+  while IFS= read -r row; do
+    cell="$(printf '%s\n' "$row" | awk -F'|' '{ print $3 }')"
+    printf '%s\n' "$cell" | grep -E '<[a-z][^<>]*>' >/dev/null \
+      && cf "(1) a gate row whose command is a shipped script is still a blank: $(printf '%s' "$row" | cut -c1-100)"
+  done < "$fixed"
+
+  printf '# my project\n' > "$SB_WORK/AGENTS.md"
+  printf '# my project\n' > "$SB_WORK/README.md"
+  printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
+
+  # (2) the sheet filled everywhere but the fixed rows
+  awk 'NR == FNR { fx[$0] = 1; next } fx[$0] { print; next } { gsub(/<[a-z][^<>]*>/, "filled"); print }' "$fixed" "$pm" > "$SB_WORK/PROJECT.md"
+  publish_sandbox
+  _cb_fill_out="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md holds 0 <angle-bracket> blanks' >/dev/null \
+    || cf "(2) the shipped sheet, filled outside its fixed gate rows, was not read as filled: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  # (3) CONTROL: one fixed row gets its blank back
+  first="$(sed -n '1p' "$fixed")"
+  L="$first" awk -F'|' -v OFS='|' '$0 == ENVIRON["L"] { $3 = " `<e.g. a command>` " } { print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.n" \
+    && mv "$SB_WORK/PROJECT.md.n" "$SB_WORK/PROJECT.md"
+  publish_sandbox
+  _cb_fill_out="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(3) a blank put back in a fixed gate row was not counted: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  finish "check (g2): a gate row whose command is a shipped script holds no blank, the shipped sheet filled outside those rows reads as filled, and a blank put back in one is counted"
+  teardown
+}
+
+# =============================================================================
 # CASE — the verdict wiring, as a standalone control
 #
 # Duplicates state (c) of the graduation case as a NAMED control, which survives a refactor of

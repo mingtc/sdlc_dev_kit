@@ -21,7 +21,6 @@ status: draft           # draft | approved | completed | superseded
                         #   delivered PRD reading `approved` for as long as nobody archives.
 owner: PM
 created_at: YYYY-MM-DD
-updated_at: YYYY-MM-DD
 supersedes: []          # PRD IDs this replaces, if any
 references: []          # other PRDs this depends on or relates to
 superseded_in_part: []  # parts of THIS PRD a later ruling overturned — entries read
