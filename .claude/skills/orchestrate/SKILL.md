@@ -11,7 +11,7 @@ The repeatable entry point for the Orchestrator role. Read
 [.claude/roles/orchestrator.md](../../roles/orchestrator.md) in full first — it is the
 policy/constitution; this skill is the procedure that runs it. Do not restate the policy
 here; defer to the role doc for the pause law, the conductor's belt, the gates, the QA
-fresh-eyes rule, the sub-issue rule, the confidence rubric, and what stays manual.
+fresh-eyes rule, the sub-issue rule, the confidence rubric, and what stays human (§ Discovered tech-debt and todos).
 
 Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX`
 in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.

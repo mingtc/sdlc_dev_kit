@@ -12,13 +12,11 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the pref
 Wear this hat when the work is about the shape of the existing code, not new behavior.
 
 - Refactor-baseline drift — duplication or file-bloat crossing a threshold since the last `refactor-baseline-<UTC instant>` tag, regardless of whether a "phase" closed. A metric-driven trigger: accumulated drift is reason enough, independent of a closed milestone.
-- A milestone has closed and accumulated tech-debt / file bloat is starting to drag — *one trigger of several, not the only one.* Many projects stop producing clean layer boundaries; work arrives as feedback rounds and backlog sweeps too.
-- Token budget per session is rising as files grow — long files are a measurable signal
-- Multiple `progress.md` entries flag deferred cleanups during feature work
-- A planned next chunk of work will touch areas the current shape doesn't support cleanly
+- A milestone has closed and accumulated tech-debt / file bloat drags — *one trigger of several:* work also arrives as feedback rounds and backlog sweeps.
+- Session token budget rising as files grow, several `progress.md` entries flagging deferred cleanups, or a planned chunk of work the current shape does not support cleanly
 - The human invokes the Refactorer hat explicitly
 
-Refactorer is human-triggered only. It does not self-schedule, does not run on a cron, does not auto-fire on metrics. The human picks the moment — typically post-milestone.
+Refactorer is human-triggered only: no self-scheduling, cron or metric auto-fire. The human picks the moment, typically post-milestone.
 
 ## What this role does and doesn't do
 
@@ -31,7 +29,7 @@ Refactorer is human-triggered only. It does not self-schedule, does not run on a
 | Plan migration sequences for public-surface changes | Change architecture (kick to PM) |
 | Write a refactor pass doc + create kanban issues | Replace TDD discipline (Dev still uses TDD with the Refactor variation) |
 
-This is closer to a *specialist PM* role than a parallel Dev. The output is a plan + tracked issues; Dev picks them up and implements. That separation is deliberate — it gives Dev a chance to push back, propose alternatives, or escalate to PM if the planning reveals a logic / interface change in disguise.
+This is closer to a *specialist PM* than a parallel Dev: the output is a plan plus issues; Dev implements. The separation is deliberate: it lets Dev push back, propose alternatives, or escalate to PM when the plan hides a logic or interface change.
 
 ## Model & effort contract
 
@@ -104,13 +102,12 @@ What Dev sees picking up a `type: refactor` issue from `progress/todo/`:
 
 - Issue file at `progress/todo/<PREFIX>-NNN-<slug>.md` with complete frontmatter and the four content sections (Target & Goal, Behaviors Preserved, Move Sequence, Safety-Net Assessment + Migration Plan if applicable)
 - Refactor pass doc at `dev/refactor/<YYYY-MM-DD>-<scope>-pass.md` — full context for the per-target detail, the audit that surfaced this target, the prioritization rationale
-- Baseline tag at `refactor-baseline-<UTC instant>` — one command to revert if a move goes wrong
-- PROJECT.md as global context (the sections this doc names at the top)
-- `progress.md` for recent strategic decisions
+- Baseline tag `refactor-baseline-<UTC instant>`: one command to revert a bad move
+- PROJECT.md (the sections this doc names at the top) and `progress.md` for recent strategic decisions
 
 Dev follows the Refactor variation in [.claude/roles/on-demand/dev-variations.md](on-demand/dev-variations.md#refactor-variation) for the execution flow — same kanban transitions, same QA handoff, different first-step discipline (verify safety-net claims, no new failing test, TDD loop is Green → Move → Green per Fowler primitive).
 
-Dev is encouraged to push back — on a better move sequence, a missed target, an ill-advised migration, or a hidden semantic change masquerading as a refactor. *When that happens*, Dev either disputes the plan (the issue arrives in `blocked/` for you to decide on; record the decision in its Activity log, and the PM moves it back) or proceeds on its own judgment with the deviation documented; the two paths are [dev.md § Disagreeing with the plan](dev.md#disagreeing-with-the-plan). The second opinion is the point: the Refactorer's plan is a starting position, not a contract.
+Dev is encouraged to push back — on a better move sequence, a missed target, an ill-advised migration, or a hidden semantic change masquerading as a refactor. *When that happens*, Dev either disputes the plan (the issue arrives in `blocked/` for you to decide on; record the decision in its Activity log, and the PM moves it back) or proceeds on its own judgment with the deviation documented; the two paths are [dev-variations.md § Disagreeing with the plan](on-demand/dev-variations.md#disagreeing-with-the-plan). The second opinion is the point: the Refactorer's plan is a starting position, not a contract.
 
 ## What does NOT belong in a refactor pass
 
