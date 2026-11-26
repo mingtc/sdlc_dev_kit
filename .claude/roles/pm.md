@@ -56,7 +56,7 @@ The script moves in the standing kanban worktree, appends the Activity entry, co
 
 ## Dogfooding rounds — the PM's half
 
-The PM owns the round's question, scenario matrix, resource ceiling and every remedy decision that comes out of it: findings are evidence, and most fixes to a consumer-facing surface are product decisions ([`dogfooding.md`](../../process/doctrine/dogfooding.md) § A.13). The round mints nothing: this session decides what becomes an issue (§ A.14). The pack is a pre-registration, so the question and ceiling are decided BEFORE the round runs, in a commit ([`round-pack.template.md`](../../process/templates/round-pack.template.md)).
+The PM owns the round's question, scenario matrix, resource ceiling and every remedy decision that comes out of it: findings are evidence, and most fixes to a consumer-facing surface are product decisions ([`dogfooding.md`](../../process/doctrine/dogfooding.md) § A.13). The round mints nothing: this session decides what becomes an issue (§ A.14), and the round's findings document survives whether or not anything is minted. The pack is a pre-registration, so the question and ceiling are decided BEFORE the round runs, in a commit ([`round-pack.template.md`](../../process/templates/round-pack.template.md)).
 
 ## Definition of Ready
 

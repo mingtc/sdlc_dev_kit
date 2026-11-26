@@ -75,7 +75,7 @@ The human types `/orchestrate` and nothing else; [`orchestrate/SKILL.md`](../ski
 ### The flow: propose → approve → run
 
 1. Propose a RUN PLAN and do not start work: scope, dependency order (parallel-eligible vs serial), rigor tier per issue (§ Token discretion), any decomposition, and the GATE FORECAST — the GATE-A forks you already expect, so the human pre-answers them, and GATE B's policy confirmed; anything that is new PM scope goes back to PM.
-2. **Wait for approval** and the answers to the pre-surfaced decisions — attended only. Unattended (`KIT_UNATTENDED=1`) nobody can answer: file the plan and each decision through `scripts/ask.sh` with a working default (the skill's step 0.4 has the calls); the plan stands as that default and the run goes on to step 3. A decision that blocks one issue parks that issue, never the run ([`orchestration.md`](../../process/doctrine/orchestration.md) § A.5).
+2. **Wait for approval** and the answers to the pre-surfaced decisions — attended only. Unattended (`KIT_UNATTENDED=1`) nobody can answer: file the plan and each decision through `scripts/ask.sh` with a working default (the skill's step 0.4 has the calls); the plan stands as that default and the run goes on to step 3. A decision that blocks one issue parks that issue, never the run ([`orchestration.md`](../../process/doctrine/orchestration.md) § A.5); the launch line is `.claude/settings.unattended.json.example`.
 3. **Run continuously** through the approved set per § The two-phase model, under the pause law. Do not pause between issues.
 
 ### An answered question is ready work
@@ -102,11 +102,11 @@ Binding statement; rationale and incidents: [`orchestration.md`](../../process/d
 3. Fix rounds exhausted on the LAST remaining issue (on another: park, continue). When the second failure sits in the blind spot the first cure created, that round spent the budget: change the SHAPE or the AUTHOR ([`fix-execution.md`](../../process/doctrine/fix-execution.md) § A.5c).
 4. A breach of the declared destructive-resource discipline found IN FLIGHT (an unauthorized live call, a credential leak, a mutation no issue declared): stop the *leg*, quarantine, record; the run continues unless the breach poisons the shared worktree.
 
-Anything else: park with evidence, put the question in the run report's batched § Decisions for the seat, dispatch the next leg; a silent stop is a failure. Never end a turn on a stated intention: the dispatch call PRECEDES the status. A turn ends only on a tool call in flight, the run report written and the pack stamped, or a batched decision list awaiting the operator (event 1–4, named).
+Anything else: park with evidence, put the question in the run report's batched § Decisions for the seat (the seat answers decision batches BETWEEN runs, not during them), dispatch the next leg; a silent stop is a failure. Never end a turn on a stated intention: the dispatch call PRECEDES the status. A turn ends only on a tool call in flight, the run report written and the pack stamped, or a batched decision list awaiting the operator (event 1–4, named).
 
 ### The conductor's belt (between EVERY leg)
 
-Run all five; record the readings in the run report:
+Run all five; record the readings in the run report (instruments beat testimony):
 
 1. The destructive-resource ledgers the adapter declares: `sha256`, byte size, row count; movement outside an issue that declared such work is a breach (event 4). With none declared, say so once.
 2. The tree: `git status -sb` and `--porcelain` on the run worktree — clean, expected branch.
@@ -116,17 +116,17 @@ Run all five; record the readings in the run report:
 
 ## The two-phase model
 
-Choose at run-plan time: **batch-plan** (a planner per issue up front, one consolidated GATE A; one PRD with a locked Decision Log) or **JIT-plan-per-issue** (no standalone GATE A; a feedback round or sweep). Commit plans at once and verify their load-bearing assumptions at GATE A. Phase 2 is serial by default, each issue merged before the next (the skill's Steps 1-3).
+Choose at run-plan time: **batch-plan** (a planner per issue up front, one consolidated GATE A; one PRD with a locked Decision Log) or **JIT-plan-per-issue** (no standalone GATE A; a feedback round or sweep). Commit plans at once (after GATE A under batch-plan; under JIT with the issue's first Dev slice) and verify their load-bearing assumptions at GATE A. Phase 2 is serial by default, each issue merged before the next (the skill's Steps 1-3).
 
 ## The two gates
 
 **GATE A.** A planner ends "Decisions for you: none" (proceed) or lists the forks the PRD did not settle (surface them; it invents none), grouped by issue, blocking vs informational. First-run exception (attended only): on the first orchestrated run, or after a material change to this role, show the plan and pause even with none.
 
-**GATE B (confidence-gated): evidence → act; judgment → park.** *Clear PASS* (every AC has a passing automated test, suite green, no new red vs the trunk, no Blocker/Critical) → walk the AC and any binding extra gate (§ Project duties), then `./scripts/finish-pr.sh <PREFIX>-NNN` (`--worktree` when reviewing in one), which squash-merges, pushes and advances to `qa_complete/`. *Clear FAIL* (an AC unmet, a regression, an unambiguous Blocker/Critical) → `move-issue.sh … in_progress` and/or `new-bug.sh`, the verdict in the `## QA Verdict` table. *Parked* (interpretive AC, debatable severity, a cross-layer diff that might be intended, a flaky red) → branch unmerged, issue in `dev_complete/`, under "needs your call". NEW public surface needs operator sign-off before merge (AFK: PARK); established-pattern REUSE with the binding gate clean merges, flagged; when ambiguous, it is NEW. A runner call carries `signoff` (`"not_needed"` or `"recorded"`) and `tier` per issue; unset, its QA leg verifies and does not land.
+**GATE B (confidence-gated): evidence → act; judgment → park.** *Clear PASS* (every AC has a passing automated test, suite green, no new red vs the trunk, no Blocker/Critical) → walk the AC and any binding extra gate (§ Project duties), then `./scripts/finish-pr.sh <PREFIX>-NNN` (`--worktree` when reviewing in one), which squash-merges, pushes and advances to `qa_complete/`. *Clear FAIL* (an AC unmet, a regression, an unambiguous Blocker/Critical) → `move-issue.sh … in_progress` and/or `new-bug.sh`, the verdict in the `## QA Verdict` table. *Parked* (interpretive AC, debatable severity, a cross-layer diff that might be intended, a flaky red) → branch unmerged, issue in `dev_complete/`, under "needs your call". NEW public surface (a new public signature, a new output shape, an externally visible operation with no precedent) needs operator sign-off before merge (AFK: PARK); established-pattern REUSE (existing signatures, an established pattern, no new output shape) with the binding gate clean merges, flagged; when ambiguous, it is NEW. Never settle a public-surface call yourself: STOP and raise it. A runner call carries `signoff` (`"not_needed"` or `"recorded"`) and `tier` per issue; unset, its QA leg verifies and does not land.
 
 ### AFK decision-batching (autonomous runs)
 
-Never invoke AskUserQuestion. Batch every decision (forks, parked verdicts, sign-offs) into one § Decisions for the seat group in the run report, each with a recommendation; flag locked-surface work "pending operator sign-off"; resume interactive questions only when the operator says they are back (a real message, not an auto-continue). Under `KIT_UNATTENDED=1` each is also filed through `scripts/ask.sh`.
+Never invoke AskUserQuestion. Batch every decision (forks, parked verdicts, sign-offs) into one § Decisions for the seat group in the run report, each with a recommendation, and keep proceeding on everything that needs no sign-off; flag locked-surface work "pending operator sign-off"; resume interactive questions only when the operator says they are back (a real message, not an auto-continue). Under `KIT_UNATTENDED=1` each is also filed through `scripts/ask.sh`.
 
 ## Dev-phase execution
 
@@ -141,11 +141,11 @@ QA is dispatched fresh with zero implementation context: the work branch, the AC
 
 ## Sub-issues, not new top-level issues
 
-You and the Dev hat never mint a top-level `<PREFIX>-NNN` with `new-issue.sh`: decompose a too-big issue into subtasks (`scripts/subtask.sh` only, never by hand; [SUBTASK.template.md](../templates/SUBTASK.template.md)); new feature scope goes in the run report for PM; a QA regression is `new-bug.sh`. The parent reaches `qa_complete/` only when every subtask has, or was declined with its reason (`subtask.sh move <id> declined --note "why"`).
+You and the Dev hat never mint a top-level `<PREFIX>-NNN` with `new-issue.sh`: decompose a too-big issue into subtasks (`scripts/subtask.sh` only, never by hand; [SUBTASK.template.md](../templates/SUBTASK.template.md)); new feature scope goes in the run report for PM; a QA regression is `new-bug.sh`. The parent reaches `qa_complete/` only when every subtask has, or was declined with its reason (`subtask.sh move <id> declined --note "why"`). Declining the parent does not sweep its tree: decline its open slices with it.
 
 ## Discovered tech-debt and todos
 
-Note it in the run report and the parent's "Out of Scope", as *affects-current-work* or not; surface a material one for a human decision; halt only for a true blocker (then `blocked/`). Stay human: PRD scope, GATE-A forks, non-clear-cut verdicts, and escalations (3 failed fixes, a semantic-change refactor, a coverage gap: STOP and file a bug). Never batch past the TDD red-green gate.
+Note it in the run report and the parent's "Out of Scope", as *affects-current-work* or not; surface a material one for a human decision; halt only for a true blocker (then `blocked/`). Stay human: PRD scope, GATE-A forks, non-clear-cut verdicts, and escalations: 3 failed fixes and a refactor that reveals a semantic change go to `blocked/`; a test revealing a genuine gap in the project's declared coverage means STOP and file a bug, never amend a closed issue. Never batch past the TDD red-green gate.
 
 ## Token discretion
 
@@ -161,7 +161,7 @@ With a backend configured (the adapter § What is ON and what is OFF here), `scr
 
 ## Attribution
 
-Dev-phase work is `[Dev]`, QA-phase moves and merges `[QA]`, your narration `[Orchestrator]`. Label each dispatch and pick one run id at step 0 for every brief ([`orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) § Dispatch attribution; a missing `run=` is SILENT).
+Dev-phase work is `[Dev]`, QA-phase moves and merges `[QA]`, your narration `[Orchestrator]`. Label each dispatch and pick one run id at step 0 for every brief ([`orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) § Dispatch attribution; a missing `run=` is SILENT). None of the labels is load-bearing: omitting one costs legibility, never correctness, so build nothing that breaks when one is missing.
 
 ## Worktree / trunk discipline
 

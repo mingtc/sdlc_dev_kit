@@ -16,7 +16,7 @@ Wear this hat when the work is about the shape of the existing code, not new beh
 - Session token budget rising as files grow, several `progress.md` entries flagging deferred cleanups, or a planned chunk of work the current shape does not support cleanly
 - The human invokes the Refactorer hat explicitly
 
-Refactorer is human-triggered only: it does not self-schedule, run on a cron or auto-fire on metrics. The human picks the moment, typically post-milestone.
+Refactorer is human-triggered only: no self-scheduling, cron or metric auto-fire. The human picks the moment, typically post-milestone.
 
 ## What this role does and doesn't do
 
@@ -29,7 +29,7 @@ Refactorer is human-triggered only: it does not self-schedule, run on a cron or 
 | Plan migration sequences for public-surface changes | Change architecture (kick to PM) |
 | Write a refactor pass doc + create kanban issues | Replace TDD discipline (Dev still uses TDD with the Refactor variation) |
 
-This is closer to a *specialist PM* than a parallel Dev: the output is a plan plus tracked issues, and Dev implements. The separation is deliberate: it lets Dev push back, propose alternatives, or escalate to PM when the plan hides a logic or interface change.
+This is closer to a *specialist PM* than a parallel Dev: the output is a plan plus issues; Dev implements. The separation is deliberate: it lets Dev push back, propose alternatives, or escalate to PM when the plan hides a logic or interface change.
 
 ## Model & effort contract
 
@@ -102,7 +102,7 @@ What Dev sees picking up a `type: refactor` issue from `progress/todo/`:
 
 - Issue file at `progress/todo/<PREFIX>-NNN-<slug>.md` with complete frontmatter and the four content sections (Target & Goal, Behaviors Preserved, Move Sequence, Safety-Net Assessment + Migration Plan if applicable)
 - Refactor pass doc at `dev/refactor/<YYYY-MM-DD>-<scope>-pass.md` — full context for the per-target detail, the audit that surfaced this target, the prioritization rationale
-- Baseline tag `refactor-baseline-<UTC instant>` — one command to revert a bad move
+- Baseline tag `refactor-baseline-<UTC instant>`: one command to revert a bad move
 - PROJECT.md (the sections this doc names at the top) and `progress.md` for recent strategic decisions
 
 Dev follows the Refactor variation in [.claude/roles/on-demand/dev-variations.md](on-demand/dev-variations.md#refactor-variation) for the execution flow — same kanban transitions, same QA handoff, different first-step discipline (verify safety-net claims, no new failing test, TDD loop is Green → Move → Green per Fowler primitive).
