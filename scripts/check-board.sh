@@ -2068,7 +2068,7 @@ elif [ ! -f "$CB_TREE/$o_cl" ]; then
 else
   o_t="$(sed -n '/^target:/{s/^target:[[:space:]]*//;p;q;}' "$CB_TREE/$o_cl" 2>/dev/null || true)"
   o_open="$(grep -c '^- \[ \]' "$CB_TREE/$o_cl" 2>/dev/null || true)"
-  o_done="$(grep -c '^- \[[xX]\]' "$CB_TREE/$o_cl" 2>/dev/null || true)"
+  o_done="$(grep -c '^- \[[xXk]\]' "$CB_TREE/$o_cl" 2>/dev/null || true)"   # [k] is an item kept as it is, on purpose (kit-upgrade.sh --finish)
   o_all=$(( ${o_open:-0} + ${o_done:-0} ))
   if [ "${o_open:-0}" -gt 0 ]; then
     echo "      ⚠ $o_cl: the upgrade to ${o_t:-<no target line>} is open — ${o_open} of $o_all item(s) unmarked; do each and mark it \`- [x]\`, then ./scripts/kit-upgrade.sh --finish --into ."

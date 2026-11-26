@@ -327,6 +327,13 @@ case_check_board_reports_an_open_upgrade() {
   printf '%s\n' "$sec" | grep '⚠' >/dev/null && cf "a checklist with every item marked still carries ⚠: $(printf '%s' "$sec" | tr '\n' '|')"
   printf '%s\n' "$sec" | grep -F -- '--finish' >/dev/null || cf "a done checklist does not say to run --finish: $(printf '%s' "$sec" | tr '\n' '|')"
 
+  # an item kept on purpose ([k]) is marked: counted, no ⚠
+  printf 'target: 0.2.0\n\n- [k] one\n- [x] two\n' > "$SB_WORK/$KU_CHECKLIST_REL"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -qm "[PM] keep" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  sec="$(cb_run | awk '/^\[[a-z]\] kit upgrade/{f=1; print; next} f && /^(\[[a-z]\]|──)/{exit} f')"
+  printf '%s\n' "$sec" | grep '⚠' >/dev/null && cf "a checklist whose items are marked [x] and [k] still carries ⚠: $(printf '%s' "$sec" | tr '\n' '|')"
+  printf '%s\n' "$sec" | grep -F 'every item marked (2)' >/dev/null || cf "a kept [k] item is not counted as marked (want 'every item marked (2)'): $(printf '%s' "$sec" | tr '\n' '|')"
+
   # no checklist, a release: says so
   git -C "$SB_WORK" rm -q "$KU_CHECKLIST_REL" >/dev/null 2>&1; printf '0.2.0\n' > "$SB_WORK/process/KIT-VERSION"
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -qm "[PM] finish" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
