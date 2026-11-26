@@ -85,9 +85,10 @@ case_kit_init_names_no_branch_outside_a_repository_and_no_empty_trunk_before_the
   [ "$rc" -ne 0 ] || cf "(a) kit-init completed outside a repository"
   printf '%s\n' "$out" | grep -F 'not a git repository' >/dev/null || cf "(a) no 'not a git repository' bullet: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   printf '%s\n' "$out" | grep -F 'detached HEAD' >/dev/null && cf "(a) the refusal still lists a detached HEAD outside a repository"
-  if [ -d "$d/.progress-records" ]; then
-    printf '%s\n' "$out" | grep -F '.progress-records' >/dev/null || cf "(a) the refusal made .progress-records/ and says NOTHING WAS WRITTEN without naming it"
-  fi
+  # the head line is a constant, so it is asserted whether or not this run made the directory: a check made only when the directory
+  # exists passes with the sentence gone
+  printf '%s\n' "$out" | grep -F 'NOTHING WAS WRITTEN' | grep -F '.progress-records' >/dev/null \
+    || cf "(a) the head line says NOTHING WAS WRITTEN without naming the refusal's own record, .progress-records/: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   teardown
   kit_init_sandbox
   d="$SB_TMP/nocommit"; cp -R "$SB_WORK" "$d" && rm -rf "$d/.git" && git -C "$d" init -q -b "$SB_TRUNK" >/dev/null 2>&1
