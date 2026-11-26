@@ -16,7 +16,7 @@
 
 **How this project is developed.** <project name> runs a **filesystem-as-kanban** process with **roles as hats**. The
 process is [`process/MANUAL.md`](process/MANUAL.md): **a reference: read the section a step cites; this file does not
-repeat it.** The project's facts (stack, commands, quality bar, gates, credentials) are in [`PROJECT.md`](PROJECT.md),
+repeat it.** The project's facts (stack, commands, quality bar, gates, credentials, the active-roles table) are in [`PROJECT.md`](PROJECT.md),
 which your role doc cites by section. **This file** is the adapter: which parts of the manual are on here, and this
 project's own law.
 
@@ -35,15 +35,15 @@ it needs, and offer to enable it; enable one only on their yes.
    and a dispatched leg wears its seat's hat. The role doc in `.claude/roles/` is your workflow. *(Form and the operator
    waiver: [`process/MANUAL.md`](process/MANUAL.md) § Session start. Rule: [`process/contracts/role-gate.md`](process/contracts/role-gate.md).)*
 5. Read `process/LOCAL-PROCEDURES.md`: **this project's resolved kit contradictions, as law**; when you resolve a new one,
-   **append to it in the same session**. **Kit feedback**, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: such an
-   append, and a kit refusal, `⚠` or hook denial you did not clear by doing what it printed (M5), is a finding. Write its entry
-   before your next action (`process/MANUAL.md` § Kit feedback); a dispatched leg puts a `kit-finding:` line in its
-   `progress.md` entry instead, and the orchestrator writes the entry.
+   **append to it in the same session**. **Kit feedback**, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: an append that
+   resolves a kit contradiction or silence (not a recorded departure from a setting's default), and a kit refusal, `⚠` or hook denial you
+   did not clear by doing what it printed (M5), are findings. Write the entry in the same commit as the append, or before your next action
+   for a refusal (`process/MANUAL.md` § Kit feedback); a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead, and the orchestrator writes the entry.
 6. **`KIT_UNATTENDED=1`:** a step that waits on a reply has no one to answer it: ask `./scripts/ask.sh`, take the working default, record it in `progress.md`, carry on.
 
 ## Roles
 
-**This table is this project's cast.** It must match `.claude/roles/` and the role set the hooks enforce; adding a role is the
+**This table is this project's cast**, the source of truth for which hats exist here. It must match `.claude/roles/` and the role set the hooks enforce; adding a role is the
 ordered list in [`process/EXTRACTION.md`](process/EXTRACTION.md) § 2.4, and a role registered in only some of its places
 **cannot move a card**. The pattern: [`process/MANUAL.md`](process/MANUAL.md) § Roles as hats.
 
@@ -97,7 +97,7 @@ Examples: `[<Role>] <PREFIX>-001: <what changed>` · `[<Role>] <PREFIX>-001 → 
 
 ## The binding gates here
 
-Never optional ([`process/MANUAL.md`](process/MANUAL.md) § The default path is lite). The gate **definitions** are
+<!-- The two rules below are the kit's, not yours: keep them. --> Never optional ([`process/MANUAL.md`](process/MANUAL.md) § The default path is lite). The gate **definitions** are
 **[`PROJECT.md`](PROJECT.md) § Quality gates**, one row per sheet in [`process/contracts/`](process/contracts/README.md).
 
 - **`<your gate command — e.g. ./scripts/verify.sh>` green** on every change.
