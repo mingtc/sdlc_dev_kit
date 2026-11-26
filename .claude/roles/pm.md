@@ -212,7 +212,7 @@ What Dev sees picking up from `progress/todo/`:
 
 - Issue file at `progress/todo/<PREFIX>-NNN-<slug>.md` with complete frontmatter and AC
 - Linked PRD at `requirements/PRD-NNN-<slug>.md` — full context for the stories
-- PROJECT.md as global context (read once per session)
+- PROJECT.md as global context (the sections § Build order and § Quality bar)
 - progress.md for recent strategic decisions
 - Branch convention baked into the issue's frontmatter
 
