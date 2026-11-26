@@ -103,6 +103,39 @@ HARNESS_MANIFEST_EOF
 }
 
 # =============================================================================
+# CASE — THE HARNESS LIBRARY MAKES ITS TEMP PATHS UNDER TMPDIR, AND NO BARE `mktemp` IS LEFT IN IT.
+# macOS's `mktemp` given no template ignores TMPDIR (measured on macOS 15: even under `env -i`), so every sandbox landed in /var/folders whatever the caller exported.
+# THE RULE: scripts/test/lib/ makes temp paths through `_tmp_make` (a template under ${TMPDIR:-/tmp}); a `mktemp` with no template is refused there.
+#   (a) with TMPDIR exported to a scratch directory, make_sandbox's SB_TMP is under it;
+#   (b) the scan names the planted bare forms and none of the controls;
+#   (c) today's library names none.
+# =============================================================================
+case_the_harness_library_makes_its_temp_paths_under_tmpdir() {
+  cf_reset
+  local L="make_sandbox honours an exported TMPDIR, and no file under scripts/test/lib/ calls mktemp without a template"
+  local d t got want f hits n
+  d="$(mktemp -d "${TMPDIR:-/tmp}/kit-tmpdir-case.XXXXXX")" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  want="$(cd "$d" && pwd -P)"
+  got="$( export TMPDIR="$d"; make_sandbox; t="$(cd "$SB_TMP" && pwd -P)"; teardown; printf '%s' "$t" )"
+  case "$got" in "$want"/*) ;; *) cf "(a) with TMPDIR=$want the sandbox was made at ${got:-nowhere}" ;; esac
+  _bare_mktemp_uses() {  # <file…> — `file:line:text` for each mktemp with no template, comment lines skipped
+    for f in "$@"; do
+      [ -f "$f" ] || continue
+      awk -v F="$f" '/^[[:space:]]*#/ { next } /mktemp( +-[a-zA-Z]+)*[[:space:]]*($|[);`|&]|2>)/ { print F ":" FNR ":" $0 }' "$f"
+    done
+  }
+  printf '%s\n' 'x="$(mktemp -d)"' 'y="$(mktemp)"' 'z=`mktemp -d`' 'w="$(mktemp -d 2>/dev/null)"' \
+    'a="$(mktemp -d "${TMPDIR:-/tmp}/n.XXXXXX")"' 'b="$(mktemp -d /var/tmp/k.XXXXXX 2>/dev/null)"' 'for c in cp mktemp chmod; do' '# x="$(mktemp -d)"   (a comment)' > "$d/planted.sh"
+  hits="$(_bare_mktemp_uses "$d/planted.sh")"
+  n="$(printf '%s\n' "$hits" | grep -c 'planted.sh' || true)"
+  [ "$n" -eq 4 ] || cf "(b) the four bare forms were not all named, or a control was: $n line(s): $(printf '%s' "$hits" | tr '\n' '|' | cut -c1-300)"
+  rm -rf "$d"
+  hits="$(_bare_mktemp_uses "$HARNESS_DIR"/lib/*.sh)"
+  [ -z "$hits" ] || cf "(c) a library file calls mktemp with no template: $(printf '%s' "$hits" | cut -c1-200 | tr '\n' '|')"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — case_isolation DOES NOT PASS WHERE THE TREE IT GUARDS IS NOT A GIT WORK TREE.
 # In a plain unpacked directory `git rev-parse HEAD` and `git status` print nothing both before and after the run, so the case compared two empty
 # answers, passed, and said the real tree's HEAD and working tree were unchanged: it had measured nothing. It SKIPs there and says so.

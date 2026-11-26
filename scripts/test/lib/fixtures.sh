@@ -155,7 +155,7 @@ teardown() {
 
 # sandbox_outside_tmp — sets SB_OUT to a directory whose physical path is not under /tmp, for a case whose
 # subject treats /tmp specially (brainstorming's stop-server.sh deletes a session directory under /tmp whole).
-# The sandbox when it is already outside (macOS puts it under /var/folders); else a directory made under
+# The sandbox when it is already outside (a TMPDIR that is not under /tmp); else a directory made under
 # /var/tmp, because Linux and WSL put every `mktemp -d` under /tmp. teardown removes it with the sandbox.
 # Status 1 when there is none to be had (no writable /var/tmp, or one that leads back into /tmp): the
 # case SKIPs and says so.
@@ -235,12 +235,18 @@ machine_git_config_off() {
   export HOME="$1" XDG_CONFIG_HOME="$1" GIT_CONFIG_NOSYSTEM=1
 }
 
+# _tmp_make <d|f> <name> — a temp directory (d) or file (f) under ${TMPDIR:-/tmp}, printed. The one place the harness library
+# makes one: macOS `mktemp` given no template ignores TMPDIR (GNU honours it), and a template works on both.
+_tmp_make() {
+  if [ "$1" = d ]; then mktemp -d "${TMPDIR:-/tmp}/$2.XXXXXX"; else mktemp "${TMPDIR:-/tmp}/$2.XXXXXX"; fi
+}
+
 # no_machine_git_config <command> [args…] — run a command (a shell function too) with
 # machine_git_config_off applied in a subshell, for a row that must hold whatever the run's own
 # environment carries (a case that plants a key in HOME or GIT_CONFIG_GLOBAL and asserts it is shut out).
 no_machine_git_config() {
   local h rc=0
-  h="$(mktemp -d)" || return 1
+  h="$(_tmp_make d kit-nogitcfg)" || return 1
   ( machine_git_config_off "$h"; "$@" ) || rc=$?
   rm -rf "$h"
   return "$rc"
@@ -257,7 +263,7 @@ ps_stat() { ps -o stat= -p "$1" 2>/dev/null | tr -d ' \t'; }
 zombie_start() {
   local f i=0
   ZOMBIE_PID=""; ZOMBIE_PARENT=""
-  f="$(mktemp)" || return 1
+  f="$(_tmp_make f kit-zombie)" || return 1
   bash -c 'sleep 1 & echo "$!" > "$1"; exec sleep 300' _ "$f" &
   ZOMBIE_PARENT=$!
   while [ "$i" -lt 50 ]; do
@@ -282,7 +288,7 @@ zombie_stop() {
 # real defect class this harness carries a dedicated case for.
 make_sandbox() {
   local d   # the loop below names it; a caller's own `d` must survive the call
-  SB_TMP="$(mktemp -d)"
+  SB_TMP="$(_tmp_make d kit-sandbox)"
   SB_ORIGIN="$SB_TMP/origin.git"
   SB_WORK="$SB_TMP/${1:-work}"
 
