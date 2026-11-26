@@ -149,6 +149,7 @@ Before moving the issue file to `progress/dev_complete/` (via `move-issue.sh`), 
 - [ ] Work branch pushed (forge-agnostic — a pushed branch, not a forge PR).
 - [ ] Issue file Activity log appended, including the "Handoff to QA" notes below (the Activity log carries the handoff; QA's verdict goes in the `## QA Verdict` table — there is no forge review object).
 - [ ] Issue file moved to `progress/dev_complete/` (via `move-issue.sh`).
+- [ ] Consumer-doc truth is part of shipping: a change that touches a surface a consumer reads (package metadata, the README, the rendered `--help`, release notes) corrects that door in the same change.
 - [ ] Every duty in § Project duties below is discharged for the surfaces this change touched.
 
 ### Output-length calibration
