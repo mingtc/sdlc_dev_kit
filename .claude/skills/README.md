@@ -54,15 +54,10 @@ capability sentence first and the condition becomes optional; an instruction to 
 *always* defeats the mechanism outright, because the body then arrives in every session whether the
 work needs it or not.
 
-**The exception, and it is ONE skill: [`using-skills`](using-skills/).** Its description opens
-*"Use when starting any conversation"*, which names no condition — and that is correct here, because
-**this skill's subject is skill use itself.** A session cannot test which skills apply before it
-knows how to find and invoke them, so the bootstrap skill's honest trigger is every session; the
-description is accurate, not lazy. **The carve-out is scoped to that argument and travels no
-further:** it is for a skill whose *subject is the skill mechanism*, never for a skill whose
-condition is merely awkward to state. If a second skill ever claims it, the question to answer is
-whether a session could apply it *without* having read it first — and for everything but the
-bootstrap the answer is yes.
+**There is no exception.** Every description names a condition, including one for a skill about skill use itself: the
+harness lists every description to a session already, so a bootstrap skill adds nothing a session could not read without
+it, and what to do with a skill step that waits on a reply when nobody is watching is in the adapter's § Session start.
+A skill that claims a carve-out has to show that a session could not apply it *without* having read it first.
 
 **Two further reasons this one is not fixed locally.** It is **vendored** — a local rewrite of a
 vendored description is a divergence from upstream paid again at every re-fetch, and § Provenance &
@@ -106,7 +101,6 @@ count of conforming descriptions is written here, because the set moves whenever
 | [receiving-code-review](receiving-code-review/) | Process review feedback rigorously, not performatively |
 | [finishing-a-development-branch](finishing-a-development-branch/) | End completed work: push and hand off for review, preserve, or discard — it never lands the work itself |
 | [using-git-worktrees](using-git-worktrees/) | Isolated workspaces for feature work and plan execution |
-| [using-skills](using-skills/) | Bootstrap: how to find and use skills; cross-harness tool mapping; in no role's chain, its description is all a session reads |
 
 ### PM — Product Management
 
@@ -232,7 +226,6 @@ which of them carry one rather than trusting this paragraph: `grep -rl 'KIT-CLAS
 | `finishing-a-development-branch` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries THIS kit's landing law (the landing script, the Dev role doc); a blind re-copy erases it |
 | `requesting-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its mandatory-review trigger and the reviewer's verdict field say "hand off", not "merge", because the Dev does not land (`process/MANUAL.md` § The Dev → QA handoff); and a leaf worker self-reviews and reports an independent review owed; a blind re-copy erases it |
 | `subagent-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its worked example says "ready to hand off", not "ready to merge", for the same reason, and its Advantages line says implementers are isolated, not parallel-safe, because they run one at a time; a blind re-copy erases both |
-| `using-skills` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries repaired citations, names this kit's implementation skills and ends with a kit note for a seat with nobody watching (decide through `scripts/ask.sh`, record, continue); a blind re-copy erases it |
 | `using-git-worktrees` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — setup commands demoted to named examples, an external-directory note, the branch taken from the card's `branch:` and the Dev role's worktree table as the declared preference, and its steps numbered consecutively (setup is Step 2); a blind re-copy erases it |
 | `brainstorming` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves the approved design under `dev/specs/`, and its description is the kit's "how to build it is not yet settled" wording; its visual companion keeps sessions under `.brainstorm/` and its `stop-server.sh` takes a defined `$SESSION_DIR`, removes `server-info`, writes `server-stopped` and deletes a session directory only when its path starts `/tmp/` and holds no `..`, and reads a zombie server (state `Z` in `ps -o stat=`) as gone in `stop-server.sh`'s `alive` and a zombie owner as exited in `server.cjs`'s `ownerAlive`, and `start-server.sh --foreground` runs the server by `exec` so the pid it records is the server's; a blind re-copy erases it |
 | `executing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its description draws the INLINE-versus-delegated line against `subagent-driven-development`; a blind re-copy erases it |
@@ -258,8 +251,7 @@ blind overwrite silently discards it.
 an instruction in one tool's or one forge's command, this kit keeps the instruction and demotes the
 command to a named example — the setup commands in `using-git-worktrees`, the review-thread reply
 in `receiving-code-review`. **Other local hardening is not of that class and the diff will show
-it too:** `finishing-a-development-branch` carries this kit's landing law, `using-skills`
-has repaired citations, names its implementation skills and ends with a kit note on the gates that wait for a person (the 1% rule block is unedited), `requesting-code-review` and
+it too:** `finishing-a-development-branch` carries this kit's landing law, `requesting-code-review` and
 `subagent-driven-development` show the kit's plan filename in their worked examples, `requesting-code-review` also tells a leaf worker to self-review and report an independent review owed, `using-git-worktrees` gained an external-directory note, the card's `branch:` as its branch name and the Dev role's worktree table as its declared preference,
 `brainstorming` saves its design under `dev/specs/` and `executing-plans` carries the kit's INLINE description, `writing-plans` saves plans under the kit's id-keyed name, and `systematic-debugging`'s `find-polluter.sh`
 takes its runner from `TEST_CMD`, refuses a clean result over zero matched files, a pre-existing path or a

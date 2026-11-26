@@ -483,3 +483,25 @@ RD_FIXTURES_EOF
   rm -rf "$base" "$fx"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — THE BOOTSTRAP SKILL IS GONE, AND ITS ONE KIT RULE IS WHERE EVERY SESSION READS IT.
+# `using-skills` was in no role's chain and every session paid its description; its only kit rule, what to do with a skill
+# step that waits on a person's reply when nobody is watching, sat behind its own <SUBAGENT-STOP>, so the sessions that needed
+# it (a dispatched leg) were told to skip the file. The rule is now a step of the adapter's § Session start.
+#   (a) the skill directory is not shipped, and the skills README lists no row for it;
+#   (b) the adapter template's Session start names KIT_UNATTENDED=1, ./scripts/ask.sh and the working default.
+# =============================================================================
+case_the_unattended_reply_wait_rule_is_in_the_adapter_and_the_bootstrap_skill_is_gone() {
+  cf_reset
+  local L="the using-skills skill directory and its README row are gone, and the adapter template's Session start holds the KIT_UNATTENDED reply-wait rule (ask.sh, the working default)"
+  local sk="$REAL_REPO_ROOT/.claude/skills" ad="$REAL_REPO_ROOT/$_RD_ADAPTER" ss
+  if [ ! -d "$sk" ] || [ ! -f "$ad" ]; then skp_lived "$L" ".claude/skills or the adapter template is absent from this tree"; return; fi
+  [ ! -e "$sk/using-skills" ] || cf "(a) .claude/skills/using-skills is still shipped"
+  grep -F 'using-skills' "$sk/README.md" >/dev/null && cf "(a) the skills README still names using-skills"
+  ss="$(awk '/^## Session start/ { f = 1; next } f && /^## / { exit } f' "$ad")"
+  case "$ss" in *'KIT_UNATTENDED=1'*) ;; *) cf "(b) the adapter's Session start does not name KIT_UNATTENDED=1" ;; esac
+  case "$ss" in *'./scripts/ask.sh'*) ;; *) cf "(b) the adapter's Session start does not name ./scripts/ask.sh" ;; esac
+  case "$ss" in *'working default'*) ;; *) cf "(b) the adapter's Session start does not say to take the working default" ;; esac
+  finish "$L"
+}
