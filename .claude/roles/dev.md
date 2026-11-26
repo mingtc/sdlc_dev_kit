@@ -67,7 +67,7 @@ A `type: bug` or `type: refactor` card, and a seated session choosing how to fan
 
 Before moving the issue to `progress/dev_complete/`, every item is true ([verification-before-completion](../skills/verification-before-completion/) is the bar):
 
-- [ ] Every AC has a passing test, or a `progress.md` justification for why it cannot be automated. An AC that describes code behaviour is not excused by being a description: each behavioural claim has a test or a `file:line` QA can check it against ([qa.md](qa.md#workflow-review-pass--fail) step 4).
+- [ ] Every AC has a passing test, or a documented justification in `progress.md` for why it cannot be automated. An AC that describes code behaviour is not excused by being a description: each behavioural claim has a test or a `file:line` QA can check it against ([qa.md](qa.md#workflow-review-pass--fail) step 4).
 - [ ] You ran `./scripts/verify.sh` with no arguments in this session (0 failures; no test skipped without a `progress.md` entry) and quote its result line in the handoff, not the run. A scoped run skips gates, so QA would be reviewing a tree the full gate never saw.
 - [ ] If the project declares `MUTANT_CMD`, QA's mutants for this card (`dev/evidence/<card>/mutants/`) all fail your tests: a surviving mutant refuses the landing, and its patch names the behaviour no test of yours notices; add that test.
 - [ ] If the diff touches a `TEST_GLOBS` path, the issue's `## Ablation` names what was broken, the red line it produced and any build step between the two ([`instruments.md`](../../process/doctrine/instruments.md) § A.2); `finish-pr.sh` refuses the landing otherwise.

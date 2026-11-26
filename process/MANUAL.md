@@ -340,7 +340,7 @@ is the Dev's act.
    behaviour is outside this rule.
    <!-- RULE-COPIES:BEGIN — deliberate copies of the behaviour-describing AC rule; the self-test holds them.
    key: prose describing code behaviour
-   copies: .claude/roles/qa.md .claude/roles/dev.md .claude/templates/ISSUE.template.md .claude/workflows/wave-runner.js .claude/workflows/tranche-runner.js
+   copies: .claude/roles/qa.md .claude/templates/ISSUE.template.md .claude/workflows/wave-runner.js .claude/workflows/tranche-runner.js
    RULE-COPIES:END -->
    - **HUMAN_NEEDED — a question to a human, never a PASS.** QA could not decide whether an AC is
      met: the behaviour needs an environment the tree cannot exercise (a device, production data, an
