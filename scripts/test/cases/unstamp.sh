@@ -316,9 +316,9 @@ case_upgrade_names_an_unprovable_file_and_why() {
 }
 
 # _us_verify_line — the Verify: line of the Action required item that tells a project to commit what the upgrade did to its stamped files, read
-# from the notes the kit ships. Empty when the notes have no such item.
+# from the notes or, once a cut has rolled its release there, the history. Empty when neither has such an item.
 _us_verify_line() {
-  awk '/^- \*\*Commit what the upgrade did to your stamped files/ { f = 1; next } f && /^  Verify: / { sub(/^  Verify: /, ""); print; exit } f && /^- / { exit }' "$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" 2>/dev/null
+  notes_verify_line '- **Commit what the upgrade did to your stamped files'
 }
 
 # _us_verify_tree <dir> <prefix> <docs: stamped|shipped> <config: old|stub|stub-nolib> — a project as that Verify: line reads it: the twelve
