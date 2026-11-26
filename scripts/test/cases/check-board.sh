@@ -3122,6 +3122,21 @@ case_check_board_model_pins_arm() {
   printf '%s\n' "$sec" | grep -F 'rider forbids' >/dev/null \
     && cf "(control) restoring the efforts left a forbidden-effort finding: $sec"
 
+  # 2c. NO EFFORT RIDER — the arm says the effort is not checked, and the verdict does not move.
+  sed -i.bak 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch"; rm -f "$orch.bak"
+  /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "route 2c: the fixture could not reword the rider line"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F 'no effort rider in .claude/roles/orchestrator.md; effort not checked' >/dev/null \
+    || cf "route 2c: a ladder with no effort rider did not say its effort is not checked: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] \
+    || cf "route 2c: [s] moved the verdict: '$v_clean' before, '$(_verdict "$out")' with no rider"
+  sed -i.bak 's/^- Max effort is never used\./- Never `max` effort, anywhere./' "$orch"; rm -f "$orch.bak"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F 'no effort rider' >/dev/null \
+    && cf "(control) restoring the rider left the not-checked note: $sec"
+
   # 3. ROUTE 2 — the ladder is unfilled (its rows blanked), then a hand edit.
   for label in "Orchestrator" "Refactorer" "PM-hat mint" "Spike / probe" "Dev" "QA" "XS / mechanical" "Cleanup / classifier"; do
     _blank_ladder_row "$orch" "$label"

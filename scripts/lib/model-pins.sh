@@ -126,7 +126,9 @@ kit_model_drift() {
   # An effort the ladder's rider forbids, written by hand into a pin or a ladder cell: reported, never a refusal.
   local bad eff
   bad="$(kit_model_effort_rider "$orch")"
-  if [ -n "$bad" ]; then
+  if [ -z "$bad" ]; then
+    echo "      – no effort rider in ${orch#"$1"/}; effort not checked (reports only)"
+  else
     for class in $KIT_MODEL_CLASSES; do
       label="$(kit_model_class_label "$class")"; pin="$(kit_model_class_pin "$class")"
       eff="$(kit_model_ladder_cell "$orch" "$label" effort)"

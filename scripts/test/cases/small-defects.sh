@@ -47,6 +47,14 @@ SM_ROWS
     [ "$rc" -eq 0 ] || cf "(rider) --effort $eff was refused ($rc), though the rider forbids only max: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
     grep -qxF "effort: $eff" "$ad/dev-worker.md" || cf "(rider) --effort $eff was not written to the pin: $(grep -E '^effort:' "$ad/dev-worker.md" | tr '\n' '|')"
   done
+  # (norider) a ladder whose effort rider is gone is not checked, and the script says so on stderr, then writes
+  sed 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch" > "$orch.new" && mv "$orch.new" "$orch"
+  /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "(norider) the fixture could not reword the rider line"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model claude-x --effort max 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(norider) with no rider the effort was refused ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -E 'no effort rider in .*orchestrator\.md; effort not checked' >/dev/null \
+    || cf "(norider) no 'no effort rider in <path>; effort not checked' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  cp "$snap/roles/orchestrator.md" "$orch"
   # (control) an ordinary id is written exactly, and a body line starting `model:` is left alone
   printf 'model: example of a config value in prose\n' >> "$ad/dev-worker.md"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model 'claude-x.1[1m]' --effort high 2>&1 )"; rc=$?

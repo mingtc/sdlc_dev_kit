@@ -39,7 +39,8 @@
 # by hand shows up as a disagreement.
 #
 # --effort is refused (exit 2) when it is the effort the ladder's rider forbids (`max`): the rider line of
-# orchestrator.md § Model & effort contract is the one home, read, never a name typed here.
+# orchestrator.md § Model & effort contract is the one home, read, never a name typed here. No such line: a
+# stderr note, and the effort is not checked.
 #
 # Model ids are written EXACTLY as given — this script never hard-codes one (EXTRACTION.md, "THE
 # MODEL PINS ARE PRODUCT NAMES"). It writes only what you pass, and refuses (exit 2) an id it could not
@@ -134,10 +135,12 @@ RUNNERS=("$CLAUDE_DIR/workflows/wave-runner.js" "$CLAUDE_DIR/workflows/tranche-r
 
 # ── THE EFFORT: the ladder's effort rider (the `- Never `<effort>` effort` line of orchestrator.md § Model &
 #    effort contract) names the one effort the ladder forbids (kit_model_effort_rider); --effort is refused when it is
-#    that one, before any file is written. A ladder with no such line is not checked.
+#    that one, before any file is written. A ladder with no such line is not checked, and this says so.
 if [ "$LIST" = false ]; then
   FORBIDDEN_EFFORT="$(kit_model_effort_rider "$ORCH_DOC")"
-  if [ -n "$FORBIDDEN_EFFORT" ] && [ "$EFFORT" = "$FORBIDDEN_EFFORT" ]; then
+  if [ -z "$FORBIDDEN_EFFORT" ]; then
+    echo "set-models: no effort rider in $ORCH_DOC; effort not checked" >&2
+  elif [ "$EFFORT" = "$FORBIDDEN_EFFORT" ]; then
     kit_refuse 2 effort-forbidden \
       "Error: --effort $EFFORT is forbidden: the standing rider in $ORCH_DOC § Model & effort contract says never $EFFORT effort, anywhere." \
       "Next: re-run with a lower --effort. Lifting the rider is the owner's decision: stop and hand off."
