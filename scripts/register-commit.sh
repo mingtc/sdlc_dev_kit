@@ -222,6 +222,9 @@ git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
 
 # Acquire the lock BEFORE touching the worktree (never a half-applied write).
 kwt_lock
+# ONE SCRATCH DIRECTORY FOR THE RUN, removed on exit with the lock's own release (bash runs the EXIT action on a TERM, HUP or INT too).
+RC_TMP="$(mktemp -d)"
+kit_on_exit 'rm -rf "$RC_TMP"; kwt_unlock'
 
 # Bootstrap (idempotent) + sync the worktree to <remote>/<trunk>, so what we overlay onto it
 # lands ON TOP OF the current trunk tip, not some stale snapshot.
@@ -290,7 +293,7 @@ STALE_LINE=""; GUARD_SKIPPED=""
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
   local rel="$1" d="$KWT/$1" tmp lb="" have=""
   [ -f "$CALLER_ROOT/$rel" ] && [ -f "$d" ] || return 1
-  tmp="$(mktemp -d)"
+  tmp="$(mktemp -d "$RC_TMP/p.XXXXXX")"
   if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
     lb="$(awk -F'\t' -v p="$rel" '$2==p { b=$1 } END { print b }' "$LANDED_LOG" 2>/dev/null || true)"
     if [ -n "$lb" ] && git -C "$KWT" cat-file blob "$lb" >"$tmp/base" 2>/dev/null; then have=1; fi
@@ -374,7 +377,7 @@ else
   elif [ -z "$_ug_dir" ]; then
     echo "Note: the unlanded-answer guard did not run: $_ug_skip." >&2
   else
-    _ug_added="$(mktemp)"
+    _ug_added="$(mktemp "$RC_TMP/a.XXXXXX")"
     for rel in "${PATHS[@]}"; do
       _ug_is=""
       while IFS='|' read -r _ug_rp _ug_m _ug_s; do
