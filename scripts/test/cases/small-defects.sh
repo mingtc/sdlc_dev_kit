@@ -34,7 +34,22 @@ pipe;--class dev;a&b|c\d;high
 space-effort;--class dev;claude-x;hi gh
 space-model;--class dev;claude x;high
 leading-dash;--class dev;-x;high
+max;--class dev;claude-x;max
+max-all;--all;claude-x;max
+unknown-effort;--class dev;claude-x;ludicrous
+unknown-runners;--runners;claude-x;ludicrous
 SM_ROWS
+  # (rider) the refusal names the ladder's rider and the efforts it lists, and the list is the rider's own: an
+  # effort added to that line is written, so no second list in the script decides
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model claude-x --effort max 2>&1 )"
+  printf '%s\n' "$out" | grep -F 'forbidden' >/dev/null && printf '%s\n' "$out" | grep -F 'orchestrator.md' >/dev/null \
+    && printf '%s\n' "$out" | grep -F 'one of: medium high xhigh' >/dev/null \
+    || cf "(rider) the max refusal does not say it is forbidden, name the rider's file and the efforts it lists: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  sed 's/`xhigh`\./`xhigh`, `ludicrous`./' "$orch" > "$orch.new" && mv "$orch.new" "$orch"
+  /usr/bin/grep -F '`ludicrous`' "$orch" >/dev/null || cf "(rider) the fixture could not add an effort to the rider line"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model claude-x --effort ludicrous 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(rider) an effort the rider lists was refused ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  cp "$snap/roles/orchestrator.md" "$orch"
   # (control) an ordinary id is written exactly, and a body line starting `model:` is left alone
   printf 'model: example of a config value in prose\n' >> "$ad/dev-worker.md"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model 'claude-x.1[1m]' --effort high 2>&1 )"; rc=$?
@@ -47,22 +62,22 @@ SM_ROWS
   grep -qxF 'model: claude-opus-4-1@20250805' "$ad/dev-worker.md" || cf "(at) the pin was not written as given: $(grep -E '^model:' "$ad/dev-worker.md" | tr '\n' '|')"
   # (crlf) a pin file checked out with CRLF line endings is a frontmatter block too
   printf -- '---\r\nname: dev-worker\r\nmodel: old\r\neffort: old\r\n---\r\n\r\nbody\r\n' > "$ad/dev-worker.md"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model CRM1 --effort CRE1 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model CRM1 --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(crlf) a CRLF pin file was refused ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   grep -qxF 'model: CRM1' "$ad/dev-worker.md" || cf "(crlf) the CRLF pin file was not rewritten: $(grep -E '^model:' "$ad/dev-worker.md" | tr '\r\n' '..' )"
   # (nofm) a file with no frontmatter on its first line is refused, not half-written: no success line, no record
   printf '# a pin with no frontmatter\n\n---\n\nmodel: prose\neffort: prose\n' > "$ad/dev-worker.md"
   cp "$ad/dev-worker.md" "$SB_TMP/nofm.before"; : > "$SB_TMP/rec.before"; cp "$SB_WORK/.claude/model-pins.record" "$SB_TMP/rec.before" 2>/dev/null || true
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model NEWM2 --effort NEWE2 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model NEWM2 --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 1 ] || cf "(nofm) a pin file with no frontmatter exited $rc, not the shape refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   cmp -s "$ad/dev-worker.md" "$SB_TMP/nofm.before" || cf "(nofm) a file with no frontmatter was changed"
   grep -F 'NEWM2' "$SB_WORK/.claude/model-pins.record" >/dev/null 2>&1 && cf "(nofm) the record names a pin that was never written"
   printf '# no dashes at all\n\nmodel: prose\neffort: prose\n' > "$ad/dev-worker.md"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model NEWM3 --effort NEWE3 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model NEWM3 --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 1 ] || cf "(nodash) a pin file with no --- at all exited $rc, not 1"
   printf '%s\n' "$out" | grep -F 'set-models: dev ->' >/dev/null && cf "(nodash) a success line was printed over a file that was not written"
   grep -F 'NEWM3' "$SB_WORK/.claude/model-pins.record" >/dev/null 2>&1 && cf "(nodash) the record names a pin that was never written"
-  finish "set-models.sh refuses (exit 2, a Next, nothing written) an id with a quote, backslash, pipe, space or leading dash, writes an ordinary id and one with @ exactly, rewrites only a frontmatter pair that opens on line 1, and records only what it wrote"
+  finish "set-models.sh refuses (exit 2, a Next, nothing written) an id with a quote, backslash, pipe, space or leading dash, the effort the ladder forbids and one its rider does not list (the list is the rider's, read), writes an ordinary id and one with @ exactly, rewrites only a frontmatter pair that opens on line 1, and records only what it wrote"
   teardown
 }
 

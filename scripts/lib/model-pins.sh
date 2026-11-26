@@ -35,6 +35,23 @@ kit_model_class_pin()   { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$
 # kit_model_class_optional <class> — succeeds when the class's pin file may be absent by design.
 kit_model_class_optional() { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$1" '$1==c && $4=="optional" { f=1 } END { exit !f }'; }
 
+# kit_model_effort_rider <orchestrator.md> <forbidden|accepted> — the ladder's effort rider is the one home of
+# which efforts exist: on the `- Never \`<effort>\` effort` line, the first backticked name is the effort the
+# ladder forbids and the backticked names after its first ": " are the ones set-models.sh writes. One name per
+# line; nothing when the line, or its list, is absent.
+kit_model_effort_rider() {
+  awk -v want="$2" '
+    function toks(s, one,   v) {
+      while (match(s, /`[^`]*`/)) { v = substr(s, RSTART + 1, RLENGTH - 2); print v; if (one) return; s = substr(s, RSTART + RLENGTH) }
+    }
+    /^- Never `[^`]*` effort/ {
+      c = index($0, ": ")
+      if (want == "forbidden") toks($0, 1)
+      else if (c) toks(substr($0, c + 2), 0)
+      exit
+    }' "$1"
+}
+
 # kit_model_claude_dir <root> — the harness directory under <root>: _claude/ in a tree where it
 # is still disarmed (the unarmed kit), .claude/ on an adopted tree. Prints nothing when neither
 # exists.
@@ -117,6 +134,25 @@ kit_model_drift() {
       KIT_MODEL_NHITS=$((KIT_MODEL_NHITS + 1))
     done
   done
+  # An effort the ladder's rider forbids, written by hand into a pin or a ladder cell: reported, never a refusal.
+  local bad eff
+  bad="$(kit_model_effort_rider "$orch" forbidden)"
+  if [ -n "$bad" ]; then
+    for class in $KIT_MODEL_CLASSES; do
+      label="$(kit_model_class_label "$class")"; pin="$(kit_model_class_pin "$class")"
+      eff="$(kit_model_ladder_cell "$orch" "$label" effort)"
+      if [ "$eff" = "$bad" ]; then
+        echo "      ⚠ the ladder's $label row says effort '$eff', which the ladder's rider forbids"
+        KIT_MODEL_NHITS=$((KIT_MODEL_NHITS + 1))
+      fi
+      [ -n "$pin" ] && [ -f "$cdir/agents/$pin" ] || continue
+      eff="$(kit_model_pin_get "$cdir/agents/$pin" effort)"
+      if [ "$eff" = "$bad" ]; then
+        echo "      ⚠ $pin effort: the pin says '$eff', which the ladder's rider forbids"
+        KIT_MODEL_NHITS=$((KIT_MODEL_NHITS + 1))
+      fi
+    done
+  fi
   local n_cmp=$((n_lad + n_rec)) verdict=""
   if [ "$KIT_MODEL_NHITS" -eq 0 ]; then
     if [ "$n_cmp" -gt 0 ]; then verdict=" ✓ all $n_cmp compared field(s) agree"; else verdict=" — nothing was compared, so this is no verdict"; fi

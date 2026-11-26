@@ -2583,17 +2583,17 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
   # against this expected tree makes "nothing else changed" a property of the whole tree.
   local expected="$SB_TMP/claude.expected"
   cp -R "$SB_WORK/.claude" "$expected"
-  awk '/^model:/{print "model: test-model-x"; next} /^effort:/{print "effort: test-effort-y"; next} {print}' \
+  awk '/^model:/{print "model: test-model-x"; next} /^effort:/{print "effort: xhigh"; next} {print}' \
     "$expected/agents/dev-worker.md" > "$expected/agents/dev-worker.md.new" && mv "$expected/agents/dev-worker.md.new" "$expected/agents/dev-worker.md"
-  _fill_ladder_row "$expected/roles/orchestrator.md" "Dev" "test-model-x" "test-effort-y"
+  _fill_ladder_row "$expected/roles/orchestrator.md" "Dev" "test-model-x" "xhigh"
 
   local out rc
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model test-model-x --effort test-effort-y 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model test-model-x --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
 
-  grep -qx 'model: test-model-x' "$ad/dev-worker.md" && grep -qx 'effort: test-effort-y' "$ad/dev-worker.md" \
-    || cf "dev-worker.md was not rewritten to model=test-model-x effort=test-effort-y: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" 2>/dev/null | tr '\n' ' ')"
-  grep -qF '| **Dev** | `test-model-x` | `test-effort-y`' "$orch" \
+  grep -qx 'model: test-model-x' "$ad/dev-worker.md" && grep -qx 'effort: xhigh' "$ad/dev-worker.md" \
+    || cf "dev-worker.md was not rewritten to model=test-model-x effort=xhigh: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" 2>/dev/null | tr '\n' ' ')"
+  grep -qF '| **Dev** | `test-model-x` | `xhigh`' "$orch" \
     || cf "orchestrator.md's Dev row was not rewritten: $(grep '^| \*\*Dev\*\*' "$orch" 2>/dev/null)"
 
   # The record set-models.sh keeps beside the pins is the one other file the call writes: its body
@@ -2602,8 +2602,8 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
   [ -z "$d" ] \
     || cf "the tree differs from EXACTLY dev-worker.md's pin and orchestrator.md's Dev row changing: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
   local recbody; recbody="$(grep -v '^#' "$SB_WORK/.claude/model-pins.record" 2>/dev/null)"
-  [ "$recbody" = "$(printf 'dev-worker.md\ttest-model-x\ttest-effort-y')" ] \
-    || cf "model-pins.record does not name exactly dev-worker.md at test-model-x/test-effort-y: $(printf '%s' "$recbody" | tr '\n' '|')"
+  [ "$recbody" = "$(printf 'dev-worker.md\ttest-model-x\txhigh')" ] \
+    || cf "model-pins.record does not name exactly dev-worker.md at test-model-x/xhigh: $(printf '%s' "$recbody" | tr '\n' '|')"
 
   finish "set-models.sh --class dev rewrites dev-worker.md's pin and orchestrator.md's Dev row, and no other file under .claude/"
   teardown
@@ -2627,13 +2627,13 @@ case_set_models_all_rewrites_runners_too() {
   local ui_before; ui_before="$(cat "$ad/ui-designer-worker.md" 2>/dev/null)"
 
   local out rc
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model test-all-model --effort test-all-effort 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model test-all-model --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
 
   grep -q "'test-all-model'" "$wr" && grep -q "'test-all-model'" "$tr_" \
     || cf "wave-runner.js/tranche-runner.js defaultModel was not rewritten to 'test-all-model': $(grep defaultModel "$wr" "$tr_" 2>/dev/null | tr '\n' '|')"
-  grep -q "'test-all-effort'" "$wr" && grep -q "'test-all-effort'" "$tr_" \
-    || cf "wave-runner.js/tranche-runner.js defaultEffort was not rewritten to 'test-all-effort': $(grep defaultEffort "$wr" "$tr_" 2>/dev/null | tr '\n' '|')"
+  grep -q "'xhigh'" "$wr" && grep -q "'xhigh'" "$tr_" \
+    || cf "wave-runner.js/tranche-runner.js defaultEffort was not rewritten to 'xhigh': $(grep defaultEffort "$wr" "$tr_" 2>/dev/null | tr '\n' '|')"
   # nothing the script did not write may still name a model: a phase's `model: '<tier>'` hint in a runner's meta
   # kept the seed tier after --all moved everything else
   grep -nE "model: '" "$wr" "$tr_" >/dev/null 2>&1 \
@@ -2644,7 +2644,7 @@ case_set_models_all_rewrites_runners_too() {
     || cf "orchestrator.md's QA row was not moved to test-all-model by --all"
 
   local recbody; recbody="$(grep -v '^#' "$SB_WORK/.claude/model-pins.record" 2>/dev/null)"
-  case "$recbody" in *dev-worker.md$'\t'test-all-model$'\t'test-all-effort*) : ;; *) cf "model-pins.record does not record dev-worker.md at test-all-model/test-all-effort: $(printf '%s' "$recbody" | tr '\n' '|')" ;; esac
+  case "$recbody" in *dev-worker.md$'\t'test-all-model$'\t'xhigh*) : ;; *) cf "model-pins.record does not record dev-worker.md at test-all-model/xhigh: $(printf '%s' "$recbody" | tr '\n' '|')" ;; esac
   case "$recbody" in *ui-designer-worker.md*) cf "model-pins.record names the parked role, which --all does not write" ;; esac
 
   local ui_after; ui_after="$(cat "$ad/ui-designer-worker.md" 2>/dev/null)"
@@ -2655,15 +2655,15 @@ case_set_models_all_rewrites_runners_too() {
   # (an unquoted runner list read "<dir>/sp" and refused, naming that as the file to restore)
   local sp="$SB_TMP/sp ace" spo
   mkdir -p "$sp" && cp -R "$SB_WORK" "$sp/work"
-  spo="$( cd "$sp/work" && ./scripts/set-models.sh --runners --model sp-model --effort test-sp-effort 2>&1 )"; rc=$?
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --runners --model sp-model --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(space) --runners in a path with a space exited $rc, want 0: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
   grep -q "'sp-model'" "$sp/work/.claude/workflows/wave-runner.js" && grep -q "'sp-model'" "$sp/work/.claude/workflows/tranche-runner.js" \
     || cf "(space) the runners were not rewritten to 'sp-model'"
-  spo="$( cd "$sp/work" && ./scripts/set-models.sh --all --model sp-all --effort test-sp-effort 2>&1 )"; rc=$?
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --all --model sp-all --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(space) --all in a path with a space exited $rc, want 0: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
   grep -qx 'model: sp-all' "$sp/work/.claude/agents/dev-worker.md" || cf "(space) --all did not write dev-worker.md"
   rm -f "$sp/work/.claude/workflows/wave-runner.js"
-  spo="$( cd "$sp/work" && ./scripts/set-models.sh --runners --model sp-x --effort test-sp-effort 2>&1 )"; rc=$?
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --runners --model sp-x --effort xhigh 2>&1 )"; rc=$?
   printf '%s\n' "$spo" | grep -F "$sp/work/.claude/workflows/wave-runner.js does not exist" >/dev/null \
     || cf "(space) a missing runner's refusal does not name its whole path: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
 
@@ -2689,7 +2689,7 @@ case_set_models_unknown_class_refuses() {
   cp -R "$SB_WORK/.claude" "$snapshot"
 
   local out rc
-  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-unknown" ./scripts/set-models.sh --class not-a-real-class --model x --effort y 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-unknown" ./scripts/set-models.sh --class not-a-real-class --model x --effort high 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "an unknown class exited 0"
   case "$out" in
     *not-a-real-class*) : ;;
@@ -2744,7 +2744,7 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   cp "$ad/dev-worker.md" "$SB_TMP/dev-worker.orig"
   awk '!/^model:/' "$ad/dev-worker.md" > "$ad/dev-worker.md.new" && mv "$ad/dev-worker.md.new" "$ad/dev-worker.md"
   cp -R "$SB_WORK/.claude" "$snapshot"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort e-b 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(b) --all over a pin with no model: line exited 0"
   local d; d="$(diff -r "$snapshot" "$SB_WORK/.claude" 2>&1)"
   [ -z "$d" ] || cf "(b) the refused --all still changed files: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
@@ -2753,7 +2753,7 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   # (a) the project removed the Refactorer role.
   rm -f "$ad/refactorer-worker.md"
   local refrow; refrow="$(grep -E '^\| \*\*Refactorer' "$orch")"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort e-a 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) --all exited $rc with the Refactorer removed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -i 'refactorer' | grep -i 'skipped' >/dev/null \
     || cf "(a) --all does not say it skipped the removed Refactorer: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -2793,20 +2793,20 @@ case_set_models_removed_role_ladder_row_goes_only_while_blank() {
   grep -qF '`m-keep`' "$SB_TMP/orch.filled" || _fixture_die "the test filler did not fill the Refactorer row"
 
   # (a) blank row.
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort e-a 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) --all exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   grep -qE '^\| \*\*Refactorer' "$orch" && cf "(a) the blank Refactorer row is still in the ladder"
   grep -E '^\| \*\*Dev' "$orch" | grep -F '`m-a`' >/dev/null || cf "(a) the Dev row was not written"
   printf '%s' "$out" | grep -i 'refactorer' | grep -i 'row' | grep -i 'removed' >/dev/null \
     || cf "(a) the output does not say the row was removed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   cp "$orch" "$SB_TMP/orch.once"
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort e-a >/dev/null 2>&1 ); rc=$?
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium >/dev/null 2>&1 ); rc=$?
   [ "$rc" -eq 0 ] || cf "(a) the second --all exited $rc"
   cmp -s "$SB_TMP/orch.once" "$orch" || cf "(a) a second --all changed the ladder"
 
   # (b) filled row.
   cp "$SB_TMP/orch.filled" "$orch"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort e-b 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) --all exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   after="$(grep -E '^\| \*\*Refactorer' "$orch")"
   [ "$after" = "$(grep -E '^\| \*\*Refactorer' "$SB_TMP/orch.filled")" ] || cf "(b) the filled Refactorer row was changed or removed: $after"
@@ -2884,7 +2884,7 @@ case_model_seam_fixtures_ignore_live_model_state() {
     [ -d "$d/agents" ] && cp -R "$d" "$used/$(basename "$d")"
   done
   cp -R "$REAL_SCRIPTS" "$used/scripts"
-  out="$( cd "$used" && ./scripts/set-models.sh --all --model used-model --effort used-effort 2>&1 )"; rc=$?
+  out="$( cd "$used" && ./scripts/set-models.sh --all --model used-model --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "set-models.sh --all refused over the copy of the real tree: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   grep -rq 'used-model' "$used"/.claude "$used"/_claude 2>/dev/null \
     || _fixture_die "set-models.sh --all left no 'used-model' in the copy — the precondition this case needs did not take"

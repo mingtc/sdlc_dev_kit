@@ -38,6 +38,9 @@
 # the pins with the ladder, and with that record where a ladder cell is unfilled, so a pin edited
 # by hand shows up as a disagreement.
 #
+# --effort is refused (exit 2) when it is the effort the ladder's rider forbids (`max`) or is not among the
+# efforts that rider lists (orchestrator.md § Model & effort contract): one home, read, never a list here.
+#
 # Model ids are written EXACTLY as given — this script never hard-codes one (EXTRACTION.md, "THE
 # MODEL PINS ARE PRODUCT NAMES"). It writes only what you pass, and refuses (exit 2) an id it could not
 # write as given: one that does not start with a letter or digit, or holds anything but letters, digits
@@ -128,6 +131,28 @@ RUNNERS=("$CLAUDE_DIR/workflows/wave-runner.js" "$CLAUDE_DIR/workflows/tranche-r
 [ -f "$ORCH_DOC" ] || kit_refuse 1 no-orchestrator-doc \
   "Error: $ORCH_DOC does not exist." \
   "Next: restore $ORCH_DOC from version control or the release zip, then re-run. The ladder row lives in the Orchestrator's § Model & effort contract; without that file there is nothing to read the ladder from."
+
+# ── THE EFFORT: the ladder's effort rider (orchestrator.md § Model & effort contract) is the one home of the
+#    effort the ladder forbids and of the efforts this script writes (kit_model_effort_rider); a value outside it
+#    is refused before any file is read for writing. A rider with no such list leaves nothing to check against.
+if [ "$LIST" = false ]; then
+  FORBIDDEN_EFFORT="$(kit_model_effort_rider "$ORCH_DOC" forbidden)"
+  ACCEPTED_EFFORTS="$(kit_model_effort_rider "$ORCH_DOC" accepted | tr '\n' ' ')"
+  ACCEPTED_EFFORTS="${ACCEPTED_EFFORTS% }"
+  if [ -n "$FORBIDDEN_EFFORT" ] && [ "$EFFORT" = "$FORBIDDEN_EFFORT" ]; then
+    kit_refuse 2 effort-forbidden \
+      "Error: --effort $EFFORT is forbidden: the standing rider in $ORCH_DOC § Model & effort contract says never $EFFORT effort, anywhere." \
+      "Next: re-run with --effort set to one of: ${ACCEPTED_EFFORTS:-the efforts the rider names}. Lifting the rider is the owner's decision: stop and hand off."
+  fi
+  if [ -n "$ACCEPTED_EFFORTS" ]; then
+    case " $ACCEPTED_EFFORTS " in
+      *" $EFFORT "*) : ;;
+      *) kit_refuse 2 effort-unknown \
+           "Error: '$EFFORT' is not among the efforts the riders in $ORCH_DOC § Model & effort contract list: $ACCEPTED_EFFORTS." \
+           "Next: re-run with --effort set to one of: $ACCEPTED_EFFORTS. An effort the harness has and the rider lacks is the owner's to add to that rider line: stop and hand off." ;;
+    esac
+  fi
+fi
 
 # ── THE CLASS TABLE lives in lib/model-pins.sh, which the drift report reads too: one row per
 #    work class — its ladder-row label (as orchestrator.md's table spells it) and its leaf-worker
