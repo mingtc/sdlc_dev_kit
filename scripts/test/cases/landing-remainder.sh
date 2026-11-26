@@ -103,3 +103,45 @@ case_subtask_new_refuses_a_size_the_template_does_not_allow() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — THE DIRTY BOARD-WORKTREE REFUSAL NAMES THE WAY OUT FOR STAGED CODE, AND THE PUSH AND COMMIT REFUSALS DO NOT GUESS.
+# A landing cut short after its squash leaves CODE staged in the board worktree, and the refusal's "keep them" recipe commits only `progress/`, so
+# following it left the staged code in place and the next op refused again. The refusal now says what to do with a path outside `progress/`. Two other
+# messages stated a guess as a fact: a refused push said "remote likely advanced concurrently, or offline" beside git's own reason, and a failed
+# put-back said the worktree "still holds the staged change" though the exit action of a signalled landing resets it.
+#   (a) staged code outside progress/, the worktree detached: the refusal lists it and its Next: says a path outside progress/ is not taken by the commit
+#       and names `reset --hard HEAD` for it;  (b) the same with the worktree attached to a branch;
+#   (c) the shipped library names no "remote likely advanced" guess and says "may still hold" where it cannot know.
+# =============================================================================
+case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_refusals_do_not_guess() {
+  cf_reset
+  local L="the dirty board-worktree refusal (detached and attached) tells a staged path outside progress/ to be set aside with reset --hard HEAD, a refused push does not guess the remote advanced, and a failed put-back says the worktree may still hold the change"
+  make_sandbox
+  seed_issue todo "$SB_PREFIX-883" sandbox chore "Staged code"
+  seed_issue todo "$SB_PREFIX-884" sandbox chore "Staged code second"
+  publish_sandbox
+  local out rc wt me="case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_refusals_do_not_guess" lib="$REAL_SCRIPTS/lib/kanban-worktree.sh"
+  wt="$SB_WORK/.kanban-wt"
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-883" in_progress --role "$SB_ROLE" --note warm ) >/dev/null 2>&1 \
+    || _fixture_die "$me: the warm-up move failed"
+  _stage_code() { printf 'staged by a cut-short landing\n' > "$wt/zz-staged-code.txt"; git -C "$wt" add zz-code 2>/dev/null; git -C "$wt" add zz-staged-code.txt; }
+  _move_again() { rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-884" in_progress --role "$SB_ROLE" --note second 2>&1 )" || rc=$?; }
+  _stage_code
+  _move_again
+  [ "$rc" -eq 1 ] || cf "(a) exit $rc, expected 1: $(printf '%s' "$out" | tail -3 | tr '\n' '|')"
+  case "$out" in *zz-staged-code.txt*) : ;; *) cf "(a) the refusal does not list the staged path" ;; esac
+  case "$out" in *"NOT under progress/"*) : ;; *) cf "(a) the Next: does not say a path outside progress/ is not taken by the commit: $(printf '%s' "$out" | tail -9 | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"reset --hard HEAD"*) : ;; *) cf "(a) the Next: does not name reset --hard HEAD for staged code" ;; esac
+  git -C "$wt" reset -q --hard HEAD >/dev/null 2>&1
+  git -C "$wt" switch -q -c side-staged >/dev/null 2>&1 || _fixture_die "$me: could not attach the board worktree"
+  _stage_code
+  _move_again
+  case "$out" in *"NOT under progress/"*) : ;; *) cf "(b) the attached refusal's Next: does not say a path outside progress/ is not taken by the commit: $(printf '%s' "$out" | tail -9 | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"reset --hard HEAD"*) : ;; *) cf "(b) the attached refusal does not name reset --hard HEAD for staged code" ;; esac
+  grep -F 'remote likely advanced' "$lib" >/dev/null && cf "(c) kanban-worktree.sh still labels a refused push 'remote likely advanced', beside git's own reason"
+  grep -F 'it still holds the staged change' "$lib" >/dev/null && cf "(c) kanban-worktree.sh still says the worktree 'still holds the staged change' where the put-back's failure cannot know"
+  grep -F 'may still hold the staged change' "$lib" >/dev/null || cf "(c) the failed put-back does not say the worktree 'may still hold the staged change'"
+  finish "$L"
+  teardown
+}
