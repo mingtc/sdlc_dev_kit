@@ -165,7 +165,8 @@ case_a_slice_move_writes_its_target_in_the_activity_entry() {
   [ "$rc" -eq 0 ] || _fixture_die "case_a_slice_move_writes_its_target_in_the_activity_entry: new exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   rc=0; out="$( cd "$SB_WORK" && ./scripts/subtask.sh move "$par-s1" in_progress --role "$SB_ROLE" --note "Pickup." 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_a_slice_move_writes_its_target_in_the_activity_entry: move exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
-  card="$(find "$SB_WORK/.kanban-wt/progress/subtasks/$par/in_progress" -name "$par-s1-*.md" 2>/dev/null | head -1)"
+  set -- "$SB_WORK/.kanban-wt/progress/subtasks/$par/in_progress/$par-s1-"*.md   # a glob, never find piped into head (run.sh's PIPEFAIL RULE)
+  card="$1"
   [ -f "$card" ] || _fixture_die "case_a_slice_move_writes_its_target_in_the_activity_entry: the moved card is not under in_progress/"
   last="$(grep -v '^[[:space:]]*$' "$card" | tail -1)"
   printf '%s\n' "$last" | grep -E '^- [0-9]{4}-[0-9]{2}-[0-9]{2} \[[^]]+\] → in_progress: Pickup\.$' >/dev/null \
