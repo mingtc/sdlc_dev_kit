@@ -651,7 +651,7 @@ case "$CMD" in
     fi
 
     TODAY=$(date +%Y-%m-%d); [ -z "$NOTE" ] && NOTE="git mv to ${TARGET}/."
-    ENTRY="- ${TODAY} [${ROLE}] ${NOTE}"
+    ENTRY="- ${TODAY} [${ROLE}] → ${TARGET}: ${NOTE}"   # the shape move-issue.sh writes, so the target is in the card
     [ -n "$(tail -c1 "$DEST" 2>/dev/null)" ] && printf '\n' >> "$DEST"
     printf '%s\n' "$ENTRY" >> "$DEST"
 

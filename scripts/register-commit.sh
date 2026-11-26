@@ -551,16 +551,35 @@ kit_progress "register-commit.sh" status "landed ${#CHANGED[@]} metadata path(s)
 echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${MESSAGE}\""
 # Your checkout still holds the edited copy of each path: name the ones git sees as modified or
 # untracked, because a later pull is refused for them until the copy is discarded.
+# Up to three paths get a line each; more than three get one line per kind of copy (a count, then every path quoted), so a landing of forty-five
+# paths prints three lines, not forty-five.
+_n_untr=0; _n_stag=0; _n_edit=0; _l_untr=""; _l_stag=""; _l_edit=""
 for rel in "${CHANGED[@]}"; do
   [ -e "$CALLER_ROOT/$rel" ] || continue
   _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
   case "$_st" in
     "") ;;
-    "??") echo "Note: your checkout still holds an untracked '$rel' that the trunk now tracks; delete it (rm '$rel') or a pull is refused." ;;
-    [!\ ]*) echo "Note: your checkout still holds a staged copy of '$rel'; discard it (git restore --staged --worktree -- '$rel') or a pull is refused." ;;
-    *) echo "Note: your checkout still holds an edited copy of '$rel'; discard it (git checkout -- '$rel') or a pull is refused." ;;
+    "??") _n_untr=$((_n_untr + 1)); _l_untr="$_l_untr '$rel'" ;;
+    [!\ ]*) _n_stag=$((_n_stag + 1)); _l_stag="$_l_stag '$rel'" ;;
+    *) _n_edit=$((_n_edit + 1)); _l_edit="$_l_edit '$rel'" ;;
   esac
 done
+if [ $((_n_untr + _n_stag + _n_edit)) -le 3 ]; then
+  for rel in "${CHANGED[@]}"; do
+    [ -e "$CALLER_ROOT/$rel" ] || continue
+    _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
+    case "$_st" in
+      "") ;;
+      "??") echo "Note: your checkout still holds an untracked '$rel' that the trunk now tracks; delete it (rm '$rel') or a pull is refused." ;;
+      [!\ ]*) echo "Note: your checkout still holds a staged copy of '$rel'; discard it (git restore --staged --worktree -- '$rel') or a pull is refused." ;;
+      *) echo "Note: your checkout still holds an edited copy of '$rel'; discard it (git checkout -- '$rel') or a pull is refused." ;;
+    esac
+  done
+else
+  [ "$_n_untr" -eq 0 ] || echo "Note: your checkout still holds $_n_untr untracked path(s) that the trunk now tracks; delete them (rm --$_l_untr) or a pull is refused."
+  [ "$_n_stag" -eq 0 ] || echo "Note: your checkout still holds $_n_stag staged cop(ies) of what was landed; discard them (git restore --staged --worktree --$_l_stag) or a pull is refused."
+  [ "$_n_edit" -eq 0 ] || echo "Note: your checkout still holds $_n_edit edited cop(ies) of what was landed; discard them (git checkout --$_l_edit) or a pull is refused."
+fi
 # Remember what this checkout landed, per path: the base of its next stale check.
 if [ -n "$LANDED_LOG" ]; then
   for rel in "${CHANGED[@]}"; do

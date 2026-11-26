@@ -145,3 +145,87 @@ case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A SLICE MOVE WRITES ITS TARGET IN THE ACTIVITY ENTRY, AS THE CARD MOVER DOES.
+# `move-issue.sh` writes `- DATE [ROLE] → <target>: NOTE`, the shape the drift report reads the last position from; `subtask.sh move` wrote
+# `- DATE [ROLE] NOTE`, so a reader of the slice's card alone could not tell where it had been moved to (the commit subject carried it).
+# =============================================================================
+case_a_slice_move_writes_its_target_in_the_activity_entry() {
+  cf_reset
+  local L="subtask.sh move appends an Activity entry of the form '- DATE [ROLE] → <target>: NOTE' to the slice's card"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  mkdir -p "$SB_WORK/.claude/templates"
+  cp -R "$REAL_REPO_ROOT/.claude/templates/." "$SB_WORK/.claude/templates/"
+  seed_issue todo "$SB_PREFIX-885" parent feature "Parent"
+  publish_sandbox
+  local out rc card last par="$SB_PREFIX-885"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/subtask.sh new "$par" s1 floor --title "Floor" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_a_slice_move_writes_its_target_in_the_activity_entry: new exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/subtask.sh move "$par-s1" in_progress --role "$SB_ROLE" --note "Pickup." 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_a_slice_move_writes_its_target_in_the_activity_entry: move exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  card="$(find "$SB_WORK/.kanban-wt/progress/subtasks/$par/in_progress" -name "$par-s1-*.md" 2>/dev/null | head -1)"
+  [ -f "$card" ] || _fixture_die "case_a_slice_move_writes_its_target_in_the_activity_entry: the moved card is not under in_progress/"
+  last="$(grep -v '^[[:space:]]*$' "$card" | tail -1)"
+  printf '%s\n' "$last" | grep -E '^- [0-9]{4}-[0-9]{2}-[0-9]{2} \[[^]]+\] → in_progress: Pickup\.$' >/dev/null \
+    || cf "the slice's last Activity line is not '- DATE [ROLE] → in_progress: Pickup.': $last"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — archive-progress.sh KEEPS THE UNDATED LINES AT THE TOP OF THE LOG IN progress.md.
+# A resume pointer written directly under `## Log` (before the first dated entry) was rotated into history with the oldest entries, so the file the
+# next session reads no longer held it. A line before the first entry is kept; a rotation moves entries, never a note that heads the log.
+# =============================================================================
+case_archive_progress_keeps_the_undated_lines_at_the_top_of_the_log() {
+  cf_reset
+  local L="archive-progress.sh keeps an undated line written directly under ## Log in progress.md and rotates only the dated entries"
+  make_sandbox
+  local ap="$SB_WORK/scripts/archive-progress.sh" R="$SB_TMP/aphead" out rc
+  [ -f "$ap" ] || { skp "$L" "archive-progress.sh absent"; teardown; return; }
+  _mn_ap_repo "$R"
+  { echo "# progress.md"; echo ""; echo "## Log"; echo ""; echo "Resume pointer: continue at the second card"; echo ""
+    echo "### 2026-08-20 session one"; echo "- 2026-08-20 first"; echo ""
+    echo "### 2026-08-21 session two"; echo "- 2026-08-21 second"; echo ""
+  } > "$R/progress.md"
+  rc=0; out="$( "$ap" --repo-root "$R" --milestone head --keep-last 1 --apply 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "the rotation exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep -F 'Resume pointer: continue at the second card' "$R/progress.md" >/dev/null || cf "the resume pointer left progress.md"
+  grep -F 'Resume pointer' "$R/progress/history/head.md" >/dev/null && cf "the resume pointer was rotated into history"
+  grep -F 'session one' "$R/progress/history/head.md" >/dev/null || cf "(control) the older session was not rotated"
+  grep -F 'session two' "$R/progress.md" >/dev/null || cf "(control) the retained session is gone from progress.md"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — register-commit.sh SAYS ONCE, NOT ONCE PER PATH, THAT THE CHECKOUT STILL HOLDS COPIES OF WHAT IT LANDED.
+# Landing forty-five paths printed forty-five `Note: your checkout still holds …` lines (one discard command each), against the seat brief's single
+# reset. Up to three paths still get a line each; more than three get one line per kind of copy, naming the count and the paths.
+#   (a) five edited paths: at most one Note line, naming all five;  (b) one edited path: the original line, unchanged.
+# =============================================================================
+case_register_commit_says_once_that_the_checkout_holds_copies_of_many_landed_paths() {
+  cf_reset
+  local L="register-commit.sh prints one Note for more than three landed paths the checkout still holds, naming them all, and the per-path line for up to three"
+  make_sandbox
+  mkdir -p "$SB_WORK/docs"
+  local i
+  for i in 1 2 3 4 5; do printf 'one\n' > "$SB_WORK/docs/n$i.md"; done
+  publish_sandbox
+  local out rc n notes
+  for i in 1 2 3 4 5; do printf 'two\n' >> "$SB_WORK/docs/n$i.md"; done
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "edit five" docs/n1.md docs/n2.md docs/n3.md docs/n4.md docs/n5.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_says_once_that_the_checkout_holds_copies_of_many_landed_paths: the five-path landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  n="$(printf '%s\n' "$out" | grep -c '^Note: your checkout still holds' || true)"
+  [ "$n" -le 1 ] || cf "(a) five landed paths printed $n Note lines, not at most one"
+  notes="$(printf '%s\n' "$out" | grep '^Note:' || true)"   # the Paths: line names them all too, so only the Note counts
+  for i in 1 2 3 4 5; do case "$notes" in *"docs/n$i.md"*) : ;; *) cf "(a) the single Note does not name docs/n$i.md" ;; esac; done
+  printf 'three\n' >> "$SB_WORK/docs/n1.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "edit one" docs/n1.md 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F "Note: your checkout still holds an edited copy of 'docs/n1.md'; discard it (git checkout -- 'docs/n1.md') or a pull is refused." >/dev/null \
+    || cf "(b) a single landed path lost its per-path line: $(printf '%s' "$out" | grep -F 'Note:' | head -2 | tr '\n' '|')"
+  finish "$L"
+  teardown
+}
