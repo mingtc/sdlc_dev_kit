@@ -1618,7 +1618,7 @@ case_enable_says_to_record_the_persons_yes_in_the_decision_register() {
 # =============================================================================
 case_a_second_enable_or_disable_refuses_while_the_first_holds_the_project_lock() {
   cf_reset
-  local L="module.sh enable and disable refuse (exit 1, module-busy, a Next: line, nothing written) while another run's lock is held by a live process or is brand new with no pid, take over the lock of a process that is gone, and leave no lock after a plain run"
+  local L="module.sh enable and disable refuse (exit 1, module-busy, a Next: line, nothing written) while another run's lock is held by a live process or is brand new with no pid, take over the lock of a process that is gone, clear a claim a killed run leaked, refuse a lock directory that cannot be made as module-no-lock, and leave no lock after a plain run"
   if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _md_sandbox
@@ -1649,6 +1649,22 @@ case_a_second_enable_or_disable_refuses_while_the_first_holds_the_project_lock()
   [ ! -e "$lock" ] || cf "(dead) the run left its lock behind"
   _md_mod disable example
   [ "$_md_rc" -eq 0 ] && [ ! -e "$lock" ] || cf "(plain) a plain disable exited $_md_rc or left a lock behind"
+  # a claim a killed run leaked, over a dead holder's lock: the claim is old, so it is cleared and the run completes
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; mkdir "$lock.reap"; touch -t 200001010000 "$lock.reap"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(leaked claim) a claim of a killed run, a minute old, stopped the run (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  [ ! -e "$lock" ] && [ ! -e "$lock.reap" ] || cf "(leaked claim) the run left the lock or the claim behind"
+  _md_mod disable example
+  # a lock directory that cannot be made (a read-only git directory) is its own refusal, not a busy one
+  if [ "$(id -u)" -ne 0 ]; then
+    chmod 555 "$gd"
+    _md_mod enable example
+    chmod 755 "$gd"
+    [ "$_md_rc" -eq 1 ] && printf '%s\n' "$_md_out" | grep -F 'could not make the lock directory' >/dev/null \
+      || cf "(read-only) a git directory that cannot be written was not refused as module-no-lock (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+    [ "$(_md_recs module-no-lock)" = 1 ] || cf "(read-only) no single refusal=module-no-lock record"
+    printf '%s\n' "$_md_out" | grep -F 'module-busy' >/dev/null && cf "(read-only) the refusal says busy"
+  fi
   finish "$L"
   teardown
 }

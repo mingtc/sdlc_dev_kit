@@ -145,31 +145,46 @@ _kit_mod_need_known() {
 # _kit_mod_lock — takes the one lock an enable or a disable holds, a directory in the project's git directory (so a commit
 # never sees it) with the holder's pid in it. A second run in the same checkout refuses while the holder lives, where two
 # runs together shared one side file of the record and each took out the other's writes. A lock whose holder is gone
-# (a kill leaves it) is taken over; a lock with no pid yet belongs to a holder between its mkdir and its write, and is
-# taken over only once a minute old. A tree with no git directory takes no lock. _kit_mod_unlock is the exit trap's half.
+# (a kill leaves it) is taken over under a claim of its own (`<lock>.reap`, made by mkdir like the lock): the one run that
+# holds the claim reads the pid again and removes the lock only if it is still the dead one, so two runs that saw a dead
+# pid cannot both end up holding. A lock with no pid yet belongs to a holder between its mkdir and its write, and is taken
+# over only once a minute old, as is a claim a killed run leaked. A tree with no git directory takes no lock.
+# _kit_mod_unlock is the exit trap's half.
 KIT_MOD_LOCK=""
 _kit_mod_lock() {
-  local gd d pid n=0
+  local gd d pid="" pid2 n=0
   gd="$(git -C "$KIT_MOD_ROOT" rev-parse --git-dir 2>/dev/null)" || return 0
   case "$gd" in /*) ;; *) gd="$KIT_MOD_ROOT/$gd" ;; esac
   d="$gd/kit-module.lock"
-  while [ "$n" -lt 3 ]; do
+  while [ "$n" -lt 5 ]; do
     if mkdir "$d" 2>/dev/null; then
-      printf '%s\n' "$$" > "$d/pid" 2>/dev/null || true
+      if ! printf '%s\n' "$$" > "$d/pid" 2>/dev/null; then
+        rm -rf "$d"
+        kit_refuse 1 module-no-lock "Error: could not write the lock's pid in $d." "Next: check that $gd is writable, then run this again; nothing was changed."
+      fi
       KIT_MOD_LOCK="$d"
       return 0
     fi
+    [ -d "$d" ] || kit_refuse 1 module-no-lock "Error: could not make the lock directory $d." "Next: check that $gd is writable, then run this again; nothing was changed."
     pid="$(cat "$d/pid" 2>/dev/null || true)"
     if [ -n "$pid" ]; then
       kill -0 "$pid" 2>/dev/null && break
     elif [ -z "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
       break
     fi
-    rm -rf "$d"; n=$((n + 1))
+    if mkdir "$d.reap" 2>/dev/null; then
+      pid2="$(cat "$d/pid" 2>/dev/null || true)"
+      [ "$pid2" != "$pid" ] || rm -rf "$d"
+      rmdir "$d.reap" 2>/dev/null || true
+    else
+      [ -z "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ] || rmdir "$d.reap" 2>/dev/null || true
+      sleep 1   # another run holds the claim: let it finish
+    fi
+    n=$((n + 1))
   done
   kit_refuse 1 module-busy \
     "Error: another module.sh${pid:+ (pid $pid)} is enabling or disabling a module in this project; two at once would share the record's side file and undo each other." \
-    "Next: wait for it to finish, then run this again. If no such process is running, remove $d and run this again."
+    "Next: wait for it to finish, then run this again. If no such process is running, remove $d (and $d.reap if it is there) and run this again."
 }
 _kit_mod_unlock() {
   [ -z "$KIT_MOD_LOCK" ] || rm -rf "$KIT_MOD_LOCK"

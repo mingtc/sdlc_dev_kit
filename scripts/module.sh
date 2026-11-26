@@ -95,7 +95,7 @@ commit_hint() {
   if [ "${3:-enable}" = disable ]; then
     while IFS= read -r p; do
       [ -n "$p" ] || continue
-      if [ -n "$(git -C "$ROOT" status --porcelain -- "$p" 2>/dev/null)" ]; then keep="$keep$p
+      if [ -n "$(git -C "$ROOT" status --porcelain -- ":(literal)$p" 2>/dev/null)" ]; then keep="$keep$p
 "; fi
     done <<COMMIT_HINT_EOF
 $paths
