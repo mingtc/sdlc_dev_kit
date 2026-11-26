@@ -25,6 +25,8 @@ case_kit_init_refuses_the_adopters_untracked_files_in_the_paths_it_commits_and_n
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -ne 0 ] || cf "(a) kit-init completed over an untracked file under scripts/"
   printf '%s\n' "$out" | grep -F 'scripts/zz-adopters-own-tool.sh' >/dev/null || cf "(a) the refusal does not name the file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "'scripts/zz-adopters-own-tool.sh'" >/dev/null || cf "(a) the refusal does not quote the name, so a name with a space prints ambiguously: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'add them to .gitignore and commit that file' >/dev/null || cf "(a) the route does not say to commit the .gitignore it names, so a second refusal follows"
   [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$before" ] || cf "(a) HEAD moved: the init commit swept the file in"
   git -C "$SB_WORK" ls-files --error-unmatch scripts/zz-adopters-own-tool.sh >/dev/null 2>&1 && cf "(a) the adopter's file was committed"
   teardown
@@ -37,6 +39,10 @@ case_kit_init_refuses_the_adopters_untracked_files_in_the_paths_it_commits_and_n
   # (c) the initializer's own two files are not the adopter's: an untracked .gitignore, and a settings.json equal to the example, are not refused;
   # (d) a settings.json that differs from the example is the project's own and is named.
   teardown
+  if [ ! -f "$REAL_REPO_ROOT/.claude/settings.json.example" ]; then
+    finish "$L — NOT COVERED on this tree: rows (c) and (d) need .claude/settings.json.example, which it does not carry"
+    return
+  fi
   kit_init_sandbox
   cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json.example" 2>/dev/null || true
   publish_sandbox

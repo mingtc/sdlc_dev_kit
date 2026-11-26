@@ -583,6 +583,18 @@ if git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
 fi
 
 # --- the adopter's OWN untracked files under the paths § 5 commits ---
+# The filter is a function, never a `case` inside `$( … )`: macOS's bash 3.2 reads the first `)` of a pattern as the end of the command substitution
+# and the run dies in preflight with a syntax error and no refusal.
+_untracked_not_ours() {  # names on stdin → the names that are not one of the two files the initializer itself edits or copies
+  local _f
+  while IFS= read -r _f; do
+    case "$_f" in
+      (.gitignore) continue ;;
+      (.claude/settings.json) [ -f "$ROOT/.claude/settings.json.example" ] && cmp -s "$ROOT/$_f" "$ROOT/.claude/settings.json.example" && continue ;;
+    esac
+    printf '%s\n' "$_f"
+  done
+}
 # § 5 stages those paths with `git add -A`, so an untracked, non-ignored file the adopter left there would be committed and pushed with
 # the init commit: the script and its contract say it commits only what it writes. Refused here, before anything is written, naming the
 # files; ignored files are not the commit's and are not asked about. (A shipped kit path left uncommitted is the check above's.)
@@ -590,17 +602,11 @@ if [ -z "${UNCOMMITTED_KIT:-}" ] && git -C "$ROOT" rev-parse --verify --quiet HE
   _own_untracked="$(git -C "$ROOT" ls-files --others --exclude-standard -- "${_kc_present[@]}" 2>/dev/null || true)"
   # Two files are the initializer's own to commit and are not asked about: `.gitignore` (it adds the entries the kit needs and commits the file),
   # and `.claude/settings.json` when it is byte-equal to the example (what --enable-hooks would make; a differing one is the project's own).
-  _own_untracked="$(printf '%s\n' "$_own_untracked" | while IFS= read -r _f; do
-    case "$_f" in
-      .gitignore) continue ;;
-      .claude/settings.json) [ -f "$ROOT/.claude/settings.json.example" ] && cmp -s "$ROOT/$_f" "$ROOT/.claude/settings.json.example" && continue ;;
-    esac
-    printf '%s\n' "$_f"
-  done)"
+  _own_untracked="$(printf '%s\n' "$_own_untracked" | _untracked_not_ours)"
   if [ -n "$_own_untracked" ]; then
     _ou_n="$(printf '%s\n' "$_own_untracked" | wc -l | tr -d ' ')"
-    _ou_eg="$(printf '%s\n' "$_own_untracked" | sed -n '1,5p' | tr '\n' ' ')"
-    pf "${_ou_n} untracked file(s) of yours under the paths kit-init commits (e.g. ${_ou_eg}) — its commit stages those paths whole, so they would be committed and pushed with the init commit. Commit them, add them to .gitignore, or move them out of the paths first, then run kit-init again."
+    _ou_eg="$(printf '%s\n' "$_own_untracked" | sed -n '1,5p' | sed "s/.*/'&'/" | tr '\n' ' ')"
+    pf "${_ou_n} untracked file(s) of yours under the paths kit-init commits (e.g. ${_ou_eg}) — its commit stages those paths whole, so they would be committed and pushed with the init commit. Commit them, add them to .gitignore and commit that file, or move them out of the paths first, then run kit-init again."
   fi
 fi
 
@@ -1208,15 +1214,13 @@ WITH_ROWS_EOF
 fi
 git -C "$ROOT" add -A -- "${ADD_PATHS[@]}"
 # (The stamp always changes scripts/config.sh, so something is always staged here: a second run is refused before this point.)
-if true; then
-  git -C "$ROOT" diff --cached --name-only | sed 's/^/    /'
-  ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, trunk $TRUNK"
-  # THROUGH THE RETRY HELPER, here and at the self-check pushes below: a bare push that loses
-  # a race leaves the commit local. Its rebase-on-rejection is safe because the preflight
-  # guarantees this checkout is ON the trunk.
-  git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"
-  say "  committed + pushed → $REMOTE/$TRUNK"
-fi
+git -C "$ROOT" diff --cached --name-only | sed 's/^/    /'
+ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, trunk $TRUNK"
+# THROUGH THE RETRY HELPER, here and at the self-check pushes below: a bare push that loses
+# a race leaves the commit local. Its rebase-on-rejection is safe because the preflight
+# guarantees this checkout is ON the trunk.
+git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"
+say "  committed + pushed → $REMOTE/$TRUNK"
 
 if [ "$RUN_SELFCHECK" != "true" ]; then
   step "Self-check SKIPPED (--skip-self-check)"

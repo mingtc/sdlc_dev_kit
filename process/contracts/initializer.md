@@ -141,8 +141,10 @@ the only thing that can, because a clone starts with neither.
 - The adopter's own untracked, non-ignored files lie under a path the initializer commits ⇒
   refuse, naming them, before anything is written. *Why:* the commit step stages those paths
   whole, so the files would be committed and pushed with the init commit, and the contract says
-  it commits only what it writes. An ignored file is not the commit's and is not asked about, and neither are the two files the initializer itself edits or
-  copies: `.gitignore`, and `.claude/settings.json` when it is byte-equal to the example (a differing one is the project's own, and is named).
+  it commits only what it writes. An ignored file is not the commit's and is not asked about, and
+  neither are the two files the initializer itself edits or copies: `.gitignore`, and
+  `.claude/settings.json` when it is byte-equal to the example (a differing one is the project's
+  own, and is named).
 - The repository shows signs of already being configured, or of already having lived ⇒ refuse,
   naming the evidence.
 - A required gate runner is absent (no `scripts/verify.sh`) and no gate command was supplied ⇒
