@@ -269,8 +269,8 @@ a merge item, or the read.**
 
 **Several shipped files carry values the initializer wrote for YOUR project** — your issue prefix,
 your role set, your gate commands, your project name. **Adopting a newer copy of one of those files
-file-by-file replaces your value with the shipped placeholder**, and nothing in the kit marks which
-files those are. **Derive the list against your own version rather than trusting a number here:**
+file-by-file replaces your value with the shipped placeholder**, and where you have no
+`process/KIT-MANIFEST` to enumerate them, nothing in the kit marks which files those are. **Derive the list against your own version rather than trusting a number here:**
 
 ```sh
 # unzip the SAME kit version you are running into a scratch directory, then:
@@ -332,6 +332,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **`setup-consumer.sh --keep-updater` onboards with a consumer's own updater.** When a consumer holds a `scripts/update_vendored.sh` that differs from the canonical one, onboarding refuses and copies nothing; after you merge what you need into yours, a re-run refused again. `--keep-updater` (before the repository path) keeps yours as it is and onboards with it; the refusal's `Next:` names it. No action unless you onboard consumers.
 - **`release.sh` lists every tracked name in the `--approve-shipped` draft, and refuses a mistyped remote name.** The draft reads the tracked names NUL-separated, so a name git C-quotes (a double quote, a backslash, a tab) is listed with its hash where it used to be left out of a draft that says it lists everything; a name with a newline in it cannot be one manifest line, is left out, and the draft says how many. A `RELEASE_REMOTE` (or `KWT_REMOTE`) that is not a remote of the repository and is not shaped like a URL or a path (`orgin` for `origin`) is refused with the remotes there are, `release-remote-unknown`, where it used to be read as a URL and a trunk guessed. No action unless you named a remote that does not exist.
 - **The self-test harness refuses a function name two of its files define.** `scripts/test/run.sh` reads the function definitions of every file it loads (its `lib/`, its `cases/` and an add-on's cases) before it loads any, and stops with exit 2, naming the files and a `Next:`, when a name is defined at the top level of one file and again in another, at any indentation, or at the top level of two. A later definition used to replace the earlier one without a word and surface as a failure of another case. Only a project that adds its own case files beside the kit's can meet it: rename the later helper (a helper local to a case takes a prefix of its file). No other action.
 - **The runners' Dev brief reads `PROJECT.md` by section, takes a per-issue `tier`, and states one TDD rule.** `wave-runner.js` and `tranche-runner.js` are replaced by the upgrade. The read line names `PROJECT.md`'s `## Stack & run commands` and `## Quality bar` (QA also `### The binding gate`) instead of the whole file; the self-test fails if a project's `PROJECT.md` lacks one. Put `tier` (1, 2 or 3) in each issue object of the runner payload; any other value is refused by name before an agent starts, and the brief then says TIER 1 skips brainstorming and writing-plans. The brief says "TDD for code; none for a docs-only diff", a diff touching a `CODE_GLOBS` or `TEST_GLOBS` path counting as code, a wave worktree leg is no longer also told to create the branch its worktree adds, and every leg is told to declare no hat and never write `.kit/session-role`, which the seat's declaration covers. Nothing to do; a runner you edited is a hand merge.

@@ -1302,11 +1302,11 @@ _has_text() {
   return 1   # return-class: predicate
 }
 
-# _consumer_setup <dir> — run the project's setup-consumer.sh against its consumer repository; sets the
+# _consumer_setup <dir> [option…] — run the project's setup-consumer.sh against its consumer repository; sets the
 # caller's `out` and `rc`.
 _consumer_setup() {
   out="$( cd "$1/consumer" && env VENDORED_NAME=thing ARTIFACT_GLOB='thing-*.tgz' VENDORED_REPO_URL="file://$1/upstream" \
-            bash "$1/consumers/setup-consumer.sh" 2>&1 )"; rc=$?
+            bash "$1/consumers/setup-consumer.sh" "${@:2}" 2>&1 )"; rc=$?
 }
 
 # _consumer_project <dir> — a throwaway upstream (a dist branch carrying one artifact, tagged v1.0.0) and a
@@ -1984,6 +1984,17 @@ case_setup_consumer_names_the_dropped_documents_and_keeps_a_different_updater() 
   [ "$rc" -ne 0 ] || cf "(c) onboarding replaced a consumer's differing updater copy (rc=0)"
   _has_text "$out" 'diff ' && _has_text "$out" 'Next:' || cf "(c) the refusal names no way forward: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
   grep -qF '# kept by the consumer' "$P/consumer/scripts/update_vendored.sh" || cf "(c) the consumer's copy was overwritten"
+  # (c2) the refusal names the route that keeps the consumer's own updater, and that route works and leaves it as it is.
+  _has_text "$out" '--keep-updater' || cf "(c2) the refusal names no route that keeps the consumer's own updater: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  _consumer_setup "$P" --keep-updater
+  [ "$rc" -eq 0 ] || cf "(c2) onboarding with --keep-updater over a differing updater failed (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  grep -qF '# kept by the consumer' "$P/consumer/scripts/update_vendored.sh" || cf "(c2) --keep-updater replaced the consumer's copy"
+  _has_text "$out" 'Copied scripts/update_vendored.sh' && cf "(c2) --keep-updater says it copied the updater"
+  # (c3) with nothing to keep it is the ordinary onboarding: the updater is copied.
+  _consumer_reset "$P"
+  _consumer_fill "$upd" pin first refresh config docs
+  _consumer_setup "$P" --keep-updater
+  [ "$rc" -eq 0 ] && [ -f "$P/consumer/scripts/update_vendored.sh" ] || cf "(c3) --keep-updater with no updater there did not onboard as usual (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
 
   # (d) an updater that does not know --print-docs: onboarding still completes.
   _consumer_reset "$P"
