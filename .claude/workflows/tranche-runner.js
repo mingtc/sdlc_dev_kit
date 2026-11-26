@@ -12,9 +12,13 @@ export const meta = {
 //         defaultModel?, defaultEffort?,
 //         issues: [{id, branch, title, devModel, devEffort, qaModel, qaEffort,
 //                   devAgentType?, qaAgentType?, gates?, depends_on?, extraDev?, extraQA?,
-//                   role?, docsPath?, parkable?, signoff?}] }
+//                   role?, docsPath?, parkable?, signoff?, tier?}] }
 //
 // There is no `slug` field, deliberately: the mover resolves the card path from the id.
+//
+// `tier` is 1, 2 or 3, the issue's rigor tier from the run plan: the Dev brief states it, and TIER 1
+// skips brainstorming and writing-plans. Unset, the leg runs the full skill chain; any other value is
+// refused by name at 0 agents.
 //
 // `parkable: true` means a Dev status=blocked MAY close the issue, never unreviewed: a park is a
 // CLOSE, and every close gets fresh eyes. A park-QA leg verifies the park is TRUE. PASS →
@@ -80,12 +84,17 @@ function holdLanding(issue) {
   return `do NOT land it: no ./scripts/finish-pr.sh and no merge by hand. This issue records no sign-off decision (signoff is unset), and a runner QA leg never merges net-new public surface on its own PASS: park it. Leave the branch unmerged and the issue in dev_complete/, append the progress.md QA line as "verified, not landed: sign-off not recorded", and report landing=deferred. That is a SUCCESS (LAND_READY), not a failure: the operator lands it after reading the diff, or sets signoff and re-runs.`
 }
 
+// THE TIER LINE, shared with wave-runner.js and held identical by the self-test. The run plan places each issue on
+// the rigor-tier ladder (process/doctrine/rigor-tiers.md); the runner carries that into the Dev brief and invents none.
+const TIERS = ['1', '2', '3']
+const tierOf = issue => issue.tier === undefined ? 'not set, so run the full skill chain' : `TIER ${issue.tier}`
+
 // An omitted issue list is refused by name, at 0 agents. A misspelled per-issue key is refused by
 // name too: `depends_on` defaults to [], so a typo (`depends_ons`) would otherwise run the issue
 // solo.
 const ISSUE_KEYS = new Set(['id', 'branch', 'title', 'devModel', 'devEffort', 'qaModel', 'qaEffort',
   'devAgentType', 'qaAgentType', 'gates', 'depends_on', 'extraDev', 'extraQA', 'role', 'docsPath',
-  'parkable', 'signoff'])
+  'parkable', 'tier', 'signoff'])
 if (Array.isArray(ARGS.issues)) {
   const strays = []
   for (const it of ARGS.issues) {
@@ -100,6 +109,9 @@ if (Array.isArray(ARGS.issues)) {
   const badSignoff = ARGS.issues.filter(it => it && typeof it === 'object' && it.signoff !== undefined && !SIGNOFF.includes(it.signoff))
     .map(it => `${it.id || '<no id>'}.signoff=${JSON.stringify(it.signoff)}`)
   if (badSignoff.length) throw new Error(`tranche-runner: signoff must be ${SIGNOFF.join(' or ')}, or omitted (which holds the landing): ${badSignoff.join(', ')}`)
+  const badTier = ARGS.issues.filter(it => it && typeof it === 'object' && it.tier !== undefined && !TIERS.includes(String(it.tier)))
+    .map(it => `${it.id || '<no id>'}.tier=${JSON.stringify(it.tier)}`)
+  if (badTier.length) throw new Error(`tranche-runner: tier must be ${TIERS.join(', ')}, or omitted: ${badTier.join(', ')}`)
 }
 
 if (!Array.isArray(ARGS.issues) || ARGS.issues.length === 0) {
@@ -168,11 +180,12 @@ HARD CAP — YOU ARE A LEAF WORKER: do NOT spawn subagents, and do not run workf
 this work yourself, in this context. Fan-out is the coordinator's decision, never yours.
 
 Ground rules (non-negotiable):
-- Read PROJECT.md first, then AGENTS.md, then your role doc, then the issue file. The issue's AC is the contract.
+- Read PROJECT.md first (only its "## Stack & run commands" and "## Quality bar"; QA also "### The binding gate"), then AGENTS.md, your role doc and the issue file.
 - QUOTA-LEAN: targeted reads only; NEVER Read an image or a binary file and never screenshot (verify an artifact by hash / size / listing; a QA leg may cite an artifact row by path plus full blob sha, never reading the image); no full-suite or repeated-build runs beyond the gates named below.
-- OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact (what+why, no transcripts); Activity and progress.md notes carry evidence POINTERS (file:line, command + its result line), not pasted output.
+- OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact; Activity and progress.md notes carry evidence POINTERS, not pasted output.
 - REPORT CONTRACT (process/MANUAL.md § The leg-report contract): type every claim in the structured result — observed (a command with its output, or a path, a line and a verbatim quote of that line), inferred (with what you concluded it from), not_checked (what you did not check). A claim you did not see yourself is not observed. You dispatch nothing, so children is none.
 - No AI co-author trailers in commits. Never commit a secrets file. Role-prefixed commit subjects.
+- Declare no hat: the seat's .kit/session-role covers this leg; never write that file.
 - ZERO-DRIFT discipline unless the issue explicitly consents otherwise: NO change to the project's pinned output. Any golden/snapshot/fixture diff caused by your change is a bug in your change, not a fixture to update.
 - Board moves only via ./scripts/move-issue.sh (never move files by hand). The scripts commit+push via the kanban worktree.${CFG.liveRules ? `
 - ${CFG.liveRules}` : ''}
@@ -312,10 +325,10 @@ function devPrompt(issue, fixNotes) {
   // schema rejects.
   const deps = Array.isArray(issue.depends_on) ? issue.depends_on : []
   const chain = deps.length
-    ? `DEPENDENCY CHAIN — VERIFY FIRST: this issue depends on ${deps.join(', ')} being LANDED on ${CFG.trunk}. Before any work: git log --oneline --grep to confirm each predecessor's "→ qa_complete" landing commit exists on ${CFG.trunk} AND its issue file sits in progress/qa_complete/ or progress/done/. If any link is missing, STOP immediately: return status=blocked with the evidence. Never work past a missing chain.`
-    : `This issue has no dependencies inside the tranche.`
+    ? `DEPENDENCY CHAIN — VERIFY FIRST: this issue depends on ${deps.join(', ')} being LANDED on ${CFG.trunk}. Before any work: git log --oneline --grep to confirm each predecessor's "→ qa_complete" landing commit exists on ${CFG.trunk} AND its issue file sits in progress/qa_complete/ or progress/done/. If any link is missing, STOP: return status=blocked with the evidence.`
+    : ''
   const workMode = issue.docsPath
-    ? `DOCS/PROCESS PATH (the direct-to-trunk lite variant per AGENTS.md — this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you find yourself needing to touch a code path, STOP and return blocked — that would be mis-scoped.`
+    ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need a code path, STOP and return blocked: mis-scoped.`
     : `CODE PATH: create branch ${issue.branch} from a fresh ${CFG.remote}/${CFG.trunk} and work there.`
   const resume = fixNotes
     ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch (git switch ${issue.branch}, do not recreate it)`}:\n${fixNotes}`
@@ -325,7 +338,8 @@ ${COMMON}
 ${chain}
 ${resume}
 Requirements:
-- ${issue.docsPath ? 'Docs work: no TDD cycle — each AC still needs its own evidence pointer (file:line or command + result).' : 'TDD per the test-driven-development skill: failing test first, no exceptions.'}
+- Tier: ${tierOf(issue)}. TIER 1 skips brainstorming and writing-plans.
+- TDD for code; none for a docs-only diff. A diff touching a path CODE_GLOBS or TEST_GLOBS declares is code: failing test first. Each AC needs an evidence pointer.
 - ${CFG.gateCmd} green before handoff; paste the observed result line into test_evidence.
 - Every AC has a passing test, or a documented justification in progress.md for why it cannot be automated. For an AC whose deliverable is prose describing code behaviour, being a description is NOT that justification: each behavioural claim needs a test or a file:line QA can check it against.
 - ${issue.docsPath ? `Ensure all commits are pushed to ${CFG.trunk}. THEN the board move:` : 'Push the work branch. THEN the board move:'} ./scripts/move-issue.sh ${issue.id} dev_complete --role ${role} --note "..." — the dev_complete move IS part of done-ness; the issue is not done until the board says so.
