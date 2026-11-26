@@ -2471,6 +2471,7 @@ _blank_ladder_row() {
     index($0, want) == 1 {
       for (i = 3; i <= 4; i++) {
         if (match($i, /`[^`]*`/)) $i = substr($i, 1, RSTART - 1) "`<fill in>`" substr($i, RSTART + RLENGTH)
+        else $i = " `<fill in>` "   # a cell a fill wrote as prose (DECLARED NONE — …) holds no backtick to replace
       }
     }
     { print }
