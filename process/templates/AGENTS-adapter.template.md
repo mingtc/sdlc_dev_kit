@@ -39,7 +39,7 @@ it needs, and offer to enable it; enable one only on their yes.
    resolves a kit contradiction or silence (not a recorded departure from a setting's default), and a kit refusal, `⚠` or hook denial you
    did not clear by doing what it printed (M5), are findings. Write the entry in the same commit as the append, or before your next action
    for a refusal (`process/MANUAL.md` § Kit feedback); a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead, and the orchestrator writes the entry.
-6. **`KIT_UNATTENDED=1`:** a step that waits on a reply has no one to answer it: ask `./scripts/ask.sh`, take the working default, record it in `progress.md`, carry on.
+6. **`KIT_UNATTENDED=1`:** a skill step that waits on a reply (brainstorming's design approval, writing-plans' choice) has no one to answer it: ask `./scripts/ask.sh`, take the working default, record it in `progress.md`, carry on.
 
 ## Roles
 
@@ -149,8 +149,8 @@ subtasks) is for **<your threshold — e.g. work spanning multiple issues in one
 
 ## Where the rest of the process lives
 
-Closing a session, execution discipline, board moves and the Dev → QA handoff are the sections of
-[`process/MANUAL.md`](process/MANUAL.md) it names; every gate's contract is [`process/contracts/README.md`](process/contracts/README.md);
+Closing a session, execution discipline, board moves and the Dev → QA handoff are, in
+[`process/MANUAL.md`](process/MANUAL.md), § Session close ritual, § Execution discipline, § Kanban rules and § The Dev → QA handoff; every gate's contract is [`process/contracts/README.md`](process/contracts/README.md);
 the doctrine is [`process/doctrine/`](process/doctrine/); hosting, starting from nothing and extraction are
 [`process/GIT-HOSTING.md`](process/GIT-HOSTING.md), [`process/SEED.md`](process/SEED.md) and [`process/EXTRACTION.md`](process/EXTRACTION.md).
 **Taking a newer kit:** run it when you hold the release, unless a leg is mid-card; then record the deferral as a work item, or
