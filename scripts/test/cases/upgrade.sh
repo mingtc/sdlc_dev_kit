@@ -967,6 +967,51 @@ case_kit_upgrade_says_when_it_writes_scripts_under_a_card_in_flight() {
   teardown
 }
 
+# =============================================================================
+# CASE — THE FILES OF AN ADD-ON THE PROJECT DELETED COME UP AS ONE MERGE ITEM FOR ITS DIRECTORY.
+#
+# process/MODULES.md lets a project delete modules/<name>/ and keep its manifest rows. A kit that then changes (or adds) files
+# there used to give one merge item for each. The project's manifest holds the directory's module.manifest row, so the files of
+# a directory that is gone and has one are one item: how many files, and where their new copies are staged (each is still
+# staged, so nothing is lost). A removed file that is no add-on's keeps its own item, and so does a file of an add-on whose
+# directory is present.
+# =============================================================================
+case_kit_upgrade_gives_one_item_for_the_files_of_a_deleted_add_on_directory() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh gives one merge item for the directory of an add-on the project deleted, naming how many files and where the copies are staged, still stages each, and keeps one item each for a removed file that is no add-on's and a file of an add-on whose directory is present"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  KU_OLD="$SB_TMP/kit-old"; KU_NEW="$SB_TMP/kit-new"; KU_T="$SB_TMP/project"; KU_ELSE="$SB_TMP/elsewhere"
+  rm -rf "$KU_OLD" "$KU_NEW" "$KU_T" "$KU_ELSE"; mkdir -p "$KU_ELSE"
+  _ku_kit "$KU_OLD" 0.1.0 old; _ku_kit "$KU_NEW" 0.2.0 new
+  local d v
+  for d in "$KU_OLD" "$KU_NEW"; do
+    mkdir -p "$d/modules/gone/sub" "$d/modules/kept"
+    printf 'name: gone\n' > "$d/modules/gone/module.manifest"; printf 'name: kept\n' > "$d/modules/kept/module.manifest"
+    v=1; [ "$d" = "$KU_NEW" ] && v=2
+    printf 'a%s\n' "$v" > "$d/modules/gone/a.txt"; printf 'b%s\n' "$v" > "$d/modules/gone/sub/b.txt"; printf 'k%s\n' "$v" > "$d/modules/kept/k.txt"
+    printf 'r%s\n' "$v" > "$d/lone.txt"
+  done
+  printf 'new\n' > "$KU_NEW/modules/gone/added.txt"
+  _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+  _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+  rm -rf "$KU_T/modules/gone" "$KU_T/lone.txt"; printf 'k1 mine\n' > "$KU_T/modules/kept/k.txt"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the project deletes an add-on and a file" >/dev/null 2>&1
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
+  local cl="$KU_T/$KU_CHECKLIST_REL"
+  [ "$(grep -c '^- \[ \] merge modules/gone/ ' "$cl")" -eq 1 ] || cf "no single item names modules/gone/: $(grep -F 'modules/gone' "$cl" | tr '\n' '|' | cut -c1-300)"
+  grep -F 'merge modules/gone/ ' "$cl" | grep -F '3 file(s)' | grep -F '.kit-upgrade/files/modules/gone/' >/dev/null || cf "the directory's item does not say 3 files and where the copies are staged: $(grep -F 'merge modules/gone/ ' "$cl" | cut -c1-300)"
+  grep -E '^- \[ \] merge modules/gone/[a-z]' "$cl" >/dev/null && cf "a file of the deleted add-on still has its own item: $(grep -E 'merge modules/gone/[a-z]' "$cl" | tr '\n' '|' | cut -c1-200)"
+  [ -f "$KU_T/.kit-upgrade/files/modules/gone/a.txt.kit-new" ] && [ -f "$KU_T/.kit-upgrade/files/modules/gone/sub/b.txt.kit-new" ] && [ -f "$KU_T/.kit-upgrade/files/modules/gone/added.txt.kit-new" ] \
+    || cf "a new copy of a file of the deleted add-on was not staged: $(find "$KU_T/.kit-upgrade/files" -type f | tr '\n' ' ' | cut -c1-300)"
+  grep -F 'merge lone.txt' "$cl" | grep -F 'this project removed it' >/dev/null || cf "a removed file that is no add-on's lost its own item: $(grep -F lone "$cl" | tr '\n' '|')"
+  grep -F 'merge modules/kept/k.txt' "$cl" >/dev/null || cf "a file of an add-on whose directory is present lost its own item: $(grep -F kept "$cl" | tr '\n' '|')"
+  finish "$L"
+  teardown
+}
+
 # _ku_todo_card <id> — a card minted and left in todo/: no branch, and no forks: line, which the new
 # kit's landing would refuse if it were read.
 _ku_todo_card() {

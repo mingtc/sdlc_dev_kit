@@ -1172,6 +1172,15 @@ fi
 
 # ── WRITE ─────────────────────────────────────────────────────────────────────
 # staged_rel <path> — where a merge item's new copy goes: disarmed, never under a live name.
+# removed_addon_dir <path> — the directory of an add-on this project deleted that <path> sits in, or nothing: the project's
+# manifest holds that directory's module.manifest row and the directory is gone from the tree.
+removed_addon_dir() {
+  local d
+  [ -f "$OLD_MAN" ] || return 0
+  d="$(awk -F'  ' -v p="$1" '!/^#/ && $2 ~ /\/module\.manifest$/ { d = substr($2, 1, length($2) - 16); if (index(p, d "/") == 1) { print d; exit } }' "$OLD_MAN")"
+  [ -z "$d" ] || [ -d "$TGT/$d" ] || printf '%s' "$d"
+  return 0
+}
 # merge_keep <path> — what a merge item for a file holding the project's own stamped values must keep.
 merge_keep() {
   case "$1" in
@@ -1362,11 +1371,33 @@ MODNAMES_EOF
 
   if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
     echo; echo "## Files"; echo
-    i=0
+    i=0; GRP_DIRS=""; GRP_N=""
     while [ "$i" -lt "${#MERGE[@]}" ]; do
+      g="$(removed_addon_dir "${MERGE[$i]}")"
+      if [ -n "$g" ]; then
+        # A file of an add-on whose directory this project deleted: one item for the directory, not one for each file.
+        case "
+$GRP_DIRS
+" in *"
+$g
+"*) ;; *) GRP_DIRS="${GRP_DIRS:+$GRP_DIRS
+}$g" ;; esac
+        i=$((i + 1)); continue
+      fi
       echo "- [ ] merge ${MERGE[$i]} — ${MERGE_WHY[$i]}$(merge_keep "${MERGE[$i]}"); the new copy is $(staged_rel "${MERGE[$i]}")"
       i=$((i + 1))
     done
+    while IFS= read -r g; do
+      [ -n "$g" ] || continue
+      n_g=0; i=0
+      while [ "$i" -lt "${#MERGE[@]}" ]; do
+        [ "$(removed_addon_dir "${MERGE[$i]}")" = "$g" ] && n_g=$((n_g + 1))
+        i=$((i + 1))
+      done
+      echo "- [ ] merge $g/ — this project removed this add-on's directory, and the kit changed or added $n_g file(s) in it; keep it removed, or merge the new copies under $STAGE_DIR/files/$g/ (each ends in .kit-new) for any you want"
+    done <<GRP_EOF
+$GRP_DIRS
+GRP_EOF
     [ -z "$UNS_REFUSED_N" ] || [ "${#MERGE[@]}" -eq 0 ] || echo "- [ ] for each merge item above whose old shipped copy could not be rebuilt: diff this project's file against its new copy, keep only your own lines in the new copy (leave <PREFIX> and <trunk> as written), save it as the project's file, and tick the item; --finish checks only that no role document or template still reads <your prefix>-NNN, not the trunk"
     for l in ${MOD_STAGED[@]+"${MOD_STAGED[@]}"}; do
       IFS='|' read -r mn t s w mst <<< "$l"
