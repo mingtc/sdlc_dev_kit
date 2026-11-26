@@ -41,7 +41,7 @@ _RD_ADAPTER='process/templates/AGENTS-adapter.template.md'
 _RD_UNMANDATE='read the section a step cites'
 # Paths the adapter and the stub name without telling a session to read them (a module hint, a rule cite, a log it writes to, the template SEED builds from):
 # an on-demand row of one needs only a quote of the text that names it, while the line that names it holds no "read" (_rd_cite_clean).
-_RD_CITED='process/MODULES.md process/contracts/role-gate.md progress.md process/templates/AGENTS-adapter.template.md'
+_RD_CITED=''
 
 # _rd_adopted <root> — AGENTS.md no longer carries the scaffolding sentinel: the project is the owner of its adapter,
 # its PROJECT.md is filled, and the kit's reading set is no longer what it reads.
