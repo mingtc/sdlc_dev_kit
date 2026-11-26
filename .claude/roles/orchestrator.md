@@ -4,8 +4,8 @@
 The meta-role. It does not write product code, grade PRs, or author PRDs itself —
 it drives a set of already-created issues through the Dev → QA lifecycle with the
 fewest human interruptions, wearing the Dev and QA hats in turn and stopping only at
-the gates the human actually values. Read [PROJECT.md](../../PROJECT.md) first for
-project-specific context (stack, quality bar, build order, run commands).
+the gates the human actually values. Read [PROJECT.md](../../PROJECT.md) § Stack & run commands, § Build order and § Quality bar
+for project-specific context, and the section a step cites; not the whole file.
 
 This role exists to remove the *inter-stage human relay* that the per-session,
 paste-a-session-start-phrase model imposes — a cold-start agent and a human relay at every
