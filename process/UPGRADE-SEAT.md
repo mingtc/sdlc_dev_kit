@@ -42,10 +42,10 @@ git reset -q <remote>/<trunk>
 
 `<remote>` is the project's publication remote: `KWT_REMOTE`, default `origin`.
 
-The first command lands exactly the paths `git status` lists, with git's own quoting (name a path with a space or an odd byte yourself), and never `.kit/`: a hat file is never
-committed, and at the first landing the project's own commit hook may be the old copy, which does not
-refuse it. The `--message` follows the project's commit conventions. The command does not filter `CODE_GLOBS`: a path it matches is
-code, so replace the `$(…)` with the paths that are not, and land the code by the project's code route. Make few landings: the staged
+The first command lands exactly the paths `git status` lists, with git's own quoting (name a path
+with a space or an odd byte yourself), and never `.kit/`: a hat file is never committed, and at the
+first landing the project's own commit hook may be the old copy, which does not refuse it. The `--message` follows the project's commit conventions. The command does not filter `CODE_GLOBS`: a path it matches is code, so replace the `$(…)` with the
+paths that are not, and land the code by the project's code route. Make few landings: the staged
 tree and checklist (step 2), the marked checklist (step 3), the archive (step 6), the handoff (step 7).
 
 1. **Declare your hat in the main checkout this session started in** (`.kit/session-role`, one line
@@ -71,7 +71,8 @@ tree and checklist (step 2), the marked checklist (step 3), the archive (step 6)
    unpack wrote is not committed; `remove` keeps a member the project already committed). The full run is longer than one tool call:
    run it in the background and wait for it to finish inside the same turn. Never end the turn on a
    statement while it runs, since a headless session's exit stops its background work. Put its tally in
-   the handoff; a run started in the background reports one SKIP, the signalled-cut case's HUP leg, because HUP is ignored there, and that is expected. Then
+   the handoff; a run started in the background skips the signalled-cut case's HUP leg, because HUP is
+   ignored there, and that is expected. Then
    `<worktree>/scripts/kit-upgrade.sh --finish --into <worktree>` once every item is marked and the marked
    checklist is landed. Finishing refuses on an unmarked item, a failing `Verify:` command, or an open
    card the new kit's landing checks would refuse; fix what it names, never route around it. It writes

@@ -152,7 +152,7 @@ _kit_mod_need_known() {
 # _kit_mod_unlock is the exit trap's half.
 KIT_MOD_LOCK=""
 _kit_mod_lock() {
-  local gd d pid="" pid2 n=0
+  local gd d pid="" pid2 n=0 gone=0
   gd="$(git -C "$KIT_MOD_ROOT" rev-parse --git-dir 2>/dev/null)" || return 0
   case "$gd" in /*) ;; *) gd="$KIT_MOD_ROOT/$gd" ;; esac
   d="$gd/kit-module.lock"
@@ -165,7 +165,11 @@ _kit_mod_lock() {
       KIT_MOD_LOCK="$d"
       return 0
     fi
-    [ -d "$d" ] || kit_refuse 1 module-no-lock "Error: could not make the lock directory $d." "Next: check that $gd is writable, then run this again; nothing was changed."
+    if [ ! -d "$d" ]; then
+      # A holder may have released between the failed mkdir and this test: look once more before saying the directory cannot be made.
+      [ "$gone" -eq 0 ] || kit_refuse 1 module-no-lock "Error: could not make the lock directory $d." "Next: check that $gd is writable, then run this again; nothing was changed."
+      gone=1; continue
+    fi
     pid="$(cat "$d/pid" 2>/dev/null || true)"
     if [ -n "$pid" ]; then
       kill -0 "$pid" 2>/dev/null && break
@@ -174,7 +178,9 @@ _kit_mod_lock() {
     fi
     if mkdir "$d.reap" 2>/dev/null; then
       pid2="$(cat "$d/pid" 2>/dev/null || true)"
-      [ "$pid2" != "$pid" ] || rm -rf "$d"
+      # Still the stale lock we judged: the same pid, or no pid and old. A lock with no pid that is young is a holder between its
+      # mkdir and its write, and the claim does not take it.
+      if [ "$pid2" = "$pid" ] && { [ -n "$pid" ] || [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then rm -rf "$d"; fi
       rmdir "$d.reap" 2>/dev/null || true
     else
       [ -z "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ] || rmdir "$d.reap" 2>/dev/null || true

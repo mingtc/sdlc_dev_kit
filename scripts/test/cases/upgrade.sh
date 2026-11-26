@@ -1006,6 +1006,7 @@ case_kit_upgrade_gives_one_item_for_the_files_of_a_deleted_add_on_directory() {
   grep -E '^- \[ \] merge modules/gone/[a-z]' "$cl" >/dev/null && cf "a file of the deleted add-on still has its own item: $(grep -E 'merge modules/gone/[a-z]' "$cl" | tr '\n' '|' | cut -c1-200)"
   [ -f "$KU_T/.kit-upgrade/files/modules/gone/a.txt.kit-new" ] && [ -f "$KU_T/.kit-upgrade/files/modules/gone/sub/b.txt.kit-new" ] && [ -f "$KU_T/.kit-upgrade/files/modules/gone/added.txt.kit-new" ] \
     || cf "a new copy of a file of the deleted add-on was not staged: $(find "$KU_T/.kit-upgrade/files" -type f | tr '\n' ' ' | cut -c1-300)"
+  [ "$(sed -n 's/^  to merge \([0-9]*\) .*/\1/p' "$SB_TMP/up.out")" = "$(grep -c '^- \[ \] merge ' "$cl")" ] || cf "the summary's 'to merge' count is not the number of merge items on the checklist (the grouped directory counts once): $(grep -F 'to merge' "$SB_TMP/up.out") vs $(grep -c '^- \[ \] merge ' "$cl")"
   grep -F 'merge lone.txt' "$cl" | grep -F 'this project removed it' >/dev/null || cf "a removed file that is no add-on's lost its own item: $(grep -F lone "$cl" | tr '\n' '|')"
   grep -F 'merge modules/kept/k.txt' "$cl" >/dev/null || cf "a file of an add-on whose directory is present lost its own item: $(grep -F kept "$cl" | tr '\n' '|')"
   finish "$L"

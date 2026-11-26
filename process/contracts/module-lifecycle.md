@@ -113,7 +113,7 @@ what "enabled" and "disabled" must mean.
 ## 3. REFUSAL CONDITIONS
 
 - An unknown module (one the kit ships none of and the record does not name), or a name that is not a module name ⇒ refuse, pointing at the list.
-- An enable or a disable while another one's lock in this project's git directory is held by a live process ⇒ refuse (`module-busy`), writing nothing: two at once shared the record's side file and undid each other.
+- An enable or a disable while another one's lock in this project's git directory is held by a live process ⇒ refuse (`module-busy`), writing nothing (a lock directory that cannot be made, or a pid that cannot be written into it, is `module-no-lock`): two at once shared the record's side file and undid each other.
 - A manifest that does not read (a missing name or version, an unknown key, a source that is not a
   file of the module, a source carrying an armed name, a path not in canonical form, two entries on one
   path or two blocks in one slot of one file) ⇒ refuse, naming the line.

@@ -1369,6 +1369,7 @@ MODNAMES_EOF
     done
   fi
 
+  MERGE_ITEMS=0   # the merge items the checklist carries: a deleted add-on's directory is one, however many files it stages
   if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
     echo; echo "## Files"; echo
     i=0; GRP_DIRS=""; GRP_N=""
@@ -1385,10 +1386,12 @@ $g
         i=$((i + 1)); continue
       fi
       echo "- [ ] merge ${MERGE[$i]} — ${MERGE_WHY[$i]}$(merge_keep "${MERGE[$i]}"); the new copy is $(staged_rel "${MERGE[$i]}")"
+      MERGE_ITEMS=$((MERGE_ITEMS + 1))
       i=$((i + 1))
     done
     while IFS= read -r g; do
       [ -n "$g" ] || continue
+      MERGE_ITEMS=$((MERGE_ITEMS + 1))
       n_g=0; i=0
       while [ "$i" -lt "${#MERGE[@]}" ]; do
         [ "$(removed_addon_dir "${MERGE[$i]}")" = "$g" ] && n_g=$((n_g + 1))
@@ -1452,7 +1455,7 @@ echo "kit-upgrade: $TGT, kit $CUR_V → $NEW_V (staged; process/KIT-VERSION is u
 echo "  replaced ${#REPLACED[@]}, added ${#ADDED[@]}, already current $n_current, unchanged upstream (kept as you have them) $n_kept"
 [ "${#UNS_STAMPED[@]}" -eq 0 ] || echo "  stamped by an older kit-init.sh and put back to the kit's copy, with the project's values kept in scripts/config.sh and process/ROLES: ${#UNS_STAMPED[@]}"
 [ -z "$UNS_REFUSED_N" ] || echo "  stamped files that could not be shown to hold only stamps, left as they are: $(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF { n++ } END { print n+0 }') (each is a merge item when the kit changed it)"
-echo "  to merge ${#MERGE[@]} (new copies in $STAGE_DIR/files/), removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
+echo "  to merge $MERGE_ITEMS (new copies in $STAGE_DIR/files/), removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
 [ "${#BLOCKED[@]}" -eq 0 ] || echo "  kept, not replaced (this project is past the kit's day-one scaffolding there) ${#BLOCKED[@]}"
 [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): written $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"
 [ -z "$DEGRADED" ] || echo "  every file the kit changed that differs here is a merge item, because $DEGRADED."
