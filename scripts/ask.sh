@@ -25,7 +25,9 @@
 #      FOURTH state) — the question file's own path, so the register names its record rather
 #      than merely promising one exists. With --decision D-NN naming an entry that HAS a
 #      standing ruling: that ruling is NEVER touched — it is what work proceeds under until the
-#      principal answers, and this call only records the question. Without --decision, or with
+#      principal answers, and this call only records the question. With --decision D-NN naming
+#      an entry that already holds a WORKING DEFAULT from an earlier ask: that default is left as
+#      it is too, and the output says the entry holds a provisional default, not a standing ruling. Without --decision, or with
 #      an id naming no live entry: records nothing in the register — the question file itself IS
 #      where the default is recorded, and the principal answers by adding an `**Answer` block to it.
 #   3. writes ONE progress record (class=info, actor <role>, `asked=<rule-id-shaped slug>`) so
@@ -35,7 +37,7 @@
 #
 # It refuses through kit_refuse — never asking is not a silent success: a required argument
 # missing (exit 2), --role not among the declared roles (exit 1), --card not shaped like a card id
-# (exit 2) or naming no card on the board (exit 1), a question or default holding a line that starts `**Answer` (exit 1), no principal or channel declared in
+# (exit 2) or naming no card on the board (exit 1), --decision not shaped like an id (exit 2), a question or default holding a line that starts `**Answer` (exit 1), no principal or channel declared in
 # PROJECT.md, an unusable channel, or --role equal to the declared principal (exit 1; the asker
 # may not be the seat that answers). Every rule id is in process/contracts/ask.md § 3.
 #
@@ -48,8 +50,8 @@
 #   --role <role>        who is asking — one of this project's declared roles, and not the
 #                         declared principal (PROJECT.md `principal:`). Required.
 #   --default "<text>"   the working default to proceed under. Required.
-#   --decision <D-NN>    the requirements/DECISIONS.md entry this question could overturn.
-#                         Optional; without it the question file alone carries the default.
+#   --decision <D-NN>    the requirements/DECISIONS.md entry this question could overturn (letters,
+#                         a hyphen, digits). Optional; without it the question file alone carries the default.
 #   --card <ID>          the card this question parks (a card in `blocked/` on it, or about to be):
 #                         recorded in the question file so a later reader can tie the answer to the
 #                         card. Optional; a question that parks no card is legal. Name the question
@@ -127,6 +129,14 @@ for _txt in "$QUESTION" "$DEFAULT_TXT"; do
       "Next: reword it so no line starts '**Answer' (quote the line with a leading '> ', or drop the bold), then re-run."
   fi
 done
+
+# THE DECISION, when named, is an id: letters, a hyphen and digits, as a card id is. It reaches two patterns below (the heading grep and the awk that
+# amends a withdrawn entry's Ruling line), so a `.`, a `*`, a bracket or a newline in it would match other headings or none.
+if [ -n "$DECISION" ]; then
+  [[ "$DECISION" =~ ^[A-Za-z][A-Za-z0-9]*-[0-9]+$ ]] || kit_refuse 2 ask-decision-malformed \
+    "Error: --decision is not a decision id (letters, a hyphen and digits, e.g. D-09). Nothing was written." \
+    "Next: re-run with --decision set to the id of the requirements/DECISIONS.md entry this question could overturn (grep '^### ' requirements/DECISIONS.md), or leave --decision off."
+fi
 
 # THE PARKED CARD, when named, is an id shaped like a card's (`<PREFIX>-N`, or a slice's
 # `<PREFIX>-N-sM`) and a card file the board holds: in the working tree, or in the board mover's
@@ -270,7 +280,7 @@ QREL="${QFILE#"$ROOT"/}"
 #    lift D-09). Only an entry with NO current ruling — the register's
 #    WITHDRAWN state, § The THIRD state — has anywhere for a working default to go.
 DEC="$ROOT/requirements/DECISIONS.md"
-DECISION_STATE="none"        # none | withdrawn | standing
+DECISION_STATE="none"        # none | withdrawn | provisional | standing
 CUR_RULING=""
 if [ -n "$DECISION" ] && [ -f "$DEC" ] && grep -qE "^### ${DECISION}( |—|$)" "$DEC" 2>/dev/null; then
   CUR_RULING="$(KIT_ASK_ID="$DECISION" awk '
@@ -280,6 +290,7 @@ if [ -n "$DECISION" ] && [ -f "$DEC" ] && grep -qE "^### ${DECISION}( |—|$)" "
   ' "$DEC")"
   case "$(kit_ruling_state "$CUR_RULING")" in
     WITHDRAWN) DECISION_STATE="withdrawn" ;;
+    "WORKING DEFAULT") DECISION_STATE="provisional" ;;
     *)         DECISION_STATE="standing" ;;
   esac
 fi
@@ -289,6 +300,9 @@ TODAY="$(date -u +%Y-%m-%d)"
 case "$DECISION_STATE" in
   withdrawn)
     ANSWER_ROUTE="requirements/DECISIONS.md, entry $DECISION — was WITHDRAWN (no current ruling); this call gives it a WORKING DEFAULT (provisional, asked $TODAY, $QREL)"
+    ;;
+  provisional)
+    ANSWER_ROUTE="requirements/DECISIONS.md, entry $DECISION — already holds a WORKING DEFAULT (provisional) from an earlier ask, left untouched; that default is only provisional, so no ruling stands on it yet. This file records this question and its own default, and the principal answers both"
     ;;
   standing)
     ANSWER_ROUTE="requirements/DECISIONS.md, entry $DECISION — HAS A STANDING RULING, left untouched. That ruling is what this session proceeds under, not the working default; the principal answers whether to change it"

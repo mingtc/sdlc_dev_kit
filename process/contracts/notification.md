@@ -65,6 +65,12 @@ not a caller mistake.
 **Not in:** message formatting for a particular channel — that belongs to the channel adapter, and
 adding a channel means adding one adapter and nothing else.
 
+**Events a seat fires, never a script.** A question filed through `scripts/ask.sh` is an `attention`
+event: `ask.sh` records the question and returns, and the seat that filed it, or the orchestrator that
+dispatched it, sends the ping.
+*Why:* a subagent can call `ask.sh`, and a subagent's call carries no source identity, so a ping from
+the script would either be dropped or attributed to nothing (§ 3).
+
 ## 6. REFERENCE IMPLEMENTATION
 
 > One implementation, not the definition.

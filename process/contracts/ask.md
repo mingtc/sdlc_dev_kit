@@ -68,13 +68,14 @@ interactive prompt nothing will answer.
 | `ask-role-is-principal` | `--role` names the seat `PROJECT.md` declares as principal — the asker may not be the seat that answers; `Next:` re-run with the asking seat's own role, or decide it and record the ruling |
 | `ask-channel-unusable` | the declared channel is not a path inside the repository (by its words, or through a symbolic link), or cannot be created, or is not writable |
 | `ask-card-malformed` | `--card` names something that is not a card id (`<PREFIX>-N`, or a slice's `<PREFIX>-N-sM`); `Next:` re-run with the parked card's id (`ls progress/*/`), or leave `--card` off |
+| `ask-decision-malformed` | `--decision` is not an id (letters, a hyphen, digits: `D-09`); it reaches two patterns, so a `.`, a `*` or a bracket in it would match other entries; `Next:` re-run with the register entry's id (`grep '^### ' requirements/DECISIONS.md`), or leave `--decision` off |
 | `ask-card-not-found` | `--card` is shaped like a card id but names no card under `progress/` in this checkout; `Next:` check the id, pull the trunk if the card is newer, or leave `--card` off |
 | `ask-write-failed` | the question file could not be written |
 | `ask-decisions-write-failed` | `--decision` named a live entry but the register write failed |
 | `ask-unknown-option`, `ask-unexpected-argument` | a mis-invocation |
 
 **Not a refusal:** `--decision` naming an id with no live entry in the register, or naming an
-entry that has a standing ruling. Either way the call still writes the question file and says, in
+entry that has a standing ruling or already holds a working default from an earlier ask. Either way the call still writes the question file and says, in
 its output, where the default is (or is not) recorded — a mistyped id or an already-ruled
 question does not stop the session either.
 
@@ -86,8 +87,9 @@ question does not stop the session either.
 2. With `--decision` naming a WITHDRAWN register entry (no current ruling): that entry's ruling
    now carries the working default in the provisional form, with the question file's path in the
    token, and nothing else in the entry changed.
-3. With `--decision` naming an entry that HAS a standing ruling: that entry is byte-identical to
-   before the call.
+3. With `--decision` naming an entry that HAS a standing ruling, or that already holds a WORKING
+   DEFAULT from an earlier ask: that entry is byte-identical to before the call, and the output says
+   which of the two it is (a provisional default is never called a standing ruling).
 4. Exactly one progress record exists for the call, carrying an `asked=` extra.
 5. The call exits 0 and the caller's own control flow continues — nothing waited on an answer.
 
@@ -96,8 +98,9 @@ question does not stop the session either.
 **In:** who is asking, the question, a working default, and (optionally) a register entry the
 default could overturn and the card the question parks.
 **Out:** one question file's path; where the default is recorded; exit 0.
-**Not in:** waiting for or reading an answer, committing, or judging whether the working default
-was the right one. Those are the principal's and the project's.
+**Not in:** waiting for or reading an answer, committing, notifying, or judging whether the working default
+was the right one. Those are the principal's and the project's; `ask.sh` records, the seat notifies, per
+[`notification.md`](notification.md) § 5.
 
 **The project's half: who reads an answer, and what reconciling it means.** A question file is
 *answered, not reconciled* while it carries an `**Answer` block and no `requirements/DECISIONS.md`

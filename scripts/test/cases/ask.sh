@@ -1333,3 +1333,105 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   ! grep -qF -- '--max-turns' "$t/.claude/skills/start/SKILL.md" || cf "(e) the start skill restates the launch line's flags: one home, and it is the settings example"
   finish "the unattended posture's allow rules name only shipped scripts, cover every script the role docs and skills run (or name it as exempt, and the exemption is not stale), the deny list holds the four fences, and the launch line has dontAsk and both caps, stated once (checked with floor tools, the instrument proven on planted lists)"
 }
+
+# =============================================================================
+# CASE — ASK.SH REFUSES A --decision THAT IS NOT AN ID BEFORE IT READS THE REGISTER, AND NAMES THE RULE.
+# --decision reached two patterns as written (the heading grep, and the awk that amends a withdrawn entry's Ruling line), so `D-9.` matched
+# D-90 and reported D-90's ruling as the entry asked about, and `D-.*` matched every heading. An id is letters, a hyphen and digits, as a card
+# id is; anything else is refused (`ask-decision-malformed`, exit 2, a Next:) with nothing written. An id that names no entry is still not a refusal.
+#   (a) `D-9.`, `D-.*`, `D-1|D-2`, `D-[0-9]`, a leading-space id and a two-line one: each refused, exit 2, the rule on the record, no file, a Next: given;
+#   (b) CONTROL: `D-90` (a live entry), `D-77` (no entry) and `ADR-7` (another register's id shape) ask normally.
+# =============================================================================
+case_ask_refuses_a_decision_that_is_not_an_id_and_names_the_rule() {
+  cf_reset
+  make_sandbox
+  local a="$SB_WORK/scripts/ask.sh" out rc n=0
+  [ -x "$a" ] || { cf "scripts/ask.sh is not in the sandbox"; finish "ask.sh refuses a --decision that is not an id (ask-decision-malformed)"; teardown; return; }
+  _ask_fill_pm "$SB_WORK"
+  mkdir -p "$SB_WORK/requirements"
+  cat > "$SB_WORK/requirements/DECISIONS.md" <<'EOF'
+# DECISIONS.md
+
+## A. test bucket
+
+### D-90 — a standing entry
+
+**Ruling.** Nothing writes to the shared folder.
+**Why.** w.
+**Provenance.** p.
+
+---
+EOF
+  _ask_dec_row() {  # <label> <decision> <want: refuse|ask>
+    n=$((n + 1)); rm -rf "$SB_WORK/dev"
+    rc=0; out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role Dev "Lift it?" --default "Hold." --decision "$2" 2>&1 )" || rc=$?
+    local files; files="$(find "$SB_WORK/dev" -type f -name '*-ask.md' 2>/dev/null | wc -l | tr -d ' ')"
+    if [ "$3" = refuse ]; then
+      [ "$rc" -eq 2 ] || cf "($1) exited $rc, not the refusal's 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+      [ "$files" = 0 ] || cf "($1) a question file was written despite the refusal"
+      grep -q 'refusal=ask-decision-malformed' "$SB_TMP/rec-$n"/*.tsv 2>/dev/null || cf "($1) the record does not carry refusal=ask-decision-malformed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+      printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "($1) the refusal gives no Next:"
+    else
+      [ "$rc" -eq 0 ] || cf "($1 control) exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+      [ "$files" = 1 ] || cf "($1 control) the question file was not written ($files)"
+    fi
+  }
+  _ask_dec_row a 'D-9.' refuse
+  _ask_dec_row b 'D-.*' refuse
+  _ask_dec_row c 'D-1|D-90' refuse
+  _ask_dec_row d 'D-[0-9]' refuse
+  _ask_dec_row e ' D-90' refuse
+  _ask_dec_row f $'D-90\nD-1' refuse
+  _ask_dec_row g 'D-90' ask
+  _ask_dec_row h 'D-77' ask
+  _ask_dec_row i 'ADR-7' ask
+  finish "ask.sh refuses (exit 2, rule ask-decision-malformed, nothing written, Next: given) a --decision that is not letters, a hyphen and digits, and still asks with an id that names a live entry, no entry, or another register's shape"
+  teardown
+}
+
+# =============================================================================
+# CASE — A SECOND ASK ON AN ENTRY THAT HOLDS A WORKING DEFAULT SAYS SO, AND LEAVES THE ENTRY AS IT IS.
+# The first ask on a withdrawn entry turns its Ruling into `WORKING DEFAULT (provisional, ...)`. A second ask on it was read as an entry with a
+# standing ruling: the question file and the terminal said "HAS A STANDING RULING", which a provisional default is not. The entry is still not
+# touched (a later ask must not rewrite the first one's default), and the output now says it holds a working default from an earlier ask.
+# =============================================================================
+case_ask_a_second_ask_on_a_working_default_is_not_called_a_standing_ruling() {
+  cf_reset
+  make_sandbox
+  local a="$SB_WORK/scripts/ask.sh" out rc qfile after
+  [ -x "$a" ] || { cf "scripts/ask.sh is not in the sandbox"; finish "ask.sh calls an entry that holds a working default a working default, not a standing ruling"; teardown; return; }
+  _ask_fill_pm "$SB_WORK"
+  mkdir -p "$SB_WORK/requirements"
+  cat > "$SB_WORK/requirements/DECISIONS.md" <<'EOF'
+# DECISIONS.md
+
+## A. test bucket
+
+### D-09 — shared folder
+
+**Ruling.** WITHDRAWN 2026-09-20 — until the owner answers.
+**Why.** w.
+**Provenance.** p.
+
+---
+EOF
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec1" ./scripts/ask.sh --role Dev "Lift D-09?" --default "Hold: first default." --decision D-09 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(fixture) the first ask exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  grep -F '**Ruling.** WORKING DEFAULT (provisional' "$SB_WORK/requirements/DECISIONS.md" >/dev/null || cf "(fixture) the first ask did not write the working default into D-09"
+  after="$(cat "$SB_WORK/requirements/DECISIONS.md")"
+  sleep 1
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec2" ./scripts/ask.sh --role Dev "Lift D-09 again?" --default "Hold: second default." --decision D-09 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "the second ask exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$after" = "$(cat "$SB_WORK/requirements/DECISIONS.md")" ] || cf "the second ask rewrote D-09's entry, so a later question replaced an earlier one's default"
+  printf '%s\n' "$out" | grep -i 'STANDING RULING' >/dev/null && cf "the terminal calls a provisional working default a standing ruling: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep 'WORKING DEFAULT' >/dev/null || cf "the terminal does not say D-09 holds a working default: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  qfile="$(ls -t "$SB_WORK"/dev/questions/*-ask.md 2>/dev/null | head -1)"
+  if [ -f "$qfile" ]; then
+    grep -i 'STANDING RULING' "$qfile" >/dev/null && cf "the second question file calls the provisional default a standing ruling"
+    grep 'earlier ask' "$qfile" >/dev/null || cf "the second question file does not say the entry holds a working default from an earlier ask"
+  else
+    cf "(fixture) no question file after the second ask"
+  fi
+  finish "a second ask.sh on an entry holding a WORKING DEFAULT leaves the entry byte-identical and says it holds a working default from an earlier ask, never a standing ruling"
+  teardown
+}
