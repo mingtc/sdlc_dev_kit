@@ -4381,7 +4381,8 @@ case_frontmatter_scan_cap_is_enforced() {
 # (the cut point is the harness's, not the kit's), so a
 # long drift report would reach the session as a preview and a file pointer.
 # =============================================================================
-HOOK_OUTPUT_BUDGET=5000   # bytes; the hook's own OUT_BUDGET, far under the harness's ~10,000-byte cut. Every arm heading and the verdict always print, so it is sized above them (4,107 B of headings on a board with all 26 arms present).
+HOOK_OUTPUT_BUDGET=2000   # bytes; the hook's own OUT_BUDGET. It bounds the FINDING lines only: a heading of an arm with a finding, the clean line, the verdict and the not-shown line are never cut.
+HOOK_DELIVERY_BOUND=8000  # bytes; what a whole hook output may reach on the real sandbox board, under the harness's ~10,000-byte cut
 case_session_start_hook_output_stays_within_the_delivery_budget() {
   cf_reset
   make_sandbox
@@ -4389,54 +4390,82 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   local hook="$SB_WORK/scripts/hooks/session-start.sh"
   [ -f "$hook" ] || _fixture_die "case_session_start_hook_output_stays_within_the_delivery_budget: no scripts/hooks/session-start.sh in the sandbox"
 
-  # (a) the real report on a sandbox board is within budget.
+  # (a) the real report on a sandbox board reaches the session whole or cut, and under the harness's cut.
   local out n
   out="$(CLAUDE_PROJECT_DIR="$SB_WORK" bash "$hook" 2>&1)" || true
   n="$(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')"
   [ "$n" -gt 0 ] || cf "(a) the hook printed nothing — the board report did not reach its output"
-  [ "$n" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(a) the hook printed $n bytes on a sandbox board, over the $HOOK_OUTPUT_BUDGET budget"
+  [ "$n" -le "$HOOK_DELIVERY_BOUND" ] || cf "(a) the hook printed $n bytes on a sandbox board, over the $HOOK_DELIVERY_BOUND delivery bound"
 
-  # (b) an oversized report (far past the cut) is bounded; EVERY arm heading and the verdict print; the findings go in until the budget runs out;
-  #     and the one line that is never cut says how many were not shown, so a hidden finding is never a silent one.
-  local stub_root="$SB_TMP/stubroot" i=0 total=0 shown notshown
+  # The stub board: the hook runs a check-board.sh of the case's own, whose report is the heredoc each row writes.
+  local stub_root="$SB_TMP/stubroot" i VERDICT_LINE
+  VERDICT_LINE="── board-drift: findings above ⚠ (informational; exit 0 by convention)"
   mkdir -p "$stub_root/scripts"
-  {
-    printf '#!/bin/sh\n'
-    printf 'echo "[a] first arm — read from: origin/main:"\n'
-    while [ "$i" -lt 60 ]; do
-      i=$((i + 1)); total=$((total + 1))
-      printf 'echo "    ⚠ FINDING-%s card X: in todo/ but last Activity declares in_progress, and this line is long enough to use the budget up"\n' "$i"
-    done
-    printf 'echo "[b] second arm — read from: origin/main:"\n'
-    total=$((total + 1)); printf 'echo "    ⚠ LATE-FINDING-SENTINEL card Y: in the second arm"\n'
-    printf 'echo "[c] third arm — read from: origin/main:"\n'
-    printf 'echo "── board-drift: findings above ⚠ (informational; exit 0 by convention)"\n'
-  } > "$stub_root/scripts/check-board.sh"
-  chmod +x "$stub_root/scripts/check-board.sh"
-  out="$(CLAUDE_PROJECT_DIR="$stub_root" bash "$hook" 2>&1)" || true
-  n="$(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')"
-  [ "$n" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(b) the hook printed $n bytes for an oversized report, over the $HOOK_OUTPUT_BUDGET budget"
-  case "$out" in *"FINDING-1 "*) : ;; *) cf "(b) the bounded output dropped the report's FIRST finding" ;; esac
-  for _h in "[a] first arm" "[b] second arm" "[c] third arm"; do
-    case "$out" in *"$_h"*) : ;; *) cf "(b) the bounded output dropped the heading '$_h'" ;; esac
+  _hk_run() {  # the report on stdin; the hook's output on stdout
+    { printf '#!/bin/sh\ncat <<'"'"'HK_EOF'"'"'\n'; cat; printf 'HK_EOF\n'; } > "$stub_root/scripts/check-board.sh"
+    chmod +x "$stub_root/scripts/check-board.sh"
+    CLAUDE_PROJECT_DIR="$stub_root" bash "$hook" 2>&1 || true
+  }
+  _hk_findings() { printf '%s\n' "$1" | grep -E '⚠|^ *(hooks:|→ graduation|↳ )' | grep -v '^── board-drift:' || true; }   # the verdict line holds a ⚠ too
+  _hk_findingbytes() { _hk_findings "$1" | LC_ALL=C wc -c | tr -d ' '; }
+  _hk_notshown() { printf '%s\n' "$1" | sed -n 's/^\([0-9][0-9]*\) finding(s) not shown — \.\/scripts\/check-board\.sh --full prints all of them$/\1/p' | head -1; }
+  _hk_ends_verdict_then_notshown() {  # <label> <out> <want: yes|no>
+    local last pen; last="$(printf '%s\n' "$2" | tail -1)"; pen="$(printf '%s\n' "$2" | tail -2 | head -1)"
+    if [ "$3" = yes ]; then
+      case "$pen" in "── board-drift:"*) : ;; *) cf "($1) the line before the last is not the verdict: ${pen:0:80}" ;; esac
+      case "$last" in *"finding(s) not shown"*) : ;; *) cf "($1) the last line is not the not-shown line: ${last:0:80}" ;; esac
+    else
+      case "$last" in "── board-drift:"*) : ;; *) cf "($1) a report with no cut finding does not end on the verdict: ${last:0:80}" ;; esac
+    fi
+  }
+
+  # (b) CLEAN BOARD: thirty arms and no finding, over the budget. Every arm folds into ONE line, no heading is printed, no finding is claimed hidden.
+  local rep="" t="thirty arms and no finding, each long enough to be a heading"
+  for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _hk_run)"
+  [ "$(printf '%s\n' "$out" | grep -c '^✓ clean:')" -eq 1 ] || cf "(b) a board with no finding did not print exactly one '✓ clean:' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep '^\[x' >/dev/null && cf "(b) a clean arm kept its heading"
+  for i in 1 15 30; do case "$out" in *"[x$i]"*) : ;; *) cf "(b) the clean line does not name [x$i]" ;; esac; done
+  [ -z "$(_hk_notshown "$out")" ] || cf "(b) a clean board claims findings were not shown"
+  [ "$(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(b) a clean board printed more than the $HOOK_OUTPUT_BUDGET budget: $(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')"
+  _hk_ends_verdict_then_notshown b "$out" no
+
+  # (c) THE DAY-ONE BOARD: 36 findings in three arms, clean arms around them. Each arm with a finding is named by its heading, the findings
+  #     stop at the budget, the count of those not shown is exact, and it comes after the verdict.
+  local total=0 shown notshown
+  rep="[a] first arm — read from: origin/main: clean"$'\n'"    ✓ none"$'\n'"[e] prefix scan — read from: origin/main:"
+  for i in $(seq 1 30); do total=$((total + 1)); rep="$rep"$'\n'"    ⚠ FINDING-$i subject lacks a [Role] prefix: and this line is long enough to use the budget up"; done
+  rep="$rep"$'\n'"[g] graduation — read from: origin/main:"
+  for i in 31 32 33 34 35; do total=$((total + 1)); rep="$rep"$'\n'"    ⚠ FINDING-$i a day-one gate row is still a blank, and this line is long too"; done
+  rep="$rep"$'\n'"[i] symmetry — read from: origin/main: clean"$'\n'"    ✓ none"$'\n'"[t] answered — read from: origin/main:"
+  total=$((total + 1)); rep="$rep"$'\n'"    ⚠ LATE-FINDING-SENTINEL a question is answered and not reconciled"
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _hk_run)"
+  for _h in "[e] prefix scan" "[g] graduation" "[t] answered"; do
+    case "$out" in *"$_h"*) : ;; *) cf "(c) an arm with a finding lost its heading: '$_h'" ;; esac
   done
-  case "${out##*$'\n'}" in "── board-drift:"*) : ;; *) cf "(b) the bounded output does not end on the verdict line: ${out##*$'\n'}" ;; esac
-  shown="$(printf '%s\n' "$out" | grep -c '^ *⚠' || true)"
-  notshown="$(printf '%s\n' "$out" | sed -n 's/^\([0-9][0-9]*\) finding(s) not shown — \.\/scripts\/check-board\.sh --full prints all of them$/\1/p' | head -1)"
-  if [ -z "$notshown" ]; then
-    cf "(b) a report cut to the budget hid findings and did not say how many: no '<N> finding(s) not shown — ./scripts/check-board.sh --full prints all of them' line"
-  else
-    [ "$notshown" -eq $((total - shown)) ] || cf "(b) the not-shown line says $notshown, but $total findings were planted and $shown are shown ($((total - shown)) hidden)"
-  fi
+  printf '%s\n' "$out" | grep -E '^\[(a|i)\]' >/dev/null && cf "(c) a clean arm kept its heading"
+  printf '%s\n' "$out" | grep '^✓ clean:.*\[a\].*\[i\]' >/dev/null || cf "(c) the clean line does not name [a] and [i]: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  case "$out" in *"FINDING-1 "*) : ;; *) cf "(c) the first finding was dropped" ;; esac
+  shown="$(_hk_findings "$out" | grep -c '⚠' || true)"
+  [ "$(_hk_findingbytes "$out")" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(c) the finding lines are $(_hk_findingbytes "$out") bytes, over the $HOOK_OUTPUT_BUDGET budget"
+  notshown="$(_hk_notshown "$out")"
+  if [ -z "$notshown" ]; then cf "(c) findings were cut and the output does not say how many"
+  else [ "$notshown" -eq $((total - shown)) ] || cf "(c) the not-shown line says $notshown, but $total findings were planted and $shown are shown ($((total - shown)) hidden)"; fi
+  _hk_ends_verdict_then_notshown c "$out" yes
 
-  # (c) the headings and the verdict alone fit the budget on a board with EVERY arm present, so the budget can never cut a heading.
-  local full hb
-  full="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh --full 2>&1 )" || true
-  hb="$(printf '%s\n' "$full" | grep -E '^(\[[a-z+]|── board-drift:)' | LC_ALL=C wc -c | tr -d ' ')"
-  [ "${hb:-0}" -gt 0 ] || cf "(c) the full report held no arm heading, so the bound below measured nothing"
-  [ "${hb:-0}" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(c) the arm headings and the verdict alone are $hb bytes on a sandbox board with every arm present, over the $HOOK_OUTPUT_BUDGET budget: raise the hook's OUT_BUDGET, a heading is never cut"
+  # (d) EVERY ARM HAS A FINDING: twenty-six arms. No heading is cut whatever the size, the verdict and the not-shown line are both there, in that order.
+  rep=""; total=0
+  for i in $(seq 1 26); do total=$((total + 1)); rep="$rep"$'\n'"[w$i] an arm with a finding — read from: origin/main:"$'\n'"    ⚠ FINDING-W$i this finding is long enough that the budget runs out long before the last arm"; done
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _hk_run)"
+  for i in 1 13 26; do case "$out" in *"[w$i] an arm"*) : ;; *) cf "(d) the heading of [w$i] was cut" ;; esac; done
+  [ "$(printf '%s\n' "$out" | grep -c '^\[w')" -eq 26 ] || cf "(d) not all 26 headings were printed: $(printf '%s\n' "$out" | grep -c '^\[w')"
+  shown="$(_hk_findings "$out" | grep -c '⚠' || true)"
+  notshown="$(_hk_notshown "$out")"
+  if [ -z "$notshown" ]; then cf "(d) findings were cut and the output does not say how many"
+  else [ "$notshown" -eq $((total - shown)) ] || cf "(d) the not-shown line says $notshown, but $total findings were planted and $shown are shown"; fi
+  _hk_ends_verdict_then_notshown d "$out" yes
 
-  finish "the SessionStart hook's output stays within $HOOK_OUTPUT_BUDGET bytes (the harness delivers about 10,000 intact): the real report on a sandbox board, and an oversized one cut to its arm headings and finding lines with the verdict last"
+  finish "the SessionStart hook's output holds its finding lines to $HOOK_OUTPUT_BUDGET bytes and keeps, uncut, each arm's heading that has a finding, one clean line for the rest, the verdict and a last line counting the findings not shown: a clean board, a 36-finding board and a board where every arm has one"
   teardown
 }
 
