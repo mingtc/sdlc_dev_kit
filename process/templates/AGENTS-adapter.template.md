@@ -28,8 +28,8 @@ it needs, and offer to enable it; enable one only on their yes.
 
 1. Read the sections of [`PROJECT.md`](PROJECT.md) your role doc names (read the section a step cites, never the whole file).
 2. Check the board: `<the command that lists the status folders>` — the folder IS the status.
-3. Run the drift report: `<your check-board command>`, unless the session-start hook printed it whole (the hook cuts it at
-   2,000 bytes; `./scripts/check-board.sh --full` prints all of it).
+3. Run the drift report: `<your check-board command>`, unless the session-start hook printed it whole (the hook cuts a long
+   report; `./scripts/check-board.sh --full` prints all of it).
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool** (an editor, a shell command, a
    commit): write `.kit/session-role`, one line `<Role> <scope>` (create `.kit/` if absent). A commit is refused without it,
    and a dispatched leg wears its seat's hat. The role doc in `.claude/roles/` is your workflow. *(Form and the operator
