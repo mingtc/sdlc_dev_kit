@@ -5,8 +5,11 @@
 # Wired in .claude/settings.json.example under hooks.SessionStart (active once copied to
 # .claude/settings.json). On every session start the harness runs this and adds our stdout to the
 # new session's context. Two jobs:
-#   1. Clear the hat file (path: scripts/lib/hat-file.sh) so each session must RE-CONFIRM its hat
-#      (require-role.sh then blocks repo mutations until the new hat is declared).
+#   1. Clear the hat file (path: scripts/lib/hat-file.sh) so each NEW session must RE-CONFIRM its hat
+#      (require-role.sh then blocks repo mutations until the new hat is declared). The harness fires this hook
+#      again when a session resumes and after it compacts; the payload's `source` says which start it is
+#      (startup, resume, clear, compact, fork), and a resume or a compaction is the SAME session, still wearing
+#      its hat, so those two keep the file. Anything else, or no payload at all, clears it.
 #   2. Run scripts/check-board.sh so the NEW session opens with last session's
 #      board-drift misses (unlogged moves, over-threshold columns, id collisions)
 #      in context — the drift check paired with the freshness clear.
@@ -23,11 +26,18 @@ if [ -z "$ROOT" ]; then
 fi
 
 # 1. Freshness — clear the declared hat. The path is the one lib's; with no lib there is no path
-#    to clear, and the hook never blocks a session start.
+#    to clear, and the hook never blocks a session start. The payload is one line of JSON on stdin; a terminal,
+#    an empty stdin or a payload with no `source` reads as a fresh start, and the read waits at most two seconds.
+_payload=""
+if [ ! -t 0 ]; then IFS= read -r -t 2 _payload 2>/dev/null || true; fi
+_source="$(printf '%s' "$_payload" | sed -nE 's/.*"source"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p')"
 # shellcheck source=../lib/hat-file.sh
 if [ -r "$ROOT/scripts/lib/hat-file.sh" ]; then
   . "$ROOT/scripts/lib/hat-file.sh"
-  [ -n "${KIT_HAT_FILE_REL:-}" ] && rm -f "$ROOT/$KIT_HAT_FILE_REL" 2>/dev/null
+  case "$_source" in
+    resume|compact) : ;;   # the same session, still wearing its hat
+    *) [ -n "${KIT_HAT_FILE_REL:-}" ] && rm -f "$ROOT/$KIT_HAT_FILE_REL" 2>/dev/null ;;
+  esac
 fi
 
 # 2. Board drift — surface it into context (stdout is added to the session).

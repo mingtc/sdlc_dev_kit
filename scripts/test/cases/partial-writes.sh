@@ -477,7 +477,7 @@ case_kit_init_killed_after_its_commits_names_every_commit_to_revert() {
     # The commits of THIS run: kit-init's own role-tagged subjects above the last undo.
     mine="$(git -C "$SB_WORK" log --format='%h %s' ${since:+"$since..HEAD"} | grep -E '^[0-9a-f]+ \[[^]]*\] (kit-init: initialize the kit — prefix [^ ]+, trunk [^ ]+|kit-init self-check: (mint scratch card [^ ]+|commit-msg hook accepts a role-tagged subject|remove the scratch card — the board is yours, empty)|[^ ]+ → [a-z_]+: kit-init self-check → [a-z_]+)$' | cut -d' ' -f1)"
     n="$(printf '%s\n' "$mine" | grep -c .)"
-    cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *((MSG_OK=1 )?git .*)$/\1/p')"
+    cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *(([A-Z_]+=[A-Za-z]+ )?git .*)$/\1/p')"
     if [ -z "$cmds" ]; then cf "(round $round) the refusal prints no git command on a line of its own: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"; break; fi
     for sha in $mine; do
       printf '%s\n' "$cmds" | grep -F "$sha" >/dev/null || cf "(round $round) the printed commands omit kit-init's commit $sha ($n made)"
@@ -803,7 +803,7 @@ case_kit_init_cut_off_before_the_checkout_caught_up_names_the_trunks_commits() {
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -ne 0 ] || cf "the re-run did not refuse over a lived board"
   printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *((MSG_OK=1 )?git .*)$/\1/p')"
+  cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *(([A-Z_]+=[A-Za-z]+ )?git .*)$/\1/p')"
   if [ -z "$cmds" ]; then cf "the refusal prints no git command on a line of its own: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"; finish "$L"; teardown; return; fi
   for sha in $mine; do
     printf '%s\n' "$cmds" | grep -F "$sha" >/dev/null || cf "the printed commands omit kit-init's commit $sha, which is on the trunk"
@@ -850,7 +850,7 @@ case_kit_init_lived_refusal_off_the_trunk_and_on_a_diverged_checkout_prints_no_m
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "(diverged) the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'git merge' >/dev/null && cf "(diverged) the Next prints a git merge line over a diverged checkout"
-  cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *((MSG_OK=1 )?git .*)$/\1/p')"
+  cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *(([A-Z_]+=[A-Za-z]+ )?git .*)$/\1/p')"
   for sha in $(printf '%s\n' "$cmds" | sed -n -E 's/.*git revert --no-commit (.*)$/\1/p'); do
     git -C "$SB_WORK" merge-base --is-ancestor "$sha" HEAD || cf "(diverged) the Next reverts $sha, which is not in the checkout's history"
   done

@@ -16,9 +16,11 @@ than relying on a role or skill to remember to route the question through
   whitespace or the end) decides the outcome; a question in an earlier paragraph, inside code, or in
   a URL's query string is not what this gate reads, and neither is a request with no question mark
   ("say so if you want it", "please confirm"). *Why:* a gate that scans the whole turn for any
-  question mark blocks on a question the model already answered itself in the same breath; and a
-  gate that reads only the last line lets through a question followed by its default on the next
-  line, which is how a closing question is ordinarily written.
+  question mark blocks on every question asked and answered earlier in it; and a gate that reads only
+  the last line lets through a question followed by its default on the next line, which is how a
+  closing question is ordinarily written. The final-paragraph rule cannot tell a question from a
+  report of one already filed or answered: that blocks once, the reason says to say so and continue,
+  and the loop guard below bounds the cost to that turn.
 - **It fires at most once per turn.** The harness re-invokes a blocked turn's own stop event, and
   that second call must be let through, or the session is stuck re-asking itself forever.
   *Why:* a hook with no loop guard turns "catch it once" into "catch it forever."
