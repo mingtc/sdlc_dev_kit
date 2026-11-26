@@ -33,6 +33,13 @@ is acting as.
   *Why:* versioned session state forks per branch, blocks a branch switch with "local changes
   would be overwritten", and reaches a landing gate as a merge conflict over a fact nobody was
   collaborating on.
+- **A dispatched leg DECLARES NO HAT; it inherits the seat's.** The gates ask only that the declaration
+  exist: the commit gate in the leg's checkout or the repository's main one, the editor-tool hook in the session's
+  project directory (`CLAUDE_PROJECT_DIR`, else its own repository root), so a leg's commit passes under the seat's file; a
+  commit whose role tag differs from the file's first word prints a warning and still commits, and a leg
+  that wrote the file would overwrite the seat's declaration for every other leg.
+  *Why:* one declaration serves the seat and every leg, and a second writer turns "which hat is on" into
+  a race nobody can read afterwards.
 - **The act of DECLARING is always permitted.** Writing the declaration can never itself require a
   declaration.
   *Why:* otherwise the gate is a deadlock on its first use, and the only escape is disabling it.
@@ -55,8 +62,8 @@ is acting as.
   untouched.
   *Why:* a gate on three tools is a property of those tools, not of the repository.
   *Limits, stated rather than implied:* a change left uncommitted is not seen, and a commit made
-  under the git hooks' documented escape (`MSG_OK=1`) or with `git commit --no-verify` is not refused; nor is a merge commit that stages no
-  path, a commit a script makes through the kanban worktree (`register-commit.sh`, `move-issue.sh`), or one made under the one-commit
+  under the git hooks' documented escape (`MSG_OK=1`) or with `git commit --no-verify` is not refused; nor is a clean merge commit, which git completes without running pre-commit, so the hat gate and every other pre-commit guard skip it;
+  nor is a commit a script makes through the kanban worktree (`register-commit.sh`, `move-issue.sh`), or one made under the one-commit
   declaration a script's own commit carries (`KIT_COMMIT_HAT`). **`--no-verify` and `MSG_OK=1` are not for a session's own commits**: each
   refusal prints a one-variable bypass for a script's commit, and nothing records its use. The commit gate bounds what lands; it
   does not record who changed what.
@@ -67,7 +74,7 @@ is acting as.
   as covering all, or would refuse the reads the first invariant exempts.
   *Why:* a partial gate that reads as complete is worse than the exact one at the commit.
 - **The editor-tool gate is OPT-IN, and the process works without it.** It hardens a rule the
-  process already states in prose.
+  process already states in prose, and by default guarantees less than it reads: the hooks do nothing until installed, and the gate asks only that a declaration exist (the Limits above list the commits that pass without one).
   *Why:* a process that only works with a particular harness wired in is not transferable.
 
 ## 2a. THE PRE-ROLE HAT — a SETTING, declared here with its default

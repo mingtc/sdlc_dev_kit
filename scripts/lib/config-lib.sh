@@ -75,7 +75,7 @@
 # ONE ENTRY THAT MATCHES NOTHING ON PURPOSE (a path the project dropped): end that entry's own line
 # with `# DECLARED NONE — <why>`. The entry is then not enforced and [g] stops warning that it
 # matches no file; an entry without the comment still warns, and a marked entry that does match a
-# file is a finding. The same words answer a model-table row (process/SEED.md § day one's checklist).
+# file is a finding. The same words answer a ladder row (process/SEED.md § day one's checklist).
 
 # ── TEST_GLOBS — the one project-supplied definition the ablation rule needs
 #    (process/MANUAL.md § The Dev → QA handoff, step 6, the PASS verdict): "which paths are tests."

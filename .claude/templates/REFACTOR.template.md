@@ -94,7 +94,7 @@ The ordered Fowler-style moves from refactor-planning Phase 3. Each move is one 
 2. **<Move primitive>** — <one-line description>
 3. **<Move primitive>** — <one-line description>
 
-If Dev disagrees with the order or the set, see the Refactor variation guidance in [.claude/roles/dev.md](../../.claude/roles/dev.md#refactor-variation).
+If Dev disagrees with the order or the set, see the Refactor variation guidance in [.claude/roles/on-demand/dev-variations.md](../../.claude/roles/on-demand/dev-variations.md#refactor-variation).
 
 ## Safety-Net Assessment
 

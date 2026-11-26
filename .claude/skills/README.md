@@ -106,7 +106,7 @@ count of conforming descriptions is written here, because the set moves whenever
 | [receiving-code-review](receiving-code-review/) | Process review feedback rigorously, not performatively |
 | [finishing-a-development-branch](finishing-a-development-branch/) | End completed work: push and hand off for review, preserve, or discard — it never lands the work itself |
 | [using-git-worktrees](using-git-worktrees/) | Isolated workspaces for feature work and plan execution |
-| [using-skills](using-skills/) | Bootstrap: how to find and use skills; cross-harness tool mapping |
+| [using-skills](using-skills/) | Bootstrap: how to find and use skills; cross-harness tool mapping; in no role's chain, its description is all a session reads |
 
 ### PM — Product Management
 
@@ -173,8 +173,7 @@ woken is the full list; believe that section over this one.
   `/test-driven-development`, `/refactor-audit`. Claude loads that skill's `SKILL.md` and
   follows it. Works regardless of which role hat you are wearing.
 - **From inside a role session:** the role docs in [`../roles/`](../roles/) say which skills
-  auto-trigger for that role and which to invoke manually, alongside the role's session-start
-  phrase and file conventions. Start there for an end-to-end workflow in any role; the adapter (`AGENTS.md`) explains how
+  auto-trigger for that role and which to invoke manually. Start there for an end-to-end workflow in any role; the adapter (`AGENTS.md`) explains how
   to pick a hat.
 
 ## Provenance & licensing

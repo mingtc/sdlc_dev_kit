@@ -242,6 +242,7 @@ QA_SCHEMA|^const QA_SCHEMA =|^}
 PARK_SCHEMA|^const PARK_SCHEMA =|^}
 gatesOf()|^function gatesOf[(]|^}
 the sign-off gate|^const SIGNOFF =|^}
+the tier line|^const TIERS =|^const tierOf =
 the leg-report contract helpers|^const CHILDREN =|^const settled ='
 
 # <file> <start ERE> <end ERE>: the start line through the first LATER line matching end.
@@ -758,11 +759,15 @@ case_workflow_briefs_compose_from_a_sparse_payload() {
   out="$(_wf_run "$wf/tranche-runner.js" "$T_ARGS")"; n=$(( n + 1 ))
   _wf_ok "$out" \
     || cf "tranche-runner THREW composing its briefs from a payload carrying only the required per-issue fields: $(_wf_err "$out")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    || cf "tranche-runner's brief does not tell a leg to declare no hat and never write .kit/session-role"
 
   # --- wave-runner, sparse + the wave-only fields its own description advertises ----
   out="$(_wf_run "$wf/wave-runner.js" "$W_ARGS")"; n=$(( n + 1 ))
   _wf_ok "$out" \
     || cf "wave-runner THREW composing its briefs from a payload using the wave-only fields meta.description advertises: $(_wf_err "$out")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    || cf "wave-runner's brief does not tell a leg to declare no hat and never write .kit/session-role"
 
   # --- a MISSPELLED per-issue key must be REFUSED BY NAME, not silently ignored -----
   out="$(_wf_run "$wf/tranche-runner.js" '{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t","devModel":"o","devEffort":"h","qaModel":"o","qaEffort":"h","depends_ons":["ZZ-0"]}]}')"
@@ -780,6 +785,12 @@ case_workflow_briefs_compose_from_a_sparse_payload() {
   out="$(_wf_run "$abl" "$T_ARGS")"
   _wf_ok "$out" \
     && cf "(ablation) removing the depends_on guard did NOT reproduce the crash — the stub is not running the runner's real control flow, so every green above is empty"
+
+  # ABLATION: the hat bullet removed from a copy must be missed.
+  sed '/^- Declare no hat/d' "$wf/tranche-runner.js" > "$abl"
+  out="$(_wf_run "$abl" "$T_ARGS")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    && cf "(ablation) the hat bullet removed from a copy of tranche-runner.js was still found — the hat check cannot bite"
 
   rm -rf "$(dirname "$stub")"
   unset -f _wf_run _wf_ok _wf_err
@@ -1751,6 +1762,181 @@ case_wave_brief_matches_the_legs_checkout() {
     || cf "(control) the worktree leg's brief no longer forbids switching in the main checkout"
   rm -rf "$(dirname "$stub")"
   finish "wave-runner: the main-checkout leg is never told to work in its own worktree, and the worktree leg is still told never to switch in the main checkout"
+}
+
+# THE RUNNERS' BRIEFS, as one worker reads them: `_rb_args` builds a payload of one issue, `_rb_brief` composes the Dev brief
+# (nothing is dispatched) and prints it raw.
+_rb_args() {   # <runner file name> <extra per-issue keys: a leading comma, or empty>
+  case "$1" in
+    tranche-runner.js) printf '{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t"%s}]}' "$2" ;;
+    *)                 printf '{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","phase":"W"%s}]}' "$2" ;;
+  esac
+}
+_rb_brief() {   # <driver> <runner file> <extra keys> [<leg label prefix, default dev:>]
+  node "$1" "$2" "$(_rb_args "$(basename "$2")" "$3")" "${4:-dev:}" 2>&1
+}
+
+# CASE — each runner's read line sends a worker to the PROJECT.md sections it reads, not the whole file.
+#
+# The headings are derived from the line itself and checked against the project's PROJECT.md, so a
+# renamed heading reddens here instead of sending a worker to a section that is not there.
+case_runner_read_line_reads_project_md_by_section() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" proj="$REAL_REPO_ROOT/PROJECT.md" dir stub r n=0 f abl
+  [ -d "$wf" ] || _fixture_die "case_runner_read_line_reads_project_md_by_section: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  [ -f "$proj" ] || _fixture_die "case_runner_read_line_reads_project_md_by_section: no PROJECT.md at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's read line names PROJECT.md sections" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _rl_findings() {   # <runner file> -> one finding per line
+    local out line heads h
+    out="$(_rb_brief "$stub" "$1" '')"
+    line="$(printf '%s\n' "$out" | grep '^- Read PROJECT.md' | sed -n '1p')"
+    [ -n "$line" ] || { echo "the Dev brief has no '- Read PROJECT.md' line"; return; }
+    heads="$(printf '%s\n' "$line" | grep -o '"#\{2,3\} [^"]*"' | sed 's/^"//; s/"$//')"
+    [ -n "$heads" ] || { echo "the read line names no PROJECT.md section, so it sends the worker to the whole file. Next: name the sections the role reads in the runner's read line"; return; }
+    printf '%s\n' "$heads" | grep -Fx -- '### The binding gate' >/dev/null \
+      || echo "the read line does not name \"### The binding gate\", which QA reads"
+    while IFS= read -r h; do
+      awk -v h="$h" 'index($0, h) == 1 { c = substr($0, length(h) + 1, 1); if (c == "" || c == " ") f = 1 } END { exit !f }' "$proj" \
+        || echo "the read line names '$h', and PROJECT.md has no such heading. Next: restore the heading, or edit the runner's read line (a hand merge at the next upgrade)"
+    done <<EOF
+$heads
+EOF
+  }
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    f="$(_rl_findings "$wf/$r")"
+    [ -z "$f" ] || cf "$r: $(printf '%s' "$f" | tr '\n' ' ')"
+    # ABLATION, one per check: a heading renamed in a copy, and the line put back to the whole file.
+    abl="$dir/$r"
+    sed 's/"## Quality bar"/"## Quality barr"/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the heading \"## Quality bar\" is not in $r's read line — re-anchor this case"
+    else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) a heading renamed in $r's read line was not found — the heading check cannot bite"; fi
+    sed 's/; QA also "### The binding gate"//' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) QA's binding-gate heading is not in $r's read line — re-anchor this case"
+    else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the binding gate dropped from $r's read line was not found — the QA check cannot bite"; fi
+    sed 's/^- Read PROJECT.md first.*$/- Read PROJECT.md first, then AGENTS.md, then your role doc, then the issue file./' "$wf/$r" > "$abl"
+    [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the whole-file read line passed for $r — the section check cannot bite"
+  done
+  rm -rf "$dir"
+  unset -f _rl_findings
+  finish "both runners' read line names PROJECT.md sections that exist, never the whole file, and each check is ablation-proven ($n runner(s), nothing dispatched)"
+}
+
+# CASE — each runner's Dev brief carries the issue's rigor tier, and refuses a tier that is not one.
+#
+# The tier is the one signal that sends a Dev leg down the lite chain (TIER 1 skips brainstorming and
+# writing-plans). A runner that cannot carry it leaves every leg on the full chain; one that takes any value
+# would carry a typo as an instruction.
+case_runner_brief_carries_the_issues_tier() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" dir stub stub2 r t out n=0 abl
+  [ -d "$wf" ] || _fixture_die "case_runner_brief_carries_the_issues_tier: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's Dev brief carries the issue's tier" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; stub2="$dir/brief.mjs"
+  _runner_record_stub "$stub"; _wf_brief_stub "$stub2"
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    for t in 1 2 3; do
+      out="$(_rb_brief "$stub" "$wf/$r" ",\"tier\":$t")"
+      printf '%s\n' "$out" | grep -F -- "- Tier: TIER $t" >/dev/null || cf "$r: a tier $t issue's Dev brief has no '- Tier: TIER $t' line"
+    done
+    out="$(_rb_brief "$stub" "$wf/$r" ',"tier":"2"')"
+    printf '%s\n' "$out" | grep -F -- '- Tier: TIER 2' >/dev/null || cf "$r: a tier given as the string \"2\" is not carried as TIER 2"
+    case "$r" in tranche-runner.js) grep -F 'tier?' "$wf/$r" >/dev/null || cf "$r: the // args: comment does not list tier?, so the parse refusal points at a shape that omits it" ;; esac
+    out="$(_rb_brief "$stub" "$wf/$r" '')"
+    printf '%s\n' "$out" | grep -F -- '- Tier: not set, so run the full skill chain' >/dev/null || cf "$r: an issue with no tier does not tell the Dev leg to run the full skill chain"
+    out="$(node "$stub2" "$wf/$r" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
+    { printf '%s' "$out" | grep -F '"ok":false' >/dev/null && printf '%s' "$out" | grep -F '"briefs":0' >/dev/null && printf '%s' "$out" | grep -F 'tier' >/dev/null; } \
+      || cf "$r did not refuse tier 4 by name at 0 agents: $(printf '%s' "$out" | cut -c1-200)"
+    # ABLATION, one per check: the value check removed, and the key dropped from the admitted set.
+    abl="$dir/$r"
+    sed 's/!TIERS\.includes(String(it\.tier))/false/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the value check '!TIERS.includes(String(it.tier))' is not in $r — re-anchor this case"
+    else
+      out="$(node "$stub2" "$abl" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
+      printf '%s' "$out" | grep -F '"ok":true' >/dev/null || cf "(ablation) with the value check removed, $r still refused tier 4 — the refusal check cannot bite"
+    fi
+    sed "s/'tier', //" "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) 'tier' is not in $r's ISSUE_KEYS — re-anchor this case"
+    else
+      out="$(node "$stub2" "$abl" "$(_rb_args "$r" ',"tier":1')" 2>&1)"
+      printf '%s' "$out" | grep -F '"ok":false' >/dev/null || cf "(ablation) with 'tier' out of ISSUE_KEYS, $r still took a tier — the admitted-key check cannot bite"
+    fi
+  done
+  rm -rf "$dir"
+  finish "both runners' Dev brief carries the issue's tier (or says none is set) and refuse a tier outside 1, 2 and 3 by name at 0 agents, each check ablation-proven ($n runner(s), nothing dispatched)"
+}
+
+# CASE — each runner's Dev brief states one TDD rule, the same for a code issue and a docs one.
+#
+# A brief that says "no TDD cycle" for docs and "no exceptions" for code, beside a role doc that says
+# "TDD loop inside every task", leaves a worker to pick one. The rule is keyed on whether the diff touches a
+# test path, which the project declares in TEST_GLOBS.
+case_runner_dev_brief_states_one_tdd_rule() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" dir stub r d out k n=0 abl rule='TDD for code; none for a docs-only diff'
+  [ -d "$wf" ] || _fixture_die "case_runner_dev_brief_states_one_tdd_rule: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's Dev brief states one TDD rule" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _td_findings() {   # <runner file> -> one finding per line
+    local o k
+    for k in '' ',"docsPath":true'; do
+      o="$(_rb_brief "$stub" "$1" "$k")"
+      [ "$(printf '%s\n' "$o" | grep -F -c -- "$rule")" = 1 ] || echo "the brief${k:+ of a docs issue} does not state '$rule' exactly once"
+      printf '%s\n' "$o" | grep -F 'CODE_GLOBS or TEST_GLOBS' >/dev/null || echo "the brief${k:+ of a docs issue} does not key the rule on CODE_GLOBS or TEST_GLOBS"
+      printf '%s\n' "$o" | grep -F -e 'no TDD cycle' -e 'no exceptions' >/dev/null && echo "the brief${k:+ of a docs issue} still holds a second TDD rule ('no TDD cycle' or 'no exceptions')"
+    done
+  }
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    out="$(_td_findings "$wf/$r")"
+    [ -z "$out" ] || cf "$r: $(printf '%s' "$out" | tr '\n' ' ')"
+    abl="$dir/$r"
+    sed 's/TDD for code; none for a docs-only diff/TDD for code, docs excepted/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) '$rule' is not in $r — re-anchor this case"
+    else [ -n "$(_td_findings "$abl")" ] || cf "(ablation) the rule reworded in a copy of $r was not found — the rule check cannot bite"; fi
+    sed 's/TEST_GLOBS/the test globs/' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) TEST_GLOBS taken out of a copy of $r was not found — the key check cannot bite"
+    sed 's/CODE_GLOBS or //' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) CODE_GLOBS taken out of a copy of $r was not found — the code key check cannot bite"
+    sed 's/failing test first/failing test first, no exceptions/' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) a second TDD rule added to a copy of $r was not found — the second-rule check cannot bite"
+  done
+  rm -rf "$dir"
+  unset -f _td_findings
+  finish "both runners' Dev brief states '$rule' once, keyed on CODE_GLOBS or TEST_GLOBS, for a code issue and a docs one, with no second TDD rule, each check ablation-proven ($n runner(s), nothing dispatched)"
+}
+
+# CASE — the wave runner's Dev brief gives each leg one procedure for its branch.
+#
+# The main-checkout leg creates its branch where it works; a worktree leg gets its branch from the worktree it
+# adds. A brief that tells a worktree leg to create its branch too leaves two procedures, one of which is in the
+# main checkout the leg must never touch.
+case_wave_brief_has_one_branch_procedure_per_leg() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows/wave-runner.js" dir stub abl out
+  [ -f "$wf" ] || _fixture_die "case_wave_brief_has_one_branch_procedure_per_leg: no wave-runner.js in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "the wave runner's Dev brief gives each leg one branch procedure" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _bp_findings() {   # <runner file> -> one finding per line
+    local o
+    o="$(_rb_brief "$stub" "$1" '')"
+    printf '%s\n' "$o" | grep -F 'create branch b' >/dev/null || echo "the main-checkout leg's brief no longer says to create its branch"
+    printf '%s\n' "$o" | grep -F 'git worktree add' >/dev/null && echo "the main-checkout leg's brief carries a worktree procedure"
+    o="$(_rb_brief "$stub" "$1" ',"worktreeMode":"self"')"
+    printf '%s\n' "$o" | grep -F 'git worktree add' >/dev/null || echo "the worktree leg's brief no longer says how to add its worktree"
+    printf '%s\n' "$o" | grep -F 'create branch' >/dev/null && echo "the worktree leg's brief also tells it to create its branch, a second procedure"
+  }
+  out="$(_bp_findings "$wf")"
+  [ -z "$out" ] || cf "$(printf '%s' "$out" | tr '\n' ' ')"
+  abl="$dir/wave-runner.js"
+  sed 's/^    : issue\.worktreeMode$/    : false/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation) the worktree branch of the CODE PATH line is not where this case expects — re-anchor it"
+  else [ -n "$(_bp_findings "$abl")" ] || cf "(ablation) the CODE PATH line told the worktree leg to create its branch and the check passed — it cannot bite"; fi
+  rm -rf "$dir"
+  unset -f _bp_findings
+  finish "wave-runner: the main-checkout leg creates its branch, the worktree leg gets it from its worktree and is not told to create it, and the check is ablation-proven (nothing dispatched)"
 }
 
 # CASE — settings.json.example never glosses a placeholder it does not contain.

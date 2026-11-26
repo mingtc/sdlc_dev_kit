@@ -26,7 +26,7 @@
 as hats**. The transferable half of that process is [`process/MANUAL.md`](process/MANUAL.md) —
 **a reference: read the section a step cites; this file does not repeat it.** The project-specific facts (stack, run commands, the
 quality bar, the gates, credentials, the active-roles table) live in
-[`PROJECT.md`](PROJECT.md) — **read that first, every session.**
+[`PROJECT.md`](PROJECT.md), which your role doc cites by section.
 
 **The three documents, and what each owns:**
 
@@ -42,7 +42,7 @@ it needs, and offer to enable it; enable one only on their yes.
 
 ## Session start
 
-1. Read [`PROJECT.md`](PROJECT.md).
+1. Read the sections of [`PROJECT.md`](PROJECT.md) your role doc names (read the section a step cites, never the whole file).
 2. Check the board: `<the command that lists the status folders>` — the folder IS the status.
 3. Run the drift report: `<your check-board command>`, unless the session-start hook already printed it.
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool**
@@ -259,10 +259,18 @@ multiple issues in one feature area>**, and the current example of it is **<name
        - the surfaces whose truth is checked by a drift guard, and the guard's name;
        - project-specific evidence obligations (where a probe's captures land, what a live check
          must restore);
+       - the binding extra gate: what runs beyond a green suite, for which change classes, against
+         which target, with what authorization (an offline suite is blind to whatever it stubs, so a
+         green suite is only the floor for a declared risk surface);
+       - a privilege or escalation rule, if the project talks to a system with a permission model;
+       - structure a refactor must not tidy away (a ruled invariant, a declared trade-off that looks
+         like a smell);
        - anything a reviewer must check here that a reviewer elsewhere would not.
 
      Each entry: the duty, who owes it (implementer / reviewer / both), and the guard that catches
-     a miss — or an explicit "no guard, reviewer checks it". -->
+     a miss — or an explicit "no guard, reviewer checks it". A duty with no guard is a wish: write the
+     guard in the change that writes the duty. A kind this project has none of says "this project
+     declares none", because a blank reads as an unfinished adapter and the next worker guesses. -->
 
 - **<Duty>** — owed by <implementer/reviewer/both>; caught by `<guard>` / *no guard, reviewer
   checks it*.
@@ -275,7 +283,7 @@ multiple issues in one feature area>**, and the current example of it is **<name
 
 | Looking for | Read |
 |---|---|
-| Session start / close rituals | [`process/MANUAL.md`](process/MANUAL.md) § Session start, § Session close ritual |
+| Closing a session | [`process/MANUAL.md`](process/MANUAL.md) § Session close ritual; starting one is § Session start above |
 | Execution discipline + the long-run liveness doctrine | § Execution discipline |
 | Board moves, issue creation, the status folders | § Kanban rules |
 | Lite path vs full ceremony, opt-in machinery | § The default path is lite |
