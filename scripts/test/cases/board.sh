@@ -1574,6 +1574,14 @@ case_commit_msg_attribution_family() {
     "Co-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>"
     "Co-Authored-By: GitHub Copilot <noreply@github.com>"
     "Signed-off-by: Release Helper <noreply@anthropic.com>"
+    "Co-authored-by: claude[bot] <209825114+claude[bot]@users.noreply.github.com>"
+    "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>"
+    "Co-authored-by: gemini-code-assist[bot] <176961590+gemini-code-assist[bot]@users.noreply.github.com>"
+    "Co-Authored-By: claude-code"
+    "Co-Authored-By: Claude-Code <claude@anthropic.com>"
+    "Co-Authored-By: Claude, Anthropic"
+    "Co-Authored-By: Claude 🤖"
+    "Co-Authored-By: Claude:Opus"
   )
   local line
   for line in "${refused[@]}"; do

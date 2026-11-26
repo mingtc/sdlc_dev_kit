@@ -802,7 +802,7 @@ if [ ${#PF[@]} -gt 0 ]; then
         git -C /path/to/${_bare} symbolic-ref HEAD refs/heads/${TRUNK:-<your-trunk>}   # the bare side's HEAD names the trunk
         git remote add $REMOTE /path/to/${_bare}
     2.  git switch -c ${TRUNK:-<your-trunk>}          # if the trunk does not exist yet
-        git add -A && git commit -m 'init'   # if there are no commits yet: commit the kit AS UNZIPPED
+        git add -A && ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] init'   # if there are no commits yet: commit the kit AS UNZIPPED
     3.  git push -u $REMOTE ${TRUNK:-<your-trunk>}
     4.  git remote set-head $REMOTE ${TRUNK:-<your-trunk>}   # ← the step whose absence is SILENT
 

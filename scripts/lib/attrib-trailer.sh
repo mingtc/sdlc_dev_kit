@@ -37,7 +37,7 @@ kit_normalize_hyphens() {
 #   THE ONE LIST of the subjects git and the host write, which the role-tag rule does not apply to.
 #   Echoes the class and returns 0: `merge` (git quotes the branch, the tag, the remote-tracking ref and the
 #   commit: `Merge branch '…'`, `Merge remote-tracking branch '…'`, `Merge tag '…'`, `Merge commit '…'`; a hosted
-#   merge names its number: `Merge pull request #<n> …`), `revert` (`Revert "…"`, `Revert '…'`) or `fixup` (the
+#   merge names its number: `Merge pull request #<n> …`), `revert` (`Revert "…"`, `Revert '…'`, and `Reapply "…"`, git's revert of a revert) or `fixup` (the
 #   autosquash markers `fixup! `, `squash! `, `amend! `). Returns 1 for every other subject. Without the quote or
 #   the number a glob also matches an ordinary subject a person wrote ("Merge commit messages into one doc"), which git
 #   never generated. git's squash template ("Squashed commit of the following:") is NOT listed: it is the prefill of
@@ -48,7 +48,7 @@ kit_subject_exemption() {
   case "$1" in
     "Merge branch '"*|"Merge remote-tracking branch '"*|"Merge tag '"*|"Merge commit '"*) printf 'merge\n'; return 0 ;;
     "Merge pull request #"[0-9]*) printf 'merge\n'; return 0 ;;
-    "Revert \""*|"Revert '"*) printf 'revert\n'; return 0 ;;
+    "Revert \""*|"Revert '"*|"Reapply \""*) printf 'revert\n'; return 0 ;;
     "fixup! "*|"squash! "*|"amend! "*) printf 'fixup\n'; return 0 ;;
   esac
   return 1   # return-class: predicate
@@ -68,9 +68,14 @@ _kit_trailer_names_a_tool() {
   rest="${1#*:}"
   name="${rest%%<*}"; addr=""
   case "$rest" in *"<"*) addr="${rest#*<}"; addr="${addr%%>*}" ;; esac
-  name="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr '\t`' '  ' | sed -e 's/([^)]*)//g' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-  if [ -n "$name" ]; then
-    IFS=' ' read -r -a toks <<< "$name"
+  name="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"; addr="$(printf '%s' "$addr" | tr '[:upper:]' '[:lower:]')"
+  # A `[bot]` login is a machine account, and no person holds one: a name or an address that carries it is a tool's.
+  case "$name$addr" in *'[bot]'*) return 0 ;; esac
+  # The name is split into words on anything that is not a letter, a digit or a dot (`claude-code`, `Claude,`, `claude:opus`
+  # and an emoji beside a name each split), after a parenthetical is dropped.
+  name="$(printf '%s' "$name" | sed -e 's/([^)]*)//g' | tr -c 'a-z0-9.' ' ')"
+  toks=(); IFS=' ' read -r -a toks <<< "$name"
+  if [ "${#toks[@]}" -gt 0 ]; then
     for tok in "${toks[@]}"; do
       case "$tok" in
         [0-9]*|v[0-9]*|code|ai|assistant|agent|github|google|microsoft|amazon|meta) ;;
@@ -80,7 +85,7 @@ _kit_trailer_names_a_tool() {
     if [ "$ok" -eq 1 ] && [ "$seen" -eq 1 ]; then return 0; fi
   fi
   if [ -n "$addr" ]; then
-    lp="$(printf '%s' "${addr%@*}" | tr '[:upper:]' '[:lower:]')"; dom="$(printf '%s' "${addr#*@}" | tr '[:upper:]' '[:lower:]')"
+    lp="${addr%@*}"; dom="${addr#*@}"
     case "$lp" in
       noreply|no-reply|no_reply|donotreply|do-not-reply) ;;
       *) return 1 ;;   # return-class: predicate

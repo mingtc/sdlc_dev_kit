@@ -187,6 +187,8 @@ case_the_printed_recipes_declare_a_hat_and_every_msg_ok_offer_states_one_conditi
     bad="$(grep -v '^[[:space:]]*#' "$REAL_SCRIPTS/githooks/$f" | grep 'MSG_OK=1 git commit …' | grep -vF 'process/MANUAL.md' || true)"
     [ -z "$bad" ] || cf "(c) githooks/$f offers MSG_OK without citing the manual's paragraph: $(printf '%s' "$bad" | tr '\n' '|' | cut -c1-200)"
   done
+  grep -F "commit -m 'init'" "$ki" >/dev/null && cf "(e) kit-init.sh's day-one recipe commits 'init' with no role tag or hat, which a wired hook refuses"
+  grep -E "commit -m '\[[^]]*\] init'" "$ki" >/dev/null || cf "(e) kit-init.sh's day-one recipe does not commit a role-tagged init"
   grep -F 'process/MANUAL.md' "$REAL_SCRIPTS/lib/push-retry.sh" >/dev/null || cf "(c) push-retry.sh's printed MSG_OK recipe does not cite the manual's paragraph"
   grep -F 'MSG_OK=1' "$REAL_REPO_ROOT/process/MANUAL.md" >/dev/null || cf "(d) process/MANUAL.md has no paragraph on MSG_OK: the offers cite a home that does not exist"
   grep -F 'you did not write' "$REAL_REPO_ROOT/process/MANUAL.md" >/dev/null || cf "(d) the manual's MSG_OK paragraph does not say it is for a commit you did not write"
@@ -206,7 +208,7 @@ case_the_exempt_subjects_are_the_shapes_git_and_the_host_write() {
   make_sandbox
   local hook="$SB_WORK/scripts/githooks/commit-msg" s rc="" hn_out=""
   if [ ! -x "$hook" ]; then skp "$L" "scripts/githooks/commit-msg absent"; teardown; return; fi
-  for s in "Merge branch 'feature/x' into main" "Merge remote-tracking branch 'origin/main'" "Merge tag 'v1.2.0'" "Merge pull request #12 from a/b" "Merge commit '1f00d13cc8b29fe812a87eb45eb35c34a5ca0ee2'"; do
+  for s in "Merge branch 'feature/x' into main" "Merge remote-tracking branch 'origin/main'" "Merge tag 'v1.2.0'" "Merge pull request #12 from a/b" "Merge commit '1f00d13cc8b29fe812a87eb45eb35c34a5ca0ee2'" "Reapply \"Revert \"x\"\""; do
     _hn_commit_msg "$hook" "$s"
     [ "$rc" -eq 0 ] || cf "(a) git's own shape was refused: '$s'"
   done
