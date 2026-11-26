@@ -62,7 +62,7 @@ case_kit_upgrade_stamps_only_when_the_checklist_is_done() {
   [ -f "$KU_T/$KU_CHECKLIST_REL" ] || cf "the refused --finish removed the checklist"
 
   # Every item marked, not yet committed: the marks are the record, so --finish refuses to remove them.
-  sed 's/^- \[ \] /- [x] /' "$KU_T/$KU_CHECKLIST_REL" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$KU_T/$KU_CHECKLIST_REL"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$KU_T/$KU_CHECKLIST_REL" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$KU_T/$KU_CHECKLIST_REL"
   _ku_run finu --finish --into "$KU_T"
   [ "$(_ku_rc finu)" != 0 ] || cf "--finish removed a marked checklist that was never committed"
   [ "$(_ku_recs "$recs" upgrade-checklist-uncommitted)" -eq 1 ] || cf "no refusal=upgrade-checklist-uncommitted record: $(_ku_out finu)"
@@ -874,7 +874,7 @@ case_kit_upgrade_checks_open_cards_against_the_new_kit() {
   [ "${n:-0}" -eq 0 ] || cf "a probe left $n refusal=forks-missing record(s) in the target"
   [ -f "$KU_T/.kit-upgrade/lib/qa-gate.sh.kit-new" ] || cf "the new kit's qa-gate.sh is not staged under .kit-upgrade/lib/"
 
-  sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark the upgrade" >/dev/null 2>&1
   _ku_run fin1 --finish --into "$KU_T"
   [ "$(_ku_rc fin1)" != 0 ] || cf "--finish stamped with cards the new checks refuse"
@@ -1015,6 +1015,79 @@ case_kit_upgrade_dry_run_prints_the_plan_and_writes_nothing() {
   teardown
 }
 
+# =============================================================================
+# CASE — --finish REFUSES A MERGE ITEM MARKED DONE WHEN THE FILE STILL HOLDS WHAT IT HELD AT STAGING.
+#
+# A merge item marked `- [x]` says the merge was done. Marked with nothing merged, --finish stamped the version and the new
+# merge base, the kit's change was never offered again, and a later run read "nothing changed since this version". The first
+# run records each merge target's sha256 beside the staged copies; --finish refuses a `[x]` item whose target still holds it
+# (or is still absent), naming the file and the way out: merge the staged copy, or mark the item `- [k]` (kept as it is, on
+# purpose). A kept item is accepted and listed in the archive; a merged file is accepted; the deleted add-on's directory item
+# (no single file) is not judged.
+# =============================================================================
+case_kit_upgrade_finish_refuses_a_merge_item_marked_done_with_the_file_unmerged() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh --finish refuses (upgrade-merge-unchanged, naming the file and the [k] mark) a merge item marked [x] whose file is byte-identical to what it was when the upgrade was staged, accepts the same item once the file is merged or the item is marked [k], and lists the kept item in the archive"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_pair 0.1.0 0.2.0
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "the first run exited $(_ku_rc up): $(_ku_out up)"
+  local cl="$KU_T/$KU_CHECKLIST_REL" recs="$KU_T/.progress-records" n arch
+  [ -f "$KU_T/.kit-upgrade/merge-shas" ] || cf "(stage) no record of the merge targets' sha256 was staged"
+  grep -E '^- \[ \] merge b.txt ' "$cl" >/dev/null || _fixture_die "${FUNCNAME[0]}: the premise failed: no merge item for b.txt"
+  # (refuse) every item [x], b.txt untouched
+  sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "mark everything done, merge nothing" >/dev/null 2>&1
+  _ku_run f1 --finish --into "$KU_T"
+  [ "$(_ku_rc f1)" = 1 ] || cf "(refuse) --finish with merge items marked done and nothing merged exited $(_ku_rc f1), not 1: $(_ku_out f1)"
+  grep -F 'b.txt' "$SB_TMP/f1.out" | grep -F 'new copy' >/dev/null || cf "(refuse) the refusal does not name b.txt and its staged copy: $(_ku_out f1)"
+  grep -F '[k]' "$SB_TMP/f1.out" >/dev/null || cf "(refuse) the refusal does not name the [k] mark: $(_ku_out f1)"
+  n="$(_ku_recs "$recs" upgrade-merge-unchanged)"
+  [ "${n:-0}" -eq 1 ] || cf "(refuse) $n record(s) carrying refusal=upgrade-merge-unchanged, want 1"
+  [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || cf "(refuse) a refused --finish stamped the version"
+  # (merge) merge b.txt by hand; the other merge items are kept on purpose
+  printf 'b1 mine\nb2 theirs\n' > "$KU_T/b.txt"
+  sed -e '/^- \[x\] merge b.txt /b' -e 's/^- \[x\] merge /- [k] merge /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "merge b.txt, keep the rest" >/dev/null 2>&1
+  _ku_run f2 --finish --into "$KU_T"
+  [ "$(_ku_rc f2)" = 0 ] || cf "(merge) --finish with b.txt merged and the others kept exited $(_ku_rc f2): $(_ku_out f2)"
+  [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.2.0 ] || cf "(merge) --finish did not stamp 0.2.0"
+  arch="$(ls "$KU_T"/process/upgrades/*.md 2>/dev/null | sed -n '1p')"
+  grep -F 'marked [k]' "$arch" | grep -F 'sub/f.txt' >/dev/null || cf "(kept) the archive does not list the kept item sub/f.txt: $(grep -F 'kept as' "$arch" | tr '\n' '|' | cut -c1-200)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A REMOVED-UPSTREAM ITEM THE NOTES REQUIRE DELETED DOES NOT OFFER TO KEEP THE FILE.
+#
+# An Action required entry may carry a `Delete: <path> …` line (process/contracts/kit-upgrade.md § 7). The checklist item for
+# a file the new kit no longer ships, when the entry names it (or a directory above it), says the release notes require it
+# deleted and names the entry; it does not offer "keep it as this project's own", which the entry's Verify: line would refuse.
+# A removed file no entry names keeps the old wording.
+# =============================================================================
+case_a_removed_upstream_item_the_notes_require_deleted_does_not_offer_to_keep() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh's removed-upstream item for a file an Action required entry lists under Delete: says the notes require it deleted (naming the entry) and offers no keep, and a removed file the notes do not name keeps the keep-or-delete wording"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_pair 0.1.0 0.2.0
+  # the new kit's notes: item 1 of 0.2.0 requires c.txt deleted
+  awk '{ print } /^- \*\*Item two-one\.\*\*/ { print "  Delete: c.txt" }' "$KU_NEW/process/KIT-RELEASE-NOTES.md" > "$SB_TMP/notes" && cp "$SB_TMP/notes" "$KU_NEW/process/KIT-RELEASE-NOTES.md"
+  grep -F 'Delete: c.txt' "$KU_NEW/process/KIT-RELEASE-NOTES.md" >/dev/null || _fixture_die "${FUNCNAME[0]}: the notes did not take the Delete: line"
+  _ku_manifest "$KU_NEW"
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "the first run exited $(_ku_rc up): $(_ku_out up)"
+  local cl="$KU_T/$KU_CHECKLIST_REL"
+  grep -F 'removed upstream: c.txt' "$cl" | grep -F 'require it deleted' | grep -F '[0.2.0] item 1' >/dev/null || cf "the item for c.txt does not say the notes require it deleted, naming [0.2.0] item 1: $(grep -F 'c.txt' "$cl" | tr '\n' '|')"
+  grep -F 'removed upstream: c.txt' "$cl" | grep -Fi 'keep' >/dev/null && cf "the item for c.txt, which the notes require deleted, still offers to keep it: $(grep -F 'c.txt' "$cl")"
+  finish "$L"
+  teardown
+}
+
 # _ku_todo_card <id> — a card minted and left in todo/: no branch, and no forks: line, which the new
 # kit's landing would refuse if it were read.
 _ku_todo_card() {
@@ -1066,7 +1139,7 @@ case_kit_upgrade_judges_only_a_qa_verdict_that_is_begun() {
     || cf "the summary does not count the todo/ card it left unread: $(tr '\n' '|' < "$SB_TMP/up.out" | cut -c1-600)"
   grep -F 'KUQ-006' "$cl" >/dev/null && cf "a todo/ card got a checklist item: $(grep -F KUQ-006 "$cl")"
 
-  sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark the upgrade" >/dev/null 2>&1
   _ku_run fin1 --finish --into "$KU_T"
   [ "$(_ku_rc fin1)" != 0 ] || cf "--finish stamped with a wrongly filled QA Verdict table"
@@ -1118,7 +1191,7 @@ case_kit_upgrade_names_a_branch_that_predates_the_upgrade() {
     || cf "KUQ-011's item does not name both ways out (bring the trunk in; review from a worktree): $(grep -F KUQ-011 "$cl" | tr '\n' '|')"
   grep -F 'KUQ-012' "$cl" >/dev/null && cf "a branch that contains the trunk got an item: $(grep -F KUQ-012 "$cl")"
   grep -F 'KUQ-011' "$cl" | grep -F 'would refuse' >/dev/null && cf "an unfilled-table card was refused beside its branch item: $(grep -F KUQ-011 "$cl")"
-  sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark the upgrade" >/dev/null 2>&1
   _ku_run fin --finish --into "$KU_T"
   [ "$(_ku_rc fin)" = 0 ] || cf "--finish with the item marked exited $(_ku_rc fin): $(_ku_out fin)"
@@ -1143,7 +1216,7 @@ case_kit_upgrade_finish_archives_the_marked_checklist() {
   _ku_pair 0.1.0 0.2.0
   local cl="$KU_T/$KU_CHECKLIST_REL" arch="$KU_T/process/upgrades/0.1.0-to-0.2.0.md"
   _ku_run up --into "$KU_T"
-  sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark" >/dev/null 2>&1
   cp "$cl" "$SB_TMP/marked"
   [ ! -d "$KU_T/process/upgrades" ] || cf "process/upgrades/ existed before --finish"
@@ -1204,7 +1277,7 @@ case_kit_upgrade_finish_runs_verify_commands() {
   grep -F 'item 3: Unverifiable item' "$cl" | grep -F 'Verify:' >/dev/null && cf "an entry with no Verify: line got one: $(grep -F 'item 3' "$cl")"
   [ -f "$KU_T/.kit-upgrade/KIT-RELEASE-NOTES.md.kit-new" ] || cf "the new kit's notes are not staged"
 
-  sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   sed -i.bak 's/Verify: \[ -f done.txt \]/Verify: true/' "$cl" && rm -f "$cl.bak"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage, mark and tamper" >/dev/null 2>&1
   _ku_run fin1 --finish --into "$KU_T"
@@ -1249,7 +1322,7 @@ _ku_judge_stage() {   # <tag> — a fresh pair, staged, marked, committed; sets 
   KU_CL="$KU_T/$KU_CHECKLIST_REL"; KU_SN="$KU_T/.kit-upgrade/KIT-RELEASE-NOTES.md.kit-new"
   _ku_run "$1-up" --into "$KU_T"
   [ "$(_ku_rc "$1-up")" = 0 ] || cf "$1: staging exited $(_ku_rc "$1-up"): $(_ku_out "$1-up")"
-  sed 's/^- \[ \] /- [x] /' "$KU_CL" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$KU_CL"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$KU_CL" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$KU_CL"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark" >/dev/null 2>&1
 }
 # _ku_judge_refused <tag> <rule> — --finish was refused with the rule, stamped nothing, wrote no archive.
@@ -1472,7 +1545,7 @@ case_kit_upgrade_reads_the_release_history_for_skipped_releases() {
   grep -F 'Old item' "$cl" >/dev/null && cf "an entry of the release the tree already runs is in the checklist"
   [ -f "$KU_T/.kit-upgrade/KIT-RELEASE-HISTORY.md.kit-new" ] || cf "the new kit's history is not staged"
 
-  sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark" >/dev/null 2>&1
   _ku_run fin1 --finish --into "$KU_T"
   [ "$(_ku_rc fin1)" != 0 ] || cf "--finish stamped over a failing Verify: command read from the history"
@@ -1662,7 +1735,7 @@ case_upgrade_seat_lands_on_the_trunk_with_code_globs_declared() {
   [ "$(git -C "$SB_ORIGIN" show "$SB_TRUNK:a.txt" 2>/dev/null)" = a2 ] || cf "(b) the trunk's a.txt is not the new kit's after the staging landing"
 
   # Step 3: mark every item, land the marks, then --finish accepts the checklist as committed.
-  sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   _ku_land "Mark the kit 0.2.0 upgrade checklist"
   [ "$_ku_land_rc" -eq 0 ] || cf "(b) the marks landing failed ($_ku_land_rc): $_ku_land_out"
   [ -z "$_ku_land_left" ] || cf "(b) the worktree is not clean after the marks landing: $(printf '%s' "$_ku_land_left" | tr '\n' '|' | cut -c1-300)"
@@ -1749,7 +1822,7 @@ KU_STAGED_EOF
     || cf "[l] does not name its $want skipped staged files: $(printf '%s\n' "$lsec" | grep -E 'population:|no register' | tr '\n' '|' | rev | cut -c1-250 | rev)"
 
   # Marked, finished and the removal committed: no directory, no count.
-  sed 's/^- \[ \] /- [x] /' "$SB_WORK/$KU_CHECKLIST_REL" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$SB_WORK/$KU_CHECKLIST_REL"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$SB_WORK/$KU_CHECKLIST_REL" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$SB_WORK/$KU_CHECKLIST_REL"
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -qm "[PM] mark the upgrade" >/dev/null 2>&1
   _ku_run fin --finish --into "$SB_WORK"
   [ "$(_ku_rc fin)" = 0 ] || cf "--finish refused the marked checklist: $(_ku_out fin)"
@@ -1806,7 +1879,7 @@ case_two_same_version_upgrades_with_real_work_archive_under_different_names() {
     printf 'a-round-%s\n' "$n" > "$KU_NEW/a.txt"; _ku_manifest "$KU_NEW"
     _ku_run "up$n" --into "$KU_T"
     [ "$(_ku_rc "up$n")" = 0 ] && [ -f "$cl" ] || { cf "(round $n) the run did not stage: rc $(_ku_rc "up$n"): $(_ku_out "up$n")"; break; }
-    sed 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+    sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
     git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark $n" >/dev/null 2>&1
     _ku_run "fin$n" --finish --into "$KU_T"
     [ "$(_ku_rc "fin$n")" = 0 ] || { cf "(round $n) --finish exited $(_ku_rc "fin$n"): $(_ku_out "fin$n")"; break; }
