@@ -151,7 +151,7 @@ case_the_quote_refusal_verify_line_exits_by_the_gates_it_reads() {
   local L="the Action required item for the quote refusal has a Verify: line that exits 0 on a day-one table, a plain gate and a comment holding a quote, and nonzero on a gate carrying either quote"
   local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line row body rc
   if [ ! -f "$notes" ]; then skp "$L" "process/KIT-RELEASE-NOTES.md absent"; return; fi
-  line="$(awk '/^## \[Unreleased\]/ { u = 1; next } /^## \[/ { u = 0 } u && /^### / { act = ($0 == "### Action required") } u && act && /^- \*\*`verify.sh` refuses a gate command that carries a quote/ { f = 1; next } f && /^- / { f = 0 } f && /^[[:space:]]+Verify:[[:space:]]/ { sub(/^[[:space:]]+Verify:[[:space:]]+/, ""); print; exit }' "$notes")"
+  line="$(notes_verify_line '- **`verify.sh` refuses a gate command that carries a quote')"
   if [ -z "$line" ]; then
     cf "(a) no Verify: line under the Action required item that says verify.sh refuses a gate command carrying a quote"
     finish "$L"; return
