@@ -4381,7 +4381,7 @@ case_frontmatter_scan_cap_is_enforced() {
 # (the cut point is the harness's, not the kit's), so a
 # long drift report would reach the session as a preview and a file pointer.
 # =============================================================================
-HOOK_OUTPUT_BUDGET=9000   # bytes; a margin under the ~10,000-byte cut, never the cut point itself
+HOOK_OUTPUT_BUDGET=2000   # bytes; the report's reading-load bound, the hook's own OUT_BUDGET, far under the harness's ~10,000-byte cut
 case_session_start_hook_output_stays_within_the_delivery_budget() {
   cf_reset
   make_sandbox

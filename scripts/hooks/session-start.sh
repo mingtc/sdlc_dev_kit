@@ -31,8 +31,8 @@ if [ -r "$ROOT/scripts/lib/hat-file.sh" ]; then
 fi
 
 # 2. Board drift — surface it into context (stdout is added to the session).
-# The harness cuts a hook's stdout to a short preview above roughly 10,000 bytes, so the
-# report is printed whole only up to OUT_BUDGET. Past it the hook keeps, in this order of claim on the
+# Every session reads this report before its first edit, and the harness cuts a hook's stdout to a short preview above
+# roughly 10,000 bytes, so the report is printed whole only up to OUT_BUDGET (2,000 bytes). Past it the hook keeps, in this order of claim on the
 # budget: the lines it must not lose (every arm heading, every finding line (⚠), the graduation arm's
 # `hooks:` and `→ graduation` lines, every `↳ … status 3` line, the one line naming the arms that found
 # nothing) — their size is set aside first — and then the body of each `[+name]` arm (a module's or an
@@ -41,7 +41,7 @@ fi
 # arm prints its findings last and its status line after them; the rest is kept in report order while
 # room lasts, and a section cut short says so. The verdict is last, with the command for the full text.
 # check-board.sh prints its findings first, so the cut falls on the quiet end of the report.
-OUT_BUDGET=8000
+OUT_BUDGET=2000
 if [ -x "$ROOT/scripts/check-board.sh" ]; then
   REPORT="$("$ROOT/scripts/check-board.sh" 2>&1 || true)"
   if [ "$(printf '%s\n' "$REPORT" | LC_ALL=C wc -c | tr -d ' ')" -le "$OUT_BUDGET" ]; then
