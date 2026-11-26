@@ -2700,7 +2700,18 @@ case_set_models_unknown_class_refuses() {
   [ -z "$d" ] \
     || cf "an unknown class still changed a file under .claude/: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
 
-  finish "set-models.sh --class <unknown> exits nonzero, names the class, writes one refusal= progress record, and changes no file"
+  # (slug) --class takes the slug --list prints, never the ladder row's own name, and --help says so
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class 'PM-hat mint' --model x --effort high 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(slug) the ladder row's name 'PM-hat mint' was accepted as a class"
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --list 2>&1 ) | grep -E '^pm-mint[[:space:]]' >/dev/null \
+    || cf "(slug) --list does not print the slug pm-mint"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --help 2>&1 )"
+  printf '%s\n' "$out" | grep -F 'the slug `--list` prints' >/dev/null \
+    || cf "(slug) --help does not say --class takes the slug --list prints"
+  printf '%s\n' "$out" | grep -F 'exactly as the ladder row names it' >/dev/null \
+    && cf "(slug) --help still says --class takes the ladder row's name, which is refused"
+
+  finish "set-models.sh --class <unknown> exits nonzero, names the class, writes one refusal= progress record and changes no file, and --help says --class takes the slug --list prints"
   teardown
 }
 

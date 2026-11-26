@@ -15,7 +15,7 @@
 #   ./scripts/set-models.sh --runners       --model <id> --effort <tier>
 #   ./scripts/set-models.sh --list
 #
-# --class <class>  one work class, exactly as the ladder row names it (see --list). Rewrites that
+# --class <class>  one work class, spelled as the slug `--list` prints (not the ladder row's name). Rewrites that
 #                  class's leaf-worker pin file(s) (where one exists for the class) and its ladder
 #                  row. Refuses a class the ladder does not carry a row for.
 # --all            every class the ladder declares, to the SAME (model, effort) pair, and the
