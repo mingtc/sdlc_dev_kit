@@ -339,6 +339,7 @@ CASES=(
   case_pack_unpack_then_remove_leaves_the_tree_as_it_was
   case_pack_remove_keeps_an_edited_member
   case_pack_refusals_name_their_next_step
+  case_a_killed_readers_temp_file_does_not_stop_the_prune_and_a_signal_leaves_no_part_file
   case_smoke_list_is_defined_and_alone_sufficient
   case_run_says_how_many_cases_are_in_a_pack
   case_defined_equals_listed_per_population

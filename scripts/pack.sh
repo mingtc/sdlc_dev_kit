@@ -79,7 +79,12 @@ read -r PACK_DIR PACK_EXT <<< "$( . "$READER" >/dev/null 2>&1; printf '%s %s' "$
 
 PK_TMP="$(mktemp -d "${TMPDIR:-/tmp}/kit-pack.XXXXXX")" || kit_refuse 1 pack-no-scratch \
   "Error: could not make a scratch directory." "Next: check the temp directory (TMPDIR), then re-run."
-kit_on_exit 'rm -rf "$PK_TMP"'
+PK_PART=""
+# A signal ends the program through the exit trap, so the record's half-written copy (PK_PART) goes too.
+kit_on_exit 'rm -rf "$PK_TMP"; [ -z "$PK_PART" ] || rm -f "$PK_PART"'
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 NEXT_DAMAGED="Next: restore the pack from the kit's zip, or with git checkout -- <the pack file named above>; a pack is never edited by hand."
 NEXT_COLLIDE="Next: unpack the packs one at a time, by name, and see which path stops it; packs the kit ships never collide, so if these came with it, report that as kit feedback."
@@ -149,10 +154,20 @@ on_the_way_clean() {
 }
 
 # prune_dirs <path> — remove the directories above <path> that are empty, from the innermost out, inside the project.
+# A directory that holds only the temporary files a killed reader left beside a member (.kitpack.XXXXXX, which no record
+# names and the reader alone makes) is empty for this purpose: they go, and the directory with them.
+prune_one() {
+  local d="$1" other
+  rmdir "$d" 2>/dev/null && return 0   # return-class: predicate
+  other="$(find "$d" -mindepth 1 -maxdepth 1 ! -name '.kitpack.??????' 2>/dev/null | sed -n 1p)"
+  [ -z "$other" ] || return 1   # return-class: predicate
+  find "$d" -mindepth 1 -maxdepth 1 -type f -name '.kitpack.??????' -exec rm -f {} + 2>/dev/null
+  rmdir "$d" 2>/dev/null   # return-class: predicate
+}
 prune_dirs() {
   local p="$1" d
   d="${p%/*}"
-  while [ "$d" != "$p" ] && [ -n "$d" ] && rmdir "$ROOT/$d" 2>/dev/null; do
+  while [ "$d" != "$p" ] && [ -n "$d" ] && prune_one "$ROOT/$d"; do
     p="$d"; case "$d" in */*) d="${d%/*}" ;; *) break ;; esac
   done
   return 0
@@ -241,8 +256,10 @@ case "$CMD" in
         done <<< "$PK_OUT"
         wrote_packs="$wrote_packs $n"
         if [ -f "$rec" ]; then
+          PK_PART="$rec.part"
           LC_ALL=C sort -u "$rec" > "$PK_TMP/record" && cp "$PK_TMP/record" "$rec.part" && mv "$rec.part" "$rec" \
             || kit_refuse 1 pack-record-failed "Error: $n was unpacked but its record of what was written could not be tidied ($PACK_DIR/$n.wrote)." "Next: check that $PACK_DIR/ is writable; the record is still usable as it is, and $(basename "$0") remove $n reads it."
+          PK_PART=""
         fi
         if [ "$k" -eq 0 ]; then printf '%s: wrote %s member(s).\n' "$n" "$w"
         else printf '%s: wrote %s member(s); %s already on disk, left as they are.\n' "$n" "$w" "$k"; fi

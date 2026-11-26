@@ -6189,6 +6189,13 @@ case_check_board_scripts_against_the_manifest_holds_for_a_packed_member() {
   printf '%s\n' "$sec" | grep -F '2 in packs (0 of them' >/dev/null || cf "(removed) the ✓ line does not say 2 members are in packs and none are on disk: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(removed) a ⚠ after the members were taken back out"
 
+  # (misnamed) a pack whose own ref names another pack is read as unreadable, as pack.sh reads it: the file is fx, the ref says other
+  rm -f "$SB_WORK/$dir/fx.$ext"
+  sh "$kp" build "$src" "$SB_WORK/$dir/fx.$ext" other 1700000000 >/dev/null 2>&1 || _fixture_die "case_check_board_scripts_against_the_manifest_holds_for_a_packed_member: the mis-named pack was not built"
+  _cb_republish
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
+  printf '%s\n' "$sec" | grep -F 'DID NOT RUN' | grep -F "$dir/fx.$ext" >/dev/null || cf "(misnamed) a pack whose ref names another pack was read as fx, not refused: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
+
   head -c 200 "$SB_WORK/$dir/fx.$ext" > "$SB_WORK/$dir/fx.part"; mv "$SB_WORK/$dir/fx.part" "$SB_WORK/$dir/fx.$ext"
   _cb_republish
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"

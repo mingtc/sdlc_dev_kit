@@ -2389,7 +2389,8 @@ else
     if [ -n "${v_pkd:-}" ] && [ -n "${v_pke:-}" ]; then
       while IFS= read -r v_pk; do
         [ -n "$v_pk" ] && [ -f "$CB_TREE/$v_pk" ] || continue
-        if v_mem="$(sh "$CB_TREE/scripts/lib/kitpack.sh" ls "$CB_TREE/$v_pk" 2>&1 </dev/null)"; then
+        v_pn="${v_pk##*/}"; v_pn="${v_pn%."$v_pke"}"   # a pack is read under its own file's name, as pack.sh reads it
+        if v_mem="$(KITPACK_EXPECT_NAME="$v_pn" sh "$CB_TREE/scripts/lib/kitpack.sh" ls "$CB_TREE/$v_pk" 2>&1 </dev/null)"; then
           v_packed="$v_packed$(printf '%s\n' "$v_mem" | sed -n 's|^[0-9]* \(scripts/.*\)$|\1|p')"$'\n'
         else
           cb_rd_note "could not read $v_pk ($(printf '%s' "$v_mem" | head -1 | cut -c1-120))"

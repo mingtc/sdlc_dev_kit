@@ -1222,3 +1222,38 @@ EOF_SMK_MAN
   finish "$L"
   rm -rf "$t"
 }
+
+# =============================================================================
+# CASE — A KILLED READER'S TEMPORARY FILE DOES NOT STOP THE PRUNE, AND A SIGNALLED UNPACK LEAVES NO HALF-WRITTEN RECORD.
+# The reader writes each member through a `.kitpack.XXXXXX` file beside it, which a SIGKILL leaves behind and no record names.
+# `remove` treats a directory that holds only such files as empty, removes them and the directory, and leaves a directory
+# that holds anything else (the project's own file, and the temp file with it) as it is. pack.sh ends through its exit
+# trap on a TERM, so the copy of the record it was tidying (`<name>.wrote.part`) goes with it.
+# =============================================================================
+case_a_killed_readers_temp_file_does_not_stop_the_prune_and_a_signal_leaves_no_part_file() {
+  cf_reset
+  local L="pack.sh remove prunes a directory that holds only a killed reader's .kitpack.XXXXXX file and keeps one that holds anything else; an unpack ended by TERM while it tidies its record leaves no .wrote.part"
+  local t; t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  [ -f "$REAL_SCRIPTS/pack.sh" ] || { cf "scripts/pack.sh is absent: there is no verb to drive"; finish "$L"; rm -rf "$t"; return; }
+  _pkc_project "$t/p" || _fixture_die "${FUNCNAME[0]}: the project was not built"
+  _pkc_pack unpack fix
+  [ "$PKC_RC" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the unpack did not run: $PKC_OUT"
+  # (a) a temp file in a directory the removal empties
+  printf 'half\n' > "$t/p/scripts/ex/sub/.kitpack.AbC123"
+  # (b) a temp file beside the project's own file: the directory stays, and so do both
+  printf 'half\n' > "$t/p/docs/.kitpack.XyZ789"
+  _pkc_pack remove fix
+  [ "$PKC_RC" -eq 0 ] || cf "(a) remove exited $PKC_RC: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|')"
+  [ ! -e "$t/p/scripts/ex" ] || cf "(a) a directory holding only a .kitpack.XXXXXX file was not pruned: $(find "$t/p/scripts/ex" | tr '\n' ' ')"
+  [ -f "$t/p/docs/other.md" ] && [ -f "$t/p/docs/.kitpack.XyZ789" ] || cf "(b) a directory holding the project's own file lost something: $(ls -A "$t/p/docs" | tr '\n' ' ')"
+  # (c) a TERM while the record is tidied: the stand-in cp signals pack.sh once it has copied the .part file
+  _pkc_project "$t/q" || _fixture_die "${FUNCNAME[0]}: the second project was not built"
+  mkdir -p "$t/shim"
+  printf '%s\n' '#!/bin/sh' 'for a in "$@"; do last="$a"; done' '/bin/cp "$@" || exit $?' 'case "$last" in *.wrote.part) kill -TERM "$PPID" ;; esac' 'exit 0' > "$t/shim/cp"
+  chmod +x "$t/shim/cp"
+  PKC_OUT="$( cd "$t/q" && env PATH="$t/shim:$PATH" ./scripts/pack.sh unpack fix </dev/null 2>&1 )"; PKC_RC=$?
+  [ "$PKC_RC" -eq 143 ] || cf "(c) the unpack ended by TERM exited $PKC_RC, not 143: $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')"
+  [ ! -e "$t/q/$PKC_PDIR/fix.wrote.part" ] || cf "(c) a TERM during the tidy left $PKC_PDIR/fix.wrote.part"
+  finish "$L"
+  rm -rf "$t"
+}
