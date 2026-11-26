@@ -28,6 +28,10 @@ case_the_lowercase_name_validators_refuse_a_capital_under_a_utf_8_locale() {
   local L="the module-name, marker-block and rule-id validators accept a lowercase name and refuse a capital anywhere in it, and a placeholder that begins at a capital is not one, each in a fresh shell under an installed UTF-8 locale"
   local loc; loc="$(_pt_utf8_locale)" || { skp "$L" "no en_US, en_GB or C UTF-8 locale is installed (locale -a lists none), so the shell below could not run under one"; return; }
   local lib="$REAL_SCRIPTS/lib" out rc n
+  # (0) THE FIXTURE BITES: under bash >= 4.3, or C.UTF-8, `[a-z]` never matches a capital, so every row below passes whatever the
+  # validators do. The case runs only where a capital matches, and says so where it does not.
+  out="$(LC_ALL="$loc" LANG="$loc" bash -c 'case A in [a-z]) echo MATCH ;; esac' 2>&1)"
+  [ "$out" = MATCH ] || { skp "$L" "[a-z] does not match a capital under $loc in this bash ($BASH_VERSION), so the rows below could not fail whatever the validators do"; return; }
   for n in Foo fOO foo-Bar a-B; do
     rc=0; out="$(LC_ALL="$loc" LANG="$loc" bash -c '. "$1/modules.sh" 2>/dev/null; _kit_mod_name_ok "$2" && echo ACCEPTED' _ "$lib" "$n" 2>&1)" || rc=$?
     [[ "$out" != *ACCEPTED* ]] || cf "(a) _kit_mod_name_ok accepted '$n' under $loc"
@@ -124,7 +128,7 @@ _pt_awk_intervals() {  # <file>... — prints file:line: text for each awk-progr
 case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression() {
   cf_reset
   local L="no awk program in a shipped shell program carries a {n} interval expression, and the scan finds one in a one-line and a multi-line program while passing a grep -E interval, a \${1} expansion and a comment"
-  local d hits f n=0; d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  local d hits f n=0 pop=""; d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
   # (a) the scan finds what it should and passes what it should.
   printf '%s\n' "awk '/^[0-9]{4}/ { print }' \"\$1\"" > "$d/one.sh"
   printf '%s\n' "x=\$(awk -v a=1 \\" "    -v b=2 '" "  /^## [0-9]{2}-x/ { n++ }" "  END { print n }' \"\$1\")" > "$d/multi.sh"
@@ -134,11 +138,20 @@ case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression() {
   [ -z "$(_pt_awk_intervals "$d/clean.sh")" ] || cf "(a) the scan flagged a grep -E interval, a \${1} expansion or a comment: $(_pt_awk_intervals "$d/clean.sh" | head -2 | tr '\n' '|')"
   # (b) the shipped population.
   while IFS= read -r f; do
-    [ -n "$f" ] || continue; n=$(( n + 1 ))
+    [ -n "$f" ] || continue; n=$(( n + 1 )); pop="$pop$f"$'\n'
     hits="$(_pt_awk_intervals "$f")"
     [ -z "$hits" ] || cf "(b) an awk program holds an interval expression, which mawk reads as text: $(printf '%s' "$hits" | head -2 | cut -c1-200 | tr '\n' '|')"
-  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" -name '*.sh' -not -path '*/test/*' 2>/dev/null; [ -f "$REAL_REPO_ROOT/setup.sh" ] && echo "$REAL_REPO_ROOT/setup.sh"; } | sort )
+  # THE POPULATION IS THE FILES WITH A SHELL SHEBANG, not the files named `*.sh`: the hooks (`githooks/*`, `consumers/hooks/*`) and the
+  # skills' scripts have no extension. A file counts when its first line is `#!` naming sh or bash.
+  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' 2>/dev/null; [ -f "$REAL_REPO_ROOT/setup.sh" ] && echo "$REAL_REPO_ROOT/setup.sh"; } |
+    while IFS= read -r f; do
+      head -n 1 "$f" 2>/dev/null | grep -aE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)' >/dev/null && printf '%s\n' "$f"
+    done | sort )
   [ "$n" -gt 5 ] || cf "(b) the scan read only $n shell program(s): the population was not found"
+  # (c) the population is every file with a shell shebang, not the files named *.sh: the hooks and the skills' scripts too.
+  for f in githooks/prepare-commit-msg githooks/commit-msg consumers/hooks/post-merge; do
+    printf '%s\n' "$pop" | grep -F "/$f" >/dev/null || [ ! -f "$REAL_REPO_ROOT/scripts/$f" -a ! -f "$REAL_REPO_ROOT/$f" ] || cf "(c) the scan's population does not include $f"
+  done
   rm -rf "${d:?}"
   finish "$L"
 }

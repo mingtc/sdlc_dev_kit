@@ -17,6 +17,13 @@ kit_attrib_trailer_words() {
   sed -n "s/^ATTRIB_TRAILER_WORDS='\(.*\)'/\1/p" "$1/scripts/githooks/commit-msg" 2>/dev/null | head -1
 }
 
+# kit_tool_name_words <repo-root>
+#   Echoes the hook's declared `TOOL_NAME_WORDS` value (the words a tool's display name carries beside its marker),
+#   or nothing if it cannot be read; the hook refuses to run rule (2) on an empty or differing read, as for the wordings.
+kit_tool_name_words() {
+  sed -n "s/^TOOL_NAME_WORDS='\(.*\)'/\1/p" "$1/scripts/githooks/commit-msg" 2>/dev/null | head -1
+}
+
 # kit_normalize_hyphens — filter, stdin to stdout: every Unicode hyphen/dash a person's editor or
 # a harness's own banner commonly substitutes for `-` (U+2010 hyphen, U+2011 non-breaking hyphen,
 # U+2012 figure dash, U+2013 en dash, U+2014 em dash, U+2015 horizontal bar, U+2212 minus sign) is
@@ -54,13 +61,13 @@ kit_subject_exemption() {
   return 1   # return-class: predicate
 }
 
-# _kit_trailer_names_a_tool <trailer-line> <markers>
+# _kit_trailer_names_a_tool <trailer-line> <markers> <name-words>
 #   True when the trailer line is the TOOL's: its name part (the text after the colon, before any `<`) is a tool's
 #   name and nothing else, or its address is a no-reply address at a vendor's own domain. Never a substring of a
 #   person's name: `Claude Monet`, `Bot-Smith`, `ClaudeBot` and `Jane Doe <jane@openai.com>` are people.
-#   A tool's name is made of marker words, version numbers (`4.5`, `v2`) and a few words a display name carries
-#   beside its marker (`code`, `ai`, `assistant`, `agent`, `github`, `google`, `microsoft`, `amazon`, `meta`), with
-#   at least one marker among them; a parenthetical is dropped first. A vendor domain is one whose dot-separated
+#   A tool's name is made of marker words, version numbers (`4.5`, `v2`) and the words a display name carries
+#   beside its marker (the hook's TOOL_NAME_WORDS: `code`, `assist`, `chat`, `cli`, …), with at least one marker
+#   among them; a parenthetical is dropped first. A vendor domain is one whose dot-separated
 #   label is exactly a marker (`anthropic.com`, not `gemini-labs.io`).
 _kit_trailer_names_a_tool() {
   local rest name addr lp dom tok seen=0 ok=1 label
@@ -78,8 +85,9 @@ _kit_trailer_names_a_tool() {
   if [ "${#toks[@]}" -gt 0 ]; then
     for tok in "${toks[@]}"; do
       case "$tok" in
-        [0-9]*|v[0-9]*|code|ai|assistant|agent|github|google|microsoft|amazon|meta) ;;
-        *) if printf '%s\n' "$tok" | grep -xE "$2" >/dev/null; then seen=1; else ok=0; fi ;;
+        [0-9]*|v[0-9]*) ;;
+        *) if printf '%s\n' "$tok" | grep -xE "$2" >/dev/null; then seen=1
+           elif ! printf '%s\n' "$tok" | grep -xE "$3" >/dev/null; then ok=0; fi ;;
       esac
     done
     if [ "$ok" -eq 1 ] && [ "$seen" -eq 1 ]; then return 0; fi
@@ -109,14 +117,14 @@ _kit_trailer_names_a_tool() {
 #   match AND when either declaration cannot be read: a caller that must not accept on an unreadable
 #   declaration checks kit_attrib_trailer_words first.
 kit_attrib_offender() {
-  local root="$1" words markers body found line
-  words="$(kit_attrib_trailer_words "$root")"
+  local root="$1" words markers names body found line
+  words="$(kit_attrib_trailer_words "$root")"; names="$(kit_tool_name_words "$root")"
   markers="$(sed -n "s/^TOOL_TRAILER_MARKERS='\(.*\)'/\1/p" "$root/scripts/githooks/commit-msg" 2>/dev/null | head -1)"
-  [ -n "$words" ] && [ -n "$markers" ] || return 1   # return-class: predicate
+  [ -n "$words" ] && [ -n "$markers" ] && [ -n "$names" ] || return 1   # return-class: predicate
   body="$(cat | kit_normalize_hyphens)"
   found=""
   while IFS= read -r line; do
-    if _kit_trailer_names_a_tool "$line" "$markers"; then found="$line"; break; fi
+    if _kit_trailer_names_a_tool "$line" "$markers" "$names"; then found="$line"; break; fi
   done < <(printf '%s\n' "$body" | grep -iE "^[[:space:]]*([-*][[:space:]]+)?\`?(${words})[[:space:]]*:")
   [ -n "$found" ] || found="$(printf '%s\n' "$body" \
       | grep -iE "^[[:space:]]*([-*][[:space:]]+)?\`?[^[:alnum:]]*generated[[:space:]-]+(with|by)[[:space:]:](.*[^[:alnum:]])?(${markers})([^[:alnum:]]|\$)" \

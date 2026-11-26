@@ -13,7 +13,7 @@
 > **The instruments are Python 3, standard library only, and that is a carve-out with a reason.**
 > The kit core's floor is git and a POSIX shell; `scripts/hygiene/` is carved out here, as the skill set
 > carves out its Node companion — and it holds because these are **advisory instruments, never a
-> gate** — they run only by hand, no gate calls them,
+> gate** — no gate calls them (the self-test exercises how they behave, never what they measure),
 > no consumer inherits them, and no dependency enters your project because they exist. **A project
 > that forbids Python deletes the directory and loses only the measurements**: every shape below is
 > stated in prose here, which is what makes each one re-implementable in whatever you already run.
@@ -142,7 +142,7 @@ another language satisfies this file unchanged.
 | the **cold-signal scan** | single-commit AND cold AND zero EXACT referrers, from local history |
 | the **staleness greps** | the loose staleness signals, reported as suspicions; **no base rate ships**, so measure yours on the first adjudication |
 
-They all share one **citation index**, which reports **EXACT and ANCESTOR referrers as separate
+The reachability walk and the cold-signal scan share one **citation index**, which reports **EXACT and ANCESTOR referrers as separate
 columns and never collapses them.** That separation is the central honesty mechanism of the whole
 set: an ancestor referrer ("something under this directory is cited") is not evidence that *this
 file* is read, and collapsing the two turns every orphan into a false negative.

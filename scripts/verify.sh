@@ -19,8 +19,9 @@
 #   3  RED, UNKNOWN: nothing failed, and at least one gate COULD NOT RUN
 # Anything non-zero is red, so a caller that asks only "green or not" is unaffected.
 #
-# --scope needs a gate declared with class `select` in the GATES array at the top of this script and the always-on
-# floor in GUARD_SET; with no `select` gate it refuses (exit 2). A gate record written by
+# --scope needs a gate declared with class `select` in the GATES array at the top of this script; with no `select` gate it
+# refuses (exit 2). It reads the always-on floor from GUARD_SET, but an EMPTY GUARD_SET does not refuse: the run goes
+# ahead and prints a NOTE that it has no cross-cutting floor. A gate record written by
 # kit-init is class `core`, so declare a `select` gate before using it.
 #
 # --scope is for the TDD INNER LOOP ONLY. The FULL run stays mandatory at the dev_complete
@@ -226,8 +227,8 @@ for rec in "${GATES[@]}"; do
   esac
   # The command is word-split and run, never interpreted: `cd . && false` would run `cd` with arguments.
   case "$g_cmd" in
-    *[\&\;\<\>\(\)\$\`\\]*) kit_refuse 2 gate-command-shell-syntax \
-         "verify.sh: REFUSING — gate '$g_name' carries shell syntax: '$g_cmd'. The command is run as plain words, not by a shell, so it would not do what it says." \
+    *[\&\;\<\>\(\)\$\`\\\"\']*) kit_refuse 2 gate-command-shell-syntax \
+         "verify.sh: REFUSING — gate '$g_name' carries shell syntax: '$g_cmd'. The command is run as plain words, not by a shell (a quote is a literal character too), so it would not do what it says." \
          "Next: put the command in a script and name the script in the GATES array: \"$g_name|$g_class|./scripts/<your-script>.sh\"." ;;
   esac
 done

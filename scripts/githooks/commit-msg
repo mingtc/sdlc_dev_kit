@@ -74,6 +74,13 @@ fi
 # only, no regex metacharacters: the matcher adds the word boundaries.
 TOOL_TRAILER_MARKERS='claude|anthropic|copilot|chatgpt|openai|gpt|gemini|codex|aider|bot|opus|sonnet|haiku|fable|llama|mistral|grok|deepseek|qwen'
 
+# THE WORDS A TOOL'S DISPLAY NAME CARRIES BESIDE ITS MARKER (`Gemini Code Assist`, `GitHub Copilot Chat`, `Mistral Vibe`).
+# Rule (2) reads a trailer's name word by word and refuses it when every word is a marker, a version number or one of
+# these, with at least one marker among them. A person whose name merely holds a marker (`Claude Monet`) has a word in
+# none of the three, and passes. Plain lower-case words, like the markers: a product's word is added here, once.
+# lib/attrib-trailer.sh reads this line by its text: keep it on a line of its own.
+TOOL_NAME_WORDS='code|coder|ai|assist|assistant|agent|chat|cli|vibe|developer|dev|studio|app|desktop|web|ide|sdk|api|cloud|review|reviewer|swe|labs|pro|max|mini|lite|flash|turbo|preview|plus|ultra|team|enterprise|github|google|microsoft|amazon|meta'
+
 # THE ATTRIBUTION-TRAILER WORDINGS for rule (2)'s trailer form — one alternation, so a new
 # wording is added here once rather than re-taught to a single hardcoded "co-authored-by:".
 # `generated-by:` lands here too (a colon trailer); "generated with …" and "written with/by …"
@@ -194,10 +201,11 @@ _replay_next() {
 ATTRIB_ROOT="$HOOK_DIR/../.."
 offender=""
 if [ -n "$HOOK_DIR" ] && command -v kit_attrib_offender >/dev/null 2>&1 \
-   && [ "$(kit_attrib_trailer_words "$ATTRIB_ROOT")" = "$ATTRIB_TRAILER_WORDS" ]; then
+   && [ "$(kit_attrib_trailer_words "$ATTRIB_ROOT")" = "$ATTRIB_TRAILER_WORDS" ] \
+   && [ "$(kit_tool_name_words "$ATTRIB_ROOT")" = "$TOOL_NAME_WORDS" ]; then
   offender="$(printf '%s\n' "$cleaned" | kit_attrib_offender "$ATTRIB_ROOT" || true)"
 else
-  rm1="✗ Commit-message guard: rule (2) cannot run — scripts/lib/attrib-trailer.sh did not load, or does not read this hook's ATTRIB_TRAILER_WORDS."
+  rm1="✗ Commit-message guard: rule (2) cannot run — scripts/lib/attrib-trailer.sh did not load, or does not read this hook's ATTRIB_TRAILER_WORDS and TOOL_NAME_WORDS."
   rm2="Next: restore scripts/lib/attrib-trailer.sh from version control or the release zip, then commit again."
   rm3="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
   if command -v kit_refuse >/dev/null 2>&1; then

@@ -448,7 +448,8 @@ fi
 # ── Preflight 0: the target parses as X.Y.Z semver ───────────────────────────
 NUM="${RAW_VERSION#v}"                     # strip an optional leading "v"
 TAG="v$NUM"
-if ! printf '%s' "$NUM" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+# Tested whole: `grep` reads lines, so `1.2.3<newline>x` would pass on its first line.
+if { case "$NUM" in *$'\n'*) true ;; *) false ;; esac; } || ! printf '%s' "$NUM" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
   kit_refuse 1 version-not-semver \
     "release.sh: '$RAW_VERSION' is not an X.Y.Z semver version — refusing." \
     "Next: re-run with a version of the form X.Y.Z (a leading 'v' is accepted)."
