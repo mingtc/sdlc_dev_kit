@@ -35,6 +35,9 @@
 set -uo pipefail
 
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P || true)"
+# The example id in a refusal carries this project's own prefix once kit-init has stamped scripts/config.sh; until then it stays a placeholder.
+_ex_prefix="$(sed -n 's/^ISSUE_PREFIX="\${ISSUE_PREFIX:-\([^}]*\)}"/\1/p' "$HOOK_DIR/../config.sh" 2>/dev/null | head -1)"
+case "$_ex_prefix" in ''|KIT) _ex_prefix='<PREFIX>' ;; esac
 if [ -n "$HOOK_DIR" ] && [ -r "$HOOK_DIR/../lib/refuse.sh" ]; then
   # shellcheck source=../lib/refuse.sh
   . "$HOOK_DIR/../lib/refuse.sh" 2>/dev/null || true
@@ -97,7 +100,7 @@ if [ "$_hat_exempt" -eq 0 ]; then
       hm1="✗ pre-commit guard: no hat is declared ($KIT_HAT_FILE_REL $_hat_state) — refusing a commit that changes the repository with no role behind it."
       hm2="  process/contracts/role-gate.md § 2: changing the repository needs a hat, through any tool; a shell command or a script is not exempt."
       hm4="Next: declare your hat, then commit again. Write $KIT_HAT_FILE_REL${_hat_dir:+ (create $_hat_dir/ if absent)} with a single line:  <Role> <scope>"
-      hm5="      e.g.  Dev <PREFIX>-001
+      hm5="      e.g.  Dev ${_ex_prefix}-001
     or — ONLY when the operator explicitly waived the hat —  none — operator override: <reason>
   A hat file is session state and is never committed. Read-only work needs no hat."
     fi

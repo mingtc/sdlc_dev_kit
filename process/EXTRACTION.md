@@ -586,6 +586,9 @@ The behaviours worth knowing before you run it — the refusal conditions are in
 - **A shipped path on disk but not committed refuses** — per the shipped `process/KIT-MANIFEST`,
   naming the command that commits the kit. The initializer commits only the paths it writes, so the
   rest would never reach the trunk.
+- **A checkout that is not on the trunk, or holds uncommitted tracked changes, refuses; so does a
+  value of the wrong shape, an empty `--gate-command`, and your own untracked files under a path
+  the initializer commits** (it stages those paths whole, so they would be pushed with its commit).
 - **A second run refuses.** It names what is already stamped and writes nothing — a half-stamped
   repository is the worst outcome available, so there is no resume path. The same rule protects any
   repository that has already lived.

@@ -35,6 +35,9 @@ set -uo pipefail
 # Sourced, never required: a hook that cannot find its own lib still refuses, it just does not
 # leave a progress record behind. Never let a missing library turn a refusal into an accept.
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P || true)"
+# The example id in a refusal carries this project's own prefix once kit-init has stamped scripts/config.sh; until then it stays a placeholder.
+_ex_prefix="$(sed -n 's/^ISSUE_PREFIX="\${ISSUE_PREFIX:-\([^}]*\)}"/\1/p' "$HOOK_DIR/../config.sh" 2>/dev/null | head -1)"
+case "$_ex_prefix" in ''|KIT) _ex_prefix='<PREFIX>' ;; esac
 if [ -n "$HOOK_DIR" ] && [ -r "$HOOK_DIR/../lib/refuse.sh" ]; then
   # shellcheck source=../lib/refuse.sh
   . "$HOOK_DIR/../lib/refuse.sh" 2>/dev/null || true
@@ -295,8 +298,8 @@ rmsg2="  Subject: $subject"
 rmsg3="  Expected one of:  $(printf '%s' "$ROLE_PREFIXES" | tr '|' '\n' | sed 's/^/[/; s/$/]/' | tr '\n' ' ')"
 rmsg4="  (the adapter's § 'Role-attribution commit prefixes' — the prefix is the audit trail)."
 rmsg5="Next: commit again with a subject that starts with one of those tags. Examples:"
-rmsg6="    [Dev] <PREFIX>-001: add the download --help usage example"
-rmsg7="    [QA] <PREFIX>-001 → qa_complete: PASS. Squash-merged into the trunk."
+rmsg6="    [Dev] ${_ex_prefix}-001: add the download --help usage example"
+rmsg7="    [QA] ${_ex_prefix}-001 → qa_complete: PASS. Squash-merged into the trunk."
 rmsg8="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
 if [ -n "$(_replay_op)" ]; then
   # A replay is retried by its operation's own commands, not by a fresh `git commit`.
