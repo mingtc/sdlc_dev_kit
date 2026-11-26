@@ -354,13 +354,14 @@ awk -v before="$BEFORE" \
   {
     # Fail-safe: NEVER drop a Log line (byte-complete pure move). Anything
     # explicitly after the cutoff goes to the retained (post) bucket, and so does a
-    # NON-BLANK undated line BEFORE the first entry (a resume pointer or a note that heads
-    # the log: a rotation moves entries, not that); everything else, blank lines at the top
-    # included, goes to pre. Preamble+pre+post+tail is a byte-exact reconstruction of the
-    # original except in that one case, where the kept line moves ahead of the rotated
-    # entries and stays ahead of the retained ones.
-    if (bucket == "post" || (bucket == "" && $0 !~ /^[[:space:]]*$/)) print > post_file
-    else                                                              print > pre_file
+    # undated line BEFORE the first entry, blank lines included (a resume pointer or a note
+    # that heads the log, possibly of several paragraphs or holding a fence: a rotation
+    # moves entries, not that, and a blank line is part of it); everything else goes to pre.
+    # Preamble+pre+post+tail is a byte-exact reconstruction of the original except in that
+    # one case, where the head lines move ahead of the rotated entries and stay ahead of the
+    # retained ones.
+    if (bucket == "post" || bucket == "") print > post_file
+    else                                  print > pre_file
   }
 ' "$PROGRESS"
 

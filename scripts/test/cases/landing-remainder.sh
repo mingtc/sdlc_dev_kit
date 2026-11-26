@@ -120,23 +120,27 @@ case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_
   make_sandbox
   seed_issue todo "$SB_PREFIX-883" sandbox chore "Staged code"
   seed_issue todo "$SB_PREFIX-884" sandbox chore "Staged code second"
+  seed_issue todo "$SB_PREFIX-885" sandbox chore "Staged code third"
   publish_sandbox
   local out rc wt me="case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_refusals_do_not_guess" lib="$REAL_SCRIPTS/lib/kanban-worktree.sh"
   wt="$SB_WORK/.kanban-wt"
   ( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-883" in_progress --role "$SB_ROLE" --note warm ) >/dev/null 2>&1 \
     || _fixture_die "$me: the warm-up move failed"
-  _stage_code() { printf 'staged by a cut-short landing\n' > "$wt/zz-staged-code.txt"; git -C "$wt" add zz-code 2>/dev/null; git -C "$wt" add zz-staged-code.txt; }
-  _move_again() { rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-884" in_progress --role "$SB_ROLE" --note second 2>&1 )" || rc=$?; }
-  _stage_code
-  _move_again
+  _lr_stage_code() { printf 'staged by a cut-short landing\n' > "$wt/zz-staged-code.txt"; git -C "$wt" add zz-staged-code.txt; }
+  _lr_move_again() { rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-$1" in_progress --role "$SB_ROLE" --note second 2>&1 )" || rc=$?; }
+  _lr_stage_code
+  _lr_move_again 884
   [ "$rc" -eq 1 ] || cf "(a) exit $rc, expected 1: $(printf '%s' "$out" | tail -3 | tr '\n' '|')"
   case "$out" in *zz-staged-code.txt*) : ;; *) cf "(a) the refusal does not list the staged path" ;; esac
   case "$out" in *"NOT under progress/"*) : ;; *) cf "(a) the Next: does not say a path outside progress/ is not taken by the commit: $(printf '%s' "$out" | tail -9 | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"reset --hard HEAD"*) : ;; *) cf "(a) the Next: does not name reset --hard HEAD for staged code" ;; esac
   git -C "$wt" reset -q --hard HEAD >/dev/null 2>&1
-  git -C "$wt" switch -q -c side-staged >/dev/null 2>&1 || _fixture_die "$me: could not attach the board worktree"
-  _stage_code
-  _move_again
+  _lr_move_again 884   # the way out works: with the staged code set aside the op goes through
+  [ "$rc" -eq 0 ] || cf "(a) after reset --hard HEAD the op still refused (exit $rc): $(printf '%s' "$out" | tail -3 | tr '\n' '|')"
+  git -C "$wt" checkout -q -b side-staged >/dev/null 2>&1 || _fixture_die "$me: could not attach the board worktree"
+  _lr_stage_code
+  _lr_move_again 885
+  [ "$rc" -eq 1 ] || cf "(b) the attached refusal exited $rc, not 1: $(printf '%s' "$out" | tail -3 | tr '\n' '|')"
   case "$out" in *"NOT under progress/"*) : ;; *) cf "(b) the attached refusal's Next: does not say a path outside progress/ is not taken by the commit: $(printf '%s' "$out" | tail -9 | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"reset --hard HEAD"*) : ;; *) cf "(b) the attached refusal does not name reset --hard HEAD for staged code" ;; esac
   grep -F 'remote likely advanced' "$lib" >/dev/null && cf "(c) kanban-worktree.sh still labels a refused push 'remote likely advanced', beside git's own reason"
@@ -188,11 +192,17 @@ case_archive_progress_keeps_the_undated_lines_at_the_top_of_the_log() {
   [ -f "$ap" ] || { skp "$L" "archive-progress.sh absent"; teardown; return; }
   _mn_ap_repo "$R"
   { echo "# progress.md"; echo ""; echo "## Log"; echo ""; echo "Resume pointer: continue at the second card"; echo ""
+    echo '```'; echo "a fenced note"; echo ""; echo "with a blank line inside the fence"; echo '```'; echo ""
     echo "### 2026-08-20 session one"; echo "- 2026-08-20 first"; echo ""
     echo "### 2026-08-21 session two"; echo "- 2026-08-21 second"; echo ""
   } > "$R/progress.md"
+  cp "$R/progress.md" "$R/original.md"
   rc=0; out="$( "$ap" --repo-root "$R" --milestone head --keep-last 1 --apply 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "the rotation exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  # the head, from the heading to the first dated entry, is kept BYTE-EXACT: no blank line of the note (inside its fence too) is dropped or moved to the chunk
+  sed -n '1,/^### /p' "$R/original.md" | sed '$d' > "$R/head.want"
+  sed -n '1,/^### /p' "$R/progress.md" | sed '$d' > "$R/head.got"
+  cmp -s "$R/head.want" "$R/head.got" || cf "the head of the log is not byte-exact after the rotation: $(diff "$R/head.want" "$R/head.got" | head -4 | tr '\n' '|')"
   grep -F 'Resume pointer: continue at the second card' "$R/progress.md" >/dev/null || cf "the resume pointer left progress.md"
   grep -F 'Resume pointer' "$R/progress/history/head.md" >/dev/null && cf "the resume pointer was rotated into history"
   grep -F 'session one' "$R/progress/history/head.md" >/dev/null || cf "(control) the older session was not rotated"
