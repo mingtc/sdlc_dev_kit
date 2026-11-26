@@ -691,12 +691,12 @@ verify_is_empty_frame() {  # true iff verify.sh is the frame and its GATES table
 GATE_MODE=""   # write | fill | "" (no --gate-command)
 if [ -n "$GATE_CMD" ]; then
   case "$GATE_CMD" in
-    *'|'*|*'"'*) pf "--gate-command '$GATE_CMD' contains '|' or '\"' — the GATES table's record format cannot carry either; put the command in a script and name the script." ;;
+    *'|'*|*'"'*) pf "--gate-command $(printf '%q' "$GATE_CMD") contains '|' or '\"' — the GATES table's record format cannot carry either; put the command in a script and name the script." ;;
   esac
   # verify.sh word-splits the command and runs the words, so shell syntax is not interpreted: `cd . && false`
   # runs `cd` with arguments, and the gate can pass while the command fails.
   case "$GATE_CMD" in
-    *[\&\;\<\>\(\)\$\`\\\']*|*$'\n'*) pf "--gate-command '$GATE_CMD' contains shell syntax (one of & ; < > ( ) \$ \` \\ ' or a newline) — verify.sh runs the words of the command, it does not interpret them; put the command in a script and name the script." ;;
+    *[\&\;\<\>\(\)\$\`\\\']*|*$'\n'*) pf "--gate-command $(printf '%q' "$GATE_CMD") contains shell syntax (one of & ; < > ( ) \$ \` \\ ' or a newline) — verify.sh runs the words of the command, it does not interpret them; put the command in a script and name the script." ;;
   esac
   if [ ! -e "$VERIFY" ]; then
     GATE_MODE=write

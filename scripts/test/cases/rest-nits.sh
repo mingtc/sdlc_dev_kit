@@ -128,6 +128,8 @@ case_verify_and_kit_init_refuse_the_same_characters_in_a_gate_command() {
     [ "$rc" -ne 0 ] || cf "(b) kit-init.sh accepted a --gate-command carrying a single quote"
     printf '%s\n' "$out" | grep 'shell syntax' >/dev/null || cf "(b) the refusal of a single quote does not name shell syntax, so it was refused for another reason: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
     [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$before" ] || cf "(b) HEAD moved during the refusal"
+    rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command "echo it's" 2>&1)" || rc=$?
+    printf '%s\n' "$out" | grep -F -e "--gate-command echo\\ it\\'s contains shell syntax" >/dev/null || cf "(c) the refusal does not print the value as a shell would read it back (echo\\ it\\'s): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     teardown
   fi
   finish "$L"
@@ -158,6 +160,21 @@ case_the_quote_refusal_verify_line_exits_by_the_gates_it_reads() {
   [ -f "$SB_WORK/scripts/verify.sh" ] || { skp "$L" "scripts/verify.sh absent"; teardown; return; }
   rc=0; ( cd "$SB_WORK" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
   [ "$rc" -eq 0 ] || cf "(b) the day-one verify.sh: the Verify: line exited $rc, not 0"
+  # (f) the other layouts verify.sh reads: a one-line table, a table opened with a trailing comment, GATES+= blocks, and a file with no column-0 `)`
+  local lay
+  for lay in 'oneline:1' 'trailing:1' 'plusequals:1' 'unterminated:0' 'oneline-clean:0'; do
+    teardown; make_sandbox
+    case "${lay%%:*}" in
+      oneline)       printf 'GATES=( "t|core|echo \\"x\\"" )\nGUARD_SET=(\n  "x"\n)\n' > "$SB_WORK/scripts/verify.sh" ;;
+      trailing)      printf 'GATES=( # the table\n  "t|core|echo \\"x\\""\n)\n' > "$SB_WORK/scripts/verify.sh" ;;
+      plusequals)    printf 'GATES=(\n  "a|core|/bin/echo a"\n)\nGATES+=(\n  "t|core|echo \\"x\\""\n)\n' > "$SB_WORK/scripts/verify.sh" ;;
+      unterminated)  printf 'GATES=(\n  "a|core|/bin/echo a"\n' > "$SB_WORK/scripts/verify.sh" ;;
+      oneline-clean) printf 'GATES=( "t|core|/bin/echo x" )\n' > "$SB_WORK/scripts/verify.sh" ;;
+    esac
+    rc=0; ( cd "$SB_WORK" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
+    if [ "${lay##*:}" = 1 ]; then [ "$rc" -ne 0 ] || cf "(f) ${lay%%:*}: the Verify line exited 0 on a quoted gate in that layout"
+    else [ "$rc" -eq 0 ] || cf "(f) ${lay%%:*}: the Verify line exited $rc, not 0 (a table it cannot read, or one with no quote, is not a finding)"; fi
+  done
   for row in 'plain:plain|core|/bin/echo plain-gate' 'comment:' 'double:q|core|printf %s \"a b\"' "single:q|core|echo 'a b'"; do
     teardown; make_sandbox
     case "${row%%:*}" in
@@ -173,6 +190,41 @@ case_the_quote_refusal_verify_line_exits_by_the_gates_it_reads() {
       double|single) [ "$rc" -ne 0 ] || cf "(e) ${row%%:*}: the Verify: line exited 0 on a gate carrying that quote" ;;
     esac
   done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — AN OLDER HOOK BESIDE THE NEW READER STILL REFUSES A TOOL'S TRAILER, AND THE DRIFT REPORT SAYS IT IS DEGRADED.
+# commit-msg is the project's (it is edited to add a marker) and lib/attrib-trailer.sh is the kit's, so an upgrade can put the new
+# reader beside a hook that has no TOOL_NAME_WORDS line, and that hook's own guard checks only the wordings. The reader returned
+# nothing then, and rule (2) was off until the hook was merged. It now fails closed: with the words unreadable, a name holding a
+# marker is a tool's whatever its other words are (so `Claude Monet` is refused too, in that degraded state, and that is a refusal).
+#   (a) such a hook refuses `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (exit 1) and a plain `Claude Monet`;
+#   (b) it still accepts a trailer with no marker in it;  (c) check-board arm [h] says it is degraded.
+# =============================================================================
+case_an_older_hook_beside_the_new_reader_still_refuses_a_tool_trailer() {
+  cf_reset
+  local L="a commit-msg without TOOL_NAME_WORDS beside the new attrib-trailer.sh refuses a tool's trailer (and, degraded, any name holding a marker), accepts one with no marker, and check-board [h] says it is degraded"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/commit-msg" role rc out
+  if [ ! -x "$hook" ] || ! command -v perl >/dev/null 2>&1; then skp "$L" "commit-msg or perl absent"; teardown; return; fi
+  # THE CANONICAL EXPRESSION, byte-identical to lib/role-set.sh's _kit_role_base. FALLBACK POLICY HERE: _fixture_die (the role builds the message
+  # under test, so an unreadable hook leaves nothing to assert).
+  role="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" "$hook" | head -1)"; role="${role%%|*}"
+  [ -n "$role" ] || _fixture_die "case_an_older_hook_beside_the_new_reader_still_refuses_a_tool_trailer: could not derive a role from the hook's ROLE_PREFIXES"
+  perl -0pi -e 's/ \\\n\s*&& \[ "\$\(kit_tool_name_words "\$ATTRIB_ROOT"\)" = "\$TOOL_NAME_WORDS" \]; then/; then/; s/^TOOL_NAME_WORDS=.*\n//m' "$hook"
+  grep -E '^TOOL_NAME_WORDS=|kit_tool_name_words' "$hook" >/dev/null && _fixture_die "case_an_older_hook_beside_the_new_reader_still_refuses_a_tool_trailer: could not strip the TOOL_NAME_WORDS declaration and its guard from the sandbox's hook, so there is no older hook to test"
+  _hn_run() { printf '[%s] x\n\n%s\n' "$role" "$1" > "$SB_TMP/hn-old.txt"; rc=0; out="$( env -u MSG_OK "$hook" "$SB_TMP/hn-old.txt" 2>&1 )" || rc=$?; }
+  _hn_run "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  [ "$rc" -eq 1 ] || cf "(a) the older hook accepted a tool's trailer beside the new reader (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  _hn_run "Co-Authored-By: Claude Monet <monet@example.com>"
+  [ "$rc" -eq 1 ] || cf "(a) degraded, a name holding a marker was accepted (exit $rc): the reader did not fail closed"
+  _hn_run "Co-Authored-By: Jane Doe <jane@example.com>"
+  [ "$rc" -eq 0 ] || cf "(b) a trailer with no marker in it was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "init" >/dev/null 2>&1; publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep -F '[h] generated-trailer scan' | grep -F 'DEGRADED' >/dev/null || cf "(c) check-board [h] does not say it is degraded when the hook declares no TOOL_NAME_WORDS: $(printf '%s' "$out" | grep -F '[h]' | head -2 | cut -c1-240)"
   finish "$L"
   teardown
 }

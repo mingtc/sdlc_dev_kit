@@ -1747,6 +1747,8 @@ if ! command -v kit_attrib_offender >/dev/null 2>&1; then
   h_src="THE KIT'S FALLBACK SET — scripts/lib/attrib-trailer.sh did not load, so this is not your project's declared wording family"
 elif [ -z "$(kit_attrib_trailer_words "$CB_TREE" 2>/dev/null)" ]; then
   h_src="THE KIT'S FALLBACK SET — commit-msg was not readable in this source, so this is not your project's declared wording family"
+elif ! command -v kit_tool_name_words >/dev/null 2>&1 || [ -z "$(kit_tool_name_words "$CB_TREE" 2>/dev/null)" ]; then
+  h_src="DEGRADED — commit-msg declares no TOOL_NAME_WORDS in this source (an older hook beside a newer reader), so a name holding a marker word counts as a tool's"
 fi
 echo "[h] generated-trailer scan (commits of $CB_RULE_REV since the rule began, commit MESSAGES only) — wordings $h_src:"
 h_hits=0
