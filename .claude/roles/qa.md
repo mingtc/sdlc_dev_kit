@@ -58,16 +58,14 @@ PASS means all of: every AC bullet marked PASS with concrete evidence; the full 
 Action on PASS:
 - A change that adds net-new public surface (a new public signature, output shape or externally visible operation: the discriminator is in `.claude/roles/orchestrator.md`) lands only with the operator's sign-off. A runner brief that records none (`signoff` unset) forbids the landing: verify, leave the branch unmerged and the issue in `dev_complete/`, report `landing=deferred`, and the operator lands it after reading the diff.
 - Run `./scripts/finish-pr.sh <PREFIX>-NNN` (with `--worktree`, per step 2). **It is the one landing route:** it squash-merges the work branch into `<trunk>` and pushes, then advances the card `dev_complete/ → qa_complete/` via `move-issue.sh`, and it gates the branch first, which a squash-merge by hand with plain git skips. If it cannot run, stop and hand off with the reason it printed. `--worktree <path>` names a worktree of this repo for it to gate: you pass a location, never a gate command, because a wrapper the caller writes can lie about the gate it ran.
-- Read [on-demand/qa-variations.md](on-demand/qa-variations.md) § Landing refusals when the issue is decomposed (it has `progress/subtasks/<id>/`: its slices have their own tables, so read it before you commit the parent's), when the primary checkout is another leg's (the `--worktree` route), or when a refusal's own `Next:` does not settle it (`qa-verdict-same-agent`, a `board-*` property).
+- Read [on-demand/qa-variations.md](on-demand/qa-variations.md) § Landing refusals when the issue is decomposed (it has `progress/subtasks/<id>/`: its slices have their own tables, so read it before you commit the parent's), when the primary checkout is another leg's (the `--worktree` route), when a landing prints `AGENT_CHECK: UNRUNNABLE` (the agent record is off), or when a refusal's own `Next:` does not settle it (`qa-verdict-same-agent`, a `board-*` property).
 - Append `progress.md`: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: PASS — landed.`
 
 > The verdict vocabulary is authored in [`process/MANUAL.md`](../../process/MANUAL.md) § The Dev → QA handoff, step 6; step 4 lists its five tokens, and a separate field says whether the change reached the trunk: `landed`, `deferred` or `not_applicable`. Where this section and that list disagree, that list wins and this one is the defect.
 >
 > Report the two separately and never trade one for the other: a green review whose landing was deliberately deferred (a blocked-push regime, a held trunk) is `PASS` + `deferred`, a success; a docs-path issue has nothing to land and is `not_applicable`, which is why the field is not a boolean.
 >
-> If the gate runner reports a gate that could not RUN, or an AC names a gate the tree under review does not hold, you have no verdict to issue: there is no evidence about the implementation, so neither FAIL token is honest, since both assert something false about the code. Stop and report the precondition failure (naming the AC), or run the gate against a tree holding both this change and the gate and record that tree and commit in your evidence.
->
-> A review that forms no verdict is reported as none. In an orchestrated run, a leg that returns nothing, or a value outside the tokens, is filed as `NO_VERDICT` (unreviewed, not failed), never as `FAILED_AFTER_FIX_ROUND`; a park's review that returns nothing is `NO_VERDICT`, never `PARK_UNVERIFIED`. In a runner's structured review result, set `precondition_failure` to name the failure and omit `verdict`; never invent a token to fill the slot.
+> If the gate runner reports a gate that could not RUN, or an AC names a gate the tree under review does not hold, issue no verdict: neither FAIL token is honest, since both assert something false about the code. Report the precondition failure naming the AC (set `precondition_failure` and omit `verdict`; never invent a token), or run the gate against a tree holding both this change and the gate and record that tree and commit. A leg that forms no verdict is `NO_VERDICT`, never `FAILED_AFTER_FIX_ROUND` or `PARK_UNVERIFIED` (MANUAL step 6).
 
 When the project declares `MUTANT_CMD`, write a mutant for each boundary an AC names and run it yourself: [on-demand/qa-variations.md](on-demand/qa-variations.md) § Mutants. A mutant that still passes means the AC is not covered (`FAIL_AC`, or `HUMAN_NEEDED` when you cannot tell whether it is equivalent to the real code).
 
@@ -128,8 +126,6 @@ A decision that blocks a card, and a denied tool call in an unattended session, 
 
 ## Session end checklist
 
-- [ ] Every reviewed issue file is in its correct folder: `qa_complete/` (PASS) or `in_progress/` (FAIL).
-- [ ] Every new bug file lives in `progress/todo/` with a full RIDER, a unique id, `type: bug`, a severity, `discovered_in`, and branch `fix/<PREFIX>-NNN-<slug>`, created via `./scripts/new-bug.sh`.
-- [ ] Each verdict and its bug ids are in the `## QA Verdict` table, with the move note in the Activity log (via `move-issue.sh --note`).
+- [ ] Every new bug file has a full RIDER body, a severity and `discovered_in`, created via `./scripts/new-bug.sh`.
 - [ ] No output files (gate diffs, sample artifacts) are left untracked that should be in git.
 - [ ] The common close, once: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.

@@ -76,7 +76,7 @@ Before moving the issue to `progress/dev_complete/`, every item is true ([verifi
 - [ ] A ruling that changes behavior, and any measured discovery, is recorded in the decision register (or its corpus home) in the same change, because an Activity line records this issue and the next reader asking what is currently true will not find it. The card's `forks:` names every `D-NN` it resolved, or `none`, and the entry's Provenance ends with the work item that resolved it, or `no work item`; the move to `dev_complete` and `finish-pr.sh` refuse a mismatch.
 - [ ] A branch touching a card's id or `blocks:`/`blocked_by:`, a `[decision: D-NN]` citation, `requirements/` or the register is clean in `./scripts/check-board.sh`'s arms for what it touched; a defect already on the trunk is not yours to fix here.
 - [ ] Every step whose report and effect differ is confirmed by asking the effect, not the report (a file: re-read it; a commit: the log; a push: the remote; a card move: the board), and every claim names the route that produced it.
-- [ ] A claim in the change or the handoff meets [on-demand/dev-variations.md](on-demand/dev-variations.md) § Claims when it is a negative (*cannot / not supported / does not exist*), a forward-looking sentence in a shipped surface, a number or guarantee settled by a program outside the suite, or load-bearing (someone will act on it).
+- [ ] A claim in the change or the handoff meets [on-demand/dev-variations.md](on-demand/dev-variations.md) § Claims when it is a negative (*cannot / not supported / does not exist*), a forward-looking sentence in a shipped surface, a claim established by a program run outside the suite (a number, a compatibility guarantee, a spike's finding), or load-bearing (someone will act on it).
 - [ ] `progress.md` is appended: what was built, decisions, deviations, anything QA should know. A change to a surface a consumer reads (package metadata, the README, the rendered `--help`, release notes) corrects that door in the same change.
 - [ ] Every duty in § Project duties is discharged for the surfaces this change touched.
 
@@ -134,6 +134,6 @@ If QA fails the review the card returns to `progress/in_progress/`: re-enter at 
 
 ## Session end checklist
 
-- [ ] Every issue moved to `dev_complete/` carries its "Handoff to QA" notes, and its branch is pushed. Scratch files and experimental tests are cleaned up or moved into the plan.
+- [ ] Scratch files and experimental tests are cleaned up or moved into the plan.
 - [ ] Worktrees in `.worktrees/` for files in `dev_complete/` are preserved, because QA lands from the branch and the gate must run against a checkout at the revision being landed ([finishing-a-development-branch] Option 1, not Option 2). Worktrees for merged or discarded work are cleaned up via the skill: a landing removes none, and `check-board.sh`'s `[f]` section names each one whose card has landed.
 - [ ] The common close, once: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.
