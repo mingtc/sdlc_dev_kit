@@ -4402,15 +4402,15 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   VERDICT_LINE="── board-drift: findings above ⚠ (informational; exit 0 by convention)"
   CLEAN_VERDICT="── board-drift: clean (no ⚠ above)"   # a verdict that is not clean with no finding anywhere means an arm set it without saying so: nothing is called clean then
   mkdir -p "$stub_root/scripts"
-  _hk_run() {  # the report on stdin; the hook's output on stdout
+  _ssb_run() {  # the report on stdin; the hook's output on stdout
     { printf '#!/bin/sh\ncat <<'"'"'HK_EOF'"'"'\n'; cat; printf 'HK_EOF\n'; } > "$stub_root/scripts/check-board.sh"
     chmod +x "$stub_root/scripts/check-board.sh"
     CLAUDE_PROJECT_DIR="$stub_root" bash "$hook" 2>&1 || true
   }
-  _hk_findings() { printf '%s\n' "$1" | grep -E '⚠|^ *(hooks:|→ graduation|↳ )' | grep -v '^── board-drift:' || true; }   # the verdict line holds a ⚠ too
-  _hk_findingbytes() { _hk_findings "$1" | LC_ALL=C wc -c | tr -d ' '; }
-  _hk_notshown() { printf '%s\n' "$1" | sed -n 's/^\([0-9][0-9]*\) finding(s) not shown — \.\/scripts\/check-board\.sh --full prints all of them$/\1/p' | head -1; }
-  _hk_ends_verdict_then_notshown() {  # <label> <out> <want: yes|no>
+  _ssb_findings() { printf '%s\n' "$1" | grep -E '⚠|^ *(hooks:|→ graduation|↳ )' | grep -v '^── board-drift:' || true; }   # the verdict line holds a ⚠ too
+  _ssb_findingbytes() { _ssb_findings "$1" | LC_ALL=C wc -c | tr -d ' '; }
+  _ssb_notshown() { printf '%s\n' "$1" | sed -n 's/^\([0-9][0-9]*\) finding(s) not shown — \.\/scripts\/check-board\.sh --full prints all of them$/\1/p' | head -1; }
+  _ssb_ends_verdict_then_notshown() {  # <label> <out> <want: yes|no>
     local last pen; last="$(printf '%s\n' "$2" | tail -1)"; pen="$(printf '%s\n' "$2" | tail -2 | head -1)"
     if [ "$3" = yes ]; then
       case "$pen" in "── board-drift:"*) : ;; *) cf "($1) the line before the last is not the verdict: ${pen:0:80}" ;; esac
@@ -4423,13 +4423,13 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   # (b) CLEAN BOARD: thirty arms and no finding, over the budget. Every arm folds into ONE line, no heading is printed, no finding is claimed hidden.
   local rep="" t="thirty arms and no finding, each long enough to be a heading"
   for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
-  out="$(printf '%s\n%s\n' "$rep" "$CLEAN_VERDICT" | _hk_run)"
+  out="$(printf '%s\n%s\n' "$rep" "$CLEAN_VERDICT" | _ssb_run)"
   [ "$(printf '%s\n' "$out" | grep -c '^✓ clean:')" -eq 1 ] || cf "(b) a board with no finding did not print exactly one '✓ clean:' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep '^\[x' >/dev/null && cf "(b) a clean arm kept its heading"
   for i in 1 15 30; do case "$out" in *"[x$i]"*) : ;; *) cf "(b) the clean line does not name [x$i]" ;; esac; done
-  [ -z "$(_hk_notshown "$out")" ] || cf "(b) a clean board claims findings were not shown"
+  [ -z "$(_ssb_notshown "$out")" ] || cf "(b) a clean board claims findings were not shown"
   [ "$(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(b) a clean board printed more than the $HOOK_OUTPUT_BUDGET budget: $(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')"
-  _hk_ends_verdict_then_notshown b "$out" no
+  _ssb_ends_verdict_then_notshown b "$out" no
 
   # (c) THE DAY-ONE BOARD: 36 findings in three arms, clean arms around them. Each arm with a finding is named by its heading, the findings
   #     stop at the budget, the count of those not shown is exact, and it comes after the verdict.
@@ -4440,31 +4440,31 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   for i in 31 32 33 34 35; do total=$((total + 1)); rep="$rep"$'\n'"    ⚠ FINDING-$i a day-one gate row is still a blank, and this line is long too"; done
   rep="$rep"$'\n'"[i] symmetry — read from: origin/main: clean"$'\n'"    ✓ none"$'\n'"[t] answered — read from: origin/main:"
   total=$((total + 1)); rep="$rep"$'\n'"    ⚠ LATE-FINDING-SENTINEL a question is answered and not reconciled"
-  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _hk_run)"
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _ssb_run)"
   for _h in "[e] prefix scan" "[g] graduation" "[t] answered"; do
     case "$out" in *"$_h"*) : ;; *) cf "(c) an arm with a finding lost its heading: '$_h'" ;; esac
   done
   printf '%s\n' "$out" | grep -E '^\[(a|i)\]' >/dev/null && cf "(c) a clean arm kept its heading"
   printf '%s\n' "$out" | grep '^✓ clean:.*\[a\].*\[i\]' >/dev/null || cf "(c) the clean line does not name [a] and [i]: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   case "$out" in *"FINDING-1 "*) : ;; *) cf "(c) the first finding was dropped" ;; esac
-  shown="$(_hk_findings "$out" | grep -c '⚠' || true)"
-  [ "$(_hk_findingbytes "$out")" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(c) the finding lines are $(_hk_findingbytes "$out") bytes, over the $HOOK_OUTPUT_BUDGET budget"
-  notshown="$(_hk_notshown "$out")"
+  shown="$(_ssb_findings "$out" | grep -c '⚠' || true)"
+  [ "$(_ssb_findingbytes "$out")" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(c) the finding lines are $(_ssb_findingbytes "$out") bytes, over the $HOOK_OUTPUT_BUDGET budget"
+  notshown="$(_ssb_notshown "$out")"
   if [ -z "$notshown" ]; then cf "(c) findings were cut and the output does not say how many"
   else [ "$notshown" -eq $((total - shown)) ] || cf "(c) the not-shown line says $notshown, but $total findings were planted and $shown are shown ($((total - shown)) hidden)"; fi
-  _hk_ends_verdict_then_notshown c "$out" yes
+  _ssb_ends_verdict_then_notshown c "$out" yes
 
   # (d) EVERY ARM HAS A FINDING: twenty-six arms. No heading is cut whatever the size, the verdict and the not-shown line are both there, in that order.
   rep=""; total=0
   for i in $(seq 1 26); do total=$((total + 1)); rep="$rep"$'\n'"[w$i] an arm with a finding — read from: origin/main:"$'\n'"    ⚠ FINDING-W$i this finding is long enough that the budget runs out long before the last arm"; done
-  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _hk_run)"
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _ssb_run)"
   for i in 1 13 26; do case "$out" in *"[w$i] an arm"*) : ;; *) cf "(d) the heading of [w$i] was cut" ;; esac; done
   [ "$(printf '%s\n' "$out" | grep -c '^\[w')" -eq 26 ] || cf "(d) not all 26 headings were printed: $(printf '%s\n' "$out" | grep -c '^\[w')"
-  shown="$(_hk_findings "$out" | grep -c '⚠' || true)"
-  notshown="$(_hk_notshown "$out")"
+  shown="$(_ssb_findings "$out" | grep -c '⚠' || true)"
+  notshown="$(_ssb_notshown "$out")"
   if [ -z "$notshown" ]; then cf "(d) findings were cut and the output does not say how many"
   else [ "$notshown" -eq $((total - shown)) ] || cf "(d) the not-shown line says $notshown, but $total findings were planted and $shown are shown"; fi
-  _hk_ends_verdict_then_notshown d "$out" yes
+  _ssb_ends_verdict_then_notshown d "$out" yes
 
   # (e) AN ARM THAT DID NOT RUN IS NOT CLEAN: [c] and [t] say so (check-board leaves both out of its folded line), so the hook names them on a
   #     `not run:` line of their own, after the clean line and before the verdict, and keeps them off the clean line. A finding repeated three
@@ -4477,7 +4477,7 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   rep="$rep"$'\n'"[x1] a second section of the same arm — read from: origin/main: quiet"$'\n'"    ✓ none"
   rep="$rep"$'\n'"[e] prefix scan — read from: origin/main:"
   for i in 1 2 3; do rep="$rep"$'\n'"    ⚠ REPEATED-FINDING subject lacks a [Role] prefix"; done
-  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _hk_run)"
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _ssb_run)"
   printf '%s\n' "$out" | grep '^not run:.*\[c\].*\[t\]' >/dev/null || cf "(e) the arms that did not run are not named on a 'not run:' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   printf '%s\n' "$out" | grep '^✓ clean:' | grep -E '\[c\]|\[t\]' >/dev/null && cf "(e) an arm that did not run is on the clean line"
   printf '%s\n' "$out" | grep '^✓ clean:' | grep '\[a\]' >/dev/null || cf "(e) the clean line lost a clean arm, [a]"
@@ -4485,11 +4485,11 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   local nr clv; nr="$(printf '%s\n' "$out" | grep -n '^not run:' | head -1 | cut -d: -f1)"; clv="$(printf '%s\n' "$out" | grep -n '^── board-drift:' | head -1 | cut -d: -f1)"
   [ -n "$nr" ] && [ -n "$clv" ] && [ "$nr" -lt "$clv" ] || cf "(e) the not-run line is not before the verdict"
   [ "$(printf '%s\n' "$out" | grep -c 'REPEATED-FINDING')" -eq 1 ] || cf "(e) a finding repeated three times is not shown exactly once"
-  [ "$(_hk_notshown "$out")" = 2 ] || cf "(e) the two dropped repeats are not counted in N: '$(_hk_notshown "$out")'"
-  _hk_ends_verdict_then_notshown e "$out" yes
+  [ "$(_ssb_notshown "$out")" = 2 ] || cf "(e) the two dropped repeats are not counted in N: '$(_ssb_notshown "$out")'"
+  _ssb_ends_verdict_then_notshown e "$out" yes
   # a board over the budget with nothing cut and nothing dropped must not say its findings were cut
   rep=""; for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
-  out="$(printf '%s\n%s\n' "$rep" "$CLEAN_VERDICT" | _hk_run)"
+  out="$(printf '%s\n%s\n' "$rep" "$CLEAN_VERDICT" | _ssb_run)"
   printf '%s\n' "$out" | grep -i 'cut to fit' >/dev/null && cf "(e) the note says findings were cut on a board where none were"
   # the hook's skip wording is check-board's own: the one regex the fold uses to keep an arm out of its folded line
   local hk_re cb_re
