@@ -326,7 +326,7 @@ _ship_manifest_paths() {
 }
 _ship_recorded_hash() {  # <path> → the hash the manifest records for it
   grep -v '^[[:space:]]*#' "$REPO_ROOT/$SHIP_MANIFEST" 2>/dev/null \
-    | awk -v p="$1" '{ h=$1; l=$0; sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/,"",l); if (l==p) print h }' | head -1
+    | KIT_SHIP_PATH="$1" awk '{ h=$1; l=$0; sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/,"",l); if (l==ENVIRON["KIT_SHIP_PATH"]) print h }' | head -1   # ENVIRON, never -v: -v reads a backslash in the path as an escape
 }
 _ship_hash() {  # <file-on-disk> <its-repo-relative-path> → sha256, version normalised out
   local f="$1" rel="$2" rec v_path v_rest prefix q tmp out
@@ -364,17 +364,19 @@ if [ "$APPROVE_SHIPPED" = true ]; then
       echo "# fills it with candid review notes, by design."
       _approved_at_line
     } > "$REPO_ROOT/$_as_out"
-    _as_n=0
-    while IFS= read -r _as_f; do
+    _as_n=0; _as_nl=0
+    # `ls-files -z`: git C-quotes a name with a double quote, a backslash or a tab (and any non-ASCII one under the default setting), and a quoted
+    # name fails the [ -f ] test below, so a draft that says it lists EVERYTHING would omit it. A name with a newline cannot be one manifest line.
+    while IFS= read -r -d '' _as_f; do
       [ -n "$_as_f" ] || continue
+      case "$_as_f" in *$'\n'*) _as_nl=$(( _as_nl + 1 )); continue ;; esac
       [ -f "$REPO_ROOT/$_as_f" ] || continue
       [ "$_as_f" = "$_as_out" ] && continue
       printf '%s  %s\n' "$(_ship_hash "$REPO_ROOT/$_as_f" "$_as_f")" "$_as_f" >> "$REPO_ROOT/$_as_out"
       _as_n=$(( _as_n + 1 ))
-    done <<EOF
-$(git -C "$REPO_ROOT" -c core.quotePath=false ls-files)
-EOF
+    done < <(git -C "$REPO_ROOT" ls-files -z)
     echo "release.sh: wrote a DRAFT manifest of $_as_n tracked file(s) to $_as_out."
+    [ "$_as_nl" -eq 0 ] || echo "            $_as_nl tracked file(s) with a newline in the name are NOT listed: one manifest line cannot carry a newline."
     echo "            It lists EVERYTHING. Read it, delete what must not leave, then set"
     echo "            SHIP_MANIFEST=\"$_as_out\" in the config block. Nothing else was written."
     exit 0
@@ -459,8 +461,17 @@ NUM_RE="${NUM//./\\.}"                      # dot-escaped for grep -E
 # ── Resolve the trunk. Same three-step chain as the kanban worktree, and the last
 #    link is READ FROM that library rather than re-typed here.
 # A URL has no refs/remotes/<URL>/HEAD and nothing to set one on: it names its trunk by what it answers.
+# A value that is no remote of this repository is a URL or a path only if it is shaped like one; anything else is a mistyped remote name, and reading it as
+# a URL would go on to guess a trunk against a place that was never asked.
 _REMOTE_IS_URL=false
-git remote get-url "$REMOTE" >/dev/null 2>&1 || _REMOTE_IS_URL=true
+if ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
+  case "$REMOTE" in
+    *://*|*@*:*|/*|./*|../*|~*) _REMOTE_IS_URL=true ;;
+    *) kit_refuse 1 release-remote-unknown \
+         "release.sh: '$REMOTE' is not a remote of this repository, and it is not shaped like a URL or a path. Remotes here: $(git remote | tr '\n' ' ')" \
+         "Next: correct RELEASE_REMOTE (or KWT_REMOTE) to one of those names, or add the remote:  git remote add $REMOTE <url>" ;;
+  esac
+fi
 DEFAULT_BRANCH="$(git symbolic-ref --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null | sed "s|^$REMOTE/||" || true)"
 if [ -z "$DEFAULT_BRANCH" ] && [ "$_REMOTE_IS_URL" = true ] && [ "$NO_FETCH" != true ]; then
   DEFAULT_BRANCH="$(git ls-remote --symref "$REMOTE" HEAD 2>/dev/null | sed -n 's|^ref: refs/heads/\([^[:space:]]*\)[[:space:]]*HEAD$|\1|p' | head -1 || true)"
