@@ -1,7 +1,7 @@
-<!-- KIT-CLASS: KIT — Dev workflow variations read on demand: a bug or refactor card, and a seated session choosing how to fan out. See process/EXTRACTION.md. -->
+<!-- KIT-CLASS: KIT — Dev workflow variations read on demand: a bug or refactor card, a claim the change makes, and a seated session choosing how to fan out. See process/EXTRACTION.md. -->
 # Dev variations
 
-Read the section the card or the session needs; the workflow, the Definition of Done and the handoff are in [dev.md](../dev.md).
+Read the section the card, the change or the session needs; the workflow, the Definition of Done and the handoff are in [dev.md](../dev.md).
 
 ## Bug-fix variation
 
@@ -53,6 +53,16 @@ If during execution it becomes clear that the moves are not behavior-preserving 
 4. Pick a different issue from `todo/`, or end the session.
 
 The Refactorer or PM will decide whether to convert to a PRD-level change (logic / interface decision), reshape the refactor plan, or defer.
+
+## Claims
+
+Read when the change or its handoff makes a claim of one of these kinds; the Definition of Done item points here.
+
+- **A negative capability claim** (*cannot / not supported / does not exist*) ships with its enumeration of the forms tried, or with "unmeasured" language, and its scope may not exceed its evidence's scope ([`process/doctrine/negative-claims.md`](../../../process/doctrine/negative-claims.md) § A.1).
+- **A claim of absence or futurity** is guarded or deleted. A forward-looking sentence in a shipped surface (*a future release may…*, *not yet*) is deleted first, and kept only if a reader must plan around it now; kept means registered with a falsifier, resolved in both directions. Nobody re-checks a documented *later* (§ A.1b, which has the honest exceptions the rule must not punish).
+- **A claim established outside the test suite** commits the script that established it, under a `probes/` directory next to the record that cites it. The duty is about the evidence type, not the issue type: a number, a negative or a compatibility guarantee settled by a program run outside the suite counts, a schema bump or dependency-floor move as much as a spike. A leg that ran no script says so, named or explicitly dismissed, never absent.
+- **Every claim names the route that produced it**, which costs three words ("cannot be caught through the command the consumer types" invites the question that is the whole mechanism). A load-bearing claim (someone will act on it, or its being wrong changes a decision) was also obtained by a second route before you wrote it: re-derive a count a second way, show a guard both firing and staying quiet, reproduce a diagnosis with the suspected cause removed. A second reading is not a second route (§ A.5, *When this binds*).
+- **A step whose report and effect are separate things** is confirmed by asking the effect, because a success message, an exit status and an absent error show the tool ran, not that it worked: wrote a file, re-read it; committed, ask the log; pushed, ask the remote and never the local ref; moved an issue file, ask the board; edited a guard, watch it fail ([`process/doctrine/fix-execution.md`](../../../process/doctrine/fix-execution.md) § A.5d).
 
 ## Subagent strategy
 
