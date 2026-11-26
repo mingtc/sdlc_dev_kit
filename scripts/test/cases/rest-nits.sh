@@ -132,3 +132,47 @@ case_verify_and_kit_init_refuse_the_same_characters_in_a_gate_command() {
   fi
   finish "$L"
 }
+
+# =============================================================================
+# CASE — THE ACTION-REQUIRED ITEM FOR THE QUOTE REFUSAL CARRIES A Verify: LINE THAT READS THE GATES AS verify.sh READS THEM.
+# verify.sh now exits 2 on a gate whose command carries a quote, so a project already running the kit has to act, and the
+# release notes say so under Action required with a check the upgrade runs in the adopter's tree. The check reads the GATES
+# array through the variable verify.sh reads (the array text is evaluated by bash itself), not with a grep a comment line
+# could fool. It exits 0 on a tree whose gates hold no quote and nonzero on a tree that holds one.
+#   (a) the item has a Verify: line (under Action required, the only place the gate runs one);
+#   (b) as shipped, in a sandbox copy of the day-one verify.sh: exit 0;  (c) a plain declared gate: exit 0;
+#   (d) a comment line inside the array that mentions a quote does not trip it: exit 0;
+#   (e) a gate carrying a double quote, and a gate carrying a single quote: nonzero.
+# =============================================================================
+case_the_quote_refusal_verify_line_exits_by_the_gates_it_reads() {
+  cf_reset
+  local L="the Action required item for the quote refusal has a Verify: line that exits 0 on a day-one table, a plain gate and a comment holding a quote, and nonzero on a gate carrying either quote"
+  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line row body rc
+  if [ ! -f "$notes" ]; then skp "$L" "process/KIT-RELEASE-NOTES.md absent"; return; fi
+  line="$(awk '/^## \[Unreleased\]/ { u = 1; next } /^## \[/ { u = 0 } u && /^### / { act = ($0 == "### Action required") } u && act && /^- \*\*`verify.sh` refuses a gate command that carries a quote/ { f = 1; next } f && /^- / { f = 0 } f && /^[[:space:]]+Verify:[[:space:]]/ { sub(/^[[:space:]]+Verify:[[:space:]]+/, ""); print; exit }' "$notes")"
+  if [ -z "$line" ]; then
+    cf "(a) no Verify: line under the Action required item that says verify.sh refuses a gate command carrying a quote"
+    finish "$L"; return
+  fi
+  make_sandbox
+  [ -f "$SB_WORK/scripts/verify.sh" ] || { skp "$L" "scripts/verify.sh absent"; teardown; return; }
+  rc=0; ( cd "$SB_WORK" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the day-one verify.sh: the Verify: line exited $rc, not 0"
+  for row in 'plain:plain|core|/bin/echo plain-gate' 'comment:' 'double:q|core|printf %s \"a b\"' "single:q|core|echo 'a b'"; do
+    teardown; make_sandbox
+    case "${row%%:*}" in
+      comment)
+        awk '{ print } /^GATES=\($/ { print "  # a \"quoted\" word, and an apostrophe: it'"'"'s only a comment" }' "$SB_WORK/scripts/verify.sh" > "$SB_TMP/verify.new" \
+          && cat "$SB_TMP/verify.new" > "$SB_WORK/scripts/verify.sh"
+        _declare_gate 'plain|core|/bin/echo plain-gate' ;;
+      *) _declare_gate "${row#*:}" ;;
+    esac
+    rc=0; ( cd "$SB_WORK" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
+    case "${row%%:*}" in
+      plain|comment) [ "$rc" -eq 0 ] || cf "(c/d) ${row%%:*}: the Verify: line exited $rc, not 0" ;;
+      double|single) [ "$rc" -ne 0 ] || cf "(e) ${row%%:*}: the Verify: line exited 0 on a gate carrying that quote" ;;
+    esac
+  done
+  finish "$L"
+  teardown
+}
