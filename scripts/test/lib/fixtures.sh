@@ -237,8 +237,9 @@ machine_git_config_off() {
 
 # _tmp_make <d|f> <name> — a temp directory (d) or file (f) under ${TMPDIR:-/tmp}, printed. The one place the harness library
 # makes one: macOS `mktemp` given no template ignores TMPDIR (GNU honours it), and a template works on both.
-_tmp_make() {
-  if [ "$1" = d ]; then mktemp -d "${TMPDIR:-/tmp}/$2.XXXXXX"; else mktemp "${TMPDIR:-/tmp}/$2.XXXXXX"; fi
+_tmp_make() {  # macOS gives TMPDIR a trailing slash: strip it, so the path has no "//" for a case that compares paths
+  local r="${TMPDIR:-/tmp}"; r="${r%/}"
+  if [ "$1" = d ]; then mktemp -d "$r/$2.XXXXXX"; else mktemp "$r/$2.XXXXXX"; fi
 }
 
 # no_machine_git_config <command> [args…] — run a command (a shell function too) with
