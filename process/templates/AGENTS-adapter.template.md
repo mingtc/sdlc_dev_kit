@@ -119,7 +119,7 @@ Calibrate rigor by [`process/doctrine/rigor-tiers.md`](process/doctrine/rigor-ti
   did not have*. **Name the mechanism in the same line**, here `scripts/githooks/commit-msg`, which refuses a prefix-less subject
   **and** the generated-attribution wording family. A rule with no mechanism is a preference: write which yours is. If your
   harness adds its own co-author trailer, say so and what you did: the hook refuses it; delete the line or set the harness not
-  to add it (`.claude/settings.json.example` carries the key).
+  to add it.
 - **Doctrine is not yours to soften:** [`commit-hygiene.md`](process/doctrine/commit-hygiene.md) (your additions are **subject style only**);
   [`model-provisioning.md`](process/doctrine/model-provisioning.md), whose § B.2 is **your** ratified ladder (summarise it here in one line);
   [`supersession.md`](process/doctrine/supersession.md) (preserve the reason; a document that replaces another stamps it in the same commit and keeps it).
