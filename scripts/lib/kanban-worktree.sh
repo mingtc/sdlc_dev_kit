@@ -551,6 +551,7 @@ kwt__ensure_detached() {
       "        (SCOPED TO progress/ ON PURPOSE. This worktree sits ON the trunk and pushes TO the" \
       "         trunk, so 'add -A' here commits everything in it, including anything you or a" \
       "         command materialised in it, straight to $branch with nothing in between.)" \
+      "      A path listed above that is NOT under progress/ is code a landing cut short left staged: that commit would not take it, and the next op would refuse again. Once you see it is only that landing's, set it aside:  git -C '$KWT' reset --hard HEAD" \
       "      Or set them aside, recoverable with  git -C '$KWT' stash pop:  git -C '$KWT' stash push"
   fi
 
@@ -656,6 +657,7 @@ kwt_sync() {
         "        git -C '$KWT' add -- progress/ && git -C '$KWT' commit -m '…' && git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH" \
         "        (SCOPED TO progress/ ON PURPOSE — 'add -A' in this worktree commits everything in" \
         "         it straight to $DEFAULT_BRANCH, with no branch and no gate in between.)" \
+        "      A path listed above that is NOT under progress/ is code a landing cut short left staged: that commit would not take it, and the next op would refuse again. Once you see it is only that landing's, set it aside:  git -C '$KWT' reset --hard HEAD" \
         "      Or set them aside, recoverable with  git -C '$KWT' stash pop:  git -C '$KWT' stash push"
     fi
   fi
@@ -736,7 +738,7 @@ kwt_commit() {
   fi
   kit_refuse 1 kanban-commit-refused \
     "Error: the commit in the kanban worktree was refused (the reason is printed above), so ${what} was not made." \
-    "       The kanban worktree could NOT be put back: it still holds the staged change, and every board op refuses until it is cleared." \
+    "       The kanban worktree could NOT be put back: it may still hold the staged change (a landing ended by a signal resets it on exit), and every board op refuses while it does." \
     "Next: git -C '$KWT' reset --hard HEAD   # then fix what the refusal named and run the same command again"
 }
 
@@ -760,7 +762,7 @@ kwt_finalize() {
   # Through the shared retry wrapper, never a bare push.
   if ! git_push_with_retry "$KWT" "$KWT_REMOTE" "$DEFAULT_BRANCH"; then
     KWT_UNPUSHED=""   # this text is the report; the exit must not repeat it
-    echo "Error: push of HEAD → $KWT_REMOTE/$DEFAULT_BRANCH failed (remote likely advanced concurrently, or offline)." >&2
+    echo "Error: push of HEAD → $KWT_REMOTE/$DEFAULT_BRANCH failed (git's reason is printed above)." >&2
     echo "       The commit was made LOCALLY in the kanban worktree but is NOT on $KWT_REMOTE." >&2
     echo "       The next kanban op's sync now REFUSES rather than resetting over it (see kwt_sync)," >&2
     echo "       so it is not about to be destroyed — but nothing else will publish it either." >&2
