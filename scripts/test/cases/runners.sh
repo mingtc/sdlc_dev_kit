@@ -2634,6 +2634,10 @@ case_set_models_all_rewrites_runners_too() {
     || cf "wave-runner.js/tranche-runner.js defaultModel was not rewritten to 'test-all-model': $(grep defaultModel "$wr" "$tr_" 2>/dev/null | tr '\n' '|')"
   grep -q "'test-all-effort'" "$wr" && grep -q "'test-all-effort'" "$tr_" \
     || cf "wave-runner.js/tranche-runner.js defaultEffort was not rewritten to 'test-all-effort': $(grep defaultEffort "$wr" "$tr_" 2>/dev/null | tr '\n' '|')"
+  # nothing the script did not write may still name a model: a phase's `model: '<tier>'` hint in a runner's meta
+  # kept the seed tier after --all moved everything else
+  grep -nE "model: '" "$wr" "$tr_" >/dev/null 2>&1 \
+    && cf "a runner still carries a model hint the script does not write: $(grep -nE "model: '" "$wr" "$tr_" | cut -c1-120 | tr '\n' '|')"
   grep -qx 'model: test-all-model' "$ad/dev-worker.md" \
     || cf "dev-worker.md was not moved to test-all-model by --all"
   grep -qF '| **QA** | `test-all-model`' "$orch" \

@@ -35,7 +35,7 @@ The worker role docs point here and hold no table of their own.
 
 > The kit ships a starting position, not a blank. The leaf-worker definitions in
 > [`.claude/agents/`](../agents/) already pin a model and an effort in frontmatter — that is the
-> seed default; they are bare aliases (`opus`, `sonnet`), which move when the vendor moves them, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A.6) or pin a full model id with `set-models.sh`. Fill the table above to match those pins, and change both in the same commit if
+> seed default; as shipped they are bare aliases (`opus`, `sonnet`), which the vendor moves, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A.6) or pin a full model id with `set-models.sh`. Fill the table above to match those pins, and change both in the same commit if
 > you change either: *a table that disagrees with the pins is worse than no table.* Those pins are
 > a vendor's product names and go stale on the vendor's schedule with nothing in the kit to detect
 > it; *when you are deciding whether to re-provision them*, the carve-out and its reasoning are in
