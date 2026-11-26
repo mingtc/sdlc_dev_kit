@@ -15,7 +15,7 @@
 #   ./scripts/set-models.sh --runners       --model <id> --effort <tier>
 #   ./scripts/set-models.sh --list
 #
-# --class <class>  one work class, exactly as the ladder row names it (see --list). Rewrites that
+# --class <class>  one work class, spelled as the slug `--list` prints (not the ladder row's name). Rewrites that
 #                  class's leaf-worker pin file(s) (where one exists for the class) and its ladder
 #                  row. Refuses a class the ladder does not carry a row for.
 # --all            every class the ladder declares, to the SAME (model, effort) pair, and the
@@ -37,6 +37,10 @@
 # Each pin file it writes is also recorded in .claude/model-pins.record; check-board.sh [s] compares
 # the pins with the ladder, and with that record where a ladder cell is unfilled, so a pin edited
 # by hand shows up as a disagreement.
+#
+# --effort is refused (exit 2) when it is the effort the ladder's rider forbids (`max`): the rider line of
+# orchestrator.md § Model & effort contract is the one home, read, never a name typed here. No such line: a
+# stderr note, and the effort is not checked.
 #
 # Model ids are written EXACTLY as given — this script never hard-codes one (EXTRACTION.md, "THE
 # MODEL PINS ARE PRODUCT NAMES"). It writes only what you pass, and refuses (exit 2) an id it could not
@@ -123,11 +127,25 @@ done
 
 AGENTS_DIR="$CLAUDE_DIR/agents"
 ORCH_DOC="$CLAUDE_DIR/roles/orchestrator.md"
-RUNNERS="$CLAUDE_DIR/workflows/wave-runner.js $CLAUDE_DIR/workflows/tranche-runner.js"
+RUNNERS=("$CLAUDE_DIR/workflows/wave-runner.js" "$CLAUDE_DIR/workflows/tranche-runner.js")   # an array: a path may hold a space
 
 [ -f "$ORCH_DOC" ] || kit_refuse 1 no-orchestrator-doc \
   "Error: $ORCH_DOC does not exist." \
   "Next: restore $ORCH_DOC from version control or the release zip, then re-run. The ladder row lives in the Orchestrator's § Model & effort contract; without that file there is nothing to read the ladder from."
+
+# ── THE EFFORT: the ladder's effort rider (the `- Never `<effort>` effort` line of orchestrator.md § Model &
+#    effort contract) names the one effort the ladder forbids (kit_model_effort_rider); --effort is refused when it is
+#    that one, before any file is written. A ladder with no such line is not checked, and this says so.
+if [ "$LIST" = false ]; then
+  FORBIDDEN_EFFORT="$(kit_model_effort_rider "$ORCH_DOC")"
+  if [ -z "$FORBIDDEN_EFFORT" ]; then
+    echo "set-models: no effort rider in $ORCH_DOC; effort not checked" >&2
+  elif [ "$EFFORT" = "$FORBIDDEN_EFFORT" ]; then
+    kit_refuse 2 effort-forbidden \
+      "Error: --effort $EFFORT is forbidden: the standing rider in $ORCH_DOC § Model & effort contract says never $EFFORT effort, anywhere." \
+      "Next: re-run with a lower --effort. Lifting the rider is the owner's decision: stop and hand off."
+  fi
+fi
 
 # ── THE CLASS TABLE lives in lib/model-pins.sh, which the drift report reads too: one row per
 #    work class — its ladder-row label (as orchestrator.md's table spells it) and its leaf-worker
@@ -268,7 +286,7 @@ kit_set_ladder_row() {
 # Writes nothing.
 kit_check_runners() {
   local rf
-  for rf in $RUNNERS; do
+  for rf in "${RUNNERS[@]}"; do
     [ -f "$rf" ] || kit_refuse 1 runner-file-missing "Error: $rf does not exist." "Next: restore $rf from version control or the release zip, then re-run."
     grep -qE "defaultModel:.*\|\|" "$rf" && grep -qE "defaultEffort:.*\|\|" "$rf" \
       || kit_refuse 1 runner-shape-unrecognised "Error: $rf has no defaultModel/defaultEffort fallback of the recognised shape." "Next: restore its 'defaultModel:' and 'defaultEffort:' fallback lines from version control or the release zip, then re-run."
@@ -285,7 +303,7 @@ kit_check_runners() {
 # never has to be re-matched inside the replacement.
 kit_set_runners() {
   local rf
-  for rf in $RUNNERS; do
+  for rf in "${RUNNERS[@]}"; do
     awk -v m="$MODEL" -v e="$EFFORT" -v q="'" '
       function last_quoted_replace(line, val,    n, i, q1, q2) {
         n = length(line)

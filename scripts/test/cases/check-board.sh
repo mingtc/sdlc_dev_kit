@@ -3070,7 +3070,7 @@ case_check_board_model_pins_arm() {
   _verdict() { printf '%s\n' "$1" | grep '^── board-drift'; }
 
   # 1. the seam, then the report.
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort e-one >/dev/null 2>&1 ) \
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort xhigh >/dev/null 2>&1 ) \
     || _fixture_die "set-models.sh --all refused in the sandbox"
   [ -f "$rec" ] || cf "set-models.sh --all wrote no .claude/model-pins.record"
   publish_sandbox
@@ -3088,7 +3088,7 @@ case_check_board_model_pins_arm() {
   _set_pin_effort "$ad/dev-worker.md" high
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
-  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'high', the ladder's Dev row says 'e-one'" >/dev/null \
+  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'high', the ladder's Dev row says 'xhigh'" >/dev/null \
     || cf "route 1: a hand-edited effort pin against a filled ladder was NOT reported: $sec"
   [ "$(printf '%s\n' "$sec" | grep -c '^      ⚠ .* pin says')" -eq 1 ] \
     || cf "route 1: expected exactly one finding: $sec"
@@ -3096,11 +3096,46 @@ case_check_board_model_pins_arm() {
     || cf "[s]'s header does not carry the 'reports only' token"
   [ "$(_verdict "$out")" = "$v_clean" ] \
     || cf "[s] moved the verdict: '$v_clean' before, '$(_verdict "$out")' with a finding"
-  _set_pin_effort "$ad/dev-worker.md" e-one
+  _set_pin_effort "$ad/dev-worker.md" xhigh
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   printf '%s\n' "$sec" | grep -E '^      ⚠ .* pin says' >/dev/null \
     && cf "(control) undoing the hand edit left a finding: $sec"
+
+  # 2b. THE EFFORT THE LADDER FORBIDS, ALREADY ON DISK — in a pin and in a ladder cell: reported, the verdict untouched.
+  _set_pin_effort "$ad/dev-worker.md" max
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'max', which the ladder's rider forbids" >/dev/null \
+    || cf "route 2b: a pin at the forbidden effort was NOT reported: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] \
+    || cf "route 2b: [s] moved the verdict: '$v_clean' before, '$(_verdict "$out")' with a forbidden effort"
+  _set_pin_effort "$ad/dev-worker.md" xhigh
+  _blank_ladder_row "$orch" "QA"; _fill_ladder_row "$orch" "QA" "m-one" "max"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F "the ladder's QA row says effort 'max', which the ladder's rider forbids" >/dev/null \
+    || cf "route 2b: a ladder cell at the forbidden effort was NOT reported: $sec"
+  _blank_ladder_row "$orch" "QA"; _fill_ladder_row "$orch" "QA" "m-one" "xhigh"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F 'rider forbids' >/dev/null \
+    && cf "(control) restoring the efforts left a forbidden-effort finding: $sec"
+
+  # 2c. NO EFFORT RIDER — the arm says the effort is not checked, and the verdict does not move.
+  sed -i.bak 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch"; rm -f "$orch.bak"
+  /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "route 2c: the fixture could not reword the rider line"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F 'no effort rider in .claude/roles/orchestrator.md; effort not checked' >/dev/null \
+    || cf "route 2c: a ladder with no effort rider did not say its effort is not checked: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] \
+    || cf "route 2c: [s] moved the verdict: '$v_clean' before, '$(_verdict "$out")' with no rider"
+  sed -i.bak 's/^- Max effort is never used\./- Never `max` effort, anywhere./' "$orch"; rm -f "$orch.bak"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F 'no effort rider' >/dev/null \
+    && cf "(control) restoring the rider left the not-checked note: $sec"
 
   # 3. ROUTE 2 — the ladder is unfilled (its rows blanked), then a hand edit.
   for label in "Orchestrator" "Refactorer" "PM-hat mint" "Spike / probe" "Dev" "QA" "XS / mechanical" "Cleanup / classifier"; do
@@ -3115,7 +3150,7 @@ case_check_board_model_pins_arm() {
   _set_pin_effort "$ad/dev-worker.md" high
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
-  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'high', set-models.sh last wrote 'e-one' and the ladder's Dev row is unfilled" >/dev/null \
+  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'high', set-models.sh last wrote 'xhigh' and the ladder's Dev row is unfilled" >/dev/null \
     || cf "route 2: a hand-edited effort pin against an unfilled ladder was NOT reported: $sec"
 
   # 4. ABLATION — without the record the same edit is silent, and the report says it cannot check.
@@ -3132,7 +3167,7 @@ case_check_board_model_pins_arm() {
     || cf "with nothing compared the arm did not say so: $sec"
 
   # 5. ABLATION — strip the arm itself.
-  _set_pin_effort "$ad/dev-worker.md" e-one
+  _set_pin_effort "$ad/dev-worker.md" xhigh
   local s="$SB_WORK/scripts/check-board.sh"
   grep -q '# (s) MODEL PINS VS THE LADDER' "$s" || cf "(control) no '(s) MODEL PINS VS THE LADDER' seam in check-board.sh — cannot ablate"
   sed -i.bak '/# (s) MODEL PINS VS THE LADDER/,/# END model-pins arm/d' "$s"; rm -f "$s.bak"
@@ -3140,7 +3175,7 @@ case_check_board_model_pins_arm() {
   out="$(cb_run)"
   printf '%s\n' "$out" | grep '^\[s\]' >/dev/null && cf "(control) the ablation left [s] printing"
 
-  finish "arm (s): a hand-edited pin is reported against a filled ladder, and against set-models.sh's record where the ladder is unfilled; an untouched or restored tree reads clean, the record is what route 2 rests on, and the arm only reports"
+  finish "arm (s): a hand-edited pin is reported against a filled ladder, and against set-models.sh's record where the ladder is unfilled; the effort the rider forbids is reported where a pin or a ladder cell holds it; an untouched or restored tree reads clean, the record is what route 2 rests on, and the arm only reports"
   teardown
 }
 
@@ -3191,7 +3226,7 @@ case_check_board_model_pins_arm_names_blank_role_doc_tables() {
   printf '%s\n' "$line" | grep -i 'reports only' >/dev/null || cf "the line does not say it only reports: $line"
 
   # The seam fills the ladder: no line, and the verdict is the same as with the blanks.
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort e-one >/dev/null 2>&1 ) \
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort xhigh >/dev/null 2>&1 ) \
     || _fixture_die "set-models.sh --all refused in the sandbox"
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
@@ -3645,29 +3680,29 @@ case_set_models_second_call_moves_the_ladder_row() {
   local rec="$SB_WORK/.claude/model-pins.record"
   [ -x "$SB_WORK/scripts/set-models.sh" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "a second set-models.sh --class moves the ladder row"; teardown; return; }
   for cls in dev spike; do
-    ( cd "$SB_WORK" && ./scripts/set-models.sh --class "$cls" --model m-one --effort e-one >/dev/null 2>&1 ) \
+    ( cd "$SB_WORK" && ./scripts/set-models.sh --class "$cls" --model m-one --effort xhigh >/dev/null 2>&1 ) \
       || _fixture_die "first set-models.sh --class $cls refused in the sandbox"
   done
   publish_sandbox
   for cls in dev spike; do
-    ( cd "$SB_WORK" && ./scripts/set-models.sh --class "$cls" --model m-two --effort e-two >/dev/null 2>&1 ) \
+    ( cd "$SB_WORK" && ./scripts/set-models.sh --class "$cls" --model m-two --effort medium >/dev/null 2>&1 ) \
       || cf "the second set-models.sh --class $cls refused"
   done
   publish_sandbox
-  grep -qx 'model: m-two' "$ad/dev-worker.md" && grep -qx 'effort: e-two' "$ad/dev-worker.md" \
-    || cf "dev-worker.md is not at m-two/e-two after the second call: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" | tr '\n' ' ')"
+  grep -qx 'model: m-two' "$ad/dev-worker.md" && grep -qx 'effort: medium' "$ad/dev-worker.md" \
+    || cf "dev-worker.md is not at m-two/medium after the second call: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" | tr '\n' ' ')"
   row="$(grep -F '| **Dev** |' "$orch")"
   case "$row" in
-    '| **Dev** | `m-two` | `e-two` default; higher for'*) : ;;
-    *) cf "the Dev ladder row is not at m-two/e-two with its prose kept after the second call: $row" ;;
+    '| **Dev** | `m-two` | `medium` default; higher for'*) : ;;
+    *) cf "the Dev ladder row is not at m-two/medium with its prose kept after the second call: $row" ;;
   esac
   row="$(grep -F '| **Spike / probe**' "$orch")"
   case "$row" in
-    '| **Spike / probe** (`spike-worker`) | `m-two` | `e-two` |'*) : ;;
-    *) cf "the Spike / probe ladder row is not at m-two/e-two (its label carries backticks) after the second call: $row" ;;
+    '| **Spike / probe** (`spike-worker`) | `m-two` | `medium` |'*) : ;;
+    *) cf "the Spike / probe ladder row is not at m-two/medium (its label carries backticks) after the second call: $row" ;;
   esac
-  grep -v '^#' "$rec" | grep -F "dev-worker.md$(printf '\t')m-two$(printf '\t')e-two" >/dev/null \
-    || cf "model-pins.record does not name dev-worker.md at m-two/e-two: $(grep -v '^#' "$rec" | tr '\n' '|')"
+  grep -v '^#' "$rec" | grep -F "dev-worker.md$(printf '\t')m-two$(printf '\t')medium" >/dev/null \
+    || cf "model-pins.record does not name dev-worker.md at m-two/medium: $(grep -v '^#' "$rec" | tr '\n' '|')"
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   [ -n "$sec" ] || cf "no [s] section in the report: $out"
   printf '%s\n' "$sec" | grep -E '^      ⚠ .* pin says' >/dev/null \
@@ -3675,7 +3710,7 @@ case_set_models_second_call_moves_the_ladder_row() {
   # Control: the same pair again is a no-op.
   local before after
   before="$(cat "$orch" "$ad/dev-worker.md" "$rec")"
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model m-two --effort e-two >/dev/null 2>&1 ) || cf "the repeated set-models.sh --class dev refused"
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model m-two --effort medium >/dev/null 2>&1 ) || cf "the repeated set-models.sh --class dev refused"
   after="$(cat "$orch" "$ad/dev-worker.md" "$rec")"
   [ "$before" = "$after" ] || cf "(control) repeating the same pair changed the ladder, the pin or the record"
 

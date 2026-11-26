@@ -13,8 +13,7 @@ It is *not* the hat for: authoring PRDs/issues (PM), product-scope calls (PM), o
 ## Model & effort contract
 
 How the Orchestrator itself is provisioned — and, because this role dispatches, the ladder it
-provisions everyone else from. The pattern (why a ladder exists at all, and the two
-mechanisms that carry an escalation) lives in
+provisions everyone else from. The pattern lives in
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md); the
 table below is this project's instance, and ratifying it is the adapter's PM's job — it
 ships blank and is not ratified until they do it. *An unratified ladder is a habit with a table*
@@ -34,8 +33,8 @@ The worker role docs point here and hold no table of their own.
 | **Cleanup / classifier** | `<fill in>` | `<fill in>` |
 
 > The kit ships a starting position, not a blank. The leaf-worker definitions in
-> [`.claude/agents/`](../agents/) already pin a model and an effort in frontmatter — that is the
-> seed default; they are bare aliases (`opus`, `sonnet`), which move when the vendor moves them, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A.6) or pin a full model id with `set-models.sh`. Fill the table above to match those pins, and change both in the same commit if
+> [`.claude/agents/`](../agents/) pin a model and an effort in frontmatter — that is the
+> seed default; as shipped they are bare aliases (`opus`, `sonnet`), which the vendor moves, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A.6) or pin a full model id with `set-models.sh`. Fill the table above to match those pins, and change both in the same commit if
 > you change either: *a table that disagrees with the pins is worse than no table.* Those pins are
 > a vendor's product names and go stale on the vendor's schedule with nothing in the kit to detect
 > it; *when you are deciding whether to re-provision them*, the carve-out and its reasoning are in

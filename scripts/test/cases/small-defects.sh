@@ -15,7 +15,7 @@
 case_set_models_writes_an_id_as_given_or_refuses_it_and_pins_only_the_frontmatter() {
   cf_reset
   make_sandbox
-  local ad orch sm="$SB_WORK/scripts/set-models.sh" snap="$SB_TMP/claude.before" out rc row cls model effort
+  local ad orch sm="$SB_WORK/scripts/set-models.sh" snap="$SB_TMP/claude.before" out rc row cls model effort eff
   read -r ad orch <<<"$(_seed_provisioning_sandbox)"
   if [ -z "$ad" ]; then skp "set-models.sh refuses an id it cannot write as given" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "set-models.sh id shape"; teardown; return; }
@@ -34,7 +34,27 @@ pipe;--class dev;a&b|c\d;high
 space-effort;--class dev;claude-x;hi gh
 space-model;--class dev;claude x;high
 leading-dash;--class dev;-x;high
+max;--class dev;claude-x;max
+max-all;--all;claude-x;max
 SM_ROWS
+  # (rider) the refusal says the effort is forbidden and names the rider's file; only that effort is refused, so an
+  # effort the kit never listed (ludicrous, low) is written as given
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model claude-x --effort max 2>&1 )"
+  printf '%s\n' "$out" | grep -F 'forbidden' >/dev/null && printf '%s\n' "$out" | grep -F 'orchestrator.md' >/dev/null \
+    || cf "(rider) the max refusal does not say it is forbidden and name the rider's file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for eff in ludicrous low; do
+    out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model claude-x --effort "$eff" 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] || cf "(rider) --effort $eff was refused ($rc), though the rider forbids only max: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    grep -qxF "effort: $eff" "$ad/dev-worker.md" || cf "(rider) --effort $eff was not written to the pin: $(grep -E '^effort:' "$ad/dev-worker.md" | tr '\n' '|')"
+  done
+  # (norider) a ladder whose effort rider is gone is not checked, and the script says so on stderr, then writes
+  sed 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch" > "$orch.new" && mv "$orch.new" "$orch"
+  /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "(norider) the fixture could not reword the rider line"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model claude-x --effort max 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(norider) with no rider the effort was refused ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -E 'no effort rider in .*orchestrator\.md; effort not checked' >/dev/null \
+    || cf "(norider) no 'no effort rider in <path>; effort not checked' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  cp "$snap/roles/orchestrator.md" "$orch"
   # (control) an ordinary id is written exactly, and a body line starting `model:` is left alone
   printf 'model: example of a config value in prose\n' >> "$ad/dev-worker.md"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model 'claude-x.1[1m]' --effort high 2>&1 )"; rc=$?
@@ -47,22 +67,22 @@ SM_ROWS
   grep -qxF 'model: claude-opus-4-1@20250805' "$ad/dev-worker.md" || cf "(at) the pin was not written as given: $(grep -E '^model:' "$ad/dev-worker.md" | tr '\n' '|')"
   # (crlf) a pin file checked out with CRLF line endings is a frontmatter block too
   printf -- '---\r\nname: dev-worker\r\nmodel: old\r\neffort: old\r\n---\r\n\r\nbody\r\n' > "$ad/dev-worker.md"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model CRM1 --effort CRE1 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model CRM1 --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(crlf) a CRLF pin file was refused ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   grep -qxF 'model: CRM1' "$ad/dev-worker.md" || cf "(crlf) the CRLF pin file was not rewritten: $(grep -E '^model:' "$ad/dev-worker.md" | tr '\r\n' '..' )"
   # (nofm) a file with no frontmatter on its first line is refused, not half-written: no success line, no record
   printf '# a pin with no frontmatter\n\n---\n\nmodel: prose\neffort: prose\n' > "$ad/dev-worker.md"
   cp "$ad/dev-worker.md" "$SB_TMP/nofm.before"; : > "$SB_TMP/rec.before"; cp "$SB_WORK/.claude/model-pins.record" "$SB_TMP/rec.before" 2>/dev/null || true
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model NEWM2 --effort NEWE2 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model NEWM2 --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 1 ] || cf "(nofm) a pin file with no frontmatter exited $rc, not the shape refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   cmp -s "$ad/dev-worker.md" "$SB_TMP/nofm.before" || cf "(nofm) a file with no frontmatter was changed"
   grep -F 'NEWM2' "$SB_WORK/.claude/model-pins.record" >/dev/null 2>&1 && cf "(nofm) the record names a pin that was never written"
   printf '# no dashes at all\n\nmodel: prose\neffort: prose\n' > "$ad/dev-worker.md"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model NEWM3 --effort NEWE3 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model NEWM3 --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 1 ] || cf "(nodash) a pin file with no --- at all exited $rc, not 1"
   printf '%s\n' "$out" | grep -F 'set-models: dev ->' >/dev/null && cf "(nodash) a success line was printed over a file that was not written"
   grep -F 'NEWM3' "$SB_WORK/.claude/model-pins.record" >/dev/null 2>&1 && cf "(nodash) the record names a pin that was never written"
-  finish "set-models.sh refuses (exit 2, a Next, nothing written) an id with a quote, backslash, pipe, space or leading dash, writes an ordinary id and one with @ exactly, rewrites only a frontmatter pair that opens on line 1, and records only what it wrote"
+  finish "set-models.sh refuses (exit 2, a Next, nothing written) an id with a quote, backslash, pipe, space or leading dash, the effort the ladder's rider forbids (and only that one), writes an ordinary id and one with @ exactly, rewrites only a frontmatter pair that opens on line 1, and records only what it wrote"
   teardown
 }
 

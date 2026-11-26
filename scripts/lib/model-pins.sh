@@ -35,6 +35,12 @@ kit_model_class_pin()   { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$
 # kit_model_class_optional <class> — succeeds when the class's pin file may be absent by design.
 kit_model_class_optional() { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$1" '$1==c && $4=="optional" { f=1 } END { exit !f }'; }
 
+# kit_model_effort_rider <orchestrator.md> — the effort the ladder's rider forbids: the first backticked name on
+# the `- Never `<effort>` effort` line of its § Model & effort contract. Nothing when no such line exists.
+kit_model_effort_rider() {
+  awk '/^- Never `[^`]*` effort/ { if (match($0, /`[^`]*`/)) print substr($0, RSTART + 1, RLENGTH - 2); exit }' "$1"
+}
+
 # kit_model_claude_dir <root> — the harness directory under <root>: _claude/ in a tree where it
 # is still disarmed (the unarmed kit), .claude/ on an adopted tree. Prints nothing when neither
 # exists.
@@ -117,6 +123,27 @@ kit_model_drift() {
       KIT_MODEL_NHITS=$((KIT_MODEL_NHITS + 1))
     done
   done
+  # An effort the ladder's rider forbids, written by hand into a pin or a ladder cell: reported, never a refusal.
+  local bad eff
+  bad="$(kit_model_effort_rider "$orch")"
+  if [ -z "$bad" ]; then
+    echo "      – no effort rider in ${orch#"$1"/}; effort not checked (reports only)"
+  else
+    for class in $KIT_MODEL_CLASSES; do
+      label="$(kit_model_class_label "$class")"; pin="$(kit_model_class_pin "$class")"
+      eff="$(kit_model_ladder_cell "$orch" "$label" effort)"
+      if [ "$eff" = "$bad" ]; then
+        echo "      ⚠ the ladder's $label row says effort '$eff', which the ladder's rider forbids"
+        KIT_MODEL_NHITS=$((KIT_MODEL_NHITS + 1))
+      fi
+      [ -n "$pin" ] && [ -f "$cdir/agents/$pin" ] || continue
+      eff="$(kit_model_pin_get "$cdir/agents/$pin" effort)"
+      if [ "$eff" = "$bad" ]; then
+        echo "      ⚠ $pin effort: the pin says '$eff', which the ladder's rider forbids"
+        KIT_MODEL_NHITS=$((KIT_MODEL_NHITS + 1))
+      fi
+    done
+  fi
   local n_cmp=$((n_lad + n_rec)) verdict=""
   if [ "$KIT_MODEL_NHITS" -eq 0 ]; then
     if [ "$n_cmp" -gt 0 ]; then verdict=" ✓ all $n_cmp compared field(s) agree"; else verdict=" — nothing was compared, so this is no verdict"; fi
