@@ -56,7 +56,7 @@ and it answers confidently and wrongly.
 **Scope is decided at two moments.**
 
 - **At mint, as an estimate.** The size rule lives with the role that mints —
-  `.claude/roles/pm.md` § *Workflow: PRD-first* (`S` ≤ 1 session, `M` 2–4, **`L` means split**), and
+  `.claude/roles/pm.md` § *Workflow* (the PRD-first path) (`S` ≤ 1 session, `M` 2–4, **`L` means split**), and
   the issue template's own `size:` field. **At dispatch**, the same judgement is the Orchestrator's:
   *any issue too big for one clean PR* takes the subtask split. Both are stated where they live and
   are **not** restated here.
@@ -66,7 +66,7 @@ and it answers confidently and wrongly.
 > **An item returned from review TWICE is a splitting signal, not a quality signal.**
 
 **The tool is [`scripts/subtask.sh`](../../scripts/subtask.sh)**, and the tree it manages is the
-Orchestrator's § *Subtask model*.
+Orchestrator's § *Sub-issues, not new top-level issues*.
 
 *Why this is a signal and not a rule, and why it is worth having anyway:* a second rejection can
 equally be two genuine independent defects. **It is a prompt to ask whether this is one item, not an
