@@ -759,11 +759,15 @@ case_workflow_briefs_compose_from_a_sparse_payload() {
   out="$(_wf_run "$wf/tranche-runner.js" "$T_ARGS")"; n=$(( n + 1 ))
   _wf_ok "$out" \
     || cf "tranche-runner THREW composing its briefs from a payload carrying only the required per-issue fields: $(_wf_err "$out")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    || cf "tranche-runner's brief does not tell a leg to declare no hat and never write .kit/session-role"
 
   # --- wave-runner, sparse + the wave-only fields its own description advertises ----
   out="$(_wf_run "$wf/wave-runner.js" "$W_ARGS")"; n=$(( n + 1 ))
   _wf_ok "$out" \
     || cf "wave-runner THREW composing its briefs from a payload using the wave-only fields meta.description advertises: $(_wf_err "$out")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    || cf "wave-runner's brief does not tell a leg to declare no hat and never write .kit/session-role"
 
   # --- a MISSPELLED per-issue key must be REFUSED BY NAME, not silently ignored -----
   out="$(_wf_run "$wf/tranche-runner.js" '{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t","devModel":"o","devEffort":"h","qaModel":"o","qaEffort":"h","depends_ons":["ZZ-0"]}]}')"
@@ -781,6 +785,12 @@ case_workflow_briefs_compose_from_a_sparse_payload() {
   out="$(_wf_run "$abl" "$T_ARGS")"
   _wf_ok "$out" \
     && cf "(ablation) removing the depends_on guard did NOT reproduce the crash — the stub is not running the runner's real control flow, so every green above is empty"
+
+  # ABLATION: the hat bullet removed from a copy must be missed.
+  sed '/^- Declare no hat/d' "$wf/tranche-runner.js" > "$abl"
+  out="$(_wf_run "$abl" "$T_ARGS")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    && cf "(ablation) the hat bullet removed from a copy of tranche-runner.js was still found — the hat check cannot bite"
 
   rm -rf "$(dirname "$stub")"
   unset -f _wf_run _wf_ok _wf_err
