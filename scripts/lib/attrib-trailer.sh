@@ -67,7 +67,8 @@ kit_subject_exemption() {
 #   person's name: `Claude Monet`, `Bot-Smith`, `ClaudeBot` and `Jane Doe <jane@openai.com>` are people.
 #   A tool's name is made of marker words, version numbers (`4.5`, `v2`) and the words a display name carries
 #   beside its marker (the hook's TOOL_NAME_WORDS: `code`, `assist`, `chat`, `cli`, …), with at least one marker
-#   among them; a parenthetical is dropped first. A vendor domain is one whose dot-separated
+#   among them; a parenthetical is dropped first. With <name-words> empty (the hook declares none) the rest of the name does not
+#   matter: one marker word makes it a tool's. A vendor domain is one whose dot-separated
 #   label is exactly a marker (`anthropic.com`, not `gemini-labs.io`).
 _kit_trailer_names_a_tool() {
   local rest name addr lp dom tok seen=0 ok=1 label
@@ -87,7 +88,7 @@ _kit_trailer_names_a_tool() {
       case "$tok" in
         [0-9]*|v[0-9]*) ;;
         *) if printf '%s\n' "$tok" | grep -xE "$2" >/dev/null; then seen=1
-           elif ! printf '%s\n' "$tok" | grep -xE "$3" >/dev/null; then ok=0; fi ;;
+           elif [ -n "$3" ] && ! printf '%s\n' "$tok" | grep -xE "$3" >/dev/null; then ok=0; fi ;;
       esac
     done
     if [ "$ok" -eq 1 ] && [ "$seen" -eq 1 ]; then return 0; fi
@@ -120,7 +121,10 @@ kit_attrib_offender() {
   local root="$1" words markers names body found line
   words="$(kit_attrib_trailer_words "$root")"; names="$(kit_tool_name_words "$root")"
   markers="$(sed -n "s/^TOOL_TRAILER_MARKERS='\(.*\)'/\1/p" "$root/scripts/githooks/commit-msg" 2>/dev/null | head -1)"
-  [ -n "$words" ] && [ -n "$markers" ] && [ -n "$names" ] || return 1   # return-class: predicate
+  # `names` may be empty: a hook older than the declaration has no TOOL_NAME_WORDS line, and an upgrade can put this reader beside it.
+  # With no words to read, a name holding a marker is a tool's whatever its other words are (see _kit_trailer_names_a_tool), so the
+  # rule stays on, and strict: it refuses `Claude Monet` too, which is a refusal, never a silent accept.
+  [ -n "$words" ] && [ -n "$markers" ] || return 1   # return-class: predicate
   body="$(cat | kit_normalize_hyphens)"
   found=""
   while IFS= read -r line; do

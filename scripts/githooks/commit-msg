@@ -206,7 +206,7 @@ if [ -n "$HOOK_DIR" ] && command -v kit_attrib_offender >/dev/null 2>&1 \
   offender="$(printf '%s\n' "$cleaned" | kit_attrib_offender "$ATTRIB_ROOT" || true)"
 else
   rm1="✗ Commit-message guard: rule (2) cannot run — scripts/lib/attrib-trailer.sh did not load, or does not read this hook's ATTRIB_TRAILER_WORDS and TOOL_NAME_WORDS."
-  rm2="Next: restore scripts/lib/attrib-trailer.sh from version control or the release zip, then commit again."
+  rm2="Next: restore scripts/lib/attrib-trailer.sh from version control or the release zip, then commit again. If you edited this hook, keep ATTRIB_TRAILER_WORDS and TOOL_NAME_WORDS each on a line of their own, single-quoted."
   rm3="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
   if command -v kit_refuse >/dev/null 2>&1; then
     kit_refuse 1 commit-msg-attribution-reader-missing "$rm1" "" "$rm2" "" "$rm3"
