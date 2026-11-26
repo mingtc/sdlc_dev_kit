@@ -86,7 +86,7 @@ Land the answer first: whichever seat first reads an `**Answer` the trunk lacks 
 
 Dispatch the PM-hat leg (`pm-mint`; § Model & effort contract) once per question: the register and a card's acceptance text are PM's surfaces. Four acts, in order:
 
-1. **Record the answer's literal words** in `requirements/DECISIONS.md` via `register-commit.sh`: one `D-NN` per independent fork it settles, Provenance citing the question file's path and ending `no work item`; a part that only confirms the default is an `also answered` line in a neighbouring entry. A question asked with `--decision D-NN` discharges that entry in place where its Ruling reads `WORKING DEFAULT (provisional, …)` (`requirements/DECISIONS.md` § The FOURTH state), or amends it (`**Amended <date>.**`) where it has a standing ruling; no second entry.
+1. **Record the answer's literal words** in `requirements/DECISIONS.md` via `register-commit.sh`: one `D-NN` per independent fork it settles, Provenance citing the question file's path and ending `no work item`; a part that only confirms the default is an `also answered` line in a neighbouring entry. A question asked with `--decision D-NN` discharges that entry in place where its Ruling reads `WORKING DEFAULT (provisional, …)` (`requirements/DECISIONS.md` § The FOURTH state), or amends it (`**Amended <date>.**`) where it has a standing ruling; no second entry. So does an answer about a decision whose `WORKING DEFAULT` entry cites an earlier question file: discharge that entry, citing both files in the Provenance.
 2. **Amend what the answer changes** in the PRD and on affected cards, citing the `D-NN` (a story whose cards are done is not edited: the change is a new story), landed with `register-commit.sh`.
 3. **Cite it on the parked card**: `[decision: D-NN]` on the bullet it settles and the id in `forks:`, landed with `./scripts/register-commit.sh --role PM --message "<PREFIX>-NNN: cite <D-NN>" progress/blocked/<PREFIX>-NNN-<slug>.md` before act 4; after each `register-commit.sh` discard your checkout's copy of the path (`git checkout -- <path>`), or a pull is refused.
 4. **Move the card out of `blocked/`** to the folder it came from: `./scripts/move-issue.sh <PREFIX>-NNN <folder> --role PM --note "Unblocked: <D-NN>."`
@@ -157,7 +157,7 @@ Keep a one-line resume pointer current in `progress.md`; after an account switch
 
 ## Notifications (optional)
 
-With a backend configured (the adapter § What is ON and what is OFF here), `scripts/notify.sh --session <slug>`: `attention` at a GATE-A decision or parked verdict, `milestone` per merge, `done` at plan-ready (attended) and the final report, `blocked` on an escalation; never `progress`. Subagents never notify; fold any delivery-failure tally into the run report, never pausing for it.
+With a backend configured (the adapter § What is ON and what is OFF here), `scripts/notify.sh --session <slug>`: `attention` at a GATE-A decision, a parked verdict or a question filed through `scripts/ask.sh` (yours or one a leg reports), `milestone` per merge, `done` at plan-ready (attended) and the final report, `blocked` on an escalation; never `progress`. Subagents never notify; fold any delivery-failure tally into the run report, never pausing for it.
 
 ## Attribution
 
