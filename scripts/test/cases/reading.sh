@@ -41,7 +41,7 @@ _RD_ADAPTER='process/templates/AGENTS-adapter.template.md'
 _RD_UNMANDATE='read the section a step cites'
 # Paths the adapter and the stub name without telling a session to read them (a module hint, a rule cite, a log it writes to, the template SEED builds from):
 # an on-demand row of one needs only a quote of the text that names it, while the line that names it holds no "read" (_rd_cite_clean).
-_RD_CITED='process/MODULES.md process/contracts/role-gate.md progress.md process/templates/AGENTS-adapter.template.md'
+_RD_CITED='process/contracts/role-gate.md progress.md'
 
 # _rd_adopted <root> — AGENTS.md no longer carries the scaffolding sentinel: the project is the owner of its adapter,
 # its PROJECT.md is filled, and the kit's reading set is no longer what it reads.
@@ -410,6 +410,9 @@ _rd_fixture() {
     # F13: a cited path gets a mandate on the line that names it
     F13) f="$dst/$_RD_ADAPTER"
          sed 's|^\*\*Optional modules ship off\.\*\* |&Read `process/MODULES.md` first. |' "$f" > "$f.n" && mv "$f.n" "$f" ;;
+    # F14: the one line that cites the role gate stops saying 'Rule:' and says 'Read:' (a mandate on the cited line)
+    F14) f="$dst/$_RD_ADAPTER"
+         sed 's|Rule: \[`process/contracts/role-gate.md`\]|Read: [`process/contracts/role-gate.md`]|' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F12: the same reclass with the mandating sentence kept as the quote
     F12) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == ".claude/roles/dev.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F11: the same raise with a why, which is allowed and printed
@@ -478,8 +481,31 @@ F9 K1 .claude/roles/dev.md
 F10 K6 why is empty
 F12 K1 .claude/roles/dev.md
 F13 K1 process/MODULES.md
+F14 K1 process/contracts/role-gate.md
 F11 - -
 RD_FIXTURES_EOF
   rm -rf "$base" "$fx"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — THE BOOTSTRAP SKILL IS GONE, AND ITS ONE KIT RULE IS WHERE EVERY SESSION READS IT.
+# `using-skills` was in no role's chain and every session paid its description; its only kit rule, what to do with a skill
+# step that waits on a person's reply when nobody is watching, sat behind its own <SUBAGENT-STOP>, so the sessions that needed
+# it (a dispatched leg) were told to skip the file. The rule is now a step of the adapter's § Session start.
+#   (a) the skill directory is not shipped, and the skills README lists no row for it;
+#   (b) the adapter template's Session start names KIT_UNATTENDED=1, ./scripts/ask.sh and the working default.
+# =============================================================================
+case_the_unattended_reply_wait_rule_is_in_the_adapter_and_the_bootstrap_skill_is_gone() {
+  cf_reset
+  local L="the using-skills skill directory and its README row are gone, and the adapter template's Session start holds the KIT_UNATTENDED reply-wait rule (ask.sh, the working default)"
+  local sk="$REAL_REPO_ROOT/.claude/skills" ad="$REAL_REPO_ROOT/$_RD_ADAPTER" ss
+  if [ ! -d "$sk" ] || [ ! -f "$ad" ]; then skp_lived "$L" ".claude/skills or the adapter template is absent from this tree"; return; fi
+  [ ! -e "$sk/using-skills" ] || cf "(a) .claude/skills/using-skills is still shipped"
+  grep -F 'using-skills' "$sk/README.md" >/dev/null && cf "(a) the skills README still names using-skills"
+  ss="$(awk '/^## Session start/ { f = 1; next } f && /^## / { exit } f' "$ad")"
+  case "$ss" in *'KIT_UNATTENDED=1'*) ;; *) cf "(b) the adapter's Session start does not name KIT_UNATTENDED=1" ;; esac
+  case "$ss" in *'./scripts/ask.sh'*) ;; *) cf "(b) the adapter's Session start does not name ./scripts/ask.sh" ;; esac
+  case "$ss" in *'working default'*) ;; *) cf "(b) the adapter's Session start does not say to take the working default" ;; esac
   finish "$L"
 }

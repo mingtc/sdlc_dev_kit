@@ -34,7 +34,7 @@ relicensed here.
 Dev skill set under `.claude/skills/` (`brainstorming`, `writing-plans`, `executing-plans`,
 `subagent-driven-development`, `dispatching-parallel-agents`, `test-driven-development`,
 `systematic-debugging`, `verification-before-completion`, `requesting-code-review`,
-`receiving-code-review`, `finishing-a-development-branch`, `using-git-worktrees`, `using-skills`)
+`receiving-code-review`, `finishing-a-development-branch`, `using-git-worktrees`)
 was adopted from `https://github.com/obra/superpowers`, itself MIT-licensed (Copyright (c) 2025
 Jesse Vincent) — see `.claude/skills/README.md` § Provenance & licensing for the full record.
 Carrying that set means carrying its license forward.

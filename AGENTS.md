@@ -25,7 +25,7 @@ sequence with you. What follows is what `/start` runs; read it either way, in th
    productive, and a repository configured before anyone has said what it is for gets configured
    wrong in ways that are expensive to unwind.
 3. **At `process/SEED.md` step 5, REPLACE THIS FILE** with the adapter you build from
-   [`process/templates/AGENTS-adapter.template.md`](process/templates/AGENTS-adapter.template.md).
+   [`process/templates/AGENTS-adapter.template.md`](process/templates/AGENTS-adapter.template.md); read the section a step cites, and the template only at that step.
 
 ## Replace this file. Do not edit it into shape
 

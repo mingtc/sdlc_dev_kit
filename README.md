@@ -325,8 +325,8 @@ without one.
 The Dev skill set under [`.claude/skills/`](.claude/skills/) — `brainstorming`, `writing-plans`,
 `executing-plans`, `subagent-driven-development`, `dispatching-parallel-agents`,
 `test-driven-development`, `systematic-debugging`, `verification-before-completion`,
-`requesting-code-review`, `receiving-code-review`, `finishing-a-development-branch`,
-`using-git-worktrees` and `using-skills` — is adapted from the
+`requesting-code-review`, `receiving-code-review`, `finishing-a-development-branch`
+and `using-git-worktrees` — is adapted from the
 [**superpowers**](https://github.com/obra/superpowers) collection by Jesse Vincent, MIT-licensed.
 Which of them carry local modifications is the `Class` column of the provenance table in
 [`.claude/skills/README.md`](.claude/skills/README.md) § Provenance & licensing, which also gives
