@@ -2647,7 +2647,23 @@ case_set_models_all_rewrites_runners_too() {
   [ "$ui_before" = "$ui_after" ] \
     || cf "ui-designer-worker.md (off the ladder — a parked role) was changed by --all, and it must not be"
 
-  finish "set-models.sh --all rewrites every ladder class's pin and row plus both runners' defaults, and leaves the parked (off-ladder) role alone"
+  # (space) the same tree under a directory whose name holds a space: --runners and --all write there too
+  # (an unquoted runner list read "<dir>/sp" and refused, naming that as the file to restore)
+  local sp="$SB_TMP/sp ace" spo
+  mkdir -p "$sp" && cp -R "$SB_WORK" "$sp/work"
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --runners --model sp-model --effort test-sp-effort 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(space) --runners in a path with a space exited $rc, want 0: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
+  grep -q "'sp-model'" "$sp/work/.claude/workflows/wave-runner.js" && grep -q "'sp-model'" "$sp/work/.claude/workflows/tranche-runner.js" \
+    || cf "(space) the runners were not rewritten to 'sp-model'"
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --all --model sp-all --effort test-sp-effort 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(space) --all in a path with a space exited $rc, want 0: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
+  grep -qx 'model: sp-all' "$sp/work/.claude/agents/dev-worker.md" || cf "(space) --all did not write dev-worker.md"
+  rm -f "$sp/work/.claude/workflows/wave-runner.js"
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --runners --model sp-x --effort test-sp-effort 2>&1 )"; rc=$?
+  printf '%s\n' "$spo" | grep -F "$sp/work/.claude/workflows/wave-runner.js does not exist" >/dev/null \
+    || cf "(space) a missing runner's refusal does not name its whole path: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
+
+  finish "set-models.sh --all rewrites every ladder class's pin and row plus both runners' defaults, leaves the parked (off-ladder) role alone, and works in a path with a space"
   teardown
 }
 

@@ -123,7 +123,7 @@ done
 
 AGENTS_DIR="$CLAUDE_DIR/agents"
 ORCH_DOC="$CLAUDE_DIR/roles/orchestrator.md"
-RUNNERS="$CLAUDE_DIR/workflows/wave-runner.js $CLAUDE_DIR/workflows/tranche-runner.js"
+RUNNERS=("$CLAUDE_DIR/workflows/wave-runner.js" "$CLAUDE_DIR/workflows/tranche-runner.js")   # an array: a path may hold a space
 
 [ -f "$ORCH_DOC" ] || kit_refuse 1 no-orchestrator-doc \
   "Error: $ORCH_DOC does not exist." \
@@ -268,7 +268,7 @@ kit_set_ladder_row() {
 # Writes nothing.
 kit_check_runners() {
   local rf
-  for rf in $RUNNERS; do
+  for rf in "${RUNNERS[@]}"; do
     [ -f "$rf" ] || kit_refuse 1 runner-file-missing "Error: $rf does not exist." "Next: restore $rf from version control or the release zip, then re-run."
     grep -qE "defaultModel:.*\|\|" "$rf" && grep -qE "defaultEffort:.*\|\|" "$rf" \
       || kit_refuse 1 runner-shape-unrecognised "Error: $rf has no defaultModel/defaultEffort fallback of the recognised shape." "Next: restore its 'defaultModel:' and 'defaultEffort:' fallback lines from version control or the release zip, then re-run."
@@ -285,7 +285,7 @@ kit_check_runners() {
 # never has to be re-matched inside the replacement.
 kit_set_runners() {
   local rf
-  for rf in $RUNNERS; do
+  for rf in "${RUNNERS[@]}"; do
     awk -v m="$MODEL" -v e="$EFFORT" -v q="'" '
       function last_quoted_replace(line, val,    n, i, q1, q2) {
         n = length(line)
