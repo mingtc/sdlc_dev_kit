@@ -41,7 +41,7 @@ _RD_ADAPTER='process/templates/AGENTS-adapter.template.md'
 _RD_UNMANDATE='read the section a step cites'
 # Paths the adapter and the stub name without telling a session to read them (a module hint, a rule cite, a log it writes to, the template SEED builds from):
 # an on-demand row of one needs only a quote of the text that names it, while the line that names it holds no "read" (_rd_cite_clean).
-_RD_CITED=''
+_RD_CITED='process/contracts/role-gate.md progress.md'
 
 # _rd_adopted <root> — AGENTS.md no longer carries the scaffolding sentinel: the project is the owner of its adapter,
 # its PROJECT.md is filled, and the kit's reading set is no longer what it reads.
@@ -410,6 +410,9 @@ _rd_fixture() {
     # F13: a cited path gets a mandate on the line that names it
     F13) f="$dst/$_RD_ADAPTER"
          sed 's|^\*\*Optional modules ship off\.\*\* |&Read `process/MODULES.md` first. |' "$f" > "$f.n" && mv "$f.n" "$f" ;;
+    # F14: the one line that cites the role gate stops saying 'Rule:' and says 'Read:' (a mandate on the cited line)
+    F14) f="$dst/$_RD_ADAPTER"
+         sed 's|Rule: \[`process/contracts/role-gate.md`\]|Read: [`process/contracts/role-gate.md`]|' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F12: the same reclass with the mandating sentence kept as the quote
     F12) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == ".claude/roles/dev.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F11: the same raise with a why, which is allowed and printed
@@ -478,6 +481,7 @@ F9 K1 .claude/roles/dev.md
 F10 K6 why is empty
 F12 K1 .claude/roles/dev.md
 F13 K1 process/MODULES.md
+F14 K1 process/contracts/role-gate.md
 F11 - -
 RD_FIXTURES_EOF
   rm -rf "$base" "$fx"
