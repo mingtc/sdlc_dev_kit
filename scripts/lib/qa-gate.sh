@@ -370,7 +370,7 @@ _qav_fence_flags() {
 # _qav_unclosed_fence <body> — '<open>' or '<open> <end>': the line (1-based, in <body>) a fence opened on that
 # nothing closes, and, when its list item ended it, the line the item ended on. Nothing when every fence closes.
 _qav_unclosed_fence() {
-  printf '%s\n' "$1" | LC_ALL=C awk "$_QAV_FENCE_FN"' { fence_line($0) } END { u = fence_unclosed(); e = fence_unclosed_end(); if (u) print (e ? u " " e : u) }'
+  printf '%s\n' "$1" | _qav_cut_comments | LC_ALL=C awk "$_QAV_FENCE_FN"' { fence_line($0) } END { u = fence_unclosed(); e = fence_unclosed_end(); if (u) print (e ? u " " e : u) }'
 }
 
 # _qav_ac_idlines <body> — the id-shaped bullet lines of <body> outside a fenced block and an HTML comment
@@ -404,21 +404,22 @@ _qav_ac_ids_then() {
 # _qav_cut_comments — stdin with the carriage returns stripped and every HTML comment cut out of its
 # line (a trailing one, an inline one, one running over several lines); what is left of a line is kept. A '<!--'
 # that opens its line (blanks only before it) and is never closed is an HTML block to the end of the text; one after
-# other text, with no '-->' after it on its line, is literal text and hides nothing below it.
+# other text, with no '-->' after it on its line, is literal text and hides nothing below it. A fenced block
+# (_QAV_FENCE_FN's rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence
+# inside a comment opens nothing.
 _qav_cut_comments() {
-  LC_ALL=C awk '
-    { sub(/\r$/, ""); L[NR] = $0 }
-    END {
-      for (n = 1; n <= NR; n++) { line = L[n]; out = ""
-        while (line != "") {
-          if (incom) { i = index(line, "-->"); if (!i) break; line = substr(line, i + 3); incom = 0; continue }
-          i = index(line, "<!--")
-          if (!i) { out = out line; break }
-          rest = substr(line, i + 4); prefix = substr(line, 1, i - 1)
-          if (!(index(rest, "-->") || prefix ~ /^[ \t]*$/)) { out = out line; break }
-          out = out prefix; line = rest; incom = 1
-        }
-        print out } }'
+  LC_ALL=C awk "$_QAV_FENCE_FN"'
+    { sub(/\r$/, ""); cl = $0; co = ""
+      if (!incom && (fence_line(cl) || isfm)) { print cl; next }
+      while (cl != "") {
+        if (incom) { ci = index(cl, "-->"); if (!ci) break; cl = substr(cl, ci + 3); incom = 0; continue }
+        ci = index(cl, "<!--")
+        if (!ci) { co = co cl; break }
+        cr = substr(cl, ci + 4); cp = substr(cl, 1, ci - 1)
+        if (!(index(cr, "-->") || cp ~ /^[ \t]*$/)) { co = co cl; break }
+        co = co cp; cl = cr; incom = 1
+      }
+      print co }'
 }
 
 # _qav_section_lines <heading>... — stdin's lines under every '## ' heading whose text, lower-cased, is

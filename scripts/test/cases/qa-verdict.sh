@@ -2338,11 +2338,12 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # CASE — ONE COMMENT RULE FOR THE POPULATION, THE FREEZE AND THE ACTIVITY READER. A checklist bullet inside an HTML
 # comment is no AC, a fence opened inside a comment opens nothing, and a '<!--' that nothing closes, written
 # after other text on its line, is literal text that hides no line below it. A '<!--' that opens its line and is
-# never closed is an HTML block to the end of the card, as before. Each fixture is read three ways, the id
+# never closed is an HTML block to the end of the card, as before; a '<!--' inside a fenced block is code and opens
+# no comment. Each fixture is read three ways, the id
 # population (_qav_ac_ids), the freeze's ids (_qav_ac_ids_then) and the '## Activity' lines (_qav_section_lines), and
 # the three must give one answer.
 # RED FIRST: the population reads an id out of a comment and a fence out of one, and the cut reads a mid-line
-# '<!--' with no '-->' as a comment to the end of the card.
+# '<!--' with no '-->' as a comment to the end of the card; a '<!--' in a fence hides every row below it.
 # =============================================================================
 _comment_shape() {
   case "$1" in
@@ -2351,26 +2352,32 @@ _comment_shape() {
     midline-unclosed) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- ```' '- [ ] AC2 — y' '## Activity' '- AC1 noted <!-- open' '- AC2 noted' ;;
     block-unclosed) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- never closed' '- [ ] AC2 — y' '## Activity' '- AC1 noted' ;;
     inline-closed) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- note --> more' '- [ ] AC2 — y' '## Activity' '- AC1 noted <!-- n -->' '- AC2 noted' ;;
+    fence-holds-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '```html' '<!-- TODO' '```' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    fence-holds-open-close-after) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '```html' '<!-- TODO' '```' '-->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     two-opens) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- a' '- [ ] AC2 — y <!-- b -->' '- [ ] AC3 — z' ;;
   esac
 }
 _comment_shape_ids() {
   case "$1" in
     commented-ac|block-unclosed) echo "AC1" ;;
-    fence-in-comment|midline-unclosed|inline-closed) echo "AC1 AC2" ;;
+    fence-in-comment|midline-unclosed|inline-closed|fence-holds-open|fence-holds-open-close-after) echo "AC1 AC2" ;;
     two-opens) echo "AC1 AC2 AC3" ;;
   esac
 }
 case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
   cf_reset
-  local shape want got then act want_act body
-  for shape in commented-ac fence-in-comment midline-unclosed block-unclosed inline-closed two-opens; do
+  local shape want got then act want_act body ul
+  for shape in commented-ac fence-in-comment fence-holds-open fence-holds-open-close-after midline-unclosed block-unclosed inline-closed two-opens; do
     want="$(_comment_shape_ids "$shape")"
     body="$(_comment_shape "$shape")"
     got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
     [ "$got" = "$want" ] || cf "($shape) the population reads '$got': want '$want'"
     then="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids_then "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
     [ "$then" = "$got" ] || cf "($shape) the freeze reads '$then' and the population '$got': they must agree"
+    if [ "$shape" = fence-in-comment ]; then
+      ul="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1)"
+      [ -z "$ul" ] || cf "(fence-in-comment) a fence a comment holds is reported unclosed at '$ul'"
+    fi
     case "$shape" in two-opens) continue ;; esac
     act="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "$2" | _qav_section_lines activity' _ "$REAL_SCRIPTS" "$body" 2>&1 | /usr/bin/grep -o 'AC[0-9]' | sort -u | tr '\n' ' ' | sed 's/ $//')"
     want_act="$want"; [ "$shape" != block-unclosed ] || want_act=""   # the block comment above '## Activity' hides it whole
