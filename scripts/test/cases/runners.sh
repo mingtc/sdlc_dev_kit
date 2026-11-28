@@ -242,6 +242,7 @@ QA_SCHEMA|^const QA_SCHEMA =|^}
 PARK_SCHEMA|^const PARK_SCHEMA =|^}
 gatesOf()|^function gatesOf[(]|^}
 the sign-off gate|^const SIGNOFF =|^}
+the tier line|^const TIERS =|^const tierOf =
 the leg-report contract helpers|^const CHILDREN =|^const settled ='
 
 # <file> <start ERE> <end ERE>: the start line through the first LATER line matching end.
@@ -758,11 +759,15 @@ case_workflow_briefs_compose_from_a_sparse_payload() {
   out="$(_wf_run "$wf/tranche-runner.js" "$T_ARGS")"; n=$(( n + 1 ))
   _wf_ok "$out" \
     || cf "tranche-runner THREW composing its briefs from a payload carrying only the required per-issue fields: $(_wf_err "$out")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    || cf "tranche-runner's brief does not tell a leg to declare no hat and never write .kit/session-role"
 
   # --- wave-runner, sparse + the wave-only fields its own description advertises ----
   out="$(_wf_run "$wf/wave-runner.js" "$W_ARGS")"; n=$(( n + 1 ))
   _wf_ok "$out" \
     || cf "wave-runner THREW composing its briefs from a payload using the wave-only fields meta.description advertises: $(_wf_err "$out")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    || cf "wave-runner's brief does not tell a leg to declare no hat and never write .kit/session-role"
 
   # --- a MISSPELLED per-issue key must be REFUSED BY NAME, not silently ignored -----
   out="$(_wf_run "$wf/tranche-runner.js" '{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t","devModel":"o","devEffort":"h","qaModel":"o","qaEffort":"h","depends_ons":["ZZ-0"]}]}')"
@@ -780,6 +785,12 @@ case_workflow_briefs_compose_from_a_sparse_payload() {
   out="$(_wf_run "$abl" "$T_ARGS")"
   _wf_ok "$out" \
     && cf "(ablation) removing the depends_on guard did NOT reproduce the crash — the stub is not running the runner's real control flow, so every green above is empty"
+
+  # ABLATION: the hat bullet removed from a copy must be missed.
+  sed '/^- Declare no hat/d' "$wf/tranche-runner.js" > "$abl"
+  out="$(_wf_run "$abl" "$T_ARGS")"
+  printf '%s' "$out" | grep -F -- "Declare no hat: the seat's .kit/session-role covers this leg; never write that file." >/dev/null \
+    && cf "(ablation) the hat bullet removed from a copy of tranche-runner.js was still found — the hat check cannot bite"
 
   rm -rf "$(dirname "$stub")"
   unset -f _wf_run _wf_ok _wf_err
@@ -1753,6 +1764,181 @@ case_wave_brief_matches_the_legs_checkout() {
   finish "wave-runner: the main-checkout leg is never told to work in its own worktree, and the worktree leg is still told never to switch in the main checkout"
 }
 
+# THE RUNNERS' BRIEFS, as one worker reads them: `_rb_args` builds a payload of one issue, `_rb_brief` composes the Dev brief
+# (nothing is dispatched) and prints it raw.
+_rb_args() {   # <runner file name> <extra per-issue keys: a leading comma, or empty>
+  case "$1" in
+    tranche-runner.js) printf '{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t"%s}]}' "$2" ;;
+    *)                 printf '{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","phase":"W"%s}]}' "$2" ;;
+  esac
+}
+_rb_brief() {   # <driver> <runner file> <extra keys> [<leg label prefix, default dev:>]
+  node "$1" "$2" "$(_rb_args "$(basename "$2")" "$3")" "${4:-dev:}" 2>&1
+}
+
+# CASE — each runner's read line sends a worker to the PROJECT.md sections it reads, not the whole file.
+#
+# The headings are derived from the line itself and checked against the project's PROJECT.md, so a
+# renamed heading reddens here instead of sending a worker to a section that is not there.
+case_runner_read_line_reads_project_md_by_section() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" proj="$REAL_REPO_ROOT/PROJECT.md" dir stub r n=0 f abl
+  [ -d "$wf" ] || _fixture_die "case_runner_read_line_reads_project_md_by_section: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  [ -f "$proj" ] || _fixture_die "case_runner_read_line_reads_project_md_by_section: no PROJECT.md at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's read line names PROJECT.md sections" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _rl_findings() {   # <runner file> -> one finding per line
+    local out line heads h
+    out="$(_rb_brief "$stub" "$1" '')"
+    line="$(printf '%s\n' "$out" | grep '^- Read PROJECT.md' | sed -n '1p')"
+    [ -n "$line" ] || { echo "the Dev brief has no '- Read PROJECT.md' line"; return; }
+    heads="$(printf '%s\n' "$line" | grep -o '"#\{2,3\} [^"]*"' | sed 's/^"//; s/"$//')"
+    [ -n "$heads" ] || { echo "the read line names no PROJECT.md section, so it sends the worker to the whole file. Next: name the sections the role reads in the runner's read line"; return; }
+    printf '%s\n' "$heads" | grep -Fx -- '### The binding gate' >/dev/null \
+      || echo "the read line does not name \"### The binding gate\", which QA reads"
+    while IFS= read -r h; do
+      awk -v h="$h" 'index($0, h) == 1 { c = substr($0, length(h) + 1, 1); if (c == "" || c == " ") f = 1 } END { exit !f }' "$proj" \
+        || echo "the read line names '$h', and PROJECT.md has no such heading. Next: restore the heading, or edit the runner's read line (a hand merge at the next upgrade)"
+    done <<EOF
+$heads
+EOF
+  }
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    f="$(_rl_findings "$wf/$r")"
+    [ -z "$f" ] || cf "$r: $(printf '%s' "$f" | tr '\n' ' ')"
+    # ABLATION, one per check: a heading renamed in a copy, and the line put back to the whole file.
+    abl="$dir/$r"
+    sed 's/"## Quality bar"/"## Quality barr"/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the heading \"## Quality bar\" is not in $r's read line — re-anchor this case"
+    else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) a heading renamed in $r's read line was not found — the heading check cannot bite"; fi
+    sed 's/; QA also "### The binding gate"//' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) QA's binding-gate heading is not in $r's read line — re-anchor this case"
+    else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the binding gate dropped from $r's read line was not found — the QA check cannot bite"; fi
+    sed 's/^- Read PROJECT.md first.*$/- Read PROJECT.md first, then AGENTS.md, then your role doc, then the issue file./' "$wf/$r" > "$abl"
+    [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the whole-file read line passed for $r — the section check cannot bite"
+  done
+  rm -rf "$dir"
+  unset -f _rl_findings
+  finish "both runners' read line names PROJECT.md sections that exist, never the whole file, and each check is ablation-proven ($n runner(s), nothing dispatched)"
+}
+
+# CASE — each runner's Dev brief carries the issue's rigor tier, and refuses a tier that is not one.
+#
+# The tier is the one signal that sends a Dev leg down the lite chain (TIER 1 skips brainstorming and
+# writing-plans). A runner that cannot carry it leaves every leg on the full chain; one that takes any value
+# would carry a typo as an instruction.
+case_runner_brief_carries_the_issues_tier() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" dir stub stub2 r t out n=0 abl
+  [ -d "$wf" ] || _fixture_die "case_runner_brief_carries_the_issues_tier: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's Dev brief carries the issue's tier" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; stub2="$dir/brief.mjs"
+  _runner_record_stub "$stub"; _wf_brief_stub "$stub2"
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    for t in 1 2 3; do
+      out="$(_rb_brief "$stub" "$wf/$r" ",\"tier\":$t")"
+      printf '%s\n' "$out" | grep -F -- "- Tier: TIER $t" >/dev/null || cf "$r: a tier $t issue's Dev brief has no '- Tier: TIER $t' line"
+    done
+    out="$(_rb_brief "$stub" "$wf/$r" ',"tier":"2"')"
+    printf '%s\n' "$out" | grep -F -- '- Tier: TIER 2' >/dev/null || cf "$r: a tier given as the string \"2\" is not carried as TIER 2"
+    case "$r" in tranche-runner.js) grep -F 'tier?' "$wf/$r" >/dev/null || cf "$r: the // args: comment does not list tier?, so the parse refusal points at a shape that omits it" ;; esac
+    out="$(_rb_brief "$stub" "$wf/$r" '')"
+    printf '%s\n' "$out" | grep -F -- '- Tier: not set, so run the full skill chain' >/dev/null || cf "$r: an issue with no tier does not tell the Dev leg to run the full skill chain"
+    out="$(node "$stub2" "$wf/$r" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
+    { printf '%s' "$out" | grep -F '"ok":false' >/dev/null && printf '%s' "$out" | grep -F '"briefs":0' >/dev/null && printf '%s' "$out" | grep -F 'tier' >/dev/null; } \
+      || cf "$r did not refuse tier 4 by name at 0 agents: $(printf '%s' "$out" | cut -c1-200)"
+    # ABLATION, one per check: the value check removed, and the key dropped from the admitted set.
+    abl="$dir/$r"
+    sed 's/!TIERS\.includes(String(it\.tier))/false/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the value check '!TIERS.includes(String(it.tier))' is not in $r — re-anchor this case"
+    else
+      out="$(node "$stub2" "$abl" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
+      printf '%s' "$out" | grep -F '"ok":true' >/dev/null || cf "(ablation) with the value check removed, $r still refused tier 4 — the refusal check cannot bite"
+    fi
+    sed "s/'tier', //" "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) 'tier' is not in $r's ISSUE_KEYS — re-anchor this case"
+    else
+      out="$(node "$stub2" "$abl" "$(_rb_args "$r" ',"tier":1')" 2>&1)"
+      printf '%s' "$out" | grep -F '"ok":false' >/dev/null || cf "(ablation) with 'tier' out of ISSUE_KEYS, $r still took a tier — the admitted-key check cannot bite"
+    fi
+  done
+  rm -rf "$dir"
+  finish "both runners' Dev brief carries the issue's tier (or says none is set) and refuse a tier outside 1, 2 and 3 by name at 0 agents, each check ablation-proven ($n runner(s), nothing dispatched)"
+}
+
+# CASE — each runner's Dev brief states one TDD rule, the same for a code issue and a docs one.
+#
+# A brief that says "no TDD cycle" for docs and "no exceptions" for code, beside a role doc that says
+# "TDD loop inside every task", leaves a worker to pick one. The rule is keyed on whether the diff touches a
+# test path, which the project declares in TEST_GLOBS.
+case_runner_dev_brief_states_one_tdd_rule() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" dir stub r d out k n=0 abl rule='TDD for code; none for a docs-only diff'
+  [ -d "$wf" ] || _fixture_die "case_runner_dev_brief_states_one_tdd_rule: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner's Dev brief states one TDD rule" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _td_findings() {   # <runner file> -> one finding per line
+    local o k
+    for k in '' ',"docsPath":true'; do
+      o="$(_rb_brief "$stub" "$1" "$k")"
+      [ "$(printf '%s\n' "$o" | grep -F -c -- "$rule")" = 1 ] || echo "the brief${k:+ of a docs issue} does not state '$rule' exactly once"
+      printf '%s\n' "$o" | grep -F 'CODE_GLOBS or TEST_GLOBS' >/dev/null || echo "the brief${k:+ of a docs issue} does not key the rule on CODE_GLOBS or TEST_GLOBS"
+      printf '%s\n' "$o" | grep -F -e 'no TDD cycle' -e 'no exceptions' >/dev/null && echo "the brief${k:+ of a docs issue} still holds a second TDD rule ('no TDD cycle' or 'no exceptions')"
+    done
+  }
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    out="$(_td_findings "$wf/$r")"
+    [ -z "$out" ] || cf "$r: $(printf '%s' "$out" | tr '\n' ' ')"
+    abl="$dir/$r"
+    sed 's/TDD for code; none for a docs-only diff/TDD for code, docs excepted/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) '$rule' is not in $r — re-anchor this case"
+    else [ -n "$(_td_findings "$abl")" ] || cf "(ablation) the rule reworded in a copy of $r was not found — the rule check cannot bite"; fi
+    sed 's/TEST_GLOBS/the test globs/' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) TEST_GLOBS taken out of a copy of $r was not found — the key check cannot bite"
+    sed 's/CODE_GLOBS or //' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) CODE_GLOBS taken out of a copy of $r was not found — the code key check cannot bite"
+    sed 's/failing test first/failing test first, no exceptions/' "$wf/$r" > "$abl"
+    [ -n "$(_td_findings "$abl")" ] || cf "(ablation) a second TDD rule added to a copy of $r was not found — the second-rule check cannot bite"
+  done
+  rm -rf "$dir"
+  unset -f _td_findings
+  finish "both runners' Dev brief states '$rule' once, keyed on CODE_GLOBS or TEST_GLOBS, for a code issue and a docs one, with no second TDD rule, each check ablation-proven ($n runner(s), nothing dispatched)"
+}
+
+# CASE — the wave runner's Dev brief gives each leg one procedure for its branch.
+#
+# The main-checkout leg creates its branch where it works; a worktree leg gets its branch from the worktree it
+# adds. A brief that tells a worktree leg to create its branch too leaves two procedures, one of which is in the
+# main checkout the leg must never touch.
+case_wave_brief_has_one_branch_procedure_per_leg() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows/wave-runner.js" dir stub abl out
+  [ -f "$wf" ] || _fixture_die "case_wave_brief_has_one_branch_procedure_per_leg: no wave-runner.js in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "the wave runner's Dev brief gives each leg one branch procedure" "node absent"; return; }
+  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _bp_findings() {   # <runner file> -> one finding per line
+    local o
+    o="$(_rb_brief "$stub" "$1" '')"
+    printf '%s\n' "$o" | grep -F 'create branch b' >/dev/null || echo "the main-checkout leg's brief no longer says to create its branch"
+    printf '%s\n' "$o" | grep -F 'git worktree add' >/dev/null && echo "the main-checkout leg's brief carries a worktree procedure"
+    o="$(_rb_brief "$stub" "$1" ',"worktreeMode":"self"')"
+    printf '%s\n' "$o" | grep -F 'git worktree add' >/dev/null || echo "the worktree leg's brief no longer says how to add its worktree"
+    printf '%s\n' "$o" | grep -F 'create branch' >/dev/null && echo "the worktree leg's brief also tells it to create its branch, a second procedure"
+  }
+  out="$(_bp_findings "$wf")"
+  [ -z "$out" ] || cf "$(printf '%s' "$out" | tr '\n' ' ')"
+  abl="$dir/wave-runner.js"
+  sed 's/^    : issue\.worktreeMode$/    : false/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation) the worktree branch of the CODE PATH line is not where this case expects — re-anchor it"
+  else [ -n "$(_bp_findings "$abl")" ] || cf "(ablation) the CODE PATH line told the worktree leg to create its branch and the check passed — it cannot bite"; fi
+  rm -rf "$dir"
+  unset -f _bp_findings
+  finish "wave-runner: the main-checkout leg creates its branch, the worktree leg gets it from its worktree and is not told to create it, and the check is ablation-proven (nothing dispatched)"
+}
+
 # CASE — settings.json.example never glosses a placeholder it does not contain.
 #
 # Bidirectional: every glossed <token> appears in the file (a gloss must not outlive its
@@ -2285,6 +2471,7 @@ _blank_ladder_row() {
     index($0, want) == 1 {
       for (i = 3; i <= 4; i++) {
         if (match($i, /`[^`]*`/)) $i = substr($i, 1, RSTART - 1) "`<fill in>`" substr($i, RSTART + RLENGTH)
+        else $i = " `<fill in>` "   # a cell a fill wrote as prose (DECLARED NONE — …) holds no backtick to replace
       }
     }
     { print }
@@ -2397,17 +2584,17 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
   # against this expected tree makes "nothing else changed" a property of the whole tree.
   local expected="$SB_TMP/claude.expected"
   cp -R "$SB_WORK/.claude" "$expected"
-  awk '/^model:/{print "model: test-model-x"; next} /^effort:/{print "effort: test-effort-y"; next} {print}' \
+  awk '/^model:/{print "model: test-model-x"; next} /^effort:/{print "effort: xhigh"; next} {print}' \
     "$expected/agents/dev-worker.md" > "$expected/agents/dev-worker.md.new" && mv "$expected/agents/dev-worker.md.new" "$expected/agents/dev-worker.md"
-  _fill_ladder_row "$expected/roles/orchestrator.md" "Dev" "test-model-x" "test-effort-y"
+  _fill_ladder_row "$expected/roles/orchestrator.md" "Dev" "test-model-x" "xhigh"
 
   local out rc
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model test-model-x --effort test-effort-y 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model test-model-x --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
 
-  grep -qx 'model: test-model-x' "$ad/dev-worker.md" && grep -qx 'effort: test-effort-y' "$ad/dev-worker.md" \
-    || cf "dev-worker.md was not rewritten to model=test-model-x effort=test-effort-y: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" 2>/dev/null | tr '\n' ' ')"
-  grep -qF '| **Dev** | `test-model-x` | `test-effort-y`' "$orch" \
+  grep -qx 'model: test-model-x' "$ad/dev-worker.md" && grep -qx 'effort: xhigh' "$ad/dev-worker.md" \
+    || cf "dev-worker.md was not rewritten to model=test-model-x effort=xhigh: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" 2>/dev/null | tr '\n' ' ')"
+  grep -qF '| **Dev** | `test-model-x` | `xhigh`' "$orch" \
     || cf "orchestrator.md's Dev row was not rewritten: $(grep '^| \*\*Dev\*\*' "$orch" 2>/dev/null)"
 
   # The record set-models.sh keeps beside the pins is the one other file the call writes: its body
@@ -2416,8 +2603,8 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
   [ -z "$d" ] \
     || cf "the tree differs from EXACTLY dev-worker.md's pin and orchestrator.md's Dev row changing: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
   local recbody; recbody="$(grep -v '^#' "$SB_WORK/.claude/model-pins.record" 2>/dev/null)"
-  [ "$recbody" = "$(printf 'dev-worker.md\ttest-model-x\ttest-effort-y')" ] \
-    || cf "model-pins.record does not name exactly dev-worker.md at test-model-x/test-effort-y: $(printf '%s' "$recbody" | tr '\n' '|')"
+  [ "$recbody" = "$(printf 'dev-worker.md\ttest-model-x\txhigh')" ] \
+    || cf "model-pins.record does not name exactly dev-worker.md at test-model-x/xhigh: $(printf '%s' "$recbody" | tr '\n' '|')"
 
   finish "set-models.sh --class dev rewrites dev-worker.md's pin and orchestrator.md's Dev row, and no other file under .claude/"
   teardown
@@ -2441,27 +2628,47 @@ case_set_models_all_rewrites_runners_too() {
   local ui_before; ui_before="$(cat "$ad/ui-designer-worker.md" 2>/dev/null)"
 
   local out rc
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model test-all-model --effort test-all-effort 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model test-all-model --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
 
   grep -q "'test-all-model'" "$wr" && grep -q "'test-all-model'" "$tr_" \
     || cf "wave-runner.js/tranche-runner.js defaultModel was not rewritten to 'test-all-model': $(grep defaultModel "$wr" "$tr_" 2>/dev/null | tr '\n' '|')"
-  grep -q "'test-all-effort'" "$wr" && grep -q "'test-all-effort'" "$tr_" \
-    || cf "wave-runner.js/tranche-runner.js defaultEffort was not rewritten to 'test-all-effort': $(grep defaultEffort "$wr" "$tr_" 2>/dev/null | tr '\n' '|')"
+  grep -q "'xhigh'" "$wr" && grep -q "'xhigh'" "$tr_" \
+    || cf "wave-runner.js/tranche-runner.js defaultEffort was not rewritten to 'xhigh': $(grep defaultEffort "$wr" "$tr_" 2>/dev/null | tr '\n' '|')"
+  # nothing the script did not write may still name a model: a phase's `model: '<tier>'` hint in a runner's meta
+  # kept the seed tier after --all moved everything else
+  grep -nE "model: '" "$wr" "$tr_" >/dev/null 2>&1 \
+    && cf "a runner still carries a model hint the script does not write: $(grep -nE "model: '" "$wr" "$tr_" | cut -c1-120 | tr '\n' '|')"
   grep -qx 'model: test-all-model' "$ad/dev-worker.md" \
     || cf "dev-worker.md was not moved to test-all-model by --all"
   grep -qF '| **QA** | `test-all-model`' "$orch" \
     || cf "orchestrator.md's QA row was not moved to test-all-model by --all"
 
   local recbody; recbody="$(grep -v '^#' "$SB_WORK/.claude/model-pins.record" 2>/dev/null)"
-  case "$recbody" in *dev-worker.md$'\t'test-all-model$'\t'test-all-effort*) : ;; *) cf "model-pins.record does not record dev-worker.md at test-all-model/test-all-effort: $(printf '%s' "$recbody" | tr '\n' '|')" ;; esac
+  case "$recbody" in *dev-worker.md$'\t'test-all-model$'\t'xhigh*) : ;; *) cf "model-pins.record does not record dev-worker.md at test-all-model/xhigh: $(printf '%s' "$recbody" | tr '\n' '|')" ;; esac
   case "$recbody" in *ui-designer-worker.md*) cf "model-pins.record names the parked role, which --all does not write" ;; esac
 
   local ui_after; ui_after="$(cat "$ad/ui-designer-worker.md" 2>/dev/null)"
   [ "$ui_before" = "$ui_after" ] \
     || cf "ui-designer-worker.md (off the ladder — a parked role) was changed by --all, and it must not be"
 
-  finish "set-models.sh --all rewrites every ladder class's pin and row plus both runners' defaults, and leaves the parked (off-ladder) role alone"
+  # (space) the same tree under a directory whose name holds a space: --runners and --all write there too
+  # (an unquoted runner list read "<dir>/sp" and refused, naming that as the file to restore)
+  local sp="$SB_TMP/sp ace" spo
+  mkdir -p "$sp" && cp -R "$SB_WORK" "$sp/work"
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --runners --model sp-model --effort xhigh 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(space) --runners in a path with a space exited $rc, want 0: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
+  grep -q "'sp-model'" "$sp/work/.claude/workflows/wave-runner.js" && grep -q "'sp-model'" "$sp/work/.claude/workflows/tranche-runner.js" \
+    || cf "(space) the runners were not rewritten to 'sp-model'"
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --all --model sp-all --effort xhigh 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(space) --all in a path with a space exited $rc, want 0: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
+  grep -qx 'model: sp-all' "$sp/work/.claude/agents/dev-worker.md" || cf "(space) --all did not write dev-worker.md"
+  rm -f "$sp/work/.claude/workflows/wave-runner.js"
+  spo="$( cd "$sp/work" && ./scripts/set-models.sh --runners --model sp-x --effort xhigh 2>&1 )"; rc=$?
+  printf '%s\n' "$spo" | grep -F "$sp/work/.claude/workflows/wave-runner.js does not exist" >/dev/null \
+    || cf "(space) a missing runner's refusal does not name its whole path: $(printf '%s' "$spo" | tr '\n' '|' | cut -c1-240)"
+
+  finish "set-models.sh --all rewrites every ladder class's pin and row plus both runners' defaults, leaves the parked (off-ladder) role alone, and works in a path with a space"
   teardown
 }
 
@@ -2483,7 +2690,7 @@ case_set_models_unknown_class_refuses() {
   cp -R "$SB_WORK/.claude" "$snapshot"
 
   local out rc
-  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-unknown" ./scripts/set-models.sh --class not-a-real-class --model x --effort y 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-unknown" ./scripts/set-models.sh --class not-a-real-class --model x --effort high 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "an unknown class exited 0"
   case "$out" in
     *not-a-real-class*) : ;;
@@ -2498,7 +2705,18 @@ case_set_models_unknown_class_refuses() {
   [ -z "$d" ] \
     || cf "an unknown class still changed a file under .claude/: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
 
-  finish "set-models.sh --class <unknown> exits nonzero, names the class, writes one refusal= progress record, and changes no file"
+  # (slug) --class takes the slug --list prints, never the ladder row's own name, and --help says so
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class 'PM-hat mint' --model x --effort high 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(slug) the ladder row's name 'PM-hat mint' was accepted as a class"
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --list 2>&1 ) | grep -E '^pm-mint[[:space:]]' >/dev/null \
+    || cf "(slug) --list does not print the slug pm-mint"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --help 2>&1 )"
+  printf '%s\n' "$out" | grep -F 'the slug `--list` prints' >/dev/null \
+    || cf "(slug) --help does not say --class takes the slug --list prints"
+  printf '%s\n' "$out" | grep -F 'exactly as the ladder row names it' >/dev/null \
+    && cf "(slug) --help still says --class takes the ladder row's name, which is refused"
+
+  finish "set-models.sh --class <unknown> exits nonzero, names the class, writes one refusal= progress record and changes no file, and --help says --class takes the slug --list prints"
   teardown
 }
 
@@ -2527,7 +2745,7 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   cp "$ad/dev-worker.md" "$SB_TMP/dev-worker.orig"
   awk '!/^model:/' "$ad/dev-worker.md" > "$ad/dev-worker.md.new" && mv "$ad/dev-worker.md.new" "$ad/dev-worker.md"
   cp -R "$SB_WORK/.claude" "$snapshot"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort e-b 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(b) --all over a pin with no model: line exited 0"
   local d; d="$(diff -r "$snapshot" "$SB_WORK/.claude" 2>&1)"
   [ -z "$d" ] || cf "(b) the refused --all still changed files: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
@@ -2536,7 +2754,7 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   # (a) the project removed the Refactorer role.
   rm -f "$ad/refactorer-worker.md"
   local refrow; refrow="$(grep -E '^\| \*\*Refactorer' "$orch")"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort e-a 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) --all exited $rc with the Refactorer removed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -i 'refactorer' | grep -i 'skipped' >/dev/null \
     || cf "(a) --all does not say it skipped the removed Refactorer: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -2576,20 +2794,20 @@ case_set_models_removed_role_ladder_row_goes_only_while_blank() {
   grep -qF '`m-keep`' "$SB_TMP/orch.filled" || _fixture_die "the test filler did not fill the Refactorer row"
 
   # (a) blank row.
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort e-a 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) --all exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   grep -qE '^\| \*\*Refactorer' "$orch" && cf "(a) the blank Refactorer row is still in the ladder"
   grep -E '^\| \*\*Dev' "$orch" | grep -F '`m-a`' >/dev/null || cf "(a) the Dev row was not written"
   printf '%s' "$out" | grep -i 'refactorer' | grep -i 'row' | grep -i 'removed' >/dev/null \
     || cf "(a) the output does not say the row was removed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   cp "$orch" "$SB_TMP/orch.once"
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort e-a >/dev/null 2>&1 ); rc=$?
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium >/dev/null 2>&1 ); rc=$?
   [ "$rc" -eq 0 ] || cf "(a) the second --all exited $rc"
   cmp -s "$SB_TMP/orch.once" "$orch" || cf "(a) a second --all changed the ladder"
 
   # (b) filled row.
   cp "$SB_TMP/orch.filled" "$orch"
-  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort e-b 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) --all exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   after="$(grep -E '^\| \*\*Refactorer' "$orch")"
   [ "$after" = "$(grep -E '^\| \*\*Refactorer' "$SB_TMP/orch.filled")" ] || cf "(b) the filled Refactorer row was changed or removed: $after"
@@ -2667,7 +2885,7 @@ case_model_seam_fixtures_ignore_live_model_state() {
     [ -d "$d/agents" ] && cp -R "$d" "$used/$(basename "$d")"
   done
   cp -R "$REAL_SCRIPTS" "$used/scripts"
-  out="$( cd "$used" && ./scripts/set-models.sh --all --model used-model --effort used-effort 2>&1 )"; rc=$?
+  out="$( cd "$used" && ./scripts/set-models.sh --all --model used-model --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "set-models.sh --all refused over the copy of the real tree: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   grep -rq 'used-model' "$used"/.claude "$used"/_claude 2>/dev/null \
     || _fixture_die "set-models.sh --all left no 'used-model' in the copy — the precondition this case needs did not take"

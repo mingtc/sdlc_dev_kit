@@ -1347,6 +1347,11 @@ case_kit_upgrade_merges_by_the_shipped_manifest() {
 case_isolation() {
   cf_reset
   local after status_after records_after
+  # In a plain unpacked directory git answers nothing before and after, so the comparisons below would pass having measured nothing.
+  if ! git -C "$REAL_REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    skp "isolation: the real tree's HEAD, working tree and records are unchanged across the run" "$REAL_REPO_ROOT is not a git work tree, so nothing about it was measured"
+    return
+  fi
   after="$(git -C "$REAL_REPO_ROOT" rev-parse HEAD 2>/dev/null || echo "(no HEAD yet)")"
   [ "$after" = "$REAL_HEAD_BEFORE" ] \
     || cf "the real repo's HEAD MOVED during the run ($REAL_HEAD_BEFORE → $after). This harness never commits, so the likely cause is a concurrent session landing work in this checkout; a harness that somehow committed is the other, far less likely, candidate"

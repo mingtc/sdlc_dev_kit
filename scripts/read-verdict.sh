@@ -44,7 +44,8 @@ for _a in "$@"; do
   case "$_a" in -*) echo "Error: unknown option: $_a" >&2; kit_usage "${BASH_SOURCE[0]}" >&2; exit 2 ;; esac   # exit-class: usage
 done
 ID="${1:-}"
-if [ "$#" -ne 1 ] || ! printf '%s' "$ID" | grep -qE '^[A-Za-z0-9]+-[0-9]+(-s[0-9]+)?$'; then
+# The id is tested whole: `grep` reads lines, so `SBX-001<newline>x` would pass on its first line.
+if [ "$#" -ne 1 ] || { case "$ID" in *$'\n'*) true ;; *) false ;; esac; } || ! printf '%s' "$ID" | grep -qE '^[A-Za-z0-9]+-[0-9]+(-s[0-9]+)?$'; then
   kit_usage "${BASH_SOURCE[0]}" >&2
   exit 2   # exit-class: usage
 fi

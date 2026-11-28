@@ -16,7 +16,7 @@
 # (it refuses naming the files otherwise).
 #
 # Usage:
-#   ./scripts/subtask.sh new <PARENT-ID> <suffix> <slug> --title "..." [--prd @PRD_PREFIX@-NNN] [--stories a,b] [--plan path] [--size S] [--role <R>]
+#   ./scripts/subtask.sh new <PARENT-ID> <suffix> <slug> --title "..." [--prd @PRD_PREFIX@-NNN] [--stories a,b] [--plan path] [--size S|M|L] [--role <R>] [--discard-dirty]
 #       → creates progress/subtasks/<PARENT-ID>/todo/<PARENT-ID>-<suffix>-<slug>.md
 #         from .claude/templates/SUBTASK.template.md, fills frontmatter (prd: the parent's
 #         unless --prd is given), commits as --role, else SUBTASK_ROLE.
@@ -305,6 +305,13 @@ case "$CMD" in
     # and one git cannot check out burns the id (issue-creation.md § 5; validate_slug in
     # scripts/config.sh — one shape, one site).
     validate_slug "$SLUG" || exit 2   # exit-class: usage
+    # THE SIZE is one of the template's three (S, M, L): anything else would be published as written.
+    case "$SIZE" in
+      S|M|L) ;;
+      *) kit_refuse 2 subtask-size-malformed \
+           "Error: --size must be S, M or L — got '$SIZE'. NOTHING WAS CHANGED." \
+           "Next: re-run with --size S, M or L (the slice template's three sizes), or leave --size off for S." ;;
+    esac
     # --prd and --stories have the shape new-issue.sh checks (validate_card_links, one reader).
     validate_card_links "$PRD" "$STORIES_GIVEN" "" || exit 2   # exit-class: usage
     # The suffix is validated too, and NARROWER than a slug: the `move` arm recovers the parent
@@ -336,7 +343,7 @@ case "$CMD" in
     # so the create lands on the current <remote>/<trunk> tip.
     kwt_resolve
     # A trunk holding commits its remote lacks is refused BEFORE the lock, the bootstrap and the sync: a landing goes on
-    # the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check all five landers share).
+    # the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check every lander shares).
     git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
 
     kwt_lock
@@ -383,8 +390,13 @@ case "$CMD" in
     DEST_DIR="$KWT/progress/subtasks/${PARENT}/todo"
     mkdir -p "$DEST_DIR"
     DEST="$DEST_DIR/$SLUGFILE"
-    [ ! -e "$DEST" ] || kit_refuse 1 subtask-exists \
-      "Error: ${DEST#"$KWT"/} already exists." \
+    # AN ID IS ONE CARD: the same suffix under another slug, or after the first slice moved to another column (or was retired under
+    # progress/done/subtasks/), would mint a second card with this id, and `move` takes whichever it finds first.
+    # Captured whole, then cut: `| head -1` would SIGPIPE the producer under `pipefail`.
+    TAKEN="$(find "$KWT/progress/subtasks/${PARENT}" "$KWT/progress/done/subtasks/${PARENT}" -maxdepth 2 -type f \( -name "${ID}-*.md" -o -name "${ID}.md" \) 2>/dev/null || true)"
+    TAKEN="${TAKEN%%$'\n'*}"
+    [ -z "$TAKEN" ] || kit_refuse 1 subtask-exists \
+      "Error: the id ${ID} is already a slice: ${TAKEN#"$KWT"/}. NOTHING WAS CHANGED." \
       "Next: pick a suffix not yet used under progress/subtasks/${PARENT}/, or move the existing card with  ./scripts/subtask.sh move ${ID} <target>."
     TODAY=$(date +%Y-%m-%d)
     BRANCH="feature/${ID}-${SLUG}"
@@ -473,7 +485,7 @@ case "$CMD" in
     else
       kit_refuse 1 subtask-not-published \
         "NOT PUBLISHED: ${LOCAL_SHA} is local only — see the push error above." \
-        "  Every later board operation REFUSES until you publish it." \
+        "  Every later board operation REFUSES once the remote answers; while it is unreachable they stack local commits, and all of them publish together." \
         "Next: publish ${LOCAL_SHA} as the Next: line above says; the slice's card is already in that commit, so do not re-run this command."
     fi
     [ "$FINALIZE_RC" -eq 0 ] || exit "$FINALIZE_RC"   # exit-class: internal
@@ -539,7 +551,7 @@ case "$CMD" in
 
     kwt_resolve
     # A trunk holding commits its remote lacks is refused BEFORE the lock, the bootstrap and the sync: a landing goes on
-    # the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check all five landers share).
+    # the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check every lander shares).
     git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
 
     kwt_lock
@@ -639,7 +651,7 @@ case "$CMD" in
     fi
 
     TODAY=$(date +%Y-%m-%d); [ -z "$NOTE" ] && NOTE="git mv to ${TARGET}/."
-    ENTRY="- ${TODAY} [${ROLE}] ${NOTE}"
+    ENTRY="- ${TODAY} [${ROLE}] → ${TARGET}: ${NOTE}"   # the shape move-issue.sh writes, so the target is in the card
     [ -n "$(tail -c1 "$DEST" 2>/dev/null)" ] && printf '\n' >> "$DEST"
     printf '%s\n' "$ENTRY" >> "$DEST"
 
@@ -659,7 +671,7 @@ case "$CMD" in
     else
       kit_refuse 1 subtask-not-published \
         "NOT PUBLISHED: ${LOCAL_SHA} is local only — see the push error above." \
-        "  Every later board operation REFUSES until you publish it." \
+        "  Every later board operation REFUSES once the remote answers; while it is unreachable they stack local commits, and all of them publish together." \
         "Next: publish ${LOCAL_SHA} as the Next: line above says; the move is already in that commit, so do not re-run this command."
     fi
     [ "$FINALIZE_RC" -eq 0 ] || exit "$FINALIZE_RC"   # exit-class: internal

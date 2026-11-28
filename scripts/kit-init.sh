@@ -75,7 +75,7 @@ PREFIX_PLACEHOLDER='<PREFIX>'
 KIT_INIT_ROLE_DEFAULT='PM'
 SELF_ROLE="${KIT_INIT_ROLE:-$KIT_INIT_ROLE_DEFAULT}"
 
-PREFIX=""; TRUNK=""; PRD_PREFIX_NEW=""; ROLES_NEW=""; GATE_CMD=""; RUN_SELFCHECK=true; ENABLE_HOOKS=false; DROP_ENABLE_HOOKS=false; WITH_NEW=""
+PREFIX=""; TRUNK=""; PRD_PREFIX_NEW=""; ROLES_NEW=""; GATE_CMD=""; GATE_GIVEN=0; RUN_SELFCHECK=true; ENABLE_HOOKS=false; DROP_ENABLE_HOOKS=false; WITH_NEW=""
 PROJECT_NAME_NEW=""
 
 usage() {
@@ -100,8 +100,10 @@ Required:
   --prefix <P>        The issue-id prefix (e.g. XYZ → XYZ-001-<slug>.md). The
                       run prints each file it stamps with it.
   --trunk <B>         Your trunk / default branch. REQUIRED and CONFIRMED: it is
-                      cross-checked against <remote>/HEAD and the run refuses on
-                      disagreement. It is never inferred — see below.
+                      cross-checked against <remote>/HEAD and against the
+                      remote's own HEAD (`git ls-remote --symref`, so the remote
+                      must be reachable); the run refuses on disagreement or when
+                      the remote cannot be read. It is never inferred — see below.
 
 Options:
   --project-name <N>  Your project's name (default: this repository's directory
@@ -133,13 +135,14 @@ Options:
                       runner is written around <C>. Refuses if verify.sh already
                       declares a gate, or is not the frame — that file is yours.
                       <C> is run as plain words, never interpreted by a shell:
-                      shell syntax (&& ; > < ( ) $ ` \) is refused — put it in
+                      shell syntax (&& ; > < ( ) $ ` \ ' ") is refused — put it in
                       a script and name the script.
                       Omit it and an existing, executable scripts/verify.sh is a
                       REQUIRED precondition instead: finish-pr.sh REFUSES to land
                       without one — and the shipped frame REFUSES TO RUN while its
                       table is empty, so omit the flag only if you will declare
                       your gates in that table by hand before the first landing.
+  KWT_REMOTE=<name>   (environment) The remote the whole run uses. Default: origin.
   KIT_INIT_ROLE=<R>   (environment) The hat this script's own commits carry. Default:
                       the pre-role hat, process/contracts/role-gate.md § 2a. Must be a
                       member of the role set in force, or the run is refused before
@@ -288,7 +291,7 @@ while [ $# -gt 0 ]; do
     --trunk)          need_val "$@"; TRUNK="$2"; shift 2 ;;
     --prd-prefix)     need_val "$@"; PRD_PREFIX_NEW="$2"; shift 2 ;;
     --roles)          need_val "$@"; ROLES_NEW="$2"; shift 2 ;;
-    --gate-command)   need_val "$@"; GATE_CMD="$2"; shift 2 ;;
+    --gate-command)   need_val "$@"; GATE_CMD="$2"; GATE_GIVEN=1; shift 2 ;;
     --skip-self-check) RUN_SELFCHECK=false; shift ;;
     --enable-hooks)   ENABLE_HOOKS=true; shift ;;
     --with)           need_val "$@"; WITH_NEW="${WITH_NEW:+$WITH_NEW,}$2"; shift 2 ;;
@@ -316,10 +319,14 @@ step "kit-init preflight"
 # A required option not given is a usage error (status 2, as everywhere); every other unmet
 # precondition is a state refusal (status 1). The refusal lists them all and exits 2 if any is a
 # missing required option, else 1.
+# _kit_whole <value> <ERE> — true when the WHOLE value matches. `grep` reads line by line, so a value with ONE matching
+# line (`SBX<newline>x`) passed `printf '%s' "$v" | grep -qE '^…$'` and broke the stamp later; a newline is refused first.
+_kit_whole() { case "$1" in *$'\n'*) return 1 ;; esac; printf '%s' "$1" | grep -qE "$2"; }   # return-class: predicate
 PF_STATUS=1
 [ -n "$PREFIX" ] || { pf "--prefix is required (e.g. --prefix XYZ)."; PF_STATUS=2; }
 [ -n "$TRUNK"  ] || { pf "--trunk is required (e.g. --trunk main) — the trunk is confirmed, never inferred."; PF_STATUS=2; }
-if [ -n "$PREFIX" ] && ! printf '%s' "$PREFIX" | grep -qE '^[A-Za-z][A-Za-z0-9]*$'; then
+[ "$GATE_GIVEN" -eq 0 ] || [ -n "$GATE_CMD" ] || { pf "--gate-command was given an empty value — name the command, or leave the flag out."; PF_STATUS=2; }
+if [ -n "$PREFIX" ] && ! _kit_whole "$PREFIX" '^[A-Za-z][A-Za-z0-9]*$'; then
   pf "--prefix '$PREFIX' must be alphanumeric and start with a letter (it becomes ${PREFIX}-001-<slug>.md)."
 fi
 # THE SHIPPED PLACEHOLDER IS NOT A PREFIX: the census skips a value equal to it, so the stamp would change nothing
@@ -336,12 +343,12 @@ if [ -n "$PREFIX" ] && [ -n "$_cfg_head" ] && [ -z "$_cfg_stamped" ]; then
 fi
 # THE SAME RULE FOR --prd-prefix: the hygiene instruments derive their PRD id pattern
 # (`[A-Za-z0-9]+`) from it, so a prefix outside that class makes them silently miss PRD ids.
-if [ -n "$PRD_PREFIX_NEW" ] && ! printf '%s' "$PRD_PREFIX_NEW" | grep -qE '^[A-Za-z][A-Za-z0-9]*$'; then
+if [ -n "$PRD_PREFIX_NEW" ] && ! _kit_whole "$PRD_PREFIX_NEW" '^[A-Za-z][A-Za-z0-9]*$'; then
   pf "--prd-prefix '$PRD_PREFIX_NEW' must be alphanumeric and start with a letter (it becomes ${PRD_PREFIX_NEW}-001-<slug>.md, and the hygiene instruments derive their id pattern from it)."
 fi
 # AND FOR --roles, which is stamped through a sed replacement into single-quoted shell lines:
 # '&', '@' and a quote each mis-stamp or break a seam.
-if [ -n "$ROLES_NEW" ] && ! printf '%s' "$ROLES_NEW" | grep -qE '^[A-Za-z][A-Za-z0-9]*(\|[A-Za-z][A-Za-z0-9]*)*$'; then
+if [ -n "$ROLES_NEW" ] && ! _kit_whole "$ROLES_NEW" '^[A-Za-z][A-Za-z0-9]*(\|[A-Za-z][A-Za-z0-9]*)*$'; then
   _r_ok="${ROLES_NEW%%[!A-Za-z0-9|]*}"
   if [ "${#_r_ok}" -lt "${#ROLES_NEW}" ]; then
     _r_why="'${ROLES_NEW:${#_r_ok}:1}' at position $(( ${#_r_ok} + 1 )) is not allowed"
@@ -437,7 +444,7 @@ fi
 if ! git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   pft "$ROOT is not a git repository — run 'git init' first."
 elif ! git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
-  pft "this repository has no commits yet — make the first commit on '$TRUNK' and push it (see the recipe below)."
+  pft "this repository has no commits yet — make the first commit on '${TRUNK:-<your-trunk>}' and push it (see the recipe below)."
 else
   _top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
   if [ -n "$_top" ] && [ "$(cd "$_top" && pwd -P)" != "$(cd "$ROOT" && pwd -P)" ]; then
@@ -491,7 +498,7 @@ fi
 
 # --- the operator's checkout: on the trunk, no uncommitted TRACKED changes ---
 CUR_BRANCH="$(git -C "$ROOT" symbolic-ref --short HEAD 2>/dev/null || echo "")"
-if [ -n "$TRUNK" ] && [ "$CUR_BRANCH" != "$TRUNK" ]; then
+if [ -n "$TRUNK" ] && [ "$CUR_BRANCH" != "$TRUNK" ] && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   pft "this checkout is on '${CUR_BRANCH:-a detached HEAD}', not the trunk '$TRUNK' — initialize from the trunk (the board lives there)."
 fi
 if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
@@ -572,6 +579,34 @@ if git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
     else
       pf "git cannot stage the paths kit-init commits (a dry run of its own 'git add' failed) — it would fail AFTER stamping. git said: $(printf '%s' "$_kc_out" | tr '\n' ' ' | cut -c1-300)"
     fi
+  fi
+fi
+
+# --- the adopter's OWN untracked files under the paths § 5 commits ---
+# The filter is a function, never a `case` inside `$( … )`: macOS's bash 3.2 reads the first `)` of a pattern as the end of the command substitution
+# and the run dies in preflight with a syntax error and no refusal.
+_untracked_not_ours() {  # names on stdin → the names that are not one of the two files the initializer itself edits or copies
+  local _f
+  while IFS= read -r _f; do
+    case "$_f" in
+      (.gitignore) continue ;;
+      (.claude/settings.json) [ -f "$ROOT/.claude/settings.json.example" ] && cmp -s "$ROOT/$_f" "$ROOT/.claude/settings.json.example" && continue ;;
+    esac
+    printf '%s\n' "$_f"
+  done
+}
+# § 5 stages those paths with `git add -A`, so an untracked, non-ignored file the adopter left there would be committed and pushed with
+# the init commit: the script and its contract say it commits only what it writes. Refused here, before anything is written, naming the
+# files; ignored files are not the commit's and are not asked about. (A shipped kit path left uncommitted is the check above's.)
+if [ -z "${UNCOMMITTED_KIT:-}" ] && git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1 && [ ${#_kc_present[@]} -gt 0 ]; then
+  _own_untracked="$(git -C "$ROOT" ls-files --others --exclude-standard -- "${_kc_present[@]}" 2>/dev/null || true)"
+  # Two files are the initializer's own to commit and are not asked about: `.gitignore` (it adds the entries the kit needs and commits the file),
+  # and `.claude/settings.json` when it is byte-equal to the example (what --enable-hooks would make; a differing one is the project's own).
+  _own_untracked="$(printf '%s\n' "$_own_untracked" | _untracked_not_ours)"
+  if [ -n "$_own_untracked" ]; then
+    _ou_n="$(printf '%s\n' "$_own_untracked" | wc -l | tr -d ' ')"
+    _ou_eg="$(printf '%s\n' "$_own_untracked" | sed -n '1,5p' | sed "s/.*/'&'/" | tr '\n' ' ')"
+    pf "${_ou_n} untracked file(s) of yours under the paths kit-init commits (e.g. ${_ou_eg}) — its commit stages those paths whole, so they would be committed and pushed with the init commit. Commit them, add them to .gitignore and commit that file, or move them out of the paths first, then run kit-init again."
   fi
 fi
 
@@ -688,12 +723,12 @@ verify_is_empty_frame() {  # true iff verify.sh is the frame and its GATES table
 GATE_MODE=""   # write | fill | "" (no --gate-command)
 if [ -n "$GATE_CMD" ]; then
   case "$GATE_CMD" in
-    *'|'*|*'"'*) pf "--gate-command '$GATE_CMD' contains '|' or '\"' — the GATES table's record format cannot carry either; put the command in a script and name the script." ;;
+    *'|'*|*'"'*) pf "--gate-command $(printf '%q' "$GATE_CMD") contains '|' or '\"' — the GATES table's record format cannot carry either; put the command in a script and name the script." ;;
   esac
   # verify.sh word-splits the command and runs the words, so shell syntax is not interpreted: `cd . && false`
   # runs `cd` with arguments, and the gate can pass while the command fails.
   case "$GATE_CMD" in
-    *[\&\;\<\>\(\)\$\`\\]*|*$'\n'*) pf "--gate-command '$GATE_CMD' contains shell syntax (one of & ; < > ( ) \$ \` \\ or a newline) — verify.sh runs the words of the command, it does not interpret them; put the command in a script and name the script." ;;
+    *[\&\;\<\>\(\)\$\`\\\']*|*$'\n'*) pf "--gate-command $(printf '%q' "$GATE_CMD") contains shell syntax (one of & ; < > ( ) \$ \` \\ ' or a newline) — verify.sh runs the words of the command, it does not interpret them; put the command in a script and name the script." ;;
   esac
   if [ ! -e "$VERIFY" ]; then
     GATE_MODE=write
@@ -812,7 +847,7 @@ if [ ${#PF[@]} -gt 0 ]; then
   fact on the bare side, at creation — without it the bare repo's HEAD keeps git's
   own default branch name, and a clone of it checks out nothing. Do both."
   fi
-  _pf_head="✗ kit-init REFUSES — $( [ ${#PF[@]} -eq 1 ] && echo "1 precondition" || echo "${#PF[@]} preconditions" ) unmet. NOTHING WAS WRITTEN."
+  _pf_head="✗ kit-init REFUSES — $( [ ${#PF[@]} -eq 1 ] && echo "1 precondition" || echo "${#PF[@]} preconditions" ) unmet. NOTHING WAS WRITTEN (a refusal makes one thing, its own record under .progress-records/, which git ignores)."
   # A required option left out is a usage error (2); any other unmet precondition is a state refusal (1).
   if [ "$PF_STATUS" -eq 2 ]; then
     kit_refuse 2 preflight-unmet "$_pf_head" "" "${_pf_list%$'\n'}" "" "$_pf_next"
@@ -843,7 +878,7 @@ OLD_PREFIX="$(sed -n 's/^ISSUE_PREFIX="\${ISSUE_PREFIX:-\([^}]*\)}"/\1/p' "$CONF
   "Error: could not read the current ISSUE_PREFIX default out of scripts/config.sh." \
   "Next: restore scripts/config.sh from the kit's copy (git checkout -- scripts/config.sh) and re-run; nothing was written."
 # It is matched below as a regex, so it keeps --prefix's shape (config.sh says so beside it).
-printf '%s' "$OLD_PREFIX" | grep -qE '^[A-Za-z][A-Za-z0-9]*$' || kit_refuse 1 config-prefix-default-malformed \
+_kit_whole "$OLD_PREFIX" '^[A-Za-z][A-Za-z0-9]*$' || kit_refuse 1 config-prefix-default-malformed \
   "Error: scripts/config.sh's ISSUE_PREFIX default '$OLD_PREFIX' must be alphanumeric and start with a letter. Nothing was written." \
   "Next: restore scripts/config.sh's ISSUE_PREFIX default to an alphanumeric word starting with a letter (git checkout -- scripts/config.sh), then re-run."
 OLD_NAME="$(sed -n 's/^PROJECT_NAME="\${PROJECT_NAME:-\([^}]*\)}"/\1/p' "$CONFIG" | head -1)"
@@ -966,13 +1001,6 @@ cd "\$REPO_ROOT"
 # --quick and --scope are ACCEPTED and IGNORED here: finish-pr.sh calls
 # \`verify.sh --quick\`, and a generated single-gate runner has nothing to skip.
 # They are accepted rather than rejected so the landing path works on day one.
-for a in "\$@"; do
-  case "\$a" in
-    --quick|--scope|-*) ;;
-    *) ;;
-  esac
-done
-
 echo "── gate: ${GATE_CMD}"
 ${GATE_CMD}
 GATE_RC=\$?
@@ -1185,17 +1213,14 @@ WITH_ROWS_EOF
   done
 fi
 git -C "$ROOT" add -A -- "${ADD_PATHS[@]}"
-if git -C "$ROOT" diff --cached --quiet; then
-  say "  nothing to commit (tree already matches)"
-else
-  git -C "$ROOT" diff --cached --name-only | sed 's/^/    /'
-  ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, trunk $TRUNK"
-  # THROUGH THE RETRY HELPER, here and at the self-check pushes below: a bare push that loses
-  # a race leaves the commit local. Its rebase-on-rejection is safe because the preflight
-  # guarantees this checkout is ON the trunk.
-  git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"
-  say "  committed + pushed → $REMOTE/$TRUNK"
-fi
+# (The stamp always changes scripts/config.sh, so something is always staged here: a second run is refused before this point.)
+git -C "$ROOT" diff --cached --name-only | sed 's/^/    /'
+ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, trunk $TRUNK"
+# THROUGH THE RETRY HELPER, here and at the self-check pushes below: a bare push that loses
+# a race leaves the commit local. Its rebase-on-rejection is safe because the preflight
+# guarantees this checkout is ON the trunk.
+git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"
+say "  committed + pushed → $REMOTE/$TRUNK"
 
 if [ "$RUN_SELFCHECK" != "true" ]; then
   step "Self-check SKIPPED (--skip-self-check)"
@@ -1438,5 +1463,6 @@ if [ "$SC_FAIL" -eq 0 ]; then
 else
   say "  ✗ kit-init self-check FAILED — $SC_FAIL check(s) above. The tree IS initialized and"
   say "    committed; fix what the failures name and re-run the individual scripts by hand."
+  say "    To undo this run, re-run kit-init to see the exact undo (it prints the revert recipe)."
   exit 1   # exit-class: internal
 fi

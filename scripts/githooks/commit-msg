@@ -35,6 +35,9 @@ set -uo pipefail
 # Sourced, never required: a hook that cannot find its own lib still refuses, it just does not
 # leave a progress record behind. Never let a missing library turn a refusal into an accept.
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P || true)"
+# The example id in a refusal carries this project's own prefix once kit-init has stamped scripts/config.sh; until then it stays a placeholder.
+_ex_prefix="$(sed -n 's/^ISSUE_PREFIX="\${ISSUE_PREFIX:-\([^}]*\)}"/\1/p' "$HOOK_DIR/../config.sh" 2>/dev/null | head -1)"
+case "$_ex_prefix" in ''|KIT) _ex_prefix='<PREFIX>' ;; esac
 if [ -n "$HOOK_DIR" ] && [ -r "$HOOK_DIR/../lib/refuse.sh" ]; then
   # shellcheck source=../lib/refuse.sh
   . "$HOOK_DIR/../lib/refuse.sh" 2>/dev/null || true
@@ -73,6 +76,13 @@ fi
 # refusal text and any test DERIVE the list instead of restating it. Plain words
 # only, no regex metacharacters: the matcher adds the word boundaries.
 TOOL_TRAILER_MARKERS='claude|anthropic|copilot|chatgpt|openai|gpt|gemini|codex|aider|bot|opus|sonnet|haiku|fable|llama|mistral|grok|deepseek|qwen'
+
+# THE WORDS A TOOL'S DISPLAY NAME CARRIES BESIDE ITS MARKER (`Gemini Code Assist`, `GitHub Copilot Chat`, `Mistral Vibe`).
+# Rule (2) reads a trailer's name word by word and refuses it when every word is a marker, a version number or one of
+# these, with at least one marker among them. A person whose name merely holds a marker (`Claude Monet`) has a word in
+# none of the three, and passes. Plain lower-case words, like the markers: a product's word is added here, once.
+# lib/attrib-trailer.sh reads this line by its text: keep it on a line of its own.
+TOOL_NAME_WORDS='code|coder|ai|assist|assistant|agent|chat|cli|vibe|developer|dev|studio|app|desktop|web|ide|sdk|api|cloud|review|reviewer|swe|labs|pro|max|mini|lite|flash|turbo|preview|plus|ultra|team|enterprise|github|google|microsoft|amazon|meta'
 
 # THE ATTRIBUTION-TRAILER WORDINGS for rule (2)'s trailer form — one alternation, so a new
 # wording is added here once rather than re-taught to a single hardcoded "co-authored-by:".
@@ -194,11 +204,12 @@ _replay_next() {
 ATTRIB_ROOT="$HOOK_DIR/../.."
 offender=""
 if [ -n "$HOOK_DIR" ] && command -v kit_attrib_offender >/dev/null 2>&1 \
-   && [ "$(kit_attrib_trailer_words "$ATTRIB_ROOT")" = "$ATTRIB_TRAILER_WORDS" ]; then
+   && [ "$(kit_attrib_trailer_words "$ATTRIB_ROOT")" = "$ATTRIB_TRAILER_WORDS" ] \
+   && [ "$(kit_tool_name_words "$ATTRIB_ROOT")" = "$TOOL_NAME_WORDS" ]; then
   offender="$(printf '%s\n' "$cleaned" | kit_attrib_offender "$ATTRIB_ROOT" || true)"
 else
-  rm1="✗ Commit-message guard: rule (2) cannot run — scripts/lib/attrib-trailer.sh did not load, or does not read this hook's ATTRIB_TRAILER_WORDS."
-  rm2="Next: restore scripts/lib/attrib-trailer.sh from version control or the release zip, then commit again."
+  rm1="✗ Commit-message guard: rule (2) cannot run — scripts/lib/attrib-trailer.sh did not load, or does not read this hook's ATTRIB_TRAILER_WORDS and TOOL_NAME_WORDS."
+  rm2="Next: restore scripts/lib/attrib-trailer.sh from version control or the release zip, then commit again. If you edited this hook, keep ATTRIB_TRAILER_WORDS and TOOL_NAME_WORDS each on a line of their own, single-quoted."
   rm3="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
   if command -v kit_refuse >/dev/null 2>&1; then
     kit_refuse 1 commit-msg-attribution-reader-missing "$rm1" "" "$rm2" "" "$rm3"
@@ -287,8 +298,8 @@ rmsg2="  Subject: $subject"
 rmsg3="  Expected one of:  $(printf '%s' "$ROLE_PREFIXES" | tr '|' '\n' | sed 's/^/[/; s/$/]/' | tr '\n' ' ')"
 rmsg4="  (the adapter's § 'Role-attribution commit prefixes' — the prefix is the audit trail)."
 rmsg5="Next: commit again with a subject that starts with one of those tags. Examples:"
-rmsg6="    [Dev] <PREFIX>-001: add the download --help usage example"
-rmsg7="    [QA] <PREFIX>-001 → qa_complete: PASS. Squash-merged into the trunk."
+rmsg6="    [Dev] ${_ex_prefix}-001: add the download --help usage example"
+rmsg7="    [QA] ${_ex_prefix}-001 → qa_complete: PASS. Squash-merged into the trunk."
 rmsg8="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
 if [ -n "$(_replay_op)" ]; then
   # A replay is retried by its operation's own commands, not by a fresh `git commit`.

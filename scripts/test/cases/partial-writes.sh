@@ -262,7 +262,7 @@ case_set_models_refuses_a_write_it_cannot_make_and_prints_no_success_line() {
   if ! _pw_is_root && [ -f "$SB_WORK/.claude/model-pins.record" ]; then
     before="$(cat "$ad/dev-worker.md" "$orch")"
     chmod 444 "$SB_WORK/.claude/model-pins.record"
-    rc=0; out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model mY --effort low 2>&1 )" || rc=$?
+    rc=0; out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model mY --effort medium 2>&1 )" || rc=$?
     chmod 644 "$SB_WORK/.claude/model-pins.record"
     [ "$rc" -ne 0 ] || cf "(record) exited 0 although the record cannot be written"
     printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "(record) no Next: line"

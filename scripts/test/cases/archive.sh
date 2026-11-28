@@ -510,8 +510,9 @@ EOF
   local recon="$R/reconstructed.md"
   {
     sed -n '1,/^## Log[[:space:]]*$/p' "$R/progress.md"   # preamble (through "## Log")
+    sed '1,/^## Log[[:space:]]*$/d' "$R/progress.md" | awk '/^##+ [0-9][0-9][0-9][0-9]-/ { exit } { print }'   # the head lines (before the first dated entry) the rotation keeps ahead of the rotated entries
     sed '1,7d' "$chunk"                                    # archived pre (strip the YAML header: four keys, the closing rule and the blank line)
-    sed '1,/^## Log[[:space:]]*$/d' "$R/progress.md"       # retained post
+    sed '1,/^## Log[[:space:]]*$/d' "$R/progress.md" | awk 'f || /^##+ [0-9][0-9][0-9][0-9]-/ { f = 1; print }'   # retained post, from its first dated entry
   } > "$recon"
   if ! diff -q "$R/original.md" "$recon" >/dev/null 2>&1; then
     cf "reconstruction != original — $(diff "$R/original.md" "$recon" | grep -c '^<') line(s) lost"

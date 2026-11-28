@@ -38,7 +38,7 @@ Report with branch state:
 
 **If `GIT_DIR == GIT_COMMON` (or in a submodule):** You are in a normal repo checkout.
 
-Has the user already indicated their worktree preference in your instructions? **In this kit the Dev role's worktree table (`.claude/roles/dev.md` § Worktree decision) is that declared preference**: where it says yes, create the worktree without asking, and where it says no, work in place. A leg nobody is watching (an orchestrated or unattended one) has nobody to ask, so it follows the table. Only when the table does not cover the situation and a person is present, ask for consent before creating a worktree:
+Has the user already indicated their worktree preference in your instructions? **In this kit the Dev role's worktree rule (`.claude/roles/dev.md` § Worktree decision) is that declared preference**: where it says yes, create the worktree without asking, and where it says no, work in place. A leg nobody is watching (an orchestrated or unattended one) has nobody to ask, so it follows that rule. Only when the table does not cover the situation and a person is present, ask for consent before creating a worktree:
 
 > "Would you like me to set up an isolated worktree? It protects your current branch from changes."
 

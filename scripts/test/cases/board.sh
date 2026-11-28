@@ -1582,6 +1582,11 @@ case_commit_msg_attribution_family() {
     "Co-Authored-By: Claude, Anthropic"
     "Co-Authored-By: Claude 🤖"
     "Co-Authored-By: Claude:Opus"
+    "Co-authored-by: Gemini Code Assist <gemini-code-assist@google.com>"
+    "Co-authored-by: OpenAI Codex CLI"
+    "Co-authored-by: GitHub Copilot Chat"
+    "Co-authored-by: Mistral Vibe <vibe@mistral.ai>"
+    "Co-authored-by: DeepSeek Coder"
   )
   local line
   for line in "${refused[@]}"; do
@@ -3695,7 +3700,7 @@ PRD_PREFIX="${PRD_PREFIX:-REQ-2}"
   # THE OTHER HALF: the initializer refuses the value that produces a partial read.
   if has_kit_init; then
     grep -q 'PRD_PREFIX_NEW' "$SB_WORK/scripts/kit-init.sh" \
-      && grep -qE '^if \[ -n "\$PRD_PREFIX_NEW" \] && ! printf' "$SB_WORK/scripts/kit-init.sh" \
+      && grep -qE '^if \[ -n "\$PRD_PREFIX_NEW" \] && ! (printf|_kit_whole)' "$SB_WORK/scripts/kit-init.sh" \
       || cf "kit-init.sh does not validate --prd-prefix the way it validates --prefix — the route that produces a partial derivation is still open, and only the flag above would catch it"
   fi
 

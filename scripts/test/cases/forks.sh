@@ -1974,9 +1974,12 @@ case_the_ac_population_is_every_checklist_line_and_a_removed_ac_needs_a_ruling()
   # A comment trailing a checklist line, one inside the line, and one over several lines leave the line itself to be read.
   out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n* [ ] the login must work <!-- note -->')" - yes)"
   _ac808_want u1 "$out" 1 'the login must work'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\nSee notes <!-- start\n* [ ] the login must work\n--> * [ ] it is fast')" - yes)"
+  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n<!-- start\n* [ ] the login must work\n--> * [ ] it is fast')" - yes)"
   _ac808_want u2 "$out" 1 'it is fast'
   case "$out" in *'the login must work'*) cf "(u2) a line inside a multi-line comment was read" ;; esac
+  # A '<!--' after other text, with no '-->' on its line, is literal: it hides none of the lines below it.
+  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\nSee notes <!-- start\n* [ ] the login must work\n* [ ] it is fast -->')" - yes)"
+  _ac808_want u3 "$out" 1 'the login must work' 'it is fast'
   # A bullet is exempt only when one strike spans it: a second struck span after live text is not.
   out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n- [ ] ~~x~~ the login must work ~~y~~')" - yes)"
   _ac808_want v "$out" 1 'the login must work'

@@ -77,7 +77,7 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   *Why:* scaffolding re-arriving in a finished project tells the next agent to start over, and the
   sentinel, not the filename, is what marks scaffolding.
 - **Everything left to do is written down before the run ends**: one checklist item per Action
-  required entry newer than the tree's version, one per merge, removal or kept scaffolding path, one
+  required entry newer than the tree's version, one per merge, removal or kept scaffolding path (the files an add-on's deleted directory leaves, and the files that moved into a pack, are one item each, not one per file), one
   per open card the new kit's checks would refuse or whose branch lacks the trunk, one per thing an
   enabled module's new version leaves to a person, and each naming where its
   instruction lives.

@@ -12,22 +12,23 @@
 # An on-demand row of a path the text names to read quotes that text saying "read the section a step cites"; any other wording is a read.
 
 # scripts/test/cases/reading.sh derives the set from the text, checks the rows against it and sums each leg.
-dev-dispatched	Dev	.claude/agents/dev-worker.md		read			133310	133369	
+dev-dispatched	Dev	.claude/agents/dev-worker.md		read			45497	133369	
 dev-dispatched	Dev	.claude/workflows/wave-runner.js	@devPrompt	read					
-dev-dispatched	Dev	PROJECT.md		read		`PROJECT.md` → `AGENTS.md` → `.claude/roles/dev.md` → the issue file			
-dev-dispatched	Dev	.claude/roles/dev.md		read		`PROJECT.md` → `AGENTS.md` → `.claude/roles/dev.md` → the issue file			
+dev-dispatched	Dev	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
+dev-dispatched	Dev	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
+dev-dispatched	Dev	PROJECT.md	## Quality bar	read		§ Quality bar			
+dev-dispatched	Dev	.claude/roles/dev.md		read		`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/dev.md` → the issue file			
 dev-dispatched	Dev	process/templates/AGENTS-adapter.template.md	@nocomment	read					
 dev-dispatched	Dev	.claude/skills/*/SKILL.md	@descriptions	read					
 dev-dispatched	Dev	process/MANUAL.md		on-demand	a step cites a section of it	a reference: read the section a step cites			
 dev-dispatched	Dev	process/MANUAL.md	### The leg-report contract	read		The contract: [`process/MANUAL.md`](../../process/MANUAL.md) § The leg-report contract.			
-dev-dispatched	Dev	process/MODULES.md		on-demand	the person asks for something a disabled module provides	When the person asks for something a disabled module provides			
+dev-dispatched	Dev	process/MODULES.md		on-demand	the person asks for something a disabled module provides	ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs (`./scripts/module.sh list` prints it): read the section a step cites			
 dev-dispatched	Dev	process/contracts/role-gate.md		on-demand	a commit is refused for the missing hat, or the form of `.kit/session-role` is in doubt	Rule: [`process/contracts/role-gate.md`]			
 dev-dispatched	Dev	progress.md		on-demand	the leg writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			
-dev-dispatched	Dev	.claude/skills/using-skills/SKILL.md		read		[using-skills](../skills/using-skills/) | auto, every session			
-dev-dispatched	Dev	.claude/skills/writing-plans/SKILL.md		read		4. **Plan.** Invoke [writing-plans](../skills/writing-plans/)			
-dev-dispatched	Dev	.claude/skills/using-git-worktrees/SKILL.md		read		5. **Isolate.** Invoke [using-git-worktrees](../skills/using-git-worktrees/)			
-dev-dispatched	Dev	.claude/skills/executing-plans/SKILL.md		read		or [executing-plans](../skills/executing-plans/)			
-dev-dispatched	Dev	.claude/skills/test-driven-development/SKILL.md		read		[test-driven-development](../skills/test-driven-development/) | auto inside every implementation step			
+dev-dispatched	Dev	.claude/skills/writing-plans/SKILL.md		on-demand	a TIER 2/3 card has a multi-task plan				
+dev-dispatched	Dev	.claude/skills/using-git-worktrees/SKILL.md		on-demand	a seated session isolates a branch				
+dev-dispatched	Dev	.claude/skills/executing-plans/SKILL.md		on-demand	a seated session executes a plan without subagents				
+dev-dispatched	Dev	.claude/skills/test-driven-development/SKILL.md		on-demand	the diff touches code; none for a docs-only diff				
 dev-dispatched	Dev	.claude/skills/brainstorming/SKILL.md		on-demand	the HOW is unclear				
 dev-dispatched	Dev	.claude/skills/subagent-driven-development/SKILL.md		on-demand	a dispatched leg is a leaf worker and spawns no agent				
 dev-dispatched	Dev	.claude/skills/systematic-debugging/SKILL.md		on-demand	a test fails or behaviour is unexpected				
@@ -35,52 +36,59 @@ dev-dispatched	Dev	.claude/skills/verification-before-completion/SKILL.md		on-de
 dev-dispatched	Dev	.claude/skills/finishing-a-development-branch/SKILL.md		on-demand	workflow step 12, after the first edit				
 dev-dispatched	Dev	.claude/skills/requesting-code-review/SKILL.md		on-demand	a subagent loop, or a review before the handoff				
 dev-dispatched	Dev	.claude/skills/receiving-code-review/SKILL.md		on-demand	QA or a reviewer responds				
-dev-dispatched	Dev	.claude/skills/dispatching-parallel-agents/SKILL.md		on-demand	two or more independent investigations				
-qa-dispatched	QA	.claude/agents/qa-worker.md		read			108727	107178	the HUMAN_NEEDED verdict and its gate text in the role doc and the QA prompt
+qa-dispatched	QA	.claude/agents/qa-worker.md		read			52959	107178	
 qa-dispatched	QA	.claude/workflows/wave-runner.js	@qaPrompt	read					
-qa-dispatched	QA	PROJECT.md		read		`PROJECT.md` → `AGENTS.md` → `.claude/roles/qa.md` → the issue file			
-qa-dispatched	QA	.claude/roles/qa.md		read		`PROJECT.md` → `AGENTS.md` → `.claude/roles/qa.md` → the issue file			
+qa-dispatched	QA	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
+qa-dispatched	QA	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
+qa-dispatched	QA	PROJECT.md	## Quality bar	read		§ Quality bar			
+qa-dispatched	QA	PROJECT.md	### The binding gate	read		§ The binding gate			
+qa-dispatched	QA	.claude/roles/qa.md		read		`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/qa.md` → the issue file			
 qa-dispatched	QA	process/templates/AGENTS-adapter.template.md	@nocomment	read					
 qa-dispatched	QA	.claude/skills/*/SKILL.md	@descriptions	read					
 qa-dispatched	QA	process/MANUAL.md		on-demand	a step cites a section of it	a reference: read the section a step cites			
 qa-dispatched	QA	process/MANUAL.md	### The leg-report contract	read		The contract: [`process/MANUAL.md`](../../process/MANUAL.md) § The leg-report contract.			
-qa-dispatched	QA	process/MANUAL.md	@lines:6. **QA decides||7. **Archive	read		§ The Dev → QA handoff, step 6			
-qa-dispatched	QA	process/MODULES.md		on-demand	the person asks for something a disabled module provides	When the person asks for something a disabled module provides			
+qa-dispatched	QA	process/MANUAL.md	@lines:6. **QA decides||7. **Archive	on-demand	a verdict token is in doubt: its authoring site				
+qa-dispatched	QA	process/MODULES.md		on-demand	the person asks for something a disabled module provides	ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs (`./scripts/module.sh list` prints it): read the section a step cites			
 qa-dispatched	QA	process/contracts/role-gate.md		on-demand	a commit is refused for the missing hat, or the form of `.kit/session-role` is in doubt	Rule: [`process/contracts/role-gate.md`]			
 qa-dispatched	QA	progress.md		on-demand	the leg writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			
 qa-dispatched	QA	.claude/skills/test-driven-development/SKILL.md		on-demand	the review judges a test the diff added				
-orchestrator	Orchestrator	.claude/skills/orchestrate/SKILL.md		read			120132	120471	
+orchestrator	Orchestrator	.claude/skills/orchestrate/SKILL.md		read			67506	120471	
 orchestrator	Orchestrator	.claude/roles/orchestrator.md		read		Read only what isn't loaded yet:			
-orchestrator	Orchestrator	PROJECT.md		read		Read only what isn't loaded yet:			
+orchestrator	Orchestrator	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
+orchestrator	Orchestrator	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
+orchestrator	Orchestrator	PROJECT.md	## Build order	read		§ Build order			
+orchestrator	Orchestrator	PROJECT.md	## Quality bar	read		§ Quality bar			
 orchestrator	Orchestrator	progress.md		read		Read only what isn't loaded yet:			
 orchestrator	Orchestrator	process/templates/AGENTS-adapter.template.md	@nocomment	read					
 orchestrator	Orchestrator	.claude/skills/*/SKILL.md	@descriptions	read					
 orchestrator	Orchestrator	process/MANUAL.md		on-demand	a step cites a section of it	a reference: read the section a step cites			
 orchestrator	Orchestrator	process/MANUAL.md	### The leg-report contract	read		Read every leg's report by its contract			
-orchestrator	Orchestrator	process/MODULES.md		on-demand	the person asks for something a disabled module provides	When the person asks for something a disabled module provides			
+orchestrator	Orchestrator	process/MODULES.md		on-demand	the person asks for something a disabled module provides	ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs (`./scripts/module.sh list` prints it): read the section a step cites			
 orchestrator	Orchestrator	process/contracts/role-gate.md		on-demand	a commit is refused for the missing hat, or the form of `.kit/session-role` is in doubt	Rule: [`process/contracts/role-gate.md`]			
-pm	PM	.claude/roles/pm.md		read			68088	68427	
-pm	PM	PROJECT.md		read		read that first, every session.			
+pm	PM	.claude/roles/pm.md		read			27922	68427	
+pm	PM	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
+pm	PM	PROJECT.md	## Build order	read		§ Build order			
+pm	PM	PROJECT.md	## Quality bar	read		§ Quality bar			
 pm	PM	process/templates/AGENTS-adapter.template.md	@nocomment	read					
 pm	PM	.claude/skills/*/SKILL.md	@descriptions	read					
 pm	PM	process/MANUAL.md		on-demand	a step cites a section of it	a reference: read the section a step cites			
-pm	PM	process/MODULES.md		on-demand	the person asks for something a disabled module provides	When the person asks for something a disabled module provides			
+pm	PM	process/MODULES.md		on-demand	the person asks for something a disabled module provides	ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs (`./scripts/module.sh list` prints it): read the section a step cites			
 pm	PM	process/contracts/role-gate.md		on-demand	a commit is refused for the missing hat, or the form of `.kit/session-role` is in doubt	Rule: [`process/contracts/role-gate.md`]			
 pm	PM	progress.md		on-demand	the seat writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			
 pm	PM	.claude/skills/write-spec/SKILL.md		on-demand	a PRD is written				
 pm	PM	.claude/skills/product-brainstorming/SKILL.md		on-demand	the product question is open				
-day-one	-	AGENTS.md		read			72597	72936	
+day-one	-	AGENTS.md		read			72481	72936	
 day-one	-	.claude/skills/start/SKILL.md		read					
 day-one	-	.claude/skills/*/SKILL.md	@descriptions	read					
 day-one	-	process/SEED.md		read		**Read [`process/SEED.md`](process/SEED.md).**			
 day-one	-	process/MANUAL.md		on-demand	a step cites a section of it	Read the section a step cites			
 day-one	-	PROJECT.md		read		the gate commands go in [`PROJECT.md`](PROJECT.md)			
-day-one	-	process/templates/AGENTS-adapter.template.md		on-demand	SEED step 5 builds the adapter from it	with the adapter you build from			
-day-one	-	process/MODULES.md		on-demand	the person asks for something a disabled module provides	When the person asks for something a disabled module provides			
-floor	-	process/templates/AGENTS-adapter.template.md	@nocomment	read			41635	41974	
+day-one	-	process/templates/AGENTS-adapter.template.md		on-demand	SEED step 5 builds the adapter from it	read the section a step cites, and the template only at that step			
+day-one	-	process/MODULES.md		on-demand	the person asks for something a disabled module provides	Read the section a step cites			
+floor	-	process/templates/AGENTS-adapter.template.md	@nocomment	read			14198	41974	
 floor	-	.claude/skills/*/SKILL.md	@descriptions	read					
 floor	-	process/MANUAL.md		on-demand	a step cites a section of it	a reference: read the section a step cites			
-floor	-	PROJECT.md		read		read that first, every session.			
-floor	-	process/MODULES.md		on-demand	the person asks for something a disabled module provides	When the person asks for something a disabled module provides			
+floor	-	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
+floor	-	process/MODULES.md		on-demand	the person asks for something a disabled module provides	ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs (`./scripts/module.sh list` prints it): read the section a step cites			
 floor	-	process/contracts/role-gate.md		on-demand	a commit is refused for the missing hat, or the form of `.kit/session-role` is in doubt	Rule: [`process/contracts/role-gate.md`]			
 floor	-	progress.md		on-demand	a session writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			

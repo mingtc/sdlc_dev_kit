@@ -37,8 +37,9 @@ ladder and tooling still expect. This contract is what "changed" must mean.
 
 - The named class does not appear in the project's ladder ⇒ refuse, naming the classes the ladder
   does declare.
-- The model or effort value is empty ⇒ refuse; a blank pin is worse than the placeholder it
-  replaces.
+- The model or effort value is empty, or the effort is the one the ladder's rider forbids ⇒ refuse; a blank pin is
+  worse than the placeholder it replaces. The rider is the orchestrator ladder's; the script reads it, and no list of
+  efforts ships.
 - A target file the mechanism must edit is missing or unreadable ⇒ refuse naming the path, rather
   than silently touching only the files that do exist. Every target is checked before the first
   write, so a refusal leaves every file as it was. The one exception is a class whose pin file is an
@@ -55,10 +56,10 @@ ladder and tooling still expect. This contract is what "changed" must mean.
    ladder cell, and with `set-models.sh`'s record (`.claude/model-pins.record`, written only by that script)
    where the cell is unfilled. It reports and never refuses, and it cannot see a model set by a launch flag
    or a session toggle, nor a hand edit on a tree whose ladder is unfilled and where `set-models.sh` never ran.
-   Arm `[s]` also counts, as a second reading, the hand-kept `## Model & effort contract` rows in the role
-   docs that still read `<fill in>` (a row carrying `DECLARED NONE` anywhere in it is answered and not
-   counted): `set-models.sh` does not write those tables, and it does fill the
-   ladder rows in `orchestrator.md`, which that count leaves out. Its ✓ appears only over a compared field.
+   Arm `[s]` also counts, as a second reading, the `## Model & effort contract` ladder rows in `orchestrator.md`
+   that still read `<fill in>` (a row carrying `DECLARED NONE` anywhere in it is answered and not
+   counted), and names `set-models.sh`, which fills them. It also reports an effort the rider forbids, wherever a pin or a
+   ladder cell holds it. Its ✓ appears only over a compared field.
 
 ## 5. MINIMAL INTERFACE
 

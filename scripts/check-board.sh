@@ -35,7 +35,7 @@
 #       `requirements/` refuses a finding it introduces).
 #   (s) model pins vs the ladder — a leaf-worker pin that disagrees with its ladder cell, or, where
 #       that cell is unfilled, with what scripts/set-models.sh last wrote; and a line counting the
-#       role docs' hand-kept model-table rows still `<fill in>` (advisory).
+#       ladder rows still `<fill in>` (advisory).
 #   (t) answered, not reconciled — a question file in the project's question channel that carries an
 #       `**Answer` block below its own `**To answer:**` line and that no register line has named since
 #       the answer, with the card it parks; and one whose answer this checkout holds but the trunk does not (advisory).
@@ -1747,6 +1747,8 @@ if ! command -v kit_attrib_offender >/dev/null 2>&1; then
   h_src="THE KIT'S FALLBACK SET — scripts/lib/attrib-trailer.sh did not load, so this is not your project's declared wording family"
 elif [ -z "$(kit_attrib_trailer_words "$CB_TREE" 2>/dev/null)" ]; then
   h_src="THE KIT'S FALLBACK SET — commit-msg was not readable in this source, so this is not your project's declared wording family"
+elif ! command -v kit_tool_name_words >/dev/null 2>&1 || [ -z "$(kit_tool_name_words "$CB_TREE" 2>/dev/null)" ]; then
+  h_src="DEGRADED — commit-msg declares no TOOL_NAME_WORDS in this source (an older hook beside a newer reader), so a name holding a marker word counts as a tool's"
 fi
 echo "[h] generated-trailer scan (commits of $CB_RULE_REV since the rule began, commit MESSAGES only) — wordings $h_src:"
 h_hits=0
@@ -2387,7 +2389,8 @@ else
     if [ -n "${v_pkd:-}" ] && [ -n "${v_pke:-}" ]; then
       while IFS= read -r v_pk; do
         [ -n "$v_pk" ] && [ -f "$CB_TREE/$v_pk" ] || continue
-        if v_mem="$(sh "$CB_TREE/scripts/lib/kitpack.sh" ls "$CB_TREE/$v_pk" 2>&1 </dev/null)"; then
+        v_pn="${v_pk##*/}"; v_pn="${v_pn%."$v_pke"}"   # a pack is read under its own file's name, as pack.sh reads it
+        if v_mem="$(KITPACK_EXPECT_NAME="$v_pn" sh "$CB_TREE/scripts/lib/kitpack.sh" ls "$CB_TREE/$v_pk" 2>&1 </dev/null)"; then
           v_packed="$v_packed$(printf '%s\n' "$v_mem" | sed -n 's|^[0-9]* \(scripts/.*\)$|\1|p')"$'\n'
         else
           cb_rd_note "could not read $v_pk ($(printf '%s' "$v_mem" | head -1 | cut -c1-120))"

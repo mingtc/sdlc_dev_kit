@@ -3070,7 +3070,7 @@ case_check_board_model_pins_arm() {
   _verdict() { printf '%s\n' "$1" | grep '^── board-drift'; }
 
   # 1. the seam, then the report.
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort e-one >/dev/null 2>&1 ) \
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort xhigh >/dev/null 2>&1 ) \
     || _fixture_die "set-models.sh --all refused in the sandbox"
   [ -f "$rec" ] || cf "set-models.sh --all wrote no .claude/model-pins.record"
   publish_sandbox
@@ -3088,7 +3088,7 @@ case_check_board_model_pins_arm() {
   _set_pin_effort "$ad/dev-worker.md" high
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
-  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'high', the ladder's Dev row says 'e-one'" >/dev/null \
+  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'high', the ladder's Dev row says 'xhigh'" >/dev/null \
     || cf "route 1: a hand-edited effort pin against a filled ladder was NOT reported: $sec"
   [ "$(printf '%s\n' "$sec" | grep -c '^      ⚠ .* pin says')" -eq 1 ] \
     || cf "route 1: expected exactly one finding: $sec"
@@ -3096,11 +3096,46 @@ case_check_board_model_pins_arm() {
     || cf "[s]'s header does not carry the 'reports only' token"
   [ "$(_verdict "$out")" = "$v_clean" ] \
     || cf "[s] moved the verdict: '$v_clean' before, '$(_verdict "$out")' with a finding"
-  _set_pin_effort "$ad/dev-worker.md" e-one
+  _set_pin_effort "$ad/dev-worker.md" xhigh
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   printf '%s\n' "$sec" | grep -E '^      ⚠ .* pin says' >/dev/null \
     && cf "(control) undoing the hand edit left a finding: $sec"
+
+  # 2b. THE EFFORT THE LADDER FORBIDS, ALREADY ON DISK — in a pin and in a ladder cell: reported, the verdict untouched.
+  _set_pin_effort "$ad/dev-worker.md" max
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'max', which the ladder's rider forbids" >/dev/null \
+    || cf "route 2b: a pin at the forbidden effort was NOT reported: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] \
+    || cf "route 2b: [s] moved the verdict: '$v_clean' before, '$(_verdict "$out")' with a forbidden effort"
+  _set_pin_effort "$ad/dev-worker.md" xhigh
+  _blank_ladder_row "$orch" "QA"; _fill_ladder_row "$orch" "QA" "m-one" "max"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F "the ladder's QA row says effort 'max', which the ladder's rider forbids" >/dev/null \
+    || cf "route 2b: a ladder cell at the forbidden effort was NOT reported: $sec"
+  _blank_ladder_row "$orch" "QA"; _fill_ladder_row "$orch" "QA" "m-one" "xhigh"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F 'rider forbids' >/dev/null \
+    && cf "(control) restoring the efforts left a forbidden-effort finding: $sec"
+
+  # 2c. NO EFFORT RIDER — the arm says the effort is not checked, and the verdict does not move.
+  sed -i.bak 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch"; rm -f "$orch.bak"
+  /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "route 2c: the fixture could not reword the rider line"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F 'no effort rider in .claude/roles/orchestrator.md; effort not checked' >/dev/null \
+    || cf "route 2c: a ladder with no effort rider did not say its effort is not checked: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] \
+    || cf "route 2c: [s] moved the verdict: '$v_clean' before, '$(_verdict "$out")' with no rider"
+  sed -i.bak 's/^- Max effort is never used\./- Never `max` effort, anywhere./' "$orch"; rm -f "$orch.bak"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep -F 'no effort rider' >/dev/null \
+    && cf "(control) restoring the rider left the not-checked note: $sec"
 
   # 3. ROUTE 2 — the ladder is unfilled (its rows blanked), then a hand edit.
   for label in "Orchestrator" "Refactorer" "PM-hat mint" "Spike / probe" "Dev" "QA" "XS / mechanical" "Cleanup / classifier"; do
@@ -3115,7 +3150,7 @@ case_check_board_model_pins_arm() {
   _set_pin_effort "$ad/dev-worker.md" high
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
-  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'high', set-models.sh last wrote 'e-one' and the ladder's Dev row is unfilled" >/dev/null \
+  printf '%s\n' "$sec" | grep -F "dev-worker.md effort: the pin says 'high', set-models.sh last wrote 'xhigh' and the ladder's Dev row is unfilled" >/dev/null \
     || cf "route 2: a hand-edited effort pin against an unfilled ladder was NOT reported: $sec"
 
   # 4. ABLATION — without the record the same edit is silent, and the report says it cannot check.
@@ -3132,7 +3167,7 @@ case_check_board_model_pins_arm() {
     || cf "with nothing compared the arm did not say so: $sec"
 
   # 5. ABLATION — strip the arm itself.
-  _set_pin_effort "$ad/dev-worker.md" e-one
+  _set_pin_effort "$ad/dev-worker.md" xhigh
   local s="$SB_WORK/scripts/check-board.sh"
   grep -q '# (s) MODEL PINS VS THE LADDER' "$s" || cf "(control) no '(s) MODEL PINS VS THE LADDER' seam in check-board.sh — cannot ablate"
   sed -i.bak '/# (s) MODEL PINS VS THE LADDER/,/# END model-pins arm/d' "$s"; rm -f "$s.bak"
@@ -3140,29 +3175,27 @@ case_check_board_model_pins_arm() {
   out="$(cb_run)"
   printf '%s\n' "$out" | grep '^\[s\]' >/dev/null && cf "(control) the ablation left [s] printing"
 
-  finish "arm (s): a hand-edited pin is reported against a filled ladder, and against set-models.sh's record where the ladder is unfilled; an untouched or restored tree reads clean, the record is what route 2 rests on, and the arm only reports"
+  finish "arm (s): a hand-edited pin is reported against a filled ladder, and against set-models.sh's record where the ladder is unfilled; the effort the rider forbids is reported where a pin or a ladder cell holds it; an untouched or restored tree reads clean, the record is what route 2 rests on, and the arm only reports"
   teardown
 }
 
 # =============================================================================
-# CASE — ARM (s) NAMES THE ROLE DOCS' MODEL TABLES THAT STILL HOLD `<fill in>`.
+# CASE — ARM (s) NAMES THE ORCHESTRATOR'S LADDER ROWS THAT STILL HOLD `<fill in>`.
 #
-# set-models.sh writes the ladder row and the pin; the per-role tables are kept by hand, so a tree
-# whose seam ran can still carry blank tables. The role docs are copied from the real tree and their
-# table rows then set to a known state by this case's own writers (the real docs may be filled,
-# on a lived tree). Order as in use: blank tables, the seam, the report; then the hand fill, the report.
-# Controls: the seam fills orchestrator.md's table and so removes only that file from the line;
-# a hand-filled tree prints no line; the line carries 'reports only' and never moves the verdict;
-# and without the arm's call the line is gone.
+# The ladder in orchestrator.md § Model & effort contract is the one table that holds a project's
+# (model, effort) rows, and set-models.sh fills it. The report counts the rows still `<fill in>` and
+# says which command fills them; a row answered `DECLARED NONE`, or the optional class whose pin file the
+# project removed, is not a blank left. A role doc's own table is not read. Order as in use: the blank
+# ladder, the report; the seam, the report; the ladder blanked again, the report.
+# Controls: a role doc holding a blank table of its own is not counted; the line carries 'reports only'
+# and never moves the verdict; without the arm's call the line is gone.
 # =============================================================================
 case_check_board_model_pins_arm_names_blank_role_doc_tables() {
   cf_reset
   make_sandbox
-  local ad orch out sec src d f line n want total=0 s v_blank
+  local ad orch out sec line n want s v_blank
   read -r ad orch <<<"$(_seed_provisioning_sandbox)"
-  if [ -z "$ad" ]; then skp "arm (s): blank role-doc model tables" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
-  src=""
-  for d in "$REAL_REPO_ROOT/_claude" "$REAL_REPO_ROOT/.claude"; do [ -d "$d/roles" ] && src="$d"; done
+  if [ -z "$ad" ]; then skp "arm (s): blank ladder rows" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   _rows_in_table() {  # the table data rows (a backticked cell) of the doc's Model & effort section
     awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) } s && /^\|/ && /`/ { c++ } END { print c + 0 }' "$1"
   }
@@ -3176,69 +3209,48 @@ case_check_board_model_pins_arm_names_blank_role_doc_tables() {
         print o; next }
       { print }' "$1" > "$1.new" && mv "$1.new" "$1"
   }
-  for f in dev qa pm refactorer; do
-    [ -f "$src/roles/$f.md" ] && cp "$src/roles/$f.md" "$SB_WORK/.claude/roles/$f.md"
-  done
-  for f in "$SB_WORK"/.claude/roles/*.md; do
-    _set_table_cells "$f" "<fill in>"
-    n="$(_rows_in_table "$f")"
-    [ "$n" -gt 0 ] || _fixture_die "$f has no model-table rows to blank"
-    total=$((total + n))
-  done
-  local sm="$SB_WORK/scripts/set-models.sh"
-  [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "arm (s): blank role-doc model tables"; teardown; return; }
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort e-one >/dev/null 2>&1 ) \
-    || _fixture_die "set-models.sh --all refused in the sandbox"
-  # The seam filled the ladder rows, so those rows no longer count; derive that population from the doc.
-  want="$(awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) } s && /^\|/ && /<fill in/ { c++ } END { print c + 0 }' "$orch")"
+  _set_table_cells "$orch" "<fill in>"
+  want="$(_rows_in_table "$orch")"
+  [ "$want" -gt 0 ] || _fixture_die "$orch has no ladder rows to blank"
   # A project that removed the Refactorer leaves its optional ladder row blank (the seam skips a class
-  # whose leaf worker is gone) and arm (s) never counts ladder rows, so that row is not a blank left.
-  if _member_removed .claude/agents/refactorer-worker.md && [ "$want" -gt 0 ]; then want=$((want - 1)); fi
+  # whose leaf worker is gone), and that row is not a blank left.
+  if _member_removed .claude/agents/refactorer-worker.md; then want=$((want - 1)); fi
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   v_blank="$(printf '%s\n' "$out" | grep '^── board-drift')"
-  line="$(printf '%s\n' "$sec" | grep 'role-doc model row')"
-  [ -n "$line" ] || cf "blank per-role tables after set-models.sh --all: no role-doc line in [s]: $sec"
-  for f in dev qa pm; do
-    [ -f "$SB_WORK/.claude/roles/$f.md" ] && { printf '%s\n' "$line" | grep -F "$f.md (" >/dev/null || cf "the line does not name $f.md: $line"; }
-  done
-  printf '%s\n' "$line" | grep -F "orchestrator.md" >/dev/null && [ "$want" -eq 0 ] \
-    && cf "the line names orchestrator.md though the seam filled its table: $line"
-  n="$(printf '%s\n' "$line" | sed -n 's/^ *⚠ \([0-9]*\) role-doc.*/\1/p')"
-  [ "$n" = "$((total - $(_rows_in_table "$orch") + want))" ] \
-    || cf "the count is '$n', not the blank rows left ($((total - $(_rows_in_table "$orch") + want))): $line"
+  line="$(printf '%s\n' "$sec" | grep 'ladder row')"
+  [ -n "$line" ] || cf "a blank ladder: no ladder-row line in [s]: $sec"
+  n="$(printf '%s\n' "$line" | sed -n 's/^ *⚠ \([0-9]*\) ladder.*/\1/p')"
+  [ "$n" = "$want" ] || cf "the count is '$n', not the blank ladder rows ($want): $line"
+  printf '%s\n' "$line" | grep -F 'set-models.sh' >/dev/null || cf "the line does not name the command that fills the rows: $line"
   printf '%s\n' "$line" | grep -i 'reports only' >/dev/null || cf "the line does not say it only reports: $line"
 
-  # The ladder rows set-models.sh writes are not counted even while blank: orchestrator.md blanked
-  # again, the line still names none of them and the count does not move.
-  _set_table_cells "$orch" "<fill in>"
+  # The seam fills the ladder: no line, and the verdict is the same as with the blanks.
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-one --effort xhigh >/dev/null 2>&1 ) \
+    || _fixture_die "set-models.sh --all refused in the sandbox"
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
-  line="$(printf '%s\n' "$sec" | grep 'role-doc model row')"
-  printf '%s\n' "$line" | grep -F "orchestrator.md" >/dev/null \
-    && cf "the line counts orchestrator.md's ladder rows, which set-models.sh writes: $line"
-  [ "$(printf '%s\n' "$line" | sed -n 's/^ *⚠ \([0-9]*\) role-doc.*/\1/p')" = "$n" ] \
-    || cf "blanking the ladder rows moved the count from $n: $line"
-
-  # Hand-filled: no line, and the verdict is the same as with the blanks.
-  for f in "$SB_WORK"/.claude/roles/*.md; do _set_table_cells "$f" "m-two"; done
-  publish_sandbox
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
-  printf '%s\n' "$sec" | grep 'role-doc model row' >/dev/null && cf "(control) filled tables still print the line: $sec"
+  printf '%s\n' "$sec" | grep 'ladder row' >/dev/null && cf "(control) a filled ladder still prints the line: $sec"
   [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$v_blank" ] \
     || cf "the line moved the verdict: '$v_blank' with blanks, '$(printf '%s\n' "$out" | grep '^── board-drift')' filled"
 
-  # Ablation: blank again, strip the arm's call, the line is gone.
-  _set_table_cells "$SB_WORK/.claude/roles/dev.md" "<fill in>"
+  # A role doc's own table is no longer read: a blank one in dev.md leaves the filled ladder's report as it was.
+  printf '\n## Model & effort contract\n\n| Work class | Model | Effort |\n| --- | --- | --- |\n| **Dev (default)** | `<fill in>` | `<fill in>` |\n' >> "$SB_WORK/.claude/roles/dev.md"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
+  printf '%s\n' "$sec" | grep 'ladder row\|role-doc' >/dev/null && cf "(control) a blank table in a role doc is counted: $sec"
+
+  # Ablation: the ladder blanked again, strip the arm's call, the line is gone.
+  _set_table_cells "$orch" "<fill in>"
   s="$SB_WORK/scripts/check-board.sh"
   grep -q 'kit_model_blank_rows' "$s" || cf "(control) check-board.sh never calls kit_model_blank_rows — cannot ablate"
   sed -i.bak 's/^  kit_model_blank_rows "\$CB_TREE"$/  :/' "$s"; rm -f "$s.bak"
   bash -n "$s" || cf "(control) the ablated check-board.sh no longer parses"
   publish_sandbox
   out="$(cb_run)"
-  printf '%s\n' "$out" | grep 'role-doc model row' >/dev/null && cf "(control) the ablation left the line printing"
+  printf '%s\n' "$out" | grep 'ladder row' >/dev/null && cf "(control) the ablation left the line printing"
 
-  finish "arm (s) names the role docs whose own model table still holds <fill in> (count and files), skips the one the seam filled, prints nothing once they are filled, never moves the verdict, and goes silent without its call"
+  finish "arm (s) names the ladder rows of orchestrator.md still holding <fill in> (count and the command that fills them), prints nothing once the seam filled them, reads no role doc's own table, never moves the verdict, and goes silent without its call"
   teardown
 }
 
@@ -3668,29 +3680,29 @@ case_set_models_second_call_moves_the_ladder_row() {
   local rec="$SB_WORK/.claude/model-pins.record"
   [ -x "$SB_WORK/scripts/set-models.sh" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "a second set-models.sh --class moves the ladder row"; teardown; return; }
   for cls in dev spike; do
-    ( cd "$SB_WORK" && ./scripts/set-models.sh --class "$cls" --model m-one --effort e-one >/dev/null 2>&1 ) \
+    ( cd "$SB_WORK" && ./scripts/set-models.sh --class "$cls" --model m-one --effort xhigh >/dev/null 2>&1 ) \
       || _fixture_die "first set-models.sh --class $cls refused in the sandbox"
   done
   publish_sandbox
   for cls in dev spike; do
-    ( cd "$SB_WORK" && ./scripts/set-models.sh --class "$cls" --model m-two --effort e-two >/dev/null 2>&1 ) \
+    ( cd "$SB_WORK" && ./scripts/set-models.sh --class "$cls" --model m-two --effort medium >/dev/null 2>&1 ) \
       || cf "the second set-models.sh --class $cls refused"
   done
   publish_sandbox
-  grep -qx 'model: m-two' "$ad/dev-worker.md" && grep -qx 'effort: e-two' "$ad/dev-worker.md" \
-    || cf "dev-worker.md is not at m-two/e-two after the second call: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" | tr '\n' ' ')"
+  grep -qx 'model: m-two' "$ad/dev-worker.md" && grep -qx 'effort: medium' "$ad/dev-worker.md" \
+    || cf "dev-worker.md is not at m-two/medium after the second call: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" | tr '\n' ' ')"
   row="$(grep -F '| **Dev** |' "$orch")"
   case "$row" in
-    '| **Dev** | `m-two` | `e-two` default; higher for'*) : ;;
-    *) cf "the Dev ladder row is not at m-two/e-two with its prose kept after the second call: $row" ;;
+    '| **Dev** | `m-two` | `medium` default; higher for'*) : ;;
+    *) cf "the Dev ladder row is not at m-two/medium with its prose kept after the second call: $row" ;;
   esac
   row="$(grep -F '| **Spike / probe**' "$orch")"
   case "$row" in
-    '| **Spike / probe** (`spike-worker`) | `m-two` | `e-two` |'*) : ;;
-    *) cf "the Spike / probe ladder row is not at m-two/e-two (its label carries backticks) after the second call: $row" ;;
+    '| **Spike / probe** (`spike-worker`) | `m-two` | `medium` |'*) : ;;
+    *) cf "the Spike / probe ladder row is not at m-two/medium (its label carries backticks) after the second call: $row" ;;
   esac
-  grep -v '^#' "$rec" | grep -F "dev-worker.md$(printf '\t')m-two$(printf '\t')e-two" >/dev/null \
-    || cf "model-pins.record does not name dev-worker.md at m-two/e-two: $(grep -v '^#' "$rec" | tr '\n' '|')"
+  grep -v '^#' "$rec" | grep -F "dev-worker.md$(printf '\t')m-two$(printf '\t')medium" >/dev/null \
+    || cf "model-pins.record does not name dev-worker.md at m-two/medium: $(grep -v '^#' "$rec" | tr '\n' '|')"
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   [ -n "$sec" ] || cf "no [s] section in the report: $out"
   printf '%s\n' "$sec" | grep -E '^      ⚠ .* pin says' >/dev/null \
@@ -3698,7 +3710,7 @@ case_set_models_second_call_moves_the_ladder_row() {
   # Control: the same pair again is a no-op.
   local before after
   before="$(cat "$orch" "$ad/dev-worker.md" "$rec")"
-  ( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model m-two --effort e-two >/dev/null 2>&1 ) || cf "the repeated set-models.sh --class dev refused"
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model m-two --effort medium >/dev/null 2>&1 ) || cf "the repeated set-models.sh --class dev refused"
   after="$(cat "$orch" "$ad/dev-worker.md" "$rec")"
   [ "$before" = "$after" ] || cf "(control) repeating the same pair changed the ladder, the pin or the record"
 
@@ -4404,7 +4416,8 @@ case_frontmatter_scan_cap_is_enforced() {
 # (the cut point is the harness's, not the kit's), so a
 # long drift report would reach the session as a preview and a file pointer.
 # =============================================================================
-HOOK_OUTPUT_BUDGET=9000   # bytes; a margin under the ~10,000-byte cut, never the cut point itself
+HOOK_OUTPUT_BUDGET=2000   # bytes; the hook's own OUT_BUDGET. It bounds the FINDING lines only: a heading of an arm with a finding, the clean line, the verdict and the not-shown line are never cut.
+HOOK_DELIVERY_BOUND=8000  # bytes; what a whole hook output may reach on the real sandbox board, under the harness's ~10,000-byte cut
 case_session_start_hook_output_stays_within_the_delivery_budget() {
   cf_reset
   make_sandbox
@@ -4412,33 +4425,115 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   local hook="$SB_WORK/scripts/hooks/session-start.sh"
   [ -f "$hook" ] || _fixture_die "case_session_start_hook_output_stays_within_the_delivery_budget: no scripts/hooks/session-start.sh in the sandbox"
 
-  # (a) the real report on a sandbox board is within budget.
+  # (a) the real report on a sandbox board reaches the session whole or cut, and under the harness's cut.
   local out n
   out="$(CLAUDE_PROJECT_DIR="$SB_WORK" bash "$hook" 2>&1)" || true
   n="$(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')"
   [ "$n" -gt 0 ] || cf "(a) the hook printed nothing — the board report did not reach its output"
-  [ "$n" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(a) the hook printed $n bytes on a sandbox board, over the $HOOK_OUTPUT_BUDGET budget"
+  [ "$n" -le "$HOOK_DELIVERY_BOUND" ] || cf "(a) the hook printed $n bytes on a sandbox board, over the $HOOK_DELIVERY_BOUND delivery bound"
 
-  # (b) an oversized report (far past the cut) is bounded, and keeps its finding and its verdict.
-  local stub_root="$SB_TMP/stubroot" i=0
+  # The stub board: the hook runs a check-board.sh of the case's own, whose report is the heredoc each row writes.
+  local stub_root="$SB_TMP/stubroot" i VERDICT_LINE CLEAN_VERDICT
+  VERDICT_LINE="── board-drift: findings above ⚠ (informational; exit 0 by convention)"
+  CLEAN_VERDICT="── board-drift: clean (no ⚠ above)"   # a verdict that is not clean with no finding anywhere means an arm set it without saying so: nothing is called clean then
   mkdir -p "$stub_root/scripts"
-  {
-    printf '#!/bin/sh\n'
-    printf 'echo "[a] first arm — read from: origin/main:"\n'
-    while [ "$i" -lt 400 ]; do printf 'echo "      filler line %s that a clean arm prints to explain itself at some length"\n' "$i"; i=$((i + 1)); done
-    printf 'echo "    ⚠ FINDING-SENTINEL card X: in todo/ but last Activity declares in_progress"\n'
-    printf 'echo "[b] second arm — read from: origin/main:"\n'
-    printf 'echo "── board-drift: findings above ⚠ (informational; exit 0 by convention)"\n'
-  } > "$stub_root/scripts/check-board.sh"
-  chmod +x "$stub_root/scripts/check-board.sh"
-  out="$(CLAUDE_PROJECT_DIR="$stub_root" bash "$hook" 2>&1)" || true
-  n="$(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')"
-  [ "$n" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(b) the hook printed $n bytes for an oversized report, over the $HOOK_OUTPUT_BUDGET budget"
-  case "$out" in *FINDING-SENTINEL*) : ;; *) cf "(b) the bounded output dropped the report's finding line" ;; esac
-  case "$out" in *"[b] second arm"*) : ;; *) cf "(b) the bounded output dropped a later arm's heading" ;; esac
-  case "${out##*$'\n'}" in "── board-drift:"*) : ;; *) cf "(b) the bounded output does not end on the verdict line: ${out##*$'\n'}" ;; esac
+  _ssb_run() {  # the report on stdin; the hook's output on stdout
+    { printf '#!/bin/sh\ncat <<'"'"'HK_EOF'"'"'\n'; cat; printf 'HK_EOF\n'; } > "$stub_root/scripts/check-board.sh"
+    chmod +x "$stub_root/scripts/check-board.sh"
+    CLAUDE_PROJECT_DIR="$stub_root" bash "$hook" 2>&1 || true
+  }
+  _ssb_findings() { printf '%s\n' "$1" | grep -E '⚠|^ *(hooks:|→ graduation|↳ )' | grep -v '^── board-drift:' || true; }   # the verdict line holds a ⚠ too
+  _ssb_findingbytes() { _ssb_findings "$1" | LC_ALL=C wc -c | tr -d ' '; }
+  _ssb_notshown() { printf '%s\n' "$1" | sed -n 's/^\([0-9][0-9]*\) finding(s) not shown — \.\/scripts\/check-board\.sh --full prints all of them$/\1/p' | head -1; }
+  _ssb_ends_verdict_then_notshown() {  # <label> <out> <want: yes|no>
+    local last pen; last="$(printf '%s\n' "$2" | tail -1)"; pen="$(printf '%s\n' "$2" | tail -2 | head -1)"
+    if [ "$3" = yes ]; then
+      case "$pen" in "── board-drift:"*) : ;; *) cf "($1) the line before the last is not the verdict: ${pen:0:80}" ;; esac
+      case "$last" in *"finding(s) not shown"*) : ;; *) cf "($1) the last line is not the not-shown line: ${last:0:80}" ;; esac
+    else
+      case "$last" in "── board-drift:"*) : ;; *) cf "($1) a report with no cut finding does not end on the verdict: ${last:0:80}" ;; esac
+    fi
+  }
 
-  finish "the SessionStart hook's output stays within $HOOK_OUTPUT_BUDGET bytes (the harness delivers about 10,000 intact): the real report on a sandbox board, and an oversized one cut to its arm headings and finding lines with the verdict last"
+  # (b) CLEAN BOARD: thirty arms and no finding, over the budget. Every arm folds into ONE line, no heading is printed, no finding is claimed hidden.
+  local rep="" t="thirty arms and no finding, each long enough to be a heading"
+  for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
+  out="$(printf '%s\n%s\n' "$rep" "$CLEAN_VERDICT" | _ssb_run)"
+  [ "$(printf '%s\n' "$out" | grep -c '^✓ clean:')" -eq 1 ] || cf "(b) a board with no finding did not print exactly one '✓ clean:' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep '^\[x' >/dev/null && cf "(b) a clean arm kept its heading"
+  for i in 1 15 30; do case "$out" in *"[x$i]"*) : ;; *) cf "(b) the clean line does not name [x$i]" ;; esac; done
+  [ -z "$(_ssb_notshown "$out")" ] || cf "(b) a clean board claims findings were not shown"
+  [ "$(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(b) a clean board printed more than the $HOOK_OUTPUT_BUDGET budget: $(printf '%s\n' "$out" | LC_ALL=C wc -c | tr -d ' ')"
+  _ssb_ends_verdict_then_notshown b "$out" no
+
+  # (c) THE DAY-ONE BOARD: 36 findings in three arms, clean arms around them. Each arm with a finding is named by its heading, the findings
+  #     stop at the budget, the count of those not shown is exact, and it comes after the verdict.
+  local total=0 shown notshown
+  rep="[a] first arm — read from: origin/main: clean"$'\n'"    ✓ none"$'\n'"[e] prefix scan — read from: origin/main:"
+  for i in $(seq 1 30); do total=$((total + 1)); rep="$rep"$'\n'"    ⚠ FINDING-$i subject lacks a [Role] prefix: and this line is long enough to use the budget up"; done
+  rep="$rep"$'\n'"[g] graduation — read from: origin/main:"
+  for i in 31 32 33 34 35; do total=$((total + 1)); rep="$rep"$'\n'"    ⚠ FINDING-$i a day-one gate row is still a blank, and this line is long too"; done
+  rep="$rep"$'\n'"[i] symmetry — read from: origin/main: clean"$'\n'"    ✓ none"$'\n'"[t] answered — read from: origin/main:"
+  total=$((total + 1)); rep="$rep"$'\n'"    ⚠ LATE-FINDING-SENTINEL a question is answered and not reconciled"
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _ssb_run)"
+  for _h in "[e] prefix scan" "[g] graduation" "[t] answered"; do
+    case "$out" in *"$_h"*) : ;; *) cf "(c) an arm with a finding lost its heading: '$_h'" ;; esac
+  done
+  printf '%s\n' "$out" | grep -E '^\[(a|i)\]' >/dev/null && cf "(c) a clean arm kept its heading"
+  printf '%s\n' "$out" | grep '^✓ clean:.*\[a\].*\[i\]' >/dev/null || cf "(c) the clean line does not name [a] and [i]: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  case "$out" in *"FINDING-1 "*) : ;; *) cf "(c) the first finding was dropped" ;; esac
+  shown="$(_ssb_findings "$out" | grep -c '⚠' || true)"
+  [ "$(_ssb_findingbytes "$out")" -le "$HOOK_OUTPUT_BUDGET" ] || cf "(c) the finding lines are $(_ssb_findingbytes "$out") bytes, over the $HOOK_OUTPUT_BUDGET budget"
+  notshown="$(_ssb_notshown "$out")"
+  if [ -z "$notshown" ]; then cf "(c) findings were cut and the output does not say how many"
+  else [ "$notshown" -eq $((total - shown)) ] || cf "(c) the not-shown line says $notshown, but $total findings were planted and $shown are shown ($((total - shown)) hidden)"; fi
+  _ssb_ends_verdict_then_notshown c "$out" yes
+
+  # (d) EVERY ARM HAS A FINDING: twenty-six arms. No heading is cut whatever the size, the verdict and the not-shown line are both there, in that order.
+  rep=""; total=0
+  for i in $(seq 1 26); do total=$((total + 1)); rep="$rep"$'\n'"[w$i] an arm with a finding — read from: origin/main:"$'\n'"    ⚠ FINDING-W$i this finding is long enough that the budget runs out long before the last arm"; done
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _ssb_run)"
+  for i in 1 13 26; do case "$out" in *"[w$i] an arm"*) : ;; *) cf "(d) the heading of [w$i] was cut" ;; esac; done
+  [ "$(printf '%s\n' "$out" | grep -c '^\[w')" -eq 26 ] || cf "(d) not all 26 headings were printed: $(printf '%s\n' "$out" | grep -c '^\[w')"
+  shown="$(_ssb_findings "$out" | grep -c '⚠' || true)"
+  notshown="$(_ssb_notshown "$out")"
+  if [ -z "$notshown" ]; then cf "(d) findings were cut and the output does not say how many"
+  else [ "$notshown" -eq $((total - shown)) ] || cf "(d) the not-shown line says $notshown, but $total findings were planted and $shown are shown"; fi
+  _ssb_ends_verdict_then_notshown d "$out" yes
+
+  # (e) AN ARM THAT DID NOT RUN IS NOT CLEAN: [c] and [t] say so (check-board leaves both out of its folded line), so the hook names them on a
+  #     `not run:` line of their own, after the clean line and before the verdict, and keeps them off the clean line. A finding repeated three
+  #     times is shown once and the two it dropped are counted in N; an id the report repeats is named once; the note says the findings were cut
+  #     only when the not-shown line prints.
+  rep="[a] first arm — read from: origin/main: clean"$'\n'"    ✓ none"
+  rep="$rep"$'\n'"[c] progress.md — THIS CHECK DID NOT RUN: no CODE_GLOBS declared  (skipped)"
+  rep="$rep"$'\n'"[t] answered — read from: origin/main:  (skipped)"
+  for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
+  rep="$rep"$'\n'"[x1] a second section of the same arm — read from: origin/main: quiet"$'\n'"    ✓ none"
+  rep="$rep"$'\n'"[e] prefix scan — read from: origin/main:"
+  for i in 1 2 3; do rep="$rep"$'\n'"    ⚠ REPEATED-FINDING subject lacks a [Role] prefix"; done
+  out="$(printf '%s\n%s\n' "$rep" "$VERDICT_LINE" | _ssb_run)"
+  printf '%s\n' "$out" | grep '^not run:.*\[c\].*\[t\]' >/dev/null || cf "(e) the arms that did not run are not named on a 'not run:' line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep '^✓ clean:' | grep -E '\[c\]|\[t\]' >/dev/null && cf "(e) an arm that did not run is on the clean line"
+  printf '%s\n' "$out" | grep '^✓ clean:' | grep '\[a\]' >/dev/null || cf "(e) the clean line lost a clean arm, [a]"
+  [ "$(printf '%s\n' "$out" | grep '^✓ clean:' | grep -o '\[x1\]' | wc -l | tr -d ' ')" -eq 1 ] || cf "(e) the clean line names [x1] more than once"
+  local nr clv; nr="$(printf '%s\n' "$out" | grep -n '^not run:' | head -1 | cut -d: -f1)"; clv="$(printf '%s\n' "$out" | grep -n '^── board-drift:' | head -1 | cut -d: -f1)"
+  [ -n "$nr" ] && [ -n "$clv" ] && [ "$nr" -lt "$clv" ] || cf "(e) the not-run line is not before the verdict"
+  [ "$(printf '%s\n' "$out" | grep -c 'REPEATED-FINDING')" -eq 1 ] || cf "(e) a finding repeated three times is not shown exactly once"
+  [ "$(_ssb_notshown "$out")" = 2 ] || cf "(e) the two dropped repeats are not counted in N: '$(_ssb_notshown "$out")'"
+  _ssb_ends_verdict_then_notshown e "$out" yes
+  # a board over the budget with nothing cut and nothing dropped must not say its findings were cut
+  rep=""; for i in $(seq 1 30); do rep="$rep"$'\n'"[x$i] a quiet arm — read from: origin/main: $t, nothing to report"$'\n'"    ✓ none"; done
+  out="$(printf '%s\n%s\n' "$rep" "$CLEAN_VERDICT" | _ssb_run)"
+  printf '%s\n' "$out" | grep -i 'cut to fit' >/dev/null && cf "(e) the note says findings were cut on a board where none were"
+  # the hook's skip wording is check-board's own: the one regex the fold uses to keep an arm out of its folded line
+  local hk_re cb_re
+  hk_re="$(sed -n "s/^SKIP_RE='\(.*\)'\$/\1/p" "$hook" | head -1)"
+  cb_re="$(sed -n 's#^.*if (\$0 ~ /\(DID NOT RUN[^/]*\)/) skip\[n\] = 1$#\1#p' "$SB_WORK/scripts/check-board.sh" | head -1)"
+  [ -n "$cb_re" ] || cf "(instrument) check-board.sh's skip wording was not found, so the hook's cannot be held to it"
+  [ "$hk_re" = "$cb_re" ] || cf "(e) the hook's SKIP_RE ('$hk_re') is not check-board.sh's fold wording ('$cb_re')"
+
+  finish "the SessionStart hook's output holds its finding lines to $HOOK_OUTPUT_BUDGET bytes and keeps, uncut, each arm's heading that has a finding, one clean line for the arms that ran and found nothing, one not-run line for those that did not run, the verdict and a last line counting the findings not shown (dropped repeats too): a clean board, a 36-finding board, a board where every arm has one and a board with arms that did not run"
   teardown
 }
 
@@ -5566,17 +5661,12 @@ case_check_board_declared_none_answers_one_member_one_glob_one_row() {
   printf '%s\n' "$out" | _cb_g_section | grep 'scripts/config.sh TEST_GLOBS' | grep -F 'matching a file' | grep -F '⚠' >/dev/null \
     || cf "(live) the finding is gone once every entry is marked"
 
-  # ── Model-table rows: the marker anywhere in the row answers it; an unanswered row warns. ───
-  local ad orch src d rd role n_all n_marked
+  # ── Ladder rows: the marker anywhere in the row answers it; an unanswered row warns. ───
+  local ad orch n_all n_marked
   read -r ad orch <<<"$(_seed_provisioning_sandbox)"
-  src=""
-  for d in "$REAL_REPO_ROOT/_claude" "$REAL_REPO_ROOT/.claude"; do [ -d "$d/roles" ] && src="$d"; done
-  if [ -z "$ad" ] || [ -z "$src" ]; then
+  if [ -z "$ad" ]; then
     skp "check-board declared-none (model rows)" "no .claude/agents + roles in the real tree"
   else
-    for role in dev qa pm refactorer; do
-      [ -f "$src/roles/$role.md" ] && cp "$src/roles/$role.md" "$SB_WORK/.claude/roles/$role.md"
-    done
     _blank_rows() {  # <doc> — every row of the Model & effort section is left <fill in> in both cells
       awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) }
         s && /^\|/ && /`/ { n = split($0, p, "|"); o = p[1]
@@ -5596,31 +5686,28 @@ case_check_board_declared_none_answers_one_member_one_glob_one_row() {
     _unanswered() {  # <doc> — rows of the section still <fill in> and not marked
       awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) } s && /^\|/ && /<fill in/ && !/DECLARED NONE/ { c++ } END { print c + 0 }' "$1"
     }
-    _count() { printf '%s\n' "$1" | grep 'role-doc model row' | sed -n 's/^ *⚠ \([0-9]*\) role-doc.*/\1/p'; }
-    for rd in "$SB_WORK"/.claude/roles/*.md; do [ "${rd##*/}" = orchestrator.md ] || _blank_rows "$rd"; done
+    _count() { printf '%s\n' "$1" | grep 'ladder row' | sed -n 's/^ *⚠ \([0-9]*\) ladder.*/\1/p'; }
+    _blank_rows "$orch"
     publish_sandbox
     out="$(cb_run)"; n_all="$(_count "$out")"
-    [ -n "$n_all" ] && [ "$n_all" -gt 1 ] || _fixture_die "the blanked role docs print no usable role-doc count (got '${n_all:-none}')"
-    _mark_first_row "$SB_WORK/.claude/roles/dev.md"
-    grep -F 'DECLARED NONE' "$SB_WORK/.claude/roles/dev.md" >/dev/null || _fixture_die "the marker was not written to the sandbox's dev.md"
+    [ -n "$n_all" ] && [ "$n_all" -gt 1 ] || _fixture_die "the blanked ladder prints no usable ladder-row count (got '${n_all:-none}')"
+    _mark_first_row "$orch"
+    grep -F 'DECLARED NONE' "$orch" >/dev/null || _fixture_die "the marker was not written to the sandbox's orchestrator.md"
     publish_sandbox
     out="$(cb_run)"; n_marked="$(_count "$out")"
     [ "$n_marked" = "$((n_all - 1))" ] \
       || cf "(row) one row marked 'DECLARED NONE' in its model cell should leave $((n_all - 1)) blank row(s), the report counts '${n_marked:-none}'"
-    # Every row of every hand-kept table answered: the line is gone and the verdict has not moved.
-    for rd in "$SB_WORK"/.claude/roles/*.md; do
-      [ "${rd##*/}" = orchestrator.md ] && continue
-      while [ "$(_unanswered "$rd")" -gt 0 ]; do _mark_first_row "$rd"; done
-    done
+    # Every row answered: the line is gone and the verdict has not moved.
+    while [ "$(_unanswered "$orch")" -gt 0 ]; do _mark_first_row "$orch"; done
     publish_sandbox
     out="$(cb_run)"
-    printf '%s\n' "$out" | grep 'role-doc model row' >/dev/null \
-      && cf "(row) every hand-kept row answered with 'DECLARED NONE' and the report still counts blanks: $(printf '%s\n' "$out" | grep 'role-doc model row')"
+    printf '%s\n' "$out" | grep 'ladder row' >/dev/null \
+      && cf "(row) every ladder row answered with 'DECLARED NONE' and the report still counts blanks: $(printf '%s\n' "$out" | grep 'ladder row')"
     [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$v_plain" ] \
       || cf "(row) declared-none rows moved the verdict"
   fi
 
-  finish "check-board: 'DECLARED NONE' answers a TEST_GLOBS entry (trailing comment) and a model-table row (anywhere in it); an unanswered one at each place still warns; a glob marked DECLARED NONE that matches a file is a finding that holds graduation back; a DELETE-IF-UNUSED member marked DECLARED NONE is not decided and the finding says to delete it; the verdict is unmoved"
+  finish "check-board: 'DECLARED NONE' answers a TEST_GLOBS entry (trailing comment) and a ladder row (anywhere in it); an unanswered one at each place still warns; a glob marked DECLARED NONE that matches a file is a finding that holds graduation back; a DELETE-IF-UNUSED member marked DECLARED NONE is not decided and the finding says to delete it; the verdict is unmoved"
   teardown
 }
 
@@ -6136,6 +6223,13 @@ case_check_board_scripts_against_the_manifest_holds_for_a_packed_member() {
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
   printf '%s\n' "$sec" | grep -F '2 in packs (0 of them' >/dev/null || cf "(removed) the ✓ line does not say 2 members are in packs and none are on disk: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(removed) a ⚠ after the members were taken back out"
+
+  # (misnamed) a pack whose own ref names another pack is read as unreadable, as pack.sh reads it: the file is fx, the ref says other
+  rm -f "$SB_WORK/$dir/fx.$ext"
+  sh "$kp" build "$src" "$SB_WORK/$dir/fx.$ext" other 1700000000 >/dev/null 2>&1 || _fixture_die "case_check_board_scripts_against_the_manifest_holds_for_a_packed_member: the mis-named pack was not built"
+  _cb_republish
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
+  printf '%s\n' "$sec" | grep -F 'DID NOT RUN' | grep -F "$dir/fx.$ext" >/dev/null || cf "(misnamed) a pack whose ref names another pack was read as fx, not refused: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
 
   head -c 200 "$SB_WORK/$dir/fx.$ext" > "$SB_WORK/$dir/fx.part"; mv "$SB_WORK/$dir/fx.part" "$SB_WORK/$dir/fx.$ext"
   _cb_republish

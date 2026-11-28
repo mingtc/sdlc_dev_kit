@@ -7,6 +7,7 @@
 //   FIDELITY BY DEFAULT: the seed's hue and chroma are kept: `primary` is tone 40 of them (tone 80 in dark) and the seed hex is
 //   `primary-container`; `--pin-primary` makes the seed hex `primary` itself, and warns, since it can fail AA.
 //   Shape and elevation: vendor/m3-static.json; spacing is the 4dp grid, its steps listed below. Deterministic: the same seed gives the same bytes.
+//   A group word is not repeated in a token's name, because the converter names a token by its path: `spacing.16` is `--spacing-16`, `radius.medium` is `--radius-medium`.
 //   Every on-colour of a container is searched among the palette's tones until it reaches 4.5:1 on it; a seed where none does warns.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -82,8 +83,8 @@ const head = { $description: 'Material 3 from seed ' + seedHex + ' (TonalSpot, s
 const base = {
   ...head,
   color: colorGroup(light, 'Colour roles, light.'),
-  radius: dim('Shape corners (material-web v0_192).', Object.entries(S.shape).map(([k, v]) => ['corner-' + k.replace(/^corner-/, ''), v])),
-  spacing: dim('4dp grid steps (not an official M3 token set).', [0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 64].map(v => ['space-' + v, v])),
+  radius: dim('Shape corners (material-web v0_192).', Object.entries(S.shape).map(([k, v]) => [k.replace(/^corner-/, ''), v])),
+  spacing: dim('4dp grid steps (not an official M3 token set).', [0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 64].map(v => [String(v), v])),
   elevation: dim('Elevation levels in dp.', Object.entries(S.elev)),
 };
 fs.mkdirSync(out, { recursive: true });

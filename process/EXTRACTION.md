@@ -364,10 +364,10 @@ names the guard whose job is to keep it honest.
 | `process/ROLES` | The roles this project adds to its role set, one line each; ships with no role line. `MIXED`, `SEED`: the shape is the kit's, the lines are yours (§ 2.4). Adopt as shipped and add lines. |
 | `process/READING.tsv` | What each way of starting a session reads before its first edit, and the bar each is held to; `scripts/test/cases/reading.sh` derives the set from the text and fails above a bar. `KIT`. Adopt unedited; it describes the kit's own text, and the case is N/A once the project owns its adapter. |
 | `process/MODULES.md` | What an optional module is, how to enable and disable one, each extension point it can use, and how to write one. Adopt unedited; it names no project. |
-| `process/KIT-RELEASE-NOTES.md` | The adopter-facing notes: § How to upgrade, then the newest release's section and an unreleased section. Adopt unedited; `scripts/kit-upgrade.sh` reads it. |
+| `process/KIT-RELEASE-NOTES.md` | The adopter-facing notes: its own headings are its contents. Adopt unedited; `scripts/kit-upgrade.sh` reads it. |
 | `process/KIT-VERSION` | The one version literal of the kit you adopted, and nothing else. Adopt unedited; it is what an upgrade compares against. |
 | `process/KIT-MANIFEST` | Generated when the zip is built, never tracked in the kit's own source: one row per shipped file (hash, path, `KIT-CLASS`, `KIT-DISPOSITION` — `-` where a file declares none). Adopt unedited; the initializer, the upgrade script and the self-test read it. The disposition column is how the self-test knows a missing `DELETE-IF-UNUSED` member was removed on purpose: the declaration leaves with the file, the manifest keeps it. |
-| `process/KIT-RELEASE-HISTORY.md` | The release notes' sections older than the newest release, moved at each cut, unchanged but for added `Verify:` lines. `scripts/kit-upgrade.sh` reads it with `KIT-RELEASE-NOTES.md`. Adopt unedited. |
+| `process/KIT-RELEASE-HISTORY.md` | The release notes' sections older than the newest release, moved at each cut, unchanged but for added `Verify:` lines and the 0.3.0 and 0.4.0 obligations grouped under an Action required heading (its header says both). `scripts/kit-upgrade.sh` reads it with `KIT-RELEASE-NOTES.md`. Adopt unedited. |
 | `process/doctrine/` | Process doctrine. **Every sheet states its own pattern/instance split at the top; obey it** — § A (or the sections it names) travels, and the instance section is a **blank you fill**, not an example to keep. `find process/doctrine -type f` lists them; the doctrine table in `MANUAL.md` is the index, and a new sheet joins that table **in the same change** that creates it. |
 | `process/contracts/` | **The gate contracts — one sheet per gate plus an index.** Per gate: purpose, hard invariants, refusal conditions, what green means, minimal interface, and a pointer to *one* implementation. **This is the route for an adopter who takes NONE of the scripts:** you still owe every invariant in these sheets. Adopt unedited — **a sheet's § 6 is where its implementation pointer belongs, and a citation earlier is a defect to fix rather than a licence to add more.** **Two carve-outs, both deliberate and both outside § 6:** `issue-creation.md` § 3 fixes the meaning of `--dry-run` and `--apply` kit-wide, because that is a rule about the vocabulary every tool shares rather than a description of one implementation; and `config-seam.md` § 2 fixes the POSIX-shell declaration shapes (`NAME="${NAME:-value}"` / `NAME='value'`) — a seam anything must parse textually has to name the syntax it parses. Some sheets describe no script at all, and each says so in its own § 6. A sheet without a shipped implementation is not an omission: the rule still travels. |
 | `process/templates/` | Fill-in-the-blank shapes — including `KIT-FEEDBACK.skeleton.md`, the one document that flows OUTWARD, sent only when the project chooses (`doctrine/distribution.md` § A.8): copy it to `process/KIT-FEEDBACK.md` on day one, empty rather than fabricated, and write its About block by hand. **Hand-filled** — the initializer stamps `.claude/templates/`, not these, so they carry no prefix literal. Blanks are `<angle brackets>`. **A FILL file has no template here: it ships as its own blank instance and is filled in place.** *A template nothing stamps drifts from the instance it claims to be — every edit reaches the live sheet and none reaches the copy, and nothing in the tree compares them.* |
@@ -586,6 +586,9 @@ The behaviours worth knowing before you run it — the refusal conditions are in
 - **A shipped path on disk but not committed refuses** — per the shipped `process/KIT-MANIFEST`,
   naming the command that commits the kit. The initializer commits only the paths it writes, so the
   rest would never reach the trunk.
+- **A checkout that is not on the trunk, or holds uncommitted tracked changes, refuses; so does a
+  value of the wrong shape, an empty `--gate-command`, and your own untracked files under a path
+  the initializer commits** (it stages those paths whole, so they would be pushed with its commit).
 - **A second run refuses.** It names what is already stamped and writes nothing — a half-stamped
   repository is the worst outcome available, so there is no resume path. The same rule protects any
   repository that has already lived.
@@ -806,8 +809,7 @@ its fallback set in its output, and the `--role` arms do the same.
 **A human-partnered seat has no ladder row.** A role that is no dispatched worker (a person's own
 hat, worn in session) takes steps 1 to 4 and no more: no `.claude/agents/` file, no row in the
 orchestrator's ladder, no `set-models.sh` class. Arm `[s]` compares pins with ladder cells and counts
-model-table rows still `<fill in>` only in a role doc that has such a table, so a role doc without
-one is not reported.
+the ladder's rows still `<fill in>`, so a role with no row is not reported.
 
 **Derive the register of seams that carry the kit's role set rather than trusting this table to be current**
 — the table is the statement of intent, the recipe is the measurement, and a disagreement
@@ -903,7 +905,7 @@ They are graded by what a wrong tag costs, because the costs are not comparable:
 
 | Class | Members | Cost when the tag is not in the declared set |
 |---|---|---|
-| Carries one member as a **KNOB DEFAULT** | `scripts/archive.sh` (`ARCHIVE_ROLE`), `scripts/subtask.sh`'s `create` arm (`SUBTASK_ROLE`), `scripts/finish-pr.sh` (`FINISH_PR_ROLE` — its squash subject and its board advance), `scripts/kit-init.sh` (`KIT_INIT_ROLE`, default the pre-role hat of `contracts/role-gate.md` § 2a) | The project names the seat; the script refuses up front if the tag is not declared, naming the knob. **Except `scripts/release.sh` (`RELEASE_ROLE`)**, which does not check up front: the hook rejects it at the release commit and the script restores the bumped files. **Every other enforced tag takes this shape:** a tag the hook meets mid-operation loses the move inside the shared kanban worktree |
+| Carries one member as a **KNOB DEFAULT** | `scripts/archive.sh` (`ARCHIVE_ROLE`), `scripts/subtask.sh`'s `new` arm (`SUBTASK_ROLE`), `scripts/finish-pr.sh` (`FINISH_PR_ROLE` — its squash subject and its board advance), `scripts/kit-init.sh` (`KIT_INIT_ROLE`, default the pre-role hat of `contracts/role-gate.md` § 2a) | The project names the seat; the script refuses up front if the tag is not declared, naming the knob. **Except `scripts/release.sh` (`RELEASE_ROLE`)**, which does not check up front: the hook rejects it at the release commit and the script restores the bumped files. **Every other enforced tag takes this shape:** a tag the hook meets mid-operation loses the move inside the shared kanban worktree |
 | Carries one member as a **`--role` DEFAULT, with no knob** | `scripts/subtask.sh`'s `move` arm (`Orchestrator`) | Checked before any mutation, so on a tree that withdrew the role every move without `--role` refuses — pass `--role` |
 | **Mentions** a member in a comment or recovery text | Several, and cheapest — with one exception worth naming: recovery text that tells the operator to re-run with the role that was just **rejected** is a loop, not a remedy | A reader follows advice that cannot work |
 | Names a member in an **EXAMPLE THAT `--help` RENDERS** | Several, and still cheap to fix — but **not deferrable**, see below | The tool prints a **copy-pasteable command that fails**, in the output an operator is most invited to run |
@@ -1064,7 +1066,7 @@ census.
 adopter wants cannot live only in the one file that never travels**. **What remains yours:** subject
 *style* only. **Check:** your adapter's house rules should *point* at that sheet, not restate it.
 
-### 4.2 Role docs are kit workflow that accretes project law — the class question is settled, the residual is not
+### 4.2 Role docs are kit workflow that accretes project law — settled
 An implementer/reviewer role doc naturally accretes project-specific duties **inside** its
 Definition-of-Done and review checklists, and a seat contract is written around one project's gates
 and release policy. They are genuinely transferable **workflows** wearing project **law**.
@@ -1075,11 +1077,9 @@ in this seed is `KIT`. Derive it rather than trusting this line:
 real, and what resolved it was giving the project law somewhere else to live, not deciding the docs
 were purer than they looked.*
 **Also paid:** the adapter template ships a named **"Project duties — filled by the adapter"** block,
-so there is a home for them. **The residual, still open:** whether every role doc *points* at that
-block instead of inlining its own list. *A home existing is not the same as everything having moved
-into it — that gap is the debt this section is now about.*
-**Check:** `grep -c 'Project duties' .claude/roles/*.md`, and read any Definition-of-Done item that
-names a file your project does not have.
+so there is a home for them, and the dispatched role docs point at it instead of inlining a list.
+*A home existing is not the same as everything having moved into it — that gap was the debt.*
+**Check:** read any Definition-of-Done item that names a file your project does not have.
 **Cost if unpaid:** an adopter inherits checklist items citing files that were never delivered.
 
 ### 4.3 (PAID) — the gate runner's seam

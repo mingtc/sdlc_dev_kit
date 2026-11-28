@@ -1302,11 +1302,11 @@ _has_text() {
   return 1   # return-class: predicate
 }
 
-# _consumer_setup <dir> — run the project's setup-consumer.sh against its consumer repository; sets the
+# _consumer_setup <dir> [option…] — run the project's setup-consumer.sh against its consumer repository; sets the
 # caller's `out` and `rc`.
 _consumer_setup() {
   out="$( cd "$1/consumer" && env VENDORED_NAME=thing ARTIFACT_GLOB='thing-*.tgz' VENDORED_REPO_URL="file://$1/upstream" \
-            bash "$1/consumers/setup-consumer.sh" 2>&1 )"; rc=$?
+            bash "$1/consumers/setup-consumer.sh" "${@:2}" 2>&1 )"; rc=$?
 }
 
 # _consumer_project <dir> — a throwaway upstream (a dist branch carrying one artifact, tagged v1.0.0) and a
@@ -1745,24 +1745,29 @@ case_release_a_signalled_cut_stops() {
 }
 
 # =============================================================================
-# CASE — THE SHIP MANIFEST KEEPS A PATH AS WRITTEN: a run of spaces, and a non-ASCII name.
+# CASE — THE SHIP MANIFEST KEEPS A PATH AS WRITTEN: a run of spaces, a non-ASCII name, and the characters git
+# C-quotes (a double quote, a backslash, a tab). A name with a newline in it cannot be one manifest line: the draft
+# leaves it out and says so.
 # The draft lists every tracked file, a re-record keeps a path with two spaces in it, and a
 # change to that file is reported as CHANGED, never GONE.
 # =============================================================================
 case_release_ship_manifest_keeps_a_path_with_a_run_of_spaces_and_a_non_ascii_name() {
   cf_reset
   if ! has_release; then skp "ship manifest paths" "scripts/release.sh absent"; return; fi
-  local out man="release/shipped.sha256" sp="odd/a  b.md" na="odd/é.md" before
+  local out man="release/shipped.sha256" sp="odd/a  b.md" na="odd/é.md" cq=$'odd/q"t\\u\tb.md' nl=$'odd/n\nl.md' before draft
   make_sandbox
   seed_release_files 1.1.0
   mkdir -p "$SB_WORK/odd"
-  printf 'one\n' > "$SB_WORK/$sp"; printf 'two\n' > "$SB_WORK/$na"
+  printf 'one\n' > "$SB_WORK/$sp"; printf 'two\n' > "$SB_WORK/$na"; printf 'four\n' > "$SB_WORK/$cq"; printf 'five\n' > "$SB_WORK/$nl"
   git -C "$SB_WORK" add -A >/dev/null 2>&1 || true
-  ( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped >/dev/null 2>&1 ) || true
+  draft="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || true
   [ -f "$SB_WORK/$man" ] || _fixture_die "case_release_ship_manifest_keeps_a_path_with_a_run_of_spaces_and_a_non_ascii_name: --approve-shipped wrote no draft."
   grep -qF "  $sp" "$SB_WORK/$man" || cf "(a) the draft lost the run of spaces in '$sp': $(grep 'odd/' "$SB_WORK/$man" | tr '\n' '|')"
   grep -qF "  $na" "$SB_WORK/$man" || cf "(a) the draft omits the non-ASCII name '$na', though it says it lists everything: $(grep 'odd' "$SB_WORK/$man" | tr '\n' '|')"
-  grep -E '^[0-9a-f]+  odd/' "$SB_WORK/$man" > "$SB_WORK/$man.keep" || true
+  grep -qF "  $cq" "$SB_WORK/$man" || cf "(a) the draft omits the name with a double quote, a backslash and a tab, which git C-quotes: $(grep 'odd' "$SB_WORK/$man" | tr '\n' '|')"
+  grep -F 'odd/n' "$SB_WORK/$man" >/dev/null && cf "(a) the draft wrote a line for the name with a newline in it, which one manifest line cannot carry"
+  _has_text "$draft" 'newline' || cf "(a) the draft does not say it left out a name with a newline: $(printf '%s' "$draft" | tr '\n' '|' | cut -c1-240)"
+  grep -E '^[0-9a-f]+  odd/' "$SB_WORK/$man" | grep -vF 'odd/n' > "$SB_WORK/$man.keep" || true
   mv "$SB_WORK/$man.keep" "$SB_WORK/$man"
   rel_set 'SHIP_MANIFEST=""' "SHIP_MANIFEST=\"$man\""
   out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || true
@@ -1874,6 +1879,8 @@ case_release_refuses_a_dist_docs_destination_named_readme() {
 
 # =============================================================================
 # CASE — A URL IN RELEASE_REMOTE NAMES ITS TRUNK BY WHAT IT ANSWERS, and no set-head command is printed for it.
+# A value that is neither a remote of this repository nor shaped like a URL or a path (a mistyped remote name) is refused, naming the remotes there are:
+# it used to be read as a URL, so the cut went on to guess a trunk against a place that was never asked.
 # =============================================================================
 case_release_reads_the_trunk_of_a_url_remote_from_what_it_answers() {
   cf_reset
@@ -1894,7 +1901,19 @@ case_release_reads_the_trunk_of_a_url_remote_from_what_it_answers() {
             RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" "$SB_WORK/scripts/release.sh" 1.1.0 --dry-run --no-fetch 2>&1 )"; rc=$?
   _has_text "$out" "set-head $SB_ORIGIN" && cf "(b) the fallback prints a set-head command for the URL, which cannot work: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   _has_text "$out" 'git remote add <name>' || cf "(b) the fallback names no route that works for a URL: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  finish "a RELEASE_REMOTE that is a URL has its trunk read from the remote's own HEAD (no set-head printed), and offline the fallback names a named remote instead of a set-head on the URL"
+  # (c) a mistyped remote name is no URL: refused at once, with the remotes there are, and nothing is guessed.
+  out="$( cd "$SB_WORK" && RELEASE_REMOTE="orgin" RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true \
+            RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" "$SB_WORK/scripts/release.sh" 1.1.0 --dry-run 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] || cf "(c) a mistyped RELEASE_REMOTE exited $rc, not the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" "'orgin' is not a remote of this repository" || cf "(c) the refusal does not say 'orgin' is no remote: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'Next:' || cf "(c) the refusal gives no Next:"
+  _has_text "$out" 'Remotes here: origin' || cf "(c) the refusal does not list the remotes there are (Remotes here: origin): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'GUESS' && cf "(c) a mistyped remote name went on to guess a trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # (d) an scp-style value with no user part (`host:path`, `alias:path`) is a URL git accepts, not a mistyped name.
+  out="$( cd "$SB_WORK" && RELEASE_REMOTE="myalias:org/repo.git" RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true \
+            RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" "$SB_WORK/scripts/release.sh" 1.1.0 --dry-run --no-fetch 2>&1 )"; rc=$?
+  _has_text "$out" 'is not a remote of this repository' && cf "(d) a user-less scp-style remote was refused as a mistyped name: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "a RELEASE_REMOTE that is a URL has its trunk read from the remote's own HEAD (no set-head printed), offline the fallback names a named remote instead of a set-head on the URL, a mistyped remote name is refused (release-remote-unknown) with the remotes there are, and a user-less scp-style URL is not taken for one"
   teardown
 }
 
@@ -1969,6 +1988,17 @@ case_setup_consumer_names_the_dropped_documents_and_keeps_a_different_updater() 
   [ "$rc" -ne 0 ] || cf "(c) onboarding replaced a consumer's differing updater copy (rc=0)"
   _has_text "$out" 'diff ' && _has_text "$out" 'Next:' || cf "(c) the refusal names no way forward: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
   grep -qF '# kept by the consumer' "$P/consumer/scripts/update_vendored.sh" || cf "(c) the consumer's copy was overwritten"
+  # (c2) the refusal names the route that keeps the consumer's own updater, and that route works and leaves it as it is.
+  _has_text "$out" '--keep-updater' || cf "(c2) the refusal names no route that keeps the consumer's own updater: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  _consumer_setup "$P" "$P/consumer" --keep-updater   # after the path as well as before it
+  [ "$rc" -eq 0 ] || cf "(c2) onboarding with --keep-updater over a differing updater failed (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  grep -qF '# kept by the consumer' "$P/consumer/scripts/update_vendored.sh" || cf "(c2) --keep-updater replaced the consumer's copy"
+  _has_text "$out" 'Copied scripts/update_vendored.sh' && cf "(c2) --keep-updater says it copied the updater"
+  # (c3) with nothing to keep it is the ordinary onboarding: the updater is copied.
+  _consumer_reset "$P"
+  _consumer_fill "$upd" pin first refresh config docs
+  _consumer_setup "$P" --keep-updater
+  [ "$rc" -eq 0 ] && [ -f "$P/consumer/scripts/update_vendored.sh" ] || cf "(c3) --keep-updater with no updater there did not onboard as usual (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
 
   # (d) an updater that does not know --print-docs: onboarding still completes.
   _consumer_reset "$P"

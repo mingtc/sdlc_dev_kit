@@ -222,6 +222,9 @@ git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
 
 # Acquire the lock BEFORE touching the worktree (never a half-applied write).
 kwt_lock
+# ONE SCRATCH DIRECTORY FOR THE RUN, removed on exit with the lock's own release (bash runs the EXIT action on a TERM, HUP or INT too).
+RC_TMP="$(mktemp -d)"
+kit_on_exit 'rm -rf "$RC_TMP"; kwt_unlock'
 
 # Bootstrap (idempotent) + sync the worktree to <remote>/<trunk>, so what we overlay onto it
 # lands ON TOP OF the current trunk tip, not some stale snapshot.
@@ -290,7 +293,7 @@ STALE_LINE=""; GUARD_SKIPPED=""
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
   local rel="$1" d="$KWT/$1" tmp lb="" have=""
   [ -f "$CALLER_ROOT/$rel" ] && [ -f "$d" ] || return 1
-  tmp="$(mktemp -d)"
+  tmp="$(mktemp -d "$RC_TMP/p.XXXXXX")"
   if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
     lb="$(awk -F'\t' -v p="$rel" '$2==p { b=$1 } END { print b }' "$LANDED_LOG" 2>/dev/null || true)"
     if [ -n "$lb" ] && git -C "$KWT" cat-file blob "$lb" >"$tmp/base" 2>/dev/null; then have=1; fi
@@ -374,7 +377,7 @@ else
   elif [ -z "$_ug_dir" ]; then
     echo "Note: the unlanded-answer guard did not run: $_ug_skip." >&2
   else
-    _ug_added="$(mktemp)"
+    _ug_added="$(mktemp "$RC_TMP/a.XXXXXX")"
     for rel in "${PATHS[@]}"; do
       _ug_is=""
       while IFS='|' read -r _ug_rp _ug_m _ug_s; do
@@ -548,16 +551,35 @@ kit_progress "register-commit.sh" status "landed ${#CHANGED[@]} metadata path(s)
 echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${MESSAGE}\""
 # Your checkout still holds the edited copy of each path: name the ones git sees as modified or
 # untracked, because a later pull is refused for them until the copy is discarded.
+# Up to three paths get a line each; more than three get one line per kind of copy (a count, then every path quoted), so a landing of forty-five
+# paths prints three lines, not forty-five.
+_n_untr=0; _n_stag=0; _n_edit=0; _l_untr=""; _l_stag=""; _l_edit=""
 for rel in "${CHANGED[@]}"; do
   [ -e "$CALLER_ROOT/$rel" ] || continue
   _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
   case "$_st" in
     "") ;;
-    "??") echo "Note: your checkout still holds an untracked '$rel' that the trunk now tracks; delete it (rm '$rel') or a pull is refused." ;;
-    [!\ ]*) echo "Note: your checkout still holds a staged copy of '$rel'; discard it (git restore --staged --worktree -- '$rel') or a pull is refused." ;;
-    *) echo "Note: your checkout still holds an edited copy of '$rel'; discard it (git checkout -- '$rel') or a pull is refused." ;;
+    "??") _n_untr=$((_n_untr + 1)); _l_untr="$_l_untr '$rel'" ;;
+    [!\ ]*) _n_stag=$((_n_stag + 1)); _l_stag="$_l_stag '$rel'" ;;
+    *) _n_edit=$((_n_edit + 1)); _l_edit="$_l_edit '$rel'" ;;
   esac
 done
+if [ $((_n_untr + _n_stag + _n_edit)) -le 3 ]; then
+  for rel in "${CHANGED[@]}"; do
+    [ -e "$CALLER_ROOT/$rel" ] || continue
+    _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
+    case "$_st" in
+      "") ;;
+      "??") echo "Note: your checkout still holds an untracked '$rel' that the trunk now tracks; delete it (rm '$rel') or a pull is refused." ;;
+      [!\ ]*) echo "Note: your checkout still holds a staged copy of '$rel'; discard it (git restore --staged --worktree -- '$rel') or a pull is refused." ;;
+      *) echo "Note: your checkout still holds an edited copy of '$rel'; discard it (git checkout -- '$rel') or a pull is refused." ;;
+    esac
+  done
+else
+  [ "$_n_untr" -eq 0 ] || echo "Note: your checkout still holds $_n_untr untracked path(s) that the trunk now tracks; delete them (rm --$_l_untr) or a pull is refused."
+  [ "$_n_stag" -eq 0 ] || echo "Note: your checkout still holds $_n_stag staged cop(ies) of what was landed; discard them (git restore --staged --worktree --$_l_stag) or a pull is refused."
+  [ "$_n_edit" -eq 0 ] || echo "Note: your checkout still holds $_n_edit edited cop(ies) of what was landed; discard them (git checkout --$_l_edit) or a pull is refused."
+fi
 # Remember what this checkout landed, per path: the base of its next stale check.
 if [ -n "$LANDED_LOG" ]; then
   for rel in "${CHANGED[@]}"; do

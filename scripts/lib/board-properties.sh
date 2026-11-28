@@ -587,7 +587,7 @@ kit_bp_register_shape() {
   local tree="$1" q_reg_read=0 q_entries=0 q_stamped="" q_reopeners=""
   local qreg_path qreg_mark qreg_shape qreg_file q_spans qid qstart qend qbody
   local r_line w_line p_line r_n w_n p_n q_missing q_extra q_n_extra q_why_body q_after q_trailing qtgt
-  local q_reopen_hits=0 q_by q_ekeys eline efrag qby_one
+  local q_by q_ekeys eline efrag qby_one
   local -a qk
   _bp_reset
   while IFS='|' read -r qreg_path qreg_mark qreg_shape; do
