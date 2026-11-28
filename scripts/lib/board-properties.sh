@@ -38,11 +38,17 @@ KIT_BP_HITS_FILE=""
 KIT_BP_CARD_FILES=()
 KIT_BP_CARD_EMPTY=""
 KIT_BP_COLS_READ=0
+KIT_BP_SLICE_FILES=()
+KIT_BP_SLICE_EMPTY=""
 # When non-empty, kit_bp_citations reads only these tree-relative paths (one per line).
 KIT_BP_ONLY=""
 # When non-empty, kit_bp_citations skips the files under this tree-relative directory (the upgrade
 # staging directory) and says how many.
 KIT_BP_SKIP_DIR=""
+# When non-empty, the tree is a working tree: kit_bp_tree_files reads it as git lists it.
+KIT_BP_WORKTREE=""
+# What kit_bp_register_shape says when no history is named (the report's default run walks none).
+KIT_BP_HIST_NOTE=""
 # When BOTH are set, kit_bp_register_shape also reads a register's git history: KIT_BP_HIST_REPO is
 # the repository, KIT_BP_HIST_RANGE the revision range to walk. A landing sets neither.
 KIT_BP_HIST_REPO=""
@@ -52,6 +58,29 @@ _BP_HIST_N=0
 _BP_STAMP_WORDS='Amended|CONFIRMED|Clarified|SUPERSEDED|WITHDRAWN|WORKING DEFAULT'
 
 _bp_reset() { KIT_BP_NHITS=0; }
+
+# The wrapping the register's format text prints a mark in: backticks, bold, italics.
+_BP_MARK_WRAP='[`*_]*'
+
+# kit_bp_tree_files <tree> [<subdir>] — every file under <tree> (or its <subdir>), one tree-relative path per line, sorted. With
+# KIT_BP_WORKTREE set and <tree> the root of a git work tree, only what git lists there (tracked, and
+# untracked but not ignored) and never the kanban worktree. A git that cannot list is a failed read.
+kit_bp_tree_files() {
+  local tree="$1" sub="." all listed
+  [ -z "${2:-}" ] || sub="./$2"
+  all="$(cd "$tree" 2>/dev/null && find "$sub" -type f 2>/dev/null | sed 's|^\./||' | LC_ALL=C sort || true)"
+  if [ -n "$KIT_BP_WORKTREE" ]; then
+    if [ "$(git -C "$tree" rev-parse --is-inside-work-tree 2>/dev/null)" = true ] && [ -z "$(git -C "$tree" rev-parse --show-prefix 2>/dev/null)" ]; then
+      if listed="$(set -o pipefail; git -C "$tree" ls-files -z --cached --others --exclude-standard -- "$sub" 2>/dev/null | tr '\0' '\n' | LC_ALL=C sort -u)"; then
+        all="$(LC_ALL=C comm -12 <(printf '%s\n' "$all") <(printf '%s\n' "$listed"))"
+      else
+        _kit_reg_note "git ls-files exited non-zero listing $tree"
+      fi
+    fi
+    all="$(printf '%s\n' "$all" | grep -v '^\.kanban-wt/' || true)"
+  fi
+  [ -z "$all" ] || printf '%s\n' "$all"
+}
 
 # _bp_awk <awk args> — awk read byte-wise (LC_ALL=C), because an awk that fails on a byte its locale
 # cannot decode would read as "found nothing". A non-zero status is recorded in KIT_BP_FAIL_FILE
@@ -153,6 +182,26 @@ kit_bp_card_files() {
   done
 }
 
+# kit_bp_slice_files <tree> — the slice cards: every non-empty *.md in a status column of
+# progress/subtasks/<parent>/ or progress/done/subtasks/<parent>/. Sets KIT_BP_SLICE_FILES and
+# KIT_BP_SLICE_EMPTY (newline list of paths under progress/).
+kit_bp_slice_files() {
+  local tree="$1" folder f
+  local -a cols
+  KIT_BP_SLICE_FILES=(); KIT_BP_SLICE_EMPTY=""
+  IFS='|' read -r -a cols <<< "$STATUS_FOLDERS"
+  for folder in ${cols[@]+"${cols[@]}"}; do
+    for f in "$tree"/progress/subtasks/*/"$folder"/*.md "$tree"/progress/done/subtasks/*/"$folder"/*.md; do
+      [ -e "$f" ] || continue
+      if [ -s "$f" ]; then
+        KIT_BP_SLICE_FILES+=("$f")
+      else
+        KIT_BP_SLICE_EMPTY="${KIT_BP_SLICE_EMPTY}${f#"$tree/progress/"}"$'\n'
+      fi
+    done
+  done
+}
+
 # kit_bp_registers_present <tree> — the declared register paths that exist in <tree>, one per line.
 kit_bp_registers_present() {
   local tree="$1" path mark shape
@@ -163,28 +212,13 @@ kit_bp_registers_present() {
   return 0
 }
 
-# ── [d] Frontmatter id integrity ─────────────────────────────────────────────
-# Every column in STATUS_FOLDERS (done/ included: a new mint can collide with an archived issue).
-# One awk pass reports a DUPLICATE id, an id that DISAGREES with its filename prefix, a MISSING or
-# MALFORMED id. Read from the frontmatter block only, never a whole-file grep: an id quoted in
-# prose or an Activity line is not a declaration. A finding, never a crash. Then the same
-# invariant for the declared registers: two legs minting one id in different sections of an
-# append-only register merge with no textual conflict, so only a check sees it.
-kit_bp_ids() {
-  local tree="$1" f d_out dk dt
-  local reg_path reg_mark reg_shape reg_file reg_ids reg_total reg_distinct reg_max reg_dupes
-  local reg_read=0 reg_skipped=0 d_reg_note rk dupe e _kit_reg_what=""
-  local -a rkeys
-  _bp_reset
-  kit_bp_card_files "$tree"
-  while IFS= read -r e; do
-    [ -n "$e" ] || continue
-    _bp_hit "    ⚠ progress/$e: empty file — it carries no ${ISSUE_ID_KEY}: at all; restore it or remove it" "d:empty:progress/$e"
-  done <<< "$KIT_BP_CARD_EMPTY"
-  d_out=""
-  if [ "${#KIT_BP_CARD_FILES[@]}" -gt 0 ]; then
-    d_out="$(_bp_awk -v key="$ISSUE_ID_KEY" -v pat="$ISSUE_ID_PATTERN" -v scan="$FRONTMATTER_SCAN_LINES" \
-                 -v root="$tree/" -v dq='"' -v sq="'" '
+# _bp_id_pass <tree> <id pattern> <what to do about a duplicate> <file>... — one awk pass over the
+# files' frontmatter ids; one `<key><TAB><text>` line per finding.
+_bp_id_pass() {
+  local tree="$1" idpat="$2" renum="$3"
+  shift 3
+  _bp_awk -v key="$ISSUE_ID_KEY" -v pat="$idpat" -v renum="$renum" -v scan="$FRONTMATTER_SCAN_LINES" \
+          -v root="$tree/" -v dq='"' -v sq="'" '
       function short(p) { s = p; sub("^" root, "", s); return s }
       function norm(x,  i, d) {
         i = match(x, /-[0-9]+$/); if (!i) return x
@@ -234,11 +268,40 @@ kit_bp_ids() {
           if (count[v] > 1 && !reported[v]) {
             reported[v] = 1
             files = seen[v]; sub(/^, /, "", files)
-            printf "d:dup:%s:%s\t    ⚠ DUPLICATE %s: %s is carried by %d files: %s — renumber the LATER mint (./scripts/next-id.sh gives the next free number) and rename its file, branch and Activity trail to match\n", first[v], files, key, first[v], count[v], files
+            printf "d:dup:%s:%s\t    ⚠ DUPLICATE %s: %s is carried by %d files: %s — %s\n", first[v], files, key, first[v], count[v], files, renum
           }
         }
       }
-    ' "${KIT_BP_CARD_FILES[@]}" 2>/dev/null)"
+    ' "$@" 2>/dev/null
+}
+
+# ── [d] Frontmatter id integrity ─────────────────────────────────────────────
+# Every column in STATUS_FOLDERS (done/ included: a new mint can collide with an archived issue),
+# and every slice card (kit_bp_slice_files), whose id is <parent id>-s<digits>.
+# One awk pass reports a DUPLICATE id, an id that DISAGREES with its filename prefix, a MISSING or
+# MALFORMED id. Read from the frontmatter block only, never a whole-file grep: an id quoted in
+# prose or an Activity line is not a declaration. A finding, never a crash. Then the same
+# invariant for the declared registers: two legs minting one id in different sections of an
+# append-only register merge with no textual conflict, so only a check sees it.
+kit_bp_ids() {
+  local tree="$1" f d_out dk dt
+  local reg_path reg_mark reg_shape reg_file reg_ids reg_total reg_distinct reg_max reg_dupes
+  local reg_read=0 reg_skipped=0 d_reg_note rk dupe e _kit_reg_what=""
+  local -a rkeys
+  _bp_reset
+  kit_bp_card_files "$tree"
+  kit_bp_slice_files "$tree"
+  while IFS= read -r e; do
+    [ -n "$e" ] || continue
+    _bp_hit "    ⚠ progress/$e: empty file — it carries no ${ISSUE_ID_KEY}: at all; restore it or remove it" "d:empty:progress/$e"
+  done <<< "$KIT_BP_CARD_EMPTY$KIT_BP_SLICE_EMPTY"
+  d_out=""
+  if [ "${#KIT_BP_CARD_FILES[@]}" -gt 0 ]; then
+    d_out="$(_bp_id_pass "$tree" "$ISSUE_ID_PATTERN" "renumber the LATER mint (./scripts/next-id.sh gives the next free number) and rename its file, branch and Activity trail to match" "${KIT_BP_CARD_FILES[@]}")"
+  fi
+  if [ "${#KIT_BP_SLICE_FILES[@]}" -gt 0 ]; then
+    d_out="$d_out${d_out:+
+}$(_bp_id_pass "$tree" "${ISSUE_ID_PATTERN}-s[0-9]+" "give the later slice a suffix no other slice of its parent holds, and rename its file to match" "${KIT_BP_SLICE_FILES[@]}")"
   fi
   if [ -n "$d_out" ]; then
     while IFS=$'\t' read -r dk dt; do
@@ -297,7 +360,12 @@ kit_bp_ids() {
     elif [ "$reg_read" -gt 0 ];                            then d_reg_note="; ids distinct in every declared register"
     elif [ "$reg_skipped" -gt 0 ];                         then d_reg_note="; NO register was read ($reg_skipped skipped) — this pass says nothing about them"
     fi
-    echo "    ✓ none (every ${ISSUE_ID_KEY}: unique across the $KIT_BP_COLS_READ column(s) read and matching its filename${d_reg_note})"
+    if [ "$KIT_BP_COLS_READ" -eq 0 ] && [ "${#KIT_BP_SLICE_FILES[@]}" -eq 0 ]; then
+      echo "    – no column of STATUS_FOLDERS exists in this source, so no card was read  (skipped)${d_reg_note}"
+    else
+      [ "${#KIT_BP_SLICE_FILES[@]}" -eq 0 ] || d_reg_note="; ${#KIT_BP_SLICE_FILES[@]} slice card(s) read too$d_reg_note"
+      echo "    ✓ none (every ${ISSUE_ID_KEY}: unique across the $KIT_BP_COLS_READ column(s) read and matching its filename${d_reg_note})"
+    fi
   fi
   return 0
 }
@@ -346,6 +414,15 @@ kit_bp_blocks() {
   return 0
 }
 
+# _bp_grep_files <tree> <paths, one per line> <grep args…> — one grep over all of <paths> (relative
+# to <tree>), in as few processes as the argument limit allows. Status 0 whether or not it matched;
+# non-zero when a grep failed.
+_bp_grep_files() {
+  local tree="$1" files="$2"; shift 2
+  printf '%s\n' "$files" | sed 's|^|./|' | tr '\n' '\0' \
+    | ( cd "$tree" && LC_ALL=C xargs -0 sh -c 'grep "$@" /dev/null || [ $? -eq 1 ] || exit 255' kit-bp-grep "$@" )
+}
+
 # ── [l] Declared reference integrity ─────────────────────────────────────────
 # Every register id cited ANYWHERE IN THE TREE, outside CITATION_EXCLUDE, resolves to a live entry,
 # and no RETIRED id is cited. Two findings, printed separately: a dangling id and a retired one.
@@ -357,7 +434,8 @@ kit_bp_blocks() {
 kit_bp_citations() {
   local tree="$1" l_cites=0 l_files_read=0 l_live="" l_retired="" l_reg_named="" l_reg_read=0 l_shapes=""
   local lreg_path lreg_mark lreg_shape lreg_file l_live_n l_retired_n l_excl_named l_files lex lex_fixed
-  local l_bare=0 cfile l_cids lshp cid l_stripped only l_skip _kit_reg_what=""
+  local l_bare=0 cfile l_cids lshp cid l_cand l_n only l_skip _kit_reg_what=""
+  local l_marker='\[[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][[:space:]]*:'
   _bp_reset
   while IFS='|' read -r lreg_path lreg_mark lreg_shape; do
     [ -n "$lreg_path" ] || continue
@@ -388,7 +466,7 @@ $(kit_decision_register_retired "$lreg_file" "$lreg_shape" | { _kit_reg_run grep
   # THE POPULATION: every file under the tree, less CITATION_EXCLUDE's prefixes. Named here, not
   # just filtered silently — the printed exclusion list IS the arm's population statement.
   l_excl_named="$(printf '%s\n' "$CITATION_EXCLUDE" | grep -c . || true)"
-  l_files="$(cd "$tree" 2>/dev/null && find . -type f 2>/dev/null | sed 's|^\./||' | sort || true)"
+  l_files="$(kit_bp_tree_files "$tree")"
   while IFS= read -r lex; do
     [ -n "$lex" ] || continue
     # A literal PREFIX match on the exclusion path (fixed-string, anchored), never a substring or
@@ -407,9 +485,22 @@ $(kit_decision_register_retired "$lreg_file" "$lreg_shape" | { _kit_reg_run grep
     only="$KIT_BP_ONLY"
     l_files="$(printf '%s\n' "$l_files" | grep -Fxf <(printf '%s\n' "$only") || true)"
   fi
+  l_files_read="$(printf '%s\n' "$l_files" | grep -c . || true)"
+  # ONE PASS FINDS THE CITING FILES, so a whole-tree read starts no process per file: only a file that
+  # holds a marker's opening is read one by one. A batched read that fails reads every file that way
+  # instead, so the failing one is named and the arm says it did not run.
+  l_cand=""
+  if [ -n "$KIT_BP_ONLY" ]; then
+    l_cand="$l_files"   # a landing's touched files: few, each read one by one
+  elif [ "$l_files_read" -gt 0 ]; then
+    if l_cand="$(_bp_grep_files "$tree" "$l_files" -laiE -e "$l_marker" 2>/dev/null)"; then
+      l_cand="$(printf '%s\n' "$l_cand" | sed 's|^\./||')"
+    else
+      l_cand="$l_files"
+    fi
+  fi
   while IFS= read -r cfile; do
     [ -n "$cfile" ] || continue
-    l_files_read=$((l_files_read+1))
     # Every declared register's own id shape is read against this file — almost always one shape,
     # read once; each occurrence is counted once per shape it matches.
     l_cids=""
@@ -427,17 +518,16 @@ $(kit_decisions_cited "$tree/$cfile" "$lshp" || true)"
         _bp_hit "    ⚠ $cfile cites $cid, which is NOT an entry in $l_reg_named — a dangling citation; fix the id, or add the ruling it names" "l:dangling:$cfile:$cid"
       fi
     done <<< "$(printf '%s\n' "$l_cids" | _bp_awk 'NF')"
-    # A bare id mention OUTSIDE any '[decision: ...]' bracket is never read as a citation above.
-    # Counted here by blanking every marker SPAN first (so an id already counted as a citation is
-    # not counted twice), then matching the id shape(s) on what is left.
-    l_stripped="$(grep -IaE . "$tree/$cfile" 2>/dev/null \
-      | sed -E 's/\[[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][[:space:]]*:[[:space:]]*[^]]*[[:space:]]*\]//g' || true)"
-    [ -n "$l_stripped" ] || continue
-    while IFS= read -r lshp; do
-      [ -n "$lshp" ] || continue
-      l_bare=$((l_bare + $(printf '%s\n' "$l_stripped" | grep -oE "$lshp" 2>/dev/null | grep -c . || true)))
-    done <<< "$l_shapes"
-  done <<< "$l_files"
+  done <<< "$l_cand"
+  # A bare id mention OUTSIDE any '[decision: ...]' bracket is never read as a citation above.
+  # Counted here, over every file at once, by blanking every marker SPAN first (so an id already
+  # counted as a citation is not counted twice), then matching the id shape(s) on what is left.
+  while IFS= read -r lshp; do
+    [ -n "$lshp" ] && [ "$l_files_read" -gt 0 ] || continue
+    l_n="$({ _bp_grep_files "$tree" "$l_files" -haE -e . 2>/dev/null || true; } \
+      | sed -E "s/${l_marker}[[:space:]]*[^]]*[[:space:]]*\]//g" | grep -oE "$lshp" 2>/dev/null | grep -c . || true)"
+    l_bare=$((l_bare + ${l_n:-0}))
+  done <<< "$l_shapes"
   if [ "$KIT_BP_NHITS" -eq 0 ]; then
     if [ "$l_cites" -eq 0 ]; then
       echo "    ✓ none ($l_files_read file(s) read, 0 citations found — nothing cites the register yet)"
@@ -702,13 +792,14 @@ $qtgt $qid"
     fi
   done <<< "$(printf '%s\n' "$q_reopeners" | _bp_awk 'NF{print $1}' | sort -u)"
 
+  [ -z "$KIT_BP_HIST_NOTE" ] || [ "$KIT_BP_NHITS" -eq 0 ] || echo "      – $KIT_BP_HIST_NOTE"
   if [ "$q_entries" -eq 0 ]; then
     echo "      – 0 entr(ies) in the register(s) read  (nothing to check)"
   elif [ "$KIT_BP_NHITS" -eq 0 ]; then
     if [ "$q_hist_n" -ge 0 ]; then
       echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, no unstamped reopen, no Ruling change without a stamp in $q_hist_n commit(s) of history, Findings numbered cleanly)"
     else
-      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, no unstamped reopen; no git history was named, so Ruling changes were not read)"
+      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, no unstamped reopen; ${KIT_BP_HIST_NOTE:-no git history was named, so Ruling changes were not read})"
     fi
   fi
   return 0
@@ -736,7 +827,7 @@ _bp_rulings() {
 # marker alone is not a change of the ruling. Passes the lines through when the marker is not declared.
 _bp_strip_marker() {
   if [ -n "${CROSS_CUTTING_MARKER:-}" ]; then
-    sed -E "s#(\*\*Ruling\.\*\*)[[:space:]]*${CROSS_CUTTING_MARKER}[[:space:]]*#\1 #"
+    sed -E "s#(\*\*Ruling\.\*\*)[[:space:]]*${_BP_MARK_WRAP}${CROSS_CUTTING_MARKER}${_BP_MARK_WRAP}[[:space:]]*#\1 #"
   else
     cat
   fi
@@ -839,7 +930,7 @@ _bp_findings_numbering() {
 # Arm [l] walks FROM a citing surface TO the register. This walks the other way: a LIVE register
 # entry that constrains a PRD but that PRD never cites. Keyed as "cited BY THE PRD it constrains",
 # not "cited anywhere": a card citing the id is not the PRD citing it. EXEMPT: an entry whose
-# Ruling field opens with CROSS_CUTTING_MARKER binds the whole project, so no PRD is expected to
+# Ruling field opens with CROSS_CUTTING_MARKER (bare, or in backticks or bold) binds the whole project, so no PRD is expected to
 # cite it. CANNOT SEE: an entry cited by its PRD in words but not the marker; an entry that
 # legitimately belongs to NO PRD and is not marked exempt (it cannot tell that from a miss); a
 # citation from a PRD outside PRD_SURFACE. Each declared register is read by its OWN id shape, as arm [l] reads it, and a PRD
@@ -864,7 +955,7 @@ $(kit_decision_register_live "$rreg_file" "$rreg_mark" "$rreg_shape" | { _kit_re
     while read -r rid rstart rend; do
       [ -n "$rid" ] || continue
       rbody="$(sed -n "${rstart},${rend}p" "$rreg_file")"
-      if grep -qE -- "^\*\*Ruling\.\*\*[[:space:]]*${CROSS_CUTTING_MARKER}" <<< "$rbody" \
+      if grep -qE -- "^\*\*Ruling\.\*\*[[:space:]]*${_BP_MARK_WRAP}${CROSS_CUTTING_MARKER}" <<< "$rbody" \
          && printf '%s\n' "$rid" | grep -qE "^(${rreg_shape})\$"; then
         r_exempt="$r_exempt
 $rid"
@@ -913,7 +1004,7 @@ $rcid"
     [ -n "$rid" ] || continue
     grep -qx -- "$rid" <<< "$r_exempt" && continue
     if ! grep -qx -- "$rid" <<< "$r_cited"; then
-      _bp_hit "      ⚠ $rid is not cited by any PRD under $PRD_SURFACE, and is not declared [cross-cutting] — if it constrains a requirement, cite it there; if it is project law no single PRD should cite, mark it [cross-cutting]" "r:$rid"
+      _bp_hit "      ⚠ $rid is not cited by any PRD under $PRD_SURFACE, and is not declared [cross-cutting] — if it constrains a requirement, cite it there; if it is project law no single PRD should cite, mark it [cross-cutting], its line beginning **Ruling.** [cross-cutting] <the ruling>" "r:$rid"
       r_hits=$((r_hits+1))
     fi
   done <<< "$r_live"
@@ -937,7 +1028,7 @@ kit_bp_ready() {
   local f
   KIT_BP_NOT_READY=""
   for f in kit_bp_ids kit_bp_blocks kit_bp_citations kit_bp_corpus kit_bp_register_shape kit_bp_reverse_coverage \
-           kit_bp_registers_present kit_bp_card_files kit_bp_load_declarations \
+           kit_bp_registers_present kit_bp_card_files kit_bp_slice_files _bp_id_pass kit_bp_load_declarations kit_bp_tree_files _bp_grep_files \
            kit_card_field kit_card_list kit_decision_register_live kit_decision_register_retired \
            kit_decisions_cited _kit_reg_run kit_declared_value kit_prd_surface kit_ruling_state; do
     command -v "$f" >/dev/null 2>&1 || KIT_BP_NOT_READY="${KIT_BP_NOT_READY}${KIT_BP_NOT_READY:+ }$f"

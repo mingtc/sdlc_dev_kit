@@ -1289,9 +1289,9 @@ if [ "$SC_FAIL" -eq 0 ]; then
 fi
 
 # --- (3) the board reports clean --------------------------------------------
-# CLAUDE_PROJECT_DIR is passed explicitly: check-board.sh honours it over its own
-# location, so an inherited value from another repo's session would have it report
-# on THAT board instead of this one.
+# CLAUDE_PROJECT_DIR is set to this root so that no inherited value from another repo's session
+# can name another board: check-board.sh follows it only where its own directory is in no
+# repository.
 BOARD_OUT="$(CLAUDE_PROJECT_DIR="$ROOT" "$ROOT/scripts/check-board.sh" 2>&1 || true)"
 # THE VERDICT LINE DECIDES. Nothing else does: re-scanning the rendered ⚠ lines would make this
 # a second parser of a human-readable format, and advisory lines would fail installs.
