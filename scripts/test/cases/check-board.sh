@@ -6620,6 +6620,8 @@ case_check_board_reads_slice_cards_for_location_and_id() {
   d="$(printf '%s\n' "$out" | awk '/^\[d\]/{f=1;print;next} f&&/^(\[|──)/{exit} f')"
   printf '%s\n' "$a" | grep '⚠' | grep -F 'progress/subtasks/KIT-001/dev_complete/KIT-001-s2-moved.md' | grep -F '→ in_progress' >/dev/null \
     || cf "[a] does not name the slice moved by hand: $a"
+  printf '%s\n' "$a" | grep '⚠' | grep -F 'KIT-001-s2-moved.md' | grep -F 'Next: ./scripts/subtask.sh move KIT-001-s2 in_progress, or move the file back' >/dev/null \
+    || cf "[a]'s line for the hand-moved slice names no way out: $a"
   printf '%s\n' "$a" | grep '⚠' | grep -E 's1-|s5-' >/dev/null && cf "[a] names a slice that is in place: $a"
   printf '%s\n' "$d" | grep '⚠' | grep -F 'KIT-001-s3-disagrees.md' | grep -F 'DISAGREES' >/dev/null || cf "[d] does not name the slice whose id disagrees: $d"
   printf '%s\n' "$d" | grep '⚠' | grep -F 'DUPLICATE' | grep -F 'KIT-001-s1' >/dev/null || cf "[d] does not name the duplicate slice id: $d"
@@ -6678,6 +6680,7 @@ case_check_board_names_unread_progress_paths_and_a_missing_board() {
   mkdir -p "$SB_WORK/progress/review" "$SB_WORK/progress/todo/sub"
   for p in review/KIT-002-a.md todo/sub/KIT-003-b.md KIT-004-c.md todo/KIT-005.txt 'subtasks/KIT-001/KIT-001-s2-d.md'; do : > "$SB_WORK/progress/$p"; done
   s="$(cb_run)"   # uncommitted: the trunk does not hold them yet
+  printf '%s\n' "$s" | grep -F 'no arm reads it' >/dev/null && cf "a stray the trunk does not hold is named: $(printf '%s\n' "$s" | grep -F 'no arm reads it')"
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] stray cards" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
   out="$(cb_run)"
   for p in review/KIT-002-a.md todo/sub/KIT-003-b.md KIT-004-c.md todo/KIT-005.txt 'subtasks/KIT-001/KIT-001-s2-d.md'; do
@@ -6688,6 +6691,7 @@ case_check_board_names_unread_progress_paths_and_a_missing_board() {
   git -C "$SB_WORK" rm -q -r progress >/dev/null 2>&1; sbcommit -q -m "[PM] no board" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
   out="$(cb_run)"
   printf '%s\n' "$out" | grep '⚠' | grep -F 'no declared column' >/dev/null || cf "a missing board is not warned about: $(printf '%s\n' "$out" | _cb_a_section)"
+  printf '%s\n' "$out" | grep '⚠' | grep -F 'no declared column' | grep -F 'commit and push the kit if day one has not' >/dev/null || cf "the missing-board line does not say a trunk read before day one pushed the kit meets it: $(printf '%s\n' "$out" | _cb_a_section)"
   printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null && cf "a missing board reads clean"
   printf '%s\n' "$out" | grep -E '✓ none.*0 column\(s\) read' >/dev/null && cf "arm [d] prints a ✓ over no column"
   finish "check-board: a file under progress/ no arm reads is named, the kit's own stores are not, and a source with no board column is not clean"

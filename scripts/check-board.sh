@@ -661,7 +661,13 @@ for folder in ${a_cols_list[@]+"${a_cols_list[@]}"}; do
     if [ -z "$declared" ]; then a_unjudged=$((a_unjudged+1)); continue; fi
     a_judged=$((a_judged+1))
     if [ "$declared" != "$folder" ]; then
-      echo "    ⚠ $a_name: in $folder/ but last Activity declares → $declared"
+      a_next=""
+      if [ -n "$a_slice" ]; then
+        a_id="${f##*/}"; a_id="${a_id%.md}"; a_id_re="^(${ISSUE_ID_PATTERN}-s[0-9]+)"
+        if [[ $a_id =~ $a_id_re ]]; then a_id="${BASH_REMATCH[1]}"; fi
+        a_next=". Next: ./scripts/subtask.sh move $a_id $declared, or move the file back"
+      fi
+      echo "    ⚠ $a_name: in $folder/ but last Activity declares → $declared$a_next"
       a_hits=$((a_hits+1)); drift=1
     fi
   done
@@ -672,7 +678,7 @@ a_note=""
 if [ $((a_cols + a_slices)) -gt 0 ] && cb_rd_dead; then
   cb_rd_say "    "
 elif [ "$a_any" -eq 0 ] && [ "${#a_cols_list[@]}" -gt 0 ]; then
-  echo "    ⚠ no declared column exists under progress/ — there is no board in this source, so nothing was checked and the verdict below is not clean. Next: restore the column folders (a .gitkeep in each keeps an empty one on the trunk)"
+  echo "    ⚠ no declared column exists under progress/ — there is no board in this source, so nothing was checked and the verdict below is not clean. Next: restore the column folders (a .gitkeep in each keeps an empty one on the trunk), or commit and push the kit if day one has not"
   drift=1
 elif [ "$a_cols" -eq 0 ]; then
   echo "    – none of the columns this arm reads exists in this source — nothing was checked  (skipped)"
