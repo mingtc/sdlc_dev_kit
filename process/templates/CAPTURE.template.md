@@ -85,8 +85,7 @@ and is not re-derivable at that price. *(Doctrine:
 
 - **Target used:** `<the DISPOSABLE target — never a real one>`.
 - **Created:** `<what, where>`.
-- **Removed:** `<what, when>` — proof: `<the delete call's code / the read-back that now fails>`.
-- **Restored to baseline:** `<what baseline, and how it was verified>`.
+- **Torn down and read back:** `<what, when>` — proof: `<the delete call's response, and the read-back that shows it gone>`.
 - **Deliberately left:** `<what and why — e.g. a resource whose deletion verb does not exist>`.
 
 ## What this does NOT establish

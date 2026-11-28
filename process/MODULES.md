@@ -185,7 +185,7 @@ A **pack** is a file of project files that the zip ships packed instead of loose
 bundle holding one commit whose tree is the files, at the paths they unpack to. Nothing reads inside a pack, so a pack
 costs no tokens until it is unpacked. `./scripts/pack.sh list` names the packs a project holds; `unpack <name>` writes a
 pack's files at the paths they have in the kit and never overwrites one; `remove <name>` takes back the ones it wrote that the project
-has not changed ([`contracts/pack.md`](contracts/pack.md)). Reading one needs git and a POSIX shell
+has not changed ([`contracts/pack.md`](contracts/pack.md)). Reading one needs nothing past the core's floor
 (`scripts/lib/kitpack.sh`); the format's rules, and what the reader refuses, are in that file's header.
 
 **A module may ship as a pack.** `module.sh` reads it from the pack, through a scratch copy it removes at exit, so `list`,

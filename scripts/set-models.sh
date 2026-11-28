@@ -219,7 +219,7 @@ kit_check_pin() {
 }
 
 # kit_set_pin <file> — rewrite the model:/effort: frontmatter pair kit_check_pin accepted. THE KIT'S
-# FLOOR IS GIT + A POSIX SHELL (no perl, no python, no node, no ruby — scripts/test/cases/shipped-tree.sh's
+# FLOOR IS GIT + BASH (no perl, no python, no node, no ruby — scripts/test/cases/shipped-tree.sh's
 # interpreter-floor case): awk, never perl, does the rewrite, one whole line at a time so a
 # metacharacter in a model id needs no escaping — it is printed, never matched.
 kit_set_pin() {

@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the fill-in for YOUR program; -->
+<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the fill-in for YOUR program. -->
 # Fix-execution doctrine — landing what a round found, without minting what it warned about
 
 > **Size note, owed by [`lookup-tables.md`](lookup-tables.md) § A.1.** This sheet is over that
