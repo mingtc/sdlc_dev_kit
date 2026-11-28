@@ -1110,7 +1110,7 @@ EOF
 # =============================================================================
 # CASE — NO SHIPPED SCRIPT REACHES PAST THE DECLARED FLOOR.
 #
-# The kit REQUIRES git and a POSIX shell and carves out its optional extras by name (the
+# The kit REQUIRES git and bash and carves out its optional extras by name (the
 # Python hygiene tools; one skill's Node companion). A shell program that invokes another
 # interpreter must check for it with `command -v` first, and a check for one it no longer
 # invokes is stale. A floor nobody checks is a claim.
@@ -1207,7 +1207,7 @@ EOF
     || cf "(instrument) not one shipped SHELL program was found among $n manifest path(s) — the shebang test stopped matching, so 'nothing off the floor' is true of nothing"
 
   [ -z "$undeclared" ] \
-    || cf "shipped shell program(s) invoke an interpreter past the kit's declared floor (git + a POSIX shell) WITHOUT checking for it first:$undeclared"
+    || cf "shipped shell program(s) invoke an interpreter past the kit's declared floor (git + bash) WITHOUT checking for it first:$undeclared"
   [ -z "$stale" ] \
     || cf "shipped shell program(s) carry a 'command -v' guard for an interpreter they no longer invoke —$stale. A declaration that outlives its use reads as coverage and is none"
 

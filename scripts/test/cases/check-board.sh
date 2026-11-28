@@ -763,7 +763,7 @@ EOF
     || cf "(2) the finding does not survive kit-init's advisory filter, so it would not hold a gate shut: $out"
 
   # --- (3) A RETIRED id cited as live is a DIFFERENT finding, named as retired ---
-  # POSIX sed only — the kit requires git and a POSIX shell and nothing else.
+  # POSIX sed only — the kit requires git and bash and nothing else.
   # The retired ROW names its successor, which is the shape leg (5) then probes.
   sed -i.bak 's|^`<none yet>`.*|`D-02` — retired 2026-01-01; its scope moved into D-01.|' "$SB_WORK/$reg_path"
   rm -f "$SB_WORK/$reg_path.bak"

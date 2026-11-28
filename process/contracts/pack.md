@@ -11,7 +11,7 @@ them on disk and to take them off again without a hand edit and without touching
 
 - **A pack is one git bundle holding one root commit; its tree is the files, at the paths they unpack to.** Reading
   one needs git and a POSIX shell and nothing else.
-  *Why:* the kit's floor is git and a POSIX shell; an archiver the floor does not name would be a second
+  *Why:* the kit's floor is git and bash; an archiver the floor does not name would be a second
   requirement every project meets at the first unpack.
 - **A pack's bytes are a function of its members and the build epoch.**
   *Why:* the release gate that rebuilds the zip and compares it needs the same input to give the same file,

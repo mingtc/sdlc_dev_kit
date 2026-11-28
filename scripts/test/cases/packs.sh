@@ -440,7 +440,7 @@ case_pack_programs_stay_on_the_floor() {
 
   # THE TREE.
   hits="$(_pkc_floor_scan "$REAL_REPO_ROOT")"
-  [ -z "$hits" ] || cf "a shipped program invokes an archiver, which is past the kit's floor (git and a POSIX shell): $(printf '%s' "$hits" | head -3 | tr '\n' '|')"
+  [ -z "$hits" ] || cf "a shipped program invokes an archiver, which is past the kit's floor (git and bash): $(printf '%s' "$hits" | head -3 | tr '\n' '|')"
   # The exemption must still be needed: a program that stopped using the archiver should lose its row.
   hits=""; for w1 in $(_pkc_archivers); do hits="$hits$(_floor_hits "$w1" "$REAL_REPO_ROOT" "$REAL_REPO_ROOT/scripts/release.sh")"; done
   [ -n "$hits" ] || cf "scripts/release.sh no longer calls an archiver, so its exemption here is stale"

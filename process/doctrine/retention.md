@@ -65,6 +65,9 @@ removed — only when **all five** hold, each verified and written down, never a
   not reasoned about (§ A.4).
 - **(e) It is not a floor item** (§ A.3).
 
+**Order:** the reason is written first, the ledger row second, and only then is anything removed;
+removing first leaves exactly the rationale-free strike this sheet exists to prevent.
+
 **Why this SATISFIES the original reason rather than overriding it.** Take the three failure
 modes in order:
 
@@ -257,17 +260,3 @@ thing you MAY do, never a thing you OWE.**
   archive sweep** (a move into a directory that still exists, over a different corpus of closed
   work items) is *not* the retirement-under-ledger mechanism § A.2 defines, and this doctrine does
   not touch it.
-
-### A worked example from the project this pattern came from (anonymized)
-
-*Park beats delete was observed perfectly for the whole of that project's life* — a search for
-deletions under the retained-evidence area returned nothing, across the entire history, and the
-area's index carried two hundred-odd link targets with zero dead ones. **The first exception was
-ledgered rather than merely permitted:** a single authorized work item retired fifteen rows'
-worth of spent evidence (several hundred files, a few million bytes) in one pass, and a second
-item migrated those rows losslessly into the ledger file this doctrine specifies. Both went through
-the § A.6 review leg, fetch-back included.
-
-The order matters and is the transferable part: **the reason was written down first, the ledger
-shape second, and only then was anything removed.** A project that removes first and writes the
-ledger afterwards has produced exactly the rationale-free strike this sheet exists to prevent.

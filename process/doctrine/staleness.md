@@ -101,11 +101,9 @@ exactly the hole the reverse-direction guard closes (§ B).
 *(Stated in the originating project's own enforcement section as "the general rule this doctrine states";
 it is a pattern, so it lives here.)*
 
-**No repository-wide freshness or dead-pointer crawler.** This is refuted by measurement, not by
-taste: a scan for cited-but-missing paths across one project's board found **~185 by-design false
-positives** (red-proof fixtures, historical records accurate *as history*, deliberate forward
-references, consumer-side install paths) against **~7 genuinely dead** pointers. A blanket guard
-would have reddened the front door and the guard suite to catch seven typos.
+**No repository-wide freshness or dead-pointer crawler.** Most cited-but-missing paths are missing by
+design (red-proof fixtures, historical records accurate *as history*, deliberate forward references,
+consumer-side install paths), so a blanket guard reddens the suite to catch a few typos.
 
 So: **every staleness guard names its domain and its exemption**, in the guard, with the reason. And
 a scope limit is stated *with its reason* — a rationale-free scope limit is what gets re-litigated

@@ -30,7 +30,7 @@ this file at the start of every session.**
 - **Language / runtime:** `<name and version policy>`
 - **Dependency policy:** `<e.g. no new runtime dependency without its own decision; state the
   narrow class, if any, that is exempt and why>`
-- **What the tooling floor is:** `<the kit's core requires git + a POSIX shell; its optional
+- **What the tooling floor is:** `<the kit's core requires git + bash; its optional
   extras — the Python hygiene instruments and the Node visual companion — are deletable and never
   gates, and a module you enable may need more (process/MODULES.md). Name anything else a contributor
   must have installed>`
@@ -157,7 +157,7 @@ done
 
 - **Always binding:** `<the gate command>` green.
 - **Binding for <the risky class of change>:** `<the check that is not blind — e.g. a live
-  round-trip against a disposable target, restored to baseline afterwards>`. The doctrine is
+  round-trip against a disposable target, torn down and read back afterwards>`. The doctrine is
   [`process/doctrine/live-resources.md`](process/doctrine/live-resources.md).
 - **Never:** <the thing that must never be the test target — e.g. a real customer record>.
 
@@ -237,7 +237,6 @@ leaving it to whoever dispatches.**
 | Orchestrator | `.claude/roles/orchestrator.md` | <yes/no> | <reason> |
 | Refactorer | `.claude/roles/refactorer.md` | <yes/no> | <reason> |
 | Architect | `.claude/roles/architect.md` | <yes/no> | <reason> |
-| UI-Designer | `.claude/roles/archive/ui-designer.md` | no (parked) | <reason — waking it is every step in the doc's § What this role needs before it can be woken, not a move> |
 | <your own role> | `<doc>` | <yes/no> | — |
 
 **The Refactorer and the files that serve it are optional** (`process/EXTRACTION.md` § The second axis): a project that removes them writes `no` and the reason on that row, and removes the Refactorer row from the ladder in `.claude/roles/orchestrator.md` (how `scripts/set-models.sh` reads the ladder: [`process/contracts/model-provisioning-seam.md`](process/contracts/model-provisioning-seam.md)).

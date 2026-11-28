@@ -793,7 +793,7 @@ case_ask_question_file_names_who_lands_the_answer() {
 # =============================================================================
 # CASE — THE UNATTENDED LAUNCH PROFILE IS VALID JSON AND DENIES THE TOOL; THE BASE FILE DOES NOT.
 #
-# FLOOR TOOLS ONLY — no python3/node: the kit's floor is git + a POSIX shell, and this file is
+# FLOOR TOOLS ONLY — no python3/node: the kit's floor is git + bash, and this file is
 # small and one shape, so a bracket-balance check plus a scoped grep is as reliable as a parser
 # here and needs no interpreter the kit does not require.
 # =============================================================================

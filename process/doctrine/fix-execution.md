@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the fill-in for YOUR program; § C is the catalogue of the project the pattern came from, anonymized. -->
+<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the fill-in for YOUR program; -->
 # Fix-execution doctrine — landing what a round found, without minting what it warned about
 
 > **Size note, owed by [`lookup-tables.md`](lookup-tables.md) § A.1.** This sheet is over that
@@ -39,10 +39,8 @@ file-level evidence.
 An item can be well-written, well-cited and still aimed at the wrong **mechanism**. That is the
 failure this pass exists for, and it is invisible from inside the mint.
 
-**Expect the pass to pay.** In the program that produced this sheet, most of the slate needed
-rescoping before implementation — none aimed at a wrong *problem*, several at a wrong *mechanism*,
-two would have re-minted the round's own headline defect, and one systematic mint error was repeated
-across every item (caught once, fixed everywhere).
+**Expect the pass to pay.** A mint often aims at the right *problem* through a wrong *mechanism*,
+and one systematic mint error repeats across every item; the pass catches it once.
 
 **What makes it work — and the first is the one that gets left out.**
 
@@ -221,41 +219,28 @@ false belief in between.
    happens to look* — mechanism, however recoverable the damage is. If something reports it loudly
    and soon, a sentence is enough, and the sentence is cheaper forever.
 
-**Why the second half is not merely permitted but necessary.** The argument against it is that care
-should cover a recoverable failure. Measured against that: a defect class was documented, and then
-**the two people best informed about it in the repository both walked into it within five minutes of
-writing it down** — one while annotating the entry, one while verifying the annotation. The finding
-recorded at the time is the rule's real basis: *the trap does not require inattention, and **care is
-demonstrably not the cure**.* Where a failure is silent, the person best placed to catch it is the
-person least able to, because they are looking at the thing they just did.
+**Why the second half is not merely permitted but necessary.** *Care is not the cure:* where a failure
+is silent, the person best placed to catch it is the person least able to, because they are looking at
+the thing they just did.
 
 **And the counterweight, which is why this is a boundary and not a licence.** When a process fails,
 the instinct is to add process, and machinery accumulated in reaction to failures becomes
-indistinguishable from scar tissue to whoever inherits it
-([`subagent-control.md`](subagent-control.md) § C). At least one member of **this sheet's own § C
-catalogue** was correctly answered by documentation rather than machinery — a guard that fired on an
-honest report, working as designed, whose amendment was to name the exemption where reports are
-written. **A rule enforced by a new subsystem costs more forever than a rule stated once and
+indistinguishable from scar tissue to whoever inherits it. Not every firing owes machinery: a guard that fires on an
+honest report, working as designed, wants its exemption named where reports are written. **A rule enforced by a new subsystem costs more forever than a rule stated once and
 followed**, so the burden of proof sits on the mechanism, and these two tests are how it is
 discharged.
 
-**The worked instance, and it is the added half's first payment.** A board mover's sync could leave a
-metadata commit reachable from no ref at all. **Nothing about it is irreversible** — the commit is
-recoverable from the reflog, and the project this pattern came from recovered one that way. Under an
-*irreversible-only* boundary, every guard for it would have been a sentence. What earned the
-mechanism was the second test: the tree is clean after the commit, so the dirty check cannot see it;
-the commit is not an ancestor of the ref, so the divergence arm reports **in sync ✓**; and the leg's
-own board note **truthfully** says the record was committed. **Nothing reports it, and every later
-reader believes the missing record is present.** That is the shape, exactly.
+**The shape the second half is for:** a metadata commit left reachable from no ref. It is recoverable,
+the tree reads clean and in sync, and the board note truthfully says it was committed, so **nothing
+reports it**.
 
 **State which half you invoked, and why, in the change that invokes it.** A mechanism built without
 naming its half is a mechanism nobody can argue with later — and the two halves have different
 expiry: an act can stop being irreversible, and a silent failure can acquire a report, at which point
 the mechanism should be re-litigated rather than inherited.
 
-*This rule is stated here and nowhere else.* [`subagent-control.md`](subagent-control.md) § C and
-[`live-resources.md`](live-resources.md) § A.10 each argue one side of it from their own evidence and
-point here for the boundary; [`orchestration.md`](orchestration.md) § A.5 applies it. It sits in this
+*This rule is stated here and nowhere else.* [`subagent-control.md`](subagent-control.md) § A.6 and
+[`live-resources.md`](live-resources.md) § A.10 point here for the boundary; [`orchestration.md`](orchestration.md) § A.5 applies it. It sits in this
 sheet because the moment it binds is **while deciding how to fix something**, which is this sheet's
 subject.
 
@@ -561,8 +546,8 @@ answer.** The bullets above cover the coordinator; these cover the topology.
   when, and against which ref, so a peer can tell *"the subject is wrong"* from *"you read it while I
   was moving it"* **without re-running anything**. Better probes are expensive and reduce the rate;
   disclosure is free and makes the residue diagnosable, which is the property that actually matters.
-  *The measured instance — a correct measurement carrying an invented attribution — is
-  [`instruments.md`](instruments.md) § C's last example, and the rule is its § A.9.*
+  *A correct measurement can carry an invented attribution; the rule is
+  [`instruments.md`](instruments.md) § A.9.*
 
 ---
 
@@ -584,46 +569,9 @@ answer.** The bullets above cover the coordinator; these cover the topology.
 6. **Your per-effect confirming reads** (§ A.5d, remedy 2) — one row per class of effect your work
    actually produces, each naming **what is asked** rather than what is reported: the file, the log,
    the remote, the board, the guard's red. **A wrapper is one implementation of a row, never the
-   rule** — the kit requires only git and a POSIX shell, so a row is satisfied by a habit, a
+   rule** — the kit requires only git and bash, so a row is satisfied by a habit, a
    checklist line or a script, and a project that has built a wrapper names it here as its
    instance. `<fill-in>`
 7. **Your consent-id policy for full-suite runs** (§ A.10). `<fill-in>`
 8. **Your writable homes, and which one each tool reads** (§ A.11). `<fill-in>`
-9. **Your own § C.** It will be more convincing to your team than the one below.
-
----
-
-## § C — Worked example: the originating project's catalogue (anonymized)
-
-> Shapes, not incidents. Each happened **under the practices above** during one fix program, and each
-> names the amendment — a sentence where a sentence carries it, a seam fix where it cannot.
-
-| The failure | What it cost | The amendment |
-|---|---|---|
-| A reviewer returned the ratified *"pass, landing deferred"* verdict; the run machinery's schema knew only pass/fail and **halted a successful run** | A completed, fully-green review treated as a stop | § A.8: one authoring site, projected into the machinery's schema; *land-ready* is continue-and-defer, never halt |
-| A multi-step landing script was killed by its caller's timeout between the merge-push and the board move | Partial state; manual completion from the script's own recovery lines | § A.7: idempotent / detectable-as-done steps; recovery printed as normal output; never wrap a landing in a short timeout |
-| A wall-clock gate budget under external host load refused many consecutive legitimate landings | A pipeline blocked for hours; the temptation to bypass a binding gate | § A.6: budget the property; prove the re-cut bites with a planted slowdown |
-| Every item in a slate repeated the same hand-written instruction, and all of them were wrong the same way | A slate's worth of wrong instructions; caught by scrutiny, ruled once | § A.1 catches it; the seam fix **derives** the instruction from the item's own tags instead of restating it per item |
-| The board checker verified the staging worktree's sync and never the main checkout's ahead/behind | A ruling invisible to its successor for a day; a divergence repaired under time pressure | § A.11: the sync check covers every writable home; the session-close ritual asserts it on all of them |
-| Deleted remote branches were re-advertised after a confirmed deletion; a force-push reported success and never applied | Repeated phantom residue; one publish that had to be re-published | § A.7: remote-state claims are dated readings; read back twice; a recurring un-doing escalates |
-| Board folders read from a live checkout mid-branch-switch showed phantom historical files | A false alarm mid-run; diagnosis against a moving surface | § A.11: read board state from the always-on-trunk worktree or a quiet checkout |
-| An enumeration wearing a *"derived rather than typed"* docstring was a hand-typed tuple; a genuinely new member shipped and never joined it | Several shipped statements of a false closed set, one machine-readable | § A.3: a derived label is a claim about **mechanism** — back it with real introspection and a guard proven by planting a new member |
-| A slate's full live-suite runs under single-item consent ids overspent a declared budget several times over | An overrun, disclosed and fully reclaimed; a consent id stretched past its item | § A.10: targeted selection per item; the full suite as its own budgeted decision |
-| A fully-green, individually-reviewed program still shipped many stale sibling statements, a large minority of them false consumer claims | Would have cut a release contradicting itself across surfaces | § A.4b: the pre-cut sweep as a phase; fixes by mechanism; the inventory saved as an addressable contract |
-| A guard forcing closure stamps on cited launch documents fired on a legitimate **mid-program** phase report | A red gate on an honest report | **Working as designed** — the guard's own in-flight exemption carried it. The amendment is **documentation, not machinery**: name the exemption where reports are written |
-
-**The pattern behind the left column** — and it differs from
-[`subagent-control.md`](subagent-control.md) § C's, which is *a claim made where a measurement was
-available*. These are **seams between two artifacts that each held one half of a truth**: a vocabulary
-and a schema, a script and its caller, a checker and the home it did not watch, a label and its
-mechanism, an instruction and the state it described.
-
-**So the cheapest correction is the projection discipline a product already applies to itself: one
-authoring site, everything else derived from it, and a guard that bites when they part. The process
-should hold itself to the rule it enforces on the product.**
-
-> Note the last row before adopting that as a universal: at least one member of this very catalogue
-> was correctly answered by **documentation rather than machinery**. What reconciles this closing
-> line with [`subagent-control.md`](subagent-control.md) § C's caution against accumulating process
-> is **§ A.5b**, which states the boundary and owns it. Both sides of it were paid for; neither is
-> wrong inside its own scope.
+9. **Your own failure catalogue**, each row naming the amendment it earned.

@@ -11,14 +11,14 @@ behind why each rule exists. Drop it into a new or existing repository, point yo
 it runs the process for you — you run `/start` and answer its questions.
 
 **Language- and stack-agnostic in its core.** Works with any codebase, any test framework, any forge. The core
-requires only **git** and a **POSIX shell**; an optional module you enable (`process/MODULES.md`) may need more. It runs on
-**macOS, Linux, or Windows through WSL 2** — on WSL keep the project inside WSL's own filesystem (`~/…`), not under `/mnt/c`, where, by default,
+requires only **git** and **bash 3.2 or later**; an optional module you enable (`process/MODULES.md`) may need more. It runs on
+**macOS, Linux, or Windows through WSL 2** (each release's notes say whether its self-test ran on Linux) — on WSL keep the project inside WSL's own filesystem (`~/…`), not under `/mnt/c`, where, by default,
 every file reads as executable, a new script is committed without its exec bit, and two names that differ only in letter case
 are one file. Native Windows (Git Bash, PowerShell) is not supported.
-Run the self-test (`./scripts/test/run.sh`) as an ordinary user, not root: the cases that make a file unreadable cannot prove
-anything as root and say so. It runs the install smoke; `./scripts/pack.sh unpack selftest` puts the rest on disk first
-([`process/MODULES.md`](process/MODULES.md) § Packs). In a container, start the container with an init (`docker run --init`): without one nothing reaps an
-orphaned process that exits, and a full self-test run leaves many of these zombies behind. Built with
+Run the self-test (`./scripts/test/run.sh`, which needs perl) in a project made from a release zip, as an ordinary user, not
+root: the cases that make a file unreadable cannot prove anything as root and say so. It runs the install smoke. The whole list
+needs `./scripts/pack.sh unpack selftest` first ([`process/MODULES.md`](process/MODULES.md) § Packs) and takes hours; `--core`
+takes minutes and is partial. In a container, start it with an init (`docker run --init`). Built with
 [Claude Code](https://claude.com/claude-code) in
 mind — that's where the skills, agent definitions and hooks under `.claude/` actually run (the hooks stay
 inactive until you copy `.claude/settings.json.example` to `.claude/settings.json`; `process/MANUAL.md` § The
@@ -92,7 +92,7 @@ unzip project-kit-vX.Y.Z.zip -d /path/to/your-project
 cd /path/to/your-project
 ```
 
-(Or clone this repository and copy its contents — the zip is this tree plus `process/KIT-MANIFEST`, which a clone lacks: in the unmodified clone, run `./scripts/kit-manifest.sh` first, then copy.)
+(Or clone this repository and copy its contents: in the unmodified clone, run `./scripts/kit-manifest.sh` first, which writes the `process/KIT-MANIFEST` the zip carries. The clone holds loose the files the zip ships packed, [`process/MODULES.md`](process/MODULES.md) § Packs.)
 
 ## Run it
 
@@ -135,7 +135,7 @@ filesystem-as-kanban board (the folder a file sits in *is* its status), **roles 
 worker wears one role at a time, from a doc that is its workflow), a hard **Dev → QA boundary**
 with a landing gate, a set of **contract sheets** that say what each gate must guarantee, a set of
 **doctrine sheets** that carry the reasoning behind the rules, and **launch-pack orchestration**
-for running a batch of work with minimal human relay. Its core assumes **git and a POSIX shell** — no
+for running a batch of work with minimal human relay. Its core assumes **git and bash** — no
 language, no test framework, no hosted forge. *(Optional modules, which ship off, state their own needs
 ([`process/MODULES.md`](process/MODULES.md)). The hygiene instruments under `scripts/hygiene/` are Python 3,
 standard-library only and never a gate, and `brainstorming`'s visual companion wants Node and is opt-in

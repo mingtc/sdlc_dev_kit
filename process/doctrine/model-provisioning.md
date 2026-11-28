@@ -144,32 +144,3 @@ write what you find into your § B.2 with the date you checked.**
 summary in the adapter's house rules. **The per-tier ladder itself lives in
 [`rigor-tiers.md`](rigor-tiers.md) and is pointed at, never restated** — a second copy of a ladder
 is the thing that goes stale while still reading as authoritative. The seat's own contract stays deliberately silent, per the rider above.
-
----
-
-## Appendix — the originating study (a worked example from the project this pattern came from, anonymized)
-
-> **This appendix is EVIDENCE, not law:** one project's evaluation, on one date, of one
-> model-generation change. What travels is the *shape* of the reasoning and the *kind* of
-> measurement that settled it.
-
-**The trigger.** Workers were provisioned by habit and requested the model as a bare **alias**; the
-alias moved to a new generation. Nothing in the configuration changed — the model under it did — and
-the result was a quota surprise. § A.6 is the rule that came out of it. § A.3's leaf clause came from
-the same study: workers that had the spawn tool and were never told not to use it multiplied cost
-invisibly inside their parents' totals.
-
-**The measurement that settled it.** Grouping recorded runs by how their workers were provisioned
-showed a **~2–5× per-agent spread on comparable work**, explained by two variables and not by task
-difficulty: **effort tier** and **brief width**. The cheapest workers did real multi-file analysis at
-the middle effort tier with one-goal briefs; the most expensive carried maximal effort, maximal
-checklists and maximal verification demands.
-
-**What it recommended, in priority order:** re-tune effort (for that generation, downward); cap
-spawning in every worker brief; delete implementer-side verification scaffolding and keep the
-objective gates; right-size review rigor by tier; length-calibrate outputs; slim briefs to goal,
-constraints and gates; and make the runner honour the ladder, with an explicit default at every call
-site rather than an inherited one.
-
-**What it could not see is § A.6's real lesson:** the alias moving is an event you learn about from
-the meter, not from your configuration.

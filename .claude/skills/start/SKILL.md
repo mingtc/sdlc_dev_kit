@@ -12,7 +12,7 @@ your memory of it.
 
 ## 1. Check the environment
 
-- **Git and a POSIX shell** are the kit core's only hard requirement (the project's `PROJECT.md` may name more tools it needs, and a module the project enables states what it needs).
+- **Git and bash** are the kit core's only hard requirement (the project's `PROJECT.md` may name more tools it needs, and a module the project enables states what it needs).
   Confirm both are on `PATH` (`git --version`, `echo $0` or equivalent). If either is missing, stop
   here and tell the human what to install — nothing else in this skill can run without them.
 - **Claude Code v2.1.277 or later**, if that is the harness: run `claude --version`. An older
@@ -51,13 +51,13 @@ Before deciding which path to take, look for what already exists:
 
 - Does `PROJECT.md` still read as the shipped blank (`<project name>`, `<one or two sentences>`,
   other `<angle-bracket>` placeholders), or has it been filled in?
-- Does `AGENTS.md` still carry the `BOOTSTRAP-SCAFFOLDING` line (`check-board.sh` arm `(g)` already
+- Does `AGENTS.md` still carry the `BOOTSTRAP-SCAFFOLDING` line (`check-board.sh` arm `[g]` already
   checks this — read its verdict rather than grepping for it yourself)?
 - Is there a board at all (`progress/todo/`, `progress/in_progress/`, etc.) with anything in it?
 - Does `process/LOCAL-PROCEDURES.md` exist? Its presence is SEED step 8's closing act, and its
   absence on an otherwise-running project is itself a finding worth surfacing.
 
-`check-board.sh`'s arm `(g)` verdict is the authority on **has day one finished** — use it to
+`check-board.sh`'s arm `[g]` verdict is the authority on **has day one finished** — use it to
 decide which of the two paths below to take, rather than inferring it from the signals above
 yourself. The signals above are for explaining the verdict to the human, not for overriding it.
 
@@ -72,7 +72,7 @@ job is day one, not features. Then:
    actually having SEED's step 3 interview (what is this project?) and its step 6 PM session (mint
    `PRD-001`) as real conversations, not placeholders you fill from a guess.
 3. Do not skip ahead to "what can this project do" territory (section 4 below) until
-   `check-board.sh` arm `(g)` reports graduation complete, or SEED's own "Day one is done when"
+   `check-board.sh` arm `[g]` reports graduation complete, or SEED's own "Day one is done when"
    checklist is satisfied.
 4. **Unattended (`KIT_UNATTENDED=1`) before day one:** there is no `principal:` yet, so
    `scripts/ask.sh` refuses, and day one has no working-default fallback (`process/SEED.md`, the

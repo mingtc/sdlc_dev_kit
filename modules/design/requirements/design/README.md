@@ -28,7 +28,7 @@ requirements/design/tokens/<ns>.tokens.json (+ .dark, .wire)  DTCG source of tru
   area, same header), not directories. A second PRD adds story ids to existing rows and adds no directory.
 - **One canvas per product**, split by platform or major area once it outgrows 512 files or 40 pages.
 - `views` and `tokens` are reserved names: no canvas takes either. `views/` is a `generated` CORPUS bucket.
-- Dated design **passes** (the parked UI Designer's) live in `dev/design-passes/`, never here.
+- Dated design **passes** live in `dev/design-passes/`, never here.
 
 ## 2. Identity
 

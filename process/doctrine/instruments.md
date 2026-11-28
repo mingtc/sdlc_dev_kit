@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern, in two parts with a seam; § B is the fill-in for YOUR instruments. The worked example is this kit's own harness, so nothing here needs anonymizing. -->
+<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern, in two parts with a seam; § B is the fill-in for YOUR instruments. -->
 # Instrument doctrine — an instrument is believed only when it has been watched failing
 
 **What this governs.** Anything whose job is to *notice*: a guard, a gate, a drift report, an
@@ -841,52 +841,3 @@ is stale.** That is a good trade and a real blind spot, and § A.4 is where it g
    `<fill-in>`
 9. **For each pair of completeness measures, which direction of disagreement is the finding**
    (§ A.10) — and which operands each one does **not** cover. `<fill-in>`
-
----
-
-## § C — Worked example: this kit's own self-test harness
-
-> Not anonymized, because it is ours. Read `scripts/test/cases/` (`check-board.sh`, `landing.sh`,
-> `harness.sh`; after `./scripts/pack.sh unpack selftest`) and `scripts/test/lib/fixtures.sh` alongside this; `scripts/test/run.sh` is only the
-> entry point.
->
-> **These examples are the harness's DESIGN, not its bugs:** structure that exists **because** the
-> rule is followed, plus one historical instance with its repair.
-
-**The ablation (§ A.2), done properly.** The harness's board-checker cases do not merely assert that
-a drift finding appears. A control leg **strips the check under test out of the sandbox's copy** of
-the drift report, re-runs a board that *did* produce a finding, and asserts the finding is **gone** —
-so a passing leg is attributable to the check's logic rather than to any output the script happened
-to emit. Two guards on the ablation itself are the part worth copying: it **refuses to proceed if the
-ablated copy no longer parses**, and **if the ablation removed nothing**. An ablation that silently
-removed nothing is § A.2's own defect one level up.
-
-**The probe that was deliberately NOT written (§ A.3).** Two cases carry an explicit note that a
-capability probe was **left out on purpose** — a board-checker case, about the drift report still
-containing its check, and the gate-runner case, about the runner carrying any particular gate. *Two
-different subjects, one reasoning*, and the reasoning is the transferable half: such a probe *"would
-turn the check being deleted into a SKIP instead of a FAIL"* — the exact regression those
-cases exist to catch. The decision and its reason are recorded **in the harness**, next to the cases
-they govern. That comment is where this sheet's § A.3 came from.
-
-**A neutralizing fixture (§ A.1).** The harness copies the real repository's scripts into a sandbox, and
-with them an adopter's own configuration, so a run inside a configured project asserted that project's
-setup instead of the kit's frame. A neutralizing step now takes the adopter's config back out before any
-case runs, and **refuses loudly if a stamp survives it** rather than proceeding with a fixture that would
-grade the wrong thing. Running the harness somewhere its author had not is how it was found, which is
-§ A.1's whole instruction.
-
-**A vacuous green, and the shape of its repair (§ A.2, § A.4).** The drift report once printed *"every
-scanned subject carries a role prefix"* on a repository with **no history at all** — a green whose
-honest reading is *nothing was scanned*. The repair is the one this sheet prescribes and the one to
-copy: the arm now reports **skipped, with the reason**, and the code keeps the old behaviour's
-description beside it so nobody re-introduces the fall-through.
-
-**And the clearest § A.9 case we have.** The harness's isolation case verifies that the real repository's
-board surfaces are untouched by a run. During a multi-session run it reported *"the harness added a
-mutation to a board surface during the run"*: **the detection was exactly correct** (a surface had changed)
-and **the attribution was wrong** (a concurrent session had edited the file). The case measured a **fact**
-and reported an **attribution**, which a before/after comparison cannot establish over a tree it does not
-own exclusively. **Nothing in the instrument was broken; the sentence it printed was the defect.** The
-case now reports that a board surface CHANGED, names both candidates (the harness broke its isolation, or
-something else wrote to the checkout) and says it cannot tell them apart.

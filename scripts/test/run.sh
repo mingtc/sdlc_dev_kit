@@ -30,8 +30,8 @@
 # WHAT IT IS — and IS NOT
 #   • Pure bash + git, plus `perl`, which rewrites sandbox fixtures and is PROBED AT
 #     STARTUP: its absence is a refusal with the reason. `node` and `python3` are
-#     OPTIONAL — cases needing them SKIP loudly. The KIT's floor is git and a POSIX
-#     shell; perl is the HARNESS's dependency. It tests the SCRIPTS, not the project.
+#     OPTIONAL — cases needing them SKIP loudly. The KIT's floor is git and bash;
+#     perl is the HARNESS's dependency. It tests the SCRIPTS, not the project.
 #   • It is DELIBERATELY NOT wired into scripts/verify.sh — it is an ON-DEMAND
 #     developer/QA tool for proving a change to the board scripts is correct
 #     without risking the real board or the real remote. RUN IT BY HAND AFTER
@@ -146,7 +146,7 @@ done
 command -v perl >/dev/null 2>&1 || {
   echo "run.sh: perl is required by this harness and is not on PATH." >&2
   echo "        It rewrites sandbox fixtures; there is no skip path, because nearly every case" >&2
-  echo "        builds its sandbox with it. The KIT itself needs only git and a POSIX shell —" >&2
+  echo "        builds its sandbox with it. The KIT itself needs only git and bash —" >&2
   echo "        this dependency is the TEST HARNESS's, and it is stated in the header above." >&2
   exit 1
 }

@@ -2,12 +2,12 @@
 # MODULES.md — optional modules
 
 A **module** is an optional overlay the kit ships and a project may switch on. It ships **in the zip,
-disarmed**: everything is under `modules/<name>/`, with every name a harness reads stored the way the core
+disarmed**, under `modules/<name>/` or packed as `packs/<name>.kitpack` (§ Packs), with every name a harness reads stored the way the core
 stores them (`_claude/`, not `.claude/`), so a module that is off is read by nothing and costs no tokens.
 `scripts/module.sh enable <name>` puts it in place; `disable` takes it back. The contract is
 [`contracts/module-lifecycle.md`](contracts/module-lifecycle.md); `modules/README.md` indexes what ships.
 
-**Why a module and not core:** the core requires git and a POSIX shell and nothing else. Whatever needs more,
+**Why a module and not core:** the core requires git and bash and nothing else. Whatever needs more,
 or that some projects want and others would find in the way, is a module: the project decides, and nothing
 loads until it does.
 
