@@ -8,7 +8,7 @@ This file describes the development-process kit you are running — not your pro
 release notes are whatever your `scripts/release.sh` declares in its `RELEASE_DOCS` seam.
 
 - **Which version am I on?** [`KIT-VERSION`](KIT-VERSION), one line, beside this file.
-- **Older releases** are in [`KIT-RELEASE-HISTORY.md`](KIT-RELEASE-HISTORY.md), unchanged but for added `Verify:` lines and two grouped obligations (its header says which); `kit-upgrade.sh` reads both files.
+- **Older releases' Action required entries** are in [`KIT-RELEASE-HISTORY.md`](KIT-RELEASE-HISTORY.md); `kit-upgrade.sh` reads both files.
 - **The full engineering log** — every change with its reasoning, and the change file behind it —
   lives with whoever maintains the kit (`PROJECT.md` § The kit, upstream names them), not in this copy. A copy of it here would go stale the day
   you started editing your kit, and it links to files that exist only where the kit is maintained.
@@ -318,6 +318,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **`process/KIT-RELEASE-HISTORY.md` now holds only the Action required entries of older releases**, the part `kit-upgrade.sh` reads; their other entries no longer ship. The upgrade replaces the file; an older release's own zip holds its full notes. No action required.
 - **The parked UI Designer role and its worker are no longer shipped.** `.claude/roles/archive/ui-designer.md` and `.claude/agents/ui-designer-worker.md` leave the kit. The upgrade lists each as no longer shipped: delete them and the UI-Designer row of `PROJECT.md` § Roles, or keep them if your project woke the role. The `UIDesigner` commit tag stays accepted, so your history reads as before. No action required.
 - **Documentation corrections: the core's floor, statements that had gone false, and the doctrine's worked examples.** The floor is now stated as git and bash 3.2 or later, which the kit's scripts already needed. The doctrine sheets keep each rule and its reason, without the source project's worked examples. `process/EXTRACTION.md` drops its paid debts and the stamping debt, the card templates say which blanks are refused, and these notes drop the upgrade route for releases without `scripts/kit-upgrade.sh`. A file of these you edited is a merge item. No action required.
 - **`archive-progress.sh` keeps a note written under `## Log`, and `register-commit.sh` says once that your checkout still holds the landed copies.** A line written directly under `## Log` before the first dated entry (a resume pointer) used to be rotated into history with the oldest entries; it stays in `progress.md` now, ahead of the retained entries. When a landing of more than three paths leaves copies in your checkout, `register-commit.sh` prints one `Note:` per kind of copy (untracked, staged, edited) with a count and every path, where it printed one per path. No action.

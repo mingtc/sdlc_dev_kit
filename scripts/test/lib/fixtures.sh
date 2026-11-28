@@ -1017,8 +1017,9 @@ _plant_in_function() {
 
 # =============================================================================
 # THE RELEASE NOTES, READ WHERE THEY ARE. `release-kit.sh`'s roll moves every released section but the newest out of
-# process/KIT-RELEASE-NOTES.md into process/KIT-RELEASE-HISTORY.md, so a case that reads a RELEASED item out of the notes alone is green on every tree
-# before the cut and red on every released one, from the cut after its item's release. A case that reads a released item reads both, in this order,
+# process/KIT-RELEASE-NOTES.md and keeps only its Action required entries, in process/KIT-RELEASE-HISTORY.md, so a case that reads a RELEASED item
+# out of the notes alone is green on every tree before the cut and red on every released one, from the cut after its item's release; an item under
+# another heading leaves the kit then. A case that reads a released Action required item reads both, in this order,
 # through these: one reader here, not a copy per case. A case that reads § Unreleased on purpose (the release gates' own fixtures) does not use them.
 # =============================================================================
 notes_files() {   # -> the notes, then the history, each only if this tree carries it

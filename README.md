@@ -295,8 +295,8 @@ without one.
   release by release, and **what an adopted project has to do about it**. Upgrading runs the newer
   kit's `scripts/kit-upgrade.sh`, which replaces a file only when you have not changed it (the files
   `kit-init.sh` fills in on day one are yours; every other file it leaves byte-identical to the kit).
-- **[`process/KIT-RELEASE-HISTORY.md`](process/KIT-RELEASE-HISTORY.md)** — the older releases' sections
-  of those notes, unchanged. `kit-upgrade.sh` reads it with them.
+- **[`process/KIT-RELEASE-HISTORY.md`](process/KIT-RELEASE-HISTORY.md)** — the Action required entries
+  of older releases. `kit-upgrade.sh` reads it with those notes.
 
 ## Conventions used throughout
 
