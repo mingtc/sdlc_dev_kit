@@ -321,6 +321,8 @@ columns and never the cards.*
 
 ### Changed
 
+- **`kit-upgrade.sh` now refuses an untracked `.kit-upgrade` that is a symbolic link (`upgrade-staging-link`).** It removed the link as a killed run's leftover and carried on; what the link pointed at was not touched. A link inside an untracked leftover directory is refused the same way. Remove the link, then run the upgrade again.
+
 - **The self-test no longer turns red in a project that added a role.** The migration's kill case compared the role set with the kit's own four tags, so a role line in `process/ROLES` read as a defect in the migration; it now reads your set from that file. No action required.
 
 - **An upgrade from 0.12.1 or older can now finish.** The `[0.12.2]` entry about `check-board.sh`'s graduation arm runs its `Verify:` command with `--full`: since 0.13.0 the default report folds a graduation arm with no finding, so the line the command looks for was not printed and `kit-upgrade.sh --finish` refused a project that had done the work. No action required.

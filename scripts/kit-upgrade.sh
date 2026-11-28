@@ -795,6 +795,9 @@ ver_ok "$CUR_V" || kit_refuse 1 upgrade-version-unreadable \
   "Next: write the version this project runs there, as its release shipped it, commit it, then run this again."
 
 # ── AN UPGRADE ALREADY IN PROGRESS ────────────────────────────────────────────
+# The staging directory is the run's own: a link in it takes a staged copy, or a copy --finish reads, to wherever it points.
+# Judged before anything below removes or writes: a leftover's removal would take an untracked link and say nothing.
+[ -z "$(staging_link)" ] || refuse_staging_link
 # A staging directory with no checklist beside it, none of it committed, is what a run killed before its checklist left:
 # the checklist is the last thing written, so there is nothing to resume from and the run starts over.
 if [ ! -f "$CL" ] && [ -e "$ST" ] && [ -z "$(cd "$TGT" && git ls-files -- "$STAGE_DIR" 2>/dev/null | sed -n '1p')" ]; then
@@ -1413,8 +1416,6 @@ MODNAMES_EOF
     exit 0
   fi
 fi
-# The staging directory is the run's own: a link in it takes a staged copy, or a copy --finish reads, to wherever it points.
-[ -z "$(staging_link)" ] || refuse_staging_link
 for p in ${WRITE[@]+"${WRITE[@]}"}; do put "$(write_src "$p")" "$TGT/$p" || fail_write "$p"; N_WROTE=$((N_WROTE + 1)); done
 # The enabled modules' files, and their record.
 while IFS= read -r mn; do

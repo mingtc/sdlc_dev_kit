@@ -1154,7 +1154,7 @@ case_help_advertises_exactly_what_the_role_arm_accepts() {
     [ -n "$hit" ] && literal_carriers="$literal_carriers$(basename "$f")[$hit] "
   done
   [ -z "$literal_carriers" ] \
-    || cf "a help window still carries a role-set LITERAL, which is a second copy of the set in a shape the initializer's matcher may not be able to rewrite: $literal_carriers— render it from the seam with the @ROLE_SET@ token instead"
+    || cf "a help window still carries a role-set LITERAL, which is a second copy of the set in a shape the initializer's matcher may not be able to rewrite: ${literal_carriers}— render it from the seam with the @ROLE_SET@ token instead"
 
   # ── PER MEMBER. Every arm below runs for every member of population 1, so a tool that adopts
   #    the token inherits the whole case rather than only the parts somebody remembered.

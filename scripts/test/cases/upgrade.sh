@@ -674,8 +674,9 @@ LINK_ROWS
 # `.kit-upgrade` in the project is a committed symbolic link to a directory outside it. The run stages its copies of the new
 # kit's version, manifest, notes and scripts/lib there, so each would land outside the project: it is refused before any file
 # is written, naming the link and the way on, and the directory outside stays empty. The same for a link inside a real
-# staging directory, and for --finish over one. (control) The same project with a
-# plain directory stages as before.
+# staging directory, and for --finish over one. An UNTRACKED link is what a first run looks at before it removes a killed
+# run's leftover: the refusal comes first, the link stays and the file behind it survives; the same for an untracked link inside
+# an untracked leftover. (control) The same project with a plain directory stages as before.
 # =============================================================================
 case_kit_upgrade_refuses_a_staging_directory_that_is_a_symbolic_link() {
   cf_reset
@@ -696,7 +697,7 @@ case_kit_upgrade_refuses_a_staging_directory_that_is_a_symbolic_link() {
   [ -z "$(ls -A "$o")" ] || cf "files landed where the link points: $(ls -A "$o" | tr '\n' ' ')"
   [ -L "$KU_T/.kit-upgrade" ] || cf "the link was removed"
   [ ! -e "$KU_T/$KU_CHECKLIST_REL" ] || cf "a checklist was written though the run refused"
-  # (inside) a real staging directory holding a committed link: refused (as an upgrade in progress, before the link check), nothing outside.
+  # (inside) a real staging directory holding a committed link: refused, nothing outside.
   _ku_pair 0.1.0 0.2.0
   rm -rf "${o:?}"; mkdir -p "$o" "$KU_T/.kit-upgrade"
   ln -s "$o" "$KU_T/.kit-upgrade/lib"
@@ -712,6 +713,25 @@ case_kit_upgrade_refuses_a_staging_directory_that_is_a_symbolic_link() {
   [ "$(_ku_rc fl-fin)" != 0 ] || cf "(finish) --finish exited 0 over a link inside the staging directory: $(_ku_out fl-fin)"
   [ "$(_ku_recs "$KU_T/.progress-records" upgrade-staging-link)" -ge 1 ] || cf "(finish) no refusal=upgrade-staging-link record: $(_ku_out fl-fin)"
   [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || cf "(finish) the refused --finish stamped the version"
+  # (untracked) the same link, never committed, with a file behind it: refused before anything is removed.
+  _ku_pair 0.1.0 0.2.0
+  rm -rf "${o:?}"; mkdir -p "$o"; printf 'mine\n' > "$o/keep.txt"
+  ln -s "$o" "$KU_T/.kit-upgrade"
+  _ku_run untracked --into "$KU_T"
+  [ "$(_ku_rc untracked)" != 0 ] || cf "(untracked) the upgrade exited 0 over an untracked linked staging directory: $(_ku_out untracked)"
+  [ "$(_ku_recs "$KU_T/.progress-records" upgrade-staging-link)" -eq 1 ] || cf "(untracked) no single refusal=upgrade-staging-link record: $(_ku_out untracked)"
+  grep -F 'Next:' "$SB_TMP/untracked.out" >/dev/null || cf "(untracked) the refusal has no Next line: $(_ku_out untracked)"
+  [ -L "$KU_T/.kit-upgrade" ] || cf "(untracked) the link was removed or replaced"
+  { [ "$(ls -A "$o")" = keep.txt ] && [ "$(cat "$o/keep.txt")" = mine ]; } || cf "(untracked) what the link points to changed: $(ls -A "$o" | tr '\n' ' ')"
+  [ ! -e "$KU_T/$KU_CHECKLIST_REL" ] || cf "(untracked) a checklist was written though the run refused"
+  # (untracked-inner) an untracked leftover directory holding a link: refused, not removed.
+  _ku_pair 0.1.0 0.2.0
+  mkdir -p "$KU_T/.kit-upgrade"; ln -s "$o" "$KU_T/.kit-upgrade/lib"
+  _ku_run untracked-in --into "$KU_T"
+  [ "$(_ku_rc untracked-in)" != 0 ] || cf "(untracked-inner) the upgrade exited 0 over a link inside an untracked leftover: $(_ku_out untracked-in)"
+  grep -F 'upgrade-staging-link' "$SB_TMP/untracked-in.out" >/dev/null || [ "$(_ku_recs "$KU_T/.progress-records" upgrade-staging-link)" -ge 1 ] || cf "(untracked-inner) not refused as upgrade-staging-link: $(_ku_out untracked-in)"
+  [ -L "$KU_T/.kit-upgrade/lib" ] || cf "(untracked-inner) the link was removed"
+  [ "$(cat "$o/keep.txt")" = mine ] || cf "(untracked-inner) the file behind the link changed"
   # (control) a directory there.
   _ku_pair 0.1.0 0.2.0
   _ku_run plain --into "$KU_T"
