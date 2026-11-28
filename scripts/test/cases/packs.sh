@@ -933,6 +933,7 @@ case_pack_verify_reports_a_partly_unpacked_pack() {
     [ "$PKC_RC" -eq 1 ] || cf "(partly, '$how') exited $PKC_RC, want 1: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-200)"
     case "$PKC_OUT" in *"2 of 3"*) ;; *) cf "(partly, '$how') does not say 2 of 3 members are on disk: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-200)" ;; esac
     case "$PKC_OUT" in *"Next: "*"pack.sh unpack fix"*) ;; *) cf "(partly, '$how') has no Next: naming the unpack: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+    case "$PKC_OUT" in *"Next: ./scripts/pack.sh unpack fix"*"./scripts/pack.sh remove "*) ;; *) cf "(partly, '$how') does not give both commands by their path: $(printf '%s' "$PKC_OUT" | grep Next | cut -c1-240)" ;; esac
   done
   [ "$(_pkc_nfiles "$t/p/docs")" -eq 1 ] || cf "(partly) verify wrote or removed a file"
   ( cd "$t/p" && KIT_PROGRESS_DIR="$t/rec" ./scripts/pack.sh verify fix </dev/null >/dev/null 2>&1 )

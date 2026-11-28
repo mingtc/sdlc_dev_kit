@@ -244,7 +244,7 @@ case "$CMD" in
       done <<< "$names"
       [ -z "$bad" ] || kit_refuse 1 pack-damaged "Error: not whole:$bad" "$NEXT_DAMAGED"
       [ -z "$partly" ] || kit_refuse 1 pack-partly-unpacked "Error: partly unpacked:$partly. Only part of what such a pack carries is on disk, so only part of it runs." \
-        "Next: $unpack_them (writes the missing members and keeps the ones on disk); or take the unpacked ones out again: $(basename "$0") remove <name> for what unpack wrote, git rm for members the project committed."
+        "Next: $unpack_them (writes the missing members and keeps the ones on disk); or take the unpacked ones out again: ./scripts/$(basename "$0") remove <name> for what unpack wrote, git rm for members the project committed."
     fi ;;
   unpack)
     if [ "$ARG" = "--all" ]; then names="$(pack_names)"; else pack_file "$ARG"; names="$ARG"; fi

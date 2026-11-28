@@ -2187,6 +2187,18 @@ case_agent_model_pins_match_their_declaration() {
     [ -d "$d" ] && ad="$d"
   done
   if [ -z "$ad" ]; then skp "agent model pins match their declaration" "no agents/ directory"; teardown; return; fi
+  # THE KIT'S OWN FILES ONLY. An agent file process/KIT-MANIFEST does not list is the project's (one it added, or one the
+  # kit no longer ships and it kept, as an upgrade offers), and its pin is the project's choice: neither branch judges it.
+  local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" shipped="$SB_TMP/shipped-agents" af
+  [ -f "$man" ] || _fixture_die "case_agent_model_pins_match_their_declaration: process/KIT-MANIFEST is absent, which the startup guard should already have refused."
+  mkdir -p "$shipped" || _fixture_die "case_agent_model_pins_match_their_declaration: no scratch directory"
+  for af in "$ad"/*.md; do
+    [ -e "$af" ] || continue
+    if awk -v p="${af#"$REAL_REPO_ROOT"/}" '!/^#/ && $2 == p { f = 1 } END { exit !f }' "$man"; then
+      cp "$af" "$shipped/" || _fixture_die "case_agent_model_pins_match_their_declaration: could not copy ${af##*/}"
+    fi
+  done
+  ad="$shipped"
 
   local orch="" rd
   for rd in "$REAL_REPO_ROOT/_claude/roles" "$REAL_REPO_ROOT/.claude/roles"; do
