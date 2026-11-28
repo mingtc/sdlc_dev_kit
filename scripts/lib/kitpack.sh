@@ -2,8 +2,8 @@
 # KIT-CLASS: KIT — the one reader, and the one builder, of a kitpack: project files the zip ships packed. See process/EXTRACTION.md.
 #
 # A kitpack is ONE git bundle holding ONE root commit whose tree is the packed files, at the paths
-# they unpack to. Reading one needs git and a POSIX shell and nothing else: no tar, gzip, unzip,
-# perl or python. Run it as a program: sh scripts/lib/kitpack.sh <verb> …
+# they unpack to. Reading one needs nothing past the kit's floor (process/EXTRACTION.md): no tar, gzip,
+# unzip, perl or python. Run it as a program: sh scripts/lib/kitpack.sh <verb> …
 #
 #   verify <pack>                     the pack is whole and every member is allowed; prints "ok: N members"
 #   ls     <pack>                     "<mode> <path>" for each member

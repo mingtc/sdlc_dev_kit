@@ -73,6 +73,8 @@ guessed?
 5. **Name what was never exercised.** Every contract the run did not touch is **unproven, not
    passed**, and is listed by name.
 
+**A calibration run's output is findings and doctrine, never a landed product.**
+
 ### A.3 What BOTH rituals must declare — the honest-worker limits
 
 Neither ritual has a sandbox, and pretending otherwise is the one failure that voids the result.

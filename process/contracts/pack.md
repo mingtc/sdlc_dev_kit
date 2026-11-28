@@ -10,7 +10,7 @@ them on disk and to take them off again without a hand edit and without touching
 ## 2. HARD INVARIANTS
 
 - **A pack is one git bundle holding one root commit; its tree is the files, at the paths they unpack to.** Reading
-  one needs git and a POSIX shell and nothing else.
+  one needs nothing past the kit's floor.
   *Why:* the kit's floor is git and bash; an archiver the floor does not name would be a second
   requirement every project meets at the first unpack.
 - **A pack's bytes are a function of its members and the build epoch.**

@@ -1034,7 +1034,7 @@ declaration; it does not duplicate it. Fill it on day one alongside the rest of 
 wrote down. None blocks an adoption; each costs the adopter
 an edit they must be told about. **Every entry is phrased as a property you can CHECK in your own
 copy**, because a debt list that describes somebody else's tree is the same defect as a transcribed
-census.
+census. A number missing here is a debt since paid; numbers are not reused.
 
 ### 4.2 Role docs are kit workflow that accretes project law — settled
 An implementer or reviewer role doc naturally accretes project duties **inside** its Definition-of-Done and

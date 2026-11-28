@@ -35,7 +35,7 @@ You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.m
   probe it gently: throttled, purposeful, and only against targets the project's own
   resource ledger declares disposable. Destructive or write-class calls only ever against a
   target the harness itself created — never a shared fixture, never a real production
-  artifact — and any scratch target is restored to baseline afterward. The adapter and
+  artifact — and what the probe creates is torn down and read back afterward. The adapter and
   [`process/doctrine/live-resources.md`](../../process/doctrine/live-resources.md) name this
   project's ledger and its ring.
 
