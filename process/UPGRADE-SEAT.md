@@ -12,6 +12,11 @@ I own this project. Bring its process folder up to the release at `<path to the 
 **This is your only job:** start, continue or pick up nothing else until it is done or you are blocked
 on something only a person can answer.
 
+**An upgrade is my act, as the operator.** It runs attended, or under the project's normal
+`.claude/settings.json`, and never under the unattended profile
+(`.claude/settings.unattended.json.example`, or a copy of it): that profile denies calls the steps below
+make (`kit-upgrade.sh`, `scripts/test/run.sh`, `pack.sh`), so the upgrade would stall on them.
+
 The upgrade is authorised in full, including replacing the instructions file that governs you
 (`AGENTS.md`, or `CLAUDE.md` when the project's adapter still has that name) if the checklist calls for
 it. Do not stop to confirm that part.
