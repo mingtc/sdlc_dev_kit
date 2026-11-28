@@ -34,7 +34,7 @@ this section say where its class lives instead** — opening those files will no
 absence is a derivation from something about the file rather than an omission.
 
 **The `KIT` in `KIT-CLASS:` is this convention's own word — it is NOT the identifier prefix, and it
-does not change when a project stamps one.** It only looks like the prefix because the shipped
+does not change when a project picks its prefix.** It only looks like the prefix because the shipped
 placeholder prefix is also `KIT`: a prefix substitution that matched the key would leave
 `<!-- XYZ-CLASS: KIT — … -->` in every marked file and every card minted from one, a line that refutes
 itself. A tool that rewrites the
@@ -189,21 +189,17 @@ block as its `KIT-CLASS:` marker:
 # KIT-DISPOSITION: FILL — <what is not done until it is done>
 ```
 
-**The form is constrained by three shipped mechanisms, and each one decided a part of it:**
+**The form is constrained by shipped mechanisms, and each one decided a part of it:**
 
 - **It sits in the SAME comment block as `KIT-CLASS:`**, never in a block of its own. `kit_rehead_card`
   (`scripts/lib/card-head.sh`) strips the `KIT-CLASS:` comment block when it mints a live card and
   **asserts the marker is gone afterwards**; a disposition in a separate block would survive into live
   cards, where it has no meaning — a minted card is nobody's day-one obligation. Sharing the block
   means the strip takes both, which is the behaviour we want and is already tested.
-- **It survives `kit-init.sh`'s prefix substitution because every marker key is sentinel-protected,
-  from one list.** `KIT-DISPOSITION:` begins with `KIT-`, same as `KIT-CLASS:`, and the rewrite of
-  `<old-prefix>-` to the adopter's prefix would mangle either one the same way. The initializer hides
-  every key named in its one marker-key list behind its own sentinel before that rewrite and restores
-  it after, wherever the rewrite walks (`.claude/templates/`, `.claude/roles/`) — so a marker key is
-  exempt because it is on that list, not because of where it lives. A later marker key joins the
-  list once. `PROJECT.md`'s marker survives for a different reason: its stamp rewrites only
-  `<PREFIX>`, never `<old-prefix>-`; widen that stamp and it needs the same hiding.
+- **No initializer rewrite reaches it.** `kit-init.sh` writes no kit file. The one rewrite of kit
+  files left is `scripts/lib/unstamp.sh`'s, which an upgrade runs to reverse the values an older
+  initializer wrote: it hides every marker key on its one list behind a sentinel before it
+  substitutes, so a later marker key joins that list once.
 - **It is stripped at graduation with everything else in the block**, and that is why **a REPLACE
   file's replace-me instruction still does not live here.** § The marker and graduation states the
   rule: an instruction must not live inside a marker on a file whose marker will be removed. A
@@ -341,6 +337,7 @@ names the guard whose job is to keep it honest.
 | `LICENSE` | MIT — covers the kit's own mechanism (`scripts/`, `process/`, `.claude/`). Travels unedited; see its own text for why MIT specifically (the vendored Dev skill set). |
 | `LICENSE-CONTENT` | CC0-1.0 — covers the scaffold content you copy, edit and eventually delete (templates, the bootstrap files). Travels unedited. |
 | `LICENSE-THIRD-PARTY` | Apache-2.0 — the licence and notice of code the design module vendors, kept in core because the module ships packed. Travels unedited; no in-file class, as `LICENSE`. |
+| `.gitattributes` | Pins every program the kit ships to LF line endings, so a checkout with `core.autocrlf=true` still runs them. `KIT`. Adopt unedited. |
 | `docs/README.md` | The `docs/` directory's purpose statement — reference material the project did not write. Travels unedited; **everything else you put in there is yours.** |
 | `dev/` | The working-records tree. Its index (`dev/README.md`) carries a discipline that travels and rows that are yours — every file you add there gets one; the folder READMEs travel unedited; `dev/downtime-queue.md` is `MIXED` — the queue's shape travels, every row is yours. Everything you add there is yours. |
 | `process/MANUAL.md` | The transferable operating manual. Adopt unedited. |
@@ -356,7 +353,7 @@ names the guard whose job is to keep it honest.
 | `process/KIT-RELEASE-HISTORY.md` | The Action required entries of the releases older than the newest, written at each cut. `scripts/kit-upgrade.sh` reads it with `KIT-RELEASE-NOTES.md`. Adopt unedited. |
 | `process/doctrine/` | Process doctrine. **Every sheet states its own pattern/instance split at the top; obey it** — § A (or the sections it names) travels, and the instance section is a **blank you fill**, not an example to keep. `find process/doctrine -type f` lists them; the doctrine table in `MANUAL.md` is the index, and a new sheet joins that table **in the same change** that creates it. |
 | `process/contracts/` | **The gate contracts — one sheet per gate plus an index.** Per gate: purpose, hard invariants, refusal conditions, what green means, minimal interface, and a pointer to *one* implementation. **This is the route for an adopter who takes NONE of the scripts:** you still owe every invariant in these sheets. Adopt unedited — **a sheet's § 6 is where its implementation pointer belongs, and a citation earlier is a defect to fix rather than a licence to add more.** **Two carve-outs, both deliberate and both outside § 6:** `issue-creation.md` § 3 fixes the meaning of `--dry-run` and `--apply` kit-wide, because that is a rule about the vocabulary every tool shares rather than a description of one implementation; and `config-seam.md` § 2 fixes the POSIX-shell declaration shapes (`NAME="${NAME:-value}"` / `NAME='value'`) — a seam anything must parse textually has to name the syntax it parses. Some sheets describe no script at all, and each says so in its own § 6. A sheet without a shipped implementation is not an omission: the rule still travels. |
-| `process/templates/` | Fill-in-the-blank shapes — including `KIT-FEEDBACK.skeleton.md`, the one document that flows OUTWARD, sent only when the project chooses (`doctrine/distribution.md` § A.8): copy it to `process/KIT-FEEDBACK.md` on day one, empty rather than fabricated, and write its About block by hand. **Hand-filled** — the initializer stamps `.claude/templates/`, not these, so they carry no prefix literal. Blanks are `<angle brackets>`. **A FILL file has no template here: it ships as its own blank instance and is filled in place.** *A template nothing stamps drifts from the instance it claims to be — every edit reaches the live sheet and none reaches the copy, and nothing in the tree compares them.* |
+| `process/templates/` | Fill-in-the-blank shapes — including `KIT-FEEDBACK.skeleton.md`, the one document that flows OUTWARD, sent only when the project chooses (`doctrine/distribution.md` § A.8): copy it to `process/KIT-FEEDBACK.md` on day one, empty rather than fabricated, and write its About block by hand. **Hand-filled** — the initializer fills none of them, so they carry no prefix literal. Blanks are `<angle brackets>`. **A FILL file has no template here: it ships as its own blank instance and is filled in place.** *A template nothing stamps drifts from the instance it claims to be — every edit reaches the live sheet and none reaches the copy, and nothing in the tree compares them.* |
 | `process/hygiene-checklist.md` | The shapes a hygiene pass looks for, plus two ratchet rules and the anti-pigeonhole reservation. **The cadence is advisory; the pre-cut sweep is MANDATORY when the slate came from a round.** The shapes travel with their **evidence columns blank**. |
 | `process/EXTRACTION.md` | This file. Update its § 4 as you pay the debts down, and **add the debts you discover** — that is ratchet rule 1 applied to a manifest. |
 | `.claude/roles/` | The role docs. Read each one's marker rather than assuming a split: `grep -l 'KIT-CLASS: MIXED' .claude/roles/*.md` returns nothing in this seed, and § 4.2 says why the pull toward `MIXED` was real anyway. |
@@ -432,12 +429,12 @@ route: `move-issue.sh`'s kanban-worktree machinery, generalized from a board mov
 register/PRD/`dev/` path, for a caller sitting in a linked worktree on a branch of its own. `drift-ack.sh` is the one
 writer of `progress/drift-acknowledged.tsv`, which `check-board.sh` reads (`process/contracts/drift-report.md` § 2).
 
-**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/pack-overlay.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/usage.sh` ·
+**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/config-lib.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/mutants.sh` · `lib/pack-overlay.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/unstamp.sh` · `lib/usage.sh` ·
 `hooks/agent-record.sh` · `hooks/require-role.sh` · `hooks/session-start.sh` · `hooks/stop-ask.sh` (wired only in the
 unattended launch profile — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
-`githooks/commit-msg`, which is MIXED — the table below — because the role-set membership it
-enforces is stamped) · `githooks/pre-commit` (KIT — it reads the project's `CODE_GLOBS` out of
-`scripts/config.sh` rather than carrying a stamped part of its own)
+`githooks/commit-msg`, which is MIXED — the table below — its role line being the base every
+project's `process/ROLES` extends or narrows) · `githooks/pre-commit` (KIT — it reads the project's
+`CODE_GLOBS` out of `scripts/config.sh` rather than carrying a project part of its own)
 
 **Extension points (KIT):** a directory the kit reads and a file added to it is the extension.
 `scripts/check-board.d/` holds the `[+<name>]` arms of the drift report (it ships a README; the contract is
@@ -478,12 +475,12 @@ be watching without waiting on the answer. § 2.10 describes it.
 
 | File | The kit half | Your half |
 |---|---|---|
-| `githooks/commit-msg` | write-time enforcement, closed set, instructive refusal — **and its second rule, the refusal of generated co-author trailers and *"Generated with"* lines, which is wholly the kit's**: nothing stamps its marker list and no project edits it | the **membership** of the role set (the initializer stamps it) — **and nothing else in the file**. *The hook enforces two rules; only the first has a project-owned part. A reader who takes this row as describing the whole file will look for a project seam in the second rule and find none, which is the answer, not a gap.* |
+| `githooks/commit-msg` | write-time enforcement, closed set, instructive refusal — **and its second rule, the refusal of generated co-author trailers and *"Generated with"* lines, which is wholly the kit's**: nothing stamps its marker list and no project edits it | the **membership** of the role set, which you change without editing the file: the initializer writes no kit file, and your roles are lines in `process/ROLES` (§ 2.4), where `kit-init --roles` puts them — **and nothing else**. *The hook enforces two rules; only the first has a project-owned part. A reader who takes this row as describing the whole file will look for a project seam in the second rule and find none, which is the answer, not a gap.* |
 | `verify.sh` | one runner, fixed order, one summary block, the narrowed mode and its unskippable floor | the **declared gate table** and the floor's membership |
 | `release.sh` | preflight → bump → attributed commit → annotated tag → push → publish, and the refusals | which files carry the version, which documents are required, whether anything is published at all |
 | `test/run.sh` and what it sources (`test/lib/`, `test/cases/`) | the throwaway sandbox with its own publication target, three-way accounting, capability probes, the test-only marker | any case family that pins **your** facts |
 | `setup.sh` | the shape: environment → install → gate → hooks path | **everything about your language runtime** |
-| `config.sh` | every other knob, taken as-is | `CODE_GLOBS` and `TEST_GLOBS`, which ship empty and which the initializer never stamps (§ 2.1); `check-board.sh` arm `[g]` reports them unfilled |
+| `config.sh` | none in this file: what each knob means, and the functions that read them, are `lib/config-lib.sh`, which an upgrade replaces | the values; `CODE_GLOBS` and `TEST_GLOBS` ship empty and the initializer never fills them (§ 2.1); `check-board.sh` arm `[g]` reports them unfilled |
 | `.env.example` | the kit's own entries, complete | the **project block** below them |
 | `.gitignore` | the kit's own entries, complete | the marked **build-artifact section** |
 
@@ -596,17 +593,17 @@ you want to know what the initializer is doing to your repository. **A non-shell
 
 ## 2. CONFIGURE — the seams, with their real knobs
 
-### 2.1 `scripts/config.sh` — read the file; these are its knobs
+### 2.1 `scripts/config.sh` holds the values; `scripts/lib/config-lib.sh` says what each knob means
 
 | Knob | What it controls |
 |---|---|
 | `ISSUE_PREFIX` | The prefix in item filenames and headers — `${ISSUE_PREFIX}-001-<slug>.md`. Used by every creating script and by the archive sweep. **Changing it takes effect on the next invocation; existing files are NOT renamed** — history keeps the identifiers it was born with. |
 | `PRD_PREFIX` | The spec prefix. The default is fine for most projects. |
-| `PROJECT_NAME` | The project's own name, stamped by `kit-init.sh` alongside the two prefixes. |
+| `PROJECT_NAME` | The project's own name, filled by `kit-init.sh` alongside the issue prefix. |
 | `validate_issue_id()` | The shared read-only guard: requires an id, enforces the declared shape, hard-errors on an id already live, and **warns** when the id appears only in the archive. Creating scripts are deliberately **stateless** — the caller supplies the number, and `next-id.sh` suggests it. |
-| `CODE_GLOBS` | The code-vs-metadata boundary (§ 2.6), read by `scripts/githooks/pre-commit`. **Ships empty; `kit-init.sh` never touches it.** What empty means and how to declare it empty on purpose are the comment above the array in `config.sh`. |
-| `TEST_GLOBS` | The test-path definition the ablation-record rule needs, read by `scripts/finish-pr.sh`. **Ships empty; `kit-init.sh` never touches it.** Its convention is the comment above the array in `config.sh`. |
-| `POST_MERGE_PREP` | An optional command that prepares each fresh worktree a gate runs in: `scripts/finish-pr.sh` before and after the merge, and the move to `qa_complete/` (`scripts/lib/qa-gate.sh`). Declared and explained in `config.sh`; what the landing does with it is [`contracts/landing-gate.md`](contracts/landing-gate.md) § 4. |
+| `CODE_GLOBS` | The code-vs-metadata boundary (§ 2.6), read by `scripts/githooks/pre-commit`. **Ships empty; `kit-init.sh` never touches it.** What empty means and how to declare it empty on purpose are its entry in `scripts/lib/config-lib.sh`. |
+| `TEST_GLOBS` | The test-path definition the ablation-record rule needs, read by `scripts/finish-pr.sh`. **Ships empty; `kit-init.sh` never touches it.** Its convention is its entry in `scripts/lib/config-lib.sh`. |
+| `POST_MERGE_PREP` | An optional command that prepares each fresh worktree a gate runs in: `scripts/finish-pr.sh` before and after the merge, and the move to `qa_complete/` (`scripts/lib/qa-gate.sh`). Declared in `config.sh`, explained in `scripts/lib/config-lib.sh`; what the landing does with it is [`contracts/landing-gate.md`](contracts/landing-gate.md) § 4. |
 | The publication remote *(not a `config.sh` knob: `KWT_REMOTE`, in `scripts/lib/kanban-worktree.sh`)* | Every fetch / push / remote-ref operation in the auxiliary checkout goes through it. Override for a fork or mirror workflow with a one-off environment value. |
 | The **trunk** | *not a variable* — **a resolution chain** in `scripts/lib/kanban-worktree.sh`: `<remote>/HEAD`, then `init.defaultBranch`, then the literal `KWT_TRUNK_LAST_RESORT`. Every step after the first **warns** and does not refuse, so a guessed trunk still runs. The initializer therefore **confirms** it up front (§ 1.3, row 1) rather than letting the chain decide. |
 
@@ -741,22 +738,22 @@ table below is the list, and the table is the count — and naming only the adap
 drifts: a hook that accepts a role the board mover does not leaves the seat that holds it
 unable to move a card, borrowing another hat.
 
-**THE TABLE HAS TWO REGISTERS AND THEY BEHAVE OPPOSITELY.** Some rows are seams that carry the kit's
-own role set (`kit-init --roles` used to rewrite them; it now writes the project's difference into `process/ROLES` and edits none, so a
-`yes` below says the seam holds the kit's literal); others are documentation it **deliberately never touches**. A reader who cannot tell them
-apart can go wrong in two opposite directions:
-add a new enforcing seam and assume the initializer would find it, or "fix" the initializer to also
-rewrite the adapter. The `Stamped?` column is the register, and it is mechanical rather than prose.
+**THE TABLE HAS TWO REGISTERS AND THEY BEHAVE OPPOSITELY.** Some rows are seams that hold the kit's
+own role set as a literal: no tool rewrites them, and a project's set is its difference from that
+literal, written in `process/ROLES` (`kit-init --roles` writes it there). Others are documentation the
+project writes by hand. A reader who cannot tell them apart can go wrong in two opposite directions:
+edit a seam's literal to add a role, which an upgrade then hands back as a merge, or expect a tool to
+fill the adapter's tables. The `Kit literal?` column is the register.
 
-| File | Register | Stamped? | What it holds | Note |
+| File | Register | Kit literal? | What it holds | Note |
 |---|---|---|---|---|
-| `scripts/githooks/commit-msg` | **ENFORCING** | yes | The expression the hook enforces | Kept as a named variable **on its own line** so it can be *derived*, never re-hardcoded. **This row is the source the other enforcing rows are stamped FROM**, and it is the BASE layer: the hook extends it at run time with the layers below |
+| `scripts/githooks/commit-msg` | **ENFORCING** | yes | The expression the hook enforces | Kept as a named variable **on its own line** so it can be *derived*, never re-hardcoded. **This row is the source the other enforcing rows' defaults copy**, and it is the BASE layer: the hook extends it at run time with the layers below |
 | `scripts/move-issue.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** The whitelist and both error messages now derive from the hook at run time through [`lib/role-set.sh`](../scripts/lib/role-set.sh)'s `kit_role_resolve`, and the usage text through `kit_role_display` | A role missing here cannot move the board **at all**. **Preserve the derivation**; the default is the part that drifts, so correct IT. **The remaining literal is reached only when the hook is UNREADABLE, which is why it is a default and not a copy**: a literal beside a readable authority can drift from it, one reached only in the authority's absence cannot. The project's own set is read through `lib/role-set.sh` from the hook and `process/ROLES` (`kit-init --roles` writes the difference there and edits no script), so this literal stays the kit's own default and is never rewritten for a project |
 | `scripts/check-board.sh` | **ENFORCING** | yes | The attribution scan — it **derives** the base from the hook and extends it with the layers read from the same source, with a literal fallback for the base | **Preserve the derivation**; the fallback is the part that drifts, so correct *it* |
-| `scripts/subtask.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** Its `move` arm's whitelist and both error messages derive through `kit_role_resolve`; its usage text derives through `kit_role_display` | Validated **before** any mutation: an unvalidated role reaches the commit subject, the hook rejects it mid-operation, and the shared kanban worktree loses the move. **Same shape as `move-issue.sh` above, and kept in this file for the same reason:** the initializer's glob cannot reach `lib/` |
-| `scripts/register-commit.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** Its `--role` check derives through `kit_role_resolve` before the kanban worktree is touched | **Same shape as `move-issue.sh` above, and kept in this file for the same reason:** the initializer's glob cannot reach `lib/` |
-| `PROJECT.md` | DOCUMENTATION | **no** | The *Roles — active vs parked* table, one row per role doc | The project-facts sheet requires the table and the initializer does not touch it, so it goes stale by hand like the adapter's. |
-| The adapter (`AGENTS.md`) | DOCUMENTATION | **no** | The human-readable role table + the commit-prefix table | The source of truth a reader consults. Never stamped: it is `REPLACE`-class and the project writes it |
+| `scripts/subtask.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** Its `move` arm's whitelist and both error messages derive through `kit_role_resolve`; its usage text derives through `kit_role_display` | Validated **before** any mutation: an unvalidated role reaches the commit subject, the hook rejects it mid-operation, and the shared kanban worktree loses the move. **Same shape as `move-issue.sh` above** |
+| `scripts/register-commit.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** Its `--role` check derives through `kit_role_resolve` before the kanban worktree is touched | **Same shape as `move-issue.sh` above** |
+| `PROJECT.md` | DOCUMENTATION | **no** | The *Roles — active vs parked* table, one row per role doc | The project-facts sheet requires the table and no tool writes it, so it goes stale by hand like the adapter's. |
+| The adapter (`AGENTS.md`) | DOCUMENTATION | **no** | The human-readable role table + the commit-prefix table | The source of truth a reader consults. No tool writes it: it is `REPLACE`-class and the project writes it |
 
 **The set has layers, and a layer is a file.** [`lib/role-set.sh`](../scripts/lib/role-set.sh) reads
 the **base** (the hook's `ROLE_PREFIXES` line, the first row above), then `process/ROLES` (the
@@ -765,7 +762,7 @@ add-on that brings roles of its own). Every reader goes through it, so a role ad
 file or line added** and a role withdrawn is **that file removed**: no seam is edited. The layers
 only add; dropping a base role is `kit-init --roles`. A line that is not a plain tag is skipped, and
 its role is then refused by the hook. `process/ROLES` ships with **no role line** on purpose: an
-upgrade adds a new file, and a populated one would widen the set a project had stamped. A base that
+upgrade adds a new file, and a populated one would widen the set a project had chosen. A base that
 is unreadable still reads as unreadable, never as the additions alone.
 
 **`scripts/lib/role-set.sh` gets no row, deliberately: it holds the POLICY, not the set.**
@@ -773,8 +770,7 @@ is unreadable still reads as unreadable, never as the additions alone.
 usage text, `kit_role_resolve` resolves the set an operator-supplied `--role` is checked against and
 reports whether it derived or defaulted, and `kit_role_member` is the membership test. **A file that carries no copy of the set is
 not a place the set can go stale**, so listing it here would put a row in a staleness register for
-something that cannot go stale — and would invite somebody to move a default into it, which the
-initializer's glob cannot stamp.
+something that cannot go stale — and would invite somebody to move a default into it.
 
 **A DEFAULT MUST ANNOUNCE ITSELF, and that is what keeps it out of this register.** The moment a
 fallback is presented as *this project's set* it is a false claim about this tree, which
@@ -787,7 +783,7 @@ its fallback set in its output, and the `--role` arms do the same.
    from a copy of the trunk and `check-board.sh` reads the trunk, so both read the layer there. A role
    an add-on brings is a file under `process/roles.d/` instead. No hook line, no `ROLE_SET_DEFAULT`
    and no `kit-init` run: those are the base and its fallbacks.
-2. The adapter's role table and commit-prefix table (DOCUMENTATION, never stamped).
+2. The adapter's role table and commit-prefix table (DOCUMENTATION).
 3. `PROJECT.md`'s Roles table, one row.
 4. The role doc, `.claude/roles/<role>.md`.
 
@@ -809,8 +805,8 @@ grep -lF -- "$ROLES" scripts/*.sh scripts/githooks/*        # the ENFORCING regi
 
 **BOTH DIRECTIONS OR NEITHER, and the second one is the one this recipe was missing.** *Does the
 correct list appear* is a different question from *does an incorrect one survive*, and only the
-first was ever asked. After `kit-init --roles` has run, the survival question is the one that
-matters:
+first was ever asked. When the set changes (a hand edit of the hook's line, or a project an older
+initializer rewrote), the survival question is the one that matters:
 
 ```sh
 # THE NEGATIVE DIRECTION, and it is SHAPE-INSENSITIVE on purpose: find every alternation of
@@ -840,17 +836,17 @@ deliberately, as the value it asserts the kit ships, and it holds fixture sets t
 project — its hits under `scripts/test/` are those two kinds. Read the hits. **Do not add an exclusion list** — that is the
 shape this whole section is about.*
 
-**On a narrowed tree it finds what a `grep -lF` for the set cannot:** the set space-padded in a
+**On a tree whose set changed it finds what a `grep -lF` for the set cannot:** the set space-padded in a
 `--help` header, and a hand-typed partial subset in a usage line. Usage and help text render from the
 hook through `kit_role_display`, so there is no copy to drift.
 
-**So the class is not "a padded copy" — it is "a copy in any shape the stamper's matcher does not
-produce",** and there is no reason to think the known shapes are the end of the list. That is the
+**So the class is not "a padded copy" — it is "a copy in any shape a literal search does not
+match",** and there is no reason to think the known shapes are the end of the list. That is the
 argument for rendering from the seam instead of matching harder.
 
 **And a literal search is SHAPE-SENSITIVE, which is how the class survives a green run.**
 `grep -lF -- "$ROLES"` matches one spelling of the set. A second copy of the same list written `PM | Dev | QA | …` — space-padded, in the same file as a
-copy that matched — gets the file into the register and stamped while it keeps a stale list. **A derivation cannot
+copy that matched — gets the file into the register while it keeps a stale list. **A derivation cannot
 detect a copy in a shape it does not match, and it reports the file as handled either way.**
 
 So the register is checked by **two derivations that do not share a matcher**, and a disagreement
@@ -865,27 +861,23 @@ between them is the finding — never a reason to widen one of them until they a
 `case_help_advertises_exactly_what_the_role_arm_accepts`: it parses the advertised set out of `--help`
 and compares it to what `kit-init` was told on its command line, so neither operand is read through
 an expression the kit ships. **The case that already asserted "no seam keeps the old set" could not
-catch this**, because it derives its own operand set with `grep -lF` — the initializer's matcher.
+catch this**, because it derives its own operand set with `grep -lF`, the literal matcher.
 An instrument that verifies with the subject's derivation shares the subject's blind spot by
 construction; see [`doctrine/instruments.md`](doctrine/instruments.md) § A.4.*
 
 **The remedy of first resort is not a better matcher — it is one fewer copy.** A list rendered from the
-seam at print time cannot drift and needs no stamping, as the movers' usage text is.
+seam at print time cannot drift, as the movers' usage text is.
 
 **THE GLOB IS NON-RECURSIVE AND THAT IS LOAD-BEARING, not brevity.** A recursive `grep -rlF`
-over `scripts/` returns the enforcing seams **plus `scripts/test/lib/fixtures.sh`** — the harness, which
-asserts what the kit SHIPS and must never be stamped, because stamping it rewrites the assertion to
-match whatever it was measuring. The non-recursive glob excludes it **by shape**, so there is no
-exclusion list to keep in step with anything. `kit-init.sh` derives its stamping list with exactly
-this recipe, for exactly this reason.
+over `scripts/` returns the enforcing seams **plus `scripts/test/lib/fixtures.sh`**, the harness, which
+asserts what the kit SHIPS. The non-recursive glob excludes it **by shape**, so there is no exclusion
+list to keep in step with anything.
 
 **AND A THIRD REGISTER: FILES THAT CARRY ONE *MEMBER*, NOT THE SET.** The table above is about the
 role *set*. A separate and easier-to-miss class is a script that hardcodes a single role because it
 always acts as that seat. Those files do not carry the alternation, so **no set-based derivation
-finds them** — including the recipe above and the initializer's stamping loop, which correctly
-cannot stamp them: `--roles` rewrites the whole alternation, and one member does not contain it.
-*So the kit's own initializer manufactures the breakage: `kit-init --roles` is a documented,
-supported invocation that leaves these tags naming roles the project no longer declares.*
+finds them**, the recipe above included. And `kit-init --roles`, which takes a role out of the set by
+a `-<Tag>` line in `process/ROLES`, leaves these tags naming roles the project no longer declares.
 
 They are graded by what a wrong tag costs, because the costs are not comparable:
 

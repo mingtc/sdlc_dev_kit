@@ -674,8 +674,9 @@ LINK_ROWS
 # `.kit-upgrade` in the project is a committed symbolic link to a directory outside it. The run stages its copies of the new
 # kit's version, manifest, notes and scripts/lib there, so each would land outside the project: it is refused before any file
 # is written, naming the link and the way on, and the directory outside stays empty. The same for a link inside a real
-# staging directory, and for --finish over one. (control) The same project with a
-# plain directory stages as before.
+# staging directory, and for --finish over one. An UNTRACKED link is what a first run looks at before it removes a killed
+# run's leftover: the refusal comes first, the link stays and the file behind it survives; the same for an untracked link inside
+# an untracked leftover. (control) The same project with a plain directory stages as before.
 # =============================================================================
 case_kit_upgrade_refuses_a_staging_directory_that_is_a_symbolic_link() {
   cf_reset
@@ -696,7 +697,7 @@ case_kit_upgrade_refuses_a_staging_directory_that_is_a_symbolic_link() {
   [ -z "$(ls -A "$o")" ] || cf "files landed where the link points: $(ls -A "$o" | tr '\n' ' ')"
   [ -L "$KU_T/.kit-upgrade" ] || cf "the link was removed"
   [ ! -e "$KU_T/$KU_CHECKLIST_REL" ] || cf "a checklist was written though the run refused"
-  # (inside) a real staging directory holding a committed link: refused (as an upgrade in progress, before the link check), nothing outside.
+  # (inside) a real staging directory holding a committed link: refused, nothing outside.
   _ku_pair 0.1.0 0.2.0
   rm -rf "${o:?}"; mkdir -p "$o" "$KU_T/.kit-upgrade"
   ln -s "$o" "$KU_T/.kit-upgrade/lib"
@@ -712,6 +713,25 @@ case_kit_upgrade_refuses_a_staging_directory_that_is_a_symbolic_link() {
   [ "$(_ku_rc fl-fin)" != 0 ] || cf "(finish) --finish exited 0 over a link inside the staging directory: $(_ku_out fl-fin)"
   [ "$(_ku_recs "$KU_T/.progress-records" upgrade-staging-link)" -ge 1 ] || cf "(finish) no refusal=upgrade-staging-link record: $(_ku_out fl-fin)"
   [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || cf "(finish) the refused --finish stamped the version"
+  # (untracked) the same link, never committed, with a file behind it: refused before anything is removed.
+  _ku_pair 0.1.0 0.2.0
+  rm -rf "${o:?}"; mkdir -p "$o"; printf 'mine\n' > "$o/keep.txt"
+  ln -s "$o" "$KU_T/.kit-upgrade"
+  _ku_run untracked --into "$KU_T"
+  [ "$(_ku_rc untracked)" != 0 ] || cf "(untracked) the upgrade exited 0 over an untracked linked staging directory: $(_ku_out untracked)"
+  [ "$(_ku_recs "$KU_T/.progress-records" upgrade-staging-link)" -eq 1 ] || cf "(untracked) no single refusal=upgrade-staging-link record: $(_ku_out untracked)"
+  grep -F 'Next:' "$SB_TMP/untracked.out" >/dev/null || cf "(untracked) the refusal has no Next line: $(_ku_out untracked)"
+  [ -L "$KU_T/.kit-upgrade" ] || cf "(untracked) the link was removed or replaced"
+  { [ "$(ls -A "$o")" = keep.txt ] && [ "$(cat "$o/keep.txt")" = mine ]; } || cf "(untracked) what the link points to changed: $(ls -A "$o" | tr '\n' ' ')"
+  [ ! -e "$KU_T/$KU_CHECKLIST_REL" ] || cf "(untracked) a checklist was written though the run refused"
+  # (untracked-inner) an untracked leftover directory holding a link: refused, not removed.
+  _ku_pair 0.1.0 0.2.0
+  mkdir -p "$KU_T/.kit-upgrade"; ln -s "$o" "$KU_T/.kit-upgrade/lib"
+  _ku_run untracked-in --into "$KU_T"
+  [ "$(_ku_rc untracked-in)" != 0 ] || cf "(untracked-inner) the upgrade exited 0 over a link inside an untracked leftover: $(_ku_out untracked-in)"
+  grep -F 'upgrade-staging-link' "$SB_TMP/untracked-in.out" >/dev/null || [ "$(_ku_recs "$KU_T/.progress-records" upgrade-staging-link)" -ge 1 ] || cf "(untracked-inner) not refused as upgrade-staging-link: $(_ku_out untracked-in)"
+  [ -L "$KU_T/.kit-upgrade/lib" ] || cf "(untracked-inner) the link was removed"
+  [ "$(cat "$o/keep.txt")" = mine ] || cf "(untracked-inner) the file behind the link changed"
   # (control) a directory there.
   _ku_pair 0.1.0 0.2.0
   _ku_run plain --into "$KU_T"
@@ -1410,11 +1430,26 @@ _ku_judge_refused() {
   [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || cf "$1: a refused --finish stamped the version"
   [ ! -e "$KU_T/process/upgrades/0.1.0-to-0.2.0.md" ] || cf "$1: a refused --finish wrote the archive"
 }
-# _ku_hook_live — the kit's own commit-msg hook, live in the target (its path outside the tree), and proven live by a refusal.
+# _ku_hook_live — the kit's own two commit hooks and their libraries, live in the target (their path outside the tree,
+# with its own process/ROLES), and proven live by a refusal each: an untagged subject, and a tagged commit with no hat.
 _ku_hook_live() {
-  mkdir -p "$SB_TMP/hooks"; cp "$REAL_SCRIPTS/githooks/commit-msg" "$SB_TMP/hooks/commit-msg" 2>/dev/null; chmod +x "$SB_TMP/hooks/commit-msg"
-  git -C "$KU_T" config core.hooksPath "$SB_TMP/hooks"
-  git -C "$KU_T" commit -q --allow-empty -m "no role tag here" >/dev/null 2>&1 && cf "the hook is not live: an untagged subject was committed"
+  local hk="$SB_TMP/hooks"
+  rm -rf "$hk"; mkdir -p "$hk/scripts/githooks" "$hk/process"
+  cp "$REAL_SCRIPTS/githooks/commit-msg" "$REAL_SCRIPTS/githooks/pre-commit" "$hk/scripts/githooks/" 2>/dev/null
+  cp -R "$REAL_SCRIPTS/lib" "$hk/scripts/lib"
+  [ ! -f "$KU_T/process/ROLES" ] || cp "$KU_T/process/ROLES" "$hk/process/ROLES"
+  chmod +x "$hk/scripts/githooks/commit-msg" "$hk/scripts/githooks/pre-commit"
+  git -C "$KU_T" config core.hooksPath "$hk/scripts/githooks"
+  env -u MSG_OK -u KIT_COMMIT_HAT git -C "$KU_T" commit -q --allow-empty -m "[PM] no hat declared" >/dev/null 2>&1 && cf "the commit guard is not live: a commit with no hat was made"
+  env -u MSG_OK KIT_COMMIT_HAT=Dev git -C "$KU_T" commit -q --allow-empty -m "no role tag here" >/dev/null 2>&1 && cf "the hook is not live: an untagged subject was committed"
+}
+# _ku_printed_commit <tag> <role> <command> — the command a refusal printed declares <role> for its own commit and wears its
+# tag, carries no escape, cites the manual, and runs as printed under both hooks with no hat file.
+_ku_printed_commit() {
+  case "$3" in *MSG_OK*) cf "$1: the printed command uses MSG_OK: $3" ;; esac
+  case "$3" in *"KIT_COMMIT_HAT=$2 git -C "*"-m '[$2] "*) : ;; *) cf "$1: the printed command does not declare the hat $2 and wear its tag: $3" ;; esac
+  case "$3" in *'process/MANUAL.md'*) : ;; *) cf "$1: the printed command does not cite the manual: $3" ;; esac
+  local pc; pc="$( env -u MSG_OK -u KIT_COMMIT_HAT bash -c "$3" 2>&1 )" || cf "$1: the printed command failed under the commit hooks: $(printf '%s' "$pc" | tr '\n' '|' | cut -c1-300)"
 }
 case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   cf_reset
@@ -1508,7 +1543,7 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   _ku_run f4-fin --finish --into "$KU_T"
   local cmd; cmd="$(grep -E '^  git -C' "$SB_TMP/f4-fin.out" | sed -n 1p)"
   [ -n "$cmd" ] || cf "f4: the refusal prints no restore command: $(_ku_out f4-fin)"
-  [ -z "$cmd" ] || bash -c "$cmd" >/dev/null 2>&1
+  [ -z "$cmd" ] || _ku_printed_commit f4 PM "$cmd"
   _ku_run f4-fin2 --finish --into "$KU_T"
   [ "$(_ku_recs "$KU_T/.progress-records" upgrade-verify-failed)" -eq 1 ] || cf "f4: after the printed restore, --finish did not reach the Verify: step: $(_ku_out f4-fin2)"
   _ku_judge_stage f6; st6="$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')"; [ -n "$st6" ] || cf "f6: the first run wrote no checklist, so the restart below measures nothing"
@@ -1518,11 +1553,28 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   [ "$(_ku_recs "$KU_T/.progress-records" upgrade-staging-missing)" -eq 1 ] || cf "f6: no refusal=upgrade-staging-missing record: $(_ku_out f6-fin)"
   cmd="$(grep -E '^  rm -f' "$SB_TMP/f6-fin.out" | sed -n 1p)"
   [ -n "$cmd" ] || cf "f6: the refusal prints no discard command: $(_ku_out f6-fin)"
-  [ -z "$cmd" ] || bash -c "$cmd" >/dev/null 2>&1
+  [ -z "$cmd" ] || _ku_printed_commit f6 PM "$cmd"
   [ -z "$(git -C "$KU_T" status --porcelain -- . ':!.progress-records' 2>/dev/null)" ] || cf "f6: after the printed command the tree is not clean: $(git -C "$KU_T" status --porcelain | tr '\n' '|')"
   _ku_run f6-up --into "$KU_T"
   { [ "$(_ku_rc f6-up)" = 0 ] && [ -f "$KU_CL" ] && [ -f "$KU_T/.kit-upgrade/action-items" ]; } || cf "f6: the first run after the printed command did not stage again: $(_ku_out f6-up)"
   [ "$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')" = "$st6" ] || cf "f6: the restart after the printed discard wrote different items from the first run's: first run '$st6', restart '$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')'"
+  # A project whose declared set holds no PM: both printed commands wear the set's first tag, which its own hooks accept.
+  _ku_judge_stage p; mkdir -p "$KU_T/scripts/githooks"
+  cp "$REAL_SCRIPTS/githooks/commit-msg" "$KU_T/scripts/githooks/commit-msg"; printf -- '-PM\n' > "$KU_T/process/ROLES"
+  sed -i.bak 's/Verify: test -e DONE-MARKER/Verify: true/' "$KU_SN" && rm -f "$KU_SN.bak"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "a role set without PM, and an edit" >/dev/null 2>&1
+  _ku_hook_live
+  _ku_run p-fin --finish --into "$KU_T"
+  cmd="$(grep -E '^  git -C' "$SB_TMP/p-fin.out" | sed -n 1p)"
+  [ -n "$cmd" ] || cf "p: the refusal prints no restore command: $(_ku_out p-fin)"
+  [ -z "$cmd" ] || _ku_printed_commit p-restore Dev "$cmd"
+  rm -f "$KU_T/.kit-upgrade/action-items"; git -C "$KU_T" add -A >/dev/null 2>&1; KIT_COMMIT_HAT=Dev git -C "$KU_T" commit -qm "[Dev] edit" >/dev/null 2>&1
+  _ku_run p-fin2 --finish --into "$KU_T"
+  cmd="$(grep -E '^  rm -f' "$SB_TMP/p-fin2.out" | sed -n 1p)"
+  [ -n "$cmd" ] || cf "p: the refusal prints no discard command: $(_ku_out p-fin2)"
+  [ -z "$cmd" ] || _ku_printed_commit p-discard Dev "$cmd"
+  git -C "$KU_T" config --unset core.hooksPath
+
   # With no sha256 tool the archive says what was not compared, and prints no list headed as equal to the kit's files.
   _ku_judge_stage n; printf 'x\n' > "$KU_T/DONE-MARKER"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "marker" >/dev/null 2>&1
   local nb="$SB_TMP/nosha" nf nn

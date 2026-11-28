@@ -103,6 +103,63 @@ HARNESS_MANIFEST_EOF
 }
 
 # =============================================================================
+# CASE — NO SHIPPED SCRIPT OR CASE WRITES AN UNBRACED NAME AGAINST A NON-ASCII BYTE.
+# macOS's bash 3.2, under a UTF-8 locale with a collation, reads the first byte of a multibyte character as part of the name before it: `"$n— x"` expands a
+# variable named n plus that byte, and under `set -u` the script stops with "unbound variable" instead of printing its line. A failing check wrote such a line
+# and stopped the whole self-test there; bash 5 and the C locale read the name alone, so no other host shows it. THE RULE: a name directly followed by a
+# non-ASCII byte is braced, `${name}`. This reads the harness and the shell programs process/KIT-MANIFEST lists (the kit's own files, never an adopter's
+# scripts), byte by byte (LC_ALL=C). A comment line is skipped; an escaped `\$name` expands nothing and is not named; `$1`, `$?` and `$#` are one character
+# long to bash and are not named.
+#   (a) the planted text names each unbraced shape and none of the controls;
+#   (b) today's harness and manifest scripts name none.
+# =============================================================================
+case_no_script_writes_an_unbraced_name_against_a_non_ascii_byte() {
+  cf_reset
+  local L="no harness file or shipped script writes an unbraced \$name directly against a non-ASCII byte, which macOS's bash 3.2 reads as part of the name"
+  local d f hits n
+  _unbraced_name_uses() {  # <file…> — `file:line:text` for each unbraced name against a high byte, comment lines skipped
+    local g
+    for g in "$@"; do
+      [ -f "$g" ] || continue
+      LC_ALL=C awk -v F="$g" '
+        /^[[:space:]]*#/ { next }
+        /(^|[^\\])\$[A-Za-z_][A-Za-z0-9_]*[\200-\377]/ { print F ":" FNR ":" $0 }' "$g"
+    done
+  }
+  d="$(mktemp -d "${TMPDIR:-/tmp}/kit-unbraced.XXXXXX")" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  # The planted lines are written with the dash and the accent as octal bytes, so this file holds none of the shapes it refuses.
+  printf 'echo "a $n\342\200\224 b"\necho "$long_name_2\303\251"\n$v\342\206\222\n  cf "left: $left\342\200\246"\n' > "$d/planted.sh"
+  printf 'echo "${n}\342\200\224"\necho "$n \342\200\224"\necho "\\$n\342\200\224"\necho "$1\342\200\224 $?\342\200\224"\n# echo "$n\342\200\224"   (a comment)\necho "$(n)\342\200\224"\n' > "$d/controls.sh"
+  hits="$(_unbraced_name_uses "$d/planted.sh")"
+  n="$(printf '%s\n' "$hits" | grep -c 'planted.sh' || true)"
+  [ "$n" -eq 4 ] || cf "(a) the four unbraced shapes were not all named: $n of 4"
+  hits="$(_unbraced_name_uses "$d/controls.sh")"
+  [ -z "$hits" ] || cf "(a) a control was named: $(printf '%s' "$hits" | tr '\n' '|' | cut -c1-300)"
+  rm -rf "$d"
+  local files=()
+  while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done <<HARNESS_NAME_EOF
+$(_harness_sources)
+HARNESS_NAME_EOF
+  local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" rel first n_man=0
+  [ -f "$man" ] || _fixture_die "case_no_script_writes_an_unbraced_name_against_a_non_ascii_byte: process/KIT-MANIFEST is absent, which the startup guard should already have refused."
+  while IFS= read -r rel; do
+    [ -n "$rel" ] && [ -f "$REAL_REPO_ROOT/$rel" ] || continue
+    case "$rel" in
+      *.sh) ;;
+      *) first=""; IFS= read -r first < "$REAL_REPO_ROOT/$rel" 2>/dev/null || true
+         case "$first" in '#!'*[/\ ]bash|'#!'*[/\ ]bash\ *|'#!'*/sh|'#!'*/sh\ *) ;; *) continue ;; esac ;;
+    esac
+    files+=("$REAL_REPO_ROOT/$rel"); n_man=$((n_man + 1))
+  done <<HARNESS_NAMEMAN_EOF
+$(awk '!/^#/ && NF >= 2 { print $2 }' "$man")
+HARNESS_NAMEMAN_EOF
+  [ "$n_man" -gt 0 ] || cf "(control) no shell program was read from process/KIT-MANIFEST, so the scan covered only the harness"
+  hits="$(_unbraced_name_uses ${files[@]+"${files[@]}"} | LC_ALL=C sort -u)"
+  [ -z "$hits" ] || cf "(b) unbraced name(s) against a non-ASCII byte. Next: brace it: \${name} — at $(printf '%s\n' "$hits" | LC_ALL=C awk -F: '{ sub("^.*/scripts/", "scripts/", $1); printf "%s:%s ", $1, $2 }')"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — THE HARNESS LIBRARY MAKES ITS TEMP PATHS UNDER TMPDIR, AND NO BARE `mktemp` IS LEFT IN IT.
 # macOS's `mktemp` given no template ignores TMPDIR (measured on macOS 15: even under `env -i`), so every sandbox landed in /var/folders whatever the caller exported.
 # THE RULE: scripts/test/lib/ makes temp paths through `_tmp_make` (a template under ${TMPDIR:-/tmp}); a `mktemp` with no template is refused there.

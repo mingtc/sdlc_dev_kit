@@ -196,7 +196,8 @@ Ground rules (non-negotiable):
 const WORKTREE_MODE = `
 WORKTREE MODE — the main checkout belongs to the parallel leg; you never touch it:
 - Create your own worktree for ALL code work: from the main repo dir run
-  git worktree add /tmp/wt-<your-issue-id> -b <your-branch> ${CFG.remote}/${CFG.trunk}
+  git worktree add --no-track -b <your-branch> /tmp/wt-<your-issue-id> ${CFG.remote}/${CFG.trunk}
+  (an existing branch: git worktree add /tmp/wt-<your-issue-id> <your-branch>)
   (QA legs: git worktree add /tmp/wt-qa-<issue-id> <the-branch-under-review>).
 - Work entirely inside that worktree. Bootstrap its dependencies there — a fresh worktree does
   NOT share the main checkout's installed environment: run ${CFG.setupCmd} (or the project's

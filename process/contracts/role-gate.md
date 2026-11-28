@@ -107,7 +107,9 @@ the PM's own judgement, not this record.
 ## 3. REFUSAL CONDITIONS
 
 - A mutation is attempted inside the repository with no declaration present ⇒ **block**, and
-  return an instructive message to the actor.
+  return an instructive message to the actor. A declaration file that is empty, or holds only
+  whitespace, is no declaration.
+  *Why:* a file created and never written names no role, and a gate that passed it would read as armed.
 - A commit is attempted with no declaration present, and none made for that one commit by the
   script committing ⇒ **block**, naming the declaration and its form.
 - The declaration exists ⇒ allow, silently and unconditionally.
@@ -154,8 +156,8 @@ declared, never that it was the right one. (The one **warning** a mismatching su
   first word (compared without regard to case) prints a line on stderr and the commit proceeds. It stays silent with no declaration (the commit
   gate decides that), under the operator waiver, under a script's per-commit declaration, on a replayed commit (it carries another seat's tag on
   purpose) and in the standing kanban worktree.
-- `scripts/hooks/session-start.sh` — KIT-CLASS: KIT. Clears the declaration at session start,
-  which is what makes it per-session; it runs only where `.claude/settings.json` wires it.
+- `scripts/hooks/session-start.sh` — KIT-CLASS: KIT. Clears the declaration when a new session starts (a resume or a
+  compaction is the same session, and keeps it), which is what makes it per-session; it runs only where `.claude/settings.json` wires it.
 - `scripts/lib/hat-file.sh` — KIT-CLASS: KIT. The declaration's location, `KIT_HAT_FILE_REL`, defined
   once and read by both hooks, the commit gate, the landing script (a warning) and the initializer so a test can derive it rather than restate it —
   the single-definition rule from [config-seam.md](config-seam.md). It lies outside `.claude/`
@@ -170,5 +172,5 @@ declared, never that it was the right one. (The one **warning** a mismatching su
   naming the knob. A project that departs from § 2a's default sets the knob to the same hat it
   records.
   *Why:* a tag chosen by position in the role set records a seat nobody sat in.
-- What the declaration's **content** looks like, and why the gate keys on existence rather than
-  content, is [`../MANUAL.md`](../MANUAL.md) § Session start.
+- What the declaration's **content** looks like, and why the gate asks only that one is made (a file
+  with a non-blank character) and never judges what it says, is [`../MANUAL.md`](../MANUAL.md) § Session start.

@@ -49,7 +49,7 @@
 #       manifest does not list (the project's own or a module's); presence only (advisory).
 # After the lettered arms, scripts/check-board.d/<NN>-<name>.sh run as `[+<name>]` arms (the contract
 # is process/contracts/drift-report.md § 5, implemented at the loop below); they carry no letter, so
-# the letter lists below stay exact.
+# the letter lists below stay exact. Any other file there but README.md and dot files is named as not run.
 # Arms (d), (i), (l), (p), (q), (r) are lib/board-properties.sh's functions, the same ones
 # lib/qa-gate.sh's kit_board_property_check runs at a landing, so the report and the refusal
 # cannot disagree about a property.
@@ -2596,6 +2596,32 @@ for cb_arm in "$CB_ARM_DIR"/[0-9][0-9]-*.sh; do
       else
         echo "      – scripts/check-board.d/${cb_arm_file} exited $cb_arm_rc — this arm did not run to a verdict  (skipped; findings are status 3, so a status of 1 or any other is a failure of the arm, not a finding)"
       fi ;;
+  esac
+done
+# A FILE HERE THAT THE LOOP ABOVE DID NOT TAKE IS NAMED, never passed over in silence (the contract, § 5). README.md is the kit's
+# own page, and a dot file is no arm. A helper beside the arms is legal, so a file that declares nothing only reports; one that
+# declares any kind but advisory, or cannot be read, would have decided, so the verdict is not clean.
+for cb_arm in "$CB_ARM_DIR"/*; do
+  [ -f "$cb_arm" ] || continue
+  cb_arm_file="${cb_arm##*/}"
+  case "$cb_arm_file" in [0-9][0-9]-*.sh|README.md) continue ;; esac
+  cb_arm_hdr="$(printf '%s' "$cb_arm_file" | tr -c 'A-Za-z0-9._-' '_')"
+  if [ -r "$cb_arm" ]; then
+    cb_arm_kind="$(awk '/^#[ \t]*check-board-arm[ \t]*:/ { sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print "=" $0; exit }' "$cb_arm" 2>/dev/null || true)"
+  else
+    cb_arm_kind="=unreadable"
+  fi
+  echo
+  case "$cb_arm_kind" in
+    ''|=advisory)
+      echo "[+${cb_arm_hdr}] arm (scripts/check-board.d/${cb_arm_file}; reports only — it never changes the verdict below) — $(cb_src):"
+      echo "      – scripts/check-board.d/${cb_arm_file}: the name does not match the arm pattern <NN>-<name>.sh, so it did not run  (skipped)"
+      echo "      Next: if it is an arm, rename it to <NN>-<name>.sh (process/contracts/drift-report.md § 5); a helper stays as it is." ;;
+    *)
+      drift=1
+      echo "[+${cb_arm_hdr}] arm (scripts/check-board.d/${cb_arm_file}) — $(cb_src):"
+      echo "      ⚠ scripts/check-board.d/${cb_arm_file}: the name does not match the arm pattern <NN>-<name>.sh, so it did not run; it is not declared advisory, so the board is not called clean"
+      echo "      Next: rename it to <NN>-<name>.sh (process/contracts/drift-report.md § 5), then re-run ./scripts/check-board.sh." ;;
   esac
 done
 unset cb_arm cb_arm_file cb_arm_name cb_arm_kind cb_arm_rc cb_arm_hdr

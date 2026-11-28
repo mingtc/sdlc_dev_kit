@@ -136,7 +136,7 @@ A dispatched leg declares no hat; it inherits the seat's ([role-gate.md](../../p
 
 ## QA fresh-eyes rule (non-negotiable)
 
-QA is dispatched fresh with zero implementation context: the work branch, the AC, the PRD stories and the `qa.md` lens only. *Conductor reconciliation:* you hold the dev phase's known limitations and never feed them to QA; once its verdict is in, check that its evidence covered each flagged gap and follow up (re-QA, or file) on one it did not.
+QA is dispatched fresh with zero implementation context: the work branch, the AC, the PRD stories and the `qa.md` lens only. *Conductor reconciliation:* you hold the dev phase's known limitations and put none of them in QA's dispatch (what QA reads of the handoff is `qa.md`'s to say); once its verdict is in, check that its evidence covered each flagged gap and follow up (re-QA, or file) on one it did not.
 
 ## Sub-issues, not new top-level issues
 

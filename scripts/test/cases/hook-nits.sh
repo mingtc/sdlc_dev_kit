@@ -168,18 +168,31 @@ case_the_stop_hook_reason_lets_a_filed_question_be_reported() {
 # actor's own, tagged commits. The recipes now declare the hat for that one commit through the variable the hat-file library
 # names; MSG_OK stays for a commit the actor did not write (an import, a replay). Each offer of it in the two hooks that
 # refuse says that, in one sentence, instead of five.
-#   (a) kit-init.sh prints no `MSG_OK=1 git commit -m`;
+#   (a) kit-init.sh prints no `MSG_OK=1 git commit -m`; kit-upgrade.sh and kit-manifest.sh print no `MSG_OK=1 git` at all;
 #   (b) every refusal line in commit-msg and pre-commit that offers `MSG_OK=1 git commit …` carries "a commit you did not write";
 #   (c) every such offer, and push-retry.sh's printed replay recipe, cites the manual's paragraph;
-#   (d) process/MANUAL.md carries that paragraph: what MSG_OK waives, and that it is for a commit you did not write.
+#   (d) process/MANUAL.md carries that paragraph: what MSG_OK waives, and that it is for a commit you did not write;
+#   (f) the day-one recipes in README.md (the kit's own), process/GIT-HOSTING.md and process/SEED.md teach no `MSG_OK=1 git`.
 # =============================================================================
 case_the_printed_recipes_declare_a_hat_and_every_msg_ok_offer_states_one_condition() {
   cf_reset
-  local L="kit-init prints no MSG_OK commit recipe, and every MSG_OK offer in the two refusing hooks says it is for a commit the actor did not write"
+  local L="kit-init, kit-upgrade, kit-manifest and the day-one documents give no MSG_OK commit recipe, and every MSG_OK offer in the two refusing hooks says it is for a commit the actor did not write"
   local ki="$REAL_SCRIPTS/kit-init.sh" f n bad
   if [ ! -f "$ki" ]; then skp "$L" "kit-init.sh absent"; return; fi
   n="$(grep -c 'MSG_OK=1 git commit -m' "$ki" || true)"
   [ "${n:-0}" -eq 0 ] || cf "(a) kit-init.sh still prints $n recipe line(s) with MSG_OK=1 git commit -m"
+  for f in kit-upgrade.sh kit-manifest.sh; do
+    [ -f "$REAL_SCRIPTS/$f" ] || { cf "(a) scripts/$f is absent"; continue; }
+    bad="$(grep -v '^[[:space:]]*#' "$REAL_SCRIPTS/$f" | grep 'MSG_OK=1 git' || true)"
+    [ -z "$bad" ] || cf "(a) $f still prints a recipe with MSG_OK: $(printf '%s' "$bad" | tr '\n' '|' | cut -c1-200)"
+  done
+  for f in README.md process/GIT-HOSTING.md process/SEED.md; do
+    [ -f "$REAL_REPO_ROOT/$f" ] || continue
+    # a project's own README.md is not the kit's: only the one that still holds the kit's day-one recipe is read
+    [ "$f" != README.md ] || grep -F '## Day one, the mechanical version' "$REAL_REPO_ROOT/$f" >/dev/null || continue
+    bad="$(grep -F 'MSG_OK=1 git' "$REAL_REPO_ROOT/$f" || true)"
+    [ -z "$bad" ] || cf "(f) $f teaches a recipe with MSG_OK: $(printf '%s' "$bad" | tr '\n' '|' | cut -c1-200)"
+  done
   for f in commit-msg pre-commit; do
     [ -f "$REAL_SCRIPTS/githooks/$f" ] || { cf "(b) githooks/$f is absent"; continue; }
     bad="$(grep -v '^[[:space:]]*#' "$REAL_SCRIPTS/githooks/$f" | grep 'MSG_OK=1 git commit …' | grep -vF 'a commit you did not write' || true)"
