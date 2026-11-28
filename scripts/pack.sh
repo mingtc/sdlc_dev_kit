@@ -16,7 +16,8 @@
 #
 # list      each pack: its name, how many members, and whether it is packed, unpacked or partly unpacked.
 # verify    each pack, or one, is whole, every member is allowed (symlinks, `.git`, paths outside the
-#           format's alphabet are refused) and its file is named for the pack inside it. Reads nothing into the project.
+#           format's alphabet are refused) and its file is named for the pack inside it; and the project holds it
+#           packed or unpacked, not partly (some of its members on disk and some not). Writes nothing.
 # unpack    write the members the project lacks, each whole or not at all, and record each path in
 #           <pack>.wrote beside the pack before writing it. A member already on disk is left exactly as it is
 #           and counted, never overwritten. Everything that can be checked is checked, for every pack named
@@ -97,6 +98,17 @@ pack_file() {
   esac
   PK_FILE="$ROOT/$PACK_DIR/$1.$PACK_EXT"; PK_NAME="$1"
   [ -f "$PK_FILE" ] || kit_refuse 1 pack-not-found "Error: no pack named '$1' ($PACK_DIR/$1.$PACK_EXT is not here)." "Next: $(basename "$0") list names the packs this project holds."
+}
+
+# count_members <ls output> — HERE and TOTAL: how many of the pack's members are on disk in the project, and how many it has.
+count_members() {
+  local _m p
+  TOTAL=0; HERE=0
+  while read -r _m p; do
+    [ -n "${p:-}" ] || continue
+    TOTAL=$(( TOTAL + 1 ))
+    if [ -e "$ROOT/$p" ] || [ -L "$ROOT/$p" ]; then HERE=$(( HERE + 1 )); fi
+  done <<< "$1"
 }
 
 # pack_names — every pack's name, one a line, in order.
@@ -204,14 +216,9 @@ case "$CMD" in
         rc=0; pack_file "$n"
         reader ls "$PK_FILE" || rc=$?
         if [ "$rc" -ne 0 ]; then printf '  %-16s NOT USABLE: %s\n' "$n" "$(printf '%s' "$PK_ERR" | head -1)"; bad="$bad $n"; continue; fi
-        total=0; here=0
-        while read -r _m p; do
-          [ -n "${p:-}" ] || continue
-          total=$(( total + 1 ))
-          if [ -e "$ROOT/$p" ] || [ -L "$ROOT/$p" ]; then here=$(( here + 1 )); fi
-        done <<< "$PK_OUT"
-        if [ "$here" -eq 0 ]; then st="packed"; elif [ "$here" -eq "$total" ]; then st="unpacked"; else st="partly unpacked ($here of $total present)"; fi
-        printf '  %-16s %s members  %s\n' "$n" "$total" "$st"
+        count_members "$PK_OUT"
+        if [ "$HERE" -eq 0 ]; then st="packed"; elif [ "$HERE" -eq "$TOTAL" ]; then st="unpacked"; else st="partly unpacked ($HERE of $TOTAL present)"; fi
+        printf '  %-16s %s members  %s\n' "$n" "$TOTAL" "$st"
       done <<< "$names"
       [ -z "$bad" ] || kit_refuse 1 pack-damaged "Error: not usable:$bad" "$NEXT_DAMAGED"
       echo "Unpack one with: $(basename "$0") unpack <name>   (or --all). Take one back out with: $(basename "$0") remove <name>."
@@ -220,14 +227,24 @@ case "$CMD" in
     if [ -n "$ARG" ]; then names="$ARG"; pack_file "$ARG"; else names="$(pack_names)"; fi
     if [ -z "$names" ]; then echo "packs: none ($PACK_DIR/ holds no $PACK_EXT file)."
     else
-      bad=""
+      bad=""; partly=""; unpack_them=""
       while read -r n; do
         rc=0; pack_file "$n"
         reader verify "$PK_FILE" || rc=$?
-        if [ "$rc" -eq 0 ]; then printf '%s: %s\n' "$n" "$PK_OUT"
-        else printf '%s: NOT WHOLE: %s\n' "$n" "$(printf '%s' "$PK_ERR" | head -1)"; bad="$bad $n"; fi
+        if [ "$rc" -ne 0 ]; then printf '%s: NOT WHOLE: %s\n' "$n" "$(printf '%s' "$PK_ERR" | head -1)"; bad="$bad $n"; continue; fi
+        said="$PK_OUT"
+        rc=0; reader ls "$PK_FILE" || rc=$?
+        [ "$rc" -eq 0 ] || reader_refusal "$n" "$rc"
+        count_members "$PK_OUT"
+        if [ "$HERE" -eq 0 ] || [ "$HERE" -eq "$TOTAL" ]; then printf '%s: %s\n' "$n" "$said"
+        else
+          printf '%s: PARTLY UNPACKED: %s of %s members are on disk\n' "$n" "$HERE" "$TOTAL"
+          partly="$partly $n"; unpack_them="${unpack_them:+$unpack_them && }./scripts/$(basename "$0") unpack $n"
+        fi
       done <<< "$names"
       [ -z "$bad" ] || kit_refuse 1 pack-damaged "Error: not whole:$bad" "$NEXT_DAMAGED"
+      [ -z "$partly" ] || kit_refuse 1 pack-partly-unpacked "Error: partly unpacked:$partly. Only part of what such a pack carries is on disk, so only part of it runs." \
+        "Next: $unpack_them (writes the missing members and keeps the ones on disk); or take the unpacked ones out again: $(basename "$0") remove <name> for what unpack wrote, git rm for members the project committed."
     fi ;;
   unpack)
     if [ "$ARG" = "--all" ]; then names="$(pack_names)"; else pack_file "$ARG"; names="$ARG"; fi

@@ -910,6 +910,41 @@ _smk_pack() {
 }
 
 # =============================================================================
+# CASE — verify DOES NOT PASS A PACK THE TREE HOLDS ONLY PARTLY.
+# A whole pack file says nothing about the tree: with some members on disk and some not, what the pack carries runs only in part, and
+# a gate that asked verify took that for sound. verify now passes a pack that is wholly packed or wholly unpacked, and refuses one
+# held partly, naming the count and the unpack; unpacking it, or taking the written members out again, passes.
+# =============================================================================
+case_pack_verify_reports_a_partly_unpacked_pack() {
+  cf_reset
+  local t; t="$(mktemp -d)" || _fixture_die "case_pack_verify_reports_a_partly_unpacked_pack: no scratch directory"
+  local L="pack.sh verify refuses a pack the tree holds only partly (rule pack-partly-unpacked), with the count and a Next: that unpacks it, by name and over every pack, and passes it packed or unpacked"
+  [ -f "$REAL_SCRIPTS/pack.sh" ] || { cf "scripts/pack.sh is absent: there is no verb to drive"; finish "$L"; rm -rf "$t"; return; }
+  _pkc_project "$t/p" || _fixture_die "case_pack_verify_reports_a_partly_unpacked_pack: the project was not built"
+  _pkc_pack verify fix
+  [ "$PKC_RC" -eq 0 ] || cf "(packed) verify exited $PKC_RC: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-200)"
+  _pkc_pack unpack fix
+  _pkc_pack verify fix
+  [ "$PKC_RC" -eq 0 ] || cf "(unpacked) verify exited $PKC_RC: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-200)"
+  rm -f "$t/p/docs/c.md" || _fixture_die "case_pack_verify_reports_a_partly_unpacked_pack: could not remove a member"
+  local how
+  for how in 'verify fix' 'verify'; do
+    _pkc_pack $how
+    [ "$PKC_RC" -eq 1 ] || cf "(partly, '$how') exited $PKC_RC, want 1: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-200)"
+    case "$PKC_OUT" in *"2 of 3"*) ;; *) cf "(partly, '$how') does not say 2 of 3 members are on disk: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-200)" ;; esac
+    case "$PKC_OUT" in *"Next: "*"pack.sh unpack fix"*) ;; *) cf "(partly, '$how') has no Next: naming the unpack: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+  done
+  [ "$(_pkc_nfiles "$t/p/docs")" -eq 1 ] || cf "(partly) verify wrote or removed a file"
+  ( cd "$t/p" && KIT_PROGRESS_DIR="$t/rec" ./scripts/pack.sh verify fix </dev/null >/dev/null 2>&1 )
+  [ "$(cat "$t/rec"/*.tsv 2>/dev/null | grep -c 'refusal=pack-partly-unpacked' || true)" -eq 1 ] || cf "(partly) no single refusal=pack-partly-unpacked record"
+  _pkc_pack unpack fix
+  _pkc_pack verify
+  [ "$PKC_RC" -eq 0 ] || cf "(after the Next) verify exited $PKC_RC: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-200)"
+  finish "$L"
+  rm -rf "$t"
+}
+
+# =============================================================================
 # CASE — run.sh SAYS HOW MANY CASES ARE IN A PACK, AND ONLY WHEN A PACK HOLDS A CASE LIST.
 # A miniature harness with two cases loose, a tree pack holding five more and their list, a module pack holding
 # three and theirs, and a pack holding no list. --list and the run's summary name each pack with its count, the
@@ -992,6 +1027,23 @@ case_run_says_how_many_cases_are_in_a_pack() {
   [ "$(printf '%s\n' "$SMK_OUT" | grep -c "^$P")" -eq $(( 2 + n + m )) ] || cf "(c) after the unpack --list prints $(printf '%s\n' "$SMK_OUT" | grep -c "^$P") cases, want $(( 2 + n + m )): $(printf '%s' "$SMK_OUT" | tail -4 | tr '\n' '|' | cut -c1-240)"
   _smk_run "$fx"
   case "$SMK_OUT" in *"$(( 2 + n + m )) PASS, 0 FAIL"*) ;; *) cf "(c) the unpacked run does not run every case: $(printf '%s' "$SMK_OUT" | grep '^summary:')" ;; esac
+
+  # (c2) a pack held only partly makes the list and the functions disagree: the refusal says that is why and names the unpack,
+  # both ways round (a case file gone while its list stays, the list gone while a case file stays); a disagreement with every
+  # pack whole keeps the advice about the list.
+  local gone
+  for gone in scripts/test/cases/rest.sh scripts/test/CASE-LIST; do
+    cp "$fx/$gone" "$t/held" && rm -f "$fx/$gone" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: could not take $gone out of the miniature"
+    _smk_run "$fx" --list
+    { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"pack fxrest is partly unpacked"*"Next: ./scripts/pack.sh unpack fxrest"*) true ;; *) false ;; esac && case "$SMK_OUT" in *"Fix the CASES array"*|*"pack fxmod"*) false ;; *) true ;; esac; } \
+      || cf "(c2) without $gone (exit $SMK_RC) the refusal does not say the pack fxrest is partly unpacked and name ./scripts/pack.sh unpack fxrest alone: $(printf '%s' "$SMK_OUT" | grep -E 'REFUSING|partly|Next|Fix' | tr '\n' '|' | cut -c1-300)"
+    cp "$t/held" "$fx/$gone"
+  done
+  printf '%sfx_nowhere\n' "$P" >> "$fx/scripts/test/CASE-LIST"
+  _smk_run "$fx" --list
+  { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"Fix the CASES array"*) true ;; *) false ;; esac && case "$SMK_OUT" in *"partly unpacked"*) false ;; *) true ;; esac; } \
+    || cf "(c2) with every pack whole, a listed name nothing defines (exit $SMK_RC) does not keep the list advice, or blames a pack: $(printf '%s' "$SMK_OUT" | grep -E 'REFUSING|partly|Next|Fix' | tr '\n' '|' | cut -c1-300)"
+  grep -vx "${P}fx_nowhere" "$fx/scripts/test/CASE-LIST" > "$t/list" && cp "$t/list" "$fx/scripts/test/CASE-LIST"
 
   # (d) a pack that cannot be read is named, with the way to check it, and is never silently left out of the note
   head -c 200 "$fx/$dir/fxdoc.$ext" > "$fx/$dir/fxbad.$ext"
