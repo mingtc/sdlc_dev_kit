@@ -1173,6 +1173,63 @@ case_ask_card_option_records_the_parked_card() {
 }
 
 # =============================================================================
+# CASE — `--card <PARENT>-sN` FINDS A SLICE THAT subtask.sh new MINTED.
+# A slice lives at progress/subtasks/<parent>/<column>/<id>-<slug>.md, one level deeper than a card, so a
+# lookup that globs progress/subtasks/*/ never reaches it and refuses a real slice as ask-card-not-found.
+# The id is matched exactly, through lib/card-field.sh's kit_card_id_of_path: a slice's id is never read as
+# its parent's, and a suffix no slice carries still refuses.
+# =============================================================================
+case_ask_card_finds_a_minted_slice() {
+  cf_reset
+  local L="ask.sh --card <PARENT>-sN finds a slice subtask.sh new minted (in the checkout and in the mover's worktree) and writes it as the parked card; an unminted suffix still refuses ask-card-not-found"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  if ! { [ -x "$SB_WORK/scripts/ask.sh" ] && [ -x "$SB_WORK/scripts/subtask.sh" ]; }; then
+    skp "$L" "ask.sh or subtask.sh is absent from this tree"; teardown; return
+  fi
+  if [ ! -f "$REAL_REPO_ROOT/.claude/templates/SUBTASK.template.md" ]; then
+    skp_lived "$L" ".claude/templates/SUBTASK.template.md is absent from this tree"; teardown; return
+  fi
+  mkdir -p "$SB_WORK/.claude/templates"
+  cp -R "$REAL_REPO_ROOT/.claude/templates/." "$SB_WORK/.claude/templates/"
+  local pid="$SB_PREFIX-852" out rc qf
+  seed_issue todo "$pid" parent chore "Decomposition parent"
+  publish_sandbox
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/subtask.sh new "$pid" s1 sliced --title "Slice" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_ask_card_finds_a_minted_slice: subtask.sh new exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _ask_fill_pm "$SB_WORK"
+
+  # (a) the minted slice is found wherever the mint left it, and named in the question file.
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/ask.sh --role Dev "Which API?" --default "The old one." --card "$pid-s1" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) --card $pid-s1 for a minted slice exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  qf="$(printf '%s\n' "$out" | sed -n 's/^ask.sh: question written to //p')"
+  if [ -f "$qf" ]; then
+    grep -qxF "**Parks card:** $pid-s1" "$qf" || cf "(a) the question file has no '**Parks card:** $pid-s1' line"
+  elif [ "$rc" -eq 0 ]; then
+    cf "(a) no question file was written (output: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200))"
+  fi
+
+  # (b) the same slice when only the checkout holds it (the mover's worktree removed): the column level is read there too.
+  rm -rf "$SB_WORK/.kanban-wt"; git -C "$SB_WORK" worktree prune >/dev/null 2>&1
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "origin/$SB_TRUNK" -- progress >/dev/null 2>&1
+  ls "$SB_WORK/progress/subtasks/$pid"/*/"$pid-s1"-*.md >/dev/null 2>&1 \
+    || _fixture_die "case_ask_card_finds_a_minted_slice: the checkout holds no copy of the slice"
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-b" ./scripts/ask.sh --role Dev "Again?" --default "Yes." --card "$pid-s1" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) --card $pid-s1 with the slice only in the checkout exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+
+  # (c) a suffix no slice carries refuses, and the parent's id still resolves to the parent.
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/ask.sh --role Dev "q?" --default "d" --card "$pid-s2" 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] || cf "(c) --card $pid-s2 (no such slice) exited $rc, want 1"
+  grep -q 'refusal=ask-card-not-found' "$SB_TMP/rec-c"/*.tsv 2>/dev/null || cf "(c) no refusal=ask-card-not-found record for $pid-s2"
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-d" ./scripts/ask.sh --role Dev "q?" --default "d" --card "$pid" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) --card $pid (the parent) exited $rc, want 0"
+
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE ANSWERED-QUESTION RECONCILE IS NAMED WHERE EACH READER WILL MEET IT.
 # RED FIRST: none of these texts names it. Section-bounded, the way the unattended-branch case reads
 # its sections: a mention elsewhere in a file is not where the reader is when it decides.

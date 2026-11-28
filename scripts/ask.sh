@@ -83,6 +83,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 [ -r "$SCRIPT_DIR/lib/role-set.sh" ] && . "$SCRIPT_DIR/lib/role-set.sh"
 # shellcheck source=lib/decision-register.sh
 . "$SCRIPT_DIR/lib/decision-register.sh"
+# shellcheck source=lib/card-field.sh
+. "$SCRIPT_DIR/lib/card-field.sh"
 
 usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see lib/usage.sh
 # A usage request always succeeds, in any position, before any argument is interpreted
@@ -153,17 +155,21 @@ fi
 
 # THE PARKED CARD, when named, is an id shaped like a card's (`<PREFIX>-N`, or a slice's
 # `<PREFIX>-N-sM`) and a card file the board holds: in the working tree, or in the board mover's
-# worktree, which can be ahead of this checkout.
+# worktree, which can be ahead of this checkout. A file's id is read by lib/card-field.sh's
+# kit_card_id_of_path, at any depth under progress/ (a slice sits a column below its parent's tree).
 if [ -n "$CARD" ]; then
   [[ "$CARD" =~ ^[A-Za-z][A-Za-z0-9]*-[0-9]+(-s[0-9]+)?$ ]] || kit_refuse 2 ask-card-malformed \
     "Error: --card $CARD is not a card id (<PREFIX>-N, or <PREFIX>-N-sM for a slice)." \
     "Next: re-run with --card set to the id of the card this question parks (ls progress/*/), or leave --card off when the question parks no card."
   _card_found=0
-  for _cf in "$ROOT"/progress/*/"$CARD"-*.md "$ROOT"/progress/*/"$CARD".md \
-             "$ROOT"/progress/subtasks/*/"$CARD"-*.md "$ROOT"/progress/subtasks/*/"$CARD".md \
-             "$ROOT"/.kanban-wt/progress/*/"$CARD"-*.md "$ROOT"/.kanban-wt/progress/*/"$CARD".md \
-             "$ROOT"/.kanban-wt/progress/subtasks/*/"$CARD"-*.md "$ROOT"/.kanban-wt/progress/subtasks/*/"$CARD".md; do
-    [ -f "$_cf" ] && { _card_found=1; break; }
+  for _cb in "$ROOT" "$ROOT/.kanban-wt"; do
+    [ -d "$_cb/progress" ] || continue
+    while IFS= read -r _cf; do
+      [ "$(kit_card_id_of_path "$_cf")" = "$CARD" ] && { _card_found=1; break; }
+    done <<CARD_FILES_EOF
+$(cd "$_cb" && find -H progress -type f -name "$CARD*.md" 2>/dev/null)
+CARD_FILES_EOF
+    [ "$_card_found" -eq 1 ] && break
   done
   [ "$_card_found" -eq 1 ] || kit_refuse 1 ask-card-not-found \
     "Error: --card $CARD names no card under progress/ in this checkout." \
