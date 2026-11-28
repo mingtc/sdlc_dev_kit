@@ -147,7 +147,8 @@ reading together.*
   reimplementer who has no such file at all. **One direction is guarded and one is not, and the
   difference is worth stating:** the self-test now checks that **every travelling script has a
   sheet** (`case_travelling_scripts_have_a_sheet`, which derives the exempt classes from the rule
-  above rather than from a list) — that guard SHIPS, so it runs in your tree too. **What is still
+  above rather than from a list) — that guard ships in the `selftest` pack, so it runs in your tree once
+  the pack is unpacked (`./scripts/pack.sh unpack selftest`; [`../MODULES.md`](../MODULES.md) § Packs). **What is still
   unguarded: nothing checks that a sheet's cited path still exists.** That one goes wrong silently;
   writing it in your own test runner is [`../EXTRACTION.md`](../EXTRACTION.md) § 4's standing debt.
   Derive them rather than trusting this list:
