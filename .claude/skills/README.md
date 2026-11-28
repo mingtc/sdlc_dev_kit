@@ -59,12 +59,6 @@ harness lists every description to a session already, so a bootstrap skill adds 
 it, and what to do with a skill step that waits on a reply when nobody is watching is in the adapter's § Session start.
 A skill that claims a carve-out has to show that a session could not apply it *without* having read it first.
 
-**Two further reasons this one is not fixed locally.** It is **vendored** — a local rewrite of a
-vendored description is a divergence from upstream paid again at every re-fetch, and § Provenance &
-licensing below accepts one only as a recorded MIXED row. (That section's warning that a re-copy
-*"has not updated the skill, it has re-narrowed it"* is about restoring a single-command form, not
-about descriptions.) And the change, if it is ever wanted, belongs upstream rather than here.
-
 **What the rule tests is not mechanically decidable, so it is a convention with a reader and not a
 gate.** *Does this condition discriminate* has no pattern that decides it, and the tempting proxy —
 matching the opening words — is measurably the wrong instrument. Derive it on this tree rather than
