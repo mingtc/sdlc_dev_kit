@@ -59,7 +59,7 @@ ordered list in [`process/EXTRACTION.md`](process/EXTRACTION.md) § 2.4, and a r
 - **Trunk: `<trunk>`** — one trunk, **resolved and confirmed, never inferred**: the value the initializer stamped, equal to `<remote>/HEAD`.
 - **Work lives on per-work-item branches:** `feature/<PREFIX>-NNN-<slug>`, `fix/…`, `refactor/…`; **one branch per work item, never per role.**
 - **CODE is `scripts/config.sh`'s `CODE_GLOBS`, and a TEST PATH is its `TEST_GLOBS`** (left empty, the check does not run: fill it, or
-  declare it deliberately empty as `scripts/config.sh` documents). Only a code path goes through a branch; the rest is metadata and
+  declare it deliberately empty as `scripts/config.sh` documents). Only a code path goes through a branch (and the card's own Dev evidence, `process/MANUAL.md` § The code-vs-metadata rule); the rest is metadata and
   commits direct to `<trunk>`, and metadata may ride the code branch of the change that makes it true
   ([`process/MANUAL.md`](process/MANUAL.md) § The code-vs-metadata rule). **A card is the trunk's, never committed on a work
   branch:** its edits go through `register-commit.sh` and the board movers.
