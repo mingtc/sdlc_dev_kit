@@ -30,7 +30,7 @@ this file at the start of every session.**
 - **Language / runtime:** `<name and version policy>`
 - **Dependency policy:** `<e.g. no new runtime dependency without its own decision; state the
   narrow class, if any, that is exempt and why>`
-- **What the tooling floor is:** `<the kit's core requires git + bash; its optional
+- **What the tooling floor is:** `<the kit's core requires git + bash, at the floor process/EXTRACTION.md states; its optional
   extras — the Python hygiene instruments and the Node visual companion — are deletable and never
   gates, and a module you enable may need more (process/MODULES.md). Name anything else a contributor
   must have installed>`

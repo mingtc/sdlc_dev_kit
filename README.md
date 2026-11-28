@@ -11,7 +11,7 @@ behind why each rule exists. Drop it into a new or existing repository, point yo
 it runs the process for you — you run `/start` and answer its questions.
 
 **Language- and stack-agnostic in its core.** Works with any codebase, any test framework, any forge. The core
-requires only **git** and **bash 3.2 or later**; an optional module you enable (`process/MODULES.md`) may need more. It runs on
+requires only **git** and **bash** (the version: [`process/EXTRACTION.md`](process/EXTRACTION.md) § The one file classification convention); an optional module you enable (`process/MODULES.md`) may need more. It runs on
 **macOS, Linux, or Windows through WSL 2** (each release's notes say whether its self-test ran on Linux) — on WSL keep the project inside WSL's own filesystem (`~/…`), not under `/mnt/c`, where, by default,
 every file reads as executable, a new script is committed without its exec bit, and two names that differ only in letter case
 are one file. Native Windows (Git Bash, PowerShell) is not supported.
@@ -135,7 +135,7 @@ filesystem-as-kanban board (the folder a file sits in *is* its status), **roles 
 worker wears one role at a time, from a doc that is its workflow), a hard **Dev → QA boundary**
 with a landing gate, a set of **contract sheets** that say what each gate must guarantee, a set of
 **doctrine sheets** that carry the reasoning behind the rules, and **launch-pack orchestration**
-for running a batch of work with minimal human relay. Its core assumes **git and bash** — no
+for running a batch of work with minimal human relay. Its core assumes **git and bash** ([that floor](process/EXTRACTION.md)) — no
 language, no test framework, no hosted forge. *(Optional modules, which ship off, state their own needs
 ([`process/MODULES.md`](process/MODULES.md)). The hygiene instruments under `scripts/hygiene/` are Python 3,
 standard-library only and never a gate, and `brainstorming`'s visual companion wants Node and is opt-in
