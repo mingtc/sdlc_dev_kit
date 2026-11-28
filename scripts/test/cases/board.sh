@@ -939,14 +939,14 @@ case_register_commit_refuses_a_register_line_citing_an_unlanded_answer() {
   [ -f "$q1" ] && [ -f "$q2" ] && [ -f "$q3" ] || _fixture_die "case_register_commit_refuses_a_register_line_citing_an_unlanded_answer: ask.sh wrote no question file(s)"
   publish_sandbox
   # Question three is answered AND landed: the trunk holds its answer.
-  printf '\n**Answer (2026-10-25, Ros):** Three.\n' >> "$q3"
+  printf '\n**Answer (2026-10-25, <owner>):** Three.\n' >> "$q3"
   publish_sandbox
   _cite() {  # <D-id> <question path>
     printf '\n### %s — a ruling\n\n**Ruling.** As answered.\n**Why.** The principal said so.\n**Provenance.** 2026-10-25, the answer in %s; no work item.\n\n---\n' "$1" "$2" >> "$SB_WORK/requirements/DECISIONS.md"
   }
 
   # (a) the answer is uncommitted and the call names the register alone.
-  printf '\n**Answer (2026-10-25, Ros):** One.\n' >> "$q1"
+  printf '\n**Answer (2026-10-25, <owner>):** One.\n' >> "$q1"
   _cite D-02 "$r1"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-02" requirements/DECISIONS.md 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(a) the register citing an unlanded answer was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -981,7 +981,7 @@ case_register_commit_refuses_a_register_line_citing_an_unlanded_answer() {
   o4="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec4" ./scripts/ask.sh --role Dev "Question four?" --default "D." 2>&1 )" || _fixture_die "fourth ask.sh refused: $o4"
   q4="$(printf '%s\n' "$o4" | sed -n 's/^ask.sh: question written to //p')"; r4="dev/questions/${q4#*/dev/questions/}"
   publish_sandbox
-  printf '\n**Answer (2026-10-25, Ros):** Four.\n' >> "$q4"
+  printf '\n**Answer (2026-10-25, <owner>):** Four.\n' >> "$q4"
   _cite D-05 "$r4"
   grep -q '# BEGIN unlanded-answer guard' "$s" || cf "(control) no BEGIN seam for the unlanded-answer guard in register-commit.sh — cannot ablate"
   sed -i.bak '/# BEGIN unlanded-answer guard/,/# END unlanded-answer guard/d' "$s"; rm -f "$s.bak"
@@ -1013,7 +1013,7 @@ case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip
   : > "$SB_WORK/dev/questions/.gitkeep"
   publish_sandbox
   _cite() {  # <D-id> — also writes the answered question, which no publish_sandbox may carry to the trunk
-    printf '# Q\n\n**Asked:** x\n\n**To answer:** add a block below.\n\n**Answer (2026-10-27, Ros):** Yes.\n' > "$SB_WORK/$q"
+    printf '# Q\n\n**Asked:** x\n\n**To answer:** add a block below.\n\n**Answer (2026-10-27, <owner>):** Yes.\n' > "$SB_WORK/$q"
     printf '\n### %s — a ruling\n\n**Ruling.** As answered.\n**Why.** The principal said so.\n**Provenance.** 2026-10-27, the answer in %s; no work item.\n\n---\n' "$1" "$q" >> "$SB_WORK/requirements/DECISIONS.md"
   }
   _reset() { git -C "$SB_WORK" checkout -- requirements/DECISIONS.md PROJECT.md scripts/check-board.sh >/dev/null 2>&1; git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || cf "control: the checkout could not take the landing"; }

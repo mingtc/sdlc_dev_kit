@@ -69,12 +69,14 @@ and the pre-commit guard refuses a commit without it.
 
 > **What goes in `.kit/session-role`.** **One line:** `<Role> <scope>` — e.g.
 > `Dev <PREFIX>-001`; or, **only** when the operator has explicitly waived the hat,
-> `none — operator override: <reason>`. The gate is **existence, not content**: the
-> `require-role` hook allows any mutation once the file is present, and the line's job is to tell
+> `none — operator override: <reason>`. The gate asks **that a hat is declared, never which**: the
+> `require-role` hook allows any mutation once the file holds a non-blank character (an empty or
+> whitespace-only file declares nothing, and the commit guard refuses it too), and the line's job is to tell
 > the next reader (and you, an hour later) which hat is on. The one comparison made is a warning:
 > `commit-msg` prints one when a subject's role tag differs from the file's first word, and commits anyway. Where the hooks are on
-> (`.claude/settings.json` present), the `session-start` hook **deletes the file at every session
-> start**, so each session re-confirms its hat rather than inheriting the last one's; where they are
+> (`.claude/settings.json` present), the `session-start` hook **deletes the file when a new session
+> starts** (a startup, a clear, a fork, or a start it cannot identify), so each session re-confirms its hat rather than
+> inheriting the last one's; a resume or a compaction is the same session, and the file stays. Where they are
 > off, nothing deletes it, so read whose it is and overwrite it with yours. The path is one value, `KIT_HAT_FILE_REL` in `scripts/lib/hat-file.sh`, that both
 > hooks, the commit guard and the initializer read, so a guard can derive it instead of re-hardcoding it.
 
@@ -474,17 +476,17 @@ produces this.
 
 | Outcome | Composed from | Meaning |
 |---|---|---|
-| `LANDED` | verdict PASS · landing `landed` or `not_applicable` | reviewed green and the change is on the trunk, or had nothing to land |
-| `LAND_READY` | verdict PASS · landing `deferred` | reviewed green, landing correctly not attempted — **a SUCCESS** |
+| `LANDED` | verdict `PASS` or `PASS_AC_CORRECTED` · landing `landed` or `not_applicable` | reviewed green and the change is on the trunk, or had nothing to land |
+| `LAND_READY` | verdict `PASS` or `PASS_AC_CORRECTED` · landing `deferred` | reviewed green, landing correctly not attempted — **a SUCCESS** |
 | `PARKED_OK` | — | parked, **and the park itself was verified** |
 | `PARK_UNVERIFIED` | — | parked, park not verifiable as written — the LAST park review returned a FAIL verdict |
-| `FAILED_AFTER_FIX_ROUND` | verdict FAIL · the one fix round did not bring a PASS (a second FAIL, or a fix Dev that answered `blocked`) | failed, and the one fix round did not cure it |
+| `FAILED_AFTER_FIX_ROUND` | verdict FAIL · the one fix round did not bring a passing verdict (a second FAIL, or a fix Dev that answered `blocked`) | failed, and the one fix round did not cure it |
 | `BLOCKED_DEV` | — | Dev could not proceed and the issue is not parkable |
 | `HUMAN_NEEDED` | verdict `HUMAN_NEEDED` · no landing | the last review leg returned the token: the run halts and reports the question; the fix round is NOT spent and it is not filed as `FAILED_AFTER_FIX_ROUND` |
 | `NO_VERDICT` | no verdict formed — step 6's precondition failure, not a verdict · no landing | the last review leg — of the issue or of its park — returned nothing, a value outside the tokens above, a named `precondition_failure`, a PASS with no OBSERVED claim behind it, or a report still waiting on a child: **unreviewed, not failed** — halts |
 | `LEG_ABORTED` | — | a leg's call THREW — the run's token budget ran out, or the call was refused — or a Dev leg returned nothing (or a status outside its schema), before the issue reached an outcome: **state unknown, not failed** — halts |
 
-**`LANDED` and `LAND_READY` are both verdict PASS** and differ only in whether the landing happened.
+**`LANDED` and `LAND_READY` are both a passing verdict** (`PASS` or `PASS_AC_CORRECTED`) and differ only in whether the landing happened.
 That is why a gate treats both as success, and it is the composition rule that makes the next
 sentence enforceable:
 

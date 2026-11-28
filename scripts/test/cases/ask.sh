@@ -1375,7 +1375,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   # THE SUBJECT.
   out="$(_ask_posture_gaps "$f" "$t")"
   n="$(printf '%s\n' "$out" | awk '/^--$/ {exit} {print}' | tr '\n' ' ')"
-  [ -z "$n" ] || cf "(b) the role docs and skills tell an agent to run script(s) the allow list neither allows nor exempts: $n— under dontAsk that step is denied with no message"
+  [ -z "$n" ] || cf "(b) the role docs and skills tell an agent to run script(s) the allow list neither allows nor exempts: ${n}— under dontAsk that step is denied with no message"
   n="$(printf '%s\n' "$out" | awk 'f {print} /^--$/ {f=1}' | tr '\n' ' ')"
   [ -z "$n" ] || cf "(a) the allow list names script(s) the kit does not ship: $n"
   for n in $(_ask_posture_exempt "$f"); do
