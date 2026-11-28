@@ -148,6 +148,21 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+MODTMP=""; UNDO_DIR=""; UNS_DIR=""; FINISHED_N=0
+# scratch_on_exit — remove the run's scratch directories (the modules library's, and --finish's undo copy) when the script
+# ends, however it ends: a refusal, or a TERM, HUP or INT. One trap owns both, so registering one never drops the other.
+scratch_on_exit() {
+  command -v kit_on_exit >/dev/null 2>&1 || { [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] && . "$SCRIPT_DIR/lib/exit-trap.sh"; } || return 0   # return-class: internal
+  kit_on_exit 'rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}" "${PKD:-}" "${DRY_REC:-}"'
+}
+# A dry run writes nothing in the project, so a refusal's progress record goes to a scratch directory removed at the end.
+DRY_REC=""
+if [ "$DRY" = true ]; then
+  DRY_REC="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-dry.XXXXXX")" || DRY_REC=""
+  [ -z "$DRY_REC" ] || { KIT_PROGRESS_DIR="$DRY_REC"; export KIT_PROGRESS_DIR; }
+fi
+[ -z "$DRY_REC" ] || scratch_on_exit
+
 [ "$DRY" = false ] || [ "$FINISH" = false ] || kit_refuse 2 upgrade-dry-run-finish \
   "Error: --dry-run previews the first run; --finish has no preview." \
   "Next: run it without --finish to see the plan, or without --dry-run to finish."
@@ -172,12 +187,6 @@ fi
 
 CL="$TGT/$UPGRADE_CHECKLIST"
 ST="$TGT/$STAGE_DIR"
-# A dry run writes nothing in the project, so a refusal's progress record goes to a scratch directory removed at the end.
-DRY_REC=""
-if [ "$DRY" = true ]; then
-  DRY_REC="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-dry.XXXXXX")" || DRY_REC=""
-  [ -z "$DRY_REC" ] || { KIT_PROGRESS_DIR="$DRY_REC"; export KIT_PROGRESS_DIR; }
-fi
 
 # ver_ok <v> — X.Y.Z, or X.Y.Z+<tree> (process/KIT-RELEASE-NOTES.md § How versions work).
 ver_ok() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-f]+)?$ ]]; }
@@ -197,14 +206,6 @@ read_version() {  # <file> — its one line, or nothing
 # mod_lib_load — source the modules library when the project records enabled modules (process/MODULES) and point it at the
 # project. Status 1 when the project has none. The library comes from the copy of the kit this script sits in; a copy that
 # lacks it is refused by the caller that needs it, before it writes.
-MODTMP=""; UNDO_DIR=""; UNS_DIR=""; FINISHED_N=0
-# scratch_on_exit — remove the run's scratch directories (the modules library's, and --finish's undo copy) when the script
-# ends, however it ends: a refusal, or a TERM, HUP or INT. One trap owns both, so registering one never drops the other.
-scratch_on_exit() {
-  command -v kit_on_exit >/dev/null 2>&1 || { [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] && . "$SCRIPT_DIR/lib/exit-trap.sh"; } || return 0   # return-class: internal
-  kit_on_exit 'rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}" "${PKD:-}" "${DRY_REC:-}"'
-}
-[ -z "$DRY_REC" ] || scratch_on_exit
 mod_lib_load() {
   [ -f "$TGT/process/MODULES" ] || return 1   # return-class: predicate
   if [ -z "$MODTMP" ]; then
@@ -586,7 +587,15 @@ $extra" "$STAGED_ITEMS"
     "Error: $UPGRADE_CHECKLIST no longer holds Action required item(s) the first run wrote to it:" "$bad" \
     "Next: put each line above back as the first run wrote it (git log -p -- $UPGRADE_CHECKLIST shows it), mark it when done, commit, then run --finish again."
 }
-# merge_unmerged_check — a merge item marked `- [x]` says the merge was done. When the target still holds the bytes it held when
+# staged_rel <path> — where a merge item's new copy goes: disarmed, never under a live name. Defined here, above
+# merge_unmerged_check: --finish ends long before the write section.
+disarm_path() {
+  printf '%s' "$1" | sed 's#^\.claude/#_claude/#; s#/\.claude/#/_claude/#g'
+}
+staged_rel() {
+  printf '%s/files/%s.kit-new' "$STAGE_DIR" "$(disarm_path "$1")"
+}
+# merge_unmerged_check — a merge item with any mark but a space or k says the merge was done. When the target still holds the bytes it held when
 # the item was staged (or is still absent), nothing was merged: the change would be stamped over and never offered again. Refused,
 # with the way out each case takes: merge the staged copy, or mark the item `- [k]` (kept as it is, on purpose), which --finish
 # lists in the archive. Items for a directory (a deleted add-on's) and a module's blocks carry no recorded sha and are not judged.
@@ -599,8 +608,8 @@ merge_unmerged_check() {
   done < "$CL"
   [ -f "$f" ] || return 0
   while IFS= read -r l; do
-    case "$l" in "- [x] merge "*) ;; *) continue ;; esac
-    p="${l#- \[x\] merge }"; p="${p%% — *}"
+    case "$l" in "- [ ] merge "*|"- [k] merge "*) continue ;; "- ["?"] merge "*) ;; *) continue ;; esac
+    p="${l#- \[?\] merge }"; p="${p%% — *}"
     rec="$(awk -v p="$p" '{ path = $0; sub(/^[^ ]+  /, "", path); if (path == p) { print $1; exit } }' "$f")"
     [ -n "$rec" ] || continue
     if [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ]; then cur="$(st_sha "$TGT/$p")"; else cur="-"; fi
@@ -608,7 +617,7 @@ merge_unmerged_check() {
 }  $p (new copy: $(staged_rel "$p"))"
   done < "$CL"
   [ -z "$bad" ] || kit_refuse 1 upgrade-merge-unchanged \
-    "Error: merge item(s) in $UPGRADE_CHECKLIST are marked \"- [x]\" and the file still holds what it held when the upgrade was staged, so nothing was merged:" "$bad" \
+    "Error: merge item(s) in $UPGRADE_CHECKLIST are marked done (any mark but \"- [k]\") and the file still holds what it held when the upgrade was staged, so nothing was merged:" "$bad" \
     "Next: merge the new copy into the file and commit it, or, if you mean to keep your file exactly as it is, change that item's mark to \"- [k]\", then run --finish again. (Stamping now would record the kit's change as taken and never offer it again.)"
 }
 # vf_record — the archived checklist's closing section: what --finish ran, and what it could not.
@@ -1143,16 +1152,34 @@ while IFS="$(printf '\t')" read -r sec n t srcf held vcmd; do
 done <<ITEMS_EOF
 $ITEMS
 ITEMS_EOF
-# The paths an entry in this upgrade's items requires deleted (its Delete: line): <path>|<section>|<item>, one to a line.
+# The paths an entry in this upgrade's items requires deleted (its Delete: line): <path>|<section>|<item>|<1 when the
+# entry has a Verify:>, one to a line.
 MUSTDEL=""
 while IFS="$(printf '\t')" read -r dsec dn dpaths; do
   [ -n "$dsec" ] || continue
-  printf '%s\n' "$ITEMS" | awk -F'\t' -v s="$dsec" -v n="$dn" '$1 == s && $2 == n { f = 1 } END { exit !f }' || continue
-  for dp in $dpaths; do MUSTDEL="$MUSTDEL$dp|$dsec|$dn
+  dv="$(printf '%s\n' "$ITEMS" | awk -F'\t' -v s="$dsec" -v n="$dn" '$1 == s && $2 == n { print ($6 != "" ? 1 : 0); exit }')"
+  [ -n "$dv" ] || continue
+  for dp in $dpaths; do MUSTDEL="$MUSTDEL$dp|$dsec|$dn|$dv
 "; done
 done <<DEL_EOF
 $(if [ -f "$SRC/process/KIT-RELEASE-HISTORY.md" ]; then notes_deletes "$SRC/process/KIT-RELEASE-NOTES.md" "$SRC/process/KIT-RELEASE-HISTORY.md"; else notes_deletes "$SRC/process/KIT-RELEASE-NOTES.md"; fi)
 DEL_EOF
+# must_delete_for <path> — "[<section>] item <n>|<1 when the entry has a Verify:, else 0>" of the Action required entry whose
+# Delete: list names <path>, or a directory above it; nothing when none does. The list comes from the notes' own entries
+# (MUSTDEL), so the item and the entry's Verify: line agree.
+must_delete_for() {
+  local l d sec
+  while IFS= read -r l; do
+    [ -n "$l" ] || continue
+    d="${l%%|*}"; d="${d%/}"
+    if [ "$1" = "$d" ] || [ "${1#"$d"/}" != "$1" ]; then
+      l="${l#*|}"; sec="${l%%|*}"; l="${l#*|}"; printf '[%s] item %s|%s' "$sec" "${l%%|*}" "${l#*|}"; return 0
+    fi
+  done <<MUST_EOF
+$MUSTDEL
+MUST_EOF
+  return 0
+}
 
 # ── THE ENABLED MODULES: what the new kit changes in the files they placed. ───
 # Scanned now, and written with the other files below. MOD_NAMES is every module process/MODULES records as
@@ -1267,7 +1294,13 @@ if [ "$DRY" = true ]; then
     echo "  would stage a new copy and ask for a merge (${#MERGE[@]}):"
     i=0; while [ "$i" -lt "${#MERGE[@]}" ]; do echo "    ${MERGE[$i]} — ${MERGE_WHY[$i]}"; i=$((i + 1)); done
   fi
-  dry_list "no longer shipped, would be listed and never deleted" "${#REMOVED[@]}" ${REMOVED[@]+"${REMOVED[@]}"}
+  if [ "${#REMOVED[@]}" -gt 0 ]; then
+    echo "  no longer shipped, would be listed and never deleted (${#REMOVED[@]}):"
+    for p in "${REMOVED[@]}"; do
+      must="$(must_delete_for "$p")"
+      echo "    $p${must:+ — the release notes require it deleted (Action required ${must%|*})}"
+    done
+  fi
   dry_list "kept, not replaced (this project is past the kit's day-one scaffolding there)" "${#BLOCKED[@]}" ${BLOCKED[@]+"${BLOCKED[@]}"}
   dry_list "stamped by an older kit-init and would be put back to the kit's copy" "${#UNS_STAMPED[@]}" ${UNS_STAMPED[@]+"${UNS_STAMPED[@]}"}
   dry_list "Action required, one checklist item each" "${#ACTION[@]}" ${ACTION[@]+"${ACTION[@]}"}
@@ -1281,20 +1314,6 @@ if [ "$DRY" = true ]; then
 fi
 
 # ── WRITE ─────────────────────────────────────────────────────────────────────
-# staged_rel <path> — where a merge item's new copy goes: disarmed, never under a live name.
-# must_delete_for <path> — "[<section>] item <n>" of the Action required entry whose Delete: list names <path>, or a directory
-# above it; nothing when none does. The list comes from the notes' own entries (MUSTDEL), so the item and the entry's Verify: line agree.
-must_delete_for() {
-  local l d
-  while IFS= read -r l; do
-    [ -n "$l" ] || continue
-    d="${l%%|*}"; d="${d%/}"
-    if [ "$1" = "$d" ] || [ "${1#"$d"/}" != "$1" ]; then l="${l#*|}"; printf '[%s] item %s' "${l%%|*}" "${l#*|}"; return 0; fi
-  done <<MUST_EOF
-$MUSTDEL
-MUST_EOF
-  return 0
-}
 # removed_addon_dir <path> — the directory of an add-on this project deleted that <path> sits in, or nothing: the project's
 # manifest holds that directory's module.manifest row and the directory is gone from the tree.
 removed_addon_dir() {
@@ -1312,12 +1331,6 @@ merge_keep() {
     scripts/verify.sh) printf '%s' "; this file holds the project's own gates, so merge the new copy into it and keep the project's GATES table" ;;
     scripts/githooks/commit-msg) printf '%s' "; an older kit-init wrote this project's role set into its ROLE_PREFIXES line, and the kit now reads the project's set from process/ROLES, so take the new copy as it is and put the set there (a -Role line removes a role the kit has, a plain line adds one)" ;;
   esac
-}
-disarm_path() {
-  printf '%s' "$1" | sed 's#^\.claude/#_claude/#; s#/\.claude/#/_claude/#g'
-}
-staged_rel() {
-  printf '%s/files/%s.kit-new' "$STAGE_DIR" "$(disarm_path "$1")"
 }
 # staged_mod_rel <module> <path> <slot|-> — where a module's merge item's new copy goes: beside the core's, in a
 # directory of the module's own, so the two never share a name.
@@ -1403,7 +1416,7 @@ for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
   mkdir -p "$ST/$PK_DIR" && cp "$SRC/$PK_DIR/${l%%|*}.$PK_EXT" "$ST/$PK_DIR/${l%%|*}.$PK_EXT" || fail_write "$STAGE_DIR/$PK_DIR/${l%%|*}.$PK_EXT"
 done
 for p in ${MERGE[@]+"${MERGE[@]}"}; do put "$(new_src "$p")" "$TGT/$(staged_rel "$p")" || fail_write "$(staged_rel "$p")"; done
-# What each merge target held when its item was staged: --finish refuses an item marked `[x]` whose target still holds it.
+# What each merge target held when its item was staged: --finish refuses an item marked done (any mark but `[k]`) whose target still holds it.
 if [ -n "$(st_sha /dev/null)" ]; then
   { for p in ${MERGE[@]+"${MERGE[@]}"}; do
       if [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ]; then printf '%s  %s\n' "$(st_sha "$TGT/$p")" "$p"; else printf -- '-  %s\n' "$p"; fi
@@ -1461,6 +1474,8 @@ MODNAMES_EOF
   echo
   echo "Mark each item \`- [x]\` when it is done. An Action required item you cannot apply as written is"
   echo "a kit finding (process/MANUAL.md § Kit feedback, M3): record it, then mark the item."
+  echo "A merge item whose file you mean to keep exactly as it is: mark it \`- [k]\` instead; --finish"
+  echo "refuses any other mark on a file that was not changed."
   echo "An item ending \`Verify: <command>\` is checked by --finish: the command runs in this tree and must exit 0."
   echo "Until every item is marked, keep this file committed: it is the upgrade's record for whoever"
   echo "comes next. Then \`./scripts/kit-upgrade.sh --finish --into .\` stamps process/KIT-VERSION,"
@@ -1564,7 +1579,8 @@ MODNAMES_EOF
       for q in ${REMOVED_CHANGED[@]+"${REMOVED_CHANGED[@]}"}; do [ "$q" = "$p" ] && changed=1; done
       must="$(must_delete_for "$p")"
       if [ -n "$must" ]; then
-        echo "- [ ] removed upstream: $p — the new kit no longer ships it, and its release notes require it deleted (Action required $must): delete it${changed:+ (this project changed it; the entry says it goes anyway)}; its Verify: line fails while it stays"
+        vsay=""; [ "${must##*|}" != 1 ] || vsay="; its Verify: line fails while it stays"
+        echo "- [ ] removed upstream: $p — the new kit no longer ships it, and its release notes require it deleted (Action required ${must%|*}): delete it${changed:+ (this project changed it; the entry says it goes anyway)}$vsay"
       elif [ -n "$changed" ]; then
         echo "- [ ] removed upstream: $p — the new kit no longer ships it, and this project changed it, so it is this project's own now: keep it, or delete it if nothing uses it"
       else

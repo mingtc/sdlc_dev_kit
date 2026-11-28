@@ -301,6 +301,7 @@ case_check_board_reports_an_open_upgrade() {
       || cf "KIT-VERSION and its form are not reported: $one"
     printf '%s\n' "$sec" | grep '⚠' | grep -F "$KU_CHECKLIST_REL" | grep -F '2 of 3' >/dev/null \
       || cf "the open checklist is not reported with ⚠, its file and '2 of 3' unmarked: $one"
+    printf '%s\n' "$sec" | grep '⚠' | grep -F -- '- [k]' >/dev/null || cf "the open checklist's line does not name the [k] mark: $one"
     printf '%s\n' "$sec" | grep -F '0.2.0' >/dev/null || cf "the checklist's target is not named: $one"
     v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"
     abl="$SB_WORK/scripts/check-board-ablated.sh"
@@ -1011,7 +1012,8 @@ case_kit_upgrade_dry_run_prints_the_plan_and_writes_nothing() {
   [ "$before" = "$after" ] || cf "(refuse) the refused --dry-run changed the project (a refusal record is the usual culprit): $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | head -4 | tr '\n' '|')"
   chmod -x "$KU_T/a.txt"
   # (finish) not combinable
-  _ku_run dryf --dry-run --finish --into "$KU_T"
+  KU_RECDIR="$SB_TMP/dry-recs" _ku_run dryf --dry-run --finish --into "$KU_T"
+  [ -z "$(cat "$SB_TMP/dry-recs"/*.tsv 2>/dev/null)" ] || cf "(finish) the refused --dry-run --finish wrote a progress record: $(cat "$SB_TMP/dry-recs"/*.tsv | cut -c1-200)"
   [ "$(_ku_rc dryf)" = 2 ] || cf "(finish) --dry-run with --finish exited $(_ku_rc dryf), not 2: $(_ku_out dryf)"
   # (after) the first run after the preview does what the plan said
   _ku_run up --into "$KU_T"
@@ -1049,11 +1051,23 @@ case_kit_upgrade_finish_refuses_a_merge_item_marked_done_with_the_file_unmerged(
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "mark everything done, merge nothing" >/dev/null 2>&1
   _ku_run f1 --finish --into "$KU_T"
   [ "$(_ku_rc f1)" = 1 ] || cf "(refuse) --finish with merge items marked done and nothing merged exited $(_ku_rc f1), not 1: $(_ku_out f1)"
-  grep -F 'b.txt' "$SB_TMP/f1.out" | grep -F 'new copy' >/dev/null || cf "(refuse) the refusal does not name b.txt and its staged copy: $(_ku_out f1)"
+  grep -F 'b.txt (new copy: .kit-upgrade/files/b.txt.kit-new)' "$SB_TMP/f1.out" >/dev/null || cf "(refuse) the refusal does not name b.txt and its staged copy's path: $(_ku_out f1)"
+  grep -F -- '- [k]' "$cl" | grep -v '^- ' >/dev/null || cf "(header) the checklist's header does not name the [k] mark"
   grep -F '[k]' "$SB_TMP/f1.out" >/dev/null || cf "(refuse) the refusal does not name the [k] mark: $(_ku_out f1)"
   n="$(_ku_recs "$recs" upgrade-merge-unchanged)"
   [ "${n:-0}" -eq 1 ] || cf "(refuse) $n record(s) carrying refusal=upgrade-merge-unchanged, want 1"
   [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || cf "(refuse) a refused --finish stamped the version"
+  # (mark) --finish counts any mark but a space as done, so each such mark is judged: [X], and one nobody documents
+  local m
+  for m in X y -; do
+    sed -e "s/^- \[[^]]\] merge b.txt /- [$m] merge b.txt /" -e '/ merge b.txt /b' -e 's/^- \[x\] merge /- [k] merge /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+    grep -F -- "- [$m] merge b.txt " "$cl" >/dev/null || _fixture_die "${FUNCNAME[0]}: the premise failed: b.txt's item did not take the mark [$m]"
+    git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "mark b.txt [$m], merge nothing" >/dev/null 2>&1
+    _ku_run fm --finish --into "$KU_T"
+    [ "$(_ku_rc fm)" = 1 ] && grep -F 'b.txt (new copy: ' "$SB_TMP/fm.out" >/dev/null || cf "(mark) --finish with b.txt marked [$m] and unmerged exited $(_ku_rc fm) without refusing it: $(_ku_out fm)"
+    [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || { cf "(mark) the mark [$m] let --finish stamp the version"; break; }
+  done
+  sed -e 's/^- \[[^]]\] merge b.txt /- [x] merge b.txt /' -e 's/^- \[k\] merge /- [x] merge /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   # (merge) merge b.txt by hand; the other merge items are kept on purpose
   printf 'b1 mine\nb2 theirs\n' > "$KU_T/b.txt"
   sed -e '/^- \[x\] merge b.txt /b' -e 's/^- \[x\] merge /- [k] merge /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
@@ -1082,15 +1096,25 @@ case_a_removed_upstream_item_the_notes_require_deleted_does_not_offer_to_keep() 
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   _ku_pair 0.1.0 0.2.0
-  # the new kit's notes: item 1 of 0.2.0 requires c.txt deleted
-  awk '{ print } /^- \*\*Item two-one\.\*\*/ { print "  Delete: c.txt" }' "$KU_NEW/process/KIT-RELEASE-NOTES.md" > "$SB_TMP/notes" && cp "$SB_TMP/notes" "$KU_NEW/process/KIT-RELEASE-NOTES.md"
-  grep -F 'Delete: c.txt' "$KU_NEW/process/KIT-RELEASE-NOTES.md" >/dev/null || _fixture_die "${FUNCNAME[0]}: the notes did not take the Delete: line"
+  # two more files the new kit no longer ships: v.txt, which an entry with a Verify: names, and h.txt, which none does
+  printf 'h1\n' > "$KU_OLD/h.txt"; printf 'v1\n' > "$KU_OLD/v.txt"; _ku_manifest "$KU_OLD"
+  rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+  # the new kit's notes: item 1 of 0.2.0 requires c.txt deleted and has no Verify:; item 2 requires v.txt deleted and has one
+  awk '{ print } /^- \*\*Item two-one\.\*\*/ { print "  Delete: c.txt" } /Do the second thing\./ { print "  Delete: v.txt"; print "  Verify: [ ! -e v.txt ]" }' "$KU_NEW/process/KIT-RELEASE-NOTES.md" > "$SB_TMP/notes" && cp "$SB_TMP/notes" "$KU_NEW/process/KIT-RELEASE-NOTES.md"
+  [ "$(grep -c '^  Delete: ' "$KU_NEW/process/KIT-RELEASE-NOTES.md")" -eq 2 ] || _fixture_die "${FUNCNAME[0]}: the notes did not take both Delete: lines"
   _ku_manifest "$KU_NEW"
+  _ku_run dry --dry-run --into "$KU_T"
+  [ "$(_ku_rc dry)" = 0 ] || cf "(plan) --dry-run exited $(_ku_rc dry): $(_ku_out dry)"
+  grep -E '^ +c\.txt ' "$SB_TMP/dry.out" | grep -F 'require it deleted' | grep -F '[0.2.0] item 1' >/dev/null || cf "(plan) the dry run does not say the notes require c.txt deleted: $(_ku_out dry)"
+  grep -E '^ +h\.txt$' "$SB_TMP/dry.out" >/dev/null || cf "(plan) the dry run does not list h.txt, which no entry names, bare: $(grep -F 'h.txt' "$SB_TMP/dry.out" | tr '\n' '|')"
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "the first run exited $(_ku_rc up): $(_ku_out up)"
   local cl="$KU_T/$KU_CHECKLIST_REL"
   grep -F 'removed upstream: c.txt' "$cl" | grep -F 'require it deleted' | grep -F '[0.2.0] item 1' >/dev/null || cf "the item for c.txt does not say the notes require it deleted, naming [0.2.0] item 1: $(grep -F 'c.txt' "$cl" | tr '\n' '|')"
   grep -F 'removed upstream: c.txt' "$cl" | grep -Fi 'keep' >/dev/null && cf "the item for c.txt, which the notes require deleted, still offers to keep it: $(grep -F 'c.txt' "$cl")"
+  grep -F 'removed upstream: c.txt' "$cl" | grep -F 'Verify:' >/dev/null && cf "the item for c.txt speaks of a Verify: line its entry does not have: $(grep -F 'c.txt' "$cl")"
+  grep -F 'removed upstream: v.txt' "$cl" | grep -F '[0.2.0] item 2' | grep -F 'its Verify: line fails while it stays' >/dev/null || cf "the item for v.txt, whose entry has a Verify:, does not say that line fails while it stays: $(grep -F 'v.txt' "$cl" | tr '\n' '|')"
+  grep -F 'removed upstream: h.txt' "$cl" | grep -F "delete it, or keep it as this project's own" >/dev/null || cf "the item for h.txt, which no entry names, lost the keep-or-delete wording: $(grep -F 'h.txt' "$cl" | tr '\n' '|')"
   finish "$L"
   teardown
 }

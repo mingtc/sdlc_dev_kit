@@ -84,7 +84,7 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   *Why:* a deferred upgrade carried in a session's working memory is lost at the next handover.
 - **A merge item marked done was merged.** The first run records each merge target's sha256 beside the staged copies
   (`.kit-upgrade/merge-shas`, `-` for a file that was absent); finishing refuses (`upgrade-merge-unchanged`) an item
-  marked `- [x]` whose file still holds that sha256, since stamping would record the kit's change as taken and never offer
+  marked done (any mark but a space or `[k]`: the finish counts every such mark as done) whose file still holds that sha256, since stamping would record the kit's change as taken and never offer
   it again. An item the project means to leave as it is is marked `- [k]` (kept): finishing accepts it and the archive
   lists it. The item for a deleted add-on's directory names no single file and is not judged.
   *Why:* a mark says someone merged; the file is the only witness, and the one case it can refute (nothing changed) is
@@ -165,7 +165,7 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) Â
 | `upgrade-staging-edited` | finishing was asked for while a staged file it reads has uncommitted edits, a staged copy of the new kit's notes no longer hashes to the staged manifest's row for it, the item list differs from the one the staged notes give, or a module item has no entry in its staged notes |
 | `upgrade-checklist-item-missing` | finishing was asked for and the checklist no longer holds an Action required item the first run wrote to it (deleted, renumbered, or re-worded past its key) |
 | `upgrade-checklist-unmarked` | finishing was asked for with an item still unmarked |
-| `upgrade-merge-unchanged` | finishing was asked for while a merge item marked `[x]` names a file that still holds what it held when the upgrade was staged (mark it `[k]` to keep it) |
+| `upgrade-merge-unchanged` | finishing was asked for while a merge item marked done (any mark but `[k]`) names a file that still holds what it held when the upgrade was staged (mark it `[k]` to keep it) |
 | `upgrade-open-card-refused` | finishing was asked for while an open card would still be refused by the new kit's landing checks |
 | `upgrade-verify-failed` | finishing was asked for while a marked Action required item's `Verify:` command exits non-zero |
 | `upgrade-archive-exists` | finishing was asked for, the two versions differ, and `process/upgrades/<from>-to-<to>.md` already exists |
