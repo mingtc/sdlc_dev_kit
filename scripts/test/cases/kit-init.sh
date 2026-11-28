@@ -217,11 +217,11 @@ case_minted_card_is_unmarked() {
 }
 
 # =============================================================================
-# CASE — the day-one path THE KIT'S OWN DOCUMENTATION PRINTS
+# CASE — a day-one first commit made by hand, untagged
 #
 # Every other sandbox commit carries a role prefix, so arm (e) never fires and kit-init always
-# takes its clean branch. GIT-HOSTING § 3 step 2 prints `git commit --allow-empty -m '<init>'`
-# with hooks unwired; this case reproduces that. Do not use publish_sandbox here: its prefixed
+# takes its clean branch. A first commit made by hand with hooks unwired may carry no role tag
+# (`git commit -m 'init'`); this case reproduces that. Do not use publish_sandbox here: its prefixed
 # subject is what masks this path everywhere else.
 # =============================================================================
 case_kit_init_survives_the_documented_first_commit() {
@@ -259,7 +259,7 @@ case_kit_init_survives_the_documented_first_commit() {
 
   # (a) THE REGRESSION: an unprefixed first commit must not fail the install.
   [ "$rc" -eq 0 ] \
-    || cf "kit-init FAILED (rc=$rc) on the first-commit subject GIT-HOSTING § 3 step 2 prints: $out"
+    || cf "kit-init FAILED (rc=$rc) on an untagged first commit: $out"
   printf '%s\n' "$out" | grep 'kit-init COMPLETE and PROVEN' >/dev/null \
     || cf "no COMPLETE-and-PROVEN line on the documented day-one path: $out"
 
@@ -277,7 +277,7 @@ case_kit_init_survives_the_documented_first_commit() {
   printf '%s\n' "$CB_OUT" | _cb_g_section | grep -i 'still scaffolding' >/dev/null \
     || cf "arm [g] reports no advisory on the post-init tree, so the failure mode this case exists for was never reachable and its green means nothing"
 
-  finish "kit-init: the first-commit subject GIT-HOSTING § 3 step 2 prints does not fail the install, the board arm is not what fails, and arm [g] WAS reporting while it ran"
+  finish "kit-init: an untagged first commit does not fail the install, the board arm is not what fails, and arm [g] WAS reporting while it ran"
   teardown
 }
 

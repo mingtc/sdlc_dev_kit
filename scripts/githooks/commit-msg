@@ -5,7 +5,7 @@
 #   (2) the MESSAGE carries no generated-attribution line, in any of its common wordings —
 #       process/doctrine/commit-hygiene.md § A.1
 #   (3) a WARNING, never a refusal, when the subject's role tag differs from the hat file's first word
-#       (the gate itself still reads existence, not content — process/contracts/role-gate.md § 5)
+#       (the gate itself asks only that a hat is declared, never which — process/contracts/role-gate.md § 5)
 # An empty subject is refused under rule (1). `cherry-pick` and a rebase's picks run no commit-msg
 # hook, so prepare-commit-msg (a sibling) delegates to this one for them.
 #

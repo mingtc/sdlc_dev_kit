@@ -110,6 +110,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 . "$SCRIPT_DIR/lib/branch-rev.sh"
 # shellcheck source=lib/card-field.sh
 . "$SCRIPT_DIR/lib/card-field.sh"
+# shellcheck source=lib/hat-file.sh
+. "$SCRIPT_DIR/lib/hat-file.sh"
+# shellcheck source=lib/role-set.sh
+. "$SCRIPT_DIR/lib/role-set.sh"
 
 usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see lib/usage.sh
 # A usage request always succeeds, in any position, before any argument is interpreted
@@ -483,18 +487,29 @@ st_sha() {
 }
 # undo_gone — remove the scratch copy --finish keeps of what the stamp writes.
 undo_gone() { [ -z "${UNDO_DIR:-}" ] || rm -rf "$UNDO_DIR"; }
+# What a printed commit command cites, as a comment after it.
+HAT_CITE='the hat for this one commit: process/MANUAL.md, § Role-attribution commit prefixes'
+# st_hat — the role a printed commit command wears: the pre-role hat PM (process/contracts/role-gate.md § 2a) when the
+# target's declared set holds it or cannot be read, else that set's first tag, so the target's commit-msg hook takes it.
+st_hat() {
+  local s; s="$(kit_role_set "$TGT" 2>/dev/null || true)"
+  case "|$s|" in "||"|*"|PM|"*) printf 'PM' ;; *) printf '%s' "${s%%|*}" ;; esac
+}
 # st_discard_cmd — the one command line that discards a staged upgrade the way the first run can start over from: the
 # checklist and everything in .kit-upgrade/, with the deletion committed.
 st_discard_cmd() {
-  printf "  rm -f '%s/%s' && rm -rf '%s/%s' ; git -C '%s' add -A -- '%s' '%s' && MSG_OK=1 git -C '%s' commit -q -m '[PM] Discard the staged kit upgrade' -- '%s' '%s'" \
-    "$TGT" "$UPGRADE_CHECKLIST" "$TGT" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR"
+  local r; r="$(st_hat)"
+  printf "  rm -f '%s/%s' && rm -rf '%s/%s' ; git -C '%s' add -A -- '%s' '%s' && %s=%s git -C '%s' commit -q -m '[%s] Discard the staged kit upgrade' -- '%s' '%s'  # %s" \
+    "$TGT" "$UPGRADE_CHECKLIST" "$TGT" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$HAT_CITE"
 }
 # st_restore_cmd <path under the stage> — a command line restoring a staged file from the commit that added it, and committing
 # that; nothing when git knows no such commit.
 st_restore_cmd() {
-  local rel="$STAGE_DIR/$1" c
+  local rel="$STAGE_DIR/$1" c r
   c="$(cd "$TGT" && git log --diff-filter=A --format=%H -1 -- "$rel" 2>/dev/null)"
-  [ -z "$c" ] || printf "  git -C '%s' checkout %s -- '%s' && MSG_OK=1 git -C '%s' commit -q -m '[PM] Restore the staged %s' -- '%s'" "$TGT" "$c" "$rel" "$TGT" "$1" "$rel"
+  [ -n "$c" ] || return 0
+  r="$(st_hat)"
+  printf "  git -C '%s' checkout %s -- '%s' && %s=%s git -C '%s' commit -q -m '[%s] Restore the staged %s' -- '%s'  # %s" "$TGT" "$c" "$rel" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$1" "$rel" "$HAT_CITE"
 }
 # st_changed <path under the stage> — status 0 when git holds that file differently from the commit that added it.
 st_changed() {

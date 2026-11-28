@@ -153,7 +153,7 @@ here is the same sequence as raw commands, for reference or for scripting it you
 ```sh
 # 1. Prerequisites the initializer will not do for you (it guides, it never bootstraps):
 git init -b main                                 # -b NAMES the trunk — see the note below
-git add -A && MSG_OK=1 git commit -m 'init'      # the first commit
+git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'   # the first commit, its hat declared for it
 # (a LOCAL bare remote? create it first, per process/GIT-HOSTING.md § 3:
 #    git init --bare /abs/path/to/<project>.git
 #    git -C /abs/path/to/<project>.git symbolic-ref HEAD refs/heads/main   # the bare side's HEAD names the trunk )

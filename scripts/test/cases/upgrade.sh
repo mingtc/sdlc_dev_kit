@@ -1410,11 +1410,26 @@ _ku_judge_refused() {
   [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || cf "$1: a refused --finish stamped the version"
   [ ! -e "$KU_T/process/upgrades/0.1.0-to-0.2.0.md" ] || cf "$1: a refused --finish wrote the archive"
 }
-# _ku_hook_live — the kit's own commit-msg hook, live in the target (its path outside the tree), and proven live by a refusal.
+# _ku_hook_live — the kit's own two commit hooks and their libraries, live in the target (their path outside the tree,
+# with its own process/ROLES), and proven live by a refusal each: an untagged subject, and a tagged commit with no hat.
 _ku_hook_live() {
-  mkdir -p "$SB_TMP/hooks"; cp "$REAL_SCRIPTS/githooks/commit-msg" "$SB_TMP/hooks/commit-msg" 2>/dev/null; chmod +x "$SB_TMP/hooks/commit-msg"
-  git -C "$KU_T" config core.hooksPath "$SB_TMP/hooks"
-  git -C "$KU_T" commit -q --allow-empty -m "no role tag here" >/dev/null 2>&1 && cf "the hook is not live: an untagged subject was committed"
+  local hk="$SB_TMP/hooks"
+  rm -rf "$hk"; mkdir -p "$hk/scripts/githooks" "$hk/process"
+  cp "$REAL_SCRIPTS/githooks/commit-msg" "$REAL_SCRIPTS/githooks/pre-commit" "$hk/scripts/githooks/" 2>/dev/null
+  cp -R "$REAL_SCRIPTS/lib" "$hk/scripts/lib"
+  [ ! -f "$KU_T/process/ROLES" ] || cp "$KU_T/process/ROLES" "$hk/process/ROLES"
+  chmod +x "$hk/scripts/githooks/commit-msg" "$hk/scripts/githooks/pre-commit"
+  git -C "$KU_T" config core.hooksPath "$hk/scripts/githooks"
+  env -u MSG_OK -u KIT_COMMIT_HAT git -C "$KU_T" commit -q --allow-empty -m "[PM] no hat declared" >/dev/null 2>&1 && cf "the commit guard is not live: a commit with no hat was made"
+  env -u MSG_OK KIT_COMMIT_HAT=Dev git -C "$KU_T" commit -q --allow-empty -m "no role tag here" >/dev/null 2>&1 && cf "the hook is not live: an untagged subject was committed"
+}
+# _ku_printed_commit <tag> <role> <command> — the command a refusal printed declares <role> for its own commit and wears its
+# tag, carries no escape, cites the manual, and runs as printed under both hooks with no hat file.
+_ku_printed_commit() {
+  case "$3" in *MSG_OK*) cf "$1: the printed command uses MSG_OK: $3" ;; esac
+  case "$3" in *"KIT_COMMIT_HAT=$2 git -C "*"-m '[$2] "*) : ;; *) cf "$1: the printed command does not declare the hat $2 and wear its tag: $3" ;; esac
+  case "$3" in *'process/MANUAL.md'*) : ;; *) cf "$1: the printed command does not cite the manual: $3" ;; esac
+  local pc; pc="$( env -u MSG_OK -u KIT_COMMIT_HAT bash -c "$3" 2>&1 )" || cf "$1: the printed command failed under the commit hooks: $(printf '%s' "$pc" | tr '\n' '|' | cut -c1-300)"
 }
 case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   cf_reset
@@ -1508,7 +1523,7 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   _ku_run f4-fin --finish --into "$KU_T"
   local cmd; cmd="$(grep -E '^  git -C' "$SB_TMP/f4-fin.out" | sed -n 1p)"
   [ -n "$cmd" ] || cf "f4: the refusal prints no restore command: $(_ku_out f4-fin)"
-  [ -z "$cmd" ] || bash -c "$cmd" >/dev/null 2>&1
+  [ -z "$cmd" ] || _ku_printed_commit f4 PM "$cmd"
   _ku_run f4-fin2 --finish --into "$KU_T"
   [ "$(_ku_recs "$KU_T/.progress-records" upgrade-verify-failed)" -eq 1 ] || cf "f4: after the printed restore, --finish did not reach the Verify: step: $(_ku_out f4-fin2)"
   _ku_judge_stage f6; st6="$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')"; [ -n "$st6" ] || cf "f6: the first run wrote no checklist, so the restart below measures nothing"
@@ -1518,11 +1533,28 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
   [ "$(_ku_recs "$KU_T/.progress-records" upgrade-staging-missing)" -eq 1 ] || cf "f6: no refusal=upgrade-staging-missing record: $(_ku_out f6-fin)"
   cmd="$(grep -E '^  rm -f' "$SB_TMP/f6-fin.out" | sed -n 1p)"
   [ -n "$cmd" ] || cf "f6: the refusal prints no discard command: $(_ku_out f6-fin)"
-  [ -z "$cmd" ] || bash -c "$cmd" >/dev/null 2>&1
+  [ -z "$cmd" ] || _ku_printed_commit f6 PM "$cmd"
   [ -z "$(git -C "$KU_T" status --porcelain -- . ':!.progress-records' 2>/dev/null)" ] || cf "f6: after the printed command the tree is not clean: $(git -C "$KU_T" status --porcelain | tr '\n' '|')"
   _ku_run f6-up --into "$KU_T"
   { [ "$(_ku_rc f6-up)" = 0 ] && [ -f "$KU_CL" ] && [ -f "$KU_T/.kit-upgrade/action-items" ]; } || cf "f6: the first run after the printed command did not stage again: $(_ku_out f6-up)"
   [ "$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')" = "$st6" ] || cf "f6: the restart after the printed discard wrote different items from the first run's: first run '$st6', restart '$(grep '^- \[' "$KU_CL" | sed 's/^- \[.\] //')'"
+  # A project whose declared set holds no PM: both printed commands wear the set's first tag, which its own hooks accept.
+  _ku_judge_stage p; mkdir -p "$KU_T/scripts/githooks"
+  cp "$REAL_SCRIPTS/githooks/commit-msg" "$KU_T/scripts/githooks/commit-msg"; printf -- '-PM\n' > "$KU_T/process/ROLES"
+  sed -i.bak 's/Verify: test -e DONE-MARKER/Verify: true/' "$KU_SN" && rm -f "$KU_SN.bak"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "a role set without PM, and an edit" >/dev/null 2>&1
+  _ku_hook_live
+  _ku_run p-fin --finish --into "$KU_T"
+  cmd="$(grep -E '^  git -C' "$SB_TMP/p-fin.out" | sed -n 1p)"
+  [ -n "$cmd" ] || cf "p: the refusal prints no restore command: $(_ku_out p-fin)"
+  [ -z "$cmd" ] || _ku_printed_commit p-restore Dev "$cmd"
+  rm -f "$KU_T/.kit-upgrade/action-items"; git -C "$KU_T" add -A >/dev/null 2>&1; KIT_COMMIT_HAT=Dev git -C "$KU_T" commit -qm "[Dev] edit" >/dev/null 2>&1
+  _ku_run p-fin2 --finish --into "$KU_T"
+  cmd="$(grep -E '^  rm -f' "$SB_TMP/p-fin2.out" | sed -n 1p)"
+  [ -n "$cmd" ] || cf "p: the refusal prints no discard command: $(_ku_out p-fin2)"
+  [ -z "$cmd" ] || _ku_printed_commit p-discard Dev "$cmd"
+  git -C "$KU_T" config --unset core.hooksPath
+
   # With no sha256 tool the archive says what was not compared, and prints no list headed as equal to the kit's files.
   _ku_judge_stage n; printf 'x\n' > "$KU_T/DONE-MARKER"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "marker" >/dev/null 2>&1
   local nb="$SB_TMP/nosha" nf nn

@@ -107,7 +107,9 @@ the PM's own judgement, not this record.
 ## 3. REFUSAL CONDITIONS
 
 - A mutation is attempted inside the repository with no declaration present ⇒ **block**, and
-  return an instructive message to the actor.
+  return an instructive message to the actor. A declaration file that is empty, or holds only
+  whitespace, is no declaration.
+  *Why:* a file created and never written names no role, and a gate that passed it would read as armed.
 - A commit is attempted with no declaration present, and none made for that one commit by the
   script committing ⇒ **block**, naming the declaration and its form.
 - The declaration exists ⇒ allow, silently and unconditionally.
@@ -170,5 +172,5 @@ declared, never that it was the right one. (The one **warning** a mismatching su
   naming the knob. A project that departs from § 2a's default sets the knob to the same hat it
   records.
   *Why:* a tag chosen by position in the role set records a seat nobody sat in.
-- What the declaration's **content** looks like, and why the gate keys on existence rather than
-  content, is [`../MANUAL.md`](../MANUAL.md) § Session start.
+- What the declaration's **content** looks like, and why the gate asks only that one is made (a file
+  with a non-blank character) and never judges what it says, is [`../MANUAL.md`](../MANUAL.md) § Session start.

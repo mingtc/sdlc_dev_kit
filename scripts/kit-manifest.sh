@@ -27,6 +27,8 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 . "$SCRIPT_DIR/lib/refuse.sh"
 # shellcheck source=lib/kit-manifest.sh
 . "$SCRIPT_DIR/lib/kit-manifest.sh"
+# shellcheck source=lib/hat-file.sh
+. "$SCRIPT_DIR/lib/hat-file.sh"
 
 usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see lib/usage.sh
 # A usage request always succeeds, in any position, before any argument is interpreted.
@@ -93,4 +95,4 @@ cp "$tmp/$KIT_MANIFEST_REL" "$OUT" || kit_refuse 1 manifest-copy-failed \
   "Next: check that process/ is writable in the clone, then run ./scripts/kit-manifest.sh again."
 
 echo "kit-manifest: wrote $KIT_MANIFEST_REL — $(grep -vc '^#' "$OUT" | tr -d ' ') file(s), read from commit $(git -C "$ROOT" rev-parse --short HEAD)."
-echo "Next: it goes with the files you copy from this clone; to adopt this clone in place, commit it first (kit-init.sh needs every kit file committed): git add -f $KIT_MANIFEST_REL && MSG_OK=1 git commit -m 'Add the kit manifest'"
+echo "Next: it goes with the files you copy from this clone; to adopt this clone in place, commit it first (kit-init.sh needs every kit file committed): git add -f $KIT_MANIFEST_REL && $KIT_HAT_ENV=PM git commit -m '[PM] Add the kit manifest'  # the hat for this one commit: process/MANUAL.md, § Role-attribution commit prefixes"

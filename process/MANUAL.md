@@ -69,8 +69,9 @@ and the pre-commit guard refuses a commit without it.
 
 > **What goes in `.kit/session-role`.** **One line:** `<Role> <scope>` — e.g.
 > `Dev <PREFIX>-001`; or, **only** when the operator has explicitly waived the hat,
-> `none — operator override: <reason>`. The gate is **existence, not content**: the
-> `require-role` hook allows any mutation once the file is present, and the line's job is to tell
+> `none — operator override: <reason>`. The gate asks **that a hat is declared, never which**: the
+> `require-role` hook allows any mutation once the file holds a non-blank character (an empty or
+> whitespace-only file declares nothing, and the commit guard refuses it too), and the line's job is to tell
 > the next reader (and you, an hour later) which hat is on. The one comparison made is a warning:
 > `commit-msg` prints one when a subject's role tag differs from the file's first word, and commits anyway. Where the hooks are on
 > (`.claude/settings.json` present), the `session-start` hook **deletes the file at every session

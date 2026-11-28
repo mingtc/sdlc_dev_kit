@@ -3041,6 +3041,23 @@ KM_ROWS
     || cf "(a) the clone's manifest is not byte-identical to the build's: $(diff "$man" "$c/process/KIT-MANIFEST" 2>&1 | sed -n '1,6p' | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "(a) the command names no next act: $out"
 
+  # (a2) the commit command it prints declares a hat, carries no escape, cites the manual, and runs as printed in a clone
+  # whose hooks are wired and that holds no hat file.
+  local c2="$SB_TMP/clone-recipe" recipe
+  rm -rf "$c2"; cp -R "$c" "$c2" || _fixture_die "could not copy the clone fixture"
+  git -C "$c2" config core.hooksPath scripts/githooks; git -C "$c2" config user.email t@sandbox.invalid
+  git -C "$c2" config user.name Sandbox; git -C "$c2" config commit.gpgsign false
+  recipe="$(printf '%s\n' "$out" | sed -n 's/^Next: .*: \(git add -f .*\)$/\1/p')"
+  [ -n "$recipe" ] || cf "(a2) no commit command could be read from the Next line: $out"
+  case "$recipe" in *MSG_OK*) cf "(a2) the printed command uses MSG_OK: $recipe" ;; esac
+  case "$recipe" in *"KIT_COMMIT_HAT=PM git commit -m '[PM] "*) : ;; *) cf "(a2) the printed command does not declare a hat and wear its tag: $recipe" ;; esac
+  case "$recipe" in *'process/MANUAL.md'*) : ;; *) cf "(a2) the printed command does not cite the manual: $recipe" ;; esac
+  if [ -n "$recipe" ]; then
+    local ro rrc; ro="$( cd "$c2" && env -u CLAUDE_PROJECT_DIR -u MSG_OK -u KIT_COMMIT_HAT bash -c "$recipe" 2>&1 )"; rrc=$?
+    [ "$rrc" -eq 0 ] || cf "(a2) the printed command failed under the commit hooks (exit $rrc): $(printf '%s' "$ro" | tr '\n' '|' | cut -c1-300)"
+    git -C "$c2" cat-file -e HEAD:process/KIT-MANIFEST 2>/dev/null || cf "(a2) after the printed command the manifest is not committed"
+  fi
+
   # (b) a second run: the manifest is there, so nothing is written, and the refusal names its way out.
   out="$( cd "$c" && env -u CLAUDE_PROJECT_DIR ./scripts/kit-manifest.sh 2>&1 )"; rc=$?
   [ "$rc" -eq 1 ] || cf "(b) a second run exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

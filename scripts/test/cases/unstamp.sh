@@ -503,7 +503,8 @@ _us_up() {
 # order chosen so that every kill point leaves a tree that still works, and running the upgrade again finishes it:
 # the library comes before the stub that sources it, and `-Role` lines before the scripts whose stamped set they replace.
 # Rows, after each kill: scripts/config.sh sources, gives the project's prefix and defines the library's functions; the effective role set is
-# never wider than the project's own; running the upgrade again reaches the tree an uninterrupted run leaves, byte for byte.
+# never wider than the project's own (its stamped set, and what process/ROLES adds to it: the case plants one added role, so a project's own
+# role line never reads as a widening); running the upgrade again reaches the tree an uninterrupted run leaves, byte for byte.
 # Kill points: the boundaries, the writes around config.sh, the library, process/ROLES and the checklist, and one in eight (_md_kill_points);
 # KIT_TEST_KILL_ALL=1 runs every write.
 # =============================================================================
@@ -514,7 +515,13 @@ case_unstamp_survives_a_kill_at_every_write() {
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
-  _us_upgrade_pair none 'PM|Dev|QA|Architect'
+  local stamped='PM|Dev|QA|Architect' own
+  _us_upgrade_pair none "$stamped"
+  # An added role, as a project that added one holds it: the migration carries process/ROLES, so the role is the project's own.
+  printf 'Planted   a role the project added\n' >> "$KU_NEW/process/ROLES"; _ku_manifest "$KU_NEW"
+  # The project's own set: the stamped one, and process/ROLES read by lib/role-set.sh's reader.
+  own="$stamped|$(bash -c '. "$1"; kit_role_extend "$2" "$3"' _ "$KU_NEW/scripts/lib/role-set.sh" "$KU_NEW" "$stamped")"
+  case "|$own|" in *"|Planted|"*) ;; *) cf "(control) the project's own set '$own' lacks the planted role: the rows below would not see an added one" ;; esac
   _md_make_count_shim
   local clean="$SB_TMP/clean" run="$SB_TMP/run" rootp pts n total set_ t
   cp -R "$KU_T" "$clean"
@@ -537,7 +544,7 @@ case_unstamp_survives_a_kill_at_every_write() {
     # (b) the effective role set is never wider than the project's own (read with the new kit's library, as the project's scripts will be)
     set_="$(bash -c '. "$1"; kit_role_set "$2"' _ "$KU_NEW/scripts/lib/role-set.sh" "$run" 2>&1)"
     for t in $(printf '%s' "$set_" | tr '|' ' '); do
-      case "|PM|Dev|QA|Architect|" in *"|$t|"*) ;; *) cf "(write $n) after the kill the effective role set '$set_' holds $t, which the project does not" ;; esac
+      case "|$own|" in *"|$t|"*) ;; *) cf "(write $n) after the kill the effective role set '$set_' holds $t, which the project does not" ;; esac
     done
     # (c) the rerun
     _us_up "$run"
