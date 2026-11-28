@@ -255,11 +255,11 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   the conditional clause is what makes documenting it bearable.
 - **DECLARED REFERENCE INTEGRITY — every citation of a register identifier resolves to a live entry,
   and a RETIRED identifier is never cited as live. It DECIDES the verdict.** Where the process lets
-  documents outside a register cite that register's identifiers, the report reads a **declared list of
-  citation surfaces** — not a tree walk — joins each citation to the register's live identifier set,
-  and reports two findings separately: a citation resolving to **no entry**, and a citation resolving
-  to a **retired** one. It names each surface it read, states how many citations it read, and SKIPS a
-  declared surface that is absent with its reason.
+  documents outside a register cite that register's identifiers, the report reads **every tracked or
+  listed text file less a declared exclusion list** of shipped machinery, joins each citation to the
+  register's live identifier set, and reports two findings separately: a citation resolving to **no
+  entry**, and a citation resolving to a **retired** one. It prints that population and states how many
+  citations it read.
   *Why this is a separate invariant and not a widening of 4:* invariant 4 is integrity **inside** an
   identifier space — uniqueness, and a maximum read order-independently. **A reference resolving from
   outside the space is a different property with a different remedy**, and this sheet already draws
@@ -276,21 +276,21 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   exist, which is a typo or a deleted entry, one correct fix, no second party — and that is the bar
   the deciding checks meet. **The consequence is chosen, not inherited: a dangling citation holds the
   release gate shut wherever the release ritual matches the verdict line.**
-  *Why a DECLARED SCOPE and a POSITIVE MARKER:* a bare token grep over the
+  *Why a DECLARED EXCLUSION and a POSITIVE MARKER:* a bare token grep over the
   tree cannot tell a **citation** from a **mention**, and the per-syntax comment strips needed to
   rescue it are a second parser that can be wrong silently: an HTML-comment strip applied to a
   **shell** file can pair a `<!--` inside a shell string with a `-->` far below it and delete
   everything between them — the file then reads as containing no identifiers at all, and a checker built on it would have reported clean **for the
-  wrong reason, with nothing in its output revealing it**. So the arm reads only declared surfaces,
-  and only text carrying an **anchored** citation marker; prose *about* an identifier is invisible by
+  wrong reason, with nothing in its output revealing it**. So the arm strips nothing and reads, in the
+  whole population, only text carrying an **anchored** citation marker; prose *about* an identifier is invisible by
   construction rather than by being stripped. That is the same argument the register's own withdrawn
   state makes about its token, applied to citations.
   *And the counts are part of the invariant:* a corpus where nobody has cited anything and a corpus
   whose citations all resolve must not print the same thing, or the reading is unfalsifiable — the
   same rule as every other absent subject here.
-  *Deliberately not enumerated here:* which documents are citation surfaces. That is the project's
-  axis — the kit's implementation declares the ones it ships — and this sheet would be wrong rather
-  than general if it fixed the membership.
+  *Deliberately not enumerated here:* which paths are excluded. The implementation declares them, each
+  a directory of shipped machinery and never prose that is merely unlikely to cite, and this sheet would
+  be wrong rather than general if it fixed the list.
 - **Where the corpus manifest marks a forward reference, the marker resolves. It DECIDES the
   verdict.** A `forward-referenced (<ISSUE-ID>)` marker names an id that exists on the board; a row
   whose named id has reached a landed column is flipped to `present`, not left marked; and a
@@ -399,7 +399,7 @@ identifier gives and a timestamp does not.*
 here). After its lettered arms the report runs each `scripts/check-board.d/<NN>-<name>.sh`, in
 file-name order, as a `[+<name>]` arm, reading the files from beside the script, never from the tree
 it reports on. An absent or empty directory runs nothing. A `<name>` is letters, digits, `.`, `_` and
-`-`; any other file name is not run, and the report says so. *A file name that cannot run an arm must not read as a clean board:* when the file declares `deciding`, or its kind cannot be read, the report prints a `⚠` line naming the file with a `Next:` that renames it, and the verdict is not `clean`; a bad-named `advisory` arm stays report-only.
+`-`. Nothing else in the directory is run, and the report names every other file there, its `README.md` and dot files aside, saying why. *A file that cannot run must not read as a clean board:* where it declares `deciding` or a misspelled kind, or cannot be read, or is named `<NN>-<name>.sh` with a bad `<name>` and declares no kind, the report prints a `⚠` line naming the file with a `Next:` that renames it, and the verdict is not `clean`; one declared `advisory`, or one outside `<NN>-….sh` that declares nothing (a helper beside the arms), only reports.
 
 - **The arm declares itself**, on a line of its own in the file: `# check-board-arm: advisory` or
   `# check-board-arm: deciding`. *Why in the file:* an arm placed by hand has no manifest, and the
@@ -439,8 +439,9 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   count of them. **[f0]** is a reading of neither home: it reports the primary checkout's uncommitted
   and untracked paths, which no other arm reads, and carries a `⚠` only for a path in a place an arm
   would read. It reports only, under its own `[f]` header. So do **[f3]**, a remote branch left behind by a landed card, and
-  **[f4]**, a linked worktree left behind; both print under another. Invariant 5 is implemented by
-  `scripts/drift-ack.sh` (the record's one writer) and `scripts/lib/drift-window.sh` (the window and its reader), not by `check-board.sh`.
+  **[f4]**, a linked worktree left behind; both print under another. Invariant 5's scan and its record
+  check are **[e]** and **[e2]** in `check-board.sh`, and **[h]** reads the same record, over the window
+  `scripts/lib/drift-window.sh` derives and the record only `scripts/drift-ack.sh` writes.
 - **THE LETTERING RUNS PAST THE NUMBERED INVARIANTS.** § 2's unnumbered invariants are contracted
   too, and their arms follow **[g]**; the implementation also carries lettered sections that
   implement no § 2 invariant — reports it finds worth printing. *"In the order above" binds the arms

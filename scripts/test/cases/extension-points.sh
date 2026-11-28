@@ -710,6 +710,34 @@ ARM
   case "$(printf '%s\n' "$out" | grep -E '^── board-drift: ' | head -1)" in *clean*) cf "(c7) an oddly named deciding arm left the verdict clean" ;; esac
   rm -f "$dir/35-odd name.sh"
 
+  # (c8) EVERY FILE OUTSIDE <NN>-<name>.sh IS NAMED AS NOT RUN, with why; one that would decide leaves the board not clean, and a
+  #      helper or an advisory one only reports. The directory's README.md is the kit's own page and is not named.
+  [ -f "$dir/README.md" ] || printf '# arms\n' > "$dir/README.md"
+  printf '# check-board-arm: deciding\necho "      ⚠ MISNAMED-RAN"\nexit 3\n' > "$dir/5-short.sh"
+  out="$( cb_run )"
+  _c8_named() { printf '%s\n' "$out" | grep -F "scripts/check-board.d/$1: the name does not match the arm pattern"; }
+  _c8_verdict() { printf '%s\n' "$out" | grep -E '^── board-drift: ' | head -1; }
+  _c8_named 5-short.sh | grep -F '⚠' >/dev/null || cf "(c8) a deciding arm named 5-short.sh is not named on a ⚠ line: $(printf '%s' "$out" | grep -F 'short' | head -2)"
+  case "$(_c8_verdict)" in *clean*) cf "(c8) a deciding arm named 5-short.sh left the verdict clean" ;; esac
+  rm -f "$dir/5-short.sh"
+  printf '# check-board-arm: deciding\necho "      ⚠ MISNAMED-RAN"\nexit 3\n' > "$dir/55-x.txt"
+  printf '# check-board-arm: decidng\necho "      ⚠ MISNAMED-RAN"\nexit 3\n' > "$dir/foo.sh"
+  out="$( cb_run )"
+  _c8_named 55-x.txt | grep -F '⚠' >/dev/null || cf "(c8) a deciding file named 55-x.txt is not named on a ⚠ line"
+  _c8_named foo.sh | grep -F '⚠' >/dev/null || cf "(c8) foo.sh with a misspelled kind is not named on a ⚠ line"
+  printf '%s\n' "$out" | grep -F 'MISNAMED-RAN' >/dev/null && cf "(c8) a file outside the arm pattern was run"
+  case "$(_c8_verdict)" in *clean*) cf "(c8) a deciding .txt and a misspelled kind left the verdict clean" ;; esac
+  rm -f "$dir/55-x.txt" "$dir/foo.sh"
+  printf 'helper_fn() { :; }\n' > "$dir/helper.sh"
+  printf '# check-board-arm: advisory\necho "      ⚠ MISNAMED-RAN"\nexit 3\n' > "$dir/note.sh"
+  out="$( cb_run )"
+  for f in helper.sh note.sh; do
+    _c8_named "$f" | grep -F 'did not run' >/dev/null || cf "(c8) $f is not named as not run: $(printf '%s' "$out" | grep -F "$f" | head -2)"
+  done
+  printf '%s\n' "$out" | grep -F 'check-board.d/README.md: ' >/dev/null && cf "(c8) the directory's README.md is reported as not run"
+  [ "$(_c8_verdict)" = "$base_verdict" ] || cf "(c8) a helper and an advisory misnamed file moved the verdict: $(_c8_verdict)"
+  rm -f "$dir/helper.sh" "$dir/note.sh"
+
   # (d) an ADVISORY arm's other status = did not run, printed, never read as clean, exit still 0.
   printf '# check-board-arm: advisory\nexit 7\n' > "$dir/34-broken.sh"
   out="$( cb_run )"; rc=$?
