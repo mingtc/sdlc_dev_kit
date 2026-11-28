@@ -475,7 +475,7 @@ _verdict_tokens_runner() {  # <path to a runner .js>
 # CASE — THE VERDICT VOCABULARY HAS ONE AUTHORING SITE AND TWO PROJECTIONS.
 #
 # MANUAL.md § Dev → QA step 6 ratifies the verdict tokens: "Every schema, runner and report
-# that carries a verdict PROJECTS this list; none of them re-enumerates it." A runner whose
+# that carries a verdict copies this list (the self-test holds the runners' copies to it)." A runner whose
 # enum misses a member rejects a legitimate verdict at schema validation and halts the run.
 #
 # Both sides are re-derived from the files, never restated here. The MANUAL extractor reads
@@ -1729,7 +1729,7 @@ case_runner_typed_leg_keeps_its_frontmatter_pin() {
   done <<'ROWS'
 typed, nothing named: the frontmatter governs|,"devAgentType":"refactorer-worker"|refactorer-worker - -
 typed, effort named: only that is sent|,"devAgentType":"refactorer-worker","devEffort":"medium"|refactorer-worker - medium
-CONTROL: typed, both named|,"devAgentType":"ui-designer-worker","devModel":"opus","devEffort":"high"|ui-designer-worker opus high
+CONTROL: typed, both named|,"devAgentType":"spike-worker","devModel":"opus","devEffort":"high"|spike-worker opus high
 CONTROL: untyped gets the run defaults|,"devEffort":"high"|- ctl-model high
 ROWS
   rm -rf "$(dirname "$stub")"
@@ -2236,7 +2236,7 @@ case_agent_model_pins_match_their_declaration() {
     || cf "the kit ships vendor product names in its agent frontmatter and declares that nowhere — EXTRACTION § 4.10 excludes exactly this class, so an undeclared pin is indistinguishable from an oversight"
 
   if [ "${mcount:-0}" -eq 0 ]; then
-    grep -q 'ui-designer-worker.md' "$ex" \
+    sed -n '/THE MODEL PINS ARE PRODUCT NAMES/,/THE DEBT, STATED/p' "$ex" | grep '^| `[a-z0-9-]*\.md`' >/dev/null \
       && cf "every definition now carries the SAME pin, but the declaration still names an exception — the table describes a tree that no longer exists"
   else
     [ "${mcount}" -eq 1 ] \
@@ -2612,7 +2612,7 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
 
 # =============================================================================
 # CASE — `set-models.sh --all` ALSO REWRITES BOTH WORKFLOW RUNNERS' DEFAULTS, AND LEAVES THE
-# PARKED ROLE (ui-designer-worker.md, off the ladder) ALONE.
+# DEFINITION THE LADDER HAS NO ROW FOR (a parked or added role's) ALONE.
 # =============================================================================
 case_set_models_all_rewrites_runners_too() {
   cf_reset
@@ -2625,7 +2625,8 @@ case_set_models_all_rewrites_runners_too() {
   local wr="$SB_WORK/.claude/workflows/wave-runner.js" tr_="$SB_WORK/.claude/workflows/tranche-runner.js"
   if [ ! -f "$wr" ] || [ ! -f "$tr_" ]; then skp "set-models.sh --all rewrites the runner defaults too" "no .claude/workflows/{wave,tranche}-runner.js in the real tree"; teardown; return; fi
 
-  local ui_before; ui_before="$(cat "$ad/ui-designer-worker.md" 2>/dev/null)"
+  printf -- '---\nname: off-ladder-worker\nmodel: sonnet\n---\nA role the ladder has no row for.\n' > "$ad/off-ladder-worker.md"
+  local off_before; off_before="$(cat "$ad/off-ladder-worker.md")"
 
   local out rc
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model test-all-model --effort xhigh 2>&1 )"; rc=$?
@@ -2646,11 +2647,10 @@ case_set_models_all_rewrites_runners_too() {
 
   local recbody; recbody="$(grep -v '^#' "$SB_WORK/.claude/model-pins.record" 2>/dev/null)"
   case "$recbody" in *dev-worker.md$'\t'test-all-model$'\t'xhigh*) : ;; *) cf "model-pins.record does not record dev-worker.md at test-all-model/xhigh: $(printf '%s' "$recbody" | tr '\n' '|')" ;; esac
-  case "$recbody" in *ui-designer-worker.md*) cf "model-pins.record names the parked role, which --all does not write" ;; esac
+  case "$recbody" in *off-ladder-worker.md*) cf "model-pins.record names an off-ladder definition, which --all does not write" ;; esac
 
-  local ui_after; ui_after="$(cat "$ad/ui-designer-worker.md" 2>/dev/null)"
-  [ "$ui_before" = "$ui_after" ] \
-    || cf "ui-designer-worker.md (off the ladder — a parked role) was changed by --all, and it must not be"
+  [ "$off_before" = "$(cat "$ad/off-ladder-worker.md" 2>/dev/null)" ] \
+    || cf "off-ladder-worker.md (a definition with no ladder row) was changed by --all, and it must not be"
 
   # (space) the same tree under a directory whose name holds a space: --runners and --all write there too
   # (an unquoted runner list read "<dir>/sp" and refused, naming that as the file to restore)

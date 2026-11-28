@@ -71,7 +71,7 @@ exactly the sweep this convention exists to avoid.
 **The one later act.** A mark that is **wrong on its face** is removed when found, on a reason
 anyone can check against the tree. Inside a calibration ritual it is recorded as a finding instead.
 Such a mark is one that no answer about the test's promise could make a member — a test of the
-repository's own process scripts, for one (§ B's first finding is such a case). The reason above
+repository's own process scripts, for one. The reason above
 stands. Only its conclusion narrowed, because a checkable reason is not a guess. Nothing is added or re-decided later. The classes and the
 checkable-reason rule are the contract's
 ([`../contracts/acceptance-tier.md`](../contracts/acceptance-tier.md) § 2).
@@ -184,57 +184,3 @@ measurement that produced it.
    why. Naming what is *out* is the half that makes the definition usable.
 6. **Findings — families that resisted the question**, recorded rather than resolved, per § A.4's
    *two tiers and only two*.
-
-### Worked examples from the project this pattern came from (anonymized) — the shapes, not the counts
-
-**Marked (product-pinning), and the reason in each case:**
-
-- **Golden / round-trip output** — the exact text a consumer receives, byte-pinned, plus the stated
-  round-trip property that the writer accepts exactly what the reader emits.
-- **The front door** — the package summary, the metadata body and the rendered help text. A rewrite
-  that describes itself wrongly is wrong.
-- **Capability matrices** — they are corpus members; their completeness against real code is a
-  product claim.
-- **Release-note promises** — every line is a commitment, and it must be readable from the artifact
-  a consumer holds.
-- **The live rings against the real external system** — measured external truth a rewrite cannot
-  legitimately change.
-- **Permission/scope requirements** — measured external truth, and the generated projection is the
-  consumer's paste-ready list.
-- **Refusal characterization** — a refusal string and its evaluation order are consumer-visible.
-- **Address/URL grammars** — the accepted shapes, the returned field values, and the loud negatives
-  quoted verbatim.
-
-**Left unmarked, and the reason in each case:**
-
-- A test pinning the **internal stage sequence** of a parser. A rewrite that parses in a different
-  order and emits identical output is *merely different*.
-- A characterization test over a **shared transport core** extracted during a refactor. A
-  regeneration need not have that seam at all.
-- A test pinning **how two test harnesses divide ownership** between themselves. It is about the
-  suite, not about the product.
-- A test pinning a **migration scaffold** that exists because of the order *this* implementation was
-  built in. A rewrite from the corpus has no such history.
-
-**The worked instance of marking individual tests.** A regeneration spike's own recommendation was
-*"mark the individual tests, not the file"*, because address-parsing modules mix the two tiers inside one
-file. What earned the mark there: the grammars and their field values, the accepted-shape
-vocabulary, the negatives. What did not: **parameter names**, **docstring prose**, the **exact
-refusal wording**, and **source-literal / absence greps** — each of those pins this
-implementation's text or module layout, which a rewrite may shape differently.
-
-**Findings that resisted the question, and why each was left as a finding:**
-
-1. **Tests over the process kit's own scripts** (that the release ritual refuses to tag an
-   undocumented version; that the gate runner reports the suite it ran). Real, and it is the
-   **process** refusing, not the product promising — a regeneration of the product need not ship
-   this repository's scripts at all. *Face-wrong under § A.4: outside a calibration ritual the mark
-   is removed, not recorded.*
-2. **The offline twins of the live gates.** They exercise the *harness* that drives the live arm,
-   offline. The live arm is product; its harness is this suite's own machinery. This is the reason a
-   ring mark should key on the ring, never on a filename pattern.
-3. **Suites named "characterization" that characterize an INTERNAL dispatch.** Worth re-asking if
-   their assertions ever move onto consumer-visible refusal text.
-4. **A source-text scan that pins a genuinely product-level property** (that no field of a payload
-   is silently dropped) **by reading this implementation's module layout**. It would not survive a
-   rewrite as written; the honest fix is a different assertion, not a mark.

@@ -1,10 +1,8 @@
-<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the project instance (<fill-in>); § C is an anonymized worked example from the project the pattern came from. -->
+<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the project instance (<fill-in>). -->
 # Live-resource doctrine — consent, budget and evidence for anything created outside the repo
 
 **KIT-CLASS: KIT, with one project-bound section.** § A (the pattern) travels verbatim; § B is
-**this project's instance** and must be filled in before the doctrine binds anything; § C is a
-worked example from the project this kit was extracted from, anonymized, kept because the
-reasons are the transferable part.
+**this project's instance** and must be filled in before the doctrine binds anything.
 
 **Scope — what a "live resource" is.** Anything a test, script or agent creates that continues to
 exist **outside this repository**: a document or record in a hosted service, a row in a shared
@@ -127,11 +125,9 @@ The consent variable's value is **the id of the issue that authorized the work**
   did the thing names the document that permitted it.
 
 **Why an id and not a flag: this is the earned part.** A boolean is typed by muscle memory and
-means nothing when read back. An id cannot be typed without knowing which issue is being invoked,
-and it converts an untraceable act into an attributable one. In the project this pattern came from, the incident that
-produced this fence (§ C.2) involved a *typed flag* on a run whose author was thinking about
-something else entirely. The fence's teeth are that the flag now has to be a
-sentence about authority.
+means nothing when read back, so it gets typed while its author is thinking about something else. An id
+cannot be typed without knowing which issue is being invoked, and it converts an untraceable act into
+an attributable one: the flag has to be a sentence about authority.
 
 **And the id authorizes ONE ITEM'S spend, so a FULL-SUITE run is its own spend.** The fence above
 makes every destructive run attributable; it does not bound how much a single attribution may buy.
@@ -161,9 +157,7 @@ Any movement outside a leg that **declared** live work is a breach: stop the leg
 record. A hash that did not move is also a reading, and worth recording — an unmoved hash at
 twenty boundaries is what makes a single movement legible.
 
-**The asymmetry is the lesson, and it generalizes far past live resources.** In that project's worst
-case, three legs' self-reports and two complete independent reviews all missed a breach that a
-two-line hash check found (§ C.2). Reviews check the work that was described to them; instruments
+**The asymmetry is the lesson, and it generalizes far past live resources.** Reviews check the work that was described to them; instruments
 check the world. Both are needed, and only one of them notices work nobody described.
 
 A leg's self-report can be honestly wrong without being deceptive — a leg that never connects a
@@ -244,8 +238,7 @@ a dangerous feature.
 
 ### A.10 — The structural cure beats the instruction, and it lands in the same run
 
-When an incident shows a fence is missing, the fence is **built** — and the best evidence in that
-project's history is that the run which breached a fence also **landed the fence** (§ C.2). An
+When an incident shows a fence is missing, the fence is **built**, in the same run. An
 instruction that every brief quotes and that fires anyway has already told you it is the wrong
 instrument.
 
@@ -254,7 +247,7 @@ instrument.
 external resources, real credentials, objects a project cannot delete — where a mechanism is owed
 without argument, which is why this sheet states it flatly. That is not a general licence to build
 machinery: § A.5b carries the other half (*silent and compounding*), the counterweight
-([`subagent-control.md`](subagent-control.md) § C's caution about accumulating process), and the two
+(the caution against accumulating process), and the two
 tests that decide it. Cite § A.5b when the act is **not** irreversible and you still think a
 mechanism is owed.
 
@@ -327,58 +320,3 @@ instruction is what is left, and it should say so rather than implying a fence e
     privilege to the identity rather than to the credential (§ A.11) — say so, name where that open
     decision is recorded, and state that every credential is treated write-capable meanwhile.
     `<fill-in>`
-
----
-
-## § C — Worked example from the project this pattern came from (anonymized)
-
-> Kept because the reasons transfer even though the platform does not. That project was a library
-> talking to a third-party hosted-document service; substitute your own external system.
-
-### C.1 — The permanent class, and a budget that worked
-
-A question that could only be answered by creating artifacts, on a platform where uploaded artifacts had
-**no working delete path**: every probe minted something permanent. What made the budget work:
-
-- The authorizing decision **granted an explicit ceiling**, and required the count to be **declared in a
-  commit before the first send**; the leg spent within it and **named every identifier**.
-- The close **re-derived every number from the captured requests and responses**, not from the
-  harness's summary object, whose call counter "is not a total".
-- The permanent running total was published **as a decomposition**, each addend naming its phase; an
-  earlier, narrower figure was **superseded with its reason preserved**. The recoverable class had its
-  own column.
-- The close was a **measured absence** on **both** surfaces the claim covered: one path's measurement
-  cannot carry the other path's claim.
-- A mislabelled capture was corrected **by measuring again**, and the capture defects were disclosed
-  in the document that drew conclusions from them.
-- Finding a route would **not** have shipped a delete verb: no destructive capability ships in the run
-  that discovers it.
-
-The residue: the park had no fresh-eyes review, because the resuming leg audited the dead leg's work and
-nobody audited the resuming leg. The close now runs as its own implementer → **fresh-eyes reviewer** legs,
-and *both* re-derive the enumeration from the evidence.
-
-### C.2 — The reclaimable class, and a fence that did not exist yet
-
-A run forbade all live work, and every brief quoted the trap: never clear the runner's default option
-string on an executing run. A review leg cleared it to inventory test identifiers, on a run that executed
-tests; that re-selected the live rings, one of which **self-provisions objects**, and one object never
-reached teardown. What it taught:
-
-- **The self-report was wrong without being deceptive.** The leg reported "no live rings run" while its own
-  action had fired them; it never connected an unusually long run to that.
-- **Three legs' self-reports and two independent reviews missed it. A two-line hash check found it:** the
-  ledger was hashed before the run and re-read after every leg.
-- **The documented instruction was not the missing piece; the missing piece was a refusal.** The cure
-  landed in the same run: the destructive ring refuses to execute without the authorizing-issue variable,
-  whatever the selection state, with a loud named skip. It was verified in the condition the fence's own
-  tests could not arrange (real credentials present, variable unset, an inert destructive-marked case in
-  a new unregistered file).
-- **The orphan was left alone, deliberately.** Deleting it would have been an unconsented destructive act
-  by a run whose premise was zero live work. It was named, and the enumerator's ordering was fixed so a
-  *surviving* object can never be filtered out of the probe set.
-- **The blast radius was reported as precisely as the breach.** The permanent class was untouched, and
-  saying so is what made the incident bounded rather than alarming.
-
-**C.2 is why consent is an id and not a flag:** it turned on a *typed flag* on a run whose author was
-thinking about something else.

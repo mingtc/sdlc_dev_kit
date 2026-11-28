@@ -58,7 +58,8 @@ form. So, as its mirror:
 > promise that ages without anyone re-reading it, and the cheapest correct version of it is its
 > absence.
 
-**"Guarded" has a specific meaning here, and it is the only thing that makes the rule bite.** A
+**"Guarded" has a specific meaning here, and it is the only thing that makes the rule bite:** a claim
+under a machine guard stays true while the same claim in prose drifts. A
 guarded claim is one a machine can falsify: it is registered somewhere the test suite reads, and
 its registration names a **falsifier** — the thing whose *existence* would make the claim false
 (an import path, a parameter on a shipped callable, a key in a capability registry). The guard
@@ -421,30 +422,3 @@ survived a review.
    rewrites shipped negative claims without new evidence is this same error run in reverse. When a
    census finds already-overtaken promises, **label them and leave them standing** under their
    dated headings — a labelled measurement is the opposite of a silent rewrite.
-
-### Two worked examples from the project this pattern came from (anonymized) — the reasons, not the ids
-
-**1. The scope failure, not a rigour failure.** A shipped constant declared that one flavour of
-deep link into a document was UI-only: neither constructible nor fetchable. **The evidence behind
-it was real and careful** — an exhaustive block-by-block check of a real document found nothing
-matching the share-token fragment, and the object-get endpoint refused that token while returning
-the object for a genuine id. The claim that grammar grounded was correct and still stands.
-
-The defect was **scope**. The finding generalised into a class-level *"anchors of this kind are
-UI-only"*, and the **bare-id fragment form was never tried**. A consumer clicked it; it worked.
-Nothing in the review asked the one question that would have caught it — *which forms did you
-actually try?* — which is why the remedy is a checklist line, not an exhortation. The consumer's
-own ask, endorsed as a ruling, is worth quoting because it is the rule in one sentence:
-
-> *"when declaring something unbuildable, enumerate the forms actually tried… an untested form is
-> 'unmeasured,' not 'cannot.'"*
-
-**2. The promise that outlived its truth — why A.1b needed a machine.** A shipped guide section
-announced that an editable projection *"may"* arrive in *"a future release"*. It was written while
-it was true and it kept shipping long after the two functions that delivered it had landed **in
-the same package**; a consumer built the wrong thing on it and reported the mismatch eight
-releases later. Their diagnosis is the reason A.1b exists: *"the parts under machine guard stayed
-true and the parts written as prose drifted… the hole is in the coverage of the guard, not in the
-guard."* One work item fixed the hits on that report's evidence; a second built the guard — and
-the second **registered** what already shipped and rewrote nothing, holding the no-retro-audit
-line above.

@@ -11,7 +11,7 @@
 > [`EXTRACTION.md`](EXTRACTION.md) § 1.2 states the rule.
 >
 > **The instruments are Python 3, standard library only, and that is a carve-out with a reason.**
-> The kit core's floor is git and a POSIX shell; `scripts/hygiene/` is carved out here, as the skill set
+> The kit core's floor is git and bash; `scripts/hygiene/` is carved out here, as the skill set
 > carves out its Node companion — and it holds because these are **advisory instruments, never a
 > gate** — no gate calls them (the self-test exercises how they behave, never what they measure),
 > no consumer inherits them, and no dependency enters your project because they exist. **A project

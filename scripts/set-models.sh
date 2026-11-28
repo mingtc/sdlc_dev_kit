@@ -22,9 +22,9 @@
 #                  runner defaults with it — the whole-fleet re-provisioning that leaves the ladder,
 #                  the pins and the runners agreeing. A class whose optional pin file the project
 #                  removed (the Refactorer's) is skipped: its ladder row is removed while it
-#                  is still blank and left once filled, and a line says which. A role the ladder carries no row for (a parked
-#                  role, e.g. ui-designer-worker.md) is off this script's ladder entirely and is
-#                  never touched by --all or --class; re-provision it by editing its pin by hand.
+#                  is still blank and left once filled, and a line says which. A definition the ladder carries no row for (a
+#                  parked role's, or one you added) is off this script's ladder entirely and is never
+#                  touched by --all or --class; re-provision it by editing its pin by hand.
 # --runners        only defaultModel/defaultEffort in both workflow runners — the fallback for a
 #                  leg with no leaf-worker type, which the ladder has no row of its own for.
 # --list           print the classes the ladder declares, and exit. Read-only.
@@ -296,7 +296,7 @@ kit_check_runners() {
 
 # kit_set_runners — defaultModel/defaultEffort in both workflow runners. `'…'` is the shape both
 # runners already use (ARGS.defaultModel || 'opus'); rewritten as single-quoted JS string literals,
-# by LITERAL substring replacement (awk: the kit's floor is git + a POSIX shell, no perl), never a
+# by LITERAL substring replacement (awk: the kit's floor is git + bash, no perl), never a
 # regex — a model id or the line's own quoting needs no escaping this way.
 # Each matched line ends "... || '<value>',": the value is everything between the LAST TWO single
 # quotes on the line, found from the right so the rule preceding it (ARGS.defaultModel/Effort)
@@ -387,12 +387,9 @@ elif [ "$DO_RUNNERS" = true ]; then
   kit_set_runners
   echo "set-models: runner default -> model=${MODEL} effort=${EFFORT} (both workflow runners)"
 else
-  # THE DECLARED CARVE-OUT IS STRUCTURAL, NOT A RUNTIME CHECK: ui-designer-worker.md carries no
-  # ladder row (its role is parked — model-provisioning.md § B.2 has no line for it), so it has no
-  # class key in lib/model-pins.sh's table and --all's loop over $ALL_CLASSES never reaches its pin file.
-  # --class cannot reach it either, for the same reason: there is no class name that resolves to
-  # it. Re-provisioning the parked role is done by hand, editing the pin directly, exactly because
-  # it is off the ladder this script reads.
+  # THE CARVE-OUT IS STRUCTURAL, NOT A RUNTIME CHECK: a definition with no ladder row has no class key in
+  # lib/model-pins.sh's table, so --all's loop over $ALL_CLASSES never reaches its pin file, and no --class
+  # name resolves to it. Its pin is edited by hand.
   _in_ladder=""
   for _c in $ALL_CLASSES; do
     kit_ladder_has "$_c" && _in_ladder="$_in_ladder $_c"
@@ -409,5 +406,4 @@ else
   kit_set_runners
   kit_say_skipped
   echo "set-models: ladder classes set (${PLANNED# }) -> model=${MODEL} effort=${EFFORT}, and the runner default"
-  echo "set-models: ui-designer-worker.md is off the ladder (parked role) and was not touched — edit it directly if you mean to re-provision it too."
 fi

@@ -9,8 +9,8 @@ citations, pins, gates); this doc is the workflow that obeys it.
 
 Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme and `<trunk>` is the project's single trunk branch.
 
-**Not the parked UI Designer.** `archive/ui-designer.md` audits a *built* UI for polish after the fact. This role works
-*before* Dev builds: its inputs are PRD stories, its outputs are screens, a registry, tokens and citations.
+This role works *before* Dev builds: its inputs are PRD stories, its outputs are screens, a registry, tokens and
+citations.
 
 ## When to put on the Designer hat
 

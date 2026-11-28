@@ -321,8 +321,8 @@ _us_verify_line() {
   notes_verify_line '- **Commit what the upgrade did to your stamped files'
 }
 
-# _us_verify_tree <dir> <prefix> <docs: stamped|shipped> <config: old|stub|stub-nolib> — a project as that Verify: line reads it: the twelve
-# role documents and templates it names, scripts/config.sh as the old full file or the values stub, and the library (or not).
+# _us_verify_tree <dir> <prefix> <docs: stamped|shipped> <config: old|stub|stub-nolib> — a project as that Verify: line reads it: the role documents
+# and templates it names, scripts/config.sh as the old full file or the values stub, and the library (or not).
 _us_verify_tree() {
   local d="$1" p="$2" f
   mkdir -p "$d/.claude/roles/archive" "$d/.claude/templates" "$d/scripts/lib"
@@ -347,7 +347,8 @@ _us_verify_tree() {
 # template still carries the project's prefix, and pass where it is done: a project whose prefix is itself PRD (the shipped text says
 # PRD-NNN for the PRD id, so the prefix check cannot apply there) included.
 # Rows (run with bash -c in each tree): old config + stamped docs 1; old config beside the placed library + shipped docs 1; stub + stamped docs 1; stub + shipped docs 0; stub without the
-# library 1; another prefix 0; prefix PRD 0; one leftover stamped id after a hand merge 1.
+# library 1; another prefix 0; prefix PRD 0; one leftover stamped id after a hand merge 1; a stamped parked-role file the upgrade no
+# longer ships, kept as it was, 0.
 # =============================================================================
 case_verify_line_of_the_unstamp_action() {
   cf_reset
@@ -359,6 +360,7 @@ case_verify_line_of_the_unstamp_action() {
   _v() {  # <name> <want rc> <prefix> <docs> <config> [<hand-edit: leftover>]
     mkdir -p "$d/$1"; _us_verify_tree "$d/$1" "$3" "$4" "$5"
     [ "${6:-}" != leftover ] || printf 'a hand merge kept %s-NNN\n' "$3" >> "$d/$1/.claude/roles/dev.md"
+    [ "${6:-}" != parked ] || printf 'Throughout, `%s-NNN` is an id.\n' "$3" > "$d/$1/.claude/roles/archive/ui-designer.md"
     rc=0; ( cd "$d/$1" && bash -c "$line" >/dev/null 2>&1 ) || rc=$?
     if [ "$2" = 0 ]; then [ "$rc" -eq 0 ] || cf "$1: the Verify line exited $rc, want 0"; else [ "$rc" -ne 0 ] || cf "$1: the Verify line exited 0, want non-zero"; fi
   }
@@ -370,6 +372,7 @@ case_verify_line_of_the_unstamp_action() {
   _v b-new 0 ABC shipped stub
   _v a-prd 0 PRD shipped stub
   _v a-hand 1 XYZ shipped stub leftover
+  _v a-parked 0 XYZ shipped stub parked
   rm -rf "${d:?}"
   finish "$L"
 }

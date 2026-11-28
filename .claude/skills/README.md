@@ -15,7 +15,7 @@ The skill set is **stack-agnostic**. Nothing here assumes a language, a test run
 tool or a forge. Where a skill needs a concrete command it says
 `<the project's test command>` and expects the **project adapter** (`AGENTS.md`) and the
 **project facts** (`PROJECT.md`) to supply the real one. The floor the kit's core **requires** is
-**git + a POSIX shell**; a module you enable (`process/MODULES.md`) places its own skills and may need more,
+**git + bash**; a module you enable (`process/MODULES.md`) places its own skills and may need more,
 which its manifest states.
 
 > **Optional extras sit above that floor, and each is deletable without loss.** They are
@@ -145,21 +145,10 @@ plan and safely schedule behavior-preserving improvements.
 | [orchestrate](orchestrate/) | Orchestrator | Drive a set of issues through Dev → QA hands-off, wearing the Dev/QA hats in turn. Implements [`.claude/roles/orchestrator.md`](../roles/orchestrator.md). |
 | [start](start/) | Anyone, session open | The front door: checks the environment, looks for prior work, then either walks day one (`process/SEED.md`) or shows status and a menu of what this project's roles and skills can do next (an unattended launch, `KIT_UNATTENDED=1`, takes the next action or files the question through `scripts/ask.sh` instead of showing a menu). Routes to the kit's own authorities; duplicates none of them. |
 
-## Not shipped: the UI/design skill family
+## Not shipped: UI skills
 
-The **UI-Designer** role doc ships **parked** at
-[`.claude/roles/archive/ui-designer.md`](../roles/archive/ui-designer.md) because its
-workflow is worth keeping. The skills it names — a UI audit, interaction design, visual
-polish, microcopy review, and whatever rendered-surface engine the project adopts — are
-**intentionally absent** from this kit: a UI skill set that has no UI to look at is dead
-weight that still shows up in every session's skill menu.
-
-Waking that role means: source or author its skills into this directory, give the role a
-table under § Roles & skill inventory, replace the role doc's **PARKED** banner, and register the role in the adapter's
-role table — all in the same change, so the kit never advertises a skill it does not carry.
-**That list is the paperwork, not the work.** The role doc's **PARKED** banner says waking it
-"is a real piece of work, not a banner removal", and its § What this role needs before it can be
-woken is the full list; believe that section over this one.
+The core ships no UI skill set: one with no UI to look at is dead weight that still shows up in every session's
+skill menu. A module may bring its own ([`process/MODULES.md`](../../process/MODULES.md)).
 
 ## How to invoke a skill
 
@@ -172,18 +161,14 @@ woken is the full list; believe that section over this one.
 
 ## Provenance & licensing
 
-**The table below is the record; this paragraph does not restate it.** Origins differ by set: the
-Dev set was adopted from a public collection, MIT-licensed (confirmed 2026-10-02 by reading the
-upstream repository itself, superseding an earlier NOT RECORDED note that stood because the terms
-were never captured at adoption — the lesson the earlier note leaves standing: settle provenance
-by reading the upstream, never by assuming permissive). The PM and Refactorer sets were authored
-for this kit. **Record the real provenance of every skill directory you keep, adopt or replace** —
-origin and license — in this section, and update it in the same change as the skill. A skill whose
-origin nobody can name is a skill nobody can safely update.
+**The table below is the record; this paragraph does not restate it.** **Record the real provenance of
+every skill directory you keep, adopt or replace** — origin and license — in this section, and update it
+in the same change as the skill. A skill whose origin nobody can name is a skill nobody can safely update,
+and a license is settled by reading the upstream, never by assuming it is permissive.
 
-**Why this is the thing that constrains the top-level LICENSE.** The kit's own content (PM,
-Refactorer, everything authored here) is free to carry whatever license this repository chooses.
-The Dev set is not: it is upstream MIT code, carried under MIT's own terms, and that is the reason
+**Why this is the thing that constrains the top-level LICENSE.** The kit's own content (the Refactorer
+set and everything authored here) is free to carry whatever license this repository chooses; the PM set
+carries its upstream's Apache-2.0 terms. The Dev set is upstream MIT code, carried under MIT's own terms, and that is the reason
 the kit's top-level `LICENSE` is MIT rather than something else. **If the Dev set is ever removed
 or replaced with kit-authored skills, this constraint goes with it** — the license choice should be
 reconsidered at that point, not left standing on a reason that no longer applies.
@@ -224,13 +209,13 @@ which of them carry one rather than trusting this paragraph: `grep -rl 'KIT-CLAS
 | `orchestrate` | Authored for this kit | Same as this repo | `KIT` — and marked in-file |
 | `start` | Authored for this kit | Same as this repo | `KIT` |
 | `finishing-a-development-branch` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries THIS kit's landing law (the landing script, the Dev role doc); a blind re-copy erases it |
-| `requesting-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its mandatory-review trigger and the reviewer's verdict field say "hand off", not "merge", because the Dev does not land (`process/MANUAL.md` § The Dev → QA handoff); and a leaf worker self-reviews and reports an independent review owed; a blind re-copy erases it |
-| `subagent-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its worked example says "ready to hand off", not "ready to merge", for the same reason, and its Advantages line says implementers are isolated, not parallel-safe, because they run one at a time; a blind re-copy erases both |
+| `requesting-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its mandatory-review trigger and the reviewer's verdict field say "hand off", not "merge", because the Dev does not land (`process/MANUAL.md` § The Dev → QA handoff); and a leaf worker self-reviews and reports an independent review owed; and its worked example shows the kit's plan filename; a blind re-copy erases it |
+| `subagent-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its worked example says "ready to hand off", not "ready to merge", for the same reason, and its Advantages line says implementers are isolated, not parallel-safe, because they run one at a time; its worked example shows the kit's plan filename; a blind re-copy erases them |
 | `using-git-worktrees` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — setup commands demoted to named examples, an external-directory note, the branch taken from the card's `branch:` and the Dev role's worktree table as the declared preference, and its steps numbered consecutively (setup is Step 2); a blind re-copy erases it |
-| `brainstorming` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves the approved design under `dev/specs/`, and its description is the kit's "how to build it is not yet settled" wording; its visual companion keeps sessions under `.brainstorm/` and its `stop-server.sh` takes a defined `$SESSION_DIR`, removes `server-info`, writes `server-stopped` and deletes a session directory only when its path starts `/tmp/` and holds no `..`, and reads a zombie server (state `Z` in `ps -o stat=`) as gone in `stop-server.sh`'s `alive` and a zombie owner as exited in `server.cjs`'s `ownerAlive`, and `start-server.sh --foreground` runs the server by `exec` so the pid it records is the server's; a blind re-copy erases it |
+| `brainstorming` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves the approved design under `dev/specs/`, and its description is the kit's "how to build it is not yet settled" wording; its visual companion keeps sessions under `.brainstorm/` and its `stop-server.sh` takes a defined `$SESSION_DIR`, removes `server-info`, writes `server-stopped` and deletes a session directory only when its path starts `/tmp/`, holds no `..` and resolves under `/tmp`; its server admits a WebSocket only with the per-session token and, from a browser, its own origin; an unnamed session gets an owner-only `mktemp -d` directory; and it reads a zombie server (state `Z` in `ps -o stat=`) as gone in `stop-server.sh`'s `alive` and a zombie owner as exited in `server.cjs`'s `ownerAlive`, and `start-server.sh --foreground` runs the server by `exec` so the pid it records is the server's; a blind re-copy erases it |
 | `executing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its description draws the INLINE-versus-delegated line against `subagent-driven-development`; a blind re-copy erases it |
 | `writing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves plans under this kit's id-keyed name, and states that its code blocks are neutral pseudocode to be written in the project's language; a blind re-copy erases both |
-| `systematic-debugging` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its `find-polluter.sh` takes its runner from `TEST_CMD` and refuses a clean result it cannot vouch for, and its body carries a paragraph making an environment-behaviour finding a hypothesis until an off-environment control has run; a blind re-copy erases it |
+| `systematic-debugging` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its `find-polluter.sh` takes its runner from `TEST_CMD`, refuses a clean result over zero matched files, a pre-existing path or a `TEST_CMD` that is not a runnable command, and runs each matched path whole; its body carries a paragraph making an environment-behaviour finding a hypothesis until an off-environment control has run; a blind re-copy erases it |
 | `test-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries a language-agnostic note over its Good/Bad snippets and `<the project's single-file test command>` in place of one runner's command; a blind re-copy erases both |
 | `receiving-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — the review-thread reply command is demoted to a named example; a blind re-copy erases it |
 | `<a skill that departs from its set>` | `<fill in>` | `<fill in>` | `<MIXED\|PROJECT, and why>` |
@@ -250,15 +235,9 @@ blind overwrite silently discards it.
 **One class of hardening the diff will show, and it is not drift.** Where an upstream skill states
 an instruction in one tool's or one forge's command, this kit keeps the instruction and demotes the
 command to a named example — the setup commands in `using-git-worktrees`, the review-thread reply
-in `receiving-code-review`. **Other local hardening is not of that class and the diff will show
-it too:** `finishing-a-development-branch` carries this kit's landing law, `requesting-code-review` and
-`subagent-driven-development` show the kit's plan filename in their worked examples, `requesting-code-review` also tells a leaf worker to self-review and report an independent review owed, `using-git-worktrees` gained an external-directory note, the card's `branch:` as its branch name and the Dev role's worktree table as its declared preference,
-`brainstorming` saves its design under `dev/specs/` and `executing-plans` carries the kit's INLINE description, `writing-plans` saves plans under the kit's id-keyed name, and `systematic-debugging`'s `find-polluter.sh`
-takes its runner from `TEST_CMD`, refuses a clean result over zero matched files, a pre-existing path or a
-`TEST_CMD` that is not a runnable command, and runs each matched path whole. (`brainstorming`'s visual companion is
-upstream's apart from persisting sessions under `.brainstorm/`, the stop command's defined `$SESSION_DIR`, which also removes `server-info`, writes `server-stopped` so a stopped server does not read as alive, and refuses to delete a session path that holds `..` or that resolves (a link under `/tmp`) outside `/tmp`, and the zombie checks in `stop-server.sh` and `server.cjs` that read a process in state `Z` as gone; the kit also declares it an opt-in extra above the floor.) **Read every diff hunk on its
-own** — that class is the one that is easiest to mistake for drift, not the only
-one you will meet. A re-copy that restores the single-command form has not updated the
+in `receiving-code-review`. **Every other local change is in its row of the table above, and the diff will
+show those too. Read every diff hunk on its own** — the demoted command is the one easiest to mistake for
+drift, not the only one you will meet. A re-copy that restores the single-command form has not updated the
 skill, it has re-narrowed it, and it breaks the claim this file opens with: *nothing here assumes a
 language, a test runner, a build tool or a forge.* Carry the upstream's substance into the local
 wording, never the reverse.

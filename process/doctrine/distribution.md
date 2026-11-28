@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the adapter's fill-in, with anonymized worked examples from the project the pattern came from. -->
+<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the adapter's fill-in. -->
 # Distribution doctrine — shipping a project into other repositories
 
 **KIT-CLASS: KIT.** Rules for the case where your project is not the end of the line:
@@ -99,8 +99,8 @@ What keeps that from becoming a trap:
   explanation is a bonus and must degrade like one.
 - **Automation may report; only a human updates.** Nags (hooks, CI) are advisory by
   construction: they swallow errors, always exit successfully, and never touch the vendored
-  artifact. A nag that can fail a build or break a `git pull` gets uninstalled, and then you
-  have no nag at all.
+  artifact. A nag that can fail a build or break a `git pull`, or is slower than what it nags about,
+  gets uninstalled, and then you have no nag at all.
 - **A machine-readable answer is a declared output, not a substring of a human line.** When a
   sibling script needs a value the updater knows (where the vendored artifact lives, what the
   artifact glob is), give it a **declared** way to ask. String-slicing the human-facing pin
@@ -117,13 +117,8 @@ What keeps that from becoming a trap:
 > A consumer's vendored directory holds **exactly one** pinned artifact. When it holds more,
 > the tooling **refuses and says what it found** — it never picks one.
 
-**The incident (worked example from the project this pattern came from, anonymized).** The updater answered
-"which version is vendored?" by listing the artifact glob and taking the first entry. That
-directory is **long-lived**: a stale artifact can sit beside the current one, from a
-half-finished refresh, a bad merge, or a hand copy. Sort order then decides the answer — and
-when it picks the older file, a perfectly healthy checkout reports **UPDATE AVAILABLE** and
-offers, as the remedy, a **downgrade**. The remedy is worse than the disease, and everything
-about the report looks correct.
+**Why:** the vendor directory is long-lived, so a stale artifact can sit beside the current one; taking
+the first match then reports an update and offers a **downgrade** as the remedy.
 
 **The rule and its nuance.** Which artifact is current is a question only a human can answer, so
 the tooling refuses, lists the candidates, and says what to delete. **But the idiom is not the
@@ -249,7 +244,7 @@ wholesale if the project ships to nobody.
 |---|---|
 | **Do we distribute at all?** | `<yes / no>`. If no: delete `consumers/` and this section; keep § A.8, which binds every adopter. |
 | **What is the artifact?** | `<one built file per release, of kind …>` — and the glob that matches it and nothing else. |
-| **The upstream remote** | `<url or local bare repo path>` — recorded on **one line**, in one file (A.1, and the migration point below). |
+| **The upstream remote** | `<url or local bare repo path>` — recorded on **one line**, in one file (A.1): one line makes a forge migration a one-line edit plus a re-vendor. |
 | **Release tag convention** | `<pattern>`, and which tags are explicitly **not** releases. |
 | **Release documents shipped** | `<the list>`, and the name each is dropped under beside the artifact (A.5). |
 | **Distribution branch** | `<branch name, or "none">`. If used: where the force-push exception is written down, and where the branch is excluded from branch-walking tooling (A.2). |
@@ -257,25 +252,3 @@ wholesale if the project ships to nobody.
 | **Pinning mechanism** | `<how a consumer records the artifact>`, and the two install commands (first install vs refresh, A.3). |
 | **Release-notes criteria** | `<what earns a note>` — so A.6's "placed by the notes' own criteria" has criteria to obey. |
 | **Consumer register** | `<none — self-service>` *(the default: consumers are not tracked, and the update loop is pull-based)*, or `<where consumers are listed and who tells them>`. |
-
-**Worked examples from the project this pattern came from, anonymized** — kept because each carries a reason
-that generalizes, and a reason removed is a reason re-learned:
-
-1. **The one-line migration point.** That project kept its upstream URL on a single line in a
-   single file, with a comment saying *why* it was alone there. It then migrated forges once,
-   mid-life: because the value lived on one line, each consumer's migration was a one-line edit
-   plus one re-vendor. **Keep the seam, keep the comment.**
-2. **The downgrade hazard.** A.4's incident is this project's — found by reading, not by an
-   outage, which is the only cheap way to find it. The fix shipped **both** the refusal and the
-   nuance comment explaining where the fast idiom stays correct, so the next reader does not
-   "simplify" it back.
-3. **The advisory nag that opted out of its own extras.** That project's `--check` gained a
-   what-changed report that costs a shallow clone. The nag hook, which runs on every pull,
-   sets the environment flag that skips it — because *a nag slower than the thing it nags about
-   gets uninstalled*. Cheap by default, detailed on demand.
-4. **The pack that had to earn its keep.** That project shipped a consumer-side router skill pack
-   built to be **A/B measured** — the comparison designed and written down *before* the pack
-   was called valuable, with thinness as the variable under test. The rule that travels is in
-   [`consumers/skills/README.md`](../../consumers/skills/README.md): a pack that does not win on
-   measures gets deleted, not defended — and it stays deletable only while it contains
-   **addresses and no content**.

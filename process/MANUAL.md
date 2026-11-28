@@ -38,7 +38,7 @@ project doc tells you what "green" means here.
 
 **The fourth thing, and it is not prose: [`contracts/`](contracts/).** This manual *describes* the
 gates and rituals; `process/contracts/` states, per gate, what **any** implementation must
-guarantee, when it must **refuse**, and what **green** means in countable terms — one page per
+guarantee, when it must **refuse**, and what **green** means in countable terms — one sheet per
 gate, indexed in [`contracts/README.md`](contracts/README.md), written for a reader who will
 never open the scripts. It is the **machine-facing complement** to these pages: where a sentence here says *what we do*, the matching sheet says
 *what must hold*, and its section 6 marks the shipped script as **one implementation, not the
@@ -49,9 +49,8 @@ the second is still the project's to write.
 
 Some sheets there are not about a script at all — read each one's § 6 for the set rather than trusting a count here:
 [`contracts/acceptance-tier.md`](contracts/acceptance-tier.md) — **the acceptance (conformance)
-tier**, the one artifact class that had no travelling spec until it was written. Its reference
-implementation is deliberately **non-travelling** (one test runner's marker), so its invariants and
-its three floor-guard assertions — non-empty selection, a count at or above a declared floor,
+tier**. Its reference implementation is deliberately **non-travelling** (one test runner's marker), so its
+invariants and its floor-guard assertions — non-empty selection, a count at or above a declared floor,
 selection-neutrality — are the whole of what an adopter owes.
 
 ---
@@ -91,8 +90,8 @@ person (or the Orchestrator) wears **one hat at a time**, and says which.
 The **pattern** is fixed; the **cast is the project's**. A project declares its active roles —
 one row per role, each linking its doc and naming what it owns — in the **adapter**, and the
 adapter's table is the source of truth for which hats exist. This kit ships the role docs under
-`.claude/roles/` plus an archive of parked ones; `ls .claude/roles/` is the list;
-adding, parking or renaming a hat is a project decision, made in the adapter and in
+`.claude/roles/` (a project that parks one moves it under `archive/` there). The enforced set is what
+`scripts/lib/role-set.sh`'s `kit_role_set` prints, and the tables describe it; adding, parking or renaming a hat is a project decision, made in the adapter and in
 `.claude/roles/`; a role added after day one is also a line in `process/ROLES`
 ([`EXTRACTION.md`](EXTRACTION.md) § 2.4).
 
@@ -110,17 +109,15 @@ version control by the initializer, not left for each actor to discover
 
 1. **Confirm the hat before changing anything.** Read-only work needs no hat; a repo mutation
    does. (The `require-role` PreToolUse hook enforces this when activated.)
-2. **And the two hard parts of doing that have their own sheet.** Briefing a subagent that has none
-   of your context, and deciding what to believe from work nobody watched, are
-   [`doctrine/subagent-control.md`](doctrine/subagent-control.md): name the specific thing to attack
-   and hand over the failure history; read every brief for the pair of demands that cannot both be
-   satisfied; and **never relay a leg's self-report as a measurement** — it arrives with its own
-   evidence, or it is re-measured.
-
-   **The Orchestrator does not write code itself.** It **spawns a Dev-hat subagent** to
+2. **The Orchestrator does not write code itself.** It **spawns a Dev-hat subagent** to
    implement (TDD, failing test first) and a **QA-hat subagent** to verify, then **checks their
    work** against the AC and the gates before advancing the board. Orchestrator commits are
-   **narration only**; the actual Dev/QA commits carry the Dev/QA prefixes.
+   **narration only**; the actual Dev/QA commits carry the Dev/QA prefixes. The two hard parts of
+   delegating — briefing a subagent that has none of your context, and deciding what to believe from
+   work nobody watched — are [`doctrine/subagent-control.md`](doctrine/subagent-control.md): name the
+   specific thing to attack and hand over the failure history; read every brief for the pair of demands
+   that cannot both be satisfied; and **never relay a leg's self-report as a measurement** — it arrives
+   with its own evidence, or it is re-measured.
 3. **Prove work before claiming done** (`verification-before-completion`). "Looks right" is not
    evidence; a passing test, a diff, or a real round-trip result is. **And the evidence is only as
    good as the instrument that produced it** — a guard nobody has watched *fail* is not information,
@@ -174,7 +171,7 @@ version control by the initializer, not left for each actor to discover
    site for the *when*, the register for the *which*.** Without a boundary the clause is an unbounded
    escape — every decision has *some* home it could be argued into, and a home argued into after the
    fact is the one nobody thinks to read.
-   **Checked mechanically at hand-off and at landing, not only by judgement:** every card's `forks:` frontmatter
+   **Checked mechanically at hand-off and at landing, not only by judgement:** every card's (an issue's file on the board) `forks:` frontmatter
    states which `D-NN` (if any) this card resolved, and `move-issue.sh … dev_complete` and `finish-pr.sh`
    (the same check) refuse where it is absent, malformed, names an id that is not a live register entry (on the branch or on the trunk, where a ruling can land after the branch is cut), or where the branch itself shows
    a fork — a register entry its own diff adds or changes, a `[decision: D-NN]` citation anywhere on the card
@@ -260,8 +257,8 @@ lists what it wires), the unattended launch profile (`.claude/settings.unattende
 launch with `--settings`), and specs / subtasks (above).
 
 **Turning the hooks on — the one act, worded the same wherever the kit names it (this is the canonical
-sentence; `kit-init.sh`'s closing output, `.claude/skills/start/SKILL.md`, `process/SEED.md` and
-`.claude/settings.json.example` repeat it).** In your own terminal, at the project root, run
+sentence; the self-test holds the kit's other copies of it,
+`case_the_hooks_act_is_worded_the_same_wherever_the_kit_names_it`).** In your own terminal, at the project root, run
 `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve the prompt, if an
 interactive session shows one. Claude Code protects `.claude/settings.json` from an agent's write, so an agent
 that is refused does not retry another way (another tool, an edit to the example, a git setting): it hands the human
@@ -282,8 +279,8 @@ a command from prose. Two rules about them are the kit's, not the project's:
 - **A green unit suite is a floor, not a ceiling.** Where a project's behavior is only
   observable against a live external system, the project doc declares an additional **binding
   round-trip check** for changes that touch that surface, and a green offline suite alone is not
-  a PASS for them. The discipline for such a check — a disposable target, never a real one, and a
-  restore to baseline afterwards — is
+  a PASS for them. The discipline for such a check — a disposable target, never a real one, torn down
+  and read back afterwards — is
   [`doctrine/live-resources.md`](doctrine/live-resources.md).
 
 Calibrate rigor to the change via the **rigor-tier ladder** in
@@ -354,12 +351,12 @@ is the Dev's act.
      not a way to pass an AC nobody checked, and it is not a precondition failure: a run that cannot form
      a verdict at all is still `NO_VERDICT`.
 5. **QA runs the binding cross-cut check.** For any change touching the surface the project doc
-   declares binding, run the project's **live round-trip check** and restore the fixture it used
-   to baseline. A green unit suite alone is not a PASS for that surface.
+   declares binding, run the project's **live round-trip check**, delete what it created and read that
+   back. A green unit suite alone is not a PASS for that surface.
 6. **QA decides. THIS LIST IS THE AUTHORING SITE FOR THE VERDICT VOCABULARY** — the members of the table below, each
    with a stable token, **plus a separate and orthogonal statement about whether the change
-   landed.** Every schema, runner and report that carries a verdict **projects this list**; none of
-   them re-enumerates it.
+   landed.** Every schema, runner and report that carries a verdict **copies this list** (the self-test
+   holds the runners' copies to it), so change it here first.
 
    | Verdict | Token |
    |---|---|
@@ -415,7 +412,7 @@ is the Dev's act.
    for a park, as `PARK_UNVERIFIED` — both of which assert a FAIL that was never formed. The issue
    (or the park) is unreviewed as it now stands: the next move is a review, not a fix. **A reviewer
    that stops on a precondition failure says so in the structured result itself:** a runner's review
-   schema carries an optional `precondition_failure` field, and `verdict` is no longer required.
+   schema carries an optional `precondition_failure` field, beside which `verdict` is optional.
    A reply that names one is `NO_VERDICT` whatever token came with it — the precondition failure
    says no verdict was possible, so a token beside it was invented to fill a slot. It is a separate
    field and not a token, so the table above stays the whole verdict vocabulary.
@@ -470,7 +467,7 @@ is the Dev's act.
 ### The RUN-OUTCOME vocabulary (an orchestrated run's summary of one leg)
 
 **THIS LIST IS THE AUTHORING SITE FOR THE RUN-OUTCOME VOCABULARY.** Every runner and every report
-that carries an outcome **projects this list; none of them re-enumerates it.** It is placed here, as
+that carries an outcome **copies this list** (the self-test holds the runners' copies to it). It is placed here, as
 a sibling of the verdict table above, because an outcome is **composed from** a verdict and a
 landing — not because the handoff produces one. The handoff produces the two inputs; an orchestrator
 produces this.
@@ -594,8 +591,9 @@ Verdict` table is not filled on the trunk — commit it first (`./scripts/regist
 the AC) and 5 (the binding cross-cut check, where applicable — usually N/A for a metadata
 change) still apply; the branch-only parts collapse (the pushed branch of step 1, step 3's checkout of it, the
 `finish-pr.sh` landing of step 6), but step 3's full `./scripts/verify.sh` run does not: QA runs it on the trunk, and
-the move to `qa_complete/` runs `verify.sh --quick` on the trunk tip and refuses on a red. Code work keeps
-the full branch-based boundary.
+the move to `qa_complete/` runs `verify.sh --quick` on the trunk tip and refuses unless it is green (a red,
+or a gate that could not run, as with the shipped empty gate table; each refusal's `Next:` names the fix).
+Code work keeps the full branch-based boundary.
 
 ### Bug-severity calibration
 
@@ -633,8 +631,8 @@ that departs from it says so in the adapter.
 
 ### The code-vs-metadata rule
 
-The split above needs exactly one project-supplied definition: **which paths are code.** The
-adapter states it (typically the source tree, the test tree and the build/packaging manifest).
+The split above needs exactly one project-supplied definition: **which paths are code.**
+`CODE_GLOBS` in `scripts/config.sh` states it (typically the source tree, the test tree and the build/packaging manifest).
 Everything else in the repository is **metadata** and commits direct to the trunk. The rule is
 mechanical on purpose — "is this file in the project's code paths?" is answerable by a `git
 diff --name-only`, and a boundary you can compute is a boundary that survives a busy session.
@@ -647,8 +645,8 @@ worktree).
 **A path the suite reads is code, whatever it holds.** A test that reads a board file, a spec or a design
 canvas runs against what the trunk holds, and a metadata commit runs no gate, so one can turn the trunk
 red unseen. List every such path in `CODE_GLOBS`: a change to it is then made on a card's branch and
-gated. Declaring it locks nothing: the pre-commit hook refuses a metadata-only commit made off the
-trunk and a change to a `dev/evidence/` file the trunk already holds, and no script refuses a code path committed on it.
+gated. Declaring `CODE_GLOBS` switches on the pre-commit hook's refusals (a metadata-only commit made
+off the trunk, a change to a `dev/evidence/` file the trunk already holds) but keeps no code path off the trunk.
 
 **A linked worktree on a branch of its own — not the trunk ref — is a different shape, and needs
 a route rather than a detach.** Tooling that creates a linked worktree commonly puts it on a
@@ -781,10 +779,8 @@ Contract: [`contracts/notification.md`](contracts/notification.md).
 
 ## Progress records (optional) — where a phase goes after the scrollback
 
-Several shipped scripts already announce their phases to stdout. **Nothing wrote them anywhere a
-reader could open once the terminal had scrolled**, which is the whole gap this closes: a
-maintainer watching a long run wants *which phase, how long, what is left*, and that was available
-only by staring at a terminal, and only while it was open.
+Several shipped scripts announce their phases to stdout. The progress record keeps them where a reader
+can open them after the terminal has scrolled: *which phase, how long, what is left*.
 
 `scripts/lib/progress-record.sh` appends one line per event to `.progress-records/` (gitignored,
 one file per UTC day). **Four required fields — timestamp, actor, class, description — and
@@ -843,7 +839,7 @@ open-ended *"whenever something goes wrong"* trigger.
    - (a) if this session did M1, is its `K-NN` written?
    - (b) did it bypass or override a kit hook, refusal or gate? Read this session's refusals from
      the record rather than from memory: in the main checkout,
-     `awk -F'\t' '$3 == "error" && $5 ~ /refusal=/ { print $1, $2, $5 }' .progress-records/*.tsv`
+     `find .progress-records -name '*.tsv' -exec awk -F'\t' '$3 == "error" && $5 ~ /refusal=/ { print $1, $2, $5 }' {} +`
      (§ Progress records). It spans every retained day and every actor, so account only for this
      session's own lines.
    - (c) did a kit script or gate report something false?
@@ -954,7 +950,7 @@ dispatched one leg per surface. The reasoning, and the rules behind these two st
 | Status folder set | `KIT_STATUS_FOLDERS` in `scripts/lib/status-folders.sh`, which the kanban scripts read (not every one takes the whole of it: [`EXTRACTION.md`](EXTRACTION.md) § 2.2); the folders themselves are the `progress/` directory |
 | The gate commands | the project doc + `scripts/verify.sh` |
 | The role set + the commit-prefix table | the adapter + `.claude/roles/`; a role added after day one, `process/ROLES` ([`EXTRACTION.md`](EXTRACTION.md) § 2.4) |
-| Which paths count as **code** | the adapter (§ The code-vs-metadata rule) |
+| Which paths count as **code** | `CODE_GLOBS` in `scripts/config.sh` (§ The code-vs-metadata rule) |
 | House rules, credentials, capability/documentation duties | the adapter — **project law, and none of this file's business** |
 | Where kit feedback is sent, and how kit updates reach the project | `PROJECT.md` § The kit, upstream |
 | Which optional modules are enabled | `process/MODULES`, written by `scripts/module.sh` — [`MODULES.md`](MODULES.md) |
@@ -962,7 +958,7 @@ dispatched one leg per surface. The reasoning, and the rules behind these two st
 
 ## Doctrine — the files this manual points at
 
-Doctrine is the *reasoning* behind a rule, kept out of this manual so the manual stays short.
+Doctrine is the *reasoning* behind a rule, kept out of this manual.
 Every one of them lives in [`doctrine/`](doctrine/) and travels with it — **the directory listing
 is the count**, and this table is the index. A new sheet joins this table **in the same change**
 that creates it; a table that lags is how a sheet becomes invisible.
@@ -979,7 +975,7 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`staleness.md`](doctrine/staleness.md) | **Retirement is paid by the change that causes it** — each trigger owed in the same commit as its cause, never a sweep; the stamp fields a retirement carries; "derive, date, or do not state" for numbers in prose; **one home per rule** — a rule stated in prose is a list in prose, so every other surface cites or derives it. | The implementer role doc's *Definition of Done* |
 | [`lookup-tables.md`](doctrine/lookup-tables.md) | **A large consulted document is addressed, not read** — a size trigger, one index budget, a stable-address requirement (never a bare `file:line`), and generated-over-hand-kept as a preference order. | Pointed at from several sheets — derive with `grep -rl lookup-tables process/` |
 | [`rigor-tiers.md`](doctrine/rigor-tiers.md) | **Ceremony weight AND provisioning follow the issue's tier** — tiers by change shape; the binding-gate decision rule (run it iff a declared risk surface moved; when in doubt, run it); the tier is stated per issue at run-plan time so the human can veto it. | § The default path is lite — and the orchestrator role doc's run-plan duties |
-| [`live-resources.md`](doctrine/live-resources.md) | **Consent, budget and evidence for anything created outside the repository** — a check against a real external system runs against a **disposable** target, never a real one, restores it, and records what it spent. | § The default path is lite, "a green unit suite is a floor" |
+| [`live-resources.md`](doctrine/live-resources.md) | **Consent, budget and evidence for anything created outside the repository** — a check against a real external system runs against a **disposable** target, never a real one, deletes what it created and reads that back, and records what it spent. | § The default path is lite, "a green unit suite is a floor" |
 | [`orchestration.md`](doctrine/orchestration.md) | **The seat, the runner, and the pack between them** — the rationale behind the delegation patterns, the pause law and the run-plan gates. The role docs are the enforcement; where the two differ, **the role doc binds**. | Here — and `doctrine/subagent-control.md`, which item 2 names |
 | [`subagent-control.md`](doctrine/subagent-control.md) | **How to brief a worker that has none of your context, and what to believe from work you did not watch** — an adversarial brief outperforms a confirmatory one; a returned report is a claim that carries its own evidence or is re-measured; a handoff owes an enumeration of what is HELD; a file that means two things has no correct writer; and the cadence a spawner owes PROMPTED peers, written into the project's working agreement. | § Execution discipline, item 2 |
 | [`distribution.md`](doctrine/distribution.md) | **Shipping a project into other repositories** — what an artifact owes a consumer that pins it, and the thin machinery that keeps the two in step. **If your project ships to nobody, none of it binds you except § A.8 (kit feedback).** | Here |

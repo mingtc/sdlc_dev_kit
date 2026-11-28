@@ -90,27 +90,9 @@ unzip -q <path-to>/project-kit-v<X.Y.Z>.zip -d <scratch> && <scratch>/scripts/ki
 
 Every refusal names its reason and leaves a progress record; the contract's § 3 lists them.
 
-### Without the script — a release that predates it
-
-An upgrade to `0.6.0` or older has no `kit-upgrade.sh` in its zip, so it is a read:
-
-1. Read every version entry, below and in [`KIT-RELEASE-HISTORY.md`](KIT-RELEASE-HISTORY.md), that is newer than your [`KIT-VERSION`](KIT-VERSION). If yours
-   carries a `+` (§ How versions work), the release after its `X.Y.Z` has entries your tree may already
-   hold, because they were Unreleased when it was built: diff each against your tree before applying it.
-2. Apply the **Action required** items — those are the only ones that can break you. One you could
-   not apply as written is kit feedback, as in step 3 above.
-3. Adopt whatever else you want from **Changed** / **Added**, file by file, the same way you would
-   any other change: through your own board, with your own gates.
-4. Update your `KIT-VERSION` to the version you have reached — the new copy's line exactly, any `+<tree>`
-   included — so the next reader knows where you are.
-
-Diffing your kit against a newer release is a legitimate way to do step 3 — but expect the diff to
-include your own local law, which is not drift.
-
 ### Or let git do step 3 — a three-way merge against the release you are running
 
-**An option, not the procedure.** `kit-upgrade.sh`, above, stays the default (for a release that
-predates it, the read in § Without the script), and the notes are still how you decide every conflict this produces. Nothing here ships: it is plain git over your own history.
+**An option, not the procedure.** `kit-upgrade.sh`, above, stays the default, and the notes are still how you decide every conflict this produces. Nothing here ships: it is plain git over your own history.
 
 **What it needs is the release you are running, exactly as shipped** — and if you followed the kit's
 `README.md` § Day one, you probably have it: the `init` commit is made *before* `kit-init.sh` runs,
@@ -221,7 +203,7 @@ git worktree remove ../kit-upgrade
 ```
 
 Without either — no first commit that passes ONCE and no zip of your version — `kit-upgrade.sh` is
-the route (or, for a release that predates it, the read in § Without the script).
+the route.
 
 **Before you commit — what this does not do for you:**
 
@@ -321,7 +303,7 @@ columns and never the cards.*
   Verify: [ -f packs/selftest.kitpack ] && ./scripts/pack.sh verify selftest >/dev/null
 
 - **Commit what the upgrade did to your stamped files, and hand-merge any it named as not provable, before you run `kit-upgrade.sh --finish`.** `kit-init.sh` no longer edits kit files. For each of the files it used to stamp (your role documents and card templates, and `scripts/config.sh`), this upgrade put back the copy the kit ships, but only where it could show, from the hash in your own `process/KIT-MANIFEST`, that your file differed from the old shipped copy by nothing except `kit-init`'s stamps. Role documents and templates now say `<PREFIX>-NNN` and `<trunk>` where they used to say your prefix and trunk (the prefix is `ISSUE_PREFIX` in `scripts/config.sh`). `scripts/config.sh` is now your own short file of values: every value you had is kept as written, and the code that used to share the file is `scripts/lib/config-lib.sh`, which upgrades replace. A file it could not show this for is left exactly as you had it and is a merge item with the reason: open its new copy, re-apply only your own edits to it, and leave `<PREFIX>` and `<trunk>` as written. `PROJECT.md` and `scripts/verify.sh` are yours, as before. If you set a role set with `--roles`, it is now in `process/ROLES` (a `-Tag` line for each role you removed) and the scripts that carried it are the kit's.
-  Verify: [ -f scripts/lib/config-lib.sh ] && grep -q "lib/config-lib.sh" scripts/config.sh && ( . scripts/config.sh && [ -n "${ISSUE_PREFIX:-}" ] && type validate_slug >/dev/null 2>&1 && { [ "$ISSUE_PREFIX" = PRD ] || ! grep -qF -- "${ISSUE_PREFIX}-NNN" .claude/roles/architect.md .claude/roles/archive/ui-designer.md .claude/roles/dev.md .claude/roles/orchestrator.md .claude/roles/pm.md .claude/roles/qa.md .claude/roles/refactorer.md .claude/templates/BUG.template.md .claude/templates/ISSUE.template.md .claude/templates/PRD.template.md .claude/templates/REFACTOR.template.md .claude/templates/SUBTASK.template.md; } )
+  Verify: [ -f scripts/lib/config-lib.sh ] && grep -q "lib/config-lib.sh" scripts/config.sh && ( . scripts/config.sh && [ -n "${ISSUE_PREFIX:-}" ] && type validate_slug >/dev/null 2>&1 && { [ "$ISSUE_PREFIX" = PRD ] || ! grep -qF -- "${ISSUE_PREFIX}-NNN" .claude/roles/architect.md .claude/roles/dev.md .claude/roles/orchestrator.md .claude/roles/pm.md .claude/roles/qa.md .claude/roles/refactorer.md .claude/templates/BUG.template.md .claude/templates/ISSUE.template.md .claude/templates/PRD.template.md .claude/templates/REFACTOR.template.md .claude/templates/SUBTASK.template.md; } )
 - **A QA Verdict row can now be `HUMAN_NEEDED`, and the landing, the move to `qa_complete/` and a slice's move refuse a card whose table holds one.** QA writes it for an AC it cannot decide (an environment the tree cannot exercise, two readings the tests satisfy equally, a judgement of copy or look, a surviving mutant it cannot call equivalent): it asks the question with `./scripts/ask.sh`, cites the file as the row's `artifact`, and parks the card in `blocked/`; the refusal is `qa-verdict-human-needed`, and the way out is the answer, after which QA sets the row to `PASS`, `FAIL_AC` or `PASS_AC_CORRECTED`. The token is in `process/MANUAL.md` step 6 (the verdict vocabulary's one authoring site), in `scripts/lib/qa-gate.sh`'s `KIT_QAV_VERDICTS`, in the card templates' first-row placeholder and in both runners, which halt on it with their own `HUMAN_NEEDED` outcome and do not spend the fix round. The upgrade merges those files; if your project keeps its own list of the tokens (a script, a report, a hand-written runner), add it there: a row with the token is otherwise read as an invalid verdict.
   Verify: grep -F HUMAN_NEEDED scripts/lib/qa-gate.sh >/dev/null && grep -F HUMAN_NEEDED process/MANUAL.md >/dev/null
 
@@ -336,6 +318,8 @@ columns and never the cards.*
 
 ### Changed
 
+- **The parked UI Designer role and its worker are no longer shipped.** `.claude/roles/archive/ui-designer.md` and `.claude/agents/ui-designer-worker.md` leave the kit. The upgrade lists each as no longer shipped: delete them and the UI-Designer row of `PROJECT.md` § Roles, or keep them if your project woke the role. The `UIDesigner` commit tag stays accepted, so your history reads as before. No action required.
+- **Documentation corrections: the core's floor, statements that had gone false, and the doctrine's worked examples.** The floor is now stated as git and bash 3.2 or later, which the kit's scripts already needed. The doctrine sheets keep each rule and its reason, without the source project's worked examples. `process/EXTRACTION.md` drops its paid debts and the stamping debt, the card templates say which blanks are refused, and these notes drop the upgrade route for releases without `scripts/kit-upgrade.sh`. A file of these you edited is a merge item. No action required.
 - **`archive-progress.sh` keeps a note written under `## Log`, and `register-commit.sh` says once that your checkout still holds the landed copies.** A line written directly under `## Log` before the first dated entry (a resume pointer) used to be rotated into history with the oldest entries; it stays in `progress.md` now, ahead of the retained entries. When a landing of more than three paths leaves copies in your checkout, `register-commit.sh` prints one `Note:` per kind of copy (untracked, staged, edited) with a count and every path, where it printed one per path. No action.
 - **`subtask.sh move` writes the target in the slice's Activity entry.** The entry reads `- DATE [ROLE] → <target>: NOTE`, as the card mover's does, instead of `- DATE [ROLE] NOTE`. A script of yours that reads slice Activity lines for the note text will see the arrow and target first. No other action.
 - **The board worktree's refusals name the way out for staged code, and stop guessing.** When a landing is cut short after its squash it leaves code staged in the board worktree (`.kanban-wt`); the refusal over uncommitted changes now says a path outside `progress/` is not taken by the commit it offers, and that `git -C .kanban-wt reset --hard HEAD` sets it aside once you see it is only that landing's. A refused push no longer says "remote likely advanced concurrently, or offline" next to git's own reason. No action.

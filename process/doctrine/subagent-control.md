@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the fill-in for YOUR fleet. § C is the failure catalogue of the project the pattern came from, anonymized. -->
+<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the fill-in for YOUR fleet. -->
 # Subagent doctrine — commissioning work you cannot watch, and believing the result
 
 An agent that dispatches other agents has two hard problems. The first is **commissioning**: saying
@@ -373,45 +373,4 @@ yours, not a rule** ([`generality.md`](generality.md) § A.1: one environment is
    paths of the pause and done files. **And the line in your working agreement that carries the
    worker's half**, named by path, because § A.15's whole point is that this one may not live in a
    prompt. `<fill-in>`
-7. **Your own § C.** It will be more convincing to your team than the one below.
-
----
-
-## § C — Worked example: the originating project's failure catalogue (anonymized)
-
-> Shapes, not incidents, so they transfer. Every one happened **while following the practices above**,
-> and each is why a rule above reads the way it does.
-
-| The failure | What it cost | The amendment |
-|---|---|---|
-| An instrument watched for the signal **its author** expected; participants produced a different one | A whole scenario returned nothing — twice, for two different reasons | [`dogfooding.md`](dogfooding.md) § A.2 / [`instruments.md`](instruments.md) § A.1: measure against real leftovers, and name the blind spot in the instrument's own output |
-| An oracle read the product's own output to decide what had happened, and the success text contained the failure's vocabulary | Two rounds of rework; a successful operation graded as a refusal | [`dogfooding.md`](dogfooding.md) § A.4: the delivering instrument proves delivery only. Delete the inference layer |
-| An audit checked that the wrong thing was **absent** and never that the right thing was **present** | Many parallel legs ran and all blocked immediately; a full pass wasted | [`instruments.md`](instruments.md) § A.2, and § A.7 above: both halves, presence exercised |
-| A prose instruction was paired with a rigid output contract | A worker exhausted its retries and returned nothing after substantial work | § A.5: read every brief for the contradictory pair |
-| A partially-failed slate was resumed, and completed legs had already changed live state | Two scenarios contaminated; one became ungradeable | § A.8: a resume is only safe without side effects |
-| A check reported success unconditionally; a calculation was fed the premise it should have derived | An arithmetic error survived its own verification and reached a plan | § A.7: every check must be able to fail, and be confirmed able |
-| An isolation container was renamed while its **parent** still described the experiment | A leak survived three audits; participants could read their own condition | [`dogfooding.md`](dogfooding.md) § A.7: audit outermost-first, whole observable surface |
-| An identifier was asserted rather than read from its register | A duplicate id in the register the graders would cite | § A.4: derive, do not assert — including your own bookkeeping |
-| Coordinator commands were issued against tooling whose interface was assumed rather than read | Work silently not done; a record claiming an action that never happened | §§ A.6, A.13: read the interface; refusals at the seam; measure the surface you act on |
-| Reviewers repeatedly found a **guard's reach smaller than its documentation claimed** | Several defects hid behind green checks | § A.3: ask for the guard to be watched failing **on the exact shape it polices** |
-| Consolidation of findings into work items was done by one party, unreviewed | A fabricated cost attached to the highest-value item; the flagship finding omitted entirely | [`dogfooding.md`](dogfooding.md) § A.14: have the judgement layer attacked by someone who did not produce it |
-| Two prompted sessions each waited for the other to speak first | Half a working day lost; the silence looked exactly like progress from outside | § A.15: only the spawner has a clock, and notes come from inside the work |
-| A restarted session inherited the queue and the board but not its predecessor's opening instructions | A cadence obligation lapsed silently; the successor worked correctly and reported to nobody | § A.15: the obligation lives in the working agreement — one delivered at session start is a conversation citing itself |
-
-**The single pattern behind most of the rows** — more useful than any individual one — is **a claim
-made where a measurement was available.** Asserted counts, assumed interfaces, inherited premises,
-absence read as evidence of presence. The cheapest correction is one sentence held as doctrine rather
-than a new subsystem: **derive it, or do not state it.**
-
-**And a caution about the correction itself.** When a process fails, the instinct is to add process.
-Machinery accumulated in reaction to failures becomes indistinguishable from scar tissue to whoever
-inherits it, and a rule enforced by a new subsystem costs more forever than a rule stated once and
-followed. **Prefer the sentence; reserve the mechanism for what genuinely cannot be carried by
-discipline.**
-
-> **That caution states one side of a real boundary, and it is in live tension with
-> [`live-resources.md`](live-resources.md) § A.10 (*"the structural cure beats the instruction"*) —
-> the two were written from different incidents and neither is wrong inside its own scope.
-> **The boundary itself is [`fix-execution.md`](fix-execution.md) § A.5b**, which owns it and states
-> it wider than either sheet proposed alone. Read it before concluding from this paragraph alone that
-> a sentence will do: the caution above is the burden of proof on a mechanism, not a verdict.
+7. **Your own failure catalogue**, each row naming the rule above that it amends.

@@ -12,6 +12,10 @@ any other heading are not read. Nothing here is read while the module is disable
 - **The token generator no longer repeats the group word: `spacing.16` is `--spacing-16` and `radius.medium` is `--radius-medium`.** `m3-tokens.mjs` wrote the group `spacing` with tokens `space-16` and `radius` with tokens `corner-medium`, and the converter names a token by its path, so a screen declared `--spacing-space-16` and `--radius-corner-medium`: the word twice, in every screen. The spacing group now holds the steps by their number (`0` to `64`) and the radius group the shapes by their size word (`none`, `extra-small`, `small`, `medium`, `large`, `extra-large`, `full`); colour and elevation keep their names, and the converter's rule (the path with hyphens, no prefix) is unchanged. **A project that generated tokens before this release re-generates them** (`./scripts/design/m3-tokens.mjs <seed hex> --name <ns> --out requirements/design/tokens` with the same seed, then `dtcg-convert.py` to write `tokens.css` again) **and replaces the old names in its screens and stylesheets** (`--spacing-space-N` with `--spacing-N`, `--radius-corner-X` with `--radius-X`). The check below exits 0 when no token file holds the old groups and no stylesheet or screen under `project/` or `requirements/design/` declares an old name.
   Verify: python3 -c 'import glob,json,sys; sys.exit(1 if any(k.startswith(p) for f in glob.glob("requirements/design/tokens/*.tokens.json") for g,p in (("spacing","space-"),("radius","corner-")) for k in (lambda d: d[g] if isinstance(d, dict) and isinstance(d.get(g), dict) else {})(json.load(open(f)))) else 0)' && ! grep -rqE -e '--spacing-space-[0-9]|--radius-corner-' project requirements/design 2>/dev/null
 
+### Changed
+
+- **The Designer role doc and the design README no longer name the parked UI Designer,** which the kit no longer ships.
+
 ## [0.7.0]
 
 ### Changed

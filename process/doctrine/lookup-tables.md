@@ -87,19 +87,13 @@ would be a second copy of the target:
 
 `<stable address> · <what it is, one clause> · <the question it answers or the failure it cures>`
 
-**Name the row after the failure it cures, not the subject it covers.** This is measured, not
-stylistic: one project's shipped guide index is named that way because **eight independent
-consumer-dogfood runs** recorded the same defect — the document was too big to read and the index
-*"was found second, by luck"*. A row that says what breaks is scanned by symptom; a row that says
+**Name the row after the failure it cures, not the subject it covers.** A row that says what breaks is scanned by symptom; a row that says
 what a document is about is scanned by hope.
 
 **A superlative may never be prose in an index.** "The newest", "the current", "today" are the
-claims that rot, and no guard can catch them — a prose claim is not a broken link. The proof:
-one index called a twelve-day-old document "the newest" while the *same file's* own opening lines
-correctly named a later one — self-contradictory inside one file, four documents and twelve days
-stale — **and the link guard was green over it**, because a link guard checks existence, not prose
-truth. **State a DATE and a COUNT instead.** "1,161,669 B as of 2026-01-19" survives being read a
-year later; "the biggest file" does not.
+claims that rot, and no guard can catch them — a prose claim is not a broken link, and **a link guard
+stays green over it** because it checks existence, not prose truth. **State a DATE and a COUNT
+instead:** a size with its date survives being read a year later; "the biggest file" does not.
 
 ### A.4 — The stable-address requirement
 
@@ -116,9 +110,8 @@ year later; "the biggest file" does not.
   object id, because round-tripping a verbatim quote copied out of a fresh read is *"needless
   indirection **and** a staleness risk"*. Positional and textual addressing lost to id addressing
   inside real code before this sheet existed; a line number in prose is the same mistake.
-- **Measured** — HTML-comment markers survived **24 real LLM edit trials over 302 markers, zero
-  dropped, failure rate 0.0**. That is the one address form whose survival anybody has put a number
-  on.
+- **Measured** — HTML-comment markers survived repeated LLM edit trials with none dropped. It is the
+  one address form whose survival has been measured.
 
 **Derived slug or declared marker — pick by measurement, not taste.** Derive the address from the
 document's own headings where they are already unique (the shape that needs no authoring
@@ -151,9 +144,11 @@ Strongest first:
    in one sitting, carrying a dated `LAST-VERIFIED` line. It will rot; the line is what makes the
    rot visible.
 
+**Rows grow, so the rank matters:** whoever writes a row has just finished the work and knows the most
+about it, so rot is structural, not a discipline failure.
+
 **A guard over an index is scoped, never blanket** — the same scoping law as
-[`staleness.md`](staleness.md) § A.4, measured on the same tree at **~185 false positives against
-~7 true findings**. An index guard names its corpus and carries reasoned exemptions, or it is not
+[`staleness.md`](staleness.md) § A.4: a blanket one drowns the true findings in false ones. An index guard names its corpus and carries reasoned exemptions, or it is not
 built.
 
 ### A.6 — An index is not a diet
@@ -163,7 +158,8 @@ lookup must read.** They are orthogonal in what they measure, and neither substi
 other — but in steady state they are **mutually reinforcing**: rotation keeps an index's
 membership under the 409-entry ceiling, and a stable-address index is what makes rotation *safe*,
 because a unit addressed by a marker still resolves after being moved to another file, while
-every line anchor into it breaks at once. **A file created by rotation inherits the trigger**: the
+every line anchor into it breaks at once. An index row whose words a guard pins is named in § B, so a
+diet pass cannot move them and redden it. **A file created by rotation inherits the trigger**: the
 overflow target owes its own index by A.1, or the problem has been exported rather than solved.
 
 **This clause is load-bearing and must be unambiguous: nobody may be told the index means rotation
@@ -195,43 +191,3 @@ can wait, nor the reverse.**
 6. **What you did NOT build, and why** — deferred index work belongs in your deferred-work queue
    with an origin, a size, a deferral reason and a wake condition. A guard that would be **red on
    arrival by design** (because the diet it demands has not happened) is *queued*, not landed.
-
-### A worked example from the project this pattern came from (anonymized) — five measurements, five lessons
-
-Each lesson was measured on one tree; **none of the figures are yours**, and each is kept because it is the
-evidence for a rule in § A.
-
-1. **The tax is per-session, and it was already being paid wrong.** The largest document in the
-   repository — a running activity log of over a megabyte — had **no index** and was a **mandated read**
-   in the implementer's role doc. Nobody read it, so the coping strategy was a fixed-size tail, and the
-   tail held no section heading at all: a reader could not tell which session anything belonged to. The
-   role trigger in § A.1 exists because of this row.
-2. **Larger and cheaper, together, is the whole argument.** The second-largest file — a shipped guide
-   several times the size of a typical sheet — was the **cheapest to consult**, because its accessor
-   answered with a derived index about seventy times smaller: rows named after the failure each section
-   cures, collisions refusing at build time. It became the accessor's **default** by ruling after
-   independent dogfood runs asked for it.
-3. **The two failure modes are different, and one division diagnoses both.** The retained-evidence index
-   was the **entry-size** case: most rows over the derived cap, the largest many times it. The board's
-   archive index was the **entry-count** case: more entries than the ceiling, with rows already below the
-   floor, so no amount of shortening saves it and it must split. Fixing the first by deleting entries
-   would destroy the evidence index for no gain; fixing the second by shortening rows would destroy the
-   hooks.
-4. **Rot is structural, not a discipline failure.** A retirement sweep removed rows from that index and
-   it **grew** — every surviving row accreted closure-stamp prose. The person who writes an index row
-   is the person who just finished the work and knows the most about it, writing into the file everyone
-   reads. Rows grow. That is the argument for § A.5's preference order, not an argument for trying harder.
-5. **Stable addressing is what makes the rest of the cleanup machinery safe.** Dozens of bare
-   `<file>:<line>` citations into the running log existed across many files, every one resolving, every
-   one due to die at the next log rotation, with no guard watching; several inside the decision register
-   itself had already drifted — the exact failure § A.4 names — and were re-pointed at the register's own
-   stable ids. The index does not make rotation cheaper; it makes it **safe to run** rather than cheap to
-   skip.
-
-**Two cross-reference lessons from writing that instance, worth keeping.** First: when a sheet cites
-a *neighbour sheet* for a constant's lineage, check that the neighbour actually contains it — a
-sheet citing a section that does not exist is the same defect as a bare `file:line`, and both were
-found in an earlier copy of this document. Second: **an entry that a test reads verbatim must
-not be reshaped by a diet pass.** Where a guard pins specific words *inside* an index row, say so in
-§ B by name; a future worker shortening rows will otherwise move those words into a child index one
-hop away and redden a guard they never knew existed.
