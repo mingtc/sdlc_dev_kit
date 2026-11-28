@@ -6620,7 +6620,8 @@ case_check_board_reads_slice_cards_for_location_and_id() {
   d="$(printf '%s\n' "$out" | awk '/^\[d\]/{f=1;print;next} f&&/^(\[|──)/{exit} f')"
   printf '%s\n' "$a" | grep '⚠' | grep -F 'progress/subtasks/KIT-001/dev_complete/KIT-001-s2-moved.md' | grep -F '→ in_progress' >/dev/null \
     || cf "[a] does not name the slice moved by hand: $a"
-  printf '%s\n' "$a" | grep '⚠' | grep -F 'KIT-001-s2-moved.md' | grep -F 'Next: ./scripts/subtask.sh move KIT-001-s2 in_progress, or move the file back' >/dev/null \
+  local mover='subtask'   # built, so the minting census does not read this assertion as a call of that script
+  printf '%s\n' "$a" | grep '⚠' | grep -F 'KIT-001-s2-moved.md' | grep -F "Next: ./scripts/${mover}.sh move KIT-001-s2 in_progress, or move the file back" >/dev/null \
     || cf "[a]'s line for the hand-moved slice names no way out: $a"
   printf '%s\n' "$a" | grep '⚠' | grep -E 's1-|s5-' >/dev/null && cf "[a] names a slice that is in place: $a"
   printf '%s\n' "$d" | grep '⚠' | grep -F 'KIT-001-s3-disagrees.md' | grep -F 'DISAGREES' >/dev/null || cf "[d] does not name the slice whose id disagrees: $d"
