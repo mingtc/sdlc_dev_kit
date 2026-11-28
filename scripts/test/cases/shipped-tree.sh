@@ -1422,10 +1422,10 @@ WSEOF
 #
 # A consumer reads `"blind_spots": []` as "this walk has no blind spots", which is false: the
 # walker skips symlinks and prunes a directory set. The notice has ONE authoring site
-# (walk_blind_spots in citation_index.py). An earlier half of this case rewrote a copy of that site to
-# an empty derivation and asked every instrument to refuse; no input reaches that branch, so the
-# branch, its exception and that half are gone. Python is these instruments' declared carve-out:
-# no interpreter SKIPs.
+# (walk_blind_spots in citation_index.py). The ablation empties that site in a copy and requires
+# every instrument's list to come out empty, which is what the check above reads as a failure; one that
+# still reports lines takes its list from somewhere else. Python is these instruments' declared
+# carve-out: no interpreter SKIPs.
 # PYTHONDONTWRITEBYTECODE keeps __pycache__ out of the measured tree. --root is passed
 # explicitly: the default is inferred from where the FILE sits, and for the ablation copy
 # that would walk the whole scratch area.
@@ -1471,7 +1471,28 @@ case_hygiene_instruments_declare_blind_spots() {
   [ -z "$missing" ] || cf "instrument(s) emitted a payload with no 'blind_spots' key:$missing — a missing key is not an empty list, and removing the key would turn a false claim into a missing one"
   [ -z "$empty" ]   || cf "instrument(s) reported \"blind_spots\": [] :$empty — that asserts THERE ARE NONE, and this walker skips symlinks and prunes a directory set in the very run that printed it"
 
-  finish "every hygiene instrument declares its blind spots and the list is NON-EMPTY ($n_inst instrument(s): $(printf '%s' "$instruments" | tr '\n' ' ')) — an empty list asserts THERE ARE NONE, which is a false claim about the subject — and ablating the single derivation makes every instrument refuse (exit 2, unrunnable)"
+  # THE ABLATION, on a COPY of the instruments, never the real ones.
+  local probe="$SB_TMP/hygiene-probe" still="" a_out
+  rm -rf "$probe"; mkdir -p "$probe"; cp -R "$hy" "$probe/hygiene" 2>/dev/null
+  PYTHONDONTWRITEBYTECODE=1 python3 - "$probe/hygiene/citation_index.py" 2>/dev/null <<'HY_ABLATE'
+import re, sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+s = re.sub(r"(\ndef walk_blind_spots\(\) -> list:.*?)\n    return \[", r"\1\n    return []\n    _ablated_unused = [", s, count=1, flags=re.S)
+open(p, "w", encoding="utf-8").write(s)
+HY_ABLATE
+  if ! grep -qF '_ablated_unused' "$probe/hygiene/citation_index.py" 2>/dev/null; then
+    cf "(ablation) the edit did not take on the copy, so nothing shows the empty-list check can fire"
+  else
+    for inst in $instruments; do
+      a_out="$( cd "$SB_WORK" && PYTHONDONTWRITEBYTECODE=1 python3 "$probe/hygiene/$inst" --root "$SB_WORK" --json 2>/dev/null )"
+      printf '%s' "$a_out" | PYTHONDONTWRITEBYTECODE=1 python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("blind_spots") == [] else 1)' 2>/dev/null \
+        || still="$still $inst"
+    done
+    [ -z "$still" ] || cf "(ablation) with the one derivation emptied in a copy, these did not report an empty list:$still"
+  fi
+
+  finish "every hygiene instrument declares its blind spots and the list is NON-EMPTY ($n_inst instrument(s): $(printf '%s' "$instruments" | tr '\n' ' ')) — an empty list asserts THERE ARE NONE, which is a false claim about the subject — and emptying the one derivation in a copy empties every instrument's list, so that check can fire"
   teardown
 }
 

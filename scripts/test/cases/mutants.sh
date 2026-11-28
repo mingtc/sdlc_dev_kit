@@ -217,18 +217,34 @@ case_finish_pr_mutant_runs_before_the_lock() {
   teardown
 }
 
+# _mz_hang <seconds> <pid file> — the sed edit that makes `ok` start a child that long and record the child's pid.
+_mz_hang() { printf 's|ok() { \\[ "\\$1" -le 10 \\]; }|ok() { sleep %s \\& echo $! >> "%s"; wait $!; }|' "$1" "$2"; }
+# _mz_alive <pid file> — the recorded pids still running (a zombie is not), on one line. Only what this case's own command
+# recorded: a process matched by name could be another run's.
+_mz_alive() {
+  local p s out=""
+  [ -f "$1" ] || return 0
+  for p in $(cat "$1"); do
+    s="$(ps -o stat= -p "$p" 2>/dev/null)"
+    case "$s" in ''|*Z*) ;; *) out="$out $p" ;; esac
+  done
+  printf '%s' "${out# }"
+}
+
 # M13 — a hang is could-not-run, never a kill
 case_finish_pr_mutant_hang_is_could_not_run_not_killed() {
   cf_reset
   make_sandbox
-  local id="$SB_PREFIX-780"
+  local id="$SB_PREFIX-780" hp="$SB_TMP/hang.pids" left
   _mz_world "$id"
   # the mutant makes `ok` start a child (sleep 3171) that outlives a kill of the shell alone: the watchdog must take the whole tree
-  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/ok() { \[ "\$1" -le 10 \]; }/ok() { sleep 3171; }/'
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' "$(_mz_hang 3171 "$hp")"
   _mz_commit_trunk "$id"; _mz_branch "$id"
   MZ_ENV="KIT_MUTANT_MIN_SECONDS=2" _mz_land "$id" a
   _mz_refused mutant-check-could-not-run a "a hang"
-  pgrep -f 'sleep 3171' >/dev/null 2>&1 && { cf "the watchdog left the hung command's child (sleep 3171) running"; pkill -f 'sleep 3171' >/dev/null 2>&1 || true; }
+  [ -s "$hp" ] || cf "(instrument) the hung command recorded no child, so the tree check has no subject"
+  left="$(_mz_alive "$hp")"
+  [ -z "$left" ] || { cf "the watchdog left the hung command's child (sleep 3171) running: $left"; kill $left 2>/dev/null || true; }
   case "$MZ_OUT" in *"did not finish within"*) : ;; *) cf "the refusal does not say the run did not finish: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
   finish "finish-pr.sh reads a MUTANT_CMD that hangs with a mutant applied as could-not-run, never as a kill"
   teardown
@@ -254,20 +270,22 @@ case_finish_pr_mutant_export_ignores_an_outer_work_tree() {
 case_finish_pr_mutant_runs_are_reaped_on_a_signal() {
   cf_reset
   make_sandbox
-  local id="$SB_PREFIX-782" pid n=0
+  local id="$SB_PREFIX-782" pid n=0 hp="$SB_TMP/hang.pids" left
   _mz_world "$id"
-  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/ok() { \[ "\$1" -le 10 \]; }/ok() { sleep 3172; }/'
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' "$(_mz_hang 3172 "$hp")"
   _mz_commit_trunk "$id"; _mz_branch "$id"
   mkdir -p "$SB_TMP/tmpsig"
   bash -c 'cd "$1" && exec env FINISH_PR_TEST_ALLOW_STUB=1 FINISH_PR_VERIFY_CMD=true FINISH_PR_PREMERGE_CMD=true KIT_PROGRESS_DIR="$2" TMPDIR="$3" "$1/scripts/finish-pr.sh" "$4"' _ "$SB_WORK" "$SB_TMP/rec-sig" "$SB_TMP/tmpsig" "$id" > "$SB_TMP/sig.out" 2>&1 &
   pid=$!
-  while [ "$n" -lt 300 ] && ! pgrep -f 'sleep 3172' >/dev/null 2>&1; do sleep 0.5; n=$((n + 1)); done
-  pgrep -f 'sleep 3172' >/dev/null 2>&1 || cf "the hung mutant command never started, so the signal row has no subject"
+  while [ "$n" -lt 300 ] && [ ! -s "$hp" ]; do sleep 0.5; n=$((n + 1)); done
+  [ -s "$hp" ] || cf "the hung mutant command never started, so the signal row has no subject"
   kill -TERM "$pid" 2>/dev/null || true
   n=0; while [ "$n" -lt 100 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.3; n=$((n + 1)); done
-  kill -0 "$pid" 2>/dev/null && { cf "finish-pr.sh did not exit after a TERM"; kill -KILL "$pid" 2>/dev/null || true; }
+  # still there: it and everything below it, found by parent pid
+  kill -0 "$pid" 2>/dev/null && { cf "finish-pr.sh did not exit after a TERM"; ( . "$REAL_SCRIPTS/lib/mutants.sh" && _mut_kill_tree "$pid" ); }
   sleep 1
-  pgrep -f 'sleep 3172' >/dev/null 2>&1 && { cf "the hung command's process survived the signal (sleep 3172)"; pkill -f 'sleep 3172' >/dev/null 2>&1 || true; }
+  left="$(_mz_alive "$hp")"
+  [ -z "$left" ] || { cf "the hung command's process survived the signal (sleep 3172): $left"; kill $left 2>/dev/null || true; }
   ls "$SB_TMP/tmpsig" 2>/dev/null | grep 'finish-pr-mutants' >/dev/null && cf "the mutant check left its scratch directory after a signal: $(ls "$SB_TMP/tmpsig" | tr '\n' ' ')"
   origin_has_path "src/other.sh" && cf "the branch was merged"
   finish "a TERM to finish-pr.sh while the mutant runs are going reaps the run's whole process tree and removes its scratch directory"
