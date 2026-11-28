@@ -98,7 +98,7 @@ Usage:
 
 Required:
   --prefix <P>        The issue-id prefix (e.g. XYZ → XYZ-001-<slug>.md). The
-                      run prints each file it stamps with it.
+                      run prints each of your files it writes it into.
   --trunk <B>         Your trunk / default branch. REQUIRED and CONFIRMED: it is
                       cross-checked against <remote>/HEAD and against the
                       remote's own HEAD (`git ls-remote --symref`, so the remote
@@ -107,9 +107,9 @@ Required:
 
 Options:
   --project-name <N>  Your project's name (default: this repository's directory
-                      name). The run prints each file it stamps with it. The
-                      name the docs CURRENTLY carry is read out of config.sh's
-                      PROJECT_NAME default, never typed here — see "The census".
+                      name). The run prints each of your files it writes it into;
+                      the name it replaces is read from config.sh's PROJECT_NAME
+                      default, never typed here.
                       REFUSED, naming the character and its position, if <N>
                       (or the directory name it defaults to) contains any of
                       '  "  `  $  \  &  }  |  or a newline: the name is
@@ -120,14 +120,14 @@ Options:
                       starting with '-' is refused too: it is an option.
   --prd-prefix <P>    PRD id prefix (default: left as config.sh has it). The board
                       checks find PRDs by it; there is no second place to set it.
-  --roles "A|B|C"     Your role set, as the ERE alternation the commit-msg hook
-                      enforces: names of letters and digits, each starting with a
-                      letter. Stamped into every script seam that ENFORCES it —
-                      the seams are DERIVED at run time, not listed here, and the
-                      run prints the ones it stamped. process/EXTRACTION.md § 2.4
-                      is where the register lives. After init a role is also added
-                      by a line in process/ROLES or a file under process/roles.d/
-                      (§ 2.4). Default: left as copied.
+  --roles "A|B|C"     Your role set, written as an ERE alternation: names of letters
+                      and digits, each starting with a letter. No script is edited:
+                      the difference from the kit's set is written to process/ROLES
+                      (a role added as a line, one removed as -<Tag>), which the
+                      commit-msg hook and every --role check read. After init a role
+                      is also added by a line in process/ROLES or a file under
+                      process/roles.d/ (process/EXTRACTION.md § 2.4).
+                      Default: the kit's set, unchanged.
   --gate-command <C>  Declare <C> as the gate. If scripts/verify.sh is the shipped
                       frame with an EMPTY GATES table, <C> is written into that
                       table as its first record (name "gate", class core). If no
@@ -346,7 +346,7 @@ fi
 if [ -n "$PRD_PREFIX_NEW" ] && ! _kit_whole "$PRD_PREFIX_NEW" '^[A-Za-z][A-Za-z0-9]*$'; then
   pf "--prd-prefix '$PRD_PREFIX_NEW' must be alphanumeric and start with a letter (it becomes ${PRD_PREFIX_NEW}-001-<slug>.md, and the hygiene instruments derive their id pattern from it)."
 fi
-# AND FOR --roles, which is stamped through a sed replacement into single-quoted shell lines:
+# AND FOR --roles, which is split on '|' into lines of process/ROLES and matched against the hook's set:
 # '&', '@' and a quote each mis-stamp or break a seam.
 if [ -n "$ROLES_NEW" ] && ! _kit_whole "$ROLES_NEW" '^[A-Za-z][A-Za-z0-9]*(\|[A-Za-z][A-Za-z0-9]*)*$'; then
   _r_ok="${ROLES_NEW%%[!A-Za-z0-9|]*}"

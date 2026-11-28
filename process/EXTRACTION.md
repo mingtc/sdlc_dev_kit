@@ -738,22 +738,22 @@ table below is the list, and the table is the count — and naming only the adap
 drifts: a hook that accepts a role the board mover does not leaves the seat that holds it
 unable to move a card, borrowing another hat.
 
-**THE TABLE HAS TWO REGISTERS AND THEY BEHAVE OPPOSITELY.** Some rows are seams that carry the kit's
-own role set (`kit-init --roles` used to rewrite them; it now writes the project's difference into `process/ROLES` and edits none, so a
-`yes` below says the seam holds the kit's literal); others are documentation it **deliberately never touches**. A reader who cannot tell them
-apart can go wrong in two opposite directions:
-add a new enforcing seam and assume the initializer would find it, or "fix" the initializer to also
-rewrite the adapter. The `Stamped?` column is the register, and it is mechanical rather than prose.
+**THE TABLE HAS TWO REGISTERS AND THEY BEHAVE OPPOSITELY.** Some rows are seams that hold the kit's
+own role set as a literal: no tool rewrites them, and a project's set is its difference from that
+literal, written in `process/ROLES` (`kit-init --roles` writes it there). Others are documentation the
+project writes by hand. A reader who cannot tell them apart can go wrong in two opposite directions:
+edit a seam's literal to add a role, which an upgrade then hands back as a merge, or expect a tool to
+fill the adapter's tables. The `Kit literal?` column is the register.
 
-| File | Register | Stamped? | What it holds | Note |
+| File | Register | Kit literal? | What it holds | Note |
 |---|---|---|---|---|
-| `scripts/githooks/commit-msg` | **ENFORCING** | yes | The expression the hook enforces | Kept as a named variable **on its own line** so it can be *derived*, never re-hardcoded. **This row is the source the other enforcing rows are stamped FROM**, and it is the BASE layer: the hook extends it at run time with the layers below |
+| `scripts/githooks/commit-msg` | **ENFORCING** | yes | The expression the hook enforces | Kept as a named variable **on its own line** so it can be *derived*, never re-hardcoded. **This row is the source the other enforcing rows' defaults copy**, and it is the BASE layer: the hook extends it at run time with the layers below |
 | `scripts/move-issue.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** The whitelist and both error messages now derive from the hook at run time through [`lib/role-set.sh`](../scripts/lib/role-set.sh)'s `kit_role_resolve`, and the usage text through `kit_role_display` | A role missing here cannot move the board **at all**. **Preserve the derivation**; the default is the part that drifts, so correct IT. **The remaining literal is reached only when the hook is UNREADABLE, which is why it is a default and not a copy**: a literal beside a readable authority can drift from it, one reached only in the authority's absence cannot. The project's own set is read through `lib/role-set.sh` from the hook and `process/ROLES` (`kit-init --roles` writes the difference there and edits no script), so this literal stays the kit's own default and is never rewritten for a project |
 | `scripts/check-board.sh` | **ENFORCING** | yes | The attribution scan — it **derives** the base from the hook and extends it with the layers read from the same source, with a literal fallback for the base | **Preserve the derivation**; the fallback is the part that drifts, so correct *it* |
-| `scripts/subtask.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** Its `move` arm's whitelist and both error messages derive through `kit_role_resolve`; its usage text derives through `kit_role_display` | Validated **before** any mutation: an unvalidated role reaches the commit subject, the hook rejects it mid-operation, and the shared kanban worktree loses the move. **Same shape as `move-issue.sh` above, and kept in this file for the same reason:** the initializer's glob cannot reach `lib/` |
-| `scripts/register-commit.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** Its `--role` check derives through `kit_role_resolve` before the kanban worktree is touched | **Same shape as `move-issue.sh` above, and kept in this file for the same reason:** the initializer's glob cannot reach `lib/` |
-| `PROJECT.md` | DOCUMENTATION | **no** | The *Roles — active vs parked* table, one row per role doc | The project-facts sheet requires the table and the initializer does not touch it, so it goes stale by hand like the adapter's. |
-| The adapter (`AGENTS.md`) | DOCUMENTATION | **no** | The human-readable role table + the commit-prefix table | The source of truth a reader consults. Never stamped: it is `REPLACE`-class and the project writes it |
+| `scripts/subtask.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** Its `move` arm's whitelist and both error messages derive through `kit_role_resolve`; its usage text derives through `kit_role_display` | Validated **before** any mutation: an unvalidated role reaches the commit subject, the hook rejects it mid-operation, and the shared kanban worktree loses the move. **Same shape as `move-issue.sh` above** |
+| `scripts/register-commit.sh` | **ENFORCING** | yes — **of a DEFAULT, not of the whitelist** | **One value: `ROLE_SET_DEFAULT`.** Its `--role` check derives through `kit_role_resolve` before the kanban worktree is touched | **Same shape as `move-issue.sh` above** |
+| `PROJECT.md` | DOCUMENTATION | **no** | The *Roles — active vs parked* table, one row per role doc | The project-facts sheet requires the table and no tool writes it, so it goes stale by hand like the adapter's. |
+| The adapter (`AGENTS.md`) | DOCUMENTATION | **no** | The human-readable role table + the commit-prefix table | The source of truth a reader consults. No tool writes it: it is `REPLACE`-class and the project writes it |
 
 **The set has layers, and a layer is a file.** [`lib/role-set.sh`](../scripts/lib/role-set.sh) reads
 the **base** (the hook's `ROLE_PREFIXES` line, the first row above), then `process/ROLES` (the
@@ -762,7 +762,7 @@ add-on that brings roles of its own). Every reader goes through it, so a role ad
 file or line added** and a role withdrawn is **that file removed**: no seam is edited. The layers
 only add; dropping a base role is `kit-init --roles`. A line that is not a plain tag is skipped, and
 its role is then refused by the hook. `process/ROLES` ships with **no role line** on purpose: an
-upgrade adds a new file, and a populated one would widen the set a project had stamped. A base that
+upgrade adds a new file, and a populated one would widen the set a project had chosen. A base that
 is unreadable still reads as unreadable, never as the additions alone.
 
 **`scripts/lib/role-set.sh` gets no row, deliberately: it holds the POLICY, not the set.**
@@ -770,8 +770,7 @@ is unreadable still reads as unreadable, never as the additions alone.
 usage text, `kit_role_resolve` resolves the set an operator-supplied `--role` is checked against and
 reports whether it derived or defaulted, and `kit_role_member` is the membership test. **A file that carries no copy of the set is
 not a place the set can go stale**, so listing it here would put a row in a staleness register for
-something that cannot go stale — and would invite somebody to move a default into it, which the
-initializer's glob cannot stamp.
+something that cannot go stale — and would invite somebody to move a default into it.
 
 **A DEFAULT MUST ANNOUNCE ITSELF, and that is what keeps it out of this register.** The moment a
 fallback is presented as *this project's set* it is a false claim about this tree, which
@@ -784,7 +783,7 @@ its fallback set in its output, and the `--role` arms do the same.
    from a copy of the trunk and `check-board.sh` reads the trunk, so both read the layer there. A role
    an add-on brings is a file under `process/roles.d/` instead. No hook line, no `ROLE_SET_DEFAULT`
    and no `kit-init` run: those are the base and its fallbacks.
-2. The adapter's role table and commit-prefix table (DOCUMENTATION, never stamped).
+2. The adapter's role table and commit-prefix table (DOCUMENTATION).
 3. `PROJECT.md`'s Roles table, one row.
 4. The role doc, `.claude/roles/<role>.md`.
 
@@ -806,8 +805,8 @@ grep -lF -- "$ROLES" scripts/*.sh scripts/githooks/*        # the ENFORCING regi
 
 **BOTH DIRECTIONS OR NEITHER, and the second one is the one this recipe was missing.** *Does the
 correct list appear* is a different question from *does an incorrect one survive*, and only the
-first was ever asked. After `kit-init --roles` has run, the survival question is the one that
-matters:
+first was ever asked. When the set changes (a hand edit of the hook's line, or a project an older
+initializer rewrote), the survival question is the one that matters:
 
 ```sh
 # THE NEGATIVE DIRECTION, and it is SHAPE-INSENSITIVE on purpose: find every alternation of
@@ -837,17 +836,17 @@ deliberately, as the value it asserts the kit ships, and it holds fixture sets t
 project — its hits under `scripts/test/` are those two kinds. Read the hits. **Do not add an exclusion list** — that is the
 shape this whole section is about.*
 
-**On a narrowed tree it finds what a `grep -lF` for the set cannot:** the set space-padded in a
+**On a tree whose set changed it finds what a `grep -lF` for the set cannot:** the set space-padded in a
 `--help` header, and a hand-typed partial subset in a usage line. Usage and help text render from the
 hook through `kit_role_display`, so there is no copy to drift.
 
-**So the class is not "a padded copy" — it is "a copy in any shape the stamper's matcher does not
-produce",** and there is no reason to think the known shapes are the end of the list. That is the
+**So the class is not "a padded copy" — it is "a copy in any shape a literal search does not
+match",** and there is no reason to think the known shapes are the end of the list. That is the
 argument for rendering from the seam instead of matching harder.
 
 **And a literal search is SHAPE-SENSITIVE, which is how the class survives a green run.**
 `grep -lF -- "$ROLES"` matches one spelling of the set. A second copy of the same list written `PM | Dev | QA | …` — space-padded, in the same file as a
-copy that matched — gets the file into the register and stamped while it keeps a stale list. **A derivation cannot
+copy that matched — gets the file into the register while it keeps a stale list. **A derivation cannot
 detect a copy in a shape it does not match, and it reports the file as handled either way.**
 
 So the register is checked by **two derivations that do not share a matcher**, and a disagreement
@@ -862,27 +861,23 @@ between them is the finding — never a reason to widen one of them until they a
 `case_help_advertises_exactly_what_the_role_arm_accepts`: it parses the advertised set out of `--help`
 and compares it to what `kit-init` was told on its command line, so neither operand is read through
 an expression the kit ships. **The case that already asserted "no seam keeps the old set" could not
-catch this**, because it derives its own operand set with `grep -lF` — the initializer's matcher.
+catch this**, because it derives its own operand set with `grep -lF`, the literal matcher.
 An instrument that verifies with the subject's derivation shares the subject's blind spot by
 construction; see [`doctrine/instruments.md`](doctrine/instruments.md) § A.4.*
 
 **The remedy of first resort is not a better matcher — it is one fewer copy.** A list rendered from the
-seam at print time cannot drift and needs no stamping, as the movers' usage text is.
+seam at print time cannot drift, as the movers' usage text is.
 
 **THE GLOB IS NON-RECURSIVE AND THAT IS LOAD-BEARING, not brevity.** A recursive `grep -rlF`
-over `scripts/` returns the enforcing seams **plus `scripts/test/lib/fixtures.sh`** — the harness, which
-asserts what the kit SHIPS and must never be stamped, because stamping it rewrites the assertion to
-match whatever it was measuring. The non-recursive glob excludes it **by shape**, so there is no
-exclusion list to keep in step with anything. `kit-init.sh` derives its stamping list with exactly
-this recipe, for exactly this reason.
+over `scripts/` returns the enforcing seams **plus `scripts/test/lib/fixtures.sh`**, the harness, which
+asserts what the kit SHIPS. The non-recursive glob excludes it **by shape**, so there is no exclusion
+list to keep in step with anything.
 
 **AND A THIRD REGISTER: FILES THAT CARRY ONE *MEMBER*, NOT THE SET.** The table above is about the
 role *set*. A separate and easier-to-miss class is a script that hardcodes a single role because it
 always acts as that seat. Those files do not carry the alternation, so **no set-based derivation
-finds them** — including the recipe above and the initializer's stamping loop, which correctly
-cannot stamp them: `--roles` rewrites the whole alternation, and one member does not contain it.
-*So the kit's own initializer manufactures the breakage: `kit-init --roles` is a documented,
-supported invocation that leaves these tags naming roles the project no longer declares.*
+finds them**, the recipe above included. And `kit-init --roles`, which takes a role out of the set by
+a `-<Tag>` line in `process/ROLES`, leaves these tags naming roles the project no longer declares.
 
 They are graded by what a wrong tag costs, because the costs are not comparable:
 

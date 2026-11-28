@@ -1912,7 +1912,9 @@ case_runner_dev_brief_states_one_tdd_rule() {
 #
 # The main-checkout leg creates its branch where it works; a worktree leg gets its branch from the worktree it
 # adds. A brief that tells a worktree leg to create its branch too leaves two procedures, one of which is in the
-# main checkout the leg must never touch.
+# main checkout the leg must never touch. The worktree leg's two commands are RUN as the brief prints them: the
+# one that creates the branch leaves it tracking nothing, and the one for a branch that exists checks it out. The
+# Dev role doc's step words the pair the same way.
 case_wave_brief_has_one_branch_procedure_per_leg() {
   cf_reset
   local wf="$REAL_REPO_ROOT/.claude/workflows/wave-runner.js" dir stub abl out
@@ -1934,9 +1936,40 @@ case_wave_brief_has_one_branch_procedure_per_leg() {
   sed 's/^    : issue\.worktreeMode$/    : false/' "$wf" > "$abl"
   if cmp -s "$abl" "$wf"; then cf "(ablation) the worktree branch of the CODE PATH line is not where this case expects — re-anchor it"
   else [ -n "$(_bp_findings "$abl")" ] || cf "(ablation) the CODE PATH line told the worktree leg to create its branch and the check passed — it cannot bite"; fi
+  _wc_findings() {   # <runner file> <scratch name> -> one finding per line, from running the worktree leg's two commands
+    local o new have r="$dir/$2" br="feature/ZZ-1-x" at trunk
+    o="$(_rb_brief "$stub" "$1" ',"worktreeMode":"self"')"
+    new="$(printf '%s\n' "$o" | sed -n 's/^  \(git worktree add .*-b .*\)$/\1/p' | head -1)"
+    have="$(printf '%s\n' "$o" | sed -n 's/^  (an existing branch: \(git worktree add [^)]*\))$/\1/p' | head -1)"
+    [ -n "$new" ] || { echo "the worktree leg's brief has no command that creates its branch"; return 0; }
+    [ -n "$have" ] || echo "the worktree leg's brief has no command for a branch that exists"
+    trunk="${new##*/}"; at="$r/wt"
+    new="${new//<your-branch>/$br}"; new="${new//\/tmp\/wt-<your-issue-id>/$at}"
+    have="${have//<your-branch>/$br}"; have="${have//\/tmp\/wt-<your-issue-id>/$at}"
+    mkdir -p "$r" && git init -q --bare "$r/o.git" && git -C "$r/o.git" symbolic-ref HEAD "refs/heads/$trunk" \
+      && git clone -q "$r/o.git" "$r/c" 2>/dev/null \
+      && git -C "$r/c" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m "[Dev] base" \
+      && git -C "$r/c" push -q origin "HEAD:refs/heads/$trunk" 2>/dev/null && git -C "$r/c" fetch -q origin \
+      || { echo "(instrument) the scratch repository could not be built"; return 0; }
+    ( cd "$r/c" && sh -c "$new" ) >/dev/null 2>&1 || { echo "the creating command fails on a first pickup: $new"; return 0; }
+    [ "$(git -C "$at" branch --show-current 2>/dev/null)" = "$br" ] || echo "the creating command did not leave the worktree on the issue's branch"
+    git -C "$at" rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1 && echo "the creating command leaves the new branch tracking $(git -C "$at" rev-parse --abbrev-ref '@{u}'), so a bare push is refused"
+    [ -n "$have" ] || return 0
+    git -C "$r/c" worktree remove --force "$at" >/dev/null 2>&1
+    ( cd "$r/c" && sh -c "$have" ) >/dev/null 2>&1 && [ "$(git -C "$at" branch --show-current 2>/dev/null)" = "$br" ] \
+      || echo "the command for a branch that exists does not check it out: $have"
+  }
+  out="$(_wc_findings "$wf" real)"
+  [ -z "$out" ] || cf "$(printf '%s' "$out" | tr '\n' ' ')"
+  sed 's/git worktree add --no-track -b/git worktree add -b/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation) the creating command is not where this case expects — re-anchor it"
+  else _wc_findings "$abl" abl | grep -F 'tracking' >/dev/null || cf "(ablation) a creating command that tracks the trunk passed — the check cannot bite"; fi
+  local devdoc="$REAL_REPO_ROOT/.claude/roles/dev.md"
+  grep -F 'git worktree add --no-track -b <branch>' "$devdoc" >/dev/null && grep -F '(an existing branch: `git worktree add ' "$devdoc" >/dev/null \
+    || cf "dev.md's step does not give the same pair of commands in the same words (--no-track -b, and 'an existing branch:')"
   rm -rf "$dir"
-  unset -f _bp_findings
-  finish "wave-runner: the main-checkout leg creates its branch, the worktree leg gets it from its worktree and is not told to create it, and the check is ablation-proven (nothing dispatched)"
+  unset -f _bp_findings _wc_findings
+  finish "wave-runner: the main-checkout leg creates its branch, the worktree leg gets it from its worktree and is not told to create it; its two commands, run as printed, create a branch that tracks nothing and check out one that exists, in the words dev.md uses; each check is ablation-proven (nothing dispatched)"
 }
 
 # CASE — settings.json.example never glosses a placeholder it does not contain.
