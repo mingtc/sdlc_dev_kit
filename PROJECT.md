@@ -3,12 +3,13 @@
 <!-- KIT-DISPOSITION: FILL — not done until no <angle-bracket> blank remains (usage placeholders in a code sample are not blanks). -->
 # PROJECT.md — <project name>
 
-**One paragraph, in the present tense: what this project IS.** Not the roadmap, not the pitch —
-the sentence a stranger needs before reading anything else. This file is the **project-specific
-half** of the process: [`process/MANUAL.md`](process/MANUAL.md) holds the transferable half, and
-[`AGENTS.md`](AGENTS.md) is the adapter that points at both — *on day one it is still the bootstrap
-stub, and you replace it with your adapter at [`process/SEED.md`](process/SEED.md) step 5.* **Read
-this file at the start of every session.**
+<one paragraph, in the present tense: what this project IS — not the roadmap, not the pitch, but the sentence a stranger needs before reading anything else>
+
+This file is the **project-specific half** of the process:
+[`process/MANUAL.md`](process/MANUAL.md) holds the transferable half, and [`AGENTS.md`](AGENTS.md) is
+the adapter that points at both — *on day one it is still the bootstrap stub, and you replace it with
+your adapter at [`process/SEED.md`](process/SEED.md) step 5.* **Read the section a step cites, never
+the whole file.**
 
 ## What <project name> is
 
