@@ -2028,3 +2028,82 @@ case_the_upgrade_fixture_carries_the_libraries_the_script_sources_unconditionall
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — EVERY SHIPPED `Verify:` LINE EXITS 0 ON A GRADUATED PROJECT (process/contracts/kit-upgrade.md § 7).
+# `--finish` runs a released line against the kit the project has NOW, so a later change to what a script prints can
+# break it, and an upgrade from before that release then never finishes. The lines are read from the notes and the
+# shipped history by kit-upgrade.sh's own notes_items (extracted at run time), and each runs under bash in the top level
+# of a project built from this tree as shipped: kit-init, the blanks filled, the adapter built, the DELETE-IF-UNUSED
+# members recorded, a PRD and a card past QA. Controls: the report reads graduation COMPLETE, and every `  Verify:` line
+# in the two files is one the reader read.
+# =============================================================================
+case_every_shipped_verify_line_passes_on_a_graduated_tree() {
+  cf_reset
+  local L="every Verify: line of the notes and the shipped history exits 0 on a graduated project built from this tree"
+  local signal; signal="$(_tree_has_lived)"
+  if [ -n "$signal" ]; then skp_lived "$L" "this project has lived ($signal), so no new graduated project can be built from its AGENTS.md and PROJECT.md"; return; fi
+  if ! has_kit_init || ! has_issue_template; then skp "$L" "scripts/kit-init.sh or the issue template is absent, so no project can be taken through day one"; return; fi
+  if [ ! -f "$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" ] || [ ! -f "$REAL_REPO_ROOT/process/KIT-RELEASE-HISTORY.md" ] \
+    || [ ! -f "$REAL_REPO_ROOT/process/templates/AGENTS-adapter.template.md" ]; then
+    skp "$L" "the release notes, the release history or the adapter template is absent from this tree"; return
+  fi
+
+  # The project is this tree as shipped, not the neutralized sandbox: the lines judge shipped files.
+  SB_TMP="$(_tmp_make d kit-sandbox)"; SB_ORIGIN="$SB_TMP/origin.git"; SB_WORK="$SB_TMP/graduated"
+  mkdir -p "$SB_WORK" && cp -R "$REAL_REPO_ROOT/." "$SB_WORK/" \
+    || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: could not copy this tree"
+  rm -rf "$SB_WORK/.git" "$SB_WORK/.kanban-wt" "$SB_WORK/.kanban-wt.lock" "$SB_WORK/.progress-records" "$SB_WORK/.kit"
+  git init --bare "$SB_ORIGIN" >/dev/null 2>&1; git -C "$SB_ORIGIN" symbolic-ref HEAD "refs/heads/$SB_TRUNK" >/dev/null 2>&1
+  git init "$SB_WORK" >/dev/null 2>&1; git -C "$SB_WORK" symbolic-ref HEAD "refs/heads/$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" config user.email "test@sandbox.invalid" >/dev/null 2>&1
+  git -C "$SB_WORK" config user.name "Sandbox Test" >/dev/null 2>&1
+  git -C "$SB_WORK" config commit.gpgsign false >/dev/null 2>&1
+  printf '#!/bin/sh\nexit 0\n' > "$SB_WORK/scripts/gate.sh" && chmod +x "$SB_WORK/scripts/gate.sh"
+  # The packs as shipped: the harness runs on a tree after `pack.sh unpack --all`, which a released line may refuse.
+  local pk out rc
+  for pk in "$SB_WORK"/packs/*.kitpack; do
+    [ -f "$pk" ] || continue
+    pk="${pk##*/}"
+    out="$( cd "$SB_WORK" && ./scripts/pack.sh remove "${pk%.kitpack}" 2>&1 )" \
+      || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: pack.sh remove ${pk%.kitpack} failed: $(printf '%s' "$out" | tail -3 | tr '\n' '|')"
+  done
+  publish_sandbox
+
+  local SB_PREFIX=XYZ   # a project's own prefix: kit-init refuses the shipped placeholder
+  out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/kit-init.sh --prefix "$SB_PREFIX" --trunk "$SB_TRUNK" --gate-command ./scripts/gate.sh 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: kit-init exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|')"
+  sandbox_hat_declare
+  # SEED's day-one blanks, each in the shape arm [g] reads.
+  perl -i -pe 'BEGIN{$c=0} $o=/<!--/; $x=/-->/; unless($c||$o){ s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $c=1 if $o&&!$x; $c=0 if $x;' "$SB_WORK/PROJECT.md"
+  perl -0777 -pe 's/<!--.*?-->\n?//gs; s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge' \
+    "$SB_WORK/process/templates/AGENTS-adapter.template.md" > "$SB_WORK/AGENTS.md"
+  printf '# fixture\n\nHow it is developed: [AGENTS.md](AGENTS.md).\n' > "$SB_WORK/README.md"
+  _cb_g_declare_empty_seams
+  perl -i -pe 's/^# FILL ME\..*$/# This project has none yet./' "$SB_WORK/.gitignore" "$SB_WORK/.env.example"
+  _cb_g_discharge_delete_if_unused
+  _cb_g_seed_prd
+  _cb_g_seed_landed_card qa_complete
+  publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
+    || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: the built project is not graduated: $(printf '%s\n' "$out" | _cb_g_section | grep -v '✓' | tr '\n' '|' | cut -c1-600)"
+
+  local fn="$SB_TMP/notes-items.sh" notes="$SB_WORK/process/KIT-RELEASE-NOTES.md" hist="$SB_WORK/process/KIT-RELEASE-HISTORY.md" rows want got=0 who cmd v
+  sed -n '/^notes_items() {/,/^}/p' "$SB_WORK/scripts/kit-upgrade.sh" > "$fn"
+  [ -s "$fn" ] || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: scripts/kit-upgrade.sh has no notes_items reader to extract"
+  rows="$( . "$fn"; notes_items "$notes" "$hist" | awk -F'\t' '$5 != "" { printf "[%s] item %s: %s\037%s\n", $1, $2, substr($3, 1, 90), $5 }' )"
+  want="$(cat "$notes" "$hist" | grep -c '^  Verify:' || true)"
+  while IFS=$'\037' read -r who cmd; do   # not \001: bash 3.2 uses it for its own quoting
+    [ -n "$cmd" ] || continue
+    got=$((got + 1))
+    v="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR -u CLAUDE_PROJECT_DIR bash -c "$cmd" </dev/null 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] || cf "$who: its Verify: line exits $rc on a graduated project$([ -z "$v" ] || printf ' (%s)' "$(printf '%s' "$v" | tr '\n' '|' | cut -c1-200)")"
+  done <<VERIFY_ROWS
+$rows
+VERIFY_ROWS
+  [ "$got" -gt 0 ] || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: no Verify: line was read, so a pass would say nothing"
+  [ "$got" -eq "$want" ] || cf "the notes and the history carry $want Verify: line(s) and notes_items read $got: a line it does not read is never run at --finish"
+  finish "$L"
+  teardown
+}
