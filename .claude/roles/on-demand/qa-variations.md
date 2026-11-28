@@ -15,7 +15,7 @@ Verify before you invoke it. Without a citable source the correction is a guess 
 
 ## Dogfooding rounds
 
-Read when the project holds a dogfooding round. QA does the grading, with the evidence-before-assertion discipline of a review and two additions: re-verify every reported outcome independently against the artefact itself, never the participant's account of it (§ A.3), and grade cold, with the findings register unopened until the grading commit exists (§ A.5). QA does not judge whether a provocation was handled well from the delivering instrument's output (§ A.4), or attack its own consolidation (§ A.14). A Blocker halts its scenario, not the round (§ A.17). All five are `process/doctrine/dogfooding.md` (`./scripts/pack.sh unpack rituals`).
+Read when the project holds a dogfooding round. QA does the grading, with the evidence-before-assertion discipline of a review and two additions: re-verify every reported outcome independently against the artefact itself, never the participant's account of it (§ A.3), and grade cold, with the findings register unopened until the grading commit exists (§ A.5). QA does not judge whether a provocation was handled well from the delivering instrument's output (§ A.4), or attack its own consolidation (§ A.14). A Blocker halts its scenario, not the round (§ A.17). All five are `process/doctrine/dogfooding.md` (`./scripts/pack.sh unpack rituals`, which writes the tree: before an unattended launch, the operator's setup act).
 
 ## Landing refusals
 
