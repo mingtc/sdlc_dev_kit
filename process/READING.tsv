@@ -12,7 +12,7 @@
 # An on-demand row of a path the text names to read quotes that text saying "read the section a step cites"; any other wording is a read.
 
 # scripts/test/cases/reading.sh derives the set from the text, checks the rows against it and sums each leg.
-dev-dispatched	Dev	.claude/agents/dev-worker.md		read			45705	133369	
+dev-dispatched	Dev	.claude/agents/dev-worker.md		read			45716	133369	
 dev-dispatched	Dev	.claude/workflows/wave-runner.js	@devPrompt	read					
 dev-dispatched	Dev	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 dev-dispatched	Dev	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
