@@ -166,7 +166,7 @@ for an honest wrong report is an instrument or a refusal, never a sterner instru
 
 **Where else this generalizes, now that somewhere else needed it:** the same asymmetry applied to a
 **participant** in front of your product — whose self-report is the *conclusion* under study — is
-[`dogfooding.md`](dogfooding.md) § A.3; the same asymmetry applied to a **dispatched worker**, whose
+`dogfooding.md` § A.3 (`rituals` pack); the same asymmetry applied to a **dispatched worker**, whose
 report is the only account of work nobody watched, is
 [`subagent-control.md`](subagent-control.md) § A.4; and the question of whether your instrument can
 see anything at all is [`instruments.md`](instruments.md).
@@ -191,7 +191,7 @@ teardown outcome — the delete call's own response, plus a **read-back** provin
   sweep and must be handled by name**, and **anything you cannot delete is named, not quietly
   left**, including residue an earlier run left you. *(Sharpened from a dogfooding round, where the
   creating party is a **participant** rather than the harness — see
-  [`dogfooding.md`](dogfooding.md) § A.10. A participant forgets, improvises, names things its own
+  `dogfooding.md` § A.10 (`rituals` pack). A participant forgets, improvises, names things its own
   way and abandons work halfway, which is the same failure the general rule now assumes.)*
 - **Deleting someone else's orphan is itself a destructive act.** A run that finds an orphan it
   did not create **names it and stops** — it does not improvise a cleanup, because an improvised

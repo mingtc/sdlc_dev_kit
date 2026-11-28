@@ -133,5 +133,5 @@ read, never a selector a gate obeys.
   asserted against it), and **the constant carrying the floor plus its sizing reason in a comment**.
 - [`../doctrine/conformance-tier.md`](../doctrine/conformance-tier.md) — the reasoning, the marking
   convention, the UI seam, and the place a project records which families it marked.
-- [`../doctrine/calibration.md`](../doctrine/calibration.md) — the available rituals that exercise
+- `../doctrine/calibration.md` (`rituals` pack) — the available rituals that exercise
   this contract end to end. Neither ritual may amend the tier, mark a test, or move a floor.

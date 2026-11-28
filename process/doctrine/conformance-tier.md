@@ -38,7 +38,7 @@ was never a promise, and it will fight every future refactor for no consumer's b
 
 **And the question can be turned into a measurement.** Hiding a module and regenerating it from the
 corpus with this tier as the acceptance criterion is an **available** ritual — never an obligation —
-stated in [`calibration.md`](calibration.md) § A.1, alongside the seed acceptance test that measures
+stated in `calibration.md` § A.1 (`rituals` pack), alongside the seed acceptance test that measures
 the process side. Its deliverable is a findings list, and it never marks a test or moves a floor.
 
 ### A.3 The tier is a **lens, not a gate**

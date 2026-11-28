@@ -11,15 +11,14 @@ next stretch: turning that slate into landed changes and a cut. **The characteri
 phase is not bad fixes.** It is **fixes that re-create the defect class the round just paid to find**,
 and **truth that rots corpus-wide while every individual change passes review.**
 
-**Where it sits.** [`dogfooding.md`](dogfooding.md) produces the findings and hands off at its § A.13
+**Where it sits.** `dogfooding.md` (`rituals` pack) produces the findings and hands off at its § A.13
 / § A.14. [`subagent-control.md`](subagent-control.md) is the dispatch machinery these runs ride on.
 This sheet is the span between them and the cut — the two gaps a mint → implement → verify → land
 model leaves open: **between findings and implementation**, and **between the last landing and the
 release**.
 
 **How the overlaps are handled.** Where a rule already lives elsewhere, this sheet carries a
-**pointer plus its own increment** — the convention [`dogfooding.md`](dogfooding.md) § A.2 already
-uses for [`instruments.md`](instruments.md).
+**pointer plus its own increment**.
 
 ---
 

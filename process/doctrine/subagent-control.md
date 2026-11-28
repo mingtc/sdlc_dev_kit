@@ -16,8 +16,6 @@ planning a run, this one while writing the brief and while reading what came bac
 
 **How the overlaps are handled.** Where a rule already lives in another
 sheet, this one carries a **pointer plus its own increment** — never a second statement of the rule.
-That is the convention [`dogfooding.md`](dogfooding.md) § A.2 and § A.16 already use for
-[`instruments.md`](instruments.md), and this sheet follows it rather than inventing one.
 
 ---
 
@@ -90,7 +88,7 @@ guess about the future ([`instruments.md`](instruments.md) is the sheet on that)
 **The pattern is [`live-resources.md`](live-resources.md) § A.5** — *the instrument beats the
 self-report*, and the asymmetry it names: reviews check the work that was described to them,
 instruments check the world. Its participant-facing sibling is
-[`dogfooding.md`](dogfooding.md) § A.3, and
+`dogfooding.md` § A.3 (`rituals` pack), and
 [`templates/launch-pack.template.md`](../templates/launch-pack.template.md) states the rule verbatim
 in every pack's anti-fabrication block.
 

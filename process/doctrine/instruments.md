@@ -31,8 +31,7 @@ But its characteristic failure is that the recipe's *presence* reads as coverage
 looking harder, which makes it a **negative claim** about the rest of the tree. It is stated in
 [`negative-claims.md`](negative-claims.md), and this sheet points at it rather than carrying it.
 
-It is also the general form of two rules that arrived in
-[`dogfooding.md`](dogfooding.md) (§ A.2, § A.16) and were promoted here because they bind every
+It is also the general form of `dogfooding.md` § A.2 and § A.16 (`rituals` pack): they bind every
 guard author, not only whoever runs a round.
 
 **Size note, owed by [`lookup-tables.md`](lookup-tables.md) § A.1.** This sheet is above that
