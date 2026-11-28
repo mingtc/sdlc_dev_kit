@@ -164,8 +164,8 @@ Three guards are worth building, in this order, and the third is usually the che
    This is the direction a retirement sweep breaks (§ A.3's corollary), and it is a few lines.
 
 **Say plainly what you did NOT build, and why.** The originating project's list, each refuted or deferred with its
-reason, is worth reusing as a starting point: a repository-wide cited-path-exists guard (refuted by
-measurement — § A.4); a **wall-clock** staleness guard (*"a plan still live after N days"*) —
+reason, is worth reusing as a starting point: a repository-wide cited-path-exists guard (refuted — § A.4
+says why); a **wall-clock** staleness guard (*"a plan still live after N days"*) —
 time-dependent redness is flaky and punishes long-running work, and the citation-graph form catches
 the same misses deterministically; and a completeness guard over the doctrine directory itself —
 possible, but its own work item rather than a rider on another.

@@ -139,10 +139,9 @@ was never written for the suite.
   gets one ring; the consent id is not a site licence.
 - **Run the full suite at phase boundaries as its own budgeted, recorded decision** — declared like
   any other spend (§ A.1), with its own ceiling and its own authorizing record.
-- **And if a run overspends, state it rather than absorb it.** That project's one budget overrun
-  came precisely from full-suite runs under single-item ids; it was disclosed and fully reclaimed, and
-  **the disclosure is why it stayed a footnote instead of becoming an incident.** An overrun quietly
-  absorbed is a ceiling that has stopped meaning anything.
+- **And if a run overspends, state it rather than absorb it.** **An overrun disclosed in the record
+  stays a footnote; one quietly absorbed becomes an incident,** and a ceiling that has stopped meaning
+  anything.
 
 ### A.5 — The instrument beats the self-report
 

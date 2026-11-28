@@ -290,10 +290,8 @@ because nobody invoked it.
 > the rule's REACHABILITY, not in anyone's care.**
 
 **"Be more careful" is the remedy that has already failed by the time the class is visible**, because
-by then the people breaking the rule are the people who wrote it down. § A.5b's own evidence is the
-first proof of that on this sheet — *the two people best informed about a defect class both walked
-into it within five minutes of writing it down*, and the finding recorded there is that **care is
-demonstrably not the cure**. What is left is to change the geometry: **what a bare invocation gets
+by then the people breaking the rule are the people who wrote it down. § A.5b says why in one line:
+**care is not the cure.** What is left is to change the geometry: **what a bare invocation gets
 you, what a step's success actually proves, and who is reading.**
 
 **Three remedies, and they are ordered by cost because that is the order to try them in.** The first

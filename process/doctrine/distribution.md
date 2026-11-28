@@ -24,10 +24,10 @@ the load-bearing part — several of them are incidents, and an incident with it
 gets re-lived.
 
 **And a second neighbour, one step further out.**
-[`consumer-output.md`](consumer-output.md) generalises § A.4's incident past distribution: the
+[`consumer-output.md`](consumer-output.md) generalises § A.4's reason past distribution: the
 downgrade report is a tool synthesising a value when both candidates were wrong in different
 directions, handed to a consumer who could not re-measure it. That sheet carries the rule; this one
-keeps the incident.
+keeps the reason.
 
 ---
 
@@ -117,8 +117,9 @@ What keeps that from becoming a trap:
 > A consumer's vendored directory holds **exactly one** pinned artifact. When it holds more,
 > the tooling **refuses and says what it found** — it never picks one.
 
-**Why:** the vendor directory is long-lived, so a stale artifact can sit beside the current one; taking
-the first match then reports an update and offers a **downgrade** as the remedy.
+**Why:** the vendor directory is long-lived, so a stale artifact can sit beside the current one, and
+either candidate may be the wrong one; taking the first match then reports an update and offers a
+**downgrade** as the remedy.
 
 **The rule and its nuance.** Which artifact is current is a question only a human can answer, so
 the tooling refuses, lists the candidates, and says what to delete. **But the idiom is not the

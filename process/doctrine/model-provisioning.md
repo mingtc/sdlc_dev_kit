@@ -17,9 +17,9 @@ one project's calibration and is therefore a blank you fill.
    combination the project has decided is waste), the ceiling that needs sign-off to exceed, and
    the **leaf clause** — *a dispatched worker does not spawn subagents*, because fan-out is a
    coordinator decision and an unbounded tree is where a quota surprise comes from.
-4. **The ladder is written in the project, not only in a study.** One table, the orchestrator's § "Model & effort
-   contract", carries every class's row, and a worker role doc points at it: a copy in each doc
-   is a second place to change and a hand merge for every project that filled one. The study is the
+4. **The ladder is written in the project, not only in a write-up of the reasoning.** One table, the
+   orchestrator's § "Model & effort contract", carries every class's row, and a worker role doc points at it: a copy in each doc
+   is a second place to change and a hand merge for every project that filled one. The write-up is the
    reasoning, the table is the contract.
 5. **Harness-managed knobs are not project knobs.** Anything the harness owns (output-token
    ceilings, thinking defaults it decides for you) is documented as *not a lever*, so nobody
