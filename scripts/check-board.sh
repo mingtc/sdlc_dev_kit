@@ -4,19 +4,23 @@
 #   SOURCE it prints. See process/EXTRACTION.md.
 # Board-drift report: the mechanical checks of MANUAL § "Session close ritual", read-only.
 # Contract: process/contracts/drift-report.md. The arms, one line each, in print order:
-#   (a) folder vs last-Activity drift, every column in STATUS_FOLDERS but a named skip list;
+#   (a) folder vs last-Activity drift, every column in STATUS_FOLDERS but a named skip list, and the slice
+#       cards under progress/subtasks/; a source with no declared column; paths under progress/ no arm reads
+#       (advisory);
 #   (b) qa_complete/ depth vs the archive.sh sweep threshold;
 #   (c) progress.md § Log bytes vs the rotation threshold, plus the whole file (advisory), plus
 #       the code commits made since progress.md was last touched (advisory);
-#   (d) frontmatter id integrity across every column, plus the declared registers;
-#   (e) [Role]-prefix scan of recent trunk commits;
-#   (f) unpublished work in both homes the process writes to — [f1] trunk ref, [f2] .kanban-wt, and [f0] the
-#       main checkout's working tree, which no arm reads;
-#       then, under its own header, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
+#   (d) frontmatter id integrity across every column and the slice tree, plus the declared registers;
+#   (e) [Role]-prefix scan of every trunk commit since the commit hook was added (the last ROLE_SCAN_N when
+#       that start cannot be derived); a commit scripts/drift-ack.sh recorded is listed, not counted;
+#   (e2) drift-acknowledged.tsv is edited only by scripts/drift-ack.sh;
+#   (f) [f0] the main checkout's uncommitted and untracked paths (advisory); then, under its own header,
+#       unpublished work in both homes the process writes to — [f1] trunk ref and [f2] .kanban-wt;
+#       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
 #       changes) left by a card already in done/ or qa_complete/ (advisory);
 #   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` is absent, and whether
 #       `core.hooksPath` reads back as `scripts/githooks` (advisory);
-#   (h) generated-trailer scan of the same commits as (e);
+#   (h) generated-trailer scan of the same commits as (e), acknowledged ones listed the same way;
 #   (i) blocks:/blocked_by: symmetry (advisory here; a landing refuses a finding it introduces);
 #   (j) downtime-queue claim drift (advisory);
 #   (k) declined/ depth, a count (advisory);
@@ -27,8 +31,8 @@
 #   (p) CORPUS.md forward-reference integrity — a dangling id, a landed id not flipped to present,
 #       and a SEED-step marker once day one has closed.
 #   (q) declared-register entry SHAPE — every `D-NN` entry is exactly three fields, and a later
-#       entry that reopens or supersedes an earlier one names a stamp on the earlier entry; a
-#       commit that changed a Ruling carries a stamp; `## Findings` numbering does not collide
+#       entry that reopens or supersedes an earlier one names a stamp on the earlier entry; under --full,
+#       a commit that changed a Ruling carries a stamp; `## Findings` numbering does not collide
 #       (advisory here; a landing that changes a register refuses a shape finding it introduces).
 #   (r) declared reverse coverage — a live register entry that CONSTRAINS a PRD but that PRD never
 #       cites; a `[cross-cutting]` entry is exempt (advisory here; a landing that changes
@@ -50,8 +54,8 @@
 # lib/qa-gate.sh's kit_board_property_check runs at a landing, so the report and the refusal
 # cannot disagree about a property.
 # This list and the print order must hold the same letters, in the same order, once each:
-#   grep -oE '^[[:space:]]*echo "\[[a-z]\]' scripts/check-board.sh | grep -oE '\[[a-z]\]' | uniq
-#   grep -E '^#   \([a-z]\)' scripts/check-board.sh | sed -E 's/^#   (\([a-z]\)).*/\1/'
+#   grep -oE '^[[:space:]]*echo "\[[a-z][0-9]*\]' scripts/check-board.sh | grep -oE '\[[a-z][0-9]*\]' | uniq
+#   grep -E '^#   \([a-z][0-9]*\)' scripts/check-board.sh | sed -E 's/^#   (\([a-z][0-9]*\)).*/\1/'
 #
 # EVERY ARM NAMES THE SOURCE IT READ, AND SAYS SO WHEN IT COULD NOT READ ONE. A trunk property is
 # read from <remote>/<trunk> by name, never from the current checkout: from a branch, arm (d)
@@ -62,7 +66,8 @@
 #
 # PRESENTATION (process/contracts/drift-report.md § 4 item 6): by default the findings print first and
 # the arms that found nothing fold into one named line; --full prints every arm in the order below, with
-# each one's count and source. Both end on the same verdict line and print the same ⚠ lines.
+# each one's count and source, and alone walks a register's history (arm (q)). Both end on the same
+# verdict line.
 # Callers: the SessionStart hook (scripts/hooks/session-start.sh); release.sh gate (d) and
 # kit-init.sh self-check (3), which both key on its verdict line; a human at session close.
 # Exit 0 whatever it finds (drift is in the output, not the exit status); 2 on a usage error.
@@ -89,6 +94,12 @@ for _a in "$@"; do
       echo "By default the findings (⚠) print first, then any check that did not run, then ONE line"
       echo "naming every arm that found nothing, then the verdict. --full prints every arm in order,"
       echo "each with its count and the source it read."
+      echo ""
+      echo "--full also reads each declared register's git history for a changed Ruling with no stamp."
+      echo ""
+      echo "Environment it reads: KWT_REMOTE (the remote, default origin), DQ_FILE (arm [j]'s queue),"
+      echo "CORPUS_FILE (arm [p]'s manifest), and CLAUDE_PROJECT_DIR (the project root, followed only"
+      echo "when this script sits in no git repository; otherwise the report is about its own)."
       echo ""
       echo "Informational by convention: it exits 0 whatever it finds, because drift belongs in the"
       echo "output and not in the exit status. Read-only — it inspects files and the repository's"
@@ -118,18 +129,21 @@ done
 #    every line under its heading a ✓ line, and no `status 3` line naming it (the arm loop below prints
 #    one for any arm that returned 3, naming the arm, wherever the arm's own lines put it; a lettered
 #    section that holds such a line is never folded either, whatever heading-shaped line the arm
-#    printed above it). The one
+#    printed above it). A section holding a `↳` line, something still to be done, is not folded either. The one
 #    lettered exception is [g]: when it holds no ⚠ and reads graduation COMPLETE, its heading, its
 #    `hooks:` line and its `→ graduation` verdict line print and the rest folds, because
 #    process/MANUAL.md and the start skill send a session to those two lines. An arm that lists
 #    an acknowledged commit (a `drift-acknowledged:` line) is printed in full and never folded, because
-#    release.sh relays those lines from this report. Nothing is rewritten: every line printed is a line --full prints. With no verdict line to anchor on, the child's report
+#    release.sh relays those lines from this report. Nothing is rewritten: every line printed is a line the child
+#    printed. The child is the full report less arm [q]'s history walk (CB_FOLD_CHILD says so), the one reading
+#    a session start does not pay for. With no verdict line to anchor on, the child's report
 #    is printed as it came. The folded line names an arm by its heading (`[c: progress.md § Log SLICE]`)
-#    when another heading of the same letter is printed, so no letter is both printed and called quiet.
+#    when its letter heads more than one section, so no letter is both printed and called quiet.
 #    scripts/hooks/session-start.sh keys on the folded line's lead, and keeps the lines above past its
 #    byte budget.
 if [ "$CB_FULL" -eq 0 ]; then
   cb_raw_rc=0
+  export CB_FOLD_CHILD=1
   cb_raw="$("${BASH:-bash}" "${BASH_SOURCE[0]}" --full)" || cb_raw_rc=$?
   printf '%s\n' "$cb_raw" | LC_ALL=C awk '
     function cutat(s, p,   i) { i = index(s, p); return i > 0 ? substr(s, 1, i - 1) : s }
@@ -154,6 +168,7 @@ if [ "$CB_FULL" -eq 0 ]; then
         sn = $0; sub(/^[[:space:]]*(⚠ )?↳ /, "", sn); sub(/\].*$/, "]", sn); st3[sn] = 1; hit3[n] = 1
       }
       if ($0 ~ /drift-acknowledged:/) ackl[n] = 1
+      if ($0 ~ /^[[:space:]]*↳ /) todo[n] = 1
       if ($0 ~ /^[[:space:]]*hooks:/) hooksl[n] = $0
       if ($0 ~ /^[[:space:]]*→ graduation/) arrow[n] = $0
     }
@@ -168,7 +183,7 @@ if [ "$CB_FULL" -eq 0 ]; then
       for (i = 1; i <= n; i++) {
         cls[i] = 2
         if (warn[i] || hit3[i] || (substr(tag[i], 1, 2) == "[+" && st3[tag[i]])) cls[i] = 1
-        else if (ackl[i]) cls[i] = 2
+        else if (ackl[i] || todo[i]) cls[i] = 2
         else if (tag[i] == "[g]" && arrow[i] ~ /graduation COMPLETE/ && !skip[i]) cls[i] = 3
         else if (substr(tag[i], 1, 2) == "[+") { if (ok[i] && !other[i] && !skip[i] && !st3[tag[i]]) cls[i] = 4 }
         else if (!skip[i] && !(unnamed && head[i] !~ /reports only/)) cls[i] = 4
@@ -182,11 +197,11 @@ if [ "$CB_FULL" -eq 0 ]; then
           print arrow[i]; print ""
         }
       }
-      for (i = 1; i <= n; i++) if (cls[i] != 4) shown[tag[i]] = 1
+      for (i = 1; i <= n; i++) sections[tag[i]]++
       list = ""
       for (i = 1; i <= n; i++) if (cls[i] == 4) {
         lab = tag[i]
-        if (shown[tag[i]]) {
+        if (sections[tag[i]] > 1) {
           s = head[i]; sub(/^\[[^]]*\][[:space:]]*/, "", s)
           s = cutat(s, ":"); s = cutat(s, " — "); s = cutat(s, " ("); s = cutat(s, " ✓")
           if (length(s) > 56) { s = substr(s, 1, 56); sub(/[[:space:]]+[^[:space:]]*$/, "", s); s = s "…" }
@@ -196,12 +211,14 @@ if [ "$CB_FULL" -eq 0 ]; then
         if (seen[lab] > 1) lab = substr(lab, 1, length(lab) - 1) " #" seen[lab] "]"
         list = list (list == "" ? "" : " ") lab
       }
-      if (list != "") { print "── no findings, folded (./scripts/check-board.sh --full prints each one with its count and source): " list; print "" }
+      if (list != "") { print "── no findings, folded (./scripts/check-board.sh --full prints each one with its count and source, and reads each register\047s ruling history): " list; print "" }
       if (unnamed) { print "── the verdict below was set by an arm that printed no ⚠ line: the deciding arms above are shown in full, and ./scripts/check-board.sh --full prints all of it"; print "" }
       print verdict
     }'
   exit "$cb_raw_rc"   # exit-class: internal  (0 unless the full report itself died; nothing it finds sets it)
 fi
+# Set only by the default run above, on its child: a run somebody asked --full of reads the history too.
+CB_DEFAULT_RUN="${CB_FOLD_CHILD:-}"; unset CB_FOLD_CHILD
 
 # ── Greppable defaults: consumers and tests DERIVE these with sed. Never re-type them elsewhere.
 # STATUS_FOLDERS is NOT declared here: scripts/lib/status-folders.sh is the one authority, loaded
@@ -217,6 +234,11 @@ PROGRESS_LOG_BYTE_THRESHOLD=32768
 # next "## " heading and cannot see the rest of the file. Reusing the § Log number would make this
 # arm red forever, and so ignored. It never sets `drift`.
 PROGRESS_WHOLE_FILE_BYTE_THRESHOLD=327680
+# THE REPORT'S TIME BUDGET: REPORT_BUDGET_FILES more tracked files add at most REPORT_BUDGET_SECONDS
+# seconds to the default report (the self-test measures it). Every session start runs the report, so an
+# arm that reads the whole tree starts no process per file.
+REPORT_BUDGET_FILES=2000
+REPORT_BUDGET_SECONDS=20
 ROLE_SCAN_N=20        # how many recent trunk commits the HISTORY ARMS scan when the rule's epoch cannot be derived — (e) and (h) share it: one idea, one number
 # Check (d): the frontmatter key holding an issue's id, and the id SHAPE (a pattern, not the
 # configured prefix, so a board mid-rename still parses).
@@ -273,10 +295,11 @@ GRADUATION_FILL_MEMBERS='.gitignore|# FILL ME.
 # travels from there — this is a reader, not a second place that states it).
 GRADUATION_LOCAL_PROCEDURES='process/LOCAL-PROCEDURES.md'
 
-# Repo root: harness CLAUDE_PROJECT_DIR, else this script's location (scripts/..).
-REPO_ROOT="${CLAUDE_PROJECT_DIR:-}"
-if [ -z "$REPO_ROOT" ]; then
-  REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." 2>/dev/null && pwd || true)"
+# Repo root: the repository this script sits in (scripts/..). An inherited CLAUDE_PROJECT_DIR may name
+# another project, so it is followed only by a copy that sits in no repository.
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." 2>/dev/null && pwd || true)"
+if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && { [ -z "$REPO_ROOT" ] || ! git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; }; then
+  REPO_ROOT="$CLAUDE_PROJECT_DIR"
 fi
 
 # The upgrade staging directory, read from the one line that declares it (kit-upgrade.sh's
@@ -286,7 +309,7 @@ CB_STAGE_DIR="$(sed -n "s/^STAGE_DIR='\([^']*\)'\$/\1/p" "$REPO_ROOT/scripts/kit
 cb_staged() { [ -n "$CB_STAGE_DIR" ] || return 1; case "$1" in "$CB_STAGE_DIR"/*) return 0 ;; esac; return 1; }   # return-class: predicate
 
 # The shared already-lived probe, resolved from THIS script's location (it ships beside this
-# script; CLAUDE_PROJECT_DIR may name another tree). It also declares § Log's heading, which arms
+# script; REPO_ROOT may name another tree). It also declares § Log's heading, which arms
 # c and n read. A load failure is a recorded skip, never an
 # exit (the one exit 2 is the usage error above).
 CB_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)/lib"
@@ -559,7 +582,10 @@ fi
 # (a) Folder vs last-Activity drift, across every column in STATUS_FOLDERS except the skip list
 #     (done/ only, for the time budget). The column list is DERIVED, so a new column is in by
 #     default and a skip owes a reason here. declined/ is walked: a hand-move there is as
-#     invisible as anywhere, and this is the only arm that can see one.
+#     invisible as anywhere, and this is the only arm that can see one. The slice cards of
+#     progress/subtasks/<parent>/<column>/ are read with their column; a slice is judged only by an
+#     entry in the movers' shape, `[<Role>] → <folder>`: one subtask.sh wrote before it carried the
+#     arrow declares nothing, whatever its note says.
 #     The declared status comes from the last Activity bullet that carries a transition arrow
 #     `→ <folder>` (a declaration, what the mover emits), so a later `--note-only` entry, which
 #     carries none, does not hide a hand move; only when no bullet carries an arrow does a
@@ -576,7 +602,12 @@ a_cols=0
 a_judged=0
 a_unjudged=0
 a_noact=0
+a_slices=0
+a_any=0
 IFS='|' read -r -a a_all_cols <<< "$STATUS_FOLDERS"
+for folder in ${a_all_cols[@]+"${a_all_cols[@]}"}; do
+  [ ! -d "$CB_TREE/progress/$folder" ] || a_any=1
+done
 a_cols_list=()
 for folder in ${a_all_cols[@]+"${a_all_cols[@]}"}; do
   case "|$A_SKIP_COLS|" in *"|$folder|"*) continue ;; esac
@@ -591,16 +622,23 @@ cb_rd_begin
 for folder in ${a_cols_list[@]+"${a_cols_list[@]}"}; do
   dir="$CB_TREE/progress/$folder"
   # A missing column is a SKIP, never a pass (contracts/drift-report.md § 2-3).
-  if [ ! -d "$dir" ]; then
+  if [ -d "$dir" ]; then
+    a_cols=$((a_cols+1))
+  else
     echo "    – progress/$folder/ absent in this source  (skipped)"
-    continue
   fi
-  a_cols=$((a_cols+1))
-  for f in "$dir"/*.md; do
+  for f in "$dir"/*.md "$CB_TREE"/progress/subtasks/*/"$folder"/*.md; do
     [ -e "$f" ] || continue
+    a_name="${f#"$CB_TREE/progress/"}"; a_slice=""
+    case "$a_name" in
+      subtasks/*) a_slice=1; a_slices=$((a_slices+1)); a_name="progress/$a_name" ;;
+      *) a_name="${f##*/}" ;;
+    esac
     # The judged bullet: within the "## Activity" section, the last line that begins (after
     # optional space) with "- " and carries an arrow target; with no such line, the last bullet.
-    last="$(cb_awk -v re="→[[:space:]]*(${STATUS_FOLDERS})" '/^##[[:space:]]+Activity/{a=1; next} a && /^[[:space:]]*-[[:space:]]/{ if ($0 ~ re) { l=$0; arrow=1 } else if (!arrow) l=$0 } END{print l}' "$f")"
+    a_re="→[[:space:]]*(${STATUS_FOLDERS})"
+    [ -z "$a_slice" ] || a_re="^[[:space:]]*-[[:space:]][^]]*][[:space:]]*$a_re"
+    last="$(cb_awk -v re="$a_re" '/^##[[:space:]]+Activity/{a=1; next} a && /^[[:space:]]*-[[:space:]]/{ if ($0 ~ re) { l=$0; arrow=1 } else if (!arrow) l=$0 } END{print l}' "$f")"
     if [ -z "$last" ]; then
       a_unjudged=$((a_unjudged+1))
       grep -qE '^##[[:space:]]+Activity' "$f" 2>/dev/null || a_noact=$((a_noact+1))
@@ -609,10 +647,13 @@ for folder in ${a_cols_list[@]+"${a_cols_list[@]}"}; do
     # PRECEDENCE, NOT A WIDER PATTERN: the arrow first, a backtick only when there is no arrow, so
     # "→ dev_complete: see `blocked`" reads as dev_complete. This arm is the guarantee, not the
     # mover's refusal of status tokens in notes: it reads every card, hand-edited ones included.
+    if [ -n "$a_slice" ] && ! printf '%s' "$last" | grep -E "$a_re" >/dev/null 2>&1; then last=""; fi
     declared="$(printf '%s' "$last" \
       | grep -oE "→[[:space:]]*(${STATUS_FOLDERS})" 2>/dev/null \
       | grep -oE "(${STATUS_FOLDERS})" 2>/dev/null | tail -1 || true)"
-    if [ -z "$declared" ]; then
+    if [ -n "$a_slice" ]; then
+      declared="$(printf '%s' "$last" | grep -oE "][[:space:]]*→[[:space:]]*(${STATUS_FOLDERS})" 2>/dev/null | head -1 | grep -oE "(${STATUS_FOLDERS})" 2>/dev/null || true)"
+    elif [ -z "$declared" ]; then
       declared="$(printf '%s' "$last" \
         | grep -oE "\`(${STATUS_FOLDERS})/?\`" 2>/dev/null \
         | grep -oE "(${STATUS_FOLDERS})" 2>/dev/null | tail -1 || true)"
@@ -620,21 +661,75 @@ for folder in ${a_cols_list[@]+"${a_cols_list[@]}"}; do
     if [ -z "$declared" ]; then a_unjudged=$((a_unjudged+1)); continue; fi
     a_judged=$((a_judged+1))
     if [ "$declared" != "$folder" ]; then
-      echo "    ⚠ $(basename "$f"): in $folder/ but last Activity declares → $declared"
+      a_next=""
+      if [ -n "$a_slice" ]; then
+        a_id="${f##*/}"; a_id="${a_id%.md}"; a_id_re="^(${ISSUE_ID_PATTERN}-s[0-9]+)"
+        if [[ $a_id =~ $a_id_re ]]; then a_id="${BASH_REMATCH[1]}"; fi
+        a_next=". Next: ./scripts/subtask.sh move $a_id $declared, or move the file back"
+      fi
+      echo "    ⚠ $a_name: in $folder/ but last Activity declares → $declared$a_next"
       a_hits=$((a_hits+1)); drift=1
     fi
   done
 done
 a_note=""
 [ "$a_noact" -eq 0 ] || a_note=" ($a_noact with no Activity section)"
-if [ "$a_cols" -gt 0 ] && cb_rd_dead; then
+[ "$a_slices" -eq 0 ] || a_note="$a_note; $a_slices slice card(s) under progress/subtasks/ among them"
+if [ $((a_cols + a_slices)) -gt 0 ] && cb_rd_dead; then
   cb_rd_say "    "
+elif [ "$a_any" -eq 0 ] && [ "${#a_cols_list[@]}" -gt 0 ]; then
+  echo "    ⚠ no declared column exists under progress/ — there is no board in this source, so nothing was checked and the verdict below is not clean. Next: restore the column folders (a .gitkeep in each keeps an empty one on the trunk), or commit and push the kit if day one has not"
+  drift=1
 elif [ "$a_cols" -eq 0 ]; then
   echo "    – none of the columns this arm reads exists in this source — nothing was checked  (skipped)"
 elif [ "$a_hits" -eq 0 ]; then
   echo "    ✓ none across $a_cols column(s): $a_judged judged, $a_unjudged not judgeable$a_note (every judgeable last-Activity entry matches its folder)"
 else
   echo "    $a_judged judged, $a_unjudged not judgeable$a_note"
+fi
+
+# The project's question channel, repo-relative (empty when PROJECT.md leaves it blank): arm [t] reads it.
+cb_channel() {
+  local l
+  command -v kit_pm_field >/dev/null 2>&1 && command -v kit_pm_channel_token >/dev/null 2>&1 && [ -f "$CB_TREE/PROJECT.md" ] || return 0
+  l="$(kit_pm_field '\\*\\*Their channel:\\*\\*' "$CB_TREE/PROJECT.md")"
+  kit_pm_blank "$l" || kit_pm_channel_token "$l"
+}
+# A card in an undeclared folder, a nested one or beside the columns is read by no arm: name it. The read
+# places are the columns, the slice trees, history/, the acknowledgement record and the question channel;
+# a hidden file and a README.md are not cards.
+echo
+echo "[a] Paths under progress/ that no arm reads (reports only — never changes the verdict below) — $(cb_src):"
+if ! cb_bp_loaded; then
+  cb_bp_missing
+elif [ ! -d "$CB_TREE/progress" ]; then
+  echo "    – progress/ absent in this source  (skipped)"
+else
+  cb_rd_begin
+  KIT_BP_FAIL_FILE="${CB_RD_FAIL:-}"
+  KIT_BP_WORKTREE=""; [ "$CB_SRC_KIND" = ref ] || KIT_BP_WORKTREE=1
+  a_unread="$(kit_bp_tree_files "$CB_TREE" progress | CB_CHANNEL="$(cb_channel)" cb_awk -v cols="$STATUS_FOLDERS" '
+    BEGIN { n = split(cols, c, "|"); for (i = 1; i <= n; i++) col[c[i]] = 1; ch = ENVIRON["CB_CHANNEL"]; sub(/^\.\//, "", ch); sub(/\/$/, "", ch) }
+    /(^|\/)\./ || /(^|\/)README\.md$/ || /^progress\/history\// || $0 == "progress/drift-acknowledged.tsv" { next }
+    ch != "" && ($0 == ch || index($0, ch "/") == 1) { next }
+    {
+      k = split($0, part, "/"); md = ($0 ~ /\.md$/)
+      if (md && k == 3 && (part[2] in col)) next
+      if (md && k == 5 && part[2] == "subtasks" && (part[4] in col)) next
+      if (md && k == 6 && part[2] == "done" && part[3] == "subtasks" && (part[5] in col)) next
+      print
+    }')"
+  KIT_BP_WORKTREE=""; KIT_BP_FAIL_FILE=""
+  if cb_rd_dead; then
+    cb_rd_say "    "
+  elif [ -z "$a_unread" ]; then
+    echo "    ✓ none: every file under progress/ is where an arm reads it"
+  else
+    while IFS= read -r a_p; do
+      [ -n "$a_p" ] || continue
+      echo "    ⚠ $a_p: no arm reads it — a card is progress/<column>/<ID>-<slug>.md, a slice progress/subtasks/<parent>/<column>/<ID>-<slug>.md; move it there, or out of progress/"
+    done <<< "$a_unread"
+  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -823,21 +918,11 @@ cb_ack_note() {
 cb_rule_scope_lines() {
   if [ -n "$CB_RULE_EPOCH" ]; then
     echo "    scope: every commit after ${CB_RULE_EPOCH:0:9}, which ADDED scripts/githooks/commit-msg — $CB_RULE_PRE earlier commit(s) not read, as predating the rule"
-    echo "      caveat: the epoch is the hook FILE's arrival, not the moment core.hooksPath was set — a"
-    echo "      clone that never wired it is not enforcing the rule, yet this arm treats it as binding from"
-    echo "      that commit. Erring toward reporting drift, not hiding it. This arm's findings flip the"
-    echo "      board-drift verdict that release.sh gate (d) refuses on. A finding that cannot be rewritten"
-    echo "      away (a published commit, or one the rule never reached) is acknowledged with"
-    echo "      ./scripts/drift-ack.sh <sha> --role <Role> --reason \"<why>\" and then listed, not counted."
+    echo "      a commit that cannot be rewritten is acknowledged, then listed and not counted: ./scripts/drift-ack.sh <sha> --role <Role> --reason \"<why>\""
   elif [ -n "$CB_RULE_SHALLOW" ]; then
-    echo "    scope: ALL of the last $ROLE_SCAN_N — THIS IS A SHALLOW CLONE, so the rule's start cannot be"
-    echo "      derived: a grafted root has no parents and every file in it reads as ADDED there, which would"
-    echo "      resolve the epoch to the clone boundary and narrow this arm to almost nothing. Nothing was"
-    echo "      excluded. Run the report against a full clone if you need the narrowing."
+    echo "    scope: ALL of the last $ROLE_SCAN_N — THIS IS A SHALLOW CLONE, so the rule's start cannot be derived and nothing was excluded; run the report on a full clone to narrow it"
   else
-    echo "    scope: ALL of the last $ROLE_SCAN_N — no commit in $CB_RULE_REV adds scripts/githooks/commit-msg,"
-    echo "      so the rule's start could not be derived and NOTHING was excluded. Any commit here that"
-    echo "      predates your adoption of the kit is reported below as drift and is not."
+    echo "    scope: ALL of the last $ROLE_SCAN_N — no commit in $CB_RULE_REV adds scripts/githooks/commit-msg, so nothing was excluded; a commit older than your adoption of the kit is reported below as drift and is not"
   fi
 }
 
@@ -890,6 +975,7 @@ role_hits=0
 role_scanned=0
 role_exempt=0
 role_acked=0
+role_seen=" "   # a merge is judged by parent 2, which the walk also reaches: a commit is reported once
 if [ -n "$CB_DW_ERR" ]; then
   echo "    ⚠ $CB_DW_ERR, so the window and the acknowledgements could not be read — this deciding arm did not run to a verdict"
   echo "      Next: restore scripts/lib/drift-window.sh from the kit release you run (./scripts/kit-upgrade.sh), then re-run ./scripts/check-board.sh."
@@ -914,7 +1000,9 @@ if git -C "$REPO_ROOT" rev-parse --verify --quiet "$CB_RULE_REV" >/dev/null 2>&1
     fi
     [ -n "$subj" ] || subj="$(git -C "$REPO_ROOT" log -1 --format=%s "$target" 2>/dev/null || true)"
     role_scanned=$((role_scanned+1))
+    case "$role_seen" in *" $target "*) role_scanned=$((role_scanned-1)); continue ;; esac
     if [ -z "$subj" ]; then
+      role_seen="$role_seen$target "
       if cb_ack_note e "$target" "$sha"; then role_acked=$((role_acked+1)); continue; fi
       echo "    ⚠ ${target:0:9} has no subject, so it declares no [Role]"
       role_hits=$((role_hits+1)); drift=1
@@ -934,6 +1022,7 @@ if git -C "$REPO_ROOT" rev-parse --verify --quiet "$CB_RULE_REV" >/dev/null 2>&1
         role_why=" (a fixup!/squash!/amend! whose target is missing or whose diff leaves the target's files)" ;;
     esac
     if ! printf '%s' "$subj" | grep -qE "^\[(${ROLE_PREFIXES})\] "; then
+      role_seen="$role_seen$target "
       if cb_ack_note e "$target" "$sha"; then
         role_acked=$((role_acked+1))
       else
@@ -999,7 +1088,8 @@ fi
 # ---------------------------------------------------------------------------
 # (f) UNPUBLISHED WORK, in both homes the process writes to, each named separately:
 #     [f1] the main checkout's LOCAL trunk ref, where every metadata commit lands, and
-#     [f2] the board mover's .kanban-wt. LOCAL BY DESIGN: the question is what never reached the
+#     [f2] the board mover's .kanban-wt, whose commits only the seat that saw them fail publishes
+#     (lib/kanban-worktree.sh's witness rule). LOCAL BY DESIGN: the question is what never reached the
 #     trunk, which the trunk cannot answer. kwt_sync already refuses to reset over an unpushed
 #     commit; this arm surfaces one at session close.
 #     Span: commits reachable from a ref. An orphaned commit (reachable from no ref) is outside
@@ -1019,31 +1109,20 @@ esac
 kwt_dir="$kwt_main/.kanban-wt"
 remote="$CB_REMOTE"
 def="$CB_TRUNK"
-echo "[f] Unpublished work in the homes this process writes to — TWO homes, each named:"
-if [ "$kwt_main" != "$REPO_ROOT" ]; then
-  echo "      (this run is inside a linked worktree; both homes are resolved against the main checkout $kwt_main)"
-fi
-if [ -z "$def" ]; then
-  echo "      the trunk is UNCONFIRMED ($remote/HEAD and init.defaultBranch are both unset, and the kit's last-resort constant was unreadable)"
-  echo "      Settle it: git remote set-head $remote <your-trunk>"
-fi
-
 # ── [f0] THE MAIN CHECKOUT'S WORKING TREE ────────────────────────────────────
 # BEGIN [f0]
+# Its own header: [f]'s other one decides, and a ⚠ under it would read as a finding that moved the verdict.
 # The arms read <remote>/<trunk> and [f1] compares refs, so an uncommitted or untracked path in the main
 # checkout is read by none of them. Printed every run so a clean tree is a visible fact; a ⚠ only where a
 # path sits in a place an arm reads (the board, requirements, PROJECT.md, a declared register, the question
-# channel). Reports only, like [f1]'s count: it never sets `drift`.
+# channel). Reports only: it never sets `drift`.
+echo "[f] The main checkout's uncommitted and untracked paths (reports only — never changes the verdict below):"
 # -z: git quotes a path with a space or a non-ASCII byte in the line form; the record form never does. A rename or copy carries its old path as the next record.
 f0_porc="$(git -C "$kwt_main" status --porcelain -z --untracked-files=all 2>/dev/null | tr '\0' '\n' | LC_ALL=C awk '{ if (skip) { skip = 0; next } print substr($0, 4); if (substr($0, 1, 2) ~ /[RC]/) skip = 1 }' || true)"
 if [ -z "$f0_porc" ]; then
   echo "      [f0] main checkout working tree (reports only): clean ✓ — no change here that an arm below does not see"
 else
-  f0_chan=""
-  if command -v kit_pm_field >/dev/null 2>&1 && command -v kit_pm_channel_token >/dev/null 2>&1 && [ -f "$CB_TREE/PROJECT.md" ]; then
-    f0_cl="$(kit_pm_field '\\*\\*Their channel:\\*\\*' "$CB_TREE/PROJECT.md")"
-    kit_pm_blank "$f0_cl" || f0_chan="$(kit_pm_channel_token "$f0_cl")"
-  fi
+  f0_chan="$(cb_channel)"
   f0_n=0; f0_hot=0; f0_list=""; f0_hot_list=""
   while IFS= read -r f0_p; do
     [ -n "$f0_p" ] || continue
@@ -1069,7 +1148,16 @@ F0_PATHS
     echo "      [f0] main checkout working tree (reports only): $f0_n modified/untracked path(s), NOT read by any arm below: $f0_list$([ "$f0_n" -le 3 ] || echo " (+$((f0_n - 3)) more)")"
   fi
 fi
+echo
 # END [f0]
+echo "[f] Unpublished work in the homes this process writes to — TWO homes, each named:"
+if [ "$kwt_main" != "$REPO_ROOT" ]; then
+  echo "      (this run is inside a linked worktree; both homes are resolved against the main checkout $kwt_main)"
+fi
+if [ -z "$def" ]; then
+  echo "      the trunk is UNCONFIRMED ($remote/HEAD and init.defaultBranch are both unset, and the kit's last-resort constant was unreadable)"
+  echo "      Settle it: git remote set-head $remote <your-trunk>"
+fi
 
 # ── [f1] THE MAIN CHECKOUT'S TRUNK REF ───────────────────────────────────────
 # The operand is the local trunk BRANCH, not HEAD: a leg legitimately holds the main checkout on a
@@ -1087,7 +1175,7 @@ else
   f_behind="$(git -C "$kwt_main" rev-list --count "$f_main_ref..$remote/$def" 2>/dev/null || echo 0)"
   if [ "${f_ahead:-0}" -gt 0 ]; then
     echo "      [f1] main checkout: '$def' is $f_ahead commit(s) AHEAD of $remote/$def  ⚠ UNPUBLISHED — everything the process records as metadata lands here, so this is rulings/PRDs/board edits nobody else can see"
-    echo "           Fix: git -C '$kwt_main' push $remote $def   (checked out here: $f_head)"
+    echo "           Fix: if you made them, push them: git -C '$kwt_main' push $remote $def (checked out here: $f_head); otherwise publish none and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")"
     drift=1
   else
     echo "      [f1] main checkout: '$def' is 0 ahead / $f_behind behind $remote/$def  ✓ — read from: $f_main_ref in $kwt_main (checked out here: $f_head)"
@@ -1103,7 +1191,7 @@ if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/
     ahead="$(git -C "$kwt_dir" rev-list --count "$remote/$def..HEAD" 2>/dev/null || echo 0)"
     if [ "${ahead:-0}" -gt 0 ]; then
       echo "      [f2] .kanban-wt: HEAD is $ahead commit(s) AHEAD of $remote/$def  ⚠ a board move committed and not pushed — read from: WORKING TREE at $kwt_dir"
-      echo "           Fix: push them — git -C '$kwt_dir' push $remote HEAD:$def — or re-run the op that owns the commit."
+      echo "           Next: read them (git -C '$kwt_dir' log $remote/$def..HEAD). Publish only if you saw an op of yours fail and name every one of them, with the commands it printed; otherwise publish and discard none, and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
       drift=1
     else
       echo "      [f2] .kanban-wt: 0 commit(s) ahead of $remote/$def  ✓ — read from: WORKING TREE at $kwt_dir"
@@ -1133,6 +1221,7 @@ for f3_col in done qa_complete; do
     [ -n "$f3_id" ] && f3_ids="$f3_ids $f3_id "
   done
 done
+echo
 echo "[f] remote branches and worktrees left by a landed card (reports only — never changes the verdict below):"
 f3_refs="$(git -C "$REPO_ROOT" for-each-ref --format='%(refname:short)' "refs/remotes/$remote/" 2>/dev/null || true)"  # card-read-exempt: lists every remote branch to name leftovers; resolves none
 if [ -z "$f3_ran" ]; then
@@ -1306,8 +1395,7 @@ else
     g_repl_pop="$g_repl_pop $f"
     grep -qxF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' "$CB_TREE/$f" 2>/dev/null && g_repl="$g_repl $f"
   done < <(git -C "$REPO_ROOT" grep -lzE "$g_decl" ${CB_REF:+"$CB_REF"} -- 2>/dev/null || true)
-  # Both branches name the test. The output never quotes the sentinel string (that would be one
-  # more copy of it). The clearing line must NOT contain "still scaffolding": cases assert that
+  # The output never quotes the sentinel string (that would be one more copy of it). The clearing line must NOT contain "still scaffolding": cases assert that
   # phrase only on the complaining branch.
   if [ -z "$g_repl_pop" ]; then
     # ZERO IS A READING, NOT A SKIP: the git grep above walked every tracked file (or the named
@@ -1316,13 +1404,13 @@ else
     # with the sentinel (process/EXTRACTION.md § The marker and graduation). A tree that never
     # shipped a REPLACE-marked file would read identically; this arm cannot tell the two apart,
     # and says so rather than claiming more than the whole-tree scan supports.
-    echo "      REPLACE: 0 file(s) in this tree declare KIT-DISPOSITION: REPLACE  ✓ (the whole tree was scanned — this is either graduated, with the marker stripped alongside the sentinel, or never shipped one; indistinguishable from here) — $(cb_src)"
+    echo "      REPLACE: 0 file(s) in this tree declare KIT-DISPOSITION: REPLACE  ✓ (whole tree scanned; graduated and never-shipped are indistinguishable from here) — $(cb_src)"
     g_measured=$((g_measured+1))
   elif [ -n "$g_repl" ]; then
-    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; matched as the exact whole shipped line, so this is the sentinel itself and not a prose mention; the adapter is built from process/templates/AGENTS-adapter.template.md — $(cb_src)"
+    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from process/templates/AGENTS-adapter.template.md — $(cb_src)"
     g_find=1; g_measured=$((g_measured+1))
   else
-    echo "      REPLACE:$g_repl_pop carry no scaffolding sentinel  ✓ (population derived from KIT-DISPOSITION: REPLACE declarations, not a list typed into this script; exact whole-line match — a mention of the token in prose is not a hit) — $(cb_src)"
+    echo "      REPLACE:$g_repl_pop carry no scaffolding sentinel  ✓ — $(cb_src)"
     g_measured=$((g_measured+1))
   fi
 
@@ -1921,7 +2009,9 @@ elif [ -z "$(kit_bp_registers_present "$CB_TREE")" ]; then
 else
   echo "[l] Declared reference integrity — every cited register id resolves to a live entry, and no retired id is cited — $(cb_src):"
   KIT_BP_SKIP_DIR="$CB_STAGE_DIR"
+  KIT_BP_WORKTREE=""; [ "$CB_SRC_KIND" = ref ] || KIT_BP_WORKTREE=1
   cb_bp_run kit_bp_citations "$CB_TREE"
+  KIT_BP_WORKTREE=""
   [ "$KIT_BP_NHITS" -eq 0 ] || drift=1
 fi
 
@@ -2075,7 +2165,7 @@ else
   if [ "${o_open:-0}" -gt 0 ]; then
     echo "      ⚠ $o_cl: the upgrade to ${o_t:-<no target line>} is open — ${o_open} of $o_all item(s) unmarked; do each and mark it \`- [x]\` (\`- [k]\`: a merge item whose file you keep as it is), then ./scripts/kit-upgrade.sh --finish --into ."
   else
-    echo "      $o_cl: the upgrade to ${o_t:-<no target line>} has every item marked ($o_all) — finish it: ./scripts/kit-upgrade.sh --finish --into ."
+    echo "      ↳ $o_cl: the upgrade to ${o_t:-<no target line>} has every item marked ($o_all) — finish it: ./scripts/kit-upgrade.sh --finish --into ."
   fi
 fi
 # END kit-upgrade arm
@@ -2112,12 +2202,16 @@ fi
 #     substantive, and nothing keys such a finding to a line a branch introduced.
 # ---------------------------------------------------------------------------
 echo
-echo "[q] Declared-register entry shape — every D-NN entry is exactly three fields, a reopened entry is stamped, and a changed Ruling carries a stamp (reports only — it never changes the verdict below; a landing refuses a shape finding it introduces) — $(cb_src):"
+echo "[q] Declared-register entry shape (reports only; a landing refuses a shape finding it introduces) — $(cb_src):"
 if cb_bp_loaded; then
-  KIT_BP_HIST_REPO="$REPO_ROOT"
-  if [ -n "$CB_RULE_EPOCH" ]; then KIT_BP_HIST_RANGE="$CB_RULE_EPOCH..$CB_RULE_REV"; else KIT_BP_HIST_RANGE="$CB_RULE_REV"; fi
+  if [ -n "$CB_DEFAULT_RUN" ]; then
+    KIT_BP_HIST_NOTE="Ruling changes are not read here: ./scripts/check-board.sh --full reads each register's history"
+  else
+    KIT_BP_HIST_REPO="$REPO_ROOT"
+    if [ -n "$CB_RULE_EPOCH" ]; then KIT_BP_HIST_RANGE="$CB_RULE_EPOCH..$CB_RULE_REV"; else KIT_BP_HIST_RANGE="$CB_RULE_REV"; fi
+  fi
   cb_bp_run kit_bp_register_shape "$CB_TREE"
-  KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""
+  KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; KIT_BP_HIST_NOTE=""
 else
   cb_bp_missing
 fi
@@ -2135,7 +2229,7 @@ fi
 #     `drift`. A landing that changes `requirements/` refuses an entry it newly leaves uncited.
 # ---------------------------------------------------------------------------
 echo
-echo "[r] Declared reverse coverage — every live register entry a PRD constrains is cited BY THAT PRD, or declared \`[cross-cutting]\` (reports only — a judgement call this arm cannot make generically, and it never changes the verdict below; a landing refuses a finding it introduces) — $(cb_src):"
+echo "[r] Declared reverse coverage — a PRD cites the entry that constrains it, or it is \`[cross-cutting]\` (reports only; a landing refuses a finding it introduces) — $(cb_src):"
 if cb_bp_loaded && [ -z "$PRD_SURFACE" ]; then
   echo "      – PRD_PREFIX is not readable in this source's scripts/config.sh, so there is no PRD surface to read — this arm did not run  (skipped)"
 elif cb_bp_loaded; then
@@ -2154,7 +2248,7 @@ fi
 #     shows; or a hand edit on a tree where the ladder is unfilled and set-models.sh never ran.
 # ---------------------------------------------------------------------------
 echo
-echo "[s] Model pins vs the ladder — each worker pin against its ladder cell, or set-models.sh's record where the cell is unfilled (reports only — a pin set apart on purpose is legal, and it never changes the verdict below) — $(cb_src):"
+echo "[s] Model pins vs the ladder, or vs set-models.sh's record (reports only) — $(cb_src):"
 if ! command -v kit_model_drift >/dev/null 2>&1; then
   echo "      – scripts/lib/model-pins.sh is missing or did not load — this arm did not run  (skipped)"
 elif ! kit_model_drift "$CB_TREE"; then
@@ -2359,6 +2453,7 @@ fi
 #    expected in the difference, so an unlisted file is named, not a ⚠; a listed file that is gone is the
 #    finding, unless the manifest marks it DELETE-IF-UNUSED, which a project may delete. A member of a listed
 #    pack is the kit's own whether or not it is unpacked: it is neither a finding when absent nor the project's when present.
+echo
 echo "[v] scripts/ against process/KIT-MANIFEST (reports only; its findings never change the verdict below unless it could not run) — $(cb_src):"
 # BEGIN scripts-manifest arm
 v_man="$CB_TREE/process/KIT-MANIFEST"

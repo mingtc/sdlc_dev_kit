@@ -5753,7 +5753,7 @@ case_check_board_report_prints_findings_first_and_folds_clean_arms() {
   printf '%s\n' "$fold" | grep -F -- '--full' >/dev/null || cf "(2) the folded line does not say where the folded arms are: $fold"
   miss=""
   for tag in $(printf '%s\n' "$full" | grep -oE '^\[([a-z][0-9]*)\]' | sort -u); do
-    printf '%s\n' "$def" | grep -F "$tag" >/dev/null || miss="$miss $tag"
+    printf '%s\n' "$def" | grep -F -e "$tag" -e "${tag%]}: " >/dev/null || miss="$miss $tag"
   done
   [ -z "$miss" ] || cf "(2) arm(s)$miss appear in --full and are neither printed nor named in the default report"
   # (2b) No letter is both printed as an arm and listed as one that found nothing: [c] holds a
@@ -6482,5 +6482,358 @@ case_drift_ack_record_hand_edit_is_a_finding() {
   printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null \
     || cf "(6) the verdict does not clear once each hand edit is acknowledged: $(printf '%s' "$out" | grep -E '⚠|board-drift' | cut -c1-300)"
   finish "[e2]: a commit that touches progress/drift-acknowledged.tsv without being drift-ack.sh's (another subject, a forged subject over two rows) is a finding that holds the verdict, the command's own commit is not, and acknowledging the hand edit clears it"
+  teardown
+}
+
+# _cb_one_entry_register — a register holding one live entry, D-01, in the shipped shape. Prints its mark.
+_cb_one_entry_register() {  # <mark> <file>
+  mkdir -p "$(dirname "$2")"
+  printf '# DECISIONS\n## A. Bucket\n%sD-01 — first\n**Ruling.** Alpha holds.\n**Why.** Reasons.\n**Provenance.** PM.\n' "$1" > "$2"
+}
+
+# =============================================================================
+# CASE — THE REPORT'S TIME BUDGET: REPORT_BUDGET_FILES more tracked files add at most
+# REPORT_BUDGET_SECONDS seconds to the default report (both greppable in check-board.sh). Arm [l]
+# finds citations with one pass over the tree; a reader that starts processes per file blows it.
+# Timed as the difference between two runs on one machine, so a slow host moves both; a pair over the
+# budget is measured once more before it counts. [l] still names a dangling citation among the files.
+# =============================================================================
+case_check_board_more_tracked_files_stay_within_the_time_budget() {
+  cf_reset
+  make_sandbox
+  local registers reg_path reg_mark files secs i t t0 t1 try out
+  registers="$(cb_default REGISTERS)"
+  [ -n "$registers" ] || _fixture_die "${FUNCNAME[0]}: could not derive REGISTERS from the defaults block."
+  reg_path="${registers%%|*}"; reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
+  files="$(sed -n 's/^REPORT_BUDGET_FILES=\([0-9][0-9]*\).*/\1/p' "$REAL_SCRIPTS/check-board.sh" | head -1)"
+  secs="$(sed -n 's/^REPORT_BUDGET_SECONDS=\([0-9][0-9]*\).*/\1/p' "$REAL_SCRIPTS/check-board.sh" | head -1)"
+  case "$files:$secs" in
+    *[!0-9:]*|:*|*:) cf "check-board.sh states no time budget (REPORT_BUDGET_FILES='$files', REPORT_BUDGET_SECONDS='$secs'); measured against 2000 files and 20 seconds"; files=2000; secs=20 ;;
+  esac
+  _cb_one_entry_register "$reg_mark" "$SB_WORK/$reg_path"
+  publish_sandbox
+  t="$(date +%s)"; out="$(cb_run_default)"; t0=$(( $(date +%s) - t ))
+  printf '%s\n' "$out" | grep -F '── board-drift:' >/dev/null || _fixture_die "${FUNCNAME[0]}: the base report printed no verdict: $out"
+  mkdir -p "$SB_WORK/bulk"
+  i=1
+  while [ "$i" -le "$files" ]; do printf 'x = %s\ny = 2\n' "$i" > "$SB_WORK/bulk/f$i.txt"; i=$((i + 1)); done
+  printf 'per [decision: D-99]\n' > "$SB_WORK/bulk/cites a dangling id.md"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[Dev] many files" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  for try in 1 2; do
+    t="$(date +%s)"; out="$(cb_run_default)"; t1=$(( $(date +%s) - t ))
+    [ $((t1 - t0)) -gt "$secs" ] || break
+  done
+  [ $((t1 - t0)) -le "$secs" ] \
+    || cf "$files more tracked files added $((t1 - t0))s to the default report (${t0}s, then ${t1}s), over the ${secs}s budget"
+  printf '%s\n' "$out" | grep -F 'bulk/cites a dangling id.md cites D-99' >/dev/null \
+    || cf "arm [l] no longer names the dangling citation among the many files: $(printf '%s\n' "$out" | grep -F '[l]' -A5 | cut -c1-300)"
+  out="$(cb_run | _cb_l_section)"
+  printf '%s\n' "$out" | grep -E "population checked: 1 marker-form citation\(s\) against .* across [0-9]{4,} file\(s\)" >/dev/null \
+    || cf "arm [l] does not count the whole population: $out"
+  finish "check-board: the files a project tracks beyond the board add no more than the stated time budget to the default report, and arm [l] still reads every one"
+  teardown
+}
+
+# =============================================================================
+# CASE — arm [q] reads a register's git history only under --full: the default report (a session
+# start runs it) walks no history, says so, and the folded line says --full reads it.
+# =============================================================================
+case_check_board_reads_ruling_history_only_under_full() {
+  cf_reset
+  make_sandbox
+  local def full
+  _cb_stamp_fixture
+  def="$(cb_run_default)"; full="$(cb_run | _cb_q_section)"
+  printf '%s\n' "$full" | grep -F "D-01 — its Ruling text changed in ${STAMP_FIX_UNSTAMPED}" >/dev/null \
+    || cf "(control) --full does not name the unstamped change: $full"
+  printf '%s\n' "$def" | grep -F 'its Ruling text changed' >/dev/null \
+    && cf "the default report walked the register's history"
+  printf '%s\n' "$def" | grep -F "$CB_FOLD_LEAD" | grep -F "ruling history" >/dev/null \
+    || printf '%s\n' "$def" | grep -F 'Ruling changes are not read' >/dev/null \
+    || cf "the default report does not say --full reads the ruling history: $(printf '%s\n' "$def" | grep -F "$CB_FOLD_LEAD" | cut -c1-200)"
+  finish "check-board: a register's ruling history is walked under --full and not at session start, and the default report says where it is read"
+  teardown
+}
+
+# =============================================================================
+# CASE — arm [r] reads the cross-cutting mark bare or in the backticks the register's format text
+# prints it in, its finding shows the line to write, and adding the backticked mark later is not a
+# Ruling change in [q]'s history.
+# =============================================================================
+case_check_board_reads_a_backticked_cross_cutting_mark_and_shows_the_line_to_write() {
+  cf_reset
+  make_sandbox
+  local registers reg_path reg_mark reg r q
+  registers="$(cb_default REGISTERS)"
+  [ -n "$registers" ] || _fixture_die "${FUNCNAME[0]}: could not derive REGISTERS from the defaults block."
+  reg_path="${registers%%|*}"; reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"; reg="$SB_WORK/$reg_path"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "init" >/dev/null 2>&1
+  mkdir -p "$(dirname "$reg")"
+  {
+    printf '# DECISIONS\n## A. Bucket\n'
+    printf '%sD-01 — one\n**Ruling.** `[cross-cutting]` Alpha.\n**Why.** W.\n**Provenance.** PM.\n\n' "$reg_mark"
+    printf '%sD-02 — two\n**Ruling.** **`[cross-cutting]`** Beta.\n**Why.** W.\n**Provenance.** PM.\n\n' "$reg_mark"
+    printf '%sD-03 — three\n**Ruling.** Gamma.\n**Why.** W.\n**Provenance.** PM.\n\n' "$reg_mark"
+    printf '%sD-04 — four\n**Ruling.** Delta.\n**Why.** W.\n**Provenance.** PM.\n' "$reg_mark"
+  } > "$reg"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] register" >/dev/null 2>&1
+  sed -i.bak 's/^\*\*Ruling\.\*\* Delta\./**Ruling.** `[cross-cutting]` Delta./' "$reg"; rm -f "$reg.bak"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] mark D-04" >/dev/null 2>&1
+  publish_sandbox
+  r="$(cb_run | _cb_r_section)"; q="$(cb_run | _cb_q_section)"
+  printf '%s\n' "$r" | grep -E 'D-0(1|2|4) is not cited' >/dev/null && cf "a backticked mark is not read: $r"
+  printf '%s\n' "$r" | grep -F 'D-03 is not cited' >/dev/null || cf "(control) the unmarked entry is not reported: $r"
+  printf '%s\n' "$r" | grep -F 'D-03 is not cited' | grep -F '**Ruling.** [cross-cutting] ' >/dev/null \
+    || cf "the finding does not show the line to write: $r"
+  printf '%s\n' "$q" | grep -F 'its Ruling text changed' >/dev/null && cf "adding the backticked mark reads as a Ruling change: $q"
+  finish "check-board: the cross-cutting mark is read bare or backticked, the [r] finding shows the line to write, and adding it is no Ruling change"
+  teardown
+}
+
+# =============================================================================
+# CASE — arms [a] and [d] read the slice tree (progress/subtasks/ and progress/done/subtasks/): a
+# slice moved by hand, a slice whose id disagrees with its file, and two slices with one id are
+# findings; a correct slice and one whose older entries carry no arrow are not.
+# =============================================================================
+case_check_board_reads_slice_cards_for_location_and_id() {
+  cf_reset
+  make_sandbox
+  local a d out ok moved old dis dup
+  _seed_parent KIT-001 >/dev/null
+  ok="$(_seed_subtask KIT-001 s1 dev_complete ok "A slice in place")"
+  printf -- '- 2026-01-02 [Dev] → dev_complete: ready\n' >> "$ok"
+  old="$(_seed_subtask KIT-001 s5 in_progress old "A slice with older entries")"
+  printf -- '- 2026-01-02 [Dev] picked up; the parent stays in `todo`, was → todo before\n' >> "$old"
+  publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null || cf "(control) correct slices do not read clean: $(printf '%s\n' "$out" | grep '⚠' | cut -c1-300)"
+  moved="$(_seed_subtask KIT-001 s2 dev_complete moved "A slice moved by hand")"
+  printf -- '- 2026-01-02 [Dev] → in_progress: pickup\n' >> "$moved"
+  dis="$(_seed_subtask KIT-001 s3 todo disagrees "A slice with a wrong id")"
+  sed -i.bak 's/^id: .*/id: KIT-001-s9/' "$dis"; rm -f "$dis.bak"
+  mkdir -p "$SB_WORK/progress/done/subtasks/KIT-001/qa_complete"
+  dup="$SB_WORK/progress/done/subtasks/KIT-001/qa_complete/KIT-001-s1-again.md"; cp "$ok" "$dup"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[Dev] hand edits" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  out="$(cb_run)"
+  a="$(printf '%s\n' "$out" | _cb_a_section)"
+  d="$(printf '%s\n' "$out" | awk '/^\[d\]/{f=1;print;next} f&&/^(\[|──)/{exit} f')"
+  printf '%s\n' "$a" | grep '⚠' | grep -F 'progress/subtasks/KIT-001/dev_complete/KIT-001-s2-moved.md' | grep -F '→ in_progress' >/dev/null \
+    || cf "[a] does not name the slice moved by hand: $a"
+  local mover='subtask'   # built, so the minting census does not read this assertion as a call of that script
+  printf '%s\n' "$a" | grep '⚠' | grep -F 'KIT-001-s2-moved.md' | grep -F "Next: ./scripts/${mover}.sh move KIT-001-s2 in_progress, or move the file back" >/dev/null \
+    || cf "[a]'s line for the hand-moved slice names no way out: $a"
+  printf '%s\n' "$a" | grep '⚠' | grep -E 's1-|s5-' >/dev/null && cf "[a] names a slice that is in place: $a"
+  printf '%s\n' "$d" | grep '⚠' | grep -F 'KIT-001-s3-disagrees.md' | grep -F 'DISAGREES' >/dev/null || cf "[d] does not name the slice whose id disagrees: $d"
+  printf '%s\n' "$d" | grep '⚠' | grep -F 'DUPLICATE' | grep -F 'KIT-001-s1' >/dev/null || cf "[d] does not name the duplicate slice id: $d"
+  printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null && cf "the verdict reads clean over slice findings"
+  finish "check-board: arms [a] and [d] read the slice tree and name a hand-moved slice, a wrong slice id and a duplicate one"
+  teardown
+}
+
+# =============================================================================
+# CASE — with no <remote>/<trunk> ref arm [l] reads what git lists: tracked and untracked files, never
+# an ignored one and never the kanban worktree.
+# =============================================================================
+case_check_board_working_tree_citations_skip_ignored_files_and_the_kanban_worktree() {
+  cf_reset
+  make_sandbox
+  local registers reg_path reg_mark l
+  registers="$(cb_default REGISTERS)"
+  [ -n "$registers" ] || _fixture_die "${FUNCNAME[0]}: could not derive REGISTERS from the defaults block."
+  reg_path="${registers%%|*}"; reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
+  _cb_one_entry_register "$reg_mark" "$SB_WORK/$reg_path"
+  printf 'ignored/\n' >> "$SB_WORK/.git/info/exclude"
+  mkdir -p "$SB_WORK/ignored" "$SB_WORK/.kanban-wt" "$SB_WORK/notes"
+  printf '[decision: D-91]\n' > "$SB_WORK/ignored/dep.md"
+  printf '[decision: D-92]\n' > "$SB_WORK/.kanban-wt/copy.md"
+  printf '[decision: D-93]\n' > "$SB_WORK/notes/tracked.md"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "init" >/dev/null 2>&1
+  printf '[decision: D-94]\n' > "$SB_WORK/notes/new file.md"
+  l="$(cb_run | _cb_l_section)"
+  printf '%s\n' "$l" | grep -F 'D-93' >/dev/null || cf "(control) a tracked citation is not read: $l"
+  printf '%s\n' "$l" | grep -F 'D-94' >/dev/null || cf "an untracked, unignored citation is not read: $l"
+  printf '%s\n' "$l" | grep -F 'ignored/dep.md' >/dev/null && cf "an ignored file's citation is reported: $l"
+  printf '%s\n' "$l" | grep -F '.kanban-wt/' >/dev/null && cf "the kanban worktree's citation is reported: $l"
+  # a batched read that fails reads every file one by one, so no citation is missed that way
+  _nr_shim_cmd "$SB_TMP/shim-batch" grep '-laiE'
+  l="$(PATH="$SB_TMP/shim-batch:$PATH"; cb_run | _cb_l_section)"
+  printf '%s\n' "$l" | grep -F 'D-93' >/dev/null || cf "(fallback) with the batched read failing, a citation is not reported: $l"
+  finish "check-board: from the working tree, arm [l] reads tracked and untracked files, and no ignored file or kanban worktree copy"
+  teardown
+}
+
+# =============================================================================
+# CASE — a file under progress/ that no arm reads is named (reports only), the kit's own stores are
+# not, and a source with no declared column at all is not a clean board.
+# =============================================================================
+case_check_board_names_unread_progress_paths_and_a_missing_board() {
+  cf_reset
+  make_sandbox
+  local out p s
+  _seed_parent KIT-001 >/dev/null; _seed_subtask KIT-001 s1 todo ok "A slice" >/dev/null
+  printf 'sha\trole\tdate\treason\n' > "$SB_WORK/progress/drift-acknowledged.tsv"
+  printf '# notes\n' > "$SB_WORK/progress/README.md"
+  : > "$SB_WORK/progress/history/INDEX.md"
+  publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep -F 'no arm reads it' >/dev/null && cf "(control) the kit's own stores are named as unread: $(printf '%s\n' "$out" | grep -F 'no arm reads it')"
+  mkdir -p "$SB_WORK/progress/review" "$SB_WORK/progress/todo/sub"
+  for p in review/KIT-002-a.md todo/sub/KIT-003-b.md KIT-004-c.md todo/KIT-005.txt 'subtasks/KIT-001/KIT-001-s2-d.md'; do : > "$SB_WORK/progress/$p"; done
+  s="$(cb_run)"   # uncommitted: the trunk does not hold them yet
+  printf '%s\n' "$s" | grep -F 'no arm reads it' >/dev/null && cf "a stray the trunk does not hold is named: $(printf '%s\n' "$s" | grep -F 'no arm reads it')"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] stray cards" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  out="$(cb_run)"
+  for p in review/KIT-002-a.md todo/sub/KIT-003-b.md KIT-004-c.md todo/KIT-005.txt 'subtasks/KIT-001/KIT-001-s2-d.md'; do
+    printf '%s\n' "$out" | grep '⚠' | grep -F "progress/$p" | grep -F 'no arm reads it' >/dev/null || cf "progress/$p is not named as read by no arm"
+  done
+  printf '%s\n' "$out" | grep -B8 -F 'progress/KIT-004-c.md' | grep -E '^\[a\].*reports only' >/dev/null || cf "the unread-path lines are not under a 'reports only' header of arm [a]"
+  printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null || cf "unread paths moved the verdict (reports only): $(printf '%s\n' "$out" | grep '⚠' | cut -c1-200)"
+  git -C "$SB_WORK" rm -q -r progress >/dev/null 2>&1; sbcommit -q -m "[PM] no board" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep '⚠' | grep -F 'no declared column' >/dev/null || cf "a missing board is not warned about: $(printf '%s\n' "$out" | _cb_a_section)"
+  printf '%s\n' "$out" | grep '⚠' | grep -F 'no declared column' | grep -F 'commit and push the kit if day one has not' >/dev/null || cf "the missing-board line does not say a trunk read before day one pushed the kit meets it: $(printf '%s\n' "$out" | _cb_a_section)"
+  printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null && cf "a missing board reads clean"
+  printf '%s\n' "$out" | grep -E '✓ none.*0 column\(s\) read' >/dev/null && cf "arm [d] prints a ✓ over no column"
+  finish "check-board: a file under progress/ no arm reads is named, the kit's own stores are not, and a source with no board column is not clean"
+  teardown
+}
+
+# =============================================================================
+# CASE — a finished upgrade checklist's 'finish it' line is not folded away, by the default report or
+# by the SessionStart hook.
+# =============================================================================
+case_check_board_does_not_fold_a_finished_upgrade_checklist() {
+  cf_reset
+  make_sandbox
+  local cl out hout
+  cl="$(sed -n "s/^UPGRADE_CHECKLIST='\([^']*\)'\$/\1/p" "$SB_WORK/scripts/kit-upgrade.sh" | head -1)"
+  [ -n "$cl" ] || _fixture_die "${FUNCNAME[0]}: could not derive UPGRADE_CHECKLIST from kit-upgrade.sh."
+  mkdir -p "$SB_WORK/process" "$(dirname "$SB_WORK/$cl")"
+  printf '1.0.0\n' > "$SB_WORK/process/KIT-VERSION"
+  printf 'target: 1.1.0\n\n- [x] one\n- [x] two\n' > "$SB_WORK/$cl"
+  publish_sandbox
+  out="$(cb_run_default)"
+  printf '%s\n' "$out" | grep -F -- '--finish --into' >/dev/null || cf "the default report folds the finish instruction: $(printf '%s\n' "$out" | grep -F "$CB_FOLD_LEAD" | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F "$CB_FOLD_LEAD" | grep -F '[o]' >/dev/null && cf "[o] is listed as having no findings while it asks for a finish"
+  hout="$(CLAUDE_PROJECT_DIR="$SB_WORK" bash "$SB_WORK/scripts/hooks/session-start.sh" 2>&1 </dev/null)" || true
+  printf '%s\n' "$hout" | grep -F -- '--finish --into' >/dev/null || cf "the SessionStart hook drops the finish instruction"
+  finish "check-board: a finished upgrade checklist keeps its finish instruction in the default report and the session-start output"
+  teardown
+}
+
+# =============================================================================
+# CASE — the report's shape: each arm's first heading follows a blank line, no folded label is a bare
+# '#2', and [f0]'s warning sits under a heading that says it reports only.
+# =============================================================================
+case_check_board_headings_and_folded_labels() {
+  cf_reset
+  make_sandbox
+  local full def bad head
+  publish_sandbox
+  mkdir -p "$SB_WORK/requirements"; printf 'draft\n' > "$SB_WORK/requirements/draft.md"
+  full="$(cb_run)"; def="$(cb_run_default)"
+  # a letter's later readings may follow each other; the first heading of each letter is set apart
+  bad="$(printf '%s\n' "$full" | awk '/^\[[a-z][0-9]*\]/ { t = $1; if (t != last && prev !~ /^[[:space:]]*$/) print; last = t } { prev = $0 }')"
+  [ -z "$bad" ] || cf "arm heading(s) with no blank line before: $(printf '%s' "$bad" | cut -c1-120 | tr '\n' '|')"
+  printf '%s\n' "$def" | grep -F "$CB_FOLD_LEAD" | grep -F ' #' >/dev/null && cf "a folded label is a bare repeat: $(printf '%s\n' "$def" | grep -F "$CB_FOLD_LEAD")"
+  head="$(printf '%s\n' "$full" | awk '/^\[[a-z][0-9]*\]/ { h = $0 } index($0, "[f0]") && /⚠/ { print h; exit }')"
+  [ -n "$head" ] || cf "(control) [f0] did not warn about an untracked requirements file"
+  case "$head" in *'reports only'*) : ;; *) cf "[f0]'s warning sits under a deciding heading: $head" ;; esac
+  finish "check-board: headings are set apart, folded labels name their reading, and [f0]'s warning is under a reports-only heading"
+  teardown
+}
+
+# =============================================================================
+# CASE — --help names the environment the report reads, and the report is about its own repository:
+# CLAUDE_PROJECT_DIR is followed only by a copy of the script that sits in no repository.
+# =============================================================================
+case_check_board_help_names_its_environment_and_reports_its_own_repository() {
+  cf_reset
+  make_sandbox
+  publish_sandbox
+  local help v other out loose
+  help="$( cd "$SB_WORK" && ./scripts/check-board.sh --help 2>&1 )"
+  for v in CLAUDE_PROJECT_DIR KWT_REMOTE DQ_FILE CORPUS_FILE; do
+    printf '%s\n' "$help" | grep -F "$v" >/dev/null || cf "--help does not name $v"
+  done
+  other="$SB_TMP/other"; git init -q "$other" >/dev/null 2>&1
+  out="$(CLAUDE_PROJECT_DIR="$other" "$SB_WORK/scripts/check-board.sh" --full 2>&1)"
+  printf '%s\n' "$out" | grep -E "^   repo: .*/${SB_WORK##*/}\$" >/dev/null \
+    || cf "an inherited CLAUDE_PROJECT_DIR retargets the report: $(printf '%s\n' "$out" | grep '^   repo:')"
+  loose="$SB_TMP/loose"; mkdir -p "$loose"; cp -R "$SB_WORK/scripts" "$loose/scripts"
+  if git -C "$loose" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    cf "(control) the scratch directory is inside a repository, so the fallback has no subject"
+  else
+    out="$(CLAUDE_PROJECT_DIR="$SB_WORK" "$loose/scripts/check-board.sh" --full 2>&1)"
+    printf '%s\n' "$out" | grep -F "   repo: $SB_WORK" >/dev/null \
+      || cf "a script in no repository ignores CLAUDE_PROJECT_DIR: $(printf '%s\n' "$out" | grep '^   repo:')"
+  fi
+  finish "check-board --help names its environment variables, and CLAUDE_PROJECT_DIR retargets only a copy that sits in no repository"
+  teardown
+}
+
+# =============================================================================
+# CASE — arm [e] reports an unprefixed commit once when it is also a merge's second parent.
+# =============================================================================
+case_check_board_reports_a_merged_unprefixed_commit_once() {
+  cf_reset
+  make_sandbox
+  publish_sandbox
+  local sha out n
+  git -C "$SB_WORK" checkout -q -b side >/dev/null 2>&1
+  printf 'x\n' > "$SB_WORK/x.txt"; git -C "$SB_WORK" add x.txt >/dev/null 2>&1
+  sbcommit -q --no-verify -m "untagged on a side branch" >/dev/null 2>&1
+  sha="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  MSG_OK=1 git -C "$SB_WORK" merge -q --no-ff --no-verify -m "Merge branch 'side'" side >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  out="$(cb_run)"
+  n="$(printf '%s\n' "$out" | grep -c "⚠ $sha subject lacks")"
+  [ "$n" = 1 ] || cf "the commit $sha is reported $n time(s): $(printf '%s\n' "$out" | grep '⚠' | cut -c1-200)"
+  finish "check-board arm [e]: a commit that is also a merge's second parent is reported once"
+  teardown
+}
+
+# =============================================================================
+# CASE — the header's arm list and the print order hold the same arms, in the same order, [e2]
+# included: the two derivations the header names.
+# =============================================================================
+case_check_board_header_arm_list_matches_the_print_order() {
+  cf_reset
+  local s="$REAL_SCRIPTS/check-board.sh" printed listed
+  printed="$(grep -oE '^[[:space:]]*echo "\[[a-z][0-9]*\]' "$s" | grep -oE '\[[a-z][0-9]*\]' | uniq | tr '\n' ' ')"
+  listed="$(grep -E '^#   \([a-z][0-9]*\)' "$s" | sed -E 's/^#   \(([a-z][0-9]*)\).*/[\1]/' | tr '\n' ' ')"
+  case "$printed" in *'[e2]'*) : ;; *) cf "(control) the print order holds no [e2]: $printed" ;; esac
+  [ "$printed" = "$listed" ] || cf "the header lists '$listed' and the script prints '$printed'"
+  grep -F "grep -oE '^[[:space:]]*echo \"\\[[a-z][0-9]*\\]'" "$s" >/dev/null || cf "the header's own derivation does not see a numbered arm"
+  finish "check-board.sh's header lists every arm it prints, [e2] included, in print order"
+}
+
+# =============================================================================
+# CASE — the push advice for unpublished commits follows the kanban worktree's witness rule: publish
+# only what an op of yours failed to publish, ask otherwise.
+# =============================================================================
+case_check_board_push_advice_follows_the_witness_rule() {
+  cf_reset
+  make_sandbox
+  publish_sandbox
+  local f2 f1 out
+  git -C "$SB_WORK" worktree add -q --detach "$SB_WORK/.kanban-wt" "origin/$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: no board worktree"
+  printf 'x\n' > "$SB_WORK/.kanban-wt/x.txt"; git -C "$SB_WORK/.kanban-wt" add x.txt >/dev/null 2>&1
+  MSG_OK=1 git -C "$SB_WORK/.kanban-wt" commit -q --no-verify -m "[PM] stranded" >/dev/null 2>&1
+  printf 'y\n' > "$SB_WORK/y.txt"; git -C "$SB_WORK" add y.txt >/dev/null 2>&1
+  sbcommit -q -m "[PM] local metadata" >/dev/null 2>&1
+  out="$(cb_run)"
+  f2="$(printf '%s\n' "$out" | grep -A2 -F '[f2] .kanban-wt')"
+  f1="$(printf '%s\n' "$out" | grep -A2 -F '[f1] main checkout')"
+  printf '%s\n' "$f2" | grep -F 'AHEAD' >/dev/null || _fixture_die "${FUNCNAME[0]}: [f2] did not see the stranded commit: $f2"
+  printf '%s\n' "$f2" | grep -F 'push them —' >/dev/null && cf "[f2] still says to push whatever is there: $f2"
+  printf '%s\n' "$f2" | grep -F 'saw an op of yours fail' >/dev/null || cf "[f2] does not name who may publish: $f2"
+  printf '%s\n' "$f2" | grep -F './scripts/ask.sh' >/dev/null || cf "[f2] names no ask route: $f2"
+  printf '%s\n' "$f1" | grep -F 'if you made them' >/dev/null || cf "[f1] does not say who publishes the main checkout's commits: $f1"
+  printf '%s\n' "$f1" | grep -F './scripts/ask.sh' >/dev/null || cf "[f1] names no ask route: $f1"
+  finish "check-board's push advice: the kanban worktree's commits are published only by who saw them fail, the main checkout's by who made them, otherwise ask"
   teardown
 }

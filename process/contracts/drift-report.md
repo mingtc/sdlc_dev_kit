@@ -351,10 +351,11 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
    full, then ONE line naming each arm it folded, then the verdict. *Why:* a cut report keeps its head,
    and a head made of clean headings keeps nothing a reader must act on. *What may be folded:* an arm whose wording the kit controls, one that prints a finding with a `⚠` and says so when it skips, when it holds neither; and an arm it does not control (an extension arm) only when it is **positively** clean, that is, one with no finding or skip wording, at least one ✓, nothing under its heading but ✓ lines, and no status-3 line naming it. A status-3 arm, a skipped check, a line without ✓ and an extension arm that signals a finding in its own words are not folded, because a rule that folds everything it cannot recognise as a finding drops the findings it cannot recognise. *What may not change:* the
    verdict line and every line of every unfolded arm print exactly as the full report prints them; a
-   folded arm is **named** (by heading where its letter also heads an arm that is printed), never
+   folded arm is **named** (by heading where its letter heads more than one section), never
    silently absent (item 1); and the full report, with each reading's count and source (items 2 and 3),
    stays one option away and the folded line names that option. The shipped report folds by default and
-   prints the full one under `--full`. A verdict that is not clean while no arm printed a finding line is said to be set by an arm that printed none, and the deciding arms print in full. The graduation arm keeps its verdict and `hooks:` lines when the
+   prints the full one under `--full`, which alone walks a register's history (the one reading the two differ in; the folded line says so).
+   A section holding a `↳` line (something still to do) is not folded. A verdict that is not clean while no arm printed a finding line is said to be set by an arm that printed none, and the deciding arms print in full. The graduation arm keeps its verdict and `hooks:` lines when the
    rest of it folds, because the day-one checklist and the manual send a session to them.
 7. **No answer is not a pass.** A check that selected nothing, could not read its input, or whose library is
    absent or half loaded says *did not run*, with a `⚠` line, and does not let the verdict read `clean`, `PASS`
@@ -437,17 +438,20 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   board mover's auxiliary worktree — because invariant 6 requires the enumeration, not a fixed
   count of them. **[f0]** is a reading of neither home: it reports the primary checkout's uncommitted
   and untracked paths, which no other arm reads, and carries a `⚠` only for a path in a place an arm
-  would read. It reports only. So do **[f3]**, a remote branch left behind by a landed card, and
-  **[f4]**, a linked worktree left behind; both print under the one `[f]` header. Invariant 5 is implemented by
+  would read. It reports only, under its own `[f]` header. So do **[f3]**, a remote branch left behind by a landed card, and
+  **[f4]**, a linked worktree left behind; both print under another. Invariant 5 is implemented by
   `scripts/drift-ack.sh` (the record's one writer) and `scripts/lib/drift-window.sh` (the window and its reader), not by `check-board.sh`.
 - **THE LETTERING RUNS PAST THE NUMBERED INVARIANTS.** § 2's unnumbered invariants are contracted
   too, and their arms follow **[g]**; the implementation also carries lettered sections that
   implement no § 2 invariant — reports it finds worth printing. *"In the order above" binds the arms
   that implement invariants 1-7; it says nothing about where a later letter prints.* **Derive both the letters and their order
   from the file**, never from this sheet:
-  `grep -oE '^[[:space:]]*echo "\[[a-z]\]' scripts/check-board.sh | grep -oE '\[[a-z]\]' | uniq`.
+  `grep -oE '^[[:space:]]*echo "\[[a-z][0-9]*\]' scripts/check-board.sh | grep -oE '\[[a-z][0-9]*\]' | uniq`.
   Whatever it prints must be in letter order, once each, and must match the enumeration in that
   file's own header — that is the implementation's obligation to itself, not this sheet's to it.
+- **`[a]` and `[d]` read the slice cards too** (`progress/subtasks/`; `[a]` judges a slice by the movers' arrow entry only). `[a]` also
+  holds a source with no declared column not clean (item 7) and names each file under `progress/` no arm reads (reports
+  only). With no trunk ref, `[l]` reads what git lists, never an ignored file or the kanban worktree.
 - **An arm that implements no § 2 invariant MUST NOT change the verdict.** That is the one thing this sheet
   does bind about the extras, and it follows from § 2: the verdict answers *is the board drifting*,
   so a reading that is not a drift invariant may report and may never redden. A column of recorded
@@ -493,14 +497,10 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   property the branch touches; an arm that only reports here still only reports — the refusal rests
   on the landing's own operand, the diff, and never on this report's verdict. One implementation per
   property is the obligation: a second reader of any of them is the one that disagrees.
-- Its thresholds each have one home — the reviewed-and-done depth in `scripts/config.sh`, the rest named
-  constants at the top of that file — **a seam, not a contract term.**
-  They bound the depth at which the reviewed-and-done column is due for a sweep, and the sizes at
-  which the running log is due for rotation — its current section and the whole file being
-  separately bounded. **Read them from the file** rather than from any document, and **read how
-  many there are from the file too**.
-  The **section**-size one is also the constant
-  [`../doctrine/lookup-tables.md`](../doctrine/lookup-tables.md) § A.1 reuses for its index
+- Its thresholds each have one home — the reviewed-and-done depth in `scripts/config.sh`, the rest, the report's time
+  budget among them, named constants at the top of that file — **a seam, not a contract term.** **Read them from the
+  file** rather than from any document, and **read how many there are from the file too**. The log's **section**-size one
+  is also the constant [`../doctrine/lookup-tables.md`](../doctrine/lookup-tables.md) § A.1 reuses for its index
   trigger, deliberately, so that one idea does not carry two numbers.
 - Check 5 derives the legal role set from the enforcing rule rather than restating it; see
   [commit-attribution.md](commit-attribution.md).
