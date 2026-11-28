@@ -913,7 +913,7 @@ case_a_killed_kit_upgrade_is_finished_by_running_it_again() {
   if [ -z "$nf" ]; then cf "(control) no kill point fell between the checklist and the record"; else
     rm -rf "$run"; cp -R "$SB_WORK" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
     _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$nf" KILL_COUNT="$SB_TMP/count"
-    sed -i.bak 's/^- \[ \] /- [x] /' "$run/process/UPGRADE-CHECKLIST.md"; rm -f "$run/process/UPGRADE-CHECKLIST.md.bak"
+    sed -i.bak -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$run/process/UPGRADE-CHECKLIST.md"; rm -f "$run/process/UPGRADE-CHECKLIST.md.bak"
     "${G[@]}" -C "$run" add -A >/dev/null 2>&1; "${G[@]}" -C "$run" commit -q -m "the upgrade, marked" >/dev/null 2>&1
     out="$( cd "$run" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec3" ./scripts/kit-upgrade.sh --finish --into "$run" 2>&1 </dev/null )" || cf "(finish) --finish after a kill at write $nf exited nonzero: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     grep -F -x "module example $MU_NEWVER" "$run/process/MODULES" >/dev/null || cf "(finish) --finish stamped the kit and left the module at its old version: $(grep -E '^(module|pending)' "$run/process/MODULES" | tr '\n' '|')"
@@ -1277,7 +1277,7 @@ MU_VF_EOF
   _mu_up "$SB_WORK"
   [ "$_mu_rc" -eq 0 ] || { cf "(a) the upgrade exited $_mu_rc: $(_mu_flat)"; return 1; }
   [ "$(grep -c 'Action required, \[' "$SB_WORK/process/UPGRADE-CHECKLIST.md")" = 2 ] || cf "(a) the checklist should carry the module's two Action required items and no more: $(grep -F 'Action required' "$SB_WORK/process/UPGRADE-CHECKLIST.md" | cut -c1-100 | tr '\n' '|')"
-  sed -i.bak 's/^- \[ \] /- [x] /' "$SB_WORK/process/UPGRADE-CHECKLIST.md"; rm -f "$SB_WORK/process/UPGRADE-CHECKLIST.md.bak"
+  sed -i.bak -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$SB_WORK/process/UPGRADE-CHECKLIST.md"; rm -f "$SB_WORK/process/UPGRADE-CHECKLIST.md.bak"
   _mu_land "the upgrade, marked"
 }
 
@@ -1581,7 +1581,7 @@ case_a_real_kit_upgrade_with_a_module_enabled_runs_to_finish() {
   [ "$(grep -c '^- \[ \] ' "$cl")" = 2 ] || cf "(a) the checklist holds $(grep -c '^- \[ \] ' "$cl") item(s), want the module's two and nothing else: $(grep '^- \[' "$cl" | cut -c1-120 | tr '\n' '|')"
 
   # mark, commit, finish.
-  sed -i.bak 's/^- \[ \] /- [x] /' "$cl"; rm -f "$cl.bak"
+  sed -i.bak -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl"; rm -f "$cl.bak"
   git -C "$old" add -A >/dev/null 2>&1; MSG_OK=1 "${G[@]}" -C "$old" commit -q -m "the upgrade, marked"
   rc=0; out="$( cd "$old" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec-fin" ./scripts/kit-upgrade.sh --finish --into "$old" 2>&1 </dev/null )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(b) --finish exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"

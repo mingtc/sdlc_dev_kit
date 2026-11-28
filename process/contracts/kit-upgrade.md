@@ -82,6 +82,13 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   enabled module's new version leaves to a person, and each naming where its
   instruction lives.
   *Why:* a deferred upgrade carried in a session's working memory is lost at the next handover.
+- **A merge item marked done was merged.** The first run records each merge target's sha256 beside the staged copies
+  (`.kit-upgrade/merge-shas`, `-` for a file that was absent); finishing refuses (`upgrade-merge-unchanged`) an item
+  marked done (any mark but a space or `[k]`: the finish counts every such mark as done) whose file still holds that sha256, since stamping would record the kit's change as taken and never offer
+  it again. An item the project means to leave as it is is marked `- [k]` (kept): finishing accepts it and the archive
+  lists it. The item for a deleted add-on's directory names no single file and is not judged.
+  *Why:* a mark says someone merged; the file is the only witness, and the one case it can refute (nothing changed) is
+  the case that loses the change for good.
 - **The tree's version is stamped only when every item is marked done**, never by the first run.
   *Why:* a version that moves before the work does tells the next reader the work is done.
 - **The marked checklist outlives the upgrade, in the tree.** Finishing moves it to
@@ -141,6 +148,7 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) Â
 | Rule id | When |
 |---|---|
 | `upgrade-no-target` | no tree to upgrade was named (a usage error) |
+| `upgrade-dry-run-finish` | `--dry-run` was given with `--finish`, which has no preview (a usage error) |
 | `upgrade-target-not-a-repo` | the named tree is not the top level of a git work tree |
 | `upgrade-source-not-a-kit` | the running copy is not inside an unpacked kit (the message names which of `process/KIT-MANIFEST` and `process/KIT-VERSION` is missing; a clone of the kit's repository has no manifest until `scripts/kit-manifest.sh` writes it), or its manifest names a file it lacks or an unsafe path |
 | `upgrade-source-is-target` | the running copy is the tree's own, so it would upgrade the tree to itself |
@@ -157,6 +165,7 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) Â
 | `upgrade-staging-edited` | finishing was asked for while a staged file it reads has uncommitted edits, a staged copy of the new kit's notes no longer hashes to the staged manifest's row for it, the item list differs from the one the staged notes give, or a module item has no entry in its staged notes |
 | `upgrade-checklist-item-missing` | finishing was asked for and the checklist no longer holds an Action required item the first run wrote to it (deleted, renumbered, or re-worded past its key) |
 | `upgrade-checklist-unmarked` | finishing was asked for with an item still unmarked |
+| `upgrade-merge-unchanged` | finishing was asked for while a merge item marked done (any mark but `[k]`) names a file that still holds what it held when the upgrade was staged (mark it `[k]` to keep it) |
 | `upgrade-open-card-refused` | finishing was asked for while an open card would still be refused by the new kit's landing checks |
 | `upgrade-verify-failed` | finishing was asked for while a marked Action required item's `Verify:` command exits non-zero |
 | `upgrade-archive-exists` | finishing was asked for, the two versions differ, and `process/upgrades/<from>-to-<to>.md` already exists |
@@ -186,11 +195,19 @@ there becomes a merge item, and the run says why. Never a guess.
 
 ## 5. MINIMAL INTERFACE
 
-**In:** the new kit; the tree to upgrade; whether to start or to finish.
+**In:** the new kit; the tree to upgrade; whether to start, to finish, or only to preview the start (`--dry-run`).
 **Out:** a tree with the unconflicted files taken, the rest staged, and a checklist â€” or, on finish, a
 stamped version; a summary of what was done and what to commit.
 **Not in:** committing, resolving a merge, or applying an Action required item. Those are the
 project's work.
+
+**The preview.** `--dry-run` runs the start exactly as far as the point where it would first write, and prints the plan there:
+the files it would replace, add, stage for a merge, or list as no longer shipped, the Action required items, and the counts
+a real run prints. It writes nothing in the tree: no file, no staging directory, no checklist, no module record, and no
+progress record for a refusal (a refusal the start would make is made, with its message and exit status, and its record goes
+to a scratch directory). It does not run the landing checks over the open cards, which read the staged copy of the new kit's
+libraries, and says so. *Why:* an adopter must be able to ask what an upgrade will do without being left a half-staged tree.
+It does not combine with `--finish`.
 
 ## 6. REFERENCE IMPLEMENTATION
 
@@ -203,7 +220,7 @@ project's work.
 - `scripts/check-board.sh` arm `[o]` â€” KIT-CLASS: KIT. Reports the tree's version form and an open
   checklist's unmarked items; it never changes the verdict.
 
-## 7. THE `Verify:` LINE
+## 7. THE `Verify:` LINE AND THE `Delete:` LINE
 
 An Action required entry in `KIT-RELEASE-NOTES.md` (or `KIT-RELEASE-HISTORY.md`, which holds the older
 releases; both are read by the one reader) may carry one line, indented under its bullet, that
@@ -211,6 +228,12 @@ starts `Verify:` and holds one shell command to the end of the line. The command
 action is done in an adopted tree, and also exits 0 in a tree the entry does not apply to; it reads the
 tree and changes nothing. The notes' first `Verify:` line of an entry is the one read; the single reader
 is `notes_items` in `scripts/kit-upgrade.sh`.
+
+The same entry may carry one indented `Delete: <path> â€¦` line, which lists, separated by spaces, the paths it requires
+deleted (a directory path stands for everything under it; `notes_deletes` in `scripts/kit-upgrade.sh` reads it, leaving `notes_items`' rows as the release gate reads them). The checklist item for a file the new kit no longer ships,
+when the list names it, says the release notes require it deleted and names the entry, and does not offer to keep it; a
+removed file no entry names keeps the keep-or-delete item. *Why:* an entry's `Verify:` line refuses the file's presence,
+so an item that offered to keep it contradicted the entry and could only end in a refusal at the finish.
 
 - **First run:** the item for that entry ends `Verify: <command>`, and the new kit's notes and history are staged as
   `.kit-upgrade/KIT-RELEASE-NOTES.md.kit-new` and `.kit-upgrade/KIT-RELEASE-HISTORY.md.kit-new`, with the
