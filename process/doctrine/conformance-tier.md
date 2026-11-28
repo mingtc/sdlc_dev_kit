@@ -107,8 +107,7 @@ to invent a third category.
 
 *Contributed by an external adoption run* — a real interactive application taken through this kit
 end to end, with § A applied test by test and audited by a fresh-eyes reviewer. The rules below are
-**framework-agnostic**; the mechanics of the run that produced them are quarantined in the example
-box at the end.
+**framework-agnostic**.
 
 **The tier question ports unchanged. For a UI it resolves along exactly one seam: semantics vs
 rendering.**

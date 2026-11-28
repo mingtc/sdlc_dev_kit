@@ -170,7 +170,8 @@ can wait, nor the reverse.**
 ## § B — Your project's instance — **fill this in**
 
 > **PROJECT INSTANCE.** Nothing here is inherited. The kit ships files already over § A.1's trigger
-> (the process manual and the larger role docs) with no index of their own: they are your first rows.
+> (the process manual and any other consulted file over the trigger, by § A.1's `wc -c`) with no
+> index of their own: they are your first rows.
 
 **What goes here:**
 
@@ -191,3 +192,8 @@ can wait, nor the reverse.**
 6. **What you did NOT build, and why** — deferred index work belongs in your deferred-work queue
    with an origin, a size, a deferral reason and a wake condition. A guard that would be **red on
    arrival by design** (because the diet it demands has not happened) is *queued*, not landed.
+7. **Every index row whose words a guard pins, by name** — so a diet pass leaves those words in the
+   parent index: moved a hop away into a child index, they redden a guard the worker shortening rows
+   never knew existed.
+8. **That each neighbour sheet cited for a constant's lineage was checked to contain it** — a cited
+   section that does not exist is the same defect as a bare `file:line`.

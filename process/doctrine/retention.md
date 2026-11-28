@@ -232,8 +232,8 @@ thing you MAY do, never a thing you OWE.**
 ## B. Your project's instance — **fill this in**
 
 > **PROJECT INSTANCE from here down.** Nothing here is inherited. On day one, § A is live and § B
-> holds only the first three rows below — a project with no retirements has an empty ledger and
-> that is the correct state.
+> holds only the first three bullets below (the ledger path, the trunk, any provisional-id caveat) —
+> a project with no retirements has an empty ledger and that is the correct state.
 
 **What goes here:**
 
