@@ -40,7 +40,7 @@
 # is the move `git mv -f CLAUDE.md AGENTS.md`.
 #
 # The checklist gets one item per Action required entry in each process/KIT-RELEASE-NOTES.md
-# (and process/KIT-RELEASE-HISTORY.md, which holds the older releases) section newer than the project's process/KIT-VERSION (an X.Y.Z+<tree> version is read as
+# (and process/KIT-RELEASE-HISTORY.md, which holds older releases' entries) section newer than the project's process/KIT-VERSION (an X.Y.Z+<tree> version is read as
 # process/KIT-RELEASE-NOTES.md § How versions work defines it), plus one per merge, removal or blocked scaffolding path.
 # The first run never stamps process/KIT-VERSION. --finish refuses while any item is "- [ ]", or
 # while the marked checklist is uncommitted or lacks an item the first run wrote, or while a staged

@@ -168,7 +168,7 @@ Code lives on the worktree/work branch; kanban state and metadata on the trunk. 
 
 ## Dogfooding rounds — delivery, not grading
 
-Driving a round, you deliver and do not grade: [`dogfooding.md`](../../process/doctrine/dogfooding.md) § A.4, A.6, A.7.
+Driving a round, you deliver and do not grade: `process/doctrine/dogfooding.md` § A.4, A.6, A.7 (`rituals` pack).
 
 ## Project duties
 

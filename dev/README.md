@@ -136,7 +136,7 @@ reading rules, which is the whole reason the split is worth a directory.
      round, in the change that closes it.
 
      These are NOT ordinary snapshots: a round's transcripts and captures are the EVIDENCE its
-     findings were re-verified against (process/doctrine/dogfooding.md § A.3), and a later reader
+     findings were re-verified against (process/doctrine/dogfooding.md § A.3, rituals pack), and a later reader
      re-checks them. They are retained under process/doctrine/retention.md — park beats delete —
      and raw measured truth uses process/templates/CAPTURE.template.md. -->
 

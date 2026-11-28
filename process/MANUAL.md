@@ -888,9 +888,9 @@ ceremony, and ceremony measures nothing.
 
 | Ritual | The question it answers | Doctrine |
 |---|---|---|
-| **Regeneration spike** | Does the **corpus** rebuild the product — and does the acceptance tier notice where the rebuild got it *wrong*? | [`doctrine/calibration.md`](doctrine/calibration.md) § A.1 |
-| **Seed acceptance test** | Does the **process** transplant to a project it was not written for — and which steps had to be guessed? | [`doctrine/calibration.md`](doctrine/calibration.md) § A.2 |
-| **Dogfooding round** | Does a competent stranger, **holding only what ships**, get where they were going? | [`doctrine/dogfooding.md`](doctrine/dogfooding.md) |
+| **Regeneration spike** | Does the **corpus** rebuild the product — and does the acceptance tier notice where the rebuild got it *wrong*? | `doctrine/calibration.md` § A.1 |
+| **Seed acceptance test** | Does the **process** transplant to a project it was not written for — and which steps had to be guessed? | `doctrine/calibration.md` § A.2 |
+| **Dogfooding round** | Does a competent stranger, **holding only what ships**, get where they were going? | `doctrine/dogfooding.md` |
 
 The first two grade your **artifacts**; the round grades the **encounter**, and its findings are
 mostly about *words* — documentation, error text, naming, defaults — which is the surface the other
@@ -905,12 +905,12 @@ two cannot see and the gates never touch.
   most common way a good round's output gets ignored.
 - **Declare the honest limits, or you have findings but not a measurement.** Blinding is
   honour-system, leaks are recorded, and **what the ritual never exercised is named as unproven,
-  not passed** ([`doctrine/calibration.md`](doctrine/calibration.md) § A.3).
+  not passed** (`doctrine/calibration.md` § A.3).
 
-A round has a document pair of its own, beside the launch pack and run report that authorize and
-close an orchestrated *run*: [`templates/round-pack.template.md`](templates/round-pack.template.md)
-and [`templates/round-report.template.md`](templates/round-report.template.md). **A run delivers
-work; a round measures how the delivered thing is met** — keep the two words apart.
+Both doctrine sheets, and a round's own document pair, beside a run's launch pack and run report
+(`templates/round-pack.template.md`, `templates/round-report.template.md`), ship as the `rituals`
+pack: `./scripts/pack.sh unpack rituals` before you hold a ritual. **A run delivers work; a round
+measures how the delivered thing is met** — keep the two words apart.
 
 ## The fix-execution phase — MANDATORY for a slate minted from findings
 
@@ -959,8 +959,8 @@ dispatched one leg per surface. The reasoning, and the rules behind these two st
 ## Doctrine — the files this manual points at
 
 Doctrine is the *reasoning* behind a rule, kept out of this manual.
-Every one of them lives in [`doctrine/`](doctrine/) and travels with it — **the directory listing
-is the count**, and this table is the index. A new sheet joins this table **in the same change**
+Every one of them lives in [`doctrine/`](doctrine/) (a row marked *pack* once unpacked) and travels
+with it — **the directory listing, unpacked, is the count**, and this table is the index. A new sheet joins this table **in the same change**
 that creates it; a table that lags is how a sheet becomes invisible.
 
 | File | The pattern it states | Where this manual points at it |
@@ -970,7 +970,7 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`commit-hygiene.md`](doctrine/commit-hygiene.md) | What a commit owes beyond its content: no generated co-author trailers, a role-prefixed subject enforced at write time, hand the commit then read `git status -sb`, never end a landing on an unpushed looks-pushed state, and — where a change's operands straddle the two commit lanes — the gate's unit is the **set**, not the file. | § Branching and role attribution |
 | [`model-provisioning.md`](doctrine/model-provisioning.md) | How a dispatched worker is provisioned (model + effort per work class), the leaf rule (a worker does not spawn workers), and the rule that a ladder is only real where a harness knob exists. | The role docs that carry a *"Model & effort contract"* section |
 | [`conformance-tier.md`](doctrine/conformance-tier.md) | **Which tests pin the PRODUCT rather than this implementation** — one question (*"if this fails after a rewrite, is the product wrong, or merely different?"*), sorted into tiers, marked by whoever writes the test. | Here |
-| [`calibration.md`](doctrine/calibration.md) | **The two available rituals that measure the kit's own claims** — a regeneration spike and a seed acceptance test; the **findings list is the deliverable**. Available, never an obligation. | § The measurement rituals |
+| `calibration.md` (`rituals` *pack*) | **The two available rituals that measure the kit's own claims** — a regeneration spike and a seed acceptance test; the **findings list is the deliverable**. Available, never an obligation. | § The measurement rituals |
 | [`retention.md`](doctrine/retention.md) | **Park beats delete, and the one narrow class that may be retired** — a SPENT, unreferenced prose document, ledgered under a contract of named fields and verified by a retirement-QA leg that runs the fetch-back. | The project doc's § Retained evidence |
 | [`staleness.md`](doctrine/staleness.md) | **Retirement is paid by the change that causes it** — each trigger owed in the same commit as its cause, never a sweep; the stamp fields a retirement carries; "derive, date, or do not state" for numbers in prose; **one home per rule** — a rule stated in prose is a list in prose, so every other surface cites or derives it. | The implementer role doc's *Definition of Done* |
 | [`lookup-tables.md`](doctrine/lookup-tables.md) | **A large consulted document is addressed, not read** — a size trigger, one index budget, a stable-address requirement (never a bare `file:line`), and generated-over-hand-kept as a preference order. | Pointed at from several sheets — derive with `grep -rl lookup-tables process/` |
@@ -979,7 +979,7 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`orchestration.md`](doctrine/orchestration.md) | **The seat, the runner, and the pack between them** — the rationale behind the delegation patterns, the pause law and the run-plan gates. The role docs are the enforcement; where the two differ, **the role doc binds**. | Here — and `doctrine/subagent-control.md`, which item 2 names |
 | [`subagent-control.md`](doctrine/subagent-control.md) | **How to brief a worker that has none of your context, and what to believe from work you did not watch** — an adversarial brief outperforms a confirmatory one; a returned report is a claim that carries its own evidence or is re-measured; a handoff owes an enumeration of what is HELD; a file that means two things has no correct writer; and the cadence a spawner owes PROMPTED peers, written into the project's working agreement. | § Execution discipline, item 2 |
 | [`distribution.md`](doctrine/distribution.md) | **Shipping a project into other repositories** — what an artifact owes a consumer that pins it, and the thin machinery that keeps the two in step. **If your project ships to nobody, none of it binds you except § A.8 (kit feedback).** | Here |
-| [`dogfooding.md`](doctrine/dogfooding.md) | **A round grades how the shipped thing is MET, not whether it works** — its instruments are checked against the shape a participant actually *produces*; a self-report is never a measurement; whatever *delivers* a provocation may never *judge* the response; a Blocker halts its scenario, not the round. | § The measurement rituals |
+| `dogfooding.md` (`rituals` *pack*) | **A round grades how the shipped thing is MET, not whether it works** — its instruments are checked against the shape a participant actually *produces*; a self-report is never a measurement; whatever *delivers* a provocation may never *judge* the response; a Blocker halts its scenario, not the round. | § The measurement rituals |
 | [`instruments.md`](doctrine/instruments.md) | **An instrument is believed only when it has been watched failing.** Measure it against the shape it will meet, not the fixture its author wrote; **every green owes an ablation**; each instrument's blind spot is named **in its own output**; a value the instrument compares against is derived or does not exist; and **readerless is fine; UNDECLARED readerless is not**. | § Execution discipline, item 3 |
 | [`fix-execution.md`](doctrine/fix-execution.md) | **Landing what a round found, without minting what it warned about** — a minted item is a hypothesis, so the slate is scrutinized before a line moves and **holding an item is a success**; a ruling is recorded **before** it is executed; truth is corpus-wide in two obligations, one per change and one before the cut; a gate budgets a **property**, never a machine; one authoring site per vocabulary. | § The fix-execution phase |
 | [`consumer-output.md`](doctrine/consumer-output.md) | **What a tool's output owes a reader who cannot RE-MEASURE it** — a label's scope may not exceed its evidence's; **read and derived are distinguished per item**; where every candidate value is wrong, synthesise none and record the absence as a decision; a non-decidable predicate hands back a **census that says so**; and **a limit recorded where the affected party does not look has not been disclosed**. | Here |

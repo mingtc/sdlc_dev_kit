@@ -222,8 +222,8 @@ It does not combine with `--finish`.
 
 ## 7. THE `Verify:` LINE AND THE `Delete:` LINE
 
-An Action required entry in `KIT-RELEASE-NOTES.md` (or `KIT-RELEASE-HISTORY.md`, which holds the older
-releases; both are read by the one reader) may carry one line, indented under its bullet, that
+An Action required entry in `KIT-RELEASE-NOTES.md` (or `KIT-RELEASE-HISTORY.md`, which holds older
+releases' entries; both are read by the one reader) may carry one line, indented under its bullet, that
 starts `Verify:` and holds one shell command to the end of the line. The command exits 0 when the
 action is done in an adopted tree, and also exits 0 in a tree the entry does not apply to; it reads the
 tree and changes nothing. The notes' first `Verify:` line of an entry is the one read; the single reader
