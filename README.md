@@ -7,8 +7,11 @@
 
 A development-process kit for software projects: a kanban board that lives in your filesystem, AI
 agent roles (see `.claude/roles/`) that follow a disciplined Dev → QA handoff, and the doctrine
-behind why each rule exists. Drop it into a new or existing repository, point your agent at it, and
-it runs the process for you — you run `/start` and answer its questions.
+behind why each rule exists. Drop it into a new or empty repository (into an existing one, merge
+the kit's root files by hand: the readme, the licences, the ignore and attribute files, the
+environment example, the setup script, the project-facts sheet, the agent instructions, the progress
+log and `docs/`), point your agent at it, and it runs the process for you — you run `/start` and
+answer its questions.
 
 **Language- and stack-agnostic in its core.** Works with any codebase, any test framework, any forge. The core
 requires only **git** and **bash** (the version: [`process/EXTRACTION.md`](process/EXTRACTION.md) § The one file classification convention); an optional module you enable (`process/MODULES.md`) may need more. It runs on
@@ -17,8 +20,8 @@ every file reads as executable, a new script is committed without its exec bit, 
 are one file. Native Windows (Git Bash, PowerShell) is not supported.
 Run the self-test (`./scripts/test/run.sh`, which needs perl) in a project made from a release zip, as an ordinary user, not
 root: the cases that make a file unreadable cannot prove anything as root and say so. It runs the install smoke. The whole list
-needs `./scripts/pack.sh unpack selftest` first ([`process/MODULES.md`](process/MODULES.md) § Packs) and takes hours; `--core`
-takes minutes and is partial. In a container, start it with an init (`docker run --init`). Built with
+and `--core` need `./scripts/pack.sh unpack --all` first ([`process/MODULES.md`](process/MODULES.md) § Packs); the whole list takes
+hours, `--core` takes minutes and is partial. In a container, start it with an init (`docker run --init`). Built with
 [Claude Code](https://claude.com/claude-code) in
 mind — that's where the skills, agent definitions and hooks under `.claude/` actually run (the hooks stay
 inactive until you copy `.claude/settings.json.example` to `.claude/settings.json`; `process/MANUAL.md` § The

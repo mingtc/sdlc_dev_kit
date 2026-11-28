@@ -260,12 +260,12 @@ when you want to know how a stranger meets what you shipped.
   `# FILL ME.` line**: replace each with this project's own entries, or with one line saying there are
   none yet. That line, not an `<angle bracket>`, is what check-board `[g]` reads in those two files;
 - **`scripts/config.sh`'s `CODE_GLOBS` and `TEST_GLOBS` are filled, or declared deliberately
-  empty.** Both ship empty on purpose, which their own comments in that file read as UNDECLARED —
-  UNENFORCED, not "no code or tests exist" — so `scripts/githooks/pre-commit` and
+  empty.** Both ship empty on purpose, which their entries in `scripts/lib/config-lib.sh` read as
+  UNDECLARED — UNENFORCED, not "no code or tests exist" — so `scripts/githooks/pre-commit` and
   `scripts/finish-pr.sh`'s ablation check stay silently off until you act. Fill either with your
-  globs, or, if a seam genuinely has none, declare it empty on purpose in the form config.sh
-  documents beside each array (one entry that matches nothing on purpose takes `# DECLARED NONE — <why>`
-  on its line) —
+  globs, or, if a seam genuinely has none, declare it empty on purpose in the form `config-lib.sh`
+  documents for each (one entry that matches nothing on purpose takes `# DECLARED NONE — <why>` on
+  its line) —
   `./scripts/check-board.sh`'s `[g]` arm measures both and reports which. **Name `scripts/test/*`
   in `TEST_GLOBS` beside your own test paths** (`*` matches across `/`; `**` is not special): it is the kit's own
   self-test, and an edit to it is ablation-checked only if a glob covers it — `"test/*"` does not,
