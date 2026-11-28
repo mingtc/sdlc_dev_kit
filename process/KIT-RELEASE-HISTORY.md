@@ -40,7 +40,7 @@ kit's public mirror.
 ### Action required
 
 - **`check-board.sh`'s graduation arm now reports `COMPLETE` only once a PRD exists and a card has passed QA (`qa_complete/` or `done/`), not on filled blanks alone.** A new `DAY-ONE WORK` line names whichever is missing, and `[p]` stops flagging the `forward-referenced (SEED step 6)` marker `CORPUS.md` tells you to write until day one has closed. `kit-init`'s closing `Next:` now names `PRD-001` (`./scripts/new-prd.sh <slug>`) before the first issue. SEED's done-list names the PRD and the role docs' `Model & effort contract` rows (`set-models.sh` does not write them), and says which lines are expected until the first card lands. If your project finished day one without a PRD (every card `prd: n/a`) or with no card in `qa_complete/` or `done/`, `/start` will walk SEED again until both exist: check those two.
-  Verify: ./scripts/check-board.sh 2>&1 | grep -q 'DAY-ONE WORK:.*✓'
+  Verify: ./scripts/check-board.sh --full 2>&1 | grep -q 'DAY-ONE WORK:.*✓'
 
 - **`check-board.sh` finds your PRDs by `PRD_PREFIX` in `scripts/config.sh`.** A project that ran `kit-init --prd-prefix <P>` now has `requirements/<P>-NNN-*.md` counted by the graduation arm's `DAY-ONE WORK` line (it could not read `COMPLETE` before) and read by arm `[r]` and the landing's coverage and `forks:` checks. `check-board.sh` no longer carries a `PRD_SURFACE` literal; it derives it from `PRD_PREFIX`; if you had repointed it, set `PRD_PREFIX` in `scripts/config.sh` to the prefix your PRDs carry instead, or they are no longer found.
   Verify: grep -q '^PRD_PREFIX="${PRD_PREFIX:-[A-Za-z0-9]*}"$' scripts/config.sh && grep -q '^PRD_SURFACE="$(kit_prd_surface' scripts/check-board.sh
