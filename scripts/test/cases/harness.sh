@@ -972,13 +972,16 @@ case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_ex
 # tree does not define, because a project may delete an add-on's directory; that is how a renamed or removed case
 # would go unnoticed, so the list is held to the shipped tree here, in this repository's runs, and not in an
 # adopter's. In a tree that has lost an add-on this case SKIPs and says which: the list cannot be judged there.
-# Rows: every listed name is a defined case function, and no name is listed twice.
+# A pack that is still packed defines nothing here, and its cases are there all the same: the self-test pack unpacked
+# alone (the route a partly unpacked tree is given) leaves an add-on's cases packed, so a name a pack's case list holds
+# counts as defined. A renamed or removed case is in no list, so it is still named.
+# Rows: every listed name is a defined case function or one a pack in the tree holds, and no name is listed twice.
 # =============================================================================
 case_every_core_case_is_defined_where_the_shipped_add_ons_are() {
   cf_reset
   local L="every name in CORE_CASES is a defined case function when every add-on the manifest lists is present, and none is listed twice"
   if [ ! -f "$HARNESS_ENTRY" ]; then skp "$L" "scripts/test/run.sh is not where the harness says it is"; return; fi
-  local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" m gone="" names n dup="" miss=""
+  local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" m gone="" names n dup="" miss="" packed=""
   if [ -f "$man" ]; then
     while IFS= read -r m; do
       [ -n "$m" ] || continue
@@ -988,7 +991,8 @@ case_every_core_case_is_defined_where_the_shipped_add_ons_are() {
   if [ -n "$gone" ]; then skp "$L" "the add-on(s)$gone this kit ships are absent from this tree, so which listed cases they define cannot be judged here"; return; fi
   names="$(awk '/^CORE_CASES=\(/ { f = 1; next } f && /^\)/ { exit } f { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 != "") print }' "$HARNESS_ENTRY")"
   [ -n "$names" ] || _fixture_die "${FUNCNAME[0]}: no CORE_CASES block was read from run.sh — its shape moved."
-  for n in $names; do declare -F "$n" >/dev/null 2>&1 || miss="$miss $n"; done
+  packed="$( _harness_packed_note "$REAL_REPO_ROOT"; printf '%s\n' "$PACKED_CASES" | cut -f1 )"
+  for n in $names; do declare -F "$n" >/dev/null 2>&1 || grep -qxF "$n" <<< "$packed" || miss="$miss $n"; done
   [ -z "$miss" ] || cf "(a) CORE_CASES lists a case no file defines (renamed or removed?):$miss"
   dup="$(printf '%s\n' "$names" | sort | uniq -d | tr '\n' ' ')"
   [ -z "$dup" ] || cf "(b) CORE_CASES lists a case twice: $dup"
