@@ -876,10 +876,16 @@ JOINED="$(awk -F'  ' '
 #   old hash   from the project's own pack when it is what the old manifest says the old kit shipped (every release after the move),
 #              else from the old manifest's row for the member (the release that moved the file into the pack)
 # A member gets a row only when the project holds at least one member of the pack (it has unpacked it); a member the project
-# deleted gets none, so nothing brings it back, and a member new in the pack is added. A pack the project holds no member of
-# gets no row at all. A member the new pack no longer holds is listed as removed upstream, as before.
+# deleted gets none, so nothing brings it back. A pack the project holds no member of gets no row at all. A member the new
+# pack no longer holds is listed as removed upstream, as before.
+# A MEMBER NEW IN THE PACK is added only where the tree can stay whole:
+#   • the release that moves the files into the pack: added beside the loose copies, AND put on the list that slims the tree,
+#     so the tree is whole slimmed (everything in the pack) or not (everything loose);
+#   • a later release, every member of the old pack on disk (unpacked): added;
+#   • a later release, only some of them on disk (partly unpacked): not added, or each upgrade would grow a half-loose pack.
+#     One item says so and names the two ways out (PK_PART).
 # ONE item per pack says what moved (PK_MOVED). lib/kitpack.sh is the one reader; process/contracts/pack.md has the format.
-PK_NEW=""; PKD=""; PK_MOVED=(); PK_UNDET=()
+PK_NEW=""; PKD=""; PK_MOVED=(); PK_UNDET=(); PK_PART=()
 # The directory and the extension are named once, in the reader; ask it (a subshell: the reader sets options of its own).
 PK_DIR=""; PK_EXT=""
 if [ -f "$SCRIPT_DIR/lib/kitpack.sh" ]; then
@@ -946,7 +952,15 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
         if [ -e "$TGT/$m" ] || [ -L "$TGT/$m" ]; then unpacked=1; break; fi
       done < "$PKD/$pn.oldls"
     fi
-    moved=0; nundet=0; : > "$PKD/$pn.slim"; : > "$PKD/$pn.keep"; : > "$PKD/$pn.undet"
+    # PARTLY UNPACKED, a later release only: some of the old pack's members are on disk and some are not.
+    oldn=0; oldhere=0
+    while read -r _ m; do
+      [ -n "$m" ] || continue
+      oldn=$((oldn + 1))
+      if [ -e "$TGT/$m" ] || [ -L "$TGT/$m" ]; then oldhere=$((oldhere + 1)); fi
+    done < "$PKD/$pn.oldls"
+    partly=""; [ -z "$oldp" ] || [ "$CUR_V" = "$NEW_V" ] || [ "$oldhere" -eq 0 ] || [ "$oldhere" -eq "$oldn" ] || partly=1   # a run to the same version changes no pack and says nothing
+    moved=0; nundet=0; nnew=0; nheld=0; : > "$PKD/$pn.slim"; : > "$PKD/$pn.keep"; : > "$PKD/$pn.undet"
     while read -r _ m; do
       [ -n "$m" ] || continue
       printf '%s\n' "$m" >> "$PKD/paths"
@@ -958,13 +972,22 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
       [ -n "$unpacked" ] || continue
       if [ -n "$here" ]; then
         printf '%s\t%s\t%s\n' "$m" "$ns" "$os" >> "$PKD/rows"
+        cur="$( [ -L "$TGT/$m" ] || sha_of "$TGT/$m" )"
+        if [ -n "$partly" ]; then                  # the ones slimming it again would remove: as the kit ships them, old or new
+          nheld=$((nheld + 1))
+          if [ -n "$cur" ] && { [ "$cur" = "$ns" ] || [ "$cur" = "$os" ]; }; then printf '%s\n' "$m" >> "$PKD/$pn.slim"; fi
+        fi
         if [ -n "$os" ] && [ -z "$oldp" ]; then   # the release that moved it: the project holds it loose
           moved=$((moved + 1))
-          cur="$( [ -L "$TGT/$m" ] || sha_of "$TGT/$m" )"
           if [ -n "$cur" ] && { [ "$cur" = "$ns" ] || [ "$cur" = "$os" ]; }; then printf '%s\n' "$m" >> "$PKD/$pn.slim"; else printf '%s\n' "$m" >> "$PKD/$pn.keep"; fi
+        elif [ -z "$os" ] && [ -z "$oldp" ] && [ -n "$determined" ] && [ "$cur" = "$ns" ]; then
+          nnew=$((nnew + 1)); printf '%s\n' "$m" >> "$PKD/$pn.slim"   # new in this release, already written by a run killed here
         fi
+      elif [ -z "$os" ] && [ -n "$determined" ] && [ -n "$partly" ]; then
+        nnew=$((nnew + 1))                                    # partly unpacked: a new member stays in the pack
       elif [ -z "$os" ] && [ -n "$determined" ]; then
         printf '%s\t%s\t\n' "$m" "$ns" >> "$PKD/rows"      # new in the pack, and the project has unpacked it: added
+        if [ -z "$oldp" ]; then nnew=$((nnew + 1)); printf '%s\n' "$m" >> "$PKD/$pn.slim"; fi   # the moving release: slimmed with the rest
       elif [ -z "$determined" ]; then
         nundet=$((nundet + 1)); printf '%s\n' "$m" >> "$PKD/$pn.undet"   # the old side is unknown: never added
       fi                                                    # else the project deleted it: nothing brings it back
@@ -975,7 +998,9 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
       awk -v m="$m" '$2 == m { f = 1 } END { exit !f }' "$PKD/$pn.newls" && continue
       printf '%s\t-\t%s\n' "$m" "$(awk -F'\t' -v m="$m" '$1 == m { print $2; exit }' "$PKD/$pn.oldsha")" >> "$PKD/rows"
     done < "$PKD/$pn.oldls"
-    [ "$moved" -eq 0 ] || PK_MOVED+=("$pn|$moved|$(awk 'END { print NR }' "$PKD/$pn.slim")|$(awk 'END { print NR }' "$PKD/$pn.keep")|$ismod")
+    [ "$moved" -eq 0 ] || PK_MOVED+=("$pn|$moved|$(awk 'END { print NR }' "$PKD/$pn.slim")|$(awk 'END { print NR }' "$PKD/$pn.keep")|$ismod|$nnew")
+    # moved is 0 wherever the old pack was read, so a pack is never on both lists
+    [ -z "$partly" ] || PK_PART+=("$pn|$oldhere|$oldn|$(awk 'END { print NR }' "$PKD/$pn.slim")|$nnew")
     [ "$nundet" -eq 0 ] || PK_UNDET+=("$pn|$nundet")
   done <<PKLIST_EOF
 $PK_LIST
@@ -1265,7 +1290,7 @@ fi
   "  NOTHING WAS CHANGED." \
   "Next: fix each file named above under $SRC (take the line or the byte out), then run this again."
 
-total=$(( ${#ACTION[@]} + ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#MOD_ACTION[@]} + MOD_N_MERGE + MOD_N_REMOVED ))
+total=$(( ${#ACTION[@]} + ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#PK_PART[@]} + ${#MOD_ACTION[@]} + MOD_N_MERGE + MOD_N_REMOVED ))
 if [ "$CUR_V" = "$NEW_V" ] && [ "$total" -eq 0 ] && [ "${#WRITE[@]}" -eq 0 ] && [ "$MOD_N_WRITE" -eq 0 ] && [ "$MOD_N_RECORD" -eq 0 ] \
    && [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -eq 0 ]; then
   echo "kit-upgrade: $TGT already runs kit $NEW_V, and the kit has changed nothing since this version. Nothing to do."
@@ -1322,7 +1347,7 @@ if [ "$DRY" = true ]; then
   dry_list "kept, not replaced (this project is past the kit's day-one scaffolding there)" "${#BLOCKED[@]}" ${BLOCKED[@]+"${BLOCKED[@]}"}
   dry_list "stamped by an older kit-init and would be put back to the kit's copy" "${#UNS_STAMPED[@]}" ${UNS_STAMPED[@]+"${UNS_STAMPED[@]}"}
   dry_list "Action required, one checklist item each" "${#ACTION[@]}" ${ACTION[@]+"${ACTION[@]}"}
-  [ "${#PK_MOVED[@]}" -eq 0 ] && [ "${#PK_UNDET[@]}" -eq 0 ] || echo "  packs: ${#PK_MOVED[@]} with files that moved into them, ${#PK_UNDET[@]} that could not be determined (one checklist item each)"
+  [ "${#PK_MOVED[@]}" -eq 0 ] && [ "${#PK_UNDET[@]}" -eq 0 ] && [ "${#PK_PART[@]}" -eq 0 ] || echo "  packs: ${#PK_MOVED[@]} with files that moved into them, ${#PK_PART[@]} partly unpacked, ${#PK_UNDET[@]} that could not be determined (one checklist item each)"
   [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): would write $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"
   [ -z "$DEGRADED" ] || echo "  every file the kit changed that differs here is a merge item, because $DEGRADED."
   echo "  Not run in a dry run: the new kit's landing checks over the open cards (they read the staged copy of the new kit's libraries, which the first run stages)."
@@ -1425,7 +1450,7 @@ done <<MODNAMES_EOF
 $MOD_LIVE
 MODNAMES_EOF
 mkdir -p "$ST/files" || fail_write "$STAGE_DIR/"
-for l in ${PK_MOVED[@]+"${PK_MOVED[@]}"}; do
+for l in ${PK_MOVED[@]+"${PK_MOVED[@]}"} ${PK_PART[@]+"${PK_PART[@]}"}; do
   mkdir -p "$ST/moved" && cp "$PKD/${l%%|*}.slim" "$ST/moved/${l%%|*}.paths" || fail_write "$STAGE_DIR/moved/${l%%|*}.paths"
 done
 for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
@@ -1530,7 +1555,7 @@ MODNAMES_EOF
   fi
 
   MERGE_ITEMS=0   # the merge items the checklist carries: a deleted add-on's directory is one, however many files it stages
-  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
+  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#PK_PART[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
     echo; echo "## Files"; echo
     i=0; GRP_DIRS=""; GRP_N=""
     while [ "$i" -lt "${#MERGE[@]}" ]; do
@@ -1576,11 +1601,15 @@ GRP_EOF
 $MOD_LIVE
 MODNAMES_EOF
     for l in ${PK_MOVED[@]+"${PK_MOVED[@]}"}; do
-      IFS='|' read -r mv_n mv_total mv_slim mv_keep mv_mod <<< "$l"
+      IFS='|' read -r mv_n mv_total mv_slim mv_keep mv_mod mv_new <<< "$l"
       mv_keepnames="$(awk 'NR <= 4 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } NR == 5 { printf ", and more" }' "$PKD/$mv_n.keep" 2>/dev/null)"
       if [ -n "$mv_mod" ]; then mv_what="a module the kit now ships in $PK_DIR/$mv_n.$PK_EXT and reads from there; a loose copy under modules/ is read first, so it shadows the pack until it is removed"
       else mv_what="files the kit now ships inside $PK_DIR/$mv_n.$PK_EXT"; fi
-      echo "- [ ] files moved into a pack: $mv_total files this project holds are $mv_what. Nothing was deleted, and your copies are kept and upgraded by the same rules (replaced when as the old kit shipped them, never over your own edit). $(if [ "$mv_slim" -gt 0 ]; then echo "To slim the tree now, before --finish: \`xargs git rm -qf -- < $STAGE_DIR/moved/$mv_n.paths\` removes the $mv_slim files that are byte-equal to the pack's$([ "$mv_keep" -eq 0 ] || echo ", and keeps the $mv_keep you edited ($mv_keepnames), which stay this project's own")$([ -z "$mv_mod" ] || echo "; with them gone the module is read from the pack"). To bring the files back afterwards: \`./scripts/pack.sh unpack $mv_n\`"; else echo "Nothing to slim: every one of them differs from the pack's ($mv_keepnames), so each stays this project's own."; fi)"
+      echo "- [ ] files moved into a pack: $mv_total files this project holds are $mv_what. Nothing was deleted, and your copies are kept and upgraded by the same rules (replaced when as the old kit shipped them, never over your own edit).$([ "$mv_new" -eq 0 ] || echo " The $mv_new file(s) new in this release were written beside them, and are on the same list.") $(if [ "$mv_slim" -gt 0 ]; then echo "To slim the tree now, before --finish: \`xargs git rm -qf -- < $STAGE_DIR/moved/$mv_n.paths\` removes the $mv_slim files that are byte-equal to the pack's$([ "$mv_keep" -eq 0 ] || echo ", and keeps the $mv_keep you edited ($mv_keepnames), which stay this project's own")$([ -z "$mv_mod" ] || echo "; with them gone the module is read from the pack"). To bring the files back afterwards: \`./scripts/pack.sh unpack $mv_n\`$([ "$mv_n" != selftest ] || [ "$mv_keep" -eq 0 ] || echo ". Slimmed with the edited ones kept, the pack is partly unpacked, and --finish refuses the self-test item's check until that unpack")"; else echo "Nothing to slim: every one of them differs from the pack's ($mv_keepnames), so each stays this project's own."; fi)"
+    done
+    for l in ${PK_PART[@]+"${PK_PART[@]}"}; do
+      IFS='|' read -r pt_n pt_here pt_all pt_slim pt_new <<< "$l"
+      echo "- [ ] pack partly unpacked: this project held $pt_here of the $pt_all files of $PK_DIR/$pt_n.$PK_EXT before this upgrade, so only part of what the pack carries is on disk (\`./scripts/pack.sh verify $pt_n\` says so, and a self-test whose case list and files disagree refuses to run). The files you hold are upgraded by the usual rules$([ "$pt_new" -eq 0 ] || echo "; the $pt_new file(s) new in this release were not written"). $(if [ "$pt_slim" -gt 0 ]; then echo "Make it whole one way or the other: \`./scripts/pack.sh unpack $pt_n\` writes every missing file and keeps yours, or slim it again: \`xargs git rm -qf -- < $STAGE_DIR/moved/$pt_n.paths\` removes the $pt_slim file(s) that are as the kit ships them"; else echo "To make it whole: \`./scripts/pack.sh unpack $pt_n\` writes every missing file and keeps yours"; fi)"
     done
     for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
       IFS='|' read -r un_n un_c <<< "$l"

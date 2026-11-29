@@ -3638,8 +3638,10 @@ case_cited_case_names_exist() {
     skp "cited case names exist" "scripts/test/cases/ is absent from this tree"
     return
   fi
-  # A case an add-on ships (modules/<name>/test/cases/) is defined too: its CASE-LIST cites it.
-  defined="$(for f in "$cdir"/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh; do [ -f "$f" ] && grep -h '^case_[A-Za-z0-9_]*()' "$f"; done | sed 's/().*$//' | sort -u)"
+  # A case an add-on ships (modules/<name>/test/cases/) is defined too: its CASE-LIST cites it. So is a case a pack of this
+  # tree holds in one of its case lists: it runs once the pack is unpacked, and a tree may unpack one pack and not another.
+  defined="$( { for f in "$cdir"/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh; do [ -f "$f" ] && grep -h '^case_[A-Za-z0-9_]*()' "$f"; done | sed 's/().*$//'
+                ( _harness_packed_note "$REAL_REPO_ROOT"; printf '%s\n' "$PACKED_CASES" | cut -f1 ); } | grep . | sort -u)"
   [ "$(printf '%s\n' "$defined" | grep -c .)" -gt 20 ] \
     || _fixture_die "case_cited_case_names_exist: only $(printf '%s\n' "$defined" | grep -c .) case definition(s) were read — the derivation stopped matching, and 'every cited case exists' would be true of nothing."
 

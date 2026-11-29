@@ -20,7 +20,9 @@ _UPK_DIR=mod
 #   same.txt      the kit changed it, the project already holds that    -> nothing
 #   gone.txt      only the old pack holds it, the project still has it  -> listed as removed upstream, kept
 #   absent.txt    the kit changed it, the project deleted it            -> stays absent
-#   fresh.txt     only the new pack holds it                            -> added, because the project unpacked the pack
+#   fresh.txt     only the new pack holds it                            -> added where the tree can stay whole: in the release
+#                                                                         that moves the files (and put on the slim list), and
+#                                                                         over a fully unpacked pack; NOT over a partly unpacked one
 #   f01.txt …     unchanged by the kit and by the project               -> nothing, and no item of their own
 _upk_member() {
   local d="$1/$_UPK_DIR" st="$2" f="$3"
@@ -82,7 +84,8 @@ _upk_kit() {
 #   crossing  the old kit ships the members loose; the project holds them as the kit shipped them
 #   steady    the old kit already ships the pack; the project holds the pack and has unpacked it (the members, no manifest rows)
 # The project then does what the table of _upk_member says: edits keepedit.txt and merge.txt, holds same.txt as the new kit has it,
-# deletes absent.txt. The project's own commit comes last, so the tree is clean when the world returns.
+# deletes absent.txt, so in the steady world the pack is PARTLY unpacked; steady-whole is that world with absent.txt kept.
+# The project's own commit comes last, so the tree is clean when the world returns.
 _upk_world() {
   local mode="$1" t
   KU_OLD="$SB_TMP/kit-old"; KU_NEW="$SB_TMP/kit-new"; KU_T="$SB_TMP/project"; KU_ELSE="$SB_TMP/elsewhere"
@@ -93,7 +96,7 @@ _upk_world() {
   _upk_kit "$KU_NEW" 0.2.0 packed new || return 1
   t="$KU_T"
   mkdir -p "$t"; cp -R "$KU_OLD/." "$t/"
-  if [ "$mode" = steady ] || [ "$mode" = edited ]; then
+  if [ "$mode" = steady ] || [ "$mode" = steady-whole ] || [ "$mode" = edited ]; then
     sh "$REAL_SCRIPTS/lib/kitpack.sh" unpack "$KU_OLD/packs/$_UPK_NAME.kitpack" "$t" >/dev/null 2>&1 || return 1
   fi
   git init -q "$t" >/dev/null 2>&1
@@ -102,7 +105,7 @@ _upk_world() {
   printf 'k1 mine\n' > "$t/$_UPK_DIR/keepedit.txt"
   printf 'g1 mine\n' > "$t/$_UPK_DIR/merge.txt"
   printf 's2\n' > "$t/$_UPK_DIR/same.txt"
-  rm -f "$t/$_UPK_DIR/absent.txt"
+  [ "$mode" = steady-whole ] || rm -f "$t/$_UPK_DIR/absent.txt"
   # edited: the project's own copy of the old pack was edited and committed, so the old side of its members cannot be told
   [ "$mode" != edited ] || printf 'damaged\n' >> "$t/packs/$_UPK_NAME.kitpack"
   git -C "$t" add -A && git -C "$t" commit -qm "local law" >/dev/null 2>&1
@@ -125,9 +128,15 @@ _upk_rows() {
   [ "$(cat "$d/same.txt" 2>/dev/null)" = s2 ] || cf "($mode) same.txt, which the project already held as the new kit has it, changed: '$(cat "$d/same.txt" 2>/dev/null)'"
   printf '%s\n' "$items" | grep -v '^- \[ \] files moved into a pack' | grep -E 'mod/(same|replace|keepedit|f[0-9][0-9])\.txt' >/dev/null \
     && cf "($mode) a member the three-way rule settles has an item of its own: $(printf '%s\n' "$items" | grep -v '^- \[ \] files moved into a pack' | grep -E 'mod/(same|replace|keepedit|f[0-9][0-9])\.txt' | cut -c1-140 | head -2 | tr '\n' '|')"
-  [ ! -e "$d/absent.txt" ] || cf "($mode) absent.txt, deleted by the project, came back"
+  if [ "$mode" != steady-whole ]; then [ ! -e "$d/absent.txt" ] || cf "($mode) absent.txt, deleted by the project, came back"; fi
   printf '%s\n' "$items" | grep -F 'mod/absent.txt' >/dev/null && cf "($mode) absent.txt, deleted by the project, has an item"
-  [ "$(cat "$d/fresh.txt" 2>/dev/null)" = fresh1 ] || cf "($mode) fresh.txt, new in a pack the project has unpacked, was not added: '$(cat "$d/fresh.txt" 2>/dev/null)'"
+  # A partly unpacked pack (steady: absent.txt deleted) takes no new member: a tree that holds only some of a pack's files,
+  # a slimmed one that kept an edit among them, would otherwise gain a loose file at every upgrade and never be whole.
+  if [ "$mode" = steady ]; then
+    [ ! -e "$d/fresh.txt" ] || cf "($mode) fresh.txt was written loose into a pack the project holds only partly"
+  else
+    [ "$(cat "$d/fresh.txt" 2>/dev/null)" = fresh1 ] || cf "($mode) fresh.txt, new in a pack the project holds whole, was not added: '$(cat "$d/fresh.txt" 2>/dev/null)'"
+  fi
   [ -f "$d/gone.txt" ] || cf "($mode) gone.txt, which only the old pack held, was deleted"
   printf '%s\n' "$items" | grep -F 'removed upstream: mod/gone.txt' >/dev/null || cf "($mode) gone.txt, which the new pack no longer holds, is not listed as removed upstream"
 }
@@ -165,10 +174,15 @@ case_kit_upgrade_groups_files_that_moved_into_a_pack() {
   grep -qxF "$_UPK_DIR/keepedit.txt" "$paths" 2>/dev/null && cf "(a2) the list holds keepedit.txt, which the project edited"
   grep -qxF "$_UPK_DIR/merge.txt" "$paths" 2>/dev/null && cf "(a2) the list holds merge.txt, which the project edited"
   grep -qxF "$_UPK_DIR/f01.txt" "$paths" 2>/dev/null || cf "(a2) the list does not hold f01.txt, which is byte-equal to the pack's"
+  grep -qxF "$_UPK_DIR/fresh.txt" "$paths" 2>/dev/null || cf "(a2) the list does not hold fresh.txt, written new by this run: slimming would leave it loose, the pack partly unpacked"
+  printf '%s' "$grp" | grep -F '1 file(s) new in this release' >/dev/null || cf "(a2) the item does not say a file new in this release is on the list: $grp"
+  # the checklist's own order: the upgrade is committed before its items are worked
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the upgrade, committed" >/dev/null 2>&1
   ( cd "$KU_T" && bash -c "xargs git rm -qf -- < .kit-upgrade/moved/$_UPK_NAME.paths" ) >/dev/null 2>&1 \
     || cf "(a2) the command the item names exited non-zero"
   [ ! -e "$KU_T/$_UPK_DIR/f01.txt" ] && [ ! -e "$KU_T/$_UPK_DIR/replace.txt" ] && [ ! -e "$KU_T/$_UPK_DIR/same.txt" ] \
     || cf "(a2) the command did not slim the tree: $(ls "$KU_T/$_UPK_DIR" 2>/dev/null | head -5 | tr '\n' ' ')"
+  [ ! -e "$KU_T/$_UPK_DIR/fresh.txt" ] || cf "(a2) after the slim command the new member fresh.txt is still loose"
   [ "$(cat "$KU_T/$_UPK_DIR/keepedit.txt" 2>/dev/null)" = 'k1 mine' ] && [ "$(cat "$KU_T/$_UPK_DIR/merge.txt" 2>/dev/null)" = 'g1 mine' ] \
     || cf "(a2) the command removed a member the project edited"
   printf '%s' "$grp" | grep -F 'keepedit.txt' >/dev/null || cf "(a2) the item does not name the edited members it keeps: $grp"
@@ -198,8 +212,25 @@ case_kit_upgrade_derives_rows_for_a_pack_the_project_has_unpacked() {
   _ku_run s --into "$KU_T"
   [ "$(_ku_rc s)" = 0 ] || cf "(steady) exited $(_ku_rc s): $(_ku_out s)"
   _upk_rows steady s
+  local part paths="$KU_T/.kit-upgrade/moved/$_UPK_NAME.paths"
+  part="$(_upk_items | grep -F 'pack partly unpacked')"
+  [ "$(printf '%s\n' "$part" | grep -c .)" = 1 ] || cf "(steady) a pack held only partly has $(printf '%s\n' "$part" | grep -c .) item(s) saying so, want one: $(_upk_items | cut -c1-160 | head -4 | tr '\n' '|')"
+  printf '%s' "$part" | grep -F "./scripts/pack.sh unpack $_UPK_NAME" >/dev/null || cf "(steady) the item does not name the unpack: $part"
+  printf '%s' "$part" | grep -F "xargs git rm -qf -- < .kit-upgrade/moved/$_UPK_NAME.paths" >/dev/null || cf "(steady) the item does not name the command that slims again: $part"
+  printf '%s' "$part" | grep -F '1 file(s) new in this release were not written' >/dev/null || cf "(steady) the item does not say a new file was not written: $part"
+  grep -qxF "$_UPK_DIR/f01.txt" "$paths" 2>/dev/null && grep -qxF "$_UPK_DIR/replace.txt" "$paths" || cf "(steady) the slim list lacks a held member that is as the kit ships it"
+  grep -qxE "$_UPK_DIR/(keepedit|merge|absent|fresh)\.txt" "$paths" 2>/dev/null && cf "(steady) the slim list holds an edited or absent member: $(grep -E 'keepedit|merge|absent|fresh' "$paths" | tr '\n' ' ')"
   # the pack file itself is a row like any other: the project's copy was as shipped, so the new pack replaces it
   cmp -s "$KU_NEW/packs/$_UPK_NAME.kitpack" "$KU_T/packs/$_UPK_NAME.kitpack" || cf "(steady) the project's pack was not replaced by the new kit's"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the upgrade, committed" >/dev/null 2>&1
+  ( cd "$KU_T" && bash -c "xargs git rm -qf -- < .kit-upgrade/moved/$_UPK_NAME.paths" ) >/dev/null 2>&1 || cf "(steady) the slim command the item names exited non-zero"
+  [ ! -e "$KU_T/$_UPK_DIR/f01.txt" ] && [ "$(cat "$KU_T/$_UPK_DIR/keepedit.txt" 2>/dev/null)" = 'k1 mine' ] || cf "(steady) slimming again did not remove the shipped files and keep the edited one"
+  # the same project holding every member: the new one is added, and nothing is said about a partly held pack
+  _upk_world steady-whole || { _fixture_die "case_kit_upgrade_derives_rows_for_a_pack_the_project_has_unpacked: the whole world was not built."; return; }
+  _ku_run w --into "$KU_T"
+  [ "$(_ku_rc w)" = 0 ] || cf "(steady-whole) exited $(_ku_rc w): $(_ku_out w)"
+  _upk_rows steady-whole w
+  _upk_items | grep -F 'pack partly unpacked' >/dev/null && cf "(steady-whole) a pack held whole has an item that says it is held partly"
   finish "$L"
   teardown
 }
@@ -375,6 +406,7 @@ case_kit_upgrade_gives_no_slim_command_when_no_member_matches_the_pack() {
   local f g
   _upk_world crossing || { _fixture_die "${FUNCNAME[0]}: the fixture world was not built."; return; }
   for f in "$KU_T/$_UPK_DIR"/*.txt; do printf 'mine\n' >> "$f"; done
+  printf 'mine\n' > "$KU_T/$_UPK_DIR/fresh.txt"   # the member new in this release is the project's own file here too, or it would be on the list
   git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "edit every member" >/dev/null 2>&1
   _ku_run a --into "$KU_T"
   [ "$(_ku_rc a)" = 0 ] || cf "exited $(_ku_rc a): $(_ku_out a)"

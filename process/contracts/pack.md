@@ -52,11 +52,14 @@ them on disk and to take them off again without a hand edit and without touching
 - A symlink or a file on the way to a member ⇒ refuse, nothing written for any pack; the message names the path.
 - Packs that write one path, a file where another needs a directory, or two paths that differ only by case ⇒ refuse
   before any is written; the message names both packs and the paths.
+- `verify` over a pack the project holds only partly (some members on disk, some not) ⇒ refuse (`pack-partly-unpacked`),
+  naming the count and the unpack. *Why:* a whole pack file says nothing about the tree, and a gate that asked `verify`
+  took a half-unpacked self-test for sound.
 - `remove` with no name, or with `--all` ⇒ refuse: it takes one pack.
 
 ## 4. WHAT GREEN MEANS
 
-1. `verify` exits 0 only when every pack named is whole and every member is allowed.
+1. `verify` exits 0 only when every pack named is whole, every member is allowed and the project holds it packed or unpacked.
 2. `unpack` then `remove` leaves the tree as it was, apart from directories that were empty before; a file the
    project had before the `unpack` stays. So does a failed `unpack` followed by `remove`.
 3. `remove` after an edit, or a commit of the member, keeps that member and says so; a second `remove`, with no record left, does

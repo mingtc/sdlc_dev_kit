@@ -389,6 +389,7 @@ CASES=(
   case_pack_unpack_then_remove_leaves_the_tree_as_it_was
   case_pack_remove_keeps_an_edited_member
   case_pack_refusals_name_their_next_step
+  case_pack_verify_reports_a_partly_unpacked_pack
   case_a_killed_readers_temp_file_does_not_stop_the_prune_and_a_signal_leaves_no_part_file
   case_smoke_list_is_defined_and_alone_sufficient
   case_run_says_how_many_cases_are_in_a_pack
@@ -740,9 +741,20 @@ if [ "$_defined_cases" != "$_listed_cases" ]; then
     comm -23 <(printf '%s\n' "$_defined_cases") <(printf '%s\n' "$_listed_cases") | sed 's/^/    /'
     echo "  listed but NOT defined (these would error):"
     comm -13 <(printf '%s\n' "$_defined_cases") <(printf '%s\n' "$_listed_cases") | sed 's/^/    /'
-    echo "  Fix the CASES array above, or the add-on's modules/<name>/test/CASE-LIST for one of its cases."
-    echo "  Both sides of this comparison are derived, so the only way to satisfy it is to"
-    echo "  actually list the case."
+    _partly="$(_harness_partly_unpacked "$REAL_REPO_ROOT")"
+    if [ -n "$_partly" ]; then
+      # A pack that holds harness files, held only partly, is why: some case files or the list are loose and the rest are not.
+      _route=""
+      while read -r _pn _ph _pt; do
+        echo "  Why: pack $_pn is partly unpacked ($_ph of its $_pt files are on disk), so the list and the case files do not match."
+        _route="${_route:+$_route && }./scripts/pack.sh unpack $_pn"
+      done <<< "$_partly"
+      echo "  Next: $_route   then run this again."
+    else
+      echo "  Fix the CASES array above, or the add-on's modules/<name>/test/CASE-LIST for one of its cases."
+      echo "  Both sides of this comparison are derived, so the only way to satisfy it is to"
+      echo "  actually list the case."
+    fi
   } >&2
   exit 2
 fi

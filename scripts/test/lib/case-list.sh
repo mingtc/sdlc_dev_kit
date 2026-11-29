@@ -97,6 +97,32 @@ $PACKED_CASES
   return 0
 }
 
+# _harness_partly_unpacked <root> — "<pack> <on disk> <members>" for each pack that holds a harness file (a member under
+# scripts/test/ or modules/<name>/test/) and that the tree holds only partly. Nothing for a pack wholly packed or unpacked,
+# or one the reader cannot read (the note above names that).
+_harness_partly_unpacked() {
+  local root="$1" kp="$1/scripts/lib/kitpack.sh" dir ext pk members p nm total here harness LC_ALL=C
+  [ -f "$kp" ] || return 0
+  read -r dir ext _ <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+  [ -n "$dir" ] && [ -n "$ext" ] || return 0
+  for pk in "$root/$dir"/*."$ext"; do
+    [ -f "$pk" ] || continue
+    members="$(sh "$kp" ls "$pk" 2>/dev/null </dev/null)" || continue
+    total=0; here=0; harness=""
+    while read -r _ p; do
+      [ -n "$p" ] || continue
+      total=$(( total + 1 ))
+      case "$p" in scripts/test/*|modules/*/test/*) harness=1 ;; esac
+      if [ -e "$root/$p" ] || [ -L "$root/$p" ]; then here=$(( here + 1 )); fi
+    done <<PARTLY_MEMBERS_EOF
+$members
+PARTLY_MEMBERS_EOF
+    [ -n "$harness" ] && [ "$here" -gt 0 ] && [ "$here" -lt "$total" ] || continue
+    nm="${pk##*/}"; printf '%s %s %s\n' "${nm%."$ext"}" "$here" "$total"
+  done
+  return 0
+}
+
 # _harness_packed_in <case name> — the pack file whose case list names it, when this tree does not run it and the
 # pack holds it; nothing otherwise. A miss is one pattern match on PACKED_LOOKUP (built once by _harness_packed_note);
 # a hit costs one awk, never a strip over the whole list, whose time grows with where the name sits in it.
