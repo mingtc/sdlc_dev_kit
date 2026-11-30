@@ -589,7 +589,7 @@ case_register_commit_refuses_a_path_through_a_link() {
   done
   # (delete) a tracked link is removed by naming it once it is gone from the checkout; nothing it leads to is touched
   rm -f "$SB_WORK/docs/f.md"
-  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "delete a link" docs/f.md 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "delete a link" --delete docs/f.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(delete) deleting a tracked link was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   [ -z "$(git -C "$SB_ORIGIN" ls-tree "$SB_TRUNK" -- docs/f.md)" ] || cf "(delete) the link is still on the trunk"
   [ "$(git -C "$SB_ORIGIN" show "$SB_TRUNK:docs/a.md")" = one ] || cf "(delete) the file the link led to changed on the trunk"

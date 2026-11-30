@@ -240,3 +240,84 @@ case_register_commit_says_once_that_the_checkout_holds_copies_of_many_landed_pat
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — register-commit.sh TAKES NOTHING THE CALLER DID NOT SAY: A PATH ABSENT FROM THE CHECKOUT IS REFUSED UNLESS THE CALL PASSES --delete.
+#   A checkout that lacks a path the trunk holds (cut before it landed, or the file removed by hand) used to land as a deletion, exit 0, with
+#   nothing saying so.
+#   (a) an absent path, with an edited path beside it: refused as register-path-absent, exit 1, a Next naming --delete and the way to bring the
+#       trunk's copy in, the trunk and the kanban worktree untouched (the edited path did not land either);
+#   (b) CONTROL: the same call with --delete lands, prints a `Deleted:` line naming the path, and the edited path lands with it;
+#   (c) a path the trunk does not hold and the checkout lacks is still path-not-found, with or without --delete.
+# =============================================================================
+case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
+  cf_reset
+  local L="register-commit.sh refuses a path absent from the checkout and present on the trunk (register-path-absent) with a Next naming --delete, landing nothing; the same call with --delete lands and prints a Deleted: line"
+  make_sandbox
+  mkdir -p "$SB_WORK/docs"
+  printf 'one\n' > "$SB_WORK/docs/a.md"
+  printf 'one\n' > "$SB_WORK/docs/b.md"
+  publish_sandbox
+  printf 'two\n' >> "$SB_WORK/docs/a.md"
+  rm -f "$SB_WORK/docs/b.md"
+  local out rc rec="$SB_TMP/rec-absent"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role PM --message "edit a" docs/a.md docs/b.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) an absent path landed or was refused with exit $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep -q 'refusal=register-path-absent' "$rec"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=register-path-absent: $(cat "$rec"/*.tsv 2>/dev/null | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F 'docs/b.md' >/dev/null || cf "(a) the refusal does not name docs/b.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -E '^Next:.*--delete' >/dev/null || cf "(a) the Next: line does not name --delete: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  origin_has_path docs/b.md || cf "(a) the refused call deleted docs/b.md from the trunk"
+  origin_file_contains docs/a.md '^two$' && cf "(a) the edit beside the absent path reached the trunk although the call was refused"
+  if [ -d "$SB_WORK/.kanban-wt" ]; then
+    [ -z "$(git -C "$SB_WORK/.kanban-wt" status --porcelain --untracked-files=no 2>/dev/null)" ] || cf "(a) the refusal left the kanban worktree dirty"
+  fi
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "edit a, retire b" --delete docs/a.md docs/b.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the call with --delete was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -E '^Deleted:.*docs/b\.md' >/dev/null || cf "(b) no Deleted: line names docs/b.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -E '^Deleted:.*docs/a\.md' >/dev/null && cf "(b) the Deleted: line names docs/a.md, which was published, not deleted"
+  origin_has_path docs/b.md && cf "(b) docs/b.md is still on the trunk after --delete"
+  origin_file_contains docs/a.md '^two$' || cf "(b) the edit beside the deletion did not land"
+  for rc in "" --delete; do
+    out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "ghost" ${rc:+"$rc"} docs/ghost.md 2>&1 )" && cf "(c) a path in neither place landed${rc:+ with $rc}"
+    printf '%s\n' "$out" | grep -F 'exists in neither' >/dev/null || cf "(c) a path in neither place is not path-not-found${rc:+ with $rc}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — register-commit.sh REFUSES A CARD MOVED BETWEEN COLUMNS BY HAND, WITH OR WITHOUT --delete, AND NAMES THE MOVER; A RENAME WITHIN A COLUMN NEEDS --delete.
+#   A card moved by hand through this script reaches a column with whatever its table holds; the mover reads the table, this does not.
+#   (a) the old path absent, the same card present under another column, one call, no flag: register-card-column-move, the Next names move-issue.sh;
+#   (b) the same with --delete: refused as well; the trunk still holds the card at its old column and not at the new one;
+#   (c) a rename inside the column: refused without --delete (register-path-absent), lands with it, the old path gone and the new one on the trunk.
+# =============================================================================
+case_register_commit_refuses_a_card_moved_between_columns_by_hand_and_a_rename_needs_delete() {
+  cf_reset
+  local L="register-commit.sh refuses a card moved between progress/ columns in one call, with or without --delete (register-card-column-move, Next names move-issue.sh); a rename inside a column is refused without --delete and lands with it"
+  make_sandbox
+  local id="$SB_PREFIX-901" old new out rc rec="$SB_TMP/rec-move" flag
+  seed_issue in_progress "$id" move-me chore "A card moved by hand" "feature/$id-move-me"
+  publish_sandbox
+  old="progress/in_progress/$id-move-me.md"; new="progress/dev_complete/$id-move-me.md"
+  mkdir -p "$SB_WORK/progress/dev_complete"
+  mv "$SB_WORK/$old" "$SB_WORK/$new"
+  for flag in "" --delete; do
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role Dev --message "$id: move by hand" ${flag:+"$flag"} "$old" "$new" 2>&1 )" || rc=$?
+    [ "$rc" -eq 1 ] || cf "(a${flag:+/b}) a hand move between columns exited $rc, want 1${flag:+ with $flag}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    printf '%s\n' "$out" | grep -E '^Next:.*move-issue\.sh' >/dev/null || cf "(a${flag:+/b}) the Next: line does not name move-issue.sh: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    origin_has_path "$old" || cf "(a${flag:+/b}) the card left $old on the trunk although the call was refused"
+    origin_has_path "$new" && cf "(a${flag:+/b}) the card reached $new on the trunk although the call was refused"
+  done
+  grep -q 'refusal=register-card-column-move' "$rec"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=register-card-column-move: $(cat "$rec"/*.tsv 2>/dev/null | cut -c1-200)"
+  mv "$SB_WORK/$new" "$SB_WORK/progress/in_progress/$id-renamed.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-rename" ./scripts/register-commit.sh --role Dev --message "$id: rename" "$old" "progress/in_progress/$id-renamed.md" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(c) a rename without --delete exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep -q 'refusal=register-path-absent' "$SB_TMP/rec-rename"/*.tsv 2>/dev/null || cf "(c) the refusal is not register-path-absent"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "$id: rename" --delete "$old" "progress/in_progress/$id-renamed.md" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a rename inside the column with --delete was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  origin_has_path "progress/in_progress/$id-renamed.md" || cf "(c) the renamed card did not reach the trunk"
+  origin_has_path "$old" && cf "(c) the old path survived the rename"
+  finish "$L"
+  teardown
+}

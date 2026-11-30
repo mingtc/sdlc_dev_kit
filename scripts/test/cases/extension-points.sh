@@ -437,7 +437,7 @@ case_register_commit_refusal_puts_back_a_modified_a_deleted_and_a_glob_named_pat
   printf 'new glob-named\n' > "$SB_WORK/docs/[a].md"
   mkdir -p "$SB_WORK/process"
   printf 'Zebra   a seat only this checkout declares\n' > "$SB_WORK/process/ROLES"
-  _ru_run env -u MSG_OK ./scripts/register-commit.sh --role "$_ru_role" --message log docs/a.md docs/b.md 'docs/[a].md'
+  _ru_run env -u MSG_OK ./scripts/register-commit.sh --role "$_ru_role" --message log --delete docs/a.md docs/b.md 'docs/[a].md'
   [ "$_ru_rc" -ne 0 ] || cf "(a) accepted a role only the checkout declares: $_ru_out"
   _ru_rule role-not-on-trunk || cf "(a) the refusal is not role-not-on-trunk (exit $_ru_rc): $(printf '%s' "$_ru_out" | tail -4 | tr '\n' '|')"
   [ -z "$(_ru_dirty)" ] || cf "(a) the refusal left the kanban worktree dirty: $(_ru_dirty | tr '\n' '|')"
@@ -445,7 +445,7 @@ case_register_commit_refusal_puts_back_a_modified_a_deleted_and_a_glob_named_pat
   [ -f "$SB_WORK/.kanban-wt/docs/b.md" ] || cf "(a) the deleted path was not put back in the kanban worktree"
   [ ! -e "$SB_WORK/.kanban-wt/docs/[a].md" ] || cf "(a) the new glob-named path was left in the kanban worktree"
   _rl_land "add the Zebra role"
-  _ru_run env -u MSG_OK ./scripts/register-commit.sh --role "$_ru_role" --message log docs/a.md docs/b.md 'docs/[a].md'
+  _ru_run env -u MSG_OK ./scripts/register-commit.sh --role "$_ru_role" --message log --delete docs/a.md docs/b.md 'docs/[a].md'
   [ "$_ru_rc" -eq 0 ] || cf "(b) the retry was refused once the trunk declares the role (exit $_ru_rc): $(printf '%s' "$_ru_out" | tail -4 | tr '\n' '|')"
   origin_has_path 'docs/[a].md' || cf "(b) the glob-named path did not land"
   origin_has_path 'docs/b.md' && cf "(b) the deleted path is still on the trunk"

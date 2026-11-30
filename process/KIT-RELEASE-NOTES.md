@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **`register-commit.sh` no longer takes a path your checkout lacks as a deletion: it refuses it (`register-path-absent`) unless the call passes `--delete`.** A checkout cut before the trunk gained a file lacks it, and the call used to land the file's removal and print `Published:` as for any edit. With `--delete` the call lands the removal and prints a `Deleted:` line beside `Paths:`. A card moved between `progress/` folders in one call (the old path absent, the same card present in another folder) is refused with or without `--delete` (`register-card-column-move`): move it with `move-issue.sh`. A rename inside one folder names both paths and passes `--delete`. A script or recipe of yours that lands a deletion through `register-commit.sh` needs `--delete`; `process/UPGRADE-SEAT.md`'s landing command has it. No other action.
 
 ## [0.14.0] — 2026-11-29
 

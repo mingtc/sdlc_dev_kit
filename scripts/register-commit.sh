@@ -15,7 +15,7 @@
 # discard your copy — `git checkout -- <path>`, or delete the file if it was untracked.
 #
 # Usage:
-#   ./scripts/register-commit.sh --role <R> --message "..." <path>... [--discard-dirty]
+#   ./scripts/register-commit.sh --role <R> --message "..." <path>... [--delete] [--discard-dirty]
 #
 #   <R> = @ROLE_SET@
 #
@@ -27,9 +27,14 @@
 #   <path>...   One or more paths, relative to your checkout's root, whose CURRENT ON-DISK
 #               CONTENT (tracked or not, staged or not — this reads the working tree, not the
 #               index) is what lands. A path absent from your checkout but present on the trunk
-#               is taken as a DELETION. Every path must be metadata: this script does not itself
-#               check the code-vs-metadata split (your adapter's own list does that); it is the
-#               route for the metadata side, not a bypass for the code side.
+#               is REFUSED unless the call passes --delete. Every path must be metadata: this
+#               script does not itself check the code-vs-metadata split (your adapter's own list
+#               does that); it is the route for the metadata side, not a bypass for the code side.
+#
+# --delete    Takes every named path that is absent from your checkout as a deletion from the
+#              trunk, and prints a `Deleted:` line naming them. Without it such a path is refused,
+#              because a checkout cut before the trunk gained a file lacks it too. A card moved
+#              between progress/ columns is refused with or without it: the board mover makes that move.
 #
 # --discard-dirty   If the kanban worktree holds uncommitted tracked changes (a half-applied
 #                    prior op), discard them instead of aborting. Mirrors move-issue.sh's flag;
@@ -42,6 +47,11 @@
 #   - It will not invent content: a path that does not exist ANYWHERE (not in your checkout, not
 #     on the trunk) is refused rather than silently skipped. Every path is checked before any is
 #     staged, so a refusal leaves the kanban worktree as it found it.
+#   - It will not delete what you did not say to delete (exit 1, refusal register-path-absent, nothing
+#     changed): a path your checkout lacks and the trunk holds. Bring the trunk's copy into your checkout
+#     and re-apply your edit, or pass --delete if removing it is meant. A card present under another
+#     progress/ column in the same call is a move, refused as register-card-column-move whatever the
+#     flag: move it with move-issue.sh. A rename inside one column names both paths and passes --delete.
 #   - It will not land while the local trunk holds commits its remote lacks (exit 1, refusal
 #     trunk-ahead, or trunk-diverged when the remote also holds commits the local trunk lacks;
 #     nothing changed): a landing goes on the remote's tip beside them. Push them, or merge the
@@ -51,11 +61,11 @@
 #     trunk): a path whose trunk copy gained a line since your checkout was cut, or since this
 #     checkout last landed it, that your file lacks. Run it from a checkout at the trunk tip, or bring
 #     the trunk's copy in and re-apply your edit. It does not catch a line the trunk REMOVED that
-#     your copy keeps, or a path you delete whole; where your checkout shares no history with the
+#     your copy keeps, or a path you delete whole with --delete; where your checkout shares no history with the
 #     trunk and has landed nothing, it says on stderr that the guard did not run.
 #   - It will not land a second copy of a card (exit 1, refusal register-card-moved): a new
 #     `progress/**/<ID>-*.md` path while the trunk holds that id at another path. Make the edit in the
-#     trunk's copy. A landing that also deletes the old path is a move and lands.
+#     trunk's copy. A landing that also deletes the old path in the same folder (--delete) is a rename and lands.
 #   - It will not land a register entry that cites an answer the trunk lacks (exit 1, refusal
 #     register-cites-unlanded-answer, nothing changed): a declared register path (REGISTERS in
 #     scripts/check-board.sh) whose landing adds a line naming a question file in the project's question
@@ -118,7 +128,7 @@ usage() {   # the path is an ARGUMENT — see lib/usage.sh
 # --help ALWAYS SUCCEEDS, in any position, before any argument is interpreted.
 for _a in "$@"; do case "$_a" in -h|--help) usage; exit 0 ;; esac; done
 
-ROLE=""; MSG=""; PATHS=()
+ROLE=""; MSG=""; PATHS=(); DELETE=""
 # need_val — byte-identical to every other script's copy (process/EXTRACTION.md § 2.4-adjacent).
 need_val() {
   [ "$#" -ge 2 ] || { echo "Error: $1 requires a value." >&2; exit 2; }
@@ -129,6 +139,7 @@ while [ $# -gt 0 ]; do
     --role) need_val "$@"; ROLE="$2"; shift 2 ;;
     --message) need_val "$@"; MSG="$2"; shift 2 ;;
     --discard-dirty) KWT_DISCARD_DIRTY=true; shift ;;
+    --delete) DELETE=1; shift ;;
     -*) echo "Error: unknown option: $1" >&2; usage >&2; exit 2 ;;
     *) PATHS+=("$1"); shift ;;
   esac
@@ -275,6 +286,36 @@ if [ -n "$_rc_clash" ]; then
     "Next: name the path as the trunk spells it ('$_rc_fix') and re-run. A rename that only changes case is not a register write: make it with git mv on a branch and land it through your normal route."
 fi
 
+# A PATH YOUR CHECKOUT LACKS IS NOT A DELETION UNLESS THE CALL SAYS SO. The trunk holds it and your checkout does not, which is
+# also what a checkout cut before the trunk gained the file looks like, and the stale-checkout guard below reads a path you do not
+# have as nothing to compare. So the default is to land nothing the caller did not name: --delete takes each such path as a deletion.
+# A card moved between progress/ folders (the same card id absent from one directory and present in another, in this call) is
+# refused first, with or without --delete: the board mover reads the QA Verdict table a hand move skips.
+_ab_paths=(); _ab_lines=()
+for rel in "${PATHS[@]}"; do
+  [ ! -e "$CALLER_ROOT/$rel" ] || continue
+  { [ -e "$KWT/$rel" ] || [ -L "$KWT/$rel" ]; } || continue   # in neither place: path-not-found, below
+  _ab_paths+=("$rel"); _ab_lines+=("       $rel")
+  case "$rel" in progress/*.md) ;; *) continue ;; esac
+  _ab_id="$(kit_card_id_of_path "$rel")"; [ -n "$_ab_id" ] || continue
+  for _ab_to in "${PATHS[@]}"; do
+    case "$_ab_to" in progress/*.md) ;; *) continue ;; esac
+    [ -e "$CALLER_ROOT/$_ab_to" ] && [ "$(dirname "$_ab_to")" != "$(dirname "$rel")" ] || continue
+    [ "$(kit_card_id_of_path "$_ab_to")" = "$_ab_id" ] || continue
+    kit_refuse 1 register-card-column-move \
+      "Error: '$rel' is absent from your checkout and the same card is at '$_ab_to': that is a card moved between progress/ folders by hand, which this script does not land." \
+      "       Nothing was changed on the trunk." \
+      "Next: put the card back where the trunk holds it and move it with ./scripts/move-issue.sh $_ab_id <column> --role $ROLE (a slice: ./scripts/subtask.sh move), which reads the card's QA Verdict table before it moves; --delete does not allow this."
+  done
+done
+if [ ${#_ab_paths[@]} -gt 0 ] && [ -z "$DELETE" ]; then
+  kit_refuse 1 register-path-absent \
+    "Error: ${#_ab_paths[@]} path(s) of this call are absent from your checkout and present on the trunk, which would delete them there:" \
+    "${_ab_lines[@]}" \
+    "       Nothing was changed on the trunk." \
+    "Next: if you meant to edit it, bring the trunk's copy into your checkout (git pull --ff-only on a checkout at the trunk tip, or git fetch $KWT_REMOTE and then git show $KWT_REMOTE/$DEFAULT_BRANCH:<path> > <path>), re-apply your edit and re-run; if you meant to delete it, add --delete to this call and re-run."
+fi
+
 # STALE-CHECKOUT GUARD: the overlay below lands your WHOLE file, so a checkout cut before the trunk
 # changed a path would silently delete what the trunk gained. It is stale when some line the trunk
 # ADDED since the base is absent from your file. The base is the content this checkout last landed
@@ -282,7 +323,7 @@ fi
 # stays old and a second edit would otherwise read as conflicting with its own first), else the
 # merge-base's copy. A deliberate removal, or a retirement that moves an id into a Retired table,
 # adds nothing to the trunk's side and still lands. Not checked: a line the trunk REMOVED that your
-# copy keeps, and a path you delete whole.
+# copy keeps, and a path you delete whole with --delete.
 TIP="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
 CALLER_HEAD="$(git -C "$CALLER_ROOT" rev-parse HEAD 2>/dev/null || true)"
 BASE=""
@@ -311,8 +352,8 @@ _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the
   [ -n "$STALE_LINE" ]
 }
 # A CARD IS ITS ID, NOT ITS PATH: creating a `progress/**/<ID>-*.md` file while the trunk already holds
-# that id at another path would put the card in two columns. A path the same landing deletes is a move,
-# not a second copy. The trunk's path is where the edit belongs.
+# that id at another path would put the card in two columns. A path the same landing deletes (--delete) is a
+# rename inside its folder, not a second copy. The trunk's path is where the edit belongs.
 _card_elsewhere() {   # $1 = rel; prints the trunk's path for the id when the landing would duplicate it
   local rel="$1" id f other p gone
   case "$rel" in progress/*.md) ;; *) return 1 ;; esac
@@ -439,12 +480,12 @@ _rc_link_part() {   # <rel> <final-ok> — status 0 when a directory above <rel>
   return 1
 }
 for rel in "${PATHS[@]}"; do
-  # A path absent from the caller is a deletion, which removes a tracked link itself and follows nothing.
+  # A path absent from the caller is a deletion (--delete), which removes a tracked link itself and follows nothing.
   _rc_fok=0; { [ -e "$CALLER_ROOT/$rel" ] || [ -L "$CALLER_ROOT/$rel" ]; } || _rc_fok=1
   if _rc_link_part "$rel" "$_rc_fok"; then
     kit_refuse 1 register-path-through-link \
       "Error: '$rel' is, or passes through, a symbolic link on the trunk, so landing it would write where the link leads, not at that path. Nothing was changed." \
-      "Next: name the real file or directory the link points to; to delete a link itself, remove it from your checkout and name its path."
+      "Next: name the real file or directory the link points to; to delete a link itself, remove it from your checkout and name its path with --delete."
   fi
 done
 
@@ -472,7 +513,7 @@ done
 
 # A REFUSAL AFTER THE FIRST PATH IS STAGED PUTS THE WORKTREE BACK AS THE SYNC LEFT IT, the way the role check
 # below does: every other board op refuses a worktree that holds staged changes.
-CHANGED=(); CREATED=()   # CREATED: the paths this run made, the only ones a rollback may delete
+CHANGED=(); CREATED=(); DELETED=()   # CREATED: the paths this run made, the only ones a rollback may delete
 _rc_rollback() {
   local r c
   for r in ${CHANGED[@]+"${CHANGED[@]}"}; do
@@ -502,8 +543,8 @@ for rel in "${PATHS[@]}"; do
         "Next: fix what is named above, or drop '$rel' from this call, then re-run."
     fi
   else
-    # Absent from the caller, present on the trunk → a deletion.
-    CHANGED+=("$rel")
+    # Absent from the caller, present on the trunk: a deletion, which the guard above let through only under --delete.
+    CHANGED+=("$rel"); DELETED+=("$rel")
     if ! git -C "$KWT" rm -q -- "$rel"; then
       _rc_rollback
       kit_refuse 1 register-stage-failed \
@@ -538,6 +579,7 @@ kwt_commit "$MESSAGE" "the landing"
 SHA=$(git -C "$KWT" rev-parse --short HEAD)
 echo "Commit: ${SHA} — made locally in the kanban worktree; publishing to the trunk next."
 echo "Paths:  ${CHANGED[*]}"
+[ ${#DELETED[@]} -eq 0 ] || echo "Deleted: ${DELETED[*]}"
 
 # A push failure AFTER the local commit is FATAL, same as move-issue.sh: propagate it rather
 # than reporting success on a commit that never reached the remote.

@@ -1436,7 +1436,7 @@ case_a_restored_slice_card_is_not_a_duplicate_of_its_parent() {
   git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
   [ -f "$SB_WORK/$rel" ] || _fixture_die "case_a_restored_slice_card_is_not_a_duplicate_of_its_parent: the checkout has no slice file to remove."
   mv "$SB_WORK/$rel" "$SB_TMP/slice-text.md"
-  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "$pid: drop the slice" "$rel" 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "$pid: drop the slice" --delete "$rel" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_a_restored_slice_card_is_not_a_duplicate_of_its_parent: dropping the slice exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_has_path "$rel" && _fixture_die "case_a_restored_slice_card_is_not_a_duplicate_of_its_parent: the slice is still on the trunk after the drop."
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
@@ -2549,7 +2549,7 @@ case_register_commit_lands_from_a_linked_worktree() {
 # The real order: the card is in_progress, the Dev's linked worktree is cut, the card is then moved to
 # dev_complete on the trunk (the hand-off's move), and the Dev, whose checkout still has the in_progress
 # copy, edits it and lands it. Control: the same edit made at the trunk's path lands. A landing that
-# deletes the old path and creates the new one is a move, and lands.
+# deletes the old path in the same folder (--delete) and creates the new one is a rename, and lands.
 # =============================================================================
 case_register_commit_refuses_a_second_copy_of_a_card() {
   cf_reset
@@ -2595,18 +2595,17 @@ case_register_commit_refuses_a_second_copy_of_a_card() {
   origin_file_contains "progress/dev_complete/$id-second-copy.md" '^written at the trunk path$' \
     || cf "(control) the edit at the trunk's path did not reach the trunk"
 
-  # A move (the old path deleted, the new one created, in one landing) is not a second copy.
+  # A rename inside the column (the old path deleted, the new one created, in one landing) is not a second copy.
   git -C "$SB_WORK" worktree add -q -b "mover-836" "$mover" "origin/$SB_TRUNK" >/dev/null 2>&1 \
     || _fixture_die "case_register_commit_refuses_a_second_copy_of_a_card: could not make the mover worktree."
-  mkdir -p "$mover/progress/qa_complete"
-  mv "$mover/progress/dev_complete/$id-second-copy.md" "$mover/progress/qa_complete/$id-second-copy.md"
-  out="$( cd "$mover" && ./scripts/register-commit.sh --role Dev --message "$id: move by hand" \
-            "progress/dev_complete/$id-second-copy.md" "progress/qa_complete/$id-second-copy.md" 2>&1 )"; rc=$?
+  mv "$mover/progress/dev_complete/$id-second-copy.md" "$mover/progress/dev_complete/$id-renamed-copy.md"
+  out="$( cd "$mover" && ./scripts/register-commit.sh --role Dev --message "$id: rename by hand" --delete \
+            "progress/dev_complete/$id-second-copy.md" "progress/dev_complete/$id-renamed-copy.md" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "a landing that deletes the old path and creates the new one was refused (exit $rc): $out"
-  origin_has_path "progress/qa_complete/$id-second-copy.md" || cf "the moved card did not reach qa_complete/"
-  origin_has_path "progress/dev_complete/$id-second-copy.md" && cf "the old path survived the move"
+  origin_has_path "progress/dev_complete/$id-renamed-copy.md" || cf "the renamed card did not reach the trunk"
+  origin_has_path "progress/dev_complete/$id-second-copy.md" && cf "the old path survived the rename"
 
-  finish "register-commit.sh refuses a landing that creates a card file while the trunk holds that card at another path, naming the trunk's path; the same edit at the trunk's path lands, and so does a landing that deletes the old path as it creates the new"
+  finish "register-commit.sh refuses a landing that creates a card file while the trunk holds that card at another path, naming the trunk's path; the same edit at the trunk's path lands, and so does a rename inside the folder (the old path deleted under --delete as the new one is created)"
   teardown
 }
 

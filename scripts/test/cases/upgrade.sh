@@ -1851,7 +1851,7 @@ case_upgrade_seat_lands_on_the_trunk_with_code_globs_declared() {
   _ku_land() {   # <message> — prints register-commit.sh's output; leaves the status in $_ku_land_left
     local m="$1" list
     list="$( cd "$wt" && git status --porcelain --untracked-files=all --no-renames | cut -c4- )"
-    _ku_land_out="$( cd "$wt" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role "$SB_ROLE" --message "$m" $list 2>&1 )"; _ku_land_rc=$?
+    _ku_land_out="$( cd "$wt" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role "$SB_ROLE" --message "$m" --delete $list 2>&1 )"; _ku_land_rc=$?
     git -C "$wt" reset -q "origin/$SB_TRUNK" >/dev/null 2>&1
     _ku_land_left="$(git -C "$wt" status --porcelain --untracked-files=all)"
   }
