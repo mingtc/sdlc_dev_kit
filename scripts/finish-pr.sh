@@ -476,12 +476,22 @@ TITLE="$(kit_card_field "$SRC" title --raw)"   # a title is free text: a '#' in 
 # The Next: of a refusal for a branch this repository does not hold: the fetch is offered only
 # when the remote has the branch (ls-remote exits 2 when it has not, anything else when it could not be asked).
 # It sets BM_NEXT, each value a literal `Next:` assignment, so the refusal census reads it.
+# A branch gone from both places is also what a landing cut short after its branch delete leaves, with the work on the trunk: the trunk's log
+# is searched for this card's squash subject (the form the landing writes, ending in this branch's name), and the move that records the landing is named.
 _branch_missing_next() {
-  local _bm_rc=0
+  local _bm_rc=0 _bm_sha="" _bm_log _bm_h _bm_s
   GIT_TERMINAL_PROMPT=0 git -C "$MAIN_ROOT" ls-remote --exit-code --heads "$KWT_REMOTE" "$BRANCH" >/dev/null 2>&1 || _bm_rc=$?
+  if [ "$_bm_rc" -eq 2 ]; then
+    _bm_log="$(git -C "$MAIN_ROOT" log --fixed-strings --grep="] ${ISSUE_ID}: " --format='%H%x09%s' "${KWT_REMOTE}/${DEFAULT_BRANCH}" 2>/dev/null || true)"
+    while IFS=$'\t' read -r _bm_h _bm_s; do
+      case "$_bm_s" in "["*"] ${ISSUE_ID}: "*" (squash-merge ${BRANCH})") _bm_sha="$_bm_h"; break ;; esac
+    done <<< "$_bm_log"
+  fi
   BM_NEXT="Next: pass --branch <name> naming the local branch, or, if ${KWT_REMOTE} has it (it could not be asked), create it with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
   if [ "$_bm_rc" -eq 0 ]; then
     BM_NEXT="Next: pass --branch <name> naming the local branch, or create it from the remote with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
+  elif [ -n "$_bm_sha" ]; then
+    BM_NEXT="Next: ${ISSUE_ID} has already landed: ${_bm_sha:0:9} on ${KWT_REMOTE}/${DEFAULT_BRANCH} is its squash commit, and '${BRANCH}' is gone here and on ${KWT_REMOTE}. A landing cut short after its branch delete leaves this state. Record it (the mover checks the sha):  '${SCRIPT_DIR}/move-issue.sh' ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${_bm_sha} --note '<what the review found>'"
   elif [ "$_bm_rc" -eq 2 ]; then
     BM_NEXT="Next: ${KWT_REMOTE} has no '${BRANCH}' either, so this card has no code to land. If Dev never pushed it, send the card back:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"no branch: <what happened>\"  or pass --branch <name> for the branch that holds the work."
   fi
@@ -869,9 +879,10 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
     "Error: squash-merge of '${BRANCH}' hit conflicts (has ${DEFAULT_BRANCH} advanced?)." \
     ${_fpr_card_note:+"$_fpr_card_note"} \
     "       Nothing was pushed." \
-    "Next: resolve by hand, then push + move:" \
-    "         cd '$KWT' && git merge --squash ${QA_READ_FULL}   # '${BRANCH}' as it was read; resolve, then:" \
-    "         git -C '$KWT' commit -m '${SQUASH_MSG}' && git -C '$KWT' push ${KWT_REMOTE} HEAD:${DEFAULT_BRANCH}"
+    "Next: hand '${BRANCH}' back to its Dev to rebase on ${DEFAULT_BRANCH}; ${ROLE} does not resolve a conflict on a branch it reviewed, and the board worktree is no place to merge in." \
+    "         ${ROLE}:  '${SCRIPT_DIR}/move-issue.sh' ${ISSUE_ID} in_progress --role ${ROLE} --note \"squash conflict: rebase '${BRANCH}' on ${DEFAULT_BRANCH}\"" \
+    "         Dev:  git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'   # resolve, push '${BRANCH}' with --force-with-lease, move ${ISSUE_ID} to dev_complete" \
+    "         ${ROLE}:  ./scripts/finish-pr.sh ${ISSUE_ID}   # reads the new tip"
 fi
 
 # ── Empty merge: the branch has no net change vs the trunk. Abort non-zero WITHOUT deleting the

@@ -321,3 +321,209 @@ case_register_commit_refuses_a_card_moved_between_columns_by_hand_and_a_rename_n
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A LANDING KILLED AFTER THE BRANCH DELETE: finish-pr.sh RE-RUN BY A SESSION THAT SAW NO RECOVERY TEXT NAMES THE LANDED-AT MOVE.
+#   The landing is two trunk commits with the branch deleted, here and on the remote, between: a re-run finds no branch while the work is on the trunk.
+#   (a) the squash commit on the trunk, the branch gone in both places, the card in dev_complete/: refused as branch-not-found, the Next names the
+#       `--landed-at <that commit>` move to qa_complete and does not send the card back to in_progress; the printed move, run as printed, lands the card;
+#   (b) CONTROL: the same state with no squash commit on the trunk keeps the send-back route and names no --landed-at;
+#   (c) CONTROL: a trunk commit of another branch that quotes this card's id in its title is not this card's squash: the send-back stays.
+# =============================================================================
+case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move() {
+  cf_reset
+  local L="finish-pr.sh re-run after a landing killed past the branch delete (squash on the trunk, branch gone here and on the remote) names the move qa_complete --landed-at <the squash>, not a send-back; with no squash on the trunk it keeps the send-back; the printed move lands the card"
+  make_sandbox
+  local ida="$SB_PREFIX-961" idb="$SB_PREFIX-962" idc="$SB_PREFIX-964" br out rc cmd sha
+  seed_issue dev_complete "$ida" killed chore "Killed after the delete" "feature/$ida-killed"
+  seed_issue dev_complete "$idb" unlanded chore "Never landed" "feature/$idb-unlanded"
+  seed_issue dev_complete "$idc" quoted chore "Quoted by another squash" "feature/$idc-quoted"
+  publish_sandbox
+  seed_branch "$ida" killed "KL-$ida.txt"
+  br="feature/$ida-killed"
+  # The landing's own two trunk commits: the squash, pushed; then the branch deleted in both places.
+  git -C "$SB_WORK" merge --squash "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the squash of $br failed"
+  MSG_OK=1 git -C "$SB_WORK" commit -q -m "[QA] $ida: Killed after the delete (squash-merge $br)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the squash commit failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the squash push failed"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" branch -q -D "$br" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin --delete "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the remote branch delete failed"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/finish-pr.sh "$ida" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) the re-run exited $rc, not the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -q 'refusal=branch-not-found' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=branch-not-found"
+  case "$out" in *"--landed-at ${sha}"*) : ;; *) cf "(a) the Next does not name --landed-at ${sha:0:9}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"in_progress"*) cf "(a) the Next still sends a landed card back to in_progress: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  # The route as printed: from the move-issue.sh word to the end of its line.
+  cmd="$(printf '%s\n' "$out" | sed -n "s|.*\('[^']*move-issue.sh' ${ida} qa_complete .*\)$|\1|p" | head -1)"
+  [ -n "$cmd" ] || cf "(a) no move-issue.sh ${ida} qa_complete line to follow in: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
+  if [ -n "$cmd" ]; then
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$cmd" ) >"$SB_TMP/follow-a.out" 2>&1 </dev/null || rc=$?
+    [ "$rc" -eq 0 ] || cf "(a) the printed move failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-a.out" | cut -c1-300)"
+    origin_has_path "progress/qa_complete/$ida-killed.md" || cf "(a) after the printed move the card is not in qa_complete/ on the trunk"
+  fi
+  # (b) control: no squash on the trunk for this card.
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-b" ./scripts/finish-pr.sh "$idb" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(b) the control exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"move-issue.sh ${idb} in_progress"*) : ;; *) cf "(b) with nothing landed the send-back route is gone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"--landed-at"*) cf "(b) a card with no squash on the trunk is offered --landed-at" ;; esac
+  # (c) another branch's squash whose title quotes this card's id.
+  sbcommit --allow-empty -q -m "[QA] $SB_PREFIX-965: Mentions [x] $idc: in its title (squash-merge feature/$SB_PREFIX-965-other)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the quoting commit failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the quoting commit's push failed"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-d" ./scripts/finish-pr.sh "$idc" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(c) the control exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"move-issue.sh ${idc} in_progress"*) : ;; *) cf "(c) another branch's squash that quotes the id replaced the send-back: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"--landed-at"*) cf "(c) another branch's squash that quotes the id is offered as --landed-at" ;; esac
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A SQUASH CONFLICT HANDS THE BRANCH BACK TO ITS DEV; IT DOES NOT SEND QA INTO THE BOARD WORKTREE.
+#   A merge by hand in the kanban worktree, pushed to the trunk, is a merge no gate read, in a worktree the contract says is no workspace, and
+#   QA does not rewrite a branch it reviewed: the branch goes back to its Dev.
+#   (a) a branch that conflicts with the trunk: refused as squash-conflict; the Next names the Dev's rebase on the trunk and the re-run of finish-pr.sh,
+#       and names no `.kanban-wt` merge, commit or push; nothing reached the trunk;
+#   (b) the route as printed, with the Dev's part played (the move back to in_progress, the rebase resolved, the push, the move to dev_complete),
+#       then the re-run: the branch lands.
+# =============================================================================
+case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
+  cf_reset
+  local L="finish-pr.sh's squash-conflict Next hands the branch back to its Dev to rebase on the trunk and names the re-run, with no kanban-worktree merge, commit or push; the printed route, followed, lands the branch"
+  make_sandbox
+  local id="$SB_PREFIX-963" br out rc mvback rebase nxt
+  seed_issue dev_complete "$id" clash chore "A squash conflict" "feature/$id-clash"
+  publish_sandbox
+  seed_branch "$id" clash "conf-$id.txt"   # the branch adds conf-$id.txt ("a real change")
+  br="feature/$id-clash"
+  printf 'trunk side\n' > "$SB_WORK/conf-$id.txt"   # the trunk adds the same path with other content after the branch was cut
+  git -C "$SB_WORK" add -A >/dev/null 2>&1
+  sbcommit -m "[PM] $id: the trunk edit" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) the conflicting landing exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -q 'refusal=squash-conflict' "$SB_TMP/rec-c"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=squash-conflict: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  nxt="$(printf '%s\n' "$out" | awk '/^Next:/{b=""} {b=b $0 "\n"} END{printf "%s", b}')"   # from the refusal's own Next: line (an earlier notice carries one too)
+  case "$nxt" in *"Dev"*) : ;; *) cf "(a) the Next does not hand the branch to its Dev: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$nxt" in *"git rebase origin/$SB_TRUNK"*) : ;; *) cf "(a) the Next does not name the rebase on origin/$SB_TRUNK: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$nxt" in *"finish-pr.sh ${id}"*) : ;; *) cf "(a) the Next does not name the re-run of finish-pr.sh ${id}" ;; esac
+  case "$nxt" in *".kanban-wt"*|*"merge --squash"*|*"HEAD:${SB_TRUNK}"*|*"git -C '"*) cf "(a) the Next still names the kanban-worktree merge or push: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
+  origin_has_path "conf-$id.txt" && [ "$(git -C "$SB_WORK" show "origin/$SB_TRUNK:conf-$id.txt")" = "trunk side" ] || cf "(a) the trunk's copy changed although the landing was refused"
+  # (b) the route as printed. The send-back, then the Dev's rebase (conflict resolved), push and hand-off, then the re-run.
+  mvback="$(printf '%s\n' "$nxt" | sed -n "s|.*\('[^']*move-issue.sh' ${id} in_progress .*\)$|\1|p" | head -1)"
+  [ -n "$mvback" ] || cf "(b) no move-issue.sh ${id} in_progress line to follow in the Next"
+  if [ -n "$mvback" ]; then
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$mvback" ) >"$SB_TMP/follow-c1.out" 2>&1 </dev/null || rc=$?
+    [ "$rc" -eq 0 ] || cf "(b) the printed send-back failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-c1.out" | cut -c1-300)"
+  fi
+  rebase="$(printf '%s\n' "$nxt" | sed -n "s|^ *Dev:  \(git fetch origin && git rebase origin/$SB_TRUNK .*\)\$|\1|p" | head -1)"
+  [ -n "$rebase" ] || cf "(b) no 'git fetch origin && git rebase origin/$SB_TRUNK …' line to follow in the Next"
+  if [ -n "$rebase" ]; then
+    ( cd "$SB_WORK" && env -u MSG_OK GIT_EDITOR=true bash -c "$rebase" ) >/dev/null 2>&1 </dev/null || :   # stops on the conflict, as a Dev meets it
+    printf 'both\n' > "$SB_WORK/conf-$id.txt"
+    git -C "$SB_WORK" add "conf-$id.txt" >/dev/null 2>&1
+    MSG_OK=1 GIT_EDITOR=true git -C "$SB_WORK" rebase --continue >/dev/null 2>&1 || cf "(b) the Dev's rebase did not finish after the conflict was resolved"
+    git -C "$SB_WORK" push -q --force-with-lease origin "$br" >/dev/null 2>&1 || cf "(b) the Dev could not push the rebased branch"
+    git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+    ( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" dev_complete --role Dev --note "rebased" ) >/dev/null 2>&1 || cf "(b) the Dev's hand-off to dev_complete failed"
+    rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(b) the re-run after the rebase exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+    origin_has_path "progress/qa_complete/$id-clash.md" || cf "(b) the card is not in qa_complete/ after the re-run"
+  fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A SUCCESSOR WITH NO MEMORY OF THE FAILED OP GETS OUT OF A COMMIT STRANDED IN THE BOARD WORKTREE.
+#   After a push the remote refused, each move commits in the board worktree and exits 1; the next op refuses until the commits are published or discarded.
+#   A session that saw no failed op has no "Commits that did NOT land" list to name, so the refusal reads each commit's content and, when every one is a
+#   plain board move, prints the replay.
+#   (a) two moves stranded by a remote that was down, the remote back, a successor's op refused: the Next prints a replay (the discard, then each move through
+#       the mover, oldest first); run as printed, both cards reach the trunk through the mover and the successor's own op then works;
+#   (b) a stranded move beside a commit made by hand: no replay is printed (the discard would lose the hand commit), the ask is still there;
+#   (c) a card's real move plus one more changed file, under the move's own subject: no replay either, whatever its subject says;
+#   (d) a move into a column whose name is not a plain name (it would be printed into a command): no replay block and no replayed move.
+# =============================================================================
+_strand_move() {  # <id> — a move whose push fails: the remote is pointed at nothing, the move commits in the board worktree and exits 1
+  local url
+  url="$(git -C "$SB_WORK" remote get-url origin)"
+  git -C "$SB_WORK" remote set-url origin "file://$SB_TMP/gone-$RANDOM.git" >/dev/null 2>&1
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$1" in_progress --role Dev --note "start $1" ) >/dev/null 2>&1 \
+    && _fixture_die "_strand_move: the move of $1 with the remote gone exited 0, so no commit is stranded"
+  git -C "$SB_WORK" remote set-url origin "$url" >/dev/null 2>&1
+}
+case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replaying_it() {
+  cf_reset
+  local L="a successor's op refused over board-worktree commits that are plain moves is told to discard them and replay each through the mover, oldest first; run as printed it lands both and the successor's op works; a hand commit, or a commit that changed more than a move does, gets no replay"
+  make_sandbox
+  local p="$SB_PREFIX" out rc wt replay line n
+  seed_issue todo "$p-971" sandbox chore "Stranded one"
+  seed_issue todo "$p-972" sandbox chore "Stranded two"
+  seed_issue todo "$p-973" sandbox chore "Successor's own"
+  seed_issue todo "$p-974" sandbox chore "Stranded with a hand commit"
+  seed_issue todo "$p-975" sandbox chore "Edited"
+  seed_issue todo "$p-976" sandbox chore "Unsafe column"
+  publish_sandbox
+  wt="$SB_WORK/.kanban-wt"
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" in_progress --role Dev --note warm ) >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: the warm-up move failed"
+  [ -d "$wt" ] || _fixture_die "${FUNCNAME[0]}: no board worktree after the warm-up move"
+  _strand_move "$p-971"
+  _strand_move "$p-972"
+  [ "$(git -C "$wt" log "origin/$SB_TRUNK..HEAD" --format=%s | wc -l | tr -d ' ')" = 2 ] || _fixture_die "${FUNCNAME[0]}: the board worktree does not hold the two stranded commits"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" dev_complete --role Dev --note "successor" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(control) the successor's op exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(control) the unpushed-commit refusal did not fire: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
+  # (a) the replay block: the lines under the sentence that names it, as printed.
+  replay="$(printf '%s\n' "$out" | awk '/replay them through the mover/{on=1; next} on && /^        (git -C|\.\/scripts\/move-issue\.sh) /{sub(/^ +/, ""); print; next} on{exit}')"
+  [ -n "$replay" ] || cf "(a) the refusal prints no replay route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)"
+  if [ -n "$replay" ]; then
+    n="$(printf '%s\n' "$replay" | wc -l | tr -d ' ')"
+    [ "$n" = 3 ] || cf "(a) the replay is $n lines, not the discard and two moves: $replay"
+    case "$(printf '%s\n' "$replay" | sed -n 1p)" in "git -C '"*"' reset --hard origin/$SB_TRUNK") : ;; *) cf "(a) the replay does not start with the discard: $replay" ;; esac
+    case "$(printf '%s\n' "$replay" | sed -n 2p)" in *"$p-971 in_progress --role Dev --note 'start $p-971'") : ;; *) cf "(a) the first replayed move is not ${p}-971's, oldest first: $replay" ;; esac
+    case "$(printf '%s\n' "$replay" | sed -n 3p)" in *"$p-972 in_progress --role Dev --note 'start $p-972'") : ;; *) cf "(a) the second replayed move is not ${p}-972's: $replay" ;; esac
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$line" ) >"$SB_TMP/replay.out" 2>&1 </dev/null || rc=$?
+      [ "$rc" -eq 0 ] || cf "(a) the printed line failed (exit $rc): $line :: $(tr '\n' '|' < "$SB_TMP/replay.out" | cut -c1-300)"
+    done <<< "$replay"
+    origin_has_path "progress/in_progress/$p-971-sandbox.md" || cf "(a) ${p}-971 did not reach the trunk in in_progress/"
+    origin_has_path "progress/in_progress/$p-972-sandbox.md" || cf "(a) ${p}-972 did not reach the trunk in in_progress/"
+    [ -z "$(git -C "$wt" log "origin/$SB_TRUNK..HEAD" --format=%s)" ] || cf "(a) the board worktree still holds unpublished commits after the replay"
+    rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" dev_complete --role Dev --note "successor" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(a) the successor's own op still fails after the replay (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  fi
+  # (b) a stranded move beside a hand commit.
+  _strand_move "$p-974"
+  MSG_OK=1 git -C "$wt" commit -q --allow-empty -m "[Dev] my own unpushed work" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the hand commit"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" in_progress --role Dev --note "again" 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(b) (premise) the unpushed-commit refusal did not fire"
+  printf '%s\n' "$out" | grep -F 'replay them through the mover' >/dev/null && cf "(b) a replay is offered over a hand commit, which the discard would lose"
+  printf '%s\n' "$out" | grep -F 'ask.sh' >/dev/null || cf "(b) the ask is gone from the refusal"
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  # (c) a card's real move under its own subject, plus one more changed file.
+  git -C "$wt" fetch -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  mkdir -p "$wt/progress/in_progress"
+  git -C "$wt" mv "progress/todo/$p-975-sandbox.md" "progress/in_progress/$p-975-sandbox.md" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not move ${p}-975 in the board worktree"
+  printf -- '- %s [Dev] → in_progress: start %s\n' "$(date +%Y-%m-%d)" "$p-975" >> "$wt/progress/in_progress/$p-975-sandbox.md"
+  printf 'smuggled\n' > "$wt/smuggled.txt"
+  git -C "$wt" add -A >/dev/null 2>&1
+  MSG_OK=1 git -C "$wt" commit -q -m "[Dev] $p-975 → in_progress: start $p-975" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the move-plus-file commit"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" in_progress --role Dev --note "again" 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(c) (premise) the unpushed-commit refusal did not fire"
+  printf '%s\n' "$out" | grep -F 'replay them through the mover' >/dev/null && cf "(c) a replay is offered for a move that also changed another file"
+  # (d) a move into a column whose name carries shell syntax.
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  mkdir -p "$wt/progress/x;y"
+  git -C "$wt" mv "progress/todo/$p-976-sandbox.md" "progress/x;y/$p-976-sandbox.md" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not move ${p}-976 in the board worktree"
+  printf -- '- %s [Dev] → x;y: hi\n' "$(date +%Y-%m-%d)" >> "$wt/progress/x;y/$p-976-sandbox.md"
+  git -C "$wt" add -A >/dev/null 2>&1
+  MSG_OK=1 git -C "$wt" commit -q -m "[Dev] $p-976 → x;y: hi" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the unsafe-column commit"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" in_progress --role Dev --note "again" 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(d) (premise) the unpushed-commit refusal did not fire"
+  printf '%s\n' "$out" | grep -F 'replay them through the mover' >/dev/null && cf "(d) a replay is offered for a column that is not a plain name"
+  printf '%s\n' "$out" | grep -E '^ +\./scripts/move-issue\.sh' >/dev/null && cf "(d) a replay line is printed for a column that is not a plain name"
+  finish "$L"
+  teardown
+}

@@ -97,7 +97,11 @@ guard can see a commit the operator makes by hand.
   commits the reader saw a failed op name among those that did not land (an author is no test: a
   hand commit carries the same one), says local trunk work is not the tool's to publish (the person
   who made it publishes it from the main checkout when it is ready, never through this worktree, and
-  anyone else asks), and otherwise asks. On an attached branch no op commits, so that refusal asks.
+  anyone else asks), and otherwise asks. When every commit is a board move by what it changed (one
+  card's rename, or one note, plus the one Activity line the mover appends; a subject typed by hand
+  proves nothing), it also prints the way for a reader who saw no failed op: discard them and replay
+  each move through the mover, oldest first, so every check runs. On an attached branch no op
+  commits, so that refusal asks.
   *Why:* the commits can be the reader's own hand-made work, which no op judged, and a refusal that
   called publishing the usual answer sent that work to the trunk.
 - The auxiliary checkout cannot be created or synchronised ⇒ refuse; do **not** fall back to the

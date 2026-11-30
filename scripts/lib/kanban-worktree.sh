@@ -250,6 +250,75 @@ kwt__discard_next() {
   echo "         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH"
 }
 
+# kwt__replay_line <sha> — print the move-issue.sh command that makes the board move commit <sha> made, or return 1. A commit is a board
+# move when what it changed is one card renamed between progress/ columns (or one card edited in place, for a note) plus the single Activity
+# line the mover appends, and its subject says the same. That is read from the commit's content, so a subject typed by hand proves nothing,
+# and a commit made by hand in this exact shape does what the printed command does, through the mover's checks.
+kwt__replay_line() {
+  local sha="$1" ns num status src dest dcol scol base id role after tgt note enote subj added rest line q
+  ns="$(git -C "$KWT" diff-tree -r -M --no-commit-id --name-status "$sha" 2>/dev/null)"
+  num="$(git -C "$KWT" diff-tree -r -M --no-commit-id --numstat "$sha" 2>/dev/null)"
+  # One path changed (one line of each listing), one line added and none removed.
+  case "$ns" in ''|*$'\n'*) return 1 ;; esac   # return-class: predicate
+  case "$num" in ''|*$'\n'*) return 1 ;; esac   # return-class: predicate
+  case "$num" in "1"$'\t'"0"$'\t'*) : ;; *) return 1 ;; esac   # return-class: predicate
+  IFS=$'\t' read -r status src dest <<< "$ns"
+  case "$status" in
+    R*) : ;;
+    M) dest="$src" ;;
+    *) return 1 ;;   # return-class: predicate
+  esac
+  case "$dest" in progress/*/*.md) : ;; *) return 1 ;; esac   # return-class: predicate
+  base="${dest##*/}"; dcol="${dest#progress/}"; dcol="${dcol%%/*}"
+  [ "progress/$dcol/$base" = "$dest" ] || return 1   # return-class: predicate
+  # The column is printed into a command, so it must be a plain name.
+  case "$dcol" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac   # return-class: predicate
+  case "$status" in
+    R*) scol="${src#progress/}"; scol="${scol%%/*}"; [ "$src" = "progress/$scol/$base" ] || return 1 ;;  # return-class: predicate
+  esac
+  subj="$(git -C "$KWT" log -1 --format=%s "$sha" 2>/dev/null)"
+  added="$(git -C "$KWT" diff-tree -p -U0 -M --no-commit-id "$sha" 2>/dev/null | LC_ALL=C awk '/^\+\+\+ /{next} /^\+/{print substr($0, 2)}')"
+  case "$added" in "- "*) : ;; *) return 1 ;; esac   # return-class: predicate
+  line="${added#- }"; rest="${line#* }"
+  case "$rest" in "["*"] "*) : ;; *) return 1 ;; esac   # return-class: predicate
+  role="${rest#\[}"; role="${role%%\] *}"; after="${rest#*\] }"
+  case "$role" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac   # return-class: predicate
+  case "$subj" in "[$role] "*) subj="${subj#"[$role] "}" ;; *) return 1 ;; esac  # return-class: predicate
+  id="${subj%% *}"
+  case "$id" in ''|*[!A-Za-z0-9._-]*) return 1 ;; esac   # return-class: predicate
+  case "$base" in "$id-"*) : ;; *) return 1 ;; esac   # return-class: predicate
+  case "$status" in
+    R*)
+      case "$after" in "→ "*": "*) : ;; *) return 1 ;; esac   # return-class: predicate
+      tgt="${after#→ }"; tgt="${tgt%%: *}"; enote="${after#"→ $tgt: "}"
+      [ "$tgt" = "$dcol" ] || return 1   # return-class: predicate
+      case "$subj" in "$id → $tgt: "*) note="${subj#"$id → $tgt: "}" ;; *) return 1 ;; esac ;;  # return-class: predicate
+    *)
+      case "$after" in "NOTE: "*) enote="${after#NOTE: }" ;; *) return 1 ;; esac  # return-class: predicate
+      case "$subj" in "$id NOTE: "*) note="${subj#"$id NOTE: "}" ;; *) return 1 ;; esac ;;  # return-class: predicate
+  esac
+  [ -n "$note" ] || return 1   # return-class: predicate
+  [ "$enote" = "$note" ] || case "$enote" in "$note (verdict read at "*")") : ;; *) return 1 ;; esac   # return-class: predicate
+  q="$(printf '%s' "$note" | sed "s/'/'\\\\''/g")"
+  case "$status" in
+    R*) printf './scripts/move-issue.sh %s %s --role %s --note %s\n' "$id" "$tgt" "$role" "'$q'" ;;
+    *)  printf './scripts/move-issue.sh %s --note-only --role %s --note %s\n' "$id" "$role" "'$q'" ;;
+  esac
+}
+
+# kwt__replay_lines — kwt__replay_line for every commit the board worktree holds past <remote>/<trunk>, oldest first; nothing, and 1, unless every one is a board move.
+kwt__replay_lines() {
+  local shas sha one all=""
+  shas="$(git -C "$KWT" log --reverse --format=%H "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null)" || return 1   # return-class: predicate
+  [ -n "$shas" ] || return 1   # return-class: predicate
+  while IFS= read -r sha; do
+    [ -n "$sha" ] || continue
+    one="$(kwt__replay_line "$sha")" || return 1   # return-class: predicate
+    all="${all}${one}"$'\n'
+  done <<< "$shas"
+  printf '%s' "$all"
+}
+
 # Set by kwt_finalize to the commit that ACTUALLY LANDED, read after the push. Callers print
 # this, never a sha captured earlier: a retried push rebases, which makes a new commit. A
 # report, not a knob.
@@ -699,10 +768,18 @@ kwt_sync() {
       echo "  Unpushed (commit, author, subject):"
       echo "$unpushed" | sed 's/^/    /'
     )"
+    local replay replay_text=""
+    if replay="$(kwt__replay_lines)" && [ -n "$replay" ]; then
+      replay_text="      If you did not see the op fail, you need no record of it when every commit above is a board move: each is one card's rename (or one note) plus the one Activity line the mover appends, read from what the commit changed and not from its subject. Discard them and replay them through the mover, oldest first, so every check runs and nothing unchecked reaches the trunk:
+        git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH
+$(printf '%s\n' "$replay" | sed 's/^/        /')
+      A replayed move the mover refuses is refused on its own terms: read its Next:."
+    fi
     kit_refuse 1 kanban-sync-unpushed \
       "Error: the kanban worktree holds commit(s) that are NOT on $KWT_REMOTE/$DEFAULT_BRANCH — refusing to sync." \
       "$detail" \
       "Next: read each commit above first. The push below publishes ALL of them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, as they were made, with none of the checks the tool that makes such a commit runs." \
+      ${replay_text:+"$replay_text"} \
       "      Publish only if you saw an op of yours fail and name every one of these commits in its \"Commits that did NOT land\" list (or in the exit text of an op that ended after its commit while its push was still to run or in flight). The author column cannot tell you an op made a commit: a commit made by hand carries the same author, and can carry a move's subject. Then re-run:" \
       "        git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH" \
       "        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH" \
