@@ -15,7 +15,9 @@
 # in it. It writes process/KIT-MANIFEST and does not commit it: adopt the clone in place and kit-init.sh
 # needs it committed (the command is printed). It refuses where the
 # manifest already exists (a release zip and an adopted project carry the one they came from), outside
-# a git clone, and with any option. Exit status: 0 written; 1 a refusal; 2 a usage error.
+# a git clone, in a tree that has started (the probe kit-init.sh refuses on: a project upgrades from a
+# release zip, and a manifest written over its files would list its own as the kit's), and with any
+# option. Exit status: 0 written; 1 a refusal; 2 a usage error.
 
 set -uo pipefail
 
@@ -44,7 +46,7 @@ if [ -e "$OUT" ]; then
   kit_refuse 1 manifest-present \
     "Error: $KIT_MANIFEST_REL already exists, so there is nothing to write." \
     "       A release zip and an adopted project carry the manifest of the release they came from; writing it again would record every local edit as shipped." \
-    "Next: nothing to do. To write it afresh in a clone that is not yet adopted, delete it first: rm $KIT_MANIFEST_REL"
+    "Next: nothing to do: a manifest is never rewritten in place. A clone that needs one is cloned afresh; a project upgrades through the release zip: unzip -q project-kit-v<X.Y.Z>.zip -d <scratch>, then run <scratch>/scripts/kit-upgrade.sh --into $ROOT"
 fi
 
 top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null)" || top=""
@@ -55,6 +57,26 @@ if [ "$is_clone" -eq 0 ]; then
     "Error: $ROOT is not the root of a git clone of the kit with a commit that holds process/KIT-VERSION." \
     "Next: clone the kit's repository and run ./scripts/kit-manifest.sh at its root; from an unzipped release it is not needed, the zip already carries process/KIT-MANIFEST."
 fi
+
+# A TREE THAT HAS STARTED IS A PROJECT, NOT A CLONE: its commits hold the project's own files, and the
+# manifest would list them as the kit's. The probe is the one kit-init.sh refuses on; where it cannot run
+# this refuses too, because it never said "not started".
+lived=""; bad=""
+stamp="$(sed -n "s/^STAMP_MARK='\(.*\)'/\1/p" "$SCRIPT_DIR/kit-init.sh" 2>/dev/null | head -1)"
+[ -n "$stamp" ] || bad="scripts/kit-init.sh"
+{ . "$SCRIPT_DIR/lib/lived-probe.sh" 2>/dev/null && command -v kit_lived_signals >/dev/null 2>&1; } || bad="${bad:+$bad }scripts/lib/lived-probe.sh"
+{ . "$SCRIPT_DIR/lib/status-folders.sh" 2>/dev/null && [ -n "${KIT_STATUS_FOLDERS:-}" ]; } || bad="${bad:+$bad }scripts/lib/status-folders.sh"
+if [ -z "$bad" ]; then
+  IFS='|' read -r -a folders <<< "$KIT_STATUS_FOLDERS"
+  lived="$(kit_lived_signals "$ROOT" "$stamp" "${folders[@]}")" || bad="scripts/lib/lived-probe.sh"
+fi
+[ -z "$bad" ] || kit_refuse 1 lived-probe-unavailable \
+  "Error: could not tell whether this tree has started: $bad is missing or unreadable." \
+  "Next: restore it, then run ./scripts/kit-manifest.sh again: git checkout -- $bad; or, from the kit's release zip, unzip -q project-kit-v<X.Y.Z>.zip -d <scratch> and copy each file from <scratch> to the same path here."
+[ -z "$lived" ] || kit_refuse 1 tree-has-started \
+  "Error: this tree has already started, so a manifest written now would list the project's own files as the kit's:" \
+  "$(printf '%s\n' "$lived" | sed -n '1,4p' | sed 's/^/         /')" \
+  "Next: this script is for an unmodified clone of the kit, not a project. To upgrade this project, open the release zip: unzip -q project-kit-v<X.Y.Z>.zip -d <scratch>, and run <scratch>/scripts/kit-upgrade.sh --into $ROOT"
 
 dirty="$(git -C "$ROOT" -c core.quotepath=false diff --name-only HEAD -- 2>/dev/null)"
 if [ -n "$dirty" ]; then

@@ -3129,6 +3129,122 @@ KM_ROWS
 }
 
 # =============================================================================
+# CASE — kit-manifest.sh WRITES NOTHING OVER A TREE THAT HAS STARTED, AND NAMES THE ROUTE THAT UPGRADES IT.
+#
+# A project made from a kit carries the kit's files in its own history, so "HEAD holds process/KIT-VERSION"
+# is true of it and the script would list the project's own files, edited kit files among them, as shipped;
+# the next upgrade then reads an edited kit file as the kit's own. The refusal is the probe kit-init.sh
+# refuses on (lib/lived-probe.sh), asked of the tree. Writers of process/KIT-MANIFEST in a project, derived:
+# this script (refuses here), kit-upgrade.sh --finish (copies the staged release's, behind its own gates),
+# and lib/kit-manifest.sh, whose only other caller is the release build. Rows: (a) null control, an unmodified
+# clone still writes; (b) each of the probe's signals, planted in a commit of the tree's own, refuses with
+# the rule id, names the signal and names the zip route, and writes nothing; (c) the manifest removed from
+# such a tree is still refused; (c') a tree that adopted the kit and has not started (no stamp, no board, no
+# log) cannot be told from a clone, so the "manifest-present" refusal must not offer to remove the manifest:
+# its Next names no rm and no delete, names the zip route, and nothing it prints writes a manifest over a
+# committed edit to a kit file; (d) a probe that cannot run (a missing library, a missing or unreadable
+# stamp mark) refuses, names the file and writes nothing.
+# =============================================================================
+case_kit_manifest_script_refuses_a_tree_that_has_started() {
+  cf_reset
+  local L="scripts/kit-manifest.sh refuses to write over a tree that has started (each of the lived probe's signals, with the manifest removed, or with the probe missing), does not offer to remove a manifest it finds, names the release-zip upgrade, and still writes in an unmodified clone"
+  [ -f "$REAL_SCRIPTS/kit-manifest.sh" ] && [ -f "$REAL_SCRIPTS/lib/lived-probe.sh" ] && [ -f "$REAL_SCRIPTS/kit-init.sh" ] \
+    || { cf "scripts/kit-manifest.sh, scripts/lib/lived-probe.sh or scripts/kit-init.sh is absent from the shipped tree"; finish "$L"; return; }
+  make_sandbox
+  local c="$SB_TMP/tree" out rc sig plant rec edited kept want
+  # A clone-shaped tree: the script, the libraries it loads, the initializer it reads the stamp from, one
+  # versioned file, all committed as the first commit.
+  _km_tree() {
+    rm -rf "$c"; mkdir -p "$c/scripts/lib" "$c/process" "$SB_TMP/rec"
+    cp -p "$REAL_SCRIPTS/kit-manifest.sh" "$REAL_SCRIPTS/kit-init.sh" "$c/scripts/" || _fixture_die "could not copy the scripts into the tree fixture"
+    cp -p "$REAL_SCRIPTS"/lib/*.sh "$c/scripts/lib/" || _fixture_die "could not copy the libraries into the tree fixture"
+    printf '0.0.0\n' > "$c/process/KIT-VERSION"
+    git -C "$c" init -q >/dev/null 2>&1 || _fixture_die "git init failed in the tree fixture"
+    git -C "$c" add -A >/dev/null 2>&1
+    git -C "$c" -c user.email=t@sandbox.invalid -c user.name=Sandbox -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "the kit, as cloned" >/dev/null 2>&1 \
+      || _fixture_die "the tree fixture's first commit failed"
+  }
+  _km_commit() { git -C "$c" add -A >/dev/null 2>&1; git -C "$c" -c user.email=t@sandbox.invalid -c user.name=Sandbox -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "$1" >/dev/null 2>&1 || _fixture_die "the tree fixture's commit '$1' failed"; }
+  _km_run() { out="$( cd "$c" && rm -f "$SB_TMP/rec"/*.tsv && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec" ./scripts/kit-manifest.sh 2>&1 )"; rc=$?; }
+
+  # (a) the null control: nothing has started, so the manifest is written.
+  _km_tree; _km_run
+  [ "$rc" -eq 0 ] || cf "(a) an unmodified clone exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ -f "$c/process/KIT-MANIFEST" ] || cf "(a) an unmodified clone got no manifest"
+
+  # (b) each signal, as a commit of the tree's own.
+  for sig in stamp folder log archive; do
+    _km_tree
+    case "$sig" in
+      stamp)   printf '%s on 2026-01-01 — prefix ABC, trunk main\n' "$KIT_STAMP_MARK" >> "$c/scripts/config.sh" ;;
+      folder)  mkdir -p "$c/progress/todo"; printf '# ABC-001\n' > "$c/progress/todo/ABC-001-first.md" ;;
+      log)     printf '# progress.md\n\n## Log\n\n2026-01-01 [PM] chose the first slice.\n' > "$c/progress.md" ;;
+      archive) printf '# ARCHIVE.md\n\n## Archived\n\n- ABC-001: the first slice.\n' > "$c/ARCHIVE.md" ;;
+    esac
+    _km_commit "the project's own first commit ($sig)"
+    _km_run
+    [ "$rc" -eq 1 ] || cf "(b/$sig) exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    [ ! -e "$c/process/KIT-MANIFEST" ] || cf "(b/$sig) a manifest was written over a tree that has started"
+    case "$out" in *"Next:"*"kit-upgrade.sh --into"*) : ;; *) cf "(b/$sig) the refusal does not name the zip route (kit-upgrade.sh --into): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$out" in *"$sig|"*) : ;; *) cf "(b/$sig) the refusal does not name the signal that fired: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    grep -q 'refusal=tree-has-started' "$SB_TMP/rec"/*.tsv 2>/dev/null \
+      || cf "(b/$sig) no progress record carries refusal=tree-has-started: $(cat "$SB_TMP/rec"/*.tsv 2>/dev/null | cut -c1-300)"
+  done
+
+  # (c) a project that has a manifest and removes it.
+  _km_tree
+  printf '%s on 2026-01-01 — prefix ABC, trunk main\n' "$KIT_STAMP_MARK" >> "$c/scripts/config.sh"
+  printf 'x  process/KIT-VERSION  -  -\n' > "$c/process/KIT-MANIFEST"
+  _km_commit "the project's own first commit (stamp, manifest)"
+  _km_run
+  [ "$rc" -eq 1 ] || cf "(c) the manifest present: exited $rc, want 1"
+  case "$out" in *"Next:"*) : ;; *) cf "(c) the manifest-present refusal names no Next: $out" ;; esac
+  git -C "$c" rm -q -f process/KIT-MANIFEST >/dev/null 2>&1; _km_commit "the manifest removed"
+  _km_run
+  [ "$rc" -eq 1 ] || cf "(c) the manifest removed: exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ ! -e "$c/process/KIT-MANIFEST" ] || cf "(c) a project that removed its manifest got a new one written over its files"
+  grep -q 'refusal=tree-has-started' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "(c) the removed-manifest refusal is not refusal=tree-has-started"
+
+  # (c') adopted, not started: the zip's tree committed with an edit to a kit file, no stamp, no board, no log.
+  # Nothing tells it from a clone, and the manifest is present, so the refusal's Next is all it has.
+  _km_tree
+  mkdir -p "$c/process"; printf 'the kit\n' > "$c/process/MANUAL.md"
+  printf 'x  process/KIT-VERSION  -  -\nx  process/MANUAL.md  -  -\n' > "$c/process/KIT-MANIFEST"
+  _km_commit "the kit, adopted"
+  printf 'the kit, as this project edited it\n' > "$c/process/MANUAL.md"; _km_commit "the project edits a kit file"
+  edited="$(git -C "$c" rev-parse HEAD:process/MANUAL.md)"; kept="$(cat "$c/process/KIT-MANIFEST")"
+  _km_run
+  [ "$rc" -eq 1 ] || cf "(c') the manifest present, not started: exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"Next:"*) : ;; *) cf "(c') the refusal names no Next: $out" ;; esac
+  case "$out" in *"rm process/KIT-MANIFEST"*|*"delete it"*|*"git rm"*) cf "(c') the refusal offers to remove the manifest, a route that writes one over the edited file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"kit-upgrade.sh --into $(cd "$c" && pwd -P)"*) : ;; *) cf "(c') the refusal does not name the zip route with this project's path: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  [ "$(cat "$c/process/KIT-MANIFEST" 2>/dev/null)" = "$kept" ] || cf "(c') the manifest on disk changed"
+  [ "$(git -C "$c" rev-parse HEAD:process/MANUAL.md)" = "$edited" ] || cf "(c') the edited kit file changed"
+
+  # (d) the probe cannot run: not "not started", so nothing is written, and the file that failed is named.
+  for sig in lived-probe.sh status-folders.sh kit-init.sh stamp-mark; do
+    _km_tree
+    case "$sig" in
+      stamp-mark) grep -v "^STAMP_MARK=" "$c/scripts/kit-init.sh" > "$SB_TMP/ki" && cat "$SB_TMP/ki" > "$c/scripts/kit-init.sh"; want="scripts/kit-init.sh" ;;
+      kit-init.sh) git -C "$c" rm -q -f scripts/kit-init.sh >/dev/null 2>&1; want="scripts/kit-init.sh" ;;
+      *) git -C "$c" rm -q -f "scripts/lib/$sig" >/dev/null 2>&1; want="scripts/lib/$sig" ;;
+    esac
+    _km_commit "the probe's input removed ($sig)"
+    _km_run
+    [ "$rc" -eq 1 ] || cf "(d/$sig) exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    [ ! -e "$c/process/KIT-MANIFEST" ] || cf "(d/$sig) a manifest was written with no probe to ask"
+    case "$out" in *"Next:"*) : ;; *) cf "(d/$sig) the refusal names no Next: $out" ;; esac
+    case "$out" in *"$want is missing"*) : ;; *) cf "(d/$sig) the refusal does not name $want: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$out" in *"git checkout -- "*"unzip -q"*) : ;; *) cf "(d/$sig) the Next offers git checkout then the release zip: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    grep -q 'refusal=lived-probe-unavailable' "$SB_TMP/rec"/*.tsv 2>/dev/null \
+      || cf "(d/$sig) no progress record carries refusal=lived-probe-unavailable: $(cat "$SB_TMP/rec"/*.tsv 2>/dev/null | cut -c1-300)"
+  done
+
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE MANIFEST'S DISPOSITION COLUMN IS THE FILES' OWN DECLARATIONS, AND THE TABLE'S MEMBERS ARE IN IT.
 #
 # _member_removed trusts the fourth column of process/KIT-MANIFEST to know which absent files were

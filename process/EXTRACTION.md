@@ -407,7 +407,7 @@ it takes what the project never changed, stages the rest behind a checklist, and
 `process/KIT-VERSION` only when the checklist is done. For an enabled module it does the same to the files the
 module placed, by the sha256 `process/MODULES` records ([`MODULES.md`](MODULES.md)).
 
-**Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not.
+**Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not. It refuses in a tree that has started (the probe `kit-init.sh` uses), which upgrades from a release zip.
 
 **Modules (KIT):** `module.sh` — lists, enables and disables the optional modules under `modules/`; `lib/modules.sh` is its
 manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module;
