@@ -117,6 +117,19 @@
 #   here-string (`grep -qx -- "$id" <<< "$list"`), never piped from `printf`.
 set -uo pipefail
 
+# NO GIT VARIABLE OF THE CALLER'S REACHES A SANDBOX. A GIT_DIR inherited from a hook, `git rebase --exec` or `git bisect run`
+# makes every `git -C <sandbox>` act on the caller's repository: its config, hooks path and remote. Cleared before any git
+# call: the variables git itself calls repository-local, plus the others its environment page says move the repository's
+# ref namespace, templates or attributes. The config-file variables are cleared by machine_git_config_off, later.
+_git_local_vars="$(git rev-parse --local-env-vars 2>/dev/null)"
+if [ -z "$_git_local_vars" ]; then
+  echo "run.sh: REFUSING — git rev-parse --local-env-vars printed nothing, so the git variables of the caller cannot be cleared." >&2
+  echo "        Next: run git rev-parse --local-env-vars by hand, fix what it reports (git --version, PATH), then run this again." >&2
+  exit 2
+fi
+for _v in $_git_local_vars GIT_NAMESPACE GIT_CEILING_DIRECTORIES GIT_TEMPLATE_DIR GIT_ATTR_SOURCE; do unset "$_v"; done
+unset _git_local_vars _v
+
 # A USAGE REQUEST IS ALWAYS LEGAL AND ALWAYS SUCCEEDS, IN ANY POSITION (process/contracts/issue-creation.md § 3).
 for _a in "$@"; do case "$_a" in -h|--help) set -- --help; break ;; esac; done
 case "${1:-}" in

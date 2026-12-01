@@ -734,6 +734,98 @@ case_isolation_is_read_with_the_machines_git_config_shut_out() {
 }
 
 # =============================================================================
+# CASE — THE RUN CLEARS EVERY GIT VARIABLE THAT COULD POINT A SANDBOX AT ANOTHER REPOSITORY.
+#   Operand: a miniature harness (the real run.sh over its real loader) started with GIT_DIR naming a
+#   throwaway repository that has a throwaway bare remote, standing in for the caller's repository and its
+#   remote; its one stand-in case builds and publishes a real sandbox. The throwaway repository's refs,
+#   config and remote refs must be as they were; the control is the same run with the variable put back
+#   after the clearing, which must change them (so the comparison can see a change). A second run sets every
+#   variable `git rev-parse --local-env-vars` lists, and each of the others git's environment page names
+#   as moving the repository, its ref namespace, its templates or its attributes, and the stand-in reports any that survived.
+# =============================================================================
+case_the_run_clears_every_git_variable_that_could_point_a_sandbox_at_another_repository() {
+  cf_reset
+  local L="a run started with GIT_DIR naming another repository builds and publishes its sandbox without touching that repository's refs, config or remote, and a run started with every repository-selecting git variable set reaches its cases with none of them"
+  if [ ! -f "$HARNESS_ENTRY" ]; then skp "$L" "scripts/test/run.sh is not where the harness says it is"; return; fi
+  # The stand-in case names are built, not written: the census of case names the shipped files cite reads
+  # every case_ token in this file, and these name nothing under cases/.
+  local P="case_" fx rc out core iso v before after names="" n
+  core="${P}fx_git_env_core"; iso="${P}isolation"
+  fx="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  mkdir -p "$fx/scripts/test/lib" "$fx/scripts/test/cases" "$fx/scripts/lib" "$fx/process"
+  cp "$HARNESS_ENTRY" "$fx/scripts/test/run.sh"
+  cp "$HARNESS_DIR"/lib/*.sh "$fx/scripts/test/lib/"
+  for v in "$REAL_SCRIPTS"/*; do [ "$v" = "$REAL_SCRIPTS/test" ] || cp -R "$v" "$fx/scripts/"; done   # the sandbox builder copies the scripts in
+  : > "$fx/process/KIT-MANIFEST"
+  perl -0pi -e 'BEGIN { $c = shift; $i = shift } s/\nCASES=\(\n.*?\n\)\n/\nCASES=(\n  $c\n  $i\n)\n/s' "$core" "$iso" "$fx/scripts/test/run.sh"
+  grep -qx "  $core" "$fx/scripts/test/run.sh" || _fixture_die "${FUNCNAME[0]}: the CASES block of run.sh was not replaced — its shape moved, so no run below tests the real harness."
+  # The stand-in builds and publishes a real sandbox through the harness's own fixtures, then names the git
+  # variables it still has. FX_PUT_BACK makes it set GIT_DIR again first: what a harness that kept the variable would see.
+  # Each definition starts one space in: a definition at column 0 in this file would be counted by the population census.
+  {
+    printf ' isolation_snapshot() { :; }\n'
+    printf ' %s() { ok "fx isolation ran"; }\n' "$iso"
+    printf ' %s() {\n' "$core"
+    printf '   [ -z "${FX_PUT_BACK:-}" ] || export GIT_DIR="$FX_PUT_BACK"\n'
+    printf '   make_sandbox; publish_sandbox\n'
+    printf '   ok "fx sandbox published $(git -C "$SB_WORK" log --format=%%s -1 2>/dev/null)"\n'
+    printf '   for v in ${FX_NAMES:-}; do eval "[ -z \\"\\${$v+x}\\" ]" || ok "fx survived $v"; done\n'
+    printf '   teardown\n'
+    printf ' }\n'
+  } > "$fx/scripts/test/cases/mini.sh"
+  # The stand-ins for the caller's repository and for its remote; neither is a real one. Rebuilt for each run.
+  _harness_gev_build() {
+    rm -rf "${fx:?}/outer" "${fx:?}/real-remote.git"; mkdir -p "$fx/outer"
+    git init -q --bare "$fx/real-remote.git" >/dev/null 2>&1
+    git init -q "$fx/outer" >/dev/null 2>&1
+    git -C "$fx/outer" symbolic-ref HEAD refs/heads/outer-trunk >/dev/null 2>&1
+    git -C "$fx/outer" config user.email "outer@example.invalid"; git -C "$fx/outer" config user.name "Outer"
+    git -C "$fx/outer" config commit.gpgsign false
+    git -C "$fx/outer" commit -q --allow-empty -m "outer seed" >/dev/null 2>&1
+    git -C "$fx/outer" remote add origin "$fx/real-remote.git"
+    git -C "$fx/outer" push -q origin outer-trunk >/dev/null 2>&1
+    before="$(_harness_gev_state)"
+  }
+  _harness_gev_state() { { git -C "$fx/outer" for-each-ref; git -C "$fx/outer" config --local --list; git --git-dir="$fx/real-remote.git" for-each-ref; } 2>&1; }
+  _harness_gev_run() {  # <names to report if they survive> <GIT_DIR to put back, or empty>; the run starts with GIT_DIR naming outer
+    rc=0; out="$( cd "$fx" && env GIT_DIR="$fx/outer/.git" GIT_WORK_TREE="$fx/outer" FX_NAMES="$1" FX_PUT_BACK="$2" bash scripts/test/run.sh 2>&1 )" || rc=$?
+    out="$(printf '%s' "$out" | sed $'s/\x1b\\[[0-9;]*m//g')"
+  }
+  _harness_gev_build
+  [[ "$before" == *"refs/heads/outer-trunk"* && "$before" == *"user.email=outer@example.invalid"* ]] \
+    || _fixture_die "${FUNCNAME[0]}: the stand-in repository was not built, so no run below proves anything: $(printf '%s' "$before" | tr '\n' '|' | cut -c1-200)"
+
+  # (a) GIT_DIR NAMES ANOTHER REPOSITORY: the sandbox is built and published, and that repository is unmoved.
+  _harness_gev_run "" ""
+  [[ "$out" == *"fx sandbox published [PM] seed sandbox board"* ]] \
+    || cf "(a) the stand-in did not publish its sandbox (exit $rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  after="$(_harness_gev_state)"
+  [ "$after" = "$before" ] || cf "(a) a run started with GIT_DIR naming another repository changed that repository or its remote: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | head -6 | tr '\n' '|' | cut -c1-300)"
+
+  # (b) THE CONTROL: with GIT_DIR put back after the clearing, the same stand-in does change that repository.
+  _harness_gev_build
+  _harness_gev_run "" "$fx/outer/.git"
+  after="$(_harness_gev_state)"
+  [ "$after" != "$before" ] || cf "(b) (control) with GIT_DIR put back the stand-in repository did not change, so (a) could not have seen a change"
+
+  # (c) EVERY VARIABLE: git's own list of repository-local variables, and the others its environment page names as
+  # moving the repository, its ref namespace, its templates or its attributes. Each is set; none may reach a case.
+  for v in $(git rev-parse --local-env-vars) GIT_NAMESPACE GIT_CEILING_DIRECTORIES GIT_TEMPLATE_DIR GIT_ATTR_SOURCE; do names="$names $v"; done
+  n=0; for v in $names; do n=$((n+1)); done
+  [ "$n" -ge 15 ] || _fixture_die "${FUNCNAME[0]}: git rev-parse --local-env-vars gave too few names ($n), so (c) would test almost nothing"
+  _harness_gev_build
+  rc=0; out="$( cd "$fx" && for v in $names; do export "$v=$fx/nowhere"; done
+                export GIT_DIR="$fx/outer/.git" GIT_WORK_TREE="$fx/outer" FX_NAMES="$names"; bash scripts/test/run.sh 2>&1 )" || rc=$?
+  out="$(printf '%s' "$out" | sed $'s/\x1b\\[[0-9;]*m//g')"
+  [[ "$out" == *"fx sandbox published"* ]] || cf "(c) the stand-in did not run with every variable set (exit $rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  [[ "$out" != *"fx survived"* ]] || cf "(c) a git variable reached the cases: $(printf '%s\n' "$out" | grep 'fx survived' | sed 's/.*fx survived //' | tr '\n' ' ')"
+  [ "$(_harness_gev_state)" = "$before" ] || cf "(c) the stand-in repository or its remote changed when every variable was set"
+
+  rm -rf "${fx:?}"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — THE HARNESS RUNS AN ADD-ON'S CASES AND REFUSES ONE THAT IS NOT LISTED.
 #   An add-on ships its cases in modules/<name>/test/cases/*.sh and lists them, one function name
 #   per line, in modules/<name>/test/CASE-LIST. run.sh loads those files with its own, runs the listed
