@@ -12,7 +12,7 @@
 # An on-demand row of a path the text names to read quotes that text saying "read the section a step cites"; any other wording is a read.
 
 # scripts/test/cases/reading.sh derives the set from the text, checks the rows against it and sums each leg.
-dev-dispatched	Dev	.claude/agents/dev-worker.md		read			45716	45716	
+dev-dispatched	Dev	.claude/agents/dev-worker.md		read			45751	45716	the PROJECT.md Stack row names POST_MERGE_PREP and what to write when nothing installs
 dev-dispatched	Dev	.claude/workflows/wave-runner.js	@devPrompt	read					
 dev-dispatched	Dev	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 dev-dispatched	Dev	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
@@ -36,7 +36,7 @@ dev-dispatched	Dev	.claude/skills/verification-before-completion/SKILL.md		on-de
 dev-dispatched	Dev	.claude/skills/finishing-a-development-branch/SKILL.md		on-demand	workflow step 12, after the first edit				
 dev-dispatched	Dev	.claude/skills/requesting-code-review/SKILL.md		on-demand	a subagent loop, or a review before the handoff				
 dev-dispatched	Dev	.claude/skills/receiving-code-review/SKILL.md		on-demand	QA or a reviewer responds				
-qa-dispatched	QA	.claude/agents/qa-worker.md		read			53221	53221	
+qa-dispatched	QA	.claude/agents/qa-worker.md		read			53326	53221	the PROJECT.md Stack row names POST_MERGE_PREP and what to write when nothing installs
 qa-dispatched	QA	.claude/workflows/wave-runner.js	@qaPrompt	read					
 qa-dispatched	QA	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 qa-dispatched	QA	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
@@ -77,7 +77,7 @@ pm	PM	process/contracts/role-gate.md		on-demand	a commit is refused for the miss
 pm	PM	progress.md		on-demand	the seat writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			
 pm	PM	.claude/skills/write-spec/SKILL.md		on-demand	a PRD is written				
 pm	PM	.claude/skills/product-brainstorming/SKILL.md		on-demand	the product question is open				
-day-one	-	AGENTS.md		read			72481	72481	
+day-one	-	AGENTS.md		read			72531	72481	SEED's day-one list and the PROJECT.md Stack row name POST_MERGE_PREP and what to write when nothing installs
 day-one	-	.claude/skills/start/SKILL.md		read					
 day-one	-	.claude/skills/*/SKILL.md	@descriptions	read					
 day-one	-	process/SEED.md		read		**Read [`process/SEED.md`](process/SEED.md).**			

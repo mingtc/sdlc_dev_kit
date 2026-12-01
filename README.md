@@ -177,7 +177,8 @@ for. *(`-b` needs git 2.28 or newer. On older git, `git symbolic-ref HEAD refs/h
 `--prefix XYZ` makes your issue files `XYZ-001-<slug>.md`; until you run it, `scripts/config.sh`
 carries a neutral placeholder; the generic documents say `<PREFIX>` before and after, and `<PREFIX>` is the prefix in `scripts/config.sh`. `--trunk`
 is **required and confirmed, never inferred** — if it disagrees with the remote's own HEAD, the initializer
-refuses rather than letting the scripts pick. `--gate-command` declares your first gate (one command, run as
+refuses rather than letting the scripts pick. `--prep-command` declares the install step the landing gate's fresh tree needs
+(`POST_MERGE_PREP`), when the gate needs one. `--gate-command` declares your first gate (one command, run as
 plain words: put shell syntax such as `&&` in a script and name the script): the seed ships
 `scripts/verify.sh` as a frame whose gate table is **empty and refuses to run**, and the flag
 writes your command into that table as its first record. Drop the flag only if you will

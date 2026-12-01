@@ -466,10 +466,10 @@ run_gate() {
         echo "  yet run was not measured. Check the command's interpreter/binary path, and the tools the gate calls:"
         echo "    \$ $*"
         echo "  Resolved from: $REPO_ROOT"
-        echo "  A RELATIVE interpreter path resolves against THAT root. If you are in a"
-        echo "  linked worktree, a project-local interpreter living in the main checkout"
-        echo "  is not there — run the gate from the main checkout, or make the declared"
-        echo "  command's interpreter path absolute or resolvable from any checkout."
+        echo "  A RELATIVE interpreter path resolves against THAT root. A linked worktree, and the fresh"
+        echo "  tree a landing runs the gate in (tracked files only), do not hold a project-local interpreter"
+        echo "  installed in another checkout: make the declared command's interpreter path absolute or"
+        echo "  resolvable from any checkout, or install it in the fresh tree with POST_MERGE_PREP in scripts/config.sh."
       fi
     } >&2
     FAILED=1

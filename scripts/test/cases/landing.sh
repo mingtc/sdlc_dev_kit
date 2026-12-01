@@ -133,11 +133,11 @@ case_finish_pr_post_merge_names_its_ref() {
 
 # =============================================================================
 # CASE — THE POST-MERGE CHECK READS THE TRUNK IT LANDED INTO, IN EVERY POSTURE
-#        THE PRE-MERGE GATE ACCEPTS.
+#        OF THE GATE CHECKOUT.
 #
 # UNSTUBBED, DELIBERATELY: a stubbed post-merge verify (FINISH_PR_VERIFY_CMD=true) cannot
-# say where it ran. The pre-merge gate requires the gate checkout at the branch tip, so a
-# post-merge run that nothing moves reads the branch and can print PASS over a red trunk.
+# say where it ran. A gate checkout may sit at the branch tip, so a post-merge run that
+# nothing moves reads the branch and can print PASS over a red trunk.
 #
 # THE FIXTURE. The committed verify.sh RECORDS the revision and the tree it read,
 # one line per run, and is RED exactly when TRUNK_BREAK.txt is present — a file the
@@ -146,16 +146,15 @@ case_finish_pr_post_merge_names_its_ref() {
 # says anything but FAIL, or records a revision without the landed commit, read
 # something other than the trunk.
 #
-# THE POSTURES, each one the pre-merge gate ACCEPTS:
+# THE POSTURES, each a gate checkout the landing accepts:
 #   (A)  --worktree at a linked worktree ON the branch — the documented QA usage;
 #   (A2) --worktree at a DETACHED checkout at the branch tip;
-#   (C)  the default path, main checkout DETACHED at the branch tip — accepted by the
-#        provenance check as "the revision, not the ref name";
+#   (C)  the default path, main checkout DETACHED at the branch tip;
 #   (F)  the main checkout on the branch BY NAME, with the trunk checked out in ANOTHER
 #        worktree — the landing's switch to the trunk fails ("could not switch"), so
 #        the checkout stays at the branch tip;
-#   (G)  the main checkout on a DIFFERENT BRANCH NAME at the same tip — accepted by
-#        revision, and not the branch the switch looks for;
+#   (G)  the main checkout on a DIFFERENT BRANCH NAME at the same tip — not the branch
+#        the switch looks for;
 #   (B)  THE CONTROL: the default path, main checkout on the branch BY NAME. The landing
 #        switches that checkout to the trunk before deleting the branch, so it reads the
 #        trunk. If (B) goes red, the fixture is broken, not the script.
@@ -381,6 +380,8 @@ case_finish_pr_post_merge_moves_the_gate_checkout() {
       || cf "(D) the landed trunk is RED and the machine line does not say FAIL: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'POST_MERGE_GATE|post-merge verify' | tr '\n' '|')"
     printf '%s\n' "$FPR_PM_OUT" | grep -i 'fresh worktree' >/dev/null \
       || cf "(D) the output does not say the reading was taken in a FRESH worktree — a reader cannot tell a red from missing dependencies there"
+    printf '%s\n' "$FPR_PM_OUT" | grep 'POST_MERGE_PREP' | grep 'register-commit\|scripts/config.sh' >/dev/null \
+      || cf "(D) the FAIL from a fresh tree does not name POST_MERGE_PREP, the declaration that prepares it: $(printf '%s\n' "$FPR_PM_OUT" | tail -8 | tr '\n' '|')"
     printf '%s\n' "$FPR_PM_OUT" | grep -E '^POST_MERGE_GATE: ' >/dev/null \
       || cf "(D) no POST_MERGE_GATE line — the script stopped before reporting (a read-only leftover in the fresh tree)"
     if [ -n "$read_root" ]; then
@@ -758,6 +759,112 @@ case_finish_pr_premerge_gate_reads_the_tree_that_lands() {
   teardown
 
   finish "finish-pr.sh: the pre-merge gate runs in a fresh worktree at the branch tip, so a clean red branch is refused (a), an uncommitted edit (b) or an untracked file (c) in the gate checkout cannot green it, and the declared POST_MERGE_PREP prepares that tree and refuses the landing when it fails (d)"
+}
+
+# =============================================================================
+# CASE — A PRE-MERGE GATE THAT NEEDS A PREPARED TREE REFUSES WITH A NEXT THAT NAMES POST_MERGE_PREP.
+# The gate runs in a fresh tree of tracked files only, so a project whose tests need an install step passes in its checkout and fails there.
+# The runner here reads a file the tree lacks until a declared POST_MERGE_PREP creates it, and exits with the status the case passes it.
+#   (a) exit 1: "pre-merge gate FAILED", and the Next names POST_MERGE_PREP and the commit that declares it on the trunk;
+#   (b) exit 3: "COULD NOT RUN", and the Next names it as well;
+#   (c) the printed route, followed from a checkout of the trunk (config.sh edited, the printed register-commit line run), lands the branch.
+# =============================================================================
+case_finish_pr_premerge_refusals_name_post_merge_prep_and_the_printed_route_lands() {
+  cf_reset
+  local L="finish-pr.sh's pre-merge refusals for a gate that needs a prepared tree (a failing gate, one that could not run) name POST_MERGE_PREP and the trunk commit that declares it, and the printed route, followed, lands the branch"
+  local id br out rc cmd nxt n
+  for n in 1 3; do
+    make_sandbox
+    cat > "$SB_WORK/scripts/verify.sh" <<'V'
+#!/usr/bin/env bash
+root="$(cd "$(dirname "$0")/.." && pwd)"
+[ -e "$root/.prepared" ] || { echo "gate: the tree is not prepared: $root"; exit "${PREP_GATE_RC:-1}"; }
+exit 0
+V
+    chmod +x "$SB_WORK/scripts/verify.sh"
+    id="$SB_PREFIX-$((1000 + n))"
+    seed_issue dev_complete "$id" prep chore "A gate that needs a prepared tree" "feature/$id-prep"
+    publish_sandbox
+    seed_branch "$id" prep "CHANGE-$id.txt"
+    br="feature/$id-prep"
+    git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "case_finish_pr_premerge_refusals_name_post_merge_prep_and_the_printed_route_lands: could not check out $br."
+    rc=0; out="$( cd "$SB_WORK" && env PREP_GATE_RC="$n" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+    [ "$rc" -eq 1 ] || { cf "($n) the unprepared landing exited $rc, not the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; teardown; continue; }
+    case "$n" in
+      1) printf '%s\n' "$out" | grep 'pre-merge gate FAILED' >/dev/null || cf "(a) the refusal is not the failing gate's: $(printf '%s' "$out" | tail -5 | tr '\n' '|')" ;;
+      3) printf '%s\n' "$out" | grep 'pre-merge gate COULD NOT RUN' >/dev/null || cf "(b) the refusal is not the could-not-run one: $(printf '%s' "$out" | tail -5 | tr '\n' '|')" ;;
+    esac
+    nxt="$(printf '%s\n' "$out" | awk '/^Next:/{b=""} {b=b $0 "\n"} END{printf "%s", b}')"
+    case "$nxt" in *POST_MERGE_PREP*) : ;; *) cf "($n) the Next does not name POST_MERGE_PREP: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
+    case "$nxt" in *"register-commit.sh"*"scripts/config.sh"*) : ;; *) cf "($n) the Next does not name the commit that declares it on the trunk (register-commit.sh … scripts/config.sh): $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
+    origin_has_path "CHANGE-$id.txt" && cf "($n) the branch's change reached the trunk during a refusal"
+    if [ "$n" -eq 1 ]; then
+      # (c) the route as printed: from a checkout of the trunk, declare the prep in config.sh, run the printed register-commit line, re-run.
+      case "$nxt" in *"From a checkout of ${SB_TRUNK}"*) : ;; *) cf "(c) the Next does not say to declare it from a checkout of the trunk" ;; esac
+      git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_finish_pr_premerge_refusals_name_post_merge_prep_and_the_printed_route_lands: could not check out the trunk."
+      cmd="$(printf '%s\n' "$nxt" | sed -n 's|^ *\(\./scripts/register-commit\.sh .*\)$|\1|p' | head -1)"
+      [ -n "$cmd" ] || cf "(c) no './scripts/register-commit.sh …' line to follow in the Next"
+      if [ -n "$cmd" ]; then
+        grep -v '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.sh" || true
+        printf '%s\n' "POST_MERGE_PREP='touch .prepared'" >> "$SB_TMP/config.sh"
+        cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+        rc=0; ( cd "$SB_WORK" && bash -c "$cmd" ) > "$SB_TMP/follow.out" 2>&1 </dev/null || rc=$?
+        [ "$rc" -eq 0 ] || cf "(c) the printed commit line failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow.out" | cut -c1-300)"
+        rc=0; out="$( cd "$SB_WORK" && env PREP_GATE_RC=1 ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+        [ "$rc" -eq 0 ] || cf "(c) the re-run after the declared prep exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+        origin_has_path "progress/qa_complete/$id-prep.md" || cf "(c) the card is not in qa_complete/ after the re-run"
+        origin_has_path "CHANGE-$id.txt" || cf "(c) the branch's change did not reach the trunk after the re-run"
+      fi
+    fi
+    teardown
+  done
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — THE MOVER'S TRUNK GATE, RED FOR WANT OF AN UNPREPARED TREE, NAMES POST_MERGE_PREP AND THE ROUTE IT PRINTS MOVES THE CARD.
+# A direct-to-trunk card moved to qa_complete/ runs the trunk's gate in the same fresh tree of tracked files, so a gate that needs an install step is
+# red there. The mover runs unstubbed (_mvg_run); the runner reads a file only a declared POST_MERGE_PREP creates.
+#   (a) the refusal is qa-complete-gate-failed, its Next names POST_MERGE_PREP, the register-commit line and the move's own re-run;
+#   (b) the card is still in dev_complete/ and the trunk did not move;
+#   (c) the printed route, followed from the trunk checkout, lets the same move succeed.
+# =============================================================================
+case_move_to_qa_complete_on_a_gate_that_needs_a_prepared_tree_names_post_merge_prep_and_the_printed_route_moves() {
+  cf_reset
+  local L="a move to qa_complete/ whose trunk gate fails for want of a prepared tree names POST_MERGE_PREP, the register-commit line and the move's re-run in its Next, leaves the card and the trunk as they were, and the printed route lets the same move succeed"
+  make_sandbox
+  local W="$SB_WORK" id="$SB_PREFIX-1031" tip0 nxt cmd
+  cat > "$W/scripts/verify.sh" <<'V'
+#!/usr/bin/env bash
+root="$(cd "$(dirname "$0")/.." && pwd)"
+[ -e "$root/.prepared" ] || { echo "gate: the tree is not prepared: $root"; exit 1; }
+exit 0
+V
+  chmod +x "$W/scripts/verify.sh"
+  seed_issue dev_complete "$id" direct chore "A direct-to-trunk change on a gate that needs an install step"
+  publish_sandbox
+  origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
+  _mvg_run 1031
+  [ "$MVG_RC" -ne 0 ] || cf "(a) the move was accepted over an unprepared tree"
+  case "$MVG_OUT" in *"FAILED"*) : ;; *) cf "(a) the refusal is not the failed gate's: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+  nxt="$(printf '%s\n' "$MVG_OUT" | awk '/^Next:/{b=""} {b=b $0 "\n"} END{printf "%s", b}')"
+  case "$nxt" in *POST_MERGE_PREP*) : ;; *) cf "(a) the Next does not name POST_MERGE_PREP: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$nxt" in *"move-issue.sh ${id} qa_complete"*) : ;; *) cf "(a) the Next does not name the move's re-run" ;; esac
+  origin_has_path "progress/dev_complete/$id-direct.md" || cf "(b) the card left dev_complete/ during a refusal"
+  [ "$(git -C "$W" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "(b) the trunk moved during a refused move"
+  cmd="$(printf '%s\n' "$nxt" | sed -n 's|^ *\(\./scripts/register-commit\.sh .*\)$|\1|p' | head -1)"
+  [ -n "$cmd" ] || cf "(c) no './scripts/register-commit.sh …' line to follow in the Next"
+  if [ -n "$cmd" ]; then
+    grep -v '^POST_MERGE_PREP=' "$W/scripts/config.sh" > "$SB_TMP/config.sh" || true
+    printf '%s\n' "POST_MERGE_PREP='touch .prepared'" >> "$SB_TMP/config.sh"
+    cat "$SB_TMP/config.sh" > "$W/scripts/config.sh"
+    ( cd "$W" && bash -c "$cmd" ) > "$SB_TMP/follow.out" 2>&1 </dev/null || cf "(c) the printed commit line failed: $(tr '\n' '|' < "$SB_TMP/follow.out" | cut -c1-300)"
+    _mvg_run 1031
+    [ "$MVG_RC" -eq 0 ] || cf "(c) the move after the declared prep exited $MVG_RC: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-400)"
+    origin_has_path "progress/qa_complete/$id-direct.md" || cf "(c) the card is not in qa_complete/ after the move"
+  fi
+  finish "$L"
+  teardown
 }
 
 # =============================================================================
@@ -1316,53 +1423,44 @@ case_finish_pr_empty_merge() {
 }
 
 # =============================================================================
-# CASE — THE LANDING GATE MUST BE THE COMMITTED verify.sh AT THE REVISION BEING
-# LANDED — AND THIS CASE RUNS WITHOUT THE STUB MARKER.
+# CASE — THE GATE CHECKOUT MUST HOLD THE COMMITTED, UNMODIFIED verify.sh — AND THIS CASE RUNS
+# WITHOUT THE STUB MARKER.
 #
-# The revision check is wrapped in `if [ "$ALLOW_STUB" != "true" ]`, so every case that runs
-# with `FPR_STUB` bypasses it. Running unmarked is the whole design of this case.
+# The check is wrapped in `if [ "$ALLOW_STUB" != "true" ]`, so every case that runs with
+# `FPR_STUB` bypasses it. Running unmarked is the whole design of this case.
 #
-# On the default path the gate checkout is the main checkout, usually on the trunk, so the
-# gate must refuse unless it is the branch's committed, unmodified verify.sh. The arms are
-# labelled `# --- (n)` in the body; the conforming one stops the fix from being an
-# unconditional refusal:
-#   (i)   checkout on the trunk, branch elsewhere → REFUSE, naming the mismatch, and
-#         leave the branch and the issue exactly where they were;
+# The pre-merge gate reads a fresh tree at the branch tip, so the gate checkout need not be on the
+# branch; it must still hold a committed, unmodified runner. The arms are labelled `# --- (n)` in
+# the body; the conforming one stops the fix from being an unconditional refusal:
+#   (i)   checkout on the trunk, branch elsewhere → LANDS: the gate reads a fresh tree at the
+#         branch tip, so the caller's checkout need not be on the branch;
 #   (ii)  checkout ON the branch but verify.sh locally modified → REFUSE, naming the
-#         modification (the revisions match, so only the cleanliness arm can catch it);
-#   (iv)  the gate present, executable and at the right revision, but UNTRACKED → REFUSE;
+#         modification;
+#   (iv)  the gate present and executable, but UNTRACKED → REFUSE;
 #   (iii) checkout on the branch, gate committed and unmodified → LANDS.
 # =============================================================================
 case_finish_pr_gate_revision() {
   cf_reset
   local out rc br
 
-  # --- (i) the default path from a trunk checkout: the revision mismatch ------
+  # --- (i) the default path from a trunk checkout, the branch elsewhere: it LANDS ---
   make_sandbox
   seed_issue dev_complete "$SB_PREFIX-780" revmm chore "Revision mismatch" "feature/$SB_PREFIX-780-revmm"
   publish_sandbox
   seed_branch "$SB_PREFIX-780" revmm CHANGE780.txt      # leaves the checkout on the trunk
   br="feature/$SB_PREFIX-780-revmm"
   [ "$(git -C "$SB_WORK" symbolic-ref --short HEAD)" = "$SB_TRUNK" ] \
-    || cf "(control) the checkout is not on the trunk, so (i) is not testing the mismatch"
+    || cf "(control) the checkout is not on the trunk, so (i) is not testing a checkout away from the branch"
 
   # NO FPR_STUB. Deliberately.
   out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-780" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(i) finish-pr LANDED from a trunk checkout with the branch elsewhere — the gate ran against a tree that is not shipping: $out"
+  [ "$rc" -eq 0 ] \
+    || cf "(i) finish-pr refused a landing from a trunk checkout with the branch elsewhere, although the gate reads a fresh tree at the branch tip: $out"
   printf '%s\n' "$out" | grep -i 'NOT AT THE REVISION BEING LANDED' >/dev/null \
-    || cf "(i) the refusal does not name the revision mismatch as the cause: $out"
-  printf '%s\n' "$out" | grep -i 'Refusing BEFORE any destructive step' >/dev/null \
-    || cf "(i) the refusal does not state that it refused before anything destructive: $out"
-  # REFUSED MEANS NOTHING HAPPENED — the assertions that separate "refused" from
-  # "refused after doing some of it". Exit code alone cannot tell those apart.
-  git -C "$SB_WORK" rev-parse --verify --quiet "refs/heads/$br" >/dev/null 2>&1 \
-    || cf "(i) the local branch was deleted during a refusal"
-  [ -n "$(git -C "$SB_WORK" ls-remote --heads origin "$br" 2>/dev/null)" ] \
-    || cf "(i) the remote branch was deleted during a refusal"
-  origin_has_path "progress/dev_complete/$SB_PREFIX-780-revmm.md" \
-    || cf "(i) the issue left dev_complete/ on the trunk during a refusal"
-  origin_has_path "CHANGE780.txt" \
-    && cf "(i) the branch's change reached the trunk during a refusal — it squash-merged"
+    && cf "(i) the landing still refuses a checkout that is not at the branch tip: $out"
+  origin_has_path "progress/qa_complete/$SB_PREFIX-780-revmm.md" \
+    || cf "(i) the landing from a trunk checkout did not advance the issue: $out"
+  origin_has_path "CHANGE780.txt" || cf "(i) the landing from a trunk checkout did not squash-merge the change: $out"
   teardown
 
   # --- (ii) on the branch, but the gate is locally modified ------------------
@@ -1411,8 +1509,6 @@ case_finish_pr_gate_revision() {
     || cf "(control iv) verify.sh is absent — this would trip the MISSING arm, not the tracked-ness one"
   [ -x "$SB_WORK/scripts/verify.sh" ] \
     || cf "(control iv) verify.sh is not executable — this would trip the NOT EXECUTABLE arm"
-  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$(git -C "$SB_WORK" rev-parse "refs/heads/$br")" ] \
-    || cf "(control iv) HEAD and the branch tip disagree — this would trip the REVISION arm"
   git -C "$SB_WORK" cat-file -e "HEAD:scripts/verify.sh" 2>/dev/null \
     && cf "(control iv) scripts/verify.sh IS tracked at HEAD — the un-tracking did not take and this leg tests nothing"
 
@@ -1422,8 +1518,6 @@ case_finish_pr_gate_revision() {
   printf '%s\n' "$out" | grep -i 'NOT TRACKED' >/dev/null \
     || cf "(iv) the refusal does not name tracked-ness as the cause: $out"
   # …AND NOT ITS NEIGHBOURS. The exit code and the prefix cannot tell these apart.
-  printf '%s\n' "$out" | grep -i 'NOT AT THE REVISION BEING LANDED' >/dev/null \
-    && cf "(iv) the refusal blames the REVISION arm — the fixture reached a neighbour, so this leg is coverage of an arm it never touched"
   printf '%s\n' "$out" | grep -i 'LOCALLY MODIFIED' >/dev/null \
     && cf "(iv) the refusal blames the MODIFICATION arm — the fixture reached a neighbour"
   printf '%s\n' "$out" | grep -iE 'MISSING —|NOT EXECUTABLE' >/dev/null \
@@ -1458,7 +1552,7 @@ case_finish_pr_gate_revision() {
     || cf "(iii) the conforming landing did not advance the issue: $out"
   origin_has_path "CHANGE782.txt" || cf "(iii) the conforming landing did not squash-merge the change: $out"
 
-  finish "finish-pr landing gate, run WITHOUT the stub marker: a trunk checkout with the branch elsewhere REFUSES on the revision mismatch, a locally-modified gate REFUSES on the modification, a gate that is present, executable and at the right revision but UNTRACKED there REFUSES on tracked-ness and on nothing else, all three leaving the branch and the issue untouched — and the conforming posture still lands"
+  finish "finish-pr landing gate, run WITHOUT the stub marker: a trunk checkout with the branch elsewhere LANDS (the gate reads a fresh tree at the branch tip), a locally-modified gate REFUSES on the modification, a gate that is present and executable but UNTRACKED REFUSES on tracked-ness and on nothing else, both leaving the branch and the issue untouched — and the conforming posture still lands"
   teardown
 }
 

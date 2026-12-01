@@ -841,6 +841,18 @@ kit_gate_run() {
   return 0
 }
 
+# kit_prep_hint <role> <trunk> <then> — the paragraph printed where a gate failed in the fresh tree kit_gate_run makes: that tree holds tracked
+# files only, so a gate that passes in your checkout can fail there for want of installed dependencies. It names POST_MERGE_PREP, the declaration
+# that prepares the tree, and the one command that lands it from a checkout of <trunk>; <then> says what follows (a re-run, for a refusal).
+kit_prep_hint() {
+  printf '%s\n' \
+    "       If the gate is green in your checkout and fails only here, the tree it ran in is fresh: tracked files, with none of your installed" \
+    "       dependencies or build output. POST_MERGE_PREP in scripts/config.sh on ${2} is the command that prepares it (an install step)." \
+    "       From a checkout of ${2}, set it there and land that one file:" \
+    "         ./scripts/register-commit.sh --role ${1} --message \"declare POST_MERGE_PREP\" scripts/config.sh" \
+    "       then ${3}."
+}
+
 # kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role> — the gate on the trunk tip, for a move
 # to qa_complete/ that no finish-pr.sh landing vouches for (a change squash-merged by hand, a direct-to-trunk close).
 # It runs the measurement of kit_gate_run on <trunk-rev>. Exit 0 passes. 1 (or any other status) is a red, 2 a runner that did not
@@ -877,7 +889,8 @@ kit_trunk_gate_check() {
     *) kit_refuse 1 qa-complete-gate-failed \
          "Error: the trunk's quick gate FAILED at ${tip:0:9} — ${id} cannot move to qa_complete/." \
          "       No finish-pr.sh landing gated this card (a change squash-merged by hand, or a commit made direct to the trunk), so the gate on the trunk tip is the measurement, and it is red: moving the card would record it as reviewed and landed over a red trunk." \
-         "Next: fix the trunk (a corrective commit through ./scripts/register-commit.sh, or revert the change that turned it red), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. A branch that has not landed yet goes through ./scripts/finish-pr.sh ${id}, which gates it before the merge. NOTHING WAS CHANGED." ;;
+         "Next: fix the trunk (a corrective commit through ./scripts/register-commit.sh, or revert the change that turned it red), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. A branch that has not landed yet goes through ./scripts/finish-pr.sh ${id}, which gates it before the merge. NOTHING WAS CHANGED." \
+         "$(kit_prep_hint "$role" "the trunk" "re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}")" ;;
   esac
 }
 

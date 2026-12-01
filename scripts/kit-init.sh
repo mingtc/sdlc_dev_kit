@@ -75,7 +75,7 @@ PREFIX_PLACEHOLDER='<PREFIX>'
 KIT_INIT_ROLE_DEFAULT='PM'
 SELF_ROLE="${KIT_INIT_ROLE:-$KIT_INIT_ROLE_DEFAULT}"
 
-PREFIX=""; TRUNK=""; PRD_PREFIX_NEW=""; ROLES_NEW=""; GATE_CMD=""; GATE_GIVEN=0; RUN_SELFCHECK=true; ENABLE_HOOKS=false; DROP_ENABLE_HOOKS=false; WITH_NEW=""
+PREFIX=""; TRUNK=""; PRD_PREFIX_NEW=""; ROLES_NEW=""; GATE_CMD=""; GATE_GIVEN=0; PREP_CMD=""; PREP_GIVEN=0; RUN_SELFCHECK=true; ENABLE_HOOKS=false; DROP_ENABLE_HOOKS=false; WITH_NEW=""
 PROJECT_NAME_NEW=""
 
 usage() {
@@ -142,6 +142,14 @@ Options:
                       without one — and the shipped frame REFUSES TO RUN while its
                       table is empty, so omit the flag only if you will declare
                       your gates in that table by hand before the first landing.
+  --prep-command <C>  Declare <C> as POST_MERGE_PREP in scripts/config.sh: the command
+                      that prepares each fresh worktree the landing gate runs in (an
+                      install-from-lockfile step). That tree holds tracked files only,
+                      so a gate whose tests need installed dependencies passes in your
+                      checkout and fails there until this is declared. <C> is run by
+                      `sh -c`, so shell syntax is allowed; it must be one line without
+                      a single quote. Omit it if the gate needs nothing installed (the
+                      shipped empty declaration stays), or edit config.sh's line later.
   KWT_REMOTE=<name>   (environment) The remote the whole run uses. Default: origin.
   KIT_INIT_ROLE=<R>   (environment) The hat this script's own commits carry. Default:
                       the pre-role hat, process/contracts/role-gate.md § 2a. Must be a
@@ -292,6 +300,7 @@ while [ $# -gt 0 ]; do
     --prd-prefix)     need_val "$@"; PRD_PREFIX_NEW="$2"; shift 2 ;;
     --roles)          need_val "$@"; ROLES_NEW="$2"; shift 2 ;;
     --gate-command)   need_val "$@"; GATE_CMD="$2"; GATE_GIVEN=1; shift 2 ;;
+    --prep-command)   need_val "$@"; PREP_CMD="$2"; PREP_GIVEN=1; shift 2 ;;
     --skip-self-check) RUN_SELFCHECK=false; shift ;;
     --enable-hooks)   ENABLE_HOOKS=true; shift ;;
     --with)           need_val "$@"; WITH_NEW="${WITH_NEW:+$WITH_NEW,}$2"; shift 2 ;;
@@ -326,6 +335,14 @@ PF_STATUS=1
 [ -n "$PREFIX" ] || { pf "--prefix is required (e.g. --prefix XYZ)."; PF_STATUS=2; }
 [ -n "$TRUNK"  ] || { pf "--trunk is required (e.g. --trunk main) — the trunk is confirmed, never inferred."; PF_STATUS=2; }
 [ "$GATE_GIVEN" -eq 0 ] || [ -n "$GATE_CMD" ] || { pf "--gate-command was given an empty value — name the command, or leave the flag out."; PF_STATUS=2; }
+[ "$PREP_GIVEN" -eq 0 ] || [ -n "$PREP_CMD" ] || { pf "--prep-command was given an empty value — name the command, or leave the flag out."; PF_STATUS=2; }
+# POST_MERGE_PREP is read as text from one single-quoted line in column 1 (scripts/lib/config-lib.sh), so the value carries no single quote and no newline.
+case "$PREP_CMD" in
+  *\'*|*$'\n'*) pf "--prep-command $(printf '%q' "$PREP_CMD") contains a single quote or a newline — scripts/config.sh declares POST_MERGE_PREP as one single-quoted line; put the command in a script and name the script." ;;
+esac
+if [ -n "$PREP_CMD" ] && [ "$(grep -cx "POST_MERGE_PREP=''" "$ROOT/scripts/config.sh" 2>/dev/null || true)" != 1 ]; then
+  pf "--prep-command given but scripts/config.sh does not hold the shipped empty declaration (one line, exactly POST_MERGE_PREP='') — it will not be overwritten; edit the line there."
+fi
 if [ -n "$PREFIX" ] && ! _kit_whole "$PREFIX" '^[A-Za-z][A-Za-z0-9]*$'; then
   pf "--prefix '$PREFIX' must be alphanumeric and start with a letter (it becomes ${PREFIX}-001-<slug>.md)."
 fi
@@ -902,6 +919,15 @@ if [ -n "$PRD_PREFIX_NEW" ]; then
 fi
 sed -i.bak -e "s|^PROJECT_NAME=.*|PROJECT_NAME=\"\${PROJECT_NAME:-${NEW_NAME}}\"|" "$CONFIG"
 say "  scripts/config.sh: PROJECT_NAME ${OLD_NAME} → ${NEW_NAME}"
+if [ -n "$PREP_CMD" ]; then
+  # awk reads the value from the environment, so no character of it is a replacement metacharacter.
+  KI_PREP="$PREP_CMD" awk '/^POST_MERGE_PREP=\047\047$/ && !d { print "POST_MERGE_PREP=\047" ENVIRON["KI_PREP"] "\047"; d = 1; next } { print }' "$CONFIG" > "$CONFIG.prep" \
+    && cat "$CONFIG.prep" > "$CONFIG"
+  rm -f "$CONFIG.prep"
+  grep -qxF "POST_MERGE_PREP='${PREP_CMD}'" "$CONFIG" \
+    || { echo "Error: could not write POST_MERGE_PREP into scripts/config.sh." >&2; exit 1; }   # exit-class: internal
+  say "  scripts/config.sh: POST_MERGE_PREP → ${PREP_CMD}"
+fi
 rm -f "$CONFIG.bak"
 printf '\n%s on %s — prefix %s, trunk %s (kit-init.sh --help explains the re-run refusal).\n' \
   "$STAMP_MARK" "$(date +%Y-%m-%d)" "$PREFIX" "$TRUNK" >> "$CONFIG"
@@ -1438,7 +1464,7 @@ step "Result"
 if [ "$SC_FAIL" -eq 0 ]; then
   say "  ✓ kit-init COMPLETE and PROVEN — prefix $PREFIX, trunk $TRUNK, role tag [$SELF_ROLE] …"
   say ""
-  say "  Next: write your project doc + adapter, fill scripts/config.sh's CODE_GLOBS and TEST_GLOBS,"
+  say "  Next: write your project doc + adapter, fill scripts/config.sh's CODE_GLOBS and TEST_GLOBS$( [ -n "$PREP_CMD" ] || printf ' (and POST_MERGE_PREP if your gate needs installed dependencies)' ),"
   if [ -n "$GATE_MODE" ]; then
     say "  extend scripts/verify.sh's gate table as the project grows, then write PRD-001"
   else

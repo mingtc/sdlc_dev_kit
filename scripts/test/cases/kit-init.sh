@@ -1895,6 +1895,71 @@ case_kit_init_gate_and_remote_refusals() {
 }
 
 # =============================================================================
+# CASE — kit-init.sh --prep-command DECLARES POST_MERGE_PREP ON THE SAME FOOTING AS --gate-command.
+# The landing gate runs in a fresh tree of tracked files, so a project whose tests need an install step names that step on day one.
+#   (a) the flag writes POST_MERGE_PREP='<C>' over the shipped empty line, once, in the working tree and on the trunk; a value with
+#       shell syntax is carried byte for byte (the command is run by `sh -c`, not split into words);
+#   (b) a value with a single quote or a newline, and an empty value, are refused writing nothing; so is a config.sh that already declares POST_MERGE_PREP;
+#   (c) without the flag the shipped empty declaration stays, and --help names the flag and the knob.
+# =============================================================================
+case_kit_init_prep_command_declares_post_merge_prep() {
+  cf_reset
+  local L="kit-init.sh --prep-command writes POST_MERGE_PREP into scripts/config.sh (shell syntax kept byte for byte), refuses a single quote, a newline and an empty value writing nothing, leaves the empty declaration without the flag, and --help names it"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local out rc before p='npm ci && make deps | tee deps.log; echo a\b & echo "&" $HOME'
+  # (a) the declaration
+  kit_init_sandbox
+  _neu_array "$SB_WORK/scripts/verify.sh" GATES   # ship-state: the frame's empty table, which --gate-command fills
+  publish_sandbox
+  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command /bin/echo --prep-command "$p" 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) kit-init exited $rc with --prep-command: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(grep -c '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh")" = 1 ] || cf "(a) config.sh does not hold exactly one POST_MERGE_PREP line"
+  grep -qxF "POST_MERGE_PREP='${p}'" "$SB_WORK/scripts/config.sh" || cf "(a) config.sh does not hold the declaration byte for byte: $(grep '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh")"
+  ( . "$SB_WORK/scripts/lib/decision-register.sh" && [ "$(kit_declared_value "$SB_WORK/scripts/config.sh" POST_MERGE_PREP)" = "$p" ] ) \
+    || cf "(a) the reader the landing gate uses does not return the declared command"
+  origin_fetch_or_die
+  [ "$(git -C "$SB_WORK" show "origin/$SB_TRUNK:scripts/config.sh" | grep -cxF "POST_MERGE_PREP='${p}'")" = 1 ] || cf "(a) the declaration did not reach the trunk"
+  printf '%s\n' "$out" | grep 'POST_MERGE_PREP' >/dev/null || cf "(a) the run's output does not say it declared POST_MERGE_PREP"
+  teardown
+  # (b) refusals write nothing
+  kit_init_sandbox
+  _neu_array "$SB_WORK/scripts/verify.sh" GATES   # ship-state: the frame's empty table, which --gate-command fills
+  publish_sandbox
+  before="$(git -C "$SB_WORK" rev-parse HEAD)"
+  local bad
+  for bad in "npm ci && echo 'x'" $'npm ci\nmake' ""; do
+    out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command /bin/echo --prep-command "$bad" 2>&1)"; rc=$?
+    [ "$rc" -ne 0 ] || cf "(b) '$(printf '%s' "$bad" | tr '\n' '|')' did not refuse"
+    printf '%s\n' "$out" | grep -- '--prep-command' >/dev/null || cf "(b) '$(printf '%s' "$bad" | tr '\n' '|')': the refusal does not name --prep-command: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$before" ] || cf "(b) HEAD moved during a refusal"
+    [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "(b) the tree was modified during a refusal"
+  done
+  # (d) a config.sh that already declares POST_MERGE_PREP is refused, not overwritten
+  sed "s|^POST_MERGE_PREP=.*|POST_MERGE_PREP='make deps'|" "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.sh" && cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+  git -C "$SB_WORK" add scripts/config.sh >/dev/null 2>&1; sbcommit -q -m "declare a prep already" >/dev/null 2>&1
+  before="$(git -C "$SB_WORK" rev-parse HEAD)"
+  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command /bin/echo --prep-command 'npm ci' 2>&1)"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) --prep-command over a config.sh that already declares POST_MERGE_PREP did not refuse"
+  printf '%s\n' "$out" | grep -- '--prep-command' | grep 'POST_MERGE_PREP' >/dev/null || cf "(d) the refusal does not name --prep-command and POST_MERGE_PREP: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -qx "POST_MERGE_PREP='make deps'" "$SB_WORK/scripts/config.sh" || cf "(d) the existing declaration was overwritten"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$before" ] || cf "(d) HEAD moved during a refusal"
+  out="$("$SB_WORK/scripts/kit-init.sh" --help 2>&1)"
+  printf '%s\n' "$out" | grep -- '--prep-command' >/dev/null || cf "(c) --help does not name --prep-command"
+  printf '%s\n' "$out" | grep 'POST_MERGE_PREP' >/dev/null || cf "(c) --help does not name POST_MERGE_PREP"
+  teardown
+  # (c) control: no flag, the shipped empty declaration stays
+  kit_init_sandbox
+  _neu_array "$SB_WORK/scripts/verify.sh" GATES   # ship-state: the frame's empty table, which --gate-command fills
+  publish_sandbox
+  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command /bin/echo 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] || _control_did_not_run "(c) kit-init without --prep-command exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -qx "POST_MERGE_PREP=''" "$SB_WORK/scripts/config.sh" || cf "(c) without the flag, config.sh does not keep POST_MERGE_PREP=''"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # kit-init's PREFLIGHT REFUSES A GATE COMMAND THAT CARRIES SHELL SYNTAX, AND --help SAYS SO
 # =============================================================================
 # verify.sh word-splits a declared command and runs the words: `cd . && false` is not a

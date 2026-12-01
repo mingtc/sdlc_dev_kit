@@ -23,6 +23,7 @@ the whole file.**
 | What | Command |
 |---|---|
 | First-time setup | `./setup.sh` |
+| Install dependencies | `<install command>`, or `none`; also `POST_MERGE_PREP` in `scripts/config.sh` |
 | Run the tests | `<test command>` |
 | Build / package | `<build command>` |
 | Run it | `<run command>` |

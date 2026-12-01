@@ -20,9 +20,7 @@ the work to the point where QA can land it, and stops.
 
 **So there is no "merge it locally" option, and its absence is deliberate.** A local merge into the
 base branch has no correct form under that law: it bypasses the landing script, the board move and
-QA attribution, and it produces a trunk nobody reviewed. It would also now simply fail — the landing
-script refuses a gate checkout that is not at the revision being landed, so a self-merged branch
-strands the work *and* cannot be landed afterwards. Reworded, that option is still wrong; it is
+QA attribution, and it produces a trunk nobody reviewed. Reworded, that option is still wrong; it is
 removed.
 
 **Forge PRs are not the handoff either.** The handoff is a **pushed branch** plus the issue moved to
@@ -130,8 +128,7 @@ checkout; see `process/MANUAL.md` § The kanban worktree.) A copy of the command
 second authoring site, and the copy that drifts is the one without the warning.
 
 **Do NOT clean up the worktree, and do NOT delete the branch.** Both are needed after this point:
-the reviewer lands from the branch, and the landing script's gate must run against a checkout that
-is **at the revision being landed** — a worktree still sitting on the branch is exactly that. Tear
+the reviewer lands from the branch. Tear
 it down after the work has landed, not before (see the orphaned-worktree note under Common
 Mistakes).
 

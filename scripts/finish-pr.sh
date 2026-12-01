@@ -66,7 +66,7 @@
 # --note "...": the Activity entry's body; omitted, it is composed from what the run did. A note you
 #   pass keeps its words and gets ` (verdict read at <sha>)` appended, the revision the QA Verdict
 #   was read at, unless it already says "verdict read at".
-# --worktree <path>: the checkout that must hold the committed scripts/verify.sh at the branch tip, a genuine
+# --worktree <path>: the checkout that must hold a committed, unmodified scripts/verify.sh, a genuine
 #   git worktree of THIS repo (QA's own checkout of the branch), instead of the main checkout — needed when the main
 #   checkout belongs to a parallel leg. The gate ALWAYS runs the trunk's committed
 #   scripts/verify.sh --quick, in a fresh detached worktree at the branch tip (prepared by
@@ -82,7 +82,8 @@
 #   before the blocking pre-merge gate runs, so a clean dry run does not predict that the gate,
 #   or the landing, will pass.
 #
-# The gate checkout (the main one, or --worktree's) must be at the branch's tip; a decomposed
+# The gate checkout (the main one, or --worktree's) must hold a committed, unmodified scripts/verify.sh, and need not be
+# on the branch: the gate reads a fresh tree at the branch tip. A decomposed
 # issue's subtasks (progress/subtasks/<ID>/) must all be in qa_complete/ or declined/; and this
 # script, the mover it runs and every library either sources must be byte-identical to <trunk>'s
 # committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
@@ -334,9 +335,8 @@ if [ "$ALLOW_STUB" != "true" ] && { [ -n "${FINISH_PR_PREMERGE_CMD:-}" ] || [ -n
     "Next: unset FINISH_PR_PREMERGE_CMD and FINISH_PR_VERIFY_CMD and re-run; to gate against a parallel leg's checkout, pass --worktree <path>."
 fi
 
-# The checkout that must hold the branch tip's TRACKED scripts/verify.sh for the pre-merge gate: the repo root, or
-# --worktree, which must be a registered worktree of THIS repo with verify.sh committed and
-# unmodified.
+# The gate checkout: the repo root, or --worktree, which must be a registered worktree of THIS repo with
+# verify.sh committed and unmodified. The pre-merge gate does not run in it; the post-merge reading may.
 GATE_WORKTREE="$MAIN_ROOT"
 if [ -n "$WORKTREE" ]; then
   _err=""
@@ -669,25 +669,21 @@ kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_I
 kit_move_checks "$MAIN_ROOT" "refs/remotes/${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" \
   "$(basename "$(dirname "$SRC")")" qa_complete "$ROLE" "$SRC"
 
-# ── THE GATE CHECKOUT MUST HOLD THE COMMITTED verify.sh, AT THE REVISION BEING LANDED
+# ── THE GATE CHECKOUT MUST HOLD THE COMMITTED, UNMODIFIED verify.sh
 #    (contracts/landing-gate.md § 2), on both paths, and the refusal names which check failed
-#    (§ 3). The test is the REVISION, not the ref name: a detached checkout exactly at the branch
-#    tip is accepted. This binds the PRE-merge tree only; the post-merge block reads the landed
-#    commit. It runs after kwt_sync because `branch:` is read from the kanban worktree; nothing
-#    the contract protects has been touched yet.
+#    (§ 3). It need not be on the branch: the pre-merge gate below reads a fresh tree at the branch
+#    tip, and the post-merge block reads the landed commit. It runs after kwt_sync because
+#    `branch:` is read from the kanban worktree; nothing the contract protects has been touched yet.
 if [ "$ALLOW_STUB" != "true" ]; then
   _gate_v="$GATE_WORKTREE/scripts/verify.sh"
-  _branch_tip="$(git -C "$MAIN_ROOT" rev-parse "$QA_READ_FULL" 2>/dev/null || true)"
   _gate_head="$(git -C "$GATE_WORKTREE" rev-parse HEAD 2>/dev/null || true)"
   _gate_err=""
-  # _gate_absent: no usable gate at all, as opposed to one at the wrong revision; the advice differs.
+  # _gate_absent: no usable gate at all, as opposed to one that is uncommitted or edited; the advice differs.
   _gate_absent=""
   if   [ ! -e "$_gate_v" ]; then _gate_err="MISSING — $_gate_v does not exist"; _gate_absent=true
   elif [ ! -x "$_gate_v" ]; then _gate_err="NOT EXECUTABLE — $_gate_v exists but cannot be run"; _gate_absent=true
-  elif [ -z "$_gate_head" ] || [ -z "$_branch_tip" ] || [ "$_gate_head" != "$_branch_tip" ]; then
-    _gate_err="NOT AT THE REVISION BEING LANDED — the gate checkout '$GATE_WORKTREE' is at ${_gate_head:0:9}, and '$BRANCH' is at ${_branch_tip:0:9}"
   elif ! git -C "$GATE_WORKTREE" cat-file -e "HEAD:scripts/verify.sh" 2>/dev/null; then
-    _gate_err="NOT TRACKED at the revision being landed — scripts/verify.sh is untracked at ${_gate_head:0:9}"
+    _gate_err="NOT TRACKED — scripts/verify.sh is untracked at ${_gate_head:0:9}, the gate checkout's HEAD"
   elif ! git -C "$GATE_WORKTREE" diff --quiet HEAD -- scripts/verify.sh 2>/dev/null; then
     _gate_err="LOCALLY MODIFIED — $_gate_v differs from the committed copy at ${_gate_head:0:9}"
   fi
@@ -696,7 +692,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
       # ${DEFAULT_BRANCH} holds the runner and this checkout does not: a branch that deleted it, or a checkout without it. Writing one is the wrong advice.
       _gate_next="Next: ${DEFAULT_BRANCH} holds scripts/verify.sh and the gate checkout '$GATE_WORKTREE' does not: the branch '${BRANCH}' deleted it, or it is not checked out there.
     • restore it on the branch (git fetch ${KWT_REMOTE} && git checkout ${KWT_REMOTE}/${DEFAULT_BRANCH} -- scripts/verify.sh, commit, push), then re-run
-    • or gate from a worktree that has it: ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-on-${BRANCH}>"
+    • or gate from a worktree that has it: ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>"
     elif [ -n "$_gate_absent" ]; then
       _gate_next="Next: there is no usable gate here at all. The gate runner is a HARD landing
   precondition, not a recommendation (process/contracts/verify-gate.md):
@@ -707,11 +703,10 @@ if [ "$ALLOW_STUB" != "true" ]; then
       (kit-init REFUSES a repository that has already lived; if yours has, write it.)"
     else
       _gate_next="Next: land ${ISSUE_ID} one of two conforming ways:
-    • gate against a worktree that has it:
-        ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-on-${BRANCH}>
-    • or check the branch out here, if every file in this script's _held_files list is still ${DEFAULT_BRANCH}'s
-      (else rebase the branch on ${DEFAULT_BRANCH} first):
-        git -C '$MAIN_ROOT' checkout '$BRANCH'
+    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it, or restore the
+      committed copy with  git -C '$GATE_WORKTREE' checkout -- scripts/verify.sh), then re-run
+    • or gate against a worktree that holds it that way:
+        ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>
   Either way, the post-merge check then reads ${DEFAULT_BRANCH} at the landed commit: the gate
   checkout is switched to ${DEFAULT_BRANCH} or DETACHED there, and one with uncommitted
   changes is left alone while a fresh worktree is read instead, prepared by POST_MERGE_PREP when
@@ -721,10 +716,10 @@ if [ "$ALLOW_STUB" != "true" ]; then
       "Error: the landing gate is $_gate_err." \
       "       Refusing BEFORE any destructive step: no squash, no push, no branch" \
       "       deletion, no issue advance." \
-      "       The gate checkout must hold scripts/verify.sh COMMITTED and unmodified at" \
-      "       the revision being landed; where the branch changes it, the trunk's copy" \
-      "       judges it (process/contracts/landing-gate.md § 2-3). Otherwise the run" \
-      "       proves something about a tree that is not shipping." \
+      "       The gate checkout must hold scripts/verify.sh committed and unmodified." \
+      "       The pre-merge gate itself reads a fresh tree at the branch tip, and where the" \
+      "       branch changes the runner the trunk's copy judges it" \
+      "       (process/contracts/landing-gate.md § 2-3)." \
       "" \
       "$_gate_next"
   fi
@@ -795,6 +790,9 @@ else
     --staged-banner "Pre-merge gate (blocking): ${DEFAULT_BRANCH}'s scripts/verify.sh --quick, run in %TREE%${_pre_nl}  '${BRANCH}' changes scripts/verify.sh, so ${DEFAULT_BRANCH}'s copy judges it; the branch's governs from the next landing."
 fi
 _pre_rc="$KIT_GATE_RC"
+# The gate ran in a fresh tree of tracked files, so a gate that passes in your checkout and fails here is usually missing what the checkout
+# has installed; POST_MERGE_PREP prepares every fresh tree, and the trunk's declaration is the one read.
+_prep_next="$(kit_prep_hint "$ROLE" "$DEFAULT_BRANCH" "re-run finish-pr.sh")"
 case "$KIT_GATE_CLASS" in
   pass)
     if [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; then
@@ -832,12 +830,14 @@ case "$KIT_GATE_CLASS" in
       "Error: pre-merge gate COULD NOT RUN (verify.sh exit 3: a gate never executed, and none failed) — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured." \
-      "Next: fix what the gate needs to start (its summary names it), then re-run finish-pr.sh." ;;
+      "Next: fix what the gate needs to start (its summary names it), then re-run finish-pr.sh." \
+      "$_prep_next" ;;
   failed|*)
     kit_refuse 1 premerge-gate-failed \
       "Error: pre-merge gate FAILED — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
-      "Next: fix the branch so the quick gate is green (QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"), then re-run finish-pr.sh." ;;
+      "Next: fix the branch so the quick gate is green (QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"), then re-run finish-pr.sh." \
+      "$_prep_next" ;;
 esac
 
 # ── THE BRANCH MUST STILL BE THE REVISION THAT WAS READ. The QA Verdict, the gate checkout and the
@@ -1122,8 +1122,8 @@ else
 fi
 
 # ── POST-MERGE CHECK: surfaced, never gating (the `if` wrappers keep `set -e` off a red).
-#    It reads the LANDED COMMIT, never the gate checkout where it stands: the pre-merge gate
-#    required that checkout at the branch tip. The tree, in order:
+#    It reads the LANDED COMMIT, never the gate checkout where it stands: that checkout may hold the
+#    branch or any other commit. The tree, in order:
 #      1. the gate checkout, if it is ON <trunk> by name, clean, and contains the landed commit;
 #      2. else, if clean, the gate checkout DETACHED AT THE LANDED COMMIT, and left there (its
 #         installed dependencies survive a detach);
@@ -1279,6 +1279,7 @@ else
     echo "  ${_pm_failed:-?} failure(s), not gates that could not run — but a check that needs a dependency can FAIL" >&2
     echo "  rather than refuse, so confirm on ${DEFAULT_BRANCH} at ${PM_READ:-?} in a prepared checkout." >&2
   fi
+  [ -z "$PM_FRESH_DIR" ] || kit_prep_hint "$ROLE" "$DEFAULT_BRANCH" "the next landing prepares that tree" >&2
   echo "POST_MERGE_GATE: FAIL"
 fi
 # The fresh tree is removed, and a failure to remove it is SAID. Every command is guarded: this

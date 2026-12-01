@@ -135,5 +135,5 @@ If QA fails the review the card returns to `progress/in_progress/`: re-enter at 
 ## Session end checklist
 
 - [ ] Scratch files and experimental tests are cleaned up or moved into the plan.
-- [ ] Worktrees in `.worktrees/` for files in `dev_complete/` are preserved, because QA lands from the branch and the gate must run against a checkout at the revision being landed ([finishing-a-development-branch] Option 1, not Option 2). Worktrees for merged or discarded work are cleaned up via the skill: a landing removes none, and `check-board.sh`'s `[f]` section names each one whose card has landed.
+- [ ] Worktrees in `.worktrees/` for files in `dev_complete/` are preserved, because QA lands from the branch ([finishing-a-development-branch] Option 1, not Option 2). Worktrees for merged or discarded work are cleaned up via the skill: a landing removes none, and `check-board.sh`'s `[f]` section names each one whose card has landed.
 - [ ] The common close, once: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.

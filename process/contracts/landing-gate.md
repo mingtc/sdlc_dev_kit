@@ -36,8 +36,9 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   A refusal does not name the switch, and a run that used a stub says so: its gate lines read
   STUB (the machine line `POST_MERGE_GATE: STUB`), never PASS, and the squash subject and the
   Activity note carry the mark.
-- **The gate that runs is the COMMITTED one.** The gate definition must be tracked at the
-  revision being landed and free of uncommitted modification, or landing refuses.
+- **The gate that runs is the COMMITTED one.** The gate definition in the gate checkout must be
+  tracked and free of uncommitted modification, or landing refuses. The checkout need not be on
+  the branch: the pre-merge run reads a fresh tree at the branch tip.
   *Why:* an edited-but-uncommitted gate means the proof came from a definition that will not
   exist for anybody else.
 - **The trunk's gate definition judges the branch.** Where the branch changes the definition, the
@@ -71,7 +72,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 
 - The item is not in the handoff state ⇒ refuse, naming the state it is actually in.
 - The work branch named by the item does not exist ⇒ refuse rather than guessing a branch.
-- The gate definition is missing, not executable, not tracked at the revision being landed, or
+- The gate definition is missing, not executable, not tracked, or
   locally modified ⇒ refuse **before** any destructive step, saying which of the four it was.
 - A gate command was supplied by the caller without the test-only marker ⇒ refuse, and say that
   the gate chooses its own executable.
@@ -207,9 +208,9 @@ so a tool that *reads* as a gate while being advisory is the false-assurance sha
 result gets its own line and does not move this operation's status. The obligations follow, and the
 last is why the run is worth having at all:
 
-- **It reads the landed commit** — not whichever checkout ran the landing re-check. § 2 binds that
-  checkout to the **branch tip**, which is right before the merge and wrong after it: a post-merge run
-  that reads it where it stands reads the branch, and its green is about a tree that did not ship
+- **It reads the landed commit** — not whichever checkout ran the landing re-check. That checkout
+  may hold the branch or the trunk as the caller left it: a post-merge run that reads it where it
+  stands may read the branch, and its green is about a tree that did not ship
   (`scripts/finish-pr.sh`'s post-merge block says how it chooses the tree).
   *"The landed commit"* means its **tracked** content: a reading taken in a prepared checkout
   carries that checkout's untracked and ignored files — its installed dependencies — and they are

@@ -67,7 +67,7 @@ along with the rest of the sheet, or `scripts/ask.sh` still has nothing to read 
 **A. Your stack can run the shipped shell scripts → run the initializer.** The mechanical path:
 
 ```bash
-./scripts/kit-init.sh --prefix XYZ --trunk main      # + --roles / --gate-command / --with <module> as needed
+./scripts/kit-init.sh --prefix XYZ --trunk main      # + --roles / --gate-command / --prep-command / --with <module> as needed
 ./scripts/kit-init.sh --help                         # every option and the remote precondition
                                                       # (GIT-HOSTING.md § 3's recipe prints on
                                                       # refusal, not from --help)
@@ -270,6 +270,10 @@ when you want to know how a stranger meets what you shipped.
   in `TEST_GLOBS` beside your own test paths** (`*` matches across `/`; `**` is not special): it is the kit's own
   self-test, and an edit to it is ablation-checked only if a glob covers it — `"test/*"` does not,
   because globs match from the repository root; `[g]` reports a declared `TEST_GLOBS` that misses it;
+- **`scripts/config.sh`'s `POST_MERGE_PREP` is declared if your gate needs anything installed.** The landing runs the gate in a
+  fresh worktree of tracked files, with no installed dependencies or build output, so a gate that passes in your checkout is refused at the
+  first landing until the command that installs them is declared (`kit-init.sh --prep-command`, or that line in `scripts/config.sh`). Empty
+  is right for a gate that needs nothing;
 - **`PROJECT.md`'s `principal:`** (§ Who answers when nobody is watching) **is filled** — a name,
   a role, or the literal `nobody` if no one should answer unattended. Leaving it blank is what
   `scripts/ask.sh` refuses on the first time a session hits a blocking question with nobody
