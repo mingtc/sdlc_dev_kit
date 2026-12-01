@@ -255,7 +255,7 @@ const OUTCOME = Object.freeze({
   PARK_UNVERIFIED:        'PARK_UNVERIFIED',         // parked, park not verifiable as written
   FAILED_AFTER_FIX_ROUND: 'FAILED_AFTER_FIX_ROUND',  // QA FAIL, and the fix round brought no PASS (a second FAIL, or the fix Dev did not complete)
   BLOCKED_DEV:            'BLOCKED_DEV',             // Dev could not proceed and the issue is not parkable
-  HUMAN_NEEDED:           'HUMAN_NEEDED',            // a QA leg returned HUMAN_NEEDED — a question to a human: halts, spends no fix round, NOT a FAIL
+  HUMAN_NEEDED:           'HUMAN_NEEDED',            // a QA leg returned HUMAN_NEEDED — a question to a human: parks the issue, spends no fix round, NOT a FAIL
   NO_VERDICT:             'NO_VERDICT',              // a QA leg formed no ratified verdict — a precondition failure, NOT a FAIL
   LEG_ABORTED:            'LEG_ABORTED',             // a leg's agent() THREW (budget ceiling, refused call) — state unknown, NOT a FAIL
 })
@@ -393,7 +393,7 @@ Procedure (the Dev → QA boundary, code-work flavor):
 3. Run ${CFG.gateCmd} — anything red that is not pre-existing on ${CFG.trunk} → FAIL outright. This step is UNCONDITIONAL: a docs-path issue has no branch, and it still has a gate.
 4. Walk the AC line by line; record PASS/FAIL per bullet with concrete evidence. An AC whose deliverable is prose describing code behaviour is graded claim by claim: each behavioural claim tied to a falsifier the suite resolves (name the test) or checked by you at a named file:line. A claim you cannot tie to a test or locate at a file:line leaves the bullet unmet — FAIL_AC, naming the claim; "it is a description" does not excuse it (.claude/roles/qa.md step 4). Record the walk in the card's ## QA Verdict table, one row per AC id plus the shadow-check row (qa.md step 4): both the board move to qa_complete and the landing refuse without it.
 5. Binding cross-cut gates for this issue: ${gatesOf(issue)}. A green suite alone is NOT a PASS where a binding gate applies.${driftStep}
-6. Verdict — the ratified tokens, from process/MANUAL.md § The Dev → QA handoff step 6, which is their one authoring site: PASS · PASS_AC_CORRECTED (the implementation is right and the AC's own illustration was wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION · HUMAN_NEEDED (you cannot decide whether an AC is met: write the question with ask.sh and cite it as the row's artifact; the run halts for a human and this is never filed as a FAIL). Report the verdict and the landing SEPARATELY: they are two facts.
+6. Verdict — the ratified tokens, from process/MANUAL.md § The Dev → QA handoff step 6, which is their one authoring site: PASS · PASS_AC_CORRECTED (the implementation is right and the AC's own illustration was wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION · HUMAN_NEEDED (you cannot decide whether an AC is met: write the question with ask.sh and cite it as the row's artifact; it parks for a human and this is never filed as a FAIL). Report the verdict and the landing SEPARATELY: they are two facts.
    On a pass (all AC + gates, and at least one OBSERVED claim in observed — a PASS reported with none is filed NO_VERDICT) → ${issue.docsPath ? `close it — ./scripts/move-issue.sh ${issue.id} qa_complete --role QA --note "<verdict summary>", then set landing=not_applicable: a docs path has NOTHING to land, which is a true statement rather than a workaround.` : !landsOnPass(issue) ? holdLanding(issue) : `land via ./scripts/finish-pr.sh ${issue.id} FROM THE MAIN REPO DIR, then set landing=landed only if that script COMPLETED. If you verified the change but deliberately did not land it — a blocked-push regime, a held trunk — that is landing=deferred, and it is a SUCCESS: report it and do not downgrade the verdict to make it look like one.`}
    Append the progress.md QA line. On a fail → ./scripts/move-issue.sh ${issue.id} in_progress --role QA --note "<unmet AC>" and return FAIL_AC (an AC bullet is unmet) or FAIL_REGRESSION (a previously-green test broke, at any severity; or behaviour the suite does not cover broke at Blocker/Critical severity — a Major/Minor one there is filed and does not fail the review). Do NOT fix code yourself.
    If ${CFG.gateCmd} reports a gate that COULD NOT RUN — or an AC names a gate this tree does not hold — you have no evidence about the implementation and therefore no verdict to issue: stop, set precondition_failure to name it, OMIT verdict, and send landing=not_applicable. Do not spend FAIL_AC or FAIL_REGRESSION on it — both assert something false about the code.
@@ -461,7 +461,7 @@ async function runIssue(issue) {
   // Only a ratified FAIL spends the one bounded fix round (formedVerdict reads VERDICTS, so a new
   // token still reaches here); no verdict is NO_VERDICT, below. There is no third round: a second
   // FAIL calls for a different approach or author (process/doctrine/fix-execution.md § A.5c).
-  // A HUMAN_NEEDED row is a question, not a FAIL: it halts here and Dev is not sent to fix an AC that needs an answer.
+  // A HUMAN_NEEDED row is a question, not a FAIL: the issue parks and Dev is not sent to fix an AC that needs an answer.
   if (formedVerdict(qa) && qa.verdict === 'HUMAN_NEEDED') {
     log(`${issue.id}: HUMAN_NEEDED — the issue awaits a human; no fix round`)
     return { id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, qa }
@@ -499,6 +499,16 @@ async function runIssue(issue) {
 // verdict). One outcome per dispatched issue, or the wave is not ok: every() is true of [].
 const waveOk = (rs, dispatched) => rs.length === dispatched && rs.every(r => r.outcome === OUTCOME.LANDED || r.outcome === OUTCOME.LAND_READY || r.outcome === OUTCOME.PARKED_OK)
 
+// THE PAUSE LAW'S SPLIT (.claude/roles/orchestrator.md § The pause law). NO_VERDICT, LEG_ABORTED and
+// PARK_UNVERIFIED halt the run at the end of their wave: the state is unknown or unreviewed, which is
+// not a failure to park. HUMAN_NEEDED, FAILED_AFTER_FIX_ROUND and BLOCKED_DEV park the issue and the
+// run goes on to the next wave, halting only when no issue left in a later wave can move. `stopped`
+// holds every issue that parked or was skipped behind a parked one; an issue whose `depends_on`
+// names one cannot move, and is skipped by name.
+const HALTING = [OUTCOME.NO_VERDICT, OUTCOME.LEG_ABORTED, OUTCOME.PARK_UNVERIFIED]
+const stopped = new Set()
+const waitingOn = (issue) => (Array.isArray(issue.depends_on) ? issue.depends_on : []).filter(id => stopped.has(id))
+
 // The waves are a table: a new wave is one row here plus its meta.phases entry (the harness reads
 // meta.phases before this code runs). Both phases are announced even when a wave is empty, because
 // meta.phases declares both.
@@ -507,21 +517,33 @@ const WAVES = [
   { phase: 'Wave2', halt: 'wave2', issues: ARGS.wave2 ?? [] },
 ]
 
-for (const w of WAVES) {
+for (const [wi, w] of WAVES.entries()) {
   phase(w.phase)
+  // An issue behind a parked one is skipped by name: never dispatched, never dropped.
+  const held = w.issues.filter(i => waitingOn(i).length)
+  const go = w.issues.filter(i => !held.includes(i))
+  for (const i of held) {
+    const why = `depends on ${waitingOn(i).join(', ')}, which is parked`
+    stopped.add(i.id)
+    log(`${i.id}: skipped — ${why}`)
+    results.push({ id: i.id, skipped: true, reason: why })
+  }
   // NEVER DROP AN ISSUE. parallel() resolves a thunk whose agent() threw to null, and dropping the
   // nulls would let the wave pass over unfinished work. A throw leg() marked is LEG_ABORTED, a stray
   // null is named the same way, and an unmarked throw (the runner's own bug) is re-thrown.
-  const out = (await parallel(w.issues.map(i => () => runIssue(i).catch(e =>
+  const out = (await parallel(go.map(i => () => runIssue(i).catch(e =>
     (e && e[LEG_THREW])
       ? { id: i.id, outcome: OUTCOME.LEG_ABORTED, error: `${e[LEG_THREW]}: ${e.message}` }
       : { id: i.id, runnerBug: e }))))
-    .map((r, k) => r || { id: w.issues[k].id, outcome: OUTCOME.LEG_ABORTED, error: 'the leg resolved to null' })
+    .map((r, k) => r || { id: go[k].id, outcome: OUTCOME.LEG_ABORTED, error: 'the leg resolved to null' })
   const bug = out.find(r => r.runnerBug)
   if (bug) throw bug.runnerBug
   for (const r of out) if (r.outcome === OUTCOME.LEG_ABORTED) log(`${r.id}: LEG_ABORTED — ${r.error}; state unknown, the wave HALTS`)
   for (const r of out) r.leg_notes = legNotes(r.id)
   results.push(...out)
-  if (!waveOk(out, w.issues.length)) return { halted: w.halt, results }
+  if (out.some(r => HALTING.includes(r.outcome))) return { halted: w.halt, results }
+  for (const r of out) if (!waveOk([r], 1)) { stopped.add(r.id); log(`${r.id}: ${r.outcome} — parked`) }
+  // Something parked and no later issue can move: the run ends here (event 3 of the pause law).
+  if (!waveOk(out, go.length) && !WAVES.slice(wi + 1).some(x => x.issues.some(i => !waitingOn(i).length))) return { halted: w.halt, results }
 }
 return { halted: null, results }

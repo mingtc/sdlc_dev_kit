@@ -236,7 +236,7 @@ const OUTCOME = Object.freeze({
   PARK_UNVERIFIED:        'PARK_UNVERIFIED',         // parked, park not verifiable as written
   FAILED_AFTER_FIX_ROUND: 'FAILED_AFTER_FIX_ROUND',  // QA FAIL, and the fix round brought no PASS (a second FAIL, or the fix Dev did not complete)
   BLOCKED_DEV:            'BLOCKED_DEV',             // Dev could not proceed and the issue is not parkable
-  HUMAN_NEEDED:           'HUMAN_NEEDED',            // a QA leg returned HUMAN_NEEDED — a question to a human: halts, spends no fix round, NOT a FAIL
+  HUMAN_NEEDED:           'HUMAN_NEEDED',            // a QA leg returned HUMAN_NEEDED — a question to a human: parks the issue, spends no fix round, NOT a FAIL
   NO_VERDICT:             'NO_VERDICT',              // a QA leg formed no ratified verdict — a precondition failure, NOT a FAIL
   LEG_ABORTED:            'LEG_ABORTED',             // a leg's agent() THREW (budget ceiling, refused call) — state unknown, NOT a FAIL
 })
@@ -403,7 +403,7 @@ Procedure (the Dev → QA boundary, code-work flavor):
 4. Walk the AC line by line; record PASS/FAIL per bullet with concrete evidence (test name, diff, output). An AC whose deliverable is prose describing code behaviour is graded claim by claim: each behavioural claim tied to a falsifier the suite resolves (name the test) or checked by you at a named file:line. A claim you cannot tie to a test or locate at a file:line leaves the bullet unmet — FAIL_AC, naming the claim; "it is a description" does not excuse it (.claude/roles/qa.md step 4). Record the walk in the card's ## QA Verdict table, one row per AC id plus the shadow-check row (qa.md step 4): both the board move to qa_complete and the landing refuse without it.
 5. Binding cross-cut gates for this issue: ${gatesOf(issue)}. A green suite alone is NOT a PASS where a binding gate applies.${driftStep}
 6. Verdict:
-   - The ratified verdicts, from process/MANUAL.md § The Dev → QA handoff step 6 — their one authoring site: PASS · PASS_AC_CORRECTED (implementation right, the AC's own illustration wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION · HUMAN_NEEDED (you cannot decide whether an AC is met: write the question with ask.sh and cite it as the row's artifact; the run halts for a human and this is never filed as a FAIL). Report the verdict and the landing SEPARATELY: they are two different facts.
+   - The ratified verdicts, from process/MANUAL.md § The Dev → QA handoff step 6 — their one authoring site: PASS · PASS_AC_CORRECTED (implementation right, the AC's own illustration wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION · HUMAN_NEEDED (you cannot decide whether an AC is met: write the question with ask.sh and cite it as the row's artifact; it parks for a human and this is never filed as a FAIL). Report the verdict and the landing SEPARATELY: they are two different facts.
    - On a pass (all AC pass w/ evidence, gates green, no Blocker/Critical, and at least one OBSERVED claim in observed — a PASS reported with none is filed NO_VERDICT): ${issue.docsPath ? 'close it — ./scripts/move-issue.sh ' + issue.id + ' qa_complete --role QA --note "<verdict summary>", then set landing=not_applicable: a docs path has NOTHING to land, which is true rather than a workaround.' : !landsOnPass(issue) ? holdLanding(issue) : 'land it — ./scripts/finish-pr.sh ' + issue.id + ' (squash-merge into ' + CFG.trunk + ', deletes the branch, advances the board). Set landing=landed only if that script COMPLETED. If you verified the change and deliberately did not land it — a blocked-push regime, a held trunk — that is landing=deferred and it is a SUCCESS: report it, and do not downgrade the verdict to make the outcome look consistent.'} Append the progress.md QA line.
    - If ${CFG.gateCmd} reports a gate that COULD NOT RUN — or an AC names a gate this tree does not hold — you have no evidence about the implementation and so no verdict to issue: stop, set precondition_failure to name it, OMIT verdict, and send landing=not_applicable. Neither FAIL token fits — both assert something false about the code.
    - On a fail: ./scripts/move-issue.sh ${issue.id} in_progress --role QA --note "<unmet AC list>" and return the unmet_ac list with whichever FAILING verdict of ${VERDICTS.filter(v => v.startsWith('FAIL')).join(' / ')} fits — an unmet acceptance criterion vs. a previously-green test this broke (at any severity) or uncovered behaviour it broke at Blocker/Critical severity; a Major/Minor break there is filed and does not fail the review. Do NOT fix code yourself.
@@ -413,6 +413,34 @@ Return the structured result only.`
 
 const results = []
 let halted = null
+// THE PAUSE LAW'S SPLIT (.claude/roles/orchestrator.md § The pause law). HUMAN_NEEDED,
+// FAILED_AFTER_FIX_ROUND and BLOCKED_DEV park the issue and the tranche goes on to the next one that
+// can move; the tranche halts only when none can. NO_VERDICT, LEG_ABORTED and PARK_UNVERIFIED halt at
+// once: the state is unknown or unreviewed, which is not a failure to park.
+// `stopped` holds every issue that parked or was skipped behind a parked one; an issue whose
+// `depends_on` names one of them cannot move, and is skipped by name.
+const stopped = new Set()
+const behind = (issue) => (Array.isArray(issue.depends_on) ? issue.depends_on : []).filter(id => stopped.has(id))
+function nothingCanMoveAfter(issue) {
+  const blocked = new Set(stopped)
+  let movable = false
+  for (const later of ARGS.issues.slice(ARGS.issues.indexOf(issue) + 1)) {
+    if ((Array.isArray(later.depends_on) ? later.depends_on : []).some(id => blocked.has(id))) blocked.add(later.id)
+    else movable = true
+  }
+  return !movable
+}
+// Records the parked outcome and goes on; the tranche halts here only when nothing later can move.
+function parkIssue(issue, record, why) {
+  stopped.add(issue.id)
+  results.push(record)
+  if (nothingCanMoveAfter(issue)) {
+    halted = issue.id
+    log(`${issue.id}: ${record.outcome} — ${why}; no later issue can move, tranche HALTS here`)
+  } else {
+    log(`${issue.id}: ${record.outcome} — ${why}; parked, tranche continues`)
+  }
+}
 // Two ways a leg can end with nothing to act on, named — never re-labelled as a verdict or a status
 // the leg did not report. Each records the outcome and halts the tranche at this issue.
 function devReturnedNothing(issue, label, dev) {
@@ -429,6 +457,13 @@ function parkReturnedNoVerdict(issue, dev, park) {
 
 for (const issue of ARGS.issues) {
   if (halted) { results.push({ id: issue.id, skipped: true, reason: `tranche halted at ${halted}` }); continue }
+  const waiting = behind(issue)
+  if (waiting.length) {
+    stopped.add(issue.id)
+    log(`${issue.id}: skipped — depends on ${waiting.join(', ')}, parked`)
+    results.push({ id: issue.id, skipped: true, reason: `depends on ${waiting.join(', ')}, which is parked` })
+    continue
+  }
   // A throwing leg must not take the run with it: the issue in flight is LEG_ABORTED, the tranche
   // halts, and earlier outcomes are kept. Only a throw leg() marked is caught; the runner's own bug
   // is re-thrown. process/MANUAL.md § The RUN-OUTCOME vocabulary.
@@ -441,8 +476,7 @@ for (const issue of ARGS.issues) {
     if (!devAnswered(dev)) { devReturnedNothing(issue, 'dev', dev); continue }
     if (dev.status !== 'dev_complete') {
       if (!(issue.parkable && dev.status === 'blocked')) {
-        halted = issue.id
-        results.push({ id: issue.id, outcome: OUTCOME.BLOCKED_DEV, dev })
+        parkIssue(issue, { id: issue.id, outcome: OUTCOME.BLOCKED_DEV, dev }, 'Dev could not proceed and the issue is not parkable')
         continue
       }
       // A park closes the issue ONLY once park-QA has verified it: PARKED_OK is unreachable
@@ -454,9 +488,7 @@ for (const issue of ARGS.issues) {
       // Only a ratified FAIL spends the park fix round; no verdict is NO_VERDICT, and halts.
       if (!formedVerdict(park)) { parkReturnedNoVerdict(issue, dev, park); continue }
       if (park.verdict === 'HUMAN_NEEDED') {
-        halted = issue.id
-        log(`${issue.id}: HUMAN_NEEDED — park-QA: the park awaits a human; tranche HALTS here`)
-        results.push({ id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, park })
+        parkIssue(issue, { id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, park }, 'park-QA: the park awaits a human')
         continue
       }
       if (!isPass(park.verdict)) {
@@ -492,11 +524,9 @@ for (const issue of ARGS.issues) {
 
     // Only a ratified FAIL spends the fix round (formedVerdict reads VERDICTS, so a new token still
     // reaches here); no verdict is NO_VERDICT, below.
-    // A HUMAN_NEEDED row is a question, not a FAIL: it halts here and Dev is not sent to fix an AC that needs an answer.
+    // A HUMAN_NEEDED row is a question, not a FAIL: the issue parks and Dev is not sent to fix an AC that needs an answer.
     if (formedVerdict(qa) && qa.verdict === 'HUMAN_NEEDED') {
-      halted = issue.id
-      log(`${issue.id}: HUMAN_NEEDED — the issue awaits a human; no fix round; tranche HALTS here`)
-      results.push({ id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, qa })
+      parkIssue(issue, { id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, qa }, 'the issue awaits a human; no fix round')
       continue
     }
     if (formedVerdict(qa) && !isPass(qa.verdict)) {
@@ -522,14 +552,12 @@ for (const issue of ARGS.issues) {
       continue
     }
     if (qa.verdict === 'HUMAN_NEEDED') {
-      halted = issue.id
-      results.push({ id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, qa })
+      parkIssue(issue, { id: issue.id, outcome: OUTCOME.HUMAN_NEEDED, dev, qa }, 'the second review asks a human')
       continue
     }
     if (!isPass(qa.verdict)) {
-      halted = issue.id
       // FAILED, not PARKED: the issue is left in in_progress/.
-      results.push({ id: issue.id, outcome: OUTCOME.FAILED_AFTER_FIX_ROUND, dev, qa })
+      parkIssue(issue, { id: issue.id, outcome: OUTCOME.FAILED_AFTER_FIX_ROUND, dev, qa }, 'the fix round did not cure it')
       continue
     }
     // A PASS that did not land is LAND_READY: still a success, and named as such.

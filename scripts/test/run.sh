@@ -586,6 +586,7 @@ CORE_CASES=(
   case_runner_no_verdict_is_not_a_failure
   case_runner_absent_reply_is_named_not_judged
   case_runner_throwing_leg_is_named_not_dropped
+  case_runners_park_and_continue_where_the_pause_law_says_park
   case_runner_precondition_failure_has_a_reply
   case_runner_returns_leg_notes_on_every_outcome
   case_leg_report_contract_is_in_every_schema

@@ -1233,6 +1233,118 @@ ROWS
   finish "a leg whose agent() throws is named LEG_ABORTED and halts the run in both runners, with no issue dropped and no recorded outcome lost — a bug in the runner's own code still fails the run loudly, and a run where nothing throws is unchanged ($n drive(s), nothing dispatched)"
 }
 
+# CASE — the runners park and continue where the pause law says park, and halt where it says halt.
+#
+# The pause law (.claude/roles/orchestrator.md): an issue that ends HUMAN_NEEDED, FAILED_AFTER_FIX_ROUND
+# or BLOCKED_DEV is parked and the run goes on to the next issue that can move, halting only when none
+# can; NO_VERDICT, LEG_ABORTED and PARK_UNVERIFIED halt the run, because the issue is unreviewed or its
+# state unknown. An issue whose `depends_on` names a parked issue cannot move and is skipped by name.
+#
+# Rows are driven through the shipped runners with a stubbed agent(). The CONTROL rows hold the three
+# halting outcomes on their old behaviour, so the case cannot go green by parking everything.
+# THE STUB DOES NOT FILL OPTIONAL FIELDS (not required, description beginning "OPTIONAL."), or
+# every reply would carry precondition_failure: 'stub' and every review would halt as NO_VERDICT.
+case_runners_park_and_continue_where_the_pause_law_says_park() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" stub got want f name n=0 spec x1 x2 x3 x4 script want_h want_o args i extra w1="" w2=""
+  [ -d "$wf" ] || _fixture_die "case_runners_park_and_continue_where_the_pause_law_says_park: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "the runners park and continue where the pause law says park" "node absent"; return; }
+
+  stub="$(mktemp -d)/drive.mjs"
+  cat > "$stub" <<'STUBEOF'
+import fs from 'node:fs'
+const [file, argsJson, scriptJson] = process.argv.slice(2)
+const script = JSON.parse(scriptJson)
+const src = fs.readFileSync(file, 'utf8').replace(/^export const meta/m, 'const meta')
+const stubFor = (schema) => {
+  const o = {}
+  for (const [k, v] of Object.entries((schema && schema.properties) || {})) {
+    if (!((schema.required || []).includes(k)) && /^OPTIONAL\./.test(v.description || '')) continue
+    if (v.enum) o[k] = v.enum[0]
+    else if (v.type === 'array') o[k] = k === 'observed' ? [{ claim: 'stub', command: 'stub', output: 'stub' }] : []
+    else if (v.type === 'integer' || v.type === 'number') o[k] = 0
+    else if (v.type === 'boolean') o[k] = true
+    else if (v.type === 'object') o[k] = {}
+    else o[k] = 'stub'
+  }
+  return o
+}
+const has = (k) => Object.prototype.hasOwnProperty.call(script, k)
+const agent = async (prompt, opts) => {
+  opts = opts || {}
+  const label = String(opts.label || ''), pre = label.split(':')[0]
+  const key = has(label) ? label : (has(pre) ? pre : null)
+  if (key !== null) {
+    if (script[key] === 'THROW') throw new Error('budget ceiling reached')
+    return script[key] === null ? null : Object.assign(stubFor(opts.schema), script[key])
+  }
+  return opts.schema ? stubFor(opts.schema) : 'stub'
+}
+const parallel = async (t) => Promise.all(t.map(async (f) => { try { return await f() } catch (e) { return null } }))
+const pipeline = async (items, ...stages) => Promise.all(items.map(async (it, i) => { let acc = it; for (const s of stages) acc = await s(acc, it, i); return acc }))
+const body = new Function('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', 'return (async () => { ' + src + ' })()')
+try {
+  const r = await body(agent, parallel, pipeline, () => {}, () => {}, JSON.parse(argsJson), { total: null, spent: () => 0, remaining: () => Infinity })
+  console.log(String(r && r.halted) + '|' + ((r && r.results) || []).map(x => x.id + '=' + (x.outcome || (x.skipped ? 'skipped' : '?'))).join(','))
+} catch (e) { console.log('REJECTED:' + String((e && e.message) || e)) }
+STUBEOF
+
+  local base='"branch":"b","title":"t","devModel":"opus","devEffort":"high","qaModel":"opus","qaEffort":"high"'
+  local wv=',"worktreeMode":"self","restartNote":"n"'
+  local FAIL2='"qa:ZZ-1":{"verdict":"FAIL_AC"},"qa2:ZZ-1":{"verdict":"FAIL_AC"}'
+  # One row = runner | name | issue count | extra JSON keys for ZZ-1..ZZ-4 ("_" for none) | agent script | halted | outcomes.
+  # The tranche runner takes the issues in order; the wave runner takes ZZ-1 and ZZ-2 as wave1 and the rest as wave2.
+  while IFS='|' read -r f name spec x1 x2 x3 x4 script want_h want_o; do
+    [ -n "$f" ] || continue
+    [ -f "$wf/$f" ] || { cf "$f not found in $wf"; continue; }
+    args=""; i=0
+    for extra in "$x1" "$x2" "$x3" "$x4"; do
+      i=$(( i + 1 ))
+      [ "$i" -le "$spec" ] || break
+      if [ "$extra" = "_" ]; then extra=""; fi
+      case "$f" in
+        tranche-runner.js) args="$args${args:+,}{\"id\":\"ZZ-$i\",$base$extra}" ;;
+        *) if [ "$i" -le 2 ]; then w1="${w1:-}${w1:+,}{\"id\":\"ZZ-$i\",$base$wv,\"phase\":\"Wave1\"$extra}"
+           else w2="${w2:-}${w2:+,}{\"id\":\"ZZ-$i\",$base$wv,\"phase\":\"Wave2\"$extra}"; fi ;;
+      esac
+    done
+    case "$f" in
+      tranche-runner.js) args="{\"repo\":\"/tmp/x\",\"issues\":[$args]}" ;;
+      *) args="{\"repo\":\"/tmp/x\",\"wave1\":[${w1:-}],\"wave2\":[${w2:-}]}"; w1=""; w2="" ;;
+    esac
+    got="$(node "$stub" "$wf/$f" "$args" "$script" 2>&1)"; n=$(( n + 1 ))
+    want="$want_h|$want_o"
+    [ "$got" = "$want" ] || cf "$f [$name]: expected '$want', got '$got'"
+  done <<ROWS
+tranche-runner.js|first issue FAILED twice, the others run|3|_|_|_|_|{$FAIL2}|null|ZZ-1=FAILED_AFTER_FIX_ROUND,ZZ-2=LANDED,ZZ-3=LANDED
+wave-runner.js|first issue FAILED twice, wave2 runs|3|_|_|_|_|{$FAIL2}|null|ZZ-1=FAILED_AFTER_FIX_ROUND,ZZ-2=LANDED,ZZ-3=LANDED
+tranche-runner.js|first issue HUMAN_NEEDED, the others run|3|_|_|_|_|{"qa:ZZ-1":{"verdict":"HUMAN_NEEDED"}}|null|ZZ-1=HUMAN_NEEDED,ZZ-2=LANDED,ZZ-3=LANDED
+wave-runner.js|first issue HUMAN_NEEDED, wave2 runs|3|_|_|_|_|{"qa:ZZ-1":{"verdict":"HUMAN_NEEDED"}}|null|ZZ-1=HUMAN_NEEDED,ZZ-2=LANDED,ZZ-3=LANDED
+tranche-runner.js|park-QA HUMAN_NEEDED, the others run|3|,"parkable":true|_|_|_|{"dev:ZZ-1":{"status":"blocked"},"park-qa:ZZ-1":{"verdict":"HUMAN_NEEDED"}}|null|ZZ-1=HUMAN_NEEDED,ZZ-2=LANDED,ZZ-3=LANDED
+wave-runner.js|park-QA HUMAN_NEEDED, wave2 runs|3|,"parkable":true|_|_|_|{"dev:ZZ-1":{"status":"blocked"},"park-qa:ZZ-1":{"verdict":"HUMAN_NEEDED"}}|null|ZZ-1=HUMAN_NEEDED,ZZ-2=LANDED,ZZ-3=LANDED
+tranche-runner.js|first issue BLOCKED_DEV, the others run|3|_|_|_|_|{"dev:ZZ-1":{"status":"blocked"}}|null|ZZ-1=BLOCKED_DEV,ZZ-2=LANDED,ZZ-3=LANDED
+wave-runner.js|first issue BLOCKED_DEV, wave2 runs|3|_|_|_|_|{"dev:ZZ-1":{"status":"blocked"}}|null|ZZ-1=BLOCKED_DEV,ZZ-2=LANDED,ZZ-3=LANDED
+tranche-runner.js|the LAST issue FAILED twice halts|3|_|_|_|_|{"qa:ZZ-3":{"verdict":"FAIL_AC"},"qa2:ZZ-3":{"verdict":"FAIL_AC"}}|ZZ-3|ZZ-1=LANDED,ZZ-2=LANDED,ZZ-3=FAILED_AFTER_FIX_ROUND
+wave-runner.js|the LAST wave FAILED twice halts|3|_|_|_|_|{"qa:ZZ-3":{"verdict":"FAIL_AC"},"qa2:ZZ-3":{"verdict":"FAIL_AC"}}|wave2|ZZ-1=LANDED,ZZ-2=LANDED,ZZ-3=FAILED_AFTER_FIX_ROUND
+tranche-runner.js|the LAST issue HUMAN_NEEDED halts|3|_|_|_|_|{"qa:ZZ-3":{"verdict":"HUMAN_NEEDED"}}|ZZ-3|ZZ-1=LANDED,ZZ-2=LANDED,ZZ-3=HUMAN_NEEDED
+wave-runner.js|the LAST wave HUMAN_NEEDED halts|3|_|_|_|_|{"qa:ZZ-3":{"verdict":"HUMAN_NEEDED"}}|wave2|ZZ-1=LANDED,ZZ-2=LANDED,ZZ-3=HUMAN_NEEDED
+tranche-runner.js|a dependent of the parked issue is skipped, an independent one runs|3|_|,"depends_on":["ZZ-1"]|_|_|{$FAIL2}|null|ZZ-1=FAILED_AFTER_FIX_ROUND,ZZ-2=skipped,ZZ-3=LANDED
+wave-runner.js|a dependent of the parked issue is skipped, an independent one runs|4|_|_|,"depends_on":["ZZ-1"]|_|{$FAIL2}|null|ZZ-1=FAILED_AFTER_FIX_ROUND,ZZ-2=LANDED,ZZ-3=skipped,ZZ-4=LANDED
+tranche-runner.js|a chain behind the parked issue leaves nothing to move, so it halts|3|_|,"depends_on":["ZZ-1"]|,"depends_on":["ZZ-2"]|_|{$FAIL2}|ZZ-1|ZZ-1=FAILED_AFTER_FIX_ROUND,ZZ-2=skipped,ZZ-3=skipped
+wave-runner.js|every later issue depends on the parked one, so it halts|3|_|_|,"depends_on":["ZZ-1"]|_|{$FAIL2}|wave1|ZZ-1=FAILED_AFTER_FIX_ROUND,ZZ-2=LANDED
+tranche-runner.js|CONTROL: NO_VERDICT halts at once|3|_|_|_|_|{"qa:ZZ-1":{"precondition_failure":"gate X could not run"}}|ZZ-1|ZZ-1=NO_VERDICT,ZZ-2=skipped,ZZ-3=skipped
+wave-runner.js|CONTROL: NO_VERDICT halts at once|3|_|_|_|_|{"qa:ZZ-1":{"precondition_failure":"gate X could not run"}}|wave1|ZZ-1=NO_VERDICT,ZZ-2=LANDED
+tranche-runner.js|CONTROL: LEG_ABORTED halts at once|3|_|_|_|_|{"qa:ZZ-1":"THROW"}|ZZ-1|ZZ-1=LEG_ABORTED,ZZ-2=skipped,ZZ-3=skipped
+wave-runner.js|CONTROL: LEG_ABORTED halts at once|3|_|_|_|_|{"qa:ZZ-1":"THROW"}|wave1|ZZ-1=LEG_ABORTED,ZZ-2=LANDED
+tranche-runner.js|CONTROL: PARK_UNVERIFIED halts at once|3|,"parkable":true|_|_|_|{"dev:ZZ-1":{"status":"blocked"},"park-qa:ZZ-1":{"verdict":"FAIL_AC"},"dev-park-fix:ZZ-1":{"status":"blocked"},"park-qa2:ZZ-1":{"verdict":"FAIL_AC"}}|ZZ-1|ZZ-1=PARK_UNVERIFIED,ZZ-2=skipped,ZZ-3=skipped
+wave-runner.js|CONTROL: PARK_UNVERIFIED halts at once|3|,"parkable":true|_|_|_|{"dev:ZZ-1":{"status":"blocked"},"park-qa:ZZ-1":{"verdict":"FAIL_AC"}}|wave1|ZZ-1=PARK_UNVERIFIED,ZZ-2=LANDED
+wave-runner.js|a park beside a halting outcome in one wave still halts|3|_|_|_|_|{"qa:ZZ-1":{"verdict":"HUMAN_NEEDED"},"qa:ZZ-2":{"precondition_failure":"gate X could not run"}}|wave1|ZZ-1=HUMAN_NEEDED,ZZ-2=NO_VERDICT
+ROWS
+
+  rm -rf "$(dirname "$stub")"
+  finish "a runner parks a HUMAN_NEEDED, FAILED_AFTER_FIX_ROUND or BLOCKED_DEV issue and goes on to the next one that can move, skips an issue that depends on a parked one, and halts only when none can move — while NO_VERDICT, LEG_ABORTED and PARK_UNVERIFIED still halt at once, in both runners ($n drive(s), nothing dispatched)"
+}
+
 # CASE — a reviewer that reports a PRECONDITION FAILURE has a legal reply, and it is NO_VERDICT.
 #
 # MANUAL step 6: a gate that could not run, or an AC naming a gate the tree does not hold,

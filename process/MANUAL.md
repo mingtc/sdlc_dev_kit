@@ -479,10 +479,10 @@ produces this.
 | `LANDED` | verdict `PASS` or `PASS_AC_CORRECTED` · landing `landed` or `not_applicable` | reviewed green and the change is on the trunk, or had nothing to land |
 | `LAND_READY` | verdict `PASS` or `PASS_AC_CORRECTED` · landing `deferred` | reviewed green, landing correctly not attempted — **a SUCCESS** |
 | `PARKED_OK` | — | parked, **and the park itself was verified** |
-| `PARK_UNVERIFIED` | — | parked, park not verifiable as written — the LAST park review returned a FAIL verdict |
-| `FAILED_AFTER_FIX_ROUND` | verdict FAIL · the one fix round did not bring a passing verdict (a second FAIL, or a fix Dev that answered `blocked`) | failed, and the one fix round did not cure it |
-| `BLOCKED_DEV` | — | Dev could not proceed and the issue is not parkable |
-| `HUMAN_NEEDED` | verdict `HUMAN_NEEDED` · no landing | the last review leg returned the token: the run halts and reports the question; the fix round is NOT spent and it is not filed as `FAILED_AFTER_FIX_ROUND` |
+| `PARK_UNVERIFIED` | — | parked, park not verifiable as written — the LAST park review returned a FAIL verdict — halts |
+| `FAILED_AFTER_FIX_ROUND` | verdict FAIL · the one fix round did not bring a passing verdict (a second FAIL, or a fix Dev that answered `blocked`) | failed, and the one fix round did not cure it — parks, the run continues |
+| `BLOCKED_DEV` | — | Dev could not proceed and the issue is not parkable — parks, the run continues |
+| `HUMAN_NEEDED` | verdict `HUMAN_NEEDED` · no landing | the last review leg returned the token: the issue parks, the question goes in the run report and the run continues; the fix round is NOT spent and it is not filed as `FAILED_AFTER_FIX_ROUND` |
 | `NO_VERDICT` | no verdict formed — step 6's precondition failure, not a verdict · no landing | the last review leg — of the issue or of its park — returned nothing, a value outside the tokens above, a named `precondition_failure`, a PASS with no OBSERVED claim behind it, or a report still waiting on a child: **unreviewed, not failed** — halts |
 | `LEG_ABORTED` | — | a leg's call THREW — the run's token budget ran out, or the call was refused — or a Dev leg returned nothing (or a status outside its schema), before the issue reached an outcome: **state unknown, not failed** — halts |
 
