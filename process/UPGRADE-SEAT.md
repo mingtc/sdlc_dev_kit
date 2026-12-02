@@ -41,11 +41,17 @@ trunk tip:
 
 ```sh
 ./scripts/register-commit.sh --role <your role> --message "<what this landing is>" --delete \
-  $(git status --porcelain --untracked-files=all --no-renames | cut -c4-)
-git reset -q <remote>/<trunk>
+  $(git status --porcelain --untracked-files=all --no-renames | cut -c4-) &&
+  git add -A && git merge -q --ff-only <remote>/<trunk> && git reset -q
 ```
 
 `<remote>` is the project's publication remote: `KWT_REMOTE`, default `origin`.
+
+The merge brings the worktree to the trunk tip and takes another seat's additions, deletions and edits with it; the reset
+then leaves what you have not landed (code you land by the project's code route) pending as it was. A refused landing
+stops the chain: fix what it names and run the chain again. A refused merge means another seat changed a path you still
+hold: the landing is done, so bring that path's trunk copy in (`git checkout <remote>/<trunk> -- <path>`), re-apply your
+change, and run the merge and the reset again.
 
 The first command lands exactly the paths `git status` lists, with git's own quoting (name a path
 with a space or an odd byte yourself; `--delete` lands each file the upgrade removed, which the command refuses without it), and never `.kit/`: a hat file is never committed, and at the

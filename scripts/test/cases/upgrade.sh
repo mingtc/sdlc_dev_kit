@@ -1847,12 +1847,12 @@ case_upgrade_seat_lands_on_the_trunk_with_code_globs_declared() {
     || cf "(a) no progress record carries refusal=pre-commit-metadata-off-trunk"
   git -C "$wt" reset -q
 
-  # The seat's landing: exactly the paths git status lists, then the worktree back to the trunk tip.
+  # The seat's landing, as the brief's recipe reads: exactly the paths git status lists, then the worktree moved to the trunk tip.
   _ku_land() {   # <message> — prints register-commit.sh's output; leaves the status in $_ku_land_left
     local m="$1" list
     list="$( cd "$wt" && git status --porcelain --untracked-files=all --no-renames | cut -c4- )"
     _ku_land_out="$( cd "$wt" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role "$SB_ROLE" --message "$m" --delete $list 2>&1 )"; _ku_land_rc=$?
-    git -C "$wt" reset -q "origin/$SB_TRUNK" >/dev/null 2>&1
+    [ "$_ku_land_rc" -ne 0 ] || ( cd "$wt" && git add -A && git merge -q --ff-only "origin/$SB_TRUNK" && git reset -q ) >/dev/null 2>&1
     _ku_land_left="$(git -C "$wt" status --porcelain --untracked-files=all)"
   }
   local tree
@@ -1885,6 +1885,107 @@ case_upgrade_seat_lands_on_the_trunk_with_code_globs_declared() {
   [ "$(git -C "$SB_ORIGIN" show "$SB_TRUNK:process/KIT-VERSION" 2>/dev/null)" = 0.2.0 ] || cf "(c) the trunk's process/KIT-VERSION is not 0.2.0"
   [ "$(git -C "$SB_ORIGIN" rev-list --count "$base..$SB_TRUNK")" = 3 ] \
     || cf "(c) the upgrade did not land in three commits: $(git -C "$SB_ORIGIN" log --format=%s "$base..$SB_TRUNK" | tr '\n' '|')"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE UPGRADE SEAT'S LANDING RECIPE LEAVES WHAT ANOTHER SEAT LANDED ON THE TRUNK ALONE, AND WHAT THE SEAT HAS NOT LANDED PENDING.
+#
+# The recipe in process/UPGRADE-SEAT.md is run as written (its first sh block, with the blanks filled and its path list
+# narrowed to what is not code), once per landing in the staging worktree. Between landings a second checkout lands a new
+# file, deletes a tracked one, removes a line from another and lands a new file under a name with a space. The recipe's tail
+# brings the worktree to the trunk tip; the next landing must take none of that for the upgrade's own work.
+#   (a) the first landing prints the Deleted: line of the file the new kit drops, a file the trunk held; later landings print none;
+#   (b) every arm of the other seat's work is still on the trunk afterwards: the added files, the deletion, the line removal;
+#   (c) the code paths the seat did not land (an edit, a removal and a new file under src/) are still pending in the
+#       worktree as they were, and the trunk holds none of that;
+#   (d) CONTROL: the upgrade's own removal is gone from the trunk, the later landings' files are on it, and nothing else is pending.
+# =============================================================================
+case_upgrade_seat_landing_recipe_keeps_what_another_seat_landed_between_two_landings() {
+  cf_reset
+  make_sandbox
+  local L="the upgrade seat's landing recipe, run as written: a file another checkout added, a file it deleted and a line it removed, landed between two landings, are not undone by the next landings, which print no Deleted: line; the code the seat did not land stays pending; the file the new kit drops is gone from the trunk"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -x "$SB_WORK/scripts/register-commit.sh" ] || { skp "$L" "scripts/register-commit.sh is absent from this tree"; teardown; return; }
+  local doc="$REAL_REPO_ROOT/process/UPGRADE-SEAT.md" recipe
+  [ -f "$doc" ] || { _control_did_not_run "read process/UPGRADE-SEAT.md"; finish "$L"; teardown; return; }
+  recipe="$(awk '/^```sh$/{f=1; next} f && /^```$/{exit} f' "$doc")"
+  case "$recipe" in *"register-commit.sh"*"cut -c4-)"*) : ;; *) _control_did_not_run "find the landing recipe's sh block in process/UPGRADE-SEAT.md"; finish "$L"; teardown; return ;; esac
+  recipe="${recipe//cut -c4-)/cut -c4- | grep -v '^src/')}"   # the seat lands the paths that are not code by this route
+
+  KU_OLD="$SB_TMP/kit-old"; KU_NEW="$SB_TMP/kit-new"; KU_ELSE="$SB_TMP/elsewhere"
+  mkdir -p "$KU_ELSE"
+  _ku_kit "$KU_OLD" 0.1.0 old
+  _ku_kit "$KU_NEW" 0.2.0 new
+  cp -R "$KU_OLD/." "$SB_WORK/"
+  mkdir -p "$SB_WORK/notes" "$SB_WORK/src"
+  printf 'dropped\n' > "$SB_WORK/dropped.txt"; rm -f "$KU_NEW/dropped.txt"
+  printf 'l1\nl2\n' > "$SB_WORK/notes/keep.md"; printf 'x\n' > "$SB_WORK/notes/gone.md"
+  printf 'code\n' > "$SB_WORK/src/code-mod.txt"; printf 'code\n' > "$SB_WORK/src/code-del.txt"
+  publish_sandbox
+  git -C "$SB_ORIGIN" ls-tree -r --name-only "$SB_TRUNK" | grep -Fx -e dropped.txt >/dev/null \
+    || { _control_did_not_run "publish dropped.txt to the trunk before the first landing"; finish "$L"; teardown; return; }
+
+  local wt="$SB_WORK/.claude/worktrees/kit-upgrade" rec="$SB_TMP/recs" other="$SB_TMP/other" out rc cl tree n want
+  git -C "$SB_WORK" worktree add -q -b chore/kit-upgrade-0.2.0 "$wt" "$SB_TRUNK" >/dev/null 2>&1 \
+    || { _control_did_not_run "add the staging worktree"; finish "$L"; teardown; return; }
+  cl="$wt/$KU_CHECKLIST_REL"
+  _ku_run up --into "$wt"
+  [ "$(_ku_rc up)" = 0 ] && [ -f "$cl" ] || { cf "staging exited $(_ku_rc up) or wrote no checklist: $(_ku_out up)"; finish "$L"; teardown; return; }
+  rm -f "$wt/dropped.txt"   # the upgrade's own removal, made in the worktree as the checklist asks
+  printf 'code2\n' > "$wt/src/code-mod.txt"; rm -f "$wt/src/code-del.txt"; printf 'new\n' > "$wt/src/code-new.txt"   # code the seat lands by another route
+
+  _ku_recipe() {   # <message> — the recipe's sh block with its blanks filled, run in the worktree; leaves rc in $rc and output in $out
+    local r="$recipe"
+    r="${r//<your role>/$SB_ROLE}"; r="${r//<what this landing is>/$1}"; r="${r//<remote>/origin}"; r="${r//<trunk>/$SB_TRUNK}"
+    rc=0; out="$( cd "$wt" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" bash -c "$r" 2>&1 )" || rc=$?
+  }
+  _ku_recipe "Stage the kit 0.2.0 upgrade"
+  [ "$rc" -eq 0 ] || { cf "the first landing failed ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
+  printf '%s\n' "$out" | grep -F 'Deleted:' | grep -F 'dropped.txt' >/dev/null \
+    || cf "(a) the first landing did not print a Deleted: line naming dropped.txt: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+
+  _ku_other_lands() {   # <shell commands run in a checkout of the trunk> — another seat lands them as one commit
+    [ -d "$other" ] || git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+    git -C "$other" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
+    ( cd "$other" && eval "$1" ) >/dev/null 2>&1 \
+      && git -C "$other" add -A >/dev/null 2>&1 \
+      && git -C "$other" -c user.name=other -c user.email=other@example.invalid commit -qm "another seat's landing" >/dev/null 2>&1 \
+      && git -C "$other" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 \
+      || { _control_did_not_run "land another seat's change on the trunk from a second checkout"; return 1; }
+  }
+  _ku_other_lands "printf 'theirs\n' > notes/landed-meanwhile.md; git rm -q notes/gone.md; printf 'l1\n' > notes/keep.md" || { finish "$L"; teardown; return; }
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  _ku_recipe "Mark the kit 0.2.0 upgrade checklist"
+  [ "$rc" -eq 0 ] || cf "the second landing failed ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _ku_other_lands "printf 'theirs\n' > 'notes/landed meanwhile two.md'" || { finish "$L"; teardown; return; }
+  printf 'handoff\n' > "$wt/upgrade-handoff.md"
+  _ku_recipe "Hand off the kit 0.2.0 upgrade"
+  [ "$rc" -eq 0 ] || cf "(a) the third landing failed ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'Deleted:' >/dev/null && cf "(a) the third landing printed a Deleted: line: $(printf '%s' "$out" | grep -F 'Deleted:' | tr '\n' '|' | cut -c1-300)"
+  printf 'handoff two\n' > "$wt/upgrade-handoff-two.md"
+  _ku_recipe "Close the kit 0.2.0 upgrade"
+  [ "$rc" -eq 0 ] || cf "(a) the fourth landing failed ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'Deleted:' >/dev/null && cf "(a) the fourth landing printed a Deleted: line: $(printf '%s' "$out" | grep -F 'Deleted:' | tr '\n' '|' | cut -c1-300)"
+
+  tree="$(git -C "$SB_ORIGIN" ls-tree -r --name-only "$SB_TRUNK")"
+  for n in "notes/landed-meanwhile.md" "notes/landed meanwhile two.md"; do
+    printf '%s\n' "$tree" | grep -Fx -e "$n" >/dev/null || cf "(b) the trunk lost $n, which another checkout added between two landings"
+  done
+  printf '%s\n' "$tree" | grep -Fx -e "notes/gone.md" >/dev/null && cf "(b) notes/gone.md, which another checkout deleted between two landings, is back on the trunk"
+  [ "$(git -C "$SB_ORIGIN" show "$SB_TRUNK:notes/keep.md" 2>/dev/null)" = l1 ] || cf "(b) the trunk's notes/keep.md is not the other checkout's one-line copy: $(git -C "$SB_ORIGIN" show "$SB_TRUNK:notes/keep.md" 2>&1 | tr '\n' '|')"
+  [ "$(git -C "$SB_ORIGIN" show "$SB_TRUNK:src/code-mod.txt" 2>/dev/null)" = code ] && printf '%s\n' "$tree" | grep -Fx -e "src/code-del.txt" >/dev/null \
+    && ! printf '%s\n' "$tree" | grep -Fx -e "src/code-new.txt" >/dev/null || cf "(c) the trunk's src/ is not as it was: code-mod.txt was edited, code-del.txt removed or code-new.txt added"
+  want="$( printf '%s\n' ' D src/code-del.txt' ' M src/code-mod.txt' '?? src/code-new.txt' )"
+  [ "$(git -C "$wt" status --porcelain --untracked-files=all | LC_ALL=C sort)" = "$want" ] \
+    || cf "(c)/(d) the worktree's pending set is not the three code changes the seat did not land: $(git -C "$wt" status --porcelain --untracked-files=all | tr '\n' '|' | cut -c1-300)"
+  for n in upgrade-handoff.md upgrade-handoff-two.md; do
+    printf '%s\n' "$tree" | grep -Fx -e "$n" >/dev/null || cf "(d) the trunk does not hold $n, which a landing carried"
+  done
+  printf '%s\n' "$tree" | grep -Fx -e "dropped.txt" >/dev/null && cf "(d) the file the new kit drops is still on the trunk"
+  [ "$(cat "$wt/notes/keep.md" 2>/dev/null)" = l1 ] && [ ! -e "$wt/notes/gone.md" ] || cf "(d) the worktree does not hold the trunk's notes/keep.md and lack notes/gone.md"
   finish "$L"
   teardown
 }
