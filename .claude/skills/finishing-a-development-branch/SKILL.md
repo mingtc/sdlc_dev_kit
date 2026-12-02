@@ -213,13 +213,12 @@ git worktree prune  # Self-healing: clean up any stale registrations
 - **Fix:** Present exactly the 3 structured options
 
 **Merging into the trunk yourself**
-- **Problem:** Bypasses the landing script, the board move and the reviewer's attribution — and the
-  landing script will then refuse, because the gate checkout is no longer at the revision being
-  landed. The work is stranded and unlandable in one move.
+- **Problem:** Bypasses the landing script, the board move and the reviewer's attribution, and the work
+  lands with no gate run.
 - **Fix:** Option 1. Push, move the item, stop.
 
 **Cleaning up the worktree after handing off**
-- **Problem:** Removes the checkout the reviewer's gate needs to run at the landed revision
+- **Problem:** Removes the checkout a reviewer may still gate with `--worktree`
 - **Fix:** Only cleanup for Option 3, and tear a handed-off worktree down only once the work has
   actually landed
 
