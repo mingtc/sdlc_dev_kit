@@ -126,8 +126,9 @@ would have noticed the stall was the party that had stalled.
 - **The reader must be able to reach a person.** A file nothing opens, a log nothing tails and a
   status line nobody is looking at are all the same artifact.
 
-*The kit ships one:* [`scripts/notify/stall.sh`](../../scripts/notify/stall.sh) reads the remote's
-freshest ref against a threshold and reports through `scripts/notify.sh` (the notification contract's calling surface). It is the smallest
+*The kit ships one:* [`scripts/stall.sh`](../../scripts/stall.sh) reads the remote's
+freshest ref against a threshold, prints its finding and exits 3 on a stall. It sends nothing: the scheduler that
+runs it carries a finding to a person, which is the line above. It is the smallest
 thing that answers *who looks*, and it exists because the discipline alone did not.
 
 ## 3. REFUSAL CONDITIONS
@@ -188,7 +189,7 @@ the harness documents no wall-clock cap, so none is shipped, and the scheduler's
   run's own artifacts are, and no shipped program could know what those are. **The ABSENCE half is
   a program:** its signal is the same for every project running this process — the remote's
   freshest ref — so it can be one, and it is:
-  [`scripts/notify/stall.sh`](../../scripts/notify/stall.sh). *A gate beats a sentence wherever a
+  [`scripts/stall.sh`](../../scripts/stall.sh). *A gate beats a sentence wherever a
   sentence can be replaced by one.*
 - [`../MANUAL.md`](../MANUAL.md) § Execution discipline, item 4 — the same discipline in the
   transferable manual; the adapter may restate it as project law.

@@ -1526,7 +1526,7 @@ else
   # KIT-DISPOSITION: FILL, but write their instruction as a `FILL ME.` sentinel LINE rather than an
   # <angle-bracket> span (the span rule above cannot read shell/ignore-file comment syntax, and the
   # files' own optional settings legitimately keep <angle-bracket> examples that are NOT the
-  # adopter's blank to fill — e.g. .env.example's NOTIFY_* lines). So each member is read by ITS
+  # adopter's blank to fill — e.g. .env.example's `<e.g. …>` credential lines). So each member is read by ITS
   # OWN shape instead: the section is unfilled exactly while its `FILL ME.` sentinel line is still
   # present (an adopter clears the section by deleting that instruction, the same convention
   # REPLACE's own sentinel uses). A member the sentinel does not find in this source is UNMEASURED,

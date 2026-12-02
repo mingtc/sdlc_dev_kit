@@ -16,14 +16,11 @@
 #     the signal must be a by-product of work, which no program can enforce.
 #
 # Usage:
-#   ./scripts/notify/stall.sh --quiet-minutes 90            # report; exit 3 if stalled
-#   ./scripts/notify/stall.sh --quiet-minutes 90 --notify    # ...and send through notify.sh
-#   ./scripts/notify/stall.sh --quiet-minutes 90 --remote upstream
-#   ./scripts/notify/stall.sh --quiet-minutes 90 --notify --session <label>   # the label the message carries (default stall-watch)
-#   ./scripts/notify/stall.sh --help
+#   ./scripts/stall.sh --quiet-minutes 90            # report; exit 3 if stalled
+#   ./scripts/stall.sh --quiet-minutes 90 --remote upstream
+#   ./scripts/stall.sh --help
 #
-# --notify reaches somebody only when a backend is configured (NOTIFY_BACKEND, scripts/notify.sh); with none, it
-# prints "NOT DELIVERED" and the finding stands on this output alone. Nothing here schedules the run.
+# The finding is this output and the exit code; nothing here sends it anywhere or schedules the run.
 #
 # Exit codes, because a caller needs to branch on them:
 #   0  moving   — something on the remote is newer than the threshold
@@ -34,20 +31,20 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-# shellcheck source=../lib/usage.sh
-. "$SCRIPT_DIR/../lib/usage.sh"
+# shellcheck source=lib/usage.sh
+. "$SCRIPT_DIR/lib/usage.sh"
 usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see lib/usage.sh
 # A usage request always succeeds, in any position (process/contracts/issue-creation.md § 3).
 for _a in "$@"; do case "$_a" in -h|--help) usage; exit 0 ;; esac; done
 
-QUIET_MINUTES=""; REMOTE="${KWT_REMOTE:-origin}"; DO_NOTIFY=false; SESSION="stall-watch"
-need_val() { [ "$#" -ge 2 ] || { echo "stall.sh: $1 requires a value." >&2; usage >&2; exit 2; }; }
+QUIET_MINUTES=""; REMOTE="${KWT_REMOTE:-origin}"
+need_val() {
+  [ "$#" -ge 2 ] || { echo "Error: $1 requires a value." >&2; exit 2; }
+}
 while [ $# -gt 0 ]; do
   case "$1" in
     --quiet-minutes) need_val "$@"; QUIET_MINUTES="$2"; shift 2 ;;
     --remote)        need_val "$@"; REMOTE="$2"; shift 2 ;;
-    --session)       need_val "$@"; SESSION="$2"; shift 2 ;;
-    --notify)        DO_NOTIFY=true; shift ;;
     *) echo "stall.sh: unknown option '$1'" >&2; usage >&2; exit 2 ;;
   esac
 done
@@ -110,15 +107,7 @@ SPAN="across $HEADS head(s) on '$REMOTE'; newest is '$NEWEST_REF'"
 [ -n "$UNREAD" ] && SPAN="$SPAN; NOT MEASURED — no commit date readable for:$UNREAD"
 
 if [ "$AGE" -gt "$QUIET_SECONDS" ]; then
-  MSG="STALLED: nothing has moved on '$REMOTE' for ${AGE_MIN}m (threshold ${QUIET_MINUTES}m) — $SPAN"
-  echo "$MSG"
-  if [ "$DO_NOTIFY" = true ]; then
-    if [ -x "$SCRIPT_DIR/../notify.sh" ]; then
-      "$SCRIPT_DIR/../notify.sh" attention "$MSG" --session "$SESSION" --warn-if-skipped || true
-    else
-      echo "stall.sh: scripts/notify.sh is not executable or not present, so --notify reached nobody. THE FINDING ABOVE STANDS AND WAS NOT DELIVERED." >&2
-    fi
-  fi
+  echo "STALLED: nothing has moved on '$REMOTE' for ${AGE_MIN}m (threshold ${QUIET_MINUTES}m) — $SPAN"
   exit 3   # exit-class: internal
 fi
 

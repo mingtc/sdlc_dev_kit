@@ -123,7 +123,7 @@ state — so that every tool and every reader downstream can rely on the shape w
   it as the usage-error status — an unknown option, a missing option value, or a required option left
   out (`--id`, `--role`, `--title` and the like): the caller got the arguments wrong, and nothing was
   read or touched. That table publishes the usage status; the exit tables of `kit-upgrade.sh` and
-  `set-models.sh` cite it. Every other status is local: `verify.sh` and `notify/stall.sh` write their
+  `set-models.sh` cite it. Every other status is local: `verify.sh` and `stall.sh` write their
   own tables and reuse a number with a different meaning, so read the table of the tool you call. A required
   POSITIONAL left out, or a surplus one, is a different class and keeps its own status — the two are
   told apart by a `-*)` arm ahead of the catch-all. That distinction is not a divergence; collapsing
@@ -166,8 +166,7 @@ not bound by the shape above — and saying so here, once, is the alternative to
 set deciding it again. **The test that separates a class from an excuse: could this program ever
 receive an option from a human or from a script a human wrote? If yes, it is bound.**
 
-1. **Protocol-invoked programs** — `scripts/githooks/`, `scripts/hooks/`, `consumers/hooks/`,
-   `scripts/notify-hook.sh`. Their caller is git, the agent harness, or a pipe, and each passes a
+1. **Protocol-invoked programs** — `scripts/githooks/`, `scripts/hooks/`, `consumers/hooks/`. Their caller is git, the agent harness, or a pipe, and each passes a
    fixed argument shape that is never an option. A usage handler on one answers a question nobody
    can ask it. *They are still bound by everything else the kit says about refusals; what they are
    not bound by is a CLI shape for a CLI they do not have.*

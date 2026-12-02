@@ -912,8 +912,8 @@ case_orchestrate_has_an_unattended_branch_where_it_is_read() {
 
   # ── THE SUBJECT.
   local sec
-  sec="$(_orch_between "$skill" '4. **Propose a RUN PLAN' '> **Notifications')"
-  [ -n "$sec" ] || cf "orchestrate/SKILL.md has no '4. **Propose a RUN PLAN' step ending at '> **Notifications' — the lookup found nothing to read"
+  sec="$(_orch_between "$skill" '4. **Propose a RUN PLAN' '### Step 1.')"
+  [ -n "$sec" ] || cf "orchestrate/SKILL.md has no '4. **Propose a RUN PLAN' step ending at '### Step 1.' — the lookup found nothing to read"
   _orch_branch_present "$sec" \
     || cf "orchestrate/SKILL.md's RUN PLAN step has no KIT_UNATTENDED=1 branch filing through scripts/ask.sh — an unattended run ends its turn on the plan"
   sec="$(_orch_between "$role" '2. **Wait for approval' '3. **Run continuously')"

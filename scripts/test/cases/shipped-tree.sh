@@ -282,12 +282,12 @@ $(printf '%s' "$missing" | sed 's|^|      dev/|;s|$|/|')"
   teardown
 }
 
-# _usage_consumers — the scripts that call kit_usage, top-level and under scripts/notify/.
+# _usage_consumers — the scripts that call kit_usage.
 # Derived from the call, not from how a script sources the library: a script that locates it
-# another way (notify.sh and notify-hook.sh do) would otherwise fall outside every case below.
+# another way would otherwise fall outside every case below.
 _usage_consumers() {
   { grep -lE '(^|[^_[:alnum:]])kit_usage "' \
-      "$SB_WORK"/scripts/*.sh "$SB_WORK"/scripts/notify/*.sh 2>/dev/null || true; }
+      "$SB_WORK"/scripts/*.sh 2>/dev/null || true; }
 }
 
 # =============================================================================
@@ -452,69 +452,6 @@ CONSUMERS_EOF
 }
 
 # =============================================================================
-# CASE — notify.sh OFFERS ONLY TRANSPORT ADAPTERS
-#
-# scripts/notify/ also holds stall.sh, the liveness watchdog, which answers no `send` verb: an
-# operator who picks it from the "Available:" list gets its usage dump and exit 2. A planted
-# adapter is the control, so the list is not passing by being empty.
-# =============================================================================
-case_notify_lists_only_adapters() {
-  cf_reset
-  local L="notify.sh's Available: list names the transport adapters and not the stall watchdog"
-  make_sandbox
-  if [ ! -f "$SB_WORK/scripts/notify/stall.sh" ]; then teardown; skp "$L" "scripts/notify/stall.sh absent"; return; fi
-  if [ ! -f "$SB_WORK/scripts/notify.sh" ] && _member_removed scripts/notify.sh; then
-    teardown; skp_lived "$L" "scripts/notify.sh was removed from this project, so there is no Available: list to read"; return
-  fi
-  printf '#!/usr/bin/env bash\ncase "${1:-send}" in\n  send) exit 0 ;;\n  test) exit 0 ;;\nesac\n' \
-    > "$SB_WORK/scripts/notify/zzplant.sh"
-  local out avail
-  out="$( cd "$SB_WORK" && NOTIFY_BACKEND=nope ./scripts/notify.sh test 2>&1 )"
-  avail="$(printf '%s\n' "$out" | sed -n 's/.*Available: //p')"
-  [ -n "$avail" ] || _fixture_die "case_notify_lists_only_adapters: no 'Available:' line to read: $out"
-  printf ',%s,' "$avail" | grep ',stall,' >/dev/null && cf "the Available: list offers stall, which is not a transport adapter: $avail"
-  printf ',%s,' "$avail" | grep ',zzplant,' >/dev/null || cf "(control) a planted adapter with a send verb is not listed: $avail"
-  finish "$L"
-  teardown
-}
-
-case_notify_message_flag_carries_a_leading_dash() {
-  cf_reset
-  if _member_removed scripts/notify.sh; then
-    skp_lived "notify.sh: a message starting with '-' is sent through --message, and the bare form's refusal names --message" "scripts/notify.sh was removed from this project, so there is no --message to send through"; return
-  fi
-  make_sandbox
-  local rec="$SB_TMP/notify-rec.txt" out rc
-  printf '#!/usr/bin/env bash\ncase "${1:-send}" in\n  send) printf "%%s\\n" "$NOTIFY_TEXT" >> "%s"; exit 0 ;;\n  test) exit 0 ;;\nesac\n' "$rec" \
-    > "$SB_WORK/scripts/notify/zzrec.sh"
-  # the form a message starting with '-' has to take: --message, and it is delivered whole
-  rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND=zzrec NOTIFY_WITH_MSG_AND_ALERT=attention \
-    ./scripts/notify.sh attention --message "-5 tests fixed" --session s1 2>&1 )" || rc=$?
-  [ "$rc" -eq 0 ] || cf "--message with a dash-leading text exited $rc: $(printf '%s' "$out" | tr '\n' '|')"
-  grep -F -- "— -5 tests fixed" "$rec" >/dev/null 2>&1 \
-    || cf "--message '-5 tests fixed' was not delivered whole: $(cat "$rec" 2>/dev/null | tr '\n' '|')"
-  # --message after the other options, the order the synopsis teaches, is delivered too
-  rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND=zzrec NOTIFY_WITH_MSG_AND_ALERT=attention \
-    ./scripts/notify.sh attention --session s1 --message "-7 still failing" 2>&1 )" || rc=$?
-  [ "$rc" -eq 0 ] || cf "--message after --session exited $rc: $(printf '%s' "$out" | tr '\n' '|')"
-  grep -F -- "— -7 still failing" "$rec" >/dev/null 2>&1 \
-    || cf "--message after --session was not delivered whole: $(cat "$rec" 2>/dev/null | tr '\n' '|')"
-  # a message given twice is refused, not silently halved
-  rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND=zzrec NOTIFY_WITH_MSG_AND_ALERT=attention \
-    ./scripts/notify.sh attention "first" --session s1 --message "second" 2>&1 )" || rc=$?
-  [ "$rc" -eq 2 ] || cf "a message given both positionally and as --message exited $rc, not 2"
-  # the bare form refuses, and its remedy is the one that works
-  rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND=zzrec NOTIFY_WITH_MSG_AND_ALERT=attention \
-    ./scripts/notify.sh attention "-5 tests fixed" --session s1 2>&1 )" || rc=$?
-  [ "$rc" -eq 2 ] || cf "a bare dash-leading message exited $rc, not 2"
-  printf '%s\n' "$out" | grep -F -- "--message" >/dev/null \
-    || cf "the refusal of a dash-leading message does not name --message: $(printf '%s' "$out" | tr '\n' '|')"
-  printf '%s\n' "$out" | grep -F "Quote it" >/dev/null && cf "the refusal still advises quoting, which cannot clear it"
-  finish "notify.sh: a message starting with '-' is sent through --message, and the bare form's refusal names --message"
-  teardown
-}
-
-# =============================================================================
 # CASE — A CREATOR'S USAGE TEXT IS ONE TEXT. new-issue.sh, new-bug.sh and new-refactor.sh render the
 # configured prefixes into their usage, on every path that prints it. The Usage line of a refused
 # `--bogus-flag` equals the Usage line of `--help`, names the prefix the seam declares, and carries no
@@ -660,85 +597,36 @@ EOF_MAN
 }
 
 # =============================================================================
-# CASE — notify.sh --help IS ITS HEADER, AND notify-hook.sh --help DOES NOT WAIT FOR STDIN.
-# notify.sh prints its header like its siblings, and that header says a send without --session is a
-# no-op. notify-hook.sh answers an argument before it reads stdin, so a person typing `--help` at
-# a terminal is not left waiting: its stdin here is a pipe held open and never written, and a five-second
-# alarm turns a hang into a status (142) instead of a stalled run.
+# CASE — THE KIT SHIPS NO OUTBOUND NOTIFICATION, AND ITS STALL WATCHDOG IS scripts/stall.sh. The population is every path the
+# shipped manifest lists: none of them is a sender, an adapter or the notification contract, the watchdog is listed at its
+# own path and is executable, and no listed file still names what was removed. History (the release notes) is not read. The
+# patterns are assembled so this file does not match itself, and a control proves the scan sees a planted hit.
 # =============================================================================
-case_notify_help_is_the_header_and_the_hook_answers_without_stdin() {
+case_the_notification_feature_is_not_shipped_and_the_watchdog_is_at_scripts_stall() {
   cf_reset
-  if _member_removed scripts/notify.sh && _member_removed scripts/notify-hook.sh; then
-    skp_lived "notify.sh --help prints its header, and notify-hook.sh --help prints its header at once without reading stdin" "scripts/notify.sh and scripts/notify-hook.sh were both removed from this project, so neither has a --help to print"; return
-  fi
-  make_sandbox
-  local out rc hold="$SB_TMP/hold.fifo"
-  if ! _member_removed scripts/notify.sh; then
-    out="$( cd "$SB_WORK" && ./scripts/notify.sh --help 2>&1 )"; rc=$?
-    [ "$rc" -eq 0 ] || cf "notify.sh --help exited $rc"
-    case "$out" in *NOTIFY_WITH_MSG_AND_ALERT*) : ;; *) cf "notify.sh --help does not print the header's routing text: $(printf '%s' "$out" | head -3 | tr '\n' '|')" ;; esac
-    case "$out" in *"Without --session a send is a no-op"*) : ;; *) cf "notify.sh --help does not say a send without --session is a no-op" ;; esac
-  fi
-  if _member_removed scripts/notify-hook.sh; then finish "notify.sh --help prints its header (the hook was removed from this project, so its half is not run)"; teardown; return; fi
-
-  mkfifo "$hold" || _fixture_die "case_notify_help_is_the_header_and_the_hook_answers_without_stdin: mkfifo failed"
-  exec 9<>"$hold"
-  # The hook runs in its own process group and its output goes to a file, never a pipe: on the alarm the
-  # whole group is killed (the `cat` the hook starts included), so a regression cannot leave an orphan
-  # holding the run open. 142 is the alarm's status.
-  local hout="$SB_TMP/hook.out"
-  ( cd "$SB_WORK" && perl -e '
-      my $pid = fork();
-      if (!$pid) { setpgrp(0, 0); exec(@ARGV) or exit 127 }
-      $SIG{ALRM} = sub { kill "KILL", -$pid; waitpid($pid, 0); exit 142 };
-      alarm 5; waitpid($pid, 0); exit($? >> 8);' bash ./scripts/notify-hook.sh --help <&9 >"$hout" 2>&1 ); rc=$?
-  exec 9>&-
-  out="$(cat "$hout" 2>/dev/null)"
-  [ "$rc" -ne 142 ] || cf "notify-hook.sh --help was still waiting on stdin after 5 seconds (stopped by the alarm)"
-  [ "$rc" -eq 0 ] || cf "notify-hook.sh --help exited $rc, want 0"
-  case "$out" in *Notification*) : ;; *) cf "notify-hook.sh --help printed no usage text: $(printf '%s' "$out" | head -3 | tr '\n' '|')" ;; esac
-
-  finish "notify.sh --help prints its header (routing, and 'without --session a send is a no-op'), and notify-hook.sh --help prints its header at once without reading stdin"
-  teardown
-}
-
-# =============================================================================
-# CASE — telegram.sh chatid NAMES A MISSING jq INSTEAD OF REPORTING "no recent messages".
-# The verb parses the bot's reply with jq. With jq absent it used to print that the chat had no
-# messages, which sends the operator to the app instead of to the missing tool. A stub curl serves
-# a reply that holds a chat id, on a PATH of symlinks to the tools the script needs; the control
-# adds a stub jq to that same PATH and must print the id, so the refusal is the absence of jq and
-# nothing else.
-# =============================================================================
-case_telegram_chatid_names_a_missing_jq() {
-  cf_reset
-  if _member_removed scripts/notify/telegram.sh; then
-    skp_lived "telegram.sh chatid refuses by name when jq is absent, and prints the id when it is present" "scripts/notify/telegram.sh was removed from this project, so there is no chatid verb to run"; return
-  fi
-  make_sandbox
-  local bin="$SB_TMP/nojq-bin" t p out rc
-  mkdir -p "$bin"
-  for t in bash env dirname basename tail head sed tr cut grep cat date mkdir rm mv awk sort wc touch sleep git mktemp cp ls id hostname; do
-    p="$(command -v "$t" 2>/dev/null)" && [ -x "$p" ] && ln -s "$p" "$bin/$t"
-  done
-  cat > "$bin/curl" <<'STUB'
-#!/bin/sh
-printf '%s\n' '{"result":[{"message":{"chat":{"id":12345}}}]}'
-printf '%s\n' 200
-STUB
-  chmod +x "$bin/curl"
-  out="$( cd "$SB_WORK" && PATH="$bin" TELEGRAM_BOT_TOKEN=tok bash ./scripts/notify/telegram.sh chatid 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "chatid exited 0 with no jq on PATH: $out"
-  case "$out" in *jq*) : ;; *) cf "chatid without jq did not name jq: $out" ;; esac
-  case "$out" in *"no recent messages"*) cf "chatid without jq blamed the chat's messages instead of the missing tool: $out" ;; esac
-  case "$out" in *Next:*) : ;; *) cf "chatid without jq named no next act: $out" ;; esac
-  # CONTROL: the same PATH plus a jq answers, so the reply above is the stub curl's good body.
-  printf '#!/bin/sh\ncat >/dev/null\necho 12345\n' > "$bin/jq"; chmod +x "$bin/jq"
-  out="$( cd "$SB_WORK" && PATH="$bin" TELEGRAM_BOT_TOKEN=tok bash ./scripts/notify/telegram.sh chatid 2>&1 )"; rc=$?
-  [ "$rc" -eq 0 ] || cf "(control) chatid exited $rc with a jq on PATH: $out"
-  case "$out" in *"Your TELEGRAM_CHAT_ID is: 12345"*) : ;; *) cf "(control) chatid with jq did not print the id, so the stub curl is not serving the reply: $out" ;; esac
-  finish "telegram.sh chatid refuses by naming the missing jq and the next act, never 'no recent messages' (control: with a jq on PATH it prints the id)"
-  teardown
+  local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" rel f hits="" paths="" n=0 ctl
+  local names="no""tify\\.sh|no""tify-hook|scripts/no""tify/|NO""TIFY_|TELE""GRAM_|notifi""cation\\.md|Outbound notifi""cation"
+  [ -f "$man" ] || _fixture_die "case_the_notification_feature_is_not_shipped_and_the_watchdog_is_at_scripts_stall: process/KIT-MANIFEST is absent, which the startup guard should already have refused."
+  ctl="$(mktemp)"; printf 'x=scripts/%s.sh\n' "no""tify" > "$ctl"
+  grep -E -- "$names" "$ctl" >/dev/null || _fixture_die "case_the_notification_feature_is_not_shipped_and_the_watchdog_is_at_scripts_stall: the scan did not see a planted hit, so a clean result would prove nothing."
+  rm -f "$ctl"
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    case "$rel" in scripts/no""tify*|*/notifi""cation.md|scripts/no""tify.sh) paths="$paths $rel" ;; esac
+    f="$REAL_REPO_ROOT/$rel"
+    [ -f "$f" ] || continue
+    n=$((n+1))
+    case "$rel" in process/KIT-RELEASE-NOTES.md|process/KIT-RELEASE-HISTORY.md) continue ;; esac
+    grep -E -- "$names" "$f" >/dev/null 2>&1 && hits="$hits $rel"
+  done <<EOF_MAN
+$(awk '!/^#/ && NF >= 2 { print $2 }' "$man")
+EOF_MAN
+  [ "$n" -gt 0 ] || cf "(control) no path was read from process/KIT-MANIFEST, so the scan covered nothing"
+  [ -z "$paths" ] || cf "the shipped manifest lists a notification file:$paths"
+  [ -z "$hits" ] || cf "a shipped file still names the removed notification feature (its scripts, config names or contract):$hits"
+  awk '!/^#/ && NF >= 2 { print $2 }' "$man" | grep -Fx 'scripts/stall.sh' >/dev/null || cf "the shipped manifest does not list scripts/stall.sh"
+  [ -x "$REAL_REPO_ROOT/scripts/stall.sh" ] || cf "scripts/stall.sh is absent or not executable in this tree"
+  finish "the shipped manifest lists no notification file, no listed file names the removed feature, and the stall watchdog is the executable scripts/stall.sh"
 }
 
 # =============================================================================
@@ -897,7 +785,7 @@ case_cli_shape_across_the_shipped_set() {
   publish_sandbox
 
   # ── THE POPULATION IS THE MANIFEST, AND THE EXEMPTIONS ARE THE CONTRACT'S OWN. A glob over
-  #    scripts/*.sh would judge an adopter's own files and miss hooks/, notify/, consumers/ and
+  #    scripts/*.sh would judge an adopter's own files and miss hooks/, consumers/ and
   #    setup.sh; a name list here would spell "not covered" and "not applicable" alike.
   local man="$REAL_REPO_ROOT/process/KIT-MANIFEST"
   local sheet="$REAL_REPO_ROOT/process/contracts/issue-creation.md"
@@ -1015,16 +903,7 @@ EOF
   [ "$(( n + skipped + unreached ))" -eq "$shellprogs" ] \
     || cf "(instrument) the population does not balance: $shellprogs shipped shell program(s), but $n exercised + $skipped exempt + $unreached unreachable = $(( n + skipped + unreached )). A member left the walk without being counted"
 
-  # ── TWO TARGETED PROBES the generic sweep cannot reach.
-  #    notify.sh dispatches on its first argument as a CLASS, so `--not-a-real-flag` alone
-  #    never enters the OPTION LOOP; a stray flag there must refuse, not be ignored while the
-  #    message is delivered.
-  if ! _member_removed scripts/notify.sh; then
-  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/notify.sh" done "a message" --session s --not-a-real-flag </dev/null 2>&1 )"; rc=$?
-  [ "$rc" -eq 2 ] \
-    || cf "notify.sh: a stray option AFTER a valid class exited $rc, want 2 — it is being ignored and the notification is delivered anyway, which is a refusal that reads as success: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  fi
-
+  # ── A TARGETED PROBE the generic sweep cannot reach.
   #    move-issue.sh takes positionals, so a dash-leading token is caught BEFORE the
   #    option loop or it becomes the issue id and dies on the arity check instead —
   #    refused with the status a MISSING ARGUMENT gets, never naming the flag.
@@ -1638,7 +1517,7 @@ $rel
     if [ "$skip" -eq 1 ]; then skipped=$(( skipped + 1 )); continue; fi
     judged=$(( judged + 1 ))
     # Cited by some sheet — literally, or in the placeholder form a sheet may legitimately
-    # use for an adopter-instance path (notification.md's scripts/notify/<channel>.sh).
+    # use for an adopter-instance path (self-test-harness.md's scripts/test/cases/<name>.sh).
     grep -rqF "$rel" "$cdir" 2>/dev/null && continue
     grep -rqE "$(printf '%s' "${rel%/*}" | sed 's/[.[\*^$]/\\&/g')/<[a-z-]+>\.(sh|py)" "$cdir" 2>/dev/null && continue
     miss="$miss $rel"
@@ -1718,15 +1597,7 @@ EOF
   printf '%s' "$out" | grep 'requires a value' >/dev/null \
     || cf "(executed) move-issue.sh's refusal does not say the option requires a value: $(printf '%s' "$out" | head -1)"
 
-  # A LEADING '-' IS NEVER A NAME — the same clause on a POSITIONAL: notify.sh must not take
-  # `--message` as its message body.
-  if ! _member_removed scripts/notify.sh; then
-  rc=0; out="$( cd "$SB_WORK" && ./scripts/notify.sh attention --message 2>&1 )" || rc=$?
-  [ "$rc" -eq 2 ] \
-    || cf "(executed) notify.sh took '--message' as its message body and exited $rc — a leading '-' is never a name, and a delivered notification reading '--message' is quieter than a refusal"
-  fi
-
-  finish "every one of the $arms value-taking option arms across the shipped scripts calls need_val (${guarded} guarded), the guard's ${defs:+copies} are byte-identical, and two scripts prove it EXECUTED: a valueless --note exits 2 naming the option, and a leading '-' is refused as a positional rather than swallowed as one"
+  finish "every one of the $arms value-taking option arms across the shipped scripts calls need_val (${guarded} guarded), the guard's ${defs:+copies} are byte-identical, and a script proves it EXECUTED: a valueless --note exits 2 naming the option"
   teardown
 }
 
@@ -2732,11 +2603,11 @@ case_declared_exit_codes_are_driven() {
     || _fixture_die "case_declared_exit_codes_are_driven: not one shipped program was found declaring an exit-code table. The header shape this derivation reads has moved, so the case would report PASS over an empty set — which is exactly the silence it exists to break."
 
   # ── THE DRIVEN ARMS. Two members of the population are driven end to end:
-  #    `scripts/notify/stall.sh` — 0/3/1 are moving / stalled / unknown, and unknown is a
+  #    `scripts/stall.sh` — 0/3/1 are moving / stalled / unknown, and unknown is a
   #    different answer from stalled, not a worse one: a watchdog that confuses them gets muted.
   #    `scripts/finish-pr.sh` — 1 is "nothing landed, safe to re-run" and 3 is "LANDED, do NOT
   #    re-run": opposite instructions. It is the landing path, so its 3 is reachable everywhere.
-  local sub="scripts/notify/stall.sh"
+  local sub="scripts/stall.sh"
   local fpr="scripts/finish-pr.sh"
   local driven="" fpr_driven="" undriven=""
   # NO PIPED `grep -q` (run.sh's PIPEFAIL RULE): `$pop` grows with the population, so it is
@@ -2755,7 +2626,7 @@ $_s "*) : ;; *)
   # ── (a) SOMETHING ON THE REMOTE IS NEWER THAN THE THRESHOLD → 0, `moving`.
   make_sandbox
   publish_sandbox
-  out="$( cd "$SB_WORK" && ./scripts/notify/stall.sh --quiet-minutes 90 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/stall.sh --quiet-minutes 90 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] \
     || cf "(a) a remote whose newest head is minutes old exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-220)"
   case "$out" in *moving*) driven="$driven 0" ;; *)
@@ -2784,7 +2655,7 @@ $_s "*) : ;; *)
   local head_age; head_age="$(git -C "$SB_WORK" show -s --format=%ct HEAD 2>/dev/null || echo 0)"
   [ "$head_age" -lt "$(( $(date +%s) - 86400 ))" ] \
     || _fixture_die "case_declared_exit_codes_are_driven: the backdated HEAD is not actually old, so arm (d) would pass on a tree where HEAD is a perfectly good signal and would prove nothing."
-  out="$( cd "$SB_WORK" && ./scripts/notify/stall.sh --quiet-minutes 90 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/stall.sh --quiet-minutes 90 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] \
     || cf "(d) HEAD IS BEING READ AS THE SIGNAL: the checked-out tip is backdated to 2020 while '$sideref' on the remote is minutes old, and this exited $rc rather than 0. A program that walks every head cannot see the backdated one as the answer: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)"
   case "$out" in *"$sideref"*) : ;; *)
@@ -2800,7 +2671,7 @@ $_s "*) : ;; *)
   local newest; newest="$(git -C "$SB_ORIGIN" log -1 --format=%ct "refs/heads/$SB_TRUNK" 2>/dev/null || echo 0)"
   [ "$newest" -gt 0 ] && [ "$newest" -lt "$(( $(date +%s) - 86400 ))" ] \
     || _fixture_die "case_declared_exit_codes_are_driven: the remote's newest head is not older than a day (committer date '$newest'), so arm (b) would be asserting a stall over a tree that is not quiet."
-  out="$( cd "$SB_WORK" && ./scripts/notify/stall.sh --quiet-minutes 90 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/stall.sh --quiet-minutes 90 2>&1 )"; rc=$?
   if [ "$rc" -eq 3 ]; then driven="$driven 3"; else
     cf "(b) a remote whose newest head predates the threshold by years exited $rc, want 3. A watchdog that cannot report a stall is the original defect with a program in front of it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   fi
@@ -2809,19 +2680,6 @@ $_s "*) : ;; *)
   esac
   case "$out" in *"threshold 90m"*) : ;; *)
     cf "(b) the finding does not restate the threshold it was judged against, so a reader cannot tell an alarm from a mis-set flag: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;;
-  esac
-
-  # ── (e) `--notify` REACHING NOBODY MUST BE LOUD: the finding still prints, the verdict is
-  #        still 3, and the failure to deliver is stated.
-  rm -f "$SB_WORK/scripts/notify.sh"
-  out="$( cd "$SB_WORK" && ./scripts/notify/stall.sh --quiet-minutes 90 --notify 2>&1 )"; rc=$?
-  [ "$rc" -eq 3 ] \
-    || cf "(e) with no notify.sh to dispatch to, --notify changed the VERDICT to $rc — delivery is not the finding, and a watchdog that downgrades its own answer because the phone was off has lost the thing it computed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
-  case "$out" in *STALLED*) : ;; *)
-    cf "(e) the finding itself disappeared when delivery failed — computed and then swallowed, which is the defect the program exists to end: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;;
-  esac
-  case "$out" in *"reached nobody"*|*"NOT DELIVERED"*) : ;; *)
-    cf "(e) --notify reached nobody and said so nowhere: the operator is left believing a report was sent. Silence on a failed delivery is indistinguishable from a delivery: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;;
   esac
   teardown
 
@@ -2840,7 +2698,7 @@ $_s "*) : ;; *)
                   git -C "$SB_WORK" remote add emptyremote "$SB_TMP/nothing.git" >/dev/null 2>&1
                   remote_arg="emptyremote" ;;
     esac
-    out="$( cd "$SB_WORK" && ./scripts/notify/stall.sh --quiet-minutes 90 --remote "$remote_arg" 2>&1 )"; rc=$?
+    out="$( cd "$SB_WORK" && ./scripts/stall.sh --quiet-minutes 90 --remote "$remote_arg" 2>&1 )"; rc=$?
     if [ "$rc" -eq 3 ]; then
       cf "(c/$label) AN UNREADABLE REMOTE WAS REPORTED AS A STALL (exit 3). Unknown and alive are different answers and so are unknown and stalled: a watchdog that cannot tell 'nothing moved' from 'I could not look' raises an alarm every time the network hiccups, and the operator who mutes it has muted the real one too: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
     elif [ "$rc" -eq 0 ]; then
@@ -2862,14 +2720,14 @@ $_s "*) : ;; *)
   #        with no default on purpose, so the refusal is the behaviour.
   make_sandbox
   publish_sandbox
-  out="$( cd "$SB_WORK" && ./scripts/notify/stall.sh 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/stall.sh 2>&1 )"; rc=$?
   if [ "$rc" -eq 2 ]; then driven="$driven 2"; else
     cf "(f) omitting the required --quiet-minutes exited $rc, want 2. A threshold with a silent default is this program inventing a cadence for a project it knows nothing about, and an alarm on a borrowed number fires through every night until somebody mutes it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   fi
   case "$out" in *"--quiet-minutes"*) : ;; *)
     cf "(f) the refusal does not name the option it wanted, leaving the caller with a stop and no next step: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;;
   esac
-  out="$( cd "$SB_WORK" && ./scripts/notify/stall.sh --quiet-minutes ninety 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./scripts/stall.sh --quiet-minutes ninety 2>&1 )"; rc=$?
   [ "$rc" -eq 2 ] \
     || cf "(f) a non-numeric threshold exited $rc, want 2 — an unparsed threshold that runs anyway compares against an arithmetic accident: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   teardown
@@ -3004,7 +2862,7 @@ $_s "*) : ;; *)
 $pop
 EOF
 
-  finish "TWO declaring programs are DRIVEN, one arm per declared code each, against sandboxes this case builds itself. scripts/notify/stall.sh: newer-than-threshold clears with 0 and names the ref and the head count; nothing-newer reports 3 naming the age and the threshold; an unreadable remote reports 1 and UNKNOWN by THREE routes (a remote never declared, one whose repository is gone, one that advertises no heads at all) and NEVER 3 — unknown and stalled are different answers and a watchdog that confuses them gets muted; a missing or non-numeric threshold refuses with 2; plus a backdated checked-out tip beside a minutes-old branch nobody checked out still reading as moving, naming that branch, so HEAD cannot be the signal, and --notify with nothing to dispatch to still printing the finding, still exiting 3, and saying out loud that it reached nobody. scripts/finish-pr.sh: a complete landing exits 0; a branch with no net change exits 1 AND the trunk is asserted untouched, because 'safe to re-run' is only true if nothing landed; an unknown option exits 2; and a landing whose BOARD ADVANCE fails exits 3 and never 1 — the plant is a trunk published without a progress/qa_complete/ column, so the squash, the push and the branch retirement all happen FOR REAL and only step 4 breaks, and the arm then asserts the meaning rather than the code: the branch's change IS on the trunk, the card is still in dev_complete/, and the output says both that it landed and that the operator must not re-run. The codes asserted are compared PER SUBJECT against the table each program's own header declares — never pooled, because both tables read 0 1 2 3 and mean different things — so a code added there and nowhere here reds. THE POPULATION IS DERIVED from every shipped program whose header declares a table of two or more codes; the members this case does NOT drive are named rather than dropped, and their codes with them:${others:- (none — these are the only declaring programs the manifest names)}. NOT MEASURED: a table written below the header block, which this derivation does not read; and for finish-pr, the OTHER routes to each code — 1 has several refusal sites and only the empty merge is driven, and 3 has exactly one author (a failing move-issue.sh) which is the site driven here"
+  finish "TWO declaring programs are DRIVEN, one arm per declared code each, against sandboxes this case builds itself. scripts/stall.sh: newer-than-threshold clears with 0 and names the ref and the head count; nothing-newer reports 3 naming the age and the threshold; an unreadable remote reports 1 and UNKNOWN by THREE routes (a remote never declared, one whose repository is gone, one that advertises no heads at all) and NEVER 3 — unknown and stalled are different answers and a watchdog that confuses them gets muted; a missing or non-numeric threshold refuses with 2; plus a backdated checked-out tip beside a minutes-old branch nobody checked out still reading as moving, naming that branch, so HEAD cannot be the signal. scripts/finish-pr.sh: a complete landing exits 0; a branch with no net change exits 1 AND the trunk is asserted untouched, because 'safe to re-run' is only true if nothing landed; an unknown option exits 2; and a landing whose BOARD ADVANCE fails exits 3 and never 1 — the plant is a trunk published without a progress/qa_complete/ column, so the squash, the push and the branch retirement all happen FOR REAL and only step 4 breaks, and the arm then asserts the meaning rather than the code: the branch's change IS on the trunk, the card is still in dev_complete/, and the output says both that it landed and that the operator must not re-run. The codes asserted are compared PER SUBJECT against the table each program's own header declares — never pooled, because both tables read 0 1 2 3 and mean different things — so a code added there and nowhere here reds. THE POPULATION IS DERIVED from every shipped program whose header declares a table of two or more codes; the members this case does NOT drive are named rather than dropped, and their codes with them:${others:- (none — these are the only declaring programs the manifest names)}. NOT MEASURED: a table written below the header block, which this derivation does not read; and for finish-pr, the OTHER routes to each code — 1 has several refusal sites and only the empty merge is driven, and 3 has exactly one author (a failing move-issue.sh) which is the site driven here"
 }
 
 # =============================================================================

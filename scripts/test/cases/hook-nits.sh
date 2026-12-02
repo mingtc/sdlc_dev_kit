@@ -89,7 +89,7 @@ case_session_start_keeps_the_hat_on_resume_and_compaction_and_clears_it_otherwis
 # CASE — agent-record.sh READS A cwd THE HARNESS WROTE WITH JSON ESCAPES.
 # The hook read its four fields with sed from the raw payload, which does not unescape: a cwd written with `\/` or a
 # `\uXXXX` escape named no directory, so nothing was snapshotted and nothing recorded, and nothing said so. It reads
-# with jq when jq is present (as notify-hook.sh does) and otherwise cuts the field out with sed and decodes it, so the case
+# with jq when jq is present and otherwise cuts the field out with sed and decodes it, so the case
 # holds on a host with jq and on one without.
 # =============================================================================
 case_agent_record_reads_a_cwd_written_with_json_escapes() {

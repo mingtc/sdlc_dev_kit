@@ -87,7 +87,6 @@ Examples: `[<Role>] <PREFIX>-001: <what changed>` · `[<Role>] <PREFIX>-001 → 
 |---|---|
 | Specs / subtask trees | <on / on for feature-area work only / off> — <why> |
 | Orchestrated runs (Dev/QA subagents) | <on/off> — <why> |
-| Outbound notifications | <on/off; a silent no-op when unconfigured> — <why> |
 | The role gate hook | <on/off> — <why> |
 | The archive sweep threshold | `QA_COMPLETE_THRESHOLD` in `scripts/config.sh` — <why that value> |
 | The acceptance tier (a lens, never a gate) | <on/off> — <why> |

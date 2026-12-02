@@ -97,12 +97,12 @@ _cb_g_discharge_delete_if_unused() {
     printf -- '- **`%s` (DELETE-IF-UNUSED) kept, on purpose.** Fixture discharge.\n' "$_f" >> "$SB_WORK/process/LOCAL-PROCEDURES.md"
     _n=$((_n+1))
   # --untracked: this helper may run before the sandbox's first commit (a case that discharges
-  # before its first publish_sandbox), when the copied scripts/notify*.sh are not yet tracked —
+  # before its first publish_sandbox), when the copied members are not yet tracked —
   # a plain `git grep` sees only tracked files and would find nothing on such a tree.
   done < <(git -C "$SB_WORK" grep --untracked -lzE "$_decl" -- 2>/dev/null || true)
   # Nothing to discharge is right only on a tree whose every DELETE-IF-UNUSED member was removed.
   [ "$_n" -gt 0 ] || _delete_if_unused_members_all_removed \
-    || _fixture_die "_cb_g_discharge_delete_if_unused: no file in the sandbox declares KIT-DISPOSITION: DELETE-IF-UNUSED — the real scripts/notify*.sh marker this helper relies on has moved or been removed."
+    || _fixture_die "_cb_g_discharge_delete_if_unused: no file in the sandbox declares KIT-DISPOSITION: DELETE-IF-UNUSED — the real marker this helper relies on has moved or been removed."
 }
 
 # Run the SANDBOX copy of check-board.sh with CLAUDE_PROJECT_DIR unset: inherited, it would point

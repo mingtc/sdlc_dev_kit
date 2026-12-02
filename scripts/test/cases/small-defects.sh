@@ -224,50 +224,6 @@ case_mover_template_warning_ignores_the_card_head_and_the_activity_example() {
 }
 
 # =============================================================================
-# CASE — notify.sh DOES NOT RUN THE WATCHDOG AS A BACKEND.
-# scripts/notify/stall.sh sits beside the adapters but has no `send)` arm, so NOTIFY_BACKEND=stall is
-# "no adapter", said once with the available list, not a usage dump from the watchdog. And a backend name holding a '/'
-# or '..' is no adapter either, whatever script it reaches: `../x` is `scripts/x.sh`, a file outside scripts/notify/.
-# =============================================================================
-case_notify_refuses_the_watchdog_as_a_backend() {
-  cf_reset
-  make_sandbox
-  if [ ! -f "$SB_WORK/scripts/notify.sh" ] || [ ! -f "$SB_WORK/scripts/notify/stall.sh" ]; then skp "notify.sh refuses the watchdog as a backend" "notify.sh or notify/stall.sh is deleted in this tree"; teardown; return; fi
-  local out rc
-  rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND=stall ./scripts/notify.sh test 2>&1 )" || rc=$?
-  [ "$rc" -eq 1 ] || cf "(test) NOTIFY_BACKEND=stall exited $rc, not the no-adapter refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  printf '%s\n' "$out" | grep -F 'not an adapter' >/dev/null || cf "(test) the refusal does not say the watchdog is not an adapter: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  printf '%s\n' "$out" | grep -F 'unknown option' >/dev/null && cf "(test) the watchdog was run as an adapter and dumped its usage"
-  rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND=stall ./scripts/notify.sh done hi --session s 2>&1 )" || rc=$?
-  printf '%s\n' "$out" | grep -F 'unknown option' >/dev/null && cf "(send) the watchdog was run as an adapter and dumped its usage"
-  printf '%s\n' "$out" | grep -F 'delivery FAILED' >/dev/null && cf "(send) a send through the watchdog reported a delivery failure instead of no adapter"
-  # Another case of the name: on a case-folding volume Stall.sh is stall.sh, so this row can only go red there.
-  local nm
-  for nm in Stall STALL; do
-    rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND="$nm" ./scripts/notify.sh test 2>&1 )" || rc=$?
-    [ "$rc" -eq 1 ] || cf "(case) NOTIFY_BACKEND=$nm exited $rc, not the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-    printf '%s\n' "$out" | grep -F 'unknown option' >/dev/null && cf "(case) NOTIFY_BACKEND=$nm ran the watchdog as an adapter and dumped its usage"
-  done
-  # a name that leaves scripts/notify/: the script it reaches (scripts/x.sh, scripts/notify/sub/y.sh) is not run, test or send
-  printf '#!/usr/bin/env bash\necho "REACHED"\n' > "$SB_WORK/scripts/x.sh"; mkdir -p "$SB_WORK/scripts/notify/sub"; cp "$SB_WORK/scripts/x.sh" "$SB_WORK/scripts/notify/sub/y.sh"
-  for nm in ../x sub/y a..b; do
-    rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND="$nm" ./scripts/notify.sh test 2>&1 )" || rc=$?
-    [ "$rc" -eq 1 ] || cf "(name, test) NOTIFY_BACKEND=$nm exited $rc, not the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-    printf '%s\n' "$out" | grep -F 'REACHED' >/dev/null && cf "(name, test) NOTIFY_BACKEND=$nm ran the script it reaches"
-    printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "(name, test) the refusal of NOTIFY_BACKEND=$nm names no Next: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-    printf '%s\n' "$out" | grep -F ", or add scripts/notify/$nm.sh" >/dev/null && cf "(name, test) the Next: for NOTIFY_BACKEND=$nm tells the operator to add scripts/notify/$nm.sh"
-    rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND="$nm" NOTIFY_WITH_MSG_AND_ALERT=done ./scripts/notify.sh done hi --session s 2>&1 )" || rc=$?
-    printf '%s\n' "$out" | grep -F 'REACHED' >/dev/null && cf "(name, send) NOTIFY_BACKEND=$nm ran the script it reaches"
-    [ "$rc" -eq 0 ] || cf "(name, send) a send through NOTIFY_BACKEND=$nm exited $rc, not the fail-soft 0"
-  done
-  printf '#!/usr/bin/env bash\ncase "$1" in send|test) echo "DELIVERED $NOTIFY_TEXT" ;; esac\n' > "$SB_WORK/scripts/notify/mine.sh"
-  rc=0; out="$( cd "$SB_WORK" && NOTIFY_BACKEND=mine NOTIFY_WITH_MSG_AND_ALERT=done ./scripts/notify.sh done hi --session s 2>&1 )" || rc=$?
-  printf '%s\n' "$out" | grep -F 'DELIVERED' >/dev/null || cf "(adapter) an adapter whose case arm is send|test) was not run: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  finish "notify.sh treats the stall watchdog and a backend name holding a '/' or '..' as no adapter, in test and in send, and never runs what they reach; an adapter with a send|test) arm still delivers"
-  teardown
-}
-
-# =============================================================================
 # CASE — THE HYGIENE INSTRUMENTS REFUSE A ROOT OR A PARAMETER THAT MAKES THEIR ZERO MEAN NOTHING.
 # `orphans: 0` over a path that does not exist, a 0-gram, a 500% threshold and a negative day count
 # are not measurements. Each exits 2 with a message; the same tool over a real root still exits 0.

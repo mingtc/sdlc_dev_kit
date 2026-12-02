@@ -63,11 +63,6 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
      decision whose default you cannot run under parks the cards it blocks, never the run. If
      `ask.sh` refuses, put the same lines in the run report and carry on.
 
-> **Notifications (optional):** if the project configures a notification backend, pick this
-> session's slug, send a test ping, and fire `attention` / `milestone [k/N]` / `done` /
-> `blocked` pings through the run per role doc § Notifications. Subagents never notify; track
-> any delivery failure and report it at the end.
-
 ### Step 1. Phase 1 — Batch Plan (a Workflow)
 
 Author and run a Workflow that fans out one planning agent per issue (N=1 → a single
@@ -266,7 +261,7 @@ number [`process/doctrine/rigor-tiers.md`](../../../process/doctrine/rigor-tiers
 
 *Alive* is decidable; *stalled* is not — a leg running the full gate is legitimately silent for
 minutes. Any staleness threshold is a declared seam with a project default, never a kit
-constant, which is the same refusal [`scripts/notify/stall.sh`](../../../scripts/notify/stall.sh)
+constant, which is the same refusal [`scripts/stall.sh`](../../../scripts/stall.sh)
 makes when it requires `--quiet-minutes` and supplies none.
 
 ### 6. A script announces its phases; it needs no new mechanism

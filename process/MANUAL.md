@@ -146,7 +146,7 @@ version control by the initializer, not left for each actor to discover
    does not scope it.** Its signal is the **newest committer date across every head on the remote**
    — never `HEAD`, never the checkout — a **by-product of work** (a check you can satisfy by editing
    the answer is not one), judged against the run's declared cadence, and read by a reader that is not
-   the party being watched. `scripts/notify/stall.sh` is the shipped one. It is armed once and never
+   the party being watched. `scripts/stall.sh` is the shipped one. It is armed once and never
    disarmed, because the project has no end.
 5. **Preserve the reason, supersede only the conclusion.** When new evidence overturns a
    recorded decision, amend it — do not erase it — per
@@ -207,7 +207,6 @@ version control by the initializer, not left for each actor to discover
   the sweep commits and pushes itself. It commits as the `ARCHIVE_ROLE` seat (default
   `Orchestrator`); a role set without that tag needs `ARCHIVE_ROLE=<tag>` on the command.
 - **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** answer the session-close questions and end your `progress.md` entry with `kit-feedback: none` or `kit-feedback: K-NN[, K-NN…]` — as a dispatched leg, instead put one `kit-finding: <what; kit file:line or "silent">` line per finding in your entry, and the orchestrator writes the entries — § Kit feedback.
-- If notifications are configured, fire a `done` ping: `./scripts/notify.sh done "<Role>: <what was done>" --session <slug>` (§ Notifications); it is a no-op when they are off.
 
 ## Kanban rules
 
@@ -253,8 +252,7 @@ contradiction: both stand, and neither weakens the other.
 story→issue decomposition, and subtask trees are reserved for a **feature area spanning multiple
 issues**. Reaching for that machinery on a small fix is **visible over-process**.
 
-**Opt-in — off unless you turn it on:** notifications (`notify.sh`; with the backend unset it is
-a silent no-op), the Claude Code hooks (shipped as `.claude/settings.json.example`; `grep '"command"' .claude/settings.json.example | grep -o 'scripts/[a-z/.-]*\.sh' | sort -u`
+**Opt-in — off unless you turn it on:** the Claude Code hooks (shipped as `.claude/settings.json.example`; `grep '"command"' .claude/settings.json.example | grep -o 'scripts/[a-z/.-]*\.sh' | sort -u`
 lists what it wires), the unattended launch profile (`.claude/settings.unattended.json.example`, passed at
 launch with `--settings`), and specs / subtasks (above).
 
@@ -767,17 +765,6 @@ git log --grep='→ qa_complete' --oneline    # every issue that landed
 ```
 
 ---
-
-## Notifications (optional)
-
-The kit ships a **transport-agnostic** outbound-notification helper (`scripts/notify.sh`, with one
-example channel adapter) and a harness `Notification` hook (`scripts/notify-hook.sh`). It is
-**off by default** — with `NOTIFY_BACKEND` unset (or `none`), `notify.sh` is a silent no-op, so
-the roles' "fire a ping" checklist items cost nothing. To enable, set `NOTIFY_BACKEND` (and the
-backend's credentials) in the environment file and add the `Notification` hook from
-`.claude/settings.json.example`. Roles fire an `attention`/`done` ping at session start/close
-only when a backend is configured; **nothing here is required for the process to work.**
-Contract: [`contracts/notification.md`](contracts/notification.md).
 
 ## Progress records (optional) — where a phase goes after the scrollback
 

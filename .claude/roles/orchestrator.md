@@ -156,10 +156,6 @@ Place every issue on the rigor-tier ladder ([`rigor-tiers.md`](../../process/doc
 
 Keep a one-line resume pointer current in `progress.md`; after an account switch, `git pull` → session-start protocol → relaunch at the first un-merged issue.
 
-## Notifications (optional)
-
-With a backend configured (the adapter § What is ON and what is OFF here), `scripts/notify.sh --session <slug>`: `attention` at a GATE-A decision, a parked verdict or a question filed through `scripts/ask.sh` (yours or one a leg reports), `milestone` per merge, `done` at plan-ready (attended) and the final report, `blocked` on an escalation; never `progress`. Subagents never notify; fold any delivery-failure tally into the run report, never pausing for it.
-
 ## Attribution
 
 Dev-phase work is `[Dev]`, QA-phase moves and merges `[QA]`, your narration `[Orchestrator]`. Label each dispatch and pick one run id at step 0 for every brief ([`orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) § Dispatch attribution; a missing `run=` is SILENT). None of the labels is load-bearing: omitting one costs legibility, never correctness, so build nothing that breaks when one is missing.

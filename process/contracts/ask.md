@@ -98,9 +98,8 @@ question does not stop the session either.
 **In:** who is asking, the question, a working default, and (optionally) a register entry the
 default could overturn and the card the question parks.
 **Out:** one question file's path; where the default is recorded; exit 0.
-**Not in:** waiting for or reading an answer, committing, notifying, or judging whether the working default
-was the right one. Those are the principal's and the project's; `ask.sh` records, the seat notifies, per
-[`notification.md`](notification.md) § 5.
+**Not in:** waiting for or reading an answer, committing, or judging whether the working default
+was the right one. Those are the principal's and the project's; `ask.sh` records.
 
 **The project's half: who reads an answer, and what reconciling it means.** A question file is
 *answered, not reconciled* while it carries an `**Answer` block and no `requirements/DECISIONS.md`

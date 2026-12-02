@@ -808,10 +808,10 @@ case_fixture_library_lists_follow_the_scripts_source_lines() {
   got="$(script_libs "$SB_TMP/fl-two.sh" | tr '\n' ' ')"
   [ "$got" = "t-two.sh t-three.sh t-four.sh t-five.sh t-six.sh " ] || cf "(script_libs two on a line) read '$got', not every library the lines source"
   # (nested) a library found through `../lib` is read in turn, from the directory that spelling names.
-  mkdir -p "$SB_TMP/fl-n/notify" "$SB_TMP/fl-n/lib"
-  printf '%s\n' '. "$SCRIPT_DIR/../lib/n-one.sh"' > "$SB_TMP/fl-n/notify/t.sh"
+  mkdir -p "$SB_TMP/fl-n/sub" "$SB_TMP/fl-n/lib"
+  printf '%s\n' '. "$SCRIPT_DIR/../lib/n-one.sh"' > "$SB_TMP/fl-n/sub/t.sh"
   printf '%s\n' '. "$(dirname "${BASH_SOURCE[0]}")/n-two.sh"' > "$SB_TMP/fl-n/lib/n-one.sh"
-  got="$(script_libs "$SB_TMP/fl-n/notify/t.sh" | tr '\n' ' ')"
+  got="$(script_libs "$SB_TMP/fl-n/sub/t.sh" | tr '\n' ' ')"
   [ "$got" = "n-one.sh n-two.sh " ] || cf "(script_libs nested) a ../lib library's own library was dropped: '$got'"
   # (lib dir variable) a library sourced through a lib-dir variable on a guarded line is named, and an unlisted spelling on such a line is UNPARSED.
   printf '%s\n' '[ -f "$Y_LIB_DIR/b.sh" ] && ! . "$Y_LIB_DIR/b.sh"' '[ -f "$Z_LIB_DIR/c.sh" ] && source "$Z_LIB_DIR/c.sh"' > "$SB_TMP/fl-g.sh"

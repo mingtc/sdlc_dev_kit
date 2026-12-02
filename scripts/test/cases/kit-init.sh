@@ -2232,12 +2232,11 @@ case_option_parsing_hygiene() {
 # "Answered before any argument is interpreted": a `--help` in a positional slot, after a
 # subcommand or a message, in an option's VALUE slot, or with a library the operation needs
 # missing, still exits 0 with the usage text, and does nothing. In a value slot the failure is
-# an acceptance: a card, a stamp or a published move carrying "--help". With no argument,
-# notify.sh refuses with that same text.
+# an acceptance: a card, a stamp or a published move carrying "--help".
 # =============================================================================
 case_usage_request_succeeds_in_any_position() {
   cf_reset
-  local L="a usage request exits 0 with its usage text in any position, in a value slot, and with card-head.sh absent; notify.sh with no argument prints that text and exits 2"
+  local L="a usage request exits 0 with its usage text in any position, in a value slot, and with card-head.sh absent"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   mkdir -p "$SB_WORK/.claude/templates" "$SB_WORK/requirements"
@@ -2262,9 +2261,6 @@ case_usage_request_succeeds_in_any_position() {
   _help_ok "after the subcommand"          subtask.sh move --help
   _help_ok "after the id"                  subtask.sh move "$SB_PREFIX-001-s1" --help
   _help_ok "after the slug"                new-prd.sh someslug --help
-  _help_ok "after the command"             notify.sh test --help
-  _help_ok "in the message slot"           notify.sh done --help
-  _help_ok "after the message"             notify.sh done msg --help
   _help_ok "after a surplus argument"      next-id.sh x --help
   _help_ok "in --project-name's value slot"  kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --project-name --help
   _help_ok "in --target's value slot"        new-refactor.sh vslot --id "$SB_PREFIX-801" --target --help
@@ -2285,15 +2281,6 @@ case_usage_request_succeeds_in_any_position() {
   [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK" 2>/dev/null)" = "$head0" ] \
     || cf "a usage request published to the trunk: $(git -C "$SB_WORK" log --format=%s "$head0..origin/$SB_TRUNK" 2>/dev/null | tr '\n' '|')"
   grep -q -- '--help' "$SB_WORK/scripts/config.sh" && cf "kit-init stamped '--help' into scripts/config.sh"
-
-  # With no argument notify.sh is refused with the one usage text, not a second copy of it.
-  local want
-  if ! _member_removed scripts/notify.sh; then
-    want="$(cd "$SB_WORK" && ./scripts/notify.sh --help 2>/dev/null)"
-    rc=0; out="$(cd "$SB_WORK" && ./scripts/notify.sh 2>&1 >/dev/null)" || rc=$?
-    [ "$rc" = 2 ] || cf "notify.sh with no argument → rc=$rc (want 2)"
-    [ "$out" = "$want" ] || cf "notify.sh with no argument printed a usage that is not its --help text: $(printf '%s' "$out" | head -2 | tr '\n' '|')"
-  fi
 
   local made
   made="$(find "$SB_WORK/progress" "$SB_WORK/requirements" -type f -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"

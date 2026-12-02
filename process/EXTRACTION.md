@@ -173,7 +173,7 @@ and a disposition at the same time.
 | **FILL** | Ships as a shape with blanks. **Not done until no blank remains.** | `PROJECT.md`, `.env.example`, `.gitignore`'s build section, `scripts/verify.sh`'s `GATES`, `scripts/release.sh`'s config block, `setup.sh`'s runtime half, `scripts/config.sh`'s `CODE_GLOBS`/`TEST_GLOBS` — **the initializer never stamps these two**, the same FILL shape as `GATES`, not done until filled or declared deliberately empty |
 | **REPLACE** | Ships as **scaffolding to be thrown away and rewritten** — never edited into shape. | `AGENTS.md`, `README.md` |
 | **SEED** | Ships empty or skeletal; accumulates this project's own content. | `progress.md`, `ARCHIVE.md`, `progress/**`, `requirements/CORPUS.md`, `requirements/DECISIONS.md`, `dev/**`, `process/ROLES` |
-| **DELETE-IF-UNUSED** | Ships as an option. An unused option reads as a promise. | `consumers/`, `modules/` (or the directory of each module the project will not enable), the notification CHANNEL adapters (`scripts/notify.sh`, `scripts/notify-hook.sh`, `scripts/notify/<channel>.sh` — **not** `scripts/notify/stall.sh`, which is the liveness half and is not an option an adopter declines), and the release and refactor routes: `scripts/release.sh`, and the Refactorer with the files that exist only to serve it (`scripts/new-refactor.sh`, `.claude/roles/refactorer.md`, `.claude/agents/refactorer-worker.md`, `.claude/templates/REFACTOR.template.md`). A project that ships nothing, or never restructures, removes them; one that keeps them says so |
+| **DELETE-IF-UNUSED** | Ships as an option. An unused option reads as a promise. | `consumers/`, `modules/` (or the directory of each module the project will not enable), and the release and refactor routes: `scripts/release.sh`, and the Refactorer with the files that exist only to serve it (`scripts/new-refactor.sh`, `.claude/roles/refactorer.md`, `.claude/agents/refactorer-worker.md`, `.claude/templates/REFACTOR.template.md`). A project that ships nothing, or never restructures, removes them; one that keeps them says so |
 
 *(The members are a **derivation of this seed**, not a definition of the axis. **A shipped file no
 row names is `KEEP`.** A project that adds a surface gives it a disposition then.)*
@@ -452,13 +452,9 @@ and `process/fragments.d/<template>/` holds what a new PRD or card is minted wit
 `lib/marker-block.sh` writes a marked block before a `<!-- KIT-MODULES:<slot> -->` line, which `PROJECT.md` and
 `requirements/CORPUS.md` carry, and `PRD.template.md` carries the `story-fields` slot line the mint removes: those lines are the kit's, so keep them.
 
-**Notifications (KIT, all no-ops until configured):** `notify.sh` · `notify-hook.sh` ·
-`notify/<channel>.sh` — the channel adapters. **Not `notify/stall.sh`** — see
-§ *The second axis: DISPOSITION*.
-
-**Liveness (KIT):** `notify/stall.sh` — the ABSENCE half of the liveness ritual. It reads the
-remote's freshest ref and **exits 3 on STALLED**, takes `--quiet-minutes`, `--remote` and `--notify`,
-and is emphatically **not** a no-op until configured. It sits in its own category because this
+**Liveness (KIT):** `stall.sh` — the ABSENCE half of the liveness ritual. It reads the
+remote's freshest ref and **exits 3 on STALLED**, and takes `--quiet-minutes` and `--remote`.
+It sits in its own category because this
 section's own claim — *every category below is named exhaustively, so counting its own list is the
 census* — is falsified by any file that belongs to none.
 
@@ -953,12 +949,6 @@ session. The adapter's own CODE row (`process/templates/AGENTS-adapter.template.
 `scripts/config.sh` the same way its TEST_GLOBS row already does; its prose is documentation of
 your answer, not a second place to declare it.
 
-### 2.7 Notifications
-
-Off by default. Set the backend (and its credentials) in the environment file and add the
-notification hook from `.claude/settings.json.example`. Adding a backend = one script beside the
-example channel adapter.
-
 ### 2.8 `.claude/settings.json.example` — COPY, and activating it is the decision
 
 It is the opt-in harness hook wiring; the command in [`MANUAL.md` § The default path is lite](MANUAL.md) lists what it wires, so
@@ -1074,12 +1064,9 @@ not whether to.
 **Cost if unpaid:** every by-name carrier in § 2.2's table edited by hand, per lifecycle change —
 **and the divergent ones decided rather than copied.**
 
-### 4.7 Notification configuration shares the project's environment file
-The channel's credentials live in the same ignored environment file as the project's own secrets,
-and the kit's docs name that file by convention. Harmless, but it means the kit reaches into a file
-whose policy is the project's.
-**Cost:** none if you already have an environment file; state the variable in your own credential
-doctrine. Separating them is an improvement on the kit, not a departure from it.
+### 4.7 Notification configuration shares the project's environment file — closed
+The kit ships no notification, and no kit script reads the environment file, so it no longer reaches
+into a file whose policy is the project's.
 
 ### 4.8 Kit files still cite an installation's filenames
 The configuration seam's header and several script headers point at `AGENTS.md` / `PROJECT.md` by
