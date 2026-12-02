@@ -12,8 +12,10 @@ your memory of it.
 
 ## 1. Check the environment
 
+- **Who is watching:** `printenv KIT_UNATTENDED` prints `1` on an unattended launch (§ 4) and nothing otherwise. An
+  unattended profile allows this section's probes as written, not another form of them.
 - **Git and bash** are the kit core's only hard requirement (the project's `PROJECT.md` may name more tools it needs, and a module the project enables states what it needs).
-  Confirm both are on `PATH` (`git --version`, `echo $0` or equivalent). If either is missing, stop
+  Confirm both are on `PATH` (`git --version`, `bash --version`). If either is missing, stop
   here and tell the human what to install — nothing else in this skill can run without them.
 - **Claude Code v2.1.277 or later**, if that is the harness: run `claude --version`. An older
   version does not read a lone `AGENTS.md`, so every session there starts with no instructions and
@@ -32,18 +34,18 @@ your memory of it.
   launch uses the line in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
 - **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
   needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only
-  (`python3 --version`). Check for these only if the adapter (once one exists — see section 3 of this skill) says
-  the project actually uses them. Neither is required; say so rather than treating an absence as a
-  problem.
+  (`python3 --version`). Check for these only if the adapter (once one exists, section 3) says
+  the project uses them. Neither is required; an absence is not a problem.
 - **Declare your hat before the first change or commit:** write `.kit/session-role`, one line
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
-  `process/contracts/role-gate.md`). Create `.kit/` if it is absent. With the Claude Code hooks on
+  `process/contracts/role-gate.md`), with `Edit` (an empty `old_string` creates it) or `Write`; an
+  unattended profile allows this one path. Create `.kit/` first with `mkdir -p .kit` if it is absent. With the Claude Code hooks on
   (`.claude/settings.json` present) the SessionStart hook clears it each session; with them off
-  nothing does, so read whose a standing one is and overwrite it with yours. Where `core.hooksPath`
+  nothing does, so read whose a standing one is and replace its line with yours (`Edit` refuses an empty `old_string` on a file that exists). Where `core.hooksPath`
   is wired (above), the git commit guard refuses a commit without it either way.
 - **Run `./scripts/check-board.sh`** if it exists at the repo root. It is the kit's own drift
-  report and graduation check — read its output rather than re-deriving any of what it already
-  answers. If the script is missing entirely, the kit has not been copied in yet; say so and stop.
+  report and graduation check — read its output rather than re-deriving what it answers.
+  If the script is missing, the kit has not been copied in yet; say so and stop.
 
 ## 2. Check for prior work
 
@@ -80,9 +82,6 @@ job is day one, not features. Then:
    in a statement (not a question) where it is and what is waiting, write the handoff, and stop. Do
    not proceed on a guess.
 
-This skill does not duplicate SEED's steps here. If SEED and this file ever drift, SEED is correct
-and this paragraph is the bug report.
-
 ## 4. Day one is done — show status, then act
 
 Give whoever (or whatever) is reading a short, concrete status, derived live rather than recalled:
@@ -93,9 +92,8 @@ Give whoever (or whatever) is reading a short, concrete status, derived live rat
 - Anything `check-board.sh` marks advisory-but-worth-mentioning (an open upgrade checklist, a newest
   session entry that does not end with its `kit-feedback:` line, the count of declined work).
 
-**Check whether anyone is watching before deciding how to end this.** `KIT_UNATTENDED=1` in the
-environment (set by `.claude/settings.unattended.json.example` — present only on an unattended
-launch) is the signal; without it, a human just typed `/start` and is waiting for an answer.
+**Check whether anyone is watching before deciding how to end this.** `KIT_UNATTENDED=1` (read in § 1; only
+`.claude/settings.unattended.json.example` sets it) is the signal; without it, a human just typed `/start` and is waiting for an answer.
 
 - **Attended (the default — `KIT_UNATTENDED` unset):** offer a menu, built from what is actually
   present in **this** project rather than a fixed list — not every project ships every skill or
@@ -103,26 +101,23 @@ launch) is the signal; without it, a human just typed `/start` and is waiting fo
   - **Roles available** — derive from `.claude/roles/*.md` (the shipped set, plus any this
     project added or archived). Offer: "start a session as `<role>`."
   - **Skills available** — derive from `.claude/skills/*/SKILL.md` frontmatter (`name` +
-    `description`), the same way the harness's own skill menu would. Do not hand-list these from
-    memory; the set moves as skills are added, archived, or (for the Dev set) departed from
-    (`.claude/skills/README.md`'s own rule: derive, don't recall).
+    `description`), as the harness's own skill menu does; the set moves as skills are added,
+    archived, or (for the Dev set) departed from (`.claude/skills/README.md`: derive, don't recall).
   - **Common next actions**, if evident from the board: resume an `in_progress` item, pick up the
     next `todo`, or review something sitting in `dev_complete`.
   - **Optional modules** — `./scripts/module.sh list` shows what the kit ships, what each needs and what is
     enabled (`process/MODULES.md` § The catalogue). Offer one only when the person's request is something it provides;
-    enable it on their yes, never on your own.
+    enable it on their yes, never on your own. Attended only: the unattended profile denies `module.sh`.
 
   Ask what they want to do, then hand off to the relevant role doc or skill — this skill's job
   ends at the handoff; it does not perform the work itself.
 
 - **Unattended (`KIT_UNATTENDED=1`):** nobody typed `/start` to wait for a menu — a menu question
   here ends the turn addressed to no one. Instead:
-  1. Read `PROJECT.md`'s declared principal — the same reader `scripts/ask.sh` uses:
-     ```sh
-     . ./scripts/lib/pm-field.sh && kit_pm_field '`principal:`' PROJECT.md
-     ```
-     It is who your questions go to, and `scripts/ask.sh` refuses a `--role` equal to it: file
-     under the role you are acting as, never the principal's.
+  1. Read `PROJECT.md`'s declared principal: the `principal:` line of § Who answers when nobody is
+     watching, with the Read tool. It is who your questions go to, and `scripts/ask.sh` refuses a
+     `--role` equal to it, which checks your reading: file under the role you are acting as, never
+     the principal's.
   2. Pick the single most useful next action from the status above — **an answered, unreconciled
      question first** (`check-board.sh` lists them; take it under
      `.claude/roles/orchestrator.md` § An answered question is ready work), else the oldest
@@ -134,14 +129,12 @@ launch) is the signal; without it, a human just typed `/start` and is waiting fo
   3. If no next action is evident, or a real decision is needed first (which role, which item,
      a fork the status can't settle), **file it through `./scripts/ask.sh`** with a working
      default and proceed under that default — never end the turn on the open question itself.
-  This skill's job still ends at the handoff; the difference is that the unattended branch hands
-  off to a chosen action instead of to a chosen-by-asking one.
+  This skill's job still ends at the handoff: the unattended branch hands off to a chosen action,
+  not a chosen-by-asking one.
 
 ## What this skill deliberately does not do
 
 - It does not replace `process/MANUAL.md`, `process/SEED.md`, or any role doc — it routes to them.
-- It does not cache or hardcode the role/skill inventory — both are derived fresh each run, because
-  a project's actual set is exactly the thing most likely to have changed since this skill was
-  written.
+- It does not hardcode the role/skill inventory: both are derived each run.
 - It does not run `check-board.sh`'s mutating or write-side tooling (`kit-init.sh`,
   `archive-progress.sh`, etc.) on its own initiative — those are role actions, not front-door ones.
