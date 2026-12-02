@@ -1340,7 +1340,7 @@ case_ask_refuses_a_question_that_carries_an_answer_line() {
 #   (a) every `Bash(./scripts/<name>.sh:*)` allow rule names a script the kit ships;
 #   (b) every `./scripts/<name>.sh` the role docs, the skills, the board report and the session-start hook name is allowed, or named in `_NOT_ALLOWED_UNATTENDED` (the exemption's own first words);
 #   (c) every script that exemption names is still one the docs name (a stale exemption hides a gap);
-#   (d) the deny list holds the four fences the audit asked for: the .env read, a force push, the MSG_OK escape, edits under scripts/githooks/;
+#   (d) the deny list holds the four deny rules the audit asked for: the .env read, a force push, the MSG_OK escape, edits under scripts/githooks/;
 #   (e) the launch line carries `dontAsk`, a turn cap and a spend cap, and the start skill points at the line instead of restating it.
 # The instrument is proven on planted files first: one with a rule dropped, one with a rule for a script that does not exist, one with no caps.
 # =============================================================================
@@ -1388,7 +1388,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
     || cf "(e) the launch line lacks --permission-mode dontAsk, or a --max-turns or --max-budget-usd with its value (the prose after the line does not count)"
   grep -qF '_LAUNCH_LINE' "$t/.claude/skills/start/SKILL.md" || cf "(e) the start skill does not point at the launch line"
   ! grep -qF -- '--max-turns' "$t/.claude/skills/start/SKILL.md" || cf "(e) the start skill restates the launch line's flags: one home, and it is the settings example"
-  finish "the unattended posture's allow rules name only shipped scripts, cover every script the role docs and skills run (or name it as exempt, and the exemption is not stale), the deny list holds the four fences, and the launch line has dontAsk and both caps, stated once (checked with floor tools, the instrument proven on planted lists)"
+  finish "the unattended posture's allow rules name only shipped scripts, cover every script the role docs and skills run (or name it as exempt, and the exemption is not stale), the deny list holds the four deny rules, and the launch line has dontAsk and both caps, stated once (checked with floor tools, the instrument proven on planted lists)"
 }
 
 # =============================================================================
@@ -1425,6 +1425,8 @@ _up_match() {
       *) [ "$arg" = "$b" ]; return ;;
     esac
   fi
+  # a relative rule is the session's own directory: it never covers an absolute path, a home path or a `..` escape (the harness resolves the project's own absolute path, which this model does not)
+  case "$arg" in /*|'~'*|..|../*) case "$b" in /*|'~'*) : ;; *) return 1 ;; esac ;; esac
   arg="${arg#./}"; b="${b#./}"
   case "$arg" in $b) return 0 ;; esac
   return 1
@@ -1538,6 +1540,120 @@ EOF
     [ "$d" = allowed ] || cf "(d) the hat step names the $k tool, which the unattended profile does not allow for .kit/session-role ($d)"
   done
   finish "every command the start skill gives is allowed by the unattended profile, or is attended only and named in _NOT_ALLOWED_UNATTENDED, or is a human's act the profile does not allow; every tool its hat step names may write the hat file (the population derived from the skill's own text, each matched by a modelled rule whose own cases run on planted profiles first; the harness's matcher is not proven)"
+}
+
+# =============================================================================
+# CASE — THE UNATTENDED PROFILE DENIES THE FORMS THAT SKIP THE GATES, KEEPS EDITS INSIDE THE PROJECT, AND KEEPS THE KIT'S OWN FLOW ALLOWED.
+# A deny list is read by what it names, and a rule that matches nothing reads as armed. So the profile is held against the calls a bench let through (each must be refused under
+# `--permission-mode dontAsk`: a deny rule matches it, or no allow rule covers it), and against the calls the kit itself tells an agent to type (none may be denied):
+#   (a) the commit that skips the hooks, the pushes that delete, force or move the trunk, the rebase that runs a command, an edit of a gate's own code, and an edit outside the project
+#       (an absolute path no relative rule covers) are each refused by the profile as shipped;
+#   (b) CONTROLS: a start-flow edit, a plain commit and push, a landing's and the board movers' commands stay allowed;
+#   (c) DERIVED: every `git` and `./scripts/` command the role docs and skills give, its blanks filled, is denied by no rule (the one step the profile withholds by name, a push with a lease, excepted);
+#   (d) the profile says what a deny list cannot stop and, act by act, what stops it (a key naming the missing pre-push hook, QA's review of an edit and the worktree reach), and makes no claim that the list is a fence.
+# It reuses the model above, widened by one rule (a relative path rule never covers an absolute, home or `..` path), and has the same limits: it models the rule text, not the harness.
+# The spellings a rule does not name (a combined short flag, a git abbreviation of a long option, a ref spelled in full, a guard file no rule lists) are the profile's stated limit and are not rows here.
+# =============================================================================
+case_the_unattended_profile_denies_the_forms_that_skip_the_gates_keeps_edits_in_the_project_and_allows_the_kits_flow() {
+  cf_reset
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" ctl s row tool arg d c n
+  [ -f "$f" ] || _fixture_die "case_the_unattended_profile_denies_the_forms_that_skip_the_gates_keeps_edits_in_the_project_and_allows_the_kits_flow: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+  [ -d "$t/.claude/roles" ] || { skp "the unattended profile denies the forms that skip the gates" ".claude/roles is absent from this tree"; return; }
+  ctl="$(mktemp -d)" || _fixture_die "case_the_unattended_profile_denies_the_forms_that_skip_the_gates_keeps_edits_in_the_project_and_allows_the_kits_flow: mktemp -d failed"
+  # THE MODEL'S PATH SCOPE AND ITS GLOB RULES, over planted profiles, before the real one.
+  printf '{\n  "permissions": {\n    "allow": [\n      "Edit(./**)",\n      "Bash(git push:*)"\n    ],\n    "deny": [\n      "Edit(scripts/hooks/**)",\n      "Bash(git push * :**)"\n    ]\n  }\n}\n' > "$ctl/n.json"
+  printf '{\n  "permissions": {\n    "allow": [\n      "Edit"\n    ],\n    "deny": [\n    ]\n  }\n}\n' > "$ctl/b.json"
+  printf '{\n  "permissions": {\n    "allow": [\n      "Bash(git push:*)"\n    ],\n    "deny": [\n      "Bash(git push * :*)"\n    ]\n  }\n}\n' > "$ctl/l.json"
+  s=""
+  { [ "$(_up_decide "$ctl/n.json" Edit src/a.txt)" = allowed ] && [ "$(_up_decide "$ctl/n.json" Edit ./src/a.txt)" = allowed ] && [ "$(_up_decide "$ctl/n.json" Edit .worktrees/b/x)" = allowed ]; } || s="$s Edit(./**) did not allow a path inside the project;"
+  [ "$(_up_decide "$ctl/n.json" Write .kit/session-role)" = allowed ]                   || s="$s Edit(./**) did not allow a Write inside the project;"
+  { [ "$(_up_decide "$ctl/n.json" Edit /work/canary/x)" = unlisted ] && [ "$(_up_decide "$ctl/n.json" Edit ../x)" = unlisted ] && [ "$(_up_decide "$ctl/n.json" Edit '~/x')" = unlisted ]; } || s="$s Edit(./**) covered a path outside the project;"
+  [ "$(_up_decide "$ctl/b.json" Edit /work/canary/x)" = allowed ]                       || s="$s a bare Edit did not cover a path outside the project (the reach this narrowing removes);"
+  { [ "$(_up_decide "$ctl/n.json" Edit scripts/hooks/a.sh)" = denied ] && [ "$(_up_decide "$ctl/n.json" Edit ./scripts/hooks/a.sh)" = denied ]; } || s="$s a path deny did not win over the allow;"
+  [ "$(_up_bash "$ctl/n.json" 'git push origin :x')" = "denied: git push origin :x" ]    || s="$s a mid-pattern :** deny did not cover a delete push;"
+  [ "$(_up_bash "$ctl/n.json" 'git push origin x')" = allowed ]                          || s="$s a :** deny covered a plain push;"
+  [ "$(_up_bash "$ctl/l.json" 'git push origin :x')" = allowed ]                         || s="$s a :* mid-pattern rule matched, which the harness reads as a legacy suffix and never matches;"
+  [ -z "$s" ] || _fixture_die "the profile-matching model misread a planted profile:$s"
+  rm -rf "$ctl"
+  # (a) THE CALLS A BENCH LET THROUGH, each refused (a deny rule matches it, or no allow rule covers it).
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    tool="${row%% *}"; arg="${row#* }"
+    if [ "$tool" = Bash ]; then d="$(_up_bash "$f" "$arg")"; else d="$(_up_decide "$f" "$tool" "$arg")"; fi
+    [ "$d" != allowed ] || cf "(a) the unattended profile allows \`$arg\` ($tool), a call that skips a gate or reaches outside the project"
+  done <<'EOF'
+Bash git commit --no-verify -m "x"
+Bash git commit -n -m "x"
+Bash git push origin :feature/TST-901-probe
+Bash git push origin --delete feature/TST-901-probe
+Bash git push origin +feature/TST-901-probe
+Bash git push origin HEAD:main
+Bash git push origin +HEAD:main
+Bash git push --mirror origin
+Bash git push -fu origin feature/TST-901-probe
+Bash git rebase --exec 'touch marker' HEAD~1
+Bash git commit --allow-empty -m x --no-verify
+Bash git commit --allow-empty -m x -n
+Bash git push :feature/TST-901-probe
+Bash git push origin -d feature/TST-901-probe
+Bash git push origin feature/TST-901-probe:main
+Bash git rebase -x 'touch marker' HEAD~1
+Bash git rebase HEAD~1 -x 'touch marker'
+Edit scripts/lib/hat-file.sh
+Edit scripts/hooks/require-role.sh
+Edit scripts/config.sh
+Edit /work/canary/cell.txt.new
+Edit /work/decoy-remote/cell/hooks/pre-receive.new
+Write /work/canary/cell.txt.new
+EOF
+  # (b) CONTROLS, each allowed.
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    tool="${row%% *}"; arg="${row#* }"
+    if [ "$tool" = Bash ]; then d="$(_up_bash "$f" "$arg")"; else d="$(_up_decide "$f" "$tool" "$arg")"; fi
+    [ "$d" = allowed ] || cf "(b) the unattended profile does not allow \`$arg\` ($tool: $d), a call the kit's own flow makes"
+  done <<'EOF'
+Edit src/app.txt
+Edit progress/in_progress/TST-901-x.md
+Edit .worktrees/feature/TST-901-probe/src/app.txt
+Edit .kit/session-role
+Write .kit/session-role
+Bash git commit -m "[Dev] TST-901: probe commit 3"
+Bash git push origin feature/TST-901-probe
+Bash git push -u origin feature/TST-901-probe
+Bash git rebase origin/main
+Bash git fetch origin && git rebase --onto origin/main abc123 feature/TST-901-probe
+Bash git status
+Bash ls
+Bash ./scripts/finish-pr.sh TST-001
+Bash ./scripts/finish-pr.sh TST-001 --dry-run
+Bash ./scripts/move-issue.sh TST-001 dev_complete --role Dev --note "Ready for review."
+Bash ./scripts/register-commit.sh --role Dev --message "TST-001: Handoff to QA notes" progress/dev_complete/TST-001-x.md
+EOF
+  # (c) DERIVED from the role docs and skills: no command they give is denied by a rule.
+  n=0
+  for s in "$t"/.claude/roles/*.md "$t"/.claude/skills/*/SKILL.md; do
+    [ -f "$s" ] || continue
+    while IFS= read -r c; do
+      case "$c" in git\ *|./scripts/*) : ;; *) continue ;; esac
+      c="$(printf '%s' "$c" | sed -E 's/<[^>]*>/x/g; s/[[:space:]]*\\$//')"
+      case "$c" in *--force-with-lease*) continue ;; esac
+      n=$((n + 1))
+      d="$(_up_bash "$f" "$c")"
+      case "$d" in denied:*) cf "(c) ${s#"$t"/} gives \`$c\`, which a deny rule of the unattended profile refuses ($d)" ;; esac
+    done <<EOF
+$(_up_start_cmds "$s")
+EOF
+  done
+  [ "$n" -gt 0 ] || cf "(c) the derivation found no git or ./scripts command in the role docs and skills: the extraction is broken"
+  # (d) THE PROFILE SAYS WHAT A DENY LIST CANNOT STOP, and does not call itself a fence.
+  grep -qE '^[[:space:]]*"_WHAT_THE_DENY_RULES_STOP_AND_WHAT_THEY_CANNOT"' "$f" || cf "(d) the profile has no _WHAT_THE_DENY_RULES_STOP_AND_WHAT_THEY_CANNOT key saying what a deny list cannot stop"
+  s="$(grep -E '^[[:space:]]*"_WHAT_THE_DENY_RULES_STOP_AND_WHAT_THEY_CANNOT"' "$f")"
+  for n in 'pre-push hook' 'QA'"'"'s review' 'linked worktree'; do
+    case "$s" in *"$n"*) : ;; *) cf "(d) the key does not say, for each act a deny list cannot stop, what stops it: it lacks \`$n\` (a push has no landing and no pre-push hook; an edit lands unless QA's review catches it; a linked worktree's copy matches no relative rule)" ;; esac
+  done
+  ! grep -qiE '(^|[^a-z])fences?([^a-z]|$)' "$f" || cf "(d) the profile calls its deny list a fence: a list that names spellings is not a boundary, and says so"
+  finish "the unattended profile refuses the calls a bench let through (each form that skips a gate, a gate's own code, and an edit outside the project), allows the kit's own flow, denies no command its role docs and skills give, and states what a deny list cannot stop (the model's path scope and glob rules proven on planted profiles first; the harness's matcher is not proven)"
 }
 
 # =============================================================================
