@@ -55,8 +55,8 @@
 #   kit_forks_check <card-file> <card-id> <repo> <old-rev> <new-rev> <check-board-path>
 #     process/MANUAL.md § Execution discipline item 6: 'forks:' names every fork ruling the
 #     branch resolved, or 'none'. A '[decision: D-NN]' citation counts as a fork resolved when it
-#     is anywhere on the card except on an AC bullet unchanged since the card left 'todo/', or in
-#     the '## Activity' or '## Out of Scope' section and of an entry the register already held
+#     is anywhere on the card except on an AC bullet unchanged since the card left 'todo/', or outside
+#     the acceptance criteria and of an entry the register already held
 #     then; one of those applies a ruling made elsewhere and does not. The live set a
 #     'forks:' id is checked against is the register on <new-rev> and on <old-rev> (a ruling can
 #     land on the trunk after the branch is cut). With no
@@ -1618,19 +1618,19 @@ kit_ac_drift_check() {
 # ── _forks_cited_ids <card-file> <repo> <leave-commit> <leave-path> <id-shape> [<live-ids>] ────
 #   The D-NN ids the card CITES, for the 'forks:' derivation: every '[decision: D-NN]' in the card
 #   except those on an AC bullet unchanged since the card left 'todo/' — an AC that cites a ruling
-#   made elsewhere applies it, it does not resolve it — and, in
-#   the '## Activity' and '## Out of Scope' sections, those of a ruling in <live-ids> (the entries the register held before the card
-#   left 'todo/' and the window has not changed since, one per line): the card template's own Activity shape is '[decision: D-NN]', a
-#   citation of a ruling already made. A citation in other prose, on a bullet changed or added after
+#   made elsewhere applies it, it does not resolve it — and, outside the acceptance criteria ('## Acceptance Criteria', a refactor
+#   card's '## Behaviors Preserved'), those of a ruling in <live-ids> (the entries the register held before the card
+#   left 'todo/' and the window has not changed since, one per line): the register's format law writes a citation of a ruling already
+#   made as '[decision: D-NN]', wherever the card says so. A citation on a bullet changed or added after
 #   'todo/', or of an id not in <live-ids>, counts. With no leave-todo commit (or none of its bullets
 #   readable) nothing is exempt. The bullet reader is kit_ac_drift_check's, and so is the citation
 #   reader (kit_decisions_cited), over scratch copies: the card minus the unchanged bullet lines and
-#   the two sections, and the two sections alone. The headings match exactly and a fenced line is no heading.
+#   everything outside the acceptance criteria, and that remainder alone. The AC headings match exactly and a fenced line is no heading.
 _forks_cited_ids() {
   local src="$1" repo="$2" leave_commit="$3" leave_path="$4" id_shape="$5" live="${6:-}"
   local _kit_reg_label="$src (a scratch copy of its text)"
   local new_body old_body ac ac_old ac_new skipnos="" scratch line in_body=1 lineno=0
-  local sec_scratch="" in_sec=0 in_fence=0 rec hd sec_id core_ids sec_ids kept=""
+  local sec_scratch="" in_sec=1 in_fence=0 rec hd sec_id core_ids sec_ids kept=""
   if [ -n "$leave_commit" ]; then
     new_body="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}' "$src")"
     old_body="$(git -C "$repo" show "${leave_commit}^:${leave_path}" 2>/dev/null \
@@ -1660,7 +1660,7 @@ _forks_cited_ids() {
     in_fence="${rec%%$'\t'*}"; line="${rec#*$'\t'}"
     lineno=$((lineno + 1))
     case "$line" in "## QA Verdict"*) in_body=0 ;; esac
-    # A heading counts outside a code fence (_qav_fence_flags, the one fence rule), and the two sections are named exactly (trailing blanks aside).
+    # A heading counts outside a code fence (_qav_fence_flags, the one fence rule), and the AC sections are named exactly (trailing blanks aside); the card's start, before any heading, is outside them.
     if [ "$in_fence" = 0 ]; then
       hd="${line%$'\r'}"; hd="${hd%"${hd##*[![:space:]]}"}"
       case "$hd" in
@@ -1668,8 +1668,8 @@ _forks_cited_ids() {
           hd="${hd#\#\#}"; hd="${hd#"${hd%%[![:space:]]*}"}"
           hd="$(printf '%s' "$hd" | tr '[:upper:]' '[:lower:]')"
           case "$hd" in
-            "activity"|"activity ("*|"out of scope"|"out of scope ("*) in_sec=1 ;;
-            *) in_sec=0 ;;
+            "acceptance criteria"|"acceptance criteria ("*|"behaviors preserved"|"behaviors preserved ("*) in_sec=0 ;;
+            *) in_sec=1 ;;
           esac ;;
       esac
     fi
@@ -1789,7 +1789,7 @@ kit_forks_check() {
   fi
 
   # The rulings already made when the card left 'todo/' and unchanged since, up to the window's end: a
-  # bracketed citation of one in the Activity or Out of Scope applies it, so _forks_cited_ids does not
+  # bracketed citation of one outside the acceptance criteria applies it, so _forks_cited_ids does not
   # count it. An entry the window changed (this card amending it, or another card) is not "already made".
   # Nothing is live with no leave commit.
   _forks_live_before=""
@@ -1894,9 +1894,9 @@ $(kit_decisions_touched_by_diff "$repo" "$old_rev" "$new_rev" "$_freg_path" "$_f
   if [ -n "$_forks_missing_ids" ]; then
     kit_refuse 1 forks-contradicted \
       "Error: ${issue_id}'s branch ('${new_rev}') shows a fork 'forks:' does not name: ${_forks_missing_ids}" \
-      "       (a register entry the branch's diff adds or changes, a '[decision: D-NN]' citation anywhere on the card except on an AC bullet unchanged since it left 'todo/' or, in the Activity or Out of Scope, one of a ruling the register held then and has not changed since, or an entry added on the trunk since then whose Provenance, else the subject of the commit that added it, names ${issue_id})." \
+      "       (a register entry the branch's diff adds or changes, a '[decision: D-NN]' citation anywhere on the card except on an AC bullet unchanged since it left 'todo/' or, outside the acceptance criteria, one of a ruling the register held then and has not changed since, or an entry added on the trunk since then whose Provenance, else the subject of the commit that added it, names ${issue_id})." \
       "       'forks: ${_forks_line}' does not account for them." \
-      "Next: if ${issue_id} made the ruling, add the id(s) to 'forks:' on the card and commit it. An entry added on the trunk after the branch was cut counts, and needs no merge of the trunk. A '[decision: D-NN]' on an AC bullet that was changed or added since the card left a todo/ column is a fork whichever ruling it names: keep the citation on the bullet and name the id in 'forks:' ('forks: [D-NN]', a live id, one on the branch or the trunk), which is the exit from this refusal and from forks-ac-changed-uncited. If it only APPLIES a ruling made elsewhere, do not list it: leave an unchanged AC's existing citation as it is; when the card left a todo/ column, a bracketed citation in the Activity or Out of Scope of a ruling the register held then, unchanged since, is already skipped, so write the id without brackets where it still stands (a bracketless mention is not a citation) — 'forks:' is for rulings this card made. Then re-run the command that refused." \
+      "Next: if ${issue_id} made the ruling, add the id(s) to 'forks:' on the card and commit it. An entry added on the trunk after the branch was cut counts, and needs no merge of the trunk. A '[decision: D-NN]' on an AC bullet that was changed or added since the card left a todo/ column is a fork whichever ruling it names: keep the citation on the bullet and name the id in 'forks:' ('forks: [D-NN]', a live id, one on the branch or the trunk), which is the exit from this refusal and from forks-ac-changed-uncited. If it only APPLIES a ruling made elsewhere, do not list it: leave an unchanged AC's existing citation as it is; when the card left a todo/ column, a bracketed citation outside the acceptance criteria of a ruling the register held then, unchanged since, is already skipped, so write the id without brackets where it still stands (a bracketless mention is not a citation) — 'forks:' is for rulings this card made. Then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 

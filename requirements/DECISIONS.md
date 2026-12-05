@@ -302,6 +302,7 @@ PRD, an issue card, anywhere outside this file — is written as that bracketed 
 first honest sentence discussing a retired id would be misread as citing it. Only text that declares
 itself a citation is read as one. `./scripts/check-board.sh` joins the marker to this register's
 `### D-NN` headings and reports a citation resolving to no entry, or to a retired id.
+A card applying a ruling the register held when it left `todo/` may cite it anywhere outside its acceptance criteria; `forks:` names only what the card resolves.
 
 ## What earns an entry
 

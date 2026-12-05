@@ -1026,7 +1026,6 @@ _forks_ablate_live_citations() {
 # is '[decision: D-NN]', so the check must not refuse the shape the template teaches.
 #   (a) Activity cites live D-01, 'forks: none', move-issue.sh dev_complete:   lands
 #   (b) Out of Scope cites live D-01:                                          lands
-#   (c) live D-01 cited in the Activity AND in the Problem prose:              still refused
 #   (d) an entry added on the trunk after pickup, cited in the Activity:       still refused
 #   (e) finish-pr.sh agrees with (a):                                          lands
 #   (f) the live-citation read made empty (ablation): (a) is refused again.
@@ -1046,12 +1045,6 @@ case_forks_check_skips_a_citation_of_a_live_ruling_in_activity_and_out_of_scope(
   _forks_drift_land work-b "$id" oos-live 0 "$ac1" "$(printf '%s\n\n%s' '## Out of Scope' '- Re-deciding the matter: out, per [decision: D-01].')" "none" move
   [ "$_FDL_RC" -eq 0 ] || cf "(b) an Out of Scope [decision: D-01] of a live ruling under 'forks: none' was refused (exit $_FDL_RC): $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)"
   origin_has_path "progress/dev_complete/$id-oos-live.md" || cf "(b) the card did not reach dev_complete/"
-  teardown
-
-  id="$SB_PREFIX-762"
-  _forks_drift_land work-c "$id" prose-live 0 "$ac1" "$(printf '%s\n\n%s\n\n%s\n\n%s' '## Problem' 'The matter is settled by [decision: D-01].' '## Activity' '- 2026-01-02 [Dev] Applied the ruling. [decision: D-01]')" "none" move
-  [ "$_FDL_RC" -ne 0 ] || cf "(c) a live D-01 cited in the Problem prose was exempted along with the Activity citation"
-  grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "(c) no progress record carries refusal=forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
   teardown
 
   id="$SB_PREFIX-763"
@@ -1088,7 +1081,72 @@ case_forks_check_skips_a_citation_of_a_live_ruling_in_activity_and_out_of_scope(
     || cf "ABLATION INVALID — the ablated landing was refused, but not as forks-contradicted, so the refusal is not the citation read's: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
   teardown
 
-  finish "forks: skips a '[decision: D-NN]' citation in the Activity or Out of Scope of a ruling already live when the card left todo/ (move-issue.sh and finish-pr.sh agree), still counts one cited elsewhere on the card or of an entry added after pickup, and the live-citation read is ablation-proven"
+  finish "forks: skips a '[decision: D-NN]' citation in the Activity or Out of Scope of a ruling already live when the card left todo/ (move-issue.sh and finish-pr.sh agree), still counts one of an entry added after pickup, and the live-citation read is ablation-proven"
+}
+
+# _forks_ablate_sections — the hook for the ablation row: the sandbox's qa-gate.sh exempts only the Activity and
+# Out of Scope sections, as it did before the exemption reached the rest of the card.
+_forks_ablate_sections() {
+  local lib="$SB_WORK/scripts/lib/qa-gate.sh"
+  grep -qF '"acceptance criteria"|"acceptance criteria ("*|"behaviors preserved"|"behaviors preserved ("*) in_sec=0 ;;' "$lib" \
+    || { _control_did_not_run "find the acceptance-criteria section headings in lib/qa-gate.sh"; return 0; }
+  sed -i.bak -e 's/"acceptance criteria"|"acceptance criteria ("\*|"behaviors preserved"|"behaviors preserved ("\*) in_sec=0 ;;/"activity"|"activity ("*|"out of scope"|"out of scope ("*) in_sec=1 ;;/' \
+    -e 's/^\( *\)\*) in_sec=1 ;;$/\1*) in_sec=0 ;;/' "$lib" && rm -f "$lib.bak"
+  grep -qF '"activity"|"activity ("*|"out of scope"' "$lib" || _control_did_not_run "plant the section-list ablation in lib/qa-gate.sh"
+  return 0
+}
+
+# =============================================================================
+# CASE — A '[decision: D-NN]' CITATION OF A RULING ALREADY LIVE WHEN THE CARD LEFT 'todo/' APPLIES IT WHEREVER IT
+# STANDS OUTSIDE THE ACCEPTANCE CRITERIA. The register's format law writes a citation as that bracketed token, so a
+# PM's 'Rulings:' line in References is one; it is not a fork the card resolved.
+#   (a) References cites live D-01, 'forks: none', move-issue.sh dev_complete:    lands
+#   (b) finish-pr.sh agrees with (a):                                             lands
+#   (c) live D-01 cited in the Problem prose and the Activity:                    lands
+#   (d) AC1 changed to cite live D-01 while References cites it too:              refused, the Next: saying where
+#       an applied ruling may stand (outside the acceptance criteria)
+#   (e) the section list restored to the Activity and Out of Scope (ablation):    (a) is refused again.
+# RED FIRST: (a), (b), (c), (d)'s Next: fail on a check that exempts only the Activity and Out of Scope.
+# =============================================================================
+case_forks_check_skips_a_live_citation_outside_the_acceptance_criteria() {
+  cf_reset
+  local id ac1="- [ ] AC1 — the sandbox's seeded behaviour holds."
+  local refs='s/^## Acceptance Criteria$/## References\n\n- **Rulings:** [decision: D-01]\n\n## Acceptance Criteria/'
+
+  id="$SB_PREFIX-772"
+  _FDL_EDIT="$refs" _forks_drift_land work-a "$id" refs-live 0 "$ac1" "" "none" move
+  [ "$_FDL_RC" -eq 0 ] || cf "(a) a References [decision: D-01] of a live ruling under 'forks: none' was refused (exit $_FDL_RC): $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/dev_complete/$id-refs-live.md" || cf "(a) the card did not reach dev_complete/"
+  teardown
+
+  id="$SB_PREFIX-773"
+  _FDL_EDIT="$refs" _forks_drift_land work-b "$id" refs-live-fin 0 "$ac1" "" "none" finish
+  [ "$_FDL_RC" -eq 0 ] || cf "(b) finish-pr.sh refused a References [decision: D-01] of a live ruling under 'forks: none' (exit $_FDL_RC): $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$id-refs-live-fin.md" || cf "(b) the card did not advance to qa_complete/"
+  teardown
+
+  id="$SB_PREFIX-774"
+  _forks_drift_land work-c "$id" prose-live 0 "$ac1" "$(printf '%s\n\n%s\n\n%s\n\n%s' '## Problem' 'The matter is settled by [decision: D-01].' '## Activity' '- 2026-01-02 [Dev] Applied the ruling. [decision: D-01]')" "none" move
+  [ "$_FDL_RC" -eq 0 ] || cf "(c) a live D-01 cited in the Problem prose and the Activity was refused (exit $_FDL_RC): $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/dev_complete/$id-prose-live.md" || cf "(c) the card did not reach dev_complete/"
+  teardown
+
+  id="$SB_PREFIX-775"
+  _FDL_EDIT="$refs" _forks_drift_land work-d "$id" refs-ac 0 "- [ ] AC1 — the sandbox's seeded behaviour holds, per a ruling [decision: D-01]." "" "none" move
+  [ "$_FDL_RC" -ne 0 ] || cf "(d) a changed AC1 citing D-01 landed under 'forks: none' because References cites it too"
+  grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
+  case "$_FDL_OUT" in *"does not name: D-01"*) : ;; *) cf "(d) the refusal does not name D-01: $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$_FDL_OUT" in *"outside the acceptance criteria"*) : ;; *) cf "(d) the Next: does not say an applied ruling may be cited outside the acceptance criteria: $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-900)" ;; esac
+  teardown
+
+  id="$SB_PREFIX-776"
+  _FDL_EDIT="$refs" _FDL_HOOK=_forks_ablate_sections _forks_drift_land work-e "$id" refs-live-abl 0 "$ac1" "" "none" move
+  [ "$_FDL_RC" -ne 0 ] || cf "ABLATION FAILED — with the exemption held to the Activity and Out of Scope, a References [decision: D-01] still landed, so (a)'s pass is not attributable to the section list"
+  grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null \
+    || cf "ABLATION INVALID — the ablated landing was refused, but not as forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
+  teardown
+
+  finish "forks: skips a '[decision: D-NN]' citation of a ruling already live when the card left todo/ wherever it stands outside the acceptance criteria — References, Problem or Activity (move-issue.sh and finish-pr.sh agree) — still counts one on a changed AC bullet, and the section list is ablation-proven"
 }
 
 # Hooks for the ablation rows below: each edits the sandbox's qa-gate.sh BEFORE it is published, because a
@@ -1102,8 +1160,8 @@ _forks_ablate_amended_live() {
 }
 _forks_ablate_heading_prefix() {
   local lib="$SB_WORK/scripts/lib/qa-gate.sh"
-  grep -qF '"activity"|"activity ("*|"out of scope"|"out of scope ("*)' "$lib" || { _control_did_not_run "find the exact section headings in lib/qa-gate.sh"; return 0; }
-  sed -i.bak 's/"activity"|"activity ("\*|"out of scope"|"out of scope ("\*)/"activity"*|"out of scope"*)/' "$lib" && rm -f "$lib.bak"
+  grep -qF '"acceptance criteria"|"acceptance criteria ("*|"behaviors preserved"|"behaviors preserved ("*)' "$lib" || { _control_did_not_run "find the exact section headings in lib/qa-gate.sh"; return 0; }
+  sed -i.bak 's/"acceptance criteria"|"acceptance criteria ("\*|"behaviors preserved"|"behaviors preserved ("\*)/"acceptance criteria"*|"behaviors preserved"*)/' "$lib" && rm -f "$lib.bak"
   return 0
 }
 _forks_ablate_fence() {
@@ -1142,10 +1200,10 @@ _forks_amend_cite_land() {
 #   (a) a card that AMENDS live D-01 itself on the trunk after pickup and cites it in the Activity under
 #       'forks: none' is refused: an entry the window changed is not "already made";
 #   (b) ablation of (a): without the subtraction it lands;
-#   (c) a heading that only BEGINS like '## Activity' opens no exempt section;
-#   (d) a '## Out of Scope' line inside a code fence opens none;
+#   (c) a heading that only BEGINS like '## Acceptance Criteria' opens no AC section: a live D-01 under it is applied;
+#   (d) a '## Problem' line inside a code fence closes no AC section: a live D-01 on a bullet added below it counts;
 #   (e) the Next: says the skip applies to a card that left a todo/ column.
-# RED FIRST: (a), (c), (d), (e) fail on the check as it first read the exempt sections.
+# RED FIRST: (a), (c), (d), (e) fail on the check as it first read the sections.
 # =============================================================================
 case_forks_check_live_citation_exemption_has_edges() {
   cf_reset
@@ -1164,28 +1222,28 @@ case_forks_check_live_citation_exemption_has_edges() {
   teardown
 
   id="$SB_PREFIX-768"
-  _forks_drift_land work-c "$id" lookalike 0 "$ac1" "$(printf '%s\n\n%s' '## Activity log of rulings' 'This card decides [decision: D-01].')" "none" move
-  [ "$_FDL_RC" -ne 0 ] || cf "(c) a live D-01 cited under a heading that only begins with '## Activity' was exempted"
-  grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "(c) no progress record carries refusal=forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
+  _forks_drift_land work-c "$id" lookalike 0 "$ac1" "$(printf '%s\n\n%s' '## Acceptance Criteria notes' 'The matter is settled by [decision: D-01].')" "none" move
+  [ "$_FDL_RC" -eq 0 ] || cf "(c) a live D-01 cited under a heading that only begins with '## Acceptance Criteria' was read as an AC section (exit $_FDL_RC): $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)"
   teardown
 
   id="$SB_PREFIX-769"
-  _FDL_HOOK=_forks_ablate_heading_prefix _forks_drift_land work-c2 "$id" lookalike-abl 0 "$ac1" "$(printf '%s\n\n%s' '## Activity log of rulings' 'This card decides [decision: D-01].')" "none" move
-  [ "$_FDL_RC" -eq 0 ] || cf "ABLATION FAILED — with the headings matched by prefix the lookalike was still refused (exit $_FDL_RC), so (c) is not attributable to the exact match"
+  _FDL_HOOK=_forks_ablate_heading_prefix _forks_drift_land work-c2 "$id" lookalike-abl 0 "$ac1" "$(printf '%s\n\n%s' '## Acceptance Criteria notes' 'The matter is settled by [decision: D-01].')" "none" move
+  [ "$_FDL_RC" -ne 0 ] || cf "ABLATION FAILED — with the headings matched by prefix the lookalike still landed, so (c) is not attributable to the exact match"
+  grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "ABLATION INVALID — the ablated landing was refused, but not as forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
   teardown
 
   id="$SB_PREFIX-770"
-  _forks_drift_land work-d "$id" fenced 0 "$ac1" "$(printf '%s\n%s\n%s\n%s\n\n%s' '## Problem' '```' '## Out of Scope' '```' 'This card settles the matter: [decision: D-01].')" "none" move
-  [ "$_FDL_RC" -ne 0 ] || cf "(d) a live D-01 cited after a fenced '## Out of Scope' line was exempted"
+  _forks_drift_land work-d "$id" fenced 0 "$(printf '%s\n%s\n%s\n\n%s\n%s' '```' '## Problem' '```' "$ac1" '- [ ] AC3 — added after pickup, per [decision: D-01].')" "" "none" move
+  [ "$_FDL_RC" -ne 0 ] || cf "(d) a live D-01 on a bullet added after a fenced '## Problem' line was exempted"
   grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
   teardown
 
   id="$SB_PREFIX-771"
-  _FDL_HOOK=_forks_ablate_fence _forks_drift_land work-d2 "$id" fenced-abl 0 "$ac1" "$(printf '%s\n%s\n%s\n%s\n\n%s' '## Problem' '```' '## Out of Scope' '```' 'This card settles the matter: [decision: D-01].')" "none" move
+  _FDL_HOOK=_forks_ablate_fence _forks_drift_land work-d2 "$id" fenced-abl 0 "$(printf '%s\n%s\n%s\n\n%s\n%s' '```' '## Problem' '```' "$ac1" '- [ ] AC3 — added after pickup, per [decision: D-01].')" "" "none" move
   [ "$_FDL_RC" -eq 0 ] || cf "ABLATION FAILED — with the fence ignored the fenced heading was still refused (exit $_FDL_RC), so (d) is not attributable to the fence reader"
   teardown
 
-  finish "forks: a live-ruling citation in the Activity or Out of Scope is not skipped for an entry the card itself amended after pickup, under a heading that only begins like the section's, or after a fenced heading line; the Next: says the skip is for a card that left a todo/ column; each edge is ablation-proven"
+  finish "forks: a live-ruling citation outside the acceptance criteria is not skipped for an entry the card itself amended after pickup, or on a bullet below a fenced heading line; a heading that only begins like the AC section's opens none; the Next: says the skip is for a card that left a todo/ column; each edge is ablation-proven"
 }
 
 # _forks_pad_card <file> — append the template boilerplate real cards share (a long fixed section),

@@ -297,6 +297,7 @@ columns and never the cards.*
 ### Changed
 
 - **The start skill now tells an unattended session how to read what it names, and that a call joining its probes is denied whole.** Each version or environment probe is its own call (a call joined with `;`, `&&`, `|`, redirection or a loop is denied whole under the unattended profile), a file is read with the Read tool, `core.hooksPath` is read from `./scripts/check-board.sh`'s "git hooks:" line rather than probed, and the module offer says it is attended only before it names `module.sh`. The profile is unchanged. No action.
+- **A `[decision: D-NN]` citation of a ruling the register already held when the card left `todo/` no longer counts as a fork the card resolved wherever it stands outside the acceptance criteria.** Writing a PM's `Rulings:` line in References, as the register's format law says, no longer refuses `dev_complete` under `forks: none`; before, only the Activity and Out of Scope were exempt. A citation on an acceptance-criteria bullet changed or added since `todo/`, or of a ruling added or changed since, still counts. No action.
 
 ## [0.14.1] — 2026-12-03
 
