@@ -13,7 +13,8 @@ your memory of it.
 ## 1. Check the environment
 
 - **Who is watching:** `printenv KIT_UNATTENDED` prints `1` on an unattended launch (§ 4) and nothing otherwise. An
-  unattended profile allows this section's probes as written, not another form of them.
+  unattended profile allows each probe in this section as written, so make each its own call and read a file with the Read tool: a call
+  joined with `;`, `&&`, `|`, redirection or a loop is denied whole.
 - **Git and bash** are the kit core's only hard requirement (the project's `PROJECT.md` may name more tools it needs, and a module the project enables states what it needs).
   Confirm both are on `PATH` (`git --version`, `bash --version`). If either is missing, stop
   here and tell the human what to install — nothing else in this skill can run without them.
@@ -22,7 +23,7 @@ your memory of it.
   nothing says so. If it is older, stop here and tell the human to update Claude Code first.
 - **The Claude Code hooks are opt-in.** Until `.claude/settings.json` exists, the editor-tool hat gate and the
   agent record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
-  `./scripts/check-board.sh` reads it back, and in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
+  `./scripts/check-board.sh` reads it back (its "git hooks:" line, which the folded report prints only when it is not wired, `--full` always, and a tree not yet started never), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
   Activating them is the human's decision, not yours, and the harness will refuse your own write of
   that file. Hand the human this act: in your own terminal, at the project root, run
   `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve
@@ -61,7 +62,7 @@ Before deciding which path to take, look for what already exists:
 
 `check-board.sh`'s arm `[g]` verdict is the authority on **has day one finished** — use it to
 decide which of the two paths below to take, rather than inferring it from the signals above
-yourself. The signals above are for explaining the verdict to the human, not for overriding it.
+yourself.
 
 ## 3. Day one has not finished — walk `process/SEED.md`
 
@@ -105,9 +106,9 @@ Give whoever (or whatever) is reading a short, concrete status, derived live rat
     archived, or (for the Dev set) departed from (`.claude/skills/README.md`: derive, don't recall).
   - **Common next actions**, if evident from the board: resume an `in_progress` item, pick up the
     next `todo`, or review something sitting in `dev_complete`.
-  - **Optional modules** — `./scripts/module.sh list` shows what the kit ships, what each needs and what is
+  - **Optional modules** (attended only: the unattended profile denies `module.sh`) — `./scripts/module.sh list` shows what the kit ships, what each needs and what is
     enabled (`process/MODULES.md` § The catalogue). Offer one only when the person's request is something it provides;
-    enable it on their yes, never on your own. Attended only: the unattended profile denies `module.sh`.
+    enable it on their yes, never on your own.
 
   Ask what they want to do, then hand off to the relevant role doc or skill — this skill's job
   ends at the handoff; it does not perform the work itself.
@@ -129,8 +130,6 @@ Give whoever (or whatever) is reading a short, concrete status, derived live rat
   3. If no next action is evident, or a real decision is needed first (which role, which item,
      a fork the status can't settle), **file it through `./scripts/ask.sh`** with a working
      default and proceed under that default — never end the turn on the open question itself.
-  This skill's job still ends at the handoff: the unattended branch hands off to a chosen action,
-  not a chosen-by-asking one.
 
 ## What this skill deliberately does not do
 

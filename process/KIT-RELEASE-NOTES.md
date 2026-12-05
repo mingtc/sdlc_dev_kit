@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **The start skill now tells an unattended session how to read what it names, and that a call joining its probes is denied whole.** Each version or environment probe is its own call (a call joined with `;`, `&&`, `|`, redirection or a loop is denied whole under the unattended profile), a file is read with the Read tool, `core.hooksPath` is read from `./scripts/check-board.sh`'s "git hooks:" line rather than probed, and the module offer says it is attended only before it names `module.sh`. The profile is unchanged. No action.
 
 ## [0.14.1] — 2026-12-03
 

@@ -1399,12 +1399,16 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 #   DERIVED  the population is the start skill's own text, never a list typed here: every inline code span that holds a space and does not open with `<`, and every line of a
 #            fenced block (_up_start_cmds; a one-word span and a span wrapped across two lines are not selected), plus the tools its hat step names in backticks (`Edit`, `Write`). The CLASS of each command (the agent runs it unattended; attended
 #            only, its script named in _NOT_ALLOWED_UNATTENDED; a human's act) is a judgement, held in _up_class: a command the table does not know fails the case, so a
-#            command added to the skill is classified before it ships.
+#            command added to the skill is classified before it ships. A SETTING the skill names in a span of one word (a dotted git config key such as `core.hooksPath`, an
+#            environment variable such as `KIT_UNATTENDED`) is read by a command too, so it is in the population (_up_settings) and needs a route (_up_setting_route) that the profile
+#            allows and that the same bullet names; a setting the table does not know fails the case.
 #   MODELLED the harness's matching rule, from three sources, none of them the harness: (1) the profile's own account (_THE_ALLOW_LIST_AND_WHERE_IT_CAME_FROM): a compound command
 #            (&&, ||, ;, |) runs only when every part is allowed, and an allow rule does not match past a leading NAME=value; (2) the permissions documentation as a past
 #            dogfood run read it: `Bash(<prefix>:*)` matches the prefix at a word boundary, a rule without `:*` matches the exact command, a `*` elsewhere is a glob,
 #            a deny wins over an allow; (3) the denials observed under this profile: a `Write` is refused while the bare `Edit` rule stands, so a bare `Edit` does not cover a `Write`;
 #            (4) the documentation: a `Write` is checked against `Edit(<path>)` rules, and a `Write(<path>)` rule is accepted and never matched.
+#   JOINED   a call that joins probes with `;`, `&&`, `|`, redirection or a loop is denied whole when any part is unlisted, so the skill says each probe is its own call and a file is read
+#            with the Read tool (a literal check on the "Who is watching" bullet), and an attended-only command is preceded, in its own bullet, by the words that say so.
 #   LIMITS   it cannot prove the harness's matcher (a `:*` the harness reads as a legacy suffix only at the end of a pattern once matched nothing, so a model that ignores that
 #            class of surprise reads green on a dead rule), and it splits a compound without reading quotes. The next-best measures: the Verify: line of the release note (the real file carries the entries), the planted profiles below (the model's own ablation),
 #            and the denied calls among the first five of each successor in the next unattended hour.
@@ -1469,6 +1473,40 @@ _up_start_cmds() {
         s = substr(line, RSTART + 1, RLENGTH - 2); line = substr(line, RSTART + RLENGTH)
         if (s ~ / / && s !~ /^</) print s } }' "$1"
 }
+# _up_settings <SKILL.md> — the settings the skill names in a span of one word, one per line: a dotted git config key in camelCase, an environment variable name (a trailing =value dropped).
+_up_settings() {
+  awk '
+    /^[[:space:]]*```/ { f = !f; next }
+    f { next }
+    { line = $0
+      while (match(line, /`[^`]+`/)) {
+        s = substr(line, RSTART + 1, RLENGTH - 2); line = substr(line, RSTART + RLENGTH)
+        sub(/=.*$/, "", s)
+        if (s ~ /^[a-z][a-z0-9-]*\.[a-z]*[A-Z][A-Za-z]*$/ || s ~ /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/) print s } }' "$1" | sort -u
+}
+# _up_setting_route <setting> — the allowed command the skill must give for reading it (a judgement, like _up_class); "new" when this table does not know it.
+_up_setting_route() {
+  case "$1" in
+    KIT_UNATTENDED) echo 'printenv KIT_UNATTENDED' ;;
+    core.hooksPath) echo './scripts/check-board.sh' ;;
+    *) echo new ;;
+  esac
+}
+# _up_block_has <SKILL.md> <a> <b> — exit 0 when one bullet or paragraph of the skill holds both strings.
+_up_block_has() {
+  awk -v a="$2" -v b="$3" '
+    function chk() { if (index(buf, a) && index(buf, b)) hit = 1 }
+    /^[[:space:]]*- / || /^#/ || /^[[:space:]]*$/ { chk(); buf = "" }
+    { buf = buf "\n" $0 }
+    END { chk(); exit hit ? 0 : 1 }' "$1"
+}
+# _up_attended_first <SKILL.md> <command> — prints ok when the words "attended only" come before the command's first appearance in its own bullet, else bad (nothing when it never appears).
+_up_attended_first() {
+  awk -v c="$2" '
+    /^[[:space:]]*- / || /^#/ || /^[[:space:]]*$/ { buf = "" }
+    { buf = buf "\n" $0; i = index(buf, c)
+      if (i) { print (tolower(substr(buf, 1, i - 1)) ~ /attended only/) ? "ok" : "bad"; exit } }' "$1"
+}
 # _up_class <command> — allow (an unattended agent runs it: the profile must allow it), route (attended only: its script is named in _NOT_ALLOWED_UNATTENDED),
 # human (a human's act: the profile must not allow it), or new (this table does not know it).
 _up_class() {
@@ -1510,6 +1548,13 @@ case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives(
   [ "$(_up_decide "$ctl/e.json" Write .kit/session-role)" = unlisted ]                  || s="$s a bare Edit rule allowed a Write;"
   printf 'a `git --version` and `cp x y` and `<a b>` and `Edit`\n```sh\n. ./a.sh && f x\n```\nand `printenv Z`\n' > "$ctl/s.md"
   [ "$(_up_start_cmds "$ctl/s.md" | tr '\n' '|')" = 'git --version|cp x y|. ./a.sh && f x|printenv Z|' ] || s="$s the derivation misread a planted skill;"
+  printf 'a `core.hooksPath` and `KIT_UNATTENDED=1` and `settings.json` and `PRD` and `A_B`\n```sh\nX_Y\n```\n' > "$ctl/k.md"
+  [ "$(_up_settings "$ctl/k.md" | tr '\n' '|')" = 'A_B|KIT_UNATTENDED|core.hooksPath|' ] || s="$s the settings derivation misread a planted skill;"
+  printf -- '- one `x.y` and run foo\n  more\n\n- two foo\n' > "$ctl/b.md"
+  _up_block_has "$ctl/b.md" 'x.y' 'foo' || s="$s a bullet holding both strings was not found;"
+  ! _up_block_has "$ctl/b.md" 'x.y' 'two' || s="$s two bullets were read as one;"
+  printf -- '- (attended only) run foo\n- run bar (attended only)\n' > "$ctl/a.md"
+  [ "$(_up_attended_first "$ctl/a.md" foo)" = ok ] && [ "$(_up_attended_first "$ctl/a.md" bar)" = bad ] || s="$s the attended-only position check misread a planted skill;"
   [ -z "$s" ] || _fixture_die "the profile-matching model misread a planted profile:$s"
   rm -rf "$ctl"
   # THE SUBJECT.
@@ -1520,7 +1565,8 @@ case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives(
     case "$k" in
       allow) d="$(_up_bash "$f" "$c")"; [ "$d" = allowed ] || cf "(b) the start skill gives \`$c\`, which the unattended profile does not allow ($d) — under dontAsk it is refused with no message" ;;
       route) s="$(printf '%s\n' "$c" | grep -oE '[a-z0-9-]+\.sh' | head -1)"
-             _ask_posture_exempt "$f" | grep -x "$s" >/dev/null || cf "(b) the start skill gives \`$c\` and _NOT_ALLOWED_UNATTENDED does not name $s with its route" ;;
+             _ask_posture_exempt "$f" | grep -x "$s" >/dev/null || cf "(b) the start skill gives \`$c\` and _NOT_ALLOWED_UNATTENDED does not name $s with its route"
+             [ "$(_up_attended_first "$skill" "$c")" = ok ] || cf "(c) the start skill gives \`$c\` before it says, in the same bullet, that it is attended only: an unattended reader meets the command first" ;;
       human) d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(b) the profile allows \`$c\`, which the start skill gives to a human" ;;
       *) cf "(a) the start skill gives \`$c\`, which this case has not classified: add it to _up_class as allow (and allow it in the profile), route (and name its script in _NOT_ALLOWED_UNATTENDED), or human" ;;
     esac
@@ -1532,6 +1578,23 @@ EOF
   [ -n "$s" ] || cf "(c) the start skill has no unattended branch ending at '## What this skill deliberately does not do'"
   ! printf '%s\n' "$s" | grep -F 'module.sh' >/dev/null || cf "(c) the start skill's unattended branch gives module.sh, which the profile denies"
   awk '/\*\*Optional modules\*\*/ { f = 1 } f && /^$/ { exit } f' "$skill" | grep -iF 'attended only' >/dev/null || cf "(c) the start skill's module offer does not say it is attended only"
+  # a setting named in a span of one word has an allowed route, given in the bullet that names it
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    k="$(_up_setting_route "$c")"
+    if [ "$k" = new ]; then cf "(f) the start skill names the setting \`$c\`, which this case has not given a route: add it to _up_setting_route with the allowed command that reads it"; continue; fi
+    d="$(_up_bash "$f" "$k")"
+    [ "$d" = allowed ] || cf "(f) the route for \`$c\` is \`$k\`, which the unattended profile does not allow ($d)"
+    _up_block_has "$skill" "$c" "$k" || cf "(f) no bullet of the start skill names both the setting \`$c\` and \`$k\`, the allowed command that reads it, so a session invents its own read"
+    case "$k" in *"$c"*) : ;; *) _up_block_has "$skill" "$c" 'do not probe' || cf "(f) the bullet that names the setting \`$c\` does not tell the reader not to probe it: \`$k\` is not a direct read, so a session reads it its own way" ;; esac
+  done <<EOF
+$(_up_settings "$skill")
+EOF
+  # the skill says a joined call is denied whole, that each probe is its own call, and that a file is read with the Read tool
+  s="$(awk '/\*\*Who is watching:\*\*/ { f = 1; print; next } f && /^- / { exit } f { print }' "$skill")"
+  for k in 'its own call' 'denied whole' 'Read tool'; do
+    printf '%s\n' "$s" | grep -F "$k" >/dev/null || cf "(g) the start skill's 'Who is watching' bullet does not say '$k': a successor joins the section's probes into one call that is denied whole"
+  done
   # the hat: every tool the hat step names may write the hat file
   tools="$(awk '/^- \*\*Declare your hat/ { f = 1; print; next } f && /^- / { exit } f { print }' "$skill" | grep -oE '`(Edit|Write)`' | tr -d '`' | sort -u)"
   [ -n "$tools" ] || cf "(d) the start skill's hat step names no tool for writing .kit/session-role"
