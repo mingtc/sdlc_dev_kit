@@ -1606,6 +1606,38 @@ EOF
 }
 
 # =============================================================================
+# CASE — THE UNATTENDED PROFILE TELLS THE PROJECT TO ADD ITS OWN TOOLCHAIN ALLOW RULES.
+# The kit cannot know a project's test runner, build or formatter, so the shipped profile does not allow them and a call to one is denied with no message. The one place an adopter
+# reads before an unattended launch is the profile's own `_README` key, so that key must say (a) the project adds exact allow rules for its own toolchain, (b) to its own copy of the
+# profile, and (c) that without them a call is denied with no message. The model is proven on planted keys first (a key with one clause missing must read as missing).
+# =============================================================================
+_toolchain_sentence_missing() {  # <profile file>: print each clause its _README key lacks
+  local line k out=""
+  line="$(grep -F '"_README"' "$1" | head -1)"
+  for k in 'own toolchain' 'your copy' 'denied with no message'; do
+    printf '%s\n' "$line" | grep -F "$k" >/dev/null || out="$out [$k]"
+  done
+  printf '%s\n' "$out"
+}
+case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rules() {
+  cf_reset
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl m
+  [ -f "$f" ] || _fixture_die "case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rules: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+  ctl="$(mktemp -d)" || _fixture_die "case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rules: mktemp -d failed"
+  printf '{\n  "_README": "add allow rules for your own toolchain to your copy; a call is denied with no message.",\n  "_OTHER": "x"\n}\n' > "$ctl/ok.json"
+  printf '{\n  "_README": "add allow rules for your own toolchain to your copy; a call is denied with no message.",\n  "_OTHER": "x"\n}\n' | sed 's/own toolchain/own tools/' > "$ctl/a.json"
+  printf '{\n  "_README": "x",\n  "_OTHER": "own toolchain your copy denied with no message"\n}\n' > "$ctl/other.json"
+  m="$(_toolchain_sentence_missing "$ctl/ok.json")"
+  [ "$m" = "" ] || _fixture_die "the toolchain-sentence reader misread a planted key that carries every clause:$m"
+  [ "$(_toolchain_sentence_missing "$ctl/a.json")" = " [own toolchain]" ] || _fixture_die "the toolchain-sentence reader did not report a planted key missing one clause"
+  [ -n "$(_toolchain_sentence_missing "$ctl/other.json")" ] || _fixture_die "the toolchain-sentence reader read a clause held by another key"
+  rm -rf "$ctl"
+  m="$(_toolchain_sentence_missing "$f")"
+  [ -z "$m" ] || cf "the unattended profile's _README does not say, where an adopter reads before a launch, that the project adds its own toolchain allow rules to its copy: missing$m"
+  finish "the unattended profile's _README says the project adds exact allow rules for its own toolchain to its own copy, and that a call without them is denied with no message (each clause matched literally on the one key; the reader proven on planted keys first)"
+}
+
+# =============================================================================
 # CASE — THE UNATTENDED PROFILE DENIES THE FORMS THAT SKIP THE GATES, KEEPS EDITS INSIDE THE PROJECT, AND KEEPS THE KIT'S OWN FLOW ALLOWED.
 # A deny list is read by what it names, and a rule that matches nothing reads as armed. So the profile is held against the calls a bench let through (each must be refused under
 # `--permission-mode dontAsk`: a deny rule matches it, or no allow rule covers it), and against the calls the kit itself tells an agent to type (none may be denied):
