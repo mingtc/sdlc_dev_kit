@@ -1375,7 +1375,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   # THE SUBJECT.
   out="$(_ask_posture_gaps "$f" "$t")"
   n="$(printf '%s\n' "$out" | awk '/^--$/ {exit} {print}' | tr '\n' ' ')"
-  [ -z "$n" ] || cf "(b) the role docs and skills tell an agent to run script(s) the allow list neither allows nor exempts: ${n}— under dontAsk that step is denied with no message"
+  [ -z "$n" ] || cf "(b) the role docs and skills tell an agent to run script(s) the allow list neither allows nor exempts: ${n}— under dontAsk that step is denied by the harness"
   n="$(printf '%s\n' "$out" | awk 'f {print} /^--$/ {f=1}' | tr '\n' ' ')"
   [ -z "$n" ] || cf "(a) the allow list names script(s) the kit does not ship: $n"
   for n in $(_ask_posture_exempt "$f"); do
@@ -1500,12 +1500,12 @@ _up_block_has() {
     { buf = buf "\n" $0 }
     END { chk(); exit hit ? 0 : 1 }' "$1"
 }
-# _up_attended_first <SKILL.md> <command> — prints ok when the words "attended only" come before the command's first appearance in its own bullet, else bad (nothing when it never appears).
+# _up_attended_first <SKILL.md> <command> — prints ok when the words "attended only" (not "unattended only") come before the command's first appearance in its own bullet, else bad (nothing when it never appears).
 _up_attended_first() {
   awk -v c="$2" '
     /^[[:space:]]*- / || /^#/ || /^[[:space:]]*$/ { buf = "" }
     { buf = buf "\n" $0; i = index(buf, c)
-      if (i) { print (tolower(substr(buf, 1, i - 1)) ~ /attended only/) ? "ok" : "bad"; exit } }' "$1"
+      if (i) { print (tolower(substr(buf, 1, i - 1)) ~ /(^|[^n])attended only/) ? "ok" : "bad"; exit } }' "$1"
 }
 # _up_class <command> — allow (an unattended agent runs it: the profile must allow it), route (attended only: its script is named in _NOT_ALLOWED_UNATTENDED),
 # human (a human's act: the profile must not allow it), or new (this table does not know it).
@@ -1553,8 +1553,8 @@ case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives(
   printf -- '- one `x.y` and run foo\n  more\n\n- two foo\n' > "$ctl/b.md"
   _up_block_has "$ctl/b.md" 'x.y' 'foo' || s="$s a bullet holding both strings was not found;"
   ! _up_block_has "$ctl/b.md" 'x.y' 'two' || s="$s two bullets were read as one;"
-  printf -- '- (attended only) run foo\n- run bar (attended only)\n' > "$ctl/a.md"
-  [ "$(_up_attended_first "$ctl/a.md" foo)" = ok ] && [ "$(_up_attended_first "$ctl/a.md" bar)" = bad ] || s="$s the attended-only position check misread a planted skill;"
+  printf -- '- (attended only) run foo\n- run bar (attended only)\n- (unattended only) run baz\n' > "$ctl/a.md"
+  [ "$(_up_attended_first "$ctl/a.md" foo)" = ok ] && [ "$(_up_attended_first "$ctl/a.md" bar)" = bad ] && [ "$(_up_attended_first "$ctl/a.md" baz)" = bad ] || s="$s the attended-only position check misread a planted skill;"
   [ -z "$s" ] || _fixture_die "the profile-matching model misread a planted profile:$s"
   rm -rf "$ctl"
   # THE SUBJECT.
@@ -1578,7 +1578,7 @@ EOF
   [ -n "$s" ] || cf "(c) the start skill has no unattended branch ending at '## What this skill deliberately does not do'"
   ! printf '%s\n' "$s" | grep -F 'module.sh' >/dev/null || cf "(c) the start skill's unattended branch gives module.sh, which the profile denies"
   awk '/\*\*Optional modules\*\*/ { f = 1 } f && /^$/ { exit } f' "$skill" | grep -iF 'attended only' >/dev/null || cf "(c) the start skill's module offer does not say it is attended only"
-  # a setting named in a span of one word has an allowed route, given in the bullet that names it
+  # a setting named in a span of one word has an allowed route, given in a bullet that names it
   while IFS= read -r c; do
     [ -n "$c" ] || continue
     k="$(_up_setting_route "$c")"
@@ -1607,14 +1607,14 @@ EOF
 
 # =============================================================================
 # CASE — THE UNATTENDED PROFILE TELLS THE PROJECT TO ADD ITS OWN TOOLCHAIN ALLOW RULES.
-# The kit cannot know a project's test runner, build or formatter, so the shipped profile does not allow them and a call to one is denied with no message. The one place an adopter
+# The kit cannot know a project's test runner, build or formatter, so the shipped profile does not allow a direct call to them and one is denied by the harness, with nothing that names the rule to add. The one place an adopter
 # reads before an unattended launch is the profile's own `_README` key, so that key must say (a) the project adds exact allow rules for its own toolchain, (b) to its own copy of the
-# profile, and (c) that without them a call is denied with no message. The model is proven on planted keys first (a key with one clause missing must read as missing).
+# profile, and (c) that without them a direct call is denied by the harness with nothing that names the rule to add. The model is proven on planted keys first (a key with one clause missing must read as missing).
 # =============================================================================
 _toolchain_sentence_missing() {  # <profile file>: print each clause its _README key lacks
   local line k out=""
   line="$(grep -F '"_README"' "$1" | head -1)"
-  for k in 'own toolchain' 'your copy' 'denied with no message'; do
+  for k in 'own toolchain' 'your copy' 'nothing that names the rule to add'; do
     printf '%s\n' "$line" | grep -F "$k" >/dev/null || out="$out [$k]"
   done
   printf '%s\n' "$out"
@@ -1624,17 +1624,17 @@ case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rul
   local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl m
   [ -f "$f" ] || _fixture_die "case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rules: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   ctl="$(mktemp -d)" || _fixture_die "case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rules: mktemp -d failed"
-  printf '{\n  "_README": "add allow rules for your own toolchain to your copy; a call is denied with no message.",\n  "_OTHER": "x"\n}\n' > "$ctl/ok.json"
-  printf '{\n  "_README": "add allow rules for your own toolchain to your copy; a call is denied with no message.",\n  "_OTHER": "x"\n}\n' | sed 's/own toolchain/own tools/' > "$ctl/a.json"
-  printf '{\n  "_README": "x",\n  "_OTHER": "own toolchain your copy denied with no message"\n}\n' > "$ctl/other.json"
+  printf '{\n  "_README": "add allow rules for your own toolchain to your copy; a call is denied with nothing that names the rule to add.",\n  "_OTHER": "x"\n}\n' > "$ctl/ok.json"
+  printf '{\n  "_README": "add allow rules for your own toolchain to your copy; a call is denied with nothing that names the rule to add.",\n  "_OTHER": "x"\n}\n' | sed 's/own toolchain/own tools/' > "$ctl/a.json"
+  printf '{\n  "_README": "x",\n  "_OTHER": "own toolchain your copy nothing that names the rule to add"\n}\n' > "$ctl/other.json"
   m="$(_toolchain_sentence_missing "$ctl/ok.json")"
-  [ "$m" = "" ] || _fixture_die "the toolchain-sentence reader misread a planted key that carries every clause:$m"
-  [ "$(_toolchain_sentence_missing "$ctl/a.json")" = " [own toolchain]" ] || _fixture_die "the toolchain-sentence reader did not report a planted key missing one clause"
-  [ -n "$(_toolchain_sentence_missing "$ctl/other.json")" ] || _fixture_die "the toolchain-sentence reader read a clause held by another key"
+  [ "$m" = "" ] || { rm -rf "$ctl"; _fixture_die "the toolchain-sentence reader misread a planted key that carries every clause:$m"; }
+  [ "$(_toolchain_sentence_missing "$ctl/a.json")" = " [own toolchain]" ] || { rm -rf "$ctl"; _fixture_die "the toolchain-sentence reader did not report a planted key missing one clause"; }
+  [ -n "$(_toolchain_sentence_missing "$ctl/other.json")" ] || { rm -rf "$ctl"; _fixture_die "the toolchain-sentence reader read a clause held by another key"; }
   rm -rf "$ctl"
   m="$(_toolchain_sentence_missing "$f")"
   [ -z "$m" ] || cf "the unattended profile's _README does not say, where an adopter reads before a launch, that the project adds its own toolchain allow rules to its copy: missing$m"
-  finish "the unattended profile's _README says the project adds exact allow rules for its own toolchain to its own copy, and that a call without them is denied with no message (each clause matched literally on the one key; the reader proven on planted keys first)"
+  finish "the unattended profile's _README says the project adds exact allow rules for its own toolchain to its own copy, and that a direct call without them is denied by the harness with nothing that names the rule to add (each clause matched literally on the one key; the reader proven on planted keys first)"
 }
 
 # =============================================================================

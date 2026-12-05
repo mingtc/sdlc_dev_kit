@@ -1084,15 +1084,13 @@ case_forks_check_skips_a_citation_of_a_live_ruling_in_activity_and_out_of_scope(
   finish "forks: skips a '[decision: D-NN]' citation in the Activity or Out of Scope of a ruling already live when the card left todo/ (move-issue.sh and finish-pr.sh agree), still counts one of an entry added after pickup, and the live-citation read is ablation-proven"
 }
 
-# _forks_ablate_sections — the hook for the ablation row: the sandbox's qa-gate.sh exempts only the Activity and
-# Out of Scope sections, as it did before the exemption reached the rest of the card.
+# _forks_ablate_sections — the hook for the ablation row: the sandbox's qa-gate.sh reads every line of the card as
+# an AC bullet, so nothing stands outside the acceptance criteria and no live citation is exempt.
 _forks_ablate_sections() {
   local lib="$SB_WORK/scripts/lib/qa-gate.sh"
-  grep -qF '"acceptance criteria"|"acceptance criteria ("*|"behaviors preserved"|"behaviors preserved ("*) in_sec=0 ;;' "$lib" \
-    || { _control_did_not_run "find the acceptance-criteria section headings in lib/qa-gate.sh"; return 0; }
-  sed -i.bak -e 's/"acceptance criteria"|"acceptance criteria ("\*|"behaviors preserved"|"behaviors preserved ("\*) in_sec=0 ;;/"activity"|"activity ("*|"out of scope"|"out of scope ("*) in_sec=1 ;;/' \
-    -e 's/^\( *\)\*) in_sec=1 ;;$/\1*) in_sec=0 ;;/' "$lib" && rm -f "$lib.bak"
-  grep -qF '"activity"|"activity ("*|"out of scope"' "$lib" || _control_did_not_run "plant the section-list ablation in lib/qa-gate.sh"
+  grep -qF 'case " $acnos " in' "$lib" || { _control_did_not_run "find the AC bullet line test in lib/qa-gate.sh"; return 0; }
+  sed -i.bak 's/case " \$acnos " in/case " $lineno " in/' "$lib" && rm -f "$lib.bak"
+  grep -qF 'case " $acnos " in' "$lib" && _control_did_not_run "plant the section ablation in lib/qa-gate.sh"
   return 0
 }
 
@@ -1105,7 +1103,7 @@ _forks_ablate_sections() {
 #   (c) live D-01 cited in the Problem prose and the Activity:                    lands
 #   (d) AC1 changed to cite live D-01 while References cites it too:              refused, the Next: saying where
 #       an applied ruling may stand (outside the acceptance criteria)
-#   (e) the section list restored to the Activity and Out of Scope (ablation):    (a) is refused again.
+#   (e) every line read as an AC bullet (ablation):                              (a) is refused again.
 # RED FIRST: (a), (b), (c), (d)'s Next: fail on a check that exempts only the Activity and Out of Scope.
 # =============================================================================
 case_forks_check_skips_a_live_citation_outside_the_acceptance_criteria() {
@@ -1136,38 +1134,26 @@ case_forks_check_skips_a_live_citation_outside_the_acceptance_criteria() {
   [ "$_FDL_RC" -ne 0 ] || cf "(d) a changed AC1 citing D-01 landed under 'forks: none' because References cites it too"
   grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
   case "$_FDL_OUT" in *"does not name: D-01"*) : ;; *) cf "(d) the refusal does not name D-01: $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$_FDL_OUT" in *"outside the acceptance criteria"*) : ;; *) cf "(d) the Next: does not say an applied ruling may be cited outside the acceptance criteria: $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-900)" ;; esac
+  case "$(printf '%s\n' "$_FDL_OUT" | grep 'Next:')" in *"outside the acceptance criteria"*) : ;; *) cf "(d) the Next: does not say an applied ruling may be cited outside the acceptance criteria: $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-900)" ;; esac
   teardown
 
   id="$SB_PREFIX-776"
   _FDL_EDIT="$refs" _FDL_HOOK=_forks_ablate_sections _forks_drift_land work-e "$id" refs-live-abl 0 "$ac1" "" "none" move
-  [ "$_FDL_RC" -ne 0 ] || cf "ABLATION FAILED — with the exemption held to the Activity and Out of Scope, a References [decision: D-01] still landed, so (a)'s pass is not attributable to the section list"
+  [ "$_FDL_RC" -ne 0 ] || cf "ABLATION FAILED — with every line read as an AC bullet, a References [decision: D-01] still landed, so (a)'s pass is not attributable to the exemption"
   grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null \
     || cf "ABLATION INVALID — the ablated landing was refused, but not as forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
   teardown
 
-  finish "forks: skips a '[decision: D-NN]' citation of a ruling already live when the card left todo/ wherever it stands outside the acceptance criteria — References, Problem or Activity (move-issue.sh and finish-pr.sh agree) — still counts one on a changed AC bullet, and the section list is ablation-proven"
+  finish "forks: skips a '[decision: D-NN]' citation of a ruling already live when the card left todo/ wherever it stands outside the acceptance criteria — References, Problem or Activity (move-issue.sh and finish-pr.sh agree) — still counts one on a changed AC bullet, and the exemption is ablation-proven"
 }
 
-# Hooks for the ablation rows below: each edits the sandbox's qa-gate.sh BEFORE it is published, because a
+# Hook for the ablation row below: it edits the sandbox's qa-gate.sh BEFORE it is published, because a
 # landing runs only the trunk's committed copy of the scripts.
 _forks_ablate_amended_live() {
   local lib="$SB_WORK/scripts/lib/qa-gate.sh"
   grep -q 'comm -23 .*_fl_changed' "$lib" || { _control_did_not_run "find the amended-entry subtraction in lib/qa-gate.sh"; return 0; }
   sed -i.bak 's/comm -23 <(printf .%s\\n. "\$_fl_ids") <(printf .%s\\n. "\$_fl_changed")/printf "%s\\n" "$_fl_ids"/' "$lib" && rm -f "$lib.bak"
   grep -q 'comm -23 .*_fl_changed' "$lib" && _control_did_not_run "plant the amended-entry ablation in lib/qa-gate.sh"
-  return 0
-}
-_forks_ablate_heading_prefix() {
-  local lib="$SB_WORK/scripts/lib/qa-gate.sh"
-  grep -qF '"acceptance criteria"|"acceptance criteria ("*|"behaviors preserved"|"behaviors preserved ("*)' "$lib" || { _control_did_not_run "find the exact section headings in lib/qa-gate.sh"; return 0; }
-  sed -i.bak 's/"acceptance criteria"|"acceptance criteria ("\*|"behaviors preserved"|"behaviors preserved ("\*)/"acceptance criteria"*|"behaviors preserved"*)/' "$lib" && rm -f "$lib.bak"
-  return 0
-}
-_forks_ablate_fence() {
-  local lib="$SB_WORK/scripts/lib/qa-gate.sh"
-  grep -q 'in_fence="\${rec%%' "$lib" || { _control_did_not_run "find the fence flag read in lib/qa-gate.sh"; return 0; }
-  sed -i.bak 's/in_fence="[^;]*; line=/in_fence=0; line=/' "$lib" && rm -f "$lib.bak"
   return 0
 }
 
@@ -1200,14 +1186,12 @@ _forks_amend_cite_land() {
 #   (a) a card that AMENDS live D-01 itself on the trunk after pickup and cites it in the Activity under
 #       'forks: none' is refused: an entry the window changed is not "already made";
 #   (b) ablation of (a): without the subtraction it lands;
-#   (c) a heading that only BEGINS like '## Acceptance Criteria' opens no AC section: a live D-01 under it is applied;
-#   (d) a '## Problem' line inside a code fence closes no AC section: a live D-01 on a bullet added below it counts;
 #   (e) the Next: says the skip applies to a card that left a todo/ column.
-# RED FIRST: (a), (c), (d), (e) fail on the check as it first read the sections.
+# RED FIRST: (a), (e) fail on the check as it first read the sections.
 # =============================================================================
 case_forks_check_live_citation_exemption_has_edges() {
   cf_reset
-  local id ac1="- [ ] AC1 — the sandbox's seeded behaviour holds."
+  local id
 
   id="$SB_PREFIX-766"
   _forks_amend_cite_land "$id" amend-cite
@@ -1221,29 +1205,64 @@ case_forks_check_live_citation_exemption_has_edges() {
   [ "$_FAL_RC" -eq 0 ] || cf "ABLATION FAILED — with the subtraction of changed entries removed the amending card was still refused (exit $_FAL_RC), so (a)'s refusal is not attributable to it: $(printf '%s' "$_FAL_OUT" | tr '\n' '|' | cut -c1-300)"
   teardown
 
-  id="$SB_PREFIX-768"
-  _forks_drift_land work-c "$id" lookalike 0 "$ac1" "$(printf '%s\n\n%s' '## Acceptance Criteria notes' 'The matter is settled by [decision: D-01].')" "none" move
-  [ "$_FDL_RC" -eq 0 ] || cf "(c) a live D-01 cited under a heading that only begins with '## Acceptance Criteria' was read as an AC section (exit $_FDL_RC): $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)"
-  teardown
+  finish "forks: a live-ruling citation outside the acceptance criteria is not skipped for an entry the card itself amended after pickup; the Next: says the skip is for a card that left a todo/ column; the edge is ablation-proven"
+}
 
-  id="$SB_PREFIX-769"
-  _FDL_HOOK=_forks_ablate_heading_prefix _forks_drift_land work-c2 "$id" lookalike-abl 0 "$ac1" "$(printf '%s\n\n%s' '## Acceptance Criteria notes' 'The matter is settled by [decision: D-01].')" "none" move
-  [ "$_FDL_RC" -ne 0 ] || cf "ABLATION FAILED — with the headings matched by prefix the lookalike still landed, so (c) is not attributable to the exact match"
-  grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "ABLATION INVALID — the ablated landing was refused, but not as forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
+# =============================================================================
+# CASE — A CHANGED AC BULLET COUNTS WHATEVER HEADING IT STANDS UNDER. The exemption of a live ruling's citation is
+# for lines that are no AC bullet: the QA gate reads an id-shaped checklist item as an AC under any heading, so
+# the forks reader does too. Operand: _forks_cited_ids over a scratch repository whose todo copy has AC1-AC3, with
+# live D-01 and AC1 changed to cite it; one fixed answer per row.
+#   (a) AC1 changed, under '## Acceptance Criteria:', '## Acceptance Criteria ##', '## Acceptance criteria — revised',
+#       '### Acceptance Criteria', a heading that only begins like one, and with no heading at all:  D-01 counted
+#   (b) AC1 unchanged and citing D-01:                                    nothing counted
+#   (c) D-01 cited on a prose line under the same non-exact heading:      nothing counted
+#   (d) AC1 changed, D-01 not live:                                       counted
+#   (e) the AC bullets read as no line (ablation):                        (a) counts nothing
+# RED FIRST: (a) fails on a reader that classifies a line by its heading.
+# =============================================================================
+case_forks_cited_ids_counts_a_changed_ac_bullet_whatever_its_heading() {
+  cf_reset
+  make_sandbox
+  local three d rows h out abl
+  three="$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.')"
+  _ac808_run "$three" "$three" - yes >/dev/null
+  d="$SB_TMP/ac808"
+  _fc_cited() {  # <card file> <live ids> [<scripts dir>] — the ids the card cites, one line
+    bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; . "$1/lib/qa-gate.sh"; _forks_cited_ids "$2" "$3" "$4" progress/todo/X-001-a.md "D-[0-9]+" "$5"' \
+      _ "${3:-$REAL_SCRIPTS}" "$1" "$d/r" "$(git -C "$d/r" rev-parse HEAD)" "$2" 2>&1 </dev/null | tr '\n' ' ' | sed 's/ $//'
+  }
+  _fc_card() {  # <heading line or -> <ac1 line> <prose line> — a card on stdout
+    { printf '# card\n\n'; [ "$1" = - ] || printf '%s\n\n' "$1"
+      printf '%s\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n\n%s\n' "$2" "$3"; }
+  }
+  rows="## Acceptance Criteria:|## Acceptance Criteria ##|## Acceptance criteria — revised|### Acceptance Criteria|## Acceptance Criteria notes|-"
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    _fc_card "$h" '- [ ] AC1 — one, per [decision: D-01].' 'No citation here.' > "$d/new.md"
+    out="$(_fc_cited "$d/new.md" D-01)"
+    [ "$out" = "D-01" ] || cf "(a) a changed AC1 citing live D-01 under [$h] counted [$out], want [D-01]"
+    _fc_card "$h" '- [ ] AC1 — one.' 'Applied: [decision: D-01].' > "$d/new.md"
+    out="$(_fc_cited "$d/new.md" D-01)"
+    [ -z "$out" ] || cf "(c) a prose line citing live D-01 under [$h] counted [$out], want nothing"
+  done <<< "$(printf '%s\n' "$rows" | tr '|' '\n')"
+  _ac808_run "$(printf -- '- [ ] AC1 — one, per [decision: D-01].\n- [ ] AC2 — two.\n- [ ] AC3 — three.')" "$three" - yes >/dev/null
+  _fc_card '## Acceptance Criteria:' '- [ ] AC1 — one, per [decision: D-01].' 'No citation here.' > "$d/new.md"
+  out="$(_fc_cited "$d/new.md" D-01)"
+  [ -z "$out" ] || cf "(b) an unchanged AC1 citing live D-01 counted [$out], want nothing"
+  _ac808_run "$three" "$three" - yes >/dev/null
+  _fc_card '## Acceptance Criteria:' '- [ ] AC1 — one, per [decision: D-01].' 'No citation here.' > "$d/new.md"
+  out="$(_fc_cited "$d/new.md" "")"
+  [ "$out" = "D-01" ] || cf "(d) a changed AC1 citing D-01 that is not live counted [$out], want [D-01]"
+  abl="$SB_TMP/abl"; rm -rf "$abl"; mkdir -p "$abl"; cp -R "$REAL_SCRIPTS/lib" "$abl/lib"
+  grep -qF 'case " $acnos " in' "$abl/lib/qa-gate.sh" || _control_did_not_run "find the AC bullet line test in lib/qa-gate.sh"
+  sed -i.bak 's/case " \$acnos " in/case " " in/' "$abl/lib/qa-gate.sh" && rm -f "$abl/lib/qa-gate.sh.bak"
+  grep -qF 'case " $acnos " in' "$abl/lib/qa-gate.sh" && _control_did_not_run "plant the AC bullet ablation in lib/qa-gate.sh"
+  _fc_card '## Acceptance Criteria:' '- [ ] AC1 — one, per [decision: D-01].' 'No citation here.' > "$d/new.md"
+  out="$(_fc_cited "$d/new.md" D-01 "$abl")"
+  [ -z "$out" ] || cf "ABLATION FAILED — with no line read as an AC bullet the changed AC1 still counted [$out], so (a) is not attributable to the bullet read"
+  finish "forks: a changed or added AC bullet citing a live ruling counts under any heading or none, an unchanged one and a prose line do not, and the bullet read is ablation-proven"
   teardown
-
-  id="$SB_PREFIX-770"
-  _forks_drift_land work-d "$id" fenced 0 "$(printf '%s\n%s\n%s\n\n%s\n%s' '```' '## Problem' '```' "$ac1" '- [ ] AC3 — added after pickup, per [decision: D-01].')" "" "none" move
-  [ "$_FDL_RC" -ne 0 ] || cf "(d) a live D-01 on a bullet added after a fenced '## Problem' line was exempted"
-  grep -q 'refusal=forks-contradicted' "$SB_TMP/rec"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=forks-contradicted: $(printf '%s' "$_FDL_OUT" | tail -6 | tr '\n' '|')"
-  teardown
-
-  id="$SB_PREFIX-771"
-  _FDL_HOOK=_forks_ablate_fence _forks_drift_land work-d2 "$id" fenced-abl 0 "$(printf '%s\n%s\n%s\n\n%s\n%s' '```' '## Problem' '```' "$ac1" '- [ ] AC3 — added after pickup, per [decision: D-01].')" "" "none" move
-  [ "$_FDL_RC" -eq 0 ] || cf "ABLATION FAILED — with the fence ignored the fenced heading was still refused (exit $_FDL_RC), so (d) is not attributable to the fence reader"
-  teardown
-
-  finish "forks: a live-ruling citation outside the acceptance criteria is not skipped for an entry the card itself amended after pickup, or on a bullet below a fenced heading line; a heading that only begins like the AC section's opens none; the Next: says the skip is for a card that left a todo/ column; each edge is ablation-proven"
 }
 
 # _forks_pad_card <file> — append the template boilerplate real cards share (a long fixed section),

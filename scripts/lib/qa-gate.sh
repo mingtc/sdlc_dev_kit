@@ -362,7 +362,7 @@ _qav_unfenced() {
 }
 
 # _qav_fence_flags — one line per stdin line: 1 when it is a fence delimiter or inside a fence, else 0. For a
-# reader that walks the lines itself (_forks_cited_ids).
+# reader that walks the lines itself.
 _qav_fence_flags() {
   LC_ALL=C awk "$_QAV_FENCE_FN"' { print (fence_line($0) ? 1 : 0) }'
 }
@@ -1618,30 +1618,33 @@ kit_ac_drift_check() {
 # ── _forks_cited_ids <card-file> <repo> <leave-commit> <leave-path> <id-shape> [<live-ids>] ────
 #   The D-NN ids the card CITES, for the 'forks:' derivation: every '[decision: D-NN]' in the card
 #   except those on an AC bullet unchanged since the card left 'todo/' — an AC that cites a ruling
-#   made elsewhere applies it, it does not resolve it — and, outside the acceptance criteria ('## Acceptance Criteria', a refactor
-#   card's '## Behaviors Preserved'), those of a ruling in <live-ids> (the entries the register held before the card
+#   made elsewhere applies it, it does not resolve it — and, on any line that is no AC bullet, those of a
+#   ruling in <live-ids> (the entries the register held before the card
 #   left 'todo/' and the window has not changed since, one per line): the register's format law writes a citation of a ruling already
 #   made as '[decision: D-NN]', wherever the card says so. A citation on a bullet changed or added after
 #   'todo/', or of an id not in <live-ids>, counts. With no leave-todo commit (or none of its bullets
-#   readable) nothing is exempt. The bullet reader is kit_ac_drift_check's, and so is the citation
+#   readable) nothing is exempt. An AC bullet is the lines of an id-shaped checklist item (the QA gate's
+#   reader, whatever heading it stands under); the bullet reader is kit_ac_drift_check's, and so is the citation
 #   reader (kit_decisions_cited), over scratch copies: the card minus the unchanged bullet lines and
-#   everything outside the acceptance criteria, and that remainder alone. The AC headings match exactly and a fenced line is no heading.
+#   every line that is no AC bullet, and that remainder alone.
 _forks_cited_ids() {
   local src="$1" repo="$2" leave_commit="$3" leave_path="$4" id_shape="$5" live="${6:-}"
   local _kit_reg_label="$src (a scratch copy of its text)"
-  local new_body old_body ac ac_old ac_new skipnos="" scratch line in_body=1 lineno=0
-  local sec_scratch="" in_sec=1 in_fence=0 rec hd sec_id core_ids sec_ids kept=""
+  local new_body old_body ac ac_old ac_new skipnos="" acnos="" scratch line in_body=1 lineno=0
+  local sec_scratch="" sec_id core_ids sec_ids kept=""
+  new_body="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}' "$src")"
   if [ -n "$leave_commit" ]; then
-    new_body="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}' "$src")"
     old_body="$(git -C "$repo" show "${leave_commit}^:${leave_path}" 2>/dev/null \
       | LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}')"
-    while IFS= read -r ac; do
-      [ -n "$ac" ] || continue
-      ac_old="$(_qav_ac_bullet_block "$old_body" "$ac")"
-      ac_new="$(_qav_ac_bullet_block "$new_body" "$ac")"
-      [ -z "$ac_old" ] || [ "$ac_old" != "$ac_new" ] || skipnos="${skipnos} $(_qav_ac_bullet_linenos "$new_body" "$ac")"
-    done <<< "$(_qav_ac_ids "$new_body")"
   fi
+  while IFS= read -r ac; do
+    [ -n "$ac" ] || continue
+    acnos="${acnos} $(_qav_ac_bullet_linenos "$new_body" "$ac")"
+    [ -n "$leave_commit" ] || continue
+    ac_old="$(_qav_ac_bullet_block "$old_body" "$ac")"
+    ac_new="$(_qav_ac_bullet_block "$new_body" "$ac")"
+    [ -z "$ac_old" ] || [ "$ac_old" != "$ac_new" ] || skipnos="${skipnos} $(_qav_ac_bullet_linenos "$new_body" "$ac")"
+  done <<< "$(_qav_ac_ids "$new_body")"
   # A scratch copy it cannot make is a card read whole: every bullet counts, so the check refuses
   # more, never less.
   scratch=""
@@ -1656,34 +1659,18 @@ _forks_cited_ids() {
     return 0
   fi
   : > "$scratch"; : > "$sec_scratch"
-  while IFS= read -r rec || [ -n "$rec" ]; do
-    in_fence="${rec%%$'\t'*}"; line="${rec#*$'\t'}"
+  while IFS= read -r line || [ -n "$line" ]; do
     lineno=$((lineno + 1))
     case "$line" in "## QA Verdict"*) in_body=0 ;; esac
-    # A heading counts outside a code fence (_qav_fence_flags, the one fence rule), and the AC sections are named exactly (trailing blanks aside); the card's start, before any heading, is outside them.
-    if [ "$in_fence" = 0 ]; then
-      hd="${line%$'\r'}"; hd="${hd%"${hd##*[![:space:]]}"}"
-      case "$hd" in
-        "##"[[:space:]]*)
-          hd="${hd#\#\#}"; hd="${hd#"${hd%%[![:space:]]*}"}"
-          hd="$(printf '%s' "$hd" | tr '[:upper:]' '[:lower:]')"
-          case "$hd" in
-            "acceptance criteria"|"acceptance criteria ("*|"behaviors preserved"|"behaviors preserved ("*) in_sec=0 ;;
-            *) in_sec=1 ;;
-          esac ;;
-      esac
-    fi
-    if [ "$in_sec" = 1 ]; then printf '%s\n' "$line" >> "$sec_scratch"; continue; fi
-    # A bullet struck through completely is a recorded removal: like the Activity, it cites a ruling already made.
-    if [ "$in_body" = 1 ] && grep -qE '\[[ xX]\][[:space:]]+~~([^~]|~[^~])*~~[[:space:]]*(\[decision:[^]]*\][[:space:]]*)?$' <<< "$line"; then
-      printf '%s\n' "$line" >> "$sec_scratch"; continue
-    fi
-    # An unchanged AC applies a ruling made elsewhere: the whole of its item is skipped, wherever it wraps its citation.
     if [ "$in_body" = 1 ]; then
+      # An unchanged AC applies a ruling made elsewhere: the whole of its item is skipped, wherever it wraps its citation.
       case " $skipnos " in *" $lineno "*) continue ;; esac
+      # A line of an AC bullet is read whole, whatever heading it stands under.
+      case " $acnos " in *" $lineno "*) printf '%s\n' "$line" >> "$scratch"; continue ;; esac
     fi
-    printf '%s\n' "$line" >> "$scratch"
-  done < <(paste -d $'\t' <(_qav_fence_flags < "$src") "$src")
+    # Any other line, a bullet struck through completely (a recorded removal) among them, may cite a ruling already made.
+    printf '%s\n' "$line" >> "$sec_scratch"
+  done < "$src"
   core_ids="$(kit_decisions_cited "$scratch" "$id_shape" | sort -u || true)"
   sec_ids="$(kit_decisions_cited "$sec_scratch" "$id_shape" | sort -u || true)"
   rm -f "$scratch" "$sec_scratch"

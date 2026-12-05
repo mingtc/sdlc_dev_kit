@@ -23,7 +23,7 @@ your memory of it.
   nothing says so. If it is older, stop here and tell the human to update Claude Code first.
 - **The Claude Code hooks are opt-in.** Until `.claude/settings.json` exists, the editor-tool hat gate and the
   agent record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
-  `./scripts/check-board.sh` reads it back (its "git hooks:" line, which the folded report prints only when it is not wired, `--full` always, and a tree not yet started never), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
+  `./scripts/check-board.sh` reads it back (its "git hooks:" line; `--full` always prints it on a started tree), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
   Activating them is the human's decision, not yours, and the harness will refuse your own write of
   that file. Hand the human this act: in your own terminal, at the project root, run
   `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve
