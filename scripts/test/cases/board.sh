@@ -2578,7 +2578,7 @@ case_register_commit_lands_from_a_linked_worktree() {
   # A COPY PUT BACK TO AN OLDER STATE AFTER ITS LANDING. The log of what this project's checkouts landed holds the blob of each landing, newer than the
   # copy once that copy is put back to what its checkout's HEAD holds; the next edit starts from the older copy, and the base of the check is the one
   # the file derives from, not the last landed. Where the copy cannot be told from a legitimate second edit it is the nearer base that decides.
-  local disc="$SB_TMP/disc" dirt
+  local disc="$SB_TMP/disc"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   git -C "$SB_WORK" worktree add -q -b "disc-d" "$disc" "origin/$SB_TRUNK" >/dev/null 2>&1 \
     || _fixture_die "case_register_commit_lands_from_a_linked_worktree: could not make the discard worktree."
@@ -2606,18 +2606,23 @@ case_register_commit_lands_from_a_linked_worktree() {
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   origin_file_contains "requirements-register.md" '^D-07: written after the discard$' || cf "(discard a) the edit made on the trunk's copy did not land"
   origin_file_contains "requirements-register.md" '^D-06: landed before the discard$' || cf "(discard a) D-06 did not survive the landing made on the trunk's copy"
-  # (b) the main checkout itself: its tracked file holds other local changes, so a landing from it puts the copy of what it landed back to HEAD and cannot
-  # fast-forward past it. The HEAD copy then lacks the landing; the next edit of the path must not delete it.
+  # (b) the main checkout itself. Its landing clears its copy of what it landed (back to HEAD) when the fast-forward is to follow; when the fast-forward then
+  # fails, here on an untracked file of its own that another session has since landed, the copy stays at HEAD, older than the landing. The next edit of the
+  # path must not delete what that landing added.
+  local late="$SB_TMP/late"
   git -C "$SB_WORK" merge -q --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_lands_from_a_linked_worktree: the main checkout would not fast-forward."
-  dirt="$(git -C "$SB_WORK" ls-files -- 'progress/*.md' | head -1)"
-  [ -n "$dirt" ] && echo "an unrelated local change" >> "$SB_WORK/$dirt"
-  [ -n "$dirt" ] && [ -n "$(git -C "$SB_WORK" status --porcelain -- "$dirt")" ] \
-    || _fixture_die "case_register_commit_lands_from_a_linked_worktree: arm (b) needs a tracked file with a local change in the main checkout, and none was found under progress/."
+  git -C "$SB_WORK" worktree add -q -b "late-f" "$late" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_lands_from_a_linked_worktree: could not make the late worktree."
+  echo "mine" > "$SB_WORK/late.md"
+  echo "theirs" > "$late/late.md"
+  out="$( cd "$late" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record late.md" late.md 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_lands_from_a_linked_worktree: another session's landing of late.md exited $rc: $out"
+  [ "$(git -C "$SB_WORK" status --porcelain -- late.md)" = "?? late.md" ] \
+    || _fixture_die "case_register_commit_lands_from_a_linked_worktree: arm (b) needs the main checkout's late.md untracked and behind the trunk (status: $(git -C "$SB_WORK" status --porcelain | tr '\n' '|'))"
   echo "D-08: landed from the main checkout" >> "$SB_WORK/requirements-register.md"
   out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record D-08" requirements-register.md 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_lands_from_a_linked_worktree: the main checkout's first landing exited $rc: $out"
   git -C "$SB_WORK" diff --quiet -- requirements-register.md >/dev/null 2>&1 \
-    || _fixture_die "case_register_commit_lands_from_a_linked_worktree: arm (b)'s premise is gone: the main checkout's copy was not put back to its HEAD by the landing."
+    || _fixture_die "case_register_commit_lands_from_a_linked_worktree: arm (b)'s premise is gone: the main checkout's copy was not put back to its HEAD by the landing (status: $(git -C "$SB_WORK" status --porcelain | tr '\n' '|'); landing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500))"
   echo "D-09: written after the landing cleared the copy" >> "$SB_WORK/requirements-register.md"
   out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record D-09" requirements-register.md 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(discard b) the main checkout, its copy put back to HEAD by its own landing, landed an edit with exit 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -2641,7 +2646,30 @@ case_register_commit_lands_from_a_linked_worktree() {
   origin_file_contains "requirements-register.md" '^D-11: gamma$' || cf "(discard c) the third landing from one copy did not reach the trunk"
   origin_file_contains "requirements-register.md" '^D-08: landed from the main checkout$' || cf "(discard c) D-08 did not survive the landings"
 
-  finish "register-commit.sh lands a hand-made metadata edit made in a linked worktree on a branch of its own onto the trunk, through .kanban-wt, never committing in the leg's own checkout or branch; and refuses a stale checkout's copy that would delete what the trunk gained, while an up-to-date edit, a deliberate removal, and a second landing from the checkout that made the first (an adjacent entry; one line reworded twice) land; and refuses a copy that was put back to an older state after its landing (a discard, or the landing's own clearing beside other local changes) and then edited, naming a route the unattended profile allows, while a copy that was not put back keeps landing"
+  # (d) the copy fits two bases equally. This checkout pulled in another session's line (X), landed its own beside it, had the copy put back to an older
+  # HEAD and typed its own line again: the file lacks X, which is not a line this checkout's landings added, so it is refused whichever base is nearer.
+  local tie="$SB_TMP/tie" lane2="$SB_TMP/lane2"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" worktree add -q -b "tie-e" "$tie" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_lands_from_a_linked_worktree: could not make the tie worktree."
+  git -C "$SB_WORK" worktree add -q -b "lane-e" "$lane2" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_lands_from_a_linked_worktree: could not make the second lane."
+  echo "X-01: another session's line" >> "$lane2/requirements-register.md"
+  out="$( cd "$lane2" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record X-01" requirements-register.md 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_lands_from_a_linked_worktree: the other session's landing of X-01 exited $rc: $out"
+  git -C "$tie" fetch -q origin >/dev/null 2>&1
+  git -C "$tie" checkout -q "origin/$SB_TRUNK" -- requirements-register.md >/dev/null 2>&1
+  echo "D-13: this checkout's own line" >> "$tie/requirements-register.md"
+  out="$( cd "$tie" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record D-13" requirements-register.md 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(tie) landing a copy that holds the other session's line plus an own line was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  git -C "$tie" checkout -q HEAD -- requirements-register.md >/dev/null 2>&1
+  printf '%s\n%s\n' "D-13: this checkout's own line" "D-14: and one more" >> "$tie/requirements-register.md"
+  out="$( cd "$tie" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record D-14" requirements-register.md 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(tie) a copy put back to an older HEAD, retyped, landed with exit 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s' "$out" | grep -F 'X-01: another' >/dev/null || cf "(tie) the refusal does not name the other session's line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  origin_file_contains "requirements-register.md" '^X-01: another session.s line$' || cf "(tie) the landing deleted the other session's X-01 from the trunk"
+  origin_file_contains "requirements-register.md" '^D-14' && cf "(tie) the refused edit reached the trunk anyway"
+
+  finish "register-commit.sh lands a hand-made metadata edit made in a linked worktree on a branch of its own onto the trunk, through .kanban-wt, never committing in the leg's own checkout or branch; and refuses a stale checkout's copy that would delete what the trunk gained, while an up-to-date edit, a deliberate removal, and a second landing from the checkout that made the first (an adjacent entry; one line reworded twice) land; and refuses a copy that was put back to an older state after its landing (a discard, or the landing's own clearing beside other local changes) and then edited, or whose own landed line is retyped on an older copy that lacks another session's, naming a route the unattended profile allows, while a copy that was not put back keeps landing"
   teardown
 }
 

@@ -58,11 +58,13 @@
 #     remote's trunk in and push, as the refusal's Next: says, then run it again. A trunk only
 #     behind its remote, or equal to it, lands as usual.
 #   - It will not land a STALE copy (exit 1, refusal register-checkout-stale, nothing changed on the
-#     trunk): a path whose trunk copy gained a line, since your checkout was cut or since this
-#     checkout last landed it (whichever copy your file differs from least), that your file lacks. Run it from a checkout at the trunk tip, or bring
-#     the trunk's copy in and re-apply your edit. It does not catch a line the trunk REMOVED that
-#     your copy keeps, or a path you delete whole with --delete; where your checkout shares no history with the
-#     trunk and has landed nothing, it says on stderr that the guard did not run.
+#     trunk): a path whose trunk copy gained a line that your file lacks, counted from the copy your
+#     file derives from (the one this checkout last landed, the merge-base's or its HEAD copy, whichever
+#     your file differs from least; where two differ equally, a line you landed yourself may be the one
+#     missing, no other). Run it from a checkout at the trunk tip, or bring the trunk's copy in and
+#     re-apply your edit. It does not catch a line the trunk REMOVED that your copy keeps, or a path you
+#     delete whole with --delete; where your checkout shares no history with the trunk and has landed
+#     nothing, it says on stderr that the guard did not run.
 #   - It will not land a second copy of a card (exit 1, refusal register-card-moved): a new
 #     `progress/**/<ID>-*.md` path while the trunk holds that id at another path. Make the edit in the
 #     trunk's copy. A landing that also deletes the old path in the same folder (--delete) is a rename and lands.
@@ -322,10 +324,12 @@ fi
 # copy this checkout last landed for the path (a first landing leaves the edit uncommitted here, so the
 # merge-base stays old and a second edit would otherwise read as conflicting with its own first), the
 # merge-base's copy and this checkout's HEAD copy, the one that differs from your file by the fewest
-# lines (a copy put back to HEAD after its landing is nearest HEAD's); where two differ equally, the one
-# under which your file lacks fewer trunk lines. A deliberate removal, or a retirement that moves an id
-# into a Retired table, adds nothing to the trunk's side and still lands. Not checked: a line the trunk
-# REMOVED that your copy keeps, and a path you delete whole with --delete.
+# lines (a copy put back to HEAD after its landing is nearest HEAD's). Where two differ equally the file
+# could derive from either, so it lands only if every line it lacks under each is one this checkout's own
+# landings added (each log row holds the landed blob and the trunk's copy before it); a log row without
+# that copy counts none. A deliberate removal, or a retirement that moves an id into a Retired table,
+# adds nothing to the trunk's side and still lands. Not checked: a line the trunk REMOVED that your copy
+# keeps, and a path you delete whole with --delete.
 TIP="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
 CALLER_HEAD="$(git -C "$CALLER_ROOT" rev-parse HEAD 2>/dev/null || true)"
 BASE=""
@@ -334,7 +338,7 @@ LANDED_LOG="$(git -C "$CALLER_ROOT" rev-parse --git-path register-commit-landed 
 case "$LANDED_LOG" in /*|"") ;; *) LANDED_LOG="$CALLER_ROOT/$LANDED_LOG" ;; esac
 STALE_LINE=""; GUARD_SKIPPED=""
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
-  local rel="$1" d="$KWT/$1" tmp lb="" c dist miss n first best="" bd=0 bn=0 nl=$'\n'
+  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p
   [ -f "$CALLER_ROOT/$rel" ] && [ -f "$d" ] || return 1
   tmp="$(mktemp -d "$RC_TMP/p.XXXXXX")"
   if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
@@ -346,18 +350,34 @@ _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the
     GUARD_SKIPPED="${GUARD_SKIPPED}${GUARD_SKIPPED:+ }$rel"; rm -rf "$tmp"; return 1
   fi
   if [ -n "$CALLER_HEAD" ]; then git -C "$KWT" show "$CALLER_HEAD:$rel" >"$tmp/c.3" 2>/dev/null || : >"$tmp/c.3"; fi
-  STALE_LINE=""
   for c in 1 2 3; do
     [ -f "$tmp/c.$c" ] || continue
+    dup=""; for e in $seen; do cmp -s "$tmp/c.$e" "$tmp/c.$c" && dup=1; done   # the same content twice is one base
+    [ -z "$dup" ] || continue
+    seen="$seen $c"
     { diff "$tmp/c.$c" "$CALLER_ROOT/$rel" || true; } | sed -n '/^[<>]/p' >"$tmp/differ"
-    dist="$(wc -l <"$tmp/differ" | tr -d ' ')"
+    n="$(wc -l <"$tmp/differ" | tr -d ' ')"
     { diff "$tmp/c.$c" "$d" || true; } | sed -n 's/^> //p' >"$tmp/added"
-    # A blank or whitespace-only line carries nothing to lose, and an empty result reads as "not stale": skip them.
-    miss="$(awk 'FILENAME == ARGV[1] { s[$0]=1; next } $0 !~ /^[[:space:]]*$/ && !($0 in s) { n++; if (n == 1) f = $0 } END { printf "%d\n%s", n, f }' "$CALLER_ROOT/$rel" "$tmp/added")"
-    n="${miss%%"$nl"*}"; first="${miss#*"$nl"}"
-    if [ -z "$best" ] || [ "$dist" -lt "$bd" ] || { [ "$dist" -eq "$bd" ] && [ "$n" -lt "$bn" ]; }; then
-      best="$c"; bd="$dist"; bn="$n"; STALE_LINE="$first"; [ "$n" -gt 0 ] || STALE_LINE=""
-    fi
+    # The lines the trunk added since this base that your file lacks. A blank or whitespace-only line carries nothing to lose: skipped.
+    awk 'FILENAME == ARGV[1] { s[$0]=1; next } $0 !~ /^[[:space:]]*$/ && !($0 in s)' "$CALLER_ROOT/$rel" "$tmp/added" >"$tmp/lack.$c"
+    if [ -z "$bd" ] || [ "$n" -lt "$bd" ]; then bd="$n"; ties="$c"; elif [ "$n" -eq "$bd" ]; then ties="$ties $c"; fi
+  done
+  : >"$tmp/own"
+  case "$ties" in
+    *" "*)
+      # Two bases fit equally: the lines this checkout's own landings of the path added (the landed blob less the trunk's copy before it).
+      if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
+        awk -F'\t' -v p="$rel" '$2==p && $3!="" { print $1 "\t" $3 }' "$LANDED_LOG" >"$tmp/rows" 2>/dev/null || : >"$tmp/rows"
+        while IFS=$'\t' read -r _l _p; do
+          git -C "$KWT" cat-file blob "$_p" >"$tmp/o.p" 2>/dev/null && git -C "$KWT" cat-file blob "$_l" >"$tmp/o.l" 2>/dev/null || continue
+          { diff "$tmp/o.p" "$tmp/o.l" || true; } | sed -n 's/^> //p' >>"$tmp/own"
+        done <"$tmp/rows"
+      fi ;;
+  esac
+  STALE_LINE=""
+  for c in $ties; do
+    awk 'FILENAME == ARGV[1] { s[$0]=1; next } !($0 in s)' "$tmp/own" "$tmp/lack.$c" >"$tmp/res"
+    if [ -s "$tmp/res" ]; then STALE_LINE="$(sed -n 1p "$tmp/res")"; break; fi
   done
   rm -rf "$tmp"
   [ -n "$STALE_LINE" ]
@@ -393,7 +413,7 @@ for rel in "${PATHS[@]}"; do
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: bring the trunk's copy into your checkout with  git fetch $KWT_REMOTE  and then  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- '$rel'  (it replaces your copy, so keep the text of your edit), re-apply the edit on it and run the same command again."
+      "Next: bring the trunk's copy into your checkout with  git fetch $KWT_REMOTE  and then  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy, so keep the text of your edit), re-apply the edit on it and run the same command again."
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \
@@ -642,7 +662,10 @@ if [ -n "$LANDED_LOG" ]; then
   for rel in "${CHANGED[@]}"; do
     if [ -f "$CALLER_ROOT/$rel" ]; then
       _b="$(git -C "$KWT" hash-object -- "$rel" 2>/dev/null || true)"
-      [ -z "$_b" ] || printf '%s\t%s\n' "$_b" "$rel" >>"$LANDED_LOG" 2>/dev/null || true
+      # Beside the landed blob, the trunk's copy before this landing (an empty blob where it had none): what this landing added is the difference.
+      _pre=""; [ -z "$TIP" ] || _pre="$(git -C "$KWT" rev-parse --verify --quiet "$TIP:$rel" 2>/dev/null || true)"
+      [ -n "$_pre" ] || _pre="$(git -C "$KWT" hash-object -w --stdin </dev/null 2>/dev/null || true)"
+      [ -z "$_b" ] || printf '%s\t%s\t%s\n' "$_b" "$rel" "$_pre" >>"$LANDED_LOG" 2>/dev/null || true
     fi
   done
 fi
