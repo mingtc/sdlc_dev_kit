@@ -811,9 +811,9 @@ case_creator_prints_a_commit_line_the_hook_accepts() {
 #
 # After a landing the mover fast-forwards a clean main checkout that is on the trunk. It fails for
 # two reasons that need different actions: the checkout holds commits the trunk lacks (diverged),
-# or it holds an UNTRACKED file the trunk now tracks (the state register-commit.sh leaves when it
-# lands a new file from the working tree). Each gets its own note; a landing that fast-forwards
-# says so.
+# or it holds an UNTRACKED file the trunk now tracks that is not what was landed (a copy holding exactly the
+# landed bytes is cleared first, so the fast-forward goes through). Each gets its own note; a landing that
+# fast-forwards says so.
 # =============================================================================
 case_main_checkout_fast_forward_note_names_its_cause() {
   cf_reset
@@ -822,20 +822,40 @@ case_main_checkout_fast_forward_note_names_its_cause() {
   publish_sandbox
   local out rc
 
-  # (a) untracked in the main checkout, landed by register-commit.sh from the working tree.
+  # (a) untracked in the main checkout, landed by register-commit.sh from the working tree: the copy holds exactly what was landed, so the landing clears it and
+  # fast-forwards, and prints no note about an untracked file.
   mkdir -p "$SB_WORK/progress/todo"
   printf 'a new card\n' > "$SB_WORK/progress/todo/$SB_PREFIX-892-ff-untracked.md"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "$SB_PREFIX-892: mint" "progress/todo/$SB_PREFIX-892-ff-untracked.md" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_main_checkout_fast_forward_note_names_its_cause: register-commit.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_has_path "progress/todo/$SB_PREFIX-892-ff-untracked.md" || _fixture_die "case_main_checkout_fast_forward_note_names_its_cause: the file did not reach the trunk, so the premise of arm (a) is gone."
-  printf '%s\n' "$out" | grep -i 'untracked' >/dev/null \
-    || cf "(a) the note does not name the untracked file as the cause: $(printf '%s' "$out" | grep -i 'fast-forward' | tr '\n' '|')"
+  printf '%s\n' "$out" | grep -F 'Fast-forwarded the main checkout' >/dev/null \
+    || cf "(a) a copy holding exactly what was landed did not let the main checkout fast-forward: $(printf '%s' "$out" | grep -i 'fast-forward' | tr '\n' '|')"
+  printf '%s\n' "$out" | grep '^Note:' | grep -i 'untracked' >/dev/null \
+    && cf "(a) the landing still names an untracked file as a cause: $(printf '%s' "$out" | grep '^Note:' | tr '\n' '|')"
+
+  # (a2) an untracked copy that DIFFERS from what was landed is never removed: the note names the cause and a route the unattended profile allows. kwt_finalize is
+  # driven directly, because a landing from the checkout itself always lands the checkout's own bytes.
+  rm -f "$SB_WORK/progress/todo/$SB_PREFIX-892-ff-untracked.md"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  printf 'mine\n' > "$SB_WORK/progress/todo/$SB_PREFIX-891-ff-differs.md"
+  rc=0; out="$( cd "$SB_WORK" && MSG_OK=1 bash -c '. scripts/lib/kanban-worktree.sh || exit 9
+    kwt_resolve; kwt_lock; kwt_bootstrap; kwt_sync
+    mkdir -p "$KWT/progress/todo"; echo theirs > "$KWT/progress/todo/'"$SB_PREFIX"'-891-ff-differs.md"; git -C "$KWT" add progress
+    git -C "$KWT" commit -q -m "[PM] ff differs row"
+    kwt_finalize' 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep '^Note:' | grep -i 'untracked' >/dev/null \
+    || cf "(a2) the note does not name the untracked file as the cause (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "git checkout origin/$SB_TRUNK -- 'progress/todo/$SB_PREFIX-891-ff-differs.md'" >/dev/null \
+    || cf "(a2) the note does not print the route that clears the copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(cat "$SB_WORK/progress/todo/$SB_PREFIX-891-ff-differs.md" 2>/dev/null)" = mine ] || cf "(a2) the differing copy was removed or changed"
   printf '%s\n' "$out" | grep -F '(diverged)' >/dev/null \
-    && cf "(a) the note still calls an untracked-file collision 'diverged': $(printf '%s' "$out" | grep -i 'fast-forward' | tr '\n' '|')"
+    && cf "(a2) the note calls an untracked-file collision 'diverged'"
 
   # (b) a local commit the trunk lacks: diverged, and counted. The landers refuse a trunk holding unpushed commits before they
   # land, so this note is what is left for a trunk that moved during a landing: kwt_finalize is driven directly.
-  rm -f "$SB_WORK/progress/todo/$SB_PREFIX-892-ff-untracked.md"
+  rm -f "$SB_WORK/progress/todo/$SB_PREFIX-891-ff-differs.md"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
   printf 'local only\n' > "$SB_WORK/local-only.txt"
@@ -849,65 +869,74 @@ case_main_checkout_fast_forward_note_names_its_cause() {
   printf '%s\n' "$out" | grep -E 'diverged: it has [0-9]+ commit' >/dev/null \
     || cf "(b) a main checkout holding a commit the trunk lacks is not reported as diverged with a count (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
 
-  finish "the fast-forward note after a landing names an untracked-file collision as such, and a checkout holding commits the trunk lacks as diverged"
+  finish "a landing fast-forwards a main checkout whose untracked copy holds exactly what was landed, names a differing one as the cause with a route the profile allows and leaves it alone, and reports a checkout holding commits the trunk lacks as diverged"
   teardown
 }
 
 # =============================================================================
-# CASE — AFTER A LANDING, THE CHECKOUT'S EDITED COPY IS NAMED, AND DISCARDING IT CLEARS THE PULL.
+# CASE — A COPY OF WHAT WAS LANDED THAT THE LANDING DID NOT CLEAR IS NAMED, WITH A ROUTE THE UNATTENDED PROFILE ALLOWS, AND RUNNING IT CLEARS THE PULL.
 #
-# register-commit.sh reads the edit out of the checkout and leaves it there. The trunk holds it now,
-# so `git pull --ff-only` is refused for that path until the copy is discarded. The success output
-# names the discard for a modified tracked file (git checkout) and an untracked one (rm), and the
-# main checkout's "local changes" note says it too; running what it names clears the pull.
+# register-commit.sh reads its paths out of the checkout it runs in. The main checkout's copy of each is cleared by the landing itself (the case in landing-remainder.sh); a
+# copy in ANOTHER checkout of the project (a linked worktree) is left, and a pull there is refused for it until it is cleared. The success output names each kind (edited, staged,
+# untracked) and the one command that clears all three, `git checkout <remote>/<trunk> -- <path>`; the main checkout's "local changes" note names it too.
 # =============================================================================
 case_register_commit_names_the_discard_of_the_checkouts_copy() {
   cf_reset
   make_sandbox
   printf 'D-01: a ruling\n' > "$SB_WORK/requirements-register.md"
+  printf 'one\n' > "$SB_WORK/other.md"
   publish_sandbox
-  local out rc
+  local out rc wt="$SB_TMP/side" route="git checkout origin/$SB_TRUNK --"
+  git -C "$SB_WORK" worktree add -q -b side "$wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: could not make a linked worktree"
 
-  # (a) a tracked file edited in the main checkout, then landed.
-  printf 'D-02: answered here\n' >> "$SB_WORK/requirements-register.md"
-  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-02" requirements-register.md 2>&1 )" || rc=$?
+  # (a) a tracked file edited in the linked worktree, then landed from it.
+  printf 'D-02: answered here\n' >> "$wt/requirements-register.md"
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-02" requirements-register.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_file_contains "requirements-register.md" '^D-02: answered here$' \
     || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the edit did not reach the trunk, so the premise is gone."
-  printf '%s\n' "$out" | grep -F "git checkout -- 'requirements-register.md'" >/dev/null \
-    || cf "(a) the success output does not name the discard of the edited copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
-  printf '%s\n' "$out" | grep 'left untouched' | grep -F 'git checkout --' >/dev/null \
-    || cf "(a) the main checkout's 'local changes' note does not name the discard: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
-  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
-  git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
+  printf '%s\n' "$out" | grep -F "edited copy of 'requirements-register.md'" | grep -F "$route 'requirements-register.md'" >/dev/null \
+    || cf "(a) the success output does not name the clearing of the edited copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  git -C "$wt" fetch -q origin >/dev/null 2>&1
+  git -C "$wt" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
     && cf "(a) control: the pull was NOT refused for the edited copy, so the note warns of nothing"
-  git -C "$SB_WORK" checkout -- requirements-register.md >/dev/null 2>&1
-  git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
-    || cf "(a) discarding the copy the output named did not clear the pull"
+  git -C "$wt" checkout -q "origin/$SB_TRUNK" -- requirements-register.md >/dev/null 2>&1
+  git -C "$wt" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
+    || cf "(a) clearing the copy with the route the output named did not clear the pull"
 
-  # (a2) the same edit STAGED: the note names a command that discards the staged copy too, and
-  # running it leaves the path clean.
-  printf 'D-03: answered staged\n' >> "$SB_WORK/requirements-register.md"
-  git -C "$SB_WORK" add requirements-register.md
-  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-03" requirements-register.md 2>&1 )" || rc=$?
+  # (a2) the same edit STAGED: the same route clears the staged copy too, and leaves the path clean.
+  printf 'D-03: answered staged\n' >> "$wt/requirements-register.md"
+  git -C "$wt" add requirements-register.md
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-03" requirements-register.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the staged landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F "git restore --staged --worktree -- 'requirements-register.md'" >/dev/null \
-    || cf "(a2) the note for a STAGED copy does not name a command that discards the index entry: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
-  git -C "$SB_WORK" restore --staged --worktree -- requirements-register.md >/dev/null 2>&1
-  [ -z "$(git -C "$SB_WORK" status --porcelain -- requirements-register.md)" ] \
-    || cf "(a2) running the named command left the path modified: $(git -C "$SB_WORK" status --porcelain -- requirements-register.md)"
-  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
-  git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
-    || cf "(a2) after the named discard the pull is still refused"
+  printf '%s\n' "$out" | grep -F "staged copy of 'requirements-register.md'" | grep -F "$route 'requirements-register.md'" >/dev/null \
+    || cf "(a2) the note for a STAGED copy does not name the route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  git -C "$wt" fetch -q origin >/dev/null 2>&1
+  git -C "$wt" checkout -q "origin/$SB_TRUNK" -- requirements-register.md >/dev/null 2>&1
+  git -C "$wt" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
+    || cf "(a2) after the named route the pull is still refused"
+  [ -z "$(git -C "$wt" status --porcelain -- requirements-register.md)" ] \
+    || cf "(a2) the pull left the path modified: $(git -C "$wt" status --porcelain -- requirements-register.md)"
 
-  # (b) a new file, untracked in the checkout, then landed.
-  printf 'a new note\n' > "$SB_WORK/note-b.md"
-  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record a note" note-b.md 2>&1 )" || rc=$?
+  # (b) a new file, untracked in the linked worktree, then landed.
+  printf 'a new note\n' > "$wt/note-b.md"
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record a note" note-b.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc on the new file."
-  printf '%s\n' "$out" | grep -F "rm 'note-b.md'" >/dev/null \
-    || cf "(b) the success output does not name the removal of the untracked copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F "untracked 'note-b.md'" | grep -F "$route 'note-b.md'" >/dev/null \
+    || cf "(b) the success output does not name the route for the untracked copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -E "rm |git restore" >/dev/null && cf "(b) a note still names rm or git restore: $(printf '%s' "$out" | grep -E 'rm |git restore' | tr '\n' '|')"
 
-  finish "register-commit.sh names the discard of the checkout's copy (git checkout for a modified file, rm for an untracked one), the main checkout's 'local changes' note names it too, and running it clears the pull the copy refused"
+  # (c) the main checkout holds an unrelated edit, so it is not fast-forwarded: the "local changes" note names the same route.
+  printf 'two\n' >> "$SB_WORK/other.md"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the main checkout could not be brought to the tip before (c)"
+  printf 'D-04: from the main checkout\n' >> "$SB_WORK/requirements-register.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-04" requirements-register.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc in (c)"
+  printf '%s\n' "$out" | grep 'left untouched' | grep -F "$route" >/dev/null \
+    || cf "(c) the main checkout's 'local changes' note does not name the route: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
+
+  finish "register-commit.sh names the route that clears a copy of what it landed that another checkout still holds (edited, staged or untracked), the route is git checkout <remote>/<trunk> -- <path>, the main checkout's 'local changes' note names it too, and running it clears the pull the copy refused"
   teardown
 }
 

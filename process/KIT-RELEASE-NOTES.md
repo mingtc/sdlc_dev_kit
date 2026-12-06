@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **A landing now clears the copies of what it landed from the main checkout, and its Notes print a route the unattended profile allows.** `register-commit.sh` and the other landers used to leave the checkout holding an untracked, staged or edited copy of each path they had just landed, and told you to `rm` it or `git restore` it, which the unattended profile denies, so a session that answered a question stayed refused at its next `git pull --ff-only`. The main checkout's copy is now put back to HEAD, or removed where HEAD lacks the path, only when it holds exactly the bytes that were landed, and the checkout is fast-forwarded; a copy that differs is never touched. What the Notes still print for such a copy (or for a copy in another checkout) is `git checkout <remote>/<trunk> -- '<path>'`, after saying a differing copy holds work the trunk lacks. No action.
 
 ## [0.14.2] — 2026-12-06
 

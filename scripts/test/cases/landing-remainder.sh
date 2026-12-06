@@ -212,30 +212,34 @@ case_archive_progress_keeps_the_undated_lines_at_the_top_of_the_log() {
 }
 
 # =============================================================================
-# CASE — register-commit.sh SAYS ONCE, NOT ONCE PER PATH, THAT THE CHECKOUT STILL HOLDS COPIES OF WHAT IT LANDED.
-# Landing forty-five paths printed forty-five `Note: your checkout still holds …` lines (one discard command each), against the seat brief's single
-# reset. Up to three paths still get a line each; more than three get one line per kind of copy, naming the count and the paths.
-#   (a) five edited paths: at most one Note line, naming all five;  (b) one edited path: the original line, unchanged.
+# CASE — register-commit.sh SAYS ONCE, NOT ONCE PER PATH, THAT ANOTHER CHECKOUT STILL HOLDS COPIES OF WHAT IT LANDED.
+# Landing forty-five paths printed forty-five `Note: your checkout still holds …` lines (one command each), against the seat brief's single
+# reset. Up to three paths still get a line each; more than three get one line per kind of copy, naming the count and the paths. The copies are in a linked
+# worktree: the main checkout's copy of a landed path is cleared by the landing and prints nothing.
+#   (a) five edited paths: at most one Note line, naming all five;  (b) one edited path: the per-path line.
 # =============================================================================
 case_register_commit_says_once_that_the_checkout_holds_copies_of_many_landed_paths() {
   cf_reset
-  local L="register-commit.sh prints one Note for more than three landed paths the checkout still holds, naming them all, and the per-path line for up to three"
+  local L="register-commit.sh prints one Note for more than three landed paths a checkout still holds, naming them all, and the per-path line for up to three"
   make_sandbox
   mkdir -p "$SB_WORK/docs"
-  local i
+  local i wt="$SB_TMP/side"
   for i in 1 2 3 4 5; do printf 'one\n' > "$SB_WORK/docs/n$i.md"; done
   publish_sandbox
+  git -C "$SB_WORK" worktree add -q -b side "$wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make a linked worktree"
   local out rc n notes
-  for i in 1 2 3 4 5; do printf 'two\n' >> "$SB_WORK/docs/n$i.md"; done
-  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "edit five" docs/n1.md docs/n2.md docs/n3.md docs/n4.md docs/n5.md 2>&1 )" || rc=$?
+  for i in 1 2 3 4 5; do printf 'two\n' >> "$wt/docs/n$i.md"; done
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "edit five" docs/n1.md docs/n2.md docs/n3.md docs/n4.md docs/n5.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_says_once_that_the_checkout_holds_copies_of_many_landed_paths: the five-path landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   n="$(printf '%s\n' "$out" | grep -c '^Note: your checkout still holds' || true)"
   [ "$n" -le 1 ] || cf "(a) five landed paths printed $n Note lines, not at most one"
   notes="$(printf '%s\n' "$out" | grep '^Note:' || true)"   # the Paths: line names them all too, so only the Note counts
   for i in 1 2 3 4 5; do case "$notes" in *"docs/n$i.md"*) : ;; *) cf "(a) the single Note does not name docs/n$i.md" ;; esac; done
-  printf 'three\n' >> "$SB_WORK/docs/n1.md"
-  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "edit one" docs/n1.md 2>&1 )" || rc=$?
-  printf '%s\n' "$out" | grep -F "Note: your checkout still holds an edited copy of 'docs/n1.md'; discard it (git checkout -- 'docs/n1.md') or a pull is refused." >/dev/null \
+  git -C "$wt" fetch -q origin >/dev/null 2>&1
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  printf 'three\n' >> "$wt/docs/n1.md"
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "edit one" docs/n1.md 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F "Note: your checkout still holds an edited copy of 'docs/n1.md'." | grep -F "(git checkout origin/$SB_TRUNK -- 'docs/n1.md')" >/dev/null \
     || cf "(b) a single landed path lost its per-path line: $(printf '%s' "$out" | grep -F 'Note:' | head -2 | tr '\n' '|')"
   finish "$L"
   teardown
@@ -524,6 +528,98 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
   printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(d) (premise) the unpushed-commit refusal did not fire"
   printf '%s\n' "$out" | grep -F 'replay them through the mover' >/dev/null && cf "(d) a replay is offered for a column that is not a plain name"
   printf '%s\n' "$out" | grep -E '^ +\./scripts/move-issue\.sh' >/dev/null && cf "(d) a replay line is printed for a column that is not a plain name"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A LANDING CLEARS THE COPIES IT JUST LANDED, AND ITS NOTES PRINT ONLY ROUTES THE UNATTENDED PROFILE ALLOWS.
+# The main checkout's copy of each landed path (untracked, staged or edited) is put back to HEAD, or removed where HEAD lacks the path, only when its bytes equal what was
+# landed, and the checkout is fast-forwarded; a copy that differs is never touched. Under the unattended profile `rm` and `git restore` are denied, so every command a Note prints
+# must match an allow rule of the shipped profile (a plain prefix match, written here).
+#   (a) a question filed and landed from the checkout: the checkout is at the trunk tip, clean, no Note, and a pull is a no-op;
+#   (b) an Answer appended to the now-tracked copy and landed, once edited and once staged: clean at the tip, the answer on the trunk and in the file;
+#   (c) a landing from a linked worktree while the main checkout holds a DIFFERENT untracked copy of the path: the main copy survives with its bytes, the pull is
+#       refused, every printed command is allowed by the profile, and running the route clears the pull;
+#   (d) CONTROL: the matcher says no to `rm`, and yes to the route.
+# =============================================================================
+_lr_allowed() {   # <profile> <command> — a plain match against permissions.allow: `Bash(<prefix>:*)` at a word boundary, `Bash(<exact>)` whole
+  local e b
+  while IFS= read -r e; do
+    case "$e" in "Bash("*")") : ;; *) continue ;; esac
+    b="${e#Bash(}"; b="${b%)}"
+    case "$b" in
+      *:\*) b="${b%:\*}"; [ "$2" = "$b" ] && return 0; case "$2" in "$b "*) return 0 ;; esac ;;
+      *) [ "$2" = "$b" ] && return 0 ;;
+    esac
+  done <<LR_ALLOW_EOF
+$(awk '/"allow": \[/ { f = 1; next } f && /^[[:space:]]*\]/ { exit } f { print }' "$1" | sed -E 's/^[[:space:]]*"//; s/",?[[:space:]]*$//')
+LR_ALLOW_EOF
+  return 1
+}
+_lr_printed_routes() {   # the `git checkout …` and `git pull …` commands a landing's Notes print, one a line
+  printf '%s\n' "$1" | grep '^Note:' | sed -n -e "s/.*(\(git checkout [^)]*\)).*/\1/p" -e "s/.*clear it with  \(git checkout .*\)  and run  \(git pull --ff-only\).*/\1\n\2/p"
+}
+case_a_landing_clears_the_copies_it_landed_and_its_notes_print_only_routes_the_unattended_profile_allows() {
+  cf_reset
+  local L="a landing clears the main checkout's copy of what it landed when the bytes are equal (untracked, edited or staged), never one that differs, and the routes its Notes print match the shipped unattended profile's allow list"
+  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example"
+  [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+  make_sandbox
+  _ask_fill_pm "$SB_WORK"
+  publish_sandbox
+  local out rc q rel p n c routes wt="$SB_TMP/side"
+  # (d) the matcher, before the subject.
+  _lr_allowed "$prof" "rm -- 'dev/questions/x.md'" && cf "(d) the matcher allows the rm the old Note printed"
+  _lr_allowed "$prof" "git checkout origin/$SB_TRUNK -- 'dev/questions/x.md'" || cf "(d) the matcher denies git checkout <remote>/<trunk> -- <path>, which the profile allows"
+  # (a) a question filed in the checkout and landed from it.
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec1" ./scripts/ask.sh --role Dev "Which of A or B?" --default "A." 2>&1 )" \
+    || _fixture_die "${FUNCNAME[0]}: ask.sh refused: $out"
+  q="$(printf '%s\n' "$out" | sed -n 's/^ask.sh: question written to //p')"; rel="dev/questions/${q#*/dev/questions/}"
+  [ -f "$SB_WORK/$rel" ] || _fixture_die "${FUNCNAME[0]}: ask.sh wrote no question file at $q"
+  [ "$(git -C "$SB_WORK" status --porcelain -- "$rel" | cut -c1-2)" = '??' ] || _fixture_die "${FUNCNAME[0]}: the question file is not untracked, so the premise of (a) is gone"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "question recorded: $rel" "$rel" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "$rel" || _fixture_die "${FUNCNAME[0]}: the question file did not reach the trunk"
+  [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "(a) the checkout is not clean after the landing: $(git -C "$SB_WORK" status --porcelain | tr '\n' '|')"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" ] || cf "(a) the checkout is not at the trunk tip"
+  printf '%s\n' "$out" | grep '^Note:' >/dev/null && cf "(a) the landing still prints a Note: $(printf '%s' "$out" | grep '^Note:' | tr '\n' '|' | cut -c1-300)"
+  rc=0; git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) a pull is refused after the landing (exit $rc)"
+  # (b) the answer, appended to the now-tracked copy: once edited, once staged.
+  for p in edited staged; do
+    printf '\n**Answer (2026-12-06, the owner):** %s.\n' "$p" >> "$SB_WORK/$rel"
+    [ "$p" = staged ] && git -C "$SB_WORK" add -- "$rel"
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role Orchestrator --message "answer recorded: $rel" "$rel" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the $p answer landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    origin_file_contains "$rel" "Answer (2026-12-06, the owner):\*\* $p" || cf "(b) the $p answer did not reach the trunk"
+    [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "(b) the checkout is not clean after the $p answer landed: $(git -C "$SB_WORK" status --porcelain | tr '\n' '|')"
+    grep -F "the owner):** $p." "$SB_WORK/$rel" >/dev/null || cf "(b) the file in the checkout lost the $p answer"
+    [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" ] || cf "(b) the checkout is not at the trunk tip after the $p answer"
+  done
+  # (c) a landing from a linked worktree, the main checkout holding a different untracked copy of the path.
+  git -C "$SB_WORK" worktree add -q -b side "$wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make a linked worktree"
+  mkdir -p "$wt/notes" "$SB_WORK/notes"
+  printf 'what the side landed\n' > "$wt/notes/x.md"
+  printf 'what only the main checkout holds\n' > "$SB_WORK/notes/x.md"
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "side note" notes/x.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the landing from the linked worktree exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_file_contains notes/x.md '^what the side landed$' || _fixture_die "${FUNCNAME[0]}: notes/x.md did not reach the trunk"
+  [ "$(cat "$SB_WORK/notes/x.md")" = 'what only the main checkout holds' ] || cf "(c) the main checkout's differing copy was changed or removed"
+  git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 && cf "(c) (premise) the pull was not refused for the differing copy"
+  routes="$(_lr_printed_routes "$out")"
+  n=0
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    n=$((n + 1))
+    _lr_allowed "$prof" "$c" || cf "(c) a printed route is not allowed by the shipped profile: $c"
+  done <<LR_ROUTES_EOF
+$routes
+LR_ROUTES_EOF
+  [ "$n" -ge 2 ] || cf "(c) (control) the Notes printed $n route(s) to read, not the two (the main checkout's and the worktree's): $(printf '%s' "$out" | grep '^Note:' | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -E "(rm|git restore|mv|cp) " >/dev/null && cf "(c) a Note still names rm, git restore, mv or cp: $(printf '%s' "$out" | grep -E '(rm|git restore|mv|cp) ' | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" checkout -q "origin/$SB_TRUNK" -- notes/x.md >/dev/null 2>&1 || cf "(c) the printed route did not run"
+  git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || cf "(c) the pull is still refused after the printed route"
   finish "$L"
   teardown
 }
