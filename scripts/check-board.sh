@@ -572,7 +572,7 @@ echo "── check-board.sh — board-drift report @ $(date +%Y-%m-%dT%H:%M:%S)"
 echo "   repo: $REPO_ROOT"
 echo "   $(cb_src)"
 if [ "$CB_SRC_KIND" = "ref" ]; then
-  echo "   (not fetched — this is the last known state of $CB_REF; refresh with: git -C '$REPO_ROOT' fetch $CB_REMOTE $CB_TRUNK)"
+  echo "   (not fetched — this is the last known state of $CB_REF; refresh with: git fetch $CB_REMOTE $CB_TRUNK)"
 else
   echo "   ⚠ NOT A TRUNK REPORT. The arms below describe this checkout, not $CB_REMOTE/${CB_TRUNK:-<trunk>}."
   echo "     A board report from a feature branch is a report about the past."
@@ -1156,7 +1156,8 @@ if [ "$kwt_main" != "$REPO_ROOT" ]; then
 fi
 if [ -z "$def" ]; then
   echo "      the trunk is UNCONFIRMED ($remote/HEAD and init.defaultBranch are both unset, and the kit's last-resort constant was unreadable)"
-  echo "      Settle it: git remote set-head $remote <your-trunk>"
+  # kit-route: git remote set-head => the operator's act, named so on this line
+  echo "      Settle it (the operator's act: file it through ./scripts/ask.sh and carry on): git remote set-head $remote <your-trunk>"
 fi
 
 # ── [f1] THE MAIN CHECKOUT'S TRUNK REF ───────────────────────────────────────
@@ -1175,7 +1176,7 @@ else
   f_behind="$(git -C "$kwt_main" rev-list --count "$f_main_ref..$remote/$def" 2>/dev/null || echo 0)"
   if [ "${f_ahead:-0}" -gt 0 ]; then
     echo "      [f1] main checkout: '$def' is $f_ahead commit(s) AHEAD of $remote/$def  ⚠ UNPUBLISHED — everything the process records as metadata lands here, so this is rulings/PRDs/board edits nobody else can see"
-    echo "           Fix: if you made them, push them: git -C '$kwt_main' push $remote $def (checked out here: $f_head); otherwise publish none and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")"
+    echo "           Fix: if you made them, push them: git push $remote $def (checked out here: $f_head); otherwise publish none and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")"
     drift=1
   else
     echo "      [f1] main checkout: '$def' is 0 ahead / $f_behind behind $remote/$def  ✓ — read from: $f_main_ref in $kwt_main (checked out here: $f_head)"
@@ -1191,7 +1192,7 @@ if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/
     ahead="$(git -C "$kwt_dir" rev-list --count "$remote/$def..HEAD" 2>/dev/null || echo 0)"
     if [ "${ahead:-0}" -gt 0 ]; then
       echo "      [f2] .kanban-wt: HEAD is $ahead commit(s) AHEAD of $remote/$def  ⚠ a board move committed and not pushed — read from: WORKING TREE at $kwt_dir"
-      echo "           Next: read them (git -C '$kwt_dir' log $remote/$def..HEAD). Publish only if you saw an op of yours fail and name every one of them, with the commands it printed; otherwise publish and discard none, and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
+      echo "           Next: read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publish only if you saw an op of yours fail and name every one of them, with the commands it printed; otherwise publish and discard none, and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
       drift=1
     else
       echo "      [f2] .kanban-wt: 0 commit(s) ahead of $remote/$def  ✓ — read from: WORKING TREE at $kwt_dir"
@@ -1241,6 +1242,7 @@ else
     case "$f3_ids" in *" $f3_id "*) f3_stale="${f3_stale}${f3_stale:+, }$f3_b" ;; esac
   done <<< "$f3_refs"
   if [ -n "$f3_stale" ]; then
+    # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
     echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch> — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
     echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, none for a card in done/ or qa_complete/  ✓ — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
@@ -1295,7 +1297,8 @@ else
       f4_path=""
     done <<< "$f4_porc"$'\n'
     if [ -n "$f4_stale" ]; then
-      echo "      [f4] worktrees: $f4_n read, $f4_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f4_stale — the landing removes no worktree; when nothing in one is needed: git worktree remove <path> (it refuses one with changes, and deletes ignored files such as installed dependencies, so look first), then git branch -D <branch> for a branch it held — inspected: git worktree list; cards: $(cb_src)"
+      # kit-route: git branch -D => the operator's act, named so on this line
+      echo "      [f4] worktrees: $f4_n read, $f4_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f4_stale — the landing removes no worktree; when nothing in one is needed: git worktree remove <path> (it refuses one with changes, and deletes ignored files such as installed dependencies, so look first), then, for a branch it held, git branch -D <branch> (the operator's act: file it through ./scripts/ask.sh and carry on) — inspected: git worktree list; cards: $(cb_src)"
     else
       echo "      [f4] worktrees: $f4_n read, $f4_card named for a card, none for a card in done/ or qa_complete/  ✓ — inspected: git worktree list; cards: $(cb_src)"
     fi
@@ -1367,7 +1370,9 @@ else
   if [ "$g_hp_ok" -eq 1 ]; then
     echo "      git hooks: core.hooksPath = $g_hp  ✓ (the commit-message and pre-commit guards run) — read from: git config core.hooksPath"
   else
-    echo "      git hooks: core.hooksPath is ${g_hp:-unset}, not scripts/githooks  ⚠ the commit-message and pre-commit guards do not run in this clone, and nothing else here reads them. Next: ./setup.sh --kit-only (it sets core.hooksPath in the shared .git/config) — read from: git config core.hooksPath"
+    # kit-route: git config core.hooksPath => a label naming what was read, not a step
+    # kit-route: ./setup.sh --kit-only => the operator's act, named so on this line
+    echo "      git hooks: core.hooksPath is ${g_hp:-unset}, not scripts/githooks  ⚠ the commit-message and pre-commit guards do not run in this clone, and nothing else here reads them. Next: ./setup.sh --kit-only (it sets core.hooksPath in the shared .git/config; the operator's act: file it through ./scripts/ask.sh and carry on) — read from: git config core.hooksPath"
   fi
   g_find=0
   # THE MEASURED POPULATION: incremented once per CLASS OR MEMBER this arm actually read (pass or

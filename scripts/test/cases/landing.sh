@@ -624,9 +624,9 @@ case_finish_pr_post_merge_names_the_dirty_paths() {
   else
     printf '%s\n' "$out" | grep -F "CHANGE971.txt" >/dev/null \
       || cf "(N1) the note does not name the dirty file CHANGE971.txt: $(printf '%s\n' "$out" | grep 'uncommitted' | head -2 | tr '\n' '|')"
-    printf '%s\n' "$out" | grep -F "git -C '$work_p' checkout -- '$card'" >/dev/null \
+    printf '%s\n' "$out" | grep -F "git -C '$work_p' checkout HEAD -- '$card'" >/dev/null \
       || cf "(N1) the note does not give the checkout command for the dirty card copy $card"
-    printf '%s\n' "$out" | grep -F "git -C '$work_p' checkout -- 'CHANGE971.txt'" >/dev/null \
+    printf '%s\n' "$out" | grep -F "git -C '$work_p' checkout HEAD -- 'CHANGE971.txt'" >/dev/null \
       && cf "(N1) the card-copy command was offered for a path that is not a card copy"
     grep -F "stale" "$SB_WORK/$card" >/dev/null \
       || cf "(N1) the dirty card copy was discarded: the note names the command and runs nothing"

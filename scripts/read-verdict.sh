@@ -57,9 +57,10 @@ fi
 
 rc=0; TRUNK_REF="$(kit_trunk_ref "$ROOT")" || rc=$?
 if [ "$rc" -ne 0 ]; then
+  # kit-route: git remote set-head => the operator's act, named so in this Next:
   kit_refuse 1 trunk-unreadable \
     "Error: ${ID}'s card cannot be read: no remote-tracking trunk ref resolves in this repository." \
-    "Next: run it from inside the project's git checkout; if the remote has no HEAD, settle the trunk once:  git remote set-head origin <your-trunk>; then  git fetch origin <your-trunk>."
+    "Next: run it from inside the project's git checkout; if the remote has no HEAD, setting the trunk once (git remote set-head origin <your-trunk>) is the operator's act: file it through ./scripts/ask.sh and carry on; then  git fetch origin <your-trunk>."
 fi
 TIP="$(git -C "$ROOT" rev-parse --verify --quiet "refs/remotes/${TRUNK_REF}^{commit}")"  # card-read-exempt: the trunk, not a card branch
 

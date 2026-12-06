@@ -2949,7 +2949,7 @@ case_register_commit_refuses_a_trunk_its_remote_lacks() {
     fix=""
     if [ "$rc" -ne 1 ] || [ -z "$route" ]; then cf "(follow) nothing to follow: the call was not refused (exit $rc)"; rc=1; return 0; fi
     fix="${route#*:  }"
-    rc=0; env -u MSG_OK GIT_MERGE_AUTOEDIT=no bash -c "$fix" >/dev/null 2>&1 </dev/null || rc=$?
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK GIT_MERGE_AUTOEDIT=no bash -c "$fix" >/dev/null 2>&1 </dev/null ) || rc=$?
   }
   _lands() {   # <row> <label> — it landed on the remote
     [ "$rc" -eq 0 ] || cf "($1) the landing was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

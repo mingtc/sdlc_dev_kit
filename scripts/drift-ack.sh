@@ -166,7 +166,7 @@ DEST="$ROOT/$KIT_DRIFT_ACK_PATH"
 if [ -n "$(git -C "$ROOT" status --porcelain -- "$KIT_DRIFT_ACK_PATH" 2>/dev/null)" ]; then
   kit_refuse 1 drift-ack-record-dirty \
     "Error: $KIT_DRIFT_ACK_PATH has uncommitted changes in this checkout, and this script rewrites it from the trunk's copy. Nothing was changed." \
-    "Next: discard them (git checkout -- $KIT_DRIFT_ACK_PATH, or delete the file if it is untracked), then re-run; a hand edit stays a finding of the report whatever you do with the file now."
+    "Next: discard them (git checkout HEAD -- $KIT_DRIFT_ACK_PATH, or delete the file if it is untracked), then re-run; a hand edit stays a finding of the report whatever you do with the file now."
 fi
 
 DATE="$(date +%Y-%m-%d)"

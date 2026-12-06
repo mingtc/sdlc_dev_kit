@@ -181,6 +181,7 @@ _replay_next() {
         "    git rebase --quit" ;;
     cherry-pick)
       _go=""; [ -z "${KIT_REPLAY_RANGE:-}" ] || _go=" && git cherry-pick --continue"
+      # kit-route: git cherry-pick => a cherry-pick replay is a person's act: the profile allows none
       printf '%s\n' "Next: this commit is being replayed by a cherry-pick; reword it with a role tag, keep it as it is, or stop the cherry-pick where it is (--quit leaves the picked change staged):" \
         "    git commit -m '$_q'$_go" \
         "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD$_go" \

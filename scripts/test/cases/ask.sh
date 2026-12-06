@@ -1606,6 +1606,199 @@ EOF
 }
 
 # =============================================================================
+# CASE — EVERY COMMAND A SHIPPED SCRIPT PRINTS TO AN AGENT IS ALLOWED BY THE UNATTENDED PROFILE, OR IS THE OPERATOR'S ACT, OR CARRIES ITS REASON.
+# A refusal's `Next:` and a landing's `Note:` print a command the agent is told to run, and under `dontAsk` a command the profile does not allow is denied with no message: the agent
+# loops on it or forges a way round. The start skill's own commands are read by the case above; a script's printed text is neither a code span nor a fenced line, so this case reads it.
+# THE POPULATION IS DECLARED. A route a script prints that the profile does not allow is declared on the line above the statement that prints it:
+#     # kit-route: <the route, exactly as the statement prints it> => <why it stays>
+# and the text before ` => ` must occur in that statement (a declaration the statement no longer prints is stale). The profile decides each declared route: allowed, or a script
+# `_NOT_ALLOWED_UNATTENDED` names (the operator's act), or the line carries a reason after ` => ` (an exception, with its reason). A route the profile denies with no reason fails.
+# THE LINT ARM reads what the declaration cannot promise: in the printed part of a logical line holding `Next:`, `Note:`, `then run`, `run:` or `Re-run`, it finds `git [-C <dir>] <verb>`
+# (a verb of a fixed list) and a bare `rm mv cp mkdir rmdir touch ln chmod cd`, and a found route that no declaration above the statement covers must be allowed or fails. It is a LOWER BOUND:
+# prose that names a step without a command, an `echo` line with no such word, and a command built by a function are seen only when declared, so a clean lint is not the population.
+# THE MATCHING RULE IS THE PROFILE'S OWN TEXT, NOT A MEASUREMENT: `X:*` matches `X` and `X …` at a word boundary, an exact rule matches itself, a deny rule wins over an allow, a compound
+# (`&&`, `||`, `;`, `|`) is allowed only when every part is, and a leading `NAME=value` matches nothing (the model the start-skill case proves on planted profiles, reused here). What the
+# harness does with a printed route (a `git -C` spelling, a bare `cd`, a redirect) is not read by this case.
+# SCOPE: the scripts the profile's allow list names, `lib/`, `githooks/` and `hooks/`. A script the allow list does not name is one an unattended session cannot run, so what it prints
+# reaches an operator.
+# The model is proven first on planted scripts: an undeclared denied route, a declared one with and without its reason, an allowed one, a stale declaration, a deny rule over an allow, a
+# compound, an operator script, and prose that must not read as a route.
+# =============================================================================
+_pr_awk() {
+  cat <<'PR_AWK_EOF'
+function strip(out) {
+  while (match(out, /\$\(([^()]|\([^()]*\))*\)/)) out = substr(out, 1, RSTART - 1) substr(out, RSTART + RLENGTH)
+  while (match(out, /\$\{[^}]*\}/)) out = substr(out, 1, RSTART - 1) substr(out, RSTART + RLENGTH)
+  return out
+}
+function strs(L, needmark) {
+  if (needmark) { if (!match(L, /Next:|Note:|then run|run:|Re-run/)) return ""; L = substr(L, RSTART) }
+  return strip(L)
+}
+function cut(s,    best, p, k, d) {
+  best = length(s) + 1
+  d[1] = " && "; d[2] = " || "; d[3] = "|"; d[4] = ";"; d[5] = "`"; d[6] = ")"; d[7] = "\""; d[8] = ", "; d[9] = ". "; d[10] = "  "; d[11] = " — "; d[12] = " ("; d[13] = " and "; d[14] = " then "; d[15] = " or "
+  for (k = 1; k <= 15; k++) { p = index(s, d[k]); if (p > 0 && p < best) best = p }
+  s = substr(s, 1, best - 1)
+  sub(/[ .,:]+$/, "", s)
+  return s
+}
+function argy(rest,    w) {
+  sub(/^[^ ]+ +/, "", rest); w = rest; sub(/ .*/, "", w)
+  return (w ~ /^[-\/.\047"$<~]/ || w ~ /[\/.]/)
+}
+function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand) {
+  while (match(T, /(^|[^A-Za-z0-9_.\/$-])(git|rm|mv|cp|mkdir|rmdir|chmod|touch|ln|cd)( |$)/)) {
+    st = RSTART; if (substr(T, st, 1) !~ /[a-z]/) st++
+    rest = substr(T, st)
+    pre = (st > 4) ? substr(T, st - 4, 4) : ""
+    cand = ""
+    if (rest ~ /^git( -C [^ ]+)? (add|commit|checkout|restore|rm|mv|push|fetch|pull|rebase|reset|merge|log|show|diff|status|stash|worktree|remote|config|tag|clean|cherry-pick|switch|ls-files|rev-parse|check-ignore|update-ref|fsck|prune|symbolic-ref|rev-list|merge-base|ls-remote)( |$)/ \
+        || rest ~ /^git( -C [^ ]+)? branch -[A-Za-z]/) cand = cut(rest)
+    else if (pre != "git " && (rest ~ /^(cd|chmod)( |$)/ || (rest ~ /^(rm|mv|cp|mkdir|rmdir|touch|ln) / && argy(rest)))) cand = cut(rest)
+    if (cand != "") {
+      cov = 0
+      for (k = 1; k <= np; k++) if (length(pstrip[k]) > 0 && (index(pstrip[k], cand) || index(cand, pstrip[k]))) cov = 1
+      print "C\t" file ":" ln "\t" cand "\t" cov
+      T = substr(T, st + length(cand))
+    } else T = substr(T, st + 1)
+  }
+}
+FNR == 1 { np = 0; buf = ""; start = 0 }
+{
+  line = $0
+  if (buf == "") start = FNR
+  if (line ~ /\\$/) { sub(/\\$/, " ", line); buf = buf line; next }
+  L = buf line; buf = ""
+  if (L ~ /^[ \t]*# kit-route: /) {
+    t = L; sub(/^[ \t]*# kit-route: /, "", t)
+    r = ""; p = index(t, " => "); if (p > 0) { r = substr(t, p + 4); t = substr(t, 1, p - 1) }
+    np++; pend[np] = t; pstrip[np] = strip(t); pmark[np] = start; preason[np] = r
+    next
+  }
+  if (L ~ /^[ \t]*#/ || L ~ /^[ \t]*$/) next
+  for (k = 1; k <= np; k++) {
+    if (index(L, pend[k]) == 0) print "S\t" FILENAME ":" pmark[k] "\t" pend[k] "\t"
+    else print "D\t" FILENAME ":" pmark[k] "\t" pend[k] "\t" preason[k]
+  }
+  if (np > 0) scan(strs(L, 0), FILENAME, start, pend, np)
+  else if (L ~ /Next:|Note:|then run|run:|Re-run/) scan(strs(L, 1), FILENAME, start, pend, np)
+  np = 0
+}
+PR_AWK_EOF
+}
+# _pr_files <scripts dir> <profile> — the files in scope, one per line.
+_pr_files() {
+  local d="$1" p="$2" f n
+  for f in "$d"/*.sh; do
+    [ -f "$f" ] || continue
+    n="${f##*/}"
+    _up_list "$p" allow | grep -xF "Bash(./scripts/$n:*)" >/dev/null || continue
+    printf '%s\n' "$f"
+  done
+  for f in "$d"/lib/*.sh "$d"/githooks/* "$d"/hooks/*.sh; do [ -f "$f" ] && printf '%s\n' "$f"; done
+  return 0
+}
+# _pr_verdict <profile> <route> — allowed, operator (a script _NOT_ALLOWED_UNATTENDED names) or denied.
+_pr_verdict() {
+  local s
+  [ "$(_up_bash "$1" "$2")" = allowed ] && { echo allowed; return; }
+  s="$(printf '%s' "$2" | sed -n 's#^\./scripts/\([a-z0-9-]*\.sh\).*#\1#p')"
+  if [ -n "$s" ] && _ask_posture_exempt "$1" | grep -xF "$s" >/dev/null; then echo operator; return; fi
+  echo denied
+}
+# _pr_problems <profile> <awk program> <root> <file>… — one line per problem, `<kind>\t<file:line>\t<route>`: undeclared, no-reason or stale. Paths are printed relative to <root>.
+_pr_problems() {
+  local prof="$1" awkf="$2" root="$3" k w t r v
+  shift 3
+  ( cd "$root" && awk -f "$awkf" "$@" ) | sort -u | while IFS="$(printf '\t')" read -r k w t r; do
+    case "$k" in
+      S) printf 'stale\t%s\t%s\n' "$w" "$t" ;;
+      D) v="$(_pr_verdict "$prof" "$t")"; [ "$v" != denied ] || [ -n "$r" ] || printf 'no-reason\t%s\t%s\n' "$w" "$t" ;;
+      C) [ "$r" = 1 ] && continue
+         v="$(_pr_verdict "$prof" "$t")"; [ "$v" != denied ] || printf 'undeclared\t%s\t%s\n' "$w" "$t" ;;
+    esac
+  done
+}
+# _pr_has <kind> <route> — the problem list in $out holds that kind for a line naming that route.
+_pr_has() { printf '%s\n' "$out" | grep -F "$(printf '%s\t' "$1")" | grep -F "$2" >/dev/null; }
+case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_profile_or_is_the_operators_act_or_carries_its_reason() {
+  cf_reset
+  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl awkf out k w t n sc="$REAL_REPO_ROOT/scripts" files
+  [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+  [ -d "$sc" ] || { skp "every printed command is allowed, the operator's act or carries its reason" "scripts/ is absent from this tree"; return; }
+  ctl="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp -d failed"
+  awkf="$ctl/scan.awk"; _pr_awk > "$awkf"
+  # THE MODEL, on planted scripts: each shape, and each shape that must not read as a route.
+  mkdir -p "$ctl/scripts"
+  cat > "$ctl/scripts/p.sh" <<'PR_PLANT_EOF'
+kit_refuse 1 a "Error: e" "Next: delete it (rm -- 'plant-undeclared') and re-run."
+# kit-route: rm -- 'plant-noreason'
+kit_refuse 1 a "Error: e" "Next: delete it (rm -- 'plant-noreason') and re-run."
+# kit-route: rm -- 'plant-reasoned' => a human's step, the text says so
+kit_refuse 1 a "Error: e" "Next: delete it (rm -- 'plant-reasoned') and re-run."
+# kit-route: git fetch plant-allowed
+echo "Note: git fetch plant-allowed"
+# kit-route: git push plant-origin --delete plant-denywins
+echo "Note: git push plant-origin --delete plant-denywins"
+# kit-route: git status plant-stale
+echo "Next: something else"
+# kit-route: ./scripts/kit-upgrade.sh plant-operator
+echo "Next: run ./scripts/kit-upgrade.sh plant-operator"
+# kit-route: ./scripts/release.sh plant-unnamed
+echo "Next: run ./scripts/release.sh plant-unnamed"
+echo "Next: (git fetch plant-compound && git rm plant-compound-denied) then re-run"
+echo "Next: touch the card and git mv on a branch; the git branch name; a git said so; cd into the project"
+echo "Next: chmod u+r 'plant-chmod'"
+echo "Next: a Next: with no command, and mkdir the folder, and rm it"
+x="$(git -C d rm --cached plant-outside-a-printed-line)"
+echo "Next: ./scripts/ask.sh --role Dev q --default d and git status and git worktree prune"
+PR_PLANT_EOF
+  _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh > "$ctl/out" 2>&1
+  out="$(cat "$ctl/out")"
+  _pr_has undeclared "rm -- 'plant-undeclared'"      || cf "(model) an undeclared rm in a Next: was not found"
+  _pr_has no-reason  "rm -- 'plant-noreason'"        || cf "(model) a declared route the profile denies, with no reason, was not refused"
+  ! _pr_has no-reason "rm -- 'plant-reasoned'"       || cf "(model) a declared route with a reason was refused"
+  ! _pr_has undeclared "rm -- 'plant-reasoned'"      || cf "(model) a declared route was read as undeclared"
+  ! printf '%s\n' "$out" | grep -F 'plant-allowed' >/dev/null || cf "(model) an allowed declared route was refused"
+  _pr_has no-reason  "git push plant-origin --delete plant-denywins" || cf "(model) a deny rule did not win over the allow for git push"
+  _pr_has stale      "git status plant-stale"        || cf "(model) a declaration the statement does not print was not found stale"
+  ! printf '%s\n' "$out" | grep -F 'plant-operator' >/dev/null || cf "(model) a route to a script _NOT_ALLOWED_UNATTENDED names was refused"
+  _pr_has no-reason  "./scripts/release.sh plant-unnamed" || cf "(model) a declared route to a script the profile neither allows nor names was not refused"
+  _pr_has undeclared "git rm plant-compound-denied"  || cf "(model) the denied half of a compound was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-compound ' >/dev/null || cf "(model) the allowed half of a compound was refused"
+  _pr_has undeclared "chmod u+r 'plant-chmod'"       || cf "(model) an undeclared chmod was not found"
+  printf '%s\n' "$out" | grep -F 'touch the card' >/dev/null && cf "(model) the English verb touch was read as a route"
+  printf '%s\n' "$out" | grep -F 'git branch name' >/dev/null && cf "(model) 'git branch name' was read as a route"
+  printf '%s\n' "$out" | grep -F 'git said' >/dev/null && cf "(model) 'git said' was read as a route"
+  printf '%s\n' "$out" | grep -F 'mkdir the folder' >/dev/null && cf "(model) mkdir with no argument was read as a route"
+  printf '%s\n' "$out" | grep -F 'plant-outside-a-printed-line' >/dev/null && cf "(model) code outside a printed line was read"
+  _pr_has undeclared "cd into the project"           || cf "(model) a bare cd in a Next: was not found"
+  printf '%s\n' "$out" | grep -F 'ask.sh' >/dev/null && cf "(model) an allowed script route was refused"
+  n="$(printf '%s\n' "$out" | grep -c .)"
+  # (the planted file holds one line of each: the exact problems are the ones asserted above; a fresh one would change this count)
+  [ "$n" -ge 6 ] || cf "(model) the planted file produced $n problem line(s), fewer than the six it plants"
+  # THE SUBJECT: every shipped script in scope.
+  files="$(_pr_files "$sc" "$prof" | sed "s#^$REAL_REPO_ROOT/##")"
+  [ -n "$files" ] || cf "(a) no script is in scope: the profile's allow list names none the tree ships"
+  # shellcheck disable=SC2086
+  out="$(cd "$REAL_REPO_ROOT" && _pr_problems "$prof" "$awkf" "$REAL_REPO_ROOT" $files)"
+  while IFS="$(printf '\t')" read -r k w t; do
+    [ -n "$k" ] || continue
+    case "$k" in
+      undeclared) cf "(a) $w prints \`$t\`, which the profile does not allow, and no kit-route line covers it" ;;
+      no-reason)  cf "(b) $w declares \`$t\`, which the profile does not allow, with no reason after ' => '" ;;
+      stale)      cf "(c) $w declares \`$t\`, which the statement below it does not print" ;;
+    esac
+  done <<PR_SUBJECT_EOF
+$out
+PR_SUBJECT_EOF
+  [ -z "$_cf" ] || cf "(how) print an allowed spelling of the route, or say the act is the operator's and file it through ./scripts/ask.sh, or declare the route above its statement with its reason"
+  rm -rf "$ctl"
+  finish "every command a shipped script prints in a Next:/Note: is allowed by the unattended profile's own rules, is a script it names as the operator's, or is declared with its reason (the model proven on planted scripts first; a lower bound, and the harness's own matching is not read)"
+}
+
+# =============================================================================
 # CASE — THE UNATTENDED PROFILE TELLS THE PROJECT TO ADD ITS OWN TOOLCHAIN ALLOW RULES.
 # The kit cannot know a project's test runner, build or formatter, so the shipped profile does not allow a direct call to them and one is denied by the harness, with nothing that names the rule to add. The one place an adopter
 # reads before an unattended launch is the profile's own `_README` key, so that key must say (a) the project adds exact allow rules for its own toolchain, (b) to its own copy of the

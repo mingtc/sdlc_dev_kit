@@ -166,8 +166,8 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
   if [ "$_held_noref" = true ]; then
     _held_err="Error: cannot tell whether the landing tool here is ${_held_trunk}'s committed copy: no ${_held_rem}/${_held_trunk} ref could be read
        (the fetch failed, or this directory is not a clone of the project). NOTHING WAS CHANGED. (lander-not-trunk-copy)"
-    _held_next="Next: fetch the trunk (git fetch ${_held_rem} ${_held_trunk}); if ${_held_trunk} is not your trunk, set it with
-       git remote set-head ${_held_rem} <your-trunk>; then re-run."
+    _held_next="Next: fetch the trunk (git fetch ${_held_rem} ${_held_trunk}); if ${_held_trunk} is not your trunk, setting it with
+       git remote set-head ${_held_rem} <your-trunk> is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
   else
     _held_err="Error: the landing tool here is not ${_held_trunk}'s committed copy — these differ from
        ${_held_rem}/${_held_trunk} (changed on this branch or locally, or older than the trunk's):
@@ -183,7 +183,7 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
     _held_untr="$( { git -C "$SCRIPT_DIR/.." ls-files --others --exclude-standard -- $_held_off 2>/dev/null || true; } | tr '\n' ' ')"
     if [ -n "$_held_untr" ]; then
       _held_edit="${_held_edit}
-       Untracked here (${_held_untr%% }): not part of the trunk's copy; delete it, or commit and land it through the trunk's copy, then re-run."
+       Untracked here (${_held_untr%% }): not part of the trunk's copy; commit and land it through the trunk's copy, or delete it (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run."
     fi
     _held_next="Next: run the trunk's copy, from the main checkout on ${_held_trunk}, freshly pulled; gate the
        branch's checkout with --worktree (a branch cut before the trunk's last change to one of these needs
@@ -462,9 +462,10 @@ _branch_ok=true
 case "$BRANCH" in -*|*\'*) _branch_ok=false ;; esac
 git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || _branch_ok=false
 if [ "$_branch_ok" != true ]; then
+  # kit-route: git branch -m => the operator's act, named so in this Next:
   kit_refuse 1 branch-name-unsafe \
     "Error: '${BRANCH}' is a branch name this tool will not print into a command: git does not accept it as a branch name, or it starts with '-', or it holds a single quote (the one character a printed, quoted command cannot carry). NOTHING WAS CHANGED." \
-    "Next: if the branch really has this name, rename it (git branch -m <this name> <a name without a leading '-' or a single quote>, then push the new one), set the card's branch: line to it and re-run; otherwise correct the card's branch: line (or the --branch value) to the branch that holds the work. Then: ./scripts/finish-pr.sh ${ISSUE_ID}"
+    "Next: if the branch really has this name, rename it (the operator's act: file it through ./scripts/ask.sh and carry on; git branch -m <this name> <a name without a leading '-' or a single quote>, then push the new one), set the card's branch: line to it and re-run; otherwise correct the card's branch: line (or the --branch value) to the branch that holds the work. Then: ./scripts/finish-pr.sh ${ISSUE_ID}"
 fi
 
 # A title for the squash commit subject.
@@ -804,7 +805,7 @@ case "$KIT_GATE_CLASS" in
     kit_refuse 1 premerge-tree-unavailable \
       "Error: could not make a fresh worktree at ${QA_READ_FULL:0:9}, the revision of '${BRANCH}' being landed, to run the pre-merge gate in." \
       "       No squash, no push, no branch deletion, no issue advance." \
-      "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), check  git -C '$MAIN_ROOT' worktree list  for a broken entry (git worktree prune), then re-run finish-pr.sh." ;;
+      "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run finish-pr.sh." ;;
   prep-failed)
     kit_refuse 1 premerge-prep-failed \
       "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh pre-merge worktree — the gate did not run; refusing to merge '${BRANCH}'." \
@@ -889,10 +890,11 @@ fi
 #    branch or advancing the issue.
 if git -C "$KWT" diff --cached --quiet 2>/dev/null; then
   git -C "$KWT" reset --hard "$KWT_REMOTE/$DEFAULT_BRANCH" --quiet 2>/dev/null || true
+  # kit-route: git branch -D => the operator's act, named so in this Next:
   kit_refuse 1 branch-no-net-change \
     "Error: '${BRANCH}' has no net changes vs ${DEFAULT_BRANCH} — nothing to merge." \
     "       Aborting: the branch is NOT deleted and ${ISSUE_ID} stays in dev_complete/." \
-    "Next: if '${BRANCH}' was already merged, delete the stale branch by hand (git branch -D '${BRANCH}') and advance the card with ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note \"<what the review found>\"; if it should carry changes, send ${ISSUE_ID} back to Dev."
+    "Next: if '${BRANCH}' was already merged, delete the stale branch (the operator's act: file it through ./scripts/ask.sh and carry on; git branch -D '${BRANCH}') and advance the card with ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note \"<what the review found>\"; if it should carry changes, send ${ISSUE_ID} back to Dev."
 fi
 
 kwt_commit "$SQUASH_MSG" "the squash" "the branch's own content is what was refused (a hook names the staged path, for example a hat file the branch committed): fix it on '${BRANCH}', push the branch, then run finish-pr.sh again. ${ISSUE_ID} stays in dev_complete/."
@@ -905,10 +907,11 @@ echo "Squash commit: ${SHA} — made locally in the kanban worktree; publishing 
 # A push failure AFTER the local commit is fatal — kwt_finalize prints the loud
 # recovery text; ABORT here rather than proceeding to branch deletion.
 if ! kwt_finalize; then
+  # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in this Next:
   kit_refuse 1 landing-push-failed \
     "Error: push failed after the squash commit — aborting BEFORE branch deletion (${ISSUE_ID} NOT advanced)." \
     "       The squash commit is local in '$KWT'; every later board command refuses until it is published." \
-    "Next: publish the squash commit as the Next: line above says, then finish the landing by hand (re-running finish-pr.sh would find nothing left to merge):" \
+    "Next: publish the squash commit as the Next: line above says, then finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
     "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'" \
     "         '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'"
 fi
@@ -921,7 +924,8 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   echo ""
   echo "── LANDED. Steps 1-2 of 4 are DONE and are on ${KWT_REMOTE}/${DEFAULT_BRANCH}."
   echo "   If this run stops here — killed, timed out, disconnected — the landing is"
-  echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps:"
+  echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 is the operator's act: file it through ./scripts/ask.sh and carry on):"
+  # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in the line above
   echo "     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'"
   echo "     4. '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   echo "   Both are safe to re-run: each half of step 3 may report the branch not found, and"
@@ -978,7 +982,8 @@ if git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | grep -xF "branch 
     echo "Note: local branch '${BRANCH}' was NOT deleted — it is checked out in a worktree:"
     echo "        ${_wt_holder:-(unknown worktree)}"
     echo "      Force-deleting a branch another worktree holds is not a fix. When that"
-    echo "      worktree is done: git -C '${MAIN_ROOT}' branch -D '${BRANCH}'"
+    # kit-route: git -C '${MAIN_ROOT}' branch -D => the operator's act, named so on this line
+    echo "      worktree is done (the operator's act: file it through ./scripts/ask.sh and carry on): git -C '${MAIN_ROOT}' branch -D '${BRANCH}'"
     echo "      This script removes no worktree (it could lose files the repository does not hold). Remove it first with"
     echo "      git -C '${MAIN_ROOT}' worktree remove '${_wt_holder:-<path>}'  (it refuses one holding changes); check-board.sh's [f] lists them."
   } >&2
@@ -994,7 +999,8 @@ else
     {
       echo "Note: local branch '${BRANCH}' could NOT be deleted — git said:"
       printf '%s\n' "$_local_out" | sed 's/^/        /'
-      echo "      Delete it by hand: git -C '${MAIN_ROOT}' branch -D '${BRANCH}'"
+      # kit-route: git -C '${MAIN_ROOT}' branch -D => the operator's act, named so on this line
+      echo "      Delete it by hand (the operator's act: file it through ./scripts/ask.sh and carry on): git -C '${MAIN_ROOT}' branch -D '${BRANCH}'"
     } >&2
   fi
 fi
@@ -1015,7 +1021,8 @@ case "$_probe_rc" in
         echo "WARNING: could NOT delete remote branch '${KWT_REMOTE}/${BRANCH}' — the push exited ${_push_rc} and git said:"
         printf '%s\n' "$_push_out" | sed 's/^/           /'
         echo "         The LANDING IS FINE: '${BRANCH}' is merged and ${DEFAULT_BRANCH} is pushed."
-        echo "         What survived is the remote branch. Finish the job with:"
+        echo "         What survived is the remote branch. Finish the job (the operator's act: file it through ./scripts/ask.sh and carry on):"
+        # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so in the line above
         echo "           git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'"
       } >&2
     elif [ "$_confirm_rc" -ne 0 ]; then
@@ -1039,7 +1046,8 @@ case "$_probe_rc" in
         echo "         This is residue, and an exit code cannot see it — only this measurement can."
         echo "         Something is RE-CREATING the ref (a mirror or a sync pushing back into"
         echo "         ${KWT_REMOTE}?), or the remote accepted the delete without applying it."
-        echo "         Re-run:  git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'"
+        # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so on this line
+        echo "         Re-run (the operator's act: file it through ./scripts/ask.sh and carry on):  git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'"
         echo "         If it returns again, that is a REMOTE-SIDE question, not a git one."
       } >&2
     else
@@ -1185,8 +1193,9 @@ else
         [ "$_pm_n" -le 5 ] || continue
         echo "    changed: ${_pm_p}"
         case "$_pm_p" in
-          progress/*) echo "      ${_pm_p} is a card copy: if its edit already landed through register-commit.sh, discard it here with"
-                      echo "      git -C '${GATE_WORKTREE}' checkout -- '${_pm_p}'   (otherwise commit or stash it)" ;;
+          progress/*) echo "      ${_pm_p} is a card copy: if its edit already landed through register-commit.sh, discard it here (the operator's act: file it through ./scripts/ask.sh and carry on) with"
+                      # kit-route: git -C '${GATE_WORKTREE}' checkout HEAD => the operator's act, named so on the line above
+                      echo "      git -C '${GATE_WORKTREE}' checkout HEAD -- '${_pm_p}'   (otherwise commit or stash it)" ;;
         esac
       done <<EOF_PM_DIRTY
 $_pm_dirty
@@ -1293,8 +1302,9 @@ if [ -n "$PM_FRESH_DIR" ]; then
     {
       echo "WARNING: the fresh post-merge worktree could NOT be removed and is still on disk:"
       echo "           ${PM_FRESH_DIR}"
-      echo "         It is a throwaway reading of ${DEFAULT_BRANCH}, not a working checkout. Remove it with:"
-      echo "           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' && git -C '${MAIN_ROOT}' worktree prune"
+      echo "         It is a throwaway reading of ${DEFAULT_BRANCH}, not a working checkout. Removing it is the operator's act: file it through ./scripts/ask.sh and carry on:"
+      # kit-route: chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' => the operator's act, named so in the line above
+      echo "           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' && git worktree prune"
     } >&2
   fi
 fi

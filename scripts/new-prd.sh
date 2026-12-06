@@ -92,7 +92,7 @@ fi
 if [ ! -d "$DEST_DIR" ]; then
   kit_refuse 1 board-folder-missing \
     "Error: requirements/ not found at $DEST_DIR" \
-    "Next: create the folder with a .gitkeep (mkdir -p requirements && touch requirements/.gitkeep; kit-init writes one per column), then re-run."
+    "Next: write an empty requirements/.gitkeep (kit-init writes one per column), then re-run."
 fi
 
 SLUG="$1"

@@ -536,7 +536,7 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
 # CASE — A LANDING CLEARS THE COPIES IT JUST LANDED, AND ITS NOTES PRINT ONLY ROUTES THE UNATTENDED PROFILE ALLOWS.
 # The main checkout's copy of each landed path (untracked, staged or edited) is put back to HEAD, or removed where HEAD lacks the path, only when its bytes equal what was
 # landed, and the checkout is fast-forwarded; a copy that differs is never touched. Under the unattended profile `rm` and `git restore` are denied, so every command a Note prints
-# must match an allow rule of the shipped profile (a plain prefix match, written here).
+# must match an allow rule of the shipped profile, by the matcher the start-skill case proves (`_up_bash`: a deny rule wins, a compound is allowed only when every part is).
 #   (a) a question filed and landed from the checkout: the checkout is at the trunk tip, clean, no Note, and a pull is a no-op;
 #   (b) an Answer appended to the now-tracked copy and landed, once edited and once staged: clean at the tip, the answer on the trunk and in the file;
 #   (c) a landing from a linked worktree while the main checkout holds a DIFFERENT untracked copy of the path: the main copy survives with its bytes, the pull is
@@ -548,20 +548,6 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
 #   (g) a landed path holding a newline, with an exact copy in the main checkout and an unrelated untracked file named like its first line: nothing is cleared and
 #       the unrelated file survives.
 # =============================================================================
-_lr_allowed() {   # <profile> <command> — a plain match against permissions.allow: `Bash(<prefix>:*)` at a word boundary, `Bash(<exact>)` whole
-  local e b
-  while IFS= read -r e; do
-    case "$e" in "Bash("*")") : ;; *) continue ;; esac
-    b="${e#Bash(}"; b="${b%)}"
-    case "$b" in
-      *:\*) b="${b%:\*}"; [ "$2" = "$b" ] && return 0; case "$2" in "$b "*) return 0 ;; esac ;;
-      *) [ "$2" = "$b" ] && return 0 ;;
-    esac
-  done <<LR_ALLOW_EOF
-$(awk '/"allow": \[/ { f = 1; next } f && /^[[:space:]]*\]/ { exit } f { print }' "$1" | sed -E 's/^[[:space:]]*"//; s/",?[[:space:]]*$//')
-LR_ALLOW_EOF
-  return 1
-}
 _lr_printed_routes() {   # the `git checkout …` and `git pull …` commands a landing's Notes print, one a line
   printf '%s\n' "$1" | grep '^Note:' | sed -n -e "s/.*(\(git checkout [^)]*\)).*/\1/p" -e "s/.*clear it with  \(git checkout .*\)  and run  \(git pull --ff-only\).*/\1\n\2/p"
 }
@@ -578,8 +564,10 @@ case_a_landing_clears_the_copies_it_landed_and_its_notes_print_only_routes_the_u
   publish_sandbox
   local out rc q rel p n c routes wt="$SB_TMP/side" qn="notes/it's.md"
   # (d) the matcher, before the subject.
-  _lr_allowed "$prof" "rm -- 'dev/questions/x.md'" && cf "(d) the matcher allows the rm the old Note printed"
-  _lr_allowed "$prof" "git checkout origin/$SB_TRUNK -- 'dev/questions/x.md'" || cf "(d) the matcher denies git checkout <remote>/<trunk> -- <path>, which the profile allows"
+  [ "$(_up_bash "$prof" "rm -- 'dev/questions/x.md'")" = allowed ] && cf "(d) the matcher allows the rm the old Note printed"
+  [ "$(_up_bash "$prof" "git checkout origin/$SB_TRUNK -- 'dev/questions/x.md'")" = allowed ] || cf "(d) the matcher denies git checkout <remote>/<trunk> -- <path>, which the profile allows"
+  [ "$(_up_bash "$prof" "git checkout origin/$SB_TRUNK -- 'x.md' && rm -- 'y.md'")" = allowed ] && cf "(d) the matcher allows a compound with a denied part"
+  [ "$(_up_bash "$prof" "git push origin --delete x")" = allowed ] && cf "(d) the matcher lets an allow rule win over a deny rule"
   # (a) a question filed in the checkout and landed from it.
   out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec1" ./scripts/ask.sh --role Dev "Which of A or B?" --default "A." 2>&1 )" \
     || _fixture_die "${FUNCNAME[0]}: ask.sh refused: $out"
@@ -620,7 +608,7 @@ case_a_landing_clears_the_copies_it_landed_and_its_notes_print_only_routes_the_u
   while IFS= read -r c; do
     [ -n "$c" ] || continue
     n=$((n + 1))
-    _lr_allowed "$prof" "$c" || cf "(c) a printed route is not allowed by the shipped profile: $c"
+    [ "$(_up_bash "$prof" "$c")" = allowed ] || cf "(c) a printed route is not allowed by the shipped profile: $c"
   done <<LR_ROUTES_EOF
 $routes
 LR_ROUTES_EOF

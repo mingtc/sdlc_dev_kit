@@ -224,7 +224,7 @@ kwt_resolve
 CALLER_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
 [ -n "$CALLER_ROOT" ] || kit_refuse 1 not-a-git-repository \
   "Error: not inside a git repository." \
-  "Next: run it from inside the project's checkout (cd into the project), then re-run."
+  "Next: run it from inside the project's checkout (the directory a session starts in is the operator's to set: file it through ./scripts/ask.sh and carry on), then re-run."
 
 # A trunk holding commits its remote lacks is refused BEFORE the lock, the bootstrap or the sync, so a fresh
 # kanban worktree and a lived-in one refuse alike and nothing has been touched.
@@ -534,7 +534,7 @@ for rel in "${PATHS[@]}"; do
   if [ ! -r "$src" ]; then
     kit_refuse 1 register-path-unreadable \
       "Error: '$rel' cannot be read by this user, so it cannot be copied. Nothing was changed on the trunk." \
-      "Next: make it readable (chmod u+r '$rel'), then re-run."
+      "Next: its mode is the operator's act to change: file it through ./scripts/ask.sh and carry on, or drop '$rel' from this call, then re-run."
   fi
   if git -C "$KWT" check-ignore -q --no-index -- "$rel" 2>/dev/null && ! git -C "$KWT" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
     kit_refuse 1 register-path-ignored \

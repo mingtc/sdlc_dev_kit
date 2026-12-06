@@ -105,7 +105,7 @@ fi
 if [ ! -d "$DEST_DIR" ]; then
   kit_refuse 1 board-folder-missing \
     "Error: progress/todo/ not found at $DEST_DIR" \
-    "Next: create the folder with a .gitkeep (mkdir -p progress/todo && touch progress/todo/.gitkeep; kit-init writes one per column), then re-run."
+    "Next: write an empty progress/todo/.gitkeep (kit-init writes one per column), then re-run."
 fi
 
 SLUG="$1"; shift

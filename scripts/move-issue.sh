@@ -190,8 +190,8 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
   if [ "$_held_noref" = true ]; then
     _held_err="Error: cannot tell whether the tool that moves a card here is ${_held_trunk}'s committed copy: no ${_held_rem}/${_held_trunk} ref could be read
        (the fetch failed, or this directory is not a clone of the project). NOTHING WAS CHANGED. (lander-not-trunk-copy)"
-    _held_next="Next: fetch the trunk (git fetch ${_held_rem} ${_held_trunk}); if ${_held_trunk} is not your trunk, set it with
-       git remote set-head ${_held_rem} <your-trunk>; then re-run."
+    _held_next="Next: fetch the trunk (git fetch ${_held_rem} ${_held_trunk}); if ${_held_trunk} is not your trunk, setting it with
+       git remote set-head ${_held_rem} <your-trunk> is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
   else
     _held_err="Error: the tool that moves a card here is not ${_held_trunk}'s committed copy — these differ from
        ${_held_rem}/${_held_trunk} (changed on this branch or locally, or older than the trunk's):
@@ -207,7 +207,7 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
     _held_untr="$( { git -C "$SCRIPT_DIR/.." ls-files --others --exclude-standard -- $_held_off 2>/dev/null || true; } | tr '\n' ' ')"
     if [ -n "$_held_untr" ]; then
       _held_edit="${_held_edit}
-       Untracked here (${_held_untr%% }): not part of the trunk's copy; delete it, or commit and land it through the trunk's copy, then re-run."
+       Untracked here (${_held_untr%% }): not part of the trunk's copy; commit and land it through the trunk's copy, or delete it (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run."
     fi
     _held_next="Next: bring the scripts here to the trunk's. A branch that is only behind them (it changed none of
        them) is brought up to date in place:  git fetch ${_held_rem} && git rebase ${_held_rem}/${_held_trunk}
@@ -223,7 +223,7 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
     if [ -n "$_held_here" ]; then _held_where="repository ${_held_here%/.git}"; else _held_where="which is not inside a git repository"; fi
     _held_err="$_held_err
        The working directory ($PWD, $_held_where) is not the project this copy of the tool belongs to (${_held_mine%/.git}): the tool acts on the repository it is run from."
-    _held_next="Next: run it from inside ${_held_mine%/.git} (cd there), or use the scripts/ of the repository you are in. If you meant this directory, the steps below apply.
+    _held_next="Next: run it from inside ${_held_mine%/.git} (the directory a session starts in is the operator's to set: file it through ./scripts/ask.sh and carry on), or use the scripts/ of the repository you are in. If you meant this directory, the steps below apply.
        ${_held_next#Next: }"
   fi
   # NOTHING IS SOURCED HERE, not even the refusal helper: a library that has just failed the comparison

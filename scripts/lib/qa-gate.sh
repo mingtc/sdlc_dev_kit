@@ -863,7 +863,7 @@ kit_trunk_gate_check() {
   tip="$(git -C "$repo" rev-parse --verify --quiet "${rev}^{commit}" 2>/dev/null || true)"
   [ -n "$tip" ] || kit_refuse 1 qa-complete-gate-tree-unavailable \
     "Error: ${id} cannot move to qa_complete/: the trunk tip '${rev}' does not resolve, so there is no revision to run the gate on." \
-    "Next: fetch the remote's trunk (git -C '$repo' fetch), check the remote is reachable, then re-run the move. NOTHING WAS CHANGED."
+    "Next: fetch the remote's trunk (git fetch), check the remote is reachable, then re-run the move. NOTHING WAS CHANGED."
   if [ "${MOVE_ISSUE_TEST_ALLOW_STUB:-}" = "1" ] && [ -n "${MOVE_ISSUE_GATE_CMD:-}" ]; then
     echo "Trunk gate: STUB — a test-only command ran in the gate's place; nothing was measured."
     kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --stub "${MOVE_ISSUE_GATE_CMD}" "$repo" --stub-quiet
@@ -874,7 +874,7 @@ kit_trunk_gate_check() {
     pass) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
     unavailable) kit_refuse 1 qa-complete-gate-tree-unavailable \
         "Error: ${id} cannot move to qa_complete/: could not make a fresh worktree at ${tip:0:9}, the trunk tip, to run the gate in." \
-        "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git -C '$repo' worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
+        "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
         "Error: POST_MERGE_PREP failed in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
         "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in), then re-run the move. NOTHING WAS CHANGED." ;;

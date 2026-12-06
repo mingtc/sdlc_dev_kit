@@ -120,7 +120,8 @@ fi
 if [ -n "$KIT_HAT_FILE_REL" ] \
    && [ -n "$(git -C "$ROOT" diff --cached --name-only --diff-filter=d -- "$KIT_HAT_FILE_REL" 2>/dev/null || true)" ]; then
   hf1="✗ pre-commit guard: $KIT_HAT_FILE_REL is staged — a hat file is session state and is never committed."
-  hf2="Next: unstage it and keep it out of the tree:  git rm --cached $KIT_HAT_FILE_REL  and ignore it (add $KIT_HAT_FILE_REL to .gitignore), then commit again."
+  # kit-route: git rm --cached => the operator's act: the fix names it, and no allowed spelling unstages a file
+  hf2="Next: unstage it and keep it out of the tree (the operator's act: file it through ./scripts/ask.sh and carry on):  git rm --cached $KIT_HAT_FILE_REL  and ignore it (add $KIT_HAT_FILE_REL to .gitignore), then commit again."
   hf3="  Stage paths by name rather than with  git add -A  when a staging commit may sweep it in."
   if command -v kit_refuse >/dev/null 2>&1; then
     kit_refuse 1 pre-commit-hat-file-staged "$hf1" "$hf2" "$hf3"
@@ -348,7 +349,7 @@ PC_HELD
 if [ -n "$_ev_held" ]; then
   ev1="✗ pre-commit guard: this commit changes dev/evidence file(s) the trunk ('$TRUNK') already holds, and HEAD is on '$BRANCH' — a branch of its own."
   ev2="  A QA verdict row may cite such a file by its blob sha, and landing this branch would put other bytes under that sha (dev/evidence/README.md)."
-  ev3="Next: leave the file as the trunk has it, and add a new file beside it under dev/evidence/ (a changed render is a new file):  git restore --source=$_ev_ref --staged --worktree -- <path>"
+  ev3="Next: leave the file as the trunk has it, and add a new file beside it under dev/evidence/ (a changed render is a new file):  git checkout $_ev_ref -- <path>"
   ev4="  Files:"
   ev5="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
   if command -v kit_refuse >/dev/null 2>&1; then
