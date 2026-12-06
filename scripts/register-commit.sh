@@ -58,8 +58,8 @@
 #     remote's trunk in and push, as the refusal's Next: says, then run it again. A trunk only
 #     behind its remote, or equal to it, lands as usual.
 #   - It will not land a STALE copy (exit 1, refusal register-checkout-stale, nothing changed on the
-#     trunk): a path whose trunk copy gained a line since your checkout was cut, or since this
-#     checkout last landed it, that your file lacks. Run it from a checkout at the trunk tip, or bring
+#     trunk): a path whose trunk copy gained a line, since your checkout was cut or since this
+#     checkout last landed it (whichever copy your file differs from least), that your file lacks. Run it from a checkout at the trunk tip, or bring
 #     the trunk's copy in and re-apply your edit. It does not catch a line the trunk REMOVED that
 #     your copy keeps, or a path you delete whole with --delete; where your checkout shares no history with the
 #     trunk and has landed nothing, it says on stderr that the guard did not run.
@@ -318,12 +318,14 @@ fi
 
 # STALE-CHECKOUT GUARD: the overlay below lands your WHOLE file, so a checkout cut before the trunk
 # changed a path would silently delete what the trunk gained. It is stale when some line the trunk
-# ADDED since the base is absent from your file. The base is the content this checkout last landed
-# for the path when it landed one (a first landing leaves the edit uncommitted here, so the merge-base
-# stays old and a second edit would otherwise read as conflicting with its own first), else the
-# merge-base's copy. A deliberate removal, or a retirement that moves an id into a Retired table,
-# adds nothing to the trunk's side and still lands. Not checked: a line the trunk REMOVED that your
-# copy keeps, and a path you delete whole with --delete.
+# ADDED since the base is absent from your file. The base is the content your file derives from: of the
+# copy this checkout last landed for the path (a first landing leaves the edit uncommitted here, so the
+# merge-base stays old and a second edit would otherwise read as conflicting with its own first), the
+# merge-base's copy and this checkout's HEAD copy, the one that differs from your file by the fewest
+# lines (a copy put back to HEAD after its landing is nearest HEAD's); where two differ equally, the one
+# under which your file lacks fewer trunk lines. A deliberate removal, or a retirement that moves an id
+# into a Retired table, adds nothing to the trunk's side and still lands. Not checked: a line the trunk
+# REMOVED that your copy keeps, and a path you delete whole with --delete.
 TIP="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
 CALLER_HEAD="$(git -C "$CALLER_ROOT" rev-parse HEAD 2>/dev/null || true)"
 BASE=""
@@ -332,22 +334,31 @@ LANDED_LOG="$(git -C "$CALLER_ROOT" rev-parse --git-path register-commit-landed 
 case "$LANDED_LOG" in /*|"") ;; *) LANDED_LOG="$CALLER_ROOT/$LANDED_LOG" ;; esac
 STALE_LINE=""; GUARD_SKIPPED=""
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
-  local rel="$1" d="$KWT/$1" tmp lb="" have=""
+  local rel="$1" d="$KWT/$1" tmp lb="" c dist miss n first best="" bd=0 bn=0 nl=$'\n'
   [ -f "$CALLER_ROOT/$rel" ] && [ -f "$d" ] || return 1
   tmp="$(mktemp -d "$RC_TMP/p.XXXXXX")"
   if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
     lb="$(awk -F'\t' -v p="$rel" '$2==p { b=$1 } END { print b }' "$LANDED_LOG" 2>/dev/null || true)"
-    if [ -n "$lb" ] && git -C "$KWT" cat-file blob "$lb" >"$tmp/base" 2>/dev/null; then have=1; fi
+    if [ -n "$lb" ]; then git -C "$KWT" cat-file blob "$lb" >"$tmp/c.1" 2>/dev/null || rm -f "$tmp/c.1"; fi
   fi
-  if [ -z "$have" ] && [ -n "$BASE" ]; then
-    git -C "$KWT" show "$BASE:$rel" >"$tmp/base" 2>/dev/null || : >"$tmp/base"; have=1
-  fi
-  if [ -z "$have" ]; then
+  if [ -n "$BASE" ]; then git -C "$KWT" show "$BASE:$rel" >"$tmp/c.2" 2>/dev/null || : >"$tmp/c.2"; fi
+  if [ ! -f "$tmp/c.1" ] && [ ! -f "$tmp/c.2" ]; then
     GUARD_SKIPPED="${GUARD_SKIPPED}${GUARD_SKIPPED:+ }$rel"; rm -rf "$tmp"; return 1
   fi
-  { diff "$tmp/base" "$d" || true; } | sed -n 's/^> //p' >"$tmp/added"
-  # A blank or whitespace-only line carries nothing to lose, and an empty result reads as "not stale": skip them.
-  STALE_LINE="$(awk 'FILENAME == ARGV[1] { s[$0]=1; next } $0 !~ /^[[:space:]]*$/ && !($0 in s) { print; exit }' "$CALLER_ROOT/$rel" "$tmp/added")"
+  if [ -n "$CALLER_HEAD" ]; then git -C "$KWT" show "$CALLER_HEAD:$rel" >"$tmp/c.3" 2>/dev/null || : >"$tmp/c.3"; fi
+  STALE_LINE=""
+  for c in 1 2 3; do
+    [ -f "$tmp/c.$c" ] || continue
+    { diff "$tmp/c.$c" "$CALLER_ROOT/$rel" || true; } | sed -n '/^[<>]/p' >"$tmp/differ"
+    dist="$(wc -l <"$tmp/differ" | tr -d ' ')"
+    { diff "$tmp/c.$c" "$d" || true; } | sed -n 's/^> //p' >"$tmp/added"
+    # A blank or whitespace-only line carries nothing to lose, and an empty result reads as "not stale": skip them.
+    miss="$(awk 'FILENAME == ARGV[1] { s[$0]=1; next } $0 !~ /^[[:space:]]*$/ && !($0 in s) { n++; if (n == 1) f = $0 } END { printf "%d\n%s", n, f }' "$CALLER_ROOT/$rel" "$tmp/added")"
+    n="${miss%%"$nl"*}"; first="${miss#*"$nl"}"
+    if [ -z "$best" ] || [ "$dist" -lt "$bd" ] || { [ "$dist" -eq "$bd" ] && [ "$n" -lt "$bn" ]; }; then
+      best="$c"; bd="$dist"; bn="$n"; STALE_LINE="$first"; [ "$n" -gt 0 ] || STALE_LINE=""
+    fi
+  done
   rm -rf "$tmp"
   [ -n "$STALE_LINE" ]
 }
@@ -382,7 +393,7 @@ for rel in "${PATHS[@]}"; do
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: bring the trunk's '$rel' into your checkout (or run from a checkout at the trunk tip), re-apply your edit on top of it, re-run."
+      "Next: bring the trunk's copy into your checkout with  git fetch $KWT_REMOTE  and then  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- '$rel'  (it replaces your copy, so keep the text of your edit), re-apply the edit on it and run the same command again."
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \
