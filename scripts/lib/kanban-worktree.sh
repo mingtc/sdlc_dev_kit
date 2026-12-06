@@ -834,6 +834,7 @@ kwt__clear_landed_copies() {
   [ -n "$c" ] || return 0
   git -C "$MAIN_ROOT" merge-base --is-ancestor HEAD "$c" 2>/dev/null || return 0
   while IFS= read -r -d '' rel; do
+    case "$rel" in *$'\n'*) return 0 ;; esac   # the plan below is one path a line
     [ -e "$MAIN_ROOT/$rel" ] || [ -L "$MAIN_ROOT/$rel" ] || continue
     [ -n "$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" status --porcelain -- "$rel" 2>/dev/null)" ] || continue   # no copy: the path is as HEAD has it
     [ -f "$MAIN_ROOT/$rel" ] && [ ! -L "$MAIN_ROOT/$rel" ] || return 0
@@ -936,7 +937,6 @@ kwt_finalize() {
 
   if [ "$main_head" = "$DEFAULT_BRANCH" ]; then
     # The trunk is checked out in the operator's main worktree.
-    git -C "$MAIN_ROOT" fetch "$KWT_REMOTE" "$DEFAULT_BRANCH" --quiet 2>/dev/null || true
     kwt__clear_landed_copies "$post_head"
     if git -C "$MAIN_ROOT" diff --quiet 2>/dev/null && git -C "$MAIN_ROOT" diff --cached --quiet 2>/dev/null; then
       # Clean → fast-forward the live board view.

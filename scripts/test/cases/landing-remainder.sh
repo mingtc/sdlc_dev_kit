@@ -544,7 +544,9 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
 #   (d) CONTROL: the matcher says no to `rm`, and yes to the route;
 #   (e) a clean filter that drops lines, and a main-checkout copy holding MORE than the landed blob: the copy hashes equal through the filter and is still not what was
 #       landed, so it survives;
-#   (f) a path holding a quote: the printed route runs as printed.
+#   (f) a path holding a quote: the printed route runs as printed;
+#   (g) a landed path holding a newline, with an exact copy in the main checkout and an unrelated untracked file named like its first line: nothing is cleared and
+#       the unrelated file survives.
 # =============================================================================
 _lr_allowed() {   # <profile> <command> — a plain match against permissions.allow: `Bash(<prefix>:*)` at a word boundary, `Bash(<exact>)` whole
   local e b
@@ -641,6 +643,20 @@ LR_RUN_EOF
   rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "filtered note" flt/y.flt 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the filtered landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   grep -F 'OUT: only the main checkout holds this' "$SB_WORK/flt/y.flt" >/dev/null || cf "(e) the main checkout's copy lost the line the clean filter drops: it was cleared though it held more than was landed"
+  # (g) a landed path holding a newline (register-commit.sh refuses such a name, so the landing is driven through the library, as the mover would).
+  local nl=$'new\nline.md'
+  rm -f "$SB_WORK/flt/y.flt"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1; git -C "$SB_WORK" merge -q --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not bring the main checkout to the tip before (g)"
+  printf 'landed with a newline in its name\n' > "$SB_WORK/$nl"
+  printf 'an unrelated untracked file\n' > "$SB_WORK/new"
+  rc=0; out="$( cd "$SB_WORK" && MSG_OK=1 bash -c '. scripts/lib/kanban-worktree.sh || exit 9
+    kwt_resolve; kwt_lock; kwt_bootstrap; kwt_sync
+    printf "landed with a newline in its name\n" > "$KWT/$1"; git -C "$KWT" add -- "$1"
+    git -C "$KWT" commit -q -m "[PM] newline name"
+    kwt_finalize' _ "$nl" 2>&1 )" || rc=$?
+  git -C "$SB_WORK" cat-file -e "origin/$SB_TRUNK:$nl" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: the newline-named path did not reach the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(cat "$SB_WORK/new" 2>/dev/null)" = 'an unrelated untracked file' ] || cf "(g) an untracked file named like the first line of a landed path was removed or changed"
+  printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(g) a copy was cleared although a landed path holds a newline"
   finish "$L"
   teardown
 }
