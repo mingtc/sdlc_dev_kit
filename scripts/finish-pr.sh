@@ -926,7 +926,7 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   echo "   If this run stops here — killed, timed out, disconnected — the landing is"
   echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 is the operator's act: file it through ./scripts/ask.sh and carry on):"
   # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in the line above
-  echo "     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'"
+  echo "     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'   (the operator's act)"
   echo "     4. '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   echo "   Both are safe to re-run: each half of step 3 may report the branch not found, and"
   echo "   step 4 refuses an issue that is no longer in dev_complete/."
@@ -1023,7 +1023,7 @@ case "$_probe_rc" in
         echo "         The LANDING IS FINE: '${BRANCH}' is merged and ${DEFAULT_BRANCH} is pushed."
         echo "         What survived is the remote branch. Finish the job (the operator's act: file it through ./scripts/ask.sh and carry on):"
         # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so in the line above
-        echo "           git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'"
+        echo "           git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act"
       } >&2
     elif [ "$_confirm_rc" -ne 0 ]; then
       REMOTE_DELETE_STATE="unconfirmed"
@@ -1195,7 +1195,7 @@ else
         case "$_pm_p" in
           progress/*) echo "      ${_pm_p} is a card copy: if its edit already landed through register-commit.sh, discard it here (the operator's act: file it through ./scripts/ask.sh and carry on) with"
                       # kit-route: git -C '${GATE_WORKTREE}' checkout HEAD => the operator's act, named so on the line above
-                      echo "      git -C '${GATE_WORKTREE}' checkout HEAD -- '${_pm_p}'   (otherwise commit or stash it)" ;;
+                      echo "      git -C '${GATE_WORKTREE}' checkout HEAD -- '${_pm_p}'   (the operator's act; otherwise commit or stash it)" ;;
         esac
       done <<EOF_PM_DIRTY
 $_pm_dirty
@@ -1304,7 +1304,7 @@ if [ -n "$PM_FRESH_DIR" ]; then
       echo "           ${PM_FRESH_DIR}"
       echo "         It is a throwaway reading of ${DEFAULT_BRANCH}, not a working checkout. Removing it is the operator's act: file it through ./scripts/ask.sh and carry on:"
       # kit-route: chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' => the operator's act, named so in the line above
-      echo "           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' && git worktree prune"
+      echo "           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' && git worktree prune   # the operator's act"
     } >&2
   fi
 fi

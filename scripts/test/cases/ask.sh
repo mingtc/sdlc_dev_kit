@@ -1613,8 +1613,11 @@ EOF
 #     # kit-route: <the route, exactly as the statement prints it> => <why it stays>
 # and the text before ` => ` must occur in that statement (a declaration the statement no longer prints is stale). The profile decides each declared route: allowed, or a script
 # `_NOT_ALLOWED_UNATTENDED` names (the operator's act), or the line carries a reason after ` => ` (an exception, with its reason). A route the profile denies with no reason fails.
+# THE REASON IS ONE OF THREE KINDS, each checked against the statement it declares: `the operator's act …` and `the profile names …` need the words "operator's act" in that statement (so the
+# text the reader sees says it), `a label …` needs "read from:" (a provenance label, not a step); any other reason fails. A PUSH is never plain: a `git push` route, found or declared, must be
+# declared with an operator's-act reason even where the profile allows it, because an allowed bare trunk push publishes unreviewed commits past the gate.
 # THE LINT ARM reads what the declaration cannot promise: in the printed part of a logical line holding `Next:`, `Note:`, `then run`, `run:` or `Re-run`, it finds `git [-C <dir>] <verb>`
-# (a verb of a fixed list) and a bare `rm mv cp mkdir rmdir touch ln chmod cd`, and a found route that no declaration above the statement covers must be allowed or fails. It is a LOWER BOUND:
+# (a verb of a fixed list) and a bare `rm mv cp mkdir rmdir touch ln chmod cd`, each with the `NAME=value` words before it (the allow list matches nothing behind one), and a found route that no declaration above the statement covers must be allowed or fails. It is a LOWER BOUND:
 # prose that names a step without a command, an `echo` line with no such word, and a command built by a function are seen only when declared, so a clean lint is not the population.
 # THE MATCHING RULE IS THE PROFILE'S OWN TEXT, NOT A MEASUREMENT: `X:*` matches `X` and `X …` at a word boundary, an exact rule matches itself, a deny rule wins over an allow, a compound
 # (`&&`, `||`, `;`, `|`) is allowed only when every part is, and a leading `NAME=value` matches nothing (the model the start-skill case proves on planted profiles, reused here). What the
@@ -1647,7 +1650,7 @@ function argy(rest,    w) {
   sub(/^[^ ]+ +/, "", rest); w = rest; sub(/ .*/, "", w)
   return (w ~ /^[-\/.\047"$<~]/ || w ~ /[\/.]/)
 }
-function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand) {
+function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand, clen, asg, pre2, a) {
   while (match(T, /(^|[^A-Za-z0-9_.\/$-])(git|rm|mv|cp|mkdir|rmdir|chmod|touch|ln|cd)( |$)/)) {
     st = RSTART; if (substr(T, st, 1) !~ /[a-z]/) st++
     rest = substr(T, st)
@@ -1657,10 +1660,13 @@ function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand) {
         || rest ~ /^git( -C [^ ]+)? branch -[A-Za-z]/) cand = cut(rest)
     else if (pre != "git " && (rest ~ /^(cd|chmod)( |$)/ || (rest ~ /^(rm|mv|cp|mkdir|rmdir|touch|ln) / && argy(rest)))) cand = cut(rest)
     if (cand != "") {
+      clen = length(cand); asg = ""; pre2 = substr(T, 1, st - 1)
+      while (match(pre2, /(^| )[A-Za-z_][A-Za-z0-9_]*=[^ ]* $/)) { a = substr(pre2, RSTART); sub(/^ /, "", a); asg = a asg; pre2 = substr(pre2, 1, RSTART - 1) }
+      cand = asg cand
       cov = 0
       for (k = 1; k <= np; k++) if (length(pstrip[k]) > 0 && (index(pstrip[k], cand) || index(cand, pstrip[k]))) cov = 1
       print "C\t" file ":" ln "\t" cand "\t" cov
-      T = substr(T, st + length(cand))
+      T = substr(T, st + clen)
     } else T = substr(T, st + 1)
   }
 }
@@ -1679,7 +1685,7 @@ FNR == 1 { np = 0; buf = ""; start = 0 }
   if (L ~ /^[ \t]*#/ || L ~ /^[ \t]*$/) next
   for (k = 1; k <= np; k++) {
     if (index(L, pend[k]) == 0) print "S\t" FILENAME ":" pmark[k] "\t" pend[k] "\t"
-    else print "D\t" FILENAME ":" pmark[k] "\t" pend[k] "\t" preason[k]
+    else print "D\t" FILENAME ":" pmark[k] "\t" pend[k] "\t" (index(L, "operator\047s act") > 0) "\t" (index(L, "read from:") > 0) "\t" preason[k]
   }
   if (np > 0) scan(strs(L, 0), FILENAME, start, pend, np)
   else if (L ~ /Next:|Note:|then run|run:|Re-run/) scan(strs(L, 1), FILENAME, start, pend, np)
@@ -1709,14 +1715,27 @@ _pr_verdict() {
 }
 # _pr_problems <profile> <awk program> <root> <file>… — one line per problem, `<kind>\t<file:line>\t<route>`: undeclared, no-reason or stale. Paths are printed relative to <root>.
 _pr_problems() {
-  local prof="$1" awkf="$2" root="$3" k w t r v
+  local prof="$1" awkf="$2" root="$3" k w t op lb r v push
   shift 3
-  ( cd "$root" && awk -f "$awkf" "$@" ) | sort -u | while IFS="$(printf '\t')" read -r k w t r; do
+  ( cd "$root" && awk -f "$awkf" "$@" ) | sort -u | while IFS="$(printf '\t')" read -r k w t op lb r; do
+    push=""; printf '%s\n' "$t" | grep -E 'git( -C [^ ]+)? push( |$)' >/dev/null && push=1
     case "$k" in
       S) printf 'stale\t%s\t%s\n' "$w" "$t" ;;
-      D) v="$(_pr_verdict "$prof" "$t")"; [ "$v" != denied ] || [ -n "$r" ] || printf 'no-reason\t%s\t%s\n' "$w" "$t" ;;
-      C) [ "$r" = 1 ] && continue
-         v="$(_pr_verdict "$prof" "$t")"; [ "$v" != denied ] || printf 'undeclared\t%s\t%s\n' "$w" "$t" ;;
+      D) v="$(_pr_verdict "$prof" "$t")"
+         if [ -z "$r" ]; then
+           [ "$v" != denied ] && [ -z "$push" ] || printf 'no-reason\t%s\t%s\n' "$w" "$t"
+         else
+           # the reason is one of three kinds, and the statement must bear it out
+           case "$r" in
+             "the operator's act"*|"the profile names"*) [ "$op" = 1 ] || printf 'bad-reason\t%s\t%s\n' "$w" "$t" ;;
+             "a label"*) [ "$lb" = 1 ] || printf 'bad-reason\t%s\t%s\n' "$w" "$t" ;;
+             *) printf 'bad-reason\t%s\t%s\n' "$w" "$t" ;;
+           esac
+           # a push is only ever printed as the operator's act: an allowed bare push reaches the trunk past the gate
+           case "$r" in "the operator's act"*|"the profile names"*) : ;; *) [ -z "$push" ] || printf 'push-label\t%s\t%s\n' "$w" "$t" ;; esac
+         fi ;;
+      C) [ "$op" = 1 ] && continue
+         v="$(_pr_verdict "$prof" "$t")"; [ "$v" != denied ] && [ -z "$push" ] || printf 'undeclared\t%s\t%s\n' "$w" "$t" ;;
     esac
   done
 }
@@ -1735,8 +1754,20 @@ case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_prof
 kit_refuse 1 a "Error: e" "Next: delete it (rm -- 'plant-undeclared') and re-run."
 # kit-route: rm -- 'plant-noreason'
 kit_refuse 1 a "Error: e" "Next: delete it (rm -- 'plant-noreason') and re-run."
-# kit-route: rm -- 'plant-reasoned' => a human's step, the text says so
-kit_refuse 1 a "Error: e" "Next: delete it (rm -- 'plant-reasoned') and re-run."
+# kit-route: rm -- 'plant-reasoned' => the operator's act, named so in this Next:
+kit_refuse 1 a "Error: e" "Next: delete it (the operator's act: file it through ./scripts/ask.sh; rm -- 'plant-reasoned') and re-run."
+# kit-route: rm -- 'plant-badkind' => a person's step after the ask
+kit_refuse 1 a "Error: e" "Next: delete it (the operator's act: file it through ./scripts/ask.sh; rm -- 'plant-badkind') and re-run."
+# kit-route: rm -- 'plant-nophrase' => the operator's act, named so in this Next:
+kit_refuse 1 a "Error: e" "Next: delete it (rm -- 'plant-nophrase') and re-run."
+# kit-route: git push plant-origin plant-pushed => the operator's act, named so in this Next:
+echo "Next: the operator's act: file it through ./scripts/ask.sh, then git push plant-origin plant-pushed"
+# kit-route: git push plant-origin plant-pushnolabel => a label, not a step
+echo "Next: git push plant-origin plant-pushnolabel (read from: here)"
+# kit-route: git push plant-origin plant-pushnoreason
+echo "Next: git push plant-origin plant-pushnoreason"
+echo "Note: push them: git push plant-origin plant-pushundeclared"
+echo "Next: MSG_OK=1 git commit -C plant-assign"
 # kit-route: git fetch plant-allowed
 echo "Note: git fetch plant-allowed"
 # kit-route: git push plant-origin --delete plant-denywins
@@ -1758,6 +1789,13 @@ PR_PLANT_EOF
   out="$(cat "$ctl/out")"
   _pr_has undeclared "rm -- 'plant-undeclared'"      || cf "(model) an undeclared rm in a Next: was not found"
   _pr_has no-reason  "rm -- 'plant-noreason'"        || cf "(model) a declared route the profile denies, with no reason, was not refused"
+  _pr_has bad-reason "rm -- 'plant-badkind'"         || cf "(model) a reason outside the closed set of kinds was accepted"
+  _pr_has bad-reason "rm -- 'plant-nophrase'"        || cf "(model) a reason claiming the operator's act was accepted where the statement does not say so"
+  ! printf '%s\n' "$out" | grep -F 'plant-pushed' >/dev/null || cf "(model) a push declared as the operator's act, in a statement that says so, was refused"
+  _pr_has push-label "git push plant-origin plant-pushnolabel" || cf "(model) an allowed push declared with a reason that is not the operator's act was accepted"
+  _pr_has no-reason  "git push plant-origin plant-pushnoreason" || cf "(model) an allowed push declared with no reason was accepted"
+  _pr_has undeclared "git push plant-origin plant-pushundeclared" || cf "(model) a bare push the profile allows passed undeclared"
+  _pr_has undeclared "MSG_OK=1 git commit -C plant-assign" || cf "(model) a route behind a leading NAME=value was cut to the bare command and passed"
   ! _pr_has no-reason "rm -- 'plant-reasoned'"       || cf "(model) a declared route with a reason was refused"
   ! _pr_has undeclared "rm -- 'plant-reasoned'"      || cf "(model) a declared route was read as undeclared"
   ! printf '%s\n' "$out" | grep -F 'plant-allowed' >/dev/null || cf "(model) an allowed declared route was refused"
@@ -1786,7 +1824,9 @@ PR_PLANT_EOF
   while IFS="$(printf '\t')" read -r k w t; do
     [ -n "$k" ] || continue
     case "$k" in
-      undeclared) cf "(a) $w prints \`$t\`, which the profile does not allow, and no kit-route line covers it" ;;
+      undeclared) cf "(a) $w prints \`$t\`, which the profile does not allow (or is a push, which is only ever the operator's act), and no kit-route line covers it" ;;
+      bad-reason) cf "(d) $w declares \`$t\` with a reason that is not one of the three kinds, or whose statement does not bear it out (the operator's act needs those words in the statement; a label needs 'read from:')" ;;
+      push-label) cf "(e) $w declares the push \`$t\` with a reason that is not the operator's act: an allowed push goes past the gate" ;;
       no-reason)  cf "(b) $w declares \`$t\`, which the profile does not allow, with no reason after ' => '" ;;
       stale)      cf "(c) $w declares \`$t\`, which the statement below it does not print" ;;
     esac

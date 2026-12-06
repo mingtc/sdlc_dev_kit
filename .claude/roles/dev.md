@@ -101,7 +101,7 @@ The section has no commit route of its own: land it with `register-commit.sh`, b
   progress/in_progress/<PREFIX>-NNN-<slug>.md    # or progress/dev_complete/... if step 13 already ran
 ```
 
-A stale copy (`register-checkout-stale`) or a card that left that column (`register-card-moved`) is refused with its way out, and after `Published:` the landing clears your exact copy itself.
+A stale copy (`register-checkout-stale`) or a card that left its column (`register-card-moved`) is refused with its way out; after `Published:` the landing clears an exact copy in the main checkout when nothing else there is dirty, else its Note says how.
 
 ```markdown
 ## Handoff to QA

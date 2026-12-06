@@ -1176,7 +1176,8 @@ else
   f_behind="$(git -C "$kwt_main" rev-list --count "$f_main_ref..$remote/$def" 2>/dev/null || echo 0)"
   if [ "${f_ahead:-0}" -gt 0 ]; then
     echo "      [f1] main checkout: '$def' is $f_ahead commit(s) AHEAD of $remote/$def  ⚠ UNPUBLISHED — everything the process records as metadata lands here, so this is rulings/PRDs/board edits nobody else can see"
-    echo "           Fix: if you made them, push them: git push $remote $def (checked out here: $f_head); otherwise publish none and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")"
+    # kit-route: git push $remote $def => the operator's act, named so on this line
+    echo "           Fix: if you made them, pushing them is the operator's act: file it through ./scripts/ask.sh and carry on: git push $remote $def (checked out here: $f_head); otherwise publish none and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")"
     drift=1
   else
     echo "      [f1] main checkout: '$def' is 0 ahead / $f_behind behind $remote/$def  ✓ — read from: $f_main_ref in $kwt_main (checked out here: $f_head)"

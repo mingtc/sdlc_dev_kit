@@ -172,20 +172,22 @@ _replay_next() {
   _q="$(printf '%s' "$_s" | sed "s/'/'\\\\''/g")"
   case "$_op" in
     rebase)
+      # kit-route: MSG_OK=1 git commit => the operator's act, named so on these lines
       printf '%s\n' "Next: this commit is being replayed by a rebase; reword it with a role tag, keep it as it is, or stop the rebase where it is (--quit leaves a detached HEAD at the partly rebased tip, your branch where it was, and the change staged):" \
         "    git commit -m '$_q' && git rebase --continue" \
-        "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD && git rebase --continue" \
+        "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD && git rebase --continue   # the operator's act: file it through ./scripts/ask.sh and carry on" \
         "    git rebase --quit" ;;
     rebase-apply)
       printf '%s\n' "Next: this rebase applies patches, and cannot resume at a refused commit. Stop it, then run it again without --apply, where this commit stops with commands that work (--quit leaves a detached HEAD at the progress made, your branch where it was, and every earlier resolution on that HEAD):" \
         "    git rebase --quit" ;;
     cherry-pick)
       _go=""; [ -z "${KIT_REPLAY_RANGE:-}" ] || _go=" && git cherry-pick --continue"
-      # kit-route: git cherry-pick => a cherry-pick replay is a person's act: the profile allows none
+      # kit-route: git cherry-pick => the operator's act, named so on these lines
+      # kit-route: MSG_OK=1 git commit => the operator's act, named so on these lines
       printf '%s\n' "Next: this commit is being replayed by a cherry-pick; reword it with a role tag, keep it as it is, or stop the cherry-pick where it is (--quit leaves the picked change staged):" \
         "    git commit -m '$_q'$_go" \
-        "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD$_go" \
-        "    git cherry-pick --quit" ;;
+        "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD$_go   # the operator's act: file it through ./scripts/ask.sh and carry on" \
+        "    git cherry-pick --quit   # the operator's act: file it through ./scripts/ask.sh and carry on" ;;
   esac
 }
 

@@ -237,10 +237,10 @@ KWT_REBASE_OURS=false
 # The commands that publish a commit left in $KWT; kwt_finalize's push failure and kwt_unlock each print them
 # under their own `Next:` line.
 kwt__publish_next() {
-  # kit-route: git -C '$KWT' => the operator's act, named so in the Next: of each caller
-  echo "         git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH"
-  # kit-route: git -C '$KWT' => the operator's act, named so in the Next: of each caller
-  echo "         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
+  # kit-route: git -C '$KWT' => the operator's act, named so on this line
+  echo "         git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH   # the operator's act"
+  # kit-route: git -C '$KWT' => the operator's act, named so on this line
+  echo "         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
 }
 
 # The other way out of a commit left in $KWT, for kwt_finalize's push failure and kwt_sync's unpushed refusal: when the
@@ -249,8 +249,8 @@ kwt__publish_next() {
 kwt__discard_next() {
   echo "      Or, if EVERY commit left there is one op's own and you still have that op's command, discard them and run the command again;"
   echo "      the board is then as the trunk has it, and nothing else is lost:"
-  # kit-route: git -C '$KWT' => the operator's act, named so in the Next: of each caller
-  echo "         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH"
+  # kit-route: git -C '$KWT' => the operator's act, named so on this line
+  echo "         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH   # the operator's act"
 }
 
 # kwt__replay_line <sha> — print the move-issue.sh command that makes the board move commit <sha> made, or return 1. A commit is a board
@@ -516,12 +516,11 @@ kwt_unlock() {
       echo "      What the op did after its push did not run: the read-back of the trunk and the main checkout's catch-up; then, per script, finish-pr.sh's branch deletion and its move to qa_complete; the progress record and the \"Published:\" line of move-issue.sh and register-commit.sh (register-commit.sh also its notes on your checkout's copies and its landed-hash log); archive.sh's \"Published:\" line and summary."
       echo "Next: ./scripts/check-board.sh shows whether the board is left undone; the progress record lives outside the board, and one that never ran stays missing."
       if [ "$(git -C "$MAIN_ROOT" symbolic-ref --short HEAD 2>/dev/null || true)" = "${DEFAULT_BRANCH:-}" ]; then
-        echo "      Bring the main checkout up to the trunk (the operator's act: file it through ./scripts/ask.sh and carry on):"
+        echo "      From the main checkout, bring it up to the trunk:"
       else
-        echo "      The main checkout sits on another branch; once it is back on ${DEFAULT_BRANCH:-the trunk}, bring it up to the trunk (the operator's act: file it through ./scripts/ask.sh and carry on):"
+        echo "      The main checkout sits on another branch; once it is back on ${DEFAULT_BRANCH:-the trunk}, bring it up to the trunk from there:"
       fi
-      # kit-route: git -C '$MAIN_ROOT' pull => the operator's act, named so in the line above
-      echo "         git -C '$MAIN_ROOT' pull --ff-only $KWT_REMOTE ${DEFAULT_BRANCH:-}"
+      echo "         git pull --ff-only $KWT_REMOTE ${DEFAULT_BRANCH:-}"
       # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so on this line
       echo "      For finish-pr.sh, do not run it again (nothing is left to merge): delete the landed branch, locally and on the remote (the operator's act: file it through ./scripts/ask.sh and carry on; git -C '$MAIN_ROOT' branch -D <branch>; git -C '$MAIN_ROOT' push $KWT_REMOTE --delete <branch>), then run move-issue.sh <id> qa_complete --landed-at <the sha above> --role <role> --note '<what the review found>'."
     } >&2
@@ -619,12 +618,12 @@ kwt__ensure_detached() {
         echo "$untracked" | sed 's/^/    /'
       fi
     )"
-    # kit-route: git -C '$KWT' => a person's step: the Next: files the question through ./scripts/ask.sh first
+    # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
     kit_refuse 1 kanban-wt-attached-dirty \
       "Error: the kanban worktree ($KWT) is ATTACHED to '$branch' (not detached) AND holds" \
       "$detail" \
       "Next: read the changes above first. A board op leaves uncommitted changes here only when it failed mid-write, so changes you did not see an op fail on are not an op's: ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")." \
-      "      If you saw an op fail mid-write and these are its changes, resolve by hand, then re-run. Keep them — commit AND push, which publishes them to $KWT_REMOTE/$branch for everyone, unchecked:" \
+      "      If you saw an op fail mid-write and these are its changes, resolve by hand (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run. Keep them — commit AND push, which publishes them to $KWT_REMOTE/$branch for everyone, unchecked:" \
       "        git -C '$KWT' add -- progress/ && git -C '$KWT' commit -m '…' && git -C '$KWT' push $KWT_REMOTE HEAD:$branch" \
       "        (SCOPED TO progress/ ON PURPOSE. This worktree sits ON the trunk and pushes TO the" \
       "         trunk, so 'add -A' here commits everything in it, including anything you or a" \
@@ -668,12 +667,12 @@ kwt__ensure_detached() {
       echo "  Unpublished on '$branch' (commit, author, subject):"
       echo "$unpub" | sed 's/^/    /'
     )"
-    # kit-route: git -C '$KWT' => a person's step: the Next: files the question through ./scripts/ask.sh first
+    # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
     kit_refuse 1 kanban-wt-attached-unpublished \
       "Error: the kanban worktree ($KWT) is ATTACHED to '$branch', and '$branch' carries commit(s)" \
       "$detail" \
       "Next: read each commit above first. A board op detaches this worktree before it commits and never commits on an attached branch, so these commits were made by hand, or another author's work reached this branch: publish none of them and abandon none of them, and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")." \
-      "      If the person who made them says to publish, the push below publishes ALL of them to $KWT_REMOTE/$branch for everyone, as they were made, with none of the checks the tool that makes such a commit runs; then re-run:" \
+      "      If the person who made them says to publish (the operator's act: file it through ./scripts/ask.sh and carry on), the push below publishes ALL of them to $KWT_REMOTE/$branch for everyone, as they were made, with none of the checks the tool that makes such a commit runs; then re-run:" \
       "        git -C '$KWT' push $KWT_REMOTE '$branch':$branch"
   fi
 
@@ -730,12 +729,12 @@ kwt_sync() {
           echo "$untracked" | sed 's/^/    /'
         fi
       )"
-      # kit-route: git -C '$KWT' => a person's step: the Next: files the question through ./scripts/ask.sh first
+      # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
       kit_refuse 1 kanban-sync-dirty \
         "Error: the kanban worktree has uncommitted tracked changes — refusing to sync." \
         "$detail" \
         "Next: read the changes above first. A board op leaves uncommitted changes here only when it failed mid-write, so changes you did not see an op fail on are not an op's: ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")." \
-        "      If you saw an op fail mid-write and these are its changes, resolve one of two ways, then re-run. Keep them — commit AND push (an unpushed commit BLOCKS the next sync until it lands), which publishes them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, unchecked:" \
+        "      If you saw an op fail mid-write and these are its changes, resolve one of two ways (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run. Keep them — commit AND push (an unpushed commit BLOCKS the next sync until it lands), which publishes them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, unchecked:" \
         "        git -C '$KWT' add -- progress/ && git -C '$KWT' commit -m '…' && git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH" \
         "        (SCOPED TO progress/ ON PURPOSE — 'add -A' in this worktree commits everything in" \
         "         it straight to $DEFAULT_BRANCH, with no branch and no gate in between.)" \
@@ -758,7 +757,8 @@ kwt_sync() {
       echo "         the trunk: a card another session has already moved may be moved again here."
       echo "         Its push will also fail while the remote is unreachable. The commit will then"
       echo "         be REFUSED by the next sync rather than reset over — push it when the remote"
-      echo "         returns:  git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
+      # kit-route: git -C '$KWT' push => the operator's act, named so on this line
+      echo "         returns (the operator's act: file it through ./scripts/ask.sh and carry on):  git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
     } >&2
     return 0
   fi
@@ -788,11 +788,11 @@ kwt_sync() {
 $(printf '%s\n' "$replay" | sed 's/^/        /')
       A replayed move the mover refuses is refused on its own terms: read its Next:."
     fi
-    # kit-route: git -C '$KWT' => a person's step: the Next: files the question through ./scripts/ask.sh first
+    # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
     kit_refuse 1 kanban-sync-unpushed \
       "Error: the kanban worktree holds commit(s) that are NOT on $KWT_REMOTE/$DEFAULT_BRANCH — refusing to sync." \
       "$detail" \
-      "Next: read each commit above first. The push below publishes ALL of them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, as they were made, with none of the checks the tool that makes such a commit runs." \
+      "Next: read each commit above first. The push below publishes ALL of them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, as they were made, with none of the checks the tool that makes such a commit runs. Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on." \
       ${replay_text:+"$replay_text"} \
       "      Publish only if you saw an op of yours fail and name every one of these commits in its \"Commits that did NOT land\" list (or in the exit text of an op that ended after its commit while its push was still to run or in flight). The author column cannot tell you an op made a commit: a commit made by hand carries the same author, and can carry a move's subject. Then re-run:" \
       "        git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH" \
@@ -932,7 +932,7 @@ kwt_finalize() {
         echo "Next: confirm what it carried, then replay it onto the trunk (the operator's act: file it through ./scripts/ask.sh and carry on), before the next kanban op (reflog expiry is the only clock on it):"
         echo "         git log -1 $post_head          # confirm what it carried"
         # kit-route: git -C '$MAIN_ROOT' cherry-pick => the operator's act, named so in this Next:
-        echo "         git -C '$MAIN_ROOT' cherry-pick $post_head   # replay it onto the trunk"
+        echo "         git -C '$MAIN_ROOT' cherry-pick $post_head   # replay it onto the trunk (the operator's act)"
         echo "       (cherry-pick preserves the original author and [Role]-prefixed subject.)"
         # Only $pre_head tells a rebased commit from a lost one.
         if [ -n "$pre_head" ] && [ "$pre_head" != "$post_head" ]; then
@@ -1007,7 +1007,8 @@ KWT_FFERR_EOF
       if [ -z "$_kwt_old" ] || git -C "$MAIN_ROOT" merge-base --is-ancestor "$_kwt_old" "$_kwt_new" 2>/dev/null; then
         git -C "$MAIN_ROOT" update-ref "refs/heads/$DEFAULT_BRANCH" "$_kwt_new" "$_kwt_old" 2>/dev/null || true
       else
-        echo "Note: local $DEFAULT_BRANCH holds commit(s) $KWT_REMOTE/$DEFAULT_BRANCH lacks, so its ref was not moved to $KWT_REMOTE/$DEFAULT_BRANCH; push them: git push $KWT_REMOTE $DEFAULT_BRANCH" >&2
+        # kit-route: git push $KWT_REMOTE $DEFAULT_BRANCH => the operator's act, named so in this Note:
+        echo "Note: local $DEFAULT_BRANCH holds commit(s) $KWT_REMOTE/$DEFAULT_BRANCH lacks, so its ref was not moved to $KWT_REMOTE/$DEFAULT_BRANCH; pushing them is the operator's act: file it through ./scripts/ask.sh and carry on: git push $KWT_REMOTE $DEFAULT_BRANCH" >&2
       fi
     fi
   fi

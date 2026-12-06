@@ -863,7 +863,7 @@ kit_trunk_gate_check() {
   tip="$(git -C "$repo" rev-parse --verify --quiet "${rev}^{commit}" 2>/dev/null || true)"
   [ -n "$tip" ] || kit_refuse 1 qa-complete-gate-tree-unavailable \
     "Error: ${id} cannot move to qa_complete/: the trunk tip '${rev}' does not resolve, so there is no revision to run the gate on." \
-    "Next: fetch the remote's trunk (git fetch), check the remote is reachable, then re-run the move. NOTHING WAS CHANGED."
+    "Next: fetch the remote's trunk (git fetch <remote>), check the remote is reachable, then re-run the move. NOTHING WAS CHANGED."
   if [ "${MOVE_ISSUE_TEST_ALLOW_STUB:-}" = "1" ] && [ -n "${MOVE_ISSUE_GATE_CMD:-}" ]; then
     echo "Trunk gate: STUB — a test-only command ran in the gate's place; nothing was measured."
     kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --stub "${MOVE_ISSUE_GATE_CMD}" "$repo" --stub-quiet

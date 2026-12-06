@@ -172,32 +172,38 @@ git__worktree_holding() {
 # branch <name> and puts local <branch> back on <remote>/<branch>: reset --keep in the worktree that holds <branch>,
 # else a ref move (no checkout holds it, so a reset would move the wrong branch).
 git__set_aside_cmd() {
-  local dir="$1" remote="$2" branch="$3" name="$4" holder qd qh
+  local dir="$1" remote="$2" branch="$3" name="$4" holder qd qh here cur
   printf -v qd '%q' "$dir"
   holder="$(git__worktree_holding "$dir" "$branch")"
-  if [ -n "$holder" ]; then
+  here="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -z "$holder" ] || [ "$holder" = "$here" ]; then
+    # from the checkout the session is in: two switches, no wrapper (the branch is held here, or by no checkout)
+    if [ -n "$holder" ]; then
+      printf '%s' "git switch -c $name $branch && git switch -C $branch $remote/$branch"
+    else
+      cur="$(git symbolic-ref -q --short HEAD 2>/dev/null || true)"; [ -n "$cur" ] || cur="--detach $(git rev-parse HEAD 2>/dev/null || true)"
+      printf '%s' "git switch -c $name $branch && git switch -C $branch $remote/$branch && git switch $cur"
+    fi
+  elif [ -n "$holder" ]; then
     printf -v qh '%q' "$holder"
-    # kit-route: git -C => the operator's act, named so in the Next: that prints it
-    printf '%s' "git -C $qd branch $name $branch && git -C $qh reset --keep $remote/$branch"
-  else
-    # kit-route: git -C => the operator's act, named so in the Next: that prints it
-    printf '%s' "git -C $qd branch $name $branch && git -C $qd branch -f $branch $remote/$branch"
+    # kit-route: git -C => the operator's act, named so on this line
+    printf '%s' "git -C $qd branch $name $branch && git -C $qh reset --keep $remote/$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
   fi
 }
 
 # git__merge_then_push_cmd <dir> <remote> <branch> — prints the command that merges <remote>/<branch> into local
-# <branch> and pushes it: in the worktree that holds <branch>, else after switching <dir>'s checkout to it.
+# <branch> and pushes it: in the worktree that holds <branch>, else after switching <dir>'s checkout to it. Always the operator's act.
 git__merge_then_push_cmd() {
   local dir="$1" remote="$2" branch="$3" holder qd qh
   printf -v qd '%q' "$dir"
   holder="$(git__worktree_holding "$dir" "$branch")"
   if [ -n "$holder" ]; then
     printf -v qh '%q' "$holder"
-    # kit-route: git -C => the operator's act, named so in the Next: that prints it
-    printf '%s' "git -C $qh merge $remote/$branch && git -C $qh push $remote $branch"
+    # kit-route: git -C => the operator's act, named so on this line
+    printf '%s' "git -C $qh merge $remote/$branch && git -C $qh push $remote $branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
   else
-    # kit-route: git -C => the operator's act, named so in the Next: that prints it
-    printf '%s' "git -C $qd switch $branch && git -C $qd merge $remote/$branch && git -C $qd push $remote $branch"
+    # kit-route: git -C => the operator's act, named so on this line
+    printf '%s' "git -C $qd switch $branch && git -C $qd merge $remote/$branch && git -C $qd push $remote $branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
   fi
 }
 
@@ -220,7 +226,8 @@ git_report_ahead_behind() {
     echo "         A plain push is rejected; merge first, then push: $(git__merge_then_push_cmd "$dir" "$remote" "$branch")" >&2
   elif [ "${ahead:-0}" != "0" ]; then
     echo "Warning: '$dir' local $branch is ${ahead} commit(s) AHEAD of $remote/$branch and NOT pushed (the looks-pushed check)." >&2
-    echo "         Push it: git push $remote $branch" >&2
+    # kit-route: git push $remote $branch => the operator's act, named so on this line
+    echo "         Push it: git push $remote $branch   # the operator's act: file it through ./scripts/ask.sh and carry on" >&2
   else
     # Names the tree it read: an all-clear without a subject reads as a global clearance.
     echo "Ahead/behind $remote/$branch in '$dir': ahead=${ahead:-0} behind=${behind:-0} — nothing local left unpushed THERE." >&2
@@ -251,18 +258,20 @@ git_refuse_unpublished_trunk() {
   name="$branch-unlanded-$(git -C "$dir" rev-parse --short=7 "refs/heads/$branch" 2>/dev/null)"   # card-read-exempt: the trunk's own ref, not a card's branch
   aside="$(git__set_aside_cmd "$dir" "$remote" "$branch" "$name")"
   if [ "${behind:-0}" -eq 0 ]; then
+    # kit-route: git push $remote $branch => the operator's act, named so in this Next:
     kit_refuse 1 trunk-ahead \
       "Error: local '$branch' is $ahead commit(s) ahead of $remote/$branch and not pushed$stale. A landing now goes on $remote/$branch's tip beside them: a second history, and local '$branch' then diverges from it. Nothing was changed." \
       "       Unpushed, newest first, up to 5:" \
       "$unpushed" \
-      "Next: setting them aside or merging them is the operator's act: file it through ./scripts/ask.sh and carry on. If any of them did not land through the gate (a branch merged into local '$branch' by hand, or anything unreviewed), set them aside on '$name', put local '$branch' back on $remote/$branch, run the same command again, and land '$name' with ./scripts/finish-pr.sh <ID> --branch $name:  $aside" \
-      "       Only if every listed commit was meant for '$branch' as it is: push them, then run the same command again:  git push $remote $branch"
+      "Next: if any of them did not land through the gate (a branch merged into local '$branch' by hand, or anything unreviewed), set them aside on '$name', put local '$branch' back on $remote/$branch, run the same command again, and land '$name' with ./scripts/finish-pr.sh <ID> --branch $name:  $aside" \
+      "       Only if every listed commit was meant for '$branch' as it is, pushing them is the operator's act: file it through ./scripts/ask.sh and carry on; then run the same command again:  git push $remote $branch"
   fi
   fix="$(git__merge_then_push_cmd "$dir" "$remote" "$branch")"
+  # kit-route: $fix => the operator's act, named so in this Next:
   kit_refuse 1 trunk-diverged \
     "Error: local '$branch' has $ahead commit(s) $remote/$branch lacks, and $remote/$branch has $behind that local '$branch' lacks$stale. A landing now goes on $remote/$branch's tip and cannot be fast-forwarded into local '$branch'. Nothing was changed." \
     "       Unpushed, newest first, up to 5:" \
     "$unpushed" \
-    "Next: setting them aside or merging them is the operator's act: file it through ./scripts/ask.sh and carry on. If any of them did not land through the gate (a branch merged into local '$branch' by hand, or anything unreviewed), set them aside on '$name', put local '$branch' back on $remote/$branch, run the same command again, and land '$name' with ./scripts/finish-pr.sh <ID> --branch $name:  $aside" \
-    "       Only if every listed commit was meant for '$branch' as it is: merge $remote/$branch into local '$branch', push, then run the same command again:  $fix"
+    "Next: if any of them did not land through the gate (a branch merged into local '$branch' by hand, or anything unreviewed), set them aside on '$name', put local '$branch' back on $remote/$branch, run the same command again, and land '$name' with ./scripts/finish-pr.sh <ID> --branch $name:  $aside" \
+    "       Only if every listed commit was meant for '$branch' as it is, merging and pushing them is the operator's act: file it through ./scripts/ask.sh and carry on; then run the same command again:  $fix"
 }
