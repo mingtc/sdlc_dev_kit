@@ -859,6 +859,7 @@ case_main_checkout_fast_forward_note_names_its_cause() {
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
   printf 'local only\n' > "$SB_WORK/local-only.txt"
+  echo ff-b > "$SB_WORK/ff-b.txt"   # an exact copy of what the landing writes: with no fast-forward to follow, it is left
   git -C "$SB_WORK" add local-only.txt >/dev/null 2>&1
   sbcommit -m "[PM] a local commit nobody pushed" --quiet >/dev/null 2>&1
   rc=0; out="$( cd "$SB_WORK" && MSG_OK=1 bash -c '. scripts/lib/kanban-worktree.sh || exit 9
@@ -868,6 +869,8 @@ case_main_checkout_fast_forward_note_names_its_cause() {
     kwt_finalize' 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -E 'diverged: it has [0-9]+ commit' >/dev/null \
     || cf "(b) a main checkout holding a commit the trunk lacks is not reported as diverged with a count (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(b) a copy was cleared in a diverged checkout, where no fast-forward follows"
+  [ -f "$SB_WORK/ff-b.txt" ] || cf "(b) the copy in the diverged checkout is gone"
 
   finish "a landing fast-forwards a main checkout whose untracked copy holds exactly what was landed, names a differing one as the cause with a route the profile allows and leaves it alone, and reports a checkout holding commits the trunk lacks as diverged"
   teardown
@@ -933,8 +936,11 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   printf 'D-04: from the main checkout\n' >> "$SB_WORK/requirements-register.md"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-04" requirements-register.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc in (c)"
-  printf '%s\n' "$out" | grep 'left untouched' | grep -F "$route" >/dev/null \
-    || cf "(c) the main checkout's 'local changes' note does not name the route: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
+  printf '%s\n' "$out" | grep 'left untouched' | grep -F "$route 'requirements-register.md'" >/dev/null \
+    || cf "(c) the main checkout's 'local changes' note does not name the route with the real path: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
+  grep -F 'D-04: from the main checkout' "$SB_WORK/requirements-register.md" >/dev/null \
+    || cf "(c) the checkout left untouched does not hold the landed file's content (a copy was cleared although no fast-forward followed)"
+  printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(c) a copy was cleared although the checkout was left untouched"
 
   finish "register-commit.sh names the route that clears a copy of what it landed that another checkout still holds (edited, staged or untracked), the route is git checkout <remote>/<trunk> -- <path>, the main checkout's 'local changes' note names it too, and running it clears the pull the copy refused"
   teardown

@@ -819,21 +819,40 @@ kwt_commit() {
     "Next: git -C '$KWT' reset --hard HEAD   # then fix what the refusal named and run the same command again"
 }
 
+# kwt__sq <string> — the string as one single-quoted shell word (an embedded ' becomes '\''), for a command a Note prints.
+kwt__sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+# kwt__landed_paths <commit> — the paths <commit> added or changed, NUL-separated.
+kwt__landed_paths() { git -C "$KWT" diff-tree --no-commit-id --name-only -r --diff-filter=AM -z "$1" 2>/dev/null; }
+
 # kwt__clear_landed_copies <commit> — in the main checkout, put back to HEAD (or remove, where HEAD lacks the path) each copy, untracked, staged or
-# edited, of a path <commit> added or changed that holds exactly the bytes <commit> holds: the fast-forward would write those same bytes, so nothing is lost.
-# A copy that differs, or whose index entry holds other bytes, is left as it is. Prints one line when it cleared any.
+# edited, of a path <commit> added or changed whose bytes are exactly what checking <commit> out would write: the fast-forward writes those same bytes, so
+# nothing is lost. All or nothing, and only when the fast-forward will follow: the checkout holds nothing the trunk lacks (HEAD is an ancestor of <commit>),
+# every copy is such an exact one, and nothing else tracked is dirty. Otherwise nothing is cleared. Prints one line when it cleared any.
 kwt__clear_landed_copies() {
-  local c="$1" rel want have idx head n=0
+  local c="$1" rel want idx head n=0 plan="" d
   [ -n "$c" ] || return 0
+  git -C "$MAIN_ROOT" merge-base --is-ancestor HEAD "$c" 2>/dev/null || return 0
   while IFS= read -r -d '' rel; do
-    [ -f "$MAIN_ROOT/$rel" ] && [ ! -L "$MAIN_ROOT/$rel" ] || continue
+    [ -e "$MAIN_ROOT/$rel" ] || [ -L "$MAIN_ROOT/$rel" ] || continue
+    [ -n "$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" status --porcelain -- "$rel" 2>/dev/null)" ] || continue   # no copy: the path is as HEAD has it
+    [ -f "$MAIN_ROOT/$rel" ] && [ ! -L "$MAIN_ROOT/$rel" ] || return 0
     want="$(git -C "$KWT" rev-parse --verify --quiet "$c:$rel" 2>/dev/null || true)"
-    [ -n "$want" ] || continue
-    have="$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" hash-object -- "$rel" 2>/dev/null || true)"
-    [ "$have" = "$want" ] || continue
+    [ -n "$want" ] || return 0
+    # the raw bytes against what a checkout would write: a hash of the copy goes through the clean filter, which can drop what the copy holds
+    git -C "$MAIN_ROOT" cat-file --filters "$c:$rel" 2>/dev/null | cmp -s - "$MAIN_ROOT/$rel" || return 0
     idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" ls-files --stage -- "$rel" 2>/dev/null | awk 'NR==1 {print $2}' || true)"
     head="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "HEAD:$rel" 2>/dev/null || true)"
-    if [ -n "$idx" ] && [ "$idx" != "$want" ] && [ "$idx" != "$head" ]; then continue; fi
+    if [ -n "$idx" ] && [ "$idx" != "$want" ] && [ "$idx" != "$head" ]; then return 0; fi
+    plan="$plan$rel"$'\n'
+  done < <(kwt__landed_paths "$c")
+  [ -n "$plan" ] || return 0
+  while IFS= read -r -d '' d; do
+    case $'\n'"$plan" in *$'\n'"$d"$'\n'*) : ;; *) return 0 ;; esac
+  done < <({ git -C "$MAIN_ROOT" diff --name-only -z; git -C "$MAIN_ROOT" diff --cached --name-only -z; } 2>/dev/null)
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    head="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "HEAD:$rel" 2>/dev/null || true)"
     if [ -n "$head" ]; then
       GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" checkout -q HEAD -- "$rel" >/dev/null 2>&1 || continue
     else
@@ -841,7 +860,9 @@ kwt__clear_landed_copies() {
       rm -f -- "$MAIN_ROOT/$rel" || continue
     fi
     n=$((n + 1))
-  done < <(git -C "$KWT" diff-tree --no-commit-id --name-only -r --diff-filter=AM -z "$c" 2>/dev/null)
+  done <<KWT_CLEAR_EOF
+$plan
+KWT_CLEAR_EOF
   [ "$n" -eq 0 ] || echo "Cleared $n copy(ies) in the main checkout that held exactly what was landed."
   return 0
 }
@@ -915,6 +936,7 @@ kwt_finalize() {
 
   if [ "$main_head" = "$DEFAULT_BRANCH" ]; then
     # The trunk is checked out in the operator's main worktree.
+    git -C "$MAIN_ROOT" fetch "$KWT_REMOTE" "$DEFAULT_BRANCH" --quiet 2>/dev/null || true
     kwt__clear_landed_copies "$post_head"
     if git -C "$MAIN_ROOT" diff --quiet 2>/dev/null && git -C "$MAIN_ROOT" diff --cached --quiet 2>/dev/null; then
       # Clean → fast-forward the live board view.
@@ -930,13 +952,25 @@ kwt_finalize() {
         if [ "$ff_ahead" != 0 ]; then
           echo "Note: main checkout could not be fast-forwarded (diverged: it has $ff_ahead commit(s) the trunk lacks); pull manually." >&2
         elif grep -qi -- 'untracked working tree files' <<< "$ff_err"; then
-          echo "Note: main checkout could not be fast-forwarded: an untracked file in it is now tracked on the trunk and was left, because it does not hold exactly what this landing wrote. If it holds work the trunk lacks, land it first; then clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$(printf '%s\n' "$ff_err" | sed -n "s/^[[:space:]]\{1,\}\(.*[^[:space:]]\)\$/ '\1'/p" | tr -d '\n')  and run  git pull --ff-only." >&2
+          local _ff_paths="" _ff_l
+          while IFS= read -r _ff_l; do
+            _ff_l="${_ff_l#"${_ff_l%%[![:space:]]*}"}"
+            [ -n "$_ff_l" ] || continue
+            _ff_paths="$_ff_paths $(kwt__sq "$_ff_l")"
+          done <<KWT_FFERR_EOF
+$(printf '%s\n' "$ff_err" | sed -n '/^[[:space:]]/p')
+KWT_FFERR_EOF
+          echo "Note: main checkout could not be fast-forwarded: an untracked file in it is now tracked on the trunk and was left, because only a copy holding exactly what this landing wrote is cleared. If it holds work the trunk lacks, land it first; then clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_ff_paths  and run  git pull --ff-only." >&2
         else
           echo "Note: main checkout could not be fast-forwarded (not diverged; git said: $(printf '%s' "$ff_err" | head -1)); pull manually." >&2
         fi
       fi
     else
-      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched. A copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- '<path>'  (a pull is refused for it otherwise)."
+      local _lc_paths="" _lc_r
+      while IFS= read -r -d '' _lc_r; do
+        [ -n "$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" status --porcelain -- "$_lc_r" 2>/dev/null)" ] && _lc_paths="$_lc_paths $(kwt__sq "$_lc_r")"
+      done < <(kwt__landed_paths "$post_head")
+      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}"
     fi
     # The looks-pushed check: this op pushed only the kanban worktree's commit, and a
     # hand-made trunk commit in the main checkout may still be local.

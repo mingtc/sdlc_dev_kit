@@ -601,9 +601,9 @@ for rel in "${CHANGED[@]}"; do
   _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
   case "$_st" in
     "") ;;
-    "??") _n_untr=$((_n_untr + 1)); _l_untr="$_l_untr '$rel'" ;;
-    [!\ ]*) _n_stag=$((_n_stag + 1)); _l_stag="$_l_stag '$rel'" ;;
-    *) _n_edit=$((_n_edit + 1)); _l_edit="$_l_edit '$rel'" ;;
+    "??") _n_untr=$((_n_untr + 1)); _l_untr="$_l_untr $(kwt__sq "$rel")" ;;
+    [!\ ]*) _n_stag=$((_n_stag + 1)); _l_stag="$_l_stag $(kwt__sq "$rel")" ;;
+    *) _n_edit=$((_n_edit + 1)); _l_edit="$_l_edit $(kwt__sq "$rel")" ;;
   esac
 done
 # One route clears all three kinds and is a rule the unattended profile allows: it overwrites the copy with what the trunk now holds.
@@ -613,11 +613,12 @@ if [ $((_n_untr + _n_stag + _n_edit)) -le 3 ]; then
   for rel in "${CHANGED[@]}"; do
     [ -e "$CALLER_ROOT/$rel" ] || continue
     _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
+    _q="$(kwt__sq "$rel")"
     case "$_st" in
       "") ;;
-      "??") echo "Note: your checkout still holds an untracked '$rel' that the trunk now tracks. $_warn Then clear it ($_clear '$rel') or a pull is refused." ;;
-      [!\ ]*) echo "Note: your checkout still holds a staged copy of '$rel'. $_warn Then clear it ($_clear '$rel') or a pull is refused." ;;
-      *) echo "Note: your checkout still holds an edited copy of '$rel'. $_warn Then clear it ($_clear '$rel') or a pull is refused." ;;
+      "??") echo "Note: your checkout still holds an untracked $_q that the trunk now tracks. $_warn Then clear it ($_clear $_q) or a pull is refused." ;;
+      [!\ ]*) echo "Note: your checkout still holds a staged copy of $_q. $_warn Then clear it ($_clear $_q) or a pull is refused." ;;
+      *) echo "Note: your checkout still holds an edited copy of $_q. $_warn Then clear it ($_clear $_q) or a pull is refused." ;;
     esac
   done
 else

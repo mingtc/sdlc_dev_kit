@@ -541,7 +541,10 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
 #   (b) an Answer appended to the now-tracked copy and landed, once edited and once staged: clean at the tip, the answer on the trunk and in the file;
 #   (c) a landing from a linked worktree while the main checkout holds a DIFFERENT untracked copy of the path: the main copy survives with its bytes, the pull is
 #       refused, every printed command is allowed by the profile, and running the route clears the pull;
-#   (d) CONTROL: the matcher says no to `rm`, and yes to the route.
+#   (d) CONTROL: the matcher says no to `rm`, and yes to the route;
+#   (e) a clean filter that drops lines, and a main-checkout copy holding MORE than the landed blob: the copy hashes equal through the filter and is still not what was
+#       landed, so it survives;
+#   (f) a path holding a quote: the printed route runs as printed.
 # =============================================================================
 _lr_allowed() {   # <profile> <command> — a plain match against permissions.allow: `Bash(<prefix>:*)` at a word boundary, `Bash(<exact>)` whole
   local e b
@@ -567,8 +570,11 @@ case_a_landing_clears_the_copies_it_landed_and_its_notes_print_only_routes_the_u
   [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   make_sandbox
   _ask_fill_pm "$SB_WORK"
+  printf '*.flt filter=lossy\n' > "$SB_WORK/.gitattributes"
+  git -C "$SB_WORK" config filter.lossy.clean "grep -v '^OUT:'"
+  git -C "$SB_WORK" config filter.lossy.smudge cat
   publish_sandbox
-  local out rc q rel p n c routes wt="$SB_TMP/side"
+  local out rc q rel p n c routes wt="$SB_TMP/side" qn="notes/it's.md"
   # (d) the matcher, before the subject.
   _lr_allowed "$prof" "rm -- 'dev/questions/x.md'" && cf "(d) the matcher allows the rm the old Note printed"
   _lr_allowed "$prof" "git checkout origin/$SB_TRUNK -- 'dev/questions/x.md'" || cf "(d) the matcher denies git checkout <remote>/<trunk> -- <path>, which the profile allows"
@@ -600,12 +606,12 @@ case_a_landing_clears_the_copies_it_landed_and_its_notes_print_only_routes_the_u
   # (c) a landing from a linked worktree, the main checkout holding a different untracked copy of the path.
   git -C "$SB_WORK" worktree add -q -b side "$wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make a linked worktree"
   mkdir -p "$wt/notes" "$SB_WORK/notes"
-  printf 'what the side landed\n' > "$wt/notes/x.md"
-  printf 'what only the main checkout holds\n' > "$SB_WORK/notes/x.md"
-  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "side note" notes/x.md 2>&1 )" || rc=$?
+  printf 'what the side landed\n' > "$wt/$qn"
+  printf 'what only the main checkout holds\n' > "$SB_WORK/$qn"
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "side note" "$qn" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the landing from the linked worktree exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  origin_file_contains notes/x.md '^what the side landed$' || _fixture_die "${FUNCNAME[0]}: notes/x.md did not reach the trunk"
-  [ "$(cat "$SB_WORK/notes/x.md")" = 'what only the main checkout holds' ] || cf "(c) the main checkout's differing copy was changed or removed"
+  origin_file_contains "$qn" '^what the side landed$' || _fixture_die "${FUNCNAME[0]}: $qn did not reach the trunk"
+  [ "$(cat "$SB_WORK/$qn")" = 'what only the main checkout holds' ] || cf "(c) the main checkout's differing copy was changed or removed"
   git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 && cf "(c) (premise) the pull was not refused for the differing copy"
   routes="$(_lr_printed_routes "$out")"
   n=0
@@ -618,8 +624,23 @@ $routes
 LR_ROUTES_EOF
   [ "$n" -ge 2 ] || cf "(c) (control) the Notes printed $n route(s) to read, not the two (the main checkout's and the worktree's): $(printf '%s' "$out" | grep '^Note:' | tr '\n' '|' | cut -c1-400)"
   printf '%s\n' "$out" | grep -E "(rm|git restore|mv|cp) " >/dev/null && cf "(c) a Note still names rm, git restore, mv or cp: $(printf '%s' "$out" | grep -E '(rm|git restore|mv|cp) ' | tr '\n' '|' | cut -c1-300)"
-  git -C "$SB_WORK" checkout -q "origin/$SB_TRUNK" -- notes/x.md >/dev/null 2>&1 || cf "(c) the printed route did not run"
-  git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || cf "(c) the pull is still refused after the printed route"
+  # (f) the printed routes, run as printed (a path holding a quote is one word), clear the pull.
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    ( cd "$SB_WORK" && eval "$c" ) >/dev/null 2>&1 || cf "(f) a printed route did not run as printed: $c"
+  done <<LR_RUN_EOF
+$routes
+LR_RUN_EOF
+  git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || cf "(f) the pull is still refused after the printed routes"
+  # (e) a copy that hashes equal through a clean filter that drops lines, but holds more than was landed, survives the landing.
+  git -C "$wt" fetch -q origin >/dev/null 2>&1; git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  mkdir -p "$wt/flt" "$SB_WORK/flt"
+  printf 'landed line\n' > "$wt/flt/y.flt"
+  printf 'landed line\nOUT: only the main checkout holds this\n' > "$SB_WORK/flt/y.flt"
+  [ "$(git -C "$SB_WORK" hash-object -- flt/y.flt)" = "$(git -C "$wt" hash-object -- flt/y.flt)" ] || _fixture_die "${FUNCNAME[0]}: the clean filter did not make the two hash equal, so the premise of (e) is gone"
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "filtered note" flt/y.flt 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the filtered landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -F 'OUT: only the main checkout holds this' "$SB_WORK/flt/y.flt" >/dev/null || cf "(e) the main checkout's copy lost the line the clean filter drops: it was cleared though it held more than was landed"
   finish "$L"
   teardown
 }
