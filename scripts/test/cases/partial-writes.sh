@@ -213,9 +213,9 @@ case_a_term_to_the_ops_pid_alone_does_not_report_a_landing_push_as_unpublished()
   printf '%s\n' "$out" | grep -F -e '--delete' >/dev/null || cf "the exit text does not say to delete the landed branch on the remote too: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_ORIGIN" log --format=%s -3 "$SB_TRUNK" 2>/dev/null | grep -F 'landed anyway' >/dev/null || cf "the push had not landed when the op ended"
   [ ! -d "$SB_WORK/.kanban-wt.lock" ] || cf "the lock is still there after the op ended"
-  cmds="$(printf '%s\n' "$out" | sed -n 's/^ *\(git -C .*pull --ff-only.*\)$/\1/p')"
+  cmds="$(printf '%s\n' "$out" | sed -n 's/^ *\(git pull --ff-only.*\)$/\1/p')"
   if [ -z "$cmds" ]; then cf "the exit text prints no pull --ff-only command on a line of its own"; else
-    bash -c "$cmds" >/dev/null 2>&1 || cf "the printed pull failed: $cmds"
+    (cd "$SB_WORK" && bash -c "$cmds") >/dev/null 2>&1 || cf "the printed pull failed from the main checkout: $cmds"
   fi
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" dev_complete --role Dev --note "after" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "the next op was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
