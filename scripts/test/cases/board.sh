@@ -2513,16 +2513,22 @@ case_register_commit_lands_from_a_linked_worktree() {
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   origin_file_contains "requirements-register.md" '^D-05: added right after the entry just landed$' \
     || cf "(a) the second landing's entry did not reach the trunk"
-  # (b) the same line reworded twice.
+  # (b) the line the last landing added, reworded twice. (A line an EARLIER landing added is not the last landing's: rewording it is refused, because the
+  # copy cannot be told from one put back to an older state and retyped.)
   local _w
   for _w in once twice; do
-    sed -i.bak "s/^D-02: .*/D-02: reworded $_w/" "$leg/requirements-register.md" && rm -f "$leg/requirements-register.md.bak"
-    out="$( cd "$leg" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "reword D-02 $_w" requirements-register.md 2>&1 )"; rc=$?
+    sed -i.bak "s/^D-05: .*/D-05: reworded $_w/" "$leg/requirements-register.md" && rm -f "$leg/requirements-register.md.bak"
+    out="$( cd "$leg" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "reword D-05 $_w" requirements-register.md 2>&1 )"; rc=$?
     [ "$rc" -eq 0 ] || cf "(b) rewording the same line '$_w' from the checkout that landed it before was refused (exit $rc): $out"
   done
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
-  origin_file_contains "requirements-register.md" '^D-02: reworded twice$' \
+  origin_file_contains "requirements-register.md" '^D-05: reworded twice$' \
     || cf "(b) the line reworded twice did not reach the trunk"
+  # (b2) a line an earlier landing added, reworded: refused (the safe side), nothing changed on the trunk; the copy is put back after.
+  sed -i.bak "s/^D-02: .*/D-02: reworded late/" "$leg/requirements-register.md" && rm -f "$leg/requirements-register.md.bak"
+  out="$( cd "$leg" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "reword D-02 late" requirements-register.md 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(b2) rewording a line an earlier landing added landed with exit 0, though the copy cannot be told from one put back to an older state: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  sed -i.bak "s/^D-02: .*/D-02: a new ruling, answered here/" "$leg/requirements-register.md" && rm -f "$leg/requirements-register.md.bak"
 
   # THE STALE CHECKOUT — a main checkout behind the trunk — in the real workflow's order. Another lane, up to date, lands D-03.
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
@@ -2668,6 +2674,32 @@ case_register_commit_lands_from_a_linked_worktree() {
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   origin_file_contains "requirements-register.md" '^X-01: another session.s line$' || cf "(tie) the landing deleted the other session's X-01 from the trunk"
   origin_file_contains "requirements-register.md" '^D-14' && cf "(tie) the refused edit reached the trunk anyway"
+
+  # (e) the same, with the other session's line landed from THIS checkout: the main checkout's sessions share one landed log, so the log holds a row for X
+  # and a row for the own line, and only what the last landing added counts as the own line. The main checkout is dirty elsewhere, so its landings leave
+  # the copy as it was landed.
+  rm -f "$SB_WORK/late.md"
+  git -C "$SB_WORK" checkout -q HEAD -- requirements-register.md >/dev/null 2>&1
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" merge -q --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_lands_from_a_linked_worktree: arm (e): the main checkout would not fast-forward."
+  dirt="$(git -C "$SB_WORK" ls-files -- 'progress/*.md' | head -1)"
+  [ -n "$dirt" ] && echo "an unrelated local change" >> "$SB_WORK/$dirt"
+  [ -n "$dirt" ] && [ -n "$(git -C "$SB_WORK" status --porcelain -- "$dirt")" ] \
+    || _fixture_die "case_register_commit_lands_from_a_linked_worktree: arm (e) needs a tracked file with a local change in the main checkout, and none was found under progress/."
+  echo "X-02: another session in this checkout" >> "$SB_WORK/requirements-register.md"
+  out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record X-02" requirements-register.md 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_lands_from_a_linked_worktree: arm (e): the landing of X-02 exited $rc: $out"
+  echo "D-15: this session's own line" >> "$SB_WORK/requirements-register.md"
+  out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record D-15" requirements-register.md 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(same log) a second landing from the checkout that landed X-02 was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" checkout -q HEAD -- requirements-register.md >/dev/null 2>&1
+  printf '%s\n%s\n' "D-15: this session's own line" "D-16: and one more" >> "$SB_WORK/requirements-register.md"
+  out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record D-16" requirements-register.md 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(same log) a copy put back to an older HEAD and retyped landed with exit 0 over another session's X-02 landed from the same checkout: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s' "$out" | grep -F 'X-02: another' >/dev/null || cf "(same log) the refusal does not name X-02: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  origin_file_contains "requirements-register.md" '^X-02: another session in this checkout$' || cf "(same log) the landing deleted X-02 from the trunk"
+  origin_file_contains "requirements-register.md" '^D-16' && cf "(same log) the refused edit reached the trunk anyway"
 
   finish "register-commit.sh lands a hand-made metadata edit made in a linked worktree on a branch of its own onto the trunk, through .kanban-wt, never committing in the leg's own checkout or branch; and refuses a stale checkout's copy that would delete what the trunk gained, while an up-to-date edit, a deliberate removal, and a second landing from the checkout that made the first (an adjacent entry; one line reworded twice) land; and refuses a copy that was put back to an older state after its landing (a discard, or the landing's own clearing beside other local changes) and then edited, or whose own landed line is retyped on an older copy that lacks another session's, naming a route the unattended profile allows, while a copy that was not put back keeps landing"
   teardown

@@ -60,8 +60,8 @@
 #   - It will not land a STALE copy (exit 1, refusal register-checkout-stale, nothing changed on the
 #     trunk): a path whose trunk copy gained a line that your file lacks, counted from the copy your
 #     file derives from (the one this checkout last landed, the merge-base's or its HEAD copy, whichever
-#     your file differs from least; where two differ equally, a line you landed yourself may be the one
-#     missing, no other). Run it from a checkout at the trunk tip, or bring the trunk's copy in and
+#     your file differs from least; where two differ equally, only a line the last landing added may be
+#     the one missing). Run it from a checkout at the trunk tip, or bring the trunk's copy in and
 #     re-apply your edit. It does not catch a line the trunk REMOVED that your copy keeps, or a path you
 #     delete whole with --delete; where your checkout shares no history with the trunk and has landed
 #     nothing, it says on stderr that the guard did not run.
@@ -325,9 +325,9 @@ fi
 # merge-base stays old and a second edit would otherwise read as conflicting with its own first), the
 # merge-base's copy and this checkout's HEAD copy, the one that differs from your file by the fewest
 # lines (a copy put back to HEAD after its landing is nearest HEAD's). Where two differ equally the file
-# could derive from either, so it lands only if every line it lacks under each is one this checkout's own
-# landings added (each log row holds the landed blob and the trunk's copy before it); a log row without
-# that copy counts none. A deliberate removal, or a retirement that moves an id into a Retired table,
+# could derive from either, so it lands only if every line it lacks under each is one the last landing of
+# the path added (its log row holds the landed blob and the trunk's copy before it); a row without that
+# copy counts none. A deliberate removal, or a retirement that moves an id into a Retired table,
 # adds nothing to the trunk's side and still lands. Not checked: a line the trunk REMOVED that your copy
 # keeps, and a path you delete whole with --delete.
 TIP="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
@@ -365,9 +365,10 @@ _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the
   : >"$tmp/own"
   case "$ties" in
     *" "*)
-      # Two bases fit equally: the lines this checkout's own landings of the path added (the landed blob less the trunk's copy before it).
+      # Two bases fit equally: what the last landing of the path added (its landed blob less the trunk's copy before it), no other row, because a
+      # row an earlier landing wrote may hold a line another session landed in the same checkout.
       if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
-        awk -F'\t' -v p="$rel" '$2==p && $3!="" { print $1 "\t" $3 }' "$LANDED_LOG" >"$tmp/rows" 2>/dev/null || : >"$tmp/rows"
+        awk -F'\t' -v p="$rel" '$2==p { l=$1; q=$3 } END { if (q != "") print l "\t" q }' "$LANDED_LOG" >"$tmp/rows" 2>/dev/null || : >"$tmp/rows"
         while IFS=$'\t' read -r _l _p; do
           git -C "$KWT" cat-file blob "$_p" >"$tmp/o.p" 2>/dev/null && git -C "$KWT" cat-file blob "$_l" >"$tmp/o.l" 2>/dev/null || continue
           { diff "$tmp/o.p" "$tmp/o.l" || true; } | sed -n 's/^> //p' >>"$tmp/own"
