@@ -438,7 +438,7 @@ kwt_lock() {
           else
             echo "       Holder: pid ${h_pid:-<unrecorded>} on host ${h_host:-<unrecorded>}, age unknown (epoch '${h_epoch:-<empty>}' is not a number)."
           fi
-          echo "       If that host is this one, check it:  ps -p ${h_pid:-<pid>}"
+          echo "       If that host is this one, check it (the operator's act: file it through ./scripts/ask.sh and carry on):  ps -p ${h_pid:-<pid>}"
         else
           echo "       Holder: UNRECORDED — $KWT_LOCK/info is absent or unreadable, which usually means a"
           echo "       holder died between creating the lock and stamping it. The staleness reaper clears"
@@ -447,7 +447,7 @@ kwt_lock() {
       )"
       if [ -n "$h_age" ] && [ "$h_age" -gt "$KWT_LOCK_STALE" ]; then
         # kit-route: rm -rf => the operator's act, named so in this Next:
-        h_next="Next: the lock is ${h_age}s old, longer than a kanban op runs (${KWT_LOCK_STALE}s), and its holder is not provably gone. Check the holder on ${h_host:-its host}:  ps -p ${h_pid:-<pid>} -o pid,lstart,command  If that is not a kit script still running, remove the lock (the operator's act: file it through ./scripts/ask.sh and carry on) and re-run this same command:  rm -rf $(kwt__sq "$KWT_LOCK")"
+        h_next="Next: the lock is ${h_age}s old, longer than a kanban op runs (${KWT_LOCK_STALE}s), and its holder is not provably gone. Check the holder on ${h_host:-its host} (the operator's act: file it through ./scripts/ask.sh and carry on):  ps -p ${h_pid:-<pid>} -o pid,lstart,command  If that is not a kit script still running, remove the lock (the operator's act: file it through ./scripts/ask.sh and carry on) and re-run this same command:  rm -rf $(kwt__sq "$KWT_LOCK")"
       else
         h_next="Next: wait for the holder's op to finish, then re-run this same command. A holder that has died is reaped by the next attempt (an unrecorded or other-host lock after ${KWT_LOCK_STALE}s), so leave $KWT_LOCK alone. If it is still held after several attempts, the holder is a live op: ask whose it is and how long it runs (./scripts/ask.sh --role <role> \"<question>\" --default \"wait for the holder, then re-run\")."
       fi

@@ -90,7 +90,7 @@ git_push_with_retry() {
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
           echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then, by hand:"
-          echo "         git -C '$repo' push $remote HEAD:$branch"
+          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
         } >&2
         return 1   # return-class: internal
         ;;
@@ -121,7 +121,7 @@ git_push_with_retry() {
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
           echo "       A human must resolve by hand:"
           echo "         git -C '$repo' rebase $remote/$branch   # fix conflicts, git rebase --continue"
-          echo "         git -C '$repo' push $remote HEAD:$branch"
+          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
         } >&2
       elif grep -q 'Commit-message guard' <<< "$rb_err"; then
         {
@@ -133,7 +133,7 @@ git_push_with_retry() {
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
           echo "       Replay them with the escape (it also waives the guard's trailer rule for them; process/MANUAL.md, § Role-attribution commit prefixes), then push:"
           echo "         MSG_OK=1 git -C '$repo' rebase $remote/$branch"
-          echo "         git -C '$repo' push $remote HEAD:$branch"
+          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
         } >&2
       else
         {
@@ -145,7 +145,7 @@ git_push_with_retry() {
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
           echo "       Fix what git names, then:"
           echo "         git -C '$repo' rebase $remote/$branch"
-          echo "         git -C '$repo' push $remote HEAD:$branch"
+          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
         } >&2
       fi
       return 1   # return-class: internal
@@ -158,7 +158,7 @@ git_push_with_retry() {
     echo "       Commits that did NOT land:"
     git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
     echo "       Push by hand after resolving whatever kept losing the race:"
-    echo "         git -C '$repo' push $remote HEAD:$branch"
+    echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
   } >&2
   return 1   # return-class: internal
 }
