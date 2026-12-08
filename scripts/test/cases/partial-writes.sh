@@ -899,6 +899,95 @@ case_kit_init_lived_refusal_names_the_remotes_tip_when_the_tracking_ref_is_stale
 }
 
 # =============================================================================
+# CASE — THE REMOTE HOLDS A COMMIT THIS REPOSITORY NEVER FETCHED (another clone's push). The list read here is short and its
+# push would be rejected, so the refusal's Next is the fetch and a re-run for the full list, with no revert or push line;
+# the fetch it prints names its refspec (the remote below has none for the trunk, which would write FETCH_HEAD only),
+# and after it the re-run's own Next completes.
+# =============================================================================
+case_kit_init_lived_refusal_says_to_fetch_when_the_remotes_tip_is_not_in_the_repository() {
+  cf_reset
+  local L="kit-init.sh, over a lived repository whose remote trunk holds a commit this repository does not have, prints a Next that is a fetch (with its refspec) and a re-run, and no revert or push; after the fetch the re-run's Next, run as printed, ends in a push the remote accepts"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  publish_sandbox
+  local out rc cmds other="$SB_TMP/other" fetchline
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
+  git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1 || cf "(prereq) could not clone the remote"
+  printf 'x\n' > "$other/from-elsewhere.txt"
+  git -C "$other" add from-elsewhere.txt
+  git -C "$other" -c core.hooksPath=/dev/null -c user.name=other -c user.email=other@example.invalid commit -q -m "[Dev] a push from another clone" >/dev/null 2>&1 || cf "(prereq) could not commit in the other clone"
+  git -C "$other" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || cf "(prereq) the other clone could not push"
+  git -C "$SB_WORK" config --unset-all remote.origin.fetch >/dev/null 2>&1
+  if git -C "$SB_WORK" cat-file -e "$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")^{commit}" 2>/dev/null; then cf "(prereq) the remote's tip is already in the repository"; fi
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || cf "the re-run did not refuse over a lived board"
+  printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  fetchline="git fetch origin +refs/heads/$SB_TRUNK:refs/remotes/origin/$SB_TRUNK"
+  printf '%s\n' "$out" | grep -F "$fetchline" >/dev/null || cf "the Next does not print the fetch with its refspec ($fetchline): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep -E 'git (revert|push)' >/dev/null && cf "the Next prints a revert or a push over a list it knows is short"
+  ( cd "$SB_WORK" && bash -c "$fetchline" ) >/dev/null 2>&1 || cf "the printed fetch failed"
+  [ "$(git -C "$SB_WORK" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")" ] || cf "the printed fetch did not move the tracking ref"
+  git -C "$SB_WORK" config --add remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"   # the refspec the rest of the run expects
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "after the fetch the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *(([A-Z_]+=[A-Za-z]+ )?git .*)$/\1/p')"
+  printf '%s\n' "$cmds" | grep -F 'git revert --no-commit' >/dev/null || cf "after the fetch the Next prints no revert: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  ( cd "$SB_WORK" && bash -c "$cmds" ) >/dev/null 2>&1 || cf "a printed command failed after the fetch: $cmds"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "after the printed commands the re-run did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE LIVED REFUSAL'S ASK OF THE REMOTE IS ON THE TRUNK CHECKOUT ONLY AND CANNOT PROMPT. The remote is an ssh URL and
+# `ssh` on PATH is a stand-in that records its arguments and fails. (branch) on another branch the refusal does not ask the
+# remote for the trunk at all. (trunk) on the trunk it asks, with BatchMode=yes and a ConnectTimeout, and still refuses
+# from the tracking ref. (own) with GIT_SSH_COMMAND set the person's command is used as it is, no option added.
+# =============================================================================
+case_kit_init_lived_refusal_asks_the_remote_only_on_the_trunk_and_never_prompts() {
+  cf_reset
+  local L="kit-init.sh's lived refusal asks the remote for its trunk only on the trunk checkout, over ssh with BatchMode=yes and a ConnectTimeout unless the person set their own ssh command, which it leaves alone; unreachable, it still refuses"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  publish_sandbox
+  local out rc log="$SB_TMP/ssh.log" bin="$SB_TMP/fakebin" mine
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
+  mkdir -p "$bin"
+  printf '#!/bin/sh\necho "ssh $*" >> "%s"\nexit 1\n' "$log" > "$bin/ssh"; chmod +x "$bin/ssh"
+  git -C "$SB_WORK" remote set-url origin "ssh://nohost.invalid/repo.git" || cf "(prereq) could not point origin at an ssh url"
+  # (branch)
+  git -C "$SB_WORK" checkout -q -b side-branch || cf "(prereq) could not leave the trunk"
+  : > "$log"
+  rc=0; out="$(PATH="$bin:$PATH" env -u GIT_SSH_COMMAND -u GIT_SSH "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "(branch) the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # The preflight's own ask of the remote (its HEAD) runs bare; only this ask carries BatchMode.
+  ! grep -F "BatchMode" "$log" >/dev/null 2>&1 || cf "(branch) the refusal asked the remote for the trunk off the trunk: $(tr '\n' '|' < "$log" | cut -c1-300)"
+  # (trunk)
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" || cf "(prereq) could not return to the trunk"
+  : > "$log"
+  rc=0; out="$(PATH="$bin:$PATH" env -u GIT_SSH_COMMAND -u GIT_SSH "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "(trunk) an unreachable remote stopped the refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  mine="$(grep -F "git-upload-pack" "$log" 2>/dev/null | grep -F "BatchMode" || true)"
+  [ -n "$mine" ] || cf "(trunk) the refusal did not ask the remote for the trunk with BatchMode: $(tr '\n' '|' < "$log" | cut -c1-300)"
+  printf '%s\n' "$mine" | grep -F 'BatchMode=yes' >/dev/null || cf "(trunk) the ask is not non-interactive: $(printf '%s' "$mine" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$mine" | grep -F 'ConnectTimeout=' >/dev/null || cf "(trunk) the ask has no connect timeout: $(printf '%s' "$mine" | tr '\n' '|' | cut -c1-300)"
+  # (own)
+  printf '#!/bin/sh\necho "own $*" >> "%s"\nexit 1\n' "$log" > "$bin/own-ssh"; chmod +x "$bin/own-ssh"
+  : > "$log"
+  rc=0; out="$(GIT_SSH_COMMAND="$bin/own-ssh" "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  mine="$(grep -F "git-upload-pack" "$log" 2>/dev/null || true)"
+  printf '%s\n' "$mine" | grep -F 'own ' >/dev/null || cf "(own) the person's GIT_SSH_COMMAND was not used: $(tr '\n' '|' < "$log" | cut -c1-300)"
+  ! printf '%s\n' "$mine" | grep -F 'BatchMode' >/dev/null || cf "(own) an option was added to the person's own ssh command"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A REBASE A PERSON STARTED BY HAND IN THE BOARD WORKTREE SURVIVES THE OP'S ENDING.
 # The op holds the lock with its push held at the hook; a person opens a rebase over an older commit (one the op did
 # not make) and stops it with `edit`; TERM goes to the op's pid alone. The exit aborts only a rebase of the op's own

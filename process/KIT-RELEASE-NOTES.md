@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **`kit-init`'s already-lived refusal now names the remote's own trunk tip, so the undo it prints can be pushed.** The refusal's list of commits to revert was read from your remote-tracking trunk. A run killed after the remote accepted a push but before your client recorded it left that ref behind, so the list omitted the newest commits and the printed `git push` was rejected, after which a re-run no longer refused. On the trunk checkout the refusal now asks the remote for its tip (`git ls-remote`, nothing written, no prompt: `GIT_TERMINAL_PROMPT=0`, and for ssh `BatchMode=yes` and `ConnectTimeout=10` unless `GIT_SSH_COMMAND`, `GIT_SSH` or `core.sshCommand` already names your ssh command). When the tip's commit is in your repository it lists from it and prints `git fetch <remote> +refs/heads/<trunk>:refs/remotes/<remote>/<trunk>` before the `git merge --ff-only`; when it is not (another clone pushed it) it prints that fetch and says to run `kit-init` again for the full list, with no revert or push line. Offline, or on any other branch, it reads as before. Nothing to do.
 
 ## [0.14.3] — 2026-12-07
 

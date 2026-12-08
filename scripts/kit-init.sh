@@ -677,15 +677,48 @@ if [ ${#LIVED[@]} -gt 0 ]; then
   # trunk only: read the trunk's log when this checkout is at or behind it, and make the checkout reach it first.
   # The remote-tracking ref is NOT proof of the remote's tip: a push the remote accepted and this client was killed before
   # recording leaves the ref itself behind, and a list read from it omits the newest commits, so the printed push is
-  # rejected. Ask the remote for its own tip; when it differs and its commit is in this repository's store (the killed
-  # push's objects are) read the log from that commit, and print a fetch ahead of the merge so the ref catches up. Nothing
-  # is written to read it. A remote that cannot be asked, or whose commit is absent here, keeps the tracking ref's tip.
-  _lv_ref="HEAD"; _lv_ff=""; _lv_div=""; _lv_fetch=""
+  # rejected. So, on the trunk checkout only (the one path that uses the answer), ask the remote for its own tip. THIS IS A
+  # NETWORK READ, bounded and non-interactive: GIT_TERMINAL_PROMPT=0 stops an https prompt, and for ssh `BatchMode=yes`
+  # stops a host-key or passphrase prompt on the terminal and `ConnectTimeout=10` bounds a host that never answers — set only
+  # when nothing already names the ssh command (GIT_SSH_COMMAND, GIT_SSH, core.sshCommand), because a person's own command may
+  # not take ssh's -o and is theirs to have configured. Offline, or refused, it prints nothing and the tracking ref's tip is
+  # read, as before. When the tip differs and its commit is in this repository's store (a killed push's objects are), read the
+  # log from that commit and print a fetch ahead of the merge so the ref catches up; when the commit is NOT here (another
+  # clone pushed it), the list would be short and its push rejected, so the Next is the fetch and a re-run for the full list.
+  _lv_ref="HEAD"; _lv_ff=""; _lv_div=""; _lv_fetch=""; _lv_unf=""
   _lv_tr="refs/remotes/$REMOTE/$TRUNK"
   _lv_tip="$(git -C "$ROOT" rev-parse --verify --quiet "$_lv_tr" 2>/dev/null || true)"  # card-read-exempt: the trunk, not a card branch
-  _lv_rtip="$(GIT_TERMINAL_PROMPT=0 git -C "$ROOT" ls-remote "$REMOTE" "refs/heads/$TRUNK" 2>/dev/null | awk '!d && $2 == "refs/heads/" t { print $1; d = 1 }' t="$TRUNK" || true)"
-  if [ -n "$_lv_rtip" ] && [ "$_lv_rtip" != "$_lv_tip" ] && git -C "$ROOT" cat-file -e "${_lv_rtip}^{commit}" 2>/dev/null; then
-    _lv_tip="$_lv_rtip"; _lv_fetch="$REMOTE"
+  # An explicit refspec: a remote with no fetch refspec for the trunk would write FETCH_HEAD only, and the merge would fail.
+  _lv_fetchcmd="git fetch ${REMOTE} +refs/heads/${TRUNK}:${_lv_tr}"
+  _lv_rtip=""
+  if [ "$CUR_BRANCH" = "$TRUNK" ]; then
+    _lv_ssh=""
+    if [ -z "${GIT_SSH_COMMAND:-}" ] && [ -z "${GIT_SSH:-}" ] && [ -z "$(git -C "$ROOT" config --get core.sshCommand 2>/dev/null || true)" ]; then
+      _lv_ssh="ssh -o BatchMode=yes -o ConnectTimeout=10"
+    fi
+    _lv_rtip="$(env GIT_TERMINAL_PROMPT=0 ${_lv_ssh:+"GIT_SSH_COMMAND=$_lv_ssh"} git -C "$ROOT" ls-remote "$REMOTE" "refs/heads/$TRUNK" 2>/dev/null </dev/null | awk '!d && $2 == "refs/heads/" t { print $1; d = 1 }' t="$TRUNK" || true)"
+  fi
+  if [ -n "$_lv_rtip" ] && [ "$_lv_rtip" != "$_lv_tip" ]; then
+    if git -C "$ROOT" cat-file -e "${_lv_rtip}^{commit}" 2>/dev/null; then
+      _lv_tip="$_lv_rtip"; _lv_fetch="$REMOTE"
+    else
+      _lv_unf="$REMOTE/$TRUNK"
+    fi
+  fi
+  if [ -n "$_lv_unf" ]; then
+    kit_refuse 1 repository-already-lived \
+      "✗ kit-init REFUSES: this repository has already lived." \
+      "" \
+      "${_lv_list%$'\n'}" \
+      "" \
+      "  NOTHING WAS WRITTEN. An initializer that can overwrite a working board is" \
+      "  worse than no initializer — and a half-stamped repository is worse still, so" \
+      "  there is no resume path." \
+      "Next: do not initialize this repository. ${_lv_unf} holds commits this repository has not fetched (another clone's push, or" \
+      "  one this client never recorded), so a list read here is short and its push would be rejected. Fetch them, then run kit-init" \
+      "  again for the full list:" \
+      "        ${_lv_fetchcmd}" \
+      "  On a repository that has lived, make the changes by hand."
   fi
   if [ -n "$_lv_tip" ] && [ "$CUR_BRANCH" = "$TRUNK" ] && git -C "$ROOT" merge-base --is-ancestor HEAD "$_lv_tip" 2>/dev/null; then
     _lv_ref="$_lv_tip"
@@ -711,7 +744,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       "  after its commits, undo every commit kit-init made, then run it again:" \
       ${_lv_div:+"  This checkout has diverged from ${_lv_div}: bring it up to date first, then run kit-init again for the full list:"} \
       ${_lv_div:+"        git pull --rebase ${REMOTE} ${TRUNK}"} \
-      ${_lv_ff:+${_lv_fetch:+"        git fetch ${_lv_fetch}"}} \
+      ${_lv_ff:+${_lv_fetch:+"        ${_lv_fetchcmd}"}} \
       ${_lv_ff:+"        git merge --ff-only ${_lv_ff}"} \
       "        git revert --no-commit ${_lv_shas}" \
       "        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'" \
