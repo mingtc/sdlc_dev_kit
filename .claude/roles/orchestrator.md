@@ -158,7 +158,7 @@ Keep a one-line resume pointer current in `progress.md`; after an account switch
 
 ## Attribution
 
-Dev-phase work is `[Dev]`, QA-phase moves and merges `[QA]`, your narration `[Orchestrator]`. Label each dispatch and pick one run id at step 0 for every brief ([`orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) § Dispatch attribution; a missing `run=` is SILENT). None of the labels is load-bearing: omitting one costs legibility, never correctness, so build nothing that breaks when one is missing.
+Dev-phase work is `[Dev]`, QA-phase moves and merges `[QA]`, your narration `[Orchestrator]`. Label each dispatch and read the run id the operator set at launch back from the records ([`orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) § Dispatch attribution; a missing `run=` is SILENT). None of the labels is load-bearing: omitting one costs legibility, never correctness, so build nothing that breaks when one is missing.
 
 ## Worktree / trunk discipline
 

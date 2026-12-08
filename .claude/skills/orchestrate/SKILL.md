@@ -34,10 +34,11 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
    not loaded it, so its agent file lists it). Read only what isn't loaded yet:
    `.claude/roles/orchestrator.md`, `PROJECT.md` § Stack & run commands, § Build order and § Quality bar (read the section a step cites), the repo-local worker memory index if the
    project keeps one, `progress.md` (recent entries), then
-   `ls $(ls -d progress/*/ | grep -v -e /done/ -e /declined/ -e /history/)` (any in-flight
-   decomposition sits in `progress/subtasks/`). That is the RUNNABLE board and omits the two terminal
-   columns on purpose — `done/` (shipped) and `declined/` (considered and refused, with the
-   reason); neither holds work you can pick up, and declining is PM's call, not yours.
+   `ls progress/todo/ progress/in_progress/ progress/dev_complete/ progress/qa_complete/ progress/blocked/`
+   (list `progress/subtasks/` in a call of its own when it exists: in-flight decomposition). That is the
+   RUNNABLE board and omits `done/`, `declined/` and `history/` on purpose; none holds work you can
+   pick up, and declining is PM's call, not yours. One command per call: an unattended profile
+   refuses a joined call whole when any part is not allowed.
 2. Resolve the issue set: bare `/orchestrate` → study the board and pick the runnable set
    yourself; with args → that set. Each must already exist in `progress/todo/` (PM-created
    feature/spike/chore, or QA-filed bug) and be unblocked (`blocked_by` all landed).
@@ -96,7 +97,15 @@ per-issue refresh step instead, and the standalone gate below does not fire.
 ### Step 3. Phase 2 — Execute Loop (a Workflow, dependency-ordered)
 
 A pipeline over the ordered issue set. Run the conductor's belt between every leg (role
-doc § The conductor's belt) and record its readings in the run report. Per issue:
+doc § The conductor's belt) and record its readings in the run report.
+
+Unattended, every leg's brief names the spellings the profile allows: one command per call, no
+`cd <dir>;` compound, no `git -C <dir>`. A call refused anyway is one refused spelling, not proof
+that every command is: file it and try the next allowed spelling (`.claude/roles/dev.md` § Getting
+blocked), and put that in the brief too. A refused `Workflow` call (a profile copy without its
+rule): dispatch the same legs with the Agent tool.
+
+Per issue:
 
 1. Refresh — reconcile the plan against the current trunk (catches drift from issues
    merged earlier in this batch). Material change → surface or park.
@@ -107,7 +116,7 @@ doc § The conductor's belt) and record its readings in the run report. Per issu
    TDD inside each task. When it returns, verify before handoff — re-run at least the
    changed-area tests and read the diff yourself; never relay a self-report. Then hand off
    the pushed work branch with the board mover
-   (`move-issue.sh … dev_complete --role Dev`), which commits and publishes the board move
+   (`./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`), which commits and publishes the board move
    itself. Honor the worktree/trunk split (role doc § Worktree / trunk discipline).
    A docs/process/metadata issue skips the branch entirely and commits direct to
    `<trunk>` — the adapter's lite variant.
@@ -281,32 +290,32 @@ already greppable.
 Every progress record a leg writes carries `run=<id>` only if `KIT_PROGRESS_RUN` is set in the
 shell that runs the leg's command
 ([`process/contracts/progress-record.md`](../../../process/contracts/progress-record.md)). That is
-what groups this run's records. Choose one id at step 0 and state it in the run plan. Step 0
-runs inside a session that has already started, so you cannot change your own launch environment.
-Carry the id like this:
+what groups this run's records. The scripts read the id from that variable alone, so the operator
+sets it before launch; you cannot set it from inside:
 
-- Your route is the dispatch brief. Put the id in every brief. Have the leg prefix every
-  shipped-script or board command with `KIT_PROGRESS_RUN=<id>`, one command at a time, and do the
-  same in your own commands.
-- Do not rely on an `export` inside a tool call. On the one harness measured, it died with that
-  command. It reached neither the agent's next command nor any leg dispatched afterwards.
-- The operator's route is before launch. Whoever launches the session can set the id in its
-  launch environment, or in the `env` block of `.claude/settings.local.json`. On the harness
-  measured, dispatched legs inherited both, and no prefix is needed. A project's `.gitignore` may
-  not ignore that file, and the harness's own global exclude covers only a file the harness
-  wrote. Check
-  `git check-ignore -q .claude/settings.local.json` (exit 0) before
-  writing the id there: a committed id is inherited by every clone, and it is stale on the next run.
-  Clear it when the run ends.
+- Your launch environment is already fixed at step 0, and an `export` inside a tool call died with
+  that command on the one harness measured: it reached neither the agent's next command nor any leg
+  dispatched afterwards.
+- A leading assignment on each command is no route either: an allow rule does not match past one,
+  so the unattended profile refuses every call that carries it.
+- Whoever launches the session sets the id in its launch environment, or in the `env` block of
+  `.claude/settings.local.json`. On the harness measured, dispatched legs inherited both, and
+  nothing goes on the commands. A project's `.gitignore` may not ignore that file, and the
+  harness's own global exclude covers only a file the harness wrote. Check
+  `git check-ignore -q .claude/settings.local.json` (exit 0) before writing the id there: a
+  committed id is inherited by every clone, and it is stale on the next run. Clear it when the run
+  ends.
 
-Then confirm it. Every worktree of one repository writes its records to the main checkout's
+Then read it back. Every worktree of one repository writes its records to the main checkout's
 `.progress-records/` — not necessarily yours, if you run in a linked worktree yourself — so after a
-leg's first shipped-script command, grep the main checkout's day file for `run=<id>`. Some shapes
-fall back to the writer's own tree instead — for example a bare repository's linked worktree, a
-submodule, or a `--separate-git-dir` repository's linked worktree — and a leg that cannot write the
-main checkout's directory writes nothing. In any of those, carry an absolute `KIT_PROGRESS_DIR` in
-every brief the same way as the id, and grep there. A zero means the id is not arriving — or the
-record is not where you looked.
+leg's first shipped-script command, read the tail of that checkout's day file with the Read tool
+(the unattended profile has no `grep`) and look for `run=<id>`. Name it in the run report. No
+`run=` means the launch set none: the records are still written, ungrouped, and the report says so.
+Some shapes fall back to the writer's own tree instead — for example a bare repository's linked
+worktree, a submodule, or a `--separate-git-dir` repository's linked worktree — and a leg that
+cannot write the main checkout's directory writes nothing. In any of those, the operator also sets
+an absolute `KIT_PROGRESS_DIR` at launch, the same way, and the file to read is there. A missing
+`run=` means the id is not arriving — or the record is not where you looked.
 
 *The harness above was measured 2026-09-26.* Not measured:
 - worktree-isolated agents and remote agents;
