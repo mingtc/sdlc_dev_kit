@@ -2399,7 +2399,7 @@ T_NAMES
     echo "      Land each question file listed above (uncommitted or on another branch) as it stands before anything cites it: ./scripts/register-commit.sh --role <your role> --message \"answer recorded: <file>\" <file> (.claude/roles/orchestrator.md § An answered question is ready work)."
   fi
   if [ -n "$t_local_push" ]; then
-    echo "      Push the committed ones: git push $remote $def ([f1] above names the checkout)."
+    echo "      Push the committed ones (the operator's act: file it through ./scripts/ask.sh and carry on): git push $remote $def ([f1] above names the checkout)."
   fi
   if cb_rd_dead; then
     cb_rd_say "      "   # a dead reader makes the list above unreliable: no dispatch line over it

@@ -882,7 +882,7 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
     "       Nothing was pushed." \
     "Next: hand '${BRANCH}' back to its Dev to rebase on ${DEFAULT_BRANCH}; ${ROLE} does not resolve a conflict on a branch it reviewed, and the board worktree is no place to merge in." \
     "         ${ROLE}:  '${SCRIPT_DIR}/move-issue.sh' ${ISSUE_ID} in_progress --role ${ROLE} --note \"squash conflict: rebase '${BRANCH}' on ${DEFAULT_BRANCH}\"" \
-    "         Dev:  git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'   # resolve, push '${BRANCH}' with --force-with-lease, move ${ISSUE_ID} to dev_complete" \
+    "         Dev:  git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'   # resolve, push '${BRANCH}' with --force-with-lease (the operator's act: file it through ./scripts/ask.sh and carry on), move ${ISSUE_ID} to dev_complete" \
     "         ${ROLE}:  ./scripts/finish-pr.sh ${ISSUE_ID}   # reads the new tip"
 fi
 
@@ -1038,7 +1038,7 @@ case "$_probe_rc" in
       REMOTE_DELETE_STATE="survived"
       {
         echo "WARNING: '${KWT_REMOTE}/${BRANCH}' SURVIVED a delete that reported SUCCESS."
-        echo "         git push --delete exited 0 and said:"
+        echo "         the delete push exited 0 and said:"
         printf '%s\n' "$_push_out" | sed 's/^/           /'
         echo "         ...yet ${KWT_REMOTE} still advertises the ref:"
         printf '%s\n' "$_confirm_out" | sed 's/^/           /'

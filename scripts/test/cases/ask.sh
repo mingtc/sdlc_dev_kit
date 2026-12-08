@@ -1618,7 +1618,11 @@ EOF
 # declared with an operator's-act reason even where the profile allows it, because an allowed bare trunk push publishes unreviewed commits past the gate.
 # THE LINT ARM reads what the declaration cannot promise: in the printed part of a logical line holding `Next:`, `Note:`, `then run`, `run:` or `Re-run`, it finds `git [-C <dir>] <verb>`
 # (a verb of a fixed list) and a bare `rm mv cp mkdir rmdir touch ln chmod cd`, each with the `NAME=value` words before it (the allow list matches nothing behind one), and a found route that no declaration above the statement covers must be allowed or fails. It is a LOWER BOUND:
-# prose that names a step without a command, an `echo` line with no such word, and a command built by a function are seen only when declared, so a clean lint is not the population.
+# prose that names a step without a command, and a command built by a function, are seen only when declared, so a clean lint is not the population.
+# TWO READINGS WIDEN IT, for the push the profile never allows the unattended session to take (the force flags it denies, and a bare push that reaches the trunk past the gate): (1) an `echo` or
+# `printf` line that prints `git [-C <dir>] push …` is read as a route whether or not it holds a marker word, and is covered only by the words "operator's act" on that same line or by a declaration;
+# (2) a printed `--force-with-lease`, `--force` or `-f` in any Next:/Note:/echo text that names a push (prose or command) needs the same words in its statement. The words, not the flag, are what the
+# reading checks: a statement that says the step is the operator's act carries its reason. Not read: an `echo` route that is not a push (a `git -C <dir> rebase` printed in a block), which is still seen only when declared.
 # THE MATCHING RULE IS THE PROFILE'S OWN TEXT, NOT A MEASUREMENT: `X:*` matches `X` and `X …` at a word boundary, an exact rule matches itself, a deny rule wins over an allow, a compound
 # (`&&`, `||`, `;`, `|`) is allowed only when every part is, and a leading `NAME=value` matches nothing (the model the start-skill case proves on planted profiles, reused here). What the
 # harness does with a printed route (a `git -C` spelling, a bare `cd`, a redirect) is not read by this case.
@@ -1659,11 +1663,12 @@ function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand, clen, asg, 
     if (rest ~ /^git( -C [^ ]+)? (add|commit|checkout|restore|rm|mv|push|fetch|pull|rebase|reset|merge|log|show|diff|status|stash|worktree|remote|config|tag|clean|cherry-pick|switch|ls-files|rev-parse|check-ignore|update-ref|fsck|prune|symbolic-ref|rev-list|merge-base|ls-remote)( |$)/ \
         || rest ~ /^git( -C [^ ]+)? branch -[A-Za-z]/) cand = cut(rest)
     else if (pre != "git " && (rest ~ /^(cd|chmod)( |$)/ || (rest ~ /^(rm|mv|cp|mkdir|rmdir|touch|ln) / && argy(rest)))) cand = cut(rest)
+    if (cand != "" && pushonly && cand !~ /^git( -C [^ ]+)? push( |$)/) { T = substr(T, st + length(cand)); continue }
     if (cand != "") {
       clen = length(cand); asg = ""; pre2 = substr(T, 1, st - 1)
       while (match(pre2, /(^| )[A-Za-z_][A-Za-z0-9_]*=[^ ]* $/)) { a = substr(pre2, RSTART); sub(/^ /, "", a); asg = a asg; pre2 = substr(pre2, 1, RSTART - 1) }
       cand = asg cand
-      cov = 0
+      cov = pushonly ? opcov : 0
       for (k = 1; k <= np; k++) if (length(pstrip[k]) > 0 && (index(pstrip[k], cand) || index(cand, pstrip[k]))) cov = 1
       print "C\t" file ":" ln "\t" cand "\t" cov
       T = substr(T, st + clen)
@@ -1683,12 +1688,26 @@ FNR == 1 { np = 0; buf = ""; start = 0 }
     next
   }
   if (L ~ /^[ \t]*#/ || L ~ /^[ \t]*$/) next
+  # THE ECHO BLOCKS AND THE FORCE FLAGS (the readings the Next:/Note: marker cannot give): an `echo`/`printf` line prints its text whether or not it holds a marker word, so a
+  # `git push` route in one is read as a route, and is covered only by the operator's-act words on its own line, or a declaration. A printed push flag the
+  # profile denies (--force, --force-with-lease, -f) is read in any printed text that names a push, in prose or in a command, and needs the same words.
+  isecho = (L ~ /^[ \t]*(echo|printf)[ \t]/)
+  opl = (index(L, "operator\047s act") > 0)
+  opcov = opl ? 1 : 0
+  P = ""
+  if (match(L, /Next:|Note:|then run|run:|Re-run/)) P = strip(substr(L, RSTART)); else if (isecho) P = strip(L)
+  if (P ~ /push/ && match(P, /(^|[ \047"=(])(--force-with-lease|--force|-f)([ \047",.;)]|$)/)) {
+    fl = substr(P, RSTART, RLENGTH); gsub(/^[ \047"=(]+|[ \047",.;)]+$/, "", fl)
+    print "F\t" FILENAME ":" start "\t" fl "\t" opcov "\t\t"
+  }
   for (k = 1; k <= np; k++) {
     if (index(L, pend[k]) == 0) print "S\t" FILENAME ":" pmark[k] "\t" pend[k] "\t"
     else print "D\t" FILENAME ":" pmark[k] "\t" pend[k] "\t" (index(L, "operator\047s act") > 0) "\t" (index(L, "read from:") > 0) "\t" preason[k]
   }
+  pushonly = 0
   if (np > 0) scan(strs(L, 0), FILENAME, start, pend, np)
   else if (L ~ /Next:|Note:|then run|run:|Re-run/) scan(strs(L, 1), FILENAME, start, pend, np)
+  else if (isecho) { pushonly = 1; scan(strs(L, 0), FILENAME, start, pend, np); pushonly = 0 }
   np = 0
 }
 PR_AWK_EOF
@@ -1721,6 +1740,7 @@ _pr_problems() {
     push=""; printf '%s\n' "$t" | grep -E 'git( -C [^ ]+)? push( |$)' >/dev/null && push=1
     case "$k" in
       S) printf 'stale\t%s\t%s\n' "$w" "$t" ;;
+      F) [ "$op" = 1 ] || printf 'flag\t%s\t%s\n' "$w" "$t" ;;
       D) v="$(_pr_verdict "$prof" "$t")"
          if [ -z "$r" ]; then
            [ "$v" != denied ] && [ -z "$push" ] || printf 'no-reason\t%s\t%s\n' "$w" "$t"
@@ -1784,6 +1804,16 @@ echo "Next: chmod u+r 'plant-chmod'"
 echo "Next: a Next: with no command, and mkdir the folder, and rm it"
 x="$(git -C d rm --cached plant-outside-a-printed-line)"
 echo "Next: ./scripts/ask.sh --role Dev q --default d and git status and git worktree prune"
+echo "Next: resolve, push plant-lease-bare with --force-with-lease, and re-run"
+echo "Next: resolve, then (the operator's act: file it through ./scripts/ask.sh and carry on) push plant-lease-said with --force-with-lease"
+echo "Note: push plant-long-bare with --force"
+echo "Note: push plant-short-bare with -f"
+echo "Note: the force flag on git worktree remove --force plant-wt, and ls -f"
+echo "       then, by hand:"
+echo "         git -C plant-d push plant-origin plant-echo-bare"
+echo "         git -C plant-d push plant-origin plant-echo-own   # the operator's act: file it through ./scripts/ask.sh and carry on"
+echo "         git -C plant-d fetch plant-origin plant-echo-fetch-not-read"
+printf '%s\n' "         git -C plant-d reset --hard plant-echo-reset-not-read"
 PR_PLANT_EOF
   _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh > "$ctl/out" 2>&1
   out="$(cat "$ctl/out")"
@@ -1796,6 +1826,11 @@ PR_PLANT_EOF
   _pr_has no-reason  "git push plant-origin plant-pushnoreason" || cf "(model) an allowed push declared with no reason was accepted"
   _pr_has undeclared "git push plant-origin plant-pushundeclared" || cf "(model) a bare push the profile allows passed undeclared"
   _pr_has undeclared "MSG_OK=1 git commit -C plant-assign" || cf "(model) a route behind a leading NAME=value was cut to the bare command and passed"
+  printf '%s\n' "$out" | grep -F 'flag' | grep -F -- '--force-with-lease' >/dev/null || cf "(model) a printed --force-with-lease with no operator's-act words was not found"
+  [ "$(printf '%s\n' "$out" | grep -c "$(printf 'flag\t')")" -eq 3 ] || cf "(model) the flag reading found $(printf '%s\n' "$out" | grep -c "$(printf 'flag\t')") problem(s), not the three planted (--force-with-lease, --force, -f in an unlabelled statement; one labelled, one worktree remove --force)"
+  _pr_has undeclared "git -C plant-d push plant-origin plant-echo-bare" || cf "(model) a push in an echo line with no marker word and no operator's-act words was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-echo-own' >/dev/null || cf "(model) a push in an echo line that says it is the operator's act was refused"
+  printf '%s\n' "$out" | grep -E 'plant-echo-(fetch|reset)-not-read' >/dev/null && cf "(model) a command other than a push in an echo line was read as a route"
   ! _pr_has no-reason "rm -- 'plant-reasoned'"       || cf "(model) a declared route with a reason was refused"
   ! _pr_has undeclared "rm -- 'plant-reasoned'"      || cf "(model) a declared route was read as undeclared"
   ! printf '%s\n' "$out" | grep -F 'plant-allowed' >/dev/null || cf "(model) an allowed declared route was refused"
@@ -1828,6 +1863,7 @@ PR_PLANT_EOF
       bad-reason) cf "(d) $w declares \`$t\` with a reason that is not one of the three kinds, or whose statement does not bear it out (the operator's act needs those words in the statement; a label needs 'read from:')" ;;
       push-label) cf "(e) $w declares the push \`$t\` with a reason that is not the operator's act: an allowed push goes past the gate" ;;
       no-reason)  cf "(b) $w declares \`$t\`, which the profile does not allow, with no reason after ' => '" ;;
+      flag)       cf "(f) $w prints a push with \`$t\`, a flag the unattended profile denies, in text that does not say it is the operator's act (the profile names the force push as the operator's: say \"the operator's act: file it through ./scripts/ask.sh and carry on\" in that statement)" ;;
       stale)      cf "(c) $w declares \`$t\`, which the statement below it does not print" ;;
     esac
   done <<PR_SUBJECT_EOF
@@ -1877,7 +1913,7 @@ case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rul
 #   (a) the commit that skips the hooks, the pushes that delete, force or move the trunk, the rebase that runs a command, an edit of a gate's own code, and an edit outside the project
 #       (an absolute path no relative rule covers) are each refused by the profile as shipped;
 #   (b) CONTROLS: a start-flow edit, a plain commit and push, a landing's and the board movers' commands stay allowed;
-#   (c) DERIVED: every `git` and `./scripts/` command the role docs and skills give, its blanks filled, is denied by no rule (the one step the profile withholds by name, a push with a lease, excepted);
+#   (c) DERIVED: every `git` and `./scripts/` command the role docs and skills give, its blanks filled, is denied by no rule (the one step the profile withholds by name, a push with a lease, is asserted denied and named in `_NOT_ALLOWED_UNATTENDED` rather than matched against the rule);
 #   (d) the profile says what a deny list cannot stop and, act by act, what stops it (a key naming the missing pre-push hook, QA's review of an edit and the worktree reach), and makes no claim that the list is a fence.
 # It reuses the model above, widened by one rule (a relative path rule never covers an absolute, home or `..` path), and has the same limits: it models the rule text, not the harness.
 # The spellings a rule does not name (a combined short flag, a git abbreviation of a long option, a ref spelled in full, a guard file no rule lists) are the profile's stated limit and are not rows here.
@@ -1965,7 +2001,15 @@ EOF
     while IFS= read -r c; do
       case "$c" in git\ *|./scripts/*) : ;; *) continue ;; esac
       c="$(printf '%s' "$c" | sed -E 's/<[^>]*>/x/g; s/[[:space:]]*\\$//')"
-      case "$c" in *--force-with-lease*) continue ;; esac
+      # The one step the profile withholds by name (dev.md's stacked-branch push): it is not a skip but a pair of assertions, that a deny rule still refuses it and that
+      # _NOT_ALLOWED_UNATTENDED still names it, so a profile edit that frees it or stops saying so goes red here; the unattended route (file it through scripts/ask.sh) is the profile's own words.
+      case "$c" in *--force-with-lease*)
+        n=$((n + 1))
+        d="$(_up_bash "$f" "$c")"
+        case "$d" in denied:*) : ;; *) cf "(c) ${s#"$t"/} gives \`$c\`, which the profile is meant to withhold by name, and no deny rule refuses it ($d)" ;; esac
+        grep -E '^[[:space:]]*"_NOT_ALLOWED_UNATTENDED"' "$f" | grep -F 'not allowed, though named in the docs: `git push --force-with-lease`' >/dev/null || cf "(c) ${s#"$t"/} gives \`$c\`, which the profile refuses but its _NOT_ALLOWED_UNATTENDED key does not name as \"not allowed, though named in the docs\""
+        continue ;;
+      esac
       n=$((n + 1))
       d="$(_up_bash "$f" "$c")"
       case "$d" in denied:*) cf "(c) ${s#"$t"/} gives \`$c\`, which a deny rule of the unattended profile refuses ($d)" ;; esac
