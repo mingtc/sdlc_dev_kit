@@ -39,7 +39,7 @@ it needs, and offer to enable it; enable one only on their yes.
    resolves a kit contradiction or silence (not a recorded departure from a setting's default), and a kit refusal, `⚠` or hook denial you
    did not clear by doing what it printed (M5), are findings. Write the entry in the same commit as the append, or before your next action
    for a refusal (`process/MANUAL.md` § Kit feedback); a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead, and the orchestrator writes the entry.
-6. **`KIT_UNATTENDED=1`:** a skill step that waits on a reply (brainstorming's design approval, writing-plans' choice) has no one to answer it: ask `./scripts/ask.sh`, take the working default, record it in `progress.md`, carry on.
+6. **`KIT_UNATTENDED=1`:** a skill step that waits on a reply (brainstorming's design approval, writing-plans' choice) has no one to answer it: ask `./scripts/ask.sh`, take the working default, record it in `progress.md`, carry on (a question that blocks a card parks it first: `.claude/roles/dev.md` § Getting blocked).
 
 ## Roles
 
