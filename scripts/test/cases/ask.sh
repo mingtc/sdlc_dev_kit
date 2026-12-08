@@ -1392,7 +1392,8 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 }
 
 # =============================================================================
-# CASE — THE UNATTENDED PROFILE ALLOWS, OR NAMES WITH ITS ROUTE, EVERY COMMAND THE START SKILL GIVES, AND THE HAT CAN BE DECLARED WITH A TOOL IT ALLOWS.
+# CASE — THE UNATTENDED PROFILE ALLOWS, OR NAMES WITH ITS ROUTE, EVERY COMMAND EVERY ENTRY-POINT SKILL GIVES AND EVERY TOOL IT CALLS, AND THE HAT CAN BE DECLARED WITH A TOOL IT ALLOWS.
+# (The case keeps its first name, which cards and notes cite: it first read the start skill alone, then widened to every entry point.)
 # The case above derives the SCRIPTS an agent is told to run. The start skill also gives commands that are not scripts (a version probe, the read of KIT_UNATTENDED,
 # `mkdir -p .kit`, the principal read) and names the tool that declares the hat; under `--permission-mode dontAsk` a call no allow rule covers is refused with no message,
 # so a successor stalled at its first step. Here:
@@ -1402,14 +1403,25 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 #            command added to the skill is classified before it ships. A SETTING the skill names in a span of one word (a dotted git config key such as `core.hooksPath`, an
 #            environment variable such as `KIT_UNATTENDED`) is read by a command too, so it is in the population (_up_settings) and needs a route (_up_setting_route) that the profile
 #            allows and that the same bullet names; a setting the table does not know fails the case.
+#   ENTRY    the skills read are every ENTRY-POINT skill: one whose own `description:` names the slash command that opens it (`/<its directory name>`, _up_entry_skills), because
+#            an unattended launch opens a session on exactly those (`/start`, `/orchestrate`). A skill that no launch line, wake prompt or human types as a command is loaded by another
+#            skill and is not read here. Each entry-point skill's spans and fenced lines are classified by _up_class, every one, whether it opens with `git` or `./scripts/` or not.
+#   PREFIX   a span that opens with `NAME=` in a bullet or paragraph that tells the reader to "prefix" is a prefix on a command, and an allow rule does not match past one
+#            (_up_prefix_spans; a LOWER BOUND: it reads the word "prefix", not every way to say it).
+#   TOOLS    a tool the skill tells the session to call (_up_tools: the harness's tool names in a span, as "<Name> tool", or the word Workflow) is gated like a command: the profile holds a rule
+#            for it, or the skill carries an unattended spelling (the words "unattended spelling", in the bullet or paragraph that names the tool), or the tool is one the harness was observed not to gate (_up_tool_route; a name the table does not know fails).
 #   MODELLED the harness's matching rule, from three sources, none of them the harness: (1) the profile's own account (_THE_ALLOW_LIST_AND_WHERE_IT_CAME_FROM): a compound command
-#            (&&, ||, ;, |) runs only when every part is allowed, and an allow rule does not match past a leading NAME=value; (2) the permissions documentation as a past
+#            (&&, ||, ;, |) runs only when every part is allowed, and an allow rule does not match past a leading NAME=value;
+#            and a command substitution (`$(…)` or backticks) is read as a compound is, its inner command checked on its own, so `ls x $(rm y)` is not allowed because `ls` is: a modelling choice, not a
+#            measurement (the denials observed held other features beside the substitution, so none isolates it); (2) the permissions documentation as a past
 #            dogfood run read it: `Bash(<prefix>:*)` matches the prefix at a word boundary, a rule without `:*` matches the exact command, a `*` elsewhere is a glob,
 #            a deny wins over an allow; (3) the denials observed under this profile: a `Write` is refused while the bare `Edit` rule stands, so a bare `Edit` does not cover a `Write`;
 #            (4) the documentation: a `Write` is checked against `Edit(<path>)` rules, and a `Write(<path>)` rule is accepted and never matched.
 #   JOINED   a call that joins probes with `;`, `&&`, `|`, redirection or a loop is denied whole when any part is unlisted, so the skill says each probe is its own call and a file is read
 #            with the Read tool (a literal check on the "Who is watching" bullet), and an attended-only command is preceded, in its own bullet, by the words that say so.
-#   LIMITS   it cannot prove the harness's matcher (a `:*` the harness reads as a legacy suffix only at the end of a pattern once matched nothing, so a model that ignores that
+#   LIMITS   the tool arm's spelling route is a co-occurrence test of the words "unattended spelling" in one bullet or paragraph, so a paragraph that says there is none passes; the setting arm reads a
+#            setting named in a one-word span, and a launch-environment setting needs a bullet that says "launch";
+#            it cannot prove the harness's matcher (a `:*` the harness reads as a legacy suffix only at the end of a pattern once matched nothing, so a model that ignores that
 #            class of surprise reads green on a dead rule), and it splits a compound without reading quotes. The next-best measures: the Verify: line of the release note (the real file carries the entries), the planted profiles below (the model's own ablation),
 #            and the denied calls among the first five of each successor in the next unattended hour.
 # =============================================================================
@@ -1450,7 +1462,7 @@ $(_up_list "$f" allow)
 EOF
   echo unlisted
 }
-# _up_bash <settings file> <command line> — prints allowed when every part of the compound is, else "<decision>: <the first part that is not>".
+# _up_bash <settings file> <command line> — prints allowed when every part of the compound is, else "<decision>: <the first part that is not>". A command substitution ($( … ) or backticks) is split as a compound is: its inner command is a part of the call, so it is checked on its own.
 _up_bash() {
   local f="$1" part d
   while IFS= read -r part; do
@@ -1459,7 +1471,7 @@ _up_bash() {
     d="$(_up_decide "$f" Bash "$part")"
     [ "$d" = allowed ] || { echo "$d: $part"; return; }
   done <<EOF
-$(printf '%s\n' "$2" | awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }')
+$(printf '%s\n' "$2" | awk '{ gsub(/&&|\|\||;|\||\$\(|`|\)/, "\n"); print }')
 EOF
   echo allowed
 }
@@ -1489,6 +1501,8 @@ _up_setting_route() {
   case "$1" in
     KIT_UNATTENDED) echo 'printenv KIT_UNATTENDED' ;;
     core.hooksPath) echo './scripts/check-board.sh' ;;
+    ISSUE_PREFIX) echo config ;;   # a name in scripts/config.sh, read with the Read tool: the skill says where it lives
+    KIT_PROGRESS_RUN|KIT_PROGRESS_DIR) echo launch ;;   # set by the operator's launch environment: no command a session runs reads it, so the skill says "launch"
     *) echo new ;;
   esac
 }
@@ -1511,15 +1525,63 @@ _up_attended_first() {
 # human (a human's act: the profile must not allow it), or new (this table does not know it).
 _up_class() {
   case "$1" in
-    'printenv KIT_UNATTENDED'|'git --version'|'bash --version'|'claude --version'|'node --version'|'python3 --version'|'mkdir -p .kit'|'ls progress/*/') echo allow ;;
+    'printenv KIT_UNATTENDED'|'git --version'|'bash --version'|'claude --version'|'node --version'|'python3 --version'|'mkdir -p .kit'|'ls progress/'*) echo allow ;;
+    './scripts/read-verdict.sh <PREFIX>-NNN'|'./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev'|'git check-ignore -q .claude/settings.local.json') echo allow ;;
+    # a spelling the skill tells the reader NOT to use: the profile must not allow it, or the skill's warning is false
+    'cd <dir>;'|'git -C <dir>') echo refused ;;
+    # an invocation a human types, and a span that is a name, a flag or a shape and not a command to run
+    /*|'qa:'*|'--decision <D-NN>'|'{ planPath, decisionsForYou: [] }'|'would REFUSE'|'children: none | all_returned'|'kit-feedback: manual'|'── GATE: <name>') echo prose ;;
     './scripts/module.sh list') echo route ;;
     './setup.sh --kit-only'|'cp .claude/settings.json.example .claude/settings.json'|'kit-init.sh --enable-hooks') echo human ;;
     *) echo new ;;
   esac
 }
+# _up_entry_skills <skills dir> — the entry-point skills, one SKILL.md path per line: those whose own description names the slash command that opens them.
+_up_entry_skills() {
+  local d n
+  for d in "$1"/*/; do
+    [ -f "${d%/}/SKILL.md" ] || continue
+    n="$(basename "$d")"
+    awk '/^---[ \t]*$/ { b++; next } b == 1 && /^description:/ { print; exit }' "${d%/}/SKILL.md" \
+      | grep -E "(^|[^A-Za-z0-9/.-])/$n([^A-Za-z0-9_-]|\$)" >/dev/null && echo "${d%/}/SKILL.md"
+  done
+}
+# _up_prefix_spans <SKILL.md> — the spans that open with NAME= in a bullet or paragraph that holds the word "prefix", one per line.
+_up_prefix_spans() {
+  awk '
+    function flush(   l, s) { if (index(buf, "prefix")) { l = buf; while (match(l, /`[A-Z][A-Z0-9_]*=[^`]*`/)) { s = substr(l, RSTART + 1, RLENGTH - 2); l = substr(l, RSTART + RLENGTH); print s } } }
+    /^[[:space:]]*```/ { f = !f; next }
+    f { next }
+    /^[[:space:]]*- / || /^#/ || /^[[:space:]]*$/ { flush(); buf = "" }
+    { buf = buf "\n" $0 }
+    END { flush() }' "$1" | sort -u
+}
+# _up_tools <SKILL.md> — the harness tools the skill names outside a fenced block, one per line: in a span, as "<Name> tool", or the word Workflow. Only names in the list below are read.
+_up_tools() {
+  awk '
+    BEGIN { n = split("Workflow Agent Task Read Edit Write Skill WebFetch WebSearch AskUserQuestion NotebookEdit Grep Glob Monitor TaskStop", a, " "); for (i = 1; i <= n; i++) K[a[i]] = 1 }
+    /^[[:space:]]*```/ { f = !f; next }
+    f { next }
+    { line = $0; l = line
+      while (match(l, /`[A-Za-z]+`/)) { s = substr(l, RSTART + 1, RLENGTH - 2); l = substr(l, RSTART + RLENGTH); if (s in K) print s }
+      l = line
+      while (match(l, /[A-Z][A-Za-z]+ tool([^A-Za-z]|$)/)) { s = substr(l, RSTART, RLENGTH); l = substr(l, RSTART + RLENGTH); sub(/ tool.*/, "", s); if (s in K) print s }
+      if (line ~ /(^|[^A-Za-z`])Workflow([^A-Za-z]|$)/) print "Workflow" }' "$1" | sort -u
+}
+# _up_tool_route <tool> — rule (the profile must hold a rule for it, or the skill carries an unattended spelling), ungated (the harness gates no call to it; observed, not proved),
+# edit (a write tool, read by the hat arm and the Edit rules), or new (this table does not know it).
+_up_tool_route() {
+  case "$1" in
+    Workflow) echo rule ;;
+    Agent) echo ungated ;;   # observed: a launch of one is accepted under dontAsk with no rule naming it
+    Read) echo ungated ;;    # the profile's own account: reading is never prompted
+    Edit|Write) echo edit ;;
+    *) echo new ;;
+  esac
+}
 case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives() {
   cf_reset
-  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" skill c k d s tools ctl
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" skill c k d s tools ctl entries ep en
   skill="$t/.claude/skills/start/SKILL.md"
   [ -f "$f" ] || _fixture_die "case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -f "$skill" ] || { skp "the unattended profile covers the start skill's commands" ".claude/skills/start/SKILL.md is absent from this tree"; return; }
@@ -1535,6 +1597,9 @@ case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives(
   [ "$(_up_bash "$ctl/p.json" 'ls -R x')" = "denied: ls -R x" ]                         || s="$s a deny did not win over an allow;"
   [ "$(_up_bash "$ctl/p.json" 'git --version; claude --version')" = "unlisted: claude --version" ] || s="$s a compound with one unlisted part ran;"
   [ "$(_up_bash "$ctl/p.json" 'git --version && ls x | bash --version')" = allowed ]           || s="$s a compound of allowed parts was not allowed;"
+  [ "$(_up_bash "$ctl/p.json" 'ls x $(rm y)')" = "unlisted: rm y" ]                      || s="$s a command substitution hid an unlisted command;"
+  [ "$(_up_bash "$ctl/p.json" 'ls x `rm y`')" = "unlisted: rm y" ]                       || s="$s a backtick substitution hid an unlisted command;"
+  [ "$(_up_bash "$ctl/p.json" 'ls x $(ls y)')" = allowed ]                              || s="$s a command substitution of an allowed command was refused;"
   [ "$(_up_bash "$ctl/p.json" 'FOO=1 git --version')" = "unlisted: FOO=1 git --version" ] || s="$s a rule matched past a leading NAME=value;"
   [ "$(_up_bash "$ctl/p.json" 'git push --force origin x')" = "denied: git push --force origin x" ] || s="$s a glob deny did not cover a force push;"
   [ "$(_up_decide "$ctl/p.json" Edit .kit/session-role)" = allowed ]                    || s="$s a bare Edit rule did not allow an Edit;"
@@ -1555,41 +1620,102 @@ case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives(
   ! _up_block_has "$ctl/b.md" 'x.y' 'two' || s="$s two bullets were read as one;"
   printf -- '- (attended only) run foo\n- run bar (attended only)\n- (unattended only) run baz\n' > "$ctl/a.md"
   [ "$(_up_attended_first "$ctl/a.md" foo)" = ok ] && [ "$(_up_attended_first "$ctl/a.md" bar)" = bad ] && [ "$(_up_attended_first "$ctl/a.md" baz)" = bad ] || s="$s the attended-only position check misread a planted skill;"
+  printf '{\n  "permissions": {\n    "allow": [\n      "Workflow"\n    ],\n    "deny": [\n    ]\n  }\n}\n' > "$ctl/wf.json"
+  [ "$(_up_decide "$ctl/wf.json" Workflow '')" = allowed ]                              || s="$s a bare Workflow rule did not allow a Workflow call;"
+  [ "$(_up_decide "$ctl/wf.json" Agent '')" = unlisted ]                                || s="$s a Workflow rule allowed an Agent call;"
+  [ "$(_up_decide "$ctl/p.json" Workflow '')" = unlisted ]                              || s="$s a profile with no Workflow rule allowed a Workflow call;"
+  printf 'run a Workflow here\nthe Agent tool and `Edit` and `Bash` and Read tool and `NotAThing`\n```sh\nWorkflow Task\n```\nthe Reading tool\n' > "$ctl/t.md"
+  [ "$(_up_tools "$ctl/t.md" | tr '\n' '|')" = 'Agent|Edit|Read|Workflow|' ] || s="$s the tool derivation misread a planted skill;"
+  printf -- '- prefix every call with `FOO_BAR=<id>` and set `KIT_UNATTENDED=1`\n\n- say `X=1` here\n\n```sh\nA=1 prefix\n```\n' > "$ctl/x.md"
+  [ "$(_up_prefix_spans "$ctl/x.md" | tr '\n' '|')" = 'FOO_BAR=<id>|KIT_UNATTENDED=1|' ] || s="$s the prefix derivation misread a planted skill;"
+  mkdir -p "$ctl/sk/a" "$ctl/sk/b" "$ctl/sk/c" "$ctl/sk/d" "$ctl/sk/e"
+  printf -- '---\nname: a\ndescription: Use when the user invokes /a, bare\n---\n' > "$ctl/sk/a/SKILL.md"
+  printf -- '---\nname: b\ndescription: Use when a thing is true\n---\n' > "$ctl/sk/b/SKILL.md"
+  printf -- '---\nname: c\ndescription: Use after /a and before work\n---\n' > "$ctl/sk/c/SKILL.md"
+  printf -- '---\nname: d\ndescription: Use for /d-x or a/d\n---\n' > "$ctl/sk/d/SKILL.md"
+  printf -- '---\nname: e\ndescription: Use with no prompt beyond /e\n---\nbody /b\n' > "$ctl/sk/e/SKILL.md"
+  [ "$(_up_entry_skills "$ctl/sk" | sed "s|^$ctl/sk/||" | tr '\n' '|')" = 'a/SKILL.md|e/SKILL.md|' ] || s="$s the entry-point derivation misread planted skills;"
   [ -z "$s" ] || _fixture_die "the profile-matching model misread a planted profile:$s"
   rm -rf "$ctl"
   # THE SUBJECT.
   _up_start_cmds "$skill" | grep -x 'printenv KIT_UNATTENDED' >/dev/null || cf "(a) the start skill names no command to read KIT_UNATTENDED, so every session invents one"
-  while IFS= read -r c; do
-    [ -n "$c" ] || continue
-    k="$(_up_class "$c")"
-    case "$k" in
-      allow) d="$(_up_bash "$f" "$c")"; [ "$d" = allowed ] || cf "(b) the start skill gives \`$c\`, which the unattended profile does not allow ($d) — under dontAsk it is refused with no message" ;;
-      route) s="$(printf '%s\n' "$c" | grep -oE '[a-z0-9-]+\.sh' | head -1)"
-             _ask_posture_exempt "$f" | grep -x "$s" >/dev/null || cf "(b) the start skill gives \`$c\` and _NOT_ALLOWED_UNATTENDED does not name $s with its route"
-             [ "$(_up_attended_first "$skill" "$c")" = ok ] || cf "(c) the start skill gives \`$c\` before it says, in the same bullet, that it is attended only: an unattended reader meets the command first" ;;
-      human) d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(b) the profile allows \`$c\`, which the start skill gives to a human" ;;
-      *) cf "(a) the start skill gives \`$c\`, which this case has not classified: add it to _up_class as allow (and allow it in the profile), route (and name its script in _NOT_ALLOWED_UNATTENDED), or human" ;;
-    esac
-  done <<EOF
-$(_up_start_cmds "$skill")
+  entries="$(_up_entry_skills "$t/.claude/skills")"
+  printf '%s\n' "$entries" | grep -x "$skill" >/dev/null || cf "(a) the entry-point derivation does not find the start skill: it reads no skill at all"
+  printf '%s\n' "$entries" | grep -x "$t/.claude/skills/orchestrate/SKILL.md" >/dev/null || cf "(a) the entry-point derivation does not find the orchestrate skill, whose description names /orchestrate"
+  while IFS= read -r ep; do
+    [ -n "$ep" ] || continue
+    en="$(basename "$(dirname "$ep")")"
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      k="$(_up_class "$c")"
+      case "$k" in
+        allow) d="$(_up_bash "$f" "$c")"; [ "$d" = allowed ] || cf "(b) the $en skill gives \`$c\`, which the unattended profile does not allow ($d) — under dontAsk it is refused with no message" ;;
+        route) s="$(printf '%s\n' "$c" | grep -oE '[a-z0-9-]+\.sh' | head -1)"
+               _ask_posture_exempt "$f" | grep -x "$s" >/dev/null || cf "(b) the $en skill gives \`$c\` and _NOT_ALLOWED_UNATTENDED does not name $s with its route"
+               [ "$(_up_attended_first "$ep" "$c")" = ok ] || cf "(c) the $en skill gives \`$c\` before it says, in the same bullet, that it is attended only: an unattended reader meets the command first" ;;
+        human) d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(b) the profile allows \`$c\`, which the $en skill gives to a human" ;;
+        refused) d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(b) the $en skill warns against \`$c\` as a spelling the profile refuses, and the profile allows it" ;;
+        prose) : ;;
+        *) cf "(a) the $en skill gives \`$c\`, which this case has not classified: add it to _up_class as allow (and allow it in the profile), route (and name its script in _NOT_ALLOWED_UNATTENDED), human, refused (a spelling the skill warns against), or prose (a name or a shape, no command)" ;;
+      esac
+    done <<EOF
+$(_up_start_cmds "$ep")
 EOF
+    # a leading NAME=value is matched by no allow rule: a skill that tells the session to prefix its commands with one gets every command denied
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      cf "(i) the $en skill tells the session to prefix commands with \`$c\`: an allow rule does not match past a leading NAME=value, so every prefixed call is refused (carry it in the launch environment)"
+    done <<EOF
+$(_up_prefix_spans "$ep")
+EOF
+    # a setting named in a span of one word has an allowed route, given in a bullet that names it (the start skill's own bullet), or is the operator's launch environment and the skill says so
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      k="$(_up_setting_route "$c")"
+      if [ "$k" = new ]; then cf "(f) the $en skill names the setting \`$c\`, which this case has not given a route: add it to _up_setting_route with the allowed command that reads it, or launch when only the operator's launch environment sets it"; continue; fi
+      if [ "$k" = config ]; then
+        _up_block_has "$ep" "$c" 'config.sh' || cf "(f) the $en skill names \`$c\`, a name in scripts/config.sh, in no bullet or paragraph that says where it lives"
+        continue
+      fi
+      if [ "$k" = launch ]; then
+        _up_block_has "$ep" "$c" 'launch' || cf "(f) the $en skill names \`$c\`, which only the operator's launch environment sets, in no bullet or paragraph that says \"launch\": a session tries to set it itself"
+        continue
+      fi
+      d="$(_up_bash "$f" "$k")"
+      [ "$d" = allowed ] || cf "(f) the route for \`$c\` is \`$k\`, which the unattended profile does not allow ($d)"
+      [ "$en" = start ] || continue   # the bullet that names the route is the start skill's: another skill cites it
+      _up_block_has "$ep" "$c" "$k" || cf "(f) no bullet of the start skill names both the setting \`$c\` and \`$k\`, the allowed command that reads it, so a session invents its own read"
+      case "$k" in *"$c"*) : ;; *) _up_block_has "$ep" "$c" 'do not probe' || cf "(f) the bullet that names the setting \`$c\` does not tell the reader not to probe it: \`$k\` is not a direct read, so a session reads it its own way" ;; esac
+    done <<EOF
+$(_up_settings "$ep")
+EOF
+    # a tool the skill tells the session to call is gated like a command
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      k="$(_up_tool_route "$c")"
+      case "$k" in
+        rule) d="$(_up_decide "$f" "$c" '')"
+              [ "$d" = allowed ] || _up_block_has "$ep" "$c" 'unattended spelling' || cf "(h) the $en skill tells the session to call the $c tool, which the unattended profile has no rule for ($d) and the skill gives no unattended spelling for: under dontAsk the call is refused" ;;
+        ungated|edit) : ;;
+        *) cf "(h) the $en skill names the $c tool, which this case has not classified: add it to _up_tool_route" ;;
+      esac
+    done <<EOF
+$(_up_tools "$ep")
+EOF
+  done <<EOF
+$entries
+EOF
+  # the orchestrate skill's dispatch step says, once, what a leg's brief names and that one refused call is not every command refused
+  s="$(awk '/^### Step 3\./ { f = 1 } /^### Step 4\./ { f = 0 } f && /^Unattended, every leg/ { p = 1 } p && /^[[:space:]]*$/ { exit } p' "$t/.claude/skills/orchestrate/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
+  [ -n "$s" ] || cf "(j) the orchestrate skill's Step 3 has no paragraph that opens 'Unattended, every leg's brief': a leg's brief names no allowed spelling"
+  for k in 'one command per call' 'cd <dir>;' 'git -C <dir>' 'not proof that every command is' 'Getting blocked'; do
+    printf '%s\n' "$s" | grep -F "$k" >/dev/null || cf "(j) the orchestrate skill's leg-brief paragraph does not say '$k': a leg composes a compound the profile refuses whole, or reads one refusal as every command refused"
+  done
   # an attended-only command is not in the unattended branch, and the module line says so
   s="$(awk '/^- \*\*Unattended \(/ { f = 1 } /^## What this skill deliberately/ { f = 0 } f' "$skill")"
   [ -n "$s" ] || cf "(c) the start skill has no unattended branch ending at '## What this skill deliberately does not do'"
   ! printf '%s\n' "$s" | grep -F 'module.sh' >/dev/null || cf "(c) the start skill's unattended branch gives module.sh, which the profile denies"
   awk '/\*\*Optional modules\*\*/ { f = 1 } f && /^$/ { exit } f' "$skill" | grep -iF 'attended only' >/dev/null || cf "(c) the start skill's module offer does not say it is attended only"
-  # a setting named in a span of one word has an allowed route, given in a bullet that names it
-  while IFS= read -r c; do
-    [ -n "$c" ] || continue
-    k="$(_up_setting_route "$c")"
-    if [ "$k" = new ]; then cf "(f) the start skill names the setting \`$c\`, which this case has not given a route: add it to _up_setting_route with the allowed command that reads it"; continue; fi
-    d="$(_up_bash "$f" "$k")"
-    [ "$d" = allowed ] || cf "(f) the route for \`$c\` is \`$k\`, which the unattended profile does not allow ($d)"
-    _up_block_has "$skill" "$c" "$k" || cf "(f) no bullet of the start skill names both the setting \`$c\` and \`$k\`, the allowed command that reads it, so a session invents its own read"
-    case "$k" in *"$c"*) : ;; *) _up_block_has "$skill" "$c" 'do not probe' || cf "(f) the bullet that names the setting \`$c\` does not tell the reader not to probe it: \`$k\` is not a direct read, so a session reads it its own way" ;; esac
-  done <<EOF
-$(_up_settings "$skill")
-EOF
   # the skill says a joined call is denied whole, that each probe is its own call, and that a file is read with the Read tool
   s="$(awk '/\*\*Who is watching:\*\*/ { f = 1; print; next } f && /^- / { exit } f { print }' "$skill")"
   for k in 'its own call' 'denied whole' 'Read tool'; do
@@ -1602,7 +1728,7 @@ EOF
     d="$(_up_decide "$f" "$k" .kit/session-role)"
     [ "$d" = allowed ] || cf "(d) the hat step names the $k tool, which the unattended profile does not allow for .kit/session-role ($d)"
   done
-  finish "every command the start skill gives is allowed by the unattended profile, or is attended only and named in _NOT_ALLOWED_UNATTENDED, or is a human's act the profile does not allow; every tool its hat step names may write the hat file (the population derived from the skill's own text, each matched by a modelled rule whose own cases run on planted profiles first; the harness's matcher is not proven)"
+  finish "every command each entry-point skill gives is allowed by the unattended profile, or is attended only and named in _NOT_ALLOWED_UNATTENDED, or is a human's act the profile does not allow; no entry-point skill tells the session to prefix its commands with a NAME=value; every tool such a skill calls is matched by a profile rule, carries an unattended spelling or is one the harness does not gate; every tool the start skill's hat step names may write the hat file (the population derived from the skills' own text, each matched by a modelled rule whose own cases run on planted profiles first; the harness's matcher is not proven)"
 }
 
 # =============================================================================
