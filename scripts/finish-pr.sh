@@ -882,7 +882,7 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
     "       Nothing was pushed." \
     "Next: hand '${BRANCH}' back to its Dev to rebase on ${DEFAULT_BRANCH}; ${ROLE} does not resolve a conflict on a branch it reviewed, and the board worktree is no place to merge in." \
     "         ${ROLE}:  '${SCRIPT_DIR}/move-issue.sh' ${ISSUE_ID} in_progress --role ${ROLE} --note \"squash conflict: rebase '${BRANCH}' on ${DEFAULT_BRANCH}\"" \
-    "         Dev:  git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'   # resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh, leave ${ISSUE_ID} in in_progress and carry on with other work, and move ${ISSUE_ID} to dev_complete only once the push has landed" \
+    "         Dev:  git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'   # resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh --card ${ISSUE_ID}, park ${ISSUE_ID} (./scripts/move-issue.sh ${ISSUE_ID} blocked --role Dev --note \"Blocked: <the question's path>\") and carry on with other work; once the push has landed, move ${ISSUE_ID} to dev_complete" \
     "         ${ROLE}:  ./scripts/finish-pr.sh ${ISSUE_ID}   # reads the new tip"
 fi
 
