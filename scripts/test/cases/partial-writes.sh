@@ -860,6 +860,45 @@ case_kit_init_lived_refusal_off_the_trunk_and_on_a_diverged_checkout_prints_no_m
 }
 
 # =============================================================================
+# CASE — kit-init.sh KILLED AFTER THE REMOTE ACCEPTED A SELF-CHECK PUSH AND BEFORE THE CLIENT WROTE ITS TRACKING REF: the
+# remote holds the whole run, and the checkout AND refs/remotes/origin/<trunk> are both still at the commit before the
+# newest ones. The refusal's list must name the remote's own tip and the commands it prints must end in a push the remote
+# accepts (the earlier case sets the checkout back behind a ref that already moved; here the ref itself is stale).
+# =============================================================================
+case_kit_init_lived_refusal_names_the_remotes_tip_when_the_tracking_ref_is_stale() {
+  cf_reset
+  local L="kit-init.sh, over a lived repository whose remote-tracking trunk is behind the remote's own trunk (a push the remote accepted and the client never recorded), prints a Next that names every commit the run made on the remote, and, run as printed, ends in a push the remote accepts"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  publish_sandbox
+  local out rc cmds sha mine remote_tip
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
+  remote_tip="$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")"
+  mine="$(git -C "$SB_ORIGIN" log --format='%h %s' "$SB_TRUNK" | grep -E '^[0-9a-f]+ \[[^]]*\] (kit-init: initialize the kit — prefix [^ ]+, trunk [^ ]+|kit-init self-check: (mint scratch card [^ ]+|commit-msg hook accepts a role-tagged subject|remove the scratch card — the board is yours, empty)|[^ ]+ → [a-z_]+: kit-init self-check → [a-z_]+)$' | cut -d' ' -f1)"
+  # The killed push: the remote keeps the move, the client's ref and checkout stay where they were two commits earlier.
+  git -C "$SB_WORK" reset -q --hard HEAD~2 || cf "(prereq) could not set the checkout back"
+  git -C "$SB_WORK" update-ref "refs/remotes/origin/$SB_TRUNK" HEAD || cf "(prereq) could not set the tracking ref back"
+  [ "$(git -C "$SB_WORK" rev-parse "refs/remotes/origin/$SB_TRUNK")" != "$remote_tip" ] || cf "(prereq) the tracking ref is not behind the remote"
+  [ "$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")" = "$remote_tip" ] || cf "(prereq) the remote's trunk moved"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || cf "the re-run did not refuse over a lived board"
+  printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *(([A-Z_]+=[A-Za-z]+ )?git .*)$/\1/p')"
+  if [ -z "$cmds" ]; then cf "the refusal prints no git command on a line of its own: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"; finish "$L"; teardown; return; fi
+  for sha in $mine; do
+    printf '%s\n' "$cmds" | grep -F "$sha" >/dev/null || cf "the printed commands omit kit-init's commit $sha, which is on the remote"
+  done
+  ( cd "$SB_WORK" && bash -c "$cmds" ) >/dev/null 2>&1 || cf "a printed command failed (the push the remote rejects ends the list): $cmds"
+  [ "$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")" != "$remote_tip" ] || cf "the remote's trunk did not move: the printed undo was not pushed"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "after the printed commands the re-run did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A REBASE A PERSON STARTED BY HAND IN THE BOARD WORKTREE SURVIVES THE OP'S ENDING.
 # The op holds the lock with its push held at the hook; a person opens a rebase over an older commit (one the op did
 # not make) and stops it with `edit`; TERM goes to the op's pid alone. The exit aborts only a rebase of the op's own

@@ -675,11 +675,20 @@ if [ ${#LIVED[@]} -gt 0 ]; then
   # and an earlier run already undone are not taken.
   # A run cut off after a self-check move was pushed and before this checkout caught up leaves the newest commits on the
   # trunk only: read the trunk's log when this checkout is at or behind it, and make the checkout reach it first.
-  _lv_ref="HEAD"; _lv_ff=""; _lv_div=""
+  # The remote-tracking ref is NOT proof of the remote's tip: a push the remote accepted and this client was killed before
+  # recording leaves the ref itself behind, and a list read from it omits the newest commits, so the printed push is
+  # rejected. Ask the remote for its own tip; when it differs and its commit is in this repository's store (the killed
+  # push's objects are) read the log from that commit, and print a fetch ahead of the merge so the ref catches up. Nothing
+  # is written to read it. A remote that cannot be asked, or whose commit is absent here, keeps the tracking ref's tip.
+  _lv_ref="HEAD"; _lv_ff=""; _lv_div=""; _lv_fetch=""
   _lv_tr="refs/remotes/$REMOTE/$TRUNK"
   _lv_tip="$(git -C "$ROOT" rev-parse --verify --quiet "$_lv_tr" 2>/dev/null || true)"  # card-read-exempt: the trunk, not a card branch
+  _lv_rtip="$(GIT_TERMINAL_PROMPT=0 git -C "$ROOT" ls-remote "$REMOTE" "refs/heads/$TRUNK" 2>/dev/null | awk '!d && $2 == "refs/heads/" t { print $1; d = 1 }' t="$TRUNK" || true)"
+  if [ -n "$_lv_rtip" ] && [ "$_lv_rtip" != "$_lv_tip" ] && git -C "$ROOT" cat-file -e "${_lv_rtip}^{commit}" 2>/dev/null; then
+    _lv_tip="$_lv_rtip"; _lv_fetch="$REMOTE"
+  fi
   if [ -n "$_lv_tip" ] && [ "$CUR_BRANCH" = "$TRUNK" ] && git -C "$ROOT" merge-base --is-ancestor HEAD "$_lv_tip" 2>/dev/null; then
-    _lv_ref="$_lv_tr"
+    _lv_ref="$_lv_tip"
     [ "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" = "$_lv_tip" ] || _lv_ff="$REMOTE/$TRUNK"
   elif [ -n "$_lv_tip" ] && [ "$CUR_BRANCH" = "$TRUNK" ] && ! git -C "$ROOT" merge-base --is-ancestor "$_lv_tip" HEAD 2>/dev/null; then
     _lv_div="$REMOTE/$TRUNK"   # neither is an ancestor of the other: the trunk holds commits this checkout lacks
@@ -702,6 +711,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       "  after its commits, undo every commit kit-init made, then run it again:" \
       ${_lv_div:+"  This checkout has diverged from ${_lv_div}: bring it up to date first, then run kit-init again for the full list:"} \
       ${_lv_div:+"        git pull --rebase ${REMOTE} ${TRUNK}"} \
+      ${_lv_ff:+${_lv_fetch:+"        git fetch ${_lv_fetch}"}} \
       ${_lv_ff:+"        git merge --ff-only ${_lv_ff}"} \
       "        git revert --no-commit ${_lv_shas}" \
       "        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'" \
