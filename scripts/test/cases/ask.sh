@@ -1411,13 +1411,17 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 #   TOOLS    a tool the skill tells the session to call (_up_tools: the harness's tool names in a span, as "<Name> tool", or the word Workflow) is gated like a command: the profile holds a rule
 #            for it, or the skill carries an unattended spelling (the words "unattended spelling", in the bullet or paragraph that names the tool), or the tool is one the harness was observed not to gate (_up_tool_route; a name the table does not know fails).
 #   MODELLED the harness's matching rule, from three sources, none of them the harness: (1) the profile's own account (_THE_ALLOW_LIST_AND_WHERE_IT_CAME_FROM): a compound command
-#            (&&, ||, ;, |) runs only when every part is allowed, and an allow rule does not match past a leading NAME=value; (2) the permissions documentation as a past
+#            (&&, ||, ;, |) runs only when every part is allowed, and an allow rule does not match past a leading NAME=value;
+#            and a command substitution (`$(…)` or backticks) is read as a compound is, its inner command checked on its own, so `ls x $(rm y)` is not allowed because `ls` is: a modelling choice, not a
+#            measurement (the denials observed held other features beside the substitution, so none isolates it); (2) the permissions documentation as a past
 #            dogfood run read it: `Bash(<prefix>:*)` matches the prefix at a word boundary, a rule without `:*` matches the exact command, a `*` elsewhere is a glob,
 #            a deny wins over an allow; (3) the denials observed under this profile: a `Write` is refused while the bare `Edit` rule stands, so a bare `Edit` does not cover a `Write`;
 #            (4) the documentation: a `Write` is checked against `Edit(<path>)` rules, and a `Write(<path>)` rule is accepted and never matched.
 #   JOINED   a call that joins probes with `;`, `&&`, `|`, redirection or a loop is denied whole when any part is unlisted, so the skill says each probe is its own call and a file is read
 #            with the Read tool (a literal check on the "Who is watching" bullet), and an attended-only command is preceded, in its own bullet, by the words that say so.
-#   LIMITS   it cannot prove the harness's matcher (a `:*` the harness reads as a legacy suffix only at the end of a pattern once matched nothing, so a model that ignores that
+#   LIMITS   the tool arm's spelling route is a co-occurrence test of the words "unattended spelling" in one bullet or paragraph, so a paragraph that says there is none passes; the setting arm reads a
+#            setting named in a one-word span, and a launch-environment setting needs a bullet that says "launch";
+#            it cannot prove the harness's matcher (a `:*` the harness reads as a legacy suffix only at the end of a pattern once matched nothing, so a model that ignores that
 #            class of surprise reads green on a dead rule), and it splits a compound without reading quotes. The next-best measures: the Verify: line of the release note (the real file carries the entries), the planted profiles below (the model's own ablation),
 #            and the denied calls among the first five of each successor in the next unattended hour.
 # =============================================================================
@@ -1458,7 +1462,7 @@ $(_up_list "$f" allow)
 EOF
   echo unlisted
 }
-# _up_bash <settings file> <command line> — prints allowed when every part of the compound is, else "<decision>: <the first part that is not>".
+# _up_bash <settings file> <command line> — prints allowed when every part of the compound is, else "<decision>: <the first part that is not>". A command substitution ($( … ) or backticks) is split as a compound is: its inner command is a part of the call, so it is checked on its own.
 _up_bash() {
   local f="$1" part d
   while IFS= read -r part; do
@@ -1467,7 +1471,7 @@ _up_bash() {
     d="$(_up_decide "$f" Bash "$part")"
     [ "$d" = allowed ] || { echo "$d: $part"; return; }
   done <<EOF
-$(printf '%s\n' "$2" | awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }')
+$(printf '%s\n' "$2" | awk '{ gsub(/&&|\|\||;|\||\$\(|`|\)/, "\n"); print }')
 EOF
   echo allowed
 }
@@ -1497,6 +1501,8 @@ _up_setting_route() {
   case "$1" in
     KIT_UNATTENDED) echo 'printenv KIT_UNATTENDED' ;;
     core.hooksPath) echo './scripts/check-board.sh' ;;
+    ISSUE_PREFIX) echo config ;;   # a name in scripts/config.sh, read with the Read tool: the skill says where it lives
+    KIT_PROGRESS_RUN|KIT_PROGRESS_DIR) echo launch ;;   # set by the operator's launch environment: no command a session runs reads it, so the skill says "launch"
     *) echo new ;;
   esac
 }
@@ -1591,6 +1597,9 @@ case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives(
   [ "$(_up_bash "$ctl/p.json" 'ls -R x')" = "denied: ls -R x" ]                         || s="$s a deny did not win over an allow;"
   [ "$(_up_bash "$ctl/p.json" 'git --version; claude --version')" = "unlisted: claude --version" ] || s="$s a compound with one unlisted part ran;"
   [ "$(_up_bash "$ctl/p.json" 'git --version && ls x | bash --version')" = allowed ]           || s="$s a compound of allowed parts was not allowed;"
+  [ "$(_up_bash "$ctl/p.json" 'ls x $(rm y)')" = "unlisted: rm y" ]                      || s="$s a command substitution hid an unlisted command;"
+  [ "$(_up_bash "$ctl/p.json" 'ls x `rm y`')" = "unlisted: rm y" ]                       || s="$s a backtick substitution hid an unlisted command;"
+  [ "$(_up_bash "$ctl/p.json" 'ls x $(ls y)')" = allowed ]                              || s="$s a command substitution of an allowed command was refused;"
   [ "$(_up_bash "$ctl/p.json" 'FOO=1 git --version')" = "unlisted: FOO=1 git --version" ] || s="$s a rule matched past a leading NAME=value;"
   [ "$(_up_bash "$ctl/p.json" 'git push --force origin x')" = "denied: git push --force origin x" ] || s="$s a glob deny did not cover a force push;"
   [ "$(_up_decide "$ctl/p.json" Edit .kit/session-role)" = allowed ]                    || s="$s a bare Edit rule did not allow an Edit;"
@@ -1659,6 +1668,27 @@ EOF
     done <<EOF
 $(_up_prefix_spans "$ep")
 EOF
+    # a setting named in a span of one word has an allowed route, given in a bullet that names it (the start skill's own bullet), or is the operator's launch environment and the skill says so
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      k="$(_up_setting_route "$c")"
+      if [ "$k" = new ]; then cf "(f) the $en skill names the setting \`$c\`, which this case has not given a route: add it to _up_setting_route with the allowed command that reads it, or launch when only the operator's launch environment sets it"; continue; fi
+      if [ "$k" = config ]; then
+        _up_block_has "$ep" "$c" 'config.sh' || cf "(f) the $en skill names \`$c\`, a name in scripts/config.sh, in no bullet or paragraph that says where it lives"
+        continue
+      fi
+      if [ "$k" = launch ]; then
+        _up_block_has "$ep" "$c" 'launch' || cf "(f) the $en skill names \`$c\`, which only the operator's launch environment sets, in no bullet or paragraph that says \"launch\": a session tries to set it itself"
+        continue
+      fi
+      d="$(_up_bash "$f" "$k")"
+      [ "$d" = allowed ] || cf "(f) the route for \`$c\` is \`$k\`, which the unattended profile does not allow ($d)"
+      [ "$en" = start ] || continue   # the bullet that names the route is the start skill's: another skill cites it
+      _up_block_has "$ep" "$c" "$k" || cf "(f) no bullet of the start skill names both the setting \`$c\` and \`$k\`, the allowed command that reads it, so a session invents its own read"
+      case "$k" in *"$c"*) : ;; *) _up_block_has "$ep" "$c" 'do not probe' || cf "(f) the bullet that names the setting \`$c\` does not tell the reader not to probe it: \`$k\` is not a direct read, so a session reads it its own way" ;; esac
+    done <<EOF
+$(_up_settings "$ep")
+EOF
     # a tool the skill tells the session to call is gated like a command
     while IFS= read -r c; do
       [ -n "$c" ] || continue
@@ -1686,18 +1716,6 @@ EOF
   [ -n "$s" ] || cf "(c) the start skill has no unattended branch ending at '## What this skill deliberately does not do'"
   ! printf '%s\n' "$s" | grep -F 'module.sh' >/dev/null || cf "(c) the start skill's unattended branch gives module.sh, which the profile denies"
   awk '/\*\*Optional modules\*\*/ { f = 1 } f && /^$/ { exit } f' "$skill" | grep -iF 'attended only' >/dev/null || cf "(c) the start skill's module offer does not say it is attended only"
-  # a setting named in a span of one word has an allowed route, given in a bullet that names it
-  while IFS= read -r c; do
-    [ -n "$c" ] || continue
-    k="$(_up_setting_route "$c")"
-    if [ "$k" = new ]; then cf "(f) the start skill names the setting \`$c\`, which this case has not given a route: add it to _up_setting_route with the allowed command that reads it"; continue; fi
-    d="$(_up_bash "$f" "$k")"
-    [ "$d" = allowed ] || cf "(f) the route for \`$c\` is \`$k\`, which the unattended profile does not allow ($d)"
-    _up_block_has "$skill" "$c" "$k" || cf "(f) no bullet of the start skill names both the setting \`$c\` and \`$k\`, the allowed command that reads it, so a session invents its own read"
-    case "$k" in *"$c"*) : ;; *) _up_block_has "$skill" "$c" 'do not probe' || cf "(f) the bullet that names the setting \`$c\` does not tell the reader not to probe it: \`$k\` is not a direct read, so a session reads it its own way" ;; esac
-  done <<EOF
-$(_up_settings "$skill")
-EOF
   # the skill says a joined call is denied whole, that each probe is its own call, and that a file is read with the Read tool
   s="$(awk '/\*\*Who is watching:\*\*/ { f = 1; print; next } f && /^- / { exit } f { print }' "$skill")"
   for k in 'its own call' 'denied whole' 'Read tool'; do

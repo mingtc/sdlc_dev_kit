@@ -34,11 +34,10 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
    not loaded it, so its agent file lists it). Read only what isn't loaded yet:
    `.claude/roles/orchestrator.md`, `PROJECT.md` § Stack & run commands, § Build order and § Quality bar (read the section a step cites), the repo-local worker memory index if the
    project keeps one, `progress.md` (recent entries), then
-   `ls progress/todo/ progress/in_progress/ progress/dev_complete/ progress/qa_complete/ progress/blocked/`
-   (list `progress/subtasks/` in a call of its own when it exists: in-flight decomposition). That is the
-   RUNNABLE board and omits `done/`, `declined/` and `history/` on purpose; none holds work you can
-   pick up, and declining is PM's call, not yours. One command per call: an unattended profile
-   refuses a joined call whole when any part is not allowed.
+   `ls progress/*/` (any in-flight decomposition sits in `progress/subtasks/`). Set aside what it
+   prints under `done/`, `declined/` and `history/`: the rest is the RUNNABLE board, and none of those
+   holds work you can pick up (declining is PM's call, not yours). One command per call: an
+   unattended profile refuses a joined call whole when any part is not allowed.
 2. Resolve the issue set: bare `/orchestrate` → study the board and pick the runnable set
    yourself; with args → that set. Each must already exist in `progress/todo/` (PM-created
    feature/spike/chore, or QA-filed bug) and be unblocked (`blocked_by` all landed).
@@ -65,6 +64,9 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
      `ask.sh` refuses, put the same lines in the run report and carry on.
 
 ### Step 1. Phase 1 — Batch Plan (a Workflow)
+
+Unattended, a refused `Workflow` call (a profile copy without its rule) is one refused spelling:
+dispatch the same legs with the Agent tool, here and in Step 3.
 
 Author and run a Workflow that fans out one planning agent per issue (N=1 → a single
 agent). Each planning agent:
@@ -102,8 +104,7 @@ doc § The conductor's belt) and record its readings in the run report.
 Unattended, every leg's brief names the spellings the profile allows: one command per call, no
 `cd <dir>;` compound, no `git -C <dir>`. A call refused anyway is one refused spelling, not proof
 that every command is: file it and try the next allowed spelling (`.claude/roles/dev.md` § Getting
-blocked), and put that in the brief too. A refused `Workflow` call (a profile copy without its
-rule): dispatch the same legs with the Agent tool.
+blocked), and put that in the brief too.
 
 Per issue:
 
