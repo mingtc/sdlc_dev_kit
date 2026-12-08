@@ -394,7 +394,7 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   cf_reset
   local L="finish-pr.sh's squash-conflict Next hands the branch back to its Dev to rebase on the trunk and names the re-run, with no kanban-worktree merge, commit or push; the printed route, followed, lands the branch"
   make_sandbox
-  local id="$SB_PREFIX-963" br out rc mvback rebase nxt
+  local id="$SB_PREFIX-963" br out rc mvback rebase nxt devline
   seed_issue dev_complete "$id" clash chore "A squash conflict" "feature/$id-clash"
   publish_sandbox
   seed_branch "$id" clash "conf-$id.txt"   # the branch adds conf-$id.txt ("a real change")
@@ -411,6 +411,10 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   case "$nxt" in *"git rebase origin/$SB_TRUNK"*) : ;; *) cf "(a) the Next does not name the rebase on origin/$SB_TRUNK: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$nxt" in *"finish-pr.sh ${id}"*) : ;; *) cf "(a) the Next does not name the re-run of finish-pr.sh ${id}" ;; esac
   case "$nxt" in *".kanban-wt"*|*"merge --squash"*|*"HEAD:${SB_TRUNK}"*|*"git -C '"*) cf "(a) the Next still names the kanban-worktree merge or push: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
+  # THE ORDER the Dev step prints: the force push is the operator's act (the profile denies it), so an unattended Dev files the ask and carries on, and the card MUST NOT go to dev_complete before that push has landed:
+  # QA would re-run against the old remote tip and meet the same conflict. The line says the card stays in in_progress meanwhile, and the move waits.
+  devline="$(printf '%s\n' "$nxt" | grep -E '^ *Dev: ' | head -1)"
+  case "$devline" in *"--force-with-lease"*"operator's act"*"${id} in in_progress"*"carry on"*"dev_complete only once"*"push has landed"*) : ;; *) cf "(a) the Dev step does not say, in this order, that the force push is the operator's act, that ${id} stays in in_progress and the Dev carries on, and that the move to dev_complete waits until the push has landed: $(printf '%s' "$devline" | cut -c1-500)" ;; esac
   origin_has_path "conf-$id.txt" && [ "$(git -C "$SB_WORK" show "origin/$SB_TRUNK:conf-$id.txt")" = "trunk side" ] || cf "(a) the trunk's copy changed although the landing was refused"
   # (b) the route as printed. The send-back, then the Dev's rebase (conflict resolved), push and hand-off, then the re-run.
   mvback="$(printf '%s\n' "$nxt" | sed -n "s|.*\('[^']*move-issue.sh' ${id} in_progress .*\)$|\1|p" | head -1)"

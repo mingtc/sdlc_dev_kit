@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **A refusal that sends a Dev to push a rebased branch now says the force push is the operator's act, and the card waits.** `finish-pr.sh`'s squash-conflict `Next:` used to tell the Dev to push with `--force-with-lease` and then move the card to `dev_complete`; the unattended profile denies that push, so a session that moved the card anyway handed QA the old tip and the same conflict. The Dev step now says the push is the operator's act (file it through `./scripts/ask.sh`), that the card stays in `in_progress` and the Dev carries on with other work, and that the move to `dev_complete` waits until the push has landed. The by-hand pushes `push-retry.sh` prints, the board report's `[f1]` push and the two `ps -p` lines of a held board lock carry the same words. Printed text only; no action required.
 
 ## [0.14.3] — 2026-12-07
 

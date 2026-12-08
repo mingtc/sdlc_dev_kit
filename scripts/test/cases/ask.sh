@@ -1621,8 +1621,8 @@ EOF
 # prose that names a step without a command, and a command built by a function, are seen only when declared, so a clean lint is not the population.
 # TWO READINGS WIDEN IT, for the push the profile never allows the unattended session to take (the force flags it denies, and a bare push that reaches the trunk past the gate): (1) an `echo` or
 # `printf` line that prints `git [-C <dir>] push …` is read as a route whether or not it holds a marker word, and is covered only by the words "operator's act" on that same line or by a declaration;
-# (2) a printed `--force-with-lease`, `--force` or `-f` in any Next:/Note:/echo text that names a push (prose or command) needs the same words in its statement. The words, not the flag, are what the
-# reading checks: a statement that says the step is the operator's act carries its reason. Not read: an `echo` route that is not a push (a `git -C <dir> rebase` printed in a block), which is still seen only when declared.
+# (2) a printed `--force-with-lease`, `--force-if-includes`, `--force` or `-f` in any Next:/Note:/echo text that names a push (the word, not a substring of "pushed"; prose or command) needs the same words in its statement. The words, not the flag, are what the
+# reading checks: a statement that says the step is the operator's act carries its reason. Known limits: a flag that belongs to another command in a line that also names a push reads as the push's, an echo line that REPORTS a push ("git push --delete exited 0") reads as a route, and a `+<ref>` refspec the profile denies is not read; each is a false positive or a miss the declaration or a rewording answers. Not read: an `echo` route that is not a push (a `git -C <dir> rebase` printed in a block), which is still seen only when declared.
 # THE MATCHING RULE IS THE PROFILE'S OWN TEXT, NOT A MEASUREMENT: `X:*` matches `X` and `X …` at a word boundary, an exact rule matches itself, a deny rule wins over an allow, a compound
 # (`&&`, `||`, `;`, `|`) is allowed only when every part is, and a leading `NAME=value` matches nothing (the model the start-skill case proves on planted profiles, reused here). What the
 # harness does with a printed route (a `git -C` spelling, a bare `cd`, a redirect) is not read by this case.
@@ -1696,7 +1696,7 @@ FNR == 1 { np = 0; buf = ""; start = 0 }
   opcov = opl ? 1 : 0
   P = ""
   if (match(L, /Next:|Note:|then run|run:|Re-run/)) P = strip(substr(L, RSTART)); else if (isecho) P = strip(L)
-  if (P ~ /push/ && match(P, /(^|[ \047"=(])(--force-with-lease|--force|-f)([ \047",.;)]|$)/)) {
+  if (P ~ /(^|[^A-Za-z])push([^A-Za-z]|$)/ && match(P, /(^|[ \047"=(])(--force-with-lease|--force-if-includes|--force|-f)([ \047",.;)]|$)/)) {
     fl = substr(P, RSTART, RLENGTH); gsub(/^[ \047"=(]+|[ \047",.;)]+$/, "", fl)
     print "F\t" FILENAME ":" start "\t" fl "\t" opcov "\t\t"
   }
@@ -1809,6 +1809,8 @@ echo "Next: resolve, then (the operator's act: file it through ./scripts/ask.sh 
 echo "Note: push plant-long-bare with --force"
 echo "Note: push plant-short-bare with -f"
 echo "Note: the force flag on git worktree remove --force plant-wt, and ls -f"
+echo "Note: the unpushed commits and a pushed branch, rm --force plant-unpushed"
+echo "Note: push plant-includes-bare with --force-if-includes"
 echo "       then, by hand:"
 echo "         git -C plant-d push plant-origin plant-echo-bare"
 echo "         git -C plant-d push plant-origin plant-echo-own   # the operator's act: file it through ./scripts/ask.sh and carry on"
@@ -1827,7 +1829,7 @@ PR_PLANT_EOF
   _pr_has undeclared "git push plant-origin plant-pushundeclared" || cf "(model) a bare push the profile allows passed undeclared"
   _pr_has undeclared "MSG_OK=1 git commit -C plant-assign" || cf "(model) a route behind a leading NAME=value was cut to the bare command and passed"
   printf '%s\n' "$out" | grep -F 'flag' | grep -F -- '--force-with-lease' >/dev/null || cf "(model) a printed --force-with-lease with no operator's-act words was not found"
-  [ "$(printf '%s\n' "$out" | grep -c "$(printf 'flag\t')")" -eq 3 ] || cf "(model) the flag reading found $(printf '%s\n' "$out" | grep -c "$(printf 'flag\t')") problem(s), not the three planted (--force-with-lease, --force, -f in an unlabelled statement; one labelled, one worktree remove --force)"
+  [ "$(printf '%s\n' "$out" | grep -c "$(printf 'flag\t')")" -eq 4 ] || cf "(model) the flag reading found $(printf '%s\n' "$out" | grep -c "$(printf 'flag\t')") problem(s), not the four planted (--force-with-lease, --force, -f, --force-if-includes in an unlabelled statement; one labelled, one worktree remove --force, one 'unpushed'/'pushed' substring)"
   _pr_has undeclared "git -C plant-d push plant-origin plant-echo-bare" || cf "(model) a push in an echo line with no marker word and no operator's-act words was not found"
   ! printf '%s\n' "$out" | grep -F 'plant-echo-own' >/dev/null || cf "(model) a push in an echo line that says it is the operator's act was refused"
   printf '%s\n' "$out" | grep -E 'plant-echo-(fetch|reset)-not-read' >/dev/null && cf "(model) a command other than a push in an echo line was read as a route"
