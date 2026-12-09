@@ -680,7 +680,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
   # The remote-tracking ref is NOT proof of the remote's tip: a push the remote accepted and this client was killed before
   # recording leaves the ref itself behind, and a list read from it omits the newest commits, so the printed push is
   # rejected. So, on the trunk checkout only (the one path that uses the answer), ask the remote for its own tip. THIS IS A
-  # NETWORK READ, bounded and non-interactive: GIT_TERMINAL_PROMPT=0 stops an https prompt, and for ssh `BatchMode=yes`
+  # NETWORK READ, non-interactive, and bounded for ssh ONLY: GIT_TERMINAL_PROMPT=0 stops an https prompt but does not bound a
+  # blackholed https host or a GUI credential helper, which can still wait; for ssh `BatchMode=yes`
   # stops a host-key or passphrase prompt on the terminal and `ConnectTimeout=10` bounds a host that never answers — set only
   # when nothing already names the ssh command (GIT_SSH_COMMAND, GIT_SSH, core.sshCommand), because a person's own command may
   # not take ssh's -o and is theirs to have configured. Offline, or refused, it prints nothing and the tracking ref's tip is
@@ -717,8 +718,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       "  worse than no initializer — and a half-stamped repository is worse still, so" \
       "  there is no resume path." \
       "Next: do not initialize this repository. ${_lv_unf} holds commits this repository has not fetched (another clone's push, or" \
-      "  one this client never recorded), so a list read here is short and its push would be rejected. Fetch them, then run kit-init" \
-      "  again for the full list:" \
+      "  one this client never recorded). If kit-init ran in this repository, a list read now would be short and its push rejected." \
+      "  Fetch them, then run kit-init again for the list:" \
       "        ${_lv_fetchcmd}" \
       "  On a repository that has lived, make the changes by hand."
   fi
