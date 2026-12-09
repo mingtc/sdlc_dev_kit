@@ -14,7 +14,7 @@ your memory of it.
 
 - **Who is watching:** `printenv KIT_UNATTENDED` prints `1` on an unattended launch (§ 4) and nothing otherwise. An
   unattended profile allows each probe in this section as written, so make each its own call and read a file with the Read tool: a call
-  joined with `;`, `&&`, `|`, redirection or a loop is denied whole.
+  joined with `;`, `&&`, `|`, redirection or a loop may be denied whole.
 - **Git and bash** are the kit core's only hard requirement (the project's `PROJECT.md` may name more tools it needs, and a module the project enables states what it needs).
   Confirm both are on `PATH` (`git --version`, `bash --version`). If either is missing, stop
   here and tell the human what to install — nothing else in this skill can run without them.
@@ -23,7 +23,7 @@ your memory of it.
   nothing says so. If it is older, stop here and tell the human to update Claude Code first.
 - **The Claude Code hooks are opt-in.** Until `.claude/settings.json` exists, the editor-tool hat gate and the
   agent record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
-  `./scripts/check-board.sh` reads it back (its "git hooks:" line; `--full` always prints it on a started tree), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
+  `./scripts/check-board.sh` reads it back (its "git hooks:" line, which a default run prints only as a warning), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
   Activating them is the human's decision, not yours, and the harness will refuse your own write of
   that file. Hand the human this act: in your own terminal, at the project root, run
   `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve

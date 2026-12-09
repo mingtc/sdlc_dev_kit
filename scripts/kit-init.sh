@@ -146,7 +146,9 @@ Options:
                       your gates in that table by hand before the first landing.
   --prep-command <C>  Declare <C> as POST_MERGE_PREP in scripts/config.sh: the command
                       that prepares each fresh worktree the landing gate runs in (an
-                      install-from-lockfile step). That tree holds tracked files only,
+                      install-from-lockfile step; on a tree with no lockfile or manifest
+                      yet, leave the flag out and declare it once the stack's first
+                      manifest exists). That tree holds tracked files only,
                       so a gate whose tests need installed dependencies passes in your
                       checkout and fails there until this is declared. <C> is run by
                       `sh -c`, so shell syntax is allowed; it must be one line without

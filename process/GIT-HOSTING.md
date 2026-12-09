@@ -94,7 +94,7 @@ copies: README.md scripts/kit-init.sh
 RULE-COPIES:END -->
 
 **If the commit-message hook is already wired**, step 2's commit needs a subject the hook accepts
-(a role-prefixed subject, or the hook's own documented bypass) — see the hook and the setup script
+(declare the hat as step 2 does, `KIT_COMMIT_HAT=PM`) — see the hook and the setup script
 under [`../scripts/`](../scripts/). Wiring the hooks *after* the initial commit avoids the
 question entirely.
 

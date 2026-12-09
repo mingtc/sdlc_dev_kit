@@ -262,7 +262,7 @@ when you want to know how a stranger meets what you shipped.
 - **`scripts/config.sh`'s `CODE_GLOBS` and `TEST_GLOBS` are filled, or declared deliberately
   empty.** Both ship empty on purpose, which their entries in `scripts/lib/config-lib.sh` read as
   UNDECLARED — UNENFORCED, not "no code or tests exist" — so `scripts/githooks/pre-commit` and
-  `scripts/finish-pr.sh`'s ablation check stay silently off until you act. Fill either with your
+  `scripts/finish-pr.sh`'s ablation check stay silently off until you act (declaring `TEST_GLOBS` arms the ablation rule for every card that edits a path it names). Fill either with your
   globs, or, if a seam genuinely has none, declare it empty on purpose in the form `config-lib.sh`
   documents for each (one entry that matches nothing on purpose takes `# DECLARED NONE — <why>` on
   its line) —

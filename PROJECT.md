@@ -45,7 +45,7 @@ the whole file.**
 
 ## Build order — what is being built now, and what is deliberately not yet
 
-> Role docs (`pm.md`, `dev.md`, `orchestrator.md`) read this section. Not a dated plan — what is
+> `pm.md` and `orchestrator.md` read this section. Not a dated plan — what is
 > in scope now.
 
 **The current layer — what a new issue may be about:**
@@ -89,11 +89,11 @@ every caller, so those rows record what the kit does; the other shipped scripts 
 too. What stays yours is what goes INSIDE them: the gates `verify.sh` runs, the statuses your board
 carries, and the values `config.sh` holds.
 
-**A command the sheet ships filled is the kit's shipped default: leave it.** Change one only if you
+**A command this table ships filled is the kit's shipped default: leave it.** Change one only if you
 reimplement the gate in another toolchain, and then the contract sheet, not the row, is what you must
 satisfy. Write `TODO` where a command is not yet known, and `N/A` with the reason for a gate you do
 not keep, rather than deleting the row. Fill the blanks, the rows with no shipped script; once every
-blank in this table is filled, delete this sentence.
+blank in this table is filled, delete this paragraph.
 
 | Gate | Your command | The contract it implements |
 |---|---|---|
