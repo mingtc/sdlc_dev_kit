@@ -2208,25 +2208,25 @@ case_the_token_tools_write_what_the_design_type_reads_and_the_audit_measures_it(
   mkdir -p "$d"
   node "$m/m3-tokens.mjs" '#2F6FEB' --name app --out "$d/a/requirements/design/tokens" >/dev/null 2>&1 || cf "(a) m3-tokens.mjs did not run on a seed"
   node "$m/m3-tokens.mjs" '#2F6FEB' --name app --out "$d/b" >/dev/null 2>&1
-  # (a2) a usage request succeeds and prints the usage; a call with no seed still refuses with 64
+  # (a2) a usage request succeeds and prints the usage; a call with no seed still refuses with 2
   out="$(node "$m/m3-tokens.mjs" --help 2>&1)"; i=$?
   { [ "$i" -eq 0 ] && printf '%s' "$out" | grep -F 'usage: m3-tokens.mjs' >/dev/null; } || cf "(a2) m3-tokens.mjs --help does not exit 0 with its usage (exit $i): $out"
   node "$m/m3-tokens.mjs" >/dev/null 2>&1; i=$?
-  [ "$i" -eq 64 ] || cf "(a2) m3-tokens.mjs with no seed does not exit 64 (exit $i)"
-  # (a5) every argument error refuses with the usage and exit 64, and writes nothing: a name or a directory with no value, an unknown flag, two seeds, a bad seed
+  [ "$i" -eq 2 ] || cf "(a2) m3-tokens.mjs with no seed does not exit 2 (exit $i)"
+  # (a5) every argument error refuses with the usage and exit 2 (the contract's usage status), and writes nothing: a name or a directory with no value, an unknown flag, two seeds, a bad seed
   mkdir -p "$d/args"
   for i in "--out $d/args/o1 --name" "--name app --out" "--bogus --out $d/args/o3" "#2F6FEB --out $d/args/o4" "#12345 --out $d/args/o5" "--name --out $d/args/o6" "--name --pin-primary --out $d/args/o7"; do
     # shellcheck disable=SC2086
     out="$(cd "$d/args" && node "$m/m3-tokens.mjs" '#2F6FEB' $i 2>&1)"; j=$?
-    { [ "$j" -eq 64 ] && printf '%s' "$out" | grep -F 'usage: m3-tokens.mjs' >/dev/null && ! printf '%s' "$out" | grep -F 'TypeError' >/dev/null; } || cf "(a5) m3-tokens.mjs '#2F6FEB' $i does not refuse with the usage and exit 64 (exit $j): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
+    { [ "$j" -eq 2 ] && printf '%s' "$out" | grep -F 'usage: m3-tokens.mjs' >/dev/null && ! printf '%s' "$out" | grep -F 'TypeError' >/dev/null; } || cf "(a5) m3-tokens.mjs '#2F6FEB' $i does not refuse with the usage and exit 2 (exit $j): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
   done
   [ -z "$(find "$d/args" -type f 2>/dev/null)" ] || cf "(a5) a refused m3-tokens.mjs call wrote files: $(find "$d/args" -type f | tr '\n' ' ')"
   # (a6) an empty value is no value, whatever the word splitting above would do with it: refused with the usage, nothing written
   mkdir -p "$d/args6"
   out="$(cd "$d/args6" && node "$m/m3-tokens.mjs" '#2F6FEB' --name '' --out "$d/args6/e1" 2>&1)"; j=$?
-  { [ "$j" -eq 64 ] && printf '%s' "$out" | grep -F 'usage: m3-tokens.mjs' >/dev/null; } || cf "(a6) m3-tokens.mjs --name '' is not refused with the usage and exit 64 (exit $j): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
+  { [ "$j" -eq 2 ] && printf '%s' "$out" | grep -F 'usage: m3-tokens.mjs' >/dev/null; } || cf "(a6) m3-tokens.mjs --name '' is not refused with the usage and exit 2 (exit $j): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
   out="$(cd "$d/args6" && node "$m/m3-tokens.mjs" '#2F6FEB' --out '' 2>&1)"; j=$?
-  { [ "$j" -eq 64 ] && printf '%s' "$out" | grep -F 'usage: m3-tokens.mjs' >/dev/null && ! printf '%s' "$out" | grep -F 'ENOENT' >/dev/null; } || cf "(a6) m3-tokens.mjs --out '' is not refused with the usage and exit 64 (exit $j): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
+  { [ "$j" -eq 2 ] && printf '%s' "$out" | grep -F 'usage: m3-tokens.mjs' >/dev/null && ! printf '%s' "$out" | grep -F 'ENOENT' >/dev/null; } || cf "(a6) m3-tokens.mjs --out '' is not refused with the usage and exit 2 (exit $j): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
   [ -z "$(find "$d/args6" -type f 2>/dev/null)" ] || cf "(a6) a refused empty-value call wrote files: $(find "$d/args6" -type f | tr '\n' ' ')"
   # (a4) the parsed suffix: a hyphen-led value is taken spaced or with an =, the last --suffix wins, and the parser's own option name is not swallowed
   for i in "--suffix -x|-x" "--suffix=-x|-x" "--suffix -x --suffix -y|-y"; do
