@@ -1156,6 +1156,8 @@ case_stop_ask_hook_classifies_turn_endings() {
 " SUBLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR=none \
     _t_row den-main-blocks block "$P1" false
   _t_has den-main-blocks 'Read tool'; _t_has den-main-blocks 'that spelling only'; _t_has den-main-blocks 'one command per call'
+  _t_has den-main-blocks 'Do not repeat the refused command'; _t_has den-main-blocks 'each call is judged on its own'
+  _t_has den-main-blocks 'not a workaround'
   # (den-b) the same denial and a LATER Stop block attachment: ALLOW, it was already answered once (no loop).
   MAINLINES="$(_t_denial "$P1" "$T1" false; _t_stopblock "$T2")
 " SUBLINES= WANT_SUBSTR= WANT_ERR=none \

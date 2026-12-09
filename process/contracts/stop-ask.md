@@ -57,10 +57,16 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   pinned harness version; a version that moves it makes the arm see less, never more, because the key
   is unchanged and an absent file reads as no denial.)
 - **A denial block names the route and lists nothing else.** It says that the refusal covers that
-  spelling only, never the session; to run the command the skill gives exactly as written, one command
-  per call; to read files with the Read tool; and to carry on with the board. *Why:* the profile
-  is the one home of what is allowed, and a second list in a reason goes stale; what the model needs at
-  the moment of a refusal is permission to continue, which the harness's own text withholds.
+  spelling only, never the session, however the harness words it (each call is judged on its own, a
+  command the unattended profile allows still runs, and the next step's own command is not a
+  workaround); not to repeat the refused command; to run the command the skill
+  gives exactly as written, one command per call; to read files with the Read tool; and to carry on with
+  the board. *Why:* the profile is the one home of what is allowed, and a second list in a reason goes
+  stale; what the model needs at the moment of a refusal is permission to continue, which the harness's
+  own text withholds. And a model told only that the refusal "covers that spelling" was seen to repeat
+  the same spelling, be refused again and stop, so the reason says outright not to. Another read the
+  harness's "Permission to use Bash has been denied" as a refusal of all of Bash, and running a different
+  command as the workaround that text warns against, and stopped: the reason answers both readings.
 - **A blocked turn is told where to put the question, not merely that it was wrong to end.** The
   block names [`scripts/ask.sh`](../../scripts/ask.sh) and the working-default shape it needs.
   *Why:* a block with no instruction produces a second, differently-worded unaddressed question

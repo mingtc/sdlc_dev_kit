@@ -34,7 +34,10 @@
 #            cannot be read, ALLOWS this arm (the question arm still judges) and prints ONE line on stderr
 #            saying why: a parsing defect never holds a session open.
 # The reason lists no allowed commands (the profile is their one home): it says the refusal covers that
-# spelling only, to run the command the skill gives as written, one per call, to read files with the
+# spelling only however the harness words it (each call is judged on its own; a live replay read the harness's
+# "Permission to use Bash has been denied" as all of Bash and stopped), that the next step's own command is not
+# a workaround, not to repeat the refused command (a live replay repeated it and was refused again),
+# to run the command the skill gives as written, one per call, to read files with the
 # Read tool, and to carry on. Each block follows a refusal the session has not yet been told about, so the
 # arm cannot loop on its own; the session's turn and budget caps bound a session that keeps being refused.
 #
@@ -123,7 +126,7 @@ _denial_is_new() {
 
 if _denial_is_new; then
   # The reason is embedded in JSON unescaped, so it must hold no double quote and no backslash.
-  denial_reason="A tool call this turn was refused by the harness. That refusal covers that spelling only, never the session or the work, and it is not a reason to stop or to wait for anyone: nobody is here to decide. Run the command the skill or role doc gives, exactly as written, one command per call (for example printenv KIT_UNATTENDED reads the unattended flag; do not join it to another command, wrap it in echo or add a prefix), read files with the Read tool, and carry on with the board. If the refused step was not essential, take the next step without it."
+  denial_reason="A tool call this turn was refused by the harness. However the refusal is worded, it covers that spelling only, never the session or the work: each call is judged on its own, a command this project's unattended profile allows still runs, and running the next step's own command is not a workaround. The refusal is not a reason to stop or to wait for anyone: nobody is here to decide. Do not repeat the refused command: the same spelling is refused again. Run the command the skill or role doc gives, exactly as written, one command per call (for example printenv KIT_UNATTENDED reads the unattended flag; do not join it to another command, wrap it in echo or add a prefix), read files with the Read tool, and carry on with the board. If the refused step was not essential, take the next step without it."
   printf '{"decision":"block","reason":"%s"}' "$denial_reason"
   exit 0
 fi
