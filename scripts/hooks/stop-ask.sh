@@ -18,7 +18,9 @@
 # from the transcript, not from that flag. What it reads, and nothing else (it never reads the harness's
 # prose, which differs by version and mode):
 #   KEY      a transcript row (one JSON object per line) that holds, UNESCAPED, "type":"user",
-#            "toolDenialKind":"permission-rule" and "decision":"reject" (the row's permissionDecision),
+#            "toolDenialKind":"permission-rule", "decision":"reject" and "source":"config" (the row's
+#            permissionDecision; a PreToolUse hook's deny, such as the role gate's, is written with the same
+#            kind and decision but "source":"hook", and names its own route, so it is not this arm's),
 #            and, when the payload has a prompt_id, "promptId":"<that id>". NEVER is_error alone:
 #            "type":"api-request-blob" rows replay the same is_error tool_result blocks with no
 #            toolDenialKind, so is_error counts one refusal several times. A tool result that merely
@@ -32,7 +34,9 @@
 #            same one, with no state file. Timestamps are the harness's ISO strings and compare as text.
 #   FAILURE  a transcript_path that is absent from the payload, missing or unreadable, or a payload that
 #            cannot be read, ALLOWS this arm (the question arm still judges) and prints ONE line on stderr
-#            saying why: a parsing defect never holds a session open.
+#            saying why: a parsing defect never holds a session open. So does a guard it cannot read: a Stop
+#            block row with no timestamp, or stop_hook_active true with no Stop block in the transcript (the
+#            block the flag proves is not where this arm looks, so it would re-block the same refusal forever).
 # The reason lists no allowed commands (the profile is their one home): it says the refusal covers that
 # spelling only however the harness words it (each call is judged on its own; a live replay read the harness's
 # "Permission to use Bash has been denied" as all of Bash and stopped), that the next step's own command is not
@@ -99,17 +103,22 @@ _note() { printf 'stop-ask.sh: %s\n' "$1" >&2; }
 # _denial_is_new — exit 0 when a denial row of this turn is newer than the last Stop block; 1 when none is;
 # 2 when the transcript could not be read (one stderr line says why).
 _denial_is_new() {
-  local tp pid since f hit
+  local tp pid since f hit active
   tp="$(_json_str_field '"transcript_path"' 2>/dev/null)" || tp=""
   if [ -z "$tp" ]; then _note "no transcript_path in the Stop payload; the denial arm did not run"; return 2; fi
   tp="$(printf '%s' "$tp" | sed -e 's/\\\//\//g' -e 's/\\\\/\\/g')"
   if [ ! -f "$tp" ] || [ ! -r "$tp" ]; then _note "transcript_path is missing or unreadable ($tp); the denial arm did not run"; return 2; fi
   pid="$(_json_str_field '"prompt_id"' 2>/dev/null || true)"
+  active="$(_json_bool_field '"stop_hook_active"' 2>/dev/null || true)"
   since="$(LC_ALL=C awk '
     function stamp(s,   i, r) { i = index(s, "\"timestamp\":\""); if (!i) return ""; r = substr(s, i + 13); return substr(r, 1, index(r, "\"") - 1) }
     index($0, "\"type\":\"attachment\"") && index($0, "\"type\":\"hook_blocking_error\"") && index($0, "\"hookName\":\"Stop\"") {
-      t = stamp($0); if ((t "") > (m "")) m = t }
-    END { print m }' "$tp")" || { _note "could not read $tp; the denial arm did not run"; return 2; }
+      t = stamp($0); if (t == "") blind = 1; else if ((t "") > (m "")) m = t }
+    END { if (blind) print "BLIND"; else print m }' "$tp")" || { _note "could not read $tp; the denial arm did not run"; return 2; }
+  # BLIND: the loop guard reads the block's trace, so a trace it cannot date, or a block the flag proves but the
+  # transcript does not show (a harness that renamed the attachment), would re-block the same refusal at every stop.
+  if [ "$since" = "BLIND" ]; then _note "a Stop block in $tp has no timestamp; the denial arm did not run"; return 2; fi
+  if [ -z "$since" ] && [ "$active" = "true" ]; then _note "stop_hook_active is true but $tp shows no Stop block; the denial arm did not run"; return 2; fi
   set -- "$tp"
   for f in "${tp%.jsonl}"/subagents/agent-*.jsonl; do
     if [ -f "$f" ] && [ -r "$f" ]; then set -- "$@" "$f"; fi
@@ -118,6 +127,7 @@ _denial_is_new() {
     function stamp(s,   i, r) { i = index(s, "\"timestamp\":\""); if (!i) return ""; r = substr(s, i + 13); return substr(r, 1, index(r, "\"") - 1) }
     index($0, "\"toolDenialKind\":\"permission-rule\"") == 0 { next }
     index($0, "\"decision\":\"reject\"") == 0 { next }
+    index($0, "\"source\":\"config\"") == 0 { next }
     index($0, "\"type\":\"user\"") == 0 { next }
     pid != "" && index($0, "\"promptId\":\"" pid "\"") == 0 { next }
     { t = stamp($0); if (since == "" || (t "") > (since "")) { print "1"; exit } }' "$@")" || { _note "could not read the transcript or a leg's file under ${tp%.jsonl}; the denial arm did not run"; return 2; }

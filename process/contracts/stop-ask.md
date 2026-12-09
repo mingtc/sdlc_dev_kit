@@ -40,11 +40,17 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   latest Stop block recorded there (any Stop hook's block counts; with no block recorded, every denial
   is new). *Why:* a session refused a second call after being told how to carry on needs telling again,
   and a session whose one refusal was already answered must not be held for it twice. The guard is
-  read from the transcript, so it needs no state file and survives a restarted hook.
+  read from the transcript, so it needs no state file and survives a restarted hook. **A guard it
+  cannot read fails open:** a Stop block row with no timestamp, or `stop_hook_active` true with no Stop
+  block in the transcript, allows the stop with one stderr line. *Why:* the flag proves a block happened
+  that the transcript does not show where the arm looks (a harness that renamed the block's trace), and
+  without the trace every stop would re-block the same refusal until the session's caps ended it.
 - **What the denial arm keys on is stated, and it is a field, not prose.** A denial is a transcript
   row (one JSON object per line) that holds, unescaped, `"type":"user"`, `"toolDenialKind":"permission-rule"`
-  and `"decision":"reject"`, and, when the payload names a `prompt_id`, `"promptId":"<that id>"`. It is
-  never `is_error` alone, and never the harness's wording. *Why:* the transcript also holds
+  `"decision":"reject"` and `"source":"config"`, and, when the payload names a `prompt_id`,
+  `"promptId":"<that id>"`. It is never `is_error` alone, and never the harness's wording. A PreToolUse
+  hook's deny (the role gate's, for one) is written with the same kind and decision but
+  `"source":"hook"`, and is not this arm's: that hook prints its own route. *Why:* the transcript also holds
   `"type":"api-request-blob"` rows that replay the same `is_error` tool results with no
   `toolDenialKind`, so `is_error` counts one refusal several times; a tool result that only QUOTES the
   field sits inside a JSON string, where its quotes are escaped, so an unescaped match cannot read it;
@@ -54,8 +60,9 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   stamped with the parent turn's `promptId`. The arm reads both, and the loop guard's timestamp is
   the main transcript's. *Why:* a leg's refusal reaches the orchestrator only as prose in the leg's
   hand-back; a hook that read only the main file would never see it. (The shape was measured on one
-  pinned harness version; a version that moves it makes the arm see less, never more, because the key
-  is unchanged and an absent file reads as no denial.)
+  pinned harness version; a version that moves the denial row makes the arm see less, never more,
+  because the key is unchanged and an absent file reads as no denial; a version that moves the Stop
+  block's trace is caught by the fail-open rule above, not by this one.)
 - **A denial block names the route and lists nothing else.** It says that the refusal covers that
   spelling only, never the session, however the harness words it (each call is judged on its own, a
   command the unattended profile allows still runs, and the next step's own command is not a

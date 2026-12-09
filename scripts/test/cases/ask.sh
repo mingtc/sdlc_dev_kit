@@ -1117,8 +1117,10 @@ case_stop_ask_hook_classifies_turn_endings() {
   # <transcript without .jsonl>/subagents/agent-*.jsonl). Nothing here is copied from a real session.
   local P1='11111111-1111-4111-8111-111111111111' P2='22222222-2222-4222-8222-222222222222'
   local T1='2026-01-01T10:00:01.000Z' T2='2026-01-01T10:00:05.000Z' T3='2026-01-01T10:00:09.000Z'
-  _t_denial() {   # <prompt id> <timestamp> <sidechain: true|false>
-    printf '{"parentUuid":"u0","isSidechain":%s,"promptId":"%s","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Permission to use Bash has been denied (fixture text).","is_error":true,"tool_use_id":"toolu_fx"}]},"uuid":"d-%s","timestamp":"%s","toolUseResult":"Error: Permission to use Bash has been denied (fixture text).","toolDenialKind":"permission-rule","sourceToolAssistantUUID":"a0","permissionDecision":{"decision":"reject","source":"config","reasonType":"mode","reasonCode":"mode:dontAsk"},"userType":"external","cwd":"/fixture","sessionId":"S"}\n' "$3" "$1" "$2" "$2"
+  _t_denial() {   # <prompt id> <timestamp> <sidechain: true|false> [<source: config (the harness) | hook>]
+    local src="${4:-config}" rt="mode" rc="mode:dontAsk"
+    [ "$src" = config ] || { rt="hook"; rc="hook:PreToolUse"; }
+    printf '{"parentUuid":"u0","isSidechain":%s,"promptId":"%s","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Permission to use Bash has been denied (fixture text).","is_error":true,"tool_use_id":"toolu_fx"}]},"uuid":"d-%s","timestamp":"%s","toolUseResult":"Error: Permission to use Bash has been denied (fixture text).","toolDenialKind":"permission-rule","sourceToolAssistantUUID":"a0","permissionDecision":{"decision":"reject","source":"%s","reasonType":"%s","reasonCode":"%s"},"userType":"external","cwd":"/fixture","sessionId":"S"}\n' "$3" "$1" "$2" "$2" "$src" "$rt" "$rc"
   }
   _t_stopblock() {   # <timestamp> [<hook name>]
     printf '{"parentUuid":"u1","isSidechain":false,"attachment":{"type":"hook_blocking_error","hookName":"%s","toolUseID":"x","hookEvent":"%s","blockingError":{"blockingError":"fixture reason","command":"stop-ask.sh"}},"type":"attachment","uuid":"b-%s","timestamp":"%s","sessionId":"S"}\n' "${2:-Stop}" "${2:-Stop}" "$1" "$1"
@@ -1216,6 +1218,20 @@ case_stop_ask_hook_classifies_turn_endings() {
   MAINLINES="$(_t_denial "$P1" "$T1" false; _t_stopblock "$T2")
 " SUBLINES= WANT_SUBSTR= WANT_ERR= \
     _t_row den-answered-then-question-guarded allow "$P1" true 'Which colour do you prefer?'
+  # a PreToolUse hook's deny (the role gate's, say) is written with the same kind and decision but "source":"hook",
+  # and names its own route: not this arm's, ALLOW
+  MAINLINES="$(_t_denial "$P1" "$T1" false hook)
+" SUBLINES= WANT_SUBSTR= WANT_ERR=none \
+    _t_row den-hook-source-allows allow "$P1" false
+  # a guard this arm cannot read fails OPEN, or it would re-block the same refusal at every stop:
+  # stop_hook_active true with no Stop block in the transcript (a harness that moved the block's trace) ...
+  MAINLINES="$(_t_denial "$P1" "$T1" false)
+" SUBLINES= WANT_SUBSTR= WANT_ERR=some \
+    _t_row den-active-but-no-block-allows allow "$P1" true
+  # ... and a Stop block row with no timestamp
+  MAINLINES="$(_t_denial "$P1" "$T1" false; printf '%s\n' '{"parentUuid":"u1","isSidechain":false,"attachment":{"type":"hook_blocking_error","hookName":"Stop","toolUseID":"x","hookEvent":"Stop","blockingError":{"blockingError":"fixture reason","command":"stop-ask.sh"}},"type":"attachment","uuid":"b-nostamp","sessionId":"S"}')
+" SUBLINES= WANT_SUBSTR= WANT_ERR=some \
+    _t_row den-unstamped-block-allows allow "$P1" true
   # (den-g) fail open with one stderr line: a transcript that is missing, one that is unreadable, a payload with no transcript_path, an unparseable payload
   _row den-missing-transcript-allows "$(_t_payload "$tmp/no-such-dir/main.jsonl" "$P1" false)" allow '' some
   _t_denial "$P1" "$T1" false > "$tmp/unreadable.jsonl"; chmod 000 "$tmp/unreadable.jsonl"
@@ -1830,9 +1846,11 @@ EOF
   done <<EOF
 $entries
 EOF
-  # step 0 of the orchestrate skill gives the read of the unattended flag as its own call, beside the board listing, and the profile allows each as written
+  # the orchestrate skill gives the read of the unattended flag as its own call, beside the board listing, and the profile
+  # allows each as written. The extraction reads every code span in the skill, not one step: the row proves the skill
+  # gives the spelling somewhere, never where.
   for k in 'printenv KIT_UNATTENDED' 'ls progress/*/'; do
-    _up_start_cmds "$t/.claude/skills/orchestrate/SKILL.md" | grep -Fx -- "$k" >/dev/null || cf "(k) the orchestrate skill's step 0 does not give \`$k\` as a command: an unattended session invents its own spelling, and the harness refuses it with a message that says to stop"
+    _up_start_cmds "$t/.claude/skills/orchestrate/SKILL.md" | grep -Fx -- "$k" >/dev/null || cf "(k) the orchestrate skill gives \`$k\` nowhere as a command: an unattended session invents its own spelling, and the harness refuses it with a message that says to stop"
     d="$(_up_bash "$f" "$k")"; [ "$d" = allowed ] || cf "(k) the unattended profile does not allow \`$k\`, which the orchestrate skill gives ($d)"
   done
   # the orchestrate skill's dispatch step says, once, what a leg's brief names and that one refused call is not every command refused
