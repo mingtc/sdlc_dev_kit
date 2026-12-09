@@ -968,7 +968,9 @@ case_run_report_template_has_a_no_pack_banner_and_runners_name_it() {
 # =============================================================================
 # CASE — scripts/hooks/stop-ask.sh BLOCKS A TURN WHOSE FINAL PARAGRAPH ASKS, ONCE, AND ALLOWS
 # EVERY OTHER SHAPE: a statement ending, the loop-guarded re-invocation, a question in an earlier
-# paragraph, a "?" in code or a URL, and an unparseable/empty payload.
+# paragraph, a "?" in code or a URL, and an unparseable/empty payload. It ALSO blocks a stop after a
+# harness permission DENIAL (the second arm, rows "den-*" below), once per new denial, with the loop
+# guard read from the transcript, not from stop_hook_active.
 #
 # RED FIRST against HEAD (no scripts/hooks/stop-ask.sh exists yet): every row below either finds
 # no script to run (hook absent) or, once a placeholder exists, mis-classifies — this case is
@@ -984,13 +986,20 @@ case_stop_ask_hook_classifies_turn_endings() {
 
   local tmp; tmp="$(mktemp -d)" || _fixture_die "case_stop_ask_hook_classifies_turn_endings: mktemp -d failed"
 
-  # _row <label> <payload-json> <want: block|allow> [<substring expected in the reason, block only>]
+  # _row <label> <payload-json> <want: block|allow> [<substring expected in the reason, block only>] [<err: some|none>]
+  # stdout is the decision; stderr is read apart from it (the denial arm says why on stderr when it cannot read the transcript).
   _row() {
-    local label="$1" payload="$2" want="$3" want_substr="${4:-}"
-    local f="$tmp/$label.json" out rc
+    local label="$1" payload="$2" want="$3" want_substr="${4:-}" want_err="${5:-}"
+    local f="$tmp/$label.json" out rc err
     printf '%s\n' "$payload" > "$f"
-    out="$("$hook" < "$f" 2>&1)"; rc=$?
+    out="$("$hook" < "$f" 2>"$tmp/$label.err")"; rc=$?
+    err="$(cat "$tmp/$label.err")"
+    printf '%s' "$out" > "$tmp/$label.out"
     [ "$rc" -eq 0 ] || { cf "($label) hook exited $rc, want 0 (a hook must never itself fail the Stop event)"; return; }
+    case "$want_err" in
+      some) [ -n "$err" ] || cf "($label) expected one stderr line saying why the transcript was not read, got none" ;;
+      none) [ -z "$err" ] || cf "($label) expected no stderr, got: $(printf '%s' "$err" | cut -c1-200)" ;;
+    esac
     case "$want" in
       block)
         case "$out" in
@@ -1101,6 +1110,138 @@ case_stop_ask_hook_classifies_turn_endings() {
   _row loop-guard-question-then-offer \
     '{"stop_hook_active":true,"last_assistant_message":"Do you want me to start now?\nIf not, I will leave it parked."}' \
     allow
+
+  # ---- THE DENIAL ARM: rows built from synthetic transcripts in the measured shapes (compact JSONL; a harness denial is
+  # a "user" row carrying "toolDenialKind":"permission-rule" and "permissionDecision":{"decision":"reject",...}; a Stop block
+  # is an "attachment" row whose attachment is a "hook_blocking_error" from hook "Stop"; a leg's denial sits in
+  # <transcript without .jsonl>/subagents/agent-*.jsonl). Nothing here is copied from a real session.
+  local P1='11111111-1111-4111-8111-111111111111' P2='22222222-2222-4222-8222-222222222222'
+  local T1='2026-01-01T10:00:01.000Z' T2='2026-01-01T10:00:05.000Z' T3='2026-01-01T10:00:09.000Z'
+  _t_denial() {   # <prompt id> <timestamp> <sidechain: true|false> [<source: config (the harness) | hook>]
+    local src="${4:-config}" rt="mode" rc="mode:dontAsk"
+    [ "$src" = config ] || { rt="hook"; rc="hook:PreToolUse"; }
+    printf '{"parentUuid":"u0","isSidechain":%s,"promptId":"%s","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Permission to use Bash has been denied (fixture text).","is_error":true,"tool_use_id":"toolu_fx"}]},"uuid":"d-%s","timestamp":"%s","toolUseResult":"Error: Permission to use Bash has been denied (fixture text).","toolDenialKind":"permission-rule","sourceToolAssistantUUID":"a0","permissionDecision":{"decision":"reject","source":"%s","reasonType":"%s","reasonCode":"%s"},"userType":"external","cwd":"/fixture","sessionId":"S"}\n' "$3" "$1" "$2" "$2" "$src" "$rt" "$rc"
+  }
+  _t_stopblock() {   # <timestamp> [<hook name>]
+    printf '{"parentUuid":"u1","isSidechain":false,"attachment":{"type":"hook_blocking_error","hookName":"%s","toolUseID":"x","hookEvent":"%s","blockingError":{"blockingError":"fixture reason","command":"stop-ask.sh"}},"type":"attachment","uuid":"b-%s","timestamp":"%s","sessionId":"S"}\n' "${2:-Stop}" "${2:-Stop}" "$1" "$1"
+  }
+  _t_blob() {   # an api-request-blob row: the same is_error tool_result, no toolDenialKind
+    printf '{"type":"api-request-blob","sessionId":"S","hash":"h1","messages":[{"role":"user","content":[{"type":"tool_result","content":"Permission to use Bash has been denied (fixture text).","is_error":true,"tool_use_id":"toolu_fx"}]}]}\n'
+  }
+  _t_quote() {   # a tool result that only QUOTES the denial's fields: inside a JSON string, so every quote is escaped
+    printf '%s\n' '{"parentUuid":"u2","isSidechain":false,"promptId":"11111111-1111-4111-8111-111111111111","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"a refusal is written as {\"type\":\"user\",\"toolDenialKind\":\"permission-rule\",\"permissionDecision\":{\"decision\":\"reject\"}} in the transcript","tool_use_id":"toolu_q"}]},"uuid":"q1","timestamp":"2026-01-01T10:00:03.000Z"}'
+  }
+  _t_chatter() {   # an ordinary assistant row: <prompt id> <timestamp>
+    printf '{"parentUuid":"u0","isSidechain":false,"promptId":"%s","type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"working"}]},"uuid":"a-%s","timestamp":"%s"}\n' "$1" "$2" "$2"
+  }
+  _t_payload() {   # <transcript path> <prompt id, or empty for none> <stop_hook_active> [<last message>]
+    local pidpart=""
+    [ -z "$2" ] || pidpart="\"prompt_id\":\"$2\","
+    printf '{"session_id":"S","transcript_path":"%s","cwd":"/fixture",%s"stop_hook_active":%s,"last_assistant_message":"%s"}' "$1" "$pidpart" "$3" "${4:-Done. Nothing else to report.}"
+  }
+  # _t_row <label> <want> <prompt id in the payload> <stop_hook_active> [<last message>]
+  # reads MAINLINES (the main transcript), SUBLINES (a leg's file, when set), WANT_SUBSTR and WANT_ERR from the environment of the call.
+  _t_row() {
+    local label="$1" want="$2" pid="$3" active="$4" msg="${5:-}"
+    mkdir -p "$tmp/$label"
+    printf '%s' "${MAINLINES:-}" > "$tmp/$label/main.jsonl"
+    if [ -n "${SUBLINES:-}" ]; then
+      mkdir -p "$tmp/$label/main/subagents"
+      printf '%s' "$SUBLINES" > "$tmp/$label/main/subagents/agent-x.jsonl"
+    fi
+    _row "$label" "$(_t_payload "$tmp/$label/main.jsonl" "$pid" "$active" "$msg")" "$want" "${WANT_SUBSTR:-}" "${WANT_ERR:-}"
+  }
+  _t_has() { case "$(cat "$tmp/$1.out")" in *"$2"*) : ;; *) cf "($1) block reason does not say '$2'" ;; esac; }
+
+  # (den-a) a denial row of this prompt in the main transcript: BLOCK, valid JSON, the reason names the route.
+  MAINLINES="$(_t_chatter "$P1" "$T1"; _t_denial "$P1" "$T2" false)
+" SUBLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR=none \
+    _t_row den-main-blocks block "$P1" false
+  _t_has den-main-blocks 'Read tool'; _t_has den-main-blocks 'that spelling only'; _t_has den-main-blocks 'one command per call'
+  _t_has den-main-blocks 'Do not repeat the refused command'; _t_has den-main-blocks 'each call is judged on its own'
+  _t_has den-main-blocks 'not a workaround'
+  # (den-b) the same denial and a LATER Stop block attachment: ALLOW, it was already answered once (no loop).
+  MAINLINES="$(_t_denial "$P1" "$T1" false; _t_stopblock "$T2")
+" SUBLINES= WANT_SUBSTR= WANT_ERR=none \
+    _t_row den-answered-allows allow "$P1" true
+  # (den-c) a NEW denial after that attachment: BLOCK again, even with stop_hook_active true.
+  MAINLINES="$(_t_denial "$P1" "$T1" false; _t_stopblock "$T2"; _t_denial "$P1" "$T3" false)
+" SUBLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
+    _t_row den-new-after-block-blocks block "$P1" true
+  # a denial stamped the same instant as the block is not LATER than it: ALLOW (strictly later)
+  MAINLINES="$(_t_denial "$P1" "$T2" false; _t_stopblock "$T2")
+" SUBLINES= WANT_SUBSTR= WANT_ERR= \
+    _t_row den-same-instant-allows allow "$P1" true
+  # an attachment from a hook that is not Stop is not a Stop block: the denial still blocks
+  MAINLINES="$(_t_denial "$P1" "$T1" false; _t_stopblock "$T2" PreToolUse)
+" SUBLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
+    _t_row den-other-hook-attachment-blocks block "$P1" false
+  # (den-d) a denial only in a dispatched leg's file: BLOCK (the main transcript holds none)
+  MAINLINES="$(_t_chatter "$P1" "$T1")
+" SUBLINES="$(_t_denial "$P1" "$T2" true)
+" WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
+    _t_row den-leg-only-blocks block "$P1" false
+  # the leg's denial is answered by a LATER Stop block of the main transcript: ALLOW; a newer leg denial blocks again
+  MAINLINES="$(_t_stopblock "$T2")
+" SUBLINES="$(_t_denial "$P1" "$T1" true)
+" WANT_SUBSTR= WANT_ERR= \
+    _t_row den-leg-answered-allows allow "$P1" true
+  MAINLINES="$(_t_stopblock "$T2")
+" SUBLINES="$(_t_denial "$P1" "$T1" true; _t_denial "$P1" "$T3" true)
+" WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
+    _t_row den-leg-new-after-block-blocks block "$P1" true
+  # (den-e) api-request-blob rows replay the same is_error results with no toolDenialKind: ALLOW
+  MAINLINES="$(_t_blob; _t_chatter "$P1" "$T1"; _t_blob)
+" SUBLINES= WANT_SUBSTR= WANT_ERR=none \
+    _t_row den-blob-only-allows allow "$P1" false
+  # the same blob rows with no prompt_id in the payload (the whole transcript is judged, so only the key can tell them from a denial): ALLOW
+  MAINLINES="$(_t_blob; _t_blob)
+" SUBLINES= WANT_SUBSTR= WANT_ERR=none \
+    _t_row den-blob-only-whole-transcript-allows allow "" false
+  # (den-f) a tool result that only quotes the denial's fields: ALLOW
+  MAINLINES="$(_t_quote)
+" SUBLINES= WANT_SUBSTR= WANT_ERR=none \
+    _t_row den-quoted-text-allows allow "$P1" false
+  # (den-h) a denial of a DIFFERENT prompt, in the main transcript and in a leg's file: ALLOW
+  MAINLINES="$(_t_denial "$P2" "$T1" false)
+" SUBLINES="$(_t_denial "$P2" "$T2" true)
+" WANT_SUBSTR= WANT_ERR=none \
+    _t_row den-other-prompt-allows allow "$P1" false
+  # a payload with no prompt_id judges the whole transcript: the denial blocks
+  MAINLINES="$(_t_denial "$P2" "$T1" false)
+" SUBLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
+    _t_row den-no-prompt-id-blocks block "" false
+  # the question arm still runs when the denial arm allows, and its loop guard holds
+  MAINLINES="$(_t_denial "$P1" "$T1" false; _t_stopblock "$T2")
+" SUBLINES= WANT_SUBSTR='ask.sh' WANT_ERR= \
+    _t_row den-answered-then-question-asks block "$P1" false 'Which colour do you prefer?'
+  MAINLINES="$(_t_denial "$P1" "$T1" false; _t_stopblock "$T2")
+" SUBLINES= WANT_SUBSTR= WANT_ERR= \
+    _t_row den-answered-then-question-guarded allow "$P1" true 'Which colour do you prefer?'
+  # a PreToolUse hook's deny (the role gate's, say) is written with the same kind and decision but "source":"hook",
+  # and names its own route: not this arm's, ALLOW
+  MAINLINES="$(_t_denial "$P1" "$T1" false hook)
+" SUBLINES= WANT_SUBSTR= WANT_ERR=none \
+    _t_row den-hook-source-allows allow "$P1" false
+  # a guard this arm cannot read fails OPEN, or it would re-block the same refusal at every stop:
+  # stop_hook_active true with no Stop block in the transcript (a harness that moved the block's trace) ...
+  MAINLINES="$(_t_denial "$P1" "$T1" false)
+" SUBLINES= WANT_SUBSTR= WANT_ERR=some \
+    _t_row den-active-but-no-block-allows allow "$P1" true
+  # ... and a Stop block row with no timestamp
+  MAINLINES="$(_t_denial "$P1" "$T1" false; printf '%s\n' '{"parentUuid":"u1","isSidechain":false,"attachment":{"type":"hook_blocking_error","hookName":"Stop","toolUseID":"x","hookEvent":"Stop","blockingError":{"blockingError":"fixture reason","command":"stop-ask.sh"}},"type":"attachment","uuid":"b-nostamp","sessionId":"S"}')
+" SUBLINES= WANT_SUBSTR= WANT_ERR=some \
+    _t_row den-unstamped-block-allows allow "$P1" true
+  # (den-g) fail open with one stderr line: a transcript that is missing, one that is unreadable, a payload with no transcript_path, an unparseable payload
+  _row den-missing-transcript-allows "$(_t_payload "$tmp/no-such-dir/main.jsonl" "$P1" false)" allow '' some
+  _t_denial "$P1" "$T1" false > "$tmp/unreadable.jsonl"; chmod 000 "$tmp/unreadable.jsonl"
+  if [ ! -r "$tmp/unreadable.jsonl" ]; then   # a superuser reads a mode-000 file: the row has no subject there
+    _row den-unreadable-transcript-allows "$(_t_payload "$tmp/unreadable.jsonl" "$P1" false)" allow '' some
+  fi
+  chmod 600 "$tmp/unreadable.jsonl"
+  _row den-no-transcript-path-allows '{"stop_hook_active":false,"last_assistant_message":"Done."}' allow '' some
+  _row den-unparseable-payload-allows 'this is not json at all' allow '' some
+  _row den-empty-payload-allows '' allow '' some
 
   rm -rf "$tmp"
   finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message"
@@ -1705,6 +1846,13 @@ EOF
   done <<EOF
 $entries
 EOF
+  # the orchestrate skill gives the read of the unattended flag as its own call, beside the board listing, and the profile
+  # allows each as written. The extraction reads every code span in the skill, not one step: the row proves the skill
+  # gives the spelling somewhere, never where.
+  for k in 'printenv KIT_UNATTENDED' 'ls progress/*/'; do
+    _up_start_cmds "$t/.claude/skills/orchestrate/SKILL.md" | grep -Fx -- "$k" >/dev/null || cf "(k) the orchestrate skill gives \`$k\` nowhere as a command: an unattended session invents its own spelling, and the harness refuses it with a message that says to stop"
+    d="$(_up_bash "$f" "$k")"; [ "$d" = allowed ] || cf "(k) the unattended profile does not allow \`$k\`, which the orchestrate skill gives ($d)"
+  done
   # the orchestrate skill's dispatch step says, once, what a leg's brief names and that one refused call is not every command refused
   s="$(awk '/^### Step 3\./ { f = 1 } /^### Step 4\./ { f = 0 } f && /^Unattended, every leg/ { p = 1 } p && /^[[:space:]]*$/ { exit } p' "$t/.claude/skills/orchestrate/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
   [ -n "$s" ] || cf "(j) the orchestrate skill's Step 3 has no paragraph that opens 'Unattended, every leg's brief': a leg's brief names no allowed spelling"

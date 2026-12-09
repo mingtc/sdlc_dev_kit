@@ -54,7 +54,7 @@ about counting).
 | The kit upgrade | [kit-upgrade.md](kit-upgrade.md) | a newer kit in, nothing the project changed overwritten, the rest a checklist |
 | The non-blocking ask | [ask.md](ask.md) | a blocking question that records and returns, never waits |
 | The model-provisioning seam | [model-provisioning-seam.md](model-provisioning-seam.md) | one (model, effort) pair per class, written everywhere it is read |
-| The unattended Stop hook | [stop-ask.md](stop-ask.md) | block once on a turn ending unaddressed, never on an attended launch |
+| The unattended Stop hook | [stop-ask.md](stop-ask.md) | block once on a turn ending unaddressed, and once per new refused call, never on an attended launch |
 | The agent record | [agent-record.md](agent-record.md) | which (session, agent) made each commit; the verdict's is not the code's |
 | The module lifecycle | [module-lifecycle.md](module-lifecycle.md) | an optional module enabled and disabled without a hand edit, never costing anything while off |
 | Packs | [pack.md](pack.md) | shipped files that leave the default unpack, unpacked and removed without touching what the project changed |

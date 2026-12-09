@@ -8,6 +8,12 @@ to whoever is not there — once, mechanically, at the moment the turn is about 
 than relying on a role or skill to remember to route the question through
 [`ask.md`](ask.md) instead.
 
+And to stop it from ending on a refused call. The harness answers a call its permission mode
+refuses with text that tells the model to stop and let the user decide, and nobody is there to decide:
+one improvised spelling then ends the whole session. The hook is the channel that sees every such
+refusal after it happens (the set the harness refuses is its own and changes with its version, so the
+kit cannot predict it), and it tells the session what a refusal means and how to carry on.
+
 ## 2. HARD INVARIANTS
 
 - **It judges the turn's ENDING, not its content.** The ending is the final paragraph: the last run
@@ -21,9 +27,53 @@ than relying on a role or skill to remember to route the question through
   closing question is ordinarily written. The final-paragraph rule cannot tell a question from a
   report of one already filed or answered: that blocks once, the reason says to say so and continue,
   and the loop guard below bounds the cost to that turn.
-- **It fires at most once per turn.** The harness re-invokes a blocked turn's own stop event, and
-  that second call must be let through, or the session is stuck re-asking itself forever.
-  *Why:* a hook with no loop guard turns "catch it once" into "catch it forever."
+- **The question arm fires at most once per turn.** The harness re-invokes a blocked turn's own stop
+  event, and that second call must be let through, or the session is stuck re-asking itself forever.
+  *Why:* a hook with no loop guard turns "catch it once" into "catch it forever." *Amended:* this
+  read "it fires at most once per turn" before the denial arm existed. A refusal that happens AFTER a
+  block is new information the session has not been told about, so the denial arm below may block again
+  within the same turn; its guard is the transcript, not `stop_hook_active`. The question arm keeps
+  the flag as its guard, unchanged.
+- **The denial arm blocks once per NEW refusal, never twice for the same one.** It is judged before
+  the question arm's loop guard and whether or not `stop_hook_active` is true. It blocks when, and only
+  when, the transcript holds a harness permission denial of this turn that is strictly later than the
+  latest Stop block recorded there (any Stop hook's block counts; with no block recorded, every denial
+  is new). *Why:* a session refused a second call after being told how to carry on needs telling again,
+  and a session whose one refusal was already answered must not be held for it twice. The guard is
+  read from the transcript, so it needs no state file and survives a restarted hook. **A guard it
+  cannot read fails open:** a Stop block row with no timestamp, or `stop_hook_active` true with no Stop
+  block in the transcript, allows the stop with one stderr line. *Why:* the flag proves a block happened
+  that the transcript does not show where the arm looks (a harness that renamed the block's trace), and
+  without the trace every stop would re-block the same refusal until the session's caps ended it.
+- **What the denial arm keys on is stated, and it is a field, not prose.** A denial is a transcript
+  row (one JSON object per line) that holds, unescaped, `"type":"user"`, `"toolDenialKind":"permission-rule"`
+  `"decision":"reject"` and `"source":"config"`, and, when the payload names a `prompt_id`,
+  `"promptId":"<that id>"`. It is never `is_error` alone, and never the harness's wording. A PreToolUse
+  hook's deny (the role gate's, for one) is written with the same kind and decision but
+  `"source":"hook"`, and is not this arm's: that hook prints its own route. *Why:* the transcript also holds
+  `"type":"api-request-blob"` rows that replay the same `is_error` tool results with no
+  `toolDenialKind`, so `is_error` counts one refusal several times; a tool result that only QUOTES the
+  field sits inside a JSON string, where its quotes are escaped, so an unescaped match cannot read it;
+  and prose changes with the harness's version and mode.
+- **A dispatched leg's refusal is read from where it is written.** A leg's (subagent's) denial is not
+  in the payload's `transcript_path` file; it is in `${transcript_path%.jsonl}/subagents/agent-*.jsonl`,
+  stamped with the parent turn's `promptId`. The arm reads both, and the loop guard's timestamp is
+  the main transcript's. *Why:* a leg's refusal reaches the orchestrator only as prose in the leg's
+  hand-back; a hook that read only the main file would never see it. (The shape was measured on one
+  pinned harness version; a version that moves the denial row makes the arm see less, never more,
+  because the key is unchanged and an absent file reads as no denial; a version that moves the Stop
+  block's trace is caught by the fail-open rule above, not by this one.)
+- **A denial block names the route and lists nothing else.** It says that the refusal covers that
+  spelling only, never the session, however the harness words it (each call is judged on its own, a
+  command the unattended profile allows still runs, and the next step's own command is not a
+  workaround); not to repeat the refused command; to run the command the skill
+  gives exactly as written, one command per call; to read files with the Read tool; and to carry on with
+  the board. *Why:* the profile is the one home of what is allowed, and a second list in a reason goes
+  stale; what the model needs at the moment of a refusal is permission to continue, which the harness's
+  own text withholds. And a model told only that the refusal "covers that spelling" was seen to repeat
+  the same spelling, be refused again and stop, so the reason says outright not to. Another read the
+  harness's "Permission to use Bash has been denied" as a refusal of all of Bash, and running a different
+  command as the workaround that text warns against, and stopped: the reason answers both readings.
 - **A blocked turn is told where to put the question, not merely that it was wrong to end.** The
   block names [`scripts/ask.sh`](../../scripts/ask.sh) and the working-default shape it needs.
   *Why:* a block with no instruction produces a second, differently-worded unaddressed question
@@ -33,20 +83,27 @@ than relying on a role or skill to remember to route the question through
   *Why:* the same block is wrong for an attended session — a human mid-conversation is not
   helped by having their own question bounced back at them.
 - **On any payload it cannot parse, it ALLOWS.** A missing or unreadable field is read as nothing
-  to judge, never as grounds to hold the session open.
+  to judge, never as grounds to hold the session open. A transcript that is absent from the payload,
+  missing or unreadable allows the denial arm and prints ONE line on stderr saying why (the question
+  arm still judges the message).
   *Why:* a parsing defect must never be able to hang a session the mechanism was built to keep
-  moving.
+  moving, and the stderr line is what tells an operator the denial arm was blind.
 
 ## 3. REFUSAL CONDITIONS
 
 Not applicable in the usual sense — this is a Stop-event hook, not a command that refuses a call.
-Its two outcomes:
+Its outcomes, in the order they are judged:
 
+- The transcript holds a harness permission denial of this turn (the leg files included) strictly
+  later than the latest Stop block recorded there, or no Stop block is recorded ⇒ **block**, naming
+  the route round the refusal. Whether or not this is the loop-guarded re-invocation.
 - A sentence in the turn's final paragraph ends on a question mark AND this is not the
   loop-guarded re-invocation ⇒ **block once**, naming `scripts/ask.sh` and the working-default
   shape.
 - Anything else — a statement ending, a question only in an earlier paragraph or in code, no
-  message, an unparseable payload, or the loop-guarded re-invocation ⇒ **allow**, silently.
+  message, an unparseable payload, a refusal already answered by a block, one of an earlier turn, or
+  the loop-guarded re-invocation ⇒ **allow**, silently (a transcript the denial arm could not read
+  adds one stderr line, never a block).
 
 ## 4. WHAT GREEN MEANS
 
@@ -58,12 +115,19 @@ Its two outcomes:
 3. A turn whose final paragraph holds no question, or whose question sits in an earlier paragraph
    or in code, is allowed on the first try.
 4. A malformed or partial payload never blocks.
+5. A turn in which a call was refused is blocked once for that refusal, the block says the refusal was
+   that spelling only and how to carry on, and the next stop is allowed unless a NEW refusal came
+   after the block. A refusal of a dispatched leg counts as one of its turn.
+6. Rows that only replay or quote a refusal (`api-request-blob` rows, a tool result that quotes the
+   field) are not refusals.
 
 ## 5. MINIMAL INTERFACE
 
-**In:** the Stop event's payload — at minimum, the turn's last assistant message and whether this
-is a loop-guarded re-invocation.
-**Out:** allow, or block-once with an instruction naming the non-blocking route.
+**In:** the Stop event's payload — at minimum, the turn's last assistant message, whether this
+is a loop-guarded re-invocation, and for the denial arm the `transcript_path` and the `prompt_id`;
+the transcript file and its `subagents/` directory beside it.
+**Out:** allow, or block with an instruction naming the route: `scripts/ask.sh` for a question, the
+way round a refusal for a denial.
 **Not in:** deciding whether the question was a good one, filing it, or choosing the working
 default — those are the role's and `scripts/ask.sh`'s.
 
@@ -75,7 +139,9 @@ default — those are the role's and `scripts/ask.sh`'s.
   tools (no `jq`): a small hand-written scanner reads `stop_hook_active` and
   `last_assistant_message` out of the single-line payload, tracking JSON escape sequences so an
   escaped quote inside the message is never mistaken for the string's end, and un-escaping `\n`
-  before deciding which paragraph is last. Wired only in
+  before deciding which paragraph is last. The denial arm scans the transcript rows with `awk`
+  (plain substring tests on the fields above and a text comparison of the ISO timestamps).
+  Wired only in
   [`.claude/settings.unattended.json.example`](../../.claude/settings.unattended.json.example)'s
   `hooks.Stop`, alongside `env.KIT_UNATTENDED=1`, which `.claude/skills/start/SKILL.md` § 4 reads
   as the signal that nobody is watching.

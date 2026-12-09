@@ -1,18 +1,51 @@
 #!/usr/bin/env bash
-# KIT-CLASS: KIT — the unattended Stop hook; blocks a turn ending on an unaddressed question.
+# KIT-CLASS: KIT — the unattended Stop hook; blocks a turn ending on an unaddressed question, and a stop after a refused call.
 # See process/EXTRACTION.md.
 #
 # Wired only in .claude/settings.unattended.json.example (hooks.Stop): on an unattended launch a
 # turn that ends on a question has nobody to answer it (process/doctrine/orchestration.md § A.5's
-# unattended corollary). The harness passes the Stop event as JSON on stdin; exit 0 with empty
-# stdout lets the stop proceed, and exit 0 with {"decision":"block","reason":"<text>"} on stdout
-# blocks it once — <text> becomes the session's next prompt.
+# unattended corollary), and a call the harness refuses reads, to the model, as "stop and ask the
+# user", which nobody is there to do. The harness passes the Stop event as JSON on stdin; exit 0 with
+# empty stdout lets the stop proceed, and exit 0 with {"decision":"block","reason":"<text>"} on stdout
+# blocks it — <text> becomes the session's next prompt. Two arms, judged in this order:
 #
-#   stop_hook_active true                          → allow (the loop guard: this stop was already blocked once).
+#   a harness permission denial of this turn, newer than the last Stop block → block, naming the route.
+#   stop_hook_active true                          → allow (the question arm's loop guard: this stop was already blocked once).
 #   a sentence in the final paragraph ends on ?    → block once, naming scripts/ask.sh.
 #   anything else                                  → allow.
 #
-# Only the ENDING is judged: the final paragraph (the last run of non-blank lines), after un-escaping
+# THE DENIAL ARM runs first and whether or not stop_hook_active is true, because its loop guard is read
+# from the transcript, not from that flag. What it reads, and nothing else (it never reads the harness's
+# prose, which differs by version and mode):
+#   KEY      a transcript row (one JSON object per line) that holds, UNESCAPED, "type":"user",
+#            "toolDenialKind":"permission-rule", "decision":"reject" and "source":"config" (the row's
+#            permissionDecision; a PreToolUse hook's deny, such as the role gate's, is written with the same
+#            kind and decision but "source":"hook", and names its own route, so it is not this arm's),
+#            and, when the payload has a prompt_id, "promptId":"<that id>". NEVER is_error alone:
+#            "type":"api-request-blob" rows replay the same is_error tool_result blocks with no
+#            toolDenialKind, so is_error counts one refusal several times. A tool result that merely
+#            quotes the key sits inside a JSON string, where every quote is escaped (\"), so it never matches.
+#   WHERE    the payload's transcript_path (the session's own calls), and, because a dispatched leg's
+#            denial is NOT in that file, ${transcript_path%.jsonl}/subagents/agent-*.jsonl.
+#   NEWER    a denial row whose "timestamp" is STRICTLY LATER than the latest Stop hook_blocking_error
+#            attachment ("type":"attachment" holding "type":"hook_blocking_error" and "hookName":"Stop";
+#            ANY Stop hook's block counts, this one's included) in the transcript_path file; with no such
+#            attachment every denial is new. So it blocks again after a NEW refusal and never twice for the
+#            same one, with no state file. Timestamps are the harness's ISO strings and compare as text.
+#   FAILURE  a transcript_path that is absent from the payload, missing or unreadable, or a payload that
+#            cannot be read, ALLOWS this arm (the question arm still judges) and prints ONE line on stderr
+#            saying why: a parsing defect never holds a session open. So does a guard it cannot read: a Stop
+#            block row with no timestamp, or stop_hook_active true with no Stop block in the transcript (the
+#            block the flag proves is not where this arm looks, so it would re-block the same refusal forever).
+# The reason lists no allowed commands (the profile is their one home): it says the refusal covers that
+# spelling only however the harness words it (each call is judged on its own; a live replay read the harness's
+# "Permission to use Bash has been denied" as all of Bash and stopped), that the next step's own command is not
+# a workaround, not to repeat the refused command (a live replay repeated it and was refused again),
+# to run the command the skill gives as written, one per call, to read files with the
+# Read tool, and to carry on. Each block follows a refusal the session has not yet been told about, so the
+# arm cannot loop on its own; the session's turn and budget caps bound a session that keeps being refused.
+#
+# THE QUESTION ARM judges only the ENDING: the final paragraph (the last run of non-blank lines), after un-escaping
 # and with fenced code blocks and inline code spans removed. A sentence ends on "?" when the mark is
 # followed by closing emphasis, quotes or brackets and then whitespace or the paragraph's end, so a
 # "?" in a URL or in code never counts. A question in an earlier paragraph does not block, and a
@@ -62,7 +95,53 @@ _json_bool_field() {
   '
 }
 
-# ── ALLOW #1 — the loop guard. FIRST + unconditional.
+# ── ARM 1 — a harness permission denial this turn has not been told about. Judged BEFORE the question arm's
+# loop guard: a refusal after a block is a new fact, and stop_hook_active says nothing about it.
+_note() { printf 'stop-ask.sh: %s\n' "$1" >&2; }
+
+# The scanners below run with LC_ALL=C: the rows are bytes, and the timestamps compare as text.
+# _denial_is_new — exit 0 when a denial row of this turn is newer than the last Stop block; 1 when none is;
+# 2 when the transcript could not be read (one stderr line says why).
+_denial_is_new() {
+  local tp pid since f hit active
+  tp="$(_json_str_field '"transcript_path"' 2>/dev/null)" || tp=""
+  if [ -z "$tp" ]; then _note "no transcript_path in the Stop payload; the denial arm did not run"; return 2; fi
+  tp="$(printf '%s' "$tp" | sed -e 's/\\\//\//g' -e 's/\\\\/\\/g')"
+  if [ ! -f "$tp" ] || [ ! -r "$tp" ]; then _note "transcript_path is missing or unreadable ($tp); the denial arm did not run"; return 2; fi
+  pid="$(_json_str_field '"prompt_id"' 2>/dev/null || true)"
+  active="$(_json_bool_field '"stop_hook_active"' 2>/dev/null || true)"
+  since="$(LC_ALL=C awk '
+    function stamp(s,   i, r) { i = index(s, "\"timestamp\":\""); if (!i) return ""; r = substr(s, i + 13); return substr(r, 1, index(r, "\"") - 1) }
+    index($0, "\"type\":\"attachment\"") && index($0, "\"type\":\"hook_blocking_error\"") && index($0, "\"hookName\":\"Stop\"") {
+      t = stamp($0); if (t == "") blind = 1; else if ((t "") > (m "")) m = t }
+    END { if (blind) print "BLIND"; else print m }' "$tp")" || { _note "could not read $tp; the denial arm did not run"; return 2; }
+  # BLIND: the loop guard reads the block's trace, so a trace it cannot date, or a block the flag proves but the
+  # transcript does not show (a harness that renamed the attachment), would re-block the same refusal at every stop.
+  if [ "$since" = "BLIND" ]; then _note "a Stop block in $tp has no timestamp; the denial arm did not run"; return 2; fi
+  if [ -z "$since" ] && [ "$active" = "true" ]; then _note "stop_hook_active is true but $tp shows no Stop block; the denial arm did not run"; return 2; fi
+  set -- "$tp"
+  for f in "${tp%.jsonl}"/subagents/agent-*.jsonl; do
+    if [ -f "$f" ] && [ -r "$f" ]; then set -- "$@" "$f"; fi
+  done
+  hit="$(LC_ALL=C awk -v pid="$pid" -v since="$since" '
+    function stamp(s,   i, r) { i = index(s, "\"timestamp\":\""); if (!i) return ""; r = substr(s, i + 13); return substr(r, 1, index(r, "\"") - 1) }
+    index($0, "\"toolDenialKind\":\"permission-rule\"") == 0 { next }
+    index($0, "\"decision\":\"reject\"") == 0 { next }
+    index($0, "\"source\":\"config\"") == 0 { next }
+    index($0, "\"type\":\"user\"") == 0 { next }
+    pid != "" && index($0, "\"promptId\":\"" pid "\"") == 0 { next }
+    { t = stamp($0); if (since == "" || (t "") > (since "")) { print "1"; exit } }' "$@")" || { _note "could not read the transcript or a leg's file under ${tp%.jsonl}; the denial arm did not run"; return 2; }
+  [ "$hit" = "1" ]
+}
+
+if _denial_is_new; then
+  # The reason is embedded in JSON unescaped, so it must hold no double quote and no backslash.
+  denial_reason="A tool call this turn was refused by the harness. However the refusal is worded, it covers that spelling only, never the session or the work: each call is judged on its own, a command this project's unattended profile allows still runs, and running the next step's own command is not a workaround. The refusal is not a reason to stop or to wait for anyone: nobody is here to decide. Do not repeat the refused command: the same spelling is refused again. Run the command the skill or role doc gives, exactly as written, one command per call (for example printenv KIT_UNATTENDED reads the unattended flag; do not join it to another command, wrap it in echo or add a prefix), read files with the Read tool, and carry on with the board. If the refused step was not essential, take the next step without it."
+  printf '{"decision":"block","reason":"%s"}' "$denial_reason"
+  exit 0
+fi
+
+# ── ALLOW #1 — the question arm's loop guard. FIRST of the question arm + unconditional.
 stop_hook_active="$(_json_bool_field '"stop_hook_active"' 2>/dev/null || true)"
 if [ "$stop_hook_active" = "true" ]; then
   exit 0
