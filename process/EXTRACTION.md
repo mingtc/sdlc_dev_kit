@@ -969,7 +969,9 @@ to replace. The trunk policy lives in the adapter, and the file's own
 inside the one above.** It denies the harness's interactive-question tool for a launch nobody is
 watching, sets `env.KIT_UNATTENDED=1`, and wires a **Stop hook** (`scripts/hooks/stop-ask.sh`)
 that blocks a turn once when it ends on an unaddressed question, naming `scripts/ask.sh` as the
-route — opt-in, passed at launch rather than copied into `.claude/settings.json` by default,
+route, and blocks a stop once per NEW harness permission denial, naming the route round it (the
+refusal covers that spelling only; run the command the skill gives, as written, one per call) —
+opt-in, passed at launch rather than copied into `.claude/settings.json` by default,
 because the same deny and the same block are wrong for an attended session. Name which profile a
 launch uses in the adapter (`process/templates/AGENTS-adapter.template.md` § What is ON and what
 is OFF here); the mechanism it pairs with is `scripts/ask.sh` (§ 2.10 below) and, inside `/start`,

@@ -34,8 +34,8 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
    not loaded it, so its agent file lists it). Read only what isn't loaded yet:
    `.claude/roles/orchestrator.md`, `PROJECT.md` § Stack & run commands, § Build order and § Quality bar (read the section a step cites), the repo-local worker memory index if the
    project keeps one, `progress.md` (recent entries), then
-   `ls progress/*/` (any in-flight decomposition sits in `progress/subtasks/`). Set aside what it
-   prints under `done/`, `declined/` and `history/`: the rest is the RUNNABLE board, and none of those
+   `ls progress/*/` (any in-flight decomposition sits in `progress/subtasks/`). Read the unattended
+   flag with `printenv KIT_UNATTENDED`, as its own call. Set aside what the `ls` prints under `done/`, `declined/` and `history/`: the rest is the RUNNABLE board, and none of those
    holds work you can pick up (declining is PM's call, not yours). One command per call: an
    unattended profile refuses a joined call whole when any part is not allowed.
 2. Resolve the issue set: bare `/orchestrate` → study the board and pick the runnable set
