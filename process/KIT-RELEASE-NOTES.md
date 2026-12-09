@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **`next-id.sh` reports a stray argument as `Unknown arg` and exits 1, like the card creators; an unknown option still exits 2.** A script of yours that reads exit 2 from a stray `next-id.sh` argument reads 1 now. Several refusals' `Next:` lines also name a better route: `register-commit.sh` names a path that is a symbolic link to nothing, a card-column move is two separate calls, a checkout already at the trunk tip gets the scratch-worktree route, and `kit-manifest.sh` and `check-board.sh` count `--help` among their options. The `--help` of `move-issue.sh`, `subtask.sh`, `archive.sh`, `kit-init.sh`, `release.sh`, `next-id.sh` and `check-board.sh` states its exit statuses.
 
 ## [0.14.4] — 2026-12-09
 
