@@ -218,6 +218,7 @@ case_kit_upgrade_derives_rows_for_a_pack_the_project_has_unpacked() {
   printf '%s' "$part" | grep -F "./scripts/pack.sh unpack $_UPK_NAME" >/dev/null || cf "(steady) the item does not name the unpack: $part"
   printf '%s' "$part" | grep -F "xargs git rm -qf -- < .kit-upgrade/moved/$_UPK_NAME.paths" >/dev/null || cf "(steady) the item does not name the command that slims again: $part"
   printf '%s' "$part" | grep -F '1 file(s) new in this release were not written' >/dev/null || cf "(steady) the item does not say a new file was not written: $part"
+  printf '%s' "$part" | grep -E 'keeps the [0-9]+ you edited, so the pack stays partly unpacked' >/dev/null || cf "(steady) the item offers to slim again and does not say slimming keeps the edited files and leaves the pack partly unpacked: $part"
   grep -qxF "$_UPK_DIR/f01.txt" "$paths" 2>/dev/null && grep -qxF "$_UPK_DIR/replace.txt" "$paths" || cf "(steady) the slim list lacks a held member that is as the kit ships it"
   grep -qxE "$_UPK_DIR/(keepedit|merge|absent|fresh)\.txt" "$paths" 2>/dev/null && cf "(steady) the slim list holds an edited or absent member: $(grep -E 'keepedit|merge|absent|fresh' "$paths" | tr '\n' ' ')"
   # the pack file itself is a row like any other: the project's copy was as shipped, so the new pack replaces it

@@ -309,6 +309,7 @@ case_upgrade_names_an_unprovable_file_and_why() {
   [[ "$item" == *"cannot tell this project's own edits from kit-init's stamps"* ]] || cf "dev.md's merge item does not say why: $item"
   [[ "$item" == *".kit-upgrade/files/_claude/roles/dev.md.kit-new"* ]] || cf "dev.md's merge item does not name its staged new copy: $item"
   [ -f "$KU_T/.kit-upgrade/files/_claude/roles/dev.md.kit-new" ] || cf "dev.md's new copy is not staged"
+  grep -F 'stamped files that could not be shown' "$SB_TMP/up.out" | grep -F '(.claude/roles/dev.md)' >/dev/null || cf "the summary counts the stamped files it could not prove and does not name dev.md: $(grep -F 'stamped files' "$SB_TMP/up.out")"
   grep -F 'could not be rebuilt: diff this project' "$cl" | grep -F 'leave <PREFIX> and <trunk> as written' >/dev/null || cf "the checklist carries no line saying what to do with such a merge item"
   cmp -s "$KU_T/.claude/roles/pm.md" "$KU_NEW/.claude/roles/pm.md" || cf "pm.md, which could be proven, was not put back"
   finish "$L"

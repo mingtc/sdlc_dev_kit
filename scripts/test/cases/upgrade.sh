@@ -894,6 +894,9 @@ case_kit_upgrade_checks_open_cards_against_the_new_kit() {
   grep -F 'ROTA-003' "$cl" | grep -F 'would refuse' >/dev/null && cf "a card whose forks: is declared got a refusal item: $(grep -F ROTA-003 "$cl")"
   grep -F 'open card ROTA-004' "$cl" | grep -F 'did not run' >/dev/null \
     || cf "a card with no branch is not listed as unchecked: $(grep -F ROTA-004 "$cl")"
+  grep -F 'open card ROTA-004' "$cl" | grep -F 'its card names no branch' | grep -F 'nothing to check by hand: mark this' >/dev/null \
+    || cf "a card with no branch does not say there is no branch and nothing to check: $(grep -F ROTA-004 "$cl")"
+  ! grep -F 'open card ROTA-004' "$cl" | grep -F 'check it by hand before' >/dev/null || cf "a card with no branch is still told to check it by hand: $(grep -F ROTA-004 "$cl")"
   grep -F 'open cards: 7 read, 3 ' "$SB_TMP/up.out" >/dev/null \
     || cf "the summary does not say seven cards were read and three refused (every card is headed by a comment): $(grep -F 'open cards' "$SB_TMP/up.out")"
   grep -F 'open card notes (in_progress)' "$cl" | grep -F 'did not run' >/dev/null \
@@ -2257,6 +2260,39 @@ $rows
 VERIFY_ROWS
   [ "$got" -gt 0 ] || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: no Verify: line was read, so a pass would say nothing"
   [ "$got" -eq "$want" ] || cf "the notes and the history carry $want Verify: line(s) and notes_items read $got: a line it does not read is never run at --finish"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A DANGLING SYMBOLIC LINK WHERE AN ADD-ON'S DIRECTORY WAS IS NOT READ AS A DIRECTORY THIS PROJECT REMOVED
+#   `[ -d ]` is false for a dangling link, so its files were grouped as a removed add-on's. The link is something the project put there, not a removal.
+# =============================================================================
+case_kit_upgrade_does_not_group_files_under_a_dangling_link_as_a_removed_addon() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh makes no 'this project removed this add-on's directory' item for a module path that is a dangling symbolic link"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  KU_OLD="$SB_TMP/kit-old"; KU_NEW="$SB_TMP/kit-new"; KU_T="$SB_TMP/project"; KU_ELSE="$SB_TMP/elsewhere"
+  rm -rf "$KU_OLD" "$KU_NEW" "$KU_T" "$KU_ELSE"; mkdir -p "$KU_ELSE"; _ku_kit "$KU_OLD" 0.1.0 old; _ku_kit "$KU_NEW" 0.2.0 new
+  local d v
+  for d in "$KU_OLD" "$KU_NEW"; do
+    mkdir -p "$d/modules/gone/sub"
+    printf 'name: gone\n' > "$d/modules/gone/module.manifest"
+    v=1; [ "$d" = "$KU_NEW" ] && v=2
+    printf 'a%s\n' "$v" > "$d/modules/gone/a.txt"; printf 'b%s\n' "$v" > "$d/modules/gone/sub/b.txt"
+  done
+  _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+  _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+  rm -rf "$KU_T/modules/gone"; ln -s "$KU_T/nowhere-at-all" "$KU_T/modules/gone"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the project puts a dangling link where the add-on was" >/dev/null 2>&1
+  _ku_run up --into "$KU_T"
+  local cl="$KU_T/$KU_CHECKLIST_REL"
+  [ -f "$cl" ] || cf "(prereq) the run wrote no checklist (exit $(_ku_rc up)): $(_ku_out up | cut -c1-300)"
+  if [ -f "$cl" ]; then
+    grep -F "this project removed this add-on's directory" "$cl" >/dev/null && cf "a dangling link was read as a removed add-on directory: $(grep -F 'modules/gone' "$cl" | tr '\n' '|' | cut -c1-300)"
+  fi
   finish "$L"
   teardown
 }

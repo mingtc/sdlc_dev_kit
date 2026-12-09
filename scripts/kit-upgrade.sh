@@ -334,7 +334,8 @@ lc_run() {
     if [ -n "$LC_NOTE" ]; then LC_UNCHECKED+=("$id|$col|$LC_NOTE"); continue; fi
     br="$(kit_card_field "$f" branch)"
     if ! rev="$(kit_card_branch_rev "$TGT" "$br")"; then
-      LC_UNCHECKED+=("$id|$col|its branch: ${br:-<none>} resolves to no branch here, and the checks read the code at the branch tip")
+      if case "$br" in ''|n/a|null) true ;; *) false ;; esac; then LC_UNCHECKED+=("$id|$col|its card names no branch")   # nothing to read: the item says so, and what to do is nothing
+      else LC_UNCHECKED+=("$id|$col|its branch: $br resolves to no branch here, and the checks read the code at the branch tip"); fi
       continue
     fi
     rules=""; msg=""
@@ -1363,7 +1364,7 @@ removed_addon_dir() {
   local d
   [ -f "$OLD_MAN" ] || return 0
   d="$(awk -F'  ' -v p="$1" '!/^#/ && $2 ~ /\/module\.manifest$/ { d = substr($2, 1, length($2) - 16); if (index(p, d "/") == 1) { print d; exit } }' "$OLD_MAN")"
-  [ -z "$d" ] || [ -d "$TGT/$d" ] || printf '%s' "$d"
+  [ -z "$d" ] || [ -d "$TGT/$d" ] || [ -L "$TGT/$d" ] || printf '%s' "$d"
   return 0
 }
 # merge_keep <path> — what a merge item for a file holding the project's own stamped values must keep.
@@ -1546,7 +1547,11 @@ MODNAMES_EOF
     done
     for l in ${LC_UNCHECKED[@]+"${LC_UNCHECKED[@]}"}; do
       IFS='|' read -r r_id r_col r_why <<< "$l"
-      echo "- [ ] open card $r_id ($r_col) — the new kit's landing checks did not run on it: $r_why; check it by hand before it lands, then mark this"
+      case "$r_why" in
+        "its card names no branch") r_act="there is nothing to check by hand: mark this" ;;
+        *) r_act="check it by hand before it lands, then mark this" ;;
+      esac
+      echo "- [ ] open card $r_id ($r_col) — the new kit's landing checks did not run on it: $r_why; $r_act"
     done
     for l in ${LC_BEHIND[@]+"${LC_BEHIND[@]}"}; do
       IFS='|' read -r r_id r_col r_br <<< "$l"
@@ -1609,7 +1614,7 @@ MODNAMES_EOF
     done
     for l in ${PK_PART[@]+"${PK_PART[@]}"}; do
       IFS='|' read -r pt_n pt_here pt_all pt_slim pt_new <<< "$l"
-      echo "- [ ] pack partly unpacked: this project held $pt_here of the $pt_all files of $PK_DIR/$pt_n.$PK_EXT before this upgrade, so only part of what the pack carries is on disk (\`./scripts/pack.sh verify $pt_n\` says so, and a self-test whose case list and files disagree refuses to run). The files you hold are upgraded by the usual rules$([ "$pt_new" -eq 0 ] || echo "; the $pt_new file(s) new in this release were not written"). $(if [ "$pt_slim" -gt 0 ]; then echo "Make it whole one way or the other: \`./scripts/pack.sh unpack $pt_n\` writes every missing file and keeps yours, or slim it again: \`xargs git rm -qf -- < $STAGE_DIR/moved/$pt_n.paths\` removes the $pt_slim file(s) that are as the kit ships them"; else echo "To make it whole: \`./scripts/pack.sh unpack $pt_n\` writes every missing file and keeps yours"; fi)"
+      echo "- [ ] pack partly unpacked: this project held $pt_here of the $pt_all files of $PK_DIR/$pt_n.$PK_EXT before this upgrade, so only part of what the pack carries is on disk (\`./scripts/pack.sh verify $pt_n\` says so, and a self-test whose case list and files disagree refuses to run). The files you hold are upgraded by the usual rules$([ "$pt_new" -eq 0 ] || echo "; the $pt_new file(s) new in this release were not written"). $(if [ "$pt_slim" -gt 0 ]; then echo "Make it whole one way or the other: \`./scripts/pack.sh unpack $pt_n\` writes every missing file and keeps yours, or slim it again: \`xargs git rm -qf -- < $STAGE_DIR/moved/$pt_n.paths\` removes the $pt_slim file(s) that are as the kit ships them$([ "$pt_here" -le "$pt_slim" ] || echo " and keeps the $((pt_here - pt_slim)) you edited, so the pack stays partly unpacked")"; else echo "To make it whole: \`./scripts/pack.sh unpack $pt_n\` writes every missing file and keeps yours"; fi)"
     done
     for l in ${PK_UNDET[@]+"${PK_UNDET[@]}"}; do
       IFS='|' read -r un_n un_c <<< "$l"
@@ -1647,7 +1652,7 @@ finish_module_records quiet
 echo "kit-upgrade: $TGT, kit $CUR_V → $NEW_V (staged; process/KIT-VERSION is unchanged)."
 echo "  replaced ${#REPLACED[@]}, added ${#ADDED[@]}, already current $n_current, unchanged upstream (kept as you have them) $n_kept"
 [ "${#UNS_STAMPED[@]}" -eq 0 ] || echo "  stamped by an older kit-init.sh and put back to the kit's copy, with the project's values kept in scripts/config.sh and process/ROLES: ${#UNS_STAMPED[@]}"
-[ -z "$UNS_REFUSED_N" ] || echo "  stamped files that could not be shown to hold only stamps, left as they are: $(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF { n++ } END { print n+0 }') (each is a merge item when the kit changed it)"
+[ -z "$UNS_REFUSED_N" ] || echo "  stamped files that could not be shown to hold only stamps, left as they are: $(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF { n++ } END { print n+0 }') ($(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF { n++; if (n <= 4) printf "%s%s", (n > 1 ? ", " : ""), $1; else if (n == 5) printf ", and more" }')) (each is a merge item when the kit changed it)"
 echo "  to merge $MERGE_ITEMS (new copies in $STAGE_DIR/files/), removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
 [ "${#BLOCKED[@]}" -eq 0 ] || echo "  kept, not replaced (this project is past the kit's day-one scaffolding there) ${#BLOCKED[@]}"
 [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): written $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"

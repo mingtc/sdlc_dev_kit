@@ -216,3 +216,26 @@ case_verify_names_the_missing_file_of_a_gate_that_could_not_run() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — THE MANIFEST WRITER FINDS THE PACK DIRECTORY WHEN ITS CALLER CHANGES DIRECTORY AFTER SOURCING IT, AND ITS HEADER DOES NOT CLAIM THE FILE IS NEVER TRACKED.
+#   A caller sourcing lib/kit-manifest.sh by a relative path and then changing directory made it look for kitpack.sh in the wrong place, so a pack row was classed `-`.
+#   The header said "NEVER TRACKED", which a clone of the public mirror (where the adopter generates and commits the manifest) falsifies.
+# =============================================================================
+case_the_manifest_writer_classes_a_pack_after_a_cd_and_its_header_claims_no_never_tracked() {
+  cf_reset
+  local L="lib/kit-manifest.sh sourced by a relative path and called after a cd still gives a pack the class KIT, and the header it writes does not say the manifest is never tracked"
+  local lib="$REAL_SCRIPTS/lib/kit-manifest.sh" d row
+  if [ ! -f "$lib" ] || [ ! -f "$REAL_SCRIPTS/lib/kitpack.sh" ]; then skp "$L" "lib/kit-manifest.sh or lib/kitpack.sh is absent from this tree"; return; fi
+  d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  mkdir -p "$d/tree/packs" "$d/elsewhere"
+  printf 'not a text file\n' > "$d/tree/packs/p.kitpack"
+  printf '# KIT-CLASS: KIT — a file\n' > "$d/tree/a.txt"
+  ( cd "$REAL_SCRIPTS" && . ./lib/kit-manifest.sh && cd "$d/elsewhere" && kit_manifest_write "$d/tree" ) >/dev/null 2>&1 \
+    || cf "(a) kit_manifest_write failed after a cd: sourcing by a relative path and writing from another directory"
+  row="$(grep -F '  packs/p.kitpack  ' "$d/tree/process/KIT-MANIFEST" 2>/dev/null)"
+  case "$row" in *"  KIT  "*) ;; *) cf "(a) the pack row is not class KIT after a cd (the writer looked for kitpack.sh in the wrong directory): $row" ;; esac
+  if grep -i 'never tracked' "$d/tree/process/KIT-MANIFEST" >/dev/null 2>&1; then cf "(b) the manifest header still says NEVER TRACKED: $(head -3 "$d/tree/process/KIT-MANIFEST" | tr '\n' '|' | cut -c1-240)"; fi
+  rm -rf "${d:?}"
+  finish "$L"
+}
