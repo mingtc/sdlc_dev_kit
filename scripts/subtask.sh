@@ -23,6 +23,8 @@
 #   ./scripts/subtask.sh move <PARENT-ID>-<suffix> <target> [--role <R>] [--note "..."] [--discard-dirty]
 #       → git mv within the subtask tree + append Activity + commit "[ROLE] <id> → <target>: NOTE".
 #
+#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, or an option missing its value.
+#
 #   <R> = @ROLE_SET@
 #
 # Target folders: @SUBTASK_TARGETS@

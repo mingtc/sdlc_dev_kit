@@ -2211,6 +2211,13 @@ case_option_parsing_hygiene() {
   _opt 1 "a surplus positional refuses with the creators' status" next-id.sh surplus
   printf '%s' "$out" | grep -F 'Unknown arg: surplus' >/dev/null \
     || cf "next-id.sh: the surplus-positional refusal did not name the argument: $out"
+  # Every help states its exit statuses, the usage one (2) among them: seven helps once stated none, or only 0.
+  for s in move-issue.sh subtask.sh archive.sh kit-init.sh release.sh next-id.sh check-board.sh; do
+    [ -f "$SB_WORK/scripts/$s" ] && ! _member_removed "scripts/$s" || continue
+    out="$(cd "$SB_WORK" && "$SB_WORK/scripts/$s" --help 2>/dev/null)" || true
+    printf '%s\n' "$out" | grep -E '[Ee]xit(s| status| [0-9])' | grep -E '(^|[^0-9])2 (a |an |only)' >/dev/null \
+      || cf "$s --help does not state its exit statuses with the usage one (2): $(printf '%s' "$out" | grep -i 'exit' | tr '\n' '|' | cut -c1-200)"
+  done
   _opt 0 "--help prints usage and SUCCEEDS"        subtask.sh --help
   _opt 2 "a leading '-' is never a positional"     subtask.sh new --bogus s1 slug
   _opt 2 "an unknown option refuses"               subtask.sh new "$SB_PREFIX-999" s1 slug --bogus x

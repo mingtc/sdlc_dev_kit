@@ -35,6 +35,7 @@ for _a in "$@"; do
       echo "  and <remote>/<trunk> as last fetched. READ-ONLY, and"
       echo "  a SUGGESTION rather than an allocation: the creation scripts take --id."
       echo "  Takes no options."
+      echo "  Exit status: 0 prints the id; 1 no id can be determined, or a surplus argument; 2 an unknown option."
       exit 0 ;;
   esac
 done

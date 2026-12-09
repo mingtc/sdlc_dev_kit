@@ -281,6 +281,14 @@ case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
   printf '%s\n' "$out" | grep -E '^Deleted:.*docs/a\.md' >/dev/null && cf "(b) the Deleted: line names docs/a.md, which was published, not deleted"
   origin_has_path docs/b.md && cf "(b) docs/b.md is still on the trunk after --delete"
   origin_file_contains docs/a.md '^two$' || cf "(b) the edit beside the deletion did not land"
+  # (d) a symbolic link to nothing in the checkout where the trunk holds a file is absent to the guard, and the refusal says it is a link.
+  printf 'c\n' > "$SB_WORK/docs/c.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "add c" docs/c.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d premise) docs/c.md did not land (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  rm -f "$SB_WORK/docs/c.md"; ln -s "$SB_TMP/nowhere" "$SB_WORK/docs/c.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "link c" docs/c.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(d) a dangling link in place of a trunk file exited $rc, want the refusal's 1"
+  printf '%s\n' "$out" | grep -F 'docs/c.md' | grep -F 'symbolic link to nothing' >/dev/null || cf "(d) a dangling link in place of a trunk file is not named as one in the refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   for rc in "" --delete; do
     out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "ghost" ${rc:+"$rc"} docs/ghost.md 2>&1 )" && cf "(c) a path in neither place landed${rc:+ with $rc}"
     printf '%s\n' "$out" | grep -F 'exists in neither' >/dev/null || cf "(c) a path in neither place is not path-not-found${rc:+ with $rc}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
@@ -310,6 +318,7 @@ case_register_commit_refuses_a_card_moved_between_columns_by_hand_and_a_rename_n
     rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role Dev --message "$id: move by hand" ${flag:+"$flag"} "$old" "$new" 2>&1 )" || rc=$?
     [ "$rc" -eq 1 ] || cf "(a${flag:+/b}) a hand move between columns exited $rc, want 1${flag:+ with $flag}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
     printf '%s\n' "$out" | grep -E '^Next:.*move-issue\.sh' >/dev/null || cf "(a${flag:+/b}) the Next: line does not name move-issue.sh: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    printf '%s\n' "$out" | grep -F 'two separate calls' >/dev/null || cf "(a${flag:+/b}) the Next: does not say how to drop a stale copy and edit the live one (two separate calls): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
     origin_has_path "$old" || cf "(a${flag:+/b}) the card left $old on the trunk although the call was refused"
     origin_has_path "$new" && cf "(a${flag:+/b}) the card reached $new on the trunk although the call was refused"
   done

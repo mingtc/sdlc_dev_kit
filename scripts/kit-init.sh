@@ -96,6 +96,8 @@ received the copy-list.
 Usage:
   ./scripts/kit-init.sh --prefix XYZ --trunk main [options]
 
+  Exit status: 0 initialized and the self-check green; 1 refused (the refusal names its Next:) or the self-check found a failure; 2 an unknown option or a bad option value.
+
 Required:
   --prefix <P>        The issue-id prefix (e.g. XYZ → XYZ-001-<slug>.md). The
                       run prints each of your files it writes it into.
