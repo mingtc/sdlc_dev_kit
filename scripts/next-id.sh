@@ -40,7 +40,8 @@ for _a in "$@"; do
 done
 case "${1:-}" in
   "") ;;
-  *) echo "Error: unknown option: $1 (next-id.sh takes none)" >&2; exit 2 ;;   # exit-class: usage
+  -*) echo "Error: unknown option: $1 (next-id.sh takes none)" >&2; exit 2 ;;   # exit-class: usage
+  *) echo "Unknown arg: $1 (next-id.sh takes none)" >&2; exit 1 ;;   # exit-class: usage — status 1 for a surplus positional, as the creators' `Unknown arg`
 esac
 
 CONFIG="$ROOT/scripts/config.sh"
@@ -94,7 +95,7 @@ max="$(
 if [ -z "$max" ]; then
   kit_refuse 1 no-existing-id \
     "next-id: no existing ${ISSUE_PREFIX}-NNN found in progress/ or ARCHIVE.md." \
-    "Next: pick a starting id with context (likely ${ISSUE_PREFIX}-001) and pass --id."
+    "Next: pick a starting id with context (likely ${ISSUE_PREFIX}-001; kit-init's scratch card spent ${ISSUE_PREFIX}-000, so do not reuse it) and pass --id."
 fi
 
 printf "${ISSUE_PREFIX}-%03d\n" "$(( max + 1 ))"

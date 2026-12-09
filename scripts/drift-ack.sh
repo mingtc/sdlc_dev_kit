@@ -28,7 +28,7 @@
 # THE ROW lands on the trunk through scripts/register-commit.sh, as `[<R>] drift-ack: <12 hex>`, in a
 # commit that appends that one row to that one file. Any other commit that touches the file is itself a
 # finding of the report ([e2]), so write it with this script, never by hand. Your checkout's copy of
-# the file is restored to what it was.
+# the file is restored to what it was, also when a TERM, HUP or INT ends the run.
 #
 # Example:
 #   ./scripts/drift-ack.sh 9d4d3261 --role PM --reason "branch begun before the kit was adopted; merged unrewritten"
@@ -169,6 +169,17 @@ if [ -n "$(git -C "$ROOT" status --porcelain -- "$KIT_DRIFT_ACK_PATH" 2>/dev/nul
     "Next: discard them (git checkout HEAD -- $KIT_DRIFT_ACK_PATH, or delete the file if it is untracked), then re-run; a hand edit stays a finding of the report whatever you do with the file now."
 fi
 
+# YOUR CHECKOUT'S COPY goes back to what this checkout holds, however the run ends: the landing is on the trunk,
+# and a copy left modified here would refuse the next fast-forward and this script's own next run.
+_restore_record() {
+  if git -C "$ROOT" cat-file -e "HEAD:$KIT_DRIFT_ACK_PATH" 2>/dev/null; then
+    git -C "$ROOT" checkout -q -- "$KIT_DRIFT_ACK_PATH" || true
+  else
+    rm -f "$DEST"
+  fi
+}
+trap _restore_record EXIT   # bash runs it on a TERM, HUP or INT too, once the foreground register-commit.sh returns
+
 DATE="$(date +%Y-%m-%d)"
 mkdir -p "$ROOT/progress"
 {
@@ -179,13 +190,8 @@ mkdir -p "$ROOT/progress"
 rc=0
 ( cd "$ROOT" && "$SCRIPT_DIR/register-commit.sh" --role "$ROLE" --message "drift-ack: ${FULL:0:12}" "$KIT_DRIFT_ACK_PATH" ) || rc=$?
 
-# Your checkout's copy goes back to what this checkout holds: the landing is on the trunk, and a copy left
-# modified here would refuse the next fast-forward.
-if git -C "$ROOT" cat-file -e "HEAD:$KIT_DRIFT_ACK_PATH" 2>/dev/null; then
-  git -C "$ROOT" checkout -q -- "$KIT_DRIFT_ACK_PATH" || true
-else
-  rm -f "$DEST"
-fi
+_restore_record
+trap - EXIT
 
 if [ "$rc" -ne 0 ]; then
   echo "drift-ack.sh: register-commit.sh exited $rc; nothing was acknowledged." >&2

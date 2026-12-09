@@ -6364,6 +6364,48 @@ case_drift_ack_clears_a_stray_commit_and_lists_it() {
   teardown
 }
 
+# CASE — a signal during register-commit.sh leaves the checkout's copy of the record as it was. The restore ran on normal completion only,
+# so a TERM left the copy modified (or, on the first acknowledgement, left an untracked file) and the next run refused `drift-ack-record-dirty`.
+# A register-commit.sh stand-in sends the TERM to drift-ack.sh from inside the landing; both starting states are walked: no copy at HEAD,
+# then a tracked copy the run has appended a row to.
+case_drift_ack_restores_the_record_when_a_signal_ends_it() {
+  cf_reset
+  make_sandbox
+  _da_scene case_drift_ack_restores_the_record_when_a_signal_ends_it
+  local rec="progress/drift-acknowledged.tsv" short out rc real="$SB_TMP/register-commit.real" sha2
+  cp "$SB_WORK/scripts/register-commit.sh" "$real"
+  _da_stub() {   # install the stand-in: it TERMs the nearest drift-ack.sh above it, then fails
+    printf '%s\n' '#!/bin/sh' ': > "$SHIM_FIRED"' 'p=$PPID' 'while [ -n "$p" ] && [ "$p" -gt 1 ]; do' \
+      '  case "$(ps -o args= -p "$p")" in *drift-ack.sh*) kill -TERM "$p"; break ;; esac' \
+      '  p="$(ps -o ppid= -p "$p" | tr -d " ")"' 'done' 'sleep 1' 'exit 1' > "$SB_WORK/scripts/register-commit.sh"
+    chmod +x "$SB_WORK/scripts/register-commit.sh"
+  }
+  _da_term() {   # <sha> → rc and output of a signalled run
+    rm -f "$SB_TMP/shim-fired"; rc=0
+    out="$( cd "$SB_WORK" && env -u MSG_OK -u CLAUDE_PROJECT_DIR SHIM_FIRED="$SB_TMP/shim-fired" ./scripts/drift-ack.sh "$1" --role PM --reason "the run is signalled" 2>&1 )" || rc=$?
+    [ -e "$SB_TMP/shim-fired" ] || cf "(premise) the stand-in register-commit.sh never ran, so no signal was sent: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    [ "$rc" -eq 143 ] || cf "a TERM exited $rc, not 143: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  }
+  short="${DA_SHA:0:9}"
+  _da_stub; _da_term "$short"
+  [ ! -e "$SB_WORK/$rec" ] || cf "(a) a signalled first acknowledgement left an untracked $rec in the checkout"
+  cp "$real" "$SB_WORK/scripts/register-commit.sh"; chmod +x "$SB_WORK/scripts/register-commit.sh"
+  rc=0; out="$(_da_ack "$short" --role PM --reason "the run after the signal")" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(control a) the run after the signal did not land (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _da_pull
+  sbcommit -q --allow-empty -m "Update progress again" >/dev/null 2>&1
+  sha2="$(git -C "$SB_WORK" rev-parse HEAD)"
+  publish_sandbox
+  _da_stub; _da_term "${sha2:0:9}"
+  [ -z "$(git -C "$SB_WORK" status --porcelain -- "$rec")" ] \
+    || cf "(b) a signalled acknowledgement left the tracked $rec modified: $(git -C "$SB_WORK" status --porcelain -- "$rec")"
+  cp "$real" "$SB_WORK/scripts/register-commit.sh"; chmod +x "$SB_WORK/scripts/register-commit.sh"
+  rc=0; out="$(_da_ack "${sha2:0:9}" --role PM --reason "the run after the second signal")" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(control b) the run after the signal did not land (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "drift-ack.sh ended by a TERM inside register-commit.sh leaves the checkout's copy of the record as it was (none at HEAD, or the tracked copy unmodified), exits 143, and the next run lands"
+  teardown
+}
+
 # CASE — the command's refusals: a sha outside the window, a reason missing or empty or on two lines, a
 # role the project does not declare, a sha already acknowledged, a malformed sha. Each exits 1, names
 # its Next:, and changes nothing on the trunk.

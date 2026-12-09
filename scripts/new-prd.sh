@@ -72,10 +72,6 @@ if [ -z "${1:-}" ]; then
   usage >&2; exit 1
 fi
 
-case "$1" in
-  -*) echo "Error: '$1' is not a <slug> — a leading '-' is never a name." >&2; usage >&2; exit 2 ;;
-esac
-
 if [ $# -gt 1 ]; then
   case "$2" in
     -*) echo "Error: unknown option: $2" >&2; usage >&2; exit 2 ;;

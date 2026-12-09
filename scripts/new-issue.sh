@@ -94,10 +94,6 @@ if [ -z "${1:-}" ]; then
   usage >&2; exit 1
 fi
 
-case "$1" in
-  -*) echo "Error: '$1' is not a <slug> — a leading '-' is never a name." >&2; usage >&2; exit 2 ;;
-esac
-
 if [ ! -f "$TEMPLATE" ]; then
   kit_refuse 1 template-missing \
     "Error: template not found at $TEMPLATE" \

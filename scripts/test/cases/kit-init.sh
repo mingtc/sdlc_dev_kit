@@ -2206,6 +2206,11 @@ case_option_parsing_hygiene() {
   _member_removed scripts/new-refactor.sh || printf '%s' "$out" | grep -- '--target requires a value' >/dev/null \
     || cf "the no-value refusal did not name the option: $out"
 
+  _opt 0 "--help prints usage and SUCCEEDS"        next-id.sh --help
+  _opt 2 "an unknown option refuses"               next-id.sh --bogus
+  _opt 1 "a surplus positional refuses with the creators' status" next-id.sh surplus
+  printf '%s' "$out" | grep -F 'Unknown arg: surplus' >/dev/null \
+    || cf "next-id.sh: the surplus-positional refusal did not name the argument: $out"
   _opt 0 "--help prints usage and SUCCEEDS"        subtask.sh --help
   _opt 2 "a leading '-' is never a positional"     subtask.sh new --bogus s1 slug
   _opt 2 "an unknown option refuses"               subtask.sh new "$SB_PREFIX-999" s1 slug --bogus x
@@ -2783,6 +2788,7 @@ case_first_mile() {
   nid_err="$(cd "$SB_WORK" && "$SB_WORK/scripts/next-id.sh" 2>&1 1>/dev/null)"; nid_rc=$?
   [ "$nid_rc" -ne 0 ] || cf "next-id.sh answered on an EMPTY board — the id-minting refusal was weakened"
   printf '%s' "$nid_err" | grep -i 'no existing' >/dev/null || cf "next-id.sh's refusal lost its explanation: $nid_err"
+  printf '%s' "$nid_err" | grep -F 'SBX-000' >/dev/null || cf "next-id.sh's refusal does not name the id kit-init's scratch card spent (SBX-000): $nid_err"
 
   # Follow the printed recipe VERBATIM: the first issue mints.
   out="$(cd "$SB_WORK" && "$SB_WORK/scripts/new-issue.sh" first-mile --id SBX-001 2>&1)"; rc=$?
