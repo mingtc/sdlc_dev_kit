@@ -172,11 +172,12 @@ case_the_stop_hook_reason_lets_a_filed_question_be_reported() {
 #   (b) every refusal line in commit-msg and pre-commit that offers `MSG_OK=1 git commit …` carries "a commit you did not write";
 #   (c) every such offer, and push-retry.sh's printed replay recipe, cites the manual's paragraph;
 #   (d) process/MANUAL.md carries that paragraph: what MSG_OK waives, and that it is for a commit you did not write;
+#   (e) kit-init.sh's day-one recipe commits a role-tagged `init`, never a bare one that a wired hook refuses;
 #   (f) the day-one recipes in README.md (the kit's own), process/GIT-HOSTING.md and process/SEED.md teach no `MSG_OK=1 git`.
 # =============================================================================
 case_the_printed_recipes_declare_a_hat_and_every_msg_ok_offer_states_one_condition() {
   cf_reset
-  local L="kit-init, kit-upgrade, kit-manifest and the day-one documents give no MSG_OK commit recipe, and every MSG_OK offer in the two refusing hooks says it is for a commit the actor did not write"
+  local L="kit-init, kit-upgrade, kit-manifest and the day-one documents give no MSG_OK commit recipe, kit-init's day-one recipe commits a role-tagged init, and every MSG_OK offer in the two refusing hooks says it is for a commit the actor did not write"
   local ki="$REAL_SCRIPTS/kit-init.sh" f n bad
   if [ ! -f "$ki" ]; then skp "$L" "kit-init.sh absent"; return; fi
   n="$(grep -c 'MSG_OK=1 git commit -m' "$ki" || true)"

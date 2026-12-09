@@ -24,7 +24,7 @@
 # § 2): kit-init.sh gitignores the hat file, because a tracked one forks per branch,
 # blocks a `git switch` and reaches the landing gate as a merge conflict.
 #
-# SAFETY: the "role file exists → allow" check runs FIRST and unconditionally, before
+# SAFETY: the "hat is declared → allow" check runs FIRST and unconditionally, before
 # any payload parsing, so a parse bug can never lock out a session that HAS declared
 # its hat. And if we cannot determine the target path at all, we FAIL-OPEN (allow) —
 # never hard-block on a payload we don't understand.

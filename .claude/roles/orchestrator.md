@@ -32,9 +32,9 @@ The worker role docs point here and hold no table of their own.
 | **XS / mechanical (any role)** | `<fill in — the cheaper model>` | `<fill in>` |
 | **Cleanup / classifier** | `<fill in>` | `<fill in>` |
 
-> The kit ships a starting position, not a blank. The leaf-worker definitions in
+> The pins, not the table, are a starting position. The leaf-worker definitions in
 > [`.claude/agents/`](../agents/) pin a model and an effort in frontmatter — that is the
-> seed default; as shipped they are bare aliases (`opus`, `sonnet`), which the vendor moves, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A, item 6) or pin a full model id with `set-models.sh`. Fill the table above to match those pins, and change both in the same commit if
+> seed default; as shipped they are bare aliases (`opus`), which the vendor moves, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A, item 6) or pin a full model id with `set-models.sh`. Fill the table above to match those pins, and change both in the same commit if
 > you change either: *a table that disagrees with the pins is worse than no table.* Those pins are
 > a vendor's product names and go stale on the vendor's schedule with nothing in the kit to detect
 > it; *when you are deciding whether to re-provision them*, the carve-out and its reasoning are in
