@@ -361,8 +361,8 @@ _qav_unfenced() {
   LC_ALL=C awk "$_QAV_FENCE_FN"' { r = fence_line($0); if (!r && !isfm) print }'
 }
 
-# _qav_fence_flags — one line per stdin line: 1 when it is a fence delimiter or inside a fence, else 0. For a
-# reader that walks the lines itself.
+# _qav_fence_flags — one line per stdin line: 1 when it is a fence delimiter or inside a fence, else 0. No script
+# calls it: only case_qa_gate_fence_rule_shapes does, to pin the fence rule line by line.
 _qav_fence_flags() {
   LC_ALL=C awk "$_QAV_FENCE_FN"' { print (fence_line($0) ? 1 : 0) }'
 }

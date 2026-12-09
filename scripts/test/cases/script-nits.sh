@@ -13,7 +13,7 @@
 #   (a) `finish-pr.sh <id> --role <not declared>` is refused as a role the project does not declare, not as an
 #       unknown option;  (b) the same for `subtask.sh new … --role`;
 #   (c) CONTROL: FINISH_PR_ROLE and SUBTASK_ROLE are still read, and refuse the same way;
-#   (d) the option wins over the knob (a declared --role beats an undeclared knob, so the refusal is by --role).
+#   (d) the option wins over the knob (an undeclared --role is the one the refusal names, not the knob's).
 # =============================================================================
 case_the_acting_role_is_an_option_of_finish_pr_and_of_subtask_new_and_the_knobs_still_work() {
   cf_reset
@@ -77,6 +77,35 @@ ROWS
   done
   finish "$L"
   teardown
+}
+
+# =============================================================================
+# CASE — A REFUSAL THAT COUNTS A TOOL'S OPTIONS COUNTS --help AMONG THEM.
+# `kit-manifest.sh -x` said "it takes no options" and check-board.sh said "takes one option, --full", while both answer
+# -h/--help with exit 0 before they read any other argument: an absolute the same tool contradicts.
+#   (a) kit-manifest.sh's unknown-option refusal exits 2 and says it takes no option but --help;
+#   (b) its --help header says the refusal covers any option but --help, not any option;
+#   (c) check-board.sh's unknown-option refusal exits 2 and names --help beside --full.
+# =============================================================================
+case_an_unknown_option_refusal_counts_help_among_the_options_a_tool_takes() {
+  cf_reset
+  local L="kit-manifest.sh and check-board.sh say, on an unknown option, that --help is one they take, and kit-manifest.sh's own header says so too"
+  local km="$REAL_SCRIPTS/kit-manifest.sh" cb="$REAL_SCRIPTS/check-board.sh" d out rc
+  if [ ! -f "$km" ] || [ ! -f "$cb" ]; then skp "$L" "kit-manifest.sh or check-board.sh absent"; return; fi
+  d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  rc=0; out="$( cd "$d" && "$km" --bogus-option 2>&1 </dev/null )" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(a) kit-manifest.sh --bogus-option exited $rc, wanted 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F 'takes no option but --help' >/dev/null \
+    || cf "(a) kit-manifest.sh's refusal does not say it takes no option but --help: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  out="$( cd "$d" && "$km" --help 2>&1 </dev/null | tr -s ' \n' '  ' )"
+  printf '%s\n' "$out" | grep -F 'with any option but --help' >/dev/null \
+    || cf "(b) kit-manifest.sh --help says it refuses 'any option', which --help is: $(printf '%s' "$out" | cut -c1-300)"
+  rc=0; out="$( cd "$d" && "$cb" --bogus-option 2>&1 </dev/null )" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(c) check-board.sh --bogus-option exited $rc, wanted 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -E 'takes one option.*--help' >/dev/null \
+    || cf "(c) check-board.sh's refusal says it takes one option and does not name --help: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  rm -rf "${d:?}"
+  finish "$L"
 }
 
 # =============================================================================
@@ -159,7 +188,7 @@ case_release_bump_keeps_the_mode_of_the_file_it_rewrites() {
 
 # =============================================================================
 # CASE — A GATE THAT COULD NOT RUN BECAUSE A FILE ITS COMMAND NAMES IS MISSING SAYS SO, not that the interpreter path is wrong.
-# `sh tests/test_hello.sh` before the file exists exits 127 like a missing interpreter does; the control keeps the
+# `sh tests/test_hello.sh` before the file exists exits 127 or 2, by shell (dash says 2), where a missing interpreter exits 127; the control keeps the
 # interpreter wording for an interpreter that is not there.
 # =============================================================================
 case_verify_names_the_missing_file_of_a_gate_that_could_not_run() {

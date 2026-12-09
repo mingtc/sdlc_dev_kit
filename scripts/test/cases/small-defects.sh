@@ -263,7 +263,8 @@ HY_ROWS
 # CASE — THE STALENESS GREPS READ A CLAIM WHERE IT IS SAID.
 # A claim phrase counts only with the landed artifact in the same sentence of its line (a table
 # row is one sentence), and a phrase between a pair of double quotes (straight or curly) on its
-# line is a mention, not a claim. Each false row is suppressed by one of those rules alone; the
+# line is a mention, not a claim, and so is one inside a parenthetical that lists example phrases
+# with " / " between them. Each false row is suppressed by one of those rules alone; the
 # true rows are still reported: a claim in another table cell from its artifact, in backticks, in
 # italics or in bold, a real claim after a quoted one on the same line, and a claim after an
 # unpaired quote, on its line or on the line after it.
@@ -301,6 +302,8 @@ case_staleness_greps_read_a_claim_only_where_it_is_said() {
     printf 'He wrote "the fix; PFX-001 is still open.\n'
     printf 'A quote opens "here and goes on\n'
     printf 'to say scripts/parse.sh is still open" for now.\n'
+    printf 'The forms (*cannot / not supported / does not exist*) are listed in scripts/parse.sh.\n'
+    printf 'A note (does not exist yet) on scripts/parse.sh, which runs.\n'
   } > "$root/process/probe.md"
   rc=0; ( cd "$SB_TMP" && PYTHONDONTWRITEBYTECODE=1 python3 -I "$hy" --root "$root" >"$SB_TMP/sg.out" 2>&1 ) || rc=$?
   [ "$rc" -eq 0 ] || cf "staleness_greps.py exited $rc over the fixture: $(tr '\n' '|' < "$SB_TMP/sg.out" | cut -c1-200)"
@@ -332,10 +335,12 @@ status-in-backticks@unmeasured-claim-now-measured@16@yes
 verdict-after-italics@unmeasured-claim-now-measured@17@yes
 unbalanced-quote-before@superseded-conclusion@18@yes
 quote-opened-a-line-above@superseded-conclusion@20@yes
+example-list@superseded-conclusion@21@no
+parenthetical-claim@superseded-conclusion@22@yes
 SG_ROWS
   n="$(printf '%s\n' "$got" | grep -c .)"
-  [ "$n" -eq 14 ] || cf "the report holds $n suspicion line(s) for process/probe.md, not the 14 true rows: $(printf '%s' "$got" | tr '\n' '|')"
-  finish "the staleness greps report a claim with its landed artifact in the same sentence, in another table cell, in backticks, in italics or in bold, and skip a phrase in another sentence or inside a pair of double quotes on its line"
+  [ "$n" -eq 15 ] || cf "the report holds $n suspicion line(s) for process/probe.md, not the 15 true rows: $(printf '%s' "$got" | tr '\n' '|')"
+  finish "the staleness greps report a claim with its landed artifact in the same sentence, in another table cell, in backticks, in italics or in bold, and skip a phrase in another sentence, inside a pair of double quotes on its line or inside a parenthetical list of example phrases"
   teardown
 }
 

@@ -112,8 +112,8 @@ case_a_checkout_through_autocrlf_runs_every_shipped_shell_program() {
 # and never matches a date; a gate then refuses with a route that cannot lead out. `grep -E`, `sed -E`,
 # bash `=~` and python read intervals everywhere, so only a program given to `awk` is read: its single-
 # quoted text, from the line that names `awk` (or the line it continues) to the closing quote.
-# Rows: no shipped shell program carries one (the population is the shipped scripts, consumers and
-# modules, found by `find`); and the scan itself finds `{4}` in a one-line and a multi-line program, and
+# Rows: no shipped shell program carries one (the population is every file with a sh or bash shebang under
+# scripts/, consumers/, modules/ and .claude/skills/); and the scan itself finds `{4}` in a one-line and a multi-line program, and
 # passes a `grep -E` interval, a `${1}` expansion and a comment line, so a scan that finds nothing fails.
 # =============================================================================
 _pt_awk_intervals() {  # <file>... — prints file:line: text for each awk-program line holding an interval

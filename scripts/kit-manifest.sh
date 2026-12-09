@@ -17,7 +17,7 @@
 # manifest already exists (a release zip and an adopted project carry the one they came from), outside
 # a git clone, in a tree that has started (the probe kit-init.sh refuses on: a project upgrades from a
 # release zip, and a manifest written over its files would list its own as the kit's), and with any
-# option. Exit status: 0 written; 1 a refusal; 2 a usage error.
+# option but --help. Exit status: 0 written; 1 a refusal; 2 a usage error.
 
 set -uo pipefail
 
@@ -37,7 +37,7 @@ usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see l
 for _a in "$@"; do case "$_a" in -h|--help) usage; exit 0 ;; esac; done
 case "${1:-}" in
   "") ;;
-  -*) kit_refuse 2 unknown-option "Error: unknown option: $1" "Next: run $(basename "$0") --help; it takes no options." ;;
+  -*) kit_refuse 2 unknown-option "Error: unknown option: $1" "Next: run $(basename "$0") --help; it takes no option but --help." ;;
   *)  kit_refuse 1 unexpected-argument "Error: unexpected argument: $1" "Next: run $(basename "$0") with no arguments, from the clone's root." ;;
 esac
 
