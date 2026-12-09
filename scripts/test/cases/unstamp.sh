@@ -137,6 +137,7 @@ case_unstamp_accepts_only_what_the_old_manifest_row_proves() {
   # (c) r2: a config the adopter filled the way day one asks still proves; its values are put back before the hash.
   _us_tree r2 XYZ main
   perl -0pi -e 's/CODE_GLOBS=\(\n\)/CODE_GLOBS=(\n  "E|src\/*"\n)/; s/POST_MERGE_PREP=\x27\x27/POST_MERGE_PREP=\x27npm ci\x27/; s/QA_COMPLETE_THRESHOLD:-10/QA_COMPLETE_THRESHOLD:-25/' "$d/r2/scripts/config.sh"
+  { grep -qF 'npm ci' "$d/r2/scripts/config.sh" && grep -qF 'QA_COMPLETE_THRESHOLD:-25' "$d/r2/scripts/config.sh" && grep -qF 'E|src' "$d/r2/scripts/config.sh"; } || _fixture_die "case_unstamp_accepts_only_what_the_old_manifest_row_proves: the perl edit did not fill config.sh, so row (c) would prove an unfilled one"
   v="$(_us_verdicts "$d/r2" "$old")"
   [[ "$v" == *"scripts/config.sh PROVEN"* ]] || cf "(c) a filled config did not prove: $(printf '%s' "$v" | tr '\n' '|')"
   # (d) r3: one function line of config.sh edited is an edit beyond the stamps: refused.
@@ -233,7 +234,7 @@ _us_upgrade_pair() {
 }
 
 # =============================================================================
-# CASE — A STAMPED FILE THE MIGRATION CAN PROVE IS REPLACED WITHOUT A MERGE ITEM. The card's own repro: the kit changes one line of
+# CASE — A STAMPED FILE THE MIGRATION CAN PROVE IS REPLACED WITHOUT A MERGE ITEM. The kit changes one line of
 # a role document, the project's copy differs from the old shipped one only by the stamps; before, that was a merge item with 22 stamped
 # lines on the project's side, now the file is the new kit's copy byte for byte and nothing is left to merge.
 # Rows: dev.md equals the new kit's copy and is no merge item; the values reach scripts/config.sh (the stub, with the project's prefix and
@@ -352,7 +353,7 @@ _us_verify_tree() {
 # =============================================================================
 case_verify_line_of_the_unstamp_action() {
   cf_reset
-  local L="the Verify: line of the unstamp Action required item exits 1 for the old config with stamped documents, a stub with stamped documents, a stub whose library is gone and a hand merge that left one stamped id, and 0 for a stub with the shipped documents, another prefix and a prefix that is PRD"
+  local L="the Verify: line of the unstamp Action required item exits 1 for the old config with stamped documents, the old config beside the placed library with the shipped documents, a stub with stamped documents, a stub whose library is gone and a hand merge that left one stamped id, and 0 for a stub with the shipped documents, another prefix, a prefix that is PRD and a stamped parked-role file the upgrade no longer ships, kept as it was"
   local line d rc
   line="$(_us_verify_line)"
   [ -n "$line" ] || { skp "$L" "the notes carry no such Action required item in this tree (the migration is deleted two releases after the stamping stopped)"; return; }
@@ -400,6 +401,7 @@ case_unstamp_skips_do_not_hide_a_kit_change_made_after_the_first_run() {
   rm -rf "$KU_T/.kit-upgrade" "$cl"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the converted files" >/dev/null 2>&1
   # (control) the same kit again: neither file is listed
   _ku_run up2 --into "$KU_T"
+  [ "$(_ku_rc up2)" = 0 ] || cf "(control) the second run exited $(_ku_rc up2): $(_ku_out up2)"
   if [ "$(_ku_rc up2)" = 0 ] && [ -f "$cl" ]; then
     grep -F 'merge scripts/config.sh' "$cl" >/dev/null && cf "(control) the unchanged kit made scripts/config.sh a merge item"
     grep -F 'merge process/ROLES' "$cl" >/dev/null && cf "(control) the unchanged kit made process/ROLES a merge item"

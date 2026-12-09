@@ -13,7 +13,7 @@ _UPK_NAME=pk
 _UPK_DIR=mod
 
 # _upk_member <dir> <state> <file> — write one member of the fixture at <dir>/mod/<file>, as <state> (old or new) has it.
-# The members, one per row of the three-way rule a derived row takes (design § kit-upgrade):
+# The members, one per row of the three-way rule a derived row takes:
 #   replace.txt   the kit changed it, the project holds the old bytes   -> replaced
 #   keepedit.txt  the kit did not change it, the project edited it      -> kept, edited
 #   merge.txt     the kit changed it, the project edited it             -> a merge item, the new copy staged
@@ -80,9 +80,10 @@ _upk_kit() {
   _ku_manifest "$d"
 }
 
-# _upk_world <crossing|steady> — sets KU_OLD, KU_NEW, KU_T (the project) and KU_ELSE, as _ku_pair does.
+# _upk_world <crossing|steady|steady-whole|edited> — sets KU_OLD, KU_NEW, KU_T (the project) and KU_ELSE, as _ku_pair does.
 #   crossing  the old kit ships the members loose; the project holds them as the kit shipped them
 #   steady    the old kit already ships the pack; the project holds the pack and has unpacked it (the members, no manifest rows)
+#   edited    steady, and the project's own copy of the old pack was edited and committed, so the old side of its members cannot be told
 # The project then does what the table of _upk_member says: edits keepedit.txt and merge.txt, holds same.txt as the new kit has it,
 # deletes absent.txt, so in the steady world the pack is PARTLY unpacked; steady-whole is that world with absent.txt kept.
 # The project's own commit comes last, so the tree is clean when the world returns.
@@ -144,8 +145,7 @@ _upk_rows() {
 # =============================================================================
 # CASE — a kit that moved files into a pack gets ONE item for the pack, not one "removed upstream" item per file
 # =============================================================================
-# Measured on the flood: an upgrade across the move listed every member as "removed upstream" (29 for the self-test pack, 86 to 88
-# for a module). The members a pack still holds are not removed; the one it no longer holds is.
+# The members a pack still holds are not removed; the one it no longer holds is.
 case_kit_upgrade_groups_files_that_moved_into_a_pack() {
   cf_reset
   make_sandbox
@@ -154,6 +154,8 @@ case_kit_upgrade_groups_files_that_moved_into_a_pack() {
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
 
   _upk_world crossing || { _fixture_die "case_kit_upgrade_groups_files_that_moved_into_a_pack: the fixture world was not built."; return; }
+  local held
+  held="$(find "$KU_T/$_UPK_DIR" -type f ! -name gone.txt | wc -l | tr -d ' ')"   # what the project holds before the run, less gone.txt (the one file the pack no longer holds): the count the item must carry
   _ku_run a --into "$KU_T"
   [ "$(_ku_rc a)" = 0 ] || cf "(a) exited $(_ku_rc a): $(_ku_out a)"
   local items flood grp
@@ -165,7 +167,7 @@ case_kit_upgrade_groups_files_that_moved_into_a_pack() {
   printf '%s' "$grp" | grep -F "xargs git rm -qf -- < .kit-upgrade/moved/$_UPK_NAME.paths" >/dev/null || cf "(a) the grouped item does not name the command that slims the tree: $grp"
   printf '%s' "$grp" | grep -F "./scripts/pack.sh unpack $_UPK_NAME" >/dev/null || cf "(a) the grouped item does not name the command that brings the files back: $grp"
   printf '%s' "$grp" | grep -F 'pack.sh remove' >/dev/null && cf "(a) the grouped item still sends the project to pack.sh remove, which keeps every file git tracks: $grp"
-  printf '%s' "$grp" | grep -E '(^|[^0-9])1[0-9] files' >/dev/null || cf "(a) the grouped item does not carry the count of files it covers (15 members on disk): $grp"
+  printf '%s' "$grp" | grep -E "(^|[^0-9])$held files" >/dev/null || cf "(a) the grouped item does not carry the count of files it covers ($held members on disk): $grp"
   [ -f "$KU_T/$_UPK_DIR/f01.txt" ] && [ -f "$KU_T/$_UPK_DIR/gone.txt" ] || cf "(a) an upgrade deleted a file it moved into the pack"
   _upk_rows crossing a
   # (a2) the command the item names, run in the state it appears in (loose, git-tracked copies): the tree slims, an edited member stays
@@ -319,7 +321,7 @@ case_kit_upgrade_scans_modules_in_packs() {
 case_kit_upgrade_killed_at_every_write_over_a_pack_ends_as_an_uninterrupted_run_does() {
   cf_reset
   make_sandbox
-  local L="kit-upgrade.sh over a pack, killed with SIGKILL before each of its writes in turn and then run again, leaves the project and its checklist exactly as an uninterrupted run does, wherever the kill fell, in the release that moves the files into the pack and in the next"
+  local L="kit-upgrade.sh over a pack, killed with SIGKILL before each of its writes in turn and then run again, leaves the project and its checklist exactly as an uninterrupted run does, wherever the kill fell, in the release that moves the files into the pack, in the next, and over a pack whose old copy the project edited"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the kill stand-ins cannot walk the process tree"; teardown; return; }
@@ -335,7 +337,7 @@ case_kit_upgrade_killed_at_every_write_over_a_pack_ends_as_an_uninterrupted_run_
       rm -rf "$run"; cp -R "$KU_T" "$run"
       rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
       rc=0
-      ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" \
+      ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR TMPDIR="$(_md_kill_tmp)" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" \
           KILL_COUNT="$SB_TMP/count" KILL_PID_FILE="$SB_TMP/kill-pid" \
           bash -c 'echo $$ > "$KILL_PID_FILE"; exec "$@"' _ "$KU_NEW/scripts/kit-upgrade.sh" --into "$run" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
       if [ "$rc" -eq 0 ]; then total=$((n - 1)); break; fi
@@ -396,7 +398,7 @@ case_kit_upgrade_adds_no_member_when_the_old_pack_cannot_be_read() {
 # =============================================================================
 # CASE — nothing byte-equal to the pack's gives no slim command
 # =============================================================================
-# An empty list must not become `xargs git rm` (BSD xargs runs the command once with no paths).
+# An empty list must not become `xargs git rm` (GNU xargs without -r runs the command once with no paths; BSD xargs does not).
 case_kit_upgrade_gives_no_slim_command_when_no_member_matches_the_pack() {
   cf_reset
   make_sandbox
