@@ -112,7 +112,7 @@ for _a in "$@"; do
     --full) CB_FULL=1 ;;
     *)
       echo "Error: unknown option: $_a" >&2
-      echo "  $(basename "$0") takes one option, --full; run it with no arguments for the folded report." >&2
+      echo "  $(basename "$0") takes one option, --full (and --help); run it with no arguments for the folded report." >&2
       exit 2 ;;   # exit-class: usage
   esac
 done

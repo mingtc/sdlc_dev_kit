@@ -7,7 +7,9 @@
 # command and the card from the trunk's tip with `git show`, never from the branch: a branch can neither delete a mutant nor declare, undeclare
 # or alter the command it is judged by.
 #
-#   kit_mutant_gate <repo> <remote trunk ref> <card id> <branch rev> <run|key>
+#   kit_mutant_gate <repo> <remote trunk ref> <card id> <branch rev> <run|key|plan>
+#       plan  what `finish-pr.sh --dry-run` calls: the same arming checks as run, then one `MUTANT_CHECK (dry run): armed` line saying what would
+#             run, or the `did not run` line when the lever is off; it runs no command and writes nothing.
 #       key   prints the hash of every input the check reads; the landing computes it before the lock and again under it.
 #       run   arms the lever or says why not, and when it is armed runs the static checks and then the declared command on a plain export of
 #             the branch (no .git, so nothing in the repository is touched and a kill leaves nothing to undo): once on the unmutated export

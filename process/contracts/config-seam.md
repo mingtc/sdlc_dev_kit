@@ -118,7 +118,7 @@ process is an edit rather than an excavation.
 
 - `scripts/config.sh` — KIT-CLASS: MIXED, KIT-DISPOSITION: FILL. The project's values: the prefix knobs, the
   project-name knob, the optional `POST_MERGE_PREP` command (single-quoted; [`landing-gate.md`](landing-gate.md) § 4),
-  `CODE_GLOBS` and `TEST_GLOBS`. It ships frozen and an upgrade never replaces it; it sources
+  `CODE_GLOBS`, `TEST_GLOBS` and the optional `MUTANT_CMD` (not in the shipped file; undeclared leaves the mutant lever off, `dev/evidence/README.md`). It ships frozen and an upgrade never replaces it; it sources
   `scripts/lib/config-lib.sh` (KIT-CLASS: KIT), which holds what each knob means, the environment overrides and the shared identifier validation, and
   is where a knob added later takes its default.
 - `scripts/kit-init.sh` — KIT-CLASS: KIT. Fills the project's values into the seams (not the role docs or

@@ -18,8 +18,10 @@
 # a table row is one sentence, whatever cells hold the two. A phrase between a pair of double
 # quotes (straight or curly) on its line is a MENTION of the phrase, not a claim, and is skipped;
 # backticks, *italics* and **bold** are still claims, since a status line writes its state that
-# way. The cost: a claim whose artifact is named only in an earlier sentence, or a real claim
-# quoted on purpose, is not reported; an abbreviation such as "e.g. " ends a sentence early; and
+# way. A phrase inside a parenthetical that lists example phrases, with " / " between them, is a
+# MENTION too: a doctrine bullet names the claim forms it governs that way. The cost: a claim whose
+# artifact is named only in an earlier sentence, or a real claim quoted on purpose or written inside
+# such a list, is not reported; an abbreviation such as "e.g. " ends a sentence early; and
 # a stray " (an inch mark) pairs with the next " on its line, so a claim between the two is read
 # as a mention. A quote is never paired across lines, so an unclosed one hides nothing past it.
 #
@@ -70,10 +72,12 @@ UNMEASURED_CLAIM = re.compile(
     r"awaiting measurement|pending measurement)\b", re.I)
 # A sentence ends at . ! or ? followed by white space.
 SEGMENT_END = re.compile(r"[.!?]\s")
-# A phrase inside a pair of double quotes on its line is mentioned, not claimed.
+# A phrase inside a pair of double quotes on its line is mentioned, not claimed; so is one inside
+# a parenthetical that lists example phrases with " / " between them.
 MENTION_SPAN = re.compile(
     r'"[^"]*"'
-    r"|\u201c[^\u201d]*\u201d")
+    r"|\u201c[^\u201d]*\u201d"
+    r"|\([^()]*\s/\s[^()]*\)")
 
 
 def _segment(line: str, starts: list, at: int) -> str:
