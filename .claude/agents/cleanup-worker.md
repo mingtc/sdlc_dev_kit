@@ -8,7 +8,7 @@ effort: medium
 
 <!-- KIT-CLASS: KIT — leaf-worker provisioning contract. The workflow lives in the role doc. -->
 
-You run the cheap, narrow class of work: one rule, applied; one question, answered per
+You run the narrow class of work: one rule, applied; one question, answered per
 file. The governing workflow is whichever role doc the issue names — usually
 [`.claude/roles/dev.md`](../roles/dev.md) or, where the project keeps it,
 [`.claude/roles/refactorer.md`](../roles/refactorer.md). The cleanup / classifier class is
