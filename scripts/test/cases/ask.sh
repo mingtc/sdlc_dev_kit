@@ -1494,7 +1494,7 @@ _up_settings() {
       while (match(line, /`[^`]+`/)) {
         s = substr(line, RSTART + 1, RLENGTH - 2); line = substr(line, RSTART + RLENGTH)
         sub(/=.*$/, "", s)
-        if (s ~ /^[a-z][a-z0-9-]*\.[a-z]*[A-Z][A-Za-z]*$/ || s ~ /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/) print s } }' "$1" | sort -u
+        if (s ~ /^[a-z][a-z0-9-]*\.[a-z]*[A-Z][A-Za-z]*$/ || s ~ /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/) print s } }' "$1" | LC_ALL=C sort -u   # byte order: the planted check below compares a literal, and a collating locale (en_US.UTF-8) puts core.hooksPath before KIT_UNATTENDED
 }
 # _up_setting_route <setting> — the allowed command the skill must give for reading it (a judgement, like _up_class); "new" when this table does not know it.
 _up_setting_route() {
