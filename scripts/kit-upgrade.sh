@@ -1074,7 +1074,8 @@ while IFS="$(printf '\t')" read -r p nh oh; do
         fi
       fi
       if [ -z "$proven" ]; then
-        UNS_REFUSED_N="$UNS_REFUSED_N$p$TAB$(diff "$UNS_DIR/proof" "$src" 2>/dev/null | grep -c '^[<>]')$NL"
+        # The third column says the file holds no stamp: what could not be proven is then the project's own edit, and the item says so.
+        UNS_REFUSED_N="$UNS_REFUSED_N$p$TAB$(diff "$UNS_DIR/proof" "$src" 2>/dev/null | grep -c '^[<>]')$(kit_us_holds_stamp "$p" "$UNS_DIR/plain" || printf '%splain' "$TAB")$NL"
       fi
     fi
   fi
@@ -1126,7 +1127,10 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     REPLACED+=("$p"); WRITE+=("$p"); continue
   fi
   MERGE+=("$p")
-  if [ -n "$SHA" ] && [ -n "$known_old" ] && case "$NL$UNS_REFUSED_N" in *"$NL$p$TAB"*) true ;; *) false ;; esac; then
+  if [ -n "$SHA" ] && [ -n "$known_old" ] && case "$NL$UNS_REFUSED_N" in *"$NL$p$TAB"*) true ;; *) false ;; esac \
+     && printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" -v p="$p" '$1 == p && $3 == "plain" { f = 1 } END { exit !f }'; then
+    MERGE_WHY+=("this project changed it, and so did the kit ($(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" -v p="$p" '$1 == p { print $2; exit }') lines differ from the new copy); the file holds no stamp, so the new copy carries none to redo")
+  elif [ -n "$SHA" ] && [ -n "$known_old" ] && case "$NL$UNS_REFUSED_N" in *"$NL$p$TAB"*) true ;; *) false ;; esac; then
     MERGE_WHY+=("the old shipped copy cannot be rebuilt from this project's file, so the kit cannot tell this project's own edits from kit-init's stamps ($(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" -v p="$p" '$1 == p { print $2; exit }') lines differ from the new copy), and the kit changed it too; the new copy carries no stamp to redo")
   elif [ -n "$UNS_RECEIPT_BAD" ] && [ -n "$known_old" ] && unstamp_pop "$p"; then
     MERGE_WHY+=("kit-init's stamp could not be read back from scripts/config.sh, so this file could not be shown to hold only stamps; the new copy carries no stamp to redo")
@@ -1652,7 +1656,8 @@ finish_module_records quiet
 echo "kit-upgrade: $TGT, kit $CUR_V → $NEW_V (staged; process/KIT-VERSION is unchanged)."
 echo "  replaced ${#REPLACED[@]}, added ${#ADDED[@]}, already current $n_current, unchanged upstream (kept as you have them) $n_kept"
 [ "${#UNS_STAMPED[@]}" -eq 0 ] || echo "  stamped by an older kit-init.sh and put back to the kit's copy, with the project's values kept in scripts/config.sh and process/ROLES: ${#UNS_STAMPED[@]}"
-[ -z "$UNS_REFUSED_N" ] || echo "  stamped files that could not be shown to hold only stamps, left as they are: $(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF { n++ } END { print n+0 }') ($(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF { n++; if (n <= 4) printf "%s%s", (n > 1 ? ", " : ""), $1; else if (n == 5) printf ", and more" }')) (each is a merge item when the kit changed it)"
+uns_stamped="$(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF && $3 != "plain"')"   # the refused files that hold a stamp: a file with none is the project's own edit, not counted here
+[ -z "$uns_stamped" ] || echo "  stamped files that could not be shown to hold only stamps, left as they are: $(printf '%s\n' "$uns_stamped" | awk 'NF { n++ } END { print n+0 }') ($(printf '%s\n' "$uns_stamped" | awk -F"$TAB" 'NF { n++; if (n <= 4) printf "%s%s", (n > 1 ? ", " : ""), $1; else if (n == 5) printf ", and more" }')) (each is a merge item when the kit changed it)"
 echo "  to merge $MERGE_ITEMS (new copies in $STAGE_DIR/files/), removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
 [ "${#BLOCKED[@]}" -eq 0 ] || echo "  kept, not replaced (this project is past the kit's day-one scaffolding there) ${#BLOCKED[@]}"
 [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): written $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"
