@@ -76,11 +76,20 @@ case_a_checkout_through_autocrlf_runs_every_shipped_shell_program() {
     mkdir -p "$1"
     ( cd "$REAL_REPO_ROOT" && tar cf - --exclude=scripts/test --exclude=scripts/hygiene setup.sh scripts consumers/hooks ) | ( cd "$1" && tar xf - )
     [ "$2" = 1 ] && cp "$attr" "$1/.gitattributes"
-    ( cd "$1" && git init -q . && git config user.email t@example.invalid && git config user.name t && git add -A && git commit -q -m fixture )
+    # No automatic maintenance on this commit: on a git that runs it (2.54.0 measured), the commit detaches a `repack -d` that
+    # packs and deletes the loose objects while the local clone below copies them, and the clone fails ("unable to read tree")
+    # on a race the kit's scripts play no part in. gc.auto=0 is the same switch for a git that predates maintenance.
+    ( cd "$1" && git init -q . && git config user.email t@example.invalid && git config user.name t && git add -A && git -c maintenance.auto=false -c gc.auto=0 commit -q -m fixture )
+  }
+  _pt_clone() {  # <src> <dst> <with|without>: a failed clone keeps git's own reason, removes the scratch and aborts the run
+    local why
+    git -c core.autocrlf=true clone -q "$1" "$2" 2>"$d/clone-$3.err" && return 0
+    why="$(head -3 "$d/clone-$3.err" | tr '\n' '|' | cut -c1-300)"; rm -rf "${d:?}"
+    _fixture_die "case_a_checkout_through_autocrlf_runs_every_shipped_shell_program: the clone $3 .gitattributes failed: ${why:-git printed nothing}"
   }
   _pt_make "$with" 1; _pt_make "$without" 0
-  git -c core.autocrlf=true clone -q "$with" "$d/clone-with" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: the clone with .gitattributes failed"
-  git -c core.autocrlf=true clone -q "$without" "$d/clone-without" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: the clone without .gitattributes failed"
+  _pt_clone "$with" "$d/clone-with" with
+  _pt_clone "$without" "$d/clone-without" without
   # (a) with the file: no carriage return in setup.sh, in one script, or in a hook (LC_ALL=C: the bytes, not the locale).
   for f in setup.sh scripts/kit-init.sh scripts/githooks/commit-msg; do
     [ -f "$d/clone-with/$f" ] || continue
