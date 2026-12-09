@@ -927,6 +927,7 @@ case_kit_init_lived_refusal_says_to_fetch_when_the_remotes_tip_is_not_in_the_rep
   fetchline="git fetch origin +refs/heads/$SB_TRUNK:refs/remotes/origin/$SB_TRUNK"
   printf '%s\n' "$out" | grep -F "$fetchline" >/dev/null || cf "the Next does not print the fetch with its refspec ($fetchline): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$out" | grep -E 'git (revert|push)' >/dev/null && cf "the Next prints a revert or a push over a list it knows is short"
+  printf '%s\n' "$out" | grep -F 'If kit-init ran in this repository' >/dev/null || cf "the Next states a short list as fact, though kit-init may never have run here: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
   ( cd "$SB_WORK" && bash -c "$fetchline" ) >/dev/null 2>&1 || cf "the printed fetch failed"
   [ "$(git -C "$SB_WORK" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")" ] || cf "the printed fetch did not move the tracking ref"
   git -C "$SB_WORK" config --add remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"   # the refspec the rest of the run expects
@@ -954,7 +955,7 @@ case_kit_init_lived_refusal_asks_the_remote_only_on_the_trunk_and_never_prompts(
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   publish_sandbox
-  local out rc log="$SB_TMP/ssh.log" bin="$SB_TMP/fakebin" mine
+  local out rc log="$SB_TMP/ssh.log" bin="$SB_TMP/fakebin" mine base arm n
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
   mkdir -p "$bin"
@@ -967,6 +968,7 @@ case_kit_init_lived_refusal_asks_the_remote_only_on_the_trunk_and_never_prompts(
   printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "(branch) the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   # The preflight's own ask of the remote (its HEAD) runs bare; only this ask carries BatchMode.
   ! grep -F "BatchMode" "$log" >/dev/null 2>&1 || cf "(branch) the refusal asked the remote for the trunk off the trunk: $(tr '\n' '|' < "$log" | cut -c1-300)"
+  base="$(grep -c 'git-upload-pack' "$log" 2>/dev/null || true)"   # the preflight's own ask alone: the refusal's ask is the one more
   # (trunk)
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" || cf "(prereq) could not return to the trunk"
   : > "$log"
@@ -983,6 +985,24 @@ case_kit_init_lived_refusal_asks_the_remote_only_on_the_trunk_and_never_prompts(
   mine="$(grep -F "git-upload-pack" "$log" 2>/dev/null || true)"
   printf '%s\n' "$mine" | grep -F 'own ' >/dev/null || cf "(own) the person's GIT_SSH_COMMAND was not used: $(tr '\n' '|' < "$log" | cut -c1-300)"
   ! printf '%s\n' "$mine" | grep -F 'BatchMode' >/dev/null || cf "(own) an option was added to the person's own ssh command"
+  # The setup's own ask logs the same line through the same command, so "used" alone cannot tell that the refusal ASKED: it adds one more.
+  n="$(printf '%s\n' "$mine" | grep -c 'own ' || true)"
+  [ "$n" -eq $((base + 1)) ] || cf "(own) the refusal's own ask did not run through the person's command: $n upload-pack line(s), want $((base + 1))"
+  # (own, GIT_SSH) and (own, core.sshCommand): the other two ways a person names the ssh command, each left alone and each used.
+  for arm in GIT_SSH core.sshCommand; do
+    : > "$log"
+    case "$arm" in
+      GIT_SSH) rc=0; out="$(env -u GIT_SSH_COMMAND GIT_SSH="$bin/own-ssh" "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$? ;;
+      *) git -C "$SB_WORK" config core.sshCommand "$bin/own-ssh"
+         rc=0; out="$(env -u GIT_SSH_COMMAND -u GIT_SSH "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+         git -C "$SB_WORK" config --unset core.sshCommand ;;
+    esac
+    mine="$(grep -F "git-upload-pack" "$log" 2>/dev/null || true)"
+    printf '%s\n' "$mine" | grep -F 'own ' >/dev/null || cf "(own, $arm) the person's command was not used: $(tr '\n' '|' < "$log" | cut -c1-300)"
+    ! printf '%s\n' "$mine" | grep -F 'BatchMode' >/dev/null || cf "(own, $arm) an option was added to the person's own ssh command"
+    n="$(printf '%s\n' "$mine" | grep -c 'own ' || true)"
+    [ "$n" -eq $((base + 1)) ] || cf "(own, $arm) the refusal's own ask did not run through the person's command: $n upload-pack line(s), want $((base + 1))"
+  done
   finish "$L"
   teardown
 }
