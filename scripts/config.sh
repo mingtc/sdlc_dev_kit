@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # KIT-CLASS: MIXED — kit FRAME (scripts/lib/config-lib.sh, which this file sources); PROJECT VALUES (the declarations below). See process/EXTRACTION.md.
 # KIT-DISPOSITION: FILL — yours: kit-upgrade.sh never replaces it and the kit ships it unchanged. What each knob means: scripts/lib/config-lib.sh.
-# Sourced by the other scripts, never run: run directly it prints nothing and exits 0, whatever the option.
 ISSUE_PREFIX="${ISSUE_PREFIX:-KIT}"
 PRD_PREFIX="${PRD_PREFIX:-PRD}"
 PROJECT_NAME="${PROJECT_NAME:-<project name>}"
