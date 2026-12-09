@@ -25,6 +25,8 @@
 #   ./scripts/archive.sh --dry-run # the same preview, spelled out; refused with --apply
 #   ./scripts/archive.sh --apply   # apply: commit + push the sweep
 #
+#   Exit status: 0 done, or nothing to sweep; 1 refused (the refusal names its Next:) or a surplus argument; 2 an unknown option, or --apply with --dry-run.
+#
 #   ARCHIVE_ROLE   the seat this sweep commits as (default: Orchestrator). The tag
 #                  is CHECKED against your declared role set before anything moves.
 

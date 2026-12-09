@@ -6,6 +6,8 @@
 # A release is cut DELIBERATELY, LOCALLY, and with pure git — forge-agnostic, no
 # forge CLI, no CI auto-tagging. Each tag `vX.Y.Z` is what a consumer pins.
 #
+# Exit status: 0 cut, or a dry run whose gates passed; 1 a gate or precondition refused; 2 a usage error.
+#
 #   ./scripts/release.sh 1.1.0             # bump to 1.1.0, tag v1.1.0
 #   ./scripts/release.sh v1.1.0            # a leading "v" is accepted (same result)
 #   ./scripts/release.sh 1.1.0 --dry-run   # run every preflight gate, then STOP (mutate nothing)

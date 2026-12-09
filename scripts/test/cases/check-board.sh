@@ -3190,7 +3190,7 @@ case_check_board_model_pins_arm() {
 # Controls: a role doc holding a blank table of its own is not counted; the line carries 'reports only'
 # and never moves the verdict; without the arm's call the line is gone.
 # =============================================================================
-case_check_board_model_pins_arm_names_blank_role_doc_tables() {
+case_check_board_arm_s_names_the_blank_ladder_rows() {
   cf_reset
   make_sandbox
   local ad orch out sec line n want s v_blank
@@ -4416,7 +4416,7 @@ case_frontmatter_scan_cap_is_enforced() {
 # (the cut point is the harness's, not the kit's), so a
 # long drift report would reach the session as a preview and a file pointer.
 # =============================================================================
-HOOK_OUTPUT_BUDGET=2000   # bytes; the hook's own OUT_BUDGET. It bounds the FINDING lines only: a heading of an arm with a finding, the clean line, the verdict and the not-shown line are never cut.
+HOOK_OUTPUT_BUDGET=""     # bytes; read from the hook's own OUT_BUDGET inside the case, as SKIP_RE is. It bounds the FINDING lines only: a heading of an arm with a finding, the clean line, the verdict and the not-shown line are never cut.
 HOOK_DELIVERY_BOUND=8000  # bytes; what a whole hook output may reach on the real sandbox board, under the harness's ~10,000-byte cut
 case_session_start_hook_output_stays_within_the_delivery_budget() {
   cf_reset
@@ -4424,6 +4424,8 @@ case_session_start_hook_output_stays_within_the_delivery_budget() {
   publish_sandbox
   local hook="$SB_WORK/scripts/hooks/session-start.sh"
   [ -f "$hook" ] || _fixture_die "case_session_start_hook_output_stays_within_the_delivery_budget: no scripts/hooks/session-start.sh in the sandbox"
+  HOOK_OUTPUT_BUDGET="$(sed -n 's/^OUT_BUDGET=\([0-9][0-9]*\).*/\1/p' "$hook" | head -1)"
+  [ -n "$HOOK_OUTPUT_BUDGET" ] || _fixture_die "case_session_start_hook_output_stays_within_the_delivery_budget: the hook's OUT_BUDGET was not found, so its output cannot be held to it"
 
   # (a) the real report on a sandbox board reaches the session whole or cut, and under the harness's cut.
   local out n
@@ -6876,6 +6878,9 @@ case_check_board_push_advice_follows_the_witness_rule() {
   printf '%s\n' "$f2" | grep -F './scripts/ask.sh' >/dev/null || cf "[f2] names no ask route: $f2"
   printf '%s\n' "$f1" | grep -F 'if you made them' >/dev/null || cf "[f1] does not say who publishes the main checkout's commits: $f1"
   printf '%s\n' "$f1" | grep -F './scripts/ask.sh' >/dev/null || cf "[f1] names no ask route: $f1"
+  printf '%s\n' "$f1" | grep -F 'carry on: git push' >/dev/null && cf "[f1]'s Fix line has two colons in a row ('carry on: git push'): $f1"
+  [ "$(printf '%s\n' "$f1" | grep -F 'if you made them' | grep -o 'ask\.sh' | wc -l | tr -d ' ')" = 1 ] || cf "[f1]'s Fix line does not name ask.sh exactly once (the full form): $f1"
+  printf '%s\n' "$f1" | grep -F 'ask.sh --role <role>' >/dev/null || cf "[f1]'s Fix line does not give the full ask.sh form (--role): $f1"
   finish "check-board's push advice: the kanban worktree's commits are published only by who saw them fail, the main checkout's by who made them, otherwise ask"
   teardown
 }

@@ -297,7 +297,7 @@ _ab_paths=(); _ab_lines=()
 for rel in "${PATHS[@]}"; do
   [ ! -e "$CALLER_ROOT/$rel" ] || continue
   { [ -e "$KWT/$rel" ] || [ -L "$KWT/$rel" ]; } || continue   # in neither place: path-not-found, below
-  _ab_paths+=("$rel"); _ab_lines+=("       $rel")
+  _ab_paths+=("$rel"); _ab_lines+=("       $rel$([ ! -L "$CALLER_ROOT/$rel" ] || printf ' (in your checkout a symbolic link to nothing, which reads as absent)')")
   case "$rel" in progress/*.md) ;; *) continue ;; esac
   _ab_id="$(kit_card_id_of_path "$rel")"; [ -n "$_ab_id" ] || continue
   for _ab_to in "${PATHS[@]}"; do
@@ -307,7 +307,7 @@ for rel in "${PATHS[@]}"; do
     kit_refuse 1 register-card-column-move \
       "Error: '$rel' is absent from your checkout and the same card is at '$_ab_to': that is a card moved between progress/ folders by hand, which this script does not land." \
       "       Nothing was changed on the trunk." \
-      "Next: put the card back where the trunk holds it and move it with ./scripts/move-issue.sh $_ab_id <column> --role $ROLE (a slice: ./scripts/subtask.sh move), which reads the card's QA Verdict table before it moves; --delete does not allow this."
+      "Next: put the card back where the trunk holds it and move it with ./scripts/move-issue.sh $_ab_id <column> --role $ROLE (a slice: ./scripts/subtask.sh move), which reads the card's QA Verdict table before it moves; --delete does not allow this. If the trunk holds the card in both columns and you are dropping the stale copy while editing the live one, make two separate calls: land '$rel' with --delete alone, then the edit."
   done
 done
 if [ ${#_ab_paths[@]} -gt 0 ] && [ -z "$DELETE" ]; then
@@ -414,7 +414,7 @@ for rel in "${PATHS[@]}"; do
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: bring the trunk's copy into your checkout with  git fetch $KWT_REMOTE  and then  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy, so keep the text of your edit), re-apply the edit on it and run the same command again."
+      "Next: bring the trunk's copy into your checkout with  git fetch $KWT_REMOTE  and then  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy, so keep the text of your edit), re-apply the edit on it and run the same command again. If this checkout is already at the trunk tip (git rev-parse HEAD $KWT_REMOTE/$DEFAULT_BRANCH agree) and the line above is not one you meant to drop, land from a scratch worktree instead: git worktree add --detach <dir> $DEFAULT_BRANCH, copy your file into it and run the same command there."
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \

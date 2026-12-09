@@ -101,7 +101,7 @@ for _a in "$@"; do
       echo "CORPUS_FILE (arm [p]'s manifest), and CLAUDE_PROJECT_DIR (the project root, followed only"
       echo "when this script sits in no git repository; otherwise the report is about its own)."
       echo ""
-      echo "Informational by convention: it exits 0 whatever it finds, because drift belongs in the"
+      echo "Informational by convention: it exits 0 whatever it finds (2 only for an unknown option), because drift belongs in the"
       echo "output and not in the exit status. Read-only — it inspects files and the repository's"
       echo "status, and never mutates."
       exit 0 ;;
@@ -1177,7 +1177,7 @@ else
   if [ "${f_ahead:-0}" -gt 0 ]; then
     echo "      [f1] main checkout: '$def' is $f_ahead commit(s) AHEAD of $remote/$def  ⚠ UNPUBLISHED — everything the process records as metadata lands here, so this is rulings/PRDs/board edits nobody else can see"
     # kit-route: git push $remote $def => the operator's act, named so on this line
-    echo "           Fix: if you made them, pushing them is the operator's act: file it through ./scripts/ask.sh and carry on: git push $remote $def (checked out here: $f_head); otherwise publish none and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")"
+    echo "           Fix: if you made them, pushing them is the operator's act (file the ask and carry on) — git push $remote $def (checked out here: $f_head); otherwise publish none and ask — ./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\""
     drift=1
   else
     echo "      [f1] main checkout: '$def' is 0 ahead / $f_behind behind $remote/$def  ✓ — read from: $f_main_ref in $kwt_main (checked out here: $f_head)"

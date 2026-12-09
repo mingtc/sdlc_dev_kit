@@ -399,7 +399,7 @@ identifier gives and a timestamp does not.*
 here). After its lettered arms the report runs each `scripts/check-board.d/<NN>-<name>.sh`, in
 file-name order, as a `[+<name>]` arm, reading the files from beside the script, never from the tree
 it reports on. An absent or empty directory runs nothing. A `<name>` is letters, digits, `.`, `_` and
-`-`. Nothing else in the directory is run, and the report names every other file there, its `README.md` and dot files aside, saying why. *A file that cannot run must not read as a clean board:* where it declares `deciding` or a misspelled kind, or cannot be read, or is named `<NN>-<name>.sh` with a bad `<name>` and declares no kind, the report prints a `⚠` line naming the file with a `Next:` that renames it, and the verdict is not `clean`; one declared `advisory`, or one outside `<NN>-….sh` that declares nothing (a helper beside the arms), only reports.
+`-`. Nothing else in the directory is run, and the report names every other file there, its `README.md` and dot files aside, saying why. *A file that cannot run must not read as a clean board:* where it declares `deciding` or a misspelled kind, or cannot be read, or is named `<NN>-<name>.sh` with a bad `<name>` and declares no kind, the report prints a `⚠` line naming the file, whose `Next:` renames it for a bad name and adds or corrects the declaration otherwise, and the verdict is not `clean`; one declared `advisory`, or one outside `<NN>-….sh` that declares nothing (a helper beside the arms), only reports.
 
 - **The arm declares itself**, on a line of its own in the file: `# check-board-arm: advisory` or
   `# check-board-arm: deciding`. *Why in the file:* an arm placed by hand has no manifest, and the
