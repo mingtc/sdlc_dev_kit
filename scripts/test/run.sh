@@ -36,7 +36,8 @@
 #     developer/QA tool for proving a change to the board scripts is correct
 #     without risking the real board or the real remote. RUN IT BY HAND AFTER
 #     TOUCHING ANY SCRIPT IT COVERS — including the hooks, the githooks and lib/.
-#     The covering set is the CASES list and the sandbox copies each case makes.
+#     The covering set is the cases the run lists (the CASES array, scripts/test/CASE-LIST and each add-on's list)
+#     and the sandbox copies each case makes.
 #
 # ISOLATION (the whole point)
 #   Every case builds a THROWAWAY sandbox in a fresh `mktemp -d`: a work repo
@@ -73,8 +74,8 @@
 #       (VERSION_FILES / RELEASE_DOCS / the publish config), which the harness
 #       fills in inside the sandbox. It never asserts one project's version files.
 #   Anything absent SKIPs loudly. A SKIP is a statement about the environment; it
-#   is never used to hide a missing behaviour (`grep -rni 'no capability probe'
-#   scripts/test/cases` finds the cases that deliberately have none).
+#   is never used to hide a missing behaviour (after `./scripts/pack.sh unpack selftest`,
+#   `grep -rni 'no capability probe' scripts/test/cases` finds the cases that deliberately have none).
 #
 # AN ADD-ON'S CASES ride with the add-on: modules/<name>/test/cases/*.sh define them, loaded with the
 #   harness's own files, and modules/<name>/test/CASE-LIST lists them. They run after the core cases and
@@ -108,7 +109,7 @@
 #   • IN THE SHIPPED SCRIPTS the rule binds producers that can grow (a repository, a
 #     board, a history, the network, a function's output). A pipe validating a single flag
 #     value is left.
-#   case_probe_victim_selection_survives_pipefail enforces the harness half and the shipped
+#   After `./scripts/pack.sh unpack selftest`, case_probe_victim_selection_survives_pipefail enforces the harness half and the shipped
 #   `git`/`find`/`ls`/`cat` producers piped into `grep -q`; case_shipped_membership_tests_do_not_pipe_a_list
 #   enforces a variable list or a function's output piped into a quiet grep. The fix: drop the `-q`
 #   and redirect (`| grep -F pat >/dev/null` drains the input and returns the same
@@ -117,20 +118,8 @@
 #   here-string (`grep -qx -- "$id" <<< "$list"`), never piped from `printf`.
 set -uo pipefail
 
-# NO GIT VARIABLE OF THE CALLER'S REACHES A SANDBOX. A GIT_DIR inherited from a hook, `git rebase --exec` or `git bisect run`
-# makes every `git -C <sandbox>` act on the caller's repository: its config, hooks path and remote. Cleared before any git
-# call: the variables git itself calls repository-local, plus the others its environment page says move the repository's
-# ref namespace, templates or attributes. The config-file variables are cleared by machine_git_config_off, later.
-_git_local_vars="$(git rev-parse --local-env-vars 2>/dev/null)"
-if [ -z "$_git_local_vars" ]; then
-  echo "run.sh: REFUSING — git rev-parse --local-env-vars printed nothing, so the git variables of the caller cannot be cleared." >&2
-  echo "        Next: run git rev-parse --local-env-vars by hand, fix what it reports (git --version, PATH), then run this again." >&2
-  exit 2
-fi
-for _v in $_git_local_vars GIT_NAMESPACE GIT_CEILING_DIRECTORIES GIT_TEMPLATE_DIR GIT_ATTR_SOURCE; do unset "$_v"; done
-unset _git_local_vars _v
-
-# A USAGE REQUEST IS ALWAYS LEGAL AND ALWAYS SUCCEEDS, IN ANY POSITION (process/contracts/issue-creation.md § 3).
+# A USAGE REQUEST IS ALWAYS LEGAL AND ALWAYS SUCCEEDS, IN ANY POSITION (process/contracts/issue-creation.md § 3). It is answered before anything asks git
+# for anything, so it succeeds where git cannot run.
 for _a in "$@"; do case "$_a" in -h|--help) set -- --help; break ;; esac; done
 case "${1:-}" in
   -h|--help)
@@ -139,6 +128,19 @@ case "${1:-}" in
     sed -n "3,${_rs_end:-34}p" "${BASH_SOURCE[0]:-$0}" | sed 's|^# \{0,1\}||'
     exit 0 ;;
 esac
+
+# NO GIT VARIABLE OF THE CALLER'S REACHES A SANDBOX. A GIT_DIR inherited from a hook, `git rebase --exec` or `git bisect run`
+# makes every `git -C <sandbox>` act on the caller's repository: its config, hooks path and remote. Cleared before any git
+# call: the variables git itself calls repository-local, plus the others its environment page says move the repository's
+# ref namespace, templates or attributes. The config-file variables are cleared by machine_git_config_off, later.
+_git_local_vars="$(git rev-parse --local-env-vars 2>/dev/null)"
+if [ -z "$_git_local_vars" ]; then
+  echo "run.sh: REFUSING — git rev-parse --local-env-vars printed nothing, so the git variables of the caller cannot be cleared." >&2
+  echo "        Next: run git rev-parse --local-env-vars by hand and fix what it reports (git --version, PATH), or unset a GIT_DIR in your environment that names no repository, which makes it print nothing too, then run this again." >&2
+  exit 2
+fi
+for _v in $_git_local_vars GIT_NAMESPACE GIT_CEILING_DIRECTORIES GIT_TEMPLATE_DIR GIT_ATTR_SOURCE; do unset "$_v"; done
+unset _git_local_vars _v
 # THE SELECTOR (the header says what a selected run is). A flag beats the environment variable.
 SEL_VIA=""; SEL_LIST="${KIT_TEST_CASES:-}"; SEL_LISTONLY=""; SEL_CORE=""
 [ -z "$SEL_LIST" ] || SEL_VIA="KIT_TEST_CASES"
@@ -281,8 +283,7 @@ _harness_population_is_whole() {
 # _harness_duplicate_functions [file…] — one line per function name the harness would define twice, `<name>: <file> <file>…`: a name defined at the
 # top level (column 0, so at load) that is defined again anywhere else, in another file at any indentation or in the same file (inside a case body, where
 # it replaces the helper for every later case), or at the top level twice. Every file is sourced into one shell and a helper a case defines in its own
-# body is defined at run time into the same namespace, so the later definition replaces the earlier one without a word (a case's `_hk_run` replaced
-# cases/kit-init.sh's own and a full run died under `set -u`). A name two cases each define inside their own bodies, with no top-level twin, is not named:
+# body is defined at run time into the same namespace, so the later definition replaces the earlier one without a word. A name two cases each define inside their own bodies, with no top-level twin, is not named:
 # each defines it before it uses it. The files are read, not run, and here-document text (a script a fixture plants) and comment lines are skipped; a file that ENDS inside
 # a here-document (an opener the scan took for one, in a string or a `$((1<<n))`, or a real one never closed) is named as `! <file>: …`, because the rest of
 # it was not read. With no argument it reads the files of this harness, `_harness_sources`.
@@ -320,7 +321,7 @@ HARNESS_DUP_EOF
 _hs_dups="$(_harness_duplicate_functions)"
 if [ -n "$_hs_dups" ]; then
   {
-    echo "run.sh: REFUSING — a function name is defined more than once in the harness (in two files, or again inside a case body of its own file) and the later definition silently replaces the earlier (a helper of the same name once killed a full run under set -u), or a file ends inside an unclosed here-document and was not read to its end:"
+    echo "run.sh: REFUSING — a function name is defined more than once in the harness (in two files, or again inside a case body of its own file) and the later definition silently replaces the earlier, or a file ends inside an unclosed here-document and was not read to its end:"
     printf '%s\n' "$_hs_dups" | sed 's/^/  /'
     echo "Next: rename one of them (a case-local helper takes a prefix of its own file, e.g. _<file>_run), or close the here-document the file names, then re-run."
   } >&2
@@ -351,7 +352,7 @@ echo "consumer seam: ${CONSUMER_SCRIPT:-(unset — that family will SKIP)}"
 echo
 # Before the snapshot: it and case_isolation read `git status`, which must see the same ignore files both times.
 # No global or system git config in reach for any case: a key the machine sets must not decide a result.
-RUN_GIT_HOME="$(mktemp -d)" || { echo "run.sh: REFUSING — could not create an empty home for the run's git config." >&2; exit 2; }
+RUN_GIT_HOME="$(_tmp_make d kit-run-git-home)" || { echo "run.sh: REFUSING — could not create an empty home for the run's git config." >&2; exit 2; }
 machine_git_config_off "$RUN_GIT_HOME"
 isolation_snapshot
 
@@ -359,7 +360,7 @@ isolation_snapshot
 # here, so the project's real .progress-records/ is left as the run found it
 # (case_isolation compares the two). A case that asserts where a script writes its
 # record unsets or overrides it.
-RUN_PROGRESS_SCRATCH="$(mktemp -d)" || { echo "run.sh: REFUSING — could not create a scratch directory for the run's progress records." >&2; exit 2; }
+RUN_PROGRESS_SCRATCH="$(_tmp_make d kit-run-progress)" || { echo "run.sh: REFUSING — could not create a scratch directory for the run's progress records." >&2; exit 2; }
 export KIT_PROGRESS_DIR="$RUN_PROGRESS_SCRATCH"
 # The mover's test seam for the trunk gate it runs on a move to qa_complete/ that no finish-pr.sh landing vouches for
 # (scripts/lib/qa-gate.sh kit_trunk_gate_check): ON by default, so the cases that need a card to move stay about their
@@ -412,8 +413,8 @@ CASES=(
   case_isolation
 )
 
-# THE CORE: the cases `--core` runs, a PARTIAL run like any other selection. A measured list (timed 2026-11-23): every
-# case that took at most two seconds, the shortest case of each cases file that has none, and the whole-tree census
+# THE CORE: the cases `--core` runs, a PARTIAL run like any other selection. The cases timed on 2026-11-23 as taking at most
+# two seconds, plus the cases added by hand since: the whole-tree census
 # cases (the exit and refusal classifications, the cited case names, the shipped tree's citation check, the rule copies' register), which catch
 # what a change's own cases miss, and the early-exit reader's deterministic row (a card move failed under load once, and
 # that row fails every time the defect is there). It is a snapshot: a case added later is outside it until it is listed here, and a

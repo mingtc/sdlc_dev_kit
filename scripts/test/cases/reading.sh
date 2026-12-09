@@ -5,7 +5,7 @@
 # THE READING SET IS DERIVED FROM THE KIT'S OWN TEXT AND HELD UNDER A BAR. process/READING.tsv
 # lists, per leg, what a session reads before its first edit; this file derives the same set from
 # the text and compares. The functions below are pure (root in, text out), so
-# scripts/reading-load.sh in the maintainer's repository sources this file and sums the legs with them.
+# another tool may source this file and sum the legs with them.
 #
 # A LEG is one way a session starts: dev-dispatched, qa-dispatched, orchestrator, pm, day-one, and
 # the floor every post-day-one session shares. A leg's sum is its `read` rows; `on-demand` rows are

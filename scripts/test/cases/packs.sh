@@ -1154,7 +1154,7 @@ case_defined_equals_listed_per_population() {
 }
 
 # =============================================================================
-# CASE — AFTER pack.sh unpack --all THE FULL POPULATION IS BACK: every case the harness ran before the list was split.
+# CASE — AFTER pack.sh unpack --all THE FULL POPULATION IS BACK: every name of the operand is listed again.
 # The operand is scripts/test/full-case-names.tsv, a tracked file of names, never read back from run.sh or CASE-LIST.
 # A miniature of the real harness holds the loose files, the case list and the case files in a pack; --list says what
 # is in the pack, and after the unpack it lists every name of the operand once and runs no case twice.

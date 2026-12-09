@@ -1,5 +1,5 @@
-# Every case the harness ran before the smoke list was split out, one function name per line.
-# case_unpack_all_restores_the_full_population reads it: a name left out of the run list is a case that stopped running.
+# The cases the harness ran when the smoke list was split out, one function name per line, and the cases added since that were put here by hand: a floor, not a count of the cases the harness holds.
+# case_unpack_all_restores_the_full_population reads it: a name here that the run list leaves out is a case that stopped running. A case missing from this file is not found by it.
 case_move_issue
 case_move_issue_probe
 case_move_issue_warns_on_an_unlanded_blocker
