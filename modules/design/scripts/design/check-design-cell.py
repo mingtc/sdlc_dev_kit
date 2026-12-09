@@ -261,6 +261,9 @@ def judge_rows(text, repo=None, trunk=None):
 
 def main(argv):
     args = argv[1:]
+    if any(a in ('-h', '--help') for a in args):   # a usage request always succeeds (issue-creation.md § 3)
+        print(__doc__)
+        return 0
     rows_mode = bool(args) and args[0] == '--rows'
     if rows_mode:
         args = args[1:]

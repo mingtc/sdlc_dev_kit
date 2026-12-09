@@ -77,7 +77,7 @@ Reports (each line starts with its class)
   LITERAL-COLOUR an artboard holding a colour literal (#hex, rgb(), hsl(), oklch() ...) in a style block, a style attribute, a
                 presentation attribute, or in a local stylesheet or imported artboard it loads (comments, strings and url() left out),
                 except a custom property whose name is a token's (where a screen, a :root rule or a token sheet holds a token's value), unless the screen's registry row carries a
-                `[decision: D-NN]` waiver the register confirms. Colour names (`red`) are not caught. The way out is a change
+                `[decision: D-NN]` waiver the register confirms. Colour names (`red`) are not caught. The way out is a
                 correction of the screen by the Designer with the artifact tools. A `var(--token, #hex)` whose #hex is the token's value is a token, not a literal; one whose #hex differs is a finding. A screen imported by a screen that has a registry row of its own is reported on that row only. A `superseded` row is not read for colours
   TOKEN-VALUE   a custom property named for a token (`--color-primary` for `color.primary`; the name has no prefix, as the design tool
                 compiles it) that a screen, a :root rule or a sheet it loads declares with a value its token file does not give: the

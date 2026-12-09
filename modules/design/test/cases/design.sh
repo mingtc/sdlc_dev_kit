@@ -6327,3 +6327,41 @@ case_the_token_rename_verify_line_finds_the_old_generated_names_and_only_them() 
   done
   finish "$L"
 }
+
+# =============================================================================
+# CASE — A DESIGN CHECKER TAKES A HELP REQUEST AND REFUSES A BAD OPTION; AN ARTBOARD IT CANNOT READ IS NAMED, NEVER A TRACEBACK OR A CLEAN REPORT.
+#   Operand: pin-drift.py and check-design-cell.py asked for --help and (pin-drift) given an unknown option and an option with no value;
+#   normalise-canvas.py, contrast-audit.py and flow-from-links.py over a project whose one artboard is a symlink to nothing.
+# =============================================================================
+case_a_design_checker_takes_help_and_names_an_artboard_it_cannot_read() {
+  cf_reset
+  local L="pin-drift.py and check-design-cell.py print their usage and exit 0 for --help, pin-drift.py exits 2 with a message for an unknown option or an option with no value, and normalise-canvas.py (also with --check), contrast-audit.py and flow-from-links.py name a dangling artboard as UNREAD with no traceback (normalise-canvas and flow-from-links exit 2, contrast-audit --strict exits 1)"
+  if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
+  _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
+  _md_sandbox
+  local m="$REAL_REPO_ROOT/modules/design/scripts/design" w="$SB_TMP/unread" p
+  _dm_py "$m/pin-drift.py" --help
+  { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "usage"; } || cf "(a) pin-drift.py --help does not exit 0 with its usage (exit $_dm_rc): $(printf '%s' "$_dm_out" | head -2 | tr '\n' '|' | cut -c1-200)"
+  _dm_py "$m/pin-drift.py" --bogus
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "--bogus"; } || cf "(b) pin-drift.py --bogus does not exit 2 naming the option (exit $_dm_rc): $(printf '%s' "$_dm_out" | head -2 | tr '\n' '|' | cut -c1-200)"
+  _dm_py "$m/pin-drift.py" --head
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "requires a value"; } || cf "(c) pin-drift.py --head with no value does not exit 2 saying it needs one (exit $_dm_rc): $(printf '%s' "$_dm_out" | head -2 | tr '\n' '|' | cut -c1-200)"
+  _dm_py "$m/check-design-cell.py" --help
+  { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "usage"; } || cf "(d) check-design-cell.py --help does not exit 0 with its usage (exit $_dm_rc): $(printf '%s' "$_dm_out" | head -2 | tr '\n' '|' | cut -c1-200)"
+  p="$w/requirements/design/app/project"
+  mkdir -p "$p"
+  ln -s "$w/nothing-here.dc.html" "$p/A.dc.html"
+  _dm_py "$m/normalise-canvas.py" "$p"
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "UNREAD" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(e) normalise-canvas.py over a dangling artboard does not exit 2 with UNREAD (exit $_dm_rc): $(printf '%s' "$_dm_out" | tail -2 | tr '\n' '|' | cut -c1-200)"
+  _dm_py "$m/normalise-canvas.py" "$p" --check
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "UNREAD" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(e) normalise-canvas.py --check over a dangling artboard does not exit 2 with UNREAD (exit $_dm_rc): $(printf '%s' "$_dm_out" | tail -2 | tr '\n' '|' | cut -c1-200)"
+  _dm_py "$m/contrast-audit.py" "$w" --strict
+  { [ "$_dm_rc" -eq 1 ] && _dm_has "$_dm_out" "UNREAD requirements/design/app/project/A.dc.html" && _dm_has "$_dm_out" "1 artboard(s) not read" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(f) contrast-audit.py --strict over a dangling artboard does not exit 1 naming it (exit $_dm_rc): $(printf '%s' "$_dm_out" | tail -3 | tr '\n' '|' | cut -c1-240)"
+  _dm_py "$m/contrast-audit.py" "$w"
+  { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "UNREAD requirements/design/app/project/A.dc.html" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(f) contrast-audit.py without --strict does not report the dangling artboard and exit 0 (exit $_dm_rc): $(printf '%s' "$_dm_out" | tail -3 | tr '\n' '|' | cut -c1-240)"
+  _dm_py "$m/flow-from-links.py" "$p"
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "UNREAD A.dc.html" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(g) flow-from-links.py over a dangling artboard does not exit 2 with UNREAD (exit $_dm_rc): $(printf '%s' "$_dm_out" | tail -2 | tr '\n' '|' | cut -c1-200)"
+  _dm_py "$m/flow-from-links.py" "$p" --json
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "UNREAD A.dc.html" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(g) flow-from-links.py --json over a dangling artboard does not exit 2 with UNREAD (exit $_dm_rc): $(printf '%s' "$_dm_out" | tail -2 | tr '\n' '|' | cut -c1-200)"
+  finish "$L"
+}

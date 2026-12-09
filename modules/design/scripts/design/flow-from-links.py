@@ -148,9 +148,15 @@ def main(argv):
     all_files = sorted(p.name for p in root.glob("*.dc.html"))
     files = [f for f in all_files if not any(fnmatch.fnmatch(f, g) for g in skip)]
     edges = []
+    unread = False
     for f in files:
         p = LinkParser()
-        p.feed((root / f).read_text(encoding="utf-8", errors="replace"))
+        try:
+            p.feed((root / f).read_text(encoding="utf-8", errors="replace"))
+        except OSError as e:   # a dangling link or an unreadable file: said as the other checkers say it, and the run ends 2
+            print(f"UNREAD {f}: {e.strerror or type(e).__name__}", file=sys.stderr)
+            unread = True
+            continue
         script = "".join(p.script)
         for l in p.links:
             if not is_board_link(l["href"]):
@@ -170,7 +176,7 @@ def main(argv):
     if args.json:
         print(json.dumps({"nodes": [{"file": f, "title": titles.get(f, f)} for f in files], "edges": edges},
                          indent=2, ensure_ascii=False))
-        return 0
+        return 2 if unread else 0
 
     node_ids = {}
 
@@ -200,7 +206,7 @@ def main(argv):
             continue
         seen.add(key)
         print(f'    {nid(e["from"])} -->|"{q(lab)}"| {nid(e["to"])}')
-    return 0
+    return 2 if unread else 0
 
 
 if __name__ == "__main__":

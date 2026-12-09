@@ -92,7 +92,7 @@ def main(argv):
             with open(f, encoding='utf-8', newline='') as fh:
                 old = fh.read()
             new = norm_canvas(old) if f.name == 'canvas.json' else norm_html(old)
-        except (ValueError, UnicodeDecodeError) as e:
+        except (ValueError, OSError) as e:   # a UnicodeDecodeError is a ValueError; a dangling link or an unreadable file is an OSError
             print('UNREAD %s: %s' % (f, e), file=sys.stderr)
             rc = 2
             continue

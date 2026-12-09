@@ -70,7 +70,7 @@ was parked from todo/ and is pinned when it leaves.  For each pinned state:
      (renders/<Stem>-<state>.png) is byte-identical at the pin and at --head. All states of one screen share one
      source file, so the verdict is the file's; `render: identical` beside `drift` means the change is in markup this
      state does not show, or is not visual (an attribute), and the reader decides.
-Python 3 standard library only; reads git, writes nothing. Exit 0 once it has read the revision, 1 when --head is not a commit.
+Python 3 standard library only; reads git, writes nothing. Exit 0 once it has read the revision (and for --help, which prints this to standard output), 1 when --head is not a commit, 2 for an unknown option or an option with no value.
 """
 import difflib, hashlib, importlib.util, json, posixpath, re, subprocess, sys
 from html.parser import HTMLParser
@@ -533,13 +533,19 @@ def check(card_id, ux, state, pin, head):
 def main(argv):
     global ROOT, DESIGN, CARDS
     head_arg, as_json, paths, i = 'HEAD', False, [], 1
+    if any(a in ('-h', '--help') for a in argv[1:]):   # a usage request always succeeds, in any position (issue-creation.md Â§ 3)
+        print(__doc__)
+        return 0
     while i < len(argv):
         a = argv[i]
+        if a in ('--head', '--root', '--design', '--cards') and i + 1 >= len(argv):
+            print(f'pin-drift: {a} requires a value.', file=sys.stderr)
+            return 2
         if a == '--head':
             head_arg = argv[i + 1]; i += 1
         elif a == '--json':
             as_json = True
-        elif a in ('--root', '--design', '--cards') and i + 1 < len(argv):
+        elif a in ('--root', '--design', '--cards'):
             v = argv[i + 1]; i += 1
             if a == '--root':
                 ROOT = Path(v).resolve()
@@ -548,7 +554,9 @@ def main(argv):
             else:
                 CARDS = v
         elif a.startswith('--'):
-            sys.exit(__doc__)
+            print(f'pin-drift: unknown option: {a}', file=sys.stderr)
+            print(__doc__, file=sys.stderr)
+            return 2
         else:
             paths.append(a)
         i += 1

@@ -21,7 +21,7 @@ its group's, or a #hex value) is in no pair, since pairs are `color.on-X` on `co
 it is a report, never a failure (a primitive such as `palette.ink`, which `color.*` tokens point at by alias, is healthy and is listed there too).
 TARGETS. In each artboard under <design>/*/project/*.dc.html, a <button>, <a>, <input>, <select> or element with role="button" whose
 style names a height, min-height, width or min-width in px below --target prints `SMALL`. A size set by a class or a sheet cannot be
-read here; the audit says what it read.
+read here; the audit says what it read. An artboard it cannot read (a dangling link) prints `UNREAD <file>: <why>`, and --strict fails on it.
 Python 3 standard library only; reads files, writes nothing.
 """
 import argparse, importlib.util, json, math, re, sys
@@ -161,9 +161,13 @@ def padding_px(style, axis):
 
 
 def targets(root, design, minimum):
-    found, read = [], 0
+    found, read, bad = [], 0, []
     for art in sorted((root / design).glob('*/project/**/*.dc.html')):
-        html = art.read_text(encoding='utf-8', errors='replace')
+        try:
+            html = art.read_text(encoding='utf-8', errors='replace')
+        except OSError as e:     # a dangling link, an unreadable file: said, never a traceback and never a clean report
+            bad.append(f"UNREAD {art.relative_to(root).as_posix()}: {e.strerror or type(e).__name__}")
+            continue
         for tag, at in cdl.tags_of(html):
             if tag not in TARGET_TAGS and at.get('role') != 'button':
                 continue
@@ -188,7 +192,7 @@ def targets(root, design, minimum):
             for k, v in sizes.items():
                 if v < minimum:
                     found.append(f"SMALL {art.relative_to(root).as_posix()}: <{tag}{' id=' + at['id'] if 'id' in at else ''}> {k}: {v:g}px < {minimum:g}px")
-    return found, read
+    return found, read, bad
 
 
 def main(argv):
@@ -220,8 +224,8 @@ def main(argv):
         inpair |= {(ns, n) for pr in pairs(allnames | names.get((ns, 'base'), set())) for n in pr}
     unpaired = [u for u in unread if (u[0], u[2]) not in inpair]
     unread = [u for u in unread if (u[0], u[2]) in inpair]
-    small, read = targets(root, cdl.DESIGN_REL, a.target)
-    lines = low + small + [f'UNREAD {th}{" [" + ns + "]" if ns and len(nss) > 1 else ""}: {k} ({why})' for ns, th, k, why in unread]
+    small, read, badart = targets(root, cdl.DESIGN_REL, a.target)
+    lines = low + small + badart + [f'UNREAD {th}{" [" + ns + "]" if ns and len(nss) > 1 else ""}: {k} ({why})' for ns, th, k, why in unread]
     lines += ['UNREAD %s: %s' % tuple(pr.split(' ', 1)) + ' (none of its tokens were read)' for pr in tprobs]
     tdir = root / cdl.DESIGN_REL / 'tokens'
     badnames = {pr.split(' ', 1)[0] for pr in tprobs}
@@ -249,8 +253,8 @@ def main(argv):
         print(ln)
     print(f"contrast-audit: {measured} pair(s) measured, {len(low)} below {a.min:g}:1, {len(unread)} colour token(s) not read, {len(tprobs) + len(bare)} token file(s) not read, "
           f"{sum(len(v) for v in away.values())} colour token(s) outside color.* in no pair; {read} sized target(s) read, "
-          f"{len(small)} below {a.target:g}px (a size set by a class or a sheet is not read)")
-    return 1 if (a.strict and (low or small or unread or tprobs or bare or measured == 0)) else 0
+          f"{len(small)} below {a.target:g}px (a size set by a class or a sheet is not read)" + (f"; {len(badart)} artboard(s) not read" if badart else ''))
+    return 1 if (a.strict and (low or small or badart or unread or tprobs or bare or measured == 0)) else 0
 
 
 if __name__ == '__main__':
