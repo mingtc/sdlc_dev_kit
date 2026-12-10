@@ -56,6 +56,8 @@ case below them included; *the list is the list.*
   on the one operation the skill set is designed for, and its absence would read as an unclassified
   file rather than as an update. The provenance table survives the copy because it lives outside the
   directory being replaced. *Derive what is marked:* `grep -rl 'KIT-CLASS' .claude/skills/`.
+- **The self-test's name lists carry no marker.** `scripts/test/CASE-LIST`, a module's `test/CASE-LIST`
+  and `scripts/test/full-case-names.tsv` are data the harness reads a name at a time, and they travel with it.
 - **`process/KIT-VERSION` carries no marker.** *Why:* it is a single version literal and **has no
   comment syntax** — any marker would become part of the value the release ritual reads. The same
   constraint applies to any file whose entire content is consumed as data.
@@ -173,7 +175,7 @@ and a disposition at the same time.
 | **FILL** | Ships as a shape with blanks. **Not done until no blank remains.** | `PROJECT.md`, `.env.example`, `.gitignore`'s build section, `scripts/verify.sh`'s `GATES`, `scripts/release.sh`'s config block, `setup.sh`'s runtime half, `scripts/config.sh`'s `CODE_GLOBS`/`TEST_GLOBS` — **the initializer never stamps these two**, the same FILL shape as `GATES`, not done until filled or declared deliberately empty |
 | **REPLACE** | Ships as **scaffolding to be thrown away and rewritten** — never edited into shape. | `AGENTS.md`, `README.md` |
 | **SEED** | Ships empty or skeletal; accumulates this project's own content. | `progress.md`, `ARCHIVE.md`, `progress/**`, `requirements/CORPUS.md`, `requirements/DECISIONS.md`, `dev/**`, `process/ROLES` |
-| **DELETE-IF-UNUSED** | Ships as an option. An unused option reads as a promise. | `consumers/`, `modules/` (or the directory of each module the project will not enable), and the release and refactor routes: `scripts/release.sh`, and the Refactorer with the files that exist only to serve it (`scripts/new-refactor.sh`, `.claude/roles/refactorer.md`, `.claude/agents/refactorer-worker.md`, `.claude/templates/REFACTOR.template.md`). A project that ships nothing, or never restructures, removes them; one that keeps them says so |
+| **DELETE-IF-UNUSED** | Ships as an option. An unused option reads as a promise. | `consumers/`, `modules/` (or, for each module the project will not enable, its directory or its pack), and the release and refactor routes: `scripts/release.sh`, and the Refactorer with the files that exist only to serve it (`scripts/new-refactor.sh`, `.claude/roles/refactorer.md`, `.claude/agents/refactorer-worker.md`, `.claude/templates/REFACTOR.template.md`). A project that ships nothing, or never restructures, removes them; one that keeps them says so. The Refactorer's skills (`refactor-audit`, `refactor-planning`, `safety-net-check`, `migration-planning`) and its records folder, dev/refactor/, serve it too; they carry no marker, so no check asks about them, and a project removing the role decides them by hand |
 
 *(The members are a **derivation of this seed**, not a definition of the axis. **A shipped file no
 row names is `KEEP`.** A project that adds a surface gives it a disposition then.)*
@@ -210,9 +212,9 @@ block as its `KIT-CLASS:` marker:
 **What is marked so far, and what is not.** The `FILL`, `REPLACE` and `DELETE-IF-UNUSED` members are
 declared — except `scripts/release.sh`'s config block, a block inside a travelling script whose
 refusal to run until it is filled is its declaration (a project that keeps the script fills the block;
-one that removes the script has none), and `scripts/config.sh`'s `CODE_GLOBS`/`TEST_GLOBS`, which
-carry no marker and which arm `[g]` reads by name — because those are the three rows the one
-shipped reader, `scripts/check-board.sh` arm `[g]`, measures. **For REPLACE and DELETE-IF-UNUSED the
+one that removes the script has none) — because those are the three rows the one
+shipped reader, `scripts/check-board.sh` arm `[g]`, measures. `scripts/config.sh` declares `FILL`
+for the whole file, and `[g]` reads its `CODE_GLOBS` and `TEST_GLOBS` within it. **For REPLACE and DELETE-IF-UNUSED the
 marker DISCOVERS; for FILL it only FILTERS:** arm `[g]` checks every tracked file that declares
 REPLACE or DELETE-IF-UNUSED in its header block (the derivation below, the same for both), but
 reads FILL **by name**: `PROJECT.md`'s blanks and its `principal:` line, the `FILL ME.` sentinel in
@@ -315,7 +317,7 @@ is ever correct:
 
 ```bash
 git grep -l "KIT-CLASS:" | wc -l                                      # every classified file, plus any that quote the marker
-find scripts -type f | wc -l                                          # scripts/ (every file marked)
+find scripts -type f | wc -l                                          # scripts/
 find .claude/roles -type f | wc -l                                    # role docs
 find process -type f | wc -l                                          # process/ itself
 find process/doctrine -type f | wc -l                                 # doctrine sheets
@@ -336,7 +338,7 @@ names the guard whose job is to keep it honest.
 |---|---|
 | `LICENSE` | MIT — covers the kit's own mechanism (`scripts/`, `process/`, `.claude/`). Travels unedited; see its own text for why MIT specifically (the vendored Dev skill set). |
 | `LICENSE-CONTENT` | CC0-1.0 — covers the scaffold content you copy, edit and eventually delete (templates, the bootstrap files). Travels unedited. |
-| `LICENSE-THIRD-PARTY` | Apache-2.0 — the licence and notice of code the design module vendors, kept in core because the module ships packed. Travels unedited; no in-file class, as `LICENSE`. |
+| `LICENSE-THIRD-PARTY` | Apache-2.0 — the licence and notice of code a module vendors, kept in core because that module ships packed. Travels unedited; no in-file class, as `LICENSE`. |
 | `.gitattributes` | Pins every program the kit ships to LF line endings, so a checkout with `core.autocrlf=true` still runs them. `KIT`. Adopt unedited. |
 | `docs/README.md` | The `docs/` directory's purpose statement — reference material the project did not write. Travels unedited; **everything else you put in there is yours.** |
 | `dev/` | The working-records tree. Its index (`dev/README.md`) carries a discipline that travels and rows that are yours — every file you add there gets one; the folder READMEs travel unedited; `dev/downtime-queue.md` is `MIXED` — the queue's shape travels, every row is yours. Everything you add there is yours. |
@@ -407,7 +409,7 @@ it takes what the project never changed, stages the rest behind a checklist, and
 `process/KIT-VERSION` only when the checklist is done. For an enabled module it does the same to the files the
 module placed, by the sha256 `process/MODULES` records ([`MODULES.md`](MODULES.md)).
 
-**Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not. It refuses in a tree that has started (the probe `kit-init.sh` uses), which upgrades from a release zip.
+**Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not. It refuses in a tree that has started (the probe `kit-init.sh` uses): a project upgrades from a release zip, and a manifest written over its files would list its own as the kit's.
 
 **Modules (KIT):** `module.sh` — lists, enables and disables the optional modules under `modules/`; `lib/modules.sh` is its
 manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module;
@@ -483,8 +485,8 @@ be watching without waiting on the answer. § 2.10 describes it.
 **Two `MIXED` files are deliberately NOT rows here: `progress/history/INDEX.md` and
 `dev/downtime-queue.md`.** Their project half is **accumulated, not filled** — rows arrive as the log
 rotates or the queue grows — so it is `SEED`-shaped work rather than a day-one touch. The recipe
-below also returns `process/ROLES` (its own row in § 2.4's table) and a module's own `MIXED` file
-(the design module's `requirements/design/README.md`), which travels with its module.
+below also returns `process/ROLES` (its row in § 1's table) and a module's own `MIXED` file, which
+travels with its module.
 
 **Derive the class rather than trusting this table, and anchor to the FIRST marker per file:**
 
@@ -662,6 +664,7 @@ left to open by hand.
 | `scripts/lib/lived-probe.sh` | **nothing — it is PARAMETERISED**, and is in this table so that a maintainer who derives the carriers and meets it knows it needs no edit. The caller passes the columns, precisely because `kit-init.sh` and `check-board.sh` hold their sets in incompatible types (a bash array and a `\|`-delimited string). | nothing; it grows for free |
 | `scripts/lib/kanban-worktree.sh` | `qa_complete` and `declined` **by name**, in `kwt_open_subtasks` — the one reader of "which slices of a parent are still open", shared by the mover, the lander and the sweep | a slice that reaches a new terminal column reads as open, and its parent is refused over it |
 | `scripts/lib/qa-gate.sh` | `STATUS_FOLDERS` as the trunk's declaration holds it — **and the columns `todo` and `dev_complete` as literals in executing code**, as the git-history pathspecs `:(glob)**/todo/<id>-*.md` and `:(glob)**/dev_complete/<id>-*.md` that find the commit a card left `todo/` and the commit that put it in `dev_complete/` (the `forks:` drift and attribution windows), and again in the refusal text | a renamed `todo` or `dev_complete` finds no departure commit, so the window has no start and the check reports itself unrunnable while the constant beside it reads correctly |
+| `scripts/lib/mutants.sh` | `dev_complete` **by name**, in executing code: the `git ls-tree` pathspec that finds the card whose branch a mutant check reads, and the line that says the card is not there | a renamed `dev_complete` finds no card, so the mutant check reports that it did not run |
 | `scripts/lib/addon-check.sh` | `KIT_STATUS_FOLDERS` as the sourced declaration holds it, **read** to note a `move-check.d/<name>/` that is no status folder — a reader of the declaration, not a copy | nothing: it follows the declaration |
 | `scripts/lib/modules.sh` | the declaration, **read** from `lib/status-folders.sh` as text (`_kit_mod_status_folders`) — **and `qa_complete` as a literal**, compared where it decides which landing script a module's move check needs | a renamed `qa_complete` leaves that comparison answering about the old name while the read beside it is correct |
 | `scripts/lib/board-properties.sh` | `STATUS_FOLDERS` as the trunk's declaration holds it (`kit_bp_load_declarations`) — **and the landed columns, `done` and `qa_complete`, by name** in its `for pcol in …` loop (arm `[p]`'s landed subset) | the arm answers about the old landed set: a card in a new landed column is not counted as landed |
@@ -684,8 +687,8 @@ row above; none is safe to ignore; and what a lifecycle change costs each one di
   and neither recipe below finds them.
 - **They mention one column in a comment or an example string.** `scripts/verify.sh` names
   `dev_complete` in a comment and an echo; `scripts/githooks/commit-msg` names `qa_complete` inside
-  an example subject in its refusal help; `scripts/config.sh` names `in_progress` in an example
-  command; `scripts/lib/progress-record.sh` and `scripts/register-commit.sh` name a column in a header example; `scripts/read-verdict.sh` names both in its header comment (it also compares `dev_complete` in code — its row above). **Nothing breaks if these are missed — the text simply goes stale**, which is the cheapest
+  an example subject in its refusal help; `scripts/lib/config-lib.sh` names `in_progress` in a
+  command it prints; `scripts/lib/progress-record.sh` and `scripts/register-commit.sh` name a column in a header example; `scripts/read-verdict.sh` names both in its header comment (it also compares `dev_complete` in code — its row above). **Nothing breaks if these are missed — the text simply goes stale**, which is the cheapest
   class here and the easiest to leave for years.
 - **THE AGENT-FACING TREE UNDER `.claude/` NAMES COLUMNS TOO, AND IT IS THE LARGEST CARRIER OF THEM.**
   The workflow runners emit `move-issue.sh <id> <column>` invocations and describe the board in the
@@ -753,10 +756,11 @@ fill the adapter's tables. The `Kit literal?` column is the register.
 
 **The set has layers, and a layer is a file.** [`lib/role-set.sh`](../scripts/lib/role-set.sh) reads
 the **base** (the hook's `ROLE_PREFIXES` line, the first row above), then `process/ROLES` (the
-project's own additions, one `<Tag> [text]` per line), then `process/roles.d/<name>` (one file per
+project's own changes, one `<Tag> [text]` per line), then `process/roles.d/<name>` (one file per
 add-on that brings roles of its own). Every reader goes through it, so a role added later is **one
-file or line added** and a role withdrawn is **that file removed**: no seam is edited. The layers
-only add; dropping a base role is `kit-init --roles`. A line that is not a plain tag is skipped, and
+file or line added** and an add-on's role withdrawn is **that file removed**: no seam is edited. A
+`-<Tag>` line takes a role out of the set built so far; `kit-init --roles` writes one in
+`process/ROLES` to drop a base role. A line that is not a plain tag is skipped, and
 its role is then refused by the hook. `process/ROLES` ships with **no role line** on purpose: an
 upgrade adds a new file, and a populated one would widen the set a project had chosen. A base that
 is unreadable still reads as unreadable, never as the additions alone.
@@ -1018,7 +1022,8 @@ declaration; it does not duplicate it. Fill it on day one alongside the rest of 
 wrote down. None blocks an adoption; each costs the adopter
 an edit they must be told about. **Every entry is phrased as a property you can CHECK in your own
 copy**, because a debt list that describes somebody else's tree is the same defect as a transcribed
-census. A number missing here is a debt since paid; numbers are not reused.
+census. A number missing here is a debt since paid; numbers are not reused. An entry headed *settled* or
+*closed* is paid too, and is kept for the reason it records.
 
 ### 4.2 Role docs are kit workflow that accretes project law — settled
 An implementer or reviewer role doc naturally accretes project duties **inside** its Definition-of-Done and
