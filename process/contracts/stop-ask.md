@@ -47,8 +47,8 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   without the trace every stop would re-block the same refusal until the session's caps ended it.
 - **What the denial arm keys on is stated, and it is a field, not prose.** A denial is a transcript
   row (one JSON object per line) that holds, unescaped, `"type":"user"`, `"toolDenialKind":"permission-rule"`
-  `"decision":"reject"` and `"source":"config"`, and, when the payload names a `prompt_id`,
-  `"promptId":"<that id>"`. It is never `is_error` alone, and never the harness's wording. A PreToolUse
+  `"decision":"reject"` and `"source":"config"`, and, in the payload's own transcript when the payload
+  names a `prompt_id`, `"promptId":"<that id>"`. It is never `is_error` alone, and never the harness's wording. A PreToolUse
   hook's deny (the role gate's, for one) is written with the same kind and decision but
   `"source":"hook"`, and is not this arm's: that hook prints its own route. *Why:* the transcript also holds
   `"type":"api-request-blob"` rows that replay the same `is_error` tool results with no
@@ -56,10 +56,15 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   field sits inside a JSON string, where its quotes are escaped, so an unescaped match cannot read it;
   and prose changes with the harness's version and mode.
 - **A dispatched leg's refusal is read from where it is written.** A leg's (subagent's) denial is not
-  in the payload's `transcript_path` file; it is in `${transcript_path%.jsonl}/subagents/agent-*.jsonl`,
-  stamped with the parent turn's `promptId`. The arm reads both, and the loop guard's timestamp is
-  the main transcript's. *Why:* a leg's refusal reaches the orchestrator only as prose in the leg's
-  hand-back; a hook that read only the main file would never see it. (The shape was measured on one
+  in the payload's `transcript_path` file: an Agent's leg writes it to
+  `${transcript_path%.jsonl}/subagents/agent-*.jsonl`, a Workflow's legs to
+  `${transcript_path%.jsonl}/subagents/workflows/<run>/agent-*.jsonl`, each row stamped with the
+  `promptId` of the turn that dispatched the leg. The arm reads all of them and judges a leg's row by
+  time alone; the loop guard's timestamp is the main transcript's. *Why:* a leg's refusal reaches the
+  orchestrator only as prose in the leg's hand-back; a hook that read only the main file would never
+  see it. A Workflow runs on after the turn that started it ends, so its legs' refusals are told at a
+  later turn's stop, under another `prompt_id`: a hook that read only the Agent legs' files, or matched
+  a leg's row on the `prompt_id`, missed every refusal a Workflow's legs met in a measured night. (The shape was measured on one
   pinned harness version; a version that moves the denial row makes the arm see less, never more,
   because the key is unchanged and an absent file reads as no denial; a version that moves the Stop
   block's trace is caught by the fail-open rule above, not by this one.)
@@ -67,13 +72,17 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   spelling only, never the session, however the harness words it (each call is judged on its own, a
   command the unattended profile allows still runs, and the next step's own command is not a
   workaround); not to repeat the refused command; to run the command the skill
-  gives exactly as written, one command per call; to read files with the Read tool; and to carry on with
-  the board. *Why:* the profile is the one home of what is allowed, and a second list in a reason goes
+  gives exactly as written, one command per call; to read files with the Read tool; to carry on with
+  the board; and that a live run's one spelling is `./scripts/run-it.sh`, without which the run's
+  command is filed for whoever owns the profile and the card parks. *Why:* the profile is the one home of what is allowed, and a second list in a reason goes
   stale; what the model needs at the moment of a refusal is permission to continue, which the harness's
   own text withholds. And a model told only that the refusal "covers that spelling" was seen to repeat
   the same spelling, be refused again and stop, so the reason says outright not to. Another read the
   harness's "Permission to use Bash has been denied" as a refusal of all of Bash, and running a different
   command as the workaround that text warns against, and stopped: the reason answers both readings.
+  *Amended:* the reason named no route for a refused start of the service, which no rewritten spelling
+  gets past; sessions that met one parked their cards and asked a question nobody who could widen the
+  profile read, so it names the live run's script and who owns the rest.
 - **A blocked turn is told where to put the question, not merely that it was wrong to end.** The
   block names [`scripts/ask.sh`](../../scripts/ask.sh) and the working-default shape it needs.
   *Why:* a block with no instruction produces a second, differently-worded unaddressed question
@@ -101,7 +110,8 @@ Its outcomes, in the order they are judged:
   loop-guarded re-invocation ⇒ **block once**, naming `scripts/ask.sh` and the working-default
   shape.
 - Anything else — a statement ending, a question only in an earlier paragraph or in code, no
-  message, an unparseable payload, a refusal already answered by a block, one of an earlier turn, or
+  message, an unparseable payload, a refusal already answered by a block, one of an earlier turn in
+  the payload's own transcript, or
   the loop-guarded re-invocation ⇒ **allow**, silently (a transcript the denial arm could not read
   adds one stderr line, never a block).
 
@@ -117,7 +127,8 @@ Its outcomes, in the order they are judged:
 4. A malformed or partial payload never blocks.
 5. A turn in which a call was refused is blocked once for that refusal, the block says the refusal was
    that spelling only and how to carry on, and the next stop is allowed unless a NEW refusal came
-   after the block. A refusal of a dispatched leg counts as one of its turn.
+   after the block. A refusal of a dispatched leg, an Agent's or a Workflow's, counts when it is newer
+   than the last block, whichever turn dispatched the leg.
 6. Rows that only replay or quote a refusal (`api-request-blob` rows, a tool result that quotes the
    field) are not refusals.
 
@@ -125,7 +136,7 @@ Its outcomes, in the order they are judged:
 
 **In:** the Stop event's payload — at minimum, the turn's last assistant message, whether this
 is a loop-guarded re-invocation, and for the denial arm the `transcript_path` and the `prompt_id`;
-the transcript file and its `subagents/` directory beside it.
+the transcript file and its `subagents/` directory beside it, `subagents/workflows/` included.
 **Out:** allow, or block with an instruction naming the route: `scripts/ask.sh` for a question, the
 way round a refusal for a denial.
 **Not in:** deciding whether the question was a good one, filing it, or choosing the working
