@@ -31,6 +31,9 @@ case_finish_pr_qa_verdict_human_needed_refuses() {
     || cf "no progress record carries refusal=qa-verdict-human-needed: $(cat "$SB_TMP/rec"/*.tsv 2>/dev/null | cut -c1-200)"
   case "$out" in *AC1*) : ;; *) cf "the refusal does not name AC1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
   case "$out" in *"ask.sh"*) : ;; *) cf "the refusal's Next does not name the question route (ask.sh): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  # The pointer to the tokens names the section of qa.md that explains them, and that section exists.
+  case "$out" in *"qa.md § Definition of Pass vs Fail"*) : ;; *) cf "the refusal does not point at qa.md § Definition of Pass vs Fail: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  [ ! -f "$REAL_REPO_ROOT/.claude/roles/qa.md" ] || grep -qx '## Definition of Pass vs Fail' "$REAL_REPO_ROOT/.claude/roles/qa.md" || cf "qa.md has no '## Definition of Pass vs Fail' heading, so the refusals point nowhere"
   grep -q 'refusal=qa-verdict-token-invalid' "$SB_TMP/rec"/*.tsv 2>/dev/null && cf "the row is still read as an invalid token, not as the HUMAN_NEEDED it is"
   finish "finish-pr.sh refuses a landing whose QA Verdict table has a HUMAN_NEEDED row, naming the row and the question route, with refusal=qa-verdict-human-needed and not qa-verdict-token-invalid, and merges nothing"
   teardown

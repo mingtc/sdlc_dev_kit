@@ -309,6 +309,7 @@ columns and never the cards.*
 - **`release.sh --help` names what your project fills in, and the settings a real release may need.** It says your version files, build command and policy go in the script's config block, and names `KWT_REMOTE`, `RELEASE_REMOTE` and `RELEASE_ROLE`. Nothing to do.
 - **`release.sh` says so when your repository has no remote at all.** The refusal used to list "the remotes here" and ask you for one of those names when there were none; it now says there is no remote and gives the `git remote add` command. Nothing to do.
 - **The release history says where an older release's full notes are.** `process/KIT-RELEASE-HISTORY.md` carries only the Action required entries; its header now says the rest is `process/KIT-RELEASE-NOTES.md` inside that release's zip, and that your project's git history holds the notes of every version it has had. Nothing to do.
+- **The Architect role doc no longer has a blank for the paths that count as code.** It cites `CODE_GLOBS` in `scripts/config.sh`, which is the one list. If you had written paths there, check that `CODE_GLOBS` holds them.
 - **The upgrade's checklist says plainly when an open card has nothing to check.** For a card that names no branch, its item now reads "its card names no branch; there is nothing to check by hand: mark this", and the count of stamped files that could not be shown to hold only stamps names the files beside it. Nothing to do: mark the item as before.
 
 ## [0.14.5] — 2026-12-10

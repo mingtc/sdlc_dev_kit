@@ -550,6 +550,14 @@ case_next_id() {
   err="$( cd "$SB_WORK" && "$SB_WORK/scripts/next-id.sh" 2>&1 1>/dev/null )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(empty) expected nonzero exit on an empty board, got 0"
   printf '%s' "$err" | grep -i 'no existing' >/dev/null || cf "(empty) no explanatory stderr message: '$err'"
+  # The creator, run there with no --id (an empty "$(next-id.sh)"), names the id the first card takes.
+  if has_issue_template; then
+    mkdir -p "$SB_WORK/.claude/templates"; cp -R "$REAL_REPO_ROOT/.claude/templates/." "$SB_WORK/.claude/templates/"
+    err="$( cd "$SB_WORK" && "$SB_WORK/scripts/new-issue.sh" first-card --prd n/a 2>&1 )"; rc=$?
+    [ "$rc" -ne 0 ] || cf "(empty) new-issue.sh with no --id exited 0"
+    printf '%s' "$err" | grep -F -- '--id is required' >/dev/null || cf "(control) new-issue.sh with no --id did not reach the missing-id message: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-240)"
+    printf '%s' "$err" | grep -F -- "--id $SB_PREFIX-001" >/dev/null || cf "(empty) the missing-id message does not name the first card's id, $SB_PREFIX-001: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-240)"
+  fi
   teardown
 
   # (4) only the FILENAME counts: a checkout under a directory named like an id is not an id.
@@ -560,7 +568,7 @@ case_next_id() {
   [ "$out" = "$SB_PREFIX-002" ] || cf "(path) a checkout at .../$SB_PREFIX-900 got '$out', want $SB_PREFIX-002 — the directory part was read as an id"
   teardown
 
-  finish "next-id.sh: max+1 (filenames + ARCHIVE.md, never the directory part), <PREFIX>-NNN shape, nonzero on an empty board"
+  finish "next-id.sh: max+1 (filenames + ARCHIVE.md, never the directory part), <PREFIX>-NNN shape, nonzero on an empty board, where new-issue.sh with no --id names <PREFIX>-001"
 }
 
 # =============================================================================

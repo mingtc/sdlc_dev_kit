@@ -1210,7 +1210,7 @@ kit_qa_verdict_check() {
       "       Each path:line (or path:a-b) in a test or file:line row is followed by its own short verbatim" \
       "       quote in double quotes, e.g. 'src/add.js:12 \"return a + b\"'; a quote is checked only against" \
       "       the pointer it follows. (.claude/roles/qa.md step 4.)" \
-      "Next: read the line of each pointer named above and put the short verbatim quote you read there right after it. A line you cannot quote does not show the claim: cite the line that does, or the AC is not met (FAIL_AC, .claude/roles/qa.md step 6) — do not drop the pointer or its quote to pass. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: read the line of each pointer named above and put the short verbatim quote you read there right after it. A line you cannot quote does not show the claim: cite the line that does, or the AC is not met (FAIL_AC, .claude/roles/qa.md § Definition of Pass vs Fail) — do not drop the pointer or its quote to pass. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1220,7 +1220,7 @@ kit_qa_verdict_check() {
       "       A quote is at least ${KIT_QAV_MIN_QUOTE} characters once whitespace is normalised: a shorter fragment" \
       "       is on almost any line, so finding it there shows nothing about the claim; a quote that is the" \
       "       cited line's whole text is exempt. (.claude/roles/qa.md step 4.)" \
-      "Next: quote the part of each cited line that shows the claim, at least ${KIT_QAV_MIN_QUOTE} characters of it, verbatim (a cited line shorter than that is quoted whole). A line that holds a double quote is quoted either way: escape each inner \" as \\\" inside the quote, or quote a substring of the line with no double quote in it. If no ${KIT_QAV_MIN_QUOTE} characters of that line show the claim, it does not support it: cite the line that does, or the AC is not met (FAIL_AC, .claude/roles/qa.md step 6). Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: quote the part of each cited line that shows the claim, at least ${KIT_QAV_MIN_QUOTE} characters of it, verbatim (a cited line shorter than that is quoted whole). A line that holds a double quote is quoted either way: escape each inner \" as \\\" inside the quote, or quote a substring of the line with no double quote in it. If no ${KIT_QAV_MIN_QUOTE} characters of that line show the claim, it does not support it: cite the line that does, or the AC is not met (FAIL_AC, .claude/roles/qa.md § Definition of Pass vs Fail). Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1229,7 +1229,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has row(s) whose quote is not on the cited line: ${_qav_quote_not_found}" \
       "       The quote (surrounding whitespace normalised) must be a substring of the lines of the" \
       "       path:line/path:a-b it follows, at the revision being landed. (.claude/roles/qa.md step 4.)" \
-      "Next: re-read the cited line at the revision being landed and quote what it says, or cite where the code now is. If the code no longer shows what the AC needs, the row is a FAIL (.claude/roles/qa.md step 6), not a re-quote. Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: re-read the cited line at the revision being landed and quote what it says, or cite where the code now is. If the code no longer shows what the AC needs, the row is a FAIL (.claude/roles/qa.md § Definition of Pass vs Fail), not a re-quote. Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1271,8 +1271,8 @@ kit_qa_verdict_check() {
     kit_refuse 1 qa-verdict-token-invalid \
       "Error: ${issue_id}'s QA Verdict table has row(s) whose verdict is not one of the ratified tokens: ${_qav_token_bad}" \
       "       A row's verdict is exactly one of ${KIT_QAV_VERDICTS// / | }," \
-      "       spelled so (case-sensitive) and nothing else. (.claude/roles/qa.md step 6.)" \
-      "Next: set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md step 6); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "       spelled so (case-sensitive) and nothing else. (.claude/roles/qa.md § Definition of Pass vs Fail.)" \
+      "Next: set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md § Definition of Pass vs Fail); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1280,8 +1280,8 @@ kit_qa_verdict_check() {
     kit_refuse 1 qa-verdict-fail \
       "Error: ${issue_id}'s QA Verdict table has FAIL row(s) on a PASS landing: ${_qav_fail_rows}" \
       "       A row whose own verdict is FAIL_AC or FAIL_REGRESSION cannot ship under an overall PASS." \
-      "       (.claude/roles/qa.md step 4, step 6.)" \
-      "Next: this is not a PASS landing. Record the card's verdict as FAIL_AC or FAIL_REGRESSION and send it back to Dev (.claude/roles/qa.md step 6); do not change a row's verdict to make it land." \
+      "       (.claude/roles/qa.md step 4, § Definition of Pass vs Fail.)" \
+      "Next: this is not a PASS landing. Record the card's verdict as FAIL_AC or FAIL_REGRESSION and send it back to Dev (.claude/roles/qa.md § Definition of Pass vs Fail); do not change a row's verdict to make it land." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1289,7 +1289,7 @@ kit_qa_verdict_check() {
     kit_refuse 1 qa-verdict-human-needed \
       "Error: ${issue_id}'s QA Verdict table has HUMAN_NEEDED row(s): ${_qav_human_rows}" \
       "       QA could not verify these AC(s): the row is a question to a human, not a PASS, so this is not a PASS landing." \
-      "       (.claude/roles/qa.md step 6.)" \
+      "       (.claude/roles/qa.md § Definition of Pass vs Fail.)" \
       "Next: the principal answers the question the row cites (./scripts/ask.sh wrote it; the Answer block ends the file), or the card waits in blocked/ with a --note naming the question. Then QA re-walks the AC with the answer and sets the row to PASS (the answer is the new evidence), FAIL_AC (back to Dev), or PASS_AC_CORRECTED with [decision: D-NN] on the AC bullet; commit the card with ./scripts/register-commit.sh and re-run." \
       "       NOTHING WAS CHANGED."
   fi
