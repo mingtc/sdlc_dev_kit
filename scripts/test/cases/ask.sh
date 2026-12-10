@@ -2443,7 +2443,7 @@ case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_p
     n="$(grep -cE 'provision\(`dev' "$r" || true)"; c="$(grep -E 'provision\(`dev' "$r" | grep -cF 'DEV_SCHEMA, !issue.docsPath)' || true)"
     { [ "$n" -gt 0 ] && [ "$n" = "$c" ]; } || cf "(d) $rn: $c of $n Dev legs' provision calls pass the isolate argument"
     grep -F 'CODE PATH:' "$r" | grep -F 'git switch -c ${issue.branch}' | grep -F 'git switch --detach' >/dev/null || cf "(d) $rn's CODE PATH brief does not branch with git switch -c and end with git switch --detach"
-    awk '/\/tmp\/wt-/ && !seen { print; exit } /attended only/ { seen = 1 }' "$r" | grep -q . && cf "(d) $rn tells a leg to make a /tmp worktree outside text marked attended only"
+    awk '/\/tmp\/wt-/ && !seen { print; exit } /attended only/ { seen = 1 }' "$r" | grep . >/dev/null && cf "(d) $rn tells a leg to make a /tmp worktree outside text marked attended only"
   done
   finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and both shipped runners do it with switch -c and a closing detach; dev.md's isolate step branches there with git switch -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
 }
