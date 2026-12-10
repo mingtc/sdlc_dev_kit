@@ -3,7 +3,7 @@
 
 `dev/evidence/<card-id>/` holds the files that show an AC met or a claim established when the proof is not a line of
 code: a screenshot, a render, a diff image, probe output. A `## QA Verdict` row cites one with the `artifact` evidence
-kind (`.claude/roles/qa.md` step 4) as `<path> <full blob sha>`.
+kind (`.claude/roles/qa.md` step 4) as `<path> <full blob sha>`. The card's directory also holds QA's mutants (§ Mutants, below).
 
 **Who commits what, and when — stated here once.** QA cites an image by its blob sha and never takes or reads one
 (`.claude/agents/qa-worker.md`). A human or the orchestrator compares the images, and QA records their result on the row, unless the cell check that reads the row states otherwise.

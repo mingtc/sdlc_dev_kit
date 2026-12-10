@@ -265,7 +265,7 @@ worth a re-copy note in the release documents.
 
 ## How this machinery is tested (maintainer-side, never consumer-side)
 
-The kit's own harness (`scripts/test/run.sh`) carries a consumer-updater family gated on the
+The kit's own harness (`scripts/test/run.sh`, once `./scripts/pack.sh unpack selftest` has run) carries a consumer-updater family gated on the
 `CONSUMER_SCRIPT` seam: a project that declares an updater sets it (in the harness config or
 env) and gets contract smoke checks — syntax, a working `--help`, and `--check` proven
 report-only. Other cases run whenever `consumers/` exists, with no seam set: they drive

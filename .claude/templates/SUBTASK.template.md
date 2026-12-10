@@ -3,8 +3,8 @@
      upgrade replaces it. The creating script writes the card's own id and dates; the prefix is
      `ISSUE_PREFIX` in scripts/config.sh and the trunk is the project's single trunk branch.
      Everything else in angle brackets is for the author to fill in — never leave one in a live
-     issue; nothing warns for a slice, and only the Ablation's and QA Verdict's blanks are refused, where those
-     sections require them, at the move to qa_complete.
+     issue; nothing warns for a slice, and the only blanks refused, at the move to qa_complete, are an acceptance
+     criterion still numbered `AC<n>`, and the Ablation's and QA Verdict's where those sections require them.
      NO `blocks:` / `blocked_by:` in this frontmatter, by decision: a dependency outside the parent
      belongs on the PARENT, the unit the board dispatches; a slice that needs one is its own issue. -->
 
