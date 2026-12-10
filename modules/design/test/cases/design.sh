@@ -938,7 +938,7 @@ case_the_manifest_requires_python3_while_it_places_a_python_tool_and_enable_refu
     teardown
   fi
   # python3 hidden: a PATH holding the programs enable needs and no python3
-  bare="$(mktemp -d)"
+  bare="$(mktemp -d)"; _scratch_register "$bare"
   _md_sandbox
   for t in sh bash git awk sed grep cat cp mv rm mkdir mktemp dirname basename sort find tr head tail cut wc tee printf date env ls ln chmod touch uniq comm xargs perl shasum sha256sum diff cmp od; do
     if command -v "$t" >/dev/null 2>&1; then ln -s "$(command -v "$t")" "$bare/$t"; fi
@@ -3753,7 +3753,7 @@ case_the_manifest_declares_the_claude_code_floor_and_the_login_and_the_skills_ma
   [ -n "$line" ] || { cf "(a) the manifest declares no claude-code requirement"; finish "$L"; return; }
   printf '%s\n' "$line" | grep -E ' \| optional: ' >/dev/null || cf "(a) the claude-code requirement is not optional"
   chk="${line#requires: claude-code | }"; chk="${chk% | *}"; chk="${chk% | *}"
-  bin="$(mktemp -d)"
+  bin="$(mktemp -d)"; _scratch_register "$bin"
   for v in 2.1.290 2.2.0 3.0.1 2.1.228 2.1.227 2.0.999 1.9.9; do
     printf '#!/bin/sh\necho "%s (Claude Code)"\n' "$v" > "$bin/claude"; chmod +x "$bin/claude"
     rc=0; PATH="$bin:/usr/bin:/bin" sh -c "$chk" >/dev/null 2>&1 || rc=$?
@@ -4396,7 +4396,7 @@ case_the_pull_skill_walked_over_a_file_changed_on_both_sides_names_it_and_shows_
   printf '%s\n' "$_dm_out" | grep -Fx 'BOTH-SIDES project/Timer.dc.html' >/dev/null || cf "(d) a file gone from the canvas that the repo changed is not named (exit $_dm_rc): $_dm_out"
   # (e0) the sha256sum of that PATH directory is the host's own when it has one, and shasum -a 256 wrapped only when it does not
   local bin t2 t3
-  t3="$(mktemp -d)"
+  t3="$(mktemp -d)"; _scratch_register "$t3"
   printf '#!/bin/sh\necho OWN-SHA256SUM\n' > "$t3/sha256sum"; chmod +x "$t3/sha256sum"
   printf '#!/bin/sh\necho "SHASUM $*"\n' > "$t3/shasum"; chmod +x "$t3/shasum"
   mkdir -p "$t3/a" "$t3/b"
@@ -4406,7 +4406,7 @@ case_the_pull_skill_walked_over_a_file_changed_on_both_sides_names_it_and_shows_
   [ "$("$t3/b/sha256sum" x 2>&1)" = "SHASUM -a 256 x" ] || cf "(e0) a host with shasum and no sha256sum does not get shasum -a 256 wrapped: $("$t3/b/sha256sum" x 2>&1 | head -2)"
   rm -rf "${t3:?}"
   # (e) a host with sha256sum and no shasum gives the same answers (the harness admits such a host)
-  bin="$(mktemp -d)"
+  bin="$(mktemp -d)"; _scratch_register "$bin"
   for t2 in bash awk find sort cut sed cat ls rm mkdir cp; do command -v "$t2" >/dev/null 2>&1 && ln -s "$(command -v "$t2")" "$bin/$t2"; done
   _dm_sha256_bin "$bin"
   _dm_sh "$(_dm_pull_walk start)"

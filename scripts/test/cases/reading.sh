@@ -437,7 +437,7 @@ case_reading_set_is_derived_and_under_its_bar() {
     skp_lived "$L" "AGENTS.md no longer carries the scaffolding sentinel, so process/READING.tsv does not describe what this project reads"
     return
   fi
-  base="$(mktemp -d)"; fx="$(mktemp -d)"
+  base="$(mktemp -d)"; _scratch_register "$base"; fx="$(mktemp -d)"; _scratch_register "$fx"
   ( cd "$REAL_REPO_ROOT" && tar cf - --exclude=./.git --exclude=./packs . ) | ( cd "$base" && tar xf - ) \
     || { cf "(instrument) the tree could not be copied for the fixtures"; rm -rf "$base" "$fx"; finish "$L"; return; }
 

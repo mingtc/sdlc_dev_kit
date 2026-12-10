@@ -987,6 +987,7 @@ case_stop_ask_hook_classifies_turn_endings() {
   [ -x "$hook" ] || { cf "scripts/hooks/stop-ask.sh is not in the shipped tree or not executable"; finish "stop-ask.sh blocks a turn ending on a question, once, and allows every other ending shape"; return; }
 
   local tmp; tmp="$(mktemp -d)" || _fixture_die "case_stop_ask_hook_classifies_turn_endings: mktemp -d failed"
+  _scratch_register "$tmp"
 
   # _row <label> <payload-json> <want: block|allow> [<substring expected in the reason, block only>] [<err: some|none>]
   # stdout is the decision; stderr is read apart from it (the denial arm says why on stderr when it cannot read the transcript).
@@ -2078,6 +2079,7 @@ case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_prof
   [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -d "$sc" ] || { skp "every printed command is allowed, the operator's act or carries its reason" "scripts/ is absent from this tree"; return; }
   ctl="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp -d failed"
+  _scratch_register "$ctl"
   awkf="$ctl/scan.awk"; _pr_awk > "$awkf"
   # THE MODEL, on planted scripts: each shape, and each shape that must not read as a route.
   mkdir -p "$ctl/scripts"

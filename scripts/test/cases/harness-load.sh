@@ -24,6 +24,7 @@ case_the_harness_refuses_a_function_name_two_of_its_files_define() {
   local L="run.sh names a function defined at the top level of one harness file and again in another (or at the top level of two), and refuses before it loads a file; a case-local helper two cases each define, and text in a here-document, are not named"
   local d out f
   d="$(mktemp -d)" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$d"
   # The planted text holds no here-document opener itself: a quoted `cat <<EOF` in this file would read as a real one to the scanner it tests.
   local hd='<''<'
   printf '%s\n' '_shared_helper() { echo top; }' '_twice() { :; }' '_same_file() { :; }' 'case_a() {' '  _same_file() { :; }' '  _local_both() { :; }' '}' > "$d/a.sh"
@@ -184,6 +185,7 @@ case_the_harness_library_makes_its_temp_paths_under_tmpdir() {
   local L="make_sandbox honours an exported TMPDIR, and no file under scripts/test/lib/, nor run.sh, calls mktemp without a template"
   local d t got want f hits n
   d="$(mktemp -d "${TMPDIR:-/tmp}/kit-tmpdir-case.XXXXXX")" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$d"
   want="$(cd "$d" && pwd -P)"
   got="$( export TMPDIR="$d"; make_sandbox; t="$(cd "$SB_TMP" && pwd -P)"; teardown; printf '%s' "$t" )"
   case "$got" in "$want"/*) ;; *) cf "(a) with TMPDIR=$want the sandbox was made at ${got:-nowhere}" ;; esac
@@ -215,6 +217,7 @@ case_isolation_does_not_pass_where_the_tree_is_not_a_git_work_tree() {
   local L="case_isolation skips, saying nothing was measured, where the tree it guards is not a git work tree, and does not print PASS there"
   local d out
   d="$(mktemp -d)" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$d"
   out="$( REAL_REPO_ROOT="$d" REAL_HEAD_BEFORE="(no HEAD yet)" REAL_STATUS_BEFORE="" REAL_RECORDS_BEFORE="" case_isolation 2>&1 )" || true
   rm -rf "$d"
   case "$out" in *PASS*) cf "case_isolation passed on a directory that is not a git work tree: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
@@ -238,6 +241,7 @@ case_the_history_verify_line_that_names_a_remote_takes_origin_before_the_first_r
   line="$(grep -m1 'symbolic-ref --short "refs/remotes/\$r/HEAD"' "$hist" | sed 's/^[[:space:]]*Verify: //')"
   [ -n "$line" ] || { cf "(instrument) no Verify line reading a remote's HEAD was found in the history, so this case holds nothing"; finish "$L"; return; }
   d="$(mktemp -d)" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$d"
   local g="git -c user.email=t@t.invalid -c user.name=t"
   mkdir -p "$d/a/scripts" "$d/up.git" "$d/or.git" "$d/bk.git"
   git init -q --bare "$d/up.git"; git init -q --bare "$d/or.git"; git init -q --bare "$d/bk.git"

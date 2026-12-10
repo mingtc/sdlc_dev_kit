@@ -63,7 +63,7 @@ case_exit_trap_keeps_the_status_the_script_exits_with() {
   fi
   local sh=bash
   [ -x /bin/bash ] && sh=/bin/bash
-  local d; d="$(mktemp -d)"
+  local d; d="$(mktemp -d)"; _scratch_register "$d"
   local row body want got
   # <body>|<expected status>
   for row in \
@@ -2362,7 +2362,7 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
   cf_reset
   local d miss n s roots
   if ! has_issue_template; then skp "every file the landing, mover and slice tools source is on their held list" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  d="$(mktemp -d)"; cp -R "$REAL_SCRIPTS" "$d/scripts"; rm -rf "$d/scripts/test"
+  d="$(mktemp -d)"; _scratch_register "$d"; cp -R "$REAL_SCRIPTS" "$d/scripts"; rm -rf "$d/scripts/test"
   # Each tool and the files it runs: the landing script also runs the mover, which is a root of its own.
   # <script>:<roots, space-separated>
   local rows="finish-pr.sh:finish-pr.sh,move-issue.sh move-issue.sh:move-issue.sh subtask.sh:subtask.sh" row

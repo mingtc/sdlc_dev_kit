@@ -1134,6 +1134,7 @@ case_the_module_less_skip_reason_names_a_file_that_is_absent_and_the_shape_test_
   local L="when a tree keeps modules/ and has deleted the manifests, the skip reason of the module cases names a file that is absent there (the manifest), not one that is present, and the shape test skp_lived applies reads a manifest as a file"
   local root fn r named n
   root="$(mktemp -d)" || { cf "(prereq) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$root"
   mkdir -p "$root/modules/example"
   : > "$root/modules/example/RELEASE-NOTES.md"; : > "$root/modules/example/SETUP.md"
   for fn in _md_gone_reason _mu_example_reason; do

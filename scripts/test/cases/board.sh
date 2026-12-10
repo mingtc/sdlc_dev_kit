@@ -3998,7 +3998,7 @@ case_move_issue_warns_on_an_unlanded_blocker() {
   local L="move-issue.sh warns, without refusing, on an unlanded blocked_by card" lib="$REAL_REPO_ROOT/scripts/lib/card-field.sh" d row want got
   [ -f "$lib" ] || { skp "$L" "lib/card-field.sh is absent from this tree"; return; }
   # kit_card_list unit rows: <frontmatter lines, \n-separated> @@ <ids, space-separated>
-  d="$(mktemp -d)"
+  d="$(mktemp -d)"; _scratch_register "$d"
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     want="${row#*@@}"; printf -- '---\nid: X-1\n%b\nforks: none\n---\nblocked_by: [X-9]\n' "${row%%@@*}" > "$d/c.md"
@@ -4062,7 +4062,7 @@ case_board_property_i_reads_lists_through_the_one_reader() {
   cf_reset
   local L="check-board [i] reads blocks:/blocked_by: through kit_card_list" lib="$REAL_REPO_ROOT/scripts/lib/board-properties.sh" d row body want got
   [ -f "$lib" ] || { skp "$L" "lib/board-properties.sh is absent from this tree"; return; }
-  d="$(mktemp -d)"
+  d="$(mktemp -d)"; _scratch_register "$d"
   # <A-2 body, \n-separated> @@ <expected: 'clean N' | a substring of the output that must appear>
   while IFS= read -r row; do
     [ -n "$row" ] || continue

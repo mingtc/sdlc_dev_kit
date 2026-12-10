@@ -562,7 +562,7 @@ EOF
   # that is NOT ratified and require the check to name it. $SB_TMP is empty here (no
   # make_sandbox), so fall back to a mktemp dir, and remove the parent as well as the child.
   local pctl="$SB_TMP" pctl_own=""
-  [ -n "$pctl" ] || { pctl="$(mktemp -d)"; pctl_own=1; }
+  [ -n "$pctl" ] || { pctl="$(mktemp -d)"; _scratch_register "$pctl"; pctl_own=1; }
   mkdir -p "$pctl/pctl"
   if [ -f "$wf/tranche-runner.js" ]; then
     sed 's/Do NOT fix code yourself\./Do NOT fix code yourself. return verdict=BOGUS/' \
@@ -580,7 +580,7 @@ EOF
   # Without this the loop above passes whenever both sides are equal, including when
   # the extractors are both broken in the same direction.
   local ctl="$SB_TMP" ctl_own=""
-  [ -n "$ctl" ] || { ctl="$(mktemp -d)"; ctl_own=1; }   # removed at the end, parent and all
+  [ -n "$ctl" ] || { ctl="$(mktemp -d)"; _scratch_register "$ctl"; ctl_own=1; }   # removed at the end, parent and all
   mkdir -p "$ctl/vctl"
   local src="$wf/wave-runner.js"
   if [ -f "$src" ]; then
@@ -655,7 +655,7 @@ PY
     || cf "no runner declared an ISSUE_KEYS set — either the guard was removed or its name changed, and this case then asserts nothing"
 
   # REDDENING CONTROL: drop a name from a COPY and the derivation must report it.
-  local ctl="$SB_TMP" ctl_own=""; [ -n "$ctl" ] || { ctl="$(mktemp -d)"; ctl_own=1; }
+  local ctl="$SB_TMP" ctl_own=""; [ -n "$ctl" ] || { ctl="$(mktemp -d)"; _scratch_register "$ctl"; ctl_own=1; }
   mkdir -p "$ctl/kctl"
   if [ -f "$wf/wave-runner.js" ]; then
     sed "s/'worktreeMode', //" "$wf/wave-runner.js" > "$ctl/kctl/wave-runner.js"
@@ -743,7 +743,7 @@ case_workflow_briefs_compose_from_a_sparse_payload() {
     return
   fi
 
-  stub="$(mktemp -d)/stub-run.mjs"
+  stub="$(mktemp -d)/stub-run.mjs"; _scratch_register "${stub%/*}"
   _wf_brief_stub "$stub"
 
   # THE PAYLOAD IS DELIBERATELY SPARSE: only the fields a caller must supply. Every optional
@@ -819,7 +819,7 @@ case_runner_qa_leg_lands_only_on_a_recorded_signoff() {
     skp "a runner's QA brief lands only on a recorded sign-off" "node absent"
     return
   fi
-  dir="$(mktemp -d)"; stub="$dir/stub-run.mjs"
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/stub-run.mjs"
   _wf_brief_stub "$stub"
 
   local BASE='"id":"ZZ-1","branch":"b","title":"t","devModel":"opus","devEffort":"high","qaModel":"opus","qaEffort":"high"'
@@ -926,7 +926,7 @@ case_runner_refuses_a_prose_payload_by_name() {
   [ -d "$wf" ] || _fixture_die "case_runner_refuses_a_prose_payload_by_name: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "a prose args payload is refused by name" "node absent"; return; }
 
-  stub="$(mktemp -d)/stub-run.mjs"
+  stub="$(mktemp -d)/stub-run.mjs"; _scratch_register "${stub%/*}"
   _wf_brief_stub "$stub"
   local prose='"Please run ZZ-1 then ZZ-2, opus, high effort"'
 
@@ -981,7 +981,7 @@ case_runner_no_verdict_is_not_a_failure() {
   [ -d "$wf" ] || _fixture_die "case_runner_no_verdict_is_not_a_failure: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "the review leg that forms no verdict is NO_VERDICT, not a failure" "node absent"; return; }
 
-  stub="$(mktemp -d)/drive.mjs"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"
   cat > "$stub" <<'STUBEOF'
 import fs from 'node:fs'
 const [file, argsJson, scriptJson] = process.argv.slice(2)
@@ -1056,7 +1056,7 @@ case_runner_absent_reply_is_named_not_judged() {
   [ -d "$wf" ] || _fixture_die "case_runner_absent_reply_is_named_not_judged: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "a leg that ended with nothing is named, not judged" "node absent"; return; }
 
-  stub="$(mktemp -d)/drive.mjs"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"
   cat > "$stub" <<'STUBEOF'
 import fs from 'node:fs'
 const [file, argsJson, scriptJson] = process.argv.slice(2)
@@ -1150,7 +1150,7 @@ case_runner_throwing_leg_is_named_not_dropped() {
   [ -d "$wf" ] || _fixture_die "case_runner_throwing_leg_is_named_not_dropped: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "a leg whose agent() throws is LEG_ABORTED, not dropped" "node absent"; return; }
 
-  stub="$(mktemp -d)/drive.mjs"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"
   cat > "$stub" <<'STUBEOF'
 import fs from 'node:fs'
 const [file, argsJson, scriptJson] = process.argv.slice(2)
@@ -1250,7 +1250,7 @@ case_runners_park_and_continue_where_the_pause_law_says_park() {
   [ -d "$wf" ] || _fixture_die "case_runners_park_and_continue_where_the_pause_law_says_park: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "the runners park and continue where the pause law says park" "node absent"; return; }
 
-  stub="$(mktemp -d)/drive.mjs"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"
   cat > "$stub" <<'STUBEOF'
 import fs from 'node:fs'
 const [file, argsJson, scriptJson] = process.argv.slice(2)
@@ -1368,7 +1368,7 @@ case_runner_precondition_failure_has_a_reply() {
   [ -d "$wf" ] || _fixture_die "case_runner_precondition_failure_has_a_reply: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "a precondition failure has a legal reply, and it is NO_VERDICT" "node absent"; return; }
 
-  stub="$(mktemp -d)/drive.mjs"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"
   cat > "$stub" <<'STUBEOF'
 import fs from 'node:fs'
 const [file, argsJson, scriptJson, mode] = process.argv.slice(2)
@@ -1497,7 +1497,7 @@ case_runner_returns_leg_notes_on_every_outcome() {
   [ -d "$wf" ] || _fixture_die "case_runner_returns_leg_notes_on_every_outcome: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "every runner record carries its legs' free text" "node absent"; return; }
 
-  stub="$(mktemp -d)/drive.mjs"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"
   cat > "$stub" <<'STUBEOF'
 import fs from 'node:fs'
 const [file, argsJson, scriptJson] = process.argv.slice(2)
@@ -1685,7 +1685,7 @@ case_runner_promotes_only_observed_verdicts() {
   [ -d "$wf" ] || _fixture_die "case_runner_promotes_only_observed_verdicts: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "a verdict is promoted only when OBSERVED evidence backs it" "node absent"; return; }
 
-  stub="$(mktemp -d)/drive.mjs"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"
   cat > "$stub" <<'STUBEOF'
 import fs from 'node:fs'
 const [file, argsJson, scriptJson] = process.argv.slice(2)
@@ -1820,7 +1820,7 @@ case_runner_typed_leg_keeps_its_frontmatter_pin() {
   local wf="$REAL_REPO_ROOT/.claude/workflows" stub f name fields want got args n=0
   [ -d "$wf" ] || _fixture_die "case_runner_typed_leg_keeps_its_frontmatter_pin: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "a typed leg keeps its frontmatter pin" "node absent"; return; }
-  stub="$(mktemp -d)/drive.mjs"; _runner_record_stub "$stub"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"; _runner_record_stub "$stub"
   # THE RUN DEFAULTS ARE WRITTEN, NOT INHERITED: a tree that used set-models.sh carries other ones.
   # The runners are driven from a copy whose defaults this case sets, and the CONTROL row reads them.
   local live="$wf"; wf="$(dirname "$stub")/wf"; mkdir -p "$wf"
@@ -1898,7 +1898,7 @@ case_runner_read_line_reads_project_md_by_section() {
   [ -d "$wf" ] || _fixture_die "case_runner_read_line_reads_project_md_by_section: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   [ -f "$proj" ] || _fixture_die "case_runner_read_line_reads_project_md_by_section: no PROJECT.md at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "each runner's read line names PROJECT.md sections" "node absent"; return; }
-  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
   _rl_findings() {   # <runner file> -> one finding per line
     local out line heads h
     out="$(_rb_brief "$stub" "$1" '')"
@@ -1945,7 +1945,7 @@ case_runner_brief_carries_the_issues_tier() {
   local wf="$REAL_REPO_ROOT/.claude/workflows" dir stub stub2 r t out n=0 abl
   [ -d "$wf" ] || _fixture_die "case_runner_brief_carries_the_issues_tier: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "each runner's Dev brief carries the issue's tier" "node absent"; return; }
-  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; stub2="$dir/brief.mjs"
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/drive.mjs"; stub2="$dir/brief.mjs"
   _runner_record_stub "$stub"; _wf_brief_stub "$stub2"
   for r in tranche-runner.js wave-runner.js; do
     n=$(( n + 1 ))
@@ -1990,7 +1990,7 @@ case_runner_dev_brief_states_one_tdd_rule() {
   local wf="$REAL_REPO_ROOT/.claude/workflows" dir stub r d out k n=0 abl rule='TDD for code; none for a docs-only diff'
   [ -d "$wf" ] || _fixture_die "case_runner_dev_brief_states_one_tdd_rule: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "each runner's Dev brief states one TDD rule" "node absent"; return; }
-  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
   _td_findings() {   # <runner file> -> one finding per line
     local o k
     for k in '' ',"docsPath":true'; do
@@ -2035,7 +2035,7 @@ case_wave_brief_has_one_branch_procedure_per_leg() {
   local wf="$REAL_REPO_ROOT/.claude/workflows" devdoc="$REAL_REPO_ROOT/.claude/roles/dev.md" dir stub abl out r row what n=0
   [ -f "$wf/wave-runner.js" ] && [ -f "$wf/tranche-runner.js" ] || _fixture_die "case_wave_brief_has_one_branch_procedure_per_leg: a runner is missing from the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "each runner leg's brief gives one way to get its branch" "node absent"; return; }
-  dir="$(mktemp -d)"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
   _bp_count() { printf '%s\n' "$1" | grep -oE -- "$2" | wc -l; }   # <text> <pattern>
   _bp_findings() {   # <runner file> -> one finding per line
     local o k x second='create (a |the )?branch|git checkout -b|git switch (-C|--create)|git branch b' make='git switch (--[a-z-]+ )*-c '

@@ -1181,7 +1181,7 @@ console.log(ownerAlive() ? 'alive' : 'exited');" "$1" 2>&1
   fi
   out="$(_bs_owner "$ZOMBIE_PID")"
   [ "$out" = exited ] || cf "(zombie) ownerAlive() read a zombie owner as '$(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)', not exited"
-  nops="$(mktemp -d)"
+  nops="$(mktemp -d)"; _scratch_register "$nops"
   out="$(PATH="$nops" _bs_owner "$ZOMBIE_PID")"
   [ "$out" = alive ] || cf "(no ps) with ps out of reach ownerAlive() read the zombie as '$(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)', not alive (the signal's answer)"
   rm -rf "$nops"
@@ -1761,7 +1761,7 @@ case_every_refusal_names_its_next_action() {
 
   # ── THE CONTROL: a planted file whose calls are known, one of every kind, plus the lines that
   #    must NOT be counted (a comment, a probe, the definition).
-  local tmp; tmp="$(mktemp -d)"
+  local tmp; tmp="$(mktemp -d)"; _scratch_register "$tmp"
   cat > "$tmp/planted.sh" <<'PLANT'
 #!/usr/bin/env bash
 # kit_refuse 1 in-a-comment "Error: never counted"
@@ -1820,7 +1820,7 @@ EOF2
     pick="$(printf '%s\n' "$sites" | grep "^$kind " | sed -n '1p')"
     [ -n "$pick" ] || { cf "(instrument) no '$kind' call in the shipped tree to ablate — the ablation for that form did not run"; continue; }
     prel="$(printf '%s' "$pick" | awk '{print $2}')"; pline="${prel##*:}"; prel="${prel%:*}"
-    abl="$(mktemp -d)"
+    abl="$(mktemp -d)"; _scratch_register "$abl"
     mkdir -p "$abl/$(dirname "$prel")"
     before="$(_refusal_next_census "$REAL_REPO_ROOT" "$prel" | grep -cE '^(none|unreadable) ' || true)"
     if [ "$kind" = lit ]; then
@@ -1912,7 +1912,7 @@ case_every_nonzero_exit_is_classified() {
     || _fixture_die "case_every_nonzero_exit_is_classified: process/KIT-MANIFEST is absent, which the startup guard should already have refused."
 
   # ── THE CONTROL: a planted file whose sites are known, with the lines that must NOT count.
-  local tmp; tmp="$(mktemp -d)"
+  local tmp; tmp="$(mktemp -d)"; _scratch_register "$tmp"
   cat > "$tmp/planted.sh" <<'PLANT'
 #!/usr/bin/env bash
 # exit 1 in a comment
@@ -1991,7 +1991,7 @@ EOF3
     pick="$(printf '%s\n' "$sites" | grep "^$k " | sed -n '1p')"
     [ -n "$pick" ] || { cf "(instrument) no '$k' exit in the shipped tree to ablate — the ablation for that mechanism did not run"; continue; }
     prel="$(printf '%s' "$pick" | awk '{print $2}')"; pline="${prel##*:}"; prel="${prel%:*}"
-    abl="$(mktemp -d)"; mkdir -p "$abl/$(dirname "$prel")"
+    abl="$(mktemp -d)"; _scratch_register "$abl"; mkdir -p "$abl/$(dirname "$prel")"
     before="$(_exit_census "$REAL_REPO_ROOT" "$prel" | grep -c '^bare ' || true)"
     case "$k" in
       usage-shape)  awk -v n="$pline" 'NR == n { gsub(/usage/, "usagx") } { print }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel" ;;
@@ -2074,7 +2074,7 @@ case_every_library_return_is_classified() {
     || _fixture_die "case_every_library_return_is_classified: process/KIT-MANIFEST is absent, which the startup guard should already have refused."
 
   # ── THE CONTROL.
-  local tmp; tmp="$(mktemp -d)"
+  local tmp; tmp="$(mktemp -d)"; _scratch_register "$tmp"
   {
     cat <<'PLANT'
 #!/usr/bin/env bash
@@ -2152,7 +2152,7 @@ EOF4
     case "$k" in refusal-next) pick="$(printf '%s\n' "$sites" | grep '^refusal ' | sed -n '1p')" ;; *) pick="$(printf '%s\n' "$sites" | grep "^$k " | sed -n '1p')" ;; esac
     [ -n "$pick" ] || { cf "(instrument) no '$k' return in the shipped libraries to ablate — the ablation for that mechanism did not run"; continue; }
     prel="$(printf '%s' "$pick" | awk '{print $2}')"; pline="${prel##*:}"; prel="${prel%:*}"
-    abl="$(mktemp -d)"; mkdir -p "$abl/$(dirname "$prel")"
+    abl="$(mktemp -d)"; _scratch_register "$abl"; mkdir -p "$abl/$(dirname "$prel")"
     before="$(_return_census "$REAL_REPO_ROOT" "$prel" | grep -c '^bare ' || true)"
     case "$k" in
       refusal-next)  awk '{ gsub(/Next: /, "Nxt: "); print }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel" ;;
@@ -3497,7 +3497,7 @@ $(awk '/^---[[:space:]]*$/ { n++; next } n == 1 && /^[A-Za-z_]+:/ { sub(/:.*/, "
   done
 
   # ── THE CONTROL: a planted file whose sites are known, with the lines that must NOT count.
-  local tmp; tmp="$(mktemp -d)"
+  local tmp; tmp="$(mktemp -d)"; _scratch_register "$tmp"
   cat > "$tmp/planted.sh" <<'PLANT'
 #!/usr/bin/env bash
 # awk '/^branch:/{print}' in a comment
@@ -3566,7 +3566,7 @@ EOF5
       dynamic)    line="x=\$(awk -v key=id '\$0 ~ (\"^\" key \":\") {print}' \"\$f\")" ;;
     esac
     prel="${pop[0]}"
-    abl="$(mktemp -d)"; mkdir -p "$abl/$(dirname "$prel")"
+    abl="$(mktemp -d)"; _scratch_register "$abl"; mkdir -p "$abl/$(dirname "$prel")"
     { cat "$REAL_REPO_ROOT/$prel"; printf '%s\n' "$line"; } > "$abl/$prel"
     before="$(_card_read_census "$REAL_REPO_ROOT" "$keys" "$prel" | grep -cE '^(field|branch) ' || true)"
     after="$(_card_read_census "$abl" "$keys" "$prel" | grep -cE '^(field|branch) ' || true)"
@@ -3576,7 +3576,7 @@ EOF5
   done
   pick="$(printf '%s\n' "$sites" | grep '^exempt ' | sed -n '1p')"
   prel="$(printf '%s' "$pick" | awk '{print $2}')"; pline="${prel##*:}"; prel="${prel%:*}"
-  abl="$(mktemp -d)"; mkdir -p "$abl/$(dirname "$prel")"
+  abl="$(mktemp -d)"; _scratch_register "$abl"; mkdir -p "$abl/$(dirname "$prel")"
   before="$(_card_read_census "$REAL_REPO_ROOT" "$keys" "$prel" | grep -cE '^(field|branch) ' || true)"
   awk '{ gsub(/card-read-exempt:/, "card-read-exemp:"); print }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel"
   after="$(_card_read_census "$abl" "$keys" "$prel" | grep -cE '^(field|branch) ' || true)"
@@ -3633,7 +3633,7 @@ $ghostpre" ] || cf "(control) the resolver did not report exactly the two undefi
   # that has been adopted, and only while the add-on's directory is gone. Three fabricated roots: directory gone (the
   # names come back), directory present (none), no add-on row (none).
   local rac rname="case_""zz_addon_core" ctl_got
-  rac="$(mktemp -d)"
+  rac="$(mktemp -d)"; _scratch_register "$rac"
   mkdir -p "$rac/process" "$rac/scripts/test"
   printf '%s\n' "CORE_CASES=(" "  $rname" ")" > "$rac/scripts/test/run.sh"
   printf '%s\n' "aaaa  scripts/test/run.sh  KIT  -" "bbbb  modules/zz/module.manifest  KIT  -" > "$rac/process/KIT-MANIFEST"
@@ -3719,7 +3719,7 @@ case_contract_rule_id_tables_match_the_ids_raised() {
 
   # CONTROL, both directions, on copies — never the shipped files: drop one row from a sheet, and
   # add a row for an id nothing raises; the diff must name exactly those two.
-  ctl="$(mktemp -d)"
+  ctl="$(mktemp -d)"; _scratch_register "$ctl"
   sheet="$(grep -l '^| Rule id |' "$cdir"/*.md | sed -n '1p')"; name="$(basename "$sheet" .md)"
   local base_n; base_n="$(_rule_id_table_diff "$sheet" "$REAL_SCRIPTS/$name.sh" | grep -c '^SCRIPT-ONLY ')"
   awk '/^\| Rule id \|/ {t=1} t && /^\| `/ && !d {d=1; next} {print} t && /^\|---/ && !p {p=1; print "| `zz-phantom-rule` | planted |"}' "$sheet" > "$ctl/sheet.md"
@@ -4003,6 +4003,7 @@ case_core_names_no_packed_module() {
   local kp="$REAL_SCRIPTS/lib/kitpack.sh" man="$REAL_REPO_ROOT/process/KIT-MANIFEST" pack n names=() t got members
   [ -f "$kp" ] && [ -f "$man" ] || { cf "scripts/lib/kitpack.sh or process/KIT-MANIFEST is absent: there is nothing to read the packs or the files from"; finish "$L"; return; }
   t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$t"
   # THE CONTROL: a tree whose manifest lists a file that names the packed module, one that does not, and an index that links to it.
   mkdir -p "$t/c/process" "$t/c/docs" "$t/c/modules"
   printf 'aa  docs/names.md  KIT  -\naa  docs/clean.md  KIT  -\naa  docs/near.md  KIT  -\naa  modules/README.md  KIT  -\naa  process/MODULES.md  KIT  -\n' > "$t/c/process/KIT-MANIFEST"

@@ -364,6 +364,7 @@ case_verify_line_of_the_unstamp_action() {
   line="$(_us_verify_line)"
   [ -n "$line" ] || { skp "$L" "the notes carry no such Action required item in this tree (the migration is deleted two releases after the stamping stopped)"; return; }
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   _v() {  # <name> <want rc> <prefix> <docs> <config> [<hand-edit: leftover>]
     mkdir -p "$d/$1"; _us_verify_tree "$d/$1" "$3" "$4" "$5"
     [ "${6:-}" != leftover ] || printf 'a hand merge kept %s-NNN\n' "$3" >> "$d/$1/.claude/roles/dev.md"

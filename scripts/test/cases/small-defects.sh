@@ -419,6 +419,7 @@ case_brainstorm_stop_server_does_not_delete_through_a_dotdot_path() {
   # a path through a link under /tmp to a directory elsewhere: the session there stays; a real session directory under /tmp goes
   local tl
   tl="$(mktemp -d /tmp/kit-ss.XXXXXX)" || { teardown; skp "$L" "no directory could be made under /tmp"; return; }
+  _scratch_register "$tl"
   mkdir -p "$SB_OUT/.brainstorm/s3/state" "$tl/real/state"
   ln -s "$SB_OUT/.brainstorm" "$tl/link"
   sleep 60 & pid=$!

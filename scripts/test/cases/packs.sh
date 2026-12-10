@@ -548,6 +548,7 @@ EOF_PKC_PROGS
 
   # THE CONTROL: a doc outside the allowed set that names the directory is found, and one that does not is not.
   t="$(mktemp -d)" || _fixture_die "case_packs_dir_is_named_once: no scratch directory"
+  _scratch_register "$t"
   mkdir -p "$t/c/process" "$t/c/docs"
   printf 'aa  docs/names.md  KIT  -\naa  docs/silent.md  KIT  -\naa  process/MODULES.md  KIT  -\n' > "$t/c/process/KIT-MANIFEST"
   printf 'see %s/ for them\n' "$dir" > "$t/c/docs/names.md"; printf 'nothing here\n' > "$t/c/docs/silent.md"; printf 'names %s/ too\n' "$dir" > "$t/c/process/MODULES.md"
