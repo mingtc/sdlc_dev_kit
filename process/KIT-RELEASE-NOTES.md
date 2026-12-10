@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **The upgrade's checklist says plainly when an open card has nothing to check.** For a card that names no branch, its item now reads "its card names no branch; there is nothing to check by hand: mark this", and the count of stamped files that could not be shown to hold only stamps names the files beside it. Nothing to do: mark the item as before.
 
 ## [0.14.5] — 2026-12-10
 
