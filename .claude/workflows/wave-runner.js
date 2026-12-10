@@ -11,8 +11,9 @@ export const meta = {
 // args: { repo, trunk?, remote?, gateCmd?, setupCmd?, codePaths?, goldenPaths?, secretsFile?,
 //         liveRules?, driftRule?, defaultModel?, defaultEffort?, wave1: [...], wave2: [...] }
 // Each issue takes tranche-runner.js's per-issue fields plus these three:
-//   worktreeMode — truthy: the leg works in a worktree it creates itself (WORKTREE_MODE, below) and
-//                  never touches the main checkout. Set it on ONE leg of each pair.
+//   worktreeMode — truthy: the issue's QA leg works in a worktree it creates itself (WORKTREE_MODE, below;
+//                  attended only) and never touches the main checkout. Set it on ONE leg of each pair. A Dev
+//                  leg on a code path always runs in its own working copy (opts.isolation).
 //   phase        — the phase group the issue's legs are provisioned under: 'Wave1' or 'Wave2' (the
 //                  meta.phases titles), the wave the issue belongs to.
 //   restartNote  — optional text appended to the Dev brief's fresh-pickup line: what a restarted leg
@@ -126,8 +127,11 @@ const DEFAULT_MODEL = CFG.defaultModel
 const DEFAULT_EFFORT = CFG.defaultEffort
 // See tranche-runner.js for why an untyped leg's omitted effort must resolve to a real value, and
 // why a typed leg sends only what the issue names.
-function provision(label, phase, model, effort, agentType, schema) {
+// isolate: a Dev leg on a code path runs in its own working copy (opts.isolation), so plain git runs there
+// under the unattended profile, which allows no `cd <dir> &&` or `git -C <dir>` (orchestrate/SKILL.md § Step 3).
+function provision(label, phase, model, effort, agentType, schema, isolate) {
   const opts = { label, phase, schema }
+  if (isolate) opts.isolation = 'worktree'
   if (agentType) opts.agentType = agentType
   if (model || !agentType) opts.model = model || DEFAULT_MODEL
   if (effort || !agentType) opts.effort = effort || DEFAULT_EFFORT
@@ -194,11 +198,10 @@ Ground rules (non-negotiable):
 `
 
 const WORKTREE_MODE = `
-WORKTREE MODE — the main checkout belongs to the parallel leg; you never touch it:
-- Create your own worktree for ALL code work: from the main repo dir run
-  git worktree add --no-track -b <your-branch> /tmp/wt-<your-issue-id> ${CFG.remote}/${CFG.trunk}
-  (an existing branch: git worktree add /tmp/wt-<your-issue-id> <your-branch>)
-  (QA legs: git worktree add /tmp/wt-qa-<issue-id> <the-branch-under-review>).
+WORKTREE MODE (a QA leg, attended only: the unattended profile refuses git aimed at another directory, so an
+unattended wave runs its QA legs from the main checkout one at a time) — the main checkout belongs to the parallel leg:
+- Create your own worktree for ALL review work: from the main repo dir run
+  git worktree add /tmp/wt-qa-<issue-id> <the-branch-under-review>.
 - Work entirely inside that worktree. Bootstrap its dependencies there — a fresh worktree does
   NOT share the main checkout's installed environment: run ${CFG.setupCmd} (or the project's
   declared setup command) inside the worktree. If your gates need credentials, copy the main
@@ -344,18 +347,16 @@ function devPrompt(issue, fixNotes) {
     ? `DEPENDENCY CHAIN — VERIFY FIRST: this issue depends on ${deps.join(', ')} being LANDED on ${CFG.trunk}. Before any work: git log --oneline --grep to confirm each predecessor's "→ qa_complete" landing commit exists on ${CFG.trunk} AND its issue file sits in progress/qa_complete/ or progress/done/. If any link is missing, STOP: return status=blocked with the evidence.`
     : ''
   const restart = issue.restartNote || ''
-  const wt = issue.worktreeMode ? WORKTREE_MODE : ''
+  const wt = ''   // a Dev leg on a code path already runs in its own working copy (provision's isolate)
   // `role` is read here, as in tranche-runner's devPrompt. It drives the hat, the role doc, the
   // board moves and the docs-path commit prefix.
   const role = issue.role || 'Dev'
   const roleDoc = role === 'Refactorer' ? '.claude/roles/refactorer.md' : '.claude/roles/dev.md'
   const workMode = issue.docsPath
     ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need a code path, STOP and return blocked: mis-scoped.`
-    : issue.worktreeMode
-      ? `CODE PATH: branch ${issue.branch} is made by WORKTREE MODE above.`
-      : `CODE PATH: create branch ${issue.branch} from a fresh ${CFG.remote}/${CFG.trunk} and work there.`
+    : `CODE PATH: your working directory is your own working copy. Branch there with git switch -c ${issue.branch} ${CFG.remote}/${CFG.trunk}, and work, commit and push there (never cd <dir> or git -C <dir>). Last, run git switch --detach, which frees the branch for QA.`
   const resume = fixNotes
-    ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ' on the SAME branch (do not recreate it)'}:\n${fixNotes}`
+    ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch, in your own working copy (git switch ${issue.branch}, do not recreate it; last, git switch --detach)`}:\n${fixNotes}`
     : `Fresh pickup: if the issue file is still in progress/todo/, move it todo → in_progress via ./scripts/move-issue.sh ${issue.id} in_progress --role ${role} --note "picked up"; if a stopped earlier attempt already moved it, skip the move. ${workMode}${restart}`
   return `Wear the **${role} hat** per ${roleDoc} for issue ${issue.id} (${issue.title}).
 ${COMMON}${wt}
@@ -441,7 +442,7 @@ function devReturnedNothing(issue, label, dev) {
 }
 async function runIssue(issue) {
   log(`${issue.id}: Dev starting (${issue.worktreeMode ? 'worktree leg' : 'main-checkout leg'})`)
-  let dev = await leg(devPrompt(issue, null), provision(`dev:${issue.id}`, issue.phase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA))
+  let dev = await leg(devPrompt(issue, null), provision(`dev:${issue.id}`, issue.phase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
   if (!devAnswered(dev)) return devReturnedNothing(issue, 'dev', dev)
   if (dev.status !== 'dev_complete') {
     if (issue.parkable && dev.status === 'blocked') {
@@ -469,7 +470,7 @@ async function runIssue(issue) {
   if (formedVerdict(qa) && !isPass(qa.verdict)) {
     log(`${issue.id}: QA ${qa.verdict} — one bounded fix round`)
     const notes = `${(qa.unmet_ac || []).join('\n')}\n${qa.notes || ''}`
-    dev = await leg(devPrompt(issue, notes), provision(`dev-fix:${issue.id}`, issue.phase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA))
+    dev = await leg(devPrompt(issue, notes), provision(`dev-fix:${issue.id}`, issue.phase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
     if (!devAnswered(dev)) return devReturnedNothing(issue, 'dev-fix', dev)
     if (dev.status === 'dev_complete') {
       qa = await leg(qaPrompt(issue), provision(`qa2:${issue.id}`, issue.phase, issue.qaModel, issue.qaEffort, issue.qaAgentType, QA_SCHEMA))

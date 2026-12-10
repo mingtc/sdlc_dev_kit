@@ -126,8 +126,11 @@ const DEFAULT_EFFORT = CFG.defaultEffort
 // frontmatter carries the model/effort/tools contract, so a typed leg sends only the model/effort the
 // issue names, as the caller's override — a default sent here would override the pin (§ B.1).
 // No agentType ⇒ no key, and behaviour is as if types did not exist.
-function provision(label, phase, model, effort, agentType, schema) {
+// isolate: a Dev leg on a code path runs in its own working copy (opts.isolation), so plain git runs there
+// under the unattended profile, which allows no `cd <dir> &&` or `git -C <dir>` (orchestrate/SKILL.md § Step 3).
+function provision(label, phase, model, effort, agentType, schema, isolate) {
   const opts = { label, phase, schema }
+  if (isolate) opts.isolation = 'worktree'
   if (agentType) opts.agentType = agentType
   if (model || !agentType) opts.model = model || DEFAULT_MODEL
   if (effort || !agentType) opts.effort = effort || DEFAULT_EFFORT
@@ -329,9 +332,9 @@ function devPrompt(issue, fixNotes) {
     : ''
   const workMode = issue.docsPath
     ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need a code path, STOP and return blocked: mis-scoped.`
-    : `CODE PATH: create branch ${issue.branch} from a fresh ${CFG.remote}/${CFG.trunk} and work there.`
+    : `CODE PATH: your working directory is your own working copy. Branch there with git switch -c ${issue.branch} ${CFG.remote}/${CFG.trunk}, and work, commit and push there (never cd <dir> or git -C <dir>). Last, run git switch --detach, which frees the branch for QA.`
   const resume = fixNotes
-    ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch (git switch ${issue.branch}, do not recreate it)`}:\n${fixNotes}`
+    ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch, in your own working copy (git switch ${issue.branch}, do not recreate it; last, git switch --detach)`}:\n${fixNotes}`
     : `Fresh pickup: move the issue todo → in_progress via ./scripts/move-issue.sh ${issue.id} in_progress --role ${role} --note "picked up". ${workMode}`
   return `Wear the **${role} hat** per ${roleDoc} for issue ${issue.id} (${issue.title}).
 ${COMMON}
@@ -472,7 +475,7 @@ for (const issue of ARGS.issues) {
     // No per-issue phase(): provision()'s `phase` argument assigns each agent to a group that
     // meta.phases declares, and a global phase() here would add undeclared ones.
     log(`${issue.id}: Dev round starting`)
-    let dev = await leg(devPrompt(issue, null), provision(`dev:${issue.id}`, 'Dev', issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA))
+    let dev = await leg(devPrompt(issue, null), provision(`dev:${issue.id}`, 'Dev', issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
     if (!devAnswered(dev)) { devReturnedNothing(issue, 'dev', dev); continue }
     if (dev.status !== 'dev_complete') {
       if (!(issue.parkable && dev.status === 'blocked')) {
@@ -494,7 +497,7 @@ for (const issue of ARGS.issues) {
       if (!isPass(park.verdict)) {
         log(`${issue.id}: park-QA ${park.verdict} — one bounded fix round`)
         const parkNotes = `${(((park && park.unmet) || []).join('\n'))}\n${(park && park.notes) || ''}`
-        dev = await leg(devPrompt(issue, parkNotes), provision(`dev-park-fix:${issue.id}`, 'Dev', issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA))
+        dev = await leg(devPrompt(issue, parkNotes), provision(`dev-park-fix:${issue.id}`, 'Dev', issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
         if (!devAnswered(dev)) { devReturnedNothing(issue, 'dev-park-fix', dev); continue }
         if (dev.status === 'dev_complete') {
           // The fix round withdrew the park and finished the work — it is no longer a park,
@@ -535,7 +538,7 @@ for (const issue of ARGS.issues) {
       // Same provisioning as the fresh pickup: a bounce must not silently escalate the model or
       // the effort. There is no third round: a second FAIL calls for a different approach or
       // author (process/doctrine/fix-execution.md § A.5c).
-      dev = await leg(devPrompt(issue, notes), provision(`dev-fix:${issue.id}`, 'Dev', issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA))
+      dev = await leg(devPrompt(issue, notes), provision(`dev-fix:${issue.id}`, 'Dev', issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
       if (!devAnswered(dev)) { devReturnedNothing(issue, 'dev-fix', dev); continue }
       if (dev.status === 'dev_complete') {
         qa = await leg(qaPrompt(issue), provision(`qa2:${issue.id}`, 'QA', issue.qaModel, issue.qaEffort, issue.qaAgentType, QA_SCHEMA))

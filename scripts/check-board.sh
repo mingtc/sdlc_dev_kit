@@ -2544,7 +2544,9 @@ fi
 #    where the project runs unattended: its own copy of the profile exists, or this run is under KIT_UNATTENDED=1
 #    (the profile sets it, so the start of an unattended session reads it). The profile read is the copy, else the
 #    shipped example; a rule covers the command when it is `Bash(<it>)` or a `Bash(<prefix>:*)` it starts with.
-#    Reports only. Removable: delete this block, BEGIN to END.
+#    LIMITS (it reports only, so each is a false line, never a refusal): the profile is read one rule per line,
+#    up to the allow list's first `]`; a mid-pattern `*` and the deny list are not read; a `|` inside the row's
+#    code span splits the row. Removable: delete this block, BEGIN to END.
 echo
 echo "[w] The Run it row against the unattended profile (reports only; never changes the verdict below unless it could not run) — $(cb_src):"
 # BEGIN run-it arm
@@ -2559,8 +2561,11 @@ else
     echo "      – no $w_pn or no PROJECT.md in this source, so nothing was compared  (skipped)"
   else
     cb_rd_begin
-    # the first code span of the row's second cell: the command a person types
-    w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t]*Run it[ \t]*$/ { c = $3; if (match(c, /`[^`]+`/)) print substr(c, RSTART + 1, RLENGTH - 2); exit }' "$CB_TREE/PROJECT.md")"
+    # the row's command: ./scripts/run-it.sh when any code span of its second cell names it (the template's shape,
+    # `<run command>`; unattended: `./scripts/run-it.sh`), else the cell's first code span
+    w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t]*Run it[ \t]*$/ { c = $3; f = ""
+      while (match(c, /`[^`]+`/)) { s = substr(c, RSTART + 1, RLENGTH - 2); c = substr(c, RSTART + RLENGTH); if (f == "") f = s; if (s == "./scripts/run-it.sh") { f = s; break } }
+      print f; exit }' "$CB_TREE/PROJECT.md")"
     # w_allows <command>: prints yes when an allow rule of the profile covers it (an awk that exits non-zero is a failed reader)
     w_allows() {
       cb_awk -v c="$1" '

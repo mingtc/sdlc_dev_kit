@@ -6250,8 +6250,10 @@ case_check_board_scripts_against_the_manifest_holds_for_a_packed_member() {
 #   (norule) KIT_UNATTENDED=1, Run it `go run ./cmd/svc`, no scripts/run-it.sh: a ⚠ naming the command and scripts/run-it.sh;
 #   (copyrule) the same row with a project copy that allows it exactly: ✓;
 #   (script) scripts/run-it.sh present and executable, the shipped profile read: ✓; (stalerow) the same, with the row still naming the refused
-#   command: a ⚠ saying to name the script in the row; (copymiss) a copy without its rule: a ⚠ naming the rule;
-#   (mode) the script not executable: a ⚠; (named) the row names ./scripts/run-it.sh, which is absent: a ⚠.
+#   command: a ⚠ saying to name the script in the row; (template) the template's two-span row, its first span filled: ✓;
+#   (copymiss) a copy without its rule: a ⚠ naming the rule;
+#   (mode) the script not executable: a ⚠; (named) the row names ./scripts/run-it.sh, which is absent: a ⚠; (reader) the arm's own awk
+#   exits 2: DID NOT RUN, no ✓, and a verdict that is not clean (process/contracts/drift-report.md item 7).
 # =============================================================================
 _cb_w_row() {  # <Run it cell>: rewrite PROJECT.md's Run it row
   awk -v c="$1" -F'|' 'BEGIN { OFS = "|" } $2 ~ /^[ \t]*Run it[ \t]*$/ { print "| Run it | " c " |"; next } { print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
@@ -6295,7 +6297,11 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   _cb_w_row '`go run ./cmd/svc`'; _cb_republish
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'go run ./cmd/svc' | grep -F 'name ./scripts/run-it.sh' >/dev/null || cf "(stalerow) a Run it row naming a refused command beside an executable scripts/run-it.sh is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
-  _cb_w_row '`./scripts/run-it.sh`'; _cb_republish
+  # (template) the row in the shipped template's two-span shape, its first span filled: the script's span is the command, ✓
+  _cb_w_row '`go run ./cmd/svc`; unattended: `./scripts/run-it.sh`'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '✓' | grep -F 'scripts/run-it.sh' >/dev/null || cf "(template) a row in the template's shape, naming ./scripts/run-it.sh in its second span, is not a ✓: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(template) a ⚠ for a row that names ./scripts/run-it.sh"
   # (copymiss)
   printf '{\n  "permissions": {\n    "allow": [\n      "Bash(./scripts/verify.sh:*)"\n    ],\n    "deny": [\n    ]\n  }\n}\n' > "$SB_WORK/.claude/settings.unattended.json"; _cb_republish
   out="$( (unset KIT_UNATTENDED; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
@@ -6312,6 +6318,13 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'not in this source' >/dev/null || cf "(named) a row naming an absent ./scripts/run-it.sh is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(named) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
+  # (reader) the arm's own awk exits 2: it says DID NOT RUN, prints no ✓, and the verdict is not clean
+  _cb_w_row '`go run ./cmd/svc`'; _cb_republish
+  _nr_shim_awk_for "$SB_TMP/shim-w" 'Run it['
+  out="$( (export KIT_UNATTENDED=1; PATH="$SB_TMP/shim-w:$PATH"; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F 'DID NOT RUN to its end' >/dev/null || cf "(reader) arm [w] does not say DID NOT RUN although its reader exited 2: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(reader) arm [w] printed a ✓ although its reader exited 2"
+  printf '%s\n' "$out" | grep -F 'board-drift: clean' >/dev/null && cf "(reader) a reader of arm [w] exited 2 — the verdict reads clean"
   finish "arm [w] reads PROJECT.md's Run it row against the unattended profile only where the project runs unattended (its own copy, or KIT_UNATTENDED=1), flags a run command no rule covers, a run-it script the profile cannot run or that is missing, passes an allowed one, and never moves the verdict"
   teardown
 }
