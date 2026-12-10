@@ -332,7 +332,7 @@ function devPrompt(issue, fixNotes) {
     : ''
   const workMode = issue.docsPath
     ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need a code path, STOP and return blocked: mis-scoped.`
-    : `CODE PATH: in your own working copy, git switch -c ${issue.branch} ${CFG.remote}/${CFG.trunk}; work, commit and push there; last, git switch --detach (it frees the branch for QA).`
+    : `CODE PATH: in your own working copy, git switch --no-track -c ${issue.branch} ${CFG.remote}/${CFG.trunk}; work, commit and push there; last, git switch --detach (it frees the branch for QA).`
   const resume = fixNotes
     ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch (git switch ${issue.branch}, do not recreate it; last, git switch --detach)`}:\n${fixNotes}`
     : `Fresh pickup: move the issue todo → in_progress via ./scripts/move-issue.sh ${issue.id} in_progress --role ${role} --note "picked up". ${workMode}`
