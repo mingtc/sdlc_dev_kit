@@ -1273,22 +1273,24 @@ case_module_list_shows_a_packed_module() {
   local L="module.sh list shows a packed module with its version and 'disabled', reads a loose copy of it first and says so, lists no pack that holds no module, and names a pack it cannot read without losing the listing"
   if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
   _md_sandbox
-  local names pdir pext line
+  local names pdir pext line exv exre
   names="$(_pkc_names)"; pdir="${names%% *}"; pext="${names#* }"; pext="${pext%% *}"
   cp -R "$SB_WORK/modules/example" "$SB_TMP/loose-example"
+  exv="$(sed -n 's/^version: *//p' "$SB_TMP/loose-example/module.manifest" | sed -n 1p)"; exre="${exv//./\\.}"   # the example's own version, read, not typed
+  [ -n "$exv" ] || _fixture_die "${FUNCNAME[0]}: the example module's version was not found in its module.manifest"
   _mp_pack_example || _fixture_die "${FUNCNAME[0]}: the example module was not packed"
   mkdir -p "$SB_TMP/tsrc/docs" && printf 'x\n' > "$SB_TMP/tsrc/docs/x.md" \
     && sh "$SB_WORK/scripts/lib/kitpack.sh" build "$SB_TMP/tsrc" "$SB_WORK/$pdir/notmodule.$pext" notmodule 1700000000 >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the tree pack was not built"
   _md_mod list
   [ "$_md_rc" -eq 0 ] || cf "(a) list exited $_md_rc: $_md_out"
-  line="$(printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +disabled' || true)"
+  line="$(printf '%s\n' "$_md_out" | grep -E "^  example +$exre +disabled" || true)"
   [ -n "$line" ] || cf "(a) list does not show the packed example module with its version and 'disabled': $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
   printf '%s\n' "$_md_out" | grep -F 'notmodule' >/dev/null && cf "(b) list names a pack that holds no module"
   printf '%s\n' "$_md_out" | grep -F 'loose copy' >/dev/null && cf "(a) list prints a shadow note with no loose copy"
   printf 'not a bundle\n' > "$SB_WORK/$pdir/broken.$pext"
   _md_mod list
   [ "$_md_rc" -eq 0 ] || cf "(c) list exited $_md_rc beside an unreadable pack: $_md_out"
-  printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +disabled' >/dev/null || cf "(c) the listing lost the module beside an unreadable pack"
+  printf '%s\n' "$_md_out" | grep -E "^  example +$exre +disabled" >/dev/null || cf "(c) the listing lost the module beside an unreadable pack"
   printf '%s\n' "$_md_out" | grep -F 'pack.sh verify broken' >/dev/null || cf "(c) the unreadable pack is not named with the command that says why: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
   rm -f "$SB_WORK/$pdir/broken.$pext"
   # (c2) a pack whose own ref names another pack is refused as pack.sh refuses it: not listed, named with the command that says why.
@@ -1297,7 +1299,7 @@ case_module_list_shows_a_packed_module() {
   _md_mod list
   printf '%s\n' "$_md_out" | grep -E '^  mislabeled ' >/dev/null && cf "(c2) list shows a module from a pack whose ref names another pack: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
   printf '%s\n' "$_md_out" | grep -F 'pack.sh verify mislabeled' >/dev/null || cf "(c2) the mislabelled pack is not named with the command that says why: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
-  printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +disabled' >/dev/null || cf "(c2) the listing lost the module beside the mislabelled pack"
+  printf '%s\n' "$_md_out" | grep -E "^  example +$exre +disabled" >/dev/null || cf "(c2) the listing lost the module beside the mislabelled pack"
   rm -f "$SB_WORK/$pdir/mislabeled.$pext"
   cp -R "$SB_TMP/loose-example" "$SB_WORK/modules/example"
   sed -i.bak 's/^version:.*/version: 9.9.9/' "$SB_WORK/modules/example/module.manifest"; rm -f "$SB_WORK/modules/example/module.manifest.bak"
@@ -1315,7 +1317,8 @@ case_module_list_shows_a_packed_module() {
 # CASE — A MODULE IS REFUSED A PATH A PACK THE MANIFEST LISTS HOLDS, AS IT IS ONE A LOOSE CORE FILE HOLDS.
 #   The manifest lists the pack, not its members: the pack's files are the kit's own all the same, whether it is unpacked
 #   (the path is taken) or not (a later unpack would collide with what the module placed). Operand: the example module
-#   places .claude/roles/example.md, and a fixture pack that holds that path is the only row that names it.
+#   places .claude/roles/example.md; the fixture pack holds `.claude/roles/Example.md` (capital E), the one member that names it, and the
+#   comparison folds the case, so the pack holds that path as far as a case-folding tree is concerned.
 # =============================================================================
 case_module_enable_refuses_a_path_a_listed_pack_holds() {
   cf_reset
@@ -1419,8 +1422,8 @@ case_a_packed_module_names_no_path_a_packed_project_lacks() {
 
 # =============================================================================
 # CASE — THE OUTCOME LINES CARRY NO COLOUR CODE WHEN STDOUT IS NOT A TERMINAL.
-# PASS, FAIL, SKIP and N/A lines written to a file, a pipe or a CI log hold the plain words; the
-# recorded results are the same either way.
+# PASS, FAIL, SKIP and N/A lines written to a file, a pipe or a CI log hold the plain words. (The recorders run in a subshell here,
+# so the counters they keep are not read.)
 # =============================================================================
 case_the_outcome_lines_carry_no_colour_code_off_a_terminal() {
   cf_reset
@@ -1460,7 +1463,7 @@ case_module_list_leaves_quietly_when_its_reader_closes_and_shows_a_failed_write(
     [ ! -s "$err" ] || cf "($mode) module.sh list wrote to stderr after its reader had gone: $(tr '\n' '|' < "$err" | cut -c1-200)"
   done
   err="$SB_TMP/mq-closed.err"; rc=0
-  ( cd "$P" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" 1</dev/null ) || rc=$?
+  ( cd "$P" && env -u CLAUDE_PROJECT_DIR LC_ALL=C KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh list 2>"$err" 1</dev/null ) || rc=$?   # LC_ALL=C: the words are the shell builtin's own, which a catalog would translate
   [ "$rc" -ne 0 ] || cf "(control) module.sh list with an unwritable standard output exited 0"
   grep -F 'write error' "$err" >/dev/null || cf "(control) module.sh list with an unwritable standard output did not report the failed write: $(tr '\n' '|' < "$err" | cut -c1-200)"
   err="$SB_TMP/mq-shut.err"; rc=0
@@ -1626,7 +1629,12 @@ case_a_second_enable_or_disable_refuses_while_the_first_holds_the_project_lock()
   gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
   lock="$gd/kit-module.lock"
   sleep 60 & live=$!
-  ( exit 0 ) & dead=$!; wait "$dead" 2>/dev/null
+  local _try=0
+  while :; do   # a pid that is gone: probe it, because a reaped pid can be handed to a new process at once
+    ( exit 0 ) & dead=$!; wait "$dead" 2>/dev/null
+    kill -0 "$dead" 2>/dev/null || break
+    _try=$((_try + 1)); [ "$_try" -lt 20 ] || _fixture_die "${FUNCNAME[0]}: no pid that is gone could be found"
+  done
   _md_snap "$SB_WORK" > "$s0"
   mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"
   for cmd in enable disable; do
