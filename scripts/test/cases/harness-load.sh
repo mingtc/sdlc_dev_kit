@@ -7,8 +7,8 @@
 # =============================================================================
 # CASE — THE HARNESS REFUSES A FUNCTION NAME THAT TWO OF ITS FILES DEFINE.
 # Every file of the harness is sourced into one shell, and a helper a case defines inside its own body is defined at run time into the same
-# namespace. A helper of the same name in a second file therefore replaces the first's without a word: a case's `_hk_run` replaced
-# `cases/kit-init.sh`'s own, and a full run died under `set -u` two hours in, with the cause two files away from the symptom. `run.sh` now reads the
+# namespace. A helper of the same name in a second file therefore replaces the first's without a word, and the cause sits two files away from
+# the symptom. `run.sh` reads the
 # definitions of every file it loads, before it loads any, and refuses a name defined at the top level (column 0, so at load) in one file and in
 # another file at any indentation. A name two cases each define inside their own bodies is not refused: each defines it before it uses it.
 # _harness_duplicate_functions reads the definitions without running them and skips here-document text, so a script a fixture plants is not read.
@@ -105,8 +105,8 @@ HARNESS_MANIFEST_EOF
 # =============================================================================
 # CASE — NO SHIPPED SCRIPT OR CASE WRITES AN UNBRACED NAME AGAINST A NON-ASCII BYTE.
 # macOS's bash 3.2, under a UTF-8 locale with a collation, reads the first byte of a multibyte character as part of the name before it: `"$n— x"` expands a
-# variable named n plus that byte, and under `set -u` the script stops with "unbound variable" instead of printing its line. A failing check wrote such a line
-# and stopped the whole self-test there; bash 5 and the C locale read the name alone, so no other host shows it. THE RULE: a name directly followed by a
+# variable named n plus that byte, and under `set -u` the script stops with "unbound variable" instead of printing its line. Bash 5
+# and the C locale read the name alone, so no other host shows it. THE RULE: a name directly followed by a
 # non-ASCII byte is braced, `${name}`. This reads the harness and the shell programs process/KIT-MANIFEST lists (the kit's own files, never an adopter's
 # scripts), byte by byte (LC_ALL=C). A comment line is skipped; an escaped `\$name` expands nothing and is not named; `$1`, `$?` and `$#` are one character
 # long to bash and are not named.
@@ -160,16 +160,18 @@ HARNESS_NAMEMAN_EOF
 }
 
 # =============================================================================
-# CASE — THE HARNESS LIBRARY MAKES ITS TEMP PATHS UNDER TMPDIR, AND NO BARE `mktemp` IS LEFT IN IT.
+# CASE — THE HARNESS LIBRARY AND ITS ENTRY POINT MAKE THEIR TEMP PATHS UNDER TMPDIR, AND NO BARE `mktemp` IS LEFT IN THEM.
 # macOS's `mktemp` given no template ignores TMPDIR (measured on macOS 15: even under `env -i`), so every sandbox landed in /var/folders whatever the caller exported.
-# THE RULE: scripts/test/lib/ makes temp paths through `_tmp_make` (a template under ${TMPDIR:-/tmp}); a `mktemp` with no template is refused there.
+# THE RULE: scripts/test/lib/ and run.sh make temp paths through `_tmp_make` (a template under ${TMPDIR:-/tmp}); a `mktemp` with no template is refused there.
+# The rule does not reach the case files: each makes its own scratch directory with a bare `mktemp -d`, which macOS puts in /var/folders whatever TMPDIR holds, and holding
+# them to it is a ruling about every case file, not a row here.
 #   (a) with TMPDIR exported to a scratch directory, make_sandbox's SB_TMP is under it;
 #   (b) the scan names the planted bare forms and none of the controls;
-#   (c) today's library names none.
+#   (c) today's library and run.sh name none.
 # =============================================================================
 case_the_harness_library_makes_its_temp_paths_under_tmpdir() {
   cf_reset
-  local L="make_sandbox honours an exported TMPDIR, and no file under scripts/test/lib/ calls mktemp without a template"
+  local L="make_sandbox honours an exported TMPDIR, and no file under scripts/test/lib/, nor run.sh, calls mktemp without a template"
   local d t got want f hits n
   d="$(mktemp -d "${TMPDIR:-/tmp}/kit-tmpdir-case.XXXXXX")" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
   want="$(cd "$d" && pwd -P)"
@@ -187,8 +189,8 @@ case_the_harness_library_makes_its_temp_paths_under_tmpdir() {
   n="$(printf '%s\n' "$hits" | grep -c 'planted.sh' || true)"
   [ "$n" -eq 4 ] || cf "(b) the four bare forms were not all named, or a control was: $n line(s): $(printf '%s' "$hits" | tr '\n' '|' | cut -c1-300)"
   rm -rf "$d"
-  hits="$(_bare_mktemp_uses "$HARNESS_DIR"/lib/*.sh)"
-  [ -z "$hits" ] || cf "(c) a library file calls mktemp with no template: $(printf '%s' "$hits" | cut -c1-200 | tr '\n' '|')"
+  hits="$(_bare_mktemp_uses "$HARNESS_DIR"/lib/*.sh "$HARNESS_ENTRY")"
+  [ -z "$hits" ] || cf "(c) a library file or run.sh calls mktemp with no template: $(printf '%s' "$hits" | cut -c1-200 | tr '\n' '|')"
   finish "$L"
 }
 

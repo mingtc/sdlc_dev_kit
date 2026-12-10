@@ -1244,7 +1244,7 @@ case_stop_ask_hook_classifies_turn_endings() {
   _row den-empty-payload-allows '' allow '' some
 
   rm -rf "$tmp"
-  finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message"
+  finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message; and, read from the transcript, blocks once (valid JSON, naming the route) when the harness denied a tool call of this prompt, in the main transcript or a dispatched leg's file, and allows when a later Stop block answered it, when the denial is another prompt's or a hook's, only quoted or replayed, or the transcript cannot be read"
 }
 
 # =============================================================================
@@ -1562,6 +1562,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 #            with the Read tool (a literal check on the "Who is watching" bullet), and an attended-only command is preceded, in its own bullet, by the words that say so.
 #   LIMITS   the tool arm's spelling route is a co-occurrence test of the words "unattended spelling" in one bullet or paragraph, so a paragraph that says there is none passes; the setting arm reads a
 #            setting named in a one-word span, and a launch-environment setting needs a bullet that says "launch";
+#            _up_class classes any span that starts with `/` as prose, so an absolute-path command an entry-point skill gave is never classified here and the case could not go red on it;
 #            it cannot prove the harness's matcher (a `:*` the harness reads as a legacy suffix only at the end of a pattern once matched nothing, so a model that ignores that
 #            class of surprise reads green on a dead rule), and it splits a compound without reading quotes. The next-best measures: the Verify: line of the release note (the real file carries the entries), the planted profiles below (the model's own ablation),
 #            and the denied calls among the first five of each successor in the next unattended hour.

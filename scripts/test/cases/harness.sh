@@ -826,6 +826,36 @@ case_the_run_clears_every_git_variable_that_could_point_a_sandbox_at_another_rep
 }
 
 # =============================================================================
+# CASE — run.sh ANSWERS A USAGE REQUEST WHERE GIT CANNOT RUN, AND ITS REFUSAL THERE NAMES AN INHERITED GIT_DIR.
+# A usage request always succeeds, in any position, and the usage text needs no git; the startup block that asks git for the caller's variables to clear
+# refuses with exit 2 when git prints none, and a request for usage is answered before it. Git prints none for more than a missing binary: the refusal's
+# Next: names an inherited GIT_DIR that is not a repository as well, so a caller who has one knows what to unset.
+#   (a) with a `git` that prints nothing first on PATH, `run.sh --help` and `run.sh -h` exit 0 and print what they print with the real git;
+#   (b) the same PATH without a usage request refuses, exit 2, naming `git rev-parse --local-env-vars`, and its Next: names GIT_DIR.
+# =============================================================================
+case_run_sh_answers_a_usage_request_where_git_cannot_run_and_its_refusal_names_a_bad_git_dir() {
+  cf_reset
+  local L="run.sh --help and -h exit 0 and print the header where git prints nothing, and a run there refuses (exit 2) naming git rev-parse --local-env-vars, with a Next: that names an inherited GIT_DIR"
+  if [ ! -f "$HARNESS_ENTRY" ]; then skp "$L" "scripts/test/run.sh is not where the harness says it is"; return; fi
+  local d out rc want a
+  d="$(_tmp_make d kit-usage-nogit)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  mkdir "$d/bin" && printf '#!/bin/sh\nexit 1\n' > "$d/bin/git" && chmod +x "$d/bin/git" || _fixture_die "${FUNCNAME[0]}: the stand-in git was not made"
+  want="$(bash "$HARNESS_ENTRY" --help 2>&1)"
+  [ -n "$want" ] || _fixture_die "${FUNCNAME[0]}: run.sh --help printed nothing with the real git, so (a) would compare nothing"
+  for a in --help -h; do
+    rc=0; out="$(PATH="$d/bin:$PATH" bash "$HARNESS_ENTRY" "$a" 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(a) run.sh $a exited $rc where git prints nothing: $(printf '%s' "$out" | head -3 | tr '\n' '|' | cut -c1-200)"
+    [ "$out" = "$want" ] || cf "(a) run.sh $a where git prints nothing did not print what the real git's run prints"
+  done
+  rc=0; out="$(PATH="$d/bin:$PATH" bash "$HARNESS_ENTRY" --list 2>&1)" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(b) a run where git prints nothing exited $rc, want the refusal's 2: $(printf '%s' "$out" | head -3 | tr '\n' '|' | cut -c1-200)"
+  case "$out" in *"git rev-parse --local-env-vars"*) ;; *) cf "(b) the refusal does not name git rev-parse --local-env-vars: $(printf '%s' "$out" | head -3 | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *"Next:"*GIT_DIR*) ;; *) cf "(b) the refusal's Next: does not name an inherited GIT_DIR: $(printf '%s' "$out" | head -3 | tr '\n' '|' | cut -c1-200)" ;; esac
+  rm -rf "${d:?}"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — THE HARNESS RUNS AN ADD-ON'S CASES AND REFUSES ONE THAT IS NOT LISTED.
 #   An add-on ships its cases in modules/<name>/test/cases/*.sh and lists them, one function name
 #   per line, in modules/<name>/test/CASE-LIST. run.sh loads those files with its own, runs the listed
@@ -1071,7 +1101,7 @@ case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_ex
 # =============================================================================
 case_every_core_case_is_defined_where_the_shipped_add_ons_are() {
   cf_reset
-  local L="every name in CORE_CASES is a defined case function when every add-on the manifest lists is present, and none is listed twice"
+  local L="every name in CORE_CASES is a defined case function or a name a pack's case list holds, when every add-on the manifest lists is present, and none is listed twice"
   if [ ! -f "$HARNESS_ENTRY" ]; then skp "$L" "scripts/test/run.sh is not where the harness says it is"; return; fi
   local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" m gone="" names n dup="" miss="" packed=""
   if [ -f "$man" ]; then
@@ -1085,7 +1115,7 @@ case_every_core_case_is_defined_where_the_shipped_add_ons_are() {
   [ -n "$names" ] || _fixture_die "${FUNCNAME[0]}: no CORE_CASES block was read from run.sh — its shape moved."
   packed="$( _harness_packed_note "$REAL_REPO_ROOT"; printf '%s\n' "$PACKED_CASES" | cut -f1 )"
   for n in $names; do declare -F "$n" >/dev/null 2>&1 || grep -qxF "$n" <<< "$packed" || miss="$miss $n"; done
-  [ -z "$miss" ] || cf "(a) CORE_CASES lists a case no file defines (renamed or removed?):$miss"
+  [ -z "$miss" ] || cf "(a) CORE_CASES lists a case that no file defines and no pack's case list holds (renamed or removed?):$miss"
   dup="$(printf '%s\n' "$names" | sort | uniq -d | tr '\n' ' ')"
   [ -z "$dup" ] || cf "(b) CORE_CASES lists a case twice: $dup"
   finish "$L"
