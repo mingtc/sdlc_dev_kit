@@ -20,9 +20,9 @@ const { argbFromHex, hexFromArgb, Hct, SchemeTonalSpot, MaterialDynamicColors, T
 const args = process.argv.slice(2);
 const usage = 'usage: m3-tokens.mjs <seed hex> [--name NS] [--out DIR] [--pin-primary]';
 if (args.includes('--help') || args.includes('-h')) { console.log(usage); process.exit(0); }
-const refuse = why => { console.error(`m3-tokens.mjs: ${why}\n${usage}`); process.exit(64); };
+const refuse = why => { console.error(`m3-tokens.mjs: ${why}\n${usage}`); process.exit(2); };
 let seed, ns = 'm3', out = 'requirements/design/tokens', pin = false;
-for (let i = 0; i < args.length; i++) {      // every argument error refuses with the usage and exit 64, before anything is written
+for (let i = 0; i < args.length; i++) {      // every argument error refuses with the usage and exit 2, before anything is written
   const a = args[i];
   if (a === '--name' || a === '--out') {
     const v = args[++i];

@@ -1,3 +1,2 @@
-# The design module: the pull's scratch folder (never committed) and generated token outputs.
+# The design module: the pull's scratch folder (never committed).
 .cache/design/
-build/tokens/

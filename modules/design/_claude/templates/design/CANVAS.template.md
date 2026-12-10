@@ -20,8 +20,8 @@ Written by `/design-pull` and `/design-publish`, one line per `project/` file: `
 
 ## Screen registry
 
-`platform`: `phone` or `web-desktop`. `pair` names the other width of the same screen (symmetric). `gate1` and `gate2` are
-`open`, `changes` or `approved@<sha>`, `<sha>` being the commit that took in the approved version; `gate2` reads `build` in a wireframe canvas. One table per product area, the
+`platform`: `phone` or `web-desktop`. `pair` names the other width of the same screen (symmetric). `gate1` and `gate2` hold one of the
+values README § 3 lists, `approved@<sha>` carrying the commit that took in the approved version; `gate2` reads `build` in a wireframe canvas. One table per product area, the
 same header each time. The checks skip a row whose id is the placeholder `UX-NNN`: give each real screen the next free `UX-<number>`.
 
 ### <product area>
