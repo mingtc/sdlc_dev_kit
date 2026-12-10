@@ -300,8 +300,8 @@ HARNESS_DUP_EOF
     LC_ALL=C awk -v F="${f#"$REAL_REPO_ROOT"/}" '
       heredoc != "" { t = $0; sub(/^\t+/, "", t); if (t == heredoc) heredoc = ""; next }
       /^[[:space:]]*#/ { next }
-      /^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(\)/ {
-        n = $0; sub(/^[[:space:]]*(function[[:space:]]+)?/, "", n); sub(/[[:space:]]*\(\).*$/, "", n)
+      /^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\([[:space:]]*\)/ || /^[[:space:]]*function[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]*([{]|$)/ {
+        n = $0; sub(/^[[:space:]]*(function[[:space:]]+)?/, "", n); sub(/[^A-Za-z0-9_].*$/, "", n)
         print n, F, ($0 ~ /^[A-Za-z_]/ ? "top" : "local"), FNR; next
       }
       $0 !~ /<<</ && match($0, /<<-?[ \t]*["\047]?[A-Za-z_][A-Za-z0-9_]*/) {

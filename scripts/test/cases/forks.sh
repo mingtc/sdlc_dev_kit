@@ -1026,10 +1026,10 @@ _forks_ablate_live_citations() {
 # is '[decision: D-NN]', so the check must not refuse the shape the template teaches.
 #   (a) Activity cites live D-01, 'forks: none', move-issue.sh dev_complete:   lands
 #   (b) Out of Scope cites live D-01:                                          lands
-#   (d) an entry added on the trunk after pickup, cited in the Activity:       still refused
-#   (e) finish-pr.sh agrees with (a):                                          lands
-#   (f) the live-citation read made empty (ablation): (a) is refused again.
-# RED FIRST: (a), (b), (e) fail on a check that counts every bracketed citation outside an unchanged AC.
+#   (c) an entry added on the trunk after pickup, cited in the Activity:       still refused
+#   (d) finish-pr.sh agrees with (a):                                          lands
+#   (e) the live-citation read made empty (ablation): (a) is refused again.
+# RED FIRST: (a), (b), (d) fail on a check that counts every bracketed citation outside an unchanged AC.
 # =============================================================================
 case_forks_check_skips_a_citation_of_a_live_ruling_in_activity_and_out_of_scope() {
   cf_reset
@@ -1049,11 +1049,11 @@ case_forks_check_skips_a_citation_of_a_live_ruling_in_activity_and_out_of_scope(
 
   id="$SB_PREFIX-763"
   _forks_drift_land work-e "$id" act-live-fin 0 "$ac1" "- 2026-01-02 [Dev] Applied the ruling. [decision: D-01]" "none" finish
-  [ "$_FDL_RC" -eq 0 ] || cf "(e) finish-pr.sh refused an Activity [decision: D-01] of a live ruling under 'forks: none' (exit $_FDL_RC): $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)"
-  origin_has_path "progress/qa_complete/$id-act-live-fin.md" || cf "(e) the card did not advance to qa_complete/"
+  [ "$_FDL_RC" -eq 0 ] || cf "(d) finish-pr.sh refused an Activity [decision: D-01] of a live ruling under 'forks: none' (exit $_FDL_RC): $(printf '%s' "$_FDL_OUT" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$id-act-live-fin.md" || cf "(d) the card did not advance to qa_complete/"
   teardown
 
-  # (d) the entry is added on the trunk AFTER pickup, by another card, and this card's Activity cites it.
+  # (c) the entry is added on the trunk AFTER pickup, by another card, and this card's Activity cites it.
   make_sandbox
   _forks_seed_register "$SB_WORK/requirements/DECISIONS.md"
   local idd="$SB_PREFIX-764" other="$SB_PREFIX-769"
@@ -1065,15 +1065,15 @@ case_forks_check_skips_a_citation_of_a_live_ruling_in_activity_and_out_of_scope(
   printf '%s\n' '- 2026-10-16 [Dev] Built to the ruling. [decision: D-02]' >> "$SB_WORK/progress/in_progress/$idd-newcite.md"
   git -C "$SB_WORK" add "progress/in_progress/$idd-newcite.md" >/dev/null 2>&1
   sbcommit -m "[Dev] $idd: cite D-02 on the card" --quiet >/dev/null 2>&1
-  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "(d) the card's citation was not published"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "(c) the card's citation was not published"
   seed_branch "$idd" work CHANGE764.txt
   out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-d" ./scripts/move-issue.sh "$idd" dev_complete --role Dev --note "ready" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(d) an Activity [decision: D-02] of an entry added after pickup moved to dev_complete under 'forks: none' (exit 0)"
-  case "$out" in *"does not name: D-02"*) : ;; *) cf "(d) the refusal does not name D-02: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$out" in *"Next:"*) : ;; *) cf "(d) the refusal carries no Next: line" ;; esac
+  [ "$rc" -ne 0 ] || cf "(c) an Activity [decision: D-02] of an entry added after pickup moved to dev_complete under 'forks: none' (exit 0)"
+  case "$out" in *"does not name: D-02"*) : ;; *) cf "(c) the refusal does not name D-02: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"Next:"*) : ;; *) cf "(c) the refusal carries no Next: line" ;; esac
   teardown
 
-  # (f) ABLATION
+  # (e) ABLATION
   id="$SB_PREFIX-765"
   _FDL_HOOK=_forks_ablate_live_citations _forks_drift_land work-f "$id" act-live-abl 0 "$ac1" "- 2026-01-02 [Dev] Applied the ruling. [decision: D-01]" "none" move
   [ "$_FDL_RC" -ne 0 ] || cf "ABLATION FAILED — with the live-citation read emptied, an Activity [decision: D-01] still landed, so (a)'s pass is not attributable to it"
@@ -1186,8 +1186,8 @@ _forks_amend_cite_land() {
 #   (a) a card that AMENDS live D-01 itself on the trunk after pickup and cites it in the Activity under
 #       'forks: none' is refused: an entry the window changed is not "already made";
 #   (b) ablation of (a): without the subtraction it lands;
-#   (e) the Next: says the skip applies to a card that left a todo/ column.
-# RED FIRST: (a), (e) fail on the check as it first read the sections.
+#   (c) the Next: says the skip applies to a card that left a todo/ column.
+# RED FIRST: (a), (c) fail on the check as it first read the sections.
 # =============================================================================
 case_forks_check_live_citation_exemption_has_edges() {
   cf_reset
@@ -1197,7 +1197,7 @@ case_forks_check_live_citation_exemption_has_edges() {
   _forks_amend_cite_land "$id" amend-cite
   [ "$_FAL_RC" -ne 0 ] || cf "(a) a card that amended live D-01 itself and cites it in the Activity landed under 'forks: none'"
   case "$_FAL_OUT" in *"does not name: D-01"*) : ;; *) cf "(a) the refusal does not name D-01: $(printf '%s' "$_FAL_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$_FAL_OUT" in *"left a todo/ column"*) : ;; *) cf "(e) the Next: does not say the skip is for a card that left a todo/ column: $(printf '%s' "$_FAL_OUT" | tr '\n' '|' | cut -c1-700)" ;; esac
+  case "$_FAL_OUT" in *"left a todo/ column"*) : ;; *) cf "(c) the Next: does not say the skip is for a card that left a todo/ column: $(printf '%s' "$_FAL_OUT" | tr '\n' '|' | cut -c1-700)" ;; esac
   teardown
 
   id="$SB_PREFIX-767"
@@ -1897,7 +1897,8 @@ case_a_refactor_cards_behaviors_preserved_is_read_as_its_acceptance_criteria() {
 #   (u) comments cut out of a line, not the line;  (v) a second strike;  (w) hyphenated ids in the todo copy;  (x) whitespace alone;
 #   (y) a heading that only begins with the section name;  (x2) whitespace added;
 #   (z1) an unchanged card with a Tasks checklist;  (z6) a Tasks line dropped after todo/;  (z2) id-less todo criteria given ids;  (z3, z4) a comment on the old line;
-#   (z5) several blanks after the hashes in the forks: reader.
+#   (z5) a fenced line shaped like an AC is no AC: the forks: reader exempts the citation it holds when the ruling is live
+#   and counts it when it is not.
 # =============================================================================
 _ac_card() {  # <ac lines> [<activity lines>] — a card body on stdout
   printf '# card\n\n## %s\n\n%s\n\n%s## Activity\n\n%s\n' "${_AC_HEAD:-Acceptance Criteria}" "$1" "${_AC_TASKS:+## Tasks
@@ -2102,11 +2103,15 @@ case_the_ac_population_is_every_checklist_line_and_a_removed_ac_needs_a_ruling()
   out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
   _ac_want z4 "$out" 1 'AC3'
   unset _AC_OLDACT
-  # The forks: derivation's heading takes any run of blanks after '##'.
-  printf '# c\n\n## Acceptance Criteria\n\n- [ ] AC1 — one.\n\n##  Activity\n\n- applies [decision: D-01]\n\n##\tOut of Scope\n\n- applies [decision: D-01]\n' > "$SB_TMP/ac808/blanks.md"
-  out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; . "$1/lib/qa-gate.sh"; _forks_cited_ids "$2" "$3" "$4" progress/todo/X-001-a.md "D-[0-9]+" "$5"' \
-    _ "$REAL_SCRIPTS" "$SB_TMP/ac808/blanks.md" "$SB_TMP/ac808/r" "$(git -C "$SB_TMP/ac808/r" rev-parse HEAD)" "D-01" 2>&1 </dev/null)"
-  [ -z "$out" ] || cf "(z5) an Activity and an Out of Scope heading with several blanks after the hashes were not read as the sections: [$out]"
+  # (z5) the fenced line is read with the rest of the card, not as an acceptance criterion.
+  printf '# c\n\n## Acceptance Criteria\n\n- [ ] AC1 — one.\n\n```\n- [ ] AC9 — an example. [decision: D-01]\n```\n' > "$SB_TMP/ac808/fenced.md"
+  local live want
+  for live in D-01 D-02; do
+    want=""; [ "$live" = D-01 ] || want=D-01
+    out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; . "$1/lib/qa-gate.sh"; _forks_cited_ids "$2" "$3" "$4" progress/todo/X-001-a.md "D-[0-9]+" "$5"' \
+      _ "$REAL_SCRIPTS" "$SB_TMP/ac808/fenced.md" "$SB_TMP/ac808/r" "$(git -C "$SB_TMP/ac808/r" rev-parse HEAD)" "$live" 2>&1 </dev/null)"
+    [ "$out" = "$want" ] || cf "(z5) a fenced AC-shaped line citing D-01, with $live the live ruling, read as [$out], want [$want]"
+  done
   out="$(_ac_run "$three" "$(printf -- '- [ ] only a bullet of no id')" - yes)"
   case "$out" in "rc=1"*"Next:"*) : ;; *) cf "(l) a card with no id bullet did not print a refusal naming a Next: and exit 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   finish "kit_ac_drift_check refuses, with a Next: line, a card with no AC or a checklist line the QA gate's reader would drop (each named), refuses an AC removed or renamed after todo/ unless the removal is cited in the Activity on a line naming it or on a struck bullet, and still passes an unchanged card"

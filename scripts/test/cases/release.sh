@@ -1913,7 +1913,15 @@ case_release_reads_the_trunk_of_a_url_remote_from_what_it_answers() {
   out="$( cd "$SB_WORK" && RELEASE_REMOTE="myalias:org/repo.git" RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true \
             RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" "$SB_WORK/scripts/release.sh" 1.1.0 --dry-run --no-fetch 2>&1 )"; rc=$?
   _has_text "$out" 'is not a remote of this repository' && cf "(d) a user-less scp-style remote was refused as a mistyped name: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  finish "a RELEASE_REMOTE that is a URL has its trunk read from the remote's own HEAD (no set-head printed), offline the fallback names a named remote instead of a set-head on the URL, a mistyped remote name is refused (release-remote-unknown) with the remotes there are, and a user-less scp-style URL is not taken for one"
+  # (e) no remote at all: the refusal says so, gives the command that adds one, and sends nobody to a list of names that is empty.
+  git -C "$SB_WORK" remote remove origin
+  out="$( cd "$SB_WORK" && RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true \
+            RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" "$SB_WORK/scripts/release.sh" 1.1.0 --dry-run 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] || cf "(e) with no remote at all the cut exited $rc, not the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'no remote at all' || cf "(e) the refusal does not say the repository has no remote at all: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'git remote add origin <url>' || cf "(e) the refusal does not give the command that adds the remote: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _has_text "$out" 'one of those names' && cf "(e) the refusal points at remote names where there are none: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "a RELEASE_REMOTE that is a URL has its trunk read from the remote's own HEAD (no set-head printed), offline the fallback names a named remote instead of a set-head on the URL, a mistyped remote name is refused (release-remote-unknown) with the remotes there are, a repository with no remote is told so, and a user-less scp-style URL is not taken for one"
   teardown
 }
 

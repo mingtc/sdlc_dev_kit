@@ -8,6 +8,10 @@
 #
 # Exit status: 0 cut, or a dry run whose gates passed; 1 a gate or precondition refused; 2 a usage error.
 #
+# What a project declares (version files, build command, release policy) is the CONFIG BLOCK in this file. A real
+# cut may also need KWT_REMOTE or RELEASE_REMOTE (where it pushes; default origin) and RELEASE_ROLE (the release
+# commit's role tag): the file's header says each under PRODUCTION KNOBS.
+#
 #   ./scripts/release.sh 1.1.0             # bump to 1.1.0, tag v1.1.0
 #   ./scripts/release.sh v1.1.0            # a leading "v" is accepted (same result)
 #   ./scripts/release.sh 1.1.0 --dry-run   # run every preflight gate, then STOP (mutate nothing)
@@ -469,9 +473,12 @@ _REMOTE_IS_URL=false
 if ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
   case "$REMOTE" in
     *:*|/*|./*|../*|~*) _REMOTE_IS_URL=true ;;   # a name has no colon, so any value with one is a URL (scp-style `host:path`, with or without a user)
-    *) kit_refuse 1 release-remote-unknown \
-         "release.sh: '$REMOTE' is not a remote of this repository, and it is not shaped like a URL or a path. Remotes here: $(git remote | tr '\n' ' ')" \
-         "Next: correct RELEASE_REMOTE (or KWT_REMOTE) to one of those names, or add the remote:  git remote add $REMOTE <url>" ;;
+    *) _remotes="$(git remote | tr '\n' ' ')"
+       _fix="correct RELEASE_REMOTE (or KWT_REMOTE) to one of those names, or add the remote:"
+       [ -n "$_remotes" ] || { _remotes="none: this repository has no remote at all"; _fix="add the remote the release pushes to:"; }
+       kit_refuse 1 release-remote-unknown \
+         "release.sh: '$REMOTE' is not a remote of this repository, and it is not shaped like a URL or a path. Remotes here: $_remotes" \
+         "Next: $_fix  git remote add $REMOTE <url>" ;;
   esac
 fi
 DEFAULT_BRANCH="$(git symbolic-ref --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null | sed "s|^$REMOTE/||" || true)"

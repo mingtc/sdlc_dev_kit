@@ -563,8 +563,10 @@ case_usage_text_states_what_scope_and_approve_shipped_do() {
     out="$( cd "$SB_WORK" && ./scripts/release.sh --help 2>&1 )"; rc=$?
     [ "$rc" -eq 0 ] || cf "release.sh --help exited $rc"
     case "$out" in *"WRITES a draft"*"release/shipped.sha256"*) : ;; *) cf "release.sh --help does not say --approve-shipped writes a draft to release/shipped.sha256" ;; esac
+    case "$out" in *"CONFIG BLOCK"*) : ;; *) cf "release.sh --help does not name the config block a project fills" ;; esac
+    case "$out" in *KWT_REMOTE*RELEASE_REMOTE*RELEASE_ROLE*) : ;; *) cf "release.sh --help does not name the knobs a real cut may need (KWT_REMOTE, RELEASE_REMOTE, RELEASE_ROLE)" ;; esac
   fi
-  finish "verify.sh --help says --scope needs a gate of class select, and release.sh --help says --approve-shipped writes a draft manifest"
+  finish "verify.sh --help says --scope needs a gate of class select, and release.sh --help says --approve-shipped writes a draft manifest and names the config block and the knobs of a real cut"
   teardown
 }
 
