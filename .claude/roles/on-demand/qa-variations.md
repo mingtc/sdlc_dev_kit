@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — QA procedures read on demand: mutants, the third verdict, a dogfooding round, and the landing refusals that need a judgment. See process/EXTRACTION.md. -->
+<!-- KIT-CLASS: KIT — QA procedures read on demand: mutants, PASS-with-AC-correction, a dogfooding round, and the landing refusals that need a judgment. See process/EXTRACTION.md. -->
 # QA variations
 
 Read the section the review needs; the workflow, the verdict tokens and the actions on PASS and FAIL are in [qa.md](../qa.md).
@@ -7,7 +7,7 @@ Read the section the review needs; the workflow, the verdict tokens and the acti
 
 Read when the project declares `MUTANT_CMD`. For each boundary an AC names, write a mutant: a change of a few lines to the code that the project's tests should notice, as a patch under `dev/evidence/<card>/mutants/` (the format is in `dev/evidence/README.md`). Apply it, run the project's `MUTANT_CMD` yourself, and copy the red line it produces into `Expect:`. A mutant that still passes means the AC is not covered, so the AC is `FAIL_AC`, or `HUMAN_NEEDED` if you cannot tell whether the mutant is equivalent to the real code. An AC with nothing to mutate gets a line in `waivers.txt` with its reason. Commit them on the trunk with `./scripts/register-commit.sh --role QA`; the landing runs them.
 
-## The third verdict
+## PASS-with-AC-correction
 
 Read when an AC's *illustration* is wrong and the implementation is right: the example baked into the criterion asserts something the source does not support. The scope is the illustration, never the requirement; if the AC asks for the wrong *behavior*, that is a PM decision ([MANUAL § The Dev → QA handoff, step 6](../../../process/MANUAL.md)). PASS it and land the AC amendment with the issue, replacing the wrong illustration with the corrected one and its source. Record the register entry for the correction first (yours in the same change, or the PM's already on the trunk with this card's id in its Provenance, which `forks:` then names; one added on the branch is named in `forks:` and cited by a PRD or marked `[cross-cutting]`) and cite it as `[decision: D-NN]` on the amended AC bullet: an AC changed after the card left `todo/` is refused at landing without a citation on that bullet ([MANUAL § Execution discipline, item 6](../../../process/MANUAL.md)). Then send the note to the PM, who keeps or revises the ruling: an AC illustration that was wrong once is a signal about where this project's facts are being guessed.
 

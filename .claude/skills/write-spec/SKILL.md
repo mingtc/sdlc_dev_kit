@@ -6,10 +6,6 @@ argument-hint: "<feature or problem statement>"
 
 # Write Spec
 
-> `~~name` placeholders below mean "whatever tool of this kind is connected in this
-> environment" (a tracker, a knowledge base, a design tool). If none is connected, skip
-> that step and work from what the user tells you — never ask them to go connect one.
-
 Write a feature specification or product requirements document (PRD).
 
 ## Usage
@@ -38,25 +34,7 @@ Ask the user for the following. Be conversational — do not dump all questions 
 - **Constraints**: Technical constraints, timeline, regulatory requirements, dependencies
 - **Prior art**: Has this been attempted before? Are there existing solutions?
 
-### 3. Pull Context from Connected Tools
-
-If **~~project tracker** is connected:
-- Search for related tickets, epics, or features
-- Pull in any existing requirements or acceptance criteria
-- Identify dependencies on other work items
-
-If **~~knowledge base** is connected:
-- Search for related research documents, prior specs, or design docs
-- Pull in relevant user research findings
-- Find related meeting notes or decision records
-
-If **~~design** is connected:
-- Pull related mockups, wireframes, or design explorations
-- Search for design system components relevant to the feature
-
-If these tools are not connected, work entirely from what the user provides. Do not ask the user to connect tools — just proceed with available information.
-
-### 4. Generate the PRD
+### 3. Generate the PRD
 
 Write into the file `./scripts/new-prd.sh <slug>` creates from `.claude/templates/PRD.template.md`,
 keeping its sections and its `F<n>` / `F<n>-S<m>` ids — issues cite stories by those ids. The list
@@ -73,7 +51,7 @@ Where each item lands in the template: **Problem Statement** → Context; **User
 - **Open Questions**: Unresolved questions tagged with who needs to answer (engineering, design, legal, data)
 - **Timeline Considerations**: Hard deadlines, dependencies, and phasing
 
-### 5. Review and Iterate
+### 4. Review and Iterate
 
 After generating the PRD:
 - Ask the user if any sections need adjustment

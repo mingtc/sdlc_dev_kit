@@ -26,6 +26,8 @@ Write the test first. Watch it fail. Write minimal code to pass.
 - Generated code
 - Configuration files
 
+**In this kit the exception rule is the Dev role's** (`.claude/roles/dev.md`, step 7), and it replaces this list.
+
 Thinking "skip TDD just this once"? Stop. That's rationalization.
 
 ## The Iron Law
