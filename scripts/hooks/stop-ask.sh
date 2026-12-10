@@ -21,12 +21,16 @@
 #            "toolDenialKind":"permission-rule", "decision":"reject" and "source":"config" (the row's
 #            permissionDecision; a PreToolUse hook's deny, such as the role gate's, is written with the same
 #            kind and decision but "source":"hook", and names its own route, so it is not this arm's),
-#            and, when the payload has a prompt_id, "promptId":"<that id>". NEVER is_error alone:
+#            and, in the transcript_path file when the payload has a prompt_id, "promptId":"<that id>"
+#            (a leg's row carries the promptId of the turn that dispatched it, and a Workflow's legs run on
+#            after that turn ends, so a leg's row is judged by NEWER alone). NEVER is_error alone:
 #            "type":"api-request-blob" rows replay the same is_error tool_result blocks with no
 #            toolDenialKind, so is_error counts one refusal several times. A tool result that merely
 #            quotes the key sits inside a JSON string, where every quote is escaped (\"), so it never matches.
 #   WHERE    the payload's transcript_path (the session's own calls), and, because a dispatched leg's
-#            denial is NOT in that file, ${transcript_path%.jsonl}/subagents/agent-*.jsonl.
+#            denial is NOT in that file, ${transcript_path%.jsonl}/subagents/agent-*.jsonl (an Agent's leg)
+#            and ${transcript_path%.jsonl}/subagents/workflows/*/agent-*.jsonl (a Workflow's legs; the
+#            journal.jsonl beside them is the Workflow's own record, not a leg's, and is not read).
 #   NEWER    a denial row whose "timestamp" is STRICTLY LATER than the latest Stop hook_blocking_error
 #            attachment ("type":"attachment" holding "type":"hook_blocking_error" and "hookName":"Stop";
 #            ANY Stop hook's block counts, this one's included) in the transcript_path file; with no such
@@ -37,7 +41,8 @@
 #            saying why: a parsing defect never holds a session open. So does a guard it cannot read: a Stop
 #            block row with no timestamp, or stop_hook_active true with no Stop block in the transcript (the
 #            block the flag proves is not where this arm looks, so it would re-block the same refusal forever).
-# The reason lists no allowed commands (the profile is their one home): it says the refusal covers that
+# The reason lists no allowed commands (the profile is their one home) but the live run's one script, the refusal
+# no rewritten spelling gets past (process/contracts/stop-ask.md § 2): it says the refusal covers that
 # spelling only however the harness words it (each call is judged on its own; a live replay read the harness's
 # "Permission to use Bash has been denied" as all of Bash and stopped), that the next step's own command is not
 # a workaround, not to repeat the refused command (a live replay repeated it and was refused again),
@@ -120,23 +125,24 @@ _denial_is_new() {
   if [ "$since" = "BLIND" ]; then _note "a Stop block in $tp has no timestamp; the denial arm did not run"; return 2; fi
   if [ -z "$since" ] && [ "$active" = "true" ]; then _note "stop_hook_active is true but $tp shows no Stop block; the denial arm did not run"; return 2; fi
   set -- "$tp"
-  for f in "${tp%.jsonl}"/subagents/agent-*.jsonl; do
+  for f in "${tp%.jsonl}"/subagents/agent-*.jsonl "${tp%.jsonl}"/subagents/workflows/*/agent-*.jsonl; do
     if [ -f "$f" ] && [ -r "$f" ]; then set -- "$@" "$f"; fi
   done
-  hit="$(LC_ALL=C awk -v pid="$pid" -v since="$since" '
+  # The main file is named through the environment, which awk does not un-escape as it does a -v value.
+  hit="$(STOP_ASK_MAIN="$tp" LC_ALL=C awk -v pid="$pid" -v since="$since" '
     function stamp(s,   i, r) { i = index(s, "\"timestamp\":\""); if (!i) return ""; r = substr(s, i + 13); return substr(r, 1, index(r, "\"") - 1) }
     index($0, "\"toolDenialKind\":\"permission-rule\"") == 0 { next }
     index($0, "\"decision\":\"reject\"") == 0 { next }
     index($0, "\"source\":\"config\"") == 0 { next }
     index($0, "\"type\":\"user\"") == 0 { next }
-    pid != "" && index($0, "\"promptId\":\"" pid "\"") == 0 { next }
+    pid != "" && FILENAME == ENVIRON["STOP_ASK_MAIN"] && index($0, "\"promptId\":\"" pid "\"") == 0 { next }
     { t = stamp($0); if (since == "" || (t "") > (since "")) { print "1"; exit } }' "$@")" || { _note "could not read the transcript or a leg's file under ${tp%.jsonl}; the denial arm did not run"; return 2; }
   [ "$hit" = "1" ]
 }
 
 if _denial_is_new; then
   # The reason is embedded in JSON unescaped, so it must hold no double quote and no backslash.
-  denial_reason="A tool call this turn was refused by the harness. However the refusal is worded, it covers that spelling only, never the session or the work: each call is judged on its own, a command this project's unattended profile allows still runs, and running the next step's own command is not a workaround. The refusal is not a reason to stop or to wait for anyone: nobody is here to decide. Do not repeat the refused command: the same spelling is refused again. Run the command the skill or role doc gives, exactly as written, one command per call (for example printenv KIT_UNATTENDED reads the unattended flag; do not join it to another command, wrap it in echo or add a prefix), read files with the Read tool, and carry on with the board. If the refused step was not essential, take the next step without it."
+  denial_reason="A tool call was refused by the harness (this session's, or a leg's it dispatched). However the refusal is worded, it covers that spelling only, never the session or the work: each call is judged on its own, a command this project's unattended profile allows still runs, and running the next step's own command is not a workaround. The refusal is not a reason to stop or to wait for anyone: nobody is here to decide. Do not repeat the refused command: the same spelling is refused again. Run the command the skill or role doc gives, exactly as written, one command per call (for example printenv KIT_UNATTENDED reads the unattended flag; do not join it to another command, wrap it in echo or add a prefix), read files with the Read tool, and carry on with the board. If the refused step was not essential, take the next step without it. A live run of the service has one allowed spelling, ./scripts/run-it.sh: if it is missing or cannot do this run, file the command the run needs with scripts/ask.sh, for whoever owns the unattended profile to allow, and park the card."
   printf '{"decision":"block","reason":"%s"}' "$denial_reason"
   exit 0
 fi

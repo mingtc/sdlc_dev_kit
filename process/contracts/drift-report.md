@@ -366,7 +366,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
    exited non-zero; the landing refuses `board-property-unreadable`, naming the reader's own last words and which
    side it failed on, or, where grep refused the id shape declared in `REGISTERS`, that declaration; the `forks:`
    checks, wherever they run, read the same registers and citations, and the registers they fetch from git, and refuse `forks-register-unreadable` the same way), the arms that read a card, `progress.md`, `PROJECT.md`
-   or the downtime queue with an awk of their own ([a] [c] [j] [m] [n] [t] [u]: a reader that exited non-zero
+   or the downtime queue with an awk of their own ([a] [c] [j] [m] [n] [t] [u] [w]: a reader that exited non-zero
    withholds the arm's `✓` and "nothing found" lines, prints `⚠ … DID NOT RUN` and sets `drift`, because an
    unknown is not a clean answer, reports-only arms included; their findings still never set it; of [c] the
    § Log slice reader is the one checked, the other two read a byte count and git), arm [g]'s blank reader of
@@ -492,6 +492,13 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   as the project's own or an enabled module's, with no `⚠`; a symlink counts as present, and read from a working tree
   it lists what git lists, ignored files left out. With no manifest it says it skipped and prints no `✓`; with a
   manifest it could not read it prints no file as the project's. It reports only: its findings never set the verdict, and a reader that failed does, as item 7 says.
+- **An arm that reads `PROJECT.md`'s Run it row against the unattended profile is `[w]`:** read only where
+  the project runs unattended (its own `.claude/settings.unattended.json` exists, or `KIT_UNATTENDED` is `1`),
+  against that copy, else the shipped example. A `⚠` line when `scripts/run-it.sh` exists and is not executable
+  or not allowed, or when the row's command is one no allow rule covers: beside the script, a session that types
+  the row is refused; without it, a live run has no spelling an unattended session can type, so its card parks.
+  It reports only. *Why:* the binding gate
+  and the profile are written apart, and nothing else reads one against the other before the night.
 - **The checks behind arms `[d]` `[i]` `[l]` `[p]` `[q]` `[r]` live in `scripts/lib/board-properties.sh`,
   and the landing calls the same functions** (`scripts/lib/qa-gate.sh`'s `kit_board_property_check`,
   from `finish-pr.sh` and `subtask.sh`). The landing refuses a finding its branch introduces in a

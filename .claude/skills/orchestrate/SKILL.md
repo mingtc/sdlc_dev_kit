@@ -104,7 +104,8 @@ doc § The conductor's belt) and record its readings in the run report.
 Unattended, every leg's brief names the spellings the profile allows: one command per call, no
 `cd <dir>;` compound, no `git -C <dir>`. A call refused anyway is one refused spelling, not proof
 that every command is: file it and try the next allowed spelling (`.claude/roles/dev.md` § Getting
-blocked), and put that in the brief too.
+blocked), and put that in the brief too. Dispatch each Dev leg with `isolation` set to `worktree`
+(in `agent()` or the Agent tool): plain `git` then runs in its own working copy, with no rule added.
 
 Per issue:
 
