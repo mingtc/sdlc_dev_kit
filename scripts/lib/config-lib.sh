@@ -207,6 +207,7 @@ validate_issue_id() {
   if [ -z "$id" ]; then
     echo "Error: --id is required (e.g. --id ${ISSUE_PREFIX}-034)." >&2
     echo "       Get the next id with:  ./scripts/next-id.sh   (then sanity-check it)." >&2
+    echo "       The first card of an empty board has none to get: pass --id ${ISSUE_PREFIX}-001." >&2
     echo "       These scripts are stateless — the caller passes the number in." >&2
     return 1   # return-class: usage
   fi

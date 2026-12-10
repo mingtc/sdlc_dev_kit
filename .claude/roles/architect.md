@@ -156,8 +156,8 @@ None of its own: the seat delegates ([`.claude/skills/README.md`](../skills/READ
 Everything above is the seat *pattern*. Four things are **project law**, written here by the
 seat and the PM together before the seat acts on them:
 
-- **What counts as CODE** (and therefore may never be seat-edited) — the exact paths. Mirror
-  `scripts/config.sh`'s `CODE_GLOBS`; do not restate it loosely. (`<fill in>`)
+- **What counts as CODE** (and therefore may never be seat-edited) is not written here: it is
+  what `CODE_GLOBS` in `scripts/config.sh` declares.
 - **The binding gates** — the gate runner, and the binding extra gate with its trigger classes,
   its permitted targets, and the authorization it needs. If the project gates a destructive ring
   behind an explicit authorization token, **state the exact invocation** and state that without

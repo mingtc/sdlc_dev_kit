@@ -296,6 +296,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **The Architect role doc no longer has a blank for the paths that count as code.** It cites `CODE_GLOBS` in `scripts/config.sh`, which is the one list. If you had written paths there, check that `CODE_GLOBS` holds them.
 - **The upgrade's checklist says plainly when an open card has nothing to check.** For a card that names no branch, its item now reads "its card names no branch; there is nothing to check by hand: mark this", and the count of stamped files that could not be shown to hold only stamps names the files beside it. Nothing to do: mark the item as before.
 
 ## [0.14.5] — 2026-12-10
