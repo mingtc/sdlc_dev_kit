@@ -42,7 +42,7 @@ _mz_mutant() {
   { printf 'AC: %s\nBoundary: input exactly 10 is accepted\nExpect: %s\n\n%s\n' "$ac" "$expect" "$body"; } > "$d/$ac-$nn.patch"
 }
 
-# _mz_land_mutants <id> — the patches (and a waiver file already written) on the trunk, pushed.
+# _mz_commit_trunk <id> — the patches (and a waiver file already written) on the trunk, pushed.
 _mz_commit_trunk() {
   git -C "$SB_WORK" add -A >/dev/null 2>&1
   sbcommit -m "[QA] $1: the mutants" --quiet >/dev/null 2>&1
@@ -63,7 +63,7 @@ _mz_refused() {
   return 0
 }
 
-# M1 — a mutant no test notices refuses the landing
+# A mutant no test notices refuses the landing
 case_finish_pr_mutant_survivor_refuses() {
   cf_reset
   make_sandbox
@@ -78,7 +78,7 @@ case_finish_pr_mutant_survivor_refuses() {
   teardown
 }
 
-# M2 — a mutant the tests kill, on the text QA named, lands and is counted
+# A mutant the tests kill, on the text QA named, lands and is counted
 case_finish_pr_mutant_killed_lands() {
   cf_reset
   make_sandbox
@@ -93,7 +93,7 @@ case_finish_pr_mutant_killed_lands() {
   teardown
 }
 
-# M3 — red for another reason than the boundary is not a kill
+# Red for another reason than the boundary is not a kill
 case_finish_pr_mutant_wrong_red_refuses() {
   cf_reset
   make_sandbox
@@ -106,7 +106,7 @@ case_finish_pr_mutant_wrong_red_refuses() {
   teardown
 }
 
-# M4 — a red baseline means nothing was measured
+# A red baseline means nothing was measured
 case_finish_pr_mutant_red_baseline_is_could_not_run() {
   cf_reset
   make_sandbox
@@ -120,7 +120,7 @@ case_finish_pr_mutant_red_baseline_is_could_not_run() {
   teardown
 }
 
-# M5 + M6 — an unusable mutant is refused with its reason, and one may not touch a test
+# An unusable mutant is refused with its reason, and one may not touch a test
 case_finish_pr_mutant_unusable_refuses() {
   cf_reset
   make_sandbox
@@ -144,7 +144,7 @@ case_finish_pr_mutant_unusable_refuses() {
   teardown
 }
 
-# M7 — every PASS AC needs a mutant or a waiver with a reason
+# Every PASS AC needs a mutant or a waiver with a reason
 case_finish_pr_mutant_coverage_needs_a_mutant_or_a_waiver() {
   cf_reset
   make_sandbox
@@ -163,7 +163,7 @@ case_finish_pr_mutant_coverage_needs_a_mutant_or_a_waiver() {
   teardown
 }
 
-# M8 — the zero-behaviour-change guard: undeclared means one printed line and no run
+# The zero-behaviour-change guard: undeclared means one printed line and no run
 case_finish_pr_mutant_undeclared_does_not_run() {
   cf_reset
   make_sandbox
@@ -177,7 +177,7 @@ case_finish_pr_mutant_undeclared_does_not_run() {
   teardown
 }
 
-# M9 + M10 — a branch cannot undeclare the command or take a mutant away
+# A branch cannot undeclare the command or take a mutant away
 case_finish_pr_mutant_branch_cannot_undeclare_or_delete() {
   cf_reset
   make_sandbox
@@ -199,7 +199,7 @@ case_finish_pr_mutant_branch_cannot_undeclare_or_delete() {
   teardown
 }
 
-# M11 — the runs happen before the lock is taken
+# The runs happen before the lock is taken
 case_finish_pr_mutant_runs_before_the_lock() {
   cf_reset
   make_sandbox
@@ -231,7 +231,7 @@ _mz_alive() {
   printf '%s' "${out# }"
 }
 
-# M13 — a hang is could-not-run, never a kill
+# A hang is could-not-run, never a kill
 case_finish_pr_mutant_hang_is_could_not_run_not_killed() {
   cf_reset
   make_sandbox
@@ -250,7 +250,7 @@ case_finish_pr_mutant_hang_is_could_not_run_not_killed() {
   teardown
 }
 
-# R1 — a TMPDIR inside a git work tree must not let git find that repository from the export
+# A TMPDIR inside a git work tree must not let git find that repository from the export
 case_finish_pr_mutant_export_ignores_an_outer_work_tree() {
   cf_reset
   make_sandbox
@@ -266,7 +266,7 @@ case_finish_pr_mutant_export_ignores_an_outer_work_tree() {
   teardown
 }
 
-# R2 — a signal during the runs reaps the run's whole tree and leaves no scratch
+# A signal during the runs reaps the run's whole tree and leaves no scratch
 case_finish_pr_mutant_runs_are_reaped_on_a_signal() {
   cf_reset
   make_sandbox
@@ -292,7 +292,7 @@ case_finish_pr_mutant_runs_are_reaped_on_a_signal() {
   teardown
 }
 
-# R3 — the key: an input that moves between the runs and the lock refuses. Two inputs, each in a sandbox of its own: a mutant file on the trunk, and the trunk's runner.
+# The key: an input that moves between the runs and the lock refuses. Two inputs, each in a sandbox of its own: a mutant file on the trunk, and the trunk's runner.
 _mz_inputs_changed() {   # <waivers|verify>
   local id="$SB_PREFIX-783"
   _mz_world "$id" "sh tests/run.sh && sh \"$SB_TMP/bump.sh\""
@@ -326,7 +326,7 @@ case_finish_pr_mutant_inputs_changed_refuses() {
   teardown
 }
 
-# R4 — the card's own verdict is refused before any mutant is paid for
+# The card's own verdict is refused before any mutant is paid for
 case_finish_pr_verdict_refusal_comes_before_the_mutant_runs() {
   cf_reset
   make_sandbox
@@ -342,7 +342,7 @@ case_finish_pr_verdict_refusal_comes_before_the_mutant_runs() {
   teardown
 }
 
-# R5 — a dry run says whether the mutants would run, and runs none
+# A dry run says whether the mutants would run, and runs none
 case_finish_pr_dry_run_says_whether_mutants_would_run() {
   cf_reset
   make_sandbox

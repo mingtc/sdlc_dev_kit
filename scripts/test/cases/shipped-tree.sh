@@ -3976,7 +3976,7 @@ case_the_design_pass_directory_is_design_passes_and_indexed() {
 # notes and history are the places a module is named. The scan reads what the manifest lists; the module's own files are
 # its pack's members, and are not read. The control plants a file that names a packed module and finds it.
 # =============================================================================
-_c1_scan() {  # <root> <module name>… — "<file>" for each file the manifest lists, outside the allowed few, that names a module
+_manifest_files_naming_a_module() {  # <root> <module name>… — "<file>" for each file the manifest lists, outside the allowed few, that names a module
   local root="$1" n en f rel list=() allow=" process/MODULES.md process/KIT-MANIFEST process/KIT-RELEASE-NOTES.md process/KIT-RELEASE-HISTORY.md "
   shift
   while IFS= read -r rel; do
@@ -4007,7 +4007,7 @@ case_core_names_no_packed_module() {
   printf 'see modules/pk/README.md\n' > "$t/c/docs/names.md"; printf 'nothing\n' > "$t/c/docs/clean.md"
   printf 'see modules/pk-other/x and submodules/pk/y and modules/pkx\n' > "$t/c/docs/near.md"
   printf '| [`pk`](pk/README.md) | x |\n' > "$t/c/modules/README.md"; printf 'modules/pk is described here\n' > "$t/c/process/MODULES.md"
-  got="$(_c1_scan "$t/c" pk | sort | tr '\n' ' ')"
+  got="$(_manifest_files_naming_a_module "$t/c" pk | sort | tr '\n' ' ')"
   [ "$got" = "docs/names.md modules/README.md " ] || cf "(instrument) the scan read its planted control as [$got], want [docs/names.md modules/README.md ] (a file naming only modules/pk-other, submodules/pk or modules/pkx is not one); the verdict below is untrustworthy"
   rm -rf "$t"
   for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
@@ -4017,7 +4017,7 @@ case_core_names_no_packed_module() {
     if grep -q "^[0-7]* modules/$n/module.manifest\$" <<< "$members"; then names+=("$n"); fi
   done
   if [ "${#names[@]}" -eq 0 ]; then skp_lived "$L" "no module pack is held in this tree: scripts/pack.sh list names none"; return; fi
-  got="$(_c1_scan "$REAL_REPO_ROOT" "${names[@]}" | sort -u | tr '\n' ' ')"
+  got="$(_manifest_files_naming_a_module "$REAL_REPO_ROOT" "${names[@]}" | sort -u | tr '\n' ' ')"
   [ -z "$got" ] || cf "a file outside the catalogue names a module the kit ships packed: $got"
   finish "$L"
 }

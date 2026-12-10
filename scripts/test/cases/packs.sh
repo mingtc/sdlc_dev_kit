@@ -912,7 +912,7 @@ _smk_pack() {
 # =============================================================================
 # CASE — verify DOES NOT PASS A PACK THE TREE HOLDS ONLY PARTLY.
 # A whole pack file says nothing about the tree: with some members on disk and some not, what the pack carries runs only in part, and
-# a gate that asked verify took that for sound. verify now passes a pack that is wholly packed or wholly unpacked, and refuses one
+# a gate that asks verify must not take that for sound. verify passes a pack that is wholly packed or wholly unpacked, and refuses one
 # held partly, naming the count and the unpack; unpacking it, or taking the written members out again, passes.
 # =============================================================================
 case_pack_verify_reports_a_partly_unpacked_pack() {

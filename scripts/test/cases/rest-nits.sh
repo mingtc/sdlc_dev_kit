@@ -53,7 +53,7 @@ case_a_prefix_a_roles_list_a_card_id_and_a_version_are_tested_as_a_whole_string(
 # =============================================================================
 # CASE — THE COLD-SIGNAL SCAN'S FIRST REPORT ON AN ADOPTED TREE IS NOT THE KIT'S OWN MACHINERY.
 # The default exclusions named a project's source, tests and build, but not the kit's own `scripts/test/` or `modules/`, so
-# on day 15 of an adopted tree the first report listed sixty-odd files of the kit's self-test and its modules. Both are
+# on an adopted tree the first report listed the kit's own self-test and modules. Both are
 # excluded by default now; `--no-excludes` still walks them, so nothing is hidden.
 #   (a) a committed, cold, uncited file under scripts/test/ and under modules/ is not reported by default;
 #   (b) control: a file of the project's own (docs/) is reported, and both kit files are reported with --no-excludes.
@@ -90,9 +90,10 @@ case_the_cold_signal_scan_leaves_the_kits_own_test_tree_and_modules_out_by_defau
 # =============================================================================
 case_the_verify_header_says_an_empty_guard_set_runs_with_a_note() {
   cf_reset
-  local L="verify.sh's header says an empty GUARD_SET is noted and not refused, and the script still prints that note"
+  local L="the first 45 lines of the project's scripts/verify.sh name an EMPTY GUARD_SET, and the script still holds the text of the NOTE it points at"
   local v="$REAL_SCRIPTS/verify.sh"
   if [ ! -f "$v" ]; then skp "$L" "scripts/verify.sh absent"; return; fi
+  if ! sed -n '1,45p' "$v" | grep -F 'KIT-DISPOSITION' >/dev/null; then skp "$L" "the project's own scripts/verify.sh has no kit disposition line in its header: it is the project's file now, and its header is not the shipped one"; return; fi
   sed -n '1,45p' "$v" | grep -F 'EMPTY GUARD_SET' >/dev/null || cf "(a) the header does not say what an EMPTY GUARD_SET does"
   grep -F 'NO cross-cutting floor' "$v" >/dev/null || cf "(b) the NOTE the header names is not in the script"
   finish "$L"

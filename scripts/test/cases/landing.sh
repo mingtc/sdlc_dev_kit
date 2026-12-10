@@ -971,11 +971,20 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
   make_sandbox
   publish_sandbox
   other="$SB_TMP/other"
-  git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
-  echo "remote side" > "$other/remote.txt"
-  git -C "$other" add remote.txt >/dev/null 2>&1
-  git -C "$other" -c user.email=o@k.invalid -c user.name=o -c commit.gpgsign=false commit -q -m "remote moves" >/dev/null 2>&1
-  git -C "$other" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1
+  # The remote side moves first. Each step's output and status are kept: a setup step that failed under load (the clone, the commit or the push)
+  # is a fixture failure named as one, not a trunk "ahead and behind" that never was.
+  local d_err d_ok=""
+  if d_err="$( { git clone -q "$SB_ORIGIN" "$other" \
+      && echo "remote side" > "$other/remote.txt" \
+      && git -C "$other" add remote.txt \
+      && git -C "$other" -c user.email=o@k.invalid -c user.name=o -c commit.gpgsign=false commit -q -m "remote moves" \
+      && git -C "$other" push -q origin "HEAD:$SB_TRUNK"; } 2>&1 )" \
+     && [ "$(git --git-dir="$SB_ORIGIN" rev-parse "$SB_TRUNK" 2>/dev/null)" = "$(git -C "$other" rev-parse HEAD 2>/dev/null)" ]; then
+    d_ok=1
+  else
+    _control_did_not_run "(d) move the sandbox remote ahead of the local trunk (clone, commit, push): ${d_err:-the remote trunk is not the commit that was pushed}"
+  fi
+  if [ -n "$d_ok" ]; then
   echo "local side" > "$SB_WORK/local.txt"
   git -C "$SB_WORK" add local.txt >/dev/null 2>&1
   sbcommit -m "local unpushed" --quiet >/dev/null 2>&1
@@ -986,6 +995,7 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
   git -C "$SB_WORK" merge -q --no-edit "origin/$SB_TRUNK" >/dev/null 2>&1
   out="$( cd "$SB_WORK" && bash -c '. scripts/lib/push-retry.sh; git_report_ahead_behind "$1" origin "$2"' _ "$SB_WORK" "$SB_TRUNK" 2>&1 )"
   printf '%s\n' "$out" | grep -F "Push it:" >/dev/null || cf "(d) after the merge the trunk is only ahead and the warning lost its push: $(printf '%s' "$out" | tr '\n' '|')"
+  fi
   teardown
 
   finish "a hand-deleted .kanban-wt is pruned and recreated by the next op (a), one whose .git is gone is refused as not a registered worktree, with a next step, and not read as offline (b), register-commit.sh's advice names the prune (c), and a trunk both ahead of and behind the remote is told to merge first while an ahead-only trunk keeps its push (d)"

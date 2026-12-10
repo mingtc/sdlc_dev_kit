@@ -1783,7 +1783,7 @@ case_release_ship_manifest_keeps_a_path_with_a_run_of_spaces_and_a_non_ascii_nam
   out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || true
   _has_text "$out" 'no shipped file has changed' \
     || cf "(d) the re-recorded manifest still reads as changed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  finish "the ship manifest keeps a path as written: the draft lists a name with a run of spaces and a non-ASCII name, a change to the spaced path is CHANGED and not GONE, and the re-record keeps every path"
+  finish "the ship manifest keeps a path as written: the draft lists a name with a run of spaces, a non-ASCII name and the names git C-quotes (a double quote, a backslash, a tab), says it left out a name with a newline, a change to the spaced path is CHANGED and not GONE, and the re-record keeps every path"
   teardown
 }
 

@@ -1226,7 +1226,7 @@ case_forks_cited_ids_counts_a_changed_ac_bullet_whatever_its_heading() {
   make_sandbox
   local three d rows h out abl
   three="$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.')"
-  _ac808_run "$three" "$three" - yes >/dev/null
+  _ac_run "$three" "$three" - yes >/dev/null
   d="$SB_TMP/ac808"
   _fc_cited() {  # <card file> <live ids> [<scripts dir>] — the ids the card cites, one line
     bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; . "$1/lib/qa-gate.sh"; _forks_cited_ids "$2" "$3" "$4" progress/todo/X-001-a.md "D-[0-9]+" "$5"' \
@@ -1246,11 +1246,11 @@ case_forks_cited_ids_counts_a_changed_ac_bullet_whatever_its_heading() {
     out="$(_fc_cited "$d/new.md" D-01)"
     [ -z "$out" ] || cf "(c) a prose line citing live D-01 under [$h] counted [$out], want nothing"
   done <<< "$(printf '%s\n' "$rows" | tr '|' '\n')"
-  _ac808_run "$(printf -- '- [ ] AC1 — one, per [decision: D-01].\n- [ ] AC2 — two.\n- [ ] AC3 — three.')" "$three" - yes >/dev/null
+  _ac_run "$(printf -- '- [ ] AC1 — one, per [decision: D-01].\n- [ ] AC2 — two.\n- [ ] AC3 — three.')" "$three" - yes >/dev/null
   _fc_card '## Acceptance Criteria:' '- [ ] AC1 — one, per [decision: D-01].' 'No citation here.' > "$d/new.md"
   out="$(_fc_cited "$d/new.md" D-01)"
   [ -z "$out" ] || cf "(b) an unchanged AC1 citing live D-01 counted [$out], want nothing"
-  _ac808_run "$three" "$three" - yes >/dev/null
+  _ac_run "$three" "$three" - yes >/dev/null
   _fc_card '## Acceptance Criteria:' '- [ ] AC1 — one, per [decision: D-01].' 'No citation here.' > "$d/new.md"
   out="$(_fc_cited "$d/new.md" "")"
   [ "$out" = "D-01" ] || cf "(d) a changed AC1 citing D-01 that is not live counted [$out], want [D-01]"
@@ -1854,26 +1854,26 @@ case_a_refactor_cards_behaviors_preserved_is_read_as_its_acceptance_criteria() {
   local three out un
   three="$(printf -- '- [ ] B1 — one: verified by `t::one`.\n- [ ] B2 — two: verified by `t::two`.\n- [ ] B3 — three: verified by `t::three`.')"
   un="$(printf -- '\n**Intentionally unconstrained (refactor may change):**\n\n- log line format\n- internal field ordering')"
-  _AC808_HEAD='Behaviors Preserved'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] B1 — one: verified by `t::one`.\n- [ ] B3 — three: verified by `t::three`.')" - yes)"
-  _ac808_want a "$out" 1 'B2' 'citation covers the removal'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] B1 — one: verified by `t::one`.\n- [ ] B2 — two: verified by `t::two`.\n* [ ] B3 — three (stray marker)')" - yes)"
-  _ac808_want b "$out" 1 "refactor card's" 'B3 — three (stray marker)' 'Next:'
-  out="$(_ac808_run "$three" "$three" - yes)"
-  _ac808_want c "$out" 0
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] B1 — one: verified by `t::one`.\n- [ ] B3 — three: verified by `t::three`.')" '- dropped B2 [decision: D-01]' yes)"
-  _ac808_want d "$out" 0
-  out="$(_ac808_run "$three$un" "$three$un" - yes)"
-  _ac808_want e "$out" 0
-  out="$(_ac808_run "$three" "$(printf -- '%s\n- [ ] the notes deliverable: none, no shipped surface changed' "$three")" - yes)"
-  _ac808_want f "$out" 1 'the notes deliverable' 'Next:'
-  _AC808_HEAD='Behaviors Preserved notes'
-  out="$(_ac808_run "$three" "$(printf -- '%s\n* [ ] a note, not a criterion' "$three")" - yes)"
-  _ac808_want g "$out" 0
-  _AC808_HEAD='Behaviors Preserved'
-  out="$(_ac808_run "$three" "$(printf -- 'no behaviors listed here.')" - yes)"
-  _ac808_want h "$out" 1 "a refactor card's '## Behaviors Preserved'" 'Next:'
-  unset _AC808_HEAD
+  _AC_HEAD='Behaviors Preserved'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] B1 — one: verified by `t::one`.\n- [ ] B3 — three: verified by `t::three`.')" - yes)"
+  _ac_want a "$out" 1 'B2' 'citation covers the removal'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] B1 — one: verified by `t::one`.\n- [ ] B2 — two: verified by `t::two`.\n* [ ] B3 — three (stray marker)')" - yes)"
+  _ac_want b "$out" 1 "refactor card's" 'B3 — three (stray marker)' 'Next:'
+  out="$(_ac_run "$three" "$three" - yes)"
+  _ac_want c "$out" 0
+  out="$(_ac_run "$three" "$(printf -- '- [ ] B1 — one: verified by `t::one`.\n- [ ] B3 — three: verified by `t::three`.')" '- dropped B2 [decision: D-01]' yes)"
+  _ac_want d "$out" 0
+  out="$(_ac_run "$three$un" "$three$un" - yes)"
+  _ac_want e "$out" 0
+  out="$(_ac_run "$three" "$(printf -- '%s\n- [ ] the notes deliverable: none, no shipped surface changed' "$three")" - yes)"
+  _ac_want f "$out" 1 'the notes deliverable' 'Next:'
+  _AC_HEAD='Behaviors Preserved notes'
+  out="$(_ac_run "$three" "$(printf -- '%s\n* [ ] a note, not a criterion' "$three")" - yes)"
+  _ac_want g "$out" 0
+  _AC_HEAD='Behaviors Preserved'
+  out="$(_ac_run "$three" "$(printf -- 'no behaviors listed here.')" - yes)"
+  _ac_want h "$out" 1 "a refactor card's '## Behaviors Preserved'" 'Next:'
+  unset _AC_HEAD
   finish "a refactor card's '## Behaviors Preserved' is read as its AC: a B-id removed after todo/ or a stray marker is refused, a cited removal and the 'Intentionally unconstrained' bullets land, and a line with no id is refused naming it"
   teardown
 }
@@ -1899,30 +1899,30 @@ case_a_refactor_cards_behaviors_preserved_is_read_as_its_acceptance_criteria() {
 #   (z1) an unchanged card with a Tasks checklist;  (z6) a Tasks line dropped after todo/;  (z2) id-less todo criteria given ids;  (z3, z4) a comment on the old line;
 #   (z5) several blanks after the hashes in the forks: reader.
 # =============================================================================
-_ac808_card() {  # <ac lines> [<activity lines>] — a card body on stdout
-  printf '# card\n\n## %s\n\n%s\n\n%s## Activity\n\n%s\n' "${_AC808_HEAD:-Acceptance Criteria}" "$1" "${_AC808_TASKS:+## Tasks
+_ac_card() {  # <ac lines> [<activity lines>] — a card body on stdout
+  printf '# card\n\n## %s\n\n%s\n\n%s## Activity\n\n%s\n' "${_AC_HEAD:-Acceptance Criteria}" "$1" "${_AC_TASKS:+## Tasks
 
-$_AC808_TASKS
+$_AC_TASKS
 
-}" "${2:-${_AC808_OLDACT:-- opened}}" \
-    | { if [ -n "${_AC808_CRLF:-}" ]; then sed 's/$/\r/'; else cat; fi; }
+}" "${2:-${_AC_OLDACT:-- opened}}" \
+    | { if [ -n "${_AC_CRLF:-}" ]; then sed 's/$/\r/'; else cat; fi; }
 }
-_ac808_run() {  # <old-acs> <new-acs> <new-activity|-> <leave: yes|no> — prints "rc=N" then the output
+_ac_run() {  # <old-acs> <new-acs> <new-activity|-> <leave: yes|no> — prints "rc=N" then the output
   local old="$1" new="$2" act="$3" leave="$4" d out rc lc=""
   d="$SB_TMP/ac808"; rm -rf "$d"; mkdir -p "$d/r/progress/todo" "$d/r/progress/in_progress"
   git -C "$d/r" init -q . >/dev/null 2>&1
-  _AC808_TASKS="${_AC808_TASKS_OLD-${_AC808_TASKS:-}}" _ac808_card "$old" > "$d/r/progress/todo/X-001-a.md"   # the todo copy carries _AC808_OLDACT, the new card the same unless it names its own
+  _AC_TASKS="${_AC_TASKS_OLD-${_AC_TASKS:-}}" _ac_card "$old" > "$d/r/progress/todo/X-001-a.md"   # the todo copy carries _AC_OLDACT, the new card the same unless it names its own
   git -C "$d/r" add -A >/dev/null 2>&1
   git -C "$d/r" -c user.name=t -c user.email=t@t commit -q -m todo >/dev/null 2>&1
   git -C "$d/r" mv progress/todo/X-001-a.md progress/in_progress/X-001-a.md >/dev/null 2>&1
   git -C "$d/r" -c user.name=t -c user.email=t@t commit -q -m leave >/dev/null 2>&1
   [ "$leave" = no ] || lc="$(git -C "$d/r" rev-parse HEAD)"
-  if [ "$act" = - ]; then _ac808_card "$new" > "$d/new.md"; else _ac808_card "$new" "$act" > "$d/new.md"; fi
+  if [ "$act" = - ]; then _ac_card "$new" > "$d/new.md"; else _ac_card "$new" "$act" > "$d/new.md"; fi
   out="$(bash -c 'set -eo pipefail; . "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; . "$1/lib/qa-gate.sh"; kit_ac_drift_check "$2" X-001 "$3" "$4" "$5"' \
     _ "$REAL_SCRIPTS" "$d/new.md" "$d/r" "$lc" progress/todo/X-001-a.md 2>&1 </dev/null)"; rc=$?
   printf 'rc=%s\n%s\n' "$rc" "$out"
 }
-_ac808_want() {  # <label> <out> <rc> [<needle>…]
+_ac_want() {  # <label> <out> <rc> [<needle>…]
   local lbl="$1" o="$2" want="$3" n; shift 3
   case "$o" in "rc=$want"*) : ;; *) cf "($lbl) want rc=$want: $(printf '%s' "$o" | tr '\n' '|' | cut -c1-260)" ;; esac
   for n in "$@"; do
@@ -1935,17 +1935,17 @@ case_the_acs_the_kit_teaches_are_lines_the_ac_reader_accepts() {
   cf_reset
   make_sandbox
   local root="$REAL_REPO_ROOT" out
-  _ac828_check() {  # <label> <checklist lines>
+  _ac_check() {  # <label> <checklist lines>
     [ -n "$2" ] || { cf "($1) no checklist line was extracted"; return 0; }
     out="$(bash -c 'set -eo pipefail; . "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_stray_bullets "$2"' \
       _ "$REAL_SCRIPTS" "$(printf '## Acceptance Criteria\n\n%s\n' "$2")" 2>&1 </dev/null)"
     [ -z "$out" ] || cf "($1) the AC reader refuses the example: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   }
-  _ac828_lines() { LC_ALL=C awk '/^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[[ xX]\]/{print}' "$1"; }
-  _ac828_check skill "$(_ac828_lines "$root/.claude/skills/write-spec/SKILL.md")"
-  _ac828_check issue "$(_ac828_lines "$root/.claude/templates/ISSUE.template.md")"
-  _ac828_check bug "$(_ac828_lines "$root/.claude/templates/BUG.template.md")"
-  _ac828_check prd "$(LC_ALL=C awk '/^\*\*Acceptance Criteria\*\*/{on=1;next} /^\*\*Every/{on=0} on && /^- \[[ xX]\]/{print}' "$root/.claude/templates/PRD.template.md")"
+  _ac_lines() { LC_ALL=C awk '/^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[[ xX]\]/{print}' "$1"; }
+  _ac_check skill "$(_ac_lines "$root/.claude/skills/write-spec/SKILL.md")"
+  _ac_check issue "$(_ac_lines "$root/.claude/templates/ISSUE.template.md")"
+  _ac_check bug "$(_ac_lines "$root/.claude/templates/BUG.template.md")"
+  _ac_check prd "$(LC_ALL=C awk '/^\*\*Acceptance Criteria\*\*/{on=1;next} /^\*\*Every/{on=0} on && /^- \[[ xX]\]/{print}' "$root/.claude/templates/PRD.template.md")"
   # The teaching names the id where a PRD line becomes a card line.
   grep -qF 'AC<n>' "$root/.claude/skills/write-spec/SKILL.md" || cf "(skill) the write-spec skill does not name the AC<n> id"
   grep -F '**Acceptance Criteria**' "$root/.claude/roles/pm.md" > "$SB_TMP/w828-pm.txt"
@@ -1960,84 +1960,84 @@ case_the_ac_population_is_every_checklist_line_and_a_removed_ac_needs_a_ruling()
   make_sandbox
   local three out
   three="$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.')"
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] the login form must work\n- [ ] it is fast')" - yes)"
-  _ac808_want a "$out" 1 'Acceptance Criteria' 'the login form must work' 'it is fast' 'Next:'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n* [ ] AC2 — two.\n  - [ ] AC3 — three.\n- [ ] AC4.1 — four.\n- [ ] an unnamed bullet')" - yes)"
-  _ac808_want b "$out" 1 'Next:' 'AC2 — two' 'AC3 — three' 'AC4.1' 'an unnamed bullet'
-  out="$(_ac808_run "$three" "$(printf 'no criteria here.')" - no)"
-  _ac808_want c "$out" 1 'Next:'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] the login form must work\n- [ ] it is fast')" - yes)"
+  _ac_want a "$out" 1 'Acceptance Criteria' 'the login form must work' 'it is fast' 'Next:'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n* [ ] AC2 — two.\n  - [ ] AC3 — three.\n- [ ] AC4.1 — four.\n- [ ] an unnamed bullet')" - yes)"
+  _ac_want b "$out" 1 'Next:' 'AC2 — two' 'AC3 — three' 'AC4.1' 'an unnamed bullet'
+  out="$(_ac_run "$three" "$(printf 'no criteria here.')" - no)"
+  _ac_want c "$out" 1 'Next:'
   case "$out" in *"did not run"*) cf "(c) a card with no AC read as 'did not run'" ;; esac
-  out="$(_ac808_run "$three" "$three" - yes)"
-  _ac808_want d "$out" 0
+  out="$(_ac_run "$three" "$three" - yes)"
+  _ac_want d "$out" 0
   case "$out" in *"Next:"*) cf "(d) a card whose ACs never changed was refused" ;; esac
-  out="$(_ac808_run "$three" "$three" - no)"
-  _ac808_want d2 "$out" 0 'did not run'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
-  _ac808_want e "$out" 1 'AC text' 'AC3' 'Next:'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC9 — two.\n- [ ] AC3 — three.')" - yes)"
-  _ac808_want f "$out" 1 'AC text' 'AC2'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '- dropped AC3 [decision: D-01]' yes)"
-  _ac808_want g "$out" 0
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] ~~AC3 — three.~~ [decision: D-01]')" - yes)"
-  _ac808_want h "$out" 0
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] ~~AC3 — three.~~')" - yes)"
-  _ac808_want i "$out" 1 'AC text' 'AC3'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '- dropped something else [decision: D-01]' yes)"
-  _ac808_want j "$out" 1 'AC3'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two, reworded.\n- [ ] AC3 — three.')" - yes)"
-  _ac808_want k "$out" 1 'AC text' 'AC2'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two, reworded. [decision: D-01]\n- [ ] AC3 — three.')" - yes)"
-  _ac808_want k2 "$out" 0
-  out="$(_ac808_run 'a todo copy with prose only.' "$three" - yes)"
-  _ac808_want m "$out" 0
+  out="$(_ac_run "$three" "$three" - no)"
+  _ac_want d2 "$out" 0 'did not run'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
+  _ac_want e "$out" 1 'AC text' 'AC3' 'Next:'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC9 — two.\n- [ ] AC3 — three.')" - yes)"
+  _ac_want f "$out" 1 'AC text' 'AC2'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '- dropped AC3 [decision: D-01]' yes)"
+  _ac_want g "$out" 0
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] ~~AC3 — three.~~ [decision: D-01]')" - yes)"
+  _ac_want h "$out" 0
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] ~~AC3 — three.~~')" - yes)"
+  _ac_want i "$out" 1 'AC text' 'AC3'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '- dropped something else [decision: D-01]' yes)"
+  _ac_want j "$out" 1 'AC3'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two, reworded.\n- [ ] AC3 — three.')" - yes)"
+  _ac_want k "$out" 1 'AC text' 'AC2'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two, reworded. [decision: D-01]\n- [ ] AC3 — three.')" - yes)"
+  _ac_want k2 "$out" 0
+  out="$(_ac_run 'a todo copy with prose only.' "$three" - yes)"
+  _ac_want m "$out" 0
   case "$out" in *"Next:"*) cf "(m) a card whose todo copy had no AC line was refused" ;; esac
   # A citation written BEFORE the removal, on an Activity line that names the AC, is not the removal's citation.
-  _AC808_OLDACT='- scoped AC3 per [decision: D-02]'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
-  _ac808_want n1 "$out" 1 'AC text' 'AC3'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" "$(printf -- '- scoped AC3 per [decision: D-02]\n- dropped AC3 [decision: D-03]')" yes)"
-  _ac808_want n2 "$out" 0
-  unset _AC808_OLDACT
+  _AC_OLDACT='- scoped AC3 per [decision: D-02]'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
+  _ac_want n1 "$out" 1 'AC text' 'AC3'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" "$(printf -- '- scoped AC3 per [decision: D-02]\n- dropped AC3 [decision: D-03]')" yes)"
+  _ac_want n2 "$out" 0
+  unset _AC_OLDACT
   # The subtask card's heading, a lower-case heading and a CRLF card are read like the template's.
-  _AC808_HEAD='Acceptance Criteria (sliced from the parent)'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n* [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
-  _ac808_want o1 "$out" 1 'AC2 — two'
-  _AC808_HEAD='Acceptance criteria'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n* [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
-  _ac808_want o2 "$out" 1 'AC2 — two'
-  unset _AC808_HEAD
-  _AC808_CRLF=1
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n* [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
-  _ac808_want o3 "$out" 1 'AC2 — two'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '- dropped AC3 [decision: D-01]' yes)"
-  _ac808_want o4 "$out" 0
-  _AC808_OLDACT='- scoped AC3 per [decision: D-02]'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
-  _ac808_want o5 "$out" 1 'AC text' 'AC3'
-  unset _AC808_OLDACT
-  unset _AC808_CRLF
+  _AC_HEAD='Acceptance Criteria (sliced from the parent)'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n* [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
+  _ac_want o1 "$out" 1 'AC2 — two'
+  _AC_HEAD='Acceptance criteria'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n* [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
+  _ac_want o2 "$out" 1 'AC2 — two'
+  unset _AC_HEAD
+  _AC_CRLF=1
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n* [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
+  _ac_want o3 "$out" 1 'AC2 — two'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '- dropped AC3 [decision: D-01]' yes)"
+  _ac_want o4 "$out" 0
+  _AC_OLDACT='- scoped AC3 per [decision: D-02]'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
+  _ac_want o5 "$out" 1 'AC text' 'AC3'
+  unset _AC_OLDACT
+  unset _AC_CRLF
   # A hyphenated id and an id on two lines are refused, each named.
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC-1 — one.\n- [ ] AC-2 — two.')" - yes)"
-  _ac808_want p1 "$out" 1 'AC-1 — one' 'AC-2 — two' 'Next:'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC2 — two again.')" - yes)"
-  _ac808_want p2 "$out" 1 'AC2 (on more than one line)' 'Next:'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC-1 — one.\n- [ ] AC-2 — two.')" - yes)"
+  _ac_want p1 "$out" 1 'AC-1 — one' 'AC-2 — two' 'Next:'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC2 — two again.')" - yes)"
+  _ac_want p2 "$out" 1 'AC2 (on more than one line)' 'Next:'
   # A numbered or quoted checklist line with an id is graded (and so cannot be dropped silently); without an id it is refused.
-  out="$(_ac808_run "$three" "$(printf -- '1. [ ] AC1 — one.\n> - [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
-  _ac808_want q1 "$out" 0
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n1. [ ] a numbered line of no id')" - yes)"
-  _ac808_want q2 "$out" 1 'a numbered line of no id'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n> - [ ] a quoted line of no id')" - yes)"
-  _ac808_want q3 "$out" 1 'a quoted line of no id'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n1. [ ] AC2 — two.')" - yes)"
-  _ac808_want q4 "$out" 1 'AC3'
+  out="$(_ac_run "$three" "$(printf -- '1. [ ] AC1 — one.\n> - [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
+  _ac_want q1 "$out" 0
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n1. [ ] a numbered line of no id')" - yes)"
+  _ac_want q2 "$out" 1 'a numbered line of no id'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n> - [ ] a quoted line of no id')" - yes)"
+  _ac_want q3 "$out" 1 'a quoted line of no id'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n1. [ ] AC2 — two.')" - yes)"
+  _ac_want q4 "$out" 1 'AC3'
   # Only a bullet struck through completely is a recorded removal.
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n- [ ] ~~old~~ the login form must work')" - yes)"
-  _ac808_want r "$out" 1 'the login form must work'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n- [ ] ~~old~~ the login form must work')" - yes)"
+  _ac_want r "$out" 1 'the login form must work'
   # An example inside an HTML comment or an indented fence is not a checklist line of the card.
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n<!--\n- [ ] an example shape\n-->\n  ```\n  - [ ] another example\n  ```')" - yes)"
-  _ac808_want s "$out" 0
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n<!--\n- [ ] an example shape\n-->\n  ```\n  - [ ] another example\n  ```')" - yes)"
+  _ac_want s "$out" 0
   # A struck bullet cites a ruling already made like the Activity does: skipped when the register held it, counted when not.
-  _ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] ~~AC3 — three.~~ [decision: D-01]')" - yes >/dev/null
+  _ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] ~~AC3 — three.~~ [decision: D-01]')" - yes >/dev/null
   out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; . "$1/lib/qa-gate.sh"; _forks_cited_ids "$2" "$3" "$4" progress/todo/X-001-a.md "D-[0-9]+" "$5"' \
     _ "$REAL_SCRIPTS" "$SB_TMP/ac808/new.md" "$SB_TMP/ac808/r" "$(git -C "$SB_TMP/ac808/r" rev-parse HEAD)" "D-01" 2>&1 </dev/null)"
   [ -z "$out" ] || cf "(t1) a struck bullet's citation of a ruling the register held was counted: $out"
@@ -2049,65 +2049,65 @@ case_the_ac_population_is_every_checklist_line_and_a_removed_ac_needs_a_ruling()
     _ "$REAL_SCRIPTS" "$SB_TMP/ac808/lower.md" "$SB_TMP/ac808/r" "$(git -C "$SB_TMP/ac808/r" rev-parse HEAD)" "D-01" 2>&1 </dev/null)"
   [ -z "$out" ] || cf "(t3) an Activity heading in lower case with a suffix and a carriage return was not read as the Activity: [$out]"
   # A comment trailing a checklist line, one inside the line, and one over several lines leave the line itself to be read.
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n* [ ] the login must work <!-- note -->')" - yes)"
-  _ac808_want u1 "$out" 1 'the login must work'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n<!-- start\n* [ ] the login must work\n--> * [ ] it is fast')" - yes)"
-  _ac808_want u2 "$out" 1 'it is fast'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n* [ ] the login must work <!-- note -->')" - yes)"
+  _ac_want u1 "$out" 1 'the login must work'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n<!-- start\n* [ ] the login must work\n--> * [ ] it is fast')" - yes)"
+  _ac_want u2 "$out" 1 'it is fast'
   case "$out" in *'the login must work'*) cf "(u2) a line inside a multi-line comment was read" ;; esac
   # A '<!--' after other text, with no '-->' on its line, is literal: it hides none of the lines below it.
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\nSee notes <!-- start\n* [ ] the login must work\n* [ ] it is fast -->')" - yes)"
-  _ac808_want u3 "$out" 1 'the login must work' 'it is fast'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\nSee notes <!-- start\n* [ ] the login must work\n* [ ] it is fast -->')" - yes)"
+  _ac_want u3 "$out" 1 'the login must work' 'it is fast'
   # A bullet is exempt only when one strike spans it: a second struck span after live text is not.
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n- [ ] ~~x~~ the login must work ~~y~~')" - yes)"
-  _ac808_want v "$out" 1 'the login must work'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n- [ ] ~~x~~ the login must work ~~y~~')" - yes)"
+  _ac_want v "$out" 1 'the login must work'
   # A todo copy whose ids were hyphenated still has them frozen.
-  out="$(_ac808_run "$(printf -- '- [ ] AC-1 — one.\n- [ ] AC-2 — two.')" "$(printf -- '- [ ] AC1 — something else entirely.')" - yes)"
-  _ac808_want w1 "$out" 1 'AC text' 'AC-1'
-  out="$(_ac808_run "$(printf -- '- [ ] AC-1 — one.\n- [ ] AC-2 — two.')" "$(printf -- '- [ ] AC1 — one.')" '- AC-1 became AC1, AC-2 dropped [decision: D-01]' yes)"
-  _ac808_want w2 "$out" 0
+  out="$(_ac_run "$(printf -- '- [ ] AC-1 — one.\n- [ ] AC-2 — two.')" "$(printf -- '- [ ] AC1 — something else entirely.')" - yes)"
+  _ac_want w1 "$out" 1 'AC text' 'AC-1'
+  out="$(_ac_run "$(printf -- '- [ ] AC-1 — one.\n- [ ] AC-2 — two.')" "$(printf -- '- [ ] AC1 — one.')" '- AC-1 became AC1, AC-2 dropped [decision: D-01]' yes)"
+  _ac_want w2 "$out" 0
   # Whitespace alone does not make an old Activity line new.
-  _AC808_OLDACT='- scoped AC3 per [decision: D-02]  '
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '- scoped AC3 per [decision: D-02]' yes)"
-  _ac808_want x "$out" 1 'AC3'
-  _AC808_OLDACT='- scoped AC3 per [decision: D-02]'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '-   scoped AC3 per [decision: D-02]   ' yes)"
-  _ac808_want x2 "$out" 1 'AC3'
-  unset _AC808_OLDACT
+  _AC_OLDACT='- scoped AC3 per [decision: D-02]  '
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '- scoped AC3 per [decision: D-02]' yes)"
+  _ac_want x "$out" 1 'AC3'
+  _AC_OLDACT='- scoped AC3 per [decision: D-02]'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" '-   scoped AC3 per [decision: D-02]   ' yes)"
+  _ac_want x2 "$out" 1 'AC3'
+  unset _AC_OLDACT
   # A heading that only begins with the section name is another section.
-  _AC808_HEAD='Acceptance Criteria notes'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n* [ ] a note, not a criterion')" - yes)"
-  _ac808_want y "$out" 0
-  unset _AC808_HEAD
+  _AC_HEAD='Acceptance Criteria notes'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC3 — three.\n* [ ] a note, not a criterion')" - yes)"
+  _ac_want y "$out" 0
+  unset _AC_HEAD
   # An unchanged card is never refused for a checklist elsewhere on it, however its lines read.
-  _AC808_TASKS="$(printf -- '- [ ] Re-enable login\n- [ ] Follow-up — file a ticket\n- [ ] E-mail is sent')"
-  out="$(_ac808_run "$three" "$three" - yes)"
-  _ac808_want z1 "$out" 0
+  _AC_TASKS="$(printf -- '- [ ] Re-enable login\n- [ ] Follow-up — file a ticket\n- [ ] E-mail is sent')"
+  out="$(_ac_run "$three" "$three" - yes)"
+  _ac_want z1 "$out" 0
   case "$out" in *"Next:"*) cf "(z1) an unchanged card with a Tasks checklist was refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
-  unset _AC808_TASKS
+  unset _AC_TASKS
   # A checklist line elsewhere on the todo copy that the new card no longer has is no removed AC.
-  _AC808_TASKS_OLD="$(printf -- '- [ ] Follow-up — file a ticket')"
-  out="$(_ac808_run "$three" "$three" - yes)"
-  _ac808_want z6 "$out" 0
+  _AC_TASKS_OLD="$(printf -- '- [ ] Follow-up — file a ticket')"
+  out="$(_ac_run "$three" "$three" - yes)"
+  _ac_want z6 "$out" 0
   case "$out" in *"Next:"*) cf "(z6) a Tasks line dropped after todo/ was read as a removed AC: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
-  unset _AC808_TASKS_OLD
+  unset _AC_TASKS_OLD
   # Id-less todo criteria rewritten as the refusal's Next says are not read as removed ids.
-  out="$(_ac808_run "$(printf -- '- [ ] Re-enable login after a reset\n- [ ] E-mail is sent')" "$(printf -- '- [ ] AC1 — Re-enable login after a reset.\n- [ ] AC2 — E-mail is sent.')" - yes)"
-  _ac808_want z2 "$out" 0
+  out="$(_ac_run "$(printf -- '- [ ] Re-enable login after a reset\n- [ ] E-mail is sent')" "$(printf -- '- [ ] AC1 — Re-enable login after a reset.\n- [ ] AC2 — E-mail is sent.')" - yes)"
+  _ac_want z2 "$out" 0
   case "$out" in *"Next:"*) cf "(z2) id-less todo criteria rewritten with ids were refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
   # A comment on the old Activity line does not make the line new.
-  _AC808_OLDACT='- scoped AC3 per [decision: D-02] <!-- note -->'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
-  _ac808_want z3 "$out" 1 'AC3'
-  _AC808_OLDACT=$'- scoped AC3 per [decision: D-02] <!-- a\n   still a comment -->'
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
-  _ac808_want z4 "$out" 1 'AC3'
-  unset _AC808_OLDACT
+  _AC_OLDACT='- scoped AC3 per [decision: D-02] <!-- note -->'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
+  _ac_want z3 "$out" 1 'AC3'
+  _AC_OLDACT=$'- scoped AC3 per [decision: D-02] <!-- a\n   still a comment -->'
+  out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
+  _ac_want z4 "$out" 1 'AC3'
+  unset _AC_OLDACT
   # The forks: derivation's heading takes any run of blanks after '##'.
   printf '# c\n\n## Acceptance Criteria\n\n- [ ] AC1 — one.\n\n##  Activity\n\n- applies [decision: D-01]\n\n##\tOut of Scope\n\n- applies [decision: D-01]\n' > "$SB_TMP/ac808/blanks.md"
   out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; . "$1/lib/qa-gate.sh"; _forks_cited_ids "$2" "$3" "$4" progress/todo/X-001-a.md "D-[0-9]+" "$5"' \
     _ "$REAL_SCRIPTS" "$SB_TMP/ac808/blanks.md" "$SB_TMP/ac808/r" "$(git -C "$SB_TMP/ac808/r" rev-parse HEAD)" "D-01" 2>&1 </dev/null)"
   [ -z "$out" ] || cf "(z5) an Activity and an Out of Scope heading with several blanks after the hashes were not read as the sections: [$out]"
-  out="$(_ac808_run "$three" "$(printf -- '- [ ] only a bullet of no id')" - yes)"
+  out="$(_ac_run "$three" "$(printf -- '- [ ] only a bullet of no id')" - yes)"
   case "$out" in "rc=1"*"Next:"*) : ;; *) cf "(l) a card with no id bullet did not print a refusal naming a Next: and exit 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   finish "kit_ac_drift_check refuses, with a Next: line, a card with no AC or a checklist line the QA gate's reader would drop (each named), refuses an AC removed or renamed after todo/ unless the removal is cited in the Activity on a line naming it or on a struck bullet, and still passes an unchanged card"
   teardown
@@ -2131,24 +2131,24 @@ case_a_numbered_ac_list_is_compared_item_by_item() {
   par="$(printf -- '1) [ ] AC1 — one.\n2) [ ] AC2 — two.\n3) [ ] AC3 — three.')"
   _ac_names() {  # <label> <out> <named> <not named>… — refused, naming only the first id
     local lbl="$1" o="$2" want="$3" id; shift 3
-    _ac808_want "$lbl" "$o" 1 "of its own: $want"
+    _ac_want "$lbl" "$o" 1 "of its own: $want"
     for id in "$@"; do
       case "$o" in *"$id"*) cf "($lbl) the refusal names $id, which was not edited: $(printf '%s' "$o" | tr '\n' '|' | cut -c1-260)" ;; esac
     done
   }
-  out="$(_ac808_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three, widened.')" - yes)"
+  out="$(_ac_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three, widened.')" - yes)"
   _ac_names a "$out" AC3 AC1 AC2
-  out="$(_ac808_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two, widened.\n3. [ ] AC3 — three.')" - yes)"
+  out="$(_ac_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two, widened.\n3. [ ] AC3 — three.')" - yes)"
   _ac_names b "$out" AC2 AC1 AC3
-  out="$(_ac808_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three.\n4. [ ] AC4 — four.')" - yes)"
-  _ac808_want c "$out" 0
-  out="$(_ac808_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three, widened. [decision: D-01]')" - yes)"
-  _ac808_want d "$out" 0
-  out="$(_ac808_run "$par" "$(printf -- '1) [ ] AC1 — one.\n2) [ ] AC2 — two.\n3) [ ] AC3 — three, widened. [decision: D-01]')" - yes)"
-  _ac808_want e "$out" 0
-  out="$(_ac808_run "$(printf -- '- [ ] AC1 — one.\n2024. was the year.')" "$(printf -- '- [ ] AC1 — one.\n2025. was the year.')" - yes)"
+  out="$(_ac_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three.\n4. [ ] AC4 — four.')" - yes)"
+  _ac_want c "$out" 0
+  out="$(_ac_run "$num" "$(printf -- '1. [ ] AC1 — one.\n2. [ ] AC2 — two.\n3. [ ] AC3 — three, widened. [decision: D-01]')" - yes)"
+  _ac_want d "$out" 0
+  out="$(_ac_run "$par" "$(printf -- '1) [ ] AC1 — one.\n2) [ ] AC2 — two.\n3) [ ] AC3 — three, widened. [decision: D-01]')" - yes)"
+  _ac_want e "$out" 0
+  out="$(_ac_run "$(printf -- '- [ ] AC1 — one.\n2024. was the year.')" "$(printf -- '- [ ] AC1 — one.\n2025. was the year.')" - yes)"
   _ac_names f "$out" AC1
-  out="$(_ac808_run "$(printf -- '1. [ ] AC1 — one.\n14) only when beta.')" "$(printf -- '1. [ ] AC1 — one.\n14) only when NOT beta.')" - yes)"
+  out="$(_ac_run "$(printf -- '1. [ ] AC1 — one.\n14) only when beta.')" "$(printf -- '1. [ ] AC1 — one.\n14) only when NOT beta.')" - yes)"
   _ac_names g "$out" AC1
   finish "a numbered AC list is compared item by item: an edit to one AC refuses that AC alone, an added AC lands, a cited edit lands (with '.' and ')' markers), and a lazy line that is no sibling of the AC's list stays part of its item"
   teardown

@@ -6,13 +6,41 @@
 # line endings a git setting rewrites, and an awk that reads `{4}` as the text `{4}`.
 # =============================================================================
 
-# _pt_utf8_locale — prints the name of an installed UTF-8 locale with a collation (en_US first), or nothing.
+# _pt_utf8_locale — prints the name `locale -a` gave for an installed UTF-8 locale with a collation (en_US first), or nothing. glibc spells it `en_US.utf8`, macOS `en_US.UTF-8`:
+# a name matches under either spelling and any case, and is printed as listed.
 _pt_utf8_locale() {
-  local l
-  for l in en_US.UTF-8 en_GB.UTF-8 C.UTF-8; do
-    locale -a 2>/dev/null | grep -x "$l" >/dev/null && { printf '%s' "$l"; return 0; }
+  local want l low avail
+  avail="$(locale -a 2>/dev/null)" || true
+  for want in en_us en_gb c; do
+    while IFS= read -r l; do
+      low="$(printf '%s' "$l" | LC_ALL=C tr 'A-Z' 'a-z')"
+      case "$low" in "$want.utf-8"|"$want.utf8") printf '%s' "$l"; return 0 ;; esac
+    done <<< "$avail"
   done
   return 1
+}
+
+# =============================================================================
+# CASE — THE UTF-8 LOCALE PROBE FINDS A LOCALE UNDER EITHER SPELLING `locale -a` USES. glibc lists `en_US.utf8` and `C.utf8`, macOS lists `en_US.UTF-8`; a probe that
+# matched one spelling skipped the validators' case on every glibc host with "no UTF-8 locale is installed" while one was. It returns the name `locale -a` gave, en_US first.
+#   (a) a glibc list (`C`, `C.utf8`, `en_US.utf8`, `POSIX`) gives `en_US.utf8`; a macOS list (`en_US.UTF-8`) gives `en_US.UTF-8`;
+#   (b) a list with only `C.utf8` gives it, and one with en_GB and C gives en_GB; (c) a list with no UTF-8 locale gives nothing and returns 1.
+# =============================================================================
+case_the_utf_8_locale_probe_finds_a_locale_under_either_spelling_locale_a_uses() {
+  cf_reset
+  local L="the UTF-8 locale probe returns the name locale -a gave for en_US, en_GB or C, whether it is spelled .UTF-8 or .utf8, en_US first, and nothing, with status 1, where none is installed"
+  local got rc
+  got="$( locale() { printf 'C\nC.utf8\nen_US.utf8\nPOSIX\n'; }; _pt_utf8_locale )" || true
+  [ "$got" = "en_US.utf8" ] || cf "(a) a glibc list gave '$got', want en_US.utf8"
+  got="$( locale() { printf 'C\nen_US.UTF-8\nPOSIX\n'; }; _pt_utf8_locale )" || true
+  [ "$got" = "en_US.UTF-8" ] || cf "(a) a macOS list gave '$got', want en_US.UTF-8"
+  got="$( locale() { printf 'C\nC.utf8\nPOSIX\n'; }; _pt_utf8_locale )" || true
+  [ "$got" = "C.utf8" ] || cf "(b) a list with only C.utf8 gave '$got', want C.utf8"
+  got="$( locale() { printf 'C\nC.UTF-8\nen_GB.utf8\nPOSIX\n'; }; _pt_utf8_locale )" || true
+  [ "$got" = "en_GB.utf8" ] || cf "(b) a list with en_GB and C gave '$got', want en_GB.utf8"
+  rc=0; got="$( locale() { printf 'C\nPOSIX\nfr_FR.ISO8859-1\n'; }; _pt_utf8_locale )" || rc=$?
+  { [ -z "$got" ] && [ "$rc" -eq 1 ]; } || cf "(c) a list with no UTF-8 locale gave '$got' with status $rc, want nothing and 1"
+  finish "$L"
 }
 
 # =============================================================================

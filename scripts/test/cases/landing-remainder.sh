@@ -116,7 +116,7 @@ case_subtask_new_refuses_a_size_the_template_does_not_allow() {
 # =============================================================================
 case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_refusals_do_not_guess() {
   cf_reset
-  local L="the dirty board-worktree refusal (detached and attached) tells a staged path outside progress/ to be set aside with reset --hard HEAD, a refused push does not guess the remote advanced, and a failed put-back says the worktree may still hold the change"
+  local L="the dirty board-worktree refusal (detached and attached) tells a staged path outside progress/ to be set aside with reset --hard HEAD, kanban-worktree.sh no longer carries the text 'remote likely advanced' beside a refused push, and says 'may still hold the staged change' where a failed put-back cannot know"
   make_sandbox
   seed_issue todo "$SB_PREFIX-883" sandbox chore "Staged code"
   seed_issue todo "$SB_PREFIX-884" sandbox chore "Staged code second"
@@ -213,7 +213,7 @@ case_archive_progress_keeps_the_undated_lines_at_the_top_of_the_log() {
 
 # =============================================================================
 # CASE — register-commit.sh SAYS ONCE, NOT ONCE PER PATH, THAT ANOTHER CHECKOUT STILL HOLDS COPIES OF WHAT IT LANDED.
-# Landing forty-five paths printed forty-five `Note: your checkout still holds …` lines (one command each), against the seat brief's single
+# Landing many paths printed one `Note: your checkout still holds …` line per path (one command each), against a single
 # reset. Up to three paths still get a line each; more than three get one line per kind of copy, naming the count and the paths. The copies are in a linked
 # worktree: the main checkout's copy of a landed path is cleared by the landing and prints nothing.
 #   (a) five edited paths: at most one Note line, naming all five;  (b) one edited path: the per-path line.

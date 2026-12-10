@@ -224,19 +224,19 @@ case_minted_card_is_unmarked() {
 # (`git commit -m 'init'`); this case reproduces that. Do not use publish_sandbox here: its prefixed
 # subject is what masks this path everywhere else.
 # =============================================================================
-case_kit_init_survives_the_documented_first_commit() {
+case_kit_init_survives_an_untagged_first_commit_made_by_hand() {
   cf_reset
   if ! has_kit_init; then
-    skp "kit-init: the documented day-one first commit" "scripts/kit-init.sh absent"; return
+    skp "kit-init: an untagged first commit made by hand" "scripts/kit-init.sh absent"; return
   fi
-  if ! has_issue_template; then skp "kit-init: the documented day-one first commit" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  if ! has_issue_template; then skp "kit-init: an untagged first commit made by hand" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
 
   # SEED THE ROOT DOCUMENTS, as a real day-one tree has them: arm [g] reports only when it finds
   # them, and without its advisory lines this case cannot fail.
   seed_scaffolding_tree
 
-  # The documented first commit: unprefixed subject, hooks unwired. The remote is added here
+  # An untagged first commit made by hand: unprefixed subject, hooks unwired. The remote is added here
   # because kit-init refuses outright without an origin, a refusal about the fixture.
   git -C "$SB_WORK" add -A >/dev/null 2>&1
   sbcommit -q -m 'init' >/dev/null 2>&1
@@ -246,13 +246,13 @@ case_kit_init_survives_the_documented_first_commit() {
   # ASSERT THE FIXTURE REACHED THE STATE THE CASE IS ABOUT, or a preflight refusal
   # about a missing remote reads exactly like the regression this case exists for.
   git -C "$SB_WORK" remote get-url origin >/dev/null 2>&1 \
-    || _fixture_die "case_kit_init_survives_the_documented_first_commit: no origin remote in the sandbox — kit-init would refuse at preflight and the case would blame the commit subject."
+    || _fixture_die "case_kit_init_survives_an_untagged_first_commit_made_by_hand: no origin remote in the sandbox — kit-init would refuse at preflight and the case would blame the commit subject."
   # Arm [g] reporting cannot be asserted yet: it reports only once the stamp receipt exists,
   # and this run writes it. It is checked after the run, in (c).
   # ASSERT THE PREMISE. If the subject were prefixed after all, arm (e) never fires,
   # the verdict stays clean and this case passes while exercising nothing.
   git -C "$SB_WORK" log -1 --format='%s' | grep -E '^\[' >/dev/null \
-    && _fixture_die "case_kit_init_survives_the_documented_first_commit: the first commit's subject IS role-prefixed, so arm (e) cannot fire and this case has no premise."
+    && _fixture_die "case_kit_init_survives_an_untagged_first_commit_made_by_hand: the first commit's subject IS role-prefixed, so arm (e) cannot fire and this case has no premise."
 
   local out rc
   out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)"; rc=$?
@@ -261,7 +261,7 @@ case_kit_init_survives_the_documented_first_commit() {
   [ "$rc" -eq 0 ] \
     || cf "kit-init FAILED (rc=$rc) on an untagged first commit: $out"
   printf '%s\n' "$out" | grep 'kit-init COMPLETE and PROVEN' >/dev/null \
-    || cf "no COMPLETE-and-PROVEN line on the documented day-one path: $out"
+    || cf "no COMPLETE-and-PROVEN line on an untagged first commit made by hand: $out"
 
   # (b) Key on the FAILURE marker, not on [g]'s advisories: a healthy run prints those under a
   #     "for context" heading, so matching them would fire on correct output.
@@ -710,7 +710,7 @@ case_kit_init_repairs_hook_mode() {
 # is not a member and a name that opens with a digit is not a tag a commit subject can carry. Each is refused by
 # value before anything is written. The control writes the file.
 # =============================================================================
-case_kit_init_roles_refuses_what_it_cannot_stamp() {
+case_kit_init_roles_refuses_what_it_cannot_write_down() {
   cf_reset
   if ! has_kit_init; then skp "kit-init --roles: refuses what it cannot write" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "kit-init --roles: refuses what it cannot write" "$ISSUE_TEMPLATE_ABSENT"; return; fi
@@ -875,7 +875,7 @@ case_kit_init_stamps_project_md() {
 # a real card, and it must accept a role the project declared and refuse one it withdrew. The effect probe is
 # paired with a control that must fire, so a whitelist that was never reached cannot read as a pass.
 # =============================================================================
-case_kit_init_roles_leave_no_seam() {
+case_kit_init_roles_write_the_set_once_and_every_reader_follows_it() {
   cf_reset
   if ! has_kit_init; then skp "kit-init --roles: one file holds the set" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "kit-init --roles: one file holds the set" "$ISSUE_TEMPLATE_ABSENT"; return; fi
@@ -884,7 +884,7 @@ case_kit_init_roles_leave_no_seam() {
 
   local old="$KIT_NEUTRAL_ROLE_PREFIXES" new='Alpha|Beta|Gamma' before after out rc=0 f
   before="$( cd "$SB_WORK" && git ls-files -- scripts .claude | grep -vx 'scripts/config.sh' | sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object -- "$f")" "$f"; done )"
-  [ -n "$before" ] || _fixture_die "case_kit_init_roles_leave_no_seam: the sandbox lists no script, so nothing below measures an untouched one."
+  [ -n "$before" ] || _fixture_die "case_kit_init_roles_write_the_set_once_and_every_reader_follows_it: the sandbox lists no script, so nothing below measures an untouched one."
 
   # THE HAT IS NAMED, because this set does not contain the pre-role hat and kit-init refuses to
   # sign its own commits with a hat the set would reject (it names KIT_INIT_ROLE when it does).
@@ -1077,7 +1077,7 @@ case_kit_init_generated_runner_speaks_the_frame() {
 #
 # The defect: a help window carried the set in a shape `kit-init --roles`'s `grep -lF` cannot
 # see, so a narrowed project's --help advertised roles the same tool refuses.
-# case_kit_init_roles_leave_no_seam cannot catch it: it derives the seams with the initializer's
+# case_kit_init_roles_write_the_set_once_and_every_reader_follows_it cannot catch it: it derives the seams with the initializer's
 # own matcher, so the two share a blind spot. Both operands here are read from outside both:
 #   * the DECLARED set is kit-init's command-line argument;
 #   * the ADVERTISED set is parsed from what `--help` PRINTS.

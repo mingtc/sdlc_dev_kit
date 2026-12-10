@@ -44,7 +44,7 @@ case_the_acting_role_is_an_option_of_finish_pr_and_of_subtask_new_and_the_knobs_
 
 # =============================================================================
 # CASE — A USAGE ERROR PRINTS THE ERROR, A ONE-LINE SYNOPSIS AND --help, NOT THE WHOLE HELP.
-# A wrong option or a bare call printed the script's entire header (91 lines for finish-pr.sh, 47 for subtask.sh)
+# A wrong option or a bare call printed the script's entire header
 # with no error line on a bare call; move-issue.sh already answers in a few lines. `--help` itself still prints
 # the header in full.
 # =============================================================================

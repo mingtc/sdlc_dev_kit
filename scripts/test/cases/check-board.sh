@@ -4047,7 +4047,7 @@ ROWS_EOF
 #                              whose header says it "reports only" (as arm [g] does).
 # So asserting the verdict string is necessary and not sufficient. The sufficiency half cannot
 # live here: this sandbox's stamp receipt is an already-lived signal, so kit-init would refuse
-# first. It runs in scripts/test/cases/kit-init.sh, case_kit_init_survives_the_documented_first_commit.
+# first. It runs in scripts/test/cases/kit-init.sh, case_kit_init_survives_an_untagged_first_commit_made_by_hand.
 # =============================================================================
 case_check_board_graduation_verdict_is_not_wired() {
   cf_reset

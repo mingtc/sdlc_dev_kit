@@ -140,7 +140,7 @@ case_archive_progress_counts_a_session_once_and_judges_a_newer_flat_entry_by_its
   grep -F 'inside the session' "$R/progress.md" >/dev/null && cf "(a) a line of the rotated session stayed in progress.md: the session was split"
   grep -F 'the second session' "$R/progress.md" >/dev/null || cf "(a) the retained session's own line is gone from progress.md"
   grep -E '^\| \[`keep.md`\]\(keep.md\) \| [^|]+\| 1 \|' "$idx" >/dev/null || cf "(a) the index does not count ONE entry for the rotated session: $(grep -F 'keep.md' "$idx" | cut -c1-160)"
-  # (d) THE REVIEW'S PROBE: a session ends at the next flat dated line NEWER than it, which is then judged by its own date. A `### 2026-01-05` session followed by
+  # (d) A session ends at the next flat dated line NEWER than it, which is then judged by its own date. A `### 2026-01-05` session followed by
   # flat entries dated in November: `--before 2026-02-01` rotates the session and leaves both November lines in progress.md.
   rm -rf "$R"; _mn_ap_repo "$R"
   { echo "## Log"; echo "### 2026-01-05 old session"; echo "x"; echo ""; echo "2026-11-20 a newer flat entry"; echo "- 2026-11-24 newest flat entry"; } > "$R/progress.md"

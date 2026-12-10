@@ -135,7 +135,7 @@ case_kit_init_names_no_branch_outside_a_repository_and_no_empty_trunk_before_the
 # =============================================================================
 case_the_generated_runner_has_no_dead_loop_the_failed_self_check_names_the_undo_and_dead_code_is_gone() {
   cf_reset
-  local L="the runner kit-init writes has no empty-armed loop, the self-check-failed exit names the undo, and the unreachable commit branch and the unread variable are gone"
+  local L="kit-init.sh no longer holds the runner text `for a in \"\$@\"`, names the undo in the self-check-failed exit, and no longer holds the text `nothing to commit (tree already matches)`, and lib/board-properties.sh no longer holds the name q_reopen_hits"
   local ki="$REAL_SCRIPTS/kit-init.sh" bp="$REAL_SCRIPTS/lib/board-properties.sh"
   if [ ! -f "$ki" ] || [ ! -f "$bp" ]; then skp "$L" "kit-init.sh or lib/board-properties.sh absent"; return; fi
   # the runner is a heredoc of kit-init.sh, so its text is read where it is written
