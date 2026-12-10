@@ -233,7 +233,7 @@ case_set_models_refuses_a_write_it_cannot_make_and_prints_no_success_line() {
   local L="set-models.sh refuses before writing when a pin, the ladder or their directory cannot be written, prints no success line, records nothing and names a Next"
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "$L" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh" out rc fault before after
   before="$(cat "$ad/dev-worker.md" "$orch")"

@@ -99,6 +99,7 @@ case_a_checkout_through_autocrlf_runs_every_shipped_shell_program() {
   local attr="$REAL_REPO_ROOT/.gitattributes"
   if [ ! -f "$attr" ]; then bad "$L" "no .gitattributes ships at the project root ($attr)"; return; fi
   local d src crlf one; d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   local with="$d/with" without="$d/without" f n
   _pt_make() {  # <dir> <1 to include .gitattributes>
     mkdir -p "$1"

@@ -1857,7 +1857,7 @@ case_wave_brief_matches_the_legs_checkout() {
   local wf="$REAL_REPO_ROOT/.claude/workflows/wave-runner.js" stub leg out
   [ -f "$wf" ] || _fixture_die "case_wave_brief_matches_the_legs_checkout: no wave-runner.js in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "each wave leg's brief matches its checkout" "node absent"; return; }
-  stub="$(mktemp -d)/drive.mjs"; _runner_record_stub "$stub"
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"; _runner_record_stub "$stub"
   local main='{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","phase":"W"}]}'
   local wt='{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","phase":"W","worktreeMode":"self"}]}'
   for leg in dev: qa:; do
@@ -2558,7 +2558,7 @@ case_model_ladder_cell_reads_an_escaped_pipe_inside_its_cell() {
   cf_reset
   local lib="$REAL_SCRIPTS/lib/model-pins.sh" d doc rows row lab fld want got bad
   [ -f "$lib" ] || _fixture_die "case_model_ladder_cell_reads_an_escaped_pipe_inside_its_cell: no lib/model-pins.sh at $lib"
-  d="$(mktemp -d)"; doc="$d/orchestrator.md"
+  d="$(mktemp -d)"; _scratch_register "$d"; doc="$d/orchestrator.md"
   cat > "$doc" <<'LADDER'
 | Work class | Model | Effort |
 | --- | --- | --- |
@@ -2618,6 +2618,8 @@ No such class@model@'
 # into a fresh make_sandbox. Requires SB_WORK to exist (call make_sandbox first). Echoes the
 # absolute paths "AGENTS_DIR ORCH_DOC" on success, or nothing if the real tree carries none of
 # .claude//_claude — the caller SKIPs on empty, exactly as the two callers of _tree_has_lived do.
+# The caller reads it through $( ), where a fixture death ends only the subshell and leaves the same
+# empty output, so the caller checks the status: dead is not absent.
 #
 # THE SHAPE IS COPIED; THE MODEL STATE IS WRITTEN. A tree that used set-models.sh carries a filled
 # ladder, other pins and other runner defaults, and a case that inherited them would test that
@@ -2729,7 +2731,7 @@ case_model_pins_vs_own_ladder() {
   cf_reset
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "the adopted-tree ladder check, driven over a sandbox" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
 
   local failures=""
@@ -2785,7 +2787,7 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
   cf_reset
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh --class rewrites exactly its pin and ladder row" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --class rewrites exactly its pin and ladder row"; teardown; return; }
@@ -2831,7 +2833,7 @@ case_set_models_all_rewrites_runners_too() {
   cf_reset
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh --all rewrites the runner defaults too" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --all rewrites the runner defaults too"; teardown; return; }
@@ -2894,7 +2896,7 @@ case_set_models_unknown_class_refuses() {
   cf_reset
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh refuses an unknown class, countably and without writing" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh refuses an unknown class, countably and without writing"; teardown; return; }
@@ -2947,7 +2949,7 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   cf_reset
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh --all skips a removed role and is all-or-nothing" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --all skips a removed role and is all-or-nothing"; teardown; return; }
@@ -2996,7 +2998,7 @@ case_set_models_removed_role_ladder_row_goes_only_while_blank() {
   cf_reset
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh drops a removed role's blank ladder row only" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   [ -x "$SB_WORK/scripts/set-models.sh" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "set-models.sh drops a removed role's blank ladder row only"; teardown; return; }
   [ -f "$ad/refactorer-worker.md" ] && grep -qE '^\| \*\*Refactorer' "$orch" || { skp "set-models.sh drops a removed role's blank ladder row only" "this tree ships no Refactorer pin or ladder row"; teardown; return; }
@@ -3087,7 +3089,7 @@ case_model_seam_fixtures_ignore_live_model_state() {
   cf_reset
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "the model-seam fixture ignores the live tree's model state" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local before="$SB_TMP/seed.before" used="$SB_TMP/used-tree" real_root="$REAL_REPO_ROOT" d out rc
   cp -R "$SB_WORK/.claude" "$before"
@@ -3106,7 +3108,7 @@ case_model_seam_fixtures_ignore_live_model_state() {
   # Seed again, from the used tree.
   rm -rf "$SB_WORK/.claude"
   REAL_REPO_ROOT="$used"
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   REAL_REPO_ROOT="$real_root"
   local d2; d2="$(diff -r "$before" "$SB_WORK/.claude" 2>&1)"
   [ -z "$d2" ] \
@@ -3125,7 +3127,7 @@ case_set_models_list_changes_nothing() {
   cf_reset
   make_sandbox
   local ad orch
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh --list changes nothing" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --list changes nothing"; teardown; return; }

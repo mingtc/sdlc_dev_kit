@@ -366,7 +366,7 @@ export KIT_PROGRESS_DIR="$RUN_PROGRESS_SCRATCH"
 # (scripts/lib/qa-gate.sh kit_trunk_gate_check): ON by default, so the cases that need a card to move stay about their
 # own subject. The cases that are about the gate unset both (landing.sh _mvg_run).
 export MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true
-trap 'teardown; rm -rf "$RUN_PROGRESS_SCRATCH" "$RUN_GIT_HOME"' EXIT
+trap 'teardown; _scratch_remove; rm -rf "$RUN_PROGRESS_SCRATCH" "$RUN_GIT_HOME"' EXIT
 
 # ── THE CASE LIST. Explicit for ORDER, derived for COMPLETENESS. ─────────────
 # The array is the smoke list and the cases that must run first, ending with case_isolation. The rest of the cases

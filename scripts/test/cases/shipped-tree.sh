@@ -4039,6 +4039,7 @@ case_manifest_walking_checks_see_pack_members() {
   local kp="$REAL_SCRIPTS/lib/kitpack.sh" t got w i1='py''thon3' pack n nm=0 want members
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "$L"; return; }
   t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$t"
   mkdir -p "$t/r/process" "$t/r/scripts/lib" "$t/r/packs" "$t/src/modules/pk/hooks"
   cp "$kp" "$t/r/scripts/lib/kitpack.sh"
   printf 'name: pk\n' > "$t/src/modules/pk/module.manifest"

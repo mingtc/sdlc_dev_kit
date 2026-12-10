@@ -16,7 +16,7 @@ case_set_models_writes_an_id_as_given_or_refuses_it_and_pins_only_the_frontmatte
   cf_reset
   make_sandbox
   local ad orch sm="$SB_WORK/scripts/set-models.sh" snap="$SB_TMP/claude.before" out rc row cls model effort eff
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh refuses an id it cannot write as given" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "set-models.sh id shape"; teardown; return; }
   cp -R "$SB_WORK/.claude" "$snap"

@@ -1434,7 +1434,7 @@ case_lived_probe_has_one_authoring_site() {
   # already carried and proves nothing about the library.
   publish_sandbox
   local sig pre
-  sig="$(_lived_signals)"
+  sig="$(_lived_signals)" || _fixture_die "_lived_signals died; its message is above"
   [ -z "$sig" ] \
     || _fixture_die "case_lived_probe_has_one_authoring_site: the sandbox already carries lived signal(s) — $(printf '%s' "$sig" | tr '\n' ';') — so kit-init would refuse and arm [g] would run whatever the plant did."
   pre="$(cb_run)"

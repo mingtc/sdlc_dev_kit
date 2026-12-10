@@ -600,6 +600,7 @@ case_a_pointer_to_the_last_line_of_a_file_with_no_final_newline_resolves() {
   cf_reset
   local r row cell want ev
   r="$(mktemp -d)" || _fixture_die "case_a_pointer_to_the_last_line_of_a_file_with_no_final_newline_resolves: mktemp -d failed"
+  _scratch_register "$r"
   printf 'first\nthe product line' > "$r/two.txt"
   printf 'the only line' > "$r/one.txt"
   printf 'first\nsecond\n' > "$r/ends.txt"

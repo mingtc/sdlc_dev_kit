@@ -84,6 +84,7 @@ case_no_script_checks_syntax_by_reading_the_text_on_stdin() {
     done
   }
   d="$(mktemp -d)" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$d"
   printf '%s\n' 'printf "%s\n" "$t" | bash -n 2>/dev/null' 'echo "$t" | sh -n' 'bash -n - < "$f"' 'bash -n <<< "$t"' \
     'bash -n -c "$t" 2>/dev/null' 'bash -n "$file"' '[ -f "$s" ] || bash -n "$s" || exit 1' '# printf "%s\n" "$t" | bash -n   (a comment)' > "$d/planted.sh"
   hits="$(_stdin_syntax_uses "$d/planted.sh")"
@@ -135,6 +136,7 @@ case_no_script_writes_an_unbraced_name_against_a_non_ascii_byte() {
     done
   }
   d="$(mktemp -d "${TMPDIR:-/tmp}/kit-unbraced.XXXXXX")" || { cf "(instrument) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$d"
   # The planted lines are written with the dash and the accent as octal bytes, so this file holds none of the shapes it refuses.
   printf 'echo "a $n\342\200\224 b"\necho "$long_name_2\303\251"\n$v\342\206\222\n  cf "left: $left\342\200\246"\n' > "$d/planted.sh"
   printf 'echo "${n}\342\200\224"\necho "$n \342\200\224"\necho "\\$n\342\200\224"\necho "$1\342\200\224 $?\342\200\224"\n# echo "$n\342\200\224"   (a comment)\necho "$(n)\342\200\224"\n' > "$d/controls.sh"

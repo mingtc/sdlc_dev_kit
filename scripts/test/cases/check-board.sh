@@ -2637,7 +2637,7 @@ case_check_board_graduation_enabled_without_receipt() {
 
   # ASSERT THE PREMISE: no receipt. With one, the case would pass for the reason every other
   # case already covers and prove nothing about the other signals.
-  local _sig; _sig="$(_lived_signals)"
+  local _sig; _sig="$(_lived_signals)" || _fixture_die "_lived_signals died; its message is above"
   printf '%s' "$_sig" | grep 'stamp receipt' >/dev/null \
     && _fixture_die "case_check_board_graduation_enabled_without_receipt: the sandbox carries a stamp receipt, so this case would be enabled by the signal every other case already builds and would prove nothing about the other three."
   printf '%s' "$_sig" | grep 'issue file' >/dev/null \
@@ -2681,7 +2681,7 @@ case_check_board_graduation_not_run_direction() {
 
   # ASSERT THE PREMISE: no lived signal at all, or this case tests the other direction while
   # reporting on this one.
-  local _sig; _sig="$(_lived_signals)"
+  local _sig; _sig="$(_lived_signals)" || _fixture_die "_lived_signals died; its message is above"
   [ -z "$_sig" ] \
     || _fixture_die "case_check_board_graduation_not_run_direction: the fixture carries lived signal(s) — $(printf '%s' "$_sig" | tr '\n' ';') — so the arm WILL run and this case is the enabling direction wearing the not-run name."
 
@@ -3062,7 +3062,7 @@ case_check_board_model_pins_arm() {
   cf_reset
   make_sandbox
   local ad orch out sec label f
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "arm (s): model pins vs the ladder" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh" rec="$SB_WORK/.claude/model-pins.record"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "arm (s): model pins vs the ladder"; teardown; return; }
@@ -3194,7 +3194,7 @@ case_check_board_arm_s_names_the_blank_ladder_rows() {
   cf_reset
   make_sandbox
   local ad orch out sec line n want s v_blank
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "arm (s): blank ladder rows" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   _rows_in_table() {  # the table data rows (a backticked cell) of the doc's Model & effort section
     awk '/^## /{ s = ($0 ~ /^## Model & effort contract/) } s && /^\|/ && /`/ { c++ } END { print c + 0 }' "$1"
@@ -3675,7 +3675,7 @@ case_set_models_second_call_moves_the_ladder_row() {
   cf_reset
   make_sandbox
   local ad orch out sec cls row
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then skp "a second set-models.sh --class moves the ladder row" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local rec="$SB_WORK/.claude/model-pins.record"
   [ -x "$SB_WORK/scripts/set-models.sh" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "a second set-models.sh --class moves the ladder row"; teardown; return; }
@@ -5665,7 +5665,7 @@ case_check_board_declared_none_answers_one_member_one_glob_one_row() {
 
   # ── Ladder rows: the marker anywhere in the row answers it; an unanswered row warns. ───
   local ad orch n_all n_marked
-  read -r ad orch <<<"$(_seed_provisioning_sandbox)"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
   if [ -z "$ad" ]; then
     skp "check-board declared-none (model rows)" "no .claude/agents + roles in the real tree"
   else

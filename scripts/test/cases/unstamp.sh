@@ -120,6 +120,7 @@ case_unstamp_accepts_only_what_the_old_manifest_row_proves() {
   [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree (the migration is deleted two releases after the stamping stopped)"; return; }
   local d old v
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   old="$d/old"; _us_old_kit "$old"
   _us_tree() {  # <name> <prefix> <trunk> [<roles>] — a stamped copy of the old kit, at $d/<name>
     cp -R "$old" "$d/$1"; _us_legacy_stamp "$d/$1" "$2" "$3" "${4:-}"
@@ -183,6 +184,7 @@ case_unstamp_proves_the_shipped_documents_for_a_trunk_named_like_their_own_words
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifest with"; return; }
   local d old t v want
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   old="$d/old"; _us_old_kit "$old" nomanifest
   rm -rf "$old/.claude/roles" "$old/.claude/templates"; mkdir -p "$old/.claude"
   cp -R "$REAL_REPO_ROOT/.claude/roles" "$old/.claude/roles"; cp -R "$REAL_REPO_ROOT/.claude/templates" "$old/.claude/templates"

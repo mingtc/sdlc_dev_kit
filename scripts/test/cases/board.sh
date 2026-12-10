@@ -3948,7 +3948,7 @@ case_trunk_cases_reach_step_3_under_a_global_default_branch() {
   cf_reset
   local L="the trunk-chain cases reach step 3 while the global git config sets init.defaultBranch"
   local fake log c res ran="" skipped="" planted="machine-default"
-  fake="$(mktemp -d)"; log="$(mktemp)"
+  fake="$(mktemp -d)"; _scratch_register "$fake"; log="$(mktemp)"
   # The planted name is neither the sandbox's trunk nor the last-resort constant, so an answer
   # read from it cannot pass for either.
   printf '[init]\n\tdefaultBranch = %s\n' "$planted" > "$fake/.gitconfig"

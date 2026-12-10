@@ -122,6 +122,7 @@ case_pack_round_trip_is_byte_equal() {
   local kp="$REAL_SCRIPTS/lib/kitpack.sh" t out rc
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "a pack built from twelve files verifies and unpacks to the same files, bytes and executable bits, clean and under a hostile git configuration"; return; }
   t="$(mktemp -d)" || _fixture_die "case_pack_round_trip_is_byte_equal: no scratch directory"
+  _scratch_register "$t"
   _pkc_fixture "$t/src" || _fixture_die "case_pack_round_trip_is_byte_equal: the fixture was not written"
 
   sh "$kp" build "$t/src" "$t/clean.kitpack" demo 1700000000 >/dev/null 2>&1 || cf "(a) the clean build failed"
@@ -160,6 +161,7 @@ case_pack_is_a_function_of_its_members() {
   local kp="$REAL_SCRIPTS/lib/kitpack.sh" t sh_
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no builder to drive"; finish "a pack's bytes are a function of its members and the epoch"; return; }
   t="$(mktemp -d)" || _fixture_die "case_pack_is_a_function_of_its_members: no scratch directory"
+  _scratch_register "$t"
   _pkc_fixture "$t/src" || _fixture_die "case_pack_is_a_function_of_its_members: the fixture was not written"
   sh "$kp" build "$t/src" "$t/base.kitpack" demo 1700000000 >/dev/null 2>&1 || cf "(a) the base build failed"
 
@@ -196,6 +198,7 @@ case_pack_reader_refuses_hostile_members() {
   local kp="$REAL_SCRIPTS/lib/kitpack.sh" t row name mode path want out rc n
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "each hostile pack is refused with nothing written"; return; }
   t="$(mktemp -d)" || _fixture_die "case_pack_reader_refuses_hostile_members: no scratch directory"
+  _scratch_register "$t"
   n=0
 
   # name|mode|path|the text the refusal must carry ('-' when git may refuse first)
@@ -272,6 +275,7 @@ case_pack_reader_refuses_to_overwrite() {
   local kp="$REAL_SCRIPTS/lib/kitpack.sh" t before out rc real
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "unpack never overwrites and never writes through a link"; return; }
   t="$(mktemp -d)" || _fixture_die "case_pack_reader_refuses_to_overwrite: no scratch directory"
+  _scratch_register "$t"
   _pkc_fixture "$t/src" || _fixture_die "case_pack_reader_refuses_to_overwrite: the fixture was not written"
   sh "$kp" build "$t/src" "$t/p.kitpack" demo 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_reader_refuses_to_overwrite: the pack was not built"
 
@@ -327,6 +331,7 @@ case_pack_reader_runs_on_the_floor() {
   local kp="$REAL_SCRIPTS/lib/kitpack.sh" t u p farm w sh_ out
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "the reader runs with only git and the floor's utilities on PATH"; return; }
   t="$(mktemp -d)" || _fixture_die "case_pack_reader_runs_on_the_floor: no scratch directory"
+  _scratch_register "$t"
   farm="$t/farm"; mkdir "$farm"
   for u in cat chmod cmp diff dirname find git head mkdir mktemp mv rm sed sh sort tr wc dash; do
     p="$(_pkc_which "$u" || true)"
@@ -422,6 +427,7 @@ case_pack_programs_stay_on_the_floor() {
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "no shipped program, loose or packed, invokes an archiver"; return; }
   [ -f "$man" ] || _fixture_die "case_pack_programs_stay_on_the_floor: process/KIT-MANIFEST is absent, which the startup guard should already have refused."
   t="$(mktemp -d)" || _fixture_die "case_pack_programs_stay_on_the_floor: no scratch directory"
+  _scratch_register "$t"
   w1="t""ar"; w2="un""zip"   # built from parts: this file's own text is part of the harness population
 
   # THE CONTROL: a tree with a manifest, one loose program that calls an archiver, one clean, and a pack holding the same two.
@@ -464,6 +470,7 @@ case_pack_survives_the_adopters_git_attributes() {
   attr="$REAL_REPO_ROOT/$dir/.gitattributes"
   [ -f "$attr" ] || { cf "$dir/.gitattributes is not shipped: a root attribute line such as '* text eol=crlf' would rewrite every pack in a clone"; finish "a pack survives a root .gitattributes that forces CRLF"; return; }
   t="$(mktemp -d)" || _fixture_die "case_pack_survives_the_adopters_git_attributes: no scratch directory"
+  _scratch_register "$t"
   _pkc_fixture "$t/src" || _fixture_die "case_pack_survives_the_adopters_git_attributes: the fixture was not written"
   # stored, not deflated, with a member that carries an ident keyword: its bytes are then in the bundle for a filter or ident rule to reach
   printf '%s\n' '$Id$' > "$t/src/ident.txt"
@@ -594,6 +601,7 @@ _pkc_pack_failing() {
 case_pack_unpack_then_remove_leaves_the_tree_as_it_was() {
   cf_reset
   local t; t="$(mktemp -d)" || _fixture_die "case_pack_unpack_then_remove_leaves_the_tree_as_it_was: no scratch directory"
+  _scratch_register "$t"
   [ -f "$REAL_SCRIPTS/pack.sh" ] || { cf "scripts/pack.sh is absent: there is no verb to drive"; finish "pack.sh unpack then remove leaves the tree as it was"; rm -rf "$t"; return; }
   _pkc_project "$t/p" || _fixture_die "case_pack_unpack_then_remove_leaves_the_tree_as_it_was: the project was not built"
   cp -R "$t/p" "$t/before"
@@ -693,6 +701,7 @@ _pkc_fold_row() {
 case_pack_remove_keeps_an_edited_member() {
   cf_reset
   local t; t="$(mktemp -d)" || _fixture_die "case_pack_remove_keeps_an_edited_member: no scratch directory"
+  _scratch_register "$t"
   [ -f "$REAL_SCRIPTS/pack.sh" ] || { cf "scripts/pack.sh is absent: there is no verb to drive"; finish "pack.sh remove keeps an edited member"; rm -rf "$t"; return; }
   _pkc_project "$t/p" || _fixture_die "case_pack_remove_keeps_an_edited_member: the project was not built"
   _pkc_pack unpack fix
@@ -772,6 +781,7 @@ case_pack_remove_keeps_an_edited_member() {
 case_pack_refusals_name_their_next_step() {
   cf_reset
   local t row want rc; t="$(mktemp -d)" || _fixture_die "case_pack_refusals_name_their_next_step: no scratch directory"
+  _scratch_register "$t"
   [ -f "$REAL_SCRIPTS/pack.sh" ] || { cf "scripts/pack.sh is absent: there is no verb to drive"; finish "every pack.sh refusal names its next step"; rm -rf "$t"; return; }
   _pkc_project "$t/p" || _fixture_die "case_pack_refusals_name_their_next_step: the project was not built"
   local n0; n0="$(_pkc_nfiles "$t/p/scripts")"
@@ -918,6 +928,7 @@ _smk_pack() {
 case_pack_verify_reports_a_partly_unpacked_pack() {
   cf_reset
   local t; t="$(mktemp -d)" || _fixture_die "case_pack_verify_reports_a_partly_unpacked_pack: no scratch directory"
+  _scratch_register "$t"
   local L="pack.sh verify refuses a pack the tree holds only partly (rule pack-partly-unpacked), with the count and a Next: that unpacks it, by name and over every pack, and passes it packed or unpacked"
   [ -f "$REAL_SCRIPTS/pack.sh" ] || { cf "scripts/pack.sh is absent: there is no verb to drive"; finish "$L"; rm -rf "$t"; return; }
   _pkc_project "$t/p" || _fixture_die "case_pack_verify_reports_a_partly_unpacked_pack: the project was not built"
@@ -957,6 +968,7 @@ case_run_says_how_many_cases_are_in_a_pack() {
   local P="case_" t fx names dir ext core iso i n m after rc
   names="$(_pkc_names)"; dir="${names%% *}"; ext="${names#* }"; ext="${ext%% *}"
   t="$(mktemp -d)" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: no scratch directory"
+  _scratch_register "$t"
   core="${P}fx_core"; iso="${P}isolation"; fx="$t/fx"
   _smk_mini "$fx" "$core" "$iso" || _fixture_die "case_run_says_how_many_cases_are_in_a_pack: the miniature harness was not built (run.sh's CASES block moved?)"
   mkdir -p "$t/s1/scripts/test/cases" "$t/s2/modules/fxm/test/cases" "$t/s3/docs"
@@ -1070,6 +1082,7 @@ case_no_loose_harness_file_uses_a_helper_only_a_pack_defines() {
   tab="$(printf '\t')"
   names="$(_pkc_names)"; dir="${names%% *}"; ext="${names#* }"; ext="${ext%% *}"
   t="$(mktemp -d)" || _fixture_die "case_no_loose_harness_file_uses_a_helper_only_a_pack_defines: no scratch directory"
+  _scratch_register "$t"
   : > "$t/packed"; : > "$t/loose-defs"
   for pk in "$REAL_REPO_ROOT/$dir"/*."$ext"; do
     [ -f "$pk" ] || continue
@@ -1115,6 +1128,7 @@ case_defined_equals_listed_per_population() {
   cf_reset
   local P="case_" t fx core iso a b ghost orphan row want
   t="$(mktemp -d)" || _fixture_die "case_defined_equals_listed_per_population: no scratch directory"
+  _scratch_register "$t"
   core="${P}fx_core"; iso="${P}isolation"; a="${P}fx_list_a"; b="${P}fx_list_b"; ghost="${P}fx_ghost"; orphan="${P}fx_orphan"
   fx="$t/fx"; _smk_mini "$fx" "$core" "$iso" || _fixture_die "case_defined_equals_listed_per_population: the miniature harness was not built (run.sh's CASES block moved?)"
   printf ' %s() { ok "fx a ran"; }\n %s() { ok "fx b ran"; }\n' "$a" "$b" >> "$fx/scripts/test/cases/mini.sh"
@@ -1175,6 +1189,7 @@ case_unpack_all_restores_the_full_population() {
     if [ -z "$held" ]; then skp "$L" "scripts/test/CASE-LIST is on disk nowhere and no pack of this tree holds it, so there is no full population to restore. Next: restore the pack from the kit's zip."; return; fi
   fi
   t="$(mktemp -d)" || _fixture_die "case_unpack_all_restores_the_full_population: no scratch directory"
+  _scratch_register "$t"
   fx="$t/fx"; mkdir -p "$fx/scripts" "$fx/process" "$t/src/scripts/test/cases" || _fixture_die "case_unpack_all_restores_the_full_population: no fixture directory"
   cp -R "$HARNESS_DIR" "$fx/scripts/test" && cp -R "$REAL_SCRIPTS/lib" "$fx/scripts/" && cp "$REAL_SCRIPTS/config.sh" "$REAL_SCRIPTS/pack.sh" "$fx/scripts/" || _fixture_die "case_unpack_all_restores_the_full_population: the harness was not copied"
   : > "$fx/process/KIT-MANIFEST"
@@ -1255,6 +1270,7 @@ EOF_SMK_ARRAY
   done
   # (c) the tree that holds only what stays loose: the shipped files less every other case file and the lists of cases
   t="$(mktemp -d)" || _fixture_die "case_smoke_list_is_defined_and_alone_sufficient: no scratch directory"
+  _scratch_register "$t"
   F="$t/smoke"; mkdir -p "$F/process"
   while IFS= read -r rel; do
     [ -f "$REAL_REPO_ROOT/$rel" ] || continue
@@ -1287,6 +1303,7 @@ case_a_killed_readers_temp_file_does_not_stop_the_prune_and_a_signal_leaves_no_p
   cf_reset
   local L="pack.sh remove prunes a directory that holds only a killed reader's .kitpack.XXXXXX file and keeps one that holds anything else; an unpack ended by TERM while it tidies its record leaves no .wrote.part"
   local t; t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$t"
   [ -f "$REAL_SCRIPTS/pack.sh" ] || { cf "scripts/pack.sh is absent: there is no verb to drive"; finish "$L"; rm -rf "$t"; return; }
   _pkc_project "$t/p" || _fixture_die "${FUNCNAME[0]}: the project was not built"
   _pkc_pack unpack fix
