@@ -7,8 +7,9 @@
 notes ([`KIT-RELEASE-NOTES.md`](KIT-RELEASE-NOTES.md)) hold § How to upgrade, § How versions work, § Unreleased and
 the newest release. Upgrading by hand from an older tree: apply each entry here newer than your
 [`KIT-VERSION`](KIT-VERSION), newest first. An entry that points at a Changed, Added or Fixed entry means that
-release's own notes, which this file does not carry: `process/KIT-RELEASE-NOTES.md` at that release's tag in the
-repository the kit came from.
+release's own notes, which this file does not carry: `process/KIT-RELEASE-NOTES.md` inside that release's zip
+(`project-kit-vX.Y.Z.zip`, from where you downloaded this one). Your project's git history also holds the notes of
+every version it has had.
 
 ## [0.14.4] — 2026-12-09
 

@@ -15,6 +15,7 @@
 #   (a) a planted top-level definition in one file and an indented one in another (the incident's shape): named, with both files;
 #   (b) two top-level definitions: named; a name defined at top level once and indented in the SAME file: not named;
 #   (c) the same name indented in two files, and a definition inside a here-document: not named;
+#   (g) the other spellings of a definition, `function name {` and `name ( )`: read like `name()`. One made by `eval` is not read.
 #   (d) the loader of run.sh calls the check, refuses with exit 2 and a Next:, and does so before it sources a file;
 #   (e) this harness today: nothing is named.
 # =============================================================================
@@ -30,6 +31,13 @@ case_the_harness_refuses_a_function_name_two_of_its_files_define() {
   printf '%s\n' "cat ${hd}'EOT'" '_only_in_a_heredoc() { :; }' 'EOT' > "$d/c.sh"
   printf '%s\n' 'echo start' "cat ${hd}UNCLOSED" 'text that never ends the here-document' '_hidden_after_it() { :; }' > "$d/e.sh"
   printf '%s\n' '_top_then_later() { :; }' 'case_f() {' '  _top_then_later() { :; }' '}' > "$d/f.sh"
+  printf '%s\n' '_spaced_parens ( ) { :; }' 'function _keyword_only {' '  :' '}' 'function _keyword_both() { :; }' > "$d/g.sh"
+  printf '%s\n' 'case_h() {' '  function _spaced_parens { :; }' '  _keyword_only() { :; }' '  _keyword_both ( ) { :; }' '}' > "$d/h.sh"
+  out="$(_harness_duplicate_functions "$d/g.sh" "$d/h.sh")"
+  local n
+  for n in _spaced_parens _keyword_only _keyword_both; do
+    printf '%s\n' "$out" | grep -E "^$n: .*g\.sh.*h\.sh" >/dev/null || cf "(g) $n, defined in two files in another spelling, was not named: $(printf '%s' "$out" | tr '\n' '|')"
+  done
   out="$(_harness_duplicate_functions "$d/a.sh" "$d/b.sh" "$d/c.sh" "$d/e.sh" "$d/f.sh")"
   printf '%s\n' "$out" | grep -E '^_shared_helper: .*a\.sh.*b\.sh' >/dev/null || cf "(a) the top-level helper a second file redefines in a case body was not named with both files: $(printf '%s' "$out" | tr '\n' '|')"
   printf '%s\n' "$out" | grep -E '^_twice: .*a\.sh.*b\.sh' >/dev/null || cf "(b) two top-level definitions of one name were not named: $(printf '%s' "$out" | tr '\n' '|')"

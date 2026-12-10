@@ -877,10 +877,10 @@ _fence_shape_ids() {
 # CASE — THE FENCE RULE IS COMMONMARK'S: an opener indented by at most three spaces (relative to the item, inside a
 # list item, so an AC's own fence may sit deeper), a closer of the same
 # character at least as long with nothing after it, no backtick in a backtick fence's info string; an unclosed fence
-# runs to the end of the card. One rule for the id reader, the bullet readers, the section reader and the forks
-# derivation's heading reader. Rows: each shape's ids against the expected set (a module's reader case may read the
-# same shapes); (r) a heading after an unclosed fence is no heading for the forks reader; (s) a '## Out of Scope'
-# inside a longer outer fence is no heading; (t) a fence an AC's item holds, up to six columns in (four
+# runs to the end of the card. One rule for the id reader, the bullet readers and the section reader.
+# Rows: each shape's ids against the expected set (a module's reader case may read the
+# same shapes); (r) the fence flags mark every line after an unclosed fence as inside it; (s) they mark a
+# '## Out of Scope' inside a longer outer fence as inside it; (t) a fence an AC's item holds, up to six columns in (four
 # spaces, five, a tab), hides the checklist-looking line it holds from the stray check; (u) a fence never closed is
 # found, by the line that opened it, in a card where it sits in an item, in Context or at the top level, and in none
 # of the cards that close theirs.
@@ -904,12 +904,12 @@ case_qa_gate_fence_rule_shapes() {
     got_f="$(_fence_shape "$shape" | bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_fence_flags' _ "$REAL_SCRIPTS" 2>&1 | tr -d '\n')"
     [ "$got_f" = "$want_f" ] || cf "(x, $shape) the core reads the fence lines as '$got_f': CommonMark has '$want_f'"
   done
-  # the forks reader's headings: the flags the derivation reads mark a fence delimiter or a line inside one
+  # the fence flags, line by line: 1 for a fence delimiter or a line inside one
   local f="\`\`\`" flags
   flags="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "$2" "## Out of Scope" "- x" | _qav_fence_flags | tr "\n" " "' _ "$REAL_SCRIPTS" "$f" 2>&1)"
-  [ "$flags" = "1 1 1 " ] || cf "(r) a heading after an unclosed fence is inside it for the forks reader: flags '$flags', want '1 1 1 '"
+  [ "$flags" = "1 1 1 " ] || cf "(r) a heading after an unclosed fence is not flagged as inside it: flags '$flags', want '1 1 1 '"
   flags="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "\`\`\`\`" "\`\`\`" "## Out of Scope" "\`\`\`" "\`\`\`\`" "## Activity" | _qav_fence_flags | tr "\n" " "' _ "$REAL_SCRIPTS" 2>&1)"
-  [ "$flags" = "1 1 1 1 1 0 " ] || cf "(s) a heading inside a longer outer fence is no heading: flags '$flags', want '1 1 1 1 1 0 '"
+  [ "$flags" = "1 1 1 1 1 0 " ] || cf "(s) a heading inside a longer outer fence is not flagged as inside it: flags '$flags', want '1 1 1 1 1 0 '"
   # (t) a fence inside an AC's item, deeper than three spaces, hides what it holds from the stray check
   local st
   for shape in item-four item-five item-tab deep-nested ten-item quote-fence; do
@@ -945,7 +945,7 @@ case_qa_gate_fence_rule_shapes() {
   msg="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_refuse_unclosed_fence X-1 "$2"' _ "$REAL_SCRIPTS" "$uo $ue" 2>&1)"
   case "$msg" in *"opens on line $uo inside a list item or quote that ends on line $ue"*) : ;; *) cf "(w) the refusal for a fence its quote ended does not name lines $uo and $ue: $(printf '%s' "$msg" | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$msg" in *"Next:"*"'>' markers"*) : ;; *) cf "(w) the Next: for a fence its quote ended does not name the '>' markers: $(printf '%s' "$msg" | tr '\n' '|' | cut -c1-400)" ;; esac
-  finish "the fence rule reads these shapes the way CommonMark does (a ~~~ block holding a backtick line, a longer outer fence, an unclosed fence, a four-space and a tab indent, an inline span, a closing line with trailing text, a fence inside a list item, an unclosed fence in Context, and a fence four spaces, five spaces and a tab deep inside an AC item), the forks reader's heading test treats an unclosed fence and a longer outer fence by the same rule, a checklist-looking line inside an AC item's deep fence is no stray, and the line that opened a fence nothing closes is found"
+  finish "the fence rule reads these shapes the way CommonMark does (a ~~~ block holding a backtick line, a longer outer fence, an unclosed fence, a four-space and a tab indent, an inline span, a closing line with trailing text, a fence inside a list item, an unclosed fence in Context, and a fence four spaces, five spaces and a tab deep inside an AC item), the fence flags mark a heading after an unclosed fence, and one inside a longer outer fence, as inside it, a checklist-looking line inside an AC item's deep fence is no stray, and the line that opened a fence nothing closes is found"
 }
 
 # =============================================================================
