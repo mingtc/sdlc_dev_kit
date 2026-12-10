@@ -2581,7 +2581,8 @@ else
     w_find=""; w_ok=""
     if [ -e "$CB_TREE/scripts/run-it.sh" ]; then
       if [ ! -x "$CB_TREE/scripts/run-it.sh" ]; then
-        w_find="scripts/run-it.sh is not executable, so the profile's ./scripts/run-it.sh cannot run it. Next: chmod +x scripts/run-it.sh and commit the mode"
+        # kit-route: chmod +x scripts/run-it.sh => the operator's act, named so on this line
+        w_find="scripts/run-it.sh is not executable, so the profile's ./scripts/run-it.sh cannot run it. Next: the operator's act (the unattended profile allows no chmod and no edit of this script): chmod +x scripts/run-it.sh and commit the mode"
       elif [ "$(w_allows ./scripts/run-it.sh)" != yes ]; then
         w_find="$w_pn does not allow ./scripts/run-it.sh. Next: add \"Bash(./scripts/run-it.sh)\" to its allow list and \"Edit(scripts/run-it.sh)\" to its deny list, as the shipped .claude/settings.unattended.json.example holds them"
       else
