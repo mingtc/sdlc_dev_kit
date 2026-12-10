@@ -354,9 +354,9 @@ function devPrompt(issue, fixNotes) {
   const roleDoc = role === 'Refactorer' ? '.claude/roles/refactorer.md' : '.claude/roles/dev.md'
   const workMode = issue.docsPath
     ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need a code path, STOP and return blocked: mis-scoped.`
-    : `CODE PATH: your working directory is your own working copy. Branch there with git switch -c ${issue.branch} ${CFG.remote}/${CFG.trunk}, and work, commit and push there (never cd <dir> or git -C <dir>). Last, run git switch --detach, which frees the branch for QA.`
+    : `CODE PATH: in your own working copy, git switch -c ${issue.branch} ${CFG.remote}/${CFG.trunk}; work, commit and push there; last, git switch --detach (it frees the branch for QA).`
   const resume = fixNotes
-    ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch, in your own working copy (git switch ${issue.branch}, do not recreate it; last, git switch --detach)`}:\n${fixNotes}`
+    ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch (git switch ${issue.branch}, do not recreate it; last, git switch --detach)`}:\n${fixNotes}`
     : `Fresh pickup: if the issue file is still in progress/todo/, move it todo → in_progress via ./scripts/move-issue.sh ${issue.id} in_progress --role ${role} --note "picked up"; if a stopped earlier attempt already moved it, skip the move. ${workMode}${restart}`
   return `Wear the **${role} hat** per ${roleDoc} for issue ${issue.id} (${issue.title}).
 ${COMMON}${wt}
