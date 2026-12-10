@@ -10,6 +10,13 @@ the newest release. Upgrading by hand from an older tree: apply each entry here 
 release's own notes, which this file does not carry: `process/KIT-RELEASE-NOTES.md` at that release's tag in the
 repository the kit came from.
 
+## [0.14.4] — 2026-12-09
+
+### Action required
+
+- **The unattended profile now allows the `Workflow` tool, and `/orchestrate`'s unattended route names only spellings it allows: merge `"Workflow"` into the `allow` list of a copy of `.claude/settings.unattended.json.example` that you edited or launch with, and set the run id at launch.** Under the shipped profile the orchestrate skill's two phases called a tool with no rule, so `dontAsk` refused it, and the skill told the session to list the board with an `ls $(…)` substitution and to prefix commands with `KIT_PROGRESS_RUN=<id>`, both refused because a rule matches neither a substitution nor a leading assignment. The profile now holds the bare rule `"Workflow"`; the board is listed with `ls progress/*/`; a refused `Workflow` call (a copy without the rule) dispatches the same legs with the Agent tool; and each leg's brief says one command per call, no `cd <dir>;` and no `git -C <dir>`. **The run id is no longer chosen inside the session:** whoever launches an unattended `/orchestrate` sets `KIT_PROGRESS_RUN` in the launch environment, or in the `env` block of `.claude/settings.local.json` (check it is ignored first, and clear it when the run ends); the session reads it back from the day file, and a launch that sets none leaves the records ungrouped and the run report says so. A project that launches the shipped file in place receives the rule with the upgrade; the check below fails on a copy that lacks it.
+  Verify: ( for f in .claude/settings.unattended.json.example .claude/settings.unattended.json; do [ -f "$f" ] || continue; grep -qF -- '"Workflow"' "$f" || { echo "$f lacks the Workflow allow rule"; exit 1; }; done )
+
 ## [0.14.1] — 2026-12-03
 
 ### Action required
