@@ -6243,6 +6243,75 @@ case_check_board_scripts_against_the_manifest_holds_for_a_packed_member() {
 }
 
 # =============================================================================
+# CASE — check-board's [w] reads PROJECT.md's Run it row against the unattended profile, where the project runs unattended, and only reports.
+# A live run has one spelling the shipped profile allows, ./scripts/run-it.sh; a row naming another command with no rule for it parks every card
+# whose binding gate is that run, mid-night, which nothing else reads before the night. Rows, each against the board's own verdict:
+#   (attended) no project copy of the profile and KIT_UNATTENDED unset: a skipped line, no ⚠;
+#   (norule) KIT_UNATTENDED=1, Run it `go run ./cmd/svc`, no scripts/run-it.sh: a ⚠ naming the command and scripts/run-it.sh;
+#   (copyrule) the same row with a project copy that allows it exactly: ✓;
+#   (script) scripts/run-it.sh present and executable, the shipped profile read: ✓; (stalerow) the same, with the row still naming the refused
+#   command: a ⚠ saying to name the script in the row; (copymiss) a copy without its rule: a ⚠ naming the rule;
+#   (mode) the script not executable: a ⚠; (named) the row names ./scripts/run-it.sh, which is absent: a ⚠.
+# =============================================================================
+_cb_w_row() {  # <Run it cell>: rewrite PROJECT.md's Run it row
+  awk -v c="$1" -F'|' 'BEGIN { OFS = "|" } $2 ~ /^[ \t]*Run it[ \t]*$/ { print "| Run it | " c " |"; next } { print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
+}
+case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
+  cf_reset
+  make_sandbox
+  publish_sandbox
+  local out sec base head
+  [ -f "$SB_WORK/PROJECT.md" ] && grep -q '^| Run it |' "$SB_WORK/PROJECT.md" || { cf "the sandbox's PROJECT.md has no Run it row"; finish "arm [w] reads the Run it row against the unattended profile"; teardown; return; }
+  [ -f "$SB_WORK/.claude/settings.unattended.json.example" ] || { cf "the sandbox has no .claude/settings.unattended.json.example"; finish "arm [w] reads the Run it row against the unattended profile"; teardown; return; }
+  base="$( (unset KIT_UNATTENDED; cb_run) | grep '^── board-drift')"
+  # (attended)
+  out="$( (unset KIT_UNATTENDED; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  [ -n "$sec" ] || cf "no [w] section in the report — the arm is absent"
+  head="$(printf '%s\n' "$out" | grep '^\[w\]' | head -1)"
+  printf '%s\n' "$head" | grep -F 'reports only' >/dev/null || cf "[w]'s header does not carry the 'reports only' token: $head"
+  printf '%s\n' "$sec" | grep -F 'skipped' >/dev/null || cf "(attended) a project with no copy of the profile, not under KIT_UNATTENDED=1, is not skipped: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(attended) a ⚠ for a project not read as running unattended"
+  # (norule)
+  _cb_w_row '`go run ./cmd/svc`'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'go run ./cmd/svc' | grep -F 'scripts/run-it.sh' >/dev/null || cf "(norule) a Run it command the profile does not allow is not a ⚠ naming it and scripts/run-it.sh: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(norule) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
+  # (copyrule)
+  printf '{\n  "permissions": {\n    "allow": [\n      "Bash(./scripts/verify.sh:*)",\n      "Bash(go run ./cmd/svc)"\n    ],\n    "deny": [\n    ]\n  }\n}\n' > "$SB_WORK/.claude/settings.unattended.json"
+  _cb_republish
+  out="$( (unset KIT_UNATTENDED; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '✓' | grep -F 'go run ./cmd/svc' >/dev/null || cf "(copyrule) a project copy that allows the Run it command exactly is not a ✓ (read without KIT_UNATTENDED, the copy alone): $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  # (script)
+  rm -f "$SB_WORK/.claude/settings.unattended.json"
+  printf '#!/bin/sh\nexit 0\n' > "$SB_WORK/scripts/run-it.sh"; chmod +x "$SB_WORK/scripts/run-it.sh"; _cb_w_row '`./scripts/run-it.sh`'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '✓' | grep -F 'scripts/run-it.sh' >/dev/null || cf "(script) an executable scripts/run-it.sh under the shipped profile is not a ✓: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  # (stalerow) the script is there, but the row still names a command the profile refuses: a session that types the row is refused
+  _cb_w_row '`go run ./cmd/svc`'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'go run ./cmd/svc' | grep -F 'name ./scripts/run-it.sh' >/dev/null || cf "(stalerow) a Run it row naming a refused command beside an executable scripts/run-it.sh is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  _cb_w_row '`./scripts/run-it.sh`'; _cb_republish
+  # (copymiss)
+  printf '{\n  "permissions": {\n    "allow": [\n      "Bash(./scripts/verify.sh:*)"\n    ],\n    "deny": [\n    ]\n  }\n}\n' > "$SB_WORK/.claude/settings.unattended.json"; _cb_republish
+  out="$( (unset KIT_UNATTENDED; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'Bash(./scripts/run-it.sh)' >/dev/null || cf "(copymiss) a project copy without the run-it rule is not a ⚠ naming the rule: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(copymiss) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
+  rm -f "$SB_WORK/.claude/settings.unattended.json"
+  # (mode)
+  chmod -x "$SB_WORK/scripts/run-it.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/run-it.sh >/dev/null 2>&1; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'not executable' >/dev/null || cf "(mode) a scripts/run-it.sh that is not executable is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  # (named)
+  git -C "$SB_WORK" rm -q -f scripts/run-it.sh >/dev/null 2>&1; rm -f "$SB_WORK/scripts/run-it.sh"
+  _cb_w_row '`./scripts/run-it.sh`'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'not in this source' >/dev/null || cf "(named) a row naming an absent ./scripts/run-it.sh is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(named) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
+  finish "arm [w] reads PROJECT.md's Run it row against the unattended profile only where the project runs unattended (its own copy, or KIT_UNATTENDED=1), flags a run command no rule covers, a run-it script the profile cannot run or that is missing, passes an allowed one, and never moves the verdict"
+  teardown
+}
+
+# =============================================================================
 # CASE — arm [v] AT ITS EDGES: A FAILED MANIFEST READ, A SYMLINK, AND WORKING-TREE MODE.
 # (unreadable) when the manifest read fails the arm says DID NOT RUN and prints no "not in the
 # manifest" line, which would attribute every script to the project from a list it never read.

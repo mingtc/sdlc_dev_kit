@@ -47,6 +47,8 @@
 #       in `:`, or starting with a YAML indicator (advisory; never part of a landing's property check).
 #   (v) scripts/ against process/KIT-MANIFEST — a listed file missing from the trunk, and a script the
 #       manifest does not list (the project's own or a module's); presence only (advisory).
+#   (w) PROJECT.md's Run it row against the unattended profile, where the project runs unattended — a run
+#       command no rule covers, or a scripts/run-it.sh it cannot run (advisory).
 # After the lettered arms, scripts/check-board.d/<NN>-<name>.sh run as `[+<name>]` arms (the contract
 # is process/contracts/drift-report.md § 5, implemented at the loop below); they carry no letter, so
 # the letter lists below stay exact. Any other file there but README.md and dot files is named as not run.
@@ -2534,6 +2536,77 @@ else
   fi
 fi
 # END scripts-manifest arm
+
+# ── [w] PROJECT.md's Run it row against the unattended profile. A live run has one spelling the shipped profile
+#    allows, ./scripts/run-it.sh: starting a service with its settings takes `env`, a `VAR=` prefix or a background
+#    process, which no exact rule allows without allowing every command. So a project that runs unattended and names
+#    another run command, with no rule for it, parks every card whose binding gate is that run, mid-night. Read only
+#    where the project runs unattended: its own copy of the profile exists, or this run is under KIT_UNATTENDED=1
+#    (the profile sets it, so the start of an unattended session reads it). The profile read is the copy, else the
+#    shipped example; a rule covers the command when it is `Bash(<it>)` or a `Bash(<prefix>:*)` it starts with.
+#    Reports only. Removable: delete this block, BEGIN to END.
+echo
+echo "[w] The Run it row against the unattended profile (reports only; never changes the verdict below unless it could not run) — $(cb_src):"
+# BEGIN run-it arm
+w_prof="$CB_TREE/.claude/settings.unattended.json"
+[ -f "$w_prof" ] || w_prof=""
+if [ -z "$w_prof" ] && [ "${KIT_UNATTENDED:-}" != 1 ]; then
+  echo "      – not read: no .claude/settings.unattended.json, and KIT_UNATTENDED is not 1, so this project is not read as running unattended  (skipped)"
+else
+  [ -n "$w_prof" ] || w_prof="$CB_TREE/.claude/settings.unattended.json.example"
+  w_pn="${w_prof#"$CB_TREE"/}"
+  if [ ! -f "$w_prof" ] || [ ! -f "$CB_TREE/PROJECT.md" ]; then
+    echo "      – no $w_pn or no PROJECT.md in this source, so nothing was compared  (skipped)"
+  else
+    cb_rd_begin
+    # the first code span of the row's second cell: the command a person types
+    w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t]*Run it[ \t]*$/ { c = $3; if (match(c, /`[^`]+`/)) print substr(c, RSTART + 1, RLENGTH - 2); exit }' "$CB_TREE/PROJECT.md")"
+    # w_allows <command>: prints yes when an allow rule of the profile covers it (an awk that exits non-zero is a failed reader)
+    w_allows() {
+      cb_awk -v c="$1" '
+        /"allow"[ \t]*:/ { f = 1; next }
+        f && /\]/ { exit }
+        f && match($0, /"Bash\([^"]*\)"/) {
+          r = substr($0, RSTART + 6, RLENGTH - 8)
+          if (r == c) { hit = 1; exit }
+          if (r ~ /:\*$/) { p = substr(r, 1, length(r) - 2); if (c == p || index(c, p " ") == 1) { hit = 1; exit } }
+        }
+        END { if (hit) print "yes" }' "$w_prof"
+    }
+    w_find=""; w_ok=""
+    if [ -e "$CB_TREE/scripts/run-it.sh" ]; then
+      if [ ! -x "$CB_TREE/scripts/run-it.sh" ]; then
+        w_find="scripts/run-it.sh is not executable, so the profile's ./scripts/run-it.sh cannot run it. Next: chmod +x scripts/run-it.sh and commit the mode"
+      elif [ "$(w_allows ./scripts/run-it.sh)" != yes ]; then
+        w_find="$w_pn does not allow ./scripts/run-it.sh. Next: add \"Bash(./scripts/run-it.sh)\" to its allow list and \"Edit(scripts/run-it.sh)\" to its deny list, as the shipped .claude/settings.unattended.json.example holds them"
+      else
+        case "$w_cmd" in
+          ''|'<'*|none|./scripts/run-it.sh) w_ok="scripts/run-it.sh is there and executable, and $w_pn allows ./scripts/run-it.sh" ;;
+          *) if [ "$(w_allows "$w_cmd")" = yes ]; then w_ok="scripts/run-it.sh is there and executable, and $w_pn allows it and Run it's \`$w_cmd\`"
+             else w_find="Run it is \`$w_cmd\`, which $w_pn does not allow, though scripts/run-it.sh is there: a session that types the row is refused. Next: name ./scripts/run-it.sh in PROJECT.md's Run it row"; fi ;;
+        esac
+      fi
+    else
+      case "$w_cmd" in
+        ''|'<'*|none) w_ok="" ;;
+        ./scripts/run-it.sh) w_find="the Run it row names ./scripts/run-it.sh, which is not in this source. Next: write it (PROJECT.md § The binding gate)" ;;
+        *) if [ "$(w_allows "$w_cmd")" = yes ]; then w_ok="Run it is \`$w_cmd\`, which $w_pn allows"
+           else w_find="Run it is \`$w_cmd\`, which $w_pn does not allow, so an unattended Dev parks every card whose binding gate is this run. Next: write the run as scripts/run-it.sh (PROJECT.md § The binding gate)"; fi ;;
+      esac
+    fi
+    if cb_rd_dead; then
+      cb_rd_say "      "
+    elif [ -n "$w_find" ]; then
+      echo "      ⚠ $w_find"
+    elif [ -n "$w_ok" ]; then
+      echo "      ✓ $w_ok"
+    else
+      echo "      – the Run it row names no command and scripts/run-it.sh is absent: no live run to read  (skipped)"
+    fi
+    unset -f w_allows
+  fi
+fi
+# END run-it arm
 
 # ---------------------------------------------------------------------------
 # [+<name>] ARMS — scripts/check-board.d/<NN>-<name>.sh, run in file-name order after the lettered

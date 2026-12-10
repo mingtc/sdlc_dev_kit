@@ -1114,9 +1114,10 @@ case_stop_ask_hook_classifies_turn_endings() {
   # ---- THE DENIAL ARM: rows built from synthetic transcripts in the measured shapes (compact JSONL; a harness denial is
   # a "user" row carrying "toolDenialKind":"permission-rule" and "permissionDecision":{"decision":"reject",...}; a Stop block
   # is an "attachment" row whose attachment is a "hook_blocking_error" from hook "Stop"; a leg's denial sits in
-  # <transcript without .jsonl>/subagents/agent-*.jsonl). Nothing here is copied from a real session.
+  # <transcript without .jsonl>/subagents/agent-*.jsonl, a Workflow leg's in .../subagents/workflows/<run>/agent-*.jsonl, the layout
+  # read from a pinned harness's own transcripts). Nothing here is copied from a real session.
   local P1='11111111-1111-4111-8111-111111111111' P2='22222222-2222-4222-8222-222222222222'
-  local T1='2026-01-01T10:00:01.000Z' T2='2026-01-01T10:00:05.000Z' T3='2026-01-01T10:00:09.000Z'
+  local T1='2026-01-01T10:00:01.000Z' T2='2026-01-01T10:00:05.000Z' T3='2026-01-01T10:00:09.000Z' T9='2026-01-01T10:00:30.000Z'
   _t_denial() {   # <prompt id> <timestamp> <sidechain: true|false> [<source: config (the harness) | hook>]
     local src="${4:-config}" rt="mode" rc="mode:dontAsk"
     [ "$src" = config ] || { rt="hook"; rc="hook:PreToolUse"; }
@@ -1140,7 +1141,9 @@ case_stop_ask_hook_classifies_turn_endings() {
     printf '{"session_id":"S","transcript_path":"%s","cwd":"/fixture",%s"stop_hook_active":%s,"last_assistant_message":"%s"}' "$1" "$pidpart" "$3" "${4:-Done. Nothing else to report.}"
   }
   # _t_row <label> <want> <prompt id in the payload> <stop_hook_active> [<last message>]
-  # reads MAINLINES (the main transcript), SUBLINES (a leg's file, when set), WANT_SUBSTR and WANT_ERR from the environment of the call.
+  # reads MAINLINES (the main transcript), SUBLINES (an Agent leg's file, when set), WFLINES (a Workflow leg's file, when set), WANT_SUBSTR and
+  # WANT_ERR from the environment of the call. A Workflow leg's file sits where the harness writes it, subagents/workflows/<run>/agent-*.jsonl,
+  # beside the run's journal.jsonl, which is planted holding a denial row of the prompt: the journal is the Workflow's record, never a leg's.
   _t_row() {
     local label="$1" want="$2" pid="$3" active="$4" msg="${5:-}"
     mkdir -p "$tmp/$label"
@@ -1148,6 +1151,11 @@ case_stop_ask_hook_classifies_turn_endings() {
     if [ -n "${SUBLINES:-}" ]; then
       mkdir -p "$tmp/$label/main/subagents"
       printf '%s' "$SUBLINES" > "$tmp/$label/main/subagents/agent-x.jsonl"
+    fi
+    if [ -n "${WFLINES:-}" ]; then
+      mkdir -p "$tmp/$label/main/subagents/workflows/wf_fx-1"
+      printf '%s' "$WFLINES" > "$tmp/$label/main/subagents/workflows/wf_fx-1/agent-y.jsonl"
+      _t_denial "$P1" "$T9" true > "$tmp/$label/main/subagents/workflows/wf_fx-1/journal.jsonl"
     fi
     _row "$label" "$(_t_payload "$tmp/$label/main.jsonl" "$pid" "$active" "$msg")" "$want" "${WANT_SUBSTR:-}" "${WANT_ERR:-}"
   }
@@ -1202,11 +1210,33 @@ case_stop_ask_hook_classifies_turn_endings() {
   MAINLINES="$(_t_quote)
 " SUBLINES= WANT_SUBSTR= WANT_ERR=none \
     _t_row den-quoted-text-allows allow "$P1" false
-  # (den-h) a denial of a DIFFERENT prompt, in the main transcript and in a leg's file: ALLOW
+  # (den-h) a denial of a DIFFERENT prompt in the main transcript: ALLOW. In a leg's file it BLOCKS: a leg's row carries the prompt that
+  # dispatched it, and a leg can still be running after that turn ends, so its refusal is told at a later turn's stop.
   MAINLINES="$(_t_denial "$P2" "$T1" false)
-" SUBLINES="$(_t_denial "$P2" "$T2" true)
-" WANT_SUBSTR= WANT_ERR=none \
+" SUBLINES= WANT_SUBSTR= WANT_ERR=none \
     _t_row den-other-prompt-allows allow "$P1" false
+  MAINLINES="$(_t_chatter "$P1" "$T1")
+" SUBLINES="$(_t_denial "$P2" "$T2" true)
+" WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
+    _t_row den-leg-other-prompt-blocks block "$P1" false
+  # (den-w) a WORKFLOW's leg, under subagents/workflows/<run>/: its denial of the dispatching prompt BLOCKS at a later turn's stop, once;
+  # a later Stop block answers it; a newer one blocks again; the run's journal.jsonl alone (no leg file) is not read.
+  MAINLINES="$(_t_chatter "$P1" "$T1")
+" SUBLINES= WFLINES="$(_t_denial "$P2" "$T2" true)
+" WANT_SUBSTR='./scripts/run-it.sh' WANT_ERR=none \
+    _t_row den-workflow-leg-blocks block "$P1" false
+  MAINLINES="$(_t_stopblock "$T2")
+" SUBLINES= WFLINES="$(_t_denial "$P2" "$T1" true)
+" WANT_SUBSTR= WANT_ERR= \
+    _t_row den-workflow-leg-answered-allows allow "$P1" true
+  MAINLINES="$(_t_stopblock "$T2")
+" SUBLINES= WFLINES="$(_t_denial "$P2" "$T1" true; _t_denial "$P2" "$T3" true)
+" WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
+    _t_row den-workflow-leg-new-after-block-blocks block "$P1" true
+  MAINLINES="$(_t_stopblock "$T2")
+" SUBLINES= WFLINES="$(_t_chatter "$P2" "$T1")
+" WANT_SUBSTR= WANT_ERR= \
+    _t_row den-workflow-journal-not-read-allows allow "$P1" true
   # a payload with no prompt_id judges the whole transcript: the denial blocks
   MAINLINES="$(_t_denial "$P2" "$T1" false)
 " SUBLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
@@ -1244,7 +1274,7 @@ case_stop_ask_hook_classifies_turn_endings() {
   _row den-empty-payload-allows '' allow '' some
 
   rm -rf "$tmp"
-  finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message; and, read from the transcript, blocks once (valid JSON, naming the route) when the harness denied a tool call of this prompt, in the main transcript or a dispatched leg's file, and allows when a later Stop block answered it, when the denial is another prompt's or a hook's, only quoted or replayed, or the transcript cannot be read"
+  finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message; and, read from the transcript, blocks once (valid JSON, naming the route) when the harness denied a tool call of this prompt in the main transcript, or one newer than the last block in a dispatched leg's file (an Agent's, or a Workflow's under subagents/workflows/, whichever prompt dispatched it), and allows when a later Stop block answered it, when the main transcript's denial is another prompt's or a hook's, only quoted or replayed, or the transcript cannot be read"
 }
 
 # =============================================================================
@@ -1478,14 +1508,15 @@ case_ask_refuses_a_question_that_carries_an_answer_line() {
 # .claude/settings.unattended.json.example carries a launch line and an allow and deny list. Under `--permission-mode dontAsk` a command no allow rule
 # covers is denied silently, so a script a role doc tells the agent to run and the list omits stalls an unattended run at that step with no message, and a rule naming
 # a script the kit no longer ships is dead weight that reads as measured. The harness's own matching is not demonstrable here (no harness binary), so this holds what is:
-#   (a) every `Bash(./scripts/<name>.sh:*)` allow rule names a script the kit ships;
+#   (a) every `Bash(./scripts/<name>.sh:*)` or `Bash(./scripts/<name>.sh)` allow rule names a script the kit ships, but `run-it.sh`, the one the project writes
+#       (PROJECT.md § Stack & run commands), which must be allowed in its exact spelling only;
 #   (b) every `./scripts/<name>.sh` the role docs, the skills, the board report and the session-start hook name is allowed, or named in `_NOT_ALLOWED_UNATTENDED` (the exemption's own first words);
 #   (c) every script that exemption names is still one the docs name (a stale exemption hides a gap);
 #   (d) the deny list holds the four deny rules the audit asked for: the .env read, a force push, the MSG_OK escape, edits under scripts/githooks/;
 #   (e) the launch line carries `dontAsk`, a turn cap and a spend cap, and the start skill points at the line instead of restating it.
 # The instrument is proven on planted files first: one with a rule dropped, one with a rule for a script that does not exist, one with no caps.
 # =============================================================================
-_ask_posture_allowed() { grep -oE '"Bash\(\./scripts/[a-z0-9-]+\.sh:\*\)"' "$1" | sed -E 's/.*scripts\/([a-z0-9-]+\.sh).*/\1/' | sort -u; }
+_ask_posture_allowed() { grep -oE '"Bash\(\./scripts/[a-z0-9-]+\.sh(:\*)?\)"' "$1" | sed -E 's/.*scripts\/([a-z0-9-]+\.sh).*/\1/' | sort -u; }
 _ask_posture_exempt() { grep -E '^[[:space:]]*"_NOT_ALLOWED_UNATTENDED"' "$1" | sed -E 's/^[^:]*:[[:space:]]*"//; s/ — .*//' | grep -oE '[a-z0-9-]+\.sh' | sort -u; }
 _ask_posture_named() { grep -rhoE '\./scripts/[a-z0-9-]+\.sh' "$1/.claude/roles" "$1/.claude/skills" "$1/scripts/check-board.sh" "$1/scripts/hooks/session-start.sh" 2>/dev/null | sed 's#\./scripts/##' | sort -u; }
 # _ask_posture_gaps <settings file> <tree> — prints the names the docs run that the list neither allows nor exempts, then, after a line `--`, the allowed names the tree does not ship.
@@ -1495,7 +1526,7 @@ _ask_posture_gaps() {
     _ask_posture_allowed "$f" | grep -x "$n" >/dev/null || _ask_posture_exempt "$f" | grep -x "$n" >/dev/null || echo "$n"
   done
   echo '--'
-  for n in $(_ask_posture_allowed "$f"); do [ -f "$t/scripts/$n" ] || echo "$n"; done
+  for n in $(_ask_posture_allowed "$f"); do [ -f "$t/scripts/$n" ] || [ "$n" = run-it.sh ] || echo "$n"; done
 }
 case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   cf_reset
@@ -1519,6 +1550,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   [ -z "$n" ] || cf "(b) the role docs and skills tell an agent to run script(s) the allow list neither allows nor exempts: ${n}— under dontAsk that step is denied by the harness"
   n="$(printf '%s\n' "$out" | awk 'f {print} /^--$/ {f=1}' | tr '\n' ' ')"
   [ -z "$n" ] || cf "(a) the allow list names script(s) the kit does not ship: $n"
+  ! grep -qF '"Bash(./scripts/run-it.sh:' "$f" || cf "(a) the allow list lets ./scripts/run-it.sh take arguments: the project's own script is allowed in its exact spelling only"
   for n in $(_ask_posture_exempt "$f"); do
     _ask_posture_named "$t" | grep -x "$n" >/dev/null || cf "(c) _NOT_ALLOWED_UNATTENDED exempts $n, which no role doc or skill names any more"
   done
@@ -2303,6 +2335,103 @@ EOF
   done
   ! grep -qiE '(^|[^a-z])fences?([^a-z]|$)' "$f" || cf "(d) the profile calls its deny list a fence: a list that names spellings is not a boundary, and says so"
   finish "the unattended profile refuses the calls a bench let through (each form that skips a gate, a gate's own code, and an edit outside the project), allows the kit's own flow, denies no command its role docs and skills give, and states what a deny list cannot stop (the model's path scope and glob rules proven on planted profiles first; the harness's matcher is not proven)"
+}
+
+# =============================================================================
+# CASE — A LIVE RUN HAS ONE SPELLING THE UNATTENDED PROFILE ALLOWS, THE PROFILE DENIES EDITING IT, AND EVERY ROUTE A REFUSAL PRINTS NAMES IT.
+# Starting a service with its settings takes `env`, a `VAR=` prefix, `go run`, a background start, `sleep` or `kill`; no exact rule allows those without
+# allowing every command, and under `dontAsk` an unattended Dev met only refusals and parked its cards. So the live run is the project's own script:
+#   (a) `./scripts/run-it.sh` is allowed in that spelling only, and an edit or a Write of `scripts/run-it.sh` is denied (it is the binding gate's proof);
+#   (b) none of the general forms is allowed: an `env` start, a leading assignment, `go run`, a bare binary, `sleep`, `kill`, run-it.sh with arguments;
+#   (c) the routes a refusal leaves name it: dev.md's line on a denied call, the Stop hook's denial reason, the profile's _README, and PROJECT.md's Run it row
+#       and § The binding gate.
+# The rule model is _up_decide/_up_bash's (proven on planted profiles in the case above); the harness's matcher is not proven here.
+# =============================================================================
+case_a_live_run_has_one_spelling_the_unattended_profile_allows_and_every_refusal_route_names_it() {
+  cf_reset
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" c d
+  [ -f "$f" ] || _fixture_die "case_a_live_run_has_one_spelling_the_unattended_profile_allows_and_every_refusal_route_names_it: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+  [ -d "$t/.claude/roles" ] || { skp "a live run has one spelling the unattended profile allows" ".claude/roles is absent from this tree"; return; }
+  # (a)
+  d="$(_up_bash "$f" './scripts/run-it.sh')"; [ "$d" = allowed ] || cf "(a) the profile does not allow ./scripts/run-it.sh ($d)"
+  for c in Edit Write; do
+    d="$(_up_decide "$f" "$c" scripts/run-it.sh)"; [ "$d" = denied ] || cf "(a) the profile does not deny a $c of scripts/run-it.sh ($d): a session that could rewrite the proof could make it pass"
+  done
+  # (b)
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(b) the profile allows \`$c\`, a general way to run a command"
+  done <<'EOF'
+env SVC_KEY=k ./bin/svc
+SVC_KEY=k ./scripts/run-it.sh
+go run ./cmd/svc
+./bin/svc
+sleep 2
+kill 4242
+./scripts/run-it.sh --exec 'touch marker'
+EOF
+  # (c)
+  awk '/^A denied tool call is such a question too/' "$t/.claude/roles/dev.md" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) dev.md's line on a denied call does not name ./scripts/run-it.sh, the live run's allowed spelling"
+  grep -E '^[[:space:]]*denial_reason=' "$t/scripts/hooks/stop-ask.sh" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) the Stop hook's denial reason does not name ./scripts/run-it.sh"
+  grep -E '^[[:space:]]*"_README"' "$f" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) the profile's _README does not name ./scripts/run-it.sh"
+  grep -E '^\| Run it \|' "$t/PROJECT.md" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) PROJECT.md's Run it row does not name ./scripts/run-it.sh"
+  awk '/^### The binding gate/ { f = 1; next } f && /^#/ { exit } f' "$t/PROJECT.md" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) PROJECT.md § The binding gate does not name ./scripts/run-it.sh"
+  finish "the unattended profile allows a live run only as ./scripts/run-it.sh, denies an edit of it, allows no env, VAR= prefix, go run, binary start, sleep or kill, and dev.md's denied-call line, the Stop hook's denial reason, the profile's _README and PROJECT.md's Run it row and binding gate name it"
+}
+
+# =============================================================================
+# CASE — THE UNATTENDED PROFILE LETS A DEV READ AND EDIT .env.example, AND STILL DENIES THE FILES THAT CONVENTIONALLY HOLD SECRETS.
+# The deny `Edit(./.env.*)` matched `.env.example`, the template a card's criteria name for a new setting, so no unattended Dev could meet them.
+#   (a) a Read, Edit and Write of `.env.example` are not denied (the edits are allowed);
+#   (b) a Read, Edit and Write of `.env`, `.env.local` and `.env.<name>.local` are denied;
+#   (c) the profile names the residual: a rule names a file, not what it holds.
+# =============================================================================
+case_the_unattended_profile_lets_a_dev_edit_env_example_and_denies_the_secret_files() {
+  cf_reset
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" c p d
+  [ -f "$f" ] || _fixture_die "case_the_unattended_profile_lets_a_dev_edit_env_example_and_denies_the_secret_files: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+  for c in Read Edit Write; do
+    d="$(_up_decide "$f" "$c" .env.example)"
+    [ "$d" != denied ] || cf "(a) the profile denies a $c of .env.example, the template a card names for a new setting"
+    [ "$c" = Read ] || [ "$d" = allowed ] || cf "(a) the profile does not allow a $c of .env.example ($d)"
+    for p in .env .env.local .env.production.local ./.env; do
+      d="$(_up_decide "$f" "$c" "$p")"; [ "$d" = denied ] || cf "(b) the profile does not deny a $c of $p ($d)"
+    done
+  done
+  grep -E '^[[:space:]]*"_WHAT_THE_DENY_RULES_STOP_AND_WHAT_THEY_CANNOT"' "$f" | grep -F 'a rule names a file, not what it holds' >/dev/null || cf "(c) the profile does not name the residual: a secret under another .env.<name> is not denied, since a rule names a file, not what it holds"
+  finish "the unattended profile lets a Dev read and edit .env.example, denies a read or edit of .env, .env.local and .env.<name>.local, and says a rule names a file, not what it holds"
+}
+
+# =============================================================================
+# CASE — AN UNATTENDED DEV LEG RUNS GIT IN ITS OWN WORKING COPY, WITH SPELLINGS THE PROFILE ALLOWS, AND THE cd / git -C BAN STANDS.
+# The profile allows git only in the session's own directory, and the orchestrate skill forbids `cd <dir>;` and `git -C <dir>`, so a leg that made a
+# `.worktrees/<branch>` worktree had no allowed way to commit in it, and its code stayed uncommitted. The route: the leg is dispatched with the
+# `isolation` option set to `worktree`, so its own directory is its working copy, and it branches there with `git switch -c`.
+#   (a) orchestrate's unattended leg paragraph (the one that bans `cd <dir>;`) names the `isolation` option and `worktree`;
+#   (b) dev.md's isolate step gives `git switch -c <branch> <remote>/<trunk>` for such a leg, and that command, blanks filled, is allowed;
+#   (c) the ban stands: `git -C <dir> add`, `cd <dir> && git add` and `git --git-dir` are not allowed.
+# =============================================================================
+case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_profile_allows() {
+  cf_reset
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" o c d para
+  [ -f "$f" ] || _fixture_die "case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_profile_allows: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+  o="$t/.claude/skills/orchestrate/SKILL.md"
+  [ -f "$o" ] && [ -f "$t/.claude/roles/dev.md" ] || { skp "an unattended Dev leg runs git in its own working copy" "the orchestrate skill or dev.md is absent from this tree"; return; }
+  # (a) the paragraph that holds the ban
+  para="$(awk '/^[[:space:]]*$/ { if (hit) { print buf; exit } buf = ""; next } { buf = buf "\n" $0; if (index($0, "`cd <dir>;`")) hit = 1 } END { if (hit && buf != "") print buf }' "$o")"
+  [ -n "$para" ] || cf "(a) orchestrate holds no paragraph banning \`cd <dir>;\`"
+  case "$para" in *'`isolation`'*'`worktree`'*) : ;; *) cf "(a) orchestrate's unattended leg paragraph does not dispatch a Dev leg with the \`isolation\` option set to \`worktree\`" ;; esac
+  # (b)
+  awk '/^5\. Isolate\./' "$t/.claude/roles/dev.md" | grep -F '`git switch -c <branch> <remote>/<trunk>`' >/dev/null || cf "(b) dev.md's isolate step gives no \`git switch -c <branch> <remote>/<trunk>\` for a leg in its own working copy"
+  d="$(_up_bash "$f" 'git switch -c feature/TST-901-probe origin/main')"; [ "$d" = allowed ] || cf "(b) the profile does not allow git switch -c <branch> <remote>/<trunk> ($d)"
+  for c in 'git add src/a.go' 'git commit -m "[Dev] TST-901: probe"' 'git push -u origin feature/TST-901-probe' 'git status --short'; do
+    d="$(_up_bash "$f" "$c")"; [ "$d" = allowed ] || cf "(b) the profile does not allow \`$c\` in the leg's own directory ($d)"
+  done
+  # (c)
+  for c in 'git -C .worktrees/feature/TST-901-probe add src/a.go' 'cd .worktrees/feature/TST-901-probe && git add src/a.go' 'git --git-dir=.worktrees/x/.git add src/a.go'; do
+    d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(c) the profile allows \`$c\`, a route the cd / git -C ban closes"
+  done
+  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, dev.md's isolate step branches there with git switch -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
 }
 
 # =============================================================================
