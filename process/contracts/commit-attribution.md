@@ -84,7 +84,8 @@ here, in a separate hook, or by review is your call; that it is a rule is not.
    time, the commit does not exist afterwards, and the author is shown the rule and a valid
    example. Any other entrance is counted by item 3.
 3. The history can be filtered by role, and the count of unattributed commits in any recent
-   window is **zero** — a number the drift report states rather than assumes.
+   window is **zero** — a number the drift report states rather than assumes. An acknowledged commit is
+   listed and not counted ([`drift-report.md`](drift-report.md) invariant 5), so zero means none left unanswered.
 
 ## 5. MINIMAL INTERFACE
 

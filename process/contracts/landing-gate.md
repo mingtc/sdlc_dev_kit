@@ -56,7 +56,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   *Why:* the two halves diverging is exactly the drift the board exists to prevent.
 - **A red gate leaves the repository untouched.** Every check runs before the first mutation.
   *Why:* a partial landing is harder to diagnose than no landing.
-- **A landing whose publication fails is reported as NOT LANDED, in the run's own output and the progress record, and the item is left where it was.** The
+- **A landing whose publication fails is reported as failed, in the run's own output and the progress record, saying the item was not advanced, and the item is left where it was.** The
   merge existing locally is not the landing; the trunk commit reaching the publication target is. The item's own log is not written: a card that said
   "publication failed" would itself be a board change that has not been published.
   *Why:* the board is the artifact everyone else reads, and a board claiming a landing that sits

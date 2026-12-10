@@ -195,5 +195,6 @@ can wait, nor the reverse.**
 7. **Every index row whose words a guard pins, by name** — so a diet pass leaves those words in the
    parent index: moved a hop away into a child index, they redden a guard the worker shortening rows
    never knew existed.
-8. **That each neighbour sheet cited for a constant's lineage was checked to contain it** — a cited
-   section that does not exist is the same defect as a bare `file:line`.
+8. **That each section you cite as the source of a number** (as § A.1 cites
+   [`../contracts/drift-report.md`](../contracts/drift-report.md) § 6 for its log-size threshold) **was
+   opened and holds it** — a cited section that does not is the same defect as a bare `file:line`.

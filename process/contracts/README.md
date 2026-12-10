@@ -91,8 +91,8 @@ reason.**
   split.
 <!-- EXEMPT-CLASSES:BEGIN — the self-test derives the exempt path prefixes by reading the
      backticked paths on the NUMBERED ITEMS between these two markers, and on nothing else.
-     They are here because the derivation used to be anchored on this bullet's WORDING, and
-     the first reword of that wording emptied it. Prose is not an anchor. Move them if the
+     They are here because a derivation anchored on this bullet's WORDING is emptied by the
+     first reword of that wording. Prose is not an anchor. Move them if the
      block moves; do not delete one without the other.
      THE OPERAND IS THE NUMBERED LIST, NOT THE WHOLE BLOCK. A class is declared by adding a
      numbered item that backticks its path prefix; prose between these markers is read by

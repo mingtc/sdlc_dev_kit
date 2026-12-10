@@ -82,8 +82,8 @@ guard can see a commit the operator makes by hand.
   go on** with the next step of the chain in § 2; a read-only caller (the drift report at session
   start) must still run, so the chain ends in a named last resort and never refuses. The initializer
   is where the trunk is confirmed (§ 6), so an initialized repository stays on the first step.
-  *Why it is not a refusal:* the earlier wording promised one and the implementation warned, which
-  left a reader to find out by running a move against a guessed trunk.
+  *Why this is written down:* a reader who expects a refusal otherwise finds out by running a move
+  against a guessed trunk.
 - The lock cannot be acquired within its bound, and the holder is alive ⇒ refuse with the holder
   named, and, once the lock is older than an op runs, the check of the holder and the command that
   removes the lock. Waiting forever and stealing the lock are both worse.

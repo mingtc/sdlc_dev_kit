@@ -223,7 +223,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   whose declarations all agree must not print the same thing, or the reading is unfalsifiable — the
   same rule as every other absent subject here.
   *A dangling reference is a DIFFERENT finding from an asymmetry* and prints as one: *"B is not on
-  this board"* asks the reader to check an id; *"B did not answer"* asks them to fix a declaration.
+  this board"* asks the reader to check an id; *"B does not declare blocks: [A]"* asks them to fix a declaration.
   *AND AN ADVISORY FINDING HAS A DESTINATION, which is an obligation on the READER and not on the
   check.* A finding this arm prints and the session does not fix goes to the project's deferred-work
   queue, where the next reader meets it as a queued item rather than as a line that scrolled past.

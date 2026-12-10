@@ -65,10 +65,10 @@ it: *a tier decided at dispatch time is a tier decided under pressure.*
 *"Verify this works"* returns a verification. *"Try to break this, and here is how it broke before"*
 returns defects.
 
-**This is new here, and the novelty is precise: the kit already has adversarial *structures* — the
-review panels of [`orchestration.md`](orchestration.md) § A.1 and the architect role doc, and
-[`rigor-tiers.md`](rigor-tiers.md)' TIER 3 adversarial verification of findings. It has had nothing
-about how a brief is *written*.** That is what follows.
+**What this adds is precise: the kit has adversarial *structures* — the review panels of
+[`orchestration.md`](orchestration.md) § A.1 and the architect role doc, and
+[`rigor-tiers.md`](rigor-tiers.md)' TIER 3 adversarial verification of findings — and what follows is
+about how a brief is *written*.**
 
 The strongest reviews come from briefs that:
 
@@ -174,7 +174,7 @@ state first or retire the affected legs. Otherwise the run is contaminated, and 
 ### A.9 — Batch decisions; a non-blocker is not a stop
 
 **The pattern is [`orchestration.md`](orchestration.md) § A.5** — the pause law: a closed list of
-four events that may stop a run, everything else parked and passed, and a silent stop treated as a
+events that may stop a run, everything else parked and passed, and a silent stop treated as a
 failure equal to improvising.
 
 **Worth recording, because it is evidence about the rule rather than a restatement of it:** the

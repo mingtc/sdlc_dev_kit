@@ -109,12 +109,13 @@ re-checked between issues.
   between-leg belt; the rest is in
   [`live-resources.md`](live-resources.md) § A.5 and the orchestrator role doc.
 
-### A.5 — The pause law: four stop events, and everything else parks and passes
+### A.5 — The pause law: a closed list of stops, and everything else parks and passes
 
 **The binding statement is the orchestrator role doc's § The pause law.** The rationale, which is
 what this sheet is for: a run that stops is a run that costs a human a context switch, and the
-overwhelming majority of mid-run surprises do not need one. So the stop list is closed and short —
-**exactly four events may stop a run**, and everything else is *parked and passed*:
+overwhelming majority of mid-run surprises do not need one. So **the stop list is closed and short**:
+the events below, and the runner outcomes the role doc names beside them. Everything else is *parked and
+passed*:
 
 1. An **unresolved fork about what to build**, on an issue that **cannot be parked**. If it can be
    parked, park it and go to the next issue.
@@ -128,7 +129,7 @@ overwhelming majority of mid-run surprises do not need one. So the stop list is 
 **Park-and-pass, concretely:** park the item with evidence, add the question to the report's
 batched decision list, and **dispatch the next leg**. Parking well is success.
 
-**Corollary for an unattended run: do not ask a question nothing will answer.** The four events above
+**Corollary for an unattended run: do not ask a question nothing will answer.** The events above
 stop a run *for a human*. Where no human is reading — an overnight run, a scheduled one, a leg
 dispatched without a watcher — an interactive question is not a pause, it is a **hang**, and the
 batched decision list is the only channel that still works. So in an unattended run the list is not a

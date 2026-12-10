@@ -140,8 +140,8 @@ was never written for the suite.
 - **Run the full suite at phase boundaries as its own budgeted, recorded decision** — declared like
   any other spend (§ A.1), with its own ceiling and its own authorizing record.
 - **And if a run overspends, state it rather than absorb it.** **An overrun disclosed in the record
-  stays a footnote; one quietly absorbed becomes an incident,** and a ceiling that has stopped meaning
-  anything.
+  stays a footnote; one quietly absorbed becomes an incident,** and the ceiling it was absorbed under
+  stops meaning anything.
 
 ### A.5 — The instrument beats the self-report
 
@@ -163,7 +163,7 @@ A leg's self-report can be honestly wrong without being deceptive — a leg that
 slow run to having fired a ring reports "no live work" in good faith. Design for that: the cure
 for an honest wrong report is an instrument or a refusal, never a sterner instruction.
 
-**Where else this generalizes, now that somewhere else needed it:** the same asymmetry applied to a
+**Where else this generalizes:** the same asymmetry applied to a
 **participant** in front of your product — whose self-report is the *conclusion* under study — is
 `dogfooding.md` § A.3 (`rituals` pack); the same asymmetry applied to a **dispatched worker**, whose
 report is the only account of work nobody watched, is
@@ -191,7 +191,7 @@ teardown outcome — the delete call's own response, plus a **read-back** provin
   left**, including residue an earlier run left you. *(Sharpened from a dogfooding round, where the
   creating party is a **participant** rather than the harness — see
   `dogfooding.md` § A.10 (`rituals` pack). A participant forgets, improvises, names things its own
-  way and abandons work halfway, which is the same failure the general rule now assumes.)*
+  way and abandons work halfway, which is the same failure the general rule assumes.)*
 - **Deleting someone else's orphan is itself a destructive act.** A run that finds an orphan it
   did not create **names it and stops** — it does not improvise a cleanup, because an improvised
   delete is exactly the unconsented destructive act this doctrine exists to prevent.

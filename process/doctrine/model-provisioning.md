@@ -48,7 +48,7 @@ one project's calibration and is therefore a blank you fill.
    Where the harness behaves that way, **naming the tier and the effort on every spawn is not
    belt-and-braces, it is the only way the ladder binds.** State it per work item *before* the run,
    so the report can grade against it: a tier decided at dispatch time is a tier decided under
-   pressure. *(Arrived with [`subagent-control.md`](subagent-control.md) § A.2, which is where the
+   pressure. *(Stated with [`subagent-control.md`](subagent-control.md) § A.2, which is where the
    briefing side of this rule lives.)*
 
 **How to adopt:** copy the points above, then write your own § B.2 — one table, work class by

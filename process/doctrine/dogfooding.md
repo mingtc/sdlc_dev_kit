@@ -176,7 +176,7 @@ external system (selection is not consent, and consent carries the **authorizing
 a boolean), and § A.6 for teardown (the delete's own answer **plus a read-back proving absence** —
 *"deleted 14 of 15"* with the 15th unnamed is not a result).
 
-**What a round adds, and it is the reason that sheet's § A.6 now says *enumerate*:** in a round the
+**What a round adds, and it is the reason that sheet's § A.6 says *enumerate*:** in a round the
 resources are created by **participants**, not by the harness that will clean up. A participant
 forgets, improvises, names things its own way, and abandons work halfway. So **reclaim by
 enumerating the container, never by replaying a registry of what was created** — an enumeration

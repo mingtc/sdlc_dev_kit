@@ -142,7 +142,7 @@ make. Validation is a separate call: identifier in, accept / hard refusal / loud
 
 - `scripts/next-id.sh` — KIT-CLASS: KIT. The read-only proposal, over both the live board and
   the retired index, in this checkout and on `<remote>/<trunk>` as last fetched.
-- `scripts/config.sh` — KIT-CLASS: KIT. The prefix seam and the shared validation used by every
-  creating step; contracted in [config-seam.md](config-seam.md).
+- `scripts/config.sh` — KIT-CLASS: MIXED. The project's prefix values, which every creating step reads;
+  the shared validation is `scripts/lib/config-lib.sh`'s. Contracted in [config-seam.md](config-seam.md).
 - The creating steps that consume a validated identifier are contracted in
   [issue-creation.md](issue-creation.md).
