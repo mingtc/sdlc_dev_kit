@@ -2406,9 +2406,9 @@ case_the_unattended_profile_lets_a_dev_edit_env_example_and_denies_the_secret_fi
 # CASE — AN UNATTENDED DEV LEG RUNS GIT IN ITS OWN WORKING COPY, WITH SPELLINGS THE PROFILE ALLOWS, AND THE cd / git -C BAN STANDS.
 # The profile allows git only in the session's own directory, and the orchestrate skill forbids `cd <dir>;` and `git -C <dir>`, so a leg that made a
 # `.worktrees/<branch>` worktree had no allowed way to commit in it, and its code stayed uncommitted. The route: the leg is dispatched with the
-# `isolation` option set to `worktree`, so its own directory is its working copy, and it branches there with `git switch -c`.
+# `isolation` option set to `worktree`, so its own directory is its working copy, and it branches there with `git switch --no-track -c`.
 #   (a) orchestrate's unattended leg paragraph (the one that bans `cd <dir>;`) names the `isolation` option and `worktree`;
-#   (b) dev.md's isolate step gives `git switch -c <branch> <remote>/<trunk>` for such a leg, and that command, blanks filled, is allowed;
+#   (b) dev.md's isolate step gives `git switch --no-track -c <branch> <remote>/<trunk>` for such a leg, and that command, blanks filled, is allowed;
 #   (c) the ban stands: `git -C <dir> add`, `cd <dir> && git add` and `git --git-dir` are not allowed;
 #   (d) the two Workflow runners the kit ships pass the option on every Dev leg and brief it to branch, commit and detach in its copy.
 # =============================================================================
@@ -2423,8 +2423,8 @@ case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_p
   [ -n "$para" ] || cf "(a) orchestrate holds no paragraph banning \`cd <dir>;\`"
   case "$para" in *'`isolation`'*'`worktree`'*) : ;; *) cf "(a) orchestrate's unattended leg paragraph does not dispatch a Dev leg with the \`isolation\` option set to \`worktree\`" ;; esac
   # (b)
-  awk '/^5\. Isolate\./' "$t/.claude/roles/dev.md" | grep -F '`git switch -c <branch> <remote>/<trunk>`' >/dev/null || cf "(b) dev.md's isolate step gives no \`git switch -c <branch> <remote>/<trunk>\` for a leg in its own working copy"
-  d="$(_up_bash "$f" 'git switch -c feature/TST-901-probe origin/main')"; [ "$d" = allowed ] || cf "(b) the profile does not allow git switch -c <branch> <remote>/<trunk> ($d)"
+  awk '/^5\. Isolate\./' "$t/.claude/roles/dev.md" | grep -F '`git switch --no-track -c <branch> <remote>/<trunk>`' >/dev/null || cf "(b) dev.md's isolate step gives no \`git switch --no-track -c <branch> <remote>/<trunk>\` for a leg in its own working copy"
+  d="$(_up_bash "$f" 'git switch --no-track -c feature/TST-901-probe origin/main')"; [ "$d" = allowed ] || cf "(b) the profile does not allow git switch --no-track -c <branch> <remote>/<trunk> ($d)"
   for c in 'git add src/a.go' 'git commit -m "[Dev] TST-901: probe"' 'git push -u origin feature/TST-901-probe' 'git status --short'; do
     d="$(_up_bash "$f" "$c")"; [ "$d" = allowed ] || cf "(b) the profile does not allow \`$c\` in the leg's own directory ($d)"
   done
@@ -2433,7 +2433,7 @@ case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_p
     d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(c) the profile allows \`$c\`, a route the cd / git -C ban closes"
   done
   # (d) the runners the kit ships do it: every Dev leg's provision passes the isolate argument, provision sets opts.isolation, and the
-  #     CODE PATH brief branches with git switch -c and ends with git switch --detach (an isolated copy keeps the branch checked out after
+  #     CODE PATH brief branches with git switch --no-track -c and ends with git switch --detach (an isolated copy keeps the branch checked out after
   #     the leg, so QA's git switch would fail); a /tmp worktree instruction stays only inside text marked attended only.
   local r rn
   for r in "$t"/.claude/workflows/tranche-runner.js "$t"/.claude/workflows/wave-runner.js; do
@@ -2442,10 +2442,10 @@ case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_p
     grep -F "opts.isolation = 'worktree'" "$r" >/dev/null || cf "(d) $rn's provision sets no opts.isolation"
     n="$(grep -cE 'provision\(`dev' "$r" || true)"; c="$(grep -E 'provision\(`dev' "$r" | grep -cF 'DEV_SCHEMA, !issue.docsPath)' || true)"
     { [ "$n" -gt 0 ] && [ "$n" = "$c" ]; } || cf "(d) $rn: $c of $n Dev legs' provision calls pass the isolate argument"
-    grep -F 'CODE PATH:' "$r" | grep -F 'git switch -c ${issue.branch}' | grep -F 'git switch --detach' >/dev/null || cf "(d) $rn's CODE PATH brief does not branch with git switch -c and end with git switch --detach"
+    grep -F 'CODE PATH:' "$r" | grep -F 'git switch --no-track -c ${issue.branch}' | grep -F 'git switch --detach' >/dev/null || cf "(d) $rn's CODE PATH brief does not branch with git switch --no-track -c and end with git switch --detach"
     awk '/\/tmp\/wt-/ && !seen { print; exit } /attended only/ { seen = 1 }' "$r" | grep . >/dev/null && cf "(d) $rn tells a leg to make a /tmp worktree outside text marked attended only"
   done
-  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and both shipped runners do it with switch -c and a closing detach; dev.md's isolate step branches there with git switch -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
+  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and both shipped runners do it with switch --no-track -c and a closing detach; dev.md's isolate step branches there with git switch --no-track -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
 }
 
 # =============================================================================
