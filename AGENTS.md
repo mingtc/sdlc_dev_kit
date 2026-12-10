@@ -83,7 +83,7 @@ the contracts they encode** — those are process law and apply to every agent, 
    *(Contract: [`process/contracts/landing-gate.md`](process/contracts/landing-gate.md).)*
 4. **Putting metadata changed ON ITS OWN onto a branch, or code straight on the trunk.** The
    `CODE_GLOBS` in `scripts/config.sh` is a whitelist, and anything unnamed commits direct to the trunk.
-   Once it is declared the pre-commit hook refuses the first; no hook refuses the second, which is still the rule.
+   A hook refuses only the first; both are the rule.
    **AND THE CARVE-OUT MATTERS MORE THAN THE RULE, because reading the rule as a prohibition is the
    MEASURED failure:** metadata MAY ride its code branch when it is part of the same change. A
    register entry, a matrix row, a doc correction the code change *makes true* belongs in the commit
