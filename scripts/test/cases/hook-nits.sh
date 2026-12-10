@@ -94,7 +94,7 @@ case_session_start_keeps_the_hat_on_resume_and_compaction_and_clears_it_otherwis
 # =============================================================================
 case_agent_record_reads_a_cwd_written_with_json_escapes() {
   cf_reset
-  local L="agent-record.sh snapshots the tips for a cwd written with \\/ and \\u escapes , and still reads a plain one"
+  local L="agent-record.sh snapshots the tips for a cwd written with \\/ and \\u escapes, and still reads a plain one"
   make_sandbox
   local hook="$SB_WORK/scripts/hooks/agent-record.sh" d="$SB_TMP/hn proj é" esc pl
   if [ ! -x "$hook" ]; then skp "$L" "scripts/hooks/agent-record.sh absent"; teardown; return; fi

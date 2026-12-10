@@ -2780,7 +2780,7 @@ case_verify_unrunnable_vs_fail() {
   printf '%s\n' "$out" | grep '^UNRUNNABLE  missing-interp ' | grep 'rc=127' >/dev/null \
     || cf "the UNRUNNABLE line does not carry rc=127: $(printf '%s\n' "$out" | grep '^UNRUNNABLE')"
   printf '%s\n' "$out" | grep '^UNRUNNABLE  missing-interp ' | grep -i 'could not be executed' >/dev/null \
-    || cf "the UNRUNNABLE line does not say nothing was measured — the label alone leaves the reader to guess: $(printf '%s\n' "$out" | grep '^UNRUNNABLE')"
+    || cf "the UNRUNNABLE line does not say it could not be executed — the label alone leaves the reader to guess: $(printf '%s\n' "$out" | grep '^UNRUNNABLE')"
 
   # --- THE SECOND DIRECTION: the states must not have collapsed either way ---
   printf '%s\n' "$out" | grep '^FAIL  missing-interp' >/dev/null \

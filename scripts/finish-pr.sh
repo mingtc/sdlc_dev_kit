@@ -17,7 +17,7 @@
 #      published, board advanced, and the branch retired or its survivor named as residue.
 #      See process/contracts/landing-gate.md § 4.
 #   1  Refused or failed WITH NOTHING LANDED (a missing <ID> or a surplus argument
-#      included). Safe to fix the cause and re-run.
+#      included; read-verdict.sh exits 2 for those). Safe to fix the cause and re-run.
 #   2  Usage error: an unknown option, a missing option value, or a required option left out.
 #      Nothing was changed. (The trunk-copy comparison ran first, before any option is read, so where
 #      it refuses, a bad option exits 1 with its `lander-not-trunk-copy` refusal.)
@@ -59,7 +59,7 @@
 # trail either way.
 #
 # Usage:
-#   ./scripts/finish-pr.sh <ID> [--branch <name>] [--worktree <path>] [--note "..."] [--dry-run] [--discard-dirty]
+#   ./scripts/finish-pr.sh <ID> [--branch <name>] [--worktree <path>] [--note "..."] [--role <R>] [--dry-run] [--discard-dirty]
 #
 # Without --branch, the branch is read from the issue file's `branch:`
 # frontmatter in progress/dev_complete/.
@@ -67,7 +67,7 @@
 #   pass keeps its words and gets ` (verdict read at <sha>)` appended, the revision the QA Verdict
 #   was read at, unless it already says "verdict read at".
 # --worktree <path>: the checkout that must hold a committed, unmodified scripts/verify.sh, a genuine
-#   git worktree of THIS repo (QA's own checkout of the branch), instead of the main checkout — needed when the main
+#   git worktree of THIS repo, instead of the main checkout — needed when the main
 #   checkout belongs to a parallel leg. The gate ALWAYS runs the trunk's committed
 #   scripts/verify.sh --quick, in a fresh detached worktree at the branch tip (prepared by
 #   POST_MERGE_PREP when config.sh declares one), so nothing uncommitted or untracked in the gate
@@ -75,6 +75,7 @@
 #   After the landing that worktree is left DETACHED AT THE
 #   LANDED COMMIT, where the post-merge check reads the trunk; if it has uncommitted tracked
 #   changes it is not moved, and a fresh worktree is read instead (prepared by POST_MERGE_PREP when config.sh declares one).
+# --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step.
 # --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
@@ -235,7 +236,7 @@ kwt_hold_output
 . "$SCRIPT_DIR/lib/hat-file.sh"
 
 usage_help() { kit_usage "${BASH_SOURCE[0]}"; }   # --help: the whole header; the path is an ARGUMENT — see lib/usage.sh
-# A USAGE ERROR PRINTS THE ERROR, ONE LINE OF SYNOPSIS AND WHERE THE REST IS, not the whole header (91 lines).
+# A USAGE ERROR PRINTS THE ERROR, ONE LINE OF SYNOPSIS AND WHERE THE REST IS, not the whole header.
 usage() { echo "usage: finish-pr.sh <ISSUE-ID> [--branch <name>] [--worktree <dir>] [--note \"<text>\"] [--role <R>] [--dry-run] [--discard-dirty]   (--help for the rest)"; }
 
 # Option hygiene (process/contracts/issue-creation.md § 3): --help exits 0 in any position, before
