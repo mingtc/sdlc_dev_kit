@@ -22,12 +22,14 @@ case_kit_init_refuses_the_adopters_untracked_files_in_the_paths_it_commits_and_n
   publish_sandbox
   before="$(git -C "$SB_WORK" rev-parse HEAD)"
   printf 'echo mine\n' > "$SB_WORK/scripts/zz-adopters-own-tool.sh"
+  local st0; st0="$(git -C "$SB_WORK" status --porcelain 2>&1)"
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -ne 0 ] || cf "(a) kit-init completed over an untracked file under scripts/"
   printf '%s\n' "$out" | grep -F 'scripts/zz-adopters-own-tool.sh' >/dev/null || cf "(a) the refusal does not name the file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F "'scripts/zz-adopters-own-tool.sh'" >/dev/null || cf "(a) the refusal does not quote the name, so a name with a space prints ambiguously: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'add them to .gitignore and commit that file' >/dev/null || cf "(a) the route does not say to commit the .gitignore it names, so a second refusal follows"
   [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$before" ] || cf "(a) HEAD moved: the init commit swept the file in"
+  [ "$(git -C "$SB_WORK" status --porcelain 2>&1)" = "$st0" ] || cf "(a) the refused run changed the tree, which it must leave as it found it: $(git -C "$SB_WORK" status --porcelain 2>&1 | head -3 | tr '\n' '|')"
   git -C "$SB_WORK" ls-files --error-unmatch scripts/zz-adopters-own-tool.sh >/dev/null 2>&1 && cf "(a) the adopter's file was committed"
   teardown
   kit_init_sandbox
@@ -67,7 +69,7 @@ case_kit_init_refuses_the_adopters_untracked_files_in_the_paths_it_commits_and_n
 # `--gate-command ''` took the same arm as no flag at all and the run went on with the frame empty. It is a usage error (exit 2) now.
 # --help named KIT_INIT_ROLE and not KWT_REMOTE, which changes the remote the whole run uses, and said --trunk is cross-checked against
 # <remote>/HEAD without saying the remote's own HEAD is read too, so the remote must be reachable.
-#   (a) --gate-command '' exits 2 and writes nothing;  (b) --help names KWT_REMOTE and the remote's own HEAD.
+#   (a) --gate-command '' exits 2 and writes nothing;  (b) --help names KWT_REMOTE and the remote's own HEAD;  (c) --help says what --prep-command does on a tree with no lockfile or manifest yet.
 # =============================================================================
 case_kit_init_refuses_an_empty_gate_command_and_help_names_kwt_remote_and_the_remote_head() {
   cf_reset
@@ -85,6 +87,7 @@ case_kit_init_refuses_an_empty_gate_command_and_help_names_kwt_remote_and_the_re
   out="$("$SB_WORK/scripts/kit-init.sh" --help 2>&1)"
   printf '%s\n' "$out" | grep -F 'KWT_REMOTE' >/dev/null || cf "(b) --help does not name KWT_REMOTE"
   printf '%s\n' "$out" | grep -F "remote's own HEAD" >/dev/null || cf "(b) --help does not say the remote's own HEAD is read"
+  printf '%s\n' "$out" | tr -s ' \n' '  ' | grep -F 'with no lockfile or manifest yet, leave the flag out' >/dev/null || cf "(c) --help does not say what --prep-command does on a tree with no lockfile or manifest yet"
   finish "$L"
   teardown
 }

@@ -11,7 +11,7 @@
 # THE RULE: raise a bar only with a why, in the commit that grows the file; a cut sets bar_base to bar_bytes and clears the why.
 # An on-demand row of a path the text names to read quotes that text saying "read the section a step cites"; any other wording is a read.
 
-# scripts/test/cases/reading.sh derives the set from the text, checks the rows against it and sums each leg.
+# scripts/test/cases/reading.sh (in the selftest pack) derives the set from the text, checks the rows against it and sums each leg.
 dev-dispatched	Dev	.claude/agents/dev-worker.md		read			45751	45751	
 dev-dispatched	Dev	.claude/workflows/wave-runner.js	@devPrompt	read					
 dev-dispatched	Dev	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			

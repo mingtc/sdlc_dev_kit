@@ -8,8 +8,8 @@
 # =============================================================================
 # CASE — kit-init.sh WRITES NO KIT FILE. The role documents, the card templates and every script are the bytes the zip
 # carried after day one; only the project's own files changed: the values in scripts/config.sh (with kit-init's receipt),
-# the blanks of PROJECT.md and, and a gate command the GATES table of scripts/verify.sh. Day one used to stamp the prefix,
-# trunk and role set into thirteen kit files, and every later upgrade of them was a hand merge with no base.
+# the blanks of PROJECT.md and a gate command in the GATES table of scripts/verify.sh. The stamping this replaced put the prefix,
+# trunk and role set into kit files, and every later upgrade of them was a hand merge with no base.
 # Rows (after one run with a prefix, a PRD prefix and a project name): no file under .claude/ and no script but
 # config.sh and verify.sh differs from the commit before the run; the positive controls: config.sh carries the three
 # values and the receipt and PROJECT.md the name, so "nothing else changed" cannot hold because
@@ -17,7 +17,7 @@
 # =============================================================================
 case_kit_init_leaves_kit_files_byte_identical() {
   cf_reset
-  local L="kit-init.sh changes no kit file: after a run with a prefix, a PRD prefix and a project name, only scripts/config.sh and PROJECT.md differ from the tree before it (no role document, template or other script), and they carry the project's values"
+  local L="kit-init.sh changes no kit file: after a run with a prefix, a PRD prefix and a project name, no file under .claude/ and no script but scripts/config.sh and scripts/verify.sh differs from the tree before it, and scripts/config.sh and PROJECT.md carry the project's values"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox

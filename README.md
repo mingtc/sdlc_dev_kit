@@ -8,9 +8,7 @@
 A development-process kit for software projects: a kanban board that lives in your filesystem, AI
 agent roles (see `.claude/roles/`) that follow a disciplined Dev → QA handoff, and the doctrine
 behind why each rule exists. Drop it into a new or empty repository (into an existing one, merge
-the kit's root files by hand: the readme, the licences, the ignore and attribute files, the
-environment example, the setup script, the project-facts sheet, the agent instructions, the progress
-log and `docs/`), point your agent at it, and it runs the process for you — you run `/start` and
+the kit's root files and directories by hand: `process/KIT-MANIFEST` lists every file), point your agent at it, and it runs the process for you — you run `/start` and
 answer its questions.
 
 **Language- and stack-agnostic in its core.** Works with any codebase, any test framework, any forge. The core

@@ -1,5 +1,5 @@
-<!-- KIT-CLASS: KIT — the day-one bootstrap stub AND the harness-neutral entry point, now one
-     file. Scaffolding: it is REPLACED, never edited. See process/EXTRACTION.md § The second
+<!-- KIT-CLASS: KIT — the day-one bootstrap stub AND the harness-neutral entry point.
+     Scaffolding: it is REPLACED, never edited. See process/EXTRACTION.md § The second
      axis: DISPOSITION. -->
 <!-- KIT-DISPOSITION: REPLACE — the replace-me notice is the body; the BOOTSTRAP-SCAFFOLDING line
      below is the sentinel a tool reads (EXTRACTION.md § The marker and graduation). -->
@@ -21,7 +21,7 @@ sequence with you. What follows is what `/start` runs; read it either way, in th
    names the authority that actually governs it. Do not improvise the order — the sequence exists
    because each step out of place fails **later and in disguise**.
 2. **Interview the human about what this project IS before writing anything into it** — the
-   conversation SEED step 6 turns into the first PRD. This is the step most likely to be skipped under pressure to look
+   conversations of SEED step 3 (`PROJECT.md`) and step 6 (the first PRD). This is the step most likely to be skipped under pressure to look
    productive, and a repository configured before anyone has said what it is for gets configured
    wrong in ways that are expensive to unwind.
 3. **At `process/SEED.md` step 5, REPLACE THIS FILE** with the adapter you build from
@@ -38,14 +38,14 @@ project's law.** If you find yourself writing it with nothing decided, that is t
 have the conversation — not to invent the law and move on. `process/SEED.md` § Day one is done when
 is the checklist that says you are finished. **Once day one is done, this file holds the adapter**
 — this project's own law, its trunk, what counts as code, the role set, the commit prefixes, the
-gates that are never optional. Read [`PROJECT.md`](PROJECT.md) alongside it for the stack, the run
+gates that are never optional. Read the [`PROJECT.md`](PROJECT.md) sections a role doc names for the stack, the run
 commands and the quality bar.
 
 ## What already binds you, before any of that
 
 [`process/MANUAL.md`](process/MANUAL.md) is **the process itself** and is already true — it needs no
-configuring and you do not rewrite it. Read the section a step cites; it is the board, roles worn as hats, the
-Dev → QA boundary, and the session rituals. Everything the manual deliberately does not know — the
+configuring and you do not rewrite it. It is the board, roles worn as hats, the
+Dev → QA boundary, and the session rituals. Read the section a step cites. Everything the manual deliberately does not know — the
 trunk, what counts as code here, the role set, which gates bind — is what the adapter you are about
 to write will supply; the gate commands go in [`PROJECT.md`](PROJECT.md). **True whether you are the
 bootstrap stub or the adapter**, and it needs no configuring either way.
@@ -82,7 +82,7 @@ the contracts they encode** — those are process law and apply to every agent, 
    never optional, and a green offline suite is the floor rather than a pass.
    *(Contract: [`process/contracts/landing-gate.md`](process/contracts/landing-gate.md).)*
 4. **Putting metadata changed ON ITS OWN onto a branch, or code straight on the trunk.** The
-   adapter's list of code globs is a whitelist, and anything unnamed commits direct to the trunk.
+   `CODE_GLOBS` in `scripts/config.sh` is a whitelist, and anything unnamed commits direct to the trunk.
    **AND THE CARVE-OUT MATTERS MORE THAN THE RULE, because reading the rule as a prohibition is the
    MEASURED failure:** metadata MAY ride its code branch when it is part of the same change. A
    register entry, a matrix row, a doc correction the code change *makes true* belongs in the commit
