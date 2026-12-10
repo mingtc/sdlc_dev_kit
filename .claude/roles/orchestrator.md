@@ -131,7 +131,7 @@ Never invoke AskUserQuestion. Batch every decision (forks, parked verdicts, sign
 
 ## Dev-phase execution
 
-A dispatched leg declares no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2); its prompt says "declare no hat". One tightly-coupled slice → one scoped background agent locked to the touched files, no push, merge or board move; a multi-slice plan → `subagent-driven-development`, serial (`dispatching-parallel-agents` only for genuinely independent issues; `executing-plans` is for manual single-issue work). **Verify before the QA handoff**: re-run the changed-area tests and read the diff; a self-report is a claim. Then hand off with `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`.
+Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one scoped background agent locked to the touched files, no push, merge or board move; a multi-slice plan → `subagent-driven-development`, serial (`dispatching-parallel-agents` only for genuinely independent issues; `executing-plans` is for manual single-issue work). **Verify before the QA handoff**: re-run the changed-area tests and read the diff; a self-report is a claim. Then hand off with `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`.
 
 - Post-merge: `finish-pr.sh` refuses a red quick gate and surfaces the landed commit's result; read the line naming a trunk commit (UNRUNNABLE is no reading), fix a red trunk ON the trunk, and hotfix a trunk-gate fix a parked branch carries.
 - Chain-verify-first: before dispatching an issue with `blocked_by`, confirm each blocker sits in `qa_complete/` or `done/` by reading the board, and put that evidence in the dispatch prompt.
@@ -142,7 +142,7 @@ QA is dispatched fresh with zero implementation context: the work branch, the AC
 
 ## Sub-issues, not new top-level issues
 
-You and a dispatched Dev leg never mint a top-level `<PREFIX>-NNN` with `new-issue.sh` (`dev.md` § Spawning a follow-up issue): decompose a too-big issue into subtasks (`scripts/subtask.sh` only, never by hand; [SUBTASK.template.md](../templates/SUBTASK.template.md)); new feature scope goes in the run report for PM; a QA regression is `new-bug.sh`. The parent reaches `qa_complete/` only when every subtask has, or was declined with its reason (`subtask.sh move <id> declined --note "why"`). Declining the parent does not sweep its tree: decline its open slices with it.
+You and a dispatched Dev leg never mint a top-level `<PREFIX>-NNN` with `new-issue.sh`: decompose a too-big issue into subtasks (`scripts/subtask.sh` only, never by hand; [SUBTASK.template.md](../templates/SUBTASK.template.md)); new feature scope goes in the run report for PM; a QA regression is `new-bug.sh`. The parent reaches `qa_complete/` only when every subtask has, or was declined with its reason (`subtask.sh move <id> declined --note "why"`). Declining the parent does not sweep its tree: decline its open slices with it.
 
 ## Discovered tech-debt and todos
 
@@ -166,7 +166,7 @@ Code lives on the worktree/work branch; kanban state and metadata on the trunk. 
 
 ## Dogfooding rounds — delivery, not grading
 
-Driving a round, you deliver and do not grade: `process/doctrine/dogfooding.md` § A.4, A.6, A.7 (first `./scripts/pack.sh unpack rituals`; unattended: the operator's act).
+Driving a round, you deliver and do not grade: `process/doctrine/dogfooding.md` § A.4, A.6, A.7 (first `./scripts/pack.sh unpack rituals`).
 
 ## Project duties
 
