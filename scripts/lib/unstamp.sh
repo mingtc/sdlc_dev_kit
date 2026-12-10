@@ -180,6 +180,22 @@ kit_us_prove() {
   [ -n "$oh" ] && [ "$(kit_us_sha "$out")" = "$oh" ]   # return-class: predicate
 }
 
+# kit_us_holds_stamp <path> <scratch file> — 0 when reversing the stamps changes the project's <path> at all, so the file carries a stamp; 1 when it
+# reads the same reversed (a file the project edited that kit-init never stamped, or never stamped with a value that differs from the shipped one).
+# A refusal to prove a file is for stamps only when the file has any: otherwise what differs is the project's own edit.
+kit_us_holds_stamp() {
+  local p="$1" f="$KUS_TGT/$1" kind=role
+  [ -f "$f" ] || return 1   # return-class: predicate
+  case "$p" in
+    scripts/config.sh)   _kit_us_config "$f" > "$2" ;;
+    .claude/roles/*|.claude/templates/*)
+      case "$p" in .claude/templates/*) kind=tpl ;; esac
+      _kit_us_doc "$f" "$kind" keep "$KUS_SRC/$p" > "$2" ;;
+    *) sed -e "s@$(kit_us_lit "$KUS_PROJ_ROLES")@${KUS_OLD_ROLES}@g" "$f" > "$2" ;;
+  esac
+  ! cmp -s "$f" "$2"   # return-class: predicate
+}
+
 # kit_us_is_new_stub <the project's scripts/config.sh> <sha256 of the new kit's copy> <scratch file> — 0 only when the file is that copy with
 # the project's own values and the receipt in it, which is what a run of this pass leaves; a stub the kit has changed since is not.
 kit_us_is_new_stub() {

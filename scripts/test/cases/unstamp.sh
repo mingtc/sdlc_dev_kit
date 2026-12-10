@@ -209,7 +209,7 @@ case_unstamp_proves_the_shipped_documents_for_a_trunk_named_like_their_own_words
 # the small stampable files of _us_old_kit; the new kit changes one line of dev.md, leaves the two templates and pm.md as they were, turns
 # scripts/config.sh into the values stub beside scripts/lib/config-lib.sh, and brings scripts/lib/role-set.sh, scripts/lib/unstamp.sh and
 # process/ROLES. The target is the old kit, committed, stamped the way an older kit-init.sh did (prefix XYZ, trunk main, the role set
-# <roles> when given), committed, then <edit>: `none`, or `dev` (a line appended to dev.md), and committed.
+# <roles> when given), committed, then <edit>: `none`, `dev` (a line appended to dev.md), or `plain` (dev.md put back to the old kit's bytes, so it holds no stamp, with a line appended), and committed.
 _us_upgrade_pair() {
   KU_OLD="$SB_TMP/kit-old"; KU_NEW="$SB_TMP/kit-new"; KU_T="$SB_TMP/project"; KU_ELSE="$SB_TMP/elsewhere"
   rm -rf "$KU_OLD" "$KU_NEW" "$KU_T" "$KU_ELSE"; mkdir -p "$KU_ELSE"
@@ -230,7 +230,10 @@ _us_upgrade_pair() {
   git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "kit, as shipped"
   _us_legacy_stamp "$KU_T" XYZ "${3:-main}" "${2:-}"
   git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "kit-init, as an older kit ran it"
-  case "$1" in dev) printf 'our own rule\n' >> "$KU_T/.claude/roles/dev.md"; git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "local law" ;; esac
+  case "$1" in
+    dev) printf 'our own rule\n' >> "$KU_T/.claude/roles/dev.md"; git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "local law" ;;
+    plain) cp "$KU_OLD/.claude/roles/dev.md" "$KU_T/.claude/roles/dev.md"; printf 'our own rule\n' >> "$KU_T/.claude/roles/dev.md"; git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "local law over an unstamped copy" ;;
+  esac
 }
 
 # =============================================================================
@@ -556,6 +559,33 @@ case_unstamp_survives_a_kill_at_every_write() {
     cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(write $n) the rerun did not reach the tree an uninterrupted run leaves: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
   done
   echo "      (the upgrade makes $total write(s) into the project; $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them were kill points)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A FILE THE PROJECT EDITED THAT HOLDS NO STAMP IS A MERGE ITEM WITH THE PLAIN REASON, NOT THE STAMPS REASON. An upgrade snapshot's orchestrator.md
+# had only the model-ladder fill, and its item said the kit cannot tell the project's edits from kit-init's stamps, though the file carried none.
+# Rows: dev.md (unstamped, edited, and changed by the kit) is a merge item that says the project changed it and so did the kit, and does not say it
+# cannot tell edits from stamps; the summary does not count it as a stamped file it could not prove; the new copy is staged.
+# =============================================================================
+case_upgrade_gives_the_plain_reason_for_an_edited_file_that_holds_no_stamp() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh makes an edited file that holds no stamp (dev.md put back to the old kit's bytes plus a line, the kit changed it too) a merge item that says this project changed it and so did the kit, not that it cannot tell edits from stamps, and the summary does not count it as a stamped file it could not prove"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
+  _us_upgrade_pair plain
+  local cl="$KU_T/$KU_CHECKLIST_REL" item
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "the upgrade exited $(_ku_rc up), want 0: $(_ku_out up)"
+  item="$(grep -F 'merge .claude/roles/dev.md' "$cl" | head -1)"
+  [ -n "$item" ] || cf "dev.md is not a merge item: $(grep -c . "$cl") line(s) in the checklist"
+  [[ "$item" == *"this project changed it, and so did the kit"* ]] || cf "dev.md's merge item does not say the project changed it and so did the kit: $item"
+  [[ "$item" != *"cannot tell this project's own edits from kit-init's stamps"* ]] || cf "dev.md holds no stamp, and its item still says the kit cannot tell edits from stamps: $item"
+  grep -F 'stamped files that could not be shown' "$SB_TMP/up.out" >/dev/null && cf "the summary counts a file that holds no stamp as a stamped file it could not prove: $(grep -F 'stamped files' "$SB_TMP/up.out")"
+  [ -f "$KU_T/.kit-upgrade/files/_claude/roles/dev.md.kit-new" ] || cf "dev.md's new copy is not staged"
   finish "$L"
   teardown
 }
