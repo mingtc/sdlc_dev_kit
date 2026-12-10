@@ -20,8 +20,7 @@ the work to the point where QA can land it, and stops.
 
 **So there is no "merge it locally" option, and its absence is deliberate.** A local merge into the
 base branch has no correct form under that law: it bypasses the landing script, the board move and
-QA attribution, and it produces a trunk nobody reviewed. Reworded, that option is still wrong; it is
-removed.
+QA attribution, and it produces a trunk nobody reviewed.
 
 **Forge PRs are not the handoff either.** The handoff is a **pushed branch** plus the issue moved to
 the reviewed-ready column — pure git, no forge CLI. If your project has added the optional forge

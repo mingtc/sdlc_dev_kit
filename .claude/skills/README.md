@@ -71,9 +71,9 @@ for f in .claude/skills/*/SKILL.md; do
 done
 ```
 
-The descriptions that fail that match name a **sharper** condition than the one that passes it — a
-specific prior step, a specific unit of work — while *"any conversation"* passes it and names none.
-**A form check would flag the precise ones and clear the unconditional one.** So the check is a
+The descriptions that fail that match name a **sharper** condition than the form asks for — a
+specific prior step, a specific unit of work.
+**A form check would flag the precise ones, and clear one that opens right and excludes nothing.** So the check is a
 human reading each description and asking what it excludes; nothing in this kit gates it, and no
 count of conforming descriptions is written here, because the set moves whenever a skill is added.
 
@@ -205,7 +205,7 @@ which of them carry one rather than trusting this paragraph: `grep -rl 'KIT-CLAS
 | `finishing-a-development-branch` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries THIS kit's landing law (the landing script, the Dev role doc); a blind re-copy erases it |
 | `requesting-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its mandatory-review trigger and the reviewer's verdict field say "hand off", not "merge", because the Dev does not land (`process/MANUAL.md` § The Dev → QA handoff); and a leaf worker self-reviews and reports an independent review owed; and its worked example shows the kit's plan filename; a blind re-copy erases it |
 | `subagent-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its worked example says "ready to hand off", not "ready to merge", for the same reason, and its Advantages line says implementers are isolated, not parallel-safe, because they run one at a time; its worked example shows the kit's plan filename; a blind re-copy erases them |
-| `using-git-worktrees` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — setup commands demoted to named examples, an external-directory note, the branch taken from the card's `branch:` and the Dev role's worktree table as the declared preference, and its steps numbered consecutively (setup is Step 2); a blind re-copy erases it |
+| `using-git-worktrees` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — setup commands demoted to named examples, an external-directory note, the branch taken from the card's `branch:` and the Dev role's worktree rule as the declared preference, and its steps numbered consecutively (setup is Step 2); a blind re-copy erases it |
 | `brainstorming` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves the approved design under `dev/specs/`, and its description is the kit's "how to build it is not yet settled" wording; its visual companion keeps sessions under `.brainstorm/` and its `stop-server.sh` takes a defined `$SESSION_DIR`, removes `server-info`, writes `server-stopped` and deletes a session directory only when its path starts `/tmp/`, holds no `..` and resolves under `/tmp`; its server admits a WebSocket only with the per-session token and, from a browser, its own origin; an unnamed session gets an owner-only `mktemp -d` directory; and it reads a zombie server (state `Z` in `ps -o stat=`) as gone in `stop-server.sh`'s `alive` and a zombie owner as exited in `server.cjs`'s `ownerAlive`, and `start-server.sh --foreground` runs the server by `exec` so the pid it records is the server's; a blind re-copy erases it |
 | `executing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its description draws the INLINE-versus-delegated line against `subagent-driven-development`; a blind re-copy erases it |
 | `writing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves plans under this kit's id-keyed name, and states that its code blocks are neutral pseudocode to be written in the project's language; a blind re-copy erases both |

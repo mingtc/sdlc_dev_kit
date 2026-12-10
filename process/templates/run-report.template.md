@@ -252,13 +252,9 @@ an unexplained change in what a gate skips is a finding, not noise.>
 > class with a mid-run mitigation and an after-measurement is the finding most likely to change
 > how the next pack is written, which is exactly what this section is for.
 >
-> Recurring example worth recognizing: **a claim broader than its evidence**, structurally caused
-> by many issues writing into **one shared open section** — each leg validates its own additions
-> and never re-reads the section, so every absolute an earlier issue lands becomes a tripwire the
-> next one breaks. The cure that worked: sweep each affected document **separately** (twin
-> documents are not mirrors), **scope rather than delete** an earlier change's still-true claim,
-> every number **derived + dated + method-stated or not stated at all**, and **a correction must
-> reach where it SHIPS**, not only the ruling that records it.
+> Where many issues write into **one shared open section**, name it once in the next pack's
+> standing facts: each leg validates its own additions and never re-reads the section, so a claim
+> an earlier issue landed there is broken by a later one.
 
 ---
 
@@ -268,13 +264,8 @@ an unexplained change in what a gate skips is a finding, not noise.>
 > with the tree — **including the ones that cost nothing**, because the pattern is the value.
 > Each entry: what the text said → what the tree said → what was done (corrected in the brief /
 > corrected in the file / left standing and why / **not filed, and who owes the filing**).
-> Two kinds are worth calling out explicitly when they occur:
->
-> - **a stale baseline** — a figure a mint derived before this run's own earlier issues moved it.
->   The report says so, because the next reader will otherwise treat it as a defect;
-> - **a retired number rehabilitated as a prediction** — a figure discarded as wrong that turns
->   out to describe a real state some distance away. Say which state; it is evidence about the
->   model, not noise.
+> Call out **a stale baseline** (a figure a mint derived before this run's own earlier issues
+> moved it) when one occurs: the next reader will otherwise treat it as a defect.
 >
 > End with the positive control: **"otherwise every figure the mint asserted measured true"**,
 > and list the ones re-derived and matched. A discrepancy ledger with no verified-true list reads

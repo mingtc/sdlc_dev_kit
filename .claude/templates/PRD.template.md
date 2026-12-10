@@ -3,7 +3,7 @@
      upgrade replaces it. The creating script writes the card's own id and dates; the prefix is
      `ISSUE_PREFIX` in scripts/config.sh and the trunk is the project's single trunk branch.
      Everything else in angle brackets is for the author to fill in — never leave one in a live
-     issue; no script checks that you filled them. If your initializer has not wired a key, substitute it by hand before first use. -->
+     issue; no script checks that you filled them. -->
 
 <!-- LINKS IN THIS FILE ARE RELATIVE TO WHERE IT LANDS — requirements/ — NOT to the directory it
      sits in: a link written for where the template sits is dead in every card. The self-test
