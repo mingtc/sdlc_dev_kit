@@ -33,7 +33,7 @@ one replaces with the adapter*) — both named as configuration seams in
 [`EXTRACTION.md`](EXTRACTION.md) § CONFIGURE, which is the only place a kit file is allowed to
 know an installation's filenames.
 
-**Read the project doc first, every session.** This manual tells you *how* work moves; only the
+**Every session, read the sections of the project doc your role doc cites.** This manual tells you *how* work moves; only the
 project doc tells you what "green" means here.
 
 **The fourth thing, and it is not prose: [`contracts/`](contracts/).** This manual *describes* the
@@ -328,8 +328,8 @@ is the Dev's act.
    PASS landing with no such table, a row with no usable evidence, a pointer to the card's own file (`qa-verdict-self-pointer`), a table with no `test`/`file:line` row and no row of another kind ending in a quoted `path:line` (a passing `qa-cell` check does not stand in for one), or a row whose verdict does not
    match step 6's token (`.claude/roles/qa.md` step 4). **An illustrative
    example inside an AC must cite its source or be labelled approximate** — an uncited example
-   is read as the contract, and when it is wrong the review has no honest verdict left except the
-   third one below. Meeting one, check the example against its source before grading the bullet.
+   is read as the contract, and when it is wrong the review has no honest verdict left except
+   `PASS_AC_CORRECTED` (step 6). Meeting one, check the example against its source before grading the bullet.
    **An AC whose deliverable is prose describing code behaviour is graded claim by claim**: each
    behavioural claim is tied to a falsifier the suite resolves or checked against the code at a
    named `file:line`. A claim that can be neither leaves the bullet unmet — `FAIL_AC`, naming the
@@ -438,7 +438,7 @@ is the Dev's act.
      bug** (`./scripts/new-bug.sh`), link it via `discovered_in`, and move the issue back. A
      `Major`/`Minor` break in uncovered behavior does not fail the review: file it the same way and
      PASS, citing it in the landing note; PM decides defer-or-fix.
-   - **PASS-with-AC-correction — THE THIRD VERDICT.** The implementation is **right** and the
+   - **PASS-with-AC-correction.** The implementation is **right** and the
      AC's own **illustration** is **wrong**: the code does the correct thing, and the example
      baked into the acceptance criterion asserts something the source does not support. Three
      parts, all three required: **(1) land it** — the work is correct, and bouncing it would use
@@ -459,6 +459,7 @@ is the Dev's act.
      key: checked the fact yourself against a citable source
      copies: .claude/roles/qa.md .claude/workflows/wave-runner.js .claude/workflows/tranche-runner.js
      RULE-COPIES:END -->
+   - **HUMAN_NEEDED.** QA could not decide whether an AC is met: a question to a human, never a PASS (step 4).
 7. **Archive.** When `qa_complete/` accumulates, `./scripts/archive.sh --apply` sweeps issues
    into `progress/done/` and indexes them in `ARCHIVE.md`. **It commits and pushes itself** — do not look for a staged diff.
    It commits as the `ARCHIVE_ROLE` seat (default `Orchestrator`); a role set without that tag needs
@@ -896,8 +897,8 @@ two cannot see and the gates never touch.
   honour-system, leaks are recorded, and **what the ritual never exercised is named as unproven,
   not passed** (`doctrine/calibration.md` § A.3).
 
-Both doctrine sheets, and a round's own document pair, beside a run's launch pack and run report
-(`templates/round-pack.template.md`, `templates/round-report.template.md`), ship as the `rituals`
+Both doctrine sheets and the round's two templates
+(`templates/round-pack.template.md`, `templates/round-report.template.md`) ship as the `rituals`
 pack: `./scripts/pack.sh unpack rituals` before you hold a ritual. **A run delivers work; a round
 measures how the delivered thing is met** — keep the two words apart.
 

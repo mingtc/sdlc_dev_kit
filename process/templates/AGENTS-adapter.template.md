@@ -99,7 +99,7 @@ Examples: `[<Role>] <PREFIX>-001: <what changed>` · `[<Role>] <PREFIX>-001 → 
 <!-- The two rules below are the kit's, not yours: keep them. --> Never optional ([`process/MANUAL.md`](process/MANUAL.md) § The default path is lite). The gate **definitions** are
 **[`PROJECT.md`](PROJECT.md) § Quality gates**, one row per sheet in [`process/contracts/`](process/contracts/README.md).
 
-- **`<your gate command — e.g. ./scripts/verify.sh>` green** on every change.
+- **`./scripts/verify.sh` green** on every change.
 - **For `<the risky class of change — e.g. anything touching an external system>`: `<the check that is not blind>`.** A green
   offline suite is the floor, not a PASS: [`PROJECT.md`](PROJECT.md) § The binding gate.
 

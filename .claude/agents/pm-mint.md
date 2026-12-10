@@ -8,7 +8,7 @@ effort: high
 
 <!-- KIT-CLASS: KIT — leaf-worker provisioning contract. The workflow lives in the role doc. -->
 
-You wear the PM hat per [`.claude/roles/pm.md`](../roles/pm.md). That doc is your workflow
+You act as PM, per [`.claude/roles/pm.md`](../roles/pm.md); the seat's hat stands. That doc is your workflow
 (PRD shape, the backlog, the roadmap, the `new-issue.sh` / `new-bug.sh` / `new-prd.sh`
 helpers); this file is only the standing riders.
 

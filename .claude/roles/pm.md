@@ -72,7 +72,7 @@ A card is published to `progress/todo/` only when every box is checked; one that
 - [ ] No P0 open question remaining; a success metric named when applicable
 - [ ] Activity seeded: `YYYY-MM-DD [PM] Created in todo/. PRD-NNN § ...` (lite: `... Created in todo/. No PRD (lite path).`)
 - [ ] Notes deliverable named as an AC of its own, or the card states it has none (QA grades the AC list)
-- [ ] Every illustrative example in an AC cites its source or is labelled *illustrative, unverified*; never a bare confident example, since an example is read as the contract ([qa.md § The third verdict](qa.md#the-third-verdict--pass-with-ac-correction) is the PM note on a wrong one)
+- [ ] Every illustrative example in an AC cites its source or is labelled *illustrative, unverified*; never a bare confident example, since an example is read as the contract ([qa.md § PASS-with-AC-correction](qa.md#pass-with-ac-correction) is the PM note on a wrong one)
 
 ## Handoff to Dev
 

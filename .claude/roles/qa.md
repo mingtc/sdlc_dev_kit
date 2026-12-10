@@ -87,9 +87,9 @@ FAIL on regression (a previously-green test broke, a red gate, at any severity; 
 
 `Major` and `Minor` bugs in behavior the suite does not cover do not fail the review (calibrate to the project's quality bar). File them the same way with `--severity <Major|Minor>` and land as in Action on PASS: `./scripts/finish-pr.sh <PREFIX>-NNN --note "Review — PASS. Bugs filed: <PREFIX>-NNN."`, plus `--worktree <the checkout you reviewed in>` per step 2; the PM decides defer-or-fix.
 
-### The third verdict — PASS-with-AC-correction
+### PASS-with-AC-correction
 
-When an AC's *illustration* is wrong and the implementation is right, do not FAIL the implementation for matching reality: `PASS_AC_CORRECTED` corrects an illustration, never scope (an AC that asks for the wrong *behavior* is a PM decision), and only when you have checked the fact yourself against a citable source (*"the AC looks off to me"* is a FAIL or a question). The procedure, with the register entry and the `[decision: D-NN]` citation it needs, is [on-demand/qa-variations.md](on-demand/qa-variations.md) § The third verdict. The authoring rule that prevents a wrong illustration is [pm.md § Definition of Ready](pm.md#definition-of-ready).
+When an AC's *illustration* is wrong and the implementation is right, do not FAIL the implementation for matching reality: `PASS_AC_CORRECTED` corrects an illustration, never scope (an AC that asks for the wrong *behavior* is a PM decision), and only when you have checked the fact yourself against a citable source (*"the AC looks off to me"* is a FAIL or a question). The procedure, with the register entry and the `[decision: D-NN]` citation it needs, is [on-demand/qa-variations.md](on-demand/qa-variations.md) § PASS-with-AC-correction. The authoring rule that prevents a wrong illustration is [pm.md § Definition of Ready](pm.md#definition-of-ready).
 
 ### Output-length calibration
 

@@ -260,7 +260,7 @@ const OUTCOME = Object.freeze({
   LEG_ABORTED:            'LEG_ABORTED',             // a leg's agent() THREW (budget ceiling, refused call) — state unknown, NOT a FAIL
 })
 const LANDING = ['landed', 'deferred', 'not_applicable']
-// A verdict that means the review passed. PASS_AC_CORRECTED: MANUAL step 6's third verdict.
+// A verdict that means the review passed. PASS_AC_CORRECTED is one: MANUAL step 6.
 const isPass = v => v === 'PASS' || v === 'PASS_AC_CORRECTED'
 // A verdict at all: one of the ratified tokens. Anything else, or nothing, is no verdict (MANUAL
 // step 6's precondition failure): neither pass nor FAIL, for the issue and the park review alike.
