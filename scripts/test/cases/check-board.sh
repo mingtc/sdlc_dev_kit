@@ -6261,8 +6261,13 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   make_sandbox
   publish_sandbox
   local out sec base head
-  [ -f "$SB_WORK/PROJECT.md" ] && grep -q '^| Run it |' "$SB_WORK/PROJECT.md" || { cf "the sandbox's PROJECT.md has no Run it row"; finish "arm [w] reads the Run it row against the unattended profile"; teardown; return; }
-  [ -f "$SB_WORK/.claude/settings.unattended.json.example" ] || { cf "the sandbox has no .claude/settings.unattended.json.example"; finish "arm [w] reads the Run it row against the unattended profile"; teardown; return; }
+  # the sandbox's PROJECT.md is a fixture's, which may hold no Run it row: plant the shipped one
+  grep -q '^| Run it |' "$SB_WORK/PROJECT.md" 2>/dev/null || { printf '\n| What | Command |\n|---|---|\n| Run it | `<run command>` |\n' >> "$SB_WORK/PROJECT.md"; _cb_republish; }
+  # and the shipped unattended profile, which the sandbox does not carry
+  if [ ! -f "$SB_WORK/.claude/settings.unattended.json.example" ]; then
+    [ -f "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ] || _fixture_die "case_check_board_reads_the_run_it_row_against_the_unattended_profile: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+    mkdir -p "$SB_WORK/.claude" && cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/" && _cb_republish
+  fi
   base="$( (unset KIT_UNATTENDED; cb_run) | grep '^── board-drift')"
   # (attended)
   out="$( (unset KIT_UNATTENDED; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
