@@ -26,7 +26,7 @@ the whole file.**
 | Install dependencies | `<install command>`, or `none`; also `POST_MERGE_PREP` in `scripts/config.sh` |
 | Run the tests | `<test command>` |
 | Build / package | `<build command>` |
-| Run it | `<run command>`; a live run an unattended session must make: `./scripts/run-it.sh` |
+| Run it | `<run command>`; unattended: `./scripts/run-it.sh` |
 | The whole gate, in order | `./scripts/verify.sh` |
 
 - **Language / runtime:** `<name and version policy>`
@@ -159,11 +159,9 @@ done
 - **Always binding:** `<the gate command>` green.
 - **Binding for <the risky class of change>:** `<the check that is not blind — e.g. a live
   round-trip against a disposable target, torn down and read back afterwards>`. The doctrine is
-  [`process/doctrine/live-resources.md`](process/doctrine/live-resources.md). A check that starts
-  the service is `./scripts/run-it.sh`, which you write: it starts the service with its settings,
-  probes it, stops it, and exits non-zero on a failed probe. It is the one spelling the unattended
-  profile allows for a live run, and only a person edits it
-  ([`.claude/settings.unattended.json.example`](.claude/settings.unattended.json.example)'s `_README`).
+  [`process/doctrine/live-resources.md`](process/doctrine/live-resources.md). Unattended, a check
+  that starts the service is `./scripts/run-it.sh`, which you write and only a person edits: start it
+  with its settings, probe it, stop it, exit non-zero on a failed probe.
 - **Never:** <the thing that must never be the test target — e.g. a real customer record>.
 
 ## The pre-cut sweep's surface list
