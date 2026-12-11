@@ -1734,6 +1734,45 @@ case_kit_init_refuses_progress_md_without_log_heading() {
 }
 
 # =============================================================================
+# CASE — the progress.md skeleton the initializer writes where none exists is the shape process/templates/progress.skeleton.md declares.
+# The shape had three homes that read differently (the shipped progress.md, the skeleton, and this initializer's own text, which named
+# check-board.sh and archive-progress.sh where the others say the drift report and the log rotation). The skeleton is the declared
+# shape, with two blanks (the drift-report command and the log-rotation command) that this initializer fills; the expected text is
+# derived from it here, so a rewording of either side reds this case rather than drifting.
+# =============================================================================
+_ki_skeleton_text() {   # <skeleton file> <prefix> — the text the initializer must write: no comment blocks, the blanks filled, blank runs squeezed
+  awk '
+    /^<!--/ { if ($0 !~ /-->/) inc = 1; next }
+    inc { if ($0 ~ /-->/) inc = 0; next }
+    { print }' "$1" \
+    | sed -e 's|<your drift-report command>|./scripts/check-board.sh|' -e 's|<your log-rotation command>|./scripts/archive-progress.sh|' -e "s|<PREFIX>|$2|g" \
+    | awk 'NF { started = 1 } started && (NF || !blank) { print } { blank = !NF }'
+}
+
+case_kit_init_writes_the_progress_md_shape_the_skeleton_declares() {
+  cf_reset
+  local L="kit-init: with no progress.md it writes the shape process/templates/progress.skeleton.md declares (its two command blanks filled), not a second wording of it"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local skel="$REAL_REPO_ROOT/process/templates/progress.skeleton.md"
+  [ -f "$skel" ] || { skp "$L" "process/templates/progress.skeleton.md absent"; return; }
+  kit_init_sandbox
+  rm -f "$SB_WORK/progress.md"
+  publish_sandbox
+
+  local out rc want got
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || _control_did_not_run "initialize a tree with no progress.md (exit $rc: $(printf '%s\n' "$out" | grep -m3 -E '✗|Error|•' | tr '\n' '|'))"
+  printf '%s\n' "$out" | grep 'progress.md: skeleton written' >/dev/null || _control_did_not_run "reach the heredoc that writes progress.md (the run did not say it wrote the skeleton)"
+  want="$(_ki_skeleton_text "$skel" SBX)"
+  got="$(awk 'NF { started = 1 } started && (NF || !blank) { print } { blank = !NF }' "$SB_WORK/progress.md")"
+  [ -n "$want" ] || _control_did_not_run "derive the expected text from the skeleton"
+  [ "$got" = "$want" ] || cf "the written progress.md differs from the skeleton's shape; first differing lines: $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | grep -E '^[<>]' | head -4 | cut -c1-110 | tr '\n' '|')"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — an ARCHIVE.md without the exact `## Archived` heading is refused in preflight, before
 # anything is written. archive.sh inserts each line beneath that heading; the check sat in the
 # create step, after config.sh and the role docs were stamped, and ended the run with the tree
