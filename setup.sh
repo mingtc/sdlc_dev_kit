@@ -83,7 +83,7 @@ if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     note_fail "scripts/githooks/commit-msg is missing — the role-prefix guard cannot be wired."
   fi
 else
-  note_fail "$ROOT is not a git repository — run 'git init' first (see README § Day one)."
+  note_fail "$ROOT is not a git repository — run 'git init' first (see process/SEED.md step 1)."
 fi
 
 # --- 1b. The board sanity check --------------------------------------------
