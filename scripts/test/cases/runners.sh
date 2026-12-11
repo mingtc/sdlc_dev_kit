@@ -1913,6 +1913,28 @@ EOF
     THREW:*phase*ZZ-1*) ;;
     *) cf "(c) a wave1 issue naming phase Wave2 was not refused by name (want THREW naming phase and ZZ-1): $(printf '%s' "$out" | head -2 | tr '\n' '|' | cut -c1-200)" ;;
   esac
+  # (d) any other value is refused too: a typo, as the kit's own fixtures once passed ("W")
+  out="$(RECORD_PHASE=1 node "$stub" "$wf" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base,\"phase\":\"W\"}]}" 2>&1)"
+  case "$out" in
+    THREW:*phase*ZZ-1*) ;;
+    *) cf "(d) a wave1 issue naming phase W (not its wave's title) was not refused by name: $(printf '%s' "$out" | head -2 | tr '\n' '|' | cut -c1-200)" ;;
+  esac
+  # ABLATION (i): the mismatch test made never-true must let the other wave's phase through, so (c) goes red.
+  local abl="${stub%/*}/abl1-wave-runner.js"
+  sed 's/it\.phase !== w\.phase/false/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation i) 'it.phase !== w.phase' is not in wave-runner.js — re-anchor this case"
+  else
+    out="$(RECORD_PHASE=1 node "$stub" "$abl" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base,\"phase\":\"Wave2\"}]}" 2>&1)"
+    case "$out" in THREW:*) cf "(ablation i) with the phase test removed the runner still refused the other wave's phase — the case cannot see the guard: $(printf '%s' "$out" | head -1 | cut -c1-160)" ;; esac
+  fi
+  # ABLATION (ii): the wave's phase not passed to runIssue must put the legs back under '-', so (a) goes red.
+  abl="${stub%/*}/abl2-wave-runner.js"
+  sed 's/runIssue(i, w\.phase)/runIssue(i)/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation ii) 'runIssue(i, w.phase)' is not in wave-runner.js — re-anchor this case"
+  else
+    out="$(RECORD_PHASE=1 node "$stub" "$abl" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base}]}" 2>&1)"
+    printf '%s\n' "$out" | grep '^dev:ZZ-1 Wave1$' >/dev/null && cf "(ablation ii) with runIssue given no phase the Dev leg was still provisioned under Wave1 — the case cannot see the fix: $(printf '%s' "$out" | head -1 | cut -c1-160)"
+  fi
   rm -rf "$(dirname "$stub")"
   finish "wave-runner provisions each leg under its wave's phase whether or not the issue names one, accepts the wave's own title, and refuses the other wave's before any agent runs ($n leg(s) read)"
 }

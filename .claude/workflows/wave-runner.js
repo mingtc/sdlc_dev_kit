@@ -17,9 +17,9 @@ export const meta = {
 //   worktreeMode — truthy: the issue's QA leg works in a worktree it creates itself (WORKTREE_MODE, below;
 //                  attended only) and never touches the main checkout. Set it on ONE leg of each pair. A Dev
 //                  leg on a code path always runs in its own working copy (opts.isolation).
-//   phase        — optional: the title of the wave the issue is in ('Wave1' or 'Wave2', the meta.phases
-//                  titles). The legs are provisioned under that wave's phase whether or not it is given;
-//                  a value that names the other wave is refused.
+//   phase        — the title of the wave the issue is in ('Wave1' or 'Wave2', the meta.phases titles), or
+//                  omitted; any other value (the other wave's title, a typo, null, "") is refused by name
+//                  before any agent runs. The legs are provisioned under the wave's own phase either way.
 //   restartNote  — optional text appended to the Dev brief's fresh-pickup line: what a restarted leg
 //                  must know about what the stopped attempt left behind. Ignored on a fix round.
 
