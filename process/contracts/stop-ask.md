@@ -139,7 +139,7 @@ Its outcomes, in the order they are judged:
 4. A malformed or partial payload never blocks.
 5. A turn in which a call was refused (by the permission mode, a path deny rule, or any other refusal the harness writes
    with the same decision record) is blocked once for that refusal, the block says the refusal was
-   that spelling only and how to carry on, and the next stop is allowed unless a NEW refusal came
+   that spelling only (a refused file excepted, which it covers) and how to carry on, and the next stop is allowed unless a NEW refusal came
    after the block. A refusal of a dispatched leg, an Agent's or a Workflow's, counts when it is newer
    than the last block, whichever turn dispatched the leg.
 6. Rows that only replay or quote a refusal (`api-request-blob` rows, a tool result that quotes the
