@@ -312,6 +312,8 @@ if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$
     echo "Warning: this session's declared hat is '$_hat_decl', and this landing signs as '$ROLE'. The seat that lands a change is the reviewing one,"
     echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). Nothing here checks which hat is right: if '$_hat_decl' wrote"
     echo "         this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
+    echo "         A dispatched leg declares no hat (its brief says so), so the hat named here is the dispatching session's, not the leg's: for a"
+    echo "         QA leg landing as QA the warning is expected, and it is not a refusal or a reason to stop."
   } >&2
 fi
 

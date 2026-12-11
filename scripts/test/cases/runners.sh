@@ -851,7 +851,8 @@ case_runner_qa_leg_lands_only_on_a_recorded_signoff() {
     { _so_has "$out" '"ok":false' && _so_has "$out" '"briefs":0' && _so_has "$out" 'signoff'; } \
       || cf "$r did not refuse signoff=approved by name at 0 agents: $(printf '%s' "$out" | cut -c1-200)"
     # a docs-path issue lands nothing: its close is unchanged, and it is not held
-    out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ',"docsPath":true')" 2>&1)"
+    # (the wave payload carries worktreeMode, which the wave runner refuses on a docs issue: it has no branch to review in a worktree)
+    out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ',"docsPath":true' | sed 's/,"worktreeMode":"self"//')" 2>&1)"
     _so_has "$out" "$CLOSE" || cf "$r: a docs-path issue's QA brief lost its close ($CLOSE)"
     _so_has "$out" "$HELD" && cf "$r: a docs-path issue lands nothing, yet its QA brief carries the hold"
   done
@@ -1876,6 +1877,185 @@ case_wave_brief_matches_the_legs_checkout() {
   finish "wave-runner: the main-checkout leg is never told to work in its own worktree, and the worktree leg is still told never to switch in the main checkout"
 }
 
+# CASE — each runner refuses, by name and at 0 agents, an issue it could only brief with the word `undefined`.
+#
+# An issue with no id, no title or (off the docs path) no branch used to run: the briefs said `git switch
+# undefined` and moved an issue called undefined. A bare string in the list ran as an issue too. The guard only
+# looked for stray keys, so what an issue LACKED was never asked. The controls hold the two shapes that must
+# still run: a full issue, and a docs-path issue, which has no work branch.
+case_runners_refuse_an_issue_with_no_id_title_or_branch() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" stub out r row what bad payload n=0 abl dir
+  [ -d "$wf" ] || _fixture_die "case_runners_refuse_an_issue_with_no_id_title_or_branch: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "each runner refuses an issue with no id, title or branch" "node absent"; return; }
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/stub-run.mjs"; _wf_brief_stub "$stub"
+  _id_payload() {   # <runner file name> <issue JSON>
+    case "$1" in
+      tranche-runner.js) printf '{"repo":"/tmp/x","issues":[%s]}' "$2" ;;
+      *)                 printf '{"repo":"/tmp/x","wave1":[%s]}' "$2" ;;
+    esac
+  }
+  for r in tranche-runner.js wave-runner.js; do
+    # <what the refusal must say>|<issue>
+    while IFS='|' read -r what row; do
+      [ -n "$row" ] || continue
+      n=$(( n + 1 ))
+      out="$(node "$stub" "$wf/$r" "$(_id_payload "$r" "$row")" 2>&1)"
+      case "$out" in
+        *'"ok":false'*"$what"*'"briefs":0'*) ;;
+        *) cf "$r: an issue $row was not refused at 0 agents saying '$what': $(printf '%s' "$out" | cut -c1-240)" ;;
+      esac
+    done <<'ROWS'
+no title, no branch|{"id":"ZZ-1"}
+has no id|{"branch":"b","title":"t"}
+is not an object|"ZZ-1"
+no title|{"id":"ZZ-1","branch":"b","title":"  "}
+no branch|{"id":"ZZ-1","title":"t"}
+ROWS
+    for payload in '{"id":"ZZ-1","branch":"b","title":"t"}' '{"id":"ZZ-1","title":"t","docsPath":true}'; do
+      out="$(node "$stub" "$wf/$r" "$(_id_payload "$r" "$payload")" 2>&1)"
+      case "$out" in *'"ok":true'*) ;; *) cf "(control) $r refused $payload, an issue it can brief: $(printf '%s' "$out" | cut -c1-240)" ;; esac
+    done
+    # ABLATION: the text test made always-true must let the id-only issue through.
+    abl="$dir/abl-$r"
+    sed 's/^const needsText = .*/const needsText = v => true/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) 'const needsText' is not in $r — re-anchor this case"
+    else
+      out="$(node "$stub" "$abl" "$(_id_payload "$r" '{"id":"ZZ-1"}')" 2>&1)"
+      case "$out" in *'"ok":true'*) ;; *) cf "(ablation) with the required-text test removed $r still refused an id-only issue — the case cannot see the guard: $(printf '%s' "$out" | cut -c1-160)" ;; esac
+    fi
+  done
+  rm -rf "$dir"
+  unset -f _id_payload
+  finish "both runners refuse an issue with no id, no title, no branch (off the docs path) or no object at all, by name and at 0 agents, and still run a full issue and a docs-path issue with no branch ($n refusal(s) driven, ablation-proven)"
+}
+
+# CASE — the wave runner refuses a wave that puts more than one leg in the main checkout, and a docs issue in a worktree.
+#
+# The legs of a wave run in parallel. The main checkout belongs to ONE of them (worktreeMode gives the others a
+# worktree of their own), but three issues with no worktreeMode ran side by side in one checkout and the run
+# reported ok. A docs-path issue has no branch, so worktreeMode on it briefed a worktree of a branch that does
+# not exist. A wave of one, and a pair with one worktree leg, are the shapes that must still run.
+case_wave_runner_refuses_a_wave_that_shares_one_checkout() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows/wave-runner.js" stub out what w1 w2 n=0 abl dir
+  [ -f "$wf" ] || _fixture_die "case_wave_runner_refuses_a_wave_that_shares_one_checkout: no wave-runner.js in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "the wave runner refuses a wave that shares one checkout" "node absent"; return; }
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/stub-run.mjs"; _wf_brief_stub "$stub"
+  local AW='{"id":"ZZ-1","branch":"b1","title":"t","worktreeMode":"self"}'
+  local A='{"id":"ZZ-1","branch":"b1","title":"t"}' B='{"id":"ZZ-2","branch":"b2","title":"t"}' C='{"id":"ZZ-3","branch":"b3","title":"t"}'
+  local BW='{"id":"ZZ-2","branch":"b2","title":"t","worktreeMode":"self"}' CW='{"id":"ZZ-3","branch":"b3","title":"t","worktreeMode":"self"}'
+  local DW='{"id":"ZZ-4","title":"t","docsPath":true,"worktreeMode":"self"}'
+  # <what the refusal must say>|<wave1 issues>|<wave2 issues>; an empty "what" is a CONTROL that must run
+  while IFS='|' read -r what w1 w2; do
+    [ -n "$w1" ] || continue
+    n=$(( n + 1 ))
+    out="$(node "$stub" "$wf" "{\"repo\":\"/tmp/x\",\"wave1\":[$w1],\"wave2\":[$w2]}" 2>&1)"
+    if [ "$what" = "-" ]; then
+      case "$out" in *'"ok":true'*) ;; *) cf "(control) a wave the runner can run was refused [$w1 / $w2]: $(printf '%s' "$out" | cut -c1-240)" ;; esac
+    else
+      case "$out" in
+        *'"ok":false'*"$what"*'"briefs":0'*) ;;
+        *) cf "wave [$w1 / $w2] was not refused at 0 agents saying '$what': $(printf '%s' "$out" | cut -c1-260)" ;;
+      esac
+    fi
+  done <<ROWS
+wave1 puts 3 issues in the main checkout (ZZ-1, ZZ-2, ZZ-3)|$A,$B,$C|
+wave1 puts 2 issues in the main checkout (ZZ-1, ZZ-3)|$A,$BW,$C|
+wave2 puts 2 issues in the main checkout (ZZ-2, ZZ-3)|$A|$B,$C
+docsPath and worktreeMode|$A|$DW
+-|$A,$BW|$C
+-|$A|
+-|$AW,$BW|$CW
+ROWS
+  # ABLATION: the count made unreachable must let three issues share the checkout.
+  abl="$dir/abl-wave-runner.js"
+  sed 's/inMain\.length > 1/inMain.length > 99/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation) 'inMain.length > 1' is not in wave-runner.js — re-anchor this case"
+  else
+    out="$(node "$stub" "$abl" "{\"repo\":\"/tmp/x\",\"wave1\":[$A,$B,$C]}" 2>&1)"
+    case "$out" in *'"ok":true'*) ;; *) cf "(ablation) with the main-checkout count removed the runner still refused three issues — the case cannot see the guard: $(printf '%s' "$out" | cut -c1-160)" ;; esac
+  fi
+  rm -rf "$dir"
+  finish "the wave runner refuses, by name and at 0 agents, a wave with more than one issue in the main checkout (in either wave) and a docs-path issue in worktree mode, and still runs a wave of one, a pair with one worktree leg and a wave whose every leg has its own ($n wave(s) driven, ablation-proven)"
+}
+
+# CASE — a park fix round's brief says it answers a PARK, not an unmet AC.
+#
+# The park-QA leg that FAILs a park moves the issue back to in_progress and returns what makes the park
+# unverifiable. The fix round reused the ordinary fix brief, which tells Dev to "address exactly these unmet AC": the
+# findings are not AC, and nothing said the way out is a park that holds. The ordinary fix round (a QA FAIL of finished
+# work) keeps its words.
+case_a_park_fix_round_brief_says_it_answers_a_park() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows/tranche-runner.js" dir stub out abl
+  [ -f "$wf" ] || _fixture_die "case_a_park_fix_round_brief_says_it_answers_a_park: no tranche-runner.js in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "a park fix round's brief says it answers a park" "node absent"; return; }
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/drive.mjs"
+  cat > "$stub" <<'STUBEOF'
+import fs from 'node:fs'
+const [file, argsJson, want] = process.argv.slice(2)
+const src = fs.readFileSync(file, 'utf8').replace(/^export const meta/m, 'const meta')
+const stubFor = (schema) => {
+  const o = {}
+  for (const [k, v] of Object.entries((schema && schema.properties) || {})) {
+    if (!((schema.required || []).includes(k)) && /^OPTIONAL\./.test(v.description || '')) continue
+    if (v.enum) o[k] = v.enum[0]
+    else if (v.type === 'array') o[k] = k === 'observed' ? [{ claim: 'stub', command: 'stub', output: 'stub' }] : []
+    else if (v.type === 'integer' || v.type === 'number') o[k] = 0
+    else if (v.type === 'boolean') o[k] = true
+    else if (v.type === 'object') o[k] = {}
+    else o[k] = 'stub'
+  }
+  return o
+}
+// Dev parks (blocked) and the first park-QA FAILs with findings; every later reply is the stub default.
+const seen = []
+const parkable = !!JSON.parse(argsJson).issues[0].parkable
+const agent = async (prompt, opts) => {
+  opts = opts || {}
+  const label = String(opts.label || '')
+  seen.push([label, prompt])
+  const r = opts.schema ? stubFor(opts.schema) : 'stub'
+  if (parkable && (label.startsWith('dev:') || label.startsWith('dev-park-fix:'))) r.status = 'blocked'
+  if (label.startsWith('park-qa:')) { r.verdict = 'FAIL_AC'; r.unmet = ['the write-up claims a repro it does not hold'] }
+  if (label.startsWith('qa:')) { r.verdict = 'FAIL_AC'; r.unmet_ac = ['AC2 is unmet'] }
+  return r
+}
+const parallel = async (t) => Promise.all(t.map((f) => f()))
+const pipeline = async (items, ...stages) => Promise.all(items.map(async (it, i) => { let acc = it; for (const s of stages) acc = await s(acc, it, i); return acc }))
+const body = new Function('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', 'return (async () => { ' + src + ' })()')
+try {
+  await body(agent, parallel, pipeline, () => {}, () => {}, JSON.parse(argsJson), { total: null, spent: () => 0, remaining: () => Infinity })
+  for (const [l, p] of seen) if (l.startsWith(want)) console.log(p)
+} catch (e) { console.log('THREW:' + String((e && e.message) || e)) }
+STUBEOF
+  local parked='{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t","parkable":true}]}'
+  local plain='{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t"}]}'
+  out="$(node "$stub" "$wf" "$parked" dev-park-fix: 2>&1)"
+  [ -n "$out" ] || _fixture_die "case_a_park_fix_round_brief_says_it_answers_a_park: no dev-park-fix: brief was composed."
+  printf '%s\n' "$out" | grep -F 'THIS IS A FIX ROUND ON A PARK' >/dev/null \
+    || cf "the park fix round's brief does not say it answers a park (it should carry 'THIS IS A FIX ROUND ON A PARK'): $(printf '%s' "$out" | grep -F 'FIX ROUND' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F 'unmet AC' >/dev/null \
+    && cf "the park fix round's brief still tells Dev to address 'unmet AC', which are not what park-QA returned"
+  printf '%s\n' "$out" | grep -F 'the write-up claims a repro it does not hold' >/dev/null \
+    || cf "the park fix round's brief does not carry park-QA's findings"
+  out="$(node "$stub" "$wf" "$plain" dev-fix: 2>&1)"
+  printf '%s\n' "$out" | grep -F 'QA bounced the issue back to in_progress with these unmet AC' >/dev/null \
+    || cf "(control) the ordinary fix round's brief lost its words about the unmet AC: $(printf '%s' "$out" | cut -c1-160)"
+  printf '%s\n' "$out" | grep -F 'ON A PARK' >/dev/null && cf "(control) the ordinary fix round's brief says it answers a park"
+  # ABLATION: the park flag dropped from the call must bring the old brief back.
+  abl="$dir/abl.js"
+  sed 's/devPrompt(issue, parkNotes, true)/devPrompt(issue, parkNotes)/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation) 'devPrompt(issue, parkNotes, true)' is not in tranche-runner.js — re-anchor this case"
+  else
+    out="$(node "$stub" "$abl" "$parked" dev-park-fix: 2>&1)"
+    printf '%s\n' "$out" | grep -F 'ON A PARK' >/dev/null && cf "(ablation) with the park flag dropped the brief still said it answers a park — the case cannot see the call"
+  fi
+  rm -rf "$dir"
+  finish "tranche-runner's park fix round briefs Dev as answering a park-QA FAIL (its findings, a park that holds), not as an unmet-AC fix, while the ordinary fix round keeps its words; the call that sets it is ablation-proven"
+}
+
 # THE RUNNERS' BRIEFS, as one worker reads them: `_rb_args` builds a payload of one issue, `_rb_brief` composes the Dev brief
 # (nothing is dispatched) and prints it raw.
 _rb_args() {   # <runner file name> <extra per-issue keys: a leading comma, or empty>
@@ -1902,8 +2082,8 @@ case_runner_read_line_reads_project_md_by_section() {
   _rl_findings() {   # <runner file> -> one finding per line
     local out line heads h
     out="$(_rb_brief "$stub" "$1" '')"
-    line="$(printf '%s\n' "$out" | grep '^- Read PROJECT.md' | sed -n '1p')"
-    [ -n "$line" ] || { echo "the Dev brief has no '- Read PROJECT.md' line"; return; }
+    line="$(printf '%s\n' "$out" | grep '^- Read AGENTS.md' | sed -n '1p')"
+    [ -n "$line" ] || { echo "the Dev brief has no '- Read AGENTS.md' read line"; return; }
     heads="$(printf '%s\n' "$line" | grep -o '"#\{2,3\} [^"]*"' | sed 's/^"//; s/"$//')"
     [ -n "$heads" ] || { echo "the read line names no PROJECT.md section, so it sends the worker to the whole file. Next: name the sections the role reads in the runner's read line"; return; }
     printf '%s\n' "$heads" | grep -Fx -- '### The binding gate' >/dev/null \
@@ -1924,15 +2104,56 @@ EOF
     sed 's/"## Quality bar"/"## Quality barr"/' "$wf/$r" > "$abl"
     if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the heading \"## Quality bar\" is not in $r's read line — re-anchor this case"
     else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) a heading renamed in $r's read line was not found — the heading check cannot bite"; fi
-    sed 's/; QA also "### The binding gate"//' "$wf/$r" > "$abl"
+    sed 's/ (QA also "### The binding gate")//' "$wf/$r" > "$abl"
     if cmp -s "$abl" "$wf/$r"; then cf "(ablation) QA's binding-gate heading is not in $r's read line — re-anchor this case"
     else [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the binding gate dropped from $r's read line was not found — the QA check cannot bite"; fi
-    sed 's/^- Read PROJECT.md first.*$/- Read PROJECT.md first, then AGENTS.md, then your role doc, then the issue file./' "$wf/$r" > "$abl"
+    sed 's/^- Read AGENTS.md first.*$/- Read AGENTS.md first, then PROJECT.md, then your role doc, then the issue file./' "$wf/$r" > "$abl"
     [ -n "$(_rl_findings "$abl")" ] || cf "(ablation) the whole-file read line passed for $r — the section check cannot bite"
   done
   rm -rf "$dir"
   unset -f _rl_findings
   finish "both runners' read line names PROJECT.md sections that exist, never the whole file, and each check is ablation-proven ($n runner(s), nothing dispatched)"
+}
+
+# CASE — each runner's read line starts where the leaf workers' own read order starts.
+#
+# A leg runs on the runner's brief and, when it is typed, on its agent file as well. The brief told a worker to read
+# PROJECT.md first and AGENTS.md second; the agent file says AGENTS.md first and PROJECT.md by the sections the role doc
+# names. Two orders for one worker leaves it to pick. The first file each names is derived from both sides.
+case_runner_read_order_starts_where_the_leaf_workers_do() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows" ad="" d dir stub r w line first want n=0 abl
+  [ -d "$wf" ] || _fixture_die "case_runner_read_order_starts_where_the_leaf_workers_do: no .claude/workflows/ in the published kit at $REAL_REPO_ROOT"
+  for d in "$REAL_REPO_ROOT/_claude/agents" "$REAL_REPO_ROOT/.claude/agents"; do [ -d "$d" ] && ad="$d"; done
+  [ -n "$ad" ] || { skp "each runner's read line starts where the leaf workers' read order starts" "no agents/ directory"; return; }
+  command -v node >/dev/null 2>&1 || { skp "each runner's read line starts where the leaf workers' read order starts" "node absent"; return; }
+  dir="$(mktemp -d)"; _scratch_register "$dir"; stub="$dir/drive.mjs"; _runner_record_stub "$stub"
+  _ro_first() {   # <runner file> -> the file the brief's read line names first
+    _rb_brief "$stub" "$1" '' | grep '^- Read ' | sed -n '1s/^- Read \([A-Za-z.]*\) first.*/\1/p'
+  }
+  _ro_findings() {   # <runner file> -> one finding per line
+    local got
+    got="$(_ro_first "$1")"
+    [ -n "$got" ] || { echo "the Dev brief has no '- Read <file> first' line"; return; }
+    for w in dev-worker.md qa-worker.md; do
+      [ -f "$ad/$w" ] || { echo "(instrument) $w is not in $ad"; continue; }
+      want="$(awk '/^## Read order/ { f = 1; next } f && NF { print; exit }' "$ad/$w" | sed -n 's/^`\([A-Za-z.]*\)`.*/\1/p')"
+      [ -n "$want" ] || { echo "$w's Read order section does not open on a file named in backticks"; continue; }
+      [ "$got" = "$want" ] || echo "the brief reads $got first and $w reads $want first"
+    done
+  }
+  for r in tranche-runner.js wave-runner.js; do
+    n=$(( n + 1 ))
+    line="$(_ro_findings "$wf/$r")"
+    [ -z "$line" ] || cf "$r: $(printf '%s' "$line" | tr '\n' ' ')"
+    abl="$dir/$r"
+    sed 's/^- Read AGENTS.md first, then/- Read PROJECT.md first, then/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the read line is not in $r — re-anchor this case"
+    else [ -n "$(_ro_findings "$abl")" ] || cf "(ablation) a read line that starts at PROJECT.md was not found in $r — the comparison cannot bite"; fi
+  done
+  rm -rf "$dir"
+  unset -f _ro_first _ro_findings
+  finish "each runner's read line names the file the Dev and QA leaf workers' Read order names first, both sides derived from the files and the comparison ablation-proven ($n runner(s), nothing dispatched)"
 }
 
 # CASE — each runner's Dev brief carries the issue's rigor tier, and refuses a tier that is not one.

@@ -849,6 +849,8 @@ case_main_checkout_fast_forward_note_names_its_cause() {
     || cf "(a2) the note does not name the untracked file as the cause (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F "git checkout origin/$SB_TRUNK -- 'progress/todo/$SB_PREFIX-891-ff-differs.md'" >/dev/null \
     || cf "(a2) the note does not print the route that clears the copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep '^Note:' | grep -F 'from the main checkout' >/dev/null \
+    || cf "(a2) the note does not say the clearing command is run from the main checkout, though the op may run from a linked worktree, where it would overwrite that worktree's copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   [ "$(cat "$SB_WORK/progress/todo/$SB_PREFIX-891-ff-differs.md" 2>/dev/null)" = mine ] || cf "(a2) the differing copy was removed or changed"
   printf '%s\n' "$out" | grep -F '(diverged)' >/dev/null \
     && cf "(a2) the note calls an untracked-file collision 'diverged'"
@@ -938,6 +940,8 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc in (c)"
   printf '%s\n' "$out" | grep 'left untouched' | grep -F "$route 'requirements-register.md'" >/dev/null \
     || cf "(c) the main checkout's 'local changes' note does not name the route with the real path: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
+  printf '%s\n' "$out" | grep 'left untouched' | grep -F 'from the main checkout' >/dev/null \
+    || cf "(c) the 'local changes' note does not say the clearing command is run from the main checkout: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
   grep -F 'D-04: from the main checkout' "$SB_WORK/requirements-register.md" >/dev/null \
     || cf "(c) the checkout left untouched does not hold the landed file's content (a copy was cleared although no fast-forward followed)"
   printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(c) a copy was cleared although the checkout was left untouched"
@@ -3598,6 +3602,8 @@ case_trunk_fallback_warns() {
     || cf "the init.defaultBranch fallback did not name the step it used: $out"
   printf '%s' "$out" | grep 'remote set-head' >/dev/null \
     || cf "the step-2 warning does not name the one command that settles it: $out"
+  printf '%s\n' "$out" | awk '/^Warning: the trunk/ { f = 1 } f' | grep -F "operator's act" >/dev/null \
+    || cf "the step-2 warning prints the set-head command as the reader's own fix, where every refusal that names it calls it the operator's act: $out"
 
   # Step 3: neither is set → the last-resort literal, named as a GUESS.
   git -C "$SB_WORK" symbolic-ref -d refs/remotes/origin/HEAD >/dev/null 2>&1 || true
@@ -3608,6 +3614,8 @@ case_trunk_fallback_warns() {
     || cf "the last-resort fallback did not announce itself as a guess: $out"
   printf '%s' "$out" | grep -F "$last_resort" >/dev/null \
     || cf "the last-resort warning does not name the literal it used ($last_resort): $out"
+  printf '%s\n' "$out" | awk '/^Warning: the trunk/ { f = 1 } f' | grep -F "operator's act" >/dev/null \
+    || cf "the step-3 warning prints the set-head command as the reader's own fix, where every refusal that names it calls it the operator's act: $out"
 
   finish "the trunk fallback chain WARNS at every step below the first, and names the literal it guessed"
   teardown

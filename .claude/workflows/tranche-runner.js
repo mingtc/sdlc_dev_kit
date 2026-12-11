@@ -95,7 +95,20 @@ const tierOf = issue => issue.tier === undefined ? 'not set, so run the full ski
 const ISSUE_KEYS = new Set(['id', 'branch', 'title', 'devModel', 'devEffort', 'qaModel', 'qaEffort',
   'devAgentType', 'qaAgentType', 'gates', 'depends_on', 'extraDev', 'extraQA', 'role', 'docsPath',
   'parkable', 'tier', 'signoff'])
+// An issue with no id, title or work branch would brief a leg with the word `undefined` (a branch called
+// undefined, a board move for an issue of that name), so each is refused by name at 0 agents. A docs-path
+// issue has no work branch and is not asked for one. The twin in wave-runner.js reads the same rule.
+const needsText = v => typeof v === 'string' && v.trim() !== ''
+const issueShape = (it, at) => {
+  if (!it || typeof it !== 'object' || Array.isArray(it)) return [`${at} is not an object (got ${JSON.stringify(it)})`]
+  const missing = ['id', 'title', ...(it.docsPath ? [] : ['branch'])].filter(k => !needsText(it[k]))
+  return missing.length ? [`${needsText(it.id) ? it.id : at} has no ${missing.join(', no ')}`] : []
+}
 if (Array.isArray(ARGS.issues)) {
+  const shapeBad = ARGS.issues.flatMap((it, k) => issueShape(it, `issues[${k}]`))
+  if (shapeBad.length) {
+    throw new Error(`tranche-runner: every issue needs a non-empty string id and title, and a branch unless it is a docsPath issue: ${shapeBad.join('; ')}. Without them a leg is briefed with "undefined".`)
+  }
   const strays = []
   for (const it of ARGS.issues) {
     if (!it || typeof it !== 'object') continue
@@ -183,7 +196,7 @@ HARD CAP — YOU ARE A LEAF WORKER: do NOT spawn subagents, and do not run workf
 this work yourself, in this context. Fan-out is the coordinator's decision, never yours.
 
 Ground rules (non-negotiable):
-- Read PROJECT.md first (only its "## Stack & run commands" and "## Quality bar"; QA also "### The binding gate"), then AGENTS.md, your role doc and the issue file.
+- Read AGENTS.md first, then your role doc and the issue file; of PROJECT.md only "## Stack & run commands" and "## Quality bar" (QA also "### The binding gate").
 - QUOTA-LEAN: targeted reads only; NEVER Read an image or a binary file and never screenshot (verify an artifact by hash / size / listing; a QA leg may cite an artifact row by path plus full blob sha, never reading the image); no full-suite or repeated-build runs beyond the gates named below.
 - OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact; Activity and progress.md notes carry evidence POINTERS, not pasted output.
 - REPORT CONTRACT (process/MANUAL.md § The leg-report contract): type every claim in the structured result — observed (a command with its output, or a path, a line and a verbatim quote of that line), inferred (with what you concluded it from), not_checked (what you did not check). A claim you did not see yourself is not observed. You dispatch nothing, so children is none.
@@ -320,7 +333,9 @@ function gatesOf(issue) {
   return issue.gates ? String(issue.gates) : 'none declared for this issue — the suite alone is the bar here'
 }
 
-function devPrompt(issue, fixNotes) {
+// afterPark: this fix round answers a park-QA FAIL, not a QA FAIL of finished work, so the brief says so: the notes name
+// what makes the park unverifiable, not an unmet AC. Park-QA has moved the issue back to in_progress, as for any FAIL.
+function devPrompt(issue, fixNotes, afterPark) {
   const role = issue.role || 'Dev'
   const roleDoc = role === 'Refactorer' ? '.claude/roles/refactorer.md' : '.claude/roles/dev.md'
   // Optional fields are defaulted, never assumed: `.length` on an absent `depends_on` throws. The
@@ -333,8 +348,11 @@ function devPrompt(issue, fixNotes) {
   const workMode = issue.docsPath
     ? `DOCS/PROCESS PATH (direct to trunk, per AGENTS.md: this issue touches NONE of ${CFG.codePaths}): there is NO work branch. Work directly on a fresh-pulled ${CFG.trunk}; commit each logical change straight to ${CFG.trunk} with a [${role}]-prefixed subject and push. If you need a code path, STOP and return blocked: mis-scoped.`
     : `CODE PATH: in your own working copy, git switch --no-track -c ${issue.branch} ${CFG.remote}/${CFG.trunk}; work, commit and push there; last, git switch --detach (it frees the branch for QA).`
+  const where = issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch (git switch ${issue.branch}, do not recreate it; last, git switch --detach)`
   const resume = fixNotes
-    ? `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${issue.docsPath ? ` (docs path: continue direct on ${CFG.trunk})` : ` on the SAME branch (git switch ${issue.branch}, do not recreate it; last, git switch --detach)`}:\n${fixNotes}`
+    ? afterPark
+      ? `THIS IS A FIX ROUND ON A PARK: park-QA judged your park NOT TRUE as written and moved the issue back to in_progress with these findings — correct exactly what they name${where}, then park it again (status=blocked) with a write-up that holds, or, if the work can now be finished, finish it and hand off as below:\n${fixNotes}`
+      : `THIS IS A FIX ROUND: QA bounced the issue back to in_progress with these unmet AC / notes — address exactly these${where}:\n${fixNotes}`
     : `Fresh pickup: move the issue todo → in_progress via ./scripts/move-issue.sh ${issue.id} in_progress --role ${role} --note "picked up". ${workMode}`
   return `Wear the **${role} hat** per ${roleDoc} for issue ${issue.id} (${issue.title}).
 ${COMMON}
@@ -497,7 +515,7 @@ for (const issue of ARGS.issues) {
       if (!isPass(park.verdict)) {
         log(`${issue.id}: park-QA ${park.verdict} — one bounded fix round`)
         const parkNotes = `${(((park && park.unmet) || []).join('\n'))}\n${(park && park.notes) || ''}`
-        dev = await leg(devPrompt(issue, parkNotes), provision(`dev-park-fix:${issue.id}`, 'Dev', issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
+        dev = await leg(devPrompt(issue, parkNotes, true), provision(`dev-park-fix:${issue.id}`, 'Dev', issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
         if (!devAnswered(dev)) { devReturnedNothing(issue, 'dev-park-fix', dev); continue }
         if (dev.status === 'dev_complete') {
           // The fix round withdrew the park and finished the work — it is no longer a park,
