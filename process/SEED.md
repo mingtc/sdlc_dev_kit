@@ -39,24 +39,21 @@ run `mkdir -p .kit`, then write `.kit/session-role` (one line, `<Role> <scope>`)
 | # | Do this | Authority — where the law actually lives |
 |---|---|---|
 | **1** | **Create the repo, the remote, and the remote's published default branch.** With the kit's files in place (`EXTRACTION.md` § 1), `git init -b <trunk>` — **`-b` names the trunk; a bare `git init` puts HEAD on `init.defaultBranch` and leaves you a branch nobody asked for** — then commit them (`git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'`), add a remote (a **local bare repo is fine** and is the offline recipe; give its **absolute** path), push the trunk, then `git remote set-head origin <trunk>` **naming the branch**. `<trunk>` defaults to `main`. | [`contracts/kanban-worktree.md`](contracts/kanban-worktree.md) (why the trunk must be *resolved*, not guessed) · [`contracts/initializer.md`](contracts/initializer.md) · [`GIT-HOSTING.md`](GIT-HOSTING.md) (local-only, bare-repo and hosted options) · `./scripts/kit-init.sh` prints [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3's recipe **on refusal** when the remote precondition is unmet (`--help` describes the precondition but does not print the recipe itself) · [`EXTRACTION.md` § 1.3](EXTRACTION.md) row 1 |
-| **2** | **Fork by stack — see below.** | [`EXTRACTION.md` § 1](EXTRACTION.md) · [`contracts/initializer.md`](contracts/initializer.md) · [`contracts/config-seam.md`](contracts/config-seam.md) |
+| **2** | **Ask the human for the stamp's values first** (name, prefix, trunk, gate command, roles, modules, hooks; `kit-init.sh --help` lists each flag, `--project-name` included), because the stamp is one-shot. **Then fork by stack — see below.** Before step 7 fill what the stamp leaves to you: `CODE_GLOBS`/`TEST_GLOBS` and `POST_MERGE_PREP` in `scripts/config.sh`, the `# FILL ME.` lines of `.gitignore` and `.env.example`, the model-ladder rows (`set-models.sh`); *Day one is done when* says how. | [`EXTRACTION.md` § 1](EXTRACTION.md) · [`contracts/initializer.md`](contracts/initializer.md) · [`contracts/config-seam.md`](contracts/config-seam.md) |
 | **3** | **Fill in `PROJECT.md` IN PLACE**, from the conversation with the human about what this is. The shipped sheet is itself the blank — there is no template to copy from, because a template a stamper never touches drifts from the instance it claims to be. It is the first thing the process asks for and the one thing no project can copy. | [`PROJECT.md`](../PROJECT.md) · [`MANUAL.md` § The three documents](MANUAL.md) |
 | **4** | **Start the shipped `requirements/CORPUS.md` + `requirements/DECISIONS.md` in place** — both nearly empty on day one. **And learn what ROUTES into the register before you need it:** every ruling, in the change that makes it ([`MANUAL.md` § Execution discipline](MANUAL.md) item 6). **And copy [`templates/KIT-FEEDBACK.skeleton.md`](templates/KIT-FEEDBACK.skeleton.md) to `process/KIT-FEEDBACK.md`**, its About block by hand. | [`../requirements/CORPUS.md`](../requirements/CORPUS.md) · [`../requirements/DECISIONS.md`](../requirements/DECISIONS.md) · [`MANUAL.md` § Execution discipline](MANUAL.md) (item 6 — what routes into the register) · [`EXTRACTION.md` § 1.2](EXTRACTION.md) (format travels, content never does) |
-| **5** | **REPLACE the `AGENTS.md` bootstrap stub with your adapter.** The shipped `AGENTS.md` is scaffolding that says so in its own first lines; you **build the adapter from the template and overwrite the stub**, rather than editing the stub into shape. Point at `process/MANUAL.md` early, then hold **your** project law. | [`templates/AGENTS-adapter.template.md`](templates/AGENTS-adapter.template.md) · [`MANUAL.md` § Seams](MANUAL.md) (what the manual deliberately does not know) · [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md) (why `REPLACE` is replaced and not edited) |
+| **5** | **REPLACE the `AGENTS.md` bootstrap stub with your adapter.** The shipped `AGENTS.md` is scaffolding that says so in its own first lines; you **build the adapter from the template and overwrite the stub**, rather than editing the stub into shape; **`README.md` is replaced the same way.** `LICENSE`, `LICENSE-CONTENT` and `LICENSE-THIRD-PARTY` stay: they cover the kit's files in your tree, not your project, so state your own licence in your README (a forge reads the root `LICENSE` as the project's and will show the kit's). Point at `process/MANUAL.md` early, then hold **your** project law. | [`templates/AGENTS-adapter.template.md`](templates/AGENTS-adapter.template.md) · [`MANUAL.md` § Seams](MANUAL.md) (what the manual deliberately does not know) · [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md) (why `REPLACE` is replaced and not edited) |
 | **6** | **Hold a REAL PM session and mint `PRD-001`** — save the human's brief verbatim as a dated `dev/` record and index it in `dev/README.md` (`requirements/DECISIONS.md`: *A ruling sourced from a CONVERSATION may not be its own evidence*) before the PRD is minted from it. **One** spec, not a backlog. A pre-written backlog is a backlog nobody scoped. **This mandate is not in tension with the lite default:** `PRD-001` **scopes the PRODUCT** on day one; [`MANUAL.md` § The default path is lite](MANUAL.md) governs **subsequent small work**, which takes one issue and no spec. Both stand. | `.claude/roles/pm.md` · [`contracts/issue-creation.md`](contracts/issue-creation.md) · [`contracts/id-minting.md`](contracts/id-minting.md) · `.claude/templates/PRD.template.md` |
 | **7** | **Drive the FIRST issue through the FULL Dev → QA boundary.** The boundary is the thing being installed; the first issue is where it is proven. Do not shortcut it because the change is small. QA is another session or a dispatched leg (`contracts/agent-record.md`). | [`MANUAL.md` § The Dev → QA handoff](MANUAL.md) · [`contracts/verify-gate.md`](contracts/verify-gate.md) · [`contracts/board-mover.md`](contracts/board-mover.md) · [`contracts/landing-gate.md`](contracts/landing-gate.md) · `.claude/roles/qa.md` § Workflow step 4 (the `## QA Verdict` table QA fills) · [`contracts/commit-attribution.md`](contracts/commit-attribution.md) |
-| **8** | **Run the session close ritual** — board matches reality, `progress.md` written, drift report clean, archive when it accumulates. **Then mint `process/LOCAL-PROCEDURES.md`** — see below; it is the closing step, not an optional extra. | [`MANUAL.md` § Session close ritual](MANUAL.md) · [`contracts/drift-report.md`](contracts/drift-report.md) · [`contracts/archive-sweep.md`](contracts/archive-sweep.md) |
+| **8** | **Run the session close ritual** — board matches reality, `progress.md` written, drift report clean, archive when it accumulates. **Then mint `process/LOCAL-PROCEDURES.md`**, recording each `DELETE-IF-UNUSED` member you removed or kept — see below; it is the closing step, not an optional extra. | [`MANUAL.md` § Session close ritual](MANUAL.md) · [`contracts/drift-report.md`](contracts/drift-report.md) · [`contracts/archive-sweep.md`](contracts/archive-sweep.md) |
 
-**Steps 3 and 6 read as a live conversation; where the human answers asynchronously, they still
-are one.** "The conversation with the human" (step 3) and "a REAL PM session" (step 6) name who
-must supply the content, not that it must arrive synchronously — an interview conducted by files,
-answered over hours or days, still produces `PROJECT.md`'s facts and `PRD-001`'s scope from the
-human, and satisfies both. What these steps do not have is a **working-default fallback**: day
-one has no `principal:` yet for `scripts/ask.sh` to read, so an unanswered day-one question waits
-for the human's file rather than proceeding on a guess. That is a deliberate difference from
-`.claude/roles/dev.md` § Getting blocked's post-day-one route, not an oversight. **Step 3 is where
-that gap closes:** fill `PROJECT.md`'s `principal:` line (§ Who answers when nobody is watching)
-along with the rest of the sheet, or `scripts/ask.sh` still has nothing to read once day one ends.
+**Steps 3 and 6 name who must supply the content, not that it arrive synchronously:** an interview
+conducted by files, answered over hours or days, still produces `PROJECT.md`'s facts and `PRD-001`'s
+scope from the human. What these steps do not have is a **working-default fallback**: day one has
+no `principal:` yet for `scripts/ask.sh` to read, so an unanswered day-one question waits for the
+human's file rather than proceeding on a guess (a deliberate difference from `.claude/roles/dev.md`
+§ Getting blocked's post-day-one route). **Step 3 closes that gap:** fill `PROJECT.md`'s `principal:`
+line (§ Who answers when nobody is watching), or `scripts/ask.sh` has nothing to read once day one ends.
 
 ---
 
@@ -69,8 +66,6 @@ along with the rest of the sheet, or `scripts/ask.sh` still has nothing to read 
 ```bash
 ./scripts/kit-init.sh --prefix XYZ --trunk main      # + --roles / --gate-command / --prep-command / --with <module> as needed
 ./scripts/kit-init.sh --help                         # every option and the remote precondition
-                                                      # (GIT-HOSTING.md § 3's recipe prints on
-                                                      # refusal, not from --help)
 ```
 
 It writes your values into the files that are yours, creates the board, wires the git hooks path and then **proves the result with a
@@ -172,15 +167,13 @@ given any.
 ```
 
 **Why it lives here and not in the prompt that starts a session.** An obligation delivered only at
-session start **is a conversation citing itself** — the same reason `DECISIONS.md` exists rather
-than a memory of what was agreed. It binds the session that heard it and evaporates at the next
-restart, and the successor inherits the queue, the board and the repository but **not the prompt**.
-The doctrine — this line is the worker's half, and the spawner's obligations sit beside it — is
+session start **is a conversation citing itself**: it binds the session that heard it and evaporates
+at the next restart, and the successor inherits the queue, the board and the repository but **not the
+prompt**. The doctrine (this line is the worker's half; the spawner's obligations sit beside it) is
 [`doctrine/subagent-control.md`](doctrine/subagent-control.md) § A.15.
 
-**Skip it honestly if it does not apply.** A project where no session ever waits on another does
-not need the line, and adding it would be ceremony. **A project that runs agents in parallel and
-skips it will not find out until a restart, which is the expensive way.**
+**Skip it honestly if it does not apply**: a project where no session ever waits on another does not
+need it. **A project that runs agents in parallel and skips it will not find out until a restart.**
 
 ---
 
@@ -193,6 +186,7 @@ Each of these fails **later and in disguise** if taken out of sequence:
 | **Remote + a published default branch before the FIRST board move** (step 1 before step 7) | The trunk is resolved from a fallback chain; the board publishes to a branch nobody chose. |
 | **Prefix stamped before the FIRST issue is minted** (step 2 before step 6) | Ids are minted under the kit's placeholder prefix; renaming them afterwards breaks every citation already written. |
 | **A gate runner exists before the FIRST merge** (step 2 before step 7) | The landing gate has nothing to run; the first landing sets the precedent that landings are ungated. |
+| **Globs, prep command and the `# FILL ME.` lines before the FIRST landing** (step 2's fills before step 7) | The pre-commit guard and the ablation check stay silently off, and the gate runs in a bare worktree with nothing installed. |
 | **A real PM session before the first issue** (step 6 before step 7) | The project starts with a backlog nobody scoped, and the first issue's AC is invented by whoever picks it up. |
 | **`PROJECT.md` before the first spec and the first issue** (step 3 before steps 6–7) | Almost every role doc names the `PROJECT.md` sections to read first — `architect.md` is the exception, naming it fourth in its own read order; without it each session re-invents the quality bar. |
 
@@ -221,15 +215,9 @@ rewrite — write your own prefix into the blanks as you fill them.
 REQUIRED, NOT STYLISTIC"*, and fill the blanks but keep everything else byte-for-byte — so do not
 go looking for that phrase there.
 
-**Two more shapes sit beside them for orchestrated work** —
-[`launch-pack.template.md`](templates/launch-pack.template.md) (the brief that authorizes a
-multi-issue run) and [`run-report.template.md`](templates/run-report.template.md) (what closes
-one). You do not need either on day one; reach for them the first time a run spans more issues
-than a single session can hold.
-
-**A dogfooding round** has a pair and doctrine of its own, in the `rituals` pack
-([`MANUAL.md` § The measurement rituals](MANUAL.md)). Not a day-one concern either: reach for them
-when you want to know how a stranger meets what you shipped.
+**Not day-one concerns:** [`launch-pack.template.md`](templates/launch-pack.template.md) and
+[`run-report.template.md`](templates/run-report.template.md) (a run spanning more issues than one session holds), and a dogfooding
+round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MANUAL.md)).
 
 ---
 
@@ -237,10 +225,9 @@ when you want to know how a stranger meets what you shipped.
 
 - `./scripts/check-board.sh` (or your stack's drift report) is **clean**;
 - `process/KIT-FEEDBACK.md` **exists, and is empty rather than fabricated**: it was copied from
-  the skeleton at step 4, its About block written by hand. *Create it then precisely because, at
-  that moment, you have nothing to put in it yet: the findings worth sending are the ones you notice
-  in week one and cannot reconstruct in week three.* By the close its entries hold only what day one
-  actually found, and nothing written to fill it.
+  the skeleton at step 4, its About block written by hand (the templates table below says why it is
+  created then). By the close its entries hold only what day one actually found, and nothing written
+  to fill it.
   Under the default, seats write to it at named moments without being asked, so each kit contradiction or silence day one resolves in `process/LOCAL-PROCEDURES.md` is an entry, unless `PROJECT.md` sets `kit-feedback: manual` or `off` — `process/MANUAL.md` § Kit feedback.
   It is the one document that can flow back to the kit, sent when this project chooses to the
   destination `PROJECT.md` § The kit, upstream names
@@ -296,7 +283,6 @@ against.
 
 **Until that issue lands, three things read red or short, and are expected:** `check-board`'s `[g]` is
 not `COMPLETE` (it also needs a PRD and an issue in `qa_complete/` or `done/`, and names whichever is
-missing); its `TEST_GLOBS … match no file ⚠` line stays (a glob with no file yet is reported, not a
-finding); and a gate that needs code fails until the first issue brings some. Either let the gate run
-red until step 7, or declare one that exits 0 until then — that is the project's choice. The gate
-runner being green is the end state, not a day-one precondition for the steps before it.
+missing); its `TEST_GLOBS … match no file ⚠` line stays (reported, not a finding); and a gate that
+needs code fails until the first issue brings some. Let the gate run red until step 7, or declare one
+that exits 0 until then. A green gate runner is the end state, not a precondition for the steps before it.

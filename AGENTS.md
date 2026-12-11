@@ -20,7 +20,7 @@ sequence with you. What follows is what `/start` runs; read it either way, in th
 1. **Read [`process/SEED.md`](process/SEED.md).** It is the order of operations, and each step
    names the authority that actually governs it. Do not improvise the order — the sequence exists
    because each step out of place fails **later and in disguise**.
-2. **Interview the human about what this project IS before writing anything into it** — the
+2. **Interview the human about what this project IS before writing its own content into it** (the stamp's values come first, SEED step 2) — the
    conversations of SEED step 3 (`PROJECT.md`) and step 6 (the first PRD). This is the step most likely to be skipped under pressure to look
    productive, and a repository configured before anyone has said what it is for gets configured
    wrong in ways that are expensive to unwind.
