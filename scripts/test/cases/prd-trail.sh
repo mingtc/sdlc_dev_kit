@@ -554,7 +554,7 @@ case_a_shallow_cut_is_not_a_prd_version_and_the_board_says_the_clone_is_shallow(
 # =============================================================================
 case_a_renamed_prd_keeps_its_version_and_qa_names_the_route_to_an_older_pin() {
   cf_reset
-  local L="kit_prd_version follows a PRD across a rename (a pure rename is not a version), a ticket pinned before the rename is not warned about, and qa.md names how to read a pin that precedes a rename"
+  local L="kit_prd_version follows a PRD across a rename (a pure rename is not a version), a ticket pinned before the rename is not warned about, and qa.md cites where MANUAL says how to read a pin that precedes a rename"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m got ver qa="$REAL_REPO_ROOT/.claude/roles/qa.md"
@@ -579,7 +579,10 @@ case_a_renamed_prd_keeps_its_version_and_qa_names_the_route_to_an_older_pin() {
   printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-971" >/dev/null && cf "(b) a ticket pinned before the PRD was renamed was warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-260)"
   printf '%s\n' "$m" | grep -F 'PRD-001' >/dev/null || _control_did_not_run "see arm [m] read the renamed PRD (it printed no PRD-001 line)"
   if [ -f "$qa" ]; then
-    grep -F -- '--follow' "$qa" >/dev/null || cf "(c) qa.md does not name the route to a PRD read under its old name (git log --follow)"
+    grep -F 'A PRD stays current' "$qa" >/dev/null || cf "(c) qa.md does not cite MANUAL § A PRD stays current, where the route to a PRD read under its old name is"
+    man="$REAL_REPO_ROOT/process/MANUAL.md"
+    [ ! -f "$man" ] || awk '/^### A PRD stays current/ { f = 1; next } f && /^#/ { exit } f' "$man" | grep -F -- '--follow' >/dev/null \
+      || cf "(c) MANUAL § A PRD stays current does not name the route to a PRD read under its old name (git log --follow)"
   fi
   finish "$L"
   teardown
