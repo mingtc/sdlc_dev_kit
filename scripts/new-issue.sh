@@ -204,7 +204,11 @@ if [ -n "$CHANGES_PRD" ]; then
   kit_change_ticket_card "$WORK" "$CHANGES_PRD" "$(basename "$CHANGES_FILE")" || exit 1   # exit-class: internal
   PRD_NEW="$WORK.prd"
   _rc=0; kit_prd_pending_add "$CHANGES_FILE" "$ID" "$PRD_NEW" || _rc=$?
-  if [ "$_rc" -ne 0 ]; then
+  if [ "$_rc" -eq 4 ]; then
+    kit_refuse 1 pending-changes-no-frontmatter \
+      "Error: ${CHANGES_FILE#"$ROOT"/} has no front matter (no '---' pair), so there is nowhere to list the ticket; it was not minted." \
+      "Next: give the PRD its front matter (./scripts/new-prd.sh shows the shape), then re-run."
+  elif [ "$_rc" -ne 0 ]; then
     kit_refuse 1 pending-changes-shape \
       "Error: ${CHANGES_FILE#"$ROOT"/} has a pending_changes: key that is not a flow list ([A, B]); the ticket was not minted." \
       "Next: write it as a flow list (pending_changes: [A, B]), then re-run."
@@ -237,10 +241,11 @@ echo ""
 echo "Next steps:"
 echo "  1. Fill in title, Problem, AC (copy from the PRD stories), Out of scope, Dependencies."
 echo "  2. Confirm Definition of Ready (.claude/roles/pm.md)."
-print_push_before_move "$DEST" PM
+# A change ticket also edited its PRD (pending_changes:), so the commit the line names carries both paths.
+print_push_before_move "$DEST" PM ${PRD_NEW:+"$CHANGES_FILE"}
 if [ -n "$PRD_NEW" ]; then
   echo ""
-  echo "  This ticket is listed in ${CHANGES_FILE#"$ROOT"/} (pending_changes:): add that path to the same commit."
+  echo "  The PRD is edited too (this ticket is listed in its pending_changes:): the command above commits both paths."
   echo "  If the PRD's status is completed, set it back to approved while this change is filed (.claude/roles/pm.md)."
 fi
 exit 0

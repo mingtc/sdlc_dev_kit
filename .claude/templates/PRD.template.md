@@ -122,7 +122,7 @@ citation marker's format, are in [`DECISIONS.md`](DECISIONS.md) § *Which decisi
 ## Changes
 
 One line per change ticket that landed on this PRD, newest last: `- YYYY-MM-DD <ticket-id> <sections>: <what changed>`.
-The commit is `git log -1 --format=%h -- <this file>`, never typed; a ticket's `prd_at:` pins the commit it was checked against.
+The commit is derived, never typed (`process/MANUAL.md` § A PRD stays current); a ticket's `prd_at:` pins the commit it was checked against.
 
 ## References
 

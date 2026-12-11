@@ -11,7 +11,7 @@ When the work is about what to build and why, not how: stress-testing an idea, w
 
 ## Model & effort contract
 
-The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A worker spawned for the PM hat does not spawn subagents: it mints directly, in its own context, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
+The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A worker spawned for the PM hat does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
 
 ## Session start
 
@@ -30,11 +30,11 @@ Start: a vague ask, an open question, or stakeholder feedback. End: issue files 
 - **PRD-first** (a feature area spanning multiple issues):
   1. Frame the ask in one sentence (what problem, whose); if you cannot, run product-brainstorming first, and log a strategic decision that forecloses alternatives in `progress.md`.
   2. Check the roadmap: is it in the current build layer (PROJECT.md)? Pulling something in means pushing something out.
-  3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev.
+  3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
   4. Split into issues: each maps to one or more stories; size `S` (≤1 session) or `M` (2–4); `L` means split.
   5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (`--id` is required: sanity-check what `next-id.sh` suggests and re-run it before each issue; the first card of an empty board is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies. Name the notes deliverable: a consumer-visible issue's AC list names its release-notes / changelog entries as an AC, and any other states it has none.
   6. Confirm Definition of Ready, then commit and push the card(s) to the trunk; if anything is missing, leave its fields `TODO` and do not commit. Then take the PM hat off.
-- **A change to a PRD that exists** is its own ticket: `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --changes-prd PRD-NNN` lists it in the PRD's `pending_changes:` (commit the PRD with the card; a `completed` PRD is `approved` again until it lands). Landing it edits the PRD, drops the id and adds a `## Changes` line; building it is a later ticket (step 5) whose `prd_at:` pins that version ([`MANUAL.md`](../../process/MANUAL.md) § A PRD stays current).
+- **A change to a PRD that exists** is its own ticket: `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --changes-prd PRD-NNN` lists it in the PRD's `pending_changes:` (commit the PRD with the card; a `completed` PRD is `approved` again until it lands). The PM's landing commit for it edits the PRD, drops the id and adds a `## Changes` line; building it is a later ticket (step 5) whose `prd_at:` pins that version ([`MANUAL.md`](../../process/MANUAL.md) § A PRD stays current).
 
 ### Rulings: where a ruling goes
 
@@ -42,7 +42,7 @@ Start: a vague ask, an open question, or stakeholder feedback. End: issue files 
 
 Fork or fact? A *fork* (two defensible answers existed, one was chosen) is a `D-NN` in the register; a *fact* (what the product does changed, no fork) amends the PRD. Diagnostic, for any reading including a card's AC: *could a competent stranger, reading only the source text, arrive at a different answer and be reasonable?* Yes → fork. A fork that constrains a requirement gets both the register entry and the PRD citing it as `[decision: D-NN]` in its § Decision Log (a citation list, never a second copy of the ruling); a fork that binds the whole project is marked `[cross-cutting]` instead (`requirements/DECISIONS.md` § *Which decisions live HERE*).
 
-Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it resolved (whoever in the working pair made the ruling); `finish-pr.sh` refuses a landing where it is absent, malformed, names an id that is not a live entry, or misses a fork the branch itself shows (a register entry its diff adds or changes, a `[decision: D-NN]` citation, an entry added since the card left `todo/` whose Provenance names the card). End each entry's Provenance with the work item that resolved it, or `no work item`; commit it with `./scripts/register-commit.sh` from a checkout at the trunk tip, then clear any copy the landing's Note names, or a pull is refused. The check catches an unrouted fork; judging whether a reading is a fork stays yours.
+Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it resolved; `finish-pr.sh` refuses a landing where it is absent, malformed, names an id that is not a live entry, or misses a fork the branch itself shows (a register entry its diff adds or changes, a `[decision: D-NN]` citation, an entry added since the card left `todo/` whose Provenance names the card). End each entry's Provenance with the work item that resolved it, or `no work item`; commit it with `./scripts/register-commit.sh` from a checkout at the trunk tip, then clear any copy the landing's Note names, or a pull is refused. The check catches an unrouted fork; judging whether a reading is a fork stays yours.
 
 ### Moving an issue (occasional PM use)
 

@@ -101,8 +101,8 @@ case_the_creating_scripts_pin_a_ticket_to_the_prd_version() {
 # `changes_prd:`, no PRD of its own (it edits one) and no stories; the PRD's front matter gains the id, a second ticket is appended, and a PRD made
 # before the key existed gets it. Filing records a ticket and is not a new version of the requirements, so a card minted after it still pins the older commit.
 #   (a) the card: changes_prd, prd: n/a, a prd_reason naming the PRD, stories: [];  (b) the PRD: pending_changes: [A], then [A, B];  (c) a PRD with no key gets one;
-#   (d) a PRD that does not exist refuses (rc 1) and writes no card;  (e) --prd or --stories beside it refuses (rc 2), and so does a key that is not a flow list;
-#   (f) a ticket minted with --prd after the filing pins the PRD's content commit, not the filing's.
+#   (d) a PRD that does not exist, a PRD with no front matter and a key that is not a flow list each refuse (rc 1) and write no card;  (e) --prd, and --stories, beside it refuse (rc 2);
+#   (f) a ticket minted with --prd after the filing pins the PRD's content commit, not the filing's;  (g) the printed commit line names the card and the PRD;  (h) a PRD with CRLF line ends keeps them.
 # =============================================================================
 case_a_change_ticket_is_minted_and_listed_in_the_prd_in_the_same_run() {
   cf_reset
@@ -113,11 +113,15 @@ case_a_change_ticket_is_minted_and_listed_in_the_prd_in_the_same_run() {
   _pt_templates
   _pt_prd PRD-001 probe "pending_changes: []     # change tickets filed against this PRD"
   _pt_prd PRD-002 legacy
-  _pt_publish "two PRDs"
+  printf -- '---\r\nid: PRD-005\r\nstatus: approved\r\n---\r\n# PRD-005\r\n' > "$SB_WORK/requirements/PRD-005-crlf.md"
+  printf '# a PRD with no front matter\n' > "$SB_WORK/requirements/PRD-006-bare.md"
+  _pt_publish "four PRDs"
   prd="$SB_WORK/requirements/PRD-001-probe.md"; v1="$(_pt_version PRD-001-probe.md)"
   rc=0; out="$( cd "$SB_WORK" && ./scripts/new-issue.sh change-one --id "$p-941" --changes-prd PRD-001 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || { cf "(a) --changes-prd PRD-001 exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"; finish "$L"; teardown; return; }
   card="$SB_WORK/progress/todo/$p-941-change-one.md"
+  printf '%s\n' "$out" | grep -F 'register-commit.sh' | grep -F "progress/todo/$p-941-change-one.md" | grep -F 'requirements/PRD-001-probe.md' >/dev/null \
+    || cf "(g) the printed commit line does not name both the card and the PRD: $(printf '%s' "$out" | grep -F 'register-commit.sh' | cut -c1-200)"
   grep -qE '^changes_prd: PRD-001$' "$card" || cf "(a) the card has no 'changes_prd: PRD-001' line"
   grep -qE '^prd: n/a' "$card" || cf "(a) the change ticket does not carry prd: n/a"
   grep -E '^prd_reason: .*PRD-001' "$card" >/dev/null || cf "(a) the card's prd_reason does not name the PRD it edits"
@@ -127,6 +131,13 @@ case_a_change_ticket_is_minted_and_listed_in_the_prd_in_the_same_run() {
   grep -qE "^pending_changes: \[$p-941, $p-942\]" "$prd" || cf "(b) the second ticket was not appended: $(grep '^pending_changes' "$prd" | head -1)"
   ( cd "$SB_WORK" && ./scripts/new-issue.sh change-three --id "$p-943" --changes-prd PRD-002 >/dev/null 2>&1 ) || cf "(c) --changes-prd on a PRD with no pending_changes: exited non-zero"
   grep -qE "^pending_changes: \[$p-943\]" "$SB_WORK/requirements/PRD-002-legacy.md" || cf "(c) a PRD with no key did not get one"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/new-issue.sh change-bare --id "$p-948" --changes-prd PRD-006 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(d) a PRD with no front matter exited $rc, not 1"
+  printf '%s\n' "$out" | grep -F 'listed in' >/dev/null && cf "(d) a PRD with no front matter was reported as listing the ticket"
+  [ ! -e "$SB_WORK/progress/todo/$p-948-change-bare.md" ] || cf "(d) the refusal for a PRD with no front matter left a card behind"
+  ( cd "$SB_WORK" && ./scripts/new-issue.sh change-crlf --id "$p-949" --changes-prd PRD-005 >/dev/null 2>&1 ) || cf "(h) --changes-prd on a PRD with CRLF line ends exited non-zero"
+  [ "$(grep -c $'\r$' "$SB_WORK/requirements/PRD-005-crlf.md")" = "$(wc -l < "$SB_WORK/requirements/PRD-005-crlf.md" | tr -d ' ')" ] || cf "(h) the PRD lost its CRLF line ends"
+  grep -E "^pending_changes: \[$p-949\]" "$SB_WORK/requirements/PRD-005-crlf.md" >/dev/null || cf "(h) the CRLF PRD does not list $p-949"
   before="$(cat "$prd")"
   rc=0; out="$( cd "$SB_WORK" && ./scripts/new-issue.sh change-gone --id "$p-944" --changes-prd PRD-009 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(d) a PRD that does not exist exited $rc, not 1"
@@ -134,6 +145,8 @@ case_a_change_ticket_is_minted_and_listed_in_the_prd_in_the_same_run() {
   [ ! -e "$SB_WORK/progress/todo/$p-944-change-gone.md" ] || cf "(d) the refusal left a card behind"
   rc=0; ( cd "$SB_WORK" && ./scripts/new-issue.sh change-clash --id "$p-945" --changes-prd PRD-001 --prd PRD-001 >/dev/null 2>&1 ) || rc=$?
   [ "$rc" -eq 2 ] || cf "(e) --changes-prd with --prd exited $rc, not 2"
+  rc=0; ( cd "$SB_WORK" && ./scripts/new-issue.sh change-clash2 --id "$p-950" --changes-prd PRD-001 --stories PRD-001-F1-S1 >/dev/null 2>&1 ) || rc=$?
+  [ "$rc" -eq 2 ] || cf "(e) --changes-prd with --stories exited $rc, not 2"
   [ "$(cat "$prd")" = "$before" ] || cf "(e) a refused call changed the PRD"
   printf -- '---\nid: PRD-003\nstatus: approved\npending_changes:\n  - %s-1\n---\n# PRD-003\n' "$p" > "$SB_WORK/requirements/PRD-003-block.md"
   rc=0; ( cd "$SB_WORK" && ./scripts/new-issue.sh change-block --id "$p-946" --changes-prd PRD-003 >/dev/null 2>&1 ) || rc=$?
@@ -202,6 +215,7 @@ case_the_board_warns_a_listed_change_ticket_that_has_landed() {
   _pt_card todo "$p-961" chg "changes_prd: PRD-001" "prd: n/a"
   _pt_publish "an open change ticket, listed"
   out="$(cb_run)"; v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"; m="$(_pt_m "$out")"
+  [ "$v1" = "── board-drift: clean ✓" ] || _control_did_not_run "build a board whose verdict is clean before the shape is added (it was: ${v1:-none})"
   printf '%s\n' "$m" | grep -F "$p-961" | grep -F '⚠' >/dev/null && cf "(control) an OPEN listed change ticket was warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
   mkdir -p "$SB_WORK/progress/qa_complete"
   mv "$SB_WORK/progress/todo/$p-961-chg.md" "$SB_WORK/progress/qa_complete/$p-961-chg.md"
@@ -223,6 +237,7 @@ case_the_board_warns_an_open_change_ticket_its_prd_does_not_list() {
   _pt_card todo "$p-962" listed "changes_prd: PRD-001" "prd: n/a"
   _pt_publish "an open change ticket, listed"
   out="$(cb_run)"; v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"; m="$(_pt_m "$out")"
+  [ "$v1" = "── board-drift: clean ✓" ] || _control_did_not_run "build a board whose verdict is clean before the shape is added (it was: ${v1:-none})"
   printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-962" >/dev/null && cf "(control) a listed open change ticket was warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
   _pt_card todo "$p-963" unlisted "changes_prd: PRD-001" "prd: n/a"
   _pt_publish "an open change ticket the PRD does not list"
@@ -247,6 +262,7 @@ case_the_board_warns_an_open_ticket_whose_prd_at_is_behind_the_prds_latest_versi
   _pt_card in_progress "$p-964" behind "prd: PRD-001" "prd_at: $old"
   _pt_publish "an open ticket pinned at the PRD's version"
   out="$(cb_run)"; v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"; m="$(_pt_m "$out")"
+  [ "$v1" = "── board-drift: clean ✓" ] || _control_did_not_run "build a board whose verdict is clean before the shape is added (it was: ${v1:-none})"
   printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-964" >/dev/null && cf "(control) a ticket pinned at the PRD's version was warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
   sed -i.bak 's/^pending_changes: \[\]/pending_changes: [OLD-1]/' "$SB_WORK/requirements/PRD-001-probe.md" && rm -f "$SB_WORK/requirements/PRD-001-probe.md.bak"
   _pt_publish "a filing, which changes only pending_changes:"
@@ -278,6 +294,7 @@ case_the_board_warns_an_open_ticket_that_names_a_prd_on_the_trail_and_no_prd_at(
   _pt_card todo "$p-966" onoldprd "prd: PRD-002"
   _pt_publish "a PRD with a trail, and one without"
   out="$(cb_run)"; v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"; m="$(_pt_m "$out")"
+  [ "$v1" = "── board-drift: clean ✓" ] || _control_did_not_run "build a board whose verdict is clean before the shape is added (it was: ${v1:-none})"
   printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-966" >/dev/null && cf "(control) a ticket on a PRD with no trail was warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
   _pt_card todo "$p-967" nopin "prd: PRD-001"
   _pt_publish "an open ticket on the trail PRD with no pin"
@@ -336,6 +353,68 @@ One line per change ticket that landed on this PRD."
   out="$(cb_run)"; m="$(_pt_m "$out")"
   printf '%s\n' "$m" | grep -E 'prd_at|pending_changes|not yet built|behind|open change ticket' >/dev/null && cf "a legacy PRD or ticket drew a trail line: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -E '^\[m\] PRD coverage' >/dev/null || cf "(control) the PRD coverage arm printed no count line: the arm did not run"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A TICKET MINTED WHILE ITS PRD IS NOT COMMITTED AS IT STANDS IS NOT PINNED, AND THE MINT SAYS WHAT TO DO.
+# pm.md's route writes or extends the PRD, mints, then commits: a pin read from git's history would be blank for a new PRD and the commit BEFORE the
+# edit for an extended one (QA's `git show` would then lack the story). Neither is a pin, so the mint writes none and prints one line.
+#   (a) a PRD never committed: prd_at: blank and the Note names the file and says to commit it;  (b) a committed PRD edited since: blank, not the older commit, and the Note;
+#   (c) committed: the next mint pins the new commit and prints no Note.
+# =============================================================================
+case_a_ticket_minted_while_its_prd_is_not_committed_as_it_stands_is_not_pinned() {
+  cf_reset
+  local L="a mint writes no prd_at: and prints a Note naming the PRD and saying to commit it when the PRD is new or edited since its last commit, and pins the commit once it is committed"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  local p="$SB_PREFIX" out v1 v2 card
+  _pt_templates
+  _pt_prd PRD-001 fresh
+  out="$( cd "$SB_WORK" && ./scripts/new-issue.sh fresh-prd --id "$p-981" --prd PRD-001 2>&1 )" || _fixture_die "new-issue.sh could not mint $p-981: $out"
+  card="$SB_WORK/progress/todo/$p-981-fresh-prd.md"
+  grep -E '^prd_at: *(#.*)?$' "$card" >/dev/null || cf "(a) a card minted against a PRD never committed carries a pin: $(grep -E '^prd_at:' "$card" | head -1 | cut -c1-60)"
+  printf '%s\n' "$out" | grep -F 'requirements/PRD-001-fresh.md' | grep -iF 'commit it' >/dev/null || cf "(a) no Note naming the PRD and saying to commit it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  _pt_publish "the PRD"
+  v1="$(_pt_version PRD-001-fresh.md)"
+  PT_BODY="- a story added and not yet committed"; _pt_prd PRD-001 fresh; unset PT_BODY
+  out="$( cd "$SB_WORK" && ./scripts/new-issue.sh extended-prd --id "$p-982" --prd PRD-001 2>&1 )" || _fixture_die "new-issue.sh could not mint $p-982: $out"
+  card="$SB_WORK/progress/todo/$p-982-extended-prd.md"
+  grep -E "^prd_at: *$v1( |\$)" "$card" >/dev/null && cf "(b) a card minted against an edited, uncommitted PRD pins the commit before the edit ($v1)"
+  grep -E '^prd_at: *(#.*)?$' "$card" >/dev/null || cf "(b) the pin is not blank: $(grep -E '^prd_at:' "$card" | head -1 | cut -c1-60)"
+  printf '%s\n' "$out" | grep -F 'requirements/PRD-001-fresh.md' | grep -iF 'commit it' >/dev/null || cf "(b) no Note naming the PRD and saying to commit it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  _pt_publish "the PRD, extended"
+  v2="$(_pt_version PRD-001-fresh.md)"
+  out="$( cd "$SB_WORK" && ./scripts/new-issue.sh committed-prd --id "$p-983" --prd PRD-001 2>&1 )" || _fixture_die "new-issue.sh could not mint $p-983: $out"
+  grep -E "^prd_at: *$v2( |\$)" "$SB_WORK/progress/todo/$p-983-committed-prd.md" >/dev/null || cf "(c) once committed the next mint does not pin $v2"
+  printf '%s\n' "$out" | grep -iF 'commit it' >/dev/null && cf "(c) a Note was printed for a committed PRD"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A READ THAT FAILS WHILE THE PRD TRAIL IS BUILT DOES NOT TURN ARM [m]'S COUNT INTO "DID NOT RUN".
+# The trail is advisory. It runs outside the arm's reader window, so an awk that exits 2 reading a PRD's `pending_changes:` drops the line it would have
+# printed and nothing more: the count is still printed, and the verdict (which release.sh reads) is the one the board had before. The shim awk is the
+# harness's own (not-run.sh), which exits 2 on a program or argument naming the key.
+# =============================================================================
+case_a_failed_read_of_the_prd_trail_does_not_make_the_count_did_not_run() {
+  cf_reset
+  local L="check-board arm [m] still prints its count, and the verdict does not move, when the awk that reads a PRD's pending_changes: exits 2"
+  if ! declare -F _nr_shim_awk_for >/dev/null 2>&1; then skp "$L" "the harness's awk shim (not-run.sh) is not loaded"; return; fi
+  kit_init_sandbox
+  local p="$SB_PREFIX" out m v1 v2
+  _pt_prd PRD-001 probe "pending_changes: [$p-991]"
+  _pt_card todo "$p-991" chg "changes_prd: PRD-001" "prd: n/a"
+  _pt_publish "an open change ticket, listed"
+  out="$(cb_run)"; v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"
+  [ "$v1" = "── board-drift: clean ✓" ] || _control_did_not_run "build a board whose verdict is clean before the read is broken (it was: ${v1:-none})"
+  _nr_shim_awk_for "$SB_TMP/shim-trail" 'pending_changes'
+  out="$( PATH="$SB_TMP/shim-trail:$PATH" cb_run )"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"
+  printf '%s\n' "$out" | grep -E '^\[m\] PRD coverage' | grep -F 'landed issue(s) carry prd: n/a' >/dev/null || cf "arm [m] printed no count line while a trail read failed: $(printf '%s\n' "$out" | grep -E '^\[m\]' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -E '^\[m\] PRD coverage' | grep -F 'DID NOT RUN' >/dev/null && cf "a failed read of the trail turned arm [m]'s count into DID NOT RUN"
+  [ "$v1" = "$v2" ] || cf "the verdict moved when a trail read failed: '$v1' then '$v2'"
   finish "$L"
   teardown
 }

@@ -277,13 +277,19 @@ kit_prd_file() {
 
 # kit_prd_pin <root> <PRD-NNN> — the PRD version a new ticket is checked against: the short id of the
 # commit that last changed the PRD's file (lib/card-field.sh kit_prd_version), from git's history of <root>. Nothing when the PRD has no
-# file or its file has no commit yet (a PRD not yet committed has no version to pin), so the card's
-# `prd_at:` stays blank rather than naming a commit that does not exist.
+# file, or its file is not committed as it stands (new, or edited since): the card's `prd_at:` stays
+# blank rather than naming a commit that does not hold the text, and a Note on stderr says to commit the PRD and set it.
 kit_prd_pin() {
   local f
   f="$(kit_prd_file "$1" "$2")"
   [ -n "$f" ] || return 0
   command -v kit_prd_version >/dev/null 2>&1 || return 0   # no reader loaded: no pin, as for a PRD with no commit
+  # A PRD that is not committed as it stands (new, or edited since its last commit) has no version a ticket
+  # could be checked against: the pin would name the text before the edit. No pin, and one line saying what to do.
+  if [ -n "$(git -C "$1" status --porcelain -- "${f#"$1"/}" 2>/dev/null)" ]; then
+    echo "Note: ${f#"$1"/} is not committed as it stands, so $2's card has no prd_at: yet. Commit it, then set prd_at: to the PRD's commit (git log -1 --format=%h -- ${f#"$1"/})." >&2
+    return 0
+  fi
   kit_prd_version "$1" "" "${f#"$1"/}"
 }
 
@@ -298,15 +304,16 @@ kit_set_prd_at() {
 # kit_prd_pending_add <prd-file> <ticket-id> <out-file> — writes to <out-file> the PRD with <ticket-id> in
 # its front matter's `pending_changes:` list (a flow list, `[A, B]`; the key is added before the closing
 # `---` when the PRD has none, as a PRD made before the key existed does). An id already listed is not
-# added twice. Returns 3, writing nothing, when the key is there in another shape (a block list or a
-# scalar): the caller says so rather than guess. The PRD itself is not touched; the caller moves <out-file> over it.
+# added twice, and a file's CRLF line ends are kept. Returns 3, writing nothing, when the key is there in
+# another shape (a block list or a scalar), and 4 when the file has no front matter to put it in: the
+# caller says so rather than guess. The PRD itself is not touched; the caller moves <out-file> over it.
 kit_prd_pending_add() {
   local rc=0
   KIT_PA_ID="$2" LC_ALL=C awk '
     BEGIN { id = ENVIRON["KIT_PA_ID"] }
     /^---[[:space:]]*$/ { n++ }
     n == 1 && /^pending_changes:/ {
-      line = $0; cmt = ""
+      line = $0; cmt = ""; cr = ($0 ~ /\r$/)
       if (match(line, /[[:space:]]+#.*$/)) { cmt = substr(line, RSTART); line = substr(line, 1, RSTART - 1) }
       if (line !~ /^pending_changes:[[:space:]]*\[.*\][[:space:]]*$/) { bad = 1; print; next }
       inner = line; sub(/^pending_changes:[[:space:]]*\[/, "", inner); sub(/\][[:space:]]*$/, "", inner)
@@ -314,11 +321,13 @@ kit_prd_pending_add() {
       m = split(inner, a, /[[:space:]]*,[[:space:]]*/); dup = 0
       for (i = 1; i <= m; i++) if (a[i] == id) dup = 1
       if (!dup) inner = (inner == "" ? id : inner ", " id)
-      print "pending_changes: [" inner "]" cmt; seen = 1; next
+      out = "pending_changes: [" inner "]" cmt
+      if (cr && out !~ /\r$/) out = out "\r"
+      print out; seen = 1; next
     }
-    n == 2 && !seen && !done { print "pending_changes: [" id "]"; done = 1 }
+    n == 2 && !seen && !done { print "pending_changes: [" id "]" ($0 ~ /\r$/ ? "\r" : ""); done = 1 }
     { print }
-    END { exit bad ? 3 : 0 }
+    END { exit bad ? 3 : (seen || done) ? 0 : 4 }
   ' "$1" > "$3" || rc=$?
   [ "$rc" -eq 0 ] || rm -f "${3:?}"
   return "$rc"
