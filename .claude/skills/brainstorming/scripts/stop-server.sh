@@ -3,7 +3,8 @@
 # Usage: stop-server.sh <session_dir>
 #
 # Kills the server process. Only deletes session directory if it's
-# under /tmp, as written and as it resolves (ephemeral). Persistent directories (.brainstorm/) are
+# under /tmp, as written and as it resolves (ephemeral), or is a brainstorm.* directory under $TMPDIR (where
+# start-server.sh makes one), as written and as it resolves. Persistent directories (.brainstorm/) are
 # kept so mockups can be reviewed later. Removes state/server-info and writes state/server-stopped.
 
 SESSION_DIR="$1"
@@ -56,13 +57,20 @@ if [[ -f "$PID_FILE" ]]; then
   rm -f "$PID_FILE" "${STATE_DIR}/server.log" "${STATE_DIR}/server-info"
   printf '{"reason": "stopped", "timestamp": %s000}\n' "$(date +%s)" > "${STATE_DIR}/server-stopped"
 
-  # Only delete ephemeral /tmp directories: the path as written and the directory it resolves to (a link under /tmp
-  # can point anywhere) are both under /tmp
+  # Only delete ephemeral directories: the path as written and the directory it resolves to (a link under a temp
+  # directory can point anywhere) are both under /tmp, or under $TMPDIR when the directory is one start-server.sh made
+  # there (a brainstorm.* name: $TMPDIR can be a broad directory, and a project's .brainstorm/ one must stay)
   phys="$(cd "$SESSION_DIR" 2>/dev/null && pwd -P)"
-  tmp_phys="$(cd /tmp 2>/dev/null && pwd -P)"
-  if [[ "$SESSION_DIR" == /tmp/* && "$SESSION_DIR" != *..* && -n "$phys" && -n "$tmp_phys" && "$phys" == "$tmp_phys"/* ]]; then
-    rm -rf "$SESSION_DIR"
-  fi
+  for tmp_root in /tmp "${TMPDIR:-}"; do
+    tmp_root="${tmp_root%/}"
+    [[ -n "$tmp_root" ]] || continue
+    if [[ "$tmp_root" != /tmp && "${SESSION_DIR##*/}" != brainstorm.* ]]; then continue; fi
+    tmp_phys="$(cd "$tmp_root" 2>/dev/null && pwd -P)"
+    if [[ "$SESSION_DIR" == "$tmp_root"/* && "$SESSION_DIR" != *..* && -n "$phys" && -n "$tmp_phys" && "$phys" == "$tmp_phys"/* ]]; then
+      rm -rf "$SESSION_DIR"
+      break
+    fi
+  done
 
   echo '{"status": "stopped"}'
 else

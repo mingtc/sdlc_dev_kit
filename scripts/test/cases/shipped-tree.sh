@@ -1213,7 +1213,7 @@ console.log(ownerAlive() ? 'alive' : 'exited');" "$1" 2>&1
 case_brainstorm_server_gates_its_websocket_on_a_token_and_an_origin() {
   cf_reset
   local L="brainstorming's server.cjs upgrades a WebSocket only for a client holding the session token that names no origin or the server's own, and start-server.sh makes an owner-only, randomly named session directory under /tmp"
-  local dir=".claude/skills/brainstorming/scripts" nodebin abl sess perm
+  local dir=".claude/skills/brainstorming/scripts" nodebin abl sess perm tdir
   if [ ! -f "$REAL_REPO_ROOT/$dir/server.cjs" ]; then skp "$L" "$dir/server.cjs absent"; return; fi
   nodebin="$(command -v node 2>/dev/null)" || { skp "$L" "node absent: the brainstorming server runs on node"; return; }
   make_sandbox
@@ -1275,9 +1275,13 @@ WSEOF
   mkdir -p "$SB_TMP/bin"
   printf '%s\n' '#!/usr/bin/env bash' 'echo "$BRAINSTORM_DIR" > "$STUB_DIR_OUT"' 'exit 0' > "$SB_TMP/bin/node"
   chmod +x "$SB_TMP/bin/node"
-  _bs_dir() {   # <start-server.sh> -> the session directory it chose
+  _bs_dir() {   # <start-server.sh> [<TMPDIR to run under; with no second argument TMPDIR is unset>] -> the session directory it chose
     rm -f "$SB_TMP/stub.dir"
-    STUB_DIR_OUT="$SB_TMP/stub.dir" PATH="$SB_TMP/bin:$PATH" bash "$1" --foreground > /dev/null 2>&1 < /dev/null
+    if [ "$#" -ge 2 ]; then
+      TMPDIR="$2" STUB_DIR_OUT="$SB_TMP/stub.dir" PATH="$SB_TMP/bin:$PATH" bash "$1" --foreground > /dev/null 2>&1 < /dev/null
+    else
+      env -u TMPDIR STUB_DIR_OUT="$SB_TMP/stub.dir" PATH="$SB_TMP/bin:$PATH" bash "$1" --foreground > /dev/null 2>&1 < /dev/null
+    fi
     cat "$SB_TMP/stub.dir" 2>/dev/null
   }
   sess="$(_bs_dir "$REAL_REPO_ROOT/$dir/start-server.sh")"
@@ -1288,7 +1292,21 @@ WSEOF
       rm -rf "$sess" ;;
     *) cf "(dir) the /tmp fallback is '$sess', not a /tmp/brainstorm.<ten random characters> directory from mktemp -d" ;;
   esac
-  sed 's|\$(mktemp -d /tmp/brainstorm.XXXXXXXXXX)|/tmp/brainstorm-$$-1|' "$REAL_REPO_ROOT/$dir/start-server.sh" > "$abl/start-server.sh"
+  # TMPDIR is honoured, with or without a trailing slash; an empty one is the same as none
+  mkdir -p "$SB_TMP/troot"
+  for tdir in "$SB_TMP/troot" "$SB_TMP/troot/"; do
+    sess="$(_bs_dir "$REAL_REPO_ROOT/$dir/start-server.sh" "$tdir")"
+    case "$sess" in
+      "$SB_TMP/troot/brainstorm."??????????) rm -rf "$sess" ;;
+      *) cf "(tmpdir) with TMPDIR=$tdir the session directory is '$sess', not a brainstorm.<ten random characters> directory under it" ;;
+    esac
+  done
+  sess="$(_bs_dir "$REAL_REPO_ROOT/$dir/start-server.sh" "")"
+  case "$sess" in
+    /tmp/brainstorm.??????????) rm -rf "$sess" ;;
+    *) cf "(tmpdir) with TMPDIR empty the session directory is '$sess', not a /tmp/brainstorm.<ten random characters> directory" ;;
+  esac
+  sed 's|\$(mktemp -d "\${TMP_ROOT}/brainstorm.XXXXXXXXXX")|${TMP_ROOT}/brainstorm-$$-1|' "$REAL_REPO_ROOT/$dir/start-server.sh" > "$abl/start-server.sh"
   if cmp -s "$abl/start-server.sh" "$REAL_REPO_ROOT/$dir/start-server.sh"; then cf "(ablation) the mktemp fallback is not in start-server.sh — re-anchor this case"
   else
     sess="$(_bs_dir "$abl/start-server.sh")"
