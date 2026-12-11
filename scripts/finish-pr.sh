@@ -493,7 +493,7 @@ _branch_missing_next() {
   if [ "$_bm_rc" -eq 0 ]; then
     BM_NEXT="Next: pass --branch <name> naming the local branch, or create it from the remote with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
   elif [ -n "$_bm_sha" ]; then
-    BM_NEXT="Next: ${ISSUE_ID} has already landed: ${_bm_sha:0:9} on ${KWT_REMOTE}/${DEFAULT_BRANCH} is its squash commit, and '${BRANCH}' is gone here and on ${KWT_REMOTE}. A landing cut short after its branch delete leaves this state. Record it (the mover checks the sha):  '${SCRIPT_DIR}/move-issue.sh' ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${_bm_sha} --note '<what the review found>'"
+    BM_NEXT="Next: ${ISSUE_ID} has already landed: ${_bm_sha:0:9} on ${KWT_REMOTE}/${DEFAULT_BRANCH} is its squash commit, and '${BRANCH}' is gone here and on ${KWT_REMOTE}. A landing cut short after its branch delete leaves this state. Record it (the mover checks the sha):  ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${_bm_sha} --note '<what the review found>'"
   elif [ "$_bm_rc" -eq 2 ]; then
     BM_NEXT="Next: ${KWT_REMOTE} has no '${BRANCH}' either, so this card has no code to land. If Dev never pushed it, send the card back:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"no branch: <what happened>\"  or pass --branch <name> for the branch that holds the work."
   fi
@@ -562,7 +562,7 @@ _stk_refuse_if_squashed() {
             "Error: '${BRANCH}' has already landed on ${DEFAULT_BRANCH} (as ${t:0:9}): its whole diff is that commit." \
             "       A landing cut short after its push leaves this state: the commit is on ${DEFAULT_BRANCH} and the card is still in dev_complete/." \
             "Next: record the landing, then delete '${BRANCH}' if it is still there:" \
-            "         '${SCRIPT_DIR}/move-issue.sh' ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${t} --note '<what the review found>'" \
+            "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${t} --note '<what the review found>'" \
             "       NOTHING WAS CHANGED."
         fi
         kit_refuse 1 stacked-branch-squashed-base \
@@ -914,7 +914,7 @@ if ! kwt_finalize; then
     "       The squash commit is local in '$KWT'; every later board command refuses until it is published." \
     "Next: publish the squash commit as the Next: line above says, then finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
     "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'" \
-    "         '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'"
+    "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'"
 fi
 # The PUBLISHED sha, from the library that read it back off the ref. If the rebase
 # above remade the commit, this is the one on the trunk and ${SHA} is not.
@@ -928,7 +928,7 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 is the operator's act: file it through ./scripts/ask.sh and carry on):"
   # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in the line above
   echo "     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act"
-  echo "     4. '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
+  echo "     4. ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   echo "   Both are safe to re-run: each half of step 3 may report the branch not found, and"
   echo "   step 4 refuses an issue that is no longer in dev_complete/."
   echo ""
@@ -1116,7 +1116,7 @@ if ! "$SCRIPT_DIR/move-issue.sh" "${MOVE_ARGS[@]}"; then
     echo "         DO NOT re-run this script: the branch is merged and the squash would have"
     echo "         nothing to do. Finish with just the move (the mover runs only as the trunk's copy, so"
     echo "         bring this checkout to the trunk first):"
-    echo "           git switch ${DEFAULT_BRANCH} && git pull --ff-only && '$SCRIPT_DIR/move-issue.sh' ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
+    echo "           git switch ${DEFAULT_BRANCH} && git pull --ff-only && ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   } >&2
 fi
 

@@ -366,9 +366,11 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   grep -q 'refusal=branch-not-found' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=branch-not-found"
   case "$out" in *"--landed-at ${sha}"*) : ;; *) cf "(a) the Next does not name --landed-at ${sha:0:9}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$out" in *"in_progress"*) cf "(a) the Next still sends a landed card back to in_progress: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
-  # The route as printed: from the move-issue.sh word to the end of its line.
-  cmd="$(printf '%s\n' "$out" | sed -n "s|.*\('[^']*move-issue.sh' ${ida} qa_complete .*\)$|\1|p" | head -1)"
-  [ -n "$cmd" ] || cf "(a) no move-issue.sh ${ida} qa_complete line to follow in: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
+  # The route as printed: from the move-issue.sh word to the end of its line, in the spelling the unattended profile's allow rules match
+  # (`./scripts/move-issue.sh`, never a path to the script's directory).
+  cmd="$(printf '%s\n' "$out" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh ${ida} qa_complete .*\)$|\1|p" | head -1)"
+  [ -n "$cmd" ] || cf "(a) no ./scripts/move-issue.sh ${ida} qa_complete line to follow in: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
+  case "$(printf '%s\n' "$out" | grep -F 'qa_complete --role' | head -1)" in *"'"*move-issue.sh*|*" /"*move-issue.sh*) cf "(a) the landed-at move prints an absolute path to move-issue.sh, which the unattended profile does not allow" ;; esac
   if [ -n "$cmd" ]; then
     rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$cmd" ) >"$SB_TMP/follow-a.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -eq 0 ] || cf "(a) the printed move failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-a.out" | cut -c1-300)"
@@ -668,6 +670,26 @@ LR_RUN_EOF
   git -C "$SB_WORK" cat-file -e "origin/$SB_TRUNK:$nl" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: the newline-named path did not reach the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   [ "$(cat "$SB_WORK/new" 2>/dev/null)" = 'an unrelated untracked file' ] || cf "(g) an untracked file named like the first line of a landed path was removed or changed"
   printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(g) a copy was cleared although a landed path holds a newline"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — finish-pr.sh PRINTS THE MOVER AS `./scripts/move-issue.sh` WHEREVER A ROUTE NAMES IT.
+# The unattended profile's allow rules match the `./scripts/` spelling; a printed path to the script's own directory (quoted or not) is denied, and a seat that copies the
+# route verbatim is refused. The squash-conflict hand-back and the two --landed-at routes are held by the cases above and in landing.sh, which read the printed text; the
+# routes only a push failure, a killed landing or a failed move print are not reachable by a fixture, so this case reads the script: no line but the one that runs the mover
+# names it through the script's directory. (The control is that the running call is still there, so a grep that finds nothing cannot read as a pass.)
+# =============================================================================
+case_finish_pr_prints_the_mover_as_dot_scripts_wherever_it_names_it() {
+  cf_reset
+  local L="finish-pr.sh names move-issue.sh through its own directory only where it runs it, never in a printed route"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" bad
+  [ -f "$fp" ] || { skp "$L" "finish-pr.sh absent from this tree"; teardown; return; }
+  grep -E '^if ! "\$SCRIPT_DIR/move-issue\.sh"' "$fp" >/dev/null || _control_did_not_run "find the line that runs the mover through the script's directory"
+  bad="$(grep -nE 'SCRIPT_DIR\}?/move-issue\.sh' "$fp" | grep -vE '^[0-9]+:if ! "\$SCRIPT_DIR/move-issue\.sh"' || true)"
+  [ -z "$bad" ] || cf "a printed route names the mover through the script's directory: $(printf '%s' "$bad" | cut -c1-110 | tr '\n' '|')"
   finish "$L"
   teardown
 }
