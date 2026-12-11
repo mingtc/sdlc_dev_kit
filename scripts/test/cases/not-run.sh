@@ -772,12 +772,12 @@ case_a_grep_failure_is_blamed_on_the_shape_only_when_the_shape_is_bad() {
   case "$out" in *"grep exited 2"*) : ;; *) cf "(shim) a grep that exited 2 was not recorded: '$out'" ;; esac
   case "$out" in *REGISTERS*) cf "(shim) a failed read with a valid shape was blamed on REGISTERS: '$out'" ;; esac
   : > "$f"
-  bash -c '. "$1/lib/decision-register.sh" && KIT_BP_FAIL_FILE="$2" && kit_decisions_cited "$3" "D-[0-9" >/dev/null; true' _ "$REAL_SCRIPTS" "$f" "$card"
+  bash -c '. "$1/lib/decision-register.sh" && KIT_BP_FAIL_FILE="$2" && kit_decisions_cited "$3" "D-[0-9" >/dev/null 2>/dev/null; true' _ "$REAL_SCRIPTS" "$f" "$card"
   out="$(cat "$f")"
   case "$out" in *REGISTERS*) : ;; *) cf "(control) a shape grep rejects was not named as the REGISTERS fault: '$out'" ;; esac
   # (mark) a heading mark grep rejects makes the same grep fail, and the declared declaration is what is named
   printf '### D-01\n' > "$d/reg.md"; : > "$f"
-  bash -c '. "$1/lib/decision-register.sh" && KIT_BP_FAIL_FILE="$2" && kit_decision_register_live "$3" "### (" "D-[0-9]+" >/dev/null; true' _ "$REAL_SCRIPTS" "$f" "$d/reg.md"
+  bash -c '. "$1/lib/decision-register.sh" && KIT_BP_FAIL_FILE="$2" && kit_decision_register_live "$3" "### (" "D-[0-9]+" >/dev/null 2>/dev/null; true' _ "$REAL_SCRIPTS" "$f" "$d/reg.md"
   out="$(cat "$f")"
   case "$out" in *REGISTERS*) : ;; *) cf "(mark) a heading mark grep rejects was not named as the REGISTERS fault: '$out'" ;; esac
   rm -rf "$d"

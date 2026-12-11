@@ -1065,7 +1065,9 @@ case_brainstorm_stop_server_leaves_no_server_info() {
   sandbox_outside_tmp || { teardown; skp "$L" "no directory outside /tmp to hold the session, where stop-server.sh would delete it whole: the sandbox is under /tmp and /var/tmp could not be used"; return; }
   sess="$SB_OUT/.brainstorm/s1"
   mkdir -p "$sess/state"
-  sleep 60 & pid=$!
+  # The stand-in is started by a command substitution, so its parent exits at once and this shell holds no job to
+  # report: a job of this shell that the stop kills printed "Terminated" on a passing run's stderr.
+  pid="$(sleep 60 </dev/null >/dev/null 2>&1 & printf '%s' "$!")"
   printf '%s\n' "$pid" > "$sess/state/server.pid"
   printf '{"type":"server-started"}\n' > "$sess/state/server-info"
   printf 'log\n' > "$sess/state/server.log"
