@@ -81,7 +81,8 @@
 # --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
 # --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0
 #   before the blocking pre-merge gate runs, so a clean dry run does not predict that the gate,
-#   or the landing, will pass.
+#   or the landing, will pass. The plan ends with a conflict check of the branch against the trunk (a three-way merge into a tree
+#   object, git 2.38 or later): a branch the squash would refuse as squash-conflict is named there, with its conflicting paths.
 #
 # The gate checkout (the main one, or --worktree's) must hold a committed, unmodified scripts/verify.sh, and need not be
 # on the branch: the gate reads a fresh tree at the branch tip. A decomposed
@@ -477,7 +478,8 @@ TITLE="$(kit_card_field "$SRC" title --raw)"   # a title is free text: a '#' in 
 
 # The Next: of a refusal for a branch this repository does not hold: the fetch is offered only
 # when the remote has the branch (ls-remote exits 2 when it has not, anything else when it could not be asked).
-# It sets BM_NEXT, each value a literal `Next:` assignment, so the refusal census reads it.
+# It sets BM_NEXT, each value a literal `Next:` assignment, so the refusal census reads it, and BM_ERR, the refusal's first line: a branch that is
+# gone because the card has already landed is not "not found, check it out", so the two lines of the refusal say one thing.
 # A branch gone from both places is also what a landing cut short after its branch delete leaves, with the work on the trunk: the trunk's log
 # is searched for this card's squash subject (the form the landing writes, ending in this branch's name), and the move that records the landing is named.
 _branch_missing_next() {
@@ -489,10 +491,12 @@ _branch_missing_next() {
       case "$_bm_s" in "["*"] ${ISSUE_ID}: "*" (squash-merge ${BRANCH})") _bm_sha="$_bm_h"; break ;; esac
     done <<< "$_bm_log"
   fi
+  BM_ERR="Error: local branch '$BRANCH' not found. Pass --branch or check it out first."
   BM_NEXT="Next: pass --branch <name> naming the local branch, or, if ${KWT_REMOTE} has it (it could not be asked), create it with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
   if [ "$_bm_rc" -eq 0 ]; then
     BM_NEXT="Next: pass --branch <name> naming the local branch, or create it from the remote with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
   elif [ -n "$_bm_sha" ]; then
+    BM_ERR="Error: local branch '$BRANCH' is gone, and ${ISSUE_ID} has already landed: ${_bm_sha:0:9} on ${KWT_REMOTE}/${DEFAULT_BRANCH} is its squash commit."
     BM_NEXT="Next: ${ISSUE_ID} has already landed: ${_bm_sha:0:9} on ${KWT_REMOTE}/${DEFAULT_BRANCH} is its squash commit, and '${BRANCH}' is gone here and on ${KWT_REMOTE}. A landing cut short after its branch delete leaves this state. Record it (the mover checks the sha):  ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${_bm_sha} --note '<what the review found>'"
   elif [ "$_bm_rc" -eq 2 ]; then
     BM_NEXT="Next: ${KWT_REMOTE} has no '${BRANCH}' either, so this card has no code to land. If Dev never pushed it, send the card back:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"no branch: <what happened>\"  or pass --branch <name> for the branch that holds the work."
@@ -503,7 +507,7 @@ _branch_missing_next() {
 if ! BRANCH_REF="$(kit_card_branch_rev "$MAIN_ROOT" "$BRANCH" -)"; then
   _branch_missing_next
   kit_refuse 1 branch-not-found \
-    "Error: local branch '$BRANCH' not found. Pass --branch or check it out first." \
+    "$BM_ERR" \
     "$BM_NEXT"
 fi
 
@@ -753,6 +757,15 @@ else
 fi
 
 if [ "$DRY_RUN" = "true" ]; then
+  # THE PLAN READS THE CONFLICT: the squash below would refuse as squash-conflict, and a plan that says nothing of it reads as a green one. The probe is
+  # git's own three-way merge into a tree object (nothing is staged or moved: git 2.38 and later; an older git prints that the check did not run).
+  _dry_mt=0; _dry_mt_out="$(git -C "$KWT" merge-tree --write-tree --name-only HEAD "$QA_READ_FULL" 2>/dev/null)" || _dry_mt=$?
+  echo ""
+  case "$_dry_mt" in
+    0) echo "Conflict check: '${BRANCH}' merges cleanly onto ${KWT_REMOTE}/${DEFAULT_BRANCH}." ;;
+    1) echo "Conflict check: WARNING — step 1 would CONFLICT: '${BRANCH}' does not merge cleanly onto ${KWT_REMOTE}/${DEFAULT_BRANCH}, and a real run refuses as squash-conflict (conflicting: $(printf '%s\n' "$_dry_mt_out" | sed '1d' | sed '/^$/,$d' | tr '\n' ' ')). This plan is NOT a green one." ;;
+    *) echo "Conflict check: not run (this git cannot probe a merge without making it; the real run reports a conflict as squash-conflict)." ;;
+  esac
   echo ""
   echo "(dry run — no changes made. Re-run without --dry-run to apply.)"
   exit 0

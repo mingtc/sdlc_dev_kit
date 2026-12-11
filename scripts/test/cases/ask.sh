@@ -1920,6 +1920,26 @@ EOF
     _up_start_cmds "$t/.claude/skills/orchestrate/SKILL.md" | grep -Fx -- "$k" >/dev/null || cf "(k) the orchestrate skill gives \`$k\` nowhere as a command: an unattended session invents its own spelling, and the harness refuses it with a message that says to stop"
     d="$(_up_bash "$f" "$k")"; [ "$d" = allowed ] || cf "(k) the unattended profile does not allow \`$k\`, which the orchestrate skill gives ($d)"
   done
+  # THE STATUS QUICK REFERENCE is read at a session start as the way to see the board: every command in it is one the profile allows, in each place the kit writes it (the project's
+  # progress.md, the template it is made from, and the heredoc kit-init.sh writes it with). A substitution in it is refused whole under dontAsk.
+  local qr_n=0 qr_f qr_t
+  qr_t="$(mktemp)" || _fixture_die "case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives: mktemp failed"
+  _scratch_register "$qr_t"
+  for qr_f in progress.md process/templates/progress.skeleton.md scripts/kit-init.sh; do
+    [ -f "$t/$qr_f" ] || continue
+    awk '/^## Status quick reference/ { f = 1; next } f && /^## / { exit } f' "$t/$qr_f" | sed 's/\\//g' > "$qr_t"
+    [ -s "$qr_t" ] || { cf "(m) $qr_f has no '## Status quick reference' section to read: re-anchor this row"; continue; }
+    qr_n=$(( qr_n + 1 ))
+    while IFS= read -r k; do
+      [ -n "$k" ] || continue
+      d="$(_up_bash "$f" "$k")"
+      [ "$d" = allowed ] || cf "(m) $qr_f's Status quick reference gives \`$k\`, which the unattended profile does not allow ($d): under dontAsk a session that follows it is refused"
+    done <<EOF3
+$(_up_start_cmds "$qr_t")
+EOF3
+  done
+  rm -f "$qr_t"
+  [ "$qr_n" -gt 0 ] || cf "(m) none of progress.md, process/templates/progress.skeleton.md or scripts/kit-init.sh is in this tree, so the quick reference was not read"
   # the orchestrate skill's dispatch step says, once, what a leg's brief names and that one refused call is not every command refused
   s="$(awk '/^### Step 3\./ { f = 1 } /^### Step 4\./ { f = 0 } f && /^Unattended, every leg/ { p = 1 } p && /^[[:space:]]*$/ { exit } p' "$t/.claude/skills/orchestrate/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
   [ -n "$s" ] || cf "(j) the orchestrate skill's Step 3 has no paragraph that opens 'Unattended, every leg's brief': a leg's brief names no allowed spelling"
@@ -2001,10 +2021,10 @@ function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand, clen, asg, 
     rest = substr(T, st)
     pre = (st > 4) ? substr(T, st - 4, 4) : ""
     cand = ""
-    if (rest ~ /^git( -C [^ ]+)? (add|commit|checkout|restore|rm|mv|push|fetch|pull|rebase|reset|merge|log|show|diff|status|stash|worktree|remote|config|tag|clean|cherry-pick|switch|ls-files|rev-parse|check-ignore|update-ref|fsck|prune|symbolic-ref|rev-list|merge-base|ls-remote)( |$)/ \
-        || rest ~ /^git( -C [^ ]+)? branch -[A-Za-z]/) cand = cut(rest)
+    if (rest ~ /^git( -[cC] [^ ]+)* (add|commit|checkout|restore|rm|mv|push|fetch|pull|rebase|reset|merge|log|show|diff|status|stash|worktree|remote|config|tag|clean|cherry-pick|switch|ls-files|rev-parse|check-ignore|update-ref|fsck|prune|symbolic-ref|rev-list|merge-base|ls-remote)( |$)/ \
+        || rest ~ /^git( -[cC] [^ ]+)* branch -[A-Za-z]/) cand = cut(rest)
     else if (pre != "git " && (rest ~ /^(cd|chmod)( |$)/ || (rest ~ /^(rm|mv|cp|mkdir|rmdir|touch|ln) / && argy(rest)))) cand = cut(rest)
-    if (cand != "" && pushonly && cand !~ /^git( -C [^ ]+)? push( |$)/) { T = substr(T, st + length(cand)); continue }
+    if (cand != "" && pushonly && cand !~ /^git( -[cC] [^ ]+)* push( |$)/) { T = substr(T, st + length(cand)); continue }
     if (cand != "") {
       clen = length(cand); asg = ""; pre2 = substr(T, 1, st - 1)
       while (match(pre2, /(^| )[A-Za-z_][A-Za-z0-9_]*=[^ ]* $/)) { a = substr(pre2, RSTART); sub(/^ /, "", a); asg = a asg; pre2 = substr(pre2, 1, RSTART - 1) }
@@ -2035,15 +2055,20 @@ FNR == 1 { np = 0; buf = ""; start = 0 }
   isecho = (L ~ /^[ \t]*(echo|printf)[ \t]/)
   opl = (index(L, "operator\047s act") > 0)
   opcov = opl ? 1 : 0
+  # ONE MARKER PER ROUTE: a statement that declares N routes as the operator\047s act carries the words N times, so one label cannot stand for a second route in the same statement.
+  nlab = 0; tmp = L; while ((p = index(tmp, "operator\047s act")) > 0) { nlab++; tmp = substr(tmp, p + 14) }
   P = ""
   if (match(L, /Next:|Note:|then run|run:|Re-run/)) P = strip(substr(L, RSTART)); else if (isecho) P = strip(L)
   if (P ~ /(^|[^A-Za-z])push([^A-Za-z]|$)/ && match(P, /(^|[ \047"=(])(--force-with-lease|--force-if-includes|--force|-f)([ \047",.;)]|$)/)) {
     fl = substr(P, RSTART, RLENGTH); gsub(/^[ \047"=(]+|[ \047",.;)]+$/, "", fl)
     print "F\t" FILENAME ":" start "\t" fl "\t" opcov "\t\t"
   }
+  nopd = 0
+  for (k = 1; k <= np; k++) if (index(preason[k], "the operator\047s act") == 1 || index(preason[k], "the profile names") == 1) nopd++
+  opd = (nlab >= (nopd > 0 ? nopd : 1)) ? 1 : 0
   for (k = 1; k <= np; k++) {
     if (index(L, pend[k]) == 0) print "S\t" FILENAME ":" pmark[k] "\t" pend[k] "\t"
-    else print "D\t" FILENAME ":" pmark[k] "\t" pend[k] "\t" (index(L, "operator\047s act") > 0) "\t" (index(L, "read from:") > 0) "\t" preason[k]
+    else print "D\t" FILENAME ":" pmark[k] "\t" pend[k] "\t" opd "\t" (index(L, "read from:") > 0) "\t" preason[k]
   }
   pushonly = 0
   if (np > 0) scan(strs(L, 0), FILENAME, start, pend, np)
@@ -2078,7 +2103,7 @@ _pr_problems() {
   local prof="$1" awkf="$2" root="$3" k w t op lb r v push
   shift 3
   ( cd "$root" && awk -f "$awkf" "$@" ) | sort -u | while IFS="$(printf '\t')" read -r k w t op lb r; do
-    push=""; printf '%s\n' "$t" | grep -E 'git( -C [^ ]+)? push( |$)' >/dev/null && push=1
+    push=""; printf '%s\n' "$t" | grep -E 'git( -[cC] [^ ]+)* push( |$)' >/dev/null && push=1
     case "$k" in
       S) printf 'stale\t%s\t%s\n' "$w" "$t" ;;
       F) [ "$op" = 1 ] || printf 'flag\t%s\t%s\n' "$w" "$t" ;;
@@ -2158,6 +2183,14 @@ echo "         git -C plant-d push plant-origin plant-echo-bare"
 echo "         git -C plant-d push plant-origin plant-echo-own   # the operator's act: file it through ./scripts/ask.sh and carry on"
 echo "         git -C plant-d fetch plant-origin plant-echo-fetch-not-read"
 printf '%s\n' "         git -C plant-d reset --hard plant-echo-reset-not-read"
+echo "         git -c plant.k=v push plant-origin plant-c-bare"
+echo "         git -C plant-d -c plant.k=v push plant-origin plant-c-own   # the operator's act: file it through ./scripts/ask.sh and carry on"
+# kit-route: git push plant-origin plant-one-a => the operator's act, named so in this Next:
+# kit-route: git push plant-origin plant-one-b => the operator's act, named so in this Next:
+kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/ask.sh, then git push plant-origin plant-one-a" "       and git push plant-origin plant-one-b"
+# kit-route: git push plant-origin plant-two-a => the operator's act, named so in this Next:
+# kit-route: git push plant-origin plant-two-b => the operator's act, named so in this Next:
+kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/ask.sh, then git push plant-origin plant-two-a" "       the operator's act again, then git push plant-origin plant-two-b"
 PR_PLANT_EOF
   _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh > "$ctl/out" 2>&1
   out="$(cat "$ctl/out")"
@@ -2175,6 +2208,11 @@ PR_PLANT_EOF
   _pr_has undeclared "git -C plant-d push plant-origin plant-echo-bare" || cf "(model) a push in an echo line with no marker word and no operator's-act words was not found"
   ! printf '%s\n' "$out" | grep -F 'plant-echo-own' >/dev/null || cf "(model) a push in an echo line that says it is the operator's act was refused"
   printf '%s\n' "$out" | grep -E 'plant-echo-(fetch|reset)-not-read' >/dev/null && cf "(model) a command other than a push in an echo line was read as a route"
+  _pr_has undeclared "git -c plant.k=v push plant-origin plant-c-bare" || cf "(model) a push spelled git -c k=v push, in an echo line with no operator's-act words, was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-c-own' >/dev/null || cf "(model) a push spelled git -C d -c k=v push, in an echo line that says it is the operator's act, was refused"
+  _pr_has bad-reason "git push plant-origin plant-one-a" || cf "(model) one operator's-act label was taken for the first of two routes declared in one statement"
+  _pr_has bad-reason "git push plant-origin plant-one-b" || cf "(model) one operator's-act label was taken for the second of two routes declared in one statement"
+  ! printf '%s\n' "$out" | grep -F 'plant-two-' >/dev/null || cf "(model) two routes declared in one statement, each with its own operator's-act words, were refused"
   ! _pr_has no-reason "rm -- 'plant-reasoned'"       || cf "(model) a declared route with a reason was refused"
   ! _pr_has undeclared "rm -- 'plant-reasoned'"      || cf "(model) a declared route was read as undeclared"
   ! printf '%s\n' "$out" | grep -F 'plant-allowed' >/dev/null || cf "(model) an allowed declared route was refused"

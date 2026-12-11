@@ -1,7 +1,7 @@
 // KIT-CLASS: KIT — the two-wave parallel runner. Everything project-specific is in CFG below.
 export const meta = {
   name: 'wave-runner',
-  description: 'Run two waves of zero-overlap issues in parallel (args: {repo, wave1:[...], wave2:[...]}, same per-issue fields as tranche-runner plus the wave-only ones (worktreeMode, phase, restartNote), including docsPath for the direct-to-trunk lite variant). One leg of each pair runs in a self-created worktree so pairs never contend for the main checkout; the board mover and the landing script serialize via the kanban worktree lock. Prompts, schemas and provisioning mirror tranche-runner.js; the park-QA discipline mirrors it EXCEPT that a park this runner cannot verify halts the wave immediately, where tranche-runner grants one bounded fix round first — stated because a claim of mirroring is read as total. The price of the parallelism: merge-conflict bounces are possible — assign zero-overlap surfaces per pair and SAY them in extraDev. NOTE that zero file overlap is NOT isolation: HEAD, the current branch of the shared checkout, the index, a gitignored build tree and the next free id are shared and cannot be assigned to an issue; the leaf brief says what a leg must do about that.',
+  description: 'Run two waves of zero-overlap issues in parallel (args: {repo, wave1:[...], wave2:[...]}, same per-issue fields as tranche-runner plus the wave-only ones (worktreeMode, phase, restartNote), including docsPath for the direct-to-trunk lite variant). A QA leg that carries worktreeMode runs in a self-created worktree and a Dev leg on a code path in its own working copy (opts.isolation), so pairs never contend for the main checkout; the board mover and the landing script serialize via the kanban worktree lock. Prompts, schemas and provisioning mirror tranche-runner.js; the park-QA discipline mirrors it EXCEPT that a park this runner cannot verify halts the wave immediately, where tranche-runner grants one bounded fix round first — stated because a claim of mirroring is read as total. The price of the parallelism: merge-conflict bounces are possible — assign zero-overlap surfaces per pair and SAY them in extraDev. NOTE that zero file overlap is NOT isolation: HEAD, the current branch of the shared checkout, the index, a gitignored build tree and the next free id are shared and cannot be assigned to an issue; the leaf brief says what a leg must do about that.',
   phases: [
     { title: 'Wave1', detail: 'first parallel pair' },
     { title: 'Wave2', detail: 'second parallel pair' },
@@ -207,9 +207,8 @@ unattended wave runs its QA legs from the main checkout one at a time) — the m
   declared setup command) inside the worktree. If your gates need credentials, copy the main
   repo's ${CFG.secretsFile} into the worktree (gitignored; never commit it).
 - Run the gates from the worktree, using the worktree's own environment.
-- Push your branch from the worktree. Board moves and the landing script run from the MAIN repo
-  dir (they use the kanban worktree internally and are lock-serialized — safe alongside the
-  parallel leg).
+- Board moves and the landing script run from the MAIN repo dir (they use the kanban worktree
+  internally and are lock-serialized — safe alongside the parallel leg).
 - On completion (or any stop): git worktree remove --force your worktree, from the main repo
   dir. Leave nothing mounted.
 `
@@ -441,7 +440,7 @@ function devReturnedNothing(issue, label, dev) {
   return { id: issue.id, outcome: OUTCOME.LEG_ABORTED, error, dev }
 }
 async function runIssue(issue) {
-  log(`${issue.id}: Dev starting (${issue.worktreeMode ? 'worktree leg' : 'main-checkout leg'})`)
+  log(`${issue.id}: Dev starting (${issue.docsPath ? 'docs leg' : 'own working copy'})`)
   let dev = await leg(devPrompt(issue, null), provision(`dev:${issue.id}`, issue.phase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
   if (!devAnswered(dev)) return devReturnedNothing(issue, 'dev', dev)
   if (dev.status !== 'dev_complete') {
