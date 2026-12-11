@@ -19,7 +19,8 @@
 #       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
 #       changes) left by a card already in done/ or qa_complete/ (advisory);
 #   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` is absent, and whether
-#       `core.hooksPath` reads back as `scripts/githooks` (advisory);
+#       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
+#       above it that holds no `@AGENTS.md` line (advisory);
 #   (h) generated-trailer scan of the same commits as (e), acknowledged ones listed the same way;
 #   (i) blocks:/blocked_by: symmetry (advisory here; a landing refuses a finding it introduces);
 #   (j) downtime-queue claim drift (advisory);
@@ -1377,6 +1378,18 @@ else
     # kit-route: ./setup.sh --kit-only => the operator's act, named so on this line
     echo "      git hooks: core.hooksPath is ${g_hp:-unset}, not scripts/githooks  ⚠ the commit-message and pre-commit guards do not run in this clone, and nothing else here reads them. Next: ./setup.sh --kit-only (it sets core.hooksPath in the shared .git/config; the operator's act: file it through ./scripts/ask.sh and carry on) — read from: git config core.hooksPath"
   fi
+  # A CLAUDE.md or CLAUDE.local.md at the project root or in any directory above it stops Claude Code reading AGENTS.md
+  # unless it holds the line `@AGENTS.md`. A report line, never a finding: it changes no verdict.
+  g_cd="$(cd "$REPO_ROOT" 2>/dev/null && pwd -P || true)"
+  while [ -n "$g_cd" ]; do
+    for g_cn in CLAUDE.md CLAUDE.local.md; do
+      if [ -f "$g_cd/$g_cn" ] && ! grep -Eq '(^|[[:space:]])@AGENTS\.md([[:space:]]|$)' "$g_cd/$g_cn" 2>/dev/null; then
+        echo "      $g_cd/$g_cn holds no @AGENTS.md line  ⚠ Claude Code reads AGENTS.md only when no CLAUDE.md or CLAUDE.local.md is in the working directory or above it, so this project's instructions are not read. Next: add the line @AGENTS.md to $g_cd/$g_cn (the operator's act: file it through ./scripts/ask.sh and carry on) — read from: the project root and each directory above it"
+      fi
+    done
+    [ "$g_cd" = / ] && break
+    g_cd="$(dirname "$g_cd")"
+  done
   g_find=0
   # THE MEASURED POPULATION: incremented once per CLASS OR MEMBER this arm actually read (pass or
   # fail — an unread member counts as unmeasured, never as measured-and-clean). Printed before the
