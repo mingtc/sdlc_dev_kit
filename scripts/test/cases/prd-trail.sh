@@ -209,6 +209,7 @@ case_a_slice_carries_its_parents_prd_pin() {
 case_the_board_warns_a_listed_change_ticket_that_has_landed() {
   cf_reset
   local L="check-board arm [m] warns when a PRD lists a change ticket in pending_changes: that sits in qa_complete/, and not while the ticket is open; the verdict does not move"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m v1 v2
   _pt_prd PRD-001 probe "pending_changes: [$p-961]"
@@ -231,6 +232,7 @@ case_the_board_warns_a_listed_change_ticket_that_has_landed() {
 case_the_board_warns_an_open_change_ticket_its_prd_does_not_list() {
   cf_reset
   local L="check-board arm [m] warns when an open changes_prd: ticket is missing from its PRD's pending_changes:, and not when the PRD lists it; the verdict does not move"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m v1 v2
   _pt_prd PRD-001 probe "pending_changes: [$p-962]"
@@ -251,6 +253,7 @@ case_the_board_warns_an_open_change_ticket_its_prd_does_not_list() {
 case_the_board_warns_an_open_ticket_whose_prd_at_is_behind_the_prds_latest_version() {
   cf_reset
   local L="check-board arm [m] warns when an open ticket's prd_at: is behind its PRD's latest version, not when it is at it, and not for a pending_changes: edit alone; the verdict does not move"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m v1 v2 old
   PT_BODY="## Changes
@@ -284,6 +287,7 @@ case_the_board_warns_an_open_ticket_whose_prd_at_is_behind_the_prds_latest_versi
 case_the_board_warns_an_open_ticket_that_names_a_prd_on_the_trail_and_no_prd_at() {
   cf_reset
   local L="check-board arm [m] warns when an open ticket names a PRD that keeps a change trail and carries no prd_at:, and does not warn for a PRD with no trail; the verdict does not move"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m v1 v2
   PT_BODY="## Changes
@@ -308,6 +312,7 @@ case_the_board_warns_an_open_ticket_that_names_a_prd_on_the_trail_and_no_prd_at(
 case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
   cf_reset
   local L="check-board arm [m] reports, without a warning, a PRD whose last change has landed and that no landed ticket's prd_at: reaches, and stops once a landed ticket is pinned at or after it"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m ver
   PT_BODY="## Changes
@@ -335,6 +340,7 @@ case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
 case_the_prd_trail_is_silent_on_a_legacy_prd_and_a_legacy_ticket() {
   cf_reset
   local L="check-board arm [m] draws no PRD-trail line for a PRD with no change trail (edited since its tickets were minted, or with an empty ## Changes heading) and tickets with no prd_at:"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m
   _pt_prd PRD-001 legacy
@@ -402,6 +408,7 @@ case_a_ticket_minted_while_its_prd_is_not_committed_as_it_stands_is_not_pinned()
 case_a_failed_read_of_the_prd_trail_does_not_make_the_count_did_not_run() {
   cf_reset
   local L="check-board arm [m] still prints its count, and the verdict does not move, when the awk that reads a PRD's pending_changes: exits 2"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   if ! declare -F _nr_shim_awk_for >/dev/null 2>&1; then skp "$L" "the harness's awk shim (not-run.sh) is not loaded"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m v1 v2

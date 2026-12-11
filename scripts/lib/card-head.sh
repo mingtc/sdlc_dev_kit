@@ -287,7 +287,7 @@ kit_prd_pin() {
   # A PRD that is not committed as it stands (new, or edited since its last commit) has no version a ticket
   # could be checked against: the pin would name the text before the edit. No pin, and one line saying what to do.
   if [ -n "$(git -C "$1" status --porcelain -- "${f#"$1"/}" 2>/dev/null)" ]; then
-    echo "Note: ${f#"$1"/} is not committed as it stands, so $2's card has no prd_at: yet. Commit it, then set prd_at: to the PRD's commit (git log -1 --format=%h -- ${f#"$1"/})." >&2
+    echo "Note: ${f#"$1"/} is not committed as it stands, so $2's card has no prd_at: yet. Commit it, then set prd_at: to that commit's short id." >&2
     return 0
   fi
   kit_prd_version "$1" "" "${f#"$1"/}"
@@ -330,7 +330,7 @@ kit_prd_pending_add() {
     END { exit bad ? 3 : (seen || done) ? 0 : 4 }
   ' "$1" > "$3" || rc=$?
   [ "$rc" -eq 0 ] || rm -f "${3:?}"
-  return "$rc"
+  return "$rc"   # return-class: relay
 }
 
 # kit_change_ticket_card <card-file> <PRD-NNN> <PRD-file-name> — makes a card minted on the lite path a
