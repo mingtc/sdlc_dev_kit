@@ -103,8 +103,8 @@ SHIM
 # =============================================================================
 # CASE — finish-pr.sh REFUSES A BRANCH NAME IT CANNOT PRINT INTO A COMMAND.
 # The card's `branch:` value (or --branch) went unvalidated into the `Next:` lines of its refusals, several of them with the name
-# unquoted: a value like `feature/x;touch HOSTILE` printed a command that does something else when it is pasted. A name that is not
-# a name that cannot be printed inside single quotes (git's own rules, no leading `-`, no single quote) is refused before anything moves; any other name git
+# unquoted: a value like `feature/x;touch HOSTILE` printed a command that does something else when it is pasted. So
+# a name git refuses, one with a leading `-` and one holding a single quote (it cannot be printed inside single quotes) are refused before anything moves; any other name git
 # allows is printed quoted and lands.
 #   (a) a card whose branch is `feature/it's;touch${IFS}HOSTILE` (git's own check passes it; only the quote rule refuses it): refused, nothing created, and the Next: says to rename;  (b) `--branch -x` and `--branch feature/a..b` (a name git itself refuses): refused;
 #   (c) CONTROL: a safe name still reaches its dry-run plan;  (d) CONTROL: a name with a shell's characters in it and a non-ASCII one (`feature/x;y`, `feature/café`) are not refused.
@@ -194,7 +194,7 @@ case_finish_pr_dry_run_with_discard_dirty_is_refused_and_discards_nothing() {
 # `git merge --squash` stages the branch's whole change in the board worktree and the commit follows a few lines later; a TERM in
 # between ended the run with that change staged, where the next board refusal's own "Keep them" recipe publishes it to the trunk. The
 # exit hook now resets the worktree when a squash was started and no commit was made. A `git` shim runs the real squash and then
-# sends TERM to the script's own pid, once.
+# sends TERM to its own parent, once.
 # =============================================================================
 case_finish_pr_ended_by_a_signal_after_the_squash_leaves_no_staged_code() {
   cf_reset
@@ -246,17 +246,17 @@ case_finish_pr_says_so_when_the_declared_hat_is_not_the_landing_seat() {
   publish_sandbox
   seed_branch "$SB_PREFIX-784" hat HAT.txt
   mkdir -p "$SB_WORK/.kit"; printf 'Dev\n' > "$hat"
-  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(prereq) the dry run under a Dev hat exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -E "^Warning: .*'Dev'.*'QA'|^Warning: .*'QA'.*'Dev'" >/dev/null || cf "(a) no warning names the Dev hat and the QA landing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf 'QA\n' > "$hat"
-  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) a matching hat is warned about"
   printf 'qa extra words\n' > "$hat"
-  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) a hat that matches without regard to case, with more words after it, is warned about"
   rm -f "$hat"
-  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) no hat file is warned about"
   finish "$L"
   teardown
@@ -321,7 +321,7 @@ case_verify_does_not_say_nothing_was_measured_of_a_gate_that_printed_its_own_res
   make_sandbox
   local out rc
   if [ ! -x "$SB_WORK/scripts/verify.sh" ]; then skp "$L" "scripts/verify.sh absent"; teardown; return; fi
-  printf '#!/bin/sh\necho "t: 3 checks run"\nnosuchtool-ln-983\n' > "$SB_WORK/inner-gate"; chmod +x "$SB_WORK/inner-gate"
+  printf '#!/bin/sh\necho "t: 3 checks run"\nnosuchtool-landing-gate\n' > "$SB_WORK/inner-gate"; chmod +x "$SB_WORK/inner-gate"
   _declare_gate 'inner|core|./inner-gate'
   rc=0; out="$( cd "$SB_WORK" && ./scripts/verify.sh 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 't: 3 checks run' >/dev/null || cf "(prereq) the gate's own output is not in the run: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
@@ -345,7 +345,7 @@ case_the_landing_scripts_headers_say_what_their_exits_and_refusals_do() {
   make_sandbox
   local rv="$SB_WORK/scripts/read-verdict.sh" fp="$SB_WORK/scripts/finish-pr.sh" pr="$SB_WORK/scripts/lib/push-retry.sh"
   if [ ! -f "$rv" ] || [ ! -f "$fp" ]; then skp "$L" "read-verdict.sh or finish-pr.sh absent"; teardown; return; fi
-  head -30 "$rv" | grep -E 'exit 2|usage' >/dev/null || cf "(a) read-verdict.sh's header does not name its usage exit (2)"
+  head -30 "$rv" | grep -F 'exits 2' >/dev/null || cf "(a) read-verdict.sh's header does not name its usage exit (2)"
   head -30 "$rv" | grep -F 'trunk-unreadable' >/dev/null || cf "(a) read-verdict.sh's header does not name trunk-unreadable among its refusals"
   head -30 "$fp" | grep -F 'comparison ran first' >/dev/null || cf "(b) finish-pr.sh's exit table does not say the trunk-copy comparison runs before the options are read"
   grep -F 'is what runs' "$fp" >/dev/null && cf "(c) the worktree-not-a-gate-checkout text still says the checkout's tracked verify.sh is what runs"
@@ -406,8 +406,7 @@ case_a_killed_trunk_gate_leaves_no_worktree_behind() {
 # The rule is inverted: only a refusal known to be final (a hook that declines, a protection, a credential, an unreachable remote) stops at once; everything
 # else is retried within the bound.
 #   (a) a REAL race: a pre-receive hook holds this push until a second clone's push has landed; this push is retried, rebased and published, whatever git printed;
-#   (b) the words a server may use ("incorrect old value provided", "failed to update ref", "failed to lock") and words no list of ours names at all: each is retried once and lands;
-#   (c) a hook that declines (git's `(pre-receive hook declined)`) still stops at attempt 1 (the control, in the case above).
+#   (b) the words a server may use ("incorrect old value provided", "failed to update ref", "failed to lock") and words no list of ours names at all: each is retried once and lands.
 # =============================================================================
 case_a_push_that_loses_a_real_server_side_race_is_retried_and_lands() {
   cf_reset

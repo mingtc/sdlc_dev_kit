@@ -220,7 +220,7 @@ usage_help() {   # --help: the whole header; the path is an ARGUMENT — see lib
       print out rest }'
 }
 
-# A USAGE ERROR PRINTS THE ERROR, THE SYNOPSIS AND WHERE THE REST IS, not the whole header (47 lines).
+# A USAGE ERROR PRINTS THE ERROR, THE SYNOPSIS AND WHERE THE REST IS, not the whole header.
 usage() {
   echo "usage: subtask.sh new <PARENT-ID> <suffix> <slug> --title \"<t>\" [--prd <ID>] [--stories a,b] [--plan <path>] [--size S] [--role <R>] [--discard-dirty]"
   echo "       subtask.sh move <PARENT-ID>-<suffix> <target> [--role <R>] [--note \"<t>\"] [--discard-dirty]   (--help for the rest)"
