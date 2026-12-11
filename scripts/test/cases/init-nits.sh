@@ -135,7 +135,7 @@ case_kit_init_names_no_branch_outside_a_repository_and_no_empty_trunk_before_the
 # =============================================================================
 case_the_generated_runner_has_no_dead_loop_the_failed_self_check_names_the_undo_and_dead_code_is_gone() {
   cf_reset
-  local L="kit-init.sh no longer holds the runner text `for a in \"\$@\"`, names the undo in the self-check-failed exit, and no longer holds the text `nothing to commit (tree already matches)`, and lib/board-properties.sh no longer holds the name q_reopen_hits"
+  local L="kit-init.sh no longer holds the runner text for a in \"\$@\", names the undo in the self-check-failed exit, and no longer holds the text nothing to commit (tree already matches), and lib/board-properties.sh no longer holds the name q_reopen_hits"
   local ki="$REAL_SCRIPTS/kit-init.sh" bp="$REAL_SCRIPTS/lib/board-properties.sh"
   if [ ! -f "$ki" ] || [ ! -f "$bp" ]; then skp "$L" "kit-init.sh or lib/board-properties.sh absent"; return; fi
   # the runner is a heredoc of kit-init.sh, so its text is read where it is written
@@ -143,6 +143,24 @@ case_the_generated_runner_has_no_dead_loop_the_failed_self_check_names_the_undo_
   grep -F 're-run kit-init to see the exact undo' "$ki" >/dev/null || cf "(b) the self-check-failed exit does not name the undo"
   grep -F 'nothing to commit (tree already matches)' "$ki" >/dev/null && cf "(c) the unreachable 'nothing to commit' branch is still in kit-init.sh"
   grep -F 'q_reopen_hits' "$bp" >/dev/null && cf "(c) lib/board-properties.sh still declares the unread q_reopen_hits"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — NO CASE LABEL IS A DOUBLE-QUOTED STRING HOLDING AN UNESCAPED BACKTICK SPAN.
+# A label that holds a backtick span inside a double-quoted string, whether it is assigned to L or handed to finish or skp, is run by
+# bash as a command substitution when the case runs: the quoted text is lost from the label and the shell prints a syntax error to the log.
+# A backtick in a label is written with a backslash in front of it, or the text is written without backticks.
+#   (a) no line of any file under scripts/test/cases/ opens a label in double quotes and reaches an unescaped backtick before the string closes.
+# =============================================================================
+case_no_case_label_holds_an_unescaped_backtick_span_in_double_quotes() {
+  cf_reset
+  local L="no line under scripts/test/cases/ that opens a label (local L=, finish or skp) in double quotes holds an unescaped backtick before the string closes"
+  local dir="$REAL_SCRIPTS/test/cases" hits pat
+  if [ ! -d "$dir" ]; then skp "$L" "scripts/test/cases/ absent (the cases are in a pack that is not unpacked)"; return; fi
+  pat='(^|[[:space:];])(local L=|finish |skp )"([^"`\\]|\\.)*`'
+  hits="$(grep -nE "$pat" "$dir"/*.sh 2>/dev/null | cut -c1-160)" || true
+  [ -z "$hits" ] || cf "(a) a label runs a command substitution when the case runs: $(printf '%s' "$hits" | head -3 | tr '\n' '|')"
   finish "$L"
 }
 
