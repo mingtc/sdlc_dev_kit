@@ -1544,7 +1544,7 @@ case_ask_refuses_a_question_that_carries_an_answer_line() {
 #       (PROJECT.md § Stack & run commands), which must be allowed in its exact spelling only;
 #   (b) every `./scripts/<name>.sh` the role docs, the skills, the board report and the session-start hook name is allowed, or named in `_NOT_ALLOWED_UNATTENDED` (the exemption's own first words);
 #   (c) every script that exemption names is still one the docs name (a stale exemption hides a gap);
-#   (d) the deny list holds the four deny rules the audit asked for: the .env read, a force push, the MSG_OK escape, edits under scripts/githooks/;
+#   (d) the deny list holds a rule for each of: the .env read, a force push, the MSG_OK escape, edits under scripts/githooks/;
 #   (e) the launch line carries `dontAsk`, a turn cap and a spend cap, and the start skill points at the line instead of restating it.
 # The instrument is proven on planted files first: one with a rule dropped, one with a rule for a script that does not exist, one with no caps.
 # =============================================================================
@@ -1619,8 +1619,8 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 #   MODELLED the harness's matching rule, from three sources, none of them the harness: (1) the profile's own account (_THE_ALLOW_LIST_AND_WHERE_IT_CAME_FROM): a compound command
 #            (&&, ||, ;, |) runs only when every part is allowed, and an allow rule does not match past a leading NAME=value;
 #            and a command substitution (`$(…)` or backticks) is read as a compound is, its inner command checked on its own, so `ls x $(rm y)` is not allowed because `ls` is: a modelling choice, not a
-#            measurement (the denials observed held other features beside the substitution, so none isolates it); (2) the permissions documentation as a past
-#            dogfood run read it: `Bash(<prefix>:*)` matches the prefix at a word boundary, a rule without `:*` matches the exact command, a `*` elsewhere is a glob,
+#            measurement (the denials observed held other features beside the substitution, so none isolates it); (2) the permissions documentation's matching rules:
+#            `Bash(<prefix>:*)` matches the prefix at a word boundary, a rule without `:*` matches the exact command, a `*` elsewhere is a glob,
 #            a deny wins over an allow; (3) the denials observed under this profile: a `Write` is refused while the bare `Edit` rule stands, so a bare `Edit` does not cover a `Write`;
 #            (4) the documentation: a `Write` is checked against `Edit(<path>)` rules, and a `Write(<path>)` rule is accepted and never matched.
 #   JOINED   a call that joins probes with `;`, `&&`, `|`, redirection or a loop is denied whole when any part is unlisted, so the skill says each probe is its own call and a file is read
@@ -2291,7 +2291,7 @@ case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rul
 
 # =============================================================================
 # CASE — THE UNATTENDED PROFILE DENIES THE FORMS THAT SKIP THE GATES, KEEPS EDITS INSIDE THE PROJECT, AND KEEPS THE KIT'S OWN FLOW ALLOWED.
-# A deny list is read by what it names, and a rule that matches nothing reads as armed. So the profile is held against the calls a bench let through (each must be refused under
+# A deny list is read by what it names, and a rule that matches nothing reads as armed. So the profile is held against the calls that skip a gate (each must be refused under
 # `--permission-mode dontAsk`: a deny rule matches it, or no allow rule covers it), and against the calls the kit itself tells an agent to type (none may be denied):
 #   (a) the commit that skips the hooks, the pushes that delete, force or move the trunk, the rebase that runs a command, an edit of a gate's own code, and an edit outside the project
 #       (an absolute path no relative rule covers) are each refused by the profile as shipped;
@@ -2409,7 +2409,33 @@ EOF
     case "$s" in *"$n"*) : ;; *) cf "(d) the key does not say, for each act a deny list cannot stop, what stops it: it lacks \`$n\` (a push has no landing and no pre-push hook; an edit lands unless QA's review catches it; a linked worktree's copy matches no relative rule)" ;; esac
   done
   ! grep -qiE '(^|[^a-z])fences?([^a-z]|$)' "$f" || cf "(d) the profile calls its deny list a fence: a list that names spellings is not a boundary, and says so"
-  finish "the unattended profile refuses the calls a bench let through (each form that skips a gate, a gate's own code, and an edit outside the project), allows the kit's own flow, denies no command its role docs and skills give, and states what a deny list cannot stop (the model's path scope and glob rules proven on planted profiles first; the harness's matcher is not proven)"
+  finish "the unattended profile refuses the calls that skip a gate (a commit, a push or a rebase that skips one, a gate's own code, and an edit outside the project), allows the kit's own flow, denies no command its role docs and skills give, and states what a deny list cannot stop (the model's path scope and glob rules proven on planted profiles first; the harness's matcher is not proven)"
+}
+
+# =============================================================================
+# CASE — THE SHIPPED SELF-TEST NAMES NO RUN, AUDIT OR BENCH OF THE MAINTAINING REPOSITORY.
+# A comment or a printed case label that cites an audit, a dogfood run or a bench of the maintaining repository points at a record an adopter
+# cannot open, and a label prints in the outcome table of the adopter's own run. The property is stated directly instead. The referents are written with a
+# bracket in one letter, so this file's own text is not what it finds.
+# =============================================================================
+case_the_shipped_self_test_names_no_run_audit_or_bench_of_the_maintaining_repository() {
+  cf_reset
+  local f hits="" n=0 abl="$SB_TMP" ctl_own=""
+  local re='the audit [a]sked|past dogfood [r]un|a bench [l]et'
+  for f in "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR"/cases/*.sh; do
+    [ -f "$f" ] || continue
+    n=$(( n + 1 ))
+    grep -E "$re" "$f" >/dev/null && hits="$hits ${f#"$HARNESS_DIR"/}"
+  done
+  [ "$n" -ge 1 ] || { skp "the shipped self-test names no run, audit or bench of the maintaining repository" "no self-test files on disk to read (a pack not unpacked)"; return; }
+  [ -z "$hits" ] || cf "self-test text refers to the maintaining repository's own history, which an adopter cannot resolve (state the property directly):$hits"
+  # REDDENING CONTROL: a copy carrying one referent must be found.
+  [ -n "$abl" ] || { abl="$(mktemp -d)"; _scratch_register "$abl"; ctl_own=1; }
+  printf '%s\n' "# the deny list holds the rules the audit a""sked for" > "$abl/ctl-referent.sh"
+  grep -E "$re" "$abl/ctl-referent.sh" >/dev/null || cf "(control) the referent pattern does not find an audit referent in a planted line — the scan cannot bite"
+  rm -f "$abl/ctl-referent.sh"
+  [ -z "$ctl_own" ] || rm -rf "$abl"
+  finish "the shipped self-test's text (run.sh, lib/, cases/) refers to no audit, dogfood run or bench of the maintaining repository ($n file(s) read, the pattern proven on a planted line)"
 }
 
 # =============================================================================

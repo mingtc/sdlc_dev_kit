@@ -1209,7 +1209,8 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has test/file:line row(s) with a pointer that has no quote of its own: ${_qav_quote_missing}" \
       "       Each path:line (or path:a-b) in a test or file:line row is followed by its own short verbatim" \
       "       quote in double quotes, e.g. 'src/add.js:12 \"return a + b\"'; a quote is checked only against" \
-      "       the pointer it follows. (.claude/roles/qa.md step 4.)" \
+      "       the pointer it follows. A pipe inside a quote is written \\| (a bare | ends the table cell, and the" \
+      "       rest of the quote is then read as another cell, so the pointer has no quote). (.claude/roles/qa.md step 4.)" \
       "Next: read the line of each pointer named above and put the short verbatim quote you read there right after it. A line you cannot quote does not show the claim: cite the line that does, or the AC is not met (FAIL_AC, .claude/roles/qa.md § Definition of Pass vs Fail) — do not drop the pointer or its quote to pass. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi

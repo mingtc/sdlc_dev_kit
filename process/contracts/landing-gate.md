@@ -66,6 +66,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   recorded for the item's review must not be the author of its code (§ 3, [`agent-record.md`](agent-record.md)). The script reads the hat the session
   declared and **warns, before anything moves,** when it is not the role the landing signs as; it cannot refuse, because the declaration is session
   state a hookless or unattended run does not have ([`role-gate.md`](role-gate.md) § 5: the gate checks that a hat was declared, never that it was the right one).
+  A dispatched leg declares no hat (its brief says so), so the hat the script reads is the dispatching session's: the warning is then expected of a QA leg and is no reason to stop.
   *Why:* "QA lands, Dev never does" was held by a default role tag alone, and nothing said so in one place.
 
 ## 3. REFUSAL CONDITIONS

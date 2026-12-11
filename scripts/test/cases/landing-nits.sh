@@ -249,6 +249,8 @@ case_finish_pr_says_so_when_the_declared_hat_is_not_the_landing_seat() {
   rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(prereq) the dry run under a Dev hat exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -E "^Warning: .*'Dev'.*'QA'|^Warning: .*'QA'.*'Dev'" >/dev/null || cf "(a) no warning names the Dev hat and the QA landing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'dispatching session' >/dev/null || cf "(a2) the warning does not say that a dispatched leg's hat file is the dispatching session's, so a dispatched QA leg reads it as a refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -F 'dispatched leg declares no hat' "$REAL_REPO_ROOT/process/contracts/landing-gate.md" >/dev/null || cf "(a3) process/contracts/landing-gate.md § 2 does not say that a dispatched leg declares no hat, so the hat the script reads is the dispatching session's"
   printf 'QA\n' > "$hat"
   rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) a matching hat is warned about"

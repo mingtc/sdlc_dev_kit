@@ -64,13 +64,13 @@ _rd_roots() {
       printf 'scan\t.claude/agents/dev-worker.md\t\n'
       printf 'range\t.claude/agents/dev-worker.md\t^## Read order\t^## \n'
       printf 'scan\t%s\t@devPrompt\n' "$rw"
-      printf 'line\t%s\t@devPrompt\t^- Read PROJECT\\.md first\n' "$rw"
+      printf 'line\t%s\t@devPrompt\t^- Read AGENTS\\.md first\n' "$rw"
       _rd_adapter_roots ;;
     qa-dispatched)
       printf 'scan\t.claude/agents/qa-worker.md\t\n'
       printf 'range\t.claude/agents/qa-worker.md\t^## Read order\t^## \n'
       printf 'scan\t%s\t@qaPrompt\n' "$rw"
-      printf 'line\t%s\t@qaPrompt\t^- Read PROJECT\\.md first\n' "$rw"
+      printf 'line\t%s\t@qaPrompt\t^- Read AGENTS\\.md first\n' "$rw"
       _rd_adapter_roots ;;
     orchestrator)
       printf 'scan\t.claude/skills/orchestrate/SKILL.md\t\n'

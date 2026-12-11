@@ -12,8 +12,11 @@ export const meta = {
 //         liveRules?, driftRule?, defaultModel?, defaultEffort?, wave1: [...], wave2: [...] }
 // Each issue takes tranche-runner.js's per-issue fields plus these three:
 //   worktreeMode — truthy: the issue's QA leg works in a worktree it creates itself (WORKTREE_MODE, below;
-//                  attended only) and never touches the main checkout. Set it on ONE leg of each pair. A Dev
-//                  leg on a code path always runs in its own working copy (opts.isolation).
+//                  attended only) and never touches the main checkout. The main checkout belongs to ONE leg of a
+//                  wave, so set it on every issue of the wave but one (on one leg of a pair); a wave that leaves
+//                  two issues without it is refused, and so is a docsPath issue that carries it (it has no
+//                  branch to review in a worktree). A Dev leg on a code path always runs in its own working
+//                  copy (opts.isolation).
 //   phase        — the phase group the issue's legs are provisioned under: 'Wave1' or 'Wave2' (the
 //                  meta.phases titles), the wave the issue belongs to.
 //   restartNote  — optional text appended to the Dev brief's fresh-pickup line: what a restarted leg
@@ -95,7 +98,34 @@ const tierOf = issue => issue.tier === undefined ? 'not set, so run the full ski
 const ISSUE_KEYS = new Set(['id', 'branch', 'title', 'devModel', 'devEffort', 'qaModel', 'qaEffort',
   'devAgentType', 'qaAgentType', 'gates', 'depends_on', 'extraDev', 'extraQA', 'role', 'docsPath',
   'parkable', 'worktreeMode', 'phase', 'restartNote', 'tier', 'signoff'])
+// An issue with no id, title or work branch would brief a leg with the word `undefined` (a branch called
+// undefined, a board move for an issue of that name), so each is refused by name at 0 agents. A docs-path
+// issue has no work branch and is not asked for one. The twin in tranche-runner.js reads the same rule.
+const needsText = v => typeof v === 'string' && v.trim() !== ''
+const issueShape = (it, at) => {
+  if (!it || typeof it !== 'object' || Array.isArray(it)) return [`${at} is not an object (got ${JSON.stringify(it)})`]
+  const missing = ['id', 'title', ...(it.docsPath ? [] : ['branch'])].filter(k => !needsText(it[k]))
+  return missing.length ? [`${needsText(it.id) ? it.id : at} has no ${missing.join(', no ')}`] : []
+}
 {
+  const shapeBad = []
+  for (const w of ['wave1', 'wave2']) (ARGS[w] ?? []).forEach((it, k) => shapeBad.push(...issueShape(it, `${w}[${k}]`)))
+  if (shapeBad.length) {
+    throw new Error(`wave-runner: every issue needs a non-empty string id and title, and a branch unless it is a docsPath issue: ${shapeBad.join('; ')}. Without them a leg is briefed with "undefined".`)
+  }
+  // The legs of one wave run in parallel, and the main checkout belongs to ONE of them: every other issue of
+  // the wave works in a worktree of its own (worktreeMode). A docs-path issue has no branch to put in one.
+  // worktreeMode is attended only, so an unattended run sends its issues through tranche-runner.js, serially.
+  const shared = []
+  for (const w of ['wave1', 'wave2']) {
+    const list = ARGS[w] ?? []
+    for (const it of list) if (it.docsPath && it.worktreeMode) shared.push(`${w}:${it.id} is both docsPath and worktreeMode, and a docs issue has no branch to review in a worktree`)
+    const inMain = list.filter(it => !it.worktreeMode)
+    if (inMain.length > 1) shared.push(`${w} puts ${inMain.length} issues in the main checkout (${inMain.map(it => it.id).join(', ')})`)
+  }
+  if (shared.length) {
+    throw new Error(`wave-runner: ${shared.join('; ')}. A wave's legs run in parallel and the main checkout belongs to one of them: set worktreeMode on every other code issue of the wave (attended only); a docsPath issue cannot take worktreeMode, so a wave holds at most one docsPath issue, beside worktreeMode code issues; or run the issues serially with tranche-runner.js.`)
+  }
   const strays = []
   for (const w of ['wave1', 'wave2']) {
     for (const it of (ARGS[w] ?? [])) {
@@ -184,7 +214,7 @@ HARD CAP — YOU ARE A LEAF WORKER: do NOT spawn subagents, and do not run workf
 this work yourself, in this context. Fan-out is the coordinator's decision, never yours.
 
 Ground rules (non-negotiable):
-- Read PROJECT.md first (only its "## Stack & run commands" and "## Quality bar"; QA also "### The binding gate"), then AGENTS.md, your role doc and the issue file.
+- Read AGENTS.md first, then your role doc and the issue file; of PROJECT.md only "## Stack & run commands" and "## Quality bar" (QA also "### The binding gate").
 - QUOTA-LEAN: targeted reads only; NEVER Read an image or a binary file and never screenshot (verify an artifact by hash / size / listing; a QA leg may cite an artifact row by path plus full blob sha, never reading the image); no full-suite or repeated-build runs beyond the gates named below.
 - OUTPUT LENGTH: lead with the outcome; final report <= ~30 lines; commit subjects compact; Activity and progress.md notes carry evidence POINTERS, not pasted output.
 - REPORT CONTRACT (process/MANUAL.md § The leg-report contract): type every claim in the structured result — observed (a command with its output, or a path, a line and a verbatim quote of that line), inferred (with what you concluded it from), not_checked (what you did not check). A claim you did not see yourself is not observed. You dispatch nothing, so children is none.
@@ -199,7 +229,7 @@ Ground rules (non-negotiable):
 
 const WORKTREE_MODE = `
 WORKTREE MODE (a QA leg, attended only: the unattended profile refuses git aimed at another directory, so an
-unattended wave runs its QA legs from the main checkout one at a time) — the main checkout belongs to the parallel leg:
+unattended run sends its issues through tranche-runner.js, one at a time) — the main checkout belongs to the parallel leg:
 - Create your own worktree for ALL review work: from the main repo dir run
   git worktree add /tmp/wt-qa-<issue-id> <the-branch-under-review>.
 - Work entirely inside that worktree. Bootstrap its dependencies there — a fresh worktree does

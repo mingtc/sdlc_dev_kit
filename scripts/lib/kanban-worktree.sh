@@ -171,7 +171,7 @@ kwt_resolve() {
         echo "Warning: the trunk was NOT confirmed — $KWT_REMOTE/HEAD is not set, so this op fell"
         echo "         back to STEP 2 of the chain (git config init.defaultBranch) and is treating"
         echo "         '$DEFAULT_BRANCH' as the trunk. If that is wrong, every board move below pushes"
-        echo "         to a branch nobody chose. Settle it once:"
+        echo "         to a branch nobody chose. Settle it once (the operator's act: file it through ./scripts/ask.sh and carry on):"
         echo "           git remote set-head $KWT_REMOTE <your-trunk>"
       } >&2
     else
@@ -181,7 +181,7 @@ kwt_resolve() {
         echo "         init.defaultBranch is set, so this op fell through to STEP 3 of the chain,"
         echo "         the kit's last-resort literal '$DEFAULT_BRANCH' (KWT_TRUNK_LAST_RESORT in"
         echo "         scripts/lib/kanban-worktree.sh). Nothing here knows your trunk. Fix it before"
-        echo "         the next board move:"
+        echo "         the next board move (the operator's act: file it through ./scripts/ask.sh and carry on):"
         echo "           git remote set-head $KWT_REMOTE <your-trunk>"
         echo "         (or run ./scripts/kit-init.sh --prefix <P> --trunk <your-trunk> on a fresh repo)"
       } >&2
@@ -978,7 +978,7 @@ kwt_finalize() {
           done <<KWT_FFERR_EOF
 $(printf '%s\n' "$ff_err" | sed -n '/^[[:space:]]/p')
 KWT_FFERR_EOF
-          echo "Note: main checkout could not be fast-forwarded: an untracked file in it is now tracked on the trunk and was left, because only a copy holding exactly what this landing wrote is cleared. If it holds work the trunk lacks, land it first; then clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_ff_paths  and run  git pull --ff-only." >&2
+          echo "Note: main checkout could not be fast-forwarded: an untracked file in it is now tracked on the trunk and was left, because only a copy holding exactly what this landing wrote is cleared. If it holds work the trunk lacks, land it first; then, from the main checkout ($MAIN_ROOT), clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_ff_paths  and run  git pull --ff-only." >&2
         else
           echo "Note: main checkout could not be fast-forwarded (not diverged; git said: $(printf '%s' "$ff_err" | head -1)); pull manually." >&2
         fi
@@ -988,7 +988,7 @@ KWT_FFERR_EOF
       while IFS= read -r -d '' _lc_r; do
         [ -n "$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" status --porcelain -- "$_lc_r" 2>/dev/null)" ] && _lc_paths="$_lc_paths $(kwt__sq "$_lc_r")"
       done < <(kwt__landed_paths "$post_head")
-      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}"
+      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then, from the main checkout ($MAIN_ROOT), clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}"
     fi
     # The looks-pushed check: this op pushed only the kanban worktree's commit, and a
     # hand-made trunk commit in the main checkout may still be local.
