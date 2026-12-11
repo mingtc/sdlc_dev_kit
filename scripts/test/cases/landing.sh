@@ -894,6 +894,9 @@ case_finish_pr_refusals_name_a_route_out() {
     || cf "(a) the refusal does not name the --landed-at move that records the landing: $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
   printf '%s\n' "$out" | grep -F "git rebase --onto" >/dev/null \
     && cf "(a) the refusal sends a landed branch to a rebase: $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
+  # THE SPELLING the unattended profile's allow rules match: `./scripts/move-issue.sh`, never a path to the script's directory.
+  printf '%s\n' "$out" | grep -F "./scripts/move-issue.sh $id qa_complete --role" | grep -F -- "--landed-at" >/dev/null \
+    || cf "(a) the landed-at move is not printed as ./scripts/move-issue.sh $id qa_complete --role ... --landed-at: $(printf '%s' "$out" | grep -F 'qa_complete --role' | head -1 | cut -c1-240)"
   teardown
 
   make_sandbox

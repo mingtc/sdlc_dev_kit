@@ -335,6 +335,12 @@ case_register_commit_refuses_a_card_moved_between_columns_by_hand_and_a_rename_n
   teardown
 }
 
+# _lr_bad_mover_token <line> — prints the first word of the line that names move-issue.sh in any spelling but `./scripts/move-issue.sh`, nothing when every one is that.
+# The TOKEN is judged, not the line: a quote or a path elsewhere on it (the branch's own `'feature/…'`) is not the mover's spelling. Reads all of its input.
+_lr_bad_mover_token() {
+  printf '%s\n' "$1" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /move-issue\.sh/ && $i != "./scripts/move-issue.sh" && !f) { print $i; f = 1 } }'
+}
+
 # =============================================================================
 # CASE — A LANDING KILLED AFTER THE BRANCH DELETE: finish-pr.sh RE-RUN BY A SESSION THAT SAW NO RECOVERY TEXT NAMES THE LANDED-AT MOVE.
 #   The landing is two trunk commits with the branch deleted, here and on the remote, between: a re-run finds no branch while the work is on the trunk.
@@ -347,7 +353,7 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   cf_reset
   local L="finish-pr.sh re-run after a landing killed past the branch delete (squash on the trunk, branch gone here and on the remote) names the move qa_complete --landed-at <the squash>, not a send-back; with no squash on the trunk it keeps the send-back; the printed move lands the card"
   make_sandbox
-  local ida="$SB_PREFIX-961" idb="$SB_PREFIX-962" idc="$SB_PREFIX-964" br out rc cmd sha
+  local ida="$SB_PREFIX-961" idb="$SB_PREFIX-962" idc="$SB_PREFIX-964" br out rc cmd sha bad
   seed_issue dev_complete "$ida" killed chore "Killed after the delete" "feature/$ida-killed"
   seed_issue dev_complete "$idb" unlanded chore "Never landed" "feature/$idb-unlanded"
   seed_issue dev_complete "$idc" quoted chore "Quoted by another squash" "feature/$idc-quoted"
@@ -366,9 +372,12 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   grep -q 'refusal=branch-not-found' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=branch-not-found"
   case "$out" in *"--landed-at ${sha}"*) : ;; *) cf "(a) the Next does not name --landed-at ${sha:0:9}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$out" in *"in_progress"*) cf "(a) the Next still sends a landed card back to in_progress: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
-  # The route as printed: from the move-issue.sh word to the end of its line.
-  cmd="$(printf '%s\n' "$out" | sed -n "s|.*\('[^']*move-issue.sh' ${ida} qa_complete .*\)$|\1|p" | head -1)"
-  [ -n "$cmd" ] || cf "(a) no move-issue.sh ${ida} qa_complete line to follow in: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
+  # The route as printed: from the move-issue.sh word to the end of its line, in the spelling the unattended profile's allow rules match
+  # (`./scripts/move-issue.sh`, never a path to the script's directory).
+  cmd="$(printf '%s\n' "$out" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh ${ida} qa_complete .*\)$|\1|p" | head -1)"
+  [ -n "$cmd" ] || cf "(a) no ./scripts/move-issue.sh ${ida} qa_complete line to follow in: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
+  bad="$(_lr_bad_mover_token "$(printf '%s\n' "$out" | awk '/qa_complete --role/ && !f { print; f = 1 }')")"
+  [ -z "$bad" ] || cf "(a) the landed-at move names the mover as '$bad', not ./scripts/move-issue.sh, which the unattended profile does not allow"
   if [ -n "$cmd" ]; then
     rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$cmd" ) >"$SB_TMP/follow-a.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -eq 0 ] || cf "(a) the printed move failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-a.out" | cut -c1-300)"
@@ -403,7 +412,7 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   cf_reset
   local L="finish-pr.sh's squash-conflict Next hands the branch back to its Dev to rebase on the trunk and names the re-run, with no kanban-worktree merge, commit or push; the printed route, followed, lands the branch"
   make_sandbox
-  local id="$SB_PREFIX-963" br out rc mvback handback rebase nxt devline park
+  local id="$SB_PREFIX-963" br out rc mvback handback rebase nxt devline park bad
   seed_issue dev_complete "$id" clash chore "A squash conflict" "feature/$id-clash"
   publish_sandbox
   seed_branch "$id" clash "conf-$id.txt"   # the branch adds conf-$id.txt ("a real change")
@@ -431,7 +440,8 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   handback="$(printf '%s\n' "$nxt" | grep -F 'in_progress --role' | head -1)"
   mvback="$(printf '%s\n' "$nxt" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh ${id} in_progress .*\)$|\1|p" | head -1)"
   [ -n "$mvback" ] || cf "(b) no ./scripts/move-issue.sh ${id} in_progress line to follow in the Next: $(printf '%s' "$handback" | cut -c1-300)"
-  case "$handback" in *"'"*move-issue.sh*|*" /"*move-issue.sh*) cf "(b) the send-back prints an absolute path to move-issue.sh, which the unattended profile does not allow: $(printf '%s' "$handback" | cut -c1-300)" ;; esac
+  bad="$(_lr_bad_mover_token "$handback")"
+  [ -z "$bad" ] || cf "(b) the send-back names the mover as '$bad', not ./scripts/move-issue.sh, which the unattended profile does not allow: $(printf '%s' "$handback" | cut -c1-300)"
   if [ -n "$mvback" ]; then
     rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$mvback" ) >"$SB_TMP/follow-c1.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -eq 0 ] || cf "(b) the printed send-back failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-c1.out" | cut -c1-300)"
@@ -668,6 +678,26 @@ LR_RUN_EOF
   git -C "$SB_WORK" cat-file -e "origin/$SB_TRUNK:$nl" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: the newline-named path did not reach the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   [ "$(cat "$SB_WORK/new" 2>/dev/null)" = 'an unrelated untracked file' ] || cf "(g) an untracked file named like the first line of a landed path was removed or changed"
   printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(g) a copy was cleared although a landed path holds a newline"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — finish-pr.sh PRINTS THE MOVER AS `./scripts/move-issue.sh` WHEREVER A ROUTE NAMES IT.
+# The unattended profile's allow rules match the `./scripts/` spelling; a printed path to the script's own directory (quoted or not) is denied, and a seat that copies the
+# route verbatim is refused. The squash-conflict hand-back and the two --landed-at routes are held by the cases above and in landing.sh, which read the printed text; the
+# routes only a push failure, a killed landing or a failed move print are not reachable by a fixture, so this case reads the script: no line but the one that runs the mover
+# names it through the script's directory. (The control is that the running call is still there, so a grep that finds nothing cannot read as a pass.)
+# =============================================================================
+case_finish_pr_prints_the_mover_as_dot_scripts_wherever_it_names_it() {
+  cf_reset
+  local L="finish-pr.sh names move-issue.sh through its own directory only where it runs it, never in a printed route"
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" bad
+  [ -f "$fp" ] || { skp "$L" "finish-pr.sh absent from this tree"; teardown; return; }
+  grep -E '^if ! "\$SCRIPT_DIR/move-issue\.sh"' "$fp" >/dev/null || _control_did_not_run "find the line that runs the mover through the script's directory"
+  bad="$(grep -nE 'SCRIPT_DIR\}?/move-issue\.sh' "$fp" | grep -vE '^[0-9]+:if ! "\$SCRIPT_DIR/move-issue\.sh"' || true)"
+  [ -z "$bad" ] || cf "a printed route names the mover through the script's directory: $(printf '%s' "$bad" | cut -c1-110 | tr '\n' '|')"
   finish "$L"
   teardown
 }
