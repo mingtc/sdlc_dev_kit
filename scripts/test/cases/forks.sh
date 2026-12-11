@@ -2393,6 +2393,7 @@ case_a_forks_register_read_that_failed_refuses_as_unreadable() {
   cf_reset
   local id n=0 row cmd frag sfrag journey slug dir oldp="$PATH" rec
   dir="$(mktemp -d "${TMPDIR:-/tmp}/forks-shims.XXXXXX")" || { cf "no temp dir"; finish "(no temp dir)"; return 0; }
+  _scratch_register "$dir"
   # <row>@<command>@<fragment of its arguments>@<fragment of its stdin>@<journey: cited | drift>
   while IFS='@' read -r row cmd frag sfrag journey; do
     [ -n "$row" ] || continue
@@ -2436,6 +2437,7 @@ case_a_forks_refusal_leaves_no_scratch_file_and_names_the_revision_path() {
   cf_reset
   local id out dir tmpd left oldp="$PATH" oldt="${TMPDIR:-}"
   dir="$(mktemp -d "${TMPDIR:-/tmp}/forks-r3.XXXXXX")" || { cf "no temp dir"; finish "(no temp dir)"; return 0; }
+  _scratch_register "$dir"
   tmpd="$dir/tmp"; mkdir -p "$tmpd"
   # (leak): the scratch copy of the register cannot be made, which the check refuses inside its window
   id="$SB_PREFIX-881"
@@ -2472,6 +2474,7 @@ case_a_register_git_cannot_fetch_is_a_failed_read_not_an_empty_register() {
   cf_reset
   local fd repo shim real f out rc id oldp="$PATH" tree main
   fd="$(mktemp -d "${TMPDIR:-/tmp}/forks-fetch.XXXXXX")" || { cf "no temp dir"; finish "(no temp dir)"; return 0; }
+  _scratch_register "$fd"
   repo="$fd/repo"; shim="$fd/shim"; f="$fd/fail"; real="$(command -v git)"
   git init -q "$repo" && mkdir -p "$repo/r" && printf '## A\n\n### D-01\n\nbody\n' > "$repo/r/D.md" \
     && git -C "$repo" add r/D.md && git -C "$repo" -c user.email=a@b -c user.name=n -c commit.gpgsign=false commit -q -m one \
@@ -2629,6 +2632,7 @@ case_make_sandbox_leaves_the_callers_loop_variable_and_working_directory_alone()
   cf_reset
   local d="mine" wd here="$PWD"
   wd="$(mktemp -d)" || { cf "no temp dir"; finish "(no temp dir)"; return 0; }
+  _scratch_register "$wd"
   mkdir -p "$wd/history" && : > "$wd/history/keep.txt"
   cd "$wd" || { cf "no working directory"; finish "(no wd)"; return 0; }
   make_sandbox >/dev/null 2>&1

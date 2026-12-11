@@ -718,6 +718,7 @@ case_isolation_is_read_with_the_machines_git_config_shut_out() {
   local L="the run shuts the machine's git config out before it takes the isolation snapshot, and git status read through the shutout lists a path the machine's global ignore file hides"
   local d g got a b
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   g="$d/home/.config/git"; mkdir -p "$g" "$d/repo/sub"
   printf 'hidden-by-global/\n' > "$g/ignore"
   git -C "$d/repo" init -q 2>/dev/null; mkdir -p "$d/repo/hidden-by-global"; : > "$d/repo/hidden-by-global/x"
@@ -752,6 +753,7 @@ case_the_run_clears_every_git_variable_that_could_point_a_sandbox_at_another_rep
   local P="case_" fx rc out core iso v before after names="" n
   core="${P}fx_git_env_core"; iso="${P}isolation"
   fx="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$fx"
   mkdir -p "$fx/scripts/test/lib" "$fx/scripts/test/cases" "$fx/scripts/lib" "$fx/process"
   cp "$HARNESS_ENTRY" "$fx/scripts/test/run.sh"
   cp "$HARNESS_DIR"/lib/*.sh "$fx/scripts/test/lib/"
@@ -839,6 +841,7 @@ case_run_sh_answers_a_usage_request_where_git_cannot_run_and_its_refusal_names_a
   if [ ! -f "$HARNESS_ENTRY" ]; then skp "$L" "scripts/test/run.sh is not where the harness says it is"; return; fi
   local d out rc want a
   d="$(_tmp_make d kit-usage-nogit)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$d"
   mkdir "$d/bin" && printf '#!/bin/sh\nexit 1\n' > "$d/bin/git" && chmod +x "$d/bin/git" || _fixture_die "${FUNCNAME[0]}: the stand-in git was not made"
   want="$(bash "$HARNESS_ENTRY" --help 2>&1)"
   [ -n "$want" ] || _fixture_die "${FUNCNAME[0]}: run.sh --help printed nothing with the real git, so (a) would compare nothing"
@@ -873,6 +876,7 @@ case_the_harness_runs_an_add_ons_cases_and_refuses_one_that_is_not_listed() {
   local P="case_" fx rc out ok_a="fx add-on case a ran"
   local core="${P}fx_core" pa="${P}fx_probe_a" pb="${P}fx_probe_b" pm="${P}fx_probe_missing" iso="${P}isolation"
   fx="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$fx"
   mkdir -p "$fx/scripts/test/lib" "$fx/scripts/test/cases" "$fx/scripts/lib" "$fx/process"
   cp "$HARNESS_ENTRY" "$fx/scripts/test/run.sh"
   cp "$HARNESS_DIR"/lib/*.sh "$fx/scripts/test/lib/"
@@ -966,6 +970,7 @@ case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_ex
   local P="case_" fx rc out ca cb cx
   ca="${P}fx_sel_a"; cb="${P}fx_sel_b"; cx="${P}fx_sel_bad"
   fx="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$fx"
   mkdir -p "$fx/scripts/test/lib" "$fx/scripts/test/cases" "$fx/scripts/lib" "$fx/process"
   cp "$HARNESS_ENTRY" "$fx/scripts/test/run.sh"
   cp "$HARNESS_DIR"/lib/*.sh "$fx/scripts/test/lib/"

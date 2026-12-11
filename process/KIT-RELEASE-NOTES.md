@@ -297,6 +297,7 @@ columns and never the cards.*
 ### Changed
 
 - **The Stop hook's denial arm now blocks for a refused Edit, Write or Read of a file the profile denies.** Such a refusal is written without the field the arm keyed on, so the arm never saw one, in the session or in a leg; it now keys on the refusal's own decision record, which also catches a refusal by auto mode's classifier. Its reason adds that such a refusal covers the file: the session does not reach it with another tool, and a card that needs the file files that with `scripts/ask.sh` and parks. Nothing to do: an upgrade replaces the hook.
+- **The self-test stops when one of its fixtures breaks, where some cases used to skip, and it removes its temporary directories when it stops.** A setup step that failed inside a command substitution left its cases reading "nothing to test". Nothing to do, unless you added a case of your own that makes a temporary directory: name it with `_scratch_register "$dir"` so a stopped run removes it.
 
 ## [0.14.6] — 2026-12-11
 

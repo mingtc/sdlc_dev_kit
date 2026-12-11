@@ -1134,6 +1134,7 @@ case_the_module_less_skip_reason_names_a_file_that_is_absent_and_the_shape_test_
   local L="when a tree keeps modules/ and has deleted the manifests, the skip reason of the module cases names a file that is absent there (the manifest), not one that is present, and the shape test skp_lived applies reads a manifest as a file"
   local root fn r named n
   root="$(mktemp -d)" || { cf "(prereq) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$root"
   mkdir -p "$root/modules/example"
   : > "$root/modules/example/RELEASE-NOTES.md"; : > "$root/modules/example/SETUP.md"
   for fn in _md_gone_reason _mu_example_reason; do
@@ -1387,6 +1388,7 @@ case_a_packed_module_names_no_path_a_packed_project_lacks() {
   if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
   local t got kp="$REAL_SCRIPTS/lib/kitpack.sh" pack n members
   t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$t"
   # THE CONTROL: one placed file and a SETUP.md that point into the module, one line that says how to unpack it.
   mkdir -p "$t/c"
   printf 'name: pk\nfile: a.md -> .claude/a.md\nfile: b.md -> .claude/b.md\n' > "$t/c/module.manifest"
@@ -1406,6 +1408,7 @@ case_a_packed_module_names_no_path_a_packed_project_lacks() {
   printf '%s\n' "$_md_out" | grep -F 'pack.sh unpack example' >/dev/null || cf "(b) enable's output does not say how to get the module's setup script out of the pack"
   # THE SHIPPED PACKS: each module pack this tree holds, read for the same.
   t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$t"
   for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do
     [ -f "$pack" ] || continue
     n="${pack##*/}"; n="${n%.*}"

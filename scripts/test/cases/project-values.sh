@@ -127,6 +127,7 @@ case_config_split_sources_like_the_single_file() {
   local lib="$REAL_SCRIPTS/lib/config-lib.sh" d fns f out rc
   [ -f "$lib" ] || { cf "scripts/lib/config-lib.sh is absent"; finish "$L"; return; }
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   mkdir -p "$d/scripts/lib"; cp "$REAL_SCRIPTS/config.sh" "$d/scripts/config.sh"; cp "$lib" "$d/scripts/lib/config-lib.sh"; cp "$REAL_SCRIPTS/lib/glob-array.sh" "$d/scripts/lib/"
   fns="$(sed -n 's/^\([a-z_][a-z_0-9]*\)() {.*/\1/p' "$lib")"
   [ -n "$fns" ] || _fixture_die "${FUNCNAME[0]}: no function derived from lib/config-lib.sh — the row below would pass over nothing."
@@ -171,6 +172,7 @@ case_roles_file_removes_with_a_minus_line() {
   local lib="$REAL_SCRIPTS/lib/role-set.sh" d out
   [ -f "$lib" ] || { skp "$L" "scripts/lib/role-set.sh is absent"; return; }
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   mkdir -p "$d/process" "$d/scripts/githooks"
   printf "ROLE_PREFIXES='PM|Dev|QA|Architect'\n" > "$d/scripts/githooks/commit-msg"
   _rs() { bash -c '. "$1"; kit_role_set "$2"' _ "$lib" "$d" 2>&1; }

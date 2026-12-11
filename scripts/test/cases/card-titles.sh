@@ -22,7 +22,7 @@ case_card_title_templates_quote_and_the_reader_strips() {
     [ -f "$f" ] || { cf "(precondition) no $t.template.md in this tree"; continue; }
     grep -E '^title: "<[^>]+>"$' "$f" >/dev/null || cf "$t.template.md: the title: line is not a quoted <placeholder>"
   done
-  d="$(mktemp -d)"
+  d="$(mktemp -d)"; _scratch_register "$d"
   # row: <title line> | <wanted --raw value>
   while IFS= read -r row; do
     [ -n "$row" ] || continue

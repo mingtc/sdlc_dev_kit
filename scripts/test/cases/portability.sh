@@ -99,6 +99,7 @@ case_a_checkout_through_autocrlf_runs_every_shipped_shell_program() {
   local attr="$REAL_REPO_ROOT/.gitattributes"
   if [ ! -f "$attr" ]; then bad "$L" "no .gitattributes ships at the project root ($attr)"; return; fi
   local d src crlf one; d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   local with="$d/with" without="$d/without" f n
   _pt_make() {  # <dir> <1 to include .gitattributes>
     mkdir -p "$1"
@@ -166,6 +167,7 @@ case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression() {
   cf_reset
   local L="no awk program in a shipped shell program carries a {n} interval expression, and the scan finds one in a one-line and a multi-line program while passing a grep -E interval, a \${1} expansion and a comment"
   local d hits f n=0 pop=""; d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   # (a) the scan finds what it should and passes what it should.
   printf '%s\n' "awk '/^[0-9]{4}/ { print }' \"\$1\"" > "$d/one.sh"
   printf '%s\n' "x=\$(awk -v a=1 \\" "    -v b=2 '" "  /^## [0-9]{2}-x/ { n++ }" "  END { print n }' \"\$1\")" > "$d/multi.sh"

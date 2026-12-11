@@ -1146,7 +1146,7 @@ case_shipped_scripts_stay_on_the_floor() {
 
   # A scratch root for the GATES-blanked copies this case scans instead of the real files
   # (the real tree is still what MEMBERSHIP and the shebang are read from, above and below).
-  local gscratch; gscratch="$(mktemp -d)"
+  local gscratch; gscratch="$(mktemp -d)"; _scratch_register "$gscratch"
 
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue

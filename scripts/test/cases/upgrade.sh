@@ -2206,7 +2206,7 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   fi
 
   # The project is this tree as shipped, not the neutralized sandbox: the lines judge shipped files.
-  SB_TMP="$(_tmp_make d kit-sandbox)"; SB_ORIGIN="$SB_TMP/origin.git"; SB_WORK="$SB_TMP/graduated"
+  SB_TMP="$(_tmp_make d kit-sandbox)"; _scratch_register "$SB_TMP"; SB_ORIGIN="$SB_TMP/origin.git"; SB_WORK="$SB_TMP/graduated"
   mkdir -p "$SB_WORK" && cp -R "$REAL_REPO_ROOT/." "$SB_WORK/" \
     || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: could not copy this tree"
   rm -rf "$SB_WORK/.git" "$SB_WORK/.kanban-wt" "$SB_WORK/.kanban-wt.lock" "$SB_WORK/.progress-records" "$SB_WORK/.kit"

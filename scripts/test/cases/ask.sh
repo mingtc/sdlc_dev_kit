@@ -828,6 +828,7 @@ case_unattended_profile_denies_the_tool() {
   # OWN SCRATCH: this case reads $REAL_REPO_ROOT directly and needs no sandbox, so it makes its
   # own mktemp -d rather than assuming make_sandbox ran (SB_TMP would be unset here).
   local ctl; ctl="$(mktemp -d)" || _fixture_die "case_unattended_profile_denies_the_tool: mktemp -d failed"
+  _scratch_register "$ctl"
   printf '{\n  "permissions": {\n    "deny": ["AskUserQuestion"]\n  }\n}\n' > "$ctl/denies.json"
   printf '{\n  "hooks": {\n    "SessionStart": []\n  }\n}\n' > "$ctl/no-deny.json"
   printf '{\n  "permissions": {\n' > "$ctl/unbalanced.json"
@@ -895,6 +896,7 @@ case_orchestrate_has_an_unattended_branch_where_it_is_read() {
 
   # ── THE CONTROL: the section extractor and the presence check, over a planted file.
   local ctl; ctl="$(mktemp -d)" || _fixture_die "case_orchestrate_has_an_unattended_branch_where_it_is_read: mktemp -d failed"
+  _scratch_register "$ctl"
   # every control failure removes the temp dir before dying
   _ctl_die() { rm -rf "$ctl"; _fixture_die "$@"; }
   printf 'intro KIT_UNATTENDED=1 scripts/ask.sh\n4. Propose.\n   plain stop\n5. Next.\n' > "$ctl/without.md"
@@ -985,6 +987,7 @@ case_stop_ask_hook_classifies_turn_endings() {
   [ -x "$hook" ] || { cf "scripts/hooks/stop-ask.sh is not in the shipped tree or not executable"; finish "stop-ask.sh blocks a turn ending on a question, once, and allows every other ending shape"; return; }
 
   local tmp; tmp="$(mktemp -d)" || _fixture_die "case_stop_ask_hook_classifies_turn_endings: mktemp -d failed"
+  _scratch_register "$tmp"
 
   # _row <label> <payload-json> <want: block|allow> [<substring expected in the reason, block only>] [<err: some|none>]
   # stdout is the decision; stderr is read apart from it (the denial arm says why on stderr when it cannot read the transcript).
@@ -1563,6 +1566,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   [ -f "$f" ] || _fixture_die "case_the_unattended_posture_allow_list_covers_what_the_roles_run: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -d "$t/.claude/roles" ] || { skp "the unattended posture's allow list covers what the roles run" ".claude/roles is absent from this tree"; return; }
   ctl="$(mktemp -d)" || _fixture_die "case_the_unattended_posture_allow_list_covers_what_the_roles_run: mktemp -d failed"
+  _scratch_register "$ctl"
   # THE INSTRUMENT, over planted trees, before the real one.
   mkdir -p "$ctl/.claude/roles" "$ctl/scripts"; : > "$ctl/scripts/aa.sh"; : > "$ctl/scripts/bb.sh"
   printf 'run ./scripts/aa.sh then ./scripts/bb.sh\n' > "$ctl/.claude/roles/x.md"
@@ -1789,6 +1793,7 @@ case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives(
   [ -f "$f" ] || _fixture_die "case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -f "$skill" ] || { skp "the unattended profile covers the start skill's commands" ".claude/skills/start/SKILL.md is absent from this tree"; return; }
   ctl="$(mktemp -d)" || _fixture_die "case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives: mktemp -d failed"
+  _scratch_register "$ctl"
   # THE MODEL, over planted profiles, before the real one: each rule of the matching rule, and each shape that must read as not allowed.
   printf '{\n  "permissions": {\n    "allow": [\n      "Edit",\n      "Edit(.kit/session-role)",\n      "Bash(ls:*)",\n      "Bash(git --version)",\n      "Bash(bash --version)",\n      "Bash(git push:*)"\n    ],\n    "deny": [\n      "Bash(ls -R:*)",\n      "Bash(git push *--force*)"\n    ]\n  }\n}\n' > "$ctl/p.json"
   s=""
@@ -2103,6 +2108,7 @@ case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_prof
   [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -d "$sc" ] || { skp "every printed command is allowed, the operator's act or carries its reason" "scripts/ is absent from this tree"; return; }
   ctl="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp -d failed"
+  _scratch_register "$ctl"
   awkf="$ctl/scan.awk"; _pr_awk > "$awkf"
   # THE MODEL, on planted scripts: each shape, and each shape that must not read as a route.
   mkdir -p "$ctl/scripts"
@@ -2231,6 +2237,7 @@ case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rul
   local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl m
   [ -f "$f" ] || _fixture_die "case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rules: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   ctl="$(mktemp -d)" || _fixture_die "case_the_unattended_profile_tells_the_project_to_add_its_own_toolchain_allow_rules: mktemp -d failed"
+  _scratch_register "$ctl"
   printf '{\n  "_README": "add allow rules for your own toolchain to your copy; a call is denied with nothing that names the rule to add.",\n  "_OTHER": "x"\n}\n' > "$ctl/ok.json"
   printf '{\n  "_README": "add allow rules for your own toolchain to your copy; a call is denied with nothing that names the rule to add.",\n  "_OTHER": "x"\n}\n' | sed 's/own toolchain/own tools/' > "$ctl/a.json"
   printf '{\n  "_README": "x",\n  "_OTHER": "own toolchain your copy nothing that names the rule to add"\n}\n' > "$ctl/other.json"
@@ -2262,6 +2269,7 @@ case_the_unattended_profile_denies_the_forms_that_skip_the_gates_keeps_edits_in_
   [ -f "$f" ] || _fixture_die "case_the_unattended_profile_denies_the_forms_that_skip_the_gates_keeps_edits_in_the_project_and_allows_the_kits_flow: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -d "$t/.claude/roles" ] || { skp "the unattended profile denies the forms that skip the gates" ".claude/roles is absent from this tree"; return; }
   ctl="$(mktemp -d)" || _fixture_die "case_the_unattended_profile_denies_the_forms_that_skip_the_gates_keeps_edits_in_the_project_and_allows_the_kits_flow: mktemp -d failed"
+  _scratch_register "$ctl"
   # THE MODEL'S PATH SCOPE AND ITS GLOB RULES, over planted profiles, before the real one.
   printf '{\n  "permissions": {\n    "allow": [\n      "Edit(./**)",\n      "Bash(git push:*)"\n    ],\n    "deny": [\n      "Edit(scripts/hooks/**)",\n      "Bash(git push * :**)"\n    ]\n  }\n}\n' > "$ctl/n.json"
   printf '{\n  "permissions": {\n    "allow": [\n      "Edit"\n    ],\n    "deny": [\n    ]\n  }\n}\n' > "$ctl/b.json"

@@ -762,6 +762,7 @@ case_a_grep_failure_is_blamed_on_the_shape_only_when_the_shape_is_bad() {
   cf_reset
   local d card f out
   d="$(mktemp -d "${TMPDIR:-/tmp}/kit-reg-shape.XXXXXX")" || { cf "no temp dir"; finish "(no temp dir)"; return 0; }
+  _scratch_register "$d"
   card="$d/card.md"; f="$d/fail"
   printf 'cites [decision: D-01]\n' > "$card"
   _nr_shim_cmd "$d/shim" grep '-IaoE'

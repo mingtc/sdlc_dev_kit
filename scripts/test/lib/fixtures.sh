@@ -412,6 +412,16 @@ _sandbox_hat_file() {
 # ASK OF EVERY CASE AND GUARD: where does each operand come from, and is it the same tree,
 # the same moment and the same authority as the others?
 
+# _scratch_register <dir> — a case that can reach _fixture_die after making a temp directory names it here.
+# The abort skips the case's own cleanup; run.sh's EXIT trap calls _scratch_remove, which takes what was named.
+_SCRATCH_DIRS=()
+_scratch_register() { [ -z "${1:-}" ] || _SCRATCH_DIRS[${#_SCRATCH_DIRS[@]}]="$1"; }
+_scratch_remove() {
+  local d
+  for d in ${_SCRATCH_DIRS[@]+"${_SCRATCH_DIRS[@]}"}; do rm -rf -- "$d"; done
+  _SCRATCH_DIRS=()
+}
+
 # A fixture that did not take aborts the run. Loudly, naming what it could not do.
 _fixture_die() {
   {

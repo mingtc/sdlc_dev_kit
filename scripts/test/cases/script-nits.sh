@@ -93,6 +93,7 @@ case_an_unknown_option_refusal_counts_help_among_the_options_a_tool_takes() {
   local km="$REAL_SCRIPTS/kit-manifest.sh" cb="$REAL_SCRIPTS/check-board.sh" d out rc
   if [ ! -f "$km" ] || [ ! -f "$cb" ]; then skp "$L" "kit-manifest.sh or check-board.sh absent"; return; fi
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   rc=0; out="$( cd "$d" && "$km" --bogus-option 2>&1 </dev/null )" || rc=$?
   [ "$rc" -eq 2 ] || cf "(a) kit-manifest.sh --bogus-option exited $rc, wanted 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -F 'takes no option but --help' >/dev/null \
@@ -228,6 +229,7 @@ case_the_manifest_writer_classes_a_pack_after_a_cd_and_its_header_claims_no_neve
   local lib="$REAL_SCRIPTS/lib/kit-manifest.sh" d row
   if [ ! -f "$lib" ] || [ ! -f "$REAL_SCRIPTS/lib/kitpack.sh" ]; then skp "$L" "lib/kit-manifest.sh or lib/kitpack.sh is absent from this tree"; return; fi
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
   mkdir -p "$d/tree/packs" "$d/elsewhere"
   printf 'not a text file\n' > "$d/tree/packs/p.kitpack"
   printf '# KIT-CLASS: KIT — a file\n' > "$d/tree/a.txt"
