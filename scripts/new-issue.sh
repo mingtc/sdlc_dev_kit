@@ -5,7 +5,11 @@
 # prd and stories frontmatter.
 #
 # Usage:   ./scripts/new-issue.sh <slug> --id <PREFIX>-NNN [--prd PRD-NNN|n/a] [--stories ID1,ID2,...]
+#          ./scripts/new-issue.sh <slug> --id <PREFIX>-NNN --changes-prd PRD-NNN
 #   --prd n/a is the lite path: no PRD, stories: [] unless --stories is given, and prd_reason: is yours to fill.
+#   With --prd PRD-NNN the card's `prd_at:` is filled with the commit that last edited that PRD (git's history; blank when the PRD has no commit).
+#   --changes-prd PRD-NNN mints a PRD-CHANGE ticket: it carries `changes_prd: PRD-NNN` and no stories, and adds its id to that PRD's
+#   `pending_changes:` list in the same run, so commit the PRD with the card (the Next steps name both paths).
 #   Without --stories the card says stories: [] and names no story anywhere; fill them in when the PRD's stories are known.
 # Example: ID=$(./scripts/next-id.sh) && ./scripts/new-issue.sh reader-config-flag \
 #            --id "$ID" --prd PRD-001 --stories PRD-001-F1-S1,PRD-001-F1-S2
@@ -30,7 +34,9 @@ usage() {
   [ -n "$ip" ] || ip='<ISSUE_PREFIX from scripts/config.sh>'
   [ -n "$pp" ] || pp='<PRD_PREFIX from scripts/config.sh>'
   echo "Usage: $(basename "$0") <slug> --id ${ip}-NNN [--prd ${pp}-NNN|n/a] [--stories ID1,ID2,...]"
+  echo "       $(basename "$0") <slug> --id ${ip}-NNN --changes-prd ${pp}-NNN"
   echo "  --prd n/a is the lite path: no PRD, stories: [] unless --stories is given, and prd_reason: is yours to fill."
+  echo "  --changes-prd mints a ticket that changes that PRD, and lists its id in the PRD's pending_changes: (commit the PRD with the card)."
   echo "  --id is required; get it from ./scripts/next-id.sh and sanity-check it."
   echo "  -h, --help    this text (exit 0)."
 }
@@ -106,7 +112,7 @@ if [ ! -d "$DEST_DIR" ]; then
 fi
 
 SLUG="$1"; shift
-ID=""; PRD=""; STORIES=""
+ID=""; PRD=""; STORIES=""; CHANGES_PRD=""
 
 # need_val — refuse an option whose value is missing: exit 2, naming it (issue-creation.md § 3).
 need_val() {
@@ -118,6 +124,7 @@ while [ $# -gt 0 ]; do
     --id) need_val "$@"; ID="$2"; shift 2 ;;
     --prd) need_val "$@"; PRD="$2"; shift 2 ;;
     --stories) need_val "$@"; STORIES="$2"; shift 2 ;;
+    --changes-prd) need_val "$@"; CHANGES_PRD="$2"; shift 2 ;;
     -*) echo "Error: unknown option: $1" >&2; usage >&2; exit 2 ;;
     *) echo "Unknown arg: $1" >&2; usage >&2; exit 1 ;;
   esac
@@ -128,6 +135,23 @@ done
 validate_slug "$SLUG" || exit 2   # exit-class: usage
 validate_issue_id "$ID" "$ROOT" || exit 2   # exit-class: usage
 validate_card_links "$PRD" "$STORIES" "" || exit 2   # exit-class: usage
+# A PRD-change ticket changes a PRD and is checked against none: it takes no --prd or --stories, and its PRD must exist.
+CHANGES_FILE=""
+if [ -n "$CHANGES_PRD" ]; then
+  if [ -n "$PRD" ] || [ -n "$STORIES" ]; then
+    echo "Error: --changes-prd takes neither --prd nor --stories: the ticket edits the PRD, it is not checked against one." >&2
+    exit 2   # exit-class: usage
+  fi
+  validate_card_links "$CHANGES_PRD" "" "" || exit 2   # exit-class: usage
+  [ "$CHANGES_PRD" != "n/a" ] || { echo "Error: --changes-prd names a PRD (${PRD_PREFIX}-NNN), not n/a." >&2; exit 2; }   # exit-class: usage
+  CHANGES_FILE="$(kit_prd_file "$ROOT" "$CHANGES_PRD")"
+  if [ -z "$CHANGES_FILE" ]; then
+    kit_refuse 1 changes-prd-missing \
+      "Error: --changes-prd $CHANGES_PRD names a PRD with no file under requirements/." \
+      "Next: check the id (ls requirements/), or write the PRD first (./scripts/new-prd.sh), then re-run. Nothing was written."
+  fi
+  PRD="n/a"   # the lite path's card, then given its change fields below
+fi
 
 DEST="$DEST_DIR/${ID}-${SLUG}.md"
 TODAY=$(date +%Y-%m-%d)
@@ -136,7 +160,7 @@ BRANCH="feature/${ID}-${SLUG}"
 # BUILD IT ASIDE, PUBLISH IT WHOLE: a refusal must change nothing, so the card reaches the
 # board only after every substitution has succeeded.
 WORK="$(kit_card_work "$DEST_DIR")"
-kit_on_exit 'rm -f "$WORK" "$WORK.bak" "$WORK.rehead" "$WORK.stamp" "$WORK.fill"'
+kit_on_exit 'rm -f "$WORK" "$WORK.bak" "$WORK.rehead" "$WORK.stamp" "$WORK.fill" "$WORK.chg" "$WORK.prd"'
 
 # Every value goes through sed_repl (scripts/config.sh): `|`, `\` and `&` are not literal in
 # `s|…|REPL|`.
@@ -172,6 +196,20 @@ if [ "$PRD" = "n/a" ]; then
   kit_prd_free_card "$WORK" "$STORIES" || exit 1   # exit-class: internal
   PRD=""
 fi
+# The PRD version the card is checked against, written by the mint so nobody types a hash.
+[ -z "$PRD" ] || kit_set_prd_at "$WORK" "$(kit_prd_pin "$ROOT" "$PRD")"
+# A PRD-change ticket: its own fields, and the PRD's list written aside, to be moved over the PRD once the card is published.
+PRD_NEW=""
+if [ -n "$CHANGES_PRD" ]; then
+  kit_change_ticket_card "$WORK" "$CHANGES_PRD" "$(basename "$CHANGES_FILE")" || exit 1   # exit-class: internal
+  PRD_NEW="$WORK.prd"
+  _rc=0; kit_prd_pending_add "$CHANGES_FILE" "$ID" "$PRD_NEW" || _rc=$?
+  if [ "$_rc" -ne 0 ]; then
+    kit_refuse 1 pending-changes-shape \
+      "Error: ${CHANGES_FILE#"$ROOT"/} has a pending_changes: key that is not a flow list ([A, B]); the ticket was not minted." \
+      "Next: write it as a flow list (pending_changes: [A, B]), then re-run."
+  fi
+fi
 # No --stories: the card names none (`stories: []`), not the template's example id.
 kit_drop_story_blank "$WORK" "$STORIES" || exit 1   # exit-class: internal
 PRD_FILE=""
@@ -189,6 +227,9 @@ kit_fill_card "$WORK" "PRD-NNN-<slug>.md" "$PRD_FILE" "PRD-NNN" "$PRD" "<story i
 kit_card_fragments "$WORK" ISSUE "$ROOT/process/fragments.d" || exit 1   # exit-class: internal
 
 kit_publish_card "$WORK" "$DEST" || exit 1   # exit-class: internal
+if [ -n "$PRD_NEW" ]; then
+  cat "$PRD_NEW" > "$CHANGES_FILE" || exit 1   # exit-class: internal
+fi
 
 echo "Created: $DEST"
 echo "Branch:  ${BRANCH}"
@@ -197,4 +238,9 @@ echo "Next steps:"
 echo "  1. Fill in title, Problem, AC (copy from the PRD stories), Out of scope, Dependencies."
 echo "  2. Confirm Definition of Ready (.claude/roles/pm.md)."
 print_push_before_move "$DEST" PM
+if [ -n "$PRD_NEW" ]; then
+  echo ""
+  echo "  This ticket is listed in ${CHANGES_FILE#"$ROOT"/} (pending_changes:): add that path to the same commit."
+  echo "  If the PRD's status is completed, set it back to approved while this change is filed (.claude/roles/pm.md)."
+fi
 exit 0

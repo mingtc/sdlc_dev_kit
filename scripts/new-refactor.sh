@@ -156,6 +156,8 @@ if [ -n "$TARGET" ]; then
 fi
 if [ -n "$PRD" ]; then
   sed -i.bak -e "s|^prd: .*|prd: $(sed_repl "$PRD")|" "$WORK"
+  # The PRD version the scope is tied to (lib/card-head.sh): the commit that last edited that PRD; n/a pins nothing.
+  [ "$PRD" = "n/a" ] || kit_set_prd_at "$WORK" "$(kit_prd_pin "$ROOT" "$PRD")"
 fi
 if [ -n "$STORIES" ]; then
   STORIES_YAML="[$(echo "$STORIES" | sed 's/,/, /g')]"

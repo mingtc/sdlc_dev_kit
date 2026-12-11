@@ -20,6 +20,7 @@ type: feature            # feature | spike | chore
 title: "<one-line summary>"
 size: M                  # S (≤1 session) | M (2–4 sessions) | L (split it — scripts/subtask.sh)
 prd: PRD-NNN             # or n/a on the lite path (`process/MANUAL.md` § The default path is lite); then fill prd_reason
+prd_at:                  # the PRD's commit these ACs are checked against; the creating script fills it, blank on the lite path
 prd_reason:              # with prd: n/a only — ONE line: why no PRD covers this work
 stories: [PRD-NNN-F1-S1] # one or more story IDs from the PRD; [] on the lite path
 branch: feature/<PREFIX>-NNN-<slug>

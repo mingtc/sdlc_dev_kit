@@ -6,6 +6,10 @@
 # a live-card head in its place; this is that block's one copy. The card path is an argument
 # because `${BASH_SOURCE[0]}` inside a sourced function names this library, not the caller.
 
+# The pin helpers below read the PRD's history through lib/card-field.sh's kit_prd_version.
+# shellcheck source=card-field.sh
+[ -f "$(dirname "${BASH_SOURCE[0]}")/card-field.sh" ] && . "$(dirname "${BASH_SOURCE[0]}")/card-field.sh" || true
+
 # kit_card_work <dest-dir> — print a new temp file beside the destination, so publishing is a
 # rename on one filesystem. Dot-named, so no board glob sees it. The caller's EXIT trap removes
 # it and the siblings the functions below write, plus any the caller makes itself:
@@ -259,6 +263,80 @@ kit_card_fragments() {
        return 1 ;;   # return-class: internal
   esac
   return 0
+}
+
+# kit_prd_file <root> <PRD-NNN> — prints the path of that PRD's file under <root>/requirements/ (the
+# first match of `<PRD-NNN>-*.md`), nothing when there is none. The one place a creator finds a PRD.
+kit_prd_file() {
+  local g
+  for g in "$1/requirements/$2"-*.md; do
+    [ -f "$g" ] && { printf '%s\n' "$g"; return 0; }
+  done
+  return 0
+}
+
+# kit_prd_pin <root> <PRD-NNN> — the PRD version a new ticket is checked against: the short id of the
+# commit that last changed the PRD's file (lib/card-field.sh kit_prd_version), from git's history of <root>. Nothing when the PRD has no
+# file or its file has no commit yet (a PRD not yet committed has no version to pin), so the card's
+# `prd_at:` stays blank rather than naming a commit that does not exist.
+kit_prd_pin() {
+  local f
+  f="$(kit_prd_file "$1" "$2")"
+  [ -n "$f" ] || return 0
+  command -v kit_prd_version >/dev/null 2>&1 || return 0   # no reader loaded: no pin, as for a PRD with no commit
+  kit_prd_version "$1" "" "${f#"$1"/}"
+}
+
+# kit_set_prd_at <card-file> <commit> — writes the pin into the card's `prd_at:` line (the key sits
+# beside `prd:` in every ticket template). A blank <commit> leaves the line blank, as the lite path
+# and an uncommitted PRD both need. A card without the line is left alone.
+kit_set_prd_at() {
+  [ -n "${2:-}" ] || return 0
+  sed -i.bak -e "s|^prd_at:[^#]*|prd_at: $(sed_repl "$2")   |" "$1" && rm -f "$1.bak"
+}
+
+# kit_prd_pending_add <prd-file> <ticket-id> <out-file> — writes to <out-file> the PRD with <ticket-id> in
+# its front matter's `pending_changes:` list (a flow list, `[A, B]`; the key is added before the closing
+# `---` when the PRD has none, as a PRD made before the key existed does). An id already listed is not
+# added twice. Returns 3, writing nothing, when the key is there in another shape (a block list or a
+# scalar): the caller says so rather than guess. The PRD itself is not touched; the caller moves <out-file> over it.
+kit_prd_pending_add() {
+  local rc=0
+  KIT_PA_ID="$2" LC_ALL=C awk '
+    BEGIN { id = ENVIRON["KIT_PA_ID"] }
+    /^---[[:space:]]*$/ { n++ }
+    n == 1 && /^pending_changes:/ {
+      line = $0; cmt = ""
+      if (match(line, /[[:space:]]+#.*$/)) { cmt = substr(line, RSTART); line = substr(line, 1, RSTART - 1) }
+      if (line !~ /^pending_changes:[[:space:]]*\[.*\][[:space:]]*$/) { bad = 1; print; next }
+      inner = line; sub(/^pending_changes:[[:space:]]*\[/, "", inner); sub(/\][[:space:]]*$/, "", inner)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", inner)
+      m = split(inner, a, /[[:space:]]*,[[:space:]]*/); dup = 0
+      for (i = 1; i <= m; i++) if (a[i] == id) dup = 1
+      if (!dup) inner = (inner == "" ? id : inner ", " id)
+      print "pending_changes: [" inner "]" cmt; seen = 1; next
+    }
+    n == 2 && !seen && !done { print "pending_changes: [" id "]"; done = 1 }
+    { print }
+    END { exit bad ? 3 : 0 }
+  ' "$1" > "$3" || rc=$?
+  [ "$rc" -eq 0 ] || rm -f "${3:?}"
+  return "$rc"
+}
+
+# kit_change_ticket_card <card-file> <PRD-NNN> <PRD-file-name> — makes a card minted on the lite path a
+# PRD-CHANGE ticket: `prd_reason:` says it edits that PRD, `changes_prd: <PRD-NNN>` follows it, the
+# References line links the PRD, and the type is chore (it changes a document, not the code).
+kit_change_ticket_card() {
+  local card="$1" out="$1.chg"
+  KIT_CT_PRD="$2" KIT_CT_FILE="$3" LC_ALL=C awk '
+    BEGIN { prd = ENVIRON["KIT_CT_PRD"]; file = ENVIRON["KIT_CT_FILE"] }
+    /^---[[:space:]]*$/ { n++ }
+    n == 1 && /^type:/ { sub(/^type:[[:space:]]*[A-Za-z]+/, "type: chore") }
+    n == 1 && /^prd_reason:/ { print "prd_reason: a PRD-change ticket: it edits " prd " itself"; print "changes_prd: " prd; next }
+    /^- \*\*PRD:\*\* none — lite path/ { print "- **PRD:** [" prd "](../../requirements/" file ") — this ticket changes it"; next }
+    { print }
+  ' "$card" > "$out" && mv "$out" "$card" || { rm -f "$out"; return 1; }   # return-class: internal
 }
 
 # kit_drop_story_blank <card-file> <stories-given> — a card minted with no `--stories` names no

@@ -25,7 +25,8 @@
 #   (j) downtime-queue claim drift (advisory);
 #   (k) declined/ depth, a count (advisory);
 #   (l) declared reference integrity — every cited register id resolves;
-#   (m) how many landed issues carry `prd: n/a`, and how many name neither a PRD nor a reason (advisory);
+#   (m) how many landed issues carry `prd: n/a`, and how many name neither a PRD nor a reason; and, for a PRD that keeps a
+#       change trail (`pending_changes:` or `## Changes`), the tickets that disagree with it (advisory);
 #   (n) whether the newest session entry ends with its `kit-feedback:` line (advisory);
 #   (o) the kit upgrade: KIT-VERSION's form, and an open upgrade checklist's unmarked items (advisory).
 #   (p) CORPUS.md forward-reference integrity — a dangling id, a landed id not flipped to present,
@@ -2032,7 +2033,8 @@ fi
 #      An empty reason (the template's unfilled line, or a card minted before the field) counts
 #      as none. A card that names no PRD at all (no `prd:` value, or `none`) AND gives no reason is
 #      counted and named separately: it is neither a PRD-covered card nor a reasoned n/a, and
-#      would otherwise leave the count unseen. The BEGIN/END markers let the self-test remove the
+#      would otherwise leave the count unseen. Under the count the PRD trail's findings print (the block
+#      below says which), advisory like the count. The BEGIN/END markers let the self-test remove the
 #      arm from a copy.
 # ---------------------------------------------------------------------------
 echo
@@ -2061,6 +2063,87 @@ for col in $m_read; do
     [ -n "$m_why" ] || m_noreason=$((m_noreason+1))
   done
 done
+# THE PRD TRAIL (advisory, part of this arm; never sets `drift`): the lines a PRD that keeps a change trail owes the board.
+# A PRD is on the trail once it lists a change ticket in `pending_changes:` or holds a line under `## Changes`; a PRD with
+# neither, and a ticket with no `prd_at:`, are legacy and draw nothing. Four findings, one derived report:
+#   a listed change ticket that has landed;  an open `changes_prd:` ticket its PRD does not list;
+#   an open implementing ticket whose `prd_at:` is behind the PRD's latest commit;  an open one naming a PRD and no `prd_at:`;
+#   and, not a finding, a change that has landed with no landed ticket checked against it yet ("not yet built").
+# Cards are read from the source this report names; versions are read from the same ref's history.
+m_trail=""
+m_trail_add() { m_trail="${m_trail}${m_trail:+
+}$1"; }
+# m_prd_find <PRD-id> — the PRD's file in the source tree, nothing when none.
+m_prd_find() {
+  local _pf
+  for _pf in "$CB_TREE"/requirements/*.md; do
+    [ -e "$_pf" ] || continue
+    [ "$(kit_card_field "$_pf" id)" = "$1" ] && { printf '%s\n' "$_pf"; return 0; }
+  done
+  return 0
+}
+# m_prd_latest <PRD-file> — its current version (lib/card-field.sh), in the history of the ref read.
+m_prd_latest() { kit_prd_version "$REPO_ROOT" "${CB_REF:-HEAD}" "requirements/$(basename "$1")"; }
+# m_commit <rev> — the full id of a commit, nothing when this repository has none.
+m_commit() { git -C "$REPO_ROOT" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null || true; }
+# m_pending <PRD-file> <ticket-id> — 0 when the PRD lists that ticket in `pending_changes:`.
+m_pending() { kit_card_list "$1" pending_changes | grep -qxF "$2"; }
+if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/null 2>&1 && [ -d "$CB_TREE/requirements" ]; then
+  for col in todo in_progress dev_complete blocked; do
+    for f in "$CB_TREE/progress/$col"/*.md; do
+      [ -e "$f" ] || continue
+      m_tid="$(kit_card_field "$f" id)"; [ -n "$m_tid" ] || m_tid="$(basename "$f" .md)"
+      m_cp="$(kit_card_field "$f" changes_prd)"
+      if [ -n "$m_cp" ]; then
+        m_pf="$(m_prd_find "$m_cp")"
+        [ -n "$m_pf" ] && ! m_pending "$m_pf" "$m_tid" \
+          && m_trail_add "      ⚠ $m_tid is an open change ticket against $m_cp, which does not list it in pending_changes: — add it there ($(basename "$m_pf"))"
+        continue
+      fi
+      m_prd="$(kit_card_field "$f" prd)"
+      case "$m_prd" in ""|none|None|NONE|n/a) continue ;; esac
+      m_pf="$(m_prd_find "$m_prd")"; [ -n "$m_pf" ] || continue
+      m_nchg="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++ } END { print n + 0 }' "$m_pf" 2>/dev/null || echo 0)"
+      [ "$m_nchg" -gt 0 ] || [ -n "$(kit_card_list "$m_pf" pending_changes)" ] || continue
+      m_latest="$(m_prd_latest "$m_pf")"; [ -n "$m_latest" ] || continue
+      m_pin="$(kit_card_field "$f" prd_at)"
+      if [ -z "$m_pin" ]; then
+        m_trail_add "      ⚠ $m_tid names $m_prd and no prd_at: — set it to the PRD commit its ACs are checked against (now $m_latest)"
+      elif [ -z "$(m_commit "$m_pin")" ]; then
+        m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is not a commit this repository has — set it to a PRD commit ($m_prd is at $m_latest)"
+      else
+        m_pinfull="$(m_commit "$m_pin")"; m_latfull="$(m_commit "$m_latest")"
+        [ "$m_pinfull" != "$m_latfull" ] && git -C "$REPO_ROOT" merge-base --is-ancestor "$m_pinfull" "$m_latfull" 2>/dev/null \
+          && m_trail_add "      ⚠ $m_tid is checked against $m_prd at $m_pin, behind the PRD's latest version $m_latest — read the ACs at $m_latest and move prd_at:, or say why the change does not touch it"
+      fi
+    done
+  done
+  for pf in "$CB_TREE"/requirements/*.md; do
+    [ -e "$pf" ] || continue
+    m_pid="$(kit_card_field "$pf" id)"; [ -n "$m_pid" ] || continue
+    for m_tid in $(kit_card_list "$pf" pending_changes); do
+      for col in qa_complete done declined; do
+        for f in "$CB_TREE/progress/$col/$m_tid".md "$CB_TREE/progress/$col/$m_tid"-*.md; do
+          [ -e "$f" ] && m_trail_add "      ⚠ $m_pid lists $m_tid in pending_changes:, but that ticket is in $col/ — remove it there and add its line under ## Changes"
+        done
+      done
+    done
+    # not yet built: the last change has landed, and no landed ticket's pin is at or after the PRD's latest commit
+    m_last="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { t = $3 } END { print t }' "$pf" 2>/dev/null || true)"
+    [ -n "$m_last" ] || continue
+    m_latest="$(m_prd_latest "$pf")"; m_latfull="$(m_commit "$m_latest")"; [ -n "$m_latfull" ] || continue
+    m_built=0
+    for col in qa_complete done; do
+      for f in "$CB_TREE/progress/$col"/*.md; do
+        [ -e "$f" ] || continue
+        [ "$(kit_card_field "$f" prd)" = "$m_pid" ] || continue
+        m_pinfull="$(m_commit "$(kit_card_field "$f" prd_at)")"; [ -n "$m_pinfull" ] || continue
+        { [ "$m_pinfull" = "$m_latfull" ] || git -C "$REPO_ROOT" merge-base --is-ancestor "$m_latfull" "$m_pinfull" 2>/dev/null; } && m_built=1
+      done
+    done
+    [ "$m_built" -eq 1 ] || m_trail_add "      · $m_pid: change $m_last landed (PRD at $m_latest); no landed ticket is checked against it yet — not yet built"
+  done
+fi
 if ! command -v kit_card_field >/dev/null 2>&1; then
   echo "[m] PRD coverage (reports only — a card without a PRD is legal and never changes the verdict below unless it could not run): THIS CHECK DID NOT RUN — scripts/lib/card-field.sh is missing or did not load  (skipped) — $(cb_src)"
 elif [ -n "$m_cols" ] && cb_rd_dead; then
@@ -2074,6 +2157,7 @@ else
     echo "      ⚠ $m_neither landed issue(s) name no PRD and give no reason: $m_neither_ids"
   fi
 fi
+[ -z "$m_trail" ] || printf '%s\n' "$m_trail"
 # END prd-coverage arm
 
 # BEGIN kit-feedback arm — `process/MANUAL.md` § Kit feedback

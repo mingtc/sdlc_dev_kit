@@ -23,6 +23,8 @@ owner: PM
 created_at: YYYY-MM-DD
 supersedes: []          # PRD IDs this replaces, if any
 references: []          # other PRDs this depends on or relates to
+pending_changes: []     # change tickets filed against this PRD and not yet landed (`new-issue.sh --changes-prd` adds
+                        #   one; its landing removes it and adds its line under ## Changes)
 superseded_in_part: []  # parts of THIS PRD a later ruling overturned — entries read
                         #   [<issue-id> → <section>], e.g. [<PREFIX>-356 → F2 § S3]
                         #   annotate IN THE SAME CHANGE as the ruling; orthogonal to status
@@ -116,6 +118,11 @@ ruling is a fork (rule it in the register, cite it here) or a fact (amend the PR
 citation marker's format, are in [`DECISIONS.md`](DECISIONS.md) § *Which decisions live HERE*.
 
 - `[decision: D-NN]` — <the ruling's short title, as the register's heading spells it>
+
+## Changes
+
+One line per change ticket that landed on this PRD, newest last: `- YYYY-MM-DD <ticket-id> <sections>: <what changed>`.
+The commit is `git log -1 --format=%h -- <this file>`, never typed; a ticket's `prd_at:` pins the commit it was checked against.
 
 ## References
 
