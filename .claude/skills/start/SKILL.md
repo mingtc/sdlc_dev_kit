@@ -15,12 +15,13 @@ your memory of it.
 - **Who is watching:** `printenv KIT_UNATTENDED` prints `1` on an unattended launch (§ 4) and nothing otherwise. An
   unattended profile allows each probe in this section as written, so make each its own call and read a file with the Read tool: a call
   joined with `;`, `&&`, `|`, redirection or a loop may be denied whole.
-- **Git and bash** are the kit core's only hard requirement (the project's `PROJECT.md` may name more tools it needs, and a module the project enables states what it needs).
+- **Git and bash** are the kit core's only hard requirement (`PROJECT.md` and an enabled module may name more).
   Confirm both are on `PATH` (`git --version`, `bash --version`). If either is missing, stop
-  here and tell the human what to install — nothing else in this skill can run without them.
-- **Claude Code v2.1.277 or later**, if that is the harness: run `claude --version`. An older
-  version does not read a lone `AGENTS.md`, so every session there starts with no instructions and
-  nothing says so. If it is older, stop here and tell the human to update Claude Code first.
+  and tell the human what to install — nothing else here can run without them.
+- **Claude Code v2.1.277 or later**, if that is the harness (`claude --version`): an older version does not read a lone
+  `AGENTS.md`, so every session starts with no instructions and nothing says so; if older, stop and tell the human to update first.
+  A `CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it also stops it reading `AGENTS.md`: if one exists
+  without the line `@AGENTS.md`, have the human add it.
 - **The Claude Code hooks are opt-in.** Until `.claude/settings.json` exists, the editor-tool hat gate and the
   agent record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
   `./scripts/check-board.sh` reads it back (its "git hooks:" line, which a default run prints only as a warning), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
@@ -35,18 +36,18 @@ your memory of it.
   launch uses the line in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
 - **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
   needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only
-  (`python3 --version`). Check for these only if the adapter (once one exists, section 3) says
-  the project uses them. Neither is required; an absence is not a problem.
+  (`python3 --version`). Check for these only if the adapter (section 3) says
+  the project uses them; an absence is not a problem.
 - **Declare your hat before the first change or commit:** write `.kit/session-role`, one line
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
   `process/contracts/role-gate.md`), with `Edit` (an empty `old_string` creates it) or `Write`; an
-  unattended profile allows this one path. Create `.kit/` first with `mkdir -p .kit` if it is absent. With the Claude Code hooks on
+  unattended profile allows this one path. Run `mkdir -p .kit` first if it is absent. With the Claude Code hooks on
   (`.claude/settings.json` present) the SessionStart hook clears it each session; with them off
   nothing does, so read whose a standing one is and replace its line with yours (`Edit` refuses an empty `old_string` on a file that exists). Where `core.hooksPath`
   is wired (above), the git commit guard refuses a commit without it either way.
-- **Run `./scripts/check-board.sh`** if it exists at the repo root. It is the kit's own drift
-  report and graduation check — read its output rather than re-deriving what it answers.
-  If the script is missing, the kit has not been copied in yet; say so and stop.
+- **Run `./scripts/check-board.sh`** if it exists at the repo root. It is the kit's drift
+  report and graduation check — read its output rather than re-deriving it.
+  If it is missing, the kit has not been copied in yet; say so and stop.
 
 ## 2. Check for prior work
 

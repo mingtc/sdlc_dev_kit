@@ -93,8 +93,8 @@ key: the bare side's HEAD names the trunk
 copies: README.md scripts/kit-init.sh
 RULE-COPIES:END -->
 
-**If the commit-message hook is already wired**, step 2's commit needs a subject the hook accepts
-(declare the hat as step 2 does, `KIT_COMMIT_HAT=PM`) — see the hook and the setup script
+**If the commit-message hook is already wired**, step 2's commit as written passes both hooks: the
+`[PM]` subject for the commit-msg hook and `KIT_COMMIT_HAT=PM` for the pre-commit guard — see the hook and the setup script
 under [`../scripts/`](../scripts/). Wiring the hooks *after* the initial commit avoids the
 question entirely.
 
