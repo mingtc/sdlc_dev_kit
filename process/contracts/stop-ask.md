@@ -70,7 +70,7 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   orchestrator only as prose in the leg's hand-back; a hook that read only the main file would never
   see it. A Workflow runs on after the turn that started it ends, so its legs' refusals are told at a
   later turn's stop, under another `prompt_id`: a hook that read only the Agent legs' files, or matched
-  a leg's row on the `prompt_id`, missed every refusal a Workflow's legs met in a measured night. (The shape was measured on one
+  a leg's row on the `prompt_id`, missed every refusal a Workflow's legs met. (The shape was measured on one
   pinned harness version; a version that moves the denial row makes the arm see less, never more,
   because the key is unchanged and an absent file reads as no denial; a version that moves the Stop
   block's trace is caught by the fail-open rule above, not by this one.)
@@ -88,9 +88,9 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   the same spelling, be refused again and stop, so the reason says outright not to. Another read the
   harness's "Permission to use Bash has been denied" as a refusal of all of Bash, and running a different
   command as the workaround that text warns against, and stopped: the reason answers both readings.
-  *Amended:* the reason named no route for a refused start of the service, which no rewritten spelling
-  gets past; sessions that met one parked their cards and asked a question nobody who could widen the
-  profile read, so it names the live run's script and who owns the rest. *Amended again:* once the key read a path
+  No rewritten spelling gets past a refused start of the service, so the reason names the live run's script
+  and who owns the rest; without them a session parks its card and asks a question nobody who could widen
+  the profile reads. *Amended:* once the key read a path
   rule's refusal, "that spelling only" would have told a session refused a denied file that another tool may reach it;
   a path rule names the file, not the spelling, so the reason says so, and routes a card that needs the file the way
   `dev.md`'s line on a denied call does. (The profile's rules are not a boundary; the reason asks the session not to go

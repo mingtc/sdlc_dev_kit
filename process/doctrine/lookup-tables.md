@@ -31,8 +31,8 @@ A file owes an index when **both** hold:
    never hand-listed**: a hand-listed corpus cannot notice a file it was never told about. A dated
    record cited once for one fact is **not** in the corpus and owes nothing.
 2. **It is ≥ 32,768 bytes.** Reuse the constant your drift report already carries for log rotation
-   (the log-size threshold named at the top of the drift-report implementation — a seam, per
-   [`../contracts/drift-report.md`](../contracts/drift-report.md) § 6 — calibrated there as *"32 KiB ≈ 8k
+   (`PROGRESS_LOG_BYTE_THRESHOLD` at the top of `scripts/check-board.sh`, a seam per
+   [`../contracts/drift-report.md`](../contracts/drift-report.md) § 6, and calibrated there as *"32 KiB ≈ 8k
    tokens of session-start budget"*). **Do not mint a second threshold** — a project that
    carries two numbers for one idea will drift them.
 
@@ -195,6 +195,6 @@ can wait, nor the reverse.**
 7. **Every index row whose words a guard pins, by name** — so a diet pass leaves those words in the
    parent index: moved a hop away into a child index, they redden a guard the worker shortening rows
    never knew existed.
-8. **That each section you cite as the source of a number** (as § A.1 cites
-   [`../contracts/drift-report.md`](../contracts/drift-report.md) § 6 for its log-size threshold) **was
-   opened and holds it** — a cited section that does not is the same defect as a bare `file:line`.
+8. **That each source you cite for a number** (as § A.1 cites `scripts/check-board.sh` for its log-size
+   threshold, and `drift-report.md` § 6 only as the pointer to it) **was opened and holds it** — a
+   cited source that does not is the same defect as a bare `file:line`.

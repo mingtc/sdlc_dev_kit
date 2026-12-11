@@ -81,8 +81,8 @@ the contracts they encode** — those are process law and apply to every agent, 
 3. **Landing without the gate.** The gate command in [`PROJECT.md`](PROJECT.md) § Quality gates is
    never optional, and a green offline suite is the floor rather than a pass.
    *(Contract: [`process/contracts/landing-gate.md`](process/contracts/landing-gate.md).)*
-4. **Putting metadata changed ON ITS OWN onto a branch, or code straight on the trunk.** The
-   `CODE_GLOBS` in `scripts/config.sh` is a whitelist, and anything unnamed commits direct to the trunk.
+4. **Putting metadata changed ON ITS OWN onto a branch, or code straight on the trunk.** Code is
+   what `CODE_GLOBS` in `scripts/config.sh` names; once set, a hook refuses only the first.
    **AND THE CARVE-OUT MATTERS MORE THAN THE RULE, because reading the rule as a prohibition is the
    MEASURED failure:** metadata MAY ride its code branch when it is part of the same change. A
    register entry, a matrix row, a doc correction the code change *makes true* belongs in the commit

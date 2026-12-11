@@ -284,10 +284,9 @@ a command from prose. Two rules about them are the kit's, not the project's:
   [`doctrine/live-resources.md`](doctrine/live-resources.md).
 
 Calibrate rigor to the change via the **rigor-tier ladder** in
-[`doctrine/rigor-tiers.md`](doctrine/rigor-tiers.md).
+[`doctrine/rigor-tiers.md`](doctrine/rigor-tiers.md): it sets a card's planning, Dev and QA weight on either path.
 
-**Why:** the process serves the product, not the reverse. Run the full chain when the risk earns
-it; take the lite path otherwise.
+**Why:** the process serves the product, not the reverse.
 
 ## The Dev → QA handoff (the boundary)
 
