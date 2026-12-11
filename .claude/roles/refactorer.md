@@ -139,6 +139,6 @@ A decision that blocks a pass, and a denied tool call in an unattended session, 
 - [ ] Baseline tag pushed (if a remote exists)
 - [ ] Characterization tests committed and pushed (per safety-net-check Phase 4)
 - [ ] `progress.md` has one Refactorer entry for this pass
-- [ ] Memory hygiene done — stale/superseded repo-local memory entries updated or pruned (file + index line). Scope is the repo-local store only; the seat's harness-provided memory is out of reach and out of scope.
+- [ ] If this project keeps a repo-local memory store: stale or superseded entries updated or pruned (file + index line). The seat's harness-provided memory is out of scope.
 - [ ] No files left in scratch directories — everything is either in `dev/refactor/`, `progress/todo/`, or the project's test tree
 - [ ] The common close, once: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.

@@ -133,7 +133,7 @@ names the work item that resolved it (or says `no work item`), and that card nam
 
 **Default (lite):** issue → branch → tests → land; one issue, no spec, no subtask tree. **Full ceremony** (a spec, decomposition,
 subtasks) is for **<your threshold — e.g. work spanning multiple issues in one feature area>**, and the current example of it is
-**<name one>**. The rule is [`process/MANUAL.md`](process/MANUAL.md) § The default path is lite; state YOUR threshold here.
+**<name one>**. The rule is [`process/MANUAL.md`](process/MANUAL.md) § The default path is lite.
 
 ## Project duties — filled by the adapter
 
