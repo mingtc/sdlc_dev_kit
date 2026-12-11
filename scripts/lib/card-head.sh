@@ -312,11 +312,11 @@ kit_prd_pending_add() {
   KIT_PA_ID="$2" LC_ALL=C awk '
     BEGIN { id = ENVIRON["KIT_PA_ID"] }
     /^---[[:space:]]*$/ { n++ }
-    n == 1 && /^pending_changes:/ { # card-read-exempt: a PRD's front matter, not a card's
+    n == 1 && /^pending_changes:/ { # card-read-exempt: reads a PRD front matter, not a card
       line = $0; cmt = ""; cr = ($0 ~ /\r$/)
       if (match(line, /[[:space:]]+#.*$/)) { cmt = substr(line, RSTART); line = substr(line, 1, RSTART - 1) }
-      if (line !~ /^pending_changes:[[:space:]]*\[.*\][[:space:]]*$/) { bad = 1; print; next } # card-read-exempt: a PRD's front matter, not a card's
-      inner = line; sub(/^pending_changes:[[:space:]]*\[/, "", inner); sub(/\][[:space:]]*$/, "", inner) # card-read-exempt: a PRD's front matter, not a card's
+      if (line !~ /^pending_changes:[[:space:]]*\[.*\][[:space:]]*$/) { bad = 1; print; next } # card-read-exempt: reads a PRD front matter, not a card
+      inner = line; sub(/^pending_changes:[[:space:]]*\[/, "", inner); sub(/\][[:space:]]*$/, "", inner) # card-read-exempt: reads a PRD front matter, not a card
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", inner)
       m = split(inner, a, /[[:space:]]*,[[:space:]]*/); dup = 0
       for (i = 1; i <= m; i++) if (a[i] == id) dup = 1
@@ -341,8 +341,8 @@ kit_change_ticket_card() {
   KIT_CT_PRD="$2" KIT_CT_FILE="$3" LC_ALL=C awk '
     BEGIN { prd = ENVIRON["KIT_CT_PRD"]; file = ENVIRON["KIT_CT_FILE"] }
     /^---[[:space:]]*$/ { n++ }
-    n == 1 && /^type:/ { sub(/^type:[[:space:]]*[A-Za-z]+/, "type: chore") } # card-read-exempt: a write to the card being minted, not a read of a card
-    n == 1 && /^prd_reason:/ { print "prd_reason: a PRD-change ticket: it edits " prd " itself"; print "changes_prd: " prd; next } # card-read-exempt: a write to the card being minted, not a read of a card
+    n == 1 && /^type:/ { sub(/^type:[[:space:]]*[A-Za-z]+/, "type: chore") } # card-read-exempt: writes the card being minted, not a read of a card
+    n == 1 && /^prd_reason:/ { print "prd_reason: a PRD-change ticket: it edits " prd " itself"; print "changes_prd: " prd; next } # card-read-exempt: writes the card being minted, not a read of a card
     /^- \*\*PRD:\*\* none — lite path/ { print "- **PRD:** [" prd "](../../requirements/" file ") — this ticket changes it"; next }
     { print }
   ' "$card" > "$out" && mv "$out" "$card" || { rm -f "$out"; return 1; }   # return-class: internal
