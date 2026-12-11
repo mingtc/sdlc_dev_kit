@@ -372,6 +372,9 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   grep -q 'refusal=branch-not-found' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=branch-not-found"
   case "$out" in *"--landed-at ${sha}"*) : ;; *) cf "(a) the Next does not name --landed-at ${sha:0:9}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$out" in *"in_progress"*) cf "(a) the Next still sends a landed card back to in_progress: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  # ONE READING: the refusal's first line says the card landed, as its Next does, and not that the branch is merely missing and is to be checked out.
+  case "$out" in *"check it out first"*) cf "(a) the Error line still says the branch is not found and is to be checked out, above a Next that says ${ida} has landed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"Error: "*"already landed"*) : ;; *) cf "(a) the Error line does not say ${ida} has already landed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   # The route as printed: from the move-issue.sh word to the end of its line, in the spelling the unattended profile's allow rules match
   # (`./scripts/move-issue.sh`, never a path to the script's directory).
   cmd="$(printf '%s\n' "$out" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh ${ida} qa_complete .*\)$|\1|p" | head -1)"
@@ -388,6 +391,7 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   [ "$rc" -eq 1 ] || cf "(b) the control exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   case "$out" in *"move-issue.sh ${idb} in_progress"*) : ;; *) cf "(b) with nothing landed the send-back route is gone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"--landed-at"*) cf "(b) a card with no squash on the trunk is offered --landed-at" ;; esac
+  case "$out" in *"not found. Pass --branch or check it out first"*) : ;; *) cf "(b) with nothing landed the Error line no longer says the branch is not found: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   # (c) another branch's squash whose title quotes this card's id.
   sbcommit --allow-empty -q -m "[QA] $SB_PREFIX-965: Mentions [x] $idc: in its title (squash-merge feature/$SB_PREFIX-965-other)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the quoting commit failed"
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the quoting commit's push failed"
@@ -421,6 +425,10 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   git -C "$SB_WORK" add -A >/dev/null 2>&1
   sbcommit -m "[PM] $id: the trunk edit" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  # THE DRY-RUN PLAN READS THE CONFLICT: the plan of a branch the real run would refuse is not a green one (nothing is changed either way).
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" --dry-run 2>&1 )" || rc=$?
+  case "$out" in *"Conflict check: not run"*) : ;; *"Conflict check: WARNING"*"squash-conflict"*"conf-$id.txt"*) : ;; *) cf "(a0) the --dry-run Plan of a branch that conflicts with the trunk does not say so (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"Conflict check: "*) : ;; *) cf "(a0) the --dry-run Plan carries no conflict check line at all: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(a) the conflicting landing exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   grep -q 'refusal=squash-conflict' "$SB_TMP/rec-c"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=squash-conflict: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -462,6 +470,8 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
     git -C "$SB_WORK" push -q --force-with-lease origin "$br" >/dev/null 2>&1 || cf "(b) the Dev could not push the rebased branch"
     git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
     ( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" dev_complete --role Dev --note "rebased" ) >/dev/null 2>&1 || cf "(b) the Dev's hand-off to dev_complete failed"
+    rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" --dry-run 2>&1 )" || rc=$?
+    case "$out" in *"Conflict check: WARNING"*) cf "(b) the --dry-run Plan of the rebased branch still warns of a conflict: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
     rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
     [ "$rc" -eq 0 ] || cf "(b) the re-run after the rebase exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
     origin_has_path "progress/qa_complete/$id-clash.md" || cf "(b) the card is not in qa_complete/ after the re-run"

@@ -1872,6 +1872,18 @@ case_wave_brief_matches_the_legs_checkout() {
   out="$(node "$stub" "$wf" "$wt" dev: 2>&1)"
   printf '%s\n' "$out" | grep -iE 'never runs? git checkout or git switch in the (main checkout|shared root)' >/dev/null \
     || cf "(control) the worktree leg's brief no longer forbids switching in the main checkout"
+  # The worktree QA leg reviews another leg's branch: it has no branch of its own to push.
+  out="$(node "$stub" "$wf" "$wt" qa: 2>&1)"
+  [ -n "$out" ] || _fixture_die "case_wave_brief_matches_the_legs_checkout: no worktree qa prompt was composed."
+  printf '%s\n' "$out" | grep -F 'WORKTREE MODE' >/dev/null \
+    || cf "(control) the worktree QA brief no longer carries WORKTREE MODE"
+  printf '%s\n' "$out" | grep -iF 'Push your branch' >/dev/null \
+    && cf "the worktree QA leg's brief tells it to push its branch, and a QA leg reviewing another's branch has nothing to push"
+  # What the runner says about itself: the Dev log line and meta.description name the Dev leg's own working copy.
+  grep -F 'main-checkout leg' "$wf" >/dev/null \
+    && cf "the Dev leg's log line still labels a leg without worktreeMode a main-checkout leg, though a Dev leg on a code path runs in its own working copy (opts.isolation)"
+  sed -n '/^  description:/p' "$wf" | grep -F 'opts.isolation' >/dev/null \
+    || cf "meta.description does not say a Dev leg on a code path runs in its own working copy (opts.isolation), so it reads as if only the worktreeMode leg were isolated"
   rm -rf "$(dirname "$stub")"
   finish "wave-runner: the main-checkout leg is never told to work in its own worktree, and the worktree leg is still told never to switch in the main checkout"
 }
