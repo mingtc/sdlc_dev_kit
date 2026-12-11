@@ -105,7 +105,7 @@ was the right one. Those are the principal's and the project's; `ask.sh` records
 *answered, not reconciled* while it carries an `**Answer` block and no `requirements/DECISIONS.md`
 line naming its path was written or edited at or after the answer. The Orchestrator is the reader: at
 session start it dispatches the PM-hat leg, whose acts record the answer as `D-NN` entries, edit the
-parked card to cite them and move it out of `blocked/`, and which never rules what the answer leaves
+parked card to cite them and move it out of `blocked/` unless the answer keeps it parked, and which never rules what the answer leaves
 unruled (`.claude/roles/orchestrator.md` § An answered question is ready work: the acts, the
 landing of the answer, a delegating answer). The report lists such files by arm `[t]`
 ([`drift-report.md`](drift-report.md) § 6).
