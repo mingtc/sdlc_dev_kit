@@ -169,8 +169,9 @@ git__worktree_holding() {
 }
 
 # git__set_aside_cmd <dir> <remote> <branch> <name> — prints the command that keeps local <branch>'s commits on a new
-# branch <name> and puts local <branch> back on <remote>/<branch>: reset --keep in the worktree that holds <branch>,
-# else a ref move (no checkout holds it, so a reset would move the wrong branch).
+# branch <name> and puts local <branch> back on <remote>/<branch>. From the checkout the session is in, two `git switch` forms
+# (the branch is held there, or by no checkout: a third switch returns to where the session was); from another checkout, a branch
+# at <name> and `reset --keep` in the worktree that holds <branch> (the operator's act), so that a reset never moves the wrong branch.
 git__set_aside_cmd() {
   local dir="$1" remote="$2" branch="$3" name="$4" holder qd qh here cur
   printf -v qd '%q' "$dir"

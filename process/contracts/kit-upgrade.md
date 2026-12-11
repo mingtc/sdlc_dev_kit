@@ -227,7 +227,8 @@ releases' entries; both are read by the one reader) may carry one line, indented
 starts `Verify:` and holds one shell command to the end of the line. The command exits 0 when the
 action is done in an adopted tree, and also exits 0 in a tree the entry does not apply to; it reads the
 tree and changes nothing. The notes' first `Verify:` line of an entry is the one read; the single reader
-is `notes_items` in `scripts/kit-upgrade.sh`.
+is `notes_items` in `scripts/kit-upgrade.sh`. A `Verify:` line proves what the tree can show, for example that the kit delivered a
+file; it cannot prove an adopter's act of prose, such as adding a step to their own gate, so an entry that asks for one says so in its text.
 
 The same entry may carry one indented `Delete: <path> …` line, which lists, separated by spaces, the paths it requires
 deleted (a directory path stands for everything under it; `notes_deletes` in `scripts/kit-upgrade.sh` reads it, leaving `notes_items`' rows as the release gate reads them). The checklist item for a file the new kit no longer ships,

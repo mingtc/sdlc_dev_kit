@@ -43,7 +43,7 @@ your memory of it.
   `process/contracts/role-gate.md`), with `Edit` (an empty `old_string` creates it) or `Write`; an
   unattended profile allows this one path. Run `mkdir -p .kit` first if it is absent. With the Claude Code hooks on
   (`.claude/settings.json` present) the SessionStart hook clears it each session; with them off
-  nothing does, so read whose a standing one is and replace its line with yours (`Edit` refuses an empty `old_string` on a file that exists). Where `core.hooksPath`
+  nothing does, so `Read` it for whose a standing one is and replace its line with yours using `Write` (`Edit` refuses an empty `old_string` on a file that exists, and `Write` an unread one). Where `core.hooksPath`
   is wired (above), the git commit guard refuses a commit without it either way.
 - **Run `./scripts/check-board.sh`** if it exists at the repo root. It is the kit's drift
   report and graduation check — read its output rather than re-deriving it.

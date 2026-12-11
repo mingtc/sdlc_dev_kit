@@ -1458,7 +1458,7 @@ case_finish_pr_gate_revision() {
 
   # --- (i) the default path from a trunk checkout, the branch elsewhere: it LANDS ---
   make_sandbox
-  seed_issue dev_complete "$SB_PREFIX-780" revmm chore "Revision mismatch" "feature/$SB_PREFIX-780-revmm"
+  seed_issue dev_complete "$SB_PREFIX-780" revmm chore "Gate checkout off the branch" "feature/$SB_PREFIX-780-revmm"
   publish_sandbox
   seed_branch "$SB_PREFIX-780" revmm CHANGE780.txt      # leaves the checkout on the trunk
   br="feature/$SB_PREFIX-780-revmm"
@@ -1491,20 +1491,17 @@ case_finish_pr_gate_revision() {
   out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-781" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(ii) finish-pr LANDED with a locally-modified gate — the gate that ran is not the one that ships: $out"
   printf '%s\n' "$out" | grep -i 'LOCALLY MODIFIED' >/dev/null \
-    || cf "(ii) the refusal does not name the modification as the cause (the revisions MATCH here, so only the cleanliness arm can catch it): $out"
+    || cf "(ii) the refusal does not name the modification as the cause (the gate is committed here, so only the cleanliness check can catch it): $out"
   git -C "$SB_WORK" rev-parse --verify --quiet "refs/heads/$br" >/dev/null 2>&1 \
     || cf "(ii) the local branch was deleted during a refusal"
   origin_has_path "progress/dev_complete/$SB_PREFIX-781-dirtygate.md" \
     || cf "(ii) the issue left dev_complete/ during a refusal"
   teardown
 
-  # --- (iv) on the branch, at the right revision, gate present and executable,
-  #          but UNTRACKED at that revision ----------------------------------
+  # --- (iv) on the branch, gate present and executable, but UNTRACKED ----------------------------------
   #
-  # A verify.sh that exists, runs and sits at the right revision but ships in no commit
-  # passes every other arm. `git rm --cached` removes it from the INDEX and leaves it on
-  # disk, executable and unmodified; committing that on the branch keeps HEAD and the
-  # branch tip in agreement, so the revision arm cannot fire.
+  # A verify.sh that exists and runs but ships in no commit passes every other check. `git rm --cached` removes it from the INDEX and leaves it on
+  # disk, executable and unmodified.
   make_sandbox
   seed_issue dev_complete "$SB_PREFIX-783" untracked chore "Untracked gate" "feature/$SB_PREFIX-783-untracked"
   publish_sandbox
@@ -1560,7 +1557,7 @@ case_finish_pr_gate_revision() {
 
   out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-782" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] \
-    || cf "(iii) the CONFORMING posture was refused, unmarked — the revision check is unconditional and no landing can pass it: $out"
+    || cf "(iii) the CONFORMING posture was refused, unmarked — the check would refuse every landing: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-782-conform.md" \
     || cf "(iii) the conforming landing did not advance the issue: $out"
   origin_has_path "CHANGE782.txt" || cf "(iii) the conforming landing did not squash-merge the change: $out"

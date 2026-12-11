@@ -189,9 +189,9 @@ because the edited set fills up with your highest-traffic documents and only eve
 its surface claims has changed; a row that names no paths cannot say which files those are, and its
 surface is re-read in full on every sweep.
 
-**Say, per row, whether it is one surface or one-per-file.** A directory of many small documents may be
-one checker's job or many; the count changes the leg count, so **record which you chose rather than
-leaving it to whoever dispatches.**
+**Say, per row, whether it is one surface or one-per-file.** The count changes the leg count, so
+**record which you chose** (write `per file`
+after the path in the third cell for one checker per file) rather than leaving it to whoever dispatches.
 
 **§ A.4a is the other half and this list is not its job.** A.4a is per-change and one hop, searched by
 **name** never by path. This list is only what the pre-cut sweep reads.

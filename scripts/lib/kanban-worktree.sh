@@ -844,6 +844,8 @@ kwt__landed_paths() { git -C "$KWT" diff-tree --no-commit-id --name-only -r --di
 # edited, of a path <commit> added or changed whose bytes are exactly what checking <commit> out would write: the fast-forward writes those same bytes, so
 # nothing is lost. All or nothing, and only when the fast-forward will follow: the checkout holds nothing the trunk lacks (HEAD is an ancestor of <commit>),
 # every copy is such an exact one, and nothing else tracked is dirty. Otherwise nothing is cleared. Prints one line when it cleared any.
+# THERE IS A WINDOW: each copy is compared and later written with no second comparison between, so a copy edited in between is put back
+# to HEAD with its edit. It is a few git calls long, and the whole clear is skipped unless the fast-forward follows.
 kwt__clear_landed_copies() {
   local c="$1" rel want idx head n=0 plan="" d
   [ -n "$c" ] || return 0

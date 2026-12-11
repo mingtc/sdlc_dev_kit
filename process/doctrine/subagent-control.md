@@ -357,8 +357,8 @@ yours, not a rule** ([`generality.md`](generality.md) § A.1: one environment is
 
 1. **Your position names and their boundaries** (§ A.1) — who may dispatch, and who may not.
    `<fill-in>`
-2. **Your closed list of run-halting events** (§ A.9), if it differs from the pause law's four, and
-   **why** it differs. `<fill-in>`
+2. **Any amendment to the pause law's run-halting events** (§ A.9): stated in the orchestrator
+   role doc's § The pause law, the one list, with **why** it differs; name where here. `<fill-in>`
 3. **Your dispatch template** (§§ A.2, A.3, A.5) — including where the rigor line goes, where the
    failure history goes, and the absolutes block every later permission is checked against.
    `<fill-in>`

@@ -31,8 +31,8 @@
 #
 # SEAMS: KIT_PROGRESS_DIR (default `.progress-records/` at the main checkout's root, one
 # `YYYY-MM-DD.tsv` per UTC day); KIT_PROGRESS_RUN, which appends `run=<id>` to every record.
-# Its propagation to subagents is the dispatching site's job, not this file's: pass it as a
-# per-command prefix (.claude/skills/orchestrate/SKILL.md § Dispatch attribution § 7).
+# Its propagation to subagents is the dispatching site's job, not this file's: the operator sets it at launch, and a leading
+# assignment on a command is no route (.claude/skills/orchestrate/SKILL.md § Dispatch attribution § 7).
 
 # _pr_clean <string> — collapse a field to something that cannot break the record.
 # Tabs and newlines become spaces; a trailing space is trimmed. Not a quoting scheme.
