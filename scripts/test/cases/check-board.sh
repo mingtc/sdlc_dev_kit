@@ -6383,6 +6383,15 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'not in this source' >/dev/null || cf "(named) a row naming an absent ./scripts/run-it.sh is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(named) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'set the Run it row to none' >/dev/null || cf "(named) the ⚠ names only writing the script, not the row a project with no live run sets to quiet it: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  # (unfilled) the shipped template's row, its first span still the blank, and no script: the same ⚠ and both routes
+  _cb_w_row '`<run command>`; unattended: `./scripts/run-it.sh`'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'set the Run it row to none' >/dev/null || cf "(unfilled) the template's row with no scripts/run-it.sh is not a ⚠ naming both routes: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  # (none) the route the ⚠ names is true: a row set to none, with no script, is no ⚠
+  _cb_w_row 'none'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(none) a Run it row set to none still draws a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   # (reader) the arm's own awk exits 2: it says DID NOT RUN, prints no ✓, and the verdict is not clean
   _cb_w_row '`go run ./cmd/svc`'; _cb_republish
   _nr_shim_awk_for "$SB_TMP/shim-w" 'Run it['
