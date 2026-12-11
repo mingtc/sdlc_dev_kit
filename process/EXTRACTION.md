@@ -639,9 +639,9 @@ reason is indistinguishable from an oversight**, so `[a]` derives its columns fr
 minus a **named** skip list: a column added later is checked by default, and leaving one out costs
 somebody a sentence.
 
-**`setup.sh` WARNS about a later-added column rather than failing.** An upgrade to a newer kit is a
-read, not a run, so every tree still on an older version is missing the newest column and is *one
-`mkdir` behind*, not broken. A hard failure there reddens every routine fresh clone over a state the
+**`setup.sh` WARNS about a later-added column rather than failing.** An upgrade adds a new column's keep
+file only when it has a manifest to read (without one the file is a merge item), so a tree can hold the
+newer `setup.sh` and still miss the newest column: *one `mkdir` behind*, not broken. A hard failure there reddens every routine fresh clone over a state the
 adopter has not been told to fix yet, and a red everybody learns to ignore is worse than no check —
 so the original columns stay failures and `setup.sh` carries a second, named list of the ones added
 since, each warning with the exact remedy. The name moves out of that list once no supported tree can

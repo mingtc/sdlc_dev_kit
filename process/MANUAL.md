@@ -775,7 +775,7 @@ can open them after the terminal has scrolled: *which phase, how long, what is l
 `scripts/lib/progress-record.sh` appends one line per event to `.progress-records/` (gitignored,
 one file per UTC day). **Four required fields — timestamp, actor, class, description — and
 everything else is an OPTIONAL FIELD rather than a different payload**, so a reader that
-understands only those four reads every record. `kit_progress_tail` prints the recent ones.
+understands only those four reads every record. `bash scripts/lib/progress-record.sh tail [n]` prints the recent ones.
 
 **Three properties, and each is load-bearing rather than decorative:**
 
