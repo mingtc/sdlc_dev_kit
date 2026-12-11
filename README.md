@@ -48,7 +48,7 @@ structured record with a status (`draft` → `approved` → `completed` → `sup
 spec, that's a recorded edge, not a doc quietly going stale in a drive somewhere. Every feature
 inside a PRD gets an id (`F1`, `F2`, …), and every user story under it gets its own
 (`F1-S1`, `F1-S2`, …) — **issues cite story ids directly**, so "what does this code change satisfy?"
-is a lookup, not an argument. Acceptance criteria are authored on the story and copied onto each card; the card's copy is what
+is a lookup, not an argument. Acceptance criteria are authored on the story and copied onto each issue; the issue's copy is what
 the board and the QA verdict check.
 
 **A standing-rulings register, so decisions don't get re-litigated.** `requirements/DECISIONS.md`

@@ -29,7 +29,7 @@ the kit's files on disk — SEED does not conjure them; it tells you what to do 
 
 **The hat for day one.** Most of these steps commit before any issue exists, and every commit
 after the first still carries a role prefix. The hat for those commits is a declared seam with a default:
-[`contracts/role-gate.md`](contracts/role-gate.md) § 2a names the default, its span, and the
+[`contracts/role-gate.md`](contracts/role-gate.md) § 2a names the default (`PM`), its span, and the
 commits that fall outside it. The unpacked kit's first commit, made before the commit guard is
 wired or under its escape, carries no hat. Code carries the hat that writes it, and the
 initializer signs its own commits. If you wear a different hat, you owe step 8's file one line
@@ -38,13 +38,13 @@ run `mkdir -p .kit`, then write `.kit/session-role` (one line, `<Role> <scope>`)
 
 | # | Do this | Authority — where the law actually lives |
 |---|---|---|
-| **1** | **Create the repo, the remote, and the remote's published default branch.** With the kit's files in place (`EXTRACTION.md` § 1), `git init -b <trunk>` — **`-b` names the trunk; a bare `git init` puts HEAD on `init.defaultBranch` and leaves you a branch nobody asked for** (`README.md` § Day one carries the reason) — then commit them (`git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'`), add a remote (a **local bare repo is fine** and is the offline recipe; give its **absolute** path), push the trunk, then `git remote set-head origin <trunk>` **naming the branch**. `<trunk>` defaults to `main`. | [`contracts/kanban-worktree.md`](contracts/kanban-worktree.md) (why the trunk must be *resolved*, not guessed) · [`contracts/initializer.md`](contracts/initializer.md) · [`GIT-HOSTING.md`](GIT-HOSTING.md) (local-only, bare-repo and hosted options) · `./scripts/kit-init.sh` prints [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3's recipe **on refusal** when the remote precondition is unmet (`--help` describes the precondition but does not print the recipe itself) · [`EXTRACTION.md` § 1.3](EXTRACTION.md) row 1 |
+| **1** | **Create the repo, the remote, and the remote's published default branch.** With the kit's files in place (`EXTRACTION.md` § 1), `git init -b <trunk>` — **`-b` names the trunk; a bare `git init` puts HEAD on `init.defaultBranch` and leaves you a branch nobody asked for** — then commit them (`git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'`), add a remote (a **local bare repo is fine** and is the offline recipe; give its **absolute** path), push the trunk, then `git remote set-head origin <trunk>` **naming the branch**. `<trunk>` defaults to `main`. | [`contracts/kanban-worktree.md`](contracts/kanban-worktree.md) (why the trunk must be *resolved*, not guessed) · [`contracts/initializer.md`](contracts/initializer.md) · [`GIT-HOSTING.md`](GIT-HOSTING.md) (local-only, bare-repo and hosted options) · `./scripts/kit-init.sh` prints [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3's recipe **on refusal** when the remote precondition is unmet (`--help` describes the precondition but does not print the recipe itself) · [`EXTRACTION.md` § 1.3](EXTRACTION.md) row 1 |
 | **2** | **Fork by stack — see below.** | [`EXTRACTION.md` § 1](EXTRACTION.md) · [`contracts/initializer.md`](contracts/initializer.md) · [`contracts/config-seam.md`](contracts/config-seam.md) |
 | **3** | **Fill in `PROJECT.md` IN PLACE**, from the conversation with the human about what this is. The shipped sheet is itself the blank — there is no template to copy from, because a template a stamper never touches drifts from the instance it claims to be. It is the first thing the process asks for and the one thing no project can copy. | [`PROJECT.md`](../PROJECT.md) · [`MANUAL.md` § The three documents](MANUAL.md) |
 | **4** | **Start the shipped `requirements/CORPUS.md` + `requirements/DECISIONS.md` in place** — both nearly empty on day one. **And learn what ROUTES into the register before you need it:** every ruling, in the change that makes it ([`MANUAL.md` § Execution discipline](MANUAL.md) item 6). **And copy [`templates/KIT-FEEDBACK.skeleton.md`](templates/KIT-FEEDBACK.skeleton.md) to `process/KIT-FEEDBACK.md`**, its About block by hand. | [`../requirements/CORPUS.md`](../requirements/CORPUS.md) · [`../requirements/DECISIONS.md`](../requirements/DECISIONS.md) · [`MANUAL.md` § Execution discipline](MANUAL.md) (item 6 — what routes into the register) · [`EXTRACTION.md` § 1.2](EXTRACTION.md) (format travels, content never does) |
 | **5** | **REPLACE the `AGENTS.md` bootstrap stub with your adapter.** The shipped `AGENTS.md` is scaffolding that says so in its own first lines; you **build the adapter from the template and overwrite the stub**, rather than editing the stub into shape. Point at `process/MANUAL.md` early, then hold **your** project law. | [`templates/AGENTS-adapter.template.md`](templates/AGENTS-adapter.template.md) · [`MANUAL.md` § Seams](MANUAL.md) (what the manual deliberately does not know) · [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md) (why `REPLACE` is replaced and not edited) |
 | **6** | **Hold a REAL PM session and mint `PRD-001`** — save the human's brief verbatim as a dated `dev/` record and index it in `dev/README.md` (`requirements/DECISIONS.md`: *A ruling sourced from a CONVERSATION may not be its own evidence*) before the PRD is minted from it. **One** spec, not a backlog. A pre-written backlog is a backlog nobody scoped. **This mandate is not in tension with the lite default:** `PRD-001` **scopes the PRODUCT** on day one; [`MANUAL.md` § The default path is lite](MANUAL.md) governs **subsequent small work**, which takes one issue and no spec. Both stand. | `.claude/roles/pm.md` · [`contracts/issue-creation.md`](contracts/issue-creation.md) · [`contracts/id-minting.md`](contracts/id-minting.md) · `.claude/templates/PRD.template.md` |
-| **7** | **Drive the FIRST issue through the FULL Dev → QA boundary.** The boundary is the thing being installed; the first issue is where it is proven. Do not shortcut it because the change is small. | [`MANUAL.md` § The Dev → QA handoff](MANUAL.md) · [`contracts/verify-gate.md`](contracts/verify-gate.md) · [`contracts/board-mover.md`](contracts/board-mover.md) · [`contracts/landing-gate.md`](contracts/landing-gate.md) · `.claude/roles/qa.md` § Workflow step 4 (the `## QA Verdict` table QA fills) · [`contracts/commit-attribution.md`](contracts/commit-attribution.md) |
+| **7** | **Drive the FIRST issue through the FULL Dev → QA boundary.** The boundary is the thing being installed; the first issue is where it is proven. Do not shortcut it because the change is small. QA is another session or a dispatched leg (`contracts/agent-record.md`). | [`MANUAL.md` § The Dev → QA handoff](MANUAL.md) · [`contracts/verify-gate.md`](contracts/verify-gate.md) · [`contracts/board-mover.md`](contracts/board-mover.md) · [`contracts/landing-gate.md`](contracts/landing-gate.md) · `.claude/roles/qa.md` § Workflow step 4 (the `## QA Verdict` table QA fills) · [`contracts/commit-attribution.md`](contracts/commit-attribution.md) |
 | **8** | **Run the session close ritual** — board matches reality, `progress.md` written, drift report clean, archive when it accumulates. **Then mint `process/LOCAL-PROCEDURES.md`** — see below; it is the closing step, not an optional extra. | [`MANUAL.md` § Session close ritual](MANUAL.md) · [`contracts/drift-report.md`](contracts/drift-report.md) · [`contracts/archive-sweep.md`](contracts/archive-sweep.md) |
 
 **Steps 3 and 6 read as a live conversation; where the human answers asynchronously, they still
@@ -94,7 +94,7 @@ runner that does.
 the requirement** — sections 1–5 of every sheet (and any binding section after 6) bind any implementation in any language; section 6
 is the pointer to this repository's scripts and is marked as such. Take **no** script at all and
 you still owe every invariant, every refusal condition, and every countable definition of green in
-the sheets (`find process/contracts -type f ! -name README.md | wc -l` counts them). Any language,
+the sheets `find process/contracts -type f ! -name README.md` lists. Any language,
 any task runner, any CI config: the spirit is what transfers.
 *(Authority: [`contracts/README.md`](contracts/README.md) — the index and the six-section shape.)*
 
@@ -262,14 +262,13 @@ when you want to know how a stranger meets what you shipped.
 - **`scripts/config.sh`'s `CODE_GLOBS` and `TEST_GLOBS` are filled, or declared deliberately
   empty.** Both ship empty on purpose, which their entries in `scripts/lib/config-lib.sh` read as
   UNDECLARED — UNENFORCED, not "no code or tests exist" — so `scripts/githooks/pre-commit` and
-  `scripts/finish-pr.sh`'s ablation check stay silently off until you act (declaring `TEST_GLOBS` arms the ablation rule for every card that edits a path it names). Fill either with your
+  `scripts/finish-pr.sh`'s ablation check stay silently off until you act (declaring `TEST_GLOBS` arms the ablation rule for every issue that edits a path it names). Fill either with your
   globs, or, if a seam genuinely has none, declare it empty on purpose in the form `config-lib.sh`
   documents for each (one entry that matches nothing on purpose takes `# DECLARED NONE — <why>` on
   its line) —
   `./scripts/check-board.sh`'s `[g]` arm measures both and reports which. **Name `scripts/test/*`
-  in `TEST_GLOBS` beside your own test paths** (`*` matches across `/`; `**` is not special): it is the kit's own
-  self-test, and an edit to it is ablation-checked only if a glob covers it — `"test/*"` does not,
-  because globs match from the repository root; `[g]` reports a declared `TEST_GLOBS` that misses it;
+  in `TEST_GLOBS` if you want the kit's own self-test ablation-checked** (`*` matches across `/`; `**` is not special;
+  `"test/*"` does not match it, because globs match from the repository root); `[g]` reports a declared `TEST_GLOBS` that misses it;
 - **`scripts/config.sh`'s `POST_MERGE_PREP` is declared if your gate needs anything installed.** The landing runs the gate in a
   fresh worktree of tracked files, with no installed dependencies or build output, so a gate that passes in your checkout is refused at the
   first landing until the command that installs them is declared (`kit-init.sh --prep-command`, or that line in `scripts/config.sh`). Empty
@@ -295,9 +294,9 @@ when you want to know how a stranger meets what you shipped.
 Anything less and the process is installed but unproven — which is the state this kit is written
 against.
 
-**Until that card lands, three things read red or short, and are expected:** `check-board`'s `[g]` is
-not `COMPLETE` (it also needs a PRD and a card in `qa_complete/` or `done/`, and names whichever is
+**Until that issue lands, three things read red or short, and are expected:** `check-board`'s `[g]` is
+not `COMPLETE` (it also needs a PRD and an issue in `qa_complete/` or `done/`, and names whichever is
 missing); its `TEST_GLOBS … match no file ⚠` line stays (a glob with no file yet is reported, not a
-finding); and a gate that needs code fails until the first card brings some. Either let the gate run
+finding); and a gate that needs code fails until the first issue brings some. Either let the gate run
 red until step 7, or declare one that exits 0 until then — that is the project's choice. The gate
 runner being green is the end state, not a day-one precondition for the steps before it.
