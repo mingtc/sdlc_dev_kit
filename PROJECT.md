@@ -166,7 +166,7 @@ done
 
 ## The pre-cut sweep's surface list
 
-**`process/doctrine/fix-execution.md` § A.4b requires a pre-cut sweep** before a release: one
+**`process/doctrine/fix-execution.md` § A.4b requires a pre-cut sweep** before a release whose slate came from a round: one
 fresh-context checker per **consumer-facing surface**, verifying that surface's claims against the tree
 as it stands. **The sheet deliberately does not supply the list — it is yours, and this is its home**,
 because a list kept in a one-off planning document dies with that document.
