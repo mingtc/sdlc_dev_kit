@@ -121,7 +121,7 @@ Per issue:
    (`./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`), which commits and publishes the board move
    itself. Honor the worktree/trunk split (role doc § Worktree / trunk discipline).
    A docs/process/metadata issue skips the branch entirely and commits direct to
-   `<trunk>` — the adapter's lite variant.
+   `<trunk>`: `process/MANUAL.md` § The direct-to-trunk lite variant.
 3. QA (fresh eyes) — dispatch a fresh, context-isolated agent (work branch + AC + PRD
    + the `qa.md` lens only; no dev rationale, no planning notes). Render the verdict per the
    confidence rubric:
@@ -136,7 +136,7 @@ Per issue:
    (which QA never saw) — confirm the fresh review covered the flagged gaps, and follow up if
    it did not (role doc, the *Conductor reconciliation* paragraph).
    The verdict is read from the card, not from the leg's reply. A runner hands you the reply
-   and cannot read files, so before promoting any QA reply to a board move, direct-to-trunk cards
+   and cannot read files, so before acting on or recording any QA reply, direct-to-trunk cards
    included, fetch the trunk and run `./scripts/read-verdict.sh <PREFIX>-NNN`: it prints the card's
    column on the trunk, each row's verdict, and whether the landing gate would accept the table. A
    landed PASS sits in `qa_complete/` with no FAIL row, a deferred landing in `dev_complete/`; a
