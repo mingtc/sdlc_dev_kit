@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **The Stop hook's denial arm now blocks for a refused Edit, Write or Read of a file the profile denies.** Such a refusal is written without the field the arm keyed on, so the arm never saw one, in the session or in a leg; it now keys on the refusal's own decision record, which also catches a refusal by auto mode's classifier. Its reason adds that a refused file is denied to every tool, so the session works without it rather than reaching it another way. Nothing to do: an upgrade replaces the hook.
 
 ## [0.14.6] — 2026-12-11
 

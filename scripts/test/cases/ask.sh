@@ -1112,7 +1112,8 @@ case_stop_ask_hook_classifies_turn_endings() {
     allow
 
   # ---- THE DENIAL ARM: rows built from synthetic transcripts in the measured shapes (compact JSONL; a harness denial is
-  # a "user" row carrying "toolDenialKind":"permission-rule" and "permissionDecision":{"decision":"reject",...}; a Stop block
+  # a "user" row carrying "permissionDecision":{"decision":"reject","source":"config",...}, with "toolDenialKind":"permission-rule"
+  # when the permission mode refused a call and WITHOUT it when a path deny rule refused an Edit, Write or Read; a Stop block
   # is an "attachment" row whose attachment is a "hook_blocking_error" from hook "Stop"; a leg's denial sits in
   # <transcript without .jsonl>/subagents/agent-*.jsonl, a Workflow leg's in .../subagents/workflows/<run>/agent-*.jsonl, the layout
   # read from a pinned harness's own transcripts). Nothing here is copied from a real session.
@@ -1123,14 +1124,17 @@ case_stop_ask_hook_classifies_turn_endings() {
     [ "$src" = config ] || { rt="hook"; rc="hook:PreToolUse"; }
     printf '{"parentUuid":"u0","isSidechain":%s,"promptId":"%s","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Permission to use Bash has been denied (fixture text).","is_error":true,"tool_use_id":"toolu_fx"}]},"uuid":"d-%s","timestamp":"%s","toolUseResult":"Error: Permission to use Bash has been denied (fixture text).","toolDenialKind":"permission-rule","sourceToolAssistantUUID":"a0","permissionDecision":{"decision":"reject","source":"%s","reasonType":"%s","reasonCode":"%s"},"userType":"external","cwd":"/fixture","sessionId":"S"}\n' "$3" "$1" "$2" "$2" "$src" "$rt" "$rc"
   }
+  _t_pathdeny() {   # <prompt id> <timestamp> <sidechain: true|false> — a path deny rule's refusal: the same object, NO toolDenialKind
+    printf '{"parentUuid":"u0","isSidechain":%s,"promptId":"%s","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"<tool_use_error>File is in a directory that is denied by your permission settings (fixture text).</tool_use_error>","is_error":true,"tool_use_id":"toolu_fp"}]},"uuid":"p-%s","timestamp":"%s","toolUseResult":"Error: File is in a directory that is denied by your permission settings (fixture text).","sourceToolAssistantUUID":"a0","permissionDecision":{"decision":"reject","source":"config","reasonType":"rule","ruleSource":"flagSettings","reasonCode":"rule:flagSettings"},"userType":"external","cwd":"/fixture","sessionId":"S"}\n' "$3" "$1" "$2" "$2"
+  }
   _t_stopblock() {   # <timestamp> [<hook name>]
     printf '{"parentUuid":"u1","isSidechain":false,"attachment":{"type":"hook_blocking_error","hookName":"%s","toolUseID":"x","hookEvent":"%s","blockingError":{"blockingError":"fixture reason","command":"stop-ask.sh"}},"type":"attachment","uuid":"b-%s","timestamp":"%s","sessionId":"S"}\n' "${2:-Stop}" "${2:-Stop}" "$1" "$1"
   }
-  _t_blob() {   # an api-request-blob row: the same is_error tool_result, no toolDenialKind
+  _t_blob() {   # an api-request-blob row: the same is_error tool_result, no permissionDecision
     printf '{"type":"api-request-blob","sessionId":"S","hash":"h1","messages":[{"role":"user","content":[{"type":"tool_result","content":"Permission to use Bash has been denied (fixture text).","is_error":true,"tool_use_id":"toolu_fx"}]}]}\n'
   }
   _t_quote() {   # a tool result that only QUOTES the denial's fields: inside a JSON string, so every quote is escaped
-    printf '%s\n' '{"parentUuid":"u2","isSidechain":false,"promptId":"11111111-1111-4111-8111-111111111111","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"a refusal is written as {\"type\":\"user\",\"toolDenialKind\":\"permission-rule\",\"permissionDecision\":{\"decision\":\"reject\"}} in the transcript","tool_use_id":"toolu_q"}]},"uuid":"q1","timestamp":"2026-01-01T10:00:03.000Z"}'
+    printf '%s\n' '{"parentUuid":"u2","isSidechain":false,"promptId":"11111111-1111-4111-8111-111111111111","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"a refusal is written as {\"type\":\"user\",\"toolDenialKind\":\"permission-rule\",\"permissionDecision\":{\"decision\":\"reject\",\"source\":\"config\"}} in the transcript","tool_use_id":"toolu_q"}]},"uuid":"q1","timestamp":"2026-01-01T10:00:03.000Z"}'
   }
   _t_chatter() {   # an ordinary assistant row: <prompt id> <timestamp>
     printf '{"parentUuid":"u0","isSidechain":false,"promptId":"%s","type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"working"}]},"uuid":"a-%s","timestamp":"%s"}\n' "$1" "$2" "$2"
@@ -1198,7 +1202,7 @@ case_stop_ask_hook_classifies_turn_endings() {
 " SUBLINES="$(_t_denial "$P1" "$T1" true; _t_denial "$P1" "$T3" true)
 " WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
     _t_row den-leg-new-after-block-blocks block "$P1" true
-  # (den-e) api-request-blob rows replay the same is_error results with no toolDenialKind: ALLOW
+  # (den-e) api-request-blob rows replay the same is_error results with no permissionDecision: ALLOW
   MAINLINES="$(_t_blob; _t_chatter "$P1" "$T1"; _t_blob)
 " SUBLINES= WANT_SUBSTR= WANT_ERR=none \
     _t_row den-blob-only-allows allow "$P1" false
@@ -1237,6 +1241,23 @@ case_stop_ask_hook_classifies_turn_endings() {
 " SUBLINES= WFLINES="$(_t_chatter "$P2" "$T1")
 " WANT_SUBSTR= WANT_ERR= \
     _t_row den-workflow-journal-not-read-allows allow "$P1" true
+  # (den-p) a path deny rule's refusal (no toolDenialKind) of this prompt in the main transcript: BLOCK, and the reason says the
+  # file is denied to every tool; answered by a later Stop block it ALLOWS; in a Workflow leg's file it BLOCKS like any leg refusal.
+  MAINLINES="$(_t_chatter "$P1" "$T1"; _t_pathdeny "$P1" "$T2" false)
+" SUBLINES= WFLINES= WANT_SUBSTR='do not reach it with another tool' WANT_ERR=none \
+    _t_row den-path-deny-main-blocks block "$P1" false
+  _t_has den-path-deny-main-blocks 'that spelling only'
+  MAINLINES="$(_t_pathdeny "$P1" "$T1" false; _t_stopblock "$T2")
+" SUBLINES= WFLINES= WANT_SUBSTR= WANT_ERR= \
+    _t_row den-path-deny-answered-allows allow "$P1" true
+  MAINLINES="$(_t_chatter "$P1" "$T1")
+" SUBLINES= WFLINES="$(_t_pathdeny "$P2" "$T2" true)
+" WANT_SUBSTR='do not reach it with another tool' WANT_ERR= \
+    _t_row den-path-deny-workflow-leg-blocks block "$P1" false
+  # a refusal written under another toolDenialKind (an auto mode classifier's) with the same object: BLOCK; the key is the object
+  MAINLINES="$(_t_chatter "$P1" "$T1"; _t_denial "$P1" "$T2" false | sed 's/"toolDenialKind":"permission-rule"/"toolDenialKind":"automode-blocked"/')
+" SUBLINES= WFLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR=none \
+    _t_row den-other-denial-kind-blocks block "$P1" false
   # a payload with no prompt_id judges the whole transcript: the denial blocks
   MAINLINES="$(_t_denial "$P2" "$T1" false)
 " SUBLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR= \
@@ -1274,7 +1295,7 @@ case_stop_ask_hook_classifies_turn_endings() {
   _row den-empty-payload-allows '' allow '' some
 
   rm -rf "$tmp"
-  finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message; and, read from the transcript, blocks once (valid JSON, naming the route) when the harness denied a tool call of this prompt in the main transcript, or one newer than the last block in a dispatched leg's file (an Agent's, or a Workflow's under subagents/workflows/, whichever prompt dispatched it), and allows when a later Stop block answered it, when the main transcript's denial is another prompt's or a hook's, only quoted or replayed, or the transcript cannot be read"
+  finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message; and, read from the transcript, blocks once (valid JSON, naming the route) when the harness denied a tool call of this prompt in the main transcript, by its permission mode or by a path deny rule, or one newer than the last block in a dispatched leg's file (an Agent's, or a Workflow's under subagents/workflows/, whichever prompt dispatched it), and allows when a later Stop block answered it, when the main transcript's denial is another prompt's or a hook's, only quoted or replayed, or the transcript cannot be read"
 }
 
 # =============================================================================
