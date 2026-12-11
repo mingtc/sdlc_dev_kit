@@ -20,6 +20,7 @@ parent: <PREFIX>-NNN     # the PM-owned issue this decomposes
 title: "<one-line summary of this slice>"
 size: S                  # subtasks should be S (≤1 session); if M+, re-slice
 prd: PRD-NNN             # the parent's, unless --prd names another
+prd_at:                  # the PRD commit the parent is checked against; `subtask.sh new` fills it
 stories: [PRD-NNN-F1-S1] # the subset of the parent's stories this slice covers
 branch: feature/<PREFIX>-NNN-sM-<slug>
 pr: null   # forge PR/MR reference; stays null on the forge-agnostic path

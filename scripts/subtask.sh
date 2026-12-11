@@ -382,9 +382,12 @@ case "$CMD" in
 
     # prd: INHERITED from the parent unless --prd was given; a parent with none, or with its
     # template placeholder, gives n/a.
+    # prd_at: the parent's pin travels with the PRD it belongs to; a slice naming another PRD is pinned afresh.
+    PRD_PIN=""
     if [ -z "$PRD" ]; then
       PRD="$(kit_card_field "$PARENT_CARD" prd)"
       case "$PRD" in ''|*-NNN) PRD="n/a" ;; esac
+      PRD_PIN="$(kit_card_field "$PARENT_CARD" prd_at)"
     fi
 
     ID="${PARENT}-${SUFFIX}"
@@ -427,6 +430,8 @@ case "$CMD" in
         -e "s|^created_at: .*|created_at: ${TODAY}|" \
         -e "s|^created_by: .*|created_by: $(sed_repl "$ROLE")|" \
         "$TEMPLATE" > "$WORK"
+    # The PRD version this slice is checked against (lib/card-head.sh): the parent's pin, else the PRD's latest commit.
+    [ "$PRD" = "n/a" ] || kit_set_prd_at "$WORK" "${PRD_PIN:-$(kit_prd_pin "$KWT" "$PRD")}"
 
     # The H1. Done as a FIRST-MATCH-ONLY pass rather than a sed pattern: a
     # `s|^# .* — .*|…|` would rewrite every em-dashed heading in the body, not

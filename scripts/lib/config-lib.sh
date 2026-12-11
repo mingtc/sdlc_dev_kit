@@ -267,11 +267,14 @@ validate_issue_id() {
 #
 #   Usage:  print_push_before_move "<path/to/created/file.md>" [<creator's role tag>]
 print_push_before_move() {
-  local path="${1:-}" hint="${2:-}" rel root base id role set_
+  local path="${1:-}" hint="${2:-}" rel root base id role set_ extra="" x
+  # Further arguments are more paths for the same commit (a change ticket also edits its PRD).
+  if [ "$#" -ge 2 ]; then shift 2; else shift "$#"; fi
   # `${BASH_SOURCE[0]:-$0}`, never the bare form: this file is sourced, and under `set -u` an
   # unset BASH_SOURCE would abort before the warning prints.
   root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"   # this file is scripts/lib/config-lib.sh: the project root is two levels up
   rel="${path#"$root/"}"
+  for x in "$@"; do extra="$extra \"${x#"$root/"}\""; done
   base="${rel##*/}"
   id="$(printf '%s' "$base" | sed -n "s/^\(${ISSUE_PREFIX}-[0-9][0-9]*\)-.*/\1/p")"
   [ -n "$id" ] || id='<ID>'
@@ -290,7 +293,7 @@ print_push_before_move() {
   echo "    remote ref when it reports a miss — so a file that exists only in this"
   echo "    checkout is invisible to it — the move fails with 'no file matching'."
   echo ""
-  echo "      ./scripts/register-commit.sh --role ${role} --message \"${id}: mint\" \"${rel}\""
+  echo "      ./scripts/register-commit.sh --role ${role} --message \"${id}: mint\" \"${rel}\"${extra}"
   echo ""
   echo "    Then, and only then:  ./scripts/move-issue.sh ${id} in_progress --role <Role> --note \"…\""
 }

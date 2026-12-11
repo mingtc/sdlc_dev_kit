@@ -37,3 +37,4 @@ to a retired id, is a drift finding.
 <section>]` in the PRD's frontmatter, landing with the ruling that caused it, never in a later
 sweep. It is orthogonal to `status`: *superseded in part* is not `status: superseded`. The law is
 [`process/doctrine/supersession.md`](../process/doctrine/supersession.md) § A.2.
+A *planned* change to a PRD is its own ticket, with a version trail: [`process/MANUAL.md`](../process/MANUAL.md) § A PRD stays current.

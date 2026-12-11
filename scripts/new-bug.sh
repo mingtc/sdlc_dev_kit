@@ -182,6 +182,8 @@ if [ "$PRD" = "n/a" ]; then
   kit_prd_free_card "$WORK" "$STORIES" || exit 1   # exit-class: internal
   PRD=""
 fi
+# The PRD version the expected behaviour is read at (lib/card-head.sh): the commit that last edited that PRD.
+[ -z "$PRD" ] || kit_set_prd_at "$WORK" "$(kit_prd_pin "$ROOT" "$PRD")"
 # No --stories: the card names none (`stories: []`), not the template's example id.
 kit_drop_story_blank "$WORK" "$STORIES" || exit 1   # exit-class: internal
 PRD_FILE=""

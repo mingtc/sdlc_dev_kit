@@ -252,6 +252,10 @@ contradiction: both stand, and neither weakens the other.
 story→issue decomposition, and subtask trees are reserved for a **feature area spanning multiple
 issues**. Reaching for that machinery on a small fix is **visible over-process**.
 
+**Lite work and a PRD that exists.** Lite stays lite for work no PRD covers. A lite ticket that changes behaviour a PRD
+describes names that PRD and either comes with a change ticket (§ A PRD stays current, below) or gives one `prd_reason:` line
+saying why the PRD stays true; otherwise lite work is how a PRD drifts from what is built.
+
 **Opt-in — off unless you turn it on:** the Claude Code hooks (shipped as `.claude/settings.json.example`; `grep '"command"' .claude/settings.json.example | grep -o 'scripts/[a-z/.-]*\.sh' | sort -u`
 lists what it wires), the unattended launch profile (`.claude/settings.unattended.json.example`, passed at
 launch with `--settings`), and specs / subtasks (above).
@@ -287,6 +291,28 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
 [`doctrine/rigor-tiers.md`](doctrine/rigor-tiers.md): it sets a card's planning, Dev and QA weight on either path.
 
 **Why:** the process serves the product, not the reverse.
+
+### A PRD stays current — a change is a ticket, a version is a commit
+
+- **A change to a PRD is its own ticket**, minted by `new-issue.sh <slug> --id <ID> --changes-prd PRD-NNN` (the card carries
+  `changes_prd: PRD-NNN`, `prd: n/a`, no stories). The same run lists its id in the PRD's front matter `pending_changes:`, so a
+  reader who opens the PRD sees that a change is filed without knowing to look; commit the PRD with the card. The ticket's
+  landing is the commit that edits the PRD, removes the id from `pending_changes:` and adds one line under `## Changes`:
+  `- YYYY-MM-DD <ticket-id> <sections>: <what changed>`. The commit is derived from the file's history, never typed.
+- **Changing the PRD and building the change are separate tickets**, because not every change is built at once. A change that
+  has landed with no landed ticket checked against it yet is *not yet built*: `check-board.sh` reports that, derived, so
+  nothing keeps the list by hand. While a change is filed a `completed` PRD is `approved` again; `superseded_in_part` stays for a
+  ruling that overturned part of one, and a change ticket is the route for a planned change.
+- **A ticket that implements a PRD names the version it is checked against:** `prd_at: <commit>`, beside `prd: PRD-NNN`. A
+  PRD's version is the newest commit that changed its file other than its `pending_changes:` line (filing a ticket is not a
+  new state of the requirements). The creating scripts write it, so nobody types a hash; QA reads the ACs at that version
+  (`git show <prd_at>:requirements/<PRD file>`), so a later edit cannot move the target under a ticket in flight. The release a
+  version shipped in is `git tag --contains <commit>`, never written.
+- **The board warns and never refuses** (`check-board.sh` arm [m]): a listed change ticket that has landed; an open change
+  ticket its PRD does not list; an open ticket whose `prd_at:` is behind the PRD's latest version, or that names a PRD and no
+  `prd_at:`. All are silent for a PRD that lists no change ticket and holds no `## Changes` line, and a ticket with no
+  `prd_at:` is warned about only once its PRD is on that trail: a PRD or ticket made before this keeps working untouched, and its
+  first version is the commit it is at.
 
 ## The Dev → QA handoff (the boundary)
 

@@ -99,3 +99,19 @@ kit_card_list() {
     }' "$1" || _kit_card_note "$?" "$1"
   return 0
 }
+
+# kit_prd_version <repo-root> <ref> <path-under-root> — the short id of a PRD's current VERSION: the newest
+# commit on <ref> (HEAD when blank) that changed the file other than its `pending_changes:` line. Filing a
+# change ticket writes that line and nothing else; it records a ticket, not a new state of the requirements,
+# so it is never the version a ticket is pinned to. Prints nothing when the file has no such commit.
+kit_prd_version() {
+  local _kpv_c
+  for _kpv_c in $(git -C "$1" log --format=%h "${2:-HEAD}" -- "$3" 2>/dev/null); do
+    if git -C "$1" show --format= -U0 "$_kpv_c" -- "$3" 2>/dev/null \
+       | LC_ALL=C awk '/^(\+\+\+|---) / { next } /^[-+]/ { if ($0 !~ /^[-+]pending_changes:/) f = 1 } END { exit !f }'; then
+      printf '%s\n' "$_kpv_c"
+      return 0
+    fi
+  done
+  return 0
+}
