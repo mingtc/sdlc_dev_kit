@@ -104,14 +104,37 @@ kit_card_list() {
 # commit on <ref> (HEAD when blank) that changed the file other than its `pending_changes:` line. Filing a
 # change ticket writes that line and nothing else; it records a ticket, not a new state of the requirements,
 # so it is never the version a ticket is pinned to. Prints nothing when the file has no such commit.
+# The history is the FILE's, not the path's: it is followed across a rename (`git log --follow`), and a pure
+# rename changes no line, so it is not a version. A commit named in the repository's shallow file is a cut
+# in the history, not a commit that changed the file (git shows it as adding every file it holds), so it is
+# skipped and the answer is nothing rather than the cut.
 kit_prd_version() {
-  local _kpv_c
-  for _kpv_c in $(git -C "$1" log --format=%h "${2:-HEAD}" -- "$3" 2>/dev/null); do
-    if git -C "$1" show --format= -U0 "$_kpv_c" -- "$3" 2>/dev/null \
-       | LC_ALL=C awk '/^(\+\+\+|---) / { next } /^[-+]/ { if ($0 !~ /^[-+]pending_changes:/) f = 1 } END { exit !f }'; then
-      printf '%s\n' "$_kpv_c"
-      return 0
-    fi
-  done
+  git -C "$1" log --follow -p -U0 --format='KITPRDV %H %h' "${2:-HEAD}" -- "$3" 2>/dev/null \
+    | LC_ALL=C awk -v sf="$(kit_shallow_file "$1")" '
+        BEGIN { while ((getline l < sf) > 0) cut[l] = 1 }
+        function settle() { if (id != "" && f && !done) { print id; done = 1 } }
+        /^KITPRDV / { settle(); skip = ($2 in cut); id = skip ? "" : $3; f = 0; next }
+        skip || /^(\+\+\+|---) / { next }
+        /^[-+]/ { if ($0 !~ /^[-+]pending_changes:/) f = 1 }
+        END { settle() }'
   return 0
+}
+
+# kit_prd_touched <repo-root> <ref> <path-under-root> <full-commit> — returns 0 when that commit is in the
+# file's history on <ref> (followed across a rename, as kit_prd_version reads it), 1 when it is not, and 2 when
+# the history could not be read (a caller that warns on 1 stays silent on 2).
+kit_prd_touched() {
+  git -C "$1" log --follow --format=%H "${2:-HEAD}" -- "$3" 2>/dev/null \
+    | LC_ALL=C awk -v c="$4" '$0 == c { f = 1 } END { exit !f }'
+}
+
+# kit_shallow_file <repo-root> — the path of the repository's shallow file, which need not exist (non-empty when the clone is shallow).
+kit_shallow_file() {
+  local _kps
+  _kps="$(git -C "$1" rev-parse --git-path shallow 2>/dev/null)" || _kps=""
+  case "$_kps" in
+    "") printf '%s\n' /dev/null ;;
+    /*) printf '%s\n' "$_kps" ;;
+    *)  printf '%s\n' "$1/$_kps" ;;
+  esac
 }

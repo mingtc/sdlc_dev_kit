@@ -425,3 +425,162 @@ case_a_failed_read_of_the_prd_trail_does_not_make_the_count_did_not_run() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — THE TRAIL WARNS A PIN THAT NAMES A COMMIT WHICH NEVER CHANGED THE PRD'S FILE, AND A pending_changes: ID THAT NAMES NO CARD.
+# A `prd_at:` that resolves to a commit is not thereby a version of the PRD: a hash copied from the wrong place reads as fine unless the commit is in the
+# file's own history. And a listed id that is in no column of the board (a ticket never minted, or deleted) would otherwise sit in `pending_changes:` for good.
+# Both are advisory. Controls: a pin at the PRD's own commit, and a listed id whose card is open, draw nothing.
+# =============================================================================
+case_the_board_warns_an_orphan_prd_at_and_a_pending_id_naming_no_card() {
+  cf_reset
+  local L="check-board arm [m] warns when an open ticket's prd_at: names a commit that never changed its PRD's file, and when a pending_changes: id names no card in any column, and not for a pin at the PRD's own commit or an id with an open card; the verdict does not move"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  local p="$SB_PREFIX" out m v1 v2 ver other
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-960 Goals: a landed change"
+  _pt_prd PRD-001 probe "pending_changes: [$p-962, $p-998]"; unset PT_BODY
+  _pt_card todo "$p-962" chg "changes_prd: PRD-001" "prd: n/a"
+  _pt_publish "a PRD that lists an open change ticket and an id with no card"
+  ver="$(_pt_version PRD-001-probe.md)"
+  printf 'a commit that does not touch the PRD\n' > "$SB_WORK/unrelated.txt"
+  _pt_publish "a commit after the PRD's last change that does not touch it"
+  other="$(git -C "$SB_WORK" log -1 --format=%h)"
+  _pt_card in_progress "$p-961" good "prd: PRD-001" "prd_at: $ver"
+  _pt_publish "an open ticket pinned at the PRD's own commit"
+  out="$(cb_run)"; v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"; m="$(_pt_m "$out")"
+  [ "$v1" = "── board-drift: clean ✓" ] || _control_did_not_run "build a board whose verdict is clean before the shape is added (it was: ${v1:-none})"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-961" >/dev/null && cf "(control) a ticket pinned at the PRD's own commit was warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "lists $p-962 " >/dev/null && cf "(control) a listed id whose card is open was warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "lists $p-998 in pending_changes:, but no card of that id is in any column" >/dev/null \
+    || cf "a pending_changes: id naming no card in any column was not warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-260)"
+  _pt_card in_progress "$p-963" orphan "prd: PRD-001" "prd_at: $other"
+  _pt_publish "an open ticket pinned at a commit that never touched the PRD"
+  out="$(cb_run)"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"; m="$(_pt_m "$out")"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-963's prd_at: $other is a commit that never changed PRD-001-probe.md" >/dev/null \
+    || cf "a prd_at: naming a commit that never changed the PRD's file was not warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-260)"
+  [ "$v1" = "$v2" ] || cf "the verdict moved with the warnings: '$v1' then '$v2'"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE TRAIL READS ITS COLUMNS FROM THE ONE DECLARATION OF THE STATUS FOLDERS.
+# The trail splits the board into the columns a ticket has landed in (qa_complete, done, declined) and the rest, which are open. It once listed the open ones
+# by hand, so a column added to lib/status-folders.sh was never read. Here the sandbox's declaration gains a column and an open change ticket sits in it.
+# =============================================================================
+case_the_prd_trail_reads_its_columns_from_the_one_status_declaration() {
+  cf_reset
+  local L="check-board arm [m] reads an open change ticket in a status folder added to lib/status-folders.sh as open, so its unlisted ticket is warned about"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  local p="$SB_PREFIX" out m decl="$SB_WORK/scripts/lib/status-folders.sh"
+  [ -f "$decl" ] || { skp "$L" "scripts/lib/status-folders.sh absent from this tree"; teardown; return; }
+  sed -i.bak "s/^KIT_STATUS_FOLDERS='\(.*\)'/KIT_STATUS_FOLDERS='\1|review'/" "$decl" && rm -f "$decl.bak"
+  grep -F "|review'" "$decl" >/dev/null || _control_did_not_run "add a column to the sandbox's status declaration"
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-960 Goals: a landed change"
+  _pt_prd PRD-001 probe "pending_changes: []"; unset PT_BODY
+  _pt_card review "$p-969" inreview "changes_prd: PRD-001" "prd: n/a"
+  _pt_publish "an open change ticket in an added column that its PRD does not list"
+  out="$(cb_run)"; m="$(_pt_m "$out")"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-969 is an open change ticket against PRD-001" >/dev/null \
+    || cf "an open change ticket in a column added to the declaration was not read: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A SHALLOW CLONE'S CUT IS NOT A PRD VERSION, AND THE BOARD SAYS WHEN THE CLONE IS SHALLOW.
+# git shows a commit named in the shallow file as adding every file it holds, so the newest-commit-that-changed-the-file reader named the cut as the PRD's
+# version; and a pin older than the clone's history read "not a commit this repository has", the line an invented hash gets.
+#   (a) kit_prd_version, with the newest commit a cut, prints nothing rather than the cut;  (b) a pin that is not a commit draws the shallow wording when the clone is shallow and
+#   the old wording when it is not.
+# =============================================================================
+case_a_shallow_cut_is_not_a_prd_version_and_the_board_says_the_clone_is_shallow() {
+  cf_reset
+  local L="kit_prd_version skips a commit the shallow file names (it prints nothing, not the cut), and check-board arm [m] says the clone is shallow for a prd_at: that is not a commit there and not otherwise"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  local p="$SB_PREFIX" out m v2 first sf got tip
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-960 Goals: first change"
+  _pt_prd PRD-001 probe; unset PT_BODY
+  _pt_publish "a PRD with a landed change"
+  first="$(git -C "$SB_WORK" rev-parse HEAD)"
+  printf 'a commit that does not touch the PRD\n' > "$SB_WORK/unrelated.txt"
+  _pt_publish "an unrelated commit"
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-960 Goals: first change
+- 2026-01-03 $p-965 Goals: second change"
+  _pt_prd PRD-001 probe; unset PT_BODY
+  _pt_publish "the PRD changes again"
+  v2="$(_pt_version PRD-001-probe.md)"
+  _pt_card in_progress "$p-970" invented "prd: PRD-001" "prd_at: deadbee"
+  _pt_publish "an open ticket whose pin is not a commit"
+  sf="$(git -C "$SB_WORK" rev-parse --git-path shallow)"; case "$sf" in /*) ;; *) sf="$SB_WORK/$sf" ;; esac
+  out="$(cb_run)"; m="$(_pt_m "$out")"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-970's prd_at: deadbee is not a commit this repository has" >/dev/null \
+    || _control_did_not_run "see the plain not-a-commit line on a clone that is not shallow (arm [m] said: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-200))"
+  printf '%s\n' "$m" | grep -F 'shallow' >/dev/null && cf "(control) a clone that is not shallow was said to be shallow: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  # the first PRD commit becomes the cut: the newest version is still the second one
+  printf '%s\n' "$first" > "$sf"
+  got="$( . "$REAL_SCRIPTS/lib/card-field.sh"; kit_prd_version "$SB_WORK" "" requirements/PRD-001-probe.md )"
+  [ "$got" = "$v2" ] || cf "(control) with the first commit as the cut, kit_prd_version named '$got', not the newest version $v2"
+  out="$(cb_run)"; m="$(_pt_m "$out")"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-970's prd_at: deadbee is not a commit this clone has" | grep -F 'shallow' >/dev/null \
+    || cf "a prd_at: that is not a commit in a shallow clone did not say the clone is shallow: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-260)"
+  # the newest commit becomes the cut: git shows it as adding the PRD, and it is not a version
+  tip="$(git -C "$SB_WORK" rev-parse HEAD)"
+  printf '%s\n' "$tip" > "$sf"
+  got="$( . "$REAL_SCRIPTS/lib/card-field.sh"; kit_prd_version "$SB_WORK" "" requirements/PRD-001-probe.md )"
+  [ -z "$got" ] || cf "kit_prd_version named '$got', the shallow cut, as the PRD's version"
+  rm -f "$sf"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A RENAMED PRD KEEPS ITS HISTORY: THE VERSION IS FOUND ACROSS THE RENAME, AND QA IS TOLD HOW TO READ A PIN THAT PRECEDES IT.
+# The version reader followed the path, not the file, so a rename started a new history: the rename commit became the newest "version" (a pure rename changes
+# no line), and every earlier pin read as behind it. Followed across the rename the version is the last commit that changed the text, which sits under the
+# old name, so qa.md's `git show <prd_at>:requirements/<file>` needs the old name for it; qa.md names the route.
+#   (a) kit_prd_version after a pure rename is the commit before it;  (b) a ticket pinned there draws no warning (not behind, not an orphan);  (c) qa.md names the route.
+# =============================================================================
+case_a_renamed_prd_keeps_its_version_and_qa_names_the_route_to_an_older_pin() {
+  cf_reset
+  local L="kit_prd_version follows a PRD across a rename (a pure rename is not a version), a ticket pinned before the rename is not warned about, and qa.md names how to read a pin that precedes a rename"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  local p="$SB_PREFIX" out m got ver qa="$REAL_REPO_ROOT/.claude/roles/qa.md"
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-960 Goals: first change"
+  _pt_prd PRD-001 probe; unset PT_BODY
+  _pt_publish "a PRD with a landed change"
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-960 Goals: first change
+- a line added later"
+  _pt_prd PRD-001 probe; unset PT_BODY
+  _pt_publish "the PRD changes"
+  ver="$(_pt_version PRD-001-probe.md)"
+  _pt_card in_progress "$p-971" pinned "prd: PRD-001" "prd_at: $ver"
+  git -C "$SB_WORK" mv requirements/PRD-001-probe.md requirements/PRD-001-renamed.md >/dev/null 2>&1 || _fixture_die "prd-trail.sh: could not rename the PRD"
+  _pt_publish "the PRD is renamed"
+  got="$( . "$REAL_SCRIPTS/lib/card-field.sh"; kit_prd_version "$SB_WORK" "" requirements/PRD-001-renamed.md )"
+  [ "$got" = "$ver" ] || cf "(a) after a pure rename kit_prd_version named '$got', not the last commit that changed the text ($ver)"
+  out="$(cb_run)"; m="$(_pt_m "$out")"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-971" >/dev/null && cf "(b) a ticket pinned before the PRD was renamed was warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-260)"
+  printf '%s\n' "$m" | grep -F 'PRD-001' >/dev/null || _control_did_not_run "see arm [m] read the renamed PRD (it printed no PRD-001 line)"
+  if [ -f "$qa" ]; then
+    grep -F -- '--follow' "$qa" >/dev/null || cf "(c) qa.md does not name the route to a PRD read under its old name (git log --follow)"
+  fi
+  finish "$L"
+  teardown
+}
