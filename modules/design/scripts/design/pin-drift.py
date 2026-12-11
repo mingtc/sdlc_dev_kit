@@ -533,7 +533,7 @@ def check(card_id, ux, state, pin, head):
 def main(argv):
     global ROOT, DESIGN, CARDS
     head_arg, as_json, paths, i = 'HEAD', False, [], 1
-    if any(a in ('-h', '--help') for a in argv[1:]):   # a usage request always succeeds, in any position (issue-creation.md Â§ 3)
+    if any(a in ('-h', '--help') for a in argv[1:]):   # a usage request always succeeds, in any position (issue-creation.md § 3)
         print(__doc__)
         return 0
     while i < len(argv):

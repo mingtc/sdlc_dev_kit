@@ -120,7 +120,7 @@ process is an edit rather than an excavation.
   project-name knob, the optional `POST_MERGE_PREP` command (single-quoted; [`landing-gate.md`](landing-gate.md) § 4),
   `CODE_GLOBS`, `TEST_GLOBS` and the optional `MUTANT_CMD` (not in the shipped file; undeclared leaves the mutant lever off, `dev/evidence/README.md`). It ships frozen, and an upgrade never replaces a copy in this values-only shape (one an older initializer stamped is moved to it once: [`kit-upgrade.md`](kit-upgrade.md) § 2); it sources
   `scripts/lib/config-lib.sh` (KIT-CLASS: KIT), which holds what each knob means, the environment overrides and the shared identifier validation, and
-  is where a knob added later takes its default.
+  is where a knob added later takes its default. It is sourced by the scripts and never run directly (it ships with the exec bit like its neighbours, so `config.sh --help` prints nothing).
 - `scripts/kit-init.sh` — KIT-CLASS: KIT. Fills the project's values into the seams (not the role docs or
   the harness templates, which it leaves byte-identical) and then runs § 4.3's **census**: it holds each
   role doc and template to its manifest row and fails when one differs. That is the promise turned into

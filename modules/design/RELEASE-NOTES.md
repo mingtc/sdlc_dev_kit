@@ -5,6 +5,12 @@ Each release is a `## [X.Y.Z]` section, newest first. An entry under `### Action
 the upgrade checklist of a project that has the module enabled and last took an older version; entries under
 any other heading are not read. Nothing here is read while the module is disabled.
 
+## [0.8.1]
+
+### Changed
+
+- **The design scripts report an argument error and an unreadable artboard in their own words.** `m3-tokens.mjs` exits 2 (not 64) on an argument error; `pin-drift.py` exits 2 for an unknown option and takes `--help`; `contrast-audit`, `flow-from-links` and `normalise-canvas` name an artboard they cannot read; and the placed `gitignore.txt` no longer ignores `build/tokens/`. Nothing to do: a script that tested for exit 64 reads exit 2 now.
+
 ## [0.8.0]
 
 ### Action required

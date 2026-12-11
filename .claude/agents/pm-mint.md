@@ -31,6 +31,7 @@ You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.m
 - Never `Read` an image or a binary file, and never screenshot. Verify an artifact by
   hash, size, or listing. The ban is permanent.
 - Do not run the test suite to "check" a claim you can check by reading the code.
+- Change a register or card file with `Edit` or `Write`. An unattended profile allows no `python3` or heredoc rewrite of it; a denied call is filed as `.claude/roles/dev.md` § Getting blocked says.
 
 ## The one thing this hat gets wrong most often
 

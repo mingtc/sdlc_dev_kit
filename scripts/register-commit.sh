@@ -10,9 +10,9 @@
 # into the standing kanban worktree (already synced to the trunk tip), and commits + pushes there,
 # the machinery move-issue.sh uses for a board move, for any metadata path instead of only progress/.
 #
-# YOUR CHECKOUT AFTER A LANDING is left as it was: a path you edited stays modified (or untracked)
-# there although the trunk now holds it, and a later `git pull --ff-only` is refused for it until you
-# discard your copy — `git checkout -- <path>`, or delete the file if it was untracked.
+# YOUR CHECKOUT AFTER A LANDING: a copy that holds exactly what landed is cleared when the fast-forward follows (the move
+# machinery's kwt__clear_landed_copies says so in a Note). Any other edited or untracked copy stays, and a later
+# `git pull --ff-only` is refused for it until you discard it: `git checkout -- <path>`, or delete the file if it was untracked.
 #
 # Usage:
 #   ./scripts/register-commit.sh --role <R> --message "..." <path>... [--delete] [--discard-dirty]

@@ -94,7 +94,7 @@ What the answer leaves unruled the leg never rules: it files that part again thr
 
 ### The pause law
 
-Binding statement; rationale and incidents: [`orchestration.md`](../../process/doctrine/orchestration.md) § A.5. Only these events and the outcomes below stop the RUN; everything else is parked-and-passed:
+Binding statement; rationale and incidents: [`orchestration.md`](../../process/doctrine/orchestration.md) § A.5. Only these events and the outcomes below stop the RUN; everything else is *parked and passed* (set aside with its evidence: `blocked/` for an answer, `dev_complete/` for a merge awaiting judgment):
 
 1. An unresolved GATE-A fork that changes what to BUILD on an issue that cannot be parked.
 2. A destructive or irreversible action needing authorization not already on record.
@@ -103,7 +103,7 @@ Binding statement; rationale and incidents: [`orchestration.md`](../../process/d
 
 A runner's `NO_VERDICT`, `LEG_ABORTED` and `PARK_UNVERIFIED` also stop the run (issue unreviewed or state unknown, not a failure to park); its other non-pass outcomes park the issue and the run goes on to the next that can move ([`MANUAL.md`](../../process/MANUAL.md) § The RUN-OUTCOME vocabulary).
 
-Anything else: park with evidence, put the question in the run report's batched § Decisions for the seat (the seat answers decision batches BETWEEN runs, not during them), dispatch the next leg; a silent stop is a failure. Never end a turn on a stated intention: the dispatch call PRECEDES the status. A turn ends only on a tool call in flight, the run report written and the pack stamped, or a batched decision list awaiting the operator (named).
+Anything else: park, put the question in the run report's batched § Decisions for the seat (the seat answers decision batches BETWEEN runs, not during them), dispatch the next leg; a silent stop is a failure. Never end a turn on a stated intention: the dispatch call PRECEDES the status. A turn ends only on a tool call in flight, the run report written and the pack stamped, or a batched decision list awaiting the operator (named).
 
 ### The conductor's belt (between EVERY leg)
 
@@ -131,7 +131,7 @@ Never invoke AskUserQuestion. Batch every decision (forks, parked verdicts, sign
 
 ## Dev-phase execution
 
-Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one scoped background agent locked to the touched files, no push, merge or board move; a multi-slice plan → `subagent-driven-development`, serial (`dispatching-parallel-agents` only for genuinely independent issues; `executing-plans` is for manual single-issue work). **Verify before the QA handoff**: re-run the changed-area tests and read the diff; a self-report is a claim. Then hand off with `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`.
+Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one scoped background agent locked to the touched files, no push, merge or board move; a multi-slice plan → `subagent-driven-development`, serial (`dispatching-parallel-agents` only for genuinely independent issues). **Verify before the QA handoff**: re-run the changed-area tests and read the diff; a self-report is a claim. Then hand off with `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`.
 
 - Post-merge: `finish-pr.sh` refuses a red quick gate and surfaces the landed commit's result; read the line naming a trunk commit (UNRUNNABLE is no reading), fix a red trunk ON the trunk, and hotfix a trunk-gate fix a parked branch carries.
 - Chain-verify-first: before dispatching an issue with `blocked_by`, confirm each blocker sits in `qa_complete/` or `done/` by reading the board, and put that evidence in the dispatch prompt.
@@ -179,6 +179,6 @@ A denied tool call in an unattended session is a blocking decision, filed as [de
 ## Session end checklist
 
 - [ ] Every issue touched is in its folder with its `## QA Verdict` table and Activity log current; merged work's worktrees are cleaned up, parked `dev_complete/` work's kept.
-- [ ] The run report (`process/templates/run-report.template.md` to `dev/launch/<YYYY-MM-DD>-<run-name>-run-report.md`, its no-launch-pack banner when no pack commissioned the run) lists merged, parked, bugs filed, new scope for PM and the belt readings; `progress.md` stays short pointers, its resume pointer updated.
-- [ ] Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: every `kit-finding:` line in the legs' entries and reports is a `K-NN` in `process/KIT-FEEDBACK.md`, written by you alone, and the report and your entry carry the `kit-feedback:` line (`process/MANUAL.md` § Kit feedback).
+- [ ] The run report (`process/templates/run-report.template.md` to `dev/launch/<YYYY-MM-DD>-<run-name>-run-report.md`) lists merged, parked, bugs filed, new scope for PM and the belt readings; `progress.md` stays short pointers, its resume pointer updated.
+- [ ] Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: every `kit-finding:` line is a `K-NN` in `process/KIT-FEEDBACK.md`, written by you alone, and the report and your entry carry the `kit-feedback:` line (the orchestrate skill's close; `process/MANUAL.md` § Kit feedback).
 - [ ] A run that closes its commissioning launch pack stamps the pack in the same change ([`staleness.md`](../../process/doctrine/staleness.md)); then [`MANUAL.md`](../../process/MANUAL.md) § Session close ritual.

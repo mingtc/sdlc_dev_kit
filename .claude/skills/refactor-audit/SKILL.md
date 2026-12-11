@@ -30,13 +30,13 @@ Use at the start of every refactor pass, typically:
 
 Read these before scanning code:
 
-1. **`PROJECT.md`** — quality bar, stack choices, declared trade-offs, anything tagged "deliberate" that looks like a smell but isn't. Critical for not flagging intentional choices as targets.
+1. **`PROJECT.md`** § Quality bar and § Stack & run commands — the quality bar, the stack, and any trade-off or departure written there as deliberate, which looks like a smell but isn't. Critical for not flagging intentional choices as targets.
 2. **`progress.md`** — last few sessions of decisions, deviations, deferred cleanups. These are often the best refactor leads — anything Dev marked "while I was here" or "deferred to <PREFIX>-NNN" is feedstock.
 3. **`git log --since="<last refactor pass>"`** on the default branch — what changed lately, what density looks like.
 4. **`ls progress/qa_complete/`** — what shipped recently.
-5. **Project-declared stack-aware tools** (see PROJECT.md) — `ts-prune` / `knip` / `madge` / `jscpd` for TS, `vulture` / `radon` for Python, etc. Run these if present.
+5. **Project-declared stack-aware tools** (`PROJECT.md` § Stack & run commands) — `ts-prune` / `knip` / `madge` / `jscpd` for TS, `vulture` / `radon` for Python, etc. Run these if present.
 
-If PROJECT.md declares no stack-aware tools, fall back to LLM heuristics — the audit still works, just less deterministic.
+If § Stack & run commands declares no stack-aware tools, fall back to LLM heuristics — the audit still works, just less deterministic.
 
 ## The Smell Catalogue
 
@@ -59,7 +59,7 @@ For each category, scan the codebase. Note file:line evidence for anything mater
 
 ## Stack-Aware Augmentation
 
-If PROJECT.md declares the stack, recommend the matching deterministic tools. Examples (not exhaustive — the project decides):
+If § Stack & run commands declares the stack, recommend the matching deterministic tools. Examples (not exhaustive — the project decides):
 
 - **TS/JS:** `ts-prune` (dead exports), `knip` (unused files / deps), `madge` (cycles), `jscpd` (duplication), `eslint-plugin-sonarjs` (cognitive complexity)
 - **Python:** `vulture` (dead code), `radon` (complexity), `pylint` (smells), `pydeps` (deps)

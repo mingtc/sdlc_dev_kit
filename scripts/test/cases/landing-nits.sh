@@ -10,9 +10,9 @@ _ln_shim_dir() { rm -rf "$1"; mkdir -p "$1"; }
 
 # =============================================================================
 # CASE — A PUSH THE REMOTE REFUSES STOPS AT ITS FIRST ATTEMPT AND PRINTS WHAT GIT SAID.
-# git_push_with_retry sent the push's stderr to /dev/null and called EVERY rejection "remote advanced": a hook or a protection
-# rule that refuses the push was retried five times, each time with the wrong diagnosis, and the remote's own message never reached
-# the reader. A refusal known to be final (a hook that declines, a protection, a credential, an unreachable remote) now stops at attempt 1; every other rejection is retried.
+# git_push_with_retry stops at attempt 1 for a refusal known to be final (a hook that declines, a protection rule, a credential, an unreachable
+# remote) and prints git's own words: retrying such a push five times under the wrong diagnosis ("remote advanced") hides the remote's message.
+# Every other rejection is retried within the bound.
 #   (a) a pre-receive hook that refuses: the output carries the hook's own words;
 #   (b) one attempt, not five;  (c) the text does not say "remote advanced" for a refusal that is not one.
 # =============================================================================
