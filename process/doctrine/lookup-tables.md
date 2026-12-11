@@ -32,7 +32,7 @@ A file owes an index when **both** hold:
    record cited once for one fact is **not** in the corpus and owes nothing.
 2. **It is ≥ 32,768 bytes.** Reuse the constant your drift report already carries for log rotation
    (`PROGRESS_LOG_BYTE_THRESHOLD` at the top of `scripts/check-board.sh`, a seam per
-   [`../contracts/drift-report.md`](../contracts/drift-report.md) § 6, and calibrated there as *"32 KiB ≈ 8k
+   [`../contracts/drift-report.md`](../contracts/drift-report.md) § 6, and calibrated in its comment as *"32 KiB ≈ 8k
    tokens of session-start budget"*). **Do not mint a second threshold** — a project that
    carries two numbers for one idea will drift them.
 
