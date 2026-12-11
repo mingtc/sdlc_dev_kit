@@ -306,7 +306,8 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
 - **A ticket that implements a PRD names the version it is checked against:** `prd_at: <commit>`, beside `prd: PRD-NNN`. A
   PRD's version is the newest commit that changed its file other than its `pending_changes:` line (filing a ticket is not a
   new state of the requirements). The creating scripts write it, so nobody types a hash; QA reads the ACs at that version
-  (`git show <prd_at>:requirements/<PRD file>`), so a later edit cannot move the target under a ticket in flight. The release a
+  (`git show <prd_at>:requirements/<PRD file>`; a PRD renamed since is read under its old name, which
+  `git log --follow --name-status -- requirements/<PRD file>` gives), so a later edit cannot move the target under a ticket in flight. The release a
   version shipped in is `git tag --contains <commit>`, never written.
 - **The board warns and never refuses** (`check-board.sh` arm [m]): a listed change ticket that has landed; an open change
   ticket its PRD does not list; an open ticket whose `prd_at:` is behind the PRD's latest version, or that names a PRD and no
