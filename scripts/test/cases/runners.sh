@@ -457,6 +457,33 @@ case_shipped_runners_parse() {
   teardown
 }
 
+# CASE — a runner's meta.description says what the runner does, not why a maintainer wrote it so.
+#
+# The description is a string in the script, not a comment, and it is what every session's skill listing carries, so a
+# maintainer's reason in it is read by every session that never runs the runner. Operand: the one line each shipped
+# runner opens its description on. Two readings: no rationale marker (a phrase that explains the sentence before it
+# instead of adding to what the runner does), and a length bar (a ratchet: raise it only with a why, in the commit that
+# grows a description).
+case_runner_meta_descriptions_state_what_the_runner_does_not_why() {
+  cf_reset
+  local f lab line n=0 bar=1000 marker
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    lab="$(basename "$f")"
+    line="$(grep -m1 "^  description: '" "$f" || true)"
+    [ -n "$line" ] || { cf "$lab: no single-line  description: '...'  inside meta -- re-anchor this case"; continue; }
+    n=$(( n + 1 ))
+    for marker in 'stated because' 'The price of' 'NOTE that'; do
+      printf '%s\n' "$line" | grep -F -- "$marker" >/dev/null && cf "(a) $lab meta.description carries maintainer rationale ('$marker'): it belongs in a comment beside meta, not in every session's skill listing"
+    done
+    [ "${#line}" -le "$bar" ] || cf "(b) $lab meta.description line is ${#line} characters, over the $bar a skill listing line is held to"
+  done <<EOF
+$(_shipped_runners)
+EOF
+  [ "$n" -ge 2 ] || cf "the extractor read only $n runner description(s) -- expected wave and tranche; a count this low means the anchor stopped matching, NOT that the tree is clean"
+  finish "no shipped runner's meta.description carries a rationale marker or runs past the listing bar ($n description(s) read)"
+}
+
 # One token per line, sorted. Scoped to the ratifying TABLE, not to the section.
 _verdict_tokens_manual() {  # <path to MANUAL.md>
   awk '
@@ -1776,8 +1803,8 @@ ROWS
 }
 
 # _runner_record_stub <path> — a driver that dispatches nothing and prints each agent() call it
-# receives: `<label> <agentType|-> <model|-> <effort|->`, or, given a label prefix as the third
-# argument, the prompts of the calls under it.
+# receives: `<label> <agentType|-> <model|-> <effort|->` (`<label> <phase|->` with RECORD_PHASE set), or, given a
+# label prefix as the third argument, the prompts of the calls under it.
 _runner_record_stub() {
   cat > "$1" <<'STUBEOF'
 import fs from 'node:fs'
@@ -1805,6 +1832,7 @@ try {
   await body(agent, parallel, pipeline, () => {}, () => {}, JSON.parse(argsJson), { total: null, spent: () => 0, remaining: () => Infinity })
   for (const [p, o] of seen) {
     if (want) { if (String(o.label).startsWith(want)) console.log(p) }
+    else if (process.env.RECORD_PHASE) console.log([o.label, o.phase ?? '-'].join(' '))
     else console.log([o.label, o.agentType ?? '-', o.model ?? '-', o.effort ?? '-'].join(' '))
   }
 } catch (e) { console.log('THREW:' + String((e && e.message) || e)) }
@@ -1834,7 +1862,7 @@ case_runner_typed_leg_keeps_its_frontmatter_pin() {
     for f in tranche-runner.js wave-runner.js; do
       case "$f" in
         tranche-runner.js) args="{\"repo\":\"/tmp/x\",\"issues\":[{\"id\":\"ZZ-1\",\"branch\":\"b\",\"title\":\"t\"$fields}]}" ;;
-        *)                 args="{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",\"branch\":\"b\",\"title\":\"t\",\"phase\":\"W\"$fields}]}" ;;
+        *)                 args="{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",\"branch\":\"b\",\"title\":\"t\"$fields}]}" ;;
       esac
       got="$(node "$stub" "$wf/$f" "$args" 2>&1 | sed -n 's/^dev:ZZ-1 //p' | head -1)"; n=$(( n + 1 ))
       [ "$got" = "$want" ] || cf "$f [$name]: expected '$want', got '$got'"
@@ -1849,6 +1877,69 @@ ROWS
   finish "both runners send a typed leg only the model/effort its issue names, so the type's frontmatter pin governs the rest, while an untyped leg still gets the run defaults ($n drive(s), nothing dispatched)"
 }
 
+# CASE — wave-runner provisions every leg under the phase of the wave its issue sits in, and refuses an issue whose own
+# phase names the other wave.
+#
+# The runner knows the wave (its WAVES table), so a caller-supplied per-issue phase is optional; left out, the legs
+# still carry the wave's phase, and given, it must be that wave's title. Drives: no phase named (both waves), the
+# right phase named (control), the other wave's phase named (refused by name before any agent runs).
+case_wave_runner_provisions_each_leg_under_its_waves_phase_and_refuses_the_other_waves() {
+  cf_reset
+  local wf="$REAL_REPO_ROOT/.claude/workflows/wave-runner.js" stub base out line id want n=0 seen1=0 seen2=0
+  [ -f "$wf" ] || _fixture_die "case_wave_runner_provisions_each_leg_under_its_waves_phase_and_refuses_the_other_waves: no wave-runner.js in the published kit at $REAL_REPO_ROOT"
+  command -v node >/dev/null 2>&1 || { skp "wave-runner provisions each leg under its wave's phase" "node absent"; return; }
+  stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"; _runner_record_stub "$stub"
+  base='"branch":"b","title":"t"'
+  # (a) no phase named: every leg of ZZ-1 is under Wave1 and every leg of ZZ-2 under Wave2 (both waves must have run)
+  out="$(RECORD_PHASE=1 node "$stub" "$wf" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base}],\"wave2\":[{\"id\":\"ZZ-2\",$base}]}" 2>&1)"
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    case "$line" in
+      *ZZ-1\ *) id=ZZ-1; want=Wave1; seen1=1 ;;
+      *ZZ-2\ *) id=ZZ-2; want=Wave2; seen2=1 ;;
+      *) cf "(a) an unexpected line from the drive: $line"; continue ;;
+    esac
+    n=$(( n + 1 ))
+    [ "${line##* }" = "$want" ] || cf "(a) with no phase named, a $id leg is provisioned under '${line##* }', not $want: $line"
+  done <<EOF
+$out
+EOF
+  { [ "$seen1" = 1 ] && [ "$seen2" = 1 ]; } || cf "(a) the drive reached no leg of one wave (wave1 seen=$seen1, wave2 seen=$seen2): $(printf '%s' "$out" | head -3 | tr '\n' '|' | cut -c1-200)"
+  # (b) CONTROL: the right phase named is accepted and does not change what the legs carry
+  out="$(RECORD_PHASE=1 node "$stub" "$wf" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base,\"phase\":\"Wave1\"}]}" 2>&1)"
+  printf '%s\n' "$out" | grep '^dev:ZZ-1 Wave1$' >/dev/null || cf "(b) control: naming the wave's own phase changed what the Dev leg carries: $(printf '%s' "$out" | head -2 | tr '\n' '|' | cut -c1-200)"
+  # (c) the other wave's phase named on a wave1 issue: refused by name, no agent runs
+  out="$(RECORD_PHASE=1 node "$stub" "$wf" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base,\"phase\":\"Wave2\"}]}" 2>&1)"
+  case "$out" in
+    THREW:*phase*ZZ-1*) ;;
+    *) cf "(c) a wave1 issue naming phase Wave2 was not refused by name (want THREW naming phase and ZZ-1): $(printf '%s' "$out" | head -2 | tr '\n' '|' | cut -c1-200)" ;;
+  esac
+  # (d) any other value is refused too: a typo, as the kit's own fixtures once passed ("W")
+  out="$(RECORD_PHASE=1 node "$stub" "$wf" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base,\"phase\":\"W\"}]}" 2>&1)"
+  case "$out" in
+    THREW:*phase*ZZ-1*) ;;
+    *) cf "(d) a wave1 issue naming phase W (not its wave's title) was not refused by name: $(printf '%s' "$out" | head -2 | tr '\n' '|' | cut -c1-200)" ;;
+  esac
+  # ABLATION (i): the mismatch test made never-true must let the other wave's phase through, so (c) goes red.
+  local abl="${stub%/*}/abl1-wave-runner.js"
+  sed 's/it\.phase !== w\.phase/false/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation i) 'it.phase !== w.phase' is not in wave-runner.js — re-anchor this case"
+  else
+    out="$(RECORD_PHASE=1 node "$stub" "$abl" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base,\"phase\":\"Wave2\"}]}" 2>&1)"
+    case "$out" in THREW:*) cf "(ablation i) with the phase test removed the runner still refused the other wave's phase — the case cannot see the guard: $(printf '%s' "$out" | head -1 | cut -c1-160)" ;; esac
+  fi
+  # ABLATION (ii): the wave's phase not passed to runIssue must put the legs back under '-', so (a) goes red.
+  abl="${stub%/*}/abl2-wave-runner.js"
+  sed 's/runIssue(i, w\.phase)/runIssue(i)/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation ii) 'runIssue(i, w.phase)' is not in wave-runner.js — re-anchor this case"
+  else
+    out="$(RECORD_PHASE=1 node "$stub" "$abl" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base}]}" 2>&1)"
+    printf '%s\n' "$out" | grep '^dev:ZZ-1 Wave1$' >/dev/null && cf "(ablation ii) with runIssue given no phase the Dev leg was still provisioned under Wave1 — the case cannot see the fix: $(printf '%s' "$out" | head -1 | cut -c1-160)"
+  fi
+  rm -rf "$(dirname "$stub")"
+  finish "wave-runner provisions each leg under its wave's phase whether or not the issue names one, accepts the wave's own title, and refuses the other wave's before any agent runs ($n leg(s) read)"
+}
+
 # CASE — each wave leg's brief tells it where it may switch branches, and nothing else.
 #
 # The brief every wave leg shares must not say "never run git checkout or git switch in the
@@ -1859,8 +1950,8 @@ case_wave_brief_matches_the_legs_checkout() {
   [ -f "$wf" ] || _fixture_die "case_wave_brief_matches_the_legs_checkout: no wave-runner.js in the published kit at $REAL_REPO_ROOT"
   command -v node >/dev/null 2>&1 || { skp "each wave leg's brief matches its checkout" "node absent"; return; }
   stub="$(mktemp -d)/drive.mjs"; _scratch_register "${stub%/*}"; _runner_record_stub "$stub"
-  local main='{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","phase":"W"}]}'
-  local wt='{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","phase":"W","worktreeMode":"self"}]}'
+  local main='{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t"}]}'
+  local wt='{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","worktreeMode":"self"}]}'
   for leg in dev: qa:; do
     out="$(node "$stub" "$wf" "$main" "$leg" 2>&1)"
     [ -n "$out" ] || _fixture_die "case_wave_brief_matches_the_legs_checkout: no $leg prompt was composed."
@@ -2091,7 +2182,7 @@ STUBEOF
 _rb_args() {   # <runner file name> <extra per-issue keys: a leading comma, or empty>
   case "$1" in
     tranche-runner.js) printf '{"repo":"/tmp/x","issues":[{"id":"ZZ-1","branch":"b","title":"t"%s}]}' "$2" ;;
-    *)                 printf '{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t","phase":"W"%s}]}' "$2" ;;
+    *)                 printf '{"repo":"/tmp/x","wave1":[{"id":"ZZ-1","branch":"b","title":"t"%s}]}' "$2" ;;
   esac
 }
 _rb_brief() {   # <driver> <runner file> <extra keys> [<leg label prefix, default dev:>]

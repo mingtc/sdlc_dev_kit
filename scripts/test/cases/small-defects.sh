@@ -399,11 +399,13 @@ case_new_prd_ignores_a_file_that_carries_no_number() {
 # CASE — THE BRAINSTORMING COMPANION'S stop-server.sh DELETES NO SESSION DIRECTORY REACHED THROUGH `..` OR A LINK.
 # A prefix test on the text let `/tmp/../<elsewhere>` through, and that directory was deleted whole. So did a link
 # under /tmp that points elsewhere: `/tmp/<link>/<session>` is a session under the link's target, which is not under
-# /tmp. A real directory under /tmp is still deleted.
+# /tmp. A real directory under /tmp is still deleted. So is a brainstorm.* directory under $TMPDIR, which is where
+# start-server.sh makes one when TMPDIR is set; any other name under $TMPDIR (a project's .brainstorm/ one, with TMPDIR
+# a broad directory) is kept.
 # =============================================================================
 case_brainstorm_stop_server_does_not_delete_through_a_dotdot_path() {
   cf_reset
-  local rel=".claude/skills/brainstorming/scripts/stop-server.sh" L="stop-server.sh keeps a session directory reached through /tmp/.. or through a link under /tmp, and deletes a real one under /tmp" phys arg pid out
+  local rel=".claude/skills/brainstorming/scripts/stop-server.sh" L="stop-server.sh keeps a session directory reached through /tmp/.. or through a link under /tmp, and deletes a real one under /tmp, or a brainstorm.* one under TMPDIR" phys arg pid out
   if [ ! -f "$REAL_REPO_ROOT/$rel" ]; then skp "$L" "$rel absent"; return; fi
   make_sandbox
   sandbox_outside_tmp || { teardown; skp "$L" "no directory outside /tmp to hold the session: the sandbox is under /tmp and /var/tmp could not be used"; return; }
@@ -433,6 +435,19 @@ case_brainstorm_stop_server_does_not_delete_through_a_dotdot_path() {
   kill -9 "$pid" 2>/dev/null; wait "$pid" 2>/dev/null || true
   [ ! -d "$tl/real" ] || cf "(control) a real session directory under /tmp was kept: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   rm -f "$tl/link"; rmdir "$tl/real" 2>/dev/null; rmdir "$tl"
+  # TMPDIR is an ephemeral root where start-server.sh made the directory (a brainstorm.* name); another name under it stays
+  local tr="$SB_OUT/troot"
+  mkdir -p "$tr/brainstorm.AbC123xYz9/state" "$tr/.brainstorm/s4/state"
+  sleep 60 & pid=$!
+  printf '%s\n' "$pid" > "$tr/brainstorm.AbC123xYz9/state/server.pid"
+  out="$(TMPDIR="$tr/" bash "$REAL_REPO_ROOT/$rel" "$tr/brainstorm.AbC123xYz9" 2>&1)" || true
+  kill -9 "$pid" 2>/dev/null; wait "$pid" 2>/dev/null || true
+  [ ! -d "$tr/brainstorm.AbC123xYz9" ] || cf "(tmpdir) a brainstorm.* session directory under TMPDIR was kept: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  sleep 60 & pid=$!
+  printf '%s\n' "$pid" > "$tr/.brainstorm/s4/state/server.pid"
+  out="$(TMPDIR="$tr" bash "$REAL_REPO_ROOT/$rel" "$tr/.brainstorm/s4" 2>&1)" || true
+  kill -9 "$pid" 2>/dev/null; wait "$pid" 2>/dev/null || true
+  [ -d "$tr/.brainstorm/s4/state" ] || cf "(tmpdir) a session directory under TMPDIR that start-server.sh did not name (.brainstorm/s4) was deleted: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   teardown
   finish "$L"
 }

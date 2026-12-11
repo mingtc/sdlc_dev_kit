@@ -1,7 +1,10 @@
 // KIT-CLASS: KIT — the two-wave parallel runner. Everything project-specific is in CFG below.
+// meta.description is what every session's skill listing shows: what the runner does, its args and where it differs
+// from tranche-runner, and nothing about why it was written so. The park-QA difference is named because a claim of
+// mirroring is read as total; that file disjointness is not isolation is said in the leaf brief below, where a leg reads it.
 export const meta = {
   name: 'wave-runner',
-  description: 'Run two waves of zero-overlap issues in parallel (args: {repo, wave1:[...], wave2:[...]}, same per-issue fields as tranche-runner plus the wave-only ones (worktreeMode, phase, restartNote), including docsPath for the direct-to-trunk lite variant). A QA leg that carries worktreeMode runs in a self-created worktree and a Dev leg on a code path in its own working copy (opts.isolation), so pairs never contend for the main checkout; the board mover and the landing script serialize via the kanban worktree lock. Prompts, schemas and provisioning mirror tranche-runner.js; the park-QA discipline mirrors it EXCEPT that a park this runner cannot verify halts the wave immediately, where tranche-runner grants one bounded fix round first — stated because a claim of mirroring is read as total. The price of the parallelism: merge-conflict bounces are possible — assign zero-overlap surfaces per pair and SAY them in extraDev. NOTE that zero file overlap is NOT isolation: HEAD, the current branch of the shared checkout, the index, a gitignored build tree and the next free id are shared and cannot be assigned to an issue; the leaf brief says what a leg must do about that.',
+  description: 'Run two waves of zero-overlap issues in parallel (args: {repo, wave1:[...], wave2:[...]}, same per-issue fields as tranche-runner plus the wave-only ones (worktreeMode, phase, restartNote), including docsPath for the direct-to-trunk lite variant). A QA leg that carries worktreeMode runs in a self-created worktree and a Dev leg on a code path in its own working copy (opts.isolation), so pairs never contend for the main checkout; the board mover and the landing script serialize via the kanban worktree lock. Prompts, schemas and provisioning mirror tranche-runner.js; the park-QA discipline mirrors it EXCEPT that a park this runner cannot verify halts the wave immediately, where tranche-runner grants one bounded fix round first. Merge-conflict bounces are possible: assign zero-overlap surfaces per pair and say them in extraDev (zero file overlap is not isolation; the leaf brief says what a leg must do about what the pair shares).',
   phases: [
     { title: 'Wave1', detail: 'first parallel pair' },
     { title: 'Wave2', detail: 'second parallel pair' },
@@ -17,8 +20,9 @@ export const meta = {
 //                  two issues without it is refused, and so is a docsPath issue that carries it (it has no
 //                  branch to review in a worktree). A Dev leg on a code path always runs in its own working
 //                  copy (opts.isolation).
-//   phase        — the phase group the issue's legs are provisioned under: 'Wave1' or 'Wave2' (the
-//                  meta.phases titles), the wave the issue belongs to.
+//   phase        — the title of the wave the issue is in ('Wave1' or 'Wave2', the meta.phases titles), or
+//                  omitted; any other value (the other wave's title, a typo, null, "") is refused by name
+//                  before any agent runs. The legs are provisioned under the wave's own phase either way.
 //   restartNote  — optional text appended to the Dev brief's fresh-pickup line: what a restarted leg
 //                  must know about what the stopped attempt left behind. Ignored on a fix round.
 
@@ -469,13 +473,13 @@ function devReturnedNothing(issue, label, dev) {
   const error = `${label}:${issue.id}: the Dev leg returned nothing`
   return { id: issue.id, outcome: OUTCOME.LEG_ABORTED, error, dev }
 }
-async function runIssue(issue) {
+async function runIssue(issue, wavePhase) {
   log(`${issue.id}: Dev starting (${issue.docsPath ? 'docs leg' : 'own working copy'})`)
-  let dev = await leg(devPrompt(issue, null), provision(`dev:${issue.id}`, issue.phase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
+  let dev = await leg(devPrompt(issue, null), provision(`dev:${issue.id}`, wavePhase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
   if (!devAnswered(dev)) return devReturnedNothing(issue, 'dev', dev)
   if (dev.status !== 'dev_complete') {
     if (issue.parkable && dev.status === 'blocked') {
-      const park = await leg(parkPrompt(issue), provision(`park-qa:${issue.id}`, issue.phase, issue.qaModel, issue.qaEffort, issue.qaAgentType, PARK_SCHEMA))
+      const park = await leg(parkPrompt(issue), provision(`park-qa:${issue.id}`, wavePhase, issue.qaModel, issue.qaEffort, issue.qaAgentType, PARK_SCHEMA))
       if (!formedVerdict(park)) {
         log(`${issue.id}: NO_VERDICT — park review: ${noVerdictWhy(park)}; the park is unreviewed`)
         return { id: issue.id, outcome: OUTCOME.NO_VERDICT, dev, park }
@@ -487,7 +491,7 @@ async function runIssue(issue) {
     return { id: issue.id, outcome: OUTCOME.BLOCKED_DEV, dev }
   }
   log(`${issue.id}: QA starting`)
-  let qa = await leg(qaPrompt(issue), provision(`qa:${issue.id}`, issue.phase, issue.qaModel, issue.qaEffort, issue.qaAgentType, QA_SCHEMA))
+  let qa = await leg(qaPrompt(issue), provision(`qa:${issue.id}`, wavePhase, issue.qaModel, issue.qaEffort, issue.qaAgentType, QA_SCHEMA))
   // Only a ratified FAIL spends the one bounded fix round (formedVerdict reads VERDICTS, so a new
   // token still reaches here); no verdict is NO_VERDICT, below. There is no third round: a second
   // FAIL calls for a different approach or author (process/doctrine/fix-execution.md § A.5c).
@@ -499,10 +503,10 @@ async function runIssue(issue) {
   if (formedVerdict(qa) && !isPass(qa.verdict)) {
     log(`${issue.id}: QA ${qa.verdict} — one bounded fix round`)
     const notes = `${(qa.unmet_ac || []).join('\n')}\n${qa.notes || ''}`
-    dev = await leg(devPrompt(issue, notes), provision(`dev-fix:${issue.id}`, issue.phase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
+    dev = await leg(devPrompt(issue, notes), provision(`dev-fix:${issue.id}`, wavePhase, issue.devModel, issue.devEffort, issue.devAgentType, DEV_SCHEMA, !issue.docsPath))
     if (!devAnswered(dev)) return devReturnedNothing(issue, 'dev-fix', dev)
     if (dev.status === 'dev_complete') {
-      qa = await leg(qaPrompt(issue), provision(`qa2:${issue.id}`, issue.phase, issue.qaModel, issue.qaEffort, issue.qaAgentType, QA_SCHEMA))
+      qa = await leg(qaPrompt(issue), provision(`qa2:${issue.id}`, wavePhase, issue.qaModel, issue.qaEffort, issue.qaAgentType, QA_SCHEMA))
     }
   }
   // The halt keys on the VERDICT, never on the landing: a deferred landing is a success. No
@@ -546,6 +550,16 @@ const WAVES = [
   { phase: 'Wave1', halt: 'wave1', issues: ARGS.wave1 ?? [] },
   { phase: 'Wave2', halt: 'wave2', issues: ARGS.wave2 ?? [] },
 ]
+// An issue's legs are provisioned under the phase of the wave it sits in (runIssue's second argument), so an
+// issue's own `phase` is optional and, given, must be that wave's title: a value naming the other wave or a
+// title meta.phases does not declare would file the legs under the wrong group.
+{
+  const wrongPhase = []
+  for (const w of WAVES) for (const it of w.issues) {
+    if (it && typeof it === 'object' && it.phase !== undefined && it.phase !== w.phase) wrongPhase.push(`${w.halt}:${it.id || '<no id>'}.phase=${JSON.stringify(it.phase)}`)
+  }
+  if (wrongPhase.length) throw new Error(`wave-runner: an issue's phase is its wave's own (${WAVES.map(w => `${w.halt} is ${w.phase}`).join(', ')}), or omitted: ${wrongPhase.join(', ')}`)
+}
 
 for (const [wi, w] of WAVES.entries()) {
   phase(w.phase)
@@ -561,7 +575,7 @@ for (const [wi, w] of WAVES.entries()) {
   // NEVER DROP AN ISSUE. parallel() resolves a thunk whose agent() threw to null, and dropping the
   // nulls would let the wave pass over unfinished work. A throw leg() marked is LEG_ABORTED, a stray
   // null is named the same way, and an unmarked throw (the runner's own bug) is re-thrown.
-  const out = (await parallel(go.map(i => () => runIssue(i).catch(e =>
+  const out = (await parallel(go.map(i => () => runIssue(i, w.phase).catch(e =>
     (e && e[LEG_THREW])
       ? { id: i.id, outcome: OUTCOME.LEG_ABORTED, error: `${e[LEG_THREW]}: ${e.message}` }
       : { id: i.id, runnerBug: e }))))

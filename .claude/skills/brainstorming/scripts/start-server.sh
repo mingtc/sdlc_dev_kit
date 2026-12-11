@@ -7,7 +7,7 @@
 #
 # Options:
 #   --project-dir <path>  Store session files under <path>/.brainstorm/
-#                         instead of /tmp. Files persist after server stops.
+#                         instead of the temp directory ($TMPDIR, else /tmp). Files persist after server stops.
 #   --host <bind-host>    Host/interface to bind (default: 127.0.0.1).
 #                         Use 0.0.0.0 in remote/containerized environments.
 #   --url-host <host>     Hostname shown in returned URL JSON.
@@ -81,7 +81,10 @@ if [[ -n "$PROJECT_DIR" ]]; then
   SESSION_DIR="${PROJECT_DIR}/.brainstorm/${SESSION_ID}"
 else
   # Owner-only and unguessable: a name built from a pid and a clock is one another local user can list or guess.
-  SESSION_DIR="$(mktemp -d /tmp/brainstorm.XXXXXXXXXX)" || { echo '{"error": "could not create a session directory under /tmp"}'; exit 1; }
+  # The temp directory is the machine's own ($TMPDIR, /tmp when it names nothing): a sandbox that sets TMPDIR may
+  # allow writes nowhere else.
+  TMP_ROOT="${TMPDIR:-/tmp}"; TMP_ROOT="${TMP_ROOT%/}"; TMP_ROOT="${TMP_ROOT:-/tmp}"
+  SESSION_DIR="$(mktemp -d "${TMP_ROOT}/brainstorm.XXXXXXXXXX")" || { echo '{"error": "could not create a session directory under the temp directory"}'; exit 1; }
 fi
 
 STATE_DIR="${SESSION_DIR}/state"

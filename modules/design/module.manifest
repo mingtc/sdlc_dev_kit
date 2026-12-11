@@ -77,7 +77,6 @@ file: scripts/design/vendor/material-color-utilities/utils/color_utils.js -> scr
 file: scripts/design/vendor/material-color-utilities/utils/image_utils.js -> scripts/design/vendor/material-color-utilities/utils/image_utils.js
 file: scripts/design/vendor/material-color-utilities/utils/math_utils.js -> scripts/design/vendor/material-color-utilities/utils/math_utils.js
 file: scripts/design/vendor/material-color-utilities/utils/string_utils.js -> scripts/design/vendor/material-color-utilities/utils/string_utils.js
-file: scripts/design/vendor/material-color-utilities/utils/test_utils.js -> scripts/design/vendor/material-color-utilities/utils/test_utils.js
 file: scripts/design/vendor/material-color-utilities/utils/theme_utils.js -> scripts/design/vendor/material-color-utilities/utils/theme_utils.js
 arm: check-board.d/50-design-drift.sh -> 50-design-drift.sh
 move-check: move-check.d/50-design-pin.sh -> in_progress/50-design-pin.sh

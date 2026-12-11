@@ -320,6 +320,27 @@ DM_ACS_EOF
 }
 
 # =============================================================================
+# CASE — NO VENDORED FILE IS A TEST HELPER THAT CANNOT LOAD.
+#   The vendored colour package's NOTICE says its tests are not kept; a helper that imports the test runner
+#   (jasmine) is a file that throws when anything loads it, and the manifest would place it in every project
+#   that enables the module. Operand: the module's own vendor directory and module.manifest, read as shipped.
+# =============================================================================
+case_no_vendored_file_is_a_test_helper_that_cannot_load() {
+  cf_reset
+  local L="the design module's vendored files include no test helper: none imports jasmine, none is named as a test file, and module.manifest places none"
+  if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
+  local m="$REAL_REPO_ROOT/modules/design" hits
+  [ -d "$m/scripts/design/vendor" ] || { cf "(prereq) modules/design/scripts/design/vendor is absent"; finish "$L"; return; }
+  hits="$(grep -rlE "^import (.* from )?'jasmine'" "$m/scripts/design/vendor" || true)"
+  [ -z "$hits" ] || cf "(a) a vendored file imports jasmine, which no project has, so it cannot load: $(printf '%s' "$hits" | tr '\n' '|' | cut -c1-200)"
+  hits="$(find "$m/scripts/design/vendor" -type f \( -name 'test_*' -o -name '*_test.*' -o -name '*.spec.*' \) || true)"
+  [ -z "$hits" ] || cf "(b) a vendored test file is kept although the NOTICE says no tests are: $(printf '%s' "$hits" | tr '\n' '|' | cut -c1-200)"
+  hits="$(grep -E '^file:.*/(test_[^/ ]*|[^/ ]*_test[.][^/ ]*|[^/ ]*[.]spec[.][^/ ]*) ' "$m/module.manifest" || true)"
+  [ -z "$hits" ] || cf "(c) module.manifest places a test file: $(printf '%s' "$hits" | tr '\n' '|' | cut -c1-200)"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — NO SHIPPED DESIGN TEXT TELLS A ROLE TO RENDER THE PINNED SIDE WHILE THE RENDERER IS NOT PLACED.
 #   While module.manifest places no scripts/design/render.py, no file of the module (its own test cases excepted)
 #   says `git archive`, "render the pinned", "renders the pinned", "QA renders" or "render the build", and the QA
