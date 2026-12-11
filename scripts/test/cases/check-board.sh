@@ -5490,6 +5490,69 @@ case_check_board_graduation_reads_the_hooks_path_back() {
 }
 
 # =============================================================================
+# CASE — arm [g] REPORTS A CLAUDE.md OR CLAUDE.local.md THAT SHADOWS AGENTS.md. Claude Code reads AGENTS.md only when
+# no CLAUDE.md or CLAUDE.local.md is in the working directory or above it, so one that lacks the line `@AGENTS.md` leaves the
+# project without its instructions. A report line only: the verdict is the same in every run.
+# Rows: (a) no such file: no line; (b) one at the project root with the line: no line; (c) one at the root without it: a ⚠ line
+# naming the file and the line to add, and the verdict unmoved; (d) the same in a PARENT directory of the project, and
+# CLAUDE.local.md the same way; (e) the line added to each: no line again.
+# =============================================================================
+case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
+  cf_reset
+  make_sandbox
+  seed_issue todo "$SB_PREFIX-434" shadowwatch chore "Shadow watch"
+  publish_sandbox
+
+  local d out sec v0 v1 w t
+  # The fixture writes only under the sandbox; a file already above it would make row (a) unjudgeable.
+  t="$(cd "$SB_TMP" && pwd -P)"; w="$(cd "$SB_WORK" && pwd -P)"   # the arm prints the resolved path
+  d="$t"
+  while [ "$d" != / ]; do
+    [ ! -e "$d/CLAUDE.md" ] && [ ! -e "$d/CLAUDE.local.md" ] || _fixture_die "a CLAUDE file already sits in $d, above the sandbox, so row (a) could not be judged"
+    d="$(dirname "$d")"
+  done
+
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+  printf '%s\n' "$sec" | grep 'enabled by:' >/dev/null || _fixture_die "the arm is not enabled, so the report line could not be judged: $sec"
+  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(a) no CLAUDE file exists, yet the arm printed a CLAUDE line: $sec"
+  v0="$(printf '%s\n' "$out" | grep '^── board-drift:')"
+
+  # (b) the project root's file holds the line.
+  printf '# Project\n@AGENTS.md\n' > "$SB_WORK/CLAUDE.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(b) CLAUDE.md holds @AGENTS.md, yet the arm printed a CLAUDE line: $sec"
+
+  # (c) the project root's file does not.
+  printf '# Project\nNo import here.\n' > "$SB_WORK/CLAUDE.md"
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+  printf '%s\n' "$sec" | grep -F "$w/CLAUDE.md" | grep -F '⚠' | grep -F '@AGENTS.md' >/dev/null \
+    || cf "(c) CLAUDE.md at the project root holds no @AGENTS.md line, and the arm did not print a ⚠ line naming it and the line to add: $sec"
+  printf '%s\n' "$sec" | grep -F 'Next:' | grep -F 'CLAUDE.md' >/dev/null || cf "(c) the line names no Next: act: $sec"
+  v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"
+  [ "$v1" = "$v0" ] || cf "(c) the report line moved the verdict: '$v0' became '$v1'"
+
+  # (d) the file is in a parent directory of the project; and a CLAUDE.local.md.
+  printf '# Project\n@AGENTS.md\n' > "$SB_WORK/CLAUDE.md"
+  printf 'parent notes\n' > "$SB_TMP/CLAUDE.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep -F "$t/CLAUDE.md" | grep -F '⚠' >/dev/null \
+    || cf "(d) a CLAUDE.md without @AGENTS.md in the project's parent directory was not reported: $sec"
+  printf '%s\n' "$sec" | grep -F "$w/CLAUDE.md" >/dev/null && cf "(d) the root's CLAUDE.md, which holds the line, was reported: $sec"
+  printf 'local notes\n' > "$SB_WORK/CLAUDE.local.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep -F "$w/CLAUDE.local.md" | grep -F '⚠' >/dev/null \
+    || cf "(d) a CLAUDE.local.md without @AGENTS.md at the project root was not reported: $sec"
+
+  # (e) the line added: the same files, nothing reported.
+  printf '@AGENTS.md\n' >> "$SB_TMP/CLAUDE.md"; printf '@AGENTS.md\n' >> "$SB_WORK/CLAUDE.local.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(e) every CLAUDE file holds @AGENTS.md now, yet the arm printed a CLAUDE line: $sec"
+
+  finish "arm [g] reports a CLAUDE.md or CLAUDE.local.md without the line @AGENTS.md, at the project root or above it, naming the file and the line to add; one with the line, or none, prints nothing; the verdict does not move"
+  teardown
+}
+
+# =============================================================================
 # CASE — A LINE OPENING `**Answer` INSIDE A QUESTION'S OWN TEXT IS NO ANSWER. ask.sh writes the question
 # text, then its `**To answer:**` line; only a block below that line is the principal's. Both readers
 # of an answer, check-board arm [t] and register-commit.sh's unlanded-answer guard, count it only there.

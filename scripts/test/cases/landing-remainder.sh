@@ -403,7 +403,7 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   cf_reset
   local L="finish-pr.sh's squash-conflict Next hands the branch back to its Dev to rebase on the trunk and names the re-run, with no kanban-worktree merge, commit or push; the printed route, followed, lands the branch"
   make_sandbox
-  local id="$SB_PREFIX-963" br out rc mvback rebase nxt devline park
+  local id="$SB_PREFIX-963" br out rc mvback handback rebase nxt devline park
   seed_issue dev_complete "$id" clash chore "A squash conflict" "feature/$id-clash"
   publish_sandbox
   seed_branch "$id" clash "conf-$id.txt"   # the branch adds conf-$id.txt ("a real change")
@@ -427,8 +427,11 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   case "$devline" in *"in in_progress"*) cf "(a) the Dev step leaves ${id} in in_progress while it waits on the operator's act" ;; esac
   origin_has_path "conf-$id.txt" && [ "$(git -C "$SB_WORK" show "origin/$SB_TRUNK:conf-$id.txt")" = "trunk side" ] || cf "(a) the trunk's copy changed although the landing was refused"
   # (b) the route as printed. The send-back, then the Dev's rebase (conflict resolved), push and hand-off, then the re-run.
-  mvback="$(printf '%s\n' "$nxt" | sed -n "s|.*\('[^']*move-issue.sh' ${id} in_progress .*\)$|\1|p" | head -1)"
-  [ -n "$mvback" ] || cf "(b) no move-issue.sh ${id} in_progress line to follow in the Next"
+  # THE SPELLING the unattended profile's allow rules match: the hand-back reads `./scripts/move-issue.sh`, never a path to the script's directory.
+  handback="$(printf '%s\n' "$nxt" | grep -F 'in_progress --role' | head -1)"
+  mvback="$(printf '%s\n' "$nxt" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh ${id} in_progress .*\)$|\1|p" | head -1)"
+  [ -n "$mvback" ] || cf "(b) no ./scripts/move-issue.sh ${id} in_progress line to follow in the Next: $(printf '%s' "$handback" | cut -c1-300)"
+  case "$handback" in *"'"*move-issue.sh*|*" /"*move-issue.sh*) cf "(b) the send-back prints an absolute path to move-issue.sh, which the unattended profile does not allow: $(printf '%s' "$handback" | cut -c1-300)" ;; esac
   if [ -n "$mvback" ]; then
     rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$mvback" ) >"$SB_TMP/follow-c1.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -eq 0 ] || cf "(b) the printed send-back failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-c1.out" | cut -c1-300)"
