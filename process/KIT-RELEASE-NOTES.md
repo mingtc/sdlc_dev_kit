@@ -294,6 +294,12 @@ columns and never the cards.*
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.14.6] — 2026-12-11
+
+Linux: tested — the kit's self-test ran on Linux 5.15.153.1-microsoft-standard-WSL2 x86_64 at 365229ca, the commit this release was cut from: 1060 PASS, 0 FAIL, 4 SKIP.
+
 ### Action required
 
 - **If your project runs unattended and its binding gate is a live run of the service: write `scripts/run-it.sh`. Whatever your gate, carry the new rules into any copy of the unattended profile you keep.** Starting a service with its settings takes `env`, a `VAR=` prefix, `go run`, a background start, `sleep` or `kill`, and no exact allow rule can permit those without permitting every command, so an unattended Dev was refused every spelling of the run and parked its card. The run now has one spelling the profile allows, `./scripts/run-it.sh`: a script you write that starts the service with its settings, probes it, stops it and exits non-zero on a failed probe (`PROJECT.md` § The binding gate). Make it executable, and name it in your `PROJECT.md`'s Run it row. In a copy of `.claude/settings.unattended.json.example` that you edited or launch with, add `"Bash(./scripts/run-it.sh)"` to `allow` and `"Edit(scripts/run-it.sh)"` to `deny`. The deny keeps an unattended session or leg from rewriting its own proof where it works, since a path rule resolves against its own directory; a copy edited from outside it matches no rule, and QA's review of the diff is what stands there. A card that must change the script parks with a question. To let a Dev edit `.env.example`, also replace the two `.env.*` deny rules with the `.env.local` and `.env.*.local` pairs the shipped file holds. `./scripts/check-board.sh`'s new `[w]` arm reads the row against your copy.
@@ -311,13 +317,4 @@ columns and never the cards.*
 - **The release history says where an older release's full notes are.** `process/KIT-RELEASE-HISTORY.md` carries only the Action required entries; its header now says the rest is `process/KIT-RELEASE-NOTES.md` inside that release's zip, and that your project's git history holds the notes of every version it has had. Nothing to do.
 - **The Architect role doc no longer has a blank for the paths that count as code.** It cites `CODE_GLOBS` in `scripts/config.sh`, which is the one list. If you had written paths there, check that `CODE_GLOBS` holds them.
 - **The upgrade's checklist says plainly when an open card has nothing to check.** For a card that names no branch, its item now reads "its card names no branch; there is nothing to check by hand: mark this", and the count of stamped files that could not be shown to hold only stamps names the files beside it. Nothing to do: mark the item as before.
-
-## [0.14.5] — 2026-12-10
-
-Linux: not tested — this release was cut without a run of the kit's self-test on Linux at its commit.
-
-### Changed
-
-- **An unattended session that is refused a call is now told to carry on, once per new refusal.** Under `--permission-mode dontAsk` the harness's refusal text tells the model to stop and let the user decide, and nobody is there to decide, so one improvised spelling (a braced `${NAME}` expansion, or `printenv` of a name the profile does not allow) ended a whole session. `scripts/hooks/stop-ask.sh`, the Stop hook the unattended profile already wires, now also reads the session's transcript when the model tries to stop (and the files of any leg it dispatched): if a call was refused since the last time the hook blocked, it blocks the stop once and says that the refusal covered that spelling only however it is worded, not to repeat it, to run the command the skill gives exactly as written, one command per call, to read files with the Read tool, and to carry on with the board. It blocks again only after a NEW refusal. A transcript it cannot read, or a block it cannot find in it, allows the stop and prints one line on stderr. A refusal by a PreToolUse hook, such as the role gate's, is left to that hook's own message. Nothing to do: the profile's `hooks.Stop` entry is unchanged, so an upgrade that replaces the hook script is the whole change; a copy of the profile you edited needs no edit. `/orchestrate`'s step 0 now also gives `printenv KIT_UNATTENDED` as its own call, the spelling the profile allows for reading the unattended flag.
-- **`next-id.sh` reports a stray argument as `Unknown arg` and exits 1, like the card creators; an unknown option still exits 2.** A script of yours that reads exit 2 from a stray `next-id.sh` argument reads 1 now. Several refusals' `Next:` lines also name a better route: `register-commit.sh` names a path that is a symbolic link to nothing, a card-column move is two separate calls, a checkout already at the trunk tip gets the scratch-worktree route, and `kit-manifest.sh` and `check-board.sh` count `--help` among their options. The `--help` of `move-issue.sh`, `subtask.sh`, `archive.sh`, `kit-init.sh`, `release.sh`, `next-id.sh` and `check-board.sh` states its exit statuses.
 
