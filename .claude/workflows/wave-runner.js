@@ -124,7 +124,7 @@ const issueShape = (it, at) => {
     if (inMain.length > 1) shared.push(`${w} puts ${inMain.length} issues in the main checkout (${inMain.map(it => it.id).join(', ')})`)
   }
   if (shared.length) {
-    throw new Error(`wave-runner: ${shared.join('; ')}. A wave's legs run in parallel and the main checkout belongs to one of them: set worktreeMode on every other issue of the wave (attended only), or run the issues serially with tranche-runner.js.`)
+    throw new Error(`wave-runner: ${shared.join('; ')}. A wave's legs run in parallel and the main checkout belongs to one of them: set worktreeMode on every other code issue of the wave (attended only); a docsPath issue cannot take worktreeMode, so a wave holds at most one docsPath issue, beside worktreeMode code issues; or run the issues serially with tranche-runner.js.`)
   }
   const strays = []
   for (const w of ['wave1', 'wave2']) {

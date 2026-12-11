@@ -10,7 +10,7 @@ export const meta = {
 
 // args: { repo, trunk?, remote?, gateCmd?, codePaths?, goldenPaths?, liveRules?, driftRule?,
 //         defaultModel?, defaultEffort?,
-//         issues: [{id, branch, title, devModel, devEffort, qaModel, qaEffort,
+//         issues: [{id, branch (omitted with docsPath), title (the briefs'), devModel, devEffort, qaModel, qaEffort,
 //                   devAgentType?, qaAgentType?, gates?, depends_on?, extraDev?, extraQA?,
 //                   role?, docsPath?, parkable?, signoff?, tier?}] }
 //

@@ -1946,6 +1946,7 @@ case_wave_runner_refuses_a_wave_that_shares_one_checkout() {
   local A='{"id":"ZZ-1","branch":"b1","title":"t"}' B='{"id":"ZZ-2","branch":"b2","title":"t"}' C='{"id":"ZZ-3","branch":"b3","title":"t"}'
   local BW='{"id":"ZZ-2","branch":"b2","title":"t","worktreeMode":"self"}' CW='{"id":"ZZ-3","branch":"b3","title":"t","worktreeMode":"self"}'
   local DW='{"id":"ZZ-4","title":"t","docsPath":true,"worktreeMode":"self"}'
+  local D5='{"id":"ZZ-5","title":"t","docsPath":true}' D6='{"id":"ZZ-6","title":"t","docsPath":true}'
   # <what the refusal must say>|<wave1 issues>|<wave2 issues>; an empty "what" is a CONTROL that must run
   while IFS='|' read -r what w1 w2; do
     [ -n "$w1" ] || continue
@@ -1964,10 +1965,27 @@ wave1 puts 3 issues in the main checkout (ZZ-1, ZZ-2, ZZ-3)|$A,$B,$C|
 wave1 puts 2 issues in the main checkout (ZZ-1, ZZ-3)|$A,$BW,$C|
 wave2 puts 2 issues in the main checkout (ZZ-2, ZZ-3)|$A|$B,$C
 docsPath and worktreeMode|$A|$DW
+wave1 puts 2 issues in the main checkout (ZZ-1, ZZ-2)|$A,$B|
+wave1 puts 2 issues in the main checkout (ZZ-5, ZZ-6)|$D5,$D6|
+-|$D5,$BW|
 -|$A,$BW|$C
 -|$A|
 -|$AW,$BW|$CW
 ROWS
+  # Two docsPath issues: the remedy must say a docsPath issue cannot take worktreeMode, and name the way out.
+  out="$(node "$stub" "$wf" "{\"repo\":\"/tmp/x\",\"wave1\":[$D5,$D6]}" 2>&1)"
+  case "$out" in
+    *'a docsPath issue cannot take worktreeMode'*'tranche-runner.js'*) ;;
+    *) cf "two docsPath issues in one wave got a remedy that does not say a docsPath issue cannot take worktreeMode, or does not name tranche-runner.js: $(printf '%s' "$out" | cut -c1-300)" ;;
+  esac
+  # ABLATION (the docsPath half): the docsPath-and-worktreeMode test made never-true must let that issue run.
+  abl="$dir/abl-docs-wave-runner.js"
+  sed 's/if (it\.docsPath && it\.worktreeMode)/if (false \&\& it.docsPath \&\& it.worktreeMode)/' "$wf" > "$abl"
+  if cmp -s "$abl" "$wf"; then cf "(ablation) 'if (it.docsPath && it.worktreeMode)' is not in wave-runner.js — re-anchor this case"
+  else
+    out="$(node "$stub" "$abl" "{\"repo\":\"/tmp/x\",\"wave1\":[$A],\"wave2\":[$DW]}" 2>&1)"
+    case "$out" in *'"ok":true'*) ;; *) cf "(ablation) with the docsPath-and-worktreeMode test removed the runner still refused that issue — the case cannot see the guard: $(printf '%s' "$out" | cut -c1-160)" ;; esac
+  fi
   # ABLATION: the count made unreachable must let three issues share the checkout.
   abl="$dir/abl-wave-runner.js"
   sed 's/inMain\.length > 1/inMain.length > 99/' "$wf" > "$abl"
