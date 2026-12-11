@@ -34,8 +34,8 @@ that triggers the advisory is `QA_COMPLETE_THRESHOLD` in **`scripts/config.sh`**
 place `scripts/check-board.sh` reads it from; a number written in your adapter changes
 nothing. The sweep commits as the `ARCHIVE_ROLE` seat (default `Orchestrator`): on a
 project whose declared role set lacks that tag, run
-`ARCHIVE_ROLE=<tag> ./scripts/archive.sh --apply` with a tag the set holds. What the adapter DOES record is whether this sweep is run here at all —
-[`AGENTS.md`](AGENTS.md) § "What is ON and what is OFF here".
+`ARCHIVE_ROLE=<tag> ./scripts/archive.sh --apply` with a tag the set holds. The adapter records only why
+the value is what it is: its § "What is ON and what is OFF here" ([`AGENTS.md`](AGENTS.md), from SEED step 5).
 
 **The heading below is format law and exists from day one, empty.** The sweep
 inserts directly beneath it, and the initializer's already-lived refusal counts
