@@ -1127,6 +1127,9 @@ case_stop_ask_hook_classifies_turn_endings() {
   _t_pathdeny() {   # <prompt id> <timestamp> <sidechain: true|false> — a path deny rule's refusal: the same object, NO toolDenialKind
     printf '{"parentUuid":"u0","isSidechain":%s,"promptId":"%s","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"<tool_use_error>File is in a directory that is denied by your permission settings (fixture text).</tool_use_error>","is_error":true,"tool_use_id":"toolu_fp"}]},"uuid":"p-%s","timestamp":"%s","toolUseResult":"Error: File is in a directory that is denied by your permission settings (fixture text).","sourceToolAssistantUUID":"a0","permissionDecision":{"decision":"reject","source":"config","reasonType":"rule","ruleSource":"flagSettings","reasonCode":"rule:flagSettings"},"userType":"external","cwd":"/fixture","sessionId":"S"}\n' "$3" "$1" "$2" "$2"
   }
+  _t_accept() {   # <prompt id> <timestamp> — an ACCEPTED call's row: the same object with "decision":"accept", and a result that holds the word reject
+    printf '{"parentUuid":"u0","isSidechain":false,"promptId":"%s","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok","is_error":false,"tool_use_id":"toolu_fa"}]},"uuid":"ac-%s","timestamp":"%s","toolUseResult":{"stdout":"{\\"decision\\":\\"reject\\"}","stderr":"","decision":"reject"},"sourceToolAssistantUUID":"a0","permissionDecision":{"decision":"accept","source":"config","reasonType":"rule","ruleSource":"flagSettings","reasonCode":"rule:flagSettings"},"userType":"external","cwd":"/fixture","sessionId":"S"}\n' "$1" "$2" "$2"
+  }
   _t_stopblock() {   # <timestamp> [<hook name>]
     printf '{"parentUuid":"u1","isSidechain":false,"attachment":{"type":"hook_blocking_error","hookName":"%s","toolUseID":"x","hookEvent":"%s","blockingError":{"blockingError":"fixture reason","command":"stop-ask.sh"}},"type":"attachment","uuid":"b-%s","timestamp":"%s","sessionId":"S"}\n' "${2:-Stop}" "${2:-Stop}" "$1" "$1"
   }
@@ -1134,7 +1137,7 @@ case_stop_ask_hook_classifies_turn_endings() {
     printf '{"type":"api-request-blob","sessionId":"S","hash":"h1","messages":[{"role":"user","content":[{"type":"tool_result","content":"Permission to use Bash has been denied (fixture text).","is_error":true,"tool_use_id":"toolu_fx"}]}]}\n'
   }
   _t_quote() {   # a tool result that only QUOTES the denial's fields: inside a JSON string, so every quote is escaped
-    printf '%s\n' '{"parentUuid":"u2","isSidechain":false,"promptId":"11111111-1111-4111-8111-111111111111","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"a refusal is written as {\"type\":\"user\",\"toolDenialKind\":\"permission-rule\",\"permissionDecision\":{\"decision\":\"reject\",\"source\":\"config\"}} in the transcript","tool_use_id":"toolu_q"}]},"uuid":"q1","timestamp":"2026-01-01T10:00:03.000Z"}'
+    printf '%s\n' '{"parentUuid":"u2","isSidechain":false,"promptId":"11111111-1111-4111-8111-111111111111","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"a refusal is written as {\"type\":\"user\",\"toolDenialKind\":\"permission-rule\",\"permissionDecision\":{\"decision\":\"reject\",\"source\":\"config\"}} in the transcript","tool_use_id":"toolu_q"}]},"uuid":"q1","timestamp":"2026-01-01T10:00:03.000Z","permissionDecision":{"decision":"accept","source":"config","reasonType":"rule","ruleSource":"flagSettings","reasonCode":"rule:flagSettings"}}'
   }
   _t_chatter() {   # an ordinary assistant row: <prompt id> <timestamp>
     printf '{"parentUuid":"u0","isSidechain":false,"promptId":"%s","type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"working"}]},"uuid":"a-%s","timestamp":"%s"}\n' "$1" "$2" "$2"
@@ -1254,6 +1257,11 @@ case_stop_ask_hook_classifies_turn_endings() {
 " SUBLINES= WFLINES="$(_t_pathdeny "$P2" "$T2" true)
 " WANT_SUBSTR='do not reach it with another tool' WANT_ERR= \
     _t_row den-path-deny-workflow-leg-blocks block "$P1" false
+  # an ACCEPTED call of this prompt: its row holds "type":"user", the permissionDecision object and "source":"config" like a refusal,
+  # and a structured result holding "decision":"reject" outside the object; only the object's own decision tells them apart: ALLOW
+  MAINLINES="$(_t_chatter "$P1" "$T1"; _t_accept "$P1" "$T2")
+" SUBLINES= WFLINES= WANT_SUBSTR= WANT_ERR=none \
+    _t_row den-accepted-call-allows allow "$P1" false
   # a refusal written under another toolDenialKind (an auto mode classifier's) with the same object: BLOCK; the key is the object
   MAINLINES="$(_t_chatter "$P1" "$T1"; _t_denial "$P1" "$T2" false | sed 's/"toolDenialKind":"permission-rule"/"toolDenialKind":"automode-blocked"/')
 " SUBLINES= WFLINES= WANT_SUBSTR='printenv KIT_UNATTENDED' WANT_ERR=none \

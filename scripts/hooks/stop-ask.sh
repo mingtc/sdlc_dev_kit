@@ -18,8 +18,9 @@
 # from the transcript, not from that flag. What it reads, and nothing else (it never reads the harness's
 # prose, which differs by version and mode):
 #   KEY      a transcript row (one JSON object per line) that holds, UNESCAPED, "type":"user",
-#            "permissionDecision":{, "decision":"reject" and "source":"config" (the row's permissionDecision
-#            object; a PreToolUse hook's deny, such as the role gate's, is written with the same decision but
+#            "permissionDecision":{ and, INSIDE that object (up to its first "}"; the object is flat),
+#            "decision":"reject" and "source":"config" (an accepted call's row holds the same object with
+#            "decision":"accept", so the decision is what tells them apart); a PreToolUse hook's deny, such as the role gate's, is written with the same decision but
 #            "source":"hook", and names its own route, so it is not this arm's). NOT "toolDenialKind": a call a
 #            path deny rule refused (an Edit, Write or Read of a denied file) is written with the same object
 #            and no toolDenialKind, so a key on that field never saw one,
@@ -47,7 +48,8 @@
 # no rewritten spelling gets past (process/contracts/stop-ask.md § 2): it says the refusal covers that
 # spelling only however the harness words it (each call is judged on its own; a live replay read the harness's
 # "Permission to use Bash has been denied" as all of Bash and stopped), that the next step's own command is not
-# a workaround, that a refused file is refused to every tool (a path rule names the file, not the spelling),
+# a workaround, that a refused Edit, Write or Read covers the file, not the spelling, so the file is not reached with another
+# tool and a card that needs it files that and parks,
 # not to repeat the refused command (a live replay repeated it and was refused again),
 # to run the command the skill gives as written, one per call, to read files with the
 # Read tool, and to carry on. Each block follows a refusal the session has not yet been told about, so the
@@ -134,10 +136,9 @@ _denial_is_new() {
   # The main file is named through the environment, which awk does not un-escape as it does a -v value.
   hit="$(STOP_ASK_MAIN="$tp" LC_ALL=C awk -v pid="$pid" -v since="$since" '
     function stamp(s,   i, r) { i = index(s, "\"timestamp\":\""); if (!i) return ""; r = substr(s, i + 13); return substr(r, 1, index(r, "\"") - 1) }
-    index($0, "\"permissionDecision\":{") == 0 { next }
-    index($0, "\"decision\":\"reject\"") == 0 { next }
-    index($0, "\"source\":\"config\"") == 0 { next }
     index($0, "\"type\":\"user\"") == 0 { next }
+    { o = index($0, "\"permissionDecision\":{"); if (o == 0) next; obj = substr($0, o); obj = substr(obj, 1, index(obj, "}")) }
+    index(obj, "\"decision\":\"reject\"") == 0 || index(obj, "\"source\":\"config\"") == 0 { next }
     pid != "" && FILENAME == ENVIRON["STOP_ASK_MAIN"] && index($0, "\"promptId\":\"" pid "\"") == 0 { next }
     { t = stamp($0); if (since == "" || (t "") > (since "")) { print "1"; exit } }' "$@")" || { _note "could not read the transcript or a leg's file under ${tp%.jsonl}; the denial arm did not run"; return 2; }
   [ "$hit" = "1" ]
@@ -145,7 +146,7 @@ _denial_is_new() {
 
 if _denial_is_new; then
   # The reason is embedded in JSON unescaped, so it must hold no double quote and no backslash.
-  denial_reason="A tool call was refused by the harness (this session's, or a leg's it dispatched). However the refusal is worded, it covers that spelling only, never the session or the work: each call is judged on its own, a command this project's unattended profile allows still runs, and running the next step's own command is not a workaround. A refused Edit, Write or Read of a file is the exception: the profile denies that file, so do not reach it with another tool; work without it. The refusal is not a reason to stop or to wait for anyone: nobody is here to decide. Do not repeat the refused command: the same spelling is refused again. Run the command the skill or role doc gives, exactly as written, one command per call (for example printenv KIT_UNATTENDED reads the unattended flag; do not join it to another command, wrap it in echo or add a prefix), read files with the Read tool, and carry on with the board. If the refused step was not essential, take the next step without it. A live run of the service has one allowed spelling, ./scripts/run-it.sh: if it is missing or cannot do this run, file the command the run needs with scripts/ask.sh, for whoever owns the unattended profile to allow, and park the card."
+  denial_reason="A tool call was refused by the harness (this session's, or a leg's it dispatched). However the refusal is worded, it covers that spelling only, never the session or the work: each call is judged on its own, a command this project's unattended profile allows still runs, and running the next step's own command is not a workaround. A refused Edit, Write or Read of a file is the exception: the refusal covers the file, so do not reach it with another tool; if the work needs that file, file the need with scripts/ask.sh and park the card. The refusal is not a reason to stop or to wait for anyone: nobody is here to decide. Do not repeat the refused command: the same spelling is refused again. Run the command the skill or role doc gives, exactly as written, one command per call (for example printenv KIT_UNATTENDED reads the unattended flag; do not join it to another command, wrap it in echo or add a prefix), read files with the Read tool, and carry on with the board. If the refused step was not essential, take the next step without it. A live run of the service has one allowed spelling, ./scripts/run-it.sh: if it is missing or cannot do this run, file the command the run needs with scripts/ask.sh, for whoever owns the unattended profile to allow, and park the card."
   printf '{"decision":"block","reason":"%s"}' "$denial_reason"
   exit 0
 fi

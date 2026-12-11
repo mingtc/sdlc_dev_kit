@@ -46,8 +46,8 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   that the transcript does not show where the arm looks (a harness that renamed the block's trace), and
   without the trace every stop would re-block the same refusal until the session's caps ended it.
 - **What the denial arm keys on is stated, and it is a field, not prose.** A denial is a transcript
-  row (one JSON object per line) that holds, unescaped, `"type":"user"`, `"permissionDecision":{`,
-  `"decision":"reject"` and `"source":"config"`, and, in the payload's own transcript when the payload
+  row (one JSON object per line) that holds, unescaped, `"type":"user"` and `"permissionDecision":{`, with
+  `"decision":"reject"` and `"source":"config"` inside that object, and, in the payload's own transcript when the payload
   names a `prompt_id`, `"promptId":"<that id>"`. It is never `is_error` alone, and never the harness's wording. A PreToolUse
   hook's deny (the role gate's, for one) is written with the same decision but
   `"source":"hook"`, and is not this arm's: that hook prints its own route. *Why:* the transcript also holds
@@ -59,7 +59,8 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   the profile denies) is written with the same object and no `toolDenialKind`, so the arm never blocked for one, in the
   main transcript or a leg's; and a refusal written under another `toolDenialKind` (an auto mode classifier's, a command
   the harness could not check before it ran) was missed the same way. On the pinned harness's transcripts, every row
-  that held the object's reject and config unescaped was a refusal row of the session or of a leg; no other row did.
+  that held the object's reject and config unescaped was a refusal row of the session or of a leg; no other row did. An accepted call's row holds the same object
+  with `"decision":"accept"`, so the decision is read inside the object, never anywhere in the row.
 - **A dispatched leg's refusal is read from where it is written.** A leg's (subagent's) denial is not
   in the payload's `transcript_path` file: an Agent's leg writes it to
   `${transcript_path%.jsonl}/subagents/agent-*.jsonl`, a Workflow's legs to
@@ -76,7 +77,8 @@ kit cannot predict it), and it tells the session what a refusal means and how to
 - **A denial block names the route and lists nothing else.** It says that the refusal covers that
   spelling only, never the session, however the harness words it (each call is judged on its own, a
   command the unattended profile allows still runs, and the next step's own command is not a
-  workaround), except a refused Edit, Write or Read of a file, which the profile denies to every tool; not to repeat
+  workaround), except a refused Edit, Write or Read of a file, which covers the file: not to reach it with another tool,
+  and, when the work needs it, to file that with `scripts/ask.sh` and park the card; not to repeat
   the refused command; to run the command the skill
   gives exactly as written, one command per call; to read files with the Read tool; to carry on with
   the board; and that a live run's one spelling is `./scripts/run-it.sh`, without which the run's
@@ -90,7 +92,9 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   gets past; sessions that met one parked their cards and asked a question nobody who could widen the
   profile read, so it names the live run's script and who owns the rest. *Amended again:* once the key read a path
   rule's refusal, "that spelling only" would have told a session refused a denied file that another tool may reach it;
-  a path rule names the file, not the spelling, so the reason says so.
+  a path rule names the file, not the spelling, so the reason says so, and routes a card that needs the file the way
+  `dev.md`'s line on a denied call does. (The profile's rules are not a boundary; the reason asks the session not to go
+  round one, it does not claim nothing could.)
 - **A blocked turn is told where to put the question, not merely that it was wrong to end.** The
   block names [`scripts/ask.sh`](../../scripts/ask.sh) and the working-default shape it needs.
   *Why:* a block with no instruction produces a second, differently-worded unaddressed question
@@ -133,7 +137,8 @@ Its outcomes, in the order they are judged:
 3. A turn whose final paragraph holds no question, or whose question sits in an earlier paragraph
    or in code, is allowed on the first try.
 4. A malformed or partial payload never blocks.
-5. A turn in which a call was refused, by the permission mode or by a path deny rule, is blocked once for that refusal, the block says the refusal was
+5. A turn in which a call was refused (by the permission mode, a path deny rule, or any other refusal the harness writes
+   with the same decision record) is blocked once for that refusal, the block says the refusal was
    that spelling only and how to carry on, and the next stop is allowed unless a NEW refusal came
    after the block. A refusal of a dispatched leg, an Agent's or a Workflow's, counts when it is newer
    than the last block, whichever turn dispatched the leg.
