@@ -31,7 +31,7 @@ You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.m
 - Never `Read` an image or a binary file, and never screenshot. Verify a built artifact by
   hash, size, or listing (`shasum`, `wc -c`, `tar -tzf`, `unzip -l`). The ban is
   permanent. You may cite an `artifact` row by path plus full blob sha; you never read the image.
-- Run the gates your brief and the AC name; do not re-run a green suite for reassurance.
+- Run each gate your role doc, brief and AC name once; never again for reassurance.
 
 ## Output-length calibration
 

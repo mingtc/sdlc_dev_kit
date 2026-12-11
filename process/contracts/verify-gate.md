@@ -123,8 +123,8 @@ that no role ever re-derives the check set from prose and no two roles run a dif
   Red-but-indistinguishable satisfies the letter of this refusal and destroys its value.
   *(The general rule is `process/doctrine/instruments.md` § A.9 — read-time: the instrument is
   correct and its reader cannot tell which question it answered.)*
-- The caller asks for a narrowed run **and** for the full claim ⇒ refuse; the two cannot be the
-  same output.
+- A runner that lets one call ask for a narrowed run **and** the full claim refuses that call; the two
+  cannot be the same output (the kit's runner has no such call).
 - `--quick` over a table whose every gate is class `full` runs no check ⇒ refuse (exit 2), naming the
   class column. A pass over zero checks run is the empty-but-green gate.
 - A named subset resolves to nothing ⇒ refuse, naming what did not match. Silently running zero

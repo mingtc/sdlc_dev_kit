@@ -127,8 +127,8 @@ Per issue:
    confidence rubric:
    - clear PASS → land it with the project's landing script; advance the board; the next
      issue builds on the merge.
-   - clear FAIL → bounce to `in_progress` and/or file a bug (the verdict is recorded in the
-     issue's Activity log — there is no forge object to comment on); continue with the next
+   - clear FAIL → bounce to `in_progress` and/or file a bug (the verdict is the issue's
+     QA Verdict table — there is no forge object to comment on); continue with the next
      independent issue.
    - uncertain → park (branch unmerged, issue left in `dev_complete/`), add it to the run
      report's batched decisions, and continue.
@@ -163,7 +163,7 @@ Keep a `progress.md` resume pointer current through long phases (role doc § Quo
 
 ### Step 4. Report
 
-Emit a run report from `process/templates/run-report.template.md` (its no-launch-pack banner when no pack commissioned the run): landed / parked for your call / bugs filed / new scope or
+Emit a run report from `process/templates/run-report.template.md` (its no-launch-pack banner when no pack commissioned the run): landed / parked / bugs filed / new scope or
 todos surfaced for PM, plus the conductor's-belt readings per leg. Name the OBSERVED claim behind
 each promoted verdict, and carry every NOT CHECKED item into the report's residue section. Then run the role's
 session-end checklist. A run that closes a launch pack stamps that pack in the same change as
