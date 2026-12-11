@@ -101,7 +101,7 @@ run files no plan, so its banner says where the plan was approved instead of lin
 > `results` shorter than the issues dispatched to it is the signature of a dropped issue, not of a
 > smaller run: name every missing id as its own row and find out what happened to it. Issues of a
 > wave the run never started — it halted before that wave — are **unrun**, not dropped: list them as
-> such (the tranche runner records them as skipped; the wave runner lists nothing for them).
+> such (the tranche runner records them as skipped, the wave runner nothing). Either records as skipped an issue it held behind a parked one in a wave it ran.
 >
 > The gate column quotes the runner's **own summary line, verbatim** — never a hand-typed count.
 
