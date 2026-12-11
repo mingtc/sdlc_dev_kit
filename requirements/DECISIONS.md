@@ -23,41 +23,6 @@ evidence lives, and the work item that resolved it, or `no work item` where no c
 answer). The landing checks read it for that. An entry that needs a paragraph does not get one here: the paragraph belongs in the
 ruling's home document and the entry points at it.
 
-<!--
-  THE SHAPE OF THE REGISTER — FORMAT LAW, and it is NOT a table.
-  Entries are grouped under `## <letter>. <bucket>` headings, and each entry is a
-  `### D-NN — <short title>` heading followed by three bold-labelled paragraphs:
-  **Ruling.** / **Why.** / **Provenance.**  A three-field table looks tidier and fails on the
-  first entry whose provenance is four pointers; the heading shape also gives every ruling a
-  stable anchor to cite. Buckets are separated by a `---` rule. One entry:
-
-      ### D-NN — <short title, the ruling in a few words>
-
-      **Ruling.** <the ruling, present tense, stated as law>
-
-      **Why.** <the reason, not the history — one line>
-
-      **Provenance.** <where it was ruled> · <where the evidence lives> · <the work item that resolved it, or `no work item`>
-
-  BUCKET NAMES ARE NOT RESERVED. The buckets below are EXAMPLES; name your own, add or drop them.
-  Letter the buckets (A., B., …) so a bucket can be cited without quoting its wording.
-
-  A SCRIPT READS THE ENTRY-HEADING SHAPE, and this is where that is said. The heading form
-  `### D-NN` is not a stylistic preference: `./scripts/check-board.sh` derives every entry id
-  from it — reporting how many entries the register holds, how many are DISTINCT, and the
-  highest id number read order-independently — and the citation arm joins `[decision: D-NN]`
-  markers to these same headings. Change the heading form and both readings go silent rather
-  than wrong, which is why this is format law and not house style. The register's path and its
-  heading shape reach that script as a SEAM it declares, so a project keeping its register
-  elsewhere points the seam rather than editing the script.
-
-  WHAT THAT READER CANNOT SEE, stated so the quiet case is not mistaken for a clean one: an id
-  written WITHOUT the declared separator — `D01` where the shape says `D-NN` — carries neither
-  the heading mark nor the id shape, so it is invisible to both. A register spelled that way
-  reads as empty. The report's own line says as much where it reports nothing found; the
-  remedy is to spell ids as the shape declares.
--->
-
 **A ruling sourced from a CONVERSATION may not be its own evidence.** Where the authority is
 something said rather than something written, Provenance carries a pointer to a **primary artifact**
 — a dated record quoting the words, with whatever locator that record supports — minted at ruling
@@ -228,6 +193,41 @@ stood; nothing here ages it into a ruling.
 Write the state so a machine can answer that: a condition that fires unnoticed leaves the entry stale.
 **What such a check cannot see:** a withdrawal nobody declared (a ruling quietly reworded into a
 hedge); a discharging condition carrying no id; and a condition that fired with nothing landing.
+
+<!--
+  THE SHAPE OF THE REGISTER — FORMAT LAW, and it is NOT a table.
+  Entries are grouped under `## <letter>. <bucket>` headings, and each entry is a
+  `### D-NN — <short title>` heading followed by three bold-labelled paragraphs:
+  **Ruling.** / **Why.** / **Provenance.**  A three-field table looks tidier and fails on the
+  first entry whose provenance is four pointers; the heading shape also gives every ruling a
+  stable anchor to cite. Buckets are separated by a `---` rule. One entry:
+
+      ### D-NN — <short title, the ruling in a few words>
+
+      **Ruling.** <the ruling, present tense, stated as law>
+
+      **Why.** <the reason, not the history — one line>
+
+      **Provenance.** <where it was ruled> · <where the evidence lives> · <the work item that resolved it, or `no work item`>
+
+  BUCKET NAMES ARE NOT RESERVED. The buckets below are EXAMPLES; name your own, add or drop them.
+  Letter the buckets (A., B., …) so a bucket can be cited without quoting its wording.
+
+  A SCRIPT READS THE ENTRY-HEADING SHAPE, and this is where that is said. The heading form
+  `### D-NN` is not a stylistic preference: `./scripts/check-board.sh` derives every entry id
+  from it — reporting how many entries the register holds, how many are DISTINCT, and the
+  highest id number read order-independently — and the citation arm joins `[decision: D-NN]`
+  markers to these same headings. Change the heading form and both readings go silent rather
+  than wrong, which is why this is format law and not house style. The register's path and its
+  heading shape reach that script as a SEAM it declares, so a project keeping its register
+  elsewhere points the seam rather than editing the script.
+
+  WHAT THAT READER CANNOT SEE, stated so the quiet case is not mistaken for a clean one: an id
+  written WITHOUT the declared separator — `D01` where the shape says `D-NN` — carries neither
+  the heading mark nor the id shape, so it is invisible to both. A register spelled that way
+  reads as empty. The report's own line says as much where it reports nothing found; the
+  remedy is to spell ids as the shape declares.
+-->
 
 ## A. <your-bucket — e.g. product identity & scope>
 
