@@ -2224,6 +2224,14 @@ case_option_parsing_hygiene() {
   _opt 2 "a leading '-' is never a --project-name" kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --project-name -x
   printf '%s' "$out" | grep -F -- "'-x' is not a --project-name value" >/dev/null \
     || cf "kit-init.sh: the refusal did not name the dash-leading value: $out"
+  # A surplus positional exits 1 (the creators' status). The help line that says every exit 1 names its Next: must say so
+  # while this refusal prints none, and it may drop the exception once the refusal gains a Next:.
+  _opt 1 "a surplus positional refuses with the creators' status" kit-init.sh --prefix SBX --trunk "$SB_TRUNK" surplus
+  if [ -f "$SB_WORK/scripts/kit-init.sh" ] && ! _member_removed scripts/kit-init.sh && ! printf '%s\n' "$out" | grep -F 'Next:' >/dev/null; then
+    out="$(cd "$SB_WORK" && ./scripts/kit-init.sh --help 2>/dev/null | grep -i 'exit status')" || true
+    printf '%s\n' "$out" | grep -F 'surplus positional' >/dev/null \
+      || cf "kit-init.sh: a surplus positional prints no Next:, and its --help exit-status line does not name that exception: $(printf '%s' "$out" | cut -c1-200)"
+  fi
   _opt 0 "--help prints usage and SUCCEEDS"        finish-pr.sh --help
   _opt 2 "a leading '-' is never an issue id"      finish-pr.sh --note x
   _opt 2 "an unknown option refuses"               finish-pr.sh "$SB_PREFIX-999" --bogus x

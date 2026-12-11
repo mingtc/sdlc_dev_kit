@@ -304,6 +304,7 @@ columns and never the cards.*
 - **`check-board.sh`'s `[w]` names the other route when a Run it row names a `scripts/run-it.sh` that is not there.** Its Next now says to write the script, or, when your binding gate is no live run, to set the Run it row to `none`, which is what quiets it. Nothing to do.
 - **`finish-pr.sh` prints the board mover as `./scripts/move-issue.sh` in every route it names it.** Five printed routes (a branch already landed on the trunk, in two places, the push-failed route, the LANDED banner, the failed-move route) gave an absolute path to the script that the unattended profile's allow rules do not match, so a seat that copied the route as printed was denied. Nothing to do; copy the printed route as before.
 - **`setup.sh`'s not-a-git-repository message points at `process/SEED.md` step 1** instead of a README section that day one replaces. `process/SEED.md` now has you ask the human for the initializer's values before the stamp, names what to fill before the first landing, and says the root `LICENSE` files stay. Nothing to do.
+- **`kit-init.sh --help` says which refusal prints no `Next:`.** Its exit-status line said every exit 1 names its `Next:`; a surplus positional argument is refused with `Unknown arg` and no `Next:`, and the line now says so. No behaviour changed.
 
 ## [0.14.6] — 2026-12-11
 

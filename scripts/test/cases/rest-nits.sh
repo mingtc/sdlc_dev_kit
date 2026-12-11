@@ -86,17 +86,23 @@ case_the_cold_signal_scan_leaves_the_kits_own_test_tree_and_modules_out_by_defau
 # CASE — verify.sh's HEADER SAYS WHAT --scope REFUSES AND WHAT IT ONLY NOTES.
 # The header read as if `--scope` required a declared GUARD_SET. An empty one prints a NOTE that the run has no
 # cross-cutting floor and runs; only a missing `select` gate refuses (exit 2).
-#   (a) the header says an EMPTY GUARD_SET does not refuse;  (b) the NOTE the header points at is still printed by the script.
+#   (a) the header says an EMPTY GUARD_SET does not refuse;  (b) a scoped run with a `select` gate and the shipped empty GUARD_SET is
+#   driven: it exits 0 and prints the NOTE, so the sentence the header says is the behaviour and not a string in the source.
 # =============================================================================
 case_the_verify_header_says_an_empty_guard_set_runs_with_a_note() {
   cf_reset
-  local L="the first 45 lines of the project's scripts/verify.sh name an EMPTY GUARD_SET, and the script still holds the text of the NOTE it points at"
-  local v="$REAL_SCRIPTS/verify.sh"
+  local L="the first 45 lines of the project's scripts/verify.sh name an EMPTY GUARD_SET, and a scoped run with a select gate and an empty GUARD_SET exits 0 and prints the NOTE that it has no cross-cutting floor"
+  local v="$REAL_SCRIPTS/verify.sh" out rc
   if [ ! -f "$v" ]; then skp "$L" "scripts/verify.sh absent"; return; fi
   if ! sed -n '1,45p' "$v" | grep -F 'KIT-DISPOSITION' >/dev/null; then skp "$L" "the project's own scripts/verify.sh has no kit disposition line in its header: it is the project's file now, and its header is not the shipped one"; return; fi
   sed -n '1,45p' "$v" | grep -F 'EMPTY GUARD_SET' >/dev/null || cf "(a) the header does not say what an EMPTY GUARD_SET does"
-  grep -F 'NO cross-cutting floor' "$v" >/dev/null || cf "(b) the NOTE the header names is not in the script"
+  make_sandbox
+  _declare_gate 'sandbox gate|select|/bin/echo sandbox-gate-green'
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/verify.sh --scope some/item 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) a scoped run with an empty GUARD_SET exited $rc, not 0 — the header says it does not refuse: $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F 'NO cross-cutting floor' >/dev/null || cf "(b) the scoped run did not print the NOTE that it has no cross-cutting floor: $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-200)"
   finish "$L"
+  teardown
 }
 
 # =============================================================================
