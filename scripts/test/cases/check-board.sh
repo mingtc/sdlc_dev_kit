@@ -5499,16 +5499,18 @@ case_check_board_graduation_reads_the_hooks_path_back() {
 # =============================================================================
 case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
   cf_reset
+  local L="arm [g] reports a CLAUDE.md or CLAUDE.local.md without the line @AGENTS.md, at the project root or above it, naming the file and the line to add; one with the line, or none, prints nothing; the verdict does not move"
   make_sandbox
   seed_issue todo "$SB_PREFIX-434" shadowwatch chore "Shadow watch"
   publish_sandbox
 
   local d out sec v0 v1 w t
-  # The fixture writes only under the sandbox; a file already above it would make row (a) unjudgeable.
+  # The fixture writes only under the sandbox; a file already above it makes row (a) unjudgeable, which is this host's fact, not the kit's.
   t="$(cd "$SB_TMP" && pwd -P)"; w="$(cd "$SB_WORK" && pwd -P)"   # the arm prints the resolved path
   d="$t"
-  while [ "$d" != / ]; do
-    [ ! -e "$d/CLAUDE.md" ] && [ ! -e "$d/CLAUDE.local.md" ] || _fixture_die "a CLAUDE file already sits in $d, above the sandbox, so row (a) could not be judged"
+  while :; do
+    if [ -e "$d/CLAUDE.md" ] || [ -e "$d/CLAUDE.local.md" ]; then skp "$L" "a CLAUDE file already sits in $d, above the sandbox"; teardown; return; fi
+    [ "$d" = / ] && break
     d="$(dirname "$d")"
   done
 
@@ -5548,7 +5550,7 @@ case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
   sec="$(cb_run | _cb_g_section)"
   printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(e) every CLAUDE file holds @AGENTS.md now, yet the arm printed a CLAUDE line: $sec"
 
-  finish "arm [g] reports a CLAUDE.md or CLAUDE.local.md without the line @AGENTS.md, at the project root or above it, naming the file and the line to add; one with the line, or none, prints nothing; the verdict does not move"
+  finish "$L"
   teardown
 }
 
