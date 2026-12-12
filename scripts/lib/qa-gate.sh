@@ -881,7 +881,7 @@ kit_trunk_gate_check() {
         "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in), then re-run the move. NOTHING WAS CHANGED." ;;
     runner-absent) kit_refuse 1 qa-complete-gate-runner-absent \
         "Error: the trunk at ${tip:0:9} has no executable scripts/verify.sh, so the gate did not run and ${id} cannot move to qa_complete/." \
-        "       Nothing about the trunk was measured: the runner is absent, or it is there without its executable bit (mode 100755). That is not a malformed GATES table." \
+        "       Nothing about the trunk was measured: the runner is absent, or it is there without its executable bit (mode 100755)." \
         "Next: write scripts/verify.sh (the kit ships it as a frame with an EMPTY gate table; declare your gates in it) and commit it executable on the trunk, or, on a fresh repository, generate one with kit-init.sh --gate-command; then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
     refused|empty-table) kit_refuse 1 qa-complete-gate-refused-to-run \
          "Error: the trunk's quick gate REFUSED TO RUN (verify.sh status 2: an empty or malformed GATES table, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
