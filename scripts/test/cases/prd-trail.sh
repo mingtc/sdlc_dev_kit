@@ -246,6 +246,16 @@ case_the_board_warns_an_open_change_ticket_its_prd_does_not_list() {
   out="$(cb_run)"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"; m="$(_pt_m "$out")"
   printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-963 is an open change ticket against PRD-001" >/dev/null || cf "an unlisted open change ticket was not warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
   [ "$v1" = "$v2" ] || cf "the verdict moved with the warning: '$v1' then '$v2'"
+  # (b) one lookup: a PRD whose file name and id: disagree is found by its file name, as the creating scripts find it
+  # (lib/card-head.sh kit_prd_file reads <id>-*.md), so the board names the same PRD a mint would.
+  _pt_prd PRD-002 split
+  perl -i -pe 's/^id: PRD-002$/id: PRD-009/' "$SB_WORK/requirements/PRD-002-split.md"
+  grep -x 'id: PRD-009' "$SB_WORK/requirements/PRD-002-split.md" >/dev/null || _fixture_die "prd-trail.sh: could not plant a PRD whose id: disagrees with its file name"
+  _pt_card todo "$p-964" splitunlisted "changes_prd: PRD-002" "prd: n/a"
+  _pt_publish "a PRD whose file name and id: disagree, and a change ticket against its file's id"
+  out="$(cb_run)"; m="$(_pt_m "$out")"
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-964 is an open change ticket against PRD-002" >/dev/null \
+    || cf "(b) the board did not find PRD-002 by its file name, the lookup the creating scripts use: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-300)"
   finish "$L"
   teardown
 }

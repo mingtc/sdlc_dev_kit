@@ -1757,6 +1757,8 @@ _up_class() {
   case "$1" in
     'printenv KIT_UNATTENDED'|'git --version'|'bash --version'|'claude --version'|'node --version'|'python3 --version'|'mkdir -p .kit'|'ls progress/'*) echo allow ;;
     './scripts/read-verdict.sh <PREFIX>-NNN'|'./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev'|'git check-ignore -q .claude/settings.local.json') echo allow ;;
+    # a work branch read with no cd (the cd / git -C ban stands): three spellings the profile allows as written
+    'git log <branch>'|'git diff <trunk>...<branch>'|'git show <branch>:<path>') echo allow ;;
     # a spelling the skill tells the reader NOT to use: the profile must not allow it, or the skill's warning is false
     'cd <dir>;'|'git -C <dir>') echo refused ;;
     # an invocation a human types, and a span that is a name, a flag or a shape and not a command to run

@@ -3308,6 +3308,39 @@ case_finish_pr_empty_gate_table_names_the_route() {
   printf '%s\n' "$out" | grep '^Next:' | grep -F 'register-commit.sh' >/dev/null \
     && cf "(d) a malformed (non-empty) table was sent to land a gate table: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
 
+  teardown
+
+  # (e) The route followed as printed, with the table declared in the gate checkout and not committed on the branch (the Next:
+  # says "declare the gates in scripts/verify.sh in this checkout"): once register-commit.sh has landed it, that copy differs
+  # from the checkout's HEAD, so the route must restore the committed copy before the re-run, or the re-run meets LOCALLY MODIFIED.
+  make_sandbox
+  perl -i -ne 'print unless /^  "sandbox gate\|select\|/' "$SB_WORK/scripts/verify.sh"
+  seed_issue dev_complete "$SB_PREFIX-794" routegate chore "The table is declared in the checkout only" "feature/$SB_PREFIX-794-routegate"
+  publish_sandbox
+  br="feature/$SB_PREFIX-794-routegate"
+  git -C "$SB_WORK" branch "$br" "$SB_TRUNK" >/dev/null 2>&1 && git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 \
+    || _fixture_die "case_finish_pr_empty_gate_table_names_the_route: could not branch for (e)."
+  echo "a change" > "$SB_WORK/CHANGE794.txt"
+  git -C "$SB_WORK" add CHANGE794.txt >/dev/null 2>&1 && sbcommit -q -m "[Dev] $SB_PREFIX-794: a change" >/dev/null 2>&1 \
+    && git -C "$SB_WORK" push -q -u origin "$br" >/dev/null 2>&1 \
+    || _fixture_die "case_finish_pr_empty_gate_table_names_the_route: could not commit and push the branch for (e)."
+  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-794" 2>&1 )"; rc=$?
+  { [ "$rc" -ne 0 ] && printf '%s\n' "$out" | grep 'pre-merge gate REFUSED TO RUN' >/dev/null; } \
+    || cf "(e control) the first run did not refuse on the empty table (exit $rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+  local nxt; nxt="$(printf '%s\n' "$out" | sed -n 's/^Next: //p')"
+  _declare_gate 'first|core|/bin/echo first-gate-green'   # in this checkout, uncommitted, as the Next: says
+  ( cd "$SB_WORK" && ./scripts/register-commit.sh --role Dev --message "$SB_PREFIX-794: declare the gates" scripts/verify.sh ) >/dev/null 2>&1 \
+    || cf "(e) register-commit.sh refused to land scripts/verify.sh on the trunk, as the Next: says to"
+  if printf '%s\n' "$nxt" | grep -F 'git checkout -- scripts/verify.sh' >/dev/null; then
+    ( cd "$SB_WORK" && git checkout -- scripts/verify.sh ) >/dev/null 2>&1 || cf "(e) the restore the Next: names failed"
+  else
+    cf "(e) the Next: names no step that restores the gate checkout's committed scripts/verify.sh before the re-run: $nxt"
+  fi
+  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-794" 2>&1 )"; rc=$?
+  printf '%s\n' "$out" | grep -F 'LOCALLY MODIFIED' >/dev/null \
+    && cf "(e) the re-run the route names met LOCALLY MODIFIED: $(printf '%s' "$out" | grep -F 'LOCALLY MODIFIED' | head -1 | cut -c1-240)"
+  [ "$rc" -eq 0 ] || cf "(e) following the printed route did not land the card (exit $rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+
   finish "finish-pr.sh: a trunk whose GATES table is empty still refuses a branch that declares the gates, and the refusal names the route (land scripts/verify.sh on the trunk with register-commit.sh, then re-run); the route lands the card; a gate refused for another reason names no such route"
   teardown
 }

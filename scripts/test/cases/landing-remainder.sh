@@ -112,11 +112,12 @@ case_subtask_new_refuses_a_size_the_template_does_not_allow() {
 # put-back said the worktree "still holds the staged change" though the exit action of a signalled landing resets it.
 #   (a) staged code outside progress/, the worktree detached: the refusal lists it and its Next: says a path outside progress/ is not taken by the commit
 #       and names `reset --hard HEAD` for it;  (b) the same with the worktree attached to a branch;
-#   (c) the shipped library names no "remote likely advanced" guess and says "may still hold" where it cannot know.
+#   (c) read from the library's source, not driven (a refused push and a failed put-back are not staged here): it holds no
+#       "remote likely advanced" or "it still holds the staged change", and holds "may still hold the staged change".
 # =============================================================================
 case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_refusals_do_not_guess() {
   cf_reset
-  local L="the dirty board-worktree refusal (detached and attached) tells a staged path outside progress/ to be set aside with reset --hard HEAD, kanban-worktree.sh no longer carries the text 'remote likely advanced' beside a refused push, and says 'may still hold the staged change' where a failed put-back cannot know"
+  local L="the dirty board-worktree refusal (detached and attached) tells a staged path outside progress/ to be set aside with reset --hard HEAD, and, read from kanban-worktree.sh's source and not driven, it holds neither the text 'remote likely advanced' nor 'it still holds the staged change', and holds 'may still hold the staged change'"
   make_sandbox
   seed_issue todo "$SB_PREFIX-883" sandbox chore "Staged code"
   seed_issue todo "$SB_PREFIX-884" sandbox chore "Staged code second"
