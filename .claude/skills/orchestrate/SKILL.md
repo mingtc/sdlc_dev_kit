@@ -32,11 +32,9 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 1. **Read order — skip what's already in context.** The adapter (`AGENTS.md`) is auto-loaded
    at session start; do not re-read it (a dispatched worker starts in a fresh context that has
    not loaded it, so its agent file lists it). Read only what isn't loaded yet:
-   `.claude/roles/orchestrator.md`, `PROJECT.md` § Stack & run commands, § Build order and § Quality bar (read the section a step cites), the repo-local worker memory index if the
-   project keeps one, `progress.md` (recent entries), then
+   `.claude/roles/orchestrator.md`, `PROJECT.md` § Stack & run commands, § Build order and § Quality bar (read the section a step cites), `progress.md` (recent entries), then
    `ls progress/*/` (any in-flight decomposition sits in `progress/subtasks/`). Read the unattended
-   flag with `printenv KIT_UNATTENDED`, as its own call. Set aside what the `ls` prints under `done/`, `declined/` and `history/`: the rest is the RUNNABLE board, and none of those
-   holds work you can pick up (declining is PM's call, not yours). One command per call: an
+   flag with `printenv KIT_UNATTENDED`, as its own call. Ignore `done/`, `declined/` and `history/`: none holds work you can pick up (declining is PM's call, not yours). One command per call: an
    unattended profile refuses a joined call whole when any part is not allowed.
 2. Resolve the issue set: bare `/orchestrate` → study the board and pick the runnable set
    yourself; with args → that set. Each must already exist in `progress/todo/` (PM-created
@@ -44,7 +42,7 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
    **Never create top-level issue ids** — that stream belongs to PM and QA. Drop or flag
    anything not ready. An answered, unreconciled question comes first: `./scripts/check-board.sh`
    lists them, each is ready work, and you dispatch the PM-hat leg for it before the set above,
-   bounded as the role doc's § An answered question is ready work says. How each answer is recorded, a delegating one included, is that section's to say. An answer only this checkout holds is landed first, as the role doc says.
+   bounded as the role doc's § An answered question is ready work says.
 3. Read each issue file plus its PRD stories; build the dependency order from
    `blocks`/`blocked_by`; mark mutually-independent issues as parallel candidates (default
    serial).
@@ -98,8 +96,16 @@ per-issue refresh step instead, and the standalone gate below does not fire.
 
 ### Step 3. Phase 2 — Execute Loop (a Workflow, dependency-ordered)
 
-A pipeline over the ordered issue set. Run the conductor's belt between every leg (role
-doc § The conductor's belt) and record its readings in the run report.
+A pipeline over the ordered issue set: pick the vehicle first. Run the conductor's belt between every leg (role
+doc § The conductor's belt); its readings go in the run report.
+
+| Vehicle | Use | Per-issue input, from the card |
+|---|---|---|
+| The Agent tool, a leg at a time | one issue, a decomposition | the leg's brief; every role-doc duty is yours |
+| `.claude/workflows/tranche-runner.js` | the default: issues in order | `{id, branch, title}` from `id:`, `branch:`, `title:`; `depends_on` from `blocked_by:`; `docsPath: true` if no branch; `tier`, `parkable`, `signoff` from the plan |
+| `.claude/workflows/wave-runner.js` | two parallel waves, attended | as above; `worktreeMode` on every issue of a wave but one (never on a `docsPath` issue) |
+
+A runner runs Dev, QA, one fix round and a reviewed park; the verdict and the report stay yours. `devAgentType` and `qaAgentType` are opt-in (a missing agent file would abort the run); unset, a leg has the brief's HARD CAP and no tools-list guard.
 
 Unattended, every leg's brief names the spellings the profile allows: one command per call, no
 `cd <dir>;` compound, no `git -C <dir>`. A call refused anyway is one refused spelling, not proof
@@ -135,15 +141,11 @@ Per issue:
    After the verdict, reconcile QA's evidence against the dev phase's known-limitations
    (which QA never saw) — confirm the fresh review covered the flagged gaps, and follow up if
    it did not (role doc, the *Conductor reconciliation* paragraph).
-   The verdict is read from the card, not from the leg's reply. A runner hands you the reply
-   and cannot read files, so before acting on or recording any QA reply, direct-to-trunk cards
-   included, fetch the trunk and run `./scripts/read-verdict.sh <PREFIX>-NNN`: it prints the card's
-   column on the trunk, each row's verdict, and whether the landing gate would accept the table. A
-   landed PASS sits in `qa_complete/` with no FAIL row, a deferred landing in `dev_complete/`; a
-   deferred PASS reads `would REFUSE` there, because its evidence is on its branch and the gate reads
-   the trunk — that is expected until the landing merges. The
-   committed table is the verdict; where the reply and the card disagree the card wins, and the
-   disagreement goes in the run report.
+   The verdict is read from the card, not from the leg's reply. Before acting on or recording any QA reply
+   (direct-to-trunk cards included), fetch the trunk and run `./scripts/read-verdict.sh <PREFIX>-NNN`: it prints
+   the card's column, each row's verdict and whether the landing gate would accept the table. A deferred PASS
+   reads `would REFUSE`: its evidence is on its branch and the gate reads the trunk, so that is expected until the
+   landing merges. The committed table is the verdict; a disagreement goes in the run report.
 4. Discovered tech-debt or todos → file it (a subtask if this is decomposition) and surface
    it; never halt for it (role doc § Discovered tech-debt).
 
@@ -256,8 +258,6 @@ The line to write instead needs no estimate and is strictly more useful:
 qa:<PREFIX>-042 — step 4 of 7 (adversarial re-read) · 6m on this step · 23m total
 ```
 
-*"Six minutes on a step that usually takes one"* is actionable; *"57%"* is not.
-
 A step number is checkable, which is why this is not a role grading itself. The sequences are
 already published and enumerable — the Dev → QA boundary's numbered steps in
 [`process/MANUAL.md`](../../../process/MANUAL.md) § The Dev → QA handoff, and each role doc's own
@@ -277,14 +277,11 @@ makes when it requires `--quiet-minutes` and supplies none.
 
 ### 6. A script announces its phases; it needs no new mechanism
 
-A role dispatches agents; a script runs steps, and the second case needs no new mechanism: a
-script that names each step as it begins is readable at the CLI with nothing added, and that
-readability is the whole justification. The shipped scripts already do this, in their own shapes
-rather than one — `verify.sh` prints `── GATE: <name>` per declared gate, `check-board.sh` prefixes
-every arm's line with its letter. Match the script's existing shape; do not impose a common one,
-because the value is a legible transcript, not a parseable format. Do not stream per-assertion
-results: a suite with five-digit assertion counts reports at the granularity its harness already
-emits, and at that scale the useful signal is not progress but the first failure, which is
+A script that names each step as it begins is readable at the CLI with nothing added, and that readability is
+the whole justification. The shipped scripts already do it in their own shapes (`verify.sh` prints `── GATE: <name>`
+per declared gate, `check-board.sh` prefixes every arm's line with its letter): match the script's existing
+shape and impose no common one, because the value is a legible transcript, not a parseable format. Do not
+stream per-assertion results: at five-digit assertion counts the useful signal is the first failure, which is
 already greppable.
 
 ### 7. The run id rides in the environment of every leg's shell
@@ -326,18 +323,12 @@ an absolute `KIT_PROGRESS_DIR` at launch, the same way, and the file to read is 
 
 ## Scaling notes
 
-- N=1 → a single planning agent in Phase 1 and a single-item pipeline in Phase 2.
-- N>1, dependent → serial pipeline, merge-before-next.
-- N>1, independent → may run parallel pipelines (see `dispatching-parallel-agents`);
-  serialize only at the merge-to-trunk boundary, and assign zero-overlap surfaces per
-  pair. Default serial until the loop has earned trust.
+- N=1 → one planning agent and a single-item pipeline. N>1, dependent → serial, merge-before-next.
+  Independent → parallel pipelines only with zero-overlap surfaces per pair (`dispatching-parallel-agents`),
+  serialized at the merge-to-trunk boundary; default serial until the loop has earned trust.
 - A single Workflow run cannot pause for human input — that is *why* GATE A sits between
   the two workflows, and why an uncertain QA verdict parks-and-reports instead of blocking.
-- Provisioning each dispatched worker (model + effort) → the rigor-tier ladder in
-  [`process/doctrine/rigor-tiers.md`](../../../process/doctrine/rigor-tiers.md), which
-  maps each tier to a model and an effort, and [`orchestrator.md`](../../roles/orchestrator.md) § "Model & effort contract"
-  for the ladder, the standing riders, the leaf clause, and the two mechanisms that actually carry an escalation. Read it
-  there; this skill states no provisioning policy of its own.
+- Provisioning each worker (model + effort): the rigor-tier ladder ([`process/doctrine/rigor-tiers.md`](../../../process/doctrine/rigor-tiers.md)) and [`orchestrator.md`](../../roles/orchestrator.md) § "Model & effort contract" (the ladder, the standing riders, the leaf clause, the two escalation mechanisms); this skill states no provisioning policy of its own.
 
 ## Hard rules (from the role doc — do not violate)
 

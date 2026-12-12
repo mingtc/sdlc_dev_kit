@@ -85,15 +85,15 @@ lands on the trunk without passing through it.
 
 ## Get it
 
-**The kit's public repository is its source; the release zip is what you install.** Download the latest
-zip from its Releases page and unzip it into your project:
+**The repository you downloaded this zip from is the kit's source; the release zip is what you install.**
+Unzip it into your project:
 
 ```sh
 unzip project-kit-vX.Y.Z.zip -d /path/to/your-project
 cd /path/to/your-project
 ```
 
-(A clone is the source, not the tested shape: it holds loose the files the zip ships packed, [`process/MODULES.md`](process/MODULES.md) § Packs. To copy one, run `./scripts/kit-manifest.sh` in the clone first; it writes the `process/KIT-MANIFEST` the zip carries.)
+(A clone of the repository you downloaded this zip from is the source, not the tested shape: it holds loose the files the zip ships packed, [`process/MODULES.md`](process/MODULES.md) § Packs. To copy one, run `./scripts/kit-manifest.sh` in the clone first; it writes the `process/KIT-MANIFEST` the zip carries.)
 
 ## Run it
 

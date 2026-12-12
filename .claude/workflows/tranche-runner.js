@@ -16,6 +16,9 @@ export const meta = {
 //
 // There is no `slug` field, deliberately: the mover resolves the card path from the id.
 //
+// `devAgentType` and `qaAgentType` are opt-in, deliberately: a runner that defaulted one would abort a project whose
+// agent files were renamed or deleted. Unset, the leg has the brief's HARD CAP and no tools-list leaf guard.
+//
 // `tier` is 1, 2 or 3, the issue's rigor tier from the run plan: the Dev brief states it, and TIER 1
 // skips brainstorming and writing-plans. Unset, the leg runs the full skill chain; any other value is
 // refused by name at 0 agents.
