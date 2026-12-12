@@ -1114,6 +1114,29 @@ case_stop_ask_hook_classifies_turn_endings() {
     '{"stop_hook_active":true,"last_assistant_message":"Do you want me to start now?\nIf not, I will leave it parked."}' \
     allow
 
+  # (r-w) the full-width question mark (U+FF1F) reads as a question mark and as nothing else: it ends a final
+  # paragraph that asks (BLOCK, also under closing emphasis), and in code, a URL or an earlier paragraph it is not read (ALLOW).
+  # The mark is built from its bytes, so this file stays ASCII and the row reads the same in any locale.
+  local FW; FW=$'\357\274\237'
+  _row fullwidth-question-ending \
+    '{"stop_hook_active":false,"last_assistant_message":"Done with the card.\n\nWhich colour do you prefer'"$FW"'"}' \
+    block "ask.sh"
+  _row fullwidth-question-in-emphasis \
+    '{"stop_hook_active":false,"last_assistant_message":"Done with the card.\n\n**Which colour do you prefer'"$FW"'**"}' \
+    block "ask.sh"
+  _row fullwidth-question-in-inline-code \
+    '{"stop_hook_active":false,"last_assistant_message":"I changed the pattern to `^a'"$FW"'b` and re-ran the tests."}' \
+    allow
+  _row fullwidth-question-in-url \
+    '{"stop_hook_active":false,"last_assistant_message":"Raise the limit at example.org/settings'"$FW"'from=cli and retry."}' \
+    allow
+  _row fullwidth-question-in-fenced-block \
+    '{"stop_hook_active":false,"last_assistant_message":"The prompt it prints is:\n\n```\nContinue'"$FW"' [y/N]\n```"}' \
+    allow
+  _row fullwidth-question-in-earlier-paragraph \
+    '{"stop_hook_active":false,"last_assistant_message":"Which colour do you prefer'"$FW"'\n\nI went with blue since it matched the logo."}' \
+    allow
+
   # ---- THE DENIAL ARM: rows built from synthetic transcripts in the measured shapes (compact JSONL; a harness denial is
   # a "user" row carrying "permissionDecision":{"decision":"reject","source":"config",...}, with "toolDenialKind":"permission-rule"
   # when the permission mode refused a call and WITHOUT it when a path deny rule refused an Edit, Write or Read; a Stop block
@@ -1306,7 +1329,7 @@ case_stop_ask_hook_classifies_turn_endings() {
   _row den-empty-payload-allows '' allow '' some
 
   rm -rf "$tmp"
-  finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message; and, read from the transcript, blocks once (valid JSON, naming the route) when the harness denied a tool call of this prompt in the main transcript, by its permission mode or by a path deny rule, or one newer than the last block in a dispatched leg's file (an Agent's, or a Workflow's under subagents/workflows/, whichever prompt dispatched it), and allows when a later Stop block answered it, when the main transcript's denial is another prompt's or a hook's, only quoted or replayed, or the transcript cannot be read"
+  finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, reads the full-width question mark (U+FF1F) as a question mark (and not in code, a URL or an earlier paragraph), and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message; and, read from the transcript, blocks once (valid JSON, naming the route) when the harness denied a tool call of this prompt in the main transcript, by its permission mode or by a path deny rule, or one newer than the last block in a dispatched leg's file (an Agent's, or a Workflow's under subagents/workflows/, whichever prompt dispatched it), and allows when a later Stop block answered it, when the main transcript's denial is another prompt's or a hook's, only quoted or replayed, or the transcript cannot be read"
 }
 
 # =============================================================================

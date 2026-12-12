@@ -18,12 +18,18 @@
 # It writes no board change. The gate's would-REFUSE writes no record; the script's own refusals
 # (exit 1) leave the usual refusal record.
 #
-# Exit 0 when it printed. It refuses (exit 1) when it cannot read: the card is on no trunk
+# Exit 0 when it printed, whatever the gate said: a caller that parses the output reads ACCEPT from
+# REFUSE there. It refuses (exit 1) when it cannot read: the card is on no trunk
 # column, more than one file claims the id, the card has no '## QA Verdict' table, or the trunk's
 # files cannot be read (`trunk-unreadable`). A usage error (no id, a surplus argument, an unknown
 # option) exits 2 (finish-pr.sh exits 1 for a missing or surplus id).
 #
-# Usage:   ./scripts/read-verdict.sh <id>
+# --check is for a caller that reads the status. It prints exactly what it prints without it, and
+# then exits 3 (`landing-gate-would-refuse`, a refusal that leaves the usual refusal record) when the
+# gate would REFUSE the table; an ACCEPT still exits 0, and every other status above is unchanged.
+# A deferred landing's expected REFUSE exits 3 too: the note above says why.
+#
+# Usage:   ./scripts/read-verdict.sh [--check] <id>
 # Example: ./scripts/read-verdict.sh <PREFIX>-012
 
 set -uo pipefail
@@ -39,6 +45,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 # Arguments are read first: a usage request always succeeds, in any position.
 for _a in "$@"; do
   case "$_a" in -h|--help) kit_usage "${BASH_SOURCE[0]}"; exit 0 ;; esac
+done
+# --check is taken out of the arguments wherever it stands; the id and the unknown-option test below read the rest.
+CHECK=0; _n=$#
+while [ "$_n" -gt 0 ]; do
+  _a="$1"; shift; _n=$((_n - 1))
+  case "$_a" in --check) CHECK=1 ;; *) set -- "$@" "$_a" ;; esac
 done
 for _a in "$@"; do
   case "$_a" in -*) echo "Error: unknown option: $_a" >&2; kit_usage "${BASH_SOURCE[0]}" >&2; exit 2 ;; esac   # exit-class: usage
@@ -121,6 +133,11 @@ else
   case "$rule" in qa-verdict-pointer-unresolved|qa-verdict-quote-not-found) deferred_rule=1 ;; *) deferred_rule=0 ;; esac
   if [ "$COLUMN" = "dev_complete" ] && [ "$deferred_rule" -eq 1 ]; then
     echo "note: ${ID} is in dev_complete/. A deferred landing's evidence is on its branch, not on ${TRUNK_REF}, so this REFUSE is expected until the landing merges."
+  fi
+  if [ "$CHECK" -eq 1 ]; then
+    kit_refuse 3 landing-gate-would-refuse \
+      "Error: ${ID}: the landing gate would REFUSE this table (${rule:-exit $GATE_RC}); --check exits 3 for that. The table above is the same one a plain run prints." \
+      "Next: read the gate's lines above: the rule they name says what the QA Verdict table or its evidence lacks, and a REFUSE on a card in dev_complete/ over evidence that is on its branch is expected until the landing merges."
   fi
 fi
 exit 0

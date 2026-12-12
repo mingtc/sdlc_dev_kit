@@ -525,6 +525,10 @@ if [ -z "$QA_READ_FULL" ]; then
     "Error: local branch '$BRANCH' does not resolve to a commit." \
     "$BM_NEXT"
 fi
+# THE LOCAL BRANCH IS WHAT LANDS, and a QA working from a separate clone has the Dev's force-push only as a remote-tracking ref: the stacked-branch, pre-merge
+# and squash-conflict checks below, and the squash itself, all read QA_READ_FULL. One notice here covers them (the helper is shared, in lib/branch-rev.sh); it
+# is a warning on the remote-tracking tip as last fetched, never a refusal, and it changes no refusal's Next.
+kit_branch_remote_drift "$MAIN_ROOT" "$BRANCH" "$KWT_REMOTE" >&2
 
 # ── A STACKED BRANCH LOSES ITS BASE WHEN THE BASE SQUASH-LANDS. `$BRANCH` was branched from
 #    another feature branch, not from the trunk directly. Two shapes, detected from git alone,

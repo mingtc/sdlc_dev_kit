@@ -481,6 +481,69 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
 }
 
 # =============================================================================
+# CASE — finish-pr.sh WARNS, AND REFUSES NOTHING NEW, WHEN THE LOCAL BRANCH AND ITS FETCHED REMOTE-TRACKING TIP DIFFER.
+#   The landing reads and merges the LOCAL branch only. A QA in a separate clone holds the Dev's force-push as a remote-tracking ref alone, so its stale local
+#   branch lands unannounced. One helper (lib/branch-rev.sh: kit_branch_remote_drift) says so once, after the branch resolves, ahead of every check that reads it.
+#   (a) CONTROL: the local branch is the fetched tip: no warning, and the --dry-run exits as the others below do;
+#   (b) the local branch is BEHIND the fetched tip (the Dev pushed on): the warning names the branch, both short shas and BEHIND; the exit status is the control's;
+#   (c) the local branch is AHEAD (commits not pushed): the warning says AHEAD; (d) the two DIVERGED (a force-push): the warning says DIVERGED;
+#   (e) the helper alone: silent for a branch with no remote-tracking ref, for one that agrees, and for `n/a`; it is a function the library defines.
+# RED FIRST: fails on a tree whose finish-pr.sh and lib/branch-rev.sh carry no such helper (rows b, c, d: no "Warning: local branch" line; row e: no such function).
+# =============================================================================
+case_finish_pr_warns_when_the_local_branch_and_its_fetched_remote_tip_differ() {
+  cf_reset
+  local L="finish-pr.sh warns once (naming the branch, both short shas and which side is ahead) when the local branch and its fetched remote-tracking tip differ, behind, ahead or diverged, with the same exit status as when they agree and no warning when they agree; the helper is silent for an absent remote ref, an agreeing one and n/a"
+  make_sandbox
+  local id="$SB_PREFIX-967" br out rc rc0 old lib="$REAL_SCRIPTS/lib/branch-rev.sh"
+  seed_issue dev_complete "$id" drift chore "A drifted branch" "feature/$id-drift"
+  publish_sandbox
+  seed_branch "$id" drift "DR-$id.txt"
+  br="feature/$id-drift"
+  old="$(git -C "$SB_WORK" rev-parse "refs/heads/$br")"
+  # (a) the control.
+  rc0=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" --dry-run 2>&1 )" || rc0=$?
+  case "$out" in *"Warning: local branch '${br}'"*) cf "(a) a local branch that is the fetched tip drew the drift warning: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  # (b) the Dev pushed on; this clone's local branch stayed (the shape of a QA's stale local branch).
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1
+  echo "dev pushed on" > "$SB_WORK/DR2-$id.txt"; git -C "$SB_WORK" add "DR2-$id.txt" >/dev/null 2>&1
+  sbcommit -m "[Dev] ${id}: pushed on" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the Dev's push failed"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" branch -q -f "$br" "$old" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not put the local branch back"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" --dry-run 2>&1 )" || rc=$?
+  case "$out" in *"Warning: local branch '${br}' is at ${old:0:9}, but origin/${br} (as last fetched) is at "*"BEHIND"*) : ;; *) cf "(b) no BEHIND warning for a local branch behind the fetched tip (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  [ "$rc" -eq "$rc0" ] || cf "(b) the warning changed the exit status: $rc, the control's was $rc0"
+  [ "$(printf '%s\n' "$out" | grep -c 'Warning: local branch')" -le 1 ] || cf "(b) the drift was warned of more than once"
+  # (c) ahead: the local branch carries a commit the remote does not.
+  git -C "$SB_WORK" branch -q -f "$br" "origin/$br" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1
+  echo "local only" > "$SB_WORK/DR3-$id.txt"; git -C "$SB_WORK" add "DR3-$id.txt" >/dev/null 2>&1
+  sbcommit -m "[Dev] ${id}: not pushed" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" --dry-run 2>&1 )" || rc=$?
+  case "$out" in *"Warning: local branch '${br}'"*"AHEAD"*) : ;; *) cf "(c) no AHEAD warning for a local branch with unpushed commits (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  [ "$rc" -eq "$rc0" ] || cf "(c) the warning changed the exit status: $rc, the control's was $rc0"
+  # (d) diverged: the local branch and the fetched tip each hold a commit the other lacks.
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1
+  git -C "$SB_WORK" reset -q --hard "$old" >/dev/null 2>&1
+  echo "other side" > "$SB_WORK/DR4-$id.txt"; git -C "$SB_WORK" add "DR4-$id.txt" >/dev/null 2>&1
+  sbcommit -m "[Dev] ${id}: the other side" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" --dry-run 2>&1 )" || rc=$?
+  case "$out" in *"Warning: local branch '${br}'"*"DIVERGED"*) : ;; *) cf "(d) no DIVERGED warning for a local branch and a fetched tip that parted (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  [ "$rc" -eq "$rc0" ] || cf "(d) the warning changed the exit status: $rc, the control's was $rc0"
+  # (e) the helper alone.
+  if ( . "$lib" && declare -F kit_branch_remote_drift >/dev/null ); then
+    out="$( . "$lib"; kit_branch_remote_drift "$SB_WORK" "$SB_TRUNK" nowhere; kit_branch_remote_drift "$SB_WORK" "$SB_TRUNK" origin; kit_branch_remote_drift "$SB_WORK" n/a origin; kit_branch_remote_drift "$SB_WORK" no-such-branch origin )"
+    [ -z "$out" ] || cf "(e) the helper printed for an absent remote ref, an agreeing one, n/a or an absent branch: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  else
+    cf "(e) scripts/lib/branch-rev.sh defines no kit_branch_remote_drift"
+  fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A SUCCESSOR WITH NO MEMORY OF THE FAILED OP GETS OUT OF A COMMIT STRANDED IN THE BOARD WORKTREE.
 #   After a push the remote refused, each move commits in the board worktree and exits 1; the next op refuses until the commits are published or discarded.
 #   A session that saw no failed op has no "Commits that did NOT land" list to name, so the refusal reads each commit's content and, when every one is a
