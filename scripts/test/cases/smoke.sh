@@ -331,8 +331,9 @@ _ku_kit() {
     mkdir -p "$d/scripts/lib"
     cp "$REAL_SCRIPTS/kit-upgrade.sh" "$d/scripts/" 2>/dev/null
     local l
-    # The list is the script's own unconditional source lines; progress-record.sh is read by refuse.sh.
-    for l in progress-record.sh $(sed -n 's/^\. "\$SCRIPT_DIR\/lib\/\([^"]*\)"$/\1/p' "$REAL_SCRIPTS/kit-upgrade.sh" 2>/dev/null); do
+    # The list is the script's own source lines, indented ones inside a function too; progress-record.sh is read by refuse.sh,
+    # marker-block.sh and card-head.sh by modules.sh.
+    for l in progress-record.sh marker-block.sh card-head.sh $(sed -n 's/^[[:space:]]*\. "\$SCRIPT_DIR\/lib\/\([^"]*\)"$/\1/p' "$REAL_SCRIPTS/kit-upgrade.sh" 2>/dev/null); do
       cp "$REAL_SCRIPTS/lib/$l" "$d/scripts/lib/" 2>/dev/null
     done
   fi

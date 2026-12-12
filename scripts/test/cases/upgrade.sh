@@ -2296,3 +2296,51 @@ case_kit_upgrade_does_not_group_files_under_a_dangling_link_as_a_removed_addon()
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A LONG Verify: COMMAND IS NAMED, NOT PASTED, IN THE CHECKLIST, AND --finish STILL RUNS THE WHOLE PROGRAM FROM THE NEW KIT'S NOTES.
+# The checklist is read by a person; an item that pasted a Verify: program of several hundred characters (one entry ran to 939) buried the item. A command
+# of up to a hundred characters is still shown as it is; a longer one is replaced by its length and the entry that holds it. The checklist's text is
+# never what --finish runs, so the cut changes no check.
+#   (a) the long item says "Verify: a command of N characters" and carries none of the command; the short item carries its command whole;
+#   (b) the staged notes still hold the whole long command;  (c) --finish refuses while the long command fails, naming that item, and stamps once it passes;
+#   ABLATION (named, not run here): VERIFY_SHOWN_MAX in kit-upgrade.sh raised past the long command puts the program back in the checklist, so (a) goes red.
+# =============================================================================
+case_a_long_verify_command_is_named_in_the_checklist_and_finish_still_runs_it() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh puts a Verify: command of up to a hundred characters in the checklist as it is and names a longer one by its length and the notes entry that holds it, while --finish runs the whole program from the staged notes (refusing while it fails)"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_pair 0.1.0 0.2.0
+  local long="[ -f done.txt ]" i
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do long="$long && true"; done
+  {
+    printf '# The process kit — release notes\n\n## [0.2.0] — 2026-01-02\n\n### Action required\n\n'
+    printf -- '- **Long item.** Create done.txt.\n  Verify: %s\n\n' "$long"
+    printf -- '- **Short item.** Keep marker.txt.\n  Verify: [ -f marker.txt ]\n\n### Added\n\n- **Not an item.**\n'
+  } > "$KU_NEW/process/KIT-RELEASE-NOTES.md"
+  _ku_manifest "$KU_NEW"
+  printf 'here\n' > "$KU_T/marker.txt"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "marker" >/dev/null 2>&1
+  local cl="$KU_T/$KU_CHECKLIST_REL"
+  [ "${#long}" -gt 100 ] || _fixture_die "${FUNCNAME[0]}: the long command is only ${#long} characters"
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
+  grep -F 'item 1: Long item' "$cl" | grep -F "Verify: a command of ${#long} characters" >/dev/null || cf "(a) the long item does not name its command's length: $(grep -F 'item 1' "$cl" | cut -c1-300)"
+  grep -F 'item 1: Long item' "$cl" | grep -F '&& true' >/dev/null && cf "(a) the long item still pastes the program: $(grep -F 'item 1' "$cl" | cut -c1-300)"
+  grep -F 'item 2: Short item' "$cl" | grep -F 'Verify: [ -f marker.txt ]' >/dev/null || cf "(a) the short item lost its command: $(grep -F 'item 2' "$cl" | cut -c1-300)"
+  grep -F "Verify: $long" "$KU_T/.kit-upgrade/KIT-RELEASE-NOTES.md.kit-new" >/dev/null || cf "(b) the staged notes do not hold the whole long command"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark" >/dev/null 2>&1
+  _ku_run fin1 --finish --into "$KU_T"
+  [ "$(_ku_rc fin1)" != 0 ] || cf "(c) --finish stamped over a failing long Verify: command"
+  grep -F 'item 1: Long item' "$SB_TMP/fin1.out" >/dev/null || cf "(c) the refusal does not name the long item: $(_ku_out fin1)"
+  printf 'done\n' > "$KU_T/done.txt"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "do the action" >/dev/null 2>&1
+  _ku_run fin2 --finish --into "$KU_T"
+  [ "$(_ku_rc fin2)" = 0 ] || cf "(c) --finish with the action done exited $(_ku_rc fin2): $(_ku_out fin2)"
+  [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.2.0 ] || cf "(c) --finish did not stamp 0.2.0"
+  finish "$L"
+  teardown
+}

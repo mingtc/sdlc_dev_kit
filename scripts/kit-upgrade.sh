@@ -157,7 +157,7 @@ MODTMP=""; UNDO_DIR=""; UNS_DIR=""; FINISHED_N=0
 # ends, however it ends: a refusal, or a TERM, HUP or INT. One trap owns both, so registering one never drops the other.
 scratch_on_exit() {
   command -v kit_on_exit >/dev/null 2>&1 || { [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] && . "$SCRIPT_DIR/lib/exit-trap.sh"; } || return 0   # return-class: internal
-  kit_on_exit 'rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}" "${PKD:-}" "${DRY_REC:-}"'
+  kit_on_exit '! command -v _kit_mod_unlock >/dev/null 2>&1 || _kit_mod_unlock; rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}" "${PKD:-}" "${DRY_REC:-}"'
 }
 # A dry run writes nothing in the project, so a refusal's progress record goes to a scratch directory removed at the end.
 DRY_REC=""
@@ -244,6 +244,34 @@ mod_lib_need() {
     *) kit_refuse 1 upgrade-write-failed "Error: could not make a scratch directory." "Next: check the temp directory (TMPDIR), then run this again." ;;
   esac
 }
+# verify_say <command> — the checklist's words for an item's Verify: command. A short one is shown as it is; a long one (a program of
+# a few hundred characters) is named by its length and where to read it, because the checklist is read by a person, and --finish reads the
+# full command from the staged notes either way (the checklist's own text is never what runs).
+VERIFY_SHOWN_MAX=100
+verify_say() {
+  if [ "${#1}" -le "$VERIFY_SHOWN_MAX" ]; then printf 'Verify: %s' "$1"
+  else printf 'Verify: a command of %s characters, in the notes entry this item names; --finish runs it' "${#1}"; fi
+}
+# mod_lock — take the module lock (lib/modules.sh), the one lock module.sh enable and disable hold, before this run reads the module record
+# and holds it to its end, so an upgrade and an enable or a disable cannot interleave on the record's side file and undo each other, nor an
+# enable begin between this run's reading and its writing. A project that records no module is locked too (a first enable must not race an
+# upgrade), with the library from this copy of the kit. A busy lock is refused (module-busy) with nothing written. Taken once; a dry run
+# never calls it; the exit trap (scratch_on_exit) releases it.
+mod_lock() {
+  [ -z "${KIT_MOD_LOCK:-}" ] || return 0
+  if ! mod_lib_need; then
+    [ -f "$SCRIPT_DIR/lib/modules.sh" ] && [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] || return 0
+    if ! command -v _kit_mod_lock >/dev/null 2>&1; then
+      # shellcheck source=lib/exit-trap.sh
+      . "$SCRIPT_DIR/lib/exit-trap.sh" || return 0
+      # shellcheck source=lib/modules.sh
+      . "$SCRIPT_DIR/lib/modules.sh" || return 0
+    fi
+    command -v _kit_mod_lock >/dev/null 2>&1 || return 0
+    KIT_MOD_ROOT="$TGT"; scratch_on_exit
+  fi
+  _kit_mod_lock
+}
 # finish_module_records — carry out the module work orders a run left in the staging directory (module-records/), for a run
 # killed after its checklist was written and before the records were. Prints what it did (nothing, with `quiet`).
 finish_module_records() {
@@ -251,6 +279,7 @@ finish_module_records() {
   FINISHED_N=0
   [ -d "$ST/module-records" ] || return 0
   mod_lib_need || return 0
+  mod_lock
   for f in "$ST"/module-records/*.rows; do
     [ -f "$f" ] || continue
     mn="$(basename "$f" .rows)"
@@ -1195,7 +1224,7 @@ while IFS="$(printf '\t')" read -r sec n t srcf held vcmd; do
   [ -n "$sec" ] || continue
   line="Action required, [$sec] item $n: $t — $srcf § [$sec]"
   [ "$held" = - ] || line="$line (this tree is a build after $CUR_B, so it may already hold this: diff before applying)"
-  [ -z "$vcmd" ] || line="$line — Verify: $vcmd"
+  [ -z "$vcmd" ] || line="$line — $(verify_say "$vcmd")"
   ACTION+=("$line")
 done <<ITEMS_EOF
 $ITEMS
@@ -1235,6 +1264,7 @@ MUST_EOF
 MOD_NAMES=""; MOD_LIVE=""; MOD_REC_NAMES=""; MOD_ACTION=(); MOD_N_WRITE=0; MOD_N_RECORD=0; MOD_N_MERGE=0; MOD_N_REMOVED=0; MOD_WRITE_PATHS=()
 MOD_NOTES=()   # "<module>|<notes file>" for each live module that declares release notes: staged for --finish's Verify: run
 MOD_FRAG_BAD=""; MOD_FRAG_NAMES=""   # the fragments it would write that every mint refuses, and their modules: refused below
+[ "$DRY" = true ] || mod_lock
 if mod_lib_need; then
   MOD_NAMES="$(kit_mod_enabled_names)"
   if [ -n "$MOD_NAMES" ] && ! kit_mod_have_sha; then
@@ -1278,7 +1308,7 @@ MODPEND_EOF
         [ -n "$sec" ] && [ "$sec" != Unreleased ] || continue
         [ "$(ver_cmp "$sec" "$KMU_OLD_VERSION")" = 1 ] && [ "$(ver_cmp "$sec" "$KMU_VERSION")" != 1 ] || continue
         mline="module $mn, Action required, [$sec] item $n: $t — modules/$mn/$KMU_NOTES § [$sec]"
-        [ -z "$vcmd" ] || mline="$mline — Verify: $vcmd"
+        [ -z "$vcmd" ] || mline="$mline — $(verify_say "$vcmd")"
         MOD_ACTION+=("$mline")
       done <<MODITEMS_EOF
 $(notes_items "$KIT_MOD_SRC/modules/$mn/$KMU_NOTES")

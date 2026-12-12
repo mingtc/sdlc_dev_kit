@@ -40,7 +40,7 @@
 #   kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role>
 #     The trunk's committed `scripts/verify.sh --quick` on the trunk tip, in a fresh detached worktree: the gate
 #     for a move to qa_complete/ that no finish-pr.sh landing vouches for. Refuses through kit_refuse with
-#     qa-complete-gate-failed, qa-complete-gate-refused-to-run, qa-complete-gate-could-not-run,
+#     qa-complete-gate-failed, qa-complete-gate-refused-to-run, qa-complete-gate-runner-absent, qa-complete-gate-could-not-run,
 #     qa-complete-gate-prep-failed and qa-complete-gate-tree-unavailable.
 #
 #   kit_qa_evidence_kinds <repo> <rev>
@@ -756,8 +756,9 @@ kit_md_row_cell() {
 #                           (a sibling file, because the runner roots itself at its own directory's parent). Without this option the tip's own runner runs.
 #   --prep-line <text>      print this line before POST_MERGE_PREP runs, and let it and the runner print; otherwise both run quiet
 #   --stub <cmd> <dir>      the test seam: <cmd> runs in <dir> in the runner's place, and nothing is measured (--stub-quiet silences it)
-# It sets KIT_GATE_CLASS to pass, unavailable (no tree could be made), prep-failed (KIT_GATE_PREP_RC), stage-failed, refused (runner
-# exit 2), empty-table (exit 2, and `--list` says the table is empty), could-not-run (3) or failed (anything else), and KIT_GATE_RC. It
+# It sets KIT_GATE_CLASS to pass, unavailable (no tree could be made), prep-failed (KIT_GATE_PREP_RC), stage-failed, runner-absent (the tree
+# holds no scripts/verify.sh, or one that is not executable: nothing ran, and the runner's own status is not read), refused (runner
+# status 2), empty-table (exit 2, and `--list` says the table is empty), could-not-run (3) or failed (anything else), and KIT_GATE_RC. It
 # returns 0 whatever the class, so the caller decides; the worktree and the staged runner are gone when it returns, and a TERM, HUP or INT
 # while it runs removes them before the caller's own traps (saved here and put back) turn the signal into an exit.
 # _kqg_gate_cleanup — remove the fresh worktree kit_gate_run made (its repository and directory are in _KQG_REPO and _KQG_TMP); nothing when none is made.
@@ -827,7 +828,7 @@ kit_gate_run() {
       staged=1
     fi
     if [ -n "$staged" ]; then printf '%s\n' "${sbanner//%TREE%/$tree}"; else printf '%s\n' "${banner//%TREE%/$tree}"; fi
-    if [ -x "$runner" ]; then ( cd "$tree" && "$runner" --quick ) || rc=$?; else rc=2; fi
+    if [ -x "$runner" ]; then ( cd "$tree" && "$runner" --quick ) || rc=$?; else rc=2; KIT_GATE_CLASS=runner-absent; fi
     if [ "$rc" -eq 2 ] && [ -x "$runner" ]; then
       list="$("$runner" --list 2>/dev/null || true)"
       case "$list" in *"the table is empty"*) KIT_GATE_CLASS=empty-table ;; esac
@@ -878,8 +879,12 @@ kit_trunk_gate_check() {
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
         "Error: POST_MERGE_PREP failed in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
         "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in), then re-run the move. NOTHING WAS CHANGED." ;;
+    runner-absent) kit_refuse 1 qa-complete-gate-runner-absent \
+        "Error: the trunk at ${tip:0:9} has no executable scripts/verify.sh, so the gate did not run and ${id} cannot move to qa_complete/." \
+        "       Nothing about the trunk was measured: the runner is absent, or it is there without its executable bit (mode 100755)." \
+        "Next: write scripts/verify.sh (the kit ships it as a frame with an EMPTY gate table; declare your gates in it) and commit it executable on the trunk, or, on a fresh repository, generate one with kit-init.sh --gate-command; then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
     refused|empty-table) kit_refuse 1 qa-complete-gate-refused-to-run \
-         "Error: the trunk's quick gate REFUSED TO RUN (verify.sh exit 2: an empty or malformed GATES table, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
+         "Error: the trunk's quick gate REFUSED TO RUN (verify.sh status 2: an empty or malformed GATES table, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
          "       Nothing about the trunk was measured: this is the gate's own configuration. A move that no finish-pr.sh landing vouches for needs a gate that runs." \
          "Next: declare at least one gate of class core or select in the GATES table of scripts/verify.sh on the trunk (./scripts/verify.sh --list prints the table; the runner's own refusal names anything else it needs) and land it with ./scripts/register-commit.sh, then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
     could-not-run) kit_refuse 1 qa-complete-gate-could-not-run \
@@ -2110,9 +2115,10 @@ kit_board_property_check() {
     [ -n "$p" ] || continue
     for col in "${cols[@]}"; do
       case "$p" in
-        progress/"$col"/*.md) rest="${p#progress/"$col"/}"; case "$rest" in */*) ;; *) g_d=1 ;; esac ;;
+        progress/"$col"/*.md) g_d=1 ;;   # a card, or a slice card in a retired tree: progress/done/subtasks/<parent>/<col>/
       esac
     done
+    case "$p" in progress/subtasks/*.md) g_d=1 ;; esac   # a slice card: [d] reads the slice tree too
     reg_hit=0
     while IFS='|' read -r rpath rmark rshape; do
       [ -n "$rpath" ] || continue

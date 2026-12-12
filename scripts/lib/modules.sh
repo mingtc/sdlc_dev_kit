@@ -148,11 +148,12 @@ _kit_mod_need_known() {
 # (a kill leaves it) is taken over under a claim of its own (`<lock>.reap`, made by mkdir like the lock): the one run that
 # holds the claim reads the pid again and removes the lock only if it is still the dead one, so two runs that saw a dead
 # pid cannot both end up holding. A lock with no pid yet belongs to a holder between its mkdir and its write, and is taken
-# over only once a minute old, as is a claim a killed run leaked. A tree with no git directory takes no lock.
+# over only once a minute old, as is a claim a killed run leaked (the claim holds its maker's pid, and one whose pid is gone is removed
+# at once). A tree with no git directory takes no lock.
 # _kit_mod_unlock is the exit trap's half.
 KIT_MOD_LOCK=""
 _kit_mod_lock() {
-  local gd d pid="" pid2 n=0 gone=0
+  local gd d pid="" pid2 cpid n=0 gone=0
   gd="$(git -C "$KIT_MOD_ROOT" rev-parse --git-dir 2>/dev/null)" || return 0
   case "$gd" in /*) ;; *) gd="$KIT_MOD_ROOT/$gd" ;; esac
   d="$gd/kit-module.lock"
@@ -177,19 +178,26 @@ _kit_mod_lock() {
       break
     fi
     if mkdir "$d.reap" 2>/dev/null; then
+      printf '%s\n' "$$" > "$d.reap/pid" 2>/dev/null || true   # whose claim it is, so a killed run's is told from a live one's
       pid2="$(cat "$d/pid" 2>/dev/null || true)"
       # Still the stale lock we judged: the same pid, or no pid and old. A lock with no pid that is young is a holder between its
       # mkdir and its write, and the claim does not take it.
       if [ "$pid2" = "$pid" ] && { [ -n "$pid" ] || [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then rm -rf "$d"; fi
-      rmdir "$d.reap" 2>/dev/null || true
+      rm -rf "$d.reap"
     else
-      [ -z "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ] || rmdir "$d.reap" 2>/dev/null || true
-      sleep 1   # another run holds the claim: let it finish
+      # Another run holds the claim. One whose pid is gone, or that has no pid and is over a minute old, is a killed run's: remove it at
+      # once and go round again. A live holder's claim is waited out.
+      cpid="$(cat "$d.reap/pid" 2>/dev/null || true)"
+      if [ -n "$cpid" ]; then
+        if kill -0 "$cpid" 2>/dev/null; then sleep 1; else rm -rf "$d.reap"; fi
+      elif [ -n "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rm -rf "$d.reap"
+      else sleep 1
+      fi
     fi
     n=$((n + 1))
   done
   kit_refuse 1 module-busy \
-    "Error: another module.sh${pid:+ (pid $pid)} is enabling or disabling a module in this project; two at once would share the record's side file and undo each other." \
+    "Error: another run${pid:+ (pid $pid)} (module.sh enabling or disabling a module, or kit-upgrade.sh writing a module's files or record) holds the module lock in this project; two at once would share the record's side file and undo each other." \
     "Next: wait for it to finish, then run this again. If no such process is running, remove $d (and $d.reap if it is there) and run this again."
 }
 _kit_mod_unlock() {
