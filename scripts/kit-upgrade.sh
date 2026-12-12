@@ -261,12 +261,13 @@ mod_lock() {
   [ -z "${KIT_MOD_LOCK:-}" ] || return 0
   if ! mod_lib_need; then
     [ -f "$SCRIPT_DIR/lib/modules.sh" ] && [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] || return 0
-    command -v _kit_mod_lock >/dev/null 2>&1 || {
+    if ! command -v _kit_mod_lock >/dev/null 2>&1; then
       # shellcheck source=lib/exit-trap.sh
-      . "$SCRIPT_DIR/lib/exit-trap.sh"
+      . "$SCRIPT_DIR/lib/exit-trap.sh" || return 0
       # shellcheck source=lib/modules.sh
-      . "$SCRIPT_DIR/lib/modules.sh"
-    }
+      . "$SCRIPT_DIR/lib/modules.sh" || return 0
+    fi
+    command -v _kit_mod_lock >/dev/null 2>&1 || return 0
     KIT_MOD_ROOT="$TGT"; scratch_on_exit
   fi
   _kit_mod_lock
