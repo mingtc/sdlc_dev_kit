@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — the corpus manifest's shape, blank. Fill every <angle-bracket>; the format is law. -->
+<!-- KIT-CLASS: KIT — the corpus manifest's shape, blank. Fill each blank when you add the member it describes; the format is law. -->
 # CORPUS.md — what the requirements corpus IS
 
 > **Pattern vs instance.** This file is **two things at once**, and a stranger cannot tell them
@@ -96,8 +96,8 @@ the only reliable way to notice is a guard that fails.
 
 <!-- State it once, here. Without it, a contradiction is resolved by whoever noticed it last. -->
 
-`<e.g. the register of standing rulings wins over prose; prose wins over an example; an example
-never wins.>`
+The register of standing rulings wins over prose; prose wins over an example; an example never
+wins. This is the default: change it here, once, if the project decides otherwise.
 
 ## The guard
 

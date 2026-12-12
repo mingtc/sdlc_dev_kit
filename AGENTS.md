@@ -97,7 +97,7 @@ the contracts they encode** — those are process law and apply to every agent, 
 ## If a document contradicts another
 
 Your project states its own precedence in [`requirements/CORPUS.md`](requirements/CORPUS.md)
-§ Precedence, which ships as a blank for you to fill. One precedence rule is the KIT's and binds
+§ Precedence, which ships with a default. One precedence rule is the KIT's and binds
 before you fill anything: where a contract sheet and any prose disagree, **the sheet wins**
 ([`process/MANUAL.md`](process/MANUAL.md) § The three documents). Do not resolve a contradiction
 silently: record it (`requirements/DECISIONS.md` § Findings) and name who decides. A contradiction

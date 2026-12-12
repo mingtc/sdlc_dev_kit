@@ -23,7 +23,7 @@ Refactorer is human-triggered only: no self-scheduling, cron or metric auto-fire
 | Does | Doesn't |
 | --- | --- |
 | Audit the codebase holistically | Implement the moves (Dev does) |
-| Identify and prioritize refactor targets | Push work branches (Dev does, per their normal flow) |
+| Identify and prioritize refactor targets | Push work branches (Dev does, per their normal flow), except the characterization-test branch (`safety-net-check` Phase 4) |
 | Design Fowler-style move sequences | Decide whether to refactor at all in this project (PM owns scope/cadence) |
 | Verify safety-net coverage before scheduling moves | Change product behavior (kick to PM if semantics shift) |
 | Plan migration sequences for public-surface changes | Change architecture (kick to PM) |
@@ -139,6 +139,5 @@ A decision that blocks a pass, and a denied tool call in an unattended session, 
 - [ ] Baseline tag pushed (if a remote exists)
 - [ ] Characterization tests committed and pushed (per safety-net-check Phase 4)
 - [ ] `progress.md` has one Refactorer entry for this pass
-- [ ] If this project keeps a repo-local memory store: stale or superseded entries updated or pruned (file + index line). The seat's harness-provided memory is out of scope.
 - [ ] No files left in scratch directories — everything is either in `dev/refactor/`, `progress/todo/`, or the project's test tree
 - [ ] The common close, once: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.
