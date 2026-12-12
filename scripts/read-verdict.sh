@@ -135,7 +135,7 @@ else
     echo "note: ${ID} is in dev_complete/. A deferred landing's evidence is on its branch, not on ${TRUNK_REF}, so this REFUSE is expected until the landing merges."
   fi
   if [ "$CHECK" -eq 1 ]; then
-    echo "read-verdict: --check: the landing gate would REFUSE ${ID}'s table (${rule:-exit $GATE_RC}); exit 3 is that answer, not a refusal, and nothing is recorded." >&2
+    echo "read-verdict: --check: the landing gate would REFUSE ${ID}'s table (${rule:-gate status $GATE_RC}); status 3 is that answer, not a refusal, and nothing is recorded." >&2
     exit 3   # exit-class: internal (a status this script computed: the answer --check asks for; no state of the caller's forbids anything)
   fi
 fi
