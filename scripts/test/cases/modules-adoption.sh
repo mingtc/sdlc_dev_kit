@@ -2165,3 +2165,56 @@ case_a_disable_names_a_gone_blocks_host_only_when_the_block_changed() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — AN UPGRADE THAT WRITES A MODULE'S FILES OR ITS RECORD TAKES THE LOCK module.sh ENABLE AND DISABLE TAKE.
+#   kit-upgrade.sh wrote process/MODULES, the module's files and the staged work order with no lock, so an upgrade and an enable or a disable at the
+#   same time shared the record's side file and undid each other's writes. It now takes the lock (a directory in the project's git directory) before its
+#   first write and releases it when it ends.
+#   (a) a lock held by a live process: the upgrade refuses (module-busy, status 1, the holder's pid and the lock to remove in the text) and writes
+#       nothing, and the other run's lock is still there;  (b) a lock whose holder is gone is taken over: the upgrade completes and leaves no lock;
+#   (c) an upgrade over a free lock completes and leaves no lock.
+# =============================================================================
+case_an_upgrade_takes_the_module_lock_an_enable_takes() {
+  cf_reset
+  local L="kit-upgrade.sh over a project with an enabled module refuses (module-busy, status 1, nothing written, the holder's lock left alone) while a live process holds the module lock, takes over the lock of a process that is gone, and leaves no lock behind when it ends"
+  _mu_reason="$(_mu_example_reason)"; if [ -n "$_mu_reason" ]; then skp_lived "$L" "$_mu_reason"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _mu_subject_ok || { finish "$L"; return; }
+  _mu_pair
+  _mu_new_version
+  local gd lock live dead _try=0 s0="$SB_TMP/snap0" s1="$SB_TMP/snap1"
+  gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
+  lock="$gd/kit-module.lock"
+  sleep 60 & live=$!
+  while :; do
+    ( exit 0 ) & dead=$!; wait "$dead" 2>/dev/null
+    kill -0 "$dead" 2>/dev/null || break
+    _try=$((_try + 1)); [ "$_try" -lt 20 ] || _fixture_die "${FUNCNAME[0]}: no pid that is gone could be found"
+  done
+  _md_snap "$SB_WORK" > "$s0"
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"
+  _mu_up "$SB_WORK"
+  [ "$_mu_rc" -eq 1 ] || cf "(a) the upgrade over a live lock exited $_mu_rc, not 1: $(_mu_flat)"
+  printf '%s\n' "$_mu_out" | grep -F "pid $live" >/dev/null || cf "(a) the refusal does not name the holder's pid: $(_mu_flat)"
+  printf '%s\n' "$_mu_out" | grep -F 'Next:' | grep -F "$lock" >/dev/null || cf "(a) the Next: line does not name the lock to remove: $(_mu_flat)"
+  [ "$(_mu_recs module-busy)" = 1 ] || cf "(a) no single refusal=module-busy record"
+  _md_snap "$SB_WORK" > "$s1"
+  cmp -s "$s0" "$s1" || cf "(a) a refused upgrade changed the tree"
+  [ -d "$lock" ] || cf "(a) a refused upgrade removed the other run's lock"
+  kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
+  rm -rf "$lock"; mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"
+  _mu_up "$SB_WORK"
+  [ "$_mu_rc" -eq 0 ] || cf "(b) the lock of a process that is gone was not taken over (exit $_mu_rc): $(_mu_flat)"
+  [ ! -e "$lock" ] || cf "(b) the upgrade left its lock behind"
+  grep -F -x "module example $MU_NEWVER" "$SB_WORK/process/MODULES" >/dev/null || cf "(b) the record does not hold the new version after the upgrade that took over the lock"
+  teardown
+  _mu_pair
+  _mu_new_version
+  _mu_up "$SB_WORK"
+  [ "$_mu_rc" -eq 0 ] || cf "(c) an upgrade over a free lock exited $_mu_rc: $(_mu_flat)"
+  gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
+  [ ! -e "$gd/kit-module.lock" ] || cf "(c) the upgrade left its lock behind"
+  finish "$L"
+  teardown
+}

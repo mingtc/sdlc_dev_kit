@@ -3624,3 +3624,53 @@ SHIM
   finish "a move to qa_complete/ that no finish-pr.sh landing vouches for runs the trunk's committed gate: a hand squash-merge and a direct-to-trunk close on a red trunk are refused with the card left where it was, a green trunk moves, a caller's gate command is ignored without the allow flag, the seam's statuses 1, 2 and 3 are refused apart, and the check is ablation-proven"
   teardown
 }
+
+# =============================================================================
+# CASE — THE MOVER'S TRUNK GATE NAMES A RUNNER THAT IS ABSENT OR NOT EXECUTABLE, NOT A MALFORMED GATES TABLE.
+# A move to qa_complete/ that no landing vouches for runs scripts/verify.sh --quick on the trunk tip. A trunk with no such file, or one committed
+# without its executable bit, never reached the runner, yet the status the mover assigned (2) read as the runner's own refusal and the Next said to
+# fix the GATES table: advice that cannot work on a file that is not there.
+#   (a) the file is absent on the trunk: refused as qa-complete-gate-runner-absent, saying no executable scripts/verify.sh and not a GATES table;
+#   (b) the file is there at mode 100644: the same;  (c) the card is still in dev_complete/ and the trunk did not move;
+#   (d) ABLATION: with the line that names the class taken out of the trunk's qa-gate.sh, (a)'s trunk refuses as before, "REFUSED TO RUN".
+# =============================================================================
+case_move_to_qa_complete_on_a_trunk_with_no_executable_runner_names_the_runner_not_the_gates_table() {
+  cf_reset
+  local L="a move to qa_complete/ over a trunk with no scripts/verify.sh, or one that is not executable, is refused as a missing runner (qa-complete-gate-runner-absent) with a Next that does not send the reader to a GATES table, leaves the card and the trunk as they were, and the refusal is the class line's: removed, the old refusal returns"
+  local variant W id tip0 ctl
+  for variant in absent notexec; do
+    make_sandbox
+    W="$SB_WORK"; id="$SB_PREFIX-1061"
+    seed_issue dev_complete "$id" direct chore "A direct-to-trunk change over a trunk with no runner"
+    publish_sandbox
+    if [ "$variant" = absent ]; then
+      git -C "$W" rm -q scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not remove scripts/verify.sh from the sandbox"
+    else
+      chmod -x "$W/scripts/verify.sh"; git -C "$W" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not clear the executable bit"
+    fi
+    sbcommit -q -m "[PM] a trunk with no usable runner ($variant)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not commit the $variant trunk"
+    git -C "$W" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the $variant trunk"
+    origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
+    _mvg_run 1061
+    [ "$MVG_RC" -ne 0 ] || cf "($variant) the move was accepted over a trunk with no executable runner"
+    case "$MVG_OUT" in *"no executable scripts/verify.sh"*) : ;; *) cf "($variant) the refusal does not say the trunk has no executable scripts/verify.sh: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$MVG_OUT" in *"GATES table"*|*"REFUSED TO RUN"*) cf "($variant) the refusal still blames the gate's own configuration (a GATES table): $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$MVG_OUT" in *"move-issue.sh ${id} qa_complete"*) : ;; *) cf "($variant) the Next does not name the move's re-run" ;; esac
+    origin_has_path "progress/dev_complete/$id-direct.md" || cf "($variant) the card left dev_complete/ during a refusal"
+    [ "$(git -C "$W" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "($variant) the trunk moved during a refused move"
+    if [ "$variant" = absent ]; then
+      # (d) the class line taken out of the trunk's copy: the old refusal comes back, so the new text is the line's own
+      ctl="$SB_TMP/qa-gate.ablated"
+      sed 's/; KIT_GATE_CLASS=runner-absent; fi/; fi/' "$W/scripts/lib/qa-gate.sh" > "$ctl"
+      if cmp -s "$ctl" "$W/scripts/lib/qa-gate.sh"; then cf "(d ablation) the class line is not in scripts/lib/qa-gate.sh: re-anchor this case"
+      else
+        cat "$ctl" > "$W/scripts/lib/qa-gate.sh"
+        git -C "$W" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] ablate the runner-absent class" >/dev/null 2>&1; git -C "$W" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+        _mvg_run 1061
+        case "$MVG_OUT" in *"REFUSED TO RUN"*) : ;; *) cf "(d ablation) with the class line removed the refusal is still not the old one: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+      fi
+    fi
+    teardown
+  done
+  finish "$L"
+}
