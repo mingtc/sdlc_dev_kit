@@ -89,7 +89,7 @@ git_push_with_retry() {
           printf '%s\n' "$push_err" | sed 's/^/         /'
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
-          echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then, by hand:"
+          echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then the push, which is the operator's act:"
           echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
         } >&2
         return 1   # return-class: internal
@@ -119,7 +119,7 @@ git_push_with_retry() {
           echo "       aborted, so HEAD is back where this attempt started: $at_head."
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
-          echo "       A human must resolve by hand:"
+          echo "       Resolve the conflict, then push; the push is the operator's act:"
           echo "         git -C '$repo' rebase $remote/$branch   # fix conflicts, git rebase --continue"
           echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
         } >&2
@@ -157,7 +157,7 @@ git_push_with_retry() {
     echo "Error: git_push_with_retry: exhausted $max attempts pushing to $remote/$branch."
     echo "       Commits that did NOT land:"
     git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
-    echo "       Push by hand after resolving whatever kept losing the race:"
+    echo "       Resolve whatever kept losing the race, then push; the push is the operator's act:"
     echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
   } >&2
   return 1   # return-class: internal
@@ -265,6 +265,7 @@ git_refuse_unpublished_trunk() {
       "       Unpushed, newest first, up to 5:" \
       "$unpushed" \
       "Next: if any of them did not land through the gate (a branch merged into local '$branch' by hand, or anything unreviewed), set them aside on '$name', put local '$branch' back on $remote/$branch, run the same command again, and land '$name' with ./scripts/finish-pr.sh <ID> --branch $name:  $aside" \
+      "       If that line stops after its first step (a switch refused over an edit of yours), '$name' already holds the commits: run only the steps after the first, or run the whole line again with a new name in place of '$name'." \
       "       Only if every listed commit was meant for '$branch' as it is, pushing them is the operator's act: file it through ./scripts/ask.sh and carry on; then run the same command again:  git push $remote $branch"
   fi
   fix="$(git__merge_then_push_cmd "$dir" "$remote" "$branch")"
@@ -274,5 +275,6 @@ git_refuse_unpublished_trunk() {
     "       Unpushed, newest first, up to 5:" \
     "$unpushed" \
     "Next: if any of them did not land through the gate (a branch merged into local '$branch' by hand, or anything unreviewed), set them aside on '$name', put local '$branch' back on $remote/$branch, run the same command again, and land '$name' with ./scripts/finish-pr.sh <ID> --branch $name:  $aside" \
+      "       If that line stops after its first step (a switch refused over an edit of yours), '$name' already holds the commits: run only the steps after the first, or run the whole line again with a new name in place of '$name'." \
     "       Only if every listed commit was meant for '$branch' as it is, merging and pushing them is the operator's act: file it through ./scripts/ask.sh and carry on; then run the same command again:  $fix"
 }

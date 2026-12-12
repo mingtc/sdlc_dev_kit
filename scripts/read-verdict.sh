@@ -136,7 +136,7 @@ else
   fi
   if [ "$CHECK" -eq 1 ]; then
     echo "read-verdict: --check: the landing gate would REFUSE ${ID}'s table (${rule:-gate status $GATE_RC}); status 3 is that answer, not a refusal, and nothing is recorded." >&2
-    exit 3   # exit-class: internal (a status this script computed: the answer --check asks for; no state of the caller's forbids anything)
+    exit 3   # exit-class: predicate (the answer --check asks for: no state of the caller's forbids anything, so no refusal record)
   fi
 fi
 exit 0

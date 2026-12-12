@@ -404,7 +404,7 @@ kwt_lock() {
         # Won the reap claim → re-confirm under the claim and remove the dead lock,
         # then retry the acquire immediately.
         if [ "$(kwt__lock_abandoned)" = "yes" ]; then
-          echo "Warning: kanban lock at $KWT_LOCK looked abandoned — reaping it." >&2
+          echo "Warning: kanban lock at $KWT_LOCK looked abandoned — reaping it. If its op was killed during its push, that push may still be in flight, and this op may then refuse (kanban-sync-unpushed) a commit that lands seconds later: re-run once first." >&2
           rm -rf "$KWT_LOCK"
         fi
         rmdir "${KWT_LOCK}.reap" 2>/dev/null || rm -rf "${KWT_LOCK}.reap" 2>/dev/null || true
@@ -792,14 +792,14 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
     kit_refuse 1 kanban-sync-unpushed \
       "Error: the kanban worktree holds commit(s) that are NOT on $KWT_REMOTE/$DEFAULT_BRANCH — refusing to sync." \
       "$detail" \
-      "Next: read each commit above first. The push below publishes ALL of them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, as they were made, with none of the checks the tool that makes such a commit runs. Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on." \
+      "Next: a push from a killed op may still be in flight (a lock reaped as abandoned just before this refusal is the sign): re-run once first. If this refusal comes back, read each commit above. The push below publishes ALL of them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, as they were made, with none of the checks the tool that makes such a commit runs. Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on." \
       ${replay_text:+"$replay_text"} \
       "      Publish only if you saw an op of yours fail and name every one of these commits in its \"Commits that did NOT land\" list (or in the exit text of an op that ended after its commit while its push was still to run or in flight). The author column cannot tell you an op made a commit: a commit made by hand carries the same author, and can carry a move's subject. Then re-run:" \
       "        git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH" \
       "        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH" \
       "      Or, if EVERY commit above is one op's own and you still have that op's command (the exit text or the failed op's output named it), discard them and run the command again; the board is then as the trunk has it, and nothing else is lost:" \
       "        git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH" \
-      "      A commit that  git log $KWT_REMOTE/$DEFAULT_BRANCH..$DEFAULT_BRANCH  run in your main checkout also lists is local work of the main checkout, which this worktree was built from. It is not this tool's to publish: the person who made it publishes it from the main checkout when it is ready, never through this worktree. If you did not make it, ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")." \
+      "      A commit that  git log $KWT_REMOTE/$DEFAULT_BRANCH..$DEFAULT_BRANCH  run in your main checkout also lists is local work of the main checkout, which this worktree was built from. It is not this tool's to publish, and never through this worktree: publishing it is the operator's act, done from the main checkout by the person who made it when it is ready. If you did not make it, ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")." \
       "      Any other commit — made by hand, or another author's — publish none of them and discard none of them: ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
   fi
 

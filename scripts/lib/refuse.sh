@@ -28,7 +28,7 @@
 #
 # CALLED INSIDE $( … ) IT EXITS ONLY THE SUBSHELL.
 #
-# THE THREE KINDS OF NONZERO EXIT. Every nonzero `exit` in a shipped shell program is one of:
+# THE KINDS OF NONZERO EXIT. Every nonzero `exit` in a shipped shell program is one of:
 #
 #   REFUSAL   the state forbids the act, and the same command with well-formed arguments would be
 #             refused again until something is done. It goes through kit_refuse, with a `Next:` line.
@@ -40,13 +40,17 @@
 #   INTERNAL  a tool or I/O step failed, or the status is one the script computed or relayed; no
 #             state of the caller's forbids anything. The line carries `# exit-class: internal`
 #             and the message says what failed.
+#   PREDICATE the caller asked for a status by a flag (a `--check`), and the status is the answer: no state
+#             of the caller's forbids anything, so it prints no Next: and leaves no refusal record. The line
+#             carries `# exit-class: predicate` and the message says what the status means.
 #
 # A hook that must still block when this helper cannot load keeps its `exit` after a guarded
 # `kit_refuse` call, marked `# exit-class: fallback` within 12 lines below that call.
 #
 # A check that reads the project's state (a card's column, a file, a git ref, a declared value) is a
-# REFUSAL, whatever exit status it uses; do not mark it usage or internal to avoid the helper. The
-# self-test fails any nonzero exit that is none of the three.
+# REFUSAL, whatever exit status it uses; do not mark it usage, internal or predicate to avoid the helper.
+# It is a PREDICATE only where the caller asked for that status by a flag and the run without the flag
+# exits 0 on the same state. The self-test fails any nonzero exit that is none of these.
 #
 # THE KINDS OF NONZERO RETURN. A function in a shipped lib/ file returns nonzero as one of:
 #

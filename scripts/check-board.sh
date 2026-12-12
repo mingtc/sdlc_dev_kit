@@ -1197,7 +1197,7 @@ if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/
     ahead="$(git -C "$kwt_dir" rev-list --count "$remote/$def..HEAD" 2>/dev/null || echo 0)"
     if [ "${ahead:-0}" -gt 0 ]; then
       echo "      [f2] .kanban-wt: HEAD is $ahead commit(s) AHEAD of $remote/$def  ⚠ a board move committed and not pushed — read from: WORKING TREE at $kwt_dir"
-      echo "           Next: read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publish only if you saw an op of yours fail and name every one of them, with the commands it printed; otherwise publish and discard none, and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
+      echo "           Next: read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on. Publish only if you saw an op of yours fail and name every one of them, with the commands it printed; otherwise publish and discard none, and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
       drift=1
     else
       echo "      [f2] .kanban-wt: 0 commit(s) ahead of $remote/$def  ✓ — read from: WORKING TREE at $kwt_dir"
