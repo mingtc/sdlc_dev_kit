@@ -430,11 +430,15 @@ PC_CARDS
   msg10="  Staged paths:"
   msg11="$(printf '%s\n' "$STAGED" | sed 's/^/    /')"
   msg12="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
-  msg13="  Concluding a merge of the trunk into this branch (a merge commit that resolved conflicts)? None of the routes above fits it: abort the merge (git merge --abort, the operator's act: file it through ./scripts/ask.sh and carry on), then rebase this branch onto the trunk instead:  git rebase <remote>/$TRUNK"
-  if command -v kit_refuse >/dev/null 2>&1; then
-    kit_refuse 1 pre-commit-metadata-off-trunk "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12" "$msg13"
+  # Only while a merge is being concluded: a merge commit fits none of the routes above.
+  msg13=""
+  if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+    msg13="  Concluding a merge of the trunk into this branch (a merge commit that resolved conflicts)? None of the routes above fits it: abort the merge (git merge --abort) and rebase this branch onto the trunk instead (git rebase $KWT_REMOTE/$TRUNK). Aborting the merge, and pushing the rebased branch if it was pushed before (a force push, which the unattended profile denies), are the operator's act: file it through ./scripts/ask.sh and carry on."
   fi
-  printf '%s\n' "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12" "$msg13" >&2
+  if command -v kit_refuse >/dev/null 2>&1; then
+    kit_refuse 1 pre-commit-metadata-off-trunk "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12" ${msg13:+"$msg13"}
+  fi
+  printf '%s\n' "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12" ${msg13:+"$msg13"} >&2
   exit 1   # exit-class: fallback
 fi
 

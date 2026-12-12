@@ -98,6 +98,20 @@ SHIM
   printf '%s\n' "$out" | grep -F "the push is the operator's act" >/dev/null || cf "(f) the failure does not call the push the operator's act: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   n="$(grep -c . "$slp" 2>/dev/null || true)"
   [ "${n:-0}" -eq 2 ] || cf "(f) ${n:-0} pause(s) for 3 attempts, not 2"
+  # (g) the conflict path: the remote gained a file the local commit also adds, with other content, so the retry's rebase conflicts.
+  : > "$flag"
+  ( cd "$SB_TMP/ln-other" && "$real" fetch -q origin && "$real" reset -q --hard "origin/$SB_TRUNK" && printf 'theirs\n' > ln-conflict.txt \
+      && "$real" add ln-conflict.txt && MSG_OK=1 "$real" commit -q --no-verify -m "[Dev] theirs" && "$real" push -q origin "HEAD:$SB_TRUNK" ) >/dev/null 2>&1 \
+    || _fixture_die "landing-nits.sh: could not move the remote for the conflict row"
+  printf 'ours\n' > "$SB_WORK/ln-conflict.txt"
+  { git -C "$SB_WORK" add ln-conflict.txt && MSG_OK=1 git -C "$SB_WORK" commit -q --no-verify -m "[Dev] ours"; } >/dev/null 2>&1 \
+    || _fixture_die "landing-nits.sh: could not make the conflicting local commit"
+  rc=0; out="$( cd "$SB_WORK" && env MSG_OK=1 PATH="$bin:$PATH" LN_REAL_GIT="$real" LN_FLAG="$flag" LN_TRUNK="$SB_TRUNK" LN_SLEEPS="$slp" GIT_PUSH_RETRY_MAX=2 GIT_PUSH_RETRY_SLEEP=1 \
+    bash -c '. scripts/lib/push-retry.sh; git_push_with_retry "$PWD" origin "$1"' _ "$SB_TRUNK" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(g control) a retry whose rebase conflicts exited $rc, not 1"
+  printf '%s\n' "$out" | grep -F 'CONFLICTED' >/dev/null || cf "(g control) the conflict path was not reached: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "Resolving the conflict and the push are the operator's act" >/dev/null \
+    || cf "(g) the conflict path does not put resolving the conflict inside the operator's act: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   finish "$L"
   teardown
 }

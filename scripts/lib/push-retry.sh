@@ -119,7 +119,7 @@ git_push_with_retry() {
           echo "       aborted, so HEAD is back where this attempt started: $at_head."
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
-          echo "       Resolve the conflict, then push; the push is the operator's act:"
+          echo "       Resolving the conflict and the push are the operator's act: file it through ./scripts/ask.sh and carry on:"
           echo "         git -C '$repo' rebase $remote/$branch   # fix conflicts, git rebase --continue"
           echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
         } >&2

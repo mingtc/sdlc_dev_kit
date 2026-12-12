@@ -1914,8 +1914,8 @@ _exit_census() {
 }
 
 # =============================================================================
-# CASE — EVERY NONZERO EXIT A SHIPPED SCRIPT MAKES IS A REFUSAL THROUGH kit_refuse, A USAGE EXIT, OR A
-# DECLARED INTERNAL FAILURE.
+# CASE — EVERY NONZERO EXIT A SHIPPED SCRIPT MAKES IS A REFUSAL THROUGH kit_refuse, A USAGE EXIT, A
+# DECLARED INTERNAL FAILURE, A PREDICATE (A STATUS THE CALLER ASKED FOR BY A FLAG) OR A HOOK'S FALLBACK.
 #
 # A refusal that bypasses kit_refuse names no way out and leaves no record, and the next-action
 # census above cannot see it. THE POPULATION is every command-position `exit` with a nonzero
@@ -2004,7 +2004,7 @@ EOF3
   if [ -n "$bad" ]; then
     nbad="$(printf '%s\n' "$bad" | grep -c . || true)"
     printf '%s\n' "$bad" | sed 's/^bare /        unclassified-exit: /'
-    cf "$nbad nonzero exit(s) are neither a kit_refuse refusal, a usage exit nor a declared internal failure — migrate a refusal to kit_refuse with a Next: line, or classify the exit by the rule in lib/refuse.sh: $(printf '%s' "$bad" | sed 's/^[a-z]* //' | tr '\n' ' ' | cut -c1-600)"
+    cf "$nbad nonzero exit(s) are neither a kit_refuse refusal, a usage exit, a declared internal failure, a predicate nor a hook's fallback — migrate a refusal to kit_refuse with a Next: line, or classify the exit by the rule in lib/refuse.sh: $(printf '%s' "$bad" | sed 's/^[a-z]* //' | tr '\n' ' ' | cut -c1-600)"
   fi
 
   # ── THE ABLATION: break each classification mechanism in a scratch copy of one real site and
@@ -2028,10 +2028,10 @@ EOF3
       || cf "(ablation) breaking the '$k' classification of $prel:$pline left $after bare exit(s) in that file (was $before, want $(( before + 1 ))) — the census does not go red when a classification is removed"
   done
 
-  local nu ni nf
+  local nu ni nf np
   nu="$(printf '%s\n' "$sites" | grep -c '^usage-' || true)"; ni="$(printf '%s\n' "$sites" | grep -c '^internal ' || true)"
-  nf="$(printf '%s\n' "$sites" | grep -c '^fallback ' || true)"
-  finish "all $nsites nonzero exit(s) read across ${#pop[@]} shipped shell program(s) (the manifest's, less the harness, lib/refuse.sh, the vendored skills and consumers/) are classified: $nu usage, $ni declared internal, $nf kept as a hook's fallback beside a kit_refuse call, the rest of each program's refusals going through kit_refuse; the census read its planted control exactly, and breaking each of the five classification mechanisms in one real site turned it red"
+  nf="$(printf '%s\n' "$sites" | grep -c '^fallback ' || true)"; np="$(printf '%s\n' "$sites" | grep -c '^predicate ' || true)"
+  finish "all $nsites nonzero exit(s) read across ${#pop[@]} shipped shell program(s) (the manifest's, less the harness, lib/refuse.sh, the vendored skills and consumers/) are classified: $nu usage, $ni declared internal, $np predicate, $nf kept as a hook's fallback beside a kit_refuse call, the rest of each program's refusals going through kit_refuse; the census read its planted control exactly, and breaking each classification mechanism in one real site turned it red"
 }
 
 # ── THE nonzero-RETURN CENSUS. ──────────────────────────────────────────────────

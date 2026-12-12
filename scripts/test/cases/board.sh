@@ -3087,6 +3087,8 @@ case_register_commit_refuses_a_trunk_its_remote_lacks() {
   hand="$(_selfmerge m)"; _theirs
   _land m
   _refused m m trunk-diverged "merge origin/$SB_TRUNK" "push origin $SB_TRUNK"
+  printf '%s\n' "$out" | grep -F 'run only the steps after the first' | grep -F 'with a new name' >/dev/null \
+    || cf "(m) the refusal does not say what a second run of the set-aside line needs: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   _follow
   [ "$rc" -eq 0 ] || cf "(m) the first route as printed failed (exit $rc): $next"
   _set_aside_holds m "$hand"

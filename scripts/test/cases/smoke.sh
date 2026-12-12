@@ -812,8 +812,18 @@ case_pre_commit_refuses_metadata_off_trunk() {
     || cf "the refusal does not cite the code-vs-metadata rule: $out"
   printf '%s' "$out" | grep -F 'a-metadata-file.md' >/dev/null \
     || cf "the refusal does not name the staged path: $out"
-  printf '%s' "$out" | grep -F 'merge of the trunk into this branch' | grep -F 'git merge --abort' | grep -F 'git rebase' >/dev/null \
-    || cf "the refusal names no route for a merge commit that resolved conflicts (abort it, rebase instead): $out"
+  printf '%s' "$out" | grep -F 'merge of the trunk into this branch' >/dev/null \
+    && cf "the refusal names the merge commit's route though no merge is in progress: $out"
+  # A merge being concluded (MERGE_HEAD set, as git leaves it while a conflicted merge waits for its commit): the route is named.
+  local mh; mh="$(cd "$SB_WORK" && git rev-parse --git-path MERGE_HEAD)"
+  case "$mh" in /*) : ;; *) mh="$SB_WORK/$mh" ;; esac
+  git -C "$SB_WORK" rev-parse HEAD > "$mh"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] merge the trunk" 2>&1 )"; rc=$?
+  rm -f "$mh"
+  [ "$rc" -ne 0 ] || cf "(merge) a metadata-only merge commit off the trunk was ACCEPTED"
+  printf '%s' "$out" | grep -F 'merge of the trunk into this branch' | grep -F 'git merge --abort' | grep -F "git rebase origin/" \
+    | grep -F "the operator's act" | grep -F 'pushed before' >/dev/null \
+    || cf "(merge) the refusal names no route for a merge commit (abort it, rebase, and the push of a branch pushed before as the operator's act): $out"
 
   # Nothing committed — the working tree change is still staged, exactly as it was.
   git -C "$SB_WORK" diff --cached --name-only | grep -F 'a-metadata-file.md' >/dev/null \

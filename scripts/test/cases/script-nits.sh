@@ -38,6 +38,8 @@ case_the_acting_role_is_an_option_of_finish_pr_and_of_subtask_new_and_the_knobs_
   rc=0; out="$( cd "$SB_WORK" && FINISH_PR_ROLE=Bogus "$fp" "$SB_PREFIX-1" --role "$worse" 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F "the role tag 'Worse' is not in this project's declared role set" >/dev/null \
     || cf "(d) --role did not win over FINISH_PR_ROLE (the refusal should name 'Worse'): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -F "add its line to process/ROLES" >/dev/null \
+    || cf "(e) the role-tag-not-declared refusal does not name process/ROLES as the way to add a role: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   finish "$L"
   teardown
 }
