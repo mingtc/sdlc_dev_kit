@@ -15,8 +15,8 @@
 # 'dev_complete/' whose REFUSE is an evidence pointer or quote that does not resolve on the trunk also
 # gets a note: a deferred landing's evidence lives on its branch, which this never reads, so that
 # REFUSE is expected until the landing merges.
-# It writes no board change. The gate's would-REFUSE writes no record; the script's own refusals
-# (exit 1) leave the usual refusal record.
+# It writes no board change. The gate's would-REFUSE writes no record, except under --check (below),
+# which makes it a refusal; the script's own refusals (exit 1) leave the usual refusal record.
 #
 # Exit 0 when it printed, whatever the gate said: a caller that parses the output reads ACCEPT from
 # REFUSE there. It refuses (exit 1) when it cannot read: the card is on no trunk
