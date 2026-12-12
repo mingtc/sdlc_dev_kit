@@ -13,8 +13,9 @@ your memory of it.
 ## 1. Check the environment
 
 - **Who is watching:** `printenv KIT_UNATTENDED` prints `1` on an unattended launch (§ 4) and nothing otherwise. An
-  unattended profile allows each probe in this section as written, so make each its own call and read a file with the Read tool: a call
-  joined with `;`, `&&`, `|`, redirection or a loop may be denied whole.
+  unattended profile allows each probe as written: make each its own call, read a file with the Read tool; a call
+  joined by `;`, `&&`, `|`, a redirect, a loop may be denied whole. A branch, no `cd`: `git log <branch>`,
+  `git diff <trunk>...<branch>`, `git show <branch>:<path>`.
 - **Git and bash** are the kit core's only hard requirement (`PROJECT.md` and an enabled module may name more).
   Confirm both are on `PATH` (`git --version`, `bash --version`). If either is missing, stop
   and tell the human what to install — nothing else here can run without them.

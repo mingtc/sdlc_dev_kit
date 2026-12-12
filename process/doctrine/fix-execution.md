@@ -245,8 +245,8 @@ subject.
 
 ### A.5c — A second failure in the CURE'S OWN BLIND SPOT ends the item; it does not buy another round
 
-**The fix-round budget is a count, and the count is the whole rule.** One bounded round on a FAIL,
-then the item is done failing. That is right for the ordinary case and it has no way to express the
+**The fix-round budget is a count, and the count is the whole rule** (stated once, in
+[`orchestration.md`](orchestration.md) § B, item 5). Once it is spent, the item is done failing. That is right for the ordinary case and it has no way to express the
 one that matters most:
 
 > **round N's defect lives in exactly the blind spot round N−1's fix created.**

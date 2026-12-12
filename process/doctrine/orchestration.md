@@ -235,8 +235,10 @@ miss, and a rule whose reason is a documented incident survives its author.
 3. **This project's between-leg belt**, as exact commands. `<fill-in>`
 4. **The provisioning ladder and the escalation mechanism** this harness actually has — see
    [`model-provisioning.md`](model-provisioning.md) § B.2 *Your project's ladder*. `<fill-in>`
-5. **The fix-round budget** (how many rounds before a park) and who may authorize an extra round.
-   `<fill-in>`
+5. **The fix-round budget: one bounded fix round on a QA FAIL, then the issue parks.** This is the
+   budget's one statement; the shipped runners (`.claude/workflows/tranche-runner.js`,
+   `wave-runner.js`) enforce it, with one fix leg and no second. Who may authorize an extra round,
+   and how it is recorded: `<fill-in>`
 6. **The verdict vocabulary** in this project's board and Activity-log dialect, including the
    land-ready verdict if the blocked-push regime applies
    ([`../GIT-HOSTING.md`](../GIT-HOSTING.md)). `<fill-in>`

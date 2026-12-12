@@ -105,7 +105,7 @@ doc § The conductor's belt); its readings go in the run report.
 | `.claude/workflows/tranche-runner.js` | the default: issues in order | `{id,branch,title}` from `id:`, `branch:`, `title:`; `depends_on` from `blocked_by:`; `docsPath:true` if no branch; `tier`, `parkable`, `signoff` from the plan |
 | `.claude/workflows/wave-runner.js` | two parallel waves, attended | as above; `worktreeMode` on every issue of a wave but one (never on a `docsPath` issue) |
 
-A runner runs Dev, QA, one fix round and a reviewed park; the verdict and the report stay yours. `devAgentType` and `qaAgentType` are opt-in (a missing agent file would abort the run); unset, a leg has the brief's HARD CAP and no tools-list guard.
+A runner runs Dev, QA, a fix round and a reviewed park; the verdict and the report stay yours. `devAgentType` and `qaAgentType` are opt-in (a missing agent file would abort the run); unset, a leg has the brief's HARD CAP and no tools-list guard.
 
 Unattended, every leg's brief names the spellings the profile allows: one command per call, no
 `cd <dir>;` compound, no `git -C <dir>`. A call refused anyway is one refused spelling, not proof

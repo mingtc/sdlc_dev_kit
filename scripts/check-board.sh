@@ -2104,7 +2104,9 @@ m_kcf_saved="${KIT_CARD_FAIL_FILE:-}"; KIT_CARD_FAIL_FILE=""   # the trail is ou
 if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/null 2>&1 && [ -d "$CB_TREE/requirements" ]; then
   for pf in "$CB_TREE"/requirements/*.md; do
     [ -e "$pf" ] || continue
-    m_pid="$(kit_card_field "$pf" id)"; [ -n "$m_pid" ] || continue
+    # ONE LOOKUP: a PRD is found by its file name, <id>-<slug>.md, as the creating scripts find it (lib/card-head.sh kit_prd_file),
+    # so a ticket's prd: or changes_prd: reaches the same file here as at its mint, whatever the file's own id: line says.
+    m_pid="$(basename "$pf" .md | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)-.*$/\1/p')"; [ -n "$m_pid" ] || continue
     m_pend="$(kit_card_list "$pf" pending_changes | tr '\n' ' ')"; m_pend="${m_pend% }"
     m_nl="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; t = $3 } END { print n + 0, t }' "$pf" 2>/dev/null || true)"
     m_nchg="${m_nl%% *}"; m_last="${m_nl#* }"; [ "$m_last" != "$m_nl" ] || m_last=""
