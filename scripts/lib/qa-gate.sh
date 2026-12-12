@@ -40,7 +40,7 @@
 #   kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role>
 #     The trunk's committed `scripts/verify.sh --quick` on the trunk tip, in a fresh detached worktree: the gate
 #     for a move to qa_complete/ that no finish-pr.sh landing vouches for. Refuses through kit_refuse with
-#     qa-complete-gate-failed, qa-complete-gate-refused-to-run, qa-complete-gate-could-not-run,
+#     qa-complete-gate-failed, qa-complete-gate-refused-to-run, qa-complete-gate-runner-absent, qa-complete-gate-could-not-run,
 #     qa-complete-gate-prep-failed and qa-complete-gate-tree-unavailable.
 #
 #   kit_qa_evidence_kinds <repo> <rev>
@@ -2115,7 +2115,7 @@ kit_board_property_check() {
     [ -n "$p" ] || continue
     for col in "${cols[@]}"; do
       case "$p" in
-        progress/"$col"/*.md) g_d=1 ;;   # a card, or a slice card under progress/<col>/<parent>/
+        progress/"$col"/*.md) g_d=1 ;;   # a card, or a slice card in a retired tree: progress/done/subtasks/<parent>/<col>/
       esac
     done
     case "$p" in progress/subtasks/*.md) g_d=1 ;; esac   # a slice card: [d] reads the slice tree too

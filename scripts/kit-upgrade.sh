@@ -252,13 +252,23 @@ verify_say() {
   if [ "${#1}" -le "$VERIFY_SHOWN_MAX" ]; then printf 'Verify: %s' "$1"
   else printf 'Verify: a command of %s characters, in the notes entry this item names; --finish runs it' "${#1}"; fi
 }
-# mod_lock — take the module lock (lib/modules.sh), the one lock module.sh enable and disable hold, before this run writes a module's
-# files or its record in process/MODULES, so an upgrade and an enable or a disable cannot interleave on the record's side file and undo
-# each other. A run that records no module takes none; a run that holds it already takes it once; a dry run never calls this. A busy
-# lock is refused (module-busy) with nothing written. The exit trap (scratch_on_exit) releases it.
+# mod_lock — take the module lock (lib/modules.sh), the one lock module.sh enable and disable hold, before this run reads the module record
+# and holds it to its end, so an upgrade and an enable or a disable cannot interleave on the record's side file and undo each other, nor an
+# enable begin between this run's reading and its writing. A project that records no module is locked too (a first enable must not race an
+# upgrade), with the library from this copy of the kit. A busy lock is refused (module-busy) with nothing written. Taken once; a dry run
+# never calls it; the exit trap (scratch_on_exit) releases it.
 mod_lock() {
-  mod_lib_need || return 0
   [ -z "${KIT_MOD_LOCK:-}" ] || return 0
+  if ! mod_lib_need; then
+    [ -f "$SCRIPT_DIR/lib/modules.sh" ] && [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] || return 0
+    command -v _kit_mod_lock >/dev/null 2>&1 || {
+      # shellcheck source=lib/exit-trap.sh
+      . "$SCRIPT_DIR/lib/exit-trap.sh"
+      # shellcheck source=lib/modules.sh
+      . "$SCRIPT_DIR/lib/modules.sh"
+    }
+    KIT_MOD_ROOT="$TGT"; scratch_on_exit
+  fi
   _kit_mod_lock
 }
 # finish_module_records — carry out the module work orders a run left in the staging directory (module-records/), for a run
@@ -1253,6 +1263,7 @@ MUST_EOF
 MOD_NAMES=""; MOD_LIVE=""; MOD_REC_NAMES=""; MOD_ACTION=(); MOD_N_WRITE=0; MOD_N_RECORD=0; MOD_N_MERGE=0; MOD_N_REMOVED=0; MOD_WRITE_PATHS=()
 MOD_NOTES=()   # "<module>|<notes file>" for each live module that declares release notes: staged for --finish's Verify: run
 MOD_FRAG_BAD=""; MOD_FRAG_NAMES=""   # the fragments it would write that every mint refuses, and their modules: refused below
+[ "$DRY" = true ] || mod_lock
 if mod_lib_need; then
   MOD_NAMES="$(kit_mod_enabled_names)"
   if [ -n "$MOD_NAMES" ] && ! kit_mod_have_sha; then
@@ -1444,7 +1455,6 @@ if [ "$CUR_V" = "$NEW_V" ] && [ "$total" -eq 0 ] && [ "${#WRITE[@]}" -eq 0 ] && 
 $MOD_REC_NAMES
 MODNAMES_EOF
   if [ -z "$REC_UNCOMMITTED" ]; then
-    mod_lock
     rec_pend=""
     while IFS= read -r mn; do
       [ -n "$mn" ] || continue
@@ -1465,8 +1475,6 @@ MODNAMES_EOF
     exit 0
   fi
 fi
-# Before the first write: a run that moves a module's files or its record holds the module lock to the end.
-[ -z "$MOD_NAMES" ] || mod_lock
 for p in ${WRITE[@]+"${WRITE[@]}"}; do put "$(write_src "$p")" "$TGT/$p" || fail_write "$p"; N_WROTE=$((N_WROTE + 1)); done
 # The enabled modules' files, and their record.
 while IFS= read -r mn; do

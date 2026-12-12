@@ -1666,6 +1666,13 @@ case_a_second_enable_or_disable_refuses_while_the_first_holds_the_project_lock()
   [ "$_md_rc" -eq 0 ] || cf "(leaked claim) a claim of a killed run, a minute old, stopped the run (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
   [ ! -e "$lock" ] && [ ! -e "$lock.reap" ] || cf "(leaked claim) the run left the lock or the claim behind"
   _md_mod disable example
+  # a claim a run killed between making it and removing the lock: young, but it names a pid that is gone, so it is cleared at once and the run
+  # completes without waiting the claim out (a young claim of a live run is still waited for, and refused when it outlasts the tries)
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; mkdir "$lock.reap"; printf '%s\n' "$dead" > "$lock.reap/pid"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "(dead claim) a young claim naming a pid that is gone stopped the run (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  [ ! -e "$lock" ] && [ ! -e "$lock.reap" ] || cf "(dead claim) the run left the lock or the claim behind"
+  _md_mod disable example
   # a lock directory that cannot be made (a read-only git directory) is its own refusal, not a busy one
   if [ "$(id -u)" -ne 0 ]; then
     chmod 555 "$gd"

@@ -2169,11 +2169,11 @@ case_a_disable_names_a_gone_blocks_host_only_when_the_block_changed() {
 # =============================================================================
 # CASE — AN UPGRADE THAT WRITES A MODULE'S FILES OR ITS RECORD TAKES THE LOCK module.sh ENABLE AND DISABLE TAKE.
 #   kit-upgrade.sh wrote process/MODULES, the module's files and the staged work order with no lock, so an upgrade and an enable or a disable at the
-#   same time shared the record's side file and undid each other's writes. It now takes the lock (a directory in the project's git directory) before its
-#   first write and releases it when it ends.
+#   same time shared the record's side file and undid each other's writes. It now takes the lock (a directory in the project's git directory) before it reads
+#   the module record, and releases it when it ends.
 #   (a) a lock held by a live process: the upgrade refuses (module-busy, status 1, the holder's pid and the lock to remove in the text) and writes
 #       nothing, and the other run's lock is still there;  (b) a lock whose holder is gone is taken over: the upgrade completes and leaves no lock;
-#   (c) an upgrade over a free lock completes and leaves no lock.
+#   (c) an upgrade over a free lock completes and leaves no lock;  (d) a project that records no module is locked too, so a first enable cannot race it.
 # =============================================================================
 case_an_upgrade_takes_the_module_lock_an_enable_takes() {
   cf_reset
@@ -2215,6 +2215,18 @@ case_an_upgrade_takes_the_module_lock_an_enable_takes() {
   [ "$_mu_rc" -eq 0 ] || cf "(c) an upgrade over a free lock exited $_mu_rc: $(_mu_flat)"
   gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
   [ ! -e "$gd/kit-module.lock" ] || cf "(c) the upgrade left its lock behind"
+  teardown
+  # (d) a project that records no module is locked too: a first enable must not race an upgrade
+  make_sandbox
+  _ku_pair 0.1.0 0.2.0
+  gd="$(git -C "$KU_T" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$KU_T/$gd" ;; esac
+  sleep 60 & live=$!
+  mkdir "$gd/kit-module.lock"; printf '%s\n' "$live" > "$gd/kit-module.lock/pid"
+  _ku_run nomod --into "$KU_T"
+  [ "$(_ku_rc nomod)" = 1 ] || cf "(d) an upgrade over a project that records no module, while a live process holds the module lock, exited $(_ku_rc nomod), not 1: $(_ku_out nomod)"
+  [ "$(_ku_recs "$KU_T/.progress-records" module-busy)" -eq 1 ] || cf "(d) no single refusal=module-busy record: $(_ku_out nomod)"
+  [ ! -e "$KU_T/$KU_CHECKLIST_REL" ] || cf "(d) a refused upgrade wrote the checklist"
+  kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
   finish "$L"
   teardown
 }

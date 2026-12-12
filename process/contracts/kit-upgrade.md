@@ -43,7 +43,7 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   base, and [`module-lifecycle.md`](module-lifecycle.md) § 2 states the rules for a file. This upgrade's own duties,
   stated here once: stage the module's copy of a file it keeps under `.kit-upgrade/modules/<name>/`; put on the
   checklist the module's own release-notes entries newer than its recorded version, a module whose enable never finished,
-  one the new kit no longer ships, and a point whose reader the project's copy of the kit lacks; refuse, before
+  one the new kit no longer ships, and a point whose reader the project's copy of the kit lacks; take the module lock ([`module-lifecycle.md`](module-lifecycle.md) § 3) before it reads the module record, and refuse, before
   writing, when enabled modules are recorded and the machine has no sha256 tool; and write the checklist last, after
   the work order for each module's record, so that a run killed anywhere is finished by running it again.
   *Why:* left alone, a placed file goes stale beside a module whose disarmed copy was refreshed, and no tool but this
@@ -173,7 +173,8 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) �
 | `unknown-option`, `unexpected-argument` | a mis-invocation |
 
 **Refused by the modules library:** an enabled module's record, or the new kit's manifest for it, that does not read is refused
-with that library's own rule id ([`module-lifecycle.md`](module-lifecycle.md) § 3), while the run is still reading and before it writes.
+with that library's own rule id ([`module-lifecycle.md`](module-lifecycle.md) § 3), while the run is still reading and before it writes;
+so is a module lock held by a live process (`module-busy`) or one that cannot be made (`module-no-lock`), before the run reads the record.
 A write that fails after the first file is written is always `upgrade-write-failed`.
 
 **Not a refusal:** no sha256 tool (with a module enabled it is `upgrade-modules-no-sha`), or no manifest in the tree. Every file the kit changed that differs
