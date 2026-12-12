@@ -11,7 +11,7 @@
 #
 #   a harness permission denial of this turn, newer than the last Stop block → block, naming the route.
 #   stop_hook_active true                          → allow (the question arm's loop guard: this stop was already blocked once).
-#   a sentence in the final paragraph ends on ?    → block once, naming scripts/ask.sh.
+#   a sentence in the final paragraph ends on ?    → block once, naming scripts/ask.sh (the full-width ？, U+FF1F, counts as ?).
 #   anything else                                  → allow.
 #
 # THE DENIAL ARM runs first and whether or not stop_hook_active is true, because its loop guard is read
@@ -56,7 +56,8 @@
 # arm cannot loop on its own; the session's turn and budget caps bound a session that keeps being refused.
 #
 # THE QUESTION ARM judges only the ENDING: the final paragraph (the last run of non-blank lines), after un-escaping
-# and with fenced code blocks and inline code spans removed. A sentence ends on "?" when the mark is
+# and with fenced code blocks and inline code spans removed. A sentence ends on "?" (or on the full-width
+# "？", U+FF1F, which a reply in Chinese or Japanese ends a question on) when the mark is
 # followed by closing emphasis, quotes or brackets and then whitespace or the paragraph's end, so a
 # "?" in a URL or in code never counts. A question in an earlier paragraph does not block, and a
 # request with no "?" ("say so if you want it", "please confirm") is not caught. POSIX tools only
@@ -197,9 +198,10 @@ final_para="$(
   '
 )"
 
-# A sentence ends on "?" when the mark is followed by closing emphasis, quote or bracket
+# A sentence ends on "?" (or the full-width "？", U+FF1F: a literal alternative, so it reads the same
+# in a UTF-8 and in the C locale) when the mark is followed by closing emphasis, quote or bracket
 # characters and then whitespace or the end of the paragraph.
-if ! grep -Eq -- '\?[])*_"'"'"']*([[:space:]]|$)' <<< "$final_para"; then
+if ! grep -Eq -- '(\?|？)[])*_"'"'"']*([[:space:]]|$)' <<< "$final_para"; then
   exit 0                 # no sentence in the final paragraph asks — ALLOW
 fi
 

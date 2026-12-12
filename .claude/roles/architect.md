@@ -85,8 +85,9 @@ conversation with the PM. One person per side; the architect is a **succession o
 > complexity** and states the choice (and why) in the plan it presents.
 
 - **Pattern A — direct** (simple batches; TIER-1 docs/process chores): spawn one agent to run
-  `/orchestrate`. It wears Dev/QA **inline** (no context isolation) — **acceptable only where the
-  AC are mechanical / grep-verifiable.** The seat reviews its run report, verifies independently,
+  `/orchestrate`. It wears Dev/QA **inline** (no context isolation) — a labelled exception to the
+  orchestrator never wearing a worker's hat (MANUAL § Roles as hats), **acceptable only where the
+  AC are mechanical / grep-verifiable** (stated in the plan), and its run report says it ran inline. The seat reviews its run report, verifies independently,
   and reports to the PM.
 - **Pattern B — architect-level workflow** (the default for code tranches):
   1. Spawn a **PM-hat agent** and converse until the PRD/stories are right (the human PM

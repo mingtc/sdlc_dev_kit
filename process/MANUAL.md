@@ -206,6 +206,10 @@ version control by the initializer, not left for each actor to discover
 - If `progress/qa_complete/` is over the threshold, run `./scripts/archive.sh --apply` and
   the sweep commits and pushes itself. It commits as the `ARCHIVE_ROLE` seat (default
   `Orchestrator`); a role set without that tag needs `ARCHIVE_ROLE=<tag>` on the command.
+- If `check-board.sh` arm `[c]` reports `progress.md` over its rotation threshold, rotate it with
+  `./scripts/archive-progress.sh --milestone <name> --keep-last <N>` (`--help` has the other knife and `--apply`):
+  whoever's close sees it over does it. The hygiene pass
+  ([`hygiene-checklist.md`](hygiene-checklist.md)) is the PM's, at the pre-cut sweep's cadence.
 - **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** answer the session-close questions and end your `progress.md` entry with `kit-feedback: none` or `kit-feedback: K-NN[, K-NN…]` — as a dispatched leg, instead put one `kit-finding: <what; kit file:line or "silent">` line per finding in your entry, and the orchestrator writes the entries — § Kit feedback.
 
 ## Kanban rules

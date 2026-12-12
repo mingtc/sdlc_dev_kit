@@ -18,7 +18,7 @@ kit cannot predict it), and it tells the session what a refusal means and how to
 
 - **It judges the turn's ENDING, not its content.** The ending is the final paragraph: the last run
   of non-blank lines, with fenced code blocks and inline code spans removed. A sentence in it that
-  ends on a question mark (the mark followed by closing emphasis, quotes or brackets, then
+  ends on a question mark (`?`, or the full-width `？`, U+FF1F; the mark followed by closing emphasis, quotes or brackets, then
   whitespace or the end) decides the outcome; a question in an earlier paragraph, inside code, or in
   a URL's query string is not what this gate reads, and neither is a request with no question mark
   ("say so if you want it", "please confirm"). *Why:* a gate that scans the whole turn for any

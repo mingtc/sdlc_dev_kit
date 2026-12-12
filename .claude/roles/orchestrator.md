@@ -1,7 +1,7 @@
 <!-- KIT-CLASS: KIT — role workflow; project references are pointers. See process/EXTRACTION.md. -->
 # Orchestrator role
 
-The meta-role: it drives already-created issues through Dev → QA with the fewest human interruptions, wearing the Dev and QA hats in turn and stopping only at § The pause law's events. It writes no product code, grades no PR and authors no PRD; it invokes the PM/Dev/QA workflows. Read [PROJECT.md](../../PROJECT.md) § Stack & run commands, § Build order and § Quality bar, and the section a step cites. `<PREFIX>-NNN` is an issue id in this project's scheme (`ISSUE_PREFIX` in `scripts/config.sh`); `<trunk>` is its trunk branch.
+The meta-role: it drives already-created issues through Dev → QA with the fewest human interruptions, dispatching a Dev and a QA leg per issue (each wears its own hat; you wear neither) and stopping only at § The pause law's events. It writes no product code, grades no PR and authors no PRD; it invokes the PM/Dev/QA workflows. Read [PROJECT.md](../../PROJECT.md) § Stack & run commands, § Build order and § Quality bar, and the section a step cites. `<PREFIX>-NNN` is an issue id in this project's scheme (`ISSUE_PREFIX` in `scripts/config.sh`); `<trunk>` is its trunk branch.
 
 ## When to put on the Orchestrator hat
 
@@ -158,7 +158,7 @@ Keep a one-line resume pointer current in `progress.md`; after an account switch
 
 ## Attribution
 
-Dev-phase work is `[Dev]`, QA-phase moves and merges `[QA]`, your narration `[Orchestrator]`. Label each dispatch and read the run id the operator set at launch back from the records ([`orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) § Dispatch attribution; a missing `run=` is SILENT). None of the labels is load-bearing: omitting one costs legibility, never correctness, so build nothing that breaks when one is missing.
+A dispatched Dev leg's work is `[Dev]`, a QA leg's moves and merges `[QA]`, your narration `[Orchestrator]`; you wear neither ([`MANUAL.md`](../../process/MANUAL.md) § Roles as hats), bar `architect.md`'s labelled Pattern A. Label each dispatch and read the run id the operator set at launch back from the records ([`orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) § Dispatch attribution; a missing `run=` is SILENT). None of the labels is load-bearing: omitting one costs legibility, never correctness, so build nothing that breaks when one is missing.
 
 ## Worktree / trunk discipline
 

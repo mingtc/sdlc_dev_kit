@@ -57,7 +57,33 @@ case_read_verdict_reads_the_trunk_and_writes_nothing() {
   [ "$rc" -eq 0 ] || cf "(d) --help exited $rc, want 0"
   case "$out" in *"READ-ONLY"*) : ;; *) cf "(d) --help does not say it is read-only" ;; esac
 
-  finish "read-verdict.sh prints a landed card's column and PASS rows, a direct-to-trunk FAIL card's column, row and the gate's would-REFUSE line, exits 0 for both and non-zero for a card not on the trunk, and leaves the tree, the board and .progress-records/ unchanged"
+  # --check: the same output, a distinct status for a would-REFUSE; without it every status above stands. (e) an ACCEPT table exits 0 under --check;
+  # (f) a would-REFUSE table exits 3 and prints, on stdout, exactly what the plain run prints (and the plain run still exits 0); (g) the flag
+  # stands in either position; (h) a card the script cannot read still exits 1 and a missing id still exits 2, with the flag.
+  local plain chk
+  rc=0; chk="$( cd "$SB_WORK" && ./scripts/read-verdict.sh --check "$ok" 2>/dev/null )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(e) --check on a table the gate would ACCEPT: exit $rc, want 0"
+  plain="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$ok" 2>/dev/null )"
+  [ "$chk" = "$plain" ] || cf "(e) --check printed something other than the plain run on an ACCEPT table: [$(printf '%s' "$chk" | tr '\n' '|' | cut -c1-200)] vs [$(printf '%s' "$plain" | tr '\n' '|' | cut -c1-200)]"
+  local nrec0 nrec1
+  nrec0="$(cat "$SB_WORK/.progress-records"/*.tsv 2>/dev/null | grep -c 'refusal=' || true)"
+  rc=0; chk="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ./scripts/read-verdict.sh --check "$bad" 2>"$SB_TMP/check-err" )" || rc=$?
+  nrec1="$(cat "$SB_WORK/.progress-records"/*.tsv 2>/dev/null | grep -c 'refusal=' || true)"
+  [ "$rc" -eq 3 ] || cf "(f) --check on a table the gate would REFUSE: exit $rc, want 3"
+  plain="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$bad" 2>/dev/null )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(f) the plain run on the same table: exit $rc, want 0 (without --check no status changes)"
+  [ "$chk" = "$plain" ] || cf "(f) --check printed something other than the plain run on a REFUSE table: [$(printf '%s' "$chk" | tr '\n' '|' | cut -c1-200)] vs [$(printf '%s' "$plain" | tr '\n' '|' | cut -c1-200)]"
+  case "$(cat "$SB_TMP/check-err")" in *"qa-verdict-fail"*) : ;; *) cf "(f) --check's stderr line does not name the gate's rule: $(tr '\n' '|' < "$SB_TMP/check-err" | cut -c1-240)" ;; esac
+  # under --check a would-REFUSE writes no refusal record: it is the answer the caller asked for, not a refusal the kit took
+  [ "$nrec1" = "$nrec0" ] || cf "(f) under --check a would-REFUSE wrote a refusal record ($nrec0 refusal row(s) before, $nrec1 after)"
+  rc=0; ( cd "$SB_WORK" && ./scripts/read-verdict.sh "$bad" --check >/dev/null 2>&1 ) || rc=$?
+  [ "$rc" -eq 3 ] || cf "(g) the id before --check: exit $rc, want 3"
+  rc=0; ( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ./scripts/read-verdict.sh --check "$off" >/dev/null 2>&1 ) || rc=$?
+  [ "$rc" -eq 1 ] || cf "(h) --check on a card that is not on the trunk: exit $rc, want 1"
+  rc=0; ( cd "$SB_WORK" && ./scripts/read-verdict.sh --check >/dev/null 2>&1 ) || rc=$?
+  [ "$rc" -eq 2 ] || cf "(h) --check with no id: exit $rc, want 2"
+
+  finish "read-verdict.sh prints a landed card's column and PASS rows, a direct-to-trunk FAIL card's column, row and the gate's would-REFUSE line, exits 0 for both and non-zero for a card not on the trunk, exits 3 under --check for the table the gate would refuse (the same output, every other status unchanged), and leaves the tree, the board and .progress-records/ unchanged"
   teardown
 }
 
