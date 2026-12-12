@@ -102,7 +102,7 @@ doc § The conductor's belt); its readings go in the run report.
 | Vehicle | Use | Per-issue input, from the card |
 |---|---|---|
 | The Agent tool, a leg at a time | one issue, a decomposition | the leg's brief; every role-doc duty is yours |
-| `.claude/workflows/tranche-runner.js` | the default: issues in order | `{id, branch, title}` from `id:`, `branch:`, `title:`; `depends_on` from `blocked_by:`; `docsPath: true` if no branch; `tier`, `parkable`, `signoff` from the plan |
+| `.claude/workflows/tranche-runner.js` | the default: issues in order | `{id,branch,title}` from `id:`, `branch:`, `title:`; `depends_on` from `blocked_by:`; `docsPath:true` if no branch; `tier`, `parkable`, `signoff` from the plan |
 | `.claude/workflows/wave-runner.js` | two parallel waves, attended | as above; `worktreeMode` on every issue of a wave but one (never on a `docsPath` issue) |
 
 A runner runs Dev, QA, one fix round and a reviewed park; the verdict and the report stay yours. `devAgentType` and `qaAgentType` are opt-in (a missing agent file would abort the run); unset, a leg has the brief's HARD CAP and no tools-list guard.
