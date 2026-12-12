@@ -65,13 +65,17 @@ case_read_verdict_reads_the_trunk_and_writes_nothing() {
   [ "$rc" -eq 0 ] || cf "(e) --check on a table the gate would ACCEPT: exit $rc, want 0"
   plain="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$ok" 2>/dev/null )"
   [ "$chk" = "$plain" ] || cf "(e) --check printed something other than the plain run on an ACCEPT table: [$(printf '%s' "$chk" | tr '\n' '|' | cut -c1-200)] vs [$(printf '%s' "$plain" | tr '\n' '|' | cut -c1-200)]"
+  local nrec0 nrec1
+  nrec0="$(cat "$SB_WORK/.progress-records"/*.tsv 2>/dev/null | grep -c 'refusal=' || true)"
   rc=0; chk="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ./scripts/read-verdict.sh --check "$bad" 2>"$SB_TMP/check-err" )" || rc=$?
+  nrec1="$(cat "$SB_WORK/.progress-records"/*.tsv 2>/dev/null | grep -c 'refusal=' || true)"
   [ "$rc" -eq 3 ] || cf "(f) --check on a table the gate would REFUSE: exit $rc, want 3"
   plain="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$bad" 2>/dev/null )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(f) the plain run on the same table: exit $rc, want 0 (without --check no status changes)"
   [ "$chk" = "$plain" ] || cf "(f) --check printed something other than the plain run on a REFUSE table: [$(printf '%s' "$chk" | tr '\n' '|' | cut -c1-200)] vs [$(printf '%s' "$plain" | tr '\n' '|' | cut -c1-200)]"
-  case "$(cat "$SB_TMP/check-err")" in *"qa-verdict-fail"*"Next:"*) : ;; *) cf "(f) --check's refusal names neither the gate's rule nor a Next: $(tr '\n' '|' < "$SB_TMP/check-err" | cut -c1-240)" ;; esac
-  grep -q 'refusal=landing-gate-would-refuse' "$SB_WORK/.progress-records"/*.tsv 2>/dev/null || cf "(f) no refusal=landing-gate-would-refuse record for the --check refusal"
+  case "$(cat "$SB_TMP/check-err")" in *"qa-verdict-fail"*) : ;; *) cf "(f) --check's stderr line does not name the gate's rule: $(tr '\n' '|' < "$SB_TMP/check-err" | cut -c1-240)" ;; esac
+  # under --check a would-REFUSE writes no refusal record: it is the answer the caller asked for, not a refusal the kit took
+  [ "$nrec1" = "$nrec0" ] || cf "(f) under --check a would-REFUSE wrote a refusal record ($nrec0 refusal row(s) before, $nrec1 after)"
   rc=0; ( cd "$SB_WORK" && ./scripts/read-verdict.sh "$bad" --check >/dev/null 2>&1 ) || rc=$?
   [ "$rc" -eq 3 ] || cf "(g) the id before --check: exit $rc, want 3"
   rc=0; ( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ./scripts/read-verdict.sh --check "$off" >/dev/null 2>&1 ) || rc=$?

@@ -15,8 +15,8 @@
 # 'dev_complete/' whose REFUSE is an evidence pointer or quote that does not resolve on the trunk also
 # gets a note: a deferred landing's evidence lives on its branch, which this never reads, so that
 # REFUSE is expected until the landing merges.
-# It writes no board change. The gate's would-REFUSE writes no record, except under --check (below),
-# which makes it a refusal; the script's own refusals (exit 1) leave the usual refusal record.
+# It writes no board change, in either mode. The gate's would-REFUSE writes no record, with or without
+# --check; the script's own refusals (exit 1) leave the usual refusal record.
 #
 # Exit 0 when it printed, whatever the gate said: a caller that parses the output reads ACCEPT from
 # REFUSE there. It refuses (exit 1) when it cannot read: the card is on no trunk
@@ -25,8 +25,8 @@
 # option) exits 2 (finish-pr.sh exits 1 for a missing or surplus id).
 #
 # --check is for a caller that reads the status. It prints exactly what it prints without it, and
-# then exits 3 (`landing-gate-would-refuse`, a refusal that leaves the usual refusal record) when the
-# gate would REFUSE the table; an ACCEPT still exits 0, and every other status above is unchanged.
+# then exits 3 when the gate would REFUSE the table (a status answer, not a refusal: one stderr line
+# names the rule and nothing is recorded); an ACCEPT still exits 0, and every other status above is unchanged.
 # A deferred landing's expected REFUSE exits 3 too: the note above says why.
 #
 # Usage:   ./scripts/read-verdict.sh [--check] <id>
@@ -135,9 +135,8 @@ else
     echo "note: ${ID} is in dev_complete/. A deferred landing's evidence is on its branch, not on ${TRUNK_REF}, so this REFUSE is expected until the landing merges."
   fi
   if [ "$CHECK" -eq 1 ]; then
-    kit_refuse 3 landing-gate-would-refuse \
-      "Error: ${ID}: the landing gate would REFUSE this table (${rule:-exit $GATE_RC}); --check exits 3 for that. The table above is the same one a plain run prints." \
-      "Next: read the gate's lines above: the rule they name says what the QA Verdict table or its evidence lacks, and a REFUSE on a card in dev_complete/ over evidence that is on its branch is expected until the landing merges."
+    echo "read-verdict: --check: the landing gate would REFUSE ${ID}'s table (${rule:-exit $GATE_RC}); exit 3 is that answer, not a refusal, and nothing is recorded." >&2
+    exit 3   # exit-class: internal (a status this script computed: the answer --check asks for; no state of the caller's forbids anything)
   fi
 fi
 exit 0
