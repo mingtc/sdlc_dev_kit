@@ -834,6 +834,12 @@ case "$KIT_GATE_CLASS" in
   stage-failed)
     echo "Error: could not stage ${DEFAULT_BRANCH}'s scripts/verify.sh beside the branch's tree — refusing to merge '${BRANCH}'." >&2
     exit 1 ;;   # exit-class: internal
+  runner-absent)
+    kit_refuse 1 premerge-gate-runner-absent \
+      "Error: pre-merge gate COULD NOT RUN: the fresh tree at ${QA_READ_FULL:0:9} holds no executable scripts/verify.sh — refusing to merge '${BRANCH}'." \
+      "       No squash, no push, no branch deletion, no issue advance." \
+      "       Nothing about the branch was measured: the runner is absent, or it is there without its executable bit (mode 100755). That is not a malformed GATES table." \
+      "Next: land scripts/verify.sh on ${DEFAULT_BRANCH} (the kit ships it as a frame with an EMPTY gate table; declare your gates in it), committed executable, then re-run finish-pr.sh." ;;
   empty-table)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: the GATES table is empty) — refusing to merge '${BRANCH}'." \

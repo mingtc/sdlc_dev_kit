@@ -236,7 +236,7 @@ when the list names it, says the release notes require it deleted and names the 
 removed file no entry names keeps the keep-or-delete item. *Why:* an entry's `Verify:` line refuses the file's presence,
 so an item that offered to keep it contradicted the entry and could only end in a refusal at the finish.
 
-- **First run:** the item for that entry ends `Verify: <command>`, and the new kit's notes and history are staged as
+- **First run:** the item for that entry ends `Verify: <command>` (a command over a hundred characters is named by its length and the entry it is in instead, since the checklist is read by a person; the finish reads the command from the staged notes either way), and the new kit's notes and history are staged as
   `.kit-upgrade/KIT-RELEASE-NOTES.md.kit-new` and `.kit-upgrade/KIT-RELEASE-HISTORY.md.kit-new`, with the
   key of each Action required item written (`.kit-upgrade/action-items`, one line per item: `Action required,
   [<section>] item <n>`, led by `module <name>, ` for a module's).

@@ -189,7 +189,7 @@ _kit_mod_lock() {
     n=$((n + 1))
   done
   kit_refuse 1 module-busy \
-    "Error: another module.sh${pid:+ (pid $pid)} is enabling or disabling a module in this project; two at once would share the record's side file and undo each other." \
+    "Error: another run${pid:+ (pid $pid)} (module.sh enabling or disabling a module, or kit-upgrade.sh writing a module's files or record) holds the module lock in this project; two at once would share the record's side file and undo each other." \
     "Next: wait for it to finish, then run this again. If no such process is running, remove $d (and $d.reap if it is there) and run this again."
 }
 _kit_mod_unlock() {
