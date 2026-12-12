@@ -113,6 +113,8 @@ case_a_role_added_by_a_layer_file_is_read_by_every_consumer_and_refused_again_wh
   _rl_subtask_refuses_role "$role" || cf "(b) subtask.sh still accepts --role $role after process/ROLES was removed"
   _rl_mover "${ids[1]}" "$role"
   [ "$_rl_rc" -ne 0 ] || cf "(b) the mover still accepts --role $role after process/ROLES was removed"
+  printf '%s\n' "$_rl_out" | grep -F "add its line to process/ROLES" >/dev/null \
+    || cf "(b) the mover's refusal of an undeclared --role does not name process/ROLES as the way to add a role: $(printf '%s' "$_rl_out" | tr '\n' '|' | cut -c1-300)"
   origin_has_path "progress/todo/${ids[1]}-layer1.md" || cf "(b) the refused move changed the trunk's board"
   _rl_cb_flags_role "$role" || cf "(b) check-board does not report the [$role] commit once the layer is gone from the trunk"
   out="$( cb_run )"

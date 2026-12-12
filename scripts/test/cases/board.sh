@@ -2606,6 +2606,8 @@ case_register_commit_lands_from_a_linked_worktree() {
   printf '%s' "$out" | grep -F 'D-06: landed before' >/dev/null || cf "(discard a) the refusal does not name the trunk line the copy lacks: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -F "git checkout origin/$SB_TRUNK -- 'requirements-register.md'" >/dev/null \
     || cf "(discard a) the refusal does not print the route the unattended profile allows (git checkout <remote>/<trunk> -- <path>): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s' "$out" | grep -F "to keep your edit" | grep -F "git show 'origin/$SB_TRUNK:requirements-register.md'" >/dev/null \
+    || cf "(discard a) the refusal names no route that keeps the caller's edit (git show <remote>/<trunk>:<path>): $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   origin_file_contains "requirements-register.md" '^D-06: landed before the discard$' \
     || cf "(discard a) the landing deleted D-06 from the trunk"
@@ -3072,6 +3074,8 @@ case_register_commit_refuses_a_trunk_its_remote_lacks() {
   hand="$(_selfmerge l)"
   _land l
   _refused l l trunk-ahead "push origin $SB_TRUNK"
+  printf '%s\n' "$out" | grep -F 'run only the steps after the first' | grep -F 'with a new name' >/dev/null \
+    || cf "(l) the refusal does not say what a second run of the set-aside line needs: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   _follow
   [ "$rc" -eq 0 ] || cf "(l) the first route as printed failed (exit $rc): $next"
   _set_aside_holds l "$hand"
@@ -3201,6 +3205,9 @@ case_unpushed_commit_refusal_names_each_commit_and_does_not_call_them_an_ops() {
   printf '%s\n' "$nxt" | grep -F 'for everyone' >/dev/null || cf "(c) the Next: does not say what publishing a commit does"
   printf '%s\n' "$nxt" | grep -F 'push origin HEAD:' >/dev/null || cf "(c) the Next: names no publish command"
   printf '%s\n' "$nxt" | grep -F 'ask.sh' >/dev/null || cf "(c) the Next: names no ask for a commit that is not the reader's op's"
+  # A push from a killed op can land seconds after this refusal: the first act is one re-run.
+  printf '%s\n' "$nxt" | grep -F 'a push from a killed op may still be in flight' | grep -F 're-run once first' >/dev/null \
+    || cf "(g) the Next: does not say a push from a killed op may still be in flight and to re-run once first: $(printf '%s' "$nxt" | head -1 | cut -c1-300)"
   # The test for publishing is a failed op's own list, never the author or the subject's shape.
   printf '%s\n' "$nxt" | grep -F 'its author is you' >/dev/null && cf "(e) the Next: offers the author as the test for publishing"
   printf '%s\n' "$nxt" | grep -F 'announced' >/dev/null && cf "(e) the Next: offers the subject's shape as the test for publishing"
@@ -3304,6 +3311,7 @@ case_board_worktree_built_from_local_trunk_work_names_how_to_recognise_it() {
   # and anyone else asks. A hand-made card move sits in the same list, and "publish it" published one.
   printf '%s\n' "$nxt" | grep -F "not this tool's to publish" >/dev/null || cf "(c) the Next: does not say local trunk work is not this tool's to publish"
   printf '%s\n' "$nxt" | grep -F 'when it is ready' >/dev/null || cf "(c) the Next: does not leave the timing to the person who made it"
+  printf '%s\n' "$nxt" | grep -F "publishing it is the operator's act" >/dev/null || cf "(c) the local-work sentence does not call publishing the operator's act, as [f2] and push-retry do"
   printf '%s\n' "$nxt" | grep -F 'publish it from the main checkout' >/dev/null && cf "(c) the Next: still tells the reader, unconditionally, to publish it from the main checkout"
   printf '%s\n' "$nxt" | grep -F 'main checkout' | grep -F -- '--default "leave them and stop"' >/dev/null \
     || cf "(c) the local-work sentence carries no ask for a reader who did not make the commit: $(printf '%s' "$nxt" | grep -F 'main checkout' | tr '\n' '|' | cut -c1-300)"

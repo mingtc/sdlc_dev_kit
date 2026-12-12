@@ -1869,11 +1869,12 @@ EOF2
 # ── THE nonzero-EXIT CENSUS. ────────────────────────────────────────────────────
 # _exit_census <root> <rel>… — one line per command-position `exit` with a nonzero literal or a
 # variable status, "<kind> <rel>:<line>"; a line counts once. The kinds are the ways an exit may
-# be classified (lib/refuse.sh § THE THREE KINDS OF NONZERO EXIT):
+# be classified (lib/refuse.sh § THE KINDS OF NONZERO EXIT):
 #   usage-shape   a command-position `usage` call stands before the exit on its own line;
 #   usage-nv      the exit sits inside the `need_val` guard, whose bytes must not change;
 #   usage-marker  the line carries `# exit-class: usage` (the usage call is on an earlier line);
 #   internal      the line carries `# exit-class: internal`;
+#   predicate     the line carries `# exit-class: predicate` (a status the caller asked for by a flag);
 #   fallback      the line carries `# exit-class: fallback` and a `kit_refuse` call stands within the
 #                 12 lines above it (the exit a hook keeps for when the helper cannot load);
 #   bare          none of these: a refusal that bypassed kit_refuse, or an exit nobody classified.
@@ -1903,6 +1904,7 @@ _exit_census() {
           else if (pre ~ /(^|[^A-Za-z0-9_-])usage[[:space:]]*(>&2|2>&1)?[[:space:]]*(;|&&|[|][|]|\)|$)/) kind = "usage-shape"
           else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*usage/) kind = "usage-marker"
           else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*internal/) kind = "internal"
+          else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*predicate/) kind = "predicate"
           else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*fallback/ && lastk && NR - lastk <= 12) kind = "fallback"
           print kind " " rel ":" NR
         }
@@ -1968,6 +1970,7 @@ exit 12 # exit-class: fallback
 # .
 # .
 exit 13 # exit-class: fallback
+exit 9 # exit-class: predicate
 PLANT
   local got want
   got="$(_exit_census "$tmp" planted.sh)"
@@ -1975,7 +1978,7 @@ PLANT
                         'usage-marker planted.sh:11' 'internal planted.sh:12' 'bare planted.sh:13' \
                         'bare planted.sh:14' 'bare planted.sh:15' 'bare planted.sh:16' \
                         'bare planted.sh:18' 'internal planted.sh:19' 'bare planted.sh:20' \
-                        'fallback planted.sh:21' 'bare planted.sh:34')"
+                        'fallback planted.sh:21' 'bare planted.sh:34' 'predicate planted.sh:35')"
   rm -rf "$tmp"
   [ "$got" = "$want" ] \
     || cf "(instrument) the exit census misread its planted control — want [$(printf '%s' "$want" | tr '\n' '|')], got [$(printf '%s' "$got" | tr '\n' '|')]; every verdict below is untrustworthy"
@@ -2007,7 +2010,7 @@ EOF3
   # ── THE ABLATION: break each classification mechanism in a scratch copy of one real site and
   #    require the census to report exactly one more bare exit. Derived from the census, never typed.
   local pick prel pline abl before after nn
-  for k in usage-shape usage-nv usage-marker internal fallback; do
+  for k in usage-shape usage-nv usage-marker internal predicate fallback; do
     pick="$(printf '%s\n' "$sites" | grep "^$k " | sed -n '1p')"
     [ -n "$pick" ] || { cf "(instrument) no '$k' exit in the shipped tree to ablate — the ablation for that mechanism did not run"; continue; }
     prel="$(printf '%s' "$pick" | awk '{print $2}')"; pline="${prel##*:}"; prel="${prel%:*}"
@@ -2017,7 +2020,7 @@ EOF3
       usage-shape)  awk -v n="$pline" 'NR == n { gsub(/usage/, "usagx") } { print }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel" ;;
       usage-nv)     awk '!d && /^need_val\(\)/ { sub(/need_val/, "need_vax"); d = 1 } { print }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel" ;;
       usage-marker) awk -v n="$pline" 'NR == n { sub(/exit-class:/, "exit-clas:") } { print }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel" ;;
-      internal|fallback) awk -v n="$pline" 'NR == n { sub(/exit-class:/, "exit-clas:") } { print }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel" ;;
+      internal|predicate|fallback) awk -v n="$pline" 'NR == n { sub(/exit-class:/, "exit-clas:") } { print }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel" ;;
     esac
     after="$(_exit_census "$abl" "$prel" | grep -c '^bare ' || true)"
     rm -rf "$abl"

@@ -761,6 +761,8 @@ case_a_kanban_lock_held_by_a_zombie_is_reaped() {
   zombie_stop
   [ "$rc" -eq 0 ] || cf "the op did not move the card past a zombie's lock (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'looked abandoned' >/dev/null || cf "the op did not say it reaped the lock: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'looked abandoned' | grep -F 'kanban-sync-unpushed' | grep -F 're-run once first' >/dev/null \
+    || cf "the reap line does not say a refusal may follow and to re-run once first: $(printf '%s' "$out" | grep -F 'looked abandoned' | cut -c1-300)"
   origin_has_path "progress/in_progress/$id-zombie.md" || cf "the card did not reach in_progress/ on the trunk"
   [ ! -e "$lock" ] || cf "the lock is still there after the op ended"
   # The control: the same probe on a live holder and on a reaped one.

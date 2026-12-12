@@ -7037,6 +7037,8 @@ case_check_board_push_advice_follows_the_witness_rule() {
   printf '%s\n' "$f2" | grep -F 'push them —' >/dev/null && cf "[f2] still says to push whatever is there: $f2"
   printf '%s\n' "$f2" | grep -F 'saw an op of yours fail' >/dev/null || cf "[f2] does not name who may publish: $f2"
   printf '%s\n' "$f2" | grep -F './scripts/ask.sh' >/dev/null || cf "[f2] names no ask route: $f2"
+  printf '%s\n' "$f2" | grep -F "Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on" >/dev/null \
+    || cf "[f2] does not say what the board worktree's own refusal (kanban-sync-unpushed) says: publishing, discarding and replaying are the operator's act: $f2"
   printf '%s\n' "$f1" | grep -F 'if you made them' >/dev/null || cf "[f1] does not say who publishes the main checkout's commits: $f1"
   printf '%s\n' "$f1" | grep -F './scripts/ask.sh' >/dev/null || cf "[f1] names no ask route: $f1"
   printf '%s\n' "$f1" | grep -F 'carry on: git push' >/dev/null && cf "[f1]'s Fix line has two colons in a row ('carry on: git push'): $f1"

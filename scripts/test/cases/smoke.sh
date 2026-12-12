@@ -812,6 +812,8 @@ case_pre_commit_refuses_metadata_off_trunk() {
     || cf "the refusal does not cite the code-vs-metadata rule: $out"
   printf '%s' "$out" | grep -F 'a-metadata-file.md' >/dev/null \
     || cf "the refusal does not name the staged path: $out"
+  printf '%s' "$out" | grep -F 'merge of the trunk into this branch' | grep -F 'git merge --abort' | grep -F 'git rebase' >/dev/null \
+    || cf "the refusal names no route for a merge commit that resolved conflicts (abort it, rebase instead): $out"
 
   # Nothing committed — the working tree change is still staged, exactly as it was.
   git -C "$SB_WORK" diff --cached --name-only | grep -F 'a-metadata-file.md' >/dev/null \

@@ -94,6 +94,8 @@ SHIM
     bash -c '. scripts/lib/push-retry.sh; git_push_with_retry "$PWD" origin "$1"' _ "$SB_TRUNK" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(f) a remote that always says non-fast-forward exited $rc, not 1"
   printf '%s\n' "$out" | grep -F 'exhausted 3 attempts' >/dev/null || cf "(f) the failure does not name the bound of 3: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'by hand' >/dev/null && cf "(f) the failure still says to push by hand, where [f2] and kanban-sync-unpushed call the push the operator's act"
+  printf '%s\n' "$out" | grep -F "the push is the operator's act" >/dev/null || cf "(f) the failure does not call the push the operator's act: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   n="$(grep -c . "$slp" 2>/dev/null || true)"
   [ "${n:-0}" -eq 2 ] || cf "(f) ${n:-0} pause(s) for 3 attempts, not 2"
   finish "$L"
