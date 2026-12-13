@@ -1766,6 +1766,8 @@ _up_class() {
     './scripts/read-verdict.sh <PREFIX>-NNN'|'./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev'|'git check-ignore -q .claude/settings.local.json') echo allow ;;
     # a work branch read with no cd (the cd / git -C ban stands): three spellings the profile allows as written
     'git log <branch>'|'git diff <trunk>...<branch>'|'git show <branch>:<path>') echo allow ;;
+    # a tree read the board contract names (process/contracts/board-mover.md): read-only plumbing, allowed as a prefix
+    'git ls-tree'*) echo allow ;;
     # a spelling the skill tells the reader NOT to use: the profile must not allow it, or the skill's warning is false
     'cd <dir>;'|'git -C <dir>') echo refused ;;
     # an invocation a human types, and a span that is a name, a flag or a shape and not a command to run
@@ -1952,6 +1954,26 @@ EOF
     _up_start_cmds "$t/.claude/skills/orchestrate/SKILL.md" | grep -Fx -- "$k" >/dev/null || cf "(k) the orchestrate skill gives \`$k\` nowhere as a command: an unattended session invents its own spelling, and the harness refuses it with a message that says to stop"
     d="$(_up_bash "$f" "$k")"; [ "$d" = allowed ] || cf "(k) the unattended profile does not allow \`$k\`, which the orchestrate skill gives ($d)"
   done
+  # (n) THE BOARD CONTRACT'S TREE READ: process/contracts/board-mover.md names `git ls-tree` as the pre-flight probe, and unattended sessions composed it from that
+  # sentence (a measured unattended run: every such call denied). Every span of the contract that opens with `git ls-tree` is classified, and the spellings those sessions wrote are allowed.
+  local bm_f="$t/process/contracts/board-mover.md" bm_n=0
+  if [ -f "$bm_f" ]; then
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      bm_n=$(( bm_n + 1 ))
+      k="$(_up_class "$c")"
+      [ "$k" = allow ] || cf "(n) board-mover.md names \`$c\`, which _up_class reads as $k, not allow"
+      d="$(_up_bash "$f" "$c")"; [ "$d" = allowed ] || cf "(n) board-mover.md names \`$c\` as the probe, and the unattended profile does not allow it ($d)"
+    done <<EOF
+$(_up_start_cmds "$bm_f" | grep '^git ls-tree')
+EOF
+    [ "$bm_n" -gt 0 ] || cf "(n) board-mover.md names no \`git ls-tree\` span to read: re-anchor this row"
+    for k in 'git ls-tree -r --name-only origin/main progress/' 'git ls-tree -r --name-only origin/main -- progress' 'git ls-tree origin/main'; do
+      d="$(_up_bash "$f" "$k")"; [ "$d" = allowed ] || cf "(n) the unattended profile does not allow \`$k\`, a spelling of the contract's tree read ($d)"
+    done
+  else
+    cf "(n) process/contracts/board-mover.md is not in this tree, so the contract's tree read was not read"
+  fi
   # THE STATUS QUICK REFERENCE is read at a session start as the way to see the board: every command in it is one the profile allows, in each place the kit writes it (the project's
   # progress.md, the template it is made from, and the heredoc kit-init.sh writes it with). A substitution in it is refused whole under dontAsk.
   local qr_n=0 qr_f qr_t

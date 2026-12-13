@@ -647,7 +647,7 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
 #   (a) a question filed and landed from the checkout: the checkout is at the trunk tip, clean, no Note, and a pull is a no-op;
 #   (b) an Answer appended to the now-tracked copy and landed, once edited and once staged: clean at the tip, the answer on the trunk and in the file;
 #   (c) a landing from a linked worktree while the main checkout holds a DIFFERENT untracked copy of the path: the main copy survives with its bytes, the pull is
-#       refused, every printed command is allowed by the profile, and running the route clears the pull;
+#       refused, every printed command is allowed by the profile, and running the route clears the pull; the worktree's own exact copy, a path its HEAD lacks, is cleared;
 #   (d) CONTROL: the matcher says no to `rm`, and yes to the route;
 #   (e) a clean filter that drops lines, and a main-checkout copy holding MORE than the landed blob: the copy hashes equal through the filter and is still not what was
 #       landed, so it survives;
@@ -656,7 +656,7 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
 #       the unrelated file survives.
 # =============================================================================
 _lr_printed_routes() {   # the `git checkout …` and `git pull …` commands a landing's Notes print, one a line
-  printf '%s\n' "$1" | grep '^Note:' | sed -n -e "s/.*(\(git checkout [^)]*\)).*/\1/p" -e "s/.*clear it with  \(git checkout .*\)  and run  \(git pull --ff-only\).*/\1\n\2/p"
+  printf '%s\n' "$1" | grep '^Note:' | sed -n -e "s/.*(\(git checkout [^)]*\)).*/\1/p" -e "s/.*clear it with  \(git checkout .*\)  and run  \(git pull --ff-only \. [^ ]*\)  .*/\1\n\2/p"
 }
 case_a_landing_clears_the_copies_it_landed_and_its_notes_print_only_routes_the_unattended_profile_allows() {
   cf_reset
@@ -719,7 +719,10 @@ case_a_landing_clears_the_copies_it_landed_and_its_notes_print_only_routes_the_u
   done <<LR_ROUTES_EOF
 $routes
 LR_ROUTES_EOF
-  [ "$n" -ge 2 ] || cf "(c) (control) the Notes printed $n route(s) to read, not the two (the main checkout's and the worktree's): $(printf '%s' "$out" | grep '^Note:' | tr '\n' '|' | cut -c1-400)"
+  [ "$n" -ge 2 ] || cf "(c) (control) the Notes printed $n route(s) to read, not the main checkout's two (its git checkout and its git pull --ff-only): $(printf '%s' "$out" | grep '^Note:' | tr '\n' '|' | cut -c1-400)"
+  # the linked worktree's own copy is a path its HEAD lacks holding exactly what it landed: cleared, with a line, never given the checkout route (it would stage it)
+  [ ! -e "$wt/$qn" ] || cf "(c) the linked worktree's exact copy of a path its HEAD lacks was not cleared"
+  printf '%s\n' "$out" | grep -F "Cleared 'notes/it" >/dev/null || cf "(c) no line names the clearing of the linked worktree's copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   printf '%s\n' "$out" | grep -E "(rm|git restore|mv|cp) " >/dev/null && cf "(c) a Note still names rm, git restore, mv or cp: $(printf '%s' "$out" | grep -E '(rm|git restore|mv|cp) ' | tr '\n' '|' | cut -c1-300)"
   # (f) the printed routes, run as printed (a path holding a quote is one word), clear the pull.
   while IFS= read -r c; do
@@ -729,15 +732,18 @@ LR_ROUTES_EOF
 $routes
 LR_RUN_EOF
   git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || cf "(f) the pull is still refused after the printed routes"
-  # (e) a copy that hashes equal through a clean filter that drops lines, but holds more than was landed, survives the landing.
+  # (e) a copy that hashes equal through a clean filter that drops lines, but holds more than was landed, survives the landing: the main checkout's, and the
+  # landing checkout's own (a path its HEAD lacks, so the clear the landing script runs on it reads it; only the raw-bytes comparison stops that clear).
   git -C "$wt" fetch -q origin >/dev/null 2>&1; git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
   mkdir -p "$wt/flt" "$SB_WORK/flt"
-  printf 'landed line\n' > "$wt/flt/y.flt"
+  printf 'landed line\nOUT: the landing checkout holds this too\n' > "$wt/flt/y.flt"
   printf 'landed line\nOUT: only the main checkout holds this\n' > "$SB_WORK/flt/y.flt"
   [ "$(git -C "$SB_WORK" hash-object -- flt/y.flt)" = "$(git -C "$wt" hash-object -- flt/y.flt)" ] || _fixture_die "${FUNCNAME[0]}: the clean filter did not make the two hash equal, so the premise of (e) is gone"
   rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "filtered note" flt/y.flt 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the filtered landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   grep -F 'OUT: only the main checkout holds this' "$SB_WORK/flt/y.flt" >/dev/null || cf "(e) the main checkout's copy lost the line the clean filter drops: it was cleared though it held more than was landed"
+  grep -F 'OUT: the landing checkout holds this too' "$wt/flt/y.flt" >/dev/null || cf "(e) the landing checkout's own copy lost the line the clean filter drops: it was cleared though it held more than was landed"
+  printf '%s\n' "$out" | grep -F "Cleared 'flt/y.flt'" >/dev/null && cf "(e) a copy holding more than was landed was named as cleared"
   # (g) a landed path holding a newline (register-commit.sh refuses such a name, so the landing is driven through the library, as the mover would).
   local nl=$'new\nline.md'
   rm -f "$SB_WORK/flt/y.flt"
