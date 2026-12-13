@@ -292,17 +292,22 @@ unattended session: its one allowed spelling of a live run is the project's own 
 (`PROJECT.md` § The binding gate), and widening what that script sends is a person's act. So the
 project keeps its keyed probes as data in `scripts/run-it.probes`, which only a person edits (the
 unattended profile denies the edit) and which the project's own `run-it.sh` reads and runs. One probe
-per line, `#` starting a comment:
+per line; a `#` starts a comment only at the start of a line:
 
 ```
 <METHOD> <path> <status> [key=<ENV_VAR>]
 ```
 
-`<status>` is the status the request must return. The file `scripts/run-it.probes` names the variable that holds the key and never holds the key itself; how the script sends it (a header, a
+`<path>` is relative to the base URL `run-it.sh` probes, and `<status>` is one status code, the one the request must return.
+The file `scripts/run-it.probes` names the variable that holds the key and never holds the key itself; how the script sends it (a header, a
 query) is the project's choice, in its own stack. *Why:* a session that could write the line could run any
-request, and a key written into a committed file is a leak. A card that needs a probe the list lacks is
-a question to the operator (`.claude/roles/dev.md`): it prints the exact line to add and asks one yes
-or no.
+request, and a key written into a committed file is a leak.
+
+**A card that needs a probe the list lacks is a question to the operator** (`.claude/roles/dev.md`): it prints the exact line to add and asks one yes or no.
+A yes is only an answer: a yes is the person adding that line and committing it, which the session cannot do, so the
+question says what the line is and who adds it (a bare yes would unpark the card into the same denied run).
+
+A probe whose method writes (anything but GET or HEAD) also falls under the consent rules of this sheet (§ A.4, § A.7), and the `#` line above it says so, naming the authorizing issue.
 
 ---
 
