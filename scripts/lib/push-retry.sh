@@ -265,7 +265,7 @@ git_refuse_unpublished_trunk() {
       "       Unpushed, newest first, up to 5:" \
       "$unpushed" \
       "Next: if any of them did not land through the gate (a branch merged into local '$branch' by hand, or anything unreviewed), set them aside on '$name', put local '$branch' back on $remote/$branch, run the same command again, and land '$name' with ./scripts/finish-pr.sh <ID> --branch $name:  $aside" \
-      "       If that line stops after its first step (a switch refused over an edit of yours), '$name' already holds the commits: run only the steps after the first, or run the whole line again with a new name in place of '$name'." \
+      "       If that line stops after its first step (a step refused over an edit of yours), '$name' already holds the commits: run only the steps after the first, or run the whole line again with a new name in place of '$name'." \
       "       Only if every listed commit was meant for '$branch' as it is, pushing them is the operator's act: file it through ./scripts/ask.sh and carry on; then run the same command again:  git push $remote $branch"
   fi
   fix="$(git__merge_then_push_cmd "$dir" "$remote" "$branch")"
@@ -275,6 +275,6 @@ git_refuse_unpublished_trunk() {
     "       Unpushed, newest first, up to 5:" \
     "$unpushed" \
     "Next: if any of them did not land through the gate (a branch merged into local '$branch' by hand, or anything unreviewed), set them aside on '$name', put local '$branch' back on $remote/$branch, run the same command again, and land '$name' with ./scripts/finish-pr.sh <ID> --branch $name:  $aside" \
-      "       If that line stops after its first step (a switch refused over an edit of yours), '$name' already holds the commits: run only the steps after the first, or run the whole line again with a new name in place of '$name'." \
+    "       If that line stops after its first step (a step refused over an edit of yours), '$name' already holds the commits: run only the steps after the first, or run the whole line again with a new name in place of '$name'." \
     "       Only if every listed commit was meant for '$branch' as it is, merging and pushing them is the operator's act: file it through ./scripts/ask.sh and carry on; then run the same command again:  $fix"
 }

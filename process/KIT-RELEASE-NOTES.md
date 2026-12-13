@@ -294,9 +294,15 @@ columns and never the cards.*
 
 ## [Unreleased]
 
+### Action required
+
+- **If you keep a copy of the unattended profile, add a `git mv` deny beside each `Edit` deny in it.** The profile allows `git mv:*`, so `git mv -f <an editable file> <a path the profile denies an Edit of>` overwrote that path past the editor deny. The shipped profile now denies the move onto each of those paths: `"Bash(git mv *.env)"`, `"Bash(git mv *.env.local)"`, `"Bash(git mv *.env.*.local)"`, `"Bash(git mv *scripts/githooks/*)"`, `"Bash(git mv *.claude/settings.json*)"`, `"Bash(git mv *scripts/lib/hat-file.sh*)"`, `"Bash(git mv *scripts/hooks/*)"`, `"Bash(git mv *scripts/config.sh*)"`, `"Bash(git mv *scripts/run-it.sh*)"`, `"Bash(git mv *scripts/run-it.probes*)"`. Add the ones for the paths your copy denies an `Edit` of, to its `deny` list; `git checkout <ref> -- <path>` still restores a committed version, and QA's review of the diff is what stands for that. A project with no copy of the profile has nothing to do.
+  Verify: ( for f in .claude/settings.unattended.json.example .claude/settings.unattended.json; do [ -f "$f" ] || continue; grep -qF -- '"Bash(git mv *scripts/run-it.probes*)"' "$f" || { echo "$f lacks the git mv denies"; exit 1; }; done )
+
 ### Changed
 
 - **The fix-round budget is stated in `process/doctrine/fix-execution.md` § A.5c, the watchdog's example scheduler line sends only a finding, and the progress-rotation command carries `--apply`.** `process/doctrine/orchestration.md` § B item 5, the part your adapter fills, now asks only who may authorize another fix round and cites § A.5c for the budget itself (one bounded fix round on a QA FAIL, then the issue parks; unchanged). The crontab example in `process/contracts/liveness-watchdog.md` keeps `stall.sh`'s output and prints it only on a non-zero exit, where the old line let a mailing scheduler send a "moving" message every run. `process/MANUAL.md`'s `archive-progress.sh` line now rotates; without `--apply` it only previews. Nothing to do, unless you scheduled the old example line: replace it with the new one.
+- **A landing's clear of a copy no longer leaves a half-state, the Stop hook reads a full-width question mark in Chinese or Japanese text, and a few refusals read differently.** When the clear of an exact copy of a landed path cannot remove the file, the staged entry it dropped goes back and a line says the copy was left; a staged entry of exactly the landed blob whose file is already gone is cleared with a line; the Note for a dirty main checkout says the clear of an exact copy is the landing checkout's. The Stop hook now counts a full-width `？` that is followed by CJK text, or closed by a CJK bracket and followed by text, as a question; before an ASCII letter (a URL) it still does not. The mutant gate's wrong-red refusal says "the first new line naming a failure word", cuts it on a character and reads the unmutated run whatever the temporary directory is called; the set-aside line says "a step refused over an edit of yours"; the seat-hat refusal names `scripts/lib/hat-file.sh` and its restore route if that library did not load.
 
 ## [0.15.0] — 2026-12-14
 

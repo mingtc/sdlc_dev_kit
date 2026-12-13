@@ -30,7 +30,7 @@
 #     Fetches <remote>'s refs/kit-agent/* into refs/kit-agent-remote/*, never over the local
 #     records. Never fatal.
 #
-#   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root>]
+#   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root> [<declared-hat> <role>]]
 #     Refuses (kit_refuse 1 qa-verdict-same-agent) when the identity recorded for the QA-verdict
 #     commit is one of the identities recorded for the branch's code commits
 #     (<trunk-rev>..<branch>). The QA-verdict commit is the newest commit on <trunk-rev> that changed
@@ -137,7 +137,7 @@ kit_agent_landing_check() {
         kit_refuse 1 qa-verdict-seat-hat \
           "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by a session's own thread, this one or another ($v_agents), and this session's declared hat is '$hat', not '$role'." \
           "       A verdict the seat wrote itself and then landed is the checker being the author under another name." \
-          "Next: have a dispatched $role leg re-walk the AC and commit its own ## QA Verdict table (its commit is recorded to the leg, not to your thread), and run the landing again; or, if THIS session is the reviewing one, declare the $role hat first (write it to ${KIT_HAT_FILE_REL:-the hat file named in lib/hat-file.sh}, one line, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session, which lands it itself." \
+          "Next: have a dispatched $role leg re-walk the AC and commit its own ## QA Verdict table (its commit is recorded to the leg, not to your thread), and run the landing again; or, if THIS session is the reviewing one, declare the $role hat first (write it to ${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout -- scripts/lib/hat-file.sh)}, one line, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session, which lands it itself." \
           "       NOTHING WAS CHANGED." ;;
     esac
   fi
