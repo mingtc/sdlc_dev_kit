@@ -926,3 +926,39 @@ case_a_slice_branch_that_changes_only_slice_cards_runs_the_id_check() {
   finish "subtask.sh move <id> qa_complete runs the frontmatter-id and blocks checks for a slice whose branch changes only slice cards: it refuses a slice card whose id disagrees with its file name (refusal=board-id-integrity), and a well-formed one lands with the line saying [d] and [i] ran"
   teardown
 }
+
+# =============================================================================
+# CASE - A BRANCH THAT CHANGES ONLY A SLICE CARD IN THE RETIRED TREE progress/done/subtasks/<parent>/<column>/ RUNS THE FRONTMATTER-ID CHECK [d].
+# The widened `progress/<column>/*.md` arm of kit_board_property_check also matches a slice card filed under progress/done/subtasks/ (a parent that finished
+# keeps its slices there), and the case above covers progress/subtasks/ only. A slice card there whose id disagrees with its file name is not landed.
+# =============================================================================
+case_a_slice_branch_that_changes_only_a_retired_tree_slice_card_runs_the_id_check() {
+  cf_reset
+  if ! has_issue_template; then skp "a slice branch that changes only a slice card under progress/done/subtasks/ runs the frontmatter-id check" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  _bpf_seed_requirements
+  local p="$SB_PREFIX-1063" out rc s
+  seed_issue in_progress "$p" parent chore "Decomposed parent" >/dev/null
+  _seed_subtask "$p" s1 dev_complete badid "A slice whose branch breaks a retired-tree slice id" "feature/${p}-s1" >/dev/null
+  _seed_subtask "$p" s2 dev_complete goodid "A slice whose branch adds a well-formed retired-tree slice card" "feature/${p}-s2" >/dev/null
+  publish_sandbox
+  for s in s1 s2; do
+    git -C "$SB_WORK" checkout -q -b "feature/${p}-$s" "$SB_TRUNK" >/dev/null 2>&1
+    if [ "$s" = s1 ]; then _bpf_card_file "$SB_WORK/progress/done/subtasks/$p/todo/${p}-s9-stray.md" "${p}-s7"
+    else _bpf_card_file "$SB_WORK/progress/done/subtasks/$p/todo/${p}-s8-fine.md" "${p}-s8"; fi
+    git -C "$SB_WORK" add -A >/dev/null 2>&1
+    sbcommit -m "[Dev] ${p}-$s: the slice's work" --quiet >/dev/null 2>&1
+    git -C "$SB_WORK" push -u origin "feature/${p}-$s" --quiet >/dev/null 2>&1
+    git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
+  done
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) a slice branch adding a retired-tree slice card whose id disagrees with its file name - subtask.sh move exited 0: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
+  grep -q 'refusal=board-id-integrity' "$SB_TMP/rec-a"/*.tsv 2>/dev/null \
+    || cf "(a) no progress record carries refusal=board-id-integrity: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null | cut -c1-200) / output: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  origin_has_path "progress/subtasks/${p}/qa_complete/${p}-s1-badid.md" && cf "(a) the slice advanced despite the refusal"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/subtask.sh" move "${p}-s2" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) a slice branch adding a well-formed retired-tree slice card - subtask.sh move exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"BOARD_PROPERTY_CHECK: PASS — ran: d i"*) : ;; *) cf "(b) the line does not say [d] and [i] ran: $(printf '%s' "$out" | grep 'BOARD_PROPERTY_CHECK' | head -2 | tr '\n' '|')" ;; esac
+  finish "subtask.sh move <id> qa_complete runs the frontmatter-id check for a slice whose branch changes only a slice card under progress/done/subtasks/: a card whose id disagrees with its file name is refused (refusal=board-id-integrity), a well-formed one lands with the line saying [d] and [i] ran"
+  teardown
+}

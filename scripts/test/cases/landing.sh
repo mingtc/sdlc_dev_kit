@@ -3661,6 +3661,55 @@ SHIM
 }
 
 # =============================================================================
+# CASE - finish-pr.sh's PRE-MERGE GATE NAMES A TREE WITH NO EXECUTABLE RUNNER, AND MERGES NOTHING.
+# The mover's own arm (qa-complete-gate-runner-absent) is held by the case below. finish-pr.sh keeps a refusal of its own for the same class (premerge-gate-runner-absent):
+# the fresh tree the pre-merge gate runs in holds no executable scripts/verify.sh. The earlier landing-gate-unusable block refuses a gate CHECKOUT that lacks one, so the arm is
+# reached only when the checkout the landing is given (--worktree) holds an executable, committed runner while the trunk, and so the branch cut from it, does not: the trunk lost
+# the runner's executable bit before the branch was cut, so the branch changes nothing about the file and the trunk's copy is not staged beside it. Reached by no case until now.
+#   (a) refused with premerge-gate-runner-absent, saying the tree holds no executable scripts/verify.sh and nothing about a GATES table;
+#   (b) nothing merged: the card is still in dev_complete/, the branch exists, the trunk did not move;
+#   (c) ABLATION: with the class line taken out of the library's copy the refusal is not premerge-gate-runner-absent, so (a) is the line's own text.
+# =============================================================================
+case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_nothing() {
+  cf_reset
+  local L="finish-pr.sh refuses a landing whose pre-merge tree has no executable scripts/verify.sh (the checkout it was given has one) as premerge-gate-runner-absent, naming the runner and not a GATES table, merging and moving nothing; without the library's class line it is not that refusal"
+  make_sandbox
+  local id="$SB_PREFIX-1064" br tip0 out rc ctl first gw="$SB_TMP/gate-checkout"
+  br="feature/$id-pm"
+  seed_issue dev_complete "$id" pm chore "The pre-merge gate over a tree with no executable runner" "$br"
+  publish_sandbox
+  first="$(git -C "$SB_WORK" rev-parse HEAD)"
+  # the trunk loses the runner's executable bit BEFORE the branch is cut
+  chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not clear the executable bit"
+  sbcommit -q -m "[PM] the trunk's runner loses its executable bit" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not commit the mode change"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the mode change"
+  seed_branch "$id" pm "CHANGE.txt"
+  # the checkout the landing is given: an older trunk commit, whose runner is committed and executable
+  git -C "$SB_WORK" worktree add -q --detach "$gw" "$first" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the gate checkout"
+  [ -x "$gw/scripts/verify.sh" ] || _fixture_die "${FUNCNAME[0]}: the gate checkout's runner is not executable, so the premise of the case is gone"
+  origin_fetch_or_die; tip0="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+  rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/finish-pr.sh "$id" --worktree "$gw" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) the landing was accepted over a tree with no executable scripts/verify.sh"
+  grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=premerge-gate-runner-absent (rc=$rc): $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-900)"
+  case "$out" in *"holds no executable scripts/verify.sh"*) : ;; *) cf "(a) the refusal does not say the tree holds no executable scripts/verify.sh: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"GATES table is empty"*|*"REFUSED TO RUN"*) cf "(a) the refusal blames the gate's own configuration: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
+  origin_has_path "progress/dev_complete/$id-pm.md" || cf "(b) the card left dev_complete/ during a refusal"
+  git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null 2>&1 || cf "(b) the branch is gone after a refusal"
+  [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "(b) the trunk moved during a refused landing"
+  # (c) the class line out of the library's copy: the arm is no longer reached
+  ctl="$SB_TMP/qa-gate.ablated"
+  sed 's/; KIT_GATE_CLASS=runner-absent; fi/; fi/' "$SB_WORK/scripts/lib/qa-gate.sh" > "$ctl"
+  if cmp -s "$ctl" "$SB_WORK/scripts/lib/qa-gate.sh"; then cf "(c ablation) the class line is not in scripts/lib/qa-gate.sh: re-anchor this case"
+  else
+    cat "$ctl" > "$SB_WORK/scripts/lib/qa-gate.sh"
+    rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/finish-pr.sh "$id" --worktree "$gw" 2>&1 )" || rc=$?
+    grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-c"/*.tsv 2>/dev/null && cf "(c ablation) with the class line removed the refusal is still premerge-gate-runner-absent"
+  fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE MOVER'S TRUNK GATE NAMES A RUNNER THAT IS ABSENT OR NOT EXECUTABLE, NOT A MALFORMED GATES TABLE.
 # A move to qa_complete/ that no landing vouches for runs scripts/verify.sh --quick on the trunk tip. A trunk with no such file, or one committed
 # without its executable bit, never reached the runner, yet the status the mover assigned (2) read as the runner's own refusal and the Next said to
