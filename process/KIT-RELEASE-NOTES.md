@@ -294,7 +294,9 @@ columns and never the cards.*
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **The fix-round budget is stated in `process/doctrine/fix-execution.md` § A.5c, the watchdog's example scheduler line sends only a finding, and the progress-rotation command carries `--apply`.** `process/doctrine/orchestration.md` § B item 5, the part your adapter fills, now asks only who may authorize another fix round and cites § A.5c for the budget itself (one bounded fix round on a QA FAIL, then the issue parks; unchanged). The crontab example in `process/contracts/liveness-watchdog.md` keeps `stall.sh`'s output and prints it only on a non-zero exit, where the old line let a mailing scheduler send a "moving" message every run. `process/MANUAL.md`'s `archive-progress.sh` line now rotates; without `--apply` it only previews. Nothing to do, unless you scheduled the old example line: replace it with the new one.
 
 ## [0.15.0] — 2026-12-14
 

@@ -978,7 +978,7 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
   # is a fixture failure named as one, not a trunk "ahead and behind" that never was.
   local d_err d_ok=""
   # --no-local: a local clone hardlinks the origin's object files, and a repack the origin's own earlier push detached can replace a pack mid-copy
-  # ("hardlink different from source"). The clone's own -c gc.auto=0 would not reach that repack; reading through upload-pack never hardlinks.
+  # ("hardlink different from source"). A -c gc.auto=0 on the clone would not reach that repack; reading through upload-pack never hardlinks.
   if d_err="$( { git clone -q --no-local "$SB_ORIGIN" "$other" \
       && echo "remote side" > "$other/remote.txt" \
       && git -C "$other" add remote.txt \

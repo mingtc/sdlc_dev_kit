@@ -10,8 +10,8 @@
 # into the standing kanban worktree (already synced to the trunk tip), and commits + pushes there,
 # the machinery move-issue.sh uses for a board move, for any metadata path instead of only progress/.
 #
-# YOUR CHECKOUT AFTER A LANDING: a copy that holds exactly what landed is cleared when the fast-forward follows (the move
-# machinery's kwt__clear_landed_copies says so in a Note). A copy of a path your checkout's HEAD lacks that holds exactly the
+# YOUR CHECKOUT AFTER A LANDING: in the MAIN checkout, a copy that holds exactly what landed is cleared when the fast-forward
+# follows (the move machinery's kwt__clear_landed_copies, which reads that checkout only, says so in a Note). A copy of a path your checkout's HEAD lacks that holds exactly the
 # blob this landing pushed (untracked, or staged as that blob) is removed whether or not a fast-forward follows, one line a
 # path, because the only route that would clear it there stages it (kwt__clear_absent_copies). Any other edited or untracked
 # copy stays, and a later `git pull --ff-only` is refused for it until you discard it: `git checkout -- <path>`, or delete

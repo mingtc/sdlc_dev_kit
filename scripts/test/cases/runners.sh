@@ -1914,7 +1914,7 @@ EOF
     THREW:*phase*ZZ-1*) ;;
     *) cf "(c) a wave1 issue naming phase Wave2 was not refused by name (want THREW naming phase and ZZ-1): $(printf '%s' "$out" | head -2 | tr '\n' '|' | cut -c1-200)" ;;
   esac
-  # (d) any other value is refused too: a typo, as the kit's own fixtures once passed ("W")
+  # (d) any other value is refused too: a value that is not its wave's title, e.g. W
   out="$(RECORD_PHASE=1 node "$stub" "$wf" "{\"repo\":\"/tmp/x\",\"wave1\":[{\"id\":\"ZZ-1\",$base,\"phase\":\"W\"}]}" 2>&1)"
   case "$out" in
     THREW:*phase*ZZ-1*) ;;
@@ -1982,9 +1982,9 @@ case_wave_brief_matches_the_legs_checkout() {
 
 # CASE — each runner refuses, by name and at 0 agents, an issue it could only brief with the word `undefined`.
 #
-# An issue with no id, no title or (off the docs path) no branch used to run: the briefs said `git switch
-# undefined` and moved an issue called undefined. A bare string in the list ran as an issue too. The guard only
-# looked for stray keys, so what an issue LACKED was never asked. The controls hold the two shapes that must
+# An issue with no id, no title or (off the docs path) no branch is refused by name before any brief says `git switch
+# undefined` or moves an issue called undefined, and so is a bare string in the list. A guard that looks only for stray
+# keys never asks what an issue LACKS. The controls hold the two shapes that must
 # still run: a full issue, and a docs-path issue, which has no work branch.
 case_runners_refuse_an_issue_with_no_id_title_or_branch() {
   cf_reset

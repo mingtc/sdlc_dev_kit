@@ -245,8 +245,11 @@ subject.
 
 ### A.5c — A second failure in the CURE'S OWN BLIND SPOT ends the item; it does not buy another round
 
-**The fix-round budget is a count, and the count is the whole rule** (stated once, in
-[`orchestration.md`](orchestration.md) § B, item 5). Once it is spent, the item is done failing. That is right for the ordinary case and it has no way to express the
+**The fix-round budget is a count, and the count is the whole rule: one bounded fix round on a QA
+FAIL, then the issue parks.** This is its one statement; the shipped runners
+(`.claude/workflows/tranche-runner.js`, `wave-runner.js`) enforce it with one fix leg and no second,
+and who may authorize another round is the adapter's ([`orchestration.md`](orchestration.md) § B,
+item 5). Once it is spent, the item is done failing. That is right for the ordinary case and it has no way to express the
 one that matters most:
 
 > **round N's defect lives in exactly the blind spot round N−1's fix created.**

@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — the corpus manifest's shape, blank. Fill each blank when you add the member it describes; the format is law. -->
+<!-- KIT-CLASS: KIT — the corpus manifest's shape, blank. Fill every blank, each when you reach what it describes; the format is law. -->
 # CORPUS.md — what the requirements corpus IS
 
 > **Pattern vs instance.** This file is **two things at once**, and a stranger cannot tell them

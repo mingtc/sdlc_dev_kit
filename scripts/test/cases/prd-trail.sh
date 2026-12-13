@@ -4,8 +4,8 @@
 # A PRD stays current (process/MANUAL.md § A PRD stays current): the creating scripts pin a ticket to the PRD
 # version it is checked against (`prd_at:`), `new-issue.sh --changes-prd` files a change ticket and lists it in
 # the PRD's `pending_changes:`, and check-board.sh arm [m] warns where a PRD's trail and the open tickets disagree.
-# Each case is red on the scripts as they were before the change; the legacy case is green both before and after
-# and holds the promise that a PRD and a ticket made earlier are not warned about.
+# Each case holds one property of the trail; the legacy case holds the promise that a PRD and a ticket made before
+# the trail existed are not warned about.
 # =============================================================================
 
 # _pt_prd <PRD-id> <slug> [<extra front-matter line>…] — writes requirements/<id>-<slug>.md, body from $PT_BODY.
@@ -345,7 +345,7 @@ case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
 # =============================================================================
 # CASE — THE TRAIL IS SILENT ON A PRD AND A TICKET MADE BEFORE IT EXISTED.
 # A PRD with no `pending_changes:` entry and no `## Changes` line is on no trail, and a ticket with no `prd_at:` has no pin: neither is warned
-# about, however the PRD was edited since, and a `## Changes` heading with no line under it is still no trail. (Green before the change too: it holds the promise.)
+# about, however the PRD was edited since, and a `## Changes` heading with no line under it is still no trail. It holds the promise.
 # =============================================================================
 case_the_prd_trail_is_silent_on_a_legacy_prd_and_a_legacy_ticket() {
   cf_reset
@@ -478,8 +478,8 @@ case_the_board_warns_an_orphan_prd_at_and_a_pending_id_naming_no_card() {
 
 # =============================================================================
 # CASE — THE TRAIL READS ITS COLUMNS FROM THE ONE DECLARATION OF THE STATUS FOLDERS.
-# The trail splits the board into the columns a ticket has landed in (qa_complete, done, declined) and the rest, which are open. It once listed the open ones
-# by hand, so a column added to lib/status-folders.sh was never read. Here the sandbox's declaration gains a column and an open change ticket sits in it.
+# The trail splits the board into the columns a ticket has landed in (qa_complete, done, declined) and the rest, which are open. A list of the open ones
+# written by hand would never read a column added to lib/status-folders.sh. Here the sandbox's declaration gains a column and an open change ticket sits in it.
 # =============================================================================
 case_the_prd_trail_reads_its_columns_from_the_one_status_declaration() {
   cf_reset
@@ -557,8 +557,8 @@ case_a_shallow_cut_is_not_a_prd_version_and_the_board_says_the_clone_is_shallow(
 
 # =============================================================================
 # CASE — A RENAMED PRD KEEPS ITS HISTORY: THE VERSION IS FOUND ACROSS THE RENAME, AND QA IS TOLD HOW TO READ A PIN THAT PRECEDES IT.
-# The version reader followed the path, not the file, so a rename started a new history: the rename commit became the newest "version" (a pure rename changes
-# no line), and every earlier pin read as behind it. Followed across the rename the version is the last commit that changed the text, which sits under the
+# A version reader that follows the path, not the file, starts a new history at a rename: the rename commit becomes the newest "version" (a pure rename
+# changes no line), and every earlier pin reads as behind it. Followed across the rename the version is the last commit that changed the text, which sits under the
 # old name, so qa.md's `git show <prd_at>:requirements/<file>` needs the old name for it; qa.md names the route.
 #   (a) kit_prd_version after a pure rename is the commit before it;  (b) a ticket pinned there draws no warning (not behind, not an orphan);  (c) qa.md names the route.
 # =============================================================================

@@ -232,8 +232,8 @@ case_subtask_move_refuses_a_verdict_by_the_code_agent() {
 
 # =============================================================================
 # CASE — A QA VERDICT THE SEAT TRANSCRIBED UNDER ANOTHER HAT IS REFUSED, NOT WARNED.
-# ARMS6's QA leg could not land its verdict; the Orchestrator transcribed it and landed it as `--role QA` from an `Orchestrator` hat, and the only
-# word the kit had for that was a warning. A dispatched leg DECLARES NO HAT and inherits the seat's (process/contracts/role-gate.md § 2), so the hat
+# A QA leg that could not land its verdict had the Orchestrator transcribe it and land it as `--role QA` from an `Orchestrator` hat; a warning is
+# too weak a word for that. A dispatched leg DECLARES NO HAT and inherits the seat's (process/contracts/role-gate.md § 2), so the hat
 # alone cannot tell a leg's landing from the seat's own: the refusal needs both halves. The declared hat is not the role the landing signs as, AND the
 # verdict commit's agent record is `agent=main`, the session's own thread. A verdict a dispatched leg committed lands under the seat's hat, as it did.
 # =============================================================================
@@ -302,7 +302,7 @@ case_finish_pr_refuses_a_qa_verdict_the_seat_wrote_under_another_hat() {
 
 # =============================================================================
 # CASE — A QA LEG IN AN ISOLATED COPY CUT BEFORE ITS CARD MOVED CAN LAND ITS OWN VERDICT BY THE ROUTE THE REFUSAL PRINTS.
-# ARMS6's leg ran in the isolated worktree its dispatch made, cut while the card was still in in_progress/. The card reached dev_complete/ on the
+# A QA leg ran in the isolated worktree its dispatch made, cut while the card was still in in_progress/. The card reached dev_complete/ on the
 # trunk afterwards, so the copy's HEAD and merge-base hold no such path. The leg followed the printed route exactly (`git fetch`, `git checkout
 # <remote>/<trunk> -- <path>`), filled the verdict table, and register-commit.sh refused again: with no base copy to derive from, every line the
 # trunk's card holds that the edit REPLACED (the table's placeholder rows) read as a line the trunk gained. The route led back to its own refusal.

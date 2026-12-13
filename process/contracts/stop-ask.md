@@ -54,11 +54,10 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   `"type":"api-request-blob"` rows that replay the same `is_error` tool results with no
   `permissionDecision`, so `is_error` counts one refusal several times; a tool result that only QUOTES the
   field sits inside a JSON string, where its quotes are escaped, so an unescaped match cannot read it;
-  and prose changes with the harness's version and mode. *Amended:* the key named `"toolDenialKind":"permission-rule"`
-  where it now names the `permissionDecision` object. A call a path deny rule refused (an Edit, Write or Read of a file
-  the profile denies) is written with the same object and no `toolDenialKind`, so the arm never blocked for one, in the
-  main transcript or a leg's; and a refusal written under another `toolDenialKind` (an auto mode classifier's, a command
-  the harness could not check before it ran) was missed the same way. On the pinned harness's transcripts, every row
+  and prose changes with the harness's version and mode. The key is the object, not a
+  `toolDenialKind`: a call a path deny rule refused (an Edit, Write or Read of a file the profile denies) is written
+  with the same object and no `toolDenialKind`, and other refusals (an auto mode classifier's, a command the harness
+  could not check before it ran) under other kinds. On the pinned harness's transcripts, every row
   that held the object's reject and config unescaped was a refusal row of the session or of a leg; no other row did. An accepted call's row holds the same object
   with `"decision":"accept"`, so the decision is read inside the object, never anywhere in the row.
 - **A dispatched leg's refusal is read from where it is written.** A leg's (subagent's) denial is not
@@ -90,9 +89,8 @@ kit cannot predict it), and it tells the session what a refusal means and how to
   command as the workaround that text warns against, and stopped: the reason answers both readings.
   No rewritten spelling gets past a refused start of the service, so the reason names the live run's script
   and who owns the rest; without them a session parks its card and asks a question nobody who could widen
-  the profile reads. *Amended:* once the key read a path
-  rule's refusal, "that spelling only" would have told a session refused a denied file that another tool may reach it;
-  a path rule names the file, not the spelling, so the reason says so, and routes a card that needs the file the way
+  the profile reads. A path rule names the file, not the spelling, so "that spelling only" would tell a
+  session refused a denied file that another tool may reach it; the reason says the file is covered, and routes a card that needs the file the way
   `dev.md`'s line on a denied call does. (The profile's rules are not a boundary; the reason asks the session not to go
   round one, it does not claim nothing could.)
 - **A blocked turn is told where to put the question, not merely that it was wrong to end.** The
