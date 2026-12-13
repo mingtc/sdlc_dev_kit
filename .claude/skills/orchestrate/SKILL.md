@@ -161,7 +161,7 @@ Agent tool, refuse an "awaiting" report and wait for the child, or re-dispatch. 
 measured (2026-10-07), subagents nest two spawns deep below the main session, and the third level has
 no Agent tool.
 
-Keep a `progress.md` resume pointer current through long phases (role doc § Quota / resume).
+Keep a `progress.md` resume pointer current, naming each leg in flight (role doc § Quota / resume).
 
 ### Step 4. Report
 
@@ -177,11 +177,10 @@ Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: collect 
 The problem this solves: ten legs in flight are ten anonymous processes unless the dispatcher
 says what each one is. Attribution is assigned by the dispatcher, never reported by the agent —
 which is the property worth keeping, because an agent cannot misreport which issue it is on if it
-never says. The dispatcher already knew; it writes it down. (Same shape as the belt's rule that
+never says. (Same shape as the belt's rule that
 instruments beat testimony, role doc § The conductor's belt.)
 
-Every clause below must pay off with nothing watching. That is the test, not whether something
-reads it: a label makes the CLI legible, a declared phase list makes the plan checkable, a recorded
+Every clause below must pay off with nothing watching: a label makes the CLI legible, a declared phase list makes the plan checkable, a recorded
 step makes the post-mortem evidence rather than recollection. A field that exists only to feed a
 viewer fails this test and does not belong here.
 
@@ -337,6 +336,6 @@ an absolute `KIT_PROGRESS_DIR` at launch, the same way, and the file to read is 
 - Never batch past the TDD red-green gate.
 - Never end a turn on a stated intention — a turn ends with a dispatch in flight, the run
   report written, or a named batched decision awaiting the operator (unattended, a filed decision
-  does not end the turn: the run goes on under its default).
+  does not end the turn: the run goes on under its default; before the last one, wait for each leg, and name one you stop in the run report).
 - Route every escalation to the operator (unattended: the principal, via `ask.sh`); never paper
   over one.

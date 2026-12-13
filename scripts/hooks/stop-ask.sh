@@ -62,6 +62,13 @@
 # "?" in a URL or in code never counts. A question in an earlier paragraph does not block, and a
 # request with no "?" ("say so if you want it", "please confirm") is not caught. POSIX tools only
 # (no jq); a payload it cannot parse reads as allow, so a parsing defect never holds a session open.
+#
+# WHAT IT CANNOT SEE. It runs only at a Stop, so a leg's refusal that comes after the session's last Stop (a
+# Workflow's legs run on after the turn that dispatched them, and NEWER judges them only at a later Stop) meets no
+# block: no Stop runs again. The orchestrate skill's last turn waits for its legs for that reason
+# (process/doctrine/orchestration.md § A.5). And a call the harness records as user-rejected
+# ("toolDenialKind":"user-rejected", seen when a session ended under a leg's running call) carries no
+# permissionDecision object, so the denial arm's KEY never matches it.
 set -uo pipefail
 
 payload="$(cat 2>/dev/null || true)"

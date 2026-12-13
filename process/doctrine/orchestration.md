@@ -166,6 +166,16 @@ wrote the brief forbidding it: **care was not the cure.** What earns a mechanism
 is **silent** — an idle session is indistinguishable from a working one — which is the second half of
 [`fix-execution.md`](fix-execution.md) § A.5b's test.
 
+**Unattended, the session's last turn waits for its legs, and each leg is on record from its dispatch.** A session's end
+ends what it dispatched: a leg still running is stopped mid-step, a landing it was making is cut where it stood, and a
+refusal the leg meets after the session's last Stop reaches no Stop hook (`scripts/hooks/stop-ask.sh`'s header names what
+it cannot see). So the resume pointer names each leg in flight from its dispatch (its label), the last turn comes only after
+every leg has returned, and a leg the session stops itself is named in the run report. *Why both:* waiting alone leaves no
+record when a turn or budget cap ends the session first, and a record alone keeps every harm above. A wait spends no turns
+until a leg's result arrives, and the launch's caps still bound it. *Not established:* what ends a leg that is still
+running: in the measured run that showed it, the session ended ten minutes after its last allowed Stop with its Workflow
+killed, and the records do not say whether a cap or the harness ended it.
+
 ### A.6 — Decisions are batched between runs, never negotiated during them
 
 Everything that needs a human or seat judgment and is not a stop event accumulates in the
