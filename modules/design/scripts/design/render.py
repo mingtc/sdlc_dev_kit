@@ -5,7 +5,9 @@
 usage: render.py PROJECT_DIR OUT_DIR --runtime PATH [--theme ID] [--scheme light|dark] [--scale N]
                  [--only Main.dc.html ...] [--props JSON] [--suffix TEXT] [--wait MS] [--timeout S] [--chrome PATH]
 
-  PROJECT_DIR  the canvas's project/ folder: the *.dc.html files and canvas.json (the board sizes; 390x844 when absent)
+  PROJECT_DIR  the canvas's project/ folder: the *.dc.html files and canvas.json (the board sizes; 390x844 when absent).
+               A board is drawn at its own fixed width, so the wider layout a narrow --window-size can give a page
+               (dev/evidence/README.md § A phone-width screenshot) has not cropped a board.
   OUT_DIR      gets <Name><suffix>.png for each board
   --runtime    THE DESIGN RUNTIME (dc-runtime.js; $DC_RUNTIME works too). Required, because this module does not ship it: it is the
                design tool's own code. A copy that matches the canvas is best (one older copy drew a newer canvas to within 0.043% of
