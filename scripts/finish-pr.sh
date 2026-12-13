@@ -632,6 +632,9 @@ fi
 #    REGISTERS= (arm [l]'s operand), never hard-coded.
 kit_forks_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_READ_FULL" "$SCRIPT_DIR/check-board.sh"
 
+#    A card that still carries the template's own title or acceptance bullet was never written (lib/qa-gate.sh kit_card_placeholder_check, which the move to dev_complete/ runs too).
+kit_card_placeholder_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}"
+
 #    QA Verdict: .claude/roles/qa.md step 4 — a claim-by-claim walk that FOUND a mismatch and
 #    filed PASS anyway is the motivating case, so this also refuses on a row's OWN verdict, not
 #    just on evidence being present. The card's own AC ids are derived, never re-typed: every

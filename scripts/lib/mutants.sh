@@ -158,7 +158,13 @@ kit_mutant_gate() {
 
   # ARMED? Each missing piece says so, and none refuses.
   if [ -z "$card_rel" ]; then
-    echo "MUTANT_CHECK: did not run — the card is not in progress/dev_complete/ on the trunk"; rm -rf "$tmp"; return 0
+    # With the lever declared, say so: the same words before any card sits in the column read alike in the arm that has the command and the arm that has not (run 9b).
+    if [ -n "$cmd" ]; then
+      echo "MUTANT_CHECK: did not run — MUTANT_CMD is armed (${cmd}), but the card is not in progress/dev_complete/ on the trunk, so there is no card to run it against"
+    else
+      echo "MUTANT_CHECK: did not run — the card is not in progress/dev_complete/ on the trunk"
+    fi
+    rm -rf "$tmp"; return 0
   fi
   if [ -z "$cmd" ]; then
     echo "MUTANT_CHECK: did not run — MUTANT_CMD is not set in scripts/config.sh (the lever is off)"; rm -rf "$tmp"; return 0
@@ -194,11 +200,38 @@ kit_mutant_gate() {
   return 0
 }
 
-# _mut_armed — the static checks, then the runs. Not for callers: kit_mutant_gate is the entry, and its scratch directory is <tmp>.
-_mut_armed() {
-  local repo="$1" trunk="$2" id="$3" rev="$4" tmp="$5" cmd="$6" prep="$7" cg="$8" tg="$9" card_file="${10}" mdir="${11}"
-  local blob path p ac boundary expect lines per_ac bad="" ids pass_ids waived="" counts="" n_total=0 line row v a d
-  local tree="$tmp/tree" t0 t1 base_s lim bout rc survivors="" wrong="" n_killed=0 nm before
+# _mut_check_patch <patch file> <name> <ids or "-"> <test-glob file> — the checks on ONE mutant file that need the file alone (and the card's AC ids, unless <ids> is `-`, as at a
+# commit, where the card is not in hand): the header, `Expect:` not `?`, AC binding, a diff after the header, `git apply --numstat` reading it, no create, delete or rename, no
+# test or gate path, at most 10 changed lines. It sets _MUT_AC, _MUT_BOUNDARY and _MUT_EXPECT, writes <file>.diff and <file>.num, and puts every finding in _MUT_PROB, one
+# `  <name>: <reason>` line each. It returns 1 for a fault that leaves nothing to count (the caller does not count the file), 0 otherwise. It runs no mutant.
+_mut_check_patch() {
+  local p="$1" nm="$2" ids="$3" tg="$4" lines a d f
+  _MUT_PROB=""; _MUT_AC="$(_mut_field "$p" AC)"; _MUT_BOUNDARY="$(_mut_field "$p" Boundary)"; _MUT_EXPECT="$(_mut_field "$p" Expect)"
+  # One surrounding pair of double quotes is not part of the text (dev/evidence/README.md writes the example quoted): what is left is matched literally.
+  case "$_MUT_EXPECT" in \"*\") _MUT_EXPECT="${_MUT_EXPECT#\"}"; _MUT_EXPECT="${_MUT_EXPECT%\"}" ;; esac
+  if [ -z "$_MUT_AC" ] || [ -z "$_MUT_BOUNDARY" ] || [ -z "$_MUT_EXPECT" ]; then _MUT_PROB="  ${nm}: the header needs AC:, Boundary: and Expect: lines"$'\n'; return 1; fi
+  if [ "$_MUT_EXPECT" = '?' ]; then _MUT_PROB="  ${nm}: Expect: ? — QA has not run the mutant and copied the red line it produces"$'\n'; return 1; fi
+  if [ "$ids" != "-" ] && ! grep -qxF -- "$_MUT_AC" <<< "$ids"; then _MUT_PROB="  ${nm}: AC: ${_MUT_AC} is not an AC id on the card"$'\n'; return 1; fi
+  sed -n '/^diff --git /,$p' "$p" > "$p.diff"
+  [ -s "$p.diff" ] || { _MUT_PROB="  ${nm}: no diff after the header"$'\n'; return 1; }
+  if ! git apply --numstat "$p.diff" > "$p.num" 2>/dev/null || [ ! -s "$p.num" ]; then _MUT_PROB="  ${nm}: git cannot read it as a patch"$'\n'; return 1; fi
+  git apply --summary "$p.diff" 2>/dev/null | grep -E '^ (create|delete|rename) ' > /dev/null && { _MUT_PROB="  ${nm}: creates, deletes or renames a file (a mutant changes lines)"$'\n'; return 1; }
+  lines=0
+  while IFS=$'\t' read -r a d f; do
+    case "$a$d" in *[!0-9]*) lines=999 ;; *) lines=$((lines + a + d)) ;; esac
+    if _mut_under_glob "$f" "$tg" || [ "$f" = scripts/verify.sh ] || [ "$f" = scripts/config.sh ]; then _MUT_PROB="${_MUT_PROB}  ${nm}: touches ${f}, a test or gate path (a mutant may change code only)"$'\n'; fi
+  done < "$p.num"
+  [ "$lines" -le 10 ] || _MUT_PROB="${_MUT_PROB}  ${nm}: changes ${lines} lines (the cap is 10)"$'\n'
+  return 0
+}
+
+# _mut_static <repo> <trunk rev> <tmp> <test-glob file> <card file> <full|structure> — the static checks on QA's mutant files under <tmp>/listing (the trunk's `ls-tree` of the card's
+# mutants directory): collected, not stopped at the first. It writes <tmp>/bad (one `  <file>: <reason>` line each, empty when nothing is wrong), <tmp>/waived (the AC ids a
+# waiver covers) and <tmp>/ntotal. `full` adds the coverage rule (every PASS row has a mutant or a waiver), which only a landing that changes code can ask; `structure` is what
+# the mover, a slice's move and the upgrade probe can ask of the files alone. It runs no mutant and executes no declared command; the caller sets a git ceiling.
+_mut_static() {
+  local repo="$1" trunk="$2" tmp="$3" tg="$4" card_file="$5" mode="$6"
+  local blob path p ac boundary expect per_ac bad="" ids pass_ids waived="" n_total=0 line
   : > "$tmp/patches"; : > "$tmp/waivers"
   # THE EXPORT HAS NO .git, AND NO REPOSITORY ABOVE IT MAY BE FOUND: a TMPDIR inside a work tree would otherwise let `git apply` see that repository, ignore the patch's
   # paths and exit 0, and the mutant would "survive" without ever being applied. Every git call here and the declared command inherit the ceiling.
@@ -218,22 +251,9 @@ _mut_armed() {
     [ -n "$path" ] || continue
     p="$tmp/m-$(printf '%s' "${path##*/}" | tr -c 'A-Za-z0-9._-' '_')"
     git -C "$repo" show "$trunk:$path" > "$p" 2>/dev/null || { bad="${bad}  ${path##*/}: could not be read at the trunk"$'\n'; continue; }
-    ac="$(_mut_field "$p" AC)"; boundary="$(_mut_field "$p" Boundary)"; expect="$(_mut_field "$p" Expect)"
-    # One surrounding pair of double quotes is not part of the text (dev/evidence/README.md writes the example quoted): what is left is matched literally.
-    case "$expect" in \"*\") expect="${expect#\"}"; expect="${expect%\"}" ;; esac
-    if [ -z "$ac" ] || [ -z "$boundary" ] || [ -z "$expect" ]; then bad="${bad}  ${path##*/}: the header needs AC:, Boundary: and Expect: lines"$'\n'; continue; fi
-    if [ "$expect" = '?' ]; then bad="${bad}  ${path##*/}: Expect: ? — QA has not run the mutant and copied the red line it produces"$'\n'; continue; fi
-    grep -qxF -- "$ac" <<< "$ids" || { bad="${bad}  ${path##*/}: AC: ${ac} is not an AC id on the card"$'\n'; continue; }
-    sed -n '/^diff --git /,$p' "$p" > "$p.diff"
-    [ -s "$p.diff" ] || { bad="${bad}  ${path##*/}: no diff after the header"$'\n'; continue; }
-    if ! git apply --numstat "$p.diff" > "$p.num" 2>/dev/null || [ ! -s "$p.num" ]; then bad="${bad}  ${path##*/}: git cannot read it as a patch"$'\n'; continue; fi
-    git apply --summary "$p.diff" 2>/dev/null | grep -E '^ (create|delete|rename) ' > /dev/null && { bad="${bad}  ${path##*/}: creates, deletes or renames a file (a mutant changes lines)"$'\n'; continue; }
-    lines=0
-    while IFS=$'\t' read -r a d f; do
-      case "$a$d" in *[!0-9]*) lines=999 ;; *) lines=$((lines + a + d)) ;; esac
-      if _mut_under_glob "$f" "$tg" || [ "$f" = scripts/verify.sh ] || [ "$f" = scripts/config.sh ]; then bad="${bad}  ${path##*/}: touches ${f}, a test or gate path (a mutant may change code only)"$'\n'; fi
-    done < "$p.num"
-    [ "$lines" -le 10 ] || bad="${bad}  ${path##*/}: changes ${lines} lines (the cap is 10)"$'\n'
+    _mut_check_patch "$p" "${path##*/}" "$ids" "$tg" || { bad="${bad}${_MUT_PROB}"; continue; }
+    bad="${bad}${_MUT_PROB}"
+    ac="$_MUT_AC"; boundary="$_MUT_BOUNDARY"; expect="$_MUT_EXPECT"
     printf '%s\t%s\t%s\t%s\n' "$ac" "$path" "$boundary" "$expect" >> "$tmp/ac-count"
     n_total=$((n_total + 1))
   done < "$tmp/patches"
@@ -243,13 +263,27 @@ _mut_armed() {
     [ "$per_ac" -le 4 ] || bad="${bad}  ${ac}: ${per_ac} mutants (the cap is 4 for one AC)"$'\n'
   done <<< "$(awk -F'\t' '{ print $1 }' "$tmp/ac-count" | sort -u)"
   [ "$n_total" -le 12 ] || bad="${bad}  the card has ${n_total} mutants (the cap is 12)"$'\n'
-  while IFS= read -r ac; do
-    [ -n "$ac" ] || continue
-    if awk -F'\t' -v a="$ac" '$1 == a { f = 1 } END { exit !f }' "$tmp/ac-count"; then continue; fi
-    line="$(sed -n "s/^${ac}:[[:space:]]*//p" "$tmp/waivers" | sed -n '1p')"
-    if [ "$(printf '%s' "$line" | wc -w | tr -d ' ')" -ge 2 ]; then waived="${waived}${waived:+, }${ac}"
-    else bad="${bad}  ${ac}: a PASS row with no mutant and no waiver (waivers.txt: \"${ac}: <a reason of at least two words>\")"$'\n'; fi
-  done <<< "$pass_ids"
+  if [ "$mode" = full ]; then
+    while IFS= read -r ac; do
+      [ -n "$ac" ] || continue
+      if awk -F'\t' -v a="$ac" '$1 == a { f = 1 } END { exit !f }' "$tmp/ac-count"; then continue; fi
+      line="$(sed -n "s/^${ac}:[[:space:]]*//p" "$tmp/waivers" | sed -n '1p')"
+      if [ "$(printf '%s' "$line" | wc -w | tr -d ' ')" -ge 2 ]; then waived="${waived}${waived:+, }${ac}"
+      else bad="${bad}  ${ac}: a PASS row with no mutant and no waiver (waivers.txt: \"${ac}: <a reason of at least two words>\")"$'\n'; fi
+    done <<< "$pass_ids"
+  fi
+  printf '%s' "$bad" > "$tmp/bad"; printf '%s' "$waived" > "$tmp/waived"; printf '%s' "$n_total" > "$tmp/ntotal"
+  return 0
+}
+
+# _mut_armed — the static checks, then the runs. Not for callers: kit_mutant_gate is the entry, and its scratch directory is <tmp>.
+_mut_armed() {
+  local repo="$1" trunk="$2" id="$3" rev="$4" tmp="$5" cmd="$6" prep="$7" cg="$8" tg="$9" card_file="${10}" mdir="${11}"
+  local blob path p ac boundary expect lines per_ac bad="" ids pass_ids waived="" counts="" n_total=0 line row v a d
+  local tree="$tmp/tree" t0 t1 base_s lim bout rc survivors="" wrong="" n_killed=0 nm before
+  _mut_static "$repo" "$trunk" "$tmp" "$tg" "$card_file" full
+  bad="$(cat "$tmp/bad")"; waived="$(cat "$tmp/waived")"; n_total="$(cat "$tmp/ntotal")"
+  GIT_CEILING_DIRECTORIES="$(cd "$tmp" && pwd -P)"; export GIT_CEILING_DIRECTORIES
   if [ -n "$bad" ]; then
     kit_refuse 1 mutant-unusable \
       "Error: ${id}'s mutants under ${mdir}/ at the trunk cannot be used, or a PASS row has neither a mutant nor a waiver:" \
@@ -340,6 +374,64 @@ _mut_armed() {
   fi
   counts="$(printf '%s\n' $counts | sort | uniq -c | awk '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $2, $1 }')"
   echo "MUTANT_CHECK: PASS — ${n_killed} killed (${counts:-none})${waived:+, waived ($waived)}; baseline ${base_s}s"
+  return 0
+}
+
+# kit_mutant_static <card file> <card id> <repo> <trunk rev> — the static checks on the card's mutant files at <trunk rev> (dev/evidence/<card id>/mutants/): the format (header, AC
+# binding, the patch's paths and size, `Expect:` not `?`) and the per-AC and per-card caps, read from the trunk's files and the card's own table. For the callers that must not run
+# anything: the mover's move to qa_complete/, a slice's move, and the upgrade's open-card probe. A card with no mutant file prints nothing; with the lever off (no MUTANT_CMD on the
+# trunk) it says the files are not read; otherwise one MUTANT_CHECK (static) line, or a refusal (mutant-unusable) naming each file and its reason. It never runs MUTANT_CMD, and it does
+# not ask the coverage rule, which belongs to a landing that changes code.
+kit_mutant_static() {
+  local card="$1" id="$2" repo="$3" trunk="$4" tmp cfg cmd tg mdir bad n first
+  mdir="dev/evidence/$id/mutants"
+  first="$(git -C "$repo" ls-tree -r --name-only "$trunk" -- "$mdir/" 2>/dev/null | sed -n '1p')"
+  [ -n "$first" ] || return 0
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/mutant-static.XXXXXX" 2>/dev/null)" || kit_refuse 1 mutant-check-could-not-run \
+    "Error: could not make a scratch directory for the static mutant check." \
+    "Next: free disk space or make the temporary directory (TMPDIR) writable, then re-run the command that refused. NOTHING WAS CHANGED."
+  cfg="$tmp/config.sh"; _mut_cfg "$repo" "$trunk" "$cfg"
+  cmd="$(kit_declared_value "$cfg" MUTANT_CMD 2>/dev/null || true)"
+  if [ -z "$cmd" ]; then
+    echo "MUTANT_CHECK (static): did not run — ${mdir}/ holds mutant file(s) and MUTANT_CMD is not set in scripts/config.sh (the lever is off), so they are not read"
+    rm -rf "$tmp"; return 0
+  fi
+  tg="$tmp/test.globs"; _mut_globs "$cfg" TEST_GLOBS > "$tg"
+  git -C "$repo" ls-tree -r "$trunk" -- "$mdir/" 2>/dev/null | sed 's/^[0-7]* blob //' | LC_ALL=C sort > "$tmp/listing"
+  ( _mut_static "$repo" "$trunk" "$tmp" "$tg" "$card" structure ) || true
+  bad="$(cat "$tmp/bad" 2>/dev/null || true)"; n="$(cat "$tmp/ntotal" 2>/dev/null || echo 0)"
+  rm -rf "$tmp"
+  if [ -n "$bad" ]; then
+    kit_refuse 1 mutant-unusable \
+      "Error: ${id}'s mutants under ${mdir}/ at the trunk cannot be used:" \
+      "$(printf '%s' "$bad" | sed 's/^/    /')" \
+      "Next: QA fixes each file named above on the trunk (./scripts/register-commit.sh --role QA --message \"<what changed>\" <paths>); the format is in dev/evidence/README.md. Then run the move again. NOTHING WAS CHANGED."
+  fi
+  echo "MUTANT_CHECK (static): ${n} mutant file(s) read, none run"
+  return 0
+}
+
+# kit_mutant_staged <repo> — the format of every mutant file STAGED in <repo> (dev/evidence/<card>/mutants/*.patch, added or modified), read from the index, for the pre-commit hook:
+# the checks that need the file alone (the AC binding, the caps and the coverage need the card and are the move's and the landing's). Prints `  <file>: <reason>` lines and returns
+# 1 when any file is faulty; nothing staged, or MUTANT_CMD undeclared on HEAD, is 0 and silent. It runs nothing.
+kit_mutant_staged() {
+  local repo="$1" tmp cfg tg path p names
+  names="$(git -C "$repo" diff --cached --name-only --no-renames --diff-filter=AM -- 'dev/evidence/*/mutants/*.patch' 2>/dev/null || true)"
+  [ -n "$names" ] || return 0
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/mutant-staged.XXXXXX" 2>/dev/null)" || return 70   # return-class: internal
+  cfg="$tmp/config.sh"; _mut_cfg "$repo" HEAD "$cfg"
+  if [ -z "$(kit_declared_value "$cfg" MUTANT_CMD 2>/dev/null || true)" ]; then rm -rf "$tmp"; return 0; fi
+  tg="$tmp/test.globs"; _mut_globs "$cfg" TEST_GLOBS > "$tg"; : > "$tmp/bad"
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    p="$tmp/m-$(printf '%s' "${path##*/}" | tr -c 'A-Za-z0-9._-' '_')"
+    git -C "$repo" show ":$path" > "$p" 2>/dev/null || { printf '  %s: could not be read from the index\n' "${path##*/}" >> "$tmp/bad"; continue; }
+    ( GIT_CEILING_DIRECTORIES="$tmp"; export GIT_CEILING_DIRECTORIES; _mut_check_patch "$p" "${path##*/}" - "$tg"; printf '%s' "$_MUT_PROB" >> "$tmp/bad" ) || true
+  done <<MUT_STAGED_EOF
+$names
+MUT_STAGED_EOF
+  if [ -s "$tmp/bad" ]; then cat "$tmp/bad"; rm -rf "$tmp"; return 1; fi   # return-class: predicate
+  rm -rf "$tmp"
   return 0
 }
 

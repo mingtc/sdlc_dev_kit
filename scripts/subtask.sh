@@ -75,6 +75,7 @@ lib/glob-array.sh
 lib/hat-file.sh
 lib/hold-output.sh
 lib/kanban-worktree.sh
+lib/mutants.sh
 lib/progress-record.sh
 lib/push-retry.sh
 lib/qa-gate.sh
@@ -159,6 +160,9 @@ kwt_hold_output
 # landing card, called here for a slice's own card before `move <id> qa_complete`.
 # shellcheck source=lib/qa-gate.sh
 . "$SCRIPT_DIR/lib/qa-gate.sh"
+# The static check on a slice's mutant files (lib/mutants.sh); it runs nothing.
+# shellcheck source=lib/mutants.sh
+. "$SCRIPT_DIR/lib/mutants.sh"
 # shellcheck source=lib/branch-rev.sh
 . "$SCRIPT_DIR/lib/branch-rev.sh"
 # shellcheck source=lib/card-field.sh
@@ -634,6 +638,8 @@ case "$CMD" in
       # trunk — derived just above), so evidence pointers are read there, never the caller's
       # working tree.
       kit_qa_verdict_check "$SRC" "$ID" "$MAIN_ROOT" "$_st_new_rev" "$_st_trunk"
+      # The slice's own mutant files, read for their format at the trunk, nothing run (lib/mutants.sh).
+      kit_mutant_static "$SRC" "$ID" "$MAIN_ROOT" "$_st_trunk"
       kit_ablation_check "$SRC" "$ID" "$MAIN_ROOT" "$_st_trunk" "$_st_new_rev"
       # The board properties (check-board.sh [d] [i] [l] [p] [r] [q]): a finding THIS slice's branch
       # introduces refuses, read on the trunk with the branch merged in. A slice with no branch of

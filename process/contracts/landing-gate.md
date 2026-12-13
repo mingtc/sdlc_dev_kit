@@ -160,6 +160,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   format) is not killed by it, dies for another reason than the one it names, cannot be used, or could not be run, or a PASS row has neither a mutant nor a waiver ⇒ refuse, naming each
   file and what to do (`mutant-survived`, `mutant-wrong-red`, `mutant-unusable`, `mutant-check-could-not-run`). The runs come before the lock and their inputs are compared under it
   (`mutant-inputs-changed`). With `MUTANT_CMD` undeclared the landing prints one line and refuses nothing.
+- The card's own `title:` line, or an acceptance bullet, is a line of the trunk's card templates (an exact-string compare) ⇒ refuse as `card-template-placeholder`; the move to
+  `dev_complete/` refuses the same, and QA's mutant files are read for their format, nothing run, at the move to `qa_complete/` and a slice's move (`mutant-unusable`).
 - The branch is stacked on a base that has not landed, or has already squash-landed, or it moved while
   the gate ran (the landing resolves the branch once, as `refs/heads/<name>`, so a same-named tag decides nothing; every check reads that revision and the squash merges it), or the squash
   hits conflicts, or leaves no net change against the trunk ⇒ refuse before any destructive step.

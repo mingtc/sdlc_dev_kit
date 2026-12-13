@@ -151,6 +151,7 @@ lib/glob-array.sh
 lib/hat-file.sh
 lib/hold-output.sh
 lib/kanban-worktree.sh
+lib/mutants.sh
 lib/progress-record.sh
 lib/push-retry.sh
 lib/qa-gate.sh
@@ -255,6 +256,9 @@ kwt_hold_output
 . "$SCRIPT_DIR/lib/decision-register.sh"
 # shellcheck source=lib/qa-gate.sh
 . "$SCRIPT_DIR/lib/qa-gate.sh"
+# The static check on QA's mutant files, which a move to qa_complete/ runs and which runs nothing (lib/mutants.sh).
+# shellcheck source=lib/mutants.sh
+. "$SCRIPT_DIR/lib/mutants.sh"
 # shellcheck source=lib/branch-rev.sh
 . "$SCRIPT_DIR/lib/branch-rev.sh"
 # shellcheck source=lib/card-field.sh
@@ -611,6 +615,8 @@ else
       echo "      read no branch diff: a fork only the branch shows is not derived here (the landing derives it)." >&2
     fi
     kit_forks_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "$_mv_trunk" "$_mv_new_rev" "$SCRIPT_DIR/check-board.sh"
+    # A card that still carries the template's own title or acceptance bullet was never written (lib/qa-gate.sh kit_card_placeholder_check; the landing runs the same check).
+    kit_card_placeholder_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "$_mv_trunk"
   fi
 
   # THE QA VERDICT CHECK AND THE AC-DRIFT CHECK AT qa_complete: the landing's own readers
@@ -627,6 +633,8 @@ else
       # The tip is resolved once: the check reads that commit and the Activity entry names it.
       _mv_read="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${_mv_trunk}^{commit}" 2>/dev/null || true)"
       kit_qa_verdict_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${_mv_read:-$_mv_trunk}"
+      # QA's mutant files read for their format, nothing run (lib/mutants.sh kit_mutant_static): a malformed one is found here, not at the next landing.
+      kit_mutant_static "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${_mv_read:-$_mv_trunk}"
       # The AC-drift half of the landing's forks: check: an AC amended after the card left todo/
       # (a PASS_AC_CORRECTED correction) needs [decision: D-NN] on its bullet on this route too.
       IFS=$'\t' read -r _mv_leave_c _mv_leave_p <<< "$(kit_card_leave_todo "$ISSUE_ID" "$MAIN_ROOT" "$_mv_trunk")"

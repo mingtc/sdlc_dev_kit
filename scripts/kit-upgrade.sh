@@ -317,6 +317,8 @@ lc_probe() {
   local rc
   : > "$LC_TMP/rule"
   ( . "$LC_DIR/refuse.sh"; . "$LC_DIR/decision-register.sh"; . "$LC_DIR/qa-gate.sh" || exit 70   # exit-class: internal
+    # the static mutant check (lib/mutants.sh): read when the new kit ships it; it runs nothing, and the probe must never execute a project's MUTANT_CMD
+    [ ! -r "$LC_DIR/glob-array.sh" ] || [ ! -r "$LC_DIR/mutants.sh" ] || { . "$LC_DIR/glob-array.sh"; . "$LC_DIR/mutants.sh"; } || exit 70   # exit-class: internal
     kit_progress() { printf '%s' "$4" > "$LC_TMP/rule"; }
     "$@" ) >"$LC_TMP/out" 2>"$LC_TMP/err"
   rc=$?
@@ -379,6 +381,12 @@ lc_run() {
       [ -z "$LC_RULE" ] || { rules="${rules:+$rules, }$LC_RULE"; msg="${msg:-$LC_MSG}"; }
     else
       LC_NO_VERDICT=$((LC_NO_VERDICT + 1))
+    fi
+    # QA's mutant files for this card, read for their format at the trunk; nothing is run (a card with none is a no-op)
+    if [ -r "$LC_DIR/mutants.sh" ]; then
+      lc_probe kit_mutant_static "$f" "$id" "$TGT" "$trunk"
+      [ -z "$LC_RULE" ] || { rules="${rules:+$rules, }$LC_RULE"; msg="${msg:-$LC_MSG}"; }
+      while IFS= read -r why; do [ -z "$why" ] || LC_DIDNOT+=("$id: $why"); done < <(grep 'did not run' "$LC_TMP/out")
     fi
     if [ "$col" = dev_complete ]; then
       lc_probe kit_ablation_check "$f" "$id" "$TGT" "$trunk" "$rev"

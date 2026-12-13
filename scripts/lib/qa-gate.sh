@@ -43,6 +43,11 @@
 #     qa-complete-gate-failed, qa-complete-gate-refused-to-run, qa-complete-gate-runner-absent, qa-complete-gate-could-not-run,
 #     qa-complete-gate-prep-failed and qa-complete-gate-tree-unavailable.
 #
+#   kit_card_placeholder_check <card-file> <card-id> <repo> <rev>
+#     A card whose `title:` line, or an acceptance bullet, IS a line of the trunk's own card templates (.claude/templates/{ISSUE,BUG,REFACTOR,SUBTASK}.template.md at <rev>: the
+#     `title:` line and the `- [ ] ` bullets that carry angle-bracket text) was never written; an exact-string compare, so no card that was written can match. Refuses through
+#     kit_refuse with card-template-placeholder, naming each line. A trunk with none of the four templates is not judged. The move to dev_complete/ and the landing call it.
+#
 #   kit_qa_evidence_kinds <repo> <rev>
 #     The evidence kinds a QA Verdict row may carry: the built-in ones plus the files under
 #     process/evidence-kinds.d/ at <rev>. The one reader (declared below, where it is defined).
@@ -2220,4 +2225,24 @@ kit_board_property_check() {
   if [ -n "$_BPC_DEAD" ]; then _bpc_refuse_dead new; fi
   echo "BOARD_PROPERTY_CHECK: PASS — ran: ${ran:-none}; property untouched, not run: ${skipped:-none}; finding(s) already on ${old_rev} and not refused: ${kept}."
   return 0
+}
+
+# kit_card_placeholder_check <card-file> <card-id> <repo> <rev> — see the header.
+kit_card_placeholder_check() {
+  local card="$1" id="$2" repo="$3" rev="$4" t tmp hits
+  tmp="$(mktemp "${TMPDIR:-/tmp}/card-placeholder.XXXXXX" 2>/dev/null)" || return 0   # return-class: predicate
+  for t in ISSUE BUG REFACTOR SUBTASK; do
+    git -C "$repo" show "$rev:.claude/templates/$t.template.md" 2>/dev/null \
+      | LC_ALL=C awk '/^title:/ && /</ { print } /^- \[ \] / && /</ { print }' >> "$tmp" || true
+  done
+  hits=""
+  if [ -s "$tmp" ]; then
+    hits="$(LC_ALL=C awk 'NR == FNR { lit[$0] = 1; next } ($0 in lit) { print FNR ": " $0 }' "$tmp" "$card" 2>/dev/null | cut -c1-160)"
+  fi
+  rm -f "$tmp"
+  [ -n "$hits" ] || return 0   # return-class: predicate
+  kit_refuse 1 card-template-placeholder \
+    "Error: ${id} still carries the card template's own text, so it was never written:" \
+    "$(printf '%s\n' "$hits" | sed 's/^/    line /')" \
+    "Next: replace each line above with the card's own title and acceptance criteria (the PM writes them; a Dev who holds such a card parks it with a question, ./scripts/ask.sh), land the card with ./scripts/register-commit.sh, then run the same command again. NOTHING WAS CHANGED."
 }
