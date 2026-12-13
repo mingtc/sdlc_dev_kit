@@ -48,6 +48,17 @@ QA-verdict commit is the newest trunk commit that changed the card's `## QA Verd
 The refusal's `Next:` line names the way out: a different agent or session re-walks the AC and
 commits a changed table on the trunk, and the landing is re-run.
 
+`finish-pr.sh` also refuses, with rule id `qa-verdict-seat-hat`, a verdict whose commit is recorded
+`agent=main` (a session's own thread: this session's or another's, which the record cannot tell apart)
+when the hat the session declared is not the role the landing signs as (first word, without regard to
+case; the landing checkout's own hat file is read before the main checkout's): the seat that
+transcribed a review and landed it as the reviewer. A verdict a separate QA session wrote is landed
+by that session, as the landing gate says. A dispatched
+leg declares no hat and inherits the seat's ([`role-gate.md`](role-gate.md) § 2), so the hat alone
+proves nothing; a verdict a leg committed is recorded to the leg and lands under the seat's hat, with
+the hat warning. No hat file, or no record, is not compared. `subtask.sh move` does not apply it: its
+lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` refuses lands on a slice.
+
 ## 4. WHAT GREEN MEANS
 
 1. A commit made by the session's own thread is recorded `main`; one made by a dispatched agent is

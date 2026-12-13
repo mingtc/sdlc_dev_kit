@@ -329,7 +329,8 @@ fi
 # the path added (its log row holds the landed blob and the trunk's copy before it); a row without that
 # copy counts none. A deliberate removal, or a retirement that moves an id into a Retired table,
 # adds nothing to the trunk's side and still lands. Not checked: a line the trunk REMOVED that your copy
-# keeps, and a path you delete whole with --delete.
+# keeps, and a path you delete whole with --delete. Where no base exists at all (the path is in no other copy) the lines the file REPLACED against
+# its index copy are excused by diff's change hunks, so a trunk line that diff merges into a hunk beside an edited line is excused too.
 TIP="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
 CALLER_HEAD="$(git -C "$CALLER_ROOT" rev-parse HEAD 2>/dev/null || true)"
 BASE=""
@@ -338,18 +339,27 @@ LANDED_LOG="$(git -C "$CALLER_ROOT" rev-parse --git-path register-commit-landed 
 case "$LANDED_LOG" in /*|"") ;; *) LANDED_LOG="$CALLER_ROOT/$LANDED_LOG" ;; esac
 STALE_LINE=""; GUARD_SKIPPED=""
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
-  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p
+  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p b2_real=""
   [ -f "$CALLER_ROOT/$rel" ] && [ -f "$d" ] || return 1
   tmp="$(mktemp -d "$RC_TMP/p.XXXXXX")"
   if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
     lb="$(awk -F'\t' -v p="$rel" '$2==p { b=$1 } END { print b }' "$LANDED_LOG" 2>/dev/null || true)"
     if [ -n "$lb" ]; then git -C "$KWT" cat-file blob "$lb" >"$tmp/c.1" 2>/dev/null || rm -f "$tmp/c.1"; fi
   fi
-  if [ -n "$BASE" ]; then git -C "$KWT" show "$BASE:$rel" >"$tmp/c.2" 2>/dev/null || : >"$tmp/c.2"; fi
+  b2_real=""
+  if [ -n "$BASE" ]; then git -C "$KWT" show "$BASE:$rel" >"$tmp/c.2" 2>/dev/null && b2_real=1 || : >"$tmp/c.2"; fi
   if [ ! -f "$tmp/c.1" ] && [ ! -f "$tmp/c.2" ]; then
     GUARD_SKIPPED="${GUARD_SKIPPED}${GUARD_SKIPPED:+ }$rel"; rm -rf "$tmp"; return 1
   fi
-  if [ -n "$CALLER_HEAD" ]; then git -C "$KWT" show "$CALLER_HEAD:$rel" >"$tmp/c.3" 2>/dev/null || : >"$tmp/c.3"; fi
+  # This checkout's own copy: its HEAD's. Where neither the landed log nor the merge-base nor HEAD holds the path (a card the trunk moved to this column
+  # after the checkout was cut, which an isolated worktree of a dispatched leg is) the base stays EMPTY, and the copy in its index is read apart in $tmp/ix:
+  # it is what `git checkout <remote>/<trunk> -- <path>` writes, a genuine trunk blob, so it is never a base (a leg that then wrote its whole stale copy
+  # back would find nothing gained). Only the index lines the file REPLACED are excused below, so that an edit of a line (a verdict table's placeholder
+  # rows) is not refused again after the route the refusal prints.
+  if [ -n "$CALLER_HEAD" ]; then
+    git -C "$KWT" show "$CALLER_HEAD:$rel" >"$tmp/c.3" 2>/dev/null \
+      || { : >"$tmp/c.3"; [ ! -f "$tmp/c.1" ] && [ -z "$b2_real" ] && git -C "$CALLER_ROOT" show ":$rel" >"$tmp/ix" 2>/dev/null; } || :
+  fi
   for c in 1 2 3; do
     [ -f "$tmp/c.$c" ] || continue
     dup=""; for e in $seen; do cmp -s "$tmp/c.$e" "$tmp/c.$c" && dup=1; done   # the same content twice is one base
@@ -363,6 +373,8 @@ _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the
     if [ -z "$bd" ] || [ "$n" -lt "$bd" ]; then bd="$n"; ties="$c"; elif [ "$n" -eq "$bd" ]; then ties="$ties $c"; fi
   done
   : >"$tmp/own"
+  # The index lines the file replaced (diff's change hunks), never a line it dropped or never had.
+  if [ -f "$tmp/ix" ]; then { diff "$tmp/ix" "$CALLER_ROOT/$rel" || true; } | awk '/^[0-9]/ { op = ($0 ~ /c/); next } op && sub(/^< /, "")' >>"$tmp/own"; fi
   case "$ties" in
     *" "*)
       # Two bases fit equally: what the last landing of the path added (its landed blob less the trunk's copy before it), no other row, because a
@@ -414,7 +426,7 @@ for rel in "${PATHS[@]}"; do
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: to keep your edit, run  git fetch $KWT_REMOTE  and read the trunk's copy with  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")  , add the lines it gained to your copy and run the same command again. Or bring the trunk's copy into your checkout with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy and your edit with it), re-apply the edit on it and run the same command again. If this checkout is already at the trunk tip (git rev-parse HEAD $KWT_REMOTE/$DEFAULT_BRANCH agree) and the line above is not one you meant to drop, land from a scratch worktree instead: git worktree add --detach <dir> $DEFAULT_BRANCH, copy your file into it and run the same command there."
+      "Next: run  git fetch $KWT_REMOTE  and bring the trunk's copy into your checkout with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy and your edit with it: keep the lines you changed, not the whole file), re-apply those lines on it and run the same command again; this is the route for a copy cut before the card or file reached its place, and it works from a dispatched leg's own worktree. Or, to keep your edit as it stands, read the trunk's copy with  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")  , add the lines it gained to your copy and run the same command again. If this checkout is already at the trunk tip (git rev-parse HEAD $KWT_REMOTE/$DEFAULT_BRANCH agree) and the line above is not one you meant to drop, land from a scratch worktree instead: git worktree add --detach <dir> $DEFAULT_BRANCH, copy your file into it and run the same command there."
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \

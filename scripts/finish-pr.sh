@@ -301,17 +301,19 @@ kwt_resolve
 
 # THE HAT THE SESSION DECLARED IS NOT THE SEAT THIS LANDING SIGNS AS: "QA lands, Dev never does" was held by the default role tag alone, because this
 # script never read the declaration. A warning, not a refusal: the file is session state (it is absent in an unattended or hookless run), and it
-# cannot say which role was right, only which was declared (process/contracts/role-gate.md § 5). Its first word, compared without regard to case.
+# cannot say which role was right, only which was declared (process/contracts/role-gate.md § 5). Its first word, compared without regard to case. The
+# caller's OWN checkout is read first and the main checkout's after it, as the pre-commit guard reads them, and a CR ending is dropped.
 _hat_decl=""
-for _hf in "$MAIN_ROOT/$KIT_HAT_FILE_REL" "$(git rev-parse --show-toplevel 2>/dev/null || true)/$KIT_HAT_FILE_REL"; do
+for _hf in "$(git rev-parse --show-toplevel 2>/dev/null || true)/$KIT_HAT_FILE_REL" "$MAIN_ROOT/$KIT_HAT_FILE_REL"; do
   [ -f "$_hf" ] || continue
-  _hat_decl="$(head -n 1 "$_hf" 2>/dev/null | awk '{ print $1 }')"
+  _hat_decl="$(head -n 1 "$_hf" 2>/dev/null | tr -d '\r' | awk '{ print $1 }')"
   [ -z "$_hat_decl" ] || break
 done
 if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$ROLE" | tr 'A-Z' 'a-z')" ]; then
   {
     echo "Warning: this session's declared hat is '$_hat_decl', and this landing signs as '$ROLE'. The seat that lands a change is the reviewing one,"
-    echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). Nothing here checks which hat is right: if '$_hat_decl' wrote"
+    echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). This warning alone stops nothing, but a verdict this session's own thread"
+    echo "         committed is refused under another hat (qa-verdict-seat-hat). If '$_hat_decl' wrote"
     echo "         this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
     echo "         A dispatched leg declares no hat (its brief says so), so the hat named here is the dispatching session's, not the leg's: for a"
     echo "         QA leg landing as QA the warning is expected, and it is not a refusal or a reason to stop."
@@ -672,7 +674,7 @@ kit_board_property_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_REA
 #    recorded for the branch's code commits. Read before the squash, which replaces those commits. No record on
 #    either side prints AGENT_CHECK: UNRUNNABLE and lands.
 kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
-kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL"
+kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE"
 
 #    An add-on's move checks (scripts/move-check.d/qa_complete/, lib/addon-check.sh) for the move this
 #    landing ends with, run NOW, before the squash: a refusal after it would leave the code merged and the

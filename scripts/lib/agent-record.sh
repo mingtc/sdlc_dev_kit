@@ -39,6 +39,11 @@
 #     `progress/subtasks/<parent>`). When the verdict commit has no single recorded identity, or no
 #     code commit does, nothing can be compared: it prints `AGENT_CHECK: UNRUNNABLE — <why>` on
 #     stdout and returns 0. Never a pass.
+#     With a <declared-hat> and a <role> (the 6th and 7th arguments) it also refuses (qa-verdict-seat-hat)
+#     a verdict whose commit is recorded `agent=main`, the session's own thread, when the hat is not the
+#     role the landing signs as (compared on the hat's first word, without regard to case). A dispatched leg
+#     declares no hat and inherits the seat's, so the hat alone proves nothing: the leg's verdict commit is
+#     recorded to the leg and lands under the seat's hat. No record is UNRUNNABLE and lands.
 
 KIT_AGENT_NS="refs/kit-agent"
 KIT_AGENT_REMOTE_NS="refs/kit-agent-remote"
@@ -96,7 +101,7 @@ _kit_agent_verdict_section() {
 
 kit_agent_landing_check() {
   local _ar_wire_next="Next: wire the harness hooks (copy .claude/settings.json.example to .claude/settings.json) so the commits carry an identity record; until then the same-agent check does not run and it does not stop the landing."
-  local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}"
+  local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}"
   local c verdict="" new old v_agents code_agents="" a sha n_code=0 n_rec=0 tip
 
   # The verdict commit: the newest trunk commit whose `## QA Verdict` section differs from its
@@ -119,6 +124,19 @@ kit_agent_landing_check() {
     1) : ;;
     *) echo "AGENT_CHECK: UNRUNNABLE — the QA verdict commit ${verdict:0:9} is claimed by more than one identity ($(printf '%s' "$v_agents" | tr '\n' ';')), so it is not attributable."; return 0 ;;
   esac
+
+  # THE SEAT'S OWN VERDICT UNDER ANOTHER HAT. The reviewer's table written and landed by the thread that is not wearing the reviewer's hat is the
+  # separation held in name only; a dispatched leg's verdict commit is recorded to the leg, so it never reaches this arm.
+  if [ -n "$hat" ] && [ -n "$role" ] && [ "$(printf '%s' "$hat" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$role" | tr 'A-Z' 'a-z')" ]; then
+    case "$v_agents" in
+      "agent=main session="*)
+        kit_refuse 1 qa-verdict-seat-hat \
+          "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by a session's own thread, this one or another ($v_agents), and this session's declared hat is '$hat', not '$role'." \
+          "       A verdict the seat wrote itself and then landed is the checker being the author under another name." \
+          "Next: have a dispatched $role leg re-walk the AC and commit its own ## QA Verdict table (its commit is recorded to the leg, not to your thread), and run the landing again; or, if THIS session is the reviewing one, declare the $role hat first (write it to ${KIT_HAT_FILE_REL:-.kit/session-role}, one line, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session, which lands it itself." \
+          "       NOTHING WAS CHANGED." ;;
+    esac
+  fi
 
   while IFS= read -r sha; do
     [ -n "$sha" ] || continue

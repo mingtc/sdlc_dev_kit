@@ -100,8 +100,9 @@ case_agent_record_hook_attributes_created_commits() {
 # dev_complete/ with no verdict yet; Dev commits on the branch; QA writes the ## QA Verdict table
 # on the trunk and pushes it. `none` runs that step with no hook (no record). Sets AR_OUT, AR_RC.
 _ar_landing() {
-  local id="$1" dev="$2" qa="$3" card full
+  local id="$1" dev="$2" qa="$3" hat="${4:-}" wthat="${5:-}" card full runin
   make_sandbox
+  runin="$SB_WORK"
   seed_issue dev_complete "$id" agentcheck chore "Agent check" "feature/$id-agentcheck"
   card="$SB_WORK/progress/dev_complete/$id-agentcheck.md"
   full="$SB_TMP/card-with-verdict.md"
@@ -116,7 +117,17 @@ _ar_landing() {
   if [ "$qa" = none ]; then ( cd "$SB_WORK" && _ar_qa_verdict ) >/dev/null 2>&1
   else _ar_call "$qa" "tu-qa-$id" _ar_qa_verdict; fi
 
-  AR_OUT="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" 2>&1 )"; AR_RC=$?
+  # A landing session's declared hat (lib/hat-file.sh), written after the commits above and before the landing.
+  # The sandbox declares "Dev sandbox" by default; "none" removes the file.
+  if [ "$hat" = none ]; then sandbox_hat_clear
+  elif [ -n "$hat" ]; then sandbox_hat_declare && printf '%s\n' "$hat" > "$SB_WORK/$(_sandbox_hat_file)"; fi
+  # A fifth argument is the hat declared in a LINKED worktree the landing runs from, beside the main checkout's own (the caller's own declaration counts).
+  if [ -n "$wthat" ]; then
+    runin="$SB_TMP/qa-wt"
+    git -C "$SB_WORK" worktree add -q --detach "$runin" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "_ar_landing: could not cut the linked worktree."
+    mkdir -p "$runin/$(dirname "$(_sandbox_hat_file)")" && printf '%s\n' "$wthat" > "$runin/$(_sandbox_hat_file)"
+  fi
+  AR_OUT="$( cd "$runin" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" 2>&1 )"; AR_RC=$?
 }
 
 # =============================================================================
@@ -157,7 +168,7 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   # (d) Control: the session's own thread in two DIFFERENT sessions (a fresh top-level QA session)
   #     — lands.
   id="$SB_PREFIX-866"
-  _ar_landing "$id" main@sess-x main@sess-y
+  _ar_landing "$id" main@sess-x main@sess-y QA
   [ "$AR_RC" -eq 0 ] || cf "(d) main/X vs main/Y: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5)"
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) cf "(d) both sides carry a record, yet the check printed UNRUNNABLE" ;; esac
   teardown
@@ -217,4 +228,202 @@ case_subtask_move_refuses_a_verdict_by_the_code_agent() {
     teardown
   done
   finish "subtask.sh move <slice> qa_complete refuses a slice verdict committed by the (session, agent) that committed the slice branch's code, and moves one committed by another agent"
+}
+
+# =============================================================================
+# CASE — A QA VERDICT THE SEAT TRANSCRIBED UNDER ANOTHER HAT IS REFUSED, NOT WARNED.
+# ARMS6's QA leg could not land its verdict; the Orchestrator transcribed it and landed it as `--role QA` from an `Orchestrator` hat, and the only
+# word the kit had for that was a warning. A dispatched leg DECLARES NO HAT and inherits the seat's (process/contracts/role-gate.md § 2), so the hat
+# alone cannot tell a leg's landing from the seat's own: the refusal needs both halves. The declared hat is not the role the landing signs as, AND the
+# verdict commit's agent record is `agent=main`, the session's own thread. A verdict a dispatched leg committed lands under the seat's hat, as it did.
+# =============================================================================
+case_finish_pr_refuses_a_qa_verdict_the_seat_wrote_under_another_hat() {
+  cf_reset
+  local id
+  # (a) The seat (hat Orchestrator, thread `main`) wrote the verdict a Dev leg's code is judged by: refused, nothing moved, both routes named.
+  id="$SB_PREFIX-871"
+  _ar_landing "$id" agent-dev-1@sess-x main@sess-x Orchestrator
+  [ "$AR_RC" -eq 1 ] || cf "(a) the seat's own verdict under an Orchestrator hat: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  case "$AR_OUT" in *"own thread, this one or another"*"declared hat is 'Orchestrator'"*) : ;; *) cf "(a) the refusal does not say a session's own thread wrote the verdict under an Orchestrator hat: $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|')" ;; esac
+  case "$AR_OUT" in *"dispatch"*"declare"*|*"declare"*"dispatch"*) : ;; *) cf "(a) the refusal's Next names no dispatch route and no declare route" ;; esac
+  case "$AR_OUT" in *"this one or another"*) : ;; *) cf "(a) the refusal says the verdict is this session's own thread's, which the arm cannot tell from another session's: it must say \"this one or another\"" ;; esac
+  case "$AR_OUT" in *"lands it itself"*) : ;; *) cf "(a) the refusal does not name the route a separate QA session's verdict takes: the QA session that wrote it lands it itself" ;; esac
+  git -C "$SB_WORK" rev-parse -q --verify "refs/heads/feature/$id-agentcheck" >/dev/null 2>&1 || cf "(a) the branch is gone: the refusal ran after something moved"
+  origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/ on a refused landing"
+  teardown
+
+  # (b) CONTROL: a dispatched QA leg's verdict lands under the seat's inherited Orchestrator hat, and the warning about the hat still prints.
+  id="$SB_PREFIX-872"
+  _ar_landing "$id" agent-dev-1@sess-x agent-qa-2@sess-x Orchestrator
+  [ "$AR_RC" -eq 0 ] || cf "(b) a leg's verdict under the seat's hat: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  case "$AR_OUT" in *"declared hat"*) : ;; *) cf "(b) the warning about a hat that is not the landing's was dropped for a leg's verdict" ;; esac
+  teardown
+
+  # (c) CONTROL: a QA hat with the verdict on the session's own thread (a fresh QA session): lands.
+  id="$SB_PREFIX-873"
+  _ar_landing "$id" agent-dev-1@sess-x main@sess-y QA
+  [ "$AR_RC" -eq 0 ] || cf "(c) a QA hat, verdict by main in another session: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  teardown
+
+  # (d) CONTROL: the first word is read without regard to case, and more words after it do not matter.
+  id="$SB_PREFIX-874"
+  _ar_landing "$id" agent-dev-1@sess-x main@sess-y "qa extra words"
+  [ "$AR_RC" -eq 0 ] || cf "(d) a hat spelled 'qa extra words': finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  teardown
+
+  # (e) CONTROL: no hat file (an unattended or hookless run): nothing to compare, lands.
+  id="$SB_PREFIX-875"
+  _ar_landing "$id" agent-dev-1@sess-x main@sess-y none
+  [ "$AR_RC" -eq 0 ] || cf "(e) no hat file: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  teardown
+
+  # (f) CONTROL: no agent record at all is UNRUNNABLE and lands, whatever the hat says; the check cannot say who wrote the verdict.
+  id="$SB_PREFIX-876"
+  _ar_landing "$id" none none Orchestrator
+  [ "$AR_RC" -eq 0 ] || cf "(f) no records under an Orchestrator hat: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(f) no records, and no UNRUNNABLE line" ;; esac
+  teardown
+
+  # (g) CONTROL: a hat file written with a CRLF ending reads as QA.
+  id="$SB_PREFIX-879"
+  _ar_landing "$id" agent-dev-1@sess-x main@sess-y "$(printf 'QA\r')"
+  [ "$AR_RC" -eq 0 ] || cf "(g) a hat file ending in CRLF: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  teardown
+
+  # (h) The caller's OWN worktree declaration is read before the main checkout's: a QA session in a linked worktree, with an Orchestrator hat left in the
+  #     main checkout, lands its own verdict. Read the other way round its verdict was refused under a hat it never wore, and the route looped.
+  id="$SB_PREFIX-880"
+  _ar_landing "$id" agent-dev-1@sess-x main@sess-y Orchestrator QA
+  [ "$AR_RC" -eq 0 ] || cf "(h) a QA hat in the linked worktree the landing runs from, an Orchestrator hat in the main checkout: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  teardown
+
+  finish "finish-pr.sh refuses a QA verdict committed by a session's own thread when the declared hat is not the landing's role, and lands a leg's verdict under the seat's hat, a QA hat, no hat file, a hat spelled in another case or with a CRLF, the caller's own worktree hat over the main checkout's, and a landing with no agent record"
+}
+
+# =============================================================================
+# CASE — A QA LEG IN AN ISOLATED COPY CUT BEFORE ITS CARD MOVED CAN LAND ITS OWN VERDICT BY THE ROUTE THE REFUSAL PRINTS.
+# ARMS6's leg ran in the isolated worktree its dispatch made, cut while the card was still in in_progress/. The card reached dev_complete/ on the
+# trunk afterwards, so the copy's HEAD and merge-base hold no such path. The leg followed the printed route exactly (`git fetch`, `git checkout
+# <remote>/<trunk> -- <path>`), filled the verdict table, and register-commit.sh refused again: with no base copy to derive from, every line the
+# trunk's card holds that the edit REPLACED (the table's placeholder rows) read as a line the trunk gained. The route led back to its own refusal.
+#   (a) CONTROL: a card hand-made in the copy, never taken from the trunk, is still refused (the guard stays armed);
+#   (b) the printed route, then the verdict, lands, and the line the trunk gained after the cut survives.
+# =============================================================================
+case_a_qa_leg_in_an_isolated_copy_cut_before_the_card_moved_lands_its_verdict_by_the_printed_route() {
+  cf_reset
+  local id="$SB_PREFIX-877" slug=leg leg out rc f
+  f="progress/dev_complete/$id-$slug.md"
+  make_sandbox
+  seed_issue in_progress "$id" "$slug" chore "A verdict landed from an isolated copy" "feature/$id-$slug"
+  publish_sandbox
+  # The dispatch's isolated copy, cut now: the card is in in_progress/ here.
+  leg="$SB_WORK/.claude/worktrees/agent-leg1"
+  mkdir -p "$SB_WORK/.claude/worktrees"
+  git -C "$SB_WORK" worktree add -q --detach "$leg" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_a_qa_leg_in_an_isolated_copy: could not cut the leg's copy."
+  # The trunk moves on: the Dev leg hands the card over, with the verdict table to fill and a line the copy never saw.
+  git -C "$SB_WORK" mv "progress/in_progress/$id-$slug.md" "$f" >/dev/null 2>&1
+  awk '/^## QA Verdict/ { print; print ""; print "| AC id | verdict | evidence kind | evidence pointer |"; print "|---|---|---|---|"; print "| AC1 | `<placeholder>` | `<placeholder>` | `<placeholder>` |"; print "| shadow-check | `<placeholder>` | `<placeholder>` | `<placeholder>` |"; skip = 1; next }
+       skip && /^## / { skip = 0 } !skip { print }' "$SB_WORK/$f" > "$SB_TMP/handover.md" && cp "$SB_TMP/handover.md" "$SB_WORK/$f"
+  echo "- 2026-01-02 [Dev] Ready for review: the handover line the leg's copy never saw." >> "$SB_WORK/$f"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[Dev] $id → dev_complete: ready for review" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_a_qa_leg_in_an_isolated_copy: could not push the handover."
+  origin_has_path "$f" || _fixture_die "case_a_qa_leg_in_an_isolated_copy: the handover did not reach the trunk."
+
+  # (a) CONTROL: a card the leg wrote by hand, never taken from the trunk, lacks the trunk's lines: refused, the trunk unchanged.
+  mkdir -p "$leg/progress/dev_complete"
+  { printf -- '---\nid: %s\ntype: chore\ntitle: x\nbranch: n/a\npr: null\ncreated_at: 2026-01-01\ncreated_by: PM\nforks: none\n---\n\n# %s — x\n\n## QA Verdict\n\n' "$id" "$id"
+    printf '| AC id | verdict | evidence kind | evidence pointer |\n|---|---|---|---|\n| AC1 | PASS | test | ARCHIVE.md:1 "condensed index of completed issues" |\n'; } > "$leg/$f"
+  rc=0; out="$( cd "$leg" && ./scripts/register-commit.sh --role QA --message "$id: QA verdict" "$f" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a control) a card written by hand in the copy, lacking the trunk's lines, landed with exit 0"
+  origin_file_contains "$f" 'the handover line' || cf "(a control) the refused landing removed the handover line from the trunk"
+  mv "$leg/$f" "$SB_TMP/handmade-card.md"
+  # (b) The printed route: fetch, take the trunk's copy, fill the table, land.
+  git -C "$leg" fetch -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$leg" checkout -q "origin/$SB_TRUNK" -- "$f" >/dev/null 2>&1 || _fixture_die "case_a_qa_leg_in_an_isolated_copy: the leg could not check the trunk's card out."
+  sed -e 's#^| AC1 | .*#| AC1 | PASS | test | ARCHIVE.md:1 "condensed index of completed issues" |#' \
+      -e 's#^| shadow-check | .*#| shadow-check | — | — | assertions removed: none |#' "$leg/$f" > "$SB_TMP/filled.md" && cp "$SB_TMP/filled.md" "$leg/$f"
+  rc=0; out="$( cd "$leg" && ./scripts/register-commit.sh --role QA --message "$id: QA verdict" "$f" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the leg took the trunk's card by the route the refusal prints, filled the verdict table and was refused again (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  origin_file_contains "$f" '^| AC1 | PASS |' || cf "(b) the verdict did not reach the trunk"
+  origin_file_contains "$f" 'the handover line' || cf "(b) the handover line the trunk gained after the cut did not survive the landing"
+  # (c) CONTROL: the same hand-made stale copy, `git add`ed by hand, is still refused. The index copy is a base only where nothing else is, and a base
+  #     that is the file itself leaves every trunk line the file lacks reading as a line the copy would delete.
+  git -C "$leg" fetch -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$leg" reset -q >/dev/null 2>&1; git -C "$leg" checkout -q -- . >/dev/null 2>&1
+  git -C "$leg" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  { printf -- '---\nid: %s\ntype: chore\ntitle: x\nbranch: n/a\npr: null\ncreated_at: 2026-01-01\ncreated_by: PM\nforks: none\n---\n\n# %s — x\n\n## QA Verdict\n\n| AC id | verdict | evidence kind | evidence pointer |\n|---|---|---|---|\n| AC1 | PASS | test | ARCHIVE.md:1 "condensed index of completed issues" |\n' "$id" "$id"; } > "$SB_TMP/stale-card.md"
+  git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/old-leg" "$(git -C "$SB_WORK" rev-list --max-parents=0 HEAD | tail -1)" >/dev/null 2>&1 || _fixture_die "case_a_qa_leg_in_an_isolated_copy: could not cut the oldest copy."
+  mkdir -p "$SB_TMP/old-leg/progress/dev_complete"; cp "$SB_TMP/stale-card.md" "$SB_TMP/old-leg/$f"; git -C "$SB_TMP/old-leg" add "$f" >/dev/null 2>&1
+  rc=0; out="$( cd "$SB_TMP/old-leg" && ./scripts/register-commit.sh --role QA --message "$id: stale" "$f" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(c control) a stale copy of a path the checkout never held, staged by hand, landed with exit 0"
+  printf '%s' "$out" | grep -F 'lacks a line the trunk gained' >/dev/null || cf "(c control) the refusal of a hand-staged stale copy is not the stale-checkout one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "a QA leg in an isolated copy cut before its card reached dev_complete/ lands its verdict by the route register-commit.sh's refusal prints, and a hand-made copy that lacks the trunk's lines, staged or not, is still refused"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE INDEX COPY IS A BASE ONLY WHERE NO OTHER BASE EXISTS.
+# A path this checkout's HEAD deleted after the merge-base still has the merge-base's copy to derive from; a file staged over it that deliberately drops
+# a line must land, as it did before the index copy became a base. With the staged file itself as the base, the dropped line read as one the trunk gained.
+# =============================================================================
+case_the_index_copy_is_a_stale_guard_base_only_where_no_other_base_exists() {
+  cf_reset
+  local id="$SB_PREFIX-878" slug=drop leg out rc f
+  f="progress/dev_complete/$id-$slug.md"
+  make_sandbox
+  seed_issue dev_complete "$id" "$slug" chore "A deliberate removal from a copy whose HEAD lacks the path" "feature/$id-$slug"
+  echo "- 2026-01-02 [Dev] A line the leg means to drop." >> "$SB_WORK/$f"
+  publish_sandbox
+  leg="$SB_WORK/.claude/worktrees/agent-leg2"
+  mkdir -p "$SB_WORK/.claude/worktrees"
+  git -C "$SB_WORK" worktree add -q --detach "$leg" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_the_index_copy: could not cut the leg's copy."
+  # The copy's HEAD deletes the card after the merge-base, locally.
+  git -C "$leg" rm -q "$f" >/dev/null 2>&1 || _fixture_die "case_the_index_copy: could not remove the card in the leg's copy."
+  MSG_OK=1 git -C "$leg" commit -q --no-verify -m "[QA] $id: drop the copy" >/dev/null 2>&1 || _fixture_die "case_the_index_copy: could not commit the removal."
+  # The route puts the trunk's card back and stages it; the leg drops one line on purpose and stages that.
+  git -C "$leg" checkout -q "origin/$SB_TRUNK" -- "$f" >/dev/null 2>&1 || _fixture_die "case_the_index_copy: could not check the trunk's card out."
+  grep -v 'A line the leg means to drop' "$leg/$f" > "$SB_TMP/dropped.md" && cp "$SB_TMP/dropped.md" "$leg/$f"
+  git -C "$leg" add "$f" >/dev/null 2>&1
+  rc=0; out="$( cd "$leg" && ./scripts/register-commit.sh --role QA --message "$id: drop a line" "$f" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "a deliberate removal, staged over a path the copy's HEAD deleted, was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  origin_file_contains "$f" 'A line the leg means to drop' && cf "the removal did not reach the trunk"
+  finish "a deliberate removal staged over a path the copy's HEAD deleted after the merge-base lands, because the merge-base's copy is the base and the index copy is used only where no other base exists"
+  teardown
+}
+
+# =============================================================================
+# CASE — A LEG THAT TAKES THE TRUNK'S COPY BY THE PRINTED ROUTE AND THEN WRITES ITS WHOLE STALE COPY OVER IT IS STILL REFUSED.
+# `git checkout <remote>/<trunk> -- <path>` leaves the trunk's copy in the INDEX, so the index is a genuine trunk blob and as a base it says nothing
+# was gained. A leg that then writes back what it kept (its stale copy, plus its edit) would delete every trunk line the copy lacks. Only the index
+# lines the file REPLACED are excused (a verdict table's placeholder rows); a line the file dropped, or never had, still reads as one the trunk gained.
+# =============================================================================
+case_a_leg_that_writes_its_whole_stale_copy_over_the_trunks_after_the_route_is_still_refused() {
+  cf_reset
+  local id="$SB_PREFIX-881" slug=keep leg out rc f
+  f="progress/dev_complete/$id-$slug.md"
+  make_sandbox
+  seed_issue in_progress "$id" "$slug" chore "A stale copy written back over the trunk's" "feature/$id-$slug"
+  publish_sandbox
+  leg="$SB_WORK/.claude/worktrees/agent-leg3"
+  mkdir -p "$SB_WORK/.claude/worktrees"
+  git -C "$SB_WORK" worktree add -q --detach "$leg" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_a_leg_that_writes_its_whole_stale_copy: could not cut the leg's copy."
+  cp "$leg/progress/in_progress/$id-$slug.md" "$SB_TMP/kept.md"
+  git -C "$SB_WORK" mv "progress/in_progress/$id-$slug.md" "$f" >/dev/null 2>&1
+  awk '/^## QA Verdict/ { print; print ""; print "| AC id | verdict | evidence kind | evidence pointer |"; print "|---|---|---|---|"; print "| AC1 | `<placeholder>` | `<placeholder>` | `<placeholder>` |"; print "| shadow-check | `<placeholder>` | `<placeholder>` | `<placeholder>` |"; skip = 1; next }
+       skip && /^## / { skip = 0 } !skip { print }' "$SB_WORK/$f" > "$SB_TMP/handover.md" && cp "$SB_TMP/handover.md" "$SB_WORK/$f"
+  echo "- 2026-01-02 [Dev] Ready for review: the handover line the kept copy never saw." >> "$SB_WORK/$f"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[Dev] $id → dev_complete: ready for review" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_a_leg_that_writes_its_whole_stale_copy: could not push the handover."
+  # The route, then the leg writes back the whole text it kept, with its own edit of the table.
+  git -C "$leg" fetch -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$leg" checkout -q "origin/$SB_TRUNK" -- "$f" >/dev/null 2>&1 || _fixture_die "case_a_leg_that_writes_its_whole_stale_copy: the leg could not check the trunk's card out."
+  sed -e 's#^| AC1 | .*#| AC1 | PASS | test | ARCHIVE.md:1 "condensed index of completed issues" |#' "$SB_TMP/kept.md" > "$leg/$f"
+  rc=0; out="$( cd "$leg" && ./scripts/register-commit.sh --role QA --message "$id: QA verdict" "$f" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(S2b) the leg wrote its whole stale copy over the trunk's card after the route, and the landing deleted the trunk's handover line (exit 0)"
+  printf '%s' "$out" | grep -F 'lacks a line the trunk gained' >/dev/null || cf "(S2b) the refusal is not the stale-checkout one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s' "$out" | grep -F 'keep the lines you changed, not the whole file' >/dev/null || cf "(S2b) the refusal's Next does not say to keep the lines you changed, not the whole file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_file_contains "$f" 'the handover line' || cf "(S2b) the trunk lost its handover line"
+  finish "a leg that takes the trunk's card by the printed route and then writes its whole stale copy over it is refused, and told to keep the lines it changed"
+  teardown
 }
