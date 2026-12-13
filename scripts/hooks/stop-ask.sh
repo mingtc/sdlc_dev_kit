@@ -207,8 +207,13 @@ final_para="$(
 
 # A sentence ends on "?" (or the full-width "？", U+FF1F: a literal alternative, so it reads the same
 # in a UTF-8 and in the C locale) when the mark is followed by closing emphasis, quote or bracket
-# characters and then whitespace or the end of the paragraph.
-if ! grep -Eq -- '(\?|？)[])*_"'"'"']*([[:space:]]|$)' <<< "$final_para"; then
+# characters and then whitespace or the end of the paragraph. Chinese and Japanese put no space after a
+# sentence and close a quotation with a corner bracket, so the full-width mark alone also ends one when
+# what follows it (after any closing mark, ASCII or CJK) is not an ASCII letter, digit or punctuation
+# mark: a "？" before an ASCII letter (a URL's query) is still not read. The second test runs in the C
+# locale, where bytes of a multibyte character are neither alphanumeric nor punctuation.
+if ! grep -Eq -- '(\?|？)[])*_"'"'"']*([[:space:]]|$)' <<< "$final_para" \
+   && ! LC_ALL=C grep -Eq -- '？([])*_"'"'"']|」|』|）|】|》|”|’)*([^[:alnum:][:punct:]]|$)' <<< "$final_para"; then
   exit 0                 # no sentence in the final paragraph asks — ALLOW
 fi
 

@@ -85,16 +85,29 @@ _mut_sum() {
 # _mut_field <patch file> <Name> — the header line `Name: value`, trimmed; empty when absent.
 _mut_field() { sed -n "1,/^\$/{s/^$2:[[:space:]]*//p;}" "$1" | sed -n '1p' | sed -E 's/[[:space:]]+$//'; }
 
+# _MUT_FAIL_RE — the ONE list of the words that name a failure, each after a non-letter or at the start of the lowercased line, `red` only as a whole word. Read by
+# _mut_red_line below; state a change to the list here and nowhere else.
+_MUT_FAIL_RE='(^|[^a-z])(fail|error|panic|assert|expected|not ok|red([^a-z]|$))'
+
+# _mut_clip <text> <n> — the first <n> CHARACTERS of <text>, never a piece of one: under a UTF-8 locale (chosen here, whatever the caller's locale is) bash counts
+# characters where `cut -c` may count bytes and print the half of a multibyte one. With no UTF-8 locale on the host it is `cut -c`, which is what the host can do.
+_mut_clip() {
+  local loc="" l
+  for l in en_US.UTF-8 C.UTF-8; do [ "$(LC_ALL=$l locale charmap 2> /dev/null)" = UTF-8 ] && { loc="$l"; break; }; done
+  if [ -n "$loc" ]; then ( LC_ALL="$loc"; printf '%s' "${1:0:$2}" ); else printf '%s' "$1" | cut -c1-"$2"; fi
+}
+
 # _mut_red_line <mutant run output> <unmutated run output> — what a mutant-wrong-red refusal shows QA, and nothing else: it decides nothing.
-# The first line of the mutant's run that the unmutated run did not print AND that names a failure (fail, error, panic, assert, expected,
-# not ok, or red as a whole word; each after a non-letter or at the start, in any case): a test runner's green timing line is new on every run but
-# names none, and a line both runs print ("0 failed") is not what the mutant changed. With no such line it says so and gives the run's last line.
+# The first line of the mutant's run that the unmutated run did not print AND that names a failure (_MUT_FAIL_RE): a test runner's green timing line is new on
+# every run but names none, and a line both runs print is not what the mutant changed. A green summary that carries both a failure word and a varying time
+# ("3 passed, 0 failed in 1.2s") IS such a line, so it is shown as what it is, the first new line naming a failure word, not as a red line. With no such line it says
+# so and gives the run's last line. The unmutated run's path goes to awk through the environment, not -v, which reads backslash escapes in a path.
 _mut_red_line() {
   local l
-  l="$(awk -v base="$2" 'BEGIN { while ((getline b < base) > 0) seen[b] = 1 }
-    !($0 in seen) && tolower($0) ~ /(^|[^a-z])(fail|error|panic|assert|expected|not ok|red([^a-z]|$))/ { print; exit }' "$1" 2>/dev/null)"
-  if [ -n "$l" ]; then printf 'the first red line was: %s' "$(printf '%s' "$l" | cut -c1-160)"
-  else printf 'no new line of its output names a failure; its last line was: %s' "$(tail -n 1 "$1" | cut -c1-160)"; fi
+  l="$(_MUT_BASE="$2" _MUT_RE="$_MUT_FAIL_RE" awk 'BEGIN { base = ENVIRON["_MUT_BASE"]; while ((getline b < base) > 0) seen[b] = 1 }
+    !($0 in seen) && tolower($0) ~ ENVIRON["_MUT_RE"] { print; exit }' "$1" 2>/dev/null)"
+  if [ -n "$l" ]; then printf 'the first new line naming a failure word was: %s' "$(_mut_clip "$l" 160)"
+  else printf 'no new line of its output names a failure; its last line was: %s' "$(_mut_clip "$(tail -n 1 "$1")" 160)"; fi
 }
 
 # _mut_ids <card file> <any|pass> — the AC ids of the card's verdict table (shadow-check excluded), those whose verdict is PASS or PASS_AC_CORRECTED with `pass`.
@@ -323,7 +336,7 @@ _mut_armed() {
     kit_refuse 1 mutant-wrong-red \
       "Error: ${id} has mutant(s) that turn MUTANT_CMD red for a reason other than the boundary they name, so they prove nothing about it:" \
       "$(printf '%s' "$wrong" | sed 's/^/    /')" \
-      "Next: QA reads each mutant's line above (its first red line, or its last line when none names a failure): either its Expect: names the right assertion under other words (fix it), or the mutant dies for another reason (replace it). NOTHING WAS CHANGED."
+      "Next: QA reads each mutant's line above (its first new line naming a failure word, or its last line when none does): either its Expect: names the right assertion under other words (fix it), or the mutant dies for another reason (replace it). NOTHING WAS CHANGED."
   fi
   counts="$(printf '%s\n' $counts | sort | uniq -c | awk '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $2, $1 }')"
   echo "MUTANT_CHECK: PASS — ${n_killed} killed (${counts:-none})${waived:+, waived ($waived)}; baseline ${base_s}s"

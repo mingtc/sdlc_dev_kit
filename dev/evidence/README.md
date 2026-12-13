@@ -31,6 +31,19 @@ A file is committed in one place, by Dev or the project's tooling, and which pla
 - **A file is never edited after a verdict cites it.** A changed render is a new file, cited from that AC's row.
 - The table still needs one row the gate re-reads a line for: a `test` or `file:line` row with a quote, or an `artifact` row whose pointer cell ends `; <path>:<line> "<quote>"` (the gate re-reads that line); a passing `qa-cell` check does not stand in for it.
 
+## A phone-width screenshot
+
+A headless browser's window size is not the width the page is laid out at: one Chrome's `--headless=new --window-size=390,844
+--screenshot` wrote a 390x844 PNG of a page laid out wider and cut off at the right edge. A PNG's dimensions prove nothing about
+that width. To shoot a page at a phone width, put it in a frame of that size and screenshot the frame's page at the same window size:
+
+```html
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:390px;height:844px}</style>
+<iframe src="<the page's path or URL>"></iframe>
+```
+
+**Open the PNG once before committing it.** QA never reads an image, so nothing after you would see a crop.
+
 ## Mutants — what QA writes so the landing can run the boundary
 
 A **mutant** is a one-line-sized change to the code that the project's tests should notice. QA writes one for each boundary a PASS row's AC names, commits it **on the trunk**

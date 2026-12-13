@@ -108,12 +108,44 @@ case_finish_pr_mutant_wrong_red_refuses() {
   _mz_mutant "$id" AC1 02 'RED: exits three' 's/-le 10 ];/-le 10 ] || exit 3;/'
   _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" a
   _mz_refused mutant-wrong-red a "wrong red"
-  case "$MZ_OUT" in *"AC1-01.patch (AC1) — red, but not on the Expect: text; the first red line was: RED: ten should be ok"*) : ;; *) cf "(a) the refusal does not name AC1-01's red line, RED: ten should be ok: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
-  case "$MZ_OUT" in *"first red line was: ok  pkg"*) cf "(a) the refusal names the green line 1 as the first red line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"AC1-01.patch (AC1) — red, but not on the Expect: text; the first new line naming a failure word was: RED: ten should be ok"*) : ;; *) cf "(a) the refusal does not name AC1-01's red line, RED: ten should be ok: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"red line was: ok  pkg"*|*"failure word was: ok  pkg"*) cf "(a) the refusal names the green line 1 as the first new line naming a failure word: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$MZ_OUT" in *"AC1-02.patch (AC1) — red, but not on the Expect: text; no new line of its output names a failure"*"its last line was: 0 failed"*) : ;; *) cf "(b) the refusal does not say AC1-02's output names no failure in a new line, with its last line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
-  case "$MZ_OUT" in *"first red line was: 0 failed"*) cf "(c) the refusal names a line the unmutated run printed too as the first red line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
-  case "$MZ_OUT" in *"first red line was: redirecting"*) cf "(d) the refusal reads red inside a word (redirecting) as a failure: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"red line was: 0 failed"*|*"failure word was: 0 failed"*) cf "(c) the refusal names a line the unmutated run printed too as the first new line naming a failure word: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"red line was: redirecting"*|*"failure word was: redirecting"*) cf "(d) the refusal reads red inside a word (redirecting) as a failure word: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   finish "finish-pr.sh refuses a mutant that turns MUTANT_CMD red without the Expect: text QA named, with refusal=mutant-wrong-red, naming the first new line that names a failure (not line 1, not a line both runs print, not red inside a word), or saying no new line does"
+  teardown
+}
+
+# The line a wrong-red refusal shows is cut on a character, read against the baseline whatever the temporary directory is called, and chosen by one list
+# =============================================================================
+# CASE - THE FIRST NEW LINE NAMING A FAILURE WORD IS SHOWN WHOLE AND ON A CHARACTER, AND THE BASELINE IS READ FROM A TMPDIR HOLDING A BACKSLASH.
+# _mut_red_line shows QA one line, cut to 160. (a) The cut was `cut -c1-160`, which counts bytes under some locales and so splits a three-byte character
+# and prints invalid UTF-8: the line here is 100 three-byte characters under LC_ALL=C and is shown whole. (b) The unmutated run's lines were passed to awk
+# with -v, which reads backslash escapes, so a TMPDIR holding `\t` made the baseline unreadable and a line both runs print ("0 failed") was named as the
+# first new line: the refusal here must still name the line the mutant added. (c) The list of failure words is written once in lib/mutants.sh.
+# =============================================================================
+case_finish_pr_mutant_red_line_is_cut_on_a_character_and_read_against_the_baseline_in_any_tmpdir() {
+  cf_reset
+  local L="the wrong-red refusal shows the first new line naming a failure word whole and cut on a character, reads the baseline from a TMPDIR that holds a backslash, and the failure words are listed once in lib/mutants.sh"
+  local u="" i bs line_cmd uni="" loc="" l
+  for l in en_US.UTF-8 C.UTF-8; do [ "$(LC_ALL=$l locale charmap 2>/dev/null)" = UTF-8 ] && { loc="$l"; break; }; done
+  [ -n "$loc" ] || { skp "$L" "no UTF-8 locale on this host (en_US.UTF-8, C.UTF-8): the cut on a character has nothing to choose"; return; }
+  make_sandbox
+  local id="$SB_PREFIX-776"
+  for i in $(seq 1 100); do uni="$uni"$'\343\201\202'; done
+  # the unmutated run and the mutated run both print "0 failed"; only the mutated run prints the long line
+  _mz_world "$id" "echo \"0 failed\"; sh tests/run.sh >/dev/null && exit 0; echo \"RED: $uni\"; exit 1"
+  _mz_mutant "$id" AC1 01 'RED: eleven is refused' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"; _mz_branch "$id"
+  bs="$SB_TMP/tmp-with-a-backslash-\\t-in-it"
+  mkdir -p "$bs"
+  MZ_ENV="LC_ALL=C TMPDIR=$bs" _mz_land "$id" a
+  _mz_refused mutant-wrong-red a "red line"
+  case "$MZ_OUT" in *"the first new line naming a failure word was: RED: $uni"*) : ;; *) cf "(a) the refusal does not show the 100-character line whole (a cut inside a character): $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"was: 0 failed"*) cf "(b) a TMPDIR holding a backslash made the baseline unreadable: the refusal names a line both runs print: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  [ "$(/usr/bin/grep -c 'panic' "$REAL_SCRIPTS/lib/mutants.sh")" -eq 1 ] || cf "(c) the failure-word list (panic is in it) is written $(/usr/bin/grep -c 'panic' "$REAL_SCRIPTS/lib/mutants.sh") times in lib/mutants.sh, not once"
+  finish "$L"
   teardown
 }
 
@@ -142,6 +174,8 @@ case_finish_pr_mutant_unusable_refuses() {
   # (a) Expect: ?   (b) an AC the card does not have   (c) a patch of the test file
   _mz_mutant "$id" AC1 01 '?' 's/-le 10/-lt 10/'
   _mz_mutant "$id" AC9 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  # (a2) the README writes Expect: quoted: a quoted ? is the same placeholder once the one surrounding pair is taken off, so it is refused as one
+  _mz_mutant "$id" AC1 02 '"?"' 's/-le 10/-le 9/'
   sed -i.bak -e 's/exit 0/exit 0 # changed/' "$SB_WORK/tests/run.sh" && rm -f "$SB_WORK/tests/run.sh.bak"
   { printf 'AC: AC1\nBoundary: the test\nExpect: RED: ten should be ok\n\n%s\n' "$(git -C "$SB_WORK" diff -- tests/run.sh)"; } > "$d/AC1-03.patch"
   git -C "$SB_WORK" checkout -- tests/run.sh
@@ -149,9 +183,10 @@ case_finish_pr_mutant_unusable_refuses() {
   _mz_refused mutant-unusable a "unusable"
   [ ! -e "$SB_TMP/mz-ran" ] || cf "MUTANT_CMD ran although the mutants were unusable: the static checks come before any run"
   case "$MZ_OUT" in *"AC1-01.patch: Expect: ?"*) : ;; *) cf "(a) 'Expect: ?' is not named: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$MZ_OUT" in *"AC1-02.patch: Expect: ?"*) : ;; *) cf "(a2) a quoted 'Expect: \"?\"' is not refused as the placeholder: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$MZ_OUT" in *"AC9-01.patch: AC: AC9 is not an AC id"*) : ;; *) cf "(b) the unknown AC is not named: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$MZ_OUT" in *"AC1-03.patch: touches tests/run.sh"*) : ;; *) cf "(c) the patch of a test file is not named: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
-  finish "finish-pr.sh refuses unusable mutants in one refusal that names each file and its reason: Expect: ?, an AC the card lacks, and a patch of a test path"
+  finish "finish-pr.sh refuses unusable mutants in one refusal that names each file and its reason: Expect: ? (quoted or not), an AC the card lacks, and a patch of a test path"
   teardown
 }
 

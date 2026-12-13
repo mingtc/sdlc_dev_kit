@@ -265,7 +265,7 @@ validate_issue_id() {
 # The commit line it prints must pass the commit-msg hook as printed: the card's own id, and a role
 # tag from the declared set (the creator's seat when the set holds it, else the set's first tag).
 #
-#   Usage:  print_push_before_move "<path/to/created/file.md>" [<creator's role tag>]
+#   Usage:  print_push_before_move "<path/to/created/file.md>" [<creator's role tag> [<more paths for the same commit>...]]
 print_push_before_move() {
   local path="${1:-}" hint="${2:-}" rel root base id role set_ extra="" x
   # Further arguments are more paths for the same commit (a change ticket also edits its PRD).

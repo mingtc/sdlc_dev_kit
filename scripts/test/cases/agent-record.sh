@@ -301,6 +301,34 @@ case_finish_pr_refuses_a_qa_verdict_the_seat_wrote_under_another_hat() {
 }
 
 # =============================================================================
+# CASE - THE SEAT-HAT REFUSAL NAMES scripts/lib/hat-file.sh AND ITS RESTORE ROUTE WHEN THAT LIBRARY FAILED TO LOAD.
+# lib/agent-record.sh sources lib/hat-file.sh from its own directory for the hat file's path. In a tree where that file is missing the path is unknown, and the Next used to say
+# "the hat file named in lib/hat-file.sh": the missing file, without the scripts/ prefix every other refusal uses and with no way back. It names the file by its path and the
+# command that restores it. (The refusal is driven through the library, with agent-record.sh copied ALONE into a directory: finish-pr.sh loads hat-file.sh itself.)
+# =============================================================================
+case_the_seat_hat_refusal_names_the_hat_file_library_and_its_restore_route_when_it_failed_to_load() {
+  cf_reset
+  local id="$SB_PREFIX-878" d br out rc
+  _ar_landing "$id" agent-dev-1@sess-x main@sess-x Orchestrator
+  [ "$AR_RC" -eq 1 ] || cf "(premise) the seat's own verdict under an Orchestrator hat: finish-pr exited $AR_RC, want 1"
+  d="$SB_TMP/lone-agent-record"; mkdir -p "$d"
+  cp "$SB_WORK/scripts/lib/agent-record.sh" "$d/agent-record.sh"
+  br="$(git -C "$SB_WORK" rev-parse "refs/heads/feature/$id-agentcheck" 2>/dev/null)"
+  rc=0; out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh && . "$1/agent-record.sh" && kit_agent_landing_check "$2" "origin/$3" "$4" "$5" progress Orchestrator QA' _ "$d" "$SB_WORK" "$SB_TRUNK" "$id" "$br" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) the library alone (no hat-file.sh beside it) did not refuse the seat's verdict: exit $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'Next:' | grep -F 'declare the QA hat first' >/dev/null || cf "(a) (control) the refusal's Next is not the seat-hat one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'scripts/lib/hat-file.sh' >/dev/null || cf "(a) the Next does not name scripts/lib/hat-file.sh by its path when the library failed to load: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'git checkout -- scripts/lib/hat-file.sh' >/dev/null || cf "(a) the Next does not give the route that restores scripts/lib/hat-file.sh"
+  # the healthy tree: hat-file.sh beside it, so the path is named, and no word about a library that failed to load
+  cp "$SB_WORK/scripts/lib/hat-file.sh" "$d/hat-file.sh"
+  rc=0; out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh && . "$1/agent-record.sh" && kit_agent_landing_check "$2" "origin/$3" "$4" "$5" progress Orchestrator QA' _ "$d" "$SB_WORK" "$SB_TRUNK" "$id" "$br" 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F "$(_sandbox_hat_file)" >/dev/null || cf "(b) (control) with hat-file.sh beside it the Next does not name the hat file's own path: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'failed to load' >/dev/null && cf "(b) with hat-file.sh beside it the Next still talks of a library that failed to load"
+  finish "the seat-hat refusal names the hat file's path from lib/hat-file.sh when it loads, and names scripts/lib/hat-file.sh with the command that restores it when it did not"
+  teardown
+}
+
+# =============================================================================
 # CASE — A QA LEG IN AN ISOLATED COPY CUT BEFORE ITS CARD MOVED CAN LAND ITS OWN VERDICT BY THE ROUTE THE REFUSAL PRINTS.
 # A QA leg ran in the isolated worktree its dispatch made, cut while the card was still in in_progress/. The card reached dev_complete/ on the
 # trunk afterwards, so the copy's HEAD and merge-base hold no such path. The leg followed the printed route exactly (`git fetch`, `git checkout
