@@ -914,3 +914,83 @@ case_a_card_with_the_templates_own_title_or_ac_line_is_refused_at_the_move_and_t
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — THE ROUTE THE PLACEHOLDER REFUSAL PRINTS LEADS TO THE LANDING, AND NOT BACK TO ITS OWN REFUSAL.
+# A card minted from the template and moved to in_progress/ with its text unwritten is refused at the move to dev_complete/ (card-template-placeholder), whose Next says to write the
+# title and the acceptance lines and land the card. The AC-drift check that runs first read that writing as a changed criterion (forks-ac-changed-uncited), and its own Next asked for
+# the placeholder back. A criterion that was only the template's text was never a ruling, so replacing it, and deleting the placeholder criteria the card does not use, is authoring.
+#   (a) the move is refused with card-template-placeholder;  (b) the title and AC1 written, AC2 and AC3 deleted, the card landed with register-commit.sh: the same move now lands;
+#   (c) CONTROL: a real criterion reworded after the card left todo/, with no citation, is still refused (forks-ac-changed-uncited): the exemption is the placeholder's alone.
+# =============================================================================
+case_a_card_minted_from_the_template_follows_the_placeholder_refusals_route_to_dev_complete() {
+  cf_reset
+  local L="a card minted from the template, refused as a placeholder card, then written and landed with register-commit.sh, moves to dev_complete/ (no forks-ac-changed-uncited), and a real criterion reworded without a citation is still refused"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  local a="$SB_PREFIX-151" b="$SB_PREFIX-152" out rc card x
+  for x in "$a:route" "$b:control"; do
+    out="$( cd "$SB_WORK" && ./scripts/new-issue.sh "${x#*:}" --id "${x%%:*}" --prd n/a 2>&1 )" || _fixture_die "${FUNCNAME[0]}: new-issue.sh did not mint ${x%%:*}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
+  # (c)'s card is written before it leaves todo/, so its criterion is a real ruling from then on.
+  card="$SB_WORK/progress/todo/$b-control.md"
+  LC_ALL=C awk '/^title:/ && /</ { print "title: \"A written title\""; next } /^- \[ \] AC1 / && /</ { print "- [ ] AC1 — a written criterion"; next } /^- \[ \] AC[23] / && /</ { next } { print }' "$card" > "$card.new" && mv "$card.new" "$card"
+  publish_sandbox
+  for x in "$a" "$b"; do
+    out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$x" in_progress --role "$SB_ROLE" --note "picked up" 2>&1 )" || _fixture_die "${FUNCNAME[0]}: moving $x to in_progress failed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/move-issue.sh "$a" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) a card minted from the template and never written moved to dev_complete/ (exit 0)"
+  /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) the first refusal is not card-template-placeholder: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  card="$SB_WORK/progress/in_progress/$a-route.md"
+  LC_ALL=C awk '/^title:/ && /</ { print "title: \"A written title\""; next } /^- \[ \] AC1 / && /</ { print "- [ ] AC1 — a written criterion"; next } /^- \[ \] AC[23] / && /</ { next } { print }' "$card" > "$card.new" && mv "$card.new" "$card"
+  ! /usr/bin/grep -q '<story id>' "$card" || _fixture_die "${FUNCNAME[0]}: the card still holds the AC placeholder after the fill"
+  out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "$a: write the card" "progress/in_progress/$a-route.md" 2>&1 )" || cf "(b) register-commit.sh would not land the written card: $(printf '%s' "$out" | tail -n 5 | tr '\n' '|' | cut -c1-400)"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-b" ./scripts/move-issue.sh "$a" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the route the refusal printed ended in another refusal (exit $rc): $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-600)"
+  /usr/bin/grep -q 'refusal=forks-ac-changed-uncited' "$SB_TMP/rec-b"/*.tsv 2>/dev/null && cf "(b) writing the card's placeholder criteria was read as a changed criterion (forks-ac-changed-uncited)"
+  origin_fetch_or_die
+  origin_has_path "progress/dev_complete/$a-route.md" || cf "(b) the card is not in dev_complete/ on the trunk"
+  card="$SB_WORK/progress/in_progress/$b-control.md"
+  sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — a criterion reworded after the card left todo\/ with no ruling cited/' "$card" && rm -f "$card.bak"
+  out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "$b: reword the criterion" "progress/in_progress/$b-control.md" 2>&1 )" || _fixture_die "${FUNCNAME[0]}: register-commit.sh would not land the reworded card: $(printf '%s' "$out" | tail -n 5 | tr '\n' '|' | cut -c1-300)"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/move-issue.sh "$b" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(c) a real criterion reworded after todo/ without a citation moved to dev_complete/ (exit 0)"
+  /usr/bin/grep -q 'refusal=forks-ac-changed-uncited' "$SB_TMP/rec-c"/*.tsv 2>/dev/null || cf "(c) the reworded criterion was not refused as forks-ac-changed-uncited: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE TEMPLATE COMPARE READS A CARD THROUGH CARRIAGE RETURNS AND TRAILING BLANKS.
+# A card saved with CRLF line ends, or with a blank after the placeholder, is still a card nobody wrote; a compare that fails open on either makes the refusal a thing a checkout setting
+# turns off. Each side is normalised the same way: carriage returns gone, runs of blanks one space, none at the ends.
+# =============================================================================
+case_the_template_compare_reads_through_carriage_returns_and_trailing_blanks() {
+  cf_reset
+  local L="a card whose title or AC placeholder line ends in a carriage return or a blank is refused as a template-placeholder card, and a written card with those line ends is not"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  mkdir -p "$SB_WORK/.claude"
+  cp -R "$REAL_REPO_ROOT/.claude/templates" "$SB_WORK/.claude/templates" || _fixture_die "${FUNCNAME[0]}: could not copy the templates into the sandbox"
+  local a="$SB_PREFIX-153" b="$SB_PREFIX-154" c="$SB_PREFIX-155" out rc f cr x
+  seed_issue in_progress "$a" crlf chore '"<one-line summary>"'
+  seed_issue in_progress "$b" blank chore "A real title"
+  seed_issue in_progress "$c" written chore "A real title"
+  cr="$(printf '\r')"
+  f="$SB_WORK/progress/in_progress/$a-crlf.md"; sed -i.bak "s/^\(title: .*\)\$/\1$cr/" "$f" && rm -f "$f.bak"
+  f="$SB_WORK/progress/in_progress/$b-blank.md"; sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>   /' "$f" && rm -f "$f.bak"
+  f="$SB_WORK/progress/in_progress/$c-written.md"; sed -i.bak -e "s/^\(title: .*\)\$/\1$cr/" -e "s/^\(- \[ \] AC1 — .*\)\$/\1$cr/" "$f" && rm -f "$f.bak"
+  /usr/bin/grep -q "$cr\$" "$f" || _fixture_die "${FUNCNAME[0]}: the written card holds no carriage return, so row (c) proves nothing"
+  publish_sandbox
+  for x in "$a:crlf" "$b:blank"; do
+    out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-${x#*:}" ./scripts/move-issue.sh "${x%%:*}" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+    [ "$rc" -ne 0 ] || cf "(${x#*:}) a placeholder line with a carriage return or a trailing blank moved to dev_complete/ (exit 0)"
+    /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-${x#*:}"/*.tsv 2>/dev/null || cf "(${x#*:}) no progress record carries refusal=card-template-placeholder: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  done
+  out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/move-issue.sh "$c" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-c"/*.tsv 2>/dev/null && cf "(c) a written card with CRLF line ends was refused as a placeholder card: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}

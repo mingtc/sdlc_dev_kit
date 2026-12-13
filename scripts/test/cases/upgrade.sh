@@ -2373,3 +2373,32 @@ case_a_long_verify_command_is_named_in_the_checklist_and_finish_still_runs_it() 
   finish "$L"
   teardown
 }
+
+case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh lists an open card that still carries a line of the project's card templates (card-template-placeholder), with a branch or without, and no card that was written"
+  _ku_subject_or_fail "$L" || return
+  has_issue_template || { skp "$L" "$ISSUE_TEMPLATE_ABSENT"; teardown; return; }
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_cards_base
+  mkdir -p "$KU_T/.claude"; cp -R "$REAL_REPO_ROOT/.claude/templates" "$KU_T/.claude/templates"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the project's card templates" >/dev/null 2>&1
+  _ku_card dev_complete ROTA-008 n/a 'forks: none' qa
+  _ku_card in_progress ROTA-009 feat/nine 'forks: none' none
+  _ku_card in_progress ROTA-010 feat/ten 'forks: none' none
+  local cl="$KU_T/$KU_CHECKLIST_REL" f
+  f="$KU_T/progress/dev_complete/ROTA-008-card.md"; sed -i.bak 's/^title: .*/title: "<one-line summary>"/' "$f" && rm -f "$f.bak"
+  f="$KU_T/progress/in_progress/ROTA-009-card.md"; sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$f" && rm -f "$f.bak"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "two cards that carry the template text" >/dev/null 2>&1
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
+  /usr/bin/grep -F 'open card ROTA-008 (dev_complete)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(a) no item names ROTA-008 (no branch) and card-template-placeholder: $(/usr/bin/grep -F ROTA-008 "$cl" | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -F 'open card ROTA-009 (in_progress)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(b) no item names ROTA-009 (an AC placeholder) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009 "$cl" | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -F 'ROTA-010' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    && cf "(c) a card with its own title and criterion was listed as a template-placeholder card"
+  finish "$L"
+  teardown
+}

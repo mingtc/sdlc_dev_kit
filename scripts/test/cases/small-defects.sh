@@ -164,6 +164,9 @@ case_mover_template_warning_on_a_minted_card_skips_qa_verdict_and_ablation() {
   skipped="$(awk '/^## /{ s = ($0 ~ /^## (QA Verdict|Ablation)/) } s && /<[a-z]/ { print }' "$tpl")"
   [ -n "$skipped" ] || _fixture_die "case_mover_template_warning_on_a_minted_card_skips_qa_verdict_and_ablation: the shipped template holds no angle text under QA Verdict or Ablation, so the case would pass for nothing"
   out="$( cd "$SB_WORK" && ./scripts/new-issue.sh minted --id "$id" --prd n/a 2>&1 )" || _fixture_die "case_mover_template_warning_on_a_minted_card_skips_qa_verdict_and_ablation: new-issue.sh did not mint $id: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # The title and the criteria are written, as the sibling case below does: a card with the template's own title or criterion is REFUSED at this move (card-template-placeholder), which is
+  # another case's subject. One Dev section is left as minted, so the warning this case reads still has a Dev blank to report.
+  sed -i.bak -e 's/<one-line summary>/A real title/' -e 's/from <story id>: <statement>/from the lite path: a real criterion/' "$SB_WORK/progress/todo/$id-minted.md" && rm -f "$SB_WORK/progress/todo/$id-minted.md.bak"
   publish_sandbox
   out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$id" in_progress --role "$SB_ROLE" --note "picked up" 2>&1 )" || cf "moving the minted card to in_progress failed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$id" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
@@ -174,7 +177,7 @@ case_mover_template_warning_on_a_minted_card_skips_qa_verdict_and_ablation() {
     case "$out" in *"$line"*) cf "the warning prints a template line from QA Verdict or Ablation: $line" ;; esac
   done <<< "$skipped"
   case "$out" in *"AC<n>"*) cf "the warning prints the AC paragraph's code-span text" ;; esac
-  case "$out" in *"<statement>"*) : ;; *) cf "a minted card's unfilled AC placeholder, a Dev section's, was not reported: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"<section that gives context>"*) : ;; *) cf "a minted card's unfilled Dev section was not reported: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   finish "move-issue.sh's template-text warning on a card minted from the shipped template skips QA Verdict, Ablation and code spans, and still reports a Dev section"
   teardown
 }

@@ -536,3 +536,74 @@ case_finish_pr_dry_run_says_whether_mutants_would_run() {
   finish "finish-pr.sh --dry-run says the mutant runs would happen, before the lock, and runs none"
   teardown
 }
+
+# =============================================================================
+# CASE — THE MOVER READS A MUTANT FILE'S STRUCTURE AND LEAVES THE COVERAGE TO THE LANDING.
+# The static check at the mover is the structure half only: the header, the AC binding, the patch's paths and size, the caps. That a PASS row has a mutant or a waiver is the landing's
+# and needs QA's whole table; read at the mover too it would refuse a card whose mutants QA is still adding. A card with two PASS rows and a mutant file for one moves to qa_complete/.
+# =============================================================================
+case_the_mover_reads_the_structure_of_a_mutant_file_and_leaves_the_coverage_to_the_landing() {
+  cf_reset
+  local L="move-issue.sh to qa_complete/ reads a mutant file's structure and does not refuse a PASS row that has no mutant yet (that is the landing's)"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local id="$SB_PREFIX-791" out rc f
+  _mz_world "$id" "sh tests/run.sh"
+  f="$SB_WORK/progress/dev_complete/$id-mut.md"
+  LC_ALL=C awk '{ print } /^- \[ \] AC1 — / { print "- [ ] AC2 — a second behaviour." } /^\| AC1 \| PASS \| / { print "| AC2 | PASS | test | ARCHIVE.md:1 \"condensed index of completed issues\" |" }' "$f" > "$f.new" && mv "$f.new" "$f"
+  /usr/bin/grep -q '^| AC2 | PASS' "$f" || _fixture_die "${FUNCNAME[0]}: the card holds no AC2 row, so the case has no uncovered PASS row to read"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
+  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-a"/*.tsv 2>/dev/null && cf "(a) a PASS row with no mutant and no waiver was refused at the mover, which reads the structure only: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"a PASS row with no mutant"*) cf "(a) the mover printed the coverage finding: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE HOOK READS AN EDITED MUTANT FILE AND A NON-ASCII NAME, AND NOT THE KANBAN WORKTREE'S COMMITS.
+#   (a) a mutant file already committed, edited back to `Expect: ?`: refused (a hook that read added files only would let the edit through);
+#   (b) a well-formed file whose name has a non-ASCII character commits (git quotes such a name unless the read is NUL-separated, and a quoted name is "could not be read");
+#   (c) the refusal names the route for a merge of the trunk, MSG_OK=1, since a file the trunk already holds is not one to fix;
+#   (d) a commit in the standing kanban worktree (detached HEAD, where every board script commits after its own check) is not judged, with no MSG_OK in the environment.
+# =============================================================================
+case_the_hook_reads_an_edited_mutant_file_and_a_non_ascii_name_and_not_the_kanban_worktree() {
+  cf_reset
+  local L="the pre-commit hook refuses a committed mutant file edited back to Expect: ?, commits a well-formed file with a non-ASCII name, names MSG_OK=1 for a merge of the trunk, and leaves the kanban worktree's own commits alone"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/pre-commit" id="$SB_PREFIX-792" out rc d head0 nn kb
+  [ -x "$hook" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
+  _mz_world "$id" "sh tests/run.sh"
+  d="dev/evidence/$id/mutants"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  git -C "$SB_WORK" add "$d/AC1-01.patch"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id: the mutants" 2>&1 )" || _fixture_die "${FUNCNAME[0]}: a well-formed first commit was refused: $(printf '%s' "$out" | tail -n 4 | tr '\n' '|' | cut -c1-300)"
+  _mz_mutant "$id" AC1 01 '?' 's/-le 10/-lt 10/'
+  git -C "$SB_WORK" add "$d/AC1-01.patch"
+  head0="$(git -C "$SB_WORK" rev-parse HEAD)"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id: edit the mutant" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) a committed mutant file edited back to Expect: ? committed"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$head0" ] || cf "(a) HEAD moved despite the refusal"
+  case "$out" in *"MSG_OK=1"*) : ;; *) cf "(c) the refusal does not name MSG_OK=1 for a merge of the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  git -C "$SB_WORK" reset -q HEAD -- "$d/AC1-01.patch" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q -- "$d/AC1-01.patch" >/dev/null 2>&1
+  nn="$(printf '\303\251')2"
+  _mz_mutant "$id" AC1 "$nn" 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  git -C "$SB_WORK" add "$d/AC1-$nn.patch" || _fixture_die "${FUNCNAME[0]}: could not stage the non-ASCII mutant file"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id: a mutant with a non-ASCII name" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) a well-formed mutant file with a non-ASCII name was refused: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  # (d) the kanban worktree, bootstrapped by a board op, then one malformed file committed there with no MSG_OK.
+  seed_issue todo "$SB_PREFIX-793" boot chore "A card that bootstraps the kanban worktree"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] $SB_PREFIX-793: seed" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the bootstrap card"
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-793" in_progress --role "$SB_ROLE" --note "bootstrap" >/dev/null 2>&1 ) || _fixture_die "${FUNCNAME[0]}: a board op would not bootstrap .kanban-wt"
+  kb="$SB_WORK/.kanban-wt"
+  [ -d "$kb" ] || _fixture_die "${FUNCNAME[0]}: .kanban-wt was not created"
+  _mz_mutant "$id" AC1 07 '?' 's/-le 10/-lt 10/'
+  mkdir -p "$kb/$d" && mv "$SB_WORK/$d/AC1-07.patch" "$kb/$d/AC1-07.patch"
+  git -C "$kb" add "$d/AC1-07.patch" >/dev/null 2>&1
+  out="$( cd "$kb" && env -u MSG_OK git commit -q -m "[QA] $id: a malformed file committed by a board script" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) a commit in the kanban worktree was judged by the mutant check: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  finish "$L"
+  teardown
+}
