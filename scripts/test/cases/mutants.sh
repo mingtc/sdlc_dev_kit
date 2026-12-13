@@ -430,6 +430,8 @@ _ms_config() {
   _array_set_body "$cfg" CODE_GLOBS '  "src/*"'
   _array_set_body "$cfg" TEST_GLOBS '  "tests/*"'
   printf "MUTANT_CMD='%s'\n" "$1" >> "$cfg"
+  # Committed, because _mz_mutant builds a mutant from the diff against the tracked file.
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] the mutant lever" --quiet >/dev/null 2>&1
 }
 
 # =============================================================================
