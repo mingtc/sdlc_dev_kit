@@ -11,6 +11,13 @@ release's own notes, which this file does not carry: `process/KIT-RELEASE-NOTES.
 (`project-kit-vX.Y.Z.zip`, from where you downloaded this one). Your project's git history also holds the notes of
 every version it has had.
 
+## [0.14.6] — 2026-12-11
+
+### Action required
+
+- **If your project runs unattended and its binding gate is a live run of the service: write `scripts/run-it.sh`. Whatever your gate, carry the new rules into any copy of the unattended profile you keep.** Starting a service with its settings takes `env`, a `VAR=` prefix, `go run`, a background start, `sleep` or `kill`, and no exact allow rule can permit those without permitting every command, so an unattended Dev was refused every spelling of the run and parked its card. The run now has one spelling the profile allows, `./scripts/run-it.sh`: a script you write that starts the service with its settings, probes it, stops it and exits non-zero on a failed probe (`PROJECT.md` § The binding gate). Make it executable, and name it in your `PROJECT.md`'s Run it row. In a copy of `.claude/settings.unattended.json.example` that you edited or launch with, add `"Bash(./scripts/run-it.sh)"` to `allow` and `"Edit(scripts/run-it.sh)"` to `deny`. The deny keeps an unattended session or leg from rewriting its own proof where it works, since a path rule resolves against its own directory; a copy edited from outside it matches no rule, and QA's review of the diff is what stands there. A card that must change the script parks with a question. To let a Dev edit `.env.example`, also replace the two `.env.*` deny rules with the `.env.local` and `.env.*.local` pairs the shipped file holds. `./scripts/check-board.sh`'s new `[w]` arm reads the row against your copy.
+  Verify: ( for f in .claude/settings.unattended.json.example .claude/settings.unattended.json; do [ -f "$f" ] || continue; for e in '"Bash(./scripts/run-it.sh)"' '"Edit(scripts/run-it.sh)"'; do grep -qF -- "$e" "$f" || { echo "$f lacks $e"; exit 1; }; done; done; [ ! -e scripts/run-it.sh ] || [ -x scripts/run-it.sh ] || { echo "scripts/run-it.sh is not executable"; exit 1; } )
+
 ## [0.14.4] — 2026-12-09
 
 ### Action required
