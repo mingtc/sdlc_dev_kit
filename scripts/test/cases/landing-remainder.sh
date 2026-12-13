@@ -884,6 +884,9 @@ case_a_card_with_the_templates_own_title_or_ac_line_is_refused_at_the_move_and_t
   local L="a card whose title or AC bullet is the template's own line is refused (card-template-placeholder) at the move to dev_complete/ and at the landing, leaving the card and the trunk as they were, and a card with its own text moves"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
+  # The sandbox's trunk carries no templates unless the case puts them there; the check compares a card with the TRUNK's templates, so without these it has nothing to compare and rightly says nothing.
+  mkdir -p "$SB_WORK/.claude"
+  cp -R "$REAL_REPO_ROOT/.claude/templates" "$SB_WORK/.claude/templates" || _fixture_die "${FUNCNAME[0]}: could not copy the templates into the sandbox"
   local a="$SB_PREFIX-141" b="$SB_PREFIX-142" c="$SB_PREFIX-143" d="$SB_PREFIX-144" out rc tip0 f
   seed_issue in_progress "$a" title chore '"<one-line summary>"'
   seed_issue in_progress "$b" ac chore "A real title"
