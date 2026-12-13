@@ -45,6 +45,10 @@
 #     declares no hat and inherits the seat's, so the hat alone proves nothing: the leg's verdict commit is
 #     recorded to the leg and lands under the seat's hat. No record is UNRUNNABLE and lands.
 
+# The hat file's path is named in a refusal below; lib/hat-file.sh is its one definition. Sourcing it twice is harmless.
+# shellcheck source=hat-file.sh
+[ -r "$(dirname "${BASH_SOURCE[0]}")/hat-file.sh" ] && . "$(dirname "${BASH_SOURCE[0]}")/hat-file.sh"
+
 KIT_AGENT_NS="refs/kit-agent"
 KIT_AGENT_REMOTE_NS="refs/kit-agent-remote"
 
@@ -133,7 +137,7 @@ kit_agent_landing_check() {
         kit_refuse 1 qa-verdict-seat-hat \
           "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by a session's own thread, this one or another ($v_agents), and this session's declared hat is '$hat', not '$role'." \
           "       A verdict the seat wrote itself and then landed is the checker being the author under another name." \
-          "Next: have a dispatched $role leg re-walk the AC and commit its own ## QA Verdict table (its commit is recorded to the leg, not to your thread), and run the landing again; or, if THIS session is the reviewing one, declare the $role hat first (write it to ${KIT_HAT_FILE_REL:-.kit/session-role}, one line, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session, which lands it itself." \
+          "Next: have a dispatched $role leg re-walk the AC and commit its own ## QA Verdict table (its commit is recorded to the leg, not to your thread), and run the landing again; or, if THIS session is the reviewing one, declare the $role hat first (write it to ${KIT_HAT_FILE_REL:-the hat file named in lib/hat-file.sh}, one line, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session, which lands it itself." \
           "       NOTHING WAS CHANGED." ;;
     esac
   fi

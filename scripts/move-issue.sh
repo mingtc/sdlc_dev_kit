@@ -148,6 +148,7 @@ lib/card-field.sh
 lib/decision-register.sh
 lib/exit-trap.sh
 lib/glob-array.sh
+lib/hat-file.sh
 lib/hold-output.sh
 lib/kanban-worktree.sh
 lib/progress-record.sh
