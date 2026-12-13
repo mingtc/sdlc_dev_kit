@@ -39,9 +39,9 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - **The gate that runs is the COMMITTED one.** The gate definition in the gate checkout must be
   tracked and free of uncommitted modification, or landing refuses. The checkout need not be on
   the branch: the pre-merge run reads a fresh tree at the branch tip.
-  *Why:* the pre-merge run reads a fresh tree, but the post-merge check still reads the gate
-  checkout, and an edited-but-uncommitted gate there means the proof came from a definition that
-  will not exist for anybody else.
+  *Why:* the pre-merge run reads a fresh tree, and the post-merge reading runs in the gate checkout
+  only when that checkout is clean (§ 4), so neither reads an edited gate; one there is refused
+  before anything moves, as a possibly tampered gate a caller may believe judged the landing.
 - **The trunk's gate definition judges the branch.** Where the branch changes the definition, the
   trunk's runs against the branch's tree; the branch's own governs from the next landing.
   *Why:* a branch that can rewrite its judge is not judged.

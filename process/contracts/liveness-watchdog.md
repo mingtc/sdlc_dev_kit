@@ -131,8 +131,8 @@ freshest ref against a threshold, prints its finding and exits 3 on a stall. It 
 runs it carries a finding to a person, which is the line above. It is the smallest
 thing that answers *who looks*, and it exists because the discipline alone did not.
 One scheduler line, as an example only (a crontab entry; any scheduler that runs a command and mails or posts its output does the same):
-`*/30 * * * * cd /path/to/project && ./scripts/stall.sh --quiet-minutes 90 || echo "stall.sh exited $?"`: exit 3 is the finding, 1 an unknown, and
-the scheduler's own mail or log carries the text to a person.
+`*/30 * * * * cd /path/to/project && out=$(./scripts/stall.sh --quiet-minutes 90 2>&1) || echo "stall.sh exited $?: $out"`: exit 3 is the finding, 1 an unknown, and
+the scheduler's own mail or log carries the text to a person. A run that is moving prints nothing, so a message is never an all-clear.
 
 ## 3. REFUSAL CONDITIONS
 

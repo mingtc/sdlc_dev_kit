@@ -224,7 +224,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
 
 - `./scripts/check-board.sh` (or your stack's drift report) is **clean**;
 - `process/KIT-FEEDBACK.md` **exists, and is empty rather than fabricated**: it was copied from
-  the skeleton at step 4, its About block written by hand (the templates table below says why it is
+  the skeleton at step 4, its About block written by hand (the templates table above says why it is
   created then). By the close its entries hold only what day one actually found, and nothing written
   to fill it.
   Under the default, seats write to it at named moments without being asked, so each kit contradiction or silence day one resolves in `process/LOCAL-PROCEDURES.md` is an entry, unless `PROJECT.md` sets `kit-feedback: manual` or `off` — `process/MANUAL.md` § Kit feedback.
