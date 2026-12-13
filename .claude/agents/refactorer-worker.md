@@ -16,7 +16,7 @@ this file is only the standing riders.
 
 ## Read order (before changing anything)
 
-`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/refactorer.md` → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC
+`AGENTS.md` (unless it is already in your context) → `.claude/roles/refactorer.md` → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC
 is the contract.** Behavior preservation is the whole point: zero-drift discipline — a
 golden / snapshot / fixture diff caused by your move is a bug in the move, never a fixture
 to update.

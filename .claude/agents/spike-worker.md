@@ -13,7 +13,7 @@ issues are `type: spike`). That doc is your workflow; this file is only the stan
 
 ## Read order (before probing anything)
 
-`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/dev.md` → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC is the
+`AGENTS.md` (unless it is already in your context) → `.claude/roles/dev.md` → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC is the
 contract** — a spike's AC is usually "the question is answered with evidence", not "a feature
 ships". Do not quietly turn a spike into an implementation; if the answer implies work, say so
 and let PM mint it.

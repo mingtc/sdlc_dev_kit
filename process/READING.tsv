@@ -17,7 +17,7 @@ dev-dispatched	Dev	.claude/workflows/wave-runner.js	@devPrompt	read
 dev-dispatched	Dev	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 dev-dispatched	Dev	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
 dev-dispatched	Dev	PROJECT.md	## Quality bar	read		§ Quality bar			
-dev-dispatched	Dev	.claude/roles/dev.md		read		`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/dev.md` → the issue file			
+dev-dispatched	Dev	.claude/roles/dev.md		read		`AGENTS.md` (unless it is already in your context) → `.claude/roles/dev.md` → the issue file			
 dev-dispatched	Dev	process/templates/AGENTS-adapter.template.md	@nocomment	read					
 dev-dispatched	Dev	.claude/skills/*/SKILL.md	@descriptions	read					
 dev-dispatched	Dev	process/MANUAL.md		on-demand	a step cites a section of it	a reference: read the section a step cites			
@@ -42,7 +42,7 @@ qa-dispatched	QA	PROJECT.md		on-demand	a step cites a section of it	read the sec
 qa-dispatched	QA	PROJECT.md	## Stack & run commands	read		§ Stack & run commands			
 qa-dispatched	QA	PROJECT.md	## Quality bar	read		§ Quality bar			
 qa-dispatched	QA	PROJECT.md	### The binding gate	read		§ The binding gate			
-qa-dispatched	QA	.claude/roles/qa.md		read		`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/qa.md` → the issue file			
+qa-dispatched	QA	.claude/roles/qa.md		read		`AGENTS.md` (unless it is already in your context) → `.claude/roles/qa.md` → the issue file			
 qa-dispatched	QA	process/templates/AGENTS-adapter.template.md	@nocomment	read					
 qa-dispatched	QA	.claude/skills/*/SKILL.md	@descriptions	read					
 qa-dispatched	QA	process/MANUAL.md		on-demand	a step cites a section of it	a reference: read the section a step cites			

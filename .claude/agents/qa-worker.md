@@ -13,7 +13,7 @@ You wear the QA hat per [`.claude/roles/qa.md`](../roles/qa.md). That doc is you
 
 ## Read order (before judging anything)
 
-`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/qa.md` → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC is the
+`AGENTS.md` (unless it is already in your context) → `.claude/roles/qa.md` → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC is the
 contract** — judge the AC and the binding gates, nothing else. You are the fresh-eyes
 reviewer: you do not fix code; a FAIL bounces the issue back to `in_progress` with the
 unmet AC named.
