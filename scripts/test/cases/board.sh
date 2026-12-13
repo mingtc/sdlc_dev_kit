@@ -882,12 +882,16 @@ case_main_checkout_fast_forward_note_names_its_cause() {
 # CASE — A COPY OF WHAT WAS LANDED THAT THE LANDING DID NOT CLEAR IS NAMED, WITH A ROUTE THE UNATTENDED PROFILE ALLOWS, AND RUNNING IT CLEARS THE PULL.
 #
 # register-commit.sh reads its paths out of the checkout it runs in. The main checkout's copy of each is cleared by the landing itself (the case in landing-remainder.sh); a
-# copy in ANOTHER checkout of the project (a linked worktree) is left, and a pull there is refused for it until it is cleared. The success output names each kind (edited, staged,
-# untracked) and the one command that clears all three, `git checkout <remote>/<trunk> -- <path>`; the main checkout's "local changes" note names it too.
+# copy in ANOTHER checkout of the project (a linked worktree) is left, and a pull there is refused for it until it is cleared. Where that checkout's HEAD has the path, the success
+# output names the copy (edited or staged) and `git checkout <remote>/<trunk> -- <path>`, and the main checkout's "local changes" note names it too. Where HEAD LACKS the path that
+# route would stage the copy, so an exact copy is cleared by the landing itself and any other is named as the operator's act: rows (b) and (d)-(h). Row (d) mints with new-bug.sh,
+# so the sandbox is a day-one tree with the issue templates (kit_init_sandbox), with the working session's hat declared again for the landings.
 # =============================================================================
 case_register_commit_names_the_discard_of_the_checkouts_copy() {
   cf_reset
-  make_sandbox
+  if ! has_issue_template; then skp "register-commit.sh names or clears each copy of what it landed that a checkout still holds" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  sandbox_hat_declare
   printf 'D-01: a ruling\n' > "$SB_WORK/requirements-register.md"
   printf 'one\n' > "$SB_WORK/other.md"
   publish_sandbox
