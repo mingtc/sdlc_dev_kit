@@ -923,12 +923,15 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   [ -z "$(git -C "$wt" status --porcelain -- requirements-register.md)" ] \
     || cf "(a2) the pull left the path modified: $(git -C "$wt" status --porcelain -- requirements-register.md)"
 
-  # (b) a new file, untracked in the linked worktree, then landed.
+  # (b) a new file, untracked in the linked worktree, then landed: a path that checkout's HEAD lacks, holding exactly the landed blob. It is cleared, with a line
+  # that names it; `git checkout <remote>/<trunk> -- <path>` would STAGE it there, and a staged add outlives the trunk moving the path (ARMS6), so no note prints it.
   printf 'a new note\n' > "$wt/note-b.md"
   rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record a note" note-b.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc on the new file."
-  printf '%s\n' "$out" | grep -F "untracked 'note-b.md'" | grep -F "$route 'note-b.md'" >/dev/null \
-    || cf "(b) the success output does not name the route for the untracked copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F "Cleared 'note-b.md'" >/dev/null \
+    || cf "(b) no line names the clearing of the untracked copy the linked worktree's HEAD lacks: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  [ ! -e "$wt/note-b.md" ] || cf "(b) the exact untracked copy is still in the linked worktree"
+  printf '%s\n' "$out" | grep -F "$route 'note-b.md'" >/dev/null && cf "(b) a note prints the checkout route for a path the checkout's HEAD lacks, which stages it: $(printf '%s' "$out" | grep -F 'note-b.md' | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -E "rm |git restore" >/dev/null && cf "(b) a note still names rm or git restore: $(printf '%s' "$out" | grep -E 'rm |git restore' | tr '\n' '|')"
 
   # (c) the main checkout holds an unrelated edit, so it is not fast-forwarded: the "local changes" note names the same route.
@@ -946,7 +949,62 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
     || cf "(c) the checkout left untouched does not hold the landed file's content (a copy was cleared although no fast-forward followed)"
   printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(c) a copy was cleared although the checkout was left untouched"
 
-  finish "register-commit.sh names the route that clears a copy of what it landed that another checkout still holds (edited, staged or untracked), the route is git checkout <remote>/<trunk> -- <path>, the main checkout's 'local changes' note names it too, and running it clears the pull the copy refused"
+  # (d) ARMS6's shape: the main checkout still holds the unrelated edit, so no fast-forward follows; new-bug.sh mints a card in it and register-commit.sh lands
+  # it. The card is a path the checkout's HEAD lacks, holding exactly the landed blob: it is cleared with one line naming it, the main index stays clean, no
+  # note prints the checkout route for it, and the level route is printed as the profile allows it, git pull --ff-only.
+  local card
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/new-bug.sh stray --id "$SB_PREFIX-881" --prd n/a 2>&1 )" || rc=$?
+  card="$(printf '%s\n' "$out" | sed -n 's|^Created: *||p' | sed -n '1p')"; card="${card#"$SB_WORK"/}"
+  { [ "$rc" -eq 0 ] && [ -n "$card" ] && [ -f "$SB_WORK/$card" ]; } || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: new-bug.sh minted no card (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(git -C "$SB_WORK" status --porcelain -- "$card" | cut -c1-2)" = '??' ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: new-bug.sh left the card staged or tracked, so the premise of (d) is gone"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "$SB_PREFIX-881: mint" "$card" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc in (d): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "$card" || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the card did not reach the trunk in (d)"
+  [ "$(printf '%s\n' "$out" | grep -cF "Cleared '$card'")" -eq 1 ] || cf "(d) not exactly one line names the cleared card: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  [ ! -e "$SB_WORK/$card" ] || cf "(d) the exact copy of the card is still in the main checkout"
+  [ -z "$(git -C "$SB_WORK" status --porcelain -- "$card")" ] || cf "(d) the main checkout's index or tree still holds the card: $(git -C "$SB_WORK" status --porcelain -- "$card" | tr '\n' '|')"
+  printf '%s\n' "$out" | grep -F "$card" | grep -F "git checkout origin/$SB_TRUNK --" >/dev/null \
+    && cf "(d) a note prints the checkout route for the card, a path the checkout's HEAD lacks, which stages it: $(printf '%s' "$out" | grep -F "$card" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'git pull --ff-only' >/dev/null || cf "(d) no line names the level route as the profile allows it, git pull --ff-only: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+
+  # (e) the level route, run as printed once the unrelated edit is gone, brings the checkout to the trunk with the card in it and nothing staged.
+  git -C "$SB_WORK" checkout -q -- other.md requirements-register.md >/dev/null 2>&1
+  rc=0; ( cd "$SB_WORK" && git pull -q --ff-only ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || cf "(e) git pull --ff-only was refused after (d) (exit $rc): $(git -C "$SB_WORK" status --porcelain | tr '\n' '|')"
+  [ -f "$SB_WORK/$card" ] && [ -z "$(git -C "$SB_WORK" status --porcelain -- "$card" other.md requirements-register.md)" ] \
+    || cf "(e) the checkout is not level after the pull: $(git -C "$SB_WORK" status --porcelain | tr '\n' '|')"
+
+  # (f) a staged copy of ANOTHER blob: the session staged one version and landed the next. HEAD lacks the path, but the index is not what landed, so it is
+  # left, named as the operator's act, and no note prints the checkout route for it.
+  printf 'three\n' >> "$SB_WORK/other.md"
+  printf 'v1\n' > "$SB_WORK/note-f.md"; git -C "$SB_WORK" add note-f.md >/dev/null 2>&1; printf 'v2\n' > "$SB_WORK/note-f.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record f" note-f.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc in (f): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_file_contains note-f.md '^v2$' || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: note-f.md's v2 did not reach the trunk in (f)"
+  [ "$(cat "$SB_WORK/note-f.md" 2>/dev/null)" = v2 ] || cf "(f) the copy whose staged entry differs from what landed was removed or changed"
+  [ "$(git -C "$SB_WORK" ls-files --stage -- note-f.md | awk '{ print $2 }')" = "$(printf 'v1\n' | git -C "$SB_WORK" hash-object --stdin)" ] || cf "(f) the staged entry of another blob was changed or removed"
+  printf '%s\n' "$out" | grep -F "Cleared 'note-f.md'" >/dev/null && cf "(f) a copy whose staged entry differs from what landed was cleared"
+  printf '%s\n' "$out" | grep -F 'note-f.md' | grep -F "the operator's act" >/dev/null || cf "(f) no note names unstaging the differing copy as the operator's act: $(printf '%s' "$out" | grep -F 'note-f.md' | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "$route 'note-f.md'" >/dev/null && cf "(f) a note prints the checkout route for a path HEAD lacks, which stages it"
+
+  # (g) a STAGED exact copy and an UNTRACKED exact copy landed together: both cleared, one line each, the index clean for both.
+  printf 'g1\n' > "$SB_WORK/note-g1.md"; git -C "$SB_WORK" add note-g1.md >/dev/null 2>&1
+  printf 'g2\n' > "$SB_WORK/note-g2.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record g" note-g1.md note-g2.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc in (g): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(printf '%s\n' "$out" | grep -cE "^Cleared 'note-g[12]\.md'")" -eq 2 ] || cf "(g) not one line per cleared copy: $(printf '%s' "$out" | grep -F Cleared | tr '\n' '|')"
+  [ ! -e "$SB_WORK/note-g1.md" ] && [ ! -e "$SB_WORK/note-g2.md" ] || cf "(g) an exact copy is still in the main checkout"
+  [ -z "$(git -C "$SB_WORK" status --porcelain -- note-g1.md note-g2.md)" ] || cf "(g) the index still holds an exact copy: $(git -C "$SB_WORK" status --porcelain -- note-g1.md note-g2.md | tr '\n' '|')"
+
+  # (h) a staged add of a path this landing does not touch (ARMS6's leftover card, staged before the trunk moved it) is left as it is.
+  printf 'stale\n' > "$SB_WORK/stale-h.md"; git -C "$SB_WORK" add stale-h.md >/dev/null 2>&1
+  printf 'h\n' > "$SB_WORK/note-h.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record h" note-h.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc in (h): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(git -C "$SB_WORK" status --porcelain -- stale-h.md | cut -c1-2)" = 'A ' ] && [ -f "$SB_WORK/stale-h.md" ] || cf "(h) a staged add of a path the landing does not touch was changed: $(git -C "$SB_WORK" status --porcelain -- stale-h.md | tr '\n' '|')"
+  printf '%s\n' "$out" | grep -F "Cleared 'stale-h.md'" >/dev/null && cf "(h) a path the landing does not touch was cleared"
+
+  finish "register-commit.sh names the route that clears a copy of what it landed that a checkout still holds where that checkout's HEAD has the path (edited or staged: git checkout <remote>/<trunk> -- <path>, named in the main checkout's 'local changes' note too, and running it clears the pull); clears, one line each, a copy of a path HEAD lacks that holds exactly the blob it landed (untracked or staged; new-bug.sh's card in a dirty main checkout among them) and prints git pull --ff-only as the level route, which then works; and leaves a staged copy of another blob (the operator's act) and a staged add of a path it did not land"
   teardown
 }
 

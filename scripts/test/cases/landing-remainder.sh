@@ -647,7 +647,7 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
 #   (a) a question filed and landed from the checkout: the checkout is at the trunk tip, clean, no Note, and a pull is a no-op;
 #   (b) an Answer appended to the now-tracked copy and landed, once edited and once staged: clean at the tip, the answer on the trunk and in the file;
 #   (c) a landing from a linked worktree while the main checkout holds a DIFFERENT untracked copy of the path: the main copy survives with its bytes, the pull is
-#       refused, every printed command is allowed by the profile, and running the route clears the pull;
+#       refused, every printed command is allowed by the profile, and running the route clears the pull; the worktree's own exact copy, a path its HEAD lacks, is cleared;
 #   (d) CONTROL: the matcher says no to `rm`, and yes to the route;
 #   (e) a clean filter that drops lines, and a main-checkout copy holding MORE than the landed blob: the copy hashes equal through the filter and is still not what was
 #       landed, so it survives;
@@ -719,7 +719,10 @@ case_a_landing_clears_the_copies_it_landed_and_its_notes_print_only_routes_the_u
   done <<LR_ROUTES_EOF
 $routes
 LR_ROUTES_EOF
-  [ "$n" -ge 2 ] || cf "(c) (control) the Notes printed $n route(s) to read, not the two (the main checkout's and the worktree's): $(printf '%s' "$out" | grep '^Note:' | tr '\n' '|' | cut -c1-400)"
+  [ "$n" -ge 2 ] || cf "(c) (control) the Notes printed $n route(s) to read, not the main checkout's two (its git checkout and its git pull --ff-only): $(printf '%s' "$out" | grep '^Note:' | tr '\n' '|' | cut -c1-400)"
+  # the linked worktree's own copy is a path its HEAD lacks holding exactly what it landed: cleared, with a line, never given the checkout route (it would stage it)
+  [ ! -e "$wt/$qn" ] || cf "(c) the linked worktree's exact copy of a path its HEAD lacks was not cleared"
+  printf '%s\n' "$out" | grep -F "Cleared 'notes/it" >/dev/null || cf "(c) no line names the clearing of the linked worktree's copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   printf '%s\n' "$out" | grep -E "(rm|git restore|mv|cp) " >/dev/null && cf "(c) a Note still names rm, git restore, mv or cp: $(printf '%s' "$out" | grep -E '(rm|git restore|mv|cp) ' | tr '\n' '|' | cut -c1-300)"
   # (f) the printed routes, run as printed (a path holding a quote is one word), clear the pull.
   while IFS= read -r c; do
