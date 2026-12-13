@@ -931,6 +931,35 @@ case_kit_upgrade_checks_open_cards_against_the_new_kit() {
 }
 
 # =============================================================================
+# CASE - THE UPGRADE'S OPEN-CARD PROBE READS A CARD'S MUTANT FILES FOR THEIR FORMAT AND NEVER EXECUTES MUTANT_CMD.
+# The new kit's static mutant check is one of the landing checks the probe runs over each open card, so a mutant file the new kit would refuse is listed at staging, by its rule
+# id. It is the static part only: a probe that ran the adopter's declared command while upgrading would run their whole test suite on every upgrade (DESIGN section 4.6).
+#   (a) a dev_complete card whose mutant file says `Expect: ?` is listed with mutant-unusable, in a project that declares MUTANT_CMD (a command that leaves a marker when run);
+#   (b) the marker is not there, so nothing executed it.
+# =============================================================================
+case_kit_upgrade_probe_reads_mutant_files_and_never_executes_mutant_cmd() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh lists an open card whose mutant file the new kit would refuse (mutant-unusable) and never runs the project's MUTANT_CMD"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_cards_base
+  _ku_card dev_complete ROTA-007 feat/seven 'forks: none' qa
+  local d="$KU_T/dev/evidence/ROTA-007/mutants" cl="$KU_T/$KU_CHECKLIST_REL"
+  mkdir -p "$d"
+  printf 'CODE_GLOBS=(\n  "src/*"\n)\nTEST_GLOBS=(\n  "tests/*"\n)\nMUTANT_CMD='"'"'touch "%s"'"'"'\n' "$SB_TMP/ku-ran" > "$KU_T/scripts/config.sh"
+  printf 'AC: AC1\nBoundary: the boundary\nExpect: ?\n\ndiff --git a/src/ROTA-007.txt b/src/ROTA-007.txt\n--- a/src/ROTA-007.txt\n+++ b/src/ROTA-007.txt\n@@ -1 +1 @@\n-behaves ROTA-007\n+broken ROTA-007\n' > "$d/AC1-01.patch"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "declare the lever and add a malformed mutant" >/dev/null 2>&1
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
+  /usr/bin/grep -F 'open card ROTA-007 (dev_complete)' "$cl" | /usr/bin/grep -F 'mutant-unusable' >/dev/null \
+    || cf "(a) no item names ROTA-007 and mutant-unusable: $(/usr/bin/grep -F ROTA-007 "$cl" | tr '\n' '|' | cut -c1-400)"
+  [ ! -e "$SB_TMP/ku-ran" ] || cf "(b) the upgrade ran MUTANT_CMD"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE OPEN-CARD CHECKS FIND THE TRUNK THROUGH THE REMOTE NAME EVERY KIT SCRIPT READS.
 #
 # .env.example says KWT_REMOTE is the one remote name the kit's scripts honour. The upgrade's open-card checks read the

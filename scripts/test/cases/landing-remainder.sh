@@ -781,3 +781,46 @@ case_finish_pr_prints_the_mover_as_dot_scripts_wherever_it_names_it() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE - A CARD THAT STILL CARRIES THE TEMPLATE'S OWN TITLE OR ACCEPTANCE BULLET IS REFUSED AT THE HAND-OFF AND AT THE LANDING.
+# The placeholder lint at the move to dev_complete/ only warned, and a card whose `title:` was `"<one-line summary>"` or whose AC bullet was `- [ ] AC1 - from <story id>:
+# <statement>` landed on the trunk, into the squash subject and the archive index (a blind-audit finding the owner ruled on 2026-12-12). The compare is by exact string
+# against the lines the trunk's own card templates hold (the title line and the checklist bullets that carry angle-bracket text), so no card that was written can match.
+#   (a) move-issue.sh to dev_complete/ refuses a card whose title is the template's: refusal=card-template-placeholder, the card stays in in_progress/;
+#   (b) the same for an AC bullet that is the template's;
+#   (c) CONTROL: a card with a real title and real bullets moves;
+#   (d) finish-pr.sh refuses a card in dev_complete/ that carries the template's AC bullet (a hand-made move), merging nothing.
+# =============================================================================
+case_a_card_with_the_templates_own_title_or_ac_line_is_refused_at_the_move_and_the_landing() {
+  cf_reset
+  local L="a card whose title or AC bullet is the template's own line is refused (card-template-placeholder) at the move to dev_complete/ and at the landing, leaving the card and the trunk as they were, and a card with its own text moves"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local a="$SB_PREFIX-141" b="$SB_PREFIX-142" c="$SB_PREFIX-143" d="$SB_PREFIX-144" out rc tip0 f
+  seed_issue in_progress "$a" title chore '"<one-line summary>"'
+  seed_issue in_progress "$b" ac chore "A real title"
+  sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$SB_WORK/progress/in_progress/$b-ac.md" && rm -f "$SB_WORK/progress/in_progress/$b-ac.md.bak"
+  seed_issue in_progress "$c" ok chore "A real title and real bullets"
+  seed_issue dev_complete "$d" landing chore "A real title" "feature/$d-landing"
+  f="$SB_WORK/progress/dev_complete/$d-landing.md"
+  sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$f" && rm -f "$f.bak"
+  publish_sandbox
+  seed_branch "$d" landing "CHANGE.txt"
+  for x in "$a:title" "$b:ac"; do
+    out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-${x#*:}" ./scripts/move-issue.sh "${x%%:*}" dev_complete --role Dev --note "ready" 2>&1 )"; rc=$?
+    [ "$rc" -ne 0 ] || cf "(${x#*:}) a card carrying the template's own line moved to dev_complete/ (exit 0)"
+    /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-${x#*:}"/*.tsv 2>/dev/null || cf "(${x#*:}) no progress record carries refusal=card-template-placeholder: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+    origin_has_path "progress/in_progress/${x%%:*}-${x#*:}.md" || cf "(${x#*:}) the card left in_progress/ on a refused move"
+  done
+  out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$c" dev_complete --role Dev --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a card with its own title and bullets was refused (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  origin_fetch_or_die; tip0="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-d" ./scripts/finish-pr.sh "$d" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) a card carrying the template's AC bullet was landed (exit 0)"
+  /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-d"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=card-template-placeholder: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "progress/dev_complete/$d-landing.md" || cf "(d) the card left dev_complete/ on a refused landing"
+  [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "(d) the trunk moved on a refused landing"
+  finish "$L"
+  teardown
+}
