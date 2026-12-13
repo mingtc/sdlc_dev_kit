@@ -1544,7 +1544,7 @@ _qav_refuse_unclosed_fence() {
 #   '## Acceptance Criteria', or a refactor card's '## Behaviors Preserved', the QA gate cannot grade one for one) and forks-ac-none (no AC at all).
 kit_ac_drift_check() {
   local src="$1" issue_id="$2" repo="$3" leave_commit="$4" leave_path="$5"
-  local new_body old_body ac_ids old_ids new_then_ids ac ac_old ac_new scratch old_card drift="" removed="" stray id_shape='D-[0-9]+' _forks_reads_own unclosed
+  local new_body old_body ac_ids old_ids new_then_ids ac ac_old ac_new tpl_texts scratch old_card drift="" removed="" stray id_shape='D-[0-9]+' _forks_reads_own unclosed
   local _kit_reg_label="$src (a scratch copy of its AC text)"
 
   new_body="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}' "$src")"
@@ -1583,6 +1583,9 @@ kit_ac_drift_check() {
   old_card="$(mktemp "${TMPDIR:-/tmp}/forks-ac-old.XXXXXX")" || old_card=""
   [ -z "$old_card" ] || git -C "$repo" show "${leave_commit}^:${leave_path}" 2>/dev/null | _qav_cut_comments | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//' > "$old_card" || true
   ac_ids="$(_qav_ac_ids "$new_body")"
+  # An AC that left todo/ as the template's own placeholder text was never a ruling: writing it, or deleting the placeholders the card does not use, is authoring and not drift. Without
+  # this the printed route of card-template-placeholder (fill the line in) ran into forks-ac-changed-uncited, whose own Next asked to restore the placeholder.
+  tpl_texts="$(_kit_template_ac_texts "$repo" "${leave_commit}^")"
   while IFS= read -r ac; do
     [ -n "$ac" ] || continue
     ac_old="$(_qav_ac_bullet_block "$old_body" "$ac")"
@@ -1591,6 +1594,7 @@ kit_ac_drift_check() {
     # TEXT CHANGE of an existing ruling — nothing to compare, so it is not drift.
     [ -n "$ac_old" ] || continue
     [ "$ac_old" != "$ac_new" ] || continue
+    [ -z "$tpl_texts" ] || ! grep -qxF -- "$ac_old" <<< "$tpl_texts" || continue
     if [ -n "$scratch" ]; then
       _qav_ac_bullet_text "$new_body" "$ac" > "$scratch"
       [ -z "$(kit_decisions_cited "$scratch" "$id_shape")" ] || continue
@@ -1604,6 +1608,8 @@ kit_ac_drift_check() {
   while IFS= read -r ac; do
     [ -n "$ac" ] || continue
     grep -qx -- "$ac" <<< "$new_then_ids" && continue
+    ac_old="$(_qav_ac_bullet_block "$old_body" "$ac")"
+    [ -z "$tpl_texts" ] || [ -z "$ac_old" ] || ! grep -qxF -- "$ac_old" <<< "$tpl_texts" || continue
     _qav_ac_removal_cited "$src" "$new_body" "$ac" "$id_shape" "$scratch" "$old_card" || removed="${removed}${removed:+, }$ac"
   done <<< "$old_ids"
   rm -f "$scratch" "$old_card"
@@ -2227,17 +2233,36 @@ kit_board_property_check() {
   return 0
 }
 
-# kit_card_placeholder_check <card-file> <card-id> <repo> <rev> — see the header.
-kit_card_placeholder_check() {
-  local card="$1" id="$2" repo="$3" rev="$4" t tmp hits
-  tmp="$(mktemp "${TMPDIR:-/tmp}/card-placeholder.XXXXXX" 2>/dev/null)" || return 0   # return-class: predicate
+# _KIT_NORM_AWK — the one normalisation of a line for the template compare: carriage returns gone, runs of blanks one space, no leading or trailing blank. A card checked out
+# with CRLF line ends, or saved with a trailing space, must read as the line it is, or the compare fails open.
+_KIT_NORM_AWK='function norm(s) { gsub(/\r/, "", s); gsub(/[ \t]+/, " ", s); sub(/^ /, "", s); sub(/ $/, "", s); return s }
+'
+
+# _kit_template_literals <repo> <rev> — the placeholder lines of the trunk's card templates at <rev> (.claude/templates/{ISSUE,BUG,REFACTOR,SUBTASK}.template.md: the `title:` line and
+# the `- [ ] ` bullets that carry angle-bracket text), normalised, one per line. Nothing when the trunk has no templates.
+_kit_template_literals() {
+  local repo="$1" rev="$2" t
   for t in ISSUE BUG REFACTOR SUBTASK; do
     git -C "$repo" show "$rev:.claude/templates/$t.template.md" 2>/dev/null \
-      | LC_ALL=C awk '/^title:/ && /</ { print } /^- \[ \] / && /</ { print }' >> "$tmp" || true
+      | LC_ALL=C awk "$_KIT_NORM_AWK"'/^title:/ && /</ { print norm($0) } /^- \[ \] / && /</ { print norm($0) }' || true
   done
+}
+
+# _kit_template_ac_texts <repo> <rev> — the same acceptance bullets with their `- [ ] <id> — ` lead stripped and normalised, the form _qav_ac_bullet_block reads an AC's text in: what an AC
+# that was never written reads as. kit_ac_drift_check treats the replacement of such text as authoring, never as a ruling.
+_kit_template_ac_texts() {
+  _kit_template_literals "$1" "$2" | { grep -E '^- \[ \] ' || true; } \
+    | sed -E "s/^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*//" | tr -s '[:space:]' ' ' | sed -E 's/^ //; s/ $//'
+}
+
+# kit_card_placeholder_check <card-file> <card-id> <repo> <rev> — see the header.
+kit_card_placeholder_check() {
+  local card="$1" id="$2" repo="$3" rev="$4" tmp hits
+  tmp="$(mktemp "${TMPDIR:-/tmp}/card-placeholder.XXXXXX" 2>/dev/null)" || return 0   # return-class: predicate
+  _kit_template_literals "$repo" "$rev" > "$tmp"
   hits=""
   if [ -s "$tmp" ]; then
-    hits="$(LC_ALL=C awk 'NR == FNR { lit[$0] = 1; next } ($0 in lit) { print FNR ": " $0 }' "$tmp" "$card" 2>/dev/null | cut -c1-160)"
+    hits="$(LC_ALL=C awk "$_KIT_NORM_AWK"'NR == FNR { lit[$0] = 1; next } (norm($0) in lit) { print FNR ": " norm($0) }' "$tmp" "$card" 2>/dev/null | cut -c1-160)"
   fi
   rm -f "$tmp"
   [ -n "$hits" ] || return 0   # return-class: predicate

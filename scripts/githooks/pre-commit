@@ -145,19 +145,15 @@ fi
 # ONE READ OF THE INDEX SERVES BOTH CHECKS BELOW (the QA verdict's, and the mutant files' after it): a commit pays one `git diff --cached` for the two, so adding the second check cost no process.
 _qa_new=""; _mu_new=""
 if [ "$_hat_exempt" -eq 0 ]; then
-  _pc_new="$(git -C "$ROOT" diff --cached --name-status --no-renames --diff-filter=AM -- 'progress/qa_complete/*.md' 'dev/evidence/*/mutants/*.patch' 2>/dev/null || true)"
-  if [ -n "$_pc_new" ]; then
-    while IFS=$'\t' read -r _pc_st _pc_path; do
-      case "$_pc_st:$_pc_path" in
-        A:progress/qa_complete/*.md) _qa_new="${_qa_new:+$_qa_new
+  # -z: a path with non-ASCII characters is not quoted by git, so the names read here are the names on disk.
+  while IFS= read -r -d '' _pc_st && IFS= read -r -d '' _pc_path; do
+    case "$_pc_st:$_pc_path" in
+      A:progress/qa_complete/*.md) _qa_new="${_qa_new:+$_qa_new
 }$_pc_path" ;;
-        *:dev/evidence/*/mutants/*.patch) _mu_new="${_mu_new:+$_mu_new
+      *:dev/evidence/*/mutants/*.patch) _mu_new="${_mu_new:+$_mu_new
 }$_pc_path" ;;
-      esac
-    done <<PC_NEW
-$_pc_new
-PC_NEW
-  fi
+    esac
+  done < <(git -C "$ROOT" diff --cached --name-status -z --no-renames --diff-filter=AM -- 'progress/qa_complete/*.md' 'dev/evidence/*/mutants/*.patch' 2>/dev/null || true)
 fi
 if [ "$_hat_exempt" -eq 0 ]; then
   if [ -n "$_qa_new" ]; then
@@ -270,7 +266,7 @@ if [ "$_hat_exempt" -eq 0 ]; then
     fi
     if [ "$_mu_rc" -eq 1 ]; then
       mu1="✗ pre-commit guard: a mutant file staged in this commit cannot be used (the format is read at commit time; nothing was run):"
-      mu2="Next: fix each file named above and stage it again; the format has one home, dev/evidence/README.md, and QA's mutant files land on the trunk with ./scripts/register-commit.sh --role QA --message \"<what changed>\" <paths>."
+      mu2="Next: fix each file named above and stage it again; the format has one home, dev/evidence/README.md, and QA's mutant files land on the trunk with ./scripts/register-commit.sh --role QA --message \"<what changed>\" <paths>. A merge of the trunk that brings in a file the trunk already holds is not a file to fix: finish that merge with  MSG_OK=1 git commit …  (as the guard on files under dev/evidence/ says)."
       mu3="$(printf '%s\n' "$_mu_out" | sed 's/^/    /')"
       if command -v kit_refuse >/dev/null 2>&1; then
         kit_refuse 1 pre-commit-mutant-unusable "$mu1" "$mu3" "" "$mu2"

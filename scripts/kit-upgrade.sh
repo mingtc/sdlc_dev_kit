@@ -363,18 +363,23 @@ lc_run() {
     col="${line%%|*}"; f="${line#*|}"
     id="$(kit_card_field "$f" id)"; [ -n "$id" ] || id="$(basename "$f" .md)"
     if [ -n "$LC_NOTE" ]; then LC_UNCHECKED+=("$id|$col|$LC_NOTE"); continue; fi
+    # A card that still carries a line of the trunk's card templates is refused by the new kit at its move to dev_complete/ and at its landing: said here, before either, and for a card
+    # with no branch too (the check reads the card and the trunk's templates, never a branch).
+    rules=""; msg=""
+    lc_probe kit_card_placeholder_check "$f" "$id" "$TGT" "$trunk"
+    [ -z "$LC_RULE" ] || { rules="$LC_RULE"; msg="$LC_MSG"; }
     br="$(kit_card_field "$f" branch)"
     if ! rev="$(kit_card_branch_rev "$TGT" "$br")"; then
       if case "$br" in ''|n/a|null) true ;; *) false ;; esac; then LC_UNCHECKED+=("$id|$col|its card names no branch")   # nothing to read: the item says so, and what to do is nothing
       else LC_UNCHECKED+=("$id|$col|its branch: $br resolves to no branch here, and the checks read the code at the branch tip"); fi
+      [ -z "$rules" ] || LC_REFUSED+=("$id|$col|$rules|$msg")
       continue
     fi
-    rules=""; msg=""
     # A branch that does not contain the trunk carries the scripts and hooks the project had before the upgrade.
     behind=0; git -C "$TGT" merge-base --is-ancestor "$trunk" "$rev" 2>/dev/null || behind=$?
     [ "$behind" -ne 1 ] || LC_BEHIND+=("$id|$col|$br")
     lc_probe kit_forks_check "$f" "$id" "$TGT" "$trunk" "$rev" "$cboard"
-    [ -z "$LC_RULE" ] || { rules="$LC_RULE"; msg="$LC_MSG"; }
+    [ -z "$LC_RULE" ] || { rules="${rules:+$rules, }$LC_RULE"; msg="${msg:-$LC_MSG}"; }
     while IFS= read -r why; do [ -z "$why" ] || LC_DIDNOT+=("$id: $why"); done < <(grep 'did not run' "$LC_TMP/out")
     if lc_begun "$f"; then
       lc_probe kit_qa_verdict_check "$f" "$id" "$TGT" "$rev" "$trunk"

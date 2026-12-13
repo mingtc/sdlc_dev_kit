@@ -413,10 +413,13 @@ kit_mutant_static() {
 
 # kit_mutant_staged <repo> — the format of every mutant file STAGED in <repo> (dev/evidence/<card>/mutants/*.patch, added or modified), read from the index, for the pre-commit hook:
 # the checks that need the file alone (the AC binding, the caps and the coverage need the card and are the move's and the landing's). Prints `  <file>: <reason>` lines and returns
-# 1 when any file is faulty; nothing staged, or MUTANT_CMD undeclared on HEAD, is 0 and silent. It runs nothing.
+# 1 when any file is faulty; nothing staged, or MUTANT_CMD undeclared on HEAD, is 0 and silent. It runs nothing. The names are read with -z, so a path of non-ASCII characters is the path on disk.
 kit_mutant_staged() {
-  local repo="$1" tmp cfg tg path p names
-  names="$(git -C "$repo" diff --cached --name-only --no-renames --diff-filter=AM -- 'dev/evidence/*/mutants/*.patch' 2>/dev/null || true)"
+  local repo="$1" tmp cfg tg path p names=""
+  while IFS= read -r -d '' path; do
+    names="${names:+$names
+}$path"
+  done < <(git -C "$repo" diff --cached --name-only -z --no-renames --diff-filter=AM -- 'dev/evidence/*/mutants/*.patch' 2>/dev/null || true)
   [ -n "$names" ] || return 0
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/mutant-staged.XXXXXX" 2>/dev/null)" || return 70   # return-class: internal
   cfg="$tmp/config.sh"; _mut_cfg "$repo" HEAD "$cfg"
