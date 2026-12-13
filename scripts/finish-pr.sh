@@ -301,11 +301,12 @@ kwt_resolve
 
 # THE HAT THE SESSION DECLARED IS NOT THE SEAT THIS LANDING SIGNS AS: "QA lands, Dev never does" was held by the default role tag alone, because this
 # script never read the declaration. A warning, not a refusal: the file is session state (it is absent in an unattended or hookless run), and it
-# cannot say which role was right, only which was declared (process/contracts/role-gate.md § 5). Its first word, compared without regard to case.
+# cannot say which role was right, only which was declared (process/contracts/role-gate.md § 5). Its first word, compared without regard to case. The
+# caller's OWN checkout is read first and the main checkout's after it, as the pre-commit guard reads them, and a CR ending is dropped.
 _hat_decl=""
-for _hf in "$MAIN_ROOT/$KIT_HAT_FILE_REL" "$(git rev-parse --show-toplevel 2>/dev/null || true)/$KIT_HAT_FILE_REL"; do
+for _hf in "$(git rev-parse --show-toplevel 2>/dev/null || true)/$KIT_HAT_FILE_REL" "$MAIN_ROOT/$KIT_HAT_FILE_REL"; do
   [ -f "$_hf" ] || continue
-  _hat_decl="$(head -n 1 "$_hf" 2>/dev/null | awk '{ print $1 }')"
+  _hat_decl="$(head -n 1 "$_hf" 2>/dev/null | tr -d '\r' | awk '{ print $1 }')"
   [ -z "$_hat_decl" ] || break
 done
 if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$ROLE" | tr 'A-Z' 'a-z')" ]; then

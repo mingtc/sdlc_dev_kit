@@ -244,7 +244,7 @@ case_finish_pr_refuses_a_qa_verdict_the_seat_wrote_under_another_hat() {
   id="$SB_PREFIX-871"
   _ar_landing "$id" agent-dev-1@sess-x main@sess-x Orchestrator
   [ "$AR_RC" -eq 1 ] || cf "(a) the seat's own verdict under an Orchestrator hat: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
-  case "$AR_OUT" in *"own session thread"*"declared hat is 'Orchestrator'"*) : ;; *) cf "(a) the refusal does not say the session's own thread wrote the verdict under an Orchestrator hat: $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|')" ;; esac
+  case "$AR_OUT" in *"own thread, this one or another"*"declared hat is 'Orchestrator'"*) : ;; *) cf "(a) the refusal does not say a session's own thread wrote the verdict under an Orchestrator hat: $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|')" ;; esac
   case "$AR_OUT" in *"dispatch"*"declare"*|*"declare"*"dispatch"*) : ;; *) cf "(a) the refusal's Next names no dispatch route and no declare route" ;; esac
   case "$AR_OUT" in *"this one or another"*) : ;; *) cf "(a) the refusal says the verdict is this session's own thread's, which the arm cannot tell from another session's: it must say \"this one or another\"" ;; esac
   case "$AR_OUT" in *"lands it itself"*) : ;; *) cf "(a) the refusal does not name the route a separate QA session's verdict takes: the QA session that wrote it lands it itself" ;; esac

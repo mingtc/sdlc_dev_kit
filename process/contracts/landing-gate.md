@@ -68,7 +68,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   declared and **warns, before anything moves,** when it is not the role the landing signs as. The warning alone cannot become a refusal, because the declaration is session
   state a hookless or unattended run does not have ([`role-gate.md`](role-gate.md) § 5: the gate checks that a hat was declared, never that it was the right one).
   A dispatched leg declares no hat (its brief says so), so the hat the script reads is the dispatching session's: the warning is then expected of a QA leg and is no reason to stop.
-  **It refuses when both halves agree**: the hat is not the role *and* the verdict commit is recorded to the session's own thread (`agent=main`), the seat landing its own transcription ([`agent-record.md`](agent-record.md) § 3).
+  **It refuses when both halves agree**: the hat is not the role *and* the verdict commit is recorded to a session's own thread (`agent=main`: this session's or another's), the seat landing a transcription ([`agent-record.md`](agent-record.md) § 3).
   *Why:* "QA lands, Dev never does" was held by a default role tag alone, and nothing said so in one place.
 
 ## 3. REFUSAL CONDITIONS
