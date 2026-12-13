@@ -126,8 +126,9 @@ Calibrate rigor by [`process/doctrine/rigor-tiers.md`](process/doctrine/rigor-ti
 ## Where a ruling is recorded
 
 A ruling that changes behaviour goes in [`requirements/DECISIONS.md`](requirements/DECISIONS.md) **in the same change**, not only in
-an issue's Activity log: the next reader asks what is currently true, and only the register answers that. Its Provenance paragraph
-names the work item that resolved it (or says `no work item`), and that card names the id in `forks:` (`.claude/roles/dev.md` Definition of Done).
+an Activity log: only the register says what is true now. Its Provenance names the resolving work item (or `no work item`), and
+that card names the id in `forks:` (`.claude/roles/dev.md` Definition of Done). Corpus members that disagree:
+`requirements/CORPUS.md` § Precedence.
 
 ## The default path is lite
 

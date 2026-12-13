@@ -40,7 +40,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   tracked and free of uncommitted modification, or landing refuses. The checkout need not be on
   the branch: the pre-merge run reads a fresh tree at the branch tip.
   *Why:* the pre-merge run reads a fresh tree, and the post-merge reading runs in the gate checkout
-  only when that checkout is clean (§ 4), so neither reads an edited gate; one there is refused
+  only when that checkout is clean (`scripts/finish-pr.sh`'s post-merge block), so neither reads an edited gate; one there is refused
   before anything moves, as a possibly tampered gate a caller may believe judged the landing.
 - **The trunk's gate definition judges the branch.** Where the branch changes the definition, the
   trunk's runs against the branch's tree; the branch's own governs from the next landing.
