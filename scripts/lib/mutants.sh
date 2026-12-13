@@ -158,7 +158,7 @@ kit_mutant_gate() {
 
   # ARMED? Each missing piece says so, and none refuses.
   if [ -z "$card_rel" ]; then
-    # With the lever declared, say so: the same words before any card sits in the column read alike in the arm that has the command and the arm that has not (run 9b).
+    # With the lever declared, say so: the same words before any card sits in the column read alike in the arm that has the command and the arm that has not.
     if [ -n "$cmd" ]; then
       echo "MUTANT_CHECK: did not run — MUTANT_CMD is armed (${cmd}), but the card is not in progress/dev_complete/ on the trunk, so there is no card to run it against"
     else
