@@ -899,7 +899,7 @@ KWT_CLEAR_EOF
 # THERE IS A WINDOW, as in kwt__clear_landed_copies: each copy is compared and later removed with no second comparison between, so a copy edited in
 # between is removed with its edit. It is a few git calls long, and what it removes is a copy of a blob the trunk holds.
 kwt__clear_absent_copies() {
-  local root="$1" c="$2" rel want idx short
+  local root="$1" c="$2" rel want idx idxmode short restored lost
   [ -n "$root" ] && [ -n "$c" ] || return 0
   short="$(git -C "$KWT" rev-parse --short "$c" 2>/dev/null || echo "$c")"
   while IFS= read -r -d '' rel; do
@@ -909,8 +909,10 @@ kwt__clear_absent_copies() {
     want="$(git -C "$KWT" rev-parse --verify --quiet "$c:$rel" 2>/dev/null || true)"
     [ -n "$want" ] || continue
     idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$root" ls-files --stage -- "$rel" 2>/dev/null | awk 'NR==1 {print $2}' || true)"
+    idxmode="$(GIT_LITERAL_PATHSPECS=1 git -C "$root" ls-files --stage -- "$rel" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
     if [ ! -e "$root/$rel" ] && [ ! -L "$root/$rel" ]; then
-      # A staged entry of exactly the landed blob whose file is gone (`AD`): nothing is left to remove but the entry, which the same pull would be refused for.
+      # A staged entry of exactly the landed blob whose file is gone (`AD`): nothing is left to remove but the entry. A `git pull --ff-only` that does not change the path
+      # leaves it behind as a deletion (` D <path>`), and a later pull that does change it is refused for it.
       [ -n "$idx" ] && [ "$idx" = "$want" ] || continue
       GIT_LITERAL_PATHSPECS=1 git -C "$root" rm -q --cached -f -- "$rel" >/dev/null 2>&1 || continue
       echo "Cleared the staged entry of $(kwt__sq "$rel") from this checkout: it was exactly the blob $short landed, its file was already gone, and this checkout's HEAD lacks the path, so the trunk holds it."
@@ -922,9 +924,14 @@ kwt__clear_absent_copies() {
     [ -z "$idx" ] || [ "$idx" = "$want" ] || continue
     if [ -n "$idx" ]; then GIT_LITERAL_PATHSPECS=1 git -C "$root" rm -q --cached -f -- "$rel" >/dev/null 2>&1 || continue; fi
     if ! rm -f -- "$root/$rel" 2>/dev/null; then
-      # Never a half-state: the entry just dropped goes back, so the copy is as it was and the caller's Note describes what is there.
-      [ -z "$idx" ] || GIT_LITERAL_PATHSPECS=1 git -C "$root" add -- "$rel" >/dev/null 2>&1 || true
-      echo "Could not remove $(kwt__sq "$rel") from this checkout (rm failed), so it was left${idx:+, staged as it was}: it holds exactly the blob $short landed, and removing it is the operator's act."
+      # Never a half-state: the entry just dropped goes back with the mode it had (update-index, not `git add`: add refuses a path the ignore rules name once its entry is gone),
+      # so the copy is as it was and the caller's Note describes what is there. "staged as it was" is printed only when that worked.
+      restored=""; lost=""
+      if [ -n "$idx" ]; then
+        if [ -n "$idxmode" ] && GIT_LITERAL_PATHSPECS=1 git -C "$root" update-index --add --cacheinfo "$idxmode,$idx,$rel" >/dev/null 2>&1; then restored=1
+        else lost=" Its staged entry was dropped and could not be put back: stage it again with git add -f."; fi
+      fi
+      echo "Could not remove $(kwt__sq "$rel") from this checkout (rm failed), so it was left${restored:+, staged as it was}: it holds exactly the blob $short landed, and removing it is the operator's act.$lost"
       continue
     fi
     echo "Cleared $(kwt__sq "$rel") from this checkout: it held exactly the blob $short landed, and this checkout's HEAD lacks the path, so the trunk holds it."

@@ -769,7 +769,7 @@ LR_RUN_EOF
 # kwt__clear_absent_copies removes a copy of a landed path that the checkout's HEAD lacks, when the copy is the landed blob: the index entry (git rm --cached), then the file.
 #   (a) the file cannot be removed (its directory is read-only): the entry it just dropped is put back and a line says the copy was left, so the checkout is as it was and
 #       register-commit.sh's later Note does not call an exact, untracked copy "not exactly what landed";
-#   (b) a staged entry of exactly the landed blob whose file is gone (`AD`) is cleared, with a line, because it is not any other route's to clear and a pull is refused for it;
+#   (b) a staged entry of exactly the landed blob whose file is gone (`AD`) is cleared, with a line, because a pull that does not change the path leaves it behind as a deletion, and a later one that does is refused for it;
 #       (b2) CONTROL: a staged entry of ANOTHER blob whose file is gone is left;
 #   (c) a landing run from a linked worktree, the main checkout holding exactly what landed and also a local change (so it is left untouched): the Note it prints says the
 #       clear of an exact copy is the one in the checkout the landing ran in, not this one's.
@@ -780,13 +780,18 @@ case_a_clear_of_a_copy_the_head_lacks_leaves_no_half_state_and_names_a_staged_en
   local L="kwt__clear_absent_copies puts back the entry it dropped when the file cannot be removed and says so, clears a staged exact entry whose file is gone (leaving another blob's), and kwt_finalize's Note says the clear of an exact copy is the landing checkout's"
   make_sandbox
   publish_sandbox
-  local out rc c wt="$SB_TMP/side-a" wt2="$SB_TMP/side-c" rel stg first tracked
+  local out rc c wt="$SB_TMP/side-a" wt2="$SB_TMP/side-c" rel stg first tracked probe="$SB_TMP/ro-probe"
+  # Row (a) needs a directory this user cannot remove a file from: root can, so the case is skipped there, with its reason.
+  mkdir -p "$probe" && : > "$probe/f" && chmod a-w "$probe"; rm -f "$probe/f" 2>/dev/null
+  if [ ! -e "$probe/f" ]; then chmod u+w "$probe"; skp "$L" "this user can remove a file from a read-only directory (root, or a filesystem that ignores the mode), so the half-state of row (a) cannot be made"; teardown; return; fi
+  chmod u+w "$probe"
   first="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
   mkdir -p "$SB_WORK/ro" "$SB_WORK/notes"
   printf 'landed in a directory the checkout cannot write\n' > "$SB_WORK/ro/seed.md"
+  printf 'landed, and named by the ignore rules of the checkout it is cleared from\n' > "$SB_WORK/ro/seed2.ign"
   printf 'landed and then deleted from the checkout\n' > "$SB_WORK/notes/gone.md"
   printf 'landed, and the checkout stages another blob\n' > "$SB_WORK/notes/other.md"
-  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "three notes" ro/seed.md notes/gone.md notes/other.md 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role Dev --message "four notes" ro/seed.md ro/seed2.ign notes/gone.md notes/other.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   c="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
@@ -795,9 +800,11 @@ case_a_clear_of_a_copy_the_head_lacks_leaves_no_half_state_and_names_a_staged_en
   git -C "$SB_WORK" worktree add -q --detach "$wt" "$first" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the linked worktree at the commit before"
   mkdir -p "$wt/ro" "$wt/notes"
   git -C "$SB_WORK" show "$c:ro/seed.md" > "$wt/ro/seed.md"
+  git -C "$SB_WORK" show "$c:ro/seed2.ign" > "$wt/ro/seed2.ign"
   git -C "$SB_WORK" show "$c:notes/gone.md" > "$wt/notes/gone.md"
   printf 'a blob the landing did not write\n' > "$wt/notes/other.md"
   git -C "$wt" add -- ro/seed.md notes/gone.md notes/other.md
+  printf '*.ign\n' >> "$wt/.gitignore"; git -C "$wt" add -f -- ro/seed2.ign   # an ignored path, staged with -f: git add refuses it once its entry is dropped
   rm -f "$wt/notes/gone.md" "$wt/notes/other.md"
   [ "$(git -C "$wt" status --porcelain -- notes/gone.md | cut -c1-2)" = 'AD' ] || _fixture_die "${FUNCNAME[0]}: the premise of (b), a staged entry whose file is gone, is not state AD"
   chmod a-w "$wt/ro"
@@ -809,9 +816,12 @@ case_a_clear_of_a_copy_the_head_lacks_leaves_no_half_state_and_names_a_staged_en
     [ "$stg" = "$(git -C "$SB_WORK" rev-parse "$c:ro/seed.md")" ] || cf "(a) the file could not be removed and its staged entry was dropped anyway (half-state: unstaged, but still there): entry=[$stg]"
     printf '%s\n' "$out" | grep -F "ro/seed.md" | grep -F 'left' >/dev/null || cf "(a) no line says the copy of ro/seed.md was left because it could not be removed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   else
-    [ "$(id -u)" -ne 0 ] || cf "(a) (control) the file is gone though the directory was read-only and this user is not root"
     cf "(a) (control) the read-only directory did not stop the removal, so the half-state was not reached (the file is gone)"
   fi
+  # (a2) the same for a path the ignore rules name: its entry must come back too, and the line must not claim it did if it did not
+  stg="$(git -C "$wt" ls-files --stage -- ro/seed2.ign | awk '{ print $2 }')"
+  [ "$stg" = "$(git -C "$SB_WORK" rev-parse "$c:ro/seed2.ign")" ] || cf "(a2) the entry of an ignored path was not put back (git add refuses such a path): entry=[$stg]"
+  printf '%s\n' "$out" | grep -F 'ro/seed2.ign' | grep -F 'staged as it was' >/dev/null || cf "(a2) no line says the ignored path was left staged as it was: $(printf '%s' "$out" | grep -F seed2 | cut -c1-300)"
   # (b) the staged exact entry with no file is cleared, with a line; (b2) another blob's entry is left
   [ -z "$(git -C "$wt" ls-files --stage -- notes/gone.md)" ] || cf "(b) the staged entry of exactly the landed blob, whose file is gone, was not cleared"
   printf '%s\n' "$out" | grep -F "notes/gone.md" >/dev/null || cf "(b) no line names notes/gone.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
