@@ -392,7 +392,7 @@ case_finish_pr_verdict_refusal_comes_before_the_mutant_runs() {
 # CASE - AN ARMED LEVER WITH NO CARD TO RUN IT AGAINST SAYS SO.
 # The line `MUTANT_CHECK: did not run - the card is not in progress/dev_complete/ on the trunk` was printed before any card sat in that column whether or not
 # MUTANT_CMD was declared, so a dry read on a freshly snapshotted arm read the same in the lever arm and in the control arm and proved nothing about whether the
-# command was armed (a run-9b finding). With MUTANT_CMD declared, the line names it and says there is no card to run it against; undeclared, it is the old line.
+# command was armed (found by a dogfood run). With MUTANT_CMD declared, the line names it and says there is no card to run it against; undeclared, it is the old line.
 # =============================================================================
 case_finish_pr_mutant_line_says_armed_when_no_card_is_in_dev_complete() {
   cf_reset
