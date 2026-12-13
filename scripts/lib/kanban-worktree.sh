@@ -1027,7 +1027,7 @@ KWT_FFERR_EOF
       _lc_landed="$(kwt__landed_paths "$post_head" | tr '\0' '\n')"
       while IFS= read -r -d '' _lc_r; do
         case "$_lc_r" in *$'\n'*) continue ;; esac
-        printf '%s\n' "$_lc_landed" | grep -qxF -- "$_lc_r" && continue
+        grep -qxF -- "$_lc_r" <<< "$_lc_landed" && continue
         _lc_stg="$_lc_stg $(kwt__sq "$_lc_r")"
       done < <(git -C "$MAIN_ROOT" diff --cached --no-renames --name-only -z --diff-filter=A 2>/dev/null)
       # kit-route: git rm --cached => the operator's act, named so in this Note:
