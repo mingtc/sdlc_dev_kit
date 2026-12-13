@@ -885,6 +885,34 @@ KWT_CLEAR_EOF
   return 0
 }
 
+# kwt__clear_absent_copies <checkout root> <landed commit> — in that checkout, remove each copy of a path <landed commit> added or changed that the checkout's
+# HEAD LACKS, when the copy is the blob <landed commit> holds there: its object id (hash-object, what `git add` would store) is that blob's, its raw bytes
+# are what checking the commit out writes, and the index holds no entry for the path or an entry of that same blob. The blob is read from the commit this
+# landing pushed, never from the trunk as it stands later. Nothing is lost: the trunk holds it. WHY: in a checkout whose HEAD lacks the path,
+# `git checkout <remote>/<trunk> -- <path>` STAGES it, a staged add outlives the trunk moving the path, and the unattended profile allows nothing that
+# unstages one (ARMS6: a main checkout 46 commits behind with the card staged). Path by path, whether or not a fast-forward follows. Left as they are:
+# a path HEAD has, a copy that differs, a staged entry of another blob, a symlink, a path holding a newline. One line per path it removes, naming it.
+kwt__clear_absent_copies() {
+  local root="$1" c="$2" rel want idx short
+  [ -n "$root" ] && [ -n "$c" ] || return 0
+  short="$(git -C "$KWT" rev-parse --short "$c" 2>/dev/null || echo "$c")"
+  while IFS= read -r -d '' rel; do
+    case "$rel" in *$'\n'*) continue ;; esac
+    [ -f "$root/$rel" ] && [ ! -L "$root/$rel" ] || continue
+    git -C "$root" rev-parse --verify --quiet "HEAD:$rel" >/dev/null 2>&1 && continue
+    want="$(git -C "$KWT" rev-parse --verify --quiet "$c:$rel" 2>/dev/null || true)"
+    [ -n "$want" ] || continue
+    [ "$(git -C "$root" hash-object -- "$rel" 2>/dev/null || true)" = "$want" ] || continue
+    git -C "$root" cat-file --filters "$c:$rel" 2>/dev/null | cmp -s - "$root/$rel" || continue
+    idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$root" ls-files --stage -- "$rel" 2>/dev/null | awk 'NR==1 {print $2}' || true)"
+    [ -z "$idx" ] || [ "$idx" = "$want" ] || continue
+    if [ -n "$idx" ]; then GIT_LITERAL_PATHSPECS=1 git -C "$root" rm -q --cached -f -- "$rel" >/dev/null 2>&1 || continue; fi
+    rm -f -- "$root/$rel" || continue
+    echo "Cleared $(kwt__sq "$rel") from this checkout: it held exactly the blob $short landed, and this checkout's HEAD lacks the path, so the trunk holds it."
+  done < <(kwt__landed_paths "$c")
+  return 0
+}
+
 # ---------------------------------------------------------------------------
 # Finalize: push the worktree's HEAD to the trunk, then keep the operator's
 # view / local branch ref current:
@@ -984,11 +1012,15 @@ KWT_FFERR_EOF
         fi
       fi
     else
-      local _lc_paths="" _lc_r
+      # A copy of a path the checkout's HEAD has gets the checkout route; one of a path HEAD lacks never does (it would stage it: kwt__clear_absent_copies).
+      local _lc_paths="" _lc_new="" _lc_r
       while IFS= read -r -d '' _lc_r; do
-        [ -n "$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" status --porcelain -- "$_lc_r" 2>/dev/null)" ] && _lc_paths="$_lc_paths $(kwt__sq "$_lc_r")"
+        [ -n "$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" status --porcelain -- "$_lc_r" 2>/dev/null)" ] || continue
+        if git -C "$MAIN_ROOT" rev-parse --verify --quiet "HEAD:$_lc_r" >/dev/null 2>&1; then _lc_paths="$_lc_paths $(kwt__sq "$_lc_r")"; else _lc_new="$_lc_new $(kwt__sq "$_lc_r")"; fi
       done < <(kwt__landed_paths "$post_head")
-      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then, from the main checkout ($MAIN_ROOT), clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}"
+      local _lc_newt=""
+      [ -z "$_lc_new" ] || _lc_newt=" Its copy of${_lc_new}, a path its HEAD lacks, gets no checkout route (that would stage it): register-commit.sh removes a copy holding exactly what it landed, removing any other is the operator's act, and then git pull --ff-only levels the checkout once nothing else there is dirty."
+      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then, from the main checkout ($MAIN_ROOT), clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}${_lc_newt}"
     fi
     # The looks-pushed check: this op pushed only the kanban worktree's commit, and a
     # hand-made trunk commit in the main checkout may still be local.

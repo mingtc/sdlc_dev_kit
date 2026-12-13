@@ -70,6 +70,7 @@
       "Bash(git rev-parse:*)",
       "Bash(git merge-base:*)",
       "Bash(git ls-files:*)",
+      "Bash(git ls-tree:*)",
       "Bash(git ls-remote:*)",
       "Bash(git check-ignore:*)",
       "Bash(ls:*)"

@@ -11,8 +11,11 @@
 # the machinery move-issue.sh uses for a board move, for any metadata path instead of only progress/.
 #
 # YOUR CHECKOUT AFTER A LANDING: a copy that holds exactly what landed is cleared when the fast-forward follows (the move
-# machinery's kwt__clear_landed_copies says so in a Note). Any other edited or untracked copy stays, and a later
-# `git pull --ff-only` is refused for it until you discard it: `git checkout -- <path>`, or delete the file if it was untracked.
+# machinery's kwt__clear_landed_copies says so in a Note). A copy of a path your checkout's HEAD lacks that holds exactly the
+# blob this landing pushed (untracked, or staged as that blob) is removed whether or not a fast-forward follows, one line a
+# path, because the only route that would clear it there stages it (kwt__clear_absent_copies). Any other edited or untracked
+# copy stays, and a later `git pull --ff-only` is refused for it until you discard it: `git checkout -- <path>`, or delete
+# the file if it was untracked.
 #
 # Usage:
 #   ./scripts/register-commit.sh --role <R> --message "..." <path>... [--delete] [--discard-dirty]
@@ -623,14 +626,25 @@ kwt_finalize || exit 1   # exit-class: internal
 _paths_tok="$(IFS=,; echo "${CHANGED[*]}")"
 kit_progress "register-commit.sh" status "landed ${#CHANGED[@]} metadata path(s) as ${ROLE}" "paths=${_paths_tok}" >/dev/null 2>&1 || true
 echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${MESSAGE}\""
-# A copy of a landed path that held exactly the landed bytes was cleared in the main checkout (kwt_finalize); what remains is a copy there that
-# differed, or one in another checkout: name the ones git sees as modified or untracked, because a later pull is refused for them until the copy is cleared.
+# THIS checkout's copy of a path its HEAD lacks, holding exactly the blob this landing pushed (untracked, or staged as that blob), is removed, one line a path
+# (lib/kanban-worktree.sh kwt__clear_absent_copies says why): no route can clear it here without staging it. Whether or not the main checkout was fast-forwarded.
+_landed_full="$(git -C "$KWT" rev-parse --verify --quiet "${KWT_LANDED_SHA:-none}^{commit}" 2>/dev/null || true)"
+_cleared="$(kwt__clear_absent_copies "$CALLER_ROOT" "$_landed_full")"
+if [ -n "$_cleared" ]; then
+  printf '%s\n' "$_cleared"
+  [ "$(git -C "$CALLER_ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)" != "$DEFAULT_BRANCH" ] \
+    || echo "Note: git pull --ff-only brings what was cleared back into this checkout, once nothing else in it is dirty."
+fi
+# A copy of a landed path that held exactly the landed bytes was cleared above or in the main checkout (kwt_finalize); what remains is a copy that
+# differed, or one in a checkout that was not cleared: name the ones git sees as modified or untracked, because a later pull is refused for them until the copy is cleared.
 # Up to three paths get a line each; more than three get one line per kind of copy (a count, then every path quoted), so a landing of forty-five
-# paths prints three lines, not forty-five.
-_n_untr=0; _n_stag=0; _n_edit=0; _l_untr=""; _l_stag=""; _l_edit=""
+# paths prints four lines at most, not forty-five.
+_n_untr=0; _n_stag=0; _n_edit=0; _n_abs=0; _l_untr=""; _l_stag=""; _l_edit=""; _l_abs=""
+_head_has() { git -C "$CALLER_ROOT" rev-parse --verify --quiet "HEAD:$1" >/dev/null 2>&1; }
 for rel in "${CHANGED[@]}"; do
   [ -e "$CALLER_ROOT/$rel" ] || continue
   _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
+  [ -z "$_st" ] || _head_has "$rel" || { _n_abs=$((_n_abs + 1)); _l_abs="$_l_abs $(kwt__sq "$rel")"; continue; }
   case "$_st" in
     "") ;;
     "??") _n_untr=$((_n_untr + 1)); _l_untr="$_l_untr $(kwt__sq "$rel")" ;;
@@ -638,14 +652,22 @@ for rel in "${CHANGED[@]}"; do
     *) _n_edit=$((_n_edit + 1)); _l_edit="$_l_edit $(kwt__sq "$rel")" ;;
   esac
 done
-# One route clears all three kinds and is a rule the unattended profile allows: it overwrites the copy with what the trunk now holds.
+# Where the checkout's HEAD HAS the path, one route clears an edited, staged or untracked copy and is a rule the unattended profile allows: it overwrites
+# the copy with what the trunk now holds, and `git checkout HEAD -- <path>` stays a way back. Where HEAD LACKS the path it would stage the copy, and a staged
+# add outlives the trunk moving the path (ARMS6), so such a copy gets no checkout route: the one left here differs from what landed.
 _clear="git checkout $KWT_REMOTE/$DEFAULT_BRANCH --"
 _warn="A copy that differs from what was landed holds work the trunk lacks: land it first."
-if [ $((_n_untr + _n_stag + _n_edit)) -le 3 ]; then
+_absw="is a path this checkout's HEAD lacks and is not exactly what landed (its bytes or its staged entry differ), so it was left, with no checkout route (that would stage it). If it holds work the trunk lacks, land it first"
+if [ $((_n_untr + _n_stag + _n_edit + _n_abs)) -le 3 ]; then
   for rel in "${CHANGED[@]}"; do
     [ -e "$CALLER_ROOT/$rel" ] || continue
     _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
     _q="$(kwt__sq "$rel")"
+    if [ -n "$_st" ] && ! _head_has "$rel"; then
+      # kit-route: git rm --cached => the operator's act, named so in this Note:
+      echo "Note: your checkout's copy of $_q $_absw; unstaging or removing it is the operator's act (git rm --cached $_q): file it through ./scripts/ask.sh and carry on."
+      continue
+    fi
     case "$_st" in
       "") ;;
       "??") echo "Note: your checkout still holds an untracked $_q that the trunk now tracks. $_warn Then clear it ($_clear $_q) or a pull is refused." ;;
@@ -657,11 +679,14 @@ else
   [ "$_n_untr" -eq 0 ] || echo "Note: your checkout still holds $_n_untr untracked path(s) that the trunk now tracks. $_warn Then clear them ($_clear$_l_untr) or a pull is refused."
   [ "$_n_stag" -eq 0 ] || echo "Note: your checkout still holds $_n_stag staged cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_stag) or a pull is refused."
   [ "$_n_edit" -eq 0 ] || echo "Note: your checkout still holds $_n_edit edited cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_edit) or a pull is refused."
+  # kit-route: git rm --cached => the operator's act, named so in this Note:
+  [ "$_n_abs" -eq 0 ] || echo "Note: each of your checkout's $_n_abs cop(ies) of$_l_abs $_absw; unstaging or removing one is the operator's act (git rm --cached <path>): file it through ./scripts/ask.sh and carry on."
 fi
-# Remember what this checkout landed, per path: the base of its next stale check.
+# Remember what this checkout landed, per path: the base of its next stale check. Read from the kanban worktree's landed copy, which exists for every
+# landed path whether or not this checkout's own copy was cleared above (a --delete path has none, and is skipped as before).
 if [ -n "$LANDED_LOG" ]; then
   for rel in "${CHANGED[@]}"; do
-    if [ -f "$CALLER_ROOT/$rel" ]; then
+    if [ -f "$KWT/$rel" ]; then
       _b="$(git -C "$KWT" hash-object -- "$rel" 2>/dev/null || true)"
       # Beside the landed blob, the trunk's copy before this landing (an empty blob where it had none): what this landing added is the difference.
       _pre=""; [ -z "$TIP" ] || _pre="$(git -C "$KWT" rev-parse --verify --quiet "$TIP:$rel" 2>/dev/null || true)"
