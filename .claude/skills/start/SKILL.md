@@ -63,7 +63,7 @@ Before deciding which path to take, look for what already exists:
   absence on an otherwise-running project is itself a finding worth surfacing.
 
 `check-board.sh`'s arm `[g]` verdict on **has day one finished** picks the path below. It reads
-shape, not every blank: an `AGENTS.md` still reading as the template is unfinished whatever it
+shape, not every blank: an `AGENTS.md` reading as the template is unfinished whatever `[g]`
 says.
 
 ## 3. Day one has not finished — walk `process/SEED.md`
