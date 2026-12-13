@@ -1971,6 +1971,14 @@ exit 12 # exit-class: fallback
 # .
 exit 13 # exit-class: fallback
 exit 9 # exit-class: predicate
+case "$1" in --ask) ASK=1 ;; esac
+if [ "$ASK" -eq 1 ]; then
+  exit 10 # exit-class: predicate
+fi
+if [ -n "$q" ]; then exit 11; fi # exit-class: predicate
+if [ "${ASK}" -eq 1 ]; then exit 14; fi # exit-class: predicate
+if [ "$ASKED" -eq 1 ]; then exit 15; fi # exit-class: predicate
+exit 16 # exit-class: predicate
 PLANT
   local got want
   got="$(_exit_census "$tmp" planted.sh)"
@@ -1978,7 +1986,9 @@ PLANT
                         'usage-marker planted.sh:11' 'internal planted.sh:12' 'bare planted.sh:13' \
                         'bare planted.sh:14' 'bare planted.sh:15' 'bare planted.sh:16' \
                         'bare planted.sh:18' 'internal planted.sh:19' 'bare planted.sh:20' \
-                        'fallback planted.sh:21' 'bare planted.sh:34' 'predicate planted.sh:35')"
+                        'fallback planted.sh:21' 'bare planted.sh:34' 'bare planted.sh:35' \
+                        'predicate planted.sh:38' 'bare planted.sh:40' 'predicate planted.sh:41' \
+                        'bare planted.sh:42' 'bare planted.sh:43')"
   rm -rf "$tmp"
   [ "$got" = "$want" ] \
     || cf "(instrument) the exit census misread its planted control — want [$(printf '%s' "$want" | tr '\n' '|')], got [$(printf '%s' "$got" | tr '\n' '|')]; every verdict below is untrustworthy"
@@ -2027,6 +2037,21 @@ EOF3
     [ "$after" -eq $(( before + 1 )) ] \
       || cf "(ablation) breaking the '$k' classification of $prel:$pline left $after bare exit(s) in that file (was $before, want $(( before + 1 ))) — the census does not go red when a classification is removed"
   done
+  # A predicate's marker is not enough: disarm every `--<flag>)` arm's assignment in a real predicate's file, marker
+  # kept, and its exit must turn bare (at least one more: every predicate in that file loses its flag).
+  pick="$(printf '%s\n' "$sites" | grep '^predicate ' | sed -n '1p')"
+  if [ -n "$pick" ]; then
+    prel="$(printf '%s' "$pick" | awk '{print $2}')"; prel="${prel%:*}"
+    abl="$(mktemp -d)"; _scratch_register "$abl"; mkdir -p "$abl/$(dirname "$prel")"
+    before="$(_exit_census "$REAL_REPO_ROOT" "$prel" | grep -c '^bare ' || true)"
+    awk '{ t = $0; o = ""
+           while (match(t, /--[A-Za-z0-9][A-Za-z0-9-]*\)[[:space:]]*[A-Za-z_][A-Za-z0-9_]*=/)) { o = o substr(t, 1, RSTART + RLENGTH - 2) "_unarmed="; t = substr(t, RSTART + RLENGTH) }
+           print o t }' "$REAL_REPO_ROOT/$prel" > "$abl/$prel"
+    after="$(_exit_census "$abl" "$prel" | grep -c '^bare ' || true)"
+    rm -rf "$abl"
+    [ "$after" -gt "$before" ] \
+      || cf "(ablation) disarming the --<flag>) arms of $prel, every predicate marker kept, left $after bare exit(s) (was $before) — the census takes a predicate on its comment alone"
+  fi
 
   local nu ni nf np
   nu="$(printf '%s\n' "$sites" | grep -c '^usage-' || true)"; ni="$(printf '%s\n' "$sites" | grep -c '^internal ' || true)"

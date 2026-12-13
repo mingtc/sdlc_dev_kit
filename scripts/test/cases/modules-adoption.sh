@@ -2173,7 +2173,9 @@ case_a_disable_names_a_gone_blocks_host_only_when_the_block_changed() {
 #   the module record, and releases it when it ends.
 #   (a) a lock held by a live process: the upgrade refuses (module-busy, status 1, the holder's pid and the lock to remove in the text) and writes
 #       nothing, and the other run's lock is still there;  (b) a lock whose holder is gone is taken over: the upgrade completes and leaves no lock;
-#   (c) an upgrade over a free lock completes and leaves no lock;  (d) a project that records no module is locked too, so a first enable cannot race it.
+#   (c) an upgrade over a free lock completes and leaves no lock;  (d) a project that records no module is locked too, so a first enable cannot race it;
+#   (e) the record a killed run left staged, which a rerun or --finish carries out (finish_module_records), is written under the lock too: with a
+#       live holder, each refuses (module-busy, status 1) and leaves the record unwritten and the holder's lock in place.
 # =============================================================================
 case_an_upgrade_takes_the_module_lock_an_enable_takes() {
   cf_reset
@@ -2215,6 +2217,44 @@ case_an_upgrade_takes_the_module_lock_an_enable_takes() {
   [ "$_mu_rc" -eq 0 ] || cf "(c) an upgrade over a free lock exited $_mu_rc: $(_mu_flat)"
   gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
   [ ! -e "$gd/kit-module.lock" ] || cf "(c) the upgrade left its lock behind"
+  teardown
+  # (e) finish_module_records takes the lock on its own: kill a run between the checklist and the record, then rerun and --finish under a live holder
+  _mu_pair
+  _mu_new_version
+  _md_make_count_shim
+  local run="$SB_TMP/run" run2="$SB_TMP/run2" rootp pts n nf="" how out rc
+  rm -rf "$run"; cp -R "$SB_WORK" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"
+  _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace"
+  pts="$(_md_kill_points "$SB_TMP/trace" "$rootp" 'process/MODULES|UPGRADE-CHECKLIST|module-records')"
+  for n in $pts; do
+    rm -rf "$run"; cp -R "$SB_WORK" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
+    _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" KILL_COUNT="$SB_TMP/count"
+    if [ -f "$run/process/UPGRADE-CHECKLIST.md" ] && [ -d "$run/.kit-upgrade/module-records" ] \
+      && ! grep -F -x "module example $MU_NEWVER" "$run/process/MODULES" >/dev/null; then nf="$n"; break; fi
+  done
+  if [ -z "$nf" ]; then cf "(e) (control) no kill point left the record's work order staged after the checklist was written"; else
+    sleep 60 & live=$!
+    for how in rerun finish; do
+      rm -rf "$run2"; cp -R "$run" "$run2"
+      gd="$(git -C "$run2" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$run2/$gd" ;; esac
+      mkdir "$gd/kit-module.lock"; printf '%s\n' "$live" > "$gd/kit-module.lock/pid"
+      rm -rf "$SB_TMP/rec-e"; rc=0
+      if [ "$how" = rerun ]; then
+        out="$( cd "$MU_ELSE" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec-e" "$MU_NEW/scripts/kit-upgrade.sh" --into "$run2" 2>&1 </dev/null )" || rc=$?
+      else
+        sed -i.bak -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$run2/process/UPGRADE-CHECKLIST.md"; rm -f "$run2/process/UPGRADE-CHECKLIST.md.bak"
+        git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null -C "$run2" add -A >/dev/null 2>&1
+        git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null -C "$run2" commit -q -m "the upgrade, marked" >/dev/null 2>&1
+        out="$( cd "$run2" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec-e" ./scripts/kit-upgrade.sh --finish --into "$run2" 2>&1 </dev/null )" || rc=$?
+      fi
+      [ "$rc" -eq 1 ] || cf "(e $how) with a live process holding the module lock, the $how of a killed upgrade exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+      [ "$(cat "$SB_TMP"/rec-e/*.tsv 2>/dev/null | grep -c 'refusal=module-busy' || true)" -eq 1 ] || cf "(e $how) no single refusal=module-busy record: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+      grep -F -x "module example $MU_NEWVER" "$run2/process/MODULES" >/dev/null && cf "(e $how) the record was written while another process held the module lock"
+      [ -d "$run2/.kit-upgrade/module-records" ] || cf "(e $how) the staged work order is gone after a refused $how"
+      [ "$(cat "$gd/kit-module.lock/pid" 2>/dev/null)" = "$live" ] || cf "(e $how) the holder's lock was removed or taken"
+    done
+    kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
+  fi
   teardown
   # (d) a project that records no module is locked too: a first enable must not race an upgrade
   make_sandbox

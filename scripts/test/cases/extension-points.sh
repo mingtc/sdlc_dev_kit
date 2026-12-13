@@ -168,7 +168,7 @@ _rt_move() {  # <id> <role> -> _rt_rc, _rt_out; the refusal record is in $SB_TMP
 }
 case_the_movers_role_check_reads_the_trunks_layers_not_the_checkouts() {
   cf_reset
-  local L="a role declared only in the checkout's process/ROLES is refused by move-issue.sh BEFORE the board is touched, naming the push as the next act, and is accepted once it is on the trunk"
+  local L="a role declared only in the checkout's process/ROLES is refused by move-issue.sh BEFORE the board is touched, naming the landing on the trunk as the next act, and is accepted once it is on the trunk"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local role="Zebra" id="$SB_PREFIX-713" dirty
@@ -184,6 +184,9 @@ case_the_movers_role_check_reads_the_trunks_layers_not_the_checkouts() {
   grep -q 'refusal=role-not-on-trunk' "$SB_TMP/rt-rec-$_rt_n"/*.tsv 2>/dev/null \
     || cf "(a) the refusal is not the pre-mutation role-not-on-trunk one (exit $_rt_rc): $(printf '%s' "$_rt_out" | tail -4 | tr '\n' '|')"
   [[ "$_rt_out" == *"Next:"* ]] || cf "(a) the refusal names no next act: $_rt_out"
+  # One wording for adding a role, the one kit_role_add_hint gives: land the declaration on the trunk.
+  [[ "$_rt_out" == *"Next: land the process/ROLES line"*"on the trunk"* ]] || cf "(a) the Next: does not say to land the declaration on the trunk: $(printf '%s' "$_rt_out" | tail -4 | tr '\n' '|')"
+  [[ "$_rt_out" == *"push the process/ROLES line"* ]] && cf "(a) the Next: still says to push the declaration, where adding a role says to land it"
   origin_has_path "progress/in_progress/$id-trunkroles.md" && cf "(a) the card reached in_progress/ on the trunk"
   dirty="$(git -C "$SB_WORK/.kanban-wt" status --porcelain 2>/dev/null || true)"
   [ -z "$dirty" ] || cf "(a) the refusal left the kanban worktree dirty: $dirty"
@@ -228,6 +231,8 @@ case_the_movers_role_refusal_says_the_trunk_was_not_read_when_the_sync_was_offli
   [[ "$_rt_out" == *"could not be read"* ]] || cf "(a) the refusal does not say the trunk could not be read: $_rt_out"
   [[ "$_rt_out" == *"is declared in this checkout but not on"* ]] && cf "(a) the refusal still claims the role is not on the trunk: $_rt_out"
   [[ "$_rt_out" == *"Next:"*"run this again"* || "$_rt_out" == *"Next:"*"re-run"* ]] || cf "(a) the Next: names no act that can be done offline: $_rt_out"
+  [[ "$_rt_out" == *"push it to"* ]] && cf "(a) the Next: still says to push a checkout-only declaration, where adding a role says to land it: $_rt_out"
+  [[ "$_rt_out" == *"land the process/ROLES line"*"on the trunk"* ]] || cf "(a) the Next: does not say to land a checkout-only declaration on the trunk: $_rt_out"
   [ -z "$(git -C "$SB_WORK/.kanban-wt" status --porcelain 2>/dev/null)" ] || cf "(a) the refusal left the kanban worktree dirty"
   git -C "$SB_WORK" remote set-url origin "$url"
   _rt_move "$b" "$role"
@@ -242,7 +247,7 @@ case_the_movers_role_refusal_says_the_trunk_was_not_read_when_the_sync_was_offli
 #   checkout, so a role declared only there passed, the hook in the kanban worktree (a copy of the
 #   trunk) then refused the commit, and the worktree was left holding the half-made move that blocks
 #   every later board operation. Each now refuses after the sync and before any write, as the mover's
-#   second check does: naming the push while the trunk was read, and saying the trunk could not be
+#   second check does: naming the landing on the trunk while the trunk was read, and saying the trunk could not be
 #   read, under its own rule, when the sync was offline. One driver runs the three phases per script:
 #   (a) online, (b) offline, (c) once the role is on the trunk the same call is accepted.
 #   Each case sets the project's relative hooksPath, which is what makes the hook read the worktree.
@@ -291,7 +296,7 @@ _ru_archive_untouched() { origin_has_path "progress/qa_complete/$_ru_id-arch.md"
 _ru_archive_done() { origin_has_path "progress/done/$_ru_id-arch.md"; }
 case_archive_refuses_a_role_only_the_checkout_declares_before_it_writes() {
   cf_reset
-  local L="archive.sh refuses a role tag only this checkout declares before it moves anything, naming the push while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean, and sweeps once the trunk declares the role"
+  local L="archive.sh refuses a role tag only this checkout declares before it moves anything, naming the landing on the trunk while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean, and sweeps once the trunk declares the role"
   make_sandbox
   _ru_id="$SB_PREFIX-731"
   seed_issue qa_complete "$_ru_id" arch chore "A card the sweep retires"
@@ -306,7 +311,7 @@ _ru_subnew_untouched() { ! origin_has_path "progress/subtasks/$_ru_id/todo/$_ru_
 _ru_subnew_done() { origin_has_path "progress/subtasks/$_ru_id/todo/$_ru_id-s1-slice.md"; }
 case_subtask_new_refuses_a_role_only_the_checkout_declares_before_it_writes() {
   cf_reset
-  local L="subtask.sh new refuses a role tag only this checkout declares before it writes the slice, naming the push while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean, and mints once the trunk declares the role"
+  local L="subtask.sh new refuses a role tag only this checkout declares before it writes the slice, naming the landing on the trunk while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean, and mints once the trunk declares the role"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   mkdir -p "$SB_WORK/.claude/templates"
@@ -324,7 +329,7 @@ _ru_submove_untouched() { origin_has_path "progress/subtasks/$_ru_id/todo/$_ru_i
 _ru_submove_done() { origin_has_path "progress/subtasks/$_ru_id/in_progress/$_ru_id-s1-slice.md"; }
 case_subtask_move_refuses_a_role_only_the_checkout_declares_before_it_writes() {
   cf_reset
-  local L="subtask.sh move refuses a --role only this checkout declares before it moves the slice, naming the push while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean, and moves once the trunk declares the role"
+  local L="subtask.sh move refuses a --role only this checkout declares before it moves the slice, naming the landing on the trunk while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean, and moves once the trunk declares the role"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   mkdir -p "$SB_WORK/.claude/templates"
@@ -345,7 +350,7 @@ _ru_fpr_untouched() { origin_has_path "progress/dev_complete/$_ru_id-land.md" &&
 _ru_fpr_done() { origin_has_path "progress/qa_complete/$_ru_id-land.md" && origin_has_path "CHANGE.txt"; }
 case_finish_pr_refuses_a_role_only_the_checkout_declares_before_it_merges() {
   cf_reset
-  local L="finish-pr.sh refuses a FINISH_PR_ROLE only this checkout declares before it squash-merges anything, naming the push while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean, and lands once the trunk declares the role"
+  local L="finish-pr.sh refuses a FINISH_PR_ROLE only this checkout declares before it squash-merges anything, naming the landing on the trunk while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean, and lands once the trunk declares the role"
   make_sandbox
   _ru_id="$SB_PREFIX-734"
   seed_issue dev_complete "$_ru_id" land chore "A card to land" "feature/$_ru_id-work"
@@ -414,7 +419,7 @@ _ru_rc_untouched() { ! origin_has_path "docs/zebra-entry.md"; }
 _ru_rc_done() { origin_has_path "docs/zebra-entry.md"; }
 case_register_commit_refuses_a_role_only_the_checkout_declares_before_it_commits() {
   cf_reset
-  local L="register-commit.sh refuses a role tag only this checkout declares before it commits, naming the push while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean (the overlay undone), and lands once the trunk declares the role"
+  local L="register-commit.sh refuses a role tag only this checkout declares before it commits, naming the landing on the trunk while the trunk was read and the trunk-unread rule offline, leaves the kanban worktree clean (the overlay undone), and lands once the trunk declares the role"
   make_sandbox
   publish_sandbox
   git -C "$SB_WORK" config core.hooksPath scripts/githooks >/dev/null 2>&1

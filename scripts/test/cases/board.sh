@@ -3303,6 +3303,9 @@ case_unpushed_commit_refusal_names_each_commit_and_does_not_call_them_an_ops() {
   printf '%s\n' "$nxt" | grep -F 'announced' >/dev/null && cf "(e) the Next: offers the subject's shape as the test for publishing"
   printf '%s\n' "$nxt" | grep -F 'Commits that did NOT land' >/dev/null || cf "(e) the Next: does not name a failed op's 'Commits that did NOT land' list as the test"
   printf '%s\n' "$nxt" | grep -F 'carries the same author' >/dev/null || cf "(e) the Next: does not say a hand commit carries the same author"
+  # One reading: publishing is the operator's act, so the condition for it is the operator's criterion, not a step the reader takes.
+  printf '%s\n' "$nxt" | grep -F "The operator's criterion for publishing" >/dev/null || cf "(e) the Next: does not state the failed-op condition as the operator's criterion: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-600)"
+  printf '%s\n' "$nxt" | grep -E '^[[:space:]]*Publish only if' >/dev/null && cf "(e) the Next: still tells the reader to publish, after calling publishing the operator's act"
   # Local trunk work is recognised by one command and published from the main checkout.
   printf '%s\n' "$nxt" | grep -F "git log origin/$SB_TRUNK..$SB_TRUNK" >/dev/null || cf "(f) the Next: does not name 'git log origin/$SB_TRUNK..$SB_TRUNK' as the test for local trunk work"
   printf '%s\n' "$nxt" | grep -F 'never through this worktree' >/dev/null || cf "(f) the Next: does not send local trunk work to the main checkout"
