@@ -894,6 +894,8 @@ KWT_CLEAR_EOF
 # deletes the file too, so it is no agent's route. Path by path, whether or not a fast-forward follows. Left as they are: a path HEAD has, a path git
 # reports no copy of (a path under a symlinked directory among them: git does not read past the link, so nothing outside the checkout is touched),
 # a copy that differs, a staged entry of another blob, a symlink, a path holding a newline. One line per path it removes, naming it.
+# THERE IS A WINDOW, as in kwt__clear_landed_copies: each copy is compared and later removed with no second comparison between, so a copy edited in
+# between is removed with its edit. It is a few git calls long, and what it removes is a copy of a blob the trunk holds.
 kwt__clear_absent_copies() {
   local root="$1" c="$2" rel want idx short
   [ -n "$root" ] && [ -n "$c" ] || return 0

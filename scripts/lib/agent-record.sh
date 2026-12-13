@@ -30,7 +30,7 @@
 #     Fetches <remote>'s refs/kit-agent/* into refs/kit-agent-remote/*, never over the local
 #     records. Never fatal.
 #
-#   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root>]
+#   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root> [<declared-hat> <role>]]
 #     Refuses (kit_refuse 1 qa-verdict-same-agent) when the identity recorded for the QA-verdict
 #     commit is one of the identities recorded for the branch's code commits
 #     (<trunk-rev>..<branch>). The QA-verdict commit is the newest commit on <trunk-rev> that changed
