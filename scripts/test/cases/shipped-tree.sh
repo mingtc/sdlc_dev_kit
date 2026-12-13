@@ -1874,23 +1874,46 @@ EOF2
 #   usage-nv      the exit sits inside the `need_val` guard, whose bytes must not change;
 #   usage-marker  the line carries `# exit-class: usage` (the usage call is on an earlier line);
 #   internal      the line carries `# exit-class: internal`;
-#   predicate     the line carries `# exit-class: predicate` (a status the caller asked for by a flag);
+#   predicate     the line carries `# exit-class: predicate` AND the exit sits inside an `if` whose
+#                 condition reads a variable that a `--<flag>)` case arm in the same file sets (the
+#                 status the caller asked for by a flag); a marker without that `if` is bare;
 #   fallback      the line carries `# exit-class: fallback` and a `kit_refuse` call stands within the
 #                 12 lines above it (the exit a hook keeps for when the helper cannot load);
 #   bare          none of these: a refusal that bypassed kit_refuse, or an exit nobody classified.
 # A refusal is not a kind here: it is a `kit_refuse` call, which the next-action census reads.
 # BLIND SPOTS: a bare `exit` (it relays `$?`), a library's `return N` (the return census below reads it), an `exit` inside a quoted
-# string that follows `;` or `{`, and a marker that states the wrong class (a reviewer's question).
+# string that follows `;` or `{`, and a marker that states the wrong class (a reviewer's question). For a predicate: an `elif`'s
+# own condition (the `if` it continues is the one read), an `if` opened inside a quoted string, and the other half of
+# PREDICATE (the run without the flag exits 0 on the same state), which no reading of the text can check.
 _exit_census() {
   local root="$1" rel; shift
   for rel in "$@"; do
     [ -f "$root/$rel" ] || continue
+    # Two passes over one file: the first collects the variables a `--<flag>)` case arm sets, the second classifies.
     awk -v rel="$rel" '
+      FNR == NR {
+        if ($0 !~ /^[[:space:]]*#/) {
+          t = $0
+          while (match(t, /--[A-Za-z0-9][A-Za-z0-9-]*\)[[:space:]]*[A-Za-z_][A-Za-z0-9_]*=/)) {
+            v = substr(t, RSTART, RLENGTH); sub(/^.*\)[[:space:]]*/, "", v); sub(/=$/, "", v); flagvar[v] = 1
+            t = substr(t, RSTART + RLENGTH)
+          }
+        }
+        next
+      }
       /^[[:space:]]*#/ { next }
       {
         s = $0
-        if (s ~ /(^|[;&|({[:space:]])kit_refuse[[:space:]]/) lastk = NR
+        if (s ~ /(^|[;&|({[:space:]])kit_refuse[[:space:]]/) lastk = FNR
         if (s ~ /^need_val\(\)/) innv = 1
+        # The `if`s this line opens, each flagged when its condition (up to `then`) reads a flag variable.
+        t = s
+        while (match(t, /(^|[;&|{]|[[:space:]]then|[[:space:]]else|[[:space:]]do)[[:space:]]*if[[:space:]]/)) {
+          t = substr(t, RSTART + RLENGTH); cond = t; ci = index(cond, "then"); if (ci) cond = substr(cond, 1, ci - 1)
+          fl = 0; for (v in flagvar) if (cond ~ ("[$][{]?" v "([^A-Za-z0-9_]|$)")) fl = 1
+          nif++; iff[nif] = fl
+        }
+        inflag = 0; for (i = 1; i <= nif; i++) if (iff[i]) inflag = 1
         rest = s; off = 0; found = 0
         while (match(rest, /(^|[;&|{]|[[:space:]]then|[[:space:]]else|[[:space:]]do)[[:space:]]*(builtin[[:space:]]+)?exit[[:space:]]+[^[:space:];&|)}]+/)) {
           m = substr(rest, RSTART, RLENGTH); at = off + RSTART
@@ -1904,12 +1927,14 @@ _exit_census() {
           else if (pre ~ /(^|[^A-Za-z0-9_-])usage[[:space:]]*(>&2|2>&1)?[[:space:]]*(;|&&|[|][|]|\)|$)/) kind = "usage-shape"
           else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*usage/) kind = "usage-marker"
           else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*internal/) kind = "internal"
-          else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*predicate/) kind = "predicate"
-          else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*fallback/ && lastk && NR - lastk <= 12) kind = "fallback"
-          print kind " " rel ":" NR
+          else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*predicate/ && inflag) kind = "predicate"
+          else if (s ~ /#[[:space:]]*exit-class:[[:space:]]*fallback/ && lastk && FNR - lastk <= 12) kind = "fallback"
+          print kind " " rel ":" FNR
         }
+        t = s
+        while (nif > 0 && match(t, /(^|[;&|])[[:space:]]*fi([;&|)[:space:]]|$)/)) { delete iff[nif]; nif--; t = substr(t, RSTART + RLENGTH) }
         if (innv && s ~ /\}[[:space:]]*$/) innv = 0
-      }' "$root/$rel"
+      }' "$root/$rel" "$root/$rel"
   done
 }
 

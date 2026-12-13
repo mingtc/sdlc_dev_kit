@@ -62,9 +62,9 @@ Before deciding which path to take, look for what already exists:
 - Does `process/LOCAL-PROCEDURES.md` exist? Its presence is SEED step 8's closing act, and its
   absence on an otherwise-running project is itself a finding worth surfacing.
 
-`check-board.sh`'s arm `[g]` verdict is the authority on **has day one finished** — use it to
-decide which of the two paths below to take, rather than inferring it from the signals above
-yourself.
+`check-board.sh`'s arm `[g]` verdict on **has day one finished** picks the path below. It reads
+shape, not every blank: an `AGENTS.md` still reading as the template is unfinished whatever it
+says.
 
 ## 3. Day one has not finished — walk `process/SEED.md`
 
