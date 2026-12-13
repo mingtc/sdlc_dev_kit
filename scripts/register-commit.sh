@@ -627,7 +627,8 @@ _paths_tok="$(IFS=,; echo "${CHANGED[*]}")"
 kit_progress "register-commit.sh" status "landed ${#CHANGED[@]} metadata path(s) as ${ROLE}" "paths=${_paths_tok}" >/dev/null 2>&1 || true
 echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${MESSAGE}\""
 # THIS checkout's copy of a path its HEAD lacks, holding exactly the blob this landing pushed (untracked, or staged as that blob), is removed, one line a path
-# (lib/kanban-worktree.sh kwt__clear_absent_copies says why): no route can clear it here without staging it. Whether or not the main checkout was fast-forwarded.
+# (lib/kanban-worktree.sh kwt__clear_absent_copies says why): the checkout route would stage it, and the one allowed unstage deletes the file too, so it is
+# no agent's route. Whether or not the main checkout was fast-forwarded.
 _landed_full="$(git -C "$KWT" rev-parse --verify --quiet "${KWT_LANDED_SHA:-none}^{commit}" 2>/dev/null || true)"
 _cleared="$(kwt__clear_absent_copies "$CALLER_ROOT" "$_landed_full")"
 if [ -n "$_cleared" ]; then
@@ -654,7 +655,8 @@ for rel in "${CHANGED[@]}"; do
 done
 # Where the checkout's HEAD HAS the path, one route clears an edited, staged or untracked copy and is a rule the unattended profile allows: it overwrites
 # the copy with what the trunk now holds, and `git checkout HEAD -- <path>` stays a way back. Where HEAD LACKS the path it would stage the copy, and a staged
-# add outlives the trunk moving the path (ARMS6), so such a copy gets no checkout route: the one left here differs from what landed.
+# add outlives the trunk moving the path (the checkout then sits behind with it staged), so such a copy gets no checkout route: the one left here differs
+# from what landed. Removing an untracked one is the operator's act; unstaging a staged one too (git rm --cached), printed only for a staged copy.
 _clear="git checkout $KWT_REMOTE/$DEFAULT_BRANCH --"
 _warn="A copy that differs from what was landed holds work the trunk lacks: land it first."
 _absw="is a path this checkout's HEAD lacks and is not exactly what landed (its bytes or its staged entry differ), so it was left, with no checkout route (that would stage it). If it holds work the trunk lacks, land it first"
@@ -664,8 +666,12 @@ if [ $((_n_untr + _n_stag + _n_edit + _n_abs)) -le 3 ]; then
     _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
     _q="$(kwt__sq "$rel")"
     if [ -n "$_st" ] && ! _head_has "$rel"; then
-      # kit-route: git rm --cached => the operator's act, named so in this Note:
-      echo "Note: your checkout's copy of $_q $_absw; unstaging or removing it is the operator's act (git rm --cached $_q): file it through ./scripts/ask.sh and carry on."
+      if [ "$_st" = "??" ]; then
+        echo "Note: your checkout's untracked copy of $_q $_absw; removing it is the operator's act: file it through ./scripts/ask.sh and carry on."
+      else
+        # kit-route: git rm --cached => the operator's act, named so in this Note:
+        echo "Note: your checkout's staged copy of $_q $_absw; unstaging it is the operator's act (git rm --cached $_q): file it through ./scripts/ask.sh and carry on."
+      fi
       continue
     fi
     case "$_st" in
@@ -680,7 +686,7 @@ else
   [ "$_n_stag" -eq 0 ] || echo "Note: your checkout still holds $_n_stag staged cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_stag) or a pull is refused."
   [ "$_n_edit" -eq 0 ] || echo "Note: your checkout still holds $_n_edit edited cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_edit) or a pull is refused."
   # kit-route: git rm --cached => the operator's act, named so in this Note:
-  [ "$_n_abs" -eq 0 ] || echo "Note: each of your checkout's $_n_abs cop(ies) of$_l_abs $_absw; unstaging or removing one is the operator's act (git rm --cached <path>): file it through ./scripts/ask.sh and carry on."
+  [ "$_n_abs" -eq 0 ] || echo "Note: each of your checkout's $_n_abs cop(ies) of$_l_abs $_absw; removing an untracked one, or unstaging a staged one (git rm --cached <path>), is the operator's act: file it through ./scripts/ask.sh and carry on."
 fi
 # Remember what this checkout landed, per path: the base of its next stale check. Read from the kanban worktree's landed copy, which exists for every
 # landed path whether or not this checkout's own copy was cleared above (a --delete path has none, and is skipped as before).

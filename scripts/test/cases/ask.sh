@@ -1948,20 +1948,19 @@ EOF
     d="$(_up_bash "$f" "$k")"; [ "$d" = allowed ] || cf "(k) the unattended profile does not allow \`$k\`, which the orchestrate skill gives ($d)"
   done
   # (n) THE BOARD CONTRACT'S TREE READ: process/contracts/board-mover.md names `git ls-tree` as the pre-flight probe, and unattended sessions composed it from that
-  # sentence (ARMS6: 37 calls, all denied). Every span of the contract that opens with `git ls-tree` is classified, and the spellings those sessions wrote are allowed.
-  qr_f="$t/process/contracts/board-mover.md"
-  if [ -f "$qr_f" ]; then
-    qr_n=0
+  # sentence (a measured unattended run: every such call denied). Every span of the contract that opens with `git ls-tree` is classified, and the spellings those sessions wrote are allowed.
+  local bm_f="$t/process/contracts/board-mover.md" bm_n=0
+  if [ -f "$bm_f" ]; then
     while IFS= read -r c; do
       [ -n "$c" ] || continue
-      qr_n=$(( qr_n + 1 ))
+      bm_n=$(( bm_n + 1 ))
       k="$(_up_class "$c")"
       [ "$k" = allow ] || cf "(n) board-mover.md names \`$c\`, which _up_class reads as $k, not allow"
       d="$(_up_bash "$f" "$c")"; [ "$d" = allowed ] || cf "(n) board-mover.md names \`$c\` as the probe, and the unattended profile does not allow it ($d)"
     done <<EOF
-$(_up_start_cmds "$qr_f" | grep '^git ls-tree')
+$(_up_start_cmds "$bm_f" | grep '^git ls-tree')
 EOF
-    [ "$qr_n" -gt 0 ] || cf "(n) board-mover.md names no \`git ls-tree\` span to read: re-anchor this row"
+    [ "$bm_n" -gt 0 ] || cf "(n) board-mover.md names no \`git ls-tree\` span to read: re-anchor this row"
     for k in 'git ls-tree -r --name-only origin/main progress/' 'git ls-tree -r --name-only origin/main -- progress' 'git ls-tree origin/main'; do
       d="$(_up_bash "$f" "$k")"; [ "$d" = allowed ] || cf "(n) the unattended profile does not allow \`$k\`, a spelling of the contract's tree read ($d)"
     done
