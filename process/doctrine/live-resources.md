@@ -285,6 +285,25 @@ blank, and every later reader treats a claim nobody could have made as establish
 the structural cure beats the instruction — where the structure is somebody else's to change, the
 instruction is what is left, and it should say so rather than implying a fence exists.*
 
+### A.12 — A keyed probe is data a person approves, and the key is named, never held
+
+A check that must send a request with a key (an authenticated endpoint) cannot be composed by an
+unattended session: its one allowed spelling of a live run is the project's own `./scripts/run-it.sh`
+(`PROJECT.md` § The binding gate), and widening what that script sends is a person's act. So the
+project keeps its keyed probes as data in `scripts/run-it.probes`, which only a person edits (the
+unattended profile denies the edit) and which the project's own `run-it.sh` reads and runs. One probe
+per line, `#` starting a comment:
+
+```
+<METHOD> <path> <status> [key=<ENV_VAR>]
+```
+
+`<status>` is the status the request must return. The file `scripts/run-it.probes` names the variable that holds the key and never holds the key itself; how the script sends it (a header, a
+query) is the project's choice, in its own stack. *Why:* a session that could write the line could run any
+request, and a key written into a committed file is a leak. A card that needs a probe the list lacks is
+a question to the operator (`.claude/roles/dev.md`): it prints the exact line to add and asks one yes
+or no.
+
 ---
 
 ## § B — Project duties — filled by the adapter

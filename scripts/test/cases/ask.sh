@@ -2506,12 +2506,12 @@ EOF
   grep -E '^[[:space:]]*"_README"' "$f" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) the profile's _README does not name ./scripts/run-it.sh"
   grep -E '^\| Run it \|' "$t/PROJECT.md" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) PROJECT.md's Run it row does not name ./scripts/run-it.sh"
   awk '/^### The binding gate/ { f = 1; next } f && /^#/ { exit } f' "$t/PROJECT.md" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) PROJECT.md § The binding gate does not name ./scripts/run-it.sh"
-  # (c2) The probe list's format has ONE home, § The binding gate, and says the key is named and never held; dev.md's route prints the line to add and asks one yes or no.
-  awk '/^### The binding gate/ { f = 1; next } f && /^#/ { exit } f' "$t/PROJECT.md" | grep -F '<METHOD> <path> <status>' >/dev/null || cf "(c2) PROJECT.md § The binding gate does not state the probe list's line format (<METHOD> <path> <status> [key=<ENV_VAR>])"
-  awk '/^### The binding gate/ { f = 1; next } f && /^#/ { exit } f' "$t/PROJECT.md" | grep -F 'never' | grep -F 'scripts/run-it.probes' >/dev/null || cf "(c2) PROJECT.md § The binding gate does not say the probe list names the key's variable and never holds a value"
-  awk '/^A denied tool call is such a question too/' "$t/.claude/roles/dev.md" | grep -F 'scripts/run-it.probes' | grep -F 'yes or no' >/dev/null || cf "(c2) dev.md's line on a denied call does not send a missing probe to scripts/run-it.probes as a question the operator answers yes or no, with the line to add"
+  # (c2) The probe list's line format has ONE home, the doctrine sheet's § A.12 (the consumer of the list is the project's own run-it.sh, which is no shipped file), and says the key is named and never held; dev.md's route prints the line to add and asks one yes or no.
+  awk '/^### A\.12/ { f = 1; next } f && /^#/ { exit } f' "$t/process/doctrine/live-resources.md" | grep -F '<METHOD> <path> <status>' >/dev/null || cf "(c2) process/doctrine/live-resources.md § A.12 does not state the probe list's line format (<METHOD> <path> <status> [key=<ENV_VAR>])"
+  awk '/^### A\.12/ { f = 1; next } f && /^#/ { exit } f' "$t/process/doctrine/live-resources.md" | grep -F 'never' | grep -F 'scripts/run-it.probes' >/dev/null || cf "(c2) § A.12 does not say the probe list names the key's variable and never holds a value"
+  awk '/^A denied tool call is such a question too/' "$t/.claude/roles/dev.md" | grep -F 'scripts/run-it.probes' | grep -F 'yes or no' | grep -F 'live-resources.md' >/dev/null || cf "(c2) dev.md's line on a denied call does not send a missing probe to scripts/run-it.probes as a question the operator answers yes or no, with the line to add and where the format is"
   c="$(cd "$t" && grep -rlF '<METHOD> <path> <status>' --include='*.md' . 2>/dev/null | tr '\n' ' ')"
-  [ "$c" = "./PROJECT.md " ] || cf "(c2) the probe list's line format is stated in more than its one home, or in none: $c"
+  [ "$c" = "./process/doctrine/live-resources.md " ] || cf "(c2) the probe list's line format is stated in more than its one home, or in none: $c"
   finish "the unattended profile allows a live run only as ./scripts/run-it.sh, denies an edit of it, allows no env, VAR= prefix, go run, binary start, sleep or kill, and dev.md's denied-call line, the Stop hook's denial reason, the profile's _README and PROJECT.md's Run it row and binding gate name it"
 }
 
