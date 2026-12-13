@@ -1328,6 +1328,13 @@ case_stop_ask_hook_classifies_turn_endings() {
   _row den-unparseable-payload-allows 'this is not json at all' allow '' some
   _row den-empty-payload-allows '' allow '' some
 
+  # WHAT THE HOOK CANNOT SEE, said in its own header (a measured unattended run met both): a leg's refusal that comes after the session's last Stop (no Stop
+  # runs again to judge it), and a call the harness records as user-rejected, which carries no permission decision for the denial arm's key to match.
+  local hdr
+  hdr="$(awk '/^set -uo pipefail/ { exit } { print }' "$hook" | tr '\n' ' ' | tr -s ' ')"
+  printf '%s' "$hdr" | grep -F "after the session's last Stop" >/dev/null || cf "(hdr-a) stop-ask.sh's header does not say it cannot see a leg's refusal that comes after the session's last Stop"
+  printf '%s' "$hdr" | grep -F 'user-rejected' >/dev/null || cf "(hdr-b) stop-ask.sh's header does not say it cannot see a call the harness records as user-rejected"
+
   rm -rf "$tmp"
   finish "scripts/hooks/stop-ask.sh blocks once (valid JSON, naming ask.sh) when a turn ends on a question — including one wrapped in Markdown emphasis or preceded by an escaped quote — blocks a question followed by an offer in the final paragraph, reads the full-width question mark (U+FF1F) as a question mark (and not in code, a URL or an earlier paragraph), and allows the loop-guarded re-invocation, a statement ending, a question in an earlier paragraph, a \"?\" in code or a URL, and an empty or absent message; and, read from the transcript, blocks once (valid JSON, naming the route) when the harness denied a tool call of this prompt in the main transcript, by its permission mode or by a path deny rule, or one newer than the last block in a dispatched leg's file (an Agent's, or a Workflow's under subagents/workflows/, whichever prompt dispatched it), and allows when a later Stop block answered it, when the main transcript's denial is another prompt's or a hook's, only quoted or replayed, or the transcript cannot be read"
 }
@@ -1970,6 +1977,15 @@ EOF3
   [ -n "$s" ] || cf "(j) the orchestrate skill's Step 3 has no paragraph that opens 'Unattended, every leg's brief': a leg's brief names no allowed spelling"
   for k in 'one command per call' 'cd <dir>;' 'git -C <dir>' 'not proof that every command is' 'Getting blocked'; do
     printf '%s\n' "$s" | grep -F "$k" >/dev/null || cf "(j) the orchestrate skill's leg-brief paragraph does not say '$k': a leg composes a compound the profile refuses whole, or reads one refusal as every command refused"
+  done
+  # (o) a leg in flight is recorded when it is dispatched, and an unattended session's last turn waits for every leg (a leg still running when the session ends is
+  # killed, its refusals meet no Stop, and a landing it was making is cut mid-way): the resume-pointer line and the turn-ending hard rule say so.
+  s="$(awk '/^### Step 3\./ { f = 1 } /^### Step 4\./ { f = 0 } f && /resume pointer/' "$t/.claude/skills/orchestrate/SKILL.md")"
+  printf '%s\n' "$s" | grep -F 'naming each leg in flight' >/dev/null || cf "(o) the orchestrate skill's Step 3 resume-pointer line does not name each leg in flight: a session that ends leaves no record of what was running"
+  s="$(awk '/^- Never end a turn on a stated intention/ { f = 1; print; next } f && /^- / { exit } f { print }' "$t/.claude/skills/orchestrate/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
+  [ -n "$s" ] || cf "(o) the orchestrate skill has no hard rule opening 'Never end a turn on a stated intention'"
+  for k in 'the last one' 'wait for each' 'name one you stop in the run report'; do
+    printf '%s\n' "$s" | grep -F "$k" >/dev/null || cf "(o) the orchestrate skill's turn-ending hard rule does not say '$k': an unattended session ends with its legs still running"
   done
   # an attended-only command is not in the unattended branch, and the module line says so
   s="$(awk '/^- \*\*Unattended \(/ { f = 1 } /^## What this skill deliberately/ { f = 0 } f' "$skill")"
