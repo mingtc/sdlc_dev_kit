@@ -30,16 +30,14 @@ the whole file.**
 | The whole gate, in order | `./scripts/verify.sh` |
 
 - **Language / runtime:** `<name and version policy>`
-- **Dependency policy:** `<e.g. no new runtime dependency without its own decision; state the
-  narrow class, if any, that is exempt and why>`
-- **What the tooling floor is:** `<the kit's core requires git + bash, at the floor process/EXTRACTION.md states; its optional
-  extras — the Python hygiene instruments and the Node visual companion — are deletable and never
-  gates, and a module you enable may need more (process/MODULES.md). Name anything else a contributor
-  must have installed>`
+- **Dependency policy:** `<e.g. no new runtime dependency without its own decision; state the narrow
+  class, if any, that is exempt and why>`
+- **What the tooling floor is:** `<the kit's core needs git + bash, at the floor process/EXTRACTION.md states; its optional
+  extras (the Python hygiene instruments, the Node visual companion) are deletable and never gates,
+  and a module you enable may need more (process/MODULES.md). Name anything else a contributor must install>`
 
-> `./setup.sh`'s **kit half is real and working** in a fresh seed (git hooks, the board sanity
-> check, the `.env` seed). Its **runtime half is a marked fill-in** — wire your language
-> bootstrap there before the first issue, and put your test gate in `./scripts/verify.sh`, which
+> `./setup.sh`'s **kit half is real and working** in a fresh seed. Its **runtime half is a
+> marked fill-in**: wire your language bootstrap there before the first issue, and put your test gate in `./scripts/verify.sh`, which
 > `./scripts/finish-pr.sh` refuses to land without (an executable, committed runner); `setup.sh`
 > only invokes it, so the gate has one definition.
 
@@ -68,8 +66,7 @@ reads as answered.*
 
 ## Quality bar
 
-**What "good" means here, stated so a reviewer can apply it without asking.** Keep each line
-checkable:
+**What "good" means here, so a reviewer can apply it without asking.** Keep each line checkable:
 
 - <e.g. every public function has a test that pins its contract, not its implementation>
 - <e.g. an error is loud: no silent fallback, no swallowed exception>
@@ -152,16 +149,16 @@ done
 
 ### The binding gate
 
-<!-- The one check that CANNOT be skipped, and the one whose absence has burned you.
-     A unit suite is blind to whatever it stubs; name the check that is not blind, and the
-     conditions under which it is mandatory. -->
+<!-- The one check that CANNOT be skipped, and whose absence has burned you. A unit suite is blind
+     to whatever it stubs: name the check that is not blind, and when it is mandatory. -->
 
 - **Always binding:** `<the gate command>` green.
 - **Binding for <the risky class of change>:** `<the check that is not blind — e.g. a live
   round-trip against a disposable target, torn down and read back afterwards>`. The doctrine is
   [`process/doctrine/live-resources.md`](process/doctrine/live-resources.md). Unattended, a check
   that starts the service is `./scripts/run-it.sh`, which you write and only a person edits: start it
-  with its settings, probe it, stop it, exit non-zero on a failed probe.
+  with its settings, probe it, stop it, exit non-zero on a failed probe. A keyed probe is a line of
+  `scripts/run-it.probes` (only a person edits it): `<METHOD> <path> <status> [key=<ENV_VAR>]`, naming the variable that holds the key, never the key.
 - **Never:** <the thing that must never be the test target — e.g. a real customer record>.
 
 ## The pre-cut sweep's surface list
