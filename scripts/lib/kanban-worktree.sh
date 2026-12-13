@@ -893,7 +893,9 @@ KWT_CLEAR_EOF
 # with the card staged, every later landing leaves it untouched, and the one allowed command that unstages it, `git checkout --no-overlay HEAD -- <path>`,
 # deletes the file too, so it is no agent's route. Path by path, whether or not a fast-forward follows. Left as they are: a path HEAD has, a path git
 # reports no copy of (a path under a symlinked directory among them: git does not read past the link, so nothing outside the checkout is touched),
-# a copy that differs, a staged entry of another blob, a symlink, a path holding a newline. One line per path it removes, naming it.
+# a copy that differs, a staged entry of another blob, a symlink, a path holding a newline. One line per path it removes, naming it. A staged entry of exactly
+# that blob whose file is already gone (`AD`) is cleared too, with a line. When the file cannot be removed the entry just dropped goes back and a line says so: the
+# copy is never left half cleared.
 # THERE IS A WINDOW, as in kwt__clear_landed_copies: each copy is compared and later removed with no second comparison between, so a copy edited in
 # between is removed with its edit. It is a few git calls long, and what it removes is a copy of a blob the trunk holds.
 kwt__clear_absent_copies() {
@@ -903,16 +905,28 @@ kwt__clear_absent_copies() {
   while IFS= read -r -d '' rel; do
     case "$rel" in *$'\n'*) continue ;; esac
     [ -n "$(GIT_LITERAL_PATHSPECS=1 git -C "$root" status --porcelain -- "$rel" 2>/dev/null)" ] || continue   # no copy git can see: nothing of the checkout's to clear
-    [ -f "$root/$rel" ] && [ ! -L "$root/$rel" ] || continue
     git -C "$root" rev-parse --verify --quiet "HEAD:$rel" >/dev/null 2>&1 && continue
     want="$(git -C "$KWT" rev-parse --verify --quiet "$c:$rel" 2>/dev/null || true)"
     [ -n "$want" ] || continue
+    idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$root" ls-files --stage -- "$rel" 2>/dev/null | awk 'NR==1 {print $2}' || true)"
+    if [ ! -e "$root/$rel" ] && [ ! -L "$root/$rel" ]; then
+      # A staged entry of exactly the landed blob whose file is gone (`AD`): nothing is left to remove but the entry, which the same pull would be refused for.
+      [ -n "$idx" ] && [ "$idx" = "$want" ] || continue
+      GIT_LITERAL_PATHSPECS=1 git -C "$root" rm -q --cached -f -- "$rel" >/dev/null 2>&1 || continue
+      echo "Cleared the staged entry of $(kwt__sq "$rel") from this checkout: it was exactly the blob $short landed, its file was already gone, and this checkout's HEAD lacks the path, so the trunk holds it."
+      continue
+    fi
+    [ -f "$root/$rel" ] && [ ! -L "$root/$rel" ] || continue
     [ "$(git -C "$root" hash-object -- "$rel" 2>/dev/null || true)" = "$want" ] || continue
     git -C "$root" cat-file --filters "$c:$rel" 2>/dev/null | cmp -s - "$root/$rel" || continue
-    idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$root" ls-files --stage -- "$rel" 2>/dev/null | awk 'NR==1 {print $2}' || true)"
     [ -z "$idx" ] || [ "$idx" = "$want" ] || continue
     if [ -n "$idx" ]; then GIT_LITERAL_PATHSPECS=1 git -C "$root" rm -q --cached -f -- "$rel" >/dev/null 2>&1 || continue; fi
-    rm -f -- "$root/$rel" || continue
+    if ! rm -f -- "$root/$rel" 2>/dev/null; then
+      # Never a half-state: the entry just dropped goes back, so the copy is as it was and the caller's Note describes what is there.
+      [ -z "$idx" ] || GIT_LITERAL_PATHSPECS=1 git -C "$root" add -- "$rel" >/dev/null 2>&1 || true
+      echo "Could not remove $(kwt__sq "$rel") from this checkout (rm failed), so it was left${idx:+, staged as it was}: it holds exactly the blob $short landed, and removing it is the operator's act."
+      continue
+    fi
     echo "Cleared $(kwt__sq "$rel") from this checkout: it held exactly the blob $short landed, and this checkout's HEAD lacks the path, so the trunk holds it."
   done < <(kwt__landed_paths "$c")
   return 0
@@ -1035,7 +1049,7 @@ KWT_FFERR_EOF
       # kit-route: git rm --cached => the operator's act, named so in this Note:
       [ -z "$_lc_stg" ] || _lc_stgt=" Its index also holds staged adds of${_lc_stg}, paths this landing did not write and its HEAD lacks: while they stay staged no landing fast-forwards it, and unstaging them is the operator's act (git rm --cached <path>): file it through ./scripts/ask.sh and carry on."
       local _lc_newt=""
-      [ -z "$_lc_new" ] || _lc_newt=" Its copy of${_lc_new}, a path its HEAD lacks, gets no checkout route (that would stage it): register-commit.sh removes a copy holding exactly what it landed, removing any other is the operator's act, and then git pull --ff-only levels the checkout once nothing else there is dirty."
+      [ -z "$_lc_new" ] || _lc_newt=" Its copy of${_lc_new}, a path its HEAD lacks, gets no checkout route (that would stage it): register-commit.sh removes a copy holding exactly what it landed from the checkout it was run in, not from this one, so removing this one's copy, like any other, is the operator's act, and then git pull --ff-only levels the checkout once nothing else there is dirty."
       echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then, from the main checkout ($MAIN_ROOT), clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}${_lc_newt}${_lc_stgt}"
     fi
     # The looks-pushed check: this op pushed only the kanban worktree's commit, and a
