@@ -54,7 +54,8 @@ diff --git a/src/limit.sh b/src/limit.sh
 ```
 
 - **`Expect:`** is text the declared command prints when it goes red because of THIS change. QA applies the patch, runs the command by hand, sees the red line and copies the part
-  that names the assertion. A red run without that text is `mutant-wrong-red`, never a kill. While QA has not run it, the line is `Expect: ?`, and the landing refuses `?`.
+  that names the assertion. The quotes are optional: one surrounding pair is dropped, and the rest is matched literally, as a part of one output line. A red run without that text is
+  `mutant-wrong-red`, never a kill; its refusal shows the first new line that names a failure, or says none does. While QA has not run it, the line is `Expect: ?`, and the landing refuses `?`.
 - **What a patch may change:** lines of code only. No new, deleted or renamed file; no path under `TEST_GLOBS`; not `scripts/verify.sh` or `scripts/config.sh`; at most 10 changed lines;
   at most 4 mutants for one AC and 12 for a card.
 - **Coverage:** every `PASS` or `PASS_AC_CORRECTED` row needs at least one mutant for its AC or a line in `waivers.txt`. A waiver is a committed, countable line with a reason; it is not a

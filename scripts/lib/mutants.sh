@@ -85,6 +85,18 @@ _mut_sum() {
 # _mut_field <patch file> <Name> — the header line `Name: value`, trimmed; empty when absent.
 _mut_field() { sed -n "1,/^\$/{s/^$2:[[:space:]]*//p;}" "$1" | sed -n '1p' | sed -E 's/[[:space:]]+$//'; }
 
+# _mut_red_line <mutant run output> <unmutated run output> — what a mutant-wrong-red refusal shows QA, and nothing else: it decides nothing.
+# The first line of the mutant's run that the unmutated run did not print AND that names a failure (fail, error, panic, assert, expected,
+# not ok or red, after a non-letter or at the start, in any case): a test runner's green timing line is new on every run but names none.
+# With no such line it says so and gives the run's last line.
+_mut_red_line() {
+  local l
+  l="$(awk -v base="$2" 'BEGIN { while ((getline b < base) > 0) seen[b] = 1 }
+    !($0 in seen) && tolower($0) ~ /(^|[^a-z])(fail|error|panic|assert|expected|not ok|red)/ { print; exit }' "$1" 2>/dev/null)"
+  if [ -n "$l" ]; then printf 'the first red line was: %s' "$(printf '%s' "$l" | cut -c1-160)"
+  else printf 'no line of its output names a failure; its last line was: %s' "$(tail -n 1 "$1" | cut -c1-160)"; fi
+}
+
 # _mut_ids <card file> <any|pass> — the AC ids of the card's verdict table (shadow-check excluded), those whose verdict is PASS or PASS_AC_CORRECTED with `pass`.
 # A function and not a substitution: bash 3.2 misreads the `)` of a case pattern inside `$( )`.
 _mut_ids() {
@@ -194,8 +206,10 @@ _mut_armed() {
     p="$tmp/m-$(printf '%s' "${path##*/}" | tr -c 'A-Za-z0-9._-' '_')"
     git -C "$repo" show "$trunk:$path" > "$p" 2>/dev/null || { bad="${bad}  ${path##*/}: could not be read at the trunk"$'\n'; continue; }
     ac="$(_mut_field "$p" AC)"; boundary="$(_mut_field "$p" Boundary)"; expect="$(_mut_field "$p" Expect)"
+    # One surrounding pair of double quotes is not part of the text (dev/evidence/README.md writes the example quoted): what is left is matched literally.
+    case "$expect" in \"*\") expect="${expect#\"}"; expect="${expect%\"}" ;; esac
     if [ -z "$ac" ] || [ -z "$boundary" ] || [ -z "$expect" ]; then bad="${bad}  ${path##*/}: the header needs AC:, Boundary: and Expect: lines"$'\n'; continue; fi
-    if [ "$expect" = '?' ] || [ "$expect" = '"?"' ]; then bad="${bad}  ${path##*/}: Expect: ? — QA has not run the mutant and copied the red line it produces"$'\n'; continue; fi
+    if [ "$expect" = '?' ]; then bad="${bad}  ${path##*/}: Expect: ? — QA has not run the mutant and copied the red line it produces"$'\n'; continue; fi
     grep -qxF -- "$ac" <<< "$ids" || { bad="${bad}  ${path##*/}: AC: ${ac} is not an AC id on the card"$'\n'; continue; }
     sed -n '/^diff --git /,$p' "$p" > "$p.diff"
     [ -s "$p.diff" ] || { bad="${bad}  ${path##*/}: no diff after the header"$'\n'; continue; }
@@ -289,7 +303,7 @@ _mut_armed() {
     elif grep -qF -- "$expect" "$tmp/run.out"; then
       n_killed=$((n_killed + 1)); counts="${counts}${ac} "
     else
-      wrong="${wrong}  ${nm} (${ac}) — red, but not on the Expect: text; the first red line was: $(sed -n '1p' "$tmp/run.out" | cut -c1-160)"$'\n'
+      wrong="${wrong}  ${nm} (${ac}) — red, but not on the Expect: text; $(_mut_red_line "$tmp/run.out" "$bout")"$'\n'
     fi
   done < "$tmp/ac-count"
   if [ -n "$bad" ]; then
@@ -309,7 +323,7 @@ _mut_armed() {
     kit_refuse 1 mutant-wrong-red \
       "Error: ${id} has mutant(s) that turn MUTANT_CMD red for a reason other than the boundary they name, so they prove nothing about it:" \
       "$(printf '%s' "$wrong" | sed 's/^/    /')" \
-      "Next: QA reads the first red line above: either its Expect: names the right assertion under other words (fix it), or the mutant dies for another reason (replace it). NOTHING WAS CHANGED."
+      "Next: QA reads each mutant's line above (its first red line, or its last line when none names a failure): either its Expect: names the right assertion under other words (fix it), or the mutant dies for another reason (replace it). NOTHING WAS CHANGED."
   fi
   counts="$(printf '%s\n' $counts | sort | uniq -c | awk '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $2, $1 }')"
   echo "MUTANT_CHECK: PASS — ${n_killed} killed (${counts:-none})${waived:+, waived ($waived)}; baseline ${base_s}s"
