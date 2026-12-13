@@ -85,11 +85,13 @@ case_finish_pr_mutant_killed_lands() {
   local id="$SB_PREFIX-772"
   _mz_world "$id"
   _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  # AC1-02's Expect: is written as dev/evidence/README.md shows it, quoted: the one surrounding pair is not part of the text matched.
+  _mz_mutant "$id" AC1 02 '"RED: ten should be ok"' 's/-le 10/-le 9/'
   _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" a
   [ "$MZ_RC" -eq 0 ] || cf "a mutant the tests kill — finish-pr.sh exited $MZ_RC: $(printf '%s' "$MZ_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)"
-  case "$MZ_OUT" in *"MUTANT_CHECK: PASS — 1 killed (AC1 1)"*) : ;; *) cf "no 'MUTANT_CHECK: PASS — 1 killed (AC1 1)' line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$MZ_OUT" in *"MUTANT_CHECK: PASS — 2 killed (AC1 2)"*) : ;; *) cf "no 'MUTANT_CHECK: PASS — 2 killed (AC1 2)' line (AC1-02 quotes its Expect: as the README does): $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
   origin_has_path "progress/qa_complete/$id-mut.md" || cf "the card did not reach qa_complete/"
-  finish "finish-pr.sh lands a card whose mutant MUTANT_CMD kills on the Expect: text, counting it in one MUTANT_CHECK line"
+  finish "finish-pr.sh lands a card whose mutants MUTANT_CMD kills on the Expect: text, a quoted Expect: as the README writes it among them, counting them in one MUTANT_CHECK line"
   teardown
 }
 
@@ -98,11 +100,17 @@ case_finish_pr_mutant_wrong_red_refuses() {
   cf_reset
   make_sandbox
   local id="$SB_PREFIX-773"
-  _mz_world "$id"
+  # The command prints a green line first, new on every run (its pid), as a test runner's timing line is: the refusal names the line that is red, not line 1.
+  _mz_world "$id" 'echo "ok  pkg 0.$$s"; sh tests/run.sh'
   _mz_mutant "$id" AC1 01 'RED: eleven is refused' 's/-le 10/-lt 10/'
+  # AC1-02 turns the run red with no line that names a failure: ok() exits 3 and the test prints nothing.
+  _mz_mutant "$id" AC1 02 'RED: exits three' 's/-le 10 ];/-le 10 ] || exit 3;/'
   _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" a
   _mz_refused mutant-wrong-red a "wrong red"
-  finish "finish-pr.sh refuses a mutant that turns MUTANT_CMD red without the Expect: text QA named, with refusal=mutant-wrong-red"
+  case "$MZ_OUT" in *"AC1-01.patch (AC1) — red, but not on the Expect: text; the first red line was: RED: ten should be ok"*) : ;; *) cf "(a) the refusal does not name AC1-01's red line, RED: ten should be ok: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"first red line was: ok  pkg"*) cf "(a) the refusal names the green line 1 as the first red line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"AC1-02.patch (AC1) — red, but not on the Expect: text; no line of its output names a failure"*"its last line was: ok  pkg 0."*) : ;; *) cf "(b) the refusal does not say AC1-02's output names no failure, with its last line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  finish "finish-pr.sh refuses a mutant that turns MUTANT_CMD red without the Expect: text QA named, with refusal=mutant-wrong-red, naming the first new line that names a failure (not line 1), or saying none does"
   teardown
 }
 
