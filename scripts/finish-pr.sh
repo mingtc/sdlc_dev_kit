@@ -311,7 +311,8 @@ done
 if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$ROLE" | tr 'A-Z' 'a-z')" ]; then
   {
     echo "Warning: this session's declared hat is '$_hat_decl', and this landing signs as '$ROLE'. The seat that lands a change is the reviewing one,"
-    echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). Nothing here checks which hat is right: if '$_hat_decl' wrote"
+    echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). This warning alone stops nothing, but a verdict this session's own thread"
+    echo "         committed is refused under another hat (qa-verdict-seat-hat). If '$_hat_decl' wrote"
     echo "         this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
     echo "         A dispatched leg declares no hat (its brief says so), so the hat named here is the dispatching session's, not the leg's: for a"
     echo "         QA leg landing as QA the warning is expected, and it is not a refusal or a reason to stop."
@@ -672,7 +673,7 @@ kit_board_property_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_REA
 #    recorded for the branch's code commits. Read before the squash, which replaces those commits. No record on
 #    either side prints AGENT_CHECK: UNRUNNABLE and lands.
 kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
-kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL"
+kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE"
 
 #    An add-on's move checks (scripts/move-check.d/qa_complete/, lib/addon-check.sh) for the move this
 #    landing ends with, run NOW, before the squash: a refusal after it would leave the code merged and the
