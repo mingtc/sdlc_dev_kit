@@ -2521,6 +2521,10 @@ case_a_live_run_has_one_spelling_the_unattended_profile_allows_and_every_refusal
   for c in Edit Write; do
     d="$(_up_decide "$f" "$c" scripts/run-it.sh)"; [ "$d" = denied ] || cf "(a) the profile does not deny a $c of scripts/run-it.sh ($d): a session that could rewrite the proof could make it pass"
   done
+  # (a2) THE PROBE LIST (a keyed live probe a card needs is data a person approves once; the run is still ./scripts/run-it.sh): denied to an edit and a Write alike.
+  for c in Edit Write; do
+    d="$(_up_decide "$f" "$c" scripts/run-it.probes)"; [ "$d" = denied ] || cf "(a2) the profile does not deny a $c of scripts/run-it.probes ($d): a session that could widen the approved probes could run any request"
+  done
   # (b)
   while IFS= read -r c; do
     [ -n "$c" ] || continue
@@ -2540,6 +2544,19 @@ EOF
   grep -E '^[[:space:]]*"_README"' "$f" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) the profile's _README does not name ./scripts/run-it.sh"
   grep -E '^\| Run it \|' "$t/PROJECT.md" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) PROJECT.md's Run it row does not name ./scripts/run-it.sh"
   awk '/^### The binding gate/ { f = 1; next } f && /^#/ { exit } f' "$t/PROJECT.md" | grep -F './scripts/run-it.sh' >/dev/null || cf "(c) PROJECT.md § The binding gate does not name ./scripts/run-it.sh"
+  # (c2) The probe list's line format has ONE home, the doctrine sheet's § A.12 (the consumer of the list is the project's own run-it.sh, which is no shipped file), and says the key is named and never held; dev.md's route prints the line to add and asks one yes or no.
+  awk '/^### A\.12/ { f = 1; next } f && /^#/ { exit } f' "$t/process/doctrine/live-resources.md" | grep -F '<METHOD> <path> <status>' >/dev/null || cf "(c2) process/doctrine/live-resources.md § A.12 does not state the probe list's line format (<METHOD> <path> <status> [key=<ENV_VAR>])"
+  awk '/^### A\.12/ { f = 1; next } f && /^#/ { exit } f' "$t/process/doctrine/live-resources.md" | grep -F 'never' | grep -F 'scripts/run-it.probes' >/dev/null || cf "(c2) § A.12 does not say the probe list names the key's variable and never holds a value"
+  awk '/^A denied tool call is such a question too/' "$t/.claude/roles/dev.md" | grep -F 'scripts/run-it.probes' | grep -F 'yes or no' | grep -F 'live-resources.md' | grep -F 'line to add' | grep -F 'never edit' >/dev/null || cf "(c2) dev.md's line on a denied call does not send a missing probe to scripts/run-it.probes as a question that prints the line to add, says where the format is, asks the operator one yes or no and says never to edit the list"
+  # (c3) What A.12 says, so that the Dev who reads it composes a question the operator can act on: a yes is the PERSON adding the line (the session cannot, and a bare yes would unpark the card into the same denied run), the line's own parts, and a probe that writes.
+  _a12="$(awk '/^### A\.12/ { f = 1; next } f && /^#/ { exit } f' "$t/process/doctrine/live-resources.md")"
+  printf '%s\n' "$_a12" | grep -F 'a yes is the person adding that line and committing it' | grep -F 'the session cannot' >/dev/null || cf "(c3) § A.12 does not say that a yes is the person adding the line and committing it, which the session cannot do"
+  printf '%s\n' "$_a12" | grep -F 'relative to the base URL' >/dev/null || cf "(c3) § A.12 does not say <path> is relative to the base URL run-it.sh probes"
+  printf '%s\n' "$_a12" | grep -F 'one status code' >/dev/null || cf "(c3) § A.12 does not say <status> is one status code"
+  printf '%s\n' "$_a12" | grep -F 'comment only at the start of a line' >/dev/null || cf "(c3) § A.12 does not say a # starts a comment only at the start of a line"
+  printf '%s\n' "$_a12" | grep -F 'GET or HEAD' | grep -F 'A.4' | grep -F 'A.7' >/dev/null || cf "(c3) § A.12 does not say a probe whose method is not GET or HEAD falls under the consent rules (A.4, A.7)"
+  c="$(cd "$t" && grep -rlF '<METHOD> <path> <status>' --include='*.md' . 2>/dev/null | tr '\n' ' ')"
+  [ "$c" = "./process/doctrine/live-resources.md " ] || cf "(c2) the probe list's line format is stated in more than its one home, or in none: $c"
   finish "the unattended profile allows a live run only as ./scripts/run-it.sh, denies an edit of it, allows no env, VAR= prefix, go run, binary start, sleep or kill, and dev.md's denied-call line, the Stop hook's denial reason, the profile's _README and PROJECT.md's Run it row and binding gate name it"
 }
 

@@ -37,9 +37,8 @@ the whole file.**
   gates, and a module you enable may need more (process/MODULES.md). Name anything else a contributor
   must have installed>`
 
-> `./setup.sh`'s **kit half is real and working** in a fresh seed (git hooks, the board sanity
-> check, the `.env` seed). Its **runtime half is a marked fill-in** — wire your language
-> bootstrap there before the first issue, and put your test gate in `./scripts/verify.sh`, which
+> `./setup.sh`'s **kit half is real and working** in a fresh seed. Its **runtime half is a
+> marked fill-in**: wire your language bootstrap there before the first issue, and put your test gate in `./scripts/verify.sh`, which
 > `./scripts/finish-pr.sh` refuses to land without (an executable, committed runner); `setup.sh`
 > only invokes it, so the gate has one definition.
 
