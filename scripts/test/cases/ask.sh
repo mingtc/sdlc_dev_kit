@@ -1137,6 +1137,22 @@ case_stop_ask_hook_classifies_turn_endings() {
     '{"stop_hook_active":false,"last_assistant_message":"Which colour do you prefer'"$FW"'\n\nI went with blue since it matched the logo."}' \
     allow
 
+  # (x-y) Chinese and Japanese put no space after a sentence, and close a quotation with a corner bracket: the full-width mark ends a sentence when
+  # what follows it (after any closing mark, ASCII or CJK) is not an ASCII letter, digit or punctuation mark, so a question followed by more text, or
+  # closed by a bracket and followed by more text, asks (BLOCK). The mark before an ASCII letter (the URL row above) is still not read.
+  # Built from bytes, as above: ni (U+4F60), hao (U+597D), ma (U+5417), the corner brackets (U+300C, U+300D).
+  local CJ_NI CJ_HAO CJ_MA CJ_LQ CJ_RQ
+  CJ_NI=$'\344\275\240'; CJ_HAO=$'\345\245\275'; CJ_MA=$'\345\220\227'; CJ_LQ=$'\343\200\214'; CJ_RQ=$'\343\200\215'
+  _row cjk-question-then-more-text \
+    '{"stop_hook_active":false,"last_assistant_message":"Done with the card.\n\n'"$CJ_NI$CJ_HAO$CJ_MA$FW$CJ_NI$CJ_HAO"'"}' \
+    block "ask.sh"
+  _row cjk-question-closed-by-a-corner-bracket-then-more-text \
+    '{"stop_hook_active":false,"last_assistant_message":"Done with the card.\n\n'"$CJ_LQ$CJ_NI$CJ_HAO$CJ_MA$FW$CJ_RQ$CJ_NI$CJ_HAO"'"}' \
+    block "ask.sh"
+  _row cjk-question-before-an-ascii-letter-is-not-read \
+    '{"stop_hook_active":false,"last_assistant_message":"Done with the card.\n\n'"$CJ_NI$CJ_HAO$CJ_MA$FW"'abc is the next step."}' \
+    allow
+
   # ---- THE DENIAL ARM: rows built from synthetic transcripts in the measured shapes (compact JSONL; a harness denial is
   # a "user" row carrying "permissionDecision":{"decision":"reject","source":"config",...}, with "toolDenialKind":"permission-rule"
   # when the permission mode refused a call and WITHOUT it when a path deny rule refused an Edit, Write or Read; a Stop block
@@ -2499,6 +2515,33 @@ case_the_shipped_self_test_names_no_run_audit_or_bench_of_the_maintaining_reposi
   rm -f "$abl/ctl-referent.sh"
   [ -z "$ctl_own" ] || rm -rf "$abl"
   finish "the shipped self-test's text (run.sh, lib/, cases/) refers to no audit, dogfood run or bench of the maintaining repository ($n file(s) read, the pattern proven on a planted line)"
+}
+
+# =============================================================================
+# CASE - THE UNATTENDED PROFILE DENIES `git mv` ONTO EVERY PATH WHOSE EDIT IT DENIES.
+# The profile denies Edit and Write on the files a session must not rewrite (the hat-file library, the hooks, scripts/config.sh, the live-run script and its probe list,
+# the settings file, the env files), and allows `git mv:*`: `git mv -f <an editable file> <one of those>` overwrites the protected path with the editable file's bytes,
+# past the editor deny. The protected set is DERIVED here from the profile's own Edit denies, so a path added to the deny list without its `git mv` rule turns this red.
+#   (a) for each Edit deny, a force-move of an editable file onto a sample of the path is denied by the matcher;
+#   (b) CONTROL: an ordinary rename still is allowed, and the sample list is not empty.
+# =============================================================================
+case_the_unattended_profile_denies_git_mv_onto_every_path_whose_edit_it_denies() {
+  cf_reset
+  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" path sample n=0 d
+  [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    sample="${path#./}"; sample="${sample//\*\*/x}"; sample="${sample//\*/x}"
+    n=$((n + 1))
+    d="$(_up_bash "$prof" "git mv -f notes.md $sample")"
+    case "$d" in denied*) : ;; *) cf "(a) git mv -f notes.md $sample (onto a path whose Edit the profile denies: $path) is not denied: $d" ;; esac
+  done <<UP_GITMV_EOF
+$(_up_list "$prof" deny | sed -n 's/^Edit(\(.*\))$/\1/p')
+UP_GITMV_EOF
+  [ "$n" -ge 5 ] || cf "(b) (control) only $n Edit deny(ies) were read from the profile, so the derivation read nothing"
+  [ "$(_up_bash "$prof" "git mv notes.md notes-renamed.md")" = allowed ] || cf "(b) (control) an ordinary git mv is no longer allowed: $(_up_bash "$prof" "git mv notes.md notes-renamed.md")"
+  [ "$(_up_bash "$prof" "git mv -f notes.md .env.example")" = allowed ] || cf "(b) (control) moving onto .env.example, an editable file, is denied: $(_up_bash "$prof" "git mv -f notes.md .env.example")"
+  finish "the unattended profile denies a git mv onto every path whose Edit it denies, derived from its own deny list, while an ordinary rename and a move onto an editable file stay allowed"
 }
 
 # =============================================================================

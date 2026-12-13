@@ -3080,6 +3080,9 @@ case_register_commit_refuses_a_trunk_its_remote_lacks() {
   _land c
   _refused c c trunk-ahead "push origin $SB_TRUNK"
   printf '%s' "$out" | grep -F 'hand-made' >/dev/null || cf "(c) the refusal does not list the unpushed commit: $out"
+  # The set-aside line's second-run sentence: the other-checkout form's refused step is `reset --keep`, not a switch, so it says a STEP.
+  printf '%s' "$out" | grep -F '(a step refused over an edit of yours)' >/dev/null || cf "(c) the set-aside line's second-run sentence does not say a step is refused over an edit of yours: $out"
+  printf '%s' "$out" | grep -F 'a switch refused' >/dev/null && cf "(c) the set-aside line still calls the refused step a switch"
 
   # (d) ahead, the path the unpushed commit touched
   _reset; _hand dev/d.md
@@ -3102,6 +3105,7 @@ case_register_commit_refuses_a_trunk_its_remote_lacks() {
   _reset; _hand hand-f.txt; _theirs
   _land f
   _refused f f trunk-diverged "merge origin/$SB_TRUNK" "push origin $SB_TRUNK"
+  printf '%s' "$out" | grep -F '(a step refused over an edit of yours)' >/dev/null || cf "(f) the diverged refusal's second-run sentence does not say a step is refused over an edit of yours: $out"
   hand="$(_local)"
 
   # (g) that second route as printed, then the same call
