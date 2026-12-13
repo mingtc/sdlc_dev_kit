@@ -338,24 +338,26 @@ LANDED_LOG="$(git -C "$CALLER_ROOT" rev-parse --git-path register-commit-landed 
 case "$LANDED_LOG" in /*|"") ;; *) LANDED_LOG="$CALLER_ROOT/$LANDED_LOG" ;; esac
 STALE_LINE=""; GUARD_SKIPPED=""
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
-  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p
+  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p b2_real=""
   [ -f "$CALLER_ROOT/$rel" ] && [ -f "$d" ] || return 1
   tmp="$(mktemp -d "$RC_TMP/p.XXXXXX")"
   if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
     lb="$(awk -F'\t' -v p="$rel" '$2==p { b=$1 } END { print b }' "$LANDED_LOG" 2>/dev/null || true)"
     if [ -n "$lb" ]; then git -C "$KWT" cat-file blob "$lb" >"$tmp/c.1" 2>/dev/null || rm -f "$tmp/c.1"; fi
   fi
-  if [ -n "$BASE" ]; then git -C "$KWT" show "$BASE:$rel" >"$tmp/c.2" 2>/dev/null || : >"$tmp/c.2"; fi
+  b2_real=""
+  if [ -n "$BASE" ]; then git -C "$KWT" show "$BASE:$rel" >"$tmp/c.2" 2>/dev/null && b2_real=1 || : >"$tmp/c.2"; fi
   if [ ! -f "$tmp/c.1" ] && [ ! -f "$tmp/c.2" ]; then
     GUARD_SKIPPED="${GUARD_SKIPPED}${GUARD_SKIPPED:+ }$rel"; rm -rf "$tmp"; return 1
   fi
-  # This checkout's own copy: its HEAD's, else (a path its HEAD never held: a card the trunk moved to this column after the checkout was cut, which
-  # an isolated worktree of a dispatched leg is) the copy in its index, which `git checkout <remote>/<trunk> -- <path>` writes. Without that base the
-  # trunk's whole card reads as lines gained, and an edit that REPLACES a line (a verdict table's placeholder rows) is refused again after the route the
-  # refusal prints.
+  # This checkout's own copy: its HEAD's. Where neither the landed log nor the merge-base nor HEAD holds the path (a card the trunk moved to this column
+  # after the checkout was cut, which an isolated worktree of a dispatched leg is) the copy in its index is the base, which `git checkout <remote>/<trunk>
+  # -- <path>` writes. Without any base the trunk's whole card reads as lines gained, and an edit that REPLACES a line (a verdict table's placeholder
+  # rows) is refused again after the route the refusal prints. It is the base ONLY then: beside another base the staged file would be nearest to itself,
+  # and a line it drops on purpose would read as one the trunk gained.
   if [ -n "$CALLER_HEAD" ]; then
     git -C "$KWT" show "$CALLER_HEAD:$rel" >"$tmp/c.3" 2>/dev/null \
-      || git -C "$CALLER_ROOT" show ":$rel" >"$tmp/c.3" 2>/dev/null || : >"$tmp/c.3"
+      || { [ ! -f "$tmp/c.1" ] && [ -z "$b2_real" ] && git -C "$CALLER_ROOT" show ":$rel" >"$tmp/c.3" 2>/dev/null; } || : >"$tmp/c.3"
   fi
   for c in 1 2 3; do
     [ -f "$tmp/c.$c" ] || continue
