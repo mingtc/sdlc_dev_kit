@@ -142,8 +142,24 @@ fi
 # merge leaves no such head and is judged like any commit. Not run in the standing kanban worktree, whose
 # commits every board script makes after its own check (the hat gate's exemption). Anything but the
 # library's own card-content refusal refuses under pre-commit-qa-check-broken, never allows.
+# ONE READ OF THE INDEX SERVES BOTH CHECKS BELOW (the QA verdict's, and the mutant files' after it): a commit pays one `git diff --cached` for the two, so adding the second check cost no process.
+_qa_new=""; _mu_new=""
 if [ "$_hat_exempt" -eq 0 ]; then
-  _qa_new="$(git -C "$ROOT" diff --cached --name-only --no-renames --diff-filter=A -- 'progress/qa_complete/*.md' 2>/dev/null || true)"
+  _pc_new="$(git -C "$ROOT" diff --cached --name-status --no-renames --diff-filter=AM -- 'progress/qa_complete/*.md' 'dev/evidence/*/mutants/*.patch' 2>/dev/null || true)"
+  if [ -n "$_pc_new" ]; then
+    while IFS=$'\t' read -r _pc_st _pc_path; do
+      case "$_pc_st:$_pc_path" in
+        A:progress/qa_complete/*.md) _qa_new="${_qa_new:+$_qa_new
+}$_pc_path" ;;
+        *:dev/evidence/*/mutants/*.patch) _mu_new="${_mu_new:+$_mu_new
+}$_pc_path" ;;
+      esac
+    done <<PC_NEW
+$_pc_new
+PC_NEW
+  fi
+fi
+if [ "$_hat_exempt" -eq 0 ]; then
   if [ -n "$_qa_new" ]; then
     _qa_incoming=""
     for _qa_h in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
@@ -240,10 +256,9 @@ fi
 # A MUTANT FILE STAGED BY HAND IS READ FOR ITS FORMAT. QA's mutant files (dev/evidence/<card>/mutants/*.patch, dev/evidence/README.md) are normally landed by register-commit.sh,
 # whose commits are made in the standing kanban worktree after the tool's own checks; a hand commit of one is the route round that. lib/mutants.sh's kit_mutant_staged reads the
 # staged blob of each for what the file alone shows (the header, `Expect:` not `?`, the patch's paths and size; the AC binding, the caps and the coverage need the card and belong to the
-# move and the landing). It RUNS NOTHING. The cost to a commit that stages no mutant file is one `git diff --cached` with a pathspec: the library is read only after that finds a name.
+# move and the landing). It RUNS NOTHING. A commit that stages no mutant file pays nothing for it: the staged names come from the one read of the index the QA verdict's check already makes, and the library is read only when that finds a name.
 # Not run where the hat gate is exempt (the standing kanban worktree). A library that cannot load refuses under its own rule and never allows.
 if [ "$_hat_exempt" -eq 0 ]; then
-  _mu_new="$(git -C "$ROOT" diff --cached --name-only --no-renames --diff-filter=AM -- 'dev/evidence/*/mutants/*.patch' 2>/dev/null || true)"
   if [ -n "$_mu_new" ]; then
     _mu_out=""; _mu_rc=0
     if [ ! -r "$HOOK_DIR/../lib/mutants.sh" ] || [ ! -r "$HOOK_DIR/../lib/refuse.sh" ] || [ ! -r "$HOOK_DIR/../lib/decision-register.sh" ] || [ ! -r "$HOOK_DIR/../lib/glob-array.sh" ]; then
