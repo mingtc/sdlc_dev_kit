@@ -2555,7 +2555,8 @@ EOF
   printf '%s\n' "$_a12" | grep -F 'one status code' >/dev/null || cf "(c3) § A.12 does not say <status> is one status code"
   printf '%s\n' "$_a12" | grep -F 'comment only at the start of a line' >/dev/null || cf "(c3) § A.12 does not say a # starts a comment only at the start of a line"
   printf '%s\n' "$_a12" | grep -F 'GET or HEAD' | grep -F 'A.4' | grep -F 'A.7' >/dev/null || cf "(c3) § A.12 does not say a probe whose method is not GET or HEAD falls under the consent rules (A.4, A.7)"
-  c="$(cd "$t" && grep -rlF '<METHOD> <path> <status>' --include='*.md' . 2>/dev/null | tr '\n' ' ')"
+  # The scan is the project's own files: an adopted tree holds a full checkout of the trunk at .kanban-wt, and a leg's isolated copy sits under .claude/worktrees, each with its own copy of the home.
+  c="$(cd "$t" && grep -rlF '<METHOD> <path> <status>' --include='*.md' --exclude-dir=.git --exclude-dir=.kanban-wt --exclude-dir=.worktrees --exclude-dir=worktrees . 2>/dev/null | tr '\n' ' ')"
   [ "$c" = "./process/doctrine/live-resources.md " ] || cf "(c2) the probe list's line format is stated in more than its one home, or in none: $c"
   finish "the unattended profile allows a live run only as ./scripts/run-it.sh, denies an edit of it, allows no env, VAR= prefix, go run, binary start, sleep or kill, and dev.md's denied-call line, the Stop hook's denial reason, the profile's _README and PROJECT.md's Run it row and binding gate name it"
 }
