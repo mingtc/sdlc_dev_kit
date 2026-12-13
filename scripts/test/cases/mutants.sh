@@ -100,17 +100,20 @@ case_finish_pr_mutant_wrong_red_refuses() {
   cf_reset
   make_sandbox
   local id="$SB_PREFIX-773"
-  # The command prints a green line first, new on every run (its pid), as a test runner's timing line is: the refusal names the line that is red, not line 1.
-  _mz_world "$id" 'echo "ok  pkg 0.$$s"; sh tests/run.sh'
+  # The command prints, before the test's own output: a green line new on every run (its pid), as a test runner's timing line is; a line new on every run
+  # that holds "red" inside a word; and a line naming a failure that the unmutated run prints too. The refusal names the line the mutant turned red, none of these.
+  _mz_world "$id" 'echo "ok  pkg 0.$$s"; echo "redirecting $$"; echo "0 failed"; sh tests/run.sh'
   _mz_mutant "$id" AC1 01 'RED: eleven is refused' 's/-le 10/-lt 10/'
-  # AC1-02 turns the run red with no line that names a failure: ok() exits 3 and the test prints nothing.
+  # AC1-02 turns the run red with no new line that names a failure: ok() exits 3 and the test prints nothing.
   _mz_mutant "$id" AC1 02 'RED: exits three' 's/-le 10 ];/-le 10 ] || exit 3;/'
   _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" a
   _mz_refused mutant-wrong-red a "wrong red"
   case "$MZ_OUT" in *"AC1-01.patch (AC1) — red, but not on the Expect: text; the first red line was: RED: ten should be ok"*) : ;; *) cf "(a) the refusal does not name AC1-01's red line, RED: ten should be ok: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$MZ_OUT" in *"first red line was: ok  pkg"*) cf "(a) the refusal names the green line 1 as the first red line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
-  case "$MZ_OUT" in *"AC1-02.patch (AC1) — red, but not on the Expect: text; no line of its output names a failure"*"its last line was: ok  pkg 0."*) : ;; *) cf "(b) the refusal does not say AC1-02's output names no failure, with its last line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
-  finish "finish-pr.sh refuses a mutant that turns MUTANT_CMD red without the Expect: text QA named, with refusal=mutant-wrong-red, naming the first new line that names a failure (not line 1), or saying none does"
+  case "$MZ_OUT" in *"AC1-02.patch (AC1) — red, but not on the Expect: text; no new line of its output names a failure"*"its last line was: 0 failed"*) : ;; *) cf "(b) the refusal does not say AC1-02's output names no failure in a new line, with its last line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"first red line was: 0 failed"*) cf "(c) the refusal names a line the unmutated run printed too as the first red line: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$MZ_OUT" in *"first red line was: redirecting"*) cf "(d) the refusal reads red inside a word (redirecting) as a failure: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  finish "finish-pr.sh refuses a mutant that turns MUTANT_CMD red without the Expect: text QA named, with refusal=mutant-wrong-red, naming the first new line that names a failure (not line 1, not a line both runs print, not red inside a word), or saying no new line does"
   teardown
 }
 

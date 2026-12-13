@@ -87,14 +87,14 @@ _mut_field() { sed -n "1,/^\$/{s/^$2:[[:space:]]*//p;}" "$1" | sed -n '1p' | sed
 
 # _mut_red_line <mutant run output> <unmutated run output> — what a mutant-wrong-red refusal shows QA, and nothing else: it decides nothing.
 # The first line of the mutant's run that the unmutated run did not print AND that names a failure (fail, error, panic, assert, expected,
-# not ok or red, after a non-letter or at the start, in any case): a test runner's green timing line is new on every run but names none.
-# With no such line it says so and gives the run's last line.
+# not ok, or red as a whole word; each after a non-letter or at the start, in any case): a test runner's green timing line is new on every run but
+# names none, and a line both runs print ("0 failed") is not what the mutant changed. With no such line it says so and gives the run's last line.
 _mut_red_line() {
   local l
   l="$(awk -v base="$2" 'BEGIN { while ((getline b < base) > 0) seen[b] = 1 }
-    !($0 in seen) && tolower($0) ~ /(^|[^a-z])(fail|error|panic|assert|expected|not ok|red)/ { print; exit }' "$1" 2>/dev/null)"
+    !($0 in seen) && tolower($0) ~ /(^|[^a-z])(fail|error|panic|assert|expected|not ok|red([^a-z]|$))/ { print; exit }' "$1" 2>/dev/null)"
   if [ -n "$l" ]; then printf 'the first red line was: %s' "$(printf '%s' "$l" | cut -c1-160)"
-  else printf 'no line of its output names a failure; its last line was: %s' "$(tail -n 1 "$1" | cut -c1-160)"; fi
+  else printf 'no new line of its output names a failure; its last line was: %s' "$(tail -n 1 "$1" | cut -c1-160)"; fi
 }
 
 # _mut_ids <card file> <any|pass> — the AC ids of the card's verdict table (shadow-check excluded), those whose verdict is PASS or PASS_AC_CORRECTED with `pass`.
