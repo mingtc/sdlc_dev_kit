@@ -721,14 +721,15 @@ _qav_artifact_events() {
 #   is not in the question channel PROJECT.md declares (the directory scripts/ask.sh writes to), or is read where the project declares none or declares one FILE (answers are added at the end of
 #   the file, so none can be tied to its question: the refusal names a directory channel as the route);
 #   holds no `# Question from` heading (not the shape scripts/ask.sh writes, so no block can be told from another);
+#   holds more than one `# Question from` block (ask.sh writes one to a file; an answer added at the end of a file is the last question's by position whichever it is for);
 #   holds no question that parks THIS card on its own `**Parks card:**` line (compared whole: a card id that is a prefix of another is not the other);
 #   holds, for this card, a question with no answer: the answer is the one below that question's own `**To answer:**` line (lib/pm-field.sh's kit_answer_present), closed
 #   (`**Answer (<date>, <who>):**`), with text in it that is not a placeholder (kit_pm_blank: `<the answer>`, TBD).
-# A file is split at its `# Question from` headings and each block read alone, so another card's question, or its answer, in the same file is neither this card's question nor its answer;
-# a `**Parks card:**` line inside an HTML comment is not read. Every question in the file that parks this card must be answered.
+# A file is split at its `# Question from` headings and the block read alone, so a `**Parks card:**` line inside an HTML comment is not read; a file of more than one block is refused before
+# any is read.
 # The gate cannot see WHO typed an Answer block (seats land the principal's text); it reads that the question was asked for this card, answered, and committed on the trunk at the blob cited.
 _qav_ruling_events() {
-  local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" kind blk parks mine seen text
+  local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" kind blk parks mine seen text nq
   local -a toks=()
   ev="$(_qav_artifact_events "$repo" "$trunk" "$id" "$cell")"
   if [ -n "$ev" ]; then printf '%s\n' "$ev"; return 0; fi
@@ -772,6 +773,12 @@ _qav_ruling_events() {
         if (nb > 0) print line > f }'
     if ! ls "$tmp"/q.* > /dev/null 2>&1; then
       printf 'BAD %s\n' "${path} has no \`# Question from\` heading, so it is not a question scripts/ask.sh wrote and no block of it can be read as the answer to this card's"; continue
+    fi
+    # ONE QUESTION A FILE: scripts/ask.sh writes one question to each file of a directory channel, and an answer is added at the very end of a file whichever question it is for, so
+    # in a file of several none can be tied to its question (a hand-assembled file, or an old one-file channel moved into the directory). The per-block reader below stays the parser.
+    nq="$(ls "$tmp"/q.* | wc -l | tr -d ' ')"
+    if [ "$nq" -gt 1 ]; then
+      printf 'BAD %s\n' "${path} holds ${nq} questions; scripts/ask.sh writes one question to a file, and an answer added at the end of a file is read as the last question's whichever it is for, so no answer can be tied to a question: split it, one question per file, each with its own answer below its own **To answer:** line, then cite the file for this card"; continue
     fi
     mine=0; seen=""
     for blk in "$tmp"/q.*; do
@@ -1312,7 +1319,7 @@ kit_qa_verdict_check() {
   if [ -n "$_qav_unresolved" ]; then
     local _qav_artifact_next=""
     [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse origin/<trunk>:<path>, all forty characters. "
-    [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the question is a file scripts/ask.sh wrote in the channel PROJECT.md declares, its \`**Parks card:**\` line names this card (a file holding several questions is read one block at a time), the principal's answer is the closed \`**Answer (<date>, <who>):**\` block below that question's own \`**To answer:**\` line, with text in it and not the placeholder, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse origin/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). A channel that is one file holds no ruling (every answer is added at the end of it, so none is tied to its question): the project's owner declares a directory in PROJECT.md (dev/questions/, one file per question). "
+    [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the question is a file scripts/ask.sh wrote in the channel PROJECT.md declares, its \`**Parks card:**\` line names this card (a file holding several questions is read one block at a time), the principal's answer is the closed \`**Answer (<date>, <who>):**\` block below that question's own \`**To answer:**\` line, with text in it and not the placeholder, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse origin/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). A channel that is one file holds no ruling (every answer is added at the end of it, so none is tied to its question): the project's owner declares a directory in PROJECT.md (dev/questions/, one file per question). A file that holds more than one question is refused in any channel (an answer added at its end is read as the last question's): split it, one question per file, each with its own answer below its own `**To answer:**` line, then cite the file for this card. "
     local _qav_name_next="" _qav_dir_next=""
     [ -z "$_qav_dir_bad" ] || _qav_dir_next="A pointer names a file, not a directory: cite the file inside it that shows the claim. "
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "
