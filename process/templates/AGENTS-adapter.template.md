@@ -2,9 +2,9 @@
 <!--
   HOW TO USE THIS FILE: copy it to the repository root as AGENTS.md, replacing the bootstrap stub (a harness that reads
   another instructions file: point that file at this one, never copy it). Fill every <angle-bracket> blank; delete every
-  HTML comment and the KIT-CLASS line (your adapter is PROJECT-class). No script checks any of it, so read what is left
-  as a stranger would. Keep it SHORT: it routes, it never restates process/MANUAL.md, and every line is paid by every
-  session. Links are written for the repository root, where this file lands.
+  HTML comment and the KIT-CLASS line (your adapter is PROJECT-class). Only check-board's [g] reads it, for a blank left
+  from this file; read the rest as a stranger would. Keep it SHORT: it routes, it never restates process/MANUAL.md, and
+  every line is paid by every session. Links are written for the repository root, where this file lands.
 -->
 
 <!-- LINKS IN THIS FILE ARE RELATIVE TO WHERE IT LANDS — ./ — NOT to the directory it
