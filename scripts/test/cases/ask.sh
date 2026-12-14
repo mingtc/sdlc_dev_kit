@@ -1633,7 +1633,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   for n in $(_ask_posture_exempt "$f"); do
     _ask_posture_named "$t" | grep -x "$n" >/dev/null || cf "(c) _NOT_ALLOWED_UNATTENDED exempts $n, which no role doc or skill names any more"
   done
-  for n in 'Read(./.env)' 'Bash(git push --force' 'Bash(MSG_OK=*)' 'Edit(scripts/githooks/**)'; do
+  for n in 'Read(./.env)' 'Bash(git push --force' 'Bash(MSG_OK=*)' 'Edit(**/scripts/githooks/**)'; do
     grep -qF "\"$n" "$f" || cf "(d) the deny list does not hold $n"
   done
   grep -E '^[[:space:]]*"_LAUNCH_LINE"' "$f" | grep -F -- '--permission-mode dontAsk' | grep -F -- '--max-turns <' | grep -F -- '--max-budget-usd <' >/dev/null \
@@ -1641,6 +1641,35 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   grep -qF '_LAUNCH_LINE' "$t/.claude/skills/start/SKILL.md" || cf "(e) the start skill does not point at the launch line"
   ! grep -qF -- '--max-turns' "$t/.claude/skills/start/SKILL.md" || cf "(e) the start skill restates the launch line's flags: one home, and it is the settings example"
   finish "the unattended posture's allow rules name only shipped scripts, cover every script the role docs and skills run (or name it as exempt, and the exemption is not stale), the deny list holds the four deny rules, and the launch line has dontAsk and both caps, stated once (checked with floor tools, the instrument proven on planted lists)"
+}
+
+# =============================================================================
+# CASE — THE UNATTENDED PROFILE ALLOWS THE BRANCH PUSH ONLY, AND ITS GUARD-FILE DENIES MATCH AT ANY DEPTH.
+# `Bash(git push:*)` allowed every push, so a spelling no deny rule names (`--del`, `-uf`, `HEAD:refs/heads/main`) reached the remote with nothing to stop it, and the kit ships no pre-push hook (a hook can
+# only read a variable the author sets). Under `dontAsk` a call no allow rule covers is denied, so the narrow route is the allow list: the pushes the role docs name, the branch push, and nothing wider. The
+# Edit denies of the guard files were written relative to the session's directory; the documentation's Read and Edit patterns are gitignore-style and `**/` matches at any depth, so the denies are written
+# `Edit(**/scripts/...)` and reach a linked worktree's copy (`.worktrees/<branch>/scripts/hooks/...`) too.
+#   (a) no `Bash(git push:*)` allow rule; the branch push is allowed in the two spellings the skills type (`git push -u origin feature/*` and `git push origin feature/*`);
+#   (b) each guard file's Edit deny is the `**/` form and the bare form is gone: githooks, hooks, config.sh, lib/hat-file.sh, lib/qa-gate.sh, run-it.sh and its probe list;
+#   (c) the guard file the landing holds, lib/qa-gate.sh, has its `git mv` deny beside its Edit deny;
+#   (d) the profile no longer says a worktree copy matches none of the rules, and says what it rests on.
+# =============================================================================
+case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_match_at_any_depth() {
+  cf_reset
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" n
+  [ -f "$f" ] || { skp "the unattended profile allows only the branch push and its guard denies match at any depth" ".claude/settings.unattended.json.example is absent from this tree"; return; }
+  grep -qF '"Bash(git push:*)"' "$f" && cf "(a) the allow list still holds Bash(git push:*), every push"
+  for n in 'Bash(git push -u origin feature/*)' 'Bash(git push origin feature/*)'; do
+    grep -qF "\"$n\"" "$f" || cf "(a) the allow list does not hold the branch push $n"
+  done
+  for n in scripts/githooks/\*\* scripts/hooks/\*\* scripts/config.sh scripts/lib/hat-file.sh scripts/lib/qa-gate.sh scripts/run-it.sh scripts/run-it.probes; do
+    grep -qF "\"Edit(**/$n)\"" "$f" || cf "(b) the deny list does not hold Edit(**/$n)"
+    grep -qF "\"Edit($n)\"" "$f" && cf "(b) the deny list still holds the bare Edit($n), which does not reach a worktree copy by its own words"
+  done
+  grep -qF '"Bash(git mv *scripts/lib/qa-gate.sh*)"' "$f" || cf "(c) no git mv deny beside the qa-gate.sh Edit deny"
+  grep -qF "matches none of them" "$f" && cf "(d) the profile still says a linked worktree's copy matches none of the deny rules"
+  grep -qF "at any depth" "$f" || cf "(d) the profile does not say what the worktree reach rests on (the documented any-depth match)"
+  finish "the unattended profile allows the branch push in two spellings and no other push, writes each guard file's Edit deny as **/scripts/..., holds a git mv deny for lib/qa-gate.sh, and no longer says a worktree copy matches none of the denies"
 }
 
 # =============================================================================
