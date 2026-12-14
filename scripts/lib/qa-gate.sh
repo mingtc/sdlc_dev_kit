@@ -718,7 +718,8 @@ _qav_artifact_events() {
 # _qav_ruling_events <repo> <trunk-rev> <card-id> <cell> — a `ruling` row's pointer cell: `<question file> <full blob sha>` pairs, read as an artifact row's are (the file on the trunk, at that
 # blob: a file only the branch holds, or an answered file edited after the row named its blob, is not read), and then each file is read for what makes it a ruling. One event per line,
 # the artifact reader's `MALFORMED`, `SELF` and `BAD`, and `BAD` again for a file that:
-#   is not in the question channel PROJECT.md declares (the directory, or the one file, scripts/ask.sh writes to), or is read where the project declares none;
+#   is not in the question channel PROJECT.md declares (the directory scripts/ask.sh writes to), or is read where the project declares none or declares one FILE (answers are added at the end of
+#   the file, so none can be tied to its question: the refusal names a directory channel as the route);
 #   holds no `# Question from` heading (not the shape scripts/ask.sh writes, so no block can be told from another);
 #   holds no question that parks THIS card on its own `**Parks card:**` line (compared whole: a card id that is a prefix of another is not the other);
 #   holds, for this card, a question with no answer: the answer is the one below that question's own `**To answer:**` line (lib/pm-field.sh's kit_answer_present), closed
@@ -751,8 +752,12 @@ _qav_ruling_events() {
     if [ -z "$chan_dir$chan_file" ]; then
       printf 'BAD %s\n' "${path} cannot be read as a ruling: PROJECT.md declares no question channel (§ Who answers when nobody is watching, \"Their channel\"), so no file is one this project's principal was asked in"; continue
     fi
-    if [ -n "$chan_dir" ]; then case "$path" in "$chan_dir"/*) : ;; *) printf 'BAD %s\n' "${path} is not in the question channel PROJECT.md declares (${chan_dir}/): a ruling answers a question asked there"; continue ;; esac
-    elif [ "$path" != "$chan_file" ]; then printf 'BAD %s\n' "${path} is not the question channel PROJECT.md declares (${chan_file}): a ruling answers a question asked there"; continue; fi
+    if [ -n "$chan_file" ]; then
+      # A channel that is one file: every question's `**To answer:**` line says to add the answer at the very end of the file, so the answers of several questions all land in the last
+      # question's block and none can be tied to its own (check-board.sh's answered-question arm says the same). Nothing is guessed: no ruling is read from such a channel.
+      printf 'BAD %s\n' "${path} cannot be read as a ruling: the question channel PROJECT.md declares (${chan_file}) is one file, and an answer in it is added at the very end whichever question it is for, so no answer can be tied to a question; ask in a directory channel (dev/questions/, one file per question)"; continue
+    fi
+    case "$path" in "$chan_dir"/*) : ;; *) printf 'BAD %s\n' "${path} is not in the question channel PROJECT.md declares (${chan_dir}/): a ruling answers a question asked there"; continue ;; esac
     body="$(git -C "$repo" show "${trunk}:${path}" 2>/dev/null || true)"
     rm -f "$tmp"/q.*
     # split at the heading scripts/ask.sh writes; a `<!-- -->` span is dropped first, so a Parks line quoted inside one is no line
@@ -1307,7 +1312,7 @@ kit_qa_verdict_check() {
   if [ -n "$_qav_unresolved" ]; then
     local _qav_artifact_next=""
     [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse origin/<trunk>:<path>, all forty characters. "
-    [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the question is a file scripts/ask.sh wrote in the channel PROJECT.md declares, its \`**Parks card:**\` line names this card (a file holding several questions is read one block at a time), the principal's answer is the closed \`**Answer (<date>, <who>):**\` block below that question's own \`**To answer:**\` line, with text in it and not the placeholder, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse origin/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). "
+    [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the question is a file scripts/ask.sh wrote in the channel PROJECT.md declares, its \`**Parks card:**\` line names this card (a file holding several questions is read one block at a time), the principal's answer is the closed \`**Answer (<date>, <who>):**\` block below that question's own \`**To answer:**\` line, with text in it and not the placeholder, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse origin/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). A channel that is one file holds no ruling (every answer is added at the end of it, so none is tied to its question): the project's owner declares a directory in PROJECT.md (dev/questions/, one file per question). "
     local _qav_name_next="" _qav_dir_next=""
     [ -z "$_qav_dir_bad" ] || _qav_dir_next="A pointer names a file, not a directory: cite the file inside it that shows the claim. "
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "
