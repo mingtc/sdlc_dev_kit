@@ -48,6 +48,7 @@ _cb_a_section() {  # reads a check-board report on stdin
 _cb_g_land_day_one_work() {
   _cb_g_seed_prd
   _cb_g_seed_landed_card qa_complete
+  mkdir -p "$SB_WORK/process"
   [ -e "$SB_WORK/process/KIT-FEEDBACK.md" ] || printf '# KIT-FEEDBACK.md\n' > "$SB_WORK/process/KIT-FEEDBACK.md"
   [ -e "$SB_WORK/process/LOCAL-PROCEDURES.md" ] || printf '# LOCAL-PROCEDURES.md\n' > "$SB_WORK/process/LOCAL-PROCEDURES.md"
 }
