@@ -408,27 +408,25 @@ _qav_ac_ids_then() {
 # line), and to the end of the text when it sits in none. Opening its line means at most three columns past the
 # text of the item that holds it (past column 0 outside any item), a tab counting to the next multiple of four;
 # one indented further is indented code or a paragraph's continuation, literal text that hides nothing below it,
-# and so is one after other text with no '-->' after it on its line. The gate never hides a line a reader sees (the
-# owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's rule) and the frontmatter
-# pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens nothing.
+# and so is one with no '-->' after it that follows other text or a '-->' on its line (a line on which a comment
+# closes ends any HTML block there). The gate never hides a line a reader sees (the owner's ruling on following
+# CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's rule) and the frontmatter pass unchanged, so a '<!--'
+# in code opens no comment, and a fence inside a comment opens nothing.
 _qav_cut_comments() {
   LC_ALL=C awk "$_QAV_FENCE_FN"'
     function lead(s) { s = detab(s); match(s, /^ */); return RLENGTH }
-    { sub(/\r$/, ""); cl = $0; co = ""
+    { sub(/\r$/, ""); cl = $0; co = ""; closed = 0
       if (incom && cbound > 0 && cl !~ /^[ \t]*$/ && lead(cl) < cbound) incom = 0
       if (!incom && (fence_line(cl) || isfm)) { print cl; next }
       while (cl != "") {
-        if (incom) { ci = index(cl, "-->"); if (!ci) break; cl = substr(cl, ci + 3); incom = 0; continue }
+        if (incom) { ci = index(cl, "-->"); if (!ci) break; cl = substr(cl, ci + 3); incom = 0; closed = 1; continue }
         ci = index(cl, "<!--")
         if (!ci) { co = co cl; break }
         cr = substr(cl, ci + 4); cp = substr(cl, 1, ci - 1)
         if (!index(cr, "-->")) {
-          if (cp !~ /^[ \t]*$/) { co = co cl; break }
-          cbound = 0
-          if ((co cp) ~ /^[ \t]*$/) {
-            cbound = (isp > 0 && iq[isp] == 0 ? icol[isp] : 0)
-            if (length(detab(co cp)) - cbound > 3) { co = co cl; break }
-          }
+          if (closed || cp !~ /^[ \t]*$/) { co = co cl; break }
+          cbound = (isp > 0 && iq[isp] == 0 ? icol[isp] : 0)
+          if (length(detab(cp)) - cbound > 3) { co = co cl; break }
         }
         co = co cp; cl = cr; incom = 1
       }
