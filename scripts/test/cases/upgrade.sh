@@ -2244,6 +2244,8 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   out="$(cb_run)"
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
     || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: the built project is not graduated: $(printf '%s\n' "$out" | _cb_g_section | grep -v '✓' | tr '\n' '|' | cut -c1-600)"
+  printf '%s\n' "$out" | _cb_g_section | grep 'ADAPTER BLANKS:' | grep -F '✓' >/dev/null \
+    || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: the built adapter still holds a blank its template ships: $(printf '%s\n' "$out" | _cb_g_section | grep 'ADAPTER BLANKS:' | cut -c1-400)"
 
   local fn="$SB_TMP/notes-items.sh" notes="$SB_WORK/process/KIT-RELEASE-NOTES.md" hist="$SB_WORK/process/KIT-RELEASE-HISTORY.md" rows want got=0 who cmd v
   sed -n '/^notes_items() {/,/^}/p' "$SB_WORK/scripts/kit-upgrade.sh" > "$fn"
