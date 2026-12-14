@@ -260,22 +260,22 @@ issues**. Reaching for that machinery on a small fix is **visible over-process**
 describes names that PRD and either comes with a change ticket (§ A PRD stays current, below) or gives one `prd_reason:` line
 saying why the PRD stays true; otherwise lite work is how a PRD drifts from what is built.
 
-**Opt-in — off unless you turn it on:** the Claude Code hooks (shipped as `.claude/settings.json.example`; `grep '"command"' .claude/settings.json.example | grep -o 'scripts/[a-z/.-]*\.sh' | sort -u`
-lists what it wires), the unattended launch profile (`.claude/settings.unattended.json.example`, passed at
+**On by default:** the Claude Code hooks (shipped as `.claude/settings.json.example`; `kit-init.sh` copies it to `.claude/settings.json` on day one unless `--no-hooks` is passed; `grep '"command"' .claude/settings.json.example | grep -o 'scripts/[a-z/.-]*\.sh' | sort -u`
+lists what it wires). They are what lets the landing tell the agent that made a verdict from the agent that made the code, so they are on unless the human turns them off.
+
+**Opt-in — off unless you turn it on:** the unattended launch profile (`.claude/settings.unattended.json.example`, passed at
 launch with `--settings`), and specs / subtasks (above).
 
-**Turning the hooks on — the one act, worded the same wherever the kit names it (this is the canonical
+**Turning the hooks on after `--no-hooks`, or on a project that predates the default — the one act, worded the same wherever the kit names it (this is the canonical
 sentence; the self-test holds the kit's other copies of it,
 `case_the_hooks_act_is_worded_the_same_wherever_the_kit_names_it`).** In your own terminal, at the project root, run
 `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve the prompt, if an
 interactive session shows one. Claude Code protects `.claude/settings.json` from an agent's write, so an agent
 that is refused does not retry another way (another tool, an edit to the example, a git setting): it hands the human
-that sentence and carries on with the hooks off. `kit-init.sh --enable-hooks` makes the same copy, but only on its one run at adoption: a second run
-refuses. So an agent offers the flag only before `kit-init.sh` has run, in an attended session, and passes it only on
-the human's yes. Unattended, `scripts/ask.sh` refuses until `PROJECT.md` names the principal (SEED step 3), which
-comes after `kit-init.sh`; so the agent asks through it once that is filled and, on a yes, the human runs
-the `cp` above. After adoption the `cp` is the only route.
-The agent records the consent as a register entry. `scripts/check-board.sh`'s graduation arm reports `hooks: off` while the file is absent.
+that sentence and carries on with the hooks off. `kit-init.sh` makes the same copy on its one run at adoption unless `--no-hooks` is passed (a second run
+refuses), and a `.claude/settings.json` that differs from the example is the project's own: the run finishes and says to merge. An agent running `kit-init.sh` does not pass `--no-hooks` unless the human said no to the hooks;
+after adoption the `cp` is the only route. Unattended, `scripts/ask.sh` refuses until `PROJECT.md` names the principal (SEED step 3), which comes after `kit-init.sh`.
+A decision to decline the hooks is recorded as a register entry. `scripts/check-board.sh`'s graduation arm reports `hooks: off` while the file is absent.
 
 **Never optional — the binding gates.** Every project has a small set of gates that are run on
 **every** change and are never traded away; **the project doc names them**, and the project's

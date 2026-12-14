@@ -271,7 +271,7 @@ _mu_ki_sandbox() {
   rm -f "$SB_WORK/.claude/roles/example.md"
   if [ -d "$REAL_REPO_ROOT/modules" ]; then cp -R "$REAL_REPO_ROOT/modules" "$SB_WORK/modules"; else mkdir -p "$SB_WORK/modules"; fi   # DELETE-IF-UNUSED
   [ -z "${1:-}" ] || printf '%s\n' "$1" >> "$SB_WORK/modules/example/module.manifest"
-  # fixture modules that place a path kit-init itself writes: the Claude Code settings it copies under --enable-hooks, and progress.md
+  # fixture modules that place a path kit-init itself writes: the Claude Code settings it copies unless --no-hooks, and progress.md
   mkdir -p "$SB_WORK/modules/hooky" "$SB_WORK/modules/notey" "$SB_WORK/.claude"
   printf 'name: hooky\nversion: 0.1.0\npurpose: A fixture module that places the settings file.\nfile: h.json -> .claude/settings.json\n' > "$SB_WORK/modules/hooky/module.manifest"
   printf '{"hooks": {}}\n' > "$SB_WORK/modules/hooky/h.json"
@@ -405,10 +405,10 @@ case_kit_init_with_refuses_before_it_writes_and_names_what_stops_it() {
     teardown
   fi
 
-  # (control) the same module without the flag that makes kit-init write its path is enabled
+  # (control) the same module with --no-hooks, so kit-init writes no settings of its own, is enabled
   _mu_ki_sandbox
-  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --with hooky 2>&1)" || rc=$?
-  [ "$rc" -eq 0 ] || cf "(control) --with hooky without --enable-hooks exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --no-hooks --with hooky 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(control) --with hooky with --no-hooks exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   [ -f "$SB_WORK/.claude/settings.json" ] || cf "(control) the module's settings file was not placed"
   teardown
 

@@ -960,8 +960,8 @@ no second list is kept here. One of those hooks records, around every Bash call,
 `finish-pr.sh` reads to refuse a QA verdict committed by the same agent, in the same session, as the code
 ([`process/contracts/agent-record.md`](contracts/agent-record.md)).
 **Copy it as it stands — and the human makes the copy.** In your own terminal, at the project root, run
-`cp .claude/settings.json.example .claude/settings.json`, then restart the session (or pass
-`kit-init.sh --enable-hooks` on day one); an agent is refused the write, as the example's own `_README`
+`cp .claude/settings.json.example .claude/settings.json`, then restart the session (on day one
+`kit-init.sh` makes the copy itself unless `--no-hooks` is passed); an agent is refused the write, as the example's own `_README`
 says. The decision it asks of you is *whether to activate the hooks at all* —
 they execute shell on tool use and at session start — not what to put inside it.
 
