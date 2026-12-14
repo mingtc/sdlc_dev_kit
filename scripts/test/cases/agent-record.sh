@@ -772,7 +772,7 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
 # CASE — THE LINEAGE KEY DOES NOT MOVE WITH THE CALLER'S LOCALE, TIME ZONE OR HOSTNAME.
 # `ps -o lstart=` prints in the caller's TZ and LC_ALL on macOS, and a Mac's hostname moves with its network, so one session that committed the verdict under `TZ=UTC` or `env -i` got a second key and landed. The key is read
 # with `ps` run under LC_ALL=C TZ=UTC from an absolute path, and names the machine by a stable id (the machine-id file, or the platform UUID read by an absolute path to the tool) where there is one; with none the
-# key is unstable, never a hostname, which moves with the network and stands in for a tool a short PATH could not find. A fake ps that prints another start time unless it is run under UTC and the C locale proves the first.
+# key is unstable, never a hostname, which moves with the network and stands in for a tool a short PATH could not find. A fake ps that prints the TZ and LC_ALL it was run under, as its start time, proves the first: a key that holds anything but UTC and C moved with the caller.
 #   (a) the same chain under TZ=Asia/Tokyo, LC_ALL=de_DE.UTF-8 and with neither set: one key;
 #   (b) the machine id under a bare environment (env -i) and under PATH=/usr/bin:/bin: the same as under the caller's;
 #   (c) no id file and no platform tool: the key is unstable;
@@ -789,7 +789,7 @@ case_the_lineage_key_does_not_move_with_the_callers_locale_time_zone_or_hostname
 last=""; for a in "$@"; do last="$a"; done
 case "$*" in
   *etime*) awk -F'|' -v p="$last" '$1 == p { print $4 }' "$GL_TABLE" ;;
-  *) awk -F'|' -v p="$last" -v utc="$([ "${TZ:-}" = UTC ] && [ "${LC_ALL:-}" = C ] && echo 1)" '$1 == p { st = $3; if (utc != "1") st = "Sun Nov 29 00:58:06 2026"; print $2 " " st " " $5 }' "$GL_TABLE" ;;
+  *) awk -F'|' -v p="$last" -v tz="${TZ:-none}" -v lc="${LC_ALL:-none}" '$1 == p { print $2 " Sat " tz " " lc " 15:58:06 2026 " $5 }' "$GL_TABLE" ;;
 esac
 GLPS
   chmod +x "$d/ps"
