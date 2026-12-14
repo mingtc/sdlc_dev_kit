@@ -52,7 +52,7 @@
 
 # THE GIT RECORD, FOR A COMMIT THE HARNESS HOOKS DID NOT SEE. scripts/githooks/post-commit writes refs/kit-agent-git/<sha> with one line `agent=<id> session=<id>` taken from the harness's own
 # variables where it exports them (KIT_SESSION_ID, and KIT_AGENT_ID, which defaults to `main`) and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that
-# is not a shell, git or a transparent wrapper, as `<pid>@<its start time>@<host>` (kit_agent_lineage_key). That claims one thing only: the verdict commit and the code commits did not come from
+# is not a shell, git or a transparent wrapper, as `<pid>@<its start time in UTC>@<machine id>` (kit_agent_lineage_key; the machine id is the machine-id file or the platform UUID, never a hostname, and with none the key is unstable). The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or a short PATH keys the same session as a plain one. That claims one thing only: the verdict commit and the code commits did not come from
 # one lineage. It catches the accident (one session made both) and not the adversary (setsid, a fresh `claude -p`, another OS user change a lineage; nohup does not, it is skipped); a different OS user or a container
 # is the strong tier and needs no mechanism. An ancestor younger than 600 s is not a session (every intermediate that holds one git command for one tool call lives no longer than the harness's own
 # foreground limit), so the key is `unstable`, which reads as UNRUNNABLE and never as a second agent. Long-lived shared ancestors (a tmux server, an editor's pty host, the extension host when a human
@@ -99,19 +99,34 @@ kit_agent_of() {
   [ -z "$out" ] || printf '%s\n' "$out"
 }
 
-# _kit_agent_machine_id — a name for this machine that does not move with its network: the machine-id file (Linux, WSL), else the platform UUID (macOS), else the hostname; made of characters a record line holds.
-_kit_agent_machine_id() {
-  local id=""
-  [ -r /etc/machine-id ] && id="$(head -n 1 /etc/machine-id 2>/dev/null)"
-  [ -n "$id" ] || id="$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | sed -n 's/.*"IOPlatformUUID" = "\(.*\)".*/\1/p' | head -n 1)"
-  [ -n "$id" ] || id="$(hostname 2>/dev/null || echo host)"
-  printf '%s' "$id" | tr -c 'A-Za-z0-9._-' '_'
+# THE KEY WALK CALLS NO TOOL BY A BARE NAME. A commit made under `env -i` or a short PATH (`PATH=/usr/bin:/bin`) must key the same session as one made plainly, and a tool that is only found on the caller's PATH
+# (ioreg lives in /usr/sbin on macOS) would be found by one and not the other, and the key would move with whichever fallback stood in. So `ps` and `ioreg` are run by absolute path, everything else here
+# is a shell builtin, and where a tool is missing there is no key: unstable, which reads as UNRUNNABLE, never a weaker identity. KIT_AGENT_PS, KIT_AGENT_MACHINE_ID_FILES and KIT_AGENT_IOREG name another
+# `ps`, id files and platform tool for the self-test; they name a path, and anything an author sets there he could set in KIT_SESSION_ID.
+_kit_agent_ps() {
+  local p="${KIT_AGENT_PS:-}"
+  if [ -z "$p" ]; then for p in /bin/ps /usr/bin/ps; do [ -x "$p" ] && break; done; fi
+  [ -x "$p" ] || return 1
+  LC_ALL=C TZ=UTC "$p" "$@"
 }
 
-# kit_agent_lineage_key <pid> — the key for a commit made by <pid>'s descendants, from the process table alone: the NEAREST ancestor at or above <pid> that is not a shell (sh bash zsh dash fish ksh),
-# git, or one of the transparent wrappers (env timeout gtimeout nohup xargs nice stdbuf sudo), as `<pid>@<start time with its spaces as _>@<host>`. Prints `unstable` when that ancestor is younger than
-# 600 s, when the walk reaches init or the end of the table without one, or when `ps` answers nothing. A comm is matched by its name after a leading `-`, a path and a trailing `(<digits>)`
-# are stripped, and exactly, so `Relay(348)` is `Relay`: not a wrapper and not a shell. Never fails.
+# _kit_agent_machine_id — a name for this machine that does not move with its network: the machine-id file (Linux, WSL: /etc/machine-id, then /var/lib/dbus/machine-id), else the platform UUID (macOS, from
+# /usr/sbin/ioreg by absolute path); NOTHING when there is none (never the hostname, which moves). Made of characters a record line holds.
+_kit_agent_machine_id() {
+  local id="" f line io="${KIT_AGENT_IOREG:-/usr/sbin/ioreg}"
+  for f in ${KIT_AGENT_MACHINE_ID_FILES:-/etc/machine-id /var/lib/dbus/machine-id}; do
+    [ -r "$f" ] || continue
+    read -r id < "$f" 2>/dev/null || id=""
+    [ -z "$id" ] || break
+  done
+  if [ -z "$id" ] && [ -x "$io" ]; then
+    while IFS= read -r line; do
+      case "$line" in *'"IOPlatformUUID"'*) id="${line#*= \"}"; id="${id%\"*}"; break ;; esac
+    done < <("$io" -rd1 -c IOPlatformExpertDevice 2>/dev/null)
+  fi
+  printf '%s' "${id//[!A-Za-z0-9._-]/_}"
+}
+
 # _kit_agent_ids_in <repo> <sha> <claude|git> — the distinct identities recorded for <sha> in ONE namespace (the Claude hook's refs/kit-agent plus its fetched copy, or the post-commit hook's refs/kit-agent-git plus its fetched copy).
 _kit_agent_ids_in() {
   local repo="$1" sha="$2" ns="$3" a b ref
@@ -126,14 +141,14 @@ kit_agent_lineage_key() {
   local pid="$1" i=0 row ppid l1 l2 l3 l4 l5 comm base e d h m sec age host
   while [ "$i" -lt 40 ] && [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null; do
     i=$((i + 1))
-    row="$(LC_ALL=C TZ=UTC ps -o ppid=,lstart=,comm= -p "$pid" 2>/dev/null || true)"
+    row="$(_kit_agent_ps -o ppid=,lstart=,comm= -p "$pid" 2>/dev/null || true)"
     [ -n "$row" ] || break
     read -r ppid l1 l2 l3 l4 l5 comm <<< "$row"
     base="${comm##*/}"; base="${base#-}"; case "$base" in *\([0-9]*\)) base="${base%\(*}" ;; esac
     case "$base" in
       sh|bash|zsh|dash|fish|ksh|git|env|timeout|gtimeout|nohup|xargs|nice|stdbuf|sudo) pid="$ppid"; continue ;;
     esac
-    e="$(LC_ALL=C TZ=UTC ps -o etime= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    e="$(_kit_agent_ps -o etime= -p "$pid" 2>/dev/null || true)"; e="${e// /}"
     [ -n "$e" ] || break
     case "$e" in *[!0-9:-]*) break ;; esac
     d=0; case "$e" in *-*) d="${e%%-*}"; e="${e#*-}" ;; esac
@@ -146,6 +161,7 @@ kit_agent_lineage_key() {
     age=$(( 10#${d:-0} * 86400 + 10#${h:-0} * 3600 + 10#${m:-0} * 60 + 10#${sec:-0} )) 2>/dev/null || break
     [ "$age" -ge 600 ] || break
     host="$(_kit_agent_machine_id)"
+    [ -n "$host" ] || break
     printf '%s@%s_%s_%s_%s_%s@%s\n' "$pid" "$l1" "$l2" "$l3" "$l4" "$l5" "$host"
     return 0
   done
@@ -157,7 +173,8 @@ kit_agent_lineage_key() {
 kit_agent_git_identity() {
   local k
   if [ -n "${KIT_SESSION_ID:-}" ]; then
-    printf 'agent=%s session=%s\n' "$(printf '%s' "${KIT_AGENT_ID:-main}" | tr -c 'A-Za-z0-9._:@-' '_')" "$(printf '%s' "$KIT_SESSION_ID" | tr -c 'A-Za-z0-9._:@-' '_')"
+    local ai="${KIT_AGENT_ID:-main}" si="$KIT_SESSION_ID"
+    printf 'agent=%s session=%s\n' "${ai//[!A-Za-z0-9._:@-]/_}" "${si//[!A-Za-z0-9._:@-]/_}"
     return 0
   fi
   k="$(kit_agent_lineage_key "$1")"

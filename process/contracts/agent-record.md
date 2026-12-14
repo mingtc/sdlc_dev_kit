@@ -46,7 +46,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
   harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing
   process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
-  time>@<host>`. The Claude record is read alone where a commit has one (it separates legs by agent id); the git record is
+  time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. The Claude record is read alone where a commit has one (it separates legs by agent id); the git record is
   read only where it has none, so the two are never mixed in one comparison. An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
   limit of ten minutes), so its key is `unstable`: UNRUNNABLE, never a second agent. *Why not skip it and take the next
