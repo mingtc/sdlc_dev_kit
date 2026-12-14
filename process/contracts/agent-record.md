@@ -56,7 +56,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   *What this claims:* the verdict commit and the code commits did not come from ONE PROCESS LINEAGE. It catches the accident (one
   session made both) and not the adversary: `setsid`, a fresh `claude -p` or another OS user each change a lineage (`nohup` does not: it is skipped, and the key is the same), and a
   `python3` driver that outlives ten minutes, or a backgrounded one, is not caught. A different OS user or a container separates two
-  agents with no mechanism at all, and is the strong tier.
+  agents with no mechanism at all, and is the strong tier. `KIT_SESSION_ID`, `KIT_AGENT_ID`, and the self-test's three seams (`KIT_AGENT_PS`, `KIT_AGENT_IOREG`, `KIT_AGENT_MACHINE_ID_FILES`) can each be set by an author to give a different key: the same class as the rest, deliberate evasion, out of scope.
   *Where it fails closed:* a long-lived shared ancestor (a tmux server, an editor's pty host, the extension host when a human commits
   from its terminal) gives two terminals one key; a harness hosted on Windows with WSL as its shell has a fresh Relay and
   SessionLeader for every call and no stable ancestor, so it reads UNRUNNABLE and its route is the Claude hook record or the two variables.
