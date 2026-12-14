@@ -6389,7 +6389,7 @@ case_a_design_checker_takes_help_and_names_an_artboard_it_cannot_read() {
 
 # The slice-asset generator: one SVG and its slice insets give a web border-image, an iOS image set with cap insets and an
 # Android .9.png per density. The helper below reads and writes PNGs itself, so the case does not test the tool by the tool.
-_dm_sa_fixture() {  # <dir> — frame.svg (12x10, insets 3 4 3 4), frame-deco.svg (a dot in the top edge), the record, and sa.py
+_dm_sa_fixture() {  # <dir> — frame.svg (12x10, insets 3 4 3 4), frame_deco.svg (a dot in the top edge), the record, and sa.py
   mkdir -p "$1"
   cat > "$1/sa.py" <<'PYEOF'
 import hashlib, struct, sys, zlib
@@ -6553,8 +6553,9 @@ PYEOF
 <circle cx="2" cy="1.5" r="1" fill="#ffd700"/>
 </svg>
 EOF
-  awk '$0 == "</svg>" { print "<rect x=\"6\" y=\"0\" width=\"1\" height=\"1\" fill=\"#ffffff\"/>" } { print }' "$1/frame.svg" > "$1/frame-deco.svg"
+  awk '$0 == "</svg>" { print "<rect x=\"6\" y=\"0\" width=\"1\" height=\"1\" fill=\"#ffffff\"/>" } { print }' "$1/frame.svg" > "$1/frame_deco.svg"
   _dm_sa_record "$1/frame.asset.json" '"licence": "CC0-1.0", '
+  cp "$1/frame.asset.json" "$1/frame_deco.asset.json"
 }
 _dm_sa_record() {  # <file> <licence field, or none> [top right bottom left]
   printf '{\n  "prompt": "a frame with drawn corners",\n  "model": "none",\n  "seed": "none",\n  %s"slice": {"top": %s, "right": %s, "bottom": %s, "left": %s}\n}\n' \
@@ -6674,10 +6675,10 @@ case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
   teardown
 }
 
-#   Operand: slice-asset.py over the same frame.svg rasterised by headless Chrome at mdpi, hdpi and xhdpi, and over frame-deco.svg.
+#   Operand: slice-asset.py over the same frame.svg rasterised by headless Chrome at mdpi, hdpi and xhdpi, and over frame_deco.svg.
 case_slice_asset_rasterises_the_svg_through_chrome_and_holds_each_density_to_its_markers() {
   cf_reset
-  local L="slice-asset.py rasterises frame.svg in headless Chrome at mdpi, hdpi and xhdpi into .9.png files of the scaled size plus the frame that --check --expect passes and whose centre is the SVG's colour, and refuses frame-deco.svg, a dot in its top edge, as DECORATION-OUTSIDE-CORNERS with nothing written"
+  local L="slice-asset.py rasterises frame.svg in headless Chrome at mdpi, hdpi and xhdpi into .9.png files of the scaled size plus the frame that --check --expect passes and whose centre is the SVG's colour, and refuses frame_deco.svg, a dot in its top edge, as DECORATION-OUTSIDE-CORNERS with nothing written"
   if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
   _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
   local c chrome="" tmo="${KIT_TEST_DC_TIMEOUT:-300}"
@@ -6700,9 +6701,9 @@ case_slice_asset_rasterises_the_svg_through_chrome_and_holds_each_density_to_its
     got="$(_dm_sa_read pix "$o/android/drawable-$d/frame.9.png" "$cx" "$cy")"
     [ "$got" = "#faf0e6ff" ] || cf "(a) drawable-$d/frame.9.png's centre ($cx,$cy) is $got, not the SVG's #faf0e6: Chrome drew something else"
   done
-  _dm_sa "$f/frame-deco.svg" --out "$SB_TMP/o-deco" --densities mdpi,hdpi --chrome "$chrome" --timeout "$tmo"
+  _dm_sa "$f/frame_deco.svg" --out "$SB_TMP/o-deco" --densities mdpi,hdpi --chrome "$chrome" --timeout "$tmo"
   { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "DECORATION-OUTSIDE-CORNERS" && [ ! -e "$SB_TMP/o-deco" ]; } \
-    || cf "(b) frame-deco.svg, a dot in its top edge, is not refused as DECORATION-OUTSIDE-CORNERS with nothing written (exit $_dm_rc): $(_dm_brief 400)"
+    || cf "(b) frame_deco.svg, a dot in its top edge, is not refused as DECORATION-OUTSIDE-CORNERS with nothing written (exit $_dm_rc): $(_dm_brief 400)"
   finish "$L"
   teardown
 }

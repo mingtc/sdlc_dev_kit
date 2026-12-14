@@ -25,4 +25,4 @@ What you do, once, before the Designer is useful. The checkers need Python 3.9 o
 automatic replies in 2.1.228; `enable` checks and only warns, since the checkers need none of it) and a claude.ai account signed in to it: run `/login`. The skills make one
 read-only call first (`list_artifacts`) and stop with a `Next:` naming `/login` when it is refused. The Designer runs `/design-pull` before it changes anything
 and after you have edited the canvas by hand: it shows you what changed and commits only on your go-ahead. `m3-tokens.mjs` needs Node 22 or later; `render.py` needs Chrome or Chromium and a copy of the design runtime
-that you or a Claude Code session with the built-in Artifact tool provide (the module cannot ship it).
+that you or a Claude Code session with the built-in Artifact tool provide (the module cannot ship it); `slice-asset.py` needs Chrome or Chromium (no runtime) to write a `.9.png`, or a raster you supply.

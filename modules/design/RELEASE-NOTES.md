@@ -5,6 +5,16 @@ Each release is a `## [X.Y.Z]` section, newest first. An entry under `### Action
 the upgrade checklist of a project that has the module enabled and last took an older version; entries under
 any other heading are not read. Nothing here is read while the module is disabled.
 
+## [0.9.0]
+
+### Action required
+
+- **`assets` is a reserved name under `requirements/design/`, as `views` and `tokens` are: a canvas directory named `assets` is renamed.** The stretchable-asset tool below keeps its sources and writes its outputs in `requirements/design/assets/`. Most projects have no such canvas and have nothing to do. One that has renames the directory (`git mv requirements/design/assets requirements/design/<another name>`) before it makes a stretchable asset, then runs `python3 scripts/design/check-design-links.py` and reads `check-board.sh`'s `[+design-drift]` arm for anything the rename moved.
+  Verify: test ! -f requirements/design/assets/CANVAS.md
+
+### Changed
+
+- **A stretchable asset has a tool and its rule is written down: `scripts/design/slice-asset.py`, and `requirements/design/README.md` § 9.** A frame, a bubble or a button's ground is one SVG (`requirements/design/assets/<name>.svg`) and a record beside it (`<name>.asset.json`: `prompt`, `model`, `seed`, `licence`, and the slice insets at 1x). `python3 scripts/design/slice-asset.py requirements/design/assets/<name>.svg` writes `requirements/design/assets/<name>/`: a web `border-image`, an iOS image set holding the cap insets, an Android `.9.png` per density (the insets rounded outward) and `<name>.slice.json`; the same input gives the same bytes. It refuses an incomplete record, insets that leave no centre, and decoration outside the corner cells, which it reads on each density's raster (headless Chrome, or `--raster`) to within 2 per channel, skipping the one-pixel band beside each slice line; with no raster it writes the web and iOS forms and records the rule `unchecked`. `--check` reads a `.9.png`'s markers back. Not checked here: the `aapt2` compile, `actool` and a Kotlin or Swift build.
 ## [0.8.1]
 
 ### Changed

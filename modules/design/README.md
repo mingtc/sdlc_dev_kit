@@ -35,6 +35,7 @@ The same holds for every Designer commit: the gates read `origin/<trunk>`, so th
 | Ignore lines for the pull's scratch folder and generated tokens | a block at the end of `.gitignore` |
 | The canvas commands: `/design-pull` and `/design-publish` (Claude Code 2.1.228 or later and a claude.ai login, optional), the normaliser for a page save's re-serialising, the comment-anchor resolver and the trunk check and push | `.claude/skills/design-pull/SKILL.md`, `.claude/skills/design-publish/SKILL.md`, `scripts/design/normalise-canvas.py`, `scripts/design/resolve-anchor.py`, `scripts/design/trunk-sync.sh` |
 | The token generator (Node 22 or later, optional), the token converter, the renderer (Chrome and a design runtime you supply, optional) and the contrast and target audits | `scripts/design/m3-tokens.mjs`, `dtcg-convert.py`, `render.py`, `contrast-audit.py`, with `scripts/design/vendor/` (Apache-2.0, see its `NOTICE`) |
+| The stretchable-asset generator: one SVG and its slice insets to a web `border-image`, an iOS image set and Android `.9.png` files, and the `.9.png` marker check (Chrome rasterises, optional; `requirements/design/README.md` § 9) | `scripts/design/slice-asset.py` |
 
 ## What this version has
 
