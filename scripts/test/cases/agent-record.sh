@@ -61,7 +61,7 @@ case_agent_record_hook_attributes_created_commits() {
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
 
   # (c) A commit made elsewhere and PULLED in this call is not this caller's: no record.
-  git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
   ( cd "$other" && git config user.email o@sandbox.invalid && git config user.name O \
       && _ar_commit c.txt "[Dev] someone else's commit" && git push -q origin "HEAD:$SB_TRUNK" ) >/dev/null 2>&1
   c_theirs="$(git -C "$other" rev-parse HEAD)"

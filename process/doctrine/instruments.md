@@ -596,29 +596,6 @@ performed by the guard's author:**
 a regex that could not cross a nested brace missed a fifth divergence. **Both guards were correct
 about everything they could see, and that was the defect.**
 
----
-
-> ## ═══ THE SEAM ═══
->
-> **Everything above is BUILD TIME: the instrument is misaimed, or cannot fail. It binds whoever
-> BUILDS the instrument, and the fix is to change the instrument.**
->
-> **If you came here to write or review a guard, you are done at this line — WITH TWO EXCEPTIONS:
-> read § A.12 and § A.13 as well.** Both sit below the seam and are BUILD-TIME rules like everything
-> above it. § A.12: a check whose comparison value the same person maintains can be made green by
-> editing the answer, which is a defect in the instrument, not in someone's reading of it. § A.13: a
-> declaration with no reader is fine and a declaration that does not SAY it has no reader is not —
-> which binds the guard author because it is the sentence they write beside the guard, or fail to.
-> *Sections keep their numbers wherever they sit, because shipped release notes cite them.*
->
-> **Everything below is READ TIME. The instrument is CORRECT.** It answered its question accurately;
-> the failure is in what its reader concluded. It binds **whoever consumes the result** — a reviewer
-> reading a verdict, a coordinator reading a leg's report, anyone about to act on a green. **The fix
-> is to change the reading, and applying Part One's remedy here means re-aiming an instrument that is
-> already right.**
-
----
-
 ### A.12 — A check you can satisfy by EDITING THE ANSWER is not a check
 
 Some instruments compare a measurement against a value that a person maintains. When the measurement
@@ -687,6 +664,21 @@ absence is cheaper* — both are one sentence, and neither obliges anyone to bui
 project that wants a stronger form derives the declarations and asserts each names a reader, which
 is the cheap direction and the only one that is decidable; whether a declaration TRULY describes its
 reader is a review question, not an instrument's.
+
+---
+
+> ## ═══ THE SEAM ═══
+>
+> **Everything above is BUILD TIME: the instrument is misaimed, or cannot fail. It binds whoever
+> BUILDS the instrument, and the fix is to change the instrument. If you came here to write or review
+> a guard, you are done at this line.** *Sections keep their numbers wherever they sit, because
+> shipped release notes cite them.*
+>
+> **Everything below is READ TIME. The instrument is CORRECT.** It answered its question accurately;
+> the failure is in what its reader concluded. It binds **whoever consumes the result** — a reviewer
+> reading a verdict, a coordinator reading a leg's report, anyone about to act on a green. **The fix
+> is to change the reading, and applying Part One's remedy here means re-aiming an instrument that is
+> already right.**
 
 ---
 

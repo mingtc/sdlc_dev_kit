@@ -1980,7 +1980,7 @@ case_upgrade_seat_landing_recipe_keeps_what_another_seat_landed_between_two_land
     || cf "(a) the first landing did not print a Deleted: line naming dropped.txt: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
 
   _ku_other_lands() {   # <shell commands run in a checkout of the trunk> — another seat lands them as one commit
-    [ -d "$other" ] || git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+    [ -d "$other" ] || git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
     git -C "$other" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
     ( cd "$other" && eval "$1" ) >/dev/null 2>&1 \
       && git -C "$other" add -A >/dev/null 2>&1 \

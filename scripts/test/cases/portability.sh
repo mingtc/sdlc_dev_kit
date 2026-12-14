@@ -112,7 +112,7 @@ case_a_checkout_through_autocrlf_runs_every_shipped_shell_program() {
   }
   _pt_clone() {  # <src> <dst> <with|without>: a failed clone keeps git's own reason, removes the scratch and aborts the run
     local why
-    git -c core.autocrlf=true clone -q "$1" "$2" 2>"$d/clone-$3.err" && return 0
+    git -c core.autocrlf=true clone --no-local -q "$1" "$2" 2>"$d/clone-$3.err" && return 0
     why="$(head -3 "$d/clone-$3.err" | tr '\n' '|' | cut -c1-300)"; rm -rf "${d:?}"
     _fixture_die "case_a_checkout_through_autocrlf_runs_every_shipped_shell_program: the clone $3 .gitattributes failed: ${why:-git printed nothing}"
   }
