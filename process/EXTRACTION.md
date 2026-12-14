@@ -172,7 +172,7 @@ and a disposition at the same time.
 |---|---|---|
 | **KEEP** | Travels unedited; stays visibly the kit's. **Some surfaces inside `process/**` are declared blanks and are named here rather than counted:** the *your project's instance* section that MOST doctrine sheets carry (not all — a sheet that is pure pattern has none, and **says so in its own header, which is the signal to read**: `grep -LiE '^<!-- KIT-CLASS:.*(fill-in|instance)' process/doctrine/*.md` — the header is where each sheet declares its split, so ask the header, not the prose), this manifest's § 4 debt list, the hygiene checklist's evidence column, and everything under `process/templates/`, which is hand-filled shapes throughout (see its own row below). *They are still `KEEP`, because what travels unedited is the SHEET — a bounded blank inside it is where the project's own text goes, not an edit to the kit's half. Read "travels unedited" without this and a reader leaves every one of them empty.* | `process/**`, `.claude/skills/**` |
 | **STAMP** | *Retired.* The initializer once rewrote values into kit files, and every later upgrade of them was a hand merge. It now fills only FILL files, so no file carries this class. | — (the role documents and templates keep `<PREFIX>-NNN` and `<trunk>`; the project's values are in `scripts/config.sh`, which is FILL, and `process/ROLES`) |
-| **FILL** | Ships as a shape with blanks. **Not done until no blank remains.** | `PROJECT.md`, `.env.example`, `.gitignore`'s build section, `scripts/verify.sh`'s `GATES`, `scripts/release.sh`'s config block, `setup.sh`'s runtime half, `scripts/config.sh`'s `CODE_GLOBS`/`TEST_GLOBS` — **the initializer never stamps these two**, the same FILL shape as `GATES`, not done until filled or declared deliberately empty |
+| **FILL** | Ships as a shape with blanks. **Not done until no blank remains.** | `PROJECT.md`, `.env.example`, `.gitignore`'s build section, `scripts/verify.sh`'s `GATES`, `scripts/release.sh`'s config block, `setup.sh`'s runtime half, `scripts/config.sh`'s `CODE_GLOBS`/`TEST_GLOBS` — **the initializer never stamps these two**, the same FILL shape as `GATES`, not done until filled or declared deliberately empty — and `process/MODELS.md`'s ladder rows |
 | **REPLACE** | Ships as **scaffolding to be thrown away and rewritten** — never edited into shape. | `AGENTS.md`, `README.md` |
 | **SEED** | Ships empty or skeletal; accumulates this project's own content. | `progress.md`, `ARCHIVE.md`, `progress/**`, `requirements/CORPUS.md`, `requirements/DECISIONS.md`, `dev/**`, `process/ROLES` |
 | **DELETE-IF-UNUSED** | Ships as an option. An unused option reads as a promise. | `consumers/`, `modules/` (or, for each module the project will not enable, its directory or its pack), and the release and refactor routes: `scripts/release.sh`, and the Refactorer with the files that exist only to serve it (`scripts/new-refactor.sh`, `.claude/roles/refactorer.md`, `.claude/agents/refactorer-worker.md`, `.claude/templates/REFACTOR.template.md`). A project that ships nothing, or never restructures, removes them; one that keeps them says so. The Refactorer's skills (`refactor-audit`, `refactor-planning`, `safety-net-check`, `migration-planning`) and its records folder, dev/refactor/, serve it too; they carry no marker, so no check asks about them, and a project removing the role decides them by hand |
@@ -219,7 +219,8 @@ marker DISCOVERS; for FILL it only FILTERS:** arm `[g]` checks every tracked fil
 REPLACE or DELETE-IF-UNUSED in its header block (the derivation below, the same for both), but
 reads FILL **by name**: `PROJECT.md`'s blanks and its `principal:` line, the `FILL ME.` sentinel in
 `.gitignore` and `.env.example`, and `scripts/config.sh`'s two glob arrays. `scripts/verify.sh` and
-`setup.sh` declare FILL and nothing reads them, so a blank left there is not checked. **`KEEP`, `STAMP`
+`setup.sh` declare FILL and nothing reads them, so a blank left there is not checked. `process/MODELS.md`
+declares FILL and arm `[s]`, not `[g]`, counts its blank rows, as a report. **`KEEP`, `STAMP`
 and `SEED` members are unmarked**, and an unmarked file is **not** a file with no disposition — it
 is a file whose disposition is only in the table above. Derive what carries one rather than
 assuming the set — **and anchor the derivation on the file's own header block, because this sheet
@@ -347,6 +348,7 @@ names the guard whose job is to keep it honest.
 | `process/GIT-HOSTING.md` | Local-only, bare-repo and hosted-forge options. The kit assumes **git**, not a forge. |
 | `process/UPGRADE-SEAT.md` | The brief an owner hands to one dispatched seat to apply a newer kit: authority recorded once, staged in a worktree and landed on the trunk by `register-commit.sh`, checklist, self-test, the project's own gates, finish, handoff. Adopt unedited; it names no project. |
 | `process/ROLES` | The roles this project adds to its role set, one line each; ships with no role line. `MIXED`, `SEED`: the shape is the kit's, the lines are yours (§ 2.4). Adopt as shipped and add lines. |
+| `process/MODELS.md` | The model ladder: one `(model, effort)` row per work class, which `scripts/set-models.sh` fills and `check-board.sh` arm `[s]` reads; ships with every cell `<fill in>`. `MIXED`, `FILL`: the shape is the kit's, the rows are yours, so the upgrade never replaces it once filled; the contract and its riders are `.claude/roles/orchestrator.md` § Model & effort contract. |
 | `process/READING.tsv` | What each way of starting a session reads before its first edit, and the bar each is held to; `scripts/test/cases/reading.sh` (in the `selftest` pack) derives the set from the text and fails above a bar. `KIT`. Adopt unedited; it describes the kit's own text, and the case is N/A once the project owns its adapter. |
 | `process/MODULES.md` | What an optional module is, how to enable and disable one, each extension point it can use, and how to write one. Adopt unedited; it names no project. |
 | `process/KIT-RELEASE-NOTES.md` | The adopter-facing notes: its own headings are its contents. Adopt unedited; `scripts/kit-upgrade.sh` reads it. |
@@ -791,7 +793,7 @@ its fallback set in its output, and the `--role` arms do the same.
 
 **A human-partnered seat has no ladder row.** A role that is no dispatched worker (a person's own
 hat, worn in session) takes steps 1 to 4 and no more: no `.claude/agents/` file, no row in the
-orchestrator's ladder, no `set-models.sh` class. Arm `[s]` compares pins with ladder cells and counts
+ladder (`process/MODELS.md`), no `set-models.sh` class. Arm `[s]` compares pins with ladder cells and counts
 the ladder's rows still `<fill in>`, so a role with no row is not reported.
 
 **Derive the register of seams that carry the kit's role set rather than trusting this table to be current**

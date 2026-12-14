@@ -14,6 +14,10 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   ladder documents the class, its row.
   *Why:* a class set in one place and read from another is how a re-provisioning silently
   half-happens.
+- **The ladder's rows live in a file the project owns, never in a kit file.** One table, in
+  `process/MODELS.md`; the orchestrator's § Model & effort contract states the contract and the riders.
+  *Why:* rows filled inside a kit-owned role doc made every upgrade of that doc a hand merge for a file
+  the project never meant to own, and the mechanism read the project's choice out of a file the kit replaces.
 - **The ladder is the authority; the pins and the runner default follow it, never the reverse.**
   Setting a class writes the ladder's row and the pin(s) together, in the same act.
   *Why:* a pin edited without its row, or a row filled without its pin, is exactly the
@@ -37,6 +41,9 @@ ladder and tooling still expect. This contract is what "changed" must mean.
 
 - The named class does not appear in the project's ladder ⇒ refuse, naming the classes the ladder
   does declare.
+- The ladder's home is missing or holds no row, or the orchestrator's role doc still holds ladder rows
+  (a tree a kit before the move left) ⇒ refuse before any write, naming the file and the move; two
+  tables never both stand. Setting only the runner default reads no ladder.
 - The model or effort value is empty, or the effort is the one the ladder's rider forbids ⇒ refuse; a blank pin is
   worse than the placeholder it replaces. The rider is the orchestrator ladder's; the script reads it, and no list of
   efforts ships.
@@ -56,9 +63,10 @@ ladder and tooling still expect. This contract is what "changed" must mean.
    ladder cell, and with `set-models.sh`'s record (`.claude/model-pins.record`, written only by that script)
    where the cell is unfilled. It reports and never refuses, and it cannot see a model set by a launch flag
    or a session toggle, nor a hand edit on a tree whose ladder is unfilled and where `set-models.sh` never ran.
-   Arm `[s]` also counts, as a second reading, the `## Model & effort contract` ladder rows in `orchestrator.md`
+   Arm `[s]` also counts, as a second reading, the ladder rows in `process/MODELS.md`
    that still read `<fill in>` (a row carrying `DECLARED NONE` anywhere in it is answered and not
-   counted), and names `set-models.sh`, which fills them. It also reports an effort the rider forbids, wherever a pin or a
+   counted), and names `set-models.sh`, which fills them, and reports ladder rows still standing in
+   the role doc's `## Model & effort contract`. It also reports an effort the rider forbids, wherever a pin or a
    ladder cell holds it. Its ✓ appears only over a compared field.
 
 ## 5. MINIMAL INTERFACE
@@ -76,7 +84,7 @@ itself.
 > One implementation, not the definition.
 
 - `scripts/set-models.sh` — KIT-CLASS: KIT. Reads the ladder row labels from
-  `.claude/roles/orchestrator.md`, writes the matching agent pin(s) under `.claude/agents/`, the
+  `process/MODELS.md` (and the effort rider from `.claude/roles/orchestrator.md`), writes the matching agent pin(s) under `.claude/agents/`, the
   ladder row, and — for `--all` or `--runners` — `defaultModel`/`defaultEffort` in
   `.claude/workflows/wave-runner.js` and `.claude/workflows/tranche-runner.js`.
 - `scripts/lib/model-pins.sh` — KIT-CLASS: KIT. The class table, the ladder-cell and pin readers and the
