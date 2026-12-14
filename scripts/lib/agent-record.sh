@@ -106,7 +106,7 @@ kit_agent_of() {
 _kit_agent_ps() {
   local p="${KIT_AGENT_PS:-}"
   if [ -z "$p" ]; then for p in /bin/ps /usr/bin/ps; do [ -x "$p" ] && break; done; fi
-  [ -x "$p" ] || return 1
+  [ -x "$p" ] || return 1   # return-class: internal
   LC_ALL=C TZ=UTC "$p" "$@"
 }
 

@@ -864,6 +864,7 @@ case_the_lenient_test_seam_needs_the_stub_gate_marker_and_marks_what_it_lets_thr
 # =============================================================================
 case_a_newline_in_unchecked_is_refused_before_anything_moves() {
   cf_reset
+  if ! has_issue_template; then skp "a newline in --unchecked is refused at parse time by finish-pr.sh and subtask.sh move" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local id="$SB_PREFIX-899" rc out p="$SB_PREFIX-889" sf
   _ag_setup "$id"
   _gr_commit - seed_branch "$id" agentcheck agentcheck.txt
