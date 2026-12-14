@@ -1248,7 +1248,7 @@ while IFS="$(printf '\t')" read -r p nh oh; do
   # The role doc the ladder's move did not reach (its section heading renamed, say) while it holds filled ladder rows: a row that is none
   # of the new kit's blank ones. Taking the new copy as it is would drop them, so the item says where they go first.
   if [ "$p" = "$LM_ORCH" ] && [ -z "$LM_STATE" ] && [ -f "$SRC/$LM_HOME" ] \
-     && lm_rows "$dst" all | grep -vxF -f <(lm_rows "$SRC/$LM_HOME" all) | grep -q .; then
+     && [ -n "$(lm_rows "$dst" all | grep -vxF -f <(lm_rows "$SRC/$LM_HOME" all))" ]; then
     MERGE_WHY[$((${#MERGE_WHY[@]} - 1))]="${MERGE_WHY[$((${#MERGE_WHY[@]} - 1))]}; this file holds model-ladder rows: copy them into process/MODELS.md before taking the new copy"
   fi
 done <<JOINED_EOF
