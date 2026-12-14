@@ -268,7 +268,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
   if sessions here will ever run in parallel, the standing-obligations line step 8 seeds**, because
   that one cannot be carried by a prompt;
 - **`PRD-001` exists** (step 6) and the first issue cites it;
-- **the model ladder's rows in `process/MODELS.md` are filled** (the contract they fill is the orchestrator's `Model & effort contract`). `./scripts/set-models.sh` fills
+- **the model ladder's rows in `process/MODELS.md` are filled.** `./scripts/set-models.sh` fills
   them (what it writes: `process/contracts/model-provisioning-seam.md`);
   `check-board`'s `[s]` counts the rows still `<fill in>` (it reports, it does not gate). A row for a
   class this project does not use says `DECLARED NONE` anywhere in it and is not counted, as is a class whose
