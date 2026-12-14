@@ -202,10 +202,11 @@ kit_mutant_gate() {
   # THE RUNS ARE A BACKGROUND JOB WITH A RECORDED PID, so a TERM, HUP or INT to this script (before the lock, nothing else is armed) reaps the run's whole tree and removes
   # the scratch directory; a refusal inside exits the job with its status, and the directory is removed here whichever way it ended.
   # the traps come BEFORE the job starts: a signal between the two would otherwise orphan the run (an empty $sub is skipped)
+  # the wait in a trap is `|| true`: finish-pr.sh runs under set -e, and the killed job's status would end the trap before the rm
   _kq_t="$(trap -p TERM)"; _kq_h="$(trap -p HUP)"; _kq_i="$(trap -p INT)"; sub=""
-  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null; }; rm -rf "$tmp"; exit 143' TERM
-  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null; }; rm -rf "$tmp"; exit 129' HUP
-  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null; }; rm -rf "$tmp"; exit 130' INT
+  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null || true; }; rm -rf "$tmp"; exit 143' TERM
+  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null || true; }; rm -rf "$tmp"; exit 129' HUP
+  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null || true; }; rm -rf "$tmp"; exit 130' INT
   ( _mut_armed "$repo" "$trunk" "$id" "$rev" "$tmp" "$cmd" "$prep" "$cg" "$tg" "$card_file" "$mdir" ) &
   sub=$!
   wait "$sub" || rc=$?
