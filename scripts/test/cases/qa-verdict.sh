@@ -2209,12 +2209,13 @@ case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
 
 # =============================================================================
 # CASE — A `ruling` ROW READS THE ONE QUESTION THIS CARD PARKED, IN THE CHANNEL THE PROJECT DECLARES, AND NOTHING ELSE IN THE FILE.
-# scripts/ask.sh appends a question to a channel that is a file, so one file can hold several, each with its own `**Parks card:**` line and its own answer below its own `**To answer:**`
-# line. The reader took the file's FIRST Parks line and ANY `**Answer (` block anywhere in it, so a card whose question was unanswered passed on another card's answer, and the reverse
-# order refused a card that was answered. It reads the block from `# Question from` to the next, and judges the answer with lib/pm-field.sh's kit_answer_present and a shape test.
-# A directory channel, the rows of one file holding two questions:
-#   (g) this card's question unanswered, ANOTHER card's answered, below it: refused (no answer for this card);
-#   (h) the reverse order, another card's question unanswered above this card's answered one: lands;
+# scripts/ask.sh writes one question per file in a directory channel. The reader took the file's FIRST Parks line and ANY `**Answer (` block anywhere in it, so a card whose question was
+# unanswered passed on another card's answer. A file that holds more than one `# Question from` block is refused whatever the channel (an answer is added at the very end of a file whichever
+# question it is for, so in such a file none can be tied to its question: a hand-assembled file, or an old one-file channel moved into the directory), and the one question left is read as a block.
+# A directory channel, the rows of a file holding two questions, then of single-question files:
+#   (g) this card's question unanswered, ANOTHER card's answered, below it: refused, the file said to hold two questions;
+#   (h) the reverse order, another card's question unanswered above this card's answered one: refused the same (this row landed before the count check);
+#   (t) two questions and ONE answer appended at the very end, the first question's by intent, read as the second's by position: the second question's card is refused;
 #   (i) the template's own placeholder answer (`<the answer>`): refused as unanswered;
 #   (j) an unclosed `**Answer (pending`: refused as unanswered;
 #   (k) a `**Parks card:**` line for this card inside an HTML comment, the real one naming another card: refused, the other card named;
@@ -2225,12 +2226,13 @@ case_finish_pr_qa_verdict_ruling_reads_this_cards_own_question_in_the_declared_c
   cf_reset
   make_sandbox
   local q="dev/questions" id out rc row label rid need other="$SB_PREFIX-999"
-  local idg="$SB_PREFIX-871" idh="$SB_PREFIX-872" idi="$SB_PREFIX-873" idj="$SB_PREFIX-874" idk="$SB_PREFIX-875" idl="$SB_PREFIX-876" idm1="$SB_PREFIX-81" idm2="$SB_PREFIX-810"
-  for id in "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm1" "$idm2"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  local idt="$SB_PREFIX-877" idg="$SB_PREFIX-871" idh="$SB_PREFIX-872" idi="$SB_PREFIX-873" idj="$SB_PREFIX-874" idk="$SB_PREFIX-875" idl="$SB_PREFIX-876" idm1="$SB_PREFIX-81" idm2="$SB_PREFIX-810"
+  for id in "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm1" "$idm2" "$idt"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
   mkdir -p "$SB_WORK/$q"
   _qvr_project "$q/"
   { _qvr_q "$idg" none; echo; _qvr_q "$other" text; } > "$SB_WORK/$q/g-ask.md"
   { _qvr_q "$other" none; echo; _qvr_q "$idh" text; } > "$SB_WORK/$q/h-ask.md"
+  { _qvr_q "$other" none; echo; _qvr_q "$idt" none; printf '\n**Answer (2026-12-14, owner):** Yes, drop it.\n'; } > "$SB_WORK/$q/t-ask.md"
   _qvr_q "$idi" placeholder > "$SB_WORK/$q/i-ask.md"
   _qvr_q "$idj" pending > "$SB_WORK/$q/j-ask.md"
   { printf '# Question from QA, 2026-12-14T09:00:00Z\n\n<!--\n**Parks card:** %s\n-->\n**Asker:** QA\n**Parks card:** %s\n**Question:** may the export drop the legacy column?\n\n' "$idk" "$other"
@@ -2240,6 +2242,7 @@ case_finish_pr_qa_verdict_ruling_reads_this_cards_own_question_in_the_declared_c
   _qvr_q "$idm1" text > "$SB_WORK/$q/m2-ask.md"   # parks the shorter id, cited by the card with the longer (the parked id is a prefix of the card's)
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idg-card.md" ruling "$q/g-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/g-ask.md")"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idh-card.md" ruling "$q/h-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/h-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idt-card.md" ruling "$q/t-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/t-ask.md")"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idi-card.md" ruling "$q/i-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/i-ask.md")"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idj-card.md" ruling "$q/j-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/j-ask.md")"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idk-card.md" ruling "$q/k-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/k-ask.md")"
@@ -2247,8 +2250,10 @@ case_finish_pr_qa_verdict_ruling_reads_this_cards_own_question_in_the_declared_c
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idm1-card.md" ruling "$q/m1-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/m1-ask.md")"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idm2-card.md" ruling "$q/m2-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/m2-ask.md")"
   publish_sandbox
-  for id in "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm1" "$idm2"; do seed_branch "$id" work "CHANGE$id.txt"; done
-  local -a rows=("g|$idg|has no Answer block"
+  for id in "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm1" "$idm2" "$idt"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  local -a rows=("g|$idg|holds 2 questions"
+                 "h|$idh|holds 2 questions"
+                 "t|$idt|holds 2 questions"
                  "i|$idi|has no Answer block"
                  "j|$idj|has no Answer block"
                  "k|$idk|parks $other"
@@ -2261,10 +2266,7 @@ case_finish_pr_qa_verdict_ruling_reads_this_cards_own_question_in_the_declared_c
     _qva_refused "$label" "$rid" qa-verdict-pointer-unresolved "$out" "$rc" "$SB_TMP/rec-$label"
     case "$out" in *"$need"*) : ;; *) cf "($label) the refusal does not say '$need': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   done
-  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-h" "$SB_WORK/scripts/finish-pr.sh" "$idh" 2>&1 )"; rc=$?
-  [ "$rc" -eq 0 ] || cf "(h) this card's answered question below another card's unanswered one — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-400)"
-  origin_has_path "progress/qa_complete/$idh-card.md" || cf "(h) the card did not advance to qa_complete/"
-  finish "a ruling row reads only the question block this card parked: refused for this card's unanswered question beside another card's answer (g), the template's placeholder answer (i), an unclosed Answer (j), a Parks line inside a comment (k), a file outside the declared channel (l) and a card id that is a prefix of the parked one or the reverse (m), and lands for this card's answered question below another card's unanswered one (h)"
+  finish "a ruling row is refused for a file that holds two questions whichever is answered (g, h) and for an answer appended at the end (t), and, in a file of one question, for the template's placeholder answer (i), an unclosed Answer (j), a Parks line inside a comment (k), a file outside the declared channel (l) and a card id that is a prefix of the parked one or the reverse (m)"
   teardown
 }
 
