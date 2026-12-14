@@ -1047,6 +1047,10 @@ kwt_finalize() {
 
   # Through the shared retry wrapper, never a bare push.
   if ! git_push_with_retry "$KWT" "$KWT_REMOTE" "$DEFAULT_BRANCH"; then
+    # A retry that rebased the commit and was then refused leaves HEAD on a commit no record names, so the next sync would refuse where it publishes this one: put it back (the tree is clean).
+    if [ -n "$pre_head" ] && [ "$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)" != "$pre_head" ]; then
+      git -C "$KWT" reset -q --hard "$pre_head" >/dev/null 2>&1 || true
+    fi
     KWT_UNPUSHED=""   # this text is the report; the exit must not repeat it
     echo "Error: push of HEAD → $KWT_REMOTE/$DEFAULT_BRANCH failed (git's reason is printed above)." >&2
     echo "       The commit was made LOCALLY in the kanban worktree but is NOT on $KWT_REMOTE." >&2

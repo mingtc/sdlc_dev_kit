@@ -658,7 +658,8 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
 #   (f) CONTROL: a recorded commit whose rebase onto a moved trunk conflicts: refused with the commit kept, no rebase left open, nothing published;
 #   (g) an offline op given --discard-dirty over a staged leftover discards it: no commit holds it and no later sync publishes it;
 #   (h) a publish whose retry rebased the commit and was then refused leaves the commit as it was found, the record still naming it;
-#   (i) CONTROL: a record line made for another trunk is not published.
+#   (i) CONTROL: a record line made for another trunk is not published;
+#   (j) an op whose own push lost a race and whose retry was refused leaves the commit it recorded, and the next op publishes it.
 # =============================================================================
 _ks_shim() {  # <bindir> — a git that refuses a push of HEAD while $KS_DOWN exists, in the words of a remote that cannot be reached; while $KS_RACE exists, the first such push loses to a commit another clone lands first and the remote is down after it; every other call goes to the real git
   rm -rf "$1"; mkdir -p "$1"
@@ -668,8 +669,8 @@ case " $* " in
   *" push "*"HEAD:"*)
     if [ -e "$KS_RACE" ]; then
       rm -f "$KS_RACE"
-      ( cd "$KS_OTHER" && "$KS_REAL" fetch -q origin && "$KS_REAL" reset -q --hard "origin/$KS_TRUNK" && echo race > ks-race.txt \
-          && "$KS_REAL" add ks-race.txt && MSG_OK=1 "$KS_REAL" commit -q --no-verify -m "[Dev] raced ahead" && "$KS_REAL" push -q origin "HEAD:$KS_TRUNK" ) >/dev/null 2>&1
+      ( cd "$KS_OTHER" && "$KS_REAL" fetch -q origin && "$KS_REAL" reset -q --hard "origin/$KS_TRUNK" && echo race > "ks-race-$$.txt" \
+          && "$KS_REAL" add "ks-race-$$.txt" && MSG_OK=1 "$KS_REAL" commit -q --no-verify -m "[Dev] raced ahead" && "$KS_REAL" push -q origin "HEAD:$KS_TRUNK" ) >/dev/null 2>&1
       : > "$KS_DOWN"
     elif [ -e "$KS_DOWN" ]; then
       echo "fatal: unable to access 'origin': Connection refused" >&2
@@ -825,6 +826,18 @@ case_a_successor_publishes_what_an_earlier_op_recorded_and_left_in_the_board_wor
   [ "$rc" -eq 1 ] || cf "(i) the successor's op exited $rc, not 1, over a line recorded for another trunk"
   printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(i) the unpushed-commit refusal did not fire"
   [ "$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")" = "$tip" ] || cf "(i) a commit recorded for another trunk was published"
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  # (j) the op's OWN push loses a race and its retry is refused: the commit it leaves is the one it recorded, so the next op publishes it.
+  rm -f "$KS_DOWN"; : > "$KS_RACE"
+  rc=0; out="$(GIT_PUSH_RETRY_SLEEP=0 _ks_shimmed ./scripts/move-issue.sh "$KS_WARM" --note-only --role Dev --note "raced own")" || rc=$?
+  [ ! -e "$KS_RACE" ] || cf "(j) (premise) the race never fired, so the op's push was not rejected and retried"
+  [ "$rc" -ne 0 ] || cf "(j) (premise) the op whose retry was refused exited 0"
+  sha="$(git -C "$wt" rev-parse HEAD)"
+  grep -F "$sha" "$rec" >/dev/null 2>&1 || cf "(j) the commit the refused op left is not one its record names: its retry's rebase was left in place"
+  rm -f "$KS_DOWN"
+  rc=0; out="$(_ks_note j)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(j) the next op exited $rc over the commit a refused retry left: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_log_has_subject 'raced own' || cf "(j) the commit of the op whose retry was refused did not reach the trunk"
   finish "$L"
   teardown
 }
