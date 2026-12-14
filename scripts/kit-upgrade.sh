@@ -1245,6 +1245,12 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     MERGE_WHY+=("kit-init's stamp could not be read back from scripts/config.sh, so this file could not be shown to hold only stamps; the new copy carries no stamp to redo")
   elif [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit")
   else MERGE_WHY+=("the kit changed it and it differs here; nothing tells whether this project changed it"); fi
+  # The role doc the ladder's move did not reach (its section heading renamed, say) while it holds filled ladder rows: a row that is none
+  # of the new kit's blank ones. Taking the new copy as it is would drop them, so the item says where they go first.
+  if [ "$p" = "$LM_ORCH" ] && [ -z "$LM_STATE" ] && [ -f "$SRC/$LM_HOME" ] \
+     && lm_rows "$dst" all | grep -vxF -f <(lm_rows "$SRC/$LM_HOME" all) | grep -q .; then
+    MERGE_WHY[$((${#MERGE_WHY[@]} - 1))]="${MERGE_WHY[$((${#MERGE_WHY[@]} - 1))]}; this file holds model-ladder rows: copy them into process/MODELS.md before taking the new copy"
+  fi
 done <<JOINED_EOF
 $JOINED
 JOINED_EOF
@@ -1464,7 +1470,17 @@ if [ "$DRY" = true ]; then
   fi
   dry_list "kept, not replaced (this project is past the kit's day-one scaffolding there)" "${#BLOCKED[@]}" ${BLOCKED[@]+"${BLOCKED[@]}"}
   dry_list "stamped by an older kit-init and would be put back to the kit's copy" "${#UNS_STAMPED[@]}" ${UNS_STAMPED[@]+"${UNS_STAMPED[@]}"}
-  [ -z "$LM_STATE" ] || echo "  the model ladder: $LM_N row(s) move from $LM_ORCH to $LM_HOME$(case "$LM_STATE" in add) printf ', which would be added holding them' ;; current) printf ', which already holds them' ;; other) printf ', which this project already holds, so nothing would be written there' ;; esac); the role doc $( [ "$LM_ROLE" = proven ] && printf 'would be replaced' || printf 'would be a merge item' )"
+  # The phrases are set apart, not in a $( case … ) inside the echo: bash 3.2 reads an unparenthesised pattern's `)` there as the
+  # substitution's end, prints a syntax error and echoes the source text.
+  if [ -n "$LM_STATE" ]; then
+    case "$LM_STATE" in
+      add)     lm_home_say=", which would be added holding them" ;;
+      current) lm_home_say=", which already holds them" ;;
+      *)       lm_home_say=", which this project already holds, so nothing would be written there" ;;
+    esac
+    if [ "$LM_ROLE" = proven ]; then lm_role_say="would be replaced"; else lm_role_say="would be a merge item"; fi
+    echo "  the model ladder: $LM_N row(s) move from $LM_ORCH to $LM_HOME$lm_home_say; the role doc $lm_role_say"
+  fi
   dry_list "Action required, one checklist item each" "${#ACTION[@]}" ${ACTION[@]+"${ACTION[@]}"}
   [ "${#PK_MOVED[@]}" -eq 0 ] && [ "${#PK_UNDET[@]}" -eq 0 ] && [ "${#PK_PART[@]}" -eq 0 ] || echo "  packs: ${#PK_MOVED[@]} with files that moved into them, ${#PK_PART[@]} partly unpacked, ${#PK_UNDET[@]} that could not be determined (one checklist item each)"
   [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): would write $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"

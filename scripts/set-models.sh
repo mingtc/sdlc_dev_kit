@@ -147,7 +147,7 @@ if [ "$DO_RUNNERS" = false ]; then
   if awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\| \*\*/ { f = 1 } END { exit !f }' "$ORCH_DOC"; then
     kit_refuse 1 ladder-unmoved \
       "Error: $ORCH_DOC § Model & effort contract still holds ladder rows; the ladder's rows live in process/MODELS.md, this project's own file." \
-      "Next: move each ladder row (a line starting '| **' in that section) into process/MODELS.md in place of its row for the same class, delete them and their table from $ORCH_DOC, then re-run; kit-upgrade.sh makes this move when it takes a kit that ships process/MODELS.md."
+      "Next: $( [ -f "$LADDER" ] || printf 'restore process/MODELS.md from the release zip first (it ships the blank ladder); then ' )move each ladder row (a line starting '| **' in that section) into process/MODELS.md in place of its row for the same class, delete them and their table from $ORCH_DOC, then re-run; kit-upgrade.sh makes this move when it takes a kit that ships process/MODELS.md."
   fi
   [ -f "$LADDER" ] && grep -qE '^\| \*\*' "$LADDER" || kit_refuse 1 ladder-home-missing \
     "Error: $LADDER $( [ -f "$LADDER" ] && echo "holds no ladder row" || echo "does not exist" ): it is the ladder's home, one row per work class." \
