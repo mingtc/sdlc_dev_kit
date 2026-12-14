@@ -3512,7 +3512,7 @@ case_set_models_list_changes_nothing() {
 #   (missing)  no process/MODELS.md: --class and --list refuse as ladder-home-missing, naming the file;
 #   (empty)    a process/MODELS.md with no ladder row: the same refusal;
 #   (unmoved)  ladder rows in orchestrator.md § Model & effort contract beside a filled home: ladder-unmoved, naming both
-#              files, so two tables never both stand;
+#              files, so two tables never both stand; with no home as well, the Next: restores process/MODELS.md first;
 #   (runners)  --runners reads no ladder, and writes the runners with the home missing.
 # RED FIRST: set-models.sh reads orchestrator.md's table, so (missing) and (empty) write it and (unmoved) writes it too.
 # =============================================================================
@@ -3538,8 +3538,9 @@ case_set_models_refuses_a_missing_or_unmoved_ladder_home() {
     case "$row" in
       missing*) rm -f "$SB_WORK/process/MODELS.md" ;;
       empty)    awk '!/^\| \*\*/' "$base/process/MODELS.md" > "$SB_WORK/process/MODELS.md" ;;
-      unmoved)  awk '{ print } /^## Model & effort contract/ { print ""; print "| Role / work class | Model | Effort |"; print "| --- | --- | --- |"; print "| **Dev** | `m-old` | `e-old` |" }' \
-                  "$base/.claude/roles/orchestrator.md" > "$SB_WORK/.claude/roles/orchestrator.md" ;;
+      unmoved*) awk '{ print } /^## Model & effort contract/ { print ""; print "| Role / work class | Model | Effort |"; print "| --- | --- | --- |"; print "| **Dev** | `m-old` | `e-old` |" }' \
+                  "$base/.claude/roles/orchestrator.md" > "$SB_WORK/.claude/roles/orchestrator.md"
+                [ "$row" != unmoved-nohome ] || rm -f "$SB_WORK/process/MODELS.md" ;;
     esac
     cp -R "$SB_WORK" "$SB_TMP/sm-before"
     rm -rf "$SB_TMP/sm-rec"
@@ -3547,7 +3548,10 @@ case_set_models_refuses_a_missing_or_unmoved_ladder_home() {
     out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/sm-rec" ./scripts/set-models.sh $args 2>&1 )"; rc=$?
     [ "$rc" -eq 1 ] || cf "($row) exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
     printf '%s\n' "$out" | grep -F 'process/MODELS.md' >/dev/null || cf "($row) the refusal does not name process/MODELS.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
-    [ "$row" != unmoved ] || printf '%s\n' "$out" | grep -F 'orchestrator.md' >/dev/null || cf "($row) the refusal does not name orchestrator.md, where the rows still are: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    case "$row" in unmoved*) printf '%s\n' "$out" | grep -F 'orchestrator.md' >/dev/null || cf "($row) the refusal does not name orchestrator.md, where the rows still are: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
+    # With the home missing too, the route starts by restoring it: there is nowhere to move the rows to.
+    [ "$row" != unmoved-nohome ] || printf '%s\n' "$out" | grep '^Next:' | grep -F 'restore process/MODELS.md' >/dev/null \
+      || cf "($row) the Next: does not say to restore process/MODELS.md before moving the rows: $(printf '%s' "$out" | grep '^Next:' | cut -c1-240)"
     printf '%s\n' "$out" | grep '^Next:' >/dev/null || cf "($row) the refusal names no Next:: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
     n="$(cat "$SB_TMP/sm-rec"/*.tsv 2>/dev/null | grep -c "refusal=$rule" || true)"
     [ "${n:-0}" -eq 1 ] || cf "($row) $n record(s) carry refusal=$rule, want 1: $(cat "$SB_TMP/sm-rec"/*.tsv 2>/dev/null | tr '\n' '|' | cut -c1-240)"
@@ -3560,6 +3564,7 @@ missing-list;ladder-home-missing;--list
 missing-all;ladder-home-missing;--all --model m-x --effort high
 empty;ladder-home-missing;--class dev --model m-x --effort high
 unmoved;ladder-unmoved;--class dev --model m-x --effort high
+unmoved-nohome;ladder-unmoved;--class dev --model m-x --effort high
 SM_HOME_ROWS
   # (runners) the runner fallback is no ladder row: it is written with the home missing.
   rm -rf "$SB_WORK" && cp -R "$base" "$SB_WORK" && rm -f "$SB_WORK/process/MODELS.md"

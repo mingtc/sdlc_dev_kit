@@ -2452,10 +2452,11 @@ _lm_pair() {
 # =============================================================================
 # CASE — AN UPGRADE INTO THE MOVE TAKES A FILLED LADDER TO process/MODELS.md AND REPLACES THE ROLE DOC (d), AND WHERE THE
 # PROJECT ALSO EDITED THE ROLE DOC ELSEWHERE, STILL MOVES THE ROWS AND MAKES THE ROLE DOC A MERGE ITEM THAT SAYS WHAT TO DO (e).
-# Rows: (dry) --dry-run names the move and writes nothing; (d) process/MODELS.md is added holding the project's rows byte for
-# byte under the new kit's head, orchestrator.md is the new kit's copy and is no merge item; (e) process/MODELS.md the
-# same, orchestrator.md left as it was, its new copy staged, and its item says to delete the ladder rows there because
-# they are in process/MODELS.md.
+# Rows: (dry) --dry-run prints the move as one plan line, writes nothing to stderr and nothing in the tree; (d) process/MODELS.md
+# is added holding the project's rows byte for byte under the new kit's head, orchestrator.md is the new kit's copy and is no
+# merge item; (e) process/MODELS.md the same, orchestrator.md left as it was, its new copy staged, and its item says to delete
+# the ladder rows there because they are in process/MODELS.md; (renamed) a role doc whose section heading the project renamed
+# is not moved, and its merge item says it holds ladder rows to copy into process/MODELS.md first.
 # RED FIRST: the role doc, edited by the project and changed by the kit, is a merge item with the plain reason, and
 # process/MODELS.md is added blank.
 # =============================================================================
@@ -2471,10 +2472,15 @@ case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
   # (dry) and (d): the fill is the project's only edit of the role doc.
   _lm_pair
   local snap; snap="$(_md_snap "$KU_T")"
-  _ku_run dry --dry-run --into "$KU_T"
-  [ "$(_ku_rc dry)" = 0 ] || cf "(dry) --dry-run exited $(_ku_rc dry): $(_ku_out dry)"
-  grep -F 'process/MODELS.md' "$SB_TMP/dry.out" | grep -i 'ladder' >/dev/null \
-    || cf "(dry) --dry-run does not name the ladder's move to process/MODELS.md: $(_ku_out dry)"
+  # stdout and stderr apart: a line the shell cannot parse prints its error on stderr and its own source text on stdout (bash 3.2
+  # read an unparenthesised case pattern inside $( ) as the substitution's end), and the plan's words would still be found there.
+  local drc=0
+  ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR "$KU_NEW/scripts/kit-upgrade.sh" --dry-run --into "$KU_T" ) \
+    >"$SB_TMP/dry.out" 2>"$SB_TMP/dry.err" || drc=$?
+  [ "$drc" = 0 ] || cf "(dry) --dry-run exited $drc: $(_ku_out dry)"
+  [ ! -s "$SB_TMP/dry.err" ] || cf "(dry) --dry-run wrote to stderr: $(tr '\n' '|' < "$SB_TMP/dry.err" | cut -c1-300)"
+  grep -qxF '  the model ladder: 3 row(s) move from .claude/roles/orchestrator.md to process/MODELS.md, which would be added holding them; the role doc would be replaced' "$SB_TMP/dry.out" \
+    || cf "(dry) --dry-run does not print the ladder's move as a plan line: $(grep -i 'ladder' "$SB_TMP/dry.out" | tr '\n' '|' | cut -c1-300)"
   [ "$(_md_snap "$KU_T")" = "$snap" ] || cf "(dry) --dry-run changed the tree"
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "(d) the upgrade exited $(_ku_rc up): $(_ku_out up)"
@@ -2502,6 +2508,19 @@ case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
   [[ "$item" == *"delete the ladder rows here; they are in process/MODELS.md"* ]] \
     || cf "(e) orchestrator.md's item does not say to delete the ladder rows there because they are in process/MODELS.md: $item"
   [ -f "$KU_T/.kit-upgrade/files/_claude/roles/orchestrator.md.kit-new" ] || cf "(e) orchestrator.md's new copy is not staged"
+
+  # (renamed) the project renamed the § Model & effort contract heading, so the move cannot find the rows: the role doc's merge item
+  # says it holds ladder rows to copy into process/MODELS.md, or taking the new copy would drop the fill.
+  _lm_pair
+  sed 's/^## Model & effort contract$/## Models and efforts/' "$KU_T/.claude/roles/orchestrator.md" > "$SB_TMP/orch.renamed" \
+    && cp "$SB_TMP/orch.renamed" "$KU_T/.claude/roles/orchestrator.md"
+  grep -q '^## Models and efforts$' "$KU_T/.claude/roles/orchestrator.md" || _fixture_die "case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file: the heading was not renamed"
+  git -C "$KU_T" commit -qam "rename the heading" >/dev/null 2>&1
+  _ku_run upr --into "$KU_T"
+  [ "$(_ku_rc upr)" = 0 ] || cf "(renamed) the upgrade exited $(_ku_rc upr): $(_ku_out upr)"
+  item="$(grep -F 'merge .claude/roles/orchestrator.md' "$cl" | head -1)"
+  [[ "$item" == *"this file holds model-ladder rows: copy them into process/MODELS.md before taking the new copy"* ]] \
+    || cf "(renamed) the role doc's merge item does not say it holds ladder rows to copy into process/MODELS.md: $item"
   finish "$L"
   teardown
 }
