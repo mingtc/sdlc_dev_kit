@@ -7,10 +7,10 @@
 # command and the card from the trunk's tip with `git show`, never from the branch: a branch can neither delete a mutant nor declare, undeclare
 # or alter the command it is judged by.
 #
-#   kit_mutant_gate <repo> <remote trunk ref> <card id> <branch rev> <run|key|plan> [<slice card file>]
-#       a slice (subtask.sh move <id> qa_complete, only when the slice has a branch of its own) passes its card file as the sixth argument: the card is read from there, not from the
-#       trunk's progress/dev_complete/, the runs are the same ones a landing makes on <branch rev>, and a refusal's Next names the slice's move to re-run. A slice has no squash and no
-#       lock, so it never asks for `key`.
+#   kit_mutant_gate <repo> <remote trunk ref> <card id> <branch rev> <run|key|plan> [<slice's parent id>]
+#       a slice (subtask.sh move <id> qa_complete, only when the slice has a branch of its own) passes its parent's id as the sixth argument: the card is the slice's, read at the trunk under
+#       progress/subtasks/<parent>/ (never under progress/dev_complete/), the runs are the same ones a landing makes on <branch rev>, and a refusal's Next names the slice's move to re-run.
+#       A slice has no squash, but it does take the kanban lock, so the move runs the gate BEFORE the lock and asks for `key` again under it, as a landing does.
 #       plan  what `finish-pr.sh --dry-run` calls: the same arming checks as run, then one `MUTANT_CHECK (dry run): armed` line saying what would
 #             run, or the `did not run` line when the lever is off; it runs no command and writes nothing.
 #       key   prints the hash of every input the check reads; the landing computes it before the lock and again under it.
@@ -136,11 +136,25 @@ _mut_ids() {
   done <<< "$(kit_qa_verdict_rows "$1")"
 }
 
+# kit_mutant_slice_card <repo> <trunk ref> <slice id> <parent id> — the path, on the trunk, of the slice's card in whatever column it sits (progress/subtasks/<parent>/<status>/<id>-<slug>.md): one
+# path, or nothing when no card or more than one is named for the slice. The gate reads the card there, and so does the slice's move, which asks which branch to run the mutants on before the lock.
+kit_mutant_slice_card() {
+  git -C "$1" ls-tree -r --name-only "$2" "progress/subtasks/${4}/" 2>/dev/null | LC_ALL=C awk -v id="$3" '
+    { m = split($0, a, "/"); if (m == 5 && substr(a[5], 1, length(id) + 1) == id "-" && a[5] ~ /[.]md$/) { c[++n] = $0 } }
+    END { if (n == 1) print c[1] }'
+}
+
 kit_mutant_gate() {
-  local repo="$1" trunk="$2" id="$3" rev="$4" mode="${5:-run}" slice_card="${6:-}"
-  _MUT_RERUN="finish-pr.sh"; [ -z "$slice_card" ] || _MUT_RERUN="the slice's move (./scripts/subtask.sh move ${id} qa_complete)"
+  local repo="$1" trunk="$2" id="$3" rev="$4" mode="${5:-run}" slice_parent="${6:-}"
+  _MUT_RERUN="finish-pr.sh"; [ -z "$slice_parent" ] || _MUT_RERUN="the slice's move (./scripts/subtask.sh move ${id} qa_complete)"
   local tmp cfg cmd cg tg card_rel card_file mdir f key_in cmd_text prep n
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/finish-pr-mutants.XXXXXX" 2>/dev/null)" || {
+    # a lever that is off needs no scratch directory, so its absence refuses nothing: the trunk's config is read through a pipe, and only a declared command makes this a refusal
+    if ! git -C "$repo" show "$trunk:scripts/config.sh" 2>/dev/null | LC_ALL=C awk '/^MUTANT_CMD=\047[^\047]/ { f = 1 } END { exit !f }'; then
+      KIT_MUTANT_KEY="unreadable"; KIT_MUTANT_CMDSET=""
+      [ "$mode" = key ] || echo "MUTANT_CHECK: did not run — MUTANT_CMD is not set in scripts/config.sh (the lever is off)"
+      return 0
+    fi
     [ "$mode" = key ] && { KIT_MUTANT_KEY="unreadable"; return 0; }
     kit_refuse 1 mutant-check-could-not-run \
       "Error: could not make a scratch directory for the mutant check." \
@@ -152,14 +166,14 @@ kit_mutant_gate() {
   KIT_MUTANT_CMDSET="$cmd"   # the caller reads it: a key that moved matters only where the lever is on
   cg="$tmp/code.globs"; tg="$tmp/test.globs"
   _mut_globs "$cfg" CODE_GLOBS > "$cg"; _mut_globs "$cfg" TEST_GLOBS > "$tg"
-  card_rel="$(git -C "$repo" ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
   card_file="$tmp/card.md"; : > "$card_file"
-  if [ -n "$slice_card" ]; then
-    # A slice's card is the file the move reads (it is in the kanban worktree, and on the trunk under progress/subtasks/, never under progress/dev_complete/).
-    card_rel="$slice_card"; cat "$slice_card" > "$card_file" 2>/dev/null || true
-  elif [ -n "$card_rel" ]; then
-    git -C "$repo" show "$trunk:$card_rel" > "$card_file" 2>/dev/null || true
+  if [ -n "$slice_parent" ]; then
+    # A slice's card is under progress/subtasks/<parent>/<status>/ on the trunk, in whatever column it sits: one file named for the slice, or none.
+    card_rel="$(kit_mutant_slice_card "$repo" "$trunk" "$id" "$slice_parent")"
+  else
+    card_rel="$(git -C "$repo" ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
   fi
+  [ -z "$card_rel" ] || git -C "$repo" show "$trunk:$card_rel" > "$card_file" 2>/dev/null || true
   mdir="dev/evidence/$id/mutants"
   git -C "$repo" ls-tree -r "$trunk" -- "$mdir/" 2>/dev/null | sed 's/^[0-7]* blob //' | LC_ALL=C sort > "$tmp/listing"   # "<blob>TAB<path>"
 
@@ -172,6 +186,10 @@ kit_mutant_gate() {
   if [ "$mode" = key ]; then rm -rf "$tmp"; return 0; fi
 
   # ARMED? Each missing piece says so, and none refuses.
+  if [ -z "$card_rel" ] && [ -n "$slice_parent" ]; then
+    echo "MUTANT_CHECK: did not run — the slice's card is not under progress/subtasks/${slice_parent}/ on the trunk, so there is no card to run the mutants against"
+    rm -rf "$tmp"; return 0
+  fi
   if [ -z "$card_rel" ]; then
     # With the lever declared, say so: the same words before any card sits in the column read alike in the arm that has the command and the arm that has not.
     if [ -n "$cmd" ]; then

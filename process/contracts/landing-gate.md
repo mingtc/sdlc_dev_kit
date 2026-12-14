@@ -118,7 +118,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   gate is the one measurement left, taken after the change is already on the trunk.
   The kinds are the built-in ones plus one per line of each file under `process/evidence-kinds.d/`
   **on the trunk**, so a branch cannot add one for its own landing; an added kind is read like
-  `gate-diff`: no quote, and each `word:number` in its pointer must resolve. `ruling` is built in: its pointer is an `artifact` row's `<path> <full blob sha>` for a question file, and the file, read on the trunk, must also hold a non-empty `**Answer (` block and name the card on its `**Parks card:**` line.
+  `gate-diff`: no quote, and each `word:number` in its pointer must resolve. `ruling` is built in: its pointer is an `artifact` row's `<path> <full blob sha>` for a question file, and the file, read on the trunk, must be a question `scripts/ask.sh` wrote in the channel `PROJECT.md` declares, hold a question whose `**Parks card:**` line is the card (a file with several is read one block at a time), and carry below that question's own `**To answer:**` line a closed `**Answer (<date>, <who>):**` block with text in it that is not a placeholder.
 - **The board's move checks run here too.** Before the squash the landing runs the trunk's
   `scripts/move-check.d/qa_complete/` checks for the move it ends with, with the item's current state as
   `<from>` ([`board-mover.md`](board-mover.md) § 3 is their one statement); a refusal stops the landing
@@ -161,7 +161,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   file and what to do (`mutant-survived`, `mutant-wrong-red`, `mutant-unusable`, `mutant-check-could-not-run`). The runs come before the lock and their inputs are compared under it
   (`mutant-inputs-changed`). With `MUTANT_CMD` undeclared the landing prints one line and refuses nothing.
 - The card's own `title:` line, or an acceptance bullet, is a line of the trunk's card templates (an exact-string compare) ⇒ refuse as `card-template-placeholder`; the move to
-  `dev_complete/` refuses the same, and QA's mutant files are read for their format, nothing run, at the move to `qa_complete/` and a slice's move (`mutant-unusable`).
+  `dev_complete/` refuses the same, and QA's mutant files are read for their format, nothing run, at the move to `qa_complete/` (`mutant-unusable`). A slice's move with a branch of its own runs the mutants as a landing does, before the kanban lock and with the inputs' key compared under it.
 - The branch is stacked on a base that has not landed, or has already squash-landed, or it moved while
   the gate ran (the landing resolves the branch once, as `refs/heads/<name>`, so a same-named tag decides nothing; every check reads that revision and the squash merges it), or the squash
   hits conflicts, or leaves no net change against the trunk ⇒ refuse before any destructive step.
