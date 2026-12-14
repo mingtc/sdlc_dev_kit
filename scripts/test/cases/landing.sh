@@ -3669,10 +3669,16 @@ SHIM
 #   (a) refused with premerge-gate-runner-absent, saying the tree holds no executable scripts/verify.sh and nothing about a GATES table;
 #   (b) nothing merged: the card is still in dev_complete/, the branch exists, the trunk did not move;
 #   (c) ABLATION: with the class line taken out of the library's copy the refusal is not premerge-gate-runner-absent, so (a) is the line's own text.
+# A POST_MERGE_PREP prepares the fresh tree AFTER the checkout and BEFORE the runner is tried, so it is a second way to the arm, and it can go either way:
+#   (d) a declared prep that removes the runner's executable bit, over a runner committed executable on both the trunk and the checkout: the same refusal, with nothing merged; the
+#       same landing under a prep that changes nothing is not that refusal, so the prep is what reached the arm; and the class line removed, (d) is not that refusal either;
+#   (e) a declared prep that restores the bit, over a trunk that committed the runner without it: the gate runs, the arm is not reached.
+# core.fileMode=false is no route of its own and has no row: a fresh worktree takes the bit from the committed mode, and the setting only changes how the mode got committed
+# (`git add` records 100644 under it), which is the state (a) builds.
 # =============================================================================
 case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_nothing() {
   cf_reset
-  local L="finish-pr.sh refuses a landing whose pre-merge tree has no executable scripts/verify.sh (the checkout it was given has one) as premerge-gate-runner-absent, naming the runner and not a GATES table, merging and moving nothing; without the library's class line it is not that refusal"
+  local L="finish-pr.sh refuses a landing whose pre-merge tree has no executable scripts/verify.sh (the checkout it was given has one) as premerge-gate-runner-absent, naming the runner and not a GATES table, merging and moving nothing, and so does a declared POST_MERGE_PREP that removes the bit; a prep that restores it runs the gate; without the library's class line it is not that refusal"
   make_sandbox
   local id="$SB_PREFIX-1064" br tip0 out rc ctl first gw="$SB_TMP/gate-checkout"
   br="feature/$id-pm"
@@ -3705,8 +3711,66 @@ case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_
     rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/finish-pr.sh "$id" --worktree "$gw" 2>&1 )" || rc=$?
     grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-c"/*.tsv 2>/dev/null && cf "(c ablation) with the class line removed the refusal is still premerge-gate-runner-absent"
   fi
+  # (d) a prep that removes the bit: the runner is committed executable on the trunk and in the checkout, and it is the prep that leaves the fresh tree without it
+  teardown; make_sandbox
+  id="$SB_PREFIX-1065"; br="feature/$id-pm"
+  _pmr_prep_sandbox "$id" "POST_MERGE_PREP='chmod -x scripts/verify.sh'"
+  [ "$(git -C "$SB_WORK" ls-files -s scripts/verify.sh | cut -c1-6)" = 100755 ] || _fixture_die "${FUNCNAME[0]}: the trunk's runner is not committed executable, so (d) would not be the prep's doing"
+  origin_fetch_or_die; tip0="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+  rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-d" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) the landing was accepted over a prep that removes the runner's executable bit"
+  grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-d"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=premerge-gate-runner-absent (rc=$rc): $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-900)"
+  origin_has_path "progress/dev_complete/$id-pm.md" || cf "(d) the card left dev_complete/ during a refusal"
+  git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null 2>&1 || cf "(d) the branch is gone after a refusal"
+  [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "(d) the trunk moved during a refused landing"
+  # the control: the same trunk and branch under a prep that changes nothing is not this refusal, so the prep above is what reached the arm
+  teardown; make_sandbox
+  id="$SB_PREFIX-1066"
+  _pmr_prep_sandbox "$id" "POST_MERGE_PREP=':'"
+  rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-d0" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+  grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-d0"/*.tsv 2>/dev/null && cf "(d control) a prep that changes nothing was refused as premerge-gate-runner-absent: the refusal is not the prep's"
+  # the ablation: (d)'s landing with the class line out of the library's copy is not that refusal
+  teardown; make_sandbox
+  id="$SB_PREFIX-1067"
+  _pmr_prep_sandbox "$id" "POST_MERGE_PREP='chmod -x scripts/verify.sh'"
+  ctl="$SB_TMP/qa-gate.ablated.d"
+  sed 's/; KIT_GATE_CLASS=runner-absent; fi/; fi/' "$SB_WORK/scripts/lib/qa-gate.sh" > "$ctl"
+  if cmp -s "$ctl" "$SB_WORK/scripts/lib/qa-gate.sh"; then cf "(d ablation) the class line is not in scripts/lib/qa-gate.sh: re-anchor this case"
+  else
+    cat "$ctl" > "$SB_WORK/scripts/lib/qa-gate.sh"
+    rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-da" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+    grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-da"/*.tsv 2>/dev/null && cf "(d ablation) with the class line removed the refusal is still premerge-gate-runner-absent"
+  fi
+  # (e) a prep that restores the bit over a trunk that committed the runner without it: the gate runs, as it does for any tree the declared prep prepares
+  teardown; make_sandbox
+  id="$SB_PREFIX-1068"; br="feature/$id-pm"; gw="$SB_TMP/gate-checkout-e"
+  seed_issue dev_complete "$id" pm chore "The pre-merge gate over a runner a prep restores" "$br"
+  publish_sandbox
+  first="$(git -C "$SB_WORK" rev-parse HEAD)"
+  grep -v '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.sh" || true
+  printf '%s\n' "POST_MERGE_PREP='chmod +x scripts/verify.sh'" >> "$SB_TMP/config.sh"; cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+  chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not clear the executable bit"
+  sbcommit -q -a -m "[PM] the trunk's runner loses its bit and declares a prep that restores it" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not commit the trunk change"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the trunk change"
+  seed_branch "$id" pm "CHANGE.txt"
+  git -C "$SB_WORK" worktree add -q --detach "$gw" "$first" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the gate checkout"
+  [ "$(git -C "$SB_WORK" ls-files -s scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: the trunk's runner is committed executable, so (e) would not be the prep's doing"
+  rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-e" ./scripts/finish-pr.sh "$id" --worktree "$gw" 2>&1 )" || rc=$?
+  grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-e"/*.tsv 2>/dev/null && cf "(e) a prep that restores the runner's bit was refused as premerge-gate-runner-absent: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
   finish "$L"
   teardown
+}
+# _pmr_prep_sandbox <id> <POST_MERGE_PREP declaration> — a sandbox whose trunk declares the prep (replacing the shipped declaration, never appending: the reader takes the first),
+# with a card in dev_complete/ and its branch cut; the trunk's runner is the shipped one, committed executable.
+_pmr_prep_sandbox() {
+  local id="$1" br="feature/$1-pm"
+  grep -v '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.sh" || true
+  printf '%s\n' "$2" >> "$SB_TMP/config.sh"; cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+  [ "$(grep -c '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh")" -eq 1 ] \
+    || _fixture_die "_pmr_prep_sandbox: config.sh does not hold exactly one POST_MERGE_PREP declaration, so the prep under test is not the one read"
+  seed_issue dev_complete "$id" pm chore "The pre-merge gate over a prepared tree" "$br"
+  publish_sandbox
+  seed_branch "$id" pm "CHANGE.txt"
 }
 
 # =============================================================================
