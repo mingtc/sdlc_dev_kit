@@ -788,6 +788,9 @@ fi
 echo ""
 # No executability check here, and do not add one: the gate-provenance block above already
 # refuses a missing or non-executable gate, with the advice on what to do about it.
+# THE RUNNER'S BIT, BESIDE THE TRUNK'S OWN COMMIT (premerge-gate-runner-absent below): a POST_MERGE_PREP that changes the runner's mode acts between the fresh
+# checkout and the runner's test, so it reaches that arm, or clears it, by itself (held by case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_nothing);
+# core.fileMode=false adds no route: a fresh worktree takes the bit from the committed mode whatever the setting says, which only changes how the mode got committed.
 # THE MEASUREMENT IS THE MOVER'S (lib/qa-gate.sh kit_gate_run): the quick gate in a fresh detached worktree at the revision that lands,
 # prepared by the trunk's POST_MERGE_PREP (read as text; empty = nothing runs), so an uncommitted edit or an untracked file in the gate
 # checkout cannot green a red branch. THE JUDGE IS THE TRUNK'S RUNNER (contracts/landing-gate.md § 2): where the branch changes
