@@ -438,7 +438,7 @@ writer of `progress/drift-acknowledged.tsv`, which `check-board.sh` reads (`proc
 unattended launch profile — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
 `githooks/commit-msg`, which is MIXED — the table below — its role line being the base every
 project's `process/ROLES` extends or narrows) · `githooks/pre-commit` (KIT — it reads the project's
-`CODE_GLOBS` out of `scripts/config.sh` rather than carrying a project part of its own)
+`CODE_GLOBS` out of `scripts/config.sh` rather than carrying a project part of its own) · `githooks/post-commit` (KIT — it records which session made a commit, from the harness's own variables or the commit's process lineage, and never fails a commit)
 
 **Extension points (KIT):** a directory the kit reads and a file added to it is the extension.
 `scripts/check-board.d/` holds the `[+<name>]` arms of the drift report (it ships a README; the contract is
@@ -962,8 +962,8 @@ no second list is kept here. One of those hooks records, around every Bash call,
 `finish-pr.sh` reads to refuse a QA verdict committed by the same agent, in the same session, as the code
 ([`process/contracts/agent-record.md`](contracts/agent-record.md)).
 **Copy it as it stands — and the human makes the copy.** In your own terminal, at the project root, run
-`cp .claude/settings.json.example .claude/settings.json`, then restart the session (or pass
-`kit-init.sh --enable-hooks` on day one); an agent is refused the write, as the example's own `_README`
+`cp .claude/settings.json.example .claude/settings.json`, then restart the session (on day one
+`kit-init.sh` makes the copy itself unless `--no-hooks` is passed); an agent is refused the write, as the example's own `_README`
 says. The decision it asks of you is *whether to activate the hooks at all* —
 they execute shell on tool use and at session start — not what to put inside it.
 

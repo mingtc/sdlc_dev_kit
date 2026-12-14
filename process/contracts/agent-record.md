@@ -33,10 +33,33 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   rewritten command would change what an adopter's permission rules see.
 - **The landing reads the record before the squash.** The squash replaces the branch's commits
   with one the lander makes, so the code commits are read on the branch before it.
-- **No record is UNRUNNABLE, printed, never a pass.** A verdict commit with no single recorded
-  identity, or a branch with no code commit that has one, prints `AGENT_CHECK: UNRUNNABLE — <why>`
-  and the landing proceeds.
-  *Why:* a project without the hooks wired must still land; saying so keeps the absence visible.
+- **No record is UNRUNNABLE, printed, and the landing REFUSES it, never a pass.** A verdict commit
+  with no single recorded identity, or a branch with no code commit that has one, prints
+  `AGENT_CHECK: UNRUNNABLE — <why>` and refuses (`agent-check-unrunnable`); the one named route past it is
+  `--unchecked "<reason>"`, which writes the reason into the squash body and the card's Activity line
+  (`AGENT_CHECK: UNCHECKED — <reason>`), so the ledger separates checked landings from unchecked ones.
+  *Why:* the front door says the Dev → QA boundary is hard, and a check that prints and lands is a boundary
+  that holds only where the hooks happened to be on. A project without the hooks wired (a harness that
+  records nothing, a card whose commits predate them) still lands, by naming the reason once, not by default.
+  The override applies to UNRUNNABLE only; it never waives `qa-verdict-same-agent`.
+- **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
+  writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
+  harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing
+  process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
+  time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. The Claude record is read alone where a commit has one (it separates legs by agent id); the git record is
+  read only where it has none, so the two are never mixed in one comparison. An ancestor younger than 600 s is not a
+  session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
+  limit of ten minutes), so its key is `unstable`: UNRUNNABLE, never a second agent. *Why not skip it and take the next
+  ancestor:* a session's own process is younger than that for its first ten minutes, so its early commits would key to the shared
+  host and its later ones to itself, and one session would read as two. A freshly started session therefore reads UNRUNNABLE
+  for its first ten minutes, which the refusal's `Next:` says.
+  *What this claims:* the verdict commit and the code commits did not come from ONE PROCESS LINEAGE. It catches the accident (one
+  session made both) and not the adversary: `setsid`, a fresh `claude -p` or another OS user each change a lineage (`nohup` does not: it is skipped, and the key is the same), and a
+  `python3` driver that outlives ten minutes, or a backgrounded one, is not caught. A different OS user or a container separates two
+  agents with no mechanism at all, and is the strong tier. `KIT_SESSION_ID`, `KIT_AGENT_ID`, and the self-test's three seams (`KIT_AGENT_PS`, `KIT_AGENT_IOREG`, `KIT_AGENT_MACHINE_ID_FILES`) can each be set by an author to give a different key: the same class as the rest, deliberate evasion, out of scope.
+  *Where it fails closed:* a long-lived shared ancestor (a tmux server, an editor's pty host, the extension host when a human commits
+  from its terminal) gives two terminals one key; a harness hosted on Windows with WSL as its shell has a fresh Relay and
+  SessionLeader for every call and no stable ancestor, so it reads UNRUNNABLE and its route is the Claude hook record or the two variables.
 
 ## 3. REFUSAL CONDITIONS
 
@@ -44,7 +67,8 @@ type; the harness's identity is not, so the bar rises from switching hats to for
 anything moves, through `kit_refuse` with rule id `qa-verdict-same-agent`, when the identity recorded
 for the QA-verdict commit is one of the identities recorded for the branch's code commits. The
 QA-verdict commit is the newest trunk commit that changed the card's `## QA Verdict` section.
-`main` in one session on both sides is a refusal: one undispatched seat wore both hats.
+`main` in one session on both sides is a refusal: one undispatched seat wore both hats. The same holds
+for the git record (`agent=git session=<lineage key>`, or the harness's own variables).
 The refusal's `Next:` line names the way out: a different agent or session re-walks the AC and
 commits a changed table on the trunk, and the landing is re-run.
 
@@ -68,7 +92,8 @@ lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` re
    session — is refused with nothing moved; one where they differ (two agents of one session, or
    `main` in two sessions) lands, and the records reach the remote. A slice's move is refused the
    same way.
-4. A landing with no record on either side prints `AGENT_CHECK: UNRUNNABLE` and lands.
+4. A landing with no record on either side prints `AGENT_CHECK: UNRUNNABLE` and is refused (`agent-check-unrunnable`, its Next by cause: hooks not wired, a
+   commit made outside a recorded call, a lineage that could not be told, no verdict commit, an ambiguous one); `--unchecked "<reason>"` lands it and records the reason.
 
 The self-test's agent-record cases demonstrate each line with the payloads the harness sends.
 
@@ -90,7 +115,7 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
 dispatched agent), before and after each call.
 **Out:** one ref per created commit, `refs/kit-agent/<sha>`, pointing at a blob of lines
 `agent=<id> session=<id>`; carried to the remote by every trunk push and fetched by the landing
-into `refs/kit-agent-remote/`, which is read together with the local record.
+into `refs/kit-agent-remote/`, which is read together with the local record. The git record is the same shape under `refs/kit-agent-git/<sha>` (fetched into `refs/kit-agent-git-remote/`).
 **Not in:** whether the review was any good — that is the `## QA Verdict` table's job.
 
 ## 6. REFERENCE IMPLEMENTATION
@@ -105,3 +130,4 @@ into `refs/kit-agent-remote/`, which is read together with the local record.
 - `scripts/lib/agent-record.sh` — KIT-CLASS: KIT. The record's one reader and writer, its push and
   fetch, and `kit_agent_landing_check`, which `scripts/finish-pr.sh` and `scripts/subtask.sh` call.
   `scripts/lib/push-retry.sh` pushes the records after every trunk push it makes.
+- `scripts/githooks/post-commit` — KIT-CLASS: KIT. Writes the git record for a commit (above) and never fails a commit.

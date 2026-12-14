@@ -69,9 +69,9 @@ line (§ Who answers when nobody is watching), or `scripts/ask.sh` has nothing t
 ```
 
 It writes your values into the files that are yours, creates the board, wires the git hooks path and then **proves the result with a
-self-check**. (The Claude Code hooks are separate and opt-in. To turn them on, in your own terminal, at the project root, run
+self-check**. (The Claude Code hooks are wired by default: this run copies `.claude/settings.json.example` to `.claude/settings.json` unless you pass `--no-hooks`. To turn them on after a `--no-hooks` run, in your own terminal, at the project root, run
 `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve the prompt, if an
-interactive session shows one; `--enable-hooks` makes the same copy during this run. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
+interactive session shows one. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
 
 **`--gate-command` is for this run only, and that matters HERE because of the order of operations.**
 A re-run refuses and there is no resume path, so a project extracting an existing tool — which may
