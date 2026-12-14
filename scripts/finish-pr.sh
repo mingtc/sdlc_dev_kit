@@ -848,7 +848,7 @@ case "$KIT_GATE_CLASS" in
       "Error: pre-merge gate COULD NOT RUN: the fresh tree at ${QA_READ_FULL:0:9} holds no executable scripts/verify.sh — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured: the runner is absent, or it is there without its executable bit (mode 100755)." \
-      "Next: land scripts/verify.sh on ${DEFAULT_BRANCH} (the kit ships it as a frame with an EMPTY gate table; declare your gates in it), committed executable, then re-run finish-pr.sh." ;;
+      "Next: land scripts/verify.sh on ${DEFAULT_BRANCH} (the kit ships it as a frame with an EMPTY gate table; declare your gates in it), committed executable (mode 100755). Under core.fileMode=false  git add  records a new file as 100644, so record the bit with  git update-index --chmod=+x scripts/verify.sh  and commit it; then re-run finish-pr.sh." ;;
   empty-table)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: the GATES table is empty) — refusing to merge '${BRANCH}'." \
