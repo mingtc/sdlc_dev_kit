@@ -6614,7 +6614,9 @@ case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
   for k in xhdpi xxhdpi xxxhdpi; do [ -e "$o/android/drawable-$k" ] && cf "(a) drawable-$k was written with no raster supplied for it"; done
   /usr/bin/grep -F '"decoration_check": "passed' "$o/frame.slice.json" >/dev/null 2>&1 || cf "(a) frame.slice.json does not record the decoration check as passed: $(tr '\n' ' ' < "$o/frame.slice.json" 2>&1 | cut -c1-300)"
 
-  # (b) deterministic: a second run writes the same bytes
+  # (b) deterministic: a second run writes the same bytes. Both runs are on this host, so a zlib that compresses differently from
+  # zlib's own (zlib-ng) cannot make this row red; the fixed answers above are read through the case's decoder, never a hash of the
+  # file's bytes. Byte identity across hosts is not asserted here.
   _dm_sa "$f/frame.svg" --out "$SB_TMP/out2" --raster "mdpi=$f/m.png" --raster "hdpi=$f/h.png"
   got="$(diff -r "$o" "$SB_TMP/out2" 2>&1)"
   [ "$_dm_rc" -eq 0 ] && [ -z "$got" ] || cf "(b) a second run over the same input differs from the first (exit $_dm_rc): $(printf '%s' "$got" | tr '\n' '|' | cut -c1-300)"
