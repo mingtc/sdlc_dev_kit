@@ -2252,7 +2252,7 @@ _kit_template_literals() {
 # that was never written reads as. kit_ac_drift_check treats the replacement of such text as authoring, never as a ruling.
 _kit_template_ac_texts() {
   _kit_template_literals "$1" "$2" | { grep -E '^- \[ \] ' || true; } \
-    | sed -E "s/^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*//" | tr -s '[:space:]' ' ' | sed -E 's/^ //; s/ $//'
+    | sed -E "s/^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*//; s/[[:space:]]+/ /g; s/^ //; s/ \$//"
 }
 
 # kit_card_placeholder_check <card-file> <card-id> <repo> <rev> — see the header.

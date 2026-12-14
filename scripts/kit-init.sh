@@ -1336,7 +1336,7 @@ if [ "$MINT_RC" -eq 0 ] && [ -f "$ROOT/progress/todo/$SCRATCH_FILE" ]; then
   # is not ready for review). The scratch card is written here, so the move below tests the board and not that refusal: the title line, and the first
   # acceptance bullet in place of the template's three.
   LC_ALL=C awk '
-    # card-read-exempt: this writes the scratch card's own title line, it reads no card's key
+    # card-read-exempt: this writes the scratch card its own title line and reads no key of a card
     /^title:/ && /</ { print "title: \"kit-init self-check scratch card\""; next }
     /^- \[ \] AC[0-9]+ / && /</ { if (!ac++) print "- [ ] AC1 — the scratch card moves through the board and is removed again"; next }
     { print }' "$ROOT/progress/todo/$SCRATCH_FILE" > "$ROOT/progress/todo/$SCRATCH_FILE.new" \
