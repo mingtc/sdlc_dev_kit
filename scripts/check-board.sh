@@ -20,7 +20,8 @@
 #       changes) left by a card already in done/ or qa_complete/ (advisory);
 #   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` is absent, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
-#       above it that holds no `@AGENTS.md` line (advisory);
+#       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
+#       exist (advisory);
 #   (h) generated-trailer scan of the same commits as (e), acknowledged ones listed the same way;
 #   (i) blocks:/blocked_by: symmetry (advisory here; a landing refuses a finding it introduces);
 #   (j) downtime-queue claim drift (advisory);
@@ -1197,7 +1198,7 @@ if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/
     ahead="$(git -C "$kwt_dir" rev-list --count "$remote/$def..HEAD" 2>/dev/null || echo 0)"
     if [ "${ahead:-0}" -gt 0 ]; then
       echo "      [f2] .kanban-wt: HEAD is $ahead commit(s) AHEAD of $remote/$def  ⚠ a board move committed and not pushed — read from: WORKING TREE at $kwt_dir"
-      echo "           Next: read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on. Publish only if you saw an op of yours fail and name every one of them, with the commands it printed; otherwise publish and discard none, and ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
+      echo "           Next: read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on. The operator's criterion for publishing: an op of yours failed and named every one of them, so name that op in the ask, with the commands it printed; if you saw none fail, ask that none be published or discarded (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
       drift=1
     else
       echo "      [f2] .kanban-wt: 0 commit(s) ahead of $remote/$def  ✓ — read from: WORKING TREE at $kwt_dir"
@@ -1815,6 +1816,20 @@ else
     fi
   fi
 
+  # (g5) DAY-ONE FILES: SEED § Day one is done when names process/KIT-FEEDBACK.md (step 4) and
+  # process/LOCAL-PROCEDURES.md (step 8's closing act). REPORTED ONLY: an absence warns and never sets
+  # g_find or counts as measured, so it moves no verdict: no false-positive count has been measured for
+  # these, and a check nobody measured warns rather than refuses.
+  g_dof_missing=""
+  for f in process/KIT-FEEDBACK.md "$GRADUATION_LOCAL_PROCEDURES"; do
+    [ -e "$CB_TREE/$f" ] || g_dof_missing="${g_dof_missing:+$g_dof_missing, }$f"
+  done
+  if [ -n "$g_dof_missing" ]; then
+    echo "      DAY-ONE FILES: absent: $g_dof_missing  ⚠ process/SEED.md § Day one is done when names each; reported only, it does not change the verdict below — $(cb_src)"
+  else
+    echo "      DAY-ONE FILES: process/KIT-FEEDBACK.md and $GRADUATION_LOCAL_PROCEDURES exist  ✓ (reported only) — $(cb_src)"
+  fi
+
   # THE POPULATION LINE, always printed, before either verdict below: what this pass measured and
   # what it could not. "0 measured" is itself a finding, not silence.
   echo "      measured: $g_measured member(s)/class(es)$( [ -n "$g_unmeasured" ] && printf '; could not measure: %s' "$g_unmeasured" )$( [ "$g_skip" -gt 0 ] && printf '; skipped %s staged file(s) in %s/' "$g_skip" "$CB_STAGE_DIR" )"
@@ -1835,7 +1850,11 @@ else
     # class nobody read, whether or not anything else came back clean.
     echo "      → day one is not finished: ${g_unmeasured} could not be measured, so COMPLETE cannot be claimed over it — same refusal as the zero-measured case, scoped to the classes this run could not read at all."
   elif [ "$g_find" -eq 0 ]; then
-    echo "      → graduation COMPLETE over the classes measured above; this arm has nothing further to ask."
+    if [ -n "$g_dof_missing" ]; then
+      echo "      → graduation COMPLETE over the classes measured above; the DAY-ONE FILES line above is reported only, and is the one thing left to look at."
+    else
+      echo "      → graduation COMPLETE over the classes measured above; this arm has nothing further to ask."
+    fi
     G_GRADUATION_COMPLETE=1
   else
     echo "      → day one is not finished. The checklist is process/SEED.md § Day one is done when."

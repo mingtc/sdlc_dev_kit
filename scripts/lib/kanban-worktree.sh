@@ -244,11 +244,11 @@ kwt__publish_next() {
 }
 
 # The other way out of a commit left in $KWT, for kwt_finalize's push failure and kwt_sync's unpushed refusal: when the
-# commit is one op's own and that op's command is still known, discard it and run the command again. Printed as an
+# commit is one op's own and that op's command is still known, the operator discards it and the reader runs the command again. Printed as an
 # option under the publish route, never as the route: a commit that is not one op's own is not this tool's to discard.
 kwt__discard_next() {
-  echo "      Or, if EVERY commit left there is one op's own and you still have that op's command, discard them and run the command again;"
-  echo "      the board is then as the trunk has it, and nothing else is lost:"
+  echo "      Or, if EVERY commit left there is one op's own and you still have that op's command, the operator's act is to discard them,"
+  echo "      and yours then to run that command again; the board is then as the trunk has it, and nothing else is lost:"
   # kit-route: git -C '$KWT' => the operator's act, named so on this line
   echo "         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH   # the operator's act"
 }
@@ -783,7 +783,7 @@ kwt_sync() {
     )"
     local replay replay_text=""
     if replay="$(kwt__replay_lines)" && [ -n "$replay" ]; then
-      replay_text="      If you did not see the op fail, you need no record of it when every commit above is a board move: each is one card's rename (or one note) plus the one Activity line the mover appends, read from what the commit changed and not from its subject. Discard them and replay them through the mover, oldest first, so every check runs and nothing unchecked reaches the trunk:
+      replay_text="      If you did not see the op fail, you need no record of it when every commit above is a board move: each is one card's rename (or one note) plus the one Activity line the mover appends, read from what the commit changed and not from its subject. The operator may discard them and replay them through the mover, oldest first, so every check runs and nothing unchecked reaches the trunk:
         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH
 $(printf '%s\n' "$replay" | sed 's/^/        /')
       A replayed move the mover refuses is refused on its own terms: read its Next:."
@@ -794,10 +794,10 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
       "$detail" \
       "Next: a push from a killed op may still be in flight (a lock reaped as abandoned just before this refusal is the sign): re-run once first. If this refusal comes back, read each commit above. The push below publishes ALL of them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, as they were made, with none of the checks the tool that makes such a commit runs. Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on." \
       ${replay_text:+"$replay_text"} \
-      "      Publish only if you saw an op of yours fail and name every one of these commits in its \"Commits that did NOT land\" list (or in the exit text of an op that ended after its commit while its push was still to run or in flight). The author column cannot tell you an op made a commit: a commit made by hand carries the same author, and can carry a move's subject. Then re-run:" \
+      "      The operator's criterion for publishing: an op of yours failed and named every one of these commits in its \"Commits that did NOT land\" list (or in the exit text of an op that ended after its commit while its push was still to run or in flight); name that op in the ask. The author column cannot tell you an op made a commit: a commit made by hand carries the same author, and can carry a move's subject. The operator's commands:" \
       "        git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH" \
       "        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH" \
-      "      Or, if EVERY commit above is one op's own and you still have that op's command (the exit text or the failed op's output named it), discard them and run the command again; the board is then as the trunk has it, and nothing else is lost:" \
+      "      Or, if EVERY commit above is one op's own and you still have that op's command (the exit text or the failed op's output named it), the operator's act is to discard them, and yours then to run that command again; the board is then as the trunk has it, and nothing else is lost:" \
       "        git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH" \
       "      A commit that  git log $KWT_REMOTE/$DEFAULT_BRANCH..$DEFAULT_BRANCH  run in your main checkout also lists is local work of the main checkout, which this worktree was built from. It is not this tool's to publish, and never through this worktree: publishing it is the operator's act, done from the main checkout by the person who made it when it is ready. If you did not make it, ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")." \
       "      Any other commit — made by hand, or another author's — publish none of them and discard none of them: ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
