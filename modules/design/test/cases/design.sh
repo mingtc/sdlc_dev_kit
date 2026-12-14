@@ -6386,3 +6386,323 @@ case_a_design_checker_takes_help_and_names_an_artboard_it_cannot_read() {
   { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "UNREAD A.dc.html" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(g) flow-from-links.py --json over a dangling artboard does not exit 2 with UNREAD (exit $_dm_rc): $(printf '%s' "$_dm_out" | tail -2 | tr '\n' '|' | cut -c1-200)"
   finish "$L"
 }
+
+# The slice-asset generator: one SVG and its slice insets give a web border-image, an iOS image set with cap insets and an
+# Android .9.png per density. The helper below reads and writes PNGs itself, so the case does not test the tool by the tool.
+_dm_sa_fixture() {  # <dir> — frame.svg (12x10, insets 3 4 3 4), frame-deco.svg (a dot in the top edge), the record, and sa.py
+  mkdir -p "$1"
+  cat > "$1/sa.py" <<'PYEOF'
+import hashlib, struct, sys, zlib
+
+
+def dec(path):
+    d = open(path, 'rb').read()
+    if d[:8] != b'\x89PNG\r\n\x1a\n':
+        raise SystemExit('not a PNG: ' + path)
+    pos, idat, chunks = 8, b'', []
+    while pos < len(d):
+        n, t = struct.unpack('>I4s', d[pos:pos + 8])
+        body = d[pos + 8:pos + 8 + n]
+        chunks.append(t.decode('latin-1'))
+        if t == b'IHDR':
+            w, h, depth, ctype, _, _, inter = struct.unpack('>IIBBBBB', body)
+        elif t == b'IDAT':
+            idat += body
+        pos += 12 + n
+    assert depth == 8 and ctype in (2, 6) and inter == 0, (depth, ctype, inter)
+    bpp = 4 if ctype == 6 else 3
+    raw, stride = zlib.decompress(idat), w * bpp
+    prev, px = bytearray(stride), []
+    for row in range(h):
+        f = raw[row * (stride + 1)]
+        cur = bytearray(raw[row * (stride + 1) + 1:(row + 1) * (stride + 1)])
+        for i in range(stride):
+            a = cur[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            if f == 1:
+                cur[i] = (cur[i] + a) & 255
+            elif f == 2:
+                cur[i] = (cur[i] + b) & 255
+            elif f == 3:
+                cur[i] = (cur[i] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                cur[i] = (cur[i] + (a if pa <= pb and pa <= pc else (b if pb <= pc else c))) & 255
+        prev = cur
+        px.append([tuple(cur[x * bpp:x * bpp + bpp]) + ((255,) if bpp == 3 else ()) for x in range(w)])
+    return w, h, px, chunks
+
+
+def enc(path, px):
+    w, h = len(px[0]), len(px)
+    raw = b''.join(b'\0' + bytes(v for p in row for v in p) for row in px)
+
+    def ch(t, b):
+        return struct.pack('>I', len(b)) + t + b + struct.pack('>I', zlib.crc32(t + b) & 0xffffffff)
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
+                           + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b''))
+
+
+def runs(seq):  # each run of opaque black, as start-end with end exclusive
+    out, s = [], None
+    for i, p in enumerate(list(seq) + [(0, 0, 0, 0)]):
+        on = p == (0, 0, 0, 255)
+        if on and s is None:
+            s = i
+        if not on and s is not None:
+            out.append('%d-%d' % (s, i))
+            s = None
+    return ','.join(out) or 'none'
+
+
+def sha(rows):
+    return hashlib.sha256(b''.join(bytes(v for p in row for v in p) for row in rows)).hexdigest()[:16]
+
+
+def make(out, w, h, t, r, b, l, variant):
+    px = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            cx = 0 if x < l else (2 if x >= w - r else 1)
+            cy = 0 if y < t else (2 if y >= h - b else 1)
+            if cx != 1 and cy != 1:
+                p = (200, (37 * x) % 256, (53 * y) % 256, 255)          # a corner: decoration, free to vary
+            elif cy == 0:
+                p = (30, 60 + 20 * y, 90, 255)                           # the top edge: by row, the same along x
+            elif cy == 2:
+                p = (30, 90, 60 + 20 * (h - 1 - y), 255)
+            elif cx == 0:
+                p = (40 + 20 * x, 50, 120, 255)                          # the left edge: by column, the same along y
+            elif cx == 2:
+                p = (120, 50, 40 + 20 * (w - 1 - x), 255)
+            else:
+                p = (250, 240, 230, 255)                                 # the centre: one colour
+            row.append(p)
+        px.append(row)
+    if variant == 'noise':      # off by 2 in one channel on every other pixel: a rasteriser's anti-aliasing, not decoration
+        for y in range(h):
+            for x in range(w):
+                corner = (x < l or x >= w - r) and (y < t or y >= h - b)
+                if (x + y) % 2 and not corner:
+                    p = px[y][x]
+                    px[y][x] = (p[0] - 2 if p[0] >= 2 else p[0] + 2,) + p[1:]
+    elif variant == 'band':     # a bleed on the pixel beside a slice line, in the top edge, the centre and the left edge: not compared
+        px[0][l] = (0, 0, 255, 255)
+        px[t][w - r - 1] = (255, 0, 0, 255)
+        px[h // 2][l - 1] = (0, 255, 0, 255)
+    elif variant == 'deco':     # one pixel of decoration in the top edge, beyond the band
+        px[0][w // 2] = (30, 60, 200, 255)
+    elif variant == 'decoleft':  # one pixel of decoration in the left edge, beyond the band
+        px[h // 2][0] = (40, 200, 120, 255)
+    enc(out, px)
+
+
+def read(path):
+    w, h, px, chunks = dec(path)
+    frame = [p for p in px[0] + px[-1]] + [row[0] for row in px[1:-1]] + [row[-1] for row in px[1:-1]]
+    other = sum(1 for p in frame if p != (0, 0, 0, 255) and p[3] != 0)
+    corners = sum(1 for p in (px[0][0], px[0][-1], px[-1][0], px[-1][-1]) if p[3] != 0)
+    print('size %dx%d chunks %s top %s left %s bottom %s right %s corners %d other %d interior %s' % (
+        w, h, ','.join(chunks), runs(px[0]), runs(row[0] for row in px), runs(px[-1]), runs(row[-1] for row in px),
+        corners, other, sha([row[1:-1] for row in px[1:-1]])))
+
+
+def tamper(src, out, kind):
+    w, h, px, _ = dec(src)
+    top = [x for x in range(w) if px[0][x] == (0, 0, 0, 255)]
+    s, e = top[0], top[-1] + 1
+    if kind == 'move':
+        px[0][s], px[0][e] = (0, 0, 0, 0), (0, 0, 0, 255)
+    elif kind == 'grey':
+        px[0][s] = (64, 64, 64, 255)
+    elif kind == 'corner':
+        px[0][0] = (0, 0, 0, 255)
+    elif kind == 'split':
+        px[0][(s + e) // 2] = (0, 0, 0, 0)
+    enc(out, px)
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if a[0] == 'make':
+        make(a[1], *[int(v) for v in a[2:8]], a[8])
+    elif a[0] == 'read':
+        read(a[1])
+    elif a[0] == 'pixsha':
+        print(sha(dec(a[1])[2]))
+    elif a[0] == 'pix':
+        p = dec(a[1])[2][int(a[3])][int(a[2])]
+        print('#%02x%02x%02x%02x' % p)
+    elif a[0] == 'tamper':
+        tamper(a[1], a[2], a[3])
+PYEOF
+  cat > "$1/frame.svg" <<'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="10" viewBox="0 0 12 10" shape-rendering="crispEdges">
+<rect x="0" y="0" width="12" height="10" fill="#faf0e6"/>
+<rect x="0" y="0" width="12" height="3" fill="#1e3c5a"/>
+<rect x="0" y="7" width="12" height="3" fill="#1e3c5a"/>
+<rect x="0" y="0" width="4" height="10" fill="#28327a"/>
+<rect x="8" y="0" width="4" height="10" fill="#28327a"/>
+<rect x="0" y="0" width="4" height="3" fill="#c80a0a"/>
+<rect x="8" y="0" width="4" height="3" fill="#c80a0a"/>
+<rect x="0" y="7" width="4" height="3" fill="#c80a0a"/>
+<rect x="8" y="7" width="4" height="3" fill="#c80a0a"/>
+<circle cx="2" cy="1.5" r="1" fill="#ffd700"/>
+</svg>
+EOF
+  awk '$0 == "</svg>" { print "<rect x=\"6\" y=\"0\" width=\"1\" height=\"1\" fill=\"#ffffff\"/>" } { print }' "$1/frame.svg" > "$1/frame-deco.svg"
+  _dm_sa_record "$1/frame.asset.json" '"licence": "CC0-1.0", '
+}
+_dm_sa_record() {  # <file> <licence field, or none> [top right bottom left]
+  printf '{\n  "prompt": "a frame with drawn corners",\n  "model": "none",\n  "seed": "none",\n  %s"slice": {"top": %s, "right": %s, "bottom": %s, "left": %s}\n}\n' \
+    "$2" "${3:-3}" "${4:-4}" "${5:-3}" "${6:-4}" > "$1"
+}
+_dm_sa() { _dm_rc=0; _dm_out="$( cd "$SB_TMP" && env PYTHONDONTWRITEBYTECODE=1 python3 "$REAL_REPO_ROOT/modules/design/scripts/design/slice-asset.py" "$@" 2>&1 </dev/null )" || _dm_rc=$?; }
+_dm_sa_read() { ( cd "$SB_TMP" && env PYTHONDONTWRITEBYTECODE=1 python3 "$SB_TMP/sa/sa.py" "$@" 2>&1 ); }
+
+#   Operand: slice-asset.py over frame.svg and its record, the rasters supplied by the case (mdpi 12x10, hdpi 18x15). Fixed answers:
+#   the CSS and Contents.json text, each .9.png's frame read back by the case's own decoder, its interior equal to the raster, two
+#   runs byte for byte, and each refusal by name with nothing written.
+case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
+  cf_reset
+  local L="slice-asset.py writes a web border-image, an iOS image set with its cap insets and an Android .9.png per supplied raster from one SVG and its record, the insets rounded outward at a fractional density, deterministically; --check refuses a moved, grey, split or corner marker by name; it refuses an incomplete record, insets that leave no centre, a raster of the wrong size and decoration in an edge cell beyond the one-pixel band (±2 per channel), writing nothing; with no raster and no Chrome it writes the web and iOS outputs, says the decoration rule was not checked and records it unchecked"
+  if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
+  _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
+  [ -f "$REAL_REPO_ROOT/modules/design/scripts/design/slice-asset.py" ] \
+    || { cf "(prereq) modules/design/scripts/design/slice-asset.py is absent"; finish "$L"; return; }
+  _md_sandbox
+  local f="$SB_TMP/sa" o="$SB_TMP/out" k s got want r
+  _dm_sa_fixture "$f"
+  _dm_sa_read make "$f/m.png" 12 10 3 4 3 4 clean >/dev/null
+  _dm_sa_read make "$f/h.png" 18 15 5 6 5 6 clean >/dev/null
+
+  # (a) the three targets, from the supplied rasters
+  _dm_sa "$f/frame.svg" --out "$o" --raster "mdpi=$f/m.png" --raster "hdpi=$f/h.png"
+  [ "$_dm_rc" -eq 0 ] || cf "(a) slice-asset.py over a clean SVG and two clean rasters did not exit 0 (exit $_dm_rc): $(_dm_brief 300)"
+  _dm_has "$_dm_out" "±2 per channel" || cf "(a) the success output does not say what the decoration check compared (±2 per channel): $(_dm_brief 300)"
+  want="$(printf '%s\n' \
+    '/* frame: written by scripts/design/slice-asset.py from frame.svg and frame.asset.json; edit those and run it again. */' \
+    '.frame {' \
+    '  border-style: solid;' \
+    '  border-width: 3px 4px 3px 4px;' \
+    '  border-image-source: url("frame.svg");' \
+    '  border-image-slice: 3 4 3 4 fill;' \
+    '  border-image-repeat: stretch;' \
+    '}')"
+  got="$(cat "$o/web/frame.css" 2>&1)"
+  [ "$got" = "$want" ] || cf "(a) web/frame.css is not the fixed text: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-300)"
+  cmp -s "$f/frame.svg" "$o/web/frame.svg" || cf "(a) web/frame.svg, the border-image's source, is not the SVG byte for byte"
+  want="$(printf '%s\n' '{' '  "images": [' '    {' '      "filename": "frame.svg",' '      "idiom": "universal",' \
+    '      "resizing": {' '        "cap-insets": {' '          "bottom": 3,' '          "left": 4,' '          "right": 4,' '          "top": 3' '        },' \
+    '        "center": {' '          "height": 4,' '          "mode": "stretch",' '          "width": 4' '        },' '        "mode": "9-part"' '      }' '    }' '  ],' \
+    '  "info": {' '    "author": "slice-asset.py",' '    "version": 1' '  },' '  "properties": {' '    "preserves-vector-representation": true' '  }' '}')"
+  got="$(cat "$o/ios/frame.imageset/Contents.json" 2>&1)"
+  [ "$got" = "$want" ] || cf "(a) ios/frame.imageset/Contents.json is not the fixed text: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-400)"
+  cmp -s "$f/frame.svg" "$o/ios/frame.imageset/frame.svg" || cf "(a) the image set's frame.svg is not the SVG byte for byte"
+  # mdpi: 12x10 plus the frame; the stretch span is the centre, x 4-8 and y 3-7 of the art, one further in for the frame
+  got="$(_dm_sa_read read "$o/android/drawable-mdpi/frame.9.png")"
+  want="size 14x12 chunks IHDR,IDAT,IEND top 5-9 left 4-8 bottom none right none corners 0 other 0 interior $(_dm_sa_read pixsha "$f/m.png")"
+  [ "$got" = "$want" ] || cf "(a) drawable-mdpi/frame.9.png reads $got, not $want"
+  # hdpi (1.5): the art 18x15; the top and bottom insets 4.5 round outward to 5, the side insets are 6; the span x 6-12, y 5-10
+  got="$(_dm_sa_read read "$o/android/drawable-hdpi/frame.9.png")"
+  want="size 20x17 chunks IHDR,IDAT,IEND top 7-13 left 6-11 bottom none right none corners 0 other 0 interior $(_dm_sa_read pixsha "$f/h.png")"
+  [ "$got" = "$want" ] || cf "(a) drawable-hdpi/frame.9.png reads $got, not $want (the insets 4.5 round outward to 5)"
+  for k in xhdpi xxhdpi xxxhdpi; do [ -e "$o/android/drawable-$k" ] && cf "(a) drawable-$k was written with no raster supplied for it"; done
+  /usr/bin/grep -F '"decoration_check": "passed' "$o/frame.slice.json" >/dev/null 2>&1 || cf "(a) frame.slice.json does not record the decoration check as passed: $(tr '\n' ' ' < "$o/frame.slice.json" 2>&1 | cut -c1-300)"
+
+  # (b) deterministic: a second run writes the same bytes
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/out2" --raster "mdpi=$f/m.png" --raster "hdpi=$f/h.png"
+  got="$(diff -r "$o" "$SB_TMP/out2" 2>&1)"
+  [ "$_dm_rc" -eq 0 ] && [ -z "$got" ] || cf "(b) a second run over the same input differs from the first (exit $_dm_rc): $(printf '%s' "$got" | tr '\n' '|' | cut -c1-300)"
+
+  # (c) the marker check passes what it wrote and names each ablation
+  _dm_sa --check "$o/android/drawable-mdpi/frame.9.png" --expect 3,4,3,4@1
+  [ "$_dm_rc" -eq 0 ] || cf "(c) --check --expect 3,4,3,4@1 refuses the mdpi .9.png it wrote (exit $_dm_rc): $(_dm_brief 300)"
+  _dm_sa --check "$o/android/drawable-hdpi/frame.9.png" --expect 3,4,3,4@1.5
+  [ "$_dm_rc" -eq 0 ] || cf "(c) --check --expect 3,4,3,4@1.5 refuses the hdpi .9.png it wrote (exit $_dm_rc): $(_dm_brief 300)"
+  for k in move:RUN-MISMATCH grey:MARKER-NOT-BLACK corner:CORNER-SET split:RUN-SPLIT; do
+    _dm_sa_read tamper "$o/android/drawable-hdpi/frame.9.png" "$SB_TMP/t-${k%%:*}.9.png" "${k%%:*}" >/dev/null
+    _dm_sa --check "$SB_TMP/t-${k%%:*}.9.png" --expect 3,4,3,4@1.5
+    { [ "$_dm_rc" -eq 1 ] && _dm_has "$_dm_out" "${k#*:}"; } || cf "(c) --check does not refuse a .9.png with a ${k%%:*} marker as ${k#*:} (exit $_dm_rc): $(_dm_brief 300)"
+  done
+
+  # (d) the decoration rule: anti-aliasing within ±2 and a bleed in the band pass; one pixel beyond the band in an edge is refused
+  for k in noise band; do
+    _dm_sa_read make "$SB_TMP/$k.png" 18 15 5 6 5 6 "$k" >/dev/null
+    _dm_sa "$f/frame.svg" --out "$SB_TMP/o-$k" --raster "hdpi=$SB_TMP/$k.png"
+    [ "$_dm_rc" -eq 0 ] || cf "(d) a $k raster is refused (exit $_dm_rc): $(_dm_brief 300)"
+  done
+  for k in deco:top decoleft:left; do
+    _dm_sa_read make "$SB_TMP/${k%%:*}.png" 18 15 5 6 5 6 "${k%%:*}" >/dev/null
+    _dm_sa "$f/frame.svg" --out "$SB_TMP/o-${k%%:*}" --raster "hdpi=$SB_TMP/${k%%:*}.png"
+    { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "DECORATION-OUTSIDE-CORNERS" && _dm_has "$_dm_out" "${k#*:}" \
+      && _dm_has "$_dm_out" "±2 per channel" && _dm_has "$_dm_out" "band" && [ ! -e "$SB_TMP/o-${k%%:*}" ]; } \
+      || cf "(d) one pixel of decoration in the ${k#*:} edge beyond the band is not refused as DECORATION-OUTSIDE-CORNERS naming the ${k#*:} edge, the tolerance and the band, with nothing written (exit $_dm_rc): $(_dm_brief 300)"
+  done
+
+  # (e) the refusals that write nothing
+  _dm_sa_record "$f/frame.asset.json" ''
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/o-e1" --raster "mdpi=$f/m.png"
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "PROVENANCE-INCOMPLETE" && _dm_has "$_dm_out" "licence" && [ ! -e "$SB_TMP/o-e1" ]; } \
+    || cf "(e) a record with no licence is not refused as PROVENANCE-INCOMPLETE naming it, with nothing written (exit $_dm_rc): $(_dm_brief 300)"
+  _dm_sa_record "$f/frame.asset.json" '"licence": "CC0-1.0", ' 3 6 3 6
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/o-e2" --raster "mdpi=$f/m.png"
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "BAD-INSETS" && [ ! -e "$SB_TMP/o-e2" ]; } \
+    || cf "(e) insets that leave no centre (left 6 and right 6 of a width of 12) are not refused as BAD-INSETS with nothing written (exit $_dm_rc): $(_dm_brief 300)"
+  _dm_sa_record "$f/frame.asset.json" '"licence": "CC0-1.0", '
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/o-e3" --raster "hdpi=$f/m.png"
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "RASTER-SIZE" && [ ! -e "$SB_TMP/o-e3" ]; } \
+    || cf "(e) a 12x10 raster given as hdpi (18x15) is not refused as RASTER-SIZE with nothing written (exit $_dm_rc): $(_dm_brief 300)"
+
+  # (f) no raster and no Chrome: the web and iOS outputs, the decoration rule said and recorded unchecked, a stale .9.png removed
+  _dm_sa "$f/frame.svg" --out "$o" --chrome "$SB_TMP/no-such-chrome"
+  { [ "$_dm_rc" -eq 3 ] && _dm_has "$_dm_out" "CHROME-ABSENT" && _dm_has "$_dm_out" "DECORATION-OUTSIDE-CORNERS not checked: no raster"; } \
+    || cf "(f) with no raster and no Chrome it does not exit 3 saying CHROME-ABSENT and that the decoration rule was not checked (exit $_dm_rc): $(_dm_brief 300)"
+  { [ -f "$o/web/frame.css" ] && [ -f "$o/ios/frame.imageset/Contents.json" ]; } || cf "(f) the web and iOS outputs were not written without a raster"
+  [ ! -e "$o/android" ] || cf "(f) the .9.png files of the earlier run were left beside a record that no longer covers them"
+  /usr/bin/grep -F '"decoration_check": "unchecked: no raster"' "$o/frame.slice.json" >/dev/null 2>&1 || cf "(f) frame.slice.json does not record the decoration check as unchecked: $(tr '\n' ' ' < "$o/frame.slice.json" 2>&1 | cut -c1-300)"
+
+  # (g) the usage
+  _dm_sa --help
+  { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "usage"; } || cf "(g) --help does not exit 0 with its usage (exit $_dm_rc): $(_dm_brief 200)"
+  _dm_sa "$f/frame.svg" --bogus
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "--bogus"; } || cf "(g) an unknown option does not exit 2 naming it (exit $_dm_rc): $(_dm_brief 200)"
+  finish "$L"
+  teardown
+}
+
+#   Operand: slice-asset.py over the same frame.svg rasterised by headless Chrome at mdpi, hdpi and xhdpi, and over frame-deco.svg.
+case_slice_asset_rasterises_the_svg_through_chrome_and_holds_each_density_to_its_markers() {
+  cf_reset
+  local L="slice-asset.py rasterises frame.svg in headless Chrome at mdpi, hdpi and xhdpi into .9.png files of the scaled size plus the frame that --check --expect passes and whose centre is the SVG's colour, and refuses frame-deco.svg, a dot in its top edge, as DECORATION-OUTSIDE-CORNERS with nothing written"
+  if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
+  _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
+  local c chrome="" tmo="${KIT_TEST_DC_TIMEOUT:-300}"
+  for c in google-chrome google-chrome-stable chromium chromium-browser chrome; do command -v "$c" >/dev/null 2>&1 && { chrome="$(command -v "$c")"; break; }; done
+  [ -n "$chrome" ] || { [ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ] && chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; }
+  [ -n "$chrome" ] || { skp "$L" "no Chrome or Chromium on this machine"; return; }
+  [ -f "$REAL_REPO_ROOT/modules/design/scripts/design/slice-asset.py" ] \
+    || { cf "(prereq) modules/design/scripts/design/slice-asset.py is absent"; finish "$L"; return; }
+  _md_sandbox
+  local f="$SB_TMP/sa" o="$SB_TMP/out" k d s sz cx cy got
+  _dm_sa_fixture "$f"
+  _dm_sa "$f/frame.svg" --out "$o" --densities mdpi,hdpi,xhdpi --chrome "$chrome" --timeout "$tmo"
+  [ "$_dm_rc" -eq 0 ] || cf "(a) slice-asset.py did not rasterise frame.svg through Chrome (exit $_dm_rc): $(_dm_brief 400)"
+  for k in mdpi:1:14x12:6:5 hdpi:1.5:20x17:9:8 xhdpi:2:26x22:12:10; do
+    IFS=: read -r d s sz cx cy <<< "$k"
+    got="$(_dm_sa_read read "$o/android/drawable-$d/frame.9.png")"
+    _dm_has "$got" "size $sz " || cf "(a) drawable-$d/frame.9.png is not $sz: $got"
+    _dm_sa --check "$o/android/drawable-$d/frame.9.png" --expect "3,4,3,4@$s"
+    [ "$_dm_rc" -eq 0 ] || cf "(a) --check --expect 3,4,3,4@$s refuses drawable-$d/frame.9.png (exit $_dm_rc): $(_dm_brief 300)"
+    got="$(_dm_sa_read pix "$o/android/drawable-$d/frame.9.png" "$cx" "$cy")"
+    [ "$got" = "#faf0e6ff" ] || cf "(a) drawable-$d/frame.9.png's centre ($cx,$cy) is $got, not the SVG's #faf0e6: Chrome drew something else"
+  done
+  _dm_sa "$f/frame-deco.svg" --out "$SB_TMP/o-deco" --densities mdpi,hdpi --chrome "$chrome" --timeout "$tmo"
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "DECORATION-OUTSIDE-CORNERS" && [ ! -e "$SB_TMP/o-deco" ]; } \
+    || cf "(b) frame-deco.svg, a dot in its top edge, is not refused as DECORATION-OUTSIDE-CORNERS with nothing written (exit $_dm_rc): $(_dm_brief 400)"
+  finish "$L"
+  teardown
+}
