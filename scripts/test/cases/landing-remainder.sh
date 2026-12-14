@@ -378,6 +378,29 @@ case_register_commit_refuses_a_path_under_code_globs_and_says_once_when_code_glo
   teardown
 }
 
+# =============================================================================
+# CASE — register-commit.sh LANDS scripts/config.sh THOUGH CODE_GLOBS COVERS scripts/*.
+# The QA verdict gate's own printed route for a project's declaration is `register-commit.sh … scripts/config.sh`, and a Dev legitimately edits CODE_GLOBS there (the owner ruled config.sh is not a held tool file). A project
+# whose CODE_GLOBS holds scripts/* would meet the code-path refusal on that route, one the kit prints. config.sh is the one path exempt from it.
+#   (a) CODE_GLOBS holds scripts/*: scripts/config.sh lands; (b) another path under scripts/ is still refused register-code-path.
+# =============================================================================
+case_register_commit_lands_config_sh_though_code_globs_covers_scripts() {
+  cf_reset
+  local out rc
+  make_sandbox
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "scripts/*"'
+  publish_sandbox
+  printf '\n# a declaration edit\n' >> "$SB_WORK/scripts/config.sh"; printf 'x\n' > "$SB_WORK/scripts/other.sh"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-b" ./scripts/register-commit.sh --role Dev --message "edit the declaration" scripts/other.sh 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(b) another path under scripts/ exited $rc, want the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep -q 'refusal=register-code-path' "$SB_TMP/rec-b"/*.tsv 2>/dev/null || cf "(b) no progress record carries refusal=register-code-path"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/register-commit.sh --role Dev --message "edit the declaration" scripts/config.sh 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) scripts/config.sh, the route the gate prints, was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  origin_file_contains scripts/config.sh 'a declaration edit' || cf "(a) the declaration edit did not reach the trunk"
+  finish "register-commit.sh lands scripts/config.sh where CODE_GLOBS covers scripts/*, and still refuses another path under it (register-code-path)"
+  teardown
+}
+
 # _lr_bad_mover_token <line> — prints the first word of the line that names move-issue.sh in any spelling but `./scripts/move-issue.sh`, nothing when every one is that.
 # The TOKEN is judged, not the line: a quote or a path elsewhere on it (the branch's own `'feature/…'`) is not the mover's spelling. Reads all of its input.
 _lr_bad_mover_token() {

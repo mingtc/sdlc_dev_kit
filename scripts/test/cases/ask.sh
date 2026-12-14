@@ -1667,6 +1667,22 @@ case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_mat
     grep -qF "\"Edit($n)\"" "$f" && cf "(b) the deny list still holds the bare Edit($n), which does not reach a worktree copy by its own words"
   done
   grep -qF '"Bash(git mv *scripts/lib/qa-gate.sh*)"' "$f" || cf "(c) no git mv deny beside the qa-gate.sh Edit deny"
+  # (e) the branch kinds are DERIVED from the Dev role doc (`feature|fix|refactor/<PREFIX>-NNN-<slug>`), never listed here: every kind is pushable in both spellings
+  local dev="$REAL_REPO_ROOT/.claude/roles/dev.md" kinds k
+  if [ -f "$dev" ]; then
+    kinds="$(grep -o '`[a-z|]*/<PREFIX>-NNN-<slug>`' "$dev" | head -1 | tr -d '`' | sed 's#/.*##' | tr '|' ' ')"
+    [ -n "$kinds" ] || cf "(e) no branch kinds could be read from the Dev role doc, so the allow list's coverage of them was not judged"
+    for k in $kinds; do
+      grep -qF "\"Bash(git push -u origin $k/*)\"" "$f" || cf "(e) the allow list does not hold the push of a $k/ branch (git push -u origin $k/*), a kind the Dev role doc names"
+      grep -qF "\"Bash(git push origin $k/*)\"" "$f" || cf "(e) the allow list does not hold the push of a $k/ branch (git push origin $k/*), a kind the Dev role doc names"
+    done
+  fi
+  # (f) no role doc tells an agent to push a card to the trunk with a bare push, which the narrowed profile refuses: it lands through register-commit.sh
+  for k in "$REAL_REPO_ROOT/.claude/roles/dev.md" "$REAL_REPO_ROOT/.claude/roles/pm.md"; do
+    [ -f "$k" ] || continue
+    grep -E 'commit and push (the|a) (new )?(`progress/todo/` )?card' "$k" >/dev/null && cf "(f) ${k##*/roles/} still tells an agent to commit and push a card to the trunk (a push the unattended profile refuses); it names register-commit.sh"
+  done
+  grep -F 'register-commit.sh' "$REAL_REPO_ROOT/.claude/roles/pm.md" | grep -F 'Definition of Ready' >/dev/null || cf "(f) pm.md's Definition-of-Ready step does not land the card(s) with register-commit.sh"
   grep -qF "matches none of them" "$f" && cf "(d) the profile still says a linked worktree's copy matches none of the deny rules"
   grep -qF "at any depth" "$f" || cf "(d) the profile does not say what the worktree reach rests on (the documented any-depth match)"
   finish "the unattended profile allows the branch push in two spellings and no other push, writes each guard file's Edit deny as **/scripts/..., holds a git mv deny for lib/qa-gate.sh, and no longer says a worktree copy matches none of the denies"
