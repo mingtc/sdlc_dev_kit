@@ -2330,6 +2330,8 @@ case_finish_pr_qa_verdict_ruling_is_refused_where_the_channel_is_one_file() {
 # =============================================================================
 case_a_slice_move_reads_a_ruling_row_against_the_slices_own_id() {
   cf_reset
+  local L="subtask.sh move <slice> qa_complete reads a ruling row against the slice's own id: a question that parks the slice lets it move, and one that parks another card refuses the move with the card named"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local p="$SB_PREFIX-851" q="dev/questions" out rc f1 f2
   _seed_parent "$p"
@@ -2350,7 +2352,7 @@ case_a_slice_move_reads_a_ruling_row_against_the_slices_own_id() {
   grep -q 'refusal=qa-verdict-pointer-unresolved' "$SB_TMP/rec-b"/*.tsv 2>/dev/null || cf "(b) no progress record carries refusal=qa-verdict-pointer-unresolved: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
   case "$out" in *"parks $SB_PREFIX-999"*) : ;; *) cf "(b) the refusal does not name the card the question parks: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
   origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s2-work.md" || cf "(b) the slice left dev_complete/ on a refused move"
-  finish "subtask.sh move <slice> qa_complete reads a ruling row against the slice's own id: a question that parks the slice lets it move, and one that parks another card refuses the move with the card named"
+  finish "$L"
   teardown
 }
 

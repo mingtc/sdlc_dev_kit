@@ -495,6 +495,7 @@ case_the_static_mutant_check_runs_at_the_mover_and_a_slices_move_and_executes_no
 case_a_slice_with_its_own_branch_runs_its_mutants_at_its_move_and_one_without_says_it_did_not() {
   cf_reset
   local L="subtask.sh move <slice> qa_complete runs the declared mutant command on a slice's own branch (a survivor is refused, a kill moves), says it did not run for a slice with no branch of its own, and says the lever is off where no MUTANT_CMD is declared"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local p="$SB_PREFIX-797" out rc
   _seed_parent "$p"
@@ -578,6 +579,7 @@ _ms_fake_mktemp() {
 case_a_slices_mutant_runs_are_made_before_the_kanban_lock_and_the_inputs_are_rechecked_under_it() {
   cf_reset
   local L="subtask.sh move <slice> qa_complete runs the slice's mutants before taking the kanban lock and re-checks their inputs under it, prints no MUTANT_CHECK line for a slice with no branch where the lever is off, and is not refused for a scratch directory it needs only when the lever is armed"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local p out rc fake
   make_sandbox
   p="$SB_PREFIX-799"
@@ -651,6 +653,7 @@ case_the_notes_line_for_slice_mutant_coverage_names_a_slice_the_move_would_refus
   local L="the release notes' Verify line for slice mutant coverage exits 1 naming a slice whose PASS row has no mutant and no waiver in an armed project, and 0 once a waiver or a mutant covers it or the lever is off"
   local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line p id out rc
   [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   line="$(awk '/^  Verify: .*mutants.*waivers[.]txt/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
   [ -n "$line" ] || { cf "the notes carry no Verify line that reads a slice's mutants and waivers.txt"; finish "$L"; return; }
   make_sandbox
@@ -688,8 +691,8 @@ case_the_mutant_formats_home_says_what_a_slices_move_runs() {
   lived="$(_tree_has_lived)"
   if [ -n "$lived" ]; then skp_lived "$L" "dev/evidence/README.md is this project's own once $lived"; return; fi
   [ -f "$f" ] || { skp "$L" "dev/evidence/README.md is absent from this tree"; return; }
-  grep -i "none of them runs" "$f" | grep -qi "slice" && cf "dev/evidence/README.md still lists a slice's move among the readers where none of them runs MUTANT_CMD"
-  grep -i "slice" "$f" | grep -i "own branch" | grep -qi "mutant" || cf "dev/evidence/README.md does not say a slice with its own branch runs the mutants at its move"
+  [ -z "$(grep -i "none of them runs" "$f" | grep -i "slice")" ] || cf "dev/evidence/README.md still lists a slice's move among the readers where none of them runs MUTANT_CMD"
+  [ -n "$(grep -i "slice" "$f" | grep -i "own branch" | grep -i "mutant")" ] || cf "dev/evidence/README.md does not say a slice with its own branch runs the mutants at its move"
   finish "$L"
 }
 
