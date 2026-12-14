@@ -299,6 +299,8 @@ GRADUATION_FILL_MEMBERS='.gitignore|# FILL ME.
 # decision in, and the exact mechanical line process/SEED.md's step 8 mints it with (the form
 # travels from there — this is a reader, not a second place that states it).
 GRADUATION_LOCAL_PROCEDURES='process/LOCAL-PROCEDURES.md'
+# Arm [g]'s (g6) ADAPTER BLANKS line: the template AGENTS.md is built from, whose own blanks are the operand.
+GRADUATION_ADAPTER_TEMPLATE='process/templates/AGENTS-adapter.template.md'
 
 # Repo root: the repository this script sits in (scripts/..). An inherited CLAUDE_PROJECT_DIR may name
 # another project, so it is followed only by a copy that sits in no repository.
@@ -1430,7 +1432,7 @@ else
     echo "      REPLACE: 0 file(s) in this tree declare KIT-DISPOSITION: REPLACE  ✓ (whole tree scanned; graduated and never-shipped are indistinguishable from here) — $(cb_src)"
     g_measured=$((g_measured+1))
   elif [ -n "$g_repl" ]; then
-    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from process/templates/AGENTS-adapter.template.md — $(cb_src)"
+    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from $GRADUATION_ADAPTER_TEMPLATE — $(cb_src)"
     g_find=1; g_measured=$((g_measured+1))
   else
     echo "      REPLACE:$g_repl_pop carry no scaffolding sentinel  ✓ — $(cb_src)"
@@ -1830,6 +1832,135 @@ else
     echo "      DAY-ONE FILES: process/KIT-FEEDBACK.md and $GRADUATION_LOCAL_PROCEDURES exist  ✓ (reported only) — $(cb_src)"
   fi
 
+  # (g6) ADAPTER BLANKS: AGENTS.md read against the template it is built from. The operand is the
+  # template's own blanks, as this source holds it (a customised template is honoured), never a typed
+  # list: every <angle-bracket> the template ships outside an HTML comment, a fence, indented code and a
+  # longer code span, that is no HTML tag, autolink or generic type (List<Role>). AGENTS.md is read the
+  # same way, and a token whose text (whitespace collapsed, case kept) is one of those is a blank left.
+  # Unlike (g2) it sees a capital initial and a blank wrapped over up to three lines. It cannot see a blank
+  # inside a longer code span, one the template never shipped, or one partly edited.
+  # REPORTED ONLY, like (g5): it never sets g_find or counts as measured. Measured on the corpus it was
+  # ported from: no hit on any real or filled adapter, and about four in five planted blanks found, with no
+  # real adapter in the sample that left one, so it may warn and not refuse until adopter files exist.
+  # Its not-read lines carry no ✓ and none of the fold's skip words: with nothing to read it has nothing to
+  # report, and a [g] that is COMPLETE still folds.
+  g_ab_warn=0
+  if [ ! -f "$CB_TREE/AGENTS.md" ]; then
+    echo "      ADAPTER BLANKS: not read — no AGENTS.md in this source  (reported only) — $(cb_src)"
+  elif case " $g_repl " in *" AGENTS.md "*) true ;; *) false ;; esac; then
+    echo "      ADAPTER BLANKS: not read — AGENTS.md is still the bootstrap stub, which REPLACE above reports  (reported only) — $(cb_src)"
+  elif [ ! -f "$CB_TREE/$GRADUATION_ADAPTER_TEMPLATE" ]; then
+    echo "      ADAPTER BLANKS: not read — this source has no $GRADUATION_ADAPTER_TEMPLATE to read AGENTS.md against  (reported only) — $(cb_src)"
+  elif [ ! -s "$CB_TREE/$GRADUATION_ADAPTER_TEMPLATE" ]; then
+    echo "      ADAPTER BLANKS: $GRADUATION_ADAPTER_TEMPLATE is empty, so it ships no blank to look for  (reported only) — $(cb_src)"
+  else
+    g_ab_out="$(LC_ALL=C awk '
+      # A span: a run of N backticks closed by the next run of EXACTLY N on the line.
+      function run_at(s, n,   p, k, m) {
+        p = 1
+        while ((k = index(substr(s, p), "`")) > 0) {
+          k = p + k - 1
+          m = 0; while (substr(s, k + m, 1) == "`") m++
+          if (m == n) return k
+          p = k + m
+        }
+        return 0
+      }
+      # A span whose whole content is one <angle-bracket> keeps it; any other span is blanked.
+      function spans(line,   out, rest, i, n, tick, after, j, c) {
+        out = ""; rest = line
+        while ((i = index(rest, "`")) > 0) {
+          out = out substr(rest, 1, i - 1); rest = substr(rest, i)
+          n = 0; while (substr(rest, n + 1, 1) == "`") n++
+          tick = substr(rest, 1, n); after = substr(rest, n + 1)
+          j = run_at(after, n)
+          if (j <= 1) { out = out tick; rest = after; continue }
+          c = substr(after, 1, j - 1); rest = substr(after, j + n)
+          gsub(/^[ \t]+/, "", c); gsub(/[ \t]+$/, "", c)
+          if (c ~ /^<[^<>]+>$/) out = out " " c " "; else out = out " "
+        }
+        return out rest
+      }
+      function norm(t) { t = substr(t, 2, length(t) - 2); gsub(/[ \t\n]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t); return t }
+      # A blank is no autolink, no HTML tag and no generic type (a name right before it; AC<n> stays a blank).
+      function blank(t, prev,   in_, nm) {
+        in_ = substr(t, 2, length(t) - 2)
+        if (in_ ~ /^(https?|mailto|ftp):/ || in_ ~ /^[^ \t@]+@[^ \t@]+\.[a-z]+$/) return 0
+        if (in_ ~ /^\/?[A-Za-z][A-Za-z0-9]*([ \t][^>]*)?\/?$/) {
+          nm = in_; sub(/^\//, "", nm); sub(/[ \t\/].*$/, "", nm)
+          if (index(HTML, " " tolower(nm) " ")) return 0
+        }
+        if (prev ~ /[A-Za-z0-9_\])]/ && in_ !~ /^[a-z]$/) return 0
+        return 1
+      }
+      function seen(t, prev, ln,   k) {
+        if (!blank(t, prev)) return
+        k = norm(t)
+        if (FNR == NR) { if (!(k in S)) { S[k] = 1; ns++ } }
+        else if (k in S) {
+          if (length(k) > 60) { k = substr(k, 1, 60); sub(/ [^ ]*$/, "", k); k = k " …" }
+          print "L" ln " <" k ">"
+        }
+      }
+      BEGIN { HTML = " a abbr b blockquote br code dd del details div dl dt em h1 h2 h3 h4 h5 h6 hr i img ins kbd li ol p pre q s samp small span strong sub summary sup table tbody td tfoot th thead tr tt u ul var center font " }
+      FNR == 1 { if (NR > 1) { print "S " ns + 0; said = 1 } inc = 0; fence = 0; pb = 0; pc = 0; pend = "" }
+      END { if (!said) print "S " ns + 0 }
+      {
+        sub(/\r$/, ""); raw = $0; line = ""; rest = raw
+        # HTML comments: every span goes, and an unclosed one runs to the next -->.
+        while (rest != "") {
+          if (inc) { k = index(rest, "-->"); if (!k) break; rest = substr(rest, k + 3); inc = 0; line = line " "; continue }
+          k = index(rest, "<!--"); if (!k) { line = line rest; break }
+          line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4); inc = 1
+        }
+        # FENCES ARE MATCHED BY SHAPE: a closer is the opener char, at least as long, nothing else.
+        isf = 0
+        if (fence) {
+          isf = 1; t = line; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
+          if (line ~ /^ ? ? ?(```+|~~~+)/ && length(t) >= flen && t ~ (fch == "`" ? "^`+$" : "^~+$")) fence = 0
+        } else if (match(line, /^ ? ? ?(```+|~~~+)/)) {
+          t = substr(line, RSTART, RLENGTH); sub(/^ +/, "", t); fch = substr(t, 1, 1); flen = length(t); fence = 1; isf = 1
+        }
+        # Indented code, the mover`s rule: a blank line, then 4 spaces or a tab on a line that is no list item.
+        ind = (raw ~ /^(    |\t)/ && raw !~ /^[ \t]+([-*+]|[0-9]+[.)]) /)
+        code = ind && (pb || pc); pb = (raw ~ /^[ \t]*$/); pc = code
+        if (isf || code) { pend = ""; next }
+        vis = spans(line)
+        # A blank wrapped over at most three lines, no blank line inside.
+        if (pend != "") {
+          if (pb) pend = ""
+          else {
+            gt = index(vis, ">"); lt = index(vis, "<")
+            if (gt && (!lt || gt < lt)) { seen(pend "\n" substr(vis, 1, gt), pprev, pline); pend = "" }
+            else if (!lt && pn < 1) { pend = pend "\n" vis; pn++ }
+            else pend = ""
+          }
+        }
+        r = vis; off = 0
+        while (match(r, /<[^<>]+>/)) {
+          seen(substr(r, RSTART, RLENGTH), (off + RSTART > 1) ? substr(vis, off + RSTART - 1, 1) : "", FNR)
+          off += RSTART + RLENGTH - 1; r = substr(r, RSTART + RLENGTH)
+        }
+        if (pend == "" && match(r, /<[^ \t<>][^<>]*$/)) { pend = substr(r, RSTART); pline = FNR; pn = 0; pprev = (off + RSTART > 1) ? substr(vis, off + RSTART - 1, 1) : "" }
+      }' "$CB_TREE/$GRADUATION_ADAPTER_TEMPLATE" "$CB_TREE/AGENTS.md" 2>/dev/null)" && g_ab_read=ok || g_ab_read=""
+    g_ab_set="$(printf '%s\n' "$g_ab_out" | sed -n 's/^S \([0-9][0-9]*\)$/\1/p')"
+    g_ab_hits="$(printf '%s\n' "$g_ab_out" | grep '^L[0-9]' || true)"
+    g_ab_n="$(printf '%s' "$g_ab_hits" | grep -c . || true)"
+    if [ -z "$g_ab_read" ] || [ -z "$g_ab_set" ]; then
+      echo "      ADAPTER BLANKS: the reader failed on AGENTS.md or $GRADUATION_ADAPTER_TEMPLATE, so no blank was looked for  ⚠ reported only, it does not change the verdict below — $(cb_src)"
+      g_ab_warn=1
+    elif [ "$g_ab_set" -eq 0 ]; then
+      echo "      ADAPTER BLANKS: $GRADUATION_ADAPTER_TEMPLATE ships no blank to look for  (reported only) — $(cb_src)"
+    elif [ "$g_ab_n" -gt 0 ]; then
+      g_ab_list="$(printf '%s\n' "$g_ab_hits" | awk 'NR <= 5 { printf "%s%s", (NR > 1 ? ", " : ""), $0 }')"
+      [ "$g_ab_n" -gt 5 ] && g_ab_list="$g_ab_list, and $((g_ab_n - 5)) more"
+      echo "      ADAPTER BLANKS: AGENTS.md still holds $g_ab_n blank(s) that $GRADUATION_ADAPTER_TEMPLATE ships: $g_ab_list  ⚠ fill each with this project's answer; reported only, it does not change the verdict below — $(cb_src)"
+      g_ab_warn=1
+    else
+      echo "      ADAPTER BLANKS: AGENTS.md holds none of the blanks $GRADUATION_ADAPTER_TEMPLATE ships  ✓ (reported only; a blank inside a longer code span, or one the template never shipped, is not seen) — $(cb_src)"
+    fi
+  fi
+
   # THE POPULATION LINE, always printed, before either verdict below: what this pass measured and
   # what it could not. "0 measured" is itself a finding, not silence.
   echo "      measured: $g_measured member(s)/class(es)$( [ -n "$g_unmeasured" ] && printf '; could not measure: %s' "$g_unmeasured" )$( [ "$g_skip" -gt 0 ] && printf '; skipped %s staged file(s) in %s/' "$g_skip" "$CB_STAGE_DIR" )"
@@ -1850,8 +1981,14 @@ else
     # class nobody read, whether or not anything else came back clean.
     echo "      → day one is not finished: ${g_unmeasured} could not be measured, so COMPLETE cannot be claimed over it — same refusal as the zero-measured case, scoped to the classes this run could not read at all."
   elif [ "$g_find" -eq 0 ]; then
-    if [ -n "$g_dof_missing" ]; then
-      echo "      → graduation COMPLETE over the classes measured above; the DAY-ONE FILES line above is reported only, and is the one thing left to look at."
+    g_rep=""
+    [ -n "$g_dof_missing" ] && g_rep="DAY-ONE FILES"
+    [ "$g_ab_warn" -eq 1 ] && g_rep="${g_rep:+$g_rep and }ADAPTER BLANKS"
+    if [ -n "$g_rep" ]; then
+      case "$g_rep" in
+        *" and "*) echo "      → graduation COMPLETE over the classes measured above; the $g_rep lines above are reported only, and are the things left to look at." ;;
+        *)         echo "      → graduation COMPLETE over the classes measured above; the $g_rep line above is reported only, and is the one thing left to look at." ;;
+      esac
     else
       echo "      → graduation COMPLETE over the classes measured above; this arm has nothing further to ask."
     fi
