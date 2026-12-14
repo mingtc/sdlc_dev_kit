@@ -519,7 +519,7 @@ _branch_missing_next() {
   local _bm_rc=0 _bm_sha=""
   GIT_TERMINAL_PROMPT=0 git -C "$MAIN_ROOT" ls-remote --exit-code --heads "$KWT_REMOTE" "$BRANCH" >/dev/null 2>&1 || _bm_rc=$?
   if [ "$_bm_rc" -eq 2 ]; then
-    # lib/branch-rev.sh's kit_landed_squash, the search check-board.sh's [f5] runs too: one home for what a card's squash looks like.
+    # lib/branch-rev.sh's kit_landed_squash, the search check-board.sh's [f7] runs too: one home for what a card's squash looks like.
     _bm_sha="$(kit_landed_squash "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "" "$BRANCH" 2>/dev/null || true)"
     _bm_sha="${_bm_sha%%$'\t'*}"
   fi

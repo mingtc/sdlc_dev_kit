@@ -7212,7 +7212,7 @@ case_check_board_push_advice_follows_the_witness_rule() {
 # CASE — arm [f] NAMES A CARD THAT LANDED AND WAS NEVER MOVED OUT OF dev_complete/, WITH THE MOVE THAT FINISHES IT, AND THE VERDICT SAYS SO.
 #   A landing is two trunk commits, the squash and then the move to qa_complete/. A finish-pr.sh killed between them leaves the squash on the trunk and the card in
 #   dev_complete/ (the branch still on the remote, or deleted), and every arm read that as clean: no successor re-ran the script that would have printed the route.
-#   The line is [f5], under a header with no `reports only`, because it sets the verdict.
+#   The line is [f7], under a header with no `reports only`, because it sets the verdict.
 #   (a) the squash on the trunk, the branch still on the remote (shape A): named, with the `move-issue.sh <ID> qa_complete --role QA --landed-at <sha>` route and the branch delete
 #       as the operator's act, and the verdict is not clean;
 #   (b) the squash on the trunk, the branch deleted in both places (shape B): named, with the move and with no branch delete;
@@ -7221,19 +7221,19 @@ case_check_board_push_advice_follows_the_witness_rule() {
 #       id another branch's squash quotes in its title;
 #   (e) the line says when the remote ref was last read, since the report never fetches.
 # =============================================================================
-_f5_land() {  # <id> <slug> <leave-branch-on-remote: 1|0> — squash the card's branch onto the trunk the way finish-pr.sh does, push; prints the squash sha
+_f7_land() {  # <id> <slug> <leave-branch-on-remote: 1|0> — squash the card's branch onto the trunk the way finish-pr.sh does, push; prints the squash sha
   local id="$1" slug="$2" keep="$3" br="feature/$1-$2"
-  seed_branch "$id" "$slug" "F5-$id.txt"
-  git -C "$SB_WORK" merge --squash "$br" >/dev/null 2>&1 || _fixture_die "_f5_land: the squash of $br failed"
-  MSG_OK=1 git -C "$SB_WORK" commit -q -m "[QA] $id: A card ($slug) (squash-merge $br)" >/dev/null 2>&1 || _fixture_die "_f5_land: the squash commit failed"
-  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "_f5_land: the squash push failed"
+  seed_branch "$id" "$slug" "F7-$id.txt"
+  git -C "$SB_WORK" merge --squash "$br" >/dev/null 2>&1 || _fixture_die "_f7_land: the squash of $br failed"
+  MSG_OK=1 git -C "$SB_WORK" commit -q -m "[QA] $id: A card ($slug) (squash-merge $br)" >/dev/null 2>&1 || _fixture_die "_f7_land: the squash commit failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "_f7_land: the squash push failed"
   git -C "$SB_WORK" rev-parse HEAD
   git -C "$SB_WORK" branch -q -D "$br" >/dev/null 2>&1
   [ "$keep" = 1 ] || git -C "$SB_WORK" push -q origin --delete "$br" >/dev/null 2>&1
 }
 case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   cf_reset
-  local L="check-board arm [f5] names a card in dev_complete/ whose squash is on the trunk later than its move there, with the landed-at move and the branch delete where the branch is still on the remote, sets the verdict, says when the remote ref was last read, and stays silent for a QA-verdict commit, a re-cut card and another branch's squash that quotes the id"
+  local L="check-board arm [f7] names a card in dev_complete/ whose squash is on the trunk later than its move there, with the landed-at move and the branch delete where the branch is still on the remote, sets the verdict, says when the remote ref was last read, and stays silent for a QA-verdict commit, a re-cut card and another branch's squash that quotes the id"
   make_sandbox
   local ida="$SB_PREFIX-951" idb="$SB_PREFIX-952" idc="$SB_PREFIX-953" idd="$SB_PREFIX-954" ide="$SB_PREFIX-955"
   local out sec v1 v2 v3 sha_a sha_b cmd rc id
@@ -7248,7 +7248,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   printf '\n- 2026-01-02 [QA] verdict filed.\n' >> "$SB_WORK/progress/dev_complete/$idc-verdict.md"
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[QA] $idc: QA verdict" --quiet >/dev/null 2>&1
   # A card landed once, moved on to qa_complete/, sent back, and handed over again: its squash is older than its last move into dev_complete/.
-  _f5_land "$idd" recut 0 >/dev/null
+  _f7_land "$idd" recut 0 >/dev/null
   git -C "$SB_WORK" mv "progress/dev_complete/$idd-recut.md" "progress/qa_complete/$idd-recut.md" >/dev/null 2>&1; sbcommit -m "[QA] board: $idd landed" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" mv "progress/qa_complete/$idd-recut.md" "progress/in_progress/$idd-recut.md" >/dev/null 2>&1; sbcommit -m "[PM] board: $idd re-cut" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" mv "progress/in_progress/$idd-recut.md" "progress/dev_complete/$idd-recut.md" >/dev/null 2>&1; sbcommit -m "[Dev] $idd → dev_complete: ready for review again" --quiet >/dev/null 2>&1
@@ -7263,7 +7263,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   done
   printf '%s\n' "$sec" | grep -F '✓' >/dev/null || cf "(d) with only the controls the section does not read clean (✓): ${sec:-no section}"
   # (a) and (b): the two shapes of a half-landed finish-pr.sh.
-  sha_a="$(_f5_land "$ida" shapea 1)"; sha_b="$(_f5_land "$idb" shapeb 0)"
+  sha_a="$(_f7_land "$ida" shapea 1)"; sha_b="$(_f7_land "$idb" shapeb 0)"
   out="$(cb_run)"; sec="$(_sec "$out")"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   printf '%s\n' "$sec" | grep -F "$ida" | grep -F '⚠' >/dev/null || cf "(a) shape A ($ida: squash on the trunk, branch on the remote) was not named with a ⚠: ${sec:-no section}"
   printf '%s\n' "$sec" | grep -F "$idb" | grep -F '⚠' >/dev/null || cf "(b) shape B ($idb: squash on the trunk, branch deleted) was not named with a ⚠: ${sec:-no section}"
@@ -7282,8 +7282,8 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
     cmd="$(printf '%s\n' "$sec" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh ${id} qa_complete .*\)$|\1|p" | head -1)"
     [ -n "$cmd" ] || { cf "(c) no ./scripts/move-issue.sh $id qa_complete line to follow in: $sec"; continue; }
     cmd="${cmd//<what the review found>/the review found it landed}"
-    rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$cmd" ) >"$SB_TMP/f5-follow-$id.out" 2>&1 </dev/null || rc=$?
-    [ "$rc" -eq 0 ] || cf "(c) the printed move for $id failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/f5-follow-$id.out" | cut -c1-300)"
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$cmd" ) >"$SB_TMP/f7-follow-$id.out" 2>&1 </dev/null || rc=$?
+    [ "$rc" -eq 0 ] || cf "(c) the printed move for $id failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/f7-follow-$id.out" | cut -c1-300)"
   done
   out="$(cb_run)"; sec="$(_sec "$out")"; v3="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(c) after the printed moves the section still carries a ⚠: $sec"
@@ -7293,7 +7293,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
 }
 
 # =============================================================================
-# CASE — THE SQUASH SEARCH HAS ONE HOME: kit_landed_squash (lib/branch-rev.sh), READ BY finish-pr.sh's REFUSAL AND BY check-board.sh's [f5].
+# CASE — THE SQUASH SEARCH HAS ONE HOME: kit_landed_squash (lib/branch-rev.sh), READ BY finish-pr.sh's REFUSAL AND BY check-board.sh's [f7].
 #   Two scripts that search the trunk's log for a card's squash with their own patterns would answer differently for the same card, and a move-issue.sh
 #   --landed-at that one printed would be refused by the shape the other accepts. The function takes the trunk ref, the card's id, optionally the card's path
 #   (only a squash LATER than the card's last move into that path counts) and optionally the branch (the subject must end in `(squash-merge <branch>)`),

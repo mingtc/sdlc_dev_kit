@@ -52,7 +52,7 @@ kit_branch_remote_drift() {
 
 # kit_landed_squash <repo> <ref> <id> [<card-path> [<branch>]]
 #   The ONE search of a trunk ref's log for the squash commit that landed a card: finish-pr.sh's refusal for a branch that is gone and
-#   check-board.sh's [f5] both call it, so they cannot answer differently for the same card, and the `--landed-at` move one prints is the
+#   check-board.sh's [f7] both call it, so they cannot answer differently for the same card, and the `--landed-at` move one prints is the
 #   shape move-issue.sh accepts. Prints `<sha><TAB><subject>` of the newest match and returns 0, or prints nothing and returns 1. Never fetches.
 #   A match is a commit on <ref> whose subject starts `[<Role>] <id>: ` and ends `(squash-merge <branch>)`, the form finish-pr.sh writes; a QA-verdict
 #   commit, a handover commit and another branch's squash that quotes the id in its title are not matches. That is a subset of what move-issue.sh's
