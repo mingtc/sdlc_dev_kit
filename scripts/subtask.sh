@@ -511,7 +511,7 @@ case "$CMD" in
     else
       kit_refuse 1 subtask-not-published \
         "NOT PUBLISHED: ${LOCAL_SHA} is local only — see the push error above." \
-        "  Every later board operation REFUSES once the remote answers; while it is unreachable they stack local commits, and all of them publish together." \
+        "  If this op recorded the commit (it does, unless the record could not be written), the next board operation's sync publishes it once the remote answers, and REFUSES over it otherwise or when that push is refused or conflicts; while the remote is unreachable operations stack local commits, and all of them publish together." \
         "Next: publish ${LOCAL_SHA} as the Next: line above says; the slice's card is already in that commit, so do not re-run this command."
     fi
     [ "$FINALIZE_RC" -eq 0 ] || exit "$FINALIZE_RC"   # exit-class: internal
@@ -729,7 +729,7 @@ case "$CMD" in
     else
       kit_refuse 1 subtask-not-published \
         "NOT PUBLISHED: ${LOCAL_SHA} is local only — see the push error above." \
-        "  Every later board operation REFUSES once the remote answers; while it is unreachable they stack local commits, and all of them publish together." \
+        "  If this op recorded the commit (it does, unless the record could not be written), the next board operation's sync publishes it once the remote answers, and REFUSES over it otherwise or when that push is refused or conflicts; while the remote is unreachable operations stack local commits, and all of them publish together." \
         "Next: publish ${LOCAL_SHA} as the Next: line above says; the move is already in that commit, so do not re-run this command."
     fi
     [ "$FINALIZE_RC" -eq 0 ] || exit "$FINALIZE_RC"   # exit-class: internal

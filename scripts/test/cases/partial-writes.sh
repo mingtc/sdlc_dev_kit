@@ -168,6 +168,8 @@ case_a_board_op_terminated_in_its_push_names_the_unpushed_commit_and_how_to_publ
   printf '%s\n' "$out" | grep -F "$sha" >/dev/null || cf "the exit text does not name the unpushed commit $sha: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'may or may not' >/dev/null || cf "the exit text does not hedge whether the push landed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   rm -f "$SB_ORIGIN/hooks/pre-receive"
+  # This case holds the refusal of a commit no record names; a recorded one is published by the next sync, which landing-remainder.sh's case covers.
+  rm -f "$(git -C "$SB_WORK/.kanban-wt" rev-parse --absolute-git-dir)/kit-pending"
   # The next op's refusal over that commit accepts the exit text as the word that it was not pushed.
   rc=0; ref="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" qa_complete --role Dev --note "meanwhile" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "the next op ran over the unpushed commit"
