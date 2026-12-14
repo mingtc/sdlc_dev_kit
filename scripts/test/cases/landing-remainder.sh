@@ -336,6 +336,48 @@ case_register_commit_refuses_a_card_moved_between_columns_by_hand_and_a_rename_n
   teardown
 }
 
+# =============================================================================
+# CASE — register-commit.sh REFUSES A PATH UNDER CODE_GLOBS, AND SAYS ONCE WHERE CODE_GLOBS IS NOT DECLARED.
+#   register-commit.sh lands whole files on the trunk with no card and no gate, and read no CODE_GLOBS: `register-commit.sh --role Dev --message x src/c1.txt` published code to the trunk
+#   in both hook states (the audit's C1). Its header said the refusal belonged to the pre-commit hook, which exits early in the board worktree. The script now reads the trunk's CODE_GLOBS:
+#   (a) a path that matches a declared CODE_GLOBS entry: refused register-code-path, the Next names a branch and finish-pr.sh, nothing on the trunk;
+#   (b) the same path beside a metadata path in one call: the whole call is refused, the metadata path not landed either;
+#   (c) CONTROL: a metadata path alone lands;
+#   (d) CODE_GLOBS undeclared (a project that has not said): the code path lands, with one NOTE: line that names CODE_GLOBS (the state of a fresh project, which is C1's).
+# =============================================================================
+case_register_commit_refuses_a_path_under_code_globs_and_says_once_when_code_globs_is_not_declared() {
+  cf_reset
+  local L="register-commit.sh refuses a path under the trunk's CODE_GLOBS (register-code-path, the Next names a branch and finish-pr.sh), refuses the whole call that holds one, lands a metadata path, and where CODE_GLOBS is not declared lands the path with one NOTE: line naming CODE_GLOBS"
+  local out rc rec
+  make_sandbox
+  rec="$SB_TMP/rec-code"
+  mkdir -p "$SB_WORK/src" "$SB_WORK/docs"
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
+  publish_sandbox
+  printf 'code\n' > "$SB_WORK/src/x.sh"; printf 'doc\n' > "$SB_WORK/docs/a.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role Dev --message "add code" src/x.sh 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) a path under CODE_GLOBS exited $rc, want the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep -q 'refusal=register-code-path' "$rec"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=register-code-path: $(cat "$rec"/*.tsv 2>/dev/null | cut -c1-200)"
+  printf '%s\n' "$out" | grep -E '^Next:.*finish-pr\.sh' >/dev/null || cf "(a) the Next: line does not name finish-pr.sh: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  origin_has_path src/x.sh && cf "(a) the code path reached the trunk although the call was refused"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-both" ./scripts/register-commit.sh --role Dev --message "add both" docs/a.md src/x.sh 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(b) a call holding a code path beside a metadata path exited $rc, want 1"
+  origin_has_path docs/a.md && cf "(b) the metadata path landed although the call held a code path"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-doc" ./scripts/register-commit.sh --role Dev --message "add doc" docs/a.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a metadata path was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  origin_has_path docs/a.md || cf "(c) the metadata path did not land"
+  teardown
+  make_sandbox
+  mkdir -p "$SB_WORK/src"; publish_sandbox
+  printf 'code\n' > "$SB_WORK/src/y.sh"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-undeclared" ./scripts/register-commit.sh --role Dev --message "add code" src/y.sh 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) with CODE_GLOBS undeclared the call was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  [ "$(printf '%s\n' "$out" | grep -c '^NOTE:.*CODE_GLOBS')" -eq 1 ] || cf "(d) with CODE_GLOBS undeclared the call did not print exactly one NOTE: line naming CODE_GLOBS: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  origin_has_path src/y.sh || cf "(d) the code path did not land where CODE_GLOBS is undeclared"
+  finish "$L"
+  teardown
+}
+
 # _lr_bad_mover_token <line> — prints the first word of the line that names move-issue.sh in any spelling but `./scripts/move-issue.sh`, nothing when every one is that.
 # The TOKEN is judged, not the line: a quote or a path elsewhere on it (the branch's own `'feature/…'`) is not the mover's spelling. Reads all of its input.
 _lr_bad_mover_token() {
