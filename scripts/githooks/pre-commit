@@ -266,12 +266,13 @@ if [ "$_hat_exempt" -eq 0 ]; then
     fi
     if [ "$_mu_rc" -eq 1 ]; then
       mu1="✗ pre-commit guard: a mutant file staged in this commit cannot be used (the format is read at commit time; nothing was run):"
-      mu2="Next: fix each file named above and stage it again; the format has one home, dev/evidence/README.md, and QA's mutant files land on the trunk with ./scripts/register-commit.sh --role QA --message \"<what changed>\" <paths>. A merge of the trunk that brings in a file the trunk already holds is not a file to fix: finish that merge with  MSG_OK=1 git commit …  (as the guard on files under dev/evidence/ says)."
+      mu2="Next: fix each file named above and stage it again; the format has one home, dev/evidence/README.md, and QA's mutant files land on the trunk with ./scripts/register-commit.sh --role QA --message \"<what changed>\" <paths>."
+      mu4="  A merge of the trunk that brings in a file the trunk already holds is not a file to fix. Finishing that merge, or importing a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
       mu3="$(printf '%s\n' "$_mu_out" | sed 's/^/    /')"
       if command -v kit_refuse >/dev/null 2>&1; then
-        kit_refuse 1 pre-commit-mutant-unusable "$mu1" "$mu3" "" "$mu2"
+        kit_refuse 1 pre-commit-mutant-unusable "$mu1" "$mu3" "" "$mu2" "" "$mu4"
       fi
-      printf '%s\n' "$mu1" "$mu3" "" "$mu2" >&2
+      printf '%s\n' "$mu1" "$mu3" "" "$mu2" "" "$mu4" >&2
       exit 1   # exit-class: fallback
     elif [ "$_mu_rc" -ne 0 ]; then
       mu1="✗ pre-commit guard: a mutant file is staged and the library that reads its format could not answer (exit ${_mu_rc}). This is not a finding about the file."
