@@ -7359,13 +7359,14 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   cf_reset
   local L="check-board arm [f7] names a card in dev_complete/ whose squash is on the trunk later than its move there, with the landed-at move and the branch delete where the branch is still on the remote, sets the verdict, says when the remote ref was last read, and stays silent for a QA-verdict commit, a re-cut card and another branch's squash that quotes the id"
   make_sandbox
-  local ida="$SB_PREFIX-951" idb="$SB_PREFIX-952" idc="$SB_PREFIX-953" idd="$SB_PREFIX-954" ide="$SB_PREFIX-955"
-  local out sec v1 v2 v3 sha_a sha_b cmd rc id
+  local ida="$SB_PREFIX-951" idb="$SB_PREFIX-952" idc="$SB_PREFIX-953" idd="$SB_PREFIX-954" ide="$SB_PREFIX-955" idf="$SB_PREFIX-957"
+  local out sec v1 v2 v3 sha_a sha_b sha_f cmd rc id n kd fh
   seed_issue dev_complete "$ida" shapea chore "Landed, branch still on the remote" "feature/$ida-shapea"
   seed_issue dev_complete "$idb" shapeb chore "Landed, branch deleted" "feature/$idb-shapeb"
   seed_issue dev_complete "$idc" verdict chore "Verdict filed, not landed" "feature/$idc-verdict"
   seed_issue dev_complete "$idd" recut chore "Landed once, moved on, re-cut" "feature/$idd-recut"
   seed_issue dev_complete "$ide" quoted chore "Another branch's squash quotes its id" "feature/$ide-quoted"
+  seed_issue dev_complete "$idf" field chore "Landed from another branch than its branch: field" "feature/$idf-field"
   publish_sandbox
   _sec() { printf '%s\n' "$1" | awk '/^\[f\] A card that landed/ { f = 1; print; next } f && /^\[[a-z]/ { exit } f && /^──/ { exit } f'; }
   # The controls first. A QA-verdict commit that is not a squash:
@@ -7388,6 +7389,8 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   printf '%s\n' "$sec" | grep -F '✓' >/dev/null || cf "(d) with only the controls the section does not read clean (✓): ${sec:-no section}"
   # (a) and (b): the two shapes of a half-landed finish-pr.sh.
   sha_a="$(_f7_land "$ida" shapea 1)"; sha_b="$(_f7_land "$idb" shapeb 0)"
+  # A card whose branch: field names one branch and whose squash names another (finish-pr.sh --branch <other>): the delete is the squash's branch.
+  sha_f="$(_f7_land "$idf" other 1)"
   out="$(cb_run)"; sec="$(_sec "$out")"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   printf '%s\n' "$sec" | grep -F "$ida" | grep -F '⚠' >/dev/null || cf "(a) shape A ($ida: squash on the trunk, branch on the remote) was not named with a ⚠: ${sec:-no section}"
   printf '%s\n' "$sec" | grep -F "$idb" | grep -F '⚠' >/dev/null || cf "(b) shape B ($idb: squash on the trunk, branch deleted) was not named with a ⚠: ${sec:-no section}"
@@ -7395,6 +7398,10 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $idb qa_complete --role QA --landed-at $sha_b" >/dev/null || cf "(b) the route for $idb is not the landed-at move at $sha_b: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$ida-shapea" >/dev/null || cf "(a) the branch still on the remote is not named for deletion as the operator's act: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idb-shapeb" >/dev/null && cf "(b) a branch that is gone was named for deletion: $sec"
+  printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-other" >/dev/null || cf "(f) the delete does not name the branch the squash subject names (feature/$idf-other): $sec"
+  printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-field" >/dev/null && cf "(f) the delete names the card's branch: field, not the branch that was squashed: $sec"
+  printf '%s\n' "$sec" | grep -F "$idf" | grep -F "--landed-at $sha_f" >/dev/null || printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --landed-at $sha_f" >/dev/null || cf "(f) no landed-at route at $sha_f for $idf: $sec"
+  printf '%s\n' "$sec" | grep -F 'still on origin as last fetched' >/dev/null || cf "(a) the branch line does not say the remote ref is read as last fetched: $sec"
   for id in "$idc" "$idd" "$ide"; do
     printf '%s\n' "$sec" | grep -F "$id" >/dev/null && cf "(d) control $id was named once two other cards landed: $sec"
   done
@@ -7402,7 +7409,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   [ "$v1" != "$v2" ] || cf "(a) the verdict did not move when two cards were half-landed: '$v1'"
   printf '%s\n' "$sec" | grep -F 'as last fetched' >/dev/null || cf "(e) the line does not say the remote ref is read as last fetched: $sec"
   # (c) the route as printed, run, lands both and clears the line and the verdict.
-  for id in "$ida" "$idb"; do
+  for id in "$ida" "$idb" "$idf"; do
     cmd="$(printf '%s\n' "$sec" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh ${id} qa_complete .*\)$|\1|p" | head -1)"
     [ -n "$cmd" ] || { cf "(c) no ./scripts/move-issue.sh $id qa_complete line to follow in: $sec"; continue; }
     cmd="${cmd//<what the review found>/the review found it landed}"
@@ -7411,6 +7418,17 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   done
   out="$(cb_run)"; sec="$(_sec "$out")"; v3="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(c) after the printed moves the section still carries a ⚠: $sec"
+  # (g) WHEN THE REMOTE REF WAS LAST READ is the newer of the main checkout's FETCH_HEAD and the board worktree's (FETCH_HEAD is per worktree, and board ops fetch in .kanban-wt).
+  kd="$SB_WORK/.kanban-wt"
+  if git -C "$kd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    : > "$SB_WORK/.git/FETCH_HEAD"; touch -t 202001010000 "$SB_WORK/.git/FETCH_HEAD"
+    fh="$(git -C "$kd" rev-parse --absolute-git-dir 2>/dev/null)/FETCH_HEAD"; : > "$fh"
+    out="$(cb_run)"; sec="$(_sec "$out")"
+    n="$(printf '%s\n' "$sec" | sed -n 's/.*last fetched \([0-9][0-9]*\) minute.*/\1/p' | head -1)"
+    { [ -n "$n" ] && [ "$n" -lt 60 ]; } || cf "(g) with the main checkout's FETCH_HEAD years old and the board worktree's just written, the line says '${n:-nothing}' minute(s), not the newer one: $sec"
+  else
+    _control_did_not_run "no board worktree after the printed moves, so the FETCH_HEAD of two worktrees cannot be compared"
+  fi
   [ "$v3" = "$v1" ] || cf "(c) after the printed moves the verdict is '$v3', not the controls' '$v1'"
   finish "$L"
   teardown
@@ -7428,7 +7446,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
 case_kit_landed_squash_is_the_one_search_and_reads_only_a_squash_later_than_the_card_move() {
   cf_reset
   local L="kit_landed_squash prints a card's squash commit from the trunk's log, bounded by the card's last move into its path when given, and finds no QA-verdict commit, no older squash of a re-cut card, no squash of another branch that quotes the id and no squash of another branch name; finish-pr.sh and check-board.sh call it and carry no search of their own"
-  local r lib="$REAL_SCRIPTS/lib/branch-rev.sh" card="progress/dev_complete/KX-1-a.md" id="KX-1" br="feature/KX-1-a" out sha rc
+  local r lib="$REAL_SCRIPTS/lib/branch-rev.sh" card="progress/dev_complete/KX-1-a.md" id="KX-1" br="feature/KX-1-a" out sha rc role title suffix
   make_sandbox
   r="$SB_TMP/lsq"
   [ -f "$lib" ] || { cf "lib/branch-rev.sh is absent"; finish "$L"; teardown; return; }
@@ -7462,10 +7480,69 @@ case_kit_landed_squash_is_the_one_search_and_reads_only_a_squash_later_than_the_
   [ "$rc" -ne 0 ] || cf "(c) the squash older than the card's last move into dev_complete/ was found with the bound: '$out'"
   rc=0; out="$(kit_landed_squash "$r" HEAD "$id" "" "$br")" || rc=$?
   { [ "$rc" -eq 0 ] && [ "${out%%$'\t'*}" = "$sha" ]; } || cf "(c) the unbounded search lost the squash: rc=$rc '$out'"
+  # THE READER AGAINST THE WRITER. Subjects built by the function finish-pr.sh builds its squash subject with (a hand-written copy would stay green if the form changed):
+  # a plain one, the gate-stub marker, a title with a bracket and a colon, and a role other than QA.
+  local k=0 subj
+  while IFS='|' read -r role title suffix; do
+    k=$((k+1)); subj="$(kit_squash_subject "$role" "KY-$k" "$title" "$suffix" "feature/KY-$k-w")"
+    MSG_OK=1 git -C "$r" commit -q --allow-empty -m "$subj"; sha="$(git -C "$r" rev-parse HEAD)"
+    rc=0; out="$(kit_landed_squash "$r" HEAD "KY-$k" "" "feature/KY-$k-w")" || rc=$?
+    { [ "$rc" -eq 0 ] && [ "${out%%$'\t'*}" = "$sha" ]; } || cf "(w) the squash subject kit_squash_subject writes for '$role|$title|$suffix' is not read back by kit_landed_squash: rc=$rc '$out' for '$subj'"
+  done <<'ROWS'
+QA|A plain title|
+QA|Gate stubbed| [STUB gate]
+Orchestrator|Fix [x] the a: b case|
+Dev|Ends in a bracket [y]| [STUB gate]
+ROWS
+  # A real landing: the commit finish-pr.sh itself writes (through both stubbed gates, so the [STUB gate] subject) is found by the reader.
+  local lid="$SB_PREFIX-958" lbr
+  lbr="feature/$lid-real"
+  seed_issue dev_complete "$lid" real chore "A real landing" "$lbr"
+  publish_sandbox
+  seed_branch "$lid" real "REAL-$lid.txt"
+  rc=0; ( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$lid" ) >"$SB_TMP/lsq-real.out" 2>&1 </dev/null || rc=$?
+  [ "$rc" -eq 0 ] || cf "(w) the real landing did not complete (rc=$rc): $(tail -4 "$SB_TMP/lsq-real.out" | tr '\n' '|')"
+  origin_fetch_or_die
+  rc=0; out="$(kit_landed_squash "$SB_WORK" "origin/$SB_TRUNK" "$lid" "" "$lbr")" || rc=$?
+  { [ "$rc" -eq 0 ] && [ -n "$out" ]; } || cf "(w) kit_landed_squash does not find the squash commit finish-pr.sh itself wrote for $lid: rc=$rc '$out'; log: $(git -C "$SB_WORK" log "origin/$SB_TRUNK" --format=%s -3 | tr '\n' '|')"
   # One home: the two callers call it and keep no search of their own.
   grep -F 'kit_landed_squash' "$REAL_SCRIPTS/finish-pr.sh" >/dev/null 2>&1 || cf "finish-pr.sh does not call kit_landed_squash"
   grep -F 'kit_landed_squash' "$REAL_SCRIPTS/check-board.sh" >/dev/null 2>&1 || cf "check-board.sh does not call kit_landed_squash"
   grep -F -- '--grep="] ${ISSUE_ID}: "' "$REAL_SCRIPTS/finish-pr.sh" >/dev/null 2>&1 && cf "finish-pr.sh still searches the trunk's log for a squash by its own pattern"
+  grep -F 'kit_squash_subject' "$REAL_SCRIPTS/finish-pr.sh" >/dev/null 2>&1 || cf "finish-pr.sh does not build its squash subject with kit_squash_subject"
+  grep -F '(squash-merge ${BRANCH})' "$REAL_SCRIPTS/finish-pr.sh" | grep -F 'SQUASH_MSG=' >/dev/null 2>&1 && cf "finish-pr.sh still spells its squash subject by hand"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — [f7] SAYS SO WHEN IT DID NOT RUN AND WHEN THERE IS NO TRUNK REF TO READ; IT IS NEVER A SILENT CLEAN.
+#   (a) lib/branch-rev.sh missing, so kit_landed_squash is not defined: the [f7] line carries a ⚠ and says THIS CHECK DID NOT RUN, and the verdict is not clean
+#       (a check nobody made must not read as a pass), where with the library present the same board reads clean;
+#   (b) no `<remote>/<trunk>` ref in the checkout (never fetched, or offline): the line says it is unavailable and skipped, claims no ✓ and carries no ⚠.
+# =============================================================================
+case_check_board_f7_says_when_it_did_not_run_and_when_the_trunk_ref_is_absent() {
+  cf_reset
+  local L="check-board arm [f7] prints a ⚠ and sets the verdict when lib/branch-rev.sh did not load, and a skipped line with no ✓ and no ⚠ when the trunk ref is absent"
+  make_sandbox
+  local id="$SB_PREFIX-959" out sec v0 v1 ref
+  seed_issue dev_complete "$id" quiet chore "A card in dev_complete/" "feature/$id-quiet"
+  publish_sandbox
+  _sec() { printf '%s\n' "$1" | awk '/^\[f\] A card that landed/ { f = 1; print; next } f && /^\[[a-z]/ { exit } f && /^──/ { exit } f'; }
+  out="$(cb_run)"; sec="$(_sec "$out")"; v0="$(printf '%s\n' "$out" | grep '^── board-drift:')"
+  printf '%s\n' "$sec" | grep -F '✓' >/dev/null || cf "(control) with the library present and nothing landed the section does not read clean: ${sec:-no section}"
+  rm -f "$SB_WORK/scripts/lib/branch-rev.sh"
+  out="$(cb_run)"; sec="$(_sec "$out")"; v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"
+  printf '%s\n' "$sec" | grep -F 'DID NOT RUN' >/dev/null || cf "(a) with lib/branch-rev.sh gone the [f7] line does not say THIS CHECK DID NOT RUN: ${sec:-no section}"
+  printf '%s\n' "$sec" | grep -F '⚠' >/dev/null || cf "(a) with the library gone the [f7] line carries no ⚠: ${sec:-no section}"
+  case "$v1" in *clean*) cf "(a) the verdict still reads clean over a check that did not run: '$v1'" ;; esac
+  [ "$v0" != "$v1" ] || cf "(a) the verdict did not move when the check did not run: '$v0'"
+  git -C "$SB_WORK" checkout -q -- scripts/lib/branch-rev.sh 2>/dev/null || cp "$REAL_SCRIPTS/lib/branch-rev.sh" "$SB_WORK/scripts/lib/branch-rev.sh"
+  for ref in "refs/remotes/origin/$SB_TRUNK"; do git -C "$SB_WORK" update-ref -d "$ref" >/dev/null 2>&1; done
+  out="$(cb_run)"; sec="$(_sec "$out")"
+  printf '%s\n' "$sec" | grep -F 'skipped' >/dev/null || cf "(b) with no origin/$SB_TRUNK ref the [f7] line does not say it was skipped: ${sec:-no section}"
+  printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(b) a skipped [f7] claims a ✓: $sec"
+  printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(b) a skipped [f7] carries a ⚠: $sec"
   finish "$L"
   teardown
 }
