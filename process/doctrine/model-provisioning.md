@@ -17,9 +17,10 @@ one project's calibration and is therefore a blank you fill.
    combination the project has decided is waste), the ceiling that needs sign-off to exceed, and
    the **leaf clause** — *a dispatched worker does not spawn subagents*, because fan-out is a
    coordinator decision and an unbounded tree is where a quota surprise comes from.
-4. **The ladder is written in the project, not only in a write-up of the reasoning.** One table, the
-   orchestrator's § "Model & effort contract", carries every class's row, and a worker role doc points at it: a copy in each doc
-   is a second place to change and a hand merge for every project that filled one. The write-up is the
+4. **The ladder is written in the project, not only in a write-up of the reasoning.** One table, in a file the
+   project owns (`process/MODELS.md`), carries every class's row; the orchestrator's § "Model & effort contract" states
+   the contract it fills, and a worker role doc points at it: a copy in each doc, or a table inside a kit-owned role
+   doc, is a second place to change and a hand merge for every project that filled one. The write-up is the
    reasoning, the table is the contract.
 5. **Harness-managed knobs are not project knobs.** Anything the harness owns (output-token
    ceilings, thinking defaults it decides for you) is documented as *not a lever*, so nobody
@@ -94,7 +95,7 @@ write what you find into your § B.2 with the date you checked.**
 5. **Every place a model is actually set, derived rather than counted:**
    ```sh
    grep -n '^model:\|^effort:' .claude/agents/*.md                           # the pins
-   sed -n '/^## Model & effort contract/,/^## [^M]/p' .claude/roles/orchestrator.md | grep '^| \*\*'   # the ladder rows
+   grep '^| \*\*' process/MODELS.md                                       # the ladder rows
    grep -n 'defaultModel\|defaultEffort' .claude/workflows/*.js              # the runners' fallback
    ```
    **`scripts/set-models.sh` is the one way to change them**: `--all` writes every class's `(model, effort)`
@@ -111,7 +112,7 @@ write what you find into your § B.2 with the date you checked.**
 > **PROJECT INSTANCE.** The table below is a **shape with blanks**, not a default. Fill it, have it
 > ratified by whoever owns the budget, date the ratification, and cite it from the role docs
 > (§ A.4). An unratified ladder is a habit with a table. **Fill your project's copy
-> (`.claude/roles/orchestrator.md` § Model & effort contract) with `scripts/set-models.sh
+> (`process/MODELS.md`, under `.claude/roles/orchestrator.md` § Model & effort contract) with `scripts/set-models.sh
 > --class <class> --model <id> --effort <tier>`** (or `--all` for one pair across every class), so
 > the row you ratify and the pin it governs are written in the same act.
 
@@ -140,7 +141,7 @@ write what you find into your § B.2 with the date you checked.**
 - **The seat is outside the ladder** — the human-partnered instance is not a provisionable worker,
   so it gets no row. Say so explicitly; otherwise someone provisions it.
 
-**Where to write it down:** the orchestrator's § "Model & effort contract" table, and a one-paragraph
+**Where to write it down:** `process/MODELS.md`'s table (the orchestrator's § "Model & effort contract" is its contract), and a one-paragraph
 summary in the adapter's house rules. **The per-tier ladder itself lives in
 [`rigor-tiers.md`](rigor-tiers.md) and is pointed at, never restated** — a second copy of a ladder
 is the thing that goes stale while still reading as authoritative. The seat's own contract stays deliberately silent, per the rider above.

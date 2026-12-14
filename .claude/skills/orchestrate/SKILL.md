@@ -327,7 +327,7 @@ an absolute `KIT_PROGRESS_DIR` at launch, the same way, and the file to read is 
   serialized at the merge-to-trunk boundary; default serial until the loop has earned trust.
 - A single Workflow run cannot pause for human input — that is *why* GATE A sits between
   the two workflows, and why an uncertain QA verdict parks-and-reports instead of blocking.
-- Provisioning each worker (model + effort): the rigor-tier ladder ([`process/doctrine/rigor-tiers.md`](../../../process/doctrine/rigor-tiers.md)) and [`orchestrator.md`](../../roles/orchestrator.md) § "Model & effort contract" (the ladder, the standing riders, the leaf clause, the two escalation mechanisms); this skill states no provisioning policy of its own.
+- Provisioning each worker (model + effort): the rigor-tier ladder ([`process/doctrine/rigor-tiers.md`](../../../process/doctrine/rigor-tiers.md)) and [`orchestrator.md`](../../roles/orchestrator.md) § "Model & effort contract" (the contract, the standing riders, the leaf clause, the two escalation mechanisms; the ladder's rows are in [`process/MODELS.md`](../../../process/MODELS.md)); this skill states no provisioning policy of its own.
 
 ## Hard rules (from the role doc — do not violate)
 

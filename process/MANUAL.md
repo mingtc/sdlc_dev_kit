@@ -974,6 +974,7 @@ dispatched one leg per surface. The reasoning, and the rules behind these two st
 | House rules, credentials, capability/documentation duties | the adapter — **project law, and none of this file's business** |
 | Where kit feedback is sent, and how kit updates reach the project | `PROJECT.md` § The kit, upstream |
 | Which optional modules are enabled | `process/MODULES`, written by `scripts/module.sh` — [`MODULES.md`](MODULES.md) |
+| The model and effort each work class is dispatched with | `process/MODELS.md`, written by `scripts/set-models.sh`; its contract is `.claude/roles/orchestrator.md` § Model & effort contract |
 | Whether kit findings are recorded without being asked (`kit-feedback:`) | `PROJECT.md` § The kit, upstream — `process/MANUAL.md` § Kit feedback |
 
 ## Doctrine — the files this manual points at

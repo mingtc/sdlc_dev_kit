@@ -232,27 +232,27 @@ case_set_models_refuses_a_write_it_cannot_make_and_prints_no_success_line() {
   cf_reset
   local L="set-models.sh refuses before writing when a pin, the ladder or their directory cannot be written, prints no success line, records nothing and names a Next"
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "$L" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh" out rc fault before after
-  before="$(cat "$ad/dev-worker.md" "$orch")"
+  before="$(cat "$ad/dev-worker.md" "$lad")"
   for fault in pin-new ladder-new agents-dir; do
     case "$fault" in
       pin-new)    mkdir "$ad/dev-worker.md.new" ;;
-      ladder-new) mkdir "$orch.new" ;;
+      ladder-new) mkdir "$lad.new" ;;
       agents-dir) if _pw_is_root; then continue; fi; chmod 555 "$ad" ;;
     esac
     rc=0; out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model mX --effort high 2>&1 )" || rc=$?
     [ "$rc" -ne 0 ] || cf "($fault) exited 0 on a write that cannot be made: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
     printf '%s\n' "$out" | grep -E '^set-models: dev -> ' >/dev/null && cf "($fault) printed the success line for a write that did not happen"
     printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "($fault) no Next: line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
-    after="$(cat "$ad/dev-worker.md" "$orch")"
+    after="$(cat "$ad/dev-worker.md" "$lad")"
     [ "$before" = "$after" ] || cf "($fault) the pin or the ladder changed although the run refused"
     grep -F 'dev-worker.md' "$SB_WORK/.claude/model-pins.record" 2>/dev/null | grep -F mX >/dev/null && cf "($fault) the record names the pin the run did not write"
     case "$fault" in
       pin-new)    rmdir "$ad/dev-worker.md.new" ;;
-      ladder-new) rmdir "$orch.new" ;;
+      ladder-new) rmdir "$lad.new" ;;
       agents-dir) chmod 755 "$ad" ;;
     esac
   done
@@ -260,13 +260,13 @@ case_set_models_refuses_a_write_it_cannot_make_and_prints_no_success_line() {
   [ "$rc" -eq 0 ] || cf "(control) the write that can be made was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   # the record of what was written: read-only, it is refused before any write like the files it sits beside
   if ! _pw_is_root && [ -f "$SB_WORK/.claude/model-pins.record" ]; then
-    before="$(cat "$ad/dev-worker.md" "$orch")"
+    before="$(cat "$ad/dev-worker.md" "$lad")"
     chmod 444 "$SB_WORK/.claude/model-pins.record"
     rc=0; out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model mY --effort medium 2>&1 )" || rc=$?
     chmod 644 "$SB_WORK/.claude/model-pins.record"
     [ "$rc" -ne 0 ] || cf "(record) exited 0 although the record cannot be written"
     printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "(record) no Next: line"
-    [ "$before" = "$(cat "$ad/dev-worker.md" "$orch")" ] || cf "(record) a pin or the ladder changed although the run refused"
+    [ "$before" = "$(cat "$ad/dev-worker.md" "$lad")" ] || cf "(record) a pin or the ladder changed although the run refused"
   fi
   finish "$L"
   teardown

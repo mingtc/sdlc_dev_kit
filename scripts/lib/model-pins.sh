@@ -4,8 +4,9 @@
 #   arm [s]. See process/contracts/model-provisioning-seam.md.
 #
 # A work class's (model, effort) is written in two places an adopter can edit by hand: the
-# leaf-worker pin (.claude/agents/<file>.md frontmatter) and the ladder row (.claude/roles/
-# orchestrator.md § Model & effort contract). The report below compares the pin with the ladder
+# leaf-worker pin (.claude/agents/<file>.md frontmatter) and the ladder row (process/MODELS.md, the
+# project's own file; .claude/roles/orchestrator.md § Model & effort contract holds the contract and the
+# effort rider). The report below compares the pin with the ladder
 # cell when that cell is filled, and with set-models.sh's record when it is not — an unfilled
 # cell says nothing to compare against. With neither, the field is counted as not checkable.
 
@@ -22,6 +23,7 @@ xs-mechanical:XS / mechanical::
 cleanup:Cleanup / classifier:cleanup-worker.md:'
 KIT_MODEL_CLASSES="orchestrator refactorer pm-mint spike dev qa xs-mechanical cleanup"
 KIT_MODEL_RECORD_NAME="model-pins.record"
+KIT_MODEL_LADDER_REL="process/MODELS.md"   # the ladder's rows, under the project's root
 
 # The ladder row is split into cells by lib/board-properties.sh's bp_cells, which keeps a pipe written `\|`
 # inside its cell: the one cell reader the board properties and the landing's table reader share, loaded here
@@ -50,7 +52,7 @@ kit_model_claude_dir() {
   printf '%s' "$out"
 }
 
-# kit_model_ladder_cell <orchestrator.md> <ladder label> <model|effort> — the first backticked
+# kit_model_ladder_cell <ladder file> <ladder label> <model|effort> — the first backticked
 # token of that cell in the label's row; nothing when the row is absent or the cell still reads
 # `<fill in…>`. The label matches as a prefix inside the bold span ("XS / mechanical (any role)").
 # A token that holds a pipe written `\|` is read whole, as `a | b`.
@@ -94,20 +96,22 @@ kit_model_record_get() {
 # ladder cell or, where that cell is unfilled, with the record, and a closing line that counts
 # what was compared and what could not be. Reads <root> only; it never writes. Sets
 # KIT_MODEL_NHITS to the number of disagreements. Returns 1 when <root> has no harness
-# directory or no orchestrator.md to read.
+# directory or no orchestrator.md to read (the rider's home). A missing process/MODELS.md leaves every cell unfilled.
 kit_model_drift() {
-  local cdir orch class label pin f val ladder rec n_lad=0 n_rec=0 n_none=0
+  local cdir orch lad class label pin f val ladder rec n_lad=0 n_rec=0 n_none=0
   KIT_MODEL_NHITS=0
   cdir="$(kit_model_claude_dir "$1")"
   orch="$cdir/roles/orchestrator.md"
+  lad="$1/$KIT_MODEL_LADDER_REL"
   [ -n "$cdir" ] && [ -f "$orch" ] || return 1   # return-class: predicate
+  [ -f "$lad" ] || lad=/dev/null
   for class in $KIT_MODEL_CLASSES; do
     pin="$(kit_model_class_pin "$class")"
     [ -n "$pin" ] && [ -f "$cdir/agents/$pin" ] || continue
     label="$(kit_model_class_label "$class")"
     for f in model effort; do
       val="$(kit_model_pin_get "$cdir/agents/$pin" "$f")"
-      ladder="$(kit_model_ladder_cell "$orch" "$label" "$f")"
+      ladder="$(kit_model_ladder_cell "$lad" "$label" "$f")"
       if [ -n "$ladder" ]; then
         n_lad=$((n_lad + 1))
         [ "$val" = "$ladder" ] && continue
@@ -131,7 +135,7 @@ kit_model_drift() {
   else
     for class in $KIT_MODEL_CLASSES; do
       label="$(kit_model_class_label "$class")"; pin="$(kit_model_class_pin "$class")"
-      eff="$(kit_model_ladder_cell "$orch" "$label" effort)"
+      eff="$(kit_model_ladder_cell "$lad" "$label" effort)"
       if [ "$eff" = "$bad" ]; then
         echo "      ⚠ the ladder's $label row says effort '$eff', which the ladder's rider forbids"
         KIT_MODEL_NHITS=$((KIT_MODEL_NHITS + 1))
@@ -151,17 +155,23 @@ kit_model_drift() {
   echo "      $n_lad pin field(s) compared with the ladder, $n_rec with set-models.sh's record, $n_none not checkable (no filled ladder cell and no record line)$verdict"
 }
 
-# kit_model_blank_rows <root> — one line, only when some row of orchestrator.md's § Model & effort
-# contract ladder still holds a `<fill in…>` cell: how many rows. The ladder is the one table that holds a
-# project's (model, effort) rows; set-models.sh fills it, and the line names that command. A row
+# kit_model_blank_rows <root> — one line, only when some row of process/MODELS.md's ladder still holds a
+# `<fill in…>` cell: how many rows. The ladder is the one table that holds a project's (model, effort) rows;
+# set-models.sh fills it, and the line names that command. A row
 # carrying `DECLARED NONE` anywhere in it is answered: the project has no use for that class, and the
-# row is not counted. Nor is the row of an optional class whose pin file the project removed. Reads
-# <root> only; prints nothing when none is blank or <root> has no orchestrator.md.
+# row is not counted. Nor is the row of an optional class whose pin file the project removed. A second line
+# when orchestrator.md's § Model & effort contract still holds ladder rows: a kit before the move left them there,
+# and set-models.sh refuses the tree until they move. Reads <root> only; prints nothing when neither holds.
 kit_model_blank_rows() {
-  local cdir orch n skip="" class label
+  local cdir orch lad n skip="" class label
   cdir="$(kit_model_claude_dir "$1")"
   orch="$cdir/roles/orchestrator.md"
-  [ -n "$cdir" ] && [ -f "$orch" ] || return 0
+  lad="$1/$KIT_MODEL_LADDER_REL"
+  [ -n "$cdir" ] || return 0
+  if [ -f "$orch" ] && awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\| \*\*/ { f = 1 } END { exit !f }' "$orch"; then
+    echo "      ⚠ ladder rows still stand in ${orch#"$1"/} § Model & effort contract; they belong in $KIT_MODEL_LADDER_REL, and set-models.sh refuses until they move (kit-upgrade.sh moves them; reports only)"
+  fi
+  [ -f "$lad" ] || return 0
   for class in $KIT_MODEL_CLASSES; do
     kit_model_class_optional "$class" || continue
     [ -f "$cdir/agents/$(kit_model_class_pin "$class")" ] && continue
@@ -170,12 +180,11 @@ kit_model_blank_rows() {
   done
   n="$(awk -v skip="$skip" '
     BEGIN { k = split(skip, L, "|") }
-    /^## /{ s = ($0 ~ /^## Model & effort contract/) }
-    s && /^\|/ && /<fill in/ && !/DECLARED NONE([^A-Za-z0-9_]|$)/ {
+    /^\|/ && /<fill in/ && !/DECLARED NONE([^A-Za-z0-9_]|$)/ {
       for (i = 1; i <= k; i++) if (index($0, "| **" L[i]) == 1) next
       c++
     }
-    END { print c + 0 }' "$orch")"
+    END { print c + 0 }' "$lad")"
   [ "$n" -gt 0 ] || return 0
-  echo "      ⚠ $n ladder row(s) of orchestrator.md § Model & effort contract still \`<fill in>\`: run ./scripts/set-models.sh, or write \`DECLARED NONE\` in a row this project has no use for (reports only)"
+  echo "      ⚠ $n ladder row(s) of $KIT_MODEL_LADDER_REL still \`<fill in>\`: run ./scripts/set-models.sh, or write \`DECLARED NONE\` in a row this project has no use for (reports only)"
 }

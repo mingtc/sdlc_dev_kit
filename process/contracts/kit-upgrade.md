@@ -30,6 +30,12 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   is a merge item that says the kit cannot tell the project's own edits from the stamps, and how to merge. A wrong reverse can only refuse, never replace: the row is the judge. Not a run
   refusal. `scripts/lib/unstamp.sh` carries it and is deleted two releases after the stamping stopped.
   *Why:* every later upgrade of a stamped file was a hand merge with no base.
+- **The model ladder's rows move once, to the file the project owns.** Where the project's `.claude/roles/orchestrator.md` still holds
+  ladder rows and the new kit's holds none, the rows are written byte for byte into the new kit's `process/MODELS.md` (added; current where
+  an earlier run wrote exactly that), and the role doc is replaced only where putting the blank rows back makes it hash to its old
+  manifest row; anything else is a merge item that says to delete the rows. `process/MODELS.md` is written first, so a run killed between
+  the two leaves the rows in both files, never in neither; a first upgrade keeps a `process/MODELS.md` that differs from the new copy in
+  its rows alone. *Why:* day one filled a kit-owned file, so every upgrade of the role doc was a hand merge.
 - **A file the kit did not change is left as the project has it**, edited or not; a file the project
   never touched is replaced; a file new upstream is added, unless the project removed its directory.
   *Why:* only the three-way comparison tells "the kit moved" from "the project moved"; comparing two

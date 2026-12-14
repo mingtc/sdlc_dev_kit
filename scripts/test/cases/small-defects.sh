@@ -15,11 +15,11 @@
 case_set_models_writes_an_id_as_given_or_refuses_it_and_pins_only_the_frontmatter() {
   cf_reset
   make_sandbox
-  local ad orch sm="$SB_WORK/scripts/set-models.sh" snap="$SB_TMP/claude.before" out rc row cls model effort eff
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad sm="$SB_WORK/scripts/set-models.sh" snap="$SB_TMP/claude.before" out rc row cls model effort eff
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh refuses an id it cannot write as given" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "set-models.sh id shape"; teardown; return; }
-  cp -R "$SB_WORK/.claude" "$snap"
+  cp -R "$SB_WORK/.claude" "$snap"; cp "$lad" "$SB_TMP/ladder.before"
   # <row>@<scope>@<model>@<effort>
   while IFS=';' read -r row cls model effort; do
     [ -n "$row" ] || continue
@@ -27,6 +27,7 @@ case_set_models_writes_an_id_as_given_or_refuses_it_and_pins_only_the_frontmatte
     [ "$rc" -eq 2 ] || cf "($row) an id it cannot write as given exited $rc, not 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
     printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "($row) the refusal names no Next:"
     diff -r -x model-pins.record "$snap" "$SB_WORK/.claude" >/dev/null 2>&1 || cf "($row) the refused call changed .claude/: $(diff -r -x model-pins.record "$snap" "$SB_WORK/.claude" 2>&1 | head -3 | tr '\n' '|' | cut -c1-200)"
+    cmp -s "$SB_TMP/ladder.before" "$lad" || cf "($row) the refused call changed process/MODELS.md"
   done <<'SM_ROWS'
 apostrophe;--runners;it's;high
 backslash;--runners;m;a\b
@@ -48,6 +49,7 @@ SM_ROWS
     grep -qxF "effort: $eff" "$ad/dev-worker.md" || cf "(rider) --effort $eff was not written to the pin: $(grep -E '^effort:' "$ad/dev-worker.md" | tr '\n' '|')"
   done
   # (norider) a ladder whose effort rider is gone is not checked, and the script says so on stderr, then writes
+  local orch="$SB_WORK/.claude/roles/orchestrator.md"   # the rider is the role doc's; the ladder is process/MODELS.md
   sed 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch" > "$orch.new" && mv "$orch.new" "$orch"
   /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "(norider) the fixture could not reword the rider line"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model claude-x --effort max 2>&1 )"; rc=$?

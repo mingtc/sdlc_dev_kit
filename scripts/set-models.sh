@@ -3,8 +3,9 @@
 # Contract: process/contracts/model-provisioning-seam.md.
 #
 # A model is set in several places (process/doctrine/model-provisioning.md § B.1): the leaf-worker
-# pins (.claude/agents/*.md frontmatter), the ladder row (.claude/roles/orchestrator.md § Model &
-# effort contract) and, for an UNTYPED leg, the workflow runners' defaultModel/defaultEffort.
+# pins (.claude/agents/*.md frontmatter), the ladder row (process/MODELS.md, the project's own file; the
+# contract it fills is .claude/roles/orchestrator.md § Model & effort contract) and, for an UNTYPED leg,
+# the workflow runners' defaultModel/defaultEffort.
 # --class writes a class's (model, effort) pair to its pin(s) and its ladder row at once; --all also
 # writes both runners' fallback. So the ladder and what is pinned never disagree, and in one run only
 # --all leaves all three agreeing. A parked role's pin is edited by hand.
@@ -30,6 +31,10 @@
 # --list           print the classes the ladder declares, and exit. Read-only.
 # -h, --help       this text.
 #
+# --class, --all and --list read process/MODELS.md and refuse, before any write, when it is missing or holds no
+# ladder row (ladder-home-missing), or while orchestrator.md's § Model & effort contract still holds ladder rows
+# (ladder-unmoved: the rows of a kit older than the move, which kit-upgrade.sh moves); --runners reads no ladder.
+#
 # Every file it will write is checked for shape and writability before the first write, so those refusals change
 # nothing. A write that fails anyway (a full disk) refuses as pin-write-failed and names the writes already made;
 # the same command run again rewrites every file and leaves them agreeing.
@@ -39,7 +44,8 @@
 # by hand shows up as a disagreement.
 #
 # --effort is refused (exit 2) when it is the effort the ladder's rider forbids (`max`): the rider line of
-# orchestrator.md § Model & effort contract is the one home, read, never a name typed here. No such line: a
+# orchestrator.md § Model & effort contract is the one home, read, never a name typed here (the rider is the
+# kit's, so it stays in the role doc; the rows are the project's, in process/MODELS.md). No such line: a
 # stderr note, and the effort is not checked.
 #
 # Model ids are written EXACTLY as given — this script never hard-codes one (EXTRACTION.md, "THE
@@ -127,11 +133,26 @@ done
 
 AGENTS_DIR="$CLAUDE_DIR/agents"
 ORCH_DOC="$CLAUDE_DIR/roles/orchestrator.md"
+LADDER="$ROOT/process/MODELS.md"   # the ladder's rows: the project's own file, which kit-upgrade.sh never replaces once filled
 RUNNERS=("$CLAUDE_DIR/workflows/wave-runner.js" "$CLAUDE_DIR/workflows/tranche-runner.js")   # an array: a path may hold a space
 
 [ -f "$ORCH_DOC" ] || kit_refuse 1 no-orchestrator-doc \
   "Error: $ORCH_DOC does not exist." \
-  "Next: restore $ORCH_DOC from version control or the release zip, then re-run. The ladder row lives in the Orchestrator's § Model & effort contract; without that file there is nothing to read the ladder from."
+  "Next: restore $ORCH_DOC from version control or the release zip, then re-run. The Orchestrator's § Model & effort contract holds the ladder's contract and its effort rider; without that file the rider cannot be read."
+
+# ── THE LADDER'S HOME: process/MODELS.md holds the rows; the role doc holds none. --runners reads no ladder.
+#    Rows still in the role doc are a tree a kit before the move left (kit-upgrade.sh moves them): refused, so two
+#    tables never both stand. Checked before the rider and every write.
+if [ "$DO_RUNNERS" = false ]; then
+  if awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\| \*\*/ { f = 1 } END { exit !f }' "$ORCH_DOC"; then
+    kit_refuse 1 ladder-unmoved \
+      "Error: $ORCH_DOC § Model & effort contract still holds ladder rows; the ladder's rows live in process/MODELS.md, this project's own file." \
+      "Next: $( [ -f "$LADDER" ] || printf 'restore process/MODELS.md from the release zip first (it ships the blank ladder); then ' )move each ladder row (a line starting '| **' in that section) into process/MODELS.md in place of its row for the same class, delete them and their table from $ORCH_DOC, then re-run; kit-upgrade.sh makes this move when it takes a kit that ships process/MODELS.md."
+  fi
+  [ -f "$LADDER" ] && grep -qE '^\| \*\*' "$LADDER" || kit_refuse 1 ladder-home-missing \
+    "Error: $LADDER $( [ -f "$LADDER" ] && echo "holds no ladder row" || echo "does not exist" ): it is the ladder's home, one row per work class." \
+    "Next: restore process/MODELS.md from version control, or from the release zip (it ships the blank ladder), then re-run."
+fi
 
 # ── THE EFFORT: the ladder's effort rider (the `- Never `<effort>` effort` line of orchestrator.md § Model &
 #    effort contract) names the one effort the ladder forbids (kit_model_effort_rider); --effort is refused when it is
@@ -148,15 +169,15 @@ if [ "$LIST" = false ]; then
 fi
 
 # ── THE CLASS TABLE lives in lib/model-pins.sh, which the drift report reads too: one row per
-#    work class — its ladder-row label (as orchestrator.md's table spells it) and its leaf-worker
+#    work class — its ladder-row label (as process/MODELS.md's table spells it) and its leaf-worker
 #    pin file, where one exists. Orchestrator/coordination and XS/mechanical have no leaf-worker
 #    file of their own, so their pin is empty: the ladder row is still written, the pin step is a
 #    no-op named as such. The label is matched as a literal row-opening substring ("| **<label>"),
-#    never reconstructed from the class key, because orchestrator.md's own wording differs from
+#    never reconstructed from the class key, because the ladder's own wording differs from
 #    model-provisioning.md § B.2's (e.g. "Dev" vs "Implementer (Dev)").
 ALL_CLASSES="$KIT_MODEL_CLASSES"
 
-# kit_ladder_has <class> — does orchestrator.md's table carry a row for this class RIGHT NOW? The
+# kit_ladder_has <class> — does process/MODELS.md's table carry a row for this class RIGHT NOW? The
 # refusal reads the LIVE table, never the class list above alone: a project that trimmed its own
 # ladder to fewer classes has thereby un-named the rest (model-provisioning.md § A, How to adopt — the ladder
 # is the project's own calibration).
@@ -166,7 +187,7 @@ ALL_CLASSES="$KIT_MODEL_CLASSES"
 # (`spike-worker`)"), so anchoring on the bold CLOSE as well would miss them.
 kit_ladder_has() {
   local label; label="$(kit_model_class_label "$1")" || return 1
-  grep -qE "^\| \*\*${label}" "$ORCH_DOC"
+  grep -qE "^\| \*\*${label}" "$LADDER"
 }
 
 if [ "$LIST" = true ]; then
@@ -239,12 +260,12 @@ kit_set_pin() {
 
 # kit_check_ladder_row <label> — refuse a ladder with no row for <label>. Writes nothing.
 kit_check_ladder_row() {
-  grep -qE "^\| \*\*${1}" "$ORCH_DOC" \
-    || kit_refuse 1 ladder-row-missing "Error: orchestrator.md has no ladder row for '${1}'." "Next: restore that row in $ORCH_DOC's § Model & effort contract table from version control or the release zip, then re-run."
-  kit_check_writable "$ORCH_DOC"
+  grep -qE "^\| \*\*${1}" "$LADDER" \
+    || kit_refuse 1 ladder-row-missing "Error: process/MODELS.md has no ladder row for '${1}'." "Next: restore that row in $LADDER's table from version control or the release zip, then re-run."
+  kit_check_writable "$LADDER"
 }
 
-# kit_set_ladder_row <label> — rewrite orchestrator.md's row for <label>: the first backticked token
+# kit_set_ladder_row <label> — rewrite process/MODELS.md's row for <label>: the first backticked token
 # of the Model cell and of the Effort cell, whether it is still a `<fill in...>` blank or already
 # filled, never the row's trailing prose (the Dev and QA rows carry riders after their cells that
 # must survive). The label cell is skipped: it may carry backticks of its own.
@@ -279,7 +300,7 @@ kit_set_ladder_row() {
       }
       print
     }
-  ' "$ORCH_DOC" > "$ORCH_DOC.new" && mv "$ORCH_DOC.new" "$ORCH_DOC" || kit_write_failed "$ORCH_DOC"
+  ' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
 }
 
 # kit_check_runners — refuse a runner that is missing or has no fallback of the recognised shape.
@@ -352,8 +373,8 @@ kit_say_skipped() {
   local c label pin
   for c in $SKIPPED; do
     label="$(kit_model_class_label "$c")"; pin="$(kit_model_class_pin "$c")"
-    if awk -v want="| **${label}" 'index($0, want) == 1 && index($0, "`<fill in") > 0 { f = 1 } END { exit !f }' "$ORCH_DOC"; then
-      awk -v want="| **${label}" 'index($0, want) == 1 && index($0, "`<fill in") > 0 { next } { print }' "$ORCH_DOC" > "$ORCH_DOC.new" && mv "$ORCH_DOC.new" "$ORCH_DOC" || kit_write_failed "$ORCH_DOC"
+    if awk -v want="| **${label}" 'index($0, want) == 1 && index($0, "`<fill in") > 0 { f = 1 } END { exit !f }' "$LADDER"; then
+      awk -v want="| **${label}" 'index($0, want) == 1 && index($0, "`<fill in") > 0 { next } { print }' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
       echo "set-models: ${c} skipped — ${pin} was removed from this project, so its blank ladder row was removed."
     else
       echo "set-models: ${c} skipped — ${pin} was removed from this project; its filled ladder row and pin are left as they are (delete the row by hand if the ladder should drop it)."

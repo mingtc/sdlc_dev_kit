@@ -60,6 +60,11 @@
 # the role set moves to process/ROLES); not equal, and the file is untouched and, when the kit changed it, a merge item that says why.
 # process/contracts/kit-upgrade.md § 2 has the rule. The library and this block are deleted two releases after the stamping stopped.
 #
+# THE MODEL LADDER'S MOVE: a project whose .claude/roles/orchestrator.md still holds the ladder's rows (a kit before process/MODELS.md
+# kept them there, and day one filled them) gets them written byte for byte into the new kit's process/MODELS.md, its own file from
+# then on, and the role doc replaced when the fill was its only edit there, else a merge item that says to delete the rows. MODELS.md
+# is written first, so a run killed between the two leaves the rows in both files and a run again finishes the move.
+#
 # THE OPEN CARDS: the new kit's landing checks (forks:, the QA Verdict table, the Ablation section),
 # read from the staged copy of the NEW kit's scripts/lib/ in .kit-upgrade/lib/ and never from the
 # project's own, are run over every *.md file in progress/in_progress, dev_complete and blocked
@@ -157,7 +162,7 @@ MODTMP=""; UNDO_DIR=""; UNS_DIR=""; FINISHED_N=0
 # ends, however it ends: a refusal, or a TERM, HUP or INT. One trap owns both, so registering one never drops the other.
 scratch_on_exit() {
   command -v kit_on_exit >/dev/null 2>&1 || { [ -f "$SCRIPT_DIR/lib/exit-trap.sh" ] && . "$SCRIPT_DIR/lib/exit-trap.sh"; } || return 0   # return-class: internal
-  kit_on_exit '! command -v _kit_mod_unlock >/dev/null 2>&1 || _kit_mod_unlock; rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}" "${PKD:-}" "${DRY_REC:-}"'
+  kit_on_exit '! command -v _kit_mod_unlock >/dev/null 2>&1 || _kit_mod_unlock; rm -rf "${MODTMP:-}" "${UNDO_DIR:-}" "${UNS_DIR:-}" "${LM_DIR:-}" "${PKD:-}" "${DRY_REC:-}"'
 }
 # A dry run writes nothing in the project, so a refusal's progress record goes to a scratch directory removed at the end.
 DRY_REC=""
@@ -1072,6 +1077,54 @@ fi
 # unstamp_pop <path> — status 0 when <path> is one of the files a stamp touched (roles, templates, config.sh), for the reason
 # a merge item gives when the stamp could not be read back.
 unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/config.sh) return 0 ;; esac; return 1; }
+
+# ── THE MODEL LADDER'S MOVE ───────────────────────────────────────────────────
+# A kit before process/MODELS.md kept the model ladder's rows in .claude/roles/orchestrator.md § Model & effort contract, where day one
+# filled them, so every upgrade of that kit-owned doc was a hand merge. The new kit ships their home, process/MODELS.md, which the
+# project owns. Where this project's role doc still holds ladder rows (a line opening `| **` in that section) and the new kit's holds
+# none, the rows are written, byte for byte, into the new kit's process/MODELS.md in place of its blank rows: added where the project
+# has no such file, current where it holds exactly that (an earlier run of this pass, killed before the role doc), and left alone
+# otherwise. The role doc is replaced when putting the new kit's blank rows back in place of the project's makes it hash to its old
+# manifest row (the fill was the project's only edit there); otherwise it is a merge item that says to delete the rows. A first upgrade
+# from such a kit keeps a process/MODELS.md that differs from the new kit's copy in its ladder rows alone: it is the project's fill.
+# process/MODELS.md is written before the role doc (the write order below), so a kill between them leaves the rows in both files,
+# never in neither, and a run again finishes the move.
+LM_ORCH=.claude/roles/orchestrator.md; LM_HOME=process/MODELS.md
+LM_DIR=""; LM_STATE=""; LM_ROLE=""; LM_WHY=""; LM_N=0
+lm_rows() {  # <file> [all] — its ladder rows: those of § Model & effort contract, or with `all` every line opening a bold label cell
+  awk -v mode="${2:-}" '/^## / { s = ($0 ~ /^## Model & effort contract/) } (mode == "all" || s) && /^\| \*\*/' "$1" 2>/dev/null
+}
+lm_splice() {  # <file> <rows file> [all] — the file with its run of ladder rows replaced by the lines of <rows file>, where the first stood
+  awk -v rf="$2" -v mode="${3:-}" '
+    BEGIN { while ((getline l < rf) > 0) r[++n] = l }
+    /^## / { s = ($0 ~ /^## Model & effort contract/) }
+    (mode == "all" || s) && /^\| \*\*/ { if (!d) for (i = 1; i <= n; i++) print r[i]; d = 1; next }
+    { print }' "$1"
+}
+if [ -f "$TGT/$LM_ORCH" ] && [ ! -L "$TGT/$LM_ORCH" ] && [ -z "$(link_on_path "$LM_ORCH")" ] && [ -z "$(link_on_path "$LM_HOME")" ] \
+   && [ -f "$SRC/$LM_HOME" ] && [ -f "$SRC/$LM_ORCH" ] && [ -n "$(lm_rows "$TGT/$LM_ORCH")" ] && [ -z "$(lm_rows "$SRC/$LM_ORCH")" ]; then
+  LM_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-ladder.XXXXXX" 2>/dev/null)" \
+    || kit_refuse 1 upgrade-write-failed "Error: could not make a scratch directory." "Next: check the temp directory (TMPDIR), then run this again."
+  scratch_on_exit
+  mkdir -p "$LM_DIR/conv/process" || kit_refuse 1 upgrade-write-failed "Error: could not write under the scratch directory $LM_DIR." "Next: check the temp directory (TMPDIR), then run this again."
+  lm_rows "$TGT/$LM_ORCH" > "$LM_DIR/rows"; lm_rows "$SRC/$LM_HOME" all > "$LM_DIR/blank"
+  LM_N="$(awk 'END { print NR }' "$LM_DIR/rows")"
+  lm_splice "$SRC/$LM_HOME" "$LM_DIR/rows" all > "$LM_DIR/conv/$LM_HOME" \
+    || kit_refuse 1 upgrade-write-failed "Error: could not write under the scratch directory $LM_DIR." "Next: check the temp directory (TMPDIR), then run this again."
+  if [ ! -e "$TGT/$LM_HOME" ]; then LM_STATE=add
+  elif cmp -s "$LM_DIR/conv/$LM_HOME" "$TGT/$LM_HOME"; then LM_STATE=current; rm -f "$LM_DIR/conv/$LM_HOME"
+  else LM_STATE=other; rm -f "$LM_DIR/conv/$LM_HOME"; fi
+  lm_old="$(awk -F'  ' -v p="$LM_ORCH" '!/^#/ && $2 == p { print $1; exit }' "$( [ -f "$OLD_MAN" ] && printf '%s' "$OLD_MAN" || printf '/dev/null' )")"
+  if [ "$LM_STATE" != other ] && [ -n "$SHA" ] && [ -n "$lm_old" ] \
+     && lm_splice "$TGT/$LM_ORCH" "$LM_DIR/blank" > "$LM_DIR/proof" && [ "$(sha_of "$LM_DIR/proof")" = "$lm_old" ]; then
+    LM_ROLE=proven
+  elif [ "$LM_STATE" = other ]; then
+    LM_WHY="the model ladder's rows moved to process/MODELS.md, which this project already holds, so this run wrote nothing there: copy into it any row here it lacks, then delete the ladder rows here; they are in process/MODELS.md from then on, and the new copy carries no ladder table"
+  else
+    LM_WHY="the model ladder's rows moved to process/MODELS.md, where this run wrote them byte for byte, and this project also edited this file elsewhere: delete the ladder rows here; they are in process/MODELS.md; then merge the new copy, which carries no ladder table, keeping your other edits"
+  fi
+fi
+
 WRITE=(); ADDED=(); REPLACED=(); MERGE=(); MERGE_WHY=(); REMOVED=(); REMOVED_CHANGED=(); BLOCKED=()
 n_current=0; n_kept=0
 NL='
@@ -1100,6 +1153,20 @@ while IFS="$(printf '\t')" read -r p nh oh; do
      && [ "$(awk -v m="$UNS_ROLES_MARK" 'index($0, m) == 1 { exit } { print }' "$dst" 2>/dev/null)" = "$(cat "$src" 2>/dev/null)" ]; then
     n_current=$((n_current + 1))
     continue
+  fi
+  # The ladder's move (above): its two files are decided there.
+  if [ -n "$LM_STATE" ] && [ "$p" = "$LM_HOME" ] && [ "$LM_STATE" != other ]; then
+    if [ "$LM_STATE" = current ]; then n_current=$((n_current + 1)); else ADDED+=("$p"); WRITE+=("$p"); fi
+    continue
+  fi
+  if [ -n "$LM_STATE" ] && [ "$p" = "$LM_ORCH" ]; then
+    if [ "$LM_ROLE" = proven ]; then REPLACED+=("$p"); WRITE+=("$p"); else MERGE+=("$p"); MERGE_WHY+=("$LM_WHY"); fi
+    continue
+  fi
+  # process/MODELS.md that this project's old kit did not ship and that differs from the new copy in its ladder rows alone: the fill.
+  if [ "$p" = "$LM_HOME" ] && [ -z "$oh" ] && [ -f "$dst" ] && [ ! -L "$dst" ] && [ -z "$(link_on_path "$p")" ] && [ -n "$(lm_rows "$dst" all)" ] \
+     && [ "$(lm_splice "$dst" <(lm_rows "$src" all) all)" = "$(cat "$src")" ]; then
+    n_kept=$((n_kept + 1)); continue
   fi
   proven=""
   if [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] && [ -n "$known_old" ] && [ -f "$dst" ] && [ ! -L "$dst" ] && kit_us_member "$p"; then
@@ -1178,6 +1245,12 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     MERGE_WHY+=("kit-init's stamp could not be read back from scripts/config.sh, so this file could not be shown to hold only stamps; the new copy carries no stamp to redo")
   elif [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit")
   else MERGE_WHY+=("the kit changed it and it differs here; nothing tells whether this project changed it"); fi
+  # The role doc the ladder's move did not reach (its section heading renamed, say) while it holds filled ladder rows: a row that is none
+  # of the new kit's blank ones. Taking the new copy as it is would drop them, so the item says where they go first.
+  if [ "$p" = "$LM_ORCH" ] && [ -z "$LM_STATE" ] && [ -f "$SRC/$LM_HOME" ] \
+     && [ -n "$(lm_rows "$dst" all | grep -vxF -f <(lm_rows "$SRC/$LM_HOME" all))" ]; then
+    MERGE_WHY[$((${#MERGE_WHY[@]} - 1))]="${MERGE_WHY[$((${#MERGE_WHY[@]} - 1))]}; this file holds model-ladder rows: copy them into process/MODELS.md before taking the new copy"
+  fi
 done <<JOINED_EOF
 $JOINED
 JOINED_EOF
@@ -1219,7 +1292,10 @@ fi
 # The kit's libraries go first: the values stub names scripts/lib/config-lib.sh, and a `-Role` line is read by scripts/lib/role-set.sh,
 # so a run killed anywhere leaves a tree whose every file can still read what it was given.
 W2=(); for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in scripts/lib/*) W2+=("$q") ;; esac; done
-for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in scripts/lib/*|scripts/githooks/commit-msg) ;; *) W2+=("$q") ;; esac; done
+for q in ${WRITE[@]+"${WRITE[@]}"}; do case "$q" in scripts/lib/*|scripts/githooks/commit-msg|"$LM_ORCH") ;; *) W2+=("$q") ;; esac; done
+# The role doc the ladder's move replaces goes after process/MODELS.md, which holds its rows from then on: a kill between the two
+# leaves the rows in both files, never in neither.
+for q in ${WRITE[@]+"${WRITE[@]}"}; do [ "$q" = "$LM_ORCH" ] && W2+=("$q"); done
 # The hook goes LAST: its ROLE_PREFIXES line is where a rerun reads which set this project was stamped with, so it is the one thing
 # that must still say so until every script carrying the same set has been put back.
 for q in ${WRITE[@]+"${WRITE[@]}"}; do [ "$q" = scripts/githooks/commit-msg ] && W2+=("$q"); done
@@ -1394,6 +1470,17 @@ if [ "$DRY" = true ]; then
   fi
   dry_list "kept, not replaced (this project is past the kit's day-one scaffolding there)" "${#BLOCKED[@]}" ${BLOCKED[@]+"${BLOCKED[@]}"}
   dry_list "stamped by an older kit-init and would be put back to the kit's copy" "${#UNS_STAMPED[@]}" ${UNS_STAMPED[@]+"${UNS_STAMPED[@]}"}
+  # The phrases are set apart, not in a $( case … ) inside the echo: bash 3.2 reads an unparenthesised pattern's `)` there as the
+  # substitution's end, prints a syntax error and echoes the source text.
+  if [ -n "$LM_STATE" ]; then
+    case "$LM_STATE" in
+      add)     lm_home_say=", which would be added holding them" ;;
+      current) lm_home_say=", which already holds them" ;;
+      *)       lm_home_say=", which this project already holds, so nothing would be written there" ;;
+    esac
+    if [ "$LM_ROLE" = proven ]; then lm_role_say="would be replaced"; else lm_role_say="would be a merge item"; fi
+    echo "  the model ladder: $LM_N row(s) move from $LM_ORCH to $LM_HOME$lm_home_say; the role doc $lm_role_say"
+  fi
   dry_list "Action required, one checklist item each" "${#ACTION[@]}" ${ACTION[@]+"${ACTION[@]}"}
   [ "${#PK_MOVED[@]}" -eq 0 ] && [ "${#PK_UNDET[@]}" -eq 0 ] && [ "${#PK_PART[@]}" -eq 0 ] || echo "  packs: ${#PK_MOVED[@]} with files that moved into them, ${#PK_PART[@]} partly unpacked, ${#PK_UNDET[@]} that could not be determined (one checklist item each)"
   [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): would write $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"
@@ -1428,8 +1515,9 @@ merge_keep() {
 staged_mod_rel() {
   printf '%s/modules/%s/%s%s.kit-new' "$STAGE_DIR" "$1" "$(disarm_path "$2")" "$([ "$3" = - ] || printf '.%s-block' "$3")"
 }
-write_src() {  # <path> — where its new bytes come from: the converted copy this run built (config.sh, process/ROLES), else the new kit's
-  if [ -n "$UNS_DIR" ] && [ -f "$UNS_DIR/conv/$1" ]; then printf '%s' "$UNS_DIR/conv/$1"; else new_src "$1"; fi
+write_src() {  # <path> — where its new bytes come from: the converted copy this run built (config.sh, process/ROLES, process/MODELS.md), else the new kit's
+  if [ -n "$UNS_DIR" ] && [ -f "$UNS_DIR/conv/$1" ]; then printf '%s' "$UNS_DIR/conv/$1"
+  elif [ -n "$LM_DIR" ] && [ -f "$LM_DIR/conv/$1" ]; then printf '%s' "$LM_DIR/conv/$1"; else new_src "$1"; fi
 }
 put() {  # <src> <dst> — copy, carrying the executable bit; never through a symbolic link at <dst>
   [ ! -L "$2" ] || return 1
@@ -1699,6 +1787,7 @@ finish_module_records quiet
 echo "kit-upgrade: $TGT, kit $CUR_V → $NEW_V (staged; process/KIT-VERSION is unchanged)."
 echo "  replaced ${#REPLACED[@]}, added ${#ADDED[@]}, already current $n_current, unchanged upstream (kept as you have them) $n_kept"
 [ "${#UNS_STAMPED[@]}" -eq 0 ] || echo "  stamped by an older kit-init.sh and put back to the kit's copy, with the project's values kept in scripts/config.sh and process/ROLES: ${#UNS_STAMPED[@]}"
+[ -z "$LM_STATE" ] || echo "  the model ladder: $LM_N row(s) moved from $LM_ORCH to $LM_HOME$( [ "$LM_STATE" = other ] && printf ' (this project already held that file: nothing was written there)' ); the role doc $( [ "$LM_ROLE" = proven ] && printf 'was replaced' || printf 'is a merge item' )"
 uns_stamped="$(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF && $3 != "plain"')"   # the refused files that hold a stamp: a file with none is the project's own edit, not counted here
 [ -z "$uns_stamped" ] || echo "  stamped files that could not be shown to hold only stamps, left as they are: $(printf '%s\n' "$uns_stamped" | awk 'NF { n++ } END { print n+0 }') ($(printf '%s\n' "$uns_stamped" | awk -F"$TAB" 'NF { n++; if (n <= 4) printf "%s%s", (n > 1 ? ", " : ""), $1; else if (n == 5) printf ", and more" }')) (each is a merge item when the kit changed it)"
 echo "  to merge $MERGE_ITEMS (new copies in $STAGE_DIR/files/), removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"

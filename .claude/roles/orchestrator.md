@@ -14,27 +14,17 @@ It is *not* the hat for: authoring PRDs/issues (PM), product-scope calls (PM), o
 
 How the Orchestrator itself is provisioned — and, because this role dispatches, the ladder it
 provisions everyone else from. The pattern lives in
-[`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md); the
-table below is this project's instance, and ratifying it is the adapter's PM's job — it
+[`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md); this
+project's instance is the table in [`process/MODELS.md`](../../process/MODELS.md), one row per work class, a file the
+project owns (the kit's upgrade never replaces it once filled). Ratifying it is the adapter's PM's job — it
 ships blank and is not ratified until they do it. *An unratified ladder is a habit with a table*
 (`model-provisioning.md` § B.2).
 Fill it with `scripts/set-models.sh` (what it writes: [`process/contracts/model-provisioning-seam.md`](../../process/contracts/model-provisioning-seam.md)).
-The worker role docs point here and hold no table of their own.
-
-| Role / work class | Model | Effort |
-| --- | --- | --- |
-| **Orchestrator** (this role) | `<fill in>` | `<fill in>` |
-| **Refactorer** | `<fill in>` | `<fill in>` |
-| **PM-hat mint** | `<fill in>` | `<fill in>` |
-| **Spike / probe** (`spike-worker`) | `<fill in>` | `<fill in>` |
-| **Dev** | `<fill in>` | `<fill in>` default; higher for risk-surface / genuinely hard work; the top tier only by PM sign-off |
-| **QA** | `<fill in>` | `<fill in>` default; higher for `Major` / risk-surface reviews |
-| **XS / mechanical (any role)** | `<fill in — the cheaper model>` | `<fill in>` |
-| **Cleanup / classifier** | `<fill in>` | `<fill in>` |
+The worker role docs point here and hold no table of their own; nor does this one.
 
 > The pins, not the table, are a starting position. The leaf-worker definitions in
 > [`.claude/agents/`](../agents/) pin a model and an effort in frontmatter — that is the
-> seed default; as shipped they are bare aliases (`opus`), which the vendor moves, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A, item 6) or pin a full model id with `set-models.sh`. Fill the table above to match those pins, and change both in the same commit if
+> seed default; as shipped they are bare aliases (`opus`), which the vendor moves, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A, item 6) or pin a full model id with `set-models.sh`. Fill the ladder to match those pins, and change both in the same commit if
 > you change either: *a table that disagrees with the pins is worse than no table.* Those pins are
 > a vendor's product names and go stale on the vendor's schedule with nothing in the kit to detect
 > it; *when you are deciding whether to re-provision them*, the carve-out and its reasoning are in
