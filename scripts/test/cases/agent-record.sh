@@ -705,7 +705,8 @@ case_finish_pr_refuses_on_unrunnable_by_cause_and_unchecked_is_the_one_named_rou
   AR_ARGS=(--unchecked "legacy card"); _ar_landing "$id" none none; AR_ARGS=()
   [ "$AR_RC" -eq 0 ] || cf "(c) --unchecked with a reason: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
-  git -C "$SB_WORK" log "origin/$SB_TRUNK" --format=%B -n 5 2>/dev/null | grep -F 'AGENT_CHECK: UNCHECKED — legacy card' >/dev/null || cf "(c) the squash body does not carry the unchecked reason"
+  # the SQUASH commit's own body, not the last few commits (the mover's commit message carries the Activity note, which also names the reason)
+  git -C "$SB_WORK" log "origin/$SB_TRUNK" --grep='squash-merge' --format=%B -n 1 2>/dev/null | grep -F 'AGENT_CHECK: UNCHECKED — legacy card' >/dev/null || cf "(c) the squash commit's body does not carry the unchecked reason"
   origin_file_contains "progress/qa_complete/$id-agentcheck.md" 'UNCHECKED — legacy card' || cf "(c) the card's Activity line does not carry the unchecked reason"
   teardown
   id="$SB_PREFIX-894"
