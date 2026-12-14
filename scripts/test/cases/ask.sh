@@ -1650,7 +1650,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 # Edit denies of the guard files were written relative to the session's directory; the documentation's Read and Edit patterns are gitignore-style and `**/` matches at any depth, so the denies are written
 # `Edit(**/scripts/...)` and reach a linked worktree's copy (`.worktrees/<branch>/scripts/hooks/...`) too.
 #   (a) no `Bash(git push:*)` allow rule; the branch push is allowed in the two spellings the skills type (`git push -u origin feature/*` and `git push origin feature/*`);
-#   (b) each guard file's Edit deny is the `**/` form and the bare form is gone: githooks, hooks, config.sh, lib/hat-file.sh, lib/qa-gate.sh, run-it.sh and its probe list;
+#   (b) each guard file's Edit deny is written twice, bare (the spelling released Verify lines name) and in the `**/` form: githooks, hooks, config.sh, lib/hat-file.sh, lib/qa-gate.sh, run-it.sh and its probe list;
 #   (c) the guard file the landing holds, lib/qa-gate.sh, has its `git mv` deny beside its Edit deny;
 #   (d) the profile no longer says a worktree copy matches none of the rules, and says what it rests on.
 # =============================================================================
@@ -1664,7 +1664,7 @@ case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_mat
   done
   for n in scripts/githooks/\*\* scripts/hooks/\*\* scripts/config.sh scripts/lib/hat-file.sh scripts/lib/qa-gate.sh scripts/run-it.sh scripts/run-it.probes; do
     grep -qF "\"Edit(**/$n)\"" "$f" || cf "(b) the deny list does not hold Edit(**/$n)"
-    grep -qF "\"Edit($n)\"" "$f" && cf "(b) the deny list still holds the bare Edit($n), which does not reach a worktree copy by its own words"
+    grep -qF "\"Edit($n)\"" "$f" || cf "(b) the deny list no longer holds the bare Edit($n), the spelling the shipped Verify lines and the profile's cases name"
   done
   grep -qF '"Bash(git mv *scripts/lib/qa-gate.sh*)"' "$f" || cf "(c) no git mv deny beside the qa-gate.sh Edit deny"
   # (e) the branch kinds are DERIVED from the Dev role doc (`feature|fix|refactor/<PREFIX>-NNN-<slug>`), never listed here: every kind is pushable in both spellings
