@@ -110,11 +110,11 @@ _ar_landing() {
   awk '/^## QA Verdict/ { skip = 1; next } skip && /^## / { skip = 0 } !skip { print }' "$full" > "$card"
   publish_sandbox
 
-  if [ "$dev" = none ]; then seed_branch "$id" agentcheck "agentcheck.txt"
+  if [ "$dev" = none ]; then ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; seed_branch "$id" agentcheck "agentcheck.txt" )
   else _ar_call "$dev" "tu-dev-$id" seed_branch "$id" agentcheck "agentcheck.txt"; fi
 
   _ar_qa_verdict() { cp "$full" "$card" && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $id: QA verdict" && git push -q origin "$SB_TRUNK"; }
-  if [ "$qa" = none ]; then ( cd "$SB_WORK" && _ar_qa_verdict ) >/dev/null 2>&1
+  if [ "$qa" = none ]; then ( cd "$SB_WORK" && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null && _ar_qa_verdict ) >/dev/null 2>&1
   else _ar_call "$qa" "tu-qa-$id" _ar_qa_verdict; fi
 
   # A landing session's declared hat (lib/hat-file.sh), written after the commits above and before the landing.
@@ -523,8 +523,7 @@ GLT
 104|1|Sun Nov 22 13:52:39 2026|22-09:00:00|Code
 GLT
     kb="$(_gl_key 200)"
-    case "$kb" in *"203"*|"") cf "(b) a $w between the shell and claude gave [$kb], not claude's key" ;; esac
-    case "$kb" in *"103"*) : ;; *) cf "(b) a $w between the shell and claude gave [$kb], not claude's key" ;; esac
+    case "$kb" in *"203@"*) : ;; *) cf "(b) a $w between the shell and claude gave [$kb], not claude's key (pid 203)" ;; esac
   done
   # (c) a python3 child seconds old: unstable
   cat > "$GL_TABLE" <<'GLT'
@@ -607,7 +606,7 @@ _gr_commit() {
   mkdir -p "$SB_TMP/nops"; printf '#!/bin/sh\nexit 1\n' > "$SB_TMP/nops/ps"; chmod +x "$SB_TMP/nops/ps"   # a ps that answers nothing: no usable session
   (
     cd "$SB_WORK" && unset KIT_AGENT_ID
-    if [ "$s" = - ]; then unset KIT_SESSION_ID; export KIT_AGENT_PS="$SB_TMP/nops/ps"; else export KIT_SESSION_ID="$s"; fi
+    if [ "$s" = - ]; then unset KIT_SESSION_ID; export KIT_AGENT_PS="$SB_TMP/nops/ps"; else export KIT_SESSION_ID="$s" KIT_AGENT_ID=gr-leg; fi
     "$@"
   ) >/dev/null 2>&1
 }
@@ -742,7 +741,7 @@ _ag_setup() {   # <id> — a sandbox in the real landing order up to the verdict
   publish_sandbox
 }
 _ag_qa() { cp "$AG_FULL" "$AG_CARD" && git add "$AG_CARD" && MSG_OK=1 git commit -q -m "[QA] ${AG_ID}: QA verdict" && git push -q origin "$SB_TRUNK"; }
-_ag_with_session() { local s="$1"; shift; ( export KIT_SESSION_ID="$s"; unset KIT_AGENT_ID; "$@" ); }
+_ag_with_session() { local s="$1"; shift; ( export KIT_SESSION_ID="$s" KIT_AGENT_ID=gr-leg; "$@" ); }
 _ag_land() { AG_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$AG_ID" 2>&1 )"; AG_RC=$?; }
 case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_names_a_route_it_can_take() {
   cf_reset
@@ -841,7 +840,7 @@ case_the_lenient_test_seam_needs_the_stub_gate_marker_and_marks_what_it_lets_thr
   _gr_commit - seed_branch "$id" agentcheck agentcheck.txt
   _gr_commit - _ag_qa
   lib="$SB_WORK/scripts/lib"
-  rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=1 MOVE_ISSUE_TEST_ALLOW_STUB=1 bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "feature/$4-agentcheck" progress' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env -u MOVE_ISSUE_GATE_CMD KIT_AGENT_CHECK_LENIENT=1 MOVE_ISSUE_TEST_ALLOW_STUB=1 bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "feature/$4-agentcheck" progress' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(a) the lenient seam with MOVE_ISSUE_TEST_ALLOW_STUB alone let an UNRUNNABLE check through: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
   rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=1 MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "feature/$4-agentcheck" progress' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(b) the lenient seam beside the stub gate command refused (exit $rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"

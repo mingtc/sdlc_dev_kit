@@ -3463,7 +3463,7 @@ case_kit_init_text_matches_what_it_does() {
   _hk_sandbox '{ "mine": true }'
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1; sbcommit -m "[PM] the project's own settings" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_kit_init_text_matches_what_it_does: the project's own settings file could not be published"
-  _hk_run --gate-command true --enable-hooks
+  _hk_run --enable-hooks
   [ "$_hk_rc" -eq 0 ] || cf "(b) a differing settings.json with --enable-hooks refused the run (exit $_hk_rc)"
   printf '%s\n' "$_hk_out" | grep -F 're-run without --enable-hooks' >/dev/null && cf "(b) the run still tells the human to re-run without --enable-hooks"
   teardown

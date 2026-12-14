@@ -227,7 +227,7 @@ _kit_agent_unrunnable() {
   case "$cause" in
     no-verdict) next="Next: QA commits the card's ## QA Verdict table on the trunk first, then the landing runs again; $over" ;;
     ambiguous) next="Next: re-commit the verdict table from one session, so the commit has one identity; $over" ;;
-    unstable) next="Next: the commit's lineage could not be told from a one-call intermediate (a session younger than ten minutes, a python3 -c child, a per-call launcher), so it is not read as a second agent: commit from a plain shell in a session that has run ten minutes, or have the harness export KIT_SESSION_ID (and KIT_AGENT_ID); $over" ;;
+    unstable) next="Next: the commit's lineage could not be told from a one-call intermediate (a session younger than ten minutes, a python3 -c child, a per-call launcher), so it is not read as a second agent: commit from a plain shell in a session that has run ten minutes, have the harness export KIT_SESSION_ID (and KIT_AGENT_ID), or wire the harness hooks (copy .claude/settings.json.example to .claude/settings.json, then restart the session), which record the agent itself; $over" ;;
     *)
       if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then
         next="Next: the hooks are wired here, so this commit was made outside a recorded call (a terminal, git commit-tree, a run_in_background call, or before the hooks were wired): have QA re-commit a changed ## QA Verdict table from a session with the hooks on; $over"
@@ -329,7 +329,7 @@ kit_agent_landing_check() {
   case $'\n'"$code_agents" in *$'\n'"$v_used"$'\n'*)
     if [ "$ns_used" = git ]; then
       kit_refuse 1 qa-verdict-same-agent \
-        "Error: ${id}'s QA verdict (commit ${verdict:0:9}) came from the same session that committed code on the branch (tip $tip), as git recorded it: $v_used." \
+        "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip), as git recorded it: $v_used." \
         "       The checker must not be the author. This is the git record, which sees a commit's session and cannot tell a dispatched leg from the session that dispatched it." \
         "Next: have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine), or wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
         "       NOTHING WAS CHANGED."
