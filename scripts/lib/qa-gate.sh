@@ -2244,7 +2244,7 @@ _kit_template_literals() {
   local repo="$1" rev="$2" t
   for t in ISSUE BUG REFACTOR SUBTASK; do
     git -C "$repo" show "$rev:.claude/templates/$t.template.md" 2>/dev/null \
-      | LC_ALL=C awk "$_KIT_NORM_AWK"'/^title:/ && /</ { print norm($0) } /^- \[ \] / && /</ { print norm($0) }' || true
+      | LC_ALL=C awk "$_KIT_NORM_AWK"'/^title:/ && /</ { print norm($0) } /^- \[ \] / && /</ { print norm($0) }' || true  # card-read-exempt: reads the template's own placeholder lines, not a card's key
   done
 }
 
