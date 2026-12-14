@@ -188,7 +188,7 @@ case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression() {
     done | sort )
   [ "$n" -gt 5 ] || cf "(b) the scan read only $n shell program(s): the population was not found"
   # (c) the population is every file with a shell shebang, not the files named *.sh: the hooks and the skills' scripts too.
-  for f in githooks/prepare-commit-msg githooks/commit-msg consumers/hooks/post-merge; do
+  for f in githooks/prepare-commit-msg githooks/commit-msg githooks/post-commit consumers/hooks/post-merge; do
     printf '%s\n' "$pop" | grep -F "/$f" >/dev/null || [ ! -f "$REAL_REPO_ROOT/scripts/$f" -a ! -f "$REAL_REPO_ROOT/$f" ] || cf "(c) the scan's population does not include $f"
   done
   rm -rf "${d:?}"
