@@ -1332,6 +1332,16 @@ if [ "$MINT_RC" -eq 0 ] && [ -f "$ROOT/progress/todo/$SCRATCH_FILE" ]; then
   else
     sc_bad "frontmatter id is '$(kit_card_field "$ROOT/progress/todo/$SCRATCH_FILE" id)', expected '${SCRATCH_ID}'"
   fi
+  # The card is minted from the template, whose own title and acceptance lines the move to dev_complete/ refuses (card-template-placeholder: a card nobody wrote
+  # is not ready for review). The scratch card is written here, so the move below tests the board and not that refusal: the title line, and the first
+  # acceptance bullet in place of the template's three.
+  LC_ALL=C awk '
+    # card-read-exempt: this writes the scratch card its own title line and reads no key of a card
+    /^title:/ && /</ { print "title: \"kit-init self-check scratch card\""; next }
+    /^- \[ \] AC[0-9]+ / && /</ { if (!ac++) print "- [ ] AC1 — the scratch card moves through the board and is removed again"; next }
+    { print }' "$ROOT/progress/todo/$SCRATCH_FILE" > "$ROOT/progress/todo/$SCRATCH_FILE.new" \
+    && mv "$ROOT/progress/todo/$SCRATCH_FILE.new" "$ROOT/progress/todo/$SCRATCH_FILE" \
+    || sc_bad "could not write the scratch card's title and acceptance line"
   git -C "$ROOT" add "progress/todo/$SCRATCH_FILE"
   ki_commit -q -m "[$SELF_ROLE] kit-init self-check: mint scratch card $SCRATCH_ID"
   git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"

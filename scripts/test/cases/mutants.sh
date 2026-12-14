@@ -388,6 +388,140 @@ case_finish_pr_verdict_refusal_comes_before_the_mutant_runs() {
   teardown
 }
 
+# =============================================================================
+# CASE - AN ARMED LEVER WITH NO CARD TO RUN IT AGAINST SAYS SO.
+# The line `MUTANT_CHECK: did not run - the card is not in progress/dev_complete/ on the trunk` was printed before any card sat in that column whether or not
+# MUTANT_CMD was declared, so a dry read on a freshly snapshotted arm read the same in the lever arm and in the control arm and proved nothing about whether the
+# command was armed (found by a dogfood run). With MUTANT_CMD declared, the line names it and says there is no card to run it against; undeclared, it is the old line.
+# =============================================================================
+case_finish_pr_mutant_line_says_armed_when_no_card_is_in_dev_complete() {
+  cf_reset
+  local L="finish-pr.sh --dry-run over a card that is not in progress/dev_complete/ on the trunk prints a MUTANT_CHECK line that names a declared MUTANT_CMD as armed with no card to run it against, and the old line when none is declared"
+  make_sandbox
+  local id="$SB_PREFIX-786" out f
+  _mz_world "$id" "sh tests/run.sh"
+  f="progress/dev_complete/$id-mut.md"
+  git -C "$SB_WORK" mv "$f" "progress/in_progress/$id-mut.md" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not put the card back in in_progress/"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] $id: back to in_progress" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the move"
+  _mz_branch "$id"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$id" --dry-run 2>&1 )"
+  case "$out" in *"MUTANT_CHECK"*) : ;; *) _fixture_die "${FUNCNAME[0]}: the dry run printed no MUTANT_CHECK line, so the premise is gone: $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"MUTANT_CHECK: did not run"*"armed"*"sh tests/run.sh"*"no card to run it against"*) : ;; *) cf "(a) a declared MUTANT_CMD with no card in dev_complete/ is not said to be armed with no card to run it against: $(printf '%s' "$out" | /usr/bin/grep 'MUTANT_CHECK' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+  make_sandbox
+  _mz_world "$id" -
+  git -C "$SB_WORK" mv "$f" "progress/in_progress/$id-mut.md" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not put the card back in in_progress/ (b)"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] $id: back to in_progress" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the move (b)"
+  _mz_branch "$id"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/finish-pr.sh" "$id" --dry-run 2>&1 )"
+  case "$out" in *"armed"*"no card to run it against"*) cf "(b) (control) with MUTANT_CMD undeclared the line says the lever is armed: $(printf '%s' "$out" | /usr/bin/grep 'MUTANT_CHECK' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  finish "$L"
+  teardown
+}
+
+# _ms_config <MUTANT_CMD text> — the sandbox declares the lever (code under src/, tests under tests/, the command), with no card seeded.
+_ms_config() {
+  local cfg="$SB_WORK/scripts/config.sh"
+  mkdir -p "$SB_WORK/src" "$SB_WORK/tests"
+  printf 'ok() { [ "$1" -le 10 ]; }\nunused() { echo untested; }\n' > "$SB_WORK/src/limit.sh"
+  printf '. src/limit.sh\nok 10 || { echo "RED: ten should be ok"; exit 1; }\nok 11 && { echo "RED: eleven should be refused"; exit 1; }\nexit 0\n' > "$SB_WORK/tests/run.sh"
+  _array_set_body "$cfg" CODE_GLOBS '  "src/*"'
+  _array_set_body "$cfg" TEST_GLOBS '  "tests/*"'
+  printf "MUTANT_CMD='%s'\n" "$1" >> "$cfg"
+  # Committed, because _mz_mutant builds a mutant from the diff against the tracked file.
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] the mutant lever" --quiet >/dev/null 2>&1
+}
+
+# =============================================================================
+# CASE - THE STATIC MUTANT CHECK RUNS AT THE MOVER AND AT A SLICE'S MOVE, AND NEITHER EXECUTES THE DECLARED COMMAND.
+# The format checks on QA's mutant files (header, AC binding, the patch's paths and size, Expect: not ?) were made only inside finish-pr.sh's run, so a malformed file sat on
+# the trunk until the landing and a card moved to qa_complete/ by hand or as a slice never met them. They are the one function (lib/mutants.sh), called with the card's own table
+# and the trunk's files, and they run nothing: a command that executed an adopter's test suite at every move would be a cost nobody agreed to (DESIGN § 4.6).
+#   (a) move-issue.sh to qa_complete/ over a card whose mutant says `Expect: ?`: refusal=mutant-unusable, the file named, a Next, the card in dev_complete/;
+#   (b) the same file made well-formed: no mutant-unusable refusal;
+#   (c) both ways, MUTANT_CMD (which leaves a marker when it runs) never ran;
+#   (d) subtask.sh move <slice> qa_complete: the same refusal for the slice's own mutants (dev/evidence/<slice id>/mutants/).
+# =============================================================================
+case_the_static_mutant_check_runs_at_the_mover_and_a_slices_move_and_executes_nothing() {
+  cf_reset
+  local L="move-issue.sh and subtask.sh move to qa_complete/ refuse a card whose mutant file is malformed (refusal=mutant-unusable, the file named, a Next), never refuse a well-formed one for it, and never run MUTANT_CMD"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local id="$SB_PREFIX-787" p="$SB_PREFIX-788" out rc f
+  _mz_world "$id" "touch \"$SB_TMP/ms-ran\"; sh tests/run.sh"
+  _mz_mutant "$id" AC1 01 '?' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) a card whose mutant says Expect: ? moved to qa_complete/ (exit 0)"
+  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=mutant-unusable: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-500)"
+  case "$out" in *"AC1-01.patch: Expect: ?"*) : ;; *) cf "(a) the refusal does not name AC1-01.patch and its reason: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"Next:"*"register-commit.sh --role QA"*) : ;; *) cf "(a) the refusal's Next does not name the route that lands QA's mutant file: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  origin_has_path "progress/dev_complete/$id-mut.md" || cf "(a) the card left dev_complete/ on a refused move"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-b" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
+  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-b"/*.tsv 2>/dev/null && cf "(b) a well-formed mutant file was refused as unusable: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  [ ! -e "$SB_TMP/ms-ran" ] || cf "(c) the mover ran MUTANT_CMD"
+  teardown
+  make_sandbox
+  _seed_parent "$p"
+  f="$(_seed_subtask "$p" s1 dev_complete slice "A slice whose mutant is malformed")"
+  _ms_config "touch \"$SB_TMP/ms-ran2\"; sh tests/run.sh"
+  _mz_mutant "${p}-s1" AC1 01 '?' 's/-le 10/-lt 10/'
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-d" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) a slice whose mutant says Expect: ? moved to qa_complete/ (exit 0)"
+  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-d"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=mutant-unusable: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-500)"
+  origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s1-slice.md" || cf "(d) the slice left dev_complete/ on a refused move"
+  [ ! -e "$SB_TMP/ms-ran2" ] || cf "(c) subtask.sh ran MUTANT_CMD"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE - THE PRE-COMMIT HOOK JUDGES A STAGED MUTANT FILE'S FORMAT, AND A COMMIT THAT STAGES NONE LOADS NOTHING FOR IT.
+# A mutant file committed by hand (not through register-commit.sh, whose commits the hook leaves to the tool) is read at commit time for the checks that need only the file:
+# the header, Expect: not ?, the patch's paths and size. The hook fires on every commit in an adopter's repository, so the check costs a commit that stages no mutant file
+# nothing: it is reached by a path test on the staged names the hook already holds, and the library that holds the check is read only after that test is true.
+#   (a) a commit that stages an unrelated file commits, and a poisoned scripts/lib/mutants.sh (it leaves a marker when read) is never read;
+#   (b) a staged mutant file that says `Expect: ?` is refused: pre-commit-mutant-unusable, the file and the reason named, a Next, HEAD unmoved;
+#   (c) a well-formed staged mutant file commits.
+# =============================================================================
+case_pre_commit_judges_a_staged_mutant_file_and_a_commit_without_one_loads_nothing_for_it() {
+  cf_reset
+  local L="the pre-commit hook refuses a staged mutant file whose header says Expect: ? (pre-commit-mutant-unusable, the file and reason named, a Next), commits a well-formed one, and reads no mutant library for a commit that stages none"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/pre-commit" id="$SB_PREFIX-789" out rc head0 d lib
+  [ -x "$hook" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
+  _mz_world "$id" "sh tests/run.sh"
+  lib="$SB_WORK/scripts/lib/mutants.sh"
+  [ -f "$lib" ] || { skp "$L" "scripts/lib/mutants.sh is absent from this tree"; teardown; return; }
+  cp "$lib" "$SB_TMP/mutants.sh.real"
+  printf 'touch "%s"\n' "$SB_TMP/mutants-was-read" > "$lib"
+  echo "an unrelated change" > "$SB_WORK/unrelated.txt"; git -C "$SB_WORK" add unrelated.txt
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[PM] unrelated: a commit that stages no mutant file" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) a commit staging no mutant file was refused: $(printf '%s' "$out" | tail -n 5 | tr '\n' '|' | cut -c1-300)"
+  [ ! -e "$SB_TMP/mutants-was-read" ] || cf "(a) the hook read scripts/lib/mutants.sh for a commit that staged no mutant file"
+  cp "$SB_TMP/mutants.sh.real" "$lib"; git -C "$SB_WORK" checkout -q -- scripts/lib/mutants.sh >/dev/null 2>&1
+  _mz_mutant "$id" AC1 01 '?' 's/-le 10/-lt 10/'
+  d="dev/evidence/$id/mutants"
+  head0="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" add "$d/AC1-01.patch"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id: the mutants" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(b) a staged mutant file saying Expect: ? committed"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$head0" ] || cf "(b) HEAD moved despite the refusal"
+  case "$out" in *"AC1-01.patch"*"Expect: ?"*) : ;; *) cf "(b) the refusal does not name the file and its reason: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"Next:"*) : ;; *) cf "(b) the refusal carries no Next: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  git -C "$SB_WORK" add "$d/AC1-01.patch"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id: the mutants" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a well-formed staged mutant file was refused: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  finish "$L"
+  teardown
+}
+
 # A dry run says whether the mutants would run, and runs none
 case_finish_pr_dry_run_says_whether_mutants_would_run() {
   cf_reset
@@ -400,5 +534,76 @@ case_finish_pr_dry_run_says_whether_mutants_would_run() {
   case "$out" in *"MUTANT_CHECK (dry run): armed"*) : ;; *) cf "a dry run of an armed landing does not say the mutants would run: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   [ ! -e "$SB_TMP/mz-ran" ] || cf "a dry run ran MUTANT_CMD"
   finish "finish-pr.sh --dry-run says the mutant runs would happen, before the lock, and runs none"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE MOVER READS A MUTANT FILE'S STRUCTURE AND LEAVES THE COVERAGE TO THE LANDING.
+# The static check at the mover is the structure half only: the header, the AC binding, the patch's paths and size, the caps. That a PASS row has a mutant or a waiver is the landing's
+# and needs QA's whole table; read at the mover too it would refuse a card whose mutants QA is still adding. A card with two PASS rows and a mutant file for one moves to qa_complete/.
+# =============================================================================
+case_the_mover_reads_the_structure_of_a_mutant_file_and_leaves_the_coverage_to_the_landing() {
+  cf_reset
+  local L="move-issue.sh to qa_complete/ reads a mutant file's structure and does not refuse a PASS row that has no mutant yet (that is the landing's)"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local id="$SB_PREFIX-791" out rc f
+  _mz_world "$id" "sh tests/run.sh"
+  f="$SB_WORK/progress/dev_complete/$id-mut.md"
+  LC_ALL=C awk '{ print } /^- \[ \] AC1 — / { print "- [ ] AC2 — a second behaviour." } /^\| AC1 \| PASS \| / { print "| AC2 | PASS | test | ARCHIVE.md:1 \"condensed index of completed issues\" |" }' "$f" > "$f.new" && mv "$f.new" "$f"
+  /usr/bin/grep -q '^| AC2 | PASS' "$f" || _fixture_die "${FUNCNAME[0]}: the card holds no AC2 row, so the case has no uncovered PASS row to read"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
+  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-a"/*.tsv 2>/dev/null && cf "(a) a PASS row with no mutant and no waiver was refused at the mover, which reads the structure only: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"a PASS row with no mutant"*) cf "(a) the mover printed the coverage finding: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE HOOK READS AN EDITED MUTANT FILE AND A NON-ASCII NAME, AND NOT THE KANBAN WORKTREE'S COMMITS.
+#   (a) a mutant file already committed, edited back to `Expect: ?`: refused (a hook that read added files only would let the edit through);
+#   (b) a well-formed file whose name has a non-ASCII character commits (git quotes such a name unless the read is NUL-separated, and a quoted name is "could not be read");
+#   (c) the refusal names the route for a merge of the trunk, MSG_OK=1, since a file the trunk already holds is not one to fix;
+#   (d) a commit in the standing kanban worktree (detached HEAD, where every board script commits after its own check) is not judged, with no MSG_OK in the environment.
+# =============================================================================
+case_the_hook_reads_an_edited_mutant_file_and_a_non_ascii_name_and_not_the_kanban_worktree() {
+  cf_reset
+  local L="the pre-commit hook refuses a committed mutant file edited back to Expect: ?, commits a well-formed file with a non-ASCII name, names MSG_OK=1 for a merge of the trunk, and leaves the kanban worktree's own commits alone"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/pre-commit" id="$SB_PREFIX-792" out rc d head0 nn kb
+  [ -x "$hook" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
+  _mz_world "$id" "sh tests/run.sh"
+  d="dev/evidence/$id/mutants"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  git -C "$SB_WORK" add "$d/AC1-01.patch"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id: the mutants" 2>&1 )" || _fixture_die "${FUNCNAME[0]}: a well-formed first commit was refused: $(printf '%s' "$out" | tail -n 4 | tr '\n' '|' | cut -c1-300)"
+  _mz_mutant "$id" AC1 01 '?' 's/-le 10/-lt 10/'
+  git -C "$SB_WORK" add "$d/AC1-01.patch"
+  head0="$(git -C "$SB_WORK" rev-parse HEAD)"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id: edit the mutant" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) a committed mutant file edited back to Expect: ? committed"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$head0" ] || cf "(a) HEAD moved despite the refusal"
+  case "$out" in *"MSG_OK=1"*) : ;; *) cf "(c) the refusal does not name MSG_OK=1 for a merge of the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  git -C "$SB_WORK" reset -q HEAD -- "$d/AC1-01.patch" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q -- "$d/AC1-01.patch" >/dev/null 2>&1
+  nn="$(printf '\303\251')2"
+  _mz_mutant "$id" AC1 "$nn" 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  git -C "$SB_WORK" add "$d/AC1-$nn.patch" || _fixture_die "${FUNCNAME[0]}: could not stage the non-ASCII mutant file"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id: a mutant with a non-ASCII name" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) a well-formed mutant file with a non-ASCII name was refused: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  # (d) the kanban worktree, bootstrapped by a board op, then one malformed file committed there with no MSG_OK.
+  seed_issue todo "$SB_PREFIX-793" boot chore "A card that bootstraps the kanban worktree"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] $SB_PREFIX-793: seed" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the bootstrap card"
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-793" in_progress --role "$SB_ROLE" --note "bootstrap" >/dev/null 2>&1 ) || _fixture_die "${FUNCNAME[0]}: a board op would not bootstrap .kanban-wt"
+  kb="$SB_WORK/.kanban-wt"
+  [ -d "$kb" ] || _fixture_die "${FUNCNAME[0]}: .kanban-wt was not created"
+  _mz_mutant "$id" AC1 07 '?' 's/-le 10/-lt 10/'
+  mkdir -p "$kb/$d" && mv "$SB_WORK/$d/AC1-07.patch" "$kb/$d/AC1-07.patch"
+  git -C "$kb" add "$d/AC1-07.patch" >/dev/null 2>&1
+  out="$( cd "$kb" && env -u MSG_OK git commit -q -m "[QA] $id: a malformed file committed by a board script" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) a commit in the kanban worktree was judged by the mutant check: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  finish "$L"
   teardown
 }

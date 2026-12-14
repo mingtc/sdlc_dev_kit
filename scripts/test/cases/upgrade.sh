@@ -931,6 +931,35 @@ case_kit_upgrade_checks_open_cards_against_the_new_kit() {
 }
 
 # =============================================================================
+# CASE - THE UPGRADE'S OPEN-CARD PROBE READS A CARD'S MUTANT FILES FOR THEIR FORMAT AND NEVER EXECUTES MUTANT_CMD.
+# The new kit's static mutant check is one of the landing checks the probe runs over each open card, so a mutant file the new kit would refuse is listed at staging, by its rule
+# id. It is the static part only: a probe that ran the adopter's declared command while upgrading would run their whole test suite on every upgrade (DESIGN section 4.6).
+#   (a) a dev_complete card whose mutant file says `Expect: ?` is listed with mutant-unusable, in a project that declares MUTANT_CMD (a command that leaves a marker when run);
+#   (b) the marker is not there, so nothing executed it.
+# =============================================================================
+case_kit_upgrade_probe_reads_mutant_files_and_never_executes_mutant_cmd() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh lists an open card whose mutant file the new kit would refuse (mutant-unusable) and never runs the project's MUTANT_CMD"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_cards_base
+  _ku_card dev_complete ROTA-007 feat/seven 'forks: none' qa
+  local d="$KU_T/dev/evidence/ROTA-007/mutants" cl="$KU_T/$KU_CHECKLIST_REL"
+  mkdir -p "$d"
+  printf 'CODE_GLOBS=(\n  "src/*"\n)\nTEST_GLOBS=(\n  "tests/*"\n)\nMUTANT_CMD='"'"'touch "%s"'"'"'\n' "$SB_TMP/ku-ran" > "$KU_T/scripts/config.sh"
+  printf 'AC: AC1\nBoundary: the boundary\nExpect: ?\n\ndiff --git a/src/ROTA-007.txt b/src/ROTA-007.txt\n--- a/src/ROTA-007.txt\n+++ b/src/ROTA-007.txt\n@@ -1 +1 @@\n-behaves ROTA-007\n+broken ROTA-007\n' > "$d/AC1-01.patch"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "declare the lever and add a malformed mutant" >/dev/null 2>&1
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
+  /usr/bin/grep -F 'open card ROTA-007 (dev_complete)' "$cl" | /usr/bin/grep -F 'mutant-unusable' >/dev/null \
+    || cf "(a) no item names ROTA-007 and mutant-unusable: $(/usr/bin/grep -F ROTA-007 "$cl" | tr '\n' '|' | cut -c1-400)"
+  [ ! -e "$SB_TMP/ku-ran" ] || cf "(b) the upgrade ran MUTANT_CMD"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE OPEN-CARD CHECKS FIND THE TRUNK THROUGH THE REMOTE NAME EVERY KIT SCRIPT READS.
 #
 # .env.example says KWT_REMOTE is the one remote name the kit's scripts honour. The upgrade's open-card checks read the
@@ -2343,6 +2372,35 @@ case_a_long_verify_command_is_named_in_the_checklist_and_finish_still_runs_it() 
   _ku_run fin2 --finish --into "$KU_T"
   [ "$(_ku_rc fin2)" = 0 ] || cf "(c) --finish with the action done exited $(_ku_rc fin2): $(_ku_out fin2)"
   [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.2.0 ] || cf "(c) --finish did not stamp 0.2.0"
+  finish "$L"
+  teardown
+}
+
+case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh lists an open card that still carries a line of the project's card templates (card-template-placeholder), with a branch or without, and no card that was written"
+  _ku_subject_or_fail "$L" || return
+  has_issue_template || { skp "$L" "$ISSUE_TEMPLATE_ABSENT"; teardown; return; }
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_cards_base
+  mkdir -p "$KU_T/.claude"; cp -R "$REAL_REPO_ROOT/.claude/templates" "$KU_T/.claude/templates"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the project's card templates" >/dev/null 2>&1
+  _ku_card dev_complete ROTA-008 n/a 'forks: none' qa
+  _ku_card in_progress ROTA-009 feat/nine 'forks: none' none
+  _ku_card in_progress ROTA-010 feat/ten 'forks: none' none
+  local cl="$KU_T/$KU_CHECKLIST_REL" f
+  f="$KU_T/progress/dev_complete/ROTA-008-card.md"; sed -i.bak 's/^title: .*/title: "<one-line summary>"/' "$f" && rm -f "$f.bak"
+  f="$KU_T/progress/in_progress/ROTA-009-card.md"; sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$f" && rm -f "$f.bak"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "two cards that carry the template text" >/dev/null 2>&1
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
+  /usr/bin/grep -F 'open card ROTA-008 (dev_complete)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(a) no item names ROTA-008 (no branch) and card-template-placeholder: $(/usr/bin/grep -F ROTA-008 "$cl" | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -F 'open card ROTA-009 (in_progress)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(b) no item names ROTA-009 (an AC placeholder) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009 "$cl" | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -F 'ROTA-010' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    && cf "(c) a card with its own title and criterion was listed as a template-placeholder card"
   finish "$L"
   teardown
 }
