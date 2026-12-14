@@ -949,7 +949,7 @@ case_qa_gate_reads_its_evidence_kinds_from_one_function_at_the_trunk() {
   cf_reset
   make_sandbox
   local id="$SB_PREFIX-712" card="$SB_TMP/card.md" n=0 out rc kind="observation"
-  local builtin='test file:line gate-diff fixture-diff artifact'
+  local builtin='test file:line gate-diff fixture-diff artifact ruling'
 
   seed_issue dev_complete "$id" kinds chore "Evidence kinds"
   publish_sandbox
@@ -995,13 +995,13 @@ case_qa_gate_reads_its_evidence_kinds_from_one_function_at_the_trunk() {
   #      no-test-row refusal both list the added kind.
   perl -pi -e 's/\| AC2 \| PASS \| observation \|/| AC2 | PASS | vibes |/' "$card"
   _qk_gate
-  printf '%s\n' "$out" | grep -F 'test|file:line|gate-diff|fixture-diff|artifact|observation' >/dev/null \
+  printf '%s\n' "$out" | grep -F 'test|file:line|gate-diff|fixture-diff|artifact|ruling|observation' >/dev/null \
     || cf "(b3) the evidence refusal's list does not carry the added kind: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)"
   perl -pi -e 's/\| AC2 \| PASS \| vibes \|/| AC2 | PASS | observation |/; s/\| AC1 \| PASS \| [^|]* \| [^|]* \|/| AC1 | PASS | gate-diff | ARCHIVE.md:1 |/' "$card"
   _qk_gate
   grep -q 'refusal=qa-verdict-no-observed' "$SB_TMP/rec-$n"/*.tsv 2>/dev/null \
     || cf "(b3) (control) a table with no test/file:line row was not refused as qa-verdict-no-observed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  printf '%s\n' "$out" | grep -F 'one of gate-diff|fixture-diff|artifact|observation' >/dev/null \
+  printf '%s\n' "$out" | grep -F 'one of gate-diff|fixture-diff|artifact|ruling|observation' >/dev/null \
     || cf "(b3) the no-test-row refusal's list does not carry the added kind: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)"
   cp "$SB_WORK/progress/dev_complete/$id-kinds.md" "$card"
   perl -0pi -e 's/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n/; s/(\| shadow-check )/| AC2 | PASS | observation | ARCHIVE.md:1 |\n$1/' "$card"

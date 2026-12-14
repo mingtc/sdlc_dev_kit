@@ -180,7 +180,7 @@ KIT_QAV_VERDICTS='PASS PASS_AC_CORRECTED FAIL_AC FAIL_REGRESSION HUMAN_NEEDED'
 # `test` and `file:line` are the two kinds whose pointers carry a verbatim quote, and `file:line`
 # must carry a `path:line` token; an added kind is read like `gate-diff`. A kind is lowercase
 # letters, digits, `:`, `_` or `-`, opening with a letter; any other line is skipped.
-KIT_QAV_KINDS_BUILTIN='test file:line gate-diff fixture-diff artifact'
+KIT_QAV_KINDS_BUILTIN='test file:line gate-diff fixture-diff artifact ruling'
 
 # kit_qa_evidence_kinds <repo> <rev> — the accepted evidence kinds, space-separated, each once, never
 # empty. The layers are read from <repo> AT <rev> (git ls-tree and git show), never from the working
@@ -663,19 +663,27 @@ _qav_cell_events() {
 
 # _qav_artifact_events <repo> <trunk-rev> <card-id> <cell> — an `artifact` row's pointer cell, read as
 # `<path> <full blob sha>` pairs (quoted prose, `path:line` tokens and `;`/`,` set aside: the other
-# readers own those), each checked at <trunk-rev>. One event per line:
+# readers own those; _qav_artifact_toks is the one reading of them), each checked at <trunk-rev>. One event per line:
 #   `MALFORMED <why>` the cell holds no pair, a path with no sha after it, or a sha that is not hex: <why> names the token;
 #   `SELF <path>`    the path is the card's own file;
 #   `BAD <why>`      the path is not a file at <trunk-rev>, or the sha is not that blob's full sha.
 # Nothing is printed for a pair that resolves.
-_qav_artifact_events() {
-  local repo="$1" trunk="$2" id="$3" cell="$4" re='^[^[:space:]]+:[0-9]+(-[0-9]+)?$'
-  local tok i=0 n=0 path sha blob
-  local -a toks=() all=()
-  read -ra all <<< "$(printf '%s' "$cell" | sed -E 's/"[^"]*"//g' | tr ';,' '  ')"
+_qav_artifact_toks() {
+  local re='^[^[:space:]]+:[0-9]+(-[0-9]+)?$' tok
+  local -a all=()
+  read -ra all <<< "$(printf '%s' "$1" | sed -E 's/"[^"]*"//g' | tr ';,' '  ')"
   for tok in ${all[@]+"${all[@]}"}; do
-    [[ "$tok" =~ $re ]] || { toks[n]="$tok"; n=$((n+1)); }
+    [[ "$tok" =~ $re ]] || printf '%s\n' "$tok"
   done
+}
+_qav_artifact_events() {
+  local repo="$1" trunk="$2" id="$3" cell="$4"
+  local tok i=0 n=0 path sha blob
+  local -a toks=()
+  while IFS= read -r tok; do
+    [ -n "$tok" ] || continue
+    toks[n]="$tok"; n=$((n+1))
+  done <<< "$(_qav_artifact_toks "$cell")"
   if [ "$n" -eq 0 ]; then printf "MALFORMED the cell holds no '<path> <full blob sha>' pair\n"; return 0; fi
   while [ "$i" -lt "$n" ]; do
     if [ $((i+1)) -ge "$n" ]; then printf "MALFORMED '%s' has no blob sha after it\n" "${toks[i]}"; return 0; fi
@@ -701,6 +709,38 @@ _qav_artifact_events() {
       printf 'BAD %s\n' "${path}: the sha is not the full ${#blob}-character blob sha"
     else
       printf 'BAD %s\n' "${path}: the sha does not match the file at ${trunk}"
+    fi
+  done
+}
+
+# _qav_ruling_events <repo> <trunk-rev> <card-id> <cell> — a `ruling` row's pointer cell: `<question file> <full blob sha>` pairs, read as an artifact row's are (the file on the trunk, at that
+# blob: a file only the branch holds, or an answered file edited after the row named its blob, is not read), and then each question is read for what makes it a ruling. One event per
+# line, the artifact reader's `MALFORMED`, `SELF` and `BAD`, and `BAD` again for a question that:
+#   holds no `**Answer (` block, or one with nothing after it (the principal has not answered; a seat cannot rule for them);
+#   names no card on its `**Parks card:**` line, or another card (a ruling answers the question this card parked, and no other).
+# The gate cannot see WHO typed an Answer block (seats land the principal's text); it reads that the question was asked for this card, answered, and committed on the trunk at the blob cited.
+_qav_ruling_events() {
+  local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body ans card
+  local -a toks=()
+  ev="$(_qav_artifact_events "$repo" "$trunk" "$id" "$cell")"
+  if [ -n "$ev" ]; then printf '%s\n' "$ev"; return 0; fi
+  while IFS= read -r tok; do
+    [ -n "$tok" ] || continue
+    toks[n]="$tok"; n=$((n+1))
+  done <<< "$(_qav_artifact_toks "$cell")"
+  while [ "$i" -lt "$n" ]; do
+    path="${toks[i]}"; i=$((i+2))
+    body="$(git -C "$repo" show "${trunk}:${path}" 2>/dev/null || true)"
+    ans="$(printf '%s\n' "$body" | LC_ALL=C awk '
+      !on && /^\*\*Answer \(/ { on = 1; t = $0; sub(/^\*\*Answer \([^)]*\)(:\*\*|\*\*:?)/, "", t); text = t; next }
+      on { text = text $0 }
+      END { gsub(/[ \t\r]/, "", text); print ((on && text != "") ? "ANSWERED" : "NONE") }')"
+    if [ "$ans" != ANSWERED ]; then printf 'BAD %s\n' "${path} has no Answer block with an answer in it (a ruling is the principal's answer, committed on the trunk)"; continue; fi
+    card="$(printf '%s\n' "$body" | sed -n 's/^\*\*Parks card:\*\*[[:space:]]*//p' | sed -n '1p' | tr -d '\r' | sed 's/[[:space:]]*$//')"
+    if [ -z "$card" ]; then
+      printf 'BAD %s\n' "${path} names no card on a **Parks card:** line, so it is not the answer to a question this card parked"
+    elif [ "$card" != "$id" ]; then
+      printf 'BAD %s\n' "${path} parks ${card}, not this card ${id}: a ruling answers the question the card itself parked"
     fi
   done
 }
@@ -974,7 +1014,7 @@ CELL_EOF
 # ── kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>] ──────────────────────
 kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
-  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds
+  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed=""
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
@@ -1136,16 +1176,19 @@ kit_qa_verdict_check() {
             ;;
         esac
       done <<< "${_qav_events}${_qav_events:+$'\n'}END"
-      if [ "$_qkind" = "artifact" ]; then
-        local _qav_art_ev
+      if [ "$_qkind" = "artifact" ] || [ "$_qkind" = "ruling" ]; then
+        local _qav_art_ev _qav_art_fn=_qav_artifact_events _qav_art_noun=artifact
+        [ "$_qkind" != ruling ] || { _qav_art_fn=_qav_ruling_events; _qav_art_noun="ruling"; }
         while IFS= read -r _qav_art_ev; do
           [ -n "$_qav_art_ev" ] || continue
           case "$_qav_art_ev" in
-            MALFORMED\ *) _qav_evidence_bad="${_qav_evidence_bad}${_qav_evidence_bad:+, }${_qid} (evidence pointer cell '${_qptr_stripped}': ${_qav_art_ev#MALFORMED }; an artifact pointer is '<path> <full blob sha>' pairs)"; _qav_artifact_malformed=1 ;;
+            MALFORMED\ *) _qav_evidence_bad="${_qav_evidence_bad}${_qav_evidence_bad:+, }${_qid} (evidence pointer cell '${_qptr_stripped}': ${_qav_art_ev#MALFORMED }; a ${_qav_art_noun} pointer is '<path> <full blob sha>' pairs)"
+                           if [ "$_qkind" = ruling ]; then _qav_ruling_malformed=1; else _qav_artifact_malformed=1; fi ;;
             SELF\ *)   _qav_self="${_qav_self}${_qav_self:+, }${_qid} (${_qav_art_ev#SELF })" ;;
-            BAD\ *)    _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_art_ev#BAD })"; _qav_artifact_bad=1 ;;
+            BAD\ *)    _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_art_ev#BAD })"
+                       if [ "$_qkind" = ruling ]; then _qav_ruling_bad=1; else _qav_artifact_bad=1; fi ;;
           esac
-        done <<< "$(_qav_artifact_events "$repo" "$trunk_rev" "$issue_id" "$_qptr_stripped")"
+        done <<< "$($_qav_art_fn "$repo" "$trunk_rev" "$issue_id" "$_qptr_stripped")"
       fi
       [ -z "$_qav_read_line" ] || _qav_quoted_rows=$((_qav_quoted_rows+1))
       if [ "$_qkind" = "file:line" ] && [ "$_qav_tok_count" -eq 0 ]; then
@@ -1193,6 +1236,7 @@ kit_qa_verdict_check() {
   if [ -n "$_qav_evidence_bad" ]; then
     local _qav_malformed_next=""
     [ -z "$_qav_artifact_malformed" ] || _qav_malformed_next="for an artifact row, write each file as '<path> <full blob sha>' (git rev-parse origin/<trunk>:<path>) and put any note in double quotes, which the gate does not read; "
+    [ -z "$_qav_ruling_malformed" ] || _qav_malformed_next="${_qav_malformed_next}for a ruling row, write the question file as '<question file> <full blob sha>' (git rev-parse origin/<trunk>:<path>); "
     kit_refuse 1 qa-verdict-evidence-missing \
       "Error: ${issue_id}'s QA Verdict table has row(s) with no usable evidence: ${_qav_evidence_bad}" \
       "       A PASS needs an evidence kind from ${_qav_kinds// /|}, and a real" \
@@ -1213,6 +1257,7 @@ kit_qa_verdict_check() {
   if [ -n "$_qav_unresolved" ]; then
     local _qav_artifact_next=""
     [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse origin/<trunk>:<path>, all forty characters. "
+    [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the principal's answer is the \`**Answer (<date>, <who>):**\` block at the end of the question file, the file's \`**Parks card:**\` line names this card, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse origin/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). "
     local _qav_name_next="" _qav_dir_next=""
     [ -z "$_qav_dir_bad" ] || _qav_dir_next="A pointer names a file, not a directory: cite the file inside it that shows the claim. "
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "

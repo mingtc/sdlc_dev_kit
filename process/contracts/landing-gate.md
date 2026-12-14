@@ -108,7 +108,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   a pointer with no quote of its own, a quote shorter than eight characters (unless it is the cited range's
   whole text) or not on the line its own pointer cites (backticks ignored on both sides; a pointer's
   quotes are the first after it and each that follows the previous with only whitespace or `;`
-  between; `\"` inside a quote reads as a double quote), no observed row (no `test` or `file:line` row, and no row of another kind whose cell has a `path:line` that resolves and, after it, a quote that clears the length floor above and is found on the cited range: every row one of the kinds `kit_qa_evidence_kinds` in `scripts/lib/qa-gate.sh` reads, other than `test` and `file:line`, with none such; a cell check that passed a row of another kind does not stand in for one. A quote in a row of another kind is read for this count only: one that fails counts for nothing and is not itself refused, and the refusal lists it), an `artifact` row (a file committed on the trunk, cited as `<path> <full blob sha>`) whose path is not that blob on the trunk — it is read there, never on the branch — no
+  between; `\"` inside a quote reads as a double quote), no observed row (no `test` or `file:line` row, and no row of another kind whose cell has a `path:line` that resolves and, after it, a quote that clears the length floor above and is found on the cited range: every row one of the kinds `kit_qa_evidence_kinds` in `scripts/lib/qa-gate.sh` reads, other than `test` and `file:line`, with none such; a cell check that passed a row of another kind does not stand in for one. A quote in a row of another kind is read for this count only: one that fails counts for nothing and is not itself refused, and the refusal lists it), an `artifact` row (a file committed on the trunk, cited as `<path> <full blob sha>`) whose path is not that blob on the trunk — it is read there, never on the branch — a `ruling` row whose question file is not that blob on the trunk, holds no answer, or parks another card, no
   filled `shadow-check` row, two rows for one AC id, or AC ids
   that do not match the AC checklist one for one ⇒ refuse before any destructive step, naming each
   row and, for a quote, its pointer. The board move into the reviewed state runs the same check on an
@@ -118,7 +118,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   gate is the one measurement left, taken after the change is already on the trunk.
   The kinds are the built-in ones plus one per line of each file under `process/evidence-kinds.d/`
   **on the trunk**, so a branch cannot add one for its own landing; an added kind is read like
-  `gate-diff`: no quote, and each `word:number` in its pointer must resolve.
+  `gate-diff`: no quote, and each `word:number` in its pointer must resolve. `ruling` is built in: its pointer is an `artifact` row's `<path> <full blob sha>` for a question file, and the file, read on the trunk, must also hold a non-empty `**Answer (` block and name the card on its `**Parks card:**` line.
 - **The board's move checks run here too.** Before the squash the landing runs the trunk's
   `scripts/move-check.d/qa_complete/` checks for the move it ends with, with the item's current state as
   `<from>` ([`board-mover.md`](board-mover.md) § 3 is their one statement); a refusal stops the landing

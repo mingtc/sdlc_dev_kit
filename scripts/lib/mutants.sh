@@ -7,7 +7,10 @@
 # command and the card from the trunk's tip with `git show`, never from the branch: a branch can neither delete a mutant nor declare, undeclare
 # or alter the command it is judged by.
 #
-#   kit_mutant_gate <repo> <remote trunk ref> <card id> <branch rev> <run|key|plan>
+#   kit_mutant_gate <repo> <remote trunk ref> <card id> <branch rev> <run|key|plan> [<slice card file>]
+#       a slice (subtask.sh move <id> qa_complete, only when the slice has a branch of its own) passes its card file as the sixth argument: the card is read from there, not from the
+#       trunk's progress/dev_complete/, the runs are the same ones a landing makes on <branch rev>, and a refusal's Next names the slice's move to re-run. A slice has no squash and no
+#       lock, so it never asks for `key`.
 #       plan  what `finish-pr.sh --dry-run` calls: the same arming checks as run, then one `MUTANT_CHECK (dry run): armed` line saying what would
 #             run, or the `did not run` line when the lever is off; it runs no command and writes nothing.
 #       key   prints the hash of every input the check reads; the landing computes it before the lock and again under it.
@@ -38,10 +41,16 @@ _mut_under_glob() {
   return 1   # return-class: predicate
 }
 
+# _mut_ps_table — the process table as `<pid> <ppid>` lines (a header line, where a spelling prints one, is skipped by the reader). Three spellings of one table, the first that answers:
+# BSD and GNU `ps -axo pid=,ppid=`; procps' `-eo pid,ppid`; and busybox's `-o pid,ppid` (it has neither -a/-x nor -e, and lists every process). macOS has no /proc to fall back to, so
+# the fallback is another spelling, not a directory read. When none answers the table is empty, and the walk finds the recorded pid alone.
+_mut_ps_table() {
+  ps -axo pid=,ppid= 2> /dev/null || ps -eo pid,ppid 2> /dev/null || ps -o pid,ppid 2> /dev/null || true
+}
 # _mut_tree <pid> — <pid> and every process below it, one pid a line, read from the process table by parent pid: what this run started, and nothing it matched by name.
 _mut_tree() {
-  ps -axo pid=,ppid= 2> /dev/null | awk -v r="$1" '
-    { pid[NR] = $1; par[$1] = $2 }
+  _mut_ps_table | awk -v r="$1" '
+    $1 ~ /^[0-9]+$/ { pid[NR] = $1; par[$1] = $2 }
     END { seen[r] = 1; grew = 1
           while (grew) { grew = 0; for (i = 1; i <= NR; i++) { c = pid[i]; if (!(c in seen) && (par[c] in seen)) { seen[c] = 1; grew = 1 } } }
           for (c in seen) print c }'
@@ -128,13 +137,14 @@ _mut_ids() {
 }
 
 kit_mutant_gate() {
-  local repo="$1" trunk="$2" id="$3" rev="$4" mode="${5:-run}"
+  local repo="$1" trunk="$2" id="$3" rev="$4" mode="${5:-run}" slice_card="${6:-}"
+  _MUT_RERUN="finish-pr.sh"; [ -z "$slice_card" ] || _MUT_RERUN="the slice's move (./scripts/subtask.sh move ${id} qa_complete)"
   local tmp cfg cmd cg tg card_rel card_file mdir f key_in cmd_text prep n
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/finish-pr-mutants.XXXXXX" 2>/dev/null)" || {
     [ "$mode" = key ] && { KIT_MUTANT_KEY="unreadable"; return 0; }
     kit_refuse 1 mutant-check-could-not-run \
       "Error: could not make a scratch directory for the mutant check." \
-      "Next: free disk space or make the temporary directory (TMPDIR) writable, then re-run finish-pr.sh. NOTHING WAS CHANGED."
+      "Next: free disk space or make the temporary directory (TMPDIR) writable, then re-run ${_MUT_RERUN:-finish-pr.sh}. NOTHING WAS CHANGED."
   }
   cfg="$tmp/config.sh"; _mut_cfg "$repo" "$trunk" "$cfg"
   cmd="$(kit_declared_value "$cfg" MUTANT_CMD 2>/dev/null || true)"
@@ -144,7 +154,12 @@ kit_mutant_gate() {
   _mut_globs "$cfg" CODE_GLOBS > "$cg"; _mut_globs "$cfg" TEST_GLOBS > "$tg"
   card_rel="$(git -C "$repo" ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
   card_file="$tmp/card.md"; : > "$card_file"
-  [ -z "$card_rel" ] || git -C "$repo" show "$trunk:$card_rel" > "$card_file" 2>/dev/null || true
+  if [ -n "$slice_card" ]; then
+    # A slice's card is the file the move reads (it is in the kanban worktree, and on the trunk under progress/subtasks/, never under progress/dev_complete/).
+    card_rel="$slice_card"; cat "$slice_card" > "$card_file" 2>/dev/null || true
+  elif [ -n "$card_rel" ]; then
+    git -C "$repo" show "$trunk:$card_rel" > "$card_file" 2>/dev/null || true
+  fi
   mdir="dev/evidence/$id/mutants"
   git -C "$repo" ls-tree -r "$trunk" -- "$mdir/" 2>/dev/null | sed 's/^[0-7]* blob //' | LC_ALL=C sort > "$tmp/listing"   # "<blob>TAB<path>"
 
@@ -188,9 +203,9 @@ kit_mutant_gate() {
   # the scratch directory; a refusal inside exits the job with its status, and the directory is removed here whichever way it ended.
   # the traps come BEFORE the job starts: a signal between the two would otherwise orphan the run (an empty $sub is skipped)
   _kq_t="$(trap -p TERM)"; _kq_h="$(trap -p HUP)"; _kq_i="$(trap -p INT)"; sub=""
-  trap '[ -z "$sub" ] || _mut_kill_tree "$sub"; rm -rf "$tmp"; exit 143' TERM
-  trap '[ -z "$sub" ] || _mut_kill_tree "$sub"; rm -rf "$tmp"; exit 129' HUP
-  trap '[ -z "$sub" ] || _mut_kill_tree "$sub"; rm -rf "$tmp"; exit 130' INT
+  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null; }; rm -rf "$tmp"; exit 143' TERM
+  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null; }; rm -rf "$tmp"; exit 129' HUP
+  trap '[ -z "$sub" ] || { _mut_kill_tree "$sub"; wait "$sub" 2> /dev/null; }; rm -rf "$tmp"; exit 130' INT
   ( _mut_armed "$repo" "$trunk" "$id" "$rev" "$tmp" "$cmd" "$prep" "$cg" "$tg" "$card_file" "$mdir" ) &
   sub=$!
   wait "$sub" || rc=$?
@@ -296,7 +311,7 @@ _mut_armed() {
   if ! { git -C "$repo" archive "$rev" | tar -x -C "$tree"; } 2>/dev/null; then
     kit_refuse 1 mutant-check-could-not-run \
       "Error: could not export the branch at ${rev:0:9} to run the mutants in." \
-      "Next: check that tar is available and the temporary directory (TMPDIR) has room, then re-run finish-pr.sh. NOTHING WAS CHANGED."
+      "Next: check that tar is available and the temporary directory (TMPDIR) has room, then re-run ${_MUT_RERUN:-finish-pr.sh}. NOTHING WAS CHANGED."
   fi
   # the trunk's runner judges, as at the pre-merge gate: a branch that loosens scripts/verify.sh cannot loosen what it is mutated against
   if git -C "$repo" cat-file -e "$trunk:scripts/verify.sh" 2>/dev/null; then
@@ -305,7 +320,7 @@ _mut_armed() {
   if [ -n "$prep" ] && ! ( cd "$tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1; then
     kit_refuse 1 mutant-check-could-not-run \
       "Error: POST_MERGE_PREP failed in the export of ${rev:0:9}, so the mutants did not run." \
-      "Next: fix POST_MERGE_PREP in scripts/config.sh on the trunk, then re-run finish-pr.sh. NOTHING WAS CHANGED."
+      "Next: fix POST_MERGE_PREP in scripts/config.sh on the trunk, then re-run ${_MUT_RERUN:-finish-pr.sh}. NOTHING WAS CHANGED."
   fi
   bout="$tmp/baseline.out"; t0="$(date +%s)"
   rc=0; _mut_bounded 3600 "$tree" "$cmd" "$bout" || rc=$?
@@ -339,7 +354,7 @@ _mut_armed() {
     if ! ( cd "$tree" && git apply -R "$p.diff" ) > /dev/null 2>&1; then
       kit_refuse 1 mutant-check-could-not-run \
         "Error: ${nm} could not be taken back out of the scratch export (git apply -R failed), so the next result would mean nothing." \
-        "Next: re-run finish-pr.sh; if it fails the same way, the project owner reads ${tree}, a plain directory made for this run, and the patch's last hunk. NOTHING WAS CHANGED."
+        "Next: re-run ${_MUT_RERUN:-finish-pr.sh}; if it fails the same way, the project owner reads ${tree}, a plain directory made for this run, and the patch's last hunk. NOTHING WAS CHANGED."
     fi
     if [ "$rc" -eq 124 ]; then
       kit_refuse 1 mutant-check-could-not-run \

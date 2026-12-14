@@ -640,6 +640,13 @@ case "$CMD" in
       kit_qa_verdict_check "$SRC" "$ID" "$MAIN_ROOT" "$_st_new_rev" "$_st_trunk"
       # The slice's own mutant files, read for their format at the trunk, nothing run (lib/mutants.sh).
       kit_mutant_static "$SRC" "$ID" "$MAIN_ROOT" "$_st_trunk"
+      # The same runs a landing makes, on the slice's own branch when it has one: a slice has no squash and no lock, so there is no second run under one to re-check, and no key is asked
+      # for. A slice with no branch of its own has no code to mutate, and the line says so (a silence would read as a pass).
+      if [ "$_st_new_rev" != "$_st_trunk" ]; then
+        kit_mutant_gate "$MAIN_ROOT" "$_st_trunk" "$ID" "$_st_new_rev" run "$SRC"
+      else
+        echo "MUTANT_CHECK: did not run — the slice has no branch of its own (no code of its own to mutate; its parent's landing runs the parent's mutants)"
+      fi
       kit_ablation_check "$SRC" "$ID" "$MAIN_ROOT" "$_st_trunk" "$_st_new_rev"
       # The board properties (check-board.sh [d] [i] [l] [p] [r] [q]): a finding THIS slice's branch
       # introduces refuses, read on the trunk with the branch merged in. A slice with no branch of
