@@ -50,6 +50,14 @@ kit_branch_remote_drift() {
   return 0
 }
 
+# kit_squash_subject <role> <id> <title> <suffix> <branch>
+#   The ONE spelling of a landing's squash subject, `[<role>] <id>: <title><suffix> (squash-merge <branch>)`, printed without a newline (<suffix> is the
+#   gate-stub marker or empty). finish-pr.sh writes its squash commit with it and kit_landed_squash, below, reads that subject back: a change to the form
+#   is made here, and the reader's case builds its subjects with this function, so a form the reader no longer matches goes red there.
+kit_squash_subject() {
+  printf '[%s] %s: %s%s (squash-merge %s)' "$1" "$2" "$3" "$4" "$5"
+}
+
 # kit_landed_squash <repo> <ref> <id> [<card-path> [<branch>]]
 #   The ONE search of a trunk ref's log for the squash commit that landed a card: finish-pr.sh's refusal for a branch that is gone and
 #   check-board.sh's [f7] both call it, so they cannot answer differently for the same card, and the `--landed-at` move one prints is the

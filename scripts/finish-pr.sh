@@ -775,7 +775,8 @@ if [ "$ALLOW_STUB" != "true" ]; then
   fi
 fi
 
-SQUASH_MSG="[$ROLE] ${ISSUE_ID}: ${TITLE}${_stub_subject} (squash-merge ${BRANCH})${_unchecked_subject}"
+# The subject is lib/branch-rev.sh's kit_squash_subject, the form kit_landed_squash (check-board.sh's [f7], the gone-branch refusal) reads back.
+SQUASH_MSG="$(kit_squash_subject "$ROLE" "$ISSUE_ID" "$TITLE" "$_stub_subject" "$BRANCH")${_unchecked_subject}"
 
 # The Activity note names the branch tip the QA Verdict was read at, so a later reader re-resolves the
 # table's pointers at that revision. An operator-supplied --note keeps its words and gets the clause
