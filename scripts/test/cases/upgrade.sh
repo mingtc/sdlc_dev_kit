@@ -2232,7 +2232,7 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   sandbox_hat_declare
   # SEED's day-one blanks, each in the shape arm [g] reads.
   perl -i -pe 'BEGIN{$c=0} $o=/<!--/; $x=/-->/; unless($c||$o){ s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $c=1 if $o&&!$x; $c=0 if $x;' "$SB_WORK/PROJECT.md"
-  perl -0777 -pe 's/<!--.*?-->\n?//gs; s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge' \
+  perl -0777 -pe 's/<!--.*?-->\n?//gs; s{<([^<>\s][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge' \
     "$SB_WORK/process/templates/AGENTS-adapter.template.md" > "$SB_WORK/AGENTS.md"
   printf '# fixture\n\nHow it is developed: [AGENTS.md](AGENTS.md).\n' > "$SB_WORK/README.md"
   _cb_g_declare_empty_seams
