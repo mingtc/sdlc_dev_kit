@@ -543,6 +543,12 @@ case "$CMD" in
         "Error: --unchecked needs a reason: it is written into the slice's Activity entry, and an empty one records nothing. Nothing was changed." \
         "Next: re-run with --unchecked \"<why the same-agent check could not run for this slice>\"."
     fi
+    case "$UNCHECKED_REASON" in
+      *$'\n'*)
+        kit_refuse 1 unchecked-holds-newline \
+          "Error: --unchecked holds a newline. The reason is written as part of ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
+          "Next: re-run with the reason on one line." ;;
+    esac
     [[ "$TARGET" =~ ^($SUBTASK_FOLDERS)$ ]] || kit_refuse 1 unknown-target \
       "Error: bad target '$TARGET' (one of: ${STATUSES[*]})." \
       "Next: re-run with one of those folders as the target."
@@ -702,7 +708,7 @@ case "$CMD" in
       kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
       kit_agent_landing_check "$MAIN_ROOT" "$_st_trunk" "$ID" "$_st_new_rev" "progress/subtasks/${PARENT}" "" "" "$UNCHECKED_REASON"
       _st_unchecked_clause=""
-      [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" != 1 ] || _st_unchecked_clause=" AGENT_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
+      [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" != 1 ] || _st_unchecked_clause=" AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}."
     fi
 
     # An add-on's move checks for this transition (scripts/move-check.d/<target>/, lib/addon-check.sh;

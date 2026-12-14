@@ -45,7 +45,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
 - **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
   writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
   harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing
-  process that is not a shell, git or a transparent wrapper (`env timeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
+  process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time>@<host>`. The Claude record is read alone where a commit has one (it separates legs by agent id); the git record is
   read only where it has none, so the two are never mixed in one comparison. An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
@@ -54,7 +54,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   host and its later ones to itself, and one session would read as two. A freshly started session therefore reads UNRUNNABLE
   for its first ten minutes, which the refusal's `Next:` says.
   *What this claims:* the verdict commit and the code commits did not come from ONE PROCESS LINEAGE. It catches the accident (one
-  session made both) and not the adversary: `nohup`, `setsid`, a fresh `claude -p` or another OS user each change a lineage, and a
+  session made both) and not the adversary: `setsid`, a fresh `claude -p` or another OS user each change a lineage (`nohup` does not: it is skipped, and the key is the same), and a
   `python3` driver that outlives ten minutes, or a backgrounded one, is not caught. A different OS user or a container separates two
   agents with no mechanism at all, and is the strong tier.
   *Where it fails closed:* a long-lived shared ancestor (a tmux server, an editor's pty host, the extension host when a human commits

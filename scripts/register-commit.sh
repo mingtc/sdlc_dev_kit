@@ -45,7 +45,7 @@
 #
 # What it will NOT do:
 #   - It will not land a CODE path (exit 1, refusal register-code-path, nothing changed): a path
-#     of the call that matches an entry of CODE_GLOBS in the trunk's scripts/config.sh. Code lands
+#     of the call that matches an entry of CODE_GLOBS in the trunk's scripts/config.sh (scripts/config.sh itself is exempt: the declaration lives there). Code lands
 #     through a branch and ./scripts/finish-pr.sh; this script is the route for metadata, and the
 #     pre-commit hook (scripts/githooks/pre-commit) makes the same split for a bare `git commit`.
 #     Where CODE_GLOBS is not declared (a project that has not said what its code is) nothing can
@@ -309,6 +309,8 @@ if [ -r "$KWT/scripts/config.sh" ]; then
 fi
 if [ ${#_cg_globs[@]} -gt 0 ]; then
   for rel in "${PATHS[@]}"; do
+    # scripts/config.sh is the one path exempt: the declaration is where CODE_GLOBS lives and a Dev edits it legitimately; the QA verdict gate prints `register-commit.sh … scripts/config.sh` as its own route.
+    [ "$rel" != scripts/config.sh ] || continue
     for _cg_g in "${_cg_globs[@]}"; do
       case "$rel" in
         $_cg_g)

@@ -305,6 +305,13 @@ if [ "$UNCHECKED_SET" = true ] && [ -z "$(printf '%s' "$UNCHECKED_REASON" | tr -
     "Error: --unchecked needs a reason: it is written into the squash body and the card's Activity line, and an empty one records nothing. Nothing was changed." \
     "Next: re-run with --unchecked \"<why the same-agent check could not run for this card>\"."
 fi
+# THE REASON IS ONE LINE, as a note is: it becomes part of one Activity entry, which the mover refuses to hold a newline, and the refusal there would come after the squash and the push.
+case "$UNCHECKED_REASON" in
+  *$'\n'*)
+    kit_refuse 1 unchecked-holds-newline \
+      "Error: --unchecked holds a newline. The reason is written as part of ONE Activity entry and into the squash body; a second line would split it. Nothing was changed." \
+      "Next: re-run with the reason on one line." ;;
+esac
 # A DRY RUN CHANGES NOTHING, and --discard-dirty resets the board worktree over an uncommitted change before the plan is printed.
 if [ "$DRY_RUN" = true ] && [ "$DISCARD_DIRTY" = true ]; then
   echo "Error: --dry-run and --discard-dirty cannot be combined: a dry run changes nothing, and --discard-dirty resets the board worktree over its uncommitted changes. Drop one." >&2
@@ -702,8 +709,8 @@ kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
 kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE" "$UNCHECKED_REASON"
 _unchecked_subject=""; _unchecked_clause=""
 if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
-  _unchecked_subject=$'\n\n'"AGENT_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
-  _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
+  _unchecked_subject=$'\n\n'"AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}"
+  _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}."
 fi
 
 #    An add-on's move checks (scripts/move-check.d/qa_complete/, lib/addon-check.sh) for the move this
