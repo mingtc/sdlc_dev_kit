@@ -327,7 +327,8 @@ _mut_armed() {
 
   # ── the runs ──────────────────────────────────────────────────────────────────
   mkdir -p "$tree" || kit_refuse 1 mutant-check-could-not-run "Error: could not make the scratch export for the mutant check." "Next: free disk space, then re-run. NOTHING WAS CHANGED."
-  if ! { git -C "$repo" archive "$rev" | tar -x -C "$tree"; } 2>/dev/null; then
+  # the directory is entered by the subshell, not named to tar with -C: GNU tar unquotes a name, so a backslash in a TMPDIR path (a `\t` in it) became a TAB there and the export failed
+  if ! { git -C "$repo" archive "$rev" | ( cd "$tree" && tar -x ); } 2>/dev/null; then
     kit_refuse 1 mutant-check-could-not-run \
       "Error: could not export the branch at ${rev:0:9} to run the mutants in." \
       "Next: check that tar is available and the temporary directory (TMPDIR) has room, then re-run ${_MUT_RERUN:-finish-pr.sh}. NOTHING WAS CHANGED."
