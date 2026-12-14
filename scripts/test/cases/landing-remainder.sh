@@ -613,7 +613,8 @@ case_finish_pr_warns_when_the_local_branch_and_its_fetched_remote_tip_differ() {
 # CASE — A SUCCESSOR WITH NO MEMORY OF THE FAILED OP GETS OUT OF A COMMIT STRANDED IN THE BOARD WORKTREE.
 #   After a push the remote refused, each move commits in the board worktree and exits 1; the next op refuses until the commits are published or discarded.
 #   A session that saw no failed op has no "Commits that did NOT land" list to name, so the refusal reads each commit's content and, when every one is a
-#   plain board move, prints the replay.
+#   plain board move, prints the replay. These commits carry no record line (the case removes it): a commit an op recorded is published by the next sync instead,
+#   which the case after this one covers.
 #   (a) two moves stranded by a remote that was down, the remote back, a successor's op refused: the Next prints a replay (the discard, then each move through
 #       the mover, oldest first); run as printed, both cards reach the trunk through the mover and the successor's own op then works;
 #   (b) a stranded move beside a commit made by hand: no replay is printed (the discard would lose the hand commit), the ask is still there;
@@ -646,6 +647,8 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
   [ -d "$wt" ] || _fixture_die "${FUNCNAME[0]}: no board worktree after the warm-up move"
   _strand_move "$p-971"
   _strand_move "$p-972"
+  # A successor whose worktree holds no record of them (they were made by a kit that wrote none, or the record is gone): the refusal and its replay are what is left.
+  rm -f "$(git -C "$wt" rev-parse --absolute-git-dir)/kit-pending"
   [ "$(git -C "$wt" log "origin/$SB_TRUNK..HEAD" --format=%s | wc -l | tr -d ' ')" = 2 ] || _fixture_die "${FUNCNAME[0]}: the board worktree does not hold the two stranded commits"
   rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" dev_complete --role Dev --note "successor" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(control) the successor's op exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -703,6 +706,203 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
   printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(d) (premise) the unpushed-commit refusal did not fire"
   printf '%s\n' "$out" | grep -F 'replay them through the mover' >/dev/null && cf "(d) a replay is offered for a column that is not a plain name"
   printf '%s\n' "$out" | grep -E '^ +\./scripts/move-issue\.sh' >/dev/null && cf "(d) a replay line is printed for a column that is not a plain name"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A SUCCESSOR'S SYNC PUBLISHES WHAT AN EARLIER OP RECORDED AND LEFT IN THE BOARD WORKTREE, AND NOTHING ELSE.
+#   Every board op that commits writes one line to the record in the board worktree's own git directory; its sync, finding commits past the trunk,
+#   publishes them itself when every one of them is a commit a record line names, and keeps the refusal for anything else. It never discards.
+#   (a) two kinds of strand that no replay covers: a move carrying --set-pr (it also edits the card), a landing through register-commit.sh, and a squash
+#       commit finish-pr.sh made: each left by a push the remote refused; the next op's sync publishes it, the op goes on, and the record is empty;
+#   (b) a move stranded offline, then the remote back: the same, the record line naming the commit and the op;
+#   (c) CONTROL: a commit made by hand under a move's own subject, no record line: refused as before, nothing published, the commit kept;
+#   (d) CONTROL: a record line naming a commit the worktree does not hold: ignored and struck, the op goes on;
+#   (e) CONTROL: a recorded commit beside a hand commit: refused, and the recorded one is not published either;
+#   (f) CONTROL: a recorded commit whose rebase onto a moved trunk conflicts: refused with the commit kept, no rebase left open, nothing published;
+#   (g) an offline op given --discard-dirty over a staged leftover discards it: no commit holds it and no later sync publishes it;
+#   (h) a publish whose retry rebased the commit and was then refused leaves the commit as it was found, the record still naming it;
+#   (i) CONTROL: a record line made for another trunk is not published;
+#   (j) an op whose own push lost a race and whose retry was refused leaves the commit it recorded, and the next op publishes it.
+# =============================================================================
+_ks_shim() {  # <bindir> — a git that refuses a push of HEAD while $KS_DOWN exists, in the words of a remote that cannot be reached; while $KS_RACE exists, the first such push loses to a commit another clone lands first and the remote is down after it; every other call goes to the real git
+  rm -rf "$1"; mkdir -p "$1"
+  cat > "$1/git" <<'SHIM'
+#!/bin/sh
+case " $* " in
+  *" push "*"HEAD:"*)
+    if [ -e "$KS_RACE" ]; then
+      rm -f "$KS_RACE"
+      ( cd "$KS_OTHER" && "$KS_REAL" fetch -q origin && "$KS_REAL" reset -q --hard "origin/$KS_TRUNK" && echo race > "ks-race-$$.txt" \
+          && "$KS_REAL" add "ks-race-$$.txt" && MSG_OK=1 "$KS_REAL" commit -q --no-verify -m "[Dev] raced ahead" && "$KS_REAL" push -q origin "HEAD:$KS_TRUNK" ) >/dev/null 2>&1
+      : > "$KS_DOWN"
+    elif [ -e "$KS_DOWN" ]; then
+      echo "fatal: unable to access 'origin': Connection refused" >&2
+      exit 1
+    fi ;;
+esac
+exec "$KS_REAL" "$@"
+SHIM
+  chmod +x "$1/git"
+}
+_ks_shimmed() {  # <command…> — the command with the refusing git first on PATH; prints its output
+  ( cd "$SB_WORK" && env -u MSG_OK PATH="$KS_BIN:$PATH" KS_DOWN="$KS_DOWN" KS_RACE="$KS_RACE" KS_OTHER="$KS_OTHER" KS_TRUNK="$SB_TRUNK" KS_REAL="$KS_REAL" "$@" 2>&1 )
+}
+_ks_note() {  # <n> — a successor's op: a note on the warm card, which syncs first and then makes its own commit
+  ( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$KS_WARM" --note-only --role Dev --note "successor $1" 2>&1 )
+}
+_ks_ahead() {  # the number of commits the board worktree holds past origin's trunk as it last fetched it
+  git -C "$SB_WORK/.kanban-wt" rev-list --count "origin/$SB_TRUNK..HEAD" 2>/dev/null
+}
+case_a_successor_publishes_what_an_earlier_op_recorded_and_left_in_the_board_worktree_and_nothing_else() {
+  cf_reset
+  local L="a successor's sync publishes the commits an earlier op recorded and left in the board worktree (a --set-pr move, a landing, a squash, a move stranded offline) and goes on; a hand commit, a hand commit beside a recorded one, and a recorded commit that conflicts are refused with nothing published and nothing discarded; a record line for a commit the worktree lacks is struck"
+  make_sandbox
+  local p="$SB_PREFIX" out rc wt rec sha tip other n
+  local KS_BIN="$SB_TMP/ks-bin" KS_DOWN="$SB_TMP/ks-down" KS_RACE="$SB_TMP/ks-race" KS_OTHER="$SB_TMP/ks-other2" KS_REAL KS_WARM="$p-981" url
+  KS_REAL="$(command -v git)"
+  seed_issue todo "$p-981" warm chore "The successor's card"
+  seed_issue todo "$p-982" setpr chore "Moved with a pull request"
+  seed_issue todo "$p-983" plain chore "Stranded offline"
+  seed_issue dev_complete "$p-984" land chore "Squashed" "feature/$p-984-land"
+  seed_issue todo "$p-985" hand chore "Beside a hand commit"
+  seed_issue todo "$p-986" clash chore "Moved on the trunk meanwhile"
+  seed_issue todo "$p-987" raced chore "Rebased by a retry and then refused"
+  seed_issue todo "$p-988" other chore "Recorded for another trunk"
+  publish_sandbox
+  seed_branch "$p-984" land "KS-984.txt"
+  ( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$KS_WARM" in_progress --role Dev --note warm ) >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: the warm-up move failed"
+  wt="$SB_WORK/.kanban-wt"
+  [ -d "$wt" ] || _fixture_die "${FUNCNAME[0]}: no board worktree after the warm-up move"
+  rec="$(git -C "$wt" rev-parse --absolute-git-dir)/kit-pending"
+  _ks_shim "$KS_BIN"
+  : > "$KS_DOWN"
+  # (b) a move stranded offline, the remote back.
+  _strand_move "$p-983"
+  sha="$(git -C "$wt" rev-parse HEAD)"
+  { [ -f "$rec" ] && grep -F "$sha" "$rec" | grep -F 'move-issue.sh' >/dev/null; } || cf "(b) (premise) the stranded move left no record line naming its commit and its op: $(cat "$rec" 2>/dev/null | tr '\n' '|' | cut -c1-200)"
+  rc=0; out="$(_ks_note b)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the successor's op exited $rc over a commit an earlier op recorded: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'an earlier op of this tool left' >/dev/null || cf "(b) the sync published without saying so: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/in_progress/$p-983-plain.md" || cf "(b) the stranded move did not reach the trunk"
+  [ "$(_ks_ahead)" = 0 ] || cf "(b) the board worktree still holds $(_ks_ahead) unpublished commit(s)"
+  [ ! -s "$rec" ] || cf "(b) the record still holds lines after both commits are on the trunk: $(tr '\n' '|' < "$rec" | cut -c1-200)"
+  # (a1) a move that also edits the card (--set-pr): not a plain move, so no replay covers it.
+  rc=0; out="$(_ks_shimmed ./scripts/move-issue.sh "$p-982" in_progress --role Dev --note "pr" --set-pr 'https://example.invalid/pr/982')" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a1) (premise) the move with the push refused exited 0"
+  [ "$(_ks_ahead)" = 1 ] || cf "(a1) (premise) the board worktree holds $(_ks_ahead) unpublished commit(s), not the one"
+  rc=0; out="$(_ks_note a1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a1) the successor's op exited $rc over a stranded --set-pr move: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "progress/in_progress/$p-982-setpr.md" || cf "(a1) the --set-pr move did not reach the trunk"
+  origin_file_contains "progress/in_progress/$p-982-setpr.md" 'pr/982' || cf "(a1) the pull request address the move wrote is not on the trunk"
+  [ "$(_ks_ahead)" = 0 ] || cf "(a1) the board worktree still holds unpublished commits"
+  # (a2) a landing through register-commit.sh, and the next landing is the successor.
+  mkdir -p "$SB_WORK/docs"; printf 'one\n' > "$SB_WORK/docs/ks-1.md"; printf 'two\n' > "$SB_WORK/docs/ks-2.md"
+  rc=0; out="$(_ks_shimmed ./scripts/register-commit.sh --role PM --message "ks one" docs/ks-1.md)" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a2) (premise) the landing with the push refused exited 0"
+  [ "$(_ks_ahead)" = 1 ] || cf "(a2) (premise) the board worktree holds $(_ks_ahead) unpublished commit(s), not the landing's one"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "ks two" docs/ks-2.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a2) the next landing exited $rc over the stranded landing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "docs/ks-1.md" || cf "(a2) the stranded landing did not reach the trunk"
+  origin_has_path "docs/ks-2.md" || cf "(a2) the successor's own landing did not reach the trunk"
+  # (a3) the squash commit finish-pr.sh made: published, and the card is still where the landing left it.
+  rc=0; out="$(_ks_shimmed env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$p-984")" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a3) (premise) the landing with the push refused exited 0"
+  [ "$(_ks_ahead)" = 1 ] || cf "(a3) (premise) the board worktree holds $(_ks_ahead) unpublished commit(s), not the squash"
+  rc=0; out="$(_ks_note a3)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a3) the successor's op exited $rc over a stranded squash commit: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  origin_log_has_subject "squash-merge feature/$p-984-land" || cf "(a3) the squash commit did not reach the trunk"
+  origin_has_path "progress/dev_complete/$p-984-land.md" || cf "(a3) the publication moved the card: the landing's own steps are not the sync's"
+  # (c) a hand commit under a move's own subject, no record line.
+  MSG_OK=1 git -C "$wt" commit -q --allow-empty -m "[Dev] $p-985 → in_progress: start $p-985" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the hand commit"
+  tip="$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")"
+  rc=0; out="$(_ks_note c)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(c) the successor's op over a hand commit exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(c) the unpushed-commit refusal did not fire over a hand commit"
+  [ "$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")" = "$tip" ] || cf "(c) something was published over a hand commit"
+  [ "$(_ks_ahead)" = 1 ] || cf "(c) the hand commit was not kept in the board worktree ($(_ks_ahead) ahead)"
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  # (d) a record line for a commit the worktree does not hold.
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' 7777777777777777777777777777777777777777 8888888888888888888888888888888888888888 1 move-issue.sh origin "$SB_TRUNK" 'a commit nobody holds' > "$rec"
+  rc=0; out="$(_ks_note d)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) the successor's op exited $rc over a record line for an absent commit: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  ! grep -F 7777777777777777777777777777777777777777 "$rec" >/dev/null 2>&1 || cf "(d) the record line for a commit the worktree does not hold was not struck"
+  # (e) a recorded commit beside a hand commit: all or nothing.
+  _strand_move "$p-985"
+  MSG_OK=1 git -C "$wt" commit -q --allow-empty -m "[Dev] my own unpushed work" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the hand commit beside the recorded one"
+  tip="$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")"
+  rc=0; out="$(_ks_note e)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(e) the successor's op over a recorded commit and a hand commit exited $rc, not 1"
+  printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(e) the unpushed-commit refusal did not fire"
+  [ "$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")" = "$tip" ] || cf "(e) the recorded commit was published beside a hand commit"
+  [ "$(_ks_ahead)" = 2 ] || cf "(e) the two commits are not both kept ($(_ks_ahead) ahead)"
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  # (f) a recorded commit that conflicts with a move made on the trunk meanwhile.
+  _strand_move "$p-986"
+  sha="$(git -C "$wt" rev-parse HEAD)"
+  other="$SB_TMP/ks-other"
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not clone the origin"
+  git -C "$other" config user.email t@sandbox.invalid; git -C "$other" config user.name t
+  mkdir -p "$other/progress/dev_complete"
+  { git -C "$other" mv "progress/todo/$p-986-clash.md" "progress/dev_complete/$p-986-clash.md" \
+      && MSG_OK=1 git -C "$other" commit -q --no-verify -m "[Dev] $p-986 → dev_complete: elsewhere" \
+      && git -C "$other" push -q origin "HEAD:$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not move ${p}-986 on the trunk from another clone"
+  tip="$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")"
+  rc=0; out="$(GIT_PUSH_RETRY_SLEEP=0 _ks_note f)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(f) the successor's op over a recorded commit that conflicts exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(f) the unpushed-commit refusal did not fire over a conflicting commit"
+  [ "$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")" = "$tip" ] || cf "(f) the trunk moved: something was published over a conflict"
+  [ "$(git -C "$wt" rev-parse HEAD)" = "$sha" ] || cf "(f) the recorded commit is not where it was left (a rebase or a reset moved it)"
+  n="$(git -C "$wt" rev-parse --absolute-git-dir)"
+  { [ ! -d "$n/rebase-merge" ] && [ ! -d "$n/rebase-apply" ]; } || cf "(f) a rebase was left open in the board worktree"
+  # (g) an offline op given --discard-dirty over a staged leftover: the leftover is discarded, never committed as the op's own and published by a later sync.
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  printf 'leftover\n' > "$wt/leftover.txt"
+  git -C "$wt" add leftover.txt >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not stage the leftover"
+  url="$(git -C "$SB_WORK" remote get-url origin)"
+  git -C "$SB_WORK" remote set-url origin "file://$SB_TMP/gone-$RANDOM.git" >/dev/null 2>&1
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$KS_WARM" --note-only --role Dev --note "offline discard" --discard-dirty 2>&1 )" || rc=$?
+  git -C "$SB_WORK" remote set-url origin "$url" >/dev/null 2>&1
+  [ "$rc" -ne 0 ] || cf "(g) (premise) the offline op exited 0"
+  git -C "$wt" show --name-only --format= HEAD 2>/dev/null | grep -F leftover.txt >/dev/null && cf "(g) the offline op with --discard-dirty committed the leftover it was told to discard"
+  rc=0; out="$(_ks_note g)" || rc=$?
+  origin_has_path "leftover.txt" && cf "(g) a later sync published the leftover that --discard-dirty was to discard"
+  # (h) a publish whose retry rebased the commit and was then refused: the commit is back where it was, and the record still names it.
+  _strand_move "$p-987"
+  sha="$(git -C "$wt" rev-parse HEAD)"
+  git clone --no-local -q "$SB_ORIGIN" "$KS_OTHER" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not clone the origin for the race"
+  git -C "$KS_OTHER" config user.email t@sandbox.invalid; git -C "$KS_OTHER" config user.name t
+  rm -f "$KS_DOWN"; : > "$KS_RACE"
+  rc=0; out="$(GIT_PUSH_RETRY_SLEEP=0 _ks_shimmed ./scripts/move-issue.sh "$KS_WARM" --note-only --role Dev --note "raced")" || rc=$?
+  [ ! -e "$KS_RACE" ] || cf "(h) (premise) the race never fired, so the push was not rejected and retried"
+  [ "$rc" -eq 1 ] || cf "(h) the successor's op exited $rc, not 1, over a publish its retry could not finish: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(git -C "$wt" rev-parse HEAD)" = "$sha" ] || cf "(h) the recorded commit was left rebased: the worktree is not as it was found"
+  grep -F "$sha" "$rec" >/dev/null 2>&1 || cf "(h) the record no longer names the commit"
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  # (i) a record line made for another remote or trunk is not this worktree's to publish.
+  : > "$KS_DOWN"; rm -f "$KS_RACE"
+  _strand_move "$p-988"
+  sha="$(git -C "$wt" rev-parse HEAD)"
+  awk -F'\t' -v OFS='\t' '{ $6 = "elsewhere"; print }' "$rec" > "$rec.new" && mv -f "$rec.new" "$rec"
+  tip="$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")"
+  rc=0; out="$(_ks_note i)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(i) the successor's op exited $rc, not 1, over a line recorded for another trunk"
+  printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(i) the unpushed-commit refusal did not fire"
+  [ "$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")" = "$tip" ] || cf "(i) a commit recorded for another trunk was published"
+  git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  # (j) the op's OWN push loses a race and its retry is refused: the commit it leaves is the one it recorded, so the next op publishes it.
+  rm -f "$KS_DOWN"; : > "$KS_RACE"
+  rc=0; out="$(GIT_PUSH_RETRY_SLEEP=0 _ks_shimmed ./scripts/move-issue.sh "$KS_WARM" --note-only --role Dev --note "raced own")" || rc=$?
+  [ ! -e "$KS_RACE" ] || cf "(j) (premise) the race never fired, so the op's push was not rejected and retried"
+  [ "$rc" -ne 0 ] || cf "(j) (premise) the op whose retry was refused exited 0"
+  sha="$(git -C "$wt" rev-parse HEAD)"
+  grep -F "$sha" "$rec" >/dev/null 2>&1 || cf "(j) the commit the refused op left is not one its record names: its retry's rebase was left in place"
+  rm -f "$KS_DOWN"
+  rc=0; out="$(_ks_note j)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(j) the next op exited $rc over the commit a refused retry left: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_log_has_subject 'raced own' || cf "(j) the commit of the op whose retry was refused did not reach the trunk"
   finish "$L"
   teardown
 }

@@ -880,7 +880,7 @@ case "$KIT_GATE_CLASS" in
       "Error: pre-merge gate COULD NOT RUN: the fresh tree at ${QA_READ_FULL:0:9} holds no executable scripts/verify.sh — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured: the runner is absent, or it is there without its executable bit (mode 100755)." \
-      "Next: land scripts/verify.sh on ${DEFAULT_BRANCH} (the kit ships it as a frame with an EMPTY gate table; declare your gates in it), committed executable, then re-run finish-pr.sh." ;;
+      "Next: land scripts/verify.sh on ${DEFAULT_BRANCH} (the kit ships it as a frame with an EMPTY gate table; declare your gates in it), committed executable (mode 100755). Under core.fileMode=false  git add  records a new file as 100644, so record the bit with  git update-index --chmod=+x scripts/verify.sh  and commit it; then re-run finish-pr.sh." ;;
   empty-table)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: the GATES table is empty) — refusing to merge '${BRANCH}'." \
@@ -977,7 +977,7 @@ if ! kwt_finalize; then
   # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in this Next:
   kit_refuse 1 landing-push-failed \
     "Error: push failed after the squash commit — aborting BEFORE branch deletion (${ISSUE_ID} NOT advanced)." \
-    "       The squash commit is local in '$KWT'; every later board command refuses until it is published." \
+    "       The squash commit is local in '$KWT'. If this op recorded it (it does, unless the record could not be written), the next board command publishes it once the remote answers and refuses over it if that push is refused or conflicts; otherwise every later board command refuses until it is published." \
     "Next: publish the squash commit as the Next: line above says, then finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
     "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'" \
     "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'"

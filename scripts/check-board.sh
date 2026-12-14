@@ -17,8 +17,10 @@
 #   (f) [f0] the main checkout's uncommitted and untracked paths (advisory); then, under its own header,
 #       unpublished work in both homes the process writes to — [f1] trunk ref and [f2] .kanban-wt;
 #       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
-#       changes) left by a card already in done/ or qa_complete/ (advisory); then, under a fourth, [f7] a card
-#       still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
+#       changes) left by a card already in done/ or qa_complete/ (advisory); then, under a fourth, the
+#       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
+#       worktrees ([f6]) (advisory); then, under a fifth,
+#       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
 #   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` is absent, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
@@ -1100,8 +1102,8 @@ fi
 # ---------------------------------------------------------------------------
 # (f) UNPUBLISHED WORK, in both homes the process writes to, each named separately:
 #     [f1] the main checkout's LOCAL trunk ref, where every metadata commit lands, and
-#     [f2] the board mover's .kanban-wt, whose commits only the seat that saw them fail publishes
-#     (lib/kanban-worktree.sh's witness rule). LOCAL BY DESIGN: the question is what never reached the
+#     [f2] the board mover's .kanban-wt, whose commits the next board op publishes when an op recorded them, and only the seat that saw
+#     them fail otherwise (lib/kanban-worktree.sh's witness rule). LOCAL BY DESIGN: the question is what never reached the
 #     trunk, which the trunk cannot answer. kwt_sync already refuses to reset over an unpushed
 #     commit; this arm surfaces one at session close.
 #     Span: commits reachable from a ref. An orphaned commit (reachable from no ref) is outside
@@ -1121,6 +1123,25 @@ esac
 kwt_dir="$kwt_main/.kanban-wt"
 remote="$CB_REMOTE"
 def="$CB_TRUNK"
+# cb_arm_reads_path <path> <question-channel prefix> — a path an arm below would read if it were committed: the board, requirements, PROJECT.md,
+# a declared register, the question channel. [f0] and [f6] both ask it, so what counts as "where an arm reads" is stated once.
+cb_arm_reads_path() {
+  local p="$1" chan="$2" rp m s
+  case "$p" in requirements/*|progress/*|PROJECT.md) return 0 ;; esac
+  [ -z "$chan" ] || case "$p" in "$chan"*) return 0 ;; esac
+  while IFS='|' read -r rp m s; do
+    [ -z "$rp" ] || [ "$p" != "$rp" ] || return 0
+  done <<CB_REGS
+$REGISTERS
+CB_REGS
+  return 1
+}
+# cb_status_rows <dir> <untracked-files mode> — one "<XY><TAB><path>" row per changed path. -z, so a path git would quote is never split; a rename or
+# copy carries its old path as the next record, which is skipped.
+cb_status_rows() {
+  git -C "$1" status --porcelain -z --untracked-files="$2" 2>/dev/null | tr '\0' '\n' \
+    | LC_ALL=C awk '{ if (skip) { skip = 0; next } print substr($0, 1, 2) "\t" substr($0, 4); if (substr($0, 1, 2) ~ /[RC]/) skip = 1 }' || true
+}
 # ── [f0] THE MAIN CHECKOUT'S WORKING TREE ────────────────────────────────────
 # BEGIN [f0]
 # Its own header: [f]'s other one decides, and a ⚠ under it would read as a finding that moved the verdict.
@@ -1140,13 +1161,7 @@ else
     [ -n "$f0_p" ] || continue
     f0_n=$((f0_n + 1))
     f0_is=""
-    case "$f0_p" in requirements/*|progress/*|PROJECT.md) f0_is=1 ;; esac
-    [ -z "$f0_chan" ] || case "$f0_p" in "$f0_chan"*) f0_is=1 ;; esac
-    while IFS='|' read -r f0_rp _f0_m _f0_s; do
-      [ -z "$f0_rp" ] || [ "$f0_p" != "$f0_rp" ] || f0_is=1
-    done <<F0_REGS
-$REGISTERS
-F0_REGS
+    ! cb_arm_reads_path "$f0_p" "$f0_chan" || f0_is=1
     if [ -n "$f0_is" ]; then f0_hot=$((f0_hot + 1)); [ "$f0_hot" -gt 3 ] || f0_hot_list="${f0_hot_list:+$f0_hot_list, }$f0_p"; fi
     [ "$f0_n" -gt 3 ] || f0_list="${f0_list:+$f0_list, }$f0_p"
   done <<F0_PATHS
@@ -1317,6 +1332,76 @@ else
     fi
   fi
 fi
+
+# ── [f5] [f6] UNCOMMITTED WORK IN THE OTHER CHECKOUTS ────────────────────────
+# BEGIN [f5]
+# Reports only, under its own header, like [f0]. [f2] reads the board worktree's COMMITS, so a mover killed between its `git mv` and its commit
+# left tracked changes there that nothing named until the next board op refused (kanban-sync-dirty); [f0] reads the main checkout only, so a
+# question file or a Dev's edits in a linked worktree were read by no arm. A ⚠ only where the rule [f0] uses finds a path an arm would read
+# (cb_arm_reads_path); every other worktree holding changes is named without one, because a live lane's own work in progress reads the same.
+# A landed card's worktree is [f4]'s and is left to it. Nothing is changed, fetched or removed.
+echo
+echo "[f] Uncommitted work in the board worktree and in the linked worktrees (reports only — never changes the verdict below):"
+if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  f5_rows="$(cb_status_rows "$kwt_dir" no)"
+  if [ -z "$f5_rows" ]; then
+    echo "      [f5] .kanban-wt working tree (reports only): no tracked path uncommitted  ✓ — read from: WORKING TREE at $kwt_dir"
+  else
+    f5_n="$(printf '%s\n' "$f5_rows" | awk 'END { print NR }')"
+    f5_list="$(printf '%s\n' "$f5_rows" | cut -f2 | sed -n '1,3p' | paste -sd, - | sed 's/,/, /g')"
+    echo "      [f5] .kanban-wt working tree (reports only): $f5_n tracked path(s) uncommitted  ⚠ $f5_list$([ "$f5_n" -le 3 ] || echo " (+$((f5_n - 3)) more)") — a board op was killed or failed mid-write; the next board op refuses with kanban-sync-dirty, and that refusal's Next: says what to do with them (a path outside progress/ is a landing cut short) — read from: WORKING TREE at $kwt_dir"
+  fi
+else
+  echo "      [f5] .kanban-wt working tree: no registered worktree at $kwt_dir  (skipped)"
+fi
+f6_porc="$(git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null || true)"  # card-read-exempt: lists the linked worktrees to read their changes; resolves no card
+if [ -z "$f6_porc" ]; then
+  echo "      [f6] linked worktrees: no worktree list from $REPO_ROOT  (skipped) — inspected: git worktree list"
+else
+  f6_chan="$(cb_channel)"
+  f6_n=0; f6_dirty=0; f6_hot=0; f6_list=""; f6_blk=0; f6_path=""; f6_br=""
+  while IFS= read -r f6_l || [ -n "$f6_l" ]; do
+    case "$f6_l" in
+      "worktree "*) f6_path="${f6_l#worktree }"; f6_br=""; continue ;;
+      "branch "*)   f6_br="${f6_l#branch refs/heads/}"; continue ;;
+      "") ;;
+      *) continue ;;
+    esac
+    [ -n "$f6_path" ] || continue
+    f6_blk=$((f6_blk+1))
+    if [ "$f6_blk" -eq 1 ]; then f6_path=""; continue; fi   # the main checkout is [f0]'s
+    case "$f6_path" in */.kanban-wt) f6_path=""; continue ;; esac
+    f6_n=$((f6_n+1))
+    f6_seg="${f6_br:+${f6_br##*/}}"; [ -n "$f6_seg" ] || f6_seg="${f6_path##*/}"
+    f6_id="$(printf '%s\n' "$f6_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
+    if [ -n "$f6_id" ]; then case "${f3_ids:-}" in *" $f6_id "*) f6_path=""; continue ;; esac; fi   # a landed card's worktree: [f4]
+    if [ -d "$f6_path" ]; then
+      f6_rows="$(cb_status_rows "$f6_path" all)"
+      if [ -n "$f6_rows" ]; then
+        f6_dirty=$((f6_dirty+1))
+        f6_t="$(printf '%s\n' "$f6_rows" | awk -F'\t' '$1 != "??"' | awk 'END { print NR }')"
+        f6_u="$(printf '%s\n' "$f6_rows" | awk -F'\t' '$1 == "??"' | awk 'END { print NR }')"
+        f6_where=""
+        while IFS=$'\t' read -r _f6_x f6_p; do
+          [ -n "$f6_p" ] || continue
+          if cb_arm_reads_path "$f6_p" "$f6_chan"; then f6_where="$f6_p"; f6_hot=$((f6_hot+1)); break; fi
+        done <<F6_ROWS
+$f6_rows
+F6_ROWS
+        [ "$f6_dirty" -gt 3 ] || f6_list="${f6_list}${f6_list:+, }$f6_path (${f6_br:-detached}; $f6_t tracked, $f6_u untracked${f6_where:+; where an arm reads: $f6_where})"
+      fi
+    fi
+    f6_path=""
+  done <<< "$f6_porc"$'\n'
+  if [ "$f6_dirty" -eq 0 ]; then
+    echo "      [f6] linked worktrees (reports only): $f6_n read, none holds uncommitted work  ✓ — inspected: git worktree list (a landed card's worktree is [f4]'s)"
+  elif [ "$f6_hot" -gt 0 ]; then
+    echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work  ⚠ $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — nothing in a worktree reaches the trunk until it is committed there; a metadata file (a question, a register): ./scripts/register-commit.sh --role <role> --message \"<what changed>\" <path>, run from that worktree"
+  else
+    echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work, none where an arm would read it: $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — a live lane's own work in progress reads the same"
+  fi
+fi
+# END [f5]
 
 # ── [f7] A CARD THAT LANDED AND WAS NEVER MOVED OUT OF dev_complete/ ─────────
 # A landing is two trunk commits: finish-pr.sh's squash, then the move to qa_complete/. Killed between them it leaves the squash on the
@@ -2517,7 +2602,16 @@ o_cl="$(sed -n "/^UPGRADE_CHECKLIST='[^']*'\$/{s/^UPGRADE_CHECKLIST='\([^']*\)'\
 if [ -z "$o_cl" ]; then
   echo "      THE CHECKLIST PART DID NOT RUN — scripts/kit-upgrade.sh is absent or declares no UPGRADE_CHECKLIST, and that line names the checklist  (skipped)"
 elif [ ! -f "$CB_TREE/$o_cl" ]; then
-  echo "      $o_cl: none on the trunk — no checklist does not mean no duty: a release you hold that is newer than KIT-VERSION is applied now (process/contracts/kit-upgrade.md § 2). An upgrade staged or committed locally is not seen here; [f1] lists it."
+  echo "      $o_cl: none on the trunk — no checklist does not mean no duty: a release you hold that is newer than KIT-VERSION is applied now (process/contracts/kit-upgrade.md § 2). An upgrade committed locally and not pushed is not seen here; [f1] lists it."
+  # An upgrade staged in THIS checkout and not on the trunk: the staging directory is the new kit's copies awaiting the checklist, the checklist
+  # is written last (a run killed before it is finished by running the new kit's script again), and neither is the trunk's to show.
+  o_wt_cl="$REPO_ROOT/$o_cl"
+  if [ -f "$o_wt_cl" ]; then
+    o_wt_open="$(grep -c '^- \[ \]' "$o_wt_cl" 2>/dev/null || true)"; o_wt_done="$(grep -c '^- \[[xXk]\]' "$o_wt_cl" 2>/dev/null || true)"
+    echo "      ⚠ an upgrade is staged in THIS checkout and is not on the trunk: $o_cl has ${o_wt_open:-0} of $(( ${o_wt_open:-0} + ${o_wt_done:-0} )) item(s) unmarked — mark each, then ./scripts/kit-upgrade.sh --finish --into . ; a session with no operator cannot run kit-upgrade.sh (the unattended profile does not allow it): file the ask rather than skip it"
+  elif [ -n "$CB_STAGE_DIR" ] && [ -d "$REPO_ROOT/$CB_STAGE_DIR" ]; then
+    echo "      ⚠ an upgrade is staged in THIS checkout ($CB_STAGE_DIR/) and is not on the trunk, with no checklist written: a first run was killed before it wrote one — run the NEW kit's scripts/kit-upgrade.sh --into . again and it finishes itself; a session with no operator cannot run it (the unattended profile does not allow it): file the ask rather than skip it"
+  fi
 else
   o_t="$(sed -n '/^target:/{s/^target:[[:space:]]*//;p;q;}' "$CB_TREE/$o_cl" 2>/dev/null || true)"
   o_open="$(grep -c '^- \[ \]' "$CB_TREE/$o_cl" 2>/dev/null || true)"

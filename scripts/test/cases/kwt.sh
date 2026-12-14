@@ -116,6 +116,8 @@ case_a_failed_publish_and_the_unpushed_refusal_name_the_discard_route() {
   { printf '%s\n' "$out" | grep -F "the operator's act is to discard them" >/dev/null && printf '%s\n' "$out" | grep -F 'and yours then to run that command again' >/dev/null; } \
     || cf "(a) the failed-publish text does not say the discard is the operator's and the re-run the reader's: $(printf '%s' "$out" | grep -F 'one op' | cut -c1-300)"
   git -C "$SB_WORK" remote set-url origin "$url0" >/dev/null 2>&1
+  # This case holds the refusal of a commit no record names (an op of an earlier kit, or a lost record); a recorded one is published by the next sync, which landing-remainder.sh's case covers.
+  rm -f "$(git -C "$SB_WORK/.kanban-wt" rev-parse --absolute-git-dir)/kit-pending"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "the push fails" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(prereq) the next op ran over the unpushed commit"
   printf '%s\n' "$out" | grep -F 'NOT on origin' >/dev/null || cf "(prereq) the unpushed-commit refusal did not fire: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
