@@ -2269,17 +2269,27 @@ case_finish_pr_qa_verdict_ruling_reads_this_cards_own_question_in_the_declared_c
 }
 
 # =============================================================================
-# CASE — A `ruling` ROW READS ONE QUESTION OUT OF A CHANNEL THAT IS A SINGLE FILE.
-# A channel that names a file has each question appended to it (scripts/ask.sh), so the channel itself is the file every ruling row cites, holding the questions of several cards.
-#   (n) this card's question is unanswered and another card's, further down the same file, is answered: refused;
-#   (o) this card's question is the answered one, below another card's unanswered one: lands;
-#   (p) a file that is not the declared one (dev/other.md), answered for this card: refused, the channel named.
+# CASE — A `ruling` ROW IS REFUSED WHERE THE DECLARED CHANNEL IS A SINGLE FILE.
+# A channel that names a file has each question appended to it (scripts/ask.sh), and every question's `**To answer:**` line says to add the answer "at the very end of this file": the answers
+# of several questions all land in the LAST question's block, so no answer in such a file can be tied to the question it is for (check-board.sh's answered-question arm says the same and lists
+# nothing). The reader does not guess: it refuses every ruling row cited from a one-file channel, saying so and naming the route (a directory channel, one file per question).
+#   (n) this card's question unanswered and another card's answered further down the same file: refused;
+#   (o) this card's question the answered one, below another card's unanswered one (the layout a block reading would have let through): refused;
+#   (p) a file that is not the declared one (dev/other.md), answered for this card: refused, the one-file channel named;
+#   (q) two questions and ONE answer appended at the very end, which is the first question's by intent and is read as the second's by position: BOTH cards are refused.
 # =============================================================================
-case_finish_pr_qa_verdict_ruling_reads_one_question_out_of_a_one_file_channel() {
+case_finish_pr_qa_verdict_ruling_is_refused_where_the_channel_is_one_file() {
   cf_reset
   make_sandbox
-  local ch="dev/questions.md" id out rc row label rid need other="$SB_PREFIX-999"
-  local idn="$SB_PREFIX-861" ido="$SB_PREFIX-862" idp="$SB_PREFIX-863"
+  local ch="dev/questions.md" id out rc row label rid other="$SB_PREFIX-999"
+  local idn="$SB_PREFIX-861" ido="$SB_PREFIX-862" idp="$SB_PREFIX-863" idq1="$SB_PREFIX-864" idq2="$SB_PREFIX-865"
+  _qvr_refused_one_file() {  # <label> <card id> — the landing is refused for the pointer, the channel is named as one file, and a directory channel is the route
+    local l="$1" r="$2" o rc2
+    o="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$l" "$SB_WORK/scripts/finish-pr.sh" "$r" 2>&1 )"; rc2=$?
+    _qva_refused "$l" "$r" qa-verdict-pointer-unresolved "$o" "$rc2" "$SB_TMP/rec-$l"
+    case "$o" in *"one file"*) : ;; *) cf "($l) the refusal does not say the channel is one file: $(printf '%s' "$o" | tr '\n' '|' | cut -c1-400)" ;; esac
+    case "$o" in *"directory"*) : ;; *) cf "($l) the Next does not name the route, a directory channel with one file per question: $(printf '%s' "$o" | tr '\n' '|' | cut -c1-400)" ;; esac
+  }
   for id in "$idn" "$ido" "$idp"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
   mkdir -p "$SB_WORK/dev"
   _qvr_project "$ch"
@@ -2290,18 +2300,23 @@ case_finish_pr_qa_verdict_ruling_reads_one_question_out_of_a_one_file_channel() 
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idp-card.md" ruling "dev/other.md $(git -C "$SB_WORK" hash-object "$SB_WORK/dev/other.md")"
   publish_sandbox
   for id in "$idn" "$ido" "$idp"; do seed_branch "$id" work "CHANGE$id.txt"; done
-  local -a rows=("n|$idn|has no Answer block"
-                 "p|$idp|question channel")
-  for row in "${rows[@]}"; do
-    IFS='|' read -r label rid need <<< "$row"
-    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$label" "$SB_WORK/scripts/finish-pr.sh" "$rid" 2>&1 )"; rc=$?
-    _qva_refused "$label" "$rid" qa-verdict-pointer-unresolved "$out" "$rc" "$SB_TMP/rec-$label"
-    case "$out" in *"$need"*) : ;; *) cf "($label) the refusal does not say '$need': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
-  done
-  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-o" "$SB_WORK/scripts/finish-pr.sh" "$ido" 2>&1 )"; rc=$?
-  [ "$rc" -eq 0 ] || cf "(o) this card's answered question below another card's unanswered one, in a one-file channel — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-400)"
-  origin_has_path "progress/qa_complete/$ido-card.md" || cf "(o) the card did not advance to qa_complete/"
-  finish "in a one-file channel a ruling row is refused for this card's unanswered question beside another card's answer (n) and for a file that is not the channel (p), and lands for this card's answered question below another card's unanswered one (o)"
+  _qvr_refused_one_file n "$idn"
+  _qvr_refused_one_file o "$ido"
+  _qvr_refused_one_file p "$idp"
+  teardown
+  # (q) the channel file itself: two questions, then ONE answer appended at the very end (the first question's, by intent)
+  make_sandbox
+  for id in "$idq1" "$idq2"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  mkdir -p "$SB_WORK/dev"
+  _qvr_project "$ch"
+  { _qvr_q "$idq1" none; echo; _qvr_q "$idq2" none; printf '\n**Answer (2026-12-14, owner):** Yes, drop it.\n'; } > "$SB_WORK/$ch"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idq1-card.md" ruling "$ch $(git -C "$SB_WORK" hash-object "$SB_WORK/$ch")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idq2-card.md" ruling "$ch $(git -C "$SB_WORK" hash-object "$SB_WORK/$ch")"
+  publish_sandbox
+  for id in "$idq1" "$idq2"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  _qvr_refused_one_file q1 "$idq1"
+  _qvr_refused_one_file q2 "$idq2"
+  finish "a ruling row cited from a project whose declared channel is a single file is refused, whichever question of the file is answered and wherever the one appended answer sits (the second question's card is not given the first's answer), with the channel named as one file and a directory channel named as the route"
   teardown
 }
 
