@@ -483,7 +483,7 @@ case_pack_survives_the_adopters_git_attributes() {
     ( cd "$t/$r" && git config filter.kitfix.clean 'tr e E' && git config filter.kitfix.smudge 'tr e E' ) >/dev/null 2>&1 || _fixture_die "case_pack_survives_the_adopters_git_attributes: git config failed"
     cp "$t/fix.kitpack" "$t/$r/$dir/fix.kitpack"
     [ "$r" = with ] && cp "$attr" "$t/$r/$dir/.gitattributes"
-    ( cd "$t/$r" && git add -A && git commit -q -m fixture && git clone -q . "$t/$r-clone" ) >/dev/null 2>&1 || _fixture_die "case_pack_survives_the_adopters_git_attributes: the scratch commit and clone failed"
+    ( cd "$t/$r" && git add -A && git commit -q -m fixture && git clone --no-local -q . "$t/$r-clone" ) >/dev/null 2>&1 || _fixture_die "case_pack_survives_the_adopters_git_attributes: the scratch commit and clone failed"
   done
   cmp -s "$t/fix.kitpack" "$t/with-clone/$dir/fix.kitpack" || cf "(a) with the shipped $dir/.gitattributes the pack's bytes changed in a clone"
   cmp -s "$t/fix.kitpack" "$t/without-clone/$dir/fix.kitpack" && cf "(control) without $dir/.gitattributes the bytes did not change either: this git does not rewrite the pack here, so the case proves nothing about the shipped file"

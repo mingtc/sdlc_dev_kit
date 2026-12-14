@@ -1291,7 +1291,7 @@ case_move_issue_probe() {
   #     the green that proves nothing.
   kwt_clear
   local other="$SB_TMP/other"
-  git clone --quiet "$SB_ORIGIN" "$other" >/dev/null 2>&1
+  git clone --no-local --quiet "$SB_ORIGIN" "$other" >/dev/null 2>&1
   git -C "$other" config user.email "test@sandbox.invalid" >/dev/null 2>&1
   git -C "$other" config user.name  "Sandbox Other"        >/dev/null 2>&1
   git -C "$other" config commit.gpgsign false              >/dev/null 2>&1
@@ -1603,7 +1603,7 @@ _branch_behind_a_trunk_mint() {
   publish_sandbox
   git -C "$SB_WORK" checkout -q -b work
   local other="$SB_TMP/other"
-  git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
   : > "$other/progress/todo/$SB_PREFIX-002-two.md"
   printf -- '- %s-005 [chore] retired on the trunk\n' "$SB_PREFIX" >> "$other/ARCHIVE.md"
   git -C "$other" add -A && MSG_OK=1 git -C "$other" -c user.email=o@x.invalid -c user.name=o commit -qm "[PM] mint" \
@@ -3003,7 +3003,7 @@ case_register_commit_refuses_a_trunk_its_remote_lacks() {
   publish_sandbox
   mkdir -p "$SB_WORK/dev"
   local other="$SB_TMP/other" out rc n=0 t0 l0 hand next alt fix
-  git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1 || _fixture_die "case_register_commit_refuses_a_trunk_its_remote_lacks: could not clone the sandbox's remote."
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1 || _fixture_die "case_register_commit_refuses_a_trunk_its_remote_lacks: could not clone the sandbox's remote."
   git -C "$other" config user.email "other@sandbox.invalid" >/dev/null 2>&1
   git -C "$other" config user.name "Other Clone" >/dev/null 2>&1
   _tip()   { git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK"; }
@@ -4508,7 +4508,7 @@ case_prepare_commit_msg_edges() {
   git -C "$W" checkout -q "$T"
   echo u > "$W/u.txt"; git -C "$W" add u.txt; sbcommit -q -m "an unpushed commit from before the rule"
   echo v > "$W/v.txt"; git -C "$W" add v.txt; sbcommit -q -m "[Dev] an unpushed tagged commit"
-  git clone -q "$SB_ORIGIN" "$SB_TMP/other" >/dev/null 2>&1
+  git clone --no-local -q "$SB_ORIGIN" "$SB_TMP/other" >/dev/null 2>&1
   echo o > "$SB_TMP/other/o.txt"; git -C "$SB_TMP/other" add o.txt
   MSG_OK=1 git -C "$SB_TMP/other" -c user.email=o@sandbox.invalid -c user.name=Other commit -q -m "[PM] the remote advances" >/dev/null 2>&1
   git -C "$SB_TMP/other" push -q origin "HEAD:$T" >/dev/null 2>&1
@@ -4631,7 +4631,7 @@ case_prepare_commit_msg_compares_raw_messages() {
   _reset
   git -C "$W" checkout -q "$T"
   echo v > "$W/v.txt"; git -C "$W" add v.txt; sbcommit -q -m "[Dev] an unpushed tagged commit"
-  git clone -q "$SB_ORIGIN" "$SB_TMP/other" >/dev/null 2>&1
+  git clone --no-local -q "$SB_ORIGIN" "$SB_TMP/other" >/dev/null 2>&1
   echo o > "$SB_TMP/other/fb.txt"; git -C "$SB_TMP/other" add fb.txt
   MSG_OK=1 git -C "$SB_TMP/other" -c user.email=o@sandbox.invalid -c user.name=Other commit -q -m "[PM] the remote adds fb.txt" >/dev/null 2>&1
   git -C "$SB_TMP/other" push -q origin "HEAD:$T" >/dev/null 2>&1

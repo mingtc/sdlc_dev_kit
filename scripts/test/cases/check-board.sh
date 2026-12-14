@@ -5601,7 +5601,7 @@ case_check_board_graduation_reads_the_hooks_path_back() {
 
   # THE CLONE: the pushed trunk cloned, which carries no .git/config of the sandbox.
   clone="$SB_TMP/fresh-clone"
-  git clone -q "$SB_ORIGIN" "$clone" >/dev/null 2>&1 || _fixture_die "the clone of the sandbox's remote failed"
+  git clone --no-local -q "$SB_ORIGIN" "$clone" >/dev/null 2>&1 || _fixture_die "the clone of the sandbox's remote failed"
   hp="$(git -C "$clone" config --get core.hooksPath || true)"
   [ -z "$hp" ] || _fixture_die "the fresh clone already has core.hooksPath=$hp, so the unwired case could not be built"
   clonereport="$( cd "$clone" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh --full 2>&1 | _cb_g_section )"

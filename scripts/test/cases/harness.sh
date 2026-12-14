@@ -385,7 +385,7 @@ case_shipped_membership_tests_do_not_pipe_a_list() {
 # add-ons' cases hold carries one of the two; the fix is per clone, not a git config for the run.
 # Blind spot: a clone whose command is not spelt `git` (a variable, a wrapper) is not read.
 # =============================================================================
-_local_clone_rows() {  # [all] <file>… — each clone line with neither guard ("all": every clone line)
+_local_clone_rows() {  # [all] <file>… — each clone line with neither guard ("all": every clone line; a wrapped command is named by its first line)
   local mode=""; [ "${1:-}" = all ] && { mode=all; shift; }
   LC_ALL=C awk -v mode="$mode" '
     FNR == 1 { buf = "" }

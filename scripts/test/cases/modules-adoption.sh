@@ -180,7 +180,7 @@ _mu_nosha_path() {
 # _mu_clone_tree <dir> — the tree under test as it stands, working-tree changes included, as a git repository of its own.
 _mu_clone_tree() {
   local d="$1"
-  git clone -q "$REAL_REPO_ROOT" "$d" 2>/dev/null || return 1   # return-class: predicate
+  git clone --no-local -q "$REAL_REPO_ROOT" "$d" 2>/dev/null || return 1   # return-class: predicate
   ( cd "$REAL_REPO_ROOT" && tar -cf - --exclude=.git . ) | ( cd "$d" && tar -xf - ) || return 1   # return-class: predicate
   if [ -n "$(git -C "$d" status --porcelain 2>/dev/null)" ]; then
     git -C "$d" add -A >/dev/null 2>&1

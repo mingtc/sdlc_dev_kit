@@ -709,7 +709,7 @@ case_a_term_to_the_ops_pid_waits_for_its_push_and_its_rebase_before_the_lock_goe
   pid=$!
   for i in $(seq 1 60); do [ -e "$hold.2" ] && break; sleep 1; done
   [ -e "$hold.2" ] || cf "(prereq, rebase) the push never reached the hook: $(tr '\n' '|' < "$SB_TMP/term4.out" | cut -c1-200)"
-  git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
   printf 'moved\n' > "$other/OTHER-LANE.txt"
   git -C "$other" add OTHER-LANE.txt >/dev/null 2>&1
   git -C "$other" -c user.email=o@kit.invalid -c user.name=other -c commit.gpgsign=false commit -q -m "[PM] another lane moves the trunk" >/dev/null 2>&1
@@ -916,7 +916,7 @@ case_kit_init_lived_refusal_says_to_fetch_when_the_remotes_tip_is_not_in_the_rep
   local out rc cmds other="$SB_TMP/other" fetchline
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
-  git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1 || cf "(prereq) could not clone the remote"
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1 || cf "(prereq) could not clone the remote"
   printf 'x\n' > "$other/from-elsewhere.txt"
   git -C "$other" add from-elsewhere.txt
   git -C "$other" -c core.hooksPath=/dev/null -c user.name=other -c user.email=other@example.invalid commit -q -m "[Dev] a push from another clone" >/dev/null 2>&1 || cf "(prereq) could not commit in the other clone"
@@ -1078,7 +1078,7 @@ case_a_signal_during_a_conflicting_rebase_leaves_no_rebase_in_progress() {
     pid=$!
     for i in $(seq 1 60); do [ -e "$hold" ] && break; sleep 1; done
     [ -e "$hold" ] || cf "($v, prereq) the push never reached the hook: $(tr '\n' '|' < "$SB_TMP/term5.out" | cut -c1-200)"
-    git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+    git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
     f="$(ls "$other/progress/todo" | grep -F "$id" | head -1)"
     mkdir -p "$other/progress/blocked"
     git -C "$other" mv "progress/todo/$f" "progress/blocked/$f" >/dev/null 2>&1 || cf "($v, prereq) the second clone could not move the card"
@@ -1129,7 +1129,7 @@ case_a_board_op_over_a_rebase_in_progress_refuses_and_keeps_the_resolution() {
   printf 'human line\n' >> "$wt/progress/todo/$f"
   git -C "$wt" add "progress/todo/$f" >/dev/null 2>&1
   MSG_OK=1 git -C "$wt" -c user.email=h@kit.invalid -c user.name=human -c commit.gpgsign=false commit -q -m "[Dev] a hand edit" >/dev/null 2>&1
-  git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
   printf 'other line\n' >> "$other/progress/todo/$f"
   git -C "$other" -c user.email=o@kit.invalid -c user.name=other -c commit.gpgsign=false commit -q -am "[PM] another edit" >/dev/null 2>&1
   git -C "$other" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 || cf "(prereq) the second clone could not move the trunk"
