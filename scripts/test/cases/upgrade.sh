@@ -2404,3 +2404,190 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# THE LADDER'S MOVE — the model ladder leaves the kit-owned .claude/roles/orchestrator.md for process/MODELS.md, a file the
+# project owns, so day one fills no kit file and the role doc's next upgrade is a clean replace. The pair is the fabricated
+# kits of _ku_pair plus the two files of the move: the OLD kit's role doc carries the ladder's table in its § Model & effort
+# contract; the NEW kit's role doc carries none and cites process/MODELS.md, which ships the same blank rows. The project
+# filled the rows (one with its prose rider kept, one answered DECLARED NONE) and committed them.
+# =============================================================================
+_LM_ROWS='| **Orchestrator** (this role) | `<fill in>` | `<fill in>` |
+| **Dev** | `<fill in>` | `<fill in>` default; higher for hard work |
+| **QA** | `<fill in>` | `<fill in>` |'
+_LM_FILLED='| **Orchestrator** (this role) | DECLARED NONE — this project dispatches by hand | `<fill in>` |
+| **Dev** | `m-dev` | `e-dev` default; higher for hard work |
+| **QA** | `m-qa` | `e-qa` |'
+# _lm_role <old|new|newer> — the role doc each kit ships.
+_lm_role() {
+  printf '<!-- KIT-CLASS: KIT — role workflow (a test fixture). -->\n# Orchestrator role\n\n## Model & effort contract\n\n'
+  case "$1" in
+    old) printf 'The contract (old). The table below is this project'"'"'s ladder.\n\n| Role / work class | Model | Effort |\n| --- | --- | --- |\n%s\n' "$_LM_ROWS" ;;
+    *)   printf 'The contract (%s). The ladder is process/MODELS.md.\n' "$1" ;;
+  esac
+  printf '\n- Never `max` effort, anywhere.\n\n## Session start\n\nThe %s body.\n' "$1"
+}
+_lm_models() {
+  printf '<!-- KIT-CLASS: MIXED — the ladder (a test fixture). -->\n<!-- KIT-DISPOSITION: FILL — not done until no `<fill in>` cell remains. -->\n# MODELS.md\n\nThe contract is the role doc'"'"'s.\n\n| Role / work class | Model | Effort |\n| --- | --- | --- |\n%s\n' "$_LM_ROWS"
+}
+# _lm_rows <file> — the ladder rows a file holds (the lines that open a bold label cell).
+_lm_rows() { grep -E '^\| \*\*' "$1" 2>/dev/null; }
+# _lm_pair [extra] — the pair and an adopted target that filled the ladder in its role doc; `extra` adds an edit of the
+# project's own elsewhere in the role doc. Sets KU_OLD, KU_NEW, KU_T, KU_ELSE as _ku_pair does.
+_lm_pair() {
+  _ku_pair 0.1.0 0.2.0
+  mkdir -p "$KU_OLD/.claude/roles" "$KU_NEW/.claude/roles" "$KU_NEW/process"
+  _lm_role old > "$KU_OLD/.claude/roles/orchestrator.md"
+  _lm_role new > "$KU_NEW/.claude/roles/orchestrator.md"
+  _lm_models > "$KU_NEW/process/MODELS.md"
+  _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+  rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+  local o="$KU_T/.claude/roles/orchestrator.md"
+  F="$_LM_FILLED" awk 'BEGIN { n = split(ENVIRON["F"], r, "\n") } /^\| \*\*/ { if (!d) for (i = 1; i <= n; i++) print r[i]; d = 1; next } { print }' "$o" > "$o.new" && mv "$o.new" "$o"
+  [ "$(_lm_rows "$o")" = "$_LM_FILLED" ] || _fixture_die "_lm_pair: the target's role doc did not take the filled rows"
+  [ "${1:-}" != extra ] || printf '\nA house rule this project added.\n' >> "$o"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "fill the ladder" >/dev/null 2>&1
+}
+
+# =============================================================================
+# CASE — AN UPGRADE INTO THE MOVE TAKES A FILLED LADDER TO process/MODELS.md AND REPLACES THE ROLE DOC (d), AND WHERE THE
+# PROJECT ALSO EDITED THE ROLE DOC ELSEWHERE, STILL MOVES THE ROWS AND MAKES THE ROLE DOC A MERGE ITEM THAT SAYS WHAT TO DO (e).
+# Rows: (dry) --dry-run names the move and writes nothing; (d) process/MODELS.md is added holding the project's rows byte for
+# byte under the new kit's head, orchestrator.md is the new kit's copy and is no merge item; (e) process/MODELS.md the
+# same, orchestrator.md left as it was, its new copy staged, and its item says to delete the ladder rows there because
+# they are in process/MODELS.md.
+# RED FIRST: the role doc, edited by the project and changed by the kit, is a merge item with the plain reason, and
+# process/MODELS.md is added blank.
+# =============================================================================
+case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh moves a filled ladder from orchestrator.md to process/MODELS.md verbatim, replaces the role doc when the fill was the project's only edit there, and otherwise makes it a merge item that says to delete the rows it moved; --dry-run names the move"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local cl item head_new head_got
+  head_new="$(grep -vE '^\| \*\*' <(_lm_models))"
+
+  # (dry) and (d): the fill is the project's only edit of the role doc.
+  _lm_pair
+  local snap; snap="$(_md_snap "$KU_T")"
+  _ku_run dry --dry-run --into "$KU_T"
+  [ "$(_ku_rc dry)" = 0 ] || cf "(dry) --dry-run exited $(_ku_rc dry): $(_ku_out dry)"
+  grep -F 'process/MODELS.md' "$SB_TMP/dry.out" | grep -i 'ladder' >/dev/null \
+    || cf "(dry) --dry-run does not name the ladder's move to process/MODELS.md: $(_ku_out dry)"
+  [ "$(_md_snap "$KU_T")" = "$snap" ] || cf "(dry) --dry-run changed the tree"
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "(d) the upgrade exited $(_ku_rc up): $(_ku_out up)"
+  cl="$KU_T/$KU_CHECKLIST_REL"
+  [ "$(_lm_rows "$KU_T/process/MODELS.md")" = "$_LM_FILLED" ] \
+    || cf "(d) process/MODELS.md does not hold the project's rows byte for byte: $(_lm_rows "$KU_T/process/MODELS.md" | tr '\n' '|' | cut -c1-300)"
+  head_got="$(grep -vE '^\| \*\*' "$KU_T/process/MODELS.md" 2>/dev/null)"
+  [ "$head_got" = "$head_new" ] || cf "(d) process/MODELS.md's other lines are not the new kit's: $(printf '%s' "$head_got" | tr '\n' '|' | cut -c1-200)"
+  cmp -s "$KU_T/.claude/roles/orchestrator.md" "$KU_NEW/.claude/roles/orchestrator.md" \
+    || cf "(d) orchestrator.md is not the new kit's copy: the fill was the project's only edit there, so it is replaced"
+  grep -F '.claude/roles/orchestrator.md' "$cl" | grep -F 'merge' >/dev/null \
+    && cf "(d) orchestrator.md is a merge item: $(grep -F 'orchestrator.md' "$cl" | cut -c1-240)"
+  [ ! -e "$KU_T/.kit-upgrade/files/_claude/roles/orchestrator.md.kit-new" ] || cf "(d) orchestrator.md's new copy was staged although the role doc was replaced"
+
+  # (e): the project also edited the role doc elsewhere.
+  _lm_pair extra
+  cp "$KU_T/.claude/roles/orchestrator.md" "$SB_TMP/orch.e-before"
+  _ku_run upe --into "$KU_T"
+  [ "$(_ku_rc upe)" = 0 ] || cf "(e) the upgrade exited $(_ku_rc upe): $(_ku_out upe)"
+  [ "$(_lm_rows "$KU_T/process/MODELS.md")" = "$_LM_FILLED" ] \
+    || cf "(e) process/MODELS.md does not hold the project's rows byte for byte: $(_lm_rows "$KU_T/process/MODELS.md" | tr '\n' '|' | cut -c1-300)"
+  cmp -s "$SB_TMP/orch.e-before" "$KU_T/.claude/roles/orchestrator.md" || cf "(e) the project's edited orchestrator.md was written over"
+  item="$(grep -F 'merge .claude/roles/orchestrator.md' "$cl" | head -1)"
+  [ -n "$item" ] || cf "(e) orchestrator.md is not a merge item: $(grep -c . "$cl") line(s) in the checklist"
+  [[ "$item" == *"delete the ladder rows here; they are in process/MODELS.md"* ]] \
+    || cf "(e) orchestrator.md's item does not say to delete the ladder rows there because they are in process/MODELS.md: $item"
+  [ -f "$KU_T/.kit-upgrade/files/_claude/roles/orchestrator.md.kit-new" ] || cf "(e) orchestrator.md's new copy is not staged"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — AFTER THE MOVE, THE NEXT UPGRADE OF THE ROLE DOC IS A CLEAN REPLACE AND THE LADDER IS KEPT (f).
+# The upgrade of (d) is finished; a later kit changes orchestrator.md again and ships process/MODELS.md unchanged. Rows: the
+# role doc is the later kit's copy and no merge item; process/MODELS.md keeps the project's rows; neither is staged.
+# RED FIRST: the first upgrade leaves the filled rows in the role doc, so the later one is a hand merge again.
+# =============================================================================
+case_kit_upgrade_after_the_ladder_move_replaces_the_role_doc_cleanly() {
+  cf_reset
+  make_sandbox
+  local L="after the ladder's move, the next upgrade that changes orchestrator.md replaces it as shipped, and process/MODELS.md keeps the project's rows"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local cl new2="$SB_TMP/kit-newer"
+  _lm_pair
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || _fixture_die "case_kit_upgrade_after_the_ladder_move_replaces_the_role_doc_cleanly: the first upgrade exited $(_ku_rc up): $(_ku_out up)"
+  cl="$KU_T/$KU_CHECKLIST_REL"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage the upgrade" >/dev/null 2>&1
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  git -C "$KU_T" commit -qam "mark the checklist" >/dev/null 2>&1
+  _ku_run fin --finish --into "$KU_T"
+  [ "$(_ku_rc fin)" = 0 ] || _fixture_die "case_kit_upgrade_after_the_ladder_move_replaces_the_role_doc_cleanly: --finish exited $(_ku_rc fin): $(_ku_out fin)"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "finish the upgrade" >/dev/null 2>&1
+  # The later kit: the role doc changed again, the ladder file as it shipped.
+  rm -rf "$new2"; cp -R "$KU_NEW" "$new2"
+  printf '0.3.0\n' > "$new2/process/KIT-VERSION"
+  _lm_role newer > "$new2/.claude/roles/orchestrator.md"
+  _ku_manifest "$new2"
+  local keep_new="$KU_NEW"; KU_NEW="$new2"
+  _ku_run up2 --into "$KU_T"
+  KU_NEW="$keep_new"
+  [ "$(_ku_rc up2)" = 0 ] || cf "the later upgrade exited $(_ku_rc up2): $(_ku_out up2)"
+  cmp -s "$KU_T/.claude/roles/orchestrator.md" "$new2/.claude/roles/orchestrator.md" \
+    || cf "the later upgrade did not replace orchestrator.md with its copy: $(diff "$new2/.claude/roles/orchestrator.md" "$KU_T/.claude/roles/orchestrator.md" | tr '\n' '|' | cut -c1-240)"
+  grep -F 'orchestrator.md' "$cl" 2>/dev/null | grep -F 'merge' >/dev/null && cf "the later upgrade makes orchestrator.md a merge item: $(grep -F 'orchestrator.md' "$cl" | cut -c1-240)"
+  grep -F 'process/MODELS.md' "$cl" 2>/dev/null | grep -F 'merge' >/dev/null && cf "the later upgrade makes process/MODELS.md a merge item: $(grep -F 'MODELS.md' "$cl" | cut -c1-240)"
+  [ "$(_lm_rows "$KU_T/process/MODELS.md")" = "$_LM_FILLED" ] || cf "the later upgrade changed the project's ladder rows: $(_lm_rows "$KU_T/process/MODELS.md" | tr '\n' '|')"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE MOVE SURVIVES A KILL BEFORE EACH OF ITS WRITES. process/MODELS.md is written before orchestrator.md is replaced,
+# so a kill between them leaves the rows in both files (set-models.sh refuses that tree as ladder-unmoved), never in
+# neither. Rows, after each kill: the project's rows stand in at least one of the two files; running the upgrade again
+# reaches the tree an uninterrupted run leaves, byte for byte, where they stand in process/MODELS.md alone.
+# Kill points: the boundaries, the writes around the two files and the checklist, and one in eight (_md_kill_points);
+# KIT_TEST_KILL_ALL=1 runs every write.
+# =============================================================================
+case_kit_upgrade_ladder_move_survives_a_kill_at_every_write() {
+  cf_reset
+  make_sandbox
+  local L="a kit-upgrade that moves the ladder, killed before each of its writes in turn, leaves the project's rows in orchestrator.md or process/MODELS.md, and a rerun reaches the tree an uninterrupted run leaves, with the rows in process/MODELS.md alone"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _lm_pair
+  _md_make_count_shim
+  local clean="$SB_TMP/clean" run="$SB_TMP/run" rootp pts n total o m
+  cp -R "$KU_T" "$clean"
+  _us_up "$clean"
+  [ "$_us_rc" -eq 0 ] || { cf "(control) the uninterrupted upgrade exited $_us_rc: $(printf '%s' "$_us_out" | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
+  { [ "$(_lm_rows "$clean/process/MODELS.md")" = "$_LM_FILLED" ] && [ -z "$(_lm_rows "$clean/.claude/roles/orchestrator.md")" ]; } \
+    || cf "(control) the uninterrupted upgrade did not move the rows: the kill points below would measure nothing"
+  _md_snap "$clean" > "$SB_TMP/clean.snap"
+  rm -rf "$run"; cp -R "$KU_T" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"
+  _us_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace"
+  total="$(cat "$SB_TMP/count")"
+  [ "$total" -ge 4 ] || cf "(control) the kill stand-ins counted only $total write(s) in the upgrade"
+  pts="$(_md_kill_points "$SB_TMP/trace" "$rootp" 'process/MODELS\.md|roles/orchestrator\.md|UPGRADE-CHECKLIST')"
+  for n in $pts; do
+    rm -rf "$run"; cp -R "$KU_T" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
+    _us_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" KILL_COUNT="$SB_TMP/count"
+    if [ "$_us_rc" -ne 137 ]; then cf "(write $n) exit $_us_rc, want the kill's 137"; continue; fi
+    o="$(_lm_rows "$run/.claude/roles/orchestrator.md")"; m="$(_lm_rows "$run/process/MODELS.md")"
+    [ "$o" = "$_LM_FILLED" ] || [ "$m" = "$_LM_FILLED" ] \
+      || cf "(write $n) after the kill the project's rows stand in neither file: orchestrator.md '$(printf '%s' "$o" | tr '\n' '|' | cut -c1-80)', process/MODELS.md '$(printf '%s' "$m" | tr '\n' '|' | cut -c1-80)'"
+    _us_up "$run"
+    [ "$_us_rc" -eq 0 ] || { cf "(write $n) running the killed upgrade again exited $_us_rc: $(printf '%s' "$_us_out" | tr '\n' '|' | cut -c1-300)"; continue; }
+    _md_snap "$run" > "$SB_TMP/run.snap"
+    cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(write $n) the rerun did not reach the tree an uninterrupted run leaves: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
+  done
+  echo "      (the upgrade makes $total write(s) into the project; $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them were kill points)"
+  finish "$L"
+  teardown
+}

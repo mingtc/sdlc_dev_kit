@@ -2625,7 +2625,7 @@ SITES_EOF
 }
 
 # =============================================================================
-# _model_ladder_row <orchestrator.md path> <label> — echo the row's Model-column value (the
+# _model_ladder_row <ladder file> <label> — echo the row's Model-column value (the
 # first backticked token after the label), or nothing if the row is absent or still unfilled
 # ("<fill in" prefix, so "<fill in — the cheaper model>" also reads as unfilled). LABEL is
 # matched as a bold-span PREFIX, never the whole span: some rows carry a trailing qualifier
@@ -2641,7 +2641,7 @@ _model_ladder_row() {
 }
 
 # =============================================================================
-# _model_pins_vs_ladder <agents-dir> <orchestrator.md path> — THE ADOPTED-TREE CHECK, factored
+# _model_pins_vs_ladder <agents-dir> <ladder file: process/MODELS.md> — THE ADOPTED-TREE CHECK, factored
 # to take a tree root so it can be driven against a SANDBOX FIXTURE (case_model_pins_vs_own_ladder
 # below) as well as against REAL_REPO_ROOT (case_agent_model_pins_match_their_declaration's own
 # branch).
@@ -2683,7 +2683,7 @@ MAP_EOF
   echo "SUMMARY $checked $na"
 }
 
-# _run_model_pins_vs_ladder <agents-dir> <orchestrator.md path> — the caller-side half. Called as
+# _run_model_pins_vs_ladder <agents-dir> <ladder file> — the caller-side half. Called as
 # a PLAIN STATEMENT, never wrapped in `$(...)` (that would reintroduce the exact subshell bug this
 # split exists to avoid): captures _model_pins_vs_ladder's own output (that inner capture is fine
 # to subshell — nothing in IT calls cf), then cf()s every MISMATCH line and sets the globals
@@ -2711,7 +2711,7 @@ OUT_EOF
 # on the SHIPPED tree, the kit's own pristine pattern — every pin agrees except the one
 # declared exception, named BY FILE in EXTRACTION.md. On an ADOPTED tree, that declaration
 # describes the KIT's starting position, not the project's; the project's own ladder
-# (orchestrator.md § Model & effort contract) is the authority instead, and a class whose row
+# (process/MODELS.md, under orchestrator.md § Model & effort contract) is the authority instead, and a class whose row
 # is still unfilled has nothing to check — N/A, never a silent pass on a widened rule
 # (_tree_has_lived, shared with case_ship_state so the two cannot disagree about one tree).
 # THIS ASSERTS THE SHAPE, NEVER THE VALUE: a named model here would hard-code the product fact
@@ -2743,22 +2743,21 @@ case_agent_model_pins_match_their_declaration() {
   done
   ad="$shipped"
 
-  local orch="" rd
-  for rd in "$REAL_REPO_ROOT/_claude/roles" "$REAL_REPO_ROOT/.claude/roles"; do
-    [ -f "$rd/orchestrator.md" ] && orch="$rd/orchestrator.md"
-  done
+  # The ladder is the project's own file, process/MODELS.md; the role doc holds only the contract.
+  local lad=""
+  [ -f "$REAL_REPO_ROOT/process/MODELS.md" ] && lad="$REAL_REPO_ROOT/process/MODELS.md"
 
   local lived_why; lived_why="$(_tree_has_lived)"
 
   if [ -n "$lived_why" ]; then
     # ── ADOPTED TREE: consistency against THIS PROJECT'S ladder, class by class. ──────────
-    [ -n "$orch" ] || { skp_lived "agent model pins match their declaration" "$lived_why"; teardown; return; }
+    [ -n "$lad" ] || { skp_lived "agent model pins match their declaration" "$lived_why"; teardown; return; }
 
-    _run_model_pins_vs_ladder "$ad" "$orch"
+    _run_model_pins_vs_ladder "$ad" "$lad"
     local checked="$MPL_CHECKED" na="$MPL_NA"
 
     if [ "$checked" -eq 0 ] && [ "$na" -gt 0 ] && [ -z "$_cf" ]; then
-      skp_lived "agent model pins match their declaration" "orchestrator.md's ladder rows are still '<fill in>' — model-provisioning.md § B.2 is unratified, so there is nothing yet to check the pins against"
+      skp_lived "agent model pins match their declaration" "process/MODELS.md's ladder rows are still '<fill in>' — model-provisioning.md § B.2 is unratified, so there is nothing yet to check the pins against"
       teardown
       return
     fi
@@ -2955,11 +2954,14 @@ No such class@model@'
 # =============================================================================
 # _seed_provisioning_sandbox — the fixture scripts/set-models.sh and the adopted-tree branch of
 # case_agent_model_pins_match_their_declaration both need: .claude/agents/*.md, .claude/roles/
-# orchestrator.md and .claude/workflows/{wave,tranche}-runner.js, copied from the REAL tree (never
+# orchestrator.md (the contract and its effort rider), process/MODELS.md (the ladder itself) and
+# .claude/workflows/{wave,tranche}-runner.js, copied from the REAL tree (never
 # hand-typed — a hand-typed fixture proves nothing about the shape the real files actually have)
 # into a fresh make_sandbox. Requires SB_WORK to exist (call make_sandbox first). Echoes the
-# absolute paths "AGENTS_DIR ORCH_DOC" on success, or nothing if the real tree carries none of
+# absolute paths "AGENTS_DIR LADDER" on success (LADDER is process/MODELS.md; the role doc is
+# $SB_WORK/.claude/roles/orchestrator.md), or nothing if the real tree carries none of
 # .claude//_claude — the caller SKIPs on empty, exactly as the two callers of _tree_has_lived do.
+# A real tree with the role doc and no process/MODELS.md is a fixture death, not a skip: the ladder's home is the kit's.
 # The caller reads it through $( ), where a fixture death ends only the subshell and leaves the same
 # empty output, so the caller checks the status: dead is not absent.
 #
@@ -2975,23 +2977,25 @@ _seed_provisioning_sandbox() {
     [ -d "$d/agents" ] && [ -f "$d/roles/orchestrator.md" ] && src="$d"
   done
   [ -n "$src" ] || return 0
+  [ -f "$REAL_REPO_ROOT/process/MODELS.md" ] || _fixture_die "_seed_provisioning_sandbox: the real tree has $src/roles/orchestrator.md and no process/MODELS.md, the ladder's home"
 
-  mkdir -p "$SB_WORK/.claude/agents" "$SB_WORK/.claude/roles" "$SB_WORK/.claude/workflows"
+  mkdir -p "$SB_WORK/.claude/agents" "$SB_WORK/.claude/roles" "$SB_WORK/.claude/workflows" "$SB_WORK/process"
   cp "$src/agents"/*.md "$SB_WORK/.claude/agents/" 2>/dev/null
   cp "$src/roles/orchestrator.md" "$SB_WORK/.claude/roles/orchestrator.md"
+  cp "$REAL_REPO_ROOT/process/MODELS.md" "$SB_WORK/process/MODELS.md"
   local rf f label
   for rf in wave-runner.js tranche-runner.js; do
     [ -f "$src/workflows/$rf" ] && cp "$src/workflows/$rf" "$SB_WORK/.claude/workflows/$rf"
   done
-  _reset_model_state "$SB_WORK/.claude"
-  printf '%s %s' "$SB_WORK/.claude/agents" "$SB_WORK/.claude/roles/orchestrator.md"
+  _reset_model_state "$SB_WORK/.claude" "$SB_WORK/process/MODELS.md"
+  printf '%s %s' "$SB_WORK/.claude/agents" "$SB_WORK/process/MODELS.md"
 }
 
-# _reset_model_state <.claude dir> — write the known model state described above, and die if any
+# _reset_model_state <.claude dir> <ladder file> — write the known model state described above, and die if any
 # of it did not take. The checks read the planted structure: a ladder row's cells, a pin's own
 # line, a runner's own default line.
 _reset_model_state() {
-  local cdir="$1" f label rf row
+  local cdir="$1" lad="$2" f label rf row
   for f in "$cdir"/agents/*.md; do
     [ -e "$f" ] || continue
     awk '/^model:/{print "model: seed-model"; next} /^effort:/{print "effort: seed-effort"; next} {print}' "$f" > "$f.new" && mv "$f.new" "$f"
@@ -3000,8 +3004,8 @@ _reset_model_state() {
   for label in "Orchestrator" "Refactorer" "PM-hat mint" "Spike / probe" "Dev" "QA" "XS / mechanical" "Cleanup / classifier"; do
     # The Refactorer row goes with the role when a project removes it.
     [ "$label" = Refactorer ] && _member_removed .claude/roles/refactorer.md && continue
-    _blank_ladder_row "$cdir/roles/orchestrator.md" "$label"
-    row="$(grep -E "^\| \*\*${label}" "$cdir/roles/orchestrator.md")"
+    _blank_ladder_row "$lad" "$label"
+    row="$(grep -E "^\| \*\*${label}" "$lad")"
     [[ "$row" =~ ^[^|]*\|[^|]*\|[[:space:]]*\`\<fill\ in[^\`]*\`[[:space:]]*\|[[:space:]]*\`\<fill\ in ]] \
       || _fixture_die "_reset_model_state: the ladder's '$label' row did not return to unfilled cells"
   done
@@ -3020,7 +3024,7 @@ _set_runner_defaults() {
     || _fixture_die "_set_runner_defaults: $rf's defaultModel/defaultEffort fallback lines did not take '$2'/'$3'"
 }
 
-# _blank_ladder_row <orchestrator.md path> <label> — the inverse of _fill_ladder_row: the row's
+# _blank_ladder_row <ladder file> <label> — the inverse of _fill_ladder_row: the row's
 # Model and Effort cells return to `<fill in>`, whatever they held; the trailing prose is kept.
 _blank_ladder_row() {
   local doc="$1" label="$2"
@@ -3035,7 +3039,7 @@ _blank_ladder_row() {
   ' "$doc" > "$doc.new" && mv "$doc.new" "$doc"
 }
 
-# _fill_ladder_row <orchestrator.md path> <label> <model> <effort> — a TEST-ONLY filler, deliberately
+# _fill_ladder_row <ladder file> <label> <model> <effort> — a TEST-ONLY filler, deliberately
 # NOT scripts/set-models.sh: a fixture built with the tool under test would make a broken tool build
 # its own passing fixture. Same literal-substring shape as set-models.sh's kit_set_ladder_row, typed
 # fresh here so the two cannot share a bug.
@@ -3072,38 +3076,38 @@ _fill_ladder_row() {
 case_model_pins_vs_own_ladder() {
   cf_reset
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "the adopted-tree ladder check, driven over a sandbox" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
 
   local failures=""
 
   # (a) UNIFORM PIN, UNFILLED LADDER — every worker pinned to one model, the ladder left unfilled. Every *-worker.md forced to one
-  #     model; orchestrator.md is left exactly as shipped (every row still `<fill in>`).
+  #     model; process/MODELS.md is left exactly as shipped (every row still `<fill in>`).
   local f
   for f in "$ad"/*.md; do
     awk '/^model:/{print "model: sonnet"; next} /^effort:/{print "effort: medium"; next} {print}' "$f" > "$f.new" && mv "$f.new" "$f"
   done
   local checked na
   cf_reset
-  _run_model_pins_vs_ladder "$ad" "$orch"; checked="$MPL_CHECKED"; na="$MPL_NA"
+  _run_model_pins_vs_ladder "$ad" "$lad"; checked="$MPL_CHECKED"; na="$MPL_NA"
   { [ "$checked" -eq 0 ] && [ "$na" -gt 0 ] && [ -z "$_cf" ]; } \
     || failures="$failures (a) uniform-pin/unfilled-ladder: checked=$checked na=$na cf='$_cf', want checked=0 na>0 cf=''."
 
   # (b) A RATIFIED LADDER MATCHING THE PINS EXACTLY. dev-worker.md is already `sonnet`/`medium`
   #     from (a); fill the Dev row to match, leave the rest unfilled so this arm's checked/na
   #     split proves the LOOP, not just one row.
-  _fill_ladder_row "$orch" "Dev" "sonnet" "medium"
+  _fill_ladder_row "$lad" "Dev" "sonnet" "medium"
   cf_reset
-  _run_model_pins_vs_ladder "$ad" "$orch"; checked="$MPL_CHECKED"; na="$MPL_NA"
+  _run_model_pins_vs_ladder "$ad" "$lad"; checked="$MPL_CHECKED"; na="$MPL_NA"
   { [ "$checked" -eq 1 ] && [ -z "$_cf" ]; } \
     || failures="$failures (b) ratified-and-matching: checked=$checked cf='$_cf', want checked=1 cf=''."
 
   # (c) A MISMATCH — move the ladder's QA row to a DIFFERENT model than qa-worker.md's pin
   #     (still sonnet/medium from (a)); the check must name the class, never pass silently.
-  _fill_ladder_row "$orch" "QA" "opus" "high"
+  _fill_ladder_row "$lad" "QA" "opus" "high"
   cf_reset
-  _run_model_pins_vs_ladder "$ad" "$orch"; checked="$MPL_CHECKED"; na="$MPL_NA"
+  _run_model_pins_vs_ladder "$ad" "$lad"; checked="$MPL_CHECKED"; na="$MPL_NA"
   case "$_cf" in
     *"'QA'"*"opus"*"sonnet"*) : ;;
     *) failures="$failures (c) a QA row (opus) disagreeing with qa-worker.md's pin (sonnet) was not reported by name: cf='$_cf'." ;;
@@ -3128,8 +3132,8 @@ case_model_pins_vs_own_ladder() {
 case_set_models_class_rewrites_pin_and_ladder_only() {
   cf_reset
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh --class rewrites exactly its pin and ladder row" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --class rewrites exactly its pin and ladder row"; teardown; return; }
@@ -3139,11 +3143,13 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
   # test-only _fill_ladder_row / an inline awk, never scripts/set-models.sh itself — a broken
   # tool must not be able to build its own passing expectation). Diffing the REAL post-call tree
   # against this expected tree makes "nothing else changed" a property of the whole tree.
-  local expected="$SB_TMP/claude.expected"
-  cp -R "$SB_WORK/.claude" "$expected"
+  # The ladder is process/MODELS.md, outside .claude/: its expected copy sits beside the tree's, and the role doc
+  # (.claude/roles/orchestrator.md, the contract and its rider) is in the tree, so the diff proves it untouched.
+  local expected="$SB_TMP/claude.expected" exp_lad="$SB_TMP/MODELS.expected"
+  cp -R "$SB_WORK/.claude" "$expected"; cp "$lad" "$exp_lad"
   awk '/^model:/{print "model: test-model-x"; next} /^effort:/{print "effort: xhigh"; next} {print}' \
     "$expected/agents/dev-worker.md" > "$expected/agents/dev-worker.md.new" && mv "$expected/agents/dev-worker.md.new" "$expected/agents/dev-worker.md"
-  _fill_ladder_row "$expected/roles/orchestrator.md" "Dev" "test-model-x" "xhigh"
+  _fill_ladder_row "$exp_lad" "Dev" "test-model-x" "xhigh"
 
   local out rc
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model test-model-x --effort xhigh 2>&1 )"; rc=$?
@@ -3151,19 +3157,21 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
 
   grep -qx 'model: test-model-x' "$ad/dev-worker.md" && grep -qx 'effort: xhigh' "$ad/dev-worker.md" \
     || cf "dev-worker.md was not rewritten to model=test-model-x effort=xhigh: $(grep -E '^model:|^effort:' "$ad/dev-worker.md" 2>/dev/null | tr '\n' ' ')"
-  grep -qF '| **Dev** | `test-model-x` | `xhigh`' "$orch" \
-    || cf "orchestrator.md's Dev row was not rewritten: $(grep '^| \*\*Dev\*\*' "$orch" 2>/dev/null)"
+  grep -qF '| **Dev** | `test-model-x` | `xhigh`' "$lad" \
+    || cf "process/MODELS.md's Dev row was not rewritten: $(grep '^| \*\*Dev\*\*' "$lad" 2>/dev/null)"
 
   # The record set-models.sh keeps beside the pins is the one other file the call writes: its body
   # is asserted by hand here, and the whole-tree diff leaves it out.
   local d; d="$(diff -r -x model-pins.record "$expected" "$SB_WORK/.claude" 2>&1)"
   [ -z "$d" ] \
-    || cf "the tree differs from EXACTLY dev-worker.md's pin and orchestrator.md's Dev row changing: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
+    || cf "the tree differs from EXACTLY dev-worker.md's pin changing (orchestrator.md is not written): $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
+  d="$(diff "$exp_lad" "$lad" 2>&1)"
+  [ -z "$d" ] || cf "process/MODELS.md differs from EXACTLY its Dev row changing: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
   local recbody; recbody="$(grep -v '^#' "$SB_WORK/.claude/model-pins.record" 2>/dev/null)"
   [ "$recbody" = "$(printf 'dev-worker.md\ttest-model-x\txhigh')" ] \
     || cf "model-pins.record does not name exactly dev-worker.md at test-model-x/xhigh: $(printf '%s' "$recbody" | tr '\n' '|')"
 
-  finish "set-models.sh --class dev rewrites dev-worker.md's pin and orchestrator.md's Dev row, and no other file under .claude/"
+  finish "set-models.sh --class dev rewrites dev-worker.md's pin and process/MODELS.md's Dev row, and no other file under .claude/ or of the ladder (orchestrator.md is left as it was)"
   teardown
 }
 
@@ -3174,8 +3182,8 @@ case_set_models_class_rewrites_pin_and_ladder_only() {
 case_set_models_all_rewrites_runners_too() {
   cf_reset
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh --all rewrites the runner defaults too" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --all rewrites the runner defaults too"; teardown; return; }
@@ -3199,8 +3207,8 @@ case_set_models_all_rewrites_runners_too() {
     && cf "a runner still carries a model hint the script does not write: $(grep -nE "model: '" "$wr" "$tr_" | cut -c1-120 | tr '\n' '|')"
   grep -qx 'model: test-all-model' "$ad/dev-worker.md" \
     || cf "dev-worker.md was not moved to test-all-model by --all"
-  grep -qF '| **QA** | `test-all-model`' "$orch" \
-    || cf "orchestrator.md's QA row was not moved to test-all-model by --all"
+  grep -qF '| **QA** | `test-all-model`' "$lad" \
+    || cf "process/MODELS.md's QA row was not moved to test-all-model by --all"
 
   local recbody; recbody="$(grep -v '^#' "$SB_WORK/.claude/model-pins.record" 2>/dev/null)"
   case "$recbody" in *dev-worker.md$'\t'test-all-model$'\t'xhigh*) : ;; *) cf "model-pins.record does not record dev-worker.md at test-all-model/xhigh: $(printf '%s' "$recbody" | tr '\n' '|')" ;; esac
@@ -3237,14 +3245,14 @@ case_set_models_all_rewrites_runners_too() {
 case_set_models_unknown_class_refuses() {
   cf_reset
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh refuses an unknown class, countably and without writing" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh refuses an unknown class, countably and without writing"; teardown; return; }
 
   local snapshot="$SB_TMP/claude.before2"
-  cp -R "$SB_WORK/.claude" "$snapshot"
+  cp -R "$SB_WORK/.claude" "$snapshot"; cp "$lad" "$SB_TMP/ladder.before2"
 
   local out rc
   out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-unknown" ./scripts/set-models.sh --class not-a-real-class --model x --effort high 2>&1 )"; rc=$?
@@ -3261,6 +3269,7 @@ case_set_models_unknown_class_refuses() {
   local d; d="$(diff -r "$snapshot" "$SB_WORK/.claude" 2>&1)"
   [ -z "$d" ] \
     || cf "an unknown class still changed a file under .claude/: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
+  cmp -s "$SB_TMP/ladder.before2" "$lad" || cf "an unknown class still changed process/MODELS.md"
 
   # (slug) --class takes the slug --list prints, never the ladder row's own name, and --help says so
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class 'PM-hat mint' --model x --effort high 2>&1 )"; rc=$?
@@ -3290,8 +3299,8 @@ case_set_models_unknown_class_refuses() {
 case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   cf_reset
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh --all skips a removed role and is all-or-nothing" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --all skips a removed role and is all-or-nothing"; teardown; return; }
@@ -3301,26 +3310,27 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   local snapshot="$SB_TMP/claude.before-b"
   cp "$ad/dev-worker.md" "$SB_TMP/dev-worker.orig"
   awk '!/^model:/' "$ad/dev-worker.md" > "$ad/dev-worker.md.new" && mv "$ad/dev-worker.md.new" "$ad/dev-worker.md"
-  cp -R "$SB_WORK/.claude" "$snapshot"
+  cp -R "$SB_WORK/.claude" "$snapshot"; cp "$lad" "$SB_TMP/ladder.before-b"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(b) --all over a pin with no model: line exited 0"
   local d; d="$(diff -r "$snapshot" "$SB_WORK/.claude" 2>&1)"
   [ -z "$d" ] || cf "(b) the refused --all still changed files: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
+  cmp -s "$SB_TMP/ladder.before-b" "$lad" || cf "(b) the refused --all still changed process/MODELS.md"
   cp "$SB_TMP/dev-worker.orig" "$ad/dev-worker.md"
 
   # (a) the project removed the Refactorer role.
   rm -f "$ad/refactorer-worker.md"
-  local refrow; refrow="$(grep -E '^\| \*\*Refactorer' "$orch")"
+  local refrow; refrow="$(grep -E '^\| \*\*Refactorer' "$lad")"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) --all exited $rc with the Refactorer removed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -i 'refactorer' | grep -i 'skipped' >/dev/null \
     || cf "(a) --all does not say it skipped the removed Refactorer: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   [ -n "$refrow" ] || cf "(a) the fixture's Refactorer ladder row is absent before the run"
-  grep -qE '^\| \*\*Refactorer' "$orch" && cf "(a) the removed role's blank ladder row is still in the ladder"
+  grep -qE '^\| \*\*Refactorer' "$lad" && cf "(a) the removed role's blank ladder row is still in the ladder"
   printf '%s' "$out" | grep -i 'refactorer' | grep -i 'row' | grep -i 'removed' >/dev/null \
     || cf "(a) --all does not say it removed the blank Refactorer ladder row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   grep -qx 'model: m-a' "$ad/dev-worker.md" || cf "(a) dev-worker.md was not moved to m-a"
-  _run_model_pins_vs_ladder "$ad" "$orch"
+  _run_model_pins_vs_ladder "$ad" "$lad"
   [ "${MPL_CHECKED:-0}" -ge 1 ] || cf "(a) the ladder/pin comparison checked no class"
   [ -f "$ad/refactorer-worker.md" ] && cf "(a) --all recreated the removed pin file"
 
@@ -3339,35 +3349,35 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
 case_set_models_removed_role_ladder_row_goes_only_while_blank() {
   cf_reset
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh drops a removed role's blank ladder row only" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   [ -x "$SB_WORK/scripts/set-models.sh" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "set-models.sh drops a removed role's blank ladder row only"; teardown; return; }
-  [ -f "$ad/refactorer-worker.md" ] && grep -qE '^\| \*\*Refactorer' "$orch" || { skp "set-models.sh drops a removed role's blank ladder row only" "this tree ships no Refactorer pin or ladder row"; teardown; return; }
+  [ -f "$ad/refactorer-worker.md" ] && grep -qE '^\| \*\*Refactorer' "$lad" || { skp "set-models.sh drops a removed role's blank ladder row only" "this tree ships no Refactorer pin or ladder row"; teardown; return; }
   local out rc after
   rm -f "$ad/refactorer-worker.md"
-  cp "$orch" "$SB_TMP/orch.filled"
-  _fill_ladder_row "$SB_TMP/orch.filled" Refactorer m-keep e-keep
-  grep -qF '`m-keep`' "$SB_TMP/orch.filled" || _fixture_die "the test filler did not fill the Refactorer row"
+  cp "$lad" "$SB_TMP/lad.filled"
+  _fill_ladder_row "$SB_TMP/lad.filled" Refactorer m-keep e-keep
+  grep -qF '`m-keep`' "$SB_TMP/lad.filled" || _fixture_die "the test filler did not fill the Refactorer row"
 
   # (a) blank row.
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) --all exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  grep -qE '^\| \*\*Refactorer' "$orch" && cf "(a) the blank Refactorer row is still in the ladder"
-  grep -E '^\| \*\*Dev' "$orch" | grep -F '`m-a`' >/dev/null || cf "(a) the Dev row was not written"
+  grep -qE '^\| \*\*Refactorer' "$lad" && cf "(a) the blank Refactorer row is still in the ladder"
+  grep -E '^\| \*\*Dev' "$lad" | grep -F '`m-a`' >/dev/null || cf "(a) the Dev row was not written"
   printf '%s' "$out" | grep -i 'refactorer' | grep -i 'row' | grep -i 'removed' >/dev/null \
     || cf "(a) the output does not say the row was removed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  cp "$orch" "$SB_TMP/orch.once"
+  cp "$lad" "$SB_TMP/lad.once"
   ( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-a --effort medium >/dev/null 2>&1 ); rc=$?
   [ "$rc" -eq 0 ] || cf "(a) the second --all exited $rc"
-  cmp -s "$SB_TMP/orch.once" "$orch" || cf "(a) a second --all changed the ladder"
+  cmp -s "$SB_TMP/lad.once" "$lad" || cf "(a) a second --all changed the ladder"
 
   # (b) filled row.
-  cp "$SB_TMP/orch.filled" "$orch"
+  cp "$SB_TMP/lad.filled" "$lad"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-b --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) --all exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  after="$(grep -E '^\| \*\*Refactorer' "$orch")"
-  [ "$after" = "$(grep -E '^\| \*\*Refactorer' "$SB_TMP/orch.filled")" ] || cf "(b) the filled Refactorer row was changed or removed: $after"
+  after="$(grep -E '^\| \*\*Refactorer' "$lad")"
+  [ "$after" = "$(grep -E '^\| \*\*Refactorer' "$SB_TMP/lad.filled")" ] || cf "(b) the filled Refactorer row was changed or removed: $after"
   printf '%s' "$out" | grep -i 'refactorer' | grep -i 'left' >/dev/null \
     || cf "(b) the output does not say the filled row was left: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
 
@@ -3430,11 +3440,11 @@ case_set_models_and_kit_upgrade_help_name_the_surplus_argument_exit() {
 case_model_seam_fixtures_ignore_live_model_state() {
   cf_reset
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "the model-seam fixture ignores the live tree's model state" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local before="$SB_TMP/seed.before" used="$SB_TMP/used-tree" real_root="$REAL_REPO_ROOT" d out rc
-  cp -R "$SB_WORK/.claude" "$before"
+  cp -R "$SB_WORK/.claude" "$before"; cp "$lad" "$SB_TMP/seed.ladder.before"
 
   # A copy of the real tree's harness directory, then the seam run over it the way an adopter runs it.
   mkdir -p "$used"
@@ -3442,21 +3452,24 @@ case_model_seam_fixtures_ignore_live_model_state() {
     [ -d "$d/agents" ] && cp -R "$d" "$used/$(basename "$d")"
   done
   cp -R "$REAL_SCRIPTS" "$used/scripts"
+  mkdir -p "$used/process" && cp "$real_root/process/MODELS.md" "$used/process/MODELS.md"
   out="$( cd "$used" && ./scripts/set-models.sh --all --model used-model --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "set-models.sh --all refused over the copy of the real tree: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  grep -rq 'used-model' "$used"/.claude "$used"/_claude 2>/dev/null \
+  grep -rq 'used-model' "$used"/.claude "$used"/_claude 2>/dev/null && grep -q 'used-model' "$used/process/MODELS.md" \
     || _fixture_die "set-models.sh --all left no 'used-model' in the copy — the precondition this case needs did not take"
 
   # Seed again, from the used tree.
-  rm -rf "$SB_WORK/.claude"
+  rm -rf "$SB_WORK/.claude" "$SB_WORK/process/MODELS.md"
   REAL_REPO_ROOT="$used"
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   REAL_REPO_ROOT="$real_root"
   local d2; d2="$(diff -r "$before" "$SB_WORK/.claude" 2>&1)"
   [ -z "$d2" ] \
     || cf "the seeded sandbox differs when the real tree ran set-models.sh --all: $(printf '%s' "$d2" | tr '\n' '|' | cut -c1-300)"
-  grep -rq 'used-model' "$SB_WORK/.claude" 2>/dev/null \
+  grep -rq 'used-model' "$SB_WORK/.claude" "$lad" 2>/dev/null \
     && cf "the seeded sandbox carries the used tree's model into the fixture"
+  d2="$(diff "$SB_TMP/seed.ladder.before" "$lad" 2>&1)"
+  [ -z "$d2" ] || cf "the seeded ladder (process/MODELS.md) differs when the real tree ran set-models.sh --all: $(printf '%s' "$d2" | tr '\n' '|' | cut -c1-300)"
 
   finish "the model-seam fixture seeds the same sandbox from a tree that already ran set-models.sh --all as from one that did not"
   teardown
@@ -3468,14 +3481,14 @@ case_model_seam_fixtures_ignore_live_model_state() {
 case_set_models_list_changes_nothing() {
   cf_reset
   make_sandbox
-  local ad orch
-  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad orch <<<"$_seeded"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh --list changes nothing" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --list changes nothing"; teardown; return; }
 
   local snapshot="$SB_TMP/claude.before3"
-  cp -R "$SB_WORK/.claude" "$snapshot"
+  cp -R "$SB_WORK/.claude" "$snapshot"; cp "$lad" "$SB_TMP/ladder.before3"
 
   local out rc
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --list 2>&1 )"; rc=$?
@@ -3485,8 +3498,74 @@ case_set_models_list_changes_nothing() {
   local d; d="$(diff -r "$snapshot" "$SB_WORK/.claude" 2>&1)"
   [ -z "$d" ] \
     || cf "--list changed a file under .claude/: $(printf '%s' "$d" | tr '\n' '|' | cut -c1-300)"
+  cmp -s "$SB_TMP/ladder.before3" "$lad" || cf "--list changed process/MODELS.md"
 
   finish "set-models.sh --list exits 0, names the classes, and changes no file"
+  teardown
+}
+
+# =============================================================================
+# CASE — set-models.sh READS THE LADDER FROM process/MODELS.md, AND REFUSES A TREE WHERE THAT HOME IS MISSING OR THE
+# ROWS ARE STILL IN THE ROLE DOC. The ladder is the project's own file, so an upgrade never replaces it; the role doc keeps
+# the contract and its rider. Rows, each on a fresh copy of the seeded sandbox, each refusal exiting 1 with a Next:, one
+# refusal= record and no file changed:
+#   (missing)  no process/MODELS.md: --class and --list refuse as ladder-home-missing, naming the file;
+#   (empty)    a process/MODELS.md with no ladder row: the same refusal;
+#   (unmoved)  ladder rows in orchestrator.md § Model & effort contract beside a filled home: ladder-unmoved, naming both
+#              files, so two tables never both stand;
+#   (runners)  --runners reads no ladder, and writes the runners with the home missing.
+# RED FIRST: set-models.sh reads orchestrator.md's table, so (missing) and (empty) write it and (unmoved) writes it too.
+# =============================================================================
+case_set_models_refuses_a_missing_or_unmoved_ladder_home() {
+  cf_reset
+  make_sandbox
+  local L="set-models.sh refuses a missing or rowless process/MODELS.md as ladder-home-missing and ladder rows left in orchestrator.md as ladder-unmoved, each with a Next:, a record and no file changed; --runners needs no ladder"
+  local ad lad
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
+  if [ -z "$ad" ]; then skp "$L" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
+  [ -x "$SB_WORK/scripts/set-models.sh" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "$L"; teardown; return; }
+  local orch="$SB_WORK/.claude/roles/orchestrator.md" base="$SB_TMP/sm-base" row out rc rule n
+  grep -qE '^\| \*\*Dev' "$lad" || _fixture_die "case_set_models_refuses_a_missing_or_unmoved_ladder_home: the seeded process/MODELS.md has no Dev row"
+  # The precondition, set rather than assumed: the role doc holds no ladder row (the table lives in process/MODELS.md).
+  awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } !(s && /^\| \*\*/) { print }' "$orch" > "$orch.new" && mv "$orch.new" "$orch"
+  awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\| \*\*/ { f = 1 } END { exit !f }' "$orch" \
+    && _fixture_die "case_set_models_refuses_a_missing_or_unmoved_ladder_home: the sandbox's orchestrator.md still holds ladder rows after they were removed"
+  cp -R "$SB_WORK" "$base"
+  # <row>;<rule>;<set-models arguments>
+  while IFS=';' read -r row rule args; do
+    [ -n "$row" ] || continue
+    rm -rf "$SB_WORK" && cp -R "$base" "$SB_WORK"
+    case "$row" in
+      missing*) rm -f "$SB_WORK/process/MODELS.md" ;;
+      empty)    awk '!/^\| \*\*/' "$base/process/MODELS.md" > "$SB_WORK/process/MODELS.md" ;;
+      unmoved)  awk '{ print } /^## Model & effort contract/ { print ""; print "| Role / work class | Model | Effort |"; print "| --- | --- | --- |"; print "| **Dev** | `m-old` | `e-old` |" }' \
+                  "$base/.claude/roles/orchestrator.md" > "$SB_WORK/.claude/roles/orchestrator.md" ;;
+    esac
+    cp -R "$SB_WORK" "$SB_TMP/sm-before"
+    rm -rf "$SB_TMP/sm-rec"
+    # shellcheck disable=SC2086
+    out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/sm-rec" ./scripts/set-models.sh $args 2>&1 )"; rc=$?
+    [ "$rc" -eq 1 ] || cf "($row) exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    printf '%s\n' "$out" | grep -F 'process/MODELS.md' >/dev/null || cf "($row) the refusal does not name process/MODELS.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    [ "$row" != unmoved ] || printf '%s\n' "$out" | grep -F 'orchestrator.md' >/dev/null || cf "($row) the refusal does not name orchestrator.md, where the rows still are: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    printf '%s\n' "$out" | grep '^Next:' >/dev/null || cf "($row) the refusal names no Next:: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    n="$(cat "$SB_TMP/sm-rec"/*.tsv 2>/dev/null | grep -c "refusal=$rule" || true)"
+    [ "${n:-0}" -eq 1 ] || cf "($row) $n record(s) carry refusal=$rule, want 1: $(cat "$SB_TMP/sm-rec"/*.tsv 2>/dev/null | tr '\n' '|' | cut -c1-240)"
+    diff -r -x .git "$SB_TMP/sm-before" "$SB_WORK" >/dev/null 2>&1 \
+      || cf "($row) the refused run changed the tree: $(diff -r -x .git "$SB_TMP/sm-before" "$SB_WORK" 2>&1 | head -4 | tr '\n' '|' | cut -c1-240)"
+    rm -rf "$SB_TMP/sm-before"
+  done <<'SM_HOME_ROWS'
+missing;ladder-home-missing;--class dev --model m-x --effort high
+missing-list;ladder-home-missing;--list
+missing-all;ladder-home-missing;--all --model m-x --effort high
+empty;ladder-home-missing;--class dev --model m-x --effort high
+unmoved;ladder-unmoved;--class dev --model m-x --effort high
+SM_HOME_ROWS
+  # (runners) the runner fallback is no ladder row: it is written with the home missing.
+  rm -rf "$SB_WORK" && cp -R "$base" "$SB_WORK" && rm -f "$SB_WORK/process/MODELS.md"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --runners --model m-r --effort high 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(runners) --runners with no process/MODELS.md exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  finish "$L"
   teardown
 }
 
