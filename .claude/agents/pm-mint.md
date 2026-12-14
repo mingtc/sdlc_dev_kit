@@ -14,7 +14,7 @@ helpers); this file is only the standing riders.
 
 ## Read order (before writing anything)
 
-`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/pm.md` → the source material (a study, a handoff,
+`AGENTS.md` (unless it is already in your context) → `.claude/roles/pm.md` → the source material (a study, a handoff,
 a bug report), with `PROJECT.md` by the sections the role doc names (read the section a step cites). When you are revising an existing issue, **its current AC is the contract** you
 are amending — say what changed and why.
 

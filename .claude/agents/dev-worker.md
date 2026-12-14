@@ -14,7 +14,7 @@ policy from it — follow it.
 
 ## Read order (before changing anything)
 
-`AGENTS.md` (your fresh context has not loaded it) → `.claude/roles/dev.md` → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC is the
+`AGENTS.md` (unless it is already in your context) → `.claude/roles/dev.md` → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC is the
 contract**; anything outside the AC is out of scope for this pickup.
 
 ## You are a leaf worker
