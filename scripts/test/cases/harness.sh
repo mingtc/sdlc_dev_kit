@@ -376,6 +376,74 @@ case_shipped_membership_tests_do_not_pipe_a_list() {
 }
 
 # =============================================================================
+# CASE — EVERY CLONE THE HARNESS MAKES READS THROUGH GIT'S TRANSPORT.
+#
+# A clone of a local path copies or hardlinks the source's object files, and races whatever
+# rewrites them: on git 2.54.0 a push detaches a `repack -d` that replaces a pack mid-copy, and
+# the clone dies on "hardlink different from source". `--no-local`, or a `file://` source, reads
+# through upload-pack, which copies no file. So every `git … clone` line the harness and the
+# add-ons' cases hold carries one of the two; the fix is per clone, not a git config for the run.
+# Blind spot: a clone whose command is not spelt `git` (a variable, a wrapper) is not read.
+# =============================================================================
+_local_clone_rows() {  # [all] <file>… — each clone line with neither guard ("all": every clone line; a wrapped command is named by its first line)
+  local mode=""; [ "${1:-}" = all ] && { mode=all; shift; }
+  LC_ALL=C awk -v mode="$mode" '
+    FNR == 1 { buf = "" }
+    {
+      if (buf == "") start = FNR
+      if ($0 ~ /\\$/) { buf = buf substr($0, 1, length($0) - 1) " "; next }
+      t = buf $0; buf = ""
+      if (t ~ /^[[:space:]]*#/) next
+      r = t
+      while (match(r, /(^|[^A-Za-z0-9_.\/-])git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+clone[[:space:]]/)) {
+        seg = substr(r, RSTART + RLENGTH); r = seg
+        if (match(seg, /&&|\|\||[;|)]/)) seg = substr(seg, 1, RSTART - 1)
+        if (mode == "all" || (seg !~ /(^|[[:space:]])--no-local([[:space:]]|$)/ && seg !~ /file:\/\//)) { print FILENAME ":" start ": " t; break }
+      }
+    }' "$@"
+}
+
+case_every_harness_clone_reads_through_the_transport() {
+  cf_reset
+  local sample rows files all
+  sample="$(mktemp "${TMPDIR:-/tmp}/local-clone.XXXXXX")"
+  # INSTRUMENT: six clones with no guard, each spelt differently, and five lines it must pass.
+  # Written with @G@ for the command, so this file's own text is not a clone line the census reads.
+  sed 's/@G@/git/g' > "$sample" <<'SAMPLE'
+  @G@ clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1   # HAZARD plain
+  @G@ -c core.autocrlf=true clone -q "$1" "$2" 2>"$d/e" && return 0   # HAZARD an option before clone
+  ( cd "$t" && @G@ clone -q . "$t/c" ) >/dev/null 2>&1 || _fixture_die "not a file:// clone"   # HAZARD a guard word after the command
+  @G@ clone -q \
+    "$SB_ORIGIN" "$o"   # HAZARD wrapped
+  x="$(@G@ -C "$d" clone -q "$SB_ORIGIN" "$o")"   # HAZARD in a substitution
+  @G@ clone -q --no-local "$a" "$b" && @G@ clone -q "$c" "$d"   # HAZARD the second of two
+  @G@ clone -q --no-local "$SB_ORIGIN" "$other" \
+    >/dev/null 2>&1   # CURE wrapped
+  @G@ clone -q --depth 1 "file://$SB_ORIGIN" "$sh"   # CURE file://
+  # @G@ clone -q "$SB_ORIGIN" "$other"   CURE a comment
+  printf '%s\n' "$out" | grep -F 'not the root of a @G@ clone' >/dev/null   # CURE prose
+  @G@ clone -q --no-local "$a" "$b" && @G@ clone -q --no-local "$c" "$d"   # CURE both guarded
+SAMPLE
+  rows="$(_local_clone_rows "$sample")"
+  { [ "$(printf '%s\n' "$rows" | grep -c HAZARD)" -eq 6 ] && ! printf '%s\n' "$rows" | grep CURE >/dev/null; } \
+    || _fixture_die "case_every_harness_clone_reads_through_the_transport: the census flagged $(printf '%s\n' "$rows" | grep -c HAZARD) of the 6 unguarded clones and $(printf '%s\n' "$rows" | grep -c CURE) of the 5 lines it must pass, so it would be green over the hazard or red over the cure. Rows: $rows"
+  rm -f "$sample"
+
+  files="$(ls "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR"/cases/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh 2>/dev/null || true)"
+  # INSTRUMENT: read with no guard honoured, the population must hold clones, or the census reads nothing.
+  # shellcheck disable=SC2086
+  all="$(_local_clone_rows all $files | grep -c . || true)"
+  [ "${all:-0}" -ge 1 ] \
+    || _fixture_die "case_every_harness_clone_reads_through_the_transport: found no clone line in the harness or the add-ons' cases ($(printf '%s\n' "$files" | grep -c .) files read), which hold several; the census no longer reads them."
+  # shellcheck disable=SC2086
+  rows="$(_local_clone_rows $files)"
+  [ -z "$rows" ] \
+    || cf "$(printf '%s\n' "$rows" | grep -c .) of the $all clone lines in the harness and the add-ons' cases clone a local path with neither --no-local nor a file:// source; such a clone copies the source's object files and loses to a repack that replaces them (git 2.54.0: 'hardlink different from source'). Add --no-local to each: $(printf '%s' "$rows" | sed "s|$REAL_REPO_ROOT/||" | cut -c1-160 | tr '\n' ' ' | cut -c1-1800)"
+
+  finish "every clone line in the harness and the add-ons' cases ($all read) carries --no-local or a file:// source, so none copies a repository's object files; the census flags a plain, wrapped, optioned, substituted and second-of-two clone and passes the two guards, a comment and prose"
+}
+
+# =============================================================================
 # CASE — EVERY LANDING PROLOGUE IS THE WHOLE FOUR-STEP.
 #
 # The prologues are deliberately not one helper: most use a CARD slug that differs from the

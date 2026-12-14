@@ -1980,7 +1980,7 @@ case_upgrade_seat_landing_recipe_keeps_what_another_seat_landed_between_two_land
     || cf "(a) the first landing did not print a Deleted: line naming dropped.txt: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
 
   _ku_other_lands() {   # <shell commands run in a checkout of the trunk> — another seat lands them as one commit
-    [ -d "$other" ] || git clone -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+    [ -d "$other" ] || git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
     git -C "$other" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
     ( cd "$other" && eval "$1" ) >/dev/null 2>&1 \
       && git -C "$other" add -A >/dev/null 2>&1 \
@@ -2261,7 +2261,7 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   sandbox_hat_declare
   # SEED's day-one blanks, each in the shape arm [g] reads.
   perl -i -pe 'BEGIN{$c=0} $o=/<!--/; $x=/-->/; unless($c||$o){ s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $c=1 if $o&&!$x; $c=0 if $x;' "$SB_WORK/PROJECT.md"
-  perl -0777 -pe 's/<!--.*?-->\n?//gs; s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge' \
+  perl -0777 -pe 's/<!--.*?-->\n?//gs; s{<([^<>\s][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge' \
     "$SB_WORK/process/templates/AGENTS-adapter.template.md" > "$SB_WORK/AGENTS.md"
   printf '# fixture\n\nHow it is developed: [AGENTS.md](AGENTS.md).\n' > "$SB_WORK/README.md"
   _cb_g_declare_empty_seams
@@ -2273,6 +2273,8 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   out="$(cb_run)"
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
     || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: the built project is not graduated: $(printf '%s\n' "$out" | _cb_g_section | grep -v '✓' | tr '\n' '|' | cut -c1-600)"
+  printf '%s\n' "$out" | _cb_g_section | grep 'ADAPTER BLANKS:' | grep -F '✓' >/dev/null \
+    || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: the built adapter still holds a blank its template ships: $(printf '%s\n' "$out" | _cb_g_section | grep 'ADAPTER BLANKS:' | cut -c1-400)"
 
   local fn="$SB_TMP/notes-items.sh" notes="$SB_WORK/process/KIT-RELEASE-NOTES.md" hist="$SB_WORK/process/KIT-RELEASE-HISTORY.md" rows want got=0 who cmd v
   sed -n '/^notes_items() {/,/^}/p' "$SB_WORK/scripts/kit-upgrade.sh" > "$fn"

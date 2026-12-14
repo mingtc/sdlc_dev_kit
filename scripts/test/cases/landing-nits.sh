@@ -53,7 +53,7 @@ case_a_push_that_lost_a_race_is_retried_after_a_random_pause_within_the_bound() 
   if [ ! -f "$lib" ]; then skp "$L" "scripts/lib/push-retry.sh absent"; teardown; return; fi
   publish_sandbox
   real="$(command -v git)"
-  git clone -q "$SB_ORIGIN" "$SB_TMP/ln-other" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not clone the origin"
+  git clone --no-local -q "$SB_ORIGIN" "$SB_TMP/ln-other" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not clone the origin"
   git -C "$SB_TMP/ln-other" config user.email t@sandbox.invalid; git -C "$SB_TMP/ln-other" config user.name t
   _ln_shim_dir "$bin"
   cat > "$bin/sleep" <<'SHIM'
@@ -435,7 +435,7 @@ case_a_push_that_loses_a_real_server_side_race_is_retried_and_lands() {
   publish_sandbox
   real="$(command -v git)"
   rm -rf "$D"; mkdir -p "$D"
-  git clone -q "$SB_ORIGIN" "$SB_TMP/ln-other2" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not clone the origin"
+  git clone --no-local -q "$SB_ORIGIN" "$SB_TMP/ln-other2" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not clone the origin"
   git -C "$SB_TMP/ln-other2" config user.email t@sandbox.invalid; git -C "$SB_TMP/ln-other2" config user.name t
   # (a) the first push to reach the hook takes `held` and waits (at most 30 s) for `go`; any other push passes at once.
   printf '#!/bin/sh\nD=%s\nif mkdir "$D/held" 2>/dev/null; then n=0; while [ ! -e "$D/go" ] && [ "$n" -lt 150 ]; do sleep 0.2; n=$((n+1)); done; fi\nexit 0\n' "'$D'" > "$SB_ORIGIN/hooks/pre-receive"

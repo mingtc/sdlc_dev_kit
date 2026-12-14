@@ -2643,6 +2643,122 @@ case_check_board_graduation() {
 }
 
 # =============================================================================
+# CASE — arm [g]'s ADAPTER BLANKS line: AGENTS.md read against the adapter template the trunk holds
+#
+# A blank the template ships and AGENTS.md still holds is reported, never counted: the line warns and
+# moves neither [g]'s verdict nor the board's. The operand is the template in the tree, so the synthetic
+# one here is honoured as a customised one would be; state (c) copies the shipped template verbatim,
+# the unfilled adapter the blind audit reproduced.
+# =============================================================================
+_cb_g_ab_line() { _cb_g_section | grep 'ADAPTER BLANKS:'; }   # reads a check-board report on stdin
+case_check_board_graduation_reports_the_adapter_blanks_the_template_ships() {
+  cf_reset
+  make_sandbox
+  local tpl="process/templates/AGENTS-adapter.template.md" out ab verdict want
+  # A graduated sandbox, as case_check_board_graduation's state (d) builds it.
+  printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
+  printf '# my project\n' > "$SB_WORK/README.md"
+  printf '<!-- %s — synthetic fill sheet, FILLED. -->\n# PROJECT.md\n\nTrunk: main\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Fixture Owner`\n- **Their channel:** `dev/questions/`\n' \
+    "$KIT_FILL_DISPOSITION" > "$SB_WORK/PROJECT.md"
+  _cb_g_declare_empty_seams
+  _cb_g_discharge_delete_if_unused
+  _cb_g_discharge_gitignore_env
+  _cb_g_land_day_one_work
+  mkdir -p "$SB_WORK/process/templates"
+  # The template: a blank in prose, in a whole code span, with a capital initial and wrapped over two
+  # lines; and three that are not blanks: one in a longer code span (usage), one in a comment, one in a fence.
+  # The wrapped blank's first word is no HTML tag name: `<a duty …>` reads as an <a> tag, the ✓ line's blind spot.
+  cat > "$SB_WORK/$tpl" <<'TPL'
+<!-- KIT-CLASS: KIT — a synthetic adapter template. Fill every blank, e.g. <comment only>. -->
+# AGENTS.md — <project name> operating manual
+
+- **Owner:** `<owner handle>`
+- **Run it:** `make <target>` from the root.
+- **Active hat:** <Role>, whose duty is <one duty that wraps
+  over two lines>.
+
+```
+deploy <fence only>
+```
+TPL
+
+  # ── (a) THE NEGATIVES: every blank filled; a template blank kept only in a longer code span, a comment
+  #    or a fence; and angle text the template never shipped as a blank. ──
+  cat > "$SB_WORK/AGENTS.md" <<'ADP'
+# AGENTS.md — Acme operating manual
+
+- **Owner:** `pat`
+- **Run it:** `make <target>` from the root, or `make <project name>` for the docs.
+- **Active hat:** Dev, whose duty is to ship. <!-- not yet: <owner handle> -->
+- **Unlisted:** <TBD>, a `List<Role>` type, a List<Role> in prose, and a <br> tag.
+
+```
+deploy <project name>
+```
+ADP
+  publish_sandbox
+  out="$(cb_run)"
+  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
+  [ -n "$ab" ] || cf "(a) [g] printed no ADAPTER BLANKS line over an AGENTS.md and a template in the tree: $(printf '%s\n' "$out" | _cb_g_section)"
+  { printf '%s\n' "$ab" | grep -F '✓' >/dev/null && ! printf '%s\n' "$ab" | grep -F '⚠' >/dev/null; } \
+    || cf "(a) a filled adapter, holding a template blank only in a longer code span, a comment or a fence, and angle text the template never shipped, was not read clear: $ab"
+  printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
+    || cf "(a) the graduated sandbox did not read COMPLETE, so the rows below test nothing: $(printf '%s\n' "$out" | _cb_g_section | grep -v '✓')"
+  verdict="$(printf '%s\n' "$out" | grep '^── board-drift')"
+
+  # ── (b) THE POSITIVES: a blank in prose, in a whole code span, with a capital initial, and wrapped. ──
+  cat > "$SB_WORK/AGENTS.md" <<'ADP'
+# AGENTS.md — <project name> operating manual
+
+- **Owner:** `<owner handle>`
+- **Run it:** `make test` from the root.
+- **Active hat:** <Role>, whose duty is <one duty that wraps
+  over two lines>.
+ADP
+  publish_sandbox
+  out="$(cb_run)"
+  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
+  printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 4 blank' >/dev/null \
+    || cf "(b) four template blanks left in AGENTS.md were not reported as four, with a warning: $ab"
+  for want in 'L1 <project name>' 'L3 <owner handle>' 'L5 <Role>' 'L5 <one duty that wraps over two lines>'; do
+    printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b) the warning did not name $want: $ab"
+  done
+  printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
+    || cf "(b) the ADAPTER BLANKS warning moved [g]'s verdict, which it only reports: $(printf '%s\n' "$out" | _cb_g_section)"
+  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$verdict" ] \
+    || cf "(b) the ADAPTER BLANKS warning changed the board verdict: $(printf '%s\n' "$out" | grep '^── board-drift')"
+
+  # ── (c) THE SHIPPED TEMPLATE, COPIED VERBATIM AS AGENTS.md, is reported. ──
+  if [ -f "$REAL_REPO_ROOT/$tpl" ]; then
+    cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/$tpl" && cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/AGENTS.md" \
+      || _fixture_die "${FUNCNAME[0]}: could not copy the shipped adapter template"
+    publish_sandbox
+    out="$(cb_run)"
+    printf '%s\n' "$out" | _cb_g_ab_line | grep -F '⚠' | grep 'AGENTS.md still holds [1-9][0-9]* blank' >/dev/null \
+      || cf "(c) an AGENTS.md copied verbatim from the shipped adapter template was not reported: $(printf '%s\n' "$out" | _cb_g_ab_line)"
+  fi
+
+  # ── (d) NO TEMPLATE IN THE TREE: nothing to read against, said so, with no warning. ──
+  git -C "$SB_WORK" rm -q "$tpl" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not remove $tpl"
+  publish_sandbox
+  out="$(cb_run)"
+  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
+  { printf '%s\n' "$ab" | grep "not read.*no $tpl" >/dev/null && ! printf '%s\n' "$ab" | grep -F '⚠' >/dev/null; } \
+    || cf "(d) with no adapter template in the tree the line did not say it read nothing, or warned: $ab"
+
+  # ── (e) AGENTS.md STILL THE BOOTSTRAP STUB: REPLACE reports it, and this line does not read it as clear. ──
+  seed_scaffolding_tree --no-project
+  publish_sandbox
+  out="$(cb_run)"
+  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
+  { printf '%s\n' "$ab" | grep 'not read.*bootstrap stub' >/dev/null && ! printf '%s\n' "$ab" | grep -F '✓' >/dev/null; } \
+    || cf "(e) an AGENTS.md that is still the bootstrap stub was read for adapter blanks: $ab"
+
+  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
+  teardown
+}
+
+# =============================================================================
 # CASE — arm [g]'s ENABLING DIRECTION: a lived signal with NO receipt
 #
 # Arm [g] reads several lived signals and the receipt is only one; every other case builds the
@@ -5485,7 +5601,7 @@ case_check_board_graduation_reads_the_hooks_path_back() {
 
   # THE CLONE: the pushed trunk cloned, which carries no .git/config of the sandbox.
   clone="$SB_TMP/fresh-clone"
-  git clone -q "$SB_ORIGIN" "$clone" >/dev/null 2>&1 || _fixture_die "the clone of the sandbox's remote failed"
+  git clone --no-local -q "$SB_ORIGIN" "$clone" >/dev/null 2>&1 || _fixture_die "the clone of the sandbox's remote failed"
   hp="$(git -C "$clone" config --get core.hooksPath || true)"
   [ -z "$hp" ] || _fixture_die "the fresh clone already has core.hooksPath=$hp, so the unwired case could not be built"
   clonereport="$( cd "$clone" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh --full 2>&1 | _cb_g_section )"
