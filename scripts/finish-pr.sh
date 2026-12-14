@@ -113,9 +113,20 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # THE LIST IS DERIVED, never counted: every file this script, or the mover it runs, sources, directly
 # or through a library, plus the scripts it runs or reads a declaration from. The self-test fails
 # when a sourced file is missing from it.
+# It also names every guard hook, each file under scripts/githooks/ (git runs them) and scripts/hooks/ (the harness runs them): nothing here sources them, and one that a branch edited would judge its
+# own landing. The self-test fails when a file under either directory is missing from it. scripts/config.sh is not held: a Dev edits it legitimately (CODE_GLOBS).
 _held_files="
 check-board.sh
 finish-pr.sh
+githooks/applypatch-msg
+githooks/commit-msg
+githooks/post-commit
+githooks/pre-commit
+githooks/prepare-commit-msg
+hooks/agent-record.sh
+hooks/require-role.sh
+hooks/session-start.sh
+hooks/stop-ask.sh
 lib/addon-check.sh
 lib/agent-record.sh
 lib/attrib-trailer.sh
