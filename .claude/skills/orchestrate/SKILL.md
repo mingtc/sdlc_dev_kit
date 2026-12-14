@@ -30,8 +30,8 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 ### Step 0. Setup + propose the RUN PLAN (attended: then wait)
 
 1. **Read order — skip what's already in context.** The adapter (`AGENTS.md`) is auto-loaded
-   at session start; do not re-read it (a dispatched worker starts in a fresh context that has
-   not loaded it, so its agent file lists it). Read only what isn't loaded yet:
+   at session start; do not re-read it (whether a dispatched worker's context holds it varies
+   by harness, so its agent file lists it). Read only what isn't loaded yet:
    `.claude/roles/orchestrator.md`, `PROJECT.md` § Stack & run commands, § Build order and § Quality bar (read the section a step cites), `progress.md` (recent entries), then
    `ls progress/*/` (any in-flight decomposition sits in `progress/subtasks/`). Read the unattended
    flag with `printenv KIT_UNATTENDED`, as its own call. Ignore `done/`, `declined/` and `history/`: none holds work you can pick up (declining is PM's call, not yours). One command per call: an

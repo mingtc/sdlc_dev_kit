@@ -191,7 +191,7 @@ kit_refuse_role_not_declared() {
 # kit_require_role_on_trunk <kwt-dir> <tag> <synced> <remote/trunk> <what> — the check that judges what the
 # commit hook will judge: the role set the KANBAN WORKTREE holds, a copy of the trunk, because that is the
 # tree the hook runs in. Call it after the sync and before any write. A tag the checkout declares and the
-# trunk does not refuses `role-not-on-trunk`, naming the push; when the sync was offline (<synced> is not
+# trunk does not refuses `role-not-on-trunk`, naming the landing on the trunk (kit_role_add_hint's wording); when the sync was offline (<synced> is not
 # `true`) the worktree is a stale copy and cannot say the tag is missing from the trunk, so it refuses
 # `role-trunk-unread`, naming the reconnect. <what> names the tag as the operator gave it ("--role X").
 # An unreadable set is not judged here: the hook refuses a wrong tag on its own.
@@ -207,13 +207,13 @@ kit_require_role_on_trunk() {
       "Error: $what is not in the role set of the kanban worktree, and $ref could not be read (the fetch failed)." \
       "       The commit hook that judges the board commit reads the role set from that copy of the trunk:" \
       "       $set_" \
-      "Next: restore the connection to ${ref%%/*}, then run this again; if $tag is declared only in this checkout, push it to $ref first." \
+      "Next: restore the connection to ${ref%%/*}, then run this again; if $tag is declared only in this checkout, land the process/ROLES line or process/roles.d/ file that declares it on the trunk ($ref) first." \
       "       NOTHING WAS CHANGED."
   fi
   kit_refuse 1 role-not-on-trunk \
     "Error: $what is declared in this checkout but not on $ref." \
     "       The commit hook that judges the board commit reads the role set from the trunk's copy:" \
     "       $set_" \
-    "Next: push the process/ROLES line or process/roles.d/ file that declares $tag to $ref, then re-run; or re-run as a role the trunk already declares (listed above)." \
+    "Next: land the process/ROLES line or process/roles.d/ file that declares $tag on the trunk ($ref), then re-run; or re-run as a role the trunk already declares (listed above)." \
     "       NOTHING WAS CHANGED."
 }

@@ -113,6 +113,8 @@ case_a_failed_publish_and_the_unpushed_refusal_name_the_discard_route() {
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "the push fails" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(prereq) the move with an unreachable remote exited 0"
   printf '%s\n' "$out" | grep -E "reset --hard origin/$SB_TRUNK" >/dev/null || cf "(a) the failed-publish text names no discard route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  { printf '%s\n' "$out" | grep -F "the operator's act is to discard them" >/dev/null && printf '%s\n' "$out" | grep -F 'and yours then to run that command again' >/dev/null; } \
+    || cf "(a) the failed-publish text does not say the discard is the operator's and the re-run the reader's: $(printf '%s' "$out" | grep -F 'one op' | cut -c1-300)"
   git -C "$SB_WORK" remote set-url origin "$url0" >/dev/null 2>&1
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "the push fails" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(prereq) the next op ran over the unpushed commit"

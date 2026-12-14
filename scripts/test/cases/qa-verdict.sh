@@ -1033,6 +1033,10 @@ case_qa_gate_ac_bullet_block_is_the_list_item() {
   _pair diff "a '<divx>' line (no such block name) under the AC is a lazy line, and it changed" "$(printf '%s\n%s' "$line" '<divx> one')" "$(printf '%s\n%s' "$line" '<divx> two')"
   # A lazy line two items down keeps the whole chain open, and a break or an HTML start under a nested item ends it
   _pair diff "a lazy line under a nested item stays in the AC, and it changed" "$(printf '%s\n%s\n%s' "$line" '  - sub' 'lazy one')" "$(printf '%s\n%s\n%s' "$line" '  - sub' 'lazy two')"
+  # A lazy line keeps the item open, so a fence below it indented to the item's text is the item's (the owner's ruling,
+  # 2026-12-12: intended, per the readers memo); a blank line and an unindented paragraph end the item, and the fence is not.
+  _pair diff "a fence under a lazy line is the item's, and its body changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" 'lazy text.' "  $f" '  body one' "  $f")" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" 'lazy text.' "  $f" '  body two' "  $f")"
+  _pair same "a fence under a blank-separated unindented paragraph is not the item's, and its body changed" "$(printf '%s\n\n%s\n%s\n%s\n%s' "$line" 'Notes.' "  $f" '  body one' "  $f")" "$(printf '%s\n\n%s\n%s\n%s\n%s' "$line" 'Notes.' "  $f" '  body two' "  $f")"
   _pair same "a line after an HTML start under a nested item changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '<div>' 'x')" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '<div>' 'y')"
   _pair same "a line after a break under a nested item changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '---' 'foo')" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '---' 'bar')"
   finish "an AC's bullet text is its list item: equal for a blank line inserted inside it, a re-wrap, a dedent into a lazy line, a CRLF file with a whitespace-only line, a paragraph after it and the next bullet; different for a changed word, a changed fenced body, an added lazy line, an added blank-separated paragraph and an added HTML comment"
@@ -2343,12 +2347,19 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # CASE — ONE COMMENT RULE FOR THE POPULATION, THE FREEZE AND THE ACTIVITY READER. A checklist bullet inside an HTML
 # comment is no AC, a fence opened inside a comment opens nothing, and a '<!--' that nothing closes, written
 # after other text on its line, is literal text that hides no line below it. A '<!--' that opens its line and is
-# never closed is an HTML block to the end of the card, as before; a '<!--' inside a fenced block is code and opens
-# no comment. Each fixture is read three ways, the id
+# never closed is an HTML block to the end of the card when no list item holds it, and to the end of its item when
+# one does (in-item, nested-item, in-item-activity, and nested-item-hides, whose hidden id is the bound's measure); a
+# '<!--' inside a fenced block is code and opens no comment. A line on which a comment closes ends any HTML block
+# there, so a '<!--' after a '-->' on its line opens nothing, at its start or after other text
+# (inline-closed-then-open, para-closed-then-open, line-closed-then-open, block-closes-then-open).
+# Opening its line is at most three columns past the container's text: three spaces open a block (indent-3-opens),
+# four spaces or a tab are indented code or a paragraph's continuation and hide nothing (indent-4-literal,
+# tab-literal), by the owner's ruling to follow CommonMark (2026-12-12). Each fixture is read three ways, the id
 # population (_qav_ac_ids), the freeze's ids (_qav_ac_ids_then) and the '## Activity' lines (_qav_section_lines), and
 # the three must give one answer.
 # RED FIRST: the population reads an id out of a comment and a fence out of one, and the cut reads a mid-line
-# '<!--' with no '-->' as a comment to the end of the card; a '<!--' in a fence hides every row below it.
+# '<!--' with no '-->' as a comment to the end of the card; a '<!--' in a fence hides every row below it; a '<!--'
+# after a '-->' on its line hid every line below it.
 # =============================================================================
 _comment_shape() {
   case "$1" in
@@ -2360,19 +2371,34 @@ _comment_shape() {
     fence-holds-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '```html' '<!-- TODO' '```' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     fence-holds-open-close-after) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '```html' '<!-- TODO' '```' '-->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     two-opens) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- a' '- [ ] AC2 — y <!-- b -->' '- [ ] AC3 — z' ;;
+    indent-3-opens) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes.' '' '   <!-- never closed' '- [ ] AC2 — y' '## Activity' '- AC1 noted' ;;
+    indent-4-literal) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes.' '' '    <!-- never closed' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    tab-literal) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes.' '' $'\t<!-- never closed' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    in-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '  <!-- never closed' '  hidden' '' '  still hidden' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    nested-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '  - step' '    <!-- never closed' '  - another step' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    in-item-activity) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '  <!-- never closed' '' '  - AC9 hidden in the item' '- AC2 noted' ;;
+    nested-item-hides) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '  - step' '    <!-- never closed' '    - AC9 hidden in the nested item' '  - another step' '- AC2 noted' ;;
+    inline-closed-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- a --> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    para-closed-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes <!-- a --> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    line-closed-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- a --> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    block-closes-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--' '- [ ] AC9 — commented out' '--> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
   esac
 }
 _comment_shape_ids() {
   case "$1" in
-    commented-ac|block-unclosed) echo "AC1" ;;
+    commented-ac|block-unclosed|indent-3-opens) echo "AC1" ;;
     fence-in-comment|midline-unclosed|inline-closed|fence-holds-open|fence-holds-open-close-after) echo "AC1 AC2" ;;
+    indent-4-literal|tab-literal|in-item|nested-item|in-item-activity) echo "AC1 AC2" ;;
+    nested-item-hides|inline-closed-then-open|para-closed-then-open|line-closed-then-open|block-closes-then-open) echo "AC1 AC2" ;;
     two-opens) echo "AC1 AC2 AC3" ;;
   esac
 }
 case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
   cf_reset
   local shape want got then act want_act body ul
-  for shape in commented-ac fence-in-comment fence-holds-open fence-holds-open-close-after midline-unclosed block-unclosed inline-closed two-opens; do
+  for shape in commented-ac fence-in-comment fence-holds-open fence-holds-open-close-after midline-unclosed block-unclosed inline-closed two-opens \
+               indent-3-opens indent-4-literal tab-literal in-item nested-item in-item-activity nested-item-hides \
+               inline-closed-then-open para-closed-then-open line-closed-then-open block-closes-then-open; do
     want="$(_comment_shape_ids "$shape")"
     body="$(_comment_shape "$shape")"
     got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
@@ -2385,8 +2411,8 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
     fi
     case "$shape" in two-opens) continue ;; esac
     act="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "$2" | _qav_section_lines activity' _ "$REAL_SCRIPTS" "$body" 2>&1 | /usr/bin/grep -o 'AC[0-9]' | sort -u | tr '\n' ' ' | sed 's/ $//')"
-    want_act="$want"; [ "$shape" != block-unclosed ] || want_act=""   # the block comment above '## Activity' hides it whole
+    want_act="$want"; case "$shape" in block-unclosed|indent-3-opens) want_act="" ;; esac   # the block comment above '## Activity' hides it whole
     [ "$act" = "$want_act" ] || cf "($shape) the Activity reader sees '$act': the population has '$want_act'"
   done
-  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, and the population, the freeze and the Activity reader give one answer"
+  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, and the population, the freeze and the Activity reader give one answer"
 }

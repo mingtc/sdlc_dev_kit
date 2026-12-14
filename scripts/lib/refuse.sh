@@ -37,12 +37,13 @@
 #             `exit`, on a line that calls `usage` before it (`usage >&2; exit 2`), inside the
 #             `need_val` guard, or carrying `# exit-class: usage` where the usage call is on an
 #             earlier line.
-#   INTERNAL  a tool or I/O step failed, or the status is one the script computed or relayed; no
-#             state of the caller's forbids anything. The line carries `# exit-class: internal`
-#             and the message says what failed.
+#   INTERNAL  a tool or I/O step failed, or the script relays or computes a status no flag of the
+#             caller's asked for (one a flag asked for is a PREDICATE); no state of the caller's forbids
+#             anything. The line carries `# exit-class: internal` and the message says what failed.
 #   PREDICATE the caller asked for a status by a flag (a `--check`), and the status is the answer: no state
 #             of the caller's forbids anything, so it prints no Next: and leaves no refusal record. The line
-#             carries `# exit-class: predicate` and the message says what the status means.
+#             carries `# exit-class: predicate` and the message says what the status means, and the exit sits
+#             inside an `if` on the variable that flag's `--<flag>)` case arm sets (the self-test reads that).
 #
 # A hook that must still block when this helper cannot load keeps its `exit` after a guarded
 # `kit_refuse` call, marked `# exit-class: fallback` within 12 lines below that call.

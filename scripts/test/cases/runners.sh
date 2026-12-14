@@ -827,14 +827,14 @@ case_workflow_briefs_compose_from_a_sparse_payload() {
 # =============================================================================
 # CASE — a runner's QA brief tells its leg to land only when the issue records a sign-off decision.
 #
-# The brief used to say "land it" on every PASS, while the orchestrator's discriminator says net-new
-# public surface is parked and never merged: a runner leg could merge it unattended. The runners now
-# fail closed. `signoff` of `not_needed` or `recorded` keeps the landing step; anything else, unset
+# The orchestrator's discriminator parks net-new public surface and never merges it, so a brief that
+# said "land it" on every PASS would let a runner leg merge it unattended. The runners fail closed:
+# `signoff` of `not_needed` or `recorded` keeps the landing step; anything else, unset
 # included, replaces it with a hold that reports landing=deferred. A value outside the two is
 # refused by name at 0 agents. A docs-path issue lands nothing and is unchanged.
 #
 # NOTHING IS DISPATCHED: the briefs come from the stub of the case above and are read as text. This
-# shows the runner no longer TELLS a leg to land; it cannot show that an agent obeys the brief.
+# shows the runner does not TELL a leg to land; it cannot show that an agent obeys the brief.
 # Ablation, per check: the gate forced open in a copy must bring the landing command back for an
 # unset issue, and the value check removed must let `approved` through.
 # =============================================================================

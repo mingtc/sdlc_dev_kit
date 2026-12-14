@@ -588,6 +588,9 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
   # (a) the replay block: the lines under the sentence that names it, as printed.
   replay="$(printf '%s\n' "$out" | awk '/replay them through the mover/{on=1; next} on && /^        (git -C|\.\/scripts\/move-issue\.sh) /{sub(/^ +/, ""); print; next} on{exit}')"
   [ -n "$replay" ] || cf "(a) the refusal prints no replay route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)"
+  # The discard in it is the operator's act, as the Next: above it says; the sentence names who does it.
+  printf '%s\n' "$out" | grep -F 'The operator may discard them and replay them through the mover' >/dev/null \
+    || cf "(a) the replay route does not name the discard as the operator's: $(printf '%s' "$out" | grep -F 'replay them through the mover' | cut -c1-300)"
   if [ -n "$replay" ]; then
     n="$(printf '%s\n' "$replay" | wc -l | tr -d ' ')"
     [ "$n" = 3 ] || cf "(a) the replay is $n lines, not the discard and two moves: $replay"

@@ -16,7 +16,7 @@ the `Cleanup / classifier` row of `.claude/roles/orchestrator.md`'s ladder. This
 
 ## Read order (before changing anything)
 
-`AGENTS.md` (your fresh context has not loaded it) → the role doc the issue names → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC
+`AGENTS.md` (unless it is already in your context) → the role doc the issue names → the issue file, with `PROJECT.md` by the sections the role doc names (read the section a step cites). **The issue's AC
 is the contract.** If the sweep turns out to need judgement per file rather than one rule,
 stop and say so — that is a `dev-worker` job, not this one.
 

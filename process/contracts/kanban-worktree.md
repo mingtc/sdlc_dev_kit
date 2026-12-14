@@ -93,14 +93,14 @@ guard can see a commit the operator makes by hand.
   publication of unchecked work.
 - The auxiliary checkout holds commits not on the published trunk ⇒ refuse, naming each with its
   author and subject. There is no opt-out: discarding a commit is a deliberate hand command. The
-  `Next:` says that publishing puts every one of them on the trunk unchecked, offers it only for
-  commits the reader saw a failed op name among those that did not land (an author is no test: a
-  hand commit carries the same one), says local trunk work is not the tool's to publish (the person
+  `Next:` says that publishing puts every one of them on the trunk unchecked, that it is the operator's
+  act, with the operator's criterion: only commits the reader saw a failed op name among those that did
+  not land (an author is no test: a hand commit carries the same one), says local trunk work is not the tool's to publish (the person
   who made it publishes it from the main checkout when it is ready, never through this worktree, and
   anyone else asks), and otherwise asks. When every commit is a board move by what it changed (one
   card's rename, or one note, plus the one Activity line the mover appends; a subject typed by hand
-  proves nothing), it also prints the way for a reader who saw no failed op: discard them and replay
-  each move through the mover, oldest first, so every check runs. On an attached branch no op
+  proves nothing), it also prints the operator's way for a reader who saw no failed op: discard them
+  and replay each move through the mover, oldest first, so every check runs. On an attached branch no op
   commits, so that refusal asks.
   *Why:* the commits can be the reader's own hand-made work, which no op judged, and a refusal that
   called publishing the usual answer sent that work to the trunk.

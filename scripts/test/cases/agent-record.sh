@@ -232,10 +232,10 @@ case_subtask_move_refuses_a_verdict_by_the_code_agent() {
 
 # =============================================================================
 # CASE — A QA VERDICT THE SEAT TRANSCRIBED UNDER ANOTHER HAT IS REFUSED, NOT WARNED.
-# A QA leg that could not land its verdict had the Orchestrator transcribe it and land it as `--role QA` from an `Orchestrator` hat; a warning is
+# A QA leg's verdict that the Orchestrator transcribes and lands as `--role QA` from an `Orchestrator` hat is refused; a warning is
 # too weak a word for that. A dispatched leg DECLARES NO HAT and inherits the seat's (process/contracts/role-gate.md § 2), so the hat
 # alone cannot tell a leg's landing from the seat's own: the refusal needs both halves. The declared hat is not the role the landing signs as, AND the
-# verdict commit's agent record is `agent=main`, the session's own thread. A verdict a dispatched leg committed lands under the seat's hat, as it did.
+# verdict commit's agent record is `agent=main`, the session's own thread. A verdict a dispatched leg committed lands under the seat's hat.
 # =============================================================================
 case_finish_pr_refuses_a_qa_verdict_the_seat_wrote_under_another_hat() {
   cf_reset
@@ -302,9 +302,9 @@ case_finish_pr_refuses_a_qa_verdict_the_seat_wrote_under_another_hat() {
 
 # =============================================================================
 # CASE - THE SEAT-HAT REFUSAL NAMES scripts/lib/hat-file.sh AND ITS RESTORE ROUTE WHEN THAT LIBRARY FAILED TO LOAD.
-# lib/agent-record.sh sources lib/hat-file.sh from its own directory for the hat file's path. In a tree where that file is missing the path is unknown, and the Next used to say
-# "the hat file named in lib/hat-file.sh": the missing file, without the scripts/ prefix every other refusal uses and with no way back. It names the file by its path and the
-# command that restores it. (The refusal is driven through the library, with agent-record.sh copied ALONE into a directory: finish-pr.sh loads hat-file.sh itself.)
+# lib/agent-record.sh sources lib/hat-file.sh from its own directory for the hat file's path. In a tree where that file is missing the path is unknown, so the Next
+# names the library by its path with the scripts/ prefix every other refusal uses, and the command that restores it: "the hat file named in lib/hat-file.sh" alone would
+# point at the missing file with no way back. (The refusal is driven through the library, with agent-record.sh copied ALONE into a directory: finish-pr.sh loads hat-file.sh itself.)
 # =============================================================================
 case_the_seat_hat_refusal_names_the_hat_file_library_and_its_restore_route_when_it_failed_to_load() {
   cf_reset
@@ -393,7 +393,7 @@ case_a_qa_leg_in_an_isolated_copy_cut_before_the_card_moved_lands_its_verdict_by
 # =============================================================================
 # CASE — THE INDEX COPY IS A BASE ONLY WHERE NO OTHER BASE EXISTS.
 # A path this checkout's HEAD deleted after the merge-base still has the merge-base's copy to derive from; a file staged over it that deliberately drops
-# a line must land, as it did before the index copy became a base. With the staged file itself as the base, the dropped line read as one the trunk gained.
+# a line must land. With the staged file itself as the base, the dropped line would read as one the trunk gained.
 # =============================================================================
 case_the_index_copy_is_a_stale_guard_base_only_where_no_other_base_exists() {
   cf_reset

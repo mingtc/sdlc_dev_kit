@@ -43,10 +43,14 @@ _cb_a_section() {  # reads a check-board report on stdin
        f && /^(\[|──)/ { exit }
        f'
 }
-# _cb_g_land_day_one_work — both halves, for a case that graduates the sandbox and expects COMPLETE.
+# _cb_g_land_day_one_work — both halves, for a case that graduates the sandbox and expects COMPLETE, and the two
+# day-one files SEED § Day one is done when names (step 4's and step 8's), which [g] reports when one is absent.
 _cb_g_land_day_one_work() {
   _cb_g_seed_prd
   _cb_g_seed_landed_card qa_complete
+  mkdir -p "$SB_WORK/process"
+  [ -e "$SB_WORK/process/KIT-FEEDBACK.md" ] || printf '# KIT-FEEDBACK.md\n' > "$SB_WORK/process/KIT-FEEDBACK.md"
+  [ -e "$SB_WORK/process/LOCAL-PROCEDURES.md" ] || printf '# LOCAL-PROCEDURES.md\n' > "$SB_WORK/process/LOCAL-PROCEDURES.md"
 }
 
 # _cb_g_a_declaring_file — one file the sandbox still carries that declares DELETE-IF-UNUSED, for a
@@ -2616,7 +2620,25 @@ case_check_board_graduation() {
   printf '%s\n' "$out" | _cb_g_section | grep 'DELETE-IF-UNUSED:.*carry a recorded kept-on-purpose decision' >/dev/null \
     || cf "(d) a recorded DELETE-IF-UNUSED decision was not read as discharged: $out"
 
-  finish "check (g): graduation says THIS CHECK DID NOT RUN with no signal, reports and names its files while scaffolding stands, clears once replaced naming its source (including CODE_GLOBS/TEST_GLOBS/principal:/DELETE-IF-UNUSED) — and never moves the board verdict"
+  # ── (e) THE DAY-ONE FILES, REPORTED ONLY: both present read ✓; one absent warns and moves no verdict. ──
+  [ -e "$SB_WORK/process/KIT-FEEDBACK.md" ] || printf '# KIT-FEEDBACK.md\n' > "$SB_WORK/process/KIT-FEEDBACK.md"
+  [ -e "$SB_WORK/process/LOCAL-PROCEDURES.md" ] || printf '# LOCAL-PROCEDURES.md\n' > "$SB_WORK/process/LOCAL-PROCEDURES.md"
+  publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | _cb_g_section | grep 'DAY-ONE FILES: process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md exist' >/dev/null \
+    || cf "(e) both day-one files present did not read clear: $(printf '%s\n' "$out" | _cb_g_section)"
+  local verdict_both; verdict_both="$(printf '%s\n' "$out" | grep '^── board-drift')"
+  git -C "$SB_WORK" rm -q process/KIT-FEEDBACK.md >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not remove process/KIT-FEEDBACK.md"
+  publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | _cb_g_section | grep 'DAY-ONE FILES: absent: process/KIT-FEEDBACK.md' | grep -F '⚠' >/dev/null \
+    || cf "(e) an absent process/KIT-FEEDBACK.md was not reported with a warning: $(printf '%s\n' "$out" | _cb_g_section)"
+  printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
+    || cf "(e) an absent day-one file moved [g]'s verdict, which it only reports: $(printf '%s\n' "$out" | _cb_g_section)"
+  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$verdict_both" ] \
+    || cf "(e) an absent day-one file changed the board verdict: $(printf '%s\n' "$out" | grep '^── board-drift')"
+
+  finish "check (g): graduation says THIS CHECK DID NOT RUN with no signal, reports and names its files while scaffolding stands, clears once replaced naming its source (including CODE_GLOBS/TEST_GLOBS/principal:/DELETE-IF-UNUSED), reports the day-one files without moving its verdict — and never moves the board verdict"
   teardown
 }
 
@@ -6122,8 +6144,8 @@ case_check_board_arm_a_judges_past_a_note_only_entry_and_counts_the_unjudgeable(
 
 # =============================================================================
 # CASE — THE FOLD KEEPS [g]'s VERDICT AND ITS `hooks:` LINE. MANUAL.md sends a session to the graduation
-# arm for `hooks: off` and the start skill makes `→ graduation COMPLETE` the authority on whether day one
-# finished, so a graduated project's default report still carries both lines, under [g]'s own heading,
+# arm for `hooks: off` and the start skill picks its day-one path by `→ graduation COMPLETE`, so a graduated
+# project's default report still carries both lines, under [g]'s own heading,
 # while the rest of [g] is folded; a [g] that holds a ⚠ prints whole.
 # =============================================================================
 case_check_board_fold_keeps_the_graduation_verdict_and_the_hooks_line() {
@@ -7035,7 +7057,8 @@ case_check_board_push_advice_follows_the_witness_rule() {
   f1="$(printf '%s\n' "$out" | grep -A2 -F '[f1] main checkout')"
   printf '%s\n' "$f2" | grep -F 'AHEAD' >/dev/null || _fixture_die "${FUNCNAME[0]}: [f2] did not see the stranded commit: $f2"
   printf '%s\n' "$f2" | grep -F 'push them —' >/dev/null && cf "[f2] still says to push whatever is there: $f2"
-  printf '%s\n' "$f2" | grep -F 'saw an op of yours fail' >/dev/null || cf "[f2] does not name who may publish: $f2"
+  printf '%s\n' "$f2" | grep -F "The operator's criterion for publishing: an op of yours failed" >/dev/null || cf "[f2] does not state who may publish as the operator's criterion: $f2"
+  printf '%s\n' "$f2" | grep -F 'Publish only if' >/dev/null && cf "[f2] still tells the reader to publish, after calling publishing the operator's act: $f2"
   printf '%s\n' "$f2" | grep -F './scripts/ask.sh' >/dev/null || cf "[f2] names no ask route: $f2"
   printf '%s\n' "$f2" | grep -F "Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on" >/dev/null \
     || cf "[f2] does not say what the board worktree's own refusal (kanban-sync-unpushed) says: publishing, discarding and replaying are the operator's act: $f2"
