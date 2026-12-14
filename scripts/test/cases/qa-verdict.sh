@@ -2123,10 +2123,243 @@ case_finish_pr_qa_verdict_artifact_kind_reads_the_trunk() {
   teardown
 }
 
+# _qvr_project <channel> — PROJECT.md at the sandbox root, declaring the question channel on the line scripts/ask.sh and check-board.sh read it from.
+_qvr_project() {
+  printf '<!-- KIT-CLASS: KIT -->\n# PROJECT.md\n\n## Who answers when nobody is watching\n\n- **`principal:`** `owner`\n- **Their channel:** `%s`\n' "$1" > "$SB_WORK/PROJECT.md"
+}
+# _qvr_q <parked card, or -> <answer mode> [<text>] — ONE question block on stdout, in the shape scripts/ask.sh writes (the heading, the Parks line, the To answer line), and then the
+# answer the mode names: none, text (a block with the text), empty (the marker and nothing after it), pending (an unclosed `**Answer (pending`) or placeholder (the template's own text).
+_qvr_q() {
+  printf '# Question from QA, 2026-12-14T09:00:00Z\n\n**Asker:** QA\n**Time:** 2026-12-14T09:00:00Z\n'
+  [ "$1" = - ] || printf '**Parks card:** %s\n' "$1"
+  printf '**Question:** may the export drop the legacy column?\n\n**Working default (provisional):** keep it.\n\n'
+  printf '**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`.\n'
+  case "$2" in
+    text)        printf '\n**Answer (2026-12-14, owner):** %s\n' "${3:-Yes, drop it.}" ;;
+    empty)       printf '\n**Answer (2026-12-14, owner):**\n' ;;
+    pending)     printf '\n**Answer (pending\n' ;;
+    placeholder) printf '\n**Answer (2026-12-14, owner):** <the answer>\n' ;;
+  esac
+}
+
+# =============================================================================
+# CASE — A `ruling` ROW IS EVIDENCE ONLY WHEN THE QUESTION IT CITES IS ON THE TRUNK, ANSWERED, AT THAT BLOB, AND PARKED THIS CARD.
+# A HUMAN_NEEDED row is refused by the landing; the way out is a human's answer, and until now nothing read whether one was given: QA changed the row to an ordinary PASS on other
+# evidence and the trail was a commit nobody read. The `ruling` kind makes "a human ruled" something the gate reads. Its pointer is `<question file> <full blob sha>` (the artifact kind's
+# own form, read at the trunk, so a branch cannot carry the answer), and the file must hold a non-empty `**Answer (` block and name this card on its `**Parks card:**` line.
+#   (a) an answered question for this card, at the blob the row names: the card lands;
+#   (b) a question with no Answer block: refused, the file named;
+#   (c) an answered question that parks another card: refused, the other card named;
+#   (d) an answered question edited AFTER the row named its blob (a later edit of an answered file): refused, the sha does not match;
+#   (e) a question file that exists only on the branch: refused, it does not exist at the trunk;
+#   (f) a question whose Answer block is empty (the marker and nothing after it): refused as unanswered.
+# Every refusal is qa-verdict-pointer-unresolved, carries a Next, and says the file must be on the trunk (the trunk-only rule).
+# =============================================================================
+case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
+  cf_reset
+  make_sandbox
+  local ida="$SB_PREFIX-891" idb="$SB_PREFIX-892" idc="$SB_PREFIX-893" idd="$SB_PREFIX-894" ide="$SB_PREFIX-895" idf="$SB_PREFIX-896" id out rc
+  local q="dev/questions" sha_a sha_d sha_e
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  mkdir -p "$SB_WORK/$q"
+  _qvr_project "$q/"
+  _qvr_q "$ida" text > "$SB_WORK/$q/a-ask.md"
+  _qvr_q "$idb" none > "$SB_WORK/$q/b-ask.md"
+  _qvr_q "$SB_PREFIX-999" text > "$SB_WORK/$q/c-ask.md"
+  _qvr_q "$idd" text > "$SB_WORK/$q/d-ask.md"
+  _qvr_q "$idf" empty > "$SB_WORK/$q/f-ask.md"
+  sha_a="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/a-ask.md")"; sha_d="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/d-ask.md")"
+  _qvr_q "$ide" text > "$SB_WORK/$q/e-ask.md"; sha_e="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/e-ask.md")"; mv "$SB_WORK/$q/e-ask.md" "$SB_TMP/e-ask.md"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$ida-card.md" ruling "$q/a-ask.md $sha_a"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idb-card.md" ruling "$q/b-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/b-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idc-card.md" ruling "$q/c-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/c-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idd-card.md" ruling "$q/d-ask.md $sha_d"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$ide-card.md" ruling "$q/e-ask.md $sha_e"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idf-card.md" ruling "$q/f-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/f-ask.md")"
+  publish_sandbox
+  for id in "$ida" "$idb" "$idc" "$idd" "$idf"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  mkdir -p "$SB_WORK/$q"; cp "$SB_TMP/e-ask.md" "$SB_WORK/$q/e-ask.md"
+  seed_branch "$ide" work "$q/e-ask.md"
+  # (d) the answered file is edited on the trunk after the row named its blob.
+  printf '\n(a later edit of the answered file)\n' >> "$SB_WORK/$q/d-ask.md"
+  git -C "$SB_WORK" add "$q/d-ask.md" >/dev/null 2>&1; sbcommit -m "[PM] edit the answered question" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk: the edit could not be published"
+  origin_has_path "$q/a-ask.md" || _fixture_die "case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk: the question is not on the trunk"
+  origin_has_path "$q/e-ask.md" && _fixture_die "case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk: (e)'s question reached the trunk, so it is not branch-only"
+
+  local -a rows=("b|$idb|has no Answer block"
+                 "c|$idc|parks $SB_PREFIX-999"
+                 "d|$idd|sha does not match"
+                 "e|$ide|does not exist at"
+                 "f|$idf|has no Answer block")
+  local row label rid need
+  for row in "${rows[@]}"; do
+    IFS='|' read -r label rid need <<< "$row"
+    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$label" "$SB_WORK/scripts/finish-pr.sh" "$rid" 2>&1 )"; rc=$?
+    _qva_refused "$label" "$rid" qa-verdict-pointer-unresolved "$out" "$rc" "$SB_TMP/rec-$label"
+    case "$out" in *"$need"*) : ;; *) cf "($label) the refusal does not say '$need': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+    case "$out" in *"ruling"*"trunk"*) : ;; *) cf "($label) the Next does not say a ruling row cites a question that is on the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  done
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) an answered ruling row for this card on the trunk — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "progress/qa_complete/$ida-card.md" || cf "(a) the card did not advance to qa_complete/"
+  finish "a ruling row lands when its question is on the trunk, answered, at the named blob and parks this card (a), and is refused (qa-verdict-pointer-unresolved, a Next naming the trunk-only rule) for a question with no Answer block (b), one parking another card (c), an answered file edited after the row named it (d), a branch-only file (e) and an empty Answer block (f)"
+  teardown
+}
+
+# =============================================================================
+# CASE — A `ruling` ROW READS THE ONE QUESTION THIS CARD PARKED, IN THE CHANNEL THE PROJECT DECLARES, AND NOTHING ELSE IN THE FILE.
+# scripts/ask.sh writes one question per file in a directory channel. The reader took the file's FIRST Parks line and ANY `**Answer (` block anywhere in it, so a card whose question was
+# unanswered passed on another card's answer. A file that holds more than one `# Question from` block is refused whatever the channel (an answer is added at the very end of a file whichever
+# question it is for, so in such a file none can be tied to its question: a hand-assembled file, or an old one-file channel moved into the directory), and the one question left is read as a block.
+# A directory channel, the rows of a file holding two questions, then of single-question files:
+#   (g) this card's question unanswered, ANOTHER card's answered, below it: refused, the file said to hold two questions;
+#   (h) the reverse order, another card's question unanswered above this card's answered one: refused the same (this row landed before the count check);
+#   (t) two questions and ONE answer appended at the very end, the first question's by intent, read as the second's by position: the second question's card is refused;
+#   (i) the template's own placeholder answer (`<the answer>`): refused as unanswered;
+#   (j) an unclosed `**Answer (pending`: refused as unanswered;
+#   (k) a `**Parks card:**` line for this card inside an HTML comment, the real one naming another card: refused, the other card named;
+#   (l) an answered question for this card in a file that is not in the declared channel (README-notq.md at the root): refused, the channel named;
+#   (m) a card id that is a prefix of the id its question parks, and the reverse: each refused, the other id named (the card is compared whole, never as a substring).
+# =============================================================================
+case_finish_pr_qa_verdict_ruling_reads_this_cards_own_question_in_the_declared_channel() {
+  cf_reset
+  make_sandbox
+  local q="dev/questions" id out rc row label rid need other="$SB_PREFIX-999"
+  local idt="$SB_PREFIX-877" idg="$SB_PREFIX-871" idh="$SB_PREFIX-872" idi="$SB_PREFIX-873" idj="$SB_PREFIX-874" idk="$SB_PREFIX-875" idl="$SB_PREFIX-876" idm1="$SB_PREFIX-81" idm2="$SB_PREFIX-810"
+  for id in "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm1" "$idm2" "$idt"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  mkdir -p "$SB_WORK/$q"
+  _qvr_project "$q/"
+  { _qvr_q "$idg" none; echo; _qvr_q "$other" text; } > "$SB_WORK/$q/g-ask.md"
+  { _qvr_q "$other" none; echo; _qvr_q "$idh" text; } > "$SB_WORK/$q/h-ask.md"
+  { _qvr_q "$other" none; echo; _qvr_q "$idt" none; printf '\n**Answer (2026-12-14, owner):** Yes, drop it.\n'; } > "$SB_WORK/$q/t-ask.md"
+  _qvr_q "$idi" placeholder > "$SB_WORK/$q/i-ask.md"
+  _qvr_q "$idj" pending > "$SB_WORK/$q/j-ask.md"
+  { printf '# Question from QA, 2026-12-14T09:00:00Z\n\n<!--\n**Parks card:** %s\n-->\n**Asker:** QA\n**Parks card:** %s\n**Question:** may the export drop the legacy column?\n\n' "$idk" "$other"
+    printf '**To answer:** add one block at the very end of this file.\n\n**Answer (2026-12-14, owner):** Yes, drop it.\n'; } > "$SB_WORK/$q/k-ask.md"
+  _qvr_q "$idl" text > "$SB_WORK/README-notq.md"
+  _qvr_q "$idm2" text > "$SB_WORK/$q/m1-ask.md"   # parks the longer id, cited by the card with the shorter (the card id is a prefix of the parked one)
+  _qvr_q "$idm1" text > "$SB_WORK/$q/m2-ask.md"   # parks the shorter id, cited by the card with the longer (the parked id is a prefix of the card's)
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idg-card.md" ruling "$q/g-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/g-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idh-card.md" ruling "$q/h-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/h-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idt-card.md" ruling "$q/t-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/t-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idi-card.md" ruling "$q/i-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/i-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idj-card.md" ruling "$q/j-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/j-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idk-card.md" ruling "$q/k-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/k-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idl-card.md" ruling "README-notq.md $(git -C "$SB_WORK" hash-object "$SB_WORK/README-notq.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idm1-card.md" ruling "$q/m1-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/m1-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idm2-card.md" ruling "$q/m2-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/m2-ask.md")"
+  publish_sandbox
+  for id in "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm1" "$idm2" "$idt"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  local -a rows=("g|$idg|holds 2 questions"
+                 "h|$idh|holds 2 questions"
+                 "t|$idt|holds 2 questions"
+                 "i|$idi|has no Answer block"
+                 "j|$idj|has no Answer block"
+                 "k|$idk|parks $other"
+                 "l|$idl|question channel"
+                 "m1|$idm1|parks $idm2"
+                 "m2|$idm2|parks $idm1")
+  for row in "${rows[@]}"; do
+    IFS='|' read -r label rid need <<< "$row"
+    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$label" "$SB_WORK/scripts/finish-pr.sh" "$rid" 2>&1 )"; rc=$?
+    _qva_refused "$label" "$rid" qa-verdict-pointer-unresolved "$out" "$rc" "$SB_TMP/rec-$label"
+    case "$out" in *"$need"*) : ;; *) cf "($label) the refusal does not say '$need': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  done
+  finish "a ruling row is refused for a file that holds two questions whichever is answered (g, h) and for an answer appended at the end (t), and, in a file of one question, for the template's placeholder answer (i), an unclosed Answer (j), a Parks line inside a comment (k), a file outside the declared channel (l) and a card id that is a prefix of the parked one or the reverse (m)"
+  teardown
+}
+
+# =============================================================================
+# CASE — A `ruling` ROW IS REFUSED WHERE THE DECLARED CHANNEL IS A SINGLE FILE.
+# A channel that names a file has each question appended to it (scripts/ask.sh), and every question's `**To answer:**` line says to add the answer "at the very end of this file": the answers
+# of several questions all land in the LAST question's block, so no answer in such a file can be tied to the question it is for (check-board.sh's answered-question arm says the same and lists
+# nothing). The reader does not guess: it refuses every ruling row cited from a one-file channel, saying so and naming the route (a directory channel, one file per question).
+#   (n) this card's question unanswered and another card's answered further down the same file: refused;
+#   (o) this card's question the answered one, below another card's unanswered one (the layout a block reading would have let through): refused;
+#   (p) a file that is not the declared one (dev/other.md), answered for this card: refused, the one-file channel named;
+#   (q) two questions and ONE answer appended at the very end, which is the first question's by intent and is read as the second's by position: BOTH cards are refused.
+# =============================================================================
+case_finish_pr_qa_verdict_ruling_is_refused_where_the_channel_is_one_file() {
+  cf_reset
+  make_sandbox
+  local ch="dev/questions.md" id out rc row label rid other="$SB_PREFIX-999"
+  local idn="$SB_PREFIX-861" ido="$SB_PREFIX-862" idp="$SB_PREFIX-863" idq1="$SB_PREFIX-864" idq2="$SB_PREFIX-865"
+  _qvr_refused_one_file() {  # <label> <card id> — the landing is refused for the pointer, the channel is named as one file, and a directory channel is the route
+    local l="$1" r="$2" o rc2
+    o="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$l" "$SB_WORK/scripts/finish-pr.sh" "$r" 2>&1 )"; rc2=$?
+    _qva_refused "$l" "$r" qa-verdict-pointer-unresolved "$o" "$rc2" "$SB_TMP/rec-$l"
+    case "$o" in *"one file"*) : ;; *) cf "($l) the refusal does not say the channel is one file: $(printf '%s' "$o" | tr '\n' '|' | cut -c1-400)" ;; esac
+    case "$o" in *"directory"*) : ;; *) cf "($l) the Next does not name the route, a directory channel with one file per question: $(printf '%s' "$o" | tr '\n' '|' | cut -c1-400)" ;; esac
+  }
+  for id in "$idn" "$ido" "$idp"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  mkdir -p "$SB_WORK/dev"
+  _qvr_project "$ch"
+  { _qvr_q "$idn" none; echo; _qvr_q "$other" text; echo; _qvr_q "$ido" text; } > "$SB_WORK/$ch"
+  _qvr_q "$idp" text > "$SB_WORK/dev/other.md"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idn-card.md" ruling "$ch $(git -C "$SB_WORK" hash-object "$SB_WORK/$ch")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$ido-card.md" ruling "$ch $(git -C "$SB_WORK" hash-object "$SB_WORK/$ch")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idp-card.md" ruling "dev/other.md $(git -C "$SB_WORK" hash-object "$SB_WORK/dev/other.md")"
+  publish_sandbox
+  for id in "$idn" "$ido" "$idp"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  _qvr_refused_one_file n "$idn"
+  _qvr_refused_one_file o "$ido"
+  _qvr_refused_one_file p "$idp"
+  teardown
+  # (q) the channel file itself: two questions, then ONE answer appended at the very end (the first question's, by intent)
+  make_sandbox
+  for id in "$idq1" "$idq2"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  mkdir -p "$SB_WORK/dev"
+  _qvr_project "$ch"
+  { _qvr_q "$idq1" none; echo; _qvr_q "$idq2" none; printf '\n**Answer (2026-12-14, owner):** Yes, drop it.\n'; } > "$SB_WORK/$ch"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idq1-card.md" ruling "$ch $(git -C "$SB_WORK" hash-object "$SB_WORK/$ch")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idq2-card.md" ruling "$ch $(git -C "$SB_WORK" hash-object "$SB_WORK/$ch")"
+  publish_sandbox
+  for id in "$idq1" "$idq2"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  _qvr_refused_one_file q1 "$idq1"
+  _qvr_refused_one_file q2 "$idq2"
+  finish "a ruling row cited from a project whose declared channel is a single file is refused, whichever question of the file is answered and wherever the one appended answer sits (the second question's card is not given the first's answer), with the channel named as one file and a directory channel named as the route"
+  teardown
+}
+
+# =============================================================================
+# CASE — A SLICE'S MOVE READS A `ruling` ROW THE WAY A LANDING DOES.
+# subtask.sh move <slice> qa_complete runs the same verdict check as the landing, so a slice's own ruling row is judged by the same reader, against the SLICE's id:
+#   (a) a slice whose ruling row cites an answered question that parks the slice: moves;
+#   (b) a slice whose row cites an answered question that parks another card: refused (qa-verdict-pointer-unresolved), the slice left in dev_complete/.
+# =============================================================================
+case_a_slice_move_reads_a_ruling_row_against_the_slices_own_id() {
+  cf_reset
+  local L="subtask.sh move <slice> qa_complete reads a ruling row against the slice's own id: a question that parks the slice lets it move, and one that parks another card refuses the move with the card named"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local p="$SB_PREFIX-851" q="dev/questions" out rc f1 f2
+  _seed_parent "$p"
+  f1="$(_seed_subtask "$p" s1 dev_complete work "A slice with a ruling row")"
+  f2="$(_seed_subtask "$p" s2 dev_complete work "A slice whose ruling row cites another card's question")"
+  mkdir -p "$SB_WORK/$q"
+  _qvr_project "$q/"
+  _qvr_q "${p}-s1" text > "$SB_WORK/$q/s1-ask.md"
+  _qvr_q "$SB_PREFIX-999" text > "$SB_WORK/$q/s2-ask.md"
+  _qva_add_ac2 "$f1" ruling "$q/s1-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/s1-ask.md")"
+  _qva_add_ac2 "$f2" ruling "$q/s2-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/s2-ask.md")"
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) a slice whose ruling row cites its own answered question — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "progress/subtasks/${p}/qa_complete/${p}-s1-work.md" || cf "(a) the slice did not reach qa_complete/"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/subtask.sh" move "${p}-s2" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(b) a slice whose ruling row cites another card's answered question moved to qa_complete/ (exit 0)"
+  grep -q 'refusal=qa-verdict-pointer-unresolved' "$SB_TMP/rec-b"/*.tsv 2>/dev/null || cf "(b) no progress record carries refusal=qa-verdict-pointer-unresolved: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"parks $SB_PREFIX-999"*) : ;; *) cf "(b) the refusal does not name the card the question parks: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s2-work.md" || cf "(b) the slice left dev_complete/ on a refused move"
+  finish "$L"
+  teardown
+}
+
 # =============================================================================
 # CASE — THE QA EVIDENCE-KIND SENTENCES CITE THE DECLARATION, AND THE DISPATCHED-LEG RULING IS
 # STATED WHERE QA AND THE WORKERS READ IT. Expectations are written out, not derived: the README
-# sentence cites kit_qa_evidence_kinds and the built-in declaration it reads lists `artifact`; qa.md no longer says 'one file
+# sentence cites kit_qa_evidence_kinds and the built-in declaration it reads lists `artifact` and `ruling`; qa.md no longer says 'one file
 # per row' (a row lists every `<path> sha` pair) and says a dispatched leg never reads the image; the
 # QA worker may cite an artifact row; dev.md no longer points at 'the evidence directory'.
 # =============================================================================
@@ -2142,7 +2375,7 @@ case_qa_evidence_kind_sentences_cite_the_declaration() {
   done
   grep -q 'kit_qa_evidence_kinds' "$r/README.md" \
     || cf "README.md's QA-verdict sentence does not cite kit_qa_evidence_kinds, the one reader of the evidence kinds"
-  grep -q "^KIT_QAV_KINDS_BUILTIN='test file:line gate-diff fixture-diff artifact'$" "$r/scripts/lib/qa-gate.sh" \
+  grep -q "^KIT_QAV_KINDS_BUILTIN='test file:line gate-diff fixture-diff artifact ruling'$" "$r/scripts/lib/qa-gate.sh" \
     || cf "scripts/lib/qa-gate.sh's KIT_QAV_KINDS_BUILTIN is not the declared built-in evidence-kind line the cites point to"
   ! grep -qE '^KIT_QAV_KINDS=' "$r/scripts/lib/qa-gate.sh" \
     || cf "scripts/lib/qa-gate.sh still declares KIT_QAV_KINDS, a second home beside kit_qa_evidence_kinds"
@@ -2183,7 +2416,7 @@ case_qa_evidence_kind_sentences_cite_the_declaration() {
     ! grep -qE 'still needs (one|a) .test. or .file:line. row|must be a .test./.file:line. row' "$r/$f" \
       || cf "$f still says the landing needs a test or file:line row, where a row of another kind with a quoted resolving path:line is observed too"
   done
-  finish "README and the four card templates cite kit_qa_evidence_kinds and its built-in declaration lists the artifact kind, qa.md lets a row list every <path> sha pair and states the dispatched-leg ruling, qa-worker.md allows citing an artifact row, and dev.md no longer says 'the evidence directory'"
+  finish "README and the four card templates cite kit_qa_evidence_kinds and its built-in declaration lists the artifact and ruling kinds, qa.md lets a row list every <path> sha pair and states the dispatched-leg ruling, qa-worker.md allows citing an artifact row, and dev.md no longer says 'the evidence directory'"
 }
 
 # =============================================================================

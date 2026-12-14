@@ -22,7 +22,7 @@ if [ "$from" != todo ] && [ -n "$(git -C "$repo" log -1 --format=%h "$trunk" -- 
 command -v python3 >/dev/null 2>&1 || broken "python3 is not found." "install Python 3.9 or later (./scripts/module.sh status design says whether it holds), then move $id again."
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/kit-design-pin.XXXXXX")" || broken "no scratch directory could be made." "check the disk and TMPDIR, then move $id again."
 trap 'rm -rf "${scratch:?}"' EXIT
-git -C "$repo" archive "$trunk" requirements scripts/design scripts/config.sh 2>/dev/null | tar -x -C "$scratch" 2>/dev/null || broken "the trunk's design record ($trunk) could not be unpacked." "run git fetch, commit and push the design module's files (./scripts/module.sh status design), then move $id again."
+git -C "$repo" archive "$trunk" requirements scripts/design scripts/config.sh 2>/dev/null | ( cd "$scratch" && tar -x ) 2>/dev/null || broken "the trunk's design record ($trunk) could not be unpacked." "run git fetch, commit and push the design module's files (./scripts/module.sh status design), then move $id again."
 [ -f "$scratch/scripts/design/check-design-links.py" ] || broken "scripts/design/check-design-links.py is not on the trunk." "commit and push the design module's files (./scripts/module.sh status design), then move $id again."
 mkdir -p "$scratch/progress/todo"
 rel="progress/todo/${card##*/}"

@@ -80,7 +80,10 @@ diff --git a/src/limit.sh b/src/limit.sh
   `mutant-wrong-red`, `mutant-unusable` (a header, an AC, a path, a size, a coverage or an `Expect:` fault, or a patch that no longer applies: QA re-cuts it at the branch tip),
   `mutant-check-could-not-run` (a red baseline, a prep that failed, a hang past three times the baseline), `mutant-inputs-changed` (a mutant, the command or the card moved while it ran: run it again).
   The runs come before the lock; every refusal says what to do next.
-- **Where the format is read without running anything:** the move to `qa_complete/`, a slice's move, the pre-commit hook for a file staged by hand, and the upgrade's open-card probe read the
+- **Where the format is read without running anything:** the move to `qa_complete/`, the pre-commit hook for a file staged by hand, and the upgrade's open-card probe read the
   format of QA's files (not the coverage, which a landing that changes code asks) and refuse a fault as `mutant-unusable` or `pre-commit-mutant-unusable`; none of them runs `MUTANT_CMD`.
+- **A slice's move:** a slice that has its own branch (its card's `branch:` resolves) runs the mutants at `subtask.sh move <id> qa_complete`: the runs a landing makes, on that branch, made before the
+  kanban lock with the key of every input they read taken again under it (`mutant-inputs-changed` when one moved), and in full, so a `PASS` row with no mutant and no waiver is refused there
+  (`mutant-unusable`). A slice with no branch of its own has no code to mutate: its move reads the format only, and says `did not run` where the lever is armed.
 - **A limit, said plainly:** the lever is only as good as QA's mutants. A bogus kill is no worse than no mutant, so the check can only add refusals; it cannot prove the tests complete.
 

@@ -334,6 +334,8 @@ case_finish_pr_mutant_runs_are_reaped_on_a_signal() {
   [ -z "$left" ] || { cf "the hung command's process survived the signal (sleep 3172): $left"; kill $left 2>/dev/null || true; }
   ls "$SB_TMP/tmpsig" 2>/dev/null | grep 'finish-pr-mutants' >/dev/null && cf "the mutant check left its scratch directory after a signal: $(ls "$SB_TMP/tmpsig" | tr '\n' ' ')"
   origin_has_path "src/other.sh" && cf "the branch was merged"
+  # The shell must not narrate the kill: bash reports a background job that died of a signal ("Terminated: 15") on the shell's own stderr, and the reap is not an event to print.
+  /usr/bin/grep -q 'Terminated' "$SB_TMP/sig.out" 2>/dev/null && cf "a TERM printed bash's job-status line: $(/usr/bin/grep 'Terminated' "$SB_TMP/sig.out" | head -n 2 | tr '\n' '|')"
   finish "a TERM to finish-pr.sh while the mutant runs are going reaps the run's whole process tree and removes its scratch directory"
   teardown
 }
@@ -478,6 +480,271 @@ case_the_static_mutant_check_runs_at_the_mover_and_a_slices_move_and_executes_no
   [ ! -e "$SB_TMP/ms-ran2" ] || cf "(c) subtask.sh ran MUTANT_CMD"
   finish "$L"
   teardown
+}
+
+# =============================================================================
+# CASE - A SLICE WITH ITS OWN BRANCH RUNS ITS MUTANTS AT ITS MOVE, AND A SLICE WITHOUT ONE SAYS IT DID NOT (DESIGN § 4.6, decision 14).
+# subtask.sh move <slice> qa_complete read a slice's mutant files for their format and ran nothing, so a slice whose own branch carried a mutant no test noticed moved on, and the
+# parent's landing ran the parent's mutants only. A slice has no squash and no lock, so there is no second run to re-check under: the runs are the same ones the landing makes, on the
+# slice's own branch, at its move.
+#   (a) a slice with its own branch and a surviving mutant is refused (mutant-survived, the file named), the slice left in dev_complete/;
+#   (b) the same slice with a mutant the test kills moves, and the output carries MUTANT_CHECK: PASS;
+#   (c) a slice with no branch of its own moves and says `did not run — the slice has no branch of its own` (the line is the answer, never silence);
+#   (d) in a project that declares no MUTANT_CMD a slice with a branch moves and the line says the lever is off.
+# =============================================================================
+case_a_slice_with_its_own_branch_runs_its_mutants_at_its_move_and_one_without_says_it_did_not() {
+  cf_reset
+  local L="subtask.sh move <slice> qa_complete runs the declared mutant command on a slice's own branch (a survivor is refused, a kill moves), says it did not run for a slice with no branch of its own, and says the lever is off where no MUTANT_CMD is declared"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local p="$SB_PREFIX-797" out rc
+  _seed_parent "$p"
+  _seed_subtask "$p" s1 dev_complete work "A slice with a branch and a mutant" "feature/${p}-s1" >/dev/null
+  _seed_subtask "$p" s2 dev_complete bare "A slice with no branch" >/dev/null
+  _ms_config "sh tests/run.sh"
+  publish_sandbox
+  _mz_mutant "${p}-s1" AC1 01 'RED: nothing' 's/echo untested/echo changed/'
+  _mz_commit_trunk "$p"
+  git -C "$SB_WORK" checkout -b "feature/${p}-s1" "$SB_TRUNK" --quiet >/dev/null 2>&1
+  printf 'other() { echo other; }\n' > "$SB_WORK/src/other.sh"
+  git -C "$SB_WORK" add src/other.sh >/dev/null 2>&1; sbcommit -m "[Dev] ${p}-s1: change the code" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -u origin "feature/${p}-s1" --quiet >/dev/null 2>&1; git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) a slice whose mutant survives moved to qa_complete/ (exit 0)"
+  /usr/bin/grep -q 'refusal=mutant-survived' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=mutant-survived: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"AC1-01.patch"*) : ;; *) cf "(a) the refusal does not name the surviving mutant: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s1-work.md" || cf "(a) the slice left dev_complete/ on a refused move"
+  _mz_mutant "${p}-s1" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$p"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) a slice whose mutant the test kills — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"MUTANT_CHECK: PASS"*) : ;; *) cf "(b) the move printed no MUTANT_CHECK: PASS line: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  origin_has_path "progress/subtasks/${p}/qa_complete/${p}-s1-work.md" || cf "(b) the slice did not reach qa_complete/"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" "$SB_WORK/scripts/subtask.sh" move "${p}-s2" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a slice with no branch of its own — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"did not run — the slice has no branch of its own"*) : ;; *) cf "(c) no line says the mutants did not run for a slice with no branch: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  teardown
+  make_sandbox
+  p="$SB_PREFIX-798"
+  _seed_parent "$p"
+  _seed_subtask "$p" s1 dev_complete work "A slice with a branch in an unarmed project" "feature/${p}-s1" >/dev/null
+  publish_sandbox
+  git -C "$SB_WORK" checkout -b "feature/${p}-s1" "$SB_TRUNK" --quiet >/dev/null 2>&1
+  printf 'other() { echo other; }\n' > "$SB_WORK/other.sh"
+  git -C "$SB_WORK" add other.sh >/dev/null 2>&1; sbcommit -m "[Dev] ${p}-s1: change the code" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -u origin "feature/${p}-s1" --quiet >/dev/null 2>&1; git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-d" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) an unarmed project's slice with a branch — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"MUTANT_CHECK: did not run — MUTANT_CMD is not set"*) : ;; *) cf "(d) no line says the lever is off for the slice: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  finish "$L"
+  teardown
+}
+
+# _ms_slice <parent> <MUTANT_CMD text, or - for none> [nomutant] — a parent and its slice s1 (dev_complete/, its own branch feature/<id>, which changes src/other.sh), the lever declared
+# by the command (none for -), one mutant the test kills (unless the third word says none), the trunk and the branch published.
+_ms_slice() {
+  local p="$1" cmd="$2" id="${1}-s1"
+  _seed_parent "$p"
+  _seed_subtask "$p" s1 dev_complete work "A slice with its own branch" "feature/$id" >/dev/null
+  if [ "$cmd" = "-" ]; then
+    publish_sandbox
+  else
+    _ms_config "$cmd"; publish_sandbox
+    [ "${3:-}" = nomutant ] || { _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'; _mz_commit_trunk "$p"; }
+  fi
+  git -C "$SB_WORK" checkout -b "feature/$id" "$SB_TRUNK" --quiet >/dev/null 2>&1
+  mkdir -p "$SB_WORK/src"; printf 'other() { echo other; }\n' > "$SB_WORK/src/other.sh"
+  git -C "$SB_WORK" add src/other.sh >/dev/null 2>&1; sbcommit -m "[Dev] ${id}: change the code" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -u origin "feature/$id" --quiet >/dev/null 2>&1; git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
+}
+
+# _ms_fake_mktemp <dir> — a mktemp in <dir> that fails for the mutant check's scratch directory and passes every other call to the real one.
+_ms_fake_mktemp() {
+  mkdir -p "$1"
+  printf '#!/bin/sh\ncase "$*" in *finish-pr-mutants*) exit 1 ;; esac\nexec /usr/bin/mktemp "$@"\n' > "$1/mktemp"
+  chmod +x "$1/mktemp"
+}
+
+# =============================================================================
+# CASE - A SLICE'S MUTANT RUNS ARE MADE BEFORE THE KANBAN LOCK, AND THE INPUTS THEY READ ARE RE-CHECKED UNDER IT.
+# The runs last as long as the project's test command, times the mutants, and every other kanban operation gives up after KWT_LOCK_WAIT seconds of the lock, so a run made while subtask.sh
+# holds it stalls the board for an hour (DESIGN § The lock decides where the mutants run). The slice's move takes the same two steps a landing does: the runs before the lock, from what this
+# repository last fetched of the trunk, and under the lock the key of every input they read, refused (mutant-inputs-changed) when it moved.
+#   (a) while the declared command runs, the kanban lock directory is NOT held, and the slice moves with the PASS line;
+#   (b) a mutant file's trunk copy edited while the command runs: the move is refused mutant-inputs-changed, the move's route named, the slice left in dev_complete/;
+#   (c) a lever that is off and a slice with no branch of its own: the move prints no MUTANT_CHECK line at all (the line is for an armed lever);
+#   (d) the scratch directory cannot be made and the lever is off: the move is not refused for it; with the lever armed (the control) it is, mutant-check-could-not-run;
+#   (e) the same on a landing: with the lever off a card that cannot get a scratch directory lands.
+# =============================================================================
+case_a_slices_mutant_runs_are_made_before_the_kanban_lock_and_the_inputs_are_rechecked_under_it() {
+  cf_reset
+  local L="subtask.sh move <slice> qa_complete runs the slice's mutants before taking the kanban lock and re-checks their inputs under it, prints no MUTANT_CHECK line for a slice with no branch where the lever is off, and is not refused for a scratch directory it needs only when the lever is armed"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local p out rc fake
+  make_sandbox
+  p="$SB_PREFIX-799"
+  _ms_slice "$p" "touch \"$SB_TMP/ms-ran3\"; [ ! -d \"$SB_WORK/.kanban-wt.lock\" ] || touch \"$SB_TMP/ms-lock-held\"; sh tests/run.sh"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) a slice whose mutant the test kills — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  [ -e "$SB_TMP/ms-ran3" ] || _fixture_die "${FUNCNAME[0]}: the declared command never ran, so the lock row has no subject"
+  [ ! -e "$SB_TMP/ms-lock-held" ] || cf "(a) the kanban lock was held while the slice's mutant command ran"
+  case "$out" in *"MUTANT_CHECK: PASS"*) : ;; *) cf "(a) no MUTANT_CHECK: PASS line: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+  make_sandbox
+  p="$SB_PREFIX-798"
+  _ms_slice "$p" "sh tests/run.sh && sh \"$SB_TMP/bump.sh\""
+  cat > "$SB_TMP/bump.sh" <<BUMP_EOF
+#!/bin/sh
+[ -e "$SB_TMP/bumped" ] && exit 0
+touch "$SB_TMP/bumped"
+rm -rf "$SB_TMP/bump"
+git clone -q --no-local "$SB_ORIGIN" "$SB_TMP/bump" && cd "$SB_TMP/bump" && git config user.email t@t.invalid && git config user.name t \\
+  && git checkout -q "$SB_TRUNK" && mkdir -p "dev/evidence/${p}-s1/mutants" && printf 'AC9: two words here\\n' >> "dev/evidence/${p}-s1/mutants/waivers.txt" && git add -A && git commit -qm bump && git push -q origin "$SB_TRUNK"
+BUMP_EOF
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ -e "$SB_TMP/bumped" ] || _fixture_die "${FUNCNAME[0]}: the trunk edit never ran, so the key row has no subject"
+  [ "$rc" -ne 0 ] || cf "(b) a slice whose mutant inputs changed while the runs went moved to qa_complete/ (exit 0)"
+  grep -q 'refusal=mutant-inputs-changed' "$SB_TMP/rec-b"/*.tsv 2>/dev/null || cf "(b) no progress record carries refusal=mutant-inputs-changed: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"subtask.sh move ${p}-s1 qa_complete"*) : ;; *) cf "(b) the refusal does not name the slice's move to run again: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s1-work.md" || cf "(b) the slice left dev_complete/ on a refused move"
+  teardown
+  make_sandbox
+  p="$SB_PREFIX-797"
+  _seed_parent "$p"
+  _seed_subtask "$p" s2 dev_complete bare "A slice with no branch, in a project with no mutant lever" >/dev/null
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" "$SB_WORK/scripts/subtask.sh" move "${p}-s2" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a slice with no branch, lever off — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"MUTANT_CHECK"*) cf "(c) a slice with no branch of its own in a project whose lever is off printed a MUTANT_CHECK line: $(printf '%s' "$out" | /usr/bin/grep 'MUTANT_CHECK' | head -n 2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+  make_sandbox
+  p="$SB_PREFIX-796"; fake="$SB_TMP/fakebin"; _ms_fake_mktemp "$fake"
+  _ms_slice "$p" -
+  out="$( cd "$SB_WORK" && env PATH="$fake:$PATH" KIT_PROGRESS_DIR="$SB_TMP/rec-d" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) a lever that is off and no scratch directory — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  teardown
+  make_sandbox
+  p="$SB_PREFIX-795"; fake="$SB_TMP/fakebin"; _ms_fake_mktemp "$fake"
+  _ms_slice "$p" "sh tests/run.sh"
+  out="$( cd "$SB_WORK" && env PATH="$fake:$PATH" KIT_PROGRESS_DIR="$SB_TMP/rec-d2" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(d control) an armed lever and no scratch directory — the move exited 0"
+  grep -q 'refusal=mutant-check-could-not-run' "$SB_TMP/rec-d2"/*.tsv 2>/dev/null || cf "(d control) no progress record carries refusal=mutant-check-could-not-run: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)"
+  teardown
+  make_sandbox
+  p="$SB_PREFIX-794"; fake="$SB_TMP/fakebin"; _ms_fake_mktemp "$fake"
+  _mz_world "$p" -
+  _mz_branch "$p"
+  MZ_ENV="PATH=$fake:$PATH" _mz_land "$p" e
+  [ "$MZ_RC" -eq 0 ] || cf "(e) a landing with the lever off and no scratch directory — finish-pr.sh exited $MZ_RC: $(printf '%s' "$MZ_OUT" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE - THE RELEASE NOTES' LINE FOR A SLICE'S MUTANT COVERAGE NAMES THE SLICES THE MOVE WOULD REFUSE.
+# At a slice's move with its own branch the gate runs in full, which refuses a PASS row that has no mutant and no waiver (mutant-unusable). A project that upgrades with MUTANT_CMD armed and
+# such a slice in flight is refused at the move for the first time, so the notes carry a Verify line that finds them (KIT-RELEASE-NOTES.md, Action required).
+#   (a) the premise: an armed project, a slice with its own branch and a PASS row with no mutant and no waiver: the move is refused mutant-unusable;
+#   (b) the line, run in the project's root, exits 1 and names that slice;
+#   (c) with a waiver for the AC the line exits 0; with a mutant file for it, 0; with the lever off, 0 (the slice is the same).
+# =============================================================================
+case_the_notes_line_for_slice_mutant_coverage_names_a_slice_the_move_would_refuse() {
+  cf_reset
+  local L="the release notes' Verify line for slice mutant coverage exits 1 naming a slice whose PASS row has no mutant and no waiver in an armed project, and 0 once a waiver or a mutant covers it or the lever is off"
+  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line p id out rc
+  [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  line="$(awk '/^  Verify: .*mutants.*waivers[.]txt/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
+  [ -n "$line" ] || { cf "the notes carry no Verify line that reads a slice's mutants and waivers.txt"; finish "$L"; return; }
+  make_sandbox
+  p="$SB_PREFIX-793"; id="${p}-s1"
+  _ms_slice "$p" "sh tests/run.sh" nomutant
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/subtask.sh" move "$id" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] && grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) the premise is gone: a slice with its own branch and a PASS row with no mutant and no waiver was not refused mutant-unusable (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-300)"
+  rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(b) the line exited 0 for an armed project whose slice has a PASS row with no mutant and no waiver"
+  case "$out" in *"$id"*) : ;; *) cf "(b) the line does not name the slice $id: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  mkdir -p "$SB_WORK/dev/evidence/$id/mutants"; printf 'AC1: the slice has no code to mutate\n' > "$SB_WORK/dev/evidence/$id/mutants/waivers.txt"
+  rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) with a waiver for the AC the line exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  rm -f "$SB_WORK/dev/evidence/$id/mutants/waivers.txt"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) with a mutant file for the AC the line exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  rm -f "$SB_WORK/dev/evidence/$id/mutants/AC1-01.patch"
+  sed -i.bak "/^MUTANT_CMD=/d" "$SB_WORK/scripts/config.sh" && rm -f "$SB_WORK/scripts/config.sh.bak"
+  rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) with the lever off the line exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE - THE FORMAT'S HOME SAYS A SLICE'S MOVE RUNS THE MUTANTS WHEN THE SLICE HAS A BRANCH OF ITS OWN.
+# dev/evidence/README.md is the one home of the mutant format, and it listed a slice's move among the readers that run nothing. A slice with its own branch now runs the declared command
+# there (the same runs a landing makes, before the lock); the readers that still run nothing are the mover, the hook and the upgrade probe.
+# =============================================================================
+case_the_mutant_formats_home_says_what_a_slices_move_runs() {
+  cf_reset
+  local L="dev/evidence/README.md no longer lists a slice's move among the readers that run MUTANT_CMD never, and says a slice with its own branch runs the mutants at its move"
+  local f="$REAL_REPO_ROOT/dev/evidence/README.md" lived
+  lived="$(_tree_has_lived)"
+  if [ -n "$lived" ]; then skp_lived "$L" "dev/evidence/README.md is this project's own once $lived"; return; fi
+  [ -f "$f" ] || { skp "$L" "dev/evidence/README.md is absent from this tree"; return; }
+  [ -z "$(grep -i "none of them runs" "$f" | grep -i "slice")" ] || cf "dev/evidence/README.md still lists a slice's move among the readers where none of them runs MUTANT_CMD"
+  [ -n "$(grep -i "slice" "$f" | grep -i "own branch" | grep -i "mutant")" ] || cf "dev/evidence/README.md does not say a slice with its own branch runs the mutants at its move"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE - THE PROCESS-TREE WALK FALLS BACK WHEN `ps` HAS NO `-axo pid=,ppid=` (busybox), AND READS A REAL TREE WHERE IT HAS.
+# _mut_tree reads the process table by parent pid so a kill reaches a hung command's children and grandchildren. A `ps` without `-ax` and the `pid=` form (busybox's takes
+# `-o pid,ppid` and no `-e`) printed nothing, and the walk found only the recorded pid: the reap degraded to a shell-only kill and a grandchild lived on. /proc does not exist on
+# macOS, so the fallback is a second and a third spelling of the same table, not a directory read.
+#   (a) a fake ps that refuses -axo and answers `-eo pid,ppid` (with its header) gives the whole tree under the pid, and nothing outside it;
+#   (b) a fake ps that refuses -axo and -eo and answers `-o pid,ppid` (busybox's own) gives the same;
+#   (c) a fake ps that refuses everything gives the recorded pid alone (the degraded answer is the one the caller already had);
+#   (d) CONTROL: this host's ps, a real tree: bash starts a sleeper, and the walk names it.
+# =============================================================================
+case_the_process_tree_walk_falls_back_when_ps_has_no_axo_spelling() {
+  cf_reset
+  local L="_mut_tree reads the whole tree under a pid from a ps that refuses -axo (through -eo pid,ppid, then -o pid,ppid), degrades to the recorded pid alone when no spelling answers, and still reads a real tree here"
+  local lib="$REAL_SCRIPTS/lib/mutants.sh" d got want pid tmp n
+  [ -f "$lib" ] || { skp "$L" "scripts/lib/mutants.sh is absent from this tree"; return; }
+  tmp="$(mktemp -d)"; _scratch_register "$tmp"; d="$tmp/fakeps"; mkdir -p "$d/a" "$d/b" "$d/c"
+  # the table: 100 is the root; 101 and 102 sit under it; 200 is outside it
+  cat > "$d/a/ps" <<'FAKEPS'
+#!/bin/sh
+case "$*" in
+  *-axo*) echo "ps: unrecognized option: a" >&2; exit 1 ;;
+  "-eo pid,ppid") printf '  PID  PPID\n  100     1\n  101   100\n  102   101\n  200     1\n' ;;
+  *) exit 1 ;;
+esac
+FAKEPS
+  cat > "$d/b/ps" <<'FAKEPS'
+#!/bin/sh
+case "$*" in
+  *-axo*|*-eo*) echo "ps: unrecognized option" >&2; exit 1 ;;
+  "-o pid,ppid") printf 'PID   PPID\n    1      0\n  100      1\n  101    100\n  102    101\n  200      1\n' ;;
+  *) exit 1 ;;
+esac
+FAKEPS
+  printf '#!/bin/sh\nexit 1\n' > "$d/c/ps"
+  chmod +x "$d/a/ps" "$d/b/ps" "$d/c/ps"
+  want="$(printf '100\n101\n102\n')"
+  got="$(PATH="$d/a:$PATH" bash -c '. "$1"; _mut_tree 100' _ "$lib" 2>/dev/null | sort)"
+  [ "$got" = "$want" ] || cf "(a) a ps that answers only -eo pid,ppid: the walk read [$(printf '%s' "$got" | tr '\n' ' ')], want [100 101 102]"
+  got="$(PATH="$d/b:$PATH" bash -c '. "$1"; _mut_tree 100' _ "$lib" 2>/dev/null | sort)"
+  [ "$got" = "$want" ] || cf "(b) a ps that answers only -o pid,ppid: the walk read [$(printf '%s' "$got" | tr '\n' ' ')], want [100 101 102]"
+  got="$(PATH="$d/c:$PATH" bash -c '. "$1"; _mut_tree 100' _ "$lib" 2>/dev/null | sort)"
+  [ "$got" = "100" ] || cf "(c) a ps that answers nothing: the walk read [$(printf '%s' "$got" | tr '\n' ' ')], want the recorded pid alone"
+  bash -c 'sleep 311 & echo $! > "$1"; wait' _ "$tmp/sleeper.pid" > /dev/null 2>&1 &
+  pid=$!
+  n=0; while [ "$n" -lt 25 ] && [ ! -s "$tmp/sleeper.pid" ]; do sleep 0.2; n=$((n + 1)); done
+  got="$(bash -c '. "$1"; _mut_tree "$2"' _ "$lib" "$pid" 2>/dev/null)"
+  case "$got" in *"$(cat "$tmp/sleeper.pid" 2>/dev/null)"*) : ;; *) cf "(d) this host's ps: the walk under $pid did not name the sleeper $(cat "$tmp/sleeper.pid" 2>/dev/null): [$(printf '%s' "$got" | tr '\n' ' ')]" ;; esac
+  kill "$(cat "$tmp/sleeper.pid" 2>/dev/null)" "$pid" 2>/dev/null || true
+  finish "$L"
 }
 
 # =============================================================================

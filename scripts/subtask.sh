@@ -76,6 +76,7 @@ lib/hat-file.sh
 lib/hold-output.sh
 lib/kanban-worktree.sh
 lib/mutants.sh
+lib/pm-field.sh
 lib/progress-record.sh
 lib/push-retry.sh
 lib/qa-gate.sh
@@ -268,6 +269,19 @@ fi
 # A leading '-' is never a name (process/contracts/issue-creation.md § 3). Guard
 # every POSITIONAL, not just the first — `subtask.sh new --bogus s1 slug` would
 # otherwise mint a child whose parent is "--bogus".
+# _st_slice_mutant_rev <trunk ref> <slice id> <parent id> — the commit of the slice's own branch, read from the slice's card on the trunk (its `branch:` field), for the mutant runs made before
+# the lock; nothing when the card is not there, is already in qa_complete/, names no branch or one that does not resolve (kit_card_branch_rev, the move's own reading).
+_st_slice_mutant_rev() {
+  local rel tmp br ref
+  rel="$(kit_mutant_slice_card "$MAIN_ROOT" "$1" "$2" "$3")"
+  [ -n "$rel" ] || return 0
+  case "$rel" in */qa_complete/*) return 0 ;; esac
+  tmp="$(mktemp 2>/dev/null)" || return 0
+  git -C "$MAIN_ROOT" show "$1:$rel" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 0; }
+  br="$(kit_card_field "$tmp" branch)"; rm -f "$tmp"
+  ref="$(kit_card_branch_rev "$MAIN_ROOT" "$br" "$KWT_REMOTE")" || return 0
+  git -C "$MAIN_ROOT" rev-parse --verify -q "${ref}^{commit}" 2>/dev/null || true
+}
 no_dash() {  # <value> <what it should have been>
   case "$1" in
     -*) echo "Error: '$1' is not a <$2> — a leading '-' is never a name." >&2; usage >&2; exit 2 ;;
@@ -566,6 +580,22 @@ case "$CMD" in
     # the remote's tip beside them (lib/push-retry.sh's git_refuse_unpublished_trunk, the one check every lander shares).
     git_refuse_unpublished_trunk "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH"
 
+    # A SLICE'S MUTANT RUNS COME BEFORE THE LOCK, as a landing's do (lib/mutants.sh): the command runs once per mutant and every other board operation waits for the lock only KWT_LOCK_WAIT
+    # seconds. Phase 1 reads the slice's card, its mutants, MUTANT_CMD and its branch from what this repository last fetched of the trunk and prints its key; phase 2, under the lock, takes
+    # the key again and refuses (mutant-inputs-changed) if it moved. A slice whose branch cannot be read yet takes the key with no revision, and phase 2 refuses if the lever is on and a
+    # branch resolves by then.
+    _st_mut_ran=""; _st_mut_key=""
+    if [ "$TARGET" = "qa_complete" ]; then
+      git -C "$MAIN_ROOT" fetch -q "$KWT_REMOTE" "$DEFAULT_BRANCH" >/dev/null 2>&1 || true
+      _st_pre_rev="$(_st_slice_mutant_rev "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ID" "$PARENT")"
+      if [ -n "$_st_pre_rev" ]; then
+        kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ID" "$_st_pre_rev" run "$PARENT"
+      else
+        kit_mutant_gate "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ID" "" key "$PARENT"
+      fi
+      _st_mut_key="$KIT_MUTANT_KEY"; _st_mut_ran=1
+    fi
+
     kwt_lock
     kwt_bootstrap
     kwt_sync
@@ -640,6 +670,20 @@ case "$CMD" in
       kit_qa_verdict_check "$SRC" "$ID" "$MAIN_ROOT" "$_st_new_rev" "$_st_trunk"
       # The slice's own mutant files, read for their format at the trunk, nothing run (lib/mutants.sh).
       kit_mutant_static "$SRC" "$ID" "$MAIN_ROOT" "$_st_trunk"
+      # The mutant runs were made before the lock, on the slice's own branch when it has one; here, under the lock, the key of every input they read is taken again, as a landing does, and a
+      # difference means a mutant, the command, the card or the branch moved while they ran. A slice with no branch of its own has no code to mutate: where the lever is armed the line says
+      # so (a silence would read as a pass), and where it is off there is nothing to say.
+      if [ -n "$_st_mut_ran" ]; then
+        _st_new_sha=""
+        [ "$_st_new_rev" = "$_st_trunk" ] || _st_new_sha="$(git -C "$MAIN_ROOT" rev-parse --verify -q "${_st_new_rev}^{commit}" 2>/dev/null || true)"
+        kit_mutant_gate "$MAIN_ROOT" "$_st_trunk" "$ID" "$_st_new_sha" key "$PARENT"
+        [ "$KIT_MUTANT_KEY" = "$_st_mut_key" ] || [ -z "$KIT_MUTANT_CMDSET" ] || kit_refuse 1 mutant-inputs-changed \
+          "Error: the mutants, MUTANT_CMD, the slice's verdict table or its branch changed while the mutant check ran, so its result does not stand." \
+          "Next: re-run ./scripts/subtask.sh move ${ID} qa_complete (the check runs again on the inputs as they now are). NOTHING WAS CHANGED."
+        if [ -z "$_st_new_sha" ] && [ -n "$KIT_MUTANT_CMDSET" ]; then
+          echo "MUTANT_CHECK: did not run — the slice has no branch of its own (no code of its own to mutate; its parent's landing runs the parent's mutants)"
+        fi
+      fi
       kit_ablation_check "$SRC" "$ID" "$MAIN_ROOT" "$_st_trunk" "$_st_new_rev"
       # The board properties (check-board.sh [d] [i] [l] [p] [r] [q]): a finding THIS slice's branch
       # introduces refuses, read on the trunk with the branch merged in. A slice with no branch of

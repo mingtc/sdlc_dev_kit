@@ -377,7 +377,7 @@ is the Dev's act.
      commits the file it wrote, and cites it as the row's `artifact` pointer. The landing, the move to
      `qa_complete` and a slice's move refuse a card whose table holds the token (`qa-verdict-human-needed`);
      the card waits in `blocked/` with a `--note` naming the question. A human's answer is the new
-     evidence: QA re-walks the AC and sets the row to `PASS`, `FAIL_AC`, or `PASS_AC_CORRECTED`. It is
+     evidence: QA re-walks the AC and sets the row to `PASS` (cited as a `ruling` row: the answered question file on the trunk, at its blob), `FAIL_AC`, or `PASS_AC_CORRECTED`. It is
      not a way to pass an AC nobody checked, and it is not a precondition failure: a run that cannot form
      a verdict at all is still `NO_VERDICT`.
 5. **QA runs the binding cross-cut check.** For any change touching the surface the project doc

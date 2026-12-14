@@ -157,6 +157,8 @@
 . "$(dirname "${BASH_SOURCE[0]}")/card-field.sh" || return 1   # return-class: internal
 # shellcheck source=glob-array.sh
 . "$(dirname "${BASH_SOURCE[0]}")/glob-array.sh" || return 1   # return-class: internal
+# shellcheck source=pm-field.sh
+. "$(dirname "${BASH_SOURCE[0]}")/pm-field.sh" || return 1   # return-class: internal
 # shellcheck source=addon-check.sh
 . "$(dirname "${BASH_SOURCE[0]}")/addon-check.sh" || return 1   # return-class: internal
 
@@ -180,7 +182,7 @@ KIT_QAV_VERDICTS='PASS PASS_AC_CORRECTED FAIL_AC FAIL_REGRESSION HUMAN_NEEDED'
 # `test` and `file:line` are the two kinds whose pointers carry a verbatim quote, and `file:line`
 # must carry a `path:line` token; an added kind is read like `gate-diff`. A kind is lowercase
 # letters, digits, `:`, `_` or `-`, opening with a letter; any other line is skipped.
-KIT_QAV_KINDS_BUILTIN='test file:line gate-diff fixture-diff artifact'
+KIT_QAV_KINDS_BUILTIN='test file:line gate-diff fixture-diff artifact ruling'
 
 # kit_qa_evidence_kinds <repo> <rev> — the accepted evidence kinds, space-separated, each once, never
 # empty. The layers are read from <repo> AT <rev> (git ls-tree and git show), never from the working
@@ -663,19 +665,27 @@ _qav_cell_events() {
 
 # _qav_artifact_events <repo> <trunk-rev> <card-id> <cell> — an `artifact` row's pointer cell, read as
 # `<path> <full blob sha>` pairs (quoted prose, `path:line` tokens and `;`/`,` set aside: the other
-# readers own those), each checked at <trunk-rev>. One event per line:
+# readers own those; _qav_artifact_toks is the one reading of them), each checked at <trunk-rev>. One event per line:
 #   `MALFORMED <why>` the cell holds no pair, a path with no sha after it, or a sha that is not hex: <why> names the token;
 #   `SELF <path>`    the path is the card's own file;
 #   `BAD <why>`      the path is not a file at <trunk-rev>, or the sha is not that blob's full sha.
 # Nothing is printed for a pair that resolves.
-_qav_artifact_events() {
-  local repo="$1" trunk="$2" id="$3" cell="$4" re='^[^[:space:]]+:[0-9]+(-[0-9]+)?$'
-  local tok i=0 n=0 path sha blob
-  local -a toks=() all=()
-  read -ra all <<< "$(printf '%s' "$cell" | sed -E 's/"[^"]*"//g' | tr ';,' '  ')"
+_qav_artifact_toks() {
+  local re='^[^[:space:]]+:[0-9]+(-[0-9]+)?$' tok
+  local -a all=()
+  read -ra all <<< "$(printf '%s' "$1" | sed -E 's/"[^"]*"//g' | tr ';,' '  ')"
   for tok in ${all[@]+"${all[@]}"}; do
-    [[ "$tok" =~ $re ]] || { toks[n]="$tok"; n=$((n+1)); }
+    [[ "$tok" =~ $re ]] || printf '%s\n' "$tok"
   done
+}
+_qav_artifact_events() {
+  local repo="$1" trunk="$2" id="$3" cell="$4"
+  local tok i=0 n=0 path sha blob
+  local -a toks=()
+  while IFS= read -r tok; do
+    [ -n "$tok" ] || continue
+    toks[n]="$tok"; n=$((n+1))
+  done <<< "$(_qav_artifact_toks "$cell")"
   if [ "$n" -eq 0 ]; then printf "MALFORMED the cell holds no '<path> <full blob sha>' pair\n"; return 0; fi
   while [ "$i" -lt "$n" ]; do
     if [ $((i+1)) -ge "$n" ]; then printf "MALFORMED '%s' has no blob sha after it\n" "${toks[i]}"; return 0; fi
@@ -703,6 +713,98 @@ _qav_artifact_events() {
       printf 'BAD %s\n' "${path}: the sha does not match the file at ${trunk}"
     fi
   done
+}
+
+# _qav_ruling_events <repo> <trunk-rev> <card-id> <cell> — a `ruling` row's pointer cell: `<question file> <full blob sha>` pairs, read as an artifact row's are (the file on the trunk, at that
+# blob: a file only the branch holds, or an answered file edited after the row named its blob, is not read), and then each file is read for what makes it a ruling. One event per line,
+# the artifact reader's `MALFORMED`, `SELF` and `BAD`, and `BAD` again for a file that:
+#   is not in the question channel PROJECT.md declares (the directory scripts/ask.sh writes to), or is read where the project declares none or declares one FILE (answers are added at the end of
+#   the file, so none can be tied to its question: the refusal names a directory channel as the route);
+#   holds no `# Question from` heading (not the shape scripts/ask.sh writes, so no block can be told from another);
+#   holds more than one `# Question from` block (ask.sh writes one to a file; an answer added at the end of a file is the last question's by position whichever it is for);
+#   holds no question that parks THIS card on its own `**Parks card:**` line (compared whole: a card id that is a prefix of another is not the other);
+#   holds, for this card, a question with no answer: the answer is the one below that question's own `**To answer:**` line (lib/pm-field.sh's kit_answer_present), closed
+#   (`**Answer (<date>, <who>):**`), with text in it that is not a placeholder (kit_pm_blank: `<the answer>`, TBD).
+# A file is split at its `# Question from` headings and the block read alone, so a `**Parks card:**` line inside an HTML comment is not read; a file of more than one block is refused before
+# any is read.
+# The gate cannot see WHO typed an Answer block (seats land the principal's text); it reads that the question was asked for this card, answered, and committed on the trunk at the blob cited.
+_qav_ruling_events() {
+  local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" kind blk parks mine seen text nq
+  local -a toks=()
+  ev="$(_qav_artifact_events "$repo" "$trunk" "$id" "$cell")"
+  if [ -n "$ev" ]; then printf '%s\n' "$ev"; return 0; fi
+  while IFS= read -r tok; do
+    [ -n "$tok" ] || continue
+    toks[n]="$tok"; n=$((n+1))
+  done <<< "$(_qav_artifact_toks "$cell")"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/qav-ruling.XXXXXX" 2>/dev/null)" || { printf 'BAD %s\n' "a ruling row could not be read (no scratch directory); free disk space or make TMPDIR writable, then run it again"; return 0; }
+  # THE CHANNEL: the line scripts/ask.sh and check-board.sh read, read here at the trunk, so a file this project's principal was never asked in is not a ruling
+  git -C "$repo" show "${trunk}:PROJECT.md" > "$tmp/PROJECT.md" 2>/dev/null || : > "$tmp/PROJECT.md"
+  line="$(kit_pm_field '\\*\\*Their channel:\\*\\*' "$tmp/PROJECT.md")"
+  if ! kit_pm_blank "$line"; then
+    ctok="$(kit_pm_channel_token "$line")"
+    case "$ctok" in
+      */) chan_dir="${ctok%/}" ;;
+      *) kind="$(git -C "$repo" cat-file -t "${trunk}:${ctok}" 2>/dev/null || true)"; if [ "$kind" = tree ]; then chan_dir="$ctok"; else chan_file="$ctok"; fi ;;
+    esac
+  fi
+  while [ "$i" -lt "$n" ]; do
+    path="${toks[i]}"; i=$((i+2))
+    if [ -z "$chan_dir$chan_file" ]; then
+      printf 'BAD %s\n' "${path} cannot be read as a ruling: PROJECT.md declares no question channel (§ Who answers when nobody is watching, \"Their channel\"), so no file is one this project's principal was asked in"; continue
+    fi
+    if [ -n "$chan_file" ]; then
+      # A channel that is one file: every question's `**To answer:**` line says to add the answer at the very end of the file, so the answers of several questions all land in the last
+      # question's block and none can be tied to its own (check-board.sh's answered-question arm says the same). Nothing is guessed: no ruling is read from such a channel.
+      printf 'BAD %s\n' "${path} cannot be read as a ruling: the question channel PROJECT.md declares (${chan_file}) is one file, and an answer in it is added at the very end whichever question it is for, so no answer can be tied to a question; ask in a directory channel (dev/questions/, one file per question)"; continue
+    fi
+    case "$path" in "$chan_dir"/*) : ;; *) printf 'BAD %s\n' "${path} is not in the question channel PROJECT.md declares (${chan_dir}/): a ruling answers a question asked there"; continue ;; esac
+    body="$(git -C "$repo" show "${trunk}:${path}" 2>/dev/null || true)"
+    rm -f "$tmp"/q.*
+    # split at the heading scripts/ask.sh writes; a `<!-- -->` span is dropped first, so a Parks line quoted inside one is no line
+    printf '%s\n' "$body" | LC_ALL=C awk -v dir="$tmp" '
+      { line = $0; out = ""
+        while (1) {
+          if (incom) { p = index(line, "-->"); if (!p) { line = ""; break }; line = substr(line, p + 3); incom = 0 }
+          p = index(line, "<!--"); if (!p) { out = out line; break }
+          out = out substr(line, 1, p - 1); line = substr(line, p + 4); incom = 1 }
+        line = out
+        if (line ~ /^# Question from /) { nb++; f = dir "/q." nb }
+        if (nb > 0) print line > f }'
+    if ! ls "$tmp"/q.* > /dev/null 2>&1; then
+      printf 'BAD %s\n' "${path} has no \`# Question from\` heading, so it is not a question scripts/ask.sh wrote and no block of it can be read as the answer to this card's"; continue
+    fi
+    # ONE QUESTION A FILE: scripts/ask.sh writes one question to each file of a directory channel, and an answer is added at the very end of a file whichever question it is for, so
+    # in a file of several none can be tied to its question (a hand-assembled file, or an old one-file channel moved into the directory). The per-block reader below stays the parser.
+    nq="$(ls "$tmp"/q.* | wc -l | tr -d ' ')"
+    if [ "$nq" -gt 1 ]; then
+      printf 'BAD %s\n' "${path} holds ${nq} questions; scripts/ask.sh writes one question to a file, and an answer added at the end of a file is read as the last question's whichever it is for, so no answer can be tied to a question: split it, one question per file, each with its own answer below its own **To answer:** line, then cite the file for this card"; continue
+    fi
+    mine=0; seen=""
+    for blk in "$tmp"/q.*; do
+      parks="$(sed -n 's/^\*\*Parks card:\*\*[[:space:]]*//p' "$blk" | sed -n '1p' | tr -d '\r' | sed 's/[[:space:]]*$//')"
+      if [ "$parks" != "$id" ]; then [ -z "$parks" ] || seen="${seen:+$seen, }$parks"; continue; fi
+      mine=$((mine+1))
+      # the answer is the block's last closed `**Answer (...)**` block below its own `**To answer:**` line, with text in it that is not a placeholder
+      text=""
+      if [ "$(kit_answer_present "$blk")" = 1 ]; then
+        text="$(LC_ALL=C awk '
+          /^\*\*To answer:\*\*/ { open = 1; on = 0; t = ""; next }
+          open && /^\*\*Answer \([^)]*\)(:\*\*|\*\*:?)/ { on = 1; t = $0; sub(/^\*\*Answer \([^)]*\)(:\*\*|\*\*:?)/, "", t); next }
+          open && /^\*\*Answer/ { on = 0; t = ""; next }
+          on { t = t " " $0 }
+          END { gsub(/[ \t\r]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t); print t }' "$blk")"
+      fi
+      if kit_pm_blank "$text"; then
+        printf 'BAD %s\n' "${path} has no Answer block with an answer in it for the question that parks ${id} (a ruling is the principal's answer below that question's own **To answer:** line, closed, and not the template's placeholder; committed on the trunk)"
+      fi
+    done
+    if [ "$mine" -eq 0 ]; then
+      if [ -n "$seen" ]; then printf 'BAD %s\n' "${path} parks ${seen}, not this card ${id}: a ruling answers the question the card itself parked"
+      else printf 'BAD %s\n' "${path} names no card on a **Parks card:** line, so it is not the answer to a question this card parked"; fi
+    fi
+  done
+  rm -rf "$tmp"
 }
 
 # _qav_range_text <repo> <rev> <path> <lo> <hi> — <path>'s lines <lo>-<hi> at <rev>, whitespace-normalised
@@ -974,7 +1076,7 @@ CELL_EOF
 # ── kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>] ──────────────────────
 kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
-  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds
+  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed=""
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
@@ -1136,16 +1238,19 @@ kit_qa_verdict_check() {
             ;;
         esac
       done <<< "${_qav_events}${_qav_events:+$'\n'}END"
-      if [ "$_qkind" = "artifact" ]; then
-        local _qav_art_ev
+      if [ "$_qkind" = "artifact" ] || [ "$_qkind" = "ruling" ]; then
+        local _qav_art_ev _qav_art_fn=_qav_artifact_events _qav_art_noun=artifact
+        [ "$_qkind" != ruling ] || { _qav_art_fn=_qav_ruling_events; _qav_art_noun="ruling"; }
         while IFS= read -r _qav_art_ev; do
           [ -n "$_qav_art_ev" ] || continue
           case "$_qav_art_ev" in
-            MALFORMED\ *) _qav_evidence_bad="${_qav_evidence_bad}${_qav_evidence_bad:+, }${_qid} (evidence pointer cell '${_qptr_stripped}': ${_qav_art_ev#MALFORMED }; an artifact pointer is '<path> <full blob sha>' pairs)"; _qav_artifact_malformed=1 ;;
+            MALFORMED\ *) _qav_evidence_bad="${_qav_evidence_bad}${_qav_evidence_bad:+, }${_qid} (evidence pointer cell '${_qptr_stripped}': ${_qav_art_ev#MALFORMED }; a ${_qav_art_noun} pointer is '<path> <full blob sha>' pairs)"
+                           if [ "$_qkind" = ruling ]; then _qav_ruling_malformed=1; else _qav_artifact_malformed=1; fi ;;
             SELF\ *)   _qav_self="${_qav_self}${_qav_self:+, }${_qid} (${_qav_art_ev#SELF })" ;;
-            BAD\ *)    _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_art_ev#BAD })"; _qav_artifact_bad=1 ;;
+            BAD\ *)    _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_art_ev#BAD })"
+                       if [ "$_qkind" = ruling ]; then _qav_ruling_bad=1; else _qav_artifact_bad=1; fi ;;
           esac
-        done <<< "$(_qav_artifact_events "$repo" "$trunk_rev" "$issue_id" "$_qptr_stripped")"
+        done <<< "$($_qav_art_fn "$repo" "$trunk_rev" "$issue_id" "$_qptr_stripped")"
       fi
       [ -z "$_qav_read_line" ] || _qav_quoted_rows=$((_qav_quoted_rows+1))
       if [ "$_qkind" = "file:line" ] && [ "$_qav_tok_count" -eq 0 ]; then
@@ -1193,6 +1298,7 @@ kit_qa_verdict_check() {
   if [ -n "$_qav_evidence_bad" ]; then
     local _qav_malformed_next=""
     [ -z "$_qav_artifact_malformed" ] || _qav_malformed_next="for an artifact row, write each file as '<path> <full blob sha>' (git rev-parse origin/<trunk>:<path>) and put any note in double quotes, which the gate does not read; "
+    [ -z "$_qav_ruling_malformed" ] || _qav_malformed_next="${_qav_malformed_next}for a ruling row, write the question file as '<question file> <full blob sha>' (git rev-parse origin/<trunk>:<path>); "
     kit_refuse 1 qa-verdict-evidence-missing \
       "Error: ${issue_id}'s QA Verdict table has row(s) with no usable evidence: ${_qav_evidence_bad}" \
       "       A PASS needs an evidence kind from ${_qav_kinds// /|}, and a real" \
@@ -1213,6 +1319,7 @@ kit_qa_verdict_check() {
   if [ -n "$_qav_unresolved" ]; then
     local _qav_artifact_next=""
     [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse origin/<trunk>:<path>, all forty characters. "
+    [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the question is a file scripts/ask.sh wrote in the channel PROJECT.md declares, its \`**Parks card:**\` line names this card (a file holding several questions is read one block at a time), the principal's answer is the closed \`**Answer (<date>, <who>):**\` block below that question's own \`**To answer:**\` line, with text in it and not the placeholder, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse origin/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). A channel that is one file holds no ruling (every answer is added at the end of it, so none is tied to its question): the project's owner declares a directory in PROJECT.md (dev/questions/, one file per question). A file that holds more than one question is refused in any channel (an answer added at its end is read as the last question's): split it, one question per file, each with its own answer below its own \`**To answer:**\` line, then cite the file for this card. "
     local _qav_name_next="" _qav_dir_next=""
     [ -z "$_qav_dir_bad" ] || _qav_dir_next="A pointer names a file, not a directory: cite the file inside it that shows the claim. "
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "

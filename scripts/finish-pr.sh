@@ -126,6 +126,7 @@ lib/hat-file.sh
 lib/hold-output.sh
 lib/kanban-worktree.sh
 lib/mutants.sh
+lib/pm-field.sh
 lib/progress-record.sh
 lib/push-retry.sh
 lib/qa-gate.sh
