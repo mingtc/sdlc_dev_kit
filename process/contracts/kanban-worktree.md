@@ -98,11 +98,12 @@ guard can see a commit the operator makes by hand.
   not land (an author is no test: a hand commit carries the same one), says local trunk work is not the tool's to publish (the person
   who made it publishes it from the main checkout when it is ready, never through this worktree, and
   anyone else asks), and otherwise asks. **One exception, for commits the tool itself made:** every operation that commits writes one line to a record in the
-  worktree's own git directory (the commit, the commit it was made on, the pid, the script, the subject), and when EVERY commit past the trunk is one a line names, the
+  worktree's own git directory (the commit, the commit it was made on, the pid, the script, the remote and trunk it was made against, the subject), and when EVERY commit past the trunk is one a line names for this remote and trunk, the
   sync publishes them as they were made (a fetch, a rebase when a race was lost, a push through the retry wrapper), reads the ref back, says so, and goes on. A
   sha is a content address, so a commit made by hand under a move's own subject is none of them, and one hand commit among them keeps the refusal for all. A push the
-  remote refuses, a rebase that conflicts, or a ref that does not hold the commit afterwards also keeps the refusal, with the worktree as it was found. The tool
-  never discards a commit. A record line whose commit is no longer past the trunk is dropped. When every commit is a board move by what it changed (one
+  remote refuses, a rebase that conflicts, or a ref that does not hold the commit afterwards also keeps the refusal, with HEAD put back where it was found (a retry that
+  rebased the commits does not leave them rebased). The tool never discards a commit. A sync that cannot reach the remote and was given the discard option discards the
+  uncommitted changes first, as the online path does, so the op's commit never carries them into the record. A record line whose commit is no longer past the trunk is dropped. When every commit is a board move by what it changed (one
   card's rename, or one note, plus the one Activity line the mover appends; a subject typed by hand
   proves nothing), it also prints the operator's way for a reader who saw no failed op: discard them
   and replay each move through the mover, oldest first, so every check runs. On an attached branch no op

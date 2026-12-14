@@ -690,9 +690,9 @@ kwt__ensure_detached() {
 
 # ---------------------------------------------------------------------------
 # The record of an op's own commit. kwt_commit appends one line to <the board worktree's own git directory>/kit-pending once the commit exists:
-# the commit, the commit it was made on, the op's pid, its script and the subject, tab-separated. The file is untracked state beside the worktree's
+# the commit, the commit it was made on, the op's pid, its script, the remote and the trunk it was made against, and the subject, tab-separated. The file is untracked state beside the worktree's
 # HEAD, outside the dirty guard, and goes with the worktree. A commit's sha is a content address, so a line names exactly that commit: a commit a person
-# made by hand under the same subject is none of them. kwt_sync reads it to tell a commit an op of this tool made and failed to publish from any other
+# made by hand under the same subject is none of them, and a line made for another remote or trunk is not this worktree's to publish. kwt_sync reads it to tell a commit an op of this tool made and failed to publish from any other
 # commit past the trunk; nothing else reads it. A line is dropped once its commit is no longer past <remote>/<trunk> (published, or discarded by the
 # operator). A record that is missing, unwritable or wrong is the refusal as it was, never an error.
 # ---------------------------------------------------------------------------
@@ -708,7 +708,7 @@ kwt__pending_record() {
   local f subj
   f="$(kwt__pending_file)" || return 0
   subj="$(git -C "$KWT" log -1 --format=%s "$1" 2>/dev/null | tr '\t\r\n' '   ' || true)"
-  printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$$" "${0##*/}" "$subj" >> "$f" 2>/dev/null || true
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$$" "${0##*/}" "${KWT_REMOTE:-}" "${DEFAULT_BRANCH:-}" "$subj" >> "$f" 2>/dev/null || true
   return 0
 }
 
@@ -720,11 +720,13 @@ kwt__pending_prune() {
   keep="$(git -C "$KWT" log --format=%H "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null)" || return 0
   if [ -z "$keep" ]; then rm -f "$f" 2>/dev/null || true; return 0; fi
   tmp="$f.new.$$"
-  if awk -F'\t' -v keep="$keep" 'BEGIN { n = split(keep, a, "\n"); for (i = 1; i <= n; i++) k[a[i]] = 1 } $1 in k' "$f" > "$tmp" 2>/dev/null; then
-    mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
-  else
-    rm -f "$tmp" 2>/dev/null || true
-  fi
+  local line sha
+  {
+    while IFS= read -r line || [ -n "$line" ]; do
+      sha="${line%%$'\t'*}"
+      case $'\n'"$keep"$'\n' in *$'\n'"$sha"$'\n'*) printf '%s\n' "$line" ;; esac
+    done < "$f"
+  } > "$tmp" 2>/dev/null && mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
   [ -s "$f" ] || rm -f "$f" 2>/dev/null || true
   return 0
 }
@@ -732,22 +734,30 @@ kwt__pending_prune() {
 # kwt__publish_recorded — when EVERY commit past <remote>/<trunk> is one a record line names, publish them as they were made (a fetch, a rebase that
 # a lost race needs, a push: git_push_with_retry), read the ref back, say what was published, and return 0. Anything else returns 1 with the worktree as it
 # was found: no record, a commit no line names (made by hand, or another author's), a push the remote refuses, a rebase that conflicts (git_push_with_retry
-# aborts it), a ref that does not hold HEAD afterwards. It discards nothing and moves nothing but the push.
+# aborts it), a ref that does not hold HEAD afterwards. It discards nothing: a failure puts HEAD back where it was found, and the only thing it moves is the push.
 kwt__publish_recorded() {
-  local f shas sha n=0 listed
+  local f shas sha n=0 listed pre
   f="$(kwt__pending_file)" || return 1   # return-class: predicate
   [ -s "$f" ] || return 1   # return-class: predicate
   shas="$(git -C "$KWT" log --reverse --format=%H "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null)" || return 1   # return-class: predicate
   [ -n "$shas" ] || return 1   # return-class: predicate
   while IFS= read -r sha; do
     [ -n "$sha" ] || continue
-    awk -F'\t' -v s="$sha" '$1 == s { f = 1 } END { exit !f }' "$f" || return 1   # return-class: predicate
+    awk -F'\t' -v s="$sha" -v r="$KWT_REMOTE" -v t="$DEFAULT_BRANCH" '$1 == s && $5 == r && $6 == t { f = 1 } END { exit !f }' "$f" || return 1   # return-class: predicate
     n=$((n + 1))
   done <<< "$shas"
   listed="$(git -C "$KWT" log --reverse --format='         %h %s' "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null || true)"
-  git_push_with_retry "$KWT" "$KWT_REMOTE" "$DEFAULT_BRANCH" >&2 || return 1   # return-class: predicate
+  pre="$(git -C "$KWT" rev-parse HEAD 2>/dev/null)" || return 1   # return-class: predicate
+  # A retry that rebased the commits and was then refused leaves HEAD on the rebased ones, which no line names: put it back where it was found (the tree is clean here).
+  if ! git_push_with_retry "$KWT" "$KWT_REMOTE" "$DEFAULT_BRANCH" >&2; then
+    [ "$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)" = "$pre" ] || git -C "$KWT" reset -q --hard "$pre" >/dev/null 2>&1 || true
+    return 1   # return-class: predicate
+  fi
   git -C "$KWT" fetch "$KWT_REMOTE" "$DEFAULT_BRANCH" --quiet 2>/dev/null || true
-  git -C "$KWT" merge-base --is-ancestor HEAD "$KWT_REMOTE/$DEFAULT_BRANCH" 2>/dev/null || return 1   # return-class: predicate
+  if ! git -C "$KWT" merge-base --is-ancestor HEAD "$KWT_REMOTE/$DEFAULT_BRANCH" 2>/dev/null; then
+    [ "$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)" = "$pre" ] || git -C "$KWT" reset -q --hard "$pre" >/dev/null 2>&1 || true
+    return 1   # return-class: predicate
+  fi
   {
     echo "Note: $n commit(s) an earlier op of this tool left in the kanban worktree, not on $KWT_REMOTE/$DEFAULT_BRANCH, were recorded when it made them; this sync published them as they were made and went on:"
     printf '%s\n' "$listed"
@@ -820,6 +830,10 @@ kwt_sync() {
     # what happens next. KWT_SYNCED is the seam; the return stays 0 so a `set -e` caller goes
     # on. The commit this op makes is recorded, and the next sync that reaches the remote publishes it, or refuses over it (kwt_sync).
     KWT_SYNCED=false
+    # The dirty guard above was skipped by --discard-dirty and the reset that would discard is the online path's: do it here, or the op's commit takes the leftover with it and records it as its own.
+    if [ "$KWT_DISCARD_DIRTY" = "true" ]; then
+      git -C "$KWT" reset -q --hard HEAD >/dev/null 2>&1 || true
+    fi
     {
       echo "Warning: could not fetch $KWT_REMOTE/$DEFAULT_BRANCH (offline?) — proceeding on LOCAL state."
       echo "         This op is about to act on the board as of the last successful sync, not as of"
@@ -1036,9 +1050,9 @@ kwt_finalize() {
     KWT_UNPUSHED=""   # this text is the report; the exit must not repeat it
     echo "Error: push of HEAD → $KWT_REMOTE/$DEFAULT_BRANCH failed (git's reason is printed above)." >&2
     echo "       The commit was made LOCALLY in the kanban worktree but is NOT on $KWT_REMOTE." >&2
-    echo "       The commit is recorded: the next kanban op's sync publishes it as this op made it once $KWT_REMOTE answers," >&2
-    echo "       and REFUSES rather than resets over it if that push is refused or conflicts (see kwt_sync), so it is not about to be destroyed." >&2
-    echo "Next: nothing is needed once $KWT_REMOTE answers: the next board op publishes it. To publish it yourself, or if that op refuses (the operator's act: file it through ./scripts/ask.sh and carry on; a rebase that conflicts: resolve, git rebase --continue), then push:" >&2
+    echo "       If this op recorded the commit (it does, unless the record could not be written), the next kanban op's sync publishes it as made once $KWT_REMOTE answers," >&2
+    echo "       and REFUSES rather than resets over it if that push is refused or conflicts; a commit no record names is only refused over (see kwt_sync), so it is not about to be destroyed." >&2
+    echo "Next: publish it yourself, or when the next op refuses over it (the operator's act: file it through ./scripts/ask.sh and carry on; a rebase that conflicts: resolve, git rebase --continue), once $KWT_REMOTE answers:" >&2
     kwt__publish_next >&2
     kwt__discard_next >&2
     return 1   # return-class: refusal
