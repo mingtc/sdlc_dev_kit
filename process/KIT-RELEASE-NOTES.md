@@ -319,6 +319,7 @@ columns and never the cards.*
 ### Fixed
 
 - **A landing with a `TMPDIR` that holds a backslash no longer fails the mutant check's export on GNU `tar`.** With `MUTANT_CMD` declared, `finish-pr.sh` exported the branch with `tar -x -C <dir>`, and GNU `tar` (Linux) unquotes that name, so a `\t` in the temporary directory's path became a TAB and the landing was refused `mutant-check-could-not-run` ("could not export the branch"). The export now enters the directory first and passes `tar` no name; the same change is made in the design module's move check. macOS `tar` was never affected. Nothing to do.
+- **The drift report names uncommitted work in the board worktree and in the linked worktrees, and an upgrade staged in the checkout that the trunk does not hold.** Two new lines under their own `[f]` header: `[f5]`, tracked changes in `.kanban-wt` (a board op killed mid-write, which the next op refuses as `kanban-sync-dirty`), and `[f6]`, a linked worktree's uncommitted work, with a `⚠` only for a path an arm would read (a question file, a register, `requirements/`, `progress/`) and none for a landed card's worktree, which `[f4]` names. `[o]` adds one `⚠` line when `.kit-upgrade/` or an upgrade checklist sits in your checkout and not on the trunk. All three report only; the verdict does not move. Nothing to do.
 
 ## [0.15.0] — 2026-12-14
 

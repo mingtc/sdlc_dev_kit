@@ -7207,3 +7207,127 @@ case_check_board_push_advice_follows_the_witness_rule() {
   finish "check-board's push advice: the kanban worktree's commits are published only by who saw them fail, the main checkout's by who made them, otherwise ask"
   teardown
 }
+
+# =============================================================================
+# CASE — the report names uncommitted work in the board worktree and in the linked worktrees, and moves no verdict.
+#
+# A mover killed between its `git mv` and its commit leaves tracked changes in .kanban-wt: the next board op refuses (kanban-sync-dirty),
+# and nothing before it said so ([f2] reads commits, not the tree). A question file or a Dev's edits in a linked worktree were read by
+# no arm either, since [f0] reads the main checkout only. [f5] is the first, [f6] the second; both report only. [f6] carries a ⚠ only
+# for a path in a place an arm would read (the rule [f0] uses), names the rest without one, and leaves a landed card's worktree to [f4].
+#   (0) clean tree and no linked worktree: each line is there, no ⚠;  (1) a staged rename in .kanban-wt: [f5] ⚠ names the path and the refusal;
+#   reset, and it is clean again;  (2) an untracked requirements/ file in a linked worktree: [f6] ⚠ names the worktree, the path and the route;
+#   (3) only a modified tracked script: named, no ⚠;  (4) a landed card's dirty worktree is [f4]'s, not [f6]'s;  (5) the block stripped: both lines go.
+# =============================================================================
+case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_worktrees() {
+  cf_reset
+  make_sandbox
+  seed_issue todo "$SB_PREFIX-951" mover chore "A card a killed mover left half-moved"
+  seed_issue todo "$SB_PREFIX-952" live chore "A card whose lane holds uncommitted work"
+  seed_issue todo "$SB_PREFIX-953" gone chore "A card that landed, its worktree still dirty"
+  publish_sandbox
+  local kw="$SB_WORK/.kanban-wt" wt="$SB_TMP/wts" out f5 f6 f4 v0 s
+  mkdir -p "$wt"
+  git -C "$SB_WORK" worktree add -q --detach "$kw" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: no board worktree"
+  _verdict() { printf '%s\n' "$1" | grep '^── board-drift'; }
+  out="$(cb_run)"; v0="$(_verdict "$out")"
+  f5="$(printf '%s\n' "$out" | grep -F '[f5]')"; f6="$(printf '%s\n' "$out" | grep -F '[f6]')"
+  [ -n "$f5" ] || cf "(0) no [f5] line: the report does not say whether the board worktree holds uncommitted changes"
+  [ -n "$f6" ] || cf "(0) no [f6] line: the report does not say whether a linked worktree holds uncommitted work"
+  case "$f5$f6" in *⚠*) cf "(0) a ⚠ over a clean board worktree and no linked worktree: $f5 | $f6" ;; esac
+  # (1) a mover killed between its git mv and its commit
+  git -C "$kw" mv "progress/todo/$SB_PREFIX-951-mover.md" "progress/in_progress/$SB_PREFIX-951-mover.md" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not stage the half-made move"
+  out="$(cb_run)"; f5="$(printf '%s\n' "$out" | grep -F '[f5]')"
+  [ "$(printf '%s\n' "$f5" | wc -l | tr -d ' ')" = 1 ] || cf "(1) [f5] is not one line: $f5"
+  case "$f5" in *⚠*) : ;; *) cf "(1) [f5] has no ⚠ over a staged rename in .kanban-wt: $f5" ;; esac
+  case "$f5" in *"$SB_PREFIX-951-mover.md"*) : ;; *) cf "(1) [f5] does not name the path the killed move left: $f5" ;; esac
+  case "$f5" in *kanban-sync-dirty*) : ;; *) cf "(1) [f5] does not name the refusal the next board op will give (kanban-sync-dirty): $f5" ;; esac
+  case "$f5" in *"reports only"*) : ;; *) cf "(1) [f5] lacks the 'reports only' token: $f5" ;; esac
+  [ "$(_verdict "$out")" = "$v0" ] || cf "(1) [f5] moved the verdict: '$v0' before, '$(_verdict "$out")' after"
+  git -C "$kw" reset -q --hard >/dev/null 2>&1
+  out="$(cb_run)"; f5="$(printf '%s\n' "$out" | grep -F '[f5]')"
+  case "$f5" in *⚠*) cf "(1 control) [f5] still has a ⚠ after the worktree was reset: $f5" ;; esac
+  # (2) an untracked file where an arm reads, in a linked worktree
+  git -C "$SB_WORK" worktree add -q -b "feature/$SB_PREFIX-952-live" "$wt/live" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not add the lane's worktree"
+  mkdir -p "$wt/live/requirements"; printf 'a ruling nobody committed\n' > "$wt/live/requirements/NOTE.md"
+  out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -F '[f6]')"
+  [ "$(printf '%s\n' "$f6" | wc -l | tr -d ' ')" = 1 ] || cf "(2) [f6] is not one line: $f6"
+  case "$f6" in *⚠*) : ;; *) cf "(2) [f6] has no ⚠ for an untracked requirements/ file in a linked worktree: $f6" ;; esac
+  case "$f6" in *"$wt/live"*) : ;; *) cf "(2) [f6] does not name the worktree: $f6" ;; esac
+  case "$f6" in *requirements/NOTE.md*) : ;; *) cf "(2) [f6] does not name the path: $f6" ;; esac
+  case "$f6" in *register-commit.sh*) : ;; *) cf "(2) [f6] does not name the route that lands a metadata file from a linked worktree: $f6" ;; esac
+  case "$f6" in *"reports only"*) : ;; *) cf "(2) [f6] lacks the 'reports only' token: $f6" ;; esac
+  [ "$(_verdict "$out")" = "$v0" ] || cf "(2) [f6] moved the verdict: '$v0' before, '$(_verdict "$out")' after"
+  # (3) only an edit to a tracked script: named, with no ⚠
+  rm -f "$wt/live/requirements/NOTE.md"; rmdir "$wt/live/requirements" 2>/dev/null || true
+  printf '# edited\n' >> "$wt/live/scripts/verify.sh"
+  out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -F '[f6]')"
+  case "$f6" in *"$wt/live"*"1 tracked"*) : ;; *) cf "(3) [f6] does not name the worktree holding one tracked edit: $f6" ;; esac
+  case "$f6" in *⚠*) cf "(3) [f6] has a ⚠ for a tracked code edit no arm reads: $f6" ;; esac
+  git -C "$wt/live" checkout -q -- scripts/verify.sh >/dev/null 2>&1
+  out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -F '[f6]')"
+  case "$f6" in *"$wt/live"*) cf "(3 control) [f6] still names a worktree that holds nothing: $f6" ;; esac
+  # (4) a card in done/ has its worktree named by [f4], not here
+  git -C "$SB_WORK" worktree add -q -b "feature/$SB_PREFIX-953-gone" "$wt/gone" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not add the landed card's worktree"
+  git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-953-gone.md" "progress/done/$SB_PREFIX-953-gone.md" >/dev/null 2>&1
+  sbcommit -m "[QA] board: 953 landed" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1
+  printf 'unsaved\n' > "$wt/gone/notes.txt"
+  out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -F '[f6]')"; f4="$(printf '%s\n' "$out" | grep -F '[f4]')"
+  case "$f4" in *"$wt/gone"*) : ;; *) _fixture_die "${FUNCNAME[0]}: [f4] did not name the landed card's dirty worktree: $f4" ;; esac
+  case "$f6" in *"$wt/gone"*) cf "(4) [f6] names a landed card's worktree, which [f4] already names: $f6" ;; esac
+  # (5) ablation: the block stripped, both lines go
+  s="$SB_WORK/scripts/check-board.sh"
+  grep -q '# BEGIN \[f5\]' "$s" && grep -q '# END \[f5\]' "$s" || cf "(control) no BEGIN/END seams for [f5] in check-board.sh — cannot ablate"
+  sed -i.bak '/# BEGIN \[f5\]/,/# END \[f5\]/d' "$s"; rm -f "$s.bak"
+  bash -n "$s" || cf "(control) the ablated check-board.sh no longer parses"
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep -F -e '[f5]' -e '[f6]' >/dev/null && cf "(control) the ablation left [f5] or [f6] printing"
+  finish "check-board: [f5] names a board worktree holding tracked changes and the refusal the next op gives, [f6] names a linked worktree's uncommitted work with a ⚠ only where an arm would read it and leaves a landed card's worktree to [f4], neither moves the verdict, and each goes with its block"
+  teardown
+}
+
+# =============================================================================
+# CASE — the report names a kit upgrade staged in this checkout that the trunk does not hold, and reads nothing it should not.
+#
+# [o] read the trunk only, and said an upgrade "staged or committed locally is not seen here". A successor in the checkout that staged it
+# saw no upgrade at all. The staging directory and the checklist in the working tree are what it names now, as one ⚠ line under [o]'s
+# reports-only header; a checklist the trunk holds keeps its own line, and nothing staged keeps today's.
+#   (0) none staged: no staged-here line;  (1) staging and an uncommitted checklist: ⚠, the checklist, "1 of 2";  (2) staging, no checklist yet
+#   (a first run killed before it wrote it): ⚠, says the new kit's kit-upgrade.sh is run again;  (3) the checklist committed: today's line only.
+# =============================================================================
+case_check_board_names_an_upgrade_staged_in_this_checkout_and_not_on_the_trunk() {
+  cf_reset
+  make_sandbox
+  local cl stage out line v0
+  cl="$(sed -n "s/^UPGRADE_CHECKLIST='\([^']*\)'\$/\1/p" "$SB_WORK/scripts/kit-upgrade.sh" | head -1)"
+  stage="$(sed -n "s/^STAGE_DIR='\([^']*\)'\$/\1/p" "$SB_WORK/scripts/kit-upgrade.sh" | head -1)"
+  [ -n "$cl" ] && [ -n "$stage" ] || _fixture_die "${FUNCNAME[0]}: could not derive UPGRADE_CHECKLIST and STAGE_DIR from kit-upgrade.sh."
+  mkdir -p "$SB_WORK/process"; printf '1.0.0\n' > "$SB_WORK/process/KIT-VERSION"
+  publish_sandbox
+  _verdict() { printf '%s\n' "$1" | grep '^── board-drift'; }
+  out="$(cb_run)"; v0="$(_verdict "$out")"
+  printf '%s\n' "$out" | grep -F 'staged in THIS checkout' >/dev/null && cf "(0) a staged-here line over a checkout that staged nothing"
+  # (1) staged, checklist written, nothing committed
+  mkdir -p "$SB_WORK/$stage" "$(dirname "$SB_WORK/$cl")"
+  printf 'x\n' > "$SB_WORK/$stage/action-items"
+  printf 'target: 1.1.0\n\n- [ ] one\n- [x] two\n' > "$SB_WORK/$cl"
+  out="$(cb_run)"; line="$(printf '%s\n' "$out" | grep -F 'staged in THIS checkout')"
+  [ "$(printf '%s\n' "$line" | wc -l | tr -d ' ')" = 1 ] || cf "(1) the staged-here finding is not one line: $line"
+  case "$line" in *⚠*) : ;; *) cf "(1) no ⚠ on the staged-here line: $line" ;; esac
+  case "$line" in *"$cl"*"1 of 2"*) : ;; *) cf "(1) the line does not name the checklist and its 1 of 2 unmarked items: $line" ;; esac
+  case "$line" in *"kit-upgrade.sh --finish --into"*) : ;; *) cf "(1) the line does not name the finish: $line" ;; esac
+  [ "$(_verdict "$out")" = "$v0" ] || cf "(1) the staged-here line moved the verdict: '$v0' before, '$(_verdict "$out")' after"
+  # (2) the first run killed before it wrote the checklist
+  rm -f "$SB_WORK/$cl"
+  out="$(cb_run)"; line="$(printf '%s\n' "$out" | grep -F 'staged in THIS checkout')"
+  case "$line" in *⚠*"kit-upgrade.sh"*"again"*) : ;; *) cf "(2) a staging directory with no checklist is not named as a killed first run to run again: $line" ;; esac
+  # (3) the checklist on the trunk: today's line, no staged-here line
+  rm -rf "$SB_WORK/$stage"
+  printf 'target: 1.1.0\n\n- [ ] one\n- [x] two\n' > "$SB_WORK/$cl"
+  publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep -F 'staged in THIS checkout' >/dev/null && cf "(3) a staged-here line over a checklist the trunk holds"
+  printf '%s\n' "$out" | grep -F "$cl: the upgrade to 1.1.0 is open" >/dev/null || cf "(3) the trunk's own checklist line is gone: $(printf '%s' "$out" | grep -F "$cl")"
+  finish "check-board: [o] names an upgrade staged in this checkout and absent from the trunk (the checklist's open items, or a killed first run to run again) as one ⚠ line that moves no verdict, and a checklist the trunk holds keeps its own line"
+  teardown
+}
