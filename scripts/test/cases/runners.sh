@@ -2422,7 +2422,7 @@ ROWS
   else _bp_findings "$abl" | grep -F "exactly once" >/dev/null || cf "(ablation) the worktree command given twice was not found — the count cannot bite"; fi
   _bp_repo() {   # <dir> <trunk> -> a bare remote and a clone of it, in <dir>/c
     mkdir -p "$1" && git init -q --bare "$1/o.git" && git -C "$1/o.git" symbolic-ref HEAD "refs/heads/$2" \
-      && git clone -q "$1/o.git" "$1/c" 2>/dev/null \
+      && git clone --no-local -q "$1/o.git" "$1/c" 2>/dev/null \
       && git -C "$1/c" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m "[Dev] base" \
       && git -C "$1/c" push -q origin "HEAD:refs/heads/$2" 2>/dev/null && git -C "$1/c" fetch -q origin
   }

@@ -357,7 +357,7 @@ _mz_inputs_changed() {   # <waivers|verify>
 [ -e "$SB_TMP/bumped" ] && exit 0
 touch "$SB_TMP/bumped"
 rm -rf "$SB_TMP/bump"
-git clone -q "$SB_ORIGIN" "$SB_TMP/bump" && cd "$SB_TMP/bump" && git config user.email t@t.invalid && git config user.name t \\
+git clone --no-local -q "$SB_ORIGIN" "$SB_TMP/bump" && cd "$SB_TMP/bump" && git config user.email t@t.invalid && git config user.name t \\
   && git checkout -q "$SB_TRUNK" && $edit && git add -A && git commit -qm bump && git push -q origin "$SB_TRUNK"
 BUMP_EOF
   _mz_land "$id" a

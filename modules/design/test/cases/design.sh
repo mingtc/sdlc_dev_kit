@@ -5597,7 +5597,7 @@ case_the_designers_commits_reach_the_trunk_with_their_shas_and_a_pull_or_publish
   _ts check; [ "$_ts_rc" -eq 0 ] || cf "(c) check after a push is not 0 (exit $_ts_rc): $(_ts_brief)"
   _ts push; { [ "$_ts_rc" -eq 0 ] && _dm_has "$_ts_out" "nothing to push"; } || cf "(c) push with nothing to push is not a quiet 0 (exit $_ts_rc): $(_ts_brief)"
   # (d) the remote moved by another landing: behind refuses with the fast-forward
-  git clone -q "$SB_ORIGIN" "$o" >/dev/null 2>&1; git -C "$o" config user.email t@t; git -C "$o" config user.name t
+  git clone --no-local -q "$SB_ORIGIN" "$o" >/dev/null 2>&1; git -C "$o" config user.email t@t; git -C "$o" config user.name t
   echo two > "$o/other.txt"; git -C "$o" add other.txt >/dev/null 2>&1; git -C "$o" commit -qm "[PM] other landing" >/dev/null 2>&1; git -C "$o" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1
   _ts check
   { [ "$_ts_rc" -eq 1 ] && [ "$(_ts_next 'pull --ff-only')" -eq 1 ]; } || cf "(d) check on a trunk the remote has moved past is not refused with the fast-forward as its Next (exit $_ts_rc): $(_ts_brief)"
