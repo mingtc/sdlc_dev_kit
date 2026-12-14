@@ -944,7 +944,7 @@ if ! kwt_finalize; then
   # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in this Next:
   kit_refuse 1 landing-push-failed \
     "Error: push failed after the squash commit — aborting BEFORE branch deletion (${ISSUE_ID} NOT advanced)." \
-    "       The squash commit is local in '$KWT'; every later board command refuses until it is published." \
+    "       The squash commit is local in '$KWT' and recorded: the next board command publishes it once the remote answers, and refuses over it if that push is refused or conflicts." \
     "Next: publish the squash commit as the Next: line above says, then finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
     "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'" \
     "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'"

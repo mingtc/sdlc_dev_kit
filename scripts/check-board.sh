@@ -1095,8 +1095,8 @@ fi
 # ---------------------------------------------------------------------------
 # (f) UNPUBLISHED WORK, in both homes the process writes to, each named separately:
 #     [f1] the main checkout's LOCAL trunk ref, where every metadata commit lands, and
-#     [f2] the board mover's .kanban-wt, whose commits only the seat that saw them fail publishes
-#     (lib/kanban-worktree.sh's witness rule). LOCAL BY DESIGN: the question is what never reached the
+#     [f2] the board mover's .kanban-wt, whose commits the next board op publishes when an op recorded them, and only the seat that saw
+#     them fail otherwise (lib/kanban-worktree.sh's witness rule). LOCAL BY DESIGN: the question is what never reached the
 #     trunk, which the trunk cannot answer. kwt_sync already refuses to reset over an unpushed
 #     commit; this arm surfaces one at session close.
 #     Span: commits reachable from a ref. An orphaned commit (reachable from no ref) is outside
