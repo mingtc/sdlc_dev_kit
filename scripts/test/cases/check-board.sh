@@ -2667,13 +2667,14 @@ case_check_board_graduation_reports_the_adapter_blanks_the_template_ships() {
   mkdir -p "$SB_WORK/process/templates"
   # The template: a blank in prose, in a whole code span, with a capital initial and wrapped over two
   # lines; and three that are not blanks: one in a longer code span (usage), one in a comment, one in a fence.
+  # The wrapped blank's first word is no HTML tag name: `<a duty …>` reads as an <a> tag, the ✓ line's blind spot.
   cat > "$SB_WORK/$tpl" <<'TPL'
 <!-- KIT-CLASS: KIT — a synthetic adapter template. Fill every blank, e.g. <comment only>. -->
 # AGENTS.md — <project name> operating manual
 
 - **Owner:** `<owner handle>`
 - **Run it:** `make <target>` from the root.
-- **Active hat:** <Role>, whose duty is <a duty that wraps
+- **Active hat:** <Role>, whose duty is <one duty that wraps
   over two lines>.
 
 ```
@@ -2711,7 +2712,7 @@ ADP
 
 - **Owner:** `<owner handle>`
 - **Run it:** `make test` from the root.
-- **Active hat:** <Role>, whose duty is <a duty that wraps
+- **Active hat:** <Role>, whose duty is <one duty that wraps
   over two lines>.
 ADP
   publish_sandbox
@@ -2719,7 +2720,7 @@ ADP
   ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
   printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 4 blank' >/dev/null \
     || cf "(b) four template blanks left in AGENTS.md were not reported as four, with a warning: $ab"
-  for want in 'L1 <project name>' 'L3 <owner handle>' 'L5 <Role>' 'L5 <a duty that wraps over two lines>'; do
+  for want in 'L1 <project name>' 'L3 <owner handle>' 'L5 <Role>' 'L5 <one duty that wraps over two lines>'; do
     printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b) the warning did not name $want: $ab"
   done
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \

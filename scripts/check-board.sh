@@ -1957,7 +1957,7 @@ else
       echo "      ADAPTER BLANKS: AGENTS.md still holds $g_ab_n blank(s) that $GRADUATION_ADAPTER_TEMPLATE ships: $g_ab_list  ⚠ fill each with this project's answer; reported only, it does not change the verdict below — $(cb_src)"
       g_ab_warn=1
     else
-      echo "      ADAPTER BLANKS: AGENTS.md holds none of the blanks $GRADUATION_ADAPTER_TEMPLATE ships  ✓ (reported only; a blank inside a longer code span, or one the template never shipped, is not seen) — $(cb_src)"
+      echo "      ADAPTER BLANKS: AGENTS.md holds none of the blanks $GRADUATION_ADAPTER_TEMPLATE ships  ✓ (reported only; a blank inside a longer code span, one shaped like an HTML tag such as <a …>, or one the template never shipped, is not seen) — $(cb_src)"
     fi
   fi
 
