@@ -436,7 +436,7 @@ writer of `progress/drift-acknowledged.tsv`, which `check-board.sh` reads (`proc
 unattended launch profile — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
 `githooks/commit-msg`, which is MIXED — the table below — its role line being the base every
 project's `process/ROLES` extends or narrows) · `githooks/pre-commit` (KIT — it reads the project's
-`CODE_GLOBS` out of `scripts/config.sh` rather than carrying a project part of its own)
+`CODE_GLOBS` out of `scripts/config.sh` rather than carrying a project part of its own) · `githooks/post-commit` (KIT — it records which session made a commit, from the harness's own variables or the commit's process lineage, and never fails a commit)
 
 **Extension points (KIT):** a directory the kit reads and a file added to it is the extension.
 `scripts/check-board.d/` holds the `[+<name>]` arms of the drift report (it ships a README; the contract is

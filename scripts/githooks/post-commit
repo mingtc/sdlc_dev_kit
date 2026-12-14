@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# KIT-CLASS: KIT — records which session made a commit, for the same-agent check; never fails a commit. See process/contracts/agent-record.md.
+#
+# Runs after every commit (wired by `git config core.hooksPath scripts/githooks`, as the other githooks are). It writes refs/kit-agent-git/<sha>, one line `agent=<id> session=<id>`, taken
+# from the harness's own KIT_SESSION_ID and KIT_AGENT_ID where it exports them, and otherwise from the commit's process lineage (lib/agent-record.sh's kit_agent_lineage_key, which says `unstable`
+# where it cannot tell). It reads nothing the author types except those two variables, which a harness sets; it is not a guard and refuses nothing: whatever it could not read, the commit is made
+# and the landing's check reads that commit as unrecorded. The Claude Code hook record (refs/kit-agent/) wins where a commit has one.
+# A commit made with --no-verify skips this hook, and so does one made by `git commit-tree`: those read as UNRUNNABLE at the landing.
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)" || exit 0
+[ -r "$HOOK_DIR/../lib/agent-record.sh" ] || exit 0
+# shellcheck source=../lib/agent-record.sh
+. "$HOOK_DIR/../lib/agent-record.sh" 2>/dev/null || exit 0
+command -v kit_agent_git_identity >/dev/null 2>&1 || exit 0
+sha="$(git rev-parse -q --verify HEAD 2>/dev/null)" || exit 0
+id="$(kit_agent_git_identity "$PPID" 2>/dev/null)" || exit 0
+[ -n "$id" ] || exit 0
+agent="${id#agent=}"; agent="${agent%% *}"; session="${id##*session=}"
+kit_agent_claim "$ROOT" "$sha" "$agent" "$session" "$KIT_AGENT_GIT_NS" >/dev/null 2>&1 || true
+exit 0

@@ -30,20 +30,35 @@
 #     Fetches <remote>'s refs/kit-agent/* into refs/kit-agent-remote/*, never over the local
 #     records. Never fatal.
 #
-#   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root> [<declared-hat> <role>]]
+#   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root> [<declared-hat> <role> [<unchecked reason>]]]
 #     Refuses (kit_refuse 1 qa-verdict-same-agent) when the identity recorded for the QA-verdict
 #     commit is one of the identities recorded for the branch's code commits
 #     (<trunk-rev>..<branch>). The QA-verdict commit is the newest commit on <trunk-rev> that changed
 #     the card's `## QA Verdict` section; the card is <card-root>/<column>/<card-id>-*.md, found by
 #     id in each tree (<card-root> defaults to `progress`; a slice's is
 #     `progress/subtasks/<parent>`). When the verdict commit has no single recorded identity, or no
-#     code commit does, nothing can be compared: it prints `AGENT_CHECK: UNRUNNABLE — <why>` on
-#     stdout and returns 0. Never a pass.
+#     code commit does, nothing can be compared: it prints `AGENT_CHECK: UNRUNNABLE — <why>` and REFUSES (kit_refuse 1
+#     agent-check-unrunnable, the id on the Error line, a Next by cause and the override). Never a pass. A commit whose
+#     git record says `session=unstable` is unrecorded here, never a second agent. The override is the 8th argument, the
+#     reason of `--unchecked "<reason>"`: the landing goes on, prints `AGENT_CHECK: UNCHECKED — <reason>` and sets
+#     KIT_AGENT_CHECK_UNCHECKED_USED=1 so the caller writes the reason into the squash body and the card's Activity line;
+#     it applies to UNRUNNABLE only and never waives qa-verdict-same-agent. A branch with no commit of its own has no
+#     code to compare and the check says so (not applicable) and returns 0.
 #     With a <declared-hat> and a <role> (the 6th and 7th arguments) it also refuses (qa-verdict-seat-hat)
 #     a verdict whose commit is recorded `agent=main`, the session's own thread, when the hat is not the
 #     role the landing signs as (compared on the hat's first word, without regard to case). A dispatched leg
 #     declares no hat and inherits the seat's, so the hat alone proves nothing: the leg's verdict commit is
 #     recorded to the leg and lands under the seat's hat. No record is UNRUNNABLE and lands.
+
+# THE GIT RECORD, FOR A COMMIT THE HARNESS HOOKS DID NOT SEE. scripts/githooks/post-commit writes refs/kit-agent-git/<sha> with one line `agent=<id> session=<id>` taken from the harness's own
+# variables where it exports them (KIT_SESSION_ID, and KIT_AGENT_ID, which defaults to `main`) and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that
+# is not a shell, git or a transparent wrapper, as `<pid>@<its start time>@<host>` (kit_agent_lineage_key). That claims one thing only: the verdict commit and the code commits did not come from
+# one lineage. It catches the accident (one session made both) and not the adversary (nohup, setsid, a fresh `claude -p`, another OS user all change a lineage); a different OS user or a container
+# is the strong tier and needs no mechanism. An ancestor younger than 600 s is not a session (every intermediate that holds one git command for one tool call lives no longer than the harness's own
+# foreground limit), so the key is `unstable`, which reads as UNRUNNABLE and never as a second agent. Long-lived shared ancestors (a tmux server, an editor's pty host, the extension host when a human
+# commits from its terminal) make two terminals share a key and fail closed; a Windows-hosted harness with WSL as its shell has no stable ancestor at all (a fresh Relay for each call) and reads
+# UNRUNNABLE, its route being the Claude hook record or the two variables. kit_agent_of reads the Claude record alone where a commit has one (it separates legs by agent id) and the git record
+# only where it has none, so the two namespaces are never mixed in one comparison.
 
 # The hat file's path is named in a refusal below; lib/hat-file.sh is its one definition. Sourcing it twice is harmless.
 # shellcheck source=hat-file.sh
@@ -51,10 +66,12 @@
 
 KIT_AGENT_NS="refs/kit-agent"
 KIT_AGENT_REMOTE_NS="refs/kit-agent-remote"
+KIT_AGENT_GIT_NS="refs/kit-agent-git"
+KIT_AGENT_GIT_REMOTE_NS="refs/kit-agent-git-remote"
 
 kit_agent_claim() {
-  local repo="$1" sha="$2" agent="$3" session="$4" ref old body blob try=0
-  ref="$KIT_AGENT_NS/$sha"
+  local repo="$1" sha="$2" agent="$3" session="$4" ns="${5:-$KIT_AGENT_NS}" ref old body blob try=0
+  ref="$ns/$sha"
   while [ "$try" -lt 5 ]; do
     try=$((try + 1))
     old="$(git -C "$repo" rev-parse -q --verify "$ref" 2>/dev/null || true)"
@@ -68,25 +85,78 @@ kit_agent_claim() {
 }
 
 kit_agent_of() {
-  local repo="$1" sha="$2" ref
-  for ref in "$KIT_AGENT_NS/$sha" "$KIT_AGENT_REMOTE_NS/$sha"; do
+  local repo="$1" sha="$2" ref out
+  out="$(for ref in "$KIT_AGENT_NS/$sha" "$KIT_AGENT_REMOTE_NS/$sha"; do
     git -C "$repo" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
     git -C "$repo" cat-file blob "$ref" 2>/dev/null
-  done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u
+  done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u)"
+  if [ -z "$out" ]; then
+    out="$(for ref in "$KIT_AGENT_GIT_NS/$sha" "$KIT_AGENT_GIT_REMOTE_NS/$sha"; do
+      git -C "$repo" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
+      git -C "$repo" cat-file blob "$ref" 2>/dev/null
+    done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u)"
+  fi
+  [ -z "$out" ] || printf '%s\n' "$out"
+}
+
+# kit_agent_lineage_key <pid> — the key for a commit made by <pid>'s descendants, from the process table alone: the NEAREST ancestor at or above <pid> that is not a shell (sh bash zsh dash fish ksh),
+# git, or one of the transparent wrappers (env timeout nohup xargs nice stdbuf sudo), as `<pid>@<start time with its spaces as _>@<host>`. Prints `unstable` when that ancestor is younger than
+# 600 s, when the walk reaches init or the end of the table without one, or when `ps` answers nothing. A comm is matched by its name after a leading `-`, a path and a trailing `(<digits>)`
+# are stripped, and exactly, so `Relay(348)` is `Relay`: not a wrapper and not a shell. Never fails.
+kit_agent_lineage_key() {
+  local pid="$1" i=0 row ppid l1 l2 l3 l4 l5 comm base e d h m sec age host
+  while [ "$i" -lt 40 ] && [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null; do
+    i=$((i + 1))
+    row="$(ps -o ppid=,lstart=,comm= -p "$pid" 2>/dev/null || true)"
+    [ -n "$row" ] || break
+    read -r ppid l1 l2 l3 l4 l5 comm <<< "$row"
+    base="${comm##*/}"; base="${base#-}"; case "$base" in *\([0-9]*\)) base="${base%\(*}" ;; esac
+    case "$base" in
+      sh|bash|zsh|dash|fish|ksh|git|env|timeout|nohup|xargs|nice|stdbuf|sudo) pid="$ppid"; continue ;;
+    esac
+    e="$(ps -o etime= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    [ -n "$e" ] || break
+    case "$e" in *[!0-9:-]*) break ;; esac
+    d=0; case "$e" in *-*) d="${e%%-*}"; e="${e#*-}" ;; esac
+    h=0; m=0; sec=0
+    case "$e" in
+      *:*:*) h="${e%%:*}"; e="${e#*:}"; m="${e%%:*}"; sec="${e#*:}" ;;
+      *:*) m="${e%%:*}"; sec="${e#*:}" ;;
+      *) sec="$e" ;;
+    esac
+    age=$(( 10#${d:-0} * 86400 + 10#${h:-0} * 3600 + 10#${m:-0} * 60 + 10#${sec:-0} )) 2>/dev/null || break
+    [ "$age" -ge 600 ] || break
+    host="$(hostname 2>/dev/null || echo host)"
+    printf '%s@%s_%s_%s_%s_%s@%s\n' "$pid" "$l1" "$l2" "$l3" "$l4" "$l5" "$host"
+    return 0
+  done
+  printf 'unstable\n'
+}
+
+# kit_agent_git_identity <pid> — the line `agent=<id> session=<id>` the post-commit hook writes for a commit made under <pid>: the harness's own KIT_SESSION_ID (with KIT_AGENT_ID, `main` where unset)
+# when exported, else `agent=git session=<lineage key>`, `session=unstable` where the key is. Anything the author could type is cleaned of what a record line cannot hold.
+kit_agent_git_identity() {
+  local k
+  if [ -n "${KIT_SESSION_ID:-}" ]; then
+    printf 'agent=%s session=%s\n' "$(printf '%s' "${KIT_AGENT_ID:-main}" | tr -c 'A-Za-z0-9._:@-' '_')" "$(printf '%s' "$KIT_SESSION_ID" | tr -c 'A-Za-z0-9._:@-' '_')"
+    return 0
+  fi
+  k="$(kit_agent_lineage_key "$1")"
+  printf 'agent=git session=%s\n' "$k"
 }
 
 kit_agent_records_push() {
   local repo="$1" remote="$2" any
-  any="$(git -C "$repo" for-each-ref --count=1 --format='x' "$KIT_AGENT_NS/" 2>/dev/null)"
+  any="$(git -C "$repo" for-each-ref --count=1 --format='x' "$KIT_AGENT_NS/" "$KIT_AGENT_GIT_NS/" 2>/dev/null)"
   [ -n "$any" ] || return 0
-  git -C "$repo" push --quiet "$remote" "$KIT_AGENT_NS/*:$KIT_AGENT_NS/*" >/dev/null 2>&1 \
-    || echo "Note: some agent records (refs/kit-agent/*) did not reach $remote — the remote holds a different record for the same commit, or the push failed. The trunk push itself is unaffected." >&2
+  git -C "$repo" push --quiet "$remote" "$KIT_AGENT_NS/*:$KIT_AGENT_NS/*" "$KIT_AGENT_GIT_NS/*:$KIT_AGENT_GIT_NS/*" >/dev/null 2>&1 \
+    || echo "Note: some agent records (refs/kit-agent/*, refs/kit-agent-git/*) did not reach $remote — the remote holds a different record for the same commit, or the push failed. The trunk push itself is unaffected." >&2
   return 0
 }
 
 kit_agent_records_fetch() {
   local repo="$1" remote="$2"
-  git -C "$repo" fetch --quiet "$remote" "+$KIT_AGENT_NS/*:$KIT_AGENT_REMOTE_NS/*" >/dev/null 2>&1 || true
+  git -C "$repo" fetch --quiet "$remote" "+$KIT_AGENT_NS/*:$KIT_AGENT_REMOTE_NS/*" "+$KIT_AGENT_GIT_NS/*:$KIT_AGENT_GIT_REMOTE_NS/*" >/dev/null 2>&1 || true
   return 0
 }
 
@@ -103,10 +173,47 @@ _kit_agent_verdict_section() {
     | LC_ALL=C awk 'done { next } /^## QA Verdict/ { on = 1; print; next } on && /^## / { done = 1; next } on { print }'
 }
 
+# _kit_agent_unrunnable <repo> <why> <cause> <unchecked reason> — the check could not run. Prints the UNRUNNABLE line, then either returns 0 (the override, or the self-test's lenient seam) or refuses
+# agent-check-unrunnable with a Next by <cause>: unrecorded (the hooks are or are not wired here), unstable, no-verdict, ambiguous. The lenient seam is honoured only behind a test-stub guard the
+# production landing path refuses, as the gate command's is; nothing else turns this into a pass.
+_kit_agent_unrunnable() {
+  local repo="$1" why="$2" cause="$3" unchecked="$4" next="" over
+  KIT_AGENT_CHECK_UNCHECKED_USED=""
+  echo "AGENT_CHECK: UNRUNNABLE — $why"
+  if [ -n "$unchecked" ]; then KIT_AGENT_CHECK_UNCHECKED_USED=1; echo "AGENT_CHECK: UNCHECKED — $unchecked"; return 0; fi
+  if [ "${KIT_AGENT_CHECK_LENIENT:-}" = 1 ] && { [ "${FINISH_PR_TEST_ALLOW_STUB:-}" = 1 ] || [ "${MOVE_ISSUE_TEST_ALLOW_STUB:-}" = 1 ]; }; then return 0; fi
+  over="or land it unchecked, for a card whose commits predate the hooks or a harness that records nothing: ./scripts/finish-pr.sh <ID> --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move <ID> qa_complete --unchecked \"<reason>\"); the reason is written into the squash body and the card's Activity line."
+  case "$cause" in
+    no-verdict) next="Next: QA commits the card's ## QA Verdict table on the trunk first, then the landing runs again; $over" ;;
+    ambiguous) next="Next: re-commit the verdict table from one session, so the commit has one identity; $over" ;;
+    unstable) next="Next: the commit's lineage could not be told from a one-call intermediate (a session younger than ten minutes, a python3 -c child, a per-call launcher), so it is not read as a second agent: commit from a plain shell in a session that has run ten minutes, or have the harness export KIT_SESSION_ID (and KIT_AGENT_ID); $over" ;;
+    *)
+      if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then
+        next="Next: the hooks are wired here, so this commit was made outside a recorded call (a terminal, --no-verify, git commit-tree, or before the hooks were wired): have QA re-commit a changed ## QA Verdict table from a session with the hooks on; $over"
+      else
+        next="Next: wire the harness hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so the commits carry an identity record, then have QA re-commit the ## QA Verdict table from that session; $over"
+      fi ;;
+  esac
+  kit_refuse 1 agent-check-unrunnable \
+    "Error: AGENT_CHECK: UNRUNNABLE — $why (agent-check-unrunnable)" \
+    "       The same-agent check could not run, and a landing it cannot judge is refused (process/contracts/agent-record.md)." \
+    "$next" \
+    "       NOTHING WAS CHANGED."
+}
+
 kit_agent_landing_check() {
-  local _ar_wire_next="Next: wire the harness hooks (copy .claude/settings.json.example to .claude/settings.json) so the commits carry an identity record; until then the same-agent check does not run and it does not stop the landing."
-  local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}"
-  local c verdict="" new old v_agents code_agents="" a sha n_code=0 n_rec=0 tip
+  local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
+  local c verdict="" new old v_agents code_agents="" a sha n_code=0 n_rec=0 n_unstable=0 tip
+  KIT_AGENT_CHECK_UNCHECKED_USED=""
+
+  # A branch with no commit of its own (a slice worked on its parent's branch, or before any branch exists) has no code to compare the verdict's agent with: said, and not an UNRUNNABLE.
+  # A count git could not give is not that, and falls through to the check below.
+  n_code="$(git -C "$repo" rev-list --count "$trunk..$branch" 2>/dev/null)" || n_code=""
+  if [ "$n_code" = 0 ]; then
+    echo "AGENT_CHECK: not applicable — ${branch} has no commit of its own beyond $trunk, so there is no code to compare the verdict's agent with."
+    return 0
+  fi
+  n_code=0
 
   # The verdict commit: the newest trunk commit whose `## QA Verdict` section differs from its
   # parent's. The card is looked up by id in each tree, so a column move is not a change.
@@ -119,14 +226,14 @@ kit_agent_landing_check() {
   done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)$root/*/${id}-*.md" 2>/dev/null)"
 
   if [ -z "$verdict" ]; then
-    echo "AGENT_CHECK: UNRUNNABLE — no commit on $trunk wrote ${id}'s ## QA Verdict section, so there is no verdict commit to attribute."
+    _kit_agent_unrunnable "$repo" "no commit on $trunk wrote ${id}'s ## QA Verdict section, so there is no verdict commit to attribute." no-verdict "$unchecked"
     return 0
   fi
   v_agents="$(kit_agent_of "$repo" "$verdict")"
   case "$(printf '%s' "$v_agents" | LC_ALL=C awk 'END { print NR }')" in
-    0) echo "AGENT_CHECK: UNRUNNABLE — the QA verdict commit ${verdict:0:9} has no identity record (written outside the harness hooks, or the hooks are not wired)."; echo "$_ar_wire_next"; return 0 ;;
-    1) : ;;
-    *) echo "AGENT_CHECK: UNRUNNABLE — the QA verdict commit ${verdict:0:9} is claimed by more than one identity ($(printf '%s' "$v_agents" | tr '\n' ';')), so it is not attributable."; return 0 ;;
+    0) _kit_agent_unrunnable "$repo" "the QA verdict commit ${verdict:0:9} has no identity record (written outside the harness hooks, or the hooks are not wired)." unrecorded "$unchecked"; return 0 ;;
+    1) case "$v_agents" in *"session=unstable") _kit_agent_unrunnable "$repo" "the QA verdict commit ${verdict:0:9} came from a process lineage that could not be told from a one-call intermediate, so it is not attributable." unstable "$unchecked"; return 0 ;; esac ;;
+    *) _kit_agent_unrunnable "$repo" "the QA verdict commit ${verdict:0:9} is claimed by more than one identity ($(printf '%s' "$v_agents" | tr '\n' ';')), so it is not attributable." ambiguous "$unchecked"; return 0 ;;
   esac
 
   # THE SEAT'S OWN VERDICT UNDER ANOTHER HAT. The reviewer's table written and landed by the thread that is not wearing the reviewer's hat is the
@@ -147,14 +254,16 @@ kit_agent_landing_check() {
     n_code=$((n_code + 1))
     a="$(kit_agent_of "$repo" "$sha")"
     case "$(printf '%s' "$a" | LC_ALL=C awk 'END { print NR }')" in
-      1) n_rec=$((n_rec + 1)); code_agents="${code_agents}${a}"$'\n' ;;
+      1) case "$a" in
+           *"session=unstable") n_unstable=$((n_unstable + 1)) ;;
+           *) n_rec=$((n_rec + 1)); code_agents="${code_agents}${a}"$'\n' ;;
+         esac ;;
     esac
   done <<< "$(git -C "$repo" rev-list "$trunk..$branch" 2>/dev/null)"
 
   tip="$(git -C "$repo" rev-parse --short=9 "$branch" 2>/dev/null || printf '%s' "$branch")"
   if [ "$n_rec" -eq 0 ]; then
-    echo "AGENT_CHECK: UNRUNNABLE — none of the ${n_code} code commit(s) on the branch (tip $tip) has a single recorded identity, so the verdict's ($v_agents) has nothing to be compared with."
-    echo "$_ar_wire_next"
+    _kit_agent_unrunnable "$repo" "none of the ${n_code} code commit(s) on the branch (tip $tip) has a single recorded identity$([ "$n_unstable" -eq 0 ] || printf ', %s came from a lineage that could not be told from a one-call intermediate' "$n_unstable"), so the verdict's ($v_agents) has nothing to be compared with." "$([ "$n_unstable" -eq 0 ] && echo unrecorded || echo unstable)" "$unchecked"
     return 0
   fi
   case $'\n'"$code_agents" in *$'\n'"$v_agents"$'\n'*)

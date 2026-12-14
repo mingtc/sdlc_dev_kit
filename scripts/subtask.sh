@@ -20,7 +20,7 @@
 #       → creates progress/subtasks/<PARENT-ID>/todo/<PARENT-ID>-<suffix>-<slug>.md
 #         from .claude/templates/SUBTASK.template.md, fills frontmatter (prd: the parent's
 #         unless --prd is given), commits as --role, else SUBTASK_ROLE.
-#   ./scripts/subtask.sh move <PARENT-ID>-<suffix> <target> [--role <R>] [--note "..."] [--discard-dirty]
+#   ./scripts/subtask.sh move <PARENT-ID>-<suffix> <target> [--role <R>] [--note "..."] [--unchecked "<reason>"] [--discard-dirty]
 #       → git mv within the subtask tree + append Activity + commit "[ROLE] <id> → <target>: NOTE".
 #
 #   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, or an option missing its value.
@@ -229,7 +229,7 @@ usage_help() {   # --help: the whole header; the path is an ARGUMENT — see lib
 # A USAGE ERROR PRINTS THE ERROR, THE SYNOPSIS AND WHERE THE REST IS, not the whole header.
 usage() {
   echo "usage: subtask.sh new <PARENT-ID> <suffix> <slug> --title \"<t>\" [--prd <ID>] [--stories a,b] [--plan <path>] [--size S] [--role <R>] [--discard-dirty]"
-  echo "       subtask.sh move <PARENT-ID>-<suffix> <target> [--role <R>] [--note \"<t>\"] [--discard-dirty]   (--help for the rest)"
+  echo "       subtask.sh move <PARENT-ID>-<suffix> <target> [--role <R>] [--note \"<t>\"] [--unchecked \"<reason>\"] [--discard-dirty]   (--help for the rest)"
 }
 
 for _a in "$@"; do case "$_a" in -h|--help) usage_help; exit 0 ;; esac; done
@@ -521,10 +521,11 @@ case "$CMD" in
     [ $# -lt 2 ] && { usage >&2; exit 1; }
     no_dash "$1" "subtask id"; no_dash "$2" "target"
     ID="$1"; TARGET="$2"; shift 2
-    ROLE="Orchestrator"; NOTE=""
+    ROLE="Orchestrator"; NOTE=""; UNCHECKED_SET=false; UNCHECKED_REASON=""
     while [ $# -gt 0 ]; do case "$1" in
       --role) need_val "$@"; ROLE="$2"; shift 2 ;;
       --note) need_val "$@"; NOTE="$2"; shift 2 ;;
+      --unchecked) need_val "$@"; UNCHECKED_REASON="$2"; UNCHECKED_SET=true; shift 2 ;;
       --discard-dirty) KWT_DISCARD_DIRTY=true; shift ;;
       -*) echo "Error: unknown option: $1" >&2; usage >&2; exit 2 ;;
       *) echo "Unknown arg: $1" >&2; usage >&2; exit 1 ;;
@@ -536,6 +537,12 @@ case "$CMD" in
           "Error: --note holds a newline. A note is written as ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
           "Next: re-run with the note on one line (say it in one sentence, or run subtask.sh move once per entry)." ;;
     esac
+    # THE OVERRIDE NEEDS A REASON, as finish-pr.sh has it: it is written into the slice's Activity entry.
+    if [ "$UNCHECKED_SET" = true ] && [ -z "$(printf '%s' "$UNCHECKED_REASON" | tr -d '[:space:]')" ]; then
+      kit_refuse 2 unchecked-reason-missing \
+        "Error: --unchecked needs a reason: it is written into the slice's Activity entry, and an empty one records nothing. Nothing was changed." \
+        "Next: re-run with --unchecked \"<why the same-agent check could not run for this slice>\"."
+    fi
     [[ "$TARGET" =~ ^($SUBTASK_FOLDERS)$ ]] || kit_refuse 1 unknown-target \
       "Error: bad target '$TARGET' (one of: ${STATUSES[*]})." \
       "Next: re-run with one of those folders as the target."
@@ -693,7 +700,9 @@ case "$CMD" in
       # The checker is not the author: the slice's verdict commit against its branch's code commits.
       # A slice with no branch of its own has no code commits to compare: UNRUNNABLE, printed.
       kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
-      kit_agent_landing_check "$MAIN_ROOT" "$_st_trunk" "$ID" "$_st_new_rev" "progress/subtasks/${PARENT}"
+      kit_agent_landing_check "$MAIN_ROOT" "$_st_trunk" "$ID" "$_st_new_rev" "progress/subtasks/${PARENT}" "" "" "$UNCHECKED_REASON"
+      _st_unchecked_clause=""
+      [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" != 1 ] || _st_unchecked_clause=" AGENT_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
     fi
 
     # An add-on's move checks for this transition (scripts/move-check.d/<target>/, lib/addon-check.sh;
@@ -709,6 +718,7 @@ case "$CMD" in
     fi
 
     TODAY=$(date +%Y-%m-%d); [ -z "$NOTE" ] && NOTE="git mv to ${TARGET}/."
+    NOTE="${NOTE}${_st_unchecked_clause:-}"
     ENTRY="- ${TODAY} [${ROLE}] → ${TARGET}: ${NOTE}"   # the shape move-issue.sh writes, so the target is in the card
     [ -n "$(tail -c1 "$DEST" 2>/dev/null)" ] && printf '\n' >> "$DEST"
     printf '%s\n' "$ENTRY" >> "$DEST"

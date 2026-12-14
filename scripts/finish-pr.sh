@@ -59,7 +59,7 @@
 # trail either way.
 #
 # Usage:
-#   ./scripts/finish-pr.sh <ID> [--branch <name>] [--worktree <path>] [--note "..."] [--role <R>] [--dry-run] [--discard-dirty]
+#   ./scripts/finish-pr.sh <ID> [--branch <name>] [--worktree <path>] [--note "..."] [--role <R>] [--unchecked "<reason>"] [--dry-run] [--discard-dirty]
 #
 # Without --branch, the branch is read from the issue file's `branch:`
 # frontmatter in progress/dev_complete/.
@@ -76,6 +76,9 @@
 #   LANDED COMMIT, where the post-merge check reads the trunk; if it has uncommitted tracked
 #   changes it is not moved, and a fresh worktree is read instead (prepared by POST_MERGE_PREP when config.sh declares one).
 # --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
+# --unchecked "<reason>": land although the same-agent check could not run (AGENT_CHECK: UNRUNNABLE refuses otherwise, agent-check-unrunnable). It needs a reason (exit 2 without one), writes
+#   `AGENT_CHECK: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to UNRUNNABLE only and never waives a
+#   same-agent refusal (qa-verdict-same-agent), and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step.
 # --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
@@ -239,7 +242,7 @@ kwt_hold_output
 
 usage_help() { kit_usage "${BASH_SOURCE[0]}"; }   # --help: the whole header; the path is an ARGUMENT — see lib/usage.sh
 # A USAGE ERROR PRINTS THE ERROR, ONE LINE OF SYNOPSIS AND WHERE THE REST IS, not the whole header.
-usage() { echo "usage: finish-pr.sh <ISSUE-ID> [--branch <name>] [--worktree <dir>] [--note \"<text>\"] [--role <R>] [--dry-run] [--discard-dirty]   (--help for the rest)"; }
+usage() { echo "usage: finish-pr.sh <ISSUE-ID> [--branch <name>] [--worktree <dir>] [--note \"<text>\"] [--role <R>] [--unchecked \"<reason>\"] [--dry-run] [--discard-dirty]   (--help for the rest)"; }
 
 # Option hygiene (process/contracts/issue-creation.md § 3): --help exits 0 in any position, before
 # any argument is interpreted; a leading '-' is never an issue id; an unknown option exits 2
@@ -254,7 +257,7 @@ esac
 kit_require_issue_id "$ISSUE_ID" "<issue-id>"
 shift
 
-BRANCH=""; NOTE=""; NOTE_GIVEN=false; DRY_RUN=false; DISCARD_DIRTY=false; WORKTREE=""; ROLE_OPT=""
+BRANCH=""; NOTE=""; NOTE_GIVEN=false; DRY_RUN=false; DISCARD_DIRTY=false; WORKTREE=""; ROLE_OPT=""; UNCHECKED_SET=false; UNCHECKED_REASON=""
 # need_val — refuse an option whose value is missing: exit 2, naming it (issue-creation.md § 3).
 need_val() {
   [ "$#" -ge 2 ] || { echo "Error: $1 requires a value." >&2; exit 2; }
@@ -267,6 +270,7 @@ while [ $# -gt 0 ]; do
     --worktree) need_val "$@"; WORKTREE="$2"; shift 2 ;;
     --note) need_val "$@"; NOTE="$2"; NOTE_GIVEN=true; shift 2 ;;
     --role) need_val "$@"; ROLE_OPT="$2"; shift 2 ;;
+    --unchecked) need_val "$@"; UNCHECKED_REASON="$2"; UNCHECKED_SET=true; shift 2 ;;
     --dry-run) DRY_RUN=true; shift ;;
     --discard-dirty) DISCARD_DIRTY=true; KWT_DISCARD_DIRTY=true; shift ;;
     --apply) { echo "Error: finish-pr.sh has no --apply — it MUTATES by default, which is the opposite"
@@ -284,6 +288,12 @@ case "$NOTE" in
       "Error: --note holds a newline. A note is written as ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
       "Next: re-run with the note on one line (say it in one sentence, or run move-issue.sh --note-only once per entry)." ;;
 esac
+# THE OVERRIDE NEEDS A REASON: the ledger line it writes is the only trace of why the check was waived.
+if [ "$UNCHECKED_SET" = true ] && [ -z "$(printf '%s' "$UNCHECKED_REASON" | tr -d '[:space:]')" ]; then
+  kit_refuse 2 unchecked-reason-missing \
+    "Error: --unchecked needs a reason: it is written into the squash body and the card's Activity line, and an empty one records nothing. Nothing was changed." \
+    "Next: re-run with --unchecked \"<why the same-agent check could not run for this card>\"."
+fi
 # A DRY RUN CHANGES NOTHING, and --discard-dirty resets the board worktree over an uncommitted change before the plan is printed.
 if [ "$DRY_RUN" = true ] && [ "$DISCARD_DIRTY" = true ]; then
   echo "Error: --dry-run and --discard-dirty cannot be combined: a dry run changes nothing, and --discard-dirty resets the board worktree over its uncommitted changes. Drop one." >&2
@@ -678,7 +688,12 @@ kit_board_property_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_REA
 #    recorded for the branch's code commits. Read before the squash, which replaces those commits. No record on
 #    either side prints AGENT_CHECK: UNRUNNABLE and lands.
 kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
-kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE"
+kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE" "$UNCHECKED_REASON"
+_unchecked_subject=""; _unchecked_clause=""
+if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
+  _unchecked_subject=$'\n\n'"AGENT_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
+  _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
+fi
 
 #    An add-on's move checks (scripts/move-check.d/qa_complete/, lib/addon-check.sh) for the move this
 #    landing ends with, run NOW, before the squash: a refusal after it would leave the code merged and the
@@ -743,7 +758,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
   fi
 fi
 
-SQUASH_MSG="[$ROLE] ${ISSUE_ID}: ${TITLE}${_stub_subject} (squash-merge ${BRANCH})"
+SQUASH_MSG="[$ROLE] ${ISSUE_ID}: ${TITLE}${_stub_subject} (squash-merge ${BRANCH})${_unchecked_subject}"
 
 # The Activity note names the branch tip the QA Verdict was read at, so a later reader re-resolves the
 # table's pointers at that revision. An operator-supplied --note keeps its words and gets the clause
@@ -755,7 +770,7 @@ if [ "$NOTE_GIVEN" = "true" ]; then
     *"verdict read at"*) : ;;
     *) NOTE="${NOTE}${_rev_clause}" ;;
   esac
-  NOTE="${NOTE}${_stub_clause}"
+  NOTE="${NOTE}${_stub_clause}${_unchecked_clause}"
 fi
 
 echo "Plan:"
@@ -1126,7 +1141,7 @@ if [ "$NOTE_GIVEN" != "true" ]; then
   esac
   _squash_clause=""
   [ -z "${KWT_LANDED_SHA:-}" ] || _squash_clause=" as ${KWT_LANDED_SHA}"
-  NOTE="Review — PASS. Squash-merged '${BRANCH}'${_rev_clause} into ${DEFAULT_BRANCH}${_squash_clause}; ${_local_clause}; ${_remote_clause}.${_stub_clause}"
+  NOTE="Review — PASS. Squash-merged '${BRANCH}'${_rev_clause} into ${DEFAULT_BRANCH}${_squash_clause}; ${_local_clause}; ${_remote_clause}.${_stub_clause}${_unchecked_clause}"
 fi
 
 # ── Advance the issue dev_complete/ → qa_complete/. move-issue.sh inherits the
