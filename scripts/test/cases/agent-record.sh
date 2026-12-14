@@ -484,7 +484,7 @@ GLPS
   chmod +x "$1/ps"
 }
 _gl_key() {   # <start pid> — the lineage key for the chain beginning there, from $GL_TABLE through the fake ps
-  PATH="$SB_TMP/glps:$PATH" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key "$2"' _ "$REAL_SCRIPTS/lib/agent-record.sh" "$1" 2>/dev/null
+  KIT_AGENT_PS="$SB_TMP/glps/ps" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key "$2"' _ "$REAL_SCRIPTS/lib/agent-record.sh" "$1" 2>/dev/null
 }
 case_the_lineage_key_names_the_nearest_session_ancestor_and_is_unstable_where_it_cannot_be_trusted() {
   cf_reset
@@ -553,9 +553,9 @@ GLT
 GLT
   kb="$(_gl_key 500)"; [ "$kb" = unstable ] || cf "(e) a chain of shells up to init gave [$kb], want unstable"
   # (g) the harness's own variables win
-  kb="$(PATH="$SB_TMP/glps:$PATH" GL_TABLE="$GL_TABLE" KIT_SESSION_ID=sess-9 KIT_AGENT_ID=agent-4 bash -c '. "$1"; kit_agent_git_identity "$2"' _ "$lib" 500 2>/dev/null)"
+  kb="$(KIT_AGENT_PS="$SB_TMP/glps/ps" GL_TABLE="$GL_TABLE" KIT_SESSION_ID=sess-9 KIT_AGENT_ID=agent-4 bash -c '. "$1"; kit_agent_git_identity "$2"' _ "$lib" 500 2>/dev/null)"
   [ "$kb" = "agent=agent-4 session=sess-9" ] || cf "(g) KIT_SESSION_ID and KIT_AGENT_ID were not read first: [$kb]"
-  kb="$(PATH="$SB_TMP/glps:$PATH" GL_TABLE="$GL_TABLE" KIT_SESSION_ID=sess-9 bash -c '. "$1"; kit_agent_git_identity "$2"' _ "$lib" 500 2>/dev/null)"
+  kb="$(KIT_AGENT_PS="$SB_TMP/glps/ps" GL_TABLE="$GL_TABLE" KIT_SESSION_ID=sess-9 bash -c '. "$1"; kit_agent_git_identity "$2"' _ "$lib" 500 2>/dev/null)"
   [ "$kb" = "agent=main session=sess-9" ] || cf "(g) KIT_SESSION_ID alone did not read as the session's own thread: [$kb]"
   finish "$L"
 }
@@ -583,7 +583,7 @@ case_the_post_commit_hook_records_the_commit_and_never_fails_it() {
   [ "$body" = "agent=agent-4 session=sess-9" ] || cf "(a) the record is [$body], want agent=agent-4 session=sess-9"
   # (b) ps answers nothing
   mkdir -p "$SB_TMP/nops"; printf '#!/bin/sh\nexit 1\n' > "$SB_TMP/nops/ps"; chmod +x "$SB_TMP/nops/ps"
-  ( cd "$SB_WORK" && echo b > b.txt && git add b.txt && env -u KIT_SESSION_ID -u KIT_AGENT_ID PATH="$SB_TMP/nops:$PATH" MSG_OK=1 git commit -q -m "[Dev] b" ) >/dev/null 2>&1 || cf "(b) the commit failed"
+  ( cd "$SB_WORK" && echo b > b.txt && git add b.txt && env -u KIT_SESSION_ID -u KIT_AGENT_ID KIT_AGENT_PS="$SB_TMP/nops/ps" MSG_OK=1 git commit -q -m "[Dev] b" ) >/dev/null 2>&1 || cf "(b) the commit failed"
   sha="$(git -C "$SB_WORK" rev-parse HEAD)"
   body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
   [ "$body" = "agent=git session=unstable" ] || cf "(b) the record is [$body], want agent=git session=unstable"
@@ -607,7 +607,7 @@ _gr_commit() {
   mkdir -p "$SB_TMP/nops"; printf '#!/bin/sh\nexit 1\n' > "$SB_TMP/nops/ps"; chmod +x "$SB_TMP/nops/ps"   # a ps that answers nothing: no usable session
   (
     cd "$SB_WORK" && unset KIT_AGENT_ID
-    if [ "$s" = - ]; then unset KIT_SESSION_ID; PATH="$SB_TMP/nops:$PATH"; else export KIT_SESSION_ID="$s"; fi
+    if [ "$s" = - ]; then unset KIT_SESSION_ID; export KIT_AGENT_PS="$SB_TMP/nops/ps"; else export KIT_SESSION_ID="$s"; fi
     "$@"
   ) >/dev/null 2>&1
 }
@@ -771,15 +771,17 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
 # =============================================================================
 # CASE — THE LINEAGE KEY DOES NOT MOVE WITH THE CALLER'S LOCALE, TIME ZONE OR HOSTNAME.
 # `ps -o lstart=` prints in the caller's TZ and LC_ALL on macOS, and a Mac's hostname moves with its network, so one session that committed the verdict under `TZ=UTC` or `env -i` got a second key and landed. The key is read
-# with `ps` run under LC_ALL=C TZ=UTC, and names the machine by a stable id (the machine-id file or the platform's UUID) where there is one, never by hostname alone. A fake ps that prints another start time unless it is
-# run under UTC and the C locale, and a fake hostname that changes, prove it.
+# with `ps` run under LC_ALL=C TZ=UTC from an absolute path, and names the machine by a stable id (the machine-id file, or the platform UUID read by an absolute path to the tool) where there is one; with none the
+# key is unstable, never a hostname, which moves with the network and stands in for a tool a short PATH could not find. A fake ps that prints another start time unless it is run under UTC and the C locale proves the first.
 #   (a) the same chain under TZ=Asia/Tokyo, LC_ALL=de_DE.UTF-8 and with neither set: one key;
-#   (b) the same chain with the hostname changed: one key.
+#   (b) the machine id under a bare environment (env -i) and under PATH=/usr/bin:/bin: the same as under the caller's;
+#   (c) no id file and no platform tool: the key is unstable;
+#   (d) this run's own ancestry plain, under env -i and under a short PATH: one key or unstable, never two stable keys.
 # =============================================================================
 case_the_lineage_key_does_not_move_with_the_callers_locale_time_zone_or_hostname() {
   cf_reset
-  local L="kit_agent_lineage_key gives one key for one chain whatever TZ, LC_ALL or hostname the caller has"
-  local lib="$REAL_SCRIPTS/lib/agent-record.sh" k1 k2 k3 k4 d
+  local L="kit_agent_lineage_key gives one key for one chain whatever TZ, LC_ALL, PATH or environment the caller has, names the machine by a stable id read by absolute path, and is unstable where there is none"
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" k1 k2 k3 k4 k5 d m1 m2 m3 p1 p2 p3
   [ -f "$lib" ] || { skp "$L" "scripts/lib/agent-record.sh is absent from this tree"; return; }
   SB_TMP="$(mktemp -d)"; _scratch_register "$SB_TMP"; d="$SB_TMP/glps"; mkdir -p "$d"
   cat > "$d/ps" <<'GLPS'
@@ -791,7 +793,6 @@ case "$*" in
 esac
 GLPS
   chmod +x "$d/ps"
-  printf '#!/bin/sh\necho "${GL_HOST:-host-a}"\n' > "$d/hostname"; chmod +x "$d/hostname"
   GL_TABLE="$SB_TMP/table"
   cat > "$GL_TABLE" <<'GLT'
 100|101|Mon Dec 14 23:00:00 2026|00:00|git
@@ -799,14 +800,28 @@ GLPS
 102|103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
 103|1|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
 GLT
-  k1="$(PATH="$d:$PATH" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
-  k2="$(PATH="$d:$PATH" GL_TABLE="$GL_TABLE" TZ=Asia/Tokyo bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
-  k3="$(PATH="$d:$PATH" GL_TABLE="$GL_TABLE" LC_ALL=de_DE.UTF-8 bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k1="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k2="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" TZ=Asia/Tokyo bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k3="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" LC_ALL=de_DE.UTF-8 bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
   [ -n "$k1" ] && [ "$k1" != unstable ] || cf "(a) the baseline chain gave [$k1], want a key"
   [ "$k1" = "$k2" ] || cf "(a) the key moved with TZ: [$k1] [$k2]"
   [ "$k1" = "$k3" ] || cf "(a) the key moved with LC_ALL: [$k1] [$k3]"
-  k4="$(PATH="$d:$PATH" GL_TABLE="$GL_TABLE" GL_HOST=host-b bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
-  [ "$k1" = "$k4" ] || cf "(b) the key moved with the hostname: [$k1] [$k4]"
+  # (b) the machine's name: the same under a bare environment and a short PATH, where a tool named without its directory is not found (ioreg lives in /usr/sbin on macOS)
+  m1="$(/bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  m2="$(env -i /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  m3="$(env PATH=/usr/bin:/bin /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  [ "$m1" = "$m2" ] || cf "(b) the machine id moved under env -i: [$m1] [$m2] (a hostname stands in for a tool that was not found)"
+  [ "$m1" = "$m3" ] || cf "(b) the machine id moved under PATH=/usr/bin:/bin: [$m1] [$m3]"
+  # (c) no stable machine id (no id file, no platform tool): the key is unstable, never a name that moves with the network
+  k4="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" KIT_AGENT_MACHINE_ID_FILES=/nonexistent KIT_AGENT_IOREG=/nonexistent bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  [ "$k4" = unstable ] || cf "(c) with no machine id the key was [$k4], want unstable"
+  # (d) the real ancestry of this run, read plainly, under env -i and under a short PATH: one key, or unstable on any side, and NEVER two different stable keys (a self-review that landed read as two agents)
+  p1="$(/bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  p2="$(env -i /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  p3="$(env PATH=/usr/bin:/bin /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  for k5 in "$p2" "$p3"; do
+    [ "$k5" = "$p1" ] || [ "$k5" = unstable ] || [ "$p1" = unstable ] || cf "(d) one session read as two stable keys: [$p1] and [$k5]"
+  done
   finish "$L"
 }
 
