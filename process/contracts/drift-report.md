@@ -442,7 +442,7 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   **[f4]**, a linked worktree left behind; both print under another. **[f5]**, the board worktree's uncommitted tracked changes (a board op killed
   mid-write), and **[f6]**, a linked worktree's uncommitted work, print under a fourth and report only: [f6] carries a `⚠` only for a path in a place an arm
   would read, and leaves a landed card's worktree to [f4]. Arm (o) names, as one `⚠` line, an upgrade staged in the checkout that the trunk does not
-  hold. Invariant 5's scan and its record
+  hold. **[f7]** is the exception to "reports only": a card in `dev_complete/` whose squash commit is on the trunk, later than the card's last move there, is a landing a killed `finish-pr.sh` left unfinished, so its line sets the verdict and carries no `reports only` token. It reads `<remote>/<trunk>` as last fetched, never fetches, and says when it was last read. Invariant 5's scan and its record
   check are **[e]** and **[e2]** in `check-board.sh`, and **[h]** reads the same record, over the window
   `scripts/lib/drift-window.sh` derives and the record only `scripts/drift-ack.sh` writes.
 - **THE LETTERING RUNS PAST THE NUMBERED INVARIANTS.** § 2's unnumbered invariants are contracted

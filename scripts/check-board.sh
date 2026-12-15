@@ -19,7 +19,8 @@
 #       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
 #       changes) left by a card already in done/ or qa_complete/ (advisory); then, under a fourth, the
 #       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
-#       worktrees ([f6]) (advisory);
+#       worktrees ([f6]) (advisory); then, under a fifth,
+#       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
 #   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` is absent, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
@@ -387,6 +388,10 @@ fi
 # it). A load failure leaves [m] printing that it did not run.
 # shellcheck source=lib/card-field.sh
 [ -f "$CB_LIB_DIR/card-field.sh" ] && . "$CB_LIB_DIR/card-field.sh" 2>/dev/null || true
+# The squash search finish-pr.sh's refusal for a gone branch runs too (arm [f7] names a landed card that was never moved);
+# a load failure leaves [f7] printing that it did not run.
+# shellcheck source=lib/branch-rev.sh
+[ -f "$CB_LIB_DIR/branch-rev.sh" ] && . "$CB_LIB_DIR/branch-rev.sh" 2>/dev/null || true
 # Loaded means EVERY function the arms call is defined, the dependency libraries' included
 # (lib/board-properties.sh's kit_bp_ready, defined last): a library that stopped part way leaves some of
 # them unset, and the rest would fail as "command not found" and read as clean.
@@ -1397,6 +1402,73 @@ F6_ROWS
   fi
 fi
 # END [f5]
+
+# ── [f7] A CARD THAT LANDED AND WAS NEVER MOVED OUT OF dev_complete/ ─────────
+# A landing is two trunk commits: finish-pr.sh's squash, then the move to qa_complete/. Killed between them it leaves the squash on the
+# trunk and the card in dev_complete/ (its branch still on the remote, or already deleted), which every arm above read as consistent: the
+# only route was printed to a re-run of the script, and no successor re-ran it. This arm reads each card in dev_complete/ against
+# <remote>/<trunk> AS LAST FETCHED (it never fetches), through the one squash search (lib/branch-rev.sh's kit_landed_squash): a squash
+# commit of the card LATER than the card's last move into dev_complete/ (an earlier one belongs to a landing of a card since re-cut).
+# IT SETS `drift`: the defect is a verdict that read clean on a landing that is not finished, so its header carries NO `reports only`
+# token and its hit line is a ⚠ line. It prints the move that finishes the landing (move-issue.sh checks the sha it is given) and, where
+# the card's branch is still on the remote, the delete the landing never reached (the operator's act). A stale remote ref is the arm's
+# one blind spot, so every line says when the remote ref was last read.
+echo
+echo "[f] A card that landed and is still in dev_complete/ (the trunk holds its squash commit; sets the verdict below):"
+f7_ref="$remote/${def:-}"
+f7_ran=1
+command -v kit_landed_squash >/dev/null 2>&1 || f7_ran=""
+command -v kit_card_id_of_path >/dev/null 2>&1 || f7_ran=""
+if [ -z "$f7_ran" ]; then
+  echo "      [f7] landed, not moved: ⚠ THIS CHECK DID NOT RUN — scripts/lib/branch-rev.sh or scripts/lib/card-field.sh is missing or did not load, so no card was read and the verdict below is not clean  (nothing was checked, which is not a pass)"
+  drift=1
+elif [ -z "$def" ] || ! git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/remotes/$f7_ref" >/dev/null 2>&1; then  # card-read-exempt: the trunk, not a card branch
+  echo "      [f7] landed, not moved: $remote/${def:-<unresolved trunk>} unavailable (never fetched? offline?)  (skipped) — inspected: refs/remotes/$remote/ as last fetched"
+else
+  # FETCH_HEAD is per worktree, and a board op fetches in .kanban-wt: the newer of the main checkout's and the board worktree's is when the remote ref was last read.
+  f7_when="no fetch recorded in $kwt_main or $kwt_dir"; f7_best=0
+  for f7_dir in "$kwt_main" "$kwt_dir"; do
+    [ -d "$f7_dir" ] || continue
+    f7_fh="$(git -C "$f7_dir" rev-parse --git-path FETCH_HEAD 2>/dev/null || true)"
+    [ -n "$f7_fh" ] || continue
+    case "$f7_fh" in /*) : ;; *) f7_fh="$f7_dir/$f7_fh" ;; esac
+    [ -f "$f7_fh" ] || continue
+    f7_m="$(stat -c %Y "$f7_fh" 2>/dev/null || stat -f %m "$f7_fh" 2>/dev/null || echo 0)"
+    case "$f7_m" in ''|*[!0-9]*) f7_m=0 ;; esac
+    [ "$f7_m" -le "$f7_best" ] || f7_best="$f7_m"
+  done
+  [ "$f7_best" -le 0 ] || f7_when="last fetched $(( ($(date +%s) - f7_best) / 60 )) minute(s) ago"
+  f7_tip="$(git -C "$REPO_ROOT" log -1 --format='%h committed %cI' "refs/remotes/$f7_ref" 2>/dev/null || true)"
+  f7_read="$f7_ref read as last fetched (tip $f7_tip; this checkout: $f7_when; the report never fetches, so a card landed since is not seen until it does)"
+  f7_n=0; f7_hits=0
+  for f7_f in "$CB_TREE"/progress/dev_complete/*.md; do
+    [ -f "$f7_f" ] || continue
+    f7_id="$(kit_card_id_of_path "$f7_f" 2>/dev/null || true)"
+    [ -n "$f7_id" ] || continue
+    f7_n=$((f7_n+1))
+    f7_hit="$(kit_landed_squash "$REPO_ROOT" "refs/remotes/$f7_ref" "$f7_id" "progress/dev_complete/$(basename "$f7_f")" 2>/dev/null || true)"
+    [ -n "$f7_hit" ] || continue
+    f7_hits=$((f7_hits+1))
+    f7_sha="${f7_hit%%$'\t'*}"; f7_subj="${f7_hit#*$'\t'}"
+    f7_role="${f7_subj#\[}"; f7_role="${f7_role%%]*}"
+    echo "      [f7] landed, not moved: $f7_id  ⚠ its squash commit ${f7_sha:0:9} ($f7_subj) is on $f7_ref and the card is still in dev_complete/ — a finish-pr.sh cut short after the squash. Record the landing (the mover checks the sha; run it from the main checkout):"
+    echo "           ./scripts/move-issue.sh $f7_id qa_complete --role $f7_role --landed-at $f7_sha --note '<what the review found>'"
+    # The branch is the one the squash subject names (finish-pr.sh --branch <other> lands a branch that is not the card's `branch:`).
+    f7_br="${f7_subj##* (squash-merge }"; f7_br="${f7_br%)}"
+    case "$f7_br" in ''|n/a|null) : ;; *)
+      if git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/remotes/$remote/$f7_br" >/dev/null 2>&1; then  # card-read-exempt: names the card's own branch to say it is left behind
+        # kit-route: git push $remote --delete => the operator's act, named so on this line
+        echo "           Its branch '$f7_br' is still on $remote as last fetched — the landing never reached the delete; once the move is made, and if it is still there, deleting it is the operator's act (file it through ./scripts/ask.sh and carry on): git push $remote --delete $f7_br"
+      fi ;;
+    esac
+    drift=1
+  done
+  if [ "$f7_hits" -eq 0 ]; then
+    echo "      [f7] landed, not moved: $f7_n card(s) in dev_complete/ read, none with a squash commit on $f7_ref later than its move there  ✓ — $f7_read"
+  else
+    echo "           ($f7_n card(s) in dev_complete/ read, $f7_hits landed and not moved; $f7_read)"
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 # (g) GRADUATION — has day one finished, and has the scaffolding been replaced?

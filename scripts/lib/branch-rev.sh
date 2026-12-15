@@ -49,3 +49,46 @@ kit_branch_remote_drift() {
   printf '%s\n' "Warning: local branch '${branch}' is at ${l:0:9}, but ${remote}/${branch} (as last fetched) is at ${r:0:9}: ${how}. This landing reads and merges the LOCAL branch. If the remote one is the work to land, update the local branch from it and re-run; if the local one is, this warning is expected. Nothing was refused."
   return 0
 }
+
+# kit_squash_subject <role> <id> <title> <suffix> <branch>
+#   The ONE spelling of a landing's squash subject, `[<role>] <id>: <title><suffix> (squash-merge <branch>)`, printed without a newline (<suffix> is the
+#   gate-stub marker or empty). finish-pr.sh writes its squash commit with it and kit_landed_squash, below, reads that subject back: a change to the form
+#   is made here, and the reader's case builds its subjects with this function, so a form the reader no longer matches goes red there.
+kit_squash_subject() {
+  printf '[%s] %s: %s%s (squash-merge %s)' "$1" "$2" "$3" "$4" "$5"
+}
+
+# kit_landed_squash <repo> <ref> <id> [<card-path> [<branch>]]
+#   The ONE search of a trunk ref's log for the squash commit that landed a card: finish-pr.sh's refusal for a branch that is gone and
+#   check-board.sh's [f7] both call it, so they cannot answer differently for the same card, and the `--landed-at` move one prints is the
+#   shape move-issue.sh accepts. Prints `<sha><TAB><subject>` of the newest match and returns 0, or prints nothing and returns 1. Never fetches.
+#   A match is a commit on <ref> whose subject starts `[<Role>] <id>: ` and ends `(squash-merge <branch>)`, the form finish-pr.sh writes; a QA-verdict
+#   commit, a handover commit and another branch's squash that quotes the id in its title are not matches. That is a subset of what move-issue.sh's
+#   --landed-at check accepts (it accepts the id anywhere after a bracket), so every sha this prints is one the mover takes.
+#   <card-path> (the card's path in the folder it sits in, as <ref> holds it) bounds the search to commits LATER than the card's last move into
+#   that path: a squash older than the move belongs to an earlier landing of a card that was re-cut, and is not this one. A bound with no such
+#   move on <ref> finds nothing. <branch> narrows the match to that branch's squash; without it any branch's squash of the id matches.
+kit_landed_squash() {
+  local repo="$1" ref="$2" id="$3" card="${4:-}" branch="${5:-}" range add log h s rest after
+  range="$ref"
+  if [ -n "$card" ]; then
+    add="$(git -C "$repo" log -1 --no-renames --diff-filter=A --format=%H "$ref" -- "$card" 2>/dev/null || true)"
+    [ -n "$add" ] || return 1   # return-class: predicate
+    range="${add}..${ref}"
+  fi
+  log="$(git -C "$repo" log --fixed-strings --grep="] ${id}: " --format='%H%x09%s' "$range" 2>/dev/null || true)"
+  while IFS=$'\t' read -r h s; do
+    [ -n "$h" ] || continue
+    rest="${s#\[}"; [ "$rest" != "$s" ] || continue
+    after="${rest#*] }"
+    case "$after" in "${id}: "*) : ;; *) continue ;; esac
+    if [ -n "$branch" ]; then
+      case "$s" in *" (squash-merge ${branch})") : ;; *) continue ;; esac
+    else
+      case "$s" in *" (squash-merge "*")") : ;; *) continue ;; esac
+    fi
+    printf '%s\t%s\n' "$h" "$s"
+    return 0
+  done <<< "$log"
+  return 1   # return-class: predicate
+}

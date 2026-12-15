@@ -516,13 +516,12 @@ TITLE="$(kit_card_field "$SRC" title --raw)"   # a title is free text: a '#' in 
 # A branch gone from both places is also what a landing cut short after its branch delete leaves, with the work on the trunk: the trunk's log
 # is searched for this card's squash subject (the form the landing writes, ending in this branch's name), and the move that records the landing is named.
 _branch_missing_next() {
-  local _bm_rc=0 _bm_sha="" _bm_log _bm_h _bm_s
+  local _bm_rc=0 _bm_sha=""
   GIT_TERMINAL_PROMPT=0 git -C "$MAIN_ROOT" ls-remote --exit-code --heads "$KWT_REMOTE" "$BRANCH" >/dev/null 2>&1 || _bm_rc=$?
   if [ "$_bm_rc" -eq 2 ]; then
-    _bm_log="$(git -C "$MAIN_ROOT" log --fixed-strings --grep="] ${ISSUE_ID}: " --format='%H%x09%s' "${KWT_REMOTE}/${DEFAULT_BRANCH}" 2>/dev/null || true)"
-    while IFS=$'\t' read -r _bm_h _bm_s; do
-      case "$_bm_s" in "["*"] ${ISSUE_ID}: "*" (squash-merge ${BRANCH})") _bm_sha="$_bm_h"; break ;; esac
-    done <<< "$_bm_log"
+    # lib/branch-rev.sh's kit_landed_squash, the search check-board.sh's [f7] runs too: one home for what a card's squash looks like.
+    _bm_sha="$(kit_landed_squash "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "" "$BRANCH" 2>/dev/null || true)"
+    _bm_sha="${_bm_sha%%$'\t'*}"
   fi
   BM_ERR="Error: local branch '$BRANCH' not found. Pass --branch or check it out first."
   BM_NEXT="Next: pass --branch <name> naming the local branch, or, if ${KWT_REMOTE} has it (it could not be asked), create it with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
@@ -776,7 +775,8 @@ if [ "$ALLOW_STUB" != "true" ]; then
   fi
 fi
 
-SQUASH_MSG="[$ROLE] ${ISSUE_ID}: ${TITLE}${_stub_subject} (squash-merge ${BRANCH})${_unchecked_subject}"
+# The subject is lib/branch-rev.sh's kit_squash_subject, the form kit_landed_squash (check-board.sh's [f7], the gone-branch refusal) reads back.
+SQUASH_MSG="$(kit_squash_subject "$ROLE" "$ISSUE_ID" "$TITLE" "$_stub_subject" "$BRANCH")${_unchecked_subject}"
 
 # The Activity note names the branch tip the QA Verdict was read at, so a later reader re-resolves the
 # table's pointers at that revision. An operator-supplied --note keeps its words and gets the clause
