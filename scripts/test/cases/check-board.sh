@@ -7387,9 +7387,9 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
     printf '%s\n' "$sec" | grep -F "$id" >/dev/null && cf "(d) control $id was named though no squash of it follows its move into dev_complete/: $sec"
   done
   printf '%s\n' "$sec" | grep -F '✓' >/dev/null || cf "(d) with only the controls the section does not read clean (✓): ${sec:-no section}"
-  # (a) and (b): the two shapes of a half-landed finish-pr.sh.
+  # (a) and (b): the two shapes of a half-landed landing.
   sha_a="$(_f7_land "$ida" shapea 1)"; sha_b="$(_f7_land "$idb" shapeb 0)"
-  # A card whose branch: field names one branch and whose squash names another (finish-pr.sh --branch <other>): the delete is the squash's branch.
+  # A card whose branch: field names one branch and whose squash names another (a landing with --branch <other>): the delete is the squash's branch.
   sha_f="$(_f7_land "$idf" other 1)"
   out="$(cb_run)"; sec="$(_sec "$out")"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   printf '%s\n' "$sec" | grep -F "$ida" | grep -F '⚠' >/dev/null || cf "(a) shape A ($ida: squash on the trunk, branch on the remote) was not named with a ⚠: ${sec:-no section}"
