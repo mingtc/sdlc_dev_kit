@@ -15,8 +15,8 @@
 #   3. BOARD       — the status folders with their .gitkeep files, the
 #                    progress.md skeleton, the ARCHIVE.md stub, the .gitignore
 #                    entries the kanban worktree needs.
-#   4. HOOKS       — git config core.hooksPath scripts/githooks; with --enable-hooks,
-#                    also copy .claude/settings.json.example to .claude/settings.json.
+#   4. HOOKS       — git config core.hooksPath scripts/githooks; unless --no-hooks, also copy
+#                    .claude/settings.json.example to .claude/settings.json (the Claude Code hooks).
 #                    Then, with --with, the modules named there are enabled
 #                    (scripts/module.sh enable), so they arrive in the commit below.
 #   5. COMMIT+PUSH — the initialized tree reaches the trunk, because the board
@@ -75,7 +75,7 @@ PREFIX_PLACEHOLDER='<PREFIX>'
 KIT_INIT_ROLE_DEFAULT='PM'
 SELF_ROLE="${KIT_INIT_ROLE:-$KIT_INIT_ROLE_DEFAULT}"
 
-PREFIX=""; TRUNK=""; PRD_PREFIX_NEW=""; ROLES_NEW=""; GATE_CMD=""; GATE_GIVEN=0; PREP_CMD=""; PREP_GIVEN=0; RUN_SELFCHECK=true; ENABLE_HOOKS=false; DROP_ENABLE_HOOKS=false; WITH_NEW=""
+PREFIX=""; TRUNK=""; PRD_PREFIX_NEW=""; ROLES_NEW=""; GATE_CMD=""; GATE_GIVEN=0; PREP_CMD=""; PREP_GIVEN=0; RUN_SELFCHECK=true; ENABLE_HOOKS=true; HOOKS_EXPLICIT=false; HOOKS_DIFFER=false; WITH_NEW=""
 PROJECT_NAME_NEW=""
 
 usage() {
@@ -160,12 +160,15 @@ Options:
                       member of the role set in force, or the run is refused before
                       anything is written. Set it when your project wears another hat
                       before any role is declared, or declares a set without that one.
-  --enable-hooks      Also turn the Claude Code hooks on: copy .claude/settings.json.example
-                      to .claude/settings.json, committed with the rest. Pass it only
-                      when the human has said yes. REFUSED (nothing written) if
-                      .claude/settings.json exists and differs from the example; an
-                      identical file is left alone. Without it nothing is copied, and
-                      the closing output names the human's own command.
+  --no-hooks          Leave the Claude Code hooks off: nothing is copied, and the closing
+                      output names the human's own command. By default the hooks are WIRED:
+                      .claude/settings.json.example is copied to .claude/settings.json,
+                      committed with the rest, because the same-agent check that keeps the
+                      Dev -> QA boundary hard needs them. A .claude/settings.json that exists and
+                      differs from the example is the project's own: it is never overwritten, the
+                      run finishes, and the closing output says to merge the example's hooks into it.
+  --enable-hooks      Accepted, and what the default already does (a README or a persona that
+                      names it keeps working). Refused only if the example is missing.
   --with <M>[,<M>]    Also enable the named optional modules (modules/<M>/), after the seams are
                       stamped and before the initialization commit, so they arrive in it. The flag
                       may be given more than once. Each name is checked in the preflight, by the
@@ -306,7 +309,8 @@ while [ $# -gt 0 ]; do
     --gate-command)   need_val "$@"; GATE_CMD="$2"; GATE_GIVEN=1; shift 2 ;;
     --prep-command)   need_val "$@"; PREP_CMD="$2"; PREP_GIVEN=1; shift 2 ;;
     --skip-self-check) RUN_SELFCHECK=false; shift ;;
-    --enable-hooks)   ENABLE_HOOKS=true; shift ;;
+    --enable-hooks)   ENABLE_HOOKS=true; HOOKS_EXPLICIT=true; shift ;;
+    --no-hooks)       ENABLE_HOOKS=false; shift ;;
     --with)           need_val "$@"; WITH_NEW="${WITH_NEW:+$WITH_NEW,}$2"; shift 2 ;;
     # An unrecognised option exits 2; a surplus positional exits 1 (issue-creation.md § 3).
     -*) echo "Error: unknown option: $1" >&2; echo "Try --help." >&2; exit 2 ;;   # exit-class: usage
@@ -384,13 +388,17 @@ if [ -z "$PROJECT_NAME_NEW" ] && ! validate_project_name "$(basename "$ROOT")" "
   pf "with no --project-name the project name is this directory's, which cannot be stamped (above) — pass --project-name <N>."
 fi
 
-# --enable-hooks copies the example over; it never overwrites a settings file that differs.
+# The hooks are wired by default (--no-hooks leaves them off). The copy never overwrites a settings file that differs: that file is the project's own, the run finishes, and the closing output says
+# to merge. An explicit --enable-hooks with the example missing is refused (there is nothing to copy); by default a tree without the example goes without hooks, as one that deleted it intends.
 if [ "$ENABLE_HOOKS" = "true" ]; then
   if [ ! -f "$ROOT/.claude/settings.json.example" ]; then
-    pf "--enable-hooks: .claude/settings.json.example is missing, so there is nothing to copy. Restore it:  git checkout -- .claude/settings.json.example"
+    if [ "$HOOKS_EXPLICIT" = "true" ]; then
+      pf "--enable-hooks: .claude/settings.json.example is missing, so there is nothing to copy. Restore it:  git checkout -- .claude/settings.json.example"
+    else
+      ENABLE_HOOKS=false
+    fi
   elif [ -e "$ROOT/.claude/settings.json" ] && ! cmp -s "$ROOT/.claude/settings.json.example" "$ROOT/.claude/settings.json"; then
-    DROP_ENABLE_HOOKS=true
-    pf "--enable-hooks: .claude/settings.json exists and differs from .claude/settings.json.example — it is yours and is not overwritten. Merge by hand, or re-run without --enable-hooks."
+    HOOKS_DIFFER=true
   fi
 fi
 
@@ -839,7 +847,7 @@ WITH_NAMES=()
 if [ -n "$WITH_NEW" ]; then
   _with_own="progress.md ARCHIVE.md ${KIT_HAT_FILE_REL:-}"
   for _wd in ${BOARD_FOLDERS[@]+"${BOARD_FOLDERS[@]}"}; do _with_own="$_with_own progress/$_wd/.gitkeep"; done
-  [ "$ENABLE_HOOKS" != "true" ] || _with_own="$_with_own .claude/settings.json"
+  [ "$ENABLE_HOOKS" != "true" ] || [ -e "$ROOT/.claude/settings.json" ] || _with_own="$_with_own .claude/settings.json"
   [ "$GATE_MODE" != "write" ] || _with_own="$_with_own scripts/verify.sh"
   _with_tmp="$(mktemp -d "${TMPDIR:-/tmp}/kit-init-with.XXXXXX")" || { echo "Error: could not make a scratch directory." >&2; exit 1; }   # exit-class: internal
   if [ ! -x "$SCRIPT_DIR/module.sh" ] || [ ! -f "$SCRIPT_DIR/lib/modules.sh" ] || [ ! -f "$SCRIPT_DIR/lib/marker-block.sh" ] || [ ! -f "$SCRIPT_DIR/lib/card-head.sh" ] || [ ! -f "$SCRIPT_DIR/lib/pack-overlay.sh" ]; then
@@ -883,9 +891,7 @@ if [ ${#PF[@]} -gt 0 ]; then
   _pf_list=""
   for p in "${PF[@]}"; do _pf_list="${_pf_list}    • $p"$'\n'; done
   _pf_args=""
-  # The re-run line omits --enable-hooks when the refusal above says to re-run without it.
   for _a in ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}; do
-    [ "$DROP_ENABLE_HOOKS" = "true" ] && [ "$_a" = "--enable-hooks" ] && continue
     _pf_args="${_pf_args}$(printf ' %q' "$_a")"
   done
   _pf_next="Next: fix the above (change any value it refuses), then re-run (adding any option a line above names):
@@ -1226,13 +1232,17 @@ chmod +x "$ROOT"/scripts/githooks/* 2>/dev/null || true
 git -C "$ROOT" config core.hooksPath scripts/githooks
 say "  core.hooksPath = scripts/githooks  (proven below by a real rejected commit)"
 
-# The Claude Code hooks are separate from the git hooks above. The copy is made only when asked.
+# The Claude Code hooks are separate from the git hooks above. The copy is made unless --no-hooks (or a tree without the example) said otherwise.
 if [ "$ENABLE_HOOKS" = "true" ]; then
   if [ -e "$ROOT/.claude/settings.json" ]; then
-    say "  .claude/settings.json: already identical to the example — left alone"
+    if [ "$HOOKS_DIFFER" = "true" ]; then
+      say "  .claude/settings.json: differs from the example — it is yours and was left alone (the hooks are not wired by this run)"
+    else
+      say "  .claude/settings.json: already identical to the example — left alone"
+    fi
   else
     cp "$ROOT/.claude/settings.json.example" "$ROOT/.claude/settings.json"
-    say "  .claude/settings.json: copied from the example (--enable-hooks) — the Claude Code hooks are on from the next session"
+    say "  .claude/settings.json: copied from the example — the Claude Code hooks are on from the next session"
   fi
 fi
 
@@ -1254,6 +1264,12 @@ fi
 
 # The closing words about the Claude Code hooks, printed on every successful exit.
 hooks_note() {
+  if [ "$HOOKS_DIFFER" = "true" ] && [ -e "$ROOT/.claude/settings.json" ]; then
+    say ""
+    say "  .claude/settings.json is yours and differs from .claude/settings.json.example, so this run did not wire the Claude Code hooks."
+    say "  To turn them on, in your own terminal, at the project root, merge the example's hook entries into your file (diff .claude/settings.json.example .claude/settings.json shows them), then restart the session."
+    return 0
+  fi
   [ ! -e "$ROOT/.claude/settings.json" ] || return 0
   [ -f "$ROOT/.claude/settings.json.example" ] || return 0
   say ""

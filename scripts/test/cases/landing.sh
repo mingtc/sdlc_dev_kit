@@ -1738,6 +1738,42 @@ case_finish_pr_worktree_through_a_symlink() {
 # reported as POST_MERGE_GATE: FAIL. `../x/wt` is the shape that shows it: `../wt` resolves to
 # itself from inside wt, by coincidence.
 # =============================================================================
+# CASE — finish-pr.sh RUNS ONLY WHERE THE GUARD HOOKS ARE THE TRUNK'S COMMITTED COPIES.
+# A commit hook or a harness hook decides what a landing may rest on, and nothing the landing sources names it, so a branch that edited one was judged by its own edit once QA landed it from the branch's
+# checkout. finish-pr.sh now lists every file under scripts/githooks/ and scripts/hooks/ with the libraries it holds, and refuses (lander-not-trunk-copy) a lander whose copy of one differs from the trunk's.
+#   (a) a branch that changes scripts/githooks/post-commit and scripts/hooks/agent-record.sh, landed from its own checkout: refused, both files named, nothing moved;
+#   (b) the trunk's copy, from the main checkout, lands it.
+# =============================================================================
+case_finish_pr_runs_only_where_the_guard_hooks_are_the_trunks_copies() {
+  cf_reset
+  local out rc br wt id="$SB_PREFIX-785"
+  make_sandbox
+  seed_issue dev_complete "$id" hooks chore "Branch changes two guard hooks" "feature/$id-hooks"
+  publish_sandbox
+  seed_branch "$id" hooks CHANGE785.txt
+  br="feature/$id-hooks"
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 \
+    && printf '\n# the branch changes a git hook\n' >> "$SB_WORK/scripts/githooks/post-commit" \
+    && printf '\n# the branch changes a harness hook\n' >> "$SB_WORK/scripts/hooks/agent-record.sh" \
+    && git -C "$SB_WORK" add scripts/githooks/post-commit scripts/hooks/agent-record.sh >/dev/null 2>&1 \
+    && sbcommit -q -m "[Dev] $id: change two guard hooks" >/dev/null 2>&1 \
+    && git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 \
+    && git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "case_finish_pr_runs_only_where_the_guard_hooks_are_the_trunks_copies: could not change the hooks on the branch."
+  wt="$SB_TMP/wt785"
+  git -C "$SB_WORK" worktree add "$wt" "$br" --quiet >/dev/null 2>&1 || _fixture_die "case_finish_pr_runs_only_where_the_guard_hooks_are_the_trunks_copies: could not create the branch's worktree."
+  rc=0; out="$( cd "$wt" && "$wt/scripts/finish-pr.sh" "$id" --worktree "$wt" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) the branch's own copy landed the branch that changes two guard hooks"
+  printf '%s\n' "$out" | grep -F 'scripts/githooks/post-commit' >/dev/null || cf "(a) the refusal does not name scripts/githooks/post-commit: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
+  printf '%s\n' "$out" | grep -F 'scripts/hooks/agent-record.sh' >/dev/null || cf "(a) the refusal does not name scripts/hooks/agent-record.sh: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
+  origin_has_path "CHANGE785.txt" && cf "(a) the branch reached the trunk during a refusal"
+  rc=0; out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$id" --worktree "$wt" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the trunk's copy did not land a branch that changes guard hooks (exit $rc): $(printf '%s' "$out" | tail -5 | tr '\n' '|')"
+  finish "finish-pr.sh refuses a lander whose copy of a guard hook under scripts/githooks/ or scripts/hooks/ is not the trunk's (both named), and the trunk's copy lands the change"
+  teardown
+}
+
+# =============================================================================
 case_finish_pr_relative_worktree() {
   cf_reset
   local out rc br
@@ -2373,12 +2409,21 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
     grep -q '^_held_files="$' "$d/scripts/$s" || cf "scripts/$s carries no _held_files list"
     miss="$(_held_missing "$d/scripts" "$s" $roots)"
     [ -z "$miss" ] || cf "$s runs files its list does not name: $(printf '%s' "$miss" | tr '\n' ' ')"
-    miss="$(_held_extra "$d/scripts" "$s" $roots)"
+    miss="$(_held_extra "$d/scripts" "$s" $roots | sed '/^githooks\//d;/^hooks\//d')"   # the guard hooks are listed though nothing sources them: git and the harness run them
     [ -z "$miss" ] || cf "$s lists files it does not run: $(printf '%s' "$miss" | tr '\n' ' ')"
     while IFS= read -r n; do
       [ -z "$n" ] || [ -f "$d/scripts/$n" ] || cf "$s lists $n, which is not a file under scripts/"
     done <<< "$(_held_listed "$d/scripts/$s")"
   done
+  # THE GUARD HOOKS: git runs scripts/githooks/* and the harness runs scripts/hooks/*, so nothing the landing sources names them, and an edit of one would change what judges the landing without
+  # touching a listed file. finish-pr.sh lists every file under both directories; a planted new one is found missing, so the list cannot go stale as hooks are added.
+  local g
+  for g in $(cd "$d/scripts" && ls githooks/* hooks/* 2>/dev/null); do
+    _held_listed "$d/scripts/finish-pr.sh" | grep -Fx -- "$g" >/dev/null || cf "(h) finish-pr.sh's _held_files does not name $g"
+  done
+  printf '%s\n' ':' > "$d/scripts/githooks/zz-planted-guard"
+  _held_listed "$d/scripts/finish-pr.sh" | grep -Fx 'githooks/zz-planted-guard' >/dev/null && cf "(h control) a guard hook planted under scripts/githooks/ is already on the list"
+  rm -f "$d/scripts/githooks/zz-planted-guard"
   # THE CONTROL: a library sourced directly by each tool, and one sourced only through another library.
   printf '%s\n' ':' > "$d/scripts/lib/zz-deep.sh"
   printf '%s\n' '. "$(dirname "${BASH_SOURCE[0]}")/zz-deep.sh" || return 1' >> "$d/scripts/lib/usage.sh"
@@ -2391,7 +2436,7 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
     case "$miss" in *lib/zz-deep.sh*) : ;; *) cf "(control) $s: a library sourced through another library was not found: [$miss]" ;; esac
   done
   rm -rf "$d"
-  finish "every file finish-pr.sh (with the mover it runs), move-issue.sh as a root of its own and subtask.sh source, directly or through a library, is named in that script's _held_files list; a planted new library, direct or transitive, turns the check red for each"
+  finish "every file finish-pr.sh (with the mover it runs), move-issue.sh as a root of its own and subtask.sh source, directly or through a library, is named in that script's _held_files list, and finish-pr.sh also names every guard hook under scripts/githooks/ and scripts/hooks/; a planted new library, direct or transitive, turns the check red for each"
 }
 
 # =============================================================================

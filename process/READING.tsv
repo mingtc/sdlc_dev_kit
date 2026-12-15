@@ -10,6 +10,7 @@
 #   why        one plain line; required while bar_bytes is above bar_base
 # THE RULE: raise a bar only with a why, in the commit that grows the file; a cut sets bar_base to bar_bytes and clears the why.
 # An on-demand row of a path the text names to read quotes that text saying "read the section a step cites"; any other wording is a read.
+# A row naming process/templates/AGENTS-adapter.template.md stands for the project's own AGENTS.md, which a leg opens once day one has built it from the template; the sum counts the template's bytes.
 
 # scripts/test/cases/reading.sh (in the selftest pack) derives the set from the text, checks the rows against it and sums each leg.
 dev-dispatched	Dev	.claude/agents/dev-worker.md		read			46135	46135	

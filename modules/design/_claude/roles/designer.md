@@ -31,7 +31,7 @@ AC (QA).
 
 **Installed with the module:** the layout and the rules in `requirements/design/README.md`; this role, which carries the
 procedure for the canvas; the canvas and comments templates; the PRD and card lines a new PRD and card are minted with; the
-`design` evidence kind; token files, written by hand or generated from a seed; the checkers (§ The checkers) and the pin-drift report in `check-board.sh`; the token tools (§ Tokens); the renderer and the audits (§ PNGs and the wire review, § The two gates); the card gate (a move check that refuses a card arriving in `in_progress/` or `dev_complete/` with an unpinned, unresolved or unapproved `design:` entry) and the QA design-cell check; the packaged
+`design` evidence kind; token files, written by hand or generated from a seed; the checkers and the stretchable-asset generator (§ The checkers) and the pin-drift report in `check-board.sh`; the token tools (§ Tokens); the renderer and the audits (§ PNGs and the wire review, § The two gates); the card gate (a move check that refuses a card arriving in `in_progress/` or `dev_complete/` with an unpinned, unresolved or unapproved `design:` entry) and the QA design-cell check; the packaged
 commands `/design-pull` and `/design-publish` (§ The canvas) with the canvas normaliser and the comment-anchor resolver they run.
 
 ## The canvas
@@ -193,7 +193,7 @@ requires; sends comments to Claude; copies a PNG; shares and deletes.
 
 ## The checkers
 
-Python 3, read-only except `prd-view.py --md`; each prints one finding per line. Run them from the project's top directory.
+Python 3, read-only except `prd-view.py --md` and `slice-asset.py`; each prints one finding per line. Run them from the project's top directory.
 
 ```
 python3 scripts/design/check-design-links.py                  # the registry, the markers, the approvals, the pins, both ways (a MODE line names a wireframe canvas)
@@ -201,6 +201,7 @@ python3 scripts/design/check-design-links.py --leaving <card file> # the PM's ch
 python3 scripts/design/prd-view.py PRD-NNN [--md]             # the screens and states one PRD reaches; --md writes views/PRD-NNN.md
 python3 scripts/design/flow-from-links.py requirements/design/<canvas>/project  # the screen-flow graph from the artboards' links, as Mermaid
 python3 scripts/design/pin-drift.py                           # each pinned state against HEAD; `check-board.sh` runs it as [+design-drift]
+python3 scripts/design/slice-asset.py requirements/design/assets/<name>.svg  # a stretchable asset's web, iOS and Android forms, the decoration rule read (requirements/design/README.md § 9); you commit what it writes
 ```
 
 An `UNCLASSIFIED` or `UNREAD` line is a report line, not a finding. A `LITERAL-COLOUR`, `TOKEN-VALUE` or `TOKEN-UNDECLARED` line is a finding and

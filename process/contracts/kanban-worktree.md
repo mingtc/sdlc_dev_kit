@@ -126,7 +126,7 @@ guard can see a commit the operator makes by hand.
   create a second copy of a card the trunk holds elsewhere), `register-checkout-stale` (the caller's
   copy lacks a line the trunk gained, so landing it would delete that work), `register-path-absent` (a named path is
   absent from the caller's checkout and present on the trunk, and the call lacks `--delete`), `register-card-column-move` (a card absent
-  from one `progress/` folder and present in another, in one call, with or without `--delete`), `register-cites-unlanded-answer`
+  from one `progress/` folder and present in another, in one call, with or without `--delete`), `register-code-path` (a named path matches an entry of `CODE_GLOBS` in the trunk's `scripts/config.sh`: code lands through a branch and `finish-pr.sh`; where `CODE_GLOBS` is not declared the call lands with one `NOTE:` line), `register-cites-unlanded-answer`
   (a register path's landing adds a line naming a question file whose `**Answer` is in the caller's
   checkout and not on the trunk, and the file is not among the paths), the path-shape family `register-path-*`
   (a named path that is outside the project, not canonical, has a control character, differs only in letter case from another or from the trunk's spelling, is a directory, is unreadable, is ignored, or passes through a link),
