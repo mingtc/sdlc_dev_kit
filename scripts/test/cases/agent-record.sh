@@ -816,9 +816,10 @@ GLT
   k4="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" KIT_AGENT_MACHINE_ID_FILES=/nonexistent KIT_AGENT_IOREG=/nonexistent bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
   [ "$k4" = unstable ] || cf "(c) with no machine id the key was [$k4], want unstable"
   # (d) the real ancestry of this run, read plainly, under env -i and under a short PATH: one key, or unstable on any side, and NEVER two different stable keys (a self-review that landed read as two agents)
-  p1="$(/bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  # run.sh exports KIT_AGENT_PS at a ps that answers nothing (no sandbox commit carries the launcher's identity); this row is about the real walk, so it drops it
+  p1="$(env -u KIT_AGENT_PS /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
   p2="$(env -i /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
-  p3="$(env PATH=/usr/bin:/bin /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  p3="$(env -u KIT_AGENT_PS PATH=/usr/bin:/bin /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
   for k5 in "$p2" "$p3"; do
     [ "$k5" = "$p1" ] || [ "$k5" = unstable ] || [ "$p1" = unstable ] || cf "(d) one session read as two stable keys: [$p1] and [$k5]"
   done
