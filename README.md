@@ -21,9 +21,9 @@ root: the cases that make a file unreadable cannot prove anything as root and sa
 and `--core` need `./scripts/pack.sh unpack --all` first ([`process/MODULES.md`](process/MODULES.md) § Packs); the whole list takes
 hours, `--core` takes minutes and is partial. In a container, start it with an init (`docker run --init`). Built with
 [Claude Code](https://claude.com/claude-code) in
-mind — that's where the skills, agent definitions and hooks under `.claude/` actually run (the hooks stay
-inactive until you copy `.claude/settings.json.example` to `.claude/settings.json`; `process/MANUAL.md` § The
-default path is lite says what it wires) — with a
+mind — that's where the skills, agent definitions and hooks under `.claude/` actually run (the hooks are wired by default:
+`kit-init.sh` copies `.claude/settings.json.example` to `.claude/settings.json` unless you pass
+`--no-hooks`; `process/MANUAL.md` § The default path is lite says what it wires) — with a
 bridge for other agents: day one bootstraps from a single `AGENTS.md`, which Claude Code (**v2.1.277
 or later**; an older version silently reads no instructions at all, and `/start` checks this; an existing
 `CLAUDE.md` or `CLAUDE.local.md` stops it reading `AGENTS.md` unless it holds the line `@AGENTS.md`) and most other coding agents already read, and the process itself (the roles, the board, the Dev → QA

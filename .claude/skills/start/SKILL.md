@@ -23,17 +23,16 @@ your memory of it.
   `AGENTS.md`, so every session starts with no instructions and nothing says so; if older, stop and tell the human to update first.
   A `CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it also stops it reading `AGENTS.md`: if one exists
   without the line `@AGENTS.md`, have the human add it.
-- **The Claude Code hooks are opt-in.** Until `.claude/settings.json` exists, the editor-tool hat gate and the
+- **The Claude Code hooks are wired by default** by `kit-init.sh` (`--no-hooks` leaves them off). Until `.claude/settings.json` exists, the editor-tool hat gate and the
   agent record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
   `./scripts/check-board.sh` reads it back (its "git hooks:" line, which a default run prints only as a warning), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
-  Activating them is the human's decision, not yours, and the harness will refuse your own write of
+  Turning them on after a `--no-hooks` run is the human's decision, not yours, and the harness will refuse your own write of
   that file. Hand the human this act: in your own terminal, at the project root, run
   `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve
-  the prompt, if an interactive session shows one. Do not try another route. Before `kit-init.sh` has
-  run, in an attended session, suggest `kit-init.sh --enable-hooks` when hooks would help and pass it
-  only on the human's yes. Once it has run the flag is refused, so offer only the `cp` above;
+  the prompt, if an interactive session shows one. Do not try another route. Run `kit-init.sh` without `--no-hooks` unless the human
+  said no to the hooks; once it has run, offer only the `cp` above;
   unattended, ask through `scripts/ask.sh` once `PROJECT.md` names the principal (SEED step 3),
-  and on a yes the human runs that `cp`. Record the consent as a register entry. An unattended
+  and on a yes the human runs that `cp`. Record a decision to decline as a register entry. An unattended
   launch uses the line in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
 - **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
   needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only

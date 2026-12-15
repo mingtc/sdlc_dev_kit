@@ -366,6 +366,9 @@ export KIT_PROGRESS_DIR="$RUN_PROGRESS_SCRATCH"
 # (scripts/lib/qa-gate.sh kit_trunk_gate_check): ON by default, so the cases that need a card to move stay about their
 # own subject. The cases that are about the gate unset both (landing.sh _mvg_run).
 export MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true
+# The same-agent check REFUSES where it cannot run (agent-check-unrunnable); the self-test's hundreds of landings made in sandboxes with no identity record read it as the old
+# printed UNRUNNABLE, which lib/agent-record.sh honours only behind a test-seam guard above. The cases that hold the refusal set it to 0.
+export KIT_AGENT_CHECK_LENIENT=1
 trap 'teardown; _scratch_remove; rm -rf "$RUN_PROGRESS_SCRATCH" "$RUN_GIT_HOME"' EXIT
 
 # ── THE CASE LIST. Explicit for ORDER, derived for COMPLETENESS. ─────────────

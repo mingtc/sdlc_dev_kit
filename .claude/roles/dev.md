@@ -59,7 +59,7 @@ A denied tool call is such a question too: file it as above, and if no allowed s
 
 ### Spawning a follow-up issue
 
-A separable tech-debt task, refactor or spike found during work does not go in the current issue. From the primary checkout on the trunk (not your worktree or work branch), `git pull --ff-only` (`next-id.sh` reads the trunk only as last fetched), then `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ...`, and commit and push the new `progress/todo/` card. Reference it from the current issue's "Out of Scope" and from `progress.md`, and stay on the current ticket. A dispatched Dev worker does not mint: it records the follow-up in Out of Scope and its report ([orchestrator.md § Discovered tech-debt and todos](orchestrator.md#discovered-tech-debt-and-todos)).
+A separable tech-debt task, refactor or spike found during work does not go in the current issue. From the primary checkout on the trunk (not your worktree or work branch), `git pull --ff-only` (`next-id.sh` reads the trunk only as last fetched), then `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ...`, and land the new `progress/todo/` card with `./scripts/register-commit.sh`. Reference it from the current issue's "Out of Scope" and from `progress.md`, and stay on the current ticket. A dispatched Dev worker does not mint: it records the follow-up in Out of Scope and its report ([orchestrator.md § Discovered tech-debt and todos](orchestrator.md#discovered-tech-debt-and-todos)).
 
 ## Variations
 

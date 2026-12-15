@@ -110,11 +110,11 @@ _ar_landing() {
   awk '/^## QA Verdict/ { skip = 1; next } skip && /^## / { skip = 0 } !skip { print }' "$full" > "$card"
   publish_sandbox
 
-  if [ "$dev" = none ]; then seed_branch "$id" agentcheck "agentcheck.txt"
+  if [ "$dev" = none ]; then ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; seed_branch "$id" agentcheck "agentcheck.txt" )
   else _ar_call "$dev" "tu-dev-$id" seed_branch "$id" agentcheck "agentcheck.txt"; fi
 
   _ar_qa_verdict() { cp "$full" "$card" && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $id: QA verdict" && git push -q origin "$SB_TRUNK"; }
-  if [ "$qa" = none ]; then ( cd "$SB_WORK" && _ar_qa_verdict ) >/dev/null 2>&1
+  if [ "$qa" = none ]; then ( cd "$SB_WORK" && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null && _ar_qa_verdict ) >/dev/null 2>&1
   else _ar_call "$qa" "tu-qa-$id" _ar_qa_verdict; fi
 
   # A landing session's declared hat (lib/hat-file.sh), written after the commits above and before the landing.
@@ -127,7 +127,11 @@ _ar_landing() {
     git -C "$SB_WORK" worktree add -q --detach "$runin" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "_ar_landing: could not cut the linked worktree."
     mkdir -p "$runin/$(dirname "$(_sandbox_hat_file)")" && printf '%s\n' "$wthat" > "$runin/$(_sandbox_hat_file)"
   fi
-  AR_OUT="$( cd "$runin" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" 2>&1 )"; AR_RC=$?
+  if [ -n "${AR_SETTINGS:-}" ]; then   # a settings file that wires the harness hook, kept out of the tree the landing judges
+    mkdir -p "$SB_WORK/.claude"; printf '%s\n' '.claude/settings.json' >> "$SB_WORK/.git/info/exclude"
+    printf '%s\n' '{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"scripts/hooks/agent-record.sh post"}]}]}}' > "$SB_WORK/.claude/settings.json"
+  fi
+  AR_OUT="$( cd "$runin" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" ${AR_ARGS[@]+"${AR_ARGS[@]}"} 2>&1 )"; AR_RC=$?
 }
 
 # =============================================================================
@@ -173,23 +177,23 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) cf "(d) both sides carry a record, yet the check printed UNRUNNABLE" ;; esac
   teardown
 
-  # (e) No record on either side (hooks not wired): UNRUNNABLE printed, and it lands.
+  # (e) No record on either side (hooks not wired): the check did not run, and the landing REFUSES (agent-check-unrunnable), naming UNRUNNABLE and the route.
   id="$SB_PREFIX-864"
   _ar_landing "$id" none none
-  [ "$AR_RC" -eq 0 ] || cf "(e) no records: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5)"
+  [ "$AR_RC" -eq 1 ] || cf "(e) no records: finish-pr exited $AR_RC, want the refusal's 1: $(printf '%s' "$AR_OUT" | tail -5)"
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(e) no records, and no 'AGENT_CHECK: UNRUNNABLE' line — a check that did not run must say so" ;; esac
-  case "$AR_OUT" in *"Next: wire the harness hooks"*) : ;; *) cf "(e) no records, and the UNRUNNABLE line names no Next" ;; esac
+  case "$AR_OUT" in *"wire the harness hooks"*) : ;; *) cf "(e) no records, and the refusal names no route" ;; esac
+  origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(e) the card left dev_complete/ on a refused landing"
   teardown
 
-  # (f) The verdict is recorded and the code is not: UNRUNNABLE, lands.
+  # (f) The verdict is recorded and the code is not: UNRUNNABLE, refused.
   id="$SB_PREFIX-865"
   _ar_landing "$id" none agent-qa-2@sess-x
-  [ "$AR_RC" -eq 0 ] || cf "(f) code unrecorded: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5)"
+  [ "$AR_RC" -eq 1 ] || cf "(f) code unrecorded: finish-pr exited $AR_RC, want the refusal's 1: $(printf '%s' "$AR_OUT" | tail -5)"
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(f) code commits unrecorded, and no 'AGENT_CHECK: UNRUNNABLE' line" ;; esac
-  case "$AR_OUT" in *"Next: wire the harness hooks"*) : ;; *) cf "(f) code commits unrecorded, and the UNRUNNABLE line names no Next" ;; esac
   teardown
 
-  finish "finish-pr.sh refuses a verdict whose (session, agent) committed the branch's code (a1/X twice, main/X twice), lands a1/X vs a2/X and main/X vs main/Y and pushes the records, and prints UNRUNNABLE when either side has no record"
+  finish "finish-pr.sh refuses a verdict whose (session, agent) committed the branch's code (a1/X twice, main/X twice), lands a1/X vs a2/X and main/X vs main/Y and pushes the records, and refuses (naming UNRUNNABLE) when either side has no record"
 }
 
 # =============================================================================
@@ -277,10 +281,10 @@ case_finish_pr_refuses_a_qa_verdict_the_seat_wrote_under_another_hat() {
   [ "$AR_RC" -eq 0 ] || cf "(e) no hat file: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
   teardown
 
-  # (f) CONTROL: no agent record at all is UNRUNNABLE and lands, whatever the hat says; the check cannot say who wrote the verdict.
+  # (f) CONTROL: no agent record at all is UNRUNNABLE and the landing refuses for that, whatever the hat says; the check cannot say who wrote the verdict, and the refusal is not the hat's.
   id="$SB_PREFIX-876"
   _ar_landing "$id" none none Orchestrator
-  [ "$AR_RC" -eq 0 ] || cf "(f) no records under an Orchestrator hat: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  [ "$AR_RC" -eq 1 ] || cf "(f) no records under an Orchestrator hat: finish-pr exited $AR_RC, want the refusal's 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(f) no records, and no UNRUNNABLE line" ;; esac
   teardown
 
@@ -454,4 +458,457 @@ case_a_leg_that_writes_its_whole_stale_copy_over_the_trunks_after_the_route_is_s
   origin_file_contains "$f" 'the handover line' || cf "(S2b) the trunk lost its handover line"
   finish "a leg that takes the trunk's card by the printed route and then writes its whole stale copy over it is refused, and told to keep the lines it changed"
   teardown
+}
+
+# =============================================================================
+# CASE — THE LINEAGE KEY NAMES THE SESSION A COMMIT CAME FROM, WITHOUT THE HARNESS, AND SAYS `unstable` WHERE IT CANNOT.
+# lib/agent-record.sh's kit_agent_lineage_key walks the ancestors of the process that made a commit (the post-commit hook passes its parent, git) and keys the commit by the NEAREST ancestor that
+# is not a shell, git or a transparent wrapper: `<pid>@<start time>@<host>`. A key is never read from anything the author types. An ancestor younger than 600 s is not a session (every
+# intermediate that holds a git command for one tool call lives no longer than the harness's own foreground limit), so the key is `unstable`, which the landing reads as UNRUNNABLE and never as
+# a second agent. A fake `ps` answers from a table of `pid|ppid|start|etime|comm` rows, so each ancestry is exact.
+#   (a) git -> bash -> claude (old) -> its host: the key names claude; a second chain through another shell gives the same key;
+#   (b) a transparent wrapper (timeout, env, nohup, xargs, nice, stdbuf, sudo) between the shell and claude: the same key as (a);
+#   (c) a python3 child that is seconds old between the commit and claude: `unstable`, never claude's key (the dangerous direction: one session's code commit through a python3 -c, its verdict through a plain shell);
+#   (d) a WSL-shaped chain (a per-call Relay, a SessionLeader, init): `unstable`; a comm with a (pid) suffix is matched by its name, so `Relay(348)` is not a wrapper;
+#   (e) only shells up to init: `unstable`;
+#   (f) two sessions under one shared host give two keys;
+#   (g) a harness that exports KIT_SESSION_ID (and KIT_AGENT_ID) is read first, with no walk.
+# =============================================================================
+_gl_fake_ps() {   # <dir> — a ps in <dir> answering `-o ppid=,lstart=,comm= -p N` and `-o etime= -p N` from $GL_TABLE rows `pid|ppid|start|etime|comm`
+  mkdir -p "$1"
+  cat > "$1/ps" <<'GLPS'
+#!/bin/sh
+last=""; for a in "$@"; do last="$a"; done
+awk -F'|' -v p="$last" -v mode="$*" '$1 == p { if (mode ~ /etime/) print $4; else print $2 " " $3 " " $5; found = 1 } END { exit !found }' "$GL_TABLE"
+GLPS
+  chmod +x "$1/ps"
+}
+_gl_key() {   # <start pid> — the lineage key for the chain beginning there, from $GL_TABLE through the fake ps
+  KIT_AGENT_PS="$SB_TMP/glps/ps" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key "$2"' _ "$REAL_SCRIPTS/lib/agent-record.sh" "$1" 2>/dev/null
+}
+case_the_lineage_key_names_the_nearest_session_ancestor_and_is_unstable_where_it_cannot_be_trusted() {
+  cf_reset
+  local L="kit_agent_lineage_key keys a commit by the nearest ancestor that is not a shell, git or a transparent wrapper, gives the same key through a wrapper, says unstable for an ancestor younger than 600 s, for a per-call Relay and for a chain of shells, separates two sessions under one host, and reads KIT_SESSION_ID first"
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" ka kb kc
+  [ -f "$lib" ] || { skp "$L" "scripts/lib/agent-record.sh is absent from this tree"; return; }
+  SB_TMP="$(mktemp -d)"; _scratch_register "$SB_TMP"; _gl_fake_ps "$SB_TMP/glps"; GL_TABLE="$SB_TMP/table"
+  grep -q 'kit_agent_lineage_key' "$lib" || cf "scripts/lib/agent-record.sh has no kit_agent_lineage_key"
+  # (a) two plain chains under one claude, and (f) a second session under the same host
+  cat > "$GL_TABLE" <<'GLT'
+100|101|Mon Dec 14 23:00:00 2026|00:00|git
+101|102|Mon Dec 14 23:00:00 2026|00:01|bash
+102|103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
+103|104|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
+104|1|Sun Nov 22 13:52:39 2026|22-09:00:00|Code
+110|111|Mon Dec 14 23:10:00 2026|00:00|git
+111|102|Mon Dec 14 23:10:00 2026|00:01|zsh
+120|121|Mon Dec 14 23:10:00 2026|00:00|git
+121|122|Mon Dec 14 23:10:00 2026|00:01|bash
+122|103|Tue Dec  8 12:50:00 2026|06-10:00:00|claude
+GLT
+  ka="$(_gl_key 100)"; kb="$(_gl_key 110)"; kc="$(_gl_key 120)"
+  case "$ka" in *"102"*) : ;; *) cf "(a) the key does not name the claude ancestor (pid 102): [$ka]" ;; esac
+  [ "$ka" != unstable ] && [ -n "$ka" ] || cf "(a) a plain chain under an old session read as [$ka], want its key"
+  [ "$ka" = "$kb" ] || cf "(a) a second chain through another shell gave another key: [$ka] [$kb]"
+  [ -n "$kc" ] && [ "$kc" != unstable ] && [ "$kc" != "$ka" ] || cf "(f) two sessions under one shared host did not give two keys: [$ka] [$kc]"
+  # (b) each transparent wrapper between the shell and claude gives the same key as (a)
+  local w
+  for w in timeout gtimeout env nohup xargs nice stdbuf sudo; do
+    cat > "$GL_TABLE" <<GLT
+200|201|Mon Dec 14 23:20:00 2026|00:00|git
+201|202|Mon Dec 14 23:20:00 2026|00:01|$w
+202|203|Mon Dec 14 23:20:00 2026|00:01|bash
+203|103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
+103|104|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
+104|1|Sun Nov 22 13:52:39 2026|22-09:00:00|Code
+GLT
+    kb="$(_gl_key 200)"
+    case "$kb" in *"203@"*) : ;; *) cf "(b) a $w between the shell and claude gave [$kb], not claude's key (pid 203)" ;; esac
+  done
+  # (c) a python3 child seconds old: unstable
+  cat > "$GL_TABLE" <<'GLT'
+300|301|Mon Dec 14 23:30:00 2026|00:00|git
+301|302|Mon Dec 14 23:30:00 2026|00:05|python3
+302|303|Mon Dec 14 23:29:55 2026|00:10|bash
+303|103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
+103|1|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
+GLT
+  kb="$(_gl_key 300)"; [ "$kb" = unstable ] || cf "(c) a python3 child seconds old between the commit and claude gave [$kb], want unstable"
+  # (d) a WSL-shaped chain: a per-call Relay(348), a SessionLeader, init
+  cat > "$GL_TABLE" <<'GLT'
+400|401|Mon Dec 14 23:40:00 2026|00:00|git
+401|402|Mon Dec 14 23:40:00 2026|00:00|bash
+402|403|Mon Dec 14 23:40:00 2026|00:00|Relay(348)
+403|404|Mon Dec 14 23:40:00 2026|00:00|SessionLeader
+404|2|Mon Dec 14 22:00:00 2026|01:40:00|init
+2|1|Mon Dec 14 22:00:00 2026|01:40:00|init-systemd
+GLT
+  kb="$(_gl_key 400)"; [ "$kb" = unstable ] || cf "(d) a per-call Relay chain gave [$kb], want unstable"
+  # (e) only shells up to init
+  cat > "$GL_TABLE" <<'GLT'
+500|501|Mon Dec 14 23:50:00 2026|00:00|git
+501|502|Mon Dec 14 23:50:00 2026|00:01|bash
+502|1|Mon Dec 14 22:00:00 2026|01:50:00|zsh
+GLT
+  kb="$(_gl_key 500)"; [ "$kb" = unstable ] || cf "(e) a chain of shells up to init gave [$kb], want unstable"
+  # (g) the harness's own variables win
+  kb="$(KIT_AGENT_PS="$SB_TMP/glps/ps" GL_TABLE="$GL_TABLE" KIT_SESSION_ID=sess-9 KIT_AGENT_ID=agent-4 bash -c '. "$1"; kit_agent_git_identity "$2"' _ "$lib" 500 2>/dev/null)"
+  [ "$kb" = "agent=agent-4 session=sess-9" ] || cf "(g) KIT_SESSION_ID and KIT_AGENT_ID were not read first: [$kb]"
+  kb="$(KIT_AGENT_PS="$SB_TMP/glps/ps" GL_TABLE="$GL_TABLE" KIT_SESSION_ID=sess-9 bash -c '. "$1"; kit_agent_git_identity "$2"' _ "$lib" 500 2>/dev/null)"
+  [ "$kb" = "agent=main session=sess-9" ] || cf "(g) KIT_SESSION_ID alone did not read as the session's own thread: [$kb]"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — THE post-commit HOOK RECORDS A COMMIT BY ITS LINEAGE OR THE HARNESS'S VARIABLES, AND NEVER FAILS A COMMIT.
+# scripts/githooks/post-commit writes refs/kit-agent-git/<sha> (the record the landing reads where the Claude hooks wrote none). It is wired like the other githooks, by core.hooksPath.
+#   (a) a commit made with KIT_SESSION_ID and KIT_AGENT_ID exported: the record holds `agent=<id> session=<id>`;
+#   (b) a commit where `ps` answers nothing: the record is `agent=git session=unstable`, never absent;
+#   (c) the library missing (a tree that lost it): the commit still succeeds and no record is written.
+# =============================================================================
+case_the_post_commit_hook_records_the_commit_and_never_fails_it() {
+  cf_reset
+  local L="the post-commit githook records refs/kit-agent-git/<sha> from KIT_SESSION_ID and KIT_AGENT_ID, records session=unstable where ps answers nothing, and never fails a commit, whatever it could not read"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/post-commit" sha body
+  [ -x "$hook" ] || { cf "scripts/githooks/post-commit is absent or not executable in the sandbox"; finish "$L"; teardown; return; }
+  git -C "$SB_WORK" config core.hooksPath scripts/githooks
+  seed_issue dev_complete "$SB_PREFIX-871" hook chore "A card for the hook" "feature/$SB_PREFIX-871-hook"
+  publish_sandbox
+  # (a)
+  ( cd "$SB_WORK" && echo a > a.txt && git add a.txt && env KIT_SESSION_ID=sess-9 KIT_AGENT_ID=agent-4 MSG_OK=1 git commit -q -m "[Dev] a" ) >/dev/null 2>&1 || cf "(a) the commit failed"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  [ "$body" = "agent=agent-4 session=sess-9" ] || cf "(a) the record is [$body], want agent=agent-4 session=sess-9"
+  # (b) ps answers nothing
+  mkdir -p "$SB_TMP/nops"; printf '#!/bin/sh\nexit 1\n' > "$SB_TMP/nops/ps"; chmod +x "$SB_TMP/nops/ps"
+  ( cd "$SB_WORK" && echo b > b.txt && git add b.txt && env -u KIT_SESSION_ID -u KIT_AGENT_ID KIT_AGENT_PS="$SB_TMP/nops/ps" MSG_OK=1 git commit -q -m "[Dev] b" ) >/dev/null 2>&1 || cf "(b) the commit failed"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  [ "$body" = "agent=git session=unstable" ] || cf "(b) the record is [$body], want agent=git session=unstable"
+  # (b2) --no-verify skips only pre-commit and commit-msg, so the record is still written
+  ( cd "$SB_WORK" && echo n > n.txt && git add n.txt && env KIT_SESSION_ID=sess-9 git commit -q --no-verify -m "no verify" ) >/dev/null 2>&1 || cf "(b2) the --no-verify commit failed"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  [ "$body" = "agent=main session=sess-9" ] || cf "(b2) a --no-verify commit has the record [$body], want agent=main session=sess-9 (the hook runs after it)"
+  # (c) the library gone
+  rm -f "$SB_WORK/scripts/lib/agent-record.sh"
+  ( cd "$SB_WORK" && echo c > c.txt && git add c.txt && env KIT_SESSION_ID=sess-9 MSG_OK=1 git commit -q -m "[Dev] c" ) >/dev/null 2>&1 || cf "(c) a commit failed because the hook could not load its library"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent-git/$sha" >/dev/null 2>&1 && cf "(c) a record was written with no library"
+  finish "$L"
+  teardown
+}
+
+# _gr_commit <session|-> <command…> — runs <command…> in $SB_WORK as a bare shell would, with KIT_SESSION_ID set (none for -), so the post-commit hook records the commit and the Claude hooks are not involved.
+_gr_commit() {
+  local s="$1"; shift
+  mkdir -p "$SB_TMP/nops"; printf '#!/bin/sh\nexit 1\n' > "$SB_TMP/nops/ps"; chmod +x "$SB_TMP/nops/ps"   # a ps that answers nothing: no usable session
+  (
+    cd "$SB_WORK" && unset KIT_AGENT_ID
+    if [ "$s" = - ]; then unset KIT_SESSION_ID; export KIT_AGENT_PS="$SB_TMP/nops/ps"; else export KIT_SESSION_ID="$s" KIT_AGENT_ID=gr-leg; fi
+    "$@"
+  ) >/dev/null 2>&1
+}
+
+# =============================================================================
+# CASE — THE LANDING READS THE GIT RECORD WHERE THE CLAUDE HOOKS WROTE NONE.
+# With the hooks off the same-agent check had nothing to read. The post-commit record gives it a session per commit; the landing compares them as it compares the Claude record's.
+#   (a) code and verdict from ONE session, no Claude record: refused qa-verdict-same-agent (this landed with AGENT_CHECK: UNRUNNABLE before);
+#   (b) code and verdict from two sessions: lands, with no UNRUNNABLE line;
+#   (c) a commit with no record at all (neither the Claude hooks nor a git session): UNRUNNABLE is still named.
+# =============================================================================
+case_the_landing_reads_the_git_record_where_the_claude_hooks_wrote_none() {
+  cf_reset
+  local id
+  _gr_landing() {   # <id> <dev session|-> <qa session|-> — the real order, with no Claude hooks: the commits are made by a bare shell and recorded by the post-commit hook
+    local gid="$1" dev="$2" qa="$3" card full
+    make_sandbox
+    git -C "$SB_WORK" config core.hooksPath scripts/githooks
+    seed_issue dev_complete "$gid" agentcheck chore "Agent check" "feature/$gid-agentcheck"
+    card="$SB_WORK/progress/dev_complete/$gid-agentcheck.md"; full="$SB_TMP/card-with-verdict.md"
+    cp "$card" "$full"; awk '/^## QA Verdict/ { skip = 1; next } skip && /^## / { skip = 0 } !skip { print }' "$full" > "$card"
+    publish_sandbox
+    _gr_commit "$dev" seed_branch "$gid" agentcheck "agentcheck.txt"
+    _gr_qa() { cp "$full" "$card" && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $gid: QA verdict" && git push -q origin "$SB_TRUNK"; }
+    _gr_commit "$qa" _gr_qa
+    GR_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$gid" 2>&1 )"; GR_RC=$?
+  }
+  [ -x "$REAL_SCRIPTS/githooks/post-commit" ] || cf "scripts/githooks/post-commit is absent or not executable, so no commit can be recorded by git"
+  id="$SB_PREFIX-872"; _gr_landing "$id" sess-one sess-one
+  [ "$GR_RC" -eq 1 ] || cf "(a) one git session made the code and the verdict: finish-pr exited $GR_RC, want 1: $(printf '%s' "$GR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$GR_OUT" in *"qa-verdict-same-agent"*|*"same agent, in the same session"*) : ;; *) cf "(a) the refusal is not qa-verdict-same-agent: $(printf '%s' "$GR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/ on a refused landing"
+  teardown
+  id="$SB_PREFIX-873"; _gr_landing "$id" sess-one sess-two
+  [ "$GR_RC" -eq 0 ] || cf "(b) two git sessions: finish-pr exited $GR_RC, want 0: $(printf '%s' "$GR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$GR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) cf "(b) two recorded sessions still printed UNRUNNABLE" ;; esac
+  teardown
+  id="$SB_PREFIX-874"
+  _gr_landing "$id" - -
+  case "$GR_OUT" in *"UNRUNNABLE"*) : ;; *) cf "(c) two commits with no session named UNRUNNABLE nowhere: $(printf '%s' "$GR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+  finish "the landing compares the post-commit record's sessions where the Claude hooks wrote none: one session for code and verdict is refused qa-verdict-same-agent, two sessions land without an UNRUNNABLE line, and a commit recorded with no usable session still names UNRUNNABLE"
+}
+
+# =============================================================================
+# CASE — kit_agent_of READS THE CLAUDE RECORD ALONE WHERE IT EXISTS, AND THE GIT RECORD ONLY WHERE IT DOES NOT.
+# The Claude record separates dispatched legs by agent id; the git record separates sessions and terminals only. Mixing the two namespaces in one comparison would read one commit as two identities, so
+# a commit with a Claude record is read by it alone, and one without falls back to the git record (refs/kit-agent-git/, and its fetched copy refs/kit-agent-git-remote/).
+# =============================================================================
+case_kit_agent_of_reads_the_claude_record_alone_where_it_exists_and_the_git_record_where_it_does_not() {
+  cf_reset
+  local L="kit_agent_of prints the Claude record alone for a commit that has one, the git record for a commit that has none, and nothing for a commit with neither"
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" sha got
+  make_sandbox
+  sha="$(git -C "$SB_WORK" rev-parse HEAD 2>/dev/null)"; [ -n "$sha" ] || { echo x > "$SB_WORK/x" && git -C "$SB_WORK" add x && MSG_OK=1 git -C "$SB_WORK" commit -q -m "[Dev] x"; sha="$(git -C "$SB_WORK" rev-parse HEAD)"; }
+  got="$(bash -c '. "$1"; kit_agent_claim "$2" "$3" agent-1 sess-1; kit_agent_claim "$2" "$3" git sess-g refs/kit-agent-git; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$sha" 2>/dev/null)"
+  [ "$got" = "agent=agent-1 session=sess-1" ] || cf "(a) a commit with both records read [$got], want the Claude record alone"
+  git -C "$SB_WORK" update-ref -d "refs/kit-agent/$sha"
+  got="$(bash -c '. "$1"; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$sha" 2>/dev/null)"
+  [ "$got" = "agent=git session=sess-g" ] || cf "(b) a commit with only a git record read [$got], want agent=git session=sess-g"
+  git -C "$SB_WORK" update-ref -d "refs/kit-agent-git/$sha"
+  got="$(bash -c '. "$1"; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$sha" 2>/dev/null)"
+  [ -z "$got" ] || cf "(c) a commit with no record read [$got]"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE LANDING REFUSES WHEN THE SAME-AGENT CHECK CANNOT RUN, THE REFUSAL SAYS WHY BY CAUSE, AND `--unchecked "<reason>"` IS THE ONE NAMED ROUTE.
+# AGENT_CHECK: UNRUNNABLE used to print and land, so a default install (hooks off) never saw the boundary hold. It is a refusal now (agent-check-unrunnable, its id on the Error line, not only in the
+# progress record), and its Next names the cause: no settings file (wire the hooks), a wired project (the commit was made outside a recorded call), and always the override. The override is a flag, never
+# an environment variable; it needs a reason, writes `AGENT_CHECK: UNCHECKED — <reason>` into the squash body and the card's Activity line, and never waives a same-agent refusal.
+#   (a) no record on either side, no settings file: refused, `(agent-check-unrunnable)` on the Error line, the Next says to wire the hooks and names --unchecked; the card stays in dev_complete/;
+#   (b) the same with a settings file that wires agent-record.sh: the Next says the commit was made outside a recorded call, not to wire what is wired;
+#   (c) `--unchecked "legacy card"`: lands, the squash body and the card's Activity line carry the reason;
+#   (d) `--unchecked ""`: usage refusal (exit 2, unchecked-reason-missing), nothing changed;
+#   (e) `--unchecked "r"` on a verdict the same agent made: still refused qa-verdict-same-agent.
+# =============================================================================
+case_finish_pr_refuses_on_unrunnable_by_cause_and_unchecked_is_the_one_named_route() {
+  cf_reset
+  local id rc
+  id="$SB_PREFIX-891"
+  _ar_landing "$id" none none
+  [ "$AR_RC" -eq 1 ] || cf "(a) no records: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AR_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(a) the Error line does not print the rule id (agent-check-unrunnable): $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$AR_OUT" in *"settings.json.example"*) : ;; *) cf "(a) with no settings file the Next does not say to wire the hooks" ;; esac
+  case "$AR_OUT" in *"--unchecked"*) : ;; *) cf "(a) the Next does not name --unchecked" ;; esac
+  teardown
+  id="$SB_PREFIX-892"
+  AR_SETTINGS=1 _ar_landing "$id" none none
+  [ "$AR_RC" -eq 1 ] || cf "(b) a wired project, no records: finish-pr exited $AR_RC, want 1"
+  case "$AR_OUT" in *"outside a recorded call"*) : ;; *) cf "(b) a wired project's Next does not say the commit was made outside a recorded call: $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$AR_OUT" in *"copy .claude/settings.json.example"*) cf "(b) a wired project is told to copy the settings file again" ;; esac
+  teardown
+  id="$SB_PREFIX-893"
+  AR_ARGS=(--unchecked "legacy card"); _ar_landing "$id" none none; AR_ARGS=()
+  [ "$AR_RC" -eq 0 ] || cf "(c) --unchecked with a reason: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  # the SQUASH commit's own body, not the last few commits (the mover's commit message carries the Activity note, which also names the reason)
+  git -C "$SB_WORK" log "origin/$SB_TRUNK" --grep='squash-merge' --format=%B -n 1 2>/dev/null | grep -F 'AGENT_CHECK: UNCHECKED — legacy card' >/dev/null || cf "(c) the squash commit's body does not carry the unchecked reason"
+  origin_file_contains "progress/qa_complete/$id-agentcheck.md" 'UNCHECKED — legacy card' || cf "(c) the card's Activity line does not carry the unchecked reason"
+  teardown
+  id="$SB_PREFIX-894"
+  AR_ARGS=(--unchecked ""); _ar_landing "$id" none none; AR_ARGS=()
+  [ "$AR_RC" -eq 2 ] || cf "(d) --unchecked with an empty reason: finish-pr exited $AR_RC, want the usage refusal's 2: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AR_OUT" in *"unchecked-reason-missing"*|*"needs a reason"*) : ;; *) cf "(d) the refusal does not say --unchecked needs a reason" ;; esac
+  origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(d) the card left dev_complete/ on a refused call"
+  teardown
+  id="$SB_PREFIX-895"
+  AR_ARGS=(--unchecked "r"); _ar_landing "$id" agent-dev-1@sess-x agent-dev-1@sess-x; AR_ARGS=()
+  [ "$AR_RC" -eq 1 ] || cf "(e) --unchecked on a same-agent verdict: finish-pr exited $AR_RC, want 1"
+  case "$AR_OUT" in *"same agent, in the same session"*|*"qa-verdict-same-agent"*) : ;; *) cf "(e) --unchecked changed a same-agent refusal into something else: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+  finish "finish-pr.sh refuses a landing whose same-agent check could not run (agent-check-unrunnable, id on the Error line, a Next by cause), lands with --unchecked '<reason>' writing the reason into the squash body and the card's Activity, refuses an empty reason (exit 2), and never lets --unchecked waive a same-agent refusal"
+}
+
+# =============================================================================
+# CASE — THE LANDING COMPARES WITHIN ONE RECORD NAMESPACE, AND ITS NEXT FOR A GIT RECORD NAMES A ROUTE A GIT RECORD CAN TAKE.
+# A commit has a Claude record (the hooks saw the call) or a git record (the post-commit hook saw the commit), and a call the hook misses (a run_in_background Bash call fires its post hook at launch) leaves a commit with
+# only the second. Comparing a Claude identity with a git identity as strings never matches, so a verdict and a code commit of ONE session passed in silence. The check compares in one namespace: the Claude records if
+# the verdict commit and EVERY code commit has one, else the git records if all of them have one, else it is UNRUNNABLE; the namespaces are never ORed.
+#   (a) the verdict has both records, the code commit only a git record, one session behind both: refused qa-verdict-same-agent (this passed before), and the Next does not send the reviewer to a dispatched leg,
+#       which shares the session's lineage and would be refused again: it names a separate session or terminal, or wiring the hooks;
+#   (b) the verdict has only a git record and the code commit only a Claude record: UNRUNNABLE, refused agent-check-unrunnable, never a pass.
+# =============================================================================
+_ag_setup() {   # <id> — a sandbox in the real landing order up to the verdict: the card in dev_complete/ without its table, published; sets AG_ID, AG_CARD, AG_FULL
+  AG_ID="$1"
+  make_sandbox
+  git -C "$SB_WORK" config core.hooksPath scripts/githooks
+  seed_issue dev_complete "$AG_ID" agentcheck chore "Agent check" "feature/$AG_ID-agentcheck"
+  AG_CARD="$SB_WORK/progress/dev_complete/$AG_ID-agentcheck.md"; AG_FULL="$SB_TMP/card-with-verdict.md"
+  cp "$AG_CARD" "$AG_FULL"; awk '/^## QA Verdict/ { skip = 1; next } skip && /^## / { skip = 0 } !skip { print }' "$AG_FULL" > "$AG_CARD"
+  publish_sandbox
+}
+_ag_qa() { cp "$AG_FULL" "$AG_CARD" && git add "$AG_CARD" && MSG_OK=1 git commit -q -m "[QA] ${AG_ID}: QA verdict" && git push -q origin "$SB_TRUNK"; }
+_ag_with_session() { local s="$1"; shift; ( export KIT_SESSION_ID="$s" KIT_AGENT_ID=gr-leg; "$@" ); }
+_ag_land() { AG_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$AG_ID" 2>&1 )"; AG_RC=$?; }
+case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_names_a_route_it_can_take() {
+  cf_reset
+  local id="$SB_PREFIX-896"
+  _ag_setup "$id"
+  _gr_commit sess-s seed_branch "$id" agentcheck agentcheck.txt                    # the code commit: a git record only (session sess-s)
+  _ar_call agent-qa-2@sess-x tu-q _ag_with_session sess-s _ag_qa                    # the verdict: a Claude record of a leg AND a git record of the same session
+  _ag_land
+  [ "$AG_RC" -eq 1 ] || cf "(a) a verdict and a code commit of one session, the namespaces mixed: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"same agent, in the same session"*|*"qa-verdict-same-agent"*) : ;; *) cf "(a) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"dispatched QA agent"*) cf "(a) the Next sends the reviewer to a dispatched QA agent, which shares the lineage and is refused again" ;; esac
+  case "$AG_OUT" in *"separate session or terminal"*) : ;; *) cf "(a) the Next does not name a separate session or terminal for a git record: $(printf '%s' "$AG_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
+  origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/ on a refused landing"
+  teardown
+  id="$SB_PREFIX-897"
+  _ag_setup "$id"
+  ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; _ar_call agent-dev-1@sess-x tu-d seed_branch "$id" agentcheck agentcheck.txt )   # the code commit: a Claude record only
+  _gr_commit sess-t _ag_qa                                                          # the verdict: a git record only
+  _ag_land
+  [ "$AG_RC" -eq 1 ] || cf "(b) a Claude-only code commit and a git-only verdict: finish-pr exited $AG_RC, want the refusal's 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(b) the refusal is not agent-check-unrunnable: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+  finish "the landing compares in one namespace (Claude records if every commit has one, else git records if every commit has one, else UNRUNNABLE): one session behind a mixed verdict and code is refused, with a Next that names a separate session or terminal; a verdict and a code commit that share no namespace are UNRUNNABLE, never a pass"
+}
+
+# =============================================================================
+# CASE — THE LINEAGE KEY DOES NOT MOVE WITH THE CALLER'S LOCALE, TIME ZONE OR HOSTNAME.
+# `ps -o lstart=` prints in the caller's TZ and LC_ALL on macOS, and a Mac's hostname moves with its network, so one session that committed the verdict under `TZ=UTC` or `env -i` got a second key and landed. The key is read
+# with `ps` run under LC_ALL=C TZ=UTC from an absolute path, and names the machine by a stable id (the machine-id file, or the platform UUID read by an absolute path to the tool) where there is one; with none the
+# key is unstable, never a hostname, which moves with the network and stands in for a tool a short PATH could not find. A fake ps that prints the TZ and LC_ALL it was run under, as its start time, proves the first: a key that holds anything but UTC and C moved with the caller.
+#   (a) the same chain under TZ=Asia/Tokyo, LC_ALL=de_DE.UTF-8 and with neither set: one key;
+#   (b) the machine id under a bare environment (env -i) and under PATH=/usr/bin:/bin: the same as under the caller's;
+#   (c) no id file and no platform tool: the key is unstable;
+#   (d) this run's own ancestry plain, under env -i and under a short PATH: one key or unstable, never two stable keys.
+# =============================================================================
+case_the_lineage_key_does_not_move_with_the_callers_locale_time_zone_or_hostname() {
+  cf_reset
+  local L="kit_agent_lineage_key gives one key for one chain whatever TZ, LC_ALL, PATH or environment the caller has, names the machine by a stable id read by absolute path, and is unstable where there is none"
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" k1 k2 k3 k4 k5 d m1 m2 m3 p1 p2 p3
+  [ -f "$lib" ] || { skp "$L" "scripts/lib/agent-record.sh is absent from this tree"; return; }
+  SB_TMP="$(mktemp -d)"; _scratch_register "$SB_TMP"; d="$SB_TMP/glps"; mkdir -p "$d"
+  cat > "$d/ps" <<'GLPS'
+#!/bin/sh
+last=""; for a in "$@"; do last="$a"; done
+case "$*" in
+  *etime*) awk -F'|' -v p="$last" '$1 == p { print $4 }' "$GL_TABLE" ;;
+  *) awk -F'|' -v p="$last" -v tz="${TZ:-none}" -v lc="${LC_ALL:-none}" '$1 == p { print $2 " Sat " tz " " lc " 15:58:06 2026 " $5 }' "$GL_TABLE" ;;
+esac
+GLPS
+  chmod +x "$d/ps"
+  GL_TABLE="$SB_TMP/table"
+  cat > "$GL_TABLE" <<'GLT'
+100|101|Mon Dec 14 23:00:00 2026|00:00|git
+101|102|Mon Dec 14 23:00:00 2026|00:01|bash
+102|103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
+103|1|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
+GLT
+  k1="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k2="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" TZ=Asia/Tokyo bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k3="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" LC_ALL=de_DE.UTF-8 bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  [ -n "$k1" ] && [ "$k1" != unstable ] || cf "(a) the baseline chain gave [$k1], want a key"
+  [ "$k1" = "$k2" ] || cf "(a) the key moved with TZ: [$k1] [$k2]"
+  [ "$k1" = "$k3" ] || cf "(a) the key moved with LC_ALL: [$k1] [$k3]"
+  # (b) the machine's name: the same under a bare environment and a short PATH, where a tool named without its directory is not found (ioreg lives in /usr/sbin on macOS)
+  m1="$(/bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  m2="$(env -i /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  m3="$(env PATH=/usr/bin:/bin /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  [ "$m1" = "$m2" ] || cf "(b) the machine id moved under env -i: [$m1] [$m2] (a hostname stands in for a tool that was not found)"
+  [ "$m1" = "$m3" ] || cf "(b) the machine id moved under PATH=/usr/bin:/bin: [$m1] [$m3]"
+  # (c) no stable machine id (no id file, no platform tool): the key is unstable, never a name that moves with the network
+  k4="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" KIT_AGENT_MACHINE_ID_FILES=/nonexistent KIT_AGENT_IOREG=/nonexistent bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  [ "$k4" = unstable ] || cf "(c) with no machine id the key was [$k4], want unstable"
+  # (d) the real ancestry of this run, read plainly, under env -i and under a short PATH: one key, or unstable on any side, and NEVER two different stable keys (a self-review that landed read as two agents)
+  p1="$(/bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  p2="$(env -i /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  p3="$(env PATH=/usr/bin:/bin /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  for k5 in "$p2" "$p3"; do
+    [ "$k5" = "$p1" ] || [ "$k5" = unstable ] || [ "$p1" = unstable ] || cf "(d) one session read as two stable keys: [$p1] and [$k5]"
+  done
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — THE TEST SEAM THAT LETS AN UNRUNNABLE CHECK LAND NEEDS THE STUB-GATE MARKER, AND A BRANCH WITH NO COMMIT IS NOT APPLICABLE ONLY TO A SLICE.
+# KIT_AGENT_CHECK_LENIENT=1 let a landing through that the check could not judge, behind one of two test-stub variables that production refuses neither alone, with no trace in the squash or the Activity line: an environment
+# variable doing what --unchecked exists to name. It is honoured only where the landing is already marked a stub (the stub gate command beside its stub variable), and when it fires the landing says so (UNCHECKED, the reason
+# "the self-test's lenient seam"). And a branch with no commit beyond the trunk has no code to compare: for a slice (worked on its parent's branch, or none) that is `not applicable`; for a landing it stays UNRUNNABLE.
+#   (a) the seam variable with MOVE_ISSUE_TEST_ALLOW_STUB alone (no stub gate command): refused agent-check-unrunnable;
+#   (b) with the stub variable and the stub gate command both: it lands and prints an UNCHECKED line naming the seam;
+#   (c) a branch equal to the trunk, asked as a landing (root progress): refused; asked as a slice (root progress/subtasks/<parent>): not applicable, exit 0.
+# =============================================================================
+case_the_lenient_test_seam_needs_the_stub_gate_marker_and_marks_what_it_lets_through() {
+  cf_reset
+  local id="$SB_PREFIX-898" out rc lib
+  _ag_setup "$id"
+  _gr_commit - seed_branch "$id" agentcheck agentcheck.txt
+  _gr_commit - _ag_qa
+  lib="$SB_WORK/scripts/lib"
+  rc=0; out="$( cd "$SB_WORK" && env -u MOVE_ISSUE_GATE_CMD KIT_AGENT_CHECK_LENIENT=1 MOVE_ISSUE_TEST_ALLOW_STUB=1 bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "feature/$4-agentcheck" progress' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) the lenient seam with MOVE_ISSUE_TEST_ALLOW_STUB alone let an UNRUNNABLE check through: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
+  rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=1 MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "feature/$4-agentcheck" progress' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the lenient seam beside the stub gate command refused (exit $rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
+  case "$out" in *"UNCHECKED"*"lenient seam"*) : ;; *) cf "(b) the seam let the landing through without an UNCHECKED line naming it: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)" ;; esac
+  rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=0 bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "origin/$3" progress' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(c) a landing whose branch equals the trunk read as not applicable (exit 0): $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)"
+  rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=0 bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "origin/$3" progress/subtasks/PARENT' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a slice whose branch equals the trunk was refused (exit $rc): $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)"
+  case "$out" in *"not applicable"*) : ;; *) cf "(c) a slice with no commit of its own did not say the check is not applicable: $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)" ;; esac
+  finish "the lenient seam lets an UNRUNNABLE check land only beside the stub gate command and says UNCHECKED when it does; a branch with no commit is not applicable to a slice and stays UNRUNNABLE for a landing"
+  teardown
+}
+
+# =============================================================================
+# CASE — A NEWLINE IN --unchecked IS REFUSED BEFORE ANYTHING MOVES, BY THE LANDING AND BY THE SLICE'S MOVE.
+# The reason becomes part of one Activity line, which the mover refuses to hold a newline (note-holds-newline); finish-pr.sh checked the reason only for blank and appended it after the squash and the push, so a newline landed the
+# code and left the card in dev_complete/ (exit 3). It is refused at parse time, as --note is.
+#   (a) finish-pr.sh <ID> --unchecked $'a\nb': refused unchecked-holds-newline, exit 1, nothing moved;
+#   (b) subtask.sh move <slice> qa_complete --unchecked $'a\nb': the same.
+# =============================================================================
+case_a_newline_in_unchecked_is_refused_before_anything_moves() {
+  cf_reset
+  if ! has_issue_template; then skp "a newline in --unchecked is refused at parse time by finish-pr.sh and subtask.sh move" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local id="$SB_PREFIX-899" rc out p="$SB_PREFIX-889" sf
+  _ag_setup "$id"
+  _gr_commit - seed_branch "$id" agentcheck agentcheck.txt
+  _gr_commit - _ag_qa
+  rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_PROGRESS_DIR="$SB_TMP/rec-nl" KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" --unchecked $'legacy\ncard' 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) a newline in --unchecked: finish-pr exited $rc, want the refusal's 1: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
+  grep -q 'refusal=unchecked-holds-newline' "$SB_TMP/rec-nl"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=unchecked-holds-newline"
+  origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/"
+  origin_has_path "agentcheck.txt" && cf "(a) the code reached the trunk although the call was refused"
+  teardown
+  make_sandbox
+  _seed_parent "$p"; sf="$(_seed_subtask "$p" s1 dev_complete work "A slice for the newline row")"
+  publish_sandbox
+  rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-nl2" ./scripts/subtask.sh move "${p}-s1" qa_complete --unchecked $'legacy\ncard' 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(b) a newline in --unchecked: subtask.sh move exited $rc, want 1: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
+  grep -q 'refusal=unchecked-holds-newline' "$SB_TMP/rec-nl2"/*.tsv 2>/dev/null || cf "(b) no progress record carries refusal=unchecked-holds-newline"
+  origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s1-work.md" || cf "(b) the slice left dev_complete/"
+  finish "a newline in --unchecked is refused at parse time (unchecked-holds-newline, exit 1) by finish-pr.sh and subtask.sh move, with nothing moved and no code on the trunk"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE ACTION-REQUIRED VERIFY LINE FOR THE HOOKS BINDS ONLY WHAT EVERY PROJECT MUST HAVE.
+# `kit-upgrade.sh --finish` runs every Verify line and refuses while one fails, so a line that required .claude/settings.json to wire agent-record.sh failed forever for a project that chose --no-hooks or runs another harness,
+# which the entry itself says the git record covers. The line checks the git half every project has (post-commit present and executable, core.hooksPath set); the settings file stays in the prose.
+#   (a) hooksPath set, post-commit executable, no settings file: exit 0; (b) hooksPath unset: exit 1; (c) post-commit not executable: exit 1.
+# =============================================================================
+case_the_hooks_verify_line_binds_only_what_every_project_has() {
+  cf_reset
+  local L="the release notes' Verify line for the hooks passes with no .claude/settings.json when core.hooksPath is scripts/githooks and post-commit is executable, and fails when either is missing"
+  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line d rc
+  [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  line="$(awk '/^  Verify: .*githooks.post-commit/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
+  [ -n "$line" ] || { cf "the notes carry no Verify line that reads scripts/githooks/post-commit"; finish "$L"; return; }
+  d="$(mktemp -d)"; _scratch_register "$d"
+  git init -q "$d" >/dev/null 2>&1; mkdir -p "$d/scripts/githooks"; printf '#!/bin/sh\n' > "$d/scripts/githooks/post-commit"; chmod +x "$d/scripts/githooks/post-commit"
+  git -C "$d" config core.hooksPath scripts/githooks
+  rc=0; ( cd "$d" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) a project with the git half and no settings file failed the line (exit $rc)"
+  git -C "$d" config --unset core.hooksPath
+  rc=0; ( cd "$d" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || cf "(b) core.hooksPath unset passed the line"
+  git -C "$d" config core.hooksPath scripts/githooks; chmod -x "$d/scripts/githooks/post-commit"
+  rc=0; ( cd "$d" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || cf "(c) a post-commit that is not executable passed the line"
+  finish "$L"
 }

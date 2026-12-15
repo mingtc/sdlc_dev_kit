@@ -44,9 +44,13 @@
 #                    read its warning before using it — the worktree is shared between lanes.
 #
 # What it will NOT do:
-#   - It will not stop you from calling it for a CODE path — that refusal belongs to the
-#     pre-commit hook (scripts/githooks/pre-commit), which catches a bare `git commit` of
-#     metadata-only paths off the trunk. This script is the route that refusal names.
+#   - It will not land a CODE path (exit 1, refusal register-code-path, nothing changed): a path
+#     of the call that matches an entry of CODE_GLOBS in the trunk's scripts/config.sh (scripts/config.sh itself is exempt: the declaration lives there). Code lands
+#     through a branch and ./scripts/finish-pr.sh; this script is the route for metadata, and the
+#     pre-commit hook (scripts/githooks/pre-commit) makes the same split for a bare `git commit`.
+#     Where CODE_GLOBS is not declared (a project that has not said what its code is) nothing can
+#     be told apart and the call lands, with one NOTE: line saying so; a declaration of none on
+#     purpose (# DECLARED EMPTY) says nothing.
 #   - It will not invent content: a path that does not exist ANYWHERE (not in your checkout, not
 #     on the trunk) is refused rather than silently skipped. Every path is checked before any is
 #     staged, so a refusal leaves the kanban worktree as it found it.
@@ -105,6 +109,9 @@ kwt_hold_output
 
 # shellcheck source=lib/card-field.sh
 . "$SCRIPT_DIR/lib/card-field.sh"
+
+# shellcheck source=lib/glob-array.sh
+. "$SCRIPT_DIR/lib/glob-array.sh"
 
 # shellcheck source=lib/role-set.sh
 [ -r "$SCRIPT_DIR/lib/role-set.sh" ] && . "$SCRIPT_DIR/lib/role-set.sh"
@@ -289,6 +296,32 @@ if [ -n "$_rc_clash" ]; then
   kit_refuse 1 register-path-case-differs \
     "Error: '$_rc_bad' differs only in letter case from '$_rc_part' on the trunk, and the checks below compare paths as typed, so on a filesystem that folds case it would skip them or add a second path beside the first. Nothing was changed." \
     "Next: name the path as the trunk spells it ('$_rc_fix') and re-run. A rename that only changes case is not a register write: make it with git mv on a branch and land it through your normal route."
+fi
+
+# A CODE PATH IS NOT METADATA. This script lands whole files on the trunk with no card and no gate, so a path under the trunk's CODE_GLOBS (read from the kanban worktree's copy of the
+# trunk, by the one reader of that array, never sourced) is refused here: code lands through a branch and finish-pr.sh. Undeclared CODE_GLOBS is "this project has not said yet", not "no
+# code exists" (the pre-commit hook reads it the same way), so it enforces nothing and the call says so once; `# DECLARED EMPTY` is the project's "none, on purpose" and says nothing.
+_cg_globs=(); _cg_declared_none=""
+if [ -r "$KWT/scripts/config.sh" ]; then
+  while IFS= read -r _cg_line; do
+    case "$_cg_line" in E\|*) _cg_globs+=("${_cg_line#E|}") ;; D) _cg_declared_none=1 ;; esac
+  done < <(kit_glob_array CODE_GLOBS "$KWT/scripts/config.sh")
+fi
+if [ ${#_cg_globs[@]} -gt 0 ]; then
+  for rel in "${PATHS[@]}"; do
+    # scripts/config.sh is the one path exempt: the declaration is where CODE_GLOBS lives and a Dev edits it legitimately; the QA verdict gate prints `register-commit.sh … scripts/config.sh` as its own route.
+    [ "$rel" != scripts/config.sh ] || continue
+    for _cg_g in "${_cg_globs[@]}"; do
+      case "$rel" in
+        $_cg_g)
+          kit_refuse 1 register-code-path \
+            "Error: '$rel' matches CODE_GLOBS ('$_cg_g') in the trunk's scripts/config.sh: it is code, and this script lands metadata only. Nothing was changed on the trunk." \
+            "Next: land code through a branch and ./scripts/finish-pr.sh (a feature branch, QA's verdict, the landing's gates); keep this call to the metadata paths. If '$_cg_g' is wrong for this project, the owner corrects CODE_GLOBS in scripts/config.sh." ;;
+      esac
+    done
+  done
+elif [ -z "$_cg_declared_none" ]; then
+  echo "NOTE: CODE_GLOBS is not declared in the trunk's scripts/config.sh, so this call cannot tell a code path from a metadata one and lands every path it was given. Declare CODE_GLOBS (process/MANUAL.md, the code-vs-metadata rule) and a path under it is refused here." >&2
 fi
 
 # A PATH YOUR CHECKOUT LACKS IS NOT A DELETION UNLESS THE CALL SAYS SO. The trunk holds it and your checkout does not, which is
