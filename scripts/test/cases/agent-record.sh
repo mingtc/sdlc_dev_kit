@@ -835,6 +835,8 @@ GLT
 # answers nothing, so a commit a case does not attribute itself is unstable on every host; the agent-record cases set their own identity.
 #   (a) the cases run with no KIT_SESSION_ID and no KIT_AGENT_ID, whatever the launcher exported;
 #   (b) a sandbox commit made with nothing set by the case is recorded agent=git session=unstable.
+# Without the fix, (a) is red only where the launcher exports KIT_SESSION_ID or KIT_AGENT_ID, and (b) only where the launcher has a stable
+# ancestor (a session or terminal older than ten minutes, on a machine with a machine id); a host with neither passes both unfixed.
 # =============================================================================
 case_the_harness_gives_its_sandbox_commits_no_identity_of_the_session_that_launched_it() {
   cf_reset
@@ -842,12 +844,9 @@ case_the_harness_gives_its_sandbox_commits_no_identity_of_the_session_that_launc
   local sha body
   [ -z "${KIT_SESSION_ID:-}" ] || cf "(a) the cases run with KIT_SESSION_ID=[$KIT_SESSION_ID] from the launcher: every sandbox commit is the launcher's own thread"
   [ -z "${KIT_AGENT_ID:-}" ] || cf "(a) the cases run with KIT_AGENT_ID=[$KIT_AGENT_ID] from the launcher"
-  make_sandbox
+  make_sandbox   # wires core.hooksPath to the sandbox's githooks
   [ -x "$SB_WORK/scripts/githooks/post-commit" ] || { cf "scripts/githooks/post-commit is absent or not executable in the sandbox"; finish "$L"; teardown; return; }
-  git -C "$SB_WORK" config core.hooksPath scripts/githooks
-  seed_issue dev_complete "$SB_PREFIX-879" ident chore "A card for the identity" "feature/$SB_PREFIX-879-ident"
-  publish_sandbox
-  # (b) a commit as a fixture makes one: nothing about identity set here
+  # (b) a commit as a fixture makes one: nothing about identity set here (MSG_OK skips the pre-commit guard, not the post-commit record)
   ( cd "$SB_WORK" && echo a > ident.txt && git add ident.txt && MSG_OK=1 git commit -q -m "[Dev] ident" ) >/dev/null 2>&1 || cf "(b) the commit failed"
   sha="$(git -C "$SB_WORK" rev-parse HEAD)"
   body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
