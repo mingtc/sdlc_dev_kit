@@ -259,7 +259,7 @@ _floor_hits() {  # <word> <root> <file>…
       a = pre; nd = gsub(/"/, "", a); a = pre; ns = gsub(sq, "", a)
       if (nd % 2 || ns % 2) next
       a = pre; gsub(/"[^"]*"/, "", a); gsub(sq "[^" sq "]*" sq, "", a)
-      if (a ~ /(^|[[:space:]])#/) next   # a << in a trailing comment opens nothing
+      if (a ~ /(^|[[:space:]])#/) next   # an operator in a trailing comment opens none
       hdtab = (substr(s, 3, 1) == "-"); sub(/^<<-?[[:space:]]*/, "", s)
       hdq = (substr(s, 1, 1) ~ ("[" sq "\"\\\\]")); if (hdq) s = substr(s, 2)
       hdsh = (pre ~ /(^|[;&|(])[[:space:]]*(sh|bash|dash|ksh|zsh)([[:space:]]|$)/); hd = s
