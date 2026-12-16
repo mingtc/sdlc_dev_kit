@@ -29,8 +29,8 @@
 #   K5  a leg's `read` bytes exceed its bar
 # A SECTION is: empty (the whole file); `## X` or `### X` (the heading to the next one of the same or a
 # higher level, fenced code ignored); @nocomment (the file without its HTML comments); @descriptions (the
-# `description:` line of every skill); @devPrompt, @qaPrompt (wave-runner.js: the COMMON block and that
-# function); @lines:<start>||<end> (from the first line starting <start> to the first later line starting <end>).
+# `description:` line of every skill); @devPrompt, @qaPrompt (wave-runner.js: the COMMON block, each template
+# const that function names, and the function); @lines:<start>||<end> (from the first line starting <start> to the first later line starting <end>).
 # THE BOARD REPORT IS NOT A ROW: it is a run's output, not a file.
 # =============================================================================
 
@@ -43,9 +43,9 @@ _RD_UNMANDATE='read the section a step cites'
 # an on-demand row of one needs only a quote of the text that names it, while the line that names it holds no "read" (_rd_cite_clean).
 _RD_CITED='process/contracts/role-gate.md progress.md'
 
-# _rd_adopted <root> — AGENTS.md no longer carries the scaffolding sentinel: the project is the owner of its adapter,
-# its PROJECT.md is filled, and the kit's reading set is no longer what it reads.
-_rd_adopted() { ! grep -qxF "$KIT_SCAFFOLD_MARK" "$1/AGENTS.md" 2>/dev/null; }
+# _rd_started <root> — day one has begun: kit-init has stamped scripts/config.sh, or AGENTS.md no longer carries the
+# scaffolding sentinel. From then on the project fills its PROJECT.md and adapter, so the kit's reading set is not what it reads.
+_rd_started() { grep -qF "$KIT_STAMP_MARK" "$1/scripts/config.sh" 2>/dev/null || ! grep -qxF "$KIT_SCAFFOLD_MARK" "$1/AGENTS.md" 2>/dev/null; }
 
 # _rd_roots <leg> — the anchors, one per line, tab separated:
 #   scan <file> <section>              counted; its text is scanned for candidates and held for quotes
@@ -114,11 +114,14 @@ _rd_text() {
         if (!hit || out ~ /[^ \t]/) print out }' "$root/$f" ;;
     @devPrompt|@qaPrompt)
       out="$(awk -v fn="${s#@}" '
-        st == 0 && /^const COMMON = / { st = 1; print; next }
-        st == 1 { print; if ($0 ~ /^`[ \t]*$/) st = 2; next }
-        st == 2 && index($0, "function " fn "(") == 1 { st = 3; print; next }
-        st == 3 { print; if ($0 ~ /^}[ \t]*$/) st = 4; next }
-        END { exit (st == 4 ? 0 : 1) }' "$root/$f")" || return 1
+        tn == "" && match($0, /^const [A-Z_]+ = `/) { tn = substr($0, 7, RLENGTH - 10); tpl[tn] = $0; next }
+        tn != "" { tpl[tn] = tpl[tn] "\n" $0; if ($0 ~ /^`[ \t]*$/) { order[++n] = tn; tn = "" } next }
+        st == 0 && index($0, "function " fn "(") == 1 { st = 1; body = $0; next }
+        st == 1 { body = body "\n" $0; if ($0 ~ /^}[ \t]*$/) st = 2; next }
+        END { if (st != 2 || !("COMMON" in tpl)) exit 1
+          print tpl["COMMON"]
+          for (i = 1; i <= n; i++) if (order[i] != "COMMON" && body ~ ("(^|[^A-Za-z0-9_])" order[i] "([^A-Za-z0-9_]|$)")) print tpl[order[i]]
+          print body }' "$root/$f")" || return 1
       printf '%s\n' "$out" ;;
     @lines:*)
       r="${s#@lines:}"; a="${r%%||*}"; b="${r#*||}"
@@ -396,11 +399,16 @@ _rd_fixture() {
     # F5: bytes in the dev prompt
     F5) f="$dst/.claude/workflows/wave-runner.js"
         awk '/^function devPrompt/ { inside = 1 } inside && /^Return the structured result only/ { printf "- %4000s\n", "x"; inside = 0 } { print }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
+    # F15: bytes in a template the QA prompt's function sends (the worktree mode), outside COMMON and the function
+    F15) f="$dst/.claude/workflows/wave-runner.js"
+         awk '/^const WORKTREE_MODE = `/ { inside = 1 } inside && /^`[ \t]*$/ { printf "- %4000s\n", "x"; inside = 0 } { print }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F6: a heading a row names is renamed
     F6) f="$dst/process/MANUAL.md"
         sed 's/^### The leg-report contract/### The leg report contract/' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F7: an adopted project: the stub is gone and an adapter stands in its place
     F7) printf '# AGENTS.md — a project that finished day one\n' > "$dst/AGENTS.md" ;;
+    # F16: kit-init has stamped the configuration seam, so day one has begun and the adopter is filling PROJECT.md
+    F16) printf '\n%s on 2026-01-01 — prefix XYZ, trunk main.\n' "$KIT_STAMP_MARK" >> "$dst/scripts/config.sh" ;;
     # F8: a mandated file is reclassed on-demand, which takes it out of the sum
     F8) awk -F'\t' -v OFS='\t' '$1 == "dev-dispatched" && $3 == ".claude/roles/dev.md" && $4 == "" { $5 = "on-demand"; $6 = "the table says so"; $7 = "" } { print }' "$t" > "$t.n" && mv "$t.n" "$t" ;;
     # F9: the whole-file read row of a mandated file is swapped for a row of one section
@@ -428,13 +436,13 @@ _rd_fixture() {
 # bar_bytes above it with a why in the same commit, and the case prints each raise as a percentage of the base
 # without gating on its size. Each fixture plants one fault in a scratch copy and must be caught by the check built
 # for it; a fixture that is not caught means the check no longer sees it.
-# N/A on a tree past day one: the project owns its adapter and its PROJECT.md there.
+# N/A once day one has begun: the project fills its adapter and its PROJECT.md from then on.
 # =============================================================================
 case_reading_set_is_derived_and_under_its_bar() {
   cf_reset
   local L="the reading set is derived from the kit's text and every leg is within its bar" base fx out n
-  if _rd_adopted "$REAL_REPO_ROOT"; then
-    skp_lived "$L" "AGENTS.md no longer carries the scaffolding sentinel, so process/READING.tsv does not describe what this project reads"
+  if _rd_started "$REAL_REPO_ROOT"; then
+    skp_lived "$L" "day one has begun here (kit-init stamped scripts/config.sh, or AGENTS.md is no longer the stub), so process/READING.tsv does not describe what this project reads"
     return
   fi
   base="$(mktemp -d)"; _scratch_register "$base"; fx="$(mktemp -d)"; _scratch_register "$fx"
@@ -456,8 +464,8 @@ case_reading_set_is_derived_and_under_its_bar() {
   local f tag needle
   while IFS=' ' read -r f tag needle; do
     _rd_fixture "$f" "$base" "$fx" || { cf "(instrument) fixture $f could not be planted"; continue; }
-    if [ "$f" = F7 ]; then
-      _rd_adopted "$fx" || cf "$f: a tree whose AGENTS.md is not the stub was measured as if it were day one's"
+    if [ "$f" = F7 ] || [ "$f" = F16 ]; then
+      _rd_started "$fx" || cf "$f: a tree past the start of day one was measured as if day one had not begun"
       continue
     fi
     out="$(_rd_check "$fx")"
@@ -474,8 +482,10 @@ F2 K2 rigor-tiers.md
 F3 K3 product-brainstorming
 F4 K5 above its bar
 F5 K5 above its bar
+F15 K5 qa-dispatched: reads
 F6 K4 does not resolve
 F7 - -
+F16 - -
 F8 K1 .claude/roles/dev.md
 F9 K1 .claude/roles/dev.md
 F10 K6 why is empty
