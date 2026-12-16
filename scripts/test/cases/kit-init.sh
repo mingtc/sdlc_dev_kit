@@ -1876,15 +1876,20 @@ case_kit_init_gate_fill() {
   # Ship-state: empty the GATES table again (make_sandbox declared the sandbox's gate), through
   # the self-asserting helper, so a moved anchor cannot silently leave it filled.
   _neu_array "$SB_WORK/scripts/verify.sh" GATES
+  local v="$SB_WORK/scripts/verify.sh" out rc
+  # The shipped frame's comment that the table is empty on purpose, planted where a tree that has lived dropped it.
+  grep -q 'EMPTY ON PURPOSE' "$v" \
+    || { awk '{ print } /^GATES=\($/ { print "  # ── EMPTY ON PURPOSE. See the refusal note in the header. ──" }' "$v" > "$v.n" && cat "$v.n" > "$v" && rm -f "$v.n"; }
+  grep -q 'EMPTY ON PURPOSE' "$v" || _fixture_die "case_kit_init_gate_fill: the frame's EMPTY ON PURPOSE comment could not be planted"
   publish_sandbox
 
-  local v="$SB_WORK/scripts/verify.sh" out rc
   out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo kit-init-gate-green' 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || cf "kit-init exited $rc with --gate-command against the empty frame: $out"
   printf '%s\n' "$out" | grep 'kit-init COMPLETE and PROVEN' >/dev/null || cf "no COMPLETE-and-PROVEN line: $out"
   printf '%s\n' "$out" | grep 'GATES table was empty — filled' >/dev/null || cf "kit-init did not report filling the table: $out"
   grep -qF '"gate|core|/bin/echo kit-init-gate-green"' "$v" || cf "the record did not land in verify.sh"
   grep -q '^GATES=($' "$v" || cf "the frame's GATES=( line is gone — the fill rewrote more than one line"
+  grep -q 'EMPTY ON PURPOSE' "$v" && cf "the filled table still says it is EMPTY ON PURPOSE"
   [ -x "$v" ] || cf "verify.sh lost its executable bit"
   # The filled runner RUNS, and is green — the first landing has a gate to pass.
   out="$( cd "$SB_WORK" && "$v" 2>&1 )"; rc=$?

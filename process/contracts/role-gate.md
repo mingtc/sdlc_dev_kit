@@ -87,7 +87,8 @@ hats, each for a reason it can name. So the hat for that window is a **declared 
 - **The span:** every commit a seat authors on day one, up to and including the first spec
   ([`../SEED.md`](../SEED.md) steps 1–6). Two kinds of day-one commit fall outside the span:
   - the unpacked kit's first commit, made before the commit guard is wired or under the guard's
-    documented escape, which carries no hat;
+    documented escape, which needs no hat file (the recipe's `KIT_COMMIT_HAT=PM` counts only where the guard is
+    wired before it, by a `setup.sh` run first);
   - code and tests, which carry the hat that writes them.
 
   **The initializer's own commits are inside it**: it signs them with this hat (§ 6).
@@ -152,7 +153,7 @@ declared, never that it was the right one. (The one **warning** a mismatching su
   detached and linked, holds no session, and every board script that commits there names a role,
   checked against the declared role set, in the subject the commit-msg hook holds. Every other
   committer — a session's own checkout, detached or not — declares the file.
-- `scripts/githooks/commit-msg` — KIT-CLASS: KIT. Adds one **warning**, never a refusal: a subject whose role tag differs from the declaration's
+- `scripts/githooks/commit-msg` — KIT-CLASS: MIXED. Adds one **warning**, never a refusal: a subject whose role tag differs from the declaration's
   first word (compared without regard to case) prints a line on stderr and the commit proceeds. It stays silent with no declaration (the commit
   gate decides that), under the operator waiver, under a script's per-commit declaration, on a replayed commit (it carries another seat's tag on
   purpose) and in the standing kanban worktree.
@@ -163,7 +164,9 @@ declared, never that it was the right one. (The one **warning** a mismatching su
   (`grep -rl hat-file.sh scripts` lists them), so a test can derive it rather than restate it —
   the single-definition rule from [config-seam.md](config-seam.md). It lies outside `.claude/`
   because the harness refuses a session's write there in every permission mode but bypass, and an
-  unattended session could then never declare a hat. With the lib unreadable the gate blocks.
+  unattended session could then never declare a hat. `.claude/worktrees/`, the harness's own worktree home, is the one
+  carve-out a probe has shown (a leg wrote files and ran git in one); whether an editor write to a `.claude/` path inside
+  such a worktree is allowed is unmeasured. With the lib unreadable the gate blocks.
 - `scripts/kit-init.sh` — KIT-CLASS: KIT. Writes the declaration's own path — `KIT_HAT_FILE_REL` — into the new repository's ignore list, which is how the
   session-state invariant in § 2 is *installed* rather than merely stated.
   **Its own commits wear § 2a's hat.** The initializer signs its initialization and self-check
