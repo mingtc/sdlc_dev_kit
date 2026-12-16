@@ -30,6 +30,8 @@
       "Edit(.kit/session-role)",
       "Workflow",
       "Bash(git --version)",
+      "Bash(git config user.name)",
+      "Bash(git config user.email)",
       "Bash(claude --version)",
       "Bash(python3 --version)",
       "Bash(node --version)",

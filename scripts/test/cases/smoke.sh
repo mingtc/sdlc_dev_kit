@@ -237,12 +237,31 @@ _gates_blank_commands() {  # <file>
 # <text>". ONE DEFINITION, shared by the case below and its own test: COMMAND POSITION, not mere
 # appearance (`echo "… a node id …"` mentions node and does not invoke it); the leading
 # `VAR=value ` group is there because the shipped idiom for passing a value safely is exactly
-# `PLAN="$PLAN" perl …`.
+# `PLAN="$PLAN" perl …`. A HEREDOC BODY is text, not command position: a quoted one (<<'X') is
+# skipped, an unquoted one is read for `$( <word>` only (bash expands that), and one fed to a shell
+# (`sh <<X`) is read whole. A `<<` inside quotes, a `<<<` or one in `((…))` opens none.
 _floor_hits() {  # <word> <root> <file>…
   local w="$1" root="$2"; shift 2
-  awk -v w="$w" -v many="$#" -v root="$root" '
+  awk -v w="$w" -v many="$#" -v root="$root" -v sq="'" '
+    BEGIN { vars = "[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*" w "([[:space:]]|$)"
+            full = "(^|[;&|(]|\\$\\()" vars; subst = "\\$\\(" vars }
+    function hit() { print (many > 1 ? substr(FILENAME, length(root) + 2) ":" : "") FNR ": " substr($0,1,70) }
+    FNR == 1 { hd = "" }
+    hd != "" { t = $0; if (hdtab) sub(/^\t+/, "", t)
+               if (t == hd) { hd = ""; next }
+               if (hdsh ? $0 ~ full : (!hdq && $0 ~ subst)) hit()
+               next }
     /^[[:space:]]*#/ { next }
-    $0 ~ ("(^|[;&|(]|\\$\\()[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*" w "([[:space:]]|$)") { print (many > 1 ? substr(FILENAME, length(root) + 2) ":" : "") FNR ": " substr($0,1,70) }
+    $0 ~ full { hit() }
+    $0 !~ /\(\(/ && match($0, "<<-?[[:space:]]*[" sq "\"\\\\]?[A-Za-z_][A-Za-z0-9_]*") {
+      pre = substr($0, 1, RSTART - 1); s = substr($0, RSTART, RLENGTH)
+      if (substr(pre, length(pre), 1) == "<") next
+      a = pre; nd = gsub(/"/, "", a); a = pre; ns = gsub(sq, "", a)
+      if (nd % 2 || ns % 2) next
+      hdtab = (substr(s, 3, 1) == "-"); sub(/^<<-?[[:space:]]*/, "", s)
+      hdq = (substr(s, 1, 1) ~ ("[" sq "\"\\\\]")); if (hdq) s = substr(s, 2)
+      hdsh = (pre ~ /(^|[;&|(])[[:space:]]*(sh|bash|dash|ksh|zsh)([[:space:]]|$)/); hd = s
+    }
   ' "$@" 2>/dev/null || true
 }
 

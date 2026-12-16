@@ -1823,7 +1823,7 @@ _up_attended_first() {
 # human (a human's act: the profile must not allow it), or new (this table does not know it).
 _up_class() {
   case "$1" in
-    'printenv KIT_UNATTENDED'|'git --version'|'bash --version'|'claude --version'|'node --version'|'python3 --version'|'mkdir -p .kit'|'ls progress/'*) echo allow ;;
+    'printenv KIT_UNATTENDED'|'git --version'|'git config user.name'|'git config user.email'|'bash --version'|'claude --version'|'node --version'|'python3 --version'|'mkdir -p .kit'|'ls progress/'*) echo allow ;;
     './scripts/read-verdict.sh <PREFIX>-NNN'|'./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev'|'git check-ignore -q .claude/settings.local.json') echo allow ;;
     # a work branch read with no cd (the cd / git -C ban stands): three spellings the profile allows as written
     'git log <branch>'|'git diff <trunk>...<branch>'|'git show <branch>:<path>') echo allow ;;

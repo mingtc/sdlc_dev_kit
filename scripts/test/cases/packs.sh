@@ -428,21 +428,25 @@ case_pack_programs_stay_on_the_floor() {
   [ -f "$man" ] || _fixture_die "case_pack_programs_stay_on_the_floor: process/KIT-MANIFEST is absent, which the startup guard should already have refused."
   t="$(mktemp -d)" || _fixture_die "case_pack_programs_stay_on_the_floor: no scratch directory"
   _scratch_register "$t"
+  local hd="<""<"
   w1="t""ar"; w2="un""zip"   # built from parts: this file's own text is part of the harness population
 
   # THE CONTROL: a tree with a manifest, one loose program that calls an archiver, one clean, and a pack holding the same two.
   mkdir -p "$t/c/process" "$t/c/scripts" "$t/c/packsrc/scripts" "$t/c/packs"
-  printf '#!/bin/sh\n%s xf x.tgz\n' "$w1" > "$t/c/scripts/loose.sh"
+  # loose.sh: a call (2), a quoted heredoc's printed line (4, no hit), an unquoted body's $( call (7), a body fed to sh (10).
+  # The heredoc operator is built from parts, as the words are: run.sh reads this file for unclosed heredocs.
+  printf '#!/bin/sh\n%s xf x.tgz\ncat %s%sU%s\n  %s -q printed.zip\nU\ncat %sE\n$(%s tf y)\nE\nsh %sS\n%s a.zip\nS\n' \
+    "$w1" "$hd" "'" "'" "$w2" "$hd" "$w1" "$hd" "$w2" > "$t/c/scripts/loose.sh"
   printf '#!/bin/sh\necho clean\n' > "$t/c/scripts/clean.sh"
   printf '#!/bin/sh\n# %s is only mentioned\nout=$(%s -o x.zip)\n' "$w1" "$w2" > "$t/c/packsrc/scripts/inpack.sh"
   printf '#!/bin/sh\necho clean\n' > "$t/c/packsrc/scripts/clean-inpack.sh"
   printf 'aa  scripts/loose.sh  KIT  -\naa  scripts/clean.sh  KIT  -\n' > "$t/c/process/KIT-MANIFEST"
   sh "$kp" build "$t/c/packsrc" "$t/c/packs/p.kitpack" p 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_programs_stay_on_the_floor: the control pack was not built"
   got="$(_pkc_floor_scan "$t/c" | sed 's/: .*//' | sort | tr '\n' ' ')"
-  want="p.kitpack:scripts/inpack.sh:3 scripts/loose.sh:2 "
+  want="p.kitpack:scripts/inpack.sh:3 scripts/loose.sh:10 scripts/loose.sh:2 scripts/loose.sh:7 "
   [ "$got" = "$want" ] || cf "(instrument) the scan read its planted control as [$got], want [$want]; every verdict below is untrustworthy"
   got="$(_pkc_pack_programs() { :; }; _pkc_floor_scan "$t/c" | sed 's/: .*//' | sort | tr '\n' ' ')"
-  [ "$got" = "scripts/loose.sh:2 " ] || cf "(ablation) with the pack read taken away the control read [$got], want only the loose program: the member in the pack is what the pack read finds"
+  [ "$got" = "scripts/loose.sh:10 scripts/loose.sh:2 scripts/loose.sh:7 " ] || cf "(ablation) with the pack read taken away the control read [$got], want only the loose program: the member in the pack is what the pack read finds"
 
   # THE TREE.
   hits="$(_pkc_floor_scan "$REAL_REPO_ROOT")"
@@ -452,7 +456,7 @@ case_pack_programs_stay_on_the_floor() {
   [ -n "$hits" ] || cf "scripts/release.sh no longer calls an archiver, so its exemption here is stale"
   for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do [ -f "$pack" ] && npk=$(( npk + 1 )); done
 
-  finish "no shell program the manifest names (less the harness, the modules and scripts/release.sh, which publishes a tarball and still does) and none of the $npk pack(s) in this tree invokes tar, gzip, gunzip, unzip, zip, cpio, bzip2 or xz; the control finds an archiver planted in a loose program and in a pack member, and with the pack read taken away misses the one in the pack"
+  finish "no shell program the manifest names (less the harness, the modules and scripts/release.sh, which publishes a tarball and still does) and none of the $npk pack(s) in this tree invokes tar, gzip, gunzip, unzip, zip, cpio, bzip2 or xz; the control finds an archiver planted in a loose program (in command position, in an unquoted heredoc's command substitution and in a heredoc fed to sh, never in a quoted heredoc's printed text) and in a pack member, and with the pack read taken away misses the one in the pack"
   rm -rf "$t"
 }
 
