@@ -368,6 +368,8 @@ case_register_commit_refuses_a_path_under_code_globs_and_says_once_when_code_glo
   origin_has_path docs/a.md || cf "(c) the metadata path did not land"
   teardown
   make_sandbox
+  # Forced undeclared: an adopted tree's config declares CODE_GLOBS empty on purpose, which says nothing, and make_sandbox keeps that.
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS
   mkdir -p "$SB_WORK/src"; publish_sandbox
   printf 'code\n' > "$SB_WORK/src/y.sh"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-undeclared" ./scripts/register-commit.sh --role Dev --message "add code" src/y.sh 2>&1 )" || rc=$?
