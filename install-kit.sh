@@ -10,10 +10,13 @@
 #
 #   - THE POPULATION is process/KIT-MANIFEST's path column, plus the manifest itself (it excludes itself).
 #   - THE SOURCE IS CHECKED FIRST: a row missing beside this script refuses before anything is written.
-#   - IT NEVER OVERWRITES: a row whose path exists in <target> refuses the whole run, nothing copied, every
-#     such path named. <target> may be absent (it is made), empty, or a repository that holds none of them.
+#   - IT NEVER OVERWRITES: a path already in <target> with the kit's bytes is in place and is skipped (so a
+#     folder a lossy copy left, or a run cut short, is completed); one that differs, a link, or a folder where a
+#     file belongs refuses the whole run, nothing copied, every such path named. <target> may be absent (it
+#     is made), empty, or a repository.
 #   - THE COPY IS CHECKED: every row present, each executable row still executable, and each file's sha256
 #     against its row where `shasum` or `sha256sum` is on PATH (presence only otherwise, said on one line).
+#     A row the tool does not hash is a failed check, never a pass.
 #
 # Bash 3.2 and the POSIX tools only; git is not needed. Its refusals are printed here, not through
 # scripts/lib/refuse.sh, and leave no progress record: the source is not yet checked when one is raised,
@@ -27,9 +30,9 @@ usage() {
 Usage: bash install-kit.sh <target>
 
   Copies the kit this script sits in into <target>, every dotfile included, and checks the
-  copy against process/KIT-MANIFEST. Never overwrites: if <target> already holds any of the
-  kit's paths, it refuses and copies nothing. <target> may be absent (it is made), empty, or
-  an existing repository.
+  copy against process/KIT-MANIFEST. Never overwrites: a file already there with the kit's
+  bytes is skipped, and any other file in the way refuses the run, nothing copied. <target>
+  may be absent (it is made), empty, or an existing repository.
 
   Run it from a folder made by unzip:
     unzip -q project-kit-vX.Y.Z.zip -d <scratch>
@@ -75,26 +78,37 @@ if command -v shasum >/dev/null 2>&1; then SHA="shasum -a 256"
 elif command -v sha256sum >/dev/null 2>&1; then SHA="sha256sum"
 fi
 
-# _check <dir> — prints one line per row that is absent from <dir>, or whose sha256 differs from its row.
+# _check <dir> — prints one line per row that is absent from <dir> (missing), whose sha256 differs from its
+# row (differs), or that the sha256 tool did not hash (unhashed: the check did not happen, so it is not a pass).
 _check() {
-  local dir="$1" p
-  for p in "${ROWS[@]}"; do [ -f "$dir/$p" ] || printf 'missing  %s\n' "$p"; done
-  [ -n "$SHA" ] || return 0
-  # One sha256 run over every row; a missing file prints nothing here (it is named above).
-  ( cd "$dir" && $SHA -- "${ROWS[@]}" 2>/dev/null ) | awk -v man="$MAN" '
-    BEGIN { while ((getline l < man) > 0) if (l !~ /^#/ && split(l, f, "  ") >= 2) want[f[2]] = f[1] }
-    { h = $1; p = substr($0, length(h) + 3); if ((p in want) && want[p] != h) print "differs  " p }'
+  local dir="$1" p present=()
+  for p in "${ROWS[@]}"; do
+    if [ -f "$dir/$p" ]; then present[${#present[@]}]="$p"; else printf 'missing  %s\n' "$p"; fi
+  done
+  [ -n "$SHA" ] && [ "${#present[@]}" -gt 0 ] || return 0
+  # One sha256 run over every present row.
+  ( cd "$dir" && $SHA -- "${present[@]}" 2>/dev/null ) \
+    | KIT_INSTALL_PRESENT="$(printf '%s\n' "${present[@]}")" awk -v man="$MAN" '
+    BEGIN { while ((getline l < man) > 0) if (l !~ /^#/ && split(l, f, "  ") >= 2) want[f[2]] = f[1]
+            n = split(ENVIRON["KIT_INSTALL_PRESENT"], r, "\n") }
+    { h = $1; p = substr($0, length(h) + 3); seen[p] = 1; if ((p in want) && want[p] != h) print "differs  " p }
+    END { for (i = 1; i <= n; i++) if (r[i] != "" && !(r[i] in seen)) print "unhashed  " r[i] }'
 }
 
 # _list <lines> — the first ten, and a count of the rest.
 _list() {
-  printf '%s\n' "$1" | sed -n '1,10s/^/    /p'
+  printf '%s\n' "$1" | sed '/^$/d' | sed -n '1,10s/^/    /p'
   local n; n="$(printf '%s\n' "$1" | grep -c .)"
   [ "$n" -le 10 ] || printf '    … and %s more\n' "$(( n - 10 ))"
 }
 
-# ── 1. THE SOURCE: every row beside this script, as the manifest says.
+# ── 1. THE SOURCE: every row beside this script, as the manifest says, hashed by a tool that works.
 BAD="$(_check "$SRC")"
+if printf '%s\n' "$BAD" | grep -q '^unhashed '; then
+  kit_refuse 1 install-sha-tool-failed \
+    "Error: '$SHA' ran but did not hash $(printf '%s\n' "$BAD" | grep -c '^unhashed ') of the kit's files beside install-kit.sh, so no copy could be checked; nothing was written." \
+    "Next: repair that tool, or run with a PATH that holds neither shasum nor sha256sum (the check then reads presence only and says so)."
+fi
 [ -z "$BAD" ] || kit_refuse 1 install-source-incomplete \
   "Error: the kit beside install-kit.sh (in $SRC) does not match $MAN_REL; nothing was written:" \
   "$(_list "$BAD")" \
@@ -112,18 +126,26 @@ if [ -d "$TARGET" ] && [ "$(cd "$TARGET" && pwd -P)" = "$SRC" ]; then
     "Error: $TARGET is the folder install-kit.sh runs from: the kit is already there. Nothing was written." \
     "Next: open that folder in your harness and run /start, or name another folder to copy the kit into."
 fi
-TAKEN=""
-if [ -d "$TARGET" ]; then
-  for _p in "${ROWS[@]}" "$MAN_REL"; do
-    if [ -e "$TARGET/$_p" ] || [ -L "$TARGET/$_p" ]; then TAKEN="$TAKEN$_p"$'\n'; fi
+# Each row is absent (TODO, copied), in place (the kit's bytes already there, skipped), or in the way (TAKEN):
+# a file that differs, a link, a folder where a file belongs, or a file where one of its folders belongs.
+TAKEN=""; TODO=(); INPLACE=0
+for _p in "${ROWS[@]}" "$MAN_REL"; do
+  _t="$TARGET/$_p"
+  if [ -L "$_t" ] || { [ -e "$_t" ] && ! { [ -f "$_t" ] && cmp -s "$SRC/$_p" "$_t"; }; }; then TAKEN="$TAKEN$_p"$'\n'; continue; fi
+  if [ -e "$_t" ]; then INPLACE=$(( INPLACE + 1 )); continue; fi
+  _a="$_p"; _bad=""
+  while case "$_a" in */*) true ;; *) false ;; esac; do
+    _a="${_a%/*}"
+    if [ -L "$TARGET/$_a" ] || { [ -e "$TARGET/$_a" ] && [ ! -d "$TARGET/$_a" ]; }; then _bad=1; break; fi
   done
-fi
+  if [ -n "$_bad" ]; then TAKEN="$TAKEN$_p"$'\n'; else TODO[${#TODO[@]}]="$_p"; fi
+done
 if [ -n "$TAKEN" ]; then
   GI=""
   printf '%s' "$TAKEN" | grep -qx '.gitignore' \
     && GI="  .gitignore is among them: keep yours, and add the kit's lines to it by hand (kit-init.sh refuses a kit path your ignore rules hide)."
   kit_refuse 1 install-target-holds-kit-paths \
-    "Error: $TARGET already holds $(printf '%s' "$TAKEN" | grep -c .) of the kit's paths, and install-kit.sh never overwrites; nothing was written:" \
+    "Error: $TARGET already holds $(printf '%s' "$TAKEN" | grep -c .) of the kit's paths with other content (a file with the kit's bytes is skipped), and install-kit.sh never overwrites; nothing was written:" \
     "$(_list "$TAKEN")" \
     ${GI:+"$GI"} \
     "Next: either install into an empty folder (bash $SRC/install-kit.sh <new folder>) and merge the paths above into your project by hand," \
@@ -133,10 +155,10 @@ fi
 # ── 3. THE COPY: each row, then the manifest, with its mode.
 mkdir -p "$TARGET" || { echo "Error: could not make $TARGET." >&2; exit 3; }   # exit-class: internal
 TARGET="$(cd "$TARGET" && pwd -P)" || { echo "Error: could not enter $TARGET." >&2; exit 3; }   # exit-class: internal
-for _p in "${ROWS[@]}" "$MAN_REL"; do
+for _p in ${TODO[@]+"${TODO[@]}"}; do
   case "$_p" in */*) mkdir -p "$TARGET/${_p%/*}" ;; esac \
     && cp -p "$SRC/$_p" "$TARGET/$_p" \
-    || { echo "Error: could not copy $_p into $TARGET; the files copied before it are left there." >&2; exit 3; }   # exit-class: internal
+    || { echo "Error: could not copy $_p into $TARGET; the files copied before it are left there, and a run again skips them." >&2; exit 3; }   # exit-class: internal
 done
 
 # ── 4. THE CHECK: every row present and as the manifest says; every executable row still executable.
@@ -149,7 +171,7 @@ done
   "$(_list "$BAD")" \
   "Next: delete the kit's paths from $TARGET (they are the rows of $MAN_REL), then unzip the kit again and run that copy: $REUNZIP"
 
-echo "Installed ${#ROWS[@]} files and $MAN_REL into $TARGET."
+echo "Installed ${#TODO[@]} files into $TARGET ($INPLACE already in place)."
 if [ -n "$SHA" ]; then
   echo "Checked: every row of $MAN_REL is there, executable where it was, and matches its sha256."
 else

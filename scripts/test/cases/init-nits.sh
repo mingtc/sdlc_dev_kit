@@ -207,11 +207,15 @@ case_the_hooks_refusal_examples_carry_the_stamped_prefix() {
 #   (c) from a lossy copy of the kit (a glob copy, no dotfiles): refused, a missing dotfile named, unzip named, the target not made;
 #   (d) with no sha256 tool on PATH: exit 0, and it says the hashes were not compared;
 #   (e) a source file whose bytes differ from its row (where a sha256 tool exists): refused, the file named;
-#   (f) the bootstrap AGENTS.md, while the tree has not lived, names .claude/skills/start/SKILL.md and install-kit.sh.
+#   (f) the bootstrap AGENTS.md, while the tree has not lived, names .claude/skills/start/SKILL.md and install-kit.sh;
+#   (g) THE STUB'S SCENARIO: a folder holding every non-dot row, identical, and no dotfiles: exit 0, the dotfiles installed, the
+#       identical files said to be already in place;
+#   (h) a folder holding one row that differs from the kit's: refused, that row named and no identical one, nothing written;
+#   (i) a sha256 tool that runs and hashes nothing (where one is on PATH): refused before anything is written, never "matches".
 # =============================================================================
 case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
   cf_reset
-  local L="install-kit.sh copies every manifest row (dotfiles included, modes kept) into an absent folder and checks it, refuses with both routes a folder holding a row's path, refuses a lossy source naming unzip, checks presence only without a sha256 tool, refuses a source that differs from its row, and the bootstrap AGENTS.md names the check"
+  local L="install-kit.sh copies every manifest row (dotfiles included, modes kept) into an absent folder and checks it, refuses with both routes a folder holding a row's path, refuses a lossy source naming unzip, checks presence only without a sha256 tool, refuses a source that differs from its row, installs beside identical rows and refuses a differing one, refuses a sha256 tool that hashes nothing, and the bootstrap AGENTS.md names the check"
   local inst="$REAL_REPO_ROOT/install-kit.sh" d src out rc p sha="" t
   if [ ! -f "$inst" ]; then
     if _member_removed install-kit.sh; then skp "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
@@ -263,7 +267,7 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
 
   # (d) no sha256 tool: a PATH of the tools the installer names, and nothing else
   mkdir -p "$d/bin"
-  for t in bash awk sed grep cp mkdir dirname cat; do
+  for t in bash awk sed grep cp mkdir dirname cat cmp; do
     p="$(command -v "$t")" && ln -s "$p" "$d/bin/$t" || _fixture_die "${FUNCNAME[0]}: no $t on PATH for (d)"
   done
   rc=0; out="$(PATH="$d/bin" "$d/bin/bash" "$src/install-kit.sh" "$d/t-d" 2>&1)" || rc=$?
@@ -278,6 +282,32 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
     [ "$rc" -eq 1 ] || cf "(e) a source that differs from its row exited $rc, want the refusal's 1"
     printf '%s\n' "$out" | grep -F 'differs  README.md' >/dev/null || cf "(e) the refusal does not name README.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     [ ! -e "$d/t-e" ] || cf "(e) a refused install made the target"
+    printf '# readme\n' > "$src/README.md"
+  fi
+
+  # (g) the stub's scenario: what a glob copy left, then the installer run into it
+  mkdir -p "$d/t-g"; cp -R "$src"/* "$d/t-g/"
+  rc=0; out="$(bash "$src/install-kit.sh" "$d/t-g" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(g) an install into a folder holding the kit's non-dot rows, identical, exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ -f "$d/t-g/.claude/skills/start/SKILL.md" ] && [ -f "$d/t-g/.gitignore" ] || cf "(g) the dotfiles were not installed beside the identical rows"
+  printf '%s\n' "$out" | grep -F 'already in place' >/dev/null || cf "(g) the identical rows were not said to be already in place: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+
+  # (h) one row that differs: still in the way, and only it is named
+  mkdir -p "$d/t-h"; cp -R "$src"/* "$d/t-h/"; printf '# the adopters own\n' > "$d/t-h/README.md"
+  rc=0; out="$(bash "$src/install-kit.sh" "$d/t-h" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(h) a folder holding a differing row exited $rc, want the refusal's 1"
+  printf '%s\n' "$out" | grep -Fx '    README.md' >/dev/null || cf "(h) the refusal does not name the differing README.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -Fx '    scripts/tool.sh' >/dev/null && cf "(h) the refusal names an identical row as in the way"
+  [ ! -e "$d/t-h/.claude" ] || cf "(h) a refused install wrote into the folder"
+
+  # (i) a sha256 tool that exits 0 and hashes nothing
+  if [ -n "$sha" ]; then
+    mkdir -p "$d/fakesha"; printf '#!/bin/sh\nexit 0\n' > "$d/fakesha/shasum"; cp "$d/fakesha/shasum" "$d/fakesha/sha256sum"
+    chmod +x "$d/fakesha/shasum" "$d/fakesha/sha256sum"
+    rc=0; out="$(PATH="$d/fakesha:$PATH" bash "$src/install-kit.sh" "$d/t-i" 2>&1)" || rc=$?
+    [ "$rc" -eq 1 ] || cf "(i) a sha256 tool that hashed nothing let the install exit $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    printf '%s\n' "$out" | grep -F 'matches its sha256' >/dev/null && cf "(i) the install claimed a sha256 match the tool never computed"
+    [ ! -e "$d/t-i" ] || cf "(i) the install wrote before finding the tool hashed nothing"
   fi
 
   # (f) the stub's check, while the stub is the shipped one
@@ -286,6 +316,6 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
       || cf "(f) the bootstrap AGENTS.md has no paragraph naming .claude/skills/start/SKILL.md and install-kit.sh"
   fi
   rm -rf "${d:?}"
-  [ -n "$sha" ] || L="$L (no sha256 tool on this host: (a) read presence only and (e) did not run)"
+  [ -n "$sha" ] || L="$L (no sha256 tool on this host: (a) read presence only, (e) and (i) did not run)"
   finish "$L"
 }
