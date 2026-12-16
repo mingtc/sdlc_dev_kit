@@ -369,7 +369,17 @@ export MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true
 # The same-agent check REFUSES where it cannot run (agent-check-unrunnable); the self-test's hundreds of landings made in sandboxes with no identity record read it as the old
 # printed UNRUNNABLE, which lib/agent-record.sh honours only behind a test-seam guard above. The cases that hold the refusal set it to 0.
 export KIT_AGENT_CHECK_LENIENT=1
-trap 'teardown; _scratch_remove; rm -rf "$RUN_PROGRESS_SCRATCH" "$RUN_GIT_HOME"' EXIT
+# NO SANDBOX COMMIT CARRIES THE IDENTITY OF THE SESSION THAT LAUNCHED THE RUN. The post-commit hook keys a commit by an exported KIT_SESSION_ID, else by the nearest
+# ancestor older than 600 s that is not a shell: in a sandbox that is the launcher, so from a session or terminal older than ten minutes every sandbox commit carried
+# one stable key, a case's Dev commit and its QA verdict read as one agent, and the landing was refused qa-verdict-same-agent on that host alone. So the variables
+# go, and the walk gets a `ps` that answers nothing: a commit a case does not attribute itself is `unstable` on every host, as it already was where no ancestor
+# is stable. THE COST: only the agent-record cases, which set their own identity, hold the same-agent check; every other landing passes it by the lenient seam.
+unset KIT_SESSION_ID KIT_AGENT_ID
+RUN_AGENT_PS_DIR="$(_tmp_make d kit-run-agent-ps)" || { echo "run.sh: REFUSING — could not create a scratch directory for the run's identity-free ps." >&2; exit 2; }
+printf '#!/bin/sh\nexit 1\n' > "$RUN_AGENT_PS_DIR/ps" && chmod +x "$RUN_AGENT_PS_DIR/ps" \
+  || { echo "run.sh: REFUSING — could not write the run's identity-free ps." >&2; exit 2; }
+export KIT_AGENT_PS="$RUN_AGENT_PS_DIR/ps"
+trap 'teardown; _scratch_remove; rm -rf "$RUN_PROGRESS_SCRATCH" "$RUN_GIT_HOME" "$RUN_AGENT_PS_DIR"' EXIT
 
 # ── THE CASE LIST. Explicit for ORDER, derived for COMPLETENESS. ─────────────
 # The array is the smoke list and the cases that must run first, ending with case_isolation. The rest of the cases
