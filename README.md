@@ -86,12 +86,17 @@ lands on the trunk without passing through it.
 ## Get it
 
 **The repository you downloaded this zip from is the kit's source; the release zip is what you install.**
-Unzip it into your project:
+Unzip it, then install it into your project with the installer it carries:
 
 ```sh
-unzip project-kit-vX.Y.Z.zip -d /path/to/your-project
+unzip -q project-kit-vX.Y.Z.zip -d /path/to/scratch
+bash /path/to/scratch/install-kit.sh /path/to/your-project
 cd /path/to/your-project
 ```
+
+`install-kit.sh` copies every file `process/KIT-MANIFEST` lists, dotfiles included, never overwrites (it names what is in the
+way and copies nothing), and checks the copy. Into a new, empty folder, `unzip … -d` straight into it does the same. **Do not
+copy the kit with Finder, a drag, or `cp *`:** each drops every path that starts with a dot, `.claude/` and `/start` with it.
 
 (A clone of the repository you downloaded this zip from is the source, not the tested shape: it holds loose the files the zip ships packed, [`process/MODULES.md`](process/MODULES.md) § Packs. To copy one, run `./scripts/kit-manifest.sh` in the clone first; it writes the `process/KIT-MANIFEST` the zip carries.)
 

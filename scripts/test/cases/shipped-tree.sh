@@ -954,8 +954,10 @@ case_usage_request_is_answered_before_any_argument() {
     [ -n "$interp" ] || continue
     skip=0; for e in $exempt; do case "$rel" in "$e"*) skip=1 ;; esac; done
     [ "$skip" -eq 0 ] || continue
-    case "$rel" in scripts/test/*) continue ;; scripts/*|setup.sh|consumers/*) : ;; *) elsewhere="$elsewhere $rel"; continue ;; esac
-    f="$SB_WORK/$rel"; [ -f "$f" ] || { cf "$rel is bound and shipped but the sandbox does not carry it"; continue; }
+    case "$rel" in scripts/test/*) continue ;; scripts/*|setup.sh|install-kit.sh|consumers/*) : ;; *) elsewhere="$elsewhere $rel"; continue ;; esac
+    # install-kit.sh is not copied into the sandbox: it reads nothing before a usage request, so its own copy is driven.
+    f="$SB_WORK/$rel"; [ "$rel" != install-kit.sh ] || f="$REAL_REPO_ROOT/$rel"
+    [ -f "$f" ] || { cf "$rel is bound and shipped but the sandbox does not carry it"; continue; }
     base="$(basename "$f")"; n=$((n+1))
     for lead in --not-a-real-flag not-a-real-positional; do
       if [ "$interp" = "SHELL" ]; then
@@ -970,7 +972,7 @@ case_usage_request_is_answered_before_any_argument() {
   done <<MANIFEST_EOF
 $(grep -v '^#' "$man" | awk '{print $2}')
 MANIFEST_EOF
-  [ "$n" -gt 0 ] || _fixture_die "case_usage_request_is_answered_before_any_argument: no bound program under scripts/, setup.sh or consumers/ — the case would pass over nothing."
+  [ "$n" -gt 0 ] || _fixture_die "case_usage_request_is_answered_before_any_argument: no bound program under scripts/, setup.sh, install-kit.sh or consumers/ — the case would pass over nothing."
   local made
   made="$(find "$SB_WORK/progress" -type f -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"
   [ "$made" = "0" ] || cf "$made card(s) were created by usage requests"
@@ -980,7 +982,7 @@ MANIFEST_EOF
     [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -F 'run.sh' >/dev/null \
       || cf "scripts/test/run.sh $lead --help exited $rc or printed no usage: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-140)"
   done
-  finish "a usage request after an unknown option or a surplus positional exits 0 naming the tool, over $n bound program(s) under scripts/, setup.sh and consumers/ derived from process/KIT-MANIFEST, plus scripts/test/run.sh driven in place. Bound programs elsewhere, not judged here:${elsewhere:- (none)}"
+  finish "a usage request after an unknown option or a surplus positional exits 0 naming the tool, over $n bound program(s) under scripts/, setup.sh, install-kit.sh and consumers/ derived from process/KIT-MANIFEST, plus scripts/test/run.sh driven in place. Bound programs elsewhere, not judged here:${elsewhere:- (none)}"
   teardown
 }
 
@@ -1490,7 +1492,7 @@ case_travelling_scripts_have_a_sheet() {
   [ -f "$readme" ] && [ -d "$cdir" ] \
     || { skp "every travelling script has a sheet or a named exemption" "process/contracts/ is absent — this project does not carry the contract set"; teardown; return; }
 
-  # THE OPERAND IS EVERY TRAVELLING SCRIPT (scripts/, consumers/, setup.sh) IN BOTH COMMENT
+  # THE OPERAND IS EVERY TRAVELLING SCRIPT (scripts/, consumers/, setup.sh, install-kit.sh) IN BOTH COMMENT
   # SYNTAXES, as contracts/README.md's recipe says.
   local exempt n=0 judged=0 skipped=0 miss="" f rel items=0 placed=""
   [ ! -f "$REAL_REPO_ROOT/process/MODULES" ] || placed="$(awk '$1 == "file" { print $3 }' "$REAL_REPO_ROOT/process/MODULES")"
@@ -1544,7 +1546,7 @@ $rel
     grep -rqE "$(printf '%s' "${rel%/*}" | sed 's/[.[\*^$]/\\&/g')/<[a-z-]+>\.(sh|py)" "$cdir" 2>/dev/null && continue
     miss="$miss $rel"
   done <<EOF
-$(grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/setup.sh" 2>/dev/null | sort)
+$(grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/setup.sh" "$REAL_REPO_ROOT/install-kit.sh" 2>/dev/null | sort)
 EOF
 
   [ -z "$miss" ] \

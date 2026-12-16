@@ -173,7 +173,8 @@ the only thing that can, because a clone starts with neither.
 repository that already holds the files the manifest lists.
 **Out:** a per-precondition confirmation, the confirmed trunk, the self-check's per-step verdicts,
 one completion statement — or a refusal that names every blocking fact at once.
-**Not in:** copying the process in, creating a remote, or choosing the project's gates.
+**Not in:** copying the process in (the shipped `install-kit.sh` does that, before the initializer runs, and a
+reimplementation may leave it to `unzip`), creating a remote, or choosing the project's gates.
 
 ## 6. REFERENCE IMPLEMENTATION
 

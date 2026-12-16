@@ -194,3 +194,98 @@ case_the_hooks_refusal_examples_carry_the_stamped_prefix() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — install-kit.sh COPIES EVERY DOTFILE, NEVER OVERWRITES, AND CHECKS THE COPY AGAINST THE MANIFEST.
+# A Finder, drag or `cp -R kit/* <target>` copy drops every path that starts with a dot, /start's own .claude/ among them. The
+# installer copies by process/KIT-MANIFEST's rows instead. Operand: the shipped install-kit.sh, run from a miniature kit (dotfiles,
+# an executable, a manifest of real rows) so a tree that has lived does not move its subject:
+#   (a) into an absent folder: exit 0, every row there with its bytes, the dotfiles and .claude/skills/start/SKILL.md among them,
+#       the executable still executable, the manifest copied;
+#   (b) into a folder that holds one row's path: refused, that path named with both routes and the .gitignore advice, nothing
+#       written, the adopter's file unchanged;
+#   (c) from a lossy copy of the kit (a glob copy, no dotfiles): refused, a missing dotfile named, unzip named, the target not made;
+#   (d) with no sha256 tool on PATH: exit 0, and it says the hashes were not compared;
+#   (e) a source file whose bytes differ from its row (where a sha256 tool exists): refused, the file named;
+#   (f) the bootstrap AGENTS.md, while the tree has not lived, names .claude/skills/start/SKILL.md and install-kit.sh.
+# =============================================================================
+case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
+  cf_reset
+  local L="install-kit.sh copies every manifest row (dotfiles included, modes kept) into an absent folder and checks it, refuses with both routes a folder holding a row's path, refuses a lossy source naming unzip, checks presence only without a sha256 tool, refuses a source that differs from its row, and the bootstrap AGENTS.md names the check"
+  local inst="$REAL_REPO_ROOT/install-kit.sh" d src out rc p sha="" t
+  if [ ! -f "$inst" ]; then
+    if _member_removed install-kit.sh; then skp "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
+    cf "install-kit.sh is not at the tree's root"; finish "$L"; return
+  fi
+  d="$(_tmp_make d kit-install-kit)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$d"
+  src="$d/src"
+  mkdir -p "$src/.claude/skills/start" "$src/scripts" "$src/process" || _fixture_die "${FUNCNAME[0]}: the miniature kit was not made"
+  printf '# start\n' > "$src/.claude/skills/start/SKILL.md"
+  printf '.env\n' > "$src/.gitignore"
+  printf '# readme\n' > "$src/README.md"
+  printf '#!/usr/bin/env bash\necho tool\n' > "$src/scripts/tool.sh"; chmod +x "$src/scripts/tool.sh"
+  cp "$inst" "$src/install-kit.sh"; chmod +x "$src/install-kit.sh"
+  if command -v shasum >/dev/null 2>&1; then sha="shasum -a 256"; elif command -v sha256sum >/dev/null 2>&1; then sha="sha256sum"; fi
+  { printf '# the miniature manifest\n'
+    for p in .claude/skills/start/SKILL.md .gitignore README.md install-kit.sh scripts/tool.sh; do
+      if [ -n "$sha" ]; then t="$(cd "$src" && $sha "$p" | awk '{ print $1 }')"; else t="0000"; fi
+      printf '%s  %s  KIT  -\n' "$t" "$p"
+    done; } > "$src/process/KIT-MANIFEST"
+
+  # (a) an absent folder
+  rc=0; out="$(bash "$src/install-kit.sh" "$d/t-a" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) the install into an absent folder exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for p in .claude/skills/start/SKILL.md .gitignore README.md install-kit.sh scripts/tool.sh process/KIT-MANIFEST; do
+    cmp -s "$src/$p" "$d/t-a/$p" || cf "(a) $p is not in the target with the source's bytes"
+  done
+  [ -x "$d/t-a/scripts/tool.sh" ] || cf "(a) an executable row lost its executable bit"
+
+  # (b) a folder that holds one row's path
+  mkdir -p "$d/t-b"; printf 'mine\n' > "$d/t-b/.gitignore"
+  rc=0; out="$(bash "$src/install-kit.sh" "$d/t-b" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(b) a folder holding a kit path exited $rc, want the refusal's 1"
+  printf '%s\n' "$out" | grep -Fx '    .gitignore' >/dev/null || cf "(b) the refusal does not name .gitignore: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'Next: either install into an empty folder' >/dev/null || cf "(b) the Next: does not offer an empty folder"
+  printf '%s\n' "$out" | grep -F 'or move the paths above out of' >/dev/null || cf "(b) the Next: does not offer moving the paths out"
+  printf '%s\n' "$out" | grep -F 'keep yours, and add the kit' >/dev/null || cf "(b) the refusal does not say what to do with a .gitignore"
+  [ "$(cat "$d/t-b/.gitignore")" = "mine" ] || cf "(b) the adopter's .gitignore was changed"
+  [ ! -e "$d/t-b/README.md" ] && [ ! -e "$d/t-b/.claude" ] || cf "(b) a refused install wrote into the folder"
+
+  # (c) a lossy source: what a glob copy leaves
+  mkdir -p "$d/lossy"; cp -R "$src"/* "$d/lossy/"
+  [ ! -e "$d/lossy/.claude" ] || _fixture_die "${FUNCNAME[0]}: the glob copy kept .claude/, so (c) has no subject"
+  rc=0; out="$(bash "$d/lossy/install-kit.sh" "$d/t-c" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(c) a lossy source exited $rc, want the refusal's 1"
+  printf '%s\n' "$out" | grep -F 'missing  .claude/skills/start/SKILL.md' >/dev/null || cf "(c) the refusal does not name the missing .claude/skills/start/SKILL.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -E '^Next: .*unzip' >/dev/null || cf "(c) the Next: does not name unzip"
+  [ ! -e "$d/t-c" ] || cf "(c) a refused install made the target"
+
+  # (d) no sha256 tool: a PATH of the tools the installer names, and nothing else
+  mkdir -p "$d/bin"
+  for t in bash awk sed grep cp mkdir dirname cat; do
+    p="$(command -v "$t")" && ln -s "$p" "$d/bin/$t" || _fixture_die "${FUNCNAME[0]}: no $t on PATH for (d)"
+  done
+  rc=0; out="$(PATH="$d/bin" "$d/bin/bash" "$src/install-kit.sh" "$d/t-d" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) the install with no sha256 tool exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'its sha256 was not compared' >/dev/null || cf "(d) a presence-only check did not say so"
+  [ -f "$d/t-d/.claude/skills/start/SKILL.md" ] || cf "(d) the install with no sha256 tool did not copy the dotfiles"
+
+  # (e) a source that differs from its row
+  if [ -n "$sha" ]; then
+    printf '# changed\n' > "$src/README.md"
+    rc=0; out="$(bash "$src/install-kit.sh" "$d/t-e" 2>&1)" || rc=$?
+    [ "$rc" -eq 1 ] || cf "(e) a source that differs from its row exited $rc, want the refusal's 1"
+    printf '%s\n' "$out" | grep -F 'differs  README.md' >/dev/null || cf "(e) the refusal does not name README.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    [ ! -e "$d/t-e" ] || cf "(e) a refused install made the target"
+  fi
+
+  # (f) the stub's check, while the stub is the shipped one
+  if [ -z "$(_tree_has_lived)" ]; then
+    [ -n "$(awk 'BEGIN { RS = "" } index($0, ".claude/skills/start/SKILL.md") && index($0, "install-kit.sh") { print "y"; exit }' "$REAL_REPO_ROOT/AGENTS.md")" ] \
+      || cf "(f) the bootstrap AGENTS.md has no paragraph naming .claude/skills/start/SKILL.md and install-kit.sh"
+  fi
+  rm -rf "${d:?}"
+  [ -n "$sha" ] || L="$L (no sha256 tool on this host: (a) read presence only and (e) did not run)"
+  finish "$L"
+}

@@ -9,13 +9,16 @@
 **This repository is a fresh unpack of a development-process kit.** It is not yet a project:
 nothing here says what you are building, because nobody has said yet. **You are reading
 scaffolding**, and it is the same scaffolding for every agent — Claude Code, or any other harness
-that reads `AGENTS.md`. There is no separate Claude-specific bootstrap file; this is the one file.
+that reads `AGENTS.md`.
 
 ## Your one job this session is day-one setup
 
 Not features, and not a plan for features. **If you are a human opening this project, the quickest
 way in is `/start`** — it checks the environment, looks for prior work, and walks this exact
 sequence with you. What follows is what `/start` runs; read it either way, in this order:
+
+**First, check the unpack:** no `.claude/skills/start/SKILL.md` here means the copy dropped every dotfile (Finder, drag and
+`cp *` do); re-unzip the kit and run its `bash install-kit.sh <this folder>`.
 
 1. **Read [`process/SEED.md`](process/SEED.md).** It is the order of operations, and each step
    names the authority that actually governs it. Do not improvise the order — the sequence exists
@@ -45,10 +48,9 @@ commands and the quality bar.
 
 [`process/MANUAL.md`](process/MANUAL.md) is **the process itself** and is already true — it needs no
 configuring and you do not rewrite it. It is the board, roles worn as hats, the
-Dev → QA boundary, and the session rituals. Read the section a step cites. Everything the manual deliberately does not know — the
-trunk, what counts as code here, the role set, which gates bind — is what the adapter you are about
-to write will supply; the gate commands go in [`PROJECT.md`](PROJECT.md). **True whether you are the
-bootstrap stub or the adapter**, and it needs no configuring either way.
+Dev → QA boundary, and the session rituals. Read the section a step cites. Everything the manual deliberately does not know is what the
+adapter you are about to write will supply; the gate commands go in [`PROJECT.md`](PROJECT.md). **True
+under the stub and the adapter alike.**
 
 **Optional modules ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs
 (`./scripts/module.sh list` prints it). When the person asks for something a disabled module provides, say which one, what

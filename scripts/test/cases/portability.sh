@@ -182,7 +182,7 @@ case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression() {
     [ -z "$hits" ] || cf "(b) an awk program holds an interval expression, which mawk reads as text: $(printf '%s' "$hits" | head -2 | cut -c1-200 | tr '\n' '|')"
   # THE POPULATION IS THE FILES WITH A SHELL SHEBANG, not the files named `*.sh`: the hooks (`githooks/*`, `consumers/hooks/*`) and the
   # skills' scripts have no extension. A file counts when its first line is `#!` naming sh or bash.
-  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' 2>/dev/null; [ -f "$REAL_REPO_ROOT/setup.sh" ] && echo "$REAL_REPO_ROOT/setup.sh"; } |
+  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' 2>/dev/null; [ -f "$REAL_REPO_ROOT/setup.sh" ] && echo "$REAL_REPO_ROOT/setup.sh"; [ -f "$REAL_REPO_ROOT/install-kit.sh" ] && echo "$REAL_REPO_ROOT/install-kit.sh"; } |
     while IFS= read -r f; do
       head -n 1 "$f" 2>/dev/null | grep -aE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)' >/dev/null && printf '%s\n' "$f"
     done | sort )
