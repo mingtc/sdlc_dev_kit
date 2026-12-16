@@ -927,6 +927,65 @@ case_run_sh_answers_a_usage_request_where_git_cannot_run_and_its_refusal_names_a
 }
 
 # =============================================================================
+# CASE — A RUN THAT REFUSES WHILE MAKING ITS SCRATCH DIRECTORIES LEAVES NONE OF THEM BEHIND.
+#   run.sh makes RUN_GIT_HOME, RUN_PROGRESS_SCRATCH and RUN_AGENT_PS_DIR (with its stub ps) and removes them on
+#   EXIT; a refusal after one is made and before the trap is set would leave it. Operand: a miniature harness
+#   (the real run.sh, its real libraries) run under a TMPDIR of its own, with one failure put into its copy:
+#   (a) the third directory is made and its creation reports failure; (b) the stub ps cannot be written.
+#   Each run refuses with 2, and no kit-run-* directory is left in that TMPDIR. (c) THE CONTROL: the same
+#   miniature without a failure runs clean and leaves none either.
+# =============================================================================
+case_a_run_that_refuses_while_making_its_scratch_directories_leaves_none_behind() {
+  cf_reset
+  local L="a run that refuses while making its scratch directories (a failed directory, a stub ps not written) exits 2 and leaves no kit-run-* directory in its TMPDIR, and a clean run leaves none either"
+  if [ ! -f "$HARNESS_ENTRY" ]; then skp "$L" "scripts/test/run.sh is not where the harness says it is"; return; fi
+  local P="case_" fx rc out left core iso
+  core="${P}fx_scratch_core"; iso="${P}isolation"
+  fx="$(_tmp_make d kit-run-scratch-fx)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$fx"
+  mkdir -p "$fx/scripts/test/lib" "$fx/scripts/test/cases" "$fx/scripts/lib" "$fx/process" "$fx/tmp"
+  cp "$HARNESS_DIR"/lib/*.sh "$fx/scripts/test/lib/"
+  cp "$REAL_SCRIPTS/lib/kanban-worktree.sh" "$fx/scripts/lib/"
+  cp "$REAL_SCRIPTS/config.sh" "$fx/scripts/"
+  : > "$fx/process/KIT-MANIFEST"
+  {
+    printf ' isolation_snapshot() { :; }\n'
+    printf ' %s() { ok "fx scratch core ran"; }\n' "$core"
+    printf ' %s() { ok "fx isolation ran"; }\n' "$iso"
+  } > "$fx/scripts/test/cases/mini.sh"
+  _fx_scratch_run() {  # <perl find> <perl replace>, both literal; empty for the control
+    cp "$HARNESS_ENTRY" "$fx/scripts/test/run.sh"
+    perl -0pi -e 'BEGIN { $c = shift; $i = shift } s/\nCASES=\(\n.*?\n\)\n/\nCASES=(\n  $c\n  $i\n)\n/s' "$core" "$iso" "$fx/scripts/test/run.sh"
+    grep -qx "  $core" "$fx/scripts/test/run.sh" || _fixture_die "${FUNCNAME[0]}: the CASES block of run.sh was not replaced — its shape moved, so no run below tests the real harness."
+    if [ -n "$1" ]; then
+      F="$1" R="$2" perl -0pi -e 's/\Q$ENV{F}\E/$ENV{R}/ or exit 3' "$fx/scripts/test/run.sh" \
+        || _fixture_die "${FUNCNAME[0]}: run.sh no longer holds '$1', so the failure was not put in and the run below proves nothing"
+    fi
+    rm -rf "${fx:?}/tmp"; mkdir "$fx/tmp"
+    rc=0; out="$( cd "$fx" && TMPDIR="$fx/tmp" bash scripts/test/run.sh 2>&1 )" || rc=$?
+    left="$(cd "$fx/tmp" && ls -d kit-run-* 2>/dev/null | tr '\n' ' ')"
+  }
+
+  # (a) the third directory is made and its creation fails
+  _fx_scratch_run '_tmp_make d kit-run-agent-ps)' '_tmp_make d kit-run-agent-ps; false)'
+  [ "$rc" -eq 2 ] || cf "(a) a failed creation of the run's ps directory exited $rc, want the refusal's 2: $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-200)"
+  [ -z "$left" ] || cf "(a) a run refused while making its scratch directories left: $left"
+
+  # (b) the stub ps cannot be written
+  _fx_scratch_run '> "$RUN_AGENT_PS_DIR/ps" && chmod' '> "$RUN_AGENT_PS_DIR/ps" && false && chmod'
+  [ "$rc" -eq 2 ] || cf "(b) a stub ps that was not written exited $rc, want the refusal's 2: $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-200)"
+  [ -z "$left" ] || cf "(b) a run refused over its stub ps left: $left"
+
+  # (c) CONTROL: no failure; the run is clean and leaves none
+  _fx_scratch_run '' ''
+  { [ "$rc" -eq 0 ] && [[ "$out" == *"fx scratch core ran"* ]]; } || cf "(c) (control) the miniature harness did not run clean (exit $rc): $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  [ -z "$left" ] || cf "(c) (control) a clean run left: $left"
+
+  rm -rf "${fx:?}"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — THE HARNESS RUNS AN ADD-ON'S CASES AND REFUSES ONE THAT IS NOT LISTED.
 #   An add-on ships its cases in modules/<name>/test/cases/*.sh and lists them, one function name
 #   per line, in modules/<name>/test/CASE-LIST. run.sh loads those files with its own, runs the listed

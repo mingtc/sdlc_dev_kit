@@ -350,6 +350,9 @@ echo "real repo: $REAL_REPO_ROOT"
 echo "sandbox seams: prefix=$SB_PREFIX (kit neutral)  trunk=$SB_TRUNK (derived)  first role=$SB_ROLE (kit neutral)"
 echo "consumer seam: ${CONSUMER_SCRIPT:-(unset — that family will SKIP)}"
 echo
+# The EXIT trap is set before the first of the run's scratch directories is made, so a refusal between two creations leaves none.
+RUN_GIT_HOME="" RUN_PROGRESS_SCRATCH="" RUN_AGENT_PS_DIR=""
+trap 'teardown; _scratch_remove; rm -rf ${RUN_PROGRESS_SCRATCH:+"$RUN_PROGRESS_SCRATCH"} ${RUN_GIT_HOME:+"$RUN_GIT_HOME"} ${RUN_AGENT_PS_DIR:+"$RUN_AGENT_PS_DIR"}' EXIT
 # Before the snapshot: it and case_isolation read `git status`, which must see the same ignore files both times.
 # No global or system git config in reach for any case: a key the machine sets must not decide a result.
 RUN_GIT_HOME="$(_tmp_make d kit-run-git-home)" || { echo "run.sh: REFUSING — could not create an empty home for the run's git config." >&2; exit 2; }
@@ -379,7 +382,6 @@ RUN_AGENT_PS_DIR="$(_tmp_make d kit-run-agent-ps)" || { echo "run.sh: REFUSING �
 printf '#!/bin/sh\nexit 1\n' > "$RUN_AGENT_PS_DIR/ps" && chmod +x "$RUN_AGENT_PS_DIR/ps" \
   || { echo "run.sh: REFUSING — could not write the run's identity-free ps." >&2; exit 2; }
 export KIT_AGENT_PS="$RUN_AGENT_PS_DIR/ps"
-trap 'teardown; _scratch_remove; rm -rf "$RUN_PROGRESS_SCRATCH" "$RUN_GIT_HOME" "$RUN_AGENT_PS_DIR"' EXIT
 
 # ── THE CASE LIST. Explicit for ORDER, derived for COMPLETENESS. ─────────────
 # The array is the smoke list and the cases that must run first, ending with case_isolation. The rest of the cases
