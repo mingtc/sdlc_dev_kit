@@ -5,7 +5,8 @@
 #
 # The file is outside `.claude/`: the agent harness treats that directory as sensitive and refuses a
 # session's write to it under every permission mode but bypass, so a hat file there can never be
-# declared by an unattended session. `.kit/` is the kit's own session-state directory; it is
+# declared by an unattended session. `.claude/worktrees/` (the harness's own worktree home) is carved out;
+# a write to a `.claude/` path inside such a worktree is unmeasured. `.kit/` is the kit's own session-state directory; it is
 # gitignored (kit-init.sh writes the entry from this value; `.gitignore` ships the same line).
 KIT_HAT_FILE_REL=".kit/session-role"
 

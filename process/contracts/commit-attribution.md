@@ -46,8 +46,8 @@ filtered, audited and trusted years later without asking anybody.
 
 - The subject carries no role declaration ⇒ reject the commit — **except for the two exemptions
   below, which are part of the rule and not a weakening of it.**
-- The subject declares a role outside the closed set ⇒ reject, listing the legal set. *No exemption
-  reaches this one: a declared role is either legal or it is not.*
+- The subject declares a role outside the closed set ⇒ reject, listing the legal set. *Only the escape
+  (2) below reaches this one: a declared role is either legal or it is not.*
 
 **The two exemptions, stated here because an implementation built from an unconditional rule is
 broken on its first day.**
@@ -62,9 +62,11 @@ broken on its first day.**
    unattributable import cannot be committed at all. **Only explicit truthy values enable it** —
    unset, empty and `0` must all read as *off*, or the escape is on by accident for everyone.
 
-*Both are exemptions from the DECLARATION requirement only, and both belong in the contract rather
-than only in the implementation: an installation that re-implements this sheet literally rejects its
-own first commit, and the day-one recipe depends on the escape.*
+*The first is an exemption from the DECLARATION requirement only. The escape exempts the whole message,
+the closed set and the trailer rule below included: a verbatim import carries whatever subject and
+trailers its author wrote, and checking either would make that import impossible again. It stays an
+operator's act. Both belong in the contract rather than only in the implementation: an installation that
+re-implements this sheet literally rejects its own first commit, and the day-one recipe depends on the escape.*
 - An automated entry path is not covered by the same rule ⇒ that is a defect in the installation,
   discoverable by the drift report rather than at the next audit.
 
