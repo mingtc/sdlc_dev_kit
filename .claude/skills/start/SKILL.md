@@ -18,7 +18,7 @@ your memory of it.
   `git diff <trunk>...<branch>`, `git show <branch>:<path>`.
 - **Git and bash** are the kit core's only hard requirement (`PROJECT.md` and an enabled module may name more).
   Confirm both are on `PATH` (`git --version`, `bash --version`) and that `git config user.name` and `git config user.email` print
-  values (the default branch need not be set: SEED step 1 names the trunk). If one is missing, stop and tell the human what to
+  values (not the default branch: SEED step 1 names it). If one is missing, stop and tell the human what to
   install or set: nothing else here can run without them.
 - **Claude Code v2.1.277 or later**, if that is the harness (`claude --version`): an older version does not read a lone
   `AGENTS.md`, so every session starts with no instructions and nothing says so; if older, stop and tell the human to update first.
