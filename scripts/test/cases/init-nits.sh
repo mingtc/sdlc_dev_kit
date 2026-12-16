@@ -319,3 +319,31 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
   [ -n "$sha" ] || L="$L (no sha256 tool on this host: (a) read presence only, (e) and (i) did not run)"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — kit-init.sh --gate-command true SAYS THAT THE GATE CHECKS NOTHING.
+# A gate that always exits 0 stamps and lands like a real one; the gate is the landing's control, so the closing output says
+# so once, and names where a real gate goes. A real command draws no such line (the control).
+# =============================================================================
+case_kit_init_says_a_gate_of_true_checks_nothing() {
+  cf_reset
+  local L="kit-init.sh --gate-command true completes with one line saying the gate checks nothing and naming the GATES table, and a real command draws no such line"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local out rc g
+  for g in true /bin/echo; do
+    kit_init_sandbox
+    _neu_array "$SB_WORK/scripts/verify.sh" GATES
+    publish_sandbox
+    rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command "$g" 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] || cf "kit-init --gate-command $g exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+    if [ "$g" = true ]; then
+      printf '%s\n' "$out" | grep -F 'checks nothing' | grep -F 'GATES' >/dev/null \
+        || cf "--gate-command true drew no line saying the gate checks nothing and naming GATES: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-400)"
+    else
+      printf '%s\n' "$out" | grep -F 'checks nothing' >/dev/null && cf "(control) a real gate command drew the checks-nothing line"
+    fi
+    teardown
+  done
+  finish "$L"
+}

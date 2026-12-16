@@ -1043,11 +1043,11 @@ fi
 # --- the gate command ---
 case "$GATE_MODE" in
 fill)
-  # Insert the record directly under `GATES=(`. The command travels through
-  # ENVIRON, not `awk -v`: -v interprets backslash escapes, and a gate command is
+  # Insert the record directly under `GATES=(`, and drop the frame's line saying the table is empty on purpose. The
+  # command travels through ENVIRON, not `awk -v`: -v interprets backslash escapes, and a gate command is
   # not ours to rewrite. `cat >` rather than `mv` keeps the file's mode bits.
   KIT_INIT_GATE_RECORD="  \"gate|core|${GATE_CMD}\"" \
-    awk '{ print } /^GATES=\($/ && !done { print ENVIRON["KIT_INIT_GATE_RECORD"]; done=1 }' \
+    awk '/^[[:space:]]*# ── EMPTY ON PURPOSE\./ { next } { print } /^GATES=\($/ && !done { print ENVIRON["KIT_INIT_GATE_RECORD"]; done=1 }' \
     "$VERIFY" > "$VERIFY.tmp"
   cat "$VERIFY.tmp" > "$VERIFY"; rm -f "$VERIFY.tmp"
   chmod +x "$VERIFY"
@@ -1117,6 +1117,9 @@ EOF
     say "       Declare your gates in that table by hand (a re-run of kit-init refuses; --gate-command was for this run)."
   fi
   ;;
+esac
+case "$GATE_CMD" in
+  true|:|/bin/true|/usr/bin/true) say "     ⚠ the gate '${GATE_CMD}' checks nothing: every landing passes it. Declare real gates in scripts/verify.sh's GATES table." ;;
 esac
 
 # =============================================================================

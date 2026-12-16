@@ -17,8 +17,9 @@ your memory of it.
   joined by `;`, `&&`, `|`, a redirect, a loop may be denied whole. A branch, no `cd`: `git log <branch>`,
   `git diff <trunk>...<branch>`, `git show <branch>:<path>`.
 - **Git and bash** are the kit core's only hard requirement (`PROJECT.md` and an enabled module may name more).
-  Confirm both are on `PATH` (`git --version`, `bash --version`). If either is missing, stop
-  and tell the human what to install — nothing else here can run without them.
+  Confirm both are on `PATH` (`git --version`, `bash --version`) and that `git config user.name` and `user.email` print
+  values (`init.defaultBranch` need not: SEED step 1 names the trunk). If one is missing, stop and tell the human what to
+  install or set: nothing else here can run without them.
 - **Claude Code v2.1.277 or later**, if that is the harness (`claude --version`): an older version does not read a lone
   `AGENTS.md`, so every session starts with no instructions and nothing says so; if older, stop and tell the human to update first.
   A `CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it also stops it reading `AGENTS.md`: if one exists
@@ -32,12 +33,13 @@ your memory of it.
   the prompt, if an interactive session shows one. Do not try another route. Run `kit-init.sh` without `--no-hooks` unless the human
   said no to the hooks; once it has run, offer only the `cp` above;
   unattended, ask through `scripts/ask.sh` once `PROJECT.md` names the principal (SEED step 3),
-  and on a yes the human runs that `cp`. Record a decision to decline as a register entry. An unattended
+  and on a yes the human runs that `cp`. Record a decision to decline as a register entry. With the hooks off the commit guard
+  still refuses Claude Code's co-author trailer, until the human puts the example's `attribution` key in
+  `.claude/settings.json` and restarts. An unattended
   launch uses the line in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
 - **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
   needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only
-  (`python3 --version`). Check for these only if the adapter (section 3) says
-  the project uses them; an absence is not a problem.
+  (`python3 --version`).
 - **Declare your hat before the first change or commit:** write `.kit/session-role`, one line
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
   `process/contracts/role-gate.md`), with `Edit` (an empty `old_string` creates it) or `Write`; an
@@ -51,12 +53,11 @@ your memory of it.
 
 ## 2. Check for prior work
 
-Before deciding which path to take, look for what already exists:
+Look for what already exists:
 
 - Does `PROJECT.md` still read as the shipped blank (`<project name>`, `<one or two sentences>`,
   other `<angle-bracket>` placeholders), or has it been filled in?
-- Does `AGENTS.md` still carry the `BOOTSTRAP-SCAFFOLDING` line (`check-board.sh` arm `[g]` already
-  checks this — read its verdict rather than grepping for it yourself)?
+- Does `AGENTS.md` still carry the `BOOTSTRAP-SCAFFOLDING` line? (`[g]` reads it; take its verdict.)
 - Is there a board at all (`progress/todo/`, `progress/in_progress/`, etc.) with anything in it?
 - Does `process/LOCAL-PROCEDURES.md` exist? Its presence is SEED step 8's closing act, and its
   absence on an otherwise-running project is itself a finding worth surfacing.
@@ -72,7 +73,7 @@ job is day one, not features. Then:
 
 1. Read `process/SEED.md` in full before doing anything — it is the order of operations and names
    its own authorities per step. Do not improvise the order.
-2. Walk SEED's steps **with** the human, conversationally, in the order SEED gives — this means
+2. Walk SEED's steps **with** the human, conversationally — this means
    actually having SEED's step 3 interview (what is this project?) and its step 6 PM session (mint
    `PRD-001`) as real conversations, not placeholders you fill from a guess.
 3. Do not skip ahead to "what can this project do" territory (section 4 below) until
@@ -86,7 +87,7 @@ job is day one, not features. Then:
 
 ## 4. Day one is done — show status, then act
 
-Give whoever (or whatever) is reading a short, concrete status, derived live rather than recalled:
+Give the reader a short, concrete status, derived live rather than recalled:
 
 - `./scripts/check-board.sh`'s summary — what it flags, if anything.
 - What is on the board right now and in which column (`ls progress/*/`).
@@ -135,6 +136,5 @@ Give whoever (or whatever) is reading a short, concrete status, derived live rat
 ## What this skill deliberately does not do
 
 - It does not replace `process/MANUAL.md`, `process/SEED.md`, or any role doc — it routes to them.
-- It does not hardcode the role/skill inventory: both are derived each run.
 - It does not run `check-board.sh`'s mutating or write-side tooling (`kit-init.sh`,
   `archive-progress.sh`, etc.) on its own initiative — those are role actions, not front-door ones.
