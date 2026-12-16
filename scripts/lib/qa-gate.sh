@@ -165,8 +165,8 @@
 # The whole-cell placeholder forms (an EMPTY cell is checked separately, with a plain shell
 # string test — a leading empty alternative in the regex itself makes some greps refuse the
 # pattern outright), refused regardless of evidence kind: compared case-insensitively after
-# stripping backticks and leading/trailing whitespace from the cell. ONE list — qa.md's prose, the
-# templates and any future reader name this constant, not their own copy.
+# stripping backticks and leading/trailing whitespace from the cell. ONE list: any reader names this
+# constant, not its own copy; qa.md does not list the forms.
 KIT_QAV_PLACEHOLDER_RE='^(n/a|na|none|tbd|see above|see below|-|—|x|\.\.\.|\?|<[^>]*>)$'
 
 # The verdict tokens a QA Verdict row may carry, exactly and case-sensitively — the set process/MANUAL.md
@@ -225,7 +225,7 @@ _qav_kind_listed() {
 
 # The shortest quote a pointer may carry, in characters after whitespace is normalised: a shorter
 # fragment is on almost any line, so finding it there shows nothing. A quote that is the cited
-# range's whole text is exempt (a version stamp is a short line). qa.md states it in prose.
+# range's whole text is exempt (a version stamp is a short line). qa.md step 4 states both.
 KIT_QAV_MIN_QUOTE=8
 
 # An AC checklist bullet ('- [ ] AC1 — text.') separates its id from its text with an em-dash,
@@ -1145,7 +1145,7 @@ kit_qa_verdict_check() {
     _qav_kind_listed "$_qav_kinds" "$_qkind" \
       || _qav_evidence_bad="${_qav_evidence_bad}${_qav_evidence_bad:+, }${_qid} (evidence kind '${_qkind}')"
     # A placeholder cell is refused whole, after stripping backticks/whitespace, case-insensitive
-    # (one list: KIT_QAV_PLACEHOLDER_RE above; qa.md step 4 states it in prose).
+    # (one list: KIT_QAV_PLACEHOLDER_RE above).
     local _qav_ptr_norm
     _qav_ptr_norm="$(printf '%s' "$_qptr_stripped" | tr '[:upper:]' '[:lower:]' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
     if _qav_is_placeholder "$_qav_ptr_norm"; then

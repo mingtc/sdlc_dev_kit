@@ -93,6 +93,8 @@ function holdLanding(issue) {
 // THE TIER LINE, shared with tranche-runner.js and held identical by the self-test. The run plan places each issue on
 // the rigor-tier ladder (process/doctrine/rigor-tiers.md); the runner carries that into the Dev brief and invents none.
 const TIERS = ['1', '2', '3']
+// A tier is a number or a string naming one of TIERS: [2] or true is refused, not read through String().
+const tierOk = t => (typeof t === 'number' || typeof t === 'string') && TIERS.includes(String(t))
 const tierOf = issue => issue.tier === undefined ? 'not set, so run the full skill chain' : `TIER ${issue.tier}`
 
 // A misspelled per-issue key is refused by name: `depends_on` defaults to [], so a typo
@@ -148,7 +150,7 @@ const issueShape = (it, at) => {
   if (badSignoff.length) throw new Error(`wave-runner: signoff must be ${SIGNOFF.join(' or ')}, or omitted (which holds the landing): ${badSignoff.join(', ')}`)
   const badTier = []
   for (const w of ['wave1', 'wave2']) for (const it of (ARGS[w] ?? [])) {
-    if (it && typeof it === 'object' && it.tier !== undefined && !TIERS.includes(String(it.tier))) badTier.push(`${w}:${it.id || '<no id>'}.tier=${JSON.stringify(it.tier)}`)
+    if (it && typeof it === 'object' && it.tier !== undefined && !tierOk(it.tier)) badTier.push(`${w}:${it.id || '<no id>'}.tier=${JSON.stringify(it.tier)}`)
   }
   if (badTier.length) throw new Error(`wave-runner: tier must be ${TIERS.join(', ')}, or omitted: ${badTier.join(', ')}`)
 }

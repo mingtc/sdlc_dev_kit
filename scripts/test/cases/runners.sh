@@ -2303,10 +2303,23 @@ case_runner_brief_carries_the_issues_tier() {
     out="$(node "$stub2" "$wf/$r" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
     { printf '%s' "$out" | grep -F '"ok":false' >/dev/null && printf '%s' "$out" | grep -F '"briefs":0' >/dev/null && printf '%s' "$out" | grep -F 'tier' >/dev/null; } \
       || cf "$r did not refuse tier 4 by name at 0 agents: $(printf '%s' "$out" | cut -c1-200)"
-    # ABLATION, one per check: the value check removed, and the key dropped from the admitted set.
+    # A tier that is not a number or a string is refused as the signoff check refuses one, never read through String():
+    # [2] would print as "2".
+    for t in '[2]' 'true'; do
+      out="$(node "$stub2" "$wf/$r" "$(_rb_args "$r" ",\"tier\":$t")" 2>&1)"
+      { printf '%s' "$out" | grep -F '"ok":false' >/dev/null && printf '%s' "$out" | grep -F '"briefs":0' >/dev/null && printf '%s' "$out" | grep -F 'tier' >/dev/null; } \
+        || cf "$r did not refuse tier $t by name at 0 agents: $(printf '%s' "$out" | cut -c1-200)"
+    done
+    # ABLATION, one per check: the shape guard removed, the value check removed, and the key dropped from the admitted set.
     abl="$dir/$r"
-    sed 's/!TIERS\.includes(String(it\.tier))/false/' "$wf/$r" > "$abl"
-    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the value check '!TIERS.includes(String(it.tier))' is not in $r — re-anchor this case"
+    sed "s/(typeof t === 'number' || typeof t === 'string') \&\& //" "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the shape guard of tierOk is not in $r — re-anchor this case"
+    else
+      out="$(node "$stub2" "$abl" "$(_rb_args "$r" ',"tier":[2]')" 2>&1)"
+      printf '%s' "$out" | grep -F '"ok":true' >/dev/null || cf "(ablation) with the shape guard removed, $r still refused tier [2] — the guard cannot bite"
+    fi
+    sed 's/!tierOk(it\.tier)/false/' "$wf/$r" > "$abl"
+    if cmp -s "$abl" "$wf/$r"; then cf "(ablation) the value check '!tierOk(it.tier)' is not in $r — re-anchor this case"
     else
       out="$(node "$stub2" "$abl" "$(_rb_args "$r" ',"tier":4')" 2>&1)"
       printf '%s' "$out" | grep -F '"ok":true' >/dev/null || cf "(ablation) with the value check removed, $r still refused tier 4 — the refusal check cannot bite"
@@ -2319,7 +2332,7 @@ case_runner_brief_carries_the_issues_tier() {
     fi
   done
   rm -rf "$dir"
-  finish "both runners' Dev brief carries the issue's tier (or says none is set) and refuse a tier outside 1, 2 and 3 by name at 0 agents, each check ablation-proven ($n runner(s), nothing dispatched)"
+  finish "both runners' Dev brief carries the issue's tier (or says none is set) and refuse a tier outside 1, 2 and 3, or one that is neither a number nor a string, by name at 0 agents, each check ablation-proven ($n runner(s), nothing dispatched)"
 }
 
 # CASE — each runner's Dev brief states one TDD rule, the same for a code issue and a docs one.
