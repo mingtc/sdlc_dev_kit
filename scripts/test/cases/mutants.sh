@@ -50,8 +50,10 @@ _mz_commit_trunk() {
 }
 
 # _mz_land <id> <tag> — finish-pr.sh on the card; sets MZ_OUT and MZ_RC; the progress records of the run are in $SB_TMP/rec-<tag>.
+# MZ_ENV holds extra assignments for env, ONE PER LINE: a value may hold a space (a PATH entry such as
+# `Program Files`), so the list is split on newlines only, with globbing off.
 _mz_land() {
-  MZ_OUT="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$2" ${MZ_ENV:-} "$SB_WORK/scripts/finish-pr.sh" "$1" 2>&1 )"; MZ_RC=$?
+  MZ_OUT="$( cd "$SB_WORK" && set -f && IFS=$'\n' && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$2" ${MZ_ENV:-} "$SB_WORK/scripts/finish-pr.sh" "$1" 2>&1 )"; MZ_RC=$?
 }
 _mz_refused_with() { grep -q "refusal=$2" "$SB_TMP/rec-$1"/*.tsv 2>/dev/null; }
 
@@ -140,7 +142,7 @@ case_finish_pr_mutant_red_line_is_cut_on_a_character_and_read_against_the_baseli
   _mz_commit_trunk "$id"; _mz_branch "$id"
   bs="$SB_TMP/tmp-with-a-backslash-\\t-in-it"
   mkdir -p "$bs"
-  MZ_ENV="LC_ALL=C TMPDIR=$bs" _mz_land "$id" a
+  MZ_ENV="LC_ALL=C"$'\n'"TMPDIR=$bs" _mz_land "$id" a
   _mz_refused mutant-wrong-red a "red line"
   case "$MZ_OUT" in *"the first new line naming a failure word was: RED: $uni"*) : ;; *) cf "(a) the refusal does not show the 100-character line whole (a cut inside a character): $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$MZ_OUT" in *"was: 0 failed"*) cf "(b) a TMPDIR holding a backslash made the baseline unreadable: the refusal names a line both runs print: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
