@@ -3712,6 +3712,15 @@ $ghostpre" ] || cf "(control) the resolver did not report exactly the two undefi
   printf '%s\n' "aaaa  scripts/test/run.sh  KIT  -" "bbbb  modules/zz/module.manifest  KIT  -" > "$rac/process/KIT-MANIFEST"
   ctl_got="$(_removed_addon_core_names "$rac")"
   [ "$ctl_got" = "$rname" ] || cf "(control) an add-on's directory is gone and its manifest row kept, but _removed_addon_core_names did not return the core list's name: '$ctl_got'"
+  # A core case the core list names beside it (listed in the harness's own CASES array or CASE-LIST, so a core case,
+  # not the add-on's) is never excused, though it is just as undefined: that is a dangling pointer the census must see.
+  local rcore="case_""zz_core_listed" rsmoke="case_""zz_smoke_listed"
+  printf '%s\n' "CASES=(" "  $rsmoke" ")" "CORE_CASES=(" "  $rname" "  $rcore" "  $rsmoke" ")" > "$rac/scripts/test/run.sh"
+  printf '%s\n' "# the core cases" "$rcore" > "$rac/scripts/test/CASE-LIST"
+  ctl_got="$(_removed_addon_core_names "$rac")"
+  [ "$ctl_got" = "$rname" ] || cf "(control) beside a removed add-on's name, _removed_addon_core_names excused a core case the harness's own lists name: '$(printf '%s' "$ctl_got" | tr '\n' ' ')'"
+  rm -f "$rac/scripts/test/CASE-LIST"
+  printf '%s\n' "CORE_CASES=(" "  $rname" ")" > "$rac/scripts/test/run.sh"
   mkdir -p "$rac/modules/zz"
   ctl_got="$(_removed_addon_core_names "$rac")"
   [ -z "$ctl_got" ] || cf "(control) the add-on's directory is present, yet _removed_addon_core_names excused: '$ctl_got'"

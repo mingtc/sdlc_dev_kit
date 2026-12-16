@@ -574,10 +574,12 @@ _member_removed_in() {
   return 1
 }
 
-# _removed_addon_core_names <root> — the names in <root>'s scripts/test/run.sh CORE_CASES list, one per line, when the
-# manifest names at least one add-on (a module.manifest row) whose directory is gone from <root>; nothing otherwise.
-# The core list names add-on cases too, and the harness leaves out and names one the tree does not define
-# (run.sh says so beside the list), so a census of what prose cites must not read that name as a dangling pointer.
+# _removed_addon_core_names <root> — the names in <root>'s scripts/test/run.sh CORE_CASES list that are an add-on's, one per
+# line, when the manifest names at least one add-on (a module.manifest row) whose directory is gone from <root>; nothing
+# otherwise. The core list names add-on cases too, and the harness leaves out and names one the tree does not define
+# (run.sh says so beside the list), so a census of what prose cites must not read that name as a dangling pointer. A name
+# the harness's own lists hold (run.sh's CASES array, scripts/test/CASE-LIST) is a core case and is never printed: the
+# manifest holds no case names, and those two lists are what tells a core case from an add-on's.
 # The caller decides whether the tree has been adopted; this reads only <root>.
 _removed_addon_core_names() {
   local root="$1" man="$1/process/KIT-MANIFEST" rel gone=""
@@ -589,7 +591,11 @@ _removed_addon_core_names() {
 $(awk -F'  ' '!/^#/ && $2 ~ /\/module\.manifest$/ { print $2 }' "$man")
 RAC_EOF
   [ -n "$gone" ] || return 0
-  awk '/^CORE_CASES=\(/{f=1;next} f&&/^\)/{exit} f{gsub(/^[[:space:]]+|[[:space:]]+$/,""); if($0!="") print}' "$root/scripts/test/run.sh"
+  awk -v cl="$root/scripts/test/CASE-LIST" '
+    BEGIN { while ((getline l < cl) > 0) if (l !~ /^#/ && l ~ /[^[:space:]]/) { gsub(/[[:space:]]/, "", l); core[l] = 1 } }
+    /^CASES=\(/ { c = 1; next } /^CORE_CASES=\(/ { f = 1; next } (c || f) && /^\)/ { c = 0; f = 0; next }
+    c || f { n = $0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", n); if (n == "") next; if (c) core[n] = 1; else list[++k] = n }
+    END { for (i = 1; i <= k; i++) if (!(list[i] in core)) print list[i] }' "$root/scripts/test/run.sh"
 }
 
 # _shipped_paths <root> — every path the shipped tree holds, one per line: process/KIT-MANIFEST's rows, and each file a
