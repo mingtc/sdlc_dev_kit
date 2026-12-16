@@ -816,13 +816,43 @@ GLT
   k4="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" KIT_AGENT_MACHINE_ID_FILES=/nonexistent KIT_AGENT_IOREG=/nonexistent bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
   [ "$k4" = unstable ] || cf "(c) with no machine id the key was [$k4], want unstable"
   # (d) the real ancestry of this run, read plainly, under env -i and under a short PATH: one key, or unstable on any side, and NEVER two different stable keys (a self-review that landed read as two agents)
-  p1="$(/bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  # run.sh exports KIT_AGENT_PS at a ps that answers nothing (no sandbox commit carries the launcher's identity); this row is about the real walk, so it drops it
+  p1="$(env -u KIT_AGENT_PS /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
   p2="$(env -i /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
-  p3="$(env PATH=/usr/bin:/bin /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
+  p3="$(env -u KIT_AGENT_PS PATH=/usr/bin:/bin /bin/bash -c '. "$1"; kit_agent_lineage_key $$' _ "$lib" 2>/dev/null)"
   for k5 in "$p2" "$p3"; do
     [ "$k5" = "$p1" ] || [ "$k5" = unstable ] || [ "$p1" = unstable ] || cf "(d) one session read as two stable keys: [$p1] and [$k5]"
   done
   finish "$L"
+}
+
+# =============================================================================
+# CASE — THE HARNESS GIVES ITS SANDBOX COMMITS NO IDENTITY OF THE SESSION THAT LAUNCHED IT.
+# The post-commit hook keys a commit by an exported KIT_SESSION_ID, else by the nearest ancestor older than 600 s that is not a shell or a
+# wrapper. In a sandbox that ancestor is whatever launched the run: from a Claude session or a terminal older than ten minutes, every sandbox
+# commit carried ONE stable key, so a case's Dev commit and its QA verdict read as one agent and the landing was refused qa-verdict-same-agent,
+# on that host only (a host with no stable ancestor read unstable and passed). run.sh hands every case no session variables and a `ps` that
+# answers nothing, so a commit a case does not attribute itself is unstable on every host; the agent-record cases set their own identity.
+#   (a) the cases run with no KIT_SESSION_ID and no KIT_AGENT_ID, whatever the launcher exported;
+#   (b) a sandbox commit made with nothing set by the case is recorded agent=git session=unstable.
+# Without the fix, (a) is red only where the launcher exports KIT_SESSION_ID or KIT_AGENT_ID, and (b) only where the launcher has a stable
+# ancestor (a session or terminal older than ten minutes, on a machine with a machine id); a host with neither passes both unfixed.
+# =============================================================================
+case_the_harness_gives_its_sandbox_commits_no_identity_of_the_session_that_launched_it() {
+  cf_reset
+  local L="the self-test's cases run with no KIT_SESSION_ID or KIT_AGENT_ID from the launcher, and a sandbox commit a case does not attribute itself is recorded agent=git session=unstable, whatever session launched the run"
+  local sha body
+  [ -z "${KIT_SESSION_ID:-}" ] || cf "(a) the cases run with KIT_SESSION_ID=[$KIT_SESSION_ID] from the launcher: every sandbox commit is the launcher's own thread"
+  [ -z "${KIT_AGENT_ID:-}" ] || cf "(a) the cases run with KIT_AGENT_ID=[$KIT_AGENT_ID] from the launcher"
+  make_sandbox   # wires core.hooksPath to the sandbox's githooks
+  [ -x "$SB_WORK/scripts/githooks/post-commit" ] || { cf "scripts/githooks/post-commit is absent or not executable in the sandbox"; finish "$L"; teardown; return; }
+  # (b) a commit as a fixture makes one: nothing about identity set here (MSG_OK skips the pre-commit guard, not the post-commit record)
+  ( cd "$SB_WORK" && echo a > ident.txt && git add ident.txt && MSG_OK=1 git commit -q -m "[Dev] ident" ) >/dev/null 2>&1 || cf "(b) the commit failed"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  [ "$body" = "agent=git session=unstable" ] || cf "(b) a sandbox commit is recorded [$body], want agent=git session=unstable: the launching session's identity reached it"
+  finish "$L"
+  teardown
 }
 
 # =============================================================================
