@@ -239,7 +239,7 @@ _gates_blank_commands() {  # <file>
 # `VAR=value ` group is there because the shipped idiom for passing a value safely is exactly
 # `PLAN="$PLAN" perl …`. A HEREDOC BODY is text, not command position: a quoted one (<<'X') is
 # skipped, an unquoted one is read for `$( <word>` only (bash expands that), and one fed to a shell
-# (`sh <<X`) is read whole. A `<<` inside quotes, a `<<<` or one in `((…))` opens none.
+# (`sh <<X`) is read whole. A `<<` inside quotes or a comment, a `<<<` or one in `((…))` opens none.
 _floor_hits() {  # <word> <root> <file>…
   local w="$1" root="$2"; shift 2
   awk -v w="$w" -v many="$#" -v root="$root" -v sq="'" '
@@ -258,6 +258,8 @@ _floor_hits() {  # <word> <root> <file>…
       if (substr(pre, length(pre), 1) == "<") next
       a = pre; nd = gsub(/"/, "", a); a = pre; ns = gsub(sq, "", a)
       if (nd % 2 || ns % 2) next
+      a = pre; gsub(/"[^"]*"/, "", a); gsub(sq "[^" sq "]*" sq, "", a)
+      if (a ~ /(^|[[:space:]])#/) next   # a << in a trailing comment opens nothing
       hdtab = (substr(s, 3, 1) == "-"); sub(/^<<-?[[:space:]]*/, "", s)
       hdq = (substr(s, 1, 1) ~ ("[" sq "\"\\\\]")); if (hdq) s = substr(s, 2)
       hdsh = (pre ~ /(^|[;&|(])[[:space:]]*(sh|bash|dash|ksh|zsh)([[:space:]]|$)/); hd = s
