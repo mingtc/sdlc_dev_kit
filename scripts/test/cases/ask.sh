@@ -3069,7 +3069,9 @@ case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
   printf '\n**Answer (2026-12-15, <owner>):** yes\n' >> "$qe"
   publish_sandbox
   sec="$(cb_run | _cb_t_section)"
-  printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" >/dev/null && cf "(e) an id-less block appended below the answer block is listed as answered: $(printf '%s' "$sec" | grep -F "$re" | cut -c1-160)"
+  # [t] names it, with the remedy, rather than staying silent: not listed as answered, and named as a block with no id
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" | grep -F -- '— answered' >/dev/null && cf "(e) an id-less block appended below the answer block is listed as answered: $(printf '%s' "$sec" | grep -F "$re" | cut -c1-160)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" | grep -F 'names no question id' >/dev/null || cf "(e) an id-less block appended below the answer block is not named as one: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-200)"
   sed '$d' "$qe" | sed '$d' > "$qe.t" && mv "$qe.t" "$qe"; answer_question "$qe" "yes"; publish_sandbox
   sec="$(cb_run | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" >/dev/null || cf "(e control) the filled block is not listed as answered: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-200)"
