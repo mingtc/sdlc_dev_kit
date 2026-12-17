@@ -98,8 +98,10 @@
 #   --landed-at <sha>  Normally passed by finish-pr.sh, on a move to qa_complete: the squash commit it just
 #                    landed after checking the branch. The `## QA Verdict` and AC-drift checks are skipped for
 #                    that move (a refusal after the squash would leave the code merged with the card still
-#                    in dev_complete/). <sha> must be that card's own squash commit on the trunk, or
-#                    the move is refused; the skip is printed and recorded.
+#                    in dev_complete/). <sha> must be one of that card's squash commits on the trunk later
+#                    than its last move into the column it leaves, or the move is refused; the skip is
+#                    printed and recorded. Without it, the one such squash is recorded and nothing is
+#                    skipped, and two or more refuse (landed-at-ambiguous), naming each.
 #   --set-pr <val>   Persist <val> into the moved file's `pr:` frontmatter, staged
 #                    into the SAME commit as the rename + Activity append.
 #                    Because the rewrite happens AFTER kwt_sync (in $KWT), it survives

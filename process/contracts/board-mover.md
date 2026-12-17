@@ -146,7 +146,9 @@ to change and making every change self-recording.
   gate on the trunk tip in a fresh worktree, and refuses on a red, a runner that did not run or a gate that
   could not run. The one move exempt is the landing script's own, which
   has just checked the branch: it names the squash commit it landed, the mover verifies that commit is
-  the item's squash on the trunk, and the skip is printed and recorded. Any other value is refused.
+  one of the item's squashes on the trunk later than its last move into the state it leaves, and the skip
+  is printed and recorded. Any other value is refused. A move that names none records the one such squash
+  it finds and skips nothing; two or more ⇒ refuse, naming each.
 - A move into the completed store (`done`) of a card that is not in the reviewed state (`qa_complete`) ⇒
   refuse, naming the move to the reviewed state as the way: the store is written by the sweep of that
   state, and a card there counts as shipped for a dependent's `blocked_by`.
