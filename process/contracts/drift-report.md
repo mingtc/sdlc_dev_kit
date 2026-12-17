@@ -479,8 +479,10 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   channel `PROJECT.md` declares (the reader `scripts/ask.sh` writes through) and the register
   paths the implementation declares as `REGISTERS`; the operand is a register line naming the question
   file's path, written or edited at or after the answer (by ancestry from the commit that added the
-  `**Answer` block; where no history is readable, any line naming it, and the arm says so), or none. It
-  reports only. It prints one line naming what it read
+  `**Answer` block; where no history is readable, any line naming it, and the arm says so), or none. A
+  question of several points is read per point ([`ask.md`](ask.md) § 5): `<path>#P<n>` per answered
+  point, from the commit that answered it, and one `⚠` line for an ambiguous answer, a header naming
+  another id, or a block appended with no id. It reports only. It prints one line naming what it read
   when there is nothing to list, and one `⚠` line per finding so a truncated copy keeps them. It also
   lists a question file whose `**Answer` the checkout holds and the trunk does not, as uncommitted or
   committed-but-unpushed.

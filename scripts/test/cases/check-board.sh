@@ -7600,7 +7600,8 @@ case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before() {
   grep -q '^\*\*Question id:\*\*' "$q1" || _fixture_die "the question file is not v2 (no **Question id:**): $(cat "$q1")"
   publish_sandbox
 
-  # (a) nothing answered
+  # (a) nothing answered; the file says how each point is reconciled
+  grep -qF 'path (with `#P<n>` for each point, when there are several)' "$q1" || cf "(a) the question file does not say a point is reconciled by <path>#P<n>: $(grep -F '**To answer:**' "$q1")"
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" >/dev/null && cf "(a) an unanswered v2 question is listed: $sec"
   v_clean="$(_verdict "$out")"

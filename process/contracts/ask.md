@@ -113,8 +113,11 @@ point or on all of them.
 was the right one. Those are the principal's and the project's; `ask.sh` records.
 
 **The project's half: who reads an answer, and what reconciling it means.** A question file is
-*answered, not reconciled* while it carries an `**Answer` block and no `requirements/DECISIONS.md`
-line naming its path was written or edited at or after the answer. The Orchestrator is the reader: at
+*answered, not reconciled* while it carries an answer (§ 5a) and no `requirements/DECISIONS.md`
+line naming its path was written or edited at or after the answer. A question of several points is
+reconciled per point: each answered point by a line citing `<path>#P<n>`, at or after that point's
+answer; the bare path reconciles none of them. An ambiguous answer, a header naming another id and a
+block appended with no id answer no point, and the report names each for the principal to fix. The Orchestrator is the reader: at
 session start it dispatches the PM-hat leg, whose acts record the answer as `D-NN` entries, edit the
 parked card to cite them and move it out of `blocked/` unless the answer keeps it parked, and which never rules what the answer leaves
 unruled (`.claude/roles/orchestrator.md` § An answered question is ready work: the acts, the
