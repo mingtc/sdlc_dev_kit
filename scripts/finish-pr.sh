@@ -1201,6 +1201,8 @@ fi
 # ── POST-MERGE CHECK: surfaced, never gating (the `if` wrappers keep `set -e` off a red).
 #    It reads the LANDED COMMIT, never the gate checkout where it stands: that checkout may hold the
 #    branch or any other commit. The tree, in order:
+#      0. a FRESH detached worktree at the landed commit, prepared by its POST_MERGE_PREP, whenever the landed tree's
+#         scripts/config.sh declares one: the gate needs an install the gate checkout may lack, and is left alone;
 #      1. the gate checkout, if it is ON <trunk> by name, clean, and contains the landed commit;
 #      2. else, if clean, the gate checkout DETACHED AT THE LANDED COMMIT, and left there (its
 #         installed dependencies survive a detach);
@@ -1230,7 +1232,18 @@ else
   _pm_ref="$(git -C "$GATE_WORKTREE" symbolic-ref -q --short HEAD 2>/dev/null || true)"
   _pm_was="${_pm_ref:-a detached HEAD at ${_pm_head:0:9}}"
   _pm_why=""
-  if [ "$_pm_ref" = "$DEFAULT_BRANCH" ] && _pm_clean "$GATE_WORKTREE" \
+  # A DECLARED PREP means the gate needs something installed, which the gate checkout may lack (a primary checkout whose work
+  # is all in worktrees never ran it): its reading would be a red the trunk does not have. So the reading is taken as the
+  # pre-merge one was, in a fresh worktree the prep prepares, and the gate checkout is neither moved nor prepared.
+  _pm_tmp="${TMPDIR:-/tmp}"; _pm_tmp="${_pm_tmp%/}"; _pm_declared=""
+  if _pm_cfg="$(mktemp "${_pm_tmp}/finish-pr-config.XXXXXX" 2>/dev/null)"; then
+    git -C "$MAIN_ROOT" show "${_pm_landed}:scripts/config.sh" > "$_pm_cfg" 2>/dev/null \
+      && _pm_declared="$(kit_declared_value "$_pm_cfg" POST_MERGE_PREP 2>/dev/null || true)"
+    rm -f "$_pm_cfg"
+  fi
+  if [ -n "$_pm_declared" ]; then
+    _pm_why="is not where the gate runs: the landed commit declares POST_MERGE_PREP, which prepares a fresh worktree (as it did the pre-merge one) and never this checkout"
+  elif [ "$_pm_ref" = "$DEFAULT_BRANCH" ] && _pm_clean "$GATE_WORKTREE" \
      && git -C "$GATE_WORKTREE" merge-base --is-ancestor "$_pm_landed" "$_pm_head" 2>/dev/null; then
     PM_TREE="$GATE_WORKTREE"
     PM_HOW="the gate checkout, already on ${DEFAULT_BRANCH} and containing the landed commit"
