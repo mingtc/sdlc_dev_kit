@@ -3002,7 +3002,8 @@ case_answer_state_reads_each_point_and_the_v1_wrapper_is_unchanged() {
 #   (k) a point, or a point's default, holding a newline: ask-point-multiline;
 #   (l) a question or a default with a line opening `**Points:**`, `- **P1:**`, `**Question id:**` or `**Parks card:**`: ask-format-line-in-question; a quoted one (`> `) is asked;
 #   (m) `--card A:P3` with two points, and `--card A:P2` with none: ask-card-point-unknown;
-#   (n) the same card twice: ask-card-repeated.
+#   (n) the same card twice: ask-card-repeated;
+#   (o) a point's default is written verbatim: one ending in '.', one holding a quote, a backslash and a leading dash.
 # =============================================================================
 case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
   cf_reset
@@ -3046,7 +3047,7 @@ case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
   # (b) two points, a card on each
   _v2_ask b --role Dev "Two things about the legacy export." --point "May the export drop the legacy column?" --default "keep it" --point "Is the 30-day window final?" --default "yes" --card "$A:P1" --card "$B:P2"
   if [ "$rc" -ne 0 ] || [ ! -f "$qf" ]; then cf "(b) the two-point ask exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"; else
-    grep -qxF -- '- **P1:** May the export drop the legacy column? *Default: keep it.*' "$qf" && grep -qxF -- '- **P2:** Is the 30-day window final? *Default: yes.*' "$qf" \
+    grep -qxF -- '- **P1:** May the export drop the legacy column? *Default:* keep it' "$qf" && grep -qxF -- '- **P2:** Is the 30-day window final? *Default:* yes' "$qf" \
       || cf "(b) the points list is not one line per point with its default: $(tr '\n' '|' < "$qf" | cut -c1-600)"
     awk -v a="$A" -v b="$B" '/^\*\*Question:\*\*/ { q = 1 } $0 == "**Parks card:** " a " (P1)" && !q { x++ } $0 == "**Parks card:** " b " (P2)" && !q { x++ } END { exit x != 2 }' "$qf" \
       || cf "(b) the two Parks lines with their points are not both above **Question:**: $(grep -n 'Parks\|^\*\*Question:' "$qf" | tr '\n' '|')"
@@ -3098,6 +3099,10 @@ case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
   _v2_refused m  2 ask-card-point-unknown --role Dev "Two?" --point "One?" --default a --point "Two?" --default b --card "$A:P3"
   _v2_refused m2 2 ask-card-point-unknown --role Dev "One?" --default a --card "$A:P2"
   _v2_refused n  2 ask-card-repeated      --role Dev "Two?" --point "One?" --default a --point "Two?" --default b --card "$A" --card "$A:P1"
-  finish "ask.sh writes a v2 question (its id, its points with their defaults, the cards parked on them above the question, the answer block naming the id) that kit_answer_state reads open until the block is filled (a-d); an id-less block appended below it is no answer at check-board [t] (e); a one-file channel stays v1 (f); and each misuse is refused with its own rule id, a Next and nothing written (g-n)"
+  local d1='keep it.' d2='-x "q" \ y'
+  _v2_ask o --role Dev "Verbatim?" --point "One?" --default "$d1" --point "Two?" --default "$d2"
+  [ "$rc" -eq 0 ] && grep -qxF -- "- **P1:** One? *Default:* $d1" "$qf" && grep -qxF -- "- **P2:** Two? *Default:* $d2" "$qf" \
+    || cf "(o) a default was not written verbatim (rc $rc): $(grep -- '^- \*\*P' "$qf" 2>/dev/null | tr '\n' '|')"
+  finish "ask.sh writes a v2 question (its id, its points with their defaults, the cards parked on them above the question, the answer block naming the id) that kit_answer_state reads open until the block is filled (a-d); an id-less block appended below it is no answer at check-board [t] (e); a one-file channel stays v1 (f); and each misuse is refused with its own rule id, a Next and nothing written (g-n); a default is written verbatim (o)"
   teardown
 }

@@ -441,10 +441,10 @@ QID=""; [ "$CHANNEL_IS_DIR" -eq 0 ] || QID="$(basename "$QFILE" .md)"
   if [ "$NPOINTS" -gt 1 ]; then
     printf '**Points:**\n'
     _j=0
-    while [ "$_j" -lt "$NPOINTS" ]; do printf -- '- **P%d:** %s *Default: %s.*\n' "$((_j + 1))" "${POINTS[$_j]}" "${PDEFS[$_j]%.}"; _j=$((_j + 1)); done
+    while [ "$_j" -lt "$NPOINTS" ]; do printf -- '- **P%d:** %s *Default:* %s\n' "$((_j + 1))" "${POINTS[$_j]}" "${PDEFS[$_j]}"; _j=$((_j + 1)); done
     printf '\n**Working default (provisional):** each point'"'"'s default above.\n\n'
   elif [ "$NPOINTS" -eq 1 ]; then
-    printf '**Points:**\n- **P1:** %s *Default: %s.*\n\n' "${POINTS[0]}" "${PDEFS[0]%.}"
+    printf '**Points:**\n- **P1:** %s *Default:* %s\n\n' "${POINTS[0]}" "${PDEFS[0]}"
   fi
   if [ "$NPOINTS" -gt 1 ]; then :
   elif [ "$DECISION_STATE" = "provisional" ]; then
