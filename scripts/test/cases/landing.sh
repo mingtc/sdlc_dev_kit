@@ -476,8 +476,13 @@ case_finish_pr_post_merge_moves_the_gate_checkout() {
 #        to read the gate checkout in place (commit or stash).
 #   (P3) a declared prep that exits 1 once the pre-merge gate has run: UNRUNNABLE (never FAIL), naming POST_MERGE_PREP, and
 #        the gate does not run.
-#   (P4) CLEAN gate checkout + a declared prep: the checkout is read in place after the
-#        merge, so the prep ran only for the pre-merge tree.
+#   (P4) CLEAN gate checkout + a declared prep: re-baselined from "read in place, the prep run only for the
+#        pre-merge tree". A declared prep means the gate needs an install, which the gate checkout may lack
+#        (a primary checkout whose work is all in worktrees never ran it), so the reading is taken as the
+#        pre-merge one was: a fresh worktree the prep prepares, the prep run twice, the checkout not moved.
+#   (P6) the false red this answers: a CLEAN primary checkout ON the trunk with NOTHING installed (no
+#        `.prepared`) + a declared prep: PASS from a prepared fresh worktree, never "FAIL ... may be red",
+#        and the checkout is neither moved nor prepared.
 #   (P5) NO declared prep + a POST_MERGE_PREP in the environment: not honoured — the
 #        declaration is the landed tree's, not the caller's.
 # =============================================================================
@@ -573,7 +578,7 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
   fi
   teardown
 
-  # --- (P4) CLEAN checkout + declared prep -> read in place, prep NOT run ----------
+  # --- (P4) CLEAN checkout + declared prep -> a fresh worktree it prepares; the checkout not moved
   _fpr_prep_sandbox 964 "$prep_ok"
   git -C "$SB_WORK" checkout -q "$FPR_PM_BR" >/dev/null 2>&1
   _fpr_prep_run 964
@@ -581,11 +586,37 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
     cf "(P4) the landing did not complete (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
   else
     printf '%s\n' "$FPR_PM_OUT" | grep -x 'POST_MERGE_GATE: PASS' >/dev/null \
-      || _control_did_not_run "(P4) get the clean gate checkout to read PASS"
-    printf '%s\n' "$FPR_PM_OUT" | grep -i 'fresh worktree' >/dev/null \
-      && cf "(P4) a clean gate checkout was not read in place"
-    [ "$(wc -l < "$PM_PREP_LOG" | tr -d ' ')" -eq 1 ] \
-      || cf "(P4) the prep ran against a gate checkout that was read in place (expected the pre-merge tree's run only): $(tr '\n' '|' < "$PM_PREP_LOG")"
+      || _control_did_not_run "(P4) get the prepared reading to read PASS"
+    printf '%s\n' "$FPR_PM_OUT" | grep 'prepared the fresh worktree with POST_MERGE_PREP' >/dev/null \
+      || cf "(P4) a clean gate checkout with a declared prep was not read in a fresh worktree the prep prepared: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'post-merge verify' | tr '\n' '|')"
+    [ "$(wc -l < "$PM_PREP_LOG" | tr -d ' ')" -eq 2 ] \
+      || cf "(P4) the prep ran $(wc -l < "$PM_PREP_LOG" | tr -d ' ') time(s), expected twice (pre-merge tree, post-merge tree): $(tr '\n' '|' < "$PM_PREP_LOG")"
+    # the landing's branch deletion switches a clean checkout on the branch to the trunk; the reading must not then detach it
+    git -C "$SB_WORK" symbolic-ref -q HEAD >/dev/null 2>&1 \
+      || cf "(P4) the post-merge reading detached the gate checkout although it read a fresh worktree (HEAD $(git -C "$SB_WORK" rev-parse --short HEAD))"
+  fi
+  teardown
+
+  # --- (P6) CLEAN primary ON the trunk, nothing installed, declared prep -> PASS, never "may be red"
+  local head0
+  _fpr_prep_sandbox 966 "$prep_ok"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  rm -f "$SB_WORK/.prepared"
+  head0="$(git -C "$SB_WORK" rev-parse HEAD)"
+  _fpr_prep_run 966
+  if [ "$FPR_PM_RC" -ne 0 ]; then
+    cf "(P6) the landing did not complete (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
+  else
+    printf '%s\n' "$FPR_PM_OUT" | grep -x 'POST_MERGE_GATE: FAIL' >/dev/null \
+      && cf "(P6) a green trunk read in an unprepared primary checkout is reported FAIL: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'post-merge verify' | tr '\n' '|')"
+    printf '%s\n' "$FPR_PM_OUT" | grep 'may be red' >/dev/null && cf "(P6) the output says the trunk may be red"
+    printf '%s\n' "$FPR_PM_OUT" | grep -x 'POST_MERGE_GATE: PASS' >/dev/null \
+      || cf "(P6) the prepared reading of a green trunk is not PASS: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'POST_MERGE_GATE|post-merge verify' | tr '\n' '|')"
+    printf '%s\n' "$FPR_PM_OUT" | grep 'POST_MERGE_PREP' | grep -i 'fresh worktree' >/dev/null \
+      || cf "(P6) the output does not say the reading went to a fresh worktree because POST_MERGE_PREP is declared: $(printf '%s\n' "$FPR_PM_OUT" | grep -i 'gate checkout' | tr '\n' '|')"
+    [ "$(git -C "$SB_WORK" symbolic-ref -q --short HEAD 2>/dev/null)" = "$SB_TRUNK" ] \
+      || cf "(P6) the primary checkout was taken off $SB_TRUNK (ref '$(git -C "$SB_WORK" symbolic-ref -q --short HEAD 2>/dev/null)', HEAD $(git -C "$SB_WORK" rev-parse --short HEAD), was ${head0:0:7})"
+    [ -e "$SB_WORK/.prepared" ] && cf "(P6) the prep ran in the primary checkout; it prepares only the fresh trees the gate runs in"
   fi
   teardown
 
@@ -603,7 +634,7 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
   fi
   teardown
 
-  finish "finish-pr.sh: a fresh post-merge worktree is prepared by the landed tree's declared POST_MERGE_PREP and the reading says so (P1), nothing runs when none is declared and the note says to commit or stash (P2), a failed prep reads UNRUNNABLE and the gate does not run (P3), a gate checkout read in place is never prepared (P4), and an environment-supplied prep is ignored (P5)"
+  finish "finish-pr.sh: a fresh post-merge worktree is prepared by the landed tree's declared POST_MERGE_PREP and the reading says so (P1), nothing runs when none is declared and the note says to commit or stash (P2), a failed prep reads UNRUNNABLE and the gate does not run (P3), a declared prep sends a clean checkout's reading to a fresh worktree it prepares, never moving or preparing the checkout (P4), so an unprepared primary on a green trunk reads PASS, not "may be red" (P6), and an environment-supplied prep is ignored (P5)"
 }
 
 case_finish_pr_post_merge_names_the_dirty_paths() {
