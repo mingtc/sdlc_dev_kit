@@ -2731,7 +2731,11 @@ fi
 #     unreconciled.
 #     History is read from the same ref as the rest of the arm; where none is readable (a tree with no
 #     commit, or the ref missing) any citation counts and the arm says so. Each finding names the card the
-#     question parks (its `**Parks card:**` line), else says none is named. Reports only, like
+#     question parks (its `**Parks card:**` line), else says none is named. A v2 question (process/contracts/ask.md
+#     § 5a) is read per point: each answered point is listed as `<path>#P<n>` with the cards parked on it, and is
+#     reconciled by a register line citing `<path>#P<n>` (the bare path when it has one point) at or after the
+#     commit that answered that point; an ambiguous answer, a header naming another id and a block appended with
+#     no id are named for the principal to fix. A v1 file (no id) is read as above. Reports only, like
 #     [k]/[m]/[n]/[o]/[q]/[r]/[s]: the owner is the Orchestrator's PM-hat leg, not this report. A
 #     channel that is one file holds several questions and no answer can be tied to one of them: the
 #     arm says so and lists nothing. Findings are single `⚠` lines so they survive the session-start
@@ -2776,15 +2780,126 @@ T_REGS
   if [ -n "$CB_REF" ]; then t_href="$CB_REF"
   elif git -C "$REPO_ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then t_href="HEAD"; fi
   [ -n "$t_href" ] || echo "      – no commit history is readable in this source: a register citation counts wherever it sits, including one written before the answer"
-  t_read=0; t_found=0
+  # A v2 question (process/contracts/ask.md § 5a) is a `**Question id:**` line above the file's LAST `**To answer:**`, as kit_answer_present reads one.
+  t_v2() { tr -d '\r' | LC_ALL=C awk '!q && /^\*\*Question id:\*\*/ { q = NR } /^\*\*To answer:\*\*/ { ta = NR } END { exit !(q && (!ta || q < ta)) }'; }
+  # The points a question's text (stdin) answers, one a line: a v2 file's answered P<n> (kit_answer_state), a v1 file's `1` (kit_answer_present, as before).
+  t_aset() {
+    local in; in="$(cat)"
+    if printf '%s\n' "$in" | t_v2; then printf '%s\n' "$in" | kit_answer_state | awk -F'\t' '$2 == "answered" { print $1 }'
+    else printf '%s\n' "$in" | kit_answer_present; fi
+  }
+  # t_more <set> <set>: 0 when the first holds a point the second does not.
+  t_more() {
+    local x
+    while IFS= read -r x; do
+      [ -n "$x" ] || continue
+      case $'\n'"$2"$'\n' in *$'\n'"$x"$'\n'*) ;; *) return 0 ;; esac
+    done <<T_SET
+$1
+T_SET
+    return 1
+  }
+  # hit(): a line naming p; with d=1, p not followed by a digit, so `<path>#P1` is no citation of `<path>#P12`.
+  T_HIT='function hit(s,   i, r) { if (!d) return index(s, p); while ((i = index(s, p)) > 0) { r = substr(s, i + length(p), 1); if (r !~ /[0-9]/) return 1; s = substr(s, i + length(p)) } return 0 }'
+  # t_cites <token> <d> <answer commit>: 0 when a register cites <token> in a line that a commit which is, or descends from, the answer's commit added.
+  t_cites() {
+    local tok="$1" d="$2" t_ans="$3" t_rpath t_c t_re
+    t_re="$(printf '%s' "$tok" | sed 's/[][\\.*^$+?(){}|]/\\&/g')"
+    while IFS= read -r t_rpath; do
+      [ -n "$t_rpath" ] || continue
+      if [ "$d" = 1 ]; then LC_ALL=C awk -v p="$tok" -v d=1 "$T_HIT"' hit($0) { f = 1; exit } END { exit !f }' "$CB_TREE/$t_rpath" 2>/dev/null || continue
+      else grep -qF -- "$tok" "$CB_TREE/$t_rpath" 2>/dev/null || continue; fi
+      [ -n "$t_href" ] || return 0
+      [ -n "$t_ans" ] || continue
+      while IFS= read -r t_c; do
+        [ -n "$t_c" ] || continue
+        if git -C "$REPO_ROOT" merge-base --is-ancestor "$t_ans" "$t_c" 2>/dev/null; then return 0; fi
+      done <<T_COMMITS
+$(git -C "$REPO_ROOT" log -G"$t_re" -p -U0 --no-color --format='commit %H' "$t_href" -- "$t_rpath" 2>/dev/null \
+    | CB_RD_WHAT="the history of $t_rpath for $tok" cb_awk -v p="$tok" -v d="$d" -v hdr="+++ b/$t_rpath" "$T_HIT"' /^commit [0-9a-f]+$/ { h = $2; next } $0 == hdr { next } /^\+/ && index($0, p) && hit($0) { print h }' | sort -u)
+T_COMMITS
+    done <<T_CITES
+$t_regs
+T_CITES
+    return 1
+  }
+  # t_parks <file> [P<n>]: the cards its `**Parks card:**` lines above `**Question:**` park on that point (every line, with no point given), comma-joined.
+  t_parks() {
+    tr -d '\r' < "$1" | LC_ALL=C awk -v k="${2:-}" '/^\*\*Question:\*\*/ { exit } /^\*\*Parks card:\*\*/ { s = $0; sub(/^\*\*Parks card:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s)
+      c = s; sub(/[ \t].*/, "", c); r = substr(s, length(c) + 1); gsub(/^[ \t]+/, "", r)
+      if (k == "" || r == "" || r == "(" k ")") o = o (o == "" ? "" : ", ") (k == "" || r != "(" k ")" && r != "" ? s : c) } END { print o }'
+  }
+  # A v2 question, read per point: each answered point is reconciled by a register line citing `<path>#P<n>` (the bare path when it has one point) at or after
+  # the commit that answered THAT point; an ambiguous answer, a header naming another id and a block appended with no id are named, for the principal to fix.
+  t_v2_report() {
+    local f="$1" rel="$2" st k s n qid hid cards amb="" open=0 ans=0 tok d cm k2
+    st="$(kit_answer_state "$f" 2>/dev/null)" || { cb_rd_note "the answer reader exited non-zero on $rel"; return 0; }
+    n="$(printf '%s\n' "$st" | awk 'NF' | wc -l | tr -d ' ')"
+    qid="$(tr -d '\r' < "$f" | LC_ALL=C awk '/^\*\*Question id:\*\*/ { s = $0; sub(/^\*\*Question id:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print s; exit }')"
+    hid="$(tr -d '\r' < "$f" | LC_ALL=C awk '/^\*\*To answer:\*\*/ { h = "" } /^\*\*Answer/ { h = $0 } END { print h }')"
+    cards="$(t_parks "$f")"
+    case $'\n'"$st" in *$'\t'wrong-id*)
+      echo "      ⚠ $rel — card: ${cards:-no card named} — its answer block answers another question (its header does not name this file's id, $qid), so it answers nothing here: the principal fills the block whose header ends \`to $qid\`"
+      t_fix=$((t_fix + 1)); return 0 ;;
+    esac
+    while IFS=$'\t' read -r k s; do
+      case "$s" in ambiguous) amb="${amb:+$amb, }$k" ;; answered) ans=$((ans + 1)) ;; open) open=$((open + 1)) ;; esac
+    done <<T_ST
+$st
+T_ST
+    if [ "$ans" -eq 0 ] && [ -z "$amb" ]; then
+      case "${hid#\*\*Answer}" in *"**"*)
+        case "$hid" in *" to $qid"*) : ;; *)
+          echo "      ⚠ $rel — card: ${cards:-no card named} — its last **Answer block names no question id, so it is not read and every point is open: the principal fills the answer block above, the one ask.sh wrote, whose header names the question's id, moving the answer into its \`P<n>:\` lines"
+          t_fix=$((t_fix + 1)) ;;
+        esac ;;
+      esac
+      return 0
+    fi
+    if [ -n "$amb" ]; then
+      echo "      ⚠ $rel — card: ${cards:-no card named} — ambiguous for $amb: its answer block holds text on no point's line, and the question has $n points; the principal must answer per point, one \`P<n>:\` line each"
+      t_fix=$((t_fix + 1))
+    fi
+    # The commit that answered each point: the first, oldest first, whose copy answers it (every commit of the file: filling a point's line changes no `**Answer` line).
+    local firsts=""
+    if [ -n "$t_href" ]; then
+      while IFS= read -r cm; do
+        [ -n "$cm" ] || continue
+        while IFS= read -r k2; do
+          [ -n "$k2" ] || continue
+          case $'\n'"$firsts" in *$'\n'"$k2 "*) ;; *) firsts="$firsts"$'\n'"$k2 $cm" ;; esac
+        done <<T_PTS
+$(git -C "$REPO_ROOT" show "$cm:$rel" 2>/dev/null | kit_answer_state | awk -F'\t' '$2 == "answered" { print $1 }')
+T_PTS
+      done <<T_ANSC
+$(git -C "$REPO_ROOT" log --reverse --format=%H "$t_href" -- "$rel" 2>/dev/null)
+T_ANSC
+    fi
+    while IFS=$'\t' read -r k s; do
+      [ "$s" = answered ] || continue
+      if [ "$n" -eq 1 ]; then tok="$rel"; d=0; else tok="$rel#$k"; d=1; fi
+      cm="$(printf '%s\n' "$firsts" | awk -v k="$k" '$1 == k { print $2; exit }')"
+      t_cites "$tok" "$d" "$cm" && continue
+      if [ "$n" -eq 1 ]; then
+        echo "      ⚠ $rel — card: ${cards:-no card named} — answered, ${t_reg_names} does not cite it since the answer"
+      else
+        k2="$(t_parks "$f" "$k")"
+        echo "      ⚠ $tok — card: ${k2:-no card named} — answered, ${t_reg_names} does not cite $tok since the answer"
+      fi
+      t_found=$((t_found + 1))
+    done <<T_ST
+$st
+T_ST
+  }
+  t_read=0; t_found=0; t_fix=0
   for t_f in "$CB_TREE/$t_dir"/*-ask.md; do
     [ -f "$t_f" ] || continue
     t_read=$((t_read + 1))
     t_rel="$t_dir/${t_f##*/}"
+    if t_v2 < "$t_f"; then t_v2_report "$t_f" "$t_rel"; continue; fi
     t_has="$(kit_answer_present "$t_f" 2>/dev/null)" || cb_rd_note "the answer reader exited non-zero on $t_rel"
     [ -n "$t_has" ] || continue
-    t_cited=0; t_ans=""
-    t_re="$(printf '%s' "$t_rel" | sed 's/[][\\.*^$+?(){}|]/\\&/g')"
+    t_ans=""
     # The answer's commit is the first whose copy of the file holds an answer by the same reader: a line
     # of the question's own that opens `**Answer` makes no commit the answer's.
     if [ -n "$t_href" ]; then
@@ -2796,23 +2911,7 @@ T_REGS
 $(git -C "$REPO_ROOT" log --reverse -G'^\*\*Answer' --format=%H "$t_href" -- "$t_rel" 2>/dev/null)
 T_ANSC
     fi
-    while IFS= read -r t_rpath; do
-      [ -n "$t_rpath" ] || continue
-      grep -qF -- "$t_rel" "$CB_TREE/$t_rpath" 2>/dev/null || continue
-      if [ -z "$t_href" ]; then t_cited=1; break; fi
-      [ -n "$t_ans" ] || continue
-      while IFS= read -r t_c; do
-        [ -n "$t_c" ] || continue
-        if git -C "$REPO_ROOT" merge-base --is-ancestor "$t_ans" "$t_c" 2>/dev/null; then t_cited=1; break; fi
-      done <<T_COMMITS
-$(git -C "$REPO_ROOT" log -G"$t_re" -p -U0 --no-color --format='commit %H' "$t_href" -- "$t_rpath" 2>/dev/null \
-    | CB_RD_WHAT="the history of $t_rpath for $t_rel" cb_awk -v p="$t_rel" -v hdr="+++ b/$t_rpath" '/^commit [0-9a-f]+$/ { h = $2; next } $0 == hdr { next } /^\+/ && index($0, p) { print h }' | sort -u)
-T_COMMITS
-      [ "$t_cited" -eq 0 ] || break
-    done <<T_CITES
-$t_regs
-T_CITES
-    [ "$t_cited" -eq 0 ] || continue
+    t_cites "$t_rel" 0 "$t_ans" && continue
     t_card="$(cb_awk '/^\*\*Parks card:\*\*/ { sub(/^\*\*Parks card:\*\*[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }' "$t_f" 2>/dev/null)" || t_card="unread: its reader failed"
     echo "      ⚠ $t_rel — card: ${t_card:-no card named} — answered, ${t_reg_names} does not cite it since the answer"
     t_found=$((t_found + 1))
@@ -2831,11 +2930,11 @@ T_CITES
       [ -n "$t_n" ] || continue
       t_rel="$t_dir/$t_n"
       t_remote_blob="$(git -C "$REPO_ROOT" show "$CB_REF:$t_rel" 2>/dev/null || true)"
-      [ -z "$(printf '%s\n' "$t_remote_blob" | kit_answer_present)" ] || continue
+      t_rset="$(printf '%s\n' "$t_remote_blob" | t_aset)"
       t_lref_blob="$(git -C "$REPO_ROOT" show "$t_lref:$t_rel" 2>/dev/null || true)"
       t_wt_blob="$(cat "$REPO_ROOT/$t_rel" 2>/dev/null || true)"
-      if [ -n "$(printf '%s\n' "$t_lref_blob" | kit_answer_present)" ]; then t_state="committed, unpushed"
-      elif [ -n "$(printf '%s\n' "$t_wt_blob" | kit_answer_present)" ]; then
+      if t_more "$(printf '%s\n' "$t_lref_blob" | t_aset)" "$t_rset"; then t_state="committed, unpushed"
+      elif t_more "$(printf '%s\n' "$t_wt_blob" | t_aset)" "$t_rset"; then
         if [ -n "$(git -C "$REPO_ROOT" status --porcelain -- "$t_rel" 2>/dev/null)" ]; then t_state="uncommitted"
         else t_state="committed on a branch other than $CB_TRUNK"; fi
       else continue; fi
@@ -2860,7 +2959,7 @@ T_NAMES
     cb_rd_say "      "   # a dead reader makes the list above unreliable: no dispatch line over it
   elif [ "$t_found" -gt 0 ]; then
     echo "      The Orchestrator dispatches the PM-hat leg for each (.claude/roles/orchestrator.md § An answered question is ready work)."
-  elif [ "$t_local" -eq 0 ]; then
+  elif [ "$t_local" -eq 0 ] && [ "$t_fix" -eq 0 ]; then
     echo "      ✓ none: $t_read question file(s) read in $t_dir/"
   fi
 fi

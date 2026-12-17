@@ -7557,3 +7557,138 @@ case_check_board_f7_says_when_it_did_not_run_and_when_the_trunk_ref_is_absent() 
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — check-board's [t] reads a v2 question (process/contracts/ask.md § 5a) per point, and reports a
+# v1 file exactly as before.
+#
+# A two-point question parks one card on each point. Rows: (a) nothing answered: not listed;
+# (b) P1 filled, the header left as ask.sh wrote it (no `**Answer` line changes, so the answer's
+# commit is found per point, not by an `**Answer` diff): `<path>#P1` listed with P1's card only, and no
+# line for P2; (c) a register citing the bare path, or `<path>#P12`, leaves P1 listed; one citing
+# `<path>#P1` reconciles it; (d) P2 filled and not committed: named as answered but not on the trunk;
+# (e) P2 pushed: `<path>#P2` listed with P2's card; (f) text on the header line alone: ambiguous, with
+# "answer per point", and not listed as answered; (g) a v1-habit block appended with no id: named,
+# with the gate's remedy (fill the block ask.sh wrote); (h) a header naming another id: "answers another
+# question"; (i) v1 files, hand-planted (no `**Question id:**`): a real answer and a placeholder answer
+# both listed by bare path in the old words, a citation of the bare path reconciles, and an uncommitted
+# v1 answer is named as before. No row moves the verdict.
+# =============================================================================
+case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before() {
+  cf_reset
+  make_sandbox
+  _ask_fill_pm "$SB_WORK"
+  mkdir -p "$SB_WORK/requirements"
+  printf '# DECISIONS.md\n\n## A. test bucket\n\n### D-01 — an unrelated ruling\n\n**Ruling.** Keep it small.\n**Why.** Because.\n**Provenance.** 2026-01-01, no work item.\n\n---\n' > "$SB_WORK/requirements/DECISIONS.md"
+  local c1="$SB_PREFIX-870" c2="$SB_PREFIX-871" c3="$SB_PREFIX-872"
+  seed_issue blocked "$c1" first chore "First waits on P1"
+  seed_issue blocked "$c2" second chore "Second waits on P2"
+  publish_sandbox
+  _verdict() { printf '%s\n' "$1" | grep '^── board-drift'; }
+  _qpath() { local q="$1"; printf 'dev/questions/%s' "${q#*/dev/questions/}"; }
+  _ruling() { printf '\n### %s — a ruling\n\n**Ruling.** As asked.\n**Why.** Because.\n**Provenance.** 2026-12-15, asked in %s; no work item.\n\n---\n' "$1" "$2" >> "$SB_WORK/requirements/DECISIONS.md"; }
+  _fillp() { sed -i.bak "s/^$2: <yes | no | your words>\$/$2: $3/" "$1" && rm -f "$1.bak"; }
+  _ask2() {  # <rec> [--card …]… — a two-point question; prints its file
+    local rec="$1" o; shift
+    o="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/$rec" ./scripts/ask.sh --role PM "Two things?" --point "Keep it?" --default "Yes." --point "Ship it?" --default "No." "$@" 2>&1 )" \
+      || _fixture_die "case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before: ask.sh refused: $o"
+    printf '%s\n' "$o" | sed -n 's/^ask.sh: question written to //p'
+  }
+  local q1 r1 qa ra qh rh qw rw out sec v_clean
+  q1="$(_ask2 rec1 --card "$c1:P1" --card "$c2:P2")"; r1="$(_qpath "$q1")"
+  [ -f "$q1" ] || _fixture_die "case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before: no question file: '$q1'"
+  grep -q '^\*\*Question id:\*\*' "$q1" || _fixture_die "the question file is not v2 (no **Question id:**): $(cat "$q1")"
+  publish_sandbox
+
+  # (a) nothing answered
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" >/dev/null && cf "(a) an unanswered v2 question is listed: $sec"
+  v_clean="$(_verdict "$out")"
+
+  # (b) P1 filled, the header untouched
+  _fillp "$q1" P1 "Yes, keep it."; publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1#P1 — card: $c1 — answered" >/dev/null \
+    || cf "(b) P1's answer is not listed as '$r1#P1 — card: $c1 — answered': $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1#P1" | grep -F "$c2" >/dev/null && cf "(b) P1's line names $c2, which parks P2: $sec"
+  printf '%s\n' "$sec" | grep -F "$r1#P2" >/dev/null && cf "(b) the open P2 is listed: $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1 — " >/dev/null && cf "(b) a bare-path line is printed for a two-point question: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] || cf "(b) [t] moved the verdict: '$v_clean' before, '$(_verdict "$out")' after"
+
+  # (c) citations: the bare path and #P12 leave P1 listed; #P1 reconciles it
+  _ruling D-02 "$r1"; publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1#P1" >/dev/null || cf "(c) a citation of the bare path reconciled P1 of a two-point question: $sec"
+  _ruling D-03 "$r1#P12"; publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1#P1" >/dev/null || cf "(c) a citation of $r1#P12 reconciled P1: $sec"
+  _ruling D-04 "$r1#P1"; publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1#P1" >/dev/null && cf "(c) P1 is still listed after a register line cites $r1#P1: $sec"
+
+  # (d) P2 filled, not committed
+  _fillp "$q1" P2 "No, not yet."
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" | grep -F "answered but not on origin/$SB_TRUNK" | grep -F '(uncommitted)' >/dev/null \
+    || cf "(d) P2's uncommitted answer is not named (the trunk already holds P1's): $sec"
+
+  # (e) P2 pushed
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1#P2 — card: $c2 — answered" >/dev/null \
+    || cf "(e) P2's answer is not listed as '$r1#P2 — card: $c2 — answered': $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1#P1" >/dev/null && cf "(e) the reconciled P1 is listed again: $sec"
+
+  # (f) ambiguous: text on the header line, no point's line filled
+  qa="$(_ask2 rec2 --card "$c1")"; ra="$(_qpath "$qa")"
+  sed -i.bak 's/^\(\*\*Answer (<YYYY-MM-DD>, <who>) to .*:\*\*\)$/\1 Yes./' "$qa"; rm -f "$qa.bak"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$ra" | grep -F 'ambiguous' | grep -F 'answer per point' >/dev/null \
+    || cf "(f) the ambiguous answer is not named with 'answer per point': $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$ra" | grep -F -- '— answered' >/dev/null && cf "(f) the ambiguous answer is listed as answered: $sec"
+
+  # (g) the v1 habit: a block appended with no id
+  qh="$(_ask2 rec3 --card "$c1")"; rh="$(_qpath "$qh")"
+  printf '\n**Answer (2026-12-15, <owner>):** Yes to both.\n' >> "$qh"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$rh" | grep -F 'names no question id' | grep -F 'fills the answer block above, the one ask.sh wrote' >/dev/null \
+    || cf "(g) the appended block with no id is not named with the gate's remedy: $sec"
+
+  # (h) a header naming another question's id
+  qw="$(_ask2 rec4 --card "$c1")"; rw="$(_qpath "$qw")"
+  sed -i.bak 's/^\(\*\*Answer (<YYYY-MM-DD>, <who>) to \).*:\*\*$/\12026-01-01T000000Z-PM-ask:**/' "$qw"; rm -f "$qw.bak"
+  _fillp "$qw" P1 "Yes."; _fillp "$qw" P2 "Yes."
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$rw" | grep -F 'answers another question' >/dev/null \
+    || cf "(h) a header naming another id is not named as answering another question: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] || cf "(h) [t] moved the verdict: '$v_clean' before, '$(_verdict "$out")' after"
+
+  # (i) v1 files, as before
+  local v1="dev/questions/2026-10-01T000000Z-PM-ask.md" v1p="dev/questions/2026-10-02T000000Z-PM-ask.md" v1u="dev/questions/2026-10-03T000000Z-PM-ask.md" f
+  for f in "$v1" "$v1p" "$v1u"; do
+    printf '# Question\n\n**Asked by:** PM\n**Parks card:** %s\n\n**Question:** Old style?\n\n**Default:** Yes.\n\n**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`.\n' "$c3" > "$SB_WORK/$f"
+  done
+  printf '\n**Answer (2026-10-02, <owner>):** No.\n' >> "$SB_WORK/$v1"
+  printf '\n**Answer (<YYYY-MM-DD>, <who>):** <the answer>\n' >> "$SB_WORK/$v1p"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$v1 — card: $c3 — answered, " | grep -F 'does not cite it since the answer' >/dev/null \
+    || cf "(i) the answered v1 file is not listed in the old words: $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$v1p — card: $c3 — answered, " >/dev/null \
+    || cf "(i) the v1 placeholder answer is not listed as before (a v1 file reads as it always has): $sec"
+  printf '%s\n' "$sec" | grep -F "$v1#" >/dev/null && cf "(i) a v1 file is listed per point: $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$v1u" >/dev/null && cf "(i) the unanswered v1 file is listed: $sec"
+  _ruling D-05 "$v1"; printf '\n**Answer (2026-10-04, <owner>):** Maybe.\n' >> "$SB_WORK/$v1u"
+  git -C "$SB_WORK" add requirements/DECISIONS.md >/dev/null 2>&1; sbcommit -m "[PM] D-05" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$v1 — " >/dev/null && cf "(i) the cited v1 file is still listed: $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$v1u" | grep -F "answered but not on origin/$SB_TRUNK" | grep -F '(uncommitted)' >/dev/null \
+    || cf "(i) the uncommitted v1 answer is not named as before: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] || cf "(i) [t] moved the verdict: '$v_clean' before, '$(_verdict "$out")' after"
+
+  finish "arm (t) reads a v2 question per point: a point answered (found per point, not by an **Answer diff) is listed as <path>#P<n> with the card that parks it, a citation of <path>#P<n> reconciles it and the bare path or #P12 does not, a point answered only here is named, an ambiguous answer says answer per point, an appended block with no id is named with the gate's remedy, a header naming another id answers another question; a v1 file is listed and reconciled by its bare path as before"
+  teardown
+}
