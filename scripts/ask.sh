@@ -5,7 +5,8 @@
 # nobody is watching names the principal and the channel; `.claude/roles/dev.md` § Getting
 # blocked and `process/doctrine/orchestration.md` § A.5's unattended corollary both point here.
 #
-# ./scripts/ask.sh --role <role> "<question>" --default "<working default>" [--decision D-NN] [--card <ID>]
+# ./scripts/ask.sh --role <role> "<question>" --default "<working default>" [--decision D-NN] [--card <ID>[:P<n>]]…
+# ./scripts/ask.sh --role <role> "<question>" --point "<text>" --default "<default>" [--point … --default …]… [--card <ID>[:P<n>]]…
 #
 # It, in order:
 #   1. writes the question in the channel PROJECT.md declares, a path inside the repository:
@@ -16,8 +17,10 @@
 #      link to a place outside the repository, is refused. Each question carries
 #      the asker, the time, the card it parks (if --card named one), the question, the working
 #      default, how the answer is recorded (the register entry, if --decision named one; the file
-#      itself, if not) and how to answer in this file: one `**Answer (...)**` block
-#      at its end. Who lands the answer, and when it counts as reconciled:
+#      itself, if not) and how to answer in this file. In a directory channel the file is v2
+#      (process/contracts/ask.md § 5a): its id (the file's stem), its points, and the answer block
+#      the principal fills, one `P<n>:` line per point; a file channel gets the v1 form, one
+#      `**Answer (...)**` block added at its end. Who lands the answer, and when it counts as reconciled:
 #      .claude/roles/orchestrator.md § An answered question is ready work.
 #   2. with --decision D-NN naming a WITHDRAWN entry (no current ruling — DECISIONS.md
 #      § The THIRD state): records the working default as PROVISIONAL, amending that entry's
@@ -51,12 +54,17 @@
 # Options:
 #   --role <role>        who is asking — one of this project's declared roles, and not the
 #                         declared principal (PROJECT.md `principal:`). Required.
-#   --default "<text>"   the working default to proceed under. Required.
+#   --default "<text>"   the working default to proceed under. Required: once for the question, or
+#                         once after each --point for that point (then not before the first).
 #   --decision <D-NN>    the requirements/DECISIONS.md entry this question could overturn (an id of the
 #                         shape REGISTERS declares for it). Optional; without it the question file alone carries the default.
-#   --card <ID>          the card this question parks (a card in `blocked/` on it, or about to be):
-#                         recorded in the question file so a later reader can tie the answer to the
-#                         card. Optional; a question that parks no card is legal. Name the question
+#   --point "<text>"     one point the answer rules on its own, P1, P2, … in order; each takes the
+#                         --default after it. Optional and repeatable; with none the question is
+#                         one point, P1. Needs a directory channel.
+#   --card <ID>[:P<n>]   a card this question parks (a card in `blocked/` on it, or about to be),
+#                         on point P<n>, or on every point without it: recorded in the question file
+#                         so a later reader can tie the answer to the card. Optional and repeatable,
+#                         each card once; a question that parks no card is legal. Name the question
 #                         file in the move's `--note` too.
 #   -h, --help            this text.
 #
@@ -98,12 +106,22 @@ need_val() {
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 
 ROLE=""; DEFAULT_TXT=""; DECISION=""; QUESTION=""; CARD=""
+POINTS=(); PDEFS=(); CARDS=(); DEFAULT_TWICE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --role)     need_val "$@"; ROLE="$2"; shift 2 ;;
-    --default)  need_val "$@"; DEFAULT_TXT="$2"; shift 2 ;;
+    --default)  need_val "$@"
+                # before the first --point it is the question's; after one, that point's
+                if [ "${#POINTS[@]}" -eq 0 ]; then DEFAULT_TXT="$2"
+                else
+                  _pl=$(( ${#POINTS[@]} - 1 ))
+                  [ -z "${PDEFS[$_pl]}" ] || DEFAULT_TWICE="P$(( _pl + 1 ))"
+                  PDEFS[$_pl]="$2"
+                fi
+                shift 2 ;;
+    --point)    need_val "$@"; POINTS[${#POINTS[@]}]="$2"; PDEFS[${#PDEFS[@]}]=""; shift 2 ;;
     --decision) need_val "$@"; DECISION="$2"; shift 2 ;;
-    --card)     need_val "$@"; CARD="$2"; shift 2 ;;
+    --card)     need_val "$@"; CARDS[${#CARDS[@]}]="$2"; shift 2 ;;
     -*) kit_refuse 2 ask-unknown-option "Error: unknown option: $1" "Next: run $(basename "$0") --help, then re-run with one of the options it lists." ;;
     *)
       if [ -z "$QUESTION" ]; then QUESTION="$1"; shift
@@ -118,7 +136,31 @@ done
 [ -n "$QUESTION" ] || kit_refuse 2 ask-no-question \
   "Error: no question given." \
   "Next: re-run with the question as a quoted argument, e.g. ./scripts/ask.sh --role <role> \"<question>\" --default \"<working default>\"."
-[ -n "$DEFAULT_TXT" ] || kit_refuse 2 ask-no-default \
+NPOINTS="${#POINTS[@]}"
+if [ "$NPOINTS" -gt 0 ]; then
+  # THE POINTS (process/contracts/ask.md § 5a): one line each in the file, so one line each here, and each with the default the session proceeds under for it.
+  [ -z "$DEFAULT_TXT" ] || kit_refuse 2 ask-default-not-per-point \
+    "Error: a --default comes before the first --point. With points, each --default belongs to the --point before it, so this one would be no point's. Nothing was written." \
+    "Next: put each --default right after its --point (--point \"<text>\" --default \"<default>\"), then re-run."
+  [ -z "$DEFAULT_TWICE" ] || kit_refuse 2 ask-default-not-per-point \
+    "Error: $DEFAULT_TWICE has two --default values; a point has one. Nothing was written." \
+    "Next: give each --point exactly one --default after it, then re-run."
+  _i=0
+  while [ "$_i" -lt "$NPOINTS" ]; do
+    case "${POINTS[$_i]}${PDEFS[$_i]}" in *$'\n'*|*$'\r'*) kit_refuse 2 ask-point-multiline \
+      "Error: P$((_i + 1)) or its --default holds a line break; a point is one line in the question file. Nothing was written." \
+      "Next: put each point and its default on one line (or ask the longer part as the question itself), then re-run." ;; esac
+    [ -n "${PDEFS[$_i]}" ] || kit_refuse 2 ask-point-no-default \
+      "Error: P$((_i + 1)) (\"${POINTS[$_i]}\") has no --default: what does the session proceed under for it while it waits?" \
+      "Next: put --default \"<working default>\" right after that --point, then re-run."
+    _i=$((_i + 1))
+  done
+  [ "$NPOINTS" -lt 2 ] || [ -z "$DECISION" ] || kit_refuse 2 ask-decision-with-points \
+    "Error: --decision with $NPOINTS points: the register entry takes ONE working default, and this question has one per point. Nothing was written." \
+    "Next: ask the point that entry rules as a question of its own with --decision, and the rest without it; or leave --decision off."
+  [ "$NPOINTS" -ne 1 ] || DEFAULT_TXT="${PDEFS[0]}"
+fi
+[ "$NPOINTS" -gt 0 ] || [ -n "$DEFAULT_TXT" ] || kit_refuse 2 ask-no-default \
   "Error: no --default \"<working default>\": what does the session proceed under while it waits?" \
   "Next: re-run with --default \"<what this session proceeds under while it waits>\"." \
   "      A question with no working default is a blocked session, not an ask: if nothing can be done under any default, stop and hand off with the question in your report."
@@ -126,11 +168,20 @@ done
 # A QUESTION MUST NOT CARRY A LINE THAT OPENS `**Answer`: in a question file that line is the principal's answer block. The reader counts an answer only after the
 # file's own `**To answer:**` line, so such a line is no answer to it, but a human reading the file, or a later reader that counts by line alone, would take it for one.
 # Nothing here knows who wrote an answer block; refusing the one shape a question can forge is all this script can do (process/contracts/ask.md § 2).
-for _txt in "$QUESTION" "$DEFAULT_TXT"; do
+for _txt in "$QUESTION" "$DEFAULT_TXT" ${POINTS[@]+"${POINTS[@]}"} ${PDEFS[@]+"${PDEFS[@]}"}; do
   if grep -qE '^[[:space:]]*\*\*Answer' <<< "$_txt"; then
     kit_refuse 1 ask-answer-line-in-question \
       "Error: the question or the --default holds a line that starts '**Answer'. In a question file that line is the principal's answer block, and a question must not carry one. Nothing was written." \
       "Next: reword it so no line starts '**Answer' (quote the line with a leading '> ', or drop the bold), then re-run."
+  fi
+done
+# NOR A LINE OF THE FILE'S OWN FORMAT: the reader takes the FIRST `**Points:**` list and `**Question id:**`, and the gate every `**Parks card:**` line above `**Question:**`
+# (process/contracts/ask.md § 5a), so a question that carried one would be read as the file's own points, id or parked card.
+for _txt in "$QUESTION" "$DEFAULT_TXT"; do
+  if grep -qE '^[[:space:]]*(\*\*Points:\*\*|- \*\*P[0-9]+:\*\*|\*\*Question id:\*\*|\*\*Parks card:\*\*)' <<< "$_txt"; then
+    kit_refuse 1 ask-format-line-in-question \
+      "Error: the question or the --default holds a line that starts '**Points:**', '- **P<n>:**', '**Question id:**' or '**Parks card:**'. Those lines are the question file's own format, and a reader would take this one for the file's. Nothing was written." \
+      "Next: reword it so no line starts so (quote the line with a leading '> ', or drop the bold); give points with --point and parked cards with --card, then re-run."
   fi
 done
 
@@ -157,7 +208,35 @@ fi
 # `<PREFIX>-N-sM`) and a card file the board holds: in the working tree, or in the board mover's
 # worktree, which can be ahead of this checkout. A file's id is read by lib/card-field.sh's
 # kit_card_id_of_path, at any depth under progress/ (a slice sits a column below its parent's tree).
-if [ -n "$CARD" ]; then
+# --card is repeatable, each `<ID>` or `<ID>:P<n>` (the point it parks on; none parks on every point), and each card once.
+CARD_IDS=(); CARD_PTS=(); ANY_CARD_PT=""
+for _cv in ${CARDS[@]+"${CARDS[@]}"}; do
+  _cid="${_cv%%:*}"; _cpt=""
+  case "$_cv" in *:*) _cpt="${_cv#*:}" ;; esac
+  _cok=0
+  if [[ "$_cid" =~ ^[A-Za-z][A-Za-z0-9]*-[0-9]+(-s[0-9]+)?$ ]]; then
+    if [ "$_cid" = "$_cv" ] || [[ "$_cpt" =~ ^P[0-9]+$ ]]; then _cok=1; fi
+  fi
+  [ "$_cok" -eq 1 ] || kit_refuse 2 ask-card-malformed \
+    "Error: --card $_cv is not a card id (<PREFIX>-N, or <PREFIX>-N-sM for a slice), optionally with the point it parks on (<ID>:P<n>)." \
+    "Next: re-run with --card set to the id of the card this question parks (ls progress/*/), with :P<n> to park it on one point, or leave --card off when the question parks no card."
+  _j=0
+  while [ "$_j" -lt "${#CARD_IDS[@]}" ]; do
+    [ "${CARD_IDS[$_j]}" != "$_cid" ] || kit_refuse 2 ask-card-repeated \
+      "Error: --card names $_cid twice. A card is named once: with :P<n> for the one point it parks on, or without for every point. Nothing was written." \
+      "Next: re-run with one --card for $_cid."
+    _j=$((_j + 1))
+  done
+  if [ -n "$_cpt" ]; then
+    _cn="${_cpt#P}"; _np="$NPOINTS"; [ "$_np" -gt 0 ] || _np=1
+    { [ "$_cn" -ge 1 ] && [ "$_cn" -le "$_np" ]; } 2>/dev/null || kit_refuse 2 ask-card-point-unknown \
+      "Error: --card $_cv parks $_cid on $_cpt, and this question has $( [ "$NPOINTS" -gt 0 ] && echo "$NPOINTS points (P1-P$NPOINTS)" || echo "one point (P1)" ). Nothing was written." \
+      "Next: name a point the question lists (each --point is P1, P2, … in order), or leave :P<n> off to park the card on every point."
+    ANY_CARD_PT=1; _cpt="P$((10#$_cn))"
+  fi
+  CARD_IDS[${#CARD_IDS[@]}]="$_cid"; CARD_PTS[${#CARD_PTS[@]}]="$_cpt"
+done
+for CARD in ${CARD_IDS[@]+"${CARD_IDS[@]}"}; do
   [[ "$CARD" =~ ^[A-Za-z][A-Za-z0-9]*-[0-9]+(-s[0-9]+)?$ ]] || kit_refuse 2 ask-card-malformed \
     "Error: --card $CARD is not a card id (<PREFIX>-N, or <PREFIX>-N-sM for a slice)." \
     "Next: re-run with --card set to the id of the card this question parks (ls progress/*/), or leave --card off when the question parks no card."
@@ -174,7 +253,7 @@ CARD_FILES_EOF
   [ "$_card_found" -eq 1 ] || kit_refuse 1 ask-card-not-found \
     "Error: --card $CARD names no card under progress/ in this checkout." \
     "Next: check the id (ls progress/*/), pull the trunk if the card is newer than this checkout, then re-run; or leave --card off when the question parks no card."
-fi
+done
 
 # THE ROLE'S SHAPE, checked the same way an operator-supplied role is checked everywhere else
 # (lib/role-set.sh's own doc). An unreadable set is a named ACCEPT of membership, never a refusal
@@ -272,6 +351,14 @@ if ! mkdir -p "$CHANNEL_DIR" 2>/dev/null || [ ! -w "$CHANNEL_DIR" ]; then
     "Next: make ${CHANNEL_DIR} creatable and writable (its permissions, its parent directory), then re-run. If the channel line names the wrong place, the project's owner corrects PROJECT.md's \"Their channel\" line; otherwise stop and hand off."
 fi
 
+# A ONE-FILE CHANNEL STAYS v1: a reader takes a file's FIRST id and its LAST answer block, and every question there is appended to one file, so points and the
+# answer block of § 5a cannot be tied to one question in it (no ruling is read from such a channel either).
+if [ "$CHANNEL_IS_DIR" -eq 0 ] && { [ "$NPOINTS" -gt 0 ] || [ -n "$ANY_CARD_PT" ]; }; then
+  kit_refuse 1 ask-points-need-directory \
+    "Error: --point and --card <ID>:P<n> need a directory channel, and the channel PROJECT.md declares ($CHANNEL_TOKEN) is one file: a question there is appended to it, so its points and answer block cannot be tied to it. Nothing was written." \
+    "Next: ask it as one question without --point or :P<n>; or the project's owner declares a directory channel in PROJECT.md (\"Their channel\": dev/questions/, one file per question), then re-run."
+fi
+
 TS="$(date -u +%Y-%m-%dT%H%M%SZ)"
 SAFE_ROLE="$(printf '%s' "$ROLE" | tr -c 'A-Za-z0-9' '-')"
 if [ "$CHANNEL_IS_DIR" -eq 1 ]; then
@@ -336,14 +423,31 @@ case "$DECISION_STATE" in
 esac
 
 ADOPTS="the working default above"
+[ "$NPOINTS" -lt 2 ] || ADOPTS="that point's default"
 [ "$DECISION_STATE" != "provisional" ] || ADOPTS="the entry's existing working default (the default above is a proposal only)"
+# v2 (process/contracts/ask.md § 5a) in a directory channel: the id is the file's stem, and the answer block is written here for the principal to fill.
+QID=""; [ "$CHANNEL_IS_DIR" -eq 0 ] || QID="$(basename "$QFILE" .md)"
 {
   printf '# Question from %s, %s\n\n' "$ROLE" "$TS"
+  [ -z "$QID" ] || printf '**Question id:** %s\n' "$QID"
   printf '**Asker:** %s\n' "$ROLE"
   printf '**Time:** %s\n' "$TS"
-  [ -z "$CARD" ] || printf '**Parks card:** %s\n' "$CARD"
+  _j=0
+  while [ "$_j" -lt "${#CARD_IDS[@]}" ]; do
+    printf '**Parks card:** %s%s\n' "${CARD_IDS[$_j]}" "${CARD_PTS[$_j]:+ (${CARD_PTS[$_j]})}"
+    _j=$((_j + 1))
+  done
   printf '**Question:** %s\n\n' "$QUESTION"
-  if [ "$DECISION_STATE" = "provisional" ]; then
+  if [ "$NPOINTS" -gt 1 ]; then
+    printf '**Points:**\n'
+    _j=0
+    while [ "$_j" -lt "$NPOINTS" ]; do printf -- '- **P%d:** %s *Default: %s.*\n' "$((_j + 1))" "${POINTS[$_j]}" "${PDEFS[$_j]%.}"; _j=$((_j + 1)); done
+    printf '\n**Working default (provisional):** each point'"'"'s default above.\n\n'
+  elif [ "$NPOINTS" -eq 1 ]; then
+    printf '**Points:**\n- **P1:** %s *Default: %s.*\n\n' "${POINTS[0]}" "${PDEFS[0]%.}"
+  fi
+  if [ "$NPOINTS" -gt 1 ]; then :
+  elif [ "$DECISION_STATE" = "provisional" ]; then
     printf '**Proposed default (a proposal only; the entry'"'"'s own working default stands):** %s\n\n' "$DEFAULT_TXT"
   else
     printf '**Working default (provisional):** %s\n\n' "$DEFAULT_TXT"
@@ -361,7 +465,14 @@ ADOPTS="the working default above"
     printf 'file — %s.\n' "process/doctrine/orchestration.md § A.5's unattended corollary: record and keep working"
   fi
   printf '\n**How the answer is recorded:** %s\n' "$ANSWER_ROUTE"
-  printf '\n**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`. An answer that hands the decision back ("use your judgement") adopts %s as the ruling. The first seat to read the answer lands this file with `scripts/register-commit.sh` (it refuses a register line that cites an answer the trunk lacks); the answer is reconciled once a requirements/DECISIONS.md line naming this file'"'"'s path is written or edited at or after the answer.\n' "$ADOPTS"
+  if [ -z "$QID" ]; then
+    printf '\n**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`. An answer that hands the decision back ("use your judgement") adopts %s as the ruling. The first seat to read the answer lands this file with `scripts/register-commit.sh` (it refuses a register line that cites an answer the trunk lacks); the answer is reconciled once a requirements/DECISIONS.md line naming this file'"'"'s path is written or edited at or after the answer.\n' "$ADOPTS"
+  else
+    printf '\n**To answer:** fill the answer block below, the last lines of this file: put the date and your name in its header, and replace each point'"'"'s `<yes | no | your words>` with your answer to that point; a point left as it is stays open. Keep the header'"'"'s `to %s`; an appended block without the id is not read. An answer that hands the decision back ("use your judgement") adopts %s as the ruling. The first seat to read the answer lands this file with `scripts/register-commit.sh` (it refuses a register line that cites an answer the trunk lacks); the answer is reconciled once a requirements/DECISIONS.md line naming this file'"'"'s path is written or edited at or after the answer.\n' "$QID" "$ADOPTS"
+    printf '\n**Answer (<YYYY-MM-DD>, <who>) to %s:**\n' "$QID"
+    _j=0; _np="$NPOINTS"; [ "$_np" -gt 0 ] || _np=1
+    while [ "$_j" -lt "$_np" ]; do printf 'P%d: <yes | no | your words>\n' "$((_j + 1))"; _j=$((_j + 1)); done
+  fi
 } >> "$QFILE" || kit_refuse 1 ask-write-failed \
   "Error: could not write the question to $QFILE." \
   "Next: check that the channel's directory is writable and the disk has room, then re-run. If it still fails, stop and hand off with the question in your report."

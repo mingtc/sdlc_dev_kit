@@ -61,13 +61,21 @@ interactive prompt nothing will answer.
 | `ask-no-question` | no question given |
 | `ask-no-default` | no `--default "<working default>"` given |
 | `ask-answer-line-in-question` | the question or the `--default` holds a line that starts `**Answer`, the shape of the principal's answer block; `Next:` reword it so no line starts so (quote it with a leading `> `) |
+| `ask-format-line-in-question` | the question or the `--default` holds a line that starts `**Points:**`, `- **P<n>:**`, `**Question id:**` or `**Parks card:**`, the file's own format (§ 5a); `Next:` reword it (quote it with a leading `> `), and give points with `--point` and cards with `--card` |
+| `ask-default-not-per-point` | with `--point`, a `--default` before the first `--point`, or two after one; `Next:` one `--default` right after each `--point` |
+| `ask-point-no-default` | a `--point` with no `--default` after it; `Next:` add one |
+| `ask-point-multiline` | a point or its default holds a line break (a point is one line in the file); `Next:` one line each |
+| `ask-decision-with-points` | `--decision` with two or more points (the entry takes one working default); `Next:` ask that point on its own with `--decision`, or leave it off |
+| `ask-card-point-unknown` | `--card <ID>:P<n>` names a point the question does not list; `Next:` name a listed point, or leave `:P<n>` off to park on every point |
+| `ask-card-repeated` | `--card` names the same card twice; `Next:` one `--card` per card |
+| `ask-points-need-directory` | `--point` or `--card <ID>:P<n>` where the declared channel is one file (it stays v1, § 5a); `Next:` ask without them, or the owner declares a directory channel |
 | `ask-role-not-declared` | `--role` is not a member of the project's declared role set |
 | `ask-no-project-md` | no `PROJECT.md` to read the principal and channel from |
 | `ask-no-principal` | `PROJECT.md`'s `principal:` is missing or still `<angle-bracket>` |
 | `ask-no-channel` | `PROJECT.md`'s channel line is missing or still `<angle-bracket>` |
 | `ask-role-is-principal` | `--role` names the seat `PROJECT.md` declares as principal — the asker may not be the seat that answers; `Next:` re-run with the asking seat's own role, or decide it and record the ruling |
 | `ask-channel-unusable` | the declared channel is not a path inside the repository (by its words, or through a symbolic link), or cannot be created, or is not writable |
-| `ask-card-malformed` | `--card` names something that is not a card id (`<PREFIX>-N`, or a slice's `<PREFIX>-N-sM`); `Next:` re-run with the parked card's id (`ls progress/*/`), or leave `--card` off |
+| `ask-card-malformed` | `--card` names something that is not a card id (`<PREFIX>-N`, or a slice's `<PREFIX>-N-sM`), with an optional `:P<n>`; `Next:` re-run with the parked card's id (`ls progress/*/`), or leave `--card` off |
 | `ask-decision-malformed` | `--decision` is not an id of the shape the project's `REGISTERS` declares for `requirements/DECISIONS.md` (`D-[0-9]+` as shipped; letters, a hyphen and digits where nothing is declared), or holds a space or a newline; it reaches two patterns, so anything else would match other entries; `Next:` re-run with the register entry's id (`grep '^### ' requirements/DECISIONS.md`), or leave `--decision` off |
 | `ask-card-not-found` | `--card` is shaped like a card id but names no card under `progress/` in this checkout; `Next:` check the id, pull the trunk if the card is newer, or leave `--card` off |
 | `ask-write-failed` | the question file could not be written |
@@ -82,8 +90,10 @@ question does not stop the session either.
 ## 4. WHAT GREEN MEANS
 
 1. Exactly one question file exists in the declared channel after the call, naming the asker, the
-   time, the card it parks (when `--card` named one), the question, the working default, how the
-   answer is recorded, and how to answer in the file (one `**Answer` block at its end).
+   time, the cards it parks and on which points (when `--card` named any), the question, its points
+   with their defaults (when `--point` gave any), the working default, how the answer is recorded,
+   and how to answer in the file: in a directory channel, its id and the answer block the principal
+   fills (§ 5a); in a file channel, one `**Answer` block added at its end.
 2. With `--decision` naming a WITHDRAWN register entry (no current ruling): that entry's ruling
    now carries the working default in the provisional form, with the question file's path in the
    token, and nothing else in the entry changed.
@@ -95,8 +105,9 @@ question does not stop the session either.
 
 ## 5. MINIMAL INTERFACE
 
-**In:** who is asking, the question, a working default, and (optionally) a register entry the
-default could overturn and the card the question parks.
+**In:** who is asking, the question, a working default (or its points, each with its default), and
+(optionally) a register entry the default could overturn and the cards the question parks, each on a
+point or on all of them.
 **Out:** one question file's path; where the default is recorded; exit 0.
 **Not in:** waiting for or reading an answer, committing, or judging whether the working default
 was the right one. Those are the principal's and the project's; `ask.sh` records.
@@ -116,14 +127,18 @@ the principal's decision in a file nobody opens.
 
 This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_state` is its one reader.
 
-- **v2** carries `**Question id:** <id>` (the file's stem); the first such line is the file's id. It may list
+- **v2** is what `ask.sh` writes into a directory channel. It carries `**Question id:** <id>` (the file's stem); the first such line is the file's id. It may list
   points under `**Points:**`, one `- **P<n>:** <text>` line each. `ask.sh` numbers them by position, and the
   reader takes each label as written, a repeated one once. With no list, it is one point, `P1`.
-  `**Parks card:** <ID> (P<n>)` parks a card on one point, and without `(P<n>)` on every point. Below
+  `**Parks card:** <ID> (P<n>)` parks a card on one point, and without `(P<n>)` on every point; a card on several lines
+  parks on their union. Parks lines stand above `**Question:**`: one below it is the question's text. Below
   `**To answer:**` stands the answer block that `ask.sh` writes, `**Answer (<YYYY-MM-DD>, <who>) to <id>:**`,
-  then one `P<n>: <yes | no | your words>` line per point. The principal edits that block and nothing else.
+  then one `P<n>: <yes | no | your words>` line per point. The principal edits that block and nothing else. A block
+  appended below it without the id is no answer and reads open; the file's own `**To answer:**` line and the gate's
+  `Next:` both say so.
 - **v1** is a file with no `**Question id:**` line: one point, `P1`. Its answer is the block the
-  principal adds below `**To answer:**`. Every file `ask.sh` wrote before v2 is v1 and reads as it did.
+  principal adds below `**To answer:**`. Every file `ask.sh` wrote before v2 is v1 and reads as it did, and a
+  one-file channel stays v1 (`ask-points-need-directory`), since its questions share one file.
 
 The file's own `**To answer:**` line is its last one: the id and the points are read above it, and the
 answer below it, from its last `**Answer` line. Anything a question quotes (an answer, a `**To answer:**`, an
@@ -148,7 +163,8 @@ structure, never meaning: a `yes` under the wrong point reads as answered.
 > One implementation, not the definition.
 
 - `scripts/ask.sh` — KIT-CLASS: KIT. `./scripts/ask.sh --role <role> "<question>" --default
-  "<text>" [--decision D-NN] [--card <ID>]`. The channel and principal come from `PROJECT.md`; the provisional
+  "<text>" [--decision D-NN] [--card <ID>[:P<n>]]…`, or with `--point "<text>" --default "<text>"`
+  pairs in place of the one `--default`. The channel and principal come from `PROJECT.md`; the provisional
   marker's format, including the question-file pointer, is `requirements/DECISIONS.md` § The
   FOURTH state; it never fires over an entry `requirements/DECISIONS.md` § The THIRD state does
   not name WITHDRAWN.
