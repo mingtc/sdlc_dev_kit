@@ -216,7 +216,7 @@ _kit_mod_lock() {
       # Still the stale lock we judged: the same pid, or no pid and old. A lock with no pid that is young is a holder between its
       # mkdir and its write, and the takeover does not take it.
       if [ "$pid2" = "$pid" ] && { [ -n "$pid" ] || [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then rm -rf "$d"; fi
-      rm -rf "$d.reap"; KIT_MOD_REAP=""
+      KIT_MOD_REAP=""; rm -rf "$d.reap"   # cleared first: a signal after the removal must not remove another run's directory
       rm -f "$KIT_MOD_CLAIM"; KIT_MOD_CLAIM=""
     else
       blk="${others:-a run whose takeover directory $d.reap was made as this one looked}"
