@@ -69,7 +69,7 @@ The human types `/orchestrate` and nothing else; [`orchestrate/SKILL.md`](../ski
 
 ### An answered question is ready work
 
-A question filed through `scripts/ask.sh` is answered when its file carries an `**Answer` block and reconciled when a `requirements/DECISIONS.md` line naming the file's path is written or edited at or after the answer. `./scripts/check-board.sh` lists the answered, unreconciled ones with the card each parks in `blocked/`. No other seat connects them: you do, at session start and between legs, before any new `todo/` card.
+A question filed through `scripts/ask.sh` is answered when its file carries an answer (`process/contracts/ask.md` § 5a: a filled point of the block at its end) and reconciled when a `requirements/DECISIONS.md` line naming the file's path is written or edited at or after the answer. `./scripts/check-board.sh` lists the answered, unreconciled ones with the card each parks in `blocked/`. No other seat connects them: you do, at session start and between legs, before any new `todo/` card.
 
 Land the answer first: whichever seat first reads an `**Answer` the trunk lacks lands the question file as given: `./scripts/register-commit.sh --role <your own role> --message "answer recorded: <file>" <file>`.
 

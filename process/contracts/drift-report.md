@@ -475,7 +475,7 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   it — the arm ships, runs and prints findings, and a report rebuilt from this sheet does not contain
   it.*
 - **An arm that reads the project's question channel is `[t]`:** question files that carry an
-  `**Answer` block and that no register file cites, each with the card it parks. It reads the
+  answer ([`ask.md`](ask.md) § 5a) and that no register file cites, each with the card it parks. It reads the
   channel `PROJECT.md` declares (the reader `scripts/ask.sh` writes through) and the register
   paths the implementation declares as `REGISTERS`; the operand is a register line naming the question
   file's path, written or edited at or after the answer (by ancestry from the commit that added the
