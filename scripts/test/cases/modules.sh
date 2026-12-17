@@ -1689,20 +1689,27 @@ case_a_second_enable_or_disable_refuses_while_the_first_holds_the_project_lock()
 
 # =============================================================================
 # CASE — A RUN TAKING OVER A DEAD HOLDER'S MODULE LOCK NEVER REMOVES ANOTHER RUN'S LIVE CLAIM, SO TWO RUNS CANNOT BOTH HOLD.
-#   Two runs that read the same dead claim each removed "it": the second removed the first's fresh claim, both then held a
-#   claim, and one could remove the lock the other had just taken. The interleaving is made exact, not raced: run B is the
-#   library's _kit_mod_lock in a subshell with `kill` shadowed, and at B's SECOND `kill -0` of the dead pid (its check of the
-#   dead claim, after its check of the dead lock) a stand-in run A replaces the dead claim with its own live one, in the
-#   claim's every form (an older kit's `<lock>.reap` directory and the `<lock>.reap.<pid>` file). Rows:
-#   (r) the race: A's live claim survives B in both forms;
-#   (s) a live claim made before B starts: B leaves it and the stale lock alone and refuses module-busy;
-#   (k) a killed run's claim (a `<lock>.reap.<pid>` whose pid is gone) over a dead lock: removed, B takes the lock, no claim of
-#       B's is left;
-#   (l) an older kit's claim directory with a pid that is gone: cleared, B takes the lock.
+#   The interleavings are made exact, not raced: run B is the library's _kit_mod_lock in a subshell with `kill` and `cat`
+#   shadowed, and a stand-in run A acts at a chosen call of B's. Rows:
+#   (r) a live claim file A makes while B judges the dead lock (at B's first `kill -0` of the dead pid): A's claim survives,
+#       B stays out and refuses module-busy, the stale lock is left;
+#   (d) an older kit's run A makes its live takeover directory `<lock>.reap` while B judges a dead claim (B's second
+#       `kill -0`): the directory survives and B stays out;
+#   (m) an older kit's run A tries for `<lock>.reap` as B reads the lock's pid again (B's second read of it): A must not get
+#       it, or A and B would both go on to hold the lock;
+#   (s) a live claim made before B starts: B leaves it and the stale lock alone, refuses module-busy naming that claim's
+#       pid, and leaves no claim of its own;
+#   (k) a killed run's claim over a dead lock: removed, B takes the lock, no claim is left;
+#   (l) an older kit's takeover directory with a pid that is gone: cleared, B takes the lock;
+#   (n) an older kit's takeover directory with no pid: over a minute old it is cleared and B takes the lock; young, B stays
+#       out;
+#   (w) a plain take with a killed run's claim and a live one beside the free lock: the dead claim is removed, the live one
+#       kept;
+#   (u) _kit_mod_unlock takes back the claim file and the takeover directory a signal left.
 # =============================================================================
 case_a_module_lock_takeover_never_removes_another_runs_live_claim() {
   cf_reset
-  local L="_kit_mod_lock's takeover of a dead holder's lock removes only claims whose pid is gone and goes on only with no other live claim beside its own: a live claim made while it judged a dead one survives (r), one made before it stops it (s), a killed run's claim is cleared (k) and so is an older kit's claim directory (l)"
+  local L="_kit_mod_lock's takeover of a dead holder's lock removes only claims whose pid is gone and goes on only with no other live claim and the takeover directory its own: a live claim made while it judged the dead lock stops it (r), so does an older kit's live takeover directory (d) and one made as it reads again (m) or before it starts (s); a killed run's claim (k), an older kit's dead directory (l) or one with no pid over a minute old (n) is cleared; a take removes dead claims (w); the unlock takes back what a signal left (u)"
   make_sandbox
   local gd lock live dead _try=0 out
   gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
@@ -1714,45 +1721,74 @@ case_a_module_lock_takeover_never_removes_another_runs_live_claim() {
     kill -0 "$dead" 2>/dev/null || break
     _try=$((_try + 1)); [ "$_try" -lt 20 ] || _fixture_die "${FUNCNAME[0]}: no pid that is gone could be found"
   done
-  # _ml_run <inject: 1 or empty> — run B; prints `rc=<n> took=<lock or empty>`
+  # _ml_run <inject: r, d, m or empty> — run B; prints `took=<lock or empty>` after B's own output
   _ml_run() {
-    : > "$SB_TMP/ml.n"
+    : > "$SB_TMP/ml.n"; : > "$SB_TMP/ml.c"; rm -f "$SB_TMP/ml.A"
     ( cd "$SB_WORK" || exit 9
       KIT_MOD_ROOT="$SB_WORK"; KIT_PROGRESS_DIR="$SB_TMP/rec-ml"; export KIT_PROGRESS_DIR
       . scripts/lib/refuse.sh; . scripts/lib/modules.sh
       kill() {
         if [ "$1" = -0 ] && [ "$2" = "$dead" ] && [ -n "$ML_INJECT" ]; then
           echo x >> "$SB_TMP/ml.n"
-          if [ "$(wc -l < "$SB_TMP/ml.n" | tr -d ' ')" -eq 2 ]; then
-            rm -rf "$lock.reap"; mkdir "$lock.reap"; printf '%s\n' "$live" > "$lock.reap/pid"
-            rm -f "$lock.reap.$dead"; : > "$lock.reap.$live"
-          fi
+          case "$ML_INJECT:$(wc -l < "$SB_TMP/ml.n" | tr -d ' ')" in
+            r:1) : > "$lock.reap.$live"; : > "$SB_TMP/ml.A" ;;
+            d:2) mkdir "$lock.reap" && printf '%s\n' "$live" > "$lock.reap/pid" && : > "$SB_TMP/ml.A" ;;
+          esac
         fi
         command kill "$@"
+      }
+      cat() {
+        if [ "$1" = "$lock/pid" ] && [ "$ML_INJECT" = m ]; then
+          echo x >> "$SB_TMP/ml.c"
+          if [ "$(wc -l < "$SB_TMP/ml.c" | tr -d ' ')" -eq 2 ] && command mkdir "$lock.reap" 2>/dev/null; then
+            printf '%s\n' "$live" > "$lock.reap/pid"; : > "$SB_TMP/ml.A"
+          fi
+        fi
+        command cat "$@"
       }
       ML_INJECT="$1"
       _kit_mod_lock
       echo "took=$KIT_MOD_LOCK"
     ) 2>&1
   }
-  _ml_reset() { rm -rf "$lock" "$lock.reap"; rm -f "$lock".reap.*; }
+  _ml_reset() { rm -rf "$lock" "$lock.reap"; rm -f "$lock".reap.*; rm -rf "$SB_TMP/rec-ml"; }
+  _ml_flat() { printf '%s' "$out" | tr '\n' '|' | cut -c1-240; }
+  _ml_old() { perl -e 'utime(time - 300, time - 300, $ARGV[0]) or exit 1' "$1" || _fixture_die "${FUNCNAME[0]}: could not age $1"; }
 
-  # (r) the race, in both forms of the claim
+  # (r) a live claim file made while B judges the dead lock
   _ml_reset
   mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"
-  mkdir "$lock.reap"; printf '%s\n' "$dead" > "$lock.reap/pid"; : > "$lock.reap.$dead"
-  out="$(_ml_run 1)"
-  [ "$(wc -l < "$SB_TMP/ml.n" | tr -d ' ')" -ge 2 ] || _control_did_not_run "(r) reach B's check of the dead claim (B made $(wc -l < "$SB_TMP/ml.n" | tr -d ' ') kill -0 call(s) of the dead pid): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  [ "$(cat "$lock.reap/pid" 2>/dev/null)" = "$live" ] || cf "(r) B removed the live claim directory run A made while B judged the dead one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  [ -f "$lock.reap.$live" ] || cf "(r) B removed run A's live claim file"
+  out="$(_ml_run r)"
+  [ -f "$SB_TMP/ml.A" ] || _control_did_not_run "(r) reach B's check of the dead lock: $(_ml_flat)"
+  [ -f "$lock.reap.$live" ] || cf "(r) B removed the live claim file run A made while B judged the dead lock: $(_ml_flat)"
+  case "$out" in *"took=$lock"*) cf "(r) B took the lock while run A's live claim stood: $(_ml_flat)" ;; esac
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$dead" ] || cf "(r) B removed the stale lock while run A's live claim stood"
 
-  # (s) a live claim made before B starts: B takes nothing and refuses busy
+  # (d) an older kit's live takeover directory made while B judges a dead claim
+  _ml_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; : > "$lock.reap.$dead"
+  out="$(_ml_run d)"
+  [ -f "$SB_TMP/ml.A" ] || _control_did_not_run "(d) reach B's check of the dead claim (B made $(wc -l < "$SB_TMP/ml.n" | tr -d ' ') kill -0 call(s) of the dead pid): $(_ml_flat)"
+  [ "$(cat "$lock.reap/pid" 2>/dev/null)" = "$live" ] || cf "(d) B removed the live takeover directory an older kit's run made while B judged the dead claim: $(_ml_flat)"
+  case "$out" in *"took=$lock"*) cf "(d) B took the lock while an older kit's run held the takeover directory: $(_ml_flat)" ;; esac
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$dead" ] || cf "(d) B removed the stale lock while an older kit's run held the takeover directory"
+
+  # (m) an older kit's run tries for the takeover directory as B reads the lock's pid again
+  _ml_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"
+  out="$(_ml_run m)"
+  [ "$(wc -l < "$SB_TMP/ml.c" | tr -d ' ')" -ge 2 ] || _control_did_not_run "(m) reach B's second read of the lock's pid: $(_ml_flat)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(m) B did not take the dead lock: $(_ml_flat)" ;; esac
+  [ ! -f "$SB_TMP/ml.A" ] || cf "(m) an older kit's run made the takeover directory while B was taking the lock over, so both would go on to hold it: $(_ml_flat)"
+
+  # (s) a live claim made before B starts
   _ml_reset
   mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; : > "$lock.reap.$live"
   out="$(_ml_run "")"
-  case "$out" in *"took=$lock"*) cf "(s) B took the lock while run A's live claim stood beside the stale lock: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *"took=$lock"*) cf "(s) B took the lock while run A's live claim stood beside the stale lock: $(_ml_flat)" ;; esac
   printf '%s\n' "$out" | grep -F 'Error:' >/dev/null && grep -q 'refusal=module-busy' "$SB_TMP/rec-ml"/*.tsv 2>/dev/null \
-    || cf "(s) B did not refuse module-busy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    || cf "(s) B did not refuse module-busy: $(_ml_flat)"
+  printf '%s\n' "$out" | grep -F 'Error:' | grep -F "pid $live" >/dev/null || cf "(s) the refusal does not name the live claim's pid ($live): $(_ml_flat)"
   [ "$(cat "$lock/pid" 2>/dev/null)" = "$dead" ] || cf "(s) B removed the stale lock while another run's live claim stood"
   [ -f "$lock.reap.$live" ] || cf "(s) B removed run A's live claim"
   [ -z "$(ls -d "$lock".reap.* 2>/dev/null | grep -v "\.reap\.$live\$")" ] || cf "(s) B left a claim of its own: $(ls -d "$lock".reap.* 2>/dev/null | tr '\n' ' ')"
@@ -1761,15 +1797,45 @@ case_a_module_lock_takeover_never_removes_another_runs_live_claim() {
   _ml_reset
   mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; : > "$lock.reap.$dead"
   out="$(_ml_run "")"
-  case "$out" in *"took=$lock"*) : ;; *) cf "(k) a killed run's claim stopped the takeover: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *"took=$lock"*) : ;; *) cf "(k) a killed run's claim stopped the takeover: $(_ml_flat)" ;; esac
   [ -z "$(ls -d "$lock".reap.* 2>/dev/null)" ] || cf "(k) a claim is left: $(ls -d "$lock".reap.* 2>/dev/null | tr '\n' ' ')"
 
-  # (l) an older kit's claim directory with a pid that is gone
+  # (l) an older kit's takeover directory with a pid that is gone
   _ml_reset
   mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; mkdir "$lock.reap"; printf '%s\n' "$dead" > "$lock.reap/pid"
   out="$(_ml_run "")"
-  case "$out" in *"took=$lock"*) : ;; *) cf "(l) an older kit's dead claim directory stopped the takeover: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
-  [ ! -e "$lock.reap" ] || cf "(l) the older kit's dead claim directory is left"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(l) an older kit's dead takeover directory stopped the takeover: $(_ml_flat)" ;; esac
+  [ ! -e "$lock.reap" ] || cf "(l) the older kit's dead takeover directory is left"
+
+  # (n) an older kit's takeover directory with no pid: old, then young
+  _ml_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; mkdir "$lock.reap"; _ml_old "$lock.reap"
+  out="$(_ml_run "")"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(n) an older kit's takeover directory with no pid, five minutes old, stopped the takeover: $(_ml_flat)" ;; esac
+  [ ! -e "$lock.reap" ] || cf "(n) the older kit's old takeover directory with no pid is left"
+  _ml_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; mkdir "$lock.reap"
+  out="$(_ml_run "")"
+  case "$out" in *"took=$lock"*) cf "(n) B took the lock while a young takeover directory with no pid stood: $(_ml_flat)" ;; esac
+  [ -d "$lock.reap" ] || cf "(n) B removed a young takeover directory with no pid"
+
+  # (w) a plain take sweeps the dead claims and keeps a live one
+  _ml_reset
+  : > "$lock.reap.$dead"; : > "$lock.reap.$live"
+  out="$(_ml_run "")"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(w) B did not take the free lock: $(_ml_flat)" ;; esac
+  [ ! -e "$lock.reap.$dead" ] || cf "(w) a take left a killed run's claim beside the lock it took"
+  [ -f "$lock.reap.$live" ] || cf "(w) a take removed a live claim"
+
+  # (u) the unlock takes back what a signal left
+  _ml_reset
+  out="$( cd "$SB_WORK" || exit 9
+    KIT_MOD_ROOT="$SB_WORK"; . scripts/lib/refuse.sh; . scripts/lib/modules.sh
+    mkdir "$lock.reap"; printf '%s\n' "$$" > "$lock.reap/pid"; : > "$lock.reap.$$"
+    KIT_MOD_CLAIM="$lock.reap.$$"; KIT_MOD_REAP="$lock.reap"
+    _kit_mod_unlock
+    ls -d "$lock".reap* 2>/dev/null )"
+  [ -z "$out" ] || cf "(u) _kit_mod_unlock left what a signal left mid-takeover: $(_ml_flat)"
 
   _ml_reset
   kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
