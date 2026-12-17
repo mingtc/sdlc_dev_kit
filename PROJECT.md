@@ -287,5 +287,5 @@ enforces. *(Authority:
   one dated file per question, or a file, which each question is appended to; a file channel is
   not reconciled by `./scripts/check-board.sh`, which cannot tie an answer in it to one question,
   so prefer the directory. Fill either line inside backticks or not — both
-  are read the same way. The principal answers by filling the answer block at the end of the question file, one line per point
-  ([`process/contracts/ask.md`](process/contracts/ask.md) § 5a); the first seat that reads it lands the file, and the Orchestrator reconciles it — [`process/contracts/ask.md`](process/contracts/ask.md) § 5.)*
+  are read the same way. The principal answers by filling the answer block at the end of the question file; the
+  first seat that reads it lands the file, and the Orchestrator reconciles it — [`process/contracts/ask.md`](process/contracts/ask.md) § 5, 5a.)*
