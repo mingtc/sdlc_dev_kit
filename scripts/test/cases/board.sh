@@ -1816,6 +1816,8 @@ case_pre_commit_undeclared_code_globs_is_a_noop() {
   make_sandbox
   local hook="$SB_WORK/scripts/githooks/pre-commit"
   local cfg="$SB_WORK/scripts/config.sh"
+  # Forced undeclared: an adopted tree's config declares CODE_GLOBS empty on purpose, which says nothing, and make_sandbox keeps that.
+  _array_set_body "$cfg" CODE_GLOBS
   [ -x "$hook" ] \
     || { skp "pre-commit: undeclared CODE_GLOBS is a no-op" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
   grep -qxF 'CODE_GLOBS=(' "$cfg" \

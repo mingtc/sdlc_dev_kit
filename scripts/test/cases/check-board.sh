@@ -5390,6 +5390,8 @@ case_check_board_progress_trails_the_last_code_commit() {
 
   # (e) CODE_GLOBS undeclared: the check says it did not run, and does not read as a pass.
   make_sandbox
+  # Forced undeclared: an adopted tree's config declares CODE_GLOBS empty on purpose, which says nothing, and make_sandbox keeps that.
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS
   printf '# progress.md\n\n## Log\n\n### 2026-01-01 [Dev] first session\n\n- x\n' > "$SB_WORK/progress.md"
   publish_sandbox
   out="$(cb_run)"; line="$(_l "$out")"

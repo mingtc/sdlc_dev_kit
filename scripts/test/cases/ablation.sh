@@ -35,6 +35,8 @@ _ablation_rename_fixture_file() {
 case_finish_pr_ablation_undeclared_test_globs_does_not_run() {
   cf_reset
   make_sandbox
+  # Forced undeclared: an adopted tree's config declares TEST_GLOBS empty on purpose, which says nothing, and make_sandbox keeps that.
+  _array_set_body "$SB_WORK/scripts/config.sh" TEST_GLOBS
 
   local id="$SB_PREFIX-661"
   seed_issue dev_complete "$id" undeclared chore "TEST_GLOBS left undeclared" "feature/$id-work"
