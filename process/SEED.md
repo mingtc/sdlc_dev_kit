@@ -69,9 +69,8 @@ line (§ Who answers when nobody is watching), or `scripts/ask.sh` has nothing t
 ```
 
 It writes your values into the files that are yours, creates the board, wires the git hooks path and then **proves the result with a
-self-check**. (The Claude Code hooks are wired by default: this run copies `.claude/settings.json.example` to `.claude/settings.json` unless you pass `--no-hooks`. To turn them on after a `--no-hooks` run, in your own terminal, at the project root, run
-`cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve the prompt, if an
-interactive session shows one. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
+self-check**. (The Claude Code hooks are wired by default: this run copies `.claude/settings.json.example` to `.claude/settings.json` unless you pass `--no-hooks`;
+turning them on after that is `process/MANUAL.md` § The default path is lite.) A second run **refuses**; so does a run against a repository that has already lived.
 
 **`--gate-command` is for this run only, and that matters HERE because of the order of operations.**
 A re-run refuses and there is no resume path, so a project extracting an existing tool — which may
@@ -201,10 +200,10 @@ it to rewrite, so write your own prefix into the blanks.
 
 | Template | What it gives you |
 |---|---|
-| [`PROJECT.md`](../PROJECT.md) *(not a template — the shipped sheet IS the blank; fill it in place)* | its sections are its `##` headings — read them there rather than from a list here |
+| [`PROJECT.md`](../PROJECT.md) *(not a template: step 3)* | its sections are its `##` headings — read them there rather than from a list here |
 | [`AGENTS-adapter.template.md`](templates/AGENTS-adapter.template.md) | the adapter shape: point at `process/MANUAL.md` early, then hold your own project law |
-| [`KIT-FEEDBACK.skeleton.md`](templates/KIT-FEEDBACK.skeleton.md) | the OUTWARD channel: what this project learns that the kit should know, sent only when the project chooses. Copy to `process/KIT-FEEDBACK.md` on day one, empty rather than fabricated, and write its About block by hand — the entries worth sending are the ones you notice in week one and cannot reconstruct in week three |
-| [`../requirements/CORPUS.md`](../requirements/CORPUS.md) · [`DECISIONS.md`](../requirements/DECISIONS.md) *(not templates — the shipped files are the blanks; fill them in place)* | the corpus manifest + its bucket classification · the standing-rulings register: stable ids, three fields, a projection |
+| [`KIT-FEEDBACK.skeleton.md`](templates/KIT-FEEDBACK.skeleton.md) | the OUTWARD channel: what this project learns that the kit should know, sent only when the project chooses. Step 4 creates it, because the entries worth sending are the ones you notice in week one and cannot reconstruct in week three |
+| [`../requirements/CORPUS.md`](../requirements/CORPUS.md) · [`DECISIONS.md`](../requirements/DECISIONS.md) *(not templates: step 4)* | the corpus manifest + its bucket classification · the standing-rulings register: stable ids, three fields, a projection |
 | [`progress.skeleton.md`](templates/progress.skeleton.md) | the exact `## Log` + dated-`###` shapes **the drift report's `[c]` log arm and `[n]` kit-feedback-line arm, and the initializer's already-lived probe, require** — each scans to the next `##` and stops, so a `##` dated entry terminates the section it should sit inside. |
 | [`CAPTURE.template.md`](templates/CAPTURE.template.md) | the measured-truth capture: verdict · endpoints · budget/pacing · verbatim codes & bodies · teardown proof · **what this does NOT establish**. Evidence-ledger class — copy it next to the capture files, not into `requirements/` |
 

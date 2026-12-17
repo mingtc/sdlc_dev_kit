@@ -79,9 +79,8 @@ job is day one, not features. Then:
 3. Do not skip ahead to "what can this project do" territory (section 4 below) until
    `check-board.sh` arm `[g]` reports graduation complete, or SEED's own "Day one is done when"
    checklist is satisfied.
-4. **Unattended (`KIT_UNATTENDED=1`) before day one:** there is no `principal:` yet, so
-   `scripts/ask.sh` refuses, and day one has no working-default fallback (`process/SEED.md`, the
-   note under the steps). Put the SEED step 3 interview and any open question in a file for the human, say
+4. **Unattended (`KIT_UNATTENDED=1`) before day one:** `scripts/ask.sh` refuses with no `principal:`, and day one has no
+   working-default fallback (`process/SEED.md`, the note under the steps). Put the SEED step 3 interview and any open question in a file for the human, say
    in a statement (not a question) where it is and what is waiting, write the handoff, and stop. Do
    not proceed on a guess.
 
@@ -135,6 +134,5 @@ Give the reader a short, concrete status, derived live rather than recalled:
 
 ## What this skill deliberately does not do
 
-- It does not replace `process/MANUAL.md`, `process/SEED.md`, or any role doc — it routes to them.
 - It does not run `check-board.sh`'s mutating or write-side tooling (`kit-init.sh`,
   `archive-progress.sh`, etc.) on its own initiative — those are role actions, not front-door ones.
