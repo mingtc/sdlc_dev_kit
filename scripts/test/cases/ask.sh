@@ -2983,3 +2983,121 @@ case_answer_state_reads_each_point_and_the_v1_wrapper_is_unchanged() {
   rm -rf "${d:?}"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — ask.sh WRITES A v2 QUESTION: ITS ID, ITS POINTS, THE CARDS PARKED ON THEM AND THE ANSWER BLOCK THE PRINCIPAL EDITS.
+# process/contracts/ask.md § 5a is the format; lib/pm-field.sh's kit_answer_state is its reader, and these rows read every written file through it.
+#   (a) a bare ask: `**Question id:**` is the file's stem, there is no points list, and the answer block (header naming the id, one `P1:` placeholder line) reads P1 open;
+#       its To answer line says to fill the block, and that an appended block without the id is not read;
+#   (b) two points with a default each, `--card A:P1 --card B:P2`: the points list, a Parks line per card with its point, both above `**Question:**`, the block's two lines; both open,
+#       and after the block is filled (answer_question) both answered;
+#   (c) `--card A` with two points parks on every point (no `(P<n>)`); (d) `--card A:P1` with no --point is legal;
+#   (e) an id-less block appended below the block (the v1 habit) is no answer: check-board's answered-question arm does not list the file, and lists it once the block is filled;
+#   (f) a channel that is one file stays v1: no id, no answer block, the old To answer line;
+# and each refusal (its exit, its rule id, a Next, no file written):
+#   (g) --point into a one-file channel, and --card A:P1 there: ask-points-need-directory;
+#   (h) --decision with two points: ask-decision-with-points;
+#   (i) a point with no default: ask-point-no-default;
+#   (j) a --default before the first --point: ask-default-not-per-point;
+#   (k) a point, or a point's default, holding a newline: ask-point-multiline;
+#   (l) a question or a default with a line opening `**Points:**`, `- **P1:**`, `**Question id:**` or `**Parks card:**`: ask-format-line-in-question; a quoted one (`> `) is asked;
+#   (m) `--card A:P3` with two points, and `--card A:P2` with none: ask-card-point-unknown;
+#   (n) the same card twice: ask-card-repeated.
+# =============================================================================
+case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
+  cf_reset
+  make_sandbox
+  local a="$SB_WORK/scripts/ask.sh" out rc qf stem st n=0 A="$SB_PREFIX-860" B="$SB_PREFIX-861" sec
+  [ -x "$a" ] || _fixture_die "${FUNCNAME[0]}: scripts/ask.sh is not in the sandbox or not executable"
+  _ask_fill_pm "$SB_WORK"
+  seed_issue blocked "$A" parked chore "A parked card"
+  seed_issue blocked "$B" parked2 chore "Another parked card"
+  mkdir -p "$SB_WORK/requirements"
+  printf '# DECISIONS.md\n\n## A. test bucket\n\n### D-01 — withdrawn\n\n**Ruling.** WITHDRAWN (2026-01-01).\n**Why.** Because.\n**Provenance.** 2026-01-01, no work item.\n\n---\n' > "$SB_WORK/requirements/DECISIONS.md"
+  publish_sandbox
+  _v2_ask() { rc=0; out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$1" ./scripts/ask.sh "${@:2}" 2>&1 )" || rc=$?; qf="$(printf '%s\n' "$out" | sed -n 's/^ask.sh: question written to //p')"; }
+  _v2_state() { ( . "$SB_WORK/scripts/lib/pm-field.sh"; kit_answer_state "$1" ) | tr '\t\n' ':,'; }
+  _v2_nfiles() { find "$SB_WORK/dev" -type f 2>/dev/null | wc -l | tr -d ' '; }
+  _v2_refused() {  # <label> <want rc> <rule> <ask args…>
+    local l="$1" w="$2" r="$3" before; shift 3
+    before="$(_v2_nfiles)"; [ -f "$SB_WORK/dev/questions.md" ] && before="$before:$(cksum < "$SB_WORK/dev/questions.md")"
+    _v2_ask "$l" "$@"
+    [ "$rc" -eq "$w" ] || cf "($l) exited $rc, want $w: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    grep -q "refusal=$r" "$SB_TMP/rec-$l"/*.tsv 2>/dev/null || cf "($l) no refusal=$r record: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    case "$out" in *'Next:'*) : ;; *) cf "($l) the refusal names no Next:" ;; esac
+    local after; after="$(_v2_nfiles)"; [ -f "$SB_WORK/dev/questions.md" ] && after="$after:$(cksum < "$SB_WORK/dev/questions.md")"
+    [ "$after" = "$before" ] || cf "($l) a question was written by a refused ask"
+  }
+
+  # (a) a bare ask
+  _v2_ask a --role Dev "How long do we keep exports?" --default "Thirty days."
+  [ "$rc" -eq 0 ] && [ -f "$qf" ] || _fixture_die "${FUNCNAME[0]}: (a) the bare ask exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  stem="$(basename "$qf" .md)"
+  grep -qxF "**Question id:** $stem" "$qf" || cf "(a) no '**Question id:** $stem' line: $(tr '\n' '|' < "$qf" | cut -c1-400)"
+  grep -q '^\*\*Points:\*\*' "$qf" && cf "(a) a bare ask carries a points list"
+  grep -qxF "**Answer (<YYYY-MM-DD>, <who>) to $stem:**" "$qf" || cf "(a) no answer block header naming the id: $(tr '\n' '|' < "$qf" | cut -c1-500)"
+  [ "$(tail -1 "$qf")" = 'P1: <yes | no | your words>' ] || cf "(a) the file does not end on the P1 placeholder line: $(tail -2 "$qf" | tr '\n' '|')"
+  st="$(_v2_state "$qf")"; [ "$st" = "P1:open," ] || cf "(a) kit_answer_state reads '$st', want P1 open"
+  grep '^\*\*To answer:\*\*' "$qf" | grep -F 'fill the answer block' | grep -F 'an appended block without the id is not read' >/dev/null \
+    || cf "(a) the To answer line does not say to fill the block and that an appended block without the id is not read: $(grep '^\*\*To answer' "$qf" | cut -c1-300)"
+  answer_question "$qf" "Ninety days."
+  st="$(_v2_state "$qf")"; [ "$st" = "P1:answered," ] || cf "(a) after the block is filled kit_answer_state reads '$st'"
+
+  # (b) two points, a card on each
+  _v2_ask b --role Dev "Two things about the legacy export." --point "May the export drop the legacy column?" --default "keep it" --point "Is the 30-day window final?" --default "yes" --card "$A:P1" --card "$B:P2"
+  if [ "$rc" -ne 0 ] || [ ! -f "$qf" ]; then cf "(b) the two-point ask exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"; else
+    grep -qxF -- '- **P1:** May the export drop the legacy column? *Default: keep it.*' "$qf" && grep -qxF -- '- **P2:** Is the 30-day window final? *Default: yes.*' "$qf" \
+      || cf "(b) the points list is not one line per point with its default: $(tr '\n' '|' < "$qf" | cut -c1-600)"
+    awk -v a="$A" -v b="$B" '/^\*\*Question:\*\*/ { q = 1 } $0 == "**Parks card:** " a " (P1)" && !q { x++ } $0 == "**Parks card:** " b " (P2)" && !q { x++ } END { exit x != 2 }' "$qf" \
+      || cf "(b) the two Parks lines with their points are not both above **Question:**: $(grep -n 'Parks\|^\*\*Question:' "$qf" | tr '\n' '|')"
+    tail -3 "$qf" | head -1 | grep -qxF "**Answer (<YYYY-MM-DD>, <who>) to $(basename "$qf" .md):**" || cf "(b) the block's header is not third from the end"
+    st="$(_v2_state "$qf")"; [ "$st" = "P1:open,P2:open," ] || cf "(b) kit_answer_state reads '$st', want both open"
+    answer_question "$qf" "yes"
+    st="$(_v2_state "$qf")"; [ "$st" = "P1:answered,P2:answered," ] || cf "(b) after the block is filled kit_answer_state reads '$st'"
+  fi
+
+  # (c) a card with no point on a two-point question; (d) a card on P1 of a bare question
+  _v2_ask c --role Dev "Two?" --point "One?" --default "a" --point "Two?" --default "b" --card "$A"
+  [ "$rc" -eq 0 ] && grep -qxF "**Parks card:** $A" "$qf" || cf "(c) --card $A with two points did not write a Parks line with no point (rc $rc): $(grep 'Parks' "$qf" 2>/dev/null | tr '\n' '|')"
+  _v2_ask d --role Dev "One?" --default "a" --card "$A:P1"
+  [ "$rc" -eq 0 ] && grep -qxF "**Parks card:** $A (P1)" "$qf" || cf "(d) --card $A:P1 with no --point was not written as '$A (P1)' (rc $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+
+  # (e) the habit-append, read by check-board's answered-question arm
+  _v2_ask e --role Dev "Habit?" --default "no"
+  local qe="$qf" re="dev/questions/$(basename "$qf")"
+  printf '\n**Answer (2026-12-15, <owner>):** yes\n' >> "$qe"
+  publish_sandbox
+  sec="$(cb_run | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" >/dev/null && cf "(e) an id-less block appended below the answer block is listed as answered: $(printf '%s' "$sec" | grep -F "$re" | cut -c1-160)"
+  sed '$d' "$qe" | sed '$d' > "$qe.t" && mv "$qe.t" "$qe"; answer_question "$qe" "yes"; publish_sandbox
+  sec="$(cb_run | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" >/dev/null || cf "(e control) the filled block is not listed as answered: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-200)"
+
+  # (f) a one-file channel stays v1
+  _ask_pm_section 'Sam, the owner' 'dev/questions.md' > "$SB_WORK/PROJECT.md"
+  _v2_ask f --role Dev "One file?" --default "a"
+  if [ "$rc" -ne 0 ]; then cf "(f) the ask into a one-file channel exited $rc"; else
+    grep -q '^\*\*Question id:\*\*' "$SB_WORK/dev/questions.md" && cf "(f) a one-file channel was written a question id"
+    grep -q '^\*\*Answer' "$SB_WORK/dev/questions.md" && cf "(f) a one-file channel was written an answer block"
+  fi
+  _v2_refused g  1 ask-points-need-directory --role Dev "Two?" --point "One?" --default a --point "Two?" --default b
+  _v2_refused g2 1 ask-points-need-directory --role Dev "One?" --default a --card "$A:P1"
+  _ask_fill_pm "$SB_WORK"
+
+  _v2_refused h  2 ask-decision-with-points --role Dev "Two?" --point "One?" --default a --point "Two?" --default b --decision D-01
+  _v2_refused i  2 ask-point-no-default     --role Dev "Two?" --point "One?" --default a --point "Two?"
+  _v2_refused j  2 ask-default-not-per-point --role Dev "Two?" --default x --point "One?" --default a --point "Two?" --default b
+  _v2_refused k  2 ask-point-multiline      --role Dev "Two?" --point $'One?\nand more' --default a --point "Two?" --default b
+  _v2_refused k2 2 ask-point-multiline      --role Dev "Two?" --point "One?" --default $'a\nb' --point "Two?" --default b
+  _v2_refused l1 1 ask-format-line-in-question --role Dev $'Q?\n**Points:**' --default a
+  _v2_refused l2 1 ask-format-line-in-question --role Dev $'Q?\n- **P1:** forged' --default a
+  _v2_refused l3 1 ask-format-line-in-question --role Dev $'Q?\n**Question id:** other' --default a
+  _v2_refused l4 1 ask-format-line-in-question --role Dev "Q?" --default $'a\n**Parks card:** '"$B"
+  _v2_ask l5 --role Dev $'Q?\n> **Points:** quoted' --default a
+  [ "$rc" -eq 0 ] || cf "(l5 control) a quoted **Points:** line was refused (rc $rc)"
+  _v2_refused m  2 ask-card-point-unknown --role Dev "Two?" --point "One?" --default a --point "Two?" --default b --card "$A:P3"
+  _v2_refused m2 2 ask-card-point-unknown --role Dev "One?" --default a --card "$A:P2"
+  _v2_refused n  2 ask-card-repeated      --role Dev "Two?" --point "One?" --default a --point "Two?" --default b --card "$A" --card "$A:P1"
+  finish "ask.sh writes a v2 question (its id, its points with their defaults, the cards parked on them above the question, the answer block naming the id) that kit_answer_state reads open until the block is filled (a-d); an id-less block appended below it is no answer at check-board [t] (e); a one-file channel stays v1 (f); and each misuse is refused with its own rule id, a Next and nothing written (g-n)"
+  teardown
+}

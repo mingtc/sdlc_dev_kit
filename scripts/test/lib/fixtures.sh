@@ -1217,3 +1217,20 @@ _fence_shape_cm() {
     quote-bare-same) echo "000000011110" ;;
   esac
 }
+
+# answer_question <question file> <text> [<date>] [<who>] — the principal's answer, given the way the file asks for it. A v2 file (process/contracts/ask.md § 5a: scripts/ask.sh
+# writes one from 1065 S2 on) carries the answer block itself, so the header's `<YYYY-MM-DD>, <who>` and every point's placeholder are filled in place: an `**Answer` block
+# appended below it names no id and is no answer, so a fixture that appended one now answers nothing. A v1 file (no `**Question id:**`) gets the block appended, as it always did.
+answer_question() {
+  local f="$1" t="$2" d="${3:-2026-12-15}" w="${4:-<owner>}"
+  if grep -q '^\*\*Question id:\*\*' "$f"; then
+    KIT_AQ_T="$t" KIT_AQ_D="$d" KIT_AQ_W="$w" awk '
+      BEGIN { t = ENVIRON["KIT_AQ_T"]; hd = ENVIRON["KIT_AQ_D"] ", " ENVIRON["KIT_AQ_W"] }
+      /^\*\*Answer \(<YYYY-MM-DD>, <who>\)/ { i = index($0, "<YYYY-MM-DD>, <who>"); $0 = substr($0, 1, i - 1) hd substr($0, i + 19); hit = 1 }
+      /^P[0-9]+: <yes \| no \| your words>$/ { sub(/<yes \| no \| your words>$/, t) }
+      { print }
+      END { if (!hit) exit 1 }' "$f" > "$f.aq" && mv "$f.aq" "$f" || _fixture_die "answer_question: $f carries no answer block to fill"
+  else
+    printf '\n**Answer (%s, %s):** %s\n' "$d" "$w" "$t" >> "$f"
+  fi
+}
