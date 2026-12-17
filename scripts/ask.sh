@@ -190,7 +190,8 @@ SPLIT_EOF
   if [ -f "$_reg" ] && grep -qF -- "$SREL" "$_reg" 2>/dev/null; then
     echo "ask.sh: requirements/DECISIONS.md cites $SREL; once its answers are attached, the PM-hat leg re-cites each new file the entry rests on, so the citation survives the source's removal."
   fi
-  echo "Next: attach each answer above to the end of the file it answers (land it with scripts/register-commit.sh), then git rm $SREL; where $SREL was the channel, the project's owner declares $DEST/ in PROJECT.md (\"Their channel\": $DEST/, one file per question)."
+  # kit-route: git rm $SREL => the operator's act, named so on this line
+  echo "Next: attach each answer above to the end of the file it answers (land it with scripts/register-commit.sh), then git rm $SREL (the operator's act, as this migration is); where $SREL was the channel, the project's owner declares $DEST/ in PROJECT.md (\"Their channel\": $DEST/, one file per question)."
   exit 0
 fi
 
