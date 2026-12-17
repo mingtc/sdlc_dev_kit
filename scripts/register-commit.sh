@@ -685,12 +685,23 @@ fi
 # differed, or one in a checkout that was not cleared: name the ones git sees as modified or untracked, because a later pull is refused for them until the copy is cleared.
 # Up to three paths get a line each; more than three get one line per kind of copy (a count, then every path quoted), so a landing of forty-five
 # paths prints four lines at most, not forty-five.
-_n_untr=0; _n_stag=0; _n_edit=0; _n_abs=0; _l_untr=""; _l_stag=""; _l_edit=""; _l_abs=""
+_n_untr=0; _n_stag=0; _n_edit=0; _n_abs=0; _n_same=0; _l_untr=""; _l_stag=""; _l_edit=""; _l_abs=""; _l_same=""
 _head_has() { git -C "$CALLER_ROOT" rev-parse --verify --quiet "HEAD:$1" >/dev/null 2>&1; }
+# A copy that differs only from this checkout's HEAD (a branch worktree whose HEAD predates the landing): its raw bytes are what checking the landed
+# commit out writes, and its index entry is the landed blob or HEAD's, so the checkout route loses nothing and the "differs" warning would be false.
+_same_as_landed() {
+  local want idx
+  [ -n "$_landed_full" ] && [ -f "$CALLER_ROOT/$1" ] && [ ! -L "$CALLER_ROOT/$1" ] || return 1
+  want="$(git -C "$KWT" rev-parse --verify --quiet "$_landed_full:$1" 2>/dev/null)" || return 1
+  git -C "$KWT" cat-file --filters "$_landed_full:$1" 2>/dev/null | cmp -s - "$CALLER_ROOT/$1" || return 1
+  idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files --stage -- "$1" 2>/dev/null | awk 'NR==1 {print $2}')"
+  [ -z "$idx" ] || [ "$idx" = "$want" ] || [ "$idx" = "$(git -C "$CALLER_ROOT" rev-parse --verify --quiet "HEAD:$1" 2>/dev/null)" ]
+}
 for rel in "${CHANGED[@]}"; do
   [ -e "$CALLER_ROOT/$rel" ] || continue
   _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
   [ -z "$_st" ] || _head_has "$rel" || { _n_abs=$((_n_abs + 1)); _l_abs="$_l_abs $(kwt__sq "$rel")"; continue; }
+  [ -z "$_st" ] || ! _same_as_landed "$rel" || { _n_same=$((_n_same + 1)); _l_same="$_l_same $(kwt__sq "$rel")"; continue; }
   case "$_st" in
     "") ;;
     "??") _n_untr=$((_n_untr + 1)); _l_untr="$_l_untr $(kwt__sq "$rel")" ;;
@@ -704,8 +715,9 @@ done
 # from what landed. Removing an untracked one is the operator's act; unstaging a staged one too (git rm --cached), printed only for a staged copy.
 _clear="git checkout $KWT_REMOTE/$DEFAULT_BRANCH --"
 _warn="A copy that differs from what was landed holds work the trunk lacks: land it first."
+_samew="is exactly what was landed and differs only from this checkout's HEAD, so clearing it loses nothing"
 _absw="is a path this checkout's HEAD lacks and is not exactly what landed (its bytes or its staged entry differ), so it was left, with no checkout route (that would stage it). If it holds work the trunk lacks, land it first"
-if [ $((_n_untr + _n_stag + _n_edit + _n_abs)) -le 3 ]; then
+if [ $((_n_untr + _n_stag + _n_edit + _n_abs + _n_same)) -le 3 ]; then
   for rel in "${CHANGED[@]}"; do
     [ -e "$CALLER_ROOT/$rel" ] || continue
     _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
@@ -719,6 +731,10 @@ if [ $((_n_untr + _n_stag + _n_edit + _n_abs)) -le 3 ]; then
       fi
       continue
     fi
+    if [ -n "$_st" ] && _same_as_landed "$rel"; then
+      echo "Note: your checkout's copy of $_q $_samew: clear it ($_clear $_q) or a pull is refused."
+      continue
+    fi
     case "$_st" in
       "") ;;
       "??") echo "Note: your checkout still holds an untracked $_q that the trunk now tracks. $_warn Then clear it ($_clear $_q) or a pull is refused." ;;
@@ -730,6 +746,7 @@ else
   [ "$_n_untr" -eq 0 ] || echo "Note: your checkout still holds $_n_untr untracked path(s) that the trunk now tracks. $_warn Then clear them ($_clear$_l_untr) or a pull is refused."
   [ "$_n_stag" -eq 0 ] || echo "Note: your checkout still holds $_n_stag staged cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_stag) or a pull is refused."
   [ "$_n_edit" -eq 0 ] || echo "Note: your checkout still holds $_n_edit edited cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_edit) or a pull is refused."
+  [ "$_n_same" -eq 0 ] || echo "Note: each of your checkout's $_n_same cop(ies) of$_l_same $_samew: clear them ($_clear$_l_same) or a pull is refused."
   # kit-route: git rm --cached => the operator's act, named so in this Note:
   [ "$_n_abs" -eq 0 ] || echo "Note: each of your checkout's $_n_abs cop(ies) of$_l_abs $_absw; removing an untracked one, or unstaging a staged one (git rm --cached <path>), is the operator's act: file it through ./scripts/ask.sh and carry on."
 fi
