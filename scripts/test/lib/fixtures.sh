@@ -1219,7 +1219,7 @@ _fence_shape_cm() {
 }
 
 # answer_question <question file> <text> [<date>] [<who>] — the principal's answer, given the way the file asks for it. A v2 file (process/contracts/ask.md § 5a: scripts/ask.sh
-# writes one from 1065 S2 on) carries the answer block itself, so the header's `<YYYY-MM-DD>, <who>` and every point's placeholder are filled in place: an `**Answer` block
+# writes one into a directory channel) carries the answer block itself, so the header's `<YYYY-MM-DD>, <who>` and every point's placeholder are filled in place: an `**Answer` block
 # appended below it names no id and is no answer, so a fixture that appended one now answers nothing. A v1 file (no `**Question id:**`) gets the block appended, as it always did.
 answer_question() {
   local f="$1" t="$2" d="${3:-2026-12-15}" w="${4:-<owner>}"

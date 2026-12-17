@@ -140,6 +140,8 @@ This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_s
   principal adds below `**To answer:**`. Every file `ask.sh` wrote before v2 is v1 and reads as it did, and a
   one-file channel stays v1 (`ask-points-need-directory`), since its questions share one file.
 
+A v1 file whose question text quotes a `**Question id:**` line at the start of a line is read as v2, and its answer as open.
+
 The file's own `**To answer:**` line is its last one: the id and the points are read above it, and the
 answer below it, from its last `**Answer` line. Anything a question quotes (an answer, a `**To answer:**`, an
 id) is the question's text. A header closes at the first `**` after `**Answer`, in any form a v1 file used
