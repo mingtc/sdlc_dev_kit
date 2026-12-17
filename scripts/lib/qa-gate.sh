@@ -1031,7 +1031,7 @@ kit_prep_hint() {
   printf '%s\n' \
     "       If the gate is green in your checkout and fails only here, the tree it ran in is fresh: tracked files, with none of your installed" \
     "       dependencies or build output. POST_MERGE_PREP in scripts/config.sh on ${2} is the command that prepares it (an install step)." \
-    "       From a checkout of ${2}, set it there and land that one file:" \
+    "       From a checkout of ${2}, set it there and land that one file (the operator's act: file it through ./scripts/ask.sh and carry on):" \
     "         ./scripts/register-commit.sh --role ${1} --message \"declare POST_MERGE_PREP\" scripts/config.sh   # the operator's act: file it through ./scripts/ask.sh and carry on" \
     "       then ${3}."
 }
