@@ -1688,6 +1688,96 @@ case_a_second_enable_or_disable_refuses_while_the_first_holds_the_project_lock()
 }
 
 # =============================================================================
+# CASE — A RUN TAKING OVER A DEAD HOLDER'S MODULE LOCK NEVER REMOVES ANOTHER RUN'S LIVE CLAIM, SO TWO RUNS CANNOT BOTH HOLD.
+#   Two runs that read the same dead claim each removed "it": the second removed the first's fresh claim, both then held a
+#   claim, and one could remove the lock the other had just taken. The interleaving is made exact, not raced: run B is the
+#   library's _kit_mod_lock in a subshell with `kill` shadowed, and at B's SECOND `kill -0` of the dead pid (its check of the
+#   dead claim, after its check of the dead lock) a stand-in run A replaces the dead claim with its own live one, in the
+#   claim's every form (an older kit's `<lock>.reap` directory and the `<lock>.reap.<pid>` file). Rows:
+#   (r) the race: A's live claim survives B in both forms;
+#   (s) a live claim made before B starts: B leaves it and the stale lock alone and refuses module-busy;
+#   (k) a killed run's claim (a `<lock>.reap.<pid>` whose pid is gone) over a dead lock: removed, B takes the lock, no claim of
+#       B's is left;
+#   (l) an older kit's claim directory with a pid that is gone: cleared, B takes the lock.
+# =============================================================================
+case_a_module_lock_takeover_never_removes_another_runs_live_claim() {
+  cf_reset
+  local L="_kit_mod_lock's takeover of a dead holder's lock removes only claims whose pid is gone and goes on only with no other live claim beside its own: a live claim made while it judged a dead one survives (r), one made before it stops it (s), a killed run's claim is cleared (k) and so is an older kit's claim directory (l)"
+  make_sandbox
+  local gd lock live dead _try=0 out
+  gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
+  lock="$gd/kit-module.lock"
+  [ -f "$SB_WORK/scripts/lib/modules.sh" ] || _fixture_die "${FUNCNAME[0]}: no scripts/lib/modules.sh in the sandbox"
+  sleep 120 & live=$!
+  while :; do   # a pid that is gone: probe it, because a reaped pid can be handed to a new process at once
+    ( exit 0 ) & dead=$!; wait "$dead" 2>/dev/null
+    kill -0 "$dead" 2>/dev/null || break
+    _try=$((_try + 1)); [ "$_try" -lt 20 ] || _fixture_die "${FUNCNAME[0]}: no pid that is gone could be found"
+  done
+  # _ml_run <inject: 1 or empty> — run B; prints `rc=<n> took=<lock or empty>`
+  _ml_run() {
+    : > "$SB_TMP/ml.n"
+    ( cd "$SB_WORK" || exit 9
+      KIT_MOD_ROOT="$SB_WORK"; KIT_PROGRESS_DIR="$SB_TMP/rec-ml"; export KIT_PROGRESS_DIR
+      . scripts/lib/refuse.sh; . scripts/lib/modules.sh
+      kill() {
+        if [ "$1" = -0 ] && [ "$2" = "$dead" ] && [ -n "$ML_INJECT" ]; then
+          echo x >> "$SB_TMP/ml.n"
+          if [ "$(wc -l < "$SB_TMP/ml.n" | tr -d ' ')" -eq 2 ]; then
+            rm -rf "$lock.reap"; mkdir "$lock.reap"; printf '%s\n' "$live" > "$lock.reap/pid"
+            rm -f "$lock.reap.$dead"; : > "$lock.reap.$live"
+          fi
+        fi
+        command kill "$@"
+      }
+      ML_INJECT="$1"
+      _kit_mod_lock
+      echo "took=$KIT_MOD_LOCK"
+    ) 2>&1
+  }
+  _ml_reset() { rm -rf "$lock" "$lock.reap"; rm -f "$lock".reap.*; }
+
+  # (r) the race, in both forms of the claim
+  _ml_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"
+  mkdir "$lock.reap"; printf '%s\n' "$dead" > "$lock.reap/pid"; : > "$lock.reap.$dead"
+  out="$(_ml_run 1)"
+  [ "$(wc -l < "$SB_TMP/ml.n" | tr -d ' ')" -ge 2 ] || _control_did_not_run "(r) reach B's check of the dead claim (B made $(wc -l < "$SB_TMP/ml.n" | tr -d ' ') kill -0 call(s) of the dead pid): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  [ "$(cat "$lock.reap/pid" 2>/dev/null)" = "$live" ] || cf "(r) B removed the live claim directory run A made while B judged the dead one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  [ -f "$lock.reap.$live" ] || cf "(r) B removed run A's live claim file"
+
+  # (s) a live claim made before B starts: B takes nothing and refuses busy
+  _ml_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; : > "$lock.reap.$live"
+  out="$(_ml_run "")"
+  case "$out" in *"took=$lock"*) cf "(s) B took the lock while run A's live claim stood beside the stale lock: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  printf '%s\n' "$out" | grep -F 'Error:' >/dev/null && grep -q 'refusal=module-busy' "$SB_TMP/rec-ml"/*.tsv 2>/dev/null \
+    || cf "(s) B did not refuse module-busy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$dead" ] || cf "(s) B removed the stale lock while another run's live claim stood"
+  [ -f "$lock.reap.$live" ] || cf "(s) B removed run A's live claim"
+  [ -z "$(ls -d "$lock".reap.* 2>/dev/null | grep -v "\.reap\.$live\$")" ] || cf "(s) B left a claim of its own: $(ls -d "$lock".reap.* 2>/dev/null | tr '\n' ' ')"
+
+  # (k) a killed run's claim file over a dead lock
+  _ml_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; : > "$lock.reap.$dead"
+  out="$(_ml_run "")"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(k) a killed run's claim stopped the takeover: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  [ -z "$(ls -d "$lock".reap.* 2>/dev/null)" ] || cf "(k) a claim is left: $(ls -d "$lock".reap.* 2>/dev/null | tr '\n' ' ')"
+
+  # (l) an older kit's claim directory with a pid that is gone
+  _ml_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; mkdir "$lock.reap"; printf '%s\n' "$dead" > "$lock.reap/pid"
+  out="$(_ml_run "")"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(l) an older kit's dead claim directory stopped the takeover: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  [ ! -e "$lock.reap" ] || cf "(l) the older kit's dead claim directory is left"
+
+  _ml_reset
+  kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — AN ENABLE OVER FILES AN EARLIER DISABLE KEPT DOES NOT LOSE THE RECORD OF THEM WHEN IT IS KILLED OR FAILS A WRITE.
 #   A disable keeps a role layer while commits carry its role, and records it under `kept <name>`. An enable begun over it
 #   wrote its own `pending` section in the place of that one, so a kill and then a disable left the role layer in force
