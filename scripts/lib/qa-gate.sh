@@ -715,6 +715,51 @@ _qav_artifact_events() {
   done
 }
 
+# _qav_ruling_v2 <block file> — true when the block is a v2 question (process/contracts/ask.md § 5a): a `**Question id:**` line above its LAST `**To answer:**`
+# line, the test lib/pm-field.sh's kit_answer_present makes. A v1 block is read by _qav_ruling_events' own path, as it always was.
+_qav_ruling_v2() {
+  tr -d '\r' < "$1" | LC_ALL=C awk '!q && /^\*\*Question id:\*\*/ { q = NR } /^\*\*To answer:\*\*/ { ta = NR } END { exit !(q && (!ta || q < ta)) }'
+}
+
+# _qav_ruling_v2_events <block file> <path> <card-id> — a v2 question read for the points THIS card parks. Prints `NOTMINE [<cards it parks>]` when no Parks line names the card,
+# nothing when every point it parks is answered, and otherwise one `RBAD <kind> <text>` per point that is not (kind: open, habit, ambiguous, wrongid, unlisted).
+# The Parks lines are read only above `**Question:**` (ask.sh writes them there, so one quoted in the question's text is no line), each `<card> [(P<n>)]`, compared whole; a card's
+# points are the union of its lines, and a line with no `(P<n>)` parks on every point. Each point's state is kit_answer_state's, never re-derived here.
+_qav_ruling_v2_events() {
+  local blk="$1" path="$2" id="$3" plines pl pid ppt all="" want="" seen="" states st lbl qid hid nlab k
+  plines="$(tr -d '\r' < "$blk" | LC_ALL=C awk '/^\*\*Question:\*\*/ { exit } /^\*\*Parks card:\*\*/ { s = $0; sub(/^\*\*Parks card:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print s }')"
+  while IFS= read -r pl; do
+    [ -n "$pl" ] || continue
+    pid="${pl%% *}"; ppt=""
+    case "$pl" in *" ("*")") ppt="${pl##* (}"; ppt="${ppt%)}" ;; esac
+    if [ "$pid" != "$id" ]; then seen="${seen:+$seen, }$pl"; continue; fi
+    if [ -z "$ppt" ]; then all=1; else want="${want}${want:+ }${ppt}"; fi
+  done <<PARKS_EOF
+$plines
+PARKS_EOF
+  if [ -z "$all$want" ]; then printf 'NOTMINE%s\n' "${seen:+ $seen}"; return 0; fi
+  states="$(kit_answer_state "$blk")" || { printf 'RBAD open %s\n' "${path} could not be read as a question"; return 0; }
+  nlab="$(printf '%s\n' "$states" | awk 'NF' | wc -l | tr -d ' ')"
+  [ -z "$all" ] || want="$(printf '%s\n' "$states" | awk -F'\t' 'NF { printf "%s%s", (n++ ? " " : ""), $1 }')"
+  # A block appended below the skeleton with no id (the v1 habit) leaves every point open: say so, rather than that the points are unanswered.
+  qid="$(tr -d '\r' < "$blk" | LC_ALL=C awk '/^\*\*Question id:\*\*/ { s = $0; sub(/^\*\*Question id:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print s; exit }')"
+  hid="$(tr -d '\r' < "$blk" | LC_ALL=C awk '/^\*\*To answer:\*\*/ { h = "" } /^\*\*Answer/ { h = $0 } END { print h }')"
+  for k in $want; do
+    st="$(printf '%s\n' "$states" | awk -F'\t' -v l="$k" '$1 == l { print $2; exit }')"
+    case "$st" in
+      answered) : ;;
+      "") printf 'RBAD unlisted %s\n' "${path} parks ${id} on ${k}, which the question does not list (its points: $(printf '%s\n' "$states" | awk -F'\t' 'NF { printf "%s%s", (n++ ? ", " : ""), $1 }'))" ;;
+      ambiguous) printf 'RBAD ambiguous %s\n' "${path} is ambiguous for ${k}, which parks ${id}: its answer block holds text on no point's line, and the question has ${nlab} points" ;;
+      wrong-id) printf 'RBAD wrongid %s\n' "${path}'s answer block answers another question (its header does not name this file's id, ${qid}), so it rules nothing here" ;;
+      *) case "${hid#\*\*Answer}" in
+           *"**"*) case "$hid" in *" to ${qid}"*) printf 'RBAD open %s\n' "${path}: ${k} is open, and it parks ${id} (its line in the answer block is blank or still the placeholder)" ;;
+                     *) printf 'RBAD habit %s\n' "${path}: its last **Answer block names no question id, so it is no answer to ${qid}, and ${k}, which parks ${id}, is open" ;; esac ;;
+           *) printf 'RBAD open %s\n' "${path}: ${k} is open, and it parks ${id} (no closed answer block)" ;;
+         esac ;;
+    esac
+  done
+}
+
 # _qav_ruling_events <repo> <trunk-rev> <card-id> <cell> — a `ruling` row's pointer cell: `<question file> <full blob sha>` pairs, read as an artifact row's are (the file on the trunk, at that
 # blob: a file only the branch holds, or an answered file edited after the row named its blob, is not read), and then each file is read for what makes it a ruling. One event per line,
 # the artifact reader's `MALFORMED`, `SELF` and `BAD`, and `BAD` again for a file that:
@@ -729,7 +774,7 @@ _qav_artifact_events() {
 # any is read.
 # The gate cannot see WHO typed an Answer block (seats land the principal's text); it reads that the question was asked for this card, answered, and committed on the trunk at the blob cited.
 _qav_ruling_events() {
-  local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" kind blk parks mine seen text nq
+  local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" kind blk parks mine seen text nq v2out
   local -a toks=()
   ev="$(_qav_artifact_events "$repo" "$trunk" "$id" "$cell")"
   if [ -n "$ev" ]; then printf '%s\n' "$ev"; return 0; fi
@@ -782,6 +827,16 @@ _qav_ruling_events() {
     fi
     mine=0; seen=""
     for blk in "$tmp"/q.*; do
+      if _qav_ruling_v2 "$blk"; then
+        # v2 (process/contracts/ask.md § 5a): the points THIS card parks, read through kit_answer_state; mine/seen as below
+        v2out="$(_qav_ruling_v2_events "$blk" "$path" "$id")"
+        case "$v2out" in
+          NOTMINE\ *) seen="${seen:+$seen, }${v2out#NOTMINE }" ;;
+          NOTMINE) : ;;
+          *) mine=$((mine+1)); [ -z "$v2out" ] || printf '%s\n' "$v2out" ;;
+        esac
+        continue
+      fi
       parks="$(sed -n 's/^\*\*Parks card:\*\*[[:space:]]*//p' "$blk" | sed -n '1p' | tr -d '\r' | sed 's/[[:space:]]*$//')"
       if [ "$parks" != "$id" ]; then [ -z "$parks" ] || seen="${seen:+$seen, }$parks"; continue; fi
       mine=$((mine+1))
@@ -1076,7 +1131,7 @@ CELL_EOF
 # ── kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>] ──────────────────────
 kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
-  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed=""
+  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open=""
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
@@ -1247,6 +1302,11 @@ kit_qa_verdict_check() {
             MALFORMED\ *) _qav_evidence_bad="${_qav_evidence_bad}${_qav_evidence_bad:+, }${_qid} (evidence pointer cell '${_qptr_stripped}': ${_qav_art_ev#MALFORMED }; a ${_qav_art_noun} pointer is '<path> <full blob sha>' pairs)"
                            if [ "$_qkind" = ruling ]; then _qav_ruling_malformed=1; else _qav_artifact_malformed=1; fi ;;
             SELF\ *)   _qav_self="${_qav_self}${_qav_self:+, }${_qid} (${_qav_art_ev#SELF })" ;;
+            RBAD\ *)   _qav_art_ev="${_qav_art_ev#RBAD }"
+                       case "${_qav_art_ev%% *}" in
+                         ambiguous) _qav_ruling_ambig=1 ;; wrongid) _qav_ruling_wrongid=1 ;; habit) _qav_ruling_habit=1 ;; unlisted) _qav_ruling_unlisted=1 ;; *) _qav_ruling_open=1 ;;
+                       esac
+                       _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_art_ev#* })"; _qav_ruling_bad=1 ;;
             BAD\ *)    _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_art_ev#BAD })"
                        if [ "$_qkind" = ruling ]; then _qav_ruling_bad=1; else _qav_artifact_bad=1; fi ;;
           esac
@@ -1320,6 +1380,12 @@ kit_qa_verdict_check() {
     local _qav_artifact_next=""
     [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse origin/<trunk>:<path>, all forty characters. "
     [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the question is a file scripts/ask.sh wrote in the channel PROJECT.md declares, its \`**Parks card:**\` line names this card (a file holding several questions is read one block at a time), the principal's answer is the closed \`**Answer (<date>, <who>):**\` block below that question's own \`**To answer:**\` line, with text in it and not the placeholder, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse origin/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). A channel that is one file holds no ruling (every answer is added at the end of it, so none is tied to its question): the project's owner declares a directory in PROJECT.md (dev/questions/, one file per question). A file that holds more than one question is refused in any channel (an answer added at its end is read as the last question's): split it, one question per file, each with its own answer below its own \`**To answer:**\` line, then cite the file for this card. "
+    # A v2 question (process/contracts/ask.md § 5a): each reason its own sentence, since each routes to a different act.
+    [ -z "$_qav_ruling_open" ] || _qav_artifact_next="${_qav_artifact_next}A point a card parks is ruled by its own \`P<n>:\` line in the answer block ask.sh wrote at the end of the file: until the principal fills that line, the card stays in blocked/. "
+    [ -z "$_qav_ruling_habit" ] || _qav_artifact_next="${_qav_artifact_next}The principal fills the answer block above, the one ask.sh wrote, whose header names the question's id; an appended block without the id is not read. Move the answer into that block's \`P<n>:\` lines, land the file, and cite its new sha. "
+    [ -z "$_qav_ruling_ambig" ] || _qav_artifact_next="${_qav_artifact_next}An answer to a question of several points is read per point, so the principal must answer per point, one \`P<n>: <answer>\` line each, in place of text on no point's line. "
+    [ -z "$_qav_ruling_wrongid" ] || _qav_artifact_next="${_qav_artifact_next}An answer block whose header names another question's id was pasted from that question: the principal answers this question in the block ask.sh wrote for it, whose header names this file's id. "
+    [ -z "$_qav_ruling_unlisted" ] || _qav_artifact_next="${_qav_artifact_next}A card parks only on points the question lists: correct its \`**Parks card:**\` line to one of them, or ask the point as a question of its own (./scripts/ask.sh). "
     local _qav_name_next="" _qav_dir_next=""
     [ -z "$_qav_dir_bad" ] || _qav_dir_next="A pointer names a file, not a directory: cite the file inside it that shows the claim. "
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "
