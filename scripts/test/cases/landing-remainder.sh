@@ -1173,18 +1173,29 @@ case_finish_pr_prints_the_mover_as_dot_scripts_wherever_it_names_it() {
 #   (a) move-issue.sh to dev_complete/ refuses a card whose title is the template's: refusal=card-template-placeholder, the card stays in in_progress/;
 #   (b) the same for an AC bullet that is the template's;
 #   (c) CONTROL: a card with a real title and real bullets moves;
-#   (d) finish-pr.sh refuses a card in dev_complete/ that carries the template's AC bullet (a hand-made move), merging nothing.
+#   (d) finish-pr.sh refuses a card in dev_complete/ that carries the template's AC bullet (a hand-made move), merging nothing;
+#   (e) subtask.sh move <slice> dev_complete refuses a slice whose AC bullet is the SUBTASK template's own line, as (b) does a card: the slice stays in in_progress/;
+#   (f) CONTROL: a slice with its own bullets moves.
 # =============================================================================
 case_a_card_with_the_templates_own_title_or_ac_line_is_refused_at_the_move_and_the_landing() {
   cf_reset
-  local L="a card whose title or AC bullet is the template's own line is refused (card-template-placeholder) at the move to dev_complete/ and at the landing, leaving the card and the trunk as they were, and a card with its own text moves"
+  local L="a card whose title or AC bullet is the template's own line is refused (card-template-placeholder) at the move to dev_complete/ and at the landing, and a slice at its move to dev_complete/, leaving the card, the slice and the trunk as they were, and a card or a slice with its own text moves"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   # The sandbox's trunk carries no templates unless the case puts them there; the check compares a card with the TRUNK's templates, so without these it has nothing to compare and rightly says nothing.
   mkdir -p "$SB_WORK/.claude"
   cp -R "$REAL_REPO_ROOT/.claude/templates" "$SB_WORK/.claude/templates" || _fixture_die "${FUNCNAME[0]}: could not copy the templates into the sandbox"
-  local a="$SB_PREFIX-141" b="$SB_PREFIX-142" c="$SB_PREFIX-143" d="$SB_PREFIX-144" out rc tip0 f
+  local a="$SB_PREFIX-141" b="$SB_PREFIX-142" c="$SB_PREFIX-143" d="$SB_PREFIX-144" p="$SB_PREFIX-145" out rc tip0 f
   seed_issue in_progress "$a" title chore '"<one-line summary>"'
+  # (e) and (f): two slices of one parent, each in in_progress/. (e)'s AC bullet is the SUBTASK template's own line, read from the template the trunk holds, so the row follows the template.
+  seed_issue in_progress "$p" parent chore "A decomposed parent"
+  mkdir -p "$SB_WORK/progress/subtasks/$p/in_progress"
+  seed_issue "subtasks/$p/in_progress" "$p-s1" unwritten chore "A slice whose criterion is the template's"
+  seed_issue "subtasks/$p/in_progress" "$p-s2" written chore "A slice with its own criterion"
+  local stl; stl="$(/usr/bin/grep -m1 -E '^- \[ \] .*<' "$SB_WORK/.claude/templates/SUBTASK.template.md")" || _fixture_die "${FUNCNAME[0]}: the SUBTASK template holds no placeholder AC bullet"
+  f="$SB_WORK/progress/subtasks/$p/in_progress/$p-s1-unwritten.md"
+  STL="$stl" LC_ALL=C awk '/^- \[ \] AC1 / { print ENVIRON["STL"]; next } { print }' "$f" > "$f.new" && mv "$f.new" "$f"
+  /usr/bin/grep -qxF -- "$stl" "$f" || _fixture_die "${FUNCNAME[0]}: (e)'s slice does not carry the SUBTASK template's AC bullet"
   seed_issue in_progress "$b" ac chore "A real title"
   sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$SB_WORK/progress/in_progress/$b-ac.md" && rm -f "$SB_WORK/progress/in_progress/$b-ac.md.bak"
   seed_issue in_progress "$c" ok chore "A real title and real bullets"
@@ -1207,6 +1218,15 @@ case_a_card_with_the_templates_own_title_or_ac_line_is_refused_at_the_move_and_t
   /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-d"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=card-template-placeholder: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
   origin_has_path "progress/dev_complete/$d-landing.md" || cf "(d) the card left dev_complete/ on a refused landing"
   [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "(d) the trunk moved on a refused landing"
+  out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-e" ./scripts/subtask.sh move "$p-s1" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(e) a slice carrying the SUBTASK template's own AC bullet moved to dev_complete/ (exit 0)"
+  /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-e"/*.tsv 2>/dev/null || cf "(e) no progress record carries refusal=card-template-placeholder: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  origin_fetch_or_die
+  origin_has_path "progress/subtasks/$p/in_progress/$p-s1-unwritten.md" || cf "(e) the slice left in_progress/ on a refused move"
+  out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/subtask.sh move "$p-s2" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(f) a slice with its own criterion was refused (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  origin_fetch_or_die
+  origin_has_path "progress/subtasks/$p/dev_complete/$p-s2-written.md" || cf "(f) the slice is not in dev_complete/ on the trunk"
   finish "$L"
   teardown
 }

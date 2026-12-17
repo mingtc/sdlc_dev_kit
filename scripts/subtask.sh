@@ -650,6 +650,12 @@ case "$CMD" in
       "Error: ${ID} already in ${TARGET}/." \
       "Next: nothing to move; to move it elsewhere name that folder as the target."
 
+    # A slice that still carries the template's own title or acceptance bullet was never written: refused at its hand-off as a card is at
+    # move-issue.sh's (lib/qa-gate.sh kit_card_placeholder_check, which reads the slice and the trunk's templates, never a branch).
+    if [ "$TARGET" = "dev_complete" ]; then
+      kit_card_placeholder_check "$SRC" "$ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}"
+    fi
+
     # ── A SLICE MOVING TO qa_complete/ IS CHECKED THE SAME WAY A LANDING CARD IS:
     #    its own QA Verdict table, its own `forks:`, and — if its diff touches a declared test
     #    path — its own `## Ablation` section. ONE parser, lib/qa-gate.sh, shared with

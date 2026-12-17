@@ -1140,7 +1140,7 @@ CELL_EOF
 # ── kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>] ──────────────────────
 kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
-  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open="" _qav_ruling_malformed_pt=""
+  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_num_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open="" _qav_ruling_malformed_pt=""
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
@@ -1258,6 +1258,8 @@ kit_qa_verdict_check() {
             else
               _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_ev_detail}: ${_qav_cur})"
               case "$_qav_ev_detail" in *"is a directory"*) _qav_dir_bad=1 ;; "the test name"*) _qav_name_bad=1 ;; esac
+              # A token whose path is only digits and dots (a ratio 6.02:1, a time 10:30) is a number in the prose, not a pointer.
+              case "${_qav_cur%%:*}" in ''|*[!0-9.]*) : ;; *[0-9]*) _qav_num_bad=1 ;; esac
             fi
             ;;
           Q)
@@ -1396,15 +1398,16 @@ kit_qa_verdict_check() {
     [ -z "$_qav_ruling_wrongid" ] || _qav_artifact_next="${_qav_artifact_next}An answer block whose header names another question's id was pasted from that question: the principal answers this question in the block ask.sh wrote for it, whose header names this file's id. "
     [ -z "$_qav_ruling_malformed_pt" ] || _qav_artifact_next="${_qav_artifact_next}A \`**Parks card:**\` line names the card alone, to park it on every point, or the card and one point as \`<ID> (P<n>)\`: correct the line to one of those forms, land the file, and cite its new sha. "
     [ -z "$_qav_ruling_unlisted" ] || _qav_artifact_next="${_qav_artifact_next}A card parks only on points the question lists: correct its \`**Parks card:**\` line to one of them, or ask the point as a question of its own (./scripts/ask.sh). "
-    local _qav_name_next="" _qav_dir_next=""
+    local _qav_name_next="" _qav_dir_next="" _qav_num_next=""
     [ -z "$_qav_dir_bad" ] || _qav_dir_next="A pointer names a file, not a directory: cite the file inside it that shows the claim. "
+    [ -z "$_qav_num_bad" ] || _qav_num_next="A number written with a colon outside double quotes, such as a ratio 4.5:1 or a time 10:30, is read as a path:line token: write it without the bare colon (4.5 to 1). "
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "
     kit_refuse 1 qa-verdict-pointer-unresolved \
       "Error: ${issue_id}'s QA Verdict table has row(s) whose evidence pointer does not resolve in the tree being landed: ${_qav_unresolved}" \
       "       A file:line/path:a-b token must name a file that exists at the revision being" \
       "       landed, at a line (or range) within its length, or a path:\"name\" whose name occurs once in the file; an artifact row's '<path> <full blob sha>'" \
       "       must name a file that exists on the trunk with exactly that blob sha. (.claude/roles/qa.md step 4.)" \
-      "Next: re-read the code each row cites and give the pointer that is actually there at the revision being landed — a pointer edited to resolve without re-reading is not a fix. If the file is missing from the branch, that is a defect on the branch: send the card back to Dev. ${_qav_artifact_next}${_qav_dir_next}${_qav_name_next}Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: re-read the code each row cites and give the pointer that is actually there at the revision being landed — a pointer edited to resolve without re-reading is not a fix. If the file is missing from the branch, that is a defect on the branch: send the card back to Dev. ${_qav_artifact_next}${_qav_dir_next}${_qav_name_next}${_qav_num_next}Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 

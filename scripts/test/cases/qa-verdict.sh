@@ -586,7 +586,31 @@ case_finish_pr_qa_verdict_pointer_unresolved_refuses() {
   grep -q 'refusal=qa-verdict-pointer-unresolved' "$SB_TMP/rec-b"/*.tsv 2>/dev/null \
     || cf "(b) no progress record carries refusal=qa-verdict-pointer-unresolved: $(cat "$SB_TMP/rec-b"/*.tsv 2>/dev/null)"
 
-  finish "finish-pr.sh refuses a landing whose QA Verdict table has a path:line pointer that does not resolve at the revision being landed — the file absent (a) or the line past the file's length (b) — with a refusal=qa-verdict-pointer-unresolved record"
+  # (c) a number written with a colon in the cell's prose (a contrast ratio) is read as a path:line token and refused, and the Next names the way to write it;
+  #     (a)'s Next, a real path, does not. (d) CONTROL: the same row with the number written without the bare colon lands, so the route the Next names leads out.
+  local idc="$SB_PREFIX-678" idd="$SB_PREFIX-679" x fx num="written with a colon"
+  for x in "$idc:6.02:1" "$idd:6.02 to 1"; do
+    seed_issue dev_complete "${x%%:*}" ratio chore "A row whose prose carries a ratio" "feature/${x%%:*}-work"
+    fx="$SB_WORK/progress/dev_complete/${x%%:*}-ratio.md"
+    KIT_RATIO="${x#*:}" perl -i -pe 's/^(\| AC1 \| PASS \| test \| .*") \|$/$1 at a contrast of $ENV{KIT_RATIO} |/' "$fx"
+    grep -qF "at a contrast of ${x#*:} |" "$fx" \
+      || _fixture_die "case_finish_pr_qa_verdict_pointer_unresolved_refuses: the ratio row was not planted in ${x%%:*}"
+  done
+  publish_sandbox
+  seed_branch "$idc" work CHANGE678C.txt
+  seed_branch "$idd" work CHANGE679D.txt
+
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-c" "$SB_WORK/scripts/finish-pr.sh" "$idc" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(c) a ratio read as a path:line token — finish-pr.sh exited 0"
+  grep -q 'refusal=qa-verdict-pointer-unresolved' "$SB_TMP/rec-c"/*.tsv 2>/dev/null \
+    || cf "(c) no progress record carries refusal=qa-verdict-pointer-unresolved: $(cat "$SB_TMP/rec-c"/*.tsv 2>/dev/null)"
+  case "$out" in *"Next:"*"$num"*) : ;; *) cf "(c) the Next does not say how to write a number $num: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)" ;; esac
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a2" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )" || true
+  case "$out" in *"$num"*) cf "(a) a pointer naming a real path is told how to write a number $num" ;; esac
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-d" "$SB_WORK/scripts/finish-pr.sh" "$idd" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) the ratio written without the bare colon was still refused (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+
+  finish "finish-pr.sh refuses a landing whose QA Verdict table has a path:line pointer that does not resolve at the revision being landed — the file absent (a) or the line past the file's length (b) — with a refusal=qa-verdict-pointer-unresolved record; a number written with a colon (c) is refused the same, and only its Next says how to write it, which then lands (d)"
   teardown
 }
 
