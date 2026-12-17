@@ -328,3 +328,51 @@ case_a_note_with_a_newline_is_refused_at_the_door_of_the_lander_and_the_slice_mo
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — finish-pr.sh LANDS ITS CARD THROUGH ITS OWN --landed-at MOVE, HOWEVER THE CARD REACHED dev_complete/.
+# The mover's check of a given --landed-at reads the card's squash later than the card's last move into the column it leaves, on the trunk
+# ref it reads; a card whose move there is not on that ref finds no squash, and finish-pr.sh's own move would then be refused after the
+# squash, with the code merged and the card in dev_complete/. This pins the route end to end for each way a card reaches dev_complete/.
+#   (s) a card created in dev_complete/;  (m) a card moved there by move-issue.sh as Dev;  (r) a card sent back to in_progress/ and moved
+#   there again.  Each: finish-pr.sh exits 0, the card is in qa_complete/ on the trunk, the mover says it skipped the check, and the record
+#   carries qa_check=skipped-landed-at:<the squash finish-pr.sh wrote, 12 characters>.
+# =============================================================================
+_mn_fpr_lands() {  # <row> <id> <slug> — run finish-pr.sh on the card and check the landing and its record
+  local row="$1" id="$2" slug="$3" out rc sq
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$row" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || { cf "($row) finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"; return; }
+  origin_has_path "progress/qa_complete/$id-$slug.md" || cf "($row) the card is not in qa_complete/ on the trunk"
+  case "$out" in *"QA Verdict check skipped"*) : ;; *) cf "($row) the mover did not say it skipped the check: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
+  sq="$(git -C "$SB_WORK" log "origin/$SB_TRUNK" --fixed-strings --grep="(squash-merge feature/$id-$slug)" --format=%H -1 2>/dev/null)"
+  [ -n "$sq" ] || { cf "($row) no squash commit of feature/$id-$slug on the trunk"; return; }
+  grep -F "qa_check=skipped-landed-at:${sq:0:12}" "$SB_TMP/rec-$row"/*.tsv >/dev/null 2>&1 \
+    || cf "($row) no record carries qa_check=skipped-landed-at:${sq:0:12}: $(cat "$SB_TMP/rec-$row"/*.tsv 2>/dev/null | grep -F 'event=move' | cut -c1-300)"
+}
+
+case_finish_pr_lands_through_its_own_landed_at_move_however_the_card_reached_dev_complete() {
+  cf_reset
+  local L="finish-pr.sh lands a card created in dev_complete/, one moved there by the mover, and one sent back and moved there again, each through its own --landed-at move: exit 0, the card in qa_complete/, the skip said and recorded with the squash it wrote"
+  make_sandbox
+  local ids="$SB_PREFIX-1001" idm="$SB_PREFIX-1002" idr="$SB_PREFIX-1003" out rc t
+  seed_issue dev_complete "$ids" seeded chore "Created in dev_complete" "feature/$ids-seeded"
+  seed_issue in_progress "$idm" moved chore "Moved into dev_complete" "feature/$idm-moved"
+  seed_issue in_progress "$idr" recut chore "Sent back and moved again" "feature/$idr-recut"
+  publish_sandbox
+  seed_branch "$ids" seeded "PIN-$ids.txt"
+  seed_branch "$idm" moved "PIN-$idm.txt"
+  seed_branch "$idr" recut "PIN-$idr.txt"
+  _mn_fpr_lands s "$ids" seeded
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$idm" dev_complete --role Dev --note "ready" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (m) the move into dev_complete/ failed (exit $rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (m) the pull after the move failed"
+  _mn_fpr_lands m "$idm" moved
+  for t in dev_complete in_progress dev_complete; do
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$idr" "$t" --role Dev --note "re-cut: $t" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (r) the move into $t/ failed (exit $rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (r) the pull after the move failed"
+  done
+  _mn_fpr_lands r "$idr" recut
+  finish "$L"
+  teardown
+}
