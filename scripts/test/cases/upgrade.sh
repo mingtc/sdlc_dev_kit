@@ -2261,6 +2261,12 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   sandbox_hat_declare
   # SEED's day-one blanks, each in the shape arm [g] reads.
   perl -i -pe 'BEGIN{$c=0} $o=/<!--/; $x=/-->/; unless($c||$o){ s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $c=1 if $o&&!$x; $c=0 if $x;' "$SB_WORK/PROJECT.md"
+  # The question channel as a graduated project declares it: a directory. The generic fill makes it one file, which a
+  # released line has an upgrader migrate off, so it would fail here on a fixture no correctly adopted tree matches.
+  perl -i -pe 's{^(- \*\*Their channel:\*\* )`FIXTURE`}{$1`dev/questions/`}' "$SB_WORK/PROJECT.md"
+  ( . "$SB_WORK/scripts/lib/pm-field.sh" \
+    && kit_pm_channel_dir "$SB_WORK" "$(kit_pm_channel_token "$(kit_pm_field '\\*\\*Their channel:\\*\\*' "$SB_WORK/PROJECT.md")")" ) >/dev/null 2>&1 \
+    || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: the question channel is not one the kit's reader takes for a directory"
   perl -0777 -pe 's/<!--.*?-->\n?//gs; s{<([^<>\s][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge' \
     "$SB_WORK/process/templates/AGENTS-adapter.template.md" > "$SB_WORK/AGENTS.md"
   printf '# fixture\n\nHow it is developed: [AGENTS.md](AGENTS.md).\n' > "$SB_WORK/README.md"
