@@ -74,7 +74,7 @@ self-check**. (The Claude Code hooks are wired by default: this run copies `.cla
 interactive session shows one. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
 
 **`--gate-command` is for this run only, and that matters HERE because of the order of operations.**
-A re-run refuses and there is no resume path, so a project extracting an existing tool — which may
+There is no resume path (a re-run refuses, above), so a project extracting an existing tool — which may
 not have settled its gate command by the time it stamps — cannot come back for the flag later. **Omit
 it and declare your gates by hand in `scripts/verify.sh`'s `GATES` table instead.** That is a
 supported route and not a fallback: what the landing gate requires is an **executable, committed gate
@@ -201,18 +201,17 @@ it to rewrite, so write your own prefix into the blanks.
 
 | Template | What it gives you |
 |---|---|
-| [`PROJECT.md`](../PROJECT.md) *(not a template — the shipped sheet IS the blank; fill it in place)* | its sections are its `##` headings — read them there rather than from a list here |
+| [`PROJECT.md`](../PROJECT.md) *(not a template: step 3)* | its sections are its `##` headings — read them there rather than from a list here |
 | [`AGENTS-adapter.template.md`](templates/AGENTS-adapter.template.md) | the adapter shape: point at `process/MANUAL.md` early, then hold your own project law |
-| [`KIT-FEEDBACK.skeleton.md`](templates/KIT-FEEDBACK.skeleton.md) | the OUTWARD channel: what this project learns that the kit should know, sent only when the project chooses. Copy to `process/KIT-FEEDBACK.md` on day one, empty rather than fabricated, and write its About block by hand — the entries worth sending are the ones you notice in week one and cannot reconstruct in week three |
-| [`../requirements/CORPUS.md`](../requirements/CORPUS.md) · [`DECISIONS.md`](../requirements/DECISIONS.md) *(not templates — the shipped files are the blanks; fill them in place)* | the corpus manifest + its bucket classification · the standing-rulings register: stable ids, three fields, a projection |
+| [`KIT-FEEDBACK.skeleton.md`](templates/KIT-FEEDBACK.skeleton.md) | the OUTWARD channel: what this project learns that the kit should know, sent only when the project chooses. Step 4 creates it, because the entries worth sending are the ones you notice in week one and cannot reconstruct in week three |
+| [`../requirements/CORPUS.md`](../requirements/CORPUS.md) · [`DECISIONS.md`](../requirements/DECISIONS.md) *(not templates: step 4)* | the corpus manifest + its bucket classification · the standing-rulings register: stable ids, three fields, a projection |
 | [`progress.skeleton.md`](templates/progress.skeleton.md) | the exact `## Log` + dated-`###` shapes **the drift report's `[c]` log arm and `[n]` kit-feedback-line arm, and the initializer's already-lived probe, require** — each scans to the next `##` and stops, so a `##` dated entry terminates the section it should sit inside. |
 | [`CAPTURE.template.md`](templates/CAPTURE.template.md) | the measured-truth capture: verdict · endpoints · budget/pacing · verbatim codes & bodies · teardown proof · **what this does NOT establish**. Evidence-ledger class — copy it next to the capture files, not into `requirements/` |
 
 `requirements/CORPUS.md` and `DECISIONS.md` state a **pattern vs instance** split at the top: what is
 **format law** (and travels) versus what is one project's **content** (and never does).
 `progress.skeleton.md` draws the same line in its own vocabulary instead — *"TWO SHAPES BELOW ARE
-REQUIRED, NOT STYLISTIC"*, and fill the blanks but keep everything else byte-for-byte — so do not
-go looking for that phrase there.
+REQUIRED, NOT STYLISTIC"*, and fill the blanks but keep everything else byte-for-byte.
 
 **Not day-one concerns:** [`launch-pack.template.md`](templates/launch-pack.template.md) and
 [`run-report.template.md`](templates/run-report.template.md) (a run spanning more issues than one session holds), and a dogfooding
@@ -238,8 +237,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
 - **every file's disposition is discharged** — no `FILL` file still holds an `<angle bracket>` blank
   (a code sample's usage placeholders, like `tool <file>`, are not blanks), and every
   `DELETE-IF-UNUSED` member has been either removed or kept **on purpose**, recorded in
-  `process/LOCAL-PROCEDURES.md` in step 8's exact form above — a decision you record rather than a
-  question you leave open. The axis and its members are
+  `process/LOCAL-PROCEDURES.md` in step 8's exact form above. The axis and its members are
   [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md); this bullet is that list, read as
   a checklist;
 - **`.gitignore`'s build section and `.env.example`'s credential block no longer carry their
@@ -265,8 +263,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
   watching; `[g]` reports it unfilled until then;
 - `process/LOCAL-PROCEDURES.md` exists and holds **every kit contradiction day one resolved**
   (step 8's closing act — two lines is a pass; zero means they went into someone's head) — **and,
-  if sessions here will ever run in parallel, the standing-obligations line step 8 seeds**, because
-  that one cannot be carried by a prompt;
+  if sessions here will ever run in parallel, the standing-obligations line step 8 seeds** (its section says why);
 - **`PRD-001` exists** (step 6) and the first issue cites it;
 - **the model ladder's rows in `process/MODELS.md` are filled.** `./scripts/set-models.sh` fills
   them (what it writes: `process/contracts/model-provisioning-seam.md`);

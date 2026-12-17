@@ -30,14 +30,12 @@ You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.m
 - Targeted reads — the diff and the AC's evidence points, not whole trees.
 - Never `Read` an image or a binary file, and never screenshot. Verify a built artifact by
   hash, size, or listing (`shasum`, `wc -c`, `tar -tzf`, `unzip -l`). The ban is
-  permanent. You may cite an `artifact` row by path plus full blob sha; you never read the image.
+  permanent. You may cite an `artifact` row by path plus full blob sha.
 - Run each gate your role doc, brief and AC name once; never again for reassurance.
 
 ## Output-length calibration
 
-Per `.claude/roles/qa.md` § "Output-length calibration": `PASS`/`FAIL` first, then one
-line per AC bullet with its pointer (`file:line`, a test name, a command + its result
-line). Final report ≤ ~30 lines. The Activity note carries pointers, not transcripts.
+Per `.claude/roles/qa.md` § "Output-length calibration".
 
 Type every claim in the report as observed (a command with its output, or `path:line` with a verbatim quote), inferred, or not checked, and report `children: none` — you dispatch nothing. The contract: [`process/MANUAL.md`](../../process/MANUAL.md) § The leg-report contract.
 

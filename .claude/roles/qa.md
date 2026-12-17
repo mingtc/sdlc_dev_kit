@@ -82,11 +82,11 @@ FAIL on AC unmet (the card's own AC isn't satisfied):
 - Append `progress.md`: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: FAIL — AC unmet.`
 
 FAIL on regression (a previously-green test broke, a red gate, at any severity; or a `Blocker` or `Critical` bug in behavior the suite does not cover, whether or not the AC is met):
-- File each bug from the trunk, not the work branch (`next-id.sh` reads the trunk only as last fetched): in the primary checkout, not the Dev's worktree, `git switch <trunk> && git pull --ff-only`, then `./scripts/new-bug.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ... --discovered-in <PREFIX>-NNN (or <PREFIX>-NNN-sM for a slice) --severity <its severity>` (`--id` is required), then commit and push the card with `./scripts/register-commit.sh --role QA --message "<PREFIX>-NNN: mint" progress/todo/<PREFIX>-NNN-<slug>.md` before citing its id.
+- File each bug from the trunk, not the work branch (`next-id.sh` reads the trunk only as last fetched): in the primary checkout, not the Dev's worktree, `git switch <trunk> && git pull --ff-only`, then `./scripts/new-bug.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ... --discovered-in <PREFIX>-NNN (or <PREFIX>-NNN-sM for a slice) --severity <its severity>`, then commit and push the card with `./scripts/register-commit.sh --role QA --message "<PREFIX>-NNN: mint" progress/todo/<PREFIX>-NNN-<slug>.md` before citing its id.
 - `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role QA --note "Review — FAIL_REGRESSION. Bugs filed: <PREFIX>-NNN."` Do not merge.
 - Append `progress.md`: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: FAIL — bugs <PREFIX>-NNN, <PREFIX>-NNN filed.`
 
-`Major` and `Minor` bugs in behavior the suite does not cover do not fail the review (calibrate to the project's quality bar). File them the same way with `--severity <Major|Minor>` and land as in Action on PASS: `./scripts/finish-pr.sh <PREFIX>-NNN --note "Review — PASS. Bugs filed: <PREFIX>-NNN."`, plus `--worktree <the checkout you reviewed in>` per step 2; the PM decides defer-or-fix.
+`Major` and `Minor` bugs in behavior the suite does not cover do not fail the review. File them the same way with `--severity <Major|Minor>` and land as in Action on PASS: `./scripts/finish-pr.sh <PREFIX>-NNN --note "Review — PASS. Bugs filed: <PREFIX>-NNN."`, plus `--worktree <the checkout you reviewed in>` per step 2; the PM decides defer-or-fix.
 
 ### PASS-with-AC-correction
 
@@ -94,7 +94,7 @@ When an AC's *illustration* is wrong and the implementation is right, do not FAI
 
 ### Output-length calibration
 
-Lead with the outcome, `PASS` / `FAIL` first, then the per-AC evidence; the final report is at most about 30 lines, one line per AC bullet with its pointer. Commit subjects are one line, what and why (`move-issue.sh --note` is a note, not a report). Activity notes carry evidence pointers (a test name, a `file:line`, a result line, a command and its count), never a transcript: "looks good" is not evidence, and neither is a wall of output.
+Lead with the outcome, `PASS` / `FAIL` first, then the per-AC evidence; the final report is at most about 30 lines, one line per AC bullet with its pointer. Commit subjects are one line, what and why (`move-issue.sh --note` is a note, not a report). Activity notes carry evidence pointers (a test name, a `file:line`, a result line, a command and its count), never a transcript or a wall of output.
 
 ## Project duties
 
@@ -106,7 +106,7 @@ When the project holds a dogfooding round, QA grades it: [on-demand/qa-variation
 
 ## Bug filing format
 
-Bugs are work items in the unified `progress/` system: a file at `progress/todo/<PREFIX>-NNN-<slug>.md` with `type: bug` and a RIDER body, scaffolded by `./scripts/new-bug.sh` from [BUG.template.md](../templates/BUG.template.md), which defines the mandatory RIDER elements (no variants). Keep the first genuinely good bug your project files as the house reference and link it from the template; do not paste a fictional example, because an invented `file:line` and payload teach invented facts and the next filer copies them.
+Bugs are work items in the unified `progress/` system: a file at `progress/todo/<PREFIX>-NNN-<slug>.md` with `type: bug` and a RIDER body, scaffolded by `./scripts/new-bug.sh` from [BUG.template.md](../templates/BUG.template.md), which defines the mandatory RIDER elements (no variants) and keeps the project's house reference.
 
 ## Severity scale
 
@@ -118,8 +118,6 @@ Defined here; `BUG.template.md` carries the four labels and points back. The def
 | Critical | A major feature is broken with no workaround; a key flow doesn't work. | Auto-FAIL. Original issue back to `in_progress/`. Fix before the next release. |
 | Major | A feature is degraded but a workaround exists. | In behavior the suite does not cover, the original issue may PASS to `qa_complete/` if its AC is met. File the bug in `progress/todo/`; the PM decides defer-or-fix. |
 | Minor | Cosmetic / edge case / polish. | In behavior the suite does not cover, the original issue PASSES if its AC is met. File the bug for the backlog; do not block. |
-
-A broken test fails the review at any severity: it is a red gate, and `FAIL_REGRESSION`.
 
 ## Getting blocked
 
