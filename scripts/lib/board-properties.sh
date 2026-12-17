@@ -214,6 +214,11 @@ kit_bp_registers_present() {
 
 # _bp_id_pass <tree> <id pattern> <what to do about a duplicate> <file>... — one awk pass over the
 # files' frontmatter ids; one `<key><TAB><text>` line per finding.
+# THE KEY NAMES THE FILE, NOT ITS COLUMN. A landing refuses a finding whose key the trunk does not report, and a card moves
+# between columns (by its own landing, by a slice's move, by a branch), so a key that carried the path re-keyed a finding the
+# trunk already had and refused it as introduced. A per-file finding is keyed by the file's name; the DUPLICATE finding by
+# its id and how many files carry it. The printed text keeps the full paths. Two files of one name in one pass (a card copied
+# into a second column) keep their paths as keys, so neither can stand in for the other's finding.
 _bp_id_pass() {
   local tree="$1" idpat="$2" renum="$3"
   shift 3
@@ -241,21 +246,23 @@ _bp_id_pass() {
         next
       }
       END {
+        for (i = 1; i <= n; i++) { b = path[i]; sub(/.*\//, "", b); nb[b]++ }
         for (i = 1; i <= n; i++) {
           base = path[i]; sub(/.*\//, "", base)
+          fk = (nb[base] > 1 ? short(path[i]) : base)   # the key: the file name, or the path when two files share the name
           fid = ""
           if (match(base, "^" pat)) fid = substr(base, 1, RLENGTH)
           v = val[i]
           if (v == "") {
-            printf "d:noid:%s\t    ⚠ %s: no %s: line in its frontmatter block — every id-based lookup (git log --grep, move-issue.sh, the Activity trail) keys on it; add it, matching the filename\n", short(path[i]), short(path[i]), key
+            printf "d:noid:%s\t    ⚠ %s: no %s: line in its frontmatter block — every id-based lookup (git log --grep, move-issue.sh, the Activity trail) keys on it; add it, matching the filename\n", fk, short(path[i]), key
             continue
           }
           if (v !~ ("^" pat "$")) {
-            printf "d:malformed:%s:%s\t    ⚠ %s: malformed %s: %s — expected the %s shape; correct it to match the filename\n", short(path[i]), v, short(path[i]), key, v, pat
+            printf "d:malformed:%s:%s\t    ⚠ %s: malformed %s: %s — expected the %s shape; correct it to match the filename\n", fk, v, short(path[i]), key, v, pat
             continue
           }
           if (fid != "" && v != fid) {
-            printf "d:disagree:%s\t    ⚠ %s: frontmatter %s: %s DISAGREES with its filename prefix %s — one of the two is wrong; make them match (rename the file, or correct the frontmatter — whichever is the stray)\n", short(path[i]), short(path[i]), key, v, fid
+            printf "d:disagree:%s\t    ⚠ %s: frontmatter %s: %s DISAGREES with its filename prefix %s — one of the two is wrong; make them match (rename the file, or correct the frontmatter — whichever is the stray)\n", fk, short(path[i]), key, v, fid
           }
           k = norm(v)    # an id is its integer: X-1, X-01 and X-001 are one number
           if (!(k in first)) first[k] = v
@@ -268,7 +275,7 @@ _bp_id_pass() {
           if (count[v] > 1 && !reported[v]) {
             reported[v] = 1
             files = seen[v]; sub(/^, /, "", files)
-            printf "d:dup:%s:%s\t    ⚠ DUPLICATE %s: %s is carried by %d files: %s — %s\n", first[v], files, key, first[v], count[v], files, renum
+            printf "d:dup:%s:%d\t    ⚠ DUPLICATE %s: %s is carried by %d files: %s — %s\n", first[v], count[v], key, first[v], count[v], files, renum
           }
         }
       }
@@ -291,9 +298,11 @@ kit_bp_ids() {
   _bp_reset
   kit_bp_card_files "$tree"
   kit_bp_slice_files "$tree"
+  # An empty file is keyed by its name too (_bp_id_pass says why), or by its path when two empty files share the name.
   while IFS= read -r e; do
     [ -n "$e" ] || continue
-    _bp_hit "    ⚠ progress/$e: empty file — it carries no ${ISSUE_ID_KEY}: at all; restore it or remove it" "d:empty:progress/$e"
+    if [ "$(printf '%s\n' "$KIT_BP_CARD_EMPTY$KIT_BP_SLICE_EMPTY" | _bp_awk -v b="${e##*/}" '{ sub(/.*\//, "") } $0 == b { n++ } END { print n + 0 }')" -gt 1 ]; then dk="progress/$e"; else dk="${e##*/}"; fi
+    _bp_hit "    ⚠ progress/$e: empty file — it carries no ${ISSUE_ID_KEY}: at all; restore it or remove it" "d:empty:$dk"
   done <<< "$KIT_BP_CARD_EMPTY$KIT_BP_SLICE_EMPTY"
   d_out=""
   if [ "${#KIT_BP_CARD_FILES[@]}" -gt 0 ]; then

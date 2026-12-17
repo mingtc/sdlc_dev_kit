@@ -125,8 +125,7 @@ _bpf_expect_refused() {
 _bpf_expect_landed() {
   local label="$1" id="$2" slug="$3" ran="$4" skipped="$5"
   _bpf_land "$id"
-  [ "$_BPF_RC" -eq 0 ] || cf "$label: finish-pr.sh exited $_BPF_RC: $(printf '%s' "$_BPF_OUT" | tail -8 | tr '\n' '|' | cut -c1-400)"
-  origin_has_path "progress/qa_complete/$id-$slug.md" || cf "$label: the card did not advance to qa_complete/"
+  [ "$_BPF_RC" -eq 0 ] || cf "$label: finish-pr.sh exited $_BPF_RC: $(printf '%s' "$_BPF_OUT" | tail -8 | tr '\n' '|' | cut -c1-400)"  origin_has_path "progress/qa_complete/$id-$slug.md" || cf "$label: the card did not advance to qa_complete/"
   origin_has_path "BP-$id.txt" || cf "$label: the squash-merged change is not on the trunk"
   # The check RAN and said which arms: a landing that passes because the check never executed
   # would print neither list.
@@ -156,8 +155,24 @@ case_finish_pr_refuses_a_branch_that_breaks_frontmatter_ids() {
   # A duplicate id pair ALREADY on the trunk, in done/, that no branch below touches.
   seed_issue done "$SB_PREFIX-701" first chore "Already landed" >/dev/null
   seed_issue done "$SB_PREFIX-701" second chore "Same id, minted twice" >/dev/null
+  # Findings ALREADY on the trunk that rows (d) to (f) move or shadow, one of each kind [d] keys per file (an id that disagrees
+  # with its file name, a malformed id, an empty file, no id line), a duplicate pair in two open columns, and the two files (f)
+  # gives a twin.
+  _bpf_card_file "$SB_WORK/progress/todo/$SB_PREFIX-720-odd.md" "$SB_PREFIX-797"
+  _bpf_card_file "$SB_WORK/progress/todo/$SB_PREFIX-723-bad.md" "$SB_PREFIX-7x23"
+  : > "$SB_WORK/progress/todo/$SB_PREFIX-724-blank.md"
+  printf -- '---\ntype: chore\n---\n\n# no id\n' > "$SB_WORK/progress/todo/$SB_PREFIX-725-bare.md"
+  _bpf_card_file "$SB_WORK/progress/todo/$SB_PREFIX-721-a.md" "$SB_PREFIX-721"
+  _bpf_card_file "$SB_WORK/progress/blocked/$SB_PREFIX-721-b.md" "$SB_PREFIX-721"
+  printf -- '---\ntype: chore\n---\n\n# no id\n' > "$SB_WORK/progress/todo/$SB_PREFIX-722-twin.md"
+  : > "$SB_WORK/progress/todo/$SB_PREFIX-726-hollow.md"
   publish_sandbox
   _bpf_control "DUPLICATE id" "a duplicate id in done/"
+  _bpf_control "$SB_PREFIX-720-odd.md: frontmatter" "an id that disagrees with its file name in todo/"
+  _bpf_control "$SB_PREFIX-723-bad.md: malformed" "a malformed id in todo/"
+  _bpf_control "$SB_PREFIX-724-blank.md: empty file" "an empty file in todo/"
+  _bpf_control "$SB_PREFIX-725-bare.md: no" "a card with no id line in todo/"
+  _bpf_control "DUPLICATE id: $SB_PREFIX-721" "a duplicate id across todo/ and blocked/"
 
   # (a) the branch adds a card whose frontmatter id disagrees with its filename: REFUSED.
   local ida="$SB_PREFIX-711"
@@ -180,7 +195,36 @@ case_finish_pr_refuses_a_branch_that_breaks_frontmatter_ids() {
   _bpf_end "$idc" cleancard
   _bpf_expect_landed "(c) a branch adding a well-formed card" "$idc" cleancard "d i l" "p r q"
 
-  finish "finish-pr.sh refuses a branch that adds a card whose frontmatter id disagrees with its filename (refusal=board-id-integrity, nothing merged), and lands both an unrelated branch over a duplicate id already on the trunk and a branch adding a well-formed card — the refusal is for the defect the branch introduces"
+  # (d) a branch that MOVES the four files whose findings are already on the trunk: LANDS. A finding is the trunk's wherever the
+  #     file sits; a key that named the column re-keyed it on the move and refused it as introduced.
+  local idd="$SB_PREFIX-716" mv
+  _bpf_begin "$idd" movesodd
+  for mv in 720-odd 723-bad 724-blank 725-bare; do
+    git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-$mv.md" "progress/blocked/$SB_PREFIX-$mv.md" >/dev/null 2>&1 \
+      || _fixture_die "${FUNCNAME[0]}: (d) could not move $SB_PREFIX-$mv.md on the branch"
+  done
+  _bpf_end "$idd" movesodd
+  _bpf_expect_landed "(d) a branch moving files whose disagreeing, malformed, empty and missing ids are already on the trunk" "$idd" movesodd "d i l" "p r q"
+
+  # (e) a branch that moves one card of a duplicate pair already on the trunk: LANDS.
+  local ide="$SB_PREFIX-717"
+  _bpf_begin "$ide" movesdup
+  git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-721-a.md" "progress/in_progress/$SB_PREFIX-721-a.md" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: (e) could not move the duplicate on the branch"
+  _bpf_end "$ide" movesdup
+  _bpf_expect_landed "(e) a branch moving one card of a duplicate pair already on the trunk" "$ide" movesdup "d i l" "p r q"
+
+  # (f) CONTROL: a branch adds, in another column, a second id-less card and a second empty file under the file names of the
+  #     trunk's: REFUSED, both named. Each finding is its own, so a key naming the file alone must not let the trunk's stand in.
+  local idf="$SB_PREFIX-718"
+  _bpf_begin "$idf" twin
+  printf -- '---\ntype: chore\n---\n\n# no id either\n' > "$SB_WORK/progress/blocked/$SB_PREFIX-722-twin.md"
+  : > "$SB_WORK/progress/blocked/$SB_PREFIX-726-hollow.md"
+  _bpf_end "$idf" twin
+  _bpf_expect_refused "(f) a branch adding a second id-less card under a file name the trunk has" "$idf" twin board-id-integrity "blocked/$SB_PREFIX-722-twin.md: no id: line"
+  case "$_BPF_OUT" in *"blocked/$SB_PREFIX-726-hollow.md: empty file"*) : ;; *) cf "(f) the refusal does not name the second empty file under a file name the trunk has: $(printf '%s' "$_BPF_OUT" | grep '⚠' | head -4 | tr '\n' '|' | cut -c1-400)" ;; esac
+
+  finish "finish-pr.sh refuses a branch that adds a card whose frontmatter id disagrees with its filename (refusal=board-id-integrity, nothing merged), and lands both an unrelated branch over a duplicate id already on the trunk and a branch adding a well-formed card — the refusal is for the defect the branch introduces; a branch that moves files already carrying such findings, or one card of a duplicate pair, lands, and a second id-less card or empty file under a file name the trunk has is still refused"
   teardown
 }
 
@@ -894,7 +938,9 @@ case_board_property_loader_reads_the_status_folder_set_from_the_trunks_declarati
 # A slice card lives one level further down (progress/subtasks/<parent>/<column>/…), so a branch that changed only slice cards, and a slice's own
 # move, never ran them: a slice card whose id disagrees with its file name landed.
 #   (a) the slice's branch adds a slice card whose frontmatter id disagrees with its file name: subtask.sh move refuses it (board-id-integrity);
-#   (b) CONTROL: a slice branch adding a well-formed slice card lands, and the line says [d] and [i] ran.
+#   (b) CONTROL: a slice branch adding a well-formed slice card lands, and the line says [d] and [i] ran;
+#   (c) a slice whose own id already disagrees with its file name on the trunk lands by its own move to qa_complete/: a key that named
+#       the column re-keyed the trunk's finding on that move and refused it as introduced.
 # =============================================================================
 case_a_slice_branch_that_changes_only_slice_cards_runs_the_id_check() {
   cf_reset
@@ -905,11 +951,17 @@ case_a_slice_branch_that_changes_only_slice_cards_runs_the_id_check() {
   seed_issue in_progress "$p" parent chore "Decomposed parent" >/dev/null
   _seed_subtask "$p" s1 dev_complete badid "A slice whose branch breaks a slice id" "feature/${p}-s1" >/dev/null
   _seed_subtask "$p" s2 dev_complete goodid "A slice whose branch adds a well-formed slice card" "feature/${p}-s2" >/dev/null
+  _seed_subtask "$p" s3 dev_complete oddid "A slice whose own id already disagrees with its file name" "feature/${p}-s3" >/dev/null
+  s="$SB_WORK/progress/subtasks/$p/dev_complete/${p}-s3-oddid.md"
+  sed -i.bak "s/^id: ${p}-s3\$/id: ${p}-s03/" "$s"; rm -f "$s.bak"
+  grep -qx "id: ${p}-s03" "$s" || _fixture_die "${FUNCNAME[0]}: the id line of ${p}-s3 did not take"
   publish_sandbox
-  for s in s1 s2; do
+  _bpf_control "${p}-s3-oddid.md: frontmatter" "a slice whose id disagrees with its file name in dev_complete/"
+  for s in s1 s2 s3; do
     git -C "$SB_WORK" checkout -q -b "feature/${p}-$s" "$SB_TRUNK" >/dev/null 2>&1
     if [ "$s" = s1 ]; then _bpf_card_file "$SB_WORK/progress/subtasks/$p/todo/${p}-s9-stray.md" "${p}-s7"
-    else _bpf_card_file "$SB_WORK/progress/subtasks/$p/todo/${p}-s8-fine.md" "${p}-s8"; fi
+    elif [ "$s" = s2 ]; then _bpf_card_file "$SB_WORK/progress/subtasks/$p/todo/${p}-s8-fine.md" "${p}-s8"
+    else echo "a real change" > "$SB_WORK/BP-${p}-s3.txt"; fi
     git -C "$SB_WORK" add -A >/dev/null 2>&1
     sbcommit -m "[Dev] ${p}-$s: the slice's work" --quiet >/dev/null 2>&1
     git -C "$SB_WORK" push -u origin "feature/${p}-$s" --quiet >/dev/null 2>&1
@@ -923,7 +975,11 @@ case_a_slice_branch_that_changes_only_slice_cards_runs_the_id_check() {
   out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/subtask.sh" move "${p}-s2" qa_complete 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) a slice branch adding a well-formed slice card — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$out" in *"BOARD_PROPERTY_CHECK: PASS — ran: d i"*) : ;; *) cf "(b) the line does not say [d] and [i] ran: $(printf '%s' "$out" | grep 'BOARD_PROPERTY_CHECK' | head -2 | tr '\n' '|')" ;; esac
-  finish "subtask.sh move <id> qa_complete runs the frontmatter-id and blocks checks for a slice whose branch changes only slice cards: it refuses a slice card whose id disagrees with its file name (refusal=board-id-integrity), and a well-formed one lands with the line saying [d] and [i] ran"
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" "$SB_WORK/scripts/subtask.sh" move "${p}-s3" qa_complete 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a slice whose id already disagrees on the trunk, moved by its own landing — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/subtasks/${p}/qa_complete/${p}-s3-oddid.md" || cf "(c) the slice did not advance to qa_complete/"
+  case "$out" in *"BOARD_PROPERTY_CHECK: PASS — ran: d i"*) : ;; *) cf "(c) the line does not say [d] and [i] ran: $(printf '%s' "$out" | grep 'BOARD_PROPERTY_CHECK' | head -2 | tr '\n' '|')" ;; esac
+  finish "subtask.sh move <id> qa_complete runs the frontmatter-id and blocks checks for a slice whose branch changes only slice cards: it refuses a slice card whose id disagrees with its file name (refusal=board-id-integrity), a well-formed one lands with the line saying [d] and [i] ran, and a slice whose id already disagrees on the trunk lands by its own move"
   teardown
 }
 
