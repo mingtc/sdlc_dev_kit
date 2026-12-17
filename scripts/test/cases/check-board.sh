@@ -7482,6 +7482,15 @@ case_kit_landed_squash_is_the_one_search_and_reads_only_a_squash_later_than_the_
   [ "$rc" -ne 0 ] || cf "(c) the squash older than the card's last move into dev_complete/ was found with the bound: '$out'"
   rc=0; out="$(kit_landed_squash "$r" HEAD "$id" "" "$br")" || rc=$?
   { [ "$rc" -eq 0 ] && [ "${out%%$'\t'*}" = "$sha" ]; } || cf "(c) the unbounded search lost the squash: rc=$rc '$out'"
+  # (m) two squashes later than the bound: kit_landed_squashes prints both, newest first, and kit_landed_squash is its first line.
+  local m1 m2
+  MSG_OK=1 git -C "$r" commit -q --allow-empty -m "[QA] $id: A card (squash-merge $br)"; m1="$(git -C "$r" rev-parse HEAD)"
+  MSG_OK=1 git -C "$r" commit -q --allow-empty -m "[QA] $id: A card again (squash-merge feature/KX-1-b)"; m2="$(git -C "$r" rev-parse HEAD)"
+  command -v kit_landed_squashes >/dev/null 2>&1 || cf "(m) lib/branch-rev.sh defines no kit_landed_squashes"
+  rc=0; out="$(kit_landed_squashes "$r" HEAD "$id" "$card" 2>/dev/null | cut -f1 | tr '\n' ' ')" || rc=$?
+  [ "$out" = "$m2 $m1 " ] || cf "(m) kit_landed_squashes did not print both squashes later than the bound, newest first: '$out'"
+  rc=0; out="$(kit_landed_squash "$r" HEAD "$id" "$card")" || rc=$?
+  { [ "$rc" -eq 0 ] && [ "${out%%$'\t'*}" = "$m2" ] && [ "$(printf '%s\n' "$out" | awk 'END { print NR }')" = 1 ]; } || cf "(m) kit_landed_squash is not the newest line alone: rc=$rc '$out'"
   # THE READER AGAINST THE WRITER. Subjects built by the function finish-pr.sh builds its squash subject with (a hand-written copy would stay green if the form changed):
   # a plain one, the gate-stub marker, a title with a bracket and a colon, and a role other than QA.
   local k=0 subj

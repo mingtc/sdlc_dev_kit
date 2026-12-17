@@ -144,9 +144,12 @@ to change and making every change self-recording.
   (direct to the trunk, or squash-merged by hand) is judged here; a table that exists only in an
   unpublished commit is, to this check, not there. A move without that landing also runs the trunk's quick
   gate on the trunk tip in a fresh worktree, and refuses on a red, a runner that did not run or a gate that
-  could not run. The one move exempt is the landing script's own, which
+  could not run. The one move exempt is the landing script's own (`--landed-at`, its route only), which
   has just checked the branch: it names the squash commit it landed, the mover verifies that commit is
-  the item's squash on the trunk, and the skip is printed and recorded. Any other value is refused.
+  one of the item's squashes on the trunk since its last move into the state it leaves, and the skip
+  is printed and recorded. Any other value is refused. A move that names none records the one such squash
+  it finds and skips nothing; two or more ⇒ refuse, naming each with `--squash <sha>`, which records the
+  one named and skips nothing either.
 - A move into the completed store (`done`) of a card that is not in the reviewed state (`qa_complete`) ⇒
   refuse, naming the move to the reviewed state as the way: the store is written by the sweep of that
   state, and a card there counts as shipped for a dependent's `blocked_by`.

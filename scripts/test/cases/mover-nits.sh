@@ -328,3 +328,243 @@ case_a_note_with_a_newline_is_refused_at_the_door_of_the_lander_and_the_slice_mo
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — finish-pr.sh LANDS ITS CARD THROUGH ITS OWN --landed-at MOVE, HOWEVER THE CARD REACHED dev_complete/.
+# The mover's check of a given --landed-at reads the card's squash later than the card's last move into the column it leaves, on the trunk
+# ref it reads; a card whose move there is not on that ref finds no squash, and finish-pr.sh's own move would then be refused after the
+# squash, with the code merged and the card in dev_complete/. This pins the route end to end for each way a card reaches dev_complete/.
+#   (s) a card created in dev_complete/;  (m) a card moved there by move-issue.sh as Dev;  (r) a card sent back to in_progress/ and moved
+#   there again;  (n) a card whose branch renames its file inside dev_complete/, so the squash is the commit that adds the path the mover reads.
+#   Each: finish-pr.sh exits 0, the card is in qa_complete/ on the trunk, the mover says it skipped the check, and the record
+#   carries qa_check=skipped-landed-at:<the squash finish-pr.sh wrote, 12 characters>.
+# =============================================================================
+_mn_fpr_lands() {  # <row> <id> <slug> [<slug the card lands under>] — run finish-pr.sh on the card and check the landing and its record
+  local row="$1" id="$2" slug="$3" at="${4:-$3}" out rc sq
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$row" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || { cf "($row) finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"; return; }
+  origin_has_path "progress/qa_complete/$id-$at.md" || cf "($row) the card is not in qa_complete/ on the trunk"
+  case "$out" in *"QA Verdict check skipped"*) : ;; *) cf "($row) the mover did not say it skipped the check: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
+  sq="$(git -C "$SB_WORK" log "origin/$SB_TRUNK" --fixed-strings --grep="(squash-merge feature/$id-$slug)" --format=%H -1 2>/dev/null)"
+  [ -n "$sq" ] || { cf "($row) no squash commit of feature/$id-$slug on the trunk"; return; }
+  grep -F "qa_check=skipped-landed-at:${sq:0:12}" "$SB_TMP/rec-$row"/*.tsv >/dev/null 2>&1 \
+    || cf "($row) no record carries qa_check=skipped-landed-at:${sq:0:12}: $(cat "$SB_TMP/rec-$row"/*.tsv 2>/dev/null | grep -F 'event=move' | cut -c1-300)"
+}
+
+case_finish_pr_lands_through_its_own_landed_at_move_however_the_card_reached_dev_complete() {
+  cf_reset
+  local L="finish-pr.sh lands a card created in dev_complete/, one moved there by the mover, one sent back and moved there again, and one whose branch renames its file there, each through its own --landed-at move: exit 0, the card in qa_complete/, the skip said and recorded with the squash it wrote"
+  make_sandbox
+  local ids="$SB_PREFIX-1001" idm="$SB_PREFIX-1002" idr="$SB_PREFIX-1003" idn="$SB_PREFIX-1004" out rc t
+  seed_issue dev_complete "$ids" seeded chore "Created in dev_complete" "feature/$ids-seeded"
+  seed_issue in_progress "$idm" moved chore "Moved into dev_complete" "feature/$idm-moved"
+  seed_issue in_progress "$idr" recut chore "Sent back and moved again" "feature/$idr-recut"
+  seed_issue dev_complete "$idn" renamed chore "Renamed on its branch" "feature/$idn-renamed"
+  publish_sandbox
+  git -C "$SB_WORK" checkout -q -b "feature/$idn-renamed" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (n) no branch"
+  git -C "$SB_WORK" mv "progress/dev_complete/$idn-renamed.md" "progress/dev_complete/$idn-renamed-file.md" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (n) the rename failed"
+  echo "a real change" > "$SB_WORK/PIN-$idn.txt"; git -C "$SB_WORK" add -A >/dev/null 2>&1
+  sbcommit -q -m "[Dev] $idn: rename the card and add a real change" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (n) the branch commit failed"
+  git -C "$SB_WORK" push -q -u origin "feature/$idn-renamed" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (n) the branch push failed"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  seed_branch "$ids" seeded "PIN-$ids.txt"
+  seed_branch "$idm" moved "PIN-$idm.txt"
+  seed_branch "$idr" recut "PIN-$idr.txt"
+  _mn_fpr_lands s "$ids" seeded
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$idm" dev_complete --role Dev --note "ready" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (m) the move into dev_complete/ failed (exit $rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (m) the pull after the move failed"
+  _mn_fpr_lands m "$idm" moved
+  for t in dev_complete in_progress dev_complete; do
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$idr" "$t" --role Dev --note "re-cut: $t" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (r) the move into $t/ failed (exit $rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (r) the pull after the move failed"
+  done
+  _mn_fpr_lands r "$idr" recut
+  _mn_fpr_lands n "$idn" renamed renamed-file
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A BARE MOVE OF A LANDED CARD RECORDS ITS SQUASH; A SECOND LANDING REFUSES; A GIVEN --landed-at MUST BE ONE OF THE CARD'S OWN.
+# A card landed by a squash in finish-pr.sh's form and moved to qa_complete/ with no --landed-at left no record of the landing. The mover now reads
+# every squash of the card later than its last move into the column it leaves (lib/branch-rev.sh kit_landed_squashes): one is recorded and named
+# in a Note while every check a bare move runs still runs; two or more refuse; a given --landed-at is accepted only when it is one of them.
+#   (a) one squash, a filled verdict, a bare move: the Note, qa_check=verdict-checked, landed_at=derived:<sha12>, the card in qa_complete/;
+#   (a2) one squash, the verdict table the template: the Note, then the verdict check's refusal, nothing moved;
+#   (b) two squashes: landed-at-ambiguous, exit 1, nothing moved, a ./scripts/move-issue.sh … --squash line per squash; one printed line lands it,
+#       every check run (qa_check=verdict-checked, landed_at=chosen:<sha12>);
+#   (b2) two squashes and the template table: the printed --squash line is still refused by the verdict check;
+#   (c) CONTROL, no squash: no Note, qa_check=verdict-checked, no landed_at;
+#   (d) a squash older than the card's last move into dev_complete/ (a re-cut card): --landed-at it refuses landed-at-unverified, and the bare
+#       move takes (c)'s path;
+#   (e) --landed-at naming another card's squash whose title quotes this id refuses landed-at-unverified;
+#   (f) --landed-at naming the one squash is accepted: qa_check=skipped-landed-at, landed_at=given:<sha12>;
+#   (g) a red trunk gate refuses a derived move and a --squash move;  (h) a refusing move check on the trunk refuses both;
+#   (i) in a shallow clone, a bare move that finds no squash and a --landed-at refusal each say the clone is shallow and name git fetch --deepen.
+# =============================================================================
+_mn_squash() {  # <id> <title> <branch> — a squash commit in finish-pr.sh's form on the trunk, pushed; prints its sha
+  sbcommit --allow-empty -q -m "[QA] $1: $2 (squash-merge $3)" >/dev/null 2>&1 || _fixture_die "_mn_squash: the commit for $1 failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "_mn_squash: the push for $1 failed"
+  git -C "$SB_WORK" rev-parse HEAD
+}
+_mn_move() {  # <row> <id> [args…] — a move to qa_complete as QA; sets _MN_OUT and _MN_RC
+  local row="$1" id="$2"; shift 2
+  _MN_RC=0; _MN_OUT="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-$row" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review PASS" "$@" 2>&1 )" || _MN_RC=$?
+  git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || true
+}
+_mn_rec() { cat "$SB_TMP/rec-$1"/*.tsv 2>/dev/null | grep -F 'event=move'; }   # <row> — the row's move records
+_mn_short() { printf '%s' "$1" | tr '\n' '|' | cut -c1-400; }
+
+case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_be_its_own() {
+  cf_reset
+  local L="move-issue.sh qa_complete with no --landed-at records the card's one squash later than its move into dev_complete/ (a Note, landed_at=derived) and runs every check (a, a2, g, h); two refuse with a --squash route per squash that runs every check too (b, b2, g, h); none is older than a re-cut (d); a given --landed-at must be one of the card's own squashes (d, e) and is recorded (f); a shallow clone is named (i)"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local p="$SB_PREFIX" sa sa2 sb1 sb2 sd se sf out rc cmd n t s
+  local ida="$p-1011" ida2="$p-1012" idb="$p-1013" idc="$p-1014" idd="$p-1015" ide="$p-1016" idf="$p-1017"
+  local idb2="$p-1020" idg="$p-1021" idg2="$p-1022" idh="$p-1023" idh2="$p-1024" idi="$p-1025" sb21 sb22 sg sg2 sh sh2 si
+  seed_issue dev_complete "$ida" one chore "One squash" "feature/$ida-one"
+  _mvq_seed_template "$ida2" tmpl "One squash, template table"
+  seed_issue dev_complete "$idb" two chore "Two squashes" "feature/$idb-two"
+  seed_issue dev_complete "$idc" none chore "No squash"
+  seed_issue dev_complete "$idd" recut chore "Re-cut after its squash" "feature/$idd-recut"
+  seed_issue dev_complete "$ide" quoted chore "Quoted by another card's squash" "feature/$ide-quoted"
+  seed_issue dev_complete "$idf" given chore "Given its squash" "feature/$idf-given"
+  _mvq_seed_template "$idb2" tmpl2 "Two squashes, template table"
+  seed_issue dev_complete "$idg" gate chore "Derived, red gate"
+  seed_issue dev_complete "$idg2" gate2 chore "Chosen, red gate"
+  seed_issue dev_complete "$idh" check chore "Derived, move check"
+  seed_issue dev_complete "$idh2" check2 chore "Chosen, move check"
+  seed_issue dev_complete "$idi" shallow chore "In a shallow clone"
+  publish_sandbox
+  sa="$(_mn_squash "$ida" "One squash" "feature/$ida-one")"
+  sa2="$(_mn_squash "$ida2" "One squash, template table" "feature/$ida2-tmpl")"
+  sb1="$(_mn_squash "$idb" "Two squashes" "feature/$idb-two")"
+  sb2="$(_mn_squash "$idb" "Two squashes again" "feature/$idb-two-b")"
+  sd="$(_mn_squash "$idd" "Re-cut after its squash" "feature/$idd-recut")"
+  se="$(_mn_squash "$p-1019" "Mentions [x] $ide: in its title" "feature/$p-1019-other")"
+  sf="$(_mn_squash "$idf" "Given its squash" "feature/$idf-given")"
+  sb21="$(_mn_squash "$idb2" "Two squashes, template table" "feature/$idb2-tmpl2")"
+  sb22="$(_mn_squash "$idb2" "Two squashes, template table, again" "feature/$idb2-tmpl2-b")"
+  sg="$(_mn_squash "$idg" "Derived, red gate" "feature/$idg-gate")"
+  _mn_squash "$idg2" "Chosen, red gate" "feature/$idg2-gate2" >/dev/null
+  sg2="$(_mn_squash "$idg2" "Chosen, red gate, again" "feature/$idg2-gate2-b")"
+  sh="$(_mn_squash "$idh" "Derived, move check" "feature/$idh-check")"
+  _mn_squash "$idh2" "Chosen, move check" "feature/$idh2-check2" >/dev/null
+  sh2="$(_mn_squash "$idh2" "Chosen, move check, again" "feature/$idh2-check2-b")"
+  si="$(_mn_squash "$idi" "In a shallow clone" "feature/$idi-shallow")"
+  for t in in_progress dev_complete; do
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$idd" "$t" --role Dev --note "re-cut: $t" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (d) the re-cut move into $t/ failed (exit $rc): $(_mn_short "$out")"
+    git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) the pull after the re-cut failed"
+  done
+
+  # (a)
+  _mn_move a "$ida"
+  [ "$_MN_RC" -eq 0 ] || cf "(a) the bare move of a landed card exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  case "$_MN_OUT" in *"Note: found $ida's squash ${sa:0:12} "*) : ;; *) cf "(a) no Note naming the squash ${sa:0:12}: $(_mn_short "$_MN_OUT")" ;; esac
+  _mn_rec a | grep -F 'qa_check=verdict-checked' >/dev/null || cf "(a) the record does not say the verdict was checked: $(_mn_rec a | cut -c1-300)"
+  _mn_rec a | grep -F "landed_at=derived:${sa:0:12}" >/dev/null || cf "(a) the record carries no landed_at=derived:${sa:0:12}: $(_mn_rec a | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$ida-one.md" || cf "(a) the card is not in qa_complete/"
+  # (a2)
+  _mn_move a2 "$ida2"
+  [ "$_MN_RC" -ne 0 ] || cf "(a2) a template verdict landed on a derived squash: the derived landing took the --landed-at exemption"
+  case "$_MN_OUT" in *"Note: found $ida2's squash ${sa2:0:12} "*) : ;; *) cf "(a2) no Note naming the squash ${sa2:0:12} before the refusal: $(_mn_short "$_MN_OUT")" ;; esac
+  grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/rec-a2"/*.tsv 2>/dev/null || cf "(a2) the verdict check did not refuse: $(_mn_short "$_MN_OUT")"
+  origin_has_path "progress/dev_complete/$ida2-tmpl.md" || cf "(a2) the card left dev_complete/"
+  # (b)
+  _mn_move b "$idb"
+  [ "$_MN_RC" -eq 1 ] || cf "(b) two squashes: the move exited $_MN_RC, not 1: $(_mn_short "$_MN_OUT")"
+  grep -q 'refusal=landed-at-ambiguous' "$SB_TMP/rec-b"/*.tsv 2>/dev/null || cf "(b) no record carries refusal=landed-at-ambiguous: $(_mn_short "$_MN_OUT")"
+  origin_has_path "progress/dev_complete/$idb-two.md" || cf "(b) the card left dev_complete/"
+  for s in "$sb1" "$sb2"; do
+    n="$(printf '%s\n' "$_MN_OUT" | grep -cF "./scripts/move-issue.sh $idb qa_complete --role QA --squash $s")"
+    [ "$n" -ge 1 ] || cf "(b) no ./scripts/move-issue.sh line names --squash ${s:0:12}: $(_mn_short "$_MN_OUT")"
+  done
+  case "$_MN_OUT" in *"--landed-at $sb1"*|*"--landed-at $sb2"*) cf "(b) the refusal prints a --landed-at route, which skips the checks: $(_mn_short "$_MN_OUT")" ;; esac
+  cmd="$(printf '%s\n' "$_MN_OUT" | sed -n "s|.*\(\./scripts/move-issue.sh $idb qa_complete --role QA --squash $sb2\)[[:space:]]*$|\1|p" | head -1)"
+  if [ -n "$cmd" ]; then
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-b1" bash -c "$cmd --note 'Review PASS'" ) >"$SB_TMP/follow-b.out" 2>&1 </dev/null || rc=$?
+    [ "$rc" -eq 0 ] || cf "(b) the printed line failed (exit $rc): $(_mn_short "$(cat "$SB_TMP/follow-b.out")")"
+    origin_has_path "progress/qa_complete/$idb-two.md" || cf "(b) the printed line did not land the card"
+    _mn_rec b1 | grep -F 'qa_check=verdict-checked' >/dev/null || cf "(b) the --squash move did not run the verdict check: $(_mn_rec b1 | cut -c1-300)"
+    _mn_rec b1 | grep -F "landed_at=chosen:${sb2:0:12}" >/dev/null || cf "(b) the record carries no landed_at=chosen:${sb2:0:12}: $(_mn_rec b1 | cut -c1-300)"
+  else
+    cf "(b) no printed --squash line to follow, whole, in: $(_mn_short "$_MN_OUT")"
+  fi
+  # (b2)
+  _mn_move b2 "$idb2"
+  cmd="$(printf '%s\n' "$_MN_OUT" | sed -n "s|.*\(\./scripts/move-issue.sh $idb2 qa_complete --role QA --squash $sb21\)[[:space:]]*$|\1|p" | head -1)"
+  if [ -n "$cmd" ]; then
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-b2f" bash -c "$cmd --note 'Review PASS'" ) >"$SB_TMP/follow-b2.out" 2>&1 </dev/null || rc=$?
+    [ "$rc" -ne 0 ] || cf "(b2) the printed --squash line landed a template verdict: it took the --landed-at exemption"
+    grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/rec-b2f"/*.tsv 2>/dev/null || cf "(b2) the verdict check did not refuse the --squash move: $(_mn_short "$(cat "$SB_TMP/follow-b2.out")")"
+    origin_has_path "progress/dev_complete/$idb2-tmpl2.md" || cf "(b2) the card left dev_complete/"
+  else
+    cf "(b2) no printed --squash line to follow in: $(_mn_short "$_MN_OUT")"
+  fi
+  # (c)
+  _mn_move c "$idc"
+  [ "$_MN_RC" -eq 0 ] || cf "(c) the control move exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  case "$_MN_OUT" in *"Note: found "*) cf "(c) a card with no squash got a landing Note: $(_mn_short "$_MN_OUT")" ;; esac
+  _mn_rec c | grep -F 'qa_check=verdict-checked' >/dev/null || cf "(c) the record does not say the verdict was checked: $(_mn_rec c | cut -c1-300)"
+  _mn_rec c | grep -F 'landed_at=' >/dev/null && cf "(c) a card with no squash records a landed_at: $(_mn_rec c | cut -c1-300)"
+  # (d)
+  _mn_move d1 "$idd" --landed-at "$sd"
+  [ "$_MN_RC" -ne 0 ] || cf "(d) --landed-at naming a squash older than the card's last move into dev_complete/ was accepted"
+  grep -q 'refusal=landed-at-unverified' "$SB_TMP/rec-d1"/*.tsv 2>/dev/null || cf "(d) no record carries refusal=landed-at-unverified: $(_mn_short "$_MN_OUT")"
+  _mn_move d2 "$idd"
+  [ "$_MN_RC" -eq 0 ] || cf "(d) the bare move of the re-cut card exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  case "$_MN_OUT" in *"Note: found "*) cf "(d) the re-cut card's older squash was taken as its landing: $(_mn_short "$_MN_OUT")" ;; esac
+  _mn_rec d2 | grep -F 'landed_at=' >/dev/null && cf "(d) the re-cut card records a landed_at: $(_mn_rec d2 | cut -c1-300)"
+  # (e)
+  _mn_move e "$ide" --landed-at "$se"
+  [ "$_MN_RC" -ne 0 ] || cf "(e) --landed-at naming another card's squash that quotes $ide was accepted"
+  grep -q 'refusal=landed-at-unverified' "$SB_TMP/rec-e"/*.tsv 2>/dev/null || cf "(e) no record carries refusal=landed-at-unverified: $(_mn_short "$_MN_OUT")"
+  origin_has_path "progress/dev_complete/$ide-quoted.md" || cf "(e) the card left dev_complete/"
+  # (f)
+  _mn_move f "$idf" --landed-at "$sf"
+  [ "$_MN_RC" -eq 0 ] || cf "(f) --landed-at naming the card's one squash exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  _mn_rec f | grep -F "qa_check=skipped-landed-at:${sf:0:12}" >/dev/null || cf "(f) the record does not say the check was skipped: $(_mn_rec f | cut -c1-300)"
+  _mn_rec f | grep -F "landed_at=given:${sf:0:12}" >/dev/null || cf "(f) the record carries no landed_at=given:${sf:0:12}: $(_mn_rec f | cut -c1-300)"
+  # (g) a red trunk gate: the derived and the chosen landing both run it.
+  MOVE_ISSUE_GATE_CMD=false _mn_move g "$idg"
+  [ "$_MN_RC" -ne 0 ] || cf "(g) a red trunk gate did not refuse a derived move"
+  grep -q 'refusal=qa-complete-gate-' "$SB_TMP/rec-g"/*.tsv 2>/dev/null || cf "(g) the derived move was not refused by the trunk gate: $(_mn_short "$_MN_OUT")"
+  MOVE_ISSUE_GATE_CMD=false _mn_move g2 "$idg2" --squash "$sg2"
+  [ "$_MN_RC" -ne 0 ] || cf "(g) a red trunk gate did not refuse a --squash move"
+  grep -q 'refusal=qa-complete-gate-' "$SB_TMP/rec-g2"/*.tsv 2>/dev/null || cf "(g) the --squash move was not refused by the trunk gate: $(_mn_short "$_MN_OUT")"
+  : "$sg"
+  # (h) a refusing move check on the trunk: the derived and the chosen landing both run it.
+  mkdir -p "$SB_WORK/scripts/move-check.d/qa_complete"
+  printf '%s\n' '#!/usr/bin/env bash' "echo 'PROBE-MN-CHECK refuses every move'" 'exit 3' > "$SB_WORK/scripts/move-check.d/qa_complete/10-never.sh"
+  chmod +x "$SB_WORK/scripts/move-check.d/qa_complete/10-never.sh"
+  git -C "$SB_WORK" add -A scripts >/dev/null 2>&1
+  sbcommit -q -m "[Dev] $p-1026: a move check that refuses" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (h) the move check commit failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (h) the move check push failed"
+  _mn_move h "$idh"
+  { [ "$_MN_RC" -ne 0 ] && grep -q 'refusal=move-check-refused' "$SB_TMP/rec-h"/*.tsv 2>/dev/null; } || cf "(h) the move check did not refuse a derived move (exit $_MN_RC): $(_mn_short "$_MN_OUT")"
+  _mn_move h2 "$idh2" --squash "$sh2"
+  { [ "$_MN_RC" -ne 0 ] && grep -q 'refusal=move-check-refused' "$SB_TMP/rec-h2"/*.tsv 2>/dev/null; } || cf "(h) the move check did not refuse a --squash move (exit $_MN_RC): $(_mn_short "$_MN_OUT")"
+  : "$sh"
+  git -C "$SB_WORK" rm -q -f "scripts/move-check.d/qa_complete/10-never.sh" >/dev/null 2>&1
+  sbcommit -q -m "[Dev] $p-1026: remove the move check" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (h) the move check removal push failed"
+  # (i) a shallow clone of the trunk: the card's squash is past its history.
+  local shc="$SB_TMP/shallow" sho
+  git clone -q --depth 1 --branch "$SB_TRUNK" "file://$SB_ORIGIN" "$shc" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (i) the shallow clone failed"
+  git -C "$shc" config user.email t@example.com; git -C "$shc" config user.name t
+  git -C "$shc" remote set-head origin "$SB_TRUNK" >/dev/null 2>&1
+  [ "$(git -C "$shc" rev-parse --is-shallow-repository 2>/dev/null)" = true ] || _fixture_die "${FUNCNAME[0]}: (i) the clone is not shallow"
+  for t in i1 i2; do
+    rc=0
+    if [ "$t" = i1 ]; then sho="$( cd "$shc" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-$t" ./scripts/move-issue.sh "$idi" qa_complete --role QA --note "Review PASS" --landed-at "$si" 2>&1 )" || rc=$?
+    else sho="$( cd "$shc" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-$t" ./scripts/move-issue.sh "$idi" qa_complete --role QA --note "Review PASS" 2>&1 )" || rc=$?; fi
+    { printf '%s\n' "$sho" | grep -i 'shallow' >/dev/null && printf '%s\n' "$sho" | grep -F 'git fetch --deepen' >/dev/null; } \
+      || cf "(i) $t in a shallow clone does not say the clone is shallow and name git fetch --deepen (exit $rc): $(_mn_short "$sho")"
+  done
+  finish "$L"
+  teardown
+}

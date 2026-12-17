@@ -22,7 +22,7 @@
 # worktree, or .kanban-wt).
 #
 # Usage:
-#   ./scripts/move-issue.sh <ID> <target> --role <R> [--note "..."] [--discard-dirty] [--set-pr <val>] [--landed-at <sha>]
+#   ./scripts/move-issue.sh <ID> <target> --role <R> [--note "..."] [--discard-dirty] [--set-pr <val>] [--landed-at <sha> | --squash <sha>]
 #   ./scripts/move-issue.sh <ID> --note-only --role <R> --note "..."   # record WITHOUT moving
 #
 #   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, or an option missing its value.
@@ -95,11 +95,16 @@
 #                    a second lane — a parallel worker, an orchestrated tranche, a
 #                    background job that also moves cards — it can destroy work you
 #                    never saw.
-#   --landed-at <sha>  Normally passed by finish-pr.sh, on a move to qa_complete: the squash commit it just
+#   --landed-at <sha>  Normally passed by finish-pr.sh (its route; by hand only where its Next: says so), on a
+#                    move to qa_complete: the squash commit it just
 #                    landed after checking the branch. The `## QA Verdict` and AC-drift checks are skipped for
 #                    that move (a refusal after the squash would leave the code merged with the card still
-#                    in dev_complete/). <sha> must be that card's own squash commit on the trunk, or
-#                    the move is refused; the skip is printed and recorded.
+#                    in dev_complete/). <sha> must be one of that card's squash commits on the trunk later
+#                    than its last move into the column it leaves, or the move is refused; the skip is
+#                    printed and recorded. Without it, the one such squash is recorded and nothing is
+#                    skipped, and two or more refuse (landed-at-ambiguous), naming each with --squash.
+#   --squash <sha>   On a move to qa_complete: names which of the card's squash commits (as above) is its
+#                    landing, where it has two or more. It is recorded, and every check still runs.
 #   --set-pr <val>   Persist <val> into the moved file's `pr:` frontmatter, staged
 #                    into the SAME commit as the rename + Activity append.
 #                    Because the rewrite happens AFTER kwt_sync (in $KWT), it survives
@@ -326,7 +331,7 @@ case "${1:-}" in
                                       # into a board column that does not exist.
   *)   TARGET="$1"; shift ;;
 esac
-ROLE=""; NOTE=""; SET_PR=""; NOTE_ONLY=0; LANDED_AT=""; QA_READ_NOTE=""
+ROLE=""; NOTE=""; SET_PR=""; NOTE_ONLY=0; LANDED_AT=""; SQUASH=""; QA_READ_NOTE=""
 # need_val — refuse an option whose value is missing: exit 2, naming it (issue-creation.md § 3).
 need_val() {
   [ "$#" -ge 2 ] || { echo "Error: $1 requires a value." >&2; exit 2; }
@@ -340,6 +345,7 @@ while [ $# -gt 0 ]; do
     --note-only) NOTE_ONLY=1; shift ;;
     --set-pr) need_val "$@"; SET_PR="$2"; shift 2 ;;
     --landed-at) need_val "$@"; LANDED_AT="$2"; shift 2 ;;
+    --squash) need_val "$@"; SQUASH="$2"; shift 2 ;;
     --discard-dirty) KWT_DISCARD_DIRTY=true; shift ;;
     # An unrecognised option exits 2; a surplus positional exits 1 (issue-creation.md § 3).
     -*) echo "Error: unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -364,6 +370,16 @@ if [ -n "$LANDED_AT" ] && { [ "$NOTE_ONLY" -eq 1 ] || [ "$TARGET" != "qa_complet
   kit_refuse 1 landed-at-wrong-target \
     "Error: --landed-at belongs to a move to qa_complete (got '${TARGET:-no target}')." \
     "Next: re-run without --landed-at."
+fi
+if [ -n "$SQUASH" ] && { [ "$NOTE_ONLY" -eq 1 ] || [ "$TARGET" != "qa_complete" ]; }; then
+  kit_refuse 1 squash-wrong-target \
+    "Error: --squash belongs to a move to qa_complete (got '${TARGET:-no target}')." \
+    "Next: re-run without --squash."
+fi
+if [ -n "$SQUASH" ] && [ -n "$LANDED_AT" ]; then
+  kit_refuse 1 squash-with-landed-at \
+    "Error: --squash and --landed-at both name a landing: --landed-at is finish-pr.sh's route and skips the checks, --squash runs them." \
+    "Next: re-run with --squash <sha> alone (or with --landed-at alone where finish-pr.sh's own Next: says so)."
 fi
 
 # A NOTE IS ONE LINE: it becomes ONE Activity bullet, and a second line of it was written as a second bullet (a forged entry under another role and date, or a
@@ -625,12 +641,54 @@ else
   # card has no branch, and a code card landed by hand is on the trunk already. A table that exists only in a local commit is the
   # template here. The one caller exempt is finish-pr.sh, which checked the BRANCH before its squash
   # and passes the squash commit; a refusal now would leave the code merged and the card in
-  # dev_complete/. The exemption is verified, not trusted: --landed-at must name this card's squash
-  # commit on the trunk, and the skip is printed and recorded.
+  # dev_complete/. The exemption is verified, not trusted: --landed-at must name one of this card's
+  # squashes on the trunk later than its move into the column it leaves, and the skip is printed and
+  # recorded. A bare move of a card that has such a squash records it and skips nothing; two refuse.
+  _mv_landed_at=""
   if [ "$TARGET" = "qa_complete" ]; then
     _mv_trunk="${KWT_REMOTE}/${DEFAULT_BRANCH}"
     _mv_qa_check="verdict-checked"
+    # The card's landings: every squash of it on the trunk since it entered the column it leaves (lib/branch-rev.sh).
+    _mv_cands="$(kit_landed_squashes "$MAIN_ROOT" "$_mv_trunk" "$ISSUE_ID" "progress/${SRC_FOLDER}/$(basename "$SRC")" 2>/dev/null || true)"
+    _mv_ncand=0
+    [ -z "$_mv_cands" ] || _mv_ncand="$(printf '%s\n' "$_mv_cands" | awk 'END { print NR }')"
+    # A shallow clone holds no history past its cut: a squash there is not read, and each route below says so.
+    _mv_shallow=""
+    [ "$(git -C "$MAIN_ROOT" rev-parse --is-shallow-repository 2>/dev/null)" != true ] \
+      || _mv_shallow="       This clone is shallow, so a squash older than its history is not read: git fetch --deepen=<n> (or git fetch --unshallow), then re-run."
+    if [ -z "$LANDED_AT" ] && [ -z "$SQUASH" ] && [ "$_mv_ncand" -gt 1 ]; then
+      _mv_list=""; _mv_routes=()
+      while IFS=$'\t' read -r _mv_h _mv_s; do
+        _mv_list="${_mv_list:+${_mv_list}, }${_mv_h:0:12} ${_mv_s}"
+        _mv_routes+=("         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --squash ${_mv_h}")
+      done <<< "$_mv_cands"
+      kit_refuse 1 landed-at-ambiguous \
+        "Error: ${ISSUE_ID} has ${_mv_ncand} squash commits on ${_mv_trunk} since it entered ${SRC_FOLDER}/: ${_mv_list}." \
+        "Next: pick the landing that is this card's (git show --stat <sha> tells them apart) and re-run with it; every check still runs:" \
+        "${_mv_routes[@]}" \
+        "       NOTHING WAS CHANGED."
+    fi
     if [ -z "$LANDED_AT" ]; then
+      if [ -n "$SQUASH" ]; then
+        # The landing a seat named from the refusal above: one of the card's own squashes, by its full sha, and every check still runs.
+        _mv_h="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${SQUASH}^{commit}" 2>/dev/null || true)"
+        _mv_s="$(printf '%s\n' "$_mv_cands" | awk -F'\t' -v h="$_mv_h" 'h != "" && $1 == h { print $2; exit }')"
+        if [ -z "$_mv_s" ]; then
+          _mv_err=("Error: --squash '${SQUASH}' is not one of ${ISSUE_ID}'s squash commits on ${_mv_trunk} since it entered ${SRC_FOLDER}/.")
+          [ -z "$_mv_shallow" ] || _mv_err+=("$_mv_shallow")
+          kit_refuse 1 squash-unverified "${_mv_err[@]}" \
+            "Next: drop --squash to read the card's squash commits again (two or more are each printed with their --squash line), or name one of them. NOTHING WAS CHANGED."
+        fi
+        _mv_landed_at="chosen:${_mv_h:0:12}"
+        echo "Note: ${ISSUE_ID}'s landing is ${_mv_h:0:12} (${_mv_s}), as --squash named; recording it, and running every check a bare move runs."
+      elif [ "$_mv_ncand" -eq 1 ]; then
+        IFS=$'\t' read -r _mv_h _mv_s <<< "$_mv_cands"
+        _mv_landed_at="derived:${_mv_h:0:12}"
+        echo "Note: found ${ISSUE_ID}'s squash ${_mv_h:0:12} (${_mv_s}); recording it, and running every check a bare move runs."
+      elif [ -n "$_mv_shallow" ]; then
+        echo "Note: no squash of ${ISSUE_ID} since it entered ${SRC_FOLDER}/ was found, and nothing is recorded."
+        echo "$_mv_shallow"
+      fi
       # The tip is resolved once: the check reads that commit and the Activity entry names it.
       _mv_read="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${_mv_trunk}^{commit}" 2>/dev/null || true)"
       kit_qa_verdict_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${_mv_read:-$_mv_trunk}"
@@ -645,17 +703,16 @@ else
       kit_trunk_gate_check "$MAIN_ROOT" "${_mv_read:-$_mv_trunk}" "$KWT" "$ISSUE_ID" "$ROLE"
     else
       _mv_landed="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${LANDED_AT}^{commit}" 2>/dev/null || true)"
-      _mv_subj=""
-      [ -z "$_mv_landed" ] || _mv_subj="$(git -C "$MAIN_ROOT" log -1 --format=%s "$_mv_landed" 2>/dev/null || true)"
-      if [ -z "$_mv_landed" ] \
-         || ! git -C "$MAIN_ROOT" merge-base --is-ancestor "$_mv_landed" "$_mv_trunk" 2>/dev/null \
-         || { case "$_mv_subj" in "["*"] ${ISSUE_ID}: "*" (squash-merge "*")") false ;; *) true ;; esac; }; then
-        kit_refuse 1 landed-at-unverified \
-          "Error: --landed-at '${LANDED_AT}' is not ${ISSUE_ID}'s squash commit on ${_mv_trunk}, so the QA Verdict check was not skipped." \
-          "       finish-pr.sh passes the commit it landed (by hand only where its own Next: says so); the sha is verified either way." \
-          "Next: drop --landed-at — the move then reads the card's table on the trunk — and, if the table is not filled yet, fill it and commit it to the trunk with ./scripts/register-commit.sh first. NOTHING WAS CHANGED."
+      # One of the card's landings above, by its full sha: an older landing of a re-cut card, another card's squash and a non-ancestor are not.
+      if [ -z "$_mv_landed" ] || ! printf '%s\n' "$_mv_cands" | awk -F'\t' -v h="$_mv_landed" '$1 == h { f = 1 } END { exit !f }'; then
+        _mv_err=("Error: --landed-at '${LANDED_AT}' is not one of ${ISSUE_ID}'s squash commits on ${_mv_trunk} since it entered ${SRC_FOLDER}/, so the QA Verdict check was not skipped." \
+          "       --landed-at is finish-pr.sh's route (by hand only where its own Next: says so); the sha is verified either way.")
+        [ -z "$_mv_shallow" ] || _mv_err+=("$_mv_shallow")
+        kit_refuse 1 landed-at-unverified "${_mv_err[@]}" \
+          "Next: drop --landed-at: the move then finds the card's squash itself and runs every check (two or more are refused, each printed with its --squash line). If the table is not filled yet, fill it and commit it to the trunk with ./scripts/register-commit.sh first. NOTHING WAS CHANGED."
       fi
       _mv_qa_check="skipped-landed-at:${_mv_landed:0:12}"
+      _mv_landed_at="given:${_mv_landed:0:12}"
       echo "QA Verdict check skipped — finish-pr.sh checked ${ISSUE_ID}'s branch before landing ${_mv_landed:0:12}."
     fi
   fi
@@ -800,7 +857,7 @@ if [ "$NOTE_ONLY" -eq 1 ]; then
 else
   kit_progress "${ROLE}:${ISSUE_ID}" status "${ISSUE_ID} → ${TARGET}: ${NOTE}" \
     "event=move" "issue=${ISSUE_ID}" "role=${ROLE}" "to=${TARGET}" "sha=${KWT_LANDED_SHA:-$SHA}" \
-    ${_mv_qa_check:+"qa_check=${_mv_qa_check}"}
+    ${_mv_qa_check:+"qa_check=${_mv_qa_check}"} ${_mv_landed_at:+"landed_at=${_mv_landed_at}"}
 fi
 # AN `if`, NOT AN `&&` CHAIN: the chain returns non-zero when the shas match (the normal case),
 # and under `set -e` that aborts after a successful landing.
