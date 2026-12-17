@@ -415,14 +415,17 @@ _lr_bad_mover_token() {
 #   (a) the squash commit on the trunk, the branch gone in both places, the card in dev_complete/: refused as branch-not-found, the Next names the
 #       `--landed-at <that commit>` move to qa_complete and does not send the card back to in_progress; the printed move, run as printed, lands the card;
 #   (b) CONTROL: the same state with no squash commit on the trunk keeps the send-back route and names no --landed-at;
-#   (c) CONTROL: a trunk commit of another branch that quotes this card's id in its title is not this card's squash: the send-back stays.
+#   (c) CONTROL: a trunk commit of another branch that quotes this card's id in its title is not this card's squash: the send-back stays;
+#   (d) a card landed once and re-cut with the same branch name, its branch gone: the squash older than its last move into dev_complete/ is
+#       not this landing, so the send-back stays and no --landed-at is offered (the search is bounded as [f7]'s and the mover's are).
 # =============================================================================
 case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move() {
   cf_reset
-  local L="finish-pr.sh re-run after a landing killed past the branch delete (squash on the trunk, branch gone here and on the remote) names the move qa_complete --landed-at <the squash>, not a send-back; with no squash on the trunk it keeps the send-back; the printed move lands the card"
+  local L="finish-pr.sh re-run after a landing killed past the branch delete (squash on the trunk, branch gone here and on the remote) names the move qa_complete --landed-at <the squash>, not a send-back; with no squash on the trunk, or only one older than the card's last move into dev_complete/, it keeps the send-back; the printed move lands the card"
   make_sandbox
-  local ida="$SB_PREFIX-961" idb="$SB_PREFIX-962" idc="$SB_PREFIX-964" br out rc cmd sha bad
+  local ida="$SB_PREFIX-961" idb="$SB_PREFIX-962" idc="$SB_PREFIX-964" idd="$SB_PREFIX-966" br out rc cmd sha bad t
   seed_issue dev_complete "$ida" killed chore "Killed after the delete" "feature/$ida-killed"
+  seed_issue dev_complete "$idd" recut chore "Landed once, then re-cut" "feature/$idd-recut"
   seed_issue dev_complete "$idb" unlanded chore "Never landed" "feature/$idb-unlanded"
   seed_issue dev_complete "$idc" quoted chore "Quoted by another squash" "feature/$idc-quoted"
   publish_sandbox
@@ -467,6 +470,18 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   [ "$rc" -eq 1 ] || cf "(c) the control exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   case "$out" in *"move-issue.sh ${idc} in_progress"*) : ;; *) cf "(c) another branch's squash that quotes the id replaced the send-back: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"--landed-at"*) cf "(c) another branch's squash that quotes the id is offered as --landed-at" ;; esac
+  # (d) a card landed once and re-cut with the same branch name, its branch gone in both places: the older squash is not this landing.
+  sbcommit --allow-empty -q -m "[QA] $idd: Landed once, then re-cut (squash-merge feature/$idd-recut)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) the squash commit failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) the squash push failed"
+  for t in in_progress dev_complete; do
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$idd" "$t" --role Dev --note "re-cut: $t" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (d) the re-cut move into $t/ failed (exit $rc): $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) the pull after the re-cut failed"
+  done
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-e" ./scripts/finish-pr.sh "$idd" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(d) the re-cut card exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"--landed-at"*) cf "(d) a re-cut card is offered its older squash as --landed-at: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"move-issue.sh ${idd} in_progress"*) : ;; *) cf "(d) the re-cut card is not given the send-back route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   finish "$L"
   teardown
 }
