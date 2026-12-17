@@ -726,17 +726,21 @@ _qav_ruling_v2() {
 # The Parks lines are read only above `**Question:**` (ask.sh writes them there, so one quoted in the question's text is no line), each `<card> [(P<n>)]`, compared whole; a card's
 # points are the union of its lines, and a line with no `(P<n>)` parks on every point. Each point's state is kit_answer_state's, never re-derived here.
 _qav_ruling_v2_events() {
-  local blk="$1" path="$2" id="$3" plines pl pid ppt all="" want="" seen="" states st lbl qid hid nlab k
+  local blk="$1" path="$2" id="$3" plines pl pid ppt all="" want="" seen="" bad="" states st lbl qid hid nlab k
   plines="$(tr -d '\r' < "$blk" | LC_ALL=C awk '/^\*\*Question:\*\*/ { exit } /^\*\*Parks card:\*\*/ { s = $0; sub(/^\*\*Parks card:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print s }')"
   while IFS= read -r pl; do
     [ -n "$pl" ] || continue
-    pid="${pl%% *}"; ppt=""
-    case "$pl" in *" ("*")") ppt="${pl##* (}"; ppt="${ppt%)}" ;; esac
+    pid="${pl%%[[:space:]]*}"
     if [ "$pid" != "$id" ]; then seen="${seen:+$seen, }$pl"; continue; fi
-    if [ -z "$ppt" ]; then all=1; else want="${want}${want:+ }${ppt}"; fi
+    # after the card: nothing (every point) or exactly `(P<n>)`; anything else names no point this file can read, and is refused rather than read as none
+    ppt="${pl#"$pid"}"; ppt="${ppt#"${ppt%%[![:space:]]*}"}"
+    if [ -z "$ppt" ]; then all=1
+    elif [[ "$ppt" =~ ^\((P[0-9]+)\)$ ]]; then want="${want}${want:+ }${BASH_REMATCH[1]}"
+    else bad="${bad}${bad:+, }${ppt}"; fi
   done <<PARKS_EOF
 $plines
 PARKS_EOF
+  if [ -n "$bad" ]; then printf 'RBAD malformed %s\n' "${path} parks ${id} on a point it cannot read: ${bad} is malformed (a Parks line names the card alone, for every point, or one point as (P<n>))"; return 0; fi
   if [ -z "$all$want" ]; then printf 'NOTMINE%s\n' "${seen:+ $seen}"; return 0; fi
   states="$(kit_answer_state "$blk")" || { printf 'RBAD open %s\n' "${path} could not be read as a question"; return 0; }
   nlab="$(printf '%s\n' "$states" | awk 'NF' | wc -l | tr -d ' ')"
@@ -744,7 +748,9 @@ PARKS_EOF
   # A block appended below the skeleton with no id (the v1 habit) leaves every point open: say so, rather than that the points are unanswered.
   qid="$(tr -d '\r' < "$blk" | LC_ALL=C awk '/^\*\*Question id:\*\*/ { s = $0; sub(/^\*\*Question id:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print s; exit }')"
   hid="$(tr -d '\r' < "$blk" | LC_ALL=C awk '/^\*\*To answer:\*\*/ { h = "" } /^\*\*Answer/ { h = $0 } END { print h }')"
-  for k in $want; do
+  # each label is P<n> (validated above, or kit_answer_state's own); read one a line, never word-split, so nothing in it is globbed
+  while IFS= read -r k; do
+    [ -n "$k" ] || continue
     st="$(printf '%s\n' "$states" | awk -F'\t' -v l="$k" '$1 == l { print $2; exit }')"
     case "$st" in
       answered) : ;;
@@ -757,7 +763,9 @@ PARKS_EOF
            *) printf 'RBAD open %s\n' "${path}: ${k} is open, and it parks ${id} (no closed answer block)" ;;
          esac ;;
     esac
-  done
+  done <<WANT_EOF
+$(printf '%s\n' "$want" | tr ' ' '\n')
+WANT_EOF
 }
 
 # _qav_ruling_events <repo> <trunk-rev> <card-id> <cell> — a `ruling` row's pointer cell: `<question file> <full blob sha>` pairs, read as an artifact row's are (the file on the trunk, at that
@@ -1132,7 +1140,7 @@ CELL_EOF
 # ── kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>] ──────────────────────
 kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
-  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open=""
+  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open="" _qav_ruling_malformed_pt=""
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
@@ -1305,7 +1313,7 @@ kit_qa_verdict_check() {
             SELF\ *)   _qav_self="${_qav_self}${_qav_self:+, }${_qid} (${_qav_art_ev#SELF })" ;;
             RBAD\ *)   _qav_art_ev="${_qav_art_ev#RBAD }"
                        case "${_qav_art_ev%% *}" in
-                         ambiguous) _qav_ruling_ambig=1 ;; wrongid) _qav_ruling_wrongid=1 ;; habit) _qav_ruling_habit=1 ;; unlisted) _qav_ruling_unlisted=1 ;; *) _qav_ruling_open=1 ;;
+                         ambiguous) _qav_ruling_ambig=1 ;; wrongid) _qav_ruling_wrongid=1 ;; habit) _qav_ruling_habit=1 ;; unlisted) _qav_ruling_unlisted=1 ;; malformed) _qav_ruling_malformed_pt=1 ;; *) _qav_ruling_open=1 ;;
                        esac
                        _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_art_ev#* })"; _qav_ruling_bad=1 ;;
             BAD\ *)    _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_art_ev#BAD })"
@@ -1386,6 +1394,7 @@ kit_qa_verdict_check() {
     [ -z "$_qav_ruling_habit" ] || _qav_artifact_next="${_qav_artifact_next}The principal fills the answer block above, the one ask.sh wrote, whose header names the question's id; an appended block without the id is not read. Move the answer into that block's \`P<n>:\` lines, land the file, and cite its new sha. "
     [ -z "$_qav_ruling_ambig" ] || _qav_artifact_next="${_qav_artifact_next}An answer to a question of several points is read per point, so the principal must answer per point, one \`P<n>: <answer>\` line each, in place of text on no point's line. "
     [ -z "$_qav_ruling_wrongid" ] || _qav_artifact_next="${_qav_artifact_next}An answer block whose header names another question's id was pasted from that question: the principal answers this question in the block ask.sh wrote for it, whose header names this file's id. "
+    [ -z "$_qav_ruling_malformed_pt" ] || _qav_artifact_next="${_qav_artifact_next}A \`**Parks card:**\` line names the card alone, to park it on every point, or the card and one point as \`<ID> (P<n>)\`: correct the line to one of those forms, land the file, and cite its new sha. "
     [ -z "$_qav_ruling_unlisted" ] || _qav_artifact_next="${_qav_artifact_next}A card parks only on points the question lists: correct its \`**Parks card:**\` line to one of them, or ask the point as a question of its own (./scripts/ask.sh). "
     local _qav_name_next="" _qav_dir_next=""
     [ -z "$_qav_dir_bad" ] || _qav_dir_next="A pointer names a file, not a directory: cite the file inside it that shows the claim. "
