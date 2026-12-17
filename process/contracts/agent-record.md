@@ -25,8 +25,13 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   cherry-pick, revert, `am`, or a rebase's pick). A fetched, pulled or fast-forwarded commit is not.
   *Why:* without that filter, the agent that pulls another's work is recorded as its author.
 - **A claim is added, never overwritten.** Two calls that both see one commit both leave a claim
-  on its record, and such a commit is ambiguous: the landing treats it as unrecorded.
-  *Why:* overlapping calls cannot tell whose the commit is; a guess could refuse a correct landing.
+  on its record, and such a commit is ambiguous: the landing treats it as unrecorded. One exception,
+  where the commit's git record (below) says whose it is: a call whose own lineage key is stable does
+  not claim a commit whose git record holds a stable key that is not its own. Two agents of one session
+  share a key, so their overlapping calls still both claim, and the landing refuses that commit.
+  *Why:* overlapping calls cannot tell whose the commit is; a guess could refuse a correct landing. The
+  git record is no guess: it is written inside the committing call, before any call's claim, by the
+  committer's lineage, so the exception reads only what the commit itself recorded.
 - **The hook rewrites nothing, blocks nothing and prints nothing.** It always exits 0 and discards
   its own output; a payload it cannot read records nothing.
   *Why:* it runs around every Bash call, so a defect in it must never be able to stop one, and a

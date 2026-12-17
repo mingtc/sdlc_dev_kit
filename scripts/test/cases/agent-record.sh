@@ -96,6 +96,105 @@ case_agent_record_hook_attributes_created_commits() {
   teardown
 }
 
+# =============================================================================
+# CASE — A CALL OF ANOTHER SESSION THAT OVERLAPS THE COMMIT DOES NOT CLAIM IT, WHERE THE GIT RECORD SAYS WHOSE IT IS.
+# Two Bash calls running at once both saw one commit appear and both claimed it, so the commit was ambiguous and its landing refused, whenever two
+# sessions worked one repository (a wave of seats, a reviewer beside the author). The post-commit hook keys the commit by its committer's lineage
+# inside the committing call, and the Claude hook has a lineage of its own: its post skips a commit whose git record holds a stable key not its own.
+# A fake `ps` stands for two sessions: any pid it does not know is a shell whose parent is $BA_ROOT, one of two `claude` rows older than ten minutes.
+#   (a) session A commits while a call of session B overlaps it: the record holds A's claim alone (red before: both);
+#   (b) two dispatched agents of ONE session overlap it: both claim, ambiguous, as before (one key, so the git record cannot part them; the landing refuses it);
+#   (c) the git record is `unstable`: both sessions claim, as before;
+#   (d) the commit has no git record: both claim, as before;
+#   (e) B's own key is unstable (a session younger than ten minutes): B claims, as before, since it cannot say the commit is not its own.
+# =============================================================================
+_ba_env() {   # <claude pid of the table | nops> <command…> — runs <command…> with the lineage of that session's processes, and no session variables
+  local root="$1" ps="$SB_TMP/baps/ps"; shift
+  [ "$root" = nops ] && ps="$SB_TMP/nops/ps"
+  env -u KIT_SESSION_ID -u KIT_AGENT_ID KIT_AGENT_PS="$ps" BA_TABLE="$SB_TMP/batable" BA_ROOT="$root" KIT_AGENT_MACHINE_ID_FILES="$SB_TMP/mid" "$@"
+}
+_ba_hook() {   # <pre|post> <agent|main> <session> <tool-use-id> <claude pid | nops> — one run of the Claude hook, as that session's call
+  local mode="$1" agent="$2" session="$3" tuid="$4" root="$5" payload out rc
+  payload="{\"session_id\":\"$session\",\"tool_use_id\":\"$tuid\",\"cwd\":\"$SB_WORK\",\"tool_name\":\"Bash\"}"
+  [ "$agent" = main ] || payload="{\"session_id\":\"$session\",\"tool_use_id\":\"$tuid\",\"agent_id\":\"$agent\",\"cwd\":\"$SB_WORK\",\"tool_name\":\"Bash\"}"
+  out="$(printf '%s' "$payload" | _ba_env "$root" "$SB_WORK/scripts/hooks/agent-record.sh" "$mode" 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] && [ -z "$out" ] || cf "($tuid) the $mode hook exited $rc or printed: $out"
+}
+_ba_commit() {   # <claude pid | nops> <file> — a commit made in that session; the post-commit hook records it
+  ( cd "$SB_WORK" && _ba_env "$1" bash -c 'echo "$1" > "$1" && git add "$1" && MSG_OK=1 git commit -q -m "[Dev] $1"' _ "$2" ) >/dev/null 2>&1
+}
+_ba_claims() {   # <sha> — the Claude record's lines, `;`-joined (empty: no record)
+  git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent/$1" >/dev/null 2>&1 || return 0
+  git -C "$SB_WORK" cat-file blob "refs/kit-agent/$1" | tr '\n' ';'
+}
+case_a_call_of_another_session_does_not_claim_a_commit_the_git_record_says_is_not_its_own() {
+  cf_reset
+  local L="the Claude hook's post skips a commit whose git record holds another session's stable lineage key, and claims as before where the record is unstable or absent, where its own key is unstable, and for two agents of one session"
+  local hook A=9900102 B=9900122 sha body
+  make_sandbox   # wires core.hooksPath to the sandbox's githooks
+  hook="$SB_WORK/scripts/hooks/agent-record.sh"
+  [ -x "$hook" ] && [ -x "$SB_WORK/scripts/githooks/post-commit" ] || { cf "scripts/hooks/agent-record.sh or scripts/githooks/post-commit is absent or not executable in the sandbox"; finish "$L"; teardown; return; }
+  publish_sandbox
+  mkdir -p "$SB_TMP/baps" "$SB_TMP/nops"; printf '#!/bin/sh\nexit 1\n' > "$SB_TMP/nops/ps"; chmod +x "$SB_TMP/nops/ps"
+  printf 'ba-machine-0001\n' > "$SB_TMP/mid"
+  # pids above any pid_max, so no real process is one of them
+  cat > "$SB_TMP/batable" <<'BAT'
+9900102|9900103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
+9900122|9900103|Tue Dec  8 12:50:00 2026|06-10:00:00|claude
+9900103|1|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
+BAT
+  cat > "$SB_TMP/baps/ps" <<'BAPS'
+#!/bin/sh
+last=""; for a in "$@"; do last="$a"; done
+awk -F'|' -v p="$last" -v mode="$*" -v root="$BA_ROOT" '$1 == p { if (mode ~ /etime/) print $4; else print $2 " " $3 " " $5; found = 1 }
+  END { if (!found) { if (mode ~ /etime/) print "00:01"; else print root " Mon Dec 14 23:00:00 2026 bash" } }' "$BA_TABLE"
+BAPS
+  chmod +x "$SB_TMP/baps/ps"
+
+  # (a) two sessions: A commits, B's call overlaps it
+  _ba_hook pre main sess-A tu-a1 "$A"; _ba_hook pre main sess-B tu-b1 "$B"
+  _ba_commit "$A" a.txt
+  _ba_hook post main sess-A tu-a1 "$A"; _ba_hook post main sess-B tu-b1 "$B"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  case "$body" in "agent=git session=$A@"*) : ;; *) _control_did_not_run "(a) key session A's commit by its lineage: the git record is [$body]" ;; esac
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;" ] || cf "(a) a commit of session A, overlapped by a call of session B, is claimed [$(_ba_claims "$sha")], want session A's claim alone"
+
+  # (b) two dispatched agents of one session: ambiguous, as before
+  _ba_hook pre agent-x sess-A tu-b-x "$A"; _ba_hook pre agent-y sess-A tu-b-y "$A"
+  _ba_commit "$A" b.txt
+  _ba_hook post agent-x sess-A tu-b-x "$A"; _ba_hook post agent-y sess-A tu-b-y "$A"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  [ "$(_ba_claims "$sha")" = "agent=agent-x session=sess-A;agent=agent-y session=sess-A;" ] || cf "(b) two agents of one session overlapping a commit claimed [$(_ba_claims "$sha")], want both (one key cannot part them)"
+
+  # (c) the git record is unstable: both claim
+  _ba_hook pre main sess-A tu-c-a "$A"; _ba_hook pre main sess-B tu-c-b "$B"
+  _ba_commit nops c.txt
+  _ba_hook post main sess-A tu-c-a "$A"; _ba_hook post main sess-B tu-c-b "$B"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  [ "$body" = "agent=git session=unstable" ] || _control_did_not_run "(c) record a commit as unstable: the git record is [$body]"
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;agent=main session=sess-B;" ] || cf "(c) a commit whose git record is unstable was claimed [$(_ba_claims "$sha")], want both sessions' claims"
+
+  # (d) no git record: both claim
+  _ba_hook pre main sess-A tu-d-a "$A"; _ba_hook pre main sess-B tu-d-b "$B"
+  ( cd "$SB_WORK" && _ba_env "$A" bash -c 'echo d > d.txt && git add d.txt && MSG_OK=1 git -c core.hooksPath=/nonexistent commit -q -m "[Dev] d.txt"' ) >/dev/null 2>&1
+  _ba_hook post main sess-A tu-d-a "$A"; _ba_hook post main sess-B tu-d-b "$B"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent-git/$sha" >/dev/null 2>&1 && _control_did_not_run "(d) make a commit with no git record"
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;agent=main session=sess-B;" ] || cf "(d) a commit with no git record was claimed [$(_ba_claims "$sha")], want both sessions' claims"
+
+  # (e) B's own key is unstable: B cannot tell, so it claims
+  _ba_hook pre main sess-A tu-e-a "$A"; _ba_hook pre main sess-B tu-e-b nops
+  _ba_commit "$A" e.txt
+  _ba_hook post main sess-A tu-e-a "$A"; _ba_hook post main sess-B tu-e-b nops
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;agent=main session=sess-B;" ] || cf "(e) a post whose own key is unstable claimed [$(_ba_claims "$sha")], want both sessions' claims"
+
+  finish "$L"
+  teardown
+}
+
 # _ar_landing <id> <dev-agent[@session]|none> <qa-agent[@session]|none> — the real order: the card is in
 # dev_complete/ with no verdict yet; Dev commits on the branch; QA writes the ## QA Verdict table
 # on the trunk and pushes it. `none` runs that step with no hook (no record). Sets AR_OUT, AR_RC.

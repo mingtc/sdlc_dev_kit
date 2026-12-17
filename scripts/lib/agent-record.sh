@@ -10,7 +10,8 @@
 # run's Dev and QA legs). scripts/hooks/agent-record.sh writes the record around every Bash call;
 # nothing else in the kit writes it. A commit claimed by two identities (two Bash calls running at
 # once, both seeing it appear) carries both lines and is AMBIGUOUS: the check below treats it as
-# unrecorded rather than guessing.
+# unrecorded rather than guessing. A call of another session does not claim a commit whose git record
+# holds a stable lineage key not its own (the hook says how), so where that record can tell, the ambiguity left is two agents of one session.
 #
 #   kit_agent_claim <repo> <sha> <agent> <session>
 #     Adds this agent's line to <sha>'s record (creating it). Compare-and-swap on the ref, so two
