@@ -35,52 +35,55 @@ kit_pm_field() {
 }
 
 # kit_answer_state [file]
-#   Reads a question file (stdin when no file is given) as process/contracts/ask.md § 5a states the
-#   format, and prints one line per point, `P<n><TAB><state>`, in the order the question lists them:
-#     answered  the point has an answer that is not blank and not a placeholder (kit_pm_blank);
-#     open      no answer yet: no closed `**Answer (…)` block below the file's own `**To answer:**`
-#               line, an unclosed one (`**Answer (pending`), or the point's answer is blank or the
-#               skeleton's placeholder;
-#     ambiguous a question of two or more points whose answer is not given per point: text in the
-#               block that sits on no `P<n>:` line of this question, for each point not answered on
-#               its own line;
-#     wrong-id  the block's header names another question's id (`to <id>`), for every point.
-#   A file with no `**Question id:**` line is v1: one point, P1, and no id to compare. A v2 file with no
-#   `**Points:**` list is one implied point, P1. Only the LAST `**Answer` line below `**To answer:**`
-#   opens the block read (text above that line is the question's, and may quote one). It reads
-#   structure, never meaning: a `yes` under the wrong point reads as answered.
+#   Reads a question file (stdin when no file is given) by process/contracts/ask.md § 5a, the format's one
+#   home, and prints `P<n><TAB><state>` per point in the order the question lists them; the states are § 5a's.
+#   Returns 2 when the file cannot be read.
 kit_answer_state() {
-  local rows k v n=0 lead="" closed="" hid="" qid="" i st
+  local rows k v rest n=0 lead="" closed="" hid="" qid="" i j st seen
   local labels=() texts=()
+  # One pass buffers the file; END reads it around the LAST `**To answer:**` line, the file's own (ask.sh writes it last):
+  # the id (the FIRST `**Question id:**`, as kit_pm_field reads a field) and the points above it, the answer below it.
   rows="$(LC_ALL=C awk '
     function flush() { if (cur != "") print "T\t" cur "\t" buf; else if (buf != "") print "X\t" buf; buf = "" }
-    function add(s) { gsub(/[ \t\r]+/, " ", s); sub(/^ /, "", s); sub(/ $/, "", s); if (s != "") buf = (buf == "" ? s : buf " " s) }
-    !ta && /^\*\*Question id:\*\*/ { s = $0; sub(/^\*\*Question id:\*\*[ \t]*/, "", s); sub(/[ \t\r]+$/, "", s); print "Q\t" s; next }
-    !ta && /^\*\*Points:\*\*/ { inpts = 1; next }
-    !ta && inpts && /^- \*\*P[0-9]+:\*\*/ { s = $0; sub(/^- \*\*/, "", s); sub(/:\*\*.*/, "", s); print "L\t" s; next }
-    /^\*\*To answer:\*\*/ { ta = 1; blk = 0; n = 0; next }
-    ta && /^\*\*Answer/ { blk = 1; n++; ln[n] = $0; next }
-    ta && blk { body[n] = body[n] "\n" $0 }
+    function add(s) { gsub(/[ \t]+/, " ", s); sub(/^ /, "", s); sub(/ $/, "", s); if (s != "") buf = (buf == "" ? s : buf " " s) }
+    { sub(/\r$/, ""); l[NR] = $0 }
+    /^\*\*To answer:\*\*/ { ta = NR }
     END {
-      if (!n) { print "B\tnone"; exit }
-      h = ln[n]
-      if (h !~ /^\*\*Answer \([^)]*\)( to [^ :*]+)?(:\*\*|\*\*:?)/) { print "B\tunclosed"; exit }
+      lim = ta ? ta : NR + 1
+      for (i = 1; i < lim; i++) if (l[i] ~ /^\*\*Question id:\*\*/) { s = l[i]; sub(/^\*\*Question id:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print "Q\t" s; break }
+      for (i = 1; i < lim; i++) if (l[i] ~ /^\*\*Points:\*\*/) break
+      for (i++; i < lim; i++) {
+        if (l[i] ~ /^[ \t]*$/ && !np) continue
+        if (l[i] !~ /^- \*\*P[0-9]+:\*\*/) break
+        s = l[i]; sub(/^- \*\*/, "", s); sub(/:\*\*.*/, "", s); print "L\t" s; np++
+      }
+      if (!ta) { print "B\tnone"; exit }
+      h = 0; for (i = ta + 1; i <= NR; i++) if (l[i] ~ /^\*\*Answer/) h = i
+      if (!h) { print "B\tnone"; exit }
+      # The header closes at the first `**` after `**Answer`; an `**Answer (pending` line has none.
+      r = substr(l[h], 9); c = index(r, "**")
+      if (!c) { print "B\tunclosed"; exit }
       print "B\tclosed"
-      if (match(h, /^\*\*Answer \([^)]*\) to [^ :*]+/)) { s = substr(h, 1, RLENGTH); sub(/^.* to /, "", s); print "H\t" s }
-      sub(/^\*\*Answer \([^)]*\)( to [^ :*]+)?(:\*\*|\*\*:?)/, "", h)
-      cnt = split(h body[n], line, "\n"); cur = ""; buf = ""
-      for (i = 1; i <= cnt; i++) {
-        if (match(line[i], /^[ \t]*P[0-9]+:/)) { flush(); s = substr(line[i], 1, RLENGTH); gsub(/[ \t:]/, "", s); cur = s; add(substr(line[i], RLENGTH + 1)) }
-        else add(line[i])
+      hd = substr(r, 1, c - 1); sub(/:$/, "", hd)
+      if (match(hd, / to [^ ]+$/)) print "H\t" substr(hd, RSTART + 4)
+      else print "H\t"
+      t = substr(r, c + 2); sub(/^:/, "", t)
+      cur = ""; buf = ""; add(t)
+      for (i = h + 1; i <= NR; i++) {
+        if (match(l[i], /^[ \t]*P[0-9]+:/)) { flush(); s = substr(l[i], 1, RLENGTH); gsub(/[ \t:]/, "", s); cur = s; add(substr(l[i], RLENGTH + 1)) }
+        else add(l[i])
       }
       flush()
     }' ${1+"$1"})" || return 2   # return-class: internal
+  # The points, each once: a label is read literally, and a duplicate line names its point again.
   while IFS=$'\t' read -r k v rest; do
     case "$k" in
       Q) qid="$v" ;;
-      L) labels[${#labels[@]}]="$v"; texts[${#texts[@]}]="" ;;
+      L) seen=""; j=0
+         while [ "$j" -lt "${#labels[@]}" ]; do [ "${labels[$j]}" != "$v" ] || seen=1; j=$((j + 1)); done
+         [ -n "$seen" ] || { labels[${#labels[@]}]="$v"; texts[${#texts[@]}]=""; } ;;
       B) closed="$v" ;;
-      H) hid="$v" ;;
+      H) hid="H$v" ;;
     esac
   done <<ROWS_EOF
 $rows
@@ -104,7 +107,9 @@ ROWS_EOF
   kit_pm_blank "$lead" && lead=""
   i=0
   while [ "$i" -lt "$n" ]; do
-    if [ -n "$qid" ] && [ -n "$hid" ] && [ "$hid" != "$qid" ]; then st=wrong-id
+    # v2 (an id): a header naming no id is no answer to this question, and one naming another's is wrong-id.
+    if [ -n "$qid" ] && [ "$closed" = closed ] && [ "$hid" != "H$qid" ]; then
+      if [ "$hid" = H ]; then st=open; else st=wrong-id; fi
     elif [ "$closed" != closed ]; then st=open
     elif ! kit_pm_blank "${texts[$i]}"; then st=answered
     elif [ -n "$lead" ] && [ "$n" -eq 1 ]; then st=answered
@@ -124,7 +129,8 @@ ROWS_EOF
 kit_answer_present() {
   local in
   in="$(cat ${1+-- "$1"})" || return 2   # return-class: internal
-  if printf '%s\n' "$in" | awk '/^\*\*To answer:\*\*/ { exit } /^\*\*Question id:\*\*/ { f = 1; exit } END { exit !f }'; then
+  # v2 is a `**Question id:**` line above the LAST `**To answer:**` line, as kit_answer_state reads it.
+  if printf '%s\n' "$in" | awk '!q && /^\*\*Question id:\*\*/ { q = NR } /^\*\*To answer:\*\*/ { ta = NR } END { exit !(q && (!ta || q < ta)) }'; then
     printf '%s\n' "$in" | kit_answer_state | awk -F'\t' '$2 == "answered" { print 1; exit }'
     return 0
   fi
