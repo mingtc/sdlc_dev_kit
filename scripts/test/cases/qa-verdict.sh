@@ -2322,6 +2322,99 @@ case_finish_pr_qa_verdict_ruling_is_refused_where_the_channel_is_one_file() {
   teardown
 }
 
+# _qvr_q2 <stem> <points: 0 or 2> <parks lines, ';'-separated, '-' for none> <header id, '-' for none, 'none' for no block> <answer body, \n-separated> — ONE v2 question
+# (process/contracts/ask.md § 5a) in the shape scripts/ask.sh writes: the id (the file's stem), the Parks lines above `**Question:**`, the points, the To answer line, then the answer block.
+_qvr_q2() {
+  local stem="$1" np="$2" parks="$3" hid="$4" body="$5" p
+  printf '# Question from QA, 2026-12-14T090000Z\n\n**Question id:** %s\n**Asker:** QA\n**Time:** 2026-12-14T090000Z\n' "$stem"
+  if [ "$parks" != - ]; then
+    printf '%s\n' "$parks" | tr ';' '\n' | while IFS= read -r p; do printf '**Parks card:** %s\n' "$p"; done
+  fi
+  printf '**Question:** two things about the legacy export.\n\n'
+  [ "$np" -eq 0 ] || printf '**Points:**\n- **P1:** May the export drop the legacy column? *Default: keep it.*\n- **P2:** Is the 30-day retention window final? *Default: yes.*\n\n'
+  printf '**To answer:** edit the block at the end.\n\n'
+  case "$hid" in
+    none) : ;;
+    -) printf '**Answer (2026-12-15, owner):**\n' ;;
+    *) printf '**Answer (2026-12-15, owner) to %s:**\n' "$hid" ;;
+  esac
+  [ -z "$body" ] || printf '%b\n' "$body"
+}
+
+# =============================================================================
+# CASE — A `ruling` ROW ON A v2 QUESTION READS THE POINTS ITS CARD PARKS, AND NOTHING ELSE.
+# A v2 question (process/contracts/ask.md § 5a) carries an id, its points and an answer block that names the id; a card parks on the points its `**Parks card:**` lines name (several
+# lines are the union; a line with no `(P<n>)` parks on every point). The gate reads the state of THOSE points through lib/pm-field.sh's kit_answer_state. A v1 file reads as it always
+# has (the cases above are its pin). Every refusal is qa-verdict-pointer-unresolved with a Next sentence of its own:
+#   (a) P1 answered, P2 still the skeleton's placeholder, the card parks P1: lands;
+#   (b) the same file shape, the card parks P2: refused, P2 named open;
+#   (c) a bare answer on no point's line in a two-point question, the card parks P1: refused as ambiguous, the Next asks for an answer per point;
+#   (d) the header names another question's id: refused, the Next says the block answers another question;
+#   (e) the card parks every point (no `(P<n>)`), P2 open: refused, P2 named;
+#   (f) the card parks every point and both are answered: lands;
+#   (g) the card parks P3, which the question does not list: refused, P3 named;
+#   (h) the card on two Parks lines (P1, P2), P2 open: refused, P2 named (the union);
+#   (i) a single-point v2 question with `P1: yes`: lands;
+#   (j) a single-point v2 question answered on the header line: lands;
+#   (k) THE HABIT-APPEND: the skeleton left as written and an id-less `**Answer` block appended below it: refused, the Next says to fill the answer block above and that an appended
+#       block without the id is not read;
+#   (l) a Parks line naming this card forged inside the question text (below `**Question:**`), the real one parking another card: refused, the other card named;
+#   (m) the card parks P1 and P2 on two lines, both answered: lands.
+# =============================================================================
+case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
+  cf_reset
+  make_sandbox
+  local q="dev/questions" id out rc row label rid need other="$SB_PREFIX-999" f
+  local ida="$SB_PREFIX-701" idb="$SB_PREFIX-702" idc="$SB_PREFIX-703" idd="$SB_PREFIX-704" ide="$SB_PREFIX-705" idf="$SB_PREFIX-706" idg="$SB_PREFIX-707"
+  local idh="$SB_PREFIX-708" idi="$SB_PREFIX-709" idj="$SB_PREFIX-710" idk="$SB_PREFIX-711" idl="$SB_PREFIX-712" idm="$SB_PREFIX-713"
+  local skel2='P1: <yes | no | your words>\nP2: <yes | no | your words>' p1only='P1: no, keep it until the Q1 migration\nP2: <yes | no | your words>' both='P1: no, keep it\nP2: yes'
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  mkdir -p "$SB_WORK/$q"
+  _qvr_project "$q/"
+  _qvr_q2 a-ask 2 "$ida (P1)" a-ask "$p1only" > "$SB_WORK/$q/a-ask.md"
+  _qvr_q2 b-ask 2 "$idb (P2)" b-ask "$p1only" > "$SB_WORK/$q/b-ask.md"
+  _qvr_q2 c-ask 2 "$idc (P1)" c-ask 'yes' > "$SB_WORK/$q/c-ask.md"
+  _qvr_q2 d-ask 2 "$idd (P1)" 2026-12-01T000000Z-PM-ask "$both" > "$SB_WORK/$q/d-ask.md"
+  _qvr_q2 e-ask 2 "$ide" e-ask "$p1only" > "$SB_WORK/$q/e-ask.md"
+  _qvr_q2 f-ask 2 "$idf" f-ask "$both" > "$SB_WORK/$q/f-ask.md"
+  _qvr_q2 g-ask 2 "$idg (P3)" g-ask "$both" > "$SB_WORK/$q/g-ask.md"
+  _qvr_q2 h-ask 2 "$idh (P1);$idh (P2)" h-ask "$p1only" > "$SB_WORK/$q/h-ask.md"
+  _qvr_q2 i-ask 0 "$idi" i-ask 'P1: yes' > "$SB_WORK/$q/i-ask.md"
+  { _qvr_q2 j-ask 0 "$idj" none ''; printf '**Answer (2026-12-15, owner) to j-ask:** yes, drop it\n'; } > "$SB_WORK/$q/j-ask.md"
+  { _qvr_q2 k-ask 2 "$idk (P1)" k-ask "$skel2"; printf '\n**Answer (2026-12-15, owner):** P1: yes\n'; } > "$SB_WORK/$q/k-ask.md"
+  _qvr_q2 l-ask 2 "$other (P1)" l-ask "$both" | awk -v id="$idl" '{ print } /^\*\*Question:\*\*/ { print "**Parks card:** " id " (P1)" }' > "$SB_WORK/$q/l-ask.md"
+  _qvr_q2 m-ask 2 "$idm (P1);$idm (P2)" m-ask "$both" > "$SB_WORK/$q/m-ask.md"
+  grep -q "^\*\*Parks card:\*\* $idl (P1)" "$SB_WORK/$q/l-ask.md" || _fixture_die "${FUNCNAME[0]}: (l)'s forged Parks line was not planted"
+  for f in a b c d e f g h i j k l m; do
+    eval "id=\$id$f"
+    _qva_add_ac2 "$SB_WORK/progress/dev_complete/$id-card.md" ruling "$q/$f-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/$f-ask.md")"
+  done
+  publish_sandbox
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  local -a rows=("b|$idb|P2 is open"
+                 "c|$idc|answer per point"
+                 "d|$idd|answers another question"
+                 "e|$ide|P2 is open"
+                 "g|$idg|P3, which the question does not list"
+                 "h|$idh|P2 is open"
+                 "k|$idk|an appended block without the id is not read"
+                 "l|$idl|parks $other")
+  for row in "${rows[@]}"; do
+    IFS='|' read -r label rid need <<< "$row"
+    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$label" "$SB_WORK/scripts/finish-pr.sh" "$rid" 2>&1 )"; rc=$?
+    _qva_refused "$label" "$rid" qa-verdict-pointer-unresolved "$out" "$rc" "$SB_TMP/rec-$label"
+    case "$out" in *"$need"*) : ;; *) cf "($label) the refusal does not say '$need': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  done
+  for row in "a|$ida" "f|$idf" "i|$idi" "j|$idj" "m|$idm"; do
+    IFS='|' read -r label rid <<< "$row"
+    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$label" "$SB_WORK/scripts/finish-pr.sh" "$rid" 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] || cf "($label) a ruling row whose card's points are answered — finish-pr.sh exited $rc: $(printf '%s' "$out" | grep -E 'Error|Next|\(AC2' | tr '\n' '|' | cut -c1-500)"
+    origin_has_path "progress/qa_complete/$rid-card.md" || cf "($label) the card did not advance to qa_complete/"
+  done
+  finish "a ruling row on a v2 question reads the points its card parks: it lands when they are answered (a, f, i, j, m) and is refused with a Next of its own for an open point (b, e, h, the union), an ambiguous answer (c), another question's id (d), a point the question does not list (g), an id-less block appended below the skeleton (k) and a Parks line forged below the question (l)"
+  teardown
+}
+
 # =============================================================================
 # CASE — A SLICE'S MOVE READS A `ruling` ROW THE WAY A LANDING DOES.
 # subtask.sh move <slice> qa_complete runs the same verdict check as the landing, so a slice's own ruling row is judged by the same reader, against the SLICE's id:
