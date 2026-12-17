@@ -218,13 +218,22 @@ kit_bp_registers_present() {
 # between columns (by its own landing, by a slice's move, by a branch), so a key that carried the path re-keyed a finding the
 # trunk already had and refused it as introduced. A per-file finding is keyed by the file's name; the DUPLICATE finding by
 # its id and the sorted names of the files that carry it, so a partner swapped for a new file of the same id is a new key where
-# a count would not move. The printed text keeps the full paths. Two files of one name in one pass (a card copied into a second
-# column) keep their paths as keys, so neither can stand in for the other's finding.
+# a count would not move. The printed text keeps the full paths. A slice card's name carries its parent (_BP_KNAME_AWK), because
+# cards and slices are read in separate passes and a card and a slice of one name would otherwise share a key. Two files of one
+# name in one pass (a card copied into a second column) keep their paths as keys, so neither can stand in for the other's finding.
+# _BP_KNAME_AWK — the awk function that names a file in a [d] key: its file name, and for a slice card (subtasks/<parent>/<column>/<file>,
+# under progress/ or progress/done/) the parent before it, which no move of the slice between its columns changes.
+_BP_KNAME_AWK='function kname(p,  b, q) {
+  b = p; sub(/.*\//, "", b)
+  if (match(p, /(^|\/)subtasks\/[^\/]+\/[^\/]+\/[^\/]+$/)) { q = substr(p, RSTART, RLENGTH); sub(/^\/?subtasks\//, "", q); sub(/\/.*/, "", q); return q "/" b }
+  return b
+}
+'
 _bp_id_pass() {
   local tree="$1" idpat="$2" renum="$3"
   shift 3
   _bp_awk -v key="$ISSUE_ID_KEY" -v pat="$idpat" -v renum="$renum" -v scan="$FRONTMATTER_SCAN_LINES" \
-          -v root="$tree/" -v dq='"' -v sq="'" '
+          -v root="$tree/" -v dq='"' -v sq="'" "$_BP_KNAME_AWK"'
       function short(p) { s = p; sub("^" root, "", s); return s }
       function norm(x,  i, d) {
         i = match(x, /-[0-9]+$/); if (!i) return x
@@ -247,10 +256,11 @@ _bp_id_pass() {
         next
       }
       END {
-        for (i = 1; i <= n; i++) { b = path[i]; sub(/.*\//, "", b); nb[b]++ }
+        for (i = 1; i <= n; i++) nb[kname(short(path[i]))]++
         for (i = 1; i <= n; i++) {
           base = path[i]; sub(/.*\//, "", base)
-          fk = (nb[base] > 1 ? short(path[i]) : base)   # the key: the file name, or the path when two files share the name
+          kn = kname(short(path[i]))
+          fk = (nb[kn] > 1 ? short(path[i]) : kn)   # the key: the file name (a slice: <parent>/<name>), or the path when two files share it
           fid = ""
           if (match(base, "^" pat)) fid = substr(base, 1, RLENGTH)
           v = val[i]
@@ -269,7 +279,7 @@ _bp_id_pass() {
           if (!(k in first)) first[k] = v
           seen[k] = seen[k] ", " short(path[i])
           count[k]++
-          names[k, count[k]] = base
+          names[k, count[k]] = kn
           order[++m] = k
         }
         for (j = 1; j <= m; j++) {
@@ -304,12 +314,13 @@ kit_bp_ids() {
   _bp_reset
   kit_bp_card_files "$tree"
   kit_bp_slice_files "$tree"
-  # An empty file is keyed by its name too (_bp_id_pass says why), or by its path when two empty files share the name.
-  while IFS= read -r e; do
+  # An empty file is keyed as _bp_id_pass keys a file (kname: its name, a slice's with its parent), or by its path when two empty files share that name.
+  while IFS=$'\t' read -r dk e; do
     [ -n "$e" ] || continue
-    if [ "$(printf '%s\n' "$KIT_BP_CARD_EMPTY$KIT_BP_SLICE_EMPTY" | _bp_awk -v b="${e##*/}" '{ sub(/.*\//, "") } $0 == b { n++ } END { print n + 0 }')" -gt 1 ]; then dk="progress/$e"; else dk="${e##*/}"; fi
     _bp_hit "    ⚠ progress/$e: empty file — it carries no ${ISSUE_ID_KEY}: at all; restore it or remove it" "d:empty:$dk"
-  done <<< "$KIT_BP_CARD_EMPTY$KIT_BP_SLICE_EMPTY"
+  done <<< "$(printf '%s' "$KIT_BP_CARD_EMPTY$KIT_BP_SLICE_EMPTY" | _bp_awk "$_BP_KNAME_AWK"'
+      NF { p[++n] = $0; k[n] = kname($0); c[k[n]]++ }
+      END { for (i = 1; i <= n; i++) print (c[k[i]] > 1 ? "progress/" p[i] : k[i]) "\t" p[i] }')"
   d_out=""
   if [ "${#KIT_BP_CARD_FILES[@]}" -gt 0 ]; then
     d_out="$(_bp_id_pass "$tree" "$ISSUE_ID_PATTERN" "renumber the LATER mint (./scripts/next-id.sh gives the next free number) and rename its file, branch and Activity trail to match" "${KIT_BP_CARD_FILES[@]}")"
