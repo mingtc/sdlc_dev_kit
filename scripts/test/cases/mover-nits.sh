@@ -376,3 +376,116 @@ case_finish_pr_lands_through_its_own_landed_at_move_however_the_card_reached_dev
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A BARE MOVE OF A LANDED CARD RECORDS ITS SQUASH; A SECOND LANDING REFUSES; A GIVEN --landed-at MUST BE ONE OF THE CARD'S OWN.
+# A card landed by a squash in finish-pr.sh's form and moved to qa_complete/ with no --landed-at left no record of the landing. The mover now reads
+# every squash of the card later than its last move into the column it leaves (lib/branch-rev.sh kit_landed_squashes): one is recorded and named
+# in a Note while every check a bare move runs still runs; two or more refuse; a given --landed-at is accepted only when it is one of them.
+#   (a) one squash, a filled verdict, a bare move: the Note, qa_check=verdict-checked, landed_at=derived:<sha12>, the card in qa_complete/;
+#   (a2) one squash, the verdict table the template: the Note, then the verdict check's refusal, nothing moved;
+#   (b) two squashes: landed-at-ambiguous, exit 1, nothing moved, a ./scripts/move-issue.sh … --landed-at line per squash; one printed line lands it;
+#   (c) CONTROL, no squash: no Note, qa_check=verdict-checked, no landed_at;
+#   (d) a squash older than the card's last move into dev_complete/ (a re-cut card): --landed-at it refuses landed-at-unverified, and the bare
+#       move takes (c)'s path;
+#   (e) --landed-at naming another card's squash whose title quotes this id refuses landed-at-unverified;
+#   (f) --landed-at naming the one squash is accepted: qa_check=skipped-landed-at, landed_at=given:<sha12>.
+# =============================================================================
+_mn_squash() {  # <id> <title> <branch> — a squash commit in finish-pr.sh's form on the trunk, pushed; prints its sha
+  sbcommit --allow-empty -q -m "[QA] $1: $2 (squash-merge $3)" >/dev/null 2>&1 || _fixture_die "_mn_squash: the commit for $1 failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "_mn_squash: the push for $1 failed"
+  git -C "$SB_WORK" rev-parse HEAD
+}
+_mn_move() {  # <row> <id> [args…] — a move to qa_complete as QA; sets _MN_OUT and _MN_RC
+  local row="$1" id="$2"; shift 2
+  _MN_RC=0; _MN_OUT="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-$row" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review PASS" "$@" 2>&1 )" || _MN_RC=$?
+  git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || true
+}
+_mn_rec() { cat "$SB_TMP/rec-$1"/*.tsv 2>/dev/null | grep -F 'event=move'; }   # <row> — the row's move records
+_mn_short() { printf '%s' "$1" | tr '\n' '|' | cut -c1-400; }
+
+case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_be_its_own() {
+  cf_reset
+  local L="move-issue.sh qa_complete with no --landed-at records the card's one squash later than its move into dev_complete/ (a Note, landed_at=derived) and runs every check (a, a2), refuses two (b), and finds none older than a re-cut (d); a given --landed-at must be one of the card's own squashes (d, e) and is recorded (f)"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local p="$SB_PREFIX" sa sa2 sb1 sb2 sd se sf out rc cmd n t s
+  local ida="$p-1011" ida2="$p-1012" idb="$p-1013" idc="$p-1014" idd="$p-1015" ide="$p-1016" idf="$p-1017"
+  seed_issue dev_complete "$ida" one chore "One squash" "feature/$ida-one"
+  _mvq_seed_template "$ida2" tmpl "One squash, template table"
+  seed_issue dev_complete "$idb" two chore "Two squashes" "feature/$idb-two"
+  seed_issue dev_complete "$idc" none chore "No squash"
+  seed_issue dev_complete "$idd" recut chore "Re-cut after its squash" "feature/$idd-recut"
+  seed_issue dev_complete "$ide" quoted chore "Quoted by another card's squash" "feature/$ide-quoted"
+  seed_issue dev_complete "$idf" given chore "Given its squash" "feature/$idf-given"
+  publish_sandbox
+  sa="$(_mn_squash "$ida" "One squash" "feature/$ida-one")"
+  sa2="$(_mn_squash "$ida2" "One squash, template table" "feature/$ida2-tmpl")"
+  sb1="$(_mn_squash "$idb" "Two squashes" "feature/$idb-two")"
+  sb2="$(_mn_squash "$idb" "Two squashes again" "feature/$idb-two-b")"
+  sd="$(_mn_squash "$idd" "Re-cut after its squash" "feature/$idd-recut")"
+  se="$(_mn_squash "$p-1019" "Mentions [x] $ide: in its title" "feature/$p-1019-other")"
+  sf="$(_mn_squash "$idf" "Given its squash" "feature/$idf-given")"
+  for t in in_progress dev_complete; do
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$idd" "$t" --role Dev --note "re-cut: $t" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (d) the re-cut move into $t/ failed (exit $rc): $(_mn_short "$out")"
+    git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) the pull after the re-cut failed"
+  done
+
+  # (a)
+  _mn_move a "$ida"
+  [ "$_MN_RC" -eq 0 ] || cf "(a) the bare move of a landed card exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  case "$_MN_OUT" in *"Note: $ida was landed by ${sa:0:12} "*) : ;; *) cf "(a) no Note naming the squash ${sa:0:12}: $(_mn_short "$_MN_OUT")" ;; esac
+  _mn_rec a | grep -F 'qa_check=verdict-checked' >/dev/null || cf "(a) the record does not say the verdict was checked: $(_mn_rec a | cut -c1-300)"
+  _mn_rec a | grep -F "landed_at=derived:${sa:0:12}" >/dev/null || cf "(a) the record carries no landed_at=derived:${sa:0:12}: $(_mn_rec a | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$ida-one.md" || cf "(a) the card is not in qa_complete/"
+  # (a2)
+  _mn_move a2 "$ida2"
+  [ "$_MN_RC" -ne 0 ] || cf "(a2) a template verdict landed on a derived squash: the derived landing took the --landed-at exemption"
+  case "$_MN_OUT" in *"Note: $ida2 was landed by ${sa2:0:12} "*) : ;; *) cf "(a2) no Note naming the squash ${sa2:0:12} before the refusal: $(_mn_short "$_MN_OUT")" ;; esac
+  grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/rec-a2"/*.tsv 2>/dev/null || cf "(a2) the verdict check did not refuse: $(_mn_short "$_MN_OUT")"
+  origin_has_path "progress/dev_complete/$ida2-tmpl.md" || cf "(a2) the card left dev_complete/"
+  # (b)
+  _mn_move b "$idb"
+  [ "$_MN_RC" -eq 1 ] || cf "(b) two squashes: the move exited $_MN_RC, not 1: $(_mn_short "$_MN_OUT")"
+  grep -q 'refusal=landed-at-ambiguous' "$SB_TMP/rec-b"/*.tsv 2>/dev/null || cf "(b) no record carries refusal=landed-at-ambiguous: $(_mn_short "$_MN_OUT")"
+  origin_has_path "progress/dev_complete/$idb-two.md" || cf "(b) the card left dev_complete/"
+  for s in "$sb1" "$sb2"; do
+    n="$(printf '%s\n' "$_MN_OUT" | grep -cF "./scripts/move-issue.sh $idb qa_complete --role QA --landed-at $s")"
+    [ "$n" -ge 1 ] || cf "(b) no ./scripts/move-issue.sh line names --landed-at ${s:0:12}: $(_mn_short "$_MN_OUT")"
+  done
+  cmd="$(printf '%s\n' "$_MN_OUT" | sed -n "s|.*\(\./scripts/move-issue.sh $idb qa_complete --role QA --landed-at $sb2\)[[:space:]]*$|\1|p" | head -1)"
+  if [ -n "$cmd" ]; then
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$cmd --note 'Review PASS'" ) >"$SB_TMP/follow-b.out" 2>&1 </dev/null || rc=$?
+    [ "$rc" -eq 0 ] || cf "(b) the printed line failed (exit $rc): $(_mn_short "$(cat "$SB_TMP/follow-b.out")")"
+    origin_has_path "progress/qa_complete/$idb-two.md" || cf "(b) the printed line did not land the card"
+  else
+    cf "(b) no printed line to follow, whole, in: $(_mn_short "$_MN_OUT")"
+  fi
+  # (c)
+  _mn_move c "$idc"
+  [ "$_MN_RC" -eq 0 ] || cf "(c) the control move exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  case "$_MN_OUT" in *"was landed by"*) cf "(c) a card with no squash got a landing Note: $(_mn_short "$_MN_OUT")" ;; esac
+  _mn_rec c | grep -F 'qa_check=verdict-checked' >/dev/null || cf "(c) the record does not say the verdict was checked: $(_mn_rec c | cut -c1-300)"
+  _mn_rec c | grep -F 'landed_at=' >/dev/null && cf "(c) a card with no squash records a landed_at: $(_mn_rec c | cut -c1-300)"
+  # (d)
+  _mn_move d1 "$idd" --landed-at "$sd"
+  [ "$_MN_RC" -ne 0 ] || cf "(d) --landed-at naming a squash older than the card's last move into dev_complete/ was accepted"
+  grep -q 'refusal=landed-at-unverified' "$SB_TMP/rec-d1"/*.tsv 2>/dev/null || cf "(d) no record carries refusal=landed-at-unverified: $(_mn_short "$_MN_OUT")"
+  _mn_move d2 "$idd"
+  [ "$_MN_RC" -eq 0 ] || cf "(d) the bare move of the re-cut card exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  case "$_MN_OUT" in *"was landed by"*) cf "(d) the re-cut card's older squash was taken as its landing: $(_mn_short "$_MN_OUT")" ;; esac
+  _mn_rec d2 | grep -F 'landed_at=' >/dev/null && cf "(d) the re-cut card records a landed_at: $(_mn_rec d2 | cut -c1-300)"
+  # (e)
+  _mn_move e "$ide" --landed-at "$se"
+  [ "$_MN_RC" -ne 0 ] || cf "(e) --landed-at naming another card's squash that quotes $ide was accepted"
+  grep -q 'refusal=landed-at-unverified' "$SB_TMP/rec-e"/*.tsv 2>/dev/null || cf "(e) no record carries refusal=landed-at-unverified: $(_mn_short "$_MN_OUT")"
+  origin_has_path "progress/dev_complete/$ide-quoted.md" || cf "(e) the card left dev_complete/"
+  # (f)
+  _mn_move f "$idf" --landed-at "$sf"
+  [ "$_MN_RC" -eq 0 ] || cf "(f) --landed-at naming the card's one squash exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  _mn_rec f | grep -F "qa_check=skipped-landed-at:${sf:0:12}" >/dev/null || cf "(f) the record does not say the check was skipped: $(_mn_rec f | cut -c1-300)"
+  _mn_rec f | grep -F "landed_at=given:${sf:0:12}" >/dev/null || cf "(f) the record carries no landed_at=given:${sf:0:12}: $(_mn_rec f | cut -c1-300)"
+  finish "$L"
+  teardown
+}
