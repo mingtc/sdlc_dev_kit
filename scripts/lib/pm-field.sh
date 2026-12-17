@@ -74,7 +74,7 @@ kit_answer_state() {
         else add(line[i])
       }
       flush()
-    }' ${1+"$1"})" || return 2
+    }' ${1+"$1"})" || return 2   # return-class: internal
   while IFS=$'\t' read -r k v rest; do
     case "$k" in
       Q) qid="$v" ;;
@@ -123,7 +123,7 @@ ROWS_EOF
 #   kit_answer_state in a change of their own.
 kit_answer_present() {
   local in
-  if [ "$#" -gt 0 ]; then in="$(cat -- "$1")" || return 2; else in="$(cat)"; fi
+  in="$(cat ${1+-- "$1"})" || return 2   # return-class: internal
   if printf '%s\n' "$in" | awk '/^\*\*To answer:\*\*/ { exit } /^\*\*Question id:\*\*/ { f = 1; exit } END { exit !f }'; then
     printf '%s\n' "$in" | kit_answer_state | awk -F'\t' '$2 == "answered" { print 1; exit }'
     return 0
