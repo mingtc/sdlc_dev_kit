@@ -2359,7 +2359,9 @@ _qvr_q2() {
 #   (k) THE HABIT-APPEND: the skeleton left as written and an id-less `**Answer` block appended below it: refused, the Next says to fill the answer block above and that an appended
 #       block without the id is not read;
 #   (l) a Parks line naming this card forged inside the question text (below `**Question:**`), the real one parking another card: refused, the other card named;
-#   (m) the card parks P1 and P2 on two lines, both answered: lands.
+#   (m) the card parks P1 and P2 on two lines, both answered: lands;
+#   (n)-(r) a Parks line for this card whose point is not `P<n>`, with P2 open: `( )`, a TAB, `( )` with CRLF, `(P?)` with a file named P1 where the gate runs (a glob), `(Px)`:
+#       each refused as malformed, the point text named (read as no point at all, it parked the card on nothing, and the row landed).
 # =============================================================================
 case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
   cf_reset
@@ -2367,8 +2369,9 @@ case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
   local q="dev/questions" id out rc row label rid need other="$SB_PREFIX-999" f
   local ida="$SB_PREFIX-701" idb="$SB_PREFIX-702" idc="$SB_PREFIX-703" idd="$SB_PREFIX-704" ide="$SB_PREFIX-705" idf="$SB_PREFIX-706" idg="$SB_PREFIX-707"
   local idh="$SB_PREFIX-708" idi="$SB_PREFIX-709" idj="$SB_PREFIX-710" idk="$SB_PREFIX-711" idl="$SB_PREFIX-712" idm="$SB_PREFIX-713"
+  local idn="$SB_PREFIX-714" ido="$SB_PREFIX-715" idp="$SB_PREFIX-716" idq="$SB_PREFIX-717" idr="$SB_PREFIX-718"
   local skel2='P1: <yes | no | your words>\nP2: <yes | no | your words>' p1only='P1: no, keep it until the Q1 migration\nP2: <yes | no | your words>' both='P1: no, keep it\nP2: yes'
-  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm" "$idn" "$ido" "$idp" "$idq" "$idr"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
   mkdir -p "$SB_WORK/$q"
   _qvr_project "$q/"
   _qvr_q2 a-ask 2 "$ida (P1)" a-ask "$p1only" > "$SB_WORK/$q/a-ask.md"
@@ -2384,13 +2387,20 @@ case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
   { _qvr_q2 k-ask 2 "$idk (P1)" k-ask "$skel2"; printf '\n**Answer (2026-12-15, owner):** P1: yes\n'; } > "$SB_WORK/$q/k-ask.md"
   _qvr_q2 l-ask 2 "$other (P1)" l-ask "$both" | awk -v id="$idl" '{ print } /^\*\*Question:\*\*/ { print "**Parks card:** " id " (P1)" }' > "$SB_WORK/$q/l-ask.md"
   _qvr_q2 m-ask 2 "$idm (P1);$idm (P2)" m-ask "$both" > "$SB_WORK/$q/m-ask.md"
+  _qvr_q2 n-ask 2 "$idn ( )" n-ask "$p1only" > "$SB_WORK/$q/n-ask.md"
+  _qvr_q2 o-ask 2 "$ido ("$'\t'")" o-ask "$p1only" > "$SB_WORK/$q/o-ask.md"
+  _qvr_q2 p-ask 2 "$idp ( )" p-ask "$p1only" | awk '/^\*\*Parks card:\*\*/ { printf "%s\r\n", $0; next } { print }' > "$SB_WORK/$q/p-ask.md"
+  _qvr_q2 q-ask 2 "$idq (P?)" q-ask "$p1only" > "$SB_WORK/$q/q-ask.md"
+  _qvr_q2 r-ask 2 "$idr (Px)" r-ask "$p1only" > "$SB_WORK/$q/r-ask.md"
+  printf 'a file whose name the gate must not glob a point into\n' > "$SB_WORK/P1"
+  grep -q $'\r$' "$SB_WORK/$q/p-ask.md" && grep -q $'\t' "$SB_WORK/$q/o-ask.md" || _fixture_die "${FUNCNAME[0]}: (o) or (p) was not planted with its TAB or CR"
   grep -q "^\*\*Parks card:\*\* $idl (P1)" "$SB_WORK/$q/l-ask.md" || _fixture_die "${FUNCNAME[0]}: (l)'s forged Parks line was not planted"
-  for f in a b c d e f g h i j k l m; do
+  for f in a b c d e f g h i j k l m n o p q r; do
     eval "id=\$id$f"
     _qva_add_ac2 "$SB_WORK/progress/dev_complete/$id-card.md" ruling "$q/$f-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/$f-ask.md")"
   done
   publish_sandbox
-  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm" "$idn" "$ido" "$idp" "$idq" "$idr"; do seed_branch "$id" work "CHANGE$id.txt"; done
   local -a rows=("b|$idb|P2 is open"
                  "c|$idc|answer per point"
                  "d|$idd|answers another question"
@@ -2398,7 +2408,12 @@ case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
                  "g|$idg|P3, which the question does not list"
                  "h|$idh|P2 is open"
                  "k|$idk|an appended block without the id is not read"
-                 "l|$idl|parks $other")
+                 "l|$idl|parks $other"
+                 "n|$idn|malformed"
+                 "o|$ido|malformed"
+                 "p|$idp|malformed"
+                 "q|$idq|(P?) is malformed"
+                 "r|$idr|(Px) is malformed")
   for row in "${rows[@]}"; do
     IFS='|' read -r label rid need <<< "$row"
     out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$label" "$SB_WORK/scripts/finish-pr.sh" "$rid" 2>&1 )"; rc=$?
@@ -2411,7 +2426,7 @@ case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
     [ "$rc" -eq 0 ] || cf "($label) a ruling row whose card's points are answered — finish-pr.sh exited $rc: $(printf '%s' "$out" | grep -E 'Error|Next|\(AC2' | tr '\n' '|' | cut -c1-500)"
     origin_has_path "progress/qa_complete/$rid-card.md" || cf "($label) the card did not advance to qa_complete/"
   done
-  finish "a ruling row on a v2 question reads the points its card parks: it lands when they are answered (a, f, i, j, m) and is refused with a Next of its own for an open point (b, e, h, the union), an ambiguous answer (c), another question's id (d), a point the question does not list (g), an id-less block appended below the skeleton (k) and a Parks line forged below the question (l)"
+  finish "a ruling row on a v2 question reads the points its card parks: it lands when they are answered (a, f, i, j, m) and is refused with a Next of its own for an open point (b, e, h, the union), an ambiguous answer (c), another question's id (d), a point the question does not list (g), an id-less block appended below the skeleton (k) and a Parks line forged below the question (l), and a Parks line whose point is not P<n> (n-r: empty, a TAB, CRLF, a glob, garbage)"
   teardown
 }
 
