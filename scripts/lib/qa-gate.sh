@@ -772,6 +772,7 @@ PARKS_EOF
 #   (`**Answer (<date>, <who>):**`), with text in it that is not a placeholder (kit_pm_blank: `<the answer>`, TBD).
 # A file is split at its `# Question from` headings and the block read alone, so a `**Parks card:**` line inside an HTML comment is not read; a file of more than one block is refused before
 # any is read.
+# A v2 question (process/contracts/ask.md § 5a) is read by _qav_ruling_v2_events instead of the Parks and Answer reading here.
 # The gate cannot see WHO typed an Answer block (seats land the principal's text); it reads that the question was asked for this card, answered, and committed on the trunk at the blob cited.
 _qav_ruling_events() {
   local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" kind blk parks mine seen text nq v2out
