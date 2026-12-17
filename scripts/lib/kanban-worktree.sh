@@ -183,7 +183,7 @@ kwt_resolve() {
         echo "         scripts/lib/kanban-worktree.sh). Nothing here knows your trunk. Fix it before"
         echo "         the next board move (the operator's act: file it through ./scripts/ask.sh and carry on):"
         echo "           git remote set-head $KWT_REMOTE <your-trunk>"
-        echo "         (or run ./scripts/kit-init.sh --prefix <P> --trunk <your-trunk> on a fresh repo)"
+        echo "         (or run ./scripts/kit-init.sh --prefix <P> --trunk <your-trunk> on a fresh repo; the operator's act: file it through ./scripts/ask.sh and carry on)"
       } >&2
     fi
   fi

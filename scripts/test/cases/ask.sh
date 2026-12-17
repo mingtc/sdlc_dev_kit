@@ -2111,6 +2111,12 @@ EOF3
 # THE MATCHING RULE IS THE PROFILE'S OWN TEXT, NOT A MEASUREMENT: `X:*` matches `X` and `X …` at a word boundary, an exact rule matches itself, a deny rule wins over an allow, a compound
 # (`&&`, `||`, `;`, `|`) is allowed only when every part is, and a leading `NAME=value` matches nothing (the model the start-skill case proves on planted profiles, reused here). What the
 # harness does with a printed route (a `git -C` spelling, a bare `cd`, a redirect) is not read by this case.
+# TWO MORE READINGS, for what scripts the profile allows print to the unattended agent and it cannot take: (3) a `./scripts/<name>.sh` anywhere on a non-comment line in
+# scope, no marker needed (that spelling is only ever printed there), the route being the name and its flag-like words, decided by the profile (allowed, or named in the parsed
+# head of `_NOT_ALLOWED_UNATTENDED`, or covered by the operator's-act words on its line); a script the tail of that key names in prose (kit-init.sh, set-models.sh) is not
+# parsed, so its routes carry the words; (4) an edit of scripts/config.sh, which the profile denies and which is no command: a `set`, `fix`, `declare` or `restore` clause
+# after a marker that says `in scripts/config.sh` needs the words too. Not read by (4): a restore by `git checkout -- scripts/config.sh` (a command, read above), and the
+# board report's FILL lines, which report a seam and print no step.
 # SCOPE: the scripts the profile's allow list names, `lib/`, `githooks/` and `hooks/`. A script the allow list does not name is one an unattended session cannot run, so what it prints
 # reaches an operator.
 # The model is proven first on planted scripts: an undeclared denied route, a declared one with and without its reason, an allowed one, a stale declaration, a deny rule over an allow, a
@@ -2160,6 +2166,34 @@ function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand, clen, asg, 
     } else T = substr(T, st + 1)
   }
 }
+# THE SCRIPT ROUTES: in scope, `./scripts/<name>.sh` is only ever printed text (a script runs another through its own directory, never by that spelling), so every one on a
+# non-comment line is read as a route, marker word or not, and a multi-line string's line is read on its own. The route is the name and the flag-like words after it
+# (`-…`, `<…>`), so `./scripts/run-it.sh cannot run it` is the bare spelling and `./scripts/run-it.sh --x` is not. Covered by the operator's-act words on the line or a declaration.
+function sscan(T, file, ln, np,    st, pc, cand, rest, w, cov, k) {
+  while (match(T, /\.\/scripts\/[a-z0-9-]+\.sh/)) {
+    st = RSTART; pc = (st > 1) ? substr(T, st - 1, 1) : ""
+    cand = substr(T, st, RLENGTH); rest = substr(T, st + RLENGTH); T = rest
+    if (pc ~ /[A-Za-z0-9_.\/-]/) continue
+    while (match(rest, /^ +(-[-A-Za-z0-9=]*|<[^>]*>)/)) { w = substr(rest, RSTART, RLENGTH); sub(/^ +/, "", w); cand = cand " " w; rest = substr(rest, RSTART + RLENGTH) }
+    cov = opcov
+    for (k = 1; k <= np; k++) if (length(pstrip[k]) > 0 && (index(pstrip[k], cand) || index(cand, pstrip[k]))) cov = 1
+    print "C\t" file ":" ln "\t" cand "\t" cov
+  }
+}
+# THE CONFIG EDITS: the profile denies an Edit or a Write of scripts/config.sh, and an edit is no command, so it is read from its words: in the text after a marker, a `set`,
+# `fix`, `declare` or `restore` whose clause (to the next `. ` or `;`) says `in scripts/config.sh` must carry the operator's-act words in its statement.
+function cedit(P, file, ln,    lp, st, rest, e, p, seg) {
+  lp = tolower(P)
+  while (match(lp, /(^|[^a-z])(set|fix|declare|restore) /)) {
+    st = RSTART; if (substr(lp, st, 1) !~ /[a-z]/) st++
+    rest = substr(P, st); lp = substr(lp, RSTART + RLENGTH); P = substr(P, RSTART + RLENGTH)
+    e = length(rest) + 1
+    p = index(rest, ". "); if (p > 0 && p < e) e = p
+    p = index(rest, ";"); if (p > 0 && p < e) e = p
+    seg = substr(rest, 1, e - 1)
+    if (index(seg, "in scripts/config.sh")) { print "G\t" file ":" ln "\t" substr(seg, 1, 160) "\t" opcov; return }
+  }
+}
 FNR == 1 { np = 0; buf = ""; start = 0 }
 {
   line = $0
@@ -2198,6 +2232,8 @@ FNR == 1 { np = 0; buf = ""; start = 0 }
   if (np > 0) scan(strs(L, 0), FILENAME, start, pend, np)
   else if (L ~ /Next:|Note:|then run|run:|Re-run/) scan(strs(L, 1), FILENAME, start, pend, np)
   else if (isecho) { pushonly = 1; scan(strs(L, 0), FILENAME, start, pend, np); pushonly = 0 }
+  sscan(strip(L), FILENAME, start, np)
+  if (match(L, /Next:|Note:|then run|run:|Re-run/)) cedit(strip(substr(L, RSTART)), FILENAME, start)
   np = 0
 }
 PR_AWK_EOF
@@ -2244,6 +2280,7 @@ _pr_problems() {
            # a push is only ever printed as the operator's act: an allowed bare push reaches the trunk past the gate
            case "$r" in "the operator's act"*|"the profile names"*) : ;; *) [ -z "$push" ] || printf 'push-label\t%s\t%s\n' "$w" "$t" ;; esac
          fi ;;
+      G) [ "$op" = 1 ] || printf 'config-edit\t%s\t%s\n' "$w" "$t" ;;
       C) [ "$op" = 1 ] && continue
          v="$(_pr_verdict "$prof" "$t")"; [ "$v" != denied ] && [ -z "$push" ] || printf 'undeclared\t%s\t%s\n' "$w" "$t" ;;
     esac
@@ -2292,6 +2329,17 @@ echo "Next: run ./scripts/release.sh plant-unnamed"
 echo "Next: (git fetch plant-compound && git rm plant-compound-denied) then re-run"
 echo "Next: touch the card and git mv on a branch; the git branch name; a git said so; cd into the project"
 echo "Next: chmod u+r 'plant-chmod'"
+echo "         ./scripts/kit-init.sh --plant-script-bare <P>"
+echo "         ./scripts/kit-init.sh --plant-script-said <P>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+echo "Next: run ./scripts/module.sh --plant-script-exempt"
+echo "Note: ./scripts/run-it.sh cannot run it here (plant-runit-prose)"
+echo "Note: ./scripts/run-it.sh --plant-runit-flag"
+plant_ml="Next: first, then
+        ./scripts/kit-init.sh --plant-script-multiline"
+echo "see ../scripts/kit-init.sh --plant-script-dotdot"
+kit_refuse 1 a "Error: e" "Next: set PLANT_KEY in scripts/config.sh to plant-cfg-bare, then re-run."
+kit_refuse 1 a "Error: e" "Next: set PLANT_KEY in scripts/config.sh to plant-cfg-said (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run."
+kit_refuse 1 a "Error: e" "Next: restore it (git checkout -- scripts/config.sh) plant-cfg-checkout. Then re-run."
 echo "Next: a Next: with no command, and mkdir the folder, and rm it"
 x="$(git -C d rm --cached plant-outside-a-printed-line)"
 echo "Next: ./scripts/ask.sh --role Dev q --default d and git status and git worktree prune"
@@ -2347,6 +2395,17 @@ PR_PLANT_EOF
   _pr_has undeclared "git rm plant-compound-denied"  || cf "(model) the denied half of a compound was not found"
   ! printf '%s\n' "$out" | grep -F 'plant-compound ' >/dev/null || cf "(model) the allowed half of a compound was refused"
   _pr_has undeclared "chmod u+r 'plant-chmod'"       || cf "(model) an undeclared chmod was not found"
+  _pr_has undeclared "./scripts/kit-init.sh --plant-script-bare <P>" || cf "(model) a printed route to a script the profile neither allows nor names, with no marker word and no label, was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-script-said' >/dev/null || cf "(model) a printed script route that says it is the operator's act was refused"
+  ! printf '%s\n' "$out" | grep -F 'plant-script-exempt' >/dev/null || cf "(model) a printed route to a script _NOT_ALLOWED_UNATTENDED names was refused"
+  ! printf '%s\n' "$out" | grep -F './scripts/run-it.sh cannot' >/dev/null || cf "(model) the prose after ./scripts/run-it.sh was read as its arguments"
+  printf '%s\n' "$out" | grep -F 'run-it' | grep -v 'plant-runit-flag' >/dev/null && cf "(model) the bare ./scripts/run-it.sh, allowed in that spelling, was refused"
+  _pr_has undeclared "./scripts/run-it.sh --plant-runit-flag" || cf "(model) ./scripts/run-it.sh with a flag, which its exact rule does not allow, was not found"
+  _pr_has undeclared "./scripts/kit-init.sh --plant-script-multiline" || cf "(model) a script route on a line of a multi-line string, with no marker on that line, was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-script-dotdot' >/dev/null || cf "(model) ../scripts/<name>.sh was read as a route"
+  _pr_has config-edit "plant-cfg-bare" || cf "(model) a Next: that sets a value in scripts/config.sh with no operator's-act words was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-cfg-said' >/dev/null || cf "(model) a Next: that sets a value in scripts/config.sh and says it is the operator's act was refused"
+  ! _pr_has config-edit "plant-cfg-checkout" || cf "(model) a restore by git checkout of scripts/config.sh was read as an edit"
   printf '%s\n' "$out" | grep -F 'touch the card' >/dev/null && cf "(model) the English verb touch was read as a route"
   printf '%s\n' "$out" | grep -F 'git branch name' >/dev/null && cf "(model) 'git branch name' was read as a route"
   printf '%s\n' "$out" | grep -F 'git said' >/dev/null && cf "(model) 'git said' was read as a route"
@@ -2371,6 +2430,7 @@ PR_PLANT_EOF
       no-reason)  cf "(b) $w declares \`$t\`, which the profile does not allow, with no reason after ' => '" ;;
       flag)       cf "(f) $w prints a push with \`$t\`, a flag the unattended profile denies, in text that does not say it is the operator's act (the profile names the force push as the operator's: say \"the operator's act: file it through ./scripts/ask.sh and carry on\" in that statement)" ;;
       stale)      cf "(c) $w declares \`$t\`, which the statement below it does not print" ;;
+      config-edit) cf "(g) $w tells the agent to \`$t\`, an edit of scripts/config.sh the unattended profile denies, in a statement that does not say it is the operator's act" ;;
     esac
   done <<PR_SUBJECT_EOF
 $out

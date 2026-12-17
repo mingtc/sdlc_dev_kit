@@ -1060,7 +1060,7 @@ kit_trunk_gate_check() {
         "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
         "Error: POST_MERGE_PREP failed in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
-        "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in), then re-run the move. NOTHING WAS CHANGED." ;;
+        "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in; the operator's act: file it through ./scripts/ask.sh and carry on), then re-run the move. NOTHING WAS CHANGED." ;;
     runner-absent) kit_refuse 1 qa-complete-gate-runner-absent \
         "Error: the trunk at ${tip:0:9} has no executable scripts/verify.sh, so the gate did not run and ${id} cannot move to qa_complete/." \
         "       Nothing about the trunk was measured: the runner is absent, or it is there without its executable bit (mode 100755)." \
@@ -2302,7 +2302,7 @@ kit_board_property_check() {
     kit_refuse 1 board-property-unreadable \
       "Error: ${old_rev}:scripts/check-board.sh, scripts/lib/status-folders.sh and scripts/config.sh do not declare: ${missing}" \
       "       The board-property check reads those operands from those files and never guesses them." \
-      "Next: restore each missing declaration in the trunk (KIT_STATUS_FOLDERS in scripts/lib/status-folders.sh, PRD_PREFIX in scripts/config.sh, the rest in scripts/check-board.sh; version control or the release zip hold the original) and land that on the trunk, then re-run the command that refused. If those files were not yours to change, stop and hand off." \
+      "Next: restore each missing declaration in the trunk (KIT_STATUS_FOLDERS in scripts/lib/status-folders.sh, PRD_PREFIX in scripts/config.sh, the rest in scripts/check-board.sh; version control or the release zip hold the original) and land that on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run the command that refused. If those files were not yours to change, stop and hand off." \
       "       NOTHING WAS CHANGED."
   fi
 

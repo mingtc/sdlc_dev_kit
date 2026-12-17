@@ -340,7 +340,7 @@ _mut_armed() {
   if [ -n "$prep" ] && ! ( cd "$tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1; then
     kit_refuse 1 mutant-check-could-not-run \
       "Error: POST_MERGE_PREP failed in the export of ${rev:0:9}, so the mutants did not run." \
-      "Next: fix POST_MERGE_PREP in scripts/config.sh on the trunk, then re-run ${_MUT_RERUN:-finish-pr.sh}. NOTHING WAS CHANGED."
+      "Next: fix POST_MERGE_PREP in scripts/config.sh on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run ${_MUT_RERUN:-finish-pr.sh}. NOTHING WAS CHANGED."
   fi
   bout="$tmp/baseline.out"; t0="$(date +%s)"
   rc=0; _mut_bounded 3600 "$tree" "$cmd" "$bout" || rc=$?
