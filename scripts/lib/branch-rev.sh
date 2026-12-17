@@ -64,11 +64,12 @@ kit_squash_subject() {
 #   Prints `<sha><TAB><subject>` of every match, newest first, and returns 0, or prints nothing and returns 1. Never fetches.
 #   A match is a commit on <ref> whose subject starts `[<Role>] <id>: ` and ends `(squash-merge <branch>)`, the form finish-pr.sh writes; a QA-verdict
 #   commit, a handover commit and another branch's squash that quotes the id in its title are not matches.
-#   <card-path> (the card's path in the folder it sits in, as <ref> holds it) bounds the search to commits LATER than the card's last move into
-#   that path: a squash older than the move belongs to an earlier landing of a card that was re-cut, and is not this one. A bound with no such
-#   move on <ref> finds nothing. <branch> narrows the match to that branch's squash; without it any branch's squash of the id matches.
+#   <card-path> (the card's path in the folder it sits in, as <ref> holds it) bounds the search to the card's last move into that path and the
+#   commits after it: a squash older than the move belongs to an earlier landing of a card that was re-cut, and is not this one. The move itself
+#   counts, because a squash whose branch renamed the card's file is the commit that adds that path. A bound with no such move on <ref> finds
+#   nothing. <branch> narrows the match to that branch's squash; without it any branch's squash of the id matches.
 kit_landed_squashes() {
-  local repo="$1" ref="$2" id="$3" card="${4:-}" branch="${5:-}" range add log h s rest after n=0
+  local repo="$1" ref="$2" id="$3" card="${4:-}" branch="${5:-}" range add="" log h s rest after n=0
   range="$ref"
   if [ -n "$card" ]; then
     add="$(git -C "$repo" log -1 --no-renames --diff-filter=A --format=%H "$ref" -- "$card" 2>/dev/null || true)"
@@ -76,6 +77,7 @@ kit_landed_squashes() {
     range="${add}..${ref}"
   fi
   log="$(git -C "$repo" log --fixed-strings --grep="] ${id}: " --format='%H%x09%s' "$range" 2>/dev/null || true)"
+  [ -z "$add" ] || log="${log}${log:+$'\n'}$(git -C "$repo" log -1 --format='%H%x09%s' "$add" 2>/dev/null || true)"
   while IFS=$'\t' read -r h s; do
     [ -n "$h" ] || continue
     rest="${s#\[}"; [ "$rest" != "$s" ] || continue

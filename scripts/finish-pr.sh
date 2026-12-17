@@ -519,8 +519,9 @@ _branch_missing_next() {
   local _bm_rc=0 _bm_sha=""
   GIT_TERMINAL_PROMPT=0 git -C "$MAIN_ROOT" ls-remote --exit-code --heads "$KWT_REMOTE" "$BRANCH" >/dev/null 2>&1 || _bm_rc=$?
   if [ "$_bm_rc" -eq 2 ]; then
-    # lib/branch-rev.sh's kit_landed_squash, the search check-board.sh's [f7] runs too: one home for what a card's squash looks like.
-    _bm_sha="$(kit_landed_squash "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "" "$BRANCH" 2>/dev/null || true)"
+    # lib/branch-rev.sh's kit_landed_squash, the search check-board.sh's [f7] and the mover run too, bounded the same way by the card's last move
+    # into dev_complete/: a re-cut card's older squash is not this landing, and the mover would refuse it.
+    _bm_sha="$(kit_landed_squash "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "progress/dev_complete/$(basename "$SRC")" "$BRANCH" 2>/dev/null || true)"
     _bm_sha="${_bm_sha%%$'\t'*}"
   fi
   BM_ERR="Error: local branch '$BRANCH' not found. Pass --branch or check it out first."

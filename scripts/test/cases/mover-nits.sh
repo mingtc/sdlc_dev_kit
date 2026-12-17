@@ -464,14 +464,14 @@ case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_
   # (a)
   _mn_move a "$ida"
   [ "$_MN_RC" -eq 0 ] || cf "(a) the bare move of a landed card exited $_MN_RC: $(_mn_short "$_MN_OUT")"
-  case "$_MN_OUT" in *"Note: $ida was landed by ${sa:0:12} "*) : ;; *) cf "(a) no Note naming the squash ${sa:0:12}: $(_mn_short "$_MN_OUT")" ;; esac
+  case "$_MN_OUT" in *"Note: found $ida's squash ${sa:0:12} "*) : ;; *) cf "(a) no Note naming the squash ${sa:0:12}: $(_mn_short "$_MN_OUT")" ;; esac
   _mn_rec a | grep -F 'qa_check=verdict-checked' >/dev/null || cf "(a) the record does not say the verdict was checked: $(_mn_rec a | cut -c1-300)"
   _mn_rec a | grep -F "landed_at=derived:${sa:0:12}" >/dev/null || cf "(a) the record carries no landed_at=derived:${sa:0:12}: $(_mn_rec a | cut -c1-300)"
   origin_has_path "progress/qa_complete/$ida-one.md" || cf "(a) the card is not in qa_complete/"
   # (a2)
   _mn_move a2 "$ida2"
   [ "$_MN_RC" -ne 0 ] || cf "(a2) a template verdict landed on a derived squash: the derived landing took the --landed-at exemption"
-  case "$_MN_OUT" in *"Note: $ida2 was landed by ${sa2:0:12} "*) : ;; *) cf "(a2) no Note naming the squash ${sa2:0:12} before the refusal: $(_mn_short "$_MN_OUT")" ;; esac
+  case "$_MN_OUT" in *"Note: found $ida2's squash ${sa2:0:12} "*) : ;; *) cf "(a2) no Note naming the squash ${sa2:0:12} before the refusal: $(_mn_short "$_MN_OUT")" ;; esac
   grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/rec-a2"/*.tsv 2>/dev/null || cf "(a2) the verdict check did not refuse: $(_mn_short "$_MN_OUT")"
   origin_has_path "progress/dev_complete/$ida2-tmpl.md" || cf "(a2) the card left dev_complete/"
   # (b)
@@ -508,7 +508,7 @@ case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_
   # (c)
   _mn_move c "$idc"
   [ "$_MN_RC" -eq 0 ] || cf "(c) the control move exited $_MN_RC: $(_mn_short "$_MN_OUT")"
-  case "$_MN_OUT" in *"was landed by"*) cf "(c) a card with no squash got a landing Note: $(_mn_short "$_MN_OUT")" ;; esac
+  case "$_MN_OUT" in *"Note: found "*) cf "(c) a card with no squash got a landing Note: $(_mn_short "$_MN_OUT")" ;; esac
   _mn_rec c | grep -F 'qa_check=verdict-checked' >/dev/null || cf "(c) the record does not say the verdict was checked: $(_mn_rec c | cut -c1-300)"
   _mn_rec c | grep -F 'landed_at=' >/dev/null && cf "(c) a card with no squash records a landed_at: $(_mn_rec c | cut -c1-300)"
   # (d)
@@ -517,7 +517,7 @@ case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_
   grep -q 'refusal=landed-at-unverified' "$SB_TMP/rec-d1"/*.tsv 2>/dev/null || cf "(d) no record carries refusal=landed-at-unverified: $(_mn_short "$_MN_OUT")"
   _mn_move d2 "$idd"
   [ "$_MN_RC" -eq 0 ] || cf "(d) the bare move of the re-cut card exited $_MN_RC: $(_mn_short "$_MN_OUT")"
-  case "$_MN_OUT" in *"was landed by"*) cf "(d) the re-cut card's older squash was taken as its landing: $(_mn_short "$_MN_OUT")" ;; esac
+  case "$_MN_OUT" in *"Note: found "*) cf "(d) the re-cut card's older squash was taken as its landing: $(_mn_short "$_MN_OUT")" ;; esac
   _mn_rec d2 | grep -F 'landed_at=' >/dev/null && cf "(d) the re-cut card records a landed_at: $(_mn_rec d2 | cut -c1-300)"
   # (e)
   _mn_move e "$ide" --landed-at "$se"
