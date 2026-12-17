@@ -625,12 +625,35 @@ else
   # card has no branch, and a code card landed by hand is on the trunk already. A table that exists only in a local commit is the
   # template here. The one caller exempt is finish-pr.sh, which checked the BRANCH before its squash
   # and passes the squash commit; a refusal now would leave the code merged and the card in
-  # dev_complete/. The exemption is verified, not trusted: --landed-at must name this card's squash
-  # commit on the trunk, and the skip is printed and recorded.
+  # dev_complete/. The exemption is verified, not trusted: --landed-at must name one of this card's
+  # squashes on the trunk later than its move into the column it leaves, and the skip is printed and
+  # recorded. A bare move of a card that has such a squash records it and skips nothing; two refuse.
+  _mv_landed_at=""
   if [ "$TARGET" = "qa_complete" ]; then
     _mv_trunk="${KWT_REMOTE}/${DEFAULT_BRANCH}"
     _mv_qa_check="verdict-checked"
+    # The card's landings: every squash of it on the trunk since it entered the column it leaves (lib/branch-rev.sh).
+    _mv_cands="$(kit_landed_squashes "$MAIN_ROOT" "$_mv_trunk" "$ISSUE_ID" "progress/${SRC_FOLDER}/$(basename "$SRC")" 2>/dev/null || true)"
+    _mv_ncand=0
+    [ -z "$_mv_cands" ] || _mv_ncand="$(printf '%s\n' "$_mv_cands" | awk 'END { print NR }')"
+    if [ -z "$LANDED_AT" ] && [ "$_mv_ncand" -gt 1 ]; then
+      _mv_list=""; _mv_routes=()
+      while IFS=$'\t' read -r _mv_h _mv_s; do
+        _mv_list="${_mv_list:+${_mv_list}, }${_mv_h:0:12} ${_mv_s}"
+        _mv_routes+=("         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${_mv_h}")
+      done <<< "$_mv_cands"
+      kit_refuse 1 landed-at-ambiguous \
+        "Error: ${ISSUE_ID} has ${_mv_ncand} squash commits on ${_mv_trunk} since it entered ${SRC_FOLDER}/: ${_mv_list}." \
+        "Next: pick the landing that is this card's (git show --stat <sha> tells them apart) and re-run with it:" \
+        "${_mv_routes[@]}" \
+        "       NOTHING WAS CHANGED."
+    fi
     if [ -z "$LANDED_AT" ]; then
+      if [ "$_mv_ncand" -eq 1 ]; then
+        IFS=$'\t' read -r _mv_h _mv_s <<< "$_mv_cands"
+        _mv_landed_at="derived:${_mv_h:0:12}"
+        echo "Note: ${ISSUE_ID} was landed by ${_mv_h:0:12} (${_mv_s}); recorded, and the checks a bare move runs still run."
+      fi
       # The tip is resolved once: the check reads that commit and the Activity entry names it.
       _mv_read="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${_mv_trunk}^{commit}" 2>/dev/null || true)"
       kit_qa_verdict_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${_mv_read:-$_mv_trunk}"
@@ -645,17 +668,15 @@ else
       kit_trunk_gate_check "$MAIN_ROOT" "${_mv_read:-$_mv_trunk}" "$KWT" "$ISSUE_ID" "$ROLE"
     else
       _mv_landed="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${LANDED_AT}^{commit}" 2>/dev/null || true)"
-      _mv_subj=""
-      [ -z "$_mv_landed" ] || _mv_subj="$(git -C "$MAIN_ROOT" log -1 --format=%s "$_mv_landed" 2>/dev/null || true)"
-      if [ -z "$_mv_landed" ] \
-         || ! git -C "$MAIN_ROOT" merge-base --is-ancestor "$_mv_landed" "$_mv_trunk" 2>/dev/null \
-         || { case "$_mv_subj" in "["*"] ${ISSUE_ID}: "*" (squash-merge "*")") false ;; *) true ;; esac; }; then
+      # One of the card's landings above, by its full sha: an older landing of a re-cut card, another card's squash and a non-ancestor are not.
+      if [ -z "$_mv_landed" ] || ! printf '%s\n' "$_mv_cands" | awk -F'\t' -v h="$_mv_landed" '$1 == h { f = 1 } END { exit !f }'; then
         kit_refuse 1 landed-at-unverified \
           "Error: --landed-at '${LANDED_AT}' is not ${ISSUE_ID}'s squash commit on ${_mv_trunk}, so the QA Verdict check was not skipped." \
           "       finish-pr.sh passes the commit it landed (by hand only where its own Next: says so); the sha is verified either way." \
           "Next: drop --landed-at — the move then reads the card's table on the trunk — and, if the table is not filled yet, fill it and commit it to the trunk with ./scripts/register-commit.sh first. NOTHING WAS CHANGED."
       fi
       _mv_qa_check="skipped-landed-at:${_mv_landed:0:12}"
+      _mv_landed_at="given:${_mv_landed:0:12}"
       echo "QA Verdict check skipped — finish-pr.sh checked ${ISSUE_ID}'s branch before landing ${_mv_landed:0:12}."
     fi
   fi
@@ -800,7 +821,7 @@ if [ "$NOTE_ONLY" -eq 1 ]; then
 else
   kit_progress "${ROLE}:${ISSUE_ID}" status "${ISSUE_ID} → ${TARGET}: ${NOTE}" \
     "event=move" "issue=${ISSUE_ID}" "role=${ROLE}" "to=${TARGET}" "sha=${KWT_LANDED_SHA:-$SHA}" \
-    ${_mv_qa_check:+"qa_check=${_mv_qa_check}"}
+    ${_mv_qa_check:+"qa_check=${_mv_qa_check}"} ${_mv_landed_at:+"landed_at=${_mv_landed_at}"}
 fi
 # AN `if`, NOT AN `&&` CHAIN: the chain returns non-zero when the shas match (the normal case),
 # and under `set -e` that aborts after a successful landing.

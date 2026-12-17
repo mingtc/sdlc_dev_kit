@@ -58,18 +58,17 @@ kit_squash_subject() {
   printf '[%s] %s: %s%s (squash-merge %s)' "$1" "$2" "$3" "$4" "$5"
 }
 
-# kit_landed_squash <repo> <ref> <id> [<card-path> [<branch>]]
-#   The ONE search of a trunk ref's log for the squash commit that landed a card: finish-pr.sh's refusal for a branch that is gone and
-#   check-board.sh's [f7] both call it, so they cannot answer differently for the same card, and the `--landed-at` move one prints is the
-#   shape move-issue.sh accepts. Prints `<sha><TAB><subject>` of the newest match and returns 0, or prints nothing and returns 1. Never fetches.
+# kit_landed_squashes <repo> <ref> <id> [<card-path> [<branch>]]
+#   The ONE search of a trunk ref's log for the squash commits that landed a card: finish-pr.sh's refusal for a branch that is gone,
+#   check-board.sh's [f7] and move-issue.sh's qa_complete move all read it, so they cannot answer differently for the same card.
+#   Prints `<sha><TAB><subject>` of every match, newest first, and returns 0, or prints nothing and returns 1. Never fetches.
 #   A match is a commit on <ref> whose subject starts `[<Role>] <id>: ` and ends `(squash-merge <branch>)`, the form finish-pr.sh writes; a QA-verdict
-#   commit, a handover commit and another branch's squash that quotes the id in its title are not matches. That is a subset of what move-issue.sh's
-#   --landed-at check accepts (it accepts the id anywhere after a bracket), so every sha this prints is one the mover takes.
+#   commit, a handover commit and another branch's squash that quotes the id in its title are not matches.
 #   <card-path> (the card's path in the folder it sits in, as <ref> holds it) bounds the search to commits LATER than the card's last move into
 #   that path: a squash older than the move belongs to an earlier landing of a card that was re-cut, and is not this one. A bound with no such
 #   move on <ref> finds nothing. <branch> narrows the match to that branch's squash; without it any branch's squash of the id matches.
-kit_landed_squash() {
-  local repo="$1" ref="$2" id="$3" card="${4:-}" branch="${5:-}" range add log h s rest after
+kit_landed_squashes() {
+  local repo="$1" ref="$2" id="$3" card="${4:-}" branch="${5:-}" range add log h s rest after n=0
   range="$ref"
   if [ -n "$card" ]; then
     add="$(git -C "$repo" log -1 --no-renames --diff-filter=A --format=%H "$ref" -- "$card" 2>/dev/null || true)"
@@ -88,7 +87,15 @@ kit_landed_squash() {
       case "$s" in *" (squash-merge "*")") : ;; *) continue ;; esac
     fi
     printf '%s\t%s\n' "$h" "$s"
-    return 0
+    n=$((n + 1))
   done <<< "$log"
-  return 1   # return-class: predicate
+  [ "$n" -gt 0 ] || return 1   # return-class: predicate
+}
+
+# kit_landed_squash <repo> <ref> <id> [<card-path> [<branch>]]
+#   The newest of kit_landed_squashes' matches, `<sha><TAB><subject>`, the one line finish-pr.sh and [f7] read; returns 1 when there is none.
+kit_landed_squash() {
+  local all
+  all="$(kit_landed_squashes "$@")" || return 1   # return-class: predicate
+  printf '%s\n' "${all%%$'\n'*}"
 }
