@@ -32,9 +32,9 @@ Start: a vague ask, an open question, or stakeholder feedback. End: issue files 
   2. Check the roadmap: is it in the current build layer (PROJECT.md)? Pulling something in means pushing something out.
   3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
   4. Split into issues: each maps to one or more stories; size `S` (≤1 session) or `M` (2–4); `L` means split.
-  5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (`--id` is required: sanity-check what `next-id.sh` suggests and re-run it before each issue; the first card of an empty board is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies. Name the notes deliverable: a consumer-visible issue's AC list names its release-notes / changelog entries as an AC, and any other states it has none.
+  5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (sanity-check what `next-id.sh` suggests and re-run it before each issue; the first card of an empty board is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies. Name the notes deliverable: a consumer-visible issue's AC list names its release-notes / changelog entries as an AC, and any other states it has none.
   6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the PM hat off.
-- **A change to a PRD that exists** is its own ticket: `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --changes-prd PRD-NNN` lists it in the PRD's `pending_changes:` (commit the PRD with the card; a `completed` PRD is `approved` again until it lands). The PM's landing commit for it edits the PRD, drops the id and adds a `## Changes` line; building it is a later ticket (step 5) whose `prd_at:` pins that version ([`MANUAL.md`](../../process/MANUAL.md) § A PRD stays current).
+- **A change to a PRD that exists** is its own ticket: `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --changes-prd PRD-NNN` lists it in the PRD's `pending_changes:` (commit the PRD with the card; a `completed` PRD is `approved` again until it lands). The PM's landing commit for it edits the PRD, drops the id and adds a `## Changes` line; building it is a later ticket (step 5) whose `prd_at:` pins that version, set in a later commit since a commit cannot name itself; every other open card pinned to the PRD moves its pin too, or says why the change does not touch it ([`MANUAL.md`](../../process/MANUAL.md) § A PRD stays current).
 
 ### Rulings: where a ruling goes
 
@@ -61,7 +61,7 @@ The PM owns the round's question, scenario matrix, resource ceiling and every re
 
 ## Definition of Ready
 
-A card is published to `progress/todo/` only when every box is checked; one that fails after publishing goes to `blocked/` or `declined/`. On the lite path the PRD box reads `prd: n/a` + a one-line `prd_reason:` + self-authored AC, and "copied from the PRD's stories" reads "authored in the issue"; every other box applies.
+A card is published to `progress/todo/` only when every box is checked (one that fails later: § Moving an issue). On the lite path the PRD box reads `prd: n/a` + a one-line `prd_reason:` + self-authored AC, and "copied from the PRD's stories" reads "authored in the issue"; every other box applies.
 
 - [ ] PRD at `requirements/PRD-NNN-<slug>.md` from write-spec, status `draft` or `approved` (feature-area work only)
 - [ ] Frontmatter complete: `id`, `type`, `title`, `size`, `prd`, `stories`, `branch`, `created_at`, `created_by`
@@ -72,7 +72,7 @@ A card is published to `progress/todo/` only when every box is checked; one that
 - [ ] `branch:` — `feature/<PREFIX>-NNN-<slug>` (features/spikes/chores) or `fix/<PREFIX>-NNN-<slug>` (bugs)
 - [ ] No P0 open question remaining; a success metric named when applicable
 - [ ] Activity seeded: `YYYY-MM-DD [PM] Created in todo/. PRD-NNN § ...` (lite: `... Created in todo/. No PRD (lite path).`)
-- [ ] Notes deliverable named as an AC of its own, or the card states it has none (QA grades the AC list)
+- [ ] Notes deliverable named as an AC of its own, or the card states it has none
 - [ ] Every illustrative example in an AC cites its source or is labelled *illustrative, unverified*; never a bare confident example, since an example is read as the contract ([qa.md § PASS-with-AC-correction](qa.md#pass-with-ac-correction) is the PM note on a wrong one)
 
 ## Handoff to Dev
@@ -90,6 +90,6 @@ A question only the principal can answer, and a denied tool call in an unattende
 ## Session end checklist
 
 - [ ] New issue files are in `progress/todo/` (or `blocked/` if blocked at creation) and new or changed PRDs under `requirements/`, all committed and pushed to the trunk; issue frontmatter and Activity logs are current.
-- [ ] A PRD whose every story has reached `qa_complete/` is set to `status: completed`, by the PM in the first session that sees the last story land (`approved` again while a change ticket is filed).
+- [ ] A PRD whose every story has reached `qa_complete/` is set to `status: completed`, by the PM in the first session that sees the last story land.
 - [ ] `progress.md` updated only for a strategic decision; PROJECT.md only if it is foundational; open questions in a PRD tagged with who answers (PM, Dev, stakeholder); a stakeholder-facing artifact saved under `docs/` and linked from `progress.md`.
 - [ ] The common close: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.
