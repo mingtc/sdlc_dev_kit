@@ -95,7 +95,8 @@
 #                    a second lane — a parallel worker, an orchestrated tranche, a
 #                    background job that also moves cards — it can destroy work you
 #                    never saw.
-#   --landed-at <sha>  finish-pr.sh's route, on a move to qa_complete: the squash commit it just
+#   --landed-at <sha>  Normally passed by finish-pr.sh (its route; by hand only where its Next: says so), on a
+#                    move to qa_complete: the squash commit it just
 #                    landed after checking the branch. The `## QA Verdict` and AC-drift checks are skipped for
 #                    that move (a refusal after the squash would leave the code merged with the card still
 #                    in dev_complete/). <sha> must be one of that card's squash commits on the trunk later
