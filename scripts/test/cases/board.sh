@@ -908,7 +908,8 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_file_contains "requirements-register.md" '^D-02: answered here$' \
     || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the edit did not reach the trunk, so the premise is gone."
-  printf '%s\n' "$out" | grep -F "edited copy of 'requirements-register.md'" | grep -F "$route 'requirements-register.md'" >/dev/null \
+  # the copy is exactly what landed (it was landed from here), so it is named as such, with the route; re-baselined from "edited copy of"
+  printf '%s\n' "$out" | grep -F "copy of 'requirements-register.md' is exactly what was landed" | grep -F "$route 'requirements-register.md'" >/dev/null \
     || cf "(a) the success output does not name the clearing of the edited copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   git -C "$wt" fetch -q origin >/dev/null 2>&1
   git -C "$wt" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
@@ -922,7 +923,7 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   git -C "$wt" add requirements-register.md
   rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-03" requirements-register.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the staged landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F "staged copy of 'requirements-register.md'" | grep -F "$route 'requirements-register.md'" >/dev/null \
+  printf '%s\n' "$out" | grep -F "copy of 'requirements-register.md' is exactly what was landed" | grep -F "$route 'requirements-register.md'" >/dev/null \
     || cf "(a2) the note for a STAGED copy does not name the route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   git -C "$wt" fetch -q origin >/dev/null 2>&1
   git -C "$wt" checkout -q "origin/$SB_TRUNK" -- requirements-register.md >/dev/null 2>&1

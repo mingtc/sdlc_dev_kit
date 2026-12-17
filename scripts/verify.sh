@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # KIT-CLASS: MIXED — kit FRAME (one gate runner, uniform invocation, fixed order, one summary); PROJECT GATES (the table below, shipped EMPTY). See process/EXTRACTION.md.
-# KIT-DISPOSITION: FILL — the GATES array ships empty and is not done until it holds your gates.
+# KIT-DISPOSITION: FILL — the GATES array ships empty; the project's own once it holds the project's gates.
 # scripts/verify.sh — the one-shot quality-gate runner.
 #
 # THE SINGLE INVOCATION. Every role and every agent runs THIS, never a command re-derived from

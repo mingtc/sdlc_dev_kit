@@ -35,10 +35,7 @@ You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.m
 
 ## Output-length calibration
 
-Per `.claude/roles/dev.md` § "Output-length calibration": lead with the outcome, final
-report ≤ ~30 lines, commit subjects compact (what + why, no transcripts), Activity and
-`progress.md` notes carry evidence pointers (`file:line`, a command + its result line),
-not pasted output.
+Per `.claude/roles/dev.md` § "Output-length calibration".
 
 Type every claim in the report as observed (a command with its output, or `path:line` with a verbatim quote), inferred, or not checked, and report `children: none` — you dispatch nothing. The contract: [`process/MANUAL.md`](../../process/MANUAL.md) § The leg-report contract.
 

@@ -188,7 +188,7 @@ block as its `KIT-CLASS:` marker:
 
 ```
 # KIT-CLASS: MIXED — <why it travels>
-# KIT-DISPOSITION: FILL — <what is not done until it is done>
+# KIT-DISPOSITION: FILL — <what the project fills, worded to stay true once it is filled>
 ```
 
 **The form is constrained by shipped mechanisms, and each one decided a part of it:**
@@ -202,7 +202,8 @@ block as its `KIT-CLASS:` marker:
   files left is `scripts/lib/unstamp.sh`'s, which an upgrade runs to reverse the values an older
   initializer wrote: it hides every marker key on its one list behind a sentinel before it
   substitutes, so a later marker key joins that list once.
-- **It is stripped at graduation with everything else in the block**, and that is why **a REPLACE
+- **It is stripped at graduation with everything else in the block** where the file becomes `PROJECT`; a `MIXED`
+  file keeps its block (§ The marker and graduation), so a `FILL` line's words say what stays true once it is filled. That is why **a REPLACE
   file's replace-me instruction still does not live here.** § The marker and graduation states the
   rule: an instruction must not live inside a marker on a file whose marker will be removed. A
   `FILL` disposition may live in the marker, because filling is discharged before graduation; a
