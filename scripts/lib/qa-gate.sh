@@ -2466,5 +2466,5 @@ kit_card_placeholder_check() {
   kit_refuse 1 card-template-placeholder \
     "Error: ${id} still carries the card template's own text, so it was never written:" \
     "$(printf '%s\n' "$hits" | sed 's/^/    line /')" \
-    "Next: replace each line above with the card's own title and acceptance criteria (the PM writes them; a Dev who holds such a card parks it with a question, ./scripts/ask.sh), land the card with ./scripts/register-commit.sh, then run the same command again. NOTHING WAS CHANGED."
+    "Next: replace each line above with the card's own title and acceptance criteria (its author writes them; a Dev holding it parks it with a question, ./scripts/ask.sh), land the card with ./scripts/register-commit.sh, then run the same command again. NOTHING WAS CHANGED."
 }
