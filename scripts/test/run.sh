@@ -736,6 +736,7 @@ CORE_CASES=(
   case_an_ac_bullet_reader_does_not_fail_when_the_body_runs_on_after_the_bullet
   case_probe_victim_selection_survives_pipefail
   case_answer_state_reads_each_point_and_the_v1_wrapper_is_unchanged
+  case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks
   case_restated_rules_are_registered
   case_isolation
 )
