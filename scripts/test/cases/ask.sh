@@ -2908,13 +2908,13 @@ case_answer_state_reads_each_point_and_the_v1_wrapper_is_unchanged() {
   _as_v2 bare.md '**Answer (2026-12-15, owner) to Q-20261214T090000Z-QA:** yes'
   _as_v2 p3.md '**Answer (2026-12-15, owner) to Q-20261214T090000Z-QA:**' 'P1: no' 'P3: yes'
   _as_v2 wrong.md '**Answer (2026-12-15, owner) to Q-20261213T120000Z-PM:**' 'P1: no' 'P2: yes'
-  _as_v2 unc2.md '**Answer (pending' 'P1: no' 'P2: yes'
+  _as_v2 unc2.md '**Answer (pending to Q-20261214T090000Z-QA' 'P1: no' 'P2: yes'
   printf '# Question from QA, t\n\n**Question id:** Q-2-QA\n**Question:** One thing?\n\n**To answer:** edit the block at the end.\n\n**Answer (2026-12-15, owner) to Q-2-QA:** yes\n' > "$d/single.md"
   printf '# Question from QA, t\n\n**Asker:** QA\n**Question:** Ok?\n\n**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`.\n' > "$d/v1open.md"
   { cat "$d/v1open.md"; printf '\n**Answer (2026-12-15, owner):** yes\n'; } > "$d/v1ans.md"
   { cat "$d/v1open.md"; printf '\n**Answer (2026-12-15, owner)**: no, and here is why\n'; } > "$d/v1ans2.md"
   { cat "$d/v1open.md"; printf '\n**Answer (<YYYY-MM-DD>, <who>):** <the answer>\n'; } > "$d/v1ph.md"
-  { cat "$d/v1open.md"; printf '\n**Answer (pending\n'; } > "$d/v1unc.md"
+  { cat "$d/v1open.md"; printf '\n**Answer (pending\nyes\n'; } > "$d/v1unc.md"
   printf '# Question from QA, t\n\n**Question:** Quotes a line:\n**Answer (2026-01-01, x):** quoted\n\n**To answer:** add one block at the very end.\n' > "$d/v1quoted.md"
   _as_v2q() {  # <file> <question body line…> -- <answer block…> — a v2 question with the given body, then the block
     local o="$1" b=""; shift
