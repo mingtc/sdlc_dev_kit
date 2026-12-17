@@ -7,6 +7,7 @@
 #
 # ./scripts/ask.sh --role <role> "<question>" --default "<working default>" [--decision D-NN] [--card <ID>[:P<n>]]…
 # ./scripts/ask.sh --role <role> "<question>" --point "<text>" --default "<default>" [--point … --default …]… [--card <ID>[:P<n>]]…
+# ./scripts/ask.sh --split <file>
 #
 # It, in order:
 #   1. writes the question in the channel PROJECT.md declares, a path inside the repository:
@@ -66,6 +67,10 @@
 #                         so a later reader can tie the answer to the card. Optional and repeatable,
 #                         each card once; a question that parks no card is legal. Name the question
 #                         file in the move's `--note` too.
+#   --split <file>       alone: writes each `# Question from` block of <file> (a one-file channel, or a
+#                         file holding several questions) to a file of its own in the directory channel
+#                         (else <file without .md>/), places no answer, prints each answer block verbatim
+#                         with the file it follows, and leaves <file> as it is (process/contracts/ask.md § 5a).
 #   -h, --help            this text.
 #
 # The question, quoted, is the one required positional argument.
@@ -104,6 +109,90 @@ need_val() {
 }
 
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
+
+# ── --split <file>: one file per `# Question from` block of a one-file channel, or of a file that holds several
+#    questions (process/contracts/ask.md § 5a). An answer is never placed: at the end of a shared file it cannot be
+#    tied to one question with certainty, so each is printed verbatim with the file of the block it follows, for
+#    the principal to attach. The source is left as it is; nothing here deletes or edits it.
+_split=""
+for _a in "$@"; do [ "$_a" != --split ] || _split=1; done
+if [ -n "$_split" ]; then
+  [ "$#" -eq 2 ] && [ "$1" = --split ] || kit_refuse 2 ask-split-alone \
+    "Error: --split takes one file and nothing else; it asks no question. Nothing was written." \
+    "Next: re-run as ./scripts/ask.sh --split <file>, and ask any question in a call of its own."
+  SRC="$2"
+  case "$SRC" in /*) : ;; *) SRC="$PWD/$SRC" ;; esac
+  [ -f "$SRC" ] && [ -r "$SRC" ] && [ ! -L "$SRC" ] || kit_refuse 1 ask-split-no-file \
+    "Error: --split $2: no such readable file (a symbolic link is not followed). Nothing was written." \
+    "Next: name the question file to split, as a path inside the repository (the channel line in PROJECT.md names a one-file channel), then re-run."
+  SRC="$(cd "$(dirname "$SRC")" && pwd -P)/$(basename "$SRC")"
+  case "$SRC" in "$ROOT"/*) : ;; *) kit_refuse 1 ask-split-outside \
+    "Error: --split $2 is outside the repository; question files live in its channel. Nothing was written." \
+    "Next: name a question file inside the repository, then re-run." ;; esac
+  SREL="${SRC#"$ROOT"/}"
+  # The blocks: `<start> <end> <answer start or 0>` per `# Question from` line. An answer is the first line opening `**Answer` after the block's own
+  # `**To answer:**` line, to the block's end.
+  BLOCKS="$(tr -d '\r' < "$SRC" | awk '
+    function out() { if (st) print st, NR - 1, a }
+    /^# Question from / { out(); st = NR; ta = 0; a = 0; next }
+    st && /^\*\*To answer:\*\*/ { ta = 1; next }
+    st && ta && !a && /^\*\*Answer/ { a = NR }
+    END { NR = NR + 1; out() }')"
+  [ -n "$BLOCKS" ] || kit_refuse 1 ask-split-no-question \
+    "Error: $SREL holds no '# Question from' line, the heading ask.sh writes each question under, so there is nothing to split. Nothing was written." \
+    "Next: name the file that holds the questions (the one-file channel PROJECT.md declares, or a question file holding several), then re-run."
+  # Where the files go: the declared channel when it is a directory, else a directory named after the file.
+  _ch="$(kit_pm_field '\\*\\*Their channel:\\*\\*' "$ROOT/PROJECT.md" 2>/dev/null)"
+  DEST=""
+  if [ -n "$_ch" ] && ! kit_pm_blank "$_ch"; then DEST="$(kit_pm_channel_dir "$ROOT" "$(kit_pm_channel_token "$_ch")" 2>/dev/null)" || DEST=""; fi
+  [ -n "$DEST" ] || DEST="${SREL%.md}"
+  mkdir -p "$ROOT/$DEST" 2>/dev/null && [ -w "$ROOT/$DEST" ] || kit_refuse 1 ask-write-failed \
+    "Error: could not create or write $DEST/, where the split files go. Nothing was written." \
+    "Next: make $DEST/ creatable and writable, then re-run."
+  _txt="$(tr -d '\r' < "$SRC"; printf x)"; _txt="${_txt%x}"
+  _nb=0; _na=0; _made=""; _answers=""
+  while read -r _s _e _an; do
+    [ -n "$_s" ] || continue
+    _nb=$((_nb + 1))
+    _hd="$(printf '%s' "$_txt" | sed -n "${_s}p")"
+    _ts="$(printf '%s\n' "$_hd" | sed -n 's/^# Question from .*, \([0-9]\{4\}-[0-9][0-9]-[0-9][0-9]T[0-9]\{6\}Z\)[[:space:]]*$/\1/p')"
+    _ro="$(printf '%s\n' "$_hd" | sed -n 's/^# Question from \(.*\), [0-9]\{4\}-[0-9][0-9]-[0-9][0-9]T[0-9]\{6\}Z[[:space:]]*$/\1/p')"
+    [ -n "$_ts" ] || _ts="$(date -u +%Y-%m-%dT%H%M%SZ)"
+    [ -n "$_ro" ] || _ro="split"
+    _sr="$(printf '%s' "$_ro" | tr -c 'A-Za-z0-9' '-')"
+    _qe="$_e"; [ "$_an" -eq 0 ] || _qe=$((_an - 1))
+    _n=1; _qf="$ROOT/$DEST/${_ts}-${_sr}-ask.md"
+    until ( set -C; : > "$_qf" ) 2>/dev/null; do
+      _n=$((_n + 1))
+      [ "$_n" -le 1000 ] || kit_refuse 1 ask-write-failed "Error: could not claim a file name in $DEST/ for block $_nb of $SREL." \
+        "Next: check that $DEST/ is writable; the files already written are listed above ($_made), and $SREL is unchanged."
+      _qf="$ROOT/$DEST/${_ts}-${_sr}-${_n}-ask.md"
+    done
+    # the block without its answer, and without the blank lines that ended it
+    printf '%s' "$_txt" | sed -n "${_s},${_qe}p" | awk '{ l[NR] = $0 } END { n = NR; while (n > 0 && l[n] ~ /^[ \t]*$/) n--; for (i = 1; i <= n; i++) print l[i] }' > "$_qf" \
+      || kit_refuse 1 ask-write-failed "Error: could not write $_qf." "Next: check that $DEST/ is writable and the disk has room; $SREL is unchanged."
+    _qrel="${_qf#"$ROOT"/}"
+    _made="${_made:+$_made }$_qrel"
+    echo "ask.sh: question $_nb of $SREL written to $_qrel"
+    if [ "$_an" -ne 0 ]; then
+      _na=$((_na + 1))
+      _answers="${_answers}--- answer $_na: it follows question $_nb, now $_qrel ---"$'\n'"$(printf '%s' "$_txt" | sed -n "${_an},${_e}p" | awk '{ l[NR] = $0 } END { n = NR; while (n > 0 && l[n] ~ /^[ \t]*$/) n--; for (i = 1; i <= n; i++) print l[i] }')"$'\n'"--- end of answer $_na ---"$'\n'
+    fi
+  done <<SPLIT_EOF
+$BLOCKS
+SPLIT_EOF
+  echo "ask.sh: $_nb question(s) of $SREL split into $DEST/; $SREL is unchanged."
+  if [ "$_na" -gt 0 ]; then
+    echo "ask.sh: $_na answer block(s) found and placed in NO file: an answer at the end of a shared file follows the question asked before it, which is not always the one it answers. Each, verbatim:"
+    printf '%s' "$_answers"
+  fi
+  _reg="$ROOT/requirements/DECISIONS.md"
+  if [ -f "$_reg" ] && grep -qF -- "$SREL" "$_reg" 2>/dev/null; then
+    echo "ask.sh: requirements/DECISIONS.md cites $SREL; once its answers are attached, the PM-hat leg re-cites each new file the entry rests on, so the citation survives the source's removal."
+  fi
+  echo "Next: attach each answer above to the end of the file it answers (land it with scripts/register-commit.sh), then git rm $SREL; where $SREL was the channel, the project's owner declares $DEST/ in PROJECT.md (\"Their channel\": $DEST/, one file per question)."
+  exit 0
+fi
 
 ROLE=""; DEFAULT_TXT=""; DECISION=""; QUESTION=""; CARD=""
 POINTS=(); PDEFS=(); CARDS=(); DEFAULT_TWICE=""

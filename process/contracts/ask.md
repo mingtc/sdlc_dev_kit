@@ -80,6 +80,10 @@ interactive prompt nothing will answer.
 | `ask-card-not-found` | `--card` is shaped like a card id but names no card under `progress/` in this checkout; `Next:` check the id, pull the trunk if the card is newer, or leave `--card` off |
 | `ask-write-failed` | the question file could not be written |
 | `ask-decisions-write-failed` | `--decision` named a live entry but the register write failed |
+| `ask-split-alone` | `--split` with any other argument (it asks no question); `Next:` `./scripts/ask.sh --split <file>` alone |
+| `ask-split-no-file` | `--split` names no readable file, or a symbolic link; `Next:` name the question file inside the repository |
+| `ask-split-no-question` | the `--split` file holds no `# Question from` line; `Next:` name the file that holds the questions |
+| `ask-split-outside` | the `--split` file is outside the repository; `Next:` name one inside it |
 | `ask-unknown-option`, `ask-unexpected-argument` | a mis-invocation |
 
 **Not a refusal:** `--decision` naming an id with no live entry in the register, or naming an
@@ -142,6 +146,11 @@ This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_s
 - **v1** is a file with no `**Question id:**` line: one point, `P1`. Its answer is the block the
   principal adds below `**To answer:**`. Every file `ask.sh` wrote before v2 is v1 and reads as it did, and a
   one-file channel stays v1 (`ask-points-need-directory`), since its questions share one file.
+- **Migration.** `ask.sh --split <file>` writes each `# Question from` block of a one-file channel, or of a file
+  holding several questions, to a v1 file of its own in the declared directory channel (else `<file without .md>/`).
+  It places no answer, since one at the end of a shared file follows the question asked before it, which is not
+  always the one it answers: it prints each answer verbatim with the file it follows, for the principal to attach,
+  and leaves the source as it is.
 
 A v1 file whose question text quotes a `**Question id:**` line at the start of a line is read as v2, and its answer as open.
 
@@ -169,7 +178,7 @@ structure, never meaning: a `yes` under the wrong point reads as answered.
 
 - `scripts/ask.sh` — KIT-CLASS: KIT. `./scripts/ask.sh --role <role> "<question>" --default
   "<text>" [--decision D-NN] [--card <ID>[:P<n>]]…`, or with `--point "<text>" --default "<text>"`
-  pairs in place of the one `--default`. The channel and principal come from `PROJECT.md`; the provisional
+  pairs in place of the one `--default`; `./scripts/ask.sh --split <file>` migrates (§ 5a). The channel and principal come from `PROJECT.md`; the provisional
   marker's format, including the question-file pointer, is `requirements/DECISIONS.md` § The
   FOURTH state; it never fires over an entry `requirements/DECISIONS.md` § The THIRD state does
   not name WITHDRAWN.

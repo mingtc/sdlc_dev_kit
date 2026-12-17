@@ -3108,3 +3108,128 @@ case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
   finish "ask.sh writes a v2 question (its id, its points with their defaults, the cards parked on them above the question, the answer block naming the id) that kit_answer_state reads open until the block is filled (a-d); an id-less block appended below it is no answer at check-board [t] (e); a one-file channel stays v1 (f); and each misuse is refused with its own rule id, a Next and nothing written (g-n); a default is written verbatim (o)"
   teardown
 }
+
+# =============================================================================
+# CASE — `ask.sh --split <file>` migrates a one-file channel, or a file that holds several questions,
+# to one file per question, and never loses an answer (process/contracts/ask.md § 5a; the release
+# notes' Action required entry and its Verify line).
+#
+# Rows: (a) a one-file channel of three questions, an answer of two lines appended after the second:
+# three files, one question each, no answer in any, the source untouched, the answer printed verbatim
+# between its markers naming the file it follows, and the register that cites the source named;
+# (b) that printed answer, attached to its file in a directory channel, is answered at [t] and a
+# register line citing the new path reconciles it; (c) a file in a directory channel holding two
+# questions splits into two new files there (a name the source holds takes the next suffix), the
+# source untouched; (d) refusals, each writing nothing: --split with another option, a missing file,
+# a file with no question, a file outside the repository; (e) the Verify line fails on a one-file
+# channel and on a channel file holding two questions, and passes once neither is left.
+# =============================================================================
+case_ask_split_writes_one_file_per_question_and_never_loses_an_answer() {
+  cf_reset
+  make_sandbox
+  _ask_pm_section 'Sam, the owner' 'dev/questions.md' > "$SB_WORK/PROJECT.md"
+  mkdir -p "$SB_WORK/requirements"
+  printf '# DECISIONS.md\n\n## A. test bucket\n\n### D-01 — an earlier ruling\n\n**Ruling.** As asked.\n**Why.** Because.\n**Provenance.** 2026-10-01, asked in dev/questions.md; no work item.\n\n---\n' > "$SB_WORK/requirements/DECISIONS.md"
+  publish_sandbox
+  local rc out src="$SB_WORK/dev/questions.md" sum f f2="" n
+  _sp() { rc=0; out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$1" ./scripts/ask.sh "${@:2}" 2>&1 )" || rc=$?; }
+  _sp q1 --role Dev "First question?" --default "A."; [ "$rc" -eq 0 ] || _fixture_die "ask.sh refused the first question: $out"
+  _sp q2 --role Dev "Second question?" --default "B."; [ "$rc" -eq 0 ] || _fixture_die "ask.sh refused the second question: $out"
+  printf '\n**Answer (2026-12-17, <owner>):** B, and keep it.\nA second line of the answer.\n' >> "$src"
+  _sp q3 --role PM "Third question?" --default "C."; [ "$rc" -eq 0 ] || _fixture_die "ask.sh refused the third question: $out"
+  [ "$(grep -c '^# Question from' "$src")" -eq 3 ] || _fixture_die "the one-file channel does not hold three questions: $(cat "$src")"
+  publish_sandbox
+  sum="$(cksum < "$src")"
+
+  # (a) the split
+  _sp a --split dev/questions.md
+  [ "$rc" -eq 0 ] || cf "(a) --split exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  n="$(find "$SB_WORK/dev/questions" -name '*-ask.md' 2>/dev/null | wc -l | tr -d ' ')"
+  [ "$n" -eq 3 ] || cf "(a) --split wrote $n file(s) in dev/questions/, want 3: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for f in "$SB_WORK"/dev/questions/*-ask.md; do
+    [ -f "$f" ] || continue
+    [ "$(grep -c '^# Question from' "$f")" -eq 1 ] || cf "(a) ${f##*/} does not hold exactly one question: $(tr '\n' '|' < "$f" | cut -c1-200)"
+    grep -q '^\*\*Answer' "$f" && cf "(a) ${f##*/} carries an answer; --split places none: $(grep '^\*\*Answer' "$f")"
+    grep -q '^\*\*Question id:\*\*' "$f" && cf "(a) ${f##*/} was given an id; a split file stays v1 as written"
+    grep -qF 'Second question?' "$f" && f2="$f"
+  done
+  for t in 'First question?' 'Second question?' 'Third question?'; do
+    [ "$(cat "$SB_WORK"/dev/questions/*-ask.md 2>/dev/null | grep -cF "$t")" -eq 1 ] || cf "(a) '$t' is not in exactly one split file"
+  done
+  [ "$(cksum < "$src")" = "$sum" ] || cf "(a) --split changed the source file"
+  local ext want
+  want="$(printf '**Answer (2026-12-17, <owner>):** B, and keep it.\nA second line of the answer.')"
+  ext="$(printf '%s\n' "$out" | awk '/^--- answer 1: / { f = 1; next } /^--- end of answer 1 ---$/ { exit } f')"
+  [ "$ext" = "$want" ] || cf "(a) the answer is not printed verbatim between its markers: got '$(printf '%s' "$ext" | tr '\n' '|')', want '$(printf '%s' "$want" | tr '\n' '|')'"
+  [ -n "$f2" ] && printf '%s\n' "$out" | grep -F -- '--- answer 1: ' | grep -F "dev/questions/${f2##*/}" >/dev/null \
+    || cf "(a) the answer's marker does not name the file it follows (dev/questions/${f2##*/}): $(printf '%s\n' "$out" | grep -F -- '--- answer')"
+  printf '%s\n' "$out" | grep -F 'requirements/DECISIONS.md' | grep -F 'dev/questions.md' >/dev/null \
+    || cf "(a) the register line that cites the source is not named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+
+  # (b) the printed answer attached to its file: answered, then reconciled by a citation of the new path
+  local r2 sec
+  if [ -z "$f2" ]; then cf "(b) no split file holds the second question, so no answer can be attached"; mkdir -p "$SB_WORK/dev/questions"; f2="$SB_WORK/dev/questions/none-ask.md"; : > "$f2"; fi
+  r2="dev/questions/${f2##*/}"
+  printf '\n%s\n' "$ext" >> "$f2"
+  _ask_fill_pm "$SB_WORK"; git -C "$SB_WORK" rm -q dev/questions.md >/dev/null 2>&1
+  publish_sandbox
+  [ "$( ( . "$SB_WORK/scripts/lib/pm-field.sh"; kit_answer_state "$f2" ) | tr '\t\n' ':,')" = "P1:answered," ] || cf "(b) the attached answer does not read answered: $( ( . "$SB_WORK/scripts/lib/pm-field.sh"; kit_answer_state "$f2" ) | tr '\t\n' ':,')"
+  sec="$(cb_run | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r2 — " | grep -F 'answered' >/dev/null || cf "(b) [t] does not list the attached answer: $sec"
+  printf '\n### D-02 — the second question\n\n**Ruling.** B, and keep it.\n**Why.** The answer.\n**Provenance.** 2026-12-17, the answer in %s; no work item.\n\n---\n' "$r2" >> "$SB_WORK/requirements/DECISIONS.md"
+  publish_sandbox
+  sec="$(cb_run | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$r2" >/dev/null && cf "(b) a register line citing $r2 did not reconcile it: $sec"
+
+  # (c) a file in a directory channel holding two questions
+  local m="dev/questions/2026-10-01T000000Z-Dev-ask.md" msum
+  printf '# Question from Dev, 2026-10-01T000000Z\n\n**Asker:** Dev\n**Question:** Old one?\n\n**To answer:** add one block at the very end of this file.\n\n# Question from PM, 2026-10-01T000000Z\n\n**Asker:** PM\n**Question:** Old two?\n\n**To answer:** add one block at the very end of this file.\n' > "$SB_WORK/$m"
+  publish_sandbox; msum="$(cksum < "$SB_WORK/$m")"
+  _sp c --split "$m"
+  [ "$rc" -eq 0 ] || cf "(c) --split of a two-question file exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ -f "$SB_WORK/dev/questions/2026-10-01T000000Z-Dev-2-ask.md" ] && grep -qF 'Old one?' "$SB_WORK/dev/questions/2026-10-01T000000Z-Dev-2-ask.md" \
+    || cf "(c) the first question did not take the next suffix beside its source: $(ls "$SB_WORK/dev/questions" | tr '\n' ' ')"
+  [ -f "$SB_WORK/dev/questions/2026-10-01T000000Z-PM-ask.md" ] && grep -qF 'Old two?' "$SB_WORK/dev/questions/2026-10-01T000000Z-PM-ask.md" \
+    || cf "(c) the second question was not written to its own file: $(ls "$SB_WORK/dev/questions" | tr '\n' ' ')"
+  [ "$(cksum < "$SB_WORK/$m")" = "$msum" ] || cf "(c) --split changed its source"
+
+  # (d) refusals, each writing nothing
+  local before
+  _spr() {  # <label> <want rc> <rule> <args…>
+    local l="$1" w="$2" r="$3"; shift 3
+    before="$(find "$SB_WORK/dev" -type f | sort | cksum)"
+    _sp "$l" "$@"
+    [ "$rc" -eq "$w" ] || cf "($l) exited $rc, want $w: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    grep -q "refusal=$r" "$SB_TMP/rec-$l"/*.tsv 2>/dev/null || cf "($l) no refusal=$r record: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    printf '%s\n' "$out" | grep '^Next:' >/dev/null || cf "($l) the refusal names no Next: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    [ "$(find "$SB_WORK/dev" -type f | sort | cksum)" = "$before" ] || cf "($l) the refusal wrote a file"
+  }
+  _spr d1 2 ask-split-alone --split "$m" --role Dev
+  _spr d2 1 ask-split-no-file --split dev/nothing-here.md
+  printf '# Notes\n\nNo question here.\n' > "$SB_WORK/dev/notes.md"
+  _spr d3 1 ask-split-no-question --split dev/notes.md
+  printf '# Question from Dev, 2026-10-01T000000Z\n\n**Question:** Outside?\n' > "$SB_TMP/outside.md"
+  _spr d4 1 ask-split-outside --split "$SB_TMP/outside.md"
+  rm -f "$SB_WORK/dev/notes.md"
+
+  # (e) the Verify line of the release notes' Action required entry
+  # read from the notes, or from the history once a cut has rolled the release there; a tree with neither has no row (e)
+  local vl nf
+  nf="$(notes_files)"
+  vl="$(while IFS= read -r f; do [ -n "$f" ] && cat "$f"; done <<NF_EOF | awk '/ask\.sh --split/ { f = 1 } f && /^  Verify: / { sub(/^  Verify: /, ""); print; exit }'
+$nf
+NF_EOF
+)"
+  [ -z "$nf" ] || [ -n "$vl" ] || cf "(e) the release notes carry no Verify line after an entry naming ask.sh --split"
+  if [ -n "$vl" ]; then
+    ( cd "$SB_WORK" && bash -c "$vl" ) >/dev/null 2>&1 && cf "(e) the Verify line passes with a channel file holding two questions ($m)"
+    git -C "$SB_WORK" rm -q "$m" >/dev/null 2>&1
+    ( cd "$SB_WORK" && bash -c "$vl" ) >/dev/null 2>&1 || cf "(e) the Verify line fails on a directory channel of one question per file: $( cd "$SB_WORK" && bash -c "$vl" 2>&1 | tail -2)"
+    _ask_pm_section 'Sam, the owner' 'dev/questions.md' > "$SB_WORK/PROJECT.md"
+    ( cd "$SB_WORK" && bash -c "$vl" ) >/dev/null 2>&1 && cf "(e) the Verify line passes with a one-file channel declared"
+    _ask_fill_pm "$SB_WORK"
+  fi
+
+  finish "ask.sh --split writes one v1 file per question of a one-file channel or a several-question file, places no answer, leaves its source untouched, prints each answer verbatim naming the file it follows and names a register line citing the source (a); that answer, attached, is answered at [t] and reconciled by a citation of the new path (b); a directory-channel file splits beside itself (c); misuse is refused with a Next and nothing written (d); and the Verify line fails while a one-file channel or a several-question file is left (e)"
+  teardown
+}
