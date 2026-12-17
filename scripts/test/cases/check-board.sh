@@ -3477,9 +3477,9 @@ REG
   v_clean="$(_verdict "$out")"
 
   # 2. THE PRINCIPAL ANSWERS two of them (a later act, appended to the committed files).
-  printf '\n**Answer (2026-10-17, <owner>):** Eighteen months.\n' >> "$q1"
-  printf '\n**Answer (2026-10-17, <owner>):** Fridays.\n' >> "$q2"
-  printf '\n**Answer (2026-10-17, <owner>):** Green.\n' >> "$q3"
+  answer_question "$q1" "Eighteen months." 2026-10-17 '<owner>'
+  answer_question "$q2" "Fridays." 2026-10-17 '<owner>'
+  answer_question "$q3" "Green." 2026-10-17 '<owner>'
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" | grep -F "$SB_PREFIX-860" >/dev/null \
@@ -3564,7 +3564,7 @@ case_check_board_reports_what_only_this_checkout_holds() {
 
   # 1. THE ANSWER IS APPENDED AND NOT COMMITTED: [t] names the file and says uncommitted; [f0] warns;
   #    the verdict does not move.
-  printf '\n**Answer (2026-10-25, <owner>):** B.\n' >> "$q1"
+  answer_question "$q1" "B." 2026-10-25 '<owner>'
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"; f0="$(printf '%s\n' "$out" | grep -F '[f0]')"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" | grep -F "answered but not on origin/$SB_TRUNK" | grep -F '(uncommitted)' >/dev/null \
     || cf "1: [t] does not name $r1 as answered but not on origin/$SB_TRUNK (uncommitted): $sec"
@@ -3607,7 +3607,7 @@ case_check_board_reports_what_only_this_checkout_holds() {
   q3="$(printf '%s\n' "$o3" | sed -n 's/^ask.sh: question written to //p')"; r3="dev/questions/${q3#*/dev/questions/}"
   publish_sandbox
   git -C "$SB_WORK" checkout -q -b feat-answer >/dev/null 2>&1
-  printf '\n**Answer (2026-10-25, <owner>):** F.\n' >> "$q3"
+  answer_question "$q3" "F." 2026-10-25 '<owner>'
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] answer on a branch" --quiet >/dev/null 2>&1
   out="$(cb_run)"
   printf '%s\n' "$out" | grep -F "$r3" | grep -F "committed on a branch other than $SB_TRUNK" >/dev/null \
@@ -3622,7 +3622,7 @@ case_check_board_reports_what_only_this_checkout_holds() {
     || _fixture_die "case_check_board_reports_what_only_this_checkout_holds: second ask.sh refused: $o2"
   q2="$(printf '%s\n' "$o2" | sed -n 's/^ask.sh: question written to //p')"
   publish_sandbox
-  printf '\n**Answer (2026-10-25, <owner>):** D.\n' >> "$q2"
+  answer_question "$q2" "D." 2026-10-25 '<owner>'
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep -F 'answered but not on' >/dev/null || cf "(control) the second question's local answer is not listed before the ablation: $sec"
   local s="$SB_WORK/scripts/check-board.sh"
@@ -3672,13 +3672,13 @@ case_check_board_answered_question_cited_before_the_answer() {
   [ -f "$q1" ] && [ -f "$q2" ] && [ -f "$q3" ] || _fixture_die "case_check_board_answered_question_cited_before_the_answer: ask.sh wrote no question file(s)"
   publish_sandbox
   _ruling D-02 "$r2"; publish_sandbox                                  # cites question two BEFORE any answer
-  printf '\n**Answer (2026-10-17, <owner>):** One.\n' >> "$q1"
-  printf '\n**Answer (2026-10-17, <owner>):** Two.\n' >> "$q2"
+  answer_question "$q1" "One." 2026-10-17 '<owner>'
+  answer_question "$q2" "Two." 2026-10-17 '<owner>'
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" >/dev/null || cf "pre: $r1 (answered, not yet cited) is not listed: $sec"
   _ruling D-03 "$r1"; publish_sandbox                                  # cites question one AFTER its answer
-  printf '\n**Answer (2026-10-17, <owner>):** Three.\n' >> "$q3"; _ruling D-04 "$r3"; publish_sandbox   # same commit
+  answer_question "$q3" "Three." 2026-10-17 '<owner>'; _ruling D-04 "$r3"; publish_sandbox   # same commit
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" >/dev/null && cf "i: $r1 is listed although a ruling cites it after the answer: $sec"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r2" >/dev/null || cf "ii: $r2 is not listed although it was cited only before the answer: $sec"
@@ -3774,9 +3774,9 @@ REG
   sed 's|^\*\*Why\.\*\* Because\.$|**Why.** Because; see '"$r2"'.|' "$dec" > "$dec.new" && mv "$dec.new" "$dec"
   grep -qF "see $r2" "$dec" || _fixture_die "case_check_board_answered_question_discharged_in_place: the earlier note did not land"
   publish_sandbox                                                      # names question two BEFORE any answer
-  printf '\n**Answer (2026-10-17, <owner>):** Eighteen months.\n' >> "$q1"
-  printf '\n**Answer (2026-10-17, <owner>):** Fridays.\n' >> "$q2"
-  printf '\n**Answer (2026-10-17, <owner>):** Two weeks.\n' >> "$q3"
+  answer_question "$q1" "Eighteen months." 2026-10-17 '<owner>'
+  answer_question "$q2" "Fridays." 2026-10-17 '<owner>'
+  answer_question "$q3" "Two weeks." 2026-10-17 '<owner>'
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" >/dev/null || cf "i: $r1 (answered, not yet discharged) is not listed: $sec"
@@ -5766,7 +5766,7 @@ case_a_line_in_a_questions_text_is_no_answer() {
   git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || cf "(b) control: the checkout could not take the landing"
 
   # (c) control: the principal answers below the To answer line, and [t] lists the file.
-  printf '\n**Answer (2026-11-23, <owner>):** Keep them.\n' >> "$q1"
+  answer_question "$q1" "Keep them." 2026-11-23 '<owner>'
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" >/dev/null || cf "(c) control: a real answer below the To answer line is not listed: $sec"
@@ -5775,7 +5775,7 @@ case_a_line_in_a_questions_text_is_no_answer() {
   o3="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec3" ./scripts/ask.sh --role Dev "Another?" --default "A." 2>&1 )" || _fixture_die "third ask.sh refused: $o3"
   q3="$(printf '%s\n' "$o3" | sed -n 's/^ask.sh: question written to //p')"; r3="dev/questions/${q3#*/dev/questions/}"
   publish_sandbox
-  printf '\n**Answer (2026-11-23, <owner>):** Yes.\n' >> "$q3"
+  answer_question "$q3" "Yes." 2026-11-23 '<owner>'
   _cite D-03 "$r3"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-03" requirements/DECISIONS.md 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(d) control: a citation of a real answer not on the trunk was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

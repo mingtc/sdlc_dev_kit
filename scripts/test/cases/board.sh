@@ -1062,14 +1062,14 @@ case_register_commit_refuses_a_register_line_citing_an_unlanded_answer() {
   [ -f "$q1" ] && [ -f "$q2" ] && [ -f "$q3" ] || _fixture_die "case_register_commit_refuses_a_register_line_citing_an_unlanded_answer: ask.sh wrote no question file(s)"
   publish_sandbox
   # Question three is answered AND landed: the trunk holds its answer.
-  printf '\n**Answer (2026-10-25, <owner>):** Three.\n' >> "$q3"
+  answer_question "$q3" "Three." 2026-10-25 '<owner>'
   publish_sandbox
   _cite() {  # <D-id> <question path>
     printf '\n### %s — a ruling\n\n**Ruling.** As answered.\n**Why.** The principal said so.\n**Provenance.** 2026-10-25, the answer in %s; no work item.\n\n---\n' "$1" "$2" >> "$SB_WORK/requirements/DECISIONS.md"
   }
 
   # (a) the answer is uncommitted and the call names the register alone.
-  printf '\n**Answer (2026-10-25, <owner>):** One.\n' >> "$q1"
+  answer_question "$q1" "One." 2026-10-25 '<owner>'
   _cite D-02 "$r1"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-02" requirements/DECISIONS.md 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(a) the register citing an unlanded answer was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -1104,7 +1104,7 @@ case_register_commit_refuses_a_register_line_citing_an_unlanded_answer() {
   o4="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec4" ./scripts/ask.sh --role Dev "Question four?" --default "D." 2>&1 )" || _fixture_die "fourth ask.sh refused: $o4"
   q4="$(printf '%s\n' "$o4" | sed -n 's/^ask.sh: question written to //p')"; r4="dev/questions/${q4#*/dev/questions/}"
   publish_sandbox
-  printf '\n**Answer (2026-10-25, <owner>):** Four.\n' >> "$q4"
+  answer_question "$q4" "Four." 2026-10-25 '<owner>'
   _cite D-05 "$r4"
   grep -q '# BEGIN unlanded-answer guard' "$s" || cf "(control) no BEGIN seam for the unlanded-answer guard in register-commit.sh — cannot ablate"
   sed -i.bak '/# BEGIN unlanded-answer guard/,/# END unlanded-answer guard/d' "$s"; rm -f "$s.bak"

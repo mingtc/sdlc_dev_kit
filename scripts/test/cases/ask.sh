@@ -391,7 +391,7 @@ EOS
   for f in "$SB_WORK/dev/questions"/*-ask.md; do
     [ -f "$f" ] || continue
     n_files=$((n_files + 1))
-    n_q="$(grep -c '^\*\*Question' "$f")"
+    n_q="$(grep -c '^\*\*Question:\*\*' "$f")"
     [ "$n_q" -eq 1 ] || bad=$((bad + 1))
   done
   [ "$n_files" -eq 6 ] || cf "six same-second asks left $n_files file(s) in dev/questions/, want 6 (one per question)"
@@ -3050,7 +3050,7 @@ case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
       || cf "(b) the points list is not one line per point with its default: $(tr '\n' '|' < "$qf" | cut -c1-600)"
     awk -v a="$A" -v b="$B" '/^\*\*Question:\*\*/ { q = 1 } $0 == "**Parks card:** " a " (P1)" && !q { x++ } $0 == "**Parks card:** " b " (P2)" && !q { x++ } END { exit x != 2 }' "$qf" \
       || cf "(b) the two Parks lines with their points are not both above **Question:**: $(grep -n 'Parks\|^\*\*Question:' "$qf" | tr '\n' '|')"
-    tail -3 "$qf" | head -1 | grep -qxF "**Answer (<YYYY-MM-DD>, <who>) to $(basename "$qf" .md):**" || cf "(b) the block's header is not third from the end"
+    tail -3 "$qf" | head -1 | grep -xF "**Answer (<YYYY-MM-DD>, <who>) to $(basename "$qf" .md):**" >/dev/null || cf "(b) the block's header is not third from the end"
     st="$(_v2_state "$qf")"; [ "$st" = "P1:open,P2:open," ] || cf "(b) kit_answer_state reads '$st', want both open"
     answer_question "$qf" "yes"
     st="$(_v2_state "$qf")"; [ "$st" = "P1:answered,P2:answered," ] || cf "(b) after the block is filled kit_answer_state reads '$st'"
