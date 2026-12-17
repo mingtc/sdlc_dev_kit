@@ -166,6 +166,8 @@ case_finish_pr_refuses_a_branch_that_breaks_frontmatter_ids() {
   _bpf_card_file "$SB_WORK/progress/blocked/$SB_PREFIX-721-b.md" "$SB_PREFIX-721"
   printf -- '---\ntype: chore\n---\n\n# no id\n' > "$SB_WORK/progress/todo/$SB_PREFIX-722-twin.md"
   : > "$SB_WORK/progress/todo/$SB_PREFIX-726-hollow.md"
+  _bpf_card_file "$SB_WORK/progress/todo/$SB_PREFIX-727-a.md" "$SB_PREFIX-727"
+  _bpf_card_file "$SB_WORK/progress/blocked/$SB_PREFIX-727-b.md" "$SB_PREFIX-727"
   publish_sandbox
   _bpf_control "DUPLICATE id" "a duplicate id in done/"
   _bpf_control "$SB_PREFIX-720-odd.md: frontmatter" "an id that disagrees with its file name in todo/"
@@ -173,6 +175,7 @@ case_finish_pr_refuses_a_branch_that_breaks_frontmatter_ids() {
   _bpf_control "$SB_PREFIX-724-blank.md: empty file" "an empty file in todo/"
   _bpf_control "$SB_PREFIX-725-bare.md: no" "a card with no id line in todo/"
   _bpf_control "DUPLICATE id: $SB_PREFIX-721" "a duplicate id across todo/ and blocked/"
+  _bpf_control "DUPLICATE id: $SB_PREFIX-727" "a second duplicate id across todo/ and blocked/"
 
   # (a) the branch adds a card whose frontmatter id disagrees with its filename: REFUSED.
   local ida="$SB_PREFIX-711"
@@ -224,7 +227,17 @@ case_finish_pr_refuses_a_branch_that_breaks_frontmatter_ids() {
   _bpf_expect_refused "(f) a branch adding a second id-less card under a file name the trunk has" "$idf" twin board-id-integrity "blocked/$SB_PREFIX-722-twin.md: no id: line"
   case "$_BPF_OUT" in *"blocked/$SB_PREFIX-726-hollow.md: empty file"*) : ;; *) cf "(f) the refusal does not name the second empty file under a file name the trunk has: $(printf '%s' "$_BPF_OUT" | grep '⚠' | head -4 | tr '\n' '|' | cut -c1-400)" ;; esac
 
-  finish "finish-pr.sh refuses a branch that adds a card whose frontmatter id disagrees with its filename (refusal=board-id-integrity, nothing merged), and lands both an unrelated branch over a duplicate id already on the trunk and a branch adding a well-formed card — the refusal is for the defect the branch introduces; a branch that moves files already carrying such findings, or one card of a duplicate pair, lands, and a second id-less card or empty file under a file name the trunk has is still refused"
+  # (g) CONTROL: a branch swaps one partner of a duplicate pair on the trunk for a new file of the same id: REFUSED, the new file
+  #     named. The pair is still two files, so a key that counted them would let the new duplicate land as the trunk's.
+  local idg="$SB_PREFIX-719"
+  _bpf_begin "$idg" swapdup
+  git -C "$SB_WORK" rm -q "progress/blocked/$SB_PREFIX-727-b.md" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: (g) could not remove the partner on the branch"
+  _bpf_card_file "$SB_WORK/progress/blocked/$SB_PREFIX-727-c.md" "$SB_PREFIX-727"
+  _bpf_end "$idg" swapdup
+  _bpf_expect_refused "(g) a branch swapping one partner of a duplicate pair for a new file of the same id" "$idg" swapdup board-id-integrity "blocked/$SB_PREFIX-727-c.md"
+
+  finish "finish-pr.sh refuses a branch that adds a card whose frontmatter id disagrees with its filename (refusal=board-id-integrity, nothing merged), and lands both an unrelated branch over a duplicate id already on the trunk and a branch adding a well-formed card — the refusal is for the defect the branch introduces; a branch that moves files already carrying such findings, or one card of a duplicate pair, lands, and a second id-less card or empty file under a file name the trunk has, or a partner of a duplicate pair swapped for a new file of its id, is still refused"
   teardown
 }
 

@@ -217,8 +217,9 @@ kit_bp_registers_present() {
 # THE KEY NAMES THE FILE, NOT ITS COLUMN. A landing refuses a finding whose key the trunk does not report, and a card moves
 # between columns (by its own landing, by a slice's move, by a branch), so a key that carried the path re-keyed a finding the
 # trunk already had and refused it as introduced. A per-file finding is keyed by the file's name; the DUPLICATE finding by
-# its id and how many files carry it. The printed text keeps the full paths. Two files of one name in one pass (a card copied
-# into a second column) keep their paths as keys, so neither can stand in for the other's finding.
+# its id and the sorted names of the files that carry it, so a partner swapped for a new file of the same id is a new key where
+# a count would not move. The printed text keeps the full paths. Two files of one name in one pass (a card copied into a second
+# column) keep their paths as keys, so neither can stand in for the other's finding.
 _bp_id_pass() {
   local tree="$1" idpat="$2" renum="$3"
   shift 3
@@ -268,6 +269,7 @@ _bp_id_pass() {
           if (!(k in first)) first[k] = v
           seen[k] = seen[k] ", " short(path[i])
           count[k]++
+          names[k, count[k]] = base
           order[++m] = k
         }
         for (j = 1; j <= m; j++) {
@@ -275,7 +277,11 @@ _bp_id_pass() {
           if (count[v] > 1 && !reported[v]) {
             reported[v] = 1
             files = seen[v]; sub(/^, /, "", files)
-            printf "d:dup:%s:%d\t    ⚠ DUPLICATE %s: %s is carried by %d files: %s — %s\n", first[v], count[v], key, first[v], count[v], files, renum
+            # The key: the id and the names of its files, sorted (an insertion sort; POSIX awk has none), so the order of the read is not in it.
+            for (a = 1; a <= count[v]; a++) srt[a] = names[v, a]
+            for (a = 2; a <= count[v]; a++) { t = srt[a]; for (c = a - 1; c >= 1 && srt[c] > t; c--) srt[c + 1] = srt[c]; srt[c + 1] = t }
+            dn = srt[1]; for (a = 2; a <= count[v]; a++) dn = dn "," srt[a]
+            printf "d:dup:%s:%s\t    ⚠ DUPLICATE %s: %s is carried by %d files: %s — %s\n", first[v], dn, key, first[v], count[v], files, renum
           }
         }
       }
