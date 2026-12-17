@@ -2111,12 +2111,10 @@ EOF3
 # THE MATCHING RULE IS THE PROFILE'S OWN TEXT, NOT A MEASUREMENT: `X:*` matches `X` and `X …` at a word boundary, an exact rule matches itself, a deny rule wins over an allow, a compound
 # (`&&`, `||`, `;`, `|`) is allowed only when every part is, and a leading `NAME=value` matches nothing (the model the start-skill case proves on planted profiles, reused here). What the
 # harness does with a printed route (a `git -C` spelling, a bare `cd`, a redirect) is not read by this case.
-# TWO MORE READINGS, for what scripts the profile allows print to the unattended agent and it cannot take: (3) a `./scripts/<name>.sh` anywhere on a non-comment line in
-# scope, no marker needed (that spelling is only ever printed there), the route being the name and its flag-like words, decided by the profile (allowed, or named in the parsed
-# head of `_NOT_ALLOWED_UNATTENDED`, or covered by the operator's-act words on its line); a script the tail of that key names in prose (kit-init.sh, set-models.sh) is not
-# parsed, so its routes carry the words; (4) an edit of scripts/config.sh, which the profile denies and which is no command: a `set`, `fix`, `declare` or `restore` clause
-# after a marker that says `in scripts/config.sh` needs the words too. Not read by (4): a restore by `git checkout -- scripts/config.sh` (a command, read above), and the
-# board report's FILL lines, which report a seam and print no step.
+# TWO MORE READINGS. (3) Every `./scripts/<name>.sh` on a non-comment line in scope is a route, marker or not: the name and its `-…`/`<…>` words, allowed by the profile, named in
+# the parsed head of `_NOT_ALLOWED_UNATTENDED`, or covered by the operator's-act words on its line or a declaration. (4) A `set`, `fix`, `declare` or `restore` clause after a marker
+# that says `in scripts/config.sh` (an edit the profile denies) needs the same words. Out of scope: a `git checkout -- scripts/config.sh` restore (a command, read above), the board
+# report's FILL lines (no step). Stated limits, each a miss: a route printed by `printf %s`, by `$name` or through `$SCRIPT_DIR`, a path without `./`, one label covering two routes on a line, an uppercase `NOTE:`, a backticked config path, and an edit stated over a continuation line or with no marker on its line (kit_prep_hint's "set it there", labelled by hand).
 # SCOPE: the scripts the profile's allow list names, `lib/`, `githooks/` and `hooks/`. A script the allow list does not name is one an unattended session cannot run, so what it prints
 # reaches an operator.
 # The model is proven first on planted scripts: an undeclared denied route, a declared one with and without its reason, an allowed one, a stale declaration, a deny rule over an allow, a
@@ -2166,9 +2164,7 @@ function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand, clen, asg, 
     } else T = substr(T, st + 1)
   }
 }
-# THE SCRIPT ROUTES: in scope, `./scripts/<name>.sh` is only ever printed text (a script runs another through its own directory, never by that spelling), so every one on a
-# non-comment line is read as a route, marker word or not, and a multi-line string's line is read on its own. The route is the name and the flag-like words after it
-# (`-…`, `<…>`), so `./scripts/run-it.sh cannot run it` is the bare spelling and `./scripts/run-it.sh --x` is not. Covered by the operator's-act words on the line or a declaration.
+# (3), the script routes (the header). No marker is needed: in scope that spelling is only ever printed text, since a script runs another through its own directory.
 function sscan(T, file, ln, np,    st, pc, cand, rest, w, cov, k) {
   while (match(T, /\.\/scripts\/[a-z0-9-]+\.sh/)) {
     st = RSTART; pc = (st > 1) ? substr(T, st - 1, 1) : ""
@@ -2180,8 +2176,7 @@ function sscan(T, file, ln, np,    st, pc, cand, rest, w, cov, k) {
     print "C\t" file ":" ln "\t" cand "\t" cov
   }
 }
-# THE CONFIG EDITS: the profile denies an Edit or a Write of scripts/config.sh, and an edit is no command, so it is read from its words: in the text after a marker, a `set`,
-# `fix`, `declare` or `restore` whose clause (to the next `. ` or `;`) says `in scripts/config.sh` must carry the operator's-act words in its statement.
+# (4), the config edits (the header). The clause runs to the next `. ` or `;`.
 function cedit(P, file, ln,    lp, st, rest, e, p, seg) {
   lp = tolower(P)
   while (match(lp, /(^|[^a-z])(set|fix|declare|restore) /)) {
