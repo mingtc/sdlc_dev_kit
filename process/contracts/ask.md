@@ -112,6 +112,37 @@ landing of the answer, a delegating answer). The report lists such files by arm 
 *Why:* an answer nothing is woken to act on leaves its card parked in a column no session reads, with
 the principal's decision in a file nobody opens.
 
+## 5a. THE QUESTION FILE'S FORMAT, AND HOW AN ANSWER IS READ
+
+This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_state` is its one reader.
+
+- **v2** carries `**Question id:** <id>` (the file's stem); the first such line is the file's id. It may list
+  points under `**Points:**`, one `- **P<n>:** <text>` line each. `ask.sh` numbers them by position, and the
+  reader takes each label as written, a repeated one once. With no list, it is one point, `P1`.
+  `**Parks card:** <ID> (P<n>)` parks a card on one point, and without `(P<n>)` on every point. Below
+  `**To answer:**` stands the answer block that `ask.sh` writes, `**Answer (<YYYY-MM-DD>, <who>) to <id>:**`,
+  then one `P<n>: <yes | no | your words>` line per point. The principal edits that block and nothing else.
+- **v1** is a file with no `**Question id:**` line: one point, `P1`. Its answer is the block the
+  principal adds below `**To answer:**`. Every file `ask.sh` wrote before v2 is v1 and reads as it did.
+
+The file's own `**To answer:**` line is its last one: the id and the points are read above it, and the
+answer below it, from its last `**Answer` line. Anything a question quotes (an answer, a `**To answer:**`, an
+id) is the question's text. A header closes at the first `**` after `**Answer`, in any form a v1 file used
+(`**Answer:**`, `**Answer (<date>, <who>):**`). A v2 header must name the file's id: one with no `to <id>` is
+no answer to this question. A point's line is `P<n>: <text>`, so a bolded `**P1:** yes` sits on no point's line.
+Each point reads as one of these states:
+
+| State | When |
+|---|---|
+| `answered` | the point's line holds text that is not blank or a placeholder (`kit_pm_blank`); in a one-point question, any such text in the block |
+| `open` | no closed `**Answer` header, an unclosed one (`**Answer (pending`), a v2 header that names no id, or the point's line blank or still the skeleton's placeholder |
+| `ambiguous` | a question of two or more points, and the block holds text on no `P<n>:` line of the question (a bare `yes`, or a `P<n>` it does not list), for each point not answered on its own line |
+| `wrong-id` | the header's `to <id>` is not the file's own id (a block pasted from another question), for every point |
+
+*Why:* placement alone put every answer under the last question. A `yes` was read as ruling everything
+the question asked, so an answer names its question by id and rules each point. The reader judges
+structure, never meaning: a `yes` under the wrong point reads as answered.
+
 ## 6. REFERENCE IMPLEMENTATION
 
 > One implementation, not the definition.

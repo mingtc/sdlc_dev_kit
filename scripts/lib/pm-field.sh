@@ -6,8 +6,8 @@
 # kit_pm_field, and both judge whether a value is filled through kit_pm_blank, so the two can
 # never disagree about either. The channel's path is read from that line by kit_pm_channel_token,
 # and kit_pm_channel_dir judges whether it is a directory; ask.sh, register-commit.sh and
-# check-board.sh's answered-question arm share both, and kit_answer_present decides whether a
-# question file holds an answer, so the two readers of an `**Answer` line cannot disagree.
+# check-board.sh's answered-question arm share both, and kit_answer_state reads a question file's
+# answer per point (kit_answer_present is its wrapper), so no two readers of an answer can disagree.
 #
 # kit_pm_field <marker-regex> <file>
 #   Reads the FIRST line in <file> matching <marker-regex> (an awk ERE, the same shape both
@@ -34,17 +34,110 @@ kit_pm_field() {
     }' "$2"
 }
 
+# kit_answer_state [file]
+#   Reads a question file (stdin when no file is given) by process/contracts/ask.md § 5a, the format's one
+#   home, and prints `P<n><TAB><state>` per point in the order the question lists them; the states are § 5a's.
+#   Returns 2 when the file cannot be read.
+kit_answer_state() {
+  local rows k v rest n=0 lead="" closed="" hid="" qid="" i j st seen
+  local labels=() texts=()
+  # One pass buffers the file; END reads it around the LAST `**To answer:**` line, the file's own (ask.sh writes it last):
+  # the id (the FIRST `**Question id:**`, as kit_pm_field reads a field) and the points above it, the answer below it.
+  rows="$(LC_ALL=C awk '
+    function flush() { if (cur != "") print "T\t" cur "\t" buf; else if (buf != "") print "X\t" buf; buf = "" }
+    function add(s) { gsub(/[ \t]+/, " ", s); sub(/^ /, "", s); sub(/ $/, "", s); if (s != "") buf = (buf == "" ? s : buf " " s) }
+    { sub(/\r$/, ""); l[NR] = $0 }
+    /^\*\*To answer:\*\*/ { ta = NR }
+    END {
+      lim = ta ? ta : NR + 1
+      for (i = 1; i < lim; i++) if (l[i] ~ /^\*\*Question id:\*\*/) { s = l[i]; sub(/^\*\*Question id:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print "Q\t" s; break }
+      for (i = 1; i < lim; i++) if (l[i] ~ /^\*\*Points:\*\*/) break
+      for (i++; i < lim; i++) {
+        if (l[i] ~ /^[ \t]*$/ && !np) continue
+        if (l[i] !~ /^- \*\*P[0-9]+:\*\*/) break
+        s = l[i]; sub(/^- \*\*/, "", s); sub(/:\*\*.*/, "", s); print "L\t" s; np++
+      }
+      if (!ta) { print "B\tnone"; exit }
+      h = 0; for (i = ta + 1; i <= NR; i++) if (l[i] ~ /^\*\*Answer/) h = i
+      if (!h) { print "B\tnone"; exit }
+      # The header closes at the first `**` after `**Answer`; an `**Answer (pending` line has none.
+      r = substr(l[h], 9); c = index(r, "**")
+      if (!c) { print "B\tunclosed"; exit }
+      print "B\tclosed"
+      hd = substr(r, 1, c - 1); sub(/:$/, "", hd)
+      if (match(hd, / to [^ ]+$/)) print "H\t" substr(hd, RSTART + 4)
+      else print "H\t"
+      t = substr(r, c + 2); sub(/^:/, "", t)
+      cur = ""; buf = ""; add(t)
+      for (i = h + 1; i <= NR; i++) {
+        if (match(l[i], /^[ \t]*P[0-9]+:/)) { flush(); s = substr(l[i], 1, RLENGTH); gsub(/[ \t:]/, "", s); cur = s; add(substr(l[i], RLENGTH + 1)) }
+        else add(l[i])
+      }
+      flush()
+    }' ${1+"$1"})" || return 2   # return-class: internal
+  # The points, each once: a label is read literally, and a duplicate line names its point again.
+  while IFS=$'\t' read -r k v rest; do
+    case "$k" in
+      Q) qid="$v" ;;
+      L) seen=""; j=0
+         while [ "$j" -lt "${#labels[@]}" ]; do [ "${labels[$j]}" != "$v" ] || seen=1; j=$((j + 1)); done
+         [ -n "$seen" ] || { labels[${#labels[@]}]="$v"; texts[${#texts[@]}]=""; } ;;
+      B) closed="$v" ;;
+      H) hid="H$v" ;;
+    esac
+  done <<ROWS_EOF
+$rows
+ROWS_EOF
+  [ "${#labels[@]}" -gt 0 ] || { labels=(P1); texts=(""); }
+  n="${#labels[@]}"
+  # The per-point text, and the text on no point of this question (a `P<n>:` the question does not list joins it).
+  while IFS=$'\t' read -r k v rest; do
+    case "$k" in
+      T) i=0; st=""
+         while [ "$i" -lt "$n" ]; do
+           if [ "${labels[$i]}" = "$v" ]; then texts[$i]="${texts[$i]:+${texts[$i]} }$rest"; st=1; fi
+           i=$((i + 1))
+         done
+         [ -n "$st" ] || lead="${lead:+$lead }$v: $rest" ;;
+      X) lead="${lead:+$lead }$v" ;;
+    esac
+  done <<ROWS_EOF
+$rows
+ROWS_EOF
+  kit_pm_blank "$lead" && lead=""
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    # v2 (an id): a header naming no id is no answer to this question, and one naming another's is wrong-id.
+    if [ -n "$qid" ] && [ "$closed" = closed ] && [ "$hid" != "H$qid" ]; then
+      if [ "$hid" = H ]; then st=open; else st=wrong-id; fi
+    elif [ "$closed" != closed ]; then st=open
+    elif ! kit_pm_blank "${texts[$i]}"; then st=answered
+    elif [ -n "$lead" ] && [ "$n" -eq 1 ]; then st=answered
+    elif [ -n "$lead" ]; then st=ambiguous
+    else st=open; fi
+    printf '%s\t%s\n' "${labels[$i]}" "$st"
+    i=$((i + 1))
+  done
+}
+
 # kit_answer_present [file]
-#   Prints 1 when a question file (stdin when no file is given) carries an answer: a line opening
-#   `**Answer` AFTER the file's own `**To answer:**` line, the one scripts/ask.sh writes below the
-#   question. Text above that line is the question's, and anything quoted into a question can open a
-#   line the same way, so only the block added below it counts. The last such line is the file's own
-#   (ask.sh writes it last). Prints nothing otherwise, and nothing for a file with no such line.
+#   Prints 1 when a question file (stdin when no file is given) carries an answer, nothing otherwise.
+#   A v2 file (kit_answer_state's) carries one when a point reads answered. A v1 file reads as it always
+#   has: a line opening `**Answer` AFTER the file's own `**To answer:**` line carries one, even a
+#   placeholder or an unclosed one, because the callers that will read the state instead each move to
+#   kit_answer_state in a change of their own.
 kit_answer_present() {
-  awk '
+  local in
+  in="$(cat ${1+-- "$1"})" || return 2   # return-class: internal
+  # v2 is a `**Question id:**` line above the LAST `**To answer:**` line, as kit_answer_state reads it.
+  if printf '%s\n' "$in" | awk '!q && /^\*\*Question id:\*\*/ { q = NR } /^\*\*To answer:\*\*/ { ta = NR } END { exit !(q && (!ta || q < ta)) }'; then
+    printf '%s\n' "$in" | kit_answer_state | awk -F'\t' '$2 == "answered" { print 1; exit }'
+    return 0
+  fi
+  printf '%s\n' "$in" | awk '
     /^\*\*To answer:\*\*/ { open = 1; found = 0; next }
     open && /^\*\*Answer/ { found = 1 }
-    END { if (found) print 1 }' ${1+"$1"}
+    END { if (found) print 1 }'
 }
 
 # kit_pm_channel_token <channel-line-value>

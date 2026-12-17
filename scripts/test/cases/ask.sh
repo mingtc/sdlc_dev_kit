@@ -2864,3 +2864,122 @@ case_ask_reads_the_decision_id_shape_from_the_declared_registers() {
   finish "ask.sh holds --decision to the id shape REGISTERS declares for DECISIONS.md (a custom shape asks, the default shape is then refused, a space or newline is refused), and to letters, a hyphen and digits where nothing is declared"
   teardown
 }
+
+# =============================================================================
+# CASE — kit_answer_state READS A QUESTION FILE PER POINT, AND kit_answer_present READS A v1 FILE AS IT ALWAYS HAS.
+#   lib/pm-field.sh's kit_answer_state is the one reader of an answer (process/contracts/ask.md § 5a): one `P<n><TAB><state>` line a point.
+#   (open-skeleton) a v2 file whose answer block is ask.sh's unfilled skeleton: every point open;
+#   (answered) a v2 file answered per point: each point answered, and one left as the placeholder stays open;
+#   (ambiguous) a bare `yes` to a two-point question: both points ambiguous; a `P3:` the question does not list makes the unanswered P2 ambiguous;
+#   (wrong-id) a block whose header names another question's id: every point wrong-id;
+#   (unclosed) an `**Answer (pending` line: open, in v1 and v2;
+#   (placeholder-v1) a v1 file holding ask.sh's placeholder block: open; a real one: answered; none: open;
+#   (stdin) the reader reads stdin as it reads a file;
+#   (pin-v1) kit_answer_present on every v1 fixture prints what the function it replaced printed (a placeholder or unclosed line still counts),
+#            because each caller moves to the state reader in a change of its own;
+#   (v2-wrapper) kit_answer_present on a v2 file prints 1 exactly when a point reads answered;
+#   (quoted-to-answer) a question that quotes a `**To answer:**` (and an answer below it) above the file's own: the quote is the question's text,
+#            in v1 and v2, and the points listed after it are still read;
+#   (quoted-id) a question that quotes another `**Question id:**`: the file's id is its first, so a block naming the quoted one is wrong-id;
+#   (blank-point) a `P1:` with nothing after it is open; (crlf) CRLF line ends read as LF; (labels) a repeated label is one point, and a
+#            label is read as written (P1 and P3, no P2); (no-id) a v2 header naming no id is open; (v1-headers) every header form a v1 file
+#            used (`**Answer:**`, nested parentheses) is closed, as in a v2 header; (bold) a bolded `**P1:** yes` is on no point's line: ambiguous.
+# =============================================================================
+_as_old_present() {  # the reader kit_answer_present was before kit_answer_state, verbatim: the pin's operand
+  awk '
+    /^\*\*To answer:\*\*/ { open = 1; found = 0; next }
+    open && /^\*\*Answer/ { found = 1 }
+    END { if (found) print 1 }' ${1+"$1"}
+}
+case_answer_state_reads_each_point_and_the_v1_wrapper_is_unchanged() {
+  cf_reset
+  local L="kit_answer_state reads a question file per point (open, answered, ambiguous, wrong-id; the skeleton, a placeholder and an unclosed line are open) from a file or stdin, and kit_answer_present prints for every v1 file what its old reader printed and for a v2 file 1 exactly when a point is answered"
+  local lib="$REAL_SCRIPTS/lib" d f got want
+  [ -f "$lib/pm-field.sh" ] || { cf "scripts/lib/pm-field.sh is not in this tree"; finish "$L"; return; }
+  d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _as_v2() {  # <file> <answer block…> — a two-point v2 question, then the block
+    local o="$1"; shift
+    printf '# Question from QA, 2026-12-14T090000Z\n\n**Question id:** Q-20261214T090000Z-QA\n**Asker:** QA\n**Parks card:** ABC-12 (P1)\n**Question:** Two things.\n\n**Points:**\n- **P1:** Drop the column? *Default: keep it.*\n- **P2:** Is 30 days final? *Default: yes.*\n\n**To answer:** edit the block at the end.\n\n' > "$d/$o"
+    printf '%s\n' "$@" >> "$d/$o"
+  }
+  _as_v2 skel.md '**Answer (<YYYY-MM-DD>, <who>) to Q-20261214T090000Z-QA:**' 'P1: <yes | no | your words>' 'P2: <yes | no | your words>'
+  _as_v2 p1.md '**Answer (2026-12-15, owner) to Q-20261214T090000Z-QA:**' 'P1: no, keep it' '  until the Q1 migration' 'P2: <yes | no | your words>'
+  _as_v2 both.md '**Answer (2026-12-15, owner) to Q-20261214T090000Z-QA:**' 'P1: no' 'P2: yes'
+  _as_v2 bare.md '**Answer (2026-12-15, owner) to Q-20261214T090000Z-QA:** yes'
+  _as_v2 p3.md '**Answer (2026-12-15, owner) to Q-20261214T090000Z-QA:**' 'P1: no' 'P3: yes'
+  _as_v2 wrong.md '**Answer (2026-12-15, owner) to Q-20261213T120000Z-PM:**' 'P1: no' 'P2: yes'
+  _as_v2 unc2.md '**Answer (pending to Q-20261214T090000Z-QA' 'P1: no' 'P2: yes'
+  printf '# Question from QA, t\n\n**Question id:** Q-2-QA\n**Question:** One thing?\n\n**To answer:** edit the block at the end.\n\n**Answer (2026-12-15, owner) to Q-2-QA:** yes\n' > "$d/single.md"
+  printf '# Question from QA, t\n\n**Asker:** QA\n**Question:** Ok?\n\n**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`.\n' > "$d/v1open.md"
+  { cat "$d/v1open.md"; printf '\n**Answer (2026-12-15, owner):** yes\n'; } > "$d/v1ans.md"
+  { cat "$d/v1open.md"; printf '\n**Answer (2026-12-15, owner)**: no, and here is why\n'; } > "$d/v1ans2.md"
+  { cat "$d/v1open.md"; printf '\n**Answer (<YYYY-MM-DD>, <who>):** <the answer>\n'; } > "$d/v1ph.md"
+  { cat "$d/v1open.md"; printf '\n**Answer (pending\nyes\n'; } > "$d/v1unc.md"
+  printf '# Question from QA, t\n\n**Question:** Quotes a line:\n**Answer (2026-01-01, x):** quoted\n\n**To answer:** add one block at the very end.\n' > "$d/v1quoted.md"
+  _as_v2q() {  # <file> <question body line…> -- <answer block…> — a v2 question with the given body, then the block
+    local o="$1" b=""; shift
+    while [ "$#" -gt 0 ] && [ "$1" != -- ]; do b="$b$1"$'\n'; shift; done; shift
+    printf '# Question from QA, t\n\n**Question id:** Q-A\n%s\n**To answer:** edit the block at the end.\n\n' "$b" > "$d/$o"
+    printf '%s\n' "$@" >> "$d/$o"
+  }
+  _as_v2q qta1.md '**Question:** Should it read like this?' '```' '**To answer:** edit' '**Answer (2026-01-01, x):** quoted' '```' 'Or another way?' -- '**Answer (<YYYY-MM-DD>, <who>) to Q-A:**' 'P1: <yes | no | your words>'
+  _as_v2q qta2.md '**Question:** template:' '```' '**To answer:** x' '```' '' '**Points:**' '- **P1:** one' '- **P2:** two' -- '**Answer (2026-12-15, o) to Q-A:** yes'
+  printf '# Question from QA, t\n\n**Question:** Like this?\n**To answer:** x\n**Answer (d, o):** quoted\nmore\n\n**To answer:** add one block at the very end.\n\n**Answer (<YYYY-MM-DD>, <who>):** <the answer>\n' > "$d/v1qta.md"
+  _as_v2q qid.md '**Question:** Two things.' '' 'Quoted from another:' '**Question id:** Q-B' '' '**Points:**' '- **P1:** one' '- **P2:** two' -- '**Answer (2026-12-15, o) to Q-B:**' 'P1: yes' 'P2: yes'
+  _as_v2q blankp.md '**Points:**' '- **P1:** a' '- **P2:** b' -- '**Answer (2026-12-15, o) to Q-A:**' 'P1:' 'P2: yes'
+  _as_v2q dup.md '**Points:**' '- **P1:** a' '- **P1:** b' -- '**Answer (2026-12-15, o) to Q-A:**' 'P1: yes'
+  _as_v2q gap.md '**Points:**' '- **P1:** a' '- **P3:** b' -- '**Answer (2026-12-15, o) to Q-A:**' 'P1: yes' 'P2: no'
+  _as_v2q noid.md '**Points:**' '- **P1:** a' '- **P2:** b' -- '**Answer (2026-12-15, o):**' 'P1: yes' 'P2: yes'
+  _as_v2q nested.md '**Question:** One?' -- '**Answer (2026-12-15, Ming (owner)) to Q-A:** yes'
+  _as_v2q bold.md '**Points:**' '- **P1:** a' '- **P2:** b' -- '**Answer (2026-12-15, o) to Q-A:**' '**P1:** yes' '**P2:** no'
+  sed 's/$/'$'\r''/' "$d/p1.md" > "$d/crlf.md"
+  { cat "$d/v1open.md"; printf '\n**Answer:** yes\n'; } > "$d/v1noparen.md"
+  { cat "$d/v1open.md"; printf '\n**Answer (2026-12-15, Ming (owner)):** yes\n'; } > "$d/v1nested.md"
+  _as_row() {  # <row> <file> <want, the states joined by spaces>
+    got="$(bash -c '. "$1/pm-field.sh" && kit_answer_state "$2"' _ "$lib" "$d/$2" 2>&1 | tr '\t\n' ': ' | sed 's/ $//')"
+    [ "$got" = "$3" ] || cf "($1) $2 read '$got', want '$3'"
+  }
+  _as_row open-skeleton skel.md 'P1:open P2:open'
+  _as_row answered both.md 'P1:answered P2:answered'
+  _as_row answered p1.md 'P1:answered P2:open'
+  _as_row answered single.md 'P1:answered'
+  _as_row ambiguous bare.md 'P1:ambiguous P2:ambiguous'
+  _as_row ambiguous p3.md 'P1:answered P2:ambiguous'
+  _as_row wrong-id wrong.md 'P1:wrong-id P2:wrong-id'
+  _as_row unclosed unc2.md 'P1:open P2:open'
+  _as_row unclosed v1unc.md 'P1:open'
+  _as_row placeholder-v1 v1ph.md 'P1:open'
+  _as_row placeholder-v1 v1ans.md 'P1:answered'
+  _as_row placeholder-v1 v1ans2.md 'P1:answered'
+  _as_row placeholder-v1 v1open.md 'P1:open'
+  _as_row placeholder-v1 v1quoted.md 'P1:open'
+  _as_row quoted-to-answer qta1.md 'P1:open'
+  _as_row quoted-to-answer qta2.md 'P1:ambiguous P2:ambiguous'
+  _as_row quoted-to-answer v1qta.md 'P1:open'
+  _as_row quoted-id qid.md 'P1:wrong-id P2:wrong-id'
+  _as_row blank-point blankp.md 'P1:open P2:answered'
+  _as_row crlf crlf.md 'P1:answered P2:open'
+  _as_row labels dup.md 'P1:answered'
+  _as_row labels gap.md 'P1:answered P3:ambiguous'
+  _as_row no-id noid.md 'P1:open P2:open'
+  _as_row v1-headers v1noparen.md 'P1:answered'
+  _as_row v1-headers v1nested.md 'P1:answered'
+  _as_row v1-headers nested.md 'P1:answered'
+  _as_row bold bold.md 'P1:ambiguous P2:ambiguous'
+  got="$(bash -c '. "$1/pm-field.sh" && kit_answer_state' _ "$lib" < "$d/p1.md" 2>&1 | tr '\t\n' ': ' | sed 's/ $//')"
+  [ "$got" = 'P1:answered P2:open' ] || cf "(stdin) p1.md on stdin read '$got', want 'P1:answered P2:open'"
+  for f in v1open.md v1ans.md v1ans2.md v1ph.md v1unc.md v1quoted.md v1qta.md v1noparen.md v1nested.md; do
+    want="$(_as_old_present "$d/$f")"
+    got="$(bash -c '. "$1/pm-field.sh" && kit_answer_present "$2"' _ "$lib" "$d/$f" 2>&1)"
+    [ "$got" = "$want" ] || cf "(pin-v1) kit_answer_present $f printed '$got', its old reader '$want'"
+    got="$(bash -c '. "$1/pm-field.sh" && kit_answer_present' _ "$lib" < "$d/$f" 2>&1)"
+    [ "$got" = "$want" ] || cf "(pin-v1) kit_answer_present on stdin, $f, printed '$got', its old reader '$want'"
+  done
+  [ "$(_as_old_present "$d/v1ph.md")$(_as_old_present "$d/v1unc.md")" = 11 ] || _fixture_die "${FUNCNAME[0]}: the pin's operand no longer counts a placeholder or an unclosed line, so the pin rows would not tell the two readers apart"
+  for f in skel.md:'' bare.md:'' wrong.md:'' unc2.md:'' qta1.md:'' qid.md:'' noid.md:'' p1.md:1 both.md:1 single.md:1; do
+    got="$(bash -c '. "$1/pm-field.sh" && kit_answer_present "$2"' _ "$lib" "$d/${f%%:*}" 2>&1)"
+    [ "$got" = "${f#*:}" ] || cf "(v2-wrapper) kit_answer_present ${f%%:*} printed '$got', want '${f#*:}'"
+  done
+  rm -rf "${d:?}"
+  finish "$L"
+}
