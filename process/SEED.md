@@ -69,11 +69,12 @@ line (§ Who answers when nobody is watching), or `scripts/ask.sh` has nothing t
 ```
 
 It writes your values into the files that are yours, creates the board, wires the git hooks path and then **proves the result with a
-self-check**. (The Claude Code hooks are wired by default: this run copies `.claude/settings.json.example` to `.claude/settings.json` unless you pass `--no-hooks`;
-turning them on after that is `process/MANUAL.md` § The default path is lite.) A second run **refuses**; so does a run against a repository that has already lived.
+self-check**. (The Claude Code hooks are wired by default: this run copies `.claude/settings.json.example` to `.claude/settings.json` unless you pass `--no-hooks`. To turn them on after a `--no-hooks` run, in your own terminal, at the project root, run
+`cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve the prompt, if an
+interactive session shows one. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
 
 **`--gate-command` is for this run only, and that matters HERE because of the order of operations.**
-A re-run refuses and there is no resume path, so a project extracting an existing tool — which may
+There is no resume path (a re-run refuses, above), so a project extracting an existing tool — which may
 not have settled its gate command by the time it stamps — cannot come back for the flag later. **Omit
 it and declare your gates by hand in `scripts/verify.sh`'s `GATES` table instead.** That is a
 supported route and not a fallback: what the landing gate requires is an **executable, committed gate
@@ -210,8 +211,7 @@ it to rewrite, so write your own prefix into the blanks.
 `requirements/CORPUS.md` and `DECISIONS.md` state a **pattern vs instance** split at the top: what is
 **format law** (and travels) versus what is one project's **content** (and never does).
 `progress.skeleton.md` draws the same line in its own vocabulary instead — *"TWO SHAPES BELOW ARE
-REQUIRED, NOT STYLISTIC"*, and fill the blanks but keep everything else byte-for-byte — so do not
-go looking for that phrase there.
+REQUIRED, NOT STYLISTIC"*, and fill the blanks but keep everything else byte-for-byte.
 
 **Not day-one concerns:** [`launch-pack.template.md`](templates/launch-pack.template.md) and
 [`run-report.template.md`](templates/run-report.template.md) (a run spanning more issues than one session holds), and a dogfooding
@@ -237,8 +237,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
 - **every file's disposition is discharged** — no `FILL` file still holds an `<angle bracket>` blank
   (a code sample's usage placeholders, like `tool <file>`, are not blanks), and every
   `DELETE-IF-UNUSED` member has been either removed or kept **on purpose**, recorded in
-  `process/LOCAL-PROCEDURES.md` in step 8's exact form above — a decision you record rather than a
-  question you leave open. The axis and its members are
+  `process/LOCAL-PROCEDURES.md` in step 8's exact form above. The axis and its members are
   [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md); this bullet is that list, read as
   a checklist;
 - **`.gitignore`'s build section and `.env.example`'s credential block no longer carry their
@@ -264,8 +263,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
   watching; `[g]` reports it unfilled until then;
 - `process/LOCAL-PROCEDURES.md` exists and holds **every kit contradiction day one resolved**
   (step 8's closing act — two lines is a pass; zero means they went into someone's head) — **and,
-  if sessions here will ever run in parallel, the standing-obligations line step 8 seeds**, because
-  that one cannot be carried by a prompt;
+  if sessions here will ever run in parallel, the standing-obligations line step 8 seeds** (its section says why);
 - **`PRD-001` exists** (step 6) and the first issue cites it;
 - **the model ladder's rows in `process/MODELS.md` are filled.** `./scripts/set-models.sh` fills
   them (what it writes: `process/contracts/model-provisioning-seam.md`);

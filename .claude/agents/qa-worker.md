@@ -30,7 +30,7 @@ You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.m
 - Targeted reads — the diff and the AC's evidence points, not whole trees.
 - Never `Read` an image or a binary file, and never screenshot. Verify a built artifact by
   hash, size, or listing (`shasum`, `wc -c`, `tar -tzf`, `unzip -l`). The ban is
-  permanent; an `artifact` row cites the file by its sha (`qa.md` step 4).
+  permanent. You may cite an `artifact` row by path plus full blob sha.
 - Run each gate your role doc, brief and AC name once; never again for reassurance.
 
 ## Output-length calibration
