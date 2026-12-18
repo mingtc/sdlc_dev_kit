@@ -18,11 +18,15 @@
 # ANOTHER SESSION'S COMMIT. Two calls running at once both see a commit appear, and both used to claim
 # it: ambiguous, so the landing refused it. Where the two calls are two SESSIONS the git record settles
 # it: githooks/post-commit wrote refs/kit-agent-git/<sha> inside the committing call, before any post
-# runs, keyed by the committer's lineage (kit_agent_lineage_key), and this hook has a lineage of its own,
-# the same session process. A post whose own key is stable skips a commit whose git record holds a stable
-# key and not its own. Anything less certain claims as before: no git record, an `unstable` one, or an
-# unstable key here (a session younger than ten minutes, a per-call launcher). Two agents of ONE session
-# share a key, so their overlapping calls still both claim and the landing still refuses the commit.
+# runs, keyed by the committer's lineage (kit_agent_lineage_key) with every stable ancestor's key beneath
+# it (`lineage=` lines), and this hook has a lineage of its own, the same session process. A post whose own
+# key is stable skips a commit whose git record holds a stable key when its own is none of the record's
+# keys. So a commit this session made through a long-lived program (a `make` older than ten minutes, whose
+# key is the identity) is still claimed: the session's key is on its lineage. Anything less certain claims
+# as before: no git record, an `unstable` one, or an unstable key here (a session younger than ten minutes,
+# a per-call launcher). Two agents of ONE session share a key, so their overlapping calls still both claim
+# and the landing still refuses the commit.
+#
 # It rewrites nothing, blocks nothing and prints nothing: all output is discarded and it always
 # exits 0, so a defect here can never stop a Bash call. A payload it cannot read records nothing.
 set -u
@@ -95,14 +99,14 @@ case "$mode" in
               done | grep -E '^[0-9a-f]+ (commit( \((amend|initial|merge)\))?|cherry-pick|revert|am|[a-z -]*rebase[a-z -]* \((pick|reword|edit|squash|fixup|continue)\)): ' \
                    | cut -d' ' -f1 | sort -u)"
       own=""   # this hook's lineage key, read once and only for a commit that has a git record
-      _another_session() {   # <sha> — 0 when <sha>'s git record holds a stable lineage key and not this hook's own
+      _another_session() {   # <sha> — 0 when <sha>'s git record holds a stable lineage key and this hook's own key is none of its keys
         local body line other=1
         body="$(git cat-file blob "$KIT_AGENT_GIT_NS/$1" 2>/dev/null)" || return 1
         [ -n "$own" ] || own="$(kit_agent_lineage_key "$$")"
         [ "$own" != unstable ] || return 1
         while IFS= read -r line; do
           case "$line" in
-            "agent=git session=$own") return 1 ;;
+            "agent=git session=$own"|"lineage=$own") return 1 ;;
             "agent=git session=unstable") ;;
             "agent=git session="?*) other=0 ;;
           esac

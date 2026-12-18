@@ -13,9 +13,10 @@
 # unrecorded rather than guessing. A call of another session does not claim a commit whose git record
 # holds a stable lineage key not its own (the hook says how), so where that record can tell, the ambiguity left is two agents of one session.
 #
-#   kit_agent_claim <repo> <sha> <agent> <session>
-#     Adds this agent's line to <sha>'s record (creating it). Compare-and-swap on the ref, so two
-#     writers at once never lose a line. Returns non-zero only when every attempt lost the race.
+#   kit_agent_claim <repo> <sha> <agent> <session> [<namespace> [<more lines>]]
+#     Adds this agent's line to <sha>'s record (creating it), and <more lines> with it (the git
+#     record's `lineage=` lines). Compare-and-swap on the ref, so two writers at once never lose a
+#     line. Returns non-zero only when every attempt lost the race.
 #
 #   kit_agent_of <repo> <sha>
 #     Prints the DISTINCT identities recorded for <sha>, one `agent=<id> session=<id>` line each:
@@ -59,7 +60,9 @@
 # foreground limit), so the key is `unstable`, which reads as UNRUNNABLE and never as a second agent. Long-lived shared ancestors (a tmux server, an editor's pty host, the extension host when a human
 # commits from its terminal) make two terminals share a key and fail closed; a Windows-hosted harness with WSL as its shell has no stable ancestor at all (a fresh Relay for each call) and reads
 # UNRUNNABLE, its route being the Claude hook record or the two variables. kit_agent_of reads the Claude record alone where a commit has one (it separates legs by agent id) and the git record
-# only where it has none, so the two namespaces are never mixed in one comparison.
+# only where it has none, so the two namespaces are never mixed in one comparison. Beneath a stable `agent=git` line the record also holds one `lineage=<key>` line for every ancestor on the
+# chain that is old enough to have a key (kit_agent_lineage_keys). No identity reader takes them (each reads `agent=<id> session=<id>` lines alone); the Claude hook's post reads them to tell its
+# own session's commit, made through a long-lived program such as `make` whose key is the identity, from another session's.
 
 # The hat file's path is named in a refusal below; lib/hat-file.sh is its one definition. Sourcing it twice is harmless.
 # shellcheck source=hat-file.sh
@@ -71,13 +74,14 @@ KIT_AGENT_GIT_NS="refs/kit-agent-git"
 KIT_AGENT_GIT_REMOTE_NS="refs/kit-agent-git-remote"
 
 kit_agent_claim() {
-  local repo="$1" sha="$2" agent="$3" session="$4" ns="${5:-$KIT_AGENT_NS}" ref old body blob try=0
+  local repo="$1" sha="$2" agent="$3" session="$4" ns="${5:-$KIT_AGENT_NS}" extra="${6:-}" ref old body blob try=0
   ref="$ns/$sha"
   while [ "$try" -lt 5 ]; do
     try=$((try + 1))
     old="$(git -C "$repo" rev-parse -q --verify "$ref" 2>/dev/null || true)"
     body="$( { [ -z "$old" ] || git -C "$repo" cat-file blob "$old" 2>/dev/null
-               printf 'agent=%s session=%s\n' "$agent" "$session"; } | sort -u )"
+               printf 'agent=%s session=%s\n' "$agent" "$session"
+               [ -z "$extra" ] || printf '%s\n' "$extra"; } | sort -u )"
     blob="$(printf '%s\n' "$body" | git -C "$repo" hash-object -w --stdin 2>/dev/null)" || return 1   # return-class: internal
     [ "$blob" != "$old" ] || return 0
     git -C "$repo" update-ref "$ref" "$blob" "$old" 2>/dev/null && return 0
@@ -138,8 +142,10 @@ _kit_agent_ids_in() {
   done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u
 }
 
-kit_agent_lineage_key() {
-  local pid="$1" i=0 row ppid l1 l2 l3 l4 l5 comm base e d h m sec age host
+# _kit_agent_walk <pid> <first|all> — the walk behind both functions below. `first` prints the key of the nearest ancestor that is not a shell, git or a transparent wrapper, and nothing (status 1)
+# where that ancestor is younger than 600 s or there is no machine id. `all` goes on past each ancestor to the end of the chain and prints the key of EVERY such ancestor that is old enough, nearest first.
+_kit_agent_walk() {
+  local pid="$1" all="$2" i=0 row ppid l1 l2 l3 l4 l5 comm base e d h m sec age host="" found=1
   while [ "$i" -lt 40 ] && [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null; do
     i=$((i + 1))
     row="$(_kit_agent_ps -o ppid=,lstart=,comm= -p "$pid" 2>/dev/null || true)"
@@ -160,13 +166,27 @@ kit_agent_lineage_key() {
       *) sec="$e" ;;
     esac
     age=$(( 10#${d:-0} * 86400 + 10#${h:-0} * 3600 + 10#${m:-0} * 60 + 10#${sec:-0} )) 2>/dev/null || break
-    [ "$age" -ge 600 ] || break
-    host="$(_kit_agent_machine_id)"
-    [ -n "$host" ] || break
-    printf '%s@%s_%s_%s_%s_%s@%s\n' "$pid" "$l1" "$l2" "$l3" "$l4" "$l5" "$host"
-    return 0
+    if [ "$age" -ge 600 ]; then
+      [ -n "$host" ] || host="$(_kit_agent_machine_id)"
+      [ -n "$host" ] || break
+      printf '%s@%s_%s_%s_%s_%s@%s\n' "$pid" "$l1" "$l2" "$l3" "$l4" "$l5" "$host"; found=0
+      [ "$all" = all ] || return 0
+    else
+      [ "$all" = all ] || break
+    fi
+    pid="$ppid"
   done
-  printf 'unstable\n'
+  return "$found"
+}
+
+kit_agent_lineage_key() {
+  _kit_agent_walk "$1" first || printf 'unstable\n'
+}
+
+# kit_agent_lineage_keys <pid> — the key of every ancestor of <pid> that is old enough to be one, nearest first (nothing where there is none). The post-commit hook writes them beneath a stable
+# identity as `lineage=<key>` lines, so a Claude hook can tell its own session's commit made through a long-lived program (whose own key is the identity) from another session's.
+kit_agent_lineage_keys() {
+  _kit_agent_walk "$1" all || true
 }
 
 # kit_agent_git_identity <pid> — the line `agent=<id> session=<id>` the post-commit hook writes for a commit made under <pid>: the harness's own KIT_SESSION_ID (with KIT_AGENT_ID, `main` where unset)
