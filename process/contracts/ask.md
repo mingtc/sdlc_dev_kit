@@ -152,7 +152,7 @@ This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_s
   always the one it answers: it prints each answer verbatim with the file it follows, for the principal to attach,
   and leaves the source as it is.
 
-A v1 file whose question text quotes a `**Question id:**` line at the start of a line is read as v2, and its answer as open.
+A file is v2 by its own `**Question id:**` line, one above its last `**To answer:**`, above its first `**Question:**` line and outside a ``` fence (`kit_question_is_v2`): a v1 file whose text quotes an id line stays v1.
 
 The file's own `**To answer:**` line is its last one: the id and the points are read above it, and the
 answer below it, from its last `**Answer` line. Anything a question quotes (an answer, a `**To answer:**`, an

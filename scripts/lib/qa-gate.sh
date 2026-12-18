@@ -715,10 +715,9 @@ _qav_artifact_events() {
   done
 }
 
-# _qav_ruling_v2 <block file> — true when the block is a v2 question (process/contracts/ask.md § 5a): a `**Question id:**` line above its LAST `**To answer:**`
-# line, the test lib/pm-field.sh's kit_answer_present makes. A v1 block is read by _qav_ruling_events' own path, as it always was.
+# _qav_ruling_v2 <block file> — true when the block is a v2 question (process/contracts/ask.md § 5a), by lib/pm-field.sh's kit_question_is_v2, the test kit_answer_present makes. A v1 block is read by _qav_ruling_events' own path, as it always was.
 _qav_ruling_v2() {
-  tr -d '\r' < "$1" | LC_ALL=C awk '!q && /^\*\*Question id:\*\*/ { q = NR } /^\*\*To answer:\*\*/ { ta = NR } END { exit !(q && (!ta || q < ta)) }'
+  kit_question_is_v2 "$1"
 }
 
 # _qav_ruling_v2_events <block file> <path> <card-id> — a v2 question read for the points THIS card parks. Prints `NOTMINE [<cards it parks>]` when no Parks line names the card,

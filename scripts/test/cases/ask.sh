@@ -3040,6 +3040,48 @@ case_answer_state_reads_each_point_and_the_v1_wrapper_is_unchanged() {
 }
 
 # =============================================================================
+# CASE — A v1 QUESTION THAT QUOTES A `**Question id:**` LINE STAYS v1.
+# process/contracts/ask.md § 5a: a file is v2 by its own `**Question id:**` line, above its last `**To answer:**`, above its first `**Question:**` line and outside a ``` fence
+# (lib/pm-field.sh's kit_question_is_v2, which kit_answer_present and qa-gate.sh's _qav_ruling_v2 both call). A v1 file whose text quotes an id line at the start of a line was read as v2,
+# its answer as open, and its ruling row refused. Rows, each through the two readers that decide it (kit_answer_present prints 1 exactly when an answer is present):
+#   (a) a v1 question quoting an id line in a ``` fence, answered below its own To answer: present, and not v2;
+#   (b) the same, the quote at column 0 below `**Question:**`, with no fence: present, not v2;
+#   (c) a v1 file with no `**Question:**` line and a fenced quote: present, not v2;
+#   (d) the (a) file unanswered: nothing present (the answer is still read as v1: a quoted `**Answer` line is no answer);
+#   (e) CONTROLS: a v2 file as ask.sh writes it, answered: present, v2; its skeleton: nothing present, v2; a v2 file with no `**Question:**` line: v2; a v2 file that also quotes another id below
+#       `**Question:**`: v2 and its answer present (the first id is the file's).
+# =============================================================================
+case_a_v1_question_that_quotes_a_question_id_line_stays_v1() {
+  cf_reset
+  local L="a v1 question that quotes a '**Question id:**' line at the start of a line (in a fence, or below its '**Question:**') is read as v1 by kit_answer_present and _qav_ruling_v2, and a real v2 file still reads as v2"
+  local lib="$REAL_SCRIPTS/lib" d got
+  [ -f "$lib/pm-field.sh" ] && [ -f "$lib/qa-gate.sh" ] || { cf "scripts/lib/pm-field.sh or qa-gate.sh is not in this tree"; finish "$L"; return; }
+  d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  printf '# Question from QA, t\n\n**Asker:** QA\n**Question:** Should it look like this?\n```\n**Question id:** Q-B\n```\n\n**To answer:** add one block at the very end of this file.\n\n**Answer (2026-12-15, owner):** yes\n' > "$d/a.md"
+  printf '# Question from QA, t\n\n**Asker:** QA\n**Question:** Quoted from another:\n**Question id:** Q-B\nIs that right?\n\n**To answer:** add one block at the very end of this file.\n\n**Answer (2026-12-15, owner):** yes\n' > "$d/b.md"
+  printf '# Question from QA, t\n\nShould it look like this?\n```\n**Question id:** Q-B\n```\n\n**To answer:** add one block at the very end of this file.\n\n**Answer (2026-12-15, owner):** yes\n' > "$d/c.md"
+  printf '# Question from QA, t\n\n**Asker:** QA\n**Question:** Should it look like this?\n```\n**Question id:** Q-B\n```\n\n**To answer:** add one block at the very end of this file.\n' > "$d/d.md"
+  printf '# Question from QA, t\n\n**Question id:** Q-A\n**Asker:** QA\n**Question:** One thing?\n\n**To answer:** fill the block below.\n\n**Answer (2026-12-15, owner) to Q-A:**\nP1: yes\n' > "$d/v2yes.md"
+  printf '# Question from QA, t\n\n**Question id:** Q-A\n**Asker:** QA\n**Question:** One thing?\n\n**To answer:** fill the block below.\n\n**Answer (<YYYY-MM-DD>, <who>) to Q-A:**\nP1: <yes | no | your words>\n' > "$d/v2skel.md"
+  printf '# Question from QA, t\n\n**Question id:** Q-A\n**Asker:** QA\n\n**To answer:** fill the block below.\n\n**Answer (2026-12-15, owner) to Q-A:**\nP1: yes\n' > "$d/v2noq.md"
+  printf '# Question from QA, t\n\n**Question id:** Q-A\n**Asker:** QA\n**Question:** Quoted from another:\n**Question id:** Q-B\nIs that right?\n\n**To answer:** fill the block below.\n\n**Answer (2026-12-15, owner) to Q-A:**\nP1: yes\n' > "$d/v2quote.md"
+  _qv_row() {  # <row> <file> <want present: 1 or ''> <want v2: yes or no>
+    got="$(bash -c '. "$1/refuse.sh"; . "$1/pm-field.sh"; . "$1/qa-gate.sh"; kit_answer_present "$2"; if _qav_ruling_v2 "$2"; then echo v2; else echo v1; fi' _ "$lib" "$d/$2" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+    [ "$got" = "$3" ] || cf "($1) $2 read '$got', want '$3'"
+  }
+  _qv_row a a.md '1 v1'
+  _qv_row b b.md '1 v1'
+  _qv_row c c.md '1 v1'
+  _qv_row d d.md 'v1'
+  _qv_row e v2yes.md '1 v2'
+  _qv_row e v2skel.md 'v2'
+  _qv_row e v2noq.md '1 v2'
+  _qv_row e v2quote.md '1 v2'
+  rm -rf "${d:?}"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — ask.sh WRITES A v2 QUESTION: ITS ID, ITS POINTS, THE CARDS PARKED ON THEM AND THE ANSWER BLOCK THE PRINCIPAL EDITS.
 # process/contracts/ask.md § 5a is the format; lib/pm-field.sh's kit_answer_state is its reader, and these rows read every written file through it.
 #   (a) a bare ask: `**Question id:**` is the file's stem, there is no points list, and the answer block (header naming the id, one `P1:` placeholder line) reads P1 open;
