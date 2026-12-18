@@ -5,7 +5,7 @@
 code: a screenshot, a render, a diff image, probe output. A `## QA Verdict` row cites one with the `artifact` evidence
 kind (`.claude/roles/qa.md` step 4) as `<path> <full blob sha>`. The card's directory also holds QA's mutants (§ Mutants, below).
 
-**Who commits what, and when — stated here once.** QA cites an image by its blob sha and never takes or reads one
+**Who commits what, and when — stated here once.** QA cites an image by its blob sha and never takes one, and reads one only where the card or the brief opts in (below)
 (`.claude/agents/qa-worker.md`). A human or the orchestrator compares the images, and QA records their result on the row, unless the cell check that reads the row states otherwise.
 **A card may opt in to QA reading an image**, by naming it as read by the reviewer (in the card, or in the brief that dispatches QA); the row's pointer then carries a quoted note of what the reviewer saw. The ban is the default because a read costs quota; an owner's screenshot is binding evidence, and a row resting on a description of it reviewed nothing. **No brief carries the seat's description of an image to a fresh-eyes leg**: the leg reads the image itself, or its row says it did not.
 A file is committed in one place, by Dev or the project's tooling, and which place depends on whether a QA row will cite it:

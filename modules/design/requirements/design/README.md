@@ -124,7 +124,7 @@ or desktop row of the same screen (symmetric). `gate1` and `gate2` hold one of t
   - `identical (image)`: it opened the pin PNG and the build PNG and compared them.
   - `identical (structure)`: it read the pinned screen file (`git show <pin>:<the row's .dc.html>`) against the build's source, and the
     same screens, states, elements, flow and copy are there. The cell check refuses this word unless the pin's canvas is a wireframe canvas in effect at the pin (read at the pin, as below).
-  - A seat that can do neither (`qa-worker` never reads an image, and the cell check refuses a structural read of any other canvas) does not write `identical`: it writes
+  - A seat that can do neither (`qa-worker` reads an image only where the card opts in, and the cell check refuses a structural read of any other canvas) does not write `identical`: it writes
     `diffs: <element ids>` for what it found, or asks.
 - **Dev makes both images at handoff**, so QA never has to. The pin copy is
   `git show <pin>:requirements/design/<canvas>/renders/<Screen>-<state>.png > dev/evidence/<card-id>/UX-NNN-<state>-pin.png`; the build image is a

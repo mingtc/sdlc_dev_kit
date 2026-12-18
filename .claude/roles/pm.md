@@ -11,7 +11,7 @@ When the work is about what to build and why, not how: stress-testing an idea, w
 
 ## Model & effort contract
 
-The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A worker spawned for the PM hat does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
+The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). A worker spawned for the PM hat does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
 
 ## Session start
 
@@ -67,7 +67,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 - [ ] Frontmatter complete: `id`, `type`, `title`, `size`, `prd`, `stories`, `branch`, `created_at`, `created_by`
 - [ ] Problem statement: one paragraph grounded in PROJECT.md
 - [ ] **Acceptance Criteria**: each independently testable by QA, every line carrying its `AC<n>` id (a PRD line with none gets one as it is copied)
-- [ ] Each AC is answerable `PASS` or `FAIL` on the tree or by a named ruling, never names `HUMAN_NEEDED` as its outcome (no landing takes it), and is split if it holds only when something exists (a device, a key, an account)
+- [ ] Each AC is answerable `PASS` or `FAIL` on the tree or by a named ruling, never names `HUMAN_NEEDED` as its outcome (no landing takes it), and is split if it holds only when something exists (a device, a key, an account): its optional part is its own card, or the AC is unconditional and the card parks on `ask.sh`
 - [ ] Out of scope: an explicit list; a line that removes part of an AC's population rewrites that AC, in the same change, while the card is still in `todo/` (a story whose cards are done is never edited: a change to it arrives as a new story)
 - [ ] Dependencies: code (`blocked_by: [<PREFIX>-NNN]`) and resource (infrastructure, fixtures, external services)
 - [ ] `branch:` — `feature/<PREFIX>-NNN-<slug>` (features/spikes/chores) or `fix/<PREFIX>-NNN-<slug>` (bugs)
@@ -92,6 +92,6 @@ A question only the principal can answer, and a denied tool call in an unattende
 
 - [ ] New issue files are in `progress/todo/` (or `blocked/` if blocked at creation) and new or changed PRDs under `requirements/`, all committed and pushed to the trunk.
 - [ ] A PRD whose every story has reached `qa_complete/` is set to `status: completed`, by the PM in the first session that sees the last story land.
-- [ ] The front door (`README.md`, `requirements/CORPUS.md`) re-read against what the product now does: a ruling that overturns a design leaves it describing the old plan, so amend those lines.
+- [ ] The front door (`README.md`, `requirements/CORPUS.md`) re-read against what the product now does, amending what a ruling that overturned a design left stale.
 - [ ] `progress.md` updated only for a strategic decision; PROJECT.md only if it is foundational; open questions in a PRD tagged with who answers (PM, Dev, stakeholder); a stakeholder-facing artifact saved under `docs/` and linked from `progress.md`.
 - [ ] The common close: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.
