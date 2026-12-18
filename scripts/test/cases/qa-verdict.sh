@@ -1632,7 +1632,9 @@ case_finish_pr_qa_verdict_pointers_are_checked_one_by_one() {
 # send-back to Dev; (g) a code pointer the branch lacks keeps the send-back. (h) In a project with CODE_GLOBS undeclared every
 # pointer is read at the tip as before, and the refusal says why and how to declare it. (i) A code line the trunk changed after
 # the branch was cut passes at the tip, and the landing then says, never refusing, that the table reads otherwise at the landed
-# commit; (e)'s landing, where nothing moved, says nothing of the kind.
+# commit; (e)'s landing, where nothing moved, says nothing of the kind. (j) A branch that adds `docs/*` to its own CODE_GLOBS
+# cannot move its own doc to the side it controls: the trunk's declaration decides, and the doc is refused. (h2) A trunk that
+# declares CODE_GLOBS empty on purpose reads every pointer at the tip, and the refusal says it was declared empty, not undeclared.
 # =============================================================================
 _qvt_card() {   # <id> <slug> <row> — a dev_complete card whose AC1 row is <row>, on a branch feature/<id>-work
   local f="$SB_WORK/progress/dev_complete/$1-$2.md"
@@ -1652,7 +1654,7 @@ _qvt_trunk_commit() {   # <message> <path>… — a commit on the trunk, pushed,
 case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_code() {
   cf_reset
   make_sandbox
-  local ida="$SB_PREFIX-731" idb="$SB_PREFIX-732" idc="$SB_PREFIX-733" idd="$SB_PREFIX-734" ide="$SB_PREFIX-735" idf="$SB_PREFIX-736" idg="$SB_PREFIX-737" idi="$SB_PREFIX-739"
+  local ida="$SB_PREFIX-731" idb="$SB_PREFIX-732" idc="$SB_PREFIX-733" idd="$SB_PREFIX-734" ide="$SB_PREFIX-735" idf="$SB_PREFIX-736" idg="$SB_PREFIX-737" idi="$SB_PREFIX-739" idj="$SB_PREFIX-740"
   local shot='screenshot bytes of the phone' note='owner report on the phone' one='alpha line one of the guide' two='beta line two of the guide'
   local eva="dev/evidence/$ida/AC1.txt" evb="dev/evidence/$idb/AC1.txt" sha rv out
   sha="$(printf '%s\n' "$shot" | git hash-object --stdin)"
@@ -1667,6 +1669,7 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _qvt_card "$ide" codetip "| AC1 | PASS | file:line | CHANGE735.txt:1 \"a real change\" |"
   _qvt_card "$idf" branchdoc "| AC1 | PASS | file:line | docs/branch-736.md:1 \"a record only the branch holds\" |"
   _qvt_card "$idg" codegone "| AC1 | PASS | file:line | CHANGE-gone-737.txt:1 \"a real change\" |"
+  _qvt_card "$idj" widened "| AC1 | PASS | file:line | docs/forged-740.md:1 \"a record the branch declared code\" |"
   _qvt_card "$idi" codemoved "| AC1 | PASS | file:line | CHANGEbase-739.txt:1 \"alpha code line of the base\" |"
   publish_sandbox
   local x
@@ -1677,6 +1680,15 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   git -C "$SB_WORK" add CHANGE736.txt docs/branch-736.md >/dev/null 2>&1
   sbcommit -q -m "[Dev] $idf: a change and a record" >/dev/null 2>&1 || _fixture_die "case 1073: (f)'s branch commit failed"
   git -C "$SB_WORK" push -q -u origin "feature/$idf-work" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  # (j)'s branch widens CODE_GLOBS to docs/* in its own config.sh, beside the doc it cites and a code change.
+  git -C "$SB_WORK" checkout -q -b "feature/$idj-work" "$SB_TRUNK" >/dev/null 2>&1
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "CHANGE*"' '  "docs/*"'
+  echo "a real change" > "$SB_WORK/CHANGE740.txt"; echo "a record the branch declared code" > "$SB_WORK/docs/forged-740.md"
+  git -C "$SB_WORK" add scripts/config.sh CHANGE740.txt docs/forged-740.md >/dev/null 2>&1
+  sbcommit -q -m "[Dev] $idj: a change, a record, and docs/* declared code" >/dev/null 2>&1 || _fixture_die "case 1073: (j)'s branch commit failed"
+  git -C "$SB_WORK" push -q -u origin "feature/$idj-work" >/dev/null 2>&1
+  git -C "$SB_WORK" show "origin/feature/$idj-work:scripts/config.sh" | grep -qF '"docs/*"' || _fixture_die "case 1073: (j)'s branch does not declare docs/* code"
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
   # After every branch is cut, QA's evidence and the owner's note reach the trunk, and the guide gains a line at its top.
   mkdir -p "$SB_WORK/dev/evidence/$ida" "$SB_WORK/dev/evidence/$idb"
@@ -1714,6 +1726,9 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _qvt_land "$idg"
   _qvp_refused "(g) a code pointer the branch lacks" "$idg" codegone qa-verdict-pointer-unresolved
   case "$_QVP_OUT" in *"send the card back to Dev"*) : ;; *) cf "(g) a code file missing from the branch lost its send-back to Dev: $(printf '%s' "$_QVP_OUT" | tr '\n' '|' | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-400)" ;; esac
+  _qvt_land "$idj"
+  _qvp_refused "(j) a doc the branch declared code in its own CODE_GLOBS" "$idj" widened qa-verdict-pointer-unresolved
+  case "$_QVP_OUT" in *"does not exist at origin/$SB_TRUNK: docs/forged-740.md:1"*) : ;; *) cf "(j) the doc was not read at the trunk: $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)" ;; esac
   _qvt_land "$idi"
   [ "$_QVP_RC" -eq 0 ] || cf "(i) a code line the trunk changed after the cut, true at the tip, was refused (exit $_QVP_RC): $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)"
   origin_has_path "progress/qa_complete/$idi-codemoved.md" || cf "(i) the card did not advance to qa_complete/"
@@ -1734,8 +1749,16 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _qvp_refused "(h) CODE_GLOBS undeclared, a doc only the trunk holds" "$idh" undeclared qa-verdict-pointer-unresolved
   out="$(printf '%s' "$_QVP_OUT" | tr '\n' ' ')"
   case "$out" in *"CODE_GLOBS"*"undeclared"*"branch tip"*) : ;; *) cf "(h) the refusal does not say every pointer was read at the branch tip because CODE_GLOBS is undeclared: $(printf '%s' "$out" | cut -c1-500)" ;; esac
+  # (h2) the trunk declares CODE_GLOBS empty on purpose: still the tip, and the refusal names the declaration, not its absence.
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  # DECLARED EMPTY — no branch-gated code in this fixture'
+  _qvt_trunk_commit "[PM] declare CODE_GLOBS empty on purpose" scripts/config.sh
+  _qvt_land "$idh"
+  _qvp_refused "(h2) CODE_GLOBS declared empty, a doc only the trunk holds" "$idh" undeclared qa-verdict-pointer-unresolved
+  out="$(printf '%s' "$_QVP_OUT" | tr '\n' ' ')"
+  case "$out" in *"CODE_GLOBS is declared empty on purpose"*"branch tip"*) : ;; *) cf "(h2) the refusal does not say CODE_GLOBS is declared empty: $(printf '%s' "$out" | cut -c1-500)" ;; esac
+  case "$out" in *"CODE_GLOBS is undeclared"*) cf "(h2) a declared-empty CODE_GLOBS is called undeclared" ;; esac
 
-  finish "a QA Verdict pointer into metadata is read at the trunk and one into code at the branch tip, by the trunk's CODE_GLOBS: trunk-only evidence lands (a, b), a doc line that moved on the trunk lands as the trunk reads it and is refused as the stale branch reads it, as read-verdict.sh says (c, d), code stays at the tip (e), a record only the branch holds is refused with the trunk route and code missing from the branch with the send-back to Dev (f, g); with CODE_GLOBS undeclared the tip is read as before and the refusal says why (h); a landing whose table reads otherwise at the landed commit says so and still lands (i)"
+  finish "a QA Verdict pointer into metadata is read at the trunk and one into code at the branch tip, by the trunk's CODE_GLOBS: trunk-only evidence lands (a, b), a doc line that moved on the trunk lands as the trunk reads it and is refused as the stale branch reads it, as read-verdict.sh says (c, d), code stays at the tip (e), a record only the branch holds is refused with the trunk route and code missing from the branch with the send-back to Dev (f, g); with CODE_GLOBS undeclared the tip is read as before and the refusal says why, naming a declared-empty one as such (h, h2); a branch cannot widen CODE_GLOBS for its own pointers (j); a landing whose table reads otherwise at the landed commit says so and still lands (i)"
   teardown
 }
 

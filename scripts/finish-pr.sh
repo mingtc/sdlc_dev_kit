@@ -1011,6 +1011,7 @@ fi
 # ── THE TABLE, RE-READ AT THE LANDED COMMIT: surfaced, never gating (the landing is done). The gate read each pointer where it
 #    belongs, code at the branch and a record at the trunk; read-verdict.sh reads the landed trunk, where a line the squash changed
 #    (the trunk edited code the branch did not, or the branch a record) reads otherwise. Said now, while QA has the landing's output.
+#    It is the whole table check, the project's own cell checks (scripts/qa-cell.d/) included, run once more after the publish.
 if [ -n "${KWT_LANDED_SHA:-}" ]; then
   _rr_dir="$(mktemp -d "${TMPDIR:-/tmp}/finish-pr-reread.XXXXXX" 2>/dev/null || true)"
   if [ -z "$_rr_dir" ]; then

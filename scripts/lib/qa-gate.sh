@@ -574,8 +574,8 @@ _qav_squeeze() {
 
 # _qav_ptr_rev <path> <rev> <trunk-rev> <code globs> — sets _QAV_PTR_REV to the revision a verdict pointer into <path> is read at:
 # <rev>, the branch being landed, when <path> matches one of <code globs> (one a line: the `E|` entries of the trunk's CODE_GLOBS),
-# or when <code globs> is empty (CODE_GLOBS undeclared: nothing tells code from a record, so every pointer is read at <rev>, as
-# before); otherwise <trunk-rev>. The code-vs-metadata rule puts every path that is not code on the trunk, where QA commits its
+# or when <code globs> is empty (CODE_GLOBS undeclared or declared empty: nothing tells code from a record, so every pointer is
+# read at <rev>, as before); otherwise <trunk-rev>. A path with a `.` or `..` component is read at <trunk-rev> whatever it matches. The code-vs-metadata rule puts every path that is not code on the trunk, where QA commits its
 # evidence after Dev's push, so a branch cut before that commit does not hold it, and a branch cannot vouch for a record. Matched
 # with `case` against the path from the repository root, as the pre-commit hook matches it. Sets a variable, never prints: it runs
 # once per pointer.
@@ -583,6 +583,9 @@ _qav_ptr_rev() {
   local _g
   _QAV_PTR_REV="$2"
   [ -n "$4" ] || return 0
+  # A path spelled with a `.` or `..` component (`./src/x`, `docs/../src/x`) could match a code glob as written and name another
+  # file as git resolves it: it is no path from the repository root, so it is read as a record, at the trunk.
+  case "/$1/" in */./*|*/../*) _QAV_PTR_REV="$3"; return 0 ;; esac
   while IFS= read -r _g; do
     [ -n "$_g" ] || continue
     # shellcheck disable=SC2254 # the glob is the pattern
@@ -1191,10 +1194,11 @@ kit_qa_verdict_check() {
   # WHERE A POINTER IS READ: a path the TRUNK's CODE_GLOBS names is code, read at <rev>; any other path is a record, read at
   # <trunk-rev> (_qav_ptr_rev). The trunk's declaration, so a branch cannot move a path to the side it controls. Undeclared, or
   # a caller that reads one revision, reads every pointer at <rev> as before, and an unresolved pointer's Next says which.
-  local _qav_code_globs="" _qav_split=0 _qav_cur_rev="" _qav_unres_trunk="" _qav_unres_tip=""
+  local _qav_code_globs="" _qav_globs_read="" _qav_split=0 _qav_cur_rev="" _qav_unres_trunk="" _qav_unres_tip=""
   if [ "$rev" != "$trunk_rev" ]; then
     _qav_split=1
-    _qav_code_globs="$( { git -C "$repo" show "${trunk_rev}:scripts/config.sh" 2>/dev/null || true; } | kit_glob_array CODE_GLOBS - | sed -n 's/^E|//p')" || _qav_code_globs=""
+    _qav_globs_read="$( { git -C "$repo" show "${trunk_rev}:scripts/config.sh" 2>/dev/null || true; } | kit_glob_array CODE_GLOBS -)" || _qav_globs_read=""
+    _qav_code_globs="$(printf '%s\n' "$_qav_globs_read" | sed -n 's/^E|//p')"
   fi
 
   _qav_body="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}' "$src")"
@@ -1291,7 +1295,10 @@ kit_qa_verdict_check() {
               _qav_cur_hi="${_qav_ev_detail#* }"
             else
               _qav_unresolved="${_qav_unresolved}${_qav_unresolved:+, }${_qid} (${_qav_ev_detail}: ${_qav_cur})"
-              if [ "$_qav_cur_rev" = "$rev" ]; then _qav_unres_tip=1; else _qav_unres_trunk=1; fi
+              # A number in the prose (below) is not a file at either revision: it gets its own Next, not a route.
+              case "${_qav_cur%%:*}" in
+                ''|*[!0-9.]*) if [ "$_qav_cur_rev" = "$rev" ]; then _qav_unres_tip=1; else _qav_unres_trunk=1; fi ;;
+              esac
               case "$_qav_ev_detail" in *"is a directory"*) _qav_dir_bad=1 ;; "the test name"*) _qav_name_bad=1 ;; esac
               # A token whose path is only digits and dots (a ratio 6.02:1, a time 10:30) is a number in the prose, not a pointer.
               case "${_qav_cur%%:*}" in ''|*[!0-9.]*) : ;; *[0-9]*) _qav_num_bad=1 ;; esac
@@ -1461,10 +1468,12 @@ kit_qa_verdict_check() {
     # after the branch was cut is absent there by the kit's own order, not by Dev's fault.
     local _qav_where_next="If the file is missing from the branch, that is a defect on the branch: send the card back to Dev. "
     if [ "$_qav_split" -eq 1 ] && [ -z "$_qav_code_globs" ]; then
-      _qav_where_next="CODE_GLOBS is undeclared in the trunk's scripts/config.sh, so every pointer was read at the branch tip, which does not hold a record (evidence, a doc, a note) committed to the trunk after the branch was cut: declare CODE_GLOBS on the trunk (a path it does not name is then read at the trunk), or cite such a file as an artifact row's '<path> <full blob sha>'. If the file is code missing from the branch, that is a defect on the branch: send the card back to Dev. "
+      local _qav_globs_how="is undeclared in the trunk's scripts/config.sh"
+      case "$_qav_globs_read" in D|D$'\n'*|*$'\n'D|*$'\n'D$'\n'*) _qav_globs_how="is declared empty on purpose in the trunk's scripts/config.sh (nothing there is code)" ;; esac
+      _qav_where_next="CODE_GLOBS ${_qav_globs_how}, so every pointer was read at the branch tip, which does not hold a record (evidence, a doc, a note) committed to the trunk after the branch was cut: declare CODE_GLOBS on the trunk (a path it does not name is then read at the trunk), or cite such a file as an artifact row's '<path> <full blob sha>'. If the file is code missing from the branch, that is a defect on the branch: send the card back to Dev. "
     elif [ "$_qav_split" -eq 1 ]; then
       _qav_where_next=""
-      [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it: one only the branch holds, or not yet committed, is not read there. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
+      [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it: one only the branch holds, or not yet committed, is not read there. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
       [ -z "$_qav_unres_tip" ] || _qav_where_next="${_qav_where_next}A path CODE_GLOBS names is code, read at the branch tip: if the file is missing from the branch, that is a defect on the branch: send the card back to Dev. "
     fi
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "
