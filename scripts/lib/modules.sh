@@ -155,10 +155,19 @@ _kit_mod_need_known() {
 # a holder between its mkdir and its write, and is taken over only once a minute old. A wait is one or two seconds, at
 # random, so two runs that withdrew together do not meet again in step. A run that takes the lock removes the claims whose
 # pid is gone. A tree with no git directory takes no lock.
+# A pid is GONE when neither `kill -0` nor `ps -p` finds it (_kit_mod_alive). `kill -0` alone fails with EPERM for a live
+# process of another user, which would read a live holder's lock, claim or takeover directory as a killed run's and let
+# two runs write the record together; lib/kanban-worktree.sh's lock reads liveness the same way, for the same reason.
+# Its limits: a holder in another pid namespace (a container sharing this checkout) is not seen by either probe, so its
+# pid reads as gone, or as whatever process holds that number here; where `ps` is absent the test is `kill -0` alone;
+# and a pid handed to a new process reads as alive, which refuses module-busy (the lock records no start time to tell).
 # _kit_mod_unlock is the exit trap's half, and takes back a claim or a takeover directory a signal left.
 KIT_MOD_LOCK=""
 KIT_MOD_CLAIM=""
 KIT_MOD_REAP=""
+_kit_mod_alive() {
+  kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1
+}
 _kit_mod_lock() {
   local gd d pid="" pid2 cpid c others blk="" n=0 gone=0
   gd="$(git -C "$KIT_MOD_ROOT" rev-parse --git-dir 2>/dev/null)" || return 0
@@ -175,7 +184,7 @@ _kit_mod_lock() {
         [ -f "$c" ] || continue
         cpid="${c##*.reap.}"
         case "$cpid" in ''|*[!0-9]*) continue ;; esac
-        kill -0 "$cpid" 2>/dev/null || rm -f "$c"
+        _kit_mod_alive "$cpid" || rm -f "$c"
       done
       return 0
     fi
@@ -186,7 +195,7 @@ _kit_mod_lock() {
     fi
     pid="$(cat "$d/pid" 2>/dev/null || true)"
     if [ -n "$pid" ]; then
-      kill -0 "$pid" 2>/dev/null && { blk="pid $pid, which holds $d"; break; }
+      _kit_mod_alive "$pid" && { blk="pid $pid, which holds $d"; break; }
     elif [ -z "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
       blk="a run that has just made $d and not yet written its pid"; break
     fi
@@ -199,11 +208,11 @@ _kit_mod_lock() {
       [ -f "$c" ] && [ "$c" != "$KIT_MOD_CLAIM" ] || continue
       cpid="${c##*.reap.}"
       case "$cpid" in ''|*[!0-9]*) continue ;; esac
-      if kill -0 "$cpid" 2>/dev/null; then others="pid $cpid, whose claim $c stands beside a lock a stopped run left"; else rm -f "$c"; fi
+      if _kit_mod_alive "$cpid"; then others="pid $cpid, whose claim $c stands beside a lock a stopped run left"; else rm -f "$c"; fi
     done
     if [ -z "$others" ] && [ -d "$d.reap" ]; then
       cpid="$(cat "$d.reap/pid" 2>/dev/null || true)"
-      if { [ -n "$cpid" ] && ! kill -0 "$cpid" 2>/dev/null; } || { [ -z "$cpid" ] && [ -n "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
+      if { [ -n "$cpid" ] && ! _kit_mod_alive "$cpid"; } || { [ -z "$cpid" ] && [ -n "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
         rm -rf "$d.reap"
       else
         others="${cpid:+pid $cpid, }whose takeover directory $d.reap stands beside a lock a stopped run left"
