@@ -7,7 +7,7 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the pref
 
 ## When to put on the PM hat
 
-When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, writing a stakeholder update, and triaging `progress/blocked/` (unblock back to the folder it came from, or kill). **A kill lands in `progress/declined/` with its reasoning, never in a deletion:** the argument that refused it is the only thing the card still carries. Cadence: PROJECT.md.
+When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, writing a stakeholder update, and triaging `progress/blocked/` (unblock back to the folder it came from, or kill). **A kill lands in `progress/declined/` with its reasoning** (§ Moving an issue). Cadence: PROJECT.md.
 
 ## Model & effort contract
 
@@ -19,7 +19,7 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 
 ## Skills used in this role
 
-[write-spec](../skills/write-spec/) (a PRD for a feature area spanning several issues) and [product-brainstorming](../skills/product-brainstorming/) (a vague shape, open questions in PROJECT.md). Other PM reasoning is inline judgment, not a packaged skill.
+[write-spec](../skills/write-spec/) (a PRD for a feature area spanning several issues) and [product-brainstorming](../skills/product-brainstorming/) (a vague shape, open questions in PROJECT.md).
 
 ## Workflow: idea → `progress/todo/` issue
 
@@ -32,7 +32,7 @@ Start: a vague ask, an open question, or stakeholder feedback. End: issue files 
   2. Check the roadmap: is it in the current build layer (PROJECT.md)? Pulling something in means pushing something out.
   3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
   4. Split into issues: each maps to one or more stories; size `S` (≤1 session) or `M` (2–4); `L` means split.
-  5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (sanity-check what `next-id.sh` suggests and re-run it before each issue; the first card of an empty board is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies. Name the notes deliverable: a consumer-visible issue's AC list names its release-notes / changelog entries as an AC, and any other states it has none.
+  5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (re-run `next-id.sh` before each issue; an empty board's first card is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies.
   6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the PM hat off.
 - **A change to a PRD that exists** is its own ticket: `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --changes-prd PRD-NNN` lists it in the PRD's `pending_changes:` (commit the PRD with the card; a `completed` PRD is `approved` again until it lands). The PM's landing commit for it edits the PRD, drops the id and adds a `## Changes` line; building it is a later ticket (step 5) whose `prd_at:` pins that version, set in a later commit since a commit cannot name itself; every other open card pinned to the PRD moves its pin too, or says why the change does not touch it ([`MANUAL.md`](../../process/MANUAL.md) § A PRD stays current).
 
@@ -42,11 +42,11 @@ Start: a vague ask, an open question, or stakeholder feedback. End: issue files 
 
 Fork or fact? A *fork* (two defensible answers existed, one was chosen) is a `D-NN` in the register; a *fact* (what the product does changed, no fork) amends the PRD. Diagnostic, for any reading including a card's AC: *could a competent stranger, reading only the source text, arrive at a different answer and be reasonable?* Yes → fork. A fork that constrains a requirement gets both the register entry and the PRD citing it as `[decision: D-NN]` in its § Decision Log (a citation list, never a second copy of the ruling); a fork that binds the whole project is marked `[cross-cutting]` instead (`requirements/DECISIONS.md` § *Which decisions live HERE*).
 
-Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it resolved; `finish-pr.sh` refuses a landing where it is absent, malformed, names an id that is not a live entry, or misses a fork the branch itself shows (a register entry its diff adds or changes, a `[decision: D-NN]` citation, an entry added since the card left `todo/` whose Provenance names the card). End each entry's Provenance with the work item that resolved it, or `no work item`; commit it with `./scripts/register-commit.sh` from a checkout at the trunk tip, then clear any copy the landing's Note names, or a pull is refused. The check catches an unrouted fork; judging whether a reading is a fork stays yours.
+Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it resolved; `finish-pr.sh` refuses a landing where it is absent, malformed, names an id that is not a live entry, or misses a fork the branch itself shows ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6 lists the evidence). End each entry's Provenance with the work item that resolved it, or `no work item`; commit it with `./scripts/register-commit.sh` from a checkout at the trunk tip, then clear any copy the landing's Note names, or a pull is refused. The check catches an unrouted fork; judging whether a reading is a fork stays yours.
 
 ### Moving an issue (occasional PM use)
 
-Dev and QA do most moves. PM's: triaging `progress/blocked/` (after answering the blocker, send the issue back to its prior folder), and a `todo/` card that fails Definition of Ready after all: `blocked/` if answerable, `declined/` if it should not be built, never a scratch location. A card parked on a `scripts/ask.sh` question takes `--card <PREFIX>-NNN` on the ask, and the move's `--note` names the question file's path: the pair ties the principal's answer to the card.
+PM's moves: triaging `progress/blocked/` (after answering the blocker, send the issue back to its prior folder), and a `todo/` card that fails Definition of Ready after all: `blocked/` if answerable, `declined/` if it should not be built, never a scratch location. A card parked on a `scripts/ask.sh` question takes `--card <PREFIX>-NNN` on the ask, and the move's `--note` names the question file's path: the pair ties the principal's answer to the card.
 
 ```
 ./scripts/move-issue.sh <PREFIX>-NNN <target> --role PM --note "Unblocked: <answer>."
@@ -67,6 +67,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 - [ ] Frontmatter complete: `id`, `type`, `title`, `size`, `prd`, `stories`, `branch`, `created_at`, `created_by`
 - [ ] Problem statement: one paragraph grounded in PROJECT.md
 - [ ] **Acceptance Criteria**: each independently testable by QA, every line carrying its `AC<n>` id (a PRD line with none gets one as it is copied)
+- [ ] Each AC is answerable `PASS` or `FAIL` on the tree or by a named ruling, never names `HUMAN_NEEDED` as its outcome (no landing takes it), and is split if it holds only when something exists (a device, a key, an account)
 - [ ] Out of scope: an explicit list; a line that removes part of an AC's population rewrites that AC, in the same change, while the card is still in `todo/` (a story whose cards are done is never edited: a change to it arrives as a new story)
 - [ ] Dependencies: code (`blocked_by: [<PREFIX>-NNN]`) and resource (infrastructure, fixtures, external services)
 - [ ] `branch:` — `feature/<PREFIX>-NNN-<slug>` (features/spikes/chores) or `fix/<PREFIX>-NNN-<slug>` (bugs)
@@ -89,7 +90,8 @@ A question only the principal can answer, and a denied tool call in an unattende
 
 ## Session end checklist
 
-- [ ] New issue files are in `progress/todo/` (or `blocked/` if blocked at creation) and new or changed PRDs under `requirements/`, all committed and pushed to the trunk; issue frontmatter and Activity logs are current.
+- [ ] New issue files are in `progress/todo/` (or `blocked/` if blocked at creation) and new or changed PRDs under `requirements/`, all committed and pushed to the trunk.
 - [ ] A PRD whose every story has reached `qa_complete/` is set to `status: completed`, by the PM in the first session that sees the last story land.
+- [ ] The front door (`README.md`, `requirements/CORPUS.md`) re-read against what the product now does: a ruling that overturns a design leaves it describing the old plan, so amend those lines.
 - [ ] `progress.md` updated only for a strategic decision; PROJECT.md only if it is foundational; open questions in a PRD tagged with who answers (PM, Dev, stakeholder); a stakeholder-facing artifact saved under `docs/` and linked from `progress.md`.
 - [ ] The common close: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.

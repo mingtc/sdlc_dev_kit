@@ -76,9 +76,9 @@
 # The question, quoted, is the one required positional argument.
 #
 # Example:
-#   ./scripts/ask.sh --role Dev "Lift D-09 so the tool folder can write the shared drop?" \
+#   ./scripts/ask.sh --role Dev "Lift D-009 so the tool folder can write the shared drop?" \
 #     --default "Hold: write nothing to the shared folder; a person still does it by hand." \
-#     --decision D-09
+#     --decision D-009
 #
 #   The `--role` value above IS AN EXAMPLE VALUE: this tree accepts the set rendered by
 #   scripts/lib/role-set.sh (process/EXTRACTION.md § 2.4). Substitute one of yours.
@@ -289,7 +289,7 @@ if [ -n "$DECISION" ]; then
   _dec_ok=0
   case "$DECISION" in *[[:space:]]*) : ;; *) [[ "$DECISION" =~ ^(${_dec_shape})$ ]] && _dec_ok=1 ;; esac
   [ "$_dec_ok" -eq 1 ] || kit_refuse 2 ask-decision-malformed \
-    "Error: --decision is not a decision id of the shape this project declares ($_dec_shape; e.g. D-09). Nothing was written." \
+    "Error: --decision is not a decision id of the shape this project declares ($_dec_shape; e.g. D-009). Nothing was written." \
     "Next: re-run with --decision set to the id of the requirements/DECISIONS.md entry this question could overturn (grep '^### ' requirements/DECISIONS.md), or leave --decision off."
   DECISION_RE="$(printf '%s' "$DECISION" | sed 's#[][\.*^$+?(){}|/]#\\&#g')"
 fi
@@ -472,8 +472,8 @@ QREL="${QFILE#"$ROOT"/}"
 # ── READ THE REGISTER'S STATE FIRST, BEFORE WRITING ANYTHING — the question file's own "how
 #    the answer is recorded" text depends on it, and a STANDING RULING is never touched: it is
 #    what work proceeds under until the principal answers. Overwriting it would let a question
-#    provisionally grant its own premise just by being asked ("may I lift D-09?" must not itself
-#    lift D-09). Only an entry with NO current ruling — the register's
+#    provisionally grant its own premise just by being asked ("may I lift D-009?" must not itself
+#    lift D-009). Only an entry with NO current ruling — the register's
 #    WITHDRAWN state, § The THIRD state — has anywhere for a working default to go.
 DEC="$ROOT/requirements/DECISIONS.md"
 DECISION_STATE="none"        # none | withdrawn | provisional | standing

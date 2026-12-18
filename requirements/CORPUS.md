@@ -75,6 +75,7 @@ the only reliable way to notice is a guard that fails.
 | `corpus` | An input to rebuilding the product. |
 | `ledger` | History. Read to learn *how* it got here, never to learn *what is true now*. |
 | `generated` | A projection of something else; never edited by hand. |
+| `product` | The product's own source and toolchain files: what `CODE_GLOBS` and the project's build configuration name. It is the output of rebuilding, not an input to it. |
 | `<your bucket>` | <meaning> |
 
 | Path | Bucket |
@@ -88,6 +89,7 @@ the only reliable way to notice is a guard that fails.
 | `process/` | `<bucket>` |
 | `README.md`, `PROJECT.md`, `AGENTS.md` | `<bucket>` each |
 | `.claude/`, `scripts/`, `consumers/`, `modules/`, the pack directory (`process/MODULES.md` § Packs), `setup.sh`, `.env.example`, `.gitattributes`, `.gitignore`, `LICENSE`, `LICENSE-CONTENT`, `LICENSE-THIRD-PARTY` | `<bucket>` each |
+| the product's source and toolchain files | `product` |
 | `<your file or dir>` | `<bucket>` |
 
 <!-- KIT-MODULES:corpus-buckets — an add-on's own path-to-bucket rows go above this line, in a table of their own between its KIT-MODULE BEGIN and END marker lines. Leave this line. -->
