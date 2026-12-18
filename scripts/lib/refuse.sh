@@ -66,6 +66,23 @@
 #   INTERNAL  a tool or I/O step failed, or the library could not load: `# return-class: internal`
 #             (or, on a load check that also exits when not sourced, `# exit-class: internal`).
 #   RELAY     the status is another classified function's own, passed on: `# return-class: relay`.
+#
+# COLLECTING SEVERAL REFUSALS INTO ONE. A check that finds several independent defects in one pass
+# (lib/qa-gate.sh's QA Verdict table) names them all in one refusal, so its reader fixes them in one
+# commit. It sets `local _KIT_REFUSE_COLLECT=<a file it made>` around its refusal blocks: while that
+# is set, each kit_refuse call that carries a `Next:` line appends its status, rule id and message to
+# the file and RETURNS 1, its one refusal by return. The call sites stay literal `kit_refuse <status>
+# <rule-id>`, so the censuses that read them still see every id. The check then calls
+#
+#   kit_refuse_flush <file> <head>
+#
+# which removes the file and: with nothing collected, returns 0; with one refusal, prints, records and
+# exits exactly as that kit_refuse call would have; with several, prints <head> (a printf format of %d,
+# the count, and %s, the rule ids joined by ", "), then each refusal's own lines in the order collected,
+# writes ONE record, `refusal=<the first rule id>` with <head> as its description, and exits the
+# first's status. The collector is a shell variable, never exported, and loading this file clears it,
+# so no environment can turn another script's refusal into a return.
+unset _KIT_REFUSE_COLLECT
 
 
 if ! command -v kit_progress >/dev/null 2>&1; then
@@ -100,10 +117,49 @@ kit_refuse() {
     case "$status" in ''|*[!0-9]*|0*|????*) status=70 ;; *) [ "$status" -le 255 ] || status=70 ;; esac
     rule="kit-refuse-malformed"
   fi
+
+  # Collected (the header): a well-formed refusal that names its route is kept for kit_refuse_flush; one the file cannot take refuses now.
+  if [ -z "$bad" ] && [ -n "${_KIT_REFUSE_COLLECT:-}" ]; then
+    case "$*" in
+      *"Next: "*)
+        { printf 'R %s %s\n' "$status" "$rule"; printf '%s\n' "$@" | sed 's/^/M /'; } >> "$_KIT_REFUSE_COLLECT" 2>/dev/null \
+          && return 1   # return-class: refusal
+        ;;
+    esac
+  fi
+
   [ "$#" -eq 0 ] || printf '%s\n' "$@" >&2
 
   if command -v kit_progress >/dev/null 2>&1; then
     kit_progress "$actor" error "${1:-kit_refuse: malformed call ($bad)}" "refusal=$rule" >/dev/null 2>&1 || true
+  fi
+  exit "$status"
+}
+
+# kit_refuse_flush <file> <head> — ends a collection (the header's COLLECTING SEVERAL REFUSALS INTO ONE).
+kit_refuse_flush() {
+  local file="$1" head="$2" body line n=0 status="" rule="" ids="" desc="" top actor
+  body="$(cat "$file" 2>/dev/null)"; rm -f "$file" 2>/dev/null
+  [ -n "$body" ] || return 0
+  while IFS= read -r line; do
+    case "$line" in
+      "R "*) n=$((n + 1)); line="${line#R }"
+             [ -n "$status" ] || { status="${line%% *}"; rule="${line#* }"; }
+             ids="${ids:+$ids, }${line#* }" ;;
+      "M "*) [ -n "$desc" ] || desc="${line#M }" ;;
+    esac
+  done <<< "$body"
+  if [ "$n" -gt 1 ]; then
+    # shellcheck disable=SC2059  # <head> is the caller's own format, of %d and %s
+    desc="$(printf "$head" "$n" "$ids")"
+    printf '%s\n' "$desc" >&2
+  fi
+  printf '%s\n' "$body" | sed -n 's/^M //p' >&2
+  top="${BASH_SOURCE[$(( ${#BASH_SOURCE[@]} - 1 ))]:-$0}"
+  [ "$top" != "${BASH_SOURCE[0]}" ] || top="$0"
+  actor="${top##*/}"
+  if command -v kit_progress >/dev/null 2>&1; then
+    kit_progress "$actor" error "$desc" "refusal=$rule" >/dev/null 2>&1 || true
   fi
   exit "$status"
 }
