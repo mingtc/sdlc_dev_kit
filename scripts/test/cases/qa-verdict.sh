@@ -128,7 +128,7 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
   cp "$f" "$card"; _qvc_plant3 "$card"
   _qvc_gate "$card"
   [ "$rc" -eq 1 ] || cf "(a) three defects: the gate exited $rc, want 1"
-  printf '%s\n' "$out" | grep -qxF "Error: $id's QA Verdict table has 3 problems: qa-verdict-evidence-missing, qa-verdict-self-pointer, qa-verdict-quote-missing." \
+  printf '%s\n' "$out" | grep -xF "Error: $id's QA Verdict table has 3 problems: qa-verdict-evidence-missing, qa-verdict-self-pointer, qa-verdict-quote-missing." >/dev/null \
     || cf "(a) no head line naming the three classes in the gate's order: $(printf '%s' "$out" | grep -F 'Error:' | tr '\n' '|' | cut -c1-400)"
   case "$out" in *"has row(s) with no usable evidence"*) : ;; *) cf "(a) the evidence class's own Error line is not printed" ;; esac
   case "$out" in *"whose evidence pointer is the card itself"*) : ;; *) cf "(a) the self-pointer class's own Error line is not printed" ;; esac
