@@ -12,7 +12,8 @@
 > [`update_vendored.sh`](update_vendored.sh).
 
 **Is this directory even for you?** Only a project that **ships something into other
-repositories** needs `consumers/`. If yours does not, take it back out (`./scripts/pack.sh remove consumers`). Unused
+repositories** needs `consumers/`. If yours does not, take it back out: `./scripts/pack.sh remove consumers` before you commit it, `git rm -r consumers`
+after. Unused
 distribution machinery that looks configured is worse than none: somebody eventually runs it.
 
 ---

@@ -386,12 +386,13 @@ EOF_PKC_LS
 }
 _pkc_program_copy() {  # <root> <path> <scratch> — prints a file holding <path>'s bytes: <root>/<path> when it is on disk, else a
   # copy under <scratch> of the first pack member at that path; prints nothing when neither holds it.
-  local root="$1" p="$2" scr="$3" pack kp="$REAL_SCRIPTS/lib/kitpack.sh" out
+  local root="$1" p="$2" scr="$3" pack kp="$REAL_SCRIPTS/lib/kitpack.sh" out members
   [ -f "$root/$p" ] && { printf '%s\n' "$root/$p"; return 0; }
   out="$scr/program-copy.$$"
   for pack in "$root"/packs/*.kitpack; do
     [ -f "$pack" ] || continue
-    sh "$kp" ls "$pack" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | grep -qxF -- "$p" || continue
+    members="$(sh "$kp" ls "$pack" 2>/dev/null </dev/null | sed 's/^[0-7]* //')" || continue
+    grep -qxF -- "$p" <<< "$members" || continue
     sh "$kp" cat "$pack" "$p" > "$out" 2>/dev/null </dev/null && { printf '%s\n' "$out"; return 0; }
   done
   return 0

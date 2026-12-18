@@ -296,8 +296,8 @@ without one.
 - **[`process/KIT-VERSION`](process/KIT-VERSION)** — one line, the version of the process kit this
   tree was cut from: `X.Y.Z` for a release, `X.Y.Z+<tree>` for a build between releases
   ([`process/KIT-RELEASE-NOTES.md`](process/KIT-RELEASE-NOTES.md) § How versions work). It is
-  **not** your product's version: yours is whatever `scripts/release.sh`'s (the `release` pack)
-  `VERSION_FILES` seam declares, and the two must never be the same file.
+  **not** your product's version: yours is whatever the `VERSION_FILES` seam of `scripts/release.sh`
+  (the `release` pack) declares, and the two must never be the same file.
 - **[`process/KIT-RELEASE-NOTES.md`](process/KIT-RELEASE-NOTES.md)** — what changed in the kit,
   release by release, and **what an adopted project has to do about it**. Upgrading runs the newer
   kit's `scripts/kit-upgrade.sh`, which replaces a file only when you have not changed it (the files

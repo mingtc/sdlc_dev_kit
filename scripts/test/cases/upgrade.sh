@@ -477,7 +477,9 @@ case_member_removed_reads_the_manifest_disposition() {
 # this tree, in a subshell so their verdicts reach no tally: (1) adopted, nothing removed: PASS;
 # (2) adopted, an optional member removed: N/A naming it; (3) NOT adopted, that member removed: FAIL,
 # because the absence is a defect there; (4) adopted, a KEEP file removed: FAIL. The optional member is
-# the first the manifest marks DELETE-IF-UNUSED, derived, because a member that moves into a pack loses its row.
+# derived from the manifest, because a member that moves into a pack loses its row: the directory of the first
+# DELETE-IF-UNUSED README.md whose directory holds other rows (removing it removes rows that are not themselves
+# optional, which the guard must excuse with it), else the first DELETE-IF-UNUSED file.
 # =============================================================================
 _noop_verdict_on_copy() {  # <label> <adopted: yes|no> [<path to remove>…] -> the nested case's output
   local c="$SB_TMP/copy-$1" adopted="$2" p; shift 2
@@ -516,16 +518,21 @@ MR_ROWS_EOF
   done <<MR_MOD_EOF
 $(awk -F'  ' '!/^#/ && $2 ~ /\/module\.manifest$/ { print $2 }' "$REAL_REPO_ROOT/process/KIT-MANIFEST")
 MR_MOD_EOF
-  local opt; opt="$(_first_delete_if_unused_member)"
+  local opt
+  opt="$(awk -F'  ' '!/^#/ { n++; path[n] = $2; if (NF >= 4 && $4 == "DELETE-IF-UNUSED" && $2 ~ /\/README\.md$/) diu[n] = 1 }
+    END { for (i = 1; i <= n; i++) if (diu[i]) { d = substr(path[i], 1, length(path[i]) - 10)
+            for (j = 1; j <= n; j++) if (j != i && index(path[j], d "/") == 1) { print d; exit } } }' "$REAL_REPO_ROOT/process/KIT-MANIFEST")"
+  [ -n "$opt" ] || opt="$(_first_delete_if_unused_member)"
   [ -n "$opt" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: process/KIT-MANIFEST marks no file DELETE-IF-UNUSED, so this case has no member to remove."
-  [ -f "$REAL_REPO_ROOT/$opt" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: $opt, the member this case removes, is not in this tree."
+  [ -e "$REAL_REPO_ROOT/$opt" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: $opt, the member this case removes, is not in this tree."
   [ -f "$REAL_REPO_ROOT/process/MANUAL.md" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: process/MANUAL.md is the KEEP file this case removes, and it is absent."
   local out
   out="$(_noop_verdict_on_copy present yes)"
   printf '%s' "$out" | grep 'PASS' >/dev/null || cf "(control) adopted, nothing removed: not a PASS: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   out="$(_noop_verdict_on_copy removed yes "$opt")"
-  printf '%s' "$out" | grep 'N/A' | grep -F "$opt" >/dev/null \
-    || cf "adopted, $opt removed: not N/A naming it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  local named="$opt"; [ -d "$REAL_REPO_ROOT/$opt" ] && named="$opt/README.md"
+  printf '%s' "$out" | grep 'N/A' | grep -F "$named" >/dev/null \
+    || cf "adopted, $opt removed: not N/A naming $named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep 'FAIL' >/dev/null && cf "adopted, $opt removed: FAILed, a red the adopter cannot clear: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   out="$(_noop_verdict_on_copy unadopted no "$opt")"
   printf '%s' "$out" | grep 'FAIL' >/dev/null || cf "(control) NOT adopted, $opt removed: not a FAIL: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

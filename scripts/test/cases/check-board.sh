@@ -65,7 +65,8 @@ _cb_g_a_declaring_file() {
 }
 
 # _cb_g_remove_delete_if_unused_members — removes, from $SB_WORK, every file that declares
-# KIT-DISPOSITION: DELETE-IF-UNUSED (and consumers/), a valid discharge. The population is read
+# KIT-DISPOSITION: DELETE-IF-UNUSED, a valid discharge, and consumers/ (it ships packed and declares nothing, so an
+# unpacked copy goes too). The population is read
 # from the tree BEFORE the removal, never typed, so a member added to the kit is removed too.
 _cb_g_remove_delete_if_unused_members() {
   local _decl='^[[:space:]]*(#|<!--|//|--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*DELETE-IF-UNUSED([^A-Za-z0-9_]|$)'
@@ -2555,8 +2556,8 @@ case_check_board_graduation() {
     || cf "(b) the REPLACE finding did not name README.md: $out"
   printf '%s\n' "$out" | _cb_g_section | grep -i 'PROJECT.md still holds' >/dev/null \
     || cf "(b) the FILL finding did not fire on a PROJECT.md holding <trunk>: $out"
-  # make_sandbox copies the real scripts/ (and, where present, consumers/), whose release route and Refactorer files
-  # declare KIT-DISPOSITION: DELETE-IF-UNUSED — with no process/LOCAL-PROCEDURES.md in this
+  # make_sandbox copies the real scripts/ (and, where present, consumers/), whose Refactorer files (scripts/new-refactor.sh)
+  # declare KIT-DISPOSITION: DELETE-IF-UNUSED (the release route ships packed and declares none) — with no process/LOCAL-PROCEDURES.md in this
   # sandbox (process/ is not copied by make_sandbox), every one of them must report unfilled.
   printf '%s\n' "$out" | _cb_g_section | grep 'DELETE-IF-UNUSED:.*no recorded decision' >/dev/null \
     || cf "(b) DELETE-IF-UNUSED was not reported unfilled over a real declaring file with no LOCAL-PROCEDURES.md record: $out"
@@ -2928,8 +2929,8 @@ case_check_board_replace_population_is_derived() {
 # =============================================================================
 # CASE — arm [g]'s (g3) DELETE-IF-UNUSED class: a real recorded decision, exactly matched.
 #
-# make_sandbox copies the real scripts/ (and, where present, consumers/), whose release route and Refactorer files
-# declare KIT-DISPOSITION: DELETE-IF-UNUSED — an otherwise-graduated tree with none of them
+# make_sandbox copies the real scripts/ (and, where present, consumers/), whose Refactorer files declare
+# KIT-DISPOSITION: DELETE-IF-UNUSED (the release route ships packed and declares none) — an otherwise-graduated tree with none of them
 # discharged must NOT read COMPLETE, and the member must be NAMED as unfilled; the exact kept-
 # on-purpose line clears it; a mention by basename or in free prose does not.
 # =============================================================================
@@ -3011,6 +3012,15 @@ since nothing uses them yet. consumers is also kept on purpose." \
 # the unpack is the decision, and the program declares no disposition (a pack's member may not, and [g] would ask again
 # after the unpack). So the release pack must hold scripts/release.sh, and that file must declare none.
 # =============================================================================
+# _cb_pack_holds <reader> <pack> <path> — 0 when <pack> lists <path> as a member. The listing is read into a variable, never
+# piped into a quiet grep (run.sh's PIPEFAIL RULE).
+_cb_pack_holds() {
+  local members
+  members="$(sh "$1" ls "$2" 2>/dev/null </dev/null | sed 's/^[0-7]* //')" || return 1   # return-class: predicate
+  grep -qxF -- "$3" <<< "$members"
+}
+# _cb_head_declares_a_disposition <file> — 0 when its header block (the first 12 lines) declares a KIT-DISPOSITION.
+_cb_head_declares_a_disposition() { sed -n '1,12p' "$1" | grep -E 'KIT-DISPOSITION:' >/dev/null; }
 case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused() {
   cf_reset
   local why; why="$(_tree_has_lived)"
@@ -3021,17 +3031,31 @@ case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused()
   if ! has_issue_template; then skp "the release route ships packed and the refactor route declares DELETE-IF-UNUSED" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local _decl='^[[:space:]]*(#|<!--|//|--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*DELETE-IF-UNUSED([^A-Za-z0-9_]|$)'
   local routes="scripts/new-refactor.sh .claude/roles/refactorer.md .claude/agents/refactorer-worker.md .claude/templates/REFACTOR.template.md"
-  local p out kp="$REAL_SCRIPTS/lib/kitpack.sh" pdir pext rpack
+  local p out kp="$REAL_SCRIPTS/lib/kitpack.sh" pdir pext rpack t
   read -r pdir pext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+  # THE CONTROL: the two readers below, on a pack that holds the program and one that does not, and on a header with the
+  # marker and one without. A broken reader fails here instead of passing the tree silently.
+  t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$t"
+  mkdir -p "$t/with/scripts" "$t/without/scripts"
+  printf '#!/bin/sh\n# KIT-CLASS: KIT — a control. See process/EXTRACTION.md.\n' > "$t/with/scripts/release.sh"
+  printf '#!/bin/sh\n# KIT-CLASS: KIT — a control. See process/EXTRACTION.md.\n' > "$t/without/scripts/other.sh"
+  sh "$kp" build "$t/with" "$t/with.pk" release 1700000000 >/dev/null 2>&1 && sh "$kp" build "$t/without" "$t/without.pk" release 1700000000 >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: the control packs were not built"
+  _cb_pack_holds "$kp" "$t/with.pk" scripts/release.sh || cf "(control) a pack holding scripts/release.sh was read as not holding it"
+  _cb_pack_holds "$kp" "$t/without.pk" scripts/release.sh && cf "(control) a pack without scripts/release.sh was read as holding it"
+  printf '#!/bin/sh\n# KIT-CLASS: KIT — a control.\n# KIT-DISPOSITION: DELETE-IF-UNUSED — a control.\n' > "$t/marked.sh"
+  _cb_head_declares_a_disposition "$t/marked.sh" || cf "(control) a header declaring a KIT-DISPOSITION was read as declaring none"
+  _cb_head_declares_a_disposition "$t/with/scripts/release.sh" && cf "(control) a header declaring no KIT-DISPOSITION was read as declaring one"
+  # THE TREE.
   rpack="$REAL_REPO_ROOT/$pdir/release.$pext"
   if [ -z "$pdir" ] || [ ! -f "$rpack" ]; then
     cf "the release pack ($pdir/release.$pext) is absent from a tree that has not been adopted: the release route ships packed"
   else
-    sh "$kp" ls "$rpack" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | grep -qx 'scripts/release.sh' \
-      || cf "the release pack does not hold scripts/release.sh"
+    _cb_pack_holds "$kp" "$rpack" scripts/release.sh || cf "the release pack does not hold scripts/release.sh"
   fi
   if [ -f "$REAL_REPO_ROOT/scripts/release.sh" ]; then
-    sed -n '1,12p' "$REAL_REPO_ROOT/scripts/release.sh" | grep -E 'KIT-DISPOSITION:' >/dev/null \
+    _cb_head_declares_a_disposition "$REAL_REPO_ROOT/scripts/release.sh" \
       && cf "scripts/release.sh declares a KIT-DISPOSITION: a pack's member may not, and [g] would ask again after the unpack that chose it"
   fi
   for p in $routes; do
