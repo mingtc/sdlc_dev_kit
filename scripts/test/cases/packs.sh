@@ -384,6 +384,18 @@ $(sh "$kp" ls "$pack" 2>/dev/null | sed 's/^[0-9]* //')
 EOF_PKC_LS
   done
 }
+_pkc_program_copy() {  # <root> <path> <scratch> — prints a file holding <path>'s bytes: <root>/<path> when it is on disk, else a
+  # copy under <scratch> of the first pack member at that path; prints nothing when neither holds it.
+  local root="$1" p="$2" scr="$3" pack kp="$REAL_SCRIPTS/lib/kitpack.sh" out
+  [ -f "$root/$p" ] && { printf '%s\n' "$root/$p"; return 0; }
+  out="$scr/program-copy.$$"
+  for pack in "$root"/packs/*.kitpack; do
+    [ -f "$pack" ] || continue
+    sh "$kp" ls "$pack" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | grep -qxF -- "$p" || continue
+    sh "$kp" cat "$pack" "$p" > "$out" 2>/dev/null </dev/null && { printf '%s\n' "$out"; return 0; }
+  done
+  return 0
+}
 _pkc_floor_scan() {  # <root>
   local root="$1" scr rel f w hits n=0 tab
   tab="$(printf '\t')"
@@ -452,9 +464,22 @@ case_pack_programs_stay_on_the_floor() {
   # THE TREE.
   hits="$(_pkc_floor_scan "$REAL_REPO_ROOT")"
   [ -z "$hits" ] || cf "a shipped program invokes an archiver, which is past the kit's floor (git and bash): $(printf '%s' "$hits" | head -3 | tr '\n' '|')"
-  # The exemption must still be needed: a program that stopped using the archiver should lose its row.
-  hits=""; for w1 in $(_pkc_archivers); do hits="$hits$(_floor_hits "$w1" "$REAL_REPO_ROOT" "$REAL_REPO_ROOT/scripts/release.sh")"; done
-  [ -n "$hits" ] || cf "scripts/release.sh no longer calls an archiver, so its exemption here is stale"
+  # The exemption must still be needed: a program that stopped using the archiver should lose its row. The program is read where
+  # it ships, loose or as a pack's member, so a project that has not unpacked it does not read a stale exemption.
+  local rel_prog
+  rel_prog="$(_pkc_program_copy "$REAL_REPO_ROOT" scripts/release.sh "$t")"
+  if [ -z "$rel_prog" ]; then
+    cf "scripts/release.sh is neither on disk nor a member of a pack, so its exemption here is stale"
+  else
+    hits=""; for w1 in $(_pkc_archivers); do hits="$hits$(_floor_hits "$w1" "$t" "$rel_prog")"; done
+    [ -n "$hits" ] || cf "scripts/release.sh no longer calls an archiver, so its exemption here is stale"
+  fi
+  # Its control: a tree holding the program only inside a pack is read through the pack.
+  mkdir -p "$t/rp/packs" "$t/rp/src/scripts"
+  printf '#!/bin/sh\n%s czf out.tgz .\n' "t""ar" > "$t/rp/src/scripts/release.sh"
+  sh "$kp" build "$t/rp/src" "$t/rp/packs/release.kitpack" release 1700000000 >/dev/null 2>&1 || _fixture_die "case_pack_programs_stay_on_the_floor: the release control pack was not built"
+  got="$(_pkc_program_copy "$t/rp" scripts/release.sh "$t")"
+  { [ -n "$got" ] && [ -n "$(_floor_hits "t""ar" "$t" "$got")" ]; } || cf "(control) a program held only in a pack was not read through the pack: [$got]"
   for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do [ -f "$pack" ] && npk=$(( npk + 1 )); done
 
   finish "no shell program the manifest names (less the harness, the modules and scripts/release.sh, which publishes a tarball and still does) and none of the $npk pack(s) in this tree invokes tar, gzip, gunzip, unzip, zip, cpio, bzip2 or xz; the control finds an archiver planted in a loose program (in command position, in an unquoted heredoc's command substitution and in a heredoc fed to sh, never in a quoted heredoc's printed text, and still after a comment that names one) and in a pack member, and with the pack read taken away misses the one in the pack"

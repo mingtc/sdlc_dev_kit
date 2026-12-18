@@ -175,7 +175,7 @@ and a disposition at the same time.
 | **FILL** | Ships as a shape with blanks. **Not done until no blank remains.** | `PROJECT.md`, `.env.example`, `.gitignore`'s build section, `scripts/verify.sh`'s `GATES`, `scripts/release.sh`'s config block, `setup.sh`'s runtime half, `scripts/config.sh`'s `CODE_GLOBS`/`TEST_GLOBS` — **the initializer never stamps these two**, the same FILL shape as `GATES`, not done until filled or declared deliberately empty — and `process/MODELS.md`'s ladder rows |
 | **REPLACE** | Ships as **scaffolding to be thrown away and rewritten** — never edited into shape. | `AGENTS.md`, `README.md` |
 | **SEED** | Ships empty or skeletal; accumulates this project's own content. | `progress.md`, `ARCHIVE.md`, `progress/**`, `requirements/CORPUS.md`, `requirements/DECISIONS.md`, `dev/**`, `process/ROLES` |
-| **DELETE-IF-UNUSED** | Ships as an option. An unused option reads as a promise. | `consumers/` (it ships in its pack; unpacking it is the decision to use it), `modules/` (or, for each module the project will not enable, its directory or its pack), and the release and refactor routes: `scripts/release.sh`, and the Refactorer with the files that exist only to serve it (`scripts/new-refactor.sh`, `.claude/roles/refactorer.md`, `.claude/agents/refactorer-worker.md`, `.claude/templates/REFACTOR.template.md`). A project that ships nothing, or never restructures, removes them; one that keeps them says so. The Refactorer's skills (`refactor-audit`, `refactor-planning`, `safety-net-check`, `migration-planning`) and its records folder, dev/refactor/, serve it too; they carry no marker, so no check asks about them, and a project removing the role decides them by hand |
+| **DELETE-IF-UNUSED** | Ships as an option. An unused option reads as a promise. | `consumers/` and the release route, `scripts/release.sh` (they ship in their packs, `consumers` and `release`; unpacking one is the decision to use it), `modules/` (or, for each module the project will not enable, its directory or its pack), and the refactor route: the Refactorer with the files that exist only to serve it (`scripts/new-refactor.sh`, `.claude/roles/refactorer.md`, `.claude/agents/refactorer-worker.md`, `.claude/templates/REFACTOR.template.md`). A project that never restructures removes them; one that keeps them says so. The Refactorer's skills (`refactor-audit`, `refactor-planning`, `safety-net-check`, `migration-planning`) and its records folder, dev/refactor/, serve it too; they carry no marker, so no check asks about them, and a project removing the role decides them by hand |
 
 *(The members are a **derivation of this seed**, not a definition of the axis. **A shipped file no
 row names is `KEEP`.** A project that adds a surface gives it a disposition then.)*
@@ -212,8 +212,8 @@ block as its `KIT-CLASS:` marker:
 
 **What is marked so far, and what is not.** The `FILL`, `REPLACE` and `DELETE-IF-UNUSED` members are
 declared — except `scripts/release.sh`'s config block, a block inside a travelling script whose
-refusal to run until it is filled is its declaration (a project that keeps the script fills the block;
-one that removes the script has none) — because those are the three rows the one
+refusal to run until it is filled is its declaration (a project that unpacks the script fills the block;
+one that leaves it packed has none) — because those are the three rows the one
 shipped reader, `scripts/check-board.sh` arm `[g]`, measures. `scripts/config.sh` declares `FILL`
 for the whole file, and `[g]` reads its `CODE_GLOBS` and `TEST_GLOBS` within it. **For REPLACE and DELETE-IF-UNUSED the
 marker DISCOVERS; for FILL it only FILTERS:** arm `[g]` checks every tracked file that declares
@@ -479,7 +479,7 @@ be watching without waiting on the answer. § 2.10 describes it.
 |---|---|---|
 | `githooks/commit-msg` | write-time enforcement, closed set, instructive refusal — **and its second rule, the refusal of generated co-author trailers and *"Generated with"* lines, which is wholly the kit's**: nothing stamps its marker list and no project edits it | the **membership** of the role set, which you change without editing the file: the initializer writes no kit file, and your roles are lines in `process/ROLES` (§ 2.4), where `kit-init --roles` puts them — **and nothing else**. *The hook enforces two rules; only the first has a project-owned part. A reader who takes this row as describing the whole file will look for a project seam in the second rule and find none, which is the answer, not a gap.* |
 | `verify.sh` | one runner, fixed order, one summary block, the narrowed mode and its unskippable floor | the **declared gate table** and the floor's membership |
-| `release.sh` | preflight → bump → attributed commit → annotated tag → push → publish, and the refusals | which files carry the version, which documents are required, whether anything is published at all |
+| `release.sh` (the `release` pack) | preflight → bump → attributed commit → annotated tag → push → publish, and the refusals | which files carry the version, which documents are required, whether anything is published at all |
 | `test/run.sh` and what it sources (`test/lib/`, `test/cases/`) | the throwaway sandbox with its own publication target, three-way accounting, capability probes, the test-only marker | any case family that pins **your** facts |
 | `setup.sh` | the shape: environment → install → gate → hooks path | **everything about your language runtime** |
 | `config.sh` | none in this file: what each knob means, and the functions that read them, are `lib/config-lib.sh`, which an upgrade replaces | the values; `CODE_GLOBS` and `TEST_GLOBS` ship empty and the initializer never fills them (§ 2.1); `check-board.sh` arm `[g]` reports them unfilled |
@@ -1046,7 +1046,7 @@ are **process enforcement written in the project's own test path**. Most cannot 
 adopter receives those rules without their guards.**
 
 **SOME OF THEM NOW DO TRAVEL.**
-`scripts/release.sh` refuses to tag a version its notes do not document; `scripts/verify.sh`
+`scripts/release.sh` (the `release` pack) refuses to tag a version its notes do not document; `scripts/verify.sh`
 reconciles the suite it ran against `GUARD_ENUM` in both directions; and
 `case_travelling_scripts_have_a_sheet` (in the `selftest` pack until it is unpacked) holds every travelling
 script to a contract sheet in the adopter's own tree. **Derive the debt rather than reading this list as current** — for each rule

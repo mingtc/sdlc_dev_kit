@@ -105,7 +105,7 @@ blank in this table is filled, delete this paragraph.
 | The drift report | `./scripts/check-board.sh` | [`process/contracts/drift-report.md`](process/contracts/drift-report.md) |
 | The archive sweep | `./scripts/archive.sh --apply` | [`process/contracts/archive-sweep.md`](process/contracts/archive-sweep.md) |
 | The auxiliary trunk checkout | `scripts/lib/kanban-worktree.sh` | [`process/contracts/kanban-worktree.md`](process/contracts/kanban-worktree.md) |
-| The release ritual | `./scripts/release.sh` — `N/A` and the reason if the project ships nothing | [`process/contracts/release-ritual.md`](process/contracts/release-ritual.md) |
+| The release ritual | `./scripts/release.sh`, after `./scripts/pack.sh unpack release` — `N/A` and the reason if the project ships nothing | [`process/contracts/release-ritual.md`](process/contracts/release-ritual.md) |
 | The configuration seam | `scripts/config.sh` — the NAME is fixed, the VALUES are yours | [`process/contracts/config-seam.md`](process/contracts/config-seam.md) |
 | The initializer | `./scripts/kit-init.sh` | [`process/contracts/initializer.md`](process/contracts/initializer.md) |
 | The role gate | `scripts/hooks/require-role.sh` and `scripts/githooks/commit-msg` read `.kit/session-role` | [`process/contracts/role-gate.md`](process/contracts/role-gate.md) |
