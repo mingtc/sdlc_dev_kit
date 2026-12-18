@@ -94,15 +94,23 @@ case_finish_pr_qa_verdict_evidence_missing_refuses() {
 #   (c) no table: qa-verdict-missing at once, alone;
 #   (d) a broken cell check beside a row with no usable evidence: qa-verdict-cell-check-broken at once, alone (red before: the
 #       evidence refusal came first);
-#   (e) the landing: finish-pr.sh refuses the three-defect card once, naming all three, and merges nothing (red before).
+#   (e) the landing: finish-pr.sh refuses the three-defect card once, naming all three, and merges nothing (red before);
+#   (f) the pre-commit hook, given a hand move of that card into qa_complete/, prints every class's reason and none of the
+#       library's Next: lines, which it replaces with its own (red on the hook that kept only what came before the first Next:);
+#   (g) read-verdict.sh, on a card whose first class is HUMAN_NEEDED and whose second is a missing shadow-check row, prints the
+#       HUMAN_NEEDED Next and not the second class's lines (red on the reader that printed from the first Next: to the end).
 # =============================================================================
 case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
   cf_reset
   local L="kit_qa_verdict_check names every row class a table breaks in one refusal, with the first class's id on its one record, prints one class exactly as before, still refuses a missing table and a broken cell check at once, and the landing refuses a three-defect card once"
   make_sandbox
-  local id="$SB_PREFIX-731" card="$SB_TMP/card.md" one="$SB_TMP/one.md" none="$SB_TMP/none.md" n=0 out rc f
+  local id="$SB_PREFIX-731" idg="$SB_PREFIX-733" card="$SB_TMP/card.md" one="$SB_TMP/one.md" none="$SB_TMP/none.md" n=0 out rc f head0
   seed_issue dev_complete "$id" three chore "Three defects in one table" "feature/$id-work"
   f="$SB_WORK/progress/dev_complete/$id-three.md"
+  seed_issue qa_complete "$idg" asked chore "A question to a human, and no shadow-check row" "n/a"
+  perl -0pi -e 's/^(\| AC1 \| )PASS( \| test \|[^\n]*\|)$/${1}HUMAN_NEEDED${2}/m; s/^\| shadow-check \|[^\n]*\n//m' "$SB_WORK/progress/qa_complete/$idg-asked.md"
+  grep -qF '| AC1 | HUMAN_NEEDED |' "$SB_WORK/progress/qa_complete/$idg-asked.md" && ! grep -q '^| shadow-check |' "$SB_WORK/progress/qa_complete/$idg-asked.md" \
+    || _fixture_die "${FUNCNAME[0]}: the HUMAN_NEEDED card was not planted"
   publish_sandbox
   _qvc_gate() {   # <card file> — the gate on it at HEAD; out, rc, and the records in $SB_TMP/qvc-rec-<n>
     n=$((n + 1))
@@ -147,9 +155,32 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
   case "$out" in *"problems:"*) cf "(c) no table printed a head line" ;; esac
   [ "$(_qvc_records)" = 1 ] && grep -q 'refusal=qa-verdict-missing' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(c) no table: not one refusal=qa-verdict-missing record"
 
+  # (g) read-verdict.sh: HUMAN_NEEDED first, a missing shadow-check row second
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idg" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(g) read-verdict.sh exited $rc, want 0"
+  case "$out" in *"would REFUSE"*"qa-verdict-human-needed"*) : ;; *) cf "(g) no would-REFUSE line naming qa-verdict-human-needed, the first class: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"has 2 problems: qa-verdict-human-needed, qa-verdict-shadow-missing."*) : ;; *) cf "(g) the head line naming both classes is not printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"Next: the principal answers the question"*) : ;; *) cf "(g) the HUMAN_NEEDED Next is not printed" ;; esac
+  case "$out" in *"no filled 'shadow-check' row"*|*"fill the shadow-check row"*) cf "(g) the second class's lines ride under the HUMAN_NEEDED Next: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+
   # (e) the landing: the three defects on the card itself
   _qvc_plant3 "$f"
   publish_sandbox
+
+  # (f) the pre-commit hook: a hand move of that card into qa_complete/
+  head0="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" mv "progress/dev_complete/$id-three.md" progress/qa_complete/
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id → qa_complete: pass" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(f) a hand move of a three-defect card into qa_complete/ committed"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$head0" ] || cf "(f) HEAD moved despite the refusal"
+  case "$out" in *"has 3 problems: qa-verdict-evidence-missing, qa-verdict-self-pointer, qa-verdict-quote-missing."*) : ;; *) cf "(f) the hook's refusal does not carry the head line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"has row(s) with no usable evidence"*) : ;; *) cf "(f) the hook does not print the evidence class's reason" ;; esac
+  case "$out" in *"whose evidence pointer is the card itself"*) : ;; *) cf "(f) the hook does not print the self-pointer class's reason" ;; esac
+  case "$out" in *"with a pointer that has no quote of its own"*) : ;; *) cf "(f) the hook does not print the quote-missing class's reason" ;; esac
+  case "$out" in *"re-walk the row(s) named above"*|*"cite the content the AC is about"*) cf "(f) a library Next: line rides in the hook's reason" ;; esac
+  git -C "$SB_WORK" reset -q --hard HEAD >/dev/null 2>&1
+  [ -f "$f" ] || _fixture_die "${FUNCNAME[0]}: (f)'s reset did not put the card back"
+
   seed_branch "$id" work CHANGE731.txt
   n=$((n + 1))
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/qvc-rec-$n" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
