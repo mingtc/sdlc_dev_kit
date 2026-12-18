@@ -267,18 +267,63 @@ case_the_hat_mismatch_warning_names_the_next_step_that_applies() {
   env_name="$(sed -n 's/^KIT_HAT_ENV="\(.*\)"$/\1/p' "$SB_WORK/scripts/lib/hat-file.sh")"
   [ -n "$rel" ] && [ -n "$env_name" ] || _fixture_die "hook-nits.sh: scripts/lib/hat-file.sh declares no KIT_HAT_FILE_REL or KIT_HAT_ENV"
   publish_sandbox
-  mkdir -p "$SB_WORK/$(dirname "$rel")"; printf 'Orchestrator X\n' > "$SB_WORK/$rel"
+  mkdir -p "$SB_WORK/$(dirname "$rel")"; printf 'PM X\n' > "$SB_WORK/$rel"
   main="$(cd "$SB_WORK" && pwd -P)"
   git -C "$SB_WORK" worktree add -q -b hn-leg "$leg" "$SB_TRUNK" >/dev/null 2>&1 || { _control_did_not_run "add a linked worktree to the sandbox"; finish "$L"; teardown; return; }
   printf '[Dev] a leg commit\n' > "$SB_TMP/hn-msg2.txt"
   err="$( cd "$leg" && env -u MSG_OK -u "$env_name" "$hook" "$SB_TMP/hn-msg2.txt" 2>&1 >/dev/null )"
-  printf '%s\n' "$err" | grep -F 'Warning' >/dev/null || cf "(prereq) no warning for a [Dev] commit under an Orchestrator hat"
+  printf '%s\n' "$err" | grep -F 'Warning' >/dev/null || cf "(prereq) no warning for a [Dev] commit under a PM hat"
   printf '%s\n' "$err" | grep -F "rewrite $main/$rel" >/dev/null && cf "(a) the Next: tells the worktree to rewrite the main checkout's hat file: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$err" | grep -F "$env_name=" >/dev/null || cf "(a) the Next: does not offer the per-commit declaration $env_name=<Role>"
-  mkdir -p "$leg/$(dirname "$rel")"; printf 'Orchestrator Y\n' > "$leg/$rel"
+  mkdir -p "$leg/$(dirname "$rel")"; printf 'PM Y\n' > "$leg/$rel"
   err="$( cd "$leg" && env -u MSG_OK -u "$env_name" "$hook" "$SB_TMP/hn-msg2.txt" 2>&1 >/dev/null )"
   out="$(cd "$leg" && pwd -P)"
   printf '%s\n' "$err" | grep -F "rewrite $out/$rel" >/dev/null || cf "(b) against the checkout's own hat file the Next: does not say to rewrite it: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — UNDER AN ORCHESTRATOR HAT, A DISPATCHED LEG'S OWN TAG DRAWS NO WARNING.
+# A dispatched leg declares no hat and inherits the seat's, then tags its work for its own role, so every [Dev], [QA] and [PM]
+# commit of an orchestrated run took the tag-versus-hat warning, and the only cheap silencer was the per-commit declaration the
+# role gate reserves for scripts. The hook now stays silent under an Orchestrator hat for exactly the tags a seat dispatches:
+#   (a) [Dev], (b) [QA], (c) [PM] under `Orchestrator`, and (d) [Dev] under `orchestrator` (case folded), draw no warning;
+#   (e) [Refactorer] under `Orchestrator`, a tag no seat dispatches, still warns; (f) [Orchestrator] under it is silent, as a
+#   match always was; (g) [Dev] under a PM hat and (h) [Orchestrator] under a Dev hat still warn; (i) the replay and the
+#   waiver stay silent on a tag that would warn.
+# =============================================================================
+case_the_hat_mismatch_warning_is_silent_for_a_dispatched_legs_tag_under_an_orchestrator_hat() {
+  cf_reset
+  local L="under an Orchestrator hat the hook is silent for [Dev], [QA] and [PM] and warns for any other tag; under any other hat a differing tag warns"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/commit-msg" rel env_name err row hat tag want
+  if [ ! -x "$hook" ]; then skp "$L" "scripts/githooks/commit-msg absent"; teardown; return; fi
+  rel="$(_sandbox_hat_file)"
+  env_name="$(sed -n 's/^KIT_HAT_ENV="\(.*\)"$/\1/p' "$SB_WORK/scripts/lib/hat-file.sh")"
+  [ -n "$rel" ] && [ -n "$env_name" ] || _fixture_die "hook-nits.sh: scripts/lib/hat-file.sh declares no KIT_HAT_FILE_REL or KIT_HAT_ENV"
+  publish_sandbox
+  mkdir -p "$SB_WORK/$(dirname "$rel")"
+  # <row>|<hat line>|<tag>|<warn or quiet>
+  for row in "a|Orchestrator seat|Dev|quiet" "b|Orchestrator seat|QA|quiet" "c|Orchestrator seat|PM|quiet" "d|orchestrator seat|Dev|quiet" \
+             "e|Orchestrator seat|Refactorer|warn" "f|Orchestrator seat|Orchestrator|quiet" "g|PM seat|Dev|warn" "h|Dev seat|Orchestrator|warn"; do
+    IFS='|' read -r row hat tag want <<< "$row"
+    printf '%s\n' "$hat" > "$SB_WORK/$rel"
+    printf '[%s] a commit\n' "$tag" > "$SB_TMP/hn-dl.txt"
+    err="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_REPLAY -u "$env_name" "$hook" "$SB_TMP/hn-dl.txt" 2>&1 >/dev/null )"
+    case "$want:$err" in
+      quiet:*Warning*) cf "($row) [$tag] under the hat '$hat' warned: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-200)" ;;
+      warn:*Warning*"[$tag]"*) : ;;
+      warn:*) cf "($row) [$tag] under the hat '$hat' drew no warning" ;;
+    esac
+  done
+  printf 'Orchestrator seat\n' > "$SB_WORK/$rel"
+  printf '[Refactorer] a replayed commit\n' > "$SB_TMP/hn-dl.txt"
+  err="$( cd "$SB_WORK" && env -u MSG_OK -u "$env_name" KIT_REPLAY=1 "$hook" "$SB_TMP/hn-dl.txt" 2>&1 >/dev/null )"
+  case "$err" in *Warning*) cf "(i) a replayed commit warned: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-200)" ;; esac
+  printf 'none — an operator waiver\n' > "$SB_WORK/$rel"
+  err="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_REPLAY -u "$env_name" "$hook" "$SB_TMP/hn-dl.txt" 2>&1 >/dev/null )"
+  case "$err" in *Warning*) cf "(i) the operator waiver warned: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-200)" ;; esac
   finish "$L"
   teardown
 }

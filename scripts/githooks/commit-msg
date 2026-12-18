@@ -269,15 +269,27 @@ if printf '%s' "$subject" | grep -qE "^\[($ROLE_PREFIXES)\] "; then
   # of it reaches the `exit 0` below; it prints one block on stderr and changes nothing else.
   # Silent when there is nothing to compare: no hat file (the pre-commit hat gate decides that), the
   # operator waiver (`none — …`), a script's per-commit declaration (it names its own role), and the
-  # standing kanban worktree (no session sits there, as in pre-commit). A linked worktree with no hat
+  # standing kanban worktree (no session sits there, as in pre-commit), and a dispatched leg's own tag under an
+  # Orchestrator hat (below). A linked worktree with no hat
   # file of its own reads the main checkout's, as pre-commit does. Roles compare without case.
   # A replayed commit is not warned about: it carries somebody else's tag on purpose.
   _hat_lookup
   if [ -z "${KIT_REPLAY:-}" ] && [ "$_hat_skip" -eq 0 ]; then
     if [ -n "$_hat_first" ]; then
       _tag="${subject#\[}"; _tag="${_tag%%\]*}"
-      if [ -n "$_hat_first" ] && [ "$_hat_first" != "none" ] \
-         && [ "$(printf '%s' "$_hat_first" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$_tag" | tr '[:upper:]' '[:lower:]')" ]; then
+      _hat_lc="$(printf '%s' "$_hat_first" | tr '[:upper:]' '[:lower:]')"; _tag_lc="$(printf '%s' "$_tag" | tr '[:upper:]' '[:lower:]')"
+      # A SEAT'S DISPATCHED LEGS: under an Orchestrator hat a leg declares no hat and inherits the seat's
+      # (process/contracts/role-gate.md § 2), and tags its own work for the role it was dispatched as. Those tags are
+      # the ones a seat dispatches, Dev, QA and PM (_hat_dispatched); every other tag under that hat, and every tag
+      # under any other hat, is compared as before. The mistake this lets through, a leg tagging the wrong one of the
+      # three, is what check-board.sh arm [e] diff-checks after the fact.
+      _hat_dispatched='dev|qa|pm'
+      _dispatched=0
+      if [ "$_hat_lc" = orchestrator ]; then
+        case "|$_hat_dispatched|" in *"|$_tag_lc|"*) _dispatched=1 ;; esac
+      fi
+      if [ -n "$_hat_first" ] && [ "$_hat_first" != "none" ] && [ "$_dispatched" -eq 0 ] \
+         && [ "$_hat_lc" != "$_tag_lc" ]; then
         # Print the Next that applies: a file this checkout owns can be rewritten; the main checkout's, read because this
         # one has none, is another seat's declaration, and rewriting it hands that seat the wrong hat.
         if [ "$_hat_file" = "$_hat_root/$_hat_rel" ]; then

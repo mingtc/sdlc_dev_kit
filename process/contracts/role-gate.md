@@ -36,8 +36,9 @@ is acting as.
 - **A dispatched leg DECLARES NO HAT; it inherits the seat's.** The gates ask only that the declaration
   exist: the commit gate in the leg's checkout or the repository's main one, the editor-tool hook in the session's
   project directory (`CLAUDE_PROJECT_DIR`, else its own repository root), so a leg's commit passes under the seat's file; a
-  commit whose role tag differs from the file's first word prints a warning and still commits, and a leg
-  that wrote the file would overwrite the seat's declaration for every other leg.
+  commit whose role tag differs from the file's first word prints a warning and still commits, except a `[Dev]`, `[QA]` or `[PM]`
+  commit under an `Orchestrator` seat, the tags a seat dispatches, and a leg that wrote the file would overwrite the seat's
+  declaration for every other leg.
   *Why:* one declaration serves the seat and every leg, and a second writer turns "which hat is on" into
   a race nobody can read afterwards.
 - **The act of DECLARING is always permitted.** Writing the declaration can never itself require a
@@ -156,7 +157,8 @@ declared, never that it was the right one. (The one **warning** a mismatching su
 - `scripts/githooks/commit-msg` — KIT-CLASS: MIXED. Adds one **warning**, never a refusal: a subject whose role tag differs from the declaration's
   first word (compared without regard to case) prints a line on stderr and the commit proceeds. It stays silent with no declaration (the commit
   gate decides that), under the operator waiver, under a script's per-commit declaration, on a replayed commit (it carries another seat's tag on
-  purpose) and in the standing kanban worktree.
+  purpose), in the standing kanban worktree, and for a `[Dev]`, `[QA]` or `[PM]` subject under an `Orchestrator` declaration: a seat's dispatched
+  leg declares no hat and tags its own role (§ 2). Any other tag under that declaration still warns.
 - `scripts/hooks/session-start.sh` — KIT-CLASS: KIT. Clears the declaration when a new session starts (a resume or a
   compaction is the same session, and keeps it), which is what makes it per-session; it runs only where `.claude/settings.json` wires it.
 - `scripts/lib/hat-file.sh` — KIT-CLASS: KIT. The declaration's location, `KIT_HAT_FILE_REL`, defined
