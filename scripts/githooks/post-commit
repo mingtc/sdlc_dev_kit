@@ -16,5 +16,8 @@ sha="$(git rev-parse -q --verify HEAD 2>/dev/null)" || exit 0
 id="$(kit_agent_git_identity "$PPID" 2>/dev/null)" || exit 0
 [ -n "$id" ] || exit 0
 agent="${id#agent=}"; agent="${agent%% *}"; session="${id##*session=}"
-kit_agent_claim "$ROOT" "$sha" "$agent" "$session" "$KIT_AGENT_GIT_NS" >/dev/null 2>&1 || true
+# Beneath a stable lineage identity, every stable ancestor's key as a `lineage=` line: the Claude hook's post reads them, so a commit its own session made through a long-lived program is still claimed.
+lineage=""
+case "$id" in "agent=git session=unstable") ;; "agent=git session="?*) lineage="$(kit_agent_lineage_keys "$PPID" 2>/dev/null | sed 's/^/lineage=/')" ;; esac
+kit_agent_claim "$ROOT" "$sha" "$agent" "$session" "$KIT_AGENT_GIT_NS" "$lineage" >/dev/null 2>&1 || true
 exit 0

@@ -145,15 +145,22 @@ _kit_mod_need_known() {
 # _kit_mod_lock — takes the one lock an enable or a disable holds, a directory in the project's git directory (so a commit
 # never sees it) with the holder's pid in it. A second run in the same checkout refuses while the holder lives, where two
 # runs together shared one side file of the record and each took out the other's writes. A lock whose holder is gone
-# (a kill leaves it) is taken over under a claim of its own (`<lock>.reap`, made by mkdir like the lock): the one run that
-# holds the claim reads the pid again and removes the lock only if it is still the dead one, so two runs that saw a dead
-# pid cannot both end up holding. A lock with no pid yet belongs to a holder between its mkdir and its write, and is taken
-# over only once a minute old, as is a claim a killed run leaked (the claim holds its maker's pid, and one whose pid is gone is removed
-# at once). A tree with no git directory takes no lock.
-# _kit_mod_unlock is the exit trap's half.
+# (a kill leaves it) is taken over in two steps. First a claim: a file named by its maker's pid (`<lock>.reap.<pid>`), made
+# before the run looks for others. No run removes another's live claim, only one whose pid is gone, and a run goes on only
+# when no other live claim stands beside its own, else it withdraws its own and waits: of two claims made apart the later
+# sees the earlier, and of two made together each sees the other. Then the takeover directory (`<lock>.reap`, the one an
+# older kit's run takes, so runs of either kit take turns on it): the run makes it, reads the pid again, removes the lock
+# only if it is still the dead one, and removes the directory. A takeover directory that is there already is another run's
+# turn and stops this one, unless its pid is gone, or it has no pid and is over a minute old. A lock with no pid belongs to
+# a holder between its mkdir and its write, and is taken over only once a minute old. A wait is one or two seconds, at
+# random, so two runs that withdrew together do not meet again in step. A run that takes the lock removes the claims whose
+# pid is gone. A tree with no git directory takes no lock.
+# _kit_mod_unlock is the exit trap's half, and takes back a claim or a takeover directory a signal left.
 KIT_MOD_LOCK=""
+KIT_MOD_CLAIM=""
+KIT_MOD_REAP=""
 _kit_mod_lock() {
-  local gd d pid="" pid2 cpid n=0 gone=0
+  local gd d pid="" pid2 cpid c others blk="" n=0 gone=0
   gd="$(git -C "$KIT_MOD_ROOT" rev-parse --git-dir 2>/dev/null)" || return 0
   case "$gd" in /*) ;; *) gd="$KIT_MOD_ROOT/$gd" ;; esac
   d="$gd/kit-module.lock"
@@ -164,6 +171,12 @@ _kit_mod_lock() {
         kit_refuse 1 module-no-lock "Error: could not write the lock's pid in $d." "Next: check that $gd is writable, then run this again; nothing was changed."
       fi
       KIT_MOD_LOCK="$d"
+      for c in "$d".reap.*; do
+        [ -f "$c" ] || continue
+        cpid="${c##*.reap.}"
+        case "$cpid" in ''|*[!0-9]*) continue ;; esac
+        kill -0 "$cpid" 2>/dev/null || rm -f "$c"
+      done
       return 0
     fi
     if [ ! -d "$d" ]; then
@@ -173,34 +186,54 @@ _kit_mod_lock() {
     fi
     pid="$(cat "$d/pid" 2>/dev/null || true)"
     if [ -n "$pid" ]; then
-      kill -0 "$pid" 2>/dev/null && break
+      kill -0 "$pid" 2>/dev/null && { blk="pid $pid, which holds $d"; break; }
     elif [ -z "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
-      break
+      blk="a run that has just made $d and not yet written its pid"; break
     fi
-    if mkdir "$d.reap" 2>/dev/null; then
-      printf '%s\n' "$$" > "$d.reap/pid" 2>/dev/null || true   # whose claim it is, so a killed run's is told from a live one's
+    KIT_MOD_CLAIM="$d.reap.$$"
+    : > "$KIT_MOD_CLAIM" 2>/dev/null || { KIT_MOD_CLAIM=""; kit_refuse 1 module-no-lock "Error: could not make the claim $d.reap.$$ beside the lock." "Next: check that $gd is writable, then run this again; nothing was changed."; }
+    # The other claims: a live one stops this run, one whose pid is gone is a killed run's and is removed. Only a file whose name ends in a
+    # pid is a claim.
+    others=""
+    for c in "$d".reap.*; do
+      [ -f "$c" ] && [ "$c" != "$KIT_MOD_CLAIM" ] || continue
+      cpid="${c##*.reap.}"
+      case "$cpid" in ''|*[!0-9]*) continue ;; esac
+      if kill -0 "$cpid" 2>/dev/null; then others="pid $cpid, whose claim $c stands beside a lock a stopped run left"; else rm -f "$c"; fi
+    done
+    if [ -z "$others" ] && [ -d "$d.reap" ]; then
+      cpid="$(cat "$d.reap/pid" 2>/dev/null || true)"
+      if { [ -n "$cpid" ] && ! kill -0 "$cpid" 2>/dev/null; } || { [ -z "$cpid" ] && [ -n "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
+        rm -rf "$d.reap"
+      else
+        others="${cpid:+pid $cpid, }whose takeover directory $d.reap stands beside a lock a stopped run left"
+      fi
+    fi
+    if [ -z "$others" ] && mkdir "$d.reap" 2>/dev/null; then
+      KIT_MOD_REAP="$d.reap"
+      printf '%s\n' "$$" > "$d.reap/pid" 2>/dev/null || true
       pid2="$(cat "$d/pid" 2>/dev/null || true)"
       # Still the stale lock we judged: the same pid, or no pid and old. A lock with no pid that is young is a holder between its
-      # mkdir and its write, and the claim does not take it.
+      # mkdir and its write, and the takeover does not take it.
       if [ "$pid2" = "$pid" ] && { [ -n "$pid" ] || [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then rm -rf "$d"; fi
-      rm -rf "$d.reap"
+      KIT_MOD_REAP=""; rm -rf "$d.reap"   # cleared first: a signal after the removal must not remove another run's directory
+      rm -f "$KIT_MOD_CLAIM"; KIT_MOD_CLAIM=""
     else
-      # Another run holds the claim. One whose pid is gone, or that has no pid and is over a minute old, is a killed run's: remove it at
-      # once and go round again. A live holder's claim is waited out.
-      cpid="$(cat "$d.reap/pid" 2>/dev/null || true)"
-      if [ -n "$cpid" ]; then
-        if kill -0 "$cpid" 2>/dev/null; then sleep 1; else rm -rf "$d.reap"; fi
-      elif [ -n "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rm -rf "$d.reap"
-      else sleep 1
-      fi
+      blk="${others:-a run whose takeover directory $d.reap was made as this one looked}"
+      rm -f "$KIT_MOD_CLAIM"; KIT_MOD_CLAIM=""
+      sleep $((1 + RANDOM % 2))
     fi
     n=$((n + 1))
   done
   kit_refuse 1 module-busy \
-    "Error: another run${pid:+ (pid $pid)} (module.sh enabling or disabling a module, or kit-upgrade.sh writing a module's files or record) holds the module lock in this project; two at once would share the record's side file and undo each other." \
-    "Next: wait for it to finish, then run this again. If no such process is running, remove $d (and $d.reap if it is there) and run this again."
+    "Error: another run (${blk:-one that holds $d}) is enabling or disabling a module with module.sh, or writing a module's files or record with kit-upgrade.sh, in this project; two at once would share the record's side file and undo each other." \
+    "Next: wait for it to finish, then run this again. If no such process is running, remove $d (and any $d.reap or $d.reap.<pid> beside it) and run this again."
 }
 _kit_mod_unlock() {
+  [ -z "$KIT_MOD_CLAIM" ] || rm -f "$KIT_MOD_CLAIM"
+  KIT_MOD_CLAIM=""
+  [ -z "$KIT_MOD_REAP" ] || rm -rf "$KIT_MOD_REAP"
+  KIT_MOD_REAP=""
   [ -z "$KIT_MOD_LOCK" ] || rm -rf "$KIT_MOD_LOCK"
   KIT_MOD_LOCK=""
   return 0
@@ -1130,7 +1163,7 @@ kit_mod_enable() {
       "Error: this project has not been through scripts/kit-init.sh, and these files of module $name carry its <PREFIX>, <trunk> or <project name> blanks, which kit-init fills in:" \
       "$unfilled" \
       "  They would be placed with the blanks open, and kit-init's later stamp would read as an edit of yours. NOTHING WAS CHANGED." \
-      "Next: run ./scripts/kit-init.sh first (process/SEED.md), then ./scripts/module.sh enable $name."
+      "Next: run ./scripts/kit-init.sh first (process/SEED.md; the operator's act: file it through ./scripts/ask.sh and carry on), then ./scripts/module.sh enable $name."
   fi
   blockers="$(_kit_mod_reader_blockers "$plan.needs")"
   [ -z "$blockers" ] || kit_refuse 1 module-reader-missing \

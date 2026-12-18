@@ -96,9 +96,141 @@ case_agent_record_hook_attributes_created_commits() {
   teardown
 }
 
+# =============================================================================
+# CASE — A CALL OF ANOTHER SESSION THAT OVERLAPS THE COMMIT DOES NOT CLAIM IT, WHERE THE GIT RECORD SAYS WHOSE IT IS.
+# Two Bash calls running at once both saw one commit appear and both claimed it, so the commit was ambiguous and its landing refused, whenever two
+# sessions worked one repository (a wave of seats, a reviewer beside the author). The post-commit hook keys the commit by its committer's lineage
+# inside the committing call, with every stable ancestor's key beneath it, and the Claude hook has a lineage of its own: its post skips a commit whose
+# git record holds a stable key when its own is none of the record's keys.
+# A fake `ps` stands for two sessions: any pid it does not know is a shell whose parent is $BA_ROOT, one of two `claude` rows older than ten minutes,
+# or a `make` older than ten minutes under session A's.
+#   (a) session A commits while a call of session B overlaps it: the record holds A's claim alone (red before: both);
+#   (b) two dispatched agents of ONE session overlap it: both claim, ambiguous, as before (one key, so the git record cannot part them; the landing refuses it);
+#   (c) the git record is `unstable`: both sessions claim, as before;
+#   (d) the commit has no git record: both claim, as before;
+#   (e) B's own key is unstable (a session younger than ten minutes): B claims, as before, since it cannot say the commit is not its own;
+#   (f) session A commits through its long-lived `make`, whose key is the record's identity: A's call still claims it (A's key is on the record's lineage), B's does not;
+#   (g) one session's main thread commits the code through that `make` and the verdict plainly: the landing refuses qa-verdict-same-agent (with the identity
+#       alone, the session skipped its own code commit, and the git records, the `make`'s and the session's, differed, so it landed).
+# =============================================================================
+_ba_setup() {   # BA_DIR: a fake ps over a table of two sessions and a `make`, a ps that answers nothing, and a planted machine id
+  BA_DIR="$(mktemp -d)"; _scratch_register "$BA_DIR"
+  mkdir -p "$BA_DIR/baps" "$BA_DIR/nops"; printf '#!/bin/sh\nexit 1\n' > "$BA_DIR/nops/ps"; chmod +x "$BA_DIR/nops/ps"
+  printf 'ba-machine-0001\n' > "$BA_DIR/mid"
+  # pids above any pid_max, so no real process is one of them
+  cat > "$BA_DIR/batable" <<'BAT'
+9900102|9900103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
+9900122|9900103|Tue Dec  8 12:50:00 2026|06-10:00:00|claude
+9900150|9900102|Mon Dec 14 22:00:00 2026|01:00:00|make
+9900103|1|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
+BAT
+  cat > "$BA_DIR/baps/ps" <<'BAPS'
+#!/bin/sh
+last=""; for a in "$@"; do last="$a"; done
+awk -F'|' -v p="$last" -v mode="$*" -v root="$BA_ROOT" '$1 == p { if (mode ~ /etime/) print $4; else print $2 " " $3 " " $5; found = 1 }
+  END { if (!found) { if (mode ~ /etime/) print "00:01"; else print root " Mon Dec 14 23:00:00 2026 bash" } }' "$BA_TABLE"
+BAPS
+  chmod +x "$BA_DIR/baps/ps"
+}
+_ba_env() {   # <claude or make pid of the table | nops> <command…> — runs <command…> with the lineage of that session's processes, and no session variables
+  local root="$1" ps="$BA_DIR/baps/ps"; shift
+  [ "$root" = nops ] && ps="$BA_DIR/nops/ps"
+  env -u KIT_SESSION_ID -u KIT_AGENT_ID KIT_AGENT_PS="$ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$root" KIT_AGENT_MACHINE_ID_FILES="$BA_DIR/mid" "$@"
+}
+_ba_through_make() {   # <command…> — runs <command…> as a child of session A's long-lived `make` (the AR_DEV_WRAP of row (g))
+  BA_ROOT=9900150; export BA_ROOT; "$@"
+}
+_ba_hook() {   # <pre|post> <agent|main> <session> <tool-use-id> <claude pid | nops> — one run of the Claude hook, as that session's call
+  local mode="$1" agent="$2" session="$3" tuid="$4" root="$5" payload out rc
+  payload="{\"session_id\":\"$session\",\"tool_use_id\":\"$tuid\",\"cwd\":\"$SB_WORK\",\"tool_name\":\"Bash\"}"
+  [ "$agent" = main ] || payload="{\"session_id\":\"$session\",\"tool_use_id\":\"$tuid\",\"agent_id\":\"$agent\",\"cwd\":\"$SB_WORK\",\"tool_name\":\"Bash\"}"
+  out="$(printf '%s' "$payload" | _ba_env "$root" "$SB_WORK/scripts/hooks/agent-record.sh" "$mode" 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] && [ -z "$out" ] || cf "($tuid) the $mode hook exited $rc or printed: $out"
+}
+_ba_commit() {   # <claude pid | nops> <file> — a commit made in that session; the post-commit hook records it
+  ( cd "$SB_WORK" && _ba_env "$1" bash -c 'echo "$1" > "$1" && git add "$1" && MSG_OK=1 git commit -q -m "[Dev] $1"' _ "$2" ) >/dev/null 2>&1
+}
+_ba_claims() {   # <sha> — the Claude record's lines, `;`-joined (empty: no record)
+  git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent/$1" >/dev/null 2>&1 || return 0
+  git -C "$SB_WORK" cat-file blob "refs/kit-agent/$1" | tr '\n' ';'
+}
+case_a_call_of_another_session_does_not_claim_a_commit_the_git_record_says_is_not_its_own() {
+  cf_reset
+  local L="the Claude hook's post skips a commit whose git record holds another session's stable lineage key, claims its own session's commit made through a long-lived program, and claims as before where the record is unstable or absent, where its own key is unstable, and for two agents of one session; the landing refuses one session's code made through that program"
+  local hook A=9900102 B=9900122 M=9900150 sha body old_ps
+  make_sandbox   # wires core.hooksPath to the sandbox's githooks
+  hook="$SB_WORK/scripts/hooks/agent-record.sh"
+  [ -x "$hook" ] && [ -x "$SB_WORK/scripts/githooks/post-commit" ] || { cf "scripts/hooks/agent-record.sh or scripts/githooks/post-commit is absent or not executable in the sandbox"; finish "$L"; teardown; return; }
+  publish_sandbox
+  _ba_setup
+
+  # (a) two sessions: A commits, B's call overlaps it
+  _ba_hook pre main sess-A tu-a1 "$A"; _ba_hook pre main sess-B tu-b1 "$B"
+  _ba_commit "$A" a.txt
+  _ba_hook post main sess-A tu-a1 "$A"; _ba_hook post main sess-B tu-b1 "$B"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  case "$body" in "agent=git session=$A@"*) : ;; *) _control_did_not_run "(a) key session A's commit by its lineage: the git record is [$body]" ;; esac
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;" ] || cf "(a) a commit of session A, overlapped by a call of session B, is claimed [$(_ba_claims "$sha")], want session A's claim alone"
+
+  # (b) two dispatched agents of one session: ambiguous, as before
+  _ba_hook pre agent-x sess-A tu-b-x "$A"; _ba_hook pre agent-y sess-A tu-b-y "$A"
+  _ba_commit "$A" b.txt
+  _ba_hook post agent-x sess-A tu-b-x "$A"; _ba_hook post agent-y sess-A tu-b-y "$A"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  [ "$(_ba_claims "$sha")" = "agent=agent-x session=sess-A;agent=agent-y session=sess-A;" ] || cf "(b) two agents of one session overlapping a commit claimed [$(_ba_claims "$sha")], want both (one key cannot part them)"
+
+  # (c) the git record is unstable: both claim
+  _ba_hook pre main sess-A tu-c-a "$A"; _ba_hook pre main sess-B tu-c-b "$B"
+  _ba_commit nops c.txt
+  _ba_hook post main sess-A tu-c-a "$A"; _ba_hook post main sess-B tu-c-b "$B"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  [ "$body" = "agent=git session=unstable" ] || _control_did_not_run "(c) record a commit as unstable: the git record is [$body]"
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;agent=main session=sess-B;" ] || cf "(c) a commit whose git record is unstable was claimed [$(_ba_claims "$sha")], want both sessions' claims"
+
+  # (d) no git record: both claim
+  _ba_hook pre main sess-A tu-d-a "$A"; _ba_hook pre main sess-B tu-d-b "$B"
+  ( cd "$SB_WORK" && _ba_env "$A" bash -c 'echo d > d.txt && git add d.txt && MSG_OK=1 git -c core.hooksPath=/nonexistent commit -q -m "[Dev] d.txt"' ) >/dev/null 2>&1
+  _ba_hook post main sess-A tu-d-a "$A"; _ba_hook post main sess-B tu-d-b "$B"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent-git/$sha" >/dev/null 2>&1 && _control_did_not_run "(d) make a commit with no git record"
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;agent=main session=sess-B;" ] || cf "(d) a commit with no git record was claimed [$(_ba_claims "$sha")], want both sessions' claims"
+
+  # (e) B's own key is unstable: B cannot tell, so it claims
+  _ba_hook pre main sess-A tu-e-a "$A"; _ba_hook pre main sess-B tu-e-b nops
+  _ba_commit "$A" e.txt
+  _ba_hook post main sess-A tu-e-a "$A"; _ba_hook post main sess-B tu-e-b nops
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;agent=main session=sess-B;" ] || cf "(e) a post whose own key is unstable claimed [$(_ba_claims "$sha")], want both sessions' claims"
+
+  # (f) session A commits through its long-lived make, overlapped by session B
+  _ba_hook pre main sess-A tu-f-a "$A"; _ba_hook pre main sess-B tu-f-b "$B"
+  _ba_commit "$M" f.txt
+  _ba_hook post main sess-A tu-f-a "$A"; _ba_hook post main sess-B tu-f-b "$B"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  body="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)"
+  case "$body" in "agent=git session=$M@"*) : ;; *) _control_did_not_run "(f) key a commit made through make by the make: the git record is [$(printf '%s' "$body" | tr '\n' ';')]" ;; esac
+  case "$body" in *"lineage=$A@"*) : ;; *) cf "(f) the git record of a commit made through session A's make does not hold session A's key as a lineage line: [$(printf '%s' "$body" | tr '\n' ';')]" ;; esac
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;" ] || cf "(f) a commit session A made through its make, overlapped by session B, is claimed [$(_ba_claims "$sha")], want session A's claim alone"
+  teardown
+
+  # (g) the landing: one session's main thread, its code committed through its make and its verdict plainly
+  old_ps="${KIT_AGENT_PS-}"
+  export KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$A" KIT_AGENT_MACHINE_ID_FILES="$BA_DIR/mid"
+  AR_DEV_WRAP=_ba_through_make _ar_landing "$SB_PREFIX-867" main@sess-A main@sess-A QA
+  export KIT_AGENT_PS="$old_ps"; unset BA_TABLE BA_ROOT KIT_AGENT_MACHINE_ID_FILES
+  [ "$AR_RC" -eq 1 ] || cf "(g) one session's code (through its make) and verdict: finish-pr exited $AR_RC, want the refusal's 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
+  case "$AR_OUT" in *"same agent, in the same session"*) : ;; *) cf "(g) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')" ;; esac
+
+  finish "$L"
+  teardown
+}
+
 # _ar_landing <id> <dev-agent[@session]|none> <qa-agent[@session]|none> — the real order: the card is in
 # dev_complete/ with no verdict yet; Dev commits on the branch; QA writes the ## QA Verdict table
 # on the trunk and pushes it. `none` runs that step with no hook (no record). Sets AR_OUT, AR_RC.
+# AR_DEV_WRAP, when set, names a function the Dev step's commit runs through (a lineage a case plants).
 _ar_landing() {
   local id="$1" dev="$2" qa="$3" hat="${4:-}" wthat="${5:-}" card full runin
   make_sandbox
@@ -111,7 +243,7 @@ _ar_landing() {
   publish_sandbox
 
   if [ "$dev" = none ]; then ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; seed_branch "$id" agentcheck "agentcheck.txt" )
-  else _ar_call "$dev" "tu-dev-$id" seed_branch "$id" agentcheck "agentcheck.txt"; fi
+  else _ar_call "$dev" "tu-dev-$id" ${AR_DEV_WRAP:+"$AR_DEV_WRAP"} seed_branch "$id" agentcheck "agentcheck.txt"; fi
 
   _ar_qa_verdict() { cp "$full" "$card" && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $id: QA verdict" && git push -q origin "$SB_TRUNK"; }
   if [ "$qa" = none ]; then ( cd "$SB_WORK" && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null && _ar_qa_verdict ) >/dev/null 2>&1

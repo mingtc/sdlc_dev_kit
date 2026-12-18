@@ -186,5 +186,5 @@ kit_model_blank_rows() {
     }
     END { print c + 0 }' "$lad")"
   [ "$n" -gt 0 ] || return 0
-  echo "      ⚠ $n ladder row(s) of $KIT_MODEL_LADDER_REL still \`<fill in>\`: run ./scripts/set-models.sh, or write \`DECLARED NONE\` in a row this project has no use for (reports only)"
+  echo "      ⚠ $n ladder row(s) of $KIT_MODEL_LADDER_REL still \`<fill in>\`: run ./scripts/set-models.sh (the operator's act: file it through ./scripts/ask.sh and carry on), or write \`DECLARED NONE\` in a row this project has no use for (reports only)"
 }

@@ -750,7 +750,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
     • write it — scripts/verify.sh ships as a frame with an EMPTY gate table;
       declare your gates in it
     • or, ON A FRESH REPO, generate one:
-        ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'
+        ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'   # the operator's act: file it through ./scripts/ask.sh and carry on
       (kit-init REFUSES a repository that has already lived; if yours has, write it.)"
     else
       _gate_next="Next: land ${ISSUE_ID} one of two conforming ways:
@@ -873,7 +873,7 @@ case "$KIT_GATE_CLASS" in
     kit_refuse 1 premerge-prep-failed \
       "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh pre-merge worktree — the gate did not run; refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
-      "Next: fix the POST_MERGE_PREP command in scripts/config.sh on ${DEFAULT_BRANCH} (it prepares every fresh tree the gate runs in), then re-run finish-pr.sh." ;;
+      "Next: fix the POST_MERGE_PREP command in scripts/config.sh on ${DEFAULT_BRANCH} (it prepares every fresh tree the gate runs in; the operator's act: file it through ./scripts/ask.sh and carry on), then re-run finish-pr.sh." ;;
   stage-failed)
     echo "Error: could not stage ${DEFAULT_BRANCH}'s scripts/verify.sh beside the branch's tree — refusing to merge '${BRANCH}'." >&2
     exit 1 ;;   # exit-class: internal

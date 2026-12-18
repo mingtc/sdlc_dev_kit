@@ -49,7 +49,7 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       prefix: a guessed prefix mints ids under a name nobody chose." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree that HAD it." \
     "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>" \
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on" \
     "       (This check sees ABSENCE only — an unsourceable file aborts before this message.)"
 fi
 CARDLIB="$ROOT/scripts/lib/card-head.sh"
@@ -65,7 +65,7 @@ fi
 if [ -z "${PRD_PREFIX:-}" ]; then
   kit_refuse 1 prefix-empty \
     "Error: scripts/config.sh was sourced but PRD_PREFIX is empty — set it there." \
-    "Next: set PRD_PREFIX in scripts/config.sh to your project's prefix, then re-run."
+    "Next: set PRD_PREFIX in scripts/config.sh to your project's prefix (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run."
 fi
 
 if [ -z "${1:-}" ]; then
