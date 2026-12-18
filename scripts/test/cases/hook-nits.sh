@@ -285,19 +285,20 @@ case_the_hat_mismatch_warning_names_the_next_step_that_applies() {
 
 # =============================================================================
 # CASE — UNDER AN ORCHESTRATOR HAT, A DISPATCHED LEG'S OWN TAG DRAWS NO WARNING.
-# A dispatched leg declares no hat and inherits the seat's, then tags its work for its own role, so every [Dev], [QA] and [PM]
-# commit of an orchestrated run took the tag-versus-hat warning, and the only cheap silencer was the per-commit declaration the
-# role gate reserves for scripts. The hook now stays silent under an Orchestrator hat for exactly the tags a seat dispatches:
-#   (a) [Dev], (b) [QA], (c) [PM] under `Orchestrator`, and (d) [Dev] under `orchestrator` (case folded), draw no warning;
-#   (e) [Refactorer] under `Orchestrator`, a tag no seat dispatches, still warns; (f) [Orchestrator] under it is silent, as a
-#   match always was; (g) [Dev] under a PM hat and (h) [Orchestrator] under a Dev hat still warn; (i) the replay and the
-#   waiver stay silent on a tag that would warn.
+# A dispatched leg declares no hat and inherits the seat's, then tags its work for its own role, so every leg's commit of an
+# orchestrated run took the tag-versus-hat warning, and the only cheap silencer was the per-commit declaration the role gate
+# reserves for scripts. The hook now stays silent under an Orchestrator hat for exactly the tags such a seat dispatches (its
+# runners and leaf workers), and exits 0 on each:
+#   (a) [Dev], (b) [QA], (c) [PM], (e) [Refactorer] under `Orchestrator`, and (d) [Dev] under `orchestrator` (case folded), draw
+#   no warning; (e2) [Architect] and (e3) [UIDesigner] under `Orchestrator`, tags no seat dispatches, still warn; (f) [Orchestrator]
+#   under it is silent, as a match always was; (g) [Dev] under a PM hat and (h) [Orchestrator] under a Dev hat still warn; (i) the
+#   replay and the waiver stay silent on a tag that would warn.
 # =============================================================================
 case_the_hat_mismatch_warning_is_silent_for_a_dispatched_legs_tag_under_an_orchestrator_hat() {
   cf_reset
-  local L="under an Orchestrator hat the hook is silent for [Dev], [QA] and [PM] and warns for any other tag; under any other hat a differing tag warns"
+  local L="under an Orchestrator hat the hook is silent, exit 0, for [Dev], [QA], [PM] and [Refactorer] and warns for a tag no seat dispatches; under any other hat a differing tag warns"
   make_sandbox
-  local hook="$SB_WORK/scripts/githooks/commit-msg" rel env_name err row hat tag want
+  local hook="$SB_WORK/scripts/githooks/commit-msg" rel env_name err row hat tag want rc
   if [ ! -x "$hook" ]; then skp "$L" "scripts/githooks/commit-msg absent"; teardown; return; fi
   rel="$(_sandbox_hat_file)"
   env_name="$(sed -n 's/^KIT_HAT_ENV="\(.*\)"$/\1/p' "$SB_WORK/scripts/lib/hat-file.sh")"
@@ -306,11 +307,13 @@ case_the_hat_mismatch_warning_is_silent_for_a_dispatched_legs_tag_under_an_orche
   mkdir -p "$SB_WORK/$(dirname "$rel")"
   # <row>|<hat line>|<tag>|<warn or quiet>
   for row in "a|Orchestrator seat|Dev|quiet" "b|Orchestrator seat|QA|quiet" "c|Orchestrator seat|PM|quiet" "d|orchestrator seat|Dev|quiet" \
-             "e|Orchestrator seat|Refactorer|warn" "f|Orchestrator seat|Orchestrator|quiet" "g|PM seat|Dev|warn" "h|Dev seat|Orchestrator|warn"; do
+             "e|Orchestrator seat|Refactorer|quiet" "e2|Orchestrator seat|Architect|warn" \
+             "e3|Orchestrator seat|UIDesigner|warn" "f|Orchestrator seat|Orchestrator|quiet" "g|PM seat|Dev|warn" "h|Dev seat|Orchestrator|warn"; do
     IFS='|' read -r row hat tag want <<< "$row"
     printf '%s\n' "$hat" > "$SB_WORK/$rel"
     printf '[%s] a commit\n' "$tag" > "$SB_TMP/hn-dl.txt"
-    err="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_REPLAY -u "$env_name" "$hook" "$SB_TMP/hn-dl.txt" 2>&1 >/dev/null )"
+    err="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_REPLAY -u "$env_name" "$hook" "$SB_TMP/hn-dl.txt" 2>&1 >/dev/null )" && rc=0 || rc=$?
+    [ "$rc" -eq 0 ] || cf "($row) [$tag] under the hat '$hat' exited $rc: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-200)"
     case "$want:$err" in
       quiet:*Warning*) cf "($row) [$tag] under the hat '$hat' warned: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-200)" ;;
       warn:*Warning*"[$tag]"*) : ;;
@@ -318,7 +321,7 @@ case_the_hat_mismatch_warning_is_silent_for_a_dispatched_legs_tag_under_an_orche
     esac
   done
   printf 'Orchestrator seat\n' > "$SB_WORK/$rel"
-  printf '[Refactorer] a replayed commit\n' > "$SB_TMP/hn-dl.txt"
+  printf '[Architect] a replayed commit\n' > "$SB_TMP/hn-dl.txt"
   err="$( cd "$SB_WORK" && env -u MSG_OK -u "$env_name" KIT_REPLAY=1 "$hook" "$SB_TMP/hn-dl.txt" 2>&1 >/dev/null )"
   case "$err" in *Warning*) cf "(i) a replayed commit warned: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-200)" ;; esac
   printf 'none — an operator waiver\n' > "$SB_WORK/$rel"

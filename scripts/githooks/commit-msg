@@ -280,10 +280,10 @@ if printf '%s' "$subject" | grep -qE "^\[($ROLE_PREFIXES)\] "; then
       _hat_lc="$(printf '%s' "$_hat_first" | tr '[:upper:]' '[:lower:]')"; _tag_lc="$(printf '%s' "$_tag" | tr '[:upper:]' '[:lower:]')"
       # A SEAT'S DISPATCHED LEGS: under an Orchestrator hat a leg declares no hat and inherits the seat's
       # (process/contracts/role-gate.md § 2), and tags its own work for the role it was dispatched as. Those tags are
-      # the ones a seat dispatches, Dev, QA and PM (_hat_dispatched); every other tag under that hat, and every tag
-      # under any other hat, is compared as before. The mistake this lets through, a leg tagging the wrong one of the
-      # three, is what check-board.sh arm [e] diff-checks after the fact.
-      _hat_dispatched='dev|qa|pm'
+      # the tags an Orchestrator seat dispatches (its runners and leaf workers): _hat_dispatched; every other tag under
+      # that hat, and every tag under any other hat, is compared as before. The mistake this lets through, a leg tagging
+      # the wrong one of them, is what check-board.sh arm [e] diff-checks after the fact.
+      _hat_dispatched='dev|qa|pm|refactorer'
       _dispatched=0
       if [ "$_hat_lc" = orchestrator ]; then
         case "|$_hat_dispatched|" in *"|$_tag_lc|"*) _dispatched=1 ;; esac
