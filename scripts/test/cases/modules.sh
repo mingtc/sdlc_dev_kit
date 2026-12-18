@@ -1849,7 +1849,9 @@ case_a_module_lock_takeover_never_removes_another_runs_live_claim() {
 #   gone, so it took over a live run's lock (and two runs wrote the record together) or removed its claim. Run B is the
 #   library's _kit_mod_lock in a subshell with `kill` shadowed to answer `kill -0 <other>` as EPERM does (status 1), where
 #   <other> is this case's own sleep, so `ps -p` still finds it. Rows, one per place the lock reads a pid:
-#   (h) a lock whose holder is <other>: B refuses module-busy naming that pid, and the lock is left;
+#   (h) a lock whose holder is <other>: B refuses module-busy naming that pid, the lock is left, and the Next: line says to remove it
+#       only if that pid is not a module.sh or kit-upgrade.sh run (a reused pid reads as live);
+#   (y) a young lock with no pid: module-busy, and the Next: line keeps "If no such process is running";
 #   (c) a claim of <other> beside a dead lock: the claim and the lock are left, and B refuses module-busy;
 #   (w) a claim of <other> beside the free lock: B takes the lock and keeps the claim;
 #   (t) a takeover directory of <other> beside a dead lock: the directory and the lock are left, and B stays out;
@@ -1858,7 +1860,7 @@ case_a_module_lock_takeover_never_removes_another_runs_live_claim() {
 # =============================================================================
 case_a_module_lock_held_by_another_users_live_run_is_not_taken_over() {
   cf_reset
-  local L="_kit_mod_lock reads a pid that kill -0 refuses with EPERM but ps -p finds as alive: another user's live lock (h), its claim beside a dead lock (c) or beside the free one (w), and its takeover directory (t) are left and B stays out or keeps them, while a dead holder is still taken over and, with no ps, kill -0 alone decides (g)"
+  local L="_kit_mod_lock reads a pid that kill -0 refuses with EPERM but ps -p finds as alive: another user's live lock (h), its claim beside a dead lock (c) or beside the free one (w), and its takeover directory (t) are left and B stays out or keeps them, the refusal's Next names the pid to check before the lock is removed (h, y), while a dead holder is still taken over and, with no ps, kill -0 alone decides (g)"
   if ! command -v ps >/dev/null 2>&1; then skp "$L" "no ps on this machine, so the second probe cannot answer and the rows could not fail"; return; fi
   make_sandbox
   local gd lock other dead _try=0 out
@@ -1899,6 +1901,16 @@ case_a_module_lock_held_by_another_users_live_run_is_not_taken_over() {
   _me_busy || cf "(h) B did not refuse module-busy: $(_me_flat)"
   printf '%s\n' "$out" | grep -F 'Error:' | grep -F "pid $other" >/dev/null || cf "(h) the refusal does not name the holder's pid ($other): $(_me_flat)"
   [ "$(cat "$lock/pid" 2>/dev/null)" = "$other" ] || cf "(h) B removed the live holder's lock"
+  printf '%s\n' "$out" | grep -F 'Next:' | grep -F "If pid $other is not a module.sh or kit-upgrade.sh run, remove $lock" >/dev/null \
+    || cf "(h) the Next: line does not say to check what pid $other runs before removing the lock (a reused pid reads as live): $(_me_flat)"
+
+  # (y) a young lock with no pid yet: the Next: line has no pid to name, and says so as before
+  _me_reset
+  mkdir "$lock"
+  out="$(_me_run on)"
+  _me_busy || cf "(y) B did not refuse module-busy over a young lock with no pid: $(_me_flat)"
+  printf '%s\n' "$out" | grep -F 'Next:' | grep -F "If no such process is running, remove $lock" >/dev/null \
+    || cf "(y) the Next: line over a lock with no pid does not keep its wording: $(_me_flat)"
 
   # (c) a claim of another user's live run beside a dead lock
   _me_reset

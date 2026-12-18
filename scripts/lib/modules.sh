@@ -157,10 +157,12 @@ _kit_mod_need_known() {
 # pid is gone. A tree with no git directory takes no lock.
 # A pid is GONE when neither `kill -0` nor `ps -p` finds it (_kit_mod_alive). `kill -0` alone fails with EPERM for a live
 # process of another user, which would read a live holder's lock, claim or takeover directory as a killed run's and let
-# two runs write the record together; lib/kanban-worktree.sh's lock reads liveness the same way, for the same reason.
-# Its limits: a holder in another pid namespace (a container sharing this checkout) is not seen by either probe, so its
-# pid reads as gone, or as whatever process holds that number here; where `ps` is absent the test is `kill -0` alone;
-# and a pid handed to a new process reads as alive, which refuses module-busy (the lock records no start time to tell).
+# two runs write the record together; lib/kanban-worktree.sh's lock uses the same two probes, for the same reason (it also
+# reads a zombie as dead and a pid younger than its lock as reused, which this lock does not). Its limits: a holder in another
+# pid namespace (a container sharing this checkout) is not seen by either probe, so its pid reads as gone, or as whatever
+# process holds that number here; where `ps` is absent, or takes no `-p` (busybox's), the test is `kill -0` alone; and a pid
+# handed to a new process reads as alive, which refuses module-busy (the lock records no start time to tell), so the
+# refusal's Next names the pid to check before the lock is removed.
 # _kit_mod_unlock is the exit trap's half, and takes back a claim or a takeover directory a signal left.
 KIT_MOD_LOCK=""
 KIT_MOD_CLAIM=""
@@ -169,7 +171,7 @@ _kit_mod_alive() {
   kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1
 }
 _kit_mod_lock() {
-  local gd d pid="" pid2 cpid c others blk="" n=0 gone=0
+  local gd d pid="" pid2 cpid c others blk="" bpid bnx n=0 gone=0
   gd="$(git -C "$KIT_MOD_ROOT" rev-parse --git-dir 2>/dev/null)" || return 0
   case "$gd" in /*) ;; *) gd="$KIT_MOD_ROOT/$gd" ;; esac
   d="$gd/kit-module.lock"
@@ -234,9 +236,12 @@ _kit_mod_lock() {
     fi
     n=$((n + 1))
   done
+  # A pid that blocks is checked by what it runs, not by whether it runs: a reused pid is alive and is not a run of ours.
+  bpid=""; bnx="no such process is running"
+  case "$blk" in "pid "[0-9]*) bpid="${blk#pid }"; bpid="${bpid%%,*}"; bnx="pid $bpid is not a module.sh or kit-upgrade.sh run" ;; esac
   kit_refuse 1 module-busy \
     "Error: another run (${blk:-one that holds $d}) is enabling or disabling a module with module.sh, or writing a module's files or record with kit-upgrade.sh, in this project; two at once would share the record's side file and undo each other." \
-    "Next: wait for it to finish, then run this again. If no such process is running, remove $d (and any $d.reap or $d.reap.<pid> beside it) and run this again."
+    "Next: wait for it to finish, then run this again. If $bnx, remove $d (and any $d.reap or $d.reap.<pid> beside it) and run this again."
 }
 _kit_mod_unlock() {
   [ -z "$KIT_MOD_CLAIM" ] || rm -f "$KIT_MOD_CLAIM"
