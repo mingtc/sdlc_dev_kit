@@ -7,11 +7,11 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the pref
 
 ## When to put on the PM hat
 
-When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, writing a stakeholder update, and triaging `progress/blocked/` (unblock back to the folder it came from, or kill). **A kill lands in `progress/declined/` with its reasoning** (§ Moving an issue). Cadence: PROJECT.md.
+When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, writing a stakeholder update, and triaging `progress/blocked/` (unblock, or kill). **A kill lands in `progress/declined/` with its reasoning** (§ Moving an issue). Cadence: PROJECT.md.
 
 ## Model & effort contract
 
-The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). A worker spawned for the PM hat does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
+The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A worker spawned for the PM hat does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
 
 ## Session start
 
@@ -78,7 +78,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 
 ## Handoff to Dev
 
-Dev picks up the issue file (complete frontmatter and AC), its PRD, PROJECT.md § Build order and § Quality bar, and recent `progress.md` decisions. The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back to the folder it came from.
+Dev picks up the issue file (complete frontmatter and AC), its PRD, PROJECT.md § Build order and § Quality bar, and recent `progress.md` decisions. The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
 
 ## Project duties
 

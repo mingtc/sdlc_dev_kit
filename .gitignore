@@ -1,6 +1,6 @@
 # .gitignore
 # KIT-CLASS: MIXED — the kit's own entries are real and complete; the build-artifact
-# section is a marked fill-in. See process/EXTRACTION.md.
+# section is the project's own. See process/EXTRACTION.md.
 # KIT-DISPOSITION: FILL — the build-artifact section is the project's own once filled.
 
 # ── Secrets — never commit ──────────────────────────────────────────────────
