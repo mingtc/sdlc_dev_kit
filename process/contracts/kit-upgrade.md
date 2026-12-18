@@ -109,7 +109,9 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   cell, the Ablation only at `dev_complete/`), from a copy of the new kit's `scripts/lib/`
   staged in `.kit-upgrade/lib/`. A QA Verdict table with no verdict cell filled (the template's, or none) has nothing to judge: the
   check skips it, the staging summary counts the cards it skipped, and each is judged at its own landing.
-  A table with any verdict cell filled is judged whole. `todo/` is not read (no branch, no work),
+  A table with any verdict cell filled is judged whole. The check for a card template's own text (`card-template-placeholder`) reads
+  every card in those three columns, with a branch or not, and every slice in `progress/subtasks/<parent>/in_progress/` and
+  `blocked/`, which gets no other check here. `todo/` is not read (no branch, no work),
   and the staging summary counts the cards it left unread. A card they would refuse is one checklist item naming the rule id, and finishing refuses while any
   still would. A card whose branch resolves to no branch, a file with no frontmatter, or a project with no
   trunk branch, gets an item saying the checks did not run; it is never counted as passing. A card whose branch

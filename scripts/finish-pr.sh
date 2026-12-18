@@ -1227,7 +1227,7 @@ fi
 #      3. else (uncommitted tracked changes, or the detach refused) a FRESH detached worktree at
 #         the landed commit, removed afterwards — without those dependencies, and it says so —
 #         unless the landed tree's scripts/config.sh declares POST_MERGE_PREP, which runs in it first;
-#      4. no tree, or no executable gate: COULD NOT RUN (contracts/verify-gate.md § 3), as is a
+#      4. no tree, no executable gate, or a POST_MERGE_PREP declaration that could not be read: COULD NOT RUN (contracts/verify-gate.md § 3), as is a
 #         gate that exits 3. Never PASS, never FAIL.
 #    "The landed commit" means its tracked content; untracked files in the checkout are read too.
 #    Every step below is `set -e`-safe: the landing has happened. The operand is KWT_LANDED_SHA
@@ -1253,13 +1253,19 @@ else
   # A DECLARED PREP means the gate needs something installed, which the gate checkout may lack (a primary checkout whose work
   # is all in worktrees never ran it): its reading would be a red the trunk does not have. So the reading is taken as the
   # pre-merge one was, in a fresh worktree the prep prepares, and the gate checkout is neither moved nor prepared.
+  # A declaration that cannot be read leaves the tree unknown: reading in place could be the false red the prep exists to
+  # prevent, and the landing has happened, so the reading could not run rather than the landing refusing.
   _pm_tmp="${TMPDIR:-/tmp}"; _pm_tmp="${_pm_tmp%/}"; _pm_declared=""
   if _pm_cfg="$(mktemp "${_pm_tmp}/finish-pr-config.XXXXXX" 2>/dev/null)"; then
     git -C "$MAIN_ROOT" show "${_pm_landed}:scripts/config.sh" > "$_pm_cfg" 2>/dev/null \
       && _pm_declared="$(kit_declared_value "$_pm_cfg" POST_MERGE_PREP 2>/dev/null || true)"
     rm -f "$_pm_cfg"
+  else
+    PM_UNRUNNABLE="no temporary file could be made in ${_pm_tmp} to read whether the landed commit declares POST_MERGE_PREP, so the tree its gate needs is not known; the gate checkout was not moved"
   fi
-  if [ -n "$_pm_declared" ]; then
+  if [ -n "$PM_UNRUNNABLE" ]; then
+    :
+  elif [ -n "$_pm_declared" ]; then
     _pm_why="is not where the gate runs: the landed commit declares POST_MERGE_PREP, which prepares a fresh worktree (as it did the pre-merge one) and never this checkout"
   elif [ "$_pm_ref" = "$DEFAULT_BRANCH" ] && _pm_clean "$GATE_WORKTREE" \
      && git -C "$GATE_WORKTREE" merge-base --is-ancestor "$_pm_landed" "$_pm_head" 2>/dev/null; then

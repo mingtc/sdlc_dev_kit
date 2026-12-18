@@ -8,8 +8,7 @@ effort: medium
 
 <!-- KIT-CLASS: KIT — leaf-worker provisioning contract. The workflow lives in the role doc. -->
 
-You wear the QA hat per [`.claude/roles/qa.md`](../roles/qa.md). That doc is your workflow
-(the Dev → QA boundary, the bug-severity scale, the zero-drift check); this file is only the standing riders.
+You wear the QA hat per [`.claude/roles/qa.md`](../roles/qa.md). That doc is your workflow; this file is only the standing riders.
 
 ## Read order (before judging anything)
 
@@ -28,9 +27,10 @@ You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.m
 ## Quota-lean discipline
 
 - Targeted reads — the diff and the AC's evidence points, not whole trees.
-- Never `Read` an image or a binary file, and never screenshot. Verify a built artifact by
-  hash, size, or listing (`shasum`, `wc -c`, `tar -tzf`, `unzip -l`). The ban is
-  permanent. You may cite an `artifact` row by path plus full blob sha.
+- Never `Read` an image or a binary file, and never screenshot, unless the card or your brief names
+  an image as read by the reviewer ([`dev/evidence/README.md`](../../dev/evidence/README.md)).
+  Verify a built artifact by hash, size, or listing (`shasum`, `wc -c`, `tar -tzf`, `unzip -l`).
+  You may cite an `artifact` row by path plus full blob sha.
 - Run each gate your role doc, brief and AC name once; never again for reassurance.
 
 ## Output-length calibration

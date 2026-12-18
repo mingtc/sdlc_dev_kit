@@ -5109,7 +5109,21 @@ case_check_board_arm_e_exempts_revert_and_fixup_only_when_the_diff_matches() {
   teardown
 }
 
-# Builds the stamp fixture the next two cases read: an unstamped Ruling change (D-01, plain "Clarified"), then a later
+# _cb_sf_commit <subject> — stages everything and commits it for _cb_stamp_fixture, and dies as a fixture error unless the
+# commit was made: HEAD moved and carries the subject. A refused commit would otherwise fold its edit into the next one, so
+# the history would hold no unstamped change and the case would FAIL for a premise the fixture never built.
+_cb_sf_commit() {
+  local h0
+  h0="$(git -C "$SB_WORK" rev-parse -q --verify HEAD 2>/dev/null || true)"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1
+  sbcommit -q -m "$1" >/dev/null 2>&1
+  if [ "$(git -C "$SB_WORK" rev-parse -q --verify HEAD 2>/dev/null || true)" = "$h0" ] \
+     || [ "$(git -C "$SB_WORK" log -1 --format=%s 2>/dev/null)" != "$1" ]; then
+    _fixture_die "_cb_stamp_fixture: the commit \"$1\" was not made (HEAD is ${h0:-unborn} still), so the history the case reads is not the one it names. Uncommitted: $(git -C "$SB_WORK" status --porcelain 2>/dev/null | head -3 | tr '\n' ' ')"
+  fi
+}
+
+# Builds the stamp fixture the cases that call it read: an unstamped Ruling change (D-01, plain "Clarified"), then a later
 # commit that adds the bold stamp for the same entry. Sets STAMP_FIX_UNSTAMPED and STAMP_FIX_LATER (short shas).
 _cb_stamp_fixture() {
   local registers reg_path reg_mark reg
@@ -5119,8 +5133,7 @@ _cb_stamp_fixture() {
   reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
   reg="$SB_WORK/$reg_path"
   mkdir -p "$(dirname "$reg")"
-  git -C "$SB_WORK" add -A >/dev/null 2>&1
-  sbcommit -q -m "init" >/dev/null 2>&1
+  _cb_sf_commit "init"
   cat > "$reg" <<EOT
 # DECISIONS
 ## A. Bucket
@@ -5129,13 +5142,12 @@ ${reg_mark}D-01 — first
 **Why.** Reasons.
 **Provenance.** PM.
 EOT
-  git -C "$SB_WORK" add -A >/dev/null 2>&1
-  sbcommit -q -m "[PM] register v1" >/dev/null 2>&1
+  _cb_sf_commit "[PM] register v1"
   sed -i.bak 's/^\*\*Ruling\.\*\* Alpha holds\./**Ruling.** Alpha holds in every case. Clarified 2026-10-20./' "$reg"; rm -f "$reg.bak"
-  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] D-01 clarified, plain" >/dev/null 2>&1
+  _cb_sf_commit "[PM] D-01 clarified, plain"
   STAMP_FIX_UNSTAMPED="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
   sed -i.bak 's/Clarified 2026-10-20\./Clarified 2026-10-20. **Clarified 2026-10-21.**/' "$reg"; rm -f "$reg.bak"
-  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] D-01 stamped, later" >/dev/null 2>&1
+  _cb_sf_commit "[PM] D-01 stamped, later"
   STAMP_FIX_LATER="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
   grep -qF '**Clarified 2026-10-21.**' "$reg" \
     || _fixture_die "_cb_stamp_fixture: the later stamp is not in the register."
@@ -5163,6 +5175,58 @@ case_check_board_ruling_warning_names_the_bold_stamp_and_the_route() {
   printf '%s\n' "$line" | grep -F 'this history stays as it is' >/dev/null \
     || cf "the warning does not say the history stays and the next change is stamped: $line"
   finish "the unstamped-change warning shows the bold dated shape, where it goes and that history stays"
+  teardown
+}
+
+# =============================================================================
+# CASE — the stamp fixture dies as a fixture error, naming the commit, when one of its commits is not made. A refused
+# commit folded its edit into the next one, so the history held no unstamped change and the cases that read it would
+# FAIL for a premise the fixture never built. Operand: _cb_stamp_fixture in a subshell whose PATH puts first a `git` that
+# refuses its n-th `commit` (as git does when another process holds the index lock) and runs the real git for everything
+# else, once for each of the fixture's commits (1)-(4), then with no such git (the control: it builds the history, exits 0).
+# =============================================================================
+case_the_stamp_fixture_dies_naming_the_commit_it_could_not_make() {
+  cf_reset
+  local L="_cb_stamp_fixture dies as a fixture failure naming the commit when any one of its commits is refused, and builds its history with none refused"
+  local n subj out rc real_git
+  real_git="$(command -v git)" || _fixture_die "${FUNCNAME[0]}: no git on PATH"
+  for n in 1 2 3 4; do
+    case "$n" in
+      1) subj="init" ;; 2) subj="[PM] register v1" ;; 3) subj="[PM] D-01 clarified, plain" ;; 4) subj="[PM] D-01 stamped, later" ;;
+    esac
+    make_sandbox
+    mkdir -p "$SB_TMP/sf-bin"
+    cat > "$SB_TMP/sf-bin/git" <<'EOS'
+#!/bin/sh
+sub=""; skip=0
+for a in "$@"; do
+  if [ "$skip" -eq 1 ]; then skip=0; continue; fi
+  case "$a" in -C|-c) skip=1 ;; -*) ;; *) sub="$a"; break ;; esac
+done
+if [ "$sub" = commit ]; then
+  k=$(( $(cat "$SF_COUNT" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$SF_COUNT"
+  if [ "$k" -eq "$SF_REFUSE" ]; then echo "fatal: Unable to create 'index.lock': File exists. (the case's git)" >&2; exit 128; fi
+fi
+exec "$SF_REAL_GIT" "$@"
+EOS
+    chmod +x "$SB_TMP/sf-bin/git"
+    rc=0
+    out="$( (
+      export SF_COUNT="$SB_TMP/sf-count" SF_REFUSE="$n" SF_REAL_GIT="$real_git"
+      PATH="$SB_TMP/sf-bin:$PATH"
+      _cb_stamp_fixture
+    ) 2>&1 )" || rc=$?
+    [ "$rc" -eq 1 ] || cf "($n) with the \"$subj\" commit refused, the fixture exited $rc rather than dying: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    printf '%s\n' "$out" | grep -F 'FIXTURE FAILURE' >/dev/null || cf "($n) a refused \"$subj\" commit was not a fixture failure"
+    printf '%s\n' "$out" | grep -F "the commit \"$subj\" was not made" >/dev/null || cf "($n) the fixture failure does not name the commit \"$subj\": $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    teardown
+  done
+  make_sandbox
+  rc=0
+  out="$( ( _cb_stamp_fixture ) 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(control) the fixture with no commit refused exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  [ "$(git -C "$SB_WORK" rev-list --count HEAD 2>/dev/null)" = 4 ] || cf "(control) the fixture did not leave its four commits"
+  finish "$L"
   teardown
 }
 

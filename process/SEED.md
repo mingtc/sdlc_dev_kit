@@ -39,7 +39,7 @@ run `mkdir -p .kit`, then write `.kit/session-role` (one line, `<Role> <scope>`)
 | # | Do this | Authority — where the law actually lives |
 |---|---|---|
 | **1** | **Create the repo, the remote, and the remote's published default branch.** With the kit's files in place (`EXTRACTION.md` § 1), `git init -b <trunk>` — **`-b` names the trunk; a bare `git init` puts HEAD on `init.defaultBranch` and leaves you a branch nobody asked for** — then commit them (`git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'`), add a remote (a **local bare repo is fine** and is the offline recipe; give its **absolute** path), push the trunk, then `git remote set-head origin <trunk>` **naming the branch**. `<trunk>` defaults to `main`. | [`contracts/kanban-worktree.md`](contracts/kanban-worktree.md) (why the trunk must be *resolved*, not guessed) · [`contracts/initializer.md`](contracts/initializer.md) · [`GIT-HOSTING.md`](GIT-HOSTING.md) (local-only, bare-repo and hosted options) · `./scripts/kit-init.sh` prints [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3's recipe **on refusal** when the remote precondition is unmet (`--help` describes the precondition but does not print the recipe itself) · [`EXTRACTION.md` § 1.3](EXTRACTION.md) row 1 |
-| **2** | **Ask the human for the stamp's values first** (name, prefix, trunk, gate command, roles, modules, hooks; `kit-init.sh --help` lists each flag, `--project-name` included), because the stamp is one-shot. **Then fork by stack — see below.** Before step 7 fill what the stamp leaves to you: `CODE_GLOBS`/`TEST_GLOBS` and `POST_MERGE_PREP` in `scripts/config.sh`, the `# FILL ME.` lines of `.gitignore` and `.env.example`, the model-ladder rows (`set-models.sh`). | [`EXTRACTION.md` § 1](EXTRACTION.md) · [`contracts/initializer.md`](contracts/initializer.md) · [`contracts/config-seam.md`](contracts/config-seam.md) |
+| **2** | **Ask the human for the stamp's values first** (name, prefix, trunk, gate command, roles, modules, hooks; `kit-init.sh --help` lists each flag), because the stamp is one-shot. **Then fork by stack — see below.** Before step 7 fill what the stamp leaves to you: `CODE_GLOBS`/`TEST_GLOBS` and `POST_MERGE_PREP` in `scripts/config.sh`, the `# FILL ME.` lines of `.gitignore` and `.env.example`, `setup.sh`'s runtime half (delete its `FILL ME` box when filled), the model-ladder rows (`set-models.sh`). | [`EXTRACTION.md` § 1](EXTRACTION.md) · [`contracts/initializer.md`](contracts/initializer.md) · [`contracts/config-seam.md`](contracts/config-seam.md) |
 | **3** | **Fill in `PROJECT.md` IN PLACE**, from the conversation with the human about what this is. The shipped sheet is itself the blank — there is no template to copy from, because a template a stamper never touches drifts from the instance it claims to be. It is the first thing the process asks for and the one thing no project can copy. | [`PROJECT.md`](../PROJECT.md) · [`MANUAL.md` § The three documents](MANUAL.md) |
 | **4** | **Start the shipped `requirements/CORPUS.md` + `requirements/DECISIONS.md` in place** — both nearly empty on day one. **And learn what ROUTES into the register before you need it:** every ruling, in the change that makes it ([`MANUAL.md` § Execution discipline](MANUAL.md) item 6). **And copy [`templates/KIT-FEEDBACK.skeleton.md`](templates/KIT-FEEDBACK.skeleton.md) to `process/KIT-FEEDBACK.md`**, its About block by hand. | [`../requirements/CORPUS.md`](../requirements/CORPUS.md) · [`../requirements/DECISIONS.md`](../requirements/DECISIONS.md) · [`MANUAL.md` § Execution discipline](MANUAL.md) (item 6 — what routes into the register) · [`EXTRACTION.md` § 1.2](EXTRACTION.md) (format travels, content never does) |
 | **5** | **REPLACE the `AGENTS.md` bootstrap stub with your adapter.** The shipped `AGENTS.md` is scaffolding that says so in its own first lines; you **build the adapter from the template and overwrite the stub**, rather than editing the stub into shape; **`README.md` is replaced the same way.** `LICENSE`, `LICENSE-CONTENT` and `LICENSE-THIRD-PARTY` stay: they cover the kit's files in your tree, not your project, so state your own licence in your README (a forge reads the root `LICENSE` as the project's and will show the kit's). Point at `process/MANUAL.md` early, then hold **your** project law. | [`templates/AGENTS-adapter.template.md`](templates/AGENTS-adapter.template.md) · [`MANUAL.md` § Seams](MANUAL.md) (what the manual deliberately does not know) · [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md) (why `REPLACE` is replaced and not edited) |
@@ -223,23 +223,21 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
 
 - `./scripts/check-board.sh` (or your stack's drift report) is **clean**;
 - `process/KIT-FEEDBACK.md` **exists, and is empty rather than fabricated**: it was copied from
-  the skeleton at step 4, its About block written by hand (the templates table above says why it is
-  created then). By the close its entries hold only what day one actually found, and nothing written
+  the skeleton at step 4, its About block written by hand. By the close it holds only what day one found, nothing written
   to fill it.
   Under the default, seats write to it at named moments without being asked, so each kit contradiction or silence day one resolves in `process/LOCAL-PROCEDURES.md` is an entry, unless `PROJECT.md` sets `kit-feedback: manual` or `off` — `process/MANUAL.md` § Kit feedback.
   It is the one document that can flow back to the kit, sent when this project chooses to the
   destination `PROJECT.md` § The kit, upstream names
   ([`doctrine/distribution.md`](doctrine/distribution.md) § A.8);
-- your gate runner is green and **committed**;
+- your gate runner is green and **committed**, and the full self-test (`./scripts/test/run.sh`; its header says how) has been run once and is green;
 - `PROJECT.md`, `AGENTS.md`, `CORPUS.md`, `DECISIONS.md`, `progress.md` all exist and are yours —
   and **`AGENTS.md` and `README.md` have been REPLACED, not edited**: neither still carries the
-  `BOOTSTRAP-SCAFFOLDING` line the shipped copies ship with;
+  `BOOTSTRAP-SCAFFOLDING` line;
 - **every file's disposition is discharged** — no `FILL` file still holds an `<angle bracket>` blank
   (a code sample's usage placeholders, like `tool <file>`, are not blanks), and every
-  `DELETE-IF-UNUSED` member has been either removed or kept **on purpose**, recorded in
+  `DELETE-IF-UNUSED` member has been removed or kept **on purpose**, recorded in
   `process/LOCAL-PROCEDURES.md` in step 8's exact form above. The axis and its members are
-  [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md); this bullet is that list, read as
-  a checklist;
+  [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md);
 - **`.gitignore`'s build section and `.env.example`'s credential block no longer carry their
   `# FILL ME.` line**: replace each with this project's own entries, or with one line saying there are
   none yet. That line, not an `<angle bracket>`, is what check-board `[g]` reads in those two files;

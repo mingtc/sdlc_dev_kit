@@ -2850,7 +2850,7 @@ case_qa_evidence_kind_sentences_cite_the_declaration() {
     || cf "qa.md step 4 does not say the verdict table is committed from a checkout at the trunk tip"
   ! grep -q 'register-commit.sh --role QA --message "<message>" dev/evidence' "$r/.claude/roles/qa.md" \
     || cf "qa.md still has QA commit the image it cites; dev/evidence/README.md says who commits"
-  grep -q 'QA cites an image by its blob sha and never takes or reads one' "$r/dev/evidence/README.md" \
+  grep -q 'QA cites an image by its blob sha and never takes one, and reads one only where the card or the brief opts in' "$r/dev/evidence/README.md" \
     || cf "dev/evidence/README.md does not state who commits and who compares an image"
   # a passing qa-cell check is judged, not the observed row: the rule lives in landing-gate.md § 3, and no other surface says the opposite
   grep -q 'does not stand in for one' "$r/process/contracts/landing-gate.md" \
