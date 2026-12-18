@@ -134,7 +134,7 @@ _kit_reg_run() {
 #   and <id-shape> are the register's own declared shape (REGISTERS in check-board.sh), never
 #   re-typed by a caller.
 # An id ends at a space or the end of the line, the same place the entry cutter (board-properties.sh
-# _bp_entry_spans) ends it: `### D-08: title` is no entry to either, and check-board [d] names it.
+# _bp_entry_spans) ends it: `### D-008: title` is no entry to either, and check-board [d] names it.
 # ALWAYS RETURNS 0: "no id found" is a legitimate answer (an empty or day-one-blank register),
 # never a failure a `pipefail` caller should abort on.
 kit_decision_register_live() {
@@ -226,11 +226,11 @@ kit_decisions_touched_by_diff() {
 #
 #   Recognises, inside one pair of brackets: the 'decision' label in any case ('[Decision: ...]'
 #   as freely as '[decision: ...]'); the colon's space OPTIONAL and reusable to any width
-#   ('[decision:D-01]' and '[decision:   D-01]' both cite); a comma-separated LIST
-#   ('[decision: D-05, D-93]', every id named); and a '..'-joined RANGE between two ids sharing
-#   one prefix ('[decision: D-05..D-07]', citing D-05 through D-07 inclusive) — a Unicode dash in
+#   ('[decision:D-001]' and '[decision:   D-001]' both cite); a comma-separated LIST
+#   ('[decision: D-005, D-093]', every id named); and a '..'-joined RANGE between two ids sharing
+#   one prefix ('[decision: D-005..D-007]', citing D-005 through D-007 inclusive) — a Unicode dash in
 #   either id (en/em/figure/minus, the same set lib/attrib-trailer.sh folds) is read as the plain
-#   '-' first, so a pasted 'D–05' cites the same id as a typed 'D-05'. '..' itself is the ONLY
+#   '-' first, so a pasted 'D–005' cites the same id as a typed 'D-005'. '..' itself is the ONLY
 #   range separator: an id's OWN hyphen is part of <id-shape>, so a single '-' between two ids is
 #   indistinguishable from one id's own prefix and is read as prose, not a range. Trailing spaces
 #   before the closing bracket are tolerated.

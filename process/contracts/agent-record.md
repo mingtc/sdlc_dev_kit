@@ -100,7 +100,7 @@ lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` re
 2. Two overlapping calls that both see one commit both leave a claim on its record.
 3. A landing whose verdict and code were committed by one identity — one agent, or `main`, in one
    session — is refused with nothing moved; one where they differ (two agents of one session, or
-   `main` in two sessions) lands, and the records reach the remote. A slice's move is refused the
+   `main` in two sessions) lands. A slice's move is refused the
    same way.
 4. A landing with no record on either side prints `AGENT_CHECK: UNRUNNABLE` and is refused (`agent-check-unrunnable`, its Next by cause: hooks not wired, a
    commit made outside a recorded call, a lineage that could not be told, no verdict commit, an ambiguous one); `--unchecked "<reason>"` lands it and records the reason.
@@ -116,15 +116,17 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
 - **A forge that squashes or rebases on merge** changes the shas the records name.
 - **A human committing while an agent's Bash call is open** is recorded as that agent unless the
   agent also commits it — the same limit overlapping calls have, without the second claim.
-- **Records reach the remote on the next trunk push after the call that made them**, not at once;
-  the landing reads the local records, which the same machine always has.
+- **Records reach the remote on the next trunk push after the call that made them**, not at once, and
+  only where the remote takes a ref at a blob: a host that accepts only commits at refs outside `refs/tags` (GitHub) refuses them,
+  the push says so in a Note, and they stay local. The landing reads the local records, which the same machine always has;
+  one from another clone or CI finds none, reads UNRUNNABLE, and is landed with `--unchecked`.
 
 ## 5. MINIMAL INTERFACE
 
 **In:** the harness's Bash-call payloads (`tool_use_id`, `cwd`, `session_id`, and `agent_id` for a
 dispatched agent), before and after each call.
 **Out:** one ref per created commit, `refs/kit-agent/<sha>`, pointing at a blob of lines
-`agent=<id> session=<id>`; carried to the remote by every trunk push and fetched by the landing
+`agent=<id> session=<id>`; carried to the remote by every trunk push (where the remote accepts them, § 4) and fetched by the landing
 into `refs/kit-agent-remote/`, which is read together with the local record. The git record is the same shape under `refs/kit-agent-git/<sha>` (fetched into `refs/kit-agent-git-remote/`).
 **Not in:** whether the review was any good — that is the `## QA Verdict` table's job.
 

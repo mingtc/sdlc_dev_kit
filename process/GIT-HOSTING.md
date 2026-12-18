@@ -215,7 +215,9 @@ Moving from remote A to remote B, safely, with a sync of unknown state pointing 
    two remotes is exactly what you expect. **Push nothing to the destination before you are ready
    to push everything.**
 4. **The everything-push.** Push the trunk, **all tags**, and any published side branches to the
-   destination, so that **destination ⊇ everything**. This is the step that makes the whole
+   destination, so that **destination ⊇ everything** (but for the agent records, `refs/kit-agent/*` and `refs/kit-agent-git/*`: a host that accepts
+   only commits at refs outside `refs/tags`, GitHub, refuses them, so they cannot be carried there, and a landing in another clone is `--unchecked`
+   until they are; `process/contracts/agent-record.md` § 4). This is the step that makes the whole
    problem go away: once the destination is a superset, a stray sync fire in either direction is
    **convergent** rather than destructive. The fatal window is closed *by construction* rather
    than by an agreement with a human who has to remember something.

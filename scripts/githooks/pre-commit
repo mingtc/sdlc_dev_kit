@@ -217,12 +217,15 @@ if [ "$_hat_exempt" -eq 0 ]; then
           printf '%s\n' "$qb1" "" "$qb3" "" "$qb2" >&2
           exit 1   # exit-class: fallback
         fi
-        _qa_why="$(printf '%s\n' "$_qa_out" | sed '/^Next:/,$d')"
-        # A cell check's own step rides on the library's Next: line, prefixed with the AC id: carry it whole.
+        # The check may name several row classes in one refusal: a head line, then each class's Error lines and its Next:. Every
+        # class's reason is kept and each Next: block dropped (a block ends at the next Error: line), so one class reads as it always did.
+        _qa_why="$(printf '%s\n' "$_qa_out" | awk '/^Error: /{skip=0} /^Next:/{skip=1} !skip')"
+        # A cell check's own step rides on the library's Next: line, prefixed with the AC id: carry it whole. The rule is the first
+        # class's, and so is the first Next: block; it ends where the next class's Error: line begins.
         _qa_step=""
         case "$_qa_rule" in
-          refusal=qa-verdict-human-needed) _qa_step="$(printf '%s\n' "$_qa_out" | sed -n '/^Next:/,$p' | sed '/^       NOTHING WAS CHANGED/d')" ;;
-          refusal=qa-verdict-cell-refused) _qa_step="$(printf '%s\n' "$_qa_out" | sed -n '/^Next:/,$p' | sed '/^       NOTHING WAS CHANGED/d')" ;;
+          refusal=qa-verdict-human-needed) _qa_step="$(printf '%s\n' "$_qa_out" | awk '/^Next:/{p=1} p && /^Error: /{exit} p' | sed '/^       NOTHING WAS CHANGED/d')" ;;
+          refusal=qa-verdict-cell-refused) _qa_step="$(printf '%s\n' "$_qa_out" | awk '/^Next:/{p=1} p && /^Error: /{exit} p' | sed '/^       NOTHING WAS CHANGED/d')" ;;
         esac
         _qa_old="$(git -C "$ROOT" diff --cached --name-only --no-renames --diff-filter=D -- 'progress/*/'"${_qa_id}"'-*.md' 2>/dev/null | head -1 || true)"
         _qa_pq="$(printf '%q' "$_qa_path")"

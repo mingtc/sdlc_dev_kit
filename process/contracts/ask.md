@@ -33,7 +33,7 @@ interactive prompt nothing will answer.
   entry with a standing ruling is left byte-identical, and that ruling — not the working default
   — is what the session proceeds under until the principal answers.
   *Why:* overwriting a standing ruling would let a question provisionally grant its own premise
-  merely by being asked — "may I lift D-09?" must not itself lift D-09.
+  merely by being asked — "may I lift D-009?" must not itself lift D-009.
 - **The working default is recorded as PROVISIONAL, never as a settled ruling.** Where it lands in
   the requirements register (a WITHDRAWN entry named by `--decision`), it carries a marker a
   machine can recognise, with the question file's own path IN the marker
