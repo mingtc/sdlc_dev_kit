@@ -1,6 +1,4 @@
-<!-- KIT-CLASS: KIT — the consumer-onboarding walkthrough. Fill the <seams>; the flow travels. See process/EXTRACTION.md.
-     KIT-DISPOSITION: DELETE-IF-UNUSED — an unused option reads as a promise; remove consumers/ or
-     record keeping it on purpose in process/LOCAL-PROCEDURES.md. -->
+<!-- KIT-CLASS: KIT — the consumer-onboarding walkthrough. Fill the <seams>; the flow travels. See process/EXTRACTION.md. -->
 # Consuming `<vendored-name>` — zero-knowledge onboarding
 
 > **Two audiences, one page.**
@@ -14,7 +12,8 @@
 > [`update_vendored.sh`](update_vendored.sh).
 
 **Is this directory even for you?** Only a project that **ships something into other
-repositories** needs `consumers/`. If yours does not, delete the directory. Unused
+repositories** needs `consumers/`. If yours does not, take it back out: `./scripts/pack.sh remove consumers` before you commit it, `git rm -r consumers`
+after. Unused
 distribution machinery that looks configured is worse than none: somebody eventually runs it.
 
 ---

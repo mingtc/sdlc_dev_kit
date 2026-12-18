@@ -287,8 +287,8 @@ without one.
   definitions.
 - [`scripts/`](scripts/) — the board mover, the id minter, the drift report, the landing gate, the
   initializer, the kit upgrade, the archive sweeps, and the process self-test.
-- [`consumers/`](consumers/) — ships as an option: delete it unless this project ships something
-  someone else installs;
+- `consumers/` — ships packed, as an option (the `consumers` pack): `./scripts/pack.sh unpack consumers` only if this
+  project ships something someone else installs;
   the doctrine is [`process/doctrine/distribution.md`](process/doctrine/distribution.md).
 
 ## Which version of the kit is this, and what changed
@@ -296,8 +296,8 @@ without one.
 - **[`process/KIT-VERSION`](process/KIT-VERSION)** — one line, the version of the process kit this
   tree was cut from: `X.Y.Z` for a release, `X.Y.Z+<tree>` for a build between releases
   ([`process/KIT-RELEASE-NOTES.md`](process/KIT-RELEASE-NOTES.md) § How versions work). It is
-  **not** your product's version: yours is whatever [`scripts/release.sh`](scripts/release.sh)'s
-  `VERSION_FILES` seam declares, and the two must never be the same file.
+  **not** your product's version: yours is whatever the `VERSION_FILES` seam of `scripts/release.sh`
+  (the `release` pack) declares, and the two must never be the same file.
 - **[`process/KIT-RELEASE-NOTES.md`](process/KIT-RELEASE-NOTES.md)** — what changed in the kit,
   release by release, and **what an adopted project has to do about it**. Upgrading runs the newer
   kit's `scripts/kit-upgrade.sh`, which replaces a file only when you have not changed it (the files

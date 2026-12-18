@@ -126,7 +126,7 @@ the publication result — and a dry mode that prints all of it and mutates noth
 
 > One implementation, not the definition.
 
-- `scripts/release.sh` — KIT-CLASS **MIXED**: this sheet describes the **kit half** (preflight →
+- `scripts/release.sh`, in the `release` pack until `./scripts/pack.sh unpack release` writes it — KIT-CLASS **MIXED**: this sheet describes the **kit half** (preflight →
   bump → attributed commit → annotated tag → push → publish, and the refusals). Which files carry
   the version, which documents are required, what the number means, and whether anything is
   published at all are the project's law.
