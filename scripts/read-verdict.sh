@@ -127,11 +127,25 @@ if [ "$GATE_RC" -eq 0 ]; then
 else
   rule="$(sed -n 's/.*refusal=\([a-z0-9-]*\).*/\1/p' "$SCRATCH"/rec/*.tsv 2>/dev/null | sed -n '1p')"
   echo "landing gate: would REFUSE this table (${rule:-exit $GATE_RC})"
-  printf '%s\n' "$GATE_OUT" | sed -n '1,3p' | sed 's/^/  /'
+  # One class: its first three lines. Several (the gate's head line, `… has <n> problems: <rule ids>.`): the head and each class's Error: line.
+  several=0
+  case "$GATE_OUT" in *"'s QA Verdict table has "*" problems: qa-verdict-"*) several=1 ;; esac
+  if [ "$several" -eq 1 ]; then
+    printf '%s\n' "$GATE_OUT" | awk '/^Error: .*QA Verdict table has [0-9]+ problems: qa-verdict-/{h=1} h && /^Error: /' | sed 's/^/  /'
+  else
+    printf '%s\n' "$GATE_OUT" | sed -n '1,3p' | sed 's/^/  /'
+  fi
   # a HUMAN_NEEDED row's way out is its Next (the line the cut above drops): the question is the human's to answer. The rule is the
   # first class the gate names, so its Next: block is the first, ending where a further class's Error: line begins.
   case "$rule" in qa-verdict-human-needed) printf '%s\n' "$GATE_OUT" | awk '/^Next:/{p=1} p && /^Error: /{exit} p' | sed '/NOTHING WAS CHANGED/d' | sed 's/^/  /' ;; esac
+  # the note explains a refusal that is only the deferred evidence: with several classes it is given only when every class named is one
+  # of those two, since beside any other class there is a real defect
   case "$rule" in qa-verdict-pointer-unresolved|qa-verdict-quote-not-found) deferred_rule=1 ;; *) deferred_rule=0 ;; esac
+  if [ "$several" -eq 1 ]; then
+    for cls in $(printf '%s\n' "$GATE_OUT" | sed -n "s/^Error: .*QA Verdict table has [0-9]* problems: \(qa-verdict-.*\)\.\$/\1/p" | sed -n '1p' | tr -d ','); do
+      case "$cls" in qa-verdict-pointer-unresolved|qa-verdict-quote-not-found) ;; *) deferred_rule=0 ;; esac
+    done
+  fi
   if [ "$COLUMN" = "dev_complete" ] && [ "$deferred_rule" -eq 1 ]; then
     echo "note: ${ID} is in dev_complete/. A deferred landing's evidence is on its branch, not on ${TRUNK_REF}, so this REFUSE is expected until the landing merges."
   fi

@@ -1547,8 +1547,13 @@ kit_qa_verdict_check() {
   _KIT_REFUSE_COLLECT=""
   [ -z "$_qav_errexit" ] || set -e
   if [ -n "$_qav_collected" ]; then
-    # Only the kit_refuse that holds kit_refuse_flush collects, so without it the file is empty and nothing was kept.
-    if command -v kit_refuse_flush >/dev/null 2>&1; then kit_refuse_flush "$_qav_collected" "Error: ${issue_id}'s QA Verdict table has %d problems: %s."
+    if command -v kit_refuse_flush >/dev/null 2>&1; then kit_refuse_flush "$_qav_collected" "Error: ${issue_id}'s QA Verdict table has <n> problems: <rule ids>."
+    elif [ -s "$_qav_collected" ]; then
+      # Only the kit_refuse that holds kit_refuse_flush collects, so this cannot happen with the kit's own refuse.sh; if it does, the
+      # table was refused and nothing can print why, so the check fails closed rather than return 0.
+      rm -f "$_qav_collected"
+      printf '%s\n' "Error: ${issue_id}'s QA Verdict table was refused, and lib/refuse.sh has no kit_refuse_flush to say why: the kit's libraries are mixed. Restore scripts/lib from the trunk and re-run." >&2
+      exit 1   # exit-class: internal
     else rm -f "$_qav_collected"; fi
   fi
 }

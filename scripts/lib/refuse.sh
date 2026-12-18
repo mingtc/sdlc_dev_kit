@@ -77,11 +77,14 @@
 #   kit_refuse_flush <file> <head>
 #
 # which removes the file and: with nothing collected, returns 0; with one refusal, prints, records and
-# exits exactly as that kit_refuse call would have; with several, prints <head> (a printf format of %d,
-# the count, and %s, the rule ids joined by ", "), then each refusal's own lines in the order collected,
-# writes ONE record, `refusal=<the first rule id>` with <head> as its description, and exits the
-# first's status. The collector is a shell variable, never exported, and loading this file clears it,
-# so no environment can turn another script's refusal into a return.
+# exits exactly as that kit_refuse call would have; with several, prints <head> with its literal `<n>`
+# replaced by the count and `<rule ids>` by the rule ids joined by ", " (text, never a printf format, so
+# a `%` in it prints as itself), then each refusal's own lines in the order collected, writes ONE
+# record, `refusal=<the first rule id>` with that line as its description, and exits the first's
+# status. The collector is a shell variable, never exported, and loading this file clears it, so no
+# environment can turn another script's refusal into a return. A call that does not collect (malformed,
+# no `Next:`, or a file that will not take it) refuses at once and removes the file. KNOWN LIMIT: a
+# signal that ends the shell inside the window leaves the file behind, in $TMPDIR, never the project.
 unset _KIT_REFUSE_COLLECT
 
 
@@ -118,14 +121,18 @@ kit_refuse() {
     rule="kit-refuse-malformed"
   fi
 
-  # Collected (the header): a well-formed refusal that names its route is kept for kit_refuse_flush; one the file cannot take refuses now.
-  if [ -z "$bad" ] && [ -n "${_KIT_REFUSE_COLLECT:-}" ]; then
-    case "$*" in
-      *"Next: "*)
-        { printf 'R %s %s\n' "$status" "$rule"; printf '%s\n' "$@" | sed 's/^/M /'; } >> "$_KIT_REFUSE_COLLECT" 2>/dev/null \
-          && return 1   # return-class: refusal
-        ;;
-    esac
+  # Collected (the header): a well-formed refusal that names its route is kept for kit_refuse_flush; any other call refuses now, and the
+  # collection ends with it: its file is removed, since no flush will run.
+  if [ -n "${_KIT_REFUSE_COLLECT:-}" ]; then
+    if [ -z "$bad" ]; then
+      case "$*" in
+        *"Next: "*)
+          { printf 'R %s %s\n' "$status" "$rule"; printf '%s\n' "$@" | sed 's/^/M /'; } >> "$_KIT_REFUSE_COLLECT" 2>/dev/null \
+            && return 1   # return-class: refusal
+          ;;
+      esac
+    fi
+    rm -f "$_KIT_REFUSE_COLLECT" 2>/dev/null
   fi
 
   [ "$#" -eq 0 ] || printf '%s\n' "$@" >&2
@@ -150,8 +157,7 @@ kit_refuse_flush() {
     esac
   done <<< "$body"
   if [ "$n" -gt 1 ]; then
-    # shellcheck disable=SC2059  # <head> is the caller's own format, of %d and %s
-    desc="$(printf "$head" "$n" "$ids")"
+    desc="${head/<n>/$n}"; desc="${desc/<rule ids>/$ids}"
     printf '%s\n' "$desc" >&2
   fi
   printf '%s\n' "$body" | sed -n 's/^M //p' >&2
