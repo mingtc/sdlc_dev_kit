@@ -475,8 +475,9 @@ case_member_removed_reads_the_manifest_disposition() {
 # from the copy, so a tree missing a manifest-named file is not a whole kit. For a project that
 # removed a DELETE-IF-UNUSED member that is N/A, not a FAIL it cannot clear. Run here on copies of
 # this tree, in a subshell so their verdicts reach no tally: (1) adopted, nothing removed: PASS;
-# (2) adopted, consumers/ removed: N/A naming consumers/README.md; (3) NOT adopted, consumers/
-# removed: FAIL, because the absence is a defect there; (4) adopted, a KEEP file removed: FAIL.
+# (2) adopted, an optional member removed: N/A naming it; (3) NOT adopted, that member removed: FAIL,
+# because the absence is a defect there; (4) adopted, a KEEP file removed: FAIL. The optional member is
+# the first the manifest marks DELETE-IF-UNUSED, derived, because a member that moves into a pack loses its row.
 # =============================================================================
 _noop_verdict_on_copy() {  # <label> <adopted: yes|no> [<path to remove>…] -> the nested case's output
   local c="$SB_TMP/copy-$1" adopted="$2" p; shift 2
@@ -498,7 +499,7 @@ _noop_verdict_on_copy() {  # <label> <adopted: yes|no> [<path to remove>…] -> 
 case_kit_upgrade_no_op_skips_only_a_removed_optional_member() {
   cf_reset
   make_sandbox
-  local L="the no-op upgrade case is N/A on an adopted tree that removed a DELETE-IF-UNUSED member (consumers/), PASSes with it present, and FAILs on an unadopted tree missing it or an adopted tree missing a KEEP file"
+  local L="the no-op upgrade case is N/A on an adopted tree that removed a DELETE-IF-UNUSED member, PASSes with it present, and FAILs on an unadopted tree missing it or an adopted tree missing a KEEP file"
   _ku_subject_or_fail "$L" || return
   # The all-present control needs a tree that holds every optional member; one already removed is N/A.
   local rel
@@ -515,17 +516,19 @@ MR_ROWS_EOF
   done <<MR_MOD_EOF
 $(awk -F'  ' '!/^#/ && $2 ~ /\/module\.manifest$/ { print $2 }' "$REAL_REPO_ROOT/process/KIT-MANIFEST")
 MR_MOD_EOF
-  [ -f "$REAL_REPO_ROOT/consumers/README.md" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: consumers/README.md, the member this case removes, is not in this tree."
+  local opt; opt="$(_first_delete_if_unused_member)"
+  [ -n "$opt" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: process/KIT-MANIFEST marks no file DELETE-IF-UNUSED, so this case has no member to remove."
+  [ -f "$REAL_REPO_ROOT/$opt" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: $opt, the member this case removes, is not in this tree."
   [ -f "$REAL_REPO_ROOT/process/MANUAL.md" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: process/MANUAL.md is the KEEP file this case removes, and it is absent."
   local out
   out="$(_noop_verdict_on_copy present yes)"
   printf '%s' "$out" | grep 'PASS' >/dev/null || cf "(control) adopted, nothing removed: not a PASS: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  out="$(_noop_verdict_on_copy removed yes consumers)"
-  printf '%s' "$out" | grep 'N/A' | grep 'consumers/README.md' >/dev/null \
-    || cf "adopted, consumers/ removed: not N/A naming consumers/README.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s' "$out" | grep 'FAIL' >/dev/null && cf "adopted, consumers/ removed: FAILed, a red the adopter cannot clear: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  out="$(_noop_verdict_on_copy unadopted no consumers)"
-  printf '%s' "$out" | grep 'FAIL' >/dev/null || cf "(control) NOT adopted, consumers/ removed: not a FAIL: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  out="$(_noop_verdict_on_copy removed yes "$opt")"
+  printf '%s' "$out" | grep 'N/A' | grep -F "$opt" >/dev/null \
+    || cf "adopted, $opt removed: not N/A naming it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s' "$out" | grep 'FAIL' >/dev/null && cf "adopted, $opt removed: FAILed, a red the adopter cannot clear: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  out="$(_noop_verdict_on_copy unadopted no "$opt")"
+  printf '%s' "$out" | grep 'FAIL' >/dev/null || cf "(control) NOT adopted, $opt removed: not a FAIL: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   out="$(_noop_verdict_on_copy keep yes process/MANUAL.md)"
   printf '%s' "$out" | grep 'FAIL' >/dev/null || cf "(control) adopted, process/MANUAL.md (KEEP) removed: not a FAIL, so the guard excuses an accidental deletion: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   finish "$L"

@@ -3002,24 +3002,38 @@ since nothing uses them yet. consumers is also kept on purpose." \
 }
 
 # =============================================================================
-# CASE — the release and refactor routes are DELETE-IF-UNUSED, and graduation reads each.
+# CASE — the release route ships packed, the refactor route is DELETE-IF-UNUSED, and graduation reads each member.
 #
-# A project that ships nothing, or never restructures, must remove the route or record keeping it
-# on purpose. The five members are a FIXED operand (the decided set, not derived from the tree
-# they judge): each must declare the marker in its header block, arm [g] must NAME each while
-# undischarged, and removing all five (with every other declaring member discharged) reads COMPLETE.
+# A project that never restructures must remove the refactor route or record keeping it on purpose. Its four members are a
+# FIXED operand (the decided set, not derived from the tree they judge): each must declare the marker in its header block,
+# arm [g] must NAME each while undischarged, and removing all four (with every other declaring member discharged) reads
+# COMPLETE. The release route left that set when it moved into its pack: a pack is out of the tree until it is unpacked, so
+# the unpack is the decision, and the program declares no disposition (a pack's member may not, and [g] would ask again
+# after the unpack). So the release pack must hold scripts/release.sh, and that file must declare none.
 # =============================================================================
-case_release_refactor_routes_are_delete_if_unused() {
+case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused() {
   cf_reset
   local why; why="$(_tree_has_lived)"
   if [ -n "$why" ]; then
-    skp_lived "the release and refactor routes declare KIT-DISPOSITION: DELETE-IF-UNUSED (scripts/release.sh)" "$why"
+    skp_lived "the release route ships packed and the refactor route declares KIT-DISPOSITION: DELETE-IF-UNUSED (scripts/new-refactor.sh)" "$why"
     return
   fi
-  if ! has_issue_template; then skp "the release and refactor routes declare DELETE-IF-UNUSED" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  if ! has_issue_template; then skp "the release route ships packed and the refactor route declares DELETE-IF-UNUSED" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local _decl='^[[:space:]]*(#|<!--|//|--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*DELETE-IF-UNUSED([^A-Za-z0-9_]|$)'
-  local routes="scripts/release.sh scripts/new-refactor.sh .claude/roles/refactorer.md .claude/agents/refactorer-worker.md .claude/templates/REFACTOR.template.md"
-  local p out
+  local routes="scripts/new-refactor.sh .claude/roles/refactorer.md .claude/agents/refactorer-worker.md .claude/templates/REFACTOR.template.md"
+  local p out kp="$REAL_SCRIPTS/lib/kitpack.sh" pdir pext rpack
+  read -r pdir pext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+  rpack="$REAL_REPO_ROOT/$pdir/release.$pext"
+  if [ -z "$pdir" ] || [ ! -f "$rpack" ]; then
+    cf "the release pack ($pdir/release.$pext) is absent from a tree that has not been adopted: the release route ships packed"
+  else
+    sh "$kp" ls "$rpack" 2>/dev/null </dev/null | sed 's/^[0-7]* //' | grep -qx 'scripts/release.sh' \
+      || cf "the release pack does not hold scripts/release.sh"
+  fi
+  if [ -f "$REAL_REPO_ROOT/scripts/release.sh" ]; then
+    sed -n '1,12p' "$REAL_REPO_ROOT/scripts/release.sh" | grep -E 'KIT-DISPOSITION:' >/dev/null \
+      && cf "scripts/release.sh declares a KIT-DISPOSITION: a pack's member may not, and [g] would ask again after the unpack that chose it"
+  fi
   for p in $routes; do
     if [ ! -f "$REAL_REPO_ROOT/$p" ]; then
       cf "$p is absent from a tree that has not been adopted"; continue
@@ -3048,7 +3062,7 @@ case_release_refactor_routes_are_delete_if_unused() {
   # (a) undischarged: not COMPLETE, and every route is NAMED.
   out="$(cb_run)"
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
-    && cf "(a) graduation COMPLETE with the release and refactor routes undischarged: $out"
+    && cf "(a) graduation COMPLETE with the refactor route undischarged: $out"
   for p in $routes; do
     printf '%s\n' "$out" | _cb_g_section | grep -F "$p" >/dev/null \
       || cf "(a) the DELETE-IF-UNUSED finding did not name $p: $out"
@@ -3060,13 +3074,13 @@ case_release_refactor_routes_are_delete_if_unused() {
   publish_sandbox
   out="$(cb_run)"
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
-    || cf "(b) removing the release and refactor routes (the other members discharged) did not reach graduation COMPLETE: $out"
+    || cf "(b) removing the refactor route (the other members discharged) did not reach graduation COMPLETE: $out"
   for p in $routes; do
     printf '%s\n' "$out" | _cb_g_section | grep -F "$p" >/dev/null \
       && cf "(b) a removed route $p is still named by [g]: $out"
   done
 
-  finish "the release and refactor routes (release.sh, new-refactor.sh, the Refactorer role, its leaf worker and its template) each declare DELETE-IF-UNUSED, arm [g] names each while undecided, and removing all five reads graduation COMPLETE"
+  finish "the release route ships in its pack (the release pack holds scripts/release.sh, which declares no disposition), the refactor route (new-refactor.sh, the Refactorer role, its leaf worker and its template) each declare DELETE-IF-UNUSED, arm [g] names each while undecided, and removing all four reads graduation COMPLETE"
   teardown
 }
 
