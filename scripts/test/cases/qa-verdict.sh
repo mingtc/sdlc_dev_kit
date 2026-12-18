@@ -1620,6 +1620,126 @@ case_finish_pr_qa_verdict_pointers_are_checked_one_by_one() {
 }
 
 # =============================================================================
+# CASE — A VERDICT ROW'S path:line IS READ AT THE REVISION ITS PATH BELONGS TO.
+# A path the trunk's CODE_GLOBS names is code, read at the branch tip being landed; any other path (a record, a doc, QA's
+# evidence) is metadata, which the code-vs-metadata rule puts on the trunk, so it is read at the trunk. QA writes its evidence
+# after Dev's push, so a branch cut before that commit does not hold it. Each card's branch is cut, then the trunk gains what
+# QA committed after it. (a) an artifact row whose tail cites a doc only the trunk holds lands; (b) the same, its tail citing
+# the artifact's own file; (c) a pointer to a doc line that moved on the trunk, written as the trunk reads, lands, and
+# read-verdict.sh agrees; (d) the same pointer written as the stale branch reads is refused, with the line it is at now, as
+# read-verdict.sh says; (e) CONTROL: a code pointer is still read at the branch tip, where alone the file is; (f) a doc only
+# the branch holds is not read there (a branch cannot vouch for a record): refused, and the Next names the trunk route, not a
+# send-back to Dev; (g) a code pointer the branch lacks keeps the send-back. (h) In a project with CODE_GLOBS undeclared every
+# pointer is read at the tip as before, and the refusal says why and how to declare it. (i) A code line the trunk changed after
+# the branch was cut passes at the tip, and the landing then says, never refusing, that the table reads otherwise at the landed
+# commit; (e)'s landing, where nothing moved, says nothing of the kind.
+# =============================================================================
+_qvt_card() {   # <id> <slug> <row> — a dev_complete card whose AC1 row is <row>, on a branch feature/<id>-work
+  local f="$SB_WORK/progress/dev_complete/$1-$2.md"
+  seed_issue dev_complete "$1" "$2" chore "Where a pointer is read $1" "feature/$1-work"
+  KIT_ROW="$3" perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/$ENV{KIT_ROW}/' "$f"
+  grep -qF -- "$3" "$f" || _fixture_die "_qvt_card: the row of $1 was not planted"
+}
+_qvt_land() {   # <id> — the landing, its output and status in _QVP_OUT/_QVP_RC, its record under rec-<id>
+  _QVP_OUT="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$1" "$SB_WORK/scripts/finish-pr.sh" "$1" 2>&1 )"; _QVP_RC=$?
+}
+_qvt_trunk_commit() {   # <message> <path>… — a commit on the trunk, pushed, as QA's register-commit.sh leaves one
+  local m="$1"; shift
+  git -C "$SB_WORK" add -- "$@" >/dev/null 2>&1
+  sbcommit -q -m "$m" >/dev/null 2>&1 || _fixture_die "_qvt_trunk_commit: '$m' did not commit"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "_qvt_trunk_commit: '$m' did not push"
+}
+case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_code() {
+  cf_reset
+  make_sandbox
+  local ida="$SB_PREFIX-731" idb="$SB_PREFIX-732" idc="$SB_PREFIX-733" idd="$SB_PREFIX-734" ide="$SB_PREFIX-735" idf="$SB_PREFIX-736" idg="$SB_PREFIX-737" idi="$SB_PREFIX-739"
+  local shot='screenshot bytes of the phone' note='owner report on the phone' one='alpha line one of the guide' two='beta line two of the guide'
+  local eva="dev/evidence/$ida/AC1.txt" evb="dev/evidence/$idb/AC1.txt" sha rv out
+  sha="$(printf '%s\n' "$shot" | git hash-object --stdin)"
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "CHANGE*"'
+  mkdir -p "$SB_WORK/docs"
+  printf '%s\n%s\n' "$one" "$two" > "$SB_WORK/docs/guide.md"
+  echo "alpha code line of the base" > "$SB_WORK/CHANGEbase-739.txt"
+  _qvt_card "$ida" notetail "| AC1 | PASS | artifact | $eva $sha; docs/note-731.md:1 \"$note\" |"
+  _qvt_card "$idb" owntail "| AC1 | PASS | artifact | $evb $sha; $evb:1 \"$shot\" |"
+  _qvt_card "$idc" movedtrunk "| AC1 | PASS | file:line | docs/guide.md:2 \"$one\" |"
+  _qvt_card "$idd" movedtip "| AC1 | PASS | file:line | docs/guide.md:1 \"$one\" |"
+  _qvt_card "$ide" codetip "| AC1 | PASS | file:line | CHANGE735.txt:1 \"a real change\" |"
+  _qvt_card "$idf" branchdoc "| AC1 | PASS | file:line | docs/branch-736.md:1 \"a record only the branch holds\" |"
+  _qvt_card "$idg" codegone "| AC1 | PASS | file:line | CHANGE-gone-737.txt:1 \"a real change\" |"
+  _qvt_card "$idi" codemoved "| AC1 | PASS | file:line | CHANGEbase-739.txt:1 \"alpha code line of the base\" |"
+  publish_sandbox
+  local x
+  for x in "$ida" "$idb" "$idc" "$idd" "$ide" "$idg" "$idi"; do seed_branch "$x" work "CHANGE${x##*-}.txt"; done
+  # (f)'s branch carries a doc beside its code: the commit is not metadata alone, so the hook lets it ride the branch.
+  git -C "$SB_WORK" checkout -q -b "feature/$idf-work" "$SB_TRUNK" >/dev/null 2>&1
+  echo "a real change" > "$SB_WORK/CHANGE736.txt"; echo "a record only the branch holds" > "$SB_WORK/docs/branch-736.md"
+  git -C "$SB_WORK" add CHANGE736.txt docs/branch-736.md >/dev/null 2>&1
+  sbcommit -q -m "[Dev] $idf: a change and a record" >/dev/null 2>&1 || _fixture_die "case 1073: (f)'s branch commit failed"
+  git -C "$SB_WORK" push -q -u origin "feature/$idf-work" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  # After every branch is cut, QA's evidence and the owner's note reach the trunk, and the guide gains a line at its top.
+  mkdir -p "$SB_WORK/dev/evidence/$ida" "$SB_WORK/dev/evidence/$idb"
+  printf '%s\n' "$shot" > "$SB_WORK/$eva"; printf '%s\n' "$shot" > "$SB_WORK/$evb"
+  printf '%s\n' "$note" > "$SB_WORK/docs/note-731.md"
+  printf 'a line the trunk added later\n%s\n%s\n' "$one" "$two" > "$SB_WORK/docs/guide.md"
+  echo "omega code line the trunk wrote later" > "$SB_WORK/CHANGEbase-739.txt"
+  _qvt_trunk_commit "[QA] evidence and notes after the branches were cut" "$eva" "$evb" docs/note-731.md docs/guide.md CHANGEbase-739.txt
+  [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK:$eva")" = "$sha" ] || _fixture_die "case 1073: the artifact's blob on the trunk is not the sha the rows cite"
+
+  # (c)/(d) read-verdict.sh reads the trunk: what it says is what the landing must do.
+  rv="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idc" 2>&1 )"
+  case "$rv" in *"would ACCEPT"*) : ;; *) cf "(c) read-verdict.sh does not accept the pointer written as the trunk reads: $(printf '%s' "$rv" | tr '\n' '|' | cut -c1-300)" ;; esac
+  rv="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idd" 2>&1 )"
+  case "$rv" in *"would REFUSE"*"qa-verdict-quote-not-found"*) : ;; *) cf "(d) read-verdict.sh does not refuse the stale pointer: $(printf '%s' "$rv" | tr '\n' '|' | cut -c1-300)" ;; esac
+
+  _qvt_land "$ida"
+  [ "$_QVP_RC" -eq 0 ] || cf "(a) an artifact row whose tail cites a doc only the trunk holds was refused (exit $_QVP_RC): $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)"
+  _qvt_land "$idb"
+  [ "$_QVP_RC" -eq 0 ] || cf "(b) an artifact row whose tail cites the artifact's own file was refused (exit $_QVP_RC): $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)"
+  _qvt_land "$idc"
+  [ "$_QVP_RC" -eq 0 ] || cf "(c) a doc pointer written as the trunk reads was refused, while read-verdict.sh accepts it (exit $_QVP_RC): $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)"
+  _qvt_land "$idd"
+  _qvp_refused "(d) a doc pointer written as the stale branch reads, which read-verdict.sh refuses" "$idd" movedtip qa-verdict-quote-not-found
+  case "$_QVP_OUT" in *"it is at docs/guide.md:2 now"*) : ;; *) cf "(d) the refusal does not name the line the quote is at on the trunk: $(printf '%s' "$_QVP_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
+  _qvt_land "$ide"
+  [ "$_QVP_RC" -eq 0 ] || cf "(e) a code pointer, whose file only the branch holds, was refused (exit $_QVP_RC): $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)"
+  case "$_QVP_OUT" in *"Note: read at the landed commit"*) cf "(e) a landing where nothing moved says the table reads otherwise at the landed commit: $(printf '%s' "$_QVP_OUT" | grep -A2 'Note: read at the landed' | tr '\n' '|' | cut -c1-300)" ;; esac
+  _qvt_land "$idf"
+  _qvp_refused "(f) a doc only the branch holds" "$idf" branchdoc qa-verdict-pointer-unresolved
+  out="$(printf '%s' "$_QVP_OUT" | tr '\n' ' ')"
+  case "$out" in *"docs/branch-736.md"*"does not exist at origin/$SB_TRUNK"*) : ;; *) cf "(f) the refusal does not say the doc was read at the trunk: $(printf '%s' "$out" | cut -c1-400)" ;; esac
+  case "$out" in *"send the card back to Dev"*) cf "(f) the Next sends a trunk-only record back to Dev: $(printf '%s' "$out" | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-400)" ;; esac
+  case "$out" in *"Next:"*"read at the trunk"*"register-commit.sh"*) : ;; *) cf "(f) the Next does not name the trunk route for a record: $(printf '%s' "$out" | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-500)" ;; esac
+  _qvt_land "$idg"
+  _qvp_refused "(g) a code pointer the branch lacks" "$idg" codegone qa-verdict-pointer-unresolved
+  case "$_QVP_OUT" in *"send the card back to Dev"*) : ;; *) cf "(g) a code file missing from the branch lost its send-back to Dev: $(printf '%s' "$_QVP_OUT" | tr '\n' '|' | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-400)" ;; esac
+  _qvt_land "$idi"
+  [ "$_QVP_RC" -eq 0 ] || cf "(i) a code line the trunk changed after the cut, true at the tip, was refused (exit $_QVP_RC): $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "progress/qa_complete/$idi-codemoved.md" || cf "(i) the card did not advance to qa_complete/"
+  out="$(printf '%s' "$_QVP_OUT" | tr '\n' ' ')"
+  case "$out" in *"Note: read at the landed commit"*"would be refused (qa-verdict-quote-not-found)"*"read-verdict.sh $idi"*) : ;; *) cf "(i) the landing did not say the table reads otherwise at the landed commit: $(printf '%s' "$_QVP_OUT" | grep -A3 'Published:' | tr '\n' '|' | cut -c1-500)" ;; esac
+  teardown
+
+  # (h) CODE_GLOBS undeclared: (a)'s row is read at the tip, as before, and refused; the refusal says why and names the declaration.
+  make_sandbox
+  local idh="$SB_PREFIX-738" evh="dev/evidence/$SB_PREFIX-738/AC1.txt"
+  _qvt_card "$idh" undeclared "| AC1 | PASS | artifact | $evh $sha; docs/note-738.md:1 \"$note\" |"
+  publish_sandbox
+  seed_branch "$idh" work CHANGE738.txt
+  mkdir -p "$SB_WORK/dev/evidence/$idh" "$SB_WORK/docs"
+  printf '%s\n' "$shot" > "$SB_WORK/$evh"; printf '%s\n' "$note" > "$SB_WORK/docs/note-738.md"
+  _qvt_trunk_commit "[QA] evidence after the branch was cut" "$evh" docs/note-738.md
+  _qvt_land "$idh"
+  _qvp_refused "(h) CODE_GLOBS undeclared, a doc only the trunk holds" "$idh" undeclared qa-verdict-pointer-unresolved
+  out="$(printf '%s' "$_QVP_OUT" | tr '\n' ' ')"
+  case "$out" in *"CODE_GLOBS"*"undeclared"*"branch tip"*) : ;; *) cf "(h) the refusal does not say every pointer was read at the branch tip because CODE_GLOBS is undeclared: $(printf '%s' "$out" | cut -c1-500)" ;; esac
+
+  finish "a QA Verdict pointer into metadata is read at the trunk and one into code at the branch tip, by the trunk's CODE_GLOBS: trunk-only evidence lands (a, b), a doc line that moved on the trunk lands as the trunk reads it and is refused as the stale branch reads it, as read-verdict.sh says (c, d), code stays at the tip (e), a record only the branch holds is refused with the trunk route and code missing from the branch with the send-back to Dev (f, g); with CODE_GLOBS undeclared the tip is read as before and the refusal says why (h); a landing whose table reads otherwise at the landed commit says so and still lands (i)"
+  teardown
+}
+
+# =============================================================================
 # CASE — ONE ROW PER AC ID, AND A QUOTE OF AT LEAST EIGHT CHARACTERS.
 # (a) two rows for one AC id are refused (qa-verdict-ac-duplicate) with the id named and the legitimate
 #     shape (one row, several pointers) in the Next line; (b) a seven-character quote that is on its
