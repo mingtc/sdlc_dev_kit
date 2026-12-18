@@ -16,7 +16,7 @@ Calibrate rigor to the project's quality bar (PROJECT.md) and the rigor-tier lad
 
 ## Model & effort contract
 
-The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). A worker spawned for the QA hat does not spawn subagents: it reviews directly. Effort buys review depth, not review architecture: the fresh-eyes rule (a QA agent reads the branch, the AC and this doc, and of the implementer's reasoning nothing beyond the handoff's stated limitations) holds at every tier.
+The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A worker spawned for the QA hat does not spawn subagents: it reviews directly. Effort buys review depth, not review architecture: the fresh-eyes rule (a QA agent reads the branch, the AC and this doc, and of the implementer's reasoning nothing beyond the handoff's stated limitations) holds at every tier.
 
 ## Session start
 
@@ -24,7 +24,7 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 
 ## Skills used in this role
 
-QA's discipline is not packaged as a skill, deliberately: the verdict procedure is this doc, bug filing is `./scripts/new-bug.sh` with the RIDER body and [BUG.template.md](../templates/BUG.template.md), and the binding extra gate is the project's own. The one skill QA leans on is [test-driven-development](../skills/test-driven-development/), to judge whether a regression test genuinely catches the bug (the red-green-revert-red check), not to write code: **QA does not fix code.** A project with a rendered surface adds its web-QA family here and to `.claude/skills/README.md` in the same change.
+QA's discipline is not packaged as a skill: the verdict procedure is this doc, bug filing is `./scripts/new-bug.sh` with the RIDER body and [BUG.template.md](../templates/BUG.template.md), and the binding extra gate is the project's own. The one skill QA uses is [test-driven-development](../skills/test-driven-development/), to judge whether a regression test catches the bug (the red-green-revert-red check); **QA does not fix code.** A project with a rendered surface adds its web-QA family here and to `.claude/skills/README.md` in the same change.
 
 ## Workflow: review pass / fail
 
@@ -90,7 +90,7 @@ FAIL on regression (a previously-green test broke, a red gate, at any severity; 
 
 ### PASS-with-AC-correction
 
-When an AC's *illustration* is wrong and the implementation is right, do not FAIL the implementation for matching reality: `PASS_AC_CORRECTED` corrects an illustration, never scope (an AC that asks for the wrong *behavior* is a PM decision), and only when you have checked the fact yourself against a citable source (*"the AC looks off to me"* is a FAIL or a question). The procedure, with the register entry and the `[decision: D-NN]` citation it needs, is [on-demand/qa-variations.md](on-demand/qa-variations.md) § PASS-with-AC-correction. The authoring rule that prevents it: [pm.md § Definition of Ready](pm.md#definition-of-ready).
+When an AC's *illustration* is wrong and the implementation is right, do not FAIL the implementation for matching reality: `PASS_AC_CORRECTED` corrects an illustration, never scope (an AC that asks for the wrong *behavior* is a PM decision), and only when you have checked the fact yourself against a citable source (*"the AC looks off to me"* is a FAIL or a question). The procedure, with the register entry and the `[decision: D-NN]` citation it needs, is [on-demand/qa-variations.md](on-demand/qa-variations.md) § PASS-with-AC-correction. The rule that prevents it: [pm.md § Definition of Ready](pm.md#definition-of-ready).
 
 ### Output-length calibration
 
