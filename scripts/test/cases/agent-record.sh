@@ -1074,3 +1074,45 @@ case_the_hooks_verify_line_binds_only_what_every_project_has() {
   [ "$rc" -ne 0 ] || cf "(c) a post-commit that is not executable passed the line"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — A REMOTE THAT REFUSES THE AGENT-RECORD REFS IS NAMED AS THE CAUSE, AND THE PUSH STAYS NON-FATAL.
+# An agent record is a ref at a blob; a host that takes only commits at refs outside refs/tags (GitHub: "fatal error in commit_refs_rules") rejects it, and kit_agent_records_push discarded the push's words and blamed
+# a different record or a failed push. The Note now says the remote refuses the refs, that the records stay local, and that a landing from another clone reads UNRUNNABLE and needs --unchecked.
+#   (a) a remote whose update hook rejects refs/kit-agent/* and refs/kit-agent-git/*: exit 0, the Note names the refusal, the --unchecked route and refs/tags, and not the old two causes;
+#   (b) control, a remote that accepts them: exit 0, nothing printed, both refs on the remote;
+#   (c) a push that fails for another cause (no such remote): exit 0, the old Note, and not the new one.
+# =============================================================================
+case_a_remote_that_refuses_the_agent_record_refs_is_named_as_the_cause_and_the_push_stays_non_fatal() {
+  cf_reset
+  local L="kit_agent_records_push names a remote's refusal of the agent-record refs (records stay local, a landing elsewhere is UNRUNNABLE and needs --unchecked), prints nothing to a remote that accepts them, keeps the old note for another failure, and returns 0 in each"
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" d sha out rc
+  [ -f "$lib" ] || { skp "$L" "scripts/lib/agent-record.sh is absent from this tree"; return; }
+  d="$(mktemp -d)"; _scratch_register "$d"
+  git init -q "$d/work" >/dev/null 2>&1
+  ( cd "$d/work" && echo x > x && git add x && git -c user.name=t -c user.email=t@t commit -q -m seed ) >/dev/null 2>&1
+  sha="$(git -C "$d/work" rev-parse HEAD)"
+  git -C "$d/work" update-ref "refs/kit-agent/$sha" "$(printf 'agent=a1 session=s1\n' | git -C "$d/work" hash-object -w --stdin)"
+  git -C "$d/work" update-ref "refs/kit-agent-git/$sha" "$(printf 'agent=git session=g1\n' | git -C "$d/work" hash-object -w --stdin)"
+  git init -q --bare "$d/refuse.git" >/dev/null 2>&1; git init -q --bare "$d/ok.git" >/dev/null 2>&1
+  printf '#!/bin/sh\ncase "$1" in refs/kit-agent/*|refs/kit-agent-git/*) echo "fatal error in commit_refs_rules" >&2; exit 1 ;; esac\nexit 0\n' > "$d/refuse.git/hooks/update"
+  chmod +x "$d/refuse.git/hooks/update"
+  git -C "$d/work" remote add refuse "$d/refuse.git"; git -C "$d/work" remote add ok "$d/ok.git"
+
+  rc=0; out="$(bash -c '. "$1"; kit_agent_records_push "$2" "$3"' _ "$lib" "$d/work" refuse 2>&1 >/dev/null)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) a refusing remote made the push exit $rc, want 0"
+  case "$out" in *"refuses"*"refs/tags"*"UNRUNNABLE"*"--unchecked"*) : ;; *) cf "(a) the Note does not name the refusal, refs/tags, UNRUNNABLE and --unchecked: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"holds a different record"*) cf "(a) the old two-cause Note was printed for a refusing remote" ;; esac
+  [ -z "$(git -C "$d/refuse.git" for-each-ref refs/kit-agent/ refs/kit-agent-git/)" ] || cf "(a) the refusing remote holds a record, so the fixture refused nothing"
+
+  rc=0; out="$(bash -c '. "$1"; kit_agent_records_push "$2" "$3"' _ "$lib" "$d/work" ok 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) a remote that accepts exited $rc, want 0"
+  [ -z "$out" ] || cf "(b) a remote that accepts the records drew output: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  [ "$(git -C "$d/ok.git" for-each-ref refs/kit-agent/ refs/kit-agent-git/ | wc -l | tr -d ' ')" = 2 ] || cf "(b) the accepting remote does not hold both refs, so this control cannot tell a refusal from a no-op"
+
+  rc=0; out="$(bash -c '. "$1"; kit_agent_records_push "$2" "$3"' _ "$lib" "$d/work" "$d/nowhere.git" 2>&1 >/dev/null)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) a failing push exited $rc, want 0"
+  case "$out" in *"did not reach"*"push failed"*) : ;; *) cf "(c) another failure lost the old Note: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *"refs/tags"*) cf "(c) another failure was named as a remote's refusal of the refs" ;; esac
+  finish "$L"
+}

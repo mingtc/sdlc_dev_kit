@@ -26,7 +26,8 @@
 #   kit_agent_records_push <repo> <remote>
 #     Pushes refs/kit-agent/* to <remote>. Never fatal: a record the remote already holds with
 #     other content is rejected without --force (by design: a record is not rewritten remotely),
-#     and that is reported in one line on stderr.
+#     and that is reported in one line on stderr, as is a remote that refuses the refs outright
+#     (a host that takes only commits at refs outside refs/tags).
 #
 #   kit_agent_records_fetch <repo> <remote>
 #     Fetches <remote>'s refs/kit-agent/* into refs/kit-agent-remote/*, never over the local
@@ -203,11 +204,16 @@ kit_agent_git_identity() {
 }
 
 kit_agent_records_push() {
-  local repo="$1" remote="$2" any
+  local repo="$1" remote="$2" any err
   any="$(git -C "$repo" for-each-ref --count=1 --format='x' "$KIT_AGENT_NS/" "$KIT_AGENT_GIT_NS/" 2>/dev/null)"
   [ -n "$any" ] || return 0
-  git -C "$repo" push --quiet "$remote" "$KIT_AGENT_NS/*:$KIT_AGENT_NS/*" "$KIT_AGENT_GIT_NS/*:$KIT_AGENT_GIT_NS/*" >/dev/null 2>&1 \
-    || echo "Note: some agent records (refs/kit-agent/*, refs/kit-agent-git/*) did not reach $remote — the remote holds a different record for the same commit, or the push failed. The trunk push itself is unaffected." >&2
+  err="$(git -C "$repo" push --quiet "$remote" "$KIT_AGENT_NS/*:$KIT_AGENT_NS/*" "$KIT_AGENT_GIT_NS/*:$KIT_AGENT_GIT_NS/*" 2>&1 >/dev/null)" && return 0
+  case "$err" in
+    *"remote rejected"*"refs/kit-agent"*|*commit_refs_rules*)
+      echo "Note: $remote refuses the agent records (refs/kit-agent/*, refs/kit-agent-git/*): it accepts only commits at refs outside refs/tags, and a record is a blob. The records stay local; a landing from another clone reads AGENT_CHECK: UNRUNNABLE and needs --unchecked \"<reason>\". The trunk push itself is unaffected." >&2 ;;
+    *)
+      echo "Note: some agent records (refs/kit-agent/*, refs/kit-agent-git/*) did not reach $remote — the remote holds a different record for the same commit, or the push failed. The trunk push itself is unaffected." >&2 ;;
+  esac
   return 0
 }
 
