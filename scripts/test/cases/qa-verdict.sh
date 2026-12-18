@@ -128,13 +128,15 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
   [ "$(_qvc_records)" = 1 ] || cf "(a) three defects left $(_qvc_records) refusal record(s), want one"
   grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(a) the record is not refusal=qa-verdict-evidence-missing, the first class: $(cat "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null | tr '\n' '|')"
 
-  # (b) one defect: exactly as before
-  cp "$f" "$one"; perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/| AC1 | PASS | prose | it looked fine |/' "$one"
-  grep -qF '| AC1 | PASS | prose | it looked fine |' "$one" || _fixture_die "${FUNCNAME[0]}: the one-defect row was not planted"
+  # (b) one defect: exactly as before. AC1 stays a good row: a table whose only row is prose also has no observed row
+  # (qa-verdict-no-observed), which is a second class and is now named with the first.
+  cp "$f" "$one"
+  perl -0pi -e 's/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n/; s/^(\| AC1 \| PASS \| test \|[^\n]*\|)$/$1\n| AC2 | PASS | prose | it looked fine |/m' "$one"
+  grep -qF '| AC2 | PASS | prose | it looked fine |' "$one" || _fixture_die "${FUNCNAME[0]}: the one-defect row was not planted"
   _qvc_gate "$one"
   [ "$rc" -eq 1 ] || cf "(b) one defect: the gate exited $rc, want 1"
   case "$out" in *"problems:"*) cf "(b) one defect printed a head line: $(printf '%s' "$out" | head -1)" ;; esac
-  [ "$(printf '%s\n' "$out" | head -1)" = "Error: $id's QA Verdict table has row(s) with no usable evidence: AC1 (evidence kind 'prose')" ] || cf "(b) one defect: the first line is not the class's own Error line: $(printf '%s' "$out" | head -1)"
+  [ "$(printf '%s\n' "$out" | head -1)" = "Error: $id's QA Verdict table has row(s) with no usable evidence: AC2 (evidence kind 'prose')" ] || cf "(b) one defect: the first line is not the class's own Error line: $(printf '%s' "$out" | head -1)"
   [ "$(_qvc_records)" = 1 ] && grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(b) one defect: not one refusal=qa-verdict-evidence-missing record"
 
   # (c) no table: at once, alone
@@ -163,10 +165,7 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
   git -C "$SB_WORK" add scripts/qa-cell.d >/dev/null 2>&1
   sbcommit -qm "[Dev] $id: a broken cell check" >/dev/null 2>&1
   git -C "$SB_WORK" cat-file -e "HEAD:scripts/qa-cell.d/test/10-broken.sh" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: the broken cell check was not committed"
-  cp "$one" "$card"
-  perl -0pi -e 's/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n/; s/^\| AC1 \| PASS \| prose \| it looked fine \|$/| AC1 | PASS | test | ARCHIVE.md:1 "condensed index of completed issues" |\n| AC2 | PASS | prose | it looked fine |/m' "$card"
-  grep -qF '| AC2 | PASS | prose | it looked fine |' "$card" || _fixture_die "${FUNCNAME[0]}: the cell-check rows were not planted"
-  _qvc_gate "$card"
+  _qvc_gate "$one"   # AC1 a test row the broken check runs on, AC2 no usable evidence
   [ "$rc" -eq 1 ] || cf "(d) a broken cell check: the gate exited $rc, want 1"
   case "$out" in *"problems:"*|*"no usable evidence"*) cf "(d) a broken cell check was collected with the evidence class, not refused at once: $(printf '%s' "$out" | grep -F 'Error:' | tr '\n' '|' | cut -c1-300)" ;; esac
   [ "$(_qvc_records)" = 1 ] && grep -q 'refusal=qa-verdict-cell-check-broken' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(d) a broken cell check: not one refusal=qa-verdict-cell-check-broken record: $(cat "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null | tr '\n' '|')"
