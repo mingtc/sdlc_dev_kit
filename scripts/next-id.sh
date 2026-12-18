@@ -56,13 +56,13 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       board only finds out at the first move." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree that HAD it." \
     "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>" \
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on" \
     "       (This check sees ABSENCE only — an unsourceable file aborts before this message.)"
 fi
 if [ -z "${ISSUE_PREFIX:-}" ]; then
   kit_refuse 1 prefix-empty \
     "Error: scripts/config.sh was sourced but ISSUE_PREFIX is empty — set it there." \
-    "Next: set ISSUE_PREFIX in scripts/config.sh to your project's prefix, then re-run."
+    "Next: set ISSUE_PREFIX in scripts/config.sh to your project's prefix (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run."
 fi
 
 # THE TRUNK (kit_trunk_ref, scripts/config.sh). No ref (day one, local-only): this checkout.

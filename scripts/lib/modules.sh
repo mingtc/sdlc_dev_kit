@@ -1163,7 +1163,7 @@ kit_mod_enable() {
       "Error: this project has not been through scripts/kit-init.sh, and these files of module $name carry its <PREFIX>, <trunk> or <project name> blanks, which kit-init fills in:" \
       "$unfilled" \
       "  They would be placed with the blanks open, and kit-init's later stamp would read as an edit of yours. NOTHING WAS CHANGED." \
-      "Next: run ./scripts/kit-init.sh first (process/SEED.md), then ./scripts/module.sh enable $name."
+      "Next: run ./scripts/kit-init.sh first (process/SEED.md; the operator's act: file it through ./scripts/ask.sh and carry on), then ./scripts/module.sh enable $name."
   fi
   blockers="$(_kit_mod_reader_blockers "$plan.needs")"
   [ -z "$blockers" ] || kit_refuse 1 module-reader-missing \

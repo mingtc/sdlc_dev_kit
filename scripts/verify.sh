@@ -206,7 +206,7 @@ if [ "${#GATES[@]}" -eq 0 ]; then
     "Next: this file ships as a FRAME. Declare your gates in the GATES array at the top" \
     "  (one record per gate: \"<name>|<core|select|full>|<command…>\"), or generate a" \
     "  starter, ON A FRESH REPO:" \
-    "  ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command \"<your test command>\"" \
+    "  ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command \"<your test command>\"   # the operator's act: file it through ./scripts/ask.sh and carry on" \
     "  (kit-init REFUSES a repository that has already lived — on a tree that has, the" \
     "  GATES array above is the only way in.)"
 fi
