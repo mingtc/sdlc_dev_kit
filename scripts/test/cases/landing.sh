@@ -485,6 +485,9 @@ case_finish_pr_post_merge_moves_the_gate_checkout() {
 #        and the checkout is neither moved nor prepared.
 #   (P5) NO declared prep + a POST_MERGE_PREP in the environment: not honoured — the
 #        declaration is the landed tree's, not the caller's.
+#   (P7) P6's checkout, with the temporary file that the declaration is read through refused (a stand-in
+#        `mktemp` first on PATH): UNRUNNABLE, naming POST_MERGE_PREP, never the in-place FAIL of P6's false
+#        red; the gate does not run after the landing, the checkout is not moved and the landing exits 0.
 # =============================================================================
 _fpr_prep_sandbox() {  # <id> <prep line, or empty> — sets FPR_PM_BR, PM_GATE_LOG, PM_PREP_LOG
   make_sandbox
@@ -634,7 +637,32 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
   fi
   teardown
 
-  finish "finish-pr.sh: a fresh post-merge worktree is prepared by the landed tree's declared POST_MERGE_PREP and the reading says so (P1), nothing runs when none is declared and the note says to commit or stash (P2), a failed prep reads UNRUNNABLE and the gate does not run (P3), a declared prep sends a clean checkout's reading to a fresh worktree it prepares, never moving or preparing the checkout (P4), so an unprepared primary on a green trunk reads PASS, not "may be red" (P6), and an environment-supplied prep is ignored (P5)"
+  # --- (P7) the declaration cannot be read (no temporary file) -> UNRUNNABLE, never the in-place reading
+  local shim real_mktemp
+  _fpr_prep_sandbox 967 "$prep_ok"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  rm -f "$SB_WORK/.prepared"
+  head0="$(git -C "$SB_WORK" rev-parse HEAD)"
+  real_mktemp="$(command -v mktemp)"; shim="$SB_TMP/mktemp-shim"; mkdir -p "$shim"
+  printf '#!/bin/sh\ncase "$*" in *finish-pr-config*) echo refused >> "%s/mktemp-refused"; exit 1 ;; esac\nexec "%s" "$@"\n' "$SB_TMP" "$real_mktemp" > "$shim/mktemp"
+  chmod +x "$shim/mktemp"
+  _fpr_prep_run 967 PATH="$shim:$PATH"
+  if [ "$FPR_PM_RC" -ne 0 ]; then
+    cf "(P7) the landing did not complete (rc=$FPR_PM_RC) — an unreadable declaration must not move the exit code: $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
+  else
+    [ -s "$SB_TMP/mktemp-refused" ] || _control_did_not_run "(P7) refuse the temporary file the declaration is read through"
+    printf '%s\n' "$FPR_PM_OUT" | grep -x 'POST_MERGE_GATE: UNRUNNABLE' >/dev/null \
+      || cf "(P7) an unreadable POST_MERGE_PREP declaration did not read UNRUNNABLE: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'POST_MERGE_GATE|post-merge verify' | tr '\n' '|')"
+    printf '%s\n' "$FPR_PM_OUT" | grep 'COULD NOT RUN' | grep 'POST_MERGE_PREP' >/dev/null \
+      || cf "(P7) the COULD NOT RUN line does not name POST_MERGE_PREP: $(printf '%s\n' "$FPR_PM_OUT" | grep 'COULD NOT RUN' | tr '\n' '|')"
+    [ "$(wc -l < "$PM_GATE_LOG" | tr -d ' ')" -eq 1 ] \
+      || cf "(P7) the gate ran after the landing in a tree chosen without the declaration (it recorded $(wc -l < "$PM_GATE_LOG" | tr -d ' ') runs, expected only the pre-merge one)"
+    [ "$(git -C "$SB_WORK" symbolic-ref -q --short HEAD 2>/dev/null)" = "$SB_TRUNK" ] \
+      || cf "(P7) the primary checkout was taken off $SB_TRUNK (HEAD $(git -C "$SB_WORK" rev-parse --short HEAD), was ${head0:0:7})"
+  fi
+  teardown
+
+  finish "finish-pr.sh: a fresh post-merge worktree is prepared by the landed tree's declared POST_MERGE_PREP and the reading says so (P1), nothing runs when none is declared and the note says to commit or stash (P2), a failed prep reads UNRUNNABLE and the gate does not run (P3), a declared prep sends a clean checkout's reading to a fresh worktree it prepares, never moving or preparing the checkout (P4), so an unprepared primary on a green trunk reads PASS, not "may be red" (P6), an environment-supplied prep is ignored (P5), and a declaration that cannot be read for want of a temporary file reads UNRUNNABLE, not in place (P7)"
 }
 
 case_finish_pr_post_merge_names_the_dirty_paths() {
