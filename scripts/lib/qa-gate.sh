@@ -717,6 +717,7 @@ _qav_artifact_events() {
 
 # _qav_ruling_v2 <block file> — true when the block is a v2 question (process/contracts/ask.md § 5a), by lib/pm-field.sh's kit_question_is_v2, the test kit_answer_present makes. A v1 block is read by _qav_ruling_events' own path, as it always was.
 _qav_ruling_v2() {
+  command -v kit_question_is_v2 >/dev/null 2>&1 || return 2   # return-class: internal (kit_qa_verdict_check refuses a ruling row first, qa-verdict-library-mixed)
   kit_question_is_v2 "$1"
 }
 
@@ -1144,7 +1145,7 @@ kit_qa_verdict_check() {
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
   local _qrow _qid _qverdict _qkind _qptr _qptr_stripped
-  local _qav_cell_dir=0 _qav_cell_bad="" _qav_cell_broken="" _qav_cell_res _qav_cell_next="" _qav_cell_bnext=""
+  local _qav_lib_mixed="" _qav_cell_dir=0 _qav_cell_bad="" _qav_cell_broken="" _qav_cell_res _qav_cell_next="" _qav_cell_bnext=""
 
   if [ -z "$repo" ] || [ -z "$rev" ]; then
     echo "kit_qa_verdict_check: <repo> and <rev> are required — evidence pointers are read at the revision being landed." >&2
@@ -1306,6 +1307,8 @@ kit_qa_verdict_check() {
       if [ "$_qkind" = "artifact" ] || [ "$_qkind" = "ruling" ]; then
         local _qav_art_ev _qav_art_fn=_qav_artifact_events _qav_art_noun=artifact
         [ "$_qkind" != ruling ] || { _qav_art_fn=_qav_ruling_events; _qav_art_noun="ruling"; }
+        # A ruling row reads a question through pm-field.sh's kit_question_is_v2: a pm-field.sh older than this file lacks it, and the row would read as v1 with "command not found". Refused below, by name.
+        if [ "$_qkind" = ruling ] && ! command -v kit_question_is_v2 >/dev/null 2>&1; then _qav_lib_mixed=1; _qav_art_fn=:; fi
         while IFS= read -r _qav_art_ev; do
           [ -n "$_qav_art_ev" ] || continue
           case "$_qav_art_ev" in
@@ -1372,6 +1375,14 @@ kit_qa_verdict_check() {
       "       A cell check exits 0 to pass or 3 to refuse; any other status is a check that could not look," \
       "       and a gate that cannot answer does not pass the row." \
       "Next: ${_qav_cell_bnext}Read what the check printed and its code (git show <trunk>:scripts/qa-cell.d/<evidence kind>/<check>); a defective check is its owner to fix, and removing the file from the trunk lifts it. Then re-run the command that refused." \
+      "       NOTHING WAS CHANGED."
+  fi
+
+  # A ruling row on a pm-field.sh that lacks kit_question_is_v2 refuses at once, like a broken cell check: no row of it can be read.
+  if [ -n "$_qav_lib_mixed" ]; then
+    kit_refuse 1 qa-verdict-library-mixed \
+      "Error: ${issue_id}'s QA Verdict table has a ruling row, and scripts/lib/pm-field.sh has no kit_question_is_v2, which reads a question as v1 or v2: the kit's libraries are mixed (a pm-field.sh older than qa-gate.sh)." \
+      "Next: merge the kit's copy of scripts/lib/pm-field.sh into the trunk (the release zip or version control holds it), or re-run ./scripts/kit-upgrade.sh, then re-run the command that refused. If those files were not yours to change, stop and hand off with this message in your report." \
       "       NOTHING WAS CHANGED."
   fi
 

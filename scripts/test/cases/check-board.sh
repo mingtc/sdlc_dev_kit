@@ -7572,7 +7572,7 @@ case_check_board_f7_says_when_it_did_not_run_and_when_the_trunk_ref_is_absent() 
 # with the gate's remedy (fill the block ask.sh wrote); (h) a header naming another id: "answers another
 # question"; (i) v1 files, hand-planted (no `**Question id:**`): a real answer and a placeholder answer
 # both listed by bare path in the old words, a citation of the bare path reconciles, and an uncommitted
-# v1 answer is named as before. No row moves the verdict.
+# v1 answer is named as before; (j) a v1 file that quotes an id line in a fence reads as v1. No row moves the verdict.
 # =============================================================================
 case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before() {
   cf_reset
@@ -7689,6 +7689,14 @@ case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before() {
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$v1u" | grep -F "answered but not on origin/$SB_TRUNK" | grep -F '(uncommitted)' >/dev/null \
     || cf "(i) the uncommitted v1 answer is not named as before: $sec"
   [ "$(_verdict "$out")" = "$v_clean" ] || cf "(i) [t] moved the verdict: '$v_clean' before, '$(_verdict "$out")' after"
+
+  # (j) a v1 file whose question quotes a `**Question id:**` line in a fence is still v1: listed by bare path as answered, not read per point as v2 (where its id-less answer reads open)
+  local v1q="dev/questions/2026-10-05T000000Z-PM-ask.md"
+  printf '# Question\n\n**Asked by:** PM\n**Parks card:** %s\n\n**Question:** Like this?\n```\n**Question id:** Q-B\n```\n\n**To answer:** add one block at the very end of this file.\n\n**Answer (2026-10-05, <owner>):** Yes.\n' "$c3" > "$SB_WORK/$v1q"
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$v1q — card: $c3 — answered, " >/dev/null \
+    || cf "(j) a v1 file that quotes an id line in a fence is not listed as answered by its bare path (read as v2?): $sec"
 
   finish "arm (t) reads a v2 question per point: a point answered (found per point, not by an **Answer diff) is listed as <path>#P<n> with the card that parks it, a citation of <path>#P<n> reconciles it and the bare path or #P12 does not, a point answered only here is named, an ambiguous answer says answer per point, an appended block with no id is named with the gate's remedy, a header naming another id answers another question; a v1 file is listed and reconciled by its bare path as before"
   teardown
