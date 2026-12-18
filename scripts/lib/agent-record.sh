@@ -26,8 +26,8 @@
 #   kit_agent_records_push <repo> <remote>
 #     Pushes refs/kit-agent/* to <remote>. Never fatal: a record the remote already holds with
 #     other content is rejected without --force (by design: a record is not rewritten remotely),
-#     and that is reported in one line on stderr, as is a remote that refuses the refs outright
-#     (a host that takes only commits at refs outside refs/tags).
+#     and that is reported in one line on stderr, as is a remote that rejects the refs outright
+#     (a host that takes only commits at refs outside refs/tags, or any other refusal, quoted).
 #
 #   kit_agent_records_fetch <repo> <remote>
 #     Fetches <remote>'s refs/kit-agent/* into refs/kit-agent-remote/*, never over the local
@@ -209,8 +209,10 @@ kit_agent_records_push() {
   [ -n "$any" ] || return 0
   err="$(git -C "$repo" push --quiet "$remote" "$KIT_AGENT_NS/*:$KIT_AGENT_NS/*" "$KIT_AGENT_GIT_NS/*:$KIT_AGENT_GIT_NS/*" 2>&1 >/dev/null)" && return 0
   case "$err" in
-    *"remote rejected"*"refs/kit-agent"*|*commit_refs_rules*)
+    *commit_refs_rules*)
       echo "Note: $remote refuses the agent records (refs/kit-agent/*, refs/kit-agent-git/*): it accepts only commits at refs outside refs/tags, and a record is a blob. The records stay local; a landing from another clone reads AGENT_CHECK: UNRUNNABLE and needs --unchecked \"<reason>\". The trunk push itself is unaffected." >&2 ;;
+    *"remote rejected"*"refs/kit-agent"*)
+      echo "Note: $remote rejected the agent records (refs/kit-agent/*, refs/kit-agent-git/*); git said: $(printf '%s\n' "$err" | sed -n '/remote rejected/{s/^[[:space:]!]*//;p;q;}'). The records stay local; a landing from another clone reads AGENT_CHECK: UNRUNNABLE and needs --unchecked \"<reason>\". The trunk push itself is unaffected." >&2 ;;
     *)
       echo "Note: some agent records (refs/kit-agent/*, refs/kit-agent-git/*) did not reach $remote — the remote holds a different record for the same commit, or the push failed. The trunk push itself is unaffected." >&2 ;;
   esac

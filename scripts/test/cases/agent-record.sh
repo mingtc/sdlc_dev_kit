@@ -1079,9 +1079,10 @@ case_the_hooks_verify_line_binds_only_what_every_project_has() {
 # CASE — A REMOTE THAT REFUSES THE AGENT-RECORD REFS IS NAMED AS THE CAUSE, AND THE PUSH STAYS NON-FATAL.
 # An agent record is a ref at a blob; a host that takes only commits at refs outside refs/tags (GitHub: "fatal error in commit_refs_rules") rejects it, and kit_agent_records_push discarded the push's words and blamed
 # a different record or a failed push. The Note now says the remote refuses the refs, that the records stay local, and that a landing from another clone reads UNRUNNABLE and needs --unchecked.
-#   (a) a remote whose update hook rejects refs/kit-agent/* and refs/kit-agent-git/*: exit 0, the Note names the refusal, the --unchecked route and refs/tags, and not the old two causes;
+#   (a) a remote whose update hook rejects refs/kit-agent/* and refs/kit-agent-git/* with GitHub's words: exit 0, the Note names the commits-only cause, the --unchecked route and refs/tags, and not the old two causes;
 #   (b) control, a remote that accepts them: exit 0, nothing printed, both refs on the remote;
-#   (c) a push that fails for another cause (no such remote): exit 0, the old Note, and not the new one.
+#   (c) a push that fails for another cause (no such remote): exit 0, the old Note, and not the new one;
+#   (d) a remote that rejects them for a reason of its own (a hook saying "permission denied"): exit 0, git's own rejected line quoted, the same consequence, and no claim that the remote takes only commits.
 # =============================================================================
 case_a_remote_that_refuses_the_agent_record_refs_is_named_as_the_cause_and_the_push_stays_non_fatal() {
   cf_reset
@@ -1097,11 +1098,14 @@ case_a_remote_that_refuses_the_agent_record_refs_is_named_as_the_cause_and_the_p
   git init -q --bare "$d/refuse.git" >/dev/null 2>&1; git init -q --bare "$d/ok.git" >/dev/null 2>&1
   printf '#!/bin/sh\ncase "$1" in refs/kit-agent/*|refs/kit-agent-git/*) echo "fatal error in commit_refs_rules" >&2; exit 1 ;; esac\nexit 0\n' > "$d/refuse.git/hooks/update"
   chmod +x "$d/refuse.git/hooks/update"
-  git -C "$d/work" remote add refuse "$d/refuse.git"; git -C "$d/work" remote add ok "$d/ok.git"
+  git init -q --bare "$d/deny.git" >/dev/null 2>&1
+  printf '#!/bin/sh\ncase "$1" in refs/kit-agent/*|refs/kit-agent-git/*) echo "permission denied" >&2; exit 1 ;; esac\nexit 0\n' > "$d/deny.git/hooks/update"
+  chmod +x "$d/deny.git/hooks/update"
+  git -C "$d/work" remote add refuse "$d/refuse.git"; git -C "$d/work" remote add ok "$d/ok.git"; git -C "$d/work" remote add deny "$d/deny.git"
 
   rc=0; out="$(bash -c '. "$1"; kit_agent_records_push "$2" "$3"' _ "$lib" "$d/work" refuse 2>&1 >/dev/null)" || rc=$?
   [ "$rc" -eq 0 ] || cf "(a) a refusing remote made the push exit $rc, want 0"
-  case "$out" in *"refuses"*"refs/tags"*"UNRUNNABLE"*"--unchecked"*) : ;; *) cf "(a) the Note does not name the refusal, refs/tags, UNRUNNABLE and --unchecked: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"accepts only commits"*"refs/tags"*"UNRUNNABLE"*"--unchecked"*) : ;; *) cf "(a) the Note does not name the commits-only cause, refs/tags, UNRUNNABLE and --unchecked: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"holds a different record"*) cf "(a) the old two-cause Note was printed for a refusing remote" ;; esac
   [ -z "$(git -C "$d/refuse.git" for-each-ref refs/kit-agent/ refs/kit-agent-git/)" ] || cf "(a) the refusing remote holds a record, so the fixture refused nothing"
 
@@ -1114,5 +1118,11 @@ case_a_remote_that_refuses_the_agent_record_refs_is_named_as_the_cause_and_the_p
   [ "$rc" -eq 0 ] || cf "(c) a failing push exited $rc, want 0"
   case "$out" in *"did not reach"*"push failed"*) : ;; *) cf "(c) another failure lost the old Note: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   case "$out" in *"refs/tags"*) cf "(c) another failure was named as a remote's refusal of the refs" ;; esac
+
+  rc=0; out="$(bash -c '. "$1"; kit_agent_records_push "$2" "$3"' _ "$lib" "$d/work" deny 2>&1 >/dev/null)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) a remote rejecting for its own reason made the push exit $rc, want 0"
+  case "$out" in *"[remote rejected] refs/kit-agent"*"UNRUNNABLE"*"--unchecked"*) : ;; *) cf "(d) the Note does not quote git's rejected line and name UNRUNNABLE and --unchecked: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"accepts only commits"*|*"refs/tags"*) cf "(d) a rejection for another reason was named as the commits-only cause" ;; esac
+  case "$out" in *"holds a different record"*) cf "(d) the old two-cause Note was printed for a rejecting remote" ;; esac
   finish "$L"
 }
