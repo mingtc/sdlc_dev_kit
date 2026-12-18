@@ -1310,3 +1310,83 @@ case_the_template_compare_reads_through_carriage_returns_and_trailing_blanks() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A TEMPLATE LINE WHOSE `<` IS PROSE IS THE PROJECT'S OWN TEXT, NOT A PLACEHOLDER.
+# A project's customised template can carry a fixed criterion or title whose `<` is a comparison (`latency < 200ms`). The compare kept every template line holding a `<`, so a card
+# carrying that line word for word was refused as a card nobody wrote, and the AC-drift check read a change to that criterion as the writing of a placeholder, not as a changed ruling.
+# Only a line holding a placeholder token (`<`, a letter, text with no `<` or `>`, `>`) is a placeholder line now. The sandbox's ISSUE template gains a fixed AC4 and its BUG
+# template a fixed title, each with a prose `<`:
+#   (a) a card carrying the fixed title and the fixed AC4 word for word, its own AC1 written, moves to dev_complete/, with no card-template-placeholder record;
+#   (b) CONTROL: a card whose AC1 is still the placeholder is refused card-template-placeholder, naming that line and not the fixed AC4;
+#   (c) the AC-drift side: a card whose fixed AC4 is reworded after it left todo/, with no citation, is refused forks-ac-changed-uncited: the fixed line was a ruling;
+#   (d) the readers the landing and the drift check share, at the trunk: kit_card_placeholder_check passes (a)'s card silently, and _kit_template_ac_texts lists the
+#       placeholder criterion and not the fixed one;
+#   (e) the release notes' Verify line, in the project's root: exit 1, naming (b)'s card and not (a)'s.
+# =============================================================================
+case_a_template_line_whose_angle_bracket_is_prose_is_not_a_placeholder() {
+  cf_reset
+  local L="a customised template's fixed title or criterion whose < is prose is not a placeholder line: a card carrying it moves, a real placeholder is still refused, a change to the fixed criterion is a changed ruling, and the notes' Verify line agrees"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" vline
+  [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  vline="$(awk '/^  Verify: .*cards still carrying a template/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
+  [ -n "$vline" ] || { cf "the notes carry no Verify line that lists the cards still carrying a template's own text"; finish "$L"; return; }
+  kit_init_sandbox
+  local fac='- [ ] AC4 — p95 latency < 200ms on the search page' fti='title: "Search stays under p95 < 200ms"'
+  local it="$SB_WORK/.claude/templates/ISSUE.template.md" bt="$SB_WORK/.claude/templates/BUG.template.md"
+  local a="$SB_PREFIX-161" b="$SB_PREFIX-162" c="$SB_PREFIX-163" out rc card x keep lib="$SB_WORK/scripts/lib"
+  FAC="$fac" LC_ALL=C awk '{ print } /^- \[ \] AC3 / { print ENVIRON["FAC"] }' "$it" > "$it.new" && mv "$it.new" "$it"
+  FTI="$fti" LC_ALL=C awk '/^title:/ { print ENVIRON["FTI"]; next } { print }' "$bt" > "$bt.new" && mv "$bt.new" "$bt"
+  /usr/bin/grep -qxF -- "$fac" "$it" && /usr/bin/grep -qxF -- "$fti" "$bt" || _fixture_die "${FUNCNAME[0]}: the fixed lines were not planted in the sandbox's templates"
+  for x in "$a:prose" "$b:unwritten" "$c:ruling"; do
+    out="$( cd "$SB_WORK" && ./scripts/new-issue.sh "${x#*:}" --id "${x%%:*}" --prd n/a 2>&1 )" || _fixture_die "${FUNCNAME[0]}: new-issue.sh did not mint ${x%%:*}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
+  # Each card is written before it leaves todo/: (a) takes the fixed title, (b) keeps AC1's placeholder, (c) is (a) with a title of its own. All three keep the fixed AC4.
+  for x in "$a:prose:fixed" "$b:unwritten:own" "$c:ruling:own"; do
+    card="$SB_WORK/progress/todo/${x%%:*}-$(printf '%s' "$x" | cut -d: -f2).md"
+    /usr/bin/grep -qxF -- "$fac" "$card" || _fixture_die "${FUNCNAME[0]}: ${x%%:*} was not minted with the fixed AC4"
+    keep=""; [ "${x%%:*}" != "$b" ] || keep=1
+    FTI="$fti" KEEP="$keep" OWN="${x##*:}" LC_ALL=C awk '
+      /^title:/ && /</ { print (ENVIRON["OWN"] == "fixed" ? ENVIRON["FTI"] : "title: \"A written title\""); next }
+      /^- \[ \] AC1 / && /</ { print (ENVIRON["KEEP"] == "1" ? $0 : "- [ ] AC1 — a written criterion"); next }
+      /^- \[ \] AC[23] / && /</ { next } { print }' "$card" > "$card.new" && mv "$card.new" "$card"
+  done
+  /usr/bin/grep -qxF -- "$fti" "$SB_WORK/progress/todo/$a-prose.md" || _fixture_die "${FUNCNAME[0]}: (a)'s card does not carry the fixed title"
+  /usr/bin/grep -qF '<story id>' "$SB_WORK/progress/todo/$b-unwritten.md" || _fixture_die "${FUNCNAME[0]}: (b)'s card lost its placeholder AC1"
+  publish_sandbox
+  for x in "$a" "$b" "$c"; do
+    out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$x" in_progress --role "$SB_ROLE" --note "picked up" 2>&1 )" || _fixture_die "${FUNCNAME[0]}: moving $x to in_progress failed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
+  card="$SB_WORK/progress/in_progress/$c-ruling.md"
+  sed -i.bak 's/^- \[ \] AC4 — p95 latency < 200ms/- [ ] AC4 — p95 latency < 150ms/' "$card" && rm -f "$card.bak"
+  /usr/bin/grep -qF 'p95 latency < 150ms' "$card" || _fixture_die "${FUNCNAME[0]}: (c)'s AC4 was not reworded"
+  out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "$c: reword the fixed criterion" "progress/in_progress/$c-ruling.md" 2>&1 )" || _fixture_die "${FUNCNAME[0]}: register-commit.sh would not land (c)'s card: $(printf '%s' "$out" | tail -n 5 | tr '\n' '|' | cut -c1-300)"
+  out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/move-issue.sh "$a" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) a card carrying the template's fixed lines whose < is prose was refused (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-a"/*.tsv 2>/dev/null && cf "(a) the fixed lines were read as the template's placeholder lines (card-template-placeholder)"
+  out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-b" ./scripts/move-issue.sh "$b" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(b) a card whose AC1 is the template's placeholder moved to dev_complete/ (exit 0)"
+  /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-b"/*.tsv 2>/dev/null || cf "(b) no progress record carries refusal=card-template-placeholder: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"<story id>: <statement>"*) : ;; *) cf "(b) the refusal does not name the placeholder AC1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"p95 latency"*) cf "(b) the refusal names the fixed AC4 as a placeholder line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/move-issue.sh "$c" dev_complete --role "$SB_ROLE" --note "ready" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(c) a fixed criterion reworded after todo/ with no citation moved to dev_complete/ (exit 0): it was read as a placeholder's writing"
+  /usr/bin/grep -q 'refusal=forks-ac-changed-uncited' "$SB_TMP/rec-c"/*.tsv 2>/dev/null || cf "(c) the reworded fixed criterion was not refused as forks-ac-changed-uncited: $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  origin_fetch_or_die
+  card="$SB_WORK/progress/dev_complete/$a-prose.md"
+  if [ -f "$card" ]; then
+    rc=0; out="$(bash -c '. "$1/refuse.sh"; . "$1/decision-register.sh"; . "$1/qa-gate.sh"; kit_card_placeholder_check "$2" X "$3" "$4"' _ "$lib" "$card" "$SB_WORK" "origin/$SB_TRUNK" 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] && [ -z "$out" ] || cf "(d) kit_card_placeholder_check, the landing's call, did not pass (a)'s card silently (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  fi
+  out="$(bash -c '. "$1/refuse.sh"; . "$1/decision-register.sh"; . "$1/qa-gate.sh"; _kit_template_ac_texts "$2" "$3"' _ "$lib" "$SB_WORK" "origin/$SB_TRUNK" 2>&1)"
+  printf '%s\n' "$out" | /usr/bin/grep -xF 'from <story id>: <statement>' >/dev/null || cf "(d) the template's AC texts do not list the placeholder criterion: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"p95 latency"*) cf "(d) the template's AC texts list the fixed criterion as text nobody wrote" ;; esac
+  rc=0; out="$( cd "$SB_WORK" && bash -c "$vline" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(e) the notes' Verify line exited $rc with (b)'s placeholder card in flight, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"$b-unwritten.md"*) : ;; *) cf "(e) the notes' Verify line does not name (b)'s card: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"$a-prose.md"*) cf "(e) the notes' Verify line names (a)'s card, whose only template lines are prose: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  finish "$L"
+  teardown
+}

@@ -2391,13 +2391,19 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   _ku_cards_base
   mkdir -p "$KU_T/.claude"; cp -R "$REAL_REPO_ROOT/.claude/templates" "$KU_T/.claude/templates"
+  # (d)'s template line: a fixed criterion the project wrote into its ISSUE template, whose `<` is prose and no placeholder.
+  local fac='- [ ] AC1 — p95 latency < 200ms on the search page' it="$KU_T/.claude/templates/ISSUE.template.md"
+  printf '%s\n' "$fac" >> "$it"
   git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the project's card templates" >/dev/null 2>&1
   _ku_card dev_complete ROTA-008 n/a 'forks: none' qa
   _ku_card in_progress ROTA-009 feat/nine 'forks: none' none
   _ku_card in_progress ROTA-010 feat/ten 'forks: none' none
+  _ku_card in_progress ROTA-011 n/a 'forks: none' none
   local cl="$KU_T/$KU_CHECKLIST_REL" f
   f="$KU_T/progress/dev_complete/ROTA-008-card.md"; sed -i.bak 's/^title: .*/title: "<one-line summary>"/' "$f" && rm -f "$f.bak"
   f="$KU_T/progress/in_progress/ROTA-009-card.md"; sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$f" && rm -f "$f.bak"
+  f="$KU_T/progress/in_progress/ROTA-011-card.md"; FAC="$fac" LC_ALL=C awk '/^- \[ \] AC1 / { print ENVIRON["FAC"]; next } { print }' "$f" > "$f.new" && mv "$f.new" "$f"
+  /usr/bin/grep -qxF -- "$fac" "$f" || _fixture_die "${FUNCNAME[0]}: ROTA-011 does not carry the template's fixed criterion"
   git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "two cards that carry the template text" >/dev/null 2>&1
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
@@ -2407,6 +2413,8 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
     || cf "(b) no item names ROTA-009 (an AC placeholder) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009 "$cl" | tr '\n' '|' | cut -c1-400)"
   /usr/bin/grep -F 'ROTA-010' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
     && cf "(c) a card with its own title and criterion was listed as a template-placeholder card"
+  /usr/bin/grep -F 'ROTA-011' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    && cf "(d) a card carrying the template's fixed criterion, whose < is prose, was listed as a template-placeholder card"
   finish "$L"
   teardown
 }
