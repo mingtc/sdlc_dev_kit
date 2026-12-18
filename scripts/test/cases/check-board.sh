@@ -5181,22 +5181,39 @@ case_check_board_ruling_warning_names_the_bold_stamp_and_the_route() {
 # =============================================================================
 # CASE — the stamp fixture dies as a fixture error, naming the commit, when one of its commits is not made. A refused
 # commit folded its edit into the next one, so the history held no unstamped change and the cases that read it would
-# FAIL for a premise the fixture never built. Operand: _cb_stamp_fixture in a subshell with sbcommit shadowed to refuse
-# its n-th call, once for each of its commits (1)-(4), then unshadowed (the control: it builds the history and exits 0).
+# FAIL for a premise the fixture never built. Operand: _cb_stamp_fixture in a subshell whose PATH puts first a `git` that
+# refuses its n-th `commit` (as git does when another process holds the index lock) and runs the real git for everything
+# else, once for each of the fixture's commits (1)-(4), then with no such git (the control: it builds the history, exits 0).
 # =============================================================================
 case_the_stamp_fixture_dies_naming_the_commit_it_could_not_make() {
   cf_reset
   local L="_cb_stamp_fixture dies as a fixture failure naming the commit when any one of its commits is refused, and builds its history with none refused"
-  local n subj out rc
+  local n subj out rc real_git
+  real_git="$(command -v git)" || _fixture_die "${FUNCNAME[0]}: no git on PATH"
   for n in 1 2 3 4; do
     case "$n" in
       1) subj="init" ;; 2) subj="[PM] register v1" ;; 3) subj="[PM] D-01 clarified, plain" ;; 4) subj="[PM] D-01 stamped, later" ;;
     esac
     make_sandbox
+    mkdir -p "$SB_TMP/sf-bin"
+    cat > "$SB_TMP/sf-bin/git" <<'EOS'
+#!/bin/sh
+sub=""; skip=0
+for a in "$@"; do
+  if [ "$skip" -eq 1 ]; then skip=0; continue; fi
+  case "$a" in -C|-c) skip=1 ;; -*) ;; *) sub="$a"; break ;; esac
+done
+if [ "$sub" = commit ]; then
+  k=$(( $(cat "$SF_COUNT" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$SF_COUNT"
+  if [ "$k" -eq "$SF_REFUSE" ]; then echo "fatal: Unable to create 'index.lock': File exists. (the case's git)" >&2; exit 128; fi
+fi
+exec "$SF_REAL_GIT" "$@"
+EOS
+    chmod +x "$SB_TMP/sf-bin/git"
     rc=0
     out="$( (
-      _sf_n=0
-      sbcommit() { _sf_n=$((_sf_n + 1)); [ "$_sf_n" -ne "$n" ] || return 1; MSG_OK=1 git -C "$SB_WORK" commit "$@"; }
+      export SF_COUNT="$SB_TMP/sf-count" SF_REFUSE="$n" SF_REAL_GIT="$real_git"
+      PATH="$SB_TMP/sf-bin:$PATH"
       _cb_stamp_fixture
     ) 2>&1 )" || rc=$?
     [ "$rc" -eq 1 ] || cf "($n) with the \"$subj\" commit refused, the fixture exited $rc rather than dying: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
