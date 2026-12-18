@@ -176,7 +176,7 @@ _kit_agent_walk() {
     fi
     pid="$ppid"
   done
-  return "$found"
+  return "$found"   # return-class: predicate
 }
 
 kit_agent_lineage_key() {
