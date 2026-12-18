@@ -1315,14 +1315,16 @@ case_the_template_compare_reads_through_carriage_returns_and_trailing_blanks() {
 # CASE — A TEMPLATE LINE WHOSE `<` IS PROSE IS THE PROJECT'S OWN TEXT, NOT A PLACEHOLDER.
 # A project's customised template can carry a fixed criterion or title whose `<` is a comparison (`latency < 200ms`). The compare kept every template line holding a `<`, so a card
 # carrying that line word for word was refused as a card nobody wrote, and the AC-drift check read a change to that criterion as the writing of a placeholder, not as a changed ruling.
-# Only a line holding a placeholder token (`<`, a letter, text with no `<` or `>`, `>`) is a placeholder line now. The sandbox's ISSUE template gains a fixed AC4 and its BUG
+# Only a line holding a placeholder token (process/contracts/landing-gate.md § 3 defines it) is a placeholder line now. The sandbox's ISSUE template gains a fixed AC4 and its BUG
 # template a fixed title, each with a prose `<`:
 #   (a) a card carrying the fixed title and the fixed AC4 word for word, its own AC1 written, moves to dev_complete/, with no card-template-placeholder record;
 #   (b) CONTROL: a card whose AC1 is still the placeholder is refused card-template-placeholder, naming that line and not the fixed AC4;
 #   (c) the AC-drift side: a card whose fixed AC4 is reworded after it left todo/, with no citation, is refused forks-ac-changed-uncited: the fixed line was a ruling;
 #   (d) the readers the landing and the drift check share, at the trunk: kit_card_placeholder_check passes (a)'s card silently, and _kit_template_ac_texts lists the
 #       placeholder criterion and not the fixed one;
-#   (e) the release notes' Verify line, in the project's root: exit 1, naming (b)'s card and not (a)'s.
+#   (e) the release notes' Verify line, in the project's root: exit 1, naming (b)'s card and not (a)'s;
+#   (f) the token's shape, kit_card_placeholder_check over a template of its own: `<état>`, `<名前>`, `<…>`, `<...>` and `<_name_>` are placeholders (a card carrying
+#       one is refused), and `< 200ms`, `<200ms`, `a < b > c`, `<=`, `<-` and `<!--` are not (a card carrying one passes silently).
 # =============================================================================
 case_a_template_line_whose_angle_bracket_is_prose_is_not_a_placeholder() {
   cf_reset
@@ -1387,6 +1389,28 @@ case_a_template_line_whose_angle_bracket_is_prose_is_not_a_placeholder() {
   [ "$rc" -eq 1 ] || cf "(e) the notes' Verify line exited $rc with (b)'s placeholder card in flight, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   case "$out" in *"$b-unwritten.md"*) : ;; *) cf "(e) the notes' Verify line does not name (b)'s card: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"$a-prose.md"*) cf "(e) the notes' Verify line names (a)'s card, whose only template lines are prose: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  # (f) the token's shape, at the landing's own call, over a template of its own: a blank that opens with a character that is not an ASCII letter is still a
+  # placeholder, and each prose shape is still not one. One card per line, at the commit that holds the template.
+  local tok="$SB_TMP/tok" ln n=0 ph pr
+  ph='- [ ] AC1 — <état>|- [ ] AC2 — <名前>|- [ ] AC3 — <…>|- [ ] AC4 — <...>|- [ ] AC5 — <_name_>'
+  pr='- [ ] AC6 — p95 latency < 200ms|- [ ] AC7 — under <200ms|- [ ] AC8 — a < b > c|- [ ] AC9 — x <= y|- [ ] AC10 — a <- b|- [ ] AC11 — <!-- a note -->'
+  mkdir -p "$tok/.claude/templates" && git init -q "$tok" || _fixture_die "${FUNCNAME[0]}: could not make the token repository"
+  { echo '---'; echo 'title: "A fixed title"'; echo '---'; printf '%s\n' "$ph" "$pr" | tr '|' '\n'; } > "$tok/.claude/templates/ISSUE.template.md"
+  git -C "$tok" add -A && git -C "$tok" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -q -m tok \
+    || _fixture_die "${FUNCNAME[0]}: could not commit the token template"
+  while IFS= read -r ln; do
+    [ -n "$ln" ] || continue
+    n=$((n + 1)); printf -- '---\ntitle: "A written title"\n---\n%s\n' "$ln" > "$SB_TMP/tok-card-$n.md"
+    rc=0; out="$(KIT_PROGRESS_DIR="$SB_TMP/rec-f$n" bash -c '. "$1/refuse.sh"; . "$1/decision-register.sh"; . "$1/qa-gate.sh"; kit_card_placeholder_check "$2" X "$3" HEAD' _ "$lib" "$SB_TMP/tok-card-$n.md" "$tok" 2>&1)" || rc=$?
+    case "|$ph|" in
+      *"|$ln|"*) [ "$rc" -ne 0 ] && /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-f$n"/*.tsv 2>/dev/null \
+                   || cf "(f) a card carrying the placeholder line '$ln' was not refused card-template-placeholder (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;;
+      *) [ "$rc" -eq 0 ] && [ -z "$out" ] || cf "(f) a card carrying the prose line '$ln' was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;;
+    esac
+  done <<EOF
+$(printf '%s\n' "$ph" "$pr" | tr '|' '\n')
+EOF
+  [ "$n" -eq 11 ] || _fixture_die "${FUNCNAME[0]}: (f) read $n token lines, not 11"
   finish "$L"
   teardown
 }

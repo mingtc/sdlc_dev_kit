@@ -2462,16 +2462,16 @@ _KIT_NORM_AWK='function norm(s) { gsub(/\r/, "", s); gsub(/[ \t]+/, " ", s); sub
 
 # _kit_template_literals <repo> <rev> — the placeholder lines of the trunk's card templates at <rev> (.claude/templates/{ISSUE,BUG,REFACTOR,SUBTASK}.template.md: the `title:` line and
 # the `- [ ] ` bullets that carry a placeholder token), normalised, one per line. Nothing when the trunk has no templates.
-# A placeholder token is `<`, a letter, then text holding no `<` or `>`, then `>`: `<one-line summary>`, `<story id>`, `AC<n>`, `<PREFIX>`. The first letter may be a capital, as the
-# templates' own `<PREFIX>`, `<Role>` and `<ID>` are. A `<` in a project's real text is not one: `latency < 200ms`, `<200ms`, `a < b > c`, `<=`, `<-`, `<!--`; a fixed line that holds
-# only those is the project's own text, and a card that carries it word for word was written. Known limit: a fixed line holding a token of that shape that is not a blank, such
-# as `List<String>` or `<br>`, still reads as a placeholder line, and a card that carries it is refused; a letter before the `<` cannot excuse it, since `AC<n>` has one.
-# The release notes' Verify line for this check selects the same lines with the same token.
+# A placeholder token is `<`, then a character that is not a space, a digit, `=`, `!`, `-`, `<` or `>`, then text holding no `<` or `>`, then `>`: `<one-line summary>`,
+# `<story id>`, `AC<n>`, `<PREFIX>`, and a blank in any script or style, `<état>`, `<名前>`, `<…>`, `<...>`, `<_name_>`. The test is what prose looks like, not what a blank
+# looks like: `latency < 200ms`, `<200ms`, `a < b > c`, `<=`, `<-`, `<!--` are not tokens, so a fixed line that holds only those is the project's own text, and a card that
+# carries it word for word was written. The awk runs under LC_ALL=C, so a character outside ASCII is its bytes, none of them excluded. What the token still misreads is
+# stated once, in process/contracts/landing-gate.md § 3. The release notes' Verify line for this check selects the same lines with the same token, byte for byte.
 _kit_template_literals() {
   local repo="$1" rev="$2" t
   for t in ISSUE BUG REFACTOR SUBTASK; do
     git -C "$repo" show "$rev:.claude/templates/$t.template.md" 2>/dev/null \
-      | LC_ALL=C awk "$_KIT_NORM_AWK"'/^title:/ && /<[A-Za-z][^<>]*>/ { print norm($0) } /^- \[ \] / && /<[A-Za-z][^<>]*>/ { print norm($0) }' || true  # card-read-exempt: reads the template's own placeholder lines, not a card's key
+      | LC_ALL=C awk "$_KIT_NORM_AWK"'/^title:/ && /<[^<>[:space:][:digit:]=!-][^<>]*>/ { print norm($0) } /^- \[ \] / && /<[^<>[:space:][:digit:]=!-][^<>]*>/ { print norm($0) }' || true  # card-read-exempt: reads the template's own placeholder lines, not a card's key
   done
 }
 
