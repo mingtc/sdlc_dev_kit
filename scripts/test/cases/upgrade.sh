@@ -791,6 +791,12 @@ case_kit_upgrade_removed_upstream_reflects_a_local_edit() {
 # names the branch's own code file, which the gate reads at the branch tip; a sixth argument also
 # puts a file under tests/ on the branch. `tmpl` carries the shipped template's own unfilled QA Verdict
 # section (KU_TMPL names the template); `tbd` a table whose one verdict is filled and whose pointer is not.
+# _ku_slice <column> <slice id> <title line> <AC bullet> — a slice of ROTA-009 under progress/subtasks/ROTA-009/<column>/, with no branch.
+_ku_slice() {
+  local d="$KU_T/progress/subtasks/ROTA-009/$1"
+  mkdir -p "$d"
+  printf -- '---\nid: %s\nparent: ROTA-009\n%s\nbranch: n/a\n---\n\n# %s\n\n## Acceptance Criteria\n\n%s\n' "$2" "$3" "$2" "$4" > "$d/$2-slice.md"
+}
 _ku_card() {
   local col="$1" id="$2" br="$3" forks="$4" qa="$5" tst="${6:-}" f="$KU_T/progress" slug="$2-card"
   mkdir -p "$f/todo" "$f/in_progress" "$f/dev_complete" "$f/blocked"
@@ -2385,7 +2391,7 @@ case_a_long_verify_command_is_named_in_the_checklist_and_finish_still_runs_it() 
 case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text() {
   cf_reset
   make_sandbox
-  local L="kit-upgrade.sh lists an open card that still carries a line of the project's card templates (card-template-placeholder), with a branch or without, and no card that was written"
+  local L="kit-upgrade.sh lists an open card or in-flight slice that still carries a line of the project's card templates (card-template-placeholder), with a branch or without, and no card or slice that was written, nor a slice past its move to dev_complete/"
   _ku_subject_or_fail "$L" || return
   has_issue_template || { skp "$L" "$ISSUE_TEMPLATE_ABSENT"; teardown; return; }
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
@@ -2398,7 +2404,15 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
   local cl="$KU_T/$KU_CHECKLIST_REL" f
   f="$KU_T/progress/dev_complete/ROTA-008-card.md"; sed -i.bak 's/^title: .*/title: "<one-line summary>"/' "$f" && rm -f "$f.bak"
   f="$KU_T/progress/in_progress/ROTA-009-card.md"; sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$f" && rm -f "$f.bak"
-  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "two cards that carry the template text" >/dev/null 2>&1
+  # Slices: one in progress/subtasks/<parent>/in_progress/ whose AC bullet is the SUBTASK template's own (read from the template the
+  # trunk holds), one in blocked/ whose title is, one written, and one in dev_complete/ that is past the move that refuses it.
+  local ac; ac="$(/usr/bin/grep -m1 '^- \[ \] AC' "$KU_T/.claude/templates/SUBTASK.template.md")"
+  [ -n "$ac" ] || cf "the fixture found no AC bullet in the SUBTASK template"
+  _ku_slice in_progress ROTA-009-s1 'title: slice one' "$ac"
+  _ku_slice blocked ROTA-009-s2 "$(/usr/bin/grep -m1 '^title:' "$KU_T/.claude/templates/SUBTASK.template.md")" '- [ ] AC1 — the slice behaves.'
+  _ku_slice in_progress ROTA-009-s3 'title: slice three' '- [ ] AC1 — the slice behaves.'
+  _ku_slice dev_complete ROTA-009-s4 'title: slice four' "$ac"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "two cards and two slices that carry the template text" >/dev/null 2>&1
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
   /usr/bin/grep -F 'open card ROTA-008 (dev_complete)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
@@ -2407,6 +2421,12 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
     || cf "(b) no item names ROTA-009 (an AC placeholder) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009 "$cl" | tr '\n' '|' | cut -c1-400)"
   /usr/bin/grep -F 'ROTA-010' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
     && cf "(c) a card with its own title and criterion was listed as a template-placeholder card"
+  /usr/bin/grep -F 'open card ROTA-009-s1 (subtasks/ROTA-009/in_progress)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(d) no item names the slice ROTA-009-s1 (the SUBTASK template's AC bullet) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009-s "$cl" | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -F 'open card ROTA-009-s2 (subtasks/ROTA-009/blocked)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(e) no item names the blocked slice ROTA-009-s2 (the SUBTASK template's title) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009-s "$cl" | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -F 'ROTA-009-s3' "$cl" >/dev/null && cf "(f) a written slice was listed: $(/usr/bin/grep -F ROTA-009-s3 "$cl" | cut -c1-300)"
+  /usr/bin/grep -F 'ROTA-009-s4' "$cl" >/dev/null && cf "(g) a slice already in dev_complete/, past the move that refuses it, was listed: $(/usr/bin/grep -F ROTA-009-s4 "$cl" | cut -c1-300)"
   finish "$L"
   teardown
 }
