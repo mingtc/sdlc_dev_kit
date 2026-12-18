@@ -97,7 +97,7 @@ INDEX_NAMES = ("README.md", "SKILL.md", "MANUAL.md")
 
 # ── PARAMETER: the probe --self-test uses for the extension-less blind spot. Point it at any
 #    extension-less file in your tree that is cited from a shell variable path.
-BLIND_SPOT_PROBE = "consumers/hooks/post-merge"
+BLIND_SPOT_PROBE = "scripts/githooks/commit-msg"
 
 
 def node_universe(files) -> set:

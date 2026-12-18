@@ -108,7 +108,7 @@ reason.**
      and deletable without loss**. A reimplementer who omits every one of them has still built the
      kit. Writing them contract sheets would assert the opposite of the carve-out that makes them
      optional.
-  2. **The consumer-side integration surface** — `consumers/`. These serve a DIFFERENT AUDIENCE:
+  2. **The consumer-side integration surface** — `consumers/` (the `consumers` pack). These serve a DIFFERENT AUDIENCE:
      not a project adopting this kit, but a downstream project that VENDORS an artifact from one.
      A reimplementer building this process from the sheets would not create `consumers/`, and would
      not be wrong — the test below, applied.
