@@ -25,8 +25,16 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   cherry-pick, revert, `am`, or a rebase's pick). A fetched, pulled or fast-forwarded commit is not.
   *Why:* without that filter, the agent that pulls another's work is recorded as its author.
 - **A claim is added, never overwritten.** Two calls that both see one commit both leave a claim
-  on its record, and such a commit is ambiguous: the landing treats it as unrecorded.
-  *Why:* overlapping calls cannot tell whose the commit is; a guess could refuse a correct landing.
+  on its record, and such a commit is ambiguous: the landing treats it as unrecorded. One exception,
+  where the commit's git record (below) says whose it is: a call whose own lineage key is stable does
+  not claim a commit whose git record holds a stable key when its own key is none of that record's keys.
+  The record holds, beneath its identity, every stable ancestor's key, so a commit a session made through
+  a long-lived program (a `make` older than ten minutes, whose key is the identity) is still that session's
+  and is claimed by its calls. Two agents of one session
+  share a key, so their overlapping calls still both claim, and the landing refuses that commit.
+  *Why:* overlapping calls cannot tell whose the commit is; a guess could refuse a correct landing. The
+  git record is no guess: it is written inside the committing call, before any call's claim, by the
+  committer's lineage, so the exception reads only what the commit itself recorded.
 - **The hook rewrites nothing, blocks nothing and prints nothing.** It always exits 0 and discards
   its own output; a payload it cannot read records nothing.
   *Why:* it runs around every Bash call, so a defect in it must never be able to stop one, and a
@@ -47,7 +55,9 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing
   process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. The Claude record is read alone where a commit has one (it separates legs by agent id); the git record is
-  read only where it has none, so the two are never mixed in one comparison. An ancestor younger than 600 s is not a
+  read only where it has none, so the two are never mixed in one comparison. Beneath a stable lineage identity the git record
+  also holds one `lineage=<key>` line for every ancestor on the chain old enough to have a key; no identity comparison reads
+  them, and only the exception above does. An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
   limit of ten minutes), so its key is `unstable`: UNRUNNABLE, never a second agent. *Why not skip it and take the next
   ancestor:* a session's own process is younger than that for its first ten minutes, so its early commits would key to the shared
@@ -56,7 +66,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   *What this claims:* the verdict commit and the code commits did not come from ONE PROCESS LINEAGE. It catches the accident (one
   session made both) and not the adversary: `setsid`, a fresh `claude -p` or another OS user each change a lineage (`nohup` does not: it is skipped, and the key is the same), and a
   `python3` driver that outlives ten minutes, or a backgrounded one, is not caught. A different OS user or a container separates two
-  agents with no mechanism at all, and is the strong tier. `KIT_SESSION_ID`, `KIT_AGENT_ID`, and the self-test's three seams (`KIT_AGENT_PS`, `KIT_AGENT_IOREG`, `KIT_AGENT_MACHINE_ID_FILES`) can each be set by an author to give a different key: the same class as the rest, deliberate evasion, out of scope.
+  agents with no mechanism at all, and is the strong tier. `KIT_SESSION_ID`, `KIT_AGENT_ID`, and the self-test's three seams (`KIT_AGENT_PS`, `KIT_AGENT_IOREG`, `KIT_AGENT_MACHINE_ID_FILES`) can each be set by an author to give a different key, and exporting `KIT_AGENT_ID=git` with a `KIT_SESSION_ID` makes a commit's git record read as another session's, so the author's own calls do not claim it and it keeps no Claude record: the same class as the rest, deliberate evasion, out of scope.
   *Where it fails closed:* a long-lived shared ancestor (a tmux server, an editor's pty host, the extension host when a human commits
   from its terminal) gives two terminals one key; a harness hosted on Windows with WSL as its shell has a fresh Relay and
   SessionLeader for every call and no stable ancestor, so it reads UNRUNNABLE and its route is the Claude hook record or the two variables.
