@@ -45,7 +45,7 @@
 #
 #   kit_card_placeholder_check <card-file> <card-id> <repo> <rev>
 #     A card whose `title:` line, or an acceptance bullet, IS a line of the trunk's own card templates (.claude/templates/{ISSUE,BUG,REFACTOR,SUBTASK}.template.md at <rev>: the
-#     `title:` line and the `- [ ] ` bullets that carry angle-bracket text) was never written; an exact-string compare, so no card that was written can match. Refuses through
+#     `title:` line and the `- [ ] ` bullets that carry a placeholder token, see _kit_template_literals) was never written; an exact-string compare, so no card that was written can match. Refuses through
 #     kit_refuse with card-template-placeholder, naming each line. A trunk with none of the four templates is not judged. The move to dev_complete/ and the landing call it.
 #
 #   kit_qa_evidence_kinds <repo> <rev>
@@ -1805,7 +1805,8 @@ kit_ac_drift_check() {
   [ -z "$old_card" ] || git -C "$repo" show "${leave_commit}^:${leave_path}" 2>/dev/null | _qav_cut_comments | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//' > "$old_card" || true
   ac_ids="$(_qav_ac_ids "$new_body")"
   # An AC that left todo/ as the template's own placeholder text was never a ruling: writing it, or deleting the placeholders the card does not use, is authoring and not drift. Without
-  # this the printed route of card-template-placeholder (fill the line in) ran into forks-ac-changed-uncited, whose own Next asked to restore the placeholder.
+  # this the printed route of card-template-placeholder (fill the line in) ran into forks-ac-changed-uncited, whose own Next asked to restore the placeholder. Only a line holding a
+  # placeholder token is that text (_kit_template_literals): a template's fixed criterion whose `<` is prose, `latency < 200ms`, is a ruling once the card leaves todo/, like any other.
   tpl_texts="$(_kit_template_ac_texts "$repo" "${leave_commit}^")"
   while IFS= read -r ac; do
     [ -n "$ac" ] || continue
@@ -2460,12 +2461,17 @@ _KIT_NORM_AWK='function norm(s) { gsub(/\r/, "", s); gsub(/[ \t]+/, " ", s); sub
 '
 
 # _kit_template_literals <repo> <rev> — the placeholder lines of the trunk's card templates at <rev> (.claude/templates/{ISSUE,BUG,REFACTOR,SUBTASK}.template.md: the `title:` line and
-# the `- [ ] ` bullets that carry angle-bracket text), normalised, one per line. Nothing when the trunk has no templates.
+# the `- [ ] ` bullets that carry a placeholder token), normalised, one per line. Nothing when the trunk has no templates.
+# A placeholder token is `<`, then a character that is not a space, a digit, `=`, `!`, `-`, `<` or `>`, then text holding no `<` or `>`, then `>`: `<one-line summary>`,
+# `<story id>`, `AC<n>`, `<PREFIX>`, and a blank in any script or style, `<état>`, `<名前>`, `<…>`, `<...>`, `<_name_>`. The test is what prose looks like, not what a blank
+# looks like: `latency < 200ms`, `<200ms`, `a < b > c`, `<=`, `<-`, `<!--` are not tokens, so a fixed line that holds only those is the project's own text, and a card that
+# carries it word for word was written. The awk runs under LC_ALL=C, so a character outside ASCII is its bytes, none of them excluded. What the token still misreads is
+# stated once, in process/contracts/landing-gate.md § 3. The release notes' Verify line for this check selects the same lines with the same token, byte for byte.
 _kit_template_literals() {
   local repo="$1" rev="$2" t
   for t in ISSUE BUG REFACTOR SUBTASK; do
     git -C "$repo" show "$rev:.claude/templates/$t.template.md" 2>/dev/null \
-      | LC_ALL=C awk "$_KIT_NORM_AWK"'/^title:/ && /</ { print norm($0) } /^- \[ \] / && /</ { print norm($0) }' || true  # card-read-exempt: reads the template's own placeholder lines, not a card's key
+      | LC_ALL=C awk "$_KIT_NORM_AWK"'/^title:/ && /<[^<>[:space:][:digit:]=!-][^<>]*>/ { print norm($0) } /^- \[ \] / && /<[^<>[:space:][:digit:]=!-][^<>]*>/ { print norm($0) }' || true  # card-read-exempt: reads the template's own placeholder lines, not a card's key
   done
 }
 
