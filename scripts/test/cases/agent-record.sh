@@ -263,6 +263,7 @@ _ar_landing() {
     mkdir -p "$SB_WORK/.claude"; printf '%s\n' '.claude/settings.json' >> "$SB_WORK/.git/info/exclude"
     printf '%s\n' '{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"scripts/hooks/agent-record.sh post"}]}]}}' > "$SB_WORK/.claude/settings.json"
   fi
+  [ -z "${AR_BEFORE_LAND:-}" ] || "$AR_BEFORE_LAND" "$id"   # a function a case runs on the records before the landing reads them
   AR_OUT="$( cd "$runin" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" ${AR_ARGS[@]+"${AR_ARGS[@]}"} 2>&1 )"; AR_RC=$?
 }
 
@@ -1124,5 +1125,119 @@ case_a_remote_that_refuses_the_agent_record_refs_is_named_as_the_cause_and_the_p
   case "$out" in *"[remote rejected] refs/kit-agent"*"UNRUNNABLE"*"--unchecked"*) : ;; *) cf "(d) the Note does not quote git's rejected line and name UNRUNNABLE and --unchecked: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"accepts only commits"*|*"refs/tags"*) cf "(d) a rejection for another reason was named as the commits-only cause" ;; esac
   case "$out" in *"holds a different record"*) cf "(d) the old two-cause Note was printed for a rejecting remote" ;; esac
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — A RECORD IN THE COMMIT FORM IS READ AS A BLOB RECORD IS, IN BOTH NAMESPACES AND THEIR FETCHED COPIES.
+# A host that takes only commits at refs outside refs/tags (GitHub) refuses a ref at a blob, so a later release writes each record
+# as a parentless commit whose tree holds it as `record`. Every reader reads both forms first (an older reader takes the commit form
+# for no record, and its landing refuses UNRUNNABLE), deciding by the object's type; anything else is no record.
+#   (a) refs/kit-agent/ in the commit form is read; (b) a blob record and a commit-form fetched copy are read together, one line each;
+#   (c) refs/kit-agent-git/ and its fetched copy in the commit form are read where no Claude record is; (d) a claim onto a commit-form
+#   record keeps its line; (e) a ref at a tree, at a tag, or at a commit with no `record` is no record;
+#   (f) one identity's code (a blob record) and verdict (the commit form) are refused qa-verdict-same-agent; (g) two identities, both
+#   records in the commit form, land without UNRUNNABLE and the commit-form records reach the remote; (h) a verdict record only the
+#   remote holds, in the commit form, is fetched and read: refused qa-verdict-same-agent;
+#   (i) the Claude hook reads a commit-form git record to tell another session's commit: session B's overlapping call does not claim it.
+# =============================================================================
+_cw_wrap() {   # <repo> <ref> — rewrites the blob record at <ref> into the commit form: a parentless commit whose tree holds it as `record`
+  local repo="$1" ref="$2" blob tree commit
+  blob="$(git -C "$repo" rev-parse -q --verify "$ref^{blob}" 2>/dev/null)" || _fixture_die "_cw_wrap: no blob record at $ref"
+  tree="$(printf '100644 blob %s\trecord\n' "$blob" | git -C "$repo" mktree 2>/dev/null)" || _fixture_die "_cw_wrap: mktree failed for $ref"
+  commit="$(git -C "$repo" -c user.name=kit -c user.email=kit@example.invalid commit-tree "$tree" -m "agent record" </dev/null 2>/dev/null)" \
+    || _fixture_die "_cw_wrap: commit-tree failed for $ref"
+  git -C "$repo" update-ref "$ref" "$commit" "$blob" >/dev/null 2>&1 || _fixture_die "_cw_wrap: could not move $ref to the commit form"
+  [ "$(git -C "$repo" cat-file -t "$ref" 2>/dev/null)" = commit ] || _fixture_die "_cw_wrap: $ref is not a commit after the rewrite"
+}
+_cw_wrap_verdict() {   # <id> — the AR_BEFORE_LAND of (f): the verdict commit's Claude record into the commit form
+  _cw_wrap "$SB_WORK" "refs/kit-agent/$(git -C "$SB_WORK" rev-parse HEAD)"
+}
+_cw_wrap_both() {   # <id> — the AR_BEFORE_LAND of (g): the verdict's and the code tip's Claude records into the commit form
+  _cw_wrap "$SB_WORK" "refs/kit-agent/$(git -C "$SB_WORK" rev-parse HEAD)"
+  _cw_wrap "$SB_WORK" "refs/kit-agent/$(git -C "$SB_WORK" rev-parse "refs/heads/feature/$1-agentcheck")"
+}
+_cw_verdict_remote_only() {   # <id> — the AR_BEFORE_LAND of (h): the verdict's Claude record lives on the remote alone, in the commit form
+  local v; v="$(git -C "$SB_WORK" rev-parse HEAD)"
+  _cw_wrap "$SB_WORK" "refs/kit-agent/$v"
+  git -C "$SB_WORK" push -q origin "refs/kit-agent/$v:refs/kit-agent/$v" >/dev/null 2>&1 || _fixture_die "_cw_verdict_remote_only: could not push the record"
+  git -C "$SB_WORK" update-ref -d "refs/kit-agent/$v" >/dev/null 2>&1; git -C "$SB_WORK" update-ref -d "refs/kit-agent-remote/$v" >/dev/null 2>&1
+  git -C "$SB_WORK" update-ref -d "refs/kit-agent-git/$v" >/dev/null 2>&1
+}
+case_a_commit_wrapped_record_is_read_as_a_blob_record_is_in_both_namespaces_and_their_fetched_copies() {
+  cf_reset
+  local L="a record in the commit form (a parentless commit whose tree holds it as record) is read as a blob record is, by kit_agent_of, a claim, the landing's same-agent check and the Claude hook, in refs/kit-agent/, refs/kit-agent-git/ and their fetched copies; a ref at any other object is no record"
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" sha got t A=9900102 B=9900122
+  _cw_of() { bash -c '. "$1"; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$1" 2>/dev/null; }
+  make_sandbox
+  echo x > "$SB_WORK/cw.txt" && git -C "$SB_WORK" add cw.txt && MSG_OK=1 git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "[Dev] cw"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  bash -c '. "$1"; kit_agent_claim "$2" "$3" agent-1 sess-1' _ "$lib" "$SB_WORK" "$sha" >/dev/null 2>&1
+  _cw_wrap "$SB_WORK" "refs/kit-agent/$sha"
+  got="$(_cw_of "$sha")"
+  [ "$got" = "agent=agent-1 session=sess-1" ] || cf "(a) a commit-form record in refs/kit-agent/ read [$got], want agent=agent-1 session=sess-1"
+  git -C "$SB_WORK" update-ref "refs/kit-agent-remote/$sha" "refs/kit-agent/$sha" >/dev/null 2>&1
+  git -C "$SB_WORK" update-ref -d "refs/kit-agent/$sha" >/dev/null 2>&1
+  bash -c '. "$1"; kit_agent_claim "$2" "$3" agent-2 sess-1' _ "$lib" "$SB_WORK" "$sha" >/dev/null 2>&1
+  [ "$(git -C "$SB_WORK" cat-file -t "refs/kit-agent/$sha" 2>/dev/null)" = blob ] || _control_did_not_run "(b) write a blob record beside the commit-form fetched copy"
+  got="$(_cw_of "$sha" | tr '\n' ';')"
+  [ "$got" = "agent=agent-1 session=sess-1;agent=agent-2 session=sess-1;" ] || cf "(b) a blob record and a commit-form fetched copy read [$got], want both lines"
+  git -C "$SB_WORK" update-ref -d "refs/kit-agent/$sha" >/dev/null 2>&1; git -C "$SB_WORK" update-ref -d "refs/kit-agent-remote/$sha" >/dev/null 2>&1
+  bash -c '. "$1"; kit_agent_claim "$2" "$3" git sess-g refs/kit-agent-git' _ "$lib" "$SB_WORK" "$sha" >/dev/null 2>&1
+  _cw_wrap "$SB_WORK" "refs/kit-agent-git/$sha"
+  got="$(_cw_of "$sha")"
+  [ "$got" = "agent=git session=sess-g" ] || cf "(c) a commit-form git record read [$got], want agent=git session=sess-g"
+  git -C "$SB_WORK" update-ref "refs/kit-agent-git-remote/$sha" "refs/kit-agent-git/$sha" >/dev/null 2>&1
+  git -C "$SB_WORK" update-ref -d "refs/kit-agent-git/$sha" >/dev/null 2>&1
+  got="$(_cw_of "$sha")"
+  [ "$got" = "agent=git session=sess-g" ] || cf "(c) a commit-form fetched git record read [$got], want agent=git session=sess-g"
+  git -C "$SB_WORK" update-ref -d "refs/kit-agent-git-remote/$sha" >/dev/null 2>&1
+  bash -c '. "$1"; kit_agent_claim "$2" "$3" agent-1 sess-1' _ "$lib" "$SB_WORK" "$sha" >/dev/null 2>&1
+  _cw_wrap "$SB_WORK" "refs/kit-agent/$sha"
+  bash -c '. "$1"; kit_agent_claim "$2" "$3" agent-3 sess-3' _ "$lib" "$SB_WORK" "$sha" >/dev/null 2>&1
+  got="$(_cw_of "$sha" | tr '\n' ';')"
+  [ "$got" = "agent=agent-1 session=sess-1;agent=agent-3 session=sess-3;" ] || cf "(d) a claim onto a commit-form record left [$got], want its line and the new one"
+  for t in tree tag norecord; do
+    git -C "$SB_WORK" update-ref -d "refs/kit-agent/$sha" >/dev/null 2>&1
+    case "$t" in
+      tree) git -C "$SB_WORK" update-ref "refs/kit-agent/$sha" "$(git -C "$SB_WORK" rev-parse HEAD^{tree})" ;;
+      tag) git -C "$SB_WORK" -c user.name=kit -c user.email=kit@example.invalid tag -a -m t cw-tag "$(printf 'agent=agent-9 session=sess-9\n' | git -C "$SB_WORK" hash-object -w --stdin)" \
+             && git -C "$SB_WORK" update-ref "refs/kit-agent/$sha" refs/tags/cw-tag ;;
+      norecord) git -C "$SB_WORK" update-ref "refs/kit-agent/$sha" "$sha" ;;
+    esac >/dev/null 2>&1
+    git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent/$sha" >/dev/null 2>&1 || _control_did_not_run "(e) plant a ref at a $t"
+    got="$(_cw_of "$sha")"
+    [ -z "$got" ] || cf "(e) a ref at a $t read as the record [$got], want no record"
+  done
+  teardown
+
+  # (i) the Claude hook: session A commits, session B's call overlaps it, and A's git record is in the commit form
+  make_sandbox
+  publish_sandbox
+  _ba_setup
+  _ba_hook pre main sess-A tu-i-a "$A"; _ba_hook pre main sess-B tu-i-b "$B"
+  _ba_commit "$A" i.txt
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  case "$(git -C "$SB_WORK" cat-file -p "refs/kit-agent-git/$sha" 2>/dev/null)" in "agent=git session=$A@"*) : ;; *) _control_did_not_run "(i) key session A's commit by its lineage" ;; esac
+  _cw_wrap "$SB_WORK" "refs/kit-agent-git/$sha"
+  _ba_hook post main sess-A tu-i-a "$A"; _ba_hook post main sess-B tu-i-b "$B"
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;" ] || cf "(i) with A's git record in the commit form, the commit is claimed [$(_ba_claims "$sha")], want session A's claim alone"
+  teardown
+
+  AR_BEFORE_LAND=_cw_wrap_verdict _ar_landing "$SB_PREFIX-881" main@sess-x main@sess-x QA
+  [ "$AR_RC" -eq 1 ] || cf "(f) one identity, the verdict's record in the commit form: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AR_OUT" in *"same agent, in the same session"*) : ;; *) cf "(f) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+  AR_BEFORE_LAND=_cw_wrap_both _ar_landing "$SB_PREFIX-882" main@sess-x main@sess-y QA
+  [ "$AR_RC" -eq 0 ] || cf "(g) two identities, both records in the commit form: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) cf "(g) both records in the commit form, yet the check printed UNRUNNABLE" ;; esac
+  got="$(git -C "$SB_WORK" ls-remote origin 'refs/kit-agent/*' 2>/dev/null | cut -f1)"
+  t=""; for sha in $got; do [ "$(git -C "$SB_WORK" cat-file -t "$sha" 2>/dev/null)" = commit ] && t=1; done
+  [ -n "$t" ] || cf "(g) no commit-form record reached the remote with the landing's push"
+  teardown
+  AR_BEFORE_LAND=_cw_verdict_remote_only _ar_landing "$SB_PREFIX-883" main@sess-x main@sess-x QA
+  [ "$AR_RC" -eq 1 ] || cf "(h) one identity, the verdict's record on the remote alone in the commit form: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AR_OUT" in *"same agent, in the same session"*) : ;; *) cf "(h) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
   finish "$L"
 }

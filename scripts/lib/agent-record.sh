@@ -3,7 +3,8 @@
 # See process/contracts/agent-record.md.
 #
 # THE RECORD. One ref per commit, refs/kit-agent/<commit-sha>, pointing at a blob of one or more
-# lines `agent=<id> session=<id>`. The agent id is the harness's per-agent id for a dispatched
+# lines `agent=<id> session=<id>`, or at a parentless commit whose tree holds that blob as `record`
+# (the form a host that takes only commits at refs outside refs/tags accepts; read here, not yet written). The agent id is the harness's per-agent id for a dispatched
 # agent and `main` for a session's own thread; the session id is the harness session's. The
 # IDENTITY is the pair: `main` in two sessions is two identities (a fresh top-level session is a
 # separate reviewer), and two dispatched agents in one session are two identities (an orchestrated
@@ -17,6 +18,11 @@
 #     Adds this agent's line to <sha>'s record (creating it), and <more lines> with it (the git
 #     record's `lineage=` lines). Compare-and-swap on the ref, so two writers at once never lose a
 #     line. Returns non-zero only when every attempt lost the race.
+#
+#   kit_agent_record_body <repo> <ref or object>
+#     Prints the record's lines in either form, deciding by the object's type: a blob is the record,
+#     a commit holds it at `<ref>:record`. Anything else, or no such object, prints nothing and returns
+#     non-zero: no record, never a guess. Every reader of a record reads through it.
 #
 #   kit_agent_of <repo> <sha>
 #     Prints the DISTINCT identities recorded for <sha>, one `agent=<id> session=<id>` line each:
@@ -74,13 +80,23 @@ KIT_AGENT_REMOTE_NS="refs/kit-agent-remote"
 KIT_AGENT_GIT_NS="refs/kit-agent-git"
 KIT_AGENT_GIT_REMOTE_NS="refs/kit-agent-git-remote"
 
+kit_agent_record_body() {
+  local repo="$1" obj="$2" t
+  t="$(git -C "$repo" cat-file -t "$obj" 2>/dev/null)" || return 1   # return-class: predicate
+  case "$t" in
+    blob) git -C "$repo" cat-file blob "$obj" 2>/dev/null ;;
+    commit) git -C "$repo" cat-file blob "$obj:record" 2>/dev/null ;;
+    *) return 1 ;;   # return-class: predicate
+  esac
+}
+
 kit_agent_claim() {
   local repo="$1" sha="$2" agent="$3" session="$4" ns="${5:-$KIT_AGENT_NS}" extra="${6:-}" ref old body blob try=0
   ref="$ns/$sha"
   while [ "$try" -lt 5 ]; do
     try=$((try + 1))
     old="$(git -C "$repo" rev-parse -q --verify "$ref" 2>/dev/null || true)"
-    body="$( { [ -z "$old" ] || git -C "$repo" cat-file blob "$old" 2>/dev/null
+    body="$( { [ -z "$old" ] || kit_agent_record_body "$repo" "$old"
                printf 'agent=%s session=%s\n' "$agent" "$session"
                [ -z "$extra" ] || printf '%s\n' "$extra"; } | sort -u )"
     blob="$(printf '%s\n' "$body" | git -C "$repo" hash-object -w --stdin 2>/dev/null)" || return 1   # return-class: internal
@@ -94,12 +110,12 @@ kit_agent_of() {
   local repo="$1" sha="$2" ref out
   out="$(for ref in "$KIT_AGENT_NS/$sha" "$KIT_AGENT_REMOTE_NS/$sha"; do
     git -C "$repo" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
-    git -C "$repo" cat-file blob "$ref" 2>/dev/null
+    kit_agent_record_body "$repo" "$ref"
   done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u)"
   if [ -z "$out" ]; then
     out="$(for ref in "$KIT_AGENT_GIT_NS/$sha" "$KIT_AGENT_GIT_REMOTE_NS/$sha"; do
       git -C "$repo" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
-      git -C "$repo" cat-file blob "$ref" 2>/dev/null
+      kit_agent_record_body "$repo" "$ref"
     done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u)"
   fi
   [ -z "$out" ] || printf '%s\n' "$out"
@@ -139,7 +155,7 @@ _kit_agent_ids_in() {
   case "$ns" in claude) a="$KIT_AGENT_NS"; b="$KIT_AGENT_REMOTE_NS" ;; *) a="$KIT_AGENT_GIT_NS"; b="$KIT_AGENT_GIT_REMOTE_NS" ;; esac
   for ref in "$a/$sha" "$b/$sha"; do
     git -C "$repo" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
-    git -C "$repo" cat-file blob "$ref" 2>/dev/null
+    kit_agent_record_body "$repo" "$ref"
   done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u
 }
 
