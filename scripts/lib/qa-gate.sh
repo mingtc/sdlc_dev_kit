@@ -1366,6 +1366,26 @@ kit_qa_verdict_check() {
     esac
   done <<< "$_qav_rows"
 
+  # A broken cell check refuses at once, before the row classes: a gate whose own check could not answer cannot be trusted to read the rest.
+  if [ -n "$_qav_cell_broken" ]; then
+    kit_refuse 1 qa-verdict-cell-check-broken \
+      "Error: ${issue_id}'s QA Verdict table has row(s) whose cell check did not run to an answer: ${_qav_cell_broken}" \
+      "       A cell check exits 0 to pass or 3 to refuse; any other status is a check that could not look," \
+      "       and a gate that cannot answer does not pass the row." \
+      "Next: ${_qav_cell_bnext}Read what the check printed and its code (git show <trunk>:scripts/qa-cell.d/<evidence kind>/<check>); a defective check is its owner to fix, and removing the file from the trunk lifts it. Then re-run the command that refused." \
+      "       NOTHING WAS CHANGED."
+  fi
+
+  # EVERY ROW CLASS IN ONE REFUSAL. Each block below is a literal kit_refuse call, as the censuses read them; while the collector is
+  # set they are kept rather than exiting, and kit_refuse_flush ends the check with one refusal naming every class found, the first
+  # class's id on the record (lib/refuse.sh § COLLECTING SEVERAL REFUSALS INTO ONE). One class prints exactly as it always did.
+  # A collected kit_refuse returns 1, which `set -e` in the calling script (finish-pr.sh, move-issue.sh, subtask.sh) would turn into a
+  # silent exit at the first class: errexit is off for the window and restored before the flush.
+  local _KIT_REFUSE_COLLECT _qav_collected _qav_errexit=""
+  case "$-" in *e*) _qav_errexit=1; set +e ;; esac
+  _qav_collected="$(mktemp "${TMPDIR:-/tmp}/kit-qa-verdict.XXXXXX" 2>/dev/null)" || _qav_collected=""
+  _KIT_REFUSE_COLLECT="$_qav_collected"
+
   if [ -n "$_qav_evidence_bad" ]; then
     local _qav_malformed_next=""
     [ -z "$_qav_artifact_malformed" ] || _qav_malformed_next="for an artifact row, write each file as '<path> <full blob sha>' (git rev-parse origin/<trunk>:<path>) and put any note in double quotes, which the gate does not read; "
@@ -1450,15 +1470,6 @@ kit_qa_verdict_check() {
       "       NOTHING WAS CHANGED."
   fi
 
-  if [ -n "$_qav_cell_broken" ]; then
-    kit_refuse 1 qa-verdict-cell-check-broken \
-      "Error: ${issue_id}'s QA Verdict table has row(s) whose cell check did not run to an answer: ${_qav_cell_broken}" \
-      "       A cell check exits 0 to pass or 3 to refuse; any other status is a check that could not look," \
-      "       and a gate that cannot answer does not pass the row." \
-      "Next: ${_qav_cell_bnext}Read what the check printed and its code (git show <trunk>:scripts/qa-cell.d/<evidence kind>/<check>); a defective check is its owner to fix, and removing the file from the trunk lifts it. Then re-run the command that refused." \
-      "       NOTHING WAS CHANGED."
-  fi
-
   if [ -n "$_qav_table_ids" ] && [ "$_qav_quoted_rows" -eq 0 ] && [ -z "$_qav_fail_rows" ] && [ -z "$_qav_human_rows" ]; then   # a FAIL row is refused below as the reason this is no PASS landing
     local _qav_k _qav_unquoted=""
     for _qav_k in $_qav_kinds; do
@@ -1531,6 +1542,19 @@ kit_qa_verdict_check() {
       "       (.claude/roles/qa.md step 4.)" \
       "Next: read the diff for removed or weakened assertions, fill the shadow-check row with what you found; commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
+  fi
+
+  _KIT_REFUSE_COLLECT=""
+  [ -z "$_qav_errexit" ] || set -e
+  if [ -n "$_qav_collected" ]; then
+    if command -v kit_refuse_flush >/dev/null 2>&1; then kit_refuse_flush "$_qav_collected" "Error: ${issue_id}'s QA Verdict table has <n> problems: <rule ids>."
+    elif [ -s "$_qav_collected" ]; then
+      # Only the kit_refuse that holds kit_refuse_flush collects, so this cannot happen with the kit's own refuse.sh; if it does, the
+      # table was refused and nothing can print why, so the check fails closed rather than return 0.
+      rm -f "$_qav_collected"
+      printf '%s\n' "Error: ${issue_id}'s QA Verdict table was refused, and lib/refuse.sh has no kit_refuse_flush to say why: the kit's libraries are mixed. Restore scripts/lib from the trunk and re-run." >&2
+      exit 1   # exit-class: internal
+    else rm -f "$_qav_collected"; fi
   fi
 }
 

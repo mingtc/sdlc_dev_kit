@@ -83,6 +83,179 @@ case_finish_pr_qa_verdict_evidence_missing_refuses() {
 }
 
 # =============================================================================
+# CASE — ONE REFUSAL NAMES EVERY ROW CLASS THE TABLE BREAKS.
+# kit_qa_verdict_check read the whole table and then refused class by class, each kit_refuse exiting, so a table with three defects
+# took three refusals, and three trunk commits, to learn of them. The row classes are now collected and refused once (lib/refuse.sh
+# § COLLECTING SEVERAL REFUSALS INTO ONE), with the first class's id on the record.
+#   (a) three defects (no usable evidence, a self-pointer, a pointer with no quote) beside a good row: one refusal, exit 1, a head line
+#       naming the three ids in the gate's order, each class's own Error line, ONE record, refusal=qa-verdict-evidence-missing
+#       (red before: the first class alone);
+#   (b) one defect: no head line, its Error line first, one record (the output one class has always had);
+#   (c) no table: qa-verdict-missing at once, alone;
+#   (d) a broken cell check beside a row with no usable evidence: qa-verdict-cell-check-broken at once, alone (red before: the
+#       evidence refusal came first);
+#   (e) the landing: finish-pr.sh refuses the three-defect card once, naming all three, and merges nothing (red before);
+#   (f) the pre-commit hook, given a hand move of that card into qa_complete/, prints every class's reason and none of the
+#       library's Next: lines, which it replaces with its own (red on the hook that kept only what came before the first Next:);
+#   (g) read-verdict.sh, on a card whose first class is HUMAN_NEEDED and whose second is a missing shadow-check row, prints the
+#       head line, both classes' Error lines and the HUMAN_NEEDED Next, and not the second class's Next (red on the reader that
+#       printed from the first Next: to the end);
+#   (h) move-issue.sh <id> qa_complete on a direct-to-trunk card with the three defects: refused once, naming all three, one record,
+#       the card still in dev_complete/;
+#   (i) read-verdict.sh's deferred-landing note, on dev_complete/ cards whose first class is qa-verdict-pointer-unresolved: withheld
+#       beside a missing quote (a real defect), given beside a quote not found (both deferred);
+#   (j) a refuse.sh with no kit_refuse_flush: the collected table fails closed (exit 1, a plain Error), never returns 0;
+#   (k) kit_refuse_flush prints its head as text, a % in it as itself; (l) a call that refuses at once removes the collector's file.
+# =============================================================================
+case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
+  cf_reset
+  local L="kit_qa_verdict_check names every row class a table breaks in one refusal, with the first class's id on its one record, prints one class exactly as before, still refuses a missing table and a broken cell check at once, the landing, the mover and the hook refuse a three-defect card once naming all three, read-verdict.sh reads the longer refusal, and the collector fails closed and cleans up"
+  make_sandbox
+  local id="$SB_PREFIX-731" idg="$SB_PREFIX-733" idm="$SB_PREFIX-734" idr="$SB_PREFIX-735" idd="$SB_PREFIX-736"
+  local card="$SB_TMP/card.md" one="$SB_TMP/one.md" none="$SB_TMP/none.md" n=0 out rc f head0 x
+  seed_issue dev_complete "$id" three chore "Three defects in one table" "feature/$id-work"
+  f="$SB_WORK/progress/dev_complete/$id-three.md"
+  seed_issue dev_complete "$idm" direct chore "Three defects in one table"
+  seed_issue dev_complete "$idr" real chore "A deferred pointer beside a real defect" "n/a"
+  seed_issue dev_complete "$idd" deferred chore "Two deferred pointers" "n/a"
+  # (i)'s plants: AC2 a pointer past the file's end (unresolved, the first class), AC3 a missing quote (real) or a quote not on its line (deferred)
+  for x in "$idr-real|| AC3 | PASS | test | ARCHIVE.md:1 |" "$idd-deferred|| AC3 | PASS | test | ARCHIVE.md:1 \"this text is on no line of that file\" |"; do
+    KIT_R="${x#*|}" perl -0pi -e 's/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n- [ ] AC3 — the third behaviour holds.\n/; s/^(\| AC1 \| PASS \| test \|[^\n]*\|)$/$1\n| AC2 | PASS | test | ARCHIVE.md:99999 "a line past the end of the file" |\n$ENV{KIT_R}/m' "$SB_WORK/progress/dev_complete/${x%%|*}.md"
+    grep -qF '| AC2 | PASS | test | ARCHIVE.md:99999' "$SB_WORK/progress/dev_complete/${x%%|*}.md" || _fixture_die "${FUNCNAME[0]}: (i)'s rows were not planted in ${x%%|*}"
+  done
+  seed_issue qa_complete "$idg" asked chore "A question to a human, and no shadow-check row" "n/a"
+  perl -0pi -e 's/^(\| AC1 \| )PASS( \| test \|[^\n]*\|)$/${1}HUMAN_NEEDED${2}/m; s/^\| shadow-check \|[^\n]*\n//m' "$SB_WORK/progress/qa_complete/$idg-asked.md"
+  grep -qF '| AC1 | HUMAN_NEEDED |' "$SB_WORK/progress/qa_complete/$idg-asked.md" && ! grep -q '^| shadow-check |' "$SB_WORK/progress/qa_complete/$idg-asked.md" \
+    || _fixture_die "${FUNCNAME[0]}: the HUMAN_NEEDED card was not planted"
+  publish_sandbox
+  _qvc_gate() {   # <card file> — the gate on it at HEAD; out, rc, and the records in $SB_TMP/qvc-rec-<n>
+    n=$((n + 1))
+    out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/qvc-rec-$n" bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_check "$@"' _ "$1" "$id" "$SB_WORK" HEAD 2>&1 )"; rc=$?
+  }
+  _qvc_records() { cat "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=' || true; }
+  _qvc_plant3() {   # <card file> [<its path in the repo>] — AC1 no usable evidence, AC2 the card itself, AC3 a pointer with no quote, AC4 a good row
+    perl -0pi -e 's/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n- [ ] AC3 — the third behaviour holds.\n- [ ] AC4 — the fourth behaviour holds.\n/' "$1"
+    KIT_P="${2:-progress/dev_complete/$id-three.md}" perl -0pi -e 's/^\| AC1 \| PASS \| test \| (ARCHIVE[^\n]*) \|$/| AC1 | PASS | prose | it looked fine |\n| AC2 | PASS | file:line | $ENV{KIT_P}:4 "Three defects in one table" |\n| AC3 | PASS | test | ARCHIVE.md:1 |\n| AC4 | PASS | test | $1 |/m' "$1"
+    grep -qF '| AC4 | PASS | test | ARCHIVE.md:1 "condensed index of completed issues" |' "$1" && grep -qF '| AC3 | PASS | test | ARCHIVE.md:1 |' "$1" \
+      || _fixture_die "${FUNCNAME[0]}: the three-defect table was not planted"
+  }
+
+  # (a) three defects, one refusal
+  cp "$f" "$card"; _qvc_plant3 "$card"
+  _qvc_gate "$card"
+  [ "$rc" -eq 1 ] || cf "(a) three defects: the gate exited $rc, want 1"
+  printf '%s\n' "$out" | grep -xF "Error: $id's QA Verdict table has 3 problems: qa-verdict-evidence-missing, qa-verdict-self-pointer, qa-verdict-quote-missing." >/dev/null \
+    || cf "(a) no head line naming the three classes in the gate's order: $(printf '%s' "$out" | grep -F 'Error:' | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"has row(s) with no usable evidence"*) : ;; *) cf "(a) the evidence class's own Error line is not printed" ;; esac
+  case "$out" in *"whose evidence pointer is the card itself"*) : ;; *) cf "(a) the self-pointer class's own Error line is not printed" ;; esac
+  case "$out" in *"with a pointer that has no quote of its own"*) : ;; *) cf "(a) the quote-missing class's own Error line is not printed" ;; esac
+  [ "$(_qvc_records)" = 1 ] || cf "(a) three defects left $(_qvc_records) refusal record(s), want one"
+  grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(a) the record is not refusal=qa-verdict-evidence-missing, the first class: $(cat "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null | tr '\n' '|')"
+
+  # (b) one defect: exactly as before. AC1 stays a good row: a table whose only row is prose also has no observed row
+  # (qa-verdict-no-observed), which is a second class and is now named with the first.
+  cp "$f" "$one"
+  perl -0pi -e 's/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n/; s/^(\| AC1 \| PASS \| test \|[^\n]*\|)$/$1\n| AC2 | PASS | prose | it looked fine |/m' "$one"
+  grep -qF '| AC2 | PASS | prose | it looked fine |' "$one" || _fixture_die "${FUNCNAME[0]}: the one-defect row was not planted"
+  _qvc_gate "$one"
+  [ "$rc" -eq 1 ] || cf "(b) one defect: the gate exited $rc, want 1"
+  case "$out" in *"problems:"*) cf "(b) one defect printed a head line: $(printf '%s' "$out" | head -1)" ;; esac
+  [ "$(printf '%s\n' "$out" | head -1)" = "Error: $id's QA Verdict table has row(s) with no usable evidence: AC2 (evidence kind 'prose')" ] || cf "(b) one defect: the first line is not the class's own Error line: $(printf '%s' "$out" | head -1)"
+  [ "$(_qvc_records)" = 1 ] && grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(b) one defect: not one refusal=qa-verdict-evidence-missing record"
+
+  # (c) no table: at once, alone
+  cp "$f" "$none"; perl -0pi -e 's/## QA Verdict\n.*?(?=\n## Activity)//s' "$none"
+  grep -q '^## QA Verdict' "$none" && _fixture_die "${FUNCNAME[0]}: the table was not removed"
+  _qvc_gate "$none"
+  [ "$rc" -eq 1 ] || cf "(c) no table: the gate exited $rc, want 1"
+  case "$out" in *"problems:"*) cf "(c) no table printed a head line" ;; esac
+  [ "$(_qvc_records)" = 1 ] && grep -q 'refusal=qa-verdict-missing' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(c) no table: not one refusal=qa-verdict-missing record"
+
+  # (g) read-verdict.sh: HUMAN_NEEDED first, a missing shadow-check row second
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idg" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(g) read-verdict.sh exited $rc, want 0"
+  case "$out" in *"would REFUSE"*"qa-verdict-human-needed"*) : ;; *) cf "(g) no would-REFUSE line naming qa-verdict-human-needed, the first class: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"has 2 problems: qa-verdict-human-needed, qa-verdict-shadow-missing."*) : ;; *) cf "(g) the head line naming both classes is not printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"Next: the principal answers the question"*) : ;; *) cf "(g) the HUMAN_NEEDED Next is not printed" ;; esac
+  case "$out" in *"Error: $idg's QA Verdict table has HUMAN_NEEDED row(s)"*"Error: $idg's QA Verdict table has no filled 'shadow-check' row."*) : ;; *) cf "(g) the two classes' Error lines are not both printed, in order: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"fill the shadow-check row"*) cf "(g) the second class's Next rides under the HUMAN_NEEDED Next: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+
+  # (i) the deferred-landing note: withheld beside a real defect, given when every class is a deferred one
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idr" 2>&1 )"; rc=$?
+  case "$out" in *"has 2 problems: qa-verdict-pointer-unresolved, qa-verdict-quote-missing."*) : ;; *) cf "(i) the real-defect card is not refused for an unresolved pointer and a missing quote: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"A deferred landing's evidence"*) cf "(i) the deferred-landing note is given beside a missing quote, a real defect" ;; esac
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idd" 2>&1 )"; rc=$?
+  case "$out" in *"has 2 problems: qa-verdict-pointer-unresolved, qa-verdict-quote-not-found."*) : ;; *) cf "(i) the deferred card is not refused for an unresolved pointer and a quote not found: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"A deferred landing's evidence"*) : ;; *) cf "(i) the deferred-landing note is withheld when both classes are deferred ones" ;; esac
+
+  # (h) move-issue.sh qa_complete on a direct-to-trunk card with the three defects
+  _qvc_plant3 "$SB_WORK/progress/dev_complete/$idm-direct.md" "progress/dev_complete/$idm-direct.md"
+  publish_sandbox
+  n=$((n + 1))
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/qvc-rec-$n" ./scripts/move-issue.sh "$idm" qa_complete --role QA --note "Review PASS, direct to trunk" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(h) move-issue.sh qa_complete moved a card with three verdict-table defects"
+  case "$out" in *"Error: $idm's QA Verdict table has 3 problems: qa-verdict-evidence-missing, qa-verdict-self-pointer, qa-verdict-quote-missing."*) : ;; *) cf "(h) the mover's refusal does not name the three classes: $(printf '%s' "$out" | grep -F 'Error:' | tr '\n' '|' | cut -c1-400)" ;; esac
+  [ "$(_qvc_records)" = 1 ] && grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(h) not one refusal=qa-verdict-evidence-missing record: $(cat "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null | tr '\n' '|')"
+  origin_has_path "progress/dev_complete/$idm-direct.md" || cf "(h) the card left dev_complete/ during the refusal"
+
+  # (j) a refuse.sh with no kit_refuse_flush (mixed libraries): the three-defect table fails closed, never returns 0
+  n=$((n + 1))
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/qvc-rec-$n" bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; unset -f kit_refuse_flush; kit_qa_verdict_check "$@"; echo "RETURNED $?"' _ "$card" "$id" "$SB_WORK" HEAD 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] || cf "(j) with no kit_refuse_flush the check exited $rc, want 1"
+  case "$out" in *"RETURNED"*) cf "(j) with no kit_refuse_flush the check returned: $(printf '%s' "$out" | tail -2 | tr '\n' '|')" ;; esac
+  case "$out" in *"has no kit_refuse_flush to say why"*) : ;; *) cf "(j) the fail-closed message is not printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+
+  # (k) the head is text: a % in it prints as itself; (l) a call that does not collect removes the collector's file
+  out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; kit_progress() { :; }; c="$(mktemp)"; printf "R 1 rule-a\nM Error: a\nR 1 rule-b\nM Error: b\n" > "$c"; kit_refuse_flush "$c" "Error: X%sY%d has <n> problems: <rule ids>."' 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] && [ "$(printf '%s\n' "$out" | head -1)" = "Error: X%sY%d has 2 problems: rule-a, rule-b." ] || cf "(k) the head line is not printed as text (exit $rc): $(printf '%s' "$out" | head -1)"
+  out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; kit_progress() { :; }; _KIT_REFUSE_COLLECT="$(mktemp)"; printf "%s\n" "$_KIT_REFUSE_COLLECT"; r=kit_refuse; "$r" 1 rule-a "Error: no route named"' 2>&1 )"; rc=$?   # the helper by a variable: not a refusal of the kit's, for the censuses that read call sites
+  x="$(printf '%s\n' "$out" | head -1)"
+  [ "$rc" -eq 1 ] || cf "(l) a call with no Next: under a collector exited $rc, want 1 (it refuses at once)"
+  [ -n "$x" ] && [ ! -e "$x" ] || cf "(l) a call that refused at once left the collector's file $x"
+
+  # (e) the landing: the three defects on the card itself
+  _qvc_plant3 "$f"
+  publish_sandbox
+
+  # (f) the pre-commit hook: a hand move of that card into qa_complete/
+  head0="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" mv "progress/dev_complete/$id-three.md" progress/qa_complete/
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[QA] $id → qa_complete: pass" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(f) a hand move of a three-defect card into qa_complete/ committed"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$head0" ] || cf "(f) HEAD moved despite the refusal"
+  case "$out" in *"has 3 problems: qa-verdict-evidence-missing, qa-verdict-self-pointer, qa-verdict-quote-missing."*) : ;; *) cf "(f) the hook's refusal does not carry the head line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"has row(s) with no usable evidence"*) : ;; *) cf "(f) the hook does not print the evidence class's reason" ;; esac
+  case "$out" in *"whose evidence pointer is the card itself"*) : ;; *) cf "(f) the hook does not print the self-pointer class's reason" ;; esac
+  case "$out" in *"with a pointer that has no quote of its own"*) : ;; *) cf "(f) the hook does not print the quote-missing class's reason" ;; esac
+  case "$out" in *"re-walk the row(s) named above"*|*"cite the content the AC is about"*) cf "(f) a library Next: line rides in the hook's reason" ;; esac
+  git -C "$SB_WORK" reset -q --hard HEAD >/dev/null 2>&1
+  [ -f "$f" ] || _fixture_die "${FUNCNAME[0]}: (f)'s reset did not put the card back"
+
+  seed_branch "$id" work CHANGE731.txt
+  n=$((n + 1))
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/qvc-rec-$n" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(e) finish-pr.sh landed a card with three verdict-table defects"
+  case "$out" in *"has 3 problems: qa-verdict-evidence-missing, qa-verdict-self-pointer, qa-verdict-quote-missing."*) : ;; *) cf "(e) the landing's refusal does not name the three classes: $(printf '%s' "$out" | grep -F 'Error:' | tr '\n' '|' | cut -c1-400)" ;; esac
+  [ "$(_qvc_records)" = 1 ] || cf "(e) the landing left $(_qvc_records) refusal record(s), want one"
+  origin_has_path "CHANGE731.txt" && cf "(e) the branch was merged before the refusal"
+
+  # (d) a broken cell check beside a row with no usable evidence: at once, alone
+  mkdir -p "$SB_WORK/scripts/qa-cell.d/test"
+  printf '#!/usr/bin/env bash\necho "BROKEN-CELL cannot look"\nexit 5\n' > "$SB_WORK/scripts/qa-cell.d/test/10-broken.sh"
+  chmod +x "$SB_WORK/scripts/qa-cell.d/test/10-broken.sh"
+  git -C "$SB_WORK" add scripts/qa-cell.d >/dev/null 2>&1
+  sbcommit -qm "[Dev] $id: a broken cell check" >/dev/null 2>&1
+  git -C "$SB_WORK" cat-file -e "HEAD:scripts/qa-cell.d/test/10-broken.sh" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: the broken cell check was not committed"
+  _qvc_gate "$one"   # AC1 a test row the broken check runs on, AC2 no usable evidence
+  [ "$rc" -eq 1 ] || cf "(d) a broken cell check: the gate exited $rc, want 1"
+  case "$out" in *"problems:"*|*"no usable evidence"*) cf "(d) a broken cell check was collected with the evidence class, not refused at once: $(printf '%s' "$out" | grep -F 'Error:' | tr '\n' '|' | cut -c1-300)" ;; esac
+  [ "$(_qvc_records)" = 1 ] && grep -q 'refusal=qa-verdict-cell-check-broken' "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null || cf "(d) a broken cell check: not one refusal=qa-verdict-cell-check-broken record: $(cat "$SB_TMP/qvc-rec-$n"/*.tsv 2>/dev/null | tr '\n' '|')"
+
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A ROW THAT FOUND A MISMATCH (FAIL_AC, WITH REAL EVIDENCE) BUT THE
 # CARD STILL SHIPS AS AN OVERALL PASS. This is the card's motivating case: an evidence-present
 # check alone lets it through, so finish-pr.sh must also refuse on the row's OWN verdict.
