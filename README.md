@@ -287,8 +287,8 @@ without one.
   definitions.
 - [`scripts/`](scripts/) — the board mover, the id minter, the drift report, the landing gate, the
   initializer, the kit upgrade, the archive sweeps, and the process self-test.
-- [`consumers/`](consumers/) — ships as an option: delete it unless this project ships something
-  someone else installs;
+- `consumers/` — ships packed, as an option (the `consumers` pack): `./scripts/pack.sh unpack consumers` only if this
+  project ships something someone else installs;
   the doctrine is [`process/doctrine/distribution.md`](process/doctrine/distribution.md).
 
 ## Which version of the kit is this, and what changed
