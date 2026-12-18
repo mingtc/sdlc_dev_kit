@@ -1708,7 +1708,7 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _qvt_land "$idf"
   _qvp_refused "(f) a doc only the branch holds" "$idf" branchdoc qa-verdict-pointer-unresolved
   out="$(printf '%s' "$_QVP_OUT" | tr '\n' ' ')"
-  case "$out" in *"docs/branch-736.md"*"does not exist at origin/$SB_TRUNK"*) : ;; *) cf "(f) the refusal does not say the doc was read at the trunk: $(printf '%s' "$out" | cut -c1-400)" ;; esac
+  case "$out" in *"does not exist at origin/$SB_TRUNK: docs/branch-736.md:1"*) : ;; *) cf "(f) the refusal does not say the doc was read at the trunk: $(printf '%s' "$out" | cut -c1-400)" ;; esac
   case "$out" in *"send the card back to Dev"*) cf "(f) the Next sends a trunk-only record back to Dev: $(printf '%s' "$out" | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-400)" ;; esac
   case "$out" in *"Next:"*"read at the trunk"*"register-commit.sh"*) : ;; *) cf "(f) the Next does not name the trunk route for a record: $(printf '%s' "$out" | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-500)" ;; esac
   _qvt_land "$idg"
