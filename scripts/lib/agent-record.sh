@@ -22,7 +22,9 @@
 #   kit_agent_record_body <repo> <ref or object>
 #     Prints the record's lines in either form, deciding by the object's type: a blob is the record,
 #     a commit holds it at `<ref>:record`. Anything else, or no such object, prints nothing and returns
-#     non-zero: no record, never a guess. Every reader of a record reads through it.
+#     non-zero: no record, never a guess. Every reader of a record reads through it; one that reads a
+#     ref among others ends that read with `|| :`, since under pipefail the loop's last status is the
+#     pipeline's, and a caller under set -e would exit with nothing printed on a ref that is no record.
 #
 #   kit_agent_of <repo> <sha>
 #     Prints the DISTINCT identities recorded for <sha>, one `agent=<id> session=<id>` line each:
@@ -110,12 +112,12 @@ kit_agent_of() {
   local repo="$1" sha="$2" ref out
   out="$(for ref in "$KIT_AGENT_NS/$sha" "$KIT_AGENT_REMOTE_NS/$sha"; do
     git -C "$repo" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
-    kit_agent_record_body "$repo" "$ref"
+    kit_agent_record_body "$repo" "$ref" || :
   done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u)"
   if [ -z "$out" ]; then
     out="$(for ref in "$KIT_AGENT_GIT_NS/$sha" "$KIT_AGENT_GIT_REMOTE_NS/$sha"; do
       git -C "$repo" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
-      kit_agent_record_body "$repo" "$ref"
+      kit_agent_record_body "$repo" "$ref" || :
     done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u)"
   fi
   [ -z "$out" ] || printf '%s\n' "$out"
@@ -155,7 +157,7 @@ _kit_agent_ids_in() {
   case "$ns" in claude) a="$KIT_AGENT_NS"; b="$KIT_AGENT_REMOTE_NS" ;; *) a="$KIT_AGENT_GIT_NS"; b="$KIT_AGENT_GIT_REMOTE_NS" ;; esac
   for ref in "$a/$sha" "$b/$sha"; do
     git -C "$repo" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
-    kit_agent_record_body "$repo" "$ref"
+    kit_agent_record_body "$repo" "$ref" || :
   done | sed -n 's/^\(agent=[^ ]* session=[^ ]*\)$/\1/p' | sort -u
 }
 

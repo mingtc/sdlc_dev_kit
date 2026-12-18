@@ -1139,7 +1139,9 @@ case_a_remote_that_refuses_the_agent_record_refs_is_named_as_the_cause_and_the_p
 #   (f) one identity's code (a blob record) and verdict (the commit form) are refused qa-verdict-same-agent; (g) two identities, both
 #   records in the commit form, land without UNRUNNABLE and the commit-form records reach the remote; (h) a verdict record only the
 #   remote holds, in the commit form, is fetched and read: refused qa-verdict-same-agent;
-#   (i) the Claude hook reads a commit-form git record to tell another session's commit: session B's overlapping call does not claim it.
+#   (i) the Claude hook reads a commit-form git record to tell another session's commit: session B's overlapping call does not claim it;
+#   (j) a fetched copy of a code commit's record at a tree, a tag, or a commit with no `record`, beside its blob record: the landing reads
+#   the blob and lands (the reader's non-zero for that ref, the loop's last status under pipefail, exited finish-pr.sh with nothing printed).
 # =============================================================================
 _cw_wrap() {   # <repo> <ref> — rewrites the blob record at <ref> into the commit form: a parentless commit whose tree holds it as `record`
   local repo="$1" ref="$2" blob tree commit
@@ -1164,10 +1166,21 @@ _cw_verdict_remote_only() {   # <id> — the AR_BEFORE_LAND of (h): the verdict'
   git -C "$SB_WORK" update-ref -d "refs/kit-agent/$v" >/dev/null 2>&1; git -C "$SB_WORK" update-ref -d "refs/kit-agent-remote/$v" >/dev/null 2>&1
   git -C "$SB_WORK" update-ref -d "refs/kit-agent-git/$v" >/dev/null 2>&1
 }
+_cw_remote_junk() {   # <id> — the AR_BEFORE_LAND of (j): the code tip's fetched copy at a $CW_KIND (tree, tag, norecord)
+  local c blob obj
+  c="$(git -C "$SB_WORK" rev-parse "refs/heads/feature/$1-agentcheck")"
+  blob="$(git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent/$c^{blob}" 2>/dev/null)" || _fixture_die "_cw_remote_junk: the code tip has no blob record"
+  case "$CW_KIND" in
+    tree) obj="$(git -C "$SB_WORK" rev-parse "$c^{tree}")" ;;
+    tag) git -C "$SB_WORK" -c user.name=kit -c user.email=kit@example.invalid tag -a -m t "cw-$1" "$blob" >/dev/null 2>&1 && obj="$(git -C "$SB_WORK" rev-parse "refs/tags/cw-$1")" ;;
+    norecord) obj="$c" ;;
+  esac
+  [ -n "${obj:-}" ] && git -C "$SB_WORK" update-ref "refs/kit-agent-remote/$c" "$obj" >/dev/null 2>&1 || _fixture_die "_cw_remote_junk: could not plant a $CW_KIND at the fetched copy"
+}
 case_a_commit_wrapped_record_is_read_as_a_blob_record_is_in_both_namespaces_and_their_fetched_copies() {
   cf_reset
-  local L="a record in the commit form (a parentless commit whose tree holds it as record) is read as a blob record is, by kit_agent_of, a claim, the landing's same-agent check and the Claude hook, in refs/kit-agent/, refs/kit-agent-git/ and their fetched copies; a ref at any other object is no record"
-  local lib="$REAL_SCRIPTS/lib/agent-record.sh" sha got t A=9900102 B=9900122
+  local L="a record in the commit form (a parentless commit whose tree holds it as record) is read as a blob record is, by kit_agent_of, a claim, the landing's same-agent check and the Claude hook, in refs/kit-agent/, refs/kit-agent-git/ and their fetched copies; a ref at any other object is no record, and beside a readable record does not stop the landing"
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" sha got t CW_KIND A=9900102 B=9900122
   _cw_of() { bash -c '. "$1"; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$1" 2>/dev/null; }
   make_sandbox
   echo x > "$SB_WORK/cw.txt" && git -C "$SB_WORK" add cw.txt && MSG_OK=1 git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "[Dev] cw"
@@ -1239,5 +1252,13 @@ case_a_commit_wrapped_record_is_read_as_a_blob_record_is_in_both_namespaces_and_
   [ "$AR_RC" -eq 1 ] || cf "(h) one identity, the verdict's record on the remote alone in the commit form: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AR_OUT" in *"same agent, in the same session"*) : ;; *) cf "(h) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
+  t=884
+  for CW_KIND in tree tag norecord; do
+    AR_BEFORE_LAND=_cw_remote_junk _ar_landing "$SB_PREFIX-$t" main@sess-x main@sess-y QA
+    [ "$AR_RC" -eq 0 ] || cf "(j) the code's fetched copy at a $CW_KIND: finish-pr exited $AR_RC, want 0: $(printf '%s' "$AR_OUT" | tail -3 | tr '\n' '|' | cut -c1-300)"
+    case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) cf "(j) the code's fetched copy at a $CW_KIND: the check printed UNRUNNABLE beside a readable blob record" ;; esac
+    origin_has_path "progress/qa_complete/$SB_PREFIX-$t-agentcheck.md" || cf "(j) the code's fetched copy at a $CW_KIND: the card did not reach qa_complete/"
+    teardown; t=$((t + 1))
+  done
   finish "$L"
 }
