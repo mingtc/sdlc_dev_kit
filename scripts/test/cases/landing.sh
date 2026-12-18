@@ -2174,9 +2174,10 @@ case_the_tools_hold_a_copy_of_scripts_outside_the_repository() {
   local out rc oot id f
   _held_fpr_setup 823
   oot="$SB_TMP/oot"; mkdir -p "$oot"; cp -R "$SB_WORK/scripts" "$oot/scripts"
-  # (a) finish-pr.sh with its verdict call removed.
+  # (a) finish-pr.sh with its verdict call removed: the gating call, at a line's start. The post-landing
+  # re-read (a Note, never a gate) sits inside an `elif` and is left, so the guard reads the same anchor.
   perl -i -pe 's/^(\s*)kit_qa_verdict_check "\$SRC".*$/$1:/' "$oot/scripts/finish-pr.sh"
-  ! grep -F 'kit_qa_verdict_check "$SRC"' "$oot/scripts/finish-pr.sh" >/dev/null \
+  ! grep -E '^[[:space:]]*kit_qa_verdict_check "\$SRC"' "$oot/scripts/finish-pr.sh" >/dev/null \
     || _fixture_die "case_the_tools_hold_a_copy_of_scripts_outside_the_repository: the call was not removed"
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" "$oot/scripts/finish-pr.sh" "$HELD_ID" --worktree "$HELD_WT" 2>&1 )" || rc=$?
   _held_refused "(outside copy, edited finish-pr.sh)" scripts/finish-pr.sh
