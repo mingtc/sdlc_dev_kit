@@ -760,7 +760,7 @@ if [ "$FINISH" = true ]; then
     kit_refuse 1 upgrade-open-card-refused \
       "Error: ${#LC_REFUSED[@]} open card(s) in $TGT would be refused by the new kit's landing checks; process/KIT-VERSION is stamped only when none would be." \
       "${refused_lines[@]}" \
-      "Next: fix each card above (its own landing is refused the same way), then run --finish again."
+      "Next: fix each card above (its landing is refused the same way, and a slice's move to dev_complete/), then run --finish again."
   fi
   [ -z "$LC_NOTE" ] || [ "$LC_CARDS" -eq 0 ] || echo "  open cards were not checked: $LC_NOTE"
   lc_report
@@ -1802,7 +1802,7 @@ echo "  to merge $MERGE_ITEMS (new copies in $STAGE_DIR/files/), removed upstrea
 [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): written $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"
 [ -z "$DEGRADED" ] || echo "  every file the kit changed that differs here is a merge item, because $DEGRADED."
 if [ "$LC_CARDS" -gt 0 ]; then
-  echo "  open cards: $LC_CARDS read, ${#LC_REFUSED[@]} the new kit's landing checks would refuse, ${#LC_UNCHECKED[@]} not checkable"
+  echo "  open cards and in-flight slices: $LC_CARDS read, ${#LC_REFUSED[@]} the new kit's landing checks would refuse, ${#LC_UNCHECKED[@]} not checkable"
   lc_report
 fi
 # The contract defers a script change under a leg that is mid-card (process/contracts/kit-upgrade.md § 2). The run does not refuse, since

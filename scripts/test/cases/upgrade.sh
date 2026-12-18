@@ -903,7 +903,7 @@ case_kit_upgrade_checks_open_cards_against_the_new_kit() {
   grep -F 'open card ROTA-004' "$cl" | grep -F 'its card names no branch' | grep -F 'nothing to check by hand: mark this' >/dev/null \
     || cf "a card with no branch does not say there is no branch and nothing to check: $(grep -F ROTA-004 "$cl")"
   ! grep -F 'open card ROTA-004' "$cl" | grep -F 'check it by hand before' >/dev/null || cf "a card with no branch is still told to check it by hand: $(grep -F ROTA-004 "$cl")"
-  grep -F 'open cards: 7 read, 3 ' "$SB_TMP/up.out" >/dev/null \
+  grep -F 'open cards and in-flight slices: 7 read, 3 ' "$SB_TMP/up.out" >/dev/null \
     || cf "the summary does not say seven cards were read and three refused (every card is headed by a comment): $(grep -F 'open cards' "$SB_TMP/up.out")"
   grep -F 'open card notes (in_progress)' "$cl" | grep -F 'did not run' >/dev/null \
     || cf "a file in an open column with no frontmatter was skipped silently instead of listed as unchecked: $(grep -F notes "$cl" | tr '\n' '|')"
@@ -1266,7 +1266,7 @@ case_kit_upgrade_judges_only_a_qa_verdict_that_is_begun() {
   done
   grep -F 'open card KUQ-004 (dev_complete)' "$cl" | grep -F 'qa-verdict-evidence-missing' >/dev/null \
     || cf "the wrongly filled table was not refused: $(grep -F KUQ-004 "$cl" | tr '\n' '|')"
-  grep -F 'open cards: 5 read, 1 ' "$SB_TMP/up.out" >/dev/null \
+  grep -F 'open cards and in-flight slices: 5 read, 1 ' "$SB_TMP/up.out" >/dev/null \
     || cf "the summary does not say five cards were read and one refused: $(grep -F 'open cards' "$SB_TMP/up.out")"
   grep -F '4 open card(s) carry no verdict yet; each is judged at its own landing' "$SB_TMP/up.out" >/dev/null \
     || cf "the summary does not count the four cards with no verdict yet: $(tr '\n' '|' < "$SB_TMP/up.out" | cut -c1-600)"
