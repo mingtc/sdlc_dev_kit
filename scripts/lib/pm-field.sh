@@ -120,6 +120,22 @@ ROWS_EOF
   done
 }
 
+# kit_question_is_v2 [file]
+#   Exits 0 when a question file (stdin when no file is given) is v2 (process/contracts/ask.md § 5a): a
+#   `**Question id:**` line above the file's LAST `**To answer:**` line, in the file's own header, that is
+#   above its first `**Question:**` line (the question's text starts there) and outside a ``` fence.
+#   A line the question's text quotes at the start of a line is that text, so a v1 file that quotes
+#   an id line stays v1. Exits 1 otherwise. The ONE test: kit_answer_present, qa-gate.sh's
+#   _qav_ruling_v2 and check-board.sh's answered-question arm all call it.
+kit_question_is_v2() {
+  { if [ "$#" -gt 0 ]; then cat -- "$1"; else cat; fi; } | tr -d '\r' | LC_ALL=C awk '
+    /^```/ { fence = !fence }
+    !q && !fence && !qt && /^\*\*Question id:\*\*/ { q = NR }
+    /^\*\*Question:\*\*/ { qt = 1 }
+    /^\*\*To answer:\*\*/ { ta = NR }
+    END { exit !(q && (!ta || q < ta)) }'
+}
+
 # kit_answer_present [file]
 #   Prints 1 when a question file (stdin when no file is given) carries an answer, nothing otherwise.
 #   A v2 file (kit_answer_state's) carries one when a point reads answered. A v1 file reads as it always
@@ -129,8 +145,7 @@ ROWS_EOF
 kit_answer_present() {
   local in
   in="$(cat ${1+-- "$1"})" || return 2   # return-class: internal
-  # v2 is a `**Question id:**` line above the LAST `**To answer:**` line, as kit_answer_state reads it.
-  if printf '%s\n' "$in" | awk '!q && /^\*\*Question id:\*\*/ { q = NR } /^\*\*To answer:\*\*/ { ta = NR } END { exit !(q && (!ta || q < ta)) }'; then
+  if printf '%s\n' "$in" | kit_question_is_v2; then
     printf '%s\n' "$in" | kit_answer_state | awk -F'\t' '$2 == "answered" { print 1; exit }'
     return 0
   fi

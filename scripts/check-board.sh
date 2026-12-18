@@ -2747,7 +2747,7 @@ echo "[t] Answered, not reconciled (reports only; never changes the verdict belo
 t_pm="$CB_TREE/PROJECT.md"
 t_line=""; t_tok=""; t_dir=""; t_skip=""; t_dead=""
 cb_rd_begin
-if ! command -v kit_pm_field >/dev/null 2>&1 || ! command -v kit_pm_channel_token >/dev/null 2>&1 || ! command -v kit_pm_channel_dir >/dev/null 2>&1 || ! command -v kit_answer_present >/dev/null 2>&1; then
+if ! command -v kit_pm_field >/dev/null 2>&1 || ! command -v kit_pm_channel_token >/dev/null 2>&1 || ! command -v kit_pm_channel_dir >/dev/null 2>&1 || ! command -v kit_answer_present >/dev/null 2>&1 || ! command -v kit_question_is_v2 >/dev/null 2>&1; then
   t_skip="scripts/lib/pm-field.sh, the reader it shares with ask.sh, did not load"
 elif [ ! -f "$t_pm" ]; then
   t_skip="no PROJECT.md in this source, so no channel is declared"
@@ -2780,8 +2780,8 @@ T_REGS
   if [ -n "$CB_REF" ]; then t_href="$CB_REF"
   elif git -C "$REPO_ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then t_href="HEAD"; fi
   [ -n "$t_href" ] || echo "      – no commit history is readable in this source: a register citation counts wherever it sits, including one written before the answer"
-  # A v2 question (process/contracts/ask.md § 5a) is a `**Question id:**` line above the file's LAST `**To answer:**`, as kit_answer_present reads one.
-  t_v2() { tr -d '\r' | LC_ALL=C awk '!q && /^\*\*Question id:\*\*/ { q = NR } /^\*\*To answer:\*\*/ { ta = NR } END { exit !(q && (!ta || q < ta)) }'; }
+  # A v2 question (process/contracts/ask.md § 5a) is read by kit_question_is_v2, the test kit_answer_present makes.
+  t_v2() { kit_question_is_v2; }
   # The points a question's text (stdin) answers, one a line: a v2 file's answered P<n> (kit_answer_state), a v1 file's `1` (kit_answer_present, as before).
   t_aset() {
     local in; in="$(cat)"

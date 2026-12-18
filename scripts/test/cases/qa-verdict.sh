@@ -2557,6 +2557,7 @@ _qvr_q2() {
 #       block without the id is not read;
 #   (l) a Parks line naming this card forged inside the question text (below `**Question:**`), the real one parking another card: refused, the other card named;
 #   (m) the card parks P1 and P2 on two lines, both answered: lands;
+#   (s) a pm-field.sh without kit_question_is_v2 (older than qa-gate.sh), a ruling row that would land: refused `qa-verdict-library-mixed`, naming the function and the fix.
 #   (n)-(r) a Parks line for this card whose point is not `P<n>`, with P2 open: `( )`, a TAB, `( )` with CRLF, `(P?)` with a file named P1 where the gate runs (a glob), `(Px)`:
 #       each refused as malformed, the point text named (read as no point at all, it parked the card on nothing, and the row landed).
 # =============================================================================
@@ -2566,9 +2567,9 @@ case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
   local q="dev/questions" id out rc row label rid need other="$SB_PREFIX-999" f
   local ida="$SB_PREFIX-701" idb="$SB_PREFIX-702" idc="$SB_PREFIX-703" idd="$SB_PREFIX-704" ide="$SB_PREFIX-705" idf="$SB_PREFIX-706" idg="$SB_PREFIX-707"
   local idh="$SB_PREFIX-708" idi="$SB_PREFIX-709" idj="$SB_PREFIX-710" idk="$SB_PREFIX-711" idl="$SB_PREFIX-712" idm="$SB_PREFIX-713"
-  local idn="$SB_PREFIX-714" ido="$SB_PREFIX-715" idp="$SB_PREFIX-716" idq="$SB_PREFIX-717" idr="$SB_PREFIX-718"
+  local idn="$SB_PREFIX-714" ido="$SB_PREFIX-715" idp="$SB_PREFIX-716" idq="$SB_PREFIX-717" idr="$SB_PREFIX-718" ids="$SB_PREFIX-719"
   local skel2='P1: <yes | no | your words>\nP2: <yes | no | your words>' p1only='P1: no, keep it until the Q1 migration\nP2: <yes | no | your words>' both='P1: no, keep it\nP2: yes'
-  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm" "$idn" "$ido" "$idp" "$idq" "$idr"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm" "$idn" "$ido" "$idp" "$idq" "$idr" "$ids"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
   mkdir -p "$SB_WORK/$q"
   _qvr_project "$q/"
   _qvr_q2 a-ask 2 "$ida (P1)" a-ask "$p1only" > "$SB_WORK/$q/a-ask.md"
@@ -2589,15 +2590,16 @@ case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
   _qvr_q2 p-ask 2 "$idp ( )" p-ask "$p1only" | awk '/^\*\*Parks card:\*\*/ { printf "%s\r\n", $0; next } { print }' > "$SB_WORK/$q/p-ask.md"
   _qvr_q2 q-ask 2 "$idq (P?)" q-ask "$p1only" > "$SB_WORK/$q/q-ask.md"
   _qvr_q2 r-ask 2 "$idr (Px)" r-ask "$p1only" > "$SB_WORK/$q/r-ask.md"
+  _qvr_q2 s-ask 0 "$ids" s-ask 'P1: yes' > "$SB_WORK/$q/s-ask.md"
   printf 'a file whose name the gate must not glob a point into\n' > "$SB_WORK/P1"
   grep -q $'\r$' "$SB_WORK/$q/p-ask.md" && grep -q $'\t' "$SB_WORK/$q/o-ask.md" || _fixture_die "${FUNCNAME[0]}: (o) or (p) was not planted with its TAB or CR"
   grep -q "^\*\*Parks card:\*\* $idl (P1)" "$SB_WORK/$q/l-ask.md" || _fixture_die "${FUNCNAME[0]}: (l)'s forged Parks line was not planted"
-  for f in a b c d e f g h i j k l m n o p q r; do
+  for f in a b c d e f g h i j k l m n o p q r s; do
     eval "id=\$id$f"
     _qva_add_ac2 "$SB_WORK/progress/dev_complete/$id-card.md" ruling "$q/$f-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/$f-ask.md")"
   done
   publish_sandbox
-  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm" "$idn" "$ido" "$idp" "$idq" "$idr"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idg" "$idh" "$idi" "$idj" "$idk" "$idl" "$idm" "$idn" "$ido" "$idp" "$idq" "$idr" "$ids"; do seed_branch "$id" work "CHANGE$id.txt"; done
   local -a rows=("b|$idb|P2 is open"
                  "c|$idc|answer per point"
                  "d|$idd|answers another question"
@@ -2623,7 +2625,15 @@ case_a_ruling_row_on_a_v2_question_reads_the_points_its_card_parks() {
     [ "$rc" -eq 0 ] || cf "($label) a ruling row whose card's points are answered — finish-pr.sh exited $rc: $(printf '%s' "$out" | grep -E 'Error|Next|\(AC2' | tr '\n' '|' | cut -c1-500)"
     origin_has_path "progress/qa_complete/$rid-card.md" || cf "($label) the card did not advance to qa_complete/"
   done
-  finish "a ruling row on a v2 question reads the points its card parks: it lands when they are answered (a, f, i, j, m) and is refused with a Next of its own for an open point (b, e, h, the union), an ambiguous answer (c), another question's id (d), a point the question does not list (g), an id-less block appended below the skeleton (k) and a Parks line forged below the question (l), and a Parks line whose point is not P<n> (n-r: empty, a TAB, CRLF, a glob, garbage)"
+  # (s) a pm-field.sh older than qa-gate.sh (no kit_question_is_v2) with a ruling row that would land: refused qa-verdict-library-mixed, by name, with the fix; not read as v1 behind a "command not found"
+  sed -i.bak 's/^kit_question_is_v2()/kit_question_is_v2_removed()/' "$SB_WORK/scripts/lib/pm-field.sh" && rm -f "$SB_WORK/scripts/lib/pm-field.sh.bak"
+  ! grep -q '^kit_question_is_v2()' "$SB_WORK/scripts/lib/pm-field.sh" || _fixture_die "${FUNCNAME[0]}: (s) kit_question_is_v2 was not removed from the sandbox's pm-field.sh"
+  publish_sandbox   # the landing tool must be the trunk's committed copy, or it refuses on that first
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-s" "$SB_WORK/scripts/finish-pr.sh" "$ids" 2>&1 )"; rc=$?
+  _qva_refused s "$ids" qa-verdict-library-mixed "$out" "$rc" "$SB_TMP/rec-s"
+  case "$out" in *"kit_question_is_v2"*"re-run ./scripts/kit-upgrade.sh"*) : ;; *) cf "(s) the refusal does not name kit_question_is_v2 and the fix: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"command not found"*) cf "(s) the refusal carries a shell 'command not found': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  finish "a ruling row on a v2 question reads the points its card parks: it lands when they are answered (a, f, i, j, m), and a ruling row read with a pm-field.sh that lacks kit_question_is_v2 is refused qa-verdict-library-mixed (s) and is refused with a Next of its own for an open point (b, e, h, the union), an ambiguous answer (c), another question's id (d), a point the question does not list (g), an id-less block appended below the skeleton (k) and a Parks line forged below the question (l), and a Parks line whose point is not P<n> (n-r: empty, a TAB, CRLF, a glob, garbage)"
   teardown
 }
 
