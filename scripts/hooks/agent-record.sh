@@ -101,7 +101,7 @@ case "$mode" in
       own=""   # this hook's lineage key, read once and only for a commit that has a git record
       _another_session() {   # <sha> — 0 when <sha>'s git record holds a stable lineage key and this hook's own key is none of its keys
         local body line other=1
-        body="$(git cat-file blob "$KIT_AGENT_GIT_NS/$1" 2>/dev/null)" || return 1
+        body="$(kit_agent_record_body . "$KIT_AGENT_GIT_NS/$1")" || return 1
         [ -n "$own" ] || own="$(kit_agent_lineage_key "$$")"
         [ "$own" != unstable ] || return 1
         while IFS= read -r line; do
