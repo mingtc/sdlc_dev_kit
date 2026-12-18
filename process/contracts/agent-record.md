@@ -126,7 +126,9 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
 **In:** the harness's Bash-call payloads (`tool_use_id`, `cwd`, `session_id`, and `agent_id` for a
 dispatched agent), before and after each call.
 **Out:** one ref per created commit, `refs/kit-agent/<sha>`, pointing at a blob of lines
-`agent=<id> session=<id>`; carried to the remote by every trunk push (where the remote accepts them, § 4) and fetched by the landing
+`agent=<id> session=<id>`. A reader also takes the **commit form**, a parentless commit whose tree holds that blob as `record`
+(read as `<ref>:record`), the form a host that takes only commits outside `refs/tags` accepts, so a kit that reads it can share a
+remote with one that writes it; a ref at any other object is no record. Carried to the remote by every trunk push (where the remote accepts them, § 4) and fetched by the landing
 into `refs/kit-agent-remote/`, which is read together with the local record. The git record is the same shape under `refs/kit-agent-git/<sha>` (fetched into `refs/kit-agent-git-remote/`).
 **Not in:** whether the review was any good — that is the `## QA Verdict` table's job.
 
