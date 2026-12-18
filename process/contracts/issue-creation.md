@@ -166,7 +166,7 @@ not bound by the shape above — and saying so here, once, is the alternative to
 set deciding it again. **The test that separates a class from an excuse: could this program ever
 receive an option from a human or from a script a human wrote? If yes, it is bound.**
 
-1. **Protocol-invoked programs** — `scripts/githooks/`, `scripts/hooks/`, `consumers/hooks/`. Their caller is git, the agent harness, or a pipe, and each passes a
+1. **Protocol-invoked programs** — `scripts/githooks/`, `scripts/hooks/`. Their caller is git, the agent harness, or a pipe, and each passes a
    fixed argument shape that is never an option. A usage handler on one answers a question nobody
    can ask it. *They are still bound by everything else the kit says about refusals; what they are
    not bound by is a CLI shape for a CLI they do not have.*
