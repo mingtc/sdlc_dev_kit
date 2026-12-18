@@ -1688,7 +1688,8 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   git -C "$SB_WORK" add scripts/config.sh CHANGE740.txt docs/forged-740.md >/dev/null 2>&1
   sbcommit -q -m "[Dev] $idj: a change, a record, and docs/* declared code" >/dev/null 2>&1 || _fixture_die "case 1073: (j)'s branch commit failed"
   git -C "$SB_WORK" push -q -u origin "feature/$idj-work" >/dev/null 2>&1
-  git -C "$SB_WORK" show "origin/feature/$idj-work:scripts/config.sh" | grep -qF '"docs/*"' || _fixture_die "case 1073: (j)'s branch does not declare docs/* code"
+  out="$(git -C "$SB_WORK" show "origin/feature/$idj-work:scripts/config.sh" 2>/dev/null)"
+  case "$out" in *'"docs/*"'*) : ;; *) _fixture_die "case 1073: (j)'s branch does not declare docs/* code" ;; esac
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
   # After every branch is cut, QA's evidence and the owner's note reach the trunk, and the guide gains a line at its top.
   mkdir -p "$SB_WORK/dev/evidence/$ida" "$SB_WORK/dev/evidence/$idb"
