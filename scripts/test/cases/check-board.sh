@@ -3094,7 +3094,7 @@ case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused()
 
   # (b) all five removed, every other declaring member discharged: COMPLETE.
   for p in $routes; do rm -f "$SB_WORK/$p"; done
-  _cb_g_discharge_delete_if_unused
+  _cb_g_discharge_delete_if_unused none-left-after-removing
   publish_sandbox
   out="$(cb_run)"
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
