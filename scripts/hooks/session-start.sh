@@ -40,11 +40,11 @@ if [ -r "$ROOT/scripts/lib/hat-file.sh" ]; then
     resume|compact) : ;;   # the same session, still wearing its hat
     *) if [ -n "${KIT_HAT_FILE_REL:-}" ]; then
          _hat="$ROOT/$KIT_HAT_FILE_REL"; _was=""; _age=""
-         [ -r "$_hat" ] && _was="$(sed -n '/[^[:space:]]/{p;q;}' "$_hat" 2>/dev/null | cut -c1-80)"
+         [ -r "$_hat" ] && _was="$(sed -n '/[^[:space:]]/{p;q;}' "$_hat" 2>/dev/null | tr -d '\r' | cut -c1-80)"
          if [ -n "$_was" ]; then
            _m="$(date -r "$_hat" +%s 2>/dev/null)"; _n="$(date +%s 2>/dev/null)"
-           case "$_m:$_n" in :*|*:|*[!0-9:]*) ;; *) _s=$((_n - _m)); [ "$_s" -ge 0 ] || _s=0
-             if [ "$_s" -lt 120 ]; then _age=" ${_s} s ago"; elif [ "$_s" -lt 7200 ]; then _age=" $((_s / 60)) min ago"; else _age=" $((_s / 3600)) h ago"; fi ;; esac
+           case "$_m:$_n" in :*|*:|*[!0-9:]*) ;; *) _s=$((_n - _m))   # a future-dated file has no age to print
+             if [ "$_s" -lt 0 ]; then :; elif [ "$_s" -lt 120 ]; then _age=" ${_s} s ago"; elif [ "$_s" -lt 7200 ]; then _age=" $((_s / 60)) min ago"; else _age=" $((_s / 3600)) h ago"; fi ;; esac
          fi
          rm -f "$_hat" 2>/dev/null
          [ -z "$_was" ] || printf '%s\n' "Note: this session's start cleared the hat \`$_was\` declared in $KIT_HAT_FILE_REL${_age}. If the session that declared it is still live in this checkout, it has lost its hat: run concurrent sessions in a worktree each (git worktree add), whose hat file is its own (process/contracts/role-gate.md § 2)."

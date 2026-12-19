@@ -293,9 +293,9 @@ if printf '%s' "$subject" | grep -qE "^\[($ROLE_PREFIXES)\] "; then
         # Print the Next that applies: a file this checkout owns can be rewritten; the main checkout's, read because this
         # one has none, is another seat's declaration, and rewriting it hands that seat the wrong hat.
         if [ "$_hat_file" = "$_hat_root/$_hat_rel" ]; then
-          _hat_next="Next: if the tag is wrong, correct the subject (amend the commit); if the hat is stale, rewrite $_hat_file to the role you are wearing. Seats that work at once need a checkout each, since the file is one per checkout."
+          _hat_next="Next: if the tag is wrong, correct the subject (amend the commit); if the hat is stale, rewrite $_hat_file to the role you are wearing. Seats that work at once need a checkout each, since the file is one per checkout (process/contracts/role-gate.md § 2)."
         else
-          _hat_next="Next: if the tag is wrong, correct the subject (amend the commit). $_hat_file is the main checkout's, another seat's declaration, read because this checkout has none: leave it. To declare this checkout's own, write $_hat_root/$_hat_rel; to name the role for this one commit, set $_hat_env=<Role> on the commit command. Seats that work at once need a checkout each, since the file is one per checkout."
+          _hat_next="Next: if the tag is wrong, correct the subject (amend the commit). $_hat_file is the main checkout's, another seat's declaration, read because this checkout has none: leave it. To declare this checkout's own, write $_hat_root/$_hat_rel; to name the role for this one commit, set $_hat_env=<Role> on the commit command. Seats that work at once need a checkout each, since the file is one per checkout (process/contracts/role-gate.md § 2)."
         fi
         printf '%s\n' \
           "Warning: this commit's role tag [$_tag] differs from the hat declared in $_hat_file ($_hat_first). The commit goes ahead; this hook compares and never refuses." \
