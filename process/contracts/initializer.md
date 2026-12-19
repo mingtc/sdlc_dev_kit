@@ -48,9 +48,10 @@ precondition the process depends on and then demonstrating each one working.
   *Why:* where a project's code lives is not an initializer's call.
 - **Session state is EXCLUDED FROM VERSION CONTROL by the initializer, not by each actor.** The
   hat declaration's own path, and the auxiliary checkout's, are written into the ignore list as
-  part of installation.
+  part of installation, each on its own line, and the self-check proves each with version control's own matcher.
   *Why:* measured — versioned session state forks per branch, blocks a branch switch, and reaches
-  a landing gate as a merge conflict over a fact nobody was collaborating on.
+  a landing gate as a merge conflict over a fact nobody was collaborating on. An entry written onto an existing last line
+  that had no newline matched nothing, and no check asked the matcher.
 - **A substitution NAMES THE SPACE IT REWRITES, and a convention's KEY is not in it.** (It rewrote the role
   documents and templates once; it no longer touches them, and the rule stays for the files it does fill.) The stamper
   rewrites **values** — an identifier prefix, a trunk name, a project name. It never rewrites the

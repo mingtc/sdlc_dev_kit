@@ -2174,6 +2174,81 @@ case_setup_refuses_to_seed_an_env_git_would_track() {
 }
 
 # =============================================================================
+# kit-init's IGNORE ENTRIES ARE EACH ON THEIR OWN LINE AFTER A .gitignore WITH NO FINAL NEWLINE, AND THE
+# SELF-CHECK PROVES EACH WITH git check-ignore
+# =============================================================================
+# An adopter's .gitignore whose last line had no newline took the first entry onto that line
+# (`node_modules/.kanban-wt/`): both rules broken, and the self-check, which never asked git, passed.
+# (a) such a file: every entry is in force, the adopter's own line is intact, the self-check says so;
+# (b) the entries all present and still no final newline: nothing is added and the file is unchanged;
+# (c) an entry present but overridden by a later line of the adopter's: the self-check fails naming it (its red);
+# (d) the printed un-ignore recipe, run against such a file, writes its negation on a line of its own.
+_k78_run() {   # <.gitignore bytes, printf-escaped> — a fresh day-one tree, published, then kit-init; sets the caller's out and rc
+  kit_init_sandbox
+  : > "$SB_WORK/.git/info/exclude"   # the sandbox's own excludes name the kanban paths and the hat file, and would hide the entries under test
+  _neu_array "$SB_WORK/scripts/verify.sh" GATES
+  printf "$1" > "$SB_WORK/.gitignore"
+  publish_sandbox
+  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' 2>&1 </dev/null)" && rc=0 || rc=$?
+}
+case_kit_init_ignore_entries_hold_after_a_gitignore_with_no_final_newline() {
+  cf_reset
+  local T="kit-init: its ignore entries hold after a .gitignore with no final newline, and the self-check proves each"
+  if ! has_kit_init; then skp "$T" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$T" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local out rc role_rel before line
+  role_rel="$(_role_rel)"
+  [ -n "$role_rel" ] || { cf "(control) could not derive KIT_HAT_FILE_REL from scripts/lib/hat-file.sh"; finish "$T"; return; }
+
+  # (a)
+  _k78_run 'node_modules/'
+  [ -n "$(tail -c1 "$SB_WORK/.gitignore")" ] && cf "(a) the .gitignore kit-init left still has no final newline"
+  [ "$rc" -eq 0 ] || cf "(a) kit-init exited $rc after a .gitignore with no final newline: $(printf '%s\n' "$out" | grep -E '✗|refus|REFUS' | tr '\n' '|' | cut -c1-600)"
+  grep -xF 'node_modules/' "$SB_WORK/.gitignore" >/dev/null || cf "(a) the adopter's own line 'node_modules/' is not intact: $(cat "$SB_WORK/.gitignore" | tr '\n' '|')"
+  ( cd "$SB_WORK" && git check-ignore --no-index -q node_modules/x ) || cf "(a) node_modules/ no longer ignores node_modules/x"
+  for line in .kanban-wt/x .kanban-wt.lock/x .kanban-wt.lock.reap/x "$role_rel" .env .env.local; do
+    ( cd "$SB_WORK" && git check-ignore --no-index -q "$line" ) || cf "(a) after kit-init, git does not ignore $line: $(cat "$SB_WORK/.gitignore" | tr '\n' '|')"
+  done
+  printf '%s\n' "$out" | grep -F '.gitignore — each of the kit' | grep -F 'is in force' >/dev/null \
+    || cf "(a) the self-check printed no line proving the ignore entries: $(printf '%s\n' "$out" | grep -F '.gitignore' | tr '\n' '|')"
+  teardown
+
+  # (b)
+  _k78_run ".kanban-wt/\n.kanban-wt.lock/\n.kanban-wt.lock.reap/\n${role_rel}\n.env\n.env.*\n!.env.example"
+  [ "$rc" -eq 0 ] || cf "(b) kit-init exited $rc: $(printf '%s\n' "$out" | grep -E '✗|refus|REFUS' | tr '\n' '|' | cut -c1-600)"
+  printf '%s\n' "$out" | grep -F '.gitignore: 0 entries added' >/dev/null || cf "(b) entries were added to a .gitignore that held them all: $(printf '%s\n' "$out" | grep -F '.gitignore:')"
+  [ "$(tail -c1 "$SB_WORK/.gitignore")" = 'e' ] || cf "(b) a run that added nothing changed the file's last byte (a newline was written for no entry)"
+  teardown
+
+  # (c) the red of the self-check row: every line is there, and the adopter's last line overrides one
+  _k78_run ".kanban-wt/\n.kanban-wt.lock/\n.kanban-wt.lock.reap/\n${role_rel}\n.env\n.env.*\n!.env.example\n!.kanban-wt/\n"
+  [ "$rc" -ne 0 ] || cf "(c) kit-init exited 0 with '.kanban-wt/' overridden by a later '!.kanban-wt/'"
+  printf '%s\n' "$out" | grep -F 'entries not in force' | grep -F "'.kanban-wt/'" >/dev/null \
+    || cf "(c) the self-check did not name '.kanban-wt/' as not in force: $(printf '%s\n' "$out" | grep -F '.gitignore' | tr '\n' '|')"
+  teardown
+
+  # (d) the printed recipe. Its commit and push are the operator's and are not judged here: only what it writes.
+  kit_init_sandbox
+  _neu_array "$SB_WORK/scripts/verify.sh" GATES
+  printf 'node_modules/\n.claude/' > "$SB_WORK/.gitignore"
+  git -C "$SB_WORK" add -f .claude >/dev/null 2>&1
+  publish_sandbox
+  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' 2>&1 </dev/null)" && rc=0 || rc=$?
+  line="$(printf '%s\n' "$out" | grep -F 'git rev-parse --show-toplevel' | grep -F '>> .gitignore' | sed 's/^ *//')"
+  if [ "$rc" -eq 0 ] || [ -z "$line" ]; then
+    cf "(d) kit-init did not refuse a .claude/ ignored by .gitignore with its un-ignore recipe (rc=$rc): $(printf '%s\n' "$out" | tail -8 | tr '\n' '|')"
+  else
+    before="$(cat "$SB_WORK/.gitignore")"
+    ( cd "$SB_WORK" && bash -c "$line" ) >/dev/null 2>&1 || true
+    grep -xF '.claude/' "$SB_WORK/.gitignore" >/dev/null || cf "(d) the recipe broke the adopter's last line '.claude/': $(cat "$SB_WORK/.gitignore" | tr '\n' '|')"
+    grep -xF '!/.claude/' "$SB_WORK/.gitignore" >/dev/null || cf "(d) the recipe's negation is not a line of its own: $(cat "$SB_WORK/.gitignore" | tr '\n' '|')"
+    [ "$before" != "$(cat "$SB_WORK/.gitignore")" ] || cf "(d) (control) the recipe wrote nothing, so the rows above prove nothing"
+  fi
+  teardown
+  finish "$T"
+}
+
+# =============================================================================
 # verify.sh REFUSES A DECLARED GATE THAT CARRIES SHELL SYNTAX, WHEREVER THE RECORD CAME FROM
 # =============================================================================
 # Gates are edited by hand after day one, so the kit-init refusal alone leaves the table open: the

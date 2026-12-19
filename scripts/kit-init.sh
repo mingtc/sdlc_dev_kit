@@ -604,7 +604,7 @@ if git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
         if [ -d "$ROOT/$_p" ]; then _kc_neg="$_kc_neg'!/$_p/' "; else _kc_neg="$_kc_neg'!/$_p' "; fi
       done
       pf "path(s) kit-init commits are IGNORED: ${_kc_ign[*]} — its commit step would fail on them AFTER stamping, leaving a half-initialized repository with no resume path. 'git check-ignore -v --no-index <path>' names the rule. Un-ignore them in this repository (a line in .gitignore overrides .git/info/exclude and a global excludes file), commit that, then push:
-          cd \"\$(git rev-parse --show-toplevel)\" && printf '%s\\n' ${_kc_neg}>> .gitignore && git add .gitignore && ${KIT_HAT_ENV}=PM git commit -m '[PM] un-ignore the paths the kit commits' && git push"
+          cd \"\$(git rev-parse --show-toplevel)\" && { [ -z \"\$(tail -c1 .gitignore 2>/dev/null)\" ] || echo; printf '%s\\n' ${_kc_neg}; } >> .gitignore && git add .gitignore && ${KIT_HAT_ENV}=PM git commit -m '[PM] un-ignore the paths the kit commits' && git push"
     else
       pf "git cannot stage the paths kit-init commits (a dry run of its own 'git add' failed) — it would fail AFTER stamping. git said: $(printf '%s' "$_kc_out" | tr '\n' ' ' | cut -c1-300)"
     fi
@@ -1216,10 +1216,17 @@ fi
 #
 # The hat file (lib/hat-file.sh) is SESSION STATE, never repository content (role-gate.md § 2):
 # tracked, it forks per branch and reaches a landing as a merge conflict.
+# THE LIST IS DECLARED ONCE, here, and the self-check (§ 6) proves each entry with git's own matcher.
+# An adopter's .gitignore whose last line has no newline would take the first entry onto that line
+# (`node_modules/.kanban-wt/`), breaking both rules with no error: a newline goes first, and only when an
+# entry is about to be added, so a run that adds nothing leaves the file as it was.
+KIT_IGNORE_ENTRIES=('.kanban-wt/' '.kanban-wt.lock/' '.kanban-wt.lock.reap/' "$KIT_HAT_FILE_REL" '.env' '.env.*' '!.env.example')
 touch "$ROOT/.gitignore"
 IGN_ADDED=0
-for entry in '.kanban-wt/' '.kanban-wt.lock/' '.kanban-wt.lock.reap/' "$KIT_HAT_FILE_REL" '.env' '.env.*' '!.env.example'; do
-  grep -qxF "$entry" "$ROOT/.gitignore" || { printf '%s\n' "$entry" >> "$ROOT/.gitignore"; IGN_ADDED=$((IGN_ADDED+1)); }
+for entry in "${KIT_IGNORE_ENTRIES[@]}"; do
+  grep -qxF "$entry" "$ROOT/.gitignore" && continue
+  [ -z "$(tail -c1 "$ROOT/.gitignore" 2>/dev/null)" ] || printf '\n' >> "$ROOT/.gitignore"
+  printf '%s\n' "$entry" >> "$ROOT/.gitignore"; IGN_ADDED=$((IGN_ADDED+1))
 done
 if [ "$IGN_ADDED" -eq 1 ]; then _ign_word=entry; else _ign_word=entries; fi
 say "  .gitignore: ${IGN_ADDED} ${_ign_word} added (kanban worktree, $KIT_HAT_FILE_REL, .env secrets)"
@@ -1325,7 +1332,8 @@ fi
 #
 # The four things that must work on day one or the board is fiction — a card can be MINTED
 # with the right identity, MOVED between columns, the board REPORTS clean, and the commit-msg
-# hook FIRES — plus two invariants: a hat declaration is session state, and the census.
+# hook FIRES — plus invariants: a hat declaration is session state, the ignore entries are in
+# force, and the census.
 # Out of day-one scope: the finish-pr merge cases and the archive sweep; scripts/test/run.sh
 # covers those in a throwaway sandbox.
 # =============================================================================
@@ -1504,6 +1512,28 @@ else
   sc_ok "a hat declaration is invisible to git status — session state, not repository content"
 fi
 [ "$SR_PRE_EXISTING" = true ] || { rm -f "$SR_FILE"; rmdir "$SR_DIR" 2>/dev/null || true; }
+
+# --- (5b) every ignore entry § 3 declares is IN FORCE: git's own matcher, never a grep for the line ---
+# A line can be present and do nothing: glued onto an adopter's last line, or overridden by a later line of
+# theirs. Each entry is proven on a path it must match: a path inside a directory entry (git matches `dir/`
+# only on a directory), `*` replaced, and a `!` entry's path must NOT be ignored. --no-index reads the rules
+# whether or not the path is tracked; a tracked hat file is (5)'s finding.
+IGN_BAD=""
+for entry in "${KIT_IGNORE_ENTRIES[@]}"; do
+  case "$entry" in
+    '!'*) ign_probe="${entry#!}"; ign_want=1 ;;
+    */)   ign_probe="${entry}kit-init-probe"; ign_want=0 ;;
+    *)    ign_probe="$entry"; ign_want=0 ;;
+  esac
+  ign_probe="${ign_probe//\*/kit-init-probe}"
+  git -C "$ROOT" check-ignore --no-index -q -- "$ign_probe" >/dev/null 2>&1 && ign_rc=0 || ign_rc=$?
+  [ "$ign_rc" -eq "$ign_want" ] || IGN_BAD="${IGN_BAD} '${entry}'"
+done
+if [ -z "$IGN_BAD" ]; then
+  sc_ok ".gitignore — each of the kit's ${#KIT_IGNORE_ENTRIES[@]} entries is in force (git check-ignore on a path it must match)"
+else
+  sc_bad ".gitignore — entries not in force:${IGN_BAD}. A line of your .gitignore overrides them, or one was written onto your last line; 'git check-ignore -v --no-index <path>' names the rule that wins"
+fi
 
 # --- (6) THE CENSUS — nothing was stamped, asserted rather than promised ---------------------
 # process/contracts/config-seam.md: a kit file is never rewritten for a project. The role documents and the
