@@ -7498,6 +7498,41 @@ case_check_board_push_advice_follows_the_witness_rule() {
 }
 
 # =============================================================================
+# CASE — [f2] reads <remote>/<trunk> as last fetched and says so. A push the remote accepted, whose client
+# was killed before it wrote the tracking ref, leaves that ref behind: the board move is on the remote and
+# [f2] still counts it AHEAD. The report does not fetch, so it cannot know; it must not call the move
+# "not pushed", and its Next must give the fetch and the re-run before anything else.
+# =============================================================================
+case_check_board_f2_says_it_reads_the_trunk_as_last_fetched_and_names_the_fetch() {
+  cf_reset
+  make_sandbox
+  publish_sandbox
+  local f2 out old kwt="$SB_WORK/.kanban-wt"
+  git -C "$SB_WORK" worktree add -q --detach "$kwt" "origin/$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: no board worktree"
+  old="$(git -C "$SB_WORK" rev-parse "refs/remotes/origin/$SB_TRUNK")"
+  printf 'x\n' > "$kwt/x.txt"; git -C "$kwt" add x.txt >/dev/null 2>&1
+  MSG_OK=1 git -C "$kwt" commit -q --no-verify -m "[PM] move pushed by a killed op" >/dev/null 2>&1
+  # The killed push: the remote holds the move, the tracking ref is put back where the client last saw it.
+  git -C "$kwt" push -q --no-verify origin "HEAD:refs/heads/$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: the push to the remote failed"
+  git -C "$SB_WORK" update-ref "refs/remotes/origin/$SB_TRUNK" "$old"
+  [ "$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")" = "$(git -C "$kwt" rev-parse HEAD)" ] \
+    || _fixture_die "${FUNCNAME[0]}: (prereq) the remote does not hold the move"
+  [ "$(git -C "$SB_WORK" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$old" ] \
+    || _fixture_die "${FUNCNAME[0]}: (prereq) the tracking ref is not stale"
+  out="$(cb_run)"
+  f2="$(printf '%s\n' "$out" | grep -A2 -F '[f2] .kanban-wt')"
+  printf '%s\n' "$f2" | grep -F 'AHEAD' >/dev/null || _fixture_die "${FUNCNAME[0]}: (control) [f2] did not count the move against the stale ref: $f2"
+  printf '%s\n' "$f2" | grep -F 'committed and not pushed —' >/dev/null && cf "[f2] still calls a move the remote holds 'not pushed': $f2"
+  printf '%s\n' "$f2" | grep -F '[f2] .kanban-wt' | grep -F 'as of the last fetch' >/dev/null || cf "[f2]'s line does not say it reads origin/$SB_TRUNK as of the last fetch: $f2"
+  printf '%s\n' "$f2" | grep -F 'Next:' | grep -F "git fetch origin $SB_TRUNK" >/dev/null || cf "[f2]'s Next does not give the fetch: $f2"
+  printf '%s\n' "$f2" | grep -F 'Next:' | grep -F 're-run' >/dev/null || cf "[f2]'s Next does not say to re-run after the fetch: $f2"
+  finish "check-board [f2]: a move the remote holds behind a stale tracking ref is not called 'not pushed', and the Next gives the fetch and the re-run"
+  teardown
+}
+
+# =============================================================================
 # CASE — the report names uncommitted work in the board worktree and in the linked worktrees, and moves no verdict.
 #
 # A mover killed between its `git mv` and its commit leaves tracked changes in .kanban-wt: the next board op refuses (kanban-sync-dirty),
