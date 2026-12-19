@@ -691,7 +691,7 @@ standing kanban worktree, the same machinery `move-issue.sh` uses for a board mo
 commits in the linked checkout itself; the edited copy stays there, so discard it
 (`git checkout -- <path>`) once landed, or a pull is refused for that path. Once `scripts/config.sh`'s `CODE_GLOBS` is declared (empty means
 unenforced, and nothing is refused), `scripts/githooks/pre-commit` refuses a metadata-only
-commit made this way (bar the one path named below) and names both routes: the trunk, or the code commit the metadata describes
+commit made this way (bar the two named below) and names both routes: the trunk, or the code commit the metadata describes
 (next paragraph). An amend is judged on the commit being made, HEAD's paths plus the staged ones, so a
 README added to a code commit by `git commit --amend` passes; a metadata-only amend of a metadata-only
 commit is refused as a fresh one is. The hook reads `--amend` only before any `-m`, `-F`, `-c` or `-C`
@@ -705,14 +705,14 @@ later on an unpushed branch, it joins that commit (`git commit --amend` while it
 then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`); once pushed, it rides the next code commit (a force push is
 the operator's act). A commit of its own is refused. The direct-to-trunk rule governs metadata changed **on its own**, never
 a code change carrying its own documentation. **The card is the trunk's: never commit it on a work branch.** Its edits go
-through `register-commit.sh` and the board movers, so the landing's squash never meets two edits to one card. **One path is
-committed on the branch on its own:** the Dev evidence under `dev/evidence/<card>/` for the branch's card, which changes
+through `register-commit.sh` and the board movers, so the squash never meets two edits to one card; a branch that did edit it
+commits only the card put back as its merge base had it ([`contracts/kanban-worktree.md`](contracts/kanban-worktree.md)).
+**One path is committed on the branch on its own:** the Dev evidence under `dev/evidence/<card>/` for the branch's card, which changes
 after the code commit ([`dev/evidence/README.md`](../dev/evidence/README.md) says who commits it and when).
 
 **And the carve-out is not limited to documentation.** An **executable declaration** the same change
 makes true rides with it too — a guard's enrolment in the gate runner's always-on set, a new check's
-row in a declared table, a threshold the change is what makes correct. The examples above are all
-documentation-of-code, which reads as an exhaustive list of what may ride; it is not one. Where the
+row in a declared table, a threshold the change is what makes correct. Where the
 two operands are only **jointly** satisfiable, the unit is the **set** and neither lane alone can be
 read as the answer — [`doctrine/commit-hygiene.md`](doctrine/commit-hygiene.md) § A.5, which also
 states what no mechanism can do about it once the two have been split.

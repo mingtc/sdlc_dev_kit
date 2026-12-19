@@ -3315,9 +3315,16 @@ case_finish_pr_card_edited_on_the_branch_names_the_route() {
   case "$_FCE_OUT" in *"ISSUE FILE"*) : ;; *) cf "(a) the refusal does not name the ISSUE FILE: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$_FCE_OUT" in *"register-commit.sh"*) : ;; *) cf "(a) the refusal does not name register-commit.sh as the route for the card: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$_FCE_OUT" in *"the trunk's"*) : ;; *) cf "(a) the refusal does not say the card is the trunk's: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$_FCE_OUT" in *"git checkout origin/$SB_TRUNK -- "*) : ;; *) cf "(a) the refusal does not restore the card from the remote's trunk (origin/$SB_TRUNK): $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
-  case "$_FCE_OUT" in *"git checkout $SB_TRUNK -- "*) cf "(a) the refusal restores the card from the LOCAL trunk, which can lag the remote: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  # The trunk moved the card after the branch was cut, so the card has two paths: the refusal names each by value, and the merge base by its sha.
+  local mba
+  mba="$(git -C "$SB_WORK" merge-base "origin/feature/$ida-clash" "origin/$SB_TRUNK" 2>/dev/null)"
+  case "$_FCE_OUT" in *"'progress/in_progress/$ida-clash.md'"*) : ;; *) cf "(a) the refusal does not name the branch's path for the card (progress/in_progress/$ida-clash.md): $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$_FCE_OUT" in *"'progress/dev_complete/$ida-clash.md'"*) : ;; *) cf "(a) the refusal does not name the trunk's path for the card (progress/dev_complete/$ida-clash.md): $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$_FCE_OUT" in *"git checkout $mba -- 'progress/in_progress/$ida-clash.md'"*) : ;; *) cf "(a) the refusal does not print the route that puts the branch's copy back as the merge base ($mba) had it: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$_FCE_OUT" in *"<the card's path>"*) cf "(a) the refusal still names the card by a placeholder: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   origin_has_path "CE-$ida.txt" && cf "(a) the branch was merged despite the conflict"
+
+  local out_a="$_FCE_OUT"
 
   local idb="$SB_PREFIX-952"
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
@@ -3325,7 +3332,32 @@ case_finish_pr_card_edited_on_the_branch_names_the_route() {
   [ "$_FCE_RC" -eq 0 ] || cf "(b) control: a non-overlapping card edit on the branch did not land: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-400)"
   origin_has_path "progress/qa_complete/$idb-apart.md" || cf "(b) control: the card did not advance to qa_complete/ — the refusal in (a) has no clean case beside it"
 
-  finish "a branch that edits the card's Activity against the mover's append is refused naming the ISSUE FILE, the trunk's ownership of the card and register-commit.sh; a non-overlapping card edit on a branch still lands"
+  # (c) the printed card route, followed as printed with the code globs declared (so the pre-commit guard judges the commit): the branch's copy put back
+  # as the merge base had it, committed alone, pushed, and the landing run again: it lands, and the squash carries no progress/ path.
+  local route cfg="$SB_WORK/scripts/config.sh" rc_c=0 out_c sq
+  route="$(printf '%s\n' "$out_a" | sed -n "s/.*\(git checkout [0-9a-f]* -- '[^']*'\).*/\1/p" | sed -n '1p')"
+  git -C "$SB_WORK" checkout -q "feature/$ida-clash" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (c) could not check out feature/$ida-clash"
+  cp "$cfg" "$SB_TMP/config.sh.c"; _array_set_body "$cfg" CODE_GLOBS '  "CE-*"'
+  if [ -z "$route" ]; then
+    cf "(c) the refusal prints no git checkout <sha> -- '<path>' route to follow: $(printf '%s' "$out_a" | tr '\n' '|' | cut -c1-500)"
+  else
+    out_c="$( cd "$SB_WORK" && eval "$route" 2>&1 && env -u MSG_OK git commit -q -m "[Dev] $ida: take the card edit back out" 2>&1 )" || rc_c=$?
+    [ "$rc_c" -eq 0 ] || cf "(c) the printed route ($route), then a commit of it, failed (exit $rc_c): $(printf '%s' "$out_c" | tr '\n' '|' | cut -c1-400)"
+  fi
+  cp "$SB_TMP/config.sh.c" "$cfg"
+  git -C "$SB_WORK" push -q origin "feature/$ida-clash" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  out_c="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$ida-c" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )"; rc_c=$?
+  [ "$rc_c" -eq 0 ] || cf "(c) the landing after the printed route did not land (exit $rc_c): $(printf '%s' "$out_c" | tr '\n' '|' | cut -c1-500)"
+  origin_has_path "progress/qa_complete/$ida-clash.md" || cf "(c) the card did not reach qa_complete/ after the printed route"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  sq="$(git -C "$SB_WORK" log --format=%H --grep="squash-merge feature/$ida-clash" -1 "origin/$SB_TRUNK")"
+  local sqp=""
+  [ -z "$sq" ] || sqp="$(git -C "$SB_WORK" show --name-only --format= "$sq" 2>/dev/null | tr '\n' ' ')"
+  case " $sqp" in *" CE-$ida.txt "*) : ;; *) cf "(c) no squash commit of feature/$ida-clash carrying its code is on the trunk (paths: '$sqp')" ;; esac
+  case " $sqp" in *" progress/"*) cf "(c) the squash commit carries a progress/ path: $sqp" ;; esac
+
+  finish "a branch that edits the card's Activity against the mover's append is refused naming the ISSUE FILE, the trunk's ownership of the card, register-commit.sh, the card's path on the branch and on the trunk and the merge base; the printed route, followed with the guard live, lands with no progress/ path in the squash; a non-overlapping card edit on a branch still lands"
   teardown
 }
 

@@ -1151,7 +1151,52 @@ KWT_FFERR_EOF
       [ -z "$_lc_stg" ] || _lc_stgt=" Its index also holds staged adds of${_lc_stg}, paths this landing did not write and its HEAD lacks: while they stay staged no landing fast-forwards it, and unstaging them is the operator's act (git rm --cached <path>): file it through ./scripts/ask.sh and carry on."
       local _lc_newt=""
       [ -z "$_lc_new" ] || _lc_newt=" Its copy of${_lc_new}, a path its HEAD lacks, gets no checkout route (that would stage it): register-commit.sh removes a copy holding exactly what it landed from the checkout it was run in, not from this one, so removing this one's copy, like any other, is the operator's act, and then git pull --ff-only levels the checkout once nothing else there is dirty."
-      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then, from the main checkout ($MAIN_ROOT), clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}${_lc_newt}${_lc_stgt}"
+      # Every other tracked path that keeps the checkout from the fast-forward, which the clauses above leave out: a path HEAD has that this op did not
+      # write. One the trunk has since moved (a card a board move took to another column) or deleted is named with where it went, since its edit has no
+      # home at that path any more; any other is a local change. Each is cleared, once its edit is landed or not wanted, with git checkout HEAD -- <path>.
+      local _lc_mh _lc_o _lc_st _lc_n _lc_mv="" _lc_dl="" _lc_ot="" _lc_nmv=0 _lc_ndl=0 _lc_not=0 _lc_mvmap="" _lc_otht=""
+      _lc_mh="$(git -C "$MAIN_ROOT" rev-parse --verify -q HEAD 2>/dev/null || true)"
+      if [ -n "$_lc_mh" ]; then
+        while IFS= read -r -d '' _lc_st; do
+          case "$_lc_st" in
+            R*) IFS= read -r -d '' _lc_o || break; IFS= read -r -d '' _lc_n || break; _lc_mvmap="$_lc_mvmap$_lc_o"$'\t'"$_lc_n"$'\n' ;;
+            *) IFS= read -r -d '' _lc_o || break ;;
+          esac
+        done < <(git -C "$KWT" diff --name-status -M -z --diff-filter=R "$_lc_mh" "$post_head" 2>/dev/null)
+        while IFS= read -r -d '' _lc_r; do
+          case "$_lc_r" in *$'\n'*|*$'\t'*) continue ;; esac
+          if grep -qxF -- "$_lc_r" <<< "$_lc_landed"; then continue; fi
+          git -C "$MAIN_ROOT" rev-parse --verify --quiet "HEAD:$_lc_r" >/dev/null 2>&1 || continue
+          case $'\n'"$_lc_mv$_lc_dl$_lc_ot" in *$'\n'"$_lc_r"$'\n'*) continue ;; esac
+          if git -C "$KWT" cat-file -e "$post_head:$_lc_r" 2>/dev/null; then
+            _lc_ot="$_lc_ot$_lc_r"$'\n'; _lc_not=$((_lc_not + 1))
+          elif _lc_n="$(printf '%s' "$_lc_mvmap" | awk -F'\t' -v o="$_lc_r" '$1 == o { print $2; exit }')" && [ -n "$_lc_n" ]; then
+            _lc_mv="$_lc_mv$_lc_r"$'\n'; _lc_nmv=$((_lc_nmv + 1))
+          else
+            _lc_dl="$_lc_dl$_lc_r"$'\n'; _lc_ndl=$((_lc_ndl + 1))
+          fi
+        done < <({ git -C "$MAIN_ROOT" diff --name-only --no-renames -z; git -C "$MAIN_ROOT" diff --cached --name-only --no-renames -z; } 2>/dev/null)
+      fi
+      local _lc_q _lc_l
+      if [ "$_lc_nmv" -gt 0 ]; then
+        _lc_l=""; _lc_q=""
+        while IFS= read -r _lc_o; do
+          [ -n "$_lc_o" ] || continue
+          _lc_n="$(printf '%s' "$_lc_mvmap" | awk -F'\t' -v o="$_lc_o" '$1 == o { print $2; exit }')"
+          _lc_l="$_lc_l $(kwt__sq "$_lc_o") (now $(kwt__sq "$_lc_n"); the trunk's copy:  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_lc_n") )"; _lc_q="$_lc_q $(kwt__sq "$_lc_o")"
+        done <<< "$_lc_mv"
+        _lc_otht="$_lc_otht Its edit of$_lc_l is at a path the trunk has since moved: re-apply it to the trunk's copy at the new path and land it (./scripts/register-commit.sh), then clear the old one with  git checkout HEAD --$_lc_q  ."
+      fi
+      if [ "$_lc_ndl" -gt 0 ]; then
+        _lc_l=""; while IFS= read -r _lc_o; do if [ -n "$_lc_o" ]; then _lc_l="$_lc_l $(kwt__sq "$_lc_o")"; fi; done <<< "$_lc_dl"
+        _lc_otht="$_lc_otht Its edit of$_lc_l is at a path the trunk has since deleted: keep what you need of it elsewhere, then clear it with  git checkout HEAD --$_lc_l  ."
+      fi
+      if [ "$_lc_not" -gt 0 ]; then
+        _lc_l=""; while IFS= read -r _lc_o; do if [ -n "$_lc_o" ]; then _lc_l="$_lc_l $(kwt__sq "$_lc_o")"; fi; done <<< "$_lc_ot"
+        _lc_otht="$_lc_otht Its local change to$_lc_l stops every fast-forward: land it (./scripts/register-commit.sh) or clear it with  git checkout HEAD --$_lc_l  ."
+      fi
+      [ -z "$_lc_otht" ] || _lc_otht="$_lc_otht Then, from the main checkout ($MAIN_ROOT),  git pull --ff-only  levels it."
+      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then, from the main checkout ($MAIN_ROOT), clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}${_lc_newt}${_lc_stgt}${_lc_otht}"
     fi
     # The looks-pushed check: this op pushed only the kanban worktree's commit, and a
     # hand-made trunk commit in the main checkout may still be local.
