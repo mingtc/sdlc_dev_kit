@@ -1703,10 +1703,11 @@ case_finish_pr_trunk_gate_judges_the_branch() {
   finish "finish-pr.sh: the trunk's verify.sh judges a branch that changes it — a weakened gate is refused, a legitimate change lands and governs the next landing"
 }
 
-# CASE — a MISSING or NOT EXECUTABLE gate refuses and says how to WRITE one. The other
-# provenance arms mean "your gate is the wrong one", and their remedy is a checkout; these
-# two mean "there is no gate", and the checkout advice would send the adopter to fix the
-# wrong thing.
+# CASE — a MISSING gate refuses and says how to WRITE one. The other provenance arms mean
+# "your gate is the wrong one", and their remedy is a checkout; this one means "there is no
+# gate", and the checkout advice would send the adopter to fix the wrong thing. A runner that
+# is there without its executable bit is NOT this state (writing one would overwrite it): the
+# case below holds it.
 case_finish_pr_gate_absent_says_write_one() {
   cf_reset
   local out rc br
@@ -1735,9 +1736,21 @@ case_finish_pr_gate_absent_says_write_one() {
   printf '%s\n' "$out" | grep -i 'check the branch out here' >/dev/null \
     && cf "(a) the refusal offers the CHECKOUT remedy to someone who has no gate at all — that is the other arms' advice and it sends them to fix the wrong thing: $out"
   assert_landing_untouched "(a)" "$SB_PREFIX-795" nogate "$br" CHANGE795.txt
-  teardown
 
-  # --- (b) verify.sh present but NOT EXECUTABLE -------------------------------
+  finish "finish-pr: a MISSING gate refuses before anything destructive and tells an adopter how to GET a gate, not how to move their checkout"
+  teardown
+}
+
+# CASE — a gate runner that IS THERE without its executable bit refuses, names the bit and the restore, and never says to write a
+# runner (that would overwrite the real one and its declared gates). The restore follows the mode the gate checkout's HEAD records:
+#   (b) HEAD records 100755 and this checkout lost the bit (an unpack, a copy): the Next restores the checkout's copy;
+#   (c) HEAD records 100644 (committed under core.fileMode=false): the Next records the bit with  git update-index --chmod=+x  and commits it.
+# Neither row merges or moves anything.
+case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() {
+  cf_reset
+  local out rc br nx
+
+  # --- (b) the bit lost in the checkout; HEAD records 100755 --------------------
   make_sandbox
   seed_issue dev_complete "$SB_PREFIX-796" noexec chore "Gate not executable" "feature/$SB_PREFIX-796-noexec"
   publish_sandbox
@@ -1746,17 +1759,45 @@ case_finish_pr_gate_absent_says_write_one() {
   git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
   chmod -x "$SB_WORK/scripts/verify.sh"
   [ ! -x "$SB_WORK/scripts/verify.sh" ] && [ -e "$SB_WORK/scripts/verify.sh" ] \
-    || cf "(control) scripts/verify.sh is not in the present-but-unexecutable state (b) needs"
+    || _fixture_die "${FUNCNAME[0]}: (b) scripts/verify.sh is not in the present-but-unexecutable state"
+  [ "$(git -C "$SB_WORK" ls-tree HEAD scripts/verify.sh | cut -c1-6)" = 100755 ] \
+    || _fixture_die "${FUNCNAME[0]}: (b) HEAD does not record scripts/verify.sh as 100755"
 
   out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-796" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(b) finish-pr LANDED with a non-executable gate runner: $out"
-  printf '%s\n' "$out" | grep -i 'NOT EXECUTABLE' >/dev/null \
-    || cf "(b) the refusal does not name the gate as NOT EXECUTABLE: $out"
-  printf '%s\n' "$out" | grep -F -- '--gate-command' >/dev/null \
-    || cf "(b) the refusal does not carry the write-your-gate advice: $out"
+  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+  [ "$rc" -ne 0 ] || cf "(b) finish-pr LANDED with a non-executable gate runner: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep -i 'NOT EXECUTABLE' >/dev/null || cf "(b) the refusal does not name the gate as NOT EXECUTABLE: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F -- '--gate-command' >/dev/null && cf "(b) the Next offers to generate a runner over the one that is there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -iE 'write it|no usable gate' >/dev/null && cf "(b) the Next says to write a runner, which would overwrite the real one: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F 'checkout -- scripts/verify.sh' >/dev/null || cf "(b) the Next does not restore the committed copy (git checkout -- scripts/verify.sh): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F '100755' >/dev/null || cf "(b) the Next does not say HEAD records the runner executable (100755): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(b)" "$SB_PREFIX-796" noexec "$br" CHANGE796.txt
+  teardown
 
-  finish "finish-pr: a MISSING or NON-EXECUTABLE gate refuses before anything destructive and tells an adopter how to GET a gate, not how to move their checkout"
+  # --- (c) HEAD records 100644 ------------------------------------------------------
+  make_sandbox
+  seed_issue dev_complete "$SB_PREFIX-797" modeless chore "Gate committed without its bit" "feature/$SB_PREFIX-797-modeless"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-797" modeless CHANGE797.txt
+  br="feature/$SB_PREFIX-797-modeless"
+  git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
+  chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: (c) could not clear the recorded bit"
+  sbcommit -q -m "[Dev] $SB_PREFIX-797: the runner committed without its bit" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (c) could not commit the mode change"
+  git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (c) could not push the branch"
+  [ "$(git -C "$SB_WORK" ls-tree HEAD scripts/verify.sh | cut -c1-6)" = 100644 ] \
+    || _fixture_die "${FUNCNAME[0]}: (c) HEAD does not record scripts/verify.sh as 100644"
+
+  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-797" 2>&1 )"; rc=$?
+  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+  [ "$rc" -ne 0 ] || cf "(c) finish-pr LANDED with a runner committed without its bit: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep -i 'NOT EXECUTABLE' >/dev/null || cf "(c) the refusal does not name the gate as NOT EXECUTABLE: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -iE 'write it|no usable gate|--gate-command' >/dev/null && cf "(c) the Next says to write or generate a runner over the one that is there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F 'update-index --chmod=+x scripts/verify.sh' >/dev/null || cf "(c) the Next does not record the bit (git update-index --chmod=+x scripts/verify.sh): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F '100644' >/dev/null || cf "(c) the Next does not say HEAD records the runner without its bit (100644): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  assert_landing_untouched "(c)" "$SB_PREFIX-797" modeless "$br" CHANGE797.txt
+
+  finish "finish-pr: a gate runner that is there without its executable bit refuses before anything destructive, names the restore by the mode HEAD records, and never says to write a runner"
   teardown
 }
 

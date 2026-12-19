@@ -314,6 +314,47 @@ case_finish_pr_mutant_export_ignores_an_outer_work_tree() {
   teardown
 }
 
+# =============================================================================
+# CASE — A MUTANT IS READ AT THE PROJECT'S ROOT, WHEREVER THE COMMAND WAS STARTED.
+# `git apply` run in a subdirectory of a work tree applies a patch relative to that subdirectory and skips every path outside it, so
+# `--numstat` prints nothing and a correct mutant reads as "git cannot read it as a patch". The rows start in tests/, a subdirectory
+# the mutant does not touch: started in src/, which holds the file it changes, nothing would be skipped and the rows could not fail.
+#   (i) a landing started from tests/ over a mutant the tests kill lands, counting it;
+#   (ii) a move to qa_complete/ started from tests/ reads the mutant's structure and is not refused for it.
+# =============================================================================
+case_a_mutant_is_read_at_the_root_when_the_landing_or_the_move_starts_in_a_subdirectory() {
+  cf_reset
+  local L="a landing and a move to qa_complete/ started from a subdirectory read a correct mutant at the project's root: the landing lands and counts it, the move reads its structure, and neither says git cannot read it as a patch"
+  local id out rc
+
+  # --- (i) the landing, from tests/ -------------------------------------------------------
+  make_sandbox
+  id="$SB_PREFIX-792"
+  _mz_world "$id"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"; _mz_branch "$id"
+  [ -d "$SB_WORK/tests" ] || _fixture_die "${FUNCNAME[0]}: (i) the project has no tests/ to start in"
+  MZ_OUT="$( cd "$SB_WORK/tests" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-i" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; MZ_RC=$?
+  case "$MZ_OUT" in *"git cannot read it as a patch"*) cf "(i) from tests/, the landing read a correct mutant as no patch: $(printf '%s' "$MZ_OUT" | grep -A2 'cannot be used' | tr '\n' '|' | cut -c1-300)" ;; esac
+  [ "$MZ_RC" -eq 0 ] || cf "(i) a landing from tests/ over a mutant the tests kill — finish-pr.sh exited $MZ_RC: $(printf '%s' "$MZ_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)"
+  case "$MZ_OUT" in *"MUTANT_CHECK: PASS — 1 killed (AC1 1)"*) : ;; *) cf "(i) no 'MUTANT_CHECK: PASS — 1 killed (AC1 1)' line: $(printf '%s' "$MZ_OUT" | grep MUTANT | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+
+  # --- (ii) the move, from tests/ ------------------------------------------------------------
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  id="$SB_PREFIX-793"
+  _mz_world "$id" "sh tests/run.sh"
+  _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+  _mz_commit_trunk "$id"
+  out="$( cd "$SB_WORK/tests" && env KIT_PROGRESS_DIR="$SB_TMP/rec-ii" "$SB_WORK/scripts/move-issue.sh" "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
+  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-ii"/*.tsv 2>/dev/null && cf "(ii) from tests/, the move was refused mutant-unusable (rc=$rc): $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"git cannot read it as a patch"*) cf "(ii) from tests/, the move read a correct mutant as no patch: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"MUTANT_CHECK (static): 1 mutant file(s) read"*) : ;; *) cf "(ii) the move printed no 'MUTANT_CHECK (static): 1 mutant file(s) read' line (rc=$rc): $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
+  finish "$L"
+  teardown
+}
+
 # A signal during the runs reaps the run's whole tree and leaves no scratch
 case_finish_pr_mutant_runs_are_reaped_on_a_signal() {
   cf_reset
