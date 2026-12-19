@@ -2533,31 +2533,35 @@ _KIT_NORM_AWK='function norm(s) { gsub(/\r/, "", s); gsub(/[ \t]+/, " ", s); sub
 # looks like: `latency < 200ms`, `<200ms`, `a < b > c`, `<=`, `<-`, `<!--` are not tokens, so a fixed line that holds only those is the project's own text, and a card that
 # carries it word for word was written. The awk runs under LC_ALL=C, so a character outside ASCII is its bytes, none of them excluded. What the token still misreads is
 # stated once, in process/contracts/landing-gate.md § 3. The release notes' Verify line for this check selects the same lines with the same token, byte for byte.
+# KIT_TEMPLATE_TOKEN is that token, its one definition. Two readers that do not source this library carry it byte for byte, and the self-test holds them identical:
+# kit-init.sh's self-check, which writes its scratch card over the same lines, and consumers/update_vendored.sh's UNFILLED_RE, which reads a seam's blank.
+KIT_TEMPLATE_TOKEN='<[^<>[:space:][:digit:]=!-][^<>]*>'
 _kit_template_literals() {
   local repo="$1" rev="$2" t
   for t in ISSUE BUG REFACTOR SUBTASK; do
     git -C "$repo" show "$rev:.claude/templates/$t.template.md" 2>/dev/null \
-      | LC_ALL=C awk "$_KIT_NORM_AWK"'/^title:/ && /<[^<>[:space:][:digit:]=!-][^<>]*>/ { print norm($0) } /^- \[ \] / && /<[^<>[:space:][:digit:]=!-][^<>]*>/ { print norm($0) }' || true  # card-read-exempt: reads the template's own placeholder lines, not a card's key
+      | LC_ALL=C awk -v tok="$KIT_TEMPLATE_TOKEN" "$_KIT_NORM_AWK"'/^title:/ && $0 ~ tok { print norm($0) } /^- \[ \] / && $0 ~ tok { print norm($0) }' || true  # card-read-exempt: reads the template's own placeholder lines, not a card's key
   done
 }
 
 # _kit_template_ac_texts <repo> <rev> — the same acceptance bullets with their `- [ ] <id> — ` lead stripped and normalised, the form _qav_ac_bullet_block reads an AC's text in: what an AC
-# that was never written reads as. kit_ac_drift_check treats the replacement of such text as authoring, never as a ruling.
+# that was never written reads as. kit_ac_drift_check treats the replacement of such text as authoring, never as a ruling. A template's id may itself hold a blank (SUBTASK's
+# `AC<n>`), which a card's author numbers, so the lead's id is a letter, then letters and digits, then at most one blank (`AC<n>`, `AC1`); its text is then read as the card's is.
 _kit_template_ac_texts() {
   _kit_template_literals "$1" "$2" | { grep -E '^- \[ \] ' || true; } \
-    | sed -E "s/^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*//; s/[[:space:]]+/ /g; s/^ //; s/ \$//"
+    | sed -E "s/^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*(<[^<>]*>)?${KIT_AC_SEP}[[:space:]]*//; s/[[:space:]]+/ /g; s/^ //; s/ \$//"
 }
 
 # kit_card_placeholder_check <card-file> <card-id> <repo> <rev> — see the header.
 kit_card_placeholder_check() {
-  local card="$1" id="$2" repo="$3" rev="$4" tmp hits
-  tmp="$(mktemp "${TMPDIR:-/tmp}/card-placeholder.XXXXXX" 2>/dev/null)" || return 0   # return-class: predicate
-  _kit_template_literals "$repo" "$rev" > "$tmp"
+  local card="$1" id="$2" repo="$3" rev="$4" lits hits
+  # The template's lines reach the awk through its environment, not a temporary file: a check that needs a file it cannot make passed the card silently, and nothing said
+  # it had not run. With no file to make, the check always runs.
+  lits="$(_kit_template_literals "$repo" "$rev")"
   hits=""
-  if [ -s "$tmp" ]; then
-    hits="$(LC_ALL=C awk "$_KIT_NORM_AWK"'NR == FNR { lit[$0] = 1; next } (norm($0) in lit) { print FNR ": " norm($0) }' "$tmp" "$card" 2>/dev/null | cut -c1-160)"
+  if [ -n "$lits" ]; then
+    hits="$(KIT_TPL_LITS="$lits" LC_ALL=C awk "$_KIT_NORM_AWK"'BEGIN { n = split(ENVIRON["KIT_TPL_LITS"], l, "\n"); for (i = 1; i <= n; i++) if (l[i] != "") lit[l[i]] = 1 } (norm($0) in lit) { print FNR ": " norm($0) }' "$card" 2>/dev/null | cut -c1-160)"
   fi
-  rm -f "$tmp"
   [ -n "$hits" ] || return 0   # return-class: predicate
   kit_refuse 1 card-template-placeholder \
     "Error: ${id} still carries the card template's own text, so it was never written:" \
