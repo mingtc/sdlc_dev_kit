@@ -878,7 +878,24 @@ case_main_checkout_fast_forward_note_names_its_cause() {
   printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(b) a copy was cleared in a diverged checkout, where no fast-forward follows"
   [ -f "$SB_WORK/ff-b.txt" ] || cf "(b) the copy in the diverged checkout is gone"
 
-  finish "a landing fast-forwards a main checkout whose untracked copy holds exactly what was landed, names a differing one as the cause with a route the profile allows and leaves it alone, and reports a checkout holding commits the trunk lacks as diverged"
+  # (c) the main checkout holds an edit of a card at the path a board move then takes it from: the move publishes, the checkout is left untouched, and the
+  # Note names the dirty path and the path the trunk now holds the card at (it named no path: the paths it read were only the ones the move added or changed).
+  local cold="progress/todo/$SB_PREFIX-894-ff-diverged.md" cnew="progress/in_progress/$SB_PREFIX-894-ff-diverged.md"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  [ -f "$SB_WORK/$cold" ] || _fixture_die "${FUNCNAME[0]}: (c) the seeded card is not at $cold"
+  printf '%s\n' "- an edit left in the main checkout" >> "$SB_WORK/$cold"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-894" in_progress --role Dev --note "moved under a dirty copy" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (c) the move under a dirty copy exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "$cnew" || _fixture_die "${FUNCNAME[0]}: (c) the move did not reach the trunk"
+  printf '%s\n' "$out" | grep -F 'left untouched' >/dev/null || _fixture_die "${FUNCNAME[0]}: (c) the main checkout was not left untouched, so the premise is gone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'left untouched' | grep -F "'$cold'" >/dev/null \
+    || cf "(c) the local-changes Note does not name the dirty copy ($cold): $(printf '%s' "$out" | grep -F 'left untouched' | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep -F 'left untouched' | grep -F "'$cnew'" >/dev/null \
+    || cf "(c) the local-changes Note does not name the path the trunk now holds the card at ($cnew): $(printf '%s' "$out" | grep -F 'left untouched' | tr '\n' '|' | cut -c1-500)"
+  grep -F 'an edit left in the main checkout' "$SB_WORK/$cold" >/dev/null || cf "(c) the dirty copy was changed or removed"
+
+  finish "a landing fast-forwards a main checkout whose untracked copy holds exactly what was landed, names a differing one as the cause with a route the profile allows and leaves it alone, reports a checkout holding commits the trunk lacks as diverged, and names a dirty copy of a path a move took away, with the path it went to"
   teardown
 }
 
@@ -899,8 +916,11 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   printf 'D-01: a ruling\n' > "$SB_WORK/requirements-register.md"
   printf 'one\n' > "$SB_WORK/other.md"
   publish_sandbox
-  local out rc wt="$SB_TMP/side" route="git checkout origin/$SB_TRUNK --"
+  local out rc wt="$SB_TMP/side" route="git checkout origin/$SB_TRUNK --" hroute="git checkout HEAD --" clr
   git -C "$SB_WORK" worktree add -q -b side "$wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: could not make a linked worktree"
+  # The linked worktree is on a branch of its own (side), as a work branch is: the clear printed there is `git checkout HEAD -- <path>`, which writes the
+  # branch's own copy to the file and the index and stages nothing; `git checkout <remote>/<trunk> -- <path>` would stage the trunk's copy, and the
+  # branch's next code commit would carry it past the pre-commit guard. The main checkout, on the trunk, keeps the trunk route (row c).
 
   # (a) a tracked file edited in the linked worktree, then landed from it.
   printf 'D-02: answered here\n' >> "$wt/requirements-register.md"
@@ -908,13 +928,21 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_file_contains "requirements-register.md" '^D-02: answered here$' \
     || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the edit did not reach the trunk, so the premise is gone."
-  # the copy is exactly what landed (it was landed from here), so it is named as such, with the route; re-baselined from "edited copy of"
-  printf '%s\n' "$out" | grep -F "copy of 'requirements-register.md' is exactly what was landed" | grep -F "$route 'requirements-register.md'" >/dev/null \
-    || cf "(a) the success output does not name the clearing of the edited copy: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  # the copy is exactly what landed (it was landed from here), so it is named as such, with the route for a checkout off the trunk; re-baselined from the trunk route
+  printf '%s\n' "$out" | grep -F "copy of 'requirements-register.md' is exactly what was landed" | grep -F "$hroute 'requirements-register.md'" >/dev/null \
+    || cf "(a) the success output does not name the clearing of the edited copy with the route for a branch of its own ($hroute <path>): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F "'requirements-register.md'" | grep -F 'a pull is refused' >/dev/null \
+    && cf "(a) the Note gives a checkout on a branch of its own the main checkout's reason (a pull is refused): $(printf '%s' "$out" | grep -F 'Note:' | tr '\n' '|' | cut -c1-400)"
   git -C "$wt" fetch -q origin >/dev/null 2>&1
   git -C "$wt" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
     && cf "(a) control: the pull was NOT refused for the edited copy, so the note warns of nothing"
-  git -C "$wt" checkout -q "origin/$SB_TRUNK" -- requirements-register.md >/dev/null 2>&1
+  clr="$(printf '%s\n' "$out" | sed -n "s/.*\(git checkout [^ ]* -- 'requirements-register.md'\).*/\1/p" | sed -n '1p')"
+  [ -n "$clr" ] || cf "(a) no Note prints a git checkout route for the copy"
+  ( cd "$wt" && eval "$clr" ) >/dev/null 2>&1
+  git -C "$wt" diff --cached --quiet -- requirements-register.md \
+    || cf "(a) the clear the Note printed ($clr), run as printed, left the copy STAGED, where the branch's next code commit would carry it: $(git -C "$wt" status --porcelain -- requirements-register.md)"
+  [ -z "$(git -C "$wt" status --porcelain -- requirements-register.md)" ] \
+    || cf "(a) the clear the Note printed ($clr) left the path changed: $(git -C "$wt" status --porcelain -- requirements-register.md)"
   git -C "$wt" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
     || cf "(a) clearing the copy with the route the output named did not clear the pull"
 
@@ -923,10 +951,13 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   git -C "$wt" add requirements-register.md
   rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-03" requirements-register.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the staged landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F "copy of 'requirements-register.md' is exactly what was landed" | grep -F "$route 'requirements-register.md'" >/dev/null \
-    || cf "(a2) the note for a STAGED copy does not name the route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F "copy of 'requirements-register.md' is exactly what was landed" | grep -F "$hroute 'requirements-register.md'" >/dev/null \
+    || cf "(a2) the note for a STAGED copy does not name the route for a branch of its own: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  clr="$(printf '%s\n' "$out" | sed -n "s/.*\(git checkout [^ ]* -- 'requirements-register.md'\).*/\1/p" | sed -n '1p')"
+  ( cd "$wt" && eval "$clr" ) >/dev/null 2>&1
+  git -C "$wt" diff --cached --quiet -- requirements-register.md \
+    || cf "(a2) the clear the Note printed ($clr), run as printed, left the staged copy STAGED: $(git -C "$wt" status --porcelain -- requirements-register.md)"
   git -C "$wt" fetch -q origin >/dev/null 2>&1
-  git -C "$wt" checkout -q "origin/$SB_TRUNK" -- requirements-register.md >/dev/null 2>&1
   git -C "$wt" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 \
     || cf "(a2) after the named route the pull is still refused"
   [ -z "$(git -C "$wt" status --porcelain -- requirements-register.md)" ] \
@@ -957,6 +988,9 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   grep -F 'D-04: from the main checkout' "$SB_WORK/requirements-register.md" >/dev/null \
     || cf "(c) the checkout left untouched does not hold the landed file's content (a copy was cleared although no fast-forward followed)"
   printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(c) a copy was cleared although the checkout was left untouched"
+  # control for (a): the main checkout is on the trunk, so its own copy's Note keeps the trunk route and the pull's reason.
+  printf '%s\n' "$out" | grep "^Note: your checkout" | grep -F "$route 'requirements-register.md'" | grep -F 'a pull is refused' >/dev/null \
+    || cf "(c) the main checkout, on the trunk, is not given the trunk route and the pull's reason for its copy: $(printf '%s' "$out" | grep '^Note: your checkout' | tr '\n' '|' | cut -c1-400)"
 
   # (d) the measured shape: the main checkout still holds the unrelated edit, so no fast-forward follows; new-bug.sh mints a card in it and register-commit.sh lands
   # it. The card is a path the checkout's HEAD lacks, holding exactly the landed blob: it is cleared with one line naming it, the main index stays clean, no
@@ -1031,7 +1065,7 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   printf '%s\n' "$out" | grep -F "Cleared 'lnk/p.md'" >/dev/null && cf "(i) a path under a symlinked directory was cleared"
   rm -f "$SB_WORK/lnk"
 
-  finish "register-commit.sh names the route that clears a copy of what it landed that a checkout still holds where that checkout's HEAD has the path (edited or staged: git checkout <remote>/<trunk> -- <path>, named in the main checkout's 'local changes' note too, and running it clears the pull); clears, one line each, a copy of a path HEAD lacks that holds exactly the blob it landed (untracked or staged; new-bug.sh's card in a dirty main checkout among them) and prints git pull --ff-only as the level route, which then works; and leaves a staged copy of another blob (the operator's act), a staged add of a path it did not land (named as the operator's act in the local-changes Note) and a path under a symlinked directory (the file outside the checkout survives)"
+  finish "register-commit.sh names the route that clears a copy of what it landed that a checkout still holds where that checkout's HEAD has the path (edited or staged: on the trunk git checkout <remote>/<trunk> -- <path>, named in the main checkout's 'local changes' note too, and running it clears the pull; on a branch of its own git checkout HEAD -- <path>, which run as printed leaves nothing staged); clears, one line each, a copy of a path HEAD lacks that holds exactly the blob it landed (untracked or staged; new-bug.sh's card in a dirty main checkout among them) and prints git pull --ff-only as the level route, which then works; and leaves a staged copy of another blob (the operator's act), a staged add of a path it did not land (named as the operator's act in the local-changes Note) and a path under a symlinked directory (the file outside the checkout survives)"
   teardown
 }
 
@@ -1934,6 +1968,73 @@ case_pre_commit_judges_an_amend_on_the_commit_being_made() {
 }
 
 # =============================================================================
+# CASE — a work branch takes its own card edit back out in a commit of its own. The landing's squash-conflict refusal prints
+# this route when the branch changed the card: the card put back as the merge base of HEAD and the trunk had it, committed
+# alone. The guard passes that commit and nothing beside it: every judged path a card file under progress/ whose staged
+# blob is the merge base's blob at that path. Rows: (r) the card put back to the base, alone: passes; (x) the card staged
+# with other content: refused; (y) a metadata path that is not a card, put back to the base: refused; (w) a card path the
+# merge base lacks: refused; (m) the card put back beside a non-card path put back: refused.
+# =============================================================================
+case_pre_commit_passes_a_commit_that_only_puts_a_card_back_as_the_merge_base_had_it() {
+  cf_reset
+  local L="pre-commit passes a commit off the trunk whose every path is a card put back to the merge base's blob (r), and refuses a card with other content (x), a non-card path put back (y), a card path the base lacks (w) and a mix (m)"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/pre-commit" cfg="$SB_WORK/scripts/config.sh"
+  [ -x "$hook" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
+  local card="progress/in_progress/$SB_PREFIX-861-back.md" other="notes-861.md" out rc mb
+  _array_set_body "$cfg" CODE_GLOBS '  "src/*"'
+  mkdir -p "$SB_WORK/progress/in_progress"
+  printf -- '---\nid: %s-861\n---\n\n# the card as the trunk had it\n' "$SB_PREFIX" > "$SB_WORK/$card"
+  printf 'a note as the trunk had it\n' > "$SB_WORK/$other"
+  publish_sandbox
+  ( cd "$SB_WORK" && git checkout -q -b "feature/$SB_PREFIX-861-back" ) || _fixture_die "${FUNCNAME[0]}: could not cut the work branch"
+  mkdir -p "$SB_WORK/src"; echo "code" > "$SB_WORK/src/a.js"
+  printf 'a branch-side line\n' >> "$SB_WORK/$card"; printf 'a branch-side line\n' >> "$SB_WORK/$other"
+  git -C "$SB_WORK" add src/a.js "$card" "$other"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] code, and the card and a note it should not carry" 2>&1 )" \
+    || _fixture_die "${FUNCNAME[0]}: the code commit that carries the card was refused: $out"
+  mb="$(git -C "$SB_WORK" merge-base HEAD "origin/$SB_TRUNK")" || _fixture_die "${FUNCNAME[0]}: no merge base with origin/$SB_TRUNK"
+  _pcb_commit() { rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] $1" 2>&1 )" || rc=$?; }
+  _pcb_unstage() { git -C "$SB_WORK" reset -q 2>/dev/null; git -C "$SB_WORK" checkout -q HEAD -- . 2>/dev/null; git -C "$SB_WORK" clean -qfd progress 2>/dev/null; }
+
+  # (x) the card staged with other content: refused, and the refusal names the one commit of a card that passes.
+  printf 'another line\n' >> "$SB_WORK/$card"; git -C "$SB_WORK" add "$card"
+  _pcb_commit "the card with other content"
+  [ "$rc" -ne 0 ] || cf "(x) a commit of the card with other content than the merge base's was ACCEPTED"
+  printf '%s' "$out" | grep -F 'merge base' >/dev/null || cf "(x) the refusal does not name the commit of a card put back as the merge base had it, the one that passes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  _pcb_unstage
+
+  # (y) a metadata path that is not a card, put back to the base: refused.
+  git -C "$SB_WORK" checkout -q "$mb" -- "$other"
+  _pcb_commit "the note put back"
+  [ "$rc" -ne 0 ] || cf "(y) a commit of a non-card metadata path put back to the merge base was ACCEPTED"
+  _pcb_unstage
+
+  # (w) a card path the merge base lacks (a second copy, as the old route made): refused.
+  mkdir -p "$SB_WORK/progress/dev_complete"
+  cp "$SB_WORK/$card" "$SB_WORK/progress/dev_complete/$SB_PREFIX-861-back.md"; git -C "$SB_WORK" add "progress/dev_complete/$SB_PREFIX-861-back.md"
+  _pcb_commit "a second copy of the card"
+  [ "$rc" -ne 0 ] || cf "(w) a commit of a card path the merge base lacks was ACCEPTED"
+  _pcb_unstage
+
+  # (m) the card put back beside a non-card path put back: refused.
+  git -C "$SB_WORK" checkout -q "$mb" -- "$card" "$other"
+  _pcb_commit "the card and the note put back"
+  [ "$rc" -ne 0 ] || cf "(m) a commit of the card put back beside a non-card path was ACCEPTED"
+  _pcb_unstage
+
+  # (r) the card put back to the merge base's blob, alone: passes, and the commit holds only the card.
+  git -C "$SB_WORK" checkout -q "$mb" -- "$card"
+  _pcb_commit "take the card edit back out"
+  [ "$rc" -eq 0 ] || cf "(r) a commit that only puts the card back as the merge base had it was refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  [ "$rc" -ne 0 ] || [ "$(git -C "$SB_WORK" show --name-only --format= HEAD)" = "$card" ] || cf "(r) the commit holds more than the card: $(git -C "$SB_WORK" show --name-only --format= HEAD | tr '\n' ' ')"
+  [ "$rc" -ne 0 ] || [ "$(git -C "$SB_WORK" rev-parse "HEAD:$card")" = "$(git -C "$SB_WORK" rev-parse "$mb:$card")" ] || cf "(r) the committed card is not the merge base's blob"
+
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — the pre-commit hook reads CODE_GLOBS through the shared reader, and refuses when it cannot.
 # lib/glob-array.sh is the one reader of that array; the hook carries no parser of its own. So with the
 # library gone the declaration is unreadable, and a gate that allows on doubt reads as armed: the commit
@@ -2695,6 +2796,9 @@ case_register_commit_lands_from_a_linked_worktree() {
     || cf "(discard a) the refusal does not print the route the unattended profile allows (git checkout <remote>/<trunk> -- <path>): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   printf '%s' "$out" | grep -F "to keep your edit" | grep -F "git show 'origin/$SB_TRUNK:requirements-register.md'" >/dev/null \
     || cf "(discard a) the refusal names no route that keeps the caller's edit (git show <remote>/<trunk>:<path>): $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
+  # off the trunk (disc-d is a branch of its own) the first route stages the trunk's copy: the Next says so and names the clear the landing's Note gives.
+  printf '%s' "$out" | grep -F 'branch of its own' | grep -F "git checkout HEAD -- 'requirements-register.md'" >/dev/null \
+    || cf "(discard a) the refusal, off the trunk, does not say its first route stages the copy and that the landing's Note clears it with git checkout HEAD -- <path>: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-600)"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   origin_file_contains "requirements-register.md" '^D-06: landed before the discard$' \
     || cf "(discard a) the landing deleted D-06 from the trunk"
@@ -2728,6 +2832,8 @@ case_register_commit_lands_from_a_linked_worktree() {
   out="$( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record D-09" requirements-register.md 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(discard b) the main checkout, its copy put back to HEAD by its own landing, landed an edit with exit 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -F 'lacks a line the trunk gained' >/dev/null || cf "(discard b) the refusal is not the stale-checkout one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s' "$out" | grep -F 'branch of its own' >/dev/null \
+    && cf "(discard b) the refusal in the main checkout, on the trunk, carries the clause for a branch of its own: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-600)"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   origin_file_contains "requirements-register.md" '^D-08: landed from the main checkout$' \
     || cf "(discard b) the landing deleted D-08 from the trunk"

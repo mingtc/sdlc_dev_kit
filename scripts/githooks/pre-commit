@@ -442,6 +442,33 @@ PC_EVID
   [ "$_ev_ok" -eq 1 ] && [ "$_ev_n" -gt 0 ] && exit 0
 fi
 
+# A WORK BRANCH TAKING ITS OWN CARD EDIT BACK OUT. Every judged path is a card file under progress/ and its staged blob is the blob the merge base of HEAD
+# and the remote trunk holds at that same path: such a commit only removes metadata the branch carried, the opposite of what the refusal below guards
+# against, and it is the route the landing's squash-conflict refusal prints for a branch that changed the card. A card with other content, a card path
+# the merge base lacks, a deletion, any path that is not a card: refused below as before. No remote trunk ref or no shared history: no exemption.
+_cb_base=""
+if [ "$ANY_CODE" -eq 0 ] && [ -n "$TRUNK" ] && git -C "$ROOT" rev-parse --verify -q "refs/remotes/$KWT_REMOTE/$TRUNK" >/dev/null 2>&1; then
+  _cb_base="$(git -C "$ROOT" merge-base HEAD "refs/remotes/$KWT_REMOTE/$TRUNK" 2>/dev/null || true)"
+fi
+if [ -n "$_cb_base" ]; then
+  _cb_ok=1; _cb_n=0
+  while IFS= read -r _path; do
+    [ -n "$_path" ] || continue
+    _cb_n=$((_cb_n+1))
+    case "$_path" in
+      progress/history/*|progress/*/*/*) _cb_ok=0; break ;;
+      progress/*/*.md) : ;;
+      *) _cb_ok=0; break ;;
+    esac
+    _cb_want="$(git -C "$ROOT" rev-parse --verify -q "$_cb_base:$_path" 2>/dev/null || true)"
+    _cb_have="$(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-files --stage -- "$_path" 2>/dev/null | awk 'NR==1 {print $2}')"
+    if [ -z "$_cb_want" ] || [ -z "$_cb_have" ] || [ "$_cb_have" != "$_cb_want" ]; then _cb_ok=0; break; fi
+  done <<PC_CARDBASE
+$JUDGED
+PC_CARDBASE
+  [ "$_cb_ok" -eq 1 ] && [ "$_cb_n" -gt 0 ] && exit 0
+fi
+
 # Every staged path is metadata (CODE_GLOBS is declared and non-empty, and no entry matched)
 # AND we are on a branch that is not the trunk → refuse, naming the route.
 if [ "$ANY_CODE" -eq 0 ]; then
@@ -463,14 +490,18 @@ $STAGED
 PC_CARDS
   msg6="Next: route it to the trunk:"
   [ "$_card_only" -eq 1 ] || [ "$_has_card" -eq 1 ] || msg6="Next: either route it to the trunk:"
+  # The one card commit that passes (above), named so a branch taking its own card edit back out sees how; only where there is a merge base to name.
+  _cb_how=""
+  [ -z "$_cb_base" ] || _cb_how=$'\n'"  Taking this branch's own card edit back out is the one card commit that passes: commit only the card, put back as the merge base had it:  git checkout $_cb_base -- <card>"
   if [ "$_card_only" -eq 1 ]; then
     msg9="  standing kanban worktree, the way move-issue.sh lands a board move). A card is the trunk's:"
-    msg9b="  never commit it on a work branch, and never add it to a code commit."
+    msg9b="  never commit it on a work branch, and never add it to a code commit.$_cb_how"
   elif [ "$_has_card" -eq 1 ]; then
     msg6="Next: route the card to the trunk, and only the other paths may ride a code commit:"
     msg9="  standing kanban worktree, the way move-issue.sh lands a board move). A card is the trunk's:"
     msg9b="  never add it to a code commit. For the rest, when this branch's code is what makes the change true, unstage the card and add them to the code commit they describe:"
     msg9b="$msg9b"$'\n'"    git commit --amend   (with the card unstaged; put --amend before any -m/-F/-c/-C, the hook reads it only there)"
+    msg9b="$msg9b$_cb_how"
   else
     msg9="  standing kanban worktree, the way move-issue.sh lands a board move), or, when this branch's"
     msg9b="  code is what makes the change true, add it to the code commit it describes:"

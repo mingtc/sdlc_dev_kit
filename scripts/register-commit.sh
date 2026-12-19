@@ -458,11 +458,20 @@ for rel in "${PATHS[@]}"; do
 done
 for rel in "${PATHS[@]}"; do
   if _stale_path "$rel" && ! cmp -s "$CALLER_ROOT/$rel" "$KWT/$rel"; then
+    # On a branch of its own the first route below STAGES the trunk's copy against the branch's HEAD, where the branch's next code commit would carry it.
+    _stale_br=""
+    if [ "$(git -C "$CALLER_ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)" != "$DEFAULT_BRANCH" ]; then
+      if git -C "$CALLER_ROOT" rev-parse --verify -q "HEAD:$rel" >/dev/null 2>&1; then
+        _stale_br=" This checkout is on a branch of its own, where that first command STAGES the trunk's copy: commit no code until the landing's Note has cleared it with  git checkout HEAD -- $(kwt__sq "$rel")  ."
+      else
+        _stale_br=" This checkout is on a branch of its own whose HEAD lacks the path, where that first command stages the trunk's copy as an add: commit no code until the landing's Note has named what is left."
+      fi
+    fi
     kit_refuse 1 register-checkout-stale \
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: run  git fetch $KWT_REMOTE  and bring the trunk's copy into your checkout with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy and your edit with it: keep the lines you changed, not the whole file), re-apply those lines on it and run the same command again; this is the route for a copy cut before the card or file reached its place, and it works from a dispatched leg's own worktree. Or, to keep your edit as it stands, read the trunk's copy with  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")  , add the lines it gained to your copy and run the same command again. If this checkout is already at the trunk tip (git rev-parse HEAD $KWT_REMOTE/$DEFAULT_BRANCH agree) and the line above is not one you meant to drop, land from a scratch worktree instead: git worktree add --detach <dir> $DEFAULT_BRANCH, copy your file into it and run the same command there."
+      "Next: run  git fetch $KWT_REMOTE  and bring the trunk's copy into your checkout with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy and your edit with it: keep the lines you changed, not the whole file), re-apply those lines on it and run the same command again; this is the route for a copy cut before the card or file reached its place, and it works from a dispatched leg's own worktree. Or, to keep your edit as it stands, read the trunk's copy with  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")  , add the lines it gained to your copy and run the same command again. If this checkout is already at the trunk tip (git rev-parse HEAD $KWT_REMOTE/$DEFAULT_BRANCH agree) and the line above is not one you meant to drop, land from a scratch worktree instead: git worktree add --detach <dir> $DEFAULT_BRANCH, copy your file into it and run the same command there.$_stale_br"
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \
@@ -713,9 +722,16 @@ done
 # the copy with what the trunk now holds, and `git checkout HEAD -- <path>` stays a way back. Where HEAD LACKS the path it would stage the copy, and a staged
 # add outlives the trunk moving the path (the checkout then sits behind with it staged), so such a copy gets no checkout route: the one left here differs
 # from what landed. Removing an untracked one is the operator's act; unstaging a staged one too (git rm --cached), printed only for a staged copy.
-_clear="git checkout $KWT_REMOTE/$DEFAULT_BRANCH --"
+# The clear depends on where this checkout is. On the trunk it is the trunk's copy, and a pull is what a copy left there stops. On a branch of its own
+# (a work branch's worktree) the trunk's copy would be STAGED against the branch's HEAD, and the branch's next code commit would carry it past the
+# pre-commit guard; there the clear is the branch's own copy, which writes the file and the index from HEAD and stages nothing.
+if [ "$(git -C "$CALLER_ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)" = "$DEFAULT_BRANCH" ]; then
+  _clear="git checkout $KWT_REMOTE/$DEFAULT_BRANCH --"; _why=" or a pull is refused."
+else
+  _clear="git checkout HEAD --"; _why=": left edited or staged on this branch, it rides the branch's next code commit."
+fi
 _warn="A copy that differs from what was landed holds work the trunk lacks: land it first."
-_samew="is exactly what was landed and differs only from this checkout's HEAD, so clearing it loses nothing"
+_samew="is exactly what was landed, so clearing it loses nothing"
 _absw="is a path this checkout's HEAD lacks and is not exactly what landed (its bytes or its staged entry differ), so it was left, with no checkout route (that would stage it). If it holds work the trunk lacks, land it first"
 if [ $((_n_untr + _n_stag + _n_edit + _n_abs + _n_same)) -le 3 ]; then
   for rel in "${CHANGED[@]}"; do
@@ -732,21 +748,21 @@ if [ $((_n_untr + _n_stag + _n_edit + _n_abs + _n_same)) -le 3 ]; then
       continue
     fi
     if [ -n "$_st" ] && _same_as_landed "$rel"; then
-      echo "Note: your checkout's copy of $_q $_samew: clear it ($_clear $_q) or a pull is refused."
+      echo "Note: your checkout's copy of $_q $_samew: clear it ($_clear $_q)$_why"
       continue
     fi
     case "$_st" in
       "") ;;
-      "??") echo "Note: your checkout still holds an untracked $_q that the trunk now tracks. $_warn Then clear it ($_clear $_q) or a pull is refused." ;;
-      [!\ ]*) echo "Note: your checkout still holds a staged copy of $_q. $_warn Then clear it ($_clear $_q) or a pull is refused." ;;
-      *) echo "Note: your checkout still holds an edited copy of $_q. $_warn Then clear it ($_clear $_q) or a pull is refused." ;;
+      "??") echo "Note: your checkout still holds an untracked $_q that the trunk now tracks. $_warn Then clear it ($_clear $_q)$_why" ;;
+      [!\ ]*) echo "Note: your checkout still holds a staged copy of $_q. $_warn Then clear it ($_clear $_q)$_why" ;;
+      *) echo "Note: your checkout still holds an edited copy of $_q. $_warn Then clear it ($_clear $_q)$_why" ;;
     esac
   done
 else
-  [ "$_n_untr" -eq 0 ] || echo "Note: your checkout still holds $_n_untr untracked path(s) that the trunk now tracks. $_warn Then clear them ($_clear$_l_untr) or a pull is refused."
-  [ "$_n_stag" -eq 0 ] || echo "Note: your checkout still holds $_n_stag staged cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_stag) or a pull is refused."
-  [ "$_n_edit" -eq 0 ] || echo "Note: your checkout still holds $_n_edit edited cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_edit) or a pull is refused."
-  [ "$_n_same" -eq 0 ] || echo "Note: each of your checkout's $_n_same cop(ies) of$_l_same $_samew: clear them ($_clear$_l_same) or a pull is refused."
+  [ "$_n_untr" -eq 0 ] || echo "Note: your checkout still holds $_n_untr untracked path(s) that the trunk now tracks. $_warn Then clear them ($_clear$_l_untr)$_why"
+  [ "$_n_stag" -eq 0 ] || echo "Note: your checkout still holds $_n_stag staged cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_stag)$_why"
+  [ "$_n_edit" -eq 0 ] || echo "Note: your checkout still holds $_n_edit edited cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_edit)$_why"
+  [ "$_n_same" -eq 0 ] || echo "Note: each of your checkout's $_n_same cop(ies) of$_l_same $_samew: clear them ($_clear$_l_same)$_why"
   # kit-route: git rm --cached => the operator's act, named so in this Note:
   [ "$_n_abs" -eq 0 ] || echo "Note: each of your checkout's $_n_abs cop(ies) of$_l_abs $_absw; removing an untracked one, or unstaging a staged one (git rm --cached <path>), is the operator's act: file it through ./scripts/ask.sh and carry on."
 fi

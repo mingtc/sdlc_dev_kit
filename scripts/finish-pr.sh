@@ -942,9 +942,33 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
   esac
   _fpr_card_note=""
   if [ -n "$_fpr_card_conflict" ]; then
-    _fpr_card_note="       The conflict includes the ISSUE FILE: the branch edits the card, and the card is the trunk's, never a work branch's.
-       For the card: drop its edit from the branch (git fetch ${KWT_REMOTE} ${DEFAULT_BRANCH} && git checkout ${KWT_REMOTE}/${DEFAULT_BRANCH} -- <the card's path>, commit, push) and re-run;
-       land the edit itself on the trunk with ./scripts/register-commit.sh --role <role> --message \"<what changed>\" <the card's path>."
+    # Each path by value: the trunk may have moved the card since the branch was cut, so the branch changed it at one path and the trunk holds it at another.
+    # The route puts the branch's copy back as the merge base had it, a commit the pre-commit guard passes on its own; a card path the merge base lacks has
+    # no such route (checking it out would stage it), so taking it out of the branch is the operator's act.
+    _fpr_back=""; _fpr_extra=""
+    _fpr_mb="$(git -C "$KWT" merge-base "$QA_READ_FULL" "$KWT_REMOTE/$DEFAULT_BRANCH" 2>/dev/null || true)"
+    _fpr_tp="$(printf '%s\n' "$_fpr_conflicted" | grep -E "(^|/)${ISSUE_ID}-[^/]*\.md\$" | sed -n '1p' || true)"
+    if [ -n "$_fpr_mb" ]; then
+      while IFS= read -r _fpr_p; do
+        [ -n "$_fpr_p" ] || continue
+        case "${_fpr_p##*/}" in "${ISSUE_ID}-"*.md) ;; *) continue ;; esac
+        if git -C "$KWT" cat-file -e "$_fpr_mb:$_fpr_p" 2>/dev/null; then _fpr_back="$_fpr_back $(kwt__sq "$_fpr_p")"; else _fpr_extra="$_fpr_extra $(kwt__sq "$_fpr_p")"; fi
+      done < <(git -C "$KWT" diff --name-only --no-renames "$_fpr_mb" "$QA_READ_FULL" -- progress/ 2>/dev/null)
+    fi
+    _fpr_card_note="       The conflict includes the ISSUE FILE: the branch changes the card, and the card is the trunk's, never a work branch's."
+    [ -z "$_fpr_tp" ] || _fpr_card_note="$_fpr_card_note
+       The trunk holds it at $(kwt__sq "$_fpr_tp")${_fpr_back:+; the branch changed${_fpr_back} against the merge base ${_fpr_mb}}."
+    if [ -n "$_fpr_back" ]; then
+      _fpr_card_note="$_fpr_card_note
+       For the card: put the branch's copy back as the merge base had it and commit that alone (the pre-commit guard passes a commit that only does that), push, and re-run:
+         git checkout ${_fpr_mb} --${_fpr_back}"
+    fi
+    # kit-route: git rm --cached => the operator's act, named so in this Note:
+    [ -z "$_fpr_extra" ] || _fpr_card_note="$_fpr_card_note
+       The branch also holds${_fpr_extra}, a card path the merge base lacks: taking it out of the branch (git rm --cached <path>, then a commit) is the operator's act: file it through ./scripts/ask.sh and carry on."
+    _fpr_tpn="$_fpr_tp"; [ -n "$_fpr_tpn" ] || _fpr_tpn="<the card path on the trunk>"
+    _fpr_card_note="$_fpr_card_note
+       Land the edit itself on the trunk: read the trunk's copy (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_fpr_tpn")), re-apply your lines to it and run ./scripts/register-commit.sh --role <role> --message \"<what changed>\" $(kwt__sq "$_fpr_tpn")."
   fi
   git -C "$KWT" reset --hard "$KWT_REMOTE/$DEFAULT_BRANCH" --quiet 2>/dev/null || true
   kit_refuse 1 squash-conflict \
