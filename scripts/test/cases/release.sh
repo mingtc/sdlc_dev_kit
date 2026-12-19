@@ -1411,7 +1411,15 @@ case_setup_consumer_prints_no_unfilled_blank() {
   _has_text "$out" 'pip install --with-deps ./vendor/thing-1.0.0.tgz' \
     || cf "(c) the printed first-install command is not the maintainer's install_hint(): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
   _has_text "$out" 'THING_TOKEN=...' || cf "(c) the printed configuration list is not the maintainer's CONSUMER_CONFIG"
-  local blank_re='<[A-Za-z][^<>]*>'
+  # The pattern the refusal uses, read out of the updater; it is the kit's placeholder token (lib/qa-gate.sh's KIT_TEMPLATE_TOKEN), byte for byte, so a blank in any
+  # script, `<état>`, `<_name_>`, `<...>`, is a blank to both, and `<-`, `<=` and `< 200ms` to neither.
+  local blank_re tok x
+  blank_re="$(sed -n "s/^UNFILLED_RE='\(.*\)'\$/\1/p" "$upd" | head -1)"
+  tok="$(sed -n "s/^KIT_TEMPLATE_TOKEN='\(.*\)'\$/\1/p" "$SB_WORK/scripts/lib/qa-gate.sh" | head -1)"
+  [ -n "$tok" ] && [ "$blank_re" = "$tok" ] \
+    || cf "(c) update_vendored.sh's UNFILLED_RE ('$blank_re') is not lib/qa-gate.sh's KIT_TEMPLATE_TOKEN ('$tok')"
+  for x in '<état>' '<_name_>' '<...>' '<install command>'; do [[ "$x" =~ $blank_re ]] || cf "(c) UNFILLED_RE does not read '$x' as a blank"; done
+  for x in '<- pin' 'a <= b' 'p95 < 200ms'; do [[ "$x" =~ $blank_re ]] && cf "(c) UNFILLED_RE reads the prose '$x' as a blank"; done
   [[ "$out" =~ $blank_re ]] && cf "(c) the onboarding output still carries a <blank>: ${BASH_REMATCH[0]}"
 
   # (d) the updater refuses on its own while its refresh hint is blank (the consumer's copy is what runs later).

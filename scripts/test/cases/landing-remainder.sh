@@ -1414,3 +1414,55 @@ EOF
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — EVERY READER OF A TEMPLATE'S BLANKS READS THE ONE TOKEN, AND THE PLACEHOLDER CHECK NEEDS NO FILE.
+# kit_card_placeholder_check made a temporary file for the template's lines and, when it could not, passed the card silently: card-template-placeholder did not run and
+# nothing said so. _kit_template_ac_texts stripped an AC lead whose id is letters and digits, so SUBTASK's `AC<n>` kept its lead and a slice whose author numbered it read
+# its own placeholder text as a changed ruling. kit-init.sh's self-check rewrote the template's lines with a bare `<`, not the token. Rows:
+#   (a) with a stand-in mktemp first on PATH that always fails (a control row proves it fails), a card carrying the template's own title is refused
+#       card-template-placeholder, naming the line;
+#   (b) the AC texts of a SUBTASK template list its criterion without the `AC<n> — ` lead, as a card's numbered `AC1 — ` reads;
+#   (c) kit-init.sh's self-check carries lib/qa-gate.sh's KIT_TEMPLATE_TOKEN byte for byte (consumers/update_vendored.sh's copy is held in
+#       case_setup_consumer_prints_no_unfilled_blank, where the updater is).
+# =============================================================================
+case_template_blank_readers_share_one_token_and_the_placeholder_check_needs_no_file() {
+  cf_reset
+  local L="kit_card_placeholder_check refuses a card carrying the template's own text when no temporary file can be made; SUBTASK's AC<n> lead is stripped from the template's AC texts; kit-init.sh's self-check reads the one placeholder token"
+  make_sandbox
+  local lib="$SB_WORK/scripts/lib" tok="$SB_TMP/tok" nomk="$SB_TMP/nomk" out rc t ki
+  mkdir -p "$tok/.claude/templates" "$nomk" && git init -q "$tok" || _fixture_die "${FUNCNAME[0]}: could not make the token repository"
+  printf -- '---\ntitle: "<one-line summary>"\n---\n- [ ] AC1 — from <story id>: <statement>\n' > "$tok/.claude/templates/ISSUE.template.md"
+  printf -- '---\ntitle: "<one-line summary of this slice>"\n---\n- [ ] AC<n> — from <story id> (parent AC<n>): <statement>\n' > "$tok/.claude/templates/SUBTASK.template.md"
+  git -C "$tok" add -A && git -C "$tok" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -q -m tok \
+    || _fixture_die "${FUNCNAME[0]}: could not commit the token templates"
+
+  # (a) no temporary file can be made: the check still runs.
+  printf '#!/bin/sh\nexit 1\n' > "$nomk/mktemp" && chmod +x "$nomk/mktemp"
+  if PATH="$nomk:$PATH" mktemp "${TMPDIR:-/tmp}/probe.XXXXXX" >/dev/null 2>&1; then
+    cf "(control) the stand-in mktemp made a file, so (a) proves nothing"
+  fi
+  printf -- '---\ntitle: "<one-line summary>"\n---\n- [ ] AC1 — a written criterion\n' > "$SB_TMP/card-a.md"
+  rc=0; out="$(PATH="$nomk:$PATH" KIT_PROGRESS_DIR="$SB_TMP/rec-a" bash -c '. "$1/refuse.sh"; . "$1/decision-register.sh"; . "$1/qa-gate.sh"; kit_card_placeholder_check "$2" X "$3" HEAD' _ "$lib" "$SB_TMP/card-a.md" "$tok" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) with no temporary file to be made, a card carrying the template's own title passed (exit 0): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  /usr/bin/grep -q 'refusal=card-template-placeholder' "$SB_TMP/rec-a"/*.tsv 2>/dev/null \
+    || cf "(a) no progress record carries refusal=card-template-placeholder: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *'line 2: title: "<one-line summary>"'*) : ;; *) cf "(a) the refusal does not name the title line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+
+  # (b) SUBTASK's numbered-by-its-author lead.
+  out="$(bash -c '. "$1/refuse.sh"; . "$1/decision-register.sh"; . "$1/qa-gate.sh"; _kit_template_ac_texts "$2" HEAD' _ "$lib" "$tok" 2>&1)"
+  printf '%s\n' "$out" | /usr/bin/grep -xF 'from <story id> (parent AC<n>): <statement>' >/dev/null \
+    || cf "(b) the SUBTASK criterion is not listed without its AC<n> lead: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | /usr/bin/grep -F 'AC<n> — ' >/dev/null && cf "(b) a template AC text still carries its AC<n> lead: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | /usr/bin/grep -xF 'from <story id>: <statement>' >/dev/null \
+    || cf "(b) (control) the ISSUE criterion, AC1's, is not listed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+
+  # (c) kit-init.sh's copy of the token.
+  t="$(sed -n "s/^KIT_TEMPLATE_TOKEN='\(.*\)'\$/\1/p" "$lib/qa-gate.sh" | head -1)"
+  ki="$(sed -n "s/^ *ki_tok='\(.*\)'\$/\1/p" "$SB_WORK/scripts/kit-init.sh" | head -1)"
+  [ -n "$t" ] || cf "(c) lib/qa-gate.sh defines no KIT_TEMPLATE_TOKEN"
+  [ -n "$ki" ] && [ "$ki" = "$t" ] || cf "(c) kit-init.sh's self-check token ('$ki') is not lib/qa-gate.sh's KIT_TEMPLATE_TOKEN ('$t')"
+
+  finish "$L"
+  teardown
+}

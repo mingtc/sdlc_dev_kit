@@ -1353,11 +1353,14 @@ if [ "$MINT_RC" -eq 0 ] && [ -f "$ROOT/progress/todo/$SCRATCH_FILE" ]; then
   fi
   # The card is minted from the template, whose own title and acceptance lines the move to dev_complete/ refuses (card-template-placeholder: a card nobody wrote
   # is not ready for review). The scratch card is written here, so the move below tests the board and not that refusal: the title line, and the first
-  # acceptance bullet in place of the template's three.
-  LC_ALL=C awk '
+  # acceptance bullet in place of the template's three. The lines it rewrites are the lines that refusal compares: a `title:` line or a `- [ ] ` bullet holding a
+  # placeholder token. The token is byte for byte lib/qa-gate.sh's KIT_TEMPLATE_TOKEN (this script does not source that library; the self-test holds the two identical),
+  # so a customised template's own fixed line whose `<` is prose stays on the card, and a blank in any script is written over.
+  ki_tok='<[^<>[:space:][:digit:]=!-][^<>]*>'
+  LC_ALL=C awk -v tok="$ki_tok" '
     # card-read-exempt: this writes the scratch card its own title line and reads no key of a card
-    /^title:/ && /</ { print "title: \"kit-init self-check scratch card\""; next }
-    /^- \[ \] AC[0-9]+ / && /</ { if (!ac++) print "- [ ] AC1 — the scratch card moves through the board and is removed again"; next }
+    /^title:/ && $0 ~ tok { print "title: \"kit-init self-check scratch card\""; next }
+    /^- \[ \] / && $0 ~ tok { if (!ac++) print "- [ ] AC1 — the scratch card moves through the board and is removed again"; next }
     { print }' "$ROOT/progress/todo/$SCRATCH_FILE" > "$ROOT/progress/todo/$SCRATCH_FILE.new" \
     && mv "$ROOT/progress/todo/$SCRATCH_FILE.new" "$ROOT/progress/todo/$SCRATCH_FILE" \
     || sc_bad "could not write the scratch card's title and acceptance line"

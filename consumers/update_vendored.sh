@@ -217,12 +217,15 @@ install_hint() {   # <vendored artifact path> <first-install|refresh>
     esac
 }
 
-# A seam is UNFILLED while its value still carries a `<blank>`: an angle-bracket span
-# that opens with a letter (so the `<-` of a pin line is not one). A filled value must
-# not contain such a span either: a shell redirect like `<req.txt >` reads as a blank.
+# A seam is UNFILLED while its value still carries a `<blank>`: `<`, a character that is
+# not a space, a digit, `=`, `!`, `-`, `<` or `>`, then text holding no `<` or `>`, then `>`
+# (so the `<-` of a pin line, `<=` and `< 200ms` are not one, and `<état>`, `<_name_>` and
+# `<...>` are). It is the kit's own placeholder token, byte for byte (the kit's self-test
+# holds the two identical). A filled value must not contain such a span either: a shell
+# redirect like `<req.txt >` reads as a blank.
 # A bash test, not a `printf | grep -q` pipe: under `pipefail` a reader that exits early
 # reports the producer's SIGPIPE as a miss.
-UNFILLED_RE='<[A-Za-z][^<>]*>'
+UNFILLED_RE='<[^<>[:space:][:digit:]=!-][^<>]*>'
 is_unfilled() {   # <value>
     [[ "$1" =~ $UNFILLED_RE ]]
 }
