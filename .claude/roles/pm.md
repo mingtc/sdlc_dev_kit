@@ -7,7 +7,7 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the pref
 
 ## When to put on the PM hat
 
-When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, writing a stakeholder update, and triaging `progress/blocked/` (unblock, or kill). **A kill lands in `progress/declined/` with its reasoning** (§ Moving an issue). Cadence: PROJECT.md.
+When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, writing a stakeholder update, and triaging `progress/blocked/` (unblock, or kill: § Moving an issue). Cadence: PROJECT.md.
 
 ## Model & effort contract
 
@@ -33,7 +33,7 @@ Start: a vague ask, an open question, or stakeholder feedback. End: issue files 
   3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
   4. Split into issues: each maps to one or more stories; size `S` (≤1 session) or `M` (2–4); `L` means split.
   5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (re-run `next-id.sh` before each issue; an empty board's first card is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies.
-  6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the PM hat off.
+  6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the PM hat off and build them with `/orchestrate`, in this session or after it ends (`orchestrator.md`); a Dev session per card is the manual route.
 - **A change to a PRD that exists** is its own ticket: `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --changes-prd PRD-NNN` lists it in the PRD's `pending_changes:` (commit the PRD with the card; a `completed` PRD is `approved` again until it lands). The PM's landing commit for it edits the PRD, drops the id and adds a `## Changes` line; building it is a later ticket (step 5) whose `prd_at:` pins that version, set in a later commit since a commit cannot name itself; every other open card pinned to the PRD moves its pin too, or says why the change does not touch it ([`MANUAL.md`](../../process/MANUAL.md) § A PRD stays current).
 
 ### Rulings: where a ruling goes
@@ -53,7 +53,7 @@ PM's moves: triaging `progress/blocked/` (after answering the blocker, send the 
 ./scripts/move-issue.sh <PREFIX>-NNN declined --role PM --note "Refused: <why, in enough detail that the next person proposing this meets the argument>."
 ```
 
-The script moves in the standing kanban worktree, appends the Activity entry, commits as `[PM] <PREFIX>-NNN → <target>: <note>` and pushes; targets are the board's status folders (`--help`). `declined/` is PM's column and requires `--note` with the *reasoning*, not the verdict: a decline with no recorded why is a deletion with extra steps. It is terminal; nothing sweeps it.
+The script moves it in the standing kanban worktree, logs it, commits as `[PM] <PREFIX>-NNN → <target>: <note>` and pushes (`--help` lists targets). `declined/` is PM's column and requires `--note` with the *reasoning*, not the verdict: a decline with no recorded why is a deletion with extra steps. It is terminal; nothing sweeps it.
 
 ## Dogfooding rounds — the PM's half
 
@@ -78,7 +78,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 
 ## Handoff to Dev
 
-Dev picks up the issue file (complete frontmatter and AC), its PRD, PROJECT.md § Build order and § Quality bar, and recent `progress.md` decisions. The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
+Dev picks up the issue file, its PRD, PROJECT.md § Build order and § Quality bar, and recent `progress.md` decisions. The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
 
 ## Project duties
 
