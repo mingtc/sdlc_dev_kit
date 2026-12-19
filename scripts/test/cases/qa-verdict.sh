@@ -1738,8 +1738,13 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   teardown
 
   # (h) CODE_GLOBS undeclared: (a)'s row is read at the tip, as before, and refused; the refusal says why and names the declaration.
+  # The sandbox's config.sh is planted with an array that holds nothing, not even the DECLARED EMPTY marker, since a tree that has
+  # lived through day one declares it empty on purpose and (h) would otherwise read (h2)'s premise.
   make_sandbox
   local idh="$SB_PREFIX-738" evh="dev/evidence/$SB_PREFIX-738/AC1.txt"
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS
+  rv="$(bash -c '. "$1/scripts/lib/glob-array.sh" && kit_glob_array CODE_GLOBS "$1/scripts/config.sh"' _ "$SB_WORK" 2>&1)"
+  [ -z "$rv" ] || _control_did_not_run "plant an undeclared CODE_GLOBS for (h): kit_glob_array read [$rv]"
   _qvt_card "$idh" undeclared "| AC1 | PASS | artifact | $evh $sha; docs/note-738.md:1 \"$note\" |"
   publish_sandbox
   seed_branch "$idh" work CHANGE738.txt

@@ -2111,7 +2111,7 @@ EOF3
 # THE MATCHING RULE IS THE PROFILE'S OWN TEXT, NOT A MEASUREMENT: `X:*` matches `X` and `X …` at a word boundary, an exact rule matches itself, a deny rule wins over an allow, a compound
 # (`&&`, `||`, `;`, `|`) is allowed only when every part is, and a leading `NAME=value` matches nothing (the model the start-skill case proves on planted profiles, reused here). What the
 # harness does with a printed route (a `git -C` spelling, a bare `cd`, a redirect) is not read by this case.
-# TWO MORE READINGS. (3) Every `./scripts/<name>.sh` on a non-comment line in scope is a route, marker or not: the name and its `-…`/`<…>` words, allowed by the profile, named in
+# TWO MORE READINGS. (3) Every `./scripts/<name>.sh` on a non-comment line in scope is a route, marker or not (but a record in `verify.sh`'s GATES table, data it runs): the name and its `-…`/`<…>` words, allowed by the profile, named in
 # the parsed head of `_NOT_ALLOWED_UNATTENDED`, or covered by the operator's-act words on its line or a declaration. (4) A `set`, `fix`, `declare` or `restore` clause after a marker
 # that says `in scripts/config.sh` (an edit the profile denies) needs the same words. Out of scope: a `git checkout -- scripts/config.sh` restore (a command, read above), the board
 # report's FILL lines (no step). Stated limits, each a miss: a route printed by `printf %s`, by `$name` or through `$SCRIPT_DIR`, a path without `./`, a `./scripts/run-it.sh <positional>` read as the bare name (which the profile allows), one label covering two routes or a `;`-joined echo after it on a line, an uppercase `NOTE:`, a backticked config path, and an edit stated over a continuation line or with no marker on its line (kit_prep_hint's "set it there", labelled by hand).
@@ -2189,7 +2189,7 @@ function cedit(P, file, ln,    lp, st, rest, e, p, seg) {
     if (index(seg, "in scripts/config.sh")) { print "G\t" file ":" ln "\t" substr(seg, 1, 160) "\t" opcov; return }
   }
 }
-FNR == 1 { np = 0; buf = ""; start = 0 }
+FNR == 1 { np = 0; buf = ""; start = 0; ingates = 0 }
 {
   line = $0
   if (buf == "") start = FNR
@@ -2202,6 +2202,12 @@ FNR == 1 { np = 0; buf = ""; start = 0 }
     next
   }
   if (L ~ /^[ \t]*#/ || L ~ /^[ \t]*$/) next
+  # VERIFY.SH'S GATES TABLE IS DATA, NOT PRINTED TEXT: each record names the command the runner runs (day one writes the project's own,
+  # `"gate|core|./scripts/<its gate>.sh"`), and nothing prints it to an agent. Its body alone is skipped, in that file alone.
+  if (FILENAME ~ /(^|\/)verify\.sh$/) {
+    if (L ~ /^GATES=\($/) { ingates = 1; np = 0; next }
+    if (ingates) { if (L ~ /^\)/) ingates = 0; np = 0; next }
+  }
   # THE ECHO BLOCKS AND THE FORCE FLAGS (the readings the Next:/Note: marker cannot give): an `echo`/`printf` line prints its text whether or not it holds a marker word, so a
   # `git push` route in one is read as a route, and is covered only by the operator's-act words on its own line, or a declaration. A printed push flag the
   # profile denies (--force, --force-with-lease, -f) is read in any printed text that names a push, in prose or in a command, and needs the same words.
@@ -2358,8 +2364,19 @@ kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/a
 # kit-route: git push plant-origin plant-two-a => the operator's act, named so in this Next:
 # kit-route: git push plant-origin plant-two-b => the operator's act, named so in this Next:
 kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/ask.sh, then git push plant-origin plant-two-a" "       the operator's act again, then git push plant-origin plant-two-b"
+GATES=(
+  "g|core|./scripts/plant-gates-elsewhere.sh --x"
+)
 PR_PLANT_EOF
-  _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh > "$ctl/out" 2>&1
+  cat > "$ctl/scripts/verify.sh" <<'PR_PLANT_EOF'
+GATES=(
+  # a comment in the table
+  "gate|core|./scripts/plant-gate-record.sh"
+  "tests|select|./scripts/plant-gate-select.sh --fast"
+)
+echo "Next: run ./scripts/plant-after-gates.sh --y"
+PR_PLANT_EOF
+  _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh scripts/verify.sh > "$ctl/out" 2>&1
   out="$(cat "$ctl/out")"
   _pr_has undeclared "rm -- 'plant-undeclared'"      || cf "(model) an undeclared rm in a Next: was not found"
   _pr_has no-reason  "rm -- 'plant-noreason'"        || cf "(model) a declared route the profile denies, with no reason, was not refused"
@@ -2407,6 +2424,9 @@ PR_PLANT_EOF
   printf '%s\n' "$out" | grep -F 'mkdir the folder' >/dev/null && cf "(model) mkdir with no argument was read as a route"
   printf '%s\n' "$out" | grep -F 'plant-outside-a-printed-line' >/dev/null && cf "(model) code outside a printed line was read"
   _pr_has undeclared "cd into the project"           || cf "(model) a bare cd in a Next: was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-gate-' >/dev/null || cf "(model) a record of verify.sh's GATES table, data the runner runs, was read as a printed route"
+  _pr_has undeclared "./scripts/plant-after-gates.sh --y" || cf "(model) a route printed in verify.sh after its GATES table was not found"
+  _pr_has undeclared "./scripts/plant-gates-elsewhere.sh --x" || cf "(model) a GATES-shaped array in a file other than verify.sh was skipped"
   printf '%s\n' "$out" | grep -F 'ask.sh' >/dev/null && cf "(model) an allowed script route was refused"
   n="$(printf '%s\n' "$out" | grep -c .)"
   # (the planted file holds one line of each: the exact problems are the ones asserted above; a fresh one would change this count)
