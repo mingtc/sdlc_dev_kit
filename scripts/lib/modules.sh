@@ -157,21 +157,40 @@ _kit_mod_need_known() {
 # pid is gone. A tree with no git directory takes no lock.
 # A pid is GONE when neither `kill -0` nor `ps -p` finds it (_kit_mod_alive). `kill -0` alone fails with EPERM for a live
 # process of another user, which would read a live holder's lock, claim or takeover directory as a killed run's and let
-# two runs write the record together; lib/kanban-worktree.sh's lock uses the same two probes, for the same reason (it also
-# reads a zombie as dead and a pid younger than its lock as reused, which this lock does not). Its limits: a holder in another
-# pid namespace (a container sharing this checkout) is not seen by either probe, so its pid reads as gone, or as whatever
-# process holds that number here; where `ps` is absent, or takes no `-p` (busybox's), the test is `kill -0` alone; and a pid
-# handed to a new process reads as alive, which refuses module-busy (the lock records no start time to tell), so the
-# refusal's Next names the pid to check before the lock is removed.
+# two runs write the record together; lib/kanban-worktree.sh's lock uses the same two probes, for the same reason. As that
+# lock does, a pid `ps -o stat=` names with a Z is gone too (it has exited and waits only for its parent to reap it, and
+# both probes still answer for it), and so is one that began after the lock, claim or takeover directory was made, by
+# `ps -o etime=` against the start time each records beside its pid (`<lock>/epoch`, `<lock>.reap/epoch`, the claim
+# file's one line), with five seconds of slack for etime's rounding: a live run cannot hold what is older than itself,
+# so its pid was handed to a new process. The start time is a file of its own, so an older kit's run, which reads only
+# the pid, reads the same pid as before. Its limits: a holder in another pid namespace (a container sharing this
+# checkout) is not seen by either probe, so its pid reads as gone, or as whatever process holds that number here; where
+# `ps` is absent, or takes no `-p` (busybox's), the test is `kill -0` alone, with no zombie or start-time reading; and
+# a pid whose start time is not recorded (an older kit's lock, claim or takeover directory, or one read between its pid
+# and its start time) reads as alive when it runs, reused or not, which refuses module-busy, so the refusal's Next names
+# the pid to check before the lock is removed. Clearing a dead takeover directory is a read and then a removal: an older
+# kit's run that clears the same directory and makes its own in that window can lose it to a run of this kit, and both
+# go on. That needs a project run by two kits at once over a killed run's lock; runs of this kit alone cannot meet it
+# (their claims let one at a time reach the directory), the older kit has the same race among its own runs, and it is a
+# stated limit with no machinery, which goes when no older kit is in use.
 # _kit_mod_unlock is the exit trap's half, and takes back a claim or a takeover directory a signal left.
 KIT_MOD_LOCK=""
 KIT_MOD_CLAIM=""
 KIT_MOD_REAP=""
-_kit_mod_alive() {
-  kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1
+_kit_mod_alive() {   # <pid> [<start time it recorded, epoch seconds>]
+  local et ets
+  kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1 || return 1   # return-class: predicate
+  case "$(ps -o stat= -p "$1" 2>/dev/null | tr -d ' \t')" in Z*) return 1 ;; esac   # return-class: predicate
+  case "${2:-}" in ''|*[!0-9]*) return 0 ;; esac
+  # etime is [[dd-]hh:]mm:ss
+  et="$(ps -o etime= -p "$1" 2>/dev/null | tr -d ' \t')"
+  [ -n "$et" ] || return 0
+  ets="$(printf '%s' "$et" | awk -F'[-:]' '{ n=NF; if (n==2) s=$1*60+$2; else if (n==3) s=$1*3600+$2*60+$3; else if (n==4) s=$1*86400+$2*3600+$3*60+$4; else s=-1; print s }')"
+  if [ "${ets:--1}" -ge 0 ] 2>/dev/null && [ $(( $(date +%s) - ets )) -gt $(( $2 + 5 )) ]; then return 1; fi   # return-class: predicate
+  return 0
 }
 _kit_mod_lock() {
-  local gd d pid="" pid2 cpid c others blk="" bpid bnx n=0 gone=0
+  local gd d pid="" pe="" pid2 cpid c others blk="" bpid bnx n=0 gone=0
   gd="$(git -C "$KIT_MOD_ROOT" rev-parse --git-dir 2>/dev/null)" || return 0
   case "$gd" in /*) ;; *) gd="$KIT_MOD_ROOT/$gd" ;; esac
   d="$gd/kit-module.lock"
@@ -181,12 +200,13 @@ _kit_mod_lock() {
         rm -rf "$d"
         kit_refuse 1 module-no-lock "Error: could not write the lock's pid in $d." "Next: check that $gd is writable, then run this again; nothing was changed."
       fi
+      date +%s > "$d/epoch" 2>/dev/null || true   # its start time, beside the pid (none: the pid reads as alive while it runs)
       KIT_MOD_LOCK="$d"
       for c in "$d".reap.*; do
         [ -f "$c" ] || continue
         cpid="${c##*.reap.}"
         case "$cpid" in ''|*[!0-9]*) continue ;; esac
-        _kit_mod_alive "$cpid" || rm -f "$c"
+        _kit_mod_alive "$cpid" "$(cat "$c" 2>/dev/null)" || rm -f "$c"
       done
       return 0
     fi
@@ -196,13 +216,14 @@ _kit_mod_lock() {
       gone=1; continue
     fi
     pid="$(cat "$d/pid" 2>/dev/null || true)"
+    pe="$(cat "$d/epoch" 2>/dev/null || true)"
     if [ -n "$pid" ]; then
-      _kit_mod_alive "$pid" && { blk="pid $pid, which holds $d"; break; }
+      _kit_mod_alive "$pid" "$pe" && { blk="pid $pid, which holds $d"; break; }
     elif [ -z "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
       blk="a run that has just made $d and not yet written its pid"; break
     fi
     KIT_MOD_CLAIM="$d.reap.$$"
-    : > "$KIT_MOD_CLAIM" 2>/dev/null || { KIT_MOD_CLAIM=""; kit_refuse 1 module-no-lock "Error: could not make the claim $d.reap.$$ beside the lock." "Next: check that $gd is writable, then run this again; nothing was changed."; }
+    date +%s > "$KIT_MOD_CLAIM" 2>/dev/null || { KIT_MOD_CLAIM=""; kit_refuse 1 module-no-lock "Error: could not make the claim $d.reap.$$ beside the lock." "Next: check that $gd is writable, then run this again; nothing was changed."; }
     # The other claims: a live one stops this run, one whose pid is gone is a killed run's and is removed. Only a file whose name ends in a
     # pid is a claim.
     others=""
@@ -210,11 +231,11 @@ _kit_mod_lock() {
       [ -f "$c" ] && [ "$c" != "$KIT_MOD_CLAIM" ] || continue
       cpid="${c##*.reap.}"
       case "$cpid" in ''|*[!0-9]*) continue ;; esac
-      if _kit_mod_alive "$cpid"; then others="pid $cpid, whose claim $c stands beside a lock a stopped run left"; else rm -f "$c"; fi
+      if _kit_mod_alive "$cpid" "$(cat "$c" 2>/dev/null)"; then others="pid $cpid, whose claim $c stands beside a lock a stopped run left"; else rm -f "$c"; fi
     done
     if [ -z "$others" ] && [ -d "$d.reap" ]; then
       cpid="$(cat "$d.reap/pid" 2>/dev/null || true)"
-      if { [ -n "$cpid" ] && ! _kit_mod_alive "$cpid"; } || { [ -z "$cpid" ] && [ -n "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
+      if { [ -n "$cpid" ] && ! _kit_mod_alive "$cpid" "$(cat "$d.reap/epoch" 2>/dev/null)"; } || { [ -z "$cpid" ] && [ -n "$(find "$d.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
         rm -rf "$d.reap"
       else
         others="${cpid:+pid $cpid, }whose takeover directory $d.reap stands beside a lock a stopped run left"
@@ -223,6 +244,7 @@ _kit_mod_lock() {
     if [ -z "$others" ] && mkdir "$d.reap" 2>/dev/null; then
       KIT_MOD_REAP="$d.reap"
       printf '%s\n' "$$" > "$d.reap/pid" 2>/dev/null || true
+      date +%s > "$d.reap/epoch" 2>/dev/null || true
       pid2="$(cat "$d/pid" 2>/dev/null || true)"
       # Still the stale lock we judged: the same pid, or no pid and old. A lock with no pid that is young is a holder between its
       # mkdir and its write, and the takeover does not take it.
