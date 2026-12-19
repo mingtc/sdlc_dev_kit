@@ -1779,8 +1779,8 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
   out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-796" 2>&1 )"; rc=$?
   nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
   _grb_common b
-  printf '%s\n' "$nx" | grep -qE "^ *cd '" || cf "(b) the Next does not give the  cd '<checkout>'  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -qE '^ *git checkout -- scripts/verify\.sh$' || cf "(b) the Next does not give a bare  git checkout -- scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -E "^ *cd '" >/dev/null || cf "(b) the Next does not give the  cd '<checkout>'  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -E '^ *git checkout -- scripts/verify\.sh$' >/dev/null || cf "(b) the Next does not give a bare  git checkout -- scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F '100755' >/dev/null || cf "(b) the Next does not say HEAD records the runner executable (100755): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(b)" "$SB_PREFIX-796" noexec "$br" CHANGE796.txt
   teardown
@@ -1802,7 +1802,7 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
   out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-797" 2>&1 )"; rc=$?
   nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
   _grb_common c
-  printf '%s\n' "$nx" | grep -qE '^ *git add --chmod=\+x scripts/verify\.sh$' || cf "(c) the Next does not record the bit with a bare  git add --chmod=+x scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -E '^ *git add --chmod=\+x scripts/verify\.sh$' >/dev/null || cf "(c) the Next does not record the bit with a bare  git add --chmod=+x scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F '100644' >/dev/null || cf "(c) the Next does not say HEAD records the runner without its bit (100644): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null || cf "(c) the gate checkout is on the card's branch and the Next does not say to commit it there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(c)" "$SB_PREFIX-797" modeless "$br" CHANGE797.txt
@@ -1872,7 +1872,7 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
   printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null && cf "(f) the gate checkout is on the trunk and the Next says to commit on the branch: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F "lands on $SB_TRUNK" >/dev/null || cf "(f) the Next does not say the bit lands on $SB_TRUNK: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F "operator's act: file it through ./scripts/ask.sh" >/dev/null || cf "(f) the trunk commit is not named the operator's act: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -qE '^ *git add --chmod=\+x scripts/verify\.sh$' || cf "(f) the Next does not give the bare  git add --chmod=+x scripts/verify.sh  step: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -E '^ *git add --chmod=\+x scripts/verify\.sh$' >/dev/null || cf "(f) the Next does not give the bare  git add --chmod=+x scripts/verify.sh  step: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(f)" "$SB_PREFIX-800" trunkboth "$br" CHANGE800.txt
 
   finish "finish-pr: a gate runner that is there without its executable bit refuses before anything destructive, names the restore by the mode HEAD records and the ref it is on, prints cd and a bare git command, and never says to write a runner"
