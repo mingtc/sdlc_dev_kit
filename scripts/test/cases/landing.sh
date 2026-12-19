@@ -488,6 +488,8 @@ case_finish_pr_post_merge_moves_the_gate_checkout() {
 #   (P7) P6's checkout, with the temporary file that the declaration is read through refused (a stand-in
 #        `mktemp` first on PATH): UNRUNNABLE, naming POST_MERGE_PREP, never the in-place FAIL of P6's false
 #        red; the gate does not run after the landing, the checkout is not moved and the landing exits 0.
+#   (P8) NO declared prep, a CLEAN primary ON the trunk with nothing installed: read in place, FAIL, and the FAIL says it read
+#        the checkout's installed dependencies and points at declaring POST_MERGE_PREP with the labelled route; nothing prepares it.
 # =============================================================================
 _fpr_prep_sandbox() {  # <id> <prep line, or empty> — sets FPR_PM_BR, PM_GATE_LOG, PM_PREP_LOG
   make_sandbox
@@ -560,6 +562,7 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
       && cf "(P2) the output claims a preparation nobody declared"
     printf '%s\n' "$FPR_PM_OUT" | grep -i 'commit or stash' >/dev/null \
       || cf "(P2) the uncommitted-changes note does not say to commit or stash to read the gate checkout in place: $(printf '%s\n' "$FPR_PM_OUT" | grep 'uncommitted tracked' | head -2 | tr '\n' '|')"
+    case "$FPR_PM_OUT" in *"taken in place, with the gate checkout's own installed dependencies"*) cf "(P2) a FAIL read in a fresh worktree says it was taken in place" ;; esac
   fi
   teardown
 
@@ -662,7 +665,25 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
   fi
   teardown
 
-  finish "finish-pr.sh: a fresh post-merge worktree is prepared by the landed tree's declared POST_MERGE_PREP and the reading says so (P1), nothing runs when none is declared and the note says to commit or stash (P2), a failed prep reads UNRUNNABLE and the gate does not run (P3), a declared prep sends a clean checkout's reading to a fresh worktree it prepares, never moving or preparing the checkout (P4), so an unprepared primary on a green trunk reads PASS, not "may be red" (P6), an environment-supplied prep is ignored (P5), and a declaration that cannot be read for want of a temporary file reads UNRUNNABLE, not in place (P7)"
+  # --- (P8) NO declared prep, a CLEAN primary ON the trunk with nothing installed -> the in-place FAIL names the installed
+  # dependencies it read and the route, declaring POST_MERGE_PREP; the prep is never run in place
+  _fpr_prep_sandbox 968 ""
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  rm -f "$SB_WORK/.prepared"
+  _fpr_prep_run 968
+  if [ "$FPR_PM_RC" -ne 0 ]; then
+    cf "(P8) the landing did not complete (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
+  else
+    printf '%s\n' "$FPR_PM_OUT" | grep -x 'POST_MERGE_GATE: FAIL' >/dev/null \
+      || _control_did_not_run "(P8) get the unprepared primary to read FAIL in place: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'POST_MERGE_GATE|post-merge verify' | tr '\n' '|')"
+    case "$FPR_PM_OUT" in *"FRESH worktree"*) cf "(P8) with no prep declared and a clean primary on the trunk, the reading went to a fresh worktree, not in place" ;; esac
+    case "$FPR_PM_OUT" in *"taken in place, with the gate checkout's own installed dependencies"*) : ;; *) cf "(P8) the in-place FAIL does not say it read the gate checkout's installed dependencies: $(printf '%s\n' "$FPR_PM_OUT" | grep -A3 'post-merge verify' | tr '\n' '|')" ;; esac
+    case "$FPR_PM_OUT" in *"POST_MERGE_PREP"*"scripts/config.sh"*"register-commit.sh --role"*"scripts/config.sh   # the operator's act"*) : ;; *) cf "(P8) the in-place FAIL does not point at declaring POST_MERGE_PREP in scripts/config.sh with the labelled route: $(printf '%s\n' "$FPR_PM_OUT" | grep -A6 'post-merge verify' | tr '\n' '|')" ;; esac
+    [ ! -e "$SB_WORK/.prepared" ] || cf "(P8) something prepared the primary checkout in place"
+  fi
+  teardown
+
+  finish "finish-pr.sh: a fresh post-merge worktree is prepared by the landed tree's declared POST_MERGE_PREP and the reading says so (P1), nothing runs when none is declared and the note says to commit or stash (P2), a failed prep reads UNRUNNABLE and the gate does not run (P3), a declared prep sends a clean checkout's reading to a fresh worktree it prepares, never moving or preparing the checkout (P4), so an unprepared primary on a green trunk reads PASS, not "may be red" (P6), an environment-supplied prep is ignored (P5), a declaration that cannot be read for want of a temporary file reads UNRUNNABLE, not in place (P7), and with none declared an in-place FAIL names the installed dependencies it read and the route, declaring POST_MERGE_PREP (P8)"
 }
 
 case_finish_pr_post_merge_names_the_dirty_paths() {

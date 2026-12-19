@@ -101,6 +101,19 @@ case_read_verdict_prints_a_human_needed_row_and_the_refusal() {
   printf '%s\n' "$out" | grep -E '^ +AC1 +HUMAN_NEEDED$' >/dev/null || cf "no AC1 HUMAN_NEEDED row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   case "$out" in *"would REFUSE"*"qa-verdict-human-needed"*) : ;; *) cf "no would-REFUSE line naming qa-verdict-human-needed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"Next:"*"ask.sh"*) : ;; *) cf "read-verdict.sh does not print the refusal's Next (the human's route, ask.sh) for a HUMAN_NEEDED row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  finish "read-verdict.sh prints a HUMAN_NEEDED row and the gate's would-REFUSE line naming qa-verdict-human-needed"
+  # (w1) a row citing no question says so and names the route; (w2) a parked card whose row cites its ask.sh file names that file
+  case "$out" in *"waiting on a human: AC1 cites no question"*"ask.sh"*) : ;; *) cf "(w1) a HUMAN_NEEDED row citing no question printed no 'waiting on a human:' line naming the route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  local idq="$SB_PREFIX-686" q="dev/questions/20261219T120000Z-qa-ask.md" sha
+  mkdir -p "$SB_WORK/dev/questions"; printf '# Question\n\nDoes AC1 hold on the owner'"'"'s phone?\n' > "$SB_WORK/$q"
+  sha="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q")"
+  seed_issue blocked "$idq" device chore "A card parked for an owner's device check" "n/a"
+  HN_PTR="$q $sha" perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/| AC1 | HUMAN_NEEDED | artifact | $ENV{HN_PTR} |/' "$SB_WORK/progress/blocked/$idq-device.md"
+  grep -qF "| AC1 | HUMAN_NEEDED | artifact | $q $sha |" "$SB_WORK/progress/blocked/$idq-device.md" || _fixture_die "human-needed.sh: the artifact HUMAN_NEEDED row was not planted"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[QA] park $idq on its question" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idq" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(w2) exit $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  case "$out" in *"would REFUSE"*) : ;; *) cf "(w2) no would-REFUSE line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"waiting on a human: $q (AC1)"*) : ;; *) cf "(w2) the parked card's HUMAN_NEEDED row did not name its question: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  finish "read-verdict.sh prints a HUMAN_NEEDED row and the gate's would-REFUSE line naming qa-verdict-human-needed, and a 'waiting on a human:' line naming the question the row cites, or that it cites none"
   teardown
 }

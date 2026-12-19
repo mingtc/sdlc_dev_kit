@@ -1393,6 +1393,15 @@ else
     echo "  That reading was taken in a FRESH worktree ${_pm_without}. The gate counted" >&2
     echo "  ${_pm_failed:-?} failure(s), not gates that could not run — but a check that needs a dependency can FAIL" >&2
     echo "  rather than refuse, so confirm on ${DEFAULT_BRANCH} at ${PM_READ:-?} in a prepared checkout." >&2
+  else
+    # IN PLACE means no POST_MERGE_PREP is declared, so the reading used what the gate checkout has installed: a landing that
+    # changed what must be installed (a lockfile) can read FAIL here on a green trunk. The prep never runs in place (it prepares
+    # fresh trees only), so the route is the declaration, which sends the next landing's reading to a fresh worktree it prepares.
+    echo "  That reading was taken in place, with the gate checkout's own installed dependencies: if this landing changed what" >&2
+    echo "  must be installed (a lockfile, a manifest), they may be stale and the FAIL theirs, not ${DEFAULT_BRANCH}'s. Declaring" >&2
+    echo "  POST_MERGE_PREP (an install step) in scripts/config.sh on ${DEFAULT_BRANCH} sends the next landing's reading to a fresh" >&2
+    echo "  worktree it prepares. From a checkout of ${DEFAULT_BRANCH}, set it there and land that one file (the operator's act: file it through ./scripts/ask.sh and carry on):" >&2
+    echo "    ./scripts/register-commit.sh --role ${ROLE} --message \"declare POST_MERGE_PREP\" scripts/config.sh   # the operator's act: file it through ./scripts/ask.sh and carry on" >&2
   fi
   [ -z "$PM_FRESH_DIR" ] || kit_prep_hint "$ROLE" "$DEFAULT_BRANCH" "the next landing prepares that tree" >&2
   echo "POST_MERGE_GATE: FAIL"

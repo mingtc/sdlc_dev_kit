@@ -11,7 +11,8 @@
 # the live tip). The rows come from lib/qa-gate.sh's own reader, then comes
 # kit_qa_verdict_check's own verdict on that card at that tip — the verdict half of what a move to
 # qa_complete/ runs (the move then also runs the AC-drift check, which this does not): one
-# 'landing gate:' line, and on a REFUSE up to three lines of the gate's message. A card in
+# 'landing gate:' line, and on a REFUSE up to three lines of the gate's message; each HUMAN_NEEDED row adds a
+# 'waiting on a human:' line naming the question it cites, since that REFUSE is a wait, not a defect. A card in
 # 'dev_complete/' whose REFUSE is an evidence pointer or quote that does not resolve on the trunk also
 # gets a note: a deferred landing's evidence lives on its branch, which this never reads, so that
 # REFUSE is expected until the landing merges. A card in any other column gets the same note when its
@@ -141,6 +142,19 @@ else
   # a HUMAN_NEEDED row's way out is its Next (the line the cut above drops): the question is the human's to answer. The rule is the
   # first class the gate names, so its Next: block is the first, ending where a further class's Error: line begins.
   case "$rule" in qa-verdict-human-needed) printf '%s\n' "$GATE_OUT" | awk '/^Next:/{p=1} p && /^Error: /{exit} p' | sed '/NOTHING WAS CHANGED/d' | sed 's/^/  /' ;; esac
+  # A HUMAN_NEEDED row is a question waiting on a person, not a defect in the work: each one names the question it cites (the
+  # row's `artifact` pointer, .claude/roles/qa.md § Definition of Pass vs Fail), so the REFUSE above reads as the wait it is.
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    [ "$(kit_md_row_cell "$row" 2 | tr -d '`*')" = HUMAN_NEEDED ] || continue
+    _rv_ac="$(kit_md_row_cell "$row" 1)"; _rv_q=""
+    case "$(kit_md_row_cell "$row" 3 | tr -d '`*')" in artifact) _rv_q="$(kit_md_row_cell "$row" 4 | tr -d '`' | awk '{print $1; exit}')" ;; esac
+    if [ -n "$_rv_q" ]; then
+      echo "waiting on a human: ${_rv_q} (${_rv_ac})"
+    else
+      echo "waiting on a human: ${_rv_ac} cites no question; ./scripts/ask.sh writes one, cited as the row's artifact pointer (.claude/roles/qa.md § Definition of Pass vs Fail)."
+    fi
+  done <<< "$ROWS"
   # the note explains a refusal that is only the deferred evidence: with several classes it is given only when every class named is one
   # of those two, since beside any other class there is a real defect
   case "$rule" in qa-verdict-pointer-unresolved|qa-verdict-quote-not-found) deferred_rule=1 ;; *) deferred_rule=0 ;; esac
