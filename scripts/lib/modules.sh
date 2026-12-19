@@ -162,13 +162,16 @@ _kit_mod_need_known() {
 # both probes still answer for it), and so is one that began after the lock, claim or takeover directory was made, by
 # `ps -o etime=` against the start time each records beside its pid (`<lock>/epoch`, `<lock>.reap/epoch`, the claim
 # file's one line), with five seconds of slack for etime's rounding: a live run cannot hold what is older than itself,
-# so its pid was handed to a new process. The start time is a file of its own, so an older kit's run, which reads only
-# the pid, reads the same pid as before. Its limits: a holder in another pid namespace (a container sharing this
-# checkout) is not seen by either probe, so its pid reads as gone, or as whatever process holds that number here; where
-# `ps` is absent, or takes no `-p` (busybox's), the test is `kill -0` alone, with no zombie or start-time reading; and
-# a pid whose start time is not recorded (an older kit's lock, claim or takeover directory, or one read between its pid
-# and its start time) reads as alive when it runs, reused or not, which refuses module-busy, so the refusal's Next names
-# the pid to check before the lock is removed. Clearing a dead takeover directory is a read and then a removal: an older
+# so its pid was handed to a new process. Where `ps` reckons etime from boot (procps's), a forward step of the wall
+# clock by more than that slack while a run holds the lock (an NTP step, a virtual machine setting its clock after a
+# resume) reads the live holder as reused and lets a second run in: a stated limit, which lib/kanban-worktree.sh's lock
+# shares. The start time is a file of its own, so an older kit's run, which reads only the pid, reads the same pid as
+# before. Its limits: a holder in another pid namespace (a container sharing this checkout) is not seen by either probe,
+# so its pid reads as gone, or as whatever process holds that number here; where `ps` is absent, or takes no `-p`
+# (busybox's), the test is `kill -0` alone, with no zombie or start-time reading; and a pid whose start time is not
+# recorded, or is not a plain decimal number (an older kit's lock, claim or takeover directory, or one read between its
+# pid and its start time) reads as alive when it runs, reused or not, which refuses module-busy, so the refusal's Next
+# names the pid to check before the lock is removed. Clearing a dead takeover directory is a read and then a removal: an older
 # kit's run that clears the same directory and makes its own in that window can lose it to a run of this kit, and both
 # go on. That needs a project run by two kits at once over a killed run's lock; runs of this kit alone cannot meet it
 # (their claims let one at a time reach the directory), the older kit has the same race among its own runs, and it is a
@@ -181,7 +184,7 @@ _kit_mod_alive() {   # <pid> [<start time it recorded, epoch seconds>]
   local et ets
   kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1 || return 1   # return-class: predicate
   case "$(ps -o stat= -p "$1" 2>/dev/null | tr -d ' \t')" in Z*) return 1 ;; esac   # return-class: predicate
-  case "${2:-}" in ''|*[!0-9]*) return 0 ;; esac
+  case "${2:-}" in ''|0*|*[!0-9]*|?????????????*) return 0 ;; esac   # none, or none $(( )) reads as decimal (08, 19 digits)
   # etime is [[dd-]hh:]mm:ss
   et="$(ps -o etime= -p "$1" 2>/dev/null | tr -d ' \t')"
   [ -n "$et" ] || return 0

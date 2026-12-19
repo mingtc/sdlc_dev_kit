@@ -1999,7 +1999,7 @@ case_a_module_lock_whose_holder_is_pid_1_is_not_taken_over_by_a_run_that_may_not
 # =============================================================================
 case_a_module_lock_whose_pid_is_a_zombie_or_was_reused_is_taken_over() {
   cf_reset
-  local L="_kit_mod_lock reads a pid ps names with a Z (z, c, t) or one that began after the start time recorded beside it (r, y) as a killed run's and takes over, while a live holder that began before its recorded start (l), or with none recorded (o), is still refused module-busy; a lock it takes records its start time (e)"
+  local L="_kit_mod_lock reads a pid ps names with a Z (z, c, t) or one that began after the start time recorded beside it (r, y) as a killed run's and takes over, while a live holder that began before its recorded start (l), within its slack of it (s), or with none recorded or none readable (o, n), is still refused module-busy; a lock it takes records its start time (e)"
   command -v ps >/dev/null 2>&1 || { skp "$L" "no ps on this machine, so neither a Z state nor a start time can be read"; return; }
   [ -n "$(ps_stat "$$")" ] || { skp "$L" "ps -o stat= names no state on this machine, so a zombie cannot be told"; return; }
   [ -n "$(ps -o etime= -p "$$" 2>/dev/null | tr -d ' \t')" ] || { skp "$L" "ps -o etime= gives nothing on this machine, so a start time cannot be read"; return; }
@@ -2060,6 +2060,24 @@ case_a_module_lock_whose_pid_is_a_zombie_or_was_reused_is_taken_over() {
   out="$(_mz_run)"
   case "$out" in *"took=$lock"*) cf "(o) B took over a live holder's lock that records no start time: $(_mz_flat)" ;; esac
   _mz_busy || cf "(o) B did not refuse module-busy: $(_mz_flat)"
+
+  # (n) a start time that is not a plain decimal (08 is not octal) reads as none recorded: busy, and the run lives to say so
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"; printf '08\n' > "$lock/epoch"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) cf "(n) B took over a live holder's lock whose start time reads 08: $(_mz_flat)" ;; esac
+  _mz_busy || cf "(n) B did not refuse module-busy over a start time of 08 (did the run die?): $(_mz_flat)"
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$live" ] || cf "(n) B removed the live holder's lock"
+
+  # (s) a live holder that began 3 s after its recorded start is inside the slack: busy
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"
+  out="$(ps -o etime= -p "$live" 2>/dev/null | tr -d ' \t' | awk -F'[-:]' '{ n=NF; if (n==2) s=$1*60+$2; else if (n==3) s=$1*3600+$2*60+$3; else if (n==4) s=$1*86400+$2*3600+$3*60+$4; else s=-1; print s }')"
+  case "$out" in ''|-*|*[!0-9]*) _fixture_die "${FUNCNAME[0]}: (s) cannot read the holder's etime ('$out')" ;; esac
+  printf '%s\n' "$(( $(date +%s) - out - 3 ))" > "$lock/epoch"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) cf "(s) B took over a live holder that began 3 s after its recorded start, inside the slack: $(_mz_flat)" ;; esac
+  _mz_busy || cf "(s) B did not refuse module-busy: $(_mz_flat)"
 
   # (c) a zombie's claim beside a dead lock
   _mz_reset
