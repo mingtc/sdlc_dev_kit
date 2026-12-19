@@ -96,14 +96,14 @@ QA reads the pushed work branch and a `## Handoff to QA` section in the issue bo
 
 A stacked branch is rebased by its Dev once QA lands its base; QA does not rewrite a branch it reviewed. After a squash landing: `git fetch <remote> && git rebase --onto <remote>/<trunk> <old-base-tip> <branch>` (the `stacked-branch-squashed-base` refusal names `<old-base-tip>` and prints this command; use `<remote>/<trunk>`, as a fetch never moves your local trunk), then `git push --force-with-lease`. A plain `git rebase <remote>/<trunk>` replays the base's commits the squash already carries, conflicting or duplicating them.
 
-Land the section with `register-commit.sh`: `move-issue.sh` re-derives the card in the kanban worktree and never reads your checkout's copy. Write the section into your checkout's copy of the card wherever it sits (`in_progress/` before step 13's move, `dev_complete/` after; name the path you have), then:
+Land this section and `## Ablation` with `register-commit.sh` (the mover never reads your checkout's copy). A worktree holds the card as the branch was cut, so first copy in the trunk's, at the column it is in now (`in_progress/`, or `dev_complete/` after step 13): `git fetch <remote>`, then `git show <remote>/<trunk>:<card> > <card>` (the stale refusal's route). Then:
 
 ```sh
 ./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: Handoff to QA notes" \
   progress/in_progress/<PREFIX>-NNN-<slug>.md    # or progress/dev_complete/... if step 13 already ran
 ```
 
-A stale copy (`register-checkout-stale`) or a card that left its column (`register-card-moved`) is refused with its way out; after `Published:` the landing clears an exact copy in the main checkout when nothing else there is dirty, else its Note says how.
+A stale or moved copy is refused with its way out; after `Published:` the landing clears an exact copy in the main checkout when nothing else there is dirty, else its Note says how.
 
 ```markdown
 ## Handoff to QA

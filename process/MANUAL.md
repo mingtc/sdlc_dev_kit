@@ -698,17 +698,17 @@ commit is refused as a fresh one is. The hook reads `--amend` only before any `-
 (`git commit --amend -m "…"`); after one, or from a tool that does not run `git commit`, the amend is
 judged as a fresh commit.
 
-**Metadata MAY ride its code branch when it is part of the same change.** A register entry, a
-capability matrix row, a doc correction that the code change *makes true* belongs in the commit
-that makes it true — splitting it onto the trunk publishes a claim about code that has not landed
-yet, and leaves the branch's own reviewer reading a diff with its explanation missing. The
-direct-to-trunk rule governs metadata changed **on its own**; it was never a ban on a code change
-carrying its own documentation. **The card is the trunk's: never commit it on a work branch.** Its
-edits go through `register-commit.sh` and the board movers, so the squash never meets two edits to
-one card; a branch that did edit it commits only the card put back as its merge base had it
-([`contracts/kanban-worktree.md`](contracts/kanban-worktree.md)). **One path is committed on the branch on its own:** the Dev evidence under
-`dev/evidence/<card>/` for the card the branch carries, which changes after the code commit
-([`dev/evidence/README.md`](../dev/evidence/README.md) says who commits it and when).
+**Metadata MAY ride its code branch as part of the same change, which means the same commit.** A register entry, a matrix
+row, a doc correction the code change *makes true* belongs in the commit that makes it true — splitting it onto the trunk
+publishes a claim about code not yet landed, and leaves the branch's reviewer a diff with its explanation missing. Written
+later on an unpushed branch, it joins that commit (`git commit --amend` while it is HEAD, else `git commit --fixup=<sha>`
+then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`); once pushed, it rides the next code commit (a force push is
+the operator's act). A commit of its own is refused. The direct-to-trunk rule governs metadata changed **on its own**, never
+a code change carrying its own documentation. **The card is the trunk's: never commit it on a work branch.** Its edits go
+through `register-commit.sh` and the board movers, so the squash never meets two edits to one card; a branch that did edit it
+commits only the card put back as its merge base had it ([`contracts/kanban-worktree.md`](contracts/kanban-worktree.md)).
+**One path is committed on the branch on its own:** the Dev evidence under `dev/evidence/<card>/` for the branch's card, which changes
+after the code commit ([`dev/evidence/README.md`](../dev/evidence/README.md) says who commits it and when).
 
 **And the carve-out is not limited to documentation.** An **executable declaration** the same change
 makes true rides with it too — a guard's enrolment in the gate runner's always-on set, a new check's
