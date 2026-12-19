@@ -76,7 +76,8 @@ and the pre-commit guard refuses a commit without it.
 > `commit-msg` prints one when a subject's role tag differs from the file's first word, and commits anyway. Where the hooks are on
 > (`.claude/settings.json` present), the `session-start` hook **deletes the file when a new session
 > starts** (a startup, a clear, a fork, or a start it cannot identify), so each session re-confirms its hat rather than
-> inheriting the last one's; a resume or a compaction is the same session, and the file stays. Where they are
+> inheriting the last one's; a resume or a compaction is the same session, and the file stays. The file is one per
+> checkout, so a second live session there takes the first one's hat: give it its own worktree (`role-gate.md` § 2). Where they are
 > off, nothing deletes it, so read whose it is and overwrite it with yours. The path is one value, `KIT_HAT_FILE_REL` in `scripts/lib/hat-file.sh`, that both
 > hooks, the commit guard and the initializer read, so a guard can derive it instead of re-hardcoding it.
 

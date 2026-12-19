@@ -9,7 +9,9 @@
 #      (require-role.sh then blocks repo mutations until the new hat is declared). The harness fires this hook
 #      again when a session resumes and after it compacts; the payload's `source` says which start it is
 #      (startup, resume, clear, compact, fork), and a resume or a compaction is the SAME session, still wearing
-#      its hat, so those two keep the file. Anything else, or no payload at all, clears it.
+#      its hat, so those two keep the file. Anything else, or no payload at all, clears it. Clearing a declaration
+#      that held a role prints one line saying so: the file is one per checkout, and this hook cannot tell a second
+#      session started beside a live one from a successor, so the line is how a live session's loss is seen.
 #   2. Run scripts/check-board.sh so the NEW session opens with last session's
 #      board-drift misses (unlogged moves, over-threshold columns, id collisions)
 #      in context — the drift check paired with the freshness clear.
@@ -36,7 +38,17 @@ if [ -r "$ROOT/scripts/lib/hat-file.sh" ]; then
   . "$ROOT/scripts/lib/hat-file.sh"
   case "$_source" in
     resume|compact) : ;;   # the same session, still wearing its hat
-    *) [ -n "${KIT_HAT_FILE_REL:-}" ] && rm -f "$ROOT/$KIT_HAT_FILE_REL" 2>/dev/null ;;
+    *) if [ -n "${KIT_HAT_FILE_REL:-}" ]; then
+         _hat="$ROOT/$KIT_HAT_FILE_REL"; _was=""; _age=""
+         [ -r "$_hat" ] && _was="$(sed -n '/[^[:space:]]/{p;q;}' "$_hat" 2>/dev/null | cut -c1-80)"
+         if [ -n "$_was" ]; then
+           _m="$(date -r "$_hat" +%s 2>/dev/null)"; _n="$(date +%s 2>/dev/null)"
+           case "$_m:$_n" in :*|*:|*[!0-9:]*) ;; *) _s=$((_n - _m)); [ "$_s" -ge 0 ] || _s=0
+             if [ "$_s" -lt 120 ]; then _age=" ${_s} s ago"; elif [ "$_s" -lt 7200 ]; then _age=" $((_s / 60)) min ago"; else _age=" $((_s / 3600)) h ago"; fi ;; esac
+         fi
+         rm -f "$_hat" 2>/dev/null
+         [ -z "$_was" ] || printf '%s\n' "Note: this session's start cleared the hat \`$_was\` declared in $KIT_HAT_FILE_REL${_age}. If the session that declared it is still live in this checkout, it has lost its hat: run concurrent sessions in a worktree each (git worktree add), whose hat file is its own (process/contracts/role-gate.md § 2)."
+       fi ;;
   esac
 fi
 
