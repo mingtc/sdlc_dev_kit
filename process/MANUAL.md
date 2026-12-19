@@ -107,6 +107,8 @@ is SESSION STATE, never repository content** — whatever holds the declaration 
 version control by the initializer, not left for each actor to discover
 ([`contracts/role-gate.md`](contracts/role-gate.md) § 2).
 
+**Moving cards through Dev → QA, the recommended route is `/orchestrate`; a session per hat is the manual one.**
+
 ## Execution discipline
 
 1. **Confirm the hat before changing anything.** Read-only work needs no hat; a repo mutation

@@ -94,19 +94,19 @@ Give the reader a short, concrete status, derived live rather than recalled:
 - Anything `check-board.sh` marks advisory-but-worth-mentioning (an open upgrade checklist, a newest
   session entry that does not end with its `kit-feedback:` line, the count of declined work).
 
-**Check whether anyone is watching before deciding how to end this.** `KIT_UNATTENDED=1` (read in § 1; only
-`.claude/settings.unattended.json.example` sets it) is the signal; without it, a human just typed `/start` and is waiting for an answer.
+**Check whether anyone is watching before deciding how to end this.** `KIT_UNATTENDED=1` (§ 1) is the
+signal; without it, a human just typed `/start` and is waiting for an answer.
 
-- **Attended (the default — `KIT_UNATTENDED` unset):** offer a menu, built from what is actually
-  present in **this** project rather than a fixed list — not every project ships every skill or
-  every role:
+- **Attended (the default — `KIT_UNATTENDED` unset):** offer a menu built from what **this** project
+  holds, not a fixed list:
+  - **Moving `todo` cards through Dev → QA** — offer `/orchestrate` (recommended: one session
+    dispatches a Dev and a QA leg per card).
   - **Roles available** — derive from `.claude/roles/*.md` (the shipped set, plus any this
-    project added or archived). Offer: "start a session as `<role>`."
+    project added or archived). Offer: "start a session as `<role>`" (the manual route: one hat per session).
   - **Skills available** — derive from `.claude/skills/*/SKILL.md` frontmatter (`name` +
-    `description`), as the harness's own skill menu does; the set moves as skills are added,
-    archived, or (for the Dev set) departed from (`.claude/skills/README.md`: derive, don't recall).
-  - **Common next actions**, if evident from the board: resume an `in_progress` item, pick up the
-    next `todo`, or review something sitting in `dev_complete`.
+    `description`; `.claude/skills/README.md`: derive, don't recall).
+  - **Common next actions**, if evident from the board: resume an `in_progress` item, run
+    `/orchestrate` on the next `todo`s or take one by hand, or review something in `dev_complete`.
   - **Optional modules** (attended only: the unattended profile denies `module.sh`) — `./scripts/module.sh list` shows what the kit ships, what each needs and what is
     enabled (`process/MODULES.md` § The catalogue). Offer one only when the person's request is something it provides;
     enable it on their yes, never on your own.
