@@ -1459,6 +1459,112 @@ EOF
 }
 
 # =============================================================================
+# CASE — ARM (q): A SUPERSESSION'S DIRECTION IS READ FROM ITS SENTENCE, AND THE FINDING PRINTS THE STAMP.
+#
+# "Superseded in part by D-16" in D-14 makes D-14 the predecessor, so D-14 needs the stamp; "Replaces part
+# of D-14" in D-16 says the same from the other side. Rows:
+#   (a) D-16, the successor, is not reported;
+#   (b) D-14, the predecessor, is reported while it carries no bold stamp (its italic note is not one);
+#   (c) the finding prints the stamp's form and its words;
+#   (d) an active "Supersedes D-21." in D-22 still reports D-21 and not D-22;
+#   (f) D-51 is listed before D-50, and D-50 says "Superseded in part by D-51": D-50 is reported and D-51 is
+#       not, so the sentence decides against the register's order;
+#   (e) with D-14, D-21 and D-50 stamped, nothing is reported (D-21's stamp **SUPERSEDED <date>.** names D-22,
+#       and that does not make D-22 a predecessor).
+# The ablation takes the "by" cue out of the sandbox's library, and (f) reads by order again: D-51 is reported.
+# =============================================================================
+# _cb_q_supersession_register <D-14's Ruling> <D-21's Ruling> <D-50's Ruling> — writes the supersession fixture's register into the sandbox at $reg_path,
+# headed by $reg_mark (the caller's locals).
+_cb_q_supersession_register() {
+  cat > "$SB_WORK/$reg_path" <<REG
+# DECISIONS
+## A. Bucket
+${reg_mark}D-14 — export columns
+**Ruling.** $1
+**Why.** The one reader diffs by position.
+**Provenance.** PM session.
+
+${reg_mark}D-16 — export columns, revised
+**Ruling.** Replaces part of D-14: the date column moves last.
+**Why.** The bookkeeper sorts by it.
+**Provenance.** PM session, later.
+
+${reg_mark}D-21 — row order
+**Ruling.** $2
+**Why.** Drafts are undated.
+**Provenance.** PM session.
+
+${reg_mark}D-22 — row order, revised
+**Ruling.** Supersedes D-21: undated rows sort last.
+**Why.** Drafts are read last.
+**Provenance.** PM session, later.
+
+${reg_mark}D-51 — file names, revised
+**Ruling.** A file name carries its date first.
+**Why.** A listing sorts by it.
+**Provenance.** PM session, later.
+
+${reg_mark}D-50 — file names
+**Ruling.** $3
+**Why.** One name per export.
+**Provenance.** PM session.
+REG
+}
+case_check_board_register_shape_reads_the_direction_of_a_supersession() {
+  cf_reset
+  make_sandbox
+  local registers reg_path reg_mark out sec
+  registers="$(cb_default REGISTERS)"
+  [ -n "$registers" ] || { cf "could not derive REGISTERS from the defaults block"; finish "check (q): a supersession's direction"; teardown; return; }
+  reg_path="${registers%%|*}"
+  reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
+  mkdir -p "$SB_WORK/$(dirname "$reg_path")"
+  _cb_q_supersession_register '~~The columns keep the source order.~~ The date column moves last. *Superseded in part by D-16 (2026-12-19).*' \
+                     'A dated row sorts before an undated one.' \
+                     'A file name is the export name. *Superseded in part by D-51 (2026-12-19).*'
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_q_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -E '⚠ D-16 ' >/dev/null \
+    && cf "(a) D-16, the successor, was reported as reopened: $sec"
+  printf '%s\n' "$sec" | grep -E '⚠ D-14 — reopened or superseded by D-16 .*carries no stamp' >/dev/null \
+    || cf "(b) D-14, superseded in part by D-16 and carrying only an italic note, was not reported: $sec"
+  printf '%s\n' "$sec" | grep -F 'Write **<word> <YYYY-MM-DD>.** inside the entry' | grep -F 'Amended, CONFIRMED, Clarified, SUPERSEDED, WITHDRAWN, WORKING DEFAULT' >/dev/null \
+    || cf "(c) the unstamped finding does not print the stamp's form and its words: $sec"
+  printf '%s\n' "$sec" | grep -E '⚠ D-21 — reopened or superseded by D-22 ' >/dev/null \
+    || cf "(d) D-21, which D-22 supersedes in the active form, was not reported: $sec"
+  printf '%s\n' "$sec" | grep -E '⚠ D-22 ' >/dev/null \
+    && cf "(d) D-22, the active successor, was reported: $sec"
+  printf '%s\n' "$sec" | grep -E '⚠ D-50 — reopened or superseded by D-51 .*carries no stamp' >/dev/null \
+    || cf "(f) D-50, superseded in part by D-51 though listed after it, was not reported: $sec"
+  printf '%s\n' "$sec" | grep -E '⚠ D-51 ' >/dev/null \
+    && cf "(f) D-51, the successor listed first, was reported: the register's order decided over the sentence: $sec"
+
+  _cb_q_supersession_register '**Amended 2026-12-19.** The date column moves last; the rest keep the source order (D-16).' \
+                     '**SUPERSEDED 2026-12-19.** Undated rows now sort last (D-22).' \
+                     '**Amended 2026-12-19.** A file name carries its date first (D-51).'
+  publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_q_section)"
+  printf '%s\n' "$sec" | grep -E 'carries no stamp' >/dev/null \
+    && cf "(e) with every predecessor stamped, an unstamped finding remains: $sec"
+
+  # --- ABLATION: the "by" cue taken out of the sandbox's library; (f) reads by order again -----------
+  _cb_q_supersession_register '~~The columns keep the source order.~~ The date column moves last. *Superseded in part by D-16 (2026-12-19).*' \
+                     'A dated row sorts before an undated one.' \
+                     'A file name is the export name. *Superseded in part by D-51 (2026-12-19).*'
+  publish_sandbox
+  local lib="$SB_WORK/scripts/lib/board-properties.sh"
+  [ "$(grep -c ' && dir=succ$' "$lib")" = 1 ] || cf "(control) the \"by\" cue's line is not found once in board-properties.sh, so the ablation cannot run"
+  sed -i.bak '/ && dir=succ$/d' "$lib"; rm -f "$lib.bak"
+  bash -n "$lib" || cf "(control) the ablated board-properties.sh no longer parses"
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_q_section)"
+  printf '%s\n' "$sec" | grep -E '⚠ D-51 — reopened or superseded by D-50 ' >/dev/null \
+    || cf "(control) with the \"by\" cue taken out, D-51 was not reported by the register's order, so (f) is not this cue's: $sec"
+
+  finish "arm (q): \"superseded in part by D-16\" makes the entry holding it the predecessor and D-16 is not reported; the predecessor is reported until it carries a bold stamp, and the finding prints the stamp's form; an active \"Supersedes D-21\" still reports D-21; the sentence decides over the register's order; ablation-proven"
+  teardown
+}
+
+# =============================================================================
 # CASE — ARM (r): DECLARED REVERSE COVERAGE.
 #
 # Arm (l) walks FROM a citing surface TO the register; this is the OTHER direction — a live

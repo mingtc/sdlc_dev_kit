@@ -56,6 +56,10 @@ KIT_BP_HIST_RANGE=""
 _BP_HIST_N=0
 # The stamp words a reopened, amended or withdrawn entry carries, as a bold label.
 _BP_STAMP_WORDS='Amended|CONFIRMED|Clarified|SUPERSEDED|WITHDRAWN|WORKING DEFAULT'
+# The stamp's form, as every finding that asks for a stamp prints it.
+_BP_STAMP_FORM="**<word> <YYYY-MM-DD>.** inside the entry's Ruling, <word> one of ${_BP_STAMP_WORDS//|/, }"
+# The words that say one entry reopens another; a word's form and side give the direction (_bp_reopen_pairs).
+_BP_REOPEN_WORDS='reopen|supersed|overturn|replac'
 
 _bp_reset() { KIT_BP_NHITS=0; }
 
@@ -683,12 +687,62 @@ _bp_entry_spans() {
   ' "$1" 2>/dev/null
 }
 
+# _bp_reopen_pairs <holder-id> <id-shape> <entry body> — one line per reopen relationship the body
+# states, read from each fragment where a _BP_REOPEN_WORDS word and an id are within 60 characters:
+#   "pair <predecessor> <successor>"  when the sentence gives the direction;
+#   "tie <id> <holder-id>"            when it does not (the caller settles it by the register's order).
+# Word first: a past participle followed by "by" ("superseded in part by D-x") makes the holder the
+# predecessor; a present form ("supersedes D-x") makes D-x the predecessor; a past participle with no
+# "by" ("replaced D-x", or a stamp "SUPERSEDED <date>." that names D-x) says neither, so it is a tie.
+# Id first: a past participle ("D-x is superseded") makes D-x the predecessor; a present form ("D-x
+# supersedes this") makes the holder the predecessor. Any other form (reopening, supersession) is a tie.
+_bp_reopen_pairs() {
+  local holder="$1" shape="$2" body="$3" frag low w ids id side dir lead
+  # The entry's own id is masked first, so a fragment that starts at it ("D-05 — reopening D-04" in
+  # D-05's heading) does not swallow the word the cited id needs.
+  body="$(printf '%s\n' "$body" | sed -E "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g")"
+  while IFS= read -r frag; do
+    [ -n "$frag" ] || continue
+    low="$(printf '%s' "$frag" | tr 'A-Z' 'a-z')"
+    if grep -qiE "^(${_BP_REOPEN_WORDS})" <<< "$frag"; then
+      side=word; w="$(printf '%s' "$low" | sed -E 's/^([a-z]+).*/\1/')"
+    else
+      side=id; w="$(printf '%s' "$low" | sed -E 's/.*[^a-z]([a-z]+)$/\1/')"
+    fi
+    case "$w" in
+      *ed) dir=pred
+           if [ "$side" = word ]; then
+             dir=tie
+             # The text between the word and the first id: a "by" there makes the id the successor.
+             lead="$(printf '%s' "$frag" | sed -E "s/[^A-Za-z]${shape}.*//")"
+             grep -qiE "(^|[^a-z])by([^a-z]|$)" <<< "${lead#"${lead%%[!A-Za-z]*}"}" && dir=succ
+           fi ;;
+      *s|reopen|supersede|overturn|replace)
+           if [ "$side" = word ]; then dir=pred; else dir=succ; fi ;;
+      *)   dir=tie ;;
+    esac
+    ids="$(grep -oE "$shape" <<< "$frag" || true)"
+    while IFS= read -r id; do
+      [ -n "$id" ] && [ "$id" != "$holder" ] || continue
+      case "$dir" in
+        pred) printf 'pair %s %s\n' "$id" "$holder" ;;
+        succ) printf 'pair %s %s\n' "$holder" "$id" ;;
+        tie)  printf 'tie %s %s\n' "$id" "$holder" ;;
+      esac
+    done <<< "$ids"
+  done < <(grep -oiE "([^A-Za-z]${shape}.{0,60}(${_BP_REOPEN_WORDS})[a-z]*|(${_BP_REOPEN_WORDS})[a-z]*.{0,60}[^A-Za-z]${shape})" <<< "$body" || true)
+  return 0
+}
+
 # ── [q] Declared-register entry shape ────────────────────────────────────────
 # Every `D-NN` entry is exactly three things (`**Ruling.**`, `**Why.**`, `**Provenance.**`, each at
 # the start of its own line, once, in that order); no OTHER bold-labelled line appears (what
 # catches a stacked, dated amendment or a fourth field without counting them); Why is one
-# paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry cited by a LATER
-# entry with reopen/supersede wording is reported if its own body carries no stamp word.
+# paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry another entry
+# reopens or supersedes is reported if its own body carries no stamp word. The direction is read from the
+# sentence (_bp_reopen_pairs): "superseded (in part) by D-x" makes the entry holding it the predecessor;
+# "supersedes, reopens, overturns or replaces D-x" makes D-x the predecessor; with no cue, the entry
+# earlier in the register is.
 # A WITHDRAWN or WORKING DEFAULT entry states its token at the head of the Ruling field, in the
 # same three fields, so a legally-shaped one reads clean.
 # REPORT-ONLY, and only where the caller names a git history (KIT_BP_HIST_*): a commit that changed
@@ -696,14 +750,15 @@ _bp_entry_spans() {
 # restarts or collides after `## Findings`, which is how findings end up outside that section.
 # Neither is recorded for a landing.
 # CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a reopen relationship
-# in words the vocabulary does not cover; a stamp that is present but false; a Ruling change whose
+# in words the vocabulary does not cover, or more than 60 characters from the id it names; a direction a
+# sentence states some other way than the cues above; a stamp that is present but false; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
 kit_bp_register_shape() {
   local tree="$1" q_reg_read=0 q_entries=0 q_stamped="" q_reopeners=""
   local qreg_path qreg_mark qreg_shape qreg_file q_spans qid qstart qend qbody
   local r_line w_line p_line r_n w_n p_n q_missing q_extra q_n_extra q_why_body q_after q_trailing qtgt
-  local q_by q_ekeys eline efrag qby_one
+  local q_by q_ekeys eline efrag qby_one q_order="" q_idx=0 q_ties="" qkind qa qb qia qib
   local -a qk
   _bp_reset
   while IFS='|' read -r qreg_path qreg_mark qreg_shape; do
@@ -716,6 +771,9 @@ kit_bp_register_shape() {
     while read -r qid qstart qend; do
       [ -n "$qid" ] || continue
       q_entries=$((q_entries+1))
+      q_idx=$((q_idx+1))
+      q_order="$q_order
+$qid $q_idx"
       qbody="$(sed -n "${qstart},${qend}p" "$qreg_file")"
 
       r_line="$(printf '%s\n' "$qbody" | grep -n '^\*\*Ruling\.\*\*' | head -1 | cut -d: -f1)"
@@ -778,16 +836,17 @@ kit_bp_register_shape() {
 $qid"
       fi
 
-      # Reopen/supersede vocabulary naming another id, either order, the id never matched inside a
-      # longer identifier (a preceding letter, as in PRD-NNN, disqualifies it).
-      while read -r qtgt; do
-        [ -n "$qtgt" ] || continue
-        [ "$qtgt" = "$qid" ] && continue
-        q_reopeners="$q_reopeners
-$qtgt $qid"
-      done < <(printf '%s\n' "$qbody" \
-                 | grep -oiE "([^A-Za-z]${qreg_shape}.{0,60}(reopen|supersed|overturn)[a-z]*|(reopen|supersed|overturn)[a-z]*.{0,60}[^A-Za-z]${qreg_shape})" \
-                 | grep -oE "$qreg_shape" || true)
+      # Reopen/supersede vocabulary naming another id, either side, the id never matched inside a
+      # longer identifier (a preceding letter, as in PRD-NNN, disqualifies it); the pair's direction
+      # from the sentence, or a tie the register's order settles below.
+      while read -r qkind qa qb; do
+        case "$qkind" in
+          pair) q_reopeners="$q_reopeners
+$qa $qb" ;;
+          tie)  q_ties="$q_ties
+$qa $qb" ;;
+        esac
+      done < <(_bp_reopen_pairs "$qid" "$qreg_shape" "$qbody")
     done <<< "$q_spans"
   done <<< "$(printf '%s\n' "$REGISTERS")"
 
@@ -808,13 +867,26 @@ $qtgt $qid"
     [ -n "$qreg_path" ] || continue
     [ -f "$tree/$qreg_path" ] && _bp_findings_numbering "$tree/$qreg_path" "$qreg_path"
   done <<< "$(printf '%s\n' "$REGISTERS")"
+  # A tie: the entry earlier in the register is the predecessor; an id no register read holds is taken as the predecessor.
+  while read -r qa qb; do
+    [ -n "$qa" ] || continue
+    qia="$(_bp_awk -v t="$qa" '$1==t{print $2; exit}' <<< "$q_order")"
+    qib="$(_bp_awk -v t="$qb" '$1==t{print $2; exit}' <<< "$q_order")"
+    if [ -n "$qia" ] && [ -n "$qib" ] && [ "$qia" -gt "$qib" ]; then
+      q_reopeners="$q_reopeners
+$qb $qa"
+    else
+      q_reopeners="$q_reopeners
+$qa $qb"
+    fi
+  done <<< "$q_ties"
   while read -r qtgt; do
     [ -n "$qtgt" ] || continue
     if ! grep -qx -- "$qtgt" <<< "$q_stamped"; then
       q_by="$(printf '%s\n' "$q_reopeners" | _bp_awk -v t="$qtgt" '$1==t{print $2}' | sort -u | tr '\n' ' ')"
       qk=()
       for qby_one in $q_by; do qk+=("q:$qtgt:unstamped:$qby_one"); done
-      _bp_hit "      ⚠ $qtgt — reopened or superseded by ${q_by}but carries no stamp of its own (pm.md: \"a ruling is not done until the predecessor carries its stamp, in the same change\")" "${qk[@]}"
+      _bp_hit "      ⚠ $qtgt — reopened or superseded by ${q_by}but carries no stamp of its own (pm.md: \"a ruling is not done until the predecessor carries its stamp, in the same change\"). Write ${_BP_STAMP_FORM}; a plain-text or italic note is not read" "${qk[@]}"
     fi
   done <<< "$(printf '%s\n' "$q_reopeners" | _bp_awk 'NF{print $1}' | sort -u)"
 
@@ -911,7 +983,7 @@ _bp_ruling_history() {
         continue
       fi
       subj="$(git -C "$KIT_BP_HIST_REPO" log -1 --format=%s "$sha" 2>/dev/null)"
-      _bp_note "      ⚠ $rpath $id — its Ruling text changed in ${sha:0:9} (\"$subj\") and no bold stamp is among the lines that commit added; a changed ruling is stamped, in the same change, so a reader of the register can tell a reopen from a first writing. Write **<word> <YYYY-MM-DD>.** inside the entry's Ruling, <word> one of ${_BP_STAMP_WORDS//|/, }; plain text and a stamp in a later commit are not read, and this history stays as it is, so stamp the next change this way"
+      _bp_note "      ⚠ $rpath $id — its Ruling text changed in ${sha:0:9} (\"$subj\") and no bold stamp is among the lines that commit added; a changed ruling is stamped, in the same change, so a reader of the register can tell a reopen from a first writing. Write ${_BP_STAMP_FORM}; plain text and a stamp in a later commit are not read, and this history stays as it is, so stamp the next change this way"
     done <<< "$(diff "$scratch/old.r" "$scratch/new.r" | _bp_awk -F'\t' '/^< /{o[substr($1,3)]=1} /^> /{w[substr($1,3)]=1} END{for (i in w) if (i in o) print i}' | sort)"
   done <<< "$(git -C "$KIT_BP_HIST_REPO" log --no-merges --format=%H "$KIT_BP_HIST_RANGE" -- "$rpath" 2>/dev/null)"
   rm -rf "$scratch"
@@ -1081,7 +1153,7 @@ KIT_BP_NOT_READY=""
 kit_bp_ready() {
   local f
   KIT_BP_NOT_READY=""
-  for f in kit_bp_ids kit_bp_blocks kit_bp_citations kit_bp_corpus kit_bp_register_shape kit_bp_reverse_coverage \
+  for f in kit_bp_ids kit_bp_blocks kit_bp_citations kit_bp_corpus kit_bp_register_shape kit_bp_reverse_coverage _bp_reopen_pairs \
            kit_bp_registers_present kit_bp_card_files kit_bp_slice_files _bp_id_pass kit_bp_load_declarations kit_bp_tree_files _bp_grep_files \
            kit_card_field kit_card_list kit_decision_register_live kit_decision_register_retired \
            kit_decisions_cited _kit_reg_run kit_declared_value kit_prd_surface kit_ruling_state; do
