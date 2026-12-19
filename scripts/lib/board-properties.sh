@@ -957,14 +957,16 @@ _bp_findings_numbering() {
 # entry that constrains a PRD but that PRD never cites. Keyed as "cited BY THE PRD it constrains",
 # not "cited anywhere": a card citing the id is not the PRD citing it. EXEMPT: an entry whose
 # Ruling field opens with CROSS_CUTTING_MARKER (bare, or in backticks or bold) binds the whole project, so no PRD is expected to
-# cite it. CANNOT SEE: an entry cited by its PRD in words but not the marker; an entry that
-# legitimately belongs to NO PRD and is not marked exempt (it cannot tell that from a miss); a
-# citation from a PRD outside PRD_SURFACE. Each declared register is read by its OWN id shape, as arm [l] reads it, and a PRD
+# cite it. ANCHORED: an id the `forks:` of a card on the lite path (`prd: n/a`, a board or slice card) names: that card
+# has no PRD to cite it, so its `forks:` is the decision's anchor; a PRD'd card's `forks:` anchors nothing, since its
+# PRD should cite the id. CANNOT SEE: an entry cited by its PRD in words but not the marker; an entry that
+# legitimately belongs to no PRD, is not marked exempt and is in no lite card's `forks:` (it cannot tell that from a
+# miss); a citation from a PRD outside PRD_SURFACE. Each declared register is read by its OWN id shape, as arm [l] reads it, and a PRD
 # can cite any of them; the arm's line names the registers it read.
 kit_bp_reverse_coverage() {
   local tree="$1" r_reg_read=0 r_live="" r_exempt="" r_shapes="" r_cited="" r_hits=0
   local rreg_path rreg_mark rreg_shape rreg_file r_spans rid rstart rend rbody r_reg_named=""
-  local r_live_n r_exempt_n r_prds r_prd_n rpf rshp rcid _g _kit_reg_what=""
+  local r_live_n r_exempt_n r_prds r_prd_n rpf rshp rcid _g _kit_reg_what="" r_forked="" r_forked_n rcard
   _bp_reset
   while IFS='|' read -r rreg_path rreg_mark rreg_shape; do
     [ -n "$rreg_path" ] || continue
@@ -1025,10 +1027,36 @@ $rcid"
   done <<< "$r_prds"
   r_cited="$(printf '%s\n' "$r_cited" | _bp_awk 'NF' | sort -u || true)"
 
-  echo "      PRDs read ($PRD_SURFACE): $r_prd_n file(s) — $r_live_n live id(s), $r_exempt_n declared [cross-cutting]; registers read: $r_reg_named"
+  # BEGIN lite-forks anchor
+  # Every id the `forks:` of a lite-path card (`prd: n/a`) names, read with the card readers the landing's forks: check
+  # uses and kept only where it matches a declared register's own id shape.
+  kit_bp_card_files "$tree"; kit_bp_slice_files "$tree"
+  for rcard in ${KIT_BP_CARD_FILES[@]+"${KIT_BP_CARD_FILES[@]}"} ${KIT_BP_SLICE_FILES[@]+"${KIT_BP_SLICE_FILES[@]}"}; do
+    [ "$(kit_card_field "$rcard" prd)" = "n/a" ] || continue
+    while IFS= read -r rcid; do
+      [ -n "$rcid" ] || continue
+      while IFS= read -r rshp; do
+        [ -n "$rshp" ] || continue
+        if grep -qE "^(${rshp})\$" <<< "$rcid"; then r_forked="$r_forked
+$rcid"; break; fi
+      done <<< "$r_shapes"
+    done <<< "$(kit_card_list "$rcard" forks)"
+  done
+  r_forked="$(printf '%s\n' "$r_forked" | _bp_awk 'NF' | sort -u || true)"
+  # END lite-forks anchor
+  r_forked_n=0
   while read -r rid; do
     [ -n "$rid" ] || continue
     grep -qx -- "$rid" <<< "$r_exempt" && continue
+    grep -qx -- "$rid" <<< "$r_cited" && continue
+    grep -qx -- "$rid" <<< "$r_forked" && r_forked_n=$((r_forked_n+1))
+  done <<< "$r_live"
+
+  echo "      PRDs read ($PRD_SURFACE): $r_prd_n file(s) — $r_live_n live id(s), $r_exempt_n declared [cross-cutting], $r_forked_n anchored by the forks: of a card with prd: n/a; registers read: $r_reg_named"
+  while read -r rid; do
+    [ -n "$rid" ] || continue
+    grep -qx -- "$rid" <<< "$r_exempt" && continue
+    grep -qx -- "$rid" <<< "$r_forked" && continue
     if ! grep -qx -- "$rid" <<< "$r_cited"; then
       _bp_hit "      ⚠ $rid is not cited by any PRD under $PRD_SURFACE, and is not declared [cross-cutting] — if it constrains a requirement, cite it there; if it is project law no single PRD should cite, mark it [cross-cutting], its line beginning **Ruling.** [cross-cutting] <the ruling>" "r:$rid"
       r_hits=$((r_hits+1))
@@ -1038,7 +1066,7 @@ $rcid"
     if [ "$r_live_n" -eq 0 ]; then
       echo "      – 0 live id(s) in the register(s) read  (nothing to check)"
     else
-      echo "      ✓ none (every live, non-exempt id is cited by a PRD under $PRD_SURFACE)"
+      echo "      ✓ none (every live, non-exempt id is cited by a PRD under $PRD_SURFACE, or anchored by a lite card's forks:)"
     fi
   fi
   return 0
