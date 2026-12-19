@@ -2111,7 +2111,7 @@ EOF3
 # THE MATCHING RULE IS THE PROFILE'S OWN TEXT, NOT A MEASUREMENT: `X:*` matches `X` and `X …` at a word boundary, an exact rule matches itself, a deny rule wins over an allow, a compound
 # (`&&`, `||`, `;`, `|`) is allowed only when every part is, and a leading `NAME=value` matches nothing (the model the start-skill case proves on planted profiles, reused here). What the
 # harness does with a printed route (a `git -C` spelling, a bare `cd`, a redirect) is not read by this case.
-# TWO MORE READINGS. (3) Every `./scripts/<name>.sh` on a non-comment line in scope is a route, marker or not: the name and its `-…`/`<…>` words, allowed by the profile, named in
+# TWO MORE READINGS. (3) Every `./scripts/<name>.sh` on a non-comment line in scope is a route, marker or not (but a record in `verify.sh`'s GATES table, data it runs): the name and its `-…`/`<…>` words, allowed by the profile, named in
 # the parsed head of `_NOT_ALLOWED_UNATTENDED`, or covered by the operator's-act words on its line or a declaration. (4) A `set`, `fix`, `declare` or `restore` clause after a marker
 # that says `in scripts/config.sh` (an edit the profile denies) needs the same words. Out of scope: a `git checkout -- scripts/config.sh` restore (a command, read above), the board
 # report's FILL lines (no step). Stated limits, each a miss: a route printed by `printf %s`, by `$name` or through `$SCRIPT_DIR`, a path without `./`, a `./scripts/run-it.sh <positional>` read as the bare name (which the profile allows), one label covering two routes or a `;`-joined echo after it on a line, an uppercase `NOTE:`, a backticked config path, and an edit stated over a continuation line or with no marker on its line (kit_prep_hint's "set it there", labelled by hand).
@@ -2189,7 +2189,7 @@ function cedit(P, file, ln,    lp, st, rest, e, p, seg) {
     if (index(seg, "in scripts/config.sh")) { print "G\t" file ":" ln "\t" substr(seg, 1, 160) "\t" opcov; return }
   }
 }
-FNR == 1 { np = 0; buf = ""; start = 0 }
+FNR == 1 { np = 0; buf = ""; start = 0; ingates = 0 }
 {
   line = $0
   if (buf == "") start = FNR
@@ -2202,6 +2202,12 @@ FNR == 1 { np = 0; buf = ""; start = 0 }
     next
   }
   if (L ~ /^[ \t]*#/ || L ~ /^[ \t]*$/) next
+  # VERIFY.SH'S GATES TABLE IS DATA, NOT PRINTED TEXT: each record names the command the runner runs (day one writes the project's own,
+  # `"gate|core|./scripts/<its gate>.sh"`), and nothing prints it to an agent. Its body alone is skipped, in that file alone.
+  if (FILENAME ~ /(^|\/)verify\.sh$/) {
+    if (L ~ /^GATES=\($/) { ingates = 1; np = 0; next }
+    if (ingates) { if (L ~ /^\)/) ingates = 0; np = 0; next }
+  }
   # THE ECHO BLOCKS AND THE FORCE FLAGS (the readings the Next:/Note: marker cannot give): an `echo`/`printf` line prints its text whether or not it holds a marker word, so a
   # `git push` route in one is read as a route, and is covered only by the operator's-act words on its own line, or a declaration. A printed push flag the
   # profile denies (--force, --force-with-lease, -f) is read in any printed text that names a push, in prose or in a command, and needs the same words.
@@ -2358,8 +2364,19 @@ kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/a
 # kit-route: git push plant-origin plant-two-a => the operator's act, named so in this Next:
 # kit-route: git push plant-origin plant-two-b => the operator's act, named so in this Next:
 kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/ask.sh, then git push plant-origin plant-two-a" "       the operator's act again, then git push plant-origin plant-two-b"
+GATES=(
+  "g|core|./scripts/plant-gates-elsewhere.sh --x"
+)
 PR_PLANT_EOF
-  _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh > "$ctl/out" 2>&1
+  cat > "$ctl/scripts/verify.sh" <<'PR_PLANT_EOF'
+GATES=(
+  # a comment in the table
+  "gate|core|./scripts/plant-gate-record.sh"
+  "tests|select|./scripts/plant-gate-select.sh --fast"
+)
+echo "Next: run ./scripts/plant-after-gates.sh --y"
+PR_PLANT_EOF
+  _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh scripts/verify.sh > "$ctl/out" 2>&1
   out="$(cat "$ctl/out")"
   _pr_has undeclared "rm -- 'plant-undeclared'"      || cf "(model) an undeclared rm in a Next: was not found"
   _pr_has no-reason  "rm -- 'plant-noreason'"        || cf "(model) a declared route the profile denies, with no reason, was not refused"
@@ -2407,6 +2424,9 @@ PR_PLANT_EOF
   printf '%s\n' "$out" | grep -F 'mkdir the folder' >/dev/null && cf "(model) mkdir with no argument was read as a route"
   printf '%s\n' "$out" | grep -F 'plant-outside-a-printed-line' >/dev/null && cf "(model) code outside a printed line was read"
   _pr_has undeclared "cd into the project"           || cf "(model) a bare cd in a Next: was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-gate-' >/dev/null || cf "(model) a record of verify.sh's GATES table, data the runner runs, was read as a printed route"
+  _pr_has undeclared "./scripts/plant-after-gates.sh --y" || cf "(model) a route printed in verify.sh after its GATES table was not found"
+  _pr_has undeclared "./scripts/plant-gates-elsewhere.sh --x" || cf "(model) a GATES-shaped array in a file other than verify.sh was skipped"
   printf '%s\n' "$out" | grep -F 'ask.sh' >/dev/null && cf "(model) an allowed script route was refused"
   n="$(printf '%s\n' "$out" | grep -c .)"
   # (the planted file holds one line of each: the exact problems are the ones asserted above; a fresh one would change this count)
@@ -3035,6 +3055,48 @@ case_answer_state_reads_each_point_and_the_v1_wrapper_is_unchanged() {
     got="$(bash -c '. "$1/pm-field.sh" && kit_answer_present "$2"' _ "$lib" "$d/${f%%:*}" 2>&1)"
     [ "$got" = "${f#*:}" ] || cf "(v2-wrapper) kit_answer_present ${f%%:*} printed '$got', want '${f#*:}'"
   done
+  rm -rf "${d:?}"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — A v1 QUESTION THAT QUOTES A `**Question id:**` LINE STAYS v1.
+# process/contracts/ask.md § 5a: a file is v2 by its own `**Question id:**` line, above its last `**To answer:**`, above its first `**Question:**` line and outside a ``` fence
+# (lib/pm-field.sh's kit_question_is_v2, which kit_answer_present and qa-gate.sh's _qav_ruling_v2 both call). A v1 file whose text quotes an id line at the start of a line was read as v2,
+# its answer as open, and its ruling row refused. Rows, each through the two readers that decide it (kit_answer_present prints 1 exactly when an answer is present):
+#   (a) a v1 question quoting an id line in a ``` fence, answered below its own To answer: present, and not v2;
+#   (b) the same, the quote at column 0 below `**Question:**`, with no fence: present, not v2;
+#   (c) a v1 file with no `**Question:**` line and a fenced quote: present, not v2;
+#   (d) the (a) file unanswered: nothing present (the answer is still read as v1: a quoted `**Answer` line is no answer);
+#   (e) CONTROLS: a v2 file as ask.sh writes it, answered: present, v2; its skeleton: nothing present, v2; a v2 file with no `**Question:**` line: v2; a v2 file that also quotes another id below
+#       `**Question:**`: v2 and its answer present (the first id is the file's).
+# =============================================================================
+case_a_v1_question_that_quotes_a_question_id_line_stays_v1() {
+  cf_reset
+  local L="a v1 question that quotes a '**Question id:**' line at the start of a line (in a fence, or below its '**Question:**') is read as v1 by kit_answer_present and _qav_ruling_v2, and a real v2 file still reads as v2"
+  local lib="$REAL_SCRIPTS/lib" d got
+  [ -f "$lib/pm-field.sh" ] && [ -f "$lib/qa-gate.sh" ] || { cf "scripts/lib/pm-field.sh or qa-gate.sh is not in this tree"; finish "$L"; return; }
+  d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  printf '# Question from QA, t\n\n**Asker:** QA\n**Question:** Should it look like this?\n```\n**Question id:** Q-B\n```\n\n**To answer:** add one block at the very end of this file.\n\n**Answer (2026-12-15, owner):** yes\n' > "$d/a.md"
+  printf '# Question from QA, t\n\n**Asker:** QA\n**Question:** Quoted from another:\n**Question id:** Q-B\nIs that right?\n\n**To answer:** add one block at the very end of this file.\n\n**Answer (2026-12-15, owner):** yes\n' > "$d/b.md"
+  printf '# Question from QA, t\n\nShould it look like this?\n```\n**Question id:** Q-B\n```\n\n**To answer:** add one block at the very end of this file.\n\n**Answer (2026-12-15, owner):** yes\n' > "$d/c.md"
+  printf '# Question from QA, t\n\n**Asker:** QA\n**Question:** Should it look like this?\n```\n**Question id:** Q-B\n```\n\n**To answer:** add one block at the very end of this file.\n' > "$d/d.md"
+  printf '# Question from QA, t\n\n**Question id:** Q-A\n**Asker:** QA\n**Question:** One thing?\n\n**To answer:** fill the block below.\n\n**Answer (2026-12-15, owner) to Q-A:**\nP1: yes\n' > "$d/v2yes.md"
+  printf '# Question from QA, t\n\n**Question id:** Q-A\n**Asker:** QA\n**Question:** One thing?\n\n**To answer:** fill the block below.\n\n**Answer (<YYYY-MM-DD>, <who>) to Q-A:**\nP1: <yes | no | your words>\n' > "$d/v2skel.md"
+  printf '# Question from QA, t\n\n**Question id:** Q-A\n**Asker:** QA\n\n**To answer:** fill the block below.\n\n**Answer (2026-12-15, owner) to Q-A:**\nP1: yes\n' > "$d/v2noq.md"
+  printf '# Question from QA, t\n\n**Question id:** Q-A\n**Asker:** QA\n**Question:** Quoted from another:\n**Question id:** Q-B\nIs that right?\n\n**To answer:** fill the block below.\n\n**Answer (2026-12-15, owner) to Q-A:**\nP1: yes\n' > "$d/v2quote.md"
+  _qv_row() {  # <row> <file> <want present: 1 or ''> <want v2: yes or no>
+    got="$(bash -c '. "$1/refuse.sh"; . "$1/pm-field.sh"; . "$1/qa-gate.sh"; kit_answer_present "$2"; if _qav_ruling_v2 "$2"; then echo v2; else echo v1; fi' _ "$lib" "$d/$2" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+    [ "$got" = "$3" ] || cf "($1) $2 read '$got', want '$3'"
+  }
+  _qv_row a a.md '1 v1'
+  _qv_row b b.md '1 v1'
+  _qv_row c c.md '1 v1'
+  _qv_row d d.md 'v1'
+  _qv_row e v2yes.md '1 v2'
+  _qv_row e v2skel.md 'v2'
+  _qv_row e v2noq.md '1 v2'
+  _qv_row e v2quote.md '1 v2'
   rm -rf "${d:?}"
   finish "$L"
 }

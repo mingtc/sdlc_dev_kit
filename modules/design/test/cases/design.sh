@@ -2160,7 +2160,7 @@ case_a_card_with_a_ui_ac_lands_only_with_its_design_row_through_finish_pr_and_su
   _dm_png "$SB_WORK/$mev/UX-001-default-build.png" BUILD
   _dm_land "a slice of one UI AC, its design row ending with a pointer that does not resolve"
   out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-m" ./scripts/subtask.sh move "$mid" qa_complete 2>&1 </dev/null )"; rc=$?
-  { [ "$rc" -ne 0 ] && _dm_has "$out" "no-such-file.md:1" && _dm_has "$out" "does not exist" && _dm_has "$out" "Next: re-read the code each row cites" && ! origin_has_path "progress/subtasks/$SB_PREFIX-857/qa_complete/$mid-badptr.md"; } || cf "(m) a design row whose path:line does not resolve is not refused with the reason and a Next (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | tail -c 600)"
+  { [ "$rc" -ne 0 ] && _dm_has "$out" "no-such-file.md:1" && _dm_has "$out" "does not exist" && _dm_has "$out" "Next: re-read the file each row cites" && ! origin_has_path "progress/subtasks/$SB_PREFIX-857/qa_complete/$mid-badptr.md"; } || cf "(m) a design row whose path:line does not resolve is not refused with the reason and a Next (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | tail -c 600)"
   # (n) the design rows check reads the row without its pointer: an entry spelled inside a quote is no entry for the AC
   local nid="$SB_PREFIX-858-s1" nf nev trunk_n
   nev="dev/evidence/$nid"

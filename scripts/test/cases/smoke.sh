@@ -80,13 +80,15 @@ _cb_g_seed_landed_card() {  # <qa_complete|done>
 # _cb_g_discharge_delete_if_unused — records a KEPT-ON-PURPOSE decision in
 # $SB_WORK/process/LOCAL-PROCEDURES.md for every file the sandbox carries that declares
 # KIT-DISPOSITION: DELETE-IF-UNUSED, in arm [g]'s own exact form. make_sandbox copies the REAL
-# scripts/ tree (so every script that declares the marker arrives carrying it) and conditionally the real consumers/ tree; every case that graduates the sandbox needs
+# scripts/ tree (so every script that declares the marker arrives carrying it); every case that graduates the sandbox needs
 # this too, or [g]'s new DELETE-IF-UNUSED class reports unfilled and graduation never reads
 # COMPLETE — the same transition case_check_board_graduation exercises directly, mirroring
 # _cb_g_declare_empty_seams for CODE_GLOBS/TEST_GLOBS above. DERIVED from the sandbox's own
 # markers, never a literal copy of the member list: a member added or dropped from the real kit
-# changes what this discharges without this helper having to change to match.
-_cb_g_discharge_delete_if_unused() {
+# changes what this discharges without this helper having to change to match. An argument,
+# none-left-after-removing, is a case's statement that it removed declaring members from the sandbox itself
+# and that finding no other is a valid outcome there; without it, finding none is a fixture failure.
+_cb_g_discharge_delete_if_unused() {  # [none-left-after-removing]
   local _decl='^[[:space:]]*(#|<!--|//|--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*DELETE-IF-UNUSED([^A-Za-z0-9_]|$)'
   mkdir -p "$SB_WORK/process"
   [ -f "$SB_WORK/process/LOCAL-PROCEDURES.md" ] || printf '# LOCAL-PROCEDURES.md\n\n' > "$SB_WORK/process/LOCAL-PROCEDURES.md"
@@ -101,7 +103,7 @@ _cb_g_discharge_delete_if_unused() {
   # a plain `git grep` sees only tracked files and would find nothing on such a tree.
   done < <(git -C "$SB_WORK" grep --untracked -lzE "$_decl" -- 2>/dev/null || true)
   # Nothing to discharge is right only on a tree whose every DELETE-IF-UNUSED member was removed.
-  [ "$_n" -gt 0 ] || _delete_if_unused_members_all_removed \
+  [ "$_n" -gt 0 ] || [ "${1:-}" = none-left-after-removing ] || _delete_if_unused_members_all_removed \
     || _fixture_die "_cb_g_discharge_delete_if_unused: no file in the sandbox declares KIT-DISPOSITION: DELETE-IF-UNUSED — the real marker this helper relies on has moved or been removed."
 }
 

@@ -99,11 +99,14 @@ case_read_verdict_names_the_deferred_landing() {
   cf_reset
   make_sandbox
 
-  local def="$SB_PREFIX-684" landed="$SB_PREFIX-702" ph="$SB_PREFIX-703" f
+  local def="$SB_PREFIX-684" landed="$SB_PREFIX-702" ph="$SB_PREFIX-703" park="$SB_PREFIX-704" merged="$SB_PREFIX-705" f
   seed_issue dev_complete "$def" deferred chore "Deferred landing, evidence on its branch" "feature/$def-work"
   seed_issue qa_complete "$landed" bad chore "Landed, evidence missing" "n/a"
   seed_issue dev_complete "$ph" placeholder chore "Handed off with an empty evidence cell" "feature/$ph-work"
-  for f in "$SB_WORK/progress/dev_complete/$def-deferred.md" "$SB_WORK/progress/qa_complete/$landed-bad.md"; do
+  seed_issue blocked "$park" parked chore "Parked, its branch not merged" "feature/$park-work"
+  seed_issue blocked "$merged" mergedbranch chore "Parked, its branch already on the trunk" "feature/$merged-work"
+  for f in "$SB_WORK/progress/dev_complete/$def-deferred.md" "$SB_WORK/progress/qa_complete/$landed-bad.md" \
+           "$SB_WORK/progress/blocked/$park-parked.md" "$SB_WORK/progress/blocked/$merged-mergedbranch.md"; do
     perl -i -pe 's/^(\| AC1 \| PASS \| test \| ).*$/${1}src\/feature.js:3 "return value + 1" |/' "$f"
     grep -qF 'src/feature.js:3 "return value + 1"' "$f" \
       || _fixture_die "case_read_verdict_names_the_deferred_landing: the branch-only pointer was not planted in $f"
@@ -113,6 +116,12 @@ case_read_verdict_names_the_deferred_landing() {
   grep -qF '| AC1 | PASS | test | |' "$f" \
     || _fixture_die "case_read_verdict_names_the_deferred_landing: the empty evidence cell was not planted in $f"
   publish_sandbox
+  # (d)'s branch is pushed and not merged; (e)'s branch is the trunk's own tip, so it is merged.
+  seed_branch "$park" work CHANGE704.txt
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK:refs/heads/feature/$merged-work" >/dev/null 2>&1
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" rev-parse -q --verify "refs/remotes/origin/feature/$merged-work" >/dev/null \
+    || _fixture_die "case_read_verdict_names_the_deferred_landing: (e)'s merged branch was not pushed"
 
   [ -x "$SB_WORK/scripts/read-verdict.sh" ] \
     || { cf "scripts/read-verdict.sh does not exist or is not executable"; finish "read-verdict.sh names a deferred landing"; teardown; return; }
@@ -133,6 +142,14 @@ case_read_verdict_names_the_deferred_landing() {
   case "$out" in *"column: dev_complete"*"would REFUSE"*) : ;; *) cf "(c) no dev_complete column with a would-REFUSE line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
   case "$out" in *"note: "*) cf "(c) a dev_complete table defect carries the deferred-landing note: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; *) : ;; esac
 
-  finish "read-verdict.sh notes, on a would-REFUSE for a card in dev_complete/ whose evidence pointer does not resolve on the trunk, that a deferred landing's evidence is on its branch, and prints no such note for a card in qa_complete/ or for a dev_complete/ table defect"
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$park" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) the parked card: exit $rc, want 0"
+  case "$out" in *"would REFUSE"*"note: "*"blocked/"*"not merged"*"expected"*) : ;; *) cf "(d) a parked card whose branch is not merged carries no note that its REFUSE is expected: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$merged" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(e) the parked card with a merged branch: exit $rc, want 0"
+  case "$out" in *"would REFUSE"*) : ;; *) cf "(e) no would-REFUSE line for the unresolved pointer: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
+  case "$out" in *"note: "*) cf "(e) a card whose branch is already merged carries the expected-REFUSE note: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; *) : ;; esac
+
+  finish "read-verdict.sh notes, on a would-REFUSE for a card in dev_complete/ whose evidence pointer does not resolve on the trunk, that a deferred landing's evidence is on its branch, and prints no such note for a card in qa_complete/ or for a dev_complete/ table defect; a card in another column gets the note when its branch is not merged (d) and not when it is (e)"
   teardown
 }

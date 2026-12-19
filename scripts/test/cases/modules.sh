@@ -1844,6 +1844,145 @@ case_a_module_lock_takeover_never_removes_another_runs_live_claim() {
 }
 
 # =============================================================================
+# CASE — A MODULE LOCK, CLAIM OR TAKEOVER DIRECTORY WHOSE PID IS ANOTHER USER'S LIVE RUN IS NOT TAKEN FOR A KILLED RUN'S.
+#   `kill -0` fails with EPERM for a live process of another user, and _kit_mod_lock read every failure as a pid that is
+#   gone, so it took over a live run's lock (and two runs wrote the record together) or removed its claim. Run B is the
+#   library's _kit_mod_lock in a subshell with `kill` shadowed to answer `kill -0 <other>` as EPERM does (status 1), where
+#   <other> is this case's own sleep, so `ps -p` still finds it. Rows, one per place the lock reads a pid:
+#   (h) a lock whose holder is <other>: B refuses module-busy naming that pid, the lock is left, and the Next: line says to remove it
+#       only if that pid is not a module.sh or kit-upgrade.sh run (a reused pid reads as live);
+#   (y) a young lock with no pid: module-busy, and the Next: line keeps "If no such process is running";
+#   (c) a claim of <other> beside a dead lock: the claim and the lock are left, and B refuses module-busy;
+#   (w) a claim of <other> beside the free lock: B takes the lock and keeps the claim;
+#   (t) a takeover directory of <other> beside a dead lock: the directory and the lock are left, and B stays out;
+#   (g) `ps` failing too: a dead holder's lock is still taken over, so the second probe adds no module-busy of its own,
+#       and so is <other>'s, the limit lib/modules.sh and the contract state (without `ps`, `kill -0` alone decides).
+# =============================================================================
+case_a_module_lock_held_by_another_users_live_run_is_not_taken_over() {
+  cf_reset
+  local L="_kit_mod_lock reads a pid that kill -0 refuses with EPERM but ps -p finds as alive: another user's live lock (h), its claim beside a dead lock (c) or beside the free one (w), and its takeover directory (t) are left and B stays out or keeps them, the refusal's Next names the pid to check before the lock is removed (h, y), while a dead holder is still taken over and, with no ps, kill -0 alone decides (g)"
+  if ! command -v ps >/dev/null 2>&1; then skp "$L" "no ps on this machine, so the second probe cannot answer and the rows could not fail"; return; fi
+  make_sandbox
+  local gd lock other dead _try=0 out
+  gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
+  lock="$gd/kit-module.lock"
+  [ -f "$SB_WORK/scripts/lib/modules.sh" ] || _fixture_die "${FUNCNAME[0]}: no scripts/lib/modules.sh in the sandbox"
+  sleep 120 & other=$!
+  while :; do   # a pid that is gone: probe it, because a reaped pid can be handed to a new process at once
+    ( exit 0 ) & dead=$!; wait "$dead" 2>/dev/null
+    kill -0 "$dead" 2>/dev/null || ps -p "$dead" >/dev/null 2>&1 || break
+    _try=$((_try + 1)); [ "$_try" -lt 20 ] || _fixture_die "${FUNCNAME[0]}: no pid that is gone could be found"
+  done
+  ps -p "$other" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: ps -p does not find this case's own sleep ($other)"
+  # _me_run <ps: on or off> — run B with `kill -0 <other>` failing as EPERM does; prints `took=<lock or empty>` after B's output
+  _me_run() {
+    rm -rf "$SB_TMP/rec-me"
+    ( cd "$SB_WORK" || exit 9
+      KIT_MOD_ROOT="$SB_WORK"; KIT_PROGRESS_DIR="$SB_TMP/rec-me"; export KIT_PROGRESS_DIR
+      . scripts/lib/refuse.sh; . scripts/lib/modules.sh
+      kill() {
+        if [ "$1" = -0 ] && [ "$2" = "$other" ]; then echo "kill: ($2) - Operation not permitted" >&2; return 1; fi
+        command kill "$@"
+      }
+      if [ "$1" != on ]; then ps() { return 1; }; fi
+      _kit_mod_lock
+      echo "took=$KIT_MOD_LOCK"
+    ) 2>&1
+  }
+  _me_reset() { rm -rf "$lock" "$lock.reap"; rm -f "$lock".reap.*; rm -rf "$SB_TMP/rec-me"; }
+  _me_flat() { printf '%s' "$out" | tr '\n' '|' | cut -c1-240; }
+  _me_busy() { grep -q 'refusal=module-busy' "$SB_TMP/rec-me"/*.tsv 2>/dev/null; }
+
+  # (h) a lock whose holder is another user's live run
+  _me_reset
+  mkdir "$lock"; printf '%s\n' "$other" > "$lock/pid"
+  out="$(_me_run on)"
+  case "$out" in *"took=$lock"*) cf "(h) B took over the lock of a live run whose pid kill -0 refuses with EPERM: $(_me_flat)" ;; esac
+  _me_busy || cf "(h) B did not refuse module-busy: $(_me_flat)"
+  printf '%s\n' "$out" | grep -F 'Error:' | grep -F "pid $other" >/dev/null || cf "(h) the refusal does not name the holder's pid ($other): $(_me_flat)"
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$other" ] || cf "(h) B removed the live holder's lock"
+  printf '%s\n' "$out" | grep -F 'Next:' | grep -F "If pid $other is not a module.sh or kit-upgrade.sh run, remove $lock" >/dev/null \
+    || cf "(h) the Next: line does not say to check what pid $other runs before removing the lock (a reused pid reads as live): $(_me_flat)"
+
+  # (y) a young lock with no pid yet: the Next: line has no pid to name, and says so as before
+  _me_reset
+  mkdir "$lock"
+  out="$(_me_run on)"
+  _me_busy || cf "(y) B did not refuse module-busy over a young lock with no pid: $(_me_flat)"
+  printf '%s\n' "$out" | grep -F 'Next:' | grep -F "If no such process is running, remove $lock" >/dev/null \
+    || cf "(y) the Next: line over a lock with no pid does not keep its wording: $(_me_flat)"
+
+  # (c) a claim of another user's live run beside a dead lock
+  _me_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; : > "$lock.reap.$other"
+  out="$(_me_run on)"
+  case "$out" in *"took=$lock"*) cf "(c) B took the lock while a live run's claim stood beside it: $(_me_flat)" ;; esac
+  [ -f "$lock.reap.$other" ] || cf "(c) B removed the claim of a live run whose pid kill -0 refuses with EPERM: $(_me_flat)"
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$dead" ] || cf "(c) B removed the stale lock while a live run's claim stood"
+  _me_busy || cf "(c) B did not refuse module-busy: $(_me_flat)"
+
+  # (w) a plain take keeps another user's live claim
+  _me_reset
+  : > "$lock.reap.$other"
+  out="$(_me_run on)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(w) B did not take the free lock: $(_me_flat)" ;; esac
+  [ -f "$lock.reap.$other" ] || cf "(w) a take removed the claim of a live run whose pid kill -0 refuses with EPERM"
+
+  # (t) another user's live takeover directory beside a dead lock
+  _me_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; mkdir "$lock.reap"; printf '%s\n' "$other" > "$lock.reap/pid"
+  out="$(_me_run on)"
+  case "$out" in *"took=$lock"*) cf "(t) B took the lock while a live run held the takeover directory: $(_me_flat)" ;; esac
+  [ "$(cat "$lock.reap/pid" 2>/dev/null)" = "$other" ] || cf "(t) B removed the takeover directory of a live run whose pid kill -0 refuses with EPERM: $(_me_flat)"
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$dead" ] || cf "(t) B removed the stale lock while a live run held the takeover directory"
+
+  # (g) no ps: a dead holder is still taken over, and kill -0 alone decides (the stated limit)
+  _me_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"
+  out="$(_me_run off)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(g) with ps failing, a dead holder's lock was not taken over: $(_me_flat)" ;; esac
+  _me_reset
+  mkdir "$lock"; printf '%s\n' "$other" > "$lock/pid"
+  out="$(_me_run off)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(g) with ps failing, kill -0 did not decide alone as the contract states (the EPERM holder's lock was not taken over): $(_me_flat)" ;; esac
+
+  _me_reset
+  kill "$other" 2>/dev/null; wait "$other" 2>/dev/null
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE SAME WITH A REAL EPERM: A MODULE LOCK WHOSE HOLDER IS PID 1 IS NOT TAKEN OVER BY A RUN THAT MAY NOT SIGNAL IT.
+#   No shadowed command: `kill -0 1` fails with EPERM for every user but root, and `ps -p 1` finds it. Where `kill -0 1`
+#   succeeds (a run as root, or a pid namespace whose pid 1 is this user's) there is no EPERM to read, and the case says SKIP.
+# =============================================================================
+case_a_module_lock_whose_holder_is_pid_1_is_not_taken_over_by_a_run_that_may_not_signal_it() {
+  cf_reset
+  local L="a module lock whose pid is 1, which kill -0 refuses with EPERM to a user who is not root and ps -p finds, is not taken over: _kit_mod_lock refuses module-busy naming pid 1 and leaves the lock"
+  if kill -0 1 2>/dev/null; then skp "$L" "kill -0 1 succeeds for this user (uid $(id -u)), so there is no EPERM here to read"; return; fi
+  if ! ps -p 1 >/dev/null 2>&1; then skp "$L" "ps -p 1 finds nothing on this machine, so the second probe cannot answer"; return; fi
+  make_sandbox
+  local gd lock out
+  gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
+  lock="$gd/kit-module.lock"
+  [ -f "$SB_WORK/scripts/lib/modules.sh" ] || _fixture_die "${FUNCNAME[0]}: no scripts/lib/modules.sh in the sandbox"
+  mkdir "$lock"; printf '%s\n' 1 > "$lock/pid"
+  out="$( ( cd "$SB_WORK" || exit 9
+    KIT_MOD_ROOT="$SB_WORK"; KIT_PROGRESS_DIR="$SB_TMP/rec-p1"; export KIT_PROGRESS_DIR
+    . scripts/lib/refuse.sh; . scripts/lib/modules.sh
+    _kit_mod_lock
+    echo "took=$KIT_MOD_LOCK" ) 2>&1 )"
+  case "$out" in *"took=$lock"*) cf "a run took over the lock held by pid 1, which it may not signal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
+  grep -q 'refusal=module-busy' "$SB_TMP/rec-p1"/*.tsv 2>/dev/null || cf "no module-busy refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$out" | grep -F 'Error:' | grep -F "pid 1," >/dev/null || cf "the refusal does not name pid 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  [ "$(cat "$lock/pid" 2>/dev/null)" = 1 ] || cf "the lock held by pid 1 was removed"
+  rm -rf "$lock"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — AN ENABLE OVER FILES AN EARLIER DISABLE KEPT DOES NOT LOSE THE RECORD OF THEM WHEN IT IS KILLED OR FAILS A WRITE.
 #   A disable keeps a role layer while commits carry its role, and records it under `kept <name>`. An enable begun over it
 #   wrote its own `pending` section in the place of that one, so a kill and then a disable left the role layer in force

@@ -14,7 +14,8 @@
 # 'landing gate:' line, and on a REFUSE up to three lines of the gate's message. A card in
 # 'dev_complete/' whose REFUSE is an evidence pointer or quote that does not resolve on the trunk also
 # gets a note: a deferred landing's evidence lives on its branch, which this never reads, so that
-# REFUSE is expected until the landing merges.
+# REFUSE is expected until the landing merges. A card in any other column gets the same note when its
+# `branch:` resolves (lib/branch-rev.sh) and is not merged into the trunk tip; a merged branch, or none, gets none.
 # It writes no board change, in either mode. The gate's would-REFUSE writes no record, with or without
 # --check; the script's own refusals (exit 1) leave the usual refusal record.
 #
@@ -66,6 +67,8 @@ fi
 . "$ROOT/scripts/config.sh" || { echo "read-verdict: scripts/config.sh would not source." >&2; exit 1; }   # exit-class: internal
 # shellcheck source=lib/qa-gate.sh
 . "$ROOT/scripts/lib/qa-gate.sh"
+# shellcheck source=lib/branch-rev.sh
+. "$ROOT/scripts/lib/branch-rev.sh"
 
 rc=0; TRUNK_REF="$(kit_trunk_ref "$ROOT")" || rc=$?
 if [ "$rc" -ne 0 ]; then
@@ -148,6 +151,14 @@ else
   fi
   if [ "$COLUMN" = "dev_complete" ] && [ "$deferred_rule" -eq 1 ]; then
     echo "note: ${ID} is in dev_complete/. A deferred landing's evidence is on its branch, not on ${TRUNK_REF}, so this REFUSE is expected until the landing merges."
+  elif [ "$deferred_rule" -eq 1 ]; then
+    # Any other column (a card parked in blocked/, say) whose branch resolves and is not merged is the same case: code its
+    # rows cite is on that branch, which this never reads. A branch already merged, or none, gets no note: the REFUSE is real.
+    _rv_branch="$(kit_card_field "$CARD" branch)"
+    if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_branch" "${TRUNK_REF%%/*}")" \
+       && ! git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null; then
+      echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. Code its rows cite is on that branch, which this never reads, so this REFUSE is expected until the landing merges."
+    fi
   fi
   if [ "$CHECK" -eq 1 ]; then
     echo "read-verdict: --check: the landing gate would REFUSE ${ID}'s table (${rule:-gate status $GATE_RC}); status 3 is that answer, not a refusal, and nothing is recorded." >&2

@@ -2230,7 +2230,7 @@ exit 0
   { [ "$_qc_rc" -eq 1 ] && _qc_refused_for qa-verdict-no-observed; } || cf "(e) a path:line with no quote counts as the observed row (exit $_qc_rc)"
   _qa_row 'no-such-file.md:1 "condensed index of completed issues"'
   _qc_gate "$card"
-  { [ "$_qc_rc" -eq 1 ] && _qc_refused_for qa-verdict-pointer-unresolved && case "$_qc_out" in *"does not exist"*"Next: re-read the code each row cites"*) true ;; *) false ;; esac; } || cf "(f) a path:line that does not resolve is not refused as qa-verdict-pointer-unresolved with its reason and a Next (exit $_qc_rc): $(printf '%s' "$_qc_out" | tr '\n' '|' | cut -c1-400)"
+  { [ "$_qc_rc" -eq 1 ] && _qc_refused_for qa-verdict-pointer-unresolved && case "$_qc_out" in *"does not exist"*"Next: re-read the file each row cites"*) true ;; *) false ;; esac; } || cf "(f) a path:line that does not resolve is not refused as qa-verdict-pointer-unresolved with its reason and a Next (exit $_qc_rc): $(printf '%s' "$_qc_out" | tr '\n' '|' | cut -c1-400)"
   _qa_row "$good"
   perl -0pi -e 's/(\| shadow-check )/| AC1 | PASS | file:line | ARCHIVE.md:1 "condensed index of completed issues" |\n$1/' "$card"
   _qc_gate "$card"

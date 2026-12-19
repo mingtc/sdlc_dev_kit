@@ -475,8 +475,11 @@ case_member_removed_reads_the_manifest_disposition() {
 # from the copy, so a tree missing a manifest-named file is not a whole kit. For a project that
 # removed a DELETE-IF-UNUSED member that is N/A, not a FAIL it cannot clear. Run here on copies of
 # this tree, in a subshell so their verdicts reach no tally: (1) adopted, nothing removed: PASS;
-# (2) adopted, consumers/ removed: N/A naming consumers/README.md; (3) NOT adopted, consumers/
-# removed: FAIL, because the absence is a defect there; (4) adopted, a KEEP file removed: FAIL.
+# (2) adopted, an optional member removed: N/A naming it; (3) NOT adopted, that member removed: FAIL,
+# because the absence is a defect there; (4) adopted, a KEEP file removed: FAIL. The optional member is
+# derived from the manifest, because a member that moves into a pack loses its row: the directory of the first
+# DELETE-IF-UNUSED README.md whose directory holds other rows (removing it removes rows that are not themselves
+# optional, which the guard must excuse with it), else the first DELETE-IF-UNUSED file.
 # =============================================================================
 _noop_verdict_on_copy() {  # <label> <adopted: yes|no> [<path to remove>…] -> the nested case's output
   local c="$SB_TMP/copy-$1" adopted="$2" p; shift 2
@@ -498,7 +501,7 @@ _noop_verdict_on_copy() {  # <label> <adopted: yes|no> [<path to remove>…] -> 
 case_kit_upgrade_no_op_skips_only_a_removed_optional_member() {
   cf_reset
   make_sandbox
-  local L="the no-op upgrade case is N/A on an adopted tree that removed a DELETE-IF-UNUSED member (consumers/), PASSes with it present, and FAILs on an unadopted tree missing it or an adopted tree missing a KEEP file"
+  local L="the no-op upgrade case is N/A on an adopted tree that removed a DELETE-IF-UNUSED member, PASSes with it present, and FAILs on an unadopted tree missing it or an adopted tree missing a KEEP file"
   _ku_subject_or_fail "$L" || return
   # The all-present control needs a tree that holds every optional member; one already removed is N/A.
   local rel
@@ -515,17 +518,24 @@ MR_ROWS_EOF
   done <<MR_MOD_EOF
 $(awk -F'  ' '!/^#/ && $2 ~ /\/module\.manifest$/ { print $2 }' "$REAL_REPO_ROOT/process/KIT-MANIFEST")
 MR_MOD_EOF
-  [ -f "$REAL_REPO_ROOT/consumers/README.md" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: consumers/README.md, the member this case removes, is not in this tree."
+  local opt
+  opt="$(awk -F'  ' '!/^#/ { n++; path[n] = $2; if (NF >= 4 && $4 == "DELETE-IF-UNUSED" && $2 ~ /\/README\.md$/) diu[n] = 1 }
+    END { for (i = 1; i <= n; i++) if (diu[i]) { d = substr(path[i], 1, length(path[i]) - 10)
+            for (j = 1; j <= n; j++) if (j != i && index(path[j], d "/") == 1) { print d; exit } } }' "$REAL_REPO_ROOT/process/KIT-MANIFEST")"
+  [ -n "$opt" ] || opt="$(_first_delete_if_unused_member)"
+  [ -n "$opt" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: process/KIT-MANIFEST marks no file DELETE-IF-UNUSED, so this case has no member to remove."
+  [ -e "$REAL_REPO_ROOT/$opt" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: $opt, the member this case removes, is not in this tree."
   [ -f "$REAL_REPO_ROOT/process/MANUAL.md" ] || _fixture_die "case_kit_upgrade_no_op_skips_only_a_removed_optional_member: process/MANUAL.md is the KEEP file this case removes, and it is absent."
   local out
   out="$(_noop_verdict_on_copy present yes)"
   printf '%s' "$out" | grep 'PASS' >/dev/null || cf "(control) adopted, nothing removed: not a PASS: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  out="$(_noop_verdict_on_copy removed yes consumers)"
-  printf '%s' "$out" | grep 'N/A' | grep 'consumers/README.md' >/dev/null \
-    || cf "adopted, consumers/ removed: not N/A naming consumers/README.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s' "$out" | grep 'FAIL' >/dev/null && cf "adopted, consumers/ removed: FAILed, a red the adopter cannot clear: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  out="$(_noop_verdict_on_copy unadopted no consumers)"
-  printf '%s' "$out" | grep 'FAIL' >/dev/null || cf "(control) NOT adopted, consumers/ removed: not a FAIL: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  out="$(_noop_verdict_on_copy removed yes "$opt")"
+  local named="$opt"; [ -d "$REAL_REPO_ROOT/$opt" ] && named="$opt/README.md"
+  printf '%s' "$out" | grep 'N/A' | grep -F "$named" >/dev/null \
+    || cf "adopted, $opt removed: not N/A naming $named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s' "$out" | grep 'FAIL' >/dev/null && cf "adopted, $opt removed: FAILed, a red the adopter cannot clear: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  out="$(_noop_verdict_on_copy unadopted no "$opt")"
+  printf '%s' "$out" | grep 'FAIL' >/dev/null || cf "(control) NOT adopted, $opt removed: not a FAIL: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   out="$(_noop_verdict_on_copy keep yes process/MANUAL.md)"
   printf '%s' "$out" | grep 'FAIL' >/dev/null || cf "(control) adopted, process/MANUAL.md (KEEP) removed: not a FAIL, so the guard excuses an accidental deletion: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   finish "$L"
@@ -791,6 +801,12 @@ case_kit_upgrade_removed_upstream_reflects_a_local_edit() {
 # names the branch's own code file, which the gate reads at the branch tip; a sixth argument also
 # puts a file under tests/ on the branch. `tmpl` carries the shipped template's own unfilled QA Verdict
 # section (KU_TMPL names the template); `tbd` a table whose one verdict is filled and whose pointer is not.
+# _ku_slice <column> <slice id> <title line> <AC bullet> — a slice of ROTA-009 under progress/subtasks/ROTA-009/<column>/, with no branch.
+_ku_slice() {
+  local d="$KU_T/progress/subtasks/ROTA-009/$1"
+  mkdir -p "$d"
+  printf -- '---\nid: %s\nparent: ROTA-009\n%s\nbranch: n/a\n---\n\n# %s\n\n## Acceptance Criteria\n\n%s\n' "$2" "$3" "$2" "$4" > "$d/$2-slice.md"
+}
 _ku_card() {
   local col="$1" id="$2" br="$3" forks="$4" qa="$5" tst="${6:-}" f="$KU_T/progress" slug="$2-card"
   mkdir -p "$f/todo" "$f/in_progress" "$f/dev_complete" "$f/blocked"
@@ -897,7 +913,7 @@ case_kit_upgrade_checks_open_cards_against_the_new_kit() {
   grep -F 'open card ROTA-004' "$cl" | grep -F 'its card names no branch' | grep -F 'nothing to check by hand: mark this' >/dev/null \
     || cf "a card with no branch does not say there is no branch and nothing to check: $(grep -F ROTA-004 "$cl")"
   ! grep -F 'open card ROTA-004' "$cl" | grep -F 'check it by hand before' >/dev/null || cf "a card with no branch is still told to check it by hand: $(grep -F ROTA-004 "$cl")"
-  grep -F 'open cards: 7 read, 3 ' "$SB_TMP/up.out" >/dev/null \
+  grep -F 'open cards and in-flight slices: 7 read, 3 ' "$SB_TMP/up.out" >/dev/null \
     || cf "the summary does not say seven cards were read and three refused (every card is headed by a comment): $(grep -F 'open cards' "$SB_TMP/up.out")"
   grep -F 'open card notes (in_progress)' "$cl" | grep -F 'did not run' >/dev/null \
     || cf "a file in an open column with no frontmatter was skipped silently instead of listed as unchecked: $(grep -F notes "$cl" | tr '\n' '|')"
@@ -1260,7 +1276,7 @@ case_kit_upgrade_judges_only_a_qa_verdict_that_is_begun() {
   done
   grep -F 'open card KUQ-004 (dev_complete)' "$cl" | grep -F 'qa-verdict-evidence-missing' >/dev/null \
     || cf "the wrongly filled table was not refused: $(grep -F KUQ-004 "$cl" | tr '\n' '|')"
-  grep -F 'open cards: 5 read, 1 ' "$SB_TMP/up.out" >/dev/null \
+  grep -F 'open cards and in-flight slices: 5 read, 1 ' "$SB_TMP/up.out" >/dev/null \
     || cf "the summary does not say five cards were read and one refused: $(grep -F 'open cards' "$SB_TMP/up.out")"
   grep -F '4 open card(s) carry no verdict yet; each is judged at its own landing' "$SB_TMP/up.out" >/dev/null \
     || cf "the summary does not count the four cards with no verdict yet: $(tr '\n' '|' < "$SB_TMP/up.out" | cut -c1-600)"
@@ -2385,7 +2401,7 @@ case_a_long_verify_command_is_named_in_the_checklist_and_finish_still_runs_it() 
 case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text() {
   cf_reset
   make_sandbox
-  local L="kit-upgrade.sh lists an open card that still carries a line of the project's card templates (card-template-placeholder), with a branch or without, and no card that was written"
+  local L="kit-upgrade.sh lists an open card or in-flight slice that still carries a line of the project's card templates (card-template-placeholder), with a branch or without, and no card or slice that was written, nor a card whose template line is fixed prose, nor a slice past its move to dev_complete/"
   _ku_subject_or_fail "$L" || return
   has_issue_template || { skp "$L" "$ISSUE_TEMPLATE_ABSENT"; teardown; return; }
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
@@ -2404,7 +2420,15 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
   f="$KU_T/progress/in_progress/ROTA-009-card.md"; sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$f" && rm -f "$f.bak"
   f="$KU_T/progress/in_progress/ROTA-011-card.md"; FAC="$fac" LC_ALL=C awk '/^- \[ \] AC1 / { print ENVIRON["FAC"]; next } { print }' "$f" > "$f.new" && mv "$f.new" "$f"
   /usr/bin/grep -qxF -- "$fac" "$f" || _fixture_die "${FUNCNAME[0]}: ROTA-011 does not carry the template's fixed criterion"
-  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "two cards that carry the template text" >/dev/null 2>&1
+  # Slices: one in progress/subtasks/<parent>/in_progress/ whose AC bullet is the SUBTASK template's own (read from the template the
+  # trunk holds), one in blocked/ whose title is, one written, and one in dev_complete/ that is past the move that refuses it.
+  local ac; ac="$(/usr/bin/grep -m1 '^- \[ \] AC' "$KU_T/.claude/templates/SUBTASK.template.md")"
+  [ -n "$ac" ] || cf "the fixture found no AC bullet in the SUBTASK template"
+  _ku_slice in_progress ROTA-009-s1 'title: slice one' "$ac"
+  _ku_slice blocked ROTA-009-s2 "$(/usr/bin/grep -m1 '^title:' "$KU_T/.claude/templates/SUBTASK.template.md")" '- [ ] AC1 — the slice behaves.'
+  _ku_slice in_progress ROTA-009-s3 'title: slice three' '- [ ] AC1 — the slice behaves.'
+  _ku_slice dev_complete ROTA-009-s4 'title: slice four' "$ac"
+  git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "three cards and two slices that carry the template text" >/dev/null 2>&1
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
   /usr/bin/grep -F 'open card ROTA-008 (dev_complete)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
@@ -2415,6 +2439,12 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
     && cf "(c) a card with its own title and criterion was listed as a template-placeholder card"
   /usr/bin/grep -F 'ROTA-011' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
     && cf "(d) a card carrying the template's fixed criterion, whose < is prose, was listed as a template-placeholder card"
+  /usr/bin/grep -F 'open card ROTA-009-s1 (subtasks/ROTA-009/in_progress)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(e) no item names the slice ROTA-009-s1 (the SUBTASK template's AC bullet) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009-s "$cl" | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -F 'open card ROTA-009-s2 (subtasks/ROTA-009/blocked)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(f) no item names the blocked slice ROTA-009-s2 (the SUBTASK template's title) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009-s "$cl" | tr '\n' '|' | cut -c1-400)"
+  /usr/bin/grep -F 'ROTA-009-s3' "$cl" >/dev/null && cf "(g) a written slice was listed: $(/usr/bin/grep -F ROTA-009-s3 "$cl" | cut -c1-300)"
+  /usr/bin/grep -F 'ROTA-009-s4' "$cl" >/dev/null && cf "(h) a slice already in dev_complete/, past the move that refuses it, was listed: $(/usr/bin/grep -F ROTA-009-s4 "$cl" | cut -c1-300)"
   finish "$L"
   teardown
 }

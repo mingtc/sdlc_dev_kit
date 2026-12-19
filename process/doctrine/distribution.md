@@ -6,9 +6,9 @@ something else vendors it. § A is the transferable pattern. § B is what the pr
 fills in.
 
 **Scope.** This sheet governs **outbound distribution** — an artifact you build, a consumer that
-pins it, and the thin machinery in [`consumers/`](../../consumers/README.md) that keeps the two in
-step. If your project ships to nobody, none of it binds you **except § A.8**, which is about sending
-feedback to this kit rather than shipping to consumers of your own: delete `consumers/` and skip to
+pins it, and the thin machinery in `consumers/` (the `consumers` pack: `./scripts/pack.sh unpack consumers`) that keeps
+the two in step. If your project ships to nobody, none of it binds you **except § A.8**, which is about sending
+feedback to this kit rather than shipping to consumers of your own: leave the `consumers` pack packed and skip to
 § A.8. **Nothing in this kit requires a forge**: every rule below works with a local bare repository
 as the remote (see [`GIT-HOSTING.md`](../GIT-HOSTING.md)).
 
@@ -238,12 +238,12 @@ is being worked on gets fixed; the same finding arriving after a cut waits for t
 
 The rules above are the pattern. **These are the values and duties one project supplies**; fill
 them in the adapter (`AGENTS.md` / `PROJECT.md`) and in the seam block at the top of
-[`consumers/update_vendored.sh`](../../consumers/update_vendored.sh). Delete this section
+`consumers/update_vendored.sh` (in the `consumers` pack). Delete this section
 wholesale if the project ships to nobody.
 
 | Duty | Fill in |
 |---|---|
-| **Do we distribute at all?** | `<yes / no>`. If no: delete `consumers/` and this section; keep § A.8, which binds every adopter. |
+| **Do we distribute at all?** | `<yes / no>`. If no: leave the `consumers` pack packed and delete this section; keep § A.8, which binds every adopter. |
 | **What is the artifact?** | `<one built file per release, of kind …>` — and the glob that matches it and nothing else. |
 | **The upstream remote** | `<url or local bare repo path>` — recorded on **one line**, in one file (A.1): one line makes a forge migration a one-line edit plus a re-vendor. |
 | **Release tag convention** | `<pattern>`, and which tags are explicitly **not** releases. |

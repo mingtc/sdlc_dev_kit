@@ -306,6 +306,7 @@ finish_module_records() {
 # filled yet), LC_NOT_DEVCOMPLETE (cards outside dev_complete, whose Ablation is not judged),
 # LC_BEHIND ("<id>|<column>|<branch>": a branch that does not contain the trunk) and LC_TODO
 # (todo/ cards, which are never read: no branch, so no check has anything to read).
+# A slice in progress/subtasks/<parent>/{in_progress,blocked}/ is read for the template-placeholder check only, under the column subtasks/<parent>/<column>.
 # The checks run in a subshell with the progress writer replaced, so a probe refuses without
 # leaving a record; the rule id is what kit_refuse hands that writer.
 LC_REFUSED=(); LC_UNCHECKED=(); LC_DIDNOT=(); LC_NOTE=""; LC_NO_VERDICT=0; LC_NOT_DEVCOMPLETE=0; LC_BEHIND=(); LC_TODO=0; LC_CARDS=0
@@ -353,6 +354,10 @@ lc_run() {
       [ -f "$f" ] && cards+=("$col|$f")
     done
   done
+  # In-flight slices, before the move to dev_complete/ that refuses one still carrying a template's line: that check is all they get here.
+  for f in "$TGT/progress/subtasks/"*/in_progress/*.md "$TGT/progress/subtasks/"*/blocked/*.md; do
+    [ -f "$f" ] && cards+=("${f#"$TGT/progress/"}|$f")
+  done
   LC_CARDS="${#cards[@]}"
   [ "$LC_CARDS" -gt 0 ] || return 0
   LC_TMP="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-checks.XXXXXX")" || { LC_NOTE="could not make a scratch directory"; return 0; }
@@ -366,6 +371,7 @@ lc_run() {
   cboard="$TGT/scripts/check-board.sh"
   for line in ${cards[@]+"${cards[@]}"}; do
     col="${line%%|*}"; f="${line#*|}"
+    case "$col" in subtasks/*) col="${col%/*}" ;; esac   # a slice's column names its tree: subtasks/<parent>/<column>
     id="$(kit_card_field "$f" id)"; [ -n "$id" ] || id="$(basename "$f" .md)"
     if [ -n "$LC_NOTE" ]; then LC_UNCHECKED+=("$id|$col|$LC_NOTE"); continue; fi
     # A card that still carries a line of the trunk's card templates is refused by the new kit at its move to dev_complete/ and at its landing: said here, before either, and for a card
@@ -373,6 +379,7 @@ lc_run() {
     rules=""; msg=""
     lc_probe kit_card_placeholder_check "$f" "$id" "$TGT" "$trunk"
     [ -z "$LC_RULE" ] || { rules="$LC_RULE"; msg="$LC_MSG"; }
+    case "$col" in subtasks/*) [ -z "$rules" ] || LC_REFUSED+=("$id|$col|$rules|$msg"); continue ;; esac
     br="$(kit_card_field "$f" branch)"
     if ! rev="$(kit_card_branch_rev "$TGT" "$br")"; then
       if case "$br" in ''|n/a|null) true ;; *) false ;; esac; then LC_UNCHECKED+=("$id|$col|its card names no branch")   # nothing to read: the item says so, and what to do is nothing
@@ -753,7 +760,7 @@ if [ "$FINISH" = true ]; then
     kit_refuse 1 upgrade-open-card-refused \
       "Error: ${#LC_REFUSED[@]} open card(s) in $TGT would be refused by the new kit's landing checks; process/KIT-VERSION is stamped only when none would be." \
       "${refused_lines[@]}" \
-      "Next: fix each card above (its own landing is refused the same way), then run --finish again."
+      "Next: fix each card above (its landing is refused the same way, and a slice's move to dev_complete/), then run --finish again."
   fi
   [ -z "$LC_NOTE" ] || [ "$LC_CARDS" -eq 0 ] || echo "  open cards were not checked: $LC_NOTE"
   lc_report
@@ -1795,7 +1802,7 @@ echo "  to merge $MERGE_ITEMS (new copies in $STAGE_DIR/files/), removed upstrea
 [ -z "$MOD_NAMES" ] || echo "  enabled modules ($(printf '%s' "$MOD_NAMES" | tr '\n' ' ' | sed 's/ *$//')): written $MOD_N_WRITE, to merge $MOD_N_MERGE, no longer placed $MOD_N_REMOVED, checklist items ${#MOD_ACTION[@]}"
 [ -z "$DEGRADED" ] || echo "  every file the kit changed that differs here is a merge item, because $DEGRADED."
 if [ "$LC_CARDS" -gt 0 ]; then
-  echo "  open cards: $LC_CARDS read, ${#LC_REFUSED[@]} the new kit's landing checks would refuse, ${#LC_UNCHECKED[@]} not checkable"
+  echo "  open cards and in-flight slices: $LC_CARDS read, ${#LC_REFUSED[@]} the new kit's landing checks would refuse, ${#LC_UNCHECKED[@]} not checkable"
   lc_report
 fi
 # The contract defers a script change under a leg that is mid-card (process/contracts/kit-upgrade.md § 2). The run does not refuse, since

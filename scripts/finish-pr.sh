@@ -669,8 +669,10 @@ kit_card_placeholder_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFA
 #    just on evidence being present. The card's own AC ids are derived, never re-typed: every
 #    '- [ ] <id> —'/'- [ ] <id> -'/'- [ ] <id>:' checklist bullet before the '## QA Verdict'
 #    heading is one, across all templates (ISSUE/BUG/REFACTOR's 'AC1'/'B1', SUBTASK's 'AC<n>').
-#    Every evidence pointer is read against $BRANCH — the revision being landed, same as
-#    kit_forks_check's new_rev above — never the caller's own working tree.
+#    An evidence pointer into code (a path the trunk's CODE_GLOBS names) is read against $BRANCH, the
+#    revision being landed, same as kit_forks_check's new_rev above, never the caller's own working tree;
+#    a pointer into any other path is a record, read at the trunk, where QA commits it after Dev's push
+#    (lib/qa-gate.sh _qav_ptr_rev; with CODE_GLOBS undeclared every pointer is read at $BRANCH).
 #    The branch tip is resolved once: the gate reads that commit and the Activity note names it.
 #    An `artifact` row is QA's own file, committed on the trunk, so it is read at the trunk, never at
 #    the branch the work's author controls.
@@ -1006,6 +1008,22 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
 if [ -n "${KWT_LANDED_SHA:-}" ] && [ "${KWT_LANDED_SHA}" != "${SHA}" ]; then
   echo "  (the push rebased onto ${KWT_REMOTE}/${DEFAULT_BRANCH}; the landed commit is ${KWT_LANDED_SHA}, not ${SHA})"
 fi
+# ── THE TABLE, RE-READ AT THE LANDED COMMIT: surfaced, never gating (the landing is done). The gate read each pointer where it
+#    belongs, code at the branch and a record at the trunk; read-verdict.sh reads the landed trunk, where a line the squash changed
+#    (the trunk edited code the branch did not, or the branch a record) reads otherwise. Said now, while QA has the landing's output.
+#    It is the whole table check, the project's own cell checks (scripts/qa-cell.d/) included, run once more after the publish.
+if [ -n "${KWT_LANDED_SHA:-}" ]; then
+  _rr_dir="$(mktemp -d "${TMPDIR:-/tmp}/finish-pr-reread.XXXXXX" 2>/dev/null || true)"
+  if [ -z "$_rr_dir" ]; then
+    echo "Note: the QA Verdict table was not re-read at the landed commit ${KWT_LANDED_SHA} (no temporary directory could be made); ./scripts/read-verdict.sh ${ISSUE_ID} reads it there."
+  elif ! _rr_out="$( KIT_PROGRESS_DIR="$_rr_dir" kit_qa_verdict_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "$KWT_LANDED_SHA" 2>&1 )"; then
+    _rr_rule="$(sed -n 's/.*refusal=\([a-z0-9-]*\).*/\1/p' "$_rr_dir"/*.tsv 2>/dev/null | sed -n '1p')"
+    echo "Note: read at the landed commit ${KWT_LANDED_SHA}, the QA Verdict table would be refused (${_rr_rule:-the gate refused}), though the landing passed it: a line a row cites differs between where the landing read it and the landed trunk."
+    printf '%s\n' "$_rr_out" | sed -n '/^Error: /p' | sed -n '1,3p' | sed 's/^/  /'
+    echo "  ./scripts/read-verdict.sh ${ISSUE_ID} will say would REFUSE: re-cite each row named above as the landed trunk reads it, and commit the card with ./scripts/register-commit.sh."
+  fi
+  [ -z "$_rr_dir" ] || rm -rf "$_rr_dir"
+fi
 
 # Release our lock so the move-issue.sh sub-invocation can acquire it (not reentrant).
 kwt_unlock
@@ -1209,7 +1227,7 @@ fi
 #      3. else (uncommitted tracked changes, or the detach refused) a FRESH detached worktree at
 #         the landed commit, removed afterwards — without those dependencies, and it says so —
 #         unless the landed tree's scripts/config.sh declares POST_MERGE_PREP, which runs in it first;
-#      4. no tree, or no executable gate: COULD NOT RUN (contracts/verify-gate.md § 3), as is a
+#      4. no tree, no executable gate, or a POST_MERGE_PREP declaration that could not be read: COULD NOT RUN (contracts/verify-gate.md § 3), as is a
 #         gate that exits 3. Never PASS, never FAIL.
 #    "The landed commit" means its tracked content; untracked files in the checkout are read too.
 #    Every step below is `set -e`-safe: the landing has happened. The operand is KWT_LANDED_SHA
@@ -1235,13 +1253,19 @@ else
   # A DECLARED PREP means the gate needs something installed, which the gate checkout may lack (a primary checkout whose work
   # is all in worktrees never ran it): its reading would be a red the trunk does not have. So the reading is taken as the
   # pre-merge one was, in a fresh worktree the prep prepares, and the gate checkout is neither moved nor prepared.
+  # A declaration that cannot be read leaves the tree unknown: reading in place could be the false red the prep exists to
+  # prevent, and the landing has happened, so the reading could not run rather than the landing refusing.
   _pm_tmp="${TMPDIR:-/tmp}"; _pm_tmp="${_pm_tmp%/}"; _pm_declared=""
   if _pm_cfg="$(mktemp "${_pm_tmp}/finish-pr-config.XXXXXX" 2>/dev/null)"; then
     git -C "$MAIN_ROOT" show "${_pm_landed}:scripts/config.sh" > "$_pm_cfg" 2>/dev/null \
       && _pm_declared="$(kit_declared_value "$_pm_cfg" POST_MERGE_PREP 2>/dev/null || true)"
     rm -f "$_pm_cfg"
+  else
+    PM_UNRUNNABLE="no temporary file could be made in ${_pm_tmp} to read whether the landed commit declares POST_MERGE_PREP, so the tree its gate needs is not known; the gate checkout was not moved"
   fi
-  if [ -n "$_pm_declared" ]; then
+  if [ -n "$PM_UNRUNNABLE" ]; then
+    :
+  elif [ -n "$_pm_declared" ]; then
     _pm_why="is not where the gate runs: the landed commit declares POST_MERGE_PREP, which prepares a fresh worktree (as it did the pre-merge one) and never this checkout"
   elif [ "$_pm_ref" = "$DEFAULT_BRANCH" ] && _pm_clean "$GATE_WORKTREE" \
      && git -C "$GATE_WORKTREE" merge-base --is-ancestor "$_pm_landed" "$_pm_head" 2>/dev/null; then
