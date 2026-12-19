@@ -1742,13 +1742,26 @@ case_finish_pr_gate_absent_says_write_one() {
 }
 
 # CASE — a gate runner that IS THERE without its executable bit refuses, names the bit and the restore, and never says to write a
-# runner (that would overwrite the real one and its declared gates). The restore follows the mode the gate checkout's HEAD records:
+# runner (that would overwrite the real one and its declared gates). The restore follows the mode the gate checkout's HEAD records and
+# the ref it is on, and every route is  cd '<checkout>'  then a bare git command (the unattended profile allows no  git -C  spelling):
 #   (b) HEAD records 100755 and this checkout lost the bit (an unpack, a copy): the Next restores the checkout's copy;
-#   (c) HEAD records 100644 (committed under core.fileMode=false): the Next records the bit with  git update-index --chmod=+x  and commits it.
-# Neither row merges or moves anything.
+#   (c) on the card's branch, HEAD records 100644 (committed under core.fileMode=false): the Next records it with  git add --chmod=+x  on the branch;
+#   (d) on the card's branch, the runner is UNTRACKED: the same route, and running the two printed lines records 100755 in the index
+#       (`git update-index --chmod=+x` refuses an untracked file);
+#   (e) the gate checkout is on the TRUNK, whose HEAD records 100644, and the branch tip records 100755: gate from a checkout of the branch;
+#   (f) the gate checkout is on the TRUNK and the branch tip records 100644 too: the bit lands on the trunk, the operator's act, never
+#       "commit it on the branch" (a local trunk commit is refused on the re-run).
+# No row merges or moves anything.
+_grb_common() {   # <label> — the assertions every row makes of $out, $nx and $rc
+  [ "$rc" -ne 0 ] || cf "($1) finish-pr LANDED with a runner without its bit: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep -i 'NOT EXECUTABLE' >/dev/null || cf "($1) the refusal does not name the gate as NOT EXECUTABLE: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -iE 'write it|no usable gate|--gate-command' >/dev/null && cf "($1) the Next says to write or generate a runner over the one that is there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F 'git -C' >/dev/null && cf "($1) the Next prints a  git -C  route, which the unattended profile does not allow: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  return 0
+}
 case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() {
   cf_reset
-  local out rc br nx
+  local out rc br nx cdl addl
 
   # --- (b) the bit lost in the checkout; HEAD records 100755 --------------------
   make_sandbox
@@ -1765,11 +1778,9 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
 
   out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-796" 2>&1 )"; rc=$?
   nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
-  [ "$rc" -ne 0 ] || cf "(b) finish-pr LANDED with a non-executable gate runner: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$out" | grep -i 'NOT EXECUTABLE' >/dev/null || cf "(b) the refusal does not name the gate as NOT EXECUTABLE: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F -- '--gate-command' >/dev/null && cf "(b) the Next offers to generate a runner over the one that is there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -iE 'write it|no usable gate' >/dev/null && cf "(b) the Next says to write a runner, which would overwrite the real one: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F 'checkout -- scripts/verify.sh' >/dev/null || cf "(b) the Next does not restore the committed copy (git checkout -- scripts/verify.sh): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  _grb_common b
+  printf '%s\n' "$nx" | grep -qE "^ *cd '" || cf "(b) the Next does not give the  cd '<checkout>'  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -qE '^ *git checkout -- scripts/verify\.sh$' || cf "(b) the Next does not give a bare  git checkout -- scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F '100755' >/dev/null || cf "(b) the Next does not say HEAD records the runner executable (100755): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(b)" "$SB_PREFIX-796" noexec "$br" CHANGE796.txt
   teardown
@@ -1790,14 +1801,81 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
 
   out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-797" 2>&1 )"; rc=$?
   nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
-  [ "$rc" -ne 0 ] || cf "(c) finish-pr LANDED with a runner committed without its bit: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$out" | grep -i 'NOT EXECUTABLE' >/dev/null || cf "(c) the refusal does not name the gate as NOT EXECUTABLE: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -iE 'write it|no usable gate|--gate-command' >/dev/null && cf "(c) the Next says to write or generate a runner over the one that is there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F 'update-index --chmod=+x scripts/verify.sh' >/dev/null || cf "(c) the Next does not record the bit (git update-index --chmod=+x scripts/verify.sh): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  _grb_common c
+  printf '%s\n' "$nx" | grep -qE '^ *git add --chmod=\+x scripts/verify\.sh$' || cf "(c) the Next does not record the bit with a bare  git add --chmod=+x scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F '100644' >/dev/null || cf "(c) the Next does not say HEAD records the runner without its bit (100644): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null || cf "(c) the gate checkout is on the card's branch and the Next does not say to commit it there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(c)" "$SB_PREFIX-797" modeless "$br" CHANGE797.txt
+  teardown
 
-  finish "finish-pr: a gate runner that is there without its executable bit refuses before anything destructive, names the restore by the mode HEAD records, and never says to write a runner"
+  # --- (d) on the branch, the runner untracked; the printed lines record the bit ------
+  make_sandbox
+  seed_issue dev_complete "$SB_PREFIX-798" untracked chore "Gate untracked without its bit" "feature/$SB_PREFIX-798-untracked"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-798" untracked CHANGE798.txt
+  br="feature/$SB_PREFIX-798-untracked"
+  git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" rm -q --cached scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) could not untrack the runner"
+  sbcommit -q -m "[Dev] $SB_PREFIX-798: the runner untracked" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) could not commit the untracking"
+  git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) could not push the branch"
+  chmod -x "$SB_WORK/scripts/verify.sh"
+  [ -e "$SB_WORK/scripts/verify.sh" ] && [ ! -x "$SB_WORK/scripts/verify.sh" ] && [ -z "$(git -C "$SB_WORK" ls-files -- scripts/verify.sh)" ] \
+    || _fixture_die "${FUNCNAME[0]}: (d) the runner is not there, untracked and without its bit"
+  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-798" 2>&1 )"; rc=$?
+  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+  _grb_common d
+  printf '%s\n' "$nx" | grep -F 'not committed' >/dev/null || cf "(d) the Next does not say the runner is not committed: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  assert_landing_untouched "(d)" "$SB_PREFIX-798" untracked "$br" CHANGE798.txt
+  cdl="$(printf '%s\n' "$nx" | sed -n "s/^ *\(cd '.*'\)\$/\1/p" | sed -n '1p')"
+  addl="$(printf '%s\n' "$nx" | sed -n 's/^ *\(git add --chmod=+x scripts\/verify\.sh\)$/\1/p' | sed -n '1p')"
+  if [ -z "$cdl" ] || [ -z "$addl" ]; then
+    cf "(d) the Next does not give the  cd '<checkout>'  and  git add --chmod=+x scripts/verify.sh  lines: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  else
+    ( eval "$cdl" && eval "$addl" ) >/dev/null 2>&1 || cf "(d) the printed route failed on an untracked runner: $cdl; $addl"
+    [ "$(git -C "$SB_WORK" ls-files -s -- scripts/verify.sh | cut -c1-6)" = 100755 ] || cf "(d) after the printed route the index does not record scripts/verify.sh as 100755: $(git -C "$SB_WORK" ls-files -s -- scripts/verify.sh)"
+  fi
+  teardown
+
+  # --- (e) the gate checkout on the trunk (100644); the branch tip records 100755 ------
+  make_sandbox
+  seed_issue dev_complete "$SB_PREFIX-799" trunkgate chore "Gate checkout on the trunk" "feature/$SB_PREFIX-799-trunkgate"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-799" trunkgate CHANGE799.txt   # cut while the trunk records 100755
+  br="feature/$SB_PREFIX-799-trunkgate"
+  chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) could not clear the recorded bit"
+  sbcommit -q -m "[PM] the trunk's runner loses its bit" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) could not commit the mode change"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) could not push the trunk"
+  [ "$(git -C "$SB_WORK" symbolic-ref -q --short HEAD)" = "$SB_TRUNK" ] && [ "$(git -C "$SB_WORK" ls-tree "$br" scripts/verify.sh | cut -c1-6)" = 100755 ] \
+    || _fixture_die "${FUNCNAME[0]}: (e) the checkout is not on the trunk, or the branch tip does not record 100755"
+  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-799" 2>&1 )"; rc=$?
+  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+  _grb_common e
+  printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null && cf "(e) the gate checkout is on the trunk and the Next says to commit on the branch: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F -- "--worktree <a checkout of '$br'>" >/dev/null || cf "(e) the branch tip records the bit and the Next does not gate from a checkout of the branch: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F "'$SB_TRUNK'" >/dev/null || cf "(e) the Next does not name the ref the gate checkout is on ('$SB_TRUNK'): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  assert_landing_untouched "(e)" "$SB_PREFIX-799" trunkgate "$br" CHANGE799.txt
+  teardown
+
+  # --- (f) the gate checkout on the trunk; the branch tip records 100644 too ------------
+  make_sandbox
+  seed_issue dev_complete "$SB_PREFIX-800" trunkboth chore "Gate checkout on the trunk, branch without the bit" "feature/$SB_PREFIX-800-trunkboth"
+  publish_sandbox
+  chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (f) could not clear the recorded bit"
+  sbcommit -q -m "[PM] the trunk's runner loses its bit" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (f) could not commit the mode change"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (f) could not push the trunk"
+  seed_branch "$SB_PREFIX-800" trunkboth CHANGE800.txt   # cut after: the branch tip records 100644
+  br="feature/$SB_PREFIX-800-trunkboth"
+  [ "$(git -C "$SB_WORK" ls-tree "$br" scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: (f) the branch tip does not record 100644"
+  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-800" 2>&1 )"; rc=$?
+  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+  _grb_common f
+  printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null && cf "(f) the gate checkout is on the trunk and the Next says to commit on the branch: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F "lands on $SB_TRUNK" >/dev/null || cf "(f) the Next does not say the bit lands on $SB_TRUNK: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F "operator's act: file it through ./scripts/ask.sh" >/dev/null || cf "(f) the trunk commit is not named the operator's act: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -qE '^ *git add --chmod=\+x scripts/verify\.sh$' || cf "(f) the Next does not give the bare  git add --chmod=+x scripts/verify.sh  step: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  assert_landing_untouched "(f)" "$SB_PREFIX-800" trunkboth "$br" CHANGE800.txt
+
+  finish "finish-pr: a gate runner that is there without its executable bit refuses before anything destructive, names the restore by the mode HEAD records and the ref it is on, prints cd and a bare git command, and never says to write a runner"
   teardown
 }
 

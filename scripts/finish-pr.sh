@@ -749,22 +749,52 @@ if [ "$ALLOW_STUB" != "true" ]; then
     • restore it on the branch (git fetch ${KWT_REMOTE} && git checkout ${KWT_REMOTE}/${DEFAULT_BRANCH} -- scripts/verify.sh, commit, push), then re-run
     • or gate from a worktree that has it: ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>"
     elif [ -n "$_gate_noexec" ]; then
+      # The routes are printed as  cd <checkout>  and then a bare git command, the spelling the unattended profile allows (it allows no  git -C  form), and
+      # `git add --chmod=+x` records the bit for a tracked and an untracked file alike, and under core.fileMode=false. Which route: a link names its target; a
+      # HEAD that records 100755 lost the bit in this checkout; otherwise the bit is committed where the gate checkout's HEAD is: on the card's branch, a
+      # commit there; on any other ref (the main checkout is often on the trunk), a commit on the trunk is the operator's act, or, when the branch tip already
+      # records the bit, gating from a checkout of the branch.
       _gate_mode="$(git -C "$GATE_WORKTREE" ls-tree HEAD -- scripts/verify.sh 2>/dev/null | cut -c1-6)"
-      if [ "$_gate_mode" = 100755 ]; then
-        _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_head:0:9}) records it executable (100755): the bit was lost in
-  this checkout (an unpack, a copy). Do NOT write a new runner over it; restore the committed copy, which brings the bit back:
-        git -C '$GATE_WORKTREE' checkout -- scripts/verify.sh
-  That also drops any edit to the file. Under core.fileMode=false git does not see the bit and leaves the file as it is; set it on the
-  file there (chmod +x scripts/verify.sh, the operator's act: file it through ./scripts/ask.sh and carry on). Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
+      _gate_on="$(git -C "$GATE_WORKTREE" symbolic-ref -q --short HEAD 2>/dev/null || true)"
+      _gate_ref="${_gate_on:+'$_gate_on'}"; _gate_ref="${_gate_ref:-detached at ${_gate_head:0:9}}"
+      _gate_cd="cd $(kwt__sq "$GATE_WORKTREE")"
+      _gate_fm="Under core.fileMode=false git does not see the bit on the file; set it there with  chmod +x scripts/verify.sh  (the operator's act: file it through ./scripts/ask.sh and carry on)."
+      if [ -L "$_gate_v" ]; then
+        _gate_tgt="$(ls -ld "$_gate_v" 2>/dev/null | sed -n 's/^.* -> //p')"
+        _gate_next="Next: scripts/verify.sh in the gate checkout $(kwt__sq "$GATE_WORKTREE") is a symbolic link to $(kwt__sq "${_gate_tgt:-<unreadable>}"), and that file
+  is not executable. The bit belongs on the file the link names: restore it there, or point the link at the runner. Do NOT write a new runner
+  over it. Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
+      elif [ "$_gate_mode" = 100755 ]; then
+        _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_ref}) records it executable (100755): the bit was lost in
+  this checkout (an unpack, a copy). Do NOT write a new runner over it; restore the committed copy, which brings the bit back (and drops any
+  edit to the file):
+        ${_gate_cd}
+        git checkout -- scripts/verify.sh
+  ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
+      elif [ -n "$_gate_on" ] && [ "$_gate_on" = "$BRANCH" ]; then
+        _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_ref}, the card's branch) records it without its executable bit
+  (${_gate_mode:-not committed}; under core.fileMode=false  git add  records a new file as 100644). Do NOT write a new runner over it; record the
+  bit and commit it on '${BRANCH}':
+        ${_gate_cd}
+        git add --chmod=+x scripts/verify.sh
+  then commit that and push the branch; the commit holds the bit and the file does not, so  git checkout -- scripts/verify.sh  there sets it on
+  the file. ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}. The pre-merge gate runs the copy the branch tip commits, so the bit must
+  be in the commit, not only on this file."
+      elif [ "$(git -C "$MAIN_ROOT" ls-tree "$QA_READ_FULL" -- scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ]; then
+        _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_ref}, not the card's branch '${BRANCH}') records it without
+  its executable bit (${_gate_mode:-not committed}); the branch tip (${QA_READ_FULL:0:9}) records it executable. Do NOT write a new runner over
+  it; gate from a checkout of the branch:
+        ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <a checkout of '${BRANCH}'>"
       else
-        _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_head:0:9}) records it without its executable bit
-  (${_gate_mode:-not committed}; under core.fileMode=false  git add  records a new file as 100644). Do NOT write a new runner over it; record
-  the bit and commit it on the branch '${BRANCH}':
-        git -C '$GATE_WORKTREE' update-index --chmod=+x scripts/verify.sh
-  then commit that and push the branch. The index now holds the bit and the file does not:  git -C '$GATE_WORKTREE' checkout -- scripts/verify.sh
-  sets it on the file (under core.fileMode=false, chmod +x scripts/verify.sh there, the operator's act: file it through ./scripts/ask.sh and
-  carry on). Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}. The pre-merge gate runs the copy the branch tip commits, so the bit must be in the
-  commit, not only on this file."
+        _gate_trcd="cd <a checkout of '${DEFAULT_BRANCH}'>"; [ "$_gate_on" != "$DEFAULT_BRANCH" ] || _gate_trcd="$_gate_cd"
+        _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_ref}, not the card's branch '${BRANCH}') records it without
+  its executable bit (${_gate_mode:-not committed}), and so does the branch tip (${QA_READ_FULL:0:9}). Do NOT write a new runner over it. The bit
+  lands on ${DEFAULT_BRANCH} as a commit made where ${DEFAULT_BRANCH} is checked out, and pushed: the operator's act: file it through ./scripts/ask.sh
+  and carry on. Its steps:
+        ${_gate_trcd}
+        git add --chmod=+x scripts/verify.sh
+  then commit that on ${DEFAULT_BRANCH} and push it (./scripts/register-commit.sh cannot carry it: it lands content, and this is a mode). ${_gate_fm}
+  Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       fi
     elif [ -n "$_gate_absent" ]; then
       _gate_next="Next: there is no usable gate here at all. The gate runner is a HARD landing

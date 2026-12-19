@@ -242,6 +242,7 @@ kit_mutant_gate() {
 # landing or a move started there would read a correct mutant as no patch at all.
 _mut_check_patch() {
   local repo="$1" p="$2" nm="$3" ids="$4" tg="$5" lines a d f
+  case "$p" in /*) ;; *) p="$PWD/$p" ;; esac   # `git -C` reads a relative path from <repo>: a relative TMPDIR would name another file
   _MUT_PROB=""; _MUT_AC="$(_mut_field "$p" AC)"; _MUT_BOUNDARY="$(_mut_field "$p" Boundary)"; _MUT_EXPECT="$(_mut_field "$p" Expect)"
   # One surrounding pair of double quotes is not part of the text (dev/evidence/README.md writes the example quoted): what is left is matched literally.
   case "$_MUT_EXPECT" in \"*\") _MUT_EXPECT="${_MUT_EXPECT#\"}"; _MUT_EXPECT="${_MUT_EXPECT%\"}" ;; esac
