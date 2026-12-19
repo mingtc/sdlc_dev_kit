@@ -242,8 +242,9 @@ case_register_commit_says_once_that_the_checkout_holds_copies_of_many_landed_pat
   git -C "$wt" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
   printf 'three\n' >> "$wt/docs/n1.md"
   rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "edit one" docs/n1.md 2>&1 )" || rc=$?
-  # re-baselined: this copy is byte for byte what landed and differs only from the side worktree's older HEAD, so it is named as such, never as work the trunk lacks
-  printf '%s\n' "$out" | grep -F "Note: your checkout's copy of 'docs/n1.md' is exactly what was landed" | grep -F "(git checkout origin/$SB_TRUNK -- 'docs/n1.md')" >/dev/null \
+  # re-baselined: this copy is byte for byte what landed and differs only from the side worktree's older HEAD, so it is named as such, never as work the trunk lacks;
+  # and re-baselined again: side is a branch of its own, where the clear is the branch's own copy (git checkout HEAD --), which stages nothing
+  printf '%s\n' "$out" | grep -F "Note: your checkout's copy of 'docs/n1.md' is exactly what was landed" | grep -F "(git checkout HEAD -- 'docs/n1.md')" >/dev/null \
     || cf "(b) a single landed path that is exactly what landed lost its per-path line: $(printf '%s' "$out" | grep -F 'Note:' | head -2 | tr '\n' '|')"
   printf '%s\n' "$out" | grep -F 'holds work the trunk lacks' >/dev/null && cf "(b) a copy that is exactly what landed is said to hold work the trunk lacks: $(printf '%s' "$out" | grep -F 'Note:' | tr '\n' '|' | cut -c1-240)"
   # (c) CONTROL: a copy staged as one version and then edited lands the edit; its index holds a version the trunk lacks, so the warning stays
