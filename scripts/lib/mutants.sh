@@ -234,12 +234,15 @@ kit_mutant_gate() {
   return 0
 }
 
-# _mut_check_patch <patch file> <name> <ids or "-"> <test-glob file> — the checks on ONE mutant file that need the file alone (and the card's AC ids, unless <ids> is `-`, as at a
-# commit, where the card is not in hand): the header, `Expect:` not `?`, AC binding, a diff after the header, `git apply --numstat` reading it, no create, delete or rename, no
-# test or gate path, at most 10 changed lines. It sets _MUT_AC, _MUT_BOUNDARY and _MUT_EXPECT, writes <file>.diff and <file>.num, and puts every finding in _MUT_PROB, one
+# _mut_check_patch <repo> <patch file> <name> <ids or "-"> <test-glob file> — the checks on ONE mutant file that need the file alone (and the card's AC ids, unless <ids> is `-`, as
+# at a commit, where the card is not in hand): the header, `Expect:` not `?`, AC binding, a diff after the header, `git apply --numstat` reading it, no create, delete or rename,
+# no test or gate path, at most 10 changed lines. It sets _MUT_AC, _MUT_BOUNDARY and _MUT_EXPECT, writes <file>.diff and <file>.num, and puts every finding in _MUT_PROB, one
 # `  <name>: <reason>` line each. It returns 1 for a fault that leaves nothing to count (the caller does not count the file), 0 otherwise. It runs no mutant.
+# THE PATCH IS READ AT <repo>'S ROOT: `git apply` run in a subdirectory of a work tree applies a patch relative to that subdirectory and skips every path outside it, so a
+# landing or a move started there would read a correct mutant as no patch at all.
 _mut_check_patch() {
-  local p="$1" nm="$2" ids="$3" tg="$4" lines a d f
+  local repo="$1" p="$2" nm="$3" ids="$4" tg="$5" lines a d f
+  case "$p" in /*) ;; *) p="$PWD/$p" ;; esac   # `git -C` reads a relative path from <repo>: a relative TMPDIR would name another file
   _MUT_PROB=""; _MUT_AC="$(_mut_field "$p" AC)"; _MUT_BOUNDARY="$(_mut_field "$p" Boundary)"; _MUT_EXPECT="$(_mut_field "$p" Expect)"
   # One surrounding pair of double quotes is not part of the text (dev/evidence/README.md writes the example quoted): what is left is matched literally.
   case "$_MUT_EXPECT" in \"*\") _MUT_EXPECT="${_MUT_EXPECT#\"}"; _MUT_EXPECT="${_MUT_EXPECT%\"}" ;; esac
@@ -248,8 +251,8 @@ _mut_check_patch() {
   if [ "$ids" != "-" ] && ! grep -qxF -- "$_MUT_AC" <<< "$ids"; then _MUT_PROB="  ${nm}: AC: ${_MUT_AC} is not an AC id on the card"$'\n'; return 1; fi
   sed -n '/^diff --git /,$p' "$p" > "$p.diff"
   [ -s "$p.diff" ] || { _MUT_PROB="  ${nm}: no diff after the header"$'\n'; return 1; }
-  if ! git apply --numstat "$p.diff" > "$p.num" 2>/dev/null || [ ! -s "$p.num" ]; then _MUT_PROB="  ${nm}: git cannot read it as a patch"$'\n'; return 1; fi
-  git apply --summary "$p.diff" 2>/dev/null | grep -E '^ (create|delete|rename) ' > /dev/null && { _MUT_PROB="  ${nm}: creates, deletes or renames a file (a mutant changes lines)"$'\n'; return 1; }
+  if ! git -C "$repo" apply --numstat "$p.diff" > "$p.num" 2>/dev/null || [ ! -s "$p.num" ]; then _MUT_PROB="  ${nm}: git cannot read it as a patch"$'\n'; return 1; fi
+  git -C "$repo" apply --summary "$p.diff" 2>/dev/null | grep -E '^ (create|delete|rename) ' > /dev/null && { _MUT_PROB="  ${nm}: creates, deletes or renames a file (a mutant changes lines)"$'\n'; return 1; }
   lines=0
   while IFS=$'\t' read -r a d f; do
     case "$a$d" in *[!0-9]*) lines=999 ;; *) lines=$((lines + a + d)) ;; esac
@@ -285,7 +288,7 @@ _mut_static() {
     [ -n "$path" ] || continue
     p="$tmp/m-$(printf '%s' "${path##*/}" | tr -c 'A-Za-z0-9._-' '_')"
     git -C "$repo" show "$trunk:$path" > "$p" 2>/dev/null || { bad="${bad}  ${path##*/}: could not be read at the trunk"$'\n'; continue; }
-    _mut_check_patch "$p" "${path##*/}" "$ids" "$tg" || { bad="${bad}${_MUT_PROB}"; continue; }
+    _mut_check_patch "$repo" "$p" "${path##*/}" "$ids" "$tg" || { bad="${bad}${_MUT_PROB}"; continue; }
     bad="${bad}${_MUT_PROB}"
     ac="$_MUT_AC"; boundary="$_MUT_BOUNDARY"; expect="$_MUT_EXPECT"
     printf '%s\t%s\t%s\t%s\n' "$ac" "$path" "$boundary" "$expect" >> "$tmp/ac-count"
@@ -464,7 +467,7 @@ kit_mutant_staged() {
     [ -n "$path" ] || continue
     p="$tmp/m-$(printf '%s' "${path##*/}" | tr -c 'A-Za-z0-9._-' '_')"
     git -C "$repo" show ":$path" > "$p" 2>/dev/null || { printf '  %s: could not be read from the index\n' "${path##*/}" >> "$tmp/bad"; continue; }
-    ( GIT_CEILING_DIRECTORIES="$tmp"; export GIT_CEILING_DIRECTORIES; _mut_check_patch "$p" "${path##*/}" - "$tg"; printf '%s' "$_MUT_PROB" >> "$tmp/bad" ) || true
+    ( GIT_CEILING_DIRECTORIES="$tmp"; export GIT_CEILING_DIRECTORIES; _mut_check_patch "$repo" "$p" "${path##*/}" - "$tg"; printf '%s' "$_MUT_PROB" >> "$tmp/bad" ) || true
   done <<MUT_STAGED_EOF
 $names
 MUT_STAGED_EOF
