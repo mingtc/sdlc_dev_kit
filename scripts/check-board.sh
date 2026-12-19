@@ -2683,14 +2683,14 @@ fi
 #     the other way: a LIVE register entry that CONSTRAINS a PRD but that PRD never cites
 #     (`pm.md`'s fork/fact rule). Keyed as "cited BY THE PRD it constrains", not "cited anywhere".
 #     An entry marked CROSS_CUTTING_MARKER (`[cross-cutting]`, at the head of its Ruling field) is
-#     exempt. The check is lib/board-properties.sh's kit_bp_reverse_coverage, the one
+#     exempt, and one named in the `forks:` of a card whose `prd:` is `n/a` is anchored there. The check is lib/board-properties.sh's kit_bp_reverse_coverage, the one
 #     implementation a landing also calls.
 #     REPORT ONLY here, like (k)/(m)/(n)/(o)/(q): this arm cannot tell "not this PRD's domain"
-#     from "missed" for an entry that is neither cited nor marked exempt, so it never sets
+#     from "missed" for an entry that is neither cited, nor marked exempt, nor anchored, so it never sets
 #     `drift`. A landing that changes `requirements/` refuses an entry it newly leaves uncited.
 # ---------------------------------------------------------------------------
 echo
-echo "[r] Declared reverse coverage — a PRD cites the entry that constrains it, or it is \`[cross-cutting]\` (reports only; a landing refuses a finding it introduces) — $(cb_src):"
+echo "[r] Declared reverse coverage — a PRD cites the entry that constrains it, it is \`[cross-cutting]\`, or a lite card's forks: names it (reports only; a landing refuses a finding it introduces) — $(cb_src):"
 if cb_bp_loaded && [ -z "$PRD_SURFACE" ]; then
   echo "      – PRD_PREFIX is not readable in this source's scripts/config.sh, so there is no PRD surface to read — this arm did not run  (skipped)"
 elif cb_bp_loaded; then

@@ -40,7 +40,7 @@ Start: a vague ask, an open question, or stakeholder feedback. End: issue files 
 
 *When a ruling of yours overturns part of a PRD or story*, annotate the PRD's frontmatter `superseded_in_part: [<issue-id> → <section>]` in the same change (format and ethic: [`supersession.md`](../../process/doctrine/supersession.md) § A.2); a ruling that overturns any recorded conclusion is not done until the predecessor carries its stamp ([`staleness.md`](../../process/doctrine/staleness.md)). **Every ruling made in this hat gets its entry in the decision register in that same change** ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6; the shape: [`requirements/DECISIONS.md`](../../requirements/DECISIONS.md)).
 
-Fork or fact? A *fork* (two defensible answers existed, one was chosen) is a `D-NN` in the register; a *fact* (what the product does changed, no fork) amends the PRD. Diagnostic, for any reading including a card's AC: *could a competent stranger, reading only the source text, arrive at a different answer and be reasonable?* Yes → fork. A fork that constrains a requirement gets both the register entry and the PRD citing it as `[decision: D-NN]` in its § Decision Log (a citation list, never a second copy of the ruling); a fork that binds the whole project is marked `[cross-cutting]` instead (`requirements/DECISIONS.md` § *Which decisions live HERE*).
+Fork or fact? A *fork* (two defensible answers existed, one was chosen) is a `D-NN` in the register; a *fact* (what the product does changed, no fork) amends the PRD. Diagnostic, for any reading including a card's AC: *could a competent stranger, reading only the source text, arrive at a different answer and be reasonable?* Yes → fork. A fork that constrains a requirement gets both the register entry and the PRD citing it as `[decision: D-NN]` in its § Decision Log (a citation list, never a second copy of the ruling); a fork that binds the whole project is marked `[cross-cutting]` instead (`requirements/DECISIONS.md` § *Which decisions live HERE*); a lite card's (`prd: n/a`) is anchored by its own `forks:` (`check-board.sh` arm `[r]`).
 
 Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it resolved; `finish-pr.sh` refuses a landing where it is absent, malformed, names an id that is not a live entry, or misses a fork the branch itself shows ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6 lists the evidence). End each entry's Provenance with the work item that resolved it, or `no work item`; commit it with `./scripts/register-commit.sh` from a checkout at the trunk tip, then clear any copy the landing's Note names, or a pull is refused. The check catches an unrouted fork; judging whether a reading is a fork stays yours.
 
@@ -78,7 +78,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 
 ## Handoff to Dev
 
-Dev picks up the issue file, its PRD, PROJECT.md § Build order and § Quality bar, and recent `progress.md` decisions. The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
+What Dev reads is [dev.md](dev.md)'s to say. The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
 
 ## Project duties
 

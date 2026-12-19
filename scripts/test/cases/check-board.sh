@@ -1563,6 +1563,85 @@ EOF
 }
 
 # =============================================================================
+# CASE — ARM (r): A LITE CARD'S `forks:` ANCHORS A RULING NO PRD CAN CITE.
+#
+# A card on the lite path (`prd: n/a`) has no PRD, so a ruling it resolves can be cited by none,
+# and arm (r) warned on it forever. The card's `forks:` is the decision's anchor there. Rows:
+#   D-30 — named in the `forks:` of a card whose `prd:` is n/a          → must NOT fire.
+#   D-31 — named in the `forks:` of a card whose `prd:` names a PRD     → MUST fire (its PRD should cite it).
+#   D-32 — named in no card's `forks:`, only in a lite card's prose     → MUST fire (prose is not the field).
+# The ablation removes the reader from the sandbox's copy of the library, and D-30 must fire again.
+# =============================================================================
+# _cb_r_set_card_fields <card> <prd value> <forks value> — gives a seeded card a prd: line after its type:,
+# and its forks: value.
+_cb_r_set_card_fields() {
+  awk -v p="$2" -v k="$3" '/^forks: none$/ { print "forks: " k; next } { print } /^type: / { print "prd: " p }' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+case_check_board_reverse_coverage_reads_a_lite_cards_forks() {
+  cf_reset
+  make_sandbox
+  local registers reg_path reg_mark out lite prd
+  registers="$(cb_default REGISTERS)"
+  [ -n "$registers" ] || { cf "could not derive REGISTERS from the defaults block"; finish "arm (r): a lite card's forks: anchors a ruling"; teardown; return; }
+  reg_path="${registers%%|*}"
+  reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
+  mkdir -p "$SB_WORK/$(dirname "$reg_path")" "$SB_WORK/requirements"
+  cat > "$SB_WORK/$reg_path" <<EOF
+# DECISIONS
+## A. Bucket
+${reg_mark}D-30 — resolved on a lite card
+**Ruling.** The export keeps the source's column order.
+**Why.** The one reader of it diffs by position.
+**Provenance.** Dev, lite card.
+
+${reg_mark}D-31 — resolved on a card that has a PRD
+**Ruling.** Empty rows are dropped before the count.
+**Why.** The count is of entries, not of lines.
+**Provenance.** Dev, PRD'd card.
+
+${reg_mark}D-32 — named only in a lite card's prose
+**Ruling.** A dated row sorts before an undated one.
+**Why.** Undated rows are drafts.
+**Provenance.** PM session.
+EOF
+  printf '# PRD-001 — rota\n\n## Decision Log\n- none yet\n' > "$SB_WORK/requirements/PRD-001-rota.md"
+  seed_issue done "$SB_PREFIX-540" lite-export chore "Export order"
+  seed_issue done "$SB_PREFIX-541" prd-count chore "Count rule"
+  lite="$SB_WORK/progress/done/$SB_PREFIX-540-lite-export.md"
+  prd="$SB_WORK/progress/done/$SB_PREFIX-541-prd-count.md"
+  _cb_r_set_card_fields "$lite" n/a '[D-30]'
+  _cb_r_set_card_fields "$prd" PRD-001 '[D-31]'
+  printf '\n- 2026-01-02 [Dev] D-32 came up here and was settled in a PM session.\n' >> "$lite"
+  grep -qx 'prd: n/a' "$lite" && grep -qx 'forks: \[D-30\]' "$lite" && grep -qx 'prd: PRD-001' "$prd" && grep -qx 'forks: \[D-31\]' "$prd" \
+    || _fixture_die "${FUNCNAME[0]}: the seeded cards did not take their prd: and forks: lines"
+  publish_sandbox
+
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep '^\[r\]' >/dev/null || cf "no [r] section in the report: $out"
+  printf '%s\n' "$out" | _cb_r_section | grep '⚠' | grep -w 'D-30' >/dev/null \
+    && cf "D-30, named in the forks: of a card whose prd: is n/a, was reported: $(printf '%s\n' "$out" | _cb_r_section)"
+  printf '%s\n' "$out" | _cb_r_section | grep -E '⚠ D-31 is not cited by any PRD' >/dev/null \
+    || cf "D-31, in the forks: of a card that has a PRD, was not reported: its PRD should cite it: $(printf '%s\n' "$out" | _cb_r_section)"
+  printf '%s\n' "$out" | _cb_r_section | grep -E '⚠ D-32 is not cited by any PRD' >/dev/null \
+    || cf "D-32, named only in a lite card's prose, was not reported: prose is not the forks: field: $(printf '%s\n' "$out" | _cb_r_section)"
+  printf '%s\n' "$out" | _cb_r_section | grep -E '1 anchored by the forks: of a card with prd: n/a' >/dev/null \
+    || cf "the arm's population line does not count the one id a lite card's forks: anchors: $(printf '%s\n' "$out" | _cb_r_section)"
+
+  # --- ABLATION: the reader taken out of the sandbox's library, and D-30 fires again ----------
+  local lib="$SB_WORK/scripts/lib/board-properties.sh"
+  grep -q '# BEGIN lite-forks anchor' "$lib" && grep -q '# END lite-forks anchor' "$lib" \
+    || cf "(control) no lite-forks anchor seam in board-properties.sh, so the ablation cannot run"
+  sed -i.bak '/# BEGIN lite-forks anchor/,/# END lite-forks anchor/d' "$lib"; rm -f "$lib.bak"
+  bash -n "$lib" || cf "(control) the ablated board-properties.sh no longer parses"
+  out="$(cb_run)"
+  printf '%s\n' "$out" | _cb_r_section | grep -E '⚠ D-30 is not cited by any PRD' >/dev/null \
+    || cf "(control) with the reader taken out, D-30 was still silent, so its silence is not this reader's: $(printf '%s\n' "$out" | _cb_r_section)"
+
+  finish "arm (r): an id in the forks: of a card whose prd: is n/a is anchored and silent; one in a PRD'd card's forks:, and one only in a lite card's prose, still warn; the population line counts it; ablation-proven"
+  teardown
+}
+
+# =============================================================================
 # CASE — ARM (a): AN ARROW IS A DECLARATION, A BACKTICK IS A MENTION.
 #
 # A move entry such as
