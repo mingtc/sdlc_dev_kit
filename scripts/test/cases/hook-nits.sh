@@ -413,3 +413,76 @@ case_an_empty_hat_file_declares_no_hat() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — A SECOND SESSION'S START SAYS WHICH HAT IT CLEARED, AND THE NO-HAT REFUSALS NAME THAT CAUSE.
+# The hat file is one per checkout, and session-start.sh cannot tell a session started beside a live one from a successor:
+# the second session's start deleted the first one's declaration in silence, and the first session's next commit or edit was
+# refused with a Next that said only to declare a hat (which then took the second one's). The start still clears the file
+# (a declaration does not outlive its session); it now says what it cleared, and the two refusals name the cause and the route.
+#   (a) a start over `PM board` prints the cleared hat and the worktree route, and the file is gone; (b) over a blank file and
+#   (c) over no file it prints no such line; (d) a resume keeps the file and prints nothing;
+#   (e) pre-commit with no hat file names another session's start and `git worktree add`; (f) with an empty one it does not;
+#   (g) require-role.sh with no hat file names them; (h) with an empty one it does not.
+# =============================================================================
+case_a_second_sessions_start_says_which_hat_it_cleared_and_the_no_hat_refusals_name_that_cause() {
+  cf_reset
+  local L="session-start.sh prints the hat it clears and the worktree route, and still deletes the file (a CR or a future mtime printing neither a CR nor an age); pre-commit's and require-role.sh's no-hat refusals name another session's start and a worktree each when the file is absent, and not when it is empty; and the sequence itself: a second start in a declared checkout, then the first session's commit"
+  make_sandbox
+  local hook="$SB_WORK/scripts/hooks/session-start.sh" rr="$SB_WORK/scripts/hooks/require-role.sh" pc="$SB_WORK/scripts/githooks/pre-commit"
+  local rel root="$SB_TMP/hn-2s" out rc payload cause='another session started in this checkout'
+  if [ ! -f "$hook" ] || [ ! -x "$rr" ] || [ ! -x "$pc" ]; then skp "$L" "session-start.sh, require-role.sh or pre-commit absent"; teardown; return; fi
+  rel="$(_sandbox_hat_file)"
+  [ -n "$rel" ] || _fixture_die "hook-nits.sh: scripts/lib/hat-file.sh declares no KIT_HAT_FILE_REL"
+  mkdir -p "$root/scripts/lib" "$root/$(dirname "$rel")"; cp "$SB_WORK/scripts/lib/hat-file.sh" "$root/scripts/lib/hat-file.sh"
+  _hn_start() { printf '{"session_id":"%s","source":"%s"}\n' "$1" "$2" | CLAUDE_PROJECT_DIR="$root" bash "$hook" 2>&1; }
+  printf 'PM board\n' > "$root/$rel"
+  out="$(_hn_start bbbb startup)"
+  case "$out" in *'cleared the hat `PM board`'*'git worktree add'*'role-gate.md § 2'*) : ;; *) cf "(a) a start over a declared hat did not say which it cleared and the worktree route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  [ ! -e "$root/$rel" ] || cf "(a) the hat file survived a fresh start (a declaration must not outlive its session)"
+  printf ' \n\n' > "$root/$rel"
+  out="$(_hn_start cccc startup)"
+  case "$out" in *cleared*) cf "(b) a start over a blank hat file said it cleared a hat: $out" ;; esac
+  [ ! -e "$root/$rel" ] || cf "(b) a blank hat file survived a fresh start"
+  out="$(_hn_start dddd startup)"
+  case "$out" in *cleared*) cf "(c) a start with no hat file said it cleared a hat: $out" ;; esac
+  printf 'Dev X\n' > "$root/$rel"
+  out="$(_hn_start dddd resume)"
+  case "$out" in *cleared*) cf "(d) a resume said it cleared a hat: $out" ;; esac
+  [ -e "$root/$rel" ] || cf "(d) a resume cleared the hat file"
+  printf 'Dev Y\r\n' > "$root/$rel"
+  out="$(_hn_start eeee startup)"
+  case "$out" in *'cleared the hat `Dev Y` declared'*) : ;; *) cf "(i) a CRLF hat file's Note does not name the hat without its CR: $(printf '%s' "$out" | tr '\r\n' '^|' | cut -c1-300)" ;; esac
+  printf 'Dev Z\n' > "$root/$rel"; touch -t 203001010000 "$root/$rel"
+  out="$(_hn_start ffff startup)"
+  case "$out" in *'cleared the hat `Dev Z`'*) : ;; *) cf "(j) a start over a future-dated hat file did not say which it cleared: $out" ;; esac
+  case "$out" in *' ago'*) cf "(j) a future-dated hat file's Note printed an age: $out" ;; esac
+  publish_sandbox
+  payload="$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s/x.txt"},"cwd":"%s"}' "$SB_WORK" "$SB_WORK")"
+  echo x >> "$SB_WORK/ARCHIVE.md"; git -C "$SB_WORK" add ARCHIVE.md
+  rm -f "$SB_WORK/$rel"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_COMMIT_HAT "$pc" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(e) pre-commit accepted a commit with no hat file"
+  case "$out" in *"$cause"*'git worktree add'*) : ;; *) cf "(e) pre-commit's no-hat refusal does not name another session's start and a worktree each: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  rc=0; out="$(printf '%s' "$payload" | env CLAUDE_PROJECT_DIR="$SB_WORK" "$rr" 2>&1)" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(g) require-role.sh exited $rc with no hat file, want 2"
+  case "$out" in *"$cause"*'git worktree add'*) : ;; *) cf "(g) require-role.sh's no-hat refusal does not name another session's start and a worktree each: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  mkdir -p "$SB_WORK/$(dirname "$rel")"; : > "$SB_WORK/$rel"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_COMMIT_HAT "$pc" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(f) pre-commit accepted a commit under an empty hat file"
+  case "$out" in *"$cause"*) cf "(f) pre-commit named another session's start for an empty hat file, which no start leaves" ;; esac
+  rc=0; out="$(printf '%s' "$payload" | env CLAUDE_PROJECT_DIR="$SB_WORK" "$rr" 2>&1)" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(h) require-role.sh exited $rc with an empty hat file, want 2"
+  case "$out" in *"$cause"*) cf "(h) require-role.sh named another session's start for an empty hat file, which no start leaves" ;; esac
+  # (k) the sequence itself, in one checkout: A starts and declares, B starts (clearing it), A commits
+  rm -f "$SB_WORK/$rel"
+  printf '{"session_id":"aaaa","source":"startup"}\n' | CLAUDE_PROJECT_DIR="$SB_WORK" bash "$SB_WORK/scripts/hooks/session-start.sh" >/dev/null 2>&1
+  printf 'Dev A\n' > "$SB_WORK/$rel"
+  out="$(printf '{"session_id":"bbbb","source":"startup"}\n' | CLAUDE_PROJECT_DIR="$SB_WORK" bash "$SB_WORK/scripts/hooks/session-start.sh" 2>&1)"
+  case "$out" in *'cleared the hat `Dev A`'*'git worktree add'*) : ;; *) cf "(k) B's start in A's checkout did not say it cleared A's hat: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_COMMIT_HAT "$pc" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(k) A's commit passed after B's start cleared its hat"
+  case "$out" in *"$cause"*'git worktree add'*) : ;; *) cf "(k) A's refusal after B's start does not name another session's start and a worktree each: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  finish "$L"
+  teardown
+}

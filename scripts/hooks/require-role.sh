@@ -137,6 +137,10 @@ else
     (or — ONLY when the operator explicitly waived the hat —
      none — operator override: <reason>)"
   msg4="  Then retry the edit. Read-only work needs no role; paths outside the repo are never gated."
+  # A declaration that was there and is gone: another session's start in this checkout clears it (session-start.sh).
+  [ -e "$ROLE_FILE" ] || msg4="$msg4
+  If this session had declared one, another session started in this checkout and its start cleared it: move one of the two to its
+  own worktree (git worktree add <dir>), whose hat file is its own (process/contracts/role-gate.md § 2), then declare."
 fi
 msg2="  Target: $abs"
 if command -v kit_refuse >/dev/null 2>&1; then
