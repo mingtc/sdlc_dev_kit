@@ -1110,6 +1110,9 @@ fi
 #     it and needs the reflog; the arm says so at its foot.
 #     The main worktree is found through --git-common-dir, so the arm is correct from a linked
 #     worktree. It skips, never warns, when .kanban-wt or the remote ref is absent.
+#     It never fetches: <remote>/<trunk> is read as last fetched, so a push the remote accepted after that (a client
+#     killed before it wrote the tracking ref) still counts as ahead. [f2] says "as of the last fetch" and its Next
+#     gives the fetch and the re-run; it cannot know the remote's tip offline, and a report does no network read.
 # ---------------------------------------------------------------------------
 echo
 # The main worktree's root: the parent of the COMMON git dir, which is identical from
@@ -1219,8 +1222,8 @@ if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/
   if [ -n "$def" ] && git -C "$kwt_dir" rev-parse --verify --quiet "$remote/$def" >/dev/null 2>&1; then
     ahead="$(git -C "$kwt_dir" rev-list --count "$remote/$def..HEAD" 2>/dev/null || echo 0)"
     if [ "${ahead:-0}" -gt 0 ]; then
-      echo "      [f2] .kanban-wt: HEAD is $ahead commit(s) AHEAD of $remote/$def  ⚠ a board move committed and not pushed — read from: WORKING TREE at $kwt_dir"
-      echo "           Next: read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on. The operator's criterion for publishing: an op of yours failed and named every one of them, so name that op in the ask, with the commands it printed; if you saw none fail, ask that none be published or discarded (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
+      echo "      [f2] .kanban-wt: HEAD is $ahead commit(s) AHEAD of $remote/$def as of the last fetch  ⚠ a board move committed and not on $remote/$def as this checkout last saw it — read from: WORKING TREE at $kwt_dir"
+      echo "           Next: this arm does not fetch, so a push the remote accepted after the last fetch (one whose client was killed before it recorded it, too) is not seen here: git fetch $remote $def, then re-run. If they are still listed, read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on. The operator's criterion for publishing: an op of yours failed and named every one of them, so name that op in the ask, with the commands it printed; if you saw none fail, ask that none be published or discarded (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
       drift=1
     else
       echo "      [f2] .kanban-wt: 0 commit(s) ahead of $remote/$def  ✓ — read from: WORKING TREE at $kwt_dir"
