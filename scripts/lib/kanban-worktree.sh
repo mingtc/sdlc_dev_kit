@@ -1175,7 +1175,7 @@ KWT_FFERR_EOF
           else
             _lc_dl="$_lc_dl$_lc_r"$'\n'; _lc_ndl=$((_lc_ndl + 1))
           fi
-        done < <({ git -C "$MAIN_ROOT" diff --name-only -z; git -C "$MAIN_ROOT" diff --cached --name-only -z; } 2>/dev/null)
+        done < <({ git -C "$MAIN_ROOT" diff --name-only --no-renames -z; git -C "$MAIN_ROOT" diff --cached --name-only --no-renames -z; } 2>/dev/null)
       fi
       local _lc_q _lc_l
       if [ "$_lc_nmv" -gt 0 ]; then
@@ -1183,9 +1183,9 @@ KWT_FFERR_EOF
         while IFS= read -r _lc_o; do
           [ -n "$_lc_o" ] || continue
           _lc_n="$(printf '%s' "$_lc_mvmap" | awk -F'\t' -v o="$_lc_o" '$1 == o { print $2; exit }')"
-          _lc_l="$_lc_l $(kwt__sq "$_lc_o") (now $(kwt__sq "$_lc_n"))"; _lc_q="$_lc_q $(kwt__sq "$_lc_o")"
+          _lc_l="$_lc_l $(kwt__sq "$_lc_o") (now $(kwt__sq "$_lc_n"); the trunk's copy:  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_lc_n") )"; _lc_q="$_lc_q $(kwt__sq "$_lc_o")"
         done <<< "$_lc_mv"
-        _lc_otht="$_lc_otht Its edit of$_lc_l is at a path the trunk has since moved: re-apply it at the new path and land it (./scripts/register-commit.sh), then clear the old one with  git checkout HEAD --$_lc_q  ."
+        _lc_otht="$_lc_otht Its edit of$_lc_l is at a path the trunk has since moved: re-apply it to the trunk's copy at the new path and land it (./scripts/register-commit.sh), then clear the old one with  git checkout HEAD --$_lc_q  ."
       fi
       if [ "$_lc_ndl" -gt 0 ]; then
         _lc_l=""; while IFS= read -r _lc_o; do if [ -n "$_lc_o" ]; then _lc_l="$_lc_l $(kwt__sq "$_lc_o")"; fi; done <<< "$_lc_dl"

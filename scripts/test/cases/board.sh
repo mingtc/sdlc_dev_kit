@@ -893,9 +893,26 @@ case_main_checkout_fast_forward_note_names_its_cause() {
     || cf "(c) the local-changes Note does not name the dirty copy ($cold): $(printf '%s' "$out" | grep -F 'left untouched' | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$out" | grep -F 'left untouched' | grep -F "'$cnew'" >/dev/null \
     || cf "(c) the local-changes Note does not name the path the trunk now holds the card at ($cnew): $(printf '%s' "$out" | grep -F 'left untouched' | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep -F 'left untouched' | grep -F "git show 'origin/$SB_TRUNK:$cnew'" >/dev/null \
+    || cf "(c) the local-changes Note does not name how to read the trunk's copy at the new path (git show 'origin/$SB_TRUNK:$cnew'): $(printf '%s' "$out" | grep -F 'left untouched' | tr '\n' '|' | cut -c1-500)"
   grep -F 'an edit left in the main checkout' "$SB_WORK/$cold" >/dev/null || cf "(c) the dirty copy was changed or removed"
 
-  finish "a landing fast-forwards a main checkout whose untracked copy holds exactly what was landed, names a differing one as the cause with a route the profile allows and leaves it alone, reports a checkout holding commits the trunk lacks as diverged, and names a dirty copy of a path a move took away, with the path it went to"
+  # (d) the main checkout holds a STAGED RENAME of a tracked file the trunk keeps: the Note names the old path (a rename-detecting diff named only the new
+  # one, which HEAD lacks, so the path that stops the fast-forward went unnamed).
+  git -C "$SB_WORK" checkout -q -- "$cold" 2>/dev/null; git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  printf 'a note the trunk keeps\n' > "$SB_WORK/n2-kept.md"; git -C "$SB_WORK" add n2-kept.md
+  sbcommit -q -m "[PM] a note the trunk keeps" && git -C "$SB_WORK" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: (d) could not publish the note"
+  git -C "$SB_WORK" mv n2-kept.md n2-renamed.md || _fixture_die "${FUNCNAME[0]}: (d) could not stage the rename"
+  printf 'a note landed from the main checkout\n' > "$SB_WORK/n2-landed.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record a note beside a staged rename" n2-landed.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (d) the landing beside a staged rename exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'left untouched' >/dev/null || _fixture_die "${FUNCNAME[0]}: (d) the main checkout was not left untouched, so the premise is gone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'left untouched' | grep -F "'n2-kept.md'" >/dev/null \
+    || cf "(d) the local-changes Note does not name the old path of a staged rename (n2-kept.md): $(printf '%s' "$out" | grep -F 'left untouched' | tr '\n' '|' | cut -c1-500)"
+
+  finish "a landing fast-forwards a main checkout whose untracked copy holds exactly what was landed, names a differing one as the cause with a route the profile allows and leaves it alone, reports a checkout holding commits the trunk lacks as diverged, names a dirty copy of a path a move took away, with the path it went to and how to read the trunk's copy there, and names the old path of a staged rename"
   teardown
 }
 
@@ -962,6 +979,20 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
     || cf "(a2) after the named route the pull is still refused"
   [ -z "$(git -C "$wt" status --porcelain -- requirements-register.md)" ] \
     || cf "(a2) the pull left the path modified: $(git -C "$wt" status --porcelain -- requirements-register.md)"
+
+  # (a3) the same edit at a DETACHED HEAD: the same HEAD route, with the reason worded for a detached HEAD, not for a branch.
+  git -C "$wt" checkout -q --detach || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: could not detach the linked worktree"
+  printf 'D-04: answered detached\n' >> "$wt/requirements-register.md"
+  rc=0; out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-04" requirements-register.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: the detached landing exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in
+    *"$hroute 'requirements-register.md')"*'detached HEAD'*) : ;;
+    *) cf "(a3) at a detached HEAD the Note does not give the HEAD route with a detached HEAD's reason: $(printf '%s' "$out" | grep -F 'Note:' | tr '\n' '|' | cut -c1-400)" ;;
+  esac
+  case "$out" in *'on this branch'*) cf "(a3) at a detached HEAD the Note says 'on this branch'" ;; esac
+  git -C "$wt" checkout -q -- requirements-register.md
+  git -C "$wt" checkout -q side || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: could not return the linked worktree to side"
+  git -C "$wt" merge -q --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: could not level side after (a3)"
 
   # (b) a new file, untracked in the linked worktree, then landed: a path that checkout's HEAD lacks, holding exactly the landed blob. It is cleared, with a line
   # that names it; `git checkout <remote>/<trunk> -- <path>` would STAGE it there, and a staged add outlives the trunk moving the path, so no note prints it.
@@ -1977,7 +2008,7 @@ case_pre_commit_judges_an_amend_on_the_commit_being_made() {
 # =============================================================================
 case_pre_commit_passes_a_commit_that_only_puts_a_card_back_as_the_merge_base_had_it() {
   cf_reset
-  local L="pre-commit passes a commit off the trunk whose every path is a card put back to the merge base's blob (r), and refuses a card with other content (x), a non-card path put back (y), a card path the base lacks (w) and a mix (m)"
+  local L="pre-commit passes a commit off the trunk whose every path is a card put back to the merge base's blob and mode (r), and refuses a card with other content (x), a non-card path put back (y), a card path the base lacks (w), a mix (m), the card's blob with another mode (z), a deletion (d), a branch with no merge base (o), and a put-back to a stale remote ref's base that reverts a card edit merged from the local trunk (n), while a local trunk left behind the remote does not refuse a put-back to the remote's base (s)"
   make_sandbox
   local hook="$SB_WORK/scripts/githooks/pre-commit" cfg="$SB_WORK/scripts/config.sh"
   [ -x "$hook" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
@@ -2023,12 +2054,79 @@ case_pre_commit_passes_a_commit_that_only_puts_a_card_back_as_the_merge_base_had
   [ "$rc" -ne 0 ] || cf "(m) a commit of the card put back beside a non-card path was ACCEPTED"
   _pcb_unstage
 
+  # (z) the card put back to the merge base's blob with another mode (an executable bit; a link to the same bytes): refused as metadata, both.
+  git -C "$SB_WORK" checkout -q "$mb" -- "$card"; git -C "$SB_WORK" update-index --chmod=+x -- "$card"
+  _pcb_commit "the card put back with an executable bit"
+  [ "$rc" -ne 0 ] || cf "(z) a commit of the card put back to the merge base's blob as 100755 was ACCEPTED: $(git -C "$SB_WORK" ls-tree HEAD -- "$card")"
+  case "$out" in *'only metadata paths'*) : ;; *) cf "(z) the refusal of the card with an executable bit is not the metadata refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  [ "$rc" -ne 0 ] || git -C "$SB_WORK" reset -q --soft HEAD~1
+  _pcb_unstage
+  git -C "$SB_WORK" update-index --add --cacheinfo "120000,$(git -C "$SB_WORK" rev-parse "$mb:$card"),$card"
+  _pcb_commit "the card put back as a link"
+  [ "$rc" -ne 0 ] || cf "(z) a commit of the card put back to the merge base's blob as a link (120000) was ACCEPTED"
+  [ "$rc" -ne 0 ] || git -C "$SB_WORK" reset -q --soft HEAD~1
+  _pcb_unstage
+
+  # (d) the card deleted: refused as metadata.
+  git -C "$SB_WORK" rm -q --cached -- "$card"
+  _pcb_commit "the card deleted"
+  [ "$rc" -ne 0 ] || cf "(d) a commit that deletes the card was ACCEPTED"
+  case "$out" in *'only metadata paths'*) : ;; *) cf "(d) the refusal of the card's deletion is not the metadata refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  [ "$rc" -ne 0 ] || git -C "$SB_WORK" reset -q --soft HEAD~1
+  _pcb_unstage
+
   # (r) the card put back to the merge base's blob, alone: passes, and the commit holds only the card.
   git -C "$SB_WORK" checkout -q "$mb" -- "$card"
   _pcb_commit "take the card edit back out"
   [ "$rc" -eq 0 ] || cf "(r) a commit that only puts the card back as the merge base had it was refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   [ "$rc" -ne 0 ] || [ "$(git -C "$SB_WORK" show --name-only --format= HEAD)" = "$card" ] || cf "(r) the commit holds more than the card: $(git -C "$SB_WORK" show --name-only --format= HEAD | tr '\n' ' ')"
   [ "$rc" -ne 0 ] || [ "$(git -C "$SB_WORK" rev-parse "HEAD:$card")" = "$(git -C "$SB_WORK" rev-parse "$mb:$card")" ] || cf "(r) the committed card is not the merge base's blob"
+
+  local back="feature/$SB_PREFIX-861-back" oc tip c2
+  # (o) a branch with no merge base with the trunk (an orphan holding the base's tree), its card put back as that tree has it: refused as metadata.
+  oc="$(git -C "$SB_WORK" commit-tree "$mb^{tree}" -m "[$SB_ROLE] an orphan")" || _fixture_die "${FUNCNAME[0]}: could not make the orphan commit"
+  git -C "$SB_WORK" checkout -q -b "feature/$SB_PREFIX-861-orphan" "$oc" || _fixture_die "${FUNCNAME[0]}: could not check out the orphan"
+  printf 'an orphan-side line\n' >> "$SB_WORK/$card"; git -C "$SB_WORK" add -- "$card"
+  sbcommit -q -m "[$SB_ROLE] the orphan's card edit" || _fixture_die "${FUNCNAME[0]}: could not commit the orphan's card edit"
+  git -C "$SB_WORK" checkout -q "$oc" -- "$card"
+  _pcb_commit "the orphan's card put back"
+  [ "$rc" -ne 0 ] || cf "(o) a card put back on a branch with no merge base with the trunk was ACCEPTED"
+  case "$out" in *'only metadata paths'*) : ;; *) cf "(o) the refusal on a branch with no merge base is not the metadata refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  _pcb_unstage
+  git -C "$SB_WORK" checkout -q -f "$back" || _fixture_die "${FUNCNAME[0]}: could not return to $back"
+
+  # (n) the remote ref left stale while the LOCAL trunk gained a card edit the branch then merged: a put-back to the stale ref's base would revert that
+  # edit when the branch lands, so it is refused (the newer base, the local trunk's, is the one compared).
+  local nblob ntree ncommit gd
+  tip="$(git -C "$SB_WORK" rev-parse "refs/heads/$SB_TRUNK")" && gd="$(git -C "$SB_WORK" rev-parse --absolute-git-dir)" \
+    || _fixture_die "${FUNCNAME[0]}: could not read the local trunk"
+  nblob="$(printf -- '---\nid: %s-861\n---\n\n# the card as the LOCAL trunk now has it\n' "$SB_PREFIX" | git -C "$SB_WORK" hash-object -w --stdin)" \
+    && ntree="$(GIT_INDEX_FILE="$gd/pcb-n.index" git -C "$SB_WORK" read-tree "$tip" \
+         && GIT_INDEX_FILE="$gd/pcb-n.index" git -C "$SB_WORK" update-index --cacheinfo "100644,$nblob,$card" \
+         && GIT_INDEX_FILE="$gd/pcb-n.index" git -C "$SB_WORK" write-tree)" \
+    && ncommit="$(git -C "$SB_WORK" commit-tree "$ntree" -p "$tip" -m "[PM] a card edit on the local trunk")" \
+    && git -C "$SB_WORK" update-ref "refs/heads/$SB_TRUNK" "$ncommit" \
+    || _fixture_die "${FUNCNAME[0]}: could not commit the card edit on the local trunk"
+  rm -f "$gd/pcb-n.index"
+  ( cd "$SB_WORK" && MSG_OK=1 git merge -q --no-edit "refs/heads/$SB_TRUNK" >/dev/null 2>&1 ) || _fixture_die "${FUNCNAME[0]}: could not merge the local trunk into $back"
+  [ "$(git -C "$SB_WORK" merge-base HEAD "origin/$SB_TRUNK")" = "$mb" ] || _fixture_die "${FUNCNAME[0]}: the remote ref's merge base moved"
+  git -C "$SB_WORK" checkout -q "$mb" -- "$card"
+  _pcb_commit "the card put back to the stale remote ref's base"
+  [ "$rc" -ne 0 ] || cf "(n) a put-back to the stale remote ref's merge base, reverting the card edit merged from the local trunk, was ACCEPTED"
+  [ "$rc" -ne 0 ] || git -C "$SB_WORK" reset -q --soft HEAD~1
+  _pcb_unstage
+
+  # (s) the other way round, the common case: the LOCAL trunk left behind while the remote ref holds a card edit the branch merged. The branch edits
+  # the card, then puts it back as the remote's base has it: passes (an older local trunk is no base to compare against).
+  c2="$(git -C "$SB_WORK" rev-parse "refs/heads/$SB_TRUNK")"
+  git -C "$SB_WORK" update-ref "refs/remotes/origin/$SB_TRUNK" "$c2" || _fixture_die "${FUNCNAME[0]}: could not move the remote ref"
+  git -C "$SB_WORK" update-ref "refs/heads/$SB_TRUNK" "$mb" || _fixture_die "${FUNCNAME[0]}: could not move the local trunk back"
+  printf 'a second branch-side line\n' >> "$SB_WORK/$card"; git -C "$SB_WORK" add -- "$card"
+  sbcommit -q -m "[$SB_ROLE] the branch edits the card again" || _fixture_die "${FUNCNAME[0]}: could not commit the branch's second card edit"
+  [ "$(git -C "$SB_WORK" merge-base HEAD "origin/$SB_TRUNK")" = "$c2" ] || _fixture_die "${FUNCNAME[0]}: the remote ref's merge base is not the local trunk's old tip"
+  git -C "$SB_WORK" checkout -q "$c2" -- "$card"
+  _pcb_commit "the card put back to the remote's base, the local trunk behind"
+  [ "$rc" -eq 0 ] || cf "(s) a put-back to the remote ref's merge base was refused because the local trunk sits behind it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
 
   finish "$L"
   teardown

@@ -442,13 +442,28 @@ PC_EVID
   [ "$_ev_ok" -eq 1 ] && [ "$_ev_n" -gt 0 ] && exit 0
 fi
 
-# A WORK BRANCH TAKING ITS OWN CARD EDIT BACK OUT. Every judged path is a card file under progress/ and its staged blob is the blob the merge base of HEAD
-# and the remote trunk holds at that same path: such a commit only removes metadata the branch carried, the opposite of what the refusal below guards
-# against, and it is the route the landing's squash-conflict refusal prints for a branch that changed the card. A card with other content, a card path
-# the merge base lacks, a deletion, any path that is not a card: refused below as before. No remote trunk ref or no shared history: no exemption.
-_cb_base=""
+# A WORK BRANCH TAKING ITS OWN CARD EDIT BACK OUT. Every judged path is a card file under progress/ and its staged entry (mode AND blob) is the entry
+# the merge base of HEAD and the remote trunk holds at that same path: such a commit only removes metadata the branch carried, the opposite of what the
+# refusal below guards against, and it is the route the landing's squash-conflict refusal prints for a branch that changed the card. A card with other
+# content or another mode (an executable bit, a link), a card path the merge base lacks, a deletion, any path that is not a card: refused below as
+# before. No remote trunk ref or no shared history: no exemption. Where the local trunk ref exists too, the newer of the two merge bases is the one
+# compared (a remote ref left stale must not let a put-back revert a trunk card edit the branch merged from the local trunk), and both when neither
+# contains the other.
+_cb_base=""; _cb_bases=""
 if [ "$ANY_CODE" -eq 0 ] && [ -n "$TRUNK" ] && git -C "$ROOT" rev-parse --verify -q "refs/remotes/$KWT_REMOTE/$TRUNK" >/dev/null 2>&1; then
   _cb_base="$(git -C "$ROOT" merge-base HEAD "refs/remotes/$KWT_REMOTE/$TRUNK" 2>/dev/null || true)"
+  _cb_bases="$_cb_base"
+  _cb_lb=""
+  if [ -n "$_cb_base" ] && git -C "$ROOT" rev-parse --verify -q "refs/heads/$TRUNK" >/dev/null 2>&1; then
+    _cb_lb="$(git -C "$ROOT" merge-base HEAD "refs/heads/$TRUNK" 2>/dev/null || true)"
+  fi
+  if [ -n "$_cb_lb" ] && [ "$_cb_lb" != "$_cb_base" ]; then
+    if git -C "$ROOT" merge-base --is-ancestor "$_cb_base" "$_cb_lb" 2>/dev/null; then
+      _cb_base="$_cb_lb"; _cb_bases="$_cb_lb"
+    elif ! git -C "$ROOT" merge-base --is-ancestor "$_cb_lb" "$_cb_base" 2>/dev/null; then
+      _cb_bases="$_cb_base $_cb_lb"
+    fi
+  fi
 fi
 if [ -n "$_cb_base" ]; then
   _cb_ok=1; _cb_n=0
@@ -460,9 +475,14 @@ if [ -n "$_cb_base" ]; then
       progress/*/*.md) : ;;
       *) _cb_ok=0; break ;;
     esac
-    _cb_want="$(git -C "$ROOT" rev-parse --verify -q "$_cb_base:$_path" 2>/dev/null || true)"
-    _cb_have="$(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-files --stage -- "$_path" 2>/dev/null | awk 'NR==1 {print $2}')"
-    if [ -z "$_cb_want" ] || [ -z "$_cb_have" ] || [ "$_cb_have" != "$_cb_want" ]; then _cb_ok=0; break; fi
+    # "<mode> <blob>" on both sides: a blob compared alone would pass the card put back with an executable bit, or as a link to the same bytes.
+    _cb_have="$(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-files --stage -- "$_path" 2>/dev/null | awk 'NR==1 {print $1" "$2}')"
+    [ -n "$_cb_have" ] || { _cb_ok=0; break; }
+    for _cb_b in $_cb_bases; do
+      _cb_want="$(GIT_LITERAL_PATHSPECS=1 git -C "$ROOT" ls-tree "$_cb_b" -- "$_path" 2>/dev/null | awk 'NR==1 {print $1" "$3}')"
+      if [ -z "$_cb_want" ] || [ "$_cb_have" != "$_cb_want" ]; then _cb_ok=0; break; fi
+    done
+    [ "$_cb_ok" -eq 1 ] || break
   done <<PC_CARDBASE
 $JUDGED
 PC_CARDBASE

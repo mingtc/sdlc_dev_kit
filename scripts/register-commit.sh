@@ -459,12 +459,13 @@ done
 for rel in "${PATHS[@]}"; do
   if _stale_path "$rel" && ! cmp -s "$CALLER_ROOT/$rel" "$KWT/$rel"; then
     # On a branch of its own the first route below STAGES the trunk's copy against the branch's HEAD, where the branch's next code commit would carry it.
-    _stale_br=""
-    if [ "$(git -C "$CALLER_ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)" != "$DEFAULT_BRANCH" ]; then
+    _stale_br=""; _stale_cur="$(git -C "$CALLER_ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)"
+    _stale_on="on a branch of its own"; [ -n "$_stale_cur" ] || _stale_on="at a detached HEAD"
+    if [ "$_stale_cur" != "$DEFAULT_BRANCH" ]; then
       if git -C "$CALLER_ROOT" rev-parse --verify -q "HEAD:$rel" >/dev/null 2>&1; then
-        _stale_br=" This checkout is on a branch of its own, where that first command STAGES the trunk's copy: commit no code until the landing's Note has cleared it with  git checkout HEAD -- $(kwt__sq "$rel")  ."
+        _stale_br=" This checkout is $_stale_on, where that first command STAGES the trunk's copy: commit no code until the landing's Note has cleared it with  git checkout HEAD -- $(kwt__sq "$rel")  ."
       else
-        _stale_br=" This checkout is on a branch of its own whose HEAD lacks the path, where that first command stages the trunk's copy as an add: commit no code until the landing's Note has named what is left."
+        _stale_br=" This checkout is $_stale_on, and its HEAD lacks the path, where that first command stages the trunk's copy as an add: commit no code until the landing's Note has named what is left."
       fi
     fi
     kit_refuse 1 register-checkout-stale \
@@ -725,10 +726,13 @@ done
 # The clear depends on where this checkout is. On the trunk it is the trunk's copy, and a pull is what a copy left there stops. On a branch of its own
 # (a work branch's worktree) the trunk's copy would be STAGED against the branch's HEAD, and the branch's next code commit would carry it past the
 # pre-commit guard; there the clear is the branch's own copy, which writes the file and the index from HEAD and stages nothing.
-if [ "$(git -C "$CALLER_ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)" = "$DEFAULT_BRANCH" ]; then
+_clr_cur="$(git -C "$CALLER_ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)"
+if [ "$_clr_cur" = "$DEFAULT_BRANCH" ]; then
   _clear="git checkout $KWT_REMOTE/$DEFAULT_BRANCH --"; _why=" or a pull is refused."
-else
+elif [ -n "$_clr_cur" ]; then
   _clear="git checkout HEAD --"; _why=": left edited or staged on this branch, it rides the branch's next code commit."
+else
+  _clear="git checkout HEAD --"; _why=": left edited or staged at this detached HEAD, it rides the next commit made here."
 fi
 _warn="A copy that differs from what was landed holds work the trunk lacks: land it first."
 _samew="is exactly what was landed, so clearing it loses nothing"
