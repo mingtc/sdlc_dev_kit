@@ -32,7 +32,7 @@
 #     row, or a row of another kind with a resolving path:line and a quote found on it), so a table with none (nothing the
 #     gate can re-read) is refused, whether or not a cell check (scripts/qa-cell.d/<kind>/) passed one of its rows. Refuses through
 #     kit_refuse with:
-#     qa-verdict-missing, qa-verdict-evidence-missing, qa-verdict-token-invalid, qa-verdict-fail,
+#     qa-verdict-missing, qa-verdict-heading-duplicate, qa-verdict-evidence-missing, qa-verdict-token-invalid, qa-verdict-fail,
 #     qa-verdict-ac-mismatch, qa-verdict-ac-duplicate, qa-verdict-shadow-missing,
 #     qa-verdict-self-pointer, qa-verdict-pointer-unresolved, qa-verdict-quote-missing,
 #     qa-verdict-quote-too-short, qa-verdict-quote-not-found, qa-verdict-no-observed.
@@ -675,8 +675,9 @@ _qav_cell_events() {
       } else {
         s = part[i]; found = 0
         while (match(s, /[^[:space:]`"(),]+:[0-9]+(-[0-9]+)?/)) {
-          print "P " substr(s, RSTART, RLENGTH)
-          s = substr(s, RSTART + RLENGTH)
+          t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+          if (t ~ /:\/\//) continue   # a URL (scheme://host:port): a git path never holds "//", so it is no pointer
+          print "P " t
           found = 1
         }
         if (nm && i + 1 < n && match(s, /[^[:space:]`"(),]+:$/)) {
@@ -1109,11 +1110,20 @@ kit_trunk_gate_check() {
 }
 
 # kit_qa_verdict_rows <card-file> — the '## QA Verdict' table's data rows, one per line: the
-# section's '|' lines without the header and separator rows. Empty when the card has no such
-# section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
+# section's '|' lines without the header row (its first cell 'AC id', any case) and without a row whose EVERY cell is a
+# separator (':?-+:?', so an aligned '|:---|:---:|' too) or blank. A row with anything else in it is a data row, its id cell
+# a lone '-' included: a filter on the first cell alone dropped a FAIL row whose id was '-', unread. Empty when the card has
+# no such section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
 kit_qa_verdict_rows() {
   LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$1" \
-    | { grep -E '^\|' || true; } | { grep -viE '^\|[[:space:]]*(ac id|:?-+:?)[[:space:]]*\|' || true; }
+    | { grep -E '^\|' || true; } \
+    | LC_ALL=C awk '{
+        s = $0; gsub(/\\[|]/, "x", s); n = split(s, c, "|"); last = n
+        if (c[n] ~ /^[[:space:]]*$/) last = n - 1
+        h = tolower(c[2]); gsub(/^[[:space:]]+|[[:space:]]+$/, "", h)
+        if (h == "ac id") next
+        for (i = 2; i <= last; i++) if (c[i] !~ /^[[:space:]]*(:?-+:?)?[[:space:]]*$/) { print; next }
+      }'
 }
 
 # kit_qa_verdict_begun <card-file> — true if QA has begun to fill the card's '## QA Verdict' table: some
@@ -1164,12 +1174,27 @@ CELL_EOF
   return 0   # return-class: predicate
 }
 
+# _qav_read_verdict <row label> <verdict cell> — the token check and the FAIL / HUMAN_NEEDED class of one row, added to
+# kit_qa_verdict_check's lists (its locals, which this reads and writes). A cell is a token only when it EQUALS one word of
+# KIT_QAV_VERDICTS: a substring test on the list read 'FAIL_AC FAIL_REGRESSION' as one, and that cell was then neither a FAIL row
+# nor a bad token.
+_qav_read_verdict() {
+  local _t _ok=0
+  for _t in $KIT_QAV_VERDICTS; do [ "$2" != "$_t" ] || _ok=1; done
+  [ "$_ok" -eq 1 ] || _qav_token_bad="${_qav_token_bad}${_qav_token_bad:+, }$1 (verdict '$2')"
+  case "$2" in
+    FAIL_AC|FAIL_REGRESSION) _qav_fail_rows="${_qav_fail_rows}${_qav_fail_rows:+, }$1" ;;
+    HUMAN_NEEDED) _qav_human_rows="${_qav_human_rows}${_qav_human_rows:+, }$1" ;;
+  esac
+}
+
 # ── kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>] ──────────────────────
 kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
   local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_num_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open="" _qav_ruling_malformed_pt=""
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
+  local _qav_noid=0 _qav_heads=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
   local _qrow _qid _qverdict _qkind _qptr _qptr_stripped
   local _qav_lib_mixed="" _qav_cell_dir=0 _qav_cell_bad="" _qav_cell_broken="" _qav_cell_res _qav_cell_next="" _qav_cell_bnext=""
@@ -1216,6 +1241,17 @@ kit_qa_verdict_check() {
       "       NOTHING WAS CHANGED."
   fi
 
+  # ONE TABLE. Both readers take the first '## QA Verdict' and stop at a heading, so a second table was read in part or not at all,
+  # whatever it said. Counted on the raw lines, as both readers read them: a fenced or commented heading counts too (fails closed).
+  _qav_heads="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
+  case "$_qav_heads" in
+    *,*) kit_refuse 1 qa-verdict-heading-duplicate \
+      "Error: ${issue_id} has more than one '## QA Verdict' heading (lines ${_qav_heads}): the gate reads one table, and a second is read in part or not at all." \
+      "       (.claude/roles/qa.md step 4.)" \
+      "Next: keep one table: merge the rows into the first '## QA Verdict' section, one row per AC id (a re-review rewrites its rows, it does not add a table), and remove the other heading. The heading is counted on every line, a fenced or commented one included: a card that quotes it writes it without the leading '## '. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "       NOTHING WAS CHANGED." ;;
+  esac
+
   _qav_rows="$(kit_qa_verdict_rows "$src")"
 
   while IFS= read -r _qrow; do
@@ -1240,7 +1276,11 @@ kit_qa_verdict_check() {
       continue
     fi
 
-    [ -n "$_qid" ] || continue
+    # A data row with no AC id (empty, '-' or '—') is no row of any AC: counted for the mismatch refusal, and its verdict read,
+    # so a FAIL on it is refused as one. Its evidence is not read: the row is refused whatever it carries.
+    case "$_qid" in
+      ''|-|—) _qav_noid=$((_qav_noid+1)); _qav_read_verdict "(no id)" "$_qverdict"; continue ;;
+    esac
     _qav_table_ids="${_qav_table_ids}${_qav_table_ids:+$'\n'}${_qid}"
 
     _qav_kind_listed "$_qav_kinds" "$_qkind" \
@@ -1400,14 +1440,7 @@ kit_qa_verdict_check() {
         esac
       fi
     fi
-    case " $KIT_QAV_VERDICTS " in
-      *" $_qverdict "*) : ;;
-      *) _qav_token_bad="${_qav_token_bad}${_qav_token_bad:+, }${_qid} (verdict '${_qverdict}')" ;;
-    esac
-    case "$_qverdict" in
-      FAIL_AC|FAIL_REGRESSION) _qav_fail_rows="${_qav_fail_rows}${_qav_fail_rows:+, }${_qid}" ;;
-      HUMAN_NEEDED) _qav_human_rows="${_qav_human_rows}${_qav_human_rows:+, }${_qid}" ;;
-    esac
+    _qav_read_verdict "$_qid" "$_qverdict"
   done <<< "$_qav_rows"
 
   # A broken cell check refuses at once, before the row classes: a gate whose own check could not answer cannot be trusted to read the rest.
@@ -1590,14 +1623,19 @@ kit_qa_verdict_check() {
       "       NOTHING WAS CHANGED."
   fi
   _qav_table_ids_sorted="$(printf '%s\n' "$_qav_table_ids" | grep -E '.' | sort -u || true)"
-  if [ "$_qav_table_ids_sorted" != "$_qav_ac_ids" ]; then
+  if [ "$_qav_table_ids_sorted" != "$_qav_ac_ids" ] || [ "$_qav_noid" -gt 0 ]; then
+    local _qav_noid_txt="" _qav_noid_next=""
     _qav_missing="$(comm -23 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted") | tr '\n' ' ')"
     _qav_extra="$(comm -13 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted") | tr '\n' ' ')"
+    if [ "$_qav_noid" -gt 0 ]; then
+      _qav_noid_txt="; and ${_qav_noid} row(s) with no AC id (an empty, '-' or '—' id)"
+      _qav_noid_next="give each row with no AC id the id it grades, or remove it; "
+    fi
     kit_refuse 1 qa-verdict-ac-mismatch \
       "Error: ${issue_id}'s QA Verdict table's AC ids do not match its AC checklist one for one." \
-      "       Missing from the table: ${_qav_missing:-none}. Extra in the table: ${_qav_extra:-none}." \
+      "       Missing from the table: ${_qav_missing:-none}. Extra in the table: ${_qav_extra:-none}${_qav_noid_txt}." \
       "       (.claude/roles/qa.md step 4.)" \
-      "Next: walk each missing AC and add its row, remove each extra row; commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: walk each missing AC and add its row, remove each extra row; ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
       "       NOTHING WAS CHANGED."
   fi
 

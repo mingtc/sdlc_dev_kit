@@ -105,18 +105,18 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   operands read from the trunk. A finding the trunk already carries is the report's, not the
   branch's: refusing it would hold every landing shut on a defect nobody in the branch made.
 - The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the
-  ratified tokens, a FAIL row, a `HUMAN_NEEDED` row (a question to a human, not a PASS), evidence of the wrong kind, a `path:line` that does not resolve where it is read (a path the trunk's `CODE_GLOBS` names is code, read at the branch tip being landed; any other path is a record, read at the trunk, where QA commits it after Dev's push; with `CODE_GLOBS` undeclared every one is read at the tip), a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
+  ratified tokens, a FAIL row, a `HUMAN_NEEDED` row (a question to a human, not a PASS), evidence of the wrong kind, a `path:line` that does not resolve where it is read (a URL, `<scheme>://host:port`, is not one; a path the trunk's `CODE_GLOBS` names is code, read at the branch tip being landed; any other path is a record, read at the trunk, where QA commits it after Dev's push; with `CODE_GLOBS` undeclared every one is read at the tip), a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
   to the card's own file (in any board column, `progress/<status>/`: the card records the review, it is not the content reviewed),
   a pointer with no quote of its own, a quote shorter than eight characters (unless it is the cited range's
   whole text) or not on the line its own pointer cites (backticks ignored on both sides; a pointer's
   quotes are the first after it and each that follows the previous with only whitespace or `;`
   between; `\"` inside a quote reads as a double quote), no observed row (no `test` or `file:line` row, and no row of another kind whose cell has a `path:line` that resolves and, after it, a quote that clears the length floor above and is found on the cited range: every row one of the kinds `kit_qa_evidence_kinds` in `scripts/lib/qa-gate.sh` reads, other than `test` and `file:line`, with none such; a cell check that passed a row of another kind does not stand in for one. A quote in a row of another kind is read for this count only: one that fails counts for nothing and is not itself refused, and the refusal lists it), an `artifact` row (a file committed on the trunk, cited as `<path> <full blob sha>`) whose path is not that blob on the trunk — it is read there, never on the branch — a `ruling` row whose question file is not that blob on the trunk, holds no answer, or parks another card, no
-  filled `shadow-check` row, two rows for one AC id, or AC ids
+  filled `shadow-check` row, two rows for one AC id, a row with no AC id (empty, `-` or `—`), or AC ids
   that do not match the AC checklist one for one ⇒ refuse before any destructive step, naming each
   row and, for a quote, its pointer. Every one of these the table breaks is named in **one** refusal, so the
   table is fixed in one commit: a head line lists their rule ids, each prints its own message and `Next:`, and the
-  one record carries the first's rule id; one alone prints as it always has. A missing table, and a cell check
-  that could not answer, are refused at once and alone. The board move into the reviewed state runs the same check on an
+  one record carries the first's rule id; one alone prints as it always has. A missing table, a second `## QA Verdict` heading
+  (`qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone. The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
   That route loses the gate on the branch tip before the merge and the post-merge reading; the move's
