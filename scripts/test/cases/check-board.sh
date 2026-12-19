@@ -5080,6 +5080,8 @@ EOT
 #   control: no shim              -> the unstamped change is named, no DID NOT RUN
 #   (a) `show` of the register fails -> the arm says DID NOT RUN, names what it could not read, carries a Next
 #   (b) `ls-tree` of the register fails -> the same
+#   (mktemp) the history walk's scratch directory cannot be made (a stand-in `mktemp` first on PATH refuses a bare `mktemp -d`,
+#       the walk's own call) -> the same, and no clean line is printed over the walk that did not run
 # =============================================================================
 case_check_board_arm_q_ruling_history_says_did_not_run_when_git_cannot_read_a_copy() {
   cf_reset
@@ -5119,6 +5121,15 @@ case_check_board_arm_q_ruling_history_says_did_not_run_when_git_cannot_read_a_co
     printf '%s\n' "$q" | grep -F 'with the remote reachable' >/dev/null || cf "($mode) the Next does not say to re-run with the remote reachable (a git fetch does not restore a partial clone's objects; reading them does): $q"
     printf '%s\n' "$q" | grep -F 'git fetch to re-fetch' >/dev/null && cf "($mode) the Next still says git fetch re-fetches the missing objects: $q"
   done
+  shim="$SB_TMP/shim-mktemp"; mkdir -p "$shim"
+  printf '%s\n' '#!/bin/sh' 'if [ "$#" -eq 1 ] && [ "$1" = "-d" ]; then echo refused >> "$MK_LOG"; exit 1; fi' "exec \"$(command -v mktemp)\" \"\$@\"" > "$shim/mktemp"
+  chmod +x "$shim/mktemp"; : > "$SB_TMP/mk.log"
+  out="$(MK_LOG="$SB_TMP/mk.log" PATH="$shim:$PATH" cb_run)"; q="$(printf '%s\n' "$out" | _cb_q_section)"
+  [ -s "$SB_TMP/mk.log" ] || cf "(mktemp control) the stand-in mktemp refused no call, so the row proves nothing: $q"
+  printf '%s\n' "$q" | grep -F 'DID NOT RUN' >/dev/null || cf "(mktemp) no scratch directory could be made for the history walk and arm [q] does not say DID NOT RUN: $q"
+  printf '%s\n' "$q" | grep -F 'no scratch directory could be made' | grep -F 'its ruling history is not read' | grep -F 'Next:' >/dev/null \
+    || cf "(mktemp) the arm does not name the missing scratch directory, that the ruling history is not read, and a Next: $q"
+  printf '%s\n' "$q" | grep -F '✓' >/dev/null && cf "(mktemp) a clean line is printed over a history walk that did not run: $q"
   # (shallow) a clone cut at --depth 1 has a boundary commit with no parent to read: it is not a root, and the arm says so (DID NOT RUN) with the Next that fits
   rm -rf "$SB_TMP/shallow"
   git clone -q --depth 1 "file://$SB_ORIGIN" "$SB_TMP/shallow" >/dev/null 2>&1 || _fixture_die "case_check_board_arm_q_ruling_history_says_did_not_run_when_git_cannot_read_a_copy: the depth-1 clone failed."

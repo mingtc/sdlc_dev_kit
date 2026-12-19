@@ -939,7 +939,9 @@ _bp_strip_marker() {
 _bp_ruling_history() {
   local rpath="$1" rmark="$2" rshape="$3" scratch sha par n=0 subj
   local oldf newf id os oe ns ne added ospans nspans oid ostart oend shf nx shallow=0
-  scratch="$(mktemp -d 2>/dev/null)" || return 0
+  # With no scratch directory there is nothing to compare in: recorded, so the arm says DID NOT RUN and never prints a clean
+  # history it did not read.
+  scratch="$(mktemp -d 2>/dev/null)" || { _kit_reg_note "no scratch directory could be made to compare ${rpath}'s versions in, so its ruling history is not read. Next: free disk space or make the temporary directory writable, then re-run"; return 0; }
   # A shallow clone ends its history at boundary commits that have no parent to read; they are not roots.
   shf="$(git -C "$KIT_BP_HIST_REPO" rev-parse --git-path shallow 2>/dev/null)"
   case "$shf" in /*|'') ;; *) shf="$KIT_BP_HIST_REPO/$shf" ;; esac
