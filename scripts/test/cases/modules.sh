@@ -1850,7 +1850,7 @@ case_a_module_lock_takeover_never_removes_another_runs_live_claim() {
 #   library's _kit_mod_lock in a subshell with `kill` shadowed to answer `kill -0 <other>` as EPERM does (status 1), where
 #   <other> is this case's own sleep, so `ps -p` still finds it. Rows, one per place the lock reads a pid:
 #   (h) a lock whose holder is <other>: B refuses module-busy naming that pid, the lock is left, and the Next: line says to remove it
-#       only if that pid is not a module.sh or kit-upgrade.sh run (a reused pid reads as live);
+#       only if that pid is not a module.sh or kit-upgrade.sh run (a reused pid reads as live when no start time is recorded);
 #   (y) a young lock with no pid: module-busy, and the Next: line keeps "If no such process is running";
 #   (c) a claim of <other> beside a dead lock: the claim and the lock are left, and B refuses module-busy;
 #   (w) a claim of <other> beside the free lock: B takes the lock and keeps the claim;
@@ -1902,7 +1902,7 @@ case_a_module_lock_held_by_another_users_live_run_is_not_taken_over() {
   printf '%s\n' "$out" | grep -F 'Error:' | grep -F "pid $other" >/dev/null || cf "(h) the refusal does not name the holder's pid ($other): $(_me_flat)"
   [ "$(cat "$lock/pid" 2>/dev/null)" = "$other" ] || cf "(h) B removed the live holder's lock"
   printf '%s\n' "$out" | grep -F 'Next:' | grep -F "If pid $other is not a module.sh or kit-upgrade.sh run, remove $lock" >/dev/null \
-    || cf "(h) the Next: line does not say to check what pid $other runs before removing the lock (a reused pid reads as live): $(_me_flat)"
+    || cf "(h) the Next: line does not say to check what pid $other runs before removing the lock (a reused pid reads as live when no start time is recorded): $(_me_flat)"
 
   # (y) a young lock with no pid yet: the Next: line has no pid to name, and says so as before
   _me_reset
@@ -1978,6 +1978,137 @@ case_a_module_lock_whose_holder_is_pid_1_is_not_taken_over_by_a_run_that_may_not
   printf '%s\n' "$out" | grep -F 'Error:' | grep -F "pid 1," >/dev/null || cf "the refusal does not name pid 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   [ "$(cat "$lock/pid" 2>/dev/null)" = 1 ] || cf "the lock held by pid 1 was removed"
   rm -rf "$lock"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A MODULE LOCK, CLAIM OR TAKEOVER DIRECTORY WHOSE PID IS A ZOMBIE, OR A PID YOUNGER THAN ITS RECORDED START TIME, IS A KILLED RUN'S.
+#   A holder that has exited and that its parent has not reaped still answers kill -0 and ps -p, and a pid handed to a new
+#   process answers both too; read as alive, either kept the lock refused module-busy until someone removed it by hand.
+#   lib/kanban-worktree.sh's lock reads a Z state as dead and a pid that began after its lock as reused; the module lock now
+#   does the same, against the start time it records beside each pid. Run B is the library's _kit_mod_lock in a subshell,
+#   nothing shadowed. Rows:
+#   (z) a lock whose holder is a zombie: B takes it over;
+#   (r) a lock whose holder is a live process that began an hour after the lock's recorded start: B takes it over;
+#   (l) a lock whose holder is live and began before its recorded start: module-busy, naming the pid, the lock left;
+#   (o) a lock with no start time (an older kit's) whose holder is live: module-busy, the lock left;
+#   (c) a zombie's claim, and (y) a claim whose live pid began after the time it records, beside a dead lock: cleared, B takes it;
+#   (t) a takeover directory whose pid is a zombie, beside a dead lock: cleared, B takes the lock;
+#   (e) a lock B takes records its start time beside its pid.
+# =============================================================================
+case_a_module_lock_whose_pid_is_a_zombie_or_was_reused_is_taken_over() {
+  cf_reset
+  local L="_kit_mod_lock reads a pid ps names with a Z (z, c, t) or one that began after the start time recorded beside it (r, y) as a killed run's and takes over, while a live holder that began before its recorded start (l), within its slack of it (s), or with none recorded or none readable (o, n), is still refused module-busy; a lock it takes records its start time (e)"
+  command -v ps >/dev/null 2>&1 || { skp "$L" "no ps on this machine, so neither a Z state nor a start time can be read"; return; }
+  [ -n "$(ps_stat "$$")" ] || { skp "$L" "ps -o stat= names no state on this machine, so a zombie cannot be told"; return; }
+  [ -n "$(ps -o etime= -p "$$" 2>/dev/null | tr -d ' \t')" ] || { skp "$L" "ps -o etime= gives nothing on this machine, so a start time cannot be read"; return; }
+  make_sandbox
+  local gd lock live dead _try=0 out now
+  gd="$(git -C "$SB_WORK" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$SB_WORK/$gd" ;; esac
+  lock="$gd/kit-module.lock"
+  [ -f "$SB_WORK/scripts/lib/modules.sh" ] || _fixture_die "${FUNCNAME[0]}: no scripts/lib/modules.sh in the sandbox"
+  sleep 120 & live=$!
+  while :; do   # a pid that is gone: probe it, because a reaped pid can be handed to a new process at once
+    ( exit 0 ) & dead=$!; wait "$dead" 2>/dev/null
+    kill -0 "$dead" 2>/dev/null || ps -p "$dead" >/dev/null 2>&1 || break
+    _try=$((_try + 1)); [ "$_try" -lt 20 ] || _fixture_die "${FUNCNAME[0]}: no pid that is gone could be found"
+  done
+  if ! zombie_start; then
+    out="$(ps_stat "${ZOMBIE_PID:-x}")"; zombie_stop; kill "$live" 2>/dev/null; wait "$live" 2>/dev/null; teardown
+    _fixture_die "${FUNCNAME[0]}: no zombie within five seconds (pid '$ZOMBIE_PID', ps says '$out')."
+  fi
+  _mz_run() {
+    rm -rf "$SB_TMP/rec-mz"
+    ( cd "$SB_WORK" || exit 9
+      KIT_MOD_ROOT="$SB_WORK"; KIT_PROGRESS_DIR="$SB_TMP/rec-mz"; export KIT_PROGRESS_DIR
+      . scripts/lib/refuse.sh; . scripts/lib/modules.sh
+      _kit_mod_lock
+      echo "took=$KIT_MOD_LOCK"
+      [ -z "$KIT_MOD_LOCK" ] || echo "epoch=$(cat "$KIT_MOD_LOCK/epoch" 2>/dev/null)"
+    ) 2>&1
+  }
+  _mz_reset() { rm -rf "$lock" "$lock.reap"; rm -f "$lock".reap.*; rm -rf "$SB_TMP/rec-mz"; }
+  _mz_flat() { printf '%s' "$out" | tr '\n' '|' | cut -c1-240; }
+  _mz_busy() { grep -q 'refusal=module-busy' "$SB_TMP/rec-mz"/*.tsv 2>/dev/null; }
+  now="$(date +%s)"
+
+  # (z) a zombie holds the lock
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$ZOMBIE_PID" > "$lock/pid"; printf '%s\n' "$now" > "$lock/epoch"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(z) a lock whose holder is a zombie (ps says '$(ps_stat "$ZOMBIE_PID")') was not taken over: $(_mz_flat)" ;; esac
+
+  # (r) a live holder that began an hour after the lock's recorded start: its pid was reused
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"; printf '%s\n' "$((now - 3600))" > "$lock/epoch"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(r) a lock whose pid began an hour after its recorded start was not taken over: $(_mz_flat)" ;; esac
+
+  # (l) a live holder that began before its recorded start: busy
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"; date +%s > "$lock/epoch"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) cf "(l) B took over a live holder's lock recorded after the holder began: $(_mz_flat)" ;; esac
+  _mz_busy || cf "(l) B did not refuse module-busy: $(_mz_flat)"
+  printf '%s\n' "$out" | grep -F 'Error:' | grep -F "pid $live" >/dev/null || cf "(l) the refusal does not name the holder's pid ($live): $(_mz_flat)"
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$live" ] || cf "(l) B removed the live holder's lock"
+
+  # (o) an older kit's lock (no start time) whose holder is live: busy
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) cf "(o) B took over a live holder's lock that records no start time: $(_mz_flat)" ;; esac
+  _mz_busy || cf "(o) B did not refuse module-busy: $(_mz_flat)"
+
+  # (n) a start time that is not a plain decimal (08 is not octal) reads as none recorded: busy, and the run lives to say so
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"; printf '08\n' > "$lock/epoch"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) cf "(n) B took over a live holder's lock whose start time reads 08: $(_mz_flat)" ;; esac
+  _mz_busy || cf "(n) B did not refuse module-busy over a start time of 08 (did the run die?): $(_mz_flat)"
+  [ "$(cat "$lock/pid" 2>/dev/null)" = "$live" ] || cf "(n) B removed the live holder's lock"
+
+  # (s) a live holder that began 3 s after its recorded start is inside the slack: busy
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"
+  out="$(ps -o etime= -p "$live" 2>/dev/null | tr -d ' \t' | awk -F'[-:]' '{ n=NF; if (n==2) s=$1*60+$2; else if (n==3) s=$1*3600+$2*60+$3; else if (n==4) s=$1*86400+$2*3600+$3*60+$4; else s=-1; print s }')"
+  case "$out" in ''|-*|*[!0-9]*) _fixture_die "${FUNCNAME[0]}: (s) cannot read the holder's etime ('$out')" ;; esac
+  printf '%s\n' "$(( $(date +%s) - out - 3 ))" > "$lock/epoch"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) cf "(s) B took over a live holder that began 3 s after its recorded start, inside the slack: $(_mz_flat)" ;; esac
+  _mz_busy || cf "(s) B did not refuse module-busy: $(_mz_flat)"
+
+  # (c) a zombie's claim beside a dead lock
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; printf '%s\n' "$now" > "$lock.reap.$ZOMBIE_PID"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(c) a zombie's claim stopped the takeover: $(_mz_flat)" ;; esac
+  [ ! -e "$lock.reap.$ZOMBIE_PID" ] || cf "(c) the zombie's claim was left"
+
+  # (y) a claim whose live pid began after the time it records, beside a dead lock
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; printf '%s\n' "$((now - 3600))" > "$lock.reap.$live"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(y) a claim whose pid was reused stopped the takeover: $(_mz_flat)" ;; esac
+  [ ! -e "$lock.reap.$live" ] || cf "(y) the reused pid's claim was left"
+
+  # (t) a takeover directory whose pid is a zombie, beside a dead lock
+  _mz_reset
+  mkdir "$lock"; printf '%s\n' "$dead" > "$lock/pid"; mkdir "$lock.reap"; printf '%s\n' "$ZOMBIE_PID" > "$lock.reap/pid"; printf '%s\n' "$now" > "$lock.reap/epoch"
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(t) a zombie's takeover directory stopped the takeover: $(_mz_flat)" ;; esac
+
+  # (e) a lock B takes records its start time beside its pid
+  _mz_reset
+  out="$(_mz_run)"
+  case "$out" in *"took=$lock"*) : ;; *) cf "(e) B did not take the free lock: $(_mz_flat)" ;; esac
+  case "$out" in *"epoch="[0-9]*) : ;; *) cf "(e) the lock B took records no start time beside its pid: $(_mz_flat)" ;; esac
+
+  case "$(ps_stat "$ZOMBIE_PID")" in Z*) ;; *) cf "(instrument) the holder was no longer a zombie when the rows ended (ps says '$(ps_stat "$ZOMBIE_PID")'), so rows z, c and t prove nothing" ;; esac
+  _mz_reset
+  zombie_stop
+  kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
   finish "$L"
   teardown
 }
