@@ -264,9 +264,11 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
 #       both are refused, qa-verdict-fail and qa-verdict-ac-mismatch naming the row(s) with no AC id; a `—` id is one too; at the
 #       reader, the dash row is kept and an all-separator, an aligned and an all-blank row are still skipped;
 #   (c) a second `## QA Verdict` heading (a FAIL table below another section, which was not read): refused at once and alone,
-#       qa-verdict-heading-duplicate, naming both lines, its Next naming the fence case; a heading quoted in a fence counts too;
-#   (d) a URL in a gate-diff cell was read as a path:line and refused unresolved: it passes; a file:line row whose only token is a
-#       URL is still refused (the control: nothing that needed a pointer loses the need);
+#       qa-verdict-heading-duplicate, naming both lines, its Next naming the fence case (the first table carries a bad token too,
+#       so a collected refusal would print 'problems:' and name it); a heading quoted in a fence counts too;
+#   (d) a URL in a gate-diff cell was read as a path:line and refused unresolved: it passes, bare and inside <>, [] or quotes; a
+#       file:line row whose only token is a URL is still refused (the control: nothing that needed a pointer loses the need); and a
+#       path glued to a URL ('nope.js:99;http://h:1', one token) is read and refused, not skipped as a URL;
 #   (e) the AC-mismatch Next says an id-shaped checklist bullet above the table is an AC id.
 # =============================================================================
 case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_reads_one_table() {
@@ -318,12 +320,14 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   [ "$(printf '%s\n' "$out" | grep -c . || true)" = 3 ] || cf "(b) the reader did not return exactly the three data rows (AC1, the dash row, shadow-check): $(_qr_one)"
   case "$out" in *'| - | FAIL_AC |'*) : ;; *) cf "(b) the reader dropped the row whose id is '-': $(_qr_one)" ;; esac
 
-  # (c) a second QA Verdict heading, a FAIL table below another section
-  cp "$f" "$c"; printf '%s\n' '' '## QA Verdict' '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|' \
+  # (c) a second QA Verdict heading, a FAIL table below another section; the first table's AC1 carries a bad token, which a
+  #     refusal at once never reaches
+  _qr_add 's/^\| AC1 \| PASS \|/| AC1 | PASS PASS |/m'; grep -qF '| AC1 | PASS PASS |' "$c" || _fixture_die "${FUNCNAME[0]}: (c) the bad token was not planted"
+  printf '%s\n' '' '## QA Verdict' '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|' \
     "| AC1 | FAIL_AC | test | ARCHIVE.md:1 $row |" '| shadow-check | — | — | `assertions removed: none` |' >> "$c"
   _qr_gate "$c"
   [ "$rc" -ne 0 ] || cf "(c) a card with a second '## QA Verdict' table holding a FAIL row PASSED the gate"
-  case "$out" in *"problems:"*) cf "(c) the second heading was collected with other classes, not refused at once: $(_qr_one)" ;; esac
+  case "$out" in *"problems:"*|*"verdict 'PASS PASS'"*) cf "(c) the second heading was collected with other classes, not refused at once and alone: $(_qr_one)" ;; esac
   [ "$(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=qa-verdict-heading-duplicate' || true)" = 1 ] || cf "(c) not one refusal=qa-verdict-heading-duplicate record: $(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | tr '\n' '|')"
   case "$out" in *"fence"*"## "*) : ;; *) cf "(c) the refusal's Next does not name a heading quoted inside a fence: $(_qr_one)" ;; esac
   cp "$f" "$c"; printf '%s\n' '' '```' '## QA Verdict' '```' >> "$c"
@@ -338,6 +342,14 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | file:line | http:\/\/localhost:3000 "condensed index" |/m'
   _qr_gate "$c"
   [ "$rc" -ne 0 ] || cf "(d) control: a file:line row whose only token is a URL PASSED the gate"
+  _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | <http:\/\/localhost:3000\/health>, [http:\/\/localhost:3000] and \x27http:\/\/localhost:3000\x27 returned 200 |/m'
+  grep -qF "| AC2 | PASS | gate-diff | <http://localhost:3000/health>, [http://localhost:3000] and 'http://localhost:3000' returned 200 |" "$c" || _fixture_die "${FUNCNAME[0]}: (d) the bracketed URLs were not planted"
+  _qr_gate "$c"
+  [ "$rc" -eq 0 ] || cf "(d) a gate-diff row whose URLs sit inside <>, [] or quotes was refused: $(_qr_one)"
+  _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | nope.js:99;http:\/\/localhost:3000 |/m'
+  grep -qF '| AC2 | PASS | gate-diff | nope.js:99;http://localhost:3000 |' "$c" || _fixture_die "${FUNCNAME[0]}: (d) the glued cell was not planted"
+  _qr_gate "$c"
+  [ "$rc" -ne 0 ] || cf "(d) a path glued to a URL ('nope.js:99;http://localhost:3000') PASSED the gate: its pointer was skipped as a URL"
 
   # (e) a plan checklist above the table: refused, and the Next says why
   _qr_add 's/(## QA Verdict\n)/## Spec \/ Plan\n\n- [ ] Tests: add unit tests\n\n$1/'

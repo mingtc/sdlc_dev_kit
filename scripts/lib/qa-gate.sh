@@ -676,7 +676,10 @@ _qav_cell_events() {
         s = part[i]; found = 0
         while (match(s, /[^[:space:]`"(),]+:[0-9]+(-[0-9]+)?/)) {
           t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
-          if (t ~ /:\/\//) continue   # a URL (scheme://host:port): a git path never holds "//", so it is no pointer
+          # A URL (scheme://host:port) is no pointer: a token that STARTS with a scheme, after any run of characters no path
+          # starts with (<, [, a quote, *). A token runs to its last :digits, so 'src/x.js:99;http://h:1' is one token that
+          # starts with a path: it is read, and refused, not skipped with the pointer at its front.
+          if (t ~ /^[^A-Za-z0-9._\/-]*[A-Za-z][A-Za-z0-9+.-]*:\/\//) continue
           print "P " t
           found = 1
         }
