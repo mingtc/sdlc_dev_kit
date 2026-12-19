@@ -450,11 +450,11 @@ fi
 # compared (a remote ref left stale must not let a put-back revert a trunk card edit the branch merged from the local trunk), and both when neither
 # contains the other.
 _cb_base=""; _cb_bases=""
-if [ "$ANY_CODE" -eq 0 ] && [ -n "$TRUNK" ] && git -C "$ROOT" rev-parse --verify -q "refs/remotes/$KWT_REMOTE/$TRUNK" >/dev/null 2>&1; then
+if [ "$ANY_CODE" -eq 0 ] && [ -n "$TRUNK" ] && git -C "$ROOT" rev-parse --verify -q "refs/remotes/$KWT_REMOTE/$TRUNK" >/dev/null 2>&1; then  # card-read-exempt: the trunk, not a card branch
   _cb_base="$(git -C "$ROOT" merge-base HEAD "refs/remotes/$KWT_REMOTE/$TRUNK" 2>/dev/null || true)"
   _cb_bases="$_cb_base"
   _cb_lb=""
-  if [ -n "$_cb_base" ] && git -C "$ROOT" rev-parse --verify -q "refs/heads/$TRUNK" >/dev/null 2>&1; then
+  if [ -n "$_cb_base" ] && git -C "$ROOT" rev-parse --verify -q "refs/heads/$TRUNK" >/dev/null 2>&1; then  # card-read-exempt: the trunk, not a card branch
     _cb_lb="$(git -C "$ROOT" merge-base HEAD "refs/heads/$TRUNK" 2>/dev/null || true)"
   fi
   if [ -n "$_cb_lb" ] && [ "$_cb_lb" != "$_cb_base" ]; then
