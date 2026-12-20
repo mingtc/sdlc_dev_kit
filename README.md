@@ -81,7 +81,9 @@ drift apart. A drift report
 **Roles worn as hats, not separate people.** One agent (or one human) can wear any role in
 `.claude/roles/` — each a real doc describing that role's actual workflow, not a persona. The **Dev → QA
 boundary is hard**: Dev's own "it's done" is never the landing signal, QA's verdict is, and nothing
-lands on the trunk without passing through it.
+lands through the landing without passing through it, hooks on or off. A commit made on the trunk by
+hand goes round the landing: the kit guards the accident there, not a session that means to
+([`process/contracts/agent-record.md`](process/contracts/agent-record.md) § 2).
 
 ## Get it
 
