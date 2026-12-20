@@ -78,9 +78,10 @@
 #   - It will not land a register entry that cites an answer the trunk lacks (exit 1, refusal
 #     register-cites-unlanded-answer, nothing changed): a declared register path (REGISTERS in
 #     scripts/check-board.sh) whose landing adds a line naming a question file in the project's question
-#     channel, when that file's `**Answer` block is in your checkout and not on the trunk, and the file is
-#     not among the paths. Add the question file to the same call: the answer lands, as given, with the
-#     entry that cites it.
+#     channel, when a point the line cites (`<path>#P<n>`, every point for the bare path:
+#     process/contracts/ask.md § 5) reads answered in your checkout and not on the trunk (§ 5a), and the
+#     file is not among the paths. Add the question file to the same call: the answer lands, as given, with
+#     the entry that cites it.
 #
 # Examples:
 #   ./scripts/register-commit.sh --role PM --message "<PREFIX>-014: record D-NN answered" \
@@ -480,8 +481,8 @@ done
 
 # BEGIN unlanded-answer guard
 # A register line that names a question file records a decision whose source the trunk must be able to
-# show. Where the file's `**Answer` is only in this checkout, every arm of check-board reads clean over
-# an entry citing nothing the trunk holds. The channel and the registers are read from the TRUNK's
+# show. Where a point it cites reads answered only in this checkout, every arm of check-board reads clean
+# over an entry citing nothing the trunk holds. The channel and the registers are read from the TRUNK's
 # PROJECT.md and check-board.sh, never from the branch being landed. The channel is a directory with or
 # without its trailing `/` (as scripts/ask.sh reads it); wherever the guard does not run it says why.
 _ug_msgs=(); _ug_next=""
@@ -509,6 +510,9 @@ else
     echo "Note: the unlanded-answer guard did not run: $_ug_skip." >&2
   else
     _ug_added="$(mktemp "$RC_TMP/a.XXXXXX")"
+    # A file's points and their states (process/contracts/ask.md § 5a). A v1 file has no id of its own
+    # (kit_question_is_v2), so an id line its text quotes is not read as one.
+    _ug_state() { if kit_question_is_v2 "$1"; then kit_answer_state "$1"; else sed '/^\*\*Question id:\*\*/d' "$1" | kit_answer_state; fi; }
     for rel in "${PATHS[@]}"; do
       _ug_is=""
       while IFS='|' read -r _ug_rp _ug_m _ug_s; do
@@ -523,14 +527,34 @@ UG_REGS
         [ -f "$_ug_q" ] || continue
         _ug_qrel="$_ug_dir/${_ug_q##*/}"
         grep -qF -- "$_ug_qrel" "$_ug_added" || continue
-        [ -n "$(kit_answer_present "$_ug_q")" ] || continue
-        if [ -f "$KWT/$_ug_qrel" ] && [ -n "$(kit_answer_present "$KWT/$_ug_qrel")" ]; then continue; fi
+        # The points the added lines cite (process/contracts/ask.md § 5): `<path>#P<n>` that one, the bare path
+        # every one (`*`), each citation on a line. A cited point refuses where it reads answered (§ 5a) here and not on the trunk.
+        _ug_cited="$(LC_ALL=C awk -v p="$_ug_qrel" '{ s = $0; while ((i = index(s, p)) > 0) { s = substr(s, i + length(p)); if (match(s, /^#P[0-9]+/)) print substr(s, 2, RLENGTH - 1); else print "*" } }' "$_ug_added")"
+        _ug_here="$(_ug_state "$_ug_q")" || _ug_here=""
+        _ug_there=""; [ ! -f "$KWT/$_ug_qrel" ] || _ug_there="$(_ug_state "$KWT/$_ug_qrel")" || _ug_there=""
+        _ug_pts=""; _ug_n=0
+        while IFS=$'\t' read -r _ug_l _ug_st; do
+          [ -n "$_ug_l" ] || continue
+          _ug_n=$((_ug_n + 1))
+          [ "$_ug_st" = answered ] || continue
+          case $'\n'"$_ug_cited"$'\n' in *$'\n*\n'*|*$'\n'"$_ug_l"$'\n'*) ;; *) continue ;; esac
+          case $'\n'"$_ug_there"$'\n' in *$'\n'"$_ug_l"$'\tanswered\n'*) continue ;; esac
+          _ug_pts="${_ug_pts:+$_ug_pts }$_ug_l"
+        done <<UG_STATE
+$_ug_here
+UG_STATE
+        [ -n "$_ug_pts" ] || continue
         _ug_in=""
         for _ug_p in "${PATHS[@]}"; do if [ "$_ug_p" = "$_ug_qrel" ]; then _ug_in=1; fi; done
         [ -z "$_ug_in" ] || continue
         case " $_ug_next " in *" '$_ug_qrel' "*) continue ;; esac
         _ug_next="${_ug_next:+$_ug_next }'$_ug_qrel'"
-        _ug_msgs+=("Error: '$rel' adds a line naming '$_ug_qrel', whose **Answer is in your checkout and not on the trunk — the entry would cite a decision the trunk cannot show.")
+        if [ "$_ug_n" -le 1 ]; then
+          _ug_msgs+=("Error: '$rel' adds a line naming '$_ug_qrel', whose **Answer is in your checkout and not on the trunk — the entry would cite a decision the trunk cannot show.")
+        else
+          _ug_cites=""; for _ug_l in $_ug_pts; do _ug_cites="${_ug_cites:+$_ug_cites, }'$_ug_qrel#$_ug_l'"; done
+          _ug_msgs+=("Error: '$rel' adds a line citing $_ug_cites, whose answer is in your checkout and not on the trunk — the entry would cite a decision the trunk cannot show.")
+        fi
       done
     done
     rm -f "$_ug_added"
