@@ -888,6 +888,7 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
   case "$AG_OUT" in *"same agent, in the same session"*|*"qa-verdict-same-agent"*) : ;; *) cf "(a) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$AG_OUT" in *"dispatched QA agent"*) cf "(a) the Next sends the reviewer to a dispatched QA agent, which shares the lineage and is refused again" ;; esac
   case "$AG_OUT" in *"separate session or terminal"*) : ;; *) cf "(a) the Next does not name a separate session or terminal for a git record: $(printf '%s' "$AG_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"wire the Claude hooks"*) : ;; *) cf "(a) with no settings file the git record's Next does not say to wire the Claude hooks" ;; esac
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/ on a refused landing"
   teardown
   id="$SB_PREFIX-897"
@@ -899,6 +900,188 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
   case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(b) the refusal is not agent-check-unrunnable: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
   finish "the landing compares in one namespace (Claude records if every commit has one, else git records if every commit has one, else UNRUNNABLE): one session behind a mixed verdict and code is refused, with a Next that names a separate session or terminal; a verdict and a code commit that share no namespace are UNRUNNABLE, never a pass"
+}
+
+# =============================================================================
+# CASE — A CODE COMMIT TWO LEGS CLAIMED IS READ AS ITS SET OF CLAIMANTS, NEVER THROUGH THE GIT RECORD.
+# Two legs of one session whose Bash calls ran while a commit was made both claim it. The check sent such a commit to the git record, which cannot tell one session's legs apart, so a third leg's verdict was
+# refused qa-verdict-same-agent, which --unchecked does not waive. The commit's author is one of its claimants, so it is compared as the set: a verdict by anyone outside it lands, one inside it is refused.
+#   (i) code claimed by dev-1 and dev-2, verdict by qa-1: lands, no same-agent refusal (refused "as git recorded it" before);
+#   (ii) the same, verdict by dev-2: refused qa-verdict-same-agent, naming the commit's claimants;
+#   (iii) the Claude hooks wired, a code commit with only a git record, one session behind it and the verdict: the git record's refusal says the hooks are wired and names the commit with no Claude
+#         record, never "wire the Claude hooks" (case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_names_a_route_it_can_take holds the unwired Next).
+# =============================================================================
+_cl_two_legs() {   # <id> — two legs' calls of sess-1 running at once around one commit on the branch: both claim it
+  local hook="$SB_WORK/scripts/hooks/agent-record.sh" a
+  for a in dev-1:tu-c1 dev-2:tu-c2; do printf '{"session_id":"sess-1","tool_use_id":"%s","agent_id":"%s","cwd":"%s","tool_name":"Bash"}' "${a#*:}" "${a%%:*}" "$SB_WORK" | "$hook" pre; done
+  ( cd "$SB_WORK" && seed_branch "$1" agentcheck agentcheck.txt ) >/dev/null 2>&1
+  for a in dev-1:tu-c1 dev-2:tu-c2; do printf '{"session_id":"sess-1","tool_use_id":"%s","agent_id":"%s","cwd":"%s","tool_name":"Bash"}' "${a#*:}" "${a%%:*}" "$SB_WORK" | "$hook" post; done
+}
+_cl_wire() {   # a settings file that wires the harness hook, kept out of the tree the landing judges
+  mkdir -p "$SB_WORK/.claude"; printf '%s\n' '.claude/settings.json' >> "$SB_WORK/.git/info/exclude"
+  printf '%s\n' '{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"scripts/hooks/agent-record.sh post"}]}]}}' > "$SB_WORK/.claude/settings.json"
+}
+case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
+  cf_reset
+  local id code
+  id="$SB_PREFIX-1821"
+  _ag_setup "$id"; _cl_two_legs "$id"
+  code="$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"
+  [ "$(_ar_agents "$code")" = "dev-1 dev-2" ] || _control_did_not_run "have two legs' overlapping calls both claim the code commit (got '$(_ar_agents "$code")')"
+  _ar_call qa-1@sess-1 tu-q _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 0 ] || cf "(i) code claimed by dev-1 and dev-2, verdict by qa-1: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"same agent"*|*"one of the identities"*) cf "(i) a verdict by a leg outside the commit's claimants was refused as the same agent" ;; esac
+  teardown
+  id="$SB_PREFIX-1822"
+  _ag_setup "$id"; _cl_two_legs "$id"
+  code="$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"
+  _ar_call dev-2@sess-1 tu-q _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 1 ] || cf "(ii) code claimed by dev-1 and dev-2, verdict by dev-2: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"one of the identities that claimed code commit ${code:0:9}"*"agent=dev-1 session=sess-1;agent=dev-2 session=sess-1"*) : ;;
+    *) cf "(ii) the refusal does not name the commit and its claimants: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"as git recorded it"*) cf "(ii) the claimant set was read through the git record" ;; esac
+  origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(ii) the card left dev_complete/ on a refused landing"
+  teardown
+  id="$SB_PREFIX-1823"
+  _ag_setup "$id"
+  _gr_commit sess-s seed_branch "$id" agentcheck agentcheck.txt
+  code="$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"
+  _ar_call agent-qa-2@sess-x tu-q _ag_with_session sess-s _ag_qa
+  _cl_wire
+  _ag_land
+  [ "$AG_RC" -eq 1 ] || cf "(iii) one session behind a git-only code commit and the verdict: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"Claude hooks are wired here"*"${code:0:9} carries no Claude record"*) : ;;
+    *) cf "(iii) a wired project's git-record Next does not say so and name the commit with no Claude record: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"copy .claude/settings.json.example"*) cf "(iii) a wired project is told to wire the Claude hooks" ;; esac
+  teardown
+  finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants, and a wired project's git-record refusal names the commit with no Claude record instead of telling it to wire the hooks"
+}
+
+# =============================================================================
+# CASE — A MERGE COMMIT IS RECORDED IN BOTH NAMESPACES, AND COMPARED.
+# Git runs no post-commit for a merge commit `git merge` or `git pull` makes, and the Claude hook took only commit, cherry-pick, revert, am and a rebase's pick from the reflog, so a trunk merged into
+# the branch left a commit with no record and every landing of that branch was UNRUNNABLE. Both hooks record it now: the Claude hook the merge commit only (never what a pull fetched), and the
+# post-merge githook hands it to post-commit, except after a fast-forward. Recording it only in the git namespace would send the check to the git record, which reads one session's legs as one.
+#   (i) dev-1 merges the trunk into its branch, qa-1 commits the verdict: the merge carries dev-1's Claude record and a git record, and the landing passes the check (UNRUNNABLE before);
+#   (ii) the merge made by qa-1's call: refused qa-verdict-same-agent (the merge is compared);
+#   (iii) a fast-forward merge: no record for the trunk's commit in either namespace;
+#   (iv) a pull that fetches a commit and merges: the merge commit is claimed, the fetched commit is not;
+#   (iv-b) the same pull from a URL with a colon (`file://…`, as an scp or https remote, or a src:dst refspec, has one): still claimed and recorded, since the hooks read git's fixed suffix;
+#   (v) post-merge with the library gone: the merge succeeds and nothing is recorded;
+#   (v-b) `merge --squash` (post-merge gets 1, HEAD unmoved, its newest reflog entry still a `Merge made by`): the squashing session is not added to HEAD's git record;
+#   (vi) a merge made outside a recorded call with post-merge off: UNRUNNABLE, and the reason names the merge commit.
+# =============================================================================
+_mg_trunk_change() {   # a trunk commit no hook records, pushed: the change the branch then merges
+  ( cd "$SB_WORK" && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null \
+      && echo t > trunk-change.txt && git add trunk-change.txt && MSG_OK=1 git commit -q -m "[PM] a trunk change" && git push -q origin "$SB_TRUNK" ) >/dev/null 2>&1
+}
+_mg_merge() { git checkout -q "feature/$AG_ID-agentcheck" && git merge -q --no-edit "$SB_TRUNK" && git push -q origin "feature/$AG_ID-agentcheck" && git checkout -q "$SB_TRUNK"; }
+_mg_merge_unhooked() { ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; cd "$SB_WORK" && _mg_merge ) >/dev/null 2>&1; }
+_mg_git_record() { git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent-git/$1" >/dev/null 2>&1; }
+case_a_merge_commit_is_recorded_in_both_namespaces_and_compared() {
+  cf_reset
+  local id m t c other
+  [ -x "$REAL_SCRIPTS/githooks/post-merge" ] || cf "scripts/githooks/post-merge is absent or not executable, so git records no merge commit"
+  id="$SB_PREFIX-1824"
+  _ag_setup "$id"
+  _ar_call dev-1@sess-1 tu-d seed_branch "$id" agentcheck agentcheck.txt
+  _mg_trunk_change
+  _ar_call dev-1@sess-1 tu-m _mg_merge
+  m="$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"
+  git -C "$SB_WORK" rev-parse -q --verify "$m^2" >/dev/null 2>&1 || _control_did_not_run "make a merge commit on the branch"
+  [ "$(_ar_agents "$m")" = dev-1 ] || cf "(i) the merge commit's Claude record is '$(_ar_agents "$m")', want dev-1"
+  _mg_git_record "$m" || cf "(i) the merge commit has no git record (post-merge wrote none)"
+  _ar_call qa-1@sess-1 tu-q _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 0 ] || cf "(i) a merge by dev-1, verdict by qa-1: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) cf "(i) a branch whose merge commit is recorded still printed UNRUNNABLE" ;; esac
+  teardown
+  id="$SB_PREFIX-1825"
+  _ag_setup "$id"
+  _ar_call dev-1@sess-1 tu-d seed_branch "$id" agentcheck agentcheck.txt
+  _mg_trunk_change
+  _ar_call qa-1@sess-1 tu-m _mg_merge
+  _ar_call qa-1@sess-1 tu-q _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 1 ] || cf "(ii) a merge by qa-1, verdict by qa-1: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"same agent, in the same session"*) : ;; *) cf "(ii) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+  # (iii) a fast-forward: post-merge runs with HEAD on the trunk's commit, and records nothing
+  make_sandbox; publish_sandbox
+  _mg_trunk_change
+  t="$(git -C "$SB_WORK" rev-parse "$SB_TRUNK")"
+  git -C "$SB_WORK" checkout -q -b ff-branch "$t~1" >/dev/null 2>&1
+  _ar_call dev-1@sess-1 tu-f git merge -q "$SB_TRUNK"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$t" ] || _control_did_not_run "fast-forward ff-branch to the trunk's commit"
+  [ -z "$(_ar_agents "$t")" ] || cf "(iii) a fast-forward claimed the trunk's commit for '$(_ar_agents "$t")'"
+  _mg_git_record "$t" && cf "(iii) post-merge wrote a git record for the commit a fast-forward moved to"
+  # (iv) a pull that fetches a commit and merges: only the merge is the caller's
+  git -C "$SB_WORK" checkout -q -b pull-branch >/dev/null 2>&1
+  ( cd "$SB_WORK" && echo p > p.txt && git add p.txt && MSG_OK=1 git commit -q -m "[Dev] pull-branch" ) >/dev/null 2>&1
+  other="$SB_TMP/other"
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
+  ( cd "$other" && git config user.email o@sandbox.invalid && git config user.name O && git config core.hooksPath /dev/null \
+      && echo o > o.txt && git add o.txt && git commit -q -m "[Dev] someone else's commit" && git push -q origin "HEAD:$SB_TRUNK" ) >/dev/null 2>&1
+  c="$(git -C "$other" rev-parse HEAD)"
+  _ar_call dev-1@sess-1 tu-p git pull -q --no-rebase --no-edit origin "$SB_TRUNK"
+  m="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" rev-parse -q --verify "$m^2" >/dev/null 2>&1 && [ "$(git -C "$SB_WORK" rev-parse "$m^2")" = "$c" ] || _control_did_not_run "pull the other clone's commit and merge it"
+  [ "$(_ar_agents "$m")" = dev-1 ] || cf "(iv) the pull's merge commit's Claude record is '$(_ar_agents "$m")', want dev-1"
+  [ -z "$(_ar_agents "$c")" ] || cf "(iv) the fetched commit was claimed by '$(_ar_agents "$c")'; a pull is not authorship"
+  _mg_git_record "$m" || cf "(iv) the pull's merge commit has no git record"
+  _mg_git_record "$c" && cf "(iv) the fetched commit was given a git record"
+  # (iv-b) a colon in the pull's arguments: the reflog subject holds the URL as typed
+  ( cd "$other" && echo o2 > o2.txt && git add o2.txt && git commit -q -m "[Dev] someone else's second commit" && git push -q origin "HEAD:$SB_TRUNK" ) >/dev/null 2>&1
+  c="$(git -C "$other" rev-parse HEAD)"
+  ( cd "$SB_WORK" && echo p2 > p2.txt && git add p2.txt && MSG_OK=1 git commit -q -m "[Dev] pull-branch 2" ) >/dev/null 2>&1
+  _ar_call dev-1@sess-1 tu-p2 git pull -q --no-rebase --no-edit "file://$SB_ORIGIN" "$SB_TRUNK"
+  m="$(git -C "$SB_WORK" rev-parse HEAD)"
+  case "$(git -C "$SB_WORK" reflog show -n 1 --format=%gs HEAD 2>/dev/null)" in "pull "*"file://"*": Merge made by"*) : ;; *) _control_did_not_run "pull from a file:// URL and merge (reflog: $(git -C "$SB_WORK" reflog show -n 1 --format=%gs HEAD 2>/dev/null))" ;; esac
+  [ "$(git -C "$SB_WORK" rev-parse -q --verify "$m^2" 2>/dev/null)" = "$c" ] || _control_did_not_run "merge the second fetched commit"
+  [ "$(_ar_agents "$m")" = dev-1 ] || cf "(iv-b) a pull merge whose arguments hold a colon has the Claude record '$(_ar_agents "$m")', want dev-1"
+  _mg_git_record "$m" || cf "(iv-b) a pull merge whose arguments hold a colon has no git record"
+  # (v) the library gone: the merge still succeeds, and post-merge records nothing
+  git -C "$SB_WORK" checkout -q -b lib-branch HEAD~1 >/dev/null 2>&1
+  ( cd "$SB_WORK" && echo l > l.txt && git add l.txt && MSG_OK=1 git commit -q -m "[Dev] lib-branch" ) >/dev/null 2>&1
+  mv "$SB_WORK/scripts/lib/agent-record.sh" "$SB_TMP/agent-record.sh.away"
+  ( cd "$SB_WORK" && git merge -q --no-edit pull-branch ) >/dev/null 2>&1 || cf "(v) a merge failed because post-merge could not load the library"
+  m="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" rev-parse -q --verify "$m^2" >/dev/null 2>&1 || cf "(v) no merge commit was made"
+  _mg_git_record "$m" && cf "(v) a git record was written with no library"
+  mv "$SB_TMP/agent-record.sh.away" "$SB_WORK/scripts/lib/agent-record.sh"
+  # (v-b) a squash merge on top of a recorded merge commit: HEAD does not move, and its git record gains nobody. sq-src is made with plumbing, which writes nothing to HEAD's reflog, so HEAD's
+  #       newest entry is still the merge's `Merge made by` when the squash runs (the state N1 of the review names).
+  ( cd "$SB_WORK" && export GIT_INDEX_FILE="$SB_TMP/sq-index" && git read-tree "$SB_TRUNK" \
+      && git update-index --add --cacheinfo "100644,$(echo s | git hash-object -w --stdin),s.txt" \
+      && git branch -q sq-src "$(git commit-tree "$(git write-tree)" -p "$SB_TRUNK" -m "[Dev] sq-src")" ) >/dev/null 2>&1
+  git -C "$SB_WORK" rev-parse -q --verify sq-src >/dev/null 2>&1 || _control_did_not_run "make the branch to squash"
+  git -C "$SB_WORK" checkout -q -b sq-base HEAD~1 >/dev/null 2>&1
+  ( cd "$SB_WORK" && KIT_SESSION_ID=sess-m git merge -q --no-edit pull-branch ) >/dev/null 2>&1
+  m="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$m" 2>/dev/null | grep -x 'agent=main session=sess-m' >/dev/null || _control_did_not_run "record a merge commit as session sess-m"
+  ( cd "$SB_WORK" && KIT_SESSION_ID=sess-sq git merge -q --squash sq-src ) >/dev/null 2>&1
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$m" ] || _control_did_not_run "squash-merge without moving HEAD"
+  git -C "$SB_WORK" diff --cached --quiet && _control_did_not_run "stage the squash"
+  git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$m" 2>/dev/null | grep -F 'session=sess-sq' >/dev/null && cf "(v-b) a squash merge added the squashing session to the unmoved HEAD's git record: $(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$m" | tr '\n' ';')"
+  git -C "$SB_WORK" reset -q --hard >/dev/null 2>&1
+  teardown
+  # (vi) a merge no hook saw: UNRUNNABLE names it
+  id="$SB_PREFIX-1826"
+  _ag_setup "$id"
+  _ar_call dev-1@sess-1 tu-d seed_branch "$id" agentcheck agentcheck.txt
+  _mg_trunk_change
+  _mg_merge_unhooked
+  m="$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"
+  git -C "$SB_WORK" rev-parse -q --verify "$m^2" >/dev/null 2>&1 || _control_did_not_run "make an unrecorded merge commit on the branch"
+  _ar_call qa-1@sess-1 tu-q _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 1 ] || cf "(vi) an unrecorded merge: finish-pr exited $AG_RC, want the refusal's 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"AGENT_CHECK: UNRUNNABLE"*"code commit ${m:0:9} has no record at all"*) : ;;
+    *) cf "(vi) the UNRUNNABLE reason does not name the unrecorded merge ${m:0:9}: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'AGENT_CHECK: UNRUNNABLE' | head -1 | cut -c1-300)" ;; esac
+  teardown
+  finish "a merge commit is recorded by the Claude hook (the merge only, never what a pull fetched) and by the post-merge githook (never after a fast-forward), so a merge by the code's leg lands under another leg's verdict and one by the verdict's leg is refused; a pull whose arguments hold a colon is recorded the same; post-merge never fails a merge and records nothing for a squash; and a merge no hook saw is named in the UNRUNNABLE reason"
 }
 
 # =============================================================================
