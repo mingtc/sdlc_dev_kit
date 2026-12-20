@@ -174,8 +174,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - The identity (session, agent) recorded for the commit that wrote the item's review verdict is
   one recorded for the branch's own commits ⇒ refuse before any destructive step: the checker must
   not be the author; or that verdict commit is the session's own thread's and the session's declared hat is not the role the landing signs as (`qa-verdict-seat-hat`).
-  When either side has no record, say the check did not run and proceed
-  ([`agent-record.md`](agent-record.md)).
+  When either side has no record, say the check did not run and refuse, unless the lander names a
+  reason to land unchecked ([`agent-record.md`](agent-record.md)).
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive
   step, naming each such child: the advance after the landing would refuse and leave it landed.
 - The publication of the landed commit fails ⇒ report that the merge exists locally and did not

@@ -59,7 +59,7 @@
 #     a verdict whose commit is recorded `agent=main`, the session's own thread, when the hat is not the
 #     role the landing signs as (compared on the hat's first word, without regard to case). A dispatched leg
 #     declares no hat and inherits the seat's, so the hat alone proves nothing: the leg's verdict commit is
-#     recorded to the leg and lands under the seat's hat. No record is UNRUNNABLE and lands.
+#     recorded to the leg and lands under the seat's hat. No record is UNRUNNABLE, which refuses (above).
 
 # THE GIT RECORD, FOR A COMMIT THE HARNESS HOOKS DID NOT SEE. scripts/githooks/post-commit writes refs/kit-agent-git/<sha> with one line `agent=<id> session=<id>` taken from the harness's own
 # variables where it exports them (KIT_SESSION_ID, and KIT_AGENT_ID, which defaults to `main`) and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that
