@@ -246,13 +246,13 @@ version control by the initializer, not left for each actor to discover
 land via `finish-pr.sh`. For a **pure docs/process change** there is no branch to squash — it commits **direct to the trunk** (per § The code-vs-metadata rule) and
 lands via `move-issue.sh <ID> qa_complete` instead of `finish-pr.sh`. Either way: **no spec, no subtask tree** — a one-file fix should cost **one issue, not five artifacts.**
 
-**A prototype the owner asks to see before any AC exist is a `type: spike` card**, not a cardless path: its AC is "the owner has answered", it is built on the usual branch and parked with `ask.sh --card`, and QA closes it without landing it (`.claude/roles/qa.md` § Definition of Pass vs Fail); the PM mints the feature card's AC from the answer.
+**A prototype the owner asks to see before any AC exist is a `type: spike` card**, not a cardless path: its AC is "the owner has answered", it is built on the usual branch and parked with `ask.sh --card`, and QA closes it without landing it (`.claude/roles/qa.md` § Definition of Pass vs Fail); the PM mints the feature card's AC from the answer. Its branch is the record its findings cite, so it stays unmerged on the remote, deleted only when a card carrying its code forward lands.
 
 **This rule does not repeal day one's `PRD-001`.** [`SEED.md`](SEED.md) step 6 mandates a real PM
 session minting `PRD-001` because that spec **scopes the PRODUCT** — the one thing no subsequent
 issue can establish. **The lite rule above governs SUBSEQUENT small work**, not the product's own
 scoping. A reader meeting both texts and concluding one is wrong has found a silence, not a
-contradiction: both stand, and neither weakens the other.
+contradiction: both stand.
 
 **Full ceremony — feature-area-scale work only.** A spec in `requirements/` (PM → `write-spec`),
 story→issue decomposition, and subtask trees are reserved for a **feature area spanning multiple
