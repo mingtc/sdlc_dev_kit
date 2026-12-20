@@ -4325,12 +4325,15 @@ case_move_to_qa_complete_without_a_landing_runs_the_gate_on_the_trunk_tip() {
   _mvg_run 704
   _mvg_refused "(e5) a failing POST_MERGE_PREP" 704 "$idd-seam.md" "POST_MERGE_PREP exited 1" "POST_MERGE_PREP command in scripts/config.sh"
   case "$MVG_OUT" in *"is usually the shell's"*) cf "(e5) a prep that exited 1 carries the not-found hint" ;; esac
+  case "$MVG_OUT" in *"The command, as scripts/config.sh on the trunk declares it: exit 1"*"The last lines it printed: (none)"*) : ;; *) cf "(e5) the refusal does not name the command and say it printed nothing: $(printf '%s' "$MVG_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   # (e5b) the trunk's POST_MERGE_PREP names a command not on PATH: the refusal names 127 and what the shell meant by it
   _mvg_config "POST_MERGE_PREP='kit_no_such_command_on_path'"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 704
   _mvg_refused "(e5b) a POST_MERGE_PREP not on PATH" 704 "$idd-seam.md" "POST_MERGE_PREP exited 127" "POST_MERGE_PREP command in scripts/config.sh"
   case "$MVG_OUT" in *"Exit 127 is usually the shell's 'command not found'"*"nvm.sh"*"Next: "*) : ;; *) cf "(e5b) the refusal does not say what exit 127 usually means before its Next: $(printf '%s' "$MVG_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+  # the prep ran quiet; the refusal names the command and shows the last lines it printed, where the shell said what it could not find
+  case "$MVG_OUT" in *"The command, as scripts/config.sh on the trunk declares it: kit_no_such_command_on_path"*"The last lines it printed:"*"kit_no_such_command_on_path"*"not found"*"Exit 127"*) : ;; *) cf "(e5b) the refusal does not name the command and show the shell's not-found line it printed: $(printf '%s' "$MVG_OUT" | tail -10 | tr '\n' '|' | cut -c1-600)" ;; esac
   _mvg_config "POST_MERGE_PREP=''"
   # (e6) the gate's fresh worktree cannot be made: a git shim fails only that one `worktree add`.
   mkdir -p "$SB_TMP/shim"

@@ -972,7 +972,8 @@ kit_md_row_cell() {
 #                           (a sibling file, because the runner roots itself at its own directory's parent). Without this option the tip's own runner runs.
 #   --prep-line <text>      print this line before POST_MERGE_PREP runs, and let it and the runner print; otherwise both run quiet
 #   --stub <cmd> <dir>      the test seam: <cmd> runs in <dir> in the runner's place, and nothing is measured (--stub-quiet silences it)
-# It sets KIT_GATE_CLASS to pass, unavailable (no tree could be made), prep-failed (KIT_GATE_PREP_RC), stage-failed, runner-absent (the tree
+# It sets KIT_GATE_CLASS to pass, unavailable (no tree could be made), prep-failed (KIT_GATE_PREP_RC; the command in KIT_GATE_PREP_CMD and, for a
+# quiet run, its last lines in KIT_GATE_PREP_TAIL), stage-failed, runner-absent (the tree
 # holds no scripts/verify.sh, or one that is not executable: nothing ran, and the runner's own status is not read), refused (runner
 # status 2), empty-table (exit 2, and `--list` says the table is empty), could-not-run (3) or failed (anything else), and KIT_GATE_RC. It
 # returns 0 whatever the class, so the caller decides; the worktree and the staged runner are gone when it returns, and a TERM, HUP or INT
@@ -999,7 +1000,7 @@ kit_gate_run() {
       *) shift ;;
     esac
   done
-  KIT_GATE_CLASS=""; KIT_GATE_RC=0; KIT_GATE_PREP_RC=0
+  KIT_GATE_CLASS=""; KIT_GATE_RC=0; KIT_GATE_PREP_RC=0; KIT_GATE_PREP_CMD=""; KIT_GATE_PREP_TAIL=""
   if [ -n "$stub" ]; then
     if [ -n "$stubquiet" ]; then
       # shellcheck disable=SC2086  # the test seam's command is word-split on purpose
@@ -1032,8 +1033,11 @@ kit_gate_run() {
     if [ -n "$prep" ]; then
       [ -z "$preplabel" ] || echo "${preplabel}${prep}"
       if [ -n "$preplabel" ]; then ( cd "$tree" && sh -c "$prep" < /dev/null ) || KIT_GATE_PREP_RC=$?
-      else ( cd "$tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1 || KIT_GATE_PREP_RC=$?; fi
+      else ( cd "$tree" && sh -c "$prep" < /dev/null ) > "$tmp/prep.out" 2>&1 || KIT_GATE_PREP_RC=$?; fi
       if [ "$KIT_GATE_PREP_RC" -ne 0 ]; then
+        # a quiet run kept its output out of the caller's stream; its last lines are kept for the refusal, which names the command too
+        KIT_GATE_PREP_CMD="$prep"
+        [ -n "$preplabel" ] || KIT_GATE_PREP_TAIL="$(tail -n 5 "$tmp/prep.out" 2>/dev/null | cut -c1-300 | sed 's/^/         /' || true)"
         _kqg_gate_cleanup
         eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
         KIT_GATE_CLASS=prep-failed; return 0
@@ -1113,6 +1117,9 @@ kit_trunk_gate_check() {
     kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --banner "Trunk gate (blocking): scripts/verify.sh --quick, run in a fresh worktree at ${tip:0:9}"
   fi
   KIT_GATE_PREP_HINT="$(kit_prep_rc_hint "$KIT_GATE_PREP_RC")"
+  KIT_GATE_PREP_SHOWN="       The last lines it printed: (none)"
+  [ -z "$KIT_GATE_PREP_TAIL" ] || KIT_GATE_PREP_SHOWN="       The last lines it printed:
+$KIT_GATE_PREP_TAIL"
   case "$KIT_GATE_CLASS" in
     pass) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
     unavailable) kit_refuse 1 qa-complete-gate-tree-unavailable \
@@ -1120,6 +1127,8 @@ kit_trunk_gate_check() {
         "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
         "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
+        "       The command, as scripts/config.sh on the trunk declares it: ${KIT_GATE_PREP_CMD}" \
+        "$KIT_GATE_PREP_SHOWN" \
         ${KIT_GATE_PREP_HINT:+"$KIT_GATE_PREP_HINT"} \
         "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in; the operator's act: file it through ./scripts/ask.sh and carry on), then re-run the move. NOTHING WAS CHANGED." ;;
     runner-absent) kit_refuse 1 qa-complete-gate-runner-absent \
