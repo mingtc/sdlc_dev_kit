@@ -702,10 +702,12 @@ _qav_cell_events() {
 #   `SELF <path>`    the path is the card's own file;
 #   `BAD <why>`      the path is not a file at <trunk-rev>, or the sha is not that blob's full sha.
 # Nothing is printed for a pair that resolves.
+# A `\"` inside a quoted note is a double quote of the note, as in a pointer's quote (_qav_cell_events): it is dropped
+# before the quotes are paired, so it neither ends the note nor shifts the pairing of the quotes after it in the cell.
 _qav_artifact_toks() {
   local re='^[^[:space:]]+:[0-9]+(-[0-9]+)?$' tok
   local -a all=()
-  read -ra all <<< "$(printf '%s' "$1" | sed -E 's/"[^"]*"//g' | tr ';,' '  ')"
+  read -ra all <<< "$(printf '%s' "$1" | sed -E 's/\\"//g; s/"[^"]*"//g' | tr ';,' '  ')"
   for tok in ${all[@]+"${all[@]}"}; do
     [[ "$tok" =~ $re ]] || printf '%s\n' "$tok"
   done
