@@ -554,8 +554,42 @@ st_hat() {
 # checklist and everything in .kit-upgrade/, with the deletion committed.
 st_discard_cmd() {
   local r; r="$(st_hat)"
+  # A checklist already gone, its removal committed, is a pathspec git knows nothing of, and naming it would fail the add.
+  if [ ! -e "$CL" ] && ! (cd "$TGT" && git ls-files --error-unmatch -- "$UPGRADE_CHECKLIST") >/dev/null 2>&1; then
+    printf "  rm -rf '%s/%s' ; git -C '%s' add -A -- '%s' && %s=%s git -C '%s' commit -q -m '[%s] Discard the staged kit upgrade' -- '%s'  # %s" \
+      "$TGT" "$STAGE_DIR" "$TGT" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$STAGE_DIR" "$HAT_CITE"
+    return 0
+  fi
   printf "  rm -f '%s/%s' && rm -rf '%s/%s' ; git -C '%s' add -A -- '%s' '%s' && %s=%s git -C '%s' commit -q -m '[%s] Discard the staged kit upgrade' -- '%s' '%s'  # %s" \
     "$TGT" "$UPGRADE_CHECKLIST" "$TGT" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$HAT_CITE"
+}
+# cl_restore_cmd — a command line putting back a checklist that is gone while its upgrade is still staged: from the index
+# or HEAD when only the working tree lost it, else from the commit before the one that removed it, committing that;
+# nothing when git never held it.
+cl_restore_cmd() {
+  local c r
+  if (cd "$TGT" && git ls-files --error-unmatch -- "$UPGRADE_CHECKLIST") >/dev/null 2>&1; then
+    printf "  git -C '%s' checkout -- '%s'" "$TGT" "$UPGRADE_CHECKLIST"; return 0
+  fi
+  if (cd "$TGT" && git cat-file -e "HEAD:$UPGRADE_CHECKLIST") >/dev/null 2>&1; then
+    printf "  git -C '%s' checkout HEAD -- '%s'" "$TGT" "$UPGRADE_CHECKLIST"; return 0
+  fi
+  c="$(cd "$TGT" && git log --diff-filter=D --format=%H -1 -- "$UPGRADE_CHECKLIST" 2>/dev/null)"
+  [ -n "$c" ] || return 0
+  r="$(st_hat)"
+  printf "  git -C '%s' checkout '%s^' -- '%s' && %s=%s git -C '%s' commit -q -m '[%s] Restore the kit upgrade checklist' -- '%s'  # %s" \
+    "$TGT" "$c" "$UPGRADE_CHECKLIST" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$UPGRADE_CHECKLIST" "$HAT_CITE"
+}
+# cl_gone_lines — what to do when the checklist is gone and its upgrade is still staged, as printed lines: restore it,
+# or discard the staging and start over.
+cl_gone_lines() {
+  local rc; rc="$(cl_restore_cmd)"
+  if [ -n "$rc" ]; then
+    printf '%s\n' "put it back (the command restores it from git), then mark its items and run --finish:" "$rc" \
+      "or discard the staged upgrade and run the NEW kit's copy again, which stages it afresh:" "$(st_discard_cmd)"
+  else
+    printf '%s\n' "git never held it, so it cannot be restored: discard the staged upgrade and run the NEW kit's copy again, which stages it afresh:" "$(st_discard_cmd)"
+  fi
 }
 # st_restore_cmd <path under the stage> — a command line restoring a staged file from the commit that added it, and committing
 # that; nothing when git knows no such commit.
@@ -723,6 +757,15 @@ refuse_staging_link() {
 
 # ── --finish ──────────────────────────────────────────────────────────────────
 if [ "$FINISH" = true ]; then
+  # The checklist gone while the staging is still there: the first run says the upgrade is staged, so a plain "nothing
+  # to finish, start one" sends the two runs back and forth.
+  if [ ! -f "$CL" ] && [ ! -L "$ST" ] && [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed -n '1p')" ]; then
+    _gone="$(cl_gone_lines)"
+    kit_refuse 1 upgrade-nothing-to-finish \
+      "Error: $UPGRADE_CHECKLIST is gone, and $STAGE_DIR/ still holds the upgrade it listed; --finish reads the checklist, so it cannot finish that upgrade. Nothing was changed." \
+      "Next: ${_gone%%$'\n'*}" \
+      "${_gone#*$'\n'}"
+  fi
   [ -f "$CL" ] || kit_refuse 1 upgrade-nothing-to-finish \
     "Error: no upgrade is in progress in $TGT: $UPGRADE_CHECKLIST is absent." \
     "Next: start one with the NEW kit's copy: <scratch>/scripts/kit-upgrade.sh --into $TGT"
@@ -874,12 +917,18 @@ if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed 
   fi
   if [ "$DRY" = true ]; then
     echo "kit-upgrade --dry-run: the upgrade to $NEW_V is already staged in $TGT ($UPGRADE_CHECKLIST, $STAGE_DIR/). Nothing was written, and a first run would write nothing either."
-    echo "  $(grep -c '^- \[ \]' "$CL" 2>/dev/null || true) item(s) unmarked in $UPGRADE_CHECKLIST. When none is: $TGT/scripts/kit-upgrade.sh --finish --into $TGT"
+    if [ -f "$CL" ]; then echo "  $(grep -c '^- \[ \]' "$CL" 2>/dev/null || true) item(s) unmarked in $UPGRADE_CHECKLIST. When none is: $TGT/scripts/kit-upgrade.sh --finish --into $TGT"
+    else echo "  $UPGRADE_CHECKLIST is gone, and --finish reads it."; cl_gone_lines | sed -e '1s/^/  Next: /' -e '2,$s/^\([^ ]\)/  \1/'; fi
     exit 0
   fi
   finish_module_records
   if [ "$FINISHED_N" -gt 0 ]; then echo "kit-upgrade: the upgrade to $NEW_V is already staged in $TGT; the record above was the only change."
   else echo "kit-upgrade: the upgrade to $NEW_V is already staged in $TGT; nothing was changed."; fi
+  if [ ! -f "$CL" ]; then
+    echo "  $UPGRADE_CHECKLIST is gone, and --finish reads it, so it would refuse."
+    cl_gone_lines | sed -e '1s/^/  Next: /' -e '2,$s/^\([^ ]\)/  \1/'
+    exit 0
+  fi
   open_n="$(grep -c '^- \[ \]' "$CL" 2>/dev/null)"
   echo "  ${open_n:-0} item(s) unmarked in $UPGRADE_CHECKLIST. When none is: $TGT/scripts/kit-upgrade.sh --finish --into $TGT"
   exit 0
@@ -1250,7 +1299,7 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     MERGE_WHY+=("the old shipped copy cannot be rebuilt from this project's file, so the kit cannot tell this project's own edits from kit-init's stamps ($(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" -v p="$p" '$1 == p { print $2; exit }') lines differ from the new copy), and the kit changed it too; the new copy carries no stamp to redo")
   elif [ -n "$UNS_RECEIPT_BAD" ] && [ -n "$known_old" ] && unstamp_pop "$p"; then
     MERGE_WHY+=("kit-init's stamp could not be read back from scripts/config.sh, so this file could not be shown to hold only stamps; the new copy carries no stamp to redo")
-  elif [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit")
+  elif [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit (if no one here edited it, a run cut short may have left it part-written: then take the new copy as it is)")
   else MERGE_WHY+=("the kit changed it and it differs here; nothing tells whether this project changed it"); fi
   # The role doc the ladder's move did not reach (its section heading renamed, say) while it holds filled ladder rows: a row that is none
   # of the new kit's blank ones. Taking the new copy as it is would drop them, so the item says where they go first.

@@ -294,6 +294,13 @@ kit_mod_pending_names() {
   [ -f "$(_kit_mod_state)" ] || return 0
   awk '$1 == "module" { en[$2] = 1 } $1 == "pending" { pe[$2] = 1 } END { for (n in pe) if (!(n in en)) print n }' "$(_kit_mod_state)" | LC_ALL=C sort
 }
+# kit_mod_recorded_names — one name per line, in the record's order: every module process/MODULES records as enabled, as
+# begun and not finished, or as disabled with files kept, once each. Bare `module.sh status` walks these, and `list`
+# names one whose directory this kit no longer holds.
+kit_mod_recorded_names() {
+  [ -f "$(_kit_mod_state)" ] || return 0
+  awk '($1 == "module" || $1 == "pending" || $1 == "kept") && !seen[$2]++ { print $2 }' "$(_kit_mod_state)"
+}
 # kit_mod_is_enabled <name> — status 0 when recorded as enabled.
 kit_mod_is_enabled() { local n; n="$(kit_mod_enabled_names)"; grep -qxF -- "$1" <<< "$n"; }
 # kit_mod_is_pending <name> — status 0 when an enable of it was started and has not finished.
@@ -1160,7 +1167,7 @@ _kit_mod_fragment_faults() {
 # a no-op with a message; an interrupted enable is finished. Sets KIT_MOD_TOUCHED (the paths written, one
 # per line, plus the record).
 kit_mod_enable() {
-  local name="$1" plan="$KIT_MOD_TMP/plan" rows="$KIT_MOD_TMP/rows" placed_f="$KIT_MOD_TMP/placed" conflicts blockers kind tgt rend extra dst placed=0 blocks=0 bid out resuming=0 sha has next_text unfilled="" hint run_at
+  local name="$1" plan="$KIT_MOD_TMP/plan" rows="$KIT_MOD_TMP/rows" placed_f="$KIT_MOD_TMP/placed" conflicts blockers kind tgt rend extra dst placed=0 blocks=0 bid out resuming=0 sha has next_text unfilled="" hint run_at slots
   local kept_ver kept_f="$KIT_MOD_TMP/kept-keep"
   KIT_MOD_TOUCHED=""; KIT_MOD_STATE_NOTE=""
   _kit_mod_clean_strays "$KIT_MOD_STATE_REL"   # before any refusal, as disable does: a killed run's side file of the record
@@ -1227,6 +1234,9 @@ kit_mod_enable() {
     else
       next_text="for a path left by an earlier disable, restore the module's copy over it (./scripts/module.sh status $name shows what it kept) or delete it; for any other path named above, move or merge it yourself (it is not the module's); for a spelling or a role the line itself says to change, fix modules/$name/module.manifest; then run ./scripts/module.sh enable $name again."
     fi
+    # A missing slot line is named by the line to add, which the generic text above does not say.
+    slots="$(printf '%s\n' "$conflicts" | sed -n "s/^  \(.*\): the file has no '<!-- KIT-MODULES:\([^']*\)' slot line\$/'<!-- KIT-MODULES:\2 -->' in \1/p" | awk 'NF { printf "%s%s", (n++ ? "; " : ""), $0 }')"
+    [ -z "$slots" ] || next_text="add the slot line each file lacks, on a line of its own where the module's block should go (the kit's own copy of the file shows where): $slots. Then, $next_text"
     kit_refuse 1 module-enable-conflict \
       "Error: module $name cannot be placed; these paths are not its to take:" \
       "$conflicts" \

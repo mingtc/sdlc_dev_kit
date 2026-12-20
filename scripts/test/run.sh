@@ -411,6 +411,7 @@ CASES=(
   case_pack_is_a_function_of_its_members
   case_pack_reader_refuses_hostile_members
   case_pack_reader_refuses_to_overwrite
+  case_an_unpack_clears_the_temporary_file_a_killed_unpack_left
   case_pack_reader_runs_on_the_floor
   case_pack_programs_stay_on_the_floor
   case_pack_survives_the_adopters_git_attributes

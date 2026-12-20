@@ -46,6 +46,32 @@ case_stall_reads_a_future_dated_head_as_unknown_and_refuses_an_unknown_option() 
 }
 
 # =============================================================================
+# CASE — stall.sh READS --quiet-minutes WITH LEADING ZEROS AS DECIMAL.
+#   Shell arithmetic reads a number with a leading 0 as octal: 08 aborted the run ("value too great for base") and
+#   ten written with a leading zero was eight minutes. The head is dated nine minutes ago: (a) 08 is STALLED (exit 3),
+#   as 8 is; (b) ten with a leading zero is moving (exit 0); (c) zero, alone or as three zeros, is STALLED.
+# =============================================================================
+case_stall_reads_quiet_minutes_with_leading_zeros_as_decimal() {
+  cf_reset
+  local L="stall.sh reads --quiet-minutes 08 as eight minutes and 010 as ten, not as octal, so a head nine minutes old is stalled under 08 and moving under 010"
+  make_sandbox
+  local st="$SB_WORK/scripts/stall.sh" cl out rc v
+  cl="$(_kwt_stall_remote nine "$(( $(date +%s) - 540 )) +0000")" || _fixture_die "case_stall_reads_quiet_minutes_with_leading_zeros_as_decimal: could not make the remote"
+  rc=0; out="$( cd "$cl" && "$st" --quiet-minutes 8 2>&1 )" || rc=$?
+  [ "$rc" -eq 3 ] || cf "(prereq) a head nine minutes old was not STALLED under 8 (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  rc=0; out="$( cd "$cl" && "$st" --quiet-minutes 08 2>&1 )" || rc=$?
+  [ "$rc" -eq 3 ] || cf "(a) --quiet-minutes 08 exited $rc, not STALLED's 3: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  rc=0; out="$( cd "$cl" && "$st" --quiet-minutes 010 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) --quiet-minutes 010 exited $rc, not moving's 0 (read as eight minutes?): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  for v in 0 000; do
+    rc=0; out="$( cd "$cl" && "$st" --quiet-minutes "$v" 2>&1 )" || rc=$?
+    [ "$rc" -eq 3 ] || cf "(c) --quiet-minutes $v exited $rc, not STALLED's 3: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A TERM THAT ENDS AN OP INSIDE `git commit` STILL PRINTS THE UNPUSHED COMMIT.
 # kwt_commit records the commit it made after `git commit` returns, so a TERM that landed in that window exited 143
 # with a commit in the board worktree and not one word about it. A git shim runs the real commit and then sends TERM to

@@ -56,6 +56,8 @@ done
 case "$QUIET_MINUTES" in
   ''|*[!0-9]*) echo "stall.sh: --quiet-minutes must be a whole number of minutes (got '$QUIET_MINUTES')." >&2; exit 2 ;;   # exit-class: usage
 esac
+# Decimal, whatever its leading zeros: shell arithmetic reads a leading 0 as octal, so 08 is refused and ten written with one is eight.
+QUIET_MINUTES="${QUIET_MINUTES#"${QUIET_MINUTES%%[!0]*}"}"; [ -n "$QUIET_MINUTES" ] || QUIET_MINUTES=0
 
 # ── THE READ: `git ls-remote`, not a local tracking ref, which is only as fresh as the last
 #    fetch. The dates come from the objects, so the ls-remote read comes first and a fetch follows it; a failed read is
