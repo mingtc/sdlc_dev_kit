@@ -1052,7 +1052,7 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   clr2="$(printf '%s\n' "$out" | grep 'left untouched' | sed -n "s/.*\(git checkout [^ ]* -- 'requirements-register.md'\).*/\1/p" | sed -n '1p')"
   { [ -n "$clr1" ] && [ "$clr1" = "$clr2" ]; } || cf "(c2) the landing's Note and the 'local changes' note do not print the same clear: '$clr1' and '$clr2'"
   ( cd "$SB_WORK" && eval "$clr1" ) >/dev/null 2>&1
-  { git clone -q "$SB_ORIGIN" "$cl" >/dev/null 2>&1 && printf 'D-05: landed elsewhere after the clear\n' >> "$cl/requirements-register.md" \
+  { git clone --no-local -q "$SB_ORIGIN" "$cl" >/dev/null 2>&1 && printf 'D-05: landed elsewhere after the clear\n' >> "$cl/requirements-register.md" \
     && git -C "$cl" -c user.name=other -c user.email=other@example.invalid commit -q -am "[PM] record D-05" >/dev/null 2>&1 \
     && git -C "$cl" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1; } || _fixture_die "${FUNCNAME[0]}: (c2) another clone could not change the path on the trunk"
   rc=0; ( cd "$SB_WORK" && git pull -q --ff-only ) >/dev/null 2>&1 || rc=$?
