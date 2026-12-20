@@ -1895,7 +1895,8 @@ case_a_killed_core_upgrade_rerun_writes_the_checklist_an_uninterrupted_run_write
     rm -rf "$run"; cp -R "$KU_T" "$run"
     rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
     rc=0
-    ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" \
+    # TMPDIR in the sandbox (_md_kill_tmp): a SIGKILL runs no exit trap, so the killed run's scratch is teardown's to remove.
+    ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR TMPDIR="$(_md_kill_tmp)" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" \
         KILL_COUNT="$SB_TMP/count" KILL_PID_FILE="$SB_TMP/kill-pid" \
         bash -c 'echo $$ > "$KILL_PID_FILE"; exec "$@"' _ "$KU_NEW/scripts/kit-upgrade.sh" --into "$run" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
     if [ "$rc" -eq 0 ]; then total=$((n - 1)); break; fi

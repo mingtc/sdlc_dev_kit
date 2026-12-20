@@ -4360,8 +4360,8 @@ case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_
   case "$out" in *"GATES table is empty"*|*"REFUSED TO RUN"*) cf "(a) the refusal blames the gate's own configuration: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
   # (f) the Next gives the route that records the bit when core.fileMode=false (`git add` then records 100644 for a new executable file), and following it as printed lands 100755
   local route fr="$SB_TMP/filemode-scratch"
-  route="$(printf '%s\n' "$out" | sed -n 's/^Next: .*  \(git update-index --chmod=+x scripts\/verify\.sh\)  .*/\1/p' | sed -n '1p')"
-  [ -n "$route" ] || cf "(f) the Next does not give  git update-index --chmod=+x scripts/verify.sh  as the route that records the bit under core.fileMode=false: $(printf '%s' "$out" | grep '^Next:' | tr '\n' '|' | cut -c1-400)"
+  route="$(printf '%s\n' "$out" | sed -n 's/^Next: .*  \(git add --chmod=+x scripts\/verify\.sh\)  .*/\1/p' | sed -n '1p')"
+  [ -n "$route" ] || cf "(f) the Next does not give  git add --chmod=+x scripts/verify.sh  as the route that records the bit under core.fileMode=false: $(printf '%s' "$out" | grep '^Next:' | tr '\n' '|' | cut -c1-400)"
   mkdir -p "$fr" && git -C "$fr" init -q . >/dev/null 2>&1 && git -C "$fr" config core.fileMode false && mkdir -p "$fr/scripts" && printf '#!/bin/sh\nexit 0\n' > "$fr/scripts/verify.sh" && chmod +x "$fr/scripts/verify.sh" \
     && git -C "$fr" add scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not build the core.fileMode=false scratch repository"
   # a git that records the bit here anyway has no gap for the route to close, so there is nothing to follow
@@ -4474,7 +4474,7 @@ case_move_to_qa_complete_on_a_trunk_with_no_executable_runner_names_the_runner_n
     case "$MVG_OUT" in *"no executable scripts/verify.sh"*) : ;; *) cf "($variant) the refusal does not say the trunk has no executable scripts/verify.sh: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
     case "$MVG_OUT" in *"GATES table"*|*"REFUSED TO RUN"*) cf "($variant) the refusal still blames the gate's own configuration (a GATES table): $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
     case "$MVG_OUT" in *"move-issue.sh ${id} qa_complete"*) : ;; *) cf "($variant) the Next does not name the move's re-run" ;; esac
-    case "$MVG_OUT" in *"git update-index --chmod=+x scripts/verify.sh"*) : ;; *) cf "($variant) the Next does not give  git update-index --chmod=+x scripts/verify.sh  as the route that records the bit under core.fileMode=false: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
+    case "$MVG_OUT" in *"git add --chmod=+x scripts/verify.sh"*) : ;; *) cf "($variant) the Next does not give  git add --chmod=+x scripts/verify.sh  as the route that records the bit under core.fileMode=false: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
     origin_has_path "progress/dev_complete/$id-direct.md" || cf "($variant) the card left dev_complete/ during a refusal"
     [ "$(git -C "$W" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "($variant) the trunk moved during a refused move"
     if [ "$variant" = absent ]; then

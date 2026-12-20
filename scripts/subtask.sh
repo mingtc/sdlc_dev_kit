@@ -119,6 +119,7 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
   if [ "$_held_noref" = true ]; then
     _held_err="Error: cannot tell whether the tool that reviews a slice here is ${_held_trunk}'s committed copy: no ${_held_rem}/${_held_trunk} ref could be read
        (the fetch failed, or this directory is not a clone of the project). NOTHING WAS CHANGED. (lander-not-trunk-copy)"
+    # kit-route: git remote set-head => the operator's act, named so in this Next:
     _held_next="Next: fetch the trunk (git fetch ${_held_rem} ${_held_trunk}); if ${_held_trunk} is not your trunk, setting it with
        git remote set-head ${_held_rem} <your-trunk> is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
   else
