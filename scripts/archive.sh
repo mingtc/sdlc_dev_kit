@@ -24,8 +24,9 @@
 #   ./scripts/archive.sh           # dry run (previews against the trunk)
 #   ./scripts/archive.sh --dry-run # the same preview, spelled out; refused with --apply
 #   ./scripts/archive.sh --apply   # apply: commit + push the sweep
+#   ./scripts/archive.sh --apply --discard-dirty   # first reset the board worktree over a failed op's leftover (single operator only)
 #
-#   Exit status: 0 done, or nothing to sweep; 1 refused (the refusal names its Next:) or a surplus argument; 2 an unknown option, or --apply with --dry-run.
+#   Exit status: 0 done, or nothing to sweep; 1 refused (the refusal names its Next:) or a surplus argument; 2 an unknown option, --apply with --dry-run, or --discard-dirty without --apply.
 #
 #   ARCHIVE_ROLE   the seat this sweep commits as (default: Orchestrator). The tag
 #                  is CHECKED against your declared role set before anything moves.
@@ -91,6 +92,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
   --apply) DRY_RUN=false; SAW_APPLY=true; shift ;;
   --dry-run) DRY_RUN=true; SAW_DRY=true; shift ;;
+  --discard-dirty) KWT_DISCARD_DIRTY=true; shift ;;
   "") shift ;;
   # An unrecognised option exits 2; a surplus positional exits 1 (issue-creation.md § 3).
   -*) echo "Error: unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -106,6 +108,12 @@ if [ "$SAW_APPLY" = true ] && [ "$SAW_DRY" = true ]; then
     "       NOTHING WAS CHANGED." \
     "Next: run one of them. The bare form (no flag) is the preview."
 fi
+# --discard-dirty resets the board worktree, and a preview changes nothing, so it goes with --apply only; there the sync's dirty refusal names it.
+if [ "$DRY_RUN" = true ] && [ "$KWT_DISCARD_DIRTY" = true ]; then
+  kit_refuse 2 discard-dirty-needs-apply "Error: --discard-dirty resets the board worktree, and a preview changes nothing. NOTHING WAS CHANGED." \
+    "Next: re-run as  ./scripts/archive.sh --apply --discard-dirty  (single-operator only), or preview without the flag."
+fi
+[ "$DRY_RUN" = true ] || KWT_TAKES_DISCARD=true
 
 # THE SEAT THIS SCRIPT ACTS AS. [Orchestrator] means session-close housekeeping; it is
 # a MEMBER of the role set, not the set itself, so it is a knob and never derived — a

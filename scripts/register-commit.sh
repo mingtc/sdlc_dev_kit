@@ -720,16 +720,9 @@ fi
 # paths prints four lines at most, not forty-five.
 _n_untr=0; _n_stag=0; _n_edit=0; _n_abs=0; _n_same=0; _l_untr=""; _l_stag=""; _l_edit=""; _l_abs=""; _l_same=""
 _head_has() { git -C "$CALLER_ROOT" rev-parse --verify --quiet "HEAD:$1" >/dev/null 2>&1; }
-# A copy that differs only from this checkout's HEAD (a branch worktree whose HEAD predates the landing): its raw bytes are what checking the landed
-# commit out writes, and its index entry is the landed blob or HEAD's, so the checkout route loses nothing and the "differs" warning would be false.
-_same_as_landed() {
-  local want idx
-  [ -n "$_landed_full" ] && [ -f "$CALLER_ROOT/$1" ] && [ ! -L "$CALLER_ROOT/$1" ] || return 1
-  want="$(git -C "$KWT" rev-parse --verify --quiet "$_landed_full:$1" 2>/dev/null)" || return 1
-  git -C "$KWT" cat-file --filters "$_landed_full:$1" 2>/dev/null | cmp -s - "$CALLER_ROOT/$1" || return 1
-  idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files --stage -- "$1" 2>/dev/null | awk 'NR==1 {print $2}')"
-  [ -z "$idx" ] || [ "$idx" = "$want" ] || [ "$idx" = "$(git -C "$CALLER_ROOT" rev-parse --verify --quiet "HEAD:$1" 2>/dev/null)" ]
-}
+# A copy that differs only from this checkout's HEAD (a branch worktree whose HEAD predates the landing) is exactly what landed: lib/kanban-worktree.sh's
+# kwt__same_as_landed, which the main checkout's local-changes Note reads too.
+_same_as_landed() { kwt__same_as_landed "$CALLER_ROOT" "$_landed_full" "$1"; }
 for rel in "${CHANGED[@]}"; do
   [ -e "$CALLER_ROOT/$rel" ] || continue
   _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
@@ -742,16 +735,16 @@ for rel in "${CHANGED[@]}"; do
     *) _n_edit=$((_n_edit + 1)); _l_edit="$_l_edit $(kwt__sq "$rel")" ;;
   esac
 done
-# Where the checkout's HEAD HAS the path, one route clears an edited, staged or untracked copy and is a rule the unattended profile allows: it overwrites
-# the copy with what the trunk now holds, and `git checkout HEAD -- <path>` stays a way back. Where HEAD LACKS the path it would stage the copy, and a staged
+# Where the checkout's HEAD HAS the path, one route clears an edited, staged or untracked copy and is a rule the unattended profile allows:
+# `git checkout HEAD -- <path>`, which writes the file and the index from HEAD and stages nothing. Where HEAD LACKS the path it would stage the copy, and a staged
 # add outlives the trunk moving the path (the checkout then sits behind with it staged), so such a copy gets no checkout route: the one left here differs
 # from what landed. Removing an untracked one is the operator's act; unstaging a staged one too (git rm --cached), printed only for a staged copy.
-# The clear depends on where this checkout is. On the trunk it is the trunk's copy, and a pull is what a copy left there stops. On a branch of its own
-# (a work branch's worktree) the trunk's copy would be STAGED against the branch's HEAD, and the branch's next code commit would carry it past the
-# pre-commit guard; there the clear is the branch's own copy, which writes the file and the index from HEAD and stages nothing.
+# The reason depends on where this checkout is. On the trunk a copy left there stops the pull, which then brings the trunk's copy: the trunk's copy
+# checked out instead (`git checkout <remote>/<trunk> --`) is staged as a snapshot, and the pull is refused once the trunk changes that path again
+# (measured; the main checkout's own landings move cards). On a branch of its own (a work branch's worktree) a staged copy rides the branch's next code commit past the pre-commit guard.
 _clr_cur="$(git -C "$CALLER_ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)"
 if [ "$_clr_cur" = "$DEFAULT_BRANCH" ]; then
-  _clear="git checkout $KWT_REMOTE/$DEFAULT_BRANCH --"; _why=" or a pull is refused."
+  _clear="git checkout HEAD --"; _why=", then run  git pull --ff-only  (a pull is refused while it stays)."
 elif [ -n "$_clr_cur" ]; then
   _clear="git checkout HEAD --"; _why=": left edited or staged on this branch, it rides the branch's next code commit."
 else

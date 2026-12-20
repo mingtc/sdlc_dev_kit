@@ -125,7 +125,8 @@ SHIM
 # alone. The lock directory's own time is now the age when info gives no number. `touch -t` sets that time, on GNU and BSD alike.
 #   (a) no info, created long ago: the next move reaps it and lands;  (b) an info from another host whose epoch is not a number,
 #   long ago: reaped;  (c) CONTROL: a fresh lock with no info is left in place, and the refusal names its age and prints no removal;
-#   (d) an old lock with no info that the reaper cannot remove: the refusal says so and prints the removal, the operator's act;
+#   (d) an old lock with no info that the reaper cannot remove, though it takes one entry (which resets the directory's time): the
+#   refusal says so, prints the removal, the operator's act, and gives the lock's age from before the reap;
 #   (e) a reap fails, then the lock is replaced by a live op's: the refusal neither calls it abandoned nor prints its removal;
 #   (f) the holder dies mid-wait and the reap then fails part-way (it takes info, so the lock reads young and unrecorded): the
 #   removal warning is printed once, and the refusal still names the failed reap and its removal;  (g) the lock the op just made is
@@ -174,11 +175,15 @@ case_a_board_lock_that_records_no_holder_is_reaped_by_age_and_a_young_one_names_
   if [ "$(id -u)" = 0 ]; then
     : # root removes it whatever the modes say: no row
   else
-    mkdir -p "$lock/held" && : > "$lock/held/f" && chmod 555 "$lock/held" && touch -t 200001010000 "$lock" \
+    # `gone` is an entry the removal does take, which resets the directory's time: the ages printed are still the lock's from before the reap.
+    mkdir -p "$lock/held" && : > "$lock/held/f" && : > "$lock/gone" && chmod 555 "$lock/held" && touch -t 200001010000 "$lock" \
       || _fixture_die "${FUNCNAME[0]}: (d) could not plant a lock the reaper cannot remove"
     rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KWT_LOCK_WAIT=2 ./scripts/move-issue.sh "$d" in_progress --role Dev --note "behind a stuck lock" 2>&1 )" || rc=$?
     [ "$rc" -ne 0 ] || cf "(d) the op moved past a lock that is still there"
+    [ ! -e "$lock/gone" ] || _fixture_die "${FUNCNAME[0]}: (d) the reap took no entry, so the row measures nothing"
     printf '%s\n' "$out" | grep -F 'records no holder' | grep -F 'yet the reaper did not remove it' >/dev/null || cf "(d) the refusal does not say the reaper could not remove an unrecorded lock: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-500)"
+    { printf '%s\n' "$out" | grep -E '[0-9]{6,}s old\)' >/dev/null && printf '%s\n' "$out" | grep -E 'created [0-9]{6,}s ago' >/dev/null; } \
+      || cf "(d) after a reap that took an entry, the refusal gives the lock's age from the time the removal reset, not from before it: $(printf '%s' "$out" | grep -E 's old|s ago' | tr '\n' '|' | cut -c1-400)"
     [ "$(printf '%s\n' "$out" | grep -c 'looked abandoned')" -le 1 ] || cf "(d) the reap warning repeats once a second: $(printf '%s\n' "$out" | grep -c 'looked abandoned') times"
     printf '%s\n' "$out" | grep -E "rm -rf '[^']*\.kanban-wt\.lock'" >/dev/null || cf "(d) the refusal prints no removal command: $(printf '%s' "$out" | grep -F 'Next:' | tail -1 | cut -c1-400)"
     printf '%s\n' "$out" | grep -F 'leave' | grep -F 'alone' >/dev/null && cf "(d) the refusal still says to leave a lock the reaper cannot remove alone"
@@ -306,8 +311,8 @@ _nk_put_back() {
 # out when the op's own sync left it clean; a sync that refused over what it found never arms that, and the refusal names --discard-dirty.
 #   (a) move-issue.sh, (b) subtask.sh move, (c) register-commit.sh: ended before the commit, the worktree is clean, the lock released,
 #   nothing reached the trunk, and the next op lands without --discard-dirty;  (d) CONTROL: dirt made before an op is refused and left
-#   exactly as it was, and the Next names --discard-dirty for move-issue.sh and the four commands for archive.sh, which does not take it;
-#   the flag then clears it;  (e) CONTROL: finish-pr.sh ended after its squash is still put back by its own _squash_reset, before
+#   exactly as it was, and the Next names --discard-dirty for move-issue.sh and archive.sh --apply, and the commands that take it for
+#   archive.sh's preview, which does not (refused as a usage error); the flag then clears it;  (e) CONTROL: finish-pr.sh ended after its squash is still put back by its own _squash_reset, before
 #   kwt_unlock, which then finds nothing to drop.
 # =============================================================================
 case_a_board_op_ended_before_its_commit_puts_the_board_worktree_back_and_never_state_it_found() {
@@ -368,11 +373,21 @@ case_a_board_op_ended_before_its_commit_puts_the_board_worktree_back_and_never_s
   git -C "$kw" diff -- "$dirt" 2>/dev/null | grep -F 'a hand edit made before the op' >/dev/null || cf "(d) the dirt made before the op is gone: the op reset state it found"
   printf '%s\n' "$out" | grep -F 'put back as its sync left it' >/dev/null && cf "(d) the refused op says it put the board worktree back"
   printf '%s\n' "$out" | grep -F 're-run this same command with --discard-dirty' >/dev/null || cf "(d) the refusal's Next does not name --discard-dirty for move-issue.sh: $(printf '%s' "$out" | grep -F 'no other lane' | cut -c1-300)"
+  # archive.sh --apply takes the flag (its own killed sweep has no other op to re-run); its preview, which changes nothing, does not, and names those that do.
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ARCHIVE_ROLE=PM ./scripts/archive.sh --apply 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'uncommitted tracked changes' >/dev/null || cf "(d) archive.sh --apply did not refuse over the dirt: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F 'this command does not take --discard-dirty; move-issue.sh, finish-pr.sh, register-commit.sh and subtask.sh do' >/dev/null \
-    || cf "(d) archive.sh's refusal does not name the commands that take --discard-dirty: $(printf '%s' "$out" | grep -F 'no other lane' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 're-run this same command with --discard-dirty' >/dev/null \
+    || cf "(d) archive.sh --apply's refusal does not name --discard-dirty for itself: $(printf '%s' "$out" | grep -F 'no other lane' | cut -c1-300)"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/archive.sh 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 'this command does not take --discard-dirty; move-issue.sh, finish-pr.sh, register-commit.sh, subtask.sh and archive.sh --apply do' >/dev/null \
+    || cf "(d) archive.sh's preview does not name the commands that take --discard-dirty: $(printf '%s' "$out" | grep -F 'no other lane' | cut -c1-300)"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/archive.sh --discard-dirty 2>&1 )" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(d) archive.sh --discard-dirty without --apply was not refused as a usage error (rc=$rc): $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-300)"
   git -C "$kw" diff -- "$dirt" 2>/dev/null | grep -F 'a hand edit made before the op' >/dev/null || cf "(d) archive.sh reset the dirt it found"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ARCHIVE_ROLE=PM ./scripts/archive.sh --apply --discard-dirty 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) archive.sh --apply --discard-dirty, the route its refusal names, was refused (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  git -C "$kw" diff --quiet -- "$dirt" 2>/dev/null || cf "(d) archive.sh --apply --discard-dirty left the dirt"
+  printf 'a hand edit made before the op\n' >> "$kw/$dirt"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id2" in_progress --role Dev --note "over dirt, discarded" --discard-dirty 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(d) the named route, the same command with --discard-dirty, was refused (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
   teardown
@@ -448,11 +463,12 @@ case_a_failed_publish_and_the_unpushed_refusal_name_the_discard_route() {
 # =============================================================================
 # CASE — THE NEXT THAT SETS AN UNREGISTERED .kanban-wt ASIDE DOES NOT LEAVE AN UNTRACKED, UNIGNORED DIRECTORY.
 # It moved the directory to `.kanban-wt.stale-<time>` at the repository root, which no ignore line covers, so the next
-# `git status` listed it and a blanket `git add -A` would have carried a board worktree's contents into a commit.
+# `git status` listed it and a blanket `git add -A` would have carried a board worktree's contents into a commit. (r) After a project
+# folder rename the op prunes the registration first, which held the only reference to a commit the board worktree never published.
 # =============================================================================
 case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_see_it() {
   cf_reset
-  local L="the Next of kanban-wt-unregistered sets the directory aside where git status does not list it, loses nothing, and the same command then lands"
+  local L="the Next of kanban-wt-unregistered sets the directory aside where git status does not list it, loses nothing it still holds, and the same command then lands; after a project folder rename the refusal names the pruned registration's unpublished HEAD and how to keep it"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local id="$SB_PREFIX-878" out rc cmd dest st
@@ -471,6 +487,21 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
     rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "stray" 2>&1 )" || rc=$?
     [ "$rc" -eq 0 ] || cf "(control) the op after the printed mv was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   fi
+  # (r) the project folder renamed while the board worktree holds a commit it never published: the next op prunes the registration, which held the only
+  # reference to that commit, so the refusal names the registration it pruned, the commit and how to keep it, and no longer says moving it aside loses nothing.
+  local kw="$SB_WORK/.kanban-wt" lost ren="$SB_WORK-renamed"
+  git -C "$kw" commit -q --allow-empty -m "[Dev] an op's commit never pushed" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (r) could not commit in the board worktree"
+  lost="$(git -C "$kw" rev-parse HEAD)"
+  mv "$SB_WORK" "$ren" || _fixture_die "${FUNCNAME[0]}: (r) could not rename the project folder"
+  rc=0; out="$( cd "$ren" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "after a rename" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(r) an op after the project folder was renamed was not refused"
+  printf '%s\n' "$out" | grep -F 'exists but is not a registered worktree' >/dev/null || _fixture_die "${FUNCNAME[0]}: (r) the refusal is not kanban-wt-unregistered, so the premise is gone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # the path as git recorded it (a resolved one on a system whose temporary directory is a link), so only its end is matched
+  printf '%s\n' "$out" | grep -F 'pruned the registration of ' | grep -F "/.kanban-wt (its HEAD $lost)" | grep -F 'renamed or moved project folder' | grep -F 'git branch kanban-wt-rescue' >/dev/null \
+    || cf "(r) the refusal does not name the registration it pruned (…/.kanban-wt), its unpublished HEAD ($lost) and how to keep it: $(printf '%s' "$out" | grep -F 'Error:' | cut -c1-500)"
+  printf '%s\n' "$out" | grep -F 'loses nothing (' >/dev/null && cf "(r) the Next still says moving it aside loses nothing, unqualified"
+  git -C "$ren" cat-file -e "$lost^{commit}" 2>/dev/null || cf "(r) the commit the refusal names is not in the repository"
+  mv "$ren" "$SB_WORK" 2>/dev/null || true
   finish "$L"
   teardown
 }

@@ -813,7 +813,7 @@ case_creator_prints_a_commit_line_the_hook_accepts() {
 # two reasons that need different actions: the checkout holds commits the trunk lacks (diverged),
 # or it holds an UNTRACKED file the trunk now tracks that is not what was landed (a copy holding exactly the
 # landed bytes is cleared first, so the fast-forward goes through). Each gets its own note; a landing that
-# fast-forwards says so.
+# fast-forwards says so. That clear is all or nothing: beside a staged rename onto a landed path it clears nothing (e).
 # =============================================================================
 case_main_checkout_fast_forward_note_names_its_cause() {
   cf_reset
@@ -912,7 +912,25 @@ case_main_checkout_fast_forward_note_names_its_cause() {
   printf '%s\n' "$out" | grep -F 'left untouched' | grep -F "'n2-kept.md'" >/dev/null \
     || cf "(d) the local-changes Note does not name the old path of a staged rename (n2-kept.md): $(printf '%s' "$out" | grep -F 'left untouched' | tr '\n' '|' | cut -c1-500)"
 
-  finish "a landing fast-forwards a main checkout whose untracked copy holds exactly what was landed, names a differing one as the cause with a route the profile allows and leaves it alone, reports a checkout holding commits the trunk lacks as diverged, names a dirty copy of a path a move took away, with the path it went to and how to read the trunk's copy there, and names the old path of a staged rename"
+  # (e) a STAGED RENAME onto a path the landing writes, with exactly the landed bytes: the clear of exact copies is all or nothing, and the rename's old path
+  # is dirty too, so nothing is cleared (a rename-detecting read of the dirty paths named only the new one, and the clear went ahead).
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  printf 'the same bytes\n' > "$SB_WORK/n3-old.md"; git -C "$SB_WORK" add n3-old.md
+  sbcommit -q -m "[PM] a note to rename" && git -C "$SB_WORK" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: (e) could not publish the note"
+  git -C "$SB_WORK" mv n3-old.md n3-new.md || _fixture_die "${FUNCNAME[0]}: (e) could not stage the rename"
+  rc=0; out="$( cd "$SB_WORK" && MSG_OK=1 bash -c '. scripts/lib/kanban-worktree.sh || exit 9
+    kwt_resolve; kwt_lock; kwt_bootstrap; kwt_sync
+    printf "the same bytes\n" > "$KWT/n3-new.md"; git -C "$KWT" add n3-new.md
+    git -C "$KWT" commit -q -m "[PM] land the renamed path"
+    kwt_finalize' 2>&1 )" || rc=$?
+  git -C "$SB_WORK" cat-file -e "origin/$SB_TRUNK:n3-new.md" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: (e) n3-new.md did not reach the trunk (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(e) a copy was cleared beside a staged rename's old path, which is dirty too: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(git -C "$SB_WORK" diff --cached --name-status --no-renames | tr '\t\n' ' |')" = "A n3-new.md|D n3-old.md|" ] \
+    || cf "(e) the staged rename was changed: $(git -C "$SB_WORK" diff --cached --name-status --no-renames | tr '\t\n' ' |')"
+
+  finish "a landing fast-forwards a main checkout whose untracked copy holds exactly what was landed, names a differing one as the cause with a route the profile allows and leaves it alone, reports a checkout holding commits the trunk lacks as diverged, names a dirty copy of a path a move took away, with the path it went to and how to read the trunk's copy there, names the old path of a staged rename, and clears nothing beside a staged rename onto a landed path"
   teardown
 }
 
@@ -921,7 +939,7 @@ case_main_checkout_fast_forward_note_names_its_cause() {
 #
 # register-commit.sh reads its paths out of the checkout it runs in. The main checkout's copy of each is cleared by the landing itself (the case in landing-remainder.sh); a
 # copy in ANOTHER checkout of the project (a linked worktree) is left, and a pull there is refused for it until it is cleared. Where that checkout's HEAD has the path, the success
-# output names the copy (edited or staged) and `git checkout <remote>/<trunk> -- <path>`, and the main checkout's "local changes" note names it too. Where HEAD LACKS the path that
+# output names the copy (edited or staged) and `git checkout HEAD -- <path>`, on the trunk then `git pull --ff-only`, and the main checkout's "local changes" note names it too. Where HEAD LACKS the path that
 # route would stage the copy, so an exact copy is cleared by the landing itself and any other is named as the operator's act: rows (b) and (d)-(h). Row (d) mints with new-bug.sh,
 # so the sandbox is a day-one tree with the issue templates (kit_init_sandbox), with the working session's hat declared again for the landings.
 # =============================================================================
@@ -937,7 +955,7 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   git -C "$SB_WORK" worktree add -q -b side "$wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: could not make a linked worktree"
   # The linked worktree is on a branch of its own (side), as a work branch is: the clear printed there is `git checkout HEAD -- <path>`, which writes the
   # branch's own copy to the file and the index and stages nothing; `git checkout <remote>/<trunk> -- <path>` would stage the trunk's copy, and the
-  # branch's next code commit would carry it past the pre-commit guard. The main checkout, on the trunk, keeps the trunk route (row c).
+  # branch's next code commit would carry it past the pre-commit guard. The main checkout, on the trunk, gets the same clear and then the pull (rows c, c2).
 
   # (a) a tracked file edited in the linked worktree, then landed from it.
   printf 'D-02: answered here\n' >> "$wt/requirements-register.md"
@@ -1012,16 +1030,48 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   printf 'D-04: from the main checkout\n' >> "$SB_WORK/requirements-register.md"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record D-04" requirements-register.md 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_register_commit_names_the_discard_of_the_checkouts_copy: register-commit.sh exited $rc in (c)"
-  printf '%s\n' "$out" | grep 'left untouched' | grep -F "$route 'requirements-register.md'" >/dev/null \
-    || cf "(c) the main checkout's 'local changes' note does not name the route with the real path: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
+  printf '%s\n' "$out" | grep 'left untouched' | grep -F "$hroute 'requirements-register.md'" | grep -F 'git pull --ff-only' >/dev/null \
+    || cf "(c) the main checkout's 'local changes' note does not name the clear from HEAD with the real path, then the pull: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
   printf '%s\n' "$out" | grep 'left untouched' | grep -F 'from the main checkout' >/dev/null \
     || cf "(c) the 'local changes' note does not say the clearing command is run from the main checkout: $(printf '%s' "$out" | grep -i 'local changes' | tr '\n' '|')"
+  # the copy was landed from here, so it is exactly what landed: that Note compares the bytes, as the landing's own Note does, and never calls it differing
+  printf '%s\n' "$out" | grep 'left untouched' | grep -F "copy of 'requirements-register.md' is exactly what was landed" >/dev/null \
+    || cf "(c) the 'local changes' note does not say the copy is exactly what was landed: $(printf '%s' "$out" | grep 'left untouched' | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep 'left untouched' | grep -F 'differs from what landed' >/dev/null && cf "(c) the 'local changes' note says a copy holding exactly what landed differs from it"
   grep -F 'D-04: from the main checkout' "$SB_WORK/requirements-register.md" >/dev/null \
     || cf "(c) the checkout left untouched does not hold the landed file's content (a copy was cleared although no fast-forward followed)"
   printf '%s\n' "$out" | grep -F 'Cleared' >/dev/null && cf "(c) a copy was cleared although the checkout was left untouched"
-  # control for (a): the main checkout is on the trunk, so its own copy's Note keeps the trunk route and the pull's reason.
-  printf '%s\n' "$out" | grep "^Note: your checkout" | grep -F "$route 'requirements-register.md'" | grep -F 'a pull is refused' >/dev/null \
-    || cf "(c) the main checkout, on the trunk, is not given the trunk route and the pull's reason for its copy: $(printf '%s' "$out" | grep '^Note: your checkout' | tr '\n' '|' | cut -c1-400)"
+  # control for (a): the main checkout is on the trunk, so its own copy's Note gives the clear from HEAD, then the pull, with the pull's reason.
+  printf '%s\n' "$out" | grep "^Note: your checkout" | grep -F "$hroute 'requirements-register.md'" | grep -F 'git pull --ff-only' | grep -F 'a pull is refused' >/dev/null \
+    || cf "(c) the main checkout, on the trunk, is not given the clear from HEAD, then the pull, and the pull's reason for its copy: $(printf '%s' "$out" | grep '^Note: your checkout' | tr '\n' '|' | cut -c1-400)"
+
+  # (c2) the measured failure: the clear run as printed, then the trunk changes the path AGAIN before the pull (another clone lands; the main checkout's own
+  # landings move cards), then the pull. The trunk's copy checked out (`git checkout <remote>/<trunk> -- <path>`) was staged as a snapshot, and the pull was refused for it.
+  local clr1 clr2 cl="$SB_TMP/c2-clone"
+  clr1="$(printf '%s\n' "$out" | grep '^Note: your checkout' | sed -n "s/.*(\(git checkout [^ ]* -- 'requirements-register.md'\)).*/\1/p" | sed -n '1p')"
+  clr2="$(printf '%s\n' "$out" | grep 'left untouched' | sed -n "s/.*\(git checkout [^ ]* -- 'requirements-register.md'\).*/\1/p" | sed -n '1p')"
+  { [ -n "$clr1" ] && [ "$clr1" = "$clr2" ]; } || cf "(c2) the landing's Note and the 'local changes' note do not print the same clear: '$clr1' and '$clr2'"
+  ( cd "$SB_WORK" && eval "$clr1" ) >/dev/null 2>&1
+  { git clone -q "$SB_ORIGIN" "$cl" >/dev/null 2>&1 && printf 'D-05: landed elsewhere after the clear\n' >> "$cl/requirements-register.md" \
+    && git -C "$cl" -c user.name=other -c user.email=other@example.invalid commit -q -am "[PM] record D-05" >/dev/null 2>&1 \
+    && git -C "$cl" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1; } || _fixture_die "${FUNCNAME[0]}: (c2) another clone could not change the path on the trunk"
+  rc=0; ( cd "$SB_WORK" && git pull -q --ff-only ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c2) after the printed clear ($clr1), the pull was refused once the trunk changed the path again (exit $rc): $(git -C "$SB_WORK" status --porcelain | tr '\n' '|')"
+  { [ -z "$(git -C "$SB_WORK" status --porcelain -- requirements-register.md)" ] && grep -F 'D-05: landed elsewhere' "$SB_WORK/requirements-register.md" >/dev/null; } \
+    || cf "(c2) the path is not the trunk's after the clear and the pull: $(git -C "$SB_WORK" status --porcelain -- requirements-register.md)"
+
+  # (c3) CONTROL for (c): a copy that differs from what landed (the board worktree lands one line, the main checkout holds another) is named as differing,
+  # with the same clear.
+  printf 'D-06: only in the main checkout\n' >> "$SB_WORK/requirements-register.md"
+  rc=0; out="$( cd "$SB_WORK" && MSG_OK=1 bash -c '. scripts/lib/kanban-worktree.sh || exit 9
+    kwt_resolve; kwt_lock; kwt_bootstrap; kwt_sync
+    printf "D-06: landed from elsewhere\n" >> "$KWT/requirements-register.md"; git -C "$KWT" add requirements-register.md
+    git -C "$KWT" commit -q -m "[PM] record D-06 elsewhere"
+    kwt_finalize' 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep 'left untouched' | grep -F 'differs from what landed' | grep -F "$hroute 'requirements-register.md'" >/dev/null \
+    || cf "(c3) a copy that differs from what landed is not named as differing, with the clear from HEAD (rc=$rc): $(printf '%s' "$out" | grep 'left untouched' | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep 'left untouched' | grep -F 'is exactly what was landed' >/dev/null && cf "(c3) a copy that differs from what landed is called exactly what was landed"
+  git -C "$SB_WORK" checkout -q HEAD -- requirements-register.md
 
   # (d) the measured shape: the main checkout still holds the unrelated edit, so no fast-forward follows; new-bug.sh mints a card in it and register-commit.sh lands
   # it. The card is a path the checkout's HEAD lacks, holding exactly the landed blob: it is cleared with one line naming it, the main index stays clean, no
@@ -1096,7 +1146,7 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   printf '%s\n' "$out" | grep -F "Cleared 'lnk/p.md'" >/dev/null && cf "(i) a path under a symlinked directory was cleared"
   rm -f "$SB_WORK/lnk"
 
-  finish "register-commit.sh names the route that clears a copy of what it landed that a checkout still holds where that checkout's HEAD has the path (edited or staged: on the trunk git checkout <remote>/<trunk> -- <path>, named in the main checkout's 'local changes' note too, and running it clears the pull; on a branch of its own git checkout HEAD -- <path>, which run as printed leaves nothing staged); clears, one line each, a copy of a path HEAD lacks that holds exactly the blob it landed (untracked or staged; new-bug.sh's card in a dirty main checkout among them) and prints git pull --ff-only as the level route, which then works; and leaves a staged copy of another blob (the operator's act), a staged add of a path it did not land (named as the operator's act in the local-changes Note) and a path under a symlinked directory (the file outside the checkout survives)"
+  finish "register-commit.sh names the route that clears a copy of what it landed that a checkout still holds where that checkout's HEAD has the path (edited or staged: on the trunk git checkout HEAD -- <path> then git pull --ff-only, named in the main checkout's 'local changes' note too, which tells a copy exactly as landed from one that differs, and running them levels the checkout even when the trunk changes the path again in between; on a branch of its own git checkout HEAD -- <path>, which run as printed leaves nothing staged); clears, one line each, a copy of a path HEAD lacks that holds exactly the blob it landed (untracked or staged; new-bug.sh's card in a dirty main checkout among them) and prints git pull --ff-only as the level route, which then works; and leaves a staged copy of another blob (the operator's act), a staged add of a path it did not land (named as the operator's act in the local-changes Note) and a path under a symlinked directory (the file outside the checkout survives)"
   teardown
 }
 

@@ -971,7 +971,7 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
        The trunk holds it at $(kwt__sq "$_fpr_tp")${_fpr_back:+; the branch changed${_fpr_back} against the merge base ${_fpr_mb}}."
     if [ -n "$_fpr_back" ]; then
       _fpr_card_note="$_fpr_card_note
-       For the card: put the branch's copy back as the merge base had it and commit that alone (the pre-commit guard passes a commit that only does that), push, and re-run:
+       For the card, in the Dev's checkout of '${BRANCH}' (its worktree, not the checkout this landing runs from): put the branch's copy back as the merge base had it and commit that alone (the pre-commit guard passes a commit that only does that), push, and re-run:
          git checkout ${_fpr_mb} --${_fpr_back}"
     fi
     # kit-route: git rm --cached => the operator's act, named so in this Note:

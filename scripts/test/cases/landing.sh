@@ -3963,6 +3963,8 @@ case_finish_pr_card_edited_on_the_branch_names_the_route() {
   case "$_FCE_OUT" in *"'progress/in_progress/$ida-clash.md'"*) : ;; *) cf "(a) the refusal does not name the branch's path for the card (progress/in_progress/$ida-clash.md): $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$_FCE_OUT" in *"'progress/dev_complete/$ida-clash.md'"*) : ;; *) cf "(a) the refusal does not name the trunk's path for the card (progress/dev_complete/$ida-clash.md): $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$_FCE_OUT" in *"git checkout $mba -- 'progress/in_progress/$ida-clash.md'"*) : ;; *) cf "(a) the refusal does not print the route that puts the branch's copy back as the merge base ($mba) had it: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  # the route runs on the branch, so it names the checkout it runs in: the landing runs from another (the main checkout, or with --worktree).
+  case "$_FCE_OUT" in *"For the card, in the Dev's checkout of 'feature/$ida-clash' (its worktree, not the checkout this landing runs from)"*) : ;; *) cf "(a) the card route does not name the checkout it runs in, the Dev's checkout of the branch: $(printf '%s' "$_FCE_OUT" | grep -F 'For the card' | cut -c1-300)" ;; esac
   case "$_FCE_OUT" in *"<the card's path>"*) cf "(a) the refusal still names the card by a placeholder: $(printf '%s' "$_FCE_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   origin_has_path "CE-$ida.txt" && cf "(a) the branch was merged despite the conflict"
 

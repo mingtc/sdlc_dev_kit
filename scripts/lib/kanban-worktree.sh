@@ -409,7 +409,7 @@ kwt__lock_abandoned() {
   # NO USABLE EPOCH (no info, an unreadable one, or an epoch that is not a number): the lock directory's own time is the age. A holder
   # claims the lock only after it reads its token back from info (kwt_lock's verify-after-acquire), so such a lock has no living owner
   # but one in the milliseconds between its mkdir and its stamp, far below KWT_LOCK_STALE; one that stalls there longer is reaped before it
-# has acted, and since no stamp clobbers another, it holds the lock again only if it stamps first (kwt_lock). Without this, a holder killed between the two
+  # has acted, and since no stamp clobbers another, it holds the lock again only if it stamps first (kwt_lock). Without this, a holder killed between the two
   # left a lock nothing reaped, while the refusal said age would. A time the stat cannot read (0) decides nothing.
   local m
   m="$(kwt__mtime "$KWT_LOCK")"
@@ -434,7 +434,7 @@ kwt__lock_live_holder() {
 }
 
 kwt_lock() {
-  local waited=0 myhost tok back reap_err="" reap_failed=false reap_warned=false
+  local waited=0 myhost tok back reap_err="" reap_failed=false reap_warned=false reap_mt=""
   myhost="$(hostname 2>/dev/null || echo '?')"
   while true; do
     if mkdir "$KWT_LOCK" 2>/dev/null; then
@@ -475,6 +475,8 @@ kwt_lock() {
         reap_failed=false
         if [ "$(kwt__lock_abandoned)" = "yes" ]; then
           [ -n "$reap_err" ] || echo "Warning: kanban lock at $KWT_LOCK looked abandoned — reaping it. If its op was killed during its push, that push may still be in flight, and this op may then refuse (kanban-sync-unpushed) a commit that lands seconds later: re-run once first." >&2
+          # The lock's time before the first removal: one that fails part-way removes an entry, which resets the directory's time, so the refusal's age is read from this.
+          [ -n "$reap_err" ] || reap_mt="$(kwt__mtime "$KWT_LOCK")"
           if ! reap_err="$(rm -rf "$KWT_LOCK" 2>&1)" && [ -e "$KWT_LOCK" ]; then
             reap_failed=true
             # Once per op, whenever the first failure comes: a lock that becomes abandoned mid-wait warns too.
@@ -515,7 +517,7 @@ kwt_lock() {
         h_age=$(( $(date +%s) - h_epoch ))
       else
         # No number to read: the age the reaper uses, the lock directory's own time (kwt__lock_abandoned).
-        h_mt="$(kwt__mtime "$KWT_LOCK")"
+        h_mt="$(kwt__mtime "$KWT_LOCK")"; [ "$reap_failed" != true ] || h_mt="${reap_mt:-$h_mt}"
         if [ -n "$h_mt" ] && [ -z "${h_mt//[0-9]/}" ] && [ "$h_mt" -gt 0 ]; then h_age=$(( $(date +%s) - h_mt )); fi
       fi
       h_detail="$(
@@ -674,6 +676,11 @@ kwt_bootstrap() {
   # Prune dead entries FIRST: a worktree directory removed by hand stays registered (prunable), and
   # reading it as a live tree makes every later op fail. A leftover directory with no registration
   # (e.g. partial create) blocks `worktree add`; if it still exists un-managed, bail rather than clobber.
+  # A prunable registration of a board worktree at another path (the project folder renamed or moved, the usual cause) holds the only reference to a
+  # commit it never published: its path and HEAD are read first, for the refusal below to name.
+  local _kwt_gone
+  _kwt_gone="$(git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | awk -v b="/${KWT##*/}" -v k="$KWT" '/^worktree /{w=substr($0,10); h=""} /^HEAD /{h=$2}
+    /^prunable/ && w != k && substr(w, length(w) - length(b) + 1) == b { print w " (its HEAD " h ")"; exit }')"
   git -C "$MAIN_ROOT" worktree prune 2>/dev/null || true
   if git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null \
        | grep -xF "worktree $KWT" >/dev/null; then
@@ -681,10 +688,12 @@ kwt_bootstrap() {
     return $?   # return-class: relay
   fi
   if [ -e "$KWT" ]; then
+    # kit-route: git branch kanban-wt-rescue => the operator's act, named so in this Error:
+    [ -z "$_kwt_gone" ] || _kwt_gone=" git has just pruned the registration of $_kwt_gone, whose folder is gone: a renamed or moved project folder is the usual cause. If the trunk lacks that HEAD, nothing references it now: keep it before anything else (the operator's act:  git branch kanban-wt-rescue <that HEAD>)."
     # kit-route: mv => the operator's act, named so in this Next:
     kit_refuse 1 kanban-wt-unregistered \
-      "Error: $KWT exists but is not a registered worktree." \
-      "Next: look at what it holds (ls -a '$KWT'), then move it aside, which loses nothing (the operator's act: file it through ./scripts/ask.sh and carry on), and re-run, which recreates it as the board worktree. It goes inside the git directory, where git status does not list it and a blanket add cannot carry it into a commit:  mv $(kwt__sq "$KWT") $(kwt__sq "$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null || echo "$MAIN_ROOT/.git")/kanban-wt.stale-$(date +%Y%m%d%H%M%S)")"
+      "Error: $KWT exists but is not a registered worktree.$_kwt_gone" \
+      "Next: look at what it holds (ls -a '$KWT'), then move it aside, which loses nothing it still holds (the operator's act: file it through ./scripts/ask.sh and carry on), and re-run, which recreates it as the board worktree. It goes inside the git directory, where git status does not list it and a blanket add cannot carry it into a commit:  mv $(kwt__sq "$KWT") $(kwt__sq "$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null || echo "$MAIN_ROOT/.git")/kanban-wt.stale-$(date +%Y%m%d%H%M%S)")"
   fi
 
   if ! git -C "$MAIN_ROOT" worktree add --detach "$KWT" "$DEFAULT_BRANCH" --quiet 2>/dev/null; then
@@ -1044,7 +1053,7 @@ kwt_sync() {
       if [ "$KWT_TAKES_DISCARD" = "true" ]; then
         flag_route="re-run this same command with --discard-dirty: it resets over them and goes on."
       else
-        flag_route="this command does not take --discard-dirty; move-issue.sh, finish-pr.sh, register-commit.sh and subtask.sh do: re-run the op that failed with --discard-dirty, then this command."
+        flag_route="this command does not take --discard-dirty; move-issue.sh, finish-pr.sh, register-commit.sh, subtask.sh and archive.sh --apply do: re-run the op that failed with --discard-dirty, then this command."
       fi
       # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
       kit_refuse 1 kanban-sync-dirty \
@@ -1247,6 +1256,17 @@ kwt__sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 # kwt__landed_paths <commit> — the paths <commit> added or changed, NUL-separated.
 kwt__landed_paths() { git -C "$KWT" diff-tree --no-commit-id --name-only -r --diff-filter=AM -z "$1" 2>/dev/null; }
 
+# kwt__same_as_landed <checkout root> <landed commit> <path> — the checkout's copy is exactly what landed: its raw bytes are what checking <landed commit> out
+# writes, and its index entry is the landed blob or its HEAD's, so clearing it loses nothing and a "differs" warning would be false (it may differ from HEAD).
+kwt__same_as_landed() {
+  local want idx
+  [ -n "$2" ] && [ -f "$1/$3" ] && [ ! -L "$1/$3" ] || return 1   # return-class: predicate
+  want="$(git -C "$KWT" rev-parse --verify --quiet "$2:$3" 2>/dev/null)" || return 1   # return-class: predicate
+  git -C "$KWT" cat-file --filters "$2:$3" 2>/dev/null | cmp -s - "$1/$3" || return 1   # return-class: predicate
+  idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$1" ls-files --stage -- "$3" 2>/dev/null | awk 'NR==1 {print $2}')"
+  [ -z "$idx" ] || [ "$idx" = "$want" ] || [ "$idx" = "$(git -C "$1" rev-parse --verify --quiet "HEAD:$3" 2>/dev/null)" ]
+}
+
 # kwt__clear_landed_copies <commit> — in the main checkout, put back to HEAD (or remove, where HEAD lacks the path) each copy, untracked, staged or
 # edited, of a path <commit> added or changed whose bytes are exactly what checking <commit> out would write: the fast-forward writes those same bytes, so
 # nothing is lost. All or nothing, and only when the fast-forward will follow: the checkout holds nothing the trunk lacks (HEAD is an ancestor of <commit>),
@@ -1274,7 +1294,7 @@ kwt__clear_landed_copies() {
   [ -n "$plan" ] || return 0
   while IFS= read -r -d '' d; do
     case $'\n'"$plan" in *$'\n'"$d"$'\n'*) : ;; *) return 0 ;; esac
-  done < <({ git -C "$MAIN_ROOT" diff --name-only -z; git -C "$MAIN_ROOT" diff --cached --name-only -z; } 2>/dev/null)
+  done < <({ git -C "$MAIN_ROOT" diff --name-only --no-renames -z; git -C "$MAIN_ROOT" diff --cached --name-only --no-renames -z; } 2>/dev/null)
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
     head="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "HEAD:$rel" 2>/dev/null || true)"
@@ -1473,10 +1493,12 @@ KWT_FFERR_EOF
       fi
     else
       # A copy of a path the checkout's HEAD has gets the checkout route; one of a path HEAD lacks never does (it would stage it: kwt__clear_absent_copies).
-      local _lc_paths="" _lc_new="" _lc_r
+      # Of those, a copy that is exactly what landed is told apart (kwt__same_as_landed), as register-commit.sh's Note does: clearing it loses nothing.
+      local _lc_paths="" _lc_same="" _lc_new="" _lc_r
       while IFS= read -r -d '' _lc_r; do
         [ -n "$(GIT_LITERAL_PATHSPECS=1 git -C "$MAIN_ROOT" status --porcelain -- "$_lc_r" 2>/dev/null)" ] || continue
-        if git -C "$MAIN_ROOT" rev-parse --verify --quiet "HEAD:$_lc_r" >/dev/null 2>&1; then _lc_paths="$_lc_paths $(kwt__sq "$_lc_r")"; else _lc_new="$_lc_new $(kwt__sq "$_lc_r")"; fi
+        if ! git -C "$MAIN_ROOT" rev-parse --verify --quiet "HEAD:$_lc_r" >/dev/null 2>&1; then _lc_new="$_lc_new $(kwt__sq "$_lc_r")"
+        elif kwt__same_as_landed "$MAIN_ROOT" "$post_head" "$_lc_r"; then _lc_same="$_lc_same $(kwt__sq "$_lc_r")"; else _lc_paths="$_lc_paths $(kwt__sq "$_lc_r")"; fi
       done < <(kwt__landed_paths "$post_head")
       # A staged add of a path HEAD lacks that this landing did not write (a copy staged before the trunk moved its path) keeps the index from ever being
       # quiet, so no later landing fast-forwards this checkout: each is named, and unstaging it is the operator's act (no agent route unstages it whole).
@@ -1535,8 +1557,9 @@ KWT_FFERR_EOF
         _lc_l=""; while IFS= read -r _lc_o; do if [ -n "$_lc_o" ]; then _lc_l="$_lc_l $(kwt__sq "$_lc_o")"; fi; done <<< "$_lc_ot"
         _lc_otht="$_lc_otht Its local change to$_lc_l stops every fast-forward: land it (./scripts/register-commit.sh) or clear it with  git checkout HEAD --$_lc_l  ."
       fi
-      [ -z "$_lc_otht" ] || _lc_otht="$_lc_otht Then, from the main checkout ($MAIN_ROOT),  git pull --ff-only  levels it."
-      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then, from the main checkout ($MAIN_ROOT), clear it with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH --$_lc_paths  (a pull is refused for it otherwise).}${_lc_newt}${_lc_stgt}${_lc_otht}"
+      # A landed path's copy is cleared from HEAD too, never with <remote>/<trunk>: that stages a snapshot, and the pull is refused once the trunk changes the path again.
+      [ -z "$_lc_otht$_lc_paths$_lc_same" ] || _lc_otht="$_lc_otht Then, from the main checkout ($MAIN_ROOT),  git pull --ff-only  levels it."
+      echo "Note: main checkout is on $DEFAULT_BRANCH with local changes — left untouched.${_lc_paths:+ Its copy of a path just landed that differs from what landed holds work the trunk lacks: land it first, then, from the main checkout ($MAIN_ROOT), clear it with  git checkout HEAD --$_lc_paths  (a pull is refused for it otherwise).}${_lc_same:+ Its copy of$_lc_same is exactly what was landed, so clearing it loses nothing: from the main checkout ($MAIN_ROOT),  git checkout HEAD --$_lc_same  .}${_lc_newt}${_lc_stgt}${_lc_otht}"
     fi
     # The looks-pushed check: this op pushed only the kanban worktree's commit, and a
     # hand-made trunk commit in the main checkout may still be local.
