@@ -899,7 +899,9 @@ case_finish_pr_premerge_gate_reads_the_tree_that_lands() {
 #   (e) an earlier op's board commit, recorded and not published (the landing's sync ran offline), under a squash that loses the
 #       race: the refusal drops the squash and keeps that commit and its record, and the re-run publishes it and lands;
 #   (f) a hook that stages a file while the squash is committed: refused landing-commit-tree-changed, the commit dropped, nothing
-#       published, and the branch and the card where they were.
+#       published, and the branch and the card where they were;
+#   (g) the remote rejects the push in words no list names and the trunk has not moved: not a lost race (no landing-push-raced, whose
+#       re-run would be refused the same way) but landing-push-failed, with git's words.
 # =============================================================================
 _fpr_sq_sandbox() {  # <id> [trunk config line] [extra todo id] — a trunk holding callee.txt and a runner that logs each tree it reads; the branch adds CALLER.txt
   make_sandbox
@@ -925,8 +927,9 @@ V
   PG_LOG="$SB_TMP/gate.log"; : > "$PG_LOG"
 }
 _fpr_sq_shim() {  # <dir> — a git first on PATH that, per row, races the landing's push (SQ_FLAG), fails the board worktree's first fetch
-  # (SQ_FETCH_FLAG), stages a file in it while its first commit is made (SQ_RESTAGE_FLAG), or fails the landing's push as an unreachable
-  # host does (SQ_PUSHDOWN_FLAG, a refusal git_push_with_retry knows is final); each once, and otherwise it is git
+  # (SQ_FETCH_FLAG), stages a file in it while its first commit is made (SQ_RESTAGE_FLAG), fails the landing's push as an unreachable
+  # host does (SQ_PUSHDOWN_FLAG, a refusal git_push_with_retry knows is final), or rejects it in words no list names, the trunk unmoved
+  # (SQ_REJECT_FLAG); each once, and otherwise it is git
   mkdir -p "$1"
   cat > "$1/git" <<'SHIM'
 #!/bin/sh
@@ -934,6 +937,10 @@ case " $* " in
   *" push "*"HEAD:$SQ_TRUNK "*)
     if [ -n "${SQ_PUSHDOWN_FLAG:-}" ] && [ ! -e "$SQ_PUSHDOWN_FLAG" ]; then
       : > "$SQ_PUSHDOWN_FLAG"; echo "fatal: unable to access 'origin': Could not resolve host: origin" >&2; exit 128
+    fi
+    if [ -n "${SQ_REJECT_FLAG:-}" ] && [ ! -e "$SQ_REJECT_FLAG" ]; then
+      : > "$SQ_REJECT_FLAG"
+      printf '%s\n' "remote: policy: pushes to $SQ_TRUNK are closed today" "To origin" " ! [remote rejected] HEAD -> $SQ_TRUNK (custom policy)" "error: failed to push some refs to 'origin'" >&2; exit 1
     fi
     if [ -n "${SQ_FLAG:-}" ] && [ ! -e "$SQ_FLAG" ]; then
       : > "$SQ_FLAG"
@@ -962,7 +969,7 @@ _fpr_sq_trunk() {  # <subject> <git args…> — one ordinary commit on the trun
 }
 case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a_lost_race() {
   cf_reset
-  local L="finish-pr.sh gates the squash of the branch onto the trunk tip: a branch green at its tip and red with the trunk is refused (a), a branch only behind lands with the gated tree as the landed one (b), a lost push race refuses and drops the squash (c), the trunk's POST_MERGE_PREP prepares the gated tree, not the branch's (d), an earlier op's recorded commit under a squash that lost the race is kept and published by the re-run (e), and a commit whose tree a hook changed is refused and dropped (f)"
+  local L="finish-pr.sh gates the squash of the branch onto the trunk tip: a branch green at its tip and red with the trunk is refused (a), a branch only behind lands with the gated tree as the landed one (b), a lost push race refuses and drops the squash (c), the trunk's POST_MERGE_PREP prepares the gated tree, not the branch's (d), an earlier op's recorded commit under a squash that lost the race is kept and published by the re-run (e), a commit whose tree a hook changed is refused and dropped (f), and a rejection on an unmoved trunk is no lost race (g)"
   local id kwt gd tip0 first url c1
 
   # (a) green at the tip, red merged
@@ -1084,6 +1091,20 @@ case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a
   gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
   [ ! -s "$gd/kit-pending" ] || cf "(f) the dropped commit is still recorded: $(tr '\n' '|' < "$gd/kit-pending")"
   assert_landing_untouched "(f)" "$id" pg "$FPR_PM_BR" CALLER.txt
+  teardown
+
+  # (g) the remote rejects the landing's push in words no list names, and the trunk has not moved: not a lost race; a refusal with git's words
+  _fpr_sq_sandbox 988; id="$SB_PREFIX-988"
+  _fpr_sq_shim "$SB_TMP/sq-bin-g"
+  FPR_PM_OUT="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" PATH="$SB_TMP/sq-bin-g:$PATH" SQ_REAL_GIT="$real" SQ_REJECT_FLAG="$SB_TMP/sq-rejected" \
+    SQ_TRUNK="$SB_TRUNK" KIT_PROGRESS_DIR="$SB_TMP/sq-rec-g" ./scripts/finish-pr.sh "$id" 2>&1 )"; FPR_PM_RC=$?
+  _fpr_pm_landed
+  [ -e "$SB_TMP/sq-rejected" ] || _control_did_not_run "(g) reject the landing's push: $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
+  [ "$FPR_PM_RC" -ne 0 ] || cf "(g) a landing whose push was rejected exited 0"
+  [ -z "$FPR_PM_SQUASH" ] || cf "(g) the squash reached origin's trunk"
+  grep -q 'refusal=landing-push-raced' "$SB_TMP/sq-rec-g"/*.tsv 2>/dev/null && cf "(g) a rejection on an unmoved trunk was called a lost race (landing-push-raced), whose re-run the remote refuses the same way"
+  case "$FPR_PM_OUT" in *"has not moved"*"not a lost race"*"custom policy"*) : ;; *) cf "(g) the refusal does not say the trunk has not moved, that this is no lost race, and git's words: $(printf '%s' "$FPR_PM_OUT" | tail -10 | tr '\n' '|' | cut -c1-600)" ;; esac
+  grep -q 'refusal=landing-push-failed' "$SB_TMP/sq-rec-g"/*.tsv 2>/dev/null || cf "(g) no refusal=landing-push-failed record: $(cat "$SB_TMP/sq-rec-g"/*.tsv 2>/dev/null | tr '\n' '|' | cut -c1-300)"
   teardown
 
   finish "$L"
