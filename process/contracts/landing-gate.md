@@ -217,7 +217,8 @@ the trunk it landed into has a problem — that is a fact about the **trunk**, n
 operation, and reporting it in this operation's own status is the instrument describing its subject
 and itself in one vocabulary ([`../doctrine/instruments.md`](../doctrine/instruments.md) § A.9).
 Report it on its own line, in a form a machine can key on. The pre-merge re-check read the tree that
-landed, so such a red is what the full gate sees that the project's fast subset did not.
+landed, so such a red is the checkout's it was read in (installed dependencies, a tree its prep did not
+prepare), or a gate that does not give the same answer twice.
 
 **That run is a DETECTOR, never a gate — and for a coupled change it is the only reading that can
 finish the proof, provided it reads the trunk.** It cannot abort a merge that has already happened,

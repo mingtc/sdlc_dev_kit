@@ -140,11 +140,13 @@ case_finish_pr_post_merge_names_its_ref() {
 # nothing moves reads the branch and can print PASS over a red trunk.
 #
 # THE FIXTURE. The committed verify.sh RECORDS the revision and the tree it read,
-# one line per run, and is RED exactly when TRUNK_BREAK.txt is present — a file the
-# trunk gains AFTER the branch forks. So the pre-merge gate (branch tip) is green and
-# lets the landing happen, and the landed trunk is red. A post-merge reading that
-# says anything but FAIL, or records a revision without the landed commit, read
-# something other than the trunk.
+# one line per run, and is RED when TRUNK_BREAK.txt is present — a file the trunk
+# gains AFTER the branch forks — on every run but the first. The pre-merge gate reads
+# the squash onto the trunk, which holds the file, so the first run is exempt: it is
+# green and lets the landing happen, and every later reading of the landed trunk is
+# red (the stand-in for a red the pre-merge reading did not see). A post-merge reading
+# that says anything but FAIL, or records a revision without the landed commit, read
+# something other than the trunk: the branch tip lacks the file and reads green.
 #
 # THE POSTURES, each a gate checkout the landing accepts:
 #   (A)  --worktree at a linked worktree ON the branch — the documented QA usage;
@@ -167,10 +169,10 @@ _fpr_pm_sandbox() {  # <id> — builds the fixture above; sets FPR_PM_BR, FPR_PM
   cat > "$SB_WORK/scripts/verify.sh" <<'V'
 #!/usr/bin/env bash
 # SANDBOX GATE THAT SAYS WHERE IT RAN: one line per run — the revision, the tree, the verdict.
-# RED exactly when TRUNK_BREAK.txt is present, a file only the trunk has.
+# RED when TRUNK_BREAK.txt, a file only the trunk has, is present, on every run but the first (the pre-merge one).
 root="$(cd "$(dirname "$0")/.." && pwd)"
 head="$(git -C "$root" rev-parse HEAD)"
-if [ -e "$root/TRUNK_BREAK.txt" ]; then
+if [ -e "$root/TRUNK_BREAK.txt" ] && [ -s "$FPR_PM_LOG" ]; then
   # FPR_PM_RO: leave a READ-ONLY directory behind, as some real gates do — the tree it
   # ran in must still be removable, and its removal must not abort the landing script.
   if [ -n "${FPR_PM_RO:-}" ]; then mkdir -p "$root/ro"; : > "$root/ro/f"; chmod 555 "$root/ro"; fi
@@ -214,9 +216,11 @@ _fpr_pm_assert_read_the_trunk() {
   n="$(wc -l < "$FPR_PM_LOG" | tr -d ' ')"
   [ "$n" -eq 2 ] || cf "($L) the gate recorded $n run(s), expected 2 (pre-merge, then post-merge): $(tr '\n' '|' < "$FPR_PM_LOG")"
   pre="$(sed -n 1p "$FPR_PM_LOG")"; post="$(sed -n 2p "$FPR_PM_LOG")"
-  # CONTROL: the pre-merge gate read the branch tip and was green — the fixture is what it says.
-  [ "${pre%%"$T"*}" = "$tip" ] && [ "${pre##*"$T"}" = "green" ] \
-    || _control_did_not_run "($L) show the pre-merge gate green at the branch tip ${tip:0:9} (it recorded: $pre)"
+  # CONTROL: the pre-merge gate read the tree that landed (the squash onto the trunk, not the branch tip
+  # ${tip:0:9}) and was green — the fixture is what it says.
+  [ "$(git -C "$SB_WORK" rev-parse --verify --quiet "${pre%%"$T"*}^{tree}" 2>/dev/null)" = "$(git -C "$SB_WORK" rev-parse "$FPR_PM_SQUASH^{tree}")" ] \
+    && [ "${pre##*"$T"}" = "green" ] \
+    || _control_did_not_run "($L) show the pre-merge gate green on the tree that landed, ${FPR_PM_SQUASH:0:9}'s (it recorded: $pre)"
   read_sha="${post%%"$T"*}"
   if [ -z "$read_sha" ] || ! git -C "$SB_WORK" merge-base --is-ancestor "$FPR_PM_SQUASH" "$read_sha" 2>/dev/null; then
     cf "($L) the post-merge gate read ${read_sha:0:9}, a tree WITHOUT the landed commit ${FPR_PM_SQUASH:0:9} — not the trunk it landed into (it recorded: ${post:-nothing})"
@@ -320,8 +324,10 @@ case_finish_pr_post_merge_reads_the_landed_trunk() {
 #       neither the worktree nor its directory behind. Its gate leaves a READ-ONLY
 #       directory in that tree, and the landing script must still remove it and reach
 #       its exit.
-#   (E) the landed trunk's verify.sh is NOT EXECUTABLE: COULD NOT RUN, and the
-#       machine line says UNRUNNABLE — not PASS, not FAIL.
+#   (E) the landed trunk's verify.sh is NOT EXECUTABLE (the branch drops its bit; the
+#       landing gates from a checkout of the trunk, and the trunk's copy judges the
+#       squash before the merge): COULD NOT RUN, and the machine line says
+#       UNRUNNABLE — not PASS, not FAIL.
 #   (H) an ENVIRONMENTAL red in the fresh worktree, through the REAL verify.sh: a
 #       green trunk whose one gate needs an ignored deps/ directory the fresh tree
 #       lacks. verify.sh exits 1 and its summary counts one gate that could not run
@@ -398,13 +404,18 @@ case_finish_pr_post_merge_moves_the_gate_checkout() {
 
   # --- (E) the landed trunk's gate cannot run -> COULD NOT RUN / UNRUNNABLE -----
   _fpr_pm_sandbox 953
+  # The BRANCH drops the gate's execute bit: the pre-merge gate runs the trunk's copy, which judges a
+  # branch that changes scripts/verify.sh, so it can run; the landed trunk's copy cannot.
+  git -C "$SB_WORK" checkout -q "$FPR_PM_BR" >/dev/null 2>&1
   chmod -x "$SB_WORK/scripts/verify.sh"
   git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1
-  sbcommit -m "trunk's gate loses its execute bit" --quiet >/dev/null 2>&1
-  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
-  git -C "$SB_WORK" checkout -q --detach "$FPR_PM_BR" >/dev/null 2>&1   # the branch's gate IS executable
-  [ -x "$SB_WORK/scripts/verify.sh" ] \
-    || _control_did_not_run "(E) restore the branch's executable gate, so the pre-merge gate could run"
+  sbcommit -m "[Dev] $SB_PREFIX-953: the gate loses its execute bit" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$FPR_PM_BR" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1   # the gate checkout: the trunk, whose gate IS executable
+  [ "$(git -C "$SB_WORK" ls-tree "origin/$FPR_PM_BR" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100644 ] \
+    && [ "$(git -C "$SB_WORK" ls-tree "origin/$SB_TRUNK" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ] \
+    && [ -x "$SB_WORK/scripts/verify.sh" ] \
+    || _control_did_not_run "(E) publish a branch whose gate lost its execute bit over a trunk whose gate has it, gating from a checkout of the trunk"
   _fpr_pm_run 953
   if [ "$FPR_PM_RC" -ne 0 ]; then
     cf "(E) the landing did not complete (rc=$FPR_PM_RC) — an unrunnable POST-merge reading must not move the exit code: $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
