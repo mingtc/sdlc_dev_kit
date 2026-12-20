@@ -256,6 +256,125 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
 }
 
 # =============================================================================
+# CASE — THE VERDICT TABLE'S READER COMPARES A TOKEN BY EQUALITY, KEEPS EVERY ROW THAT HOLDS ANYTHING, AND READS ONE TABLE.
+# Three ways a table that should refuse passed (a blind audit landed the first end to end), and one good table refused:
+#   (a) a cell reading `FAIL_AC FAIL_REGRESSION` matched the token list as a substring, so it was neither a FAIL row nor a bad token:
+#       refused qa-verdict-token-invalid; so is `PASS_AC_CORRECTED FAIL_AC`; and the landing refuses the first (red before: it landed);
+#   (b) a FAIL row whose id is `-` was dropped by the reader's first-cell separator filter, and one with an empty id was skipped:
+#       both are refused, qa-verdict-fail and qa-verdict-ac-mismatch naming the row(s) with no AC id; a `—` id is one too; at the
+#       reader, the dash row is kept and an all-separator, an aligned and an all-blank row are still skipped;
+#   (c) a second `## QA Verdict` heading (a FAIL table below another section, which was not read): refused at once and alone,
+#       qa-verdict-heading-duplicate, naming both lines, its Next naming the fence case (the first table carries a bad token too,
+#       so a collected refusal would print 'problems:' and name it); a heading quoted in a fence counts too;
+#   (d) a URL in a gate-diff cell was read as a path:line and refused unresolved: it passes, bare and inside <>, [] or quotes; a
+#       file:line row whose only token is a URL is still refused (the control: nothing that needed a pointer loses the need); and a
+#       path glued to a URL on either side ('nope.js:99;http://h:1', 'http://h:1;nope.js:99', each one token) is read and
+#       refused, not skipped as a URL;
+#   (e) the AC-mismatch Next says an id-shaped checklist bullet above the table is an AC id.
+# =============================================================================
+case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_reads_one_table() {
+  cf_reset
+  local L="kit_qa_verdict_check refuses a verdict cell holding two tokens, a FAIL row with a dash or empty id, and a second QA Verdict heading, passes a URL in a gate-diff cell, and the landing refuses the two-token cell"
+  make_sandbox
+  local id="$SB_PREFIX-771" f c="$SB_TMP/qr.md" n=0 out rc
+  seed_issue dev_complete "$id" reader chore "A table the reader must read whole" "feature/$id-work"
+  f="$SB_WORK/progress/dev_complete/$id-reader.md"
+  grep -qE '^\| AC1 \| PASS \| test \| ARCHIVE\.md:1 ' "$f" || _fixture_die "${FUNCNAME[0]}: the seeded table's AC1 row is not the test row this case edits"
+  publish_sandbox
+  _qr_gate() {   # <card file> — the gate on it at HEAD; out, rc, and the records in $SB_TMP/qr-rec-<n>
+    n=$((n + 1)); rc=0
+    out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/qr-rec-$n" bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_check "$@"' _ "$1" "$id" "$SB_WORK" HEAD 2>&1 )" || rc=$?
+  }
+  _qr_one() { printf '%s' "$out" | tr '\n' '|' | cut -c1-400; }
+  _qr_add() {   # <perl substitution> — applied to a fresh copy of the card in $c
+    cp "$f" "$c"; perl -0pi -e "$1" "$c"
+  }
+  local ac2='s/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n/'
+
+  # control: the seeded table passes as it stands
+  cp "$f" "$c"; _qr_gate "$c"
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the seeded table does not pass, so no row below measures its subject: $(_qr_one)"
+
+  # (a) two tokens in the verdict cell
+  _qr_add 's/^\| AC1 \| PASS \|/| AC1 | FAIL_AC FAIL_REGRESSION |/m'; grep -qF '| AC1 | FAIL_AC FAIL_REGRESSION |' "$c" || _fixture_die "${FUNCNAME[0]}: (a) not planted"
+  _qr_gate "$c"
+  [ "$rc" -ne 0 ] || cf "(a) a verdict cell reading 'FAIL_AC FAIL_REGRESSION' PASSED the gate"
+  case "$out" in *"qa-verdict-token-invalid"*|*"verdict 'FAIL_AC FAIL_REGRESSION'"*) : ;; *) cf "(a) the cell 'FAIL_AC FAIL_REGRESSION' is not refused as a bad token: $(_qr_one)" ;; esac
+  _qr_add 's/^\| AC1 \| PASS \|/| AC1 | `PASS_AC_CORRECTED FAIL_AC` |/m'
+  _qr_gate "$c"
+  case "$out" in *"verdict 'PASS_AC_CORRECTED FAIL_AC'"*) : ;; *) cf "(a) the cell 'PASS_AC_CORRECTED FAIL_AC' is not refused as a bad token (exit $rc): $(_qr_one)" ;; esac
+
+  # (b) a FAIL row with a dash, an empty or an em-dash id, beside the full PASS table
+  local row='"condensed index of completed issues"' x
+  for x in '-' '' '—'; do
+    _qr_add "s/^(\\| AC1 \\| PASS \\|[^\\n]*\\|)\$/\$1\\n| $x | FAIL_REGRESSION | test | ARCHIVE.md:1 $row |/m"
+    grep -qF "| $x | FAIL_REGRESSION |" "$c" || _fixture_die "${FUNCNAME[0]}: (b) the row with id '$x' was not planted"
+    _qr_gate "$c"
+    [ "$rc" -ne 0 ] || cf "(b) a FAIL_REGRESSION row with the id '$x' beside a PASS table PASSED the gate"
+    case "$out" in *"has FAIL row(s) on a PASS landing:"*) : ;; *) cf "(b) the FAIL_REGRESSION row with the id '$x' is not refused as a FAIL row: $(_qr_one)" ;; esac
+    case "$out" in *"row(s) with no AC id"*) : ;; *) cf "(b) the mismatch refusal does not name the row with the id '$x' as one with no AC id: $(_qr_one)" ;; esac
+  done
+  # at the reader: the dash row is kept; an all-separator, an aligned and an all-blank row are skipped, and so is the header
+  printf '%s\n' '# a card' '' '## QA Verdict' '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|' '|:---|:---:|---:|---|' \
+    '| AC1 | PASS | test | `x` |' '| - | FAIL_AC | test | `y` |' '|  |  |  |  |' '| shadow-check | — | — | `z` |' '' '## Next' > "$c"
+  out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_rows "$1"' _ "$c" 2>&1 )"
+  [ "$(printf '%s\n' "$out" | grep -c . || true)" = 3 ] || cf "(b) the reader did not return exactly the three data rows (AC1, the dash row, shadow-check): $(_qr_one)"
+  case "$out" in *'| - | FAIL_AC |'*) : ;; *) cf "(b) the reader dropped the row whose id is '-': $(_qr_one)" ;; esac
+
+  # (c) a second QA Verdict heading, a FAIL table below another section; the first table's AC1 carries a bad token, which a
+  #     refusal at once never reaches
+  _qr_add 's/^\| AC1 \| PASS \|/| AC1 | PASS PASS |/m'; grep -qF '| AC1 | PASS PASS |' "$c" || _fixture_die "${FUNCNAME[0]}: (c) the bad token was not planted"
+  printf '%s\n' '' '## QA Verdict' '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|' \
+    "| AC1 | FAIL_AC | test | ARCHIVE.md:1 $row |" '| shadow-check | — | — | `assertions removed: none` |' >> "$c"
+  _qr_gate "$c"
+  [ "$rc" -ne 0 ] || cf "(c) a card with a second '## QA Verdict' table holding a FAIL row PASSED the gate"
+  case "$out" in *"problems:"*|*"verdict 'PASS PASS'"*) cf "(c) the second heading was collected with other classes, not refused at once and alone: $(_qr_one)" ;; esac
+  [ "$(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=qa-verdict-heading-duplicate' || true)" = 1 ] || cf "(c) not one refusal=qa-verdict-heading-duplicate record: $(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | tr '\n' '|')"
+  case "$out" in *"fence"*"## "*) : ;; *) cf "(c) the refusal's Next does not name a heading quoted inside a fence: $(_qr_one)" ;; esac
+  cp "$f" "$c"; printf '%s\n' '' '```' '## QA Verdict' '```' >> "$c"
+  _qr_gate "$c"
+  [ "$(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=qa-verdict-heading-duplicate' || true)" = 1 ] || cf "(c) a heading quoted inside a fence is not counted (exit $rc): $(_qr_one)"
+
+  # (d) a URL in a gate-diff cell passes; a file:line row whose only token is a URL is still refused
+  _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | curl http:\/\/localhost:3000\/health returned 200 |/m'
+  grep -qF '| AC2 | PASS | gate-diff | curl http://localhost:3000/health returned 200 |' "$c" || _fixture_die "${FUNCNAME[0]}: (d) not planted"
+  _qr_gate "$c"
+  [ "$rc" -eq 0 ] || cf "(d) a gate-diff row whose evidence holds a URL was refused: $(_qr_one)"
+  _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | file:line | http:\/\/localhost:3000 "condensed index" |/m'
+  _qr_gate "$c"
+  [ "$rc" -ne 0 ] || cf "(d) control: a file:line row whose only token is a URL PASSED the gate"
+  _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | <http:\/\/localhost:3000\/health>, [http:\/\/localhost:3000] and \x27http:\/\/localhost:3000\x27 returned 200 |/m'
+  grep -qF "| AC2 | PASS | gate-diff | <http://localhost:3000/health>, [http://localhost:3000] and 'http://localhost:3000' returned 200 |" "$c" || _fixture_die "${FUNCNAME[0]}: (d) the bracketed URLs were not planted"
+  _qr_gate "$c"
+  [ "$rc" -eq 0 ] || cf "(d) a gate-diff row whose URLs sit inside <>, [] or quotes was refused: $(_qr_one)"
+  _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | nope.js:99;http:\/\/localhost:3000 |/m'
+  grep -qF '| AC2 | PASS | gate-diff | nope.js:99;http://localhost:3000 |' "$c" || _fixture_die "${FUNCNAME[0]}: (d) the glued cell was not planted"
+  _qr_gate "$c"
+  [ "$rc" -ne 0 ] || cf "(d) a path glued to a URL ('nope.js:99;http://localhost:3000') PASSED the gate: its pointer was skipped as a URL"
+  _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | http:\/\/localhost:3000;nope.js:99 |/m'
+  grep -qF '| AC2 | PASS | gate-diff | http://localhost:3000;nope.js:99 |' "$c" || _fixture_die "${FUNCNAME[0]}: (d) the URL-first glued cell was not planted"
+  _qr_gate "$c"
+  [ "$rc" -ne 0 ] || cf "(d) a URL glued to a path ('http://localhost:3000;nope.js:99') PASSED the gate: its pointer was skipped as a URL"
+
+  # (e) a plan checklist above the table: refused, and the Next says why
+  _qr_add 's/(## QA Verdict\n)/## Spec \/ Plan\n\n- [ ] Tests: add unit tests\n\n$1/'
+  _qr_gate "$c"
+  case "$out" in *"Missing from the table: Tests"*) : ;; *) cf "(e) the plan checklist bullet is not read as the AC id 'Tests' (exit $rc): $(_qr_one)" ;; esac
+  case "$out" in *"below the table"*) : ;; *) cf "(e) the mismatch Next does not say an id-shaped checklist bullet above the table is an AC id: $(_qr_one)" ;; esac
+
+  # (a) end to end: the landing refuses the two-token cell and merges nothing
+  perl -0pi -e 's/^\| AC1 \| PASS \|/| AC1 | FAIL_AC FAIL_REGRESSION |/m' "$f"
+  publish_sandbox
+  seed_branch "$id" work CHANGE771.txt
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(a) finish-pr.sh landed a card whose only AC row reads 'FAIL_AC FAIL_REGRESSION'"
+  origin_has_path "CHANGE771.txt" && cf "(a) the branch was merged"
+
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A ROW THAT FOUND A MISMATCH (FAIL_AC, WITH REAL EVIDENCE) BUT THE
 # CARD STILL SHIPS AS AN OVERALL PASS. This is the card's motivating case: an evidence-present
 # check alone lets it through, so finish-pr.sh must also refuse on the row's OWN verdict.
