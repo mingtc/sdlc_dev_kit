@@ -887,18 +887,22 @@ V
   fi
   FPR_PM_BR="feature/$SB_PREFIX-$1-pg"
   seed_issue dev_complete "$SB_PREFIX-$1" pg chore "The gate reads the squash" "$FPR_PM_BR"
-  [ -z "${3:-}" ] || seed_issue todo "$SB_PREFIX-$3" strand chore "Stranded offline"
+  local x; for x in ${3:-}; do seed_issue todo "$SB_PREFIX-$x" strand chore "Stranded offline $x"; done
   publish_sandbox
   seed_branch "$SB_PREFIX-$1" pg CALLER.txt
   PG_LOG="$SB_TMP/gate.log"; : > "$PG_LOG"
 }
 _fpr_sq_shim() {  # <dir> — a git first on PATH that, per row, races the landing's push (SQ_FLAG), fails the board worktree's first fetch
-  # (SQ_FETCH_FLAG), or stages a file in it while its first commit is made (SQ_RESTAGE_FLAG); each once, and otherwise it is git
+  # (SQ_FETCH_FLAG), stages a file in it while its first commit is made (SQ_RESTAGE_FLAG), or fails the landing's push as an unreachable
+  # host does (SQ_PUSHDOWN_FLAG, a refusal git_push_with_retry knows is final); each once, and otherwise it is git
   mkdir -p "$1"
   cat > "$1/git" <<'SHIM'
 #!/bin/sh
 case " $* " in
   *" push "*"HEAD:$SQ_TRUNK "*)
+    if [ -n "${SQ_PUSHDOWN_FLAG:-}" ] && [ ! -e "$SQ_PUSHDOWN_FLAG" ]; then
+      : > "$SQ_PUSHDOWN_FLAG"; echo "fatal: unable to access 'origin': Could not resolve host: origin" >&2; exit 128
+    fi
     if [ -n "${SQ_FLAG:-}" ] && [ ! -e "$SQ_FLAG" ]; then
       : > "$SQ_FLAG"
       ( cd "$SQ_OTHER" && "$SQ_REAL_GIT" pull -q origin "$SQ_TRUNK" && MSG_OK=1 "$SQ_REAL_GIT" commit -q --allow-empty -m "[Dev] raced ahead" && "$SQ_REAL_GIT" push -q origin "HEAD:$SQ_TRUNK" ) >/dev/null 2>&1
@@ -1048,6 +1052,101 @@ case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a
   gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
   [ ! -s "$gd/kit-pending" ] || cf "(f) the dropped commit is still recorded: $(tr '\n' '|' < "$gd/kit-pending")"
   assert_landing_untouched "(f)" "$id" pg "$FPR_PM_BR" CALLER.txt
+  teardown
+
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — A LANDING'S SQUASH LEFT UNPUBLISHED IS PUBLISHED ONLY AS IT WAS GATED, OR DROPPED WITH ITS RE-RUN NAMED.
+# The landing's push fails as an unreachable host does (landing-push-failed), so its squash stays in the board worktree, recorded as a landing.
+#   (a) the trunk moves (another clone adds OTHER.txt), and a move stranded offline sits on top of the squash; the next board op's sync drops
+#       the squash and its record, keeps the stranded move and publishes it, goes on, and its Note names ./scripts/finish-pr.sh <id>; the re-run
+#       lands, gated on a tree with OTHER.txt (red before: the sync rebased the squash onto the new tip and published it, a tree no gate read);
+#   (b) the trunk does not move: the next op publishes the squash as the fast-forward its gate read, the very commit;
+#   (c) the trunk moves and the branch is gone, here and as last fetched: the next op refuses kanban-sync-landing-stale, publishes and drops
+#       nothing, and its Next keeps the work as a branch before the drop (red before: the rebased squash was published).
+# =============================================================================
+_fpr_lu_fail() {  # <id> — the landing, its push failing as an unreachable host does; sets FPR_PM_OUT, FPR_PM_RC, LU_SQ (the squash it left)
+  _fpr_sq_shim "$SB_TMP/lu-bin"
+  rm -f "$SB_TMP/lu-down"
+  FPR_PM_OUT="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" PATH="$SB_TMP/lu-bin:$PATH" SQ_REAL_GIT="$(command -v git)" SQ_PUSHDOWN_FLAG="$SB_TMP/lu-down" \
+    SQ_TRUNK="$SB_TRUNK" ./scripts/finish-pr.sh "$SB_PREFIX-$1" 2>&1 )"; FPR_PM_RC=$?
+  [ -e "$SB_TMP/lu-down" ] && [ "$FPR_PM_RC" -ne 0 ] || _fixture_die "case_a_landing_left_unpublished: the landing's push did not fail as planted (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
+  LU_SQ="$(git -C "$SB_WORK/.kanban-wt" rev-parse HEAD 2>/dev/null)"
+  grep -F "$LU_SQ" "$(git -C "$SB_WORK/.kanban-wt" rev-parse --absolute-git-dir)/kit-pending" 2>/dev/null | grep -F "$(printf '\tlanding\t')" >/dev/null \
+    || cf "the squash the failed landing left is not recorded as a landing: $(cat "$(git -C "$SB_WORK/.kanban-wt" rev-parse --absolute-git-dir)/kit-pending" 2>/dev/null | tr '\n' '|')"
+}
+_fpr_lu_trunk_moves() {  # another clone adds OTHER.txt to the trunk
+  _fpr_sq_other "$SB_TMP/lu-other"
+  ( cd "$SB_TMP/lu-other" && echo other > OTHER.txt && git add OTHER.txt && MSG_OK=1 git commit -q -m "[Dev] the trunk moves on" && git push -q origin "HEAD:$SB_TRUNK" ) >/dev/null 2>&1 \
+    || _fixture_die "case_a_landing_left_unpublished: the other clone could not move the trunk"
+}
+_fpr_lu_op() {  # <todo id> [env…] — the next board op: a card moved to in_progress; sets LU_OUT, LU_RC
+  local id="$1"; shift
+  LU_OUT="$( cd "$SB_WORK" && env -u MSG_OK "$@" ./scripts/move-issue.sh "$SB_PREFIX-$id" in_progress --role Dev --note "next op" 2>&1 )"; LU_RC=$?
+}
+case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_re_run_named() {
+  cf_reset
+  local L="a landing's squash left unpublished (its push failed) is published by the next board op only as the fast-forward its gate read (b); when the trunk moved the op drops it and its record, keeps a move stranded on top of it, goes on and names the re-run, which lands gated on the new tip (a); when the branch no longer holds the work it refuses kanban-sync-landing-stale and drops nothing (c)"
+  local kwt gd url last
+
+  # (a) the trunk moved: dropped, the stranded move kept, the re-run named and landing on the new tip
+  _fpr_sq_sandbox 991 "" "992 993"; kwt="$SB_WORK/.kanban-wt"
+  _fpr_lu_fail 991
+  case "$FPR_PM_OUT" in *"if ${SB_TRUNK} has moved, it drops the squash"*) : ;; *) cf "(a) landing-push-failed does not say the next command drops the squash when the trunk has moved: $(printf '%s' "$FPR_PM_OUT" | tail -8 | tr '\n' '|')" ;; esac
+  url="$(git -C "$SB_WORK" remote get-url origin)"
+  git -C "$SB_WORK" remote set-url origin "file://$SB_TMP/gone-$RANDOM.git" >/dev/null 2>&1
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-992" in_progress --role Dev --note "stranded" ) >/dev/null 2>&1 \
+    && _fixture_die "${FUNCNAME[0]}: (a) the move with the remote gone exited 0, so no commit is stranded on the squash"
+  git -C "$SB_WORK" remote set-url origin "$url" >/dev/null 2>&1
+  [ "$(git -C "$kwt" rev-parse HEAD^ 2>/dev/null)" = "$LU_SQ" ] || _fixture_die "${FUNCNAME[0]}: (a) the stranded move is not on top of the squash"
+  _fpr_lu_trunk_moves
+  _fpr_lu_op 993
+  [ "$LU_RC" -eq 0 ] || cf "(a) the next board op exited $LU_RC over a landing the trunk moved under: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|')"
+  case "$LU_OUT" in *"dropped the squash"*"./scripts/finish-pr.sh $SB_PREFIX-991"*) : ;; *) cf "(a) the op does not say it dropped the squash and name the re-run: $(printf '%s' "$LU_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
+  _fpr_pm_landed
+  [ -z "$FPR_PM_SQUASH" ] || cf "(a) the squash reached the trunk after the trunk moved under it (rebased, a tree no gate read)"
+  origin_has_path "progress/in_progress/$SB_PREFIX-992-strand.md" || cf "(a) the move stranded on top of the squash was not kept and published"
+  origin_has_path "progress/in_progress/$SB_PREFIX-993-strand.md" || cf "(a) the op's own move did not land"
+  [ -z "$(git -C "$kwt" log --format=%h "origin/$SB_TRUNK..HEAD" 2>/dev/null)" ] || cf "(a) the board worktree still holds commits past the trunk"
+  gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
+  [ ! -s "$gd/kit-pending" ] || cf "(a) the record still holds lines: $(tr '\n' '|' < "$gd/kit-pending")"
+  : > "$PG_LOG"
+  _fpr_pg_run 991
+  if [ "$FPR_PM_RC" -ne 0 ] || [ -z "$FPR_PM_SQUASH" ]; then
+    cf "(a) the re-run did not land (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -5 | tr '\n' '|')"
+  else
+    last="$(awk 'NR > 1 && /^tree / { exit } NR > 1' "$PG_LOG")"
+    case "$last" in *"  OTHER.txt"*) : ;; *) cf "(a) the re-run's gate did not read the trunk as it moved (no OTHER.txt)" ;; esac
+  fi
+  teardown
+
+  # (b) the trunk did not move: the next op publishes the squash as the fast-forward its gate read
+  _fpr_sq_sandbox 994 "" 995; kwt="$SB_WORK/.kanban-wt"
+  _fpr_lu_fail 994
+  _fpr_lu_op 995
+  [ "$LU_RC" -eq 0 ] || cf "(b) the next board op exited $LU_RC: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|')"
+  _fpr_pm_landed
+  [ "$FPR_PM_SQUASH" = "$LU_SQ" ] || cf "(b) the trunk did not move, yet the squash on it is not the very commit the gate read (${LU_SQ:0:9}; found '${FPR_PM_SQUASH:0:9}')"
+  teardown
+
+  # (c) the trunk moved and the branch is gone: refused, nothing published or dropped
+  _fpr_sq_sandbox 996 "" 997; kwt="$SB_WORK/.kanban-wt"
+  _fpr_lu_fail 996
+  _fpr_lu_trunk_moves
+  git -C "$SB_WORK" branch -D "$FPR_PM_BR" >/dev/null 2>&1
+  git -C "$SB_WORK" update-ref -d "refs/remotes/origin/$FPR_PM_BR" >/dev/null 2>&1
+  git -C "$SB_WORK" rev-parse --verify --quiet "refs/heads/$FPR_PM_BR" >/dev/null && _fixture_die "${FUNCNAME[0]}: (c) the branch is still here"
+  _fpr_lu_op 997 KIT_PROGRESS_DIR="$SB_TMP/lu-rec"
+  [ "$LU_RC" -ne 0 ] || cf "(c) the next board op went on over a landing whose branch no longer holds the work"
+  grep -q 'refusal=kanban-sync-landing-stale' "$SB_TMP/lu-rec"/*.tsv 2>/dev/null || cf "(c) no refusal=kanban-sync-landing-stale record: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|')"
+  case "$LU_OUT" in *"branch '${FPR_PM_BR}-unlanded' ${LU_SQ}"*"rebase --onto ${LU_SQ}^ ${LU_SQ}"*) : ;; *) cf "(c) the Next does not keep the work as a branch and then drop the squash: $(printf '%s' "$LU_OUT" | tail -8 | tr '\n' '|')" ;; esac
+  _fpr_pm_landed
+  [ -z "$FPR_PM_SQUASH" ] || cf "(c) the squash reached the trunk"
+  [ "$(git -C "$kwt" rev-parse HEAD 2>/dev/null)" = "$LU_SQ" ] || cf "(c) the refusal moved the board worktree off the squash, the only copy of the work"
+  gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
+  grep -F "$LU_SQ" "$gd/kit-pending" >/dev/null 2>&1 || cf "(c) the refusal dropped the squash's record"
   teardown
 
   finish "$L"

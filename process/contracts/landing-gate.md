@@ -106,6 +106,9 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   the squash rather than rebase it or leave it for a later operation to publish; the re-run gates what lands then.
 - The commit holds a tree other than the one the gate read (a hook staged or changed a file while it was made) ⇒
   refuse (`landing-commit-tree-changed`) and drop the commit, before anything is published.
+- The push could not run (an unreachable remote, a run ended first) ⇒ the commit stays, marked as a landing; the next
+  board operation publishes it only if the trunk has not moved, and otherwise drops it and names the re-run. Where the
+  branch no longer holds what the landing read, that operation refuses (`kanban-sync-landing-stale`) and drops nothing.
 - The branch **introduces** a finding in a board property it touches — a card id, a dependency
   declaration, a register citation, a corpus or register change (`check-board.sh`'s arms `[d]` `[i]`
   `[l]` `[p]` `[r]` `[q]`) ⇒ refuse before any destructive step, naming the finding. The tree read is

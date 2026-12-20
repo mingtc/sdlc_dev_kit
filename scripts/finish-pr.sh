@@ -36,6 +36,8 @@
 # A LOST PUSH RACE REFUSES (landing-push-raced): the trunk moved after the squash the pre-merge gate read, so the squash is
 # dropped, nothing is pushed, and the re-run gates what lands on the trunk as it now is. Nothing rebases a landing. A commit whose
 # tree is not the one gated (a hook staged a file while it was made) is dropped the same way and refused (landing-commit-tree-changed).
+# A squash left unpublished (an unreachable remote, a run ended before its push) is recorded as a landing: the next board op publishes it
+# only as the fast-forward gated here, and if the trunk has moved it drops it and names the re-run (lib/kanban-worktree.sh, kwt__publish_recorded).
 #
 # No COMMIT is made in your checkout: trunk git ops run in the standing detached `.kanban-wt/`
 # worktree (scripts/lib/kanban-worktree.sh), and a checkout sitting clean on the trunk is
@@ -1069,15 +1071,18 @@ if [ "$(git -C "$KWT" write-tree 2>/dev/null || true)" != "$_land_tree" ]; then
   exit 1   # exit-class: internal
 fi
 
+# The squash's record line marks it a landing, so a later sync publishes it only as the fast-forward gated here, or drops it and names the re-run.
+KWT_RECORD_LANDING="$(printf '%s\t%s\t%s' "$ISSUE_ID" "$BRANCH" "$QA_READ_FULL")"
 kwt_commit "$SQUASH_MSG" "the squash" "the branch's own content is what was refused (a hook names the staged path, for example a hat file the branch committed): fix it on '${BRANCH}', push the branch, then run finish-pr.sh again. ${ISSUE_ID} stays in dev_complete/."
 # Two lines, the second after the push, which reads the published sha back off the ref.
 _squash_pending=false   # committed: what is in the worktree now is a commit, not a staged change
+KWT_RECORD_LANDING=""   # the card's own move after the landing is an ordinary board commit
 # THE COMMIT HOLDS THE TREE THE GATE READ: a pre-commit hook that stages or changes a file while the commit is made (the project's, through
 # core.hooksPath) puts a tree in it that no gate read. Drop the commit and its record, and refuse before anything is pushed.
 if [ "$(git -C "$KWT" rev-parse --verify --quiet 'HEAD^{tree}' 2>/dev/null || true)" != "$_land_tree" ]; then
   git -C "$KWT" reset -q --hard HEAD^ >/dev/null 2>&1 || true
   kwt__pending_prune
-  KWT_UNPUSHED=""
+  KWT_UNPUSHED=""; KWT_UNPUSHED_LANDING=false
   # kit-route: make it refuse instead of changing the commit => the operator's act, named so in this Next:
   kit_refuse 1 landing-commit-tree-changed \
     "Error: the squash commit holds a tree other than the one the pre-merge gate read (${_land_tree:0:12}): a hook changed what was staged while the commit was made — refusing (${ISSUE_ID} NOT advanced)." \
@@ -1102,10 +1107,11 @@ if [ "$_fin_rc" -ne 0 ]; then
   # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in this Next:
   kit_refuse 1 landing-push-failed \
     "Error: push failed after the squash commit — aborting BEFORE branch deletion (${ISSUE_ID} NOT advanced)." \
-    "       The squash commit is local in '$KWT'. If this op recorded it (it does, unless the record could not be written), the next board command publishes it once the remote answers and refuses over it if that push is refused or conflicts; otherwise every later board command refuses until it is published." \
-    "Next: publish the squash commit as the Next: line above says, then finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
+    "       The squash commit is local in '$KWT', recorded as this landing (unless the record could not be written: then every later board command refuses until it is published). Once the remote answers, the next board command publishes it if ${DEFAULT_BRANCH} has not moved, the tree the gate read; if ${DEFAULT_BRANCH} has moved, it drops the squash and its record and names the re-run, which gates it on the trunk as it is then." \
+    "Next: if that command PUBLISHED the squash (its Note says so), finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
     "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'" \
-    "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'"
+    "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'" \
+    "      If it DROPPED the squash, run ./scripts/finish-pr.sh ${ISSUE_ID} again instead."
 fi
 # The PUBLISHED sha, from the library that read it back off the ref; no rebase remakes it (a lost race refused above).
 echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUASH_MSG}\""
