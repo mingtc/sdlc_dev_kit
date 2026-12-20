@@ -1082,6 +1082,13 @@ kwt_sync() {
   local unpushed
   unpushed="$(git -C "$KWT" log --format='%h %an %s' "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null || true)"
   # Commits an earlier op of this tool recorded and could not publish are published here, all of them or none; what it cannot publish is refused below.
+  # A caller that changes nothing (KWT_NO_PUBLISH=true, finish-pr.sh --dry-run) is told what would be published (KWT_WOULD_PUBLISH) and the sync stops
+  # there, the worktree as it found it: no publish, no reset.
+  KWT_WOULD_PUBLISH=""
+  if [ -n "$unpushed" ] && [ "${KWT_NO_PUBLISH:-}" = true ] && kwt__all_recorded; then
+    KWT_WOULD_PUBLISH="$(git -C "$KWT" log --reverse --format='         %h %s' "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null || true)"
+    return 0
+  fi
   if [ -n "$unpushed" ] && kwt__publish_recorded; then
     unpushed="$(git -C "$KWT" log --format='%h %an %s' "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null || true)"
   fi

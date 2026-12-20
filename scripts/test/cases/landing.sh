@@ -1124,6 +1124,37 @@ _fpr_lu_op() {  # <todo id> [env…] — the next board op: a card moved to in_p
   local id="$1"; shift
   LU_OUT="$( cd "$SB_WORK" && env -u MSG_OK "$@" ./scripts/move-issue.sh "$SB_PREFIX-$id" in_progress --role Dev --note "next op" 2>&1 )"; LU_RC=$?
 }
+# =============================================================================
+# CASE — A DRY RUN PUBLISHES NOTHING. An op's move is recorded and left unpublished (its push failed as an unreachable host does);
+# finish-pr.sh --dry-run lists it, says a real run publishes it first, and stops: exit 0, the trunk and the board worktree as they were
+# (red before: the dry run's sync published the move and then printed its plan under "no changes made"). The control: the real run
+# publishes it first and lands.
+# =============================================================================
+case_finish_pr_dry_run_publishes_nothing_and_names_what_a_real_run_publishes_first() {
+  cf_reset
+  local L="finish-pr.sh --dry-run over a move an earlier op recorded and could not publish lists it, says a real run publishes it first, and stops without publishing; the real run publishes it and lands"
+  local kwt t0 h0 out rc
+  _fpr_sq_sandbox 951 "" 952; kwt="$SB_WORK/.kanban-wt"
+  _fpr_sq_shim "$SB_TMP/dr-bin"
+  _fpr_lu_op 952 PATH="$SB_TMP/dr-bin:$PATH" SQ_REAL_GIT="$(command -v git)" SQ_PUSHDOWN_FLAG="$SB_TMP/dr-down" SQ_TRUNK="$SB_TRUNK"
+  { [ -e "$SB_TMP/dr-down" ] && [ "$LU_RC" -ne 0 ]; } || _control_did_not_run "leave the op's move unpublished (rc=$LU_RC): $(printf '%s' "$LU_OUT" | tail -4 | tr '\n' '|')"
+  t0="$(git -C "$SB_WORK" ls-remote origin "refs/heads/$SB_TRUNK" 2>/dev/null | cut -f1)"
+  h0="$(git -C "$kwt" rev-parse HEAD 2>/dev/null)"
+  out="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" ./scripts/finish-pr.sh "$SB_PREFIX-951" --dry-run 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "the dry run exited $rc: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+  [ "$(git -C "$SB_WORK" ls-remote origin "refs/heads/$SB_TRUNK" 2>/dev/null | cut -f1)" = "$t0" ] || cf "the dry run published: origin's trunk moved"
+  [ "$(git -C "$kwt" rev-parse HEAD 2>/dev/null)" = "$h0" ] || cf "the dry run moved the board worktree off the unpublished move"
+  origin_has_path "progress/in_progress/$SB_PREFIX-952-strand.md" && cf "the dry run put the op's move on the trunk"
+  case "$out" in *"Dry run: the board worktree holds commit(s) an earlier op of this tool made and could not publish"*"$SB_PREFIX-952"*"publishes them first"*"(dry run — no changes made."*) : ;; *) cf "the dry run does not list the unpublished move, say a real run publishes it first, and stop: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"Plan:"*|*"would squash"*|*"Conflict check:"*) cf "the dry run printed a plan past commits it did not publish: $(printf '%s' "$out" | grep -E 'Plan|Conflict' | head -2 | tr '\n' '|')" ;; esac
+  # the control: the real run publishes the move first and lands
+  out="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" ./scripts/finish-pr.sh "$SB_PREFIX-951" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || _control_did_not_run "land after the dry run (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+  origin_has_path "progress/in_progress/$SB_PREFIX-952-strand.md" || cf "the real run did not publish the op's move"
+  teardown
+  finish "$L"
+}
+
 case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_re_run_named() {
   cf_reset
   local L="a landing's squash left unpublished (its push failed) is published by the next board op only as the fast-forward its gate read (b); when the trunk moved the op drops it and its record, keeps a move stranded on top of it, goes on and names the re-run, which lands gated on the new tip (a); when the branch no longer holds the work it refuses kanban-sync-landing-stale and drops nothing (c); an op whose sync ran offline over the squash does not rebase it with its own push (d); and the unpushed refusal offers no rebase over a landing's squash (e)"

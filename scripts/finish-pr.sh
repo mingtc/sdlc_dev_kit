@@ -89,7 +89,8 @@
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step.
 # --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
-# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0
+# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0; over commits an earlier op recorded and could not
+#            publish, which a real run's sync publishes first, it lists them and stops there, exit 0, publishing nothing
 #   before the blocking pre-merge gate runs, so a clean dry run does not predict that the gate,
 #   or the landing, will pass. The plan ends with a conflict check of the branch against the trunk (a three-way merge into a tree
 #   object, git 2.38 or later): a branch the squash would refuse as squash-conflict is named there, with its conflicting paths.
@@ -441,7 +442,18 @@ fi
 # the issue file, so the branch read sees the current trunk state.
 kwt_lock
 kwt_bootstrap
+[ "$DRY_RUN" != "true" ] || KWT_NO_PUBLISH=true
 kwt_sync
+# A DRY RUN PUBLISHES NOTHING: the commits an earlier op recorded and could not publish are what a real run's sync publishes first, so the plan
+# that follows them cannot be read yet, and the dry run reports them and stops.
+if [ "$DRY_RUN" = "true" ] && [ -n "${KWT_WOULD_PUBLISH:-}" ]; then
+  echo "Dry run: the board worktree holds commit(s) an earlier op of this tool made and could not publish to ${KWT_REMOTE}/${DEFAULT_BRANCH}:"
+  printf '%s\n' "$KWT_WOULD_PUBLISH"
+  echo "  A run without --dry-run publishes them first (its sync does, before anything else) and then lands on the trunk as it is then."
+  echo "  A dry run publishes nothing, so it stops here, before the plan."
+  echo "(dry run — no changes made. Re-run without --dry-run to apply.)"
+  exit 0
+fi
 # THE SQUASH COMMIT IS JUDGED BY THE HOOK IN $KWT, a copy of the trunk; the check above read this checkout's.
 kit_require_role_on_trunk "$KWT" "$ROLE" "${KWT_SYNCED:-false}" "$KWT_REMOTE/$DEFAULT_BRANCH" "the role tag '$ROLE'"
 
