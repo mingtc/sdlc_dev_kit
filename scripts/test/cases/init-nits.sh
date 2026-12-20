@@ -267,7 +267,7 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
 
   # (d) no sha256 tool: a PATH of the tools the installer names, and nothing else
   mkdir -p "$d/bin"
-  for t in bash awk sed grep cp mkdir dirname cat cmp; do
+  for t in bash awk sed grep cp mv rm mkdir dirname cat cmp; do   # mv and rm: each file is copied to a temporary name, then moved into place
     p="$(command -v "$t")" && ln -s "$p" "$d/bin/$t" || _fixture_die "${FUNCNAME[0]}: no $t on PATH for (d)"
   done
   rc=0; out="$(PATH="$d/bin" "$d/bin/bash" "$src/install-kit.sh" "$d/t-d" 2>&1)" || rc=$?
