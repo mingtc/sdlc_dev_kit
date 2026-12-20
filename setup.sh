@@ -73,7 +73,11 @@ log "── Kit setup ───────────────────�
 # --- 1a. The git hooks (commit-message role-prefix guard, pre-commit guards) -
 # hooksPath lives in the shared .git/config, so the guard is active from EVERY
 # worktree — including the auxiliary trunk checkout the board scripts commit from.
-if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+# core.hooksPath is the whole repository's, so it is set only where the kit's root is the repository's root (as kit-init.sh checks).
+_top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -n "$_top" ] && [ "$(cd "$_top" && pwd -P)" != "$(cd "$ROOT" && pwd -P)" ]; then
+  note_fail "the kit's root ($ROOT) is not the repository root ($_top) — core.hooksPath would apply to the whole repository, files that are not the kit's included; the hooks were not wired. Move the kit's files to the repository root."
+elif git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   if [ -f "$ROOT/scripts/githooks/commit-msg" ]; then
     chmod +x "$ROOT/scripts/githooks"/* 2>/dev/null || true
     git -C "$ROOT" config core.hooksPath scripts/githooks

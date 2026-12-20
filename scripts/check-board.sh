@@ -584,6 +584,8 @@ PRD_SURFACE="$(kit_prd_surface "$CB_TREE/scripts/config.sh" 2>/dev/null || true)
 drift=0
 echo "── check-board.sh — board-drift report @ $(date +%Y-%m-%dT%H:%M:%S)"
 echo "   repo: $REPO_ROOT"
+git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+  || echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read nothing. Make one with git init (process/SEED.md step 1)."
 echo "   $(cb_src)"
 if [ "$CB_SRC_KIND" = "ref" ]; then
   echo "   (not fetched — this is the last known state of $CB_REF; refresh with: git fetch $CB_REMOTE $CB_TRUNK)"

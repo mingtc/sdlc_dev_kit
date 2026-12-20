@@ -14,6 +14,9 @@
 #     folder a lossy copy left, or a run cut short, is completed); one that differs, a link, or a folder where a
 #     file belongs refuses the whole run, nothing copied, every such path named. <target> may be absent (it
 #     is made), empty, or a repository.
+#   - THE SCRIPTS MUST BE EXECUTABLE: a `scripts/*.sh` or `scripts/githooks/*` row that is not refuses, in the source
+#     before anything is written (an unpack that drops the bits is a lossy one) and in the copy, whatever the source says.
+#   - EACH FILE IS COPIED TO A TEMPORARY NAME BESIDE IT, THEN MOVED INTO PLACE, so a run cut short leaves no partial file.
 #   - THE COPY IS CHECKED: every row present, each executable row still executable, and each file's sha256
 #     against its row where `shasum` or `sha256sum` is on PATH (presence only otherwise, said on one line).
 #     A row the tool does not hash is a failed check, never a pass.
@@ -95,6 +98,9 @@ _check() {
     END { for (i = 1; i <= n; i++) if (r[i] != "" && !(r[i] in seen)) print "unhashed  " r[i] }'
 }
 
+# _needs_x <row> — true for a row that must be executable whatever its source says: a script or a git hook.
+_needs_x() { case "$1" in scripts/githooks/*) return 0 ;; scripts/*/*) return 1 ;; scripts/*.sh) return 0 ;; esac; return 1; }
+
 # _list <lines> — the first ten, and a count of the rest.
 _list() {
   printf '%s\n' "$1" | sed '/^$/d' | sed -n '1,10s/^/    /p'
@@ -104,6 +110,9 @@ _list() {
 
 # ── 1. THE SOURCE: every row beside this script, as the manifest says, hashed by a tool that works.
 BAD="$(_check "$SRC")"
+for _p in "${ROWS[@]}"; do
+  if _needs_x "$_p" && [ -f "$SRC/$_p" ] && [ ! -x "$SRC/$_p" ]; then BAD="${BAD:+$BAD$'\n'}not executable  $_p"; fi
+done
 if printf '%s\n' "$BAD" | grep -q '^unhashed '; then
   kit_refuse 1 install-sha-tool-failed \
     "Error: '$SHA' ran but did not hash $(printf '%s\n' "$BAD" | grep -c '^unhashed ') of the kit's files beside install-kit.sh, so no copy could be checked; nothing was written." \
@@ -112,7 +121,7 @@ fi
 [ -z "$BAD" ] || kit_refuse 1 install-source-incomplete \
   "Error: the kit beside install-kit.sh (in $SRC) does not match $MAN_REL; nothing was written:" \
   "$(_list "$BAD")" \
-  "  A copy made by Finder, a drag, or cp of a glob drops every path that starts with a dot (.claude/, .gitignore …)." \
+  "  A copy made by Finder, a drag, or cp of a glob drops every path that starts with a dot (.claude/, .gitignore …); some unpacks drop the executable bits." \
   "Next: unzip the kit again with unzip and run that copy: $REUNZIP"
 
 # ── 2. THE TARGET: absent, a folder, and holding none of the kit's paths.
@@ -157,14 +166,14 @@ mkdir -p "$TARGET" || { echo "Error: could not make $TARGET." >&2; exit 3; }   #
 TARGET="$(cd "$TARGET" && pwd -P)" || { echo "Error: could not enter $TARGET." >&2; exit 3; }   # exit-class: internal
 for _p in ${TODO[@]+"${TODO[@]}"}; do
   case "$_p" in */*) mkdir -p "$TARGET/${_p%/*}" ;; esac \
-    && cp -p "$SRC/$_p" "$TARGET/$_p" \
-    || { echo "Error: could not copy $_p into $TARGET; the files copied before it are left there, and a run again skips them." >&2; exit 3; }   # exit-class: internal
+    && cp -p "$SRC/$_p" "$TARGET/$_p.kit-install-part" && mv -f "$TARGET/$_p.kit-install-part" "$TARGET/$_p" \
+    || { rm -f "$TARGET/$_p.kit-install-part"; echo "Error: could not copy $_p into $TARGET; the files copied before it are left there, and a run again skips them." >&2; exit 3; }   # exit-class: internal
 done
 
 # ── 4. THE CHECK: every row present and as the manifest says; every executable row still executable.
 BAD="$(_check "$TARGET")"
 for _p in "${ROWS[@]}"; do
-  if [ -x "$SRC/$_p" ] && [ ! -x "$TARGET/$_p" ]; then BAD="${BAD:+$BAD$'\n'}not executable  $_p"; fi
+  if { [ -x "$SRC/$_p" ] || _needs_x "$_p"; } && [ ! -x "$TARGET/$_p" ]; then BAD="${BAD:+$BAD$'\n'}not executable  $_p"; fi
 done
 [ -z "$BAD" ] || kit_refuse 1 install-copy-differs \
   "Error: the copy in $TARGET does not match $MAN_REL:" \
