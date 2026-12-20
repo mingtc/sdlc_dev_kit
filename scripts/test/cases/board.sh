@@ -1190,7 +1190,8 @@ case_register_commit_refuses_a_register_line_citing_an_unlanded_answer() {
 # without the `/`. Rows: (a) `dev/questions` (no slash) + an answered, uncommitted question + a register
 # line citing it -> refused register-cites-unlanded-answer; (b) control: `dev/questions/` refuses too;
 # (c) blank channel, (d) absolute channel, (e) a file channel, (f) an unreadable REGISTERS declaration:
-# each lands and prints one `did not run` note naming its reason.
+# each lands and prints one `did not run` note naming its reason. (g) ask.sh and [t] agree on a no-slash
+# directory and on a file channel; (h) a channel written in quotes is the directory inside them.
 # =============================================================================
 case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip() {
   cf_reset
@@ -1260,7 +1261,16 @@ case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip
   gt="$(cb_run | _cb_t_section)"
   printf '%s\n' "$gt" | grep '(skipped)' | grep 'one file' >/dev/null || cf "(g) [t] did not skip a file channel as one file: $gt"
 
-  finish "register-commit.sh's unlanded-answer guard refuses a register line citing an uncommitted answer whether the channel is spelled with or without its trailing slash, and each path where it does not run prints a note naming why"
+  # (h) a channel written in quotes, as PROJECT.md's example once showed it ("dev/questions/"): ask.sh writes INTO the
+  # directory inside the quotes, and [t] reads it as a directory. Before, the quotes were kept and the token read as a file.
+  local gq
+  _ask_pm_section 'Sam, the owner' "\"$ch/\"" > "$SB_WORK/PROJECT.md"; publish_sandbox
+  gq="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rech" ./scripts/ask.sh --role Dev "Question h?" --default "H." 2>&1 )" || cf "(h) ask.sh refused a quoted directory channel: $(printf '%s' "$gq" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$gq" | grep -E "question written to .*/$ch/[^/]+-ask\.md" >/dev/null || cf "(h) ask.sh did not write inside the quoted directory channel: $(printf '%s' "$gq" | tr '\n' '|' | cut -c1-300)"
+  gt="$(cb_run | _cb_t_section)"
+  [ -n "$gt" ] && ! printf '%s\n' "$gt" | grep '(skipped)' >/dev/null || cf "(h) [t] skipped a quoted directory channel: $gt"
+
+  finish "register-commit.sh's unlanded-answer guard refuses a register line citing an uncommitted answer whether the channel is spelled with or without its trailing slash, and each path where it does not run prints a note naming why; a channel written in quotes is read as the directory inside them"
   teardown
 }
 

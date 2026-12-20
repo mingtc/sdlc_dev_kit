@@ -13,8 +13,8 @@
 #   1. writes the question in the channel PROJECT.md declares, a path inside the repository:
 #      a directory gets ONE FILE per question, named so it sorts and is unique
 #      (dev/questions/<UTC-timestamp>-<role>-ask.md, the name claimed by creating it exclusively, so
-#      two asks in one second take two files); a channel that names a file has each
-#      question appended to it. An absolute or `..` channel, or one that resolves through a symbolic
+#      two asks in one second take two files); a channel that names a file (an earlier kit's form;
+#      --split migrates it) has each question appended to it. An absolute or `..` channel, or one that resolves through a symbolic
 #      link to a place outside the repository, is refused. Each question carries
 #      the asker, the time, the card it parks (if --card named one), the question, the working
 #      default, how the answer is recorded (the register entry, if --decision named one; the file
@@ -402,7 +402,7 @@ fi
 
 # The channel line is prose; lib/pm-field.sh's kit_pm_channel_token reads the path out of it (the
 # same reader check-board.sh's answered-question arm uses). A channel this project chose to write
-# as a bare filename is a FILE to append to; a token ending in `/`, or naming an existing
+# as a bare filename (an earlier kit's form, which PROJECT.md no longer offers) is a FILE to append to; a token ending in `/`, or naming an existing
 # directory, is a directory (kit_pm_channel_dir decides).
 CHANNEL_TOKEN="$(kit_pm_channel_token "$CHANNEL_LINE")"
 

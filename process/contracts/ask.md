@@ -20,8 +20,8 @@ interactive prompt nothing will answer.
 - **One question, one file.** Each call into a directory channel writes exactly one file, named so it
   sorts by time and never collides with another question from the same or a different role, even one
   made in the same second: the name is claimed by creating the file exclusively. A
-  channel that names a file is the declared exception: each question is appended to it, which is
-  why PROJECT.md leads with the directory form.
+  channel that names a file is an earlier kit's form, still written to (each question appended) until
+  `ask.sh --split` migrates it (§ 5a); `PROJECT.md` offers only the directory.
   *Why:* a question folded into an existing file is a question a later reader can miss; a
   collision silently drops one question's record.
 - **The channel is a path inside the repository.** An absolute channel, one with a `..` component, or one whose
@@ -97,7 +97,7 @@ question does not stop the session either.
    time, the cards it parks and on which points (when `--card` named any), the question, its points
    with their defaults (when `--point` gave any), the working default, how the answer is recorded,
    and how to answer in the file: in a directory channel, its id and the answer block the principal
-   fills (§ 5a); in a file channel, one `**Answer` block added at its end.
+   fills (§ 5a); in an earlier kit's file channel, one `**Answer` block added at its end.
 2. With `--decision` naming a WITHDRAWN register entry (no current ruling): that entry's ruling
    now carries the working default in the provisional form, with the question file's path in the
    token, and nothing else in the entry changed.

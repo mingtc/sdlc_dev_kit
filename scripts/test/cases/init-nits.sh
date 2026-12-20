@@ -347,3 +347,43 @@ case_kit_init_says_a_gate_of_true_checks_nothing() {
   done
   finish "$L"
 }
+
+# =============================================================================
+# CASE — A kit-init.sh WHOSE FIRST PUSH IS REFUSED SAYS WHAT COMES NEXT.
+# A remote that refuses the trunk push (a protected branch, a pre-receive rule) stops kit-init after its
+# initialization commit, with the self-check unrun, and a re-run refuses as "already lived". So the stop names
+# the route: do not re-run, push by hand (the operator's act), then check-board.sh and the self-test, and the
+# blocked-push regime (GIT-HOSTING.md § 6) and the kit's scope (§ 2). Rows: (a) a pre-receive that exits 1:
+# exit 1, each part of the route, the commit local and not on the remote; (b) control, a remote that takes the
+# push: exit 0 and none of the route.
+# =============================================================================
+case_kit_init_names_the_route_when_its_first_push_is_refused() {
+  cf_reset
+  local L="kit-init.sh whose first push the remote refuses exits 1 naming the route (do not re-run, the hand push as the operator's act, check-board.sh and the self-test, GIT-HOSTING.md § 6 and § 2), the commit kept local; a remote that takes the push prints none of it"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local out rc pre row k
+  for row in a b; do
+    kit_init_sandbox
+    publish_sandbox
+    pre="$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")"
+    if [ "$row" = a ]; then
+      printf '#!/bin/sh\necho "protected branch: this fixture refuses every push" >&2\nexit 1\n' > "$SB_ORIGIN/hooks/pre-receive"
+      chmod +x "$SB_ORIGIN/hooks/pre-receive"
+    fi
+    rc=0; out="$( cd "$SB_WORK" && ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" 2>&1 )" || rc=$?
+    if [ "$row" = a ]; then
+      [ "$rc" -eq 1 ] || cf "(a) a refused first push exited $rc, not 1: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+      for k in 'Do not re-run kit-init.sh' "git -C '" "push origin $SB_TRUNK" "the operator's act" './scripts/check-board.sh' './scripts/test/run.sh' 'GIT-HOSTING.md § 6' 'GIT-HOSTING.md § 2'; do
+        printf '%s\n' "$out" | grep -iF -- "$k" >/dev/null || cf "(a) the stop does not say '$k': $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)"
+      done
+      git -C "$SB_WORK" log -1 --format=%s 2>/dev/null | grep -F 'kit-init: initialize the kit' >/dev/null || cf "(a) the initialization commit is not the checkout's HEAD: $(git -C "$SB_WORK" log -1 --format=%s 2>/dev/null)"
+      [ "$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")" = "$pre" ] || cf "(a) the remote's trunk moved although its pre-receive refuses every push"
+    else
+      [ "$rc" -eq 0 ] || cf "(b) control: kit-init exited $rc with a remote that takes the push: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+      printf '%s\n' "$out" | grep -iF 'Do not re-run kit-init.sh' >/dev/null && cf "(b) control: a push that succeeded printed the refused-push route"
+    fi
+    teardown
+  done
+  finish "$L"
+}

@@ -163,8 +163,9 @@ Options:
   --no-hooks          Leave the Claude Code hooks off: nothing is copied, and the closing
                       output names the human's own command. By default the hooks are WIRED:
                       .claude/settings.json.example is copied to .claude/settings.json,
-                      committed with the rest, because the same-agent check that keeps the
-                      Dev -> QA boundary hard needs them. A .claude/settings.json that exists and
+                      committed with the rest, because the landing's same-agent check, which
+                      holds the Dev -> QA boundary for a branch landed through finish-pr.sh,
+                      needs them. A .claude/settings.json that exists and
                       differs from the example is the project's own: it is never overwritten, the
                       run finishes, and the closing output says to merge the example's hooks into it.
   --enable-hooks      Accepted, and what the default already does (a README or a persona that
@@ -1317,7 +1318,19 @@ ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, t
 # THROUGH THE RETRY HELPER, here and at the self-check pushes below: a bare push that loses
 # a race leaves the commit local. Its rebase-on-rejection is safe because the preflight
 # guarantees this checkout is ON the trunk.
-git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"
+# A REFUSED FIRST PUSH (a protected branch, a pre-receive rule, a credential) leaves the initialization
+# committed here and not on the trunk, and the self-check unrun; a re-run refuses as "already lived". So the
+# route is printed here. It supersedes the helper's last line: on day one PROJECT.md names no principal
+# yet, so ./scripts/ask.sh has nobody to ask. No preflight can see this coming: a `git push --dry-run`
+# does not run the remote's hooks.
+if ! git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"; then
+  # kit-route: git -C '$ROOT' push $REMOTE $TRUNK => the operator's act, named so in this Next:
+  kit_refuse 1 first-push-refused \
+    "✗ kit-init STOPPED: the initialization is committed in this checkout and is NOT on $REMOTE/$TRUNK, and the self-check has not run." \
+    "Next: do not re-run kit-init.sh (it refuses a repository that has lived). Answer what refused the push (git's words above), then push it, the operator's act:  git -C '$ROOT' push $REMOTE $TRUNK" \
+    "      Then run ./scripts/check-board.sh and ./scripts/test/run.sh --core in place of the self-check." \
+    "      If $REMOTE refuses every push to $TRUNK (a protected branch, a pre-receive rule), the project is in process/GIT-HOSTING.md § 6's blocked-push regime; a trunk another authority owns is outside the kit's scope (process/GIT-HOSTING.md § 2)."
+fi
 say "  committed + pushed → $REMOTE/$TRUNK"
 
 if [ "$RUN_SELFCHECK" != "true" ]; then
