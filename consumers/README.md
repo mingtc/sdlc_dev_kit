@@ -130,7 +130,8 @@ chmod +x .git/hooks/post-merge
 That's it — no path editing. On your next `git pull`, if a newer release tag exists you'll see
 a `[<vendored-name>] UPDATE AVAILABLE …` line. It never fails your pull, never writes to
 `./vendor/`, and never updates. (The same file works as `.git/hooks/post-checkout` if you also
-want a nag on branch switches.)
+want a nag on branch switches.) A kit project sets `core.hooksPath`, so git never reads that copy:
+there, run `scripts/<vendored-name>-post-merge.hook` yourself after a pull.
 
 **CI job (optional).** The templates below are advisory and non-failing:
 
