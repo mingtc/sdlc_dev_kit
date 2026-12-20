@@ -101,7 +101,8 @@ SHIM
 #   long ago: reaped;  (c) CONTROL: a fresh lock with no info is left in place, and the refusal names its age and prints no removal;
 #   (d) an old lock with no info that the reaper cannot remove: the refusal says so and prints the removal, the operator's act;
 #   (e) a reap fails, then the lock is replaced by a live op's: the refusal neither calls it abandoned nor prints its removal;
-#   (f) the holder dies mid-wait and the reap then fails: the removal warning is printed once;  (g) the lock the op just made is
+#   (f) the holder dies mid-wait and the reap then fails part-way (it takes info, so the lock reads young and unrecorded): the
+#   removal warning is printed once, and the refusal still names the failed reap and its removal;  (g) the lock the op just made is
 #   already stamped by another op: the stamp is not overwritten and the op does not go on.
 # =============================================================================
 case_a_board_lock_that_records_no_holder_is_reaped_by_age_and_a_young_one_names_its_age() {

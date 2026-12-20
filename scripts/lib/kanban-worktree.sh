@@ -391,6 +391,19 @@ kwt__lock_abandoned() {
   return 0
 }
 
+# kwt__lock_live_holder — echoes "yes" when the lock's info records a holder (a pid or a host) that kwt__lock_abandoned does not read
+# as gone. A failed reap stands until this says yes. "Not abandoned" is not the test: a removal that failed part-way can take info
+# and leave the directory young, so the lock reads unrecorded and too new to reap, and it is still the lock the reap failed on;
+# a lock a live op made again records that op. Limit: in the moment between that op's mkdir and its stamp it records nobody.
+kwt__lock_live_holder() {
+  local p h
+  p="$(sed -n 's/^pid=//p'  "$KWT_LOCK/info" 2>/dev/null | head -1 || true)"
+  h="$(sed -n 's/^host=//p' "$KWT_LOCK/info" 2>/dev/null | head -1 || true)"
+  [ -n "$p$h" ] || return 0
+  [ "$(kwt__lock_abandoned)" = "yes" ] || echo yes
+  return 0
+}
+
 kwt_lock() {
   local waited=0 myhost tok back reap_err="" reap_failed=false reap_warned=false
   myhost="$(hostname 2>/dev/null || echo '?')"
@@ -457,8 +470,9 @@ kwt_lock() {
         fi
       fi
     else
-      # Not abandoned now: a failed reap read earlier is about a lock that is gone (removed by hand, then made again by a live op).
-      reap_failed=false
+      # Not abandoned now. If a live holder holds it, a failed reap read earlier is about a lock that is gone (removed by hand, then
+      # made again by a live op). A lock that only reads too young is not cleared by this (kwt__lock_live_holder says why).
+      [ "$(kwt__lock_live_holder)" != "yes" ] || reap_failed=false
     fi
 
     if [ "$waited" -ge "$KWT_LOCK_WAIT" ]; then
@@ -490,9 +504,9 @@ kwt_lock() {
           echo "       created ${h_age:-<unknown>}${h_age:+s} ago, by the lock directory's time."
         fi
       )"
-      if [ "$reap_failed" = true ] && [ "$(kwt__lock_abandoned)" = "yes" ]; then
-        # The reaper read the lock as abandoned and could not remove it, and it still reads so: there is no holder to wait for or
-        # to check. Re-read here, so a lock replaced by a live op since the failed reap is never called abandoned.
+      if [ "$reap_failed" = true ] && [ "$(kwt__lock_live_holder)" != "yes" ]; then
+        # The reaper read the lock as abandoned and could not remove it, and no live holder holds it now: there is no holder to wait
+        # for or to check. Re-read here, so a lock a live op made again since the failed reap is never called abandoned.
         # kit-route: rm -rf => the operator's act, named so in this Next:
         h_next="Next: the lock is abandoned (its holder is gone$([ -n "$h_pid$h_host" ] || printf ', and it records no holder'); ${h_age:-its age unknown}${h_age:+s old}), yet the reaper did not remove it: $(printf '%s' "$reap_err" | head -1). A permission or a read-only filesystem stops the removal. Remove it (the operator's act: file it through ./scripts/ask.sh and carry on) and re-run this same command:  rm -rf $(kwt__sq "$KWT_LOCK")"
       elif [ -n "$h_age" ] && [ "$h_age" -gt "$KWT_LOCK_STALE" ]; then
