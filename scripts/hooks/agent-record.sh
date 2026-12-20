@@ -12,7 +12,7 @@
 #   post  take the commits reachable from a tip that moved and not from the snapshot, keep only
 #         those some worktree's HEAD reflog shows this repository CREATING (commit, cherry-pick,
 #         revert, am, a rebase's pick, a merge or a pull that made a merge commit: that commit only,
-#         read by lib/agent-record.sh's kit_agent_merges_made_here, which needs no English subject)
+#         read by lib/agent-record.sh's kit_agent_merges_made_here: git's own merge subject, by its suffix)
 #         — a fetched or pulled commit is not the caller's, and a fast-forward makes none — and add
 #         `agent=<id> session=<id>` to each one's record (lib/agent-record.sh), unless the commit's
 #         git record says another session made it (below).

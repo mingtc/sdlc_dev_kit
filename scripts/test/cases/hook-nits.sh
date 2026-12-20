@@ -425,7 +425,8 @@ case_an_empty_hat_file_declares_no_hat() {
 #   (e) pre-commit with no hat file names another session's start and `git worktree add`; (f) with an empty one it does not;
 #   (g) require-role.sh with no hat file names them; (h) with an empty one it does not.
 #   (l) a dispatched leg (agent_id in the payload) with an empty hat file and (m) with none is sent to its seat, which declares
-#   the hat, and is never told to write the file (role-gate.md § 2: a leg declares no hat).
+#   the hat, and is never told to write the file (role-gate.md § 2: a leg declares no hat); (n) an agent_id nested in
+#   tool_input is not the payload's, so no leg (the first parser that reads the payload answers; needs jq or python3).
 # =============================================================================
 case_a_second_sessions_start_says_which_hat_it_cleared_and_the_no_hat_refusals_name_that_cause() {
   cf_reset
@@ -486,6 +487,12 @@ case_a_second_sessions_start_says_which_hat_it_cleared_and_the_no_hat_refusals_n
     case "$out" in *'dispatched leg'*'the seat declares the hat'*) : ;; *) cf "(${row%%:*}) a leg's no-hat refusal (${row#*:} hat file) does not send it to its seat: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
     case "$out" in *"write $rel with a single line"*|*"$cause"*) cf "(${row%%:*}) a leg's no-hat refusal (${row#*:} hat file) tells it to write the hat file or names another session's start" ;; esac
   done
+  if command -v jq >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1; then   # (n) reads with a parser; with none, the grep finds any key
+    rc=0; out="$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s/x.txt","agent_id":"leg-1"},"cwd":"%s"}' "$SB_WORK" "$SB_WORK" \
+      | env CLAUDE_PROJECT_DIR="$SB_WORK" "$rr" 2>&1)" || rc=$?
+    [ "$rc" -eq 2 ] || cf "(n) require-role.sh exited $rc for a payload with a nested agent_id, want 2"
+    case "$out" in *'dispatched leg'*) cf "(n) an agent_id nested in tool_input, not the payload's own, was read as a dispatched leg" ;; esac
+  fi
   # (k) the sequence itself, in one checkout: A starts and declares, B starts (clearing it), A commits
   rm -f "$SB_WORK/$rel"
   printf '{"session_id":"aaaa","source":"startup"}\n' | CLAUDE_PROJECT_DIR="$SB_WORK" bash "$SB_WORK/scripts/hooks/session-start.sh" >/dev/null 2>&1

@@ -143,14 +143,14 @@ else
   If this session had declared one, another session started in this checkout and its start cleared it: move one of the two to its
   own worktree (git worktree add <dir>), whose hat file is its own (process/contracts/role-gate.md § 2), then declare."
   # A dispatched leg (its payload carries agent_id) is never told to write the file: its write would overwrite the seat's.
-  agent=""
-  command -v jq >/dev/null 2>&1 && agent="$(printf '%s' "$payload" | jq -r '.agent_id // empty' 2>/dev/null || true)"
-  [ -n "$agent" ] || ! command -v python3 >/dev/null 2>&1 || agent="$(printf '%s' "$payload" | python3 -c 'import sys, json
-try:
-    sys.stdout.write(str(json.load(sys.stdin).get("agent_id") or ""))
-except Exception:
-    pass' 2>/dev/null || true)"
-  [ -n "$agent" ] || agent="$(printf '%s' "$payload" | grep -oE '"agent_id"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 || true)"
+  # The first parser that reads the payload answers, a payload with no agent_id included; the grep, which would also
+  # find a nested key, runs only when no parser could read it.
+  agent="" parsed=""
+  if command -v jq >/dev/null 2>&1 && agent="$(printf '%s' "$payload" | jq -r '.agent_id // empty' 2>/dev/null)"; then parsed=1
+  elif command -v python3 >/dev/null 2>&1 && agent="$(printf '%s' "$payload" | python3 -c 'import sys, json
+sys.stdout.write(str(json.load(sys.stdin).get("agent_id") or ""))' 2>/dev/null)"; then parsed=1
+  fi
+  [ -n "$parsed" ] || agent="$(printf '%s' "$payload" | grep -oE '"agent_id"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 || true)"
   if [ -n "$agent" ]; then
     msg3="Next: you are a dispatched leg, and a leg declares no hat: it inherits its seat's (process/contracts/role-gate.md § 2),
   and a leg that wrote $ROLE_REL would overwrite the seat's declaration for every other leg.

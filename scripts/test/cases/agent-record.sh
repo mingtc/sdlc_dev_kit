@@ -1086,26 +1086,25 @@ case_a_merge_commit_is_recorded_in_both_namespaces_and_compared() {
 }
 
 # =============================================================================
-# CASE — A MERGE IS READ AS MADE HERE BY ITS PARENTS AND ITS COMMITTER, NOT BY GIT'S ENGLISH SUBJECT.
-#   Both merge hooks read lib/agent-record.sh's kit_agent_merges_made_here.
+# CASE — A MERGE MADE HERE IS READ BY THE SUFFIX OF GIT'S OWN SUBJECT, AND A RESET OR FAST-FORWARD ONTO ONE IS NOT.
+#   Both merge hooks read lib/agent-record.sh's kit_agent_merges_made_here: two parents, and a subject ending
+#   `: Merge made by the '<strategy>' strategy.` or `: In-index merge`, whatever the action before the colon.
 #   (a) `git merge -s resolve` writes `In-index merge`: the merge has a Claude record and a git record.
-#   (b) a subject the English test cannot read, the action named by GIT_REFLOG_ACTION, as a translated git's subject is
-#       unreadable to it (a translation itself is not run: a git with no catalogue for the locale writes English): both records.
-#   (c) a reset --hard onto a merge another identity made in another clone, fetched in the same call: HEAD moved from that
-#       merge's first parent, as a merge made here does, and neither the merge nor the commit it merged is claimed.
-#   (d) a fast-forward onto a merge made in another clone by the same identity, with the same committer time: the entry's
-#       ident and time are the commit's, and the fast-forward is still neither record's (post-merge runs on it).
+#   (b) a merge whose action prefix GIT_REFLOG_ACTION sets to a word of its own: both records.
+#   (c) a reset --hard onto a merge another identity made in another clone, fetched in the same call: neither the merge
+#       nor the commit it merged is claimed.
+#   (d) a fast-forward onto a merge made in another clone: neither record's (post-merge runs on it).
 # =============================================================================
-_mh_other() {   # <dir> <name> <email> <side file> [<committer date>] — in a clone of origin: a side commit, merged --no-ff into the trunk and pushed
+_mh_other() {   # <dir> <name> <email> <side file> — in a clone of origin: a side commit, merged --no-ff into the trunk and pushed
   ( cd "$1" && git config user.name "$2" && git config user.email "$3" && git config core.hooksPath /dev/null \
       && git checkout -q "$SB_TRUNK" && git pull -q --ff-only \
       && git checkout -q -b "side-$4" && echo "$4" > "$4" && git add "$4" && git commit -q -m "[Dev] $4" \
-      && git checkout -q "$SB_TRUNK" && ${5:+env GIT_COMMITTER_DATE="$5"} git merge -q --no-ff --no-edit "side-$4" \
+      && git checkout -q "$SB_TRUNK" && git merge -q --no-ff --no-edit "side-$4" \
       && git push -q origin "$SB_TRUNK" ) >/dev/null 2>&1
 }
-case_a_merge_is_read_as_made_here_by_its_parents_and_committer_not_by_its_subject() {
+case_a_merge_made_here_is_read_by_the_suffix_of_gits_own_subject_and_a_reset_or_fast_forward_onto_one_is_not() {
   cf_reset
-  local m s other me_n me_e t subj
+  local m s other subj
   make_sandbox; publish_sandbox
   git -C "$SB_WORK" config core.hooksPath scripts/githooks
   # (a) -s resolve
@@ -1119,17 +1118,17 @@ case_a_merge_is_read_as_made_here_by_its_parents_and_committer_not_by_its_subjec
     || _control_did_not_run "merge with -s resolve and write In-index merge (reflog: $subj)"
   [ "$(_ar_agents "$m")" = dev-1 ] || cf "(a) an In-index merge's Claude record is '$(_ar_agents "$m")', want dev-1"
   _mg_git_record "$m" || cf "(a) an In-index merge has no git record (post-merge wrote none)"
-  # (b) a subject the English test cannot read
+  # (b) an action prefix of GIT_REFLOG_ACTION's own
   git -C "$SB_WORK" checkout -q -b side-b "$SB_TRUNK" >/dev/null 2>&1
   ( cd "$SB_WORK" && _ar_commit side-b.txt "[Dev] side b" ) >/dev/null 2>&1
   git -C "$SB_WORK" checkout -q -b mh-b "$SB_TRUNK" >/dev/null 2>&1
   ( cd "$SB_WORK" && _ar_commit mh-b.txt "[Dev] mh b" ) >/dev/null 2>&1
-  _ar_call dev-1@sess-1 tu-b env GIT_REFLOG_ACTION="zusammenfuehren side-b" git merge -q --no-edit side-b
+  _ar_call dev-1@sess-1 tu-b env GIT_REFLOG_ACTION="sync side-b" git merge -q --no-edit side-b
   m="$(git -C "$SB_WORK" rev-parse HEAD)"; subj="$(git -C "$SB_WORK" reflog show -n 1 --format=%gs HEAD 2>/dev/null)"
-  { git -C "$SB_WORK" rev-parse -q --verify "$m^2" >/dev/null 2>&1 && case "$subj" in "zusammenfuehren side-b: "*) true ;; *) false ;; esac; } \
-    || _control_did_not_run "merge under a reflog action the English test does not read (reflog: $subj)"
-  [ "$(_ar_agents "$m")" = dev-1 ] || cf "(b) a merge whose subject the English test cannot read has the Claude record '$(_ar_agents "$m")', want dev-1"
-  _mg_git_record "$m" || cf "(b) a merge whose subject the English test cannot read has no git record"
+  { git -C "$SB_WORK" rev-parse -q --verify "$m^2" >/dev/null 2>&1 && case "$subj" in "sync side-b: Merge made by the '"*"' strategy.") true ;; *) false ;; esac; } \
+    || _control_did_not_run "merge under a reflog action of its own (reflog: $subj)"
+  [ "$(_ar_agents "$m")" = dev-1 ] || cf "(b) a merge under GIT_REFLOG_ACTION's own prefix has the Claude record '$(_ar_agents "$m")', want dev-1"
+  _mg_git_record "$m" || cf "(b) a merge under GIT_REFLOG_ACTION's own prefix has no git record"
   # (c) a reset onto a merge another identity made
   other="$SB_TMP/mh-other"
   git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1
@@ -1142,23 +1141,19 @@ case_a_merge_is_read_as_made_here_by_its_parents_and_committer_not_by_its_subjec
     || _control_did_not_run "reset mh-c onto the other clone's merge, from its first parent"
   [ -z "$(_ar_agents "$m")" ] || cf "(c) a reset onto a merge another identity made claimed it for '$(_ar_agents "$m")'"
   [ -z "$(_ar_agents "$s")" ] || cf "(c) a reset onto a merge another identity made claimed the commit it merged for '$(_ar_agents "$s")'"
-  # (d) a fast-forward onto a merge the same identity made, with the same committer time
-  me_n="$(git -C "$SB_WORK" var GIT_COMMITTER_IDENT 2>/dev/null)"; me_n="${me_n% <*}"
-  me_e="$(git -C "$SB_WORK" var GIT_COMMITTER_IDENT 2>/dev/null)"; me_e="${me_e#*<}"; me_e="${me_e%%>*}"
-  t="$(date +%s) +0000"
+  # (d) a fast-forward onto a merge made in another clone
   git -C "$SB_WORK" checkout -q -b mh-d HEAD >/dev/null 2>&1
-  _mh_other "$other" "$me_n" "$me_e" side-d "$t"
+  _mh_other "$other" O o@sandbox.invalid side-d
   m="$(git -C "$other" rev-parse HEAD)"
-  { [ "$(git -C "$other" log -1 --format='%cn <%ce> %ct' HEAD)" = "$me_n <$me_e> ${t% *}" ] && [ "$(git -C "$other" rev-parse HEAD^1)" = "$(git -C "$SB_WORK" rev-parse HEAD)" ]; } \
-    || _control_did_not_run "make a merge in the other clone as this clone's identity, at a fixed time, on mh-d's HEAD"
-  _ar_call dev-1@sess-1 tu-d sh -c "git fetch -q origin && GIT_COMMITTER_DATE='$t' git merge -q --ff-only origin/$SB_TRUNK"
-  subj="$(git -C "$SB_WORK" reflog show -n 1 --date=unix --format='%gn <%ge> %gd %gs' HEAD 2>/dev/null)"
-  { [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$m" ] && case "$subj" in "$me_n <$me_e> HEAD@{${t% *}} "*": Fast-forward") true ;; *) false ;; esac; } \
-    || _control_did_not_run "fast-forward mh-d onto that merge with the same ident and time (reflog: $subj)"
-  [ -z "$(_ar_agents "$m")" ] || cf "(d) a fast-forward onto a merge with this identity and time claimed it for '$(_ar_agents "$m")'"
-  _mg_git_record "$m" && cf "(d) post-merge wrote a git record for a fast-forward onto a merge with this identity and time"
+  [ "$(git -C "$other" rev-parse HEAD^1)" = "$(git -C "$SB_WORK" rev-parse HEAD)" ] || _control_did_not_run "make another clone's merge whose first parent is mh-d's HEAD"
+  _ar_call dev-1@sess-1 tu-d sh -c "git fetch -q origin && git merge -q --ff-only origin/$SB_TRUNK"
+  subj="$(git -C "$SB_WORK" reflog show -n 1 --format=%gs HEAD 2>/dev/null)"
+  { [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$m" ] && case "$subj" in *": Fast-forward") true ;; *) false ;; esac; } \
+    || _control_did_not_run "fast-forward mh-d onto that merge (reflog: $subj)"
+  [ -z "$(_ar_agents "$m")" ] || cf "(d) a fast-forward onto a merge made elsewhere claimed it for '$(_ar_agents "$m")'"
+  _mg_git_record "$m" && cf "(d) post-merge wrote a git record for a fast-forward onto a merge made elsewhere"
   teardown
-  finish "a merge is read as made here by its parents and its committer, not by git's English subject: an -s resolve merge (In-index merge) and one whose subject the English test cannot read have both records; a reset onto another identity's merge claims nothing; a fast-forward onto a merge with this identity and time is neither record's"
+  finish "a merge made here is read by the suffix of git's own subject: an -s resolve merge (In-index merge) and one under GIT_REFLOG_ACTION's own prefix have both records; a reset onto another identity's merge and a fast-forward onto a merge made elsewhere claim nothing"
 }
 
 # =============================================================================
