@@ -22,17 +22,24 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   session gives it, and so does a dispatched leg; the session alone cannot tell legs apart.
 - **Only a commit the call CREATED is recorded.** A commit is recorded when it became reachable
   during the call and some worktree's HEAD reflog shows this repository making it (a commit,
-  cherry-pick, revert, `am`, or a rebase's pick). A fetched, pulled or fast-forwarded commit is not.
-  *Why:* without that filter, the agent that pulls another's work is recorded as its author.
+  cherry-pick, revert, `am`, a rebase's pick, or a merge or pull that made a merge commit, that commit
+  only). A fetched, pulled or fast-forwarded commit is not.
+  *Why:* without that filter, the agent that pulls another's work is recorded as its author. A merge
+  commit is recorded, never exempted: one that resolves a conflict carries code its maker wrote.
 - **A claim is added, never overwritten.** Two calls that both see one commit both leave a claim
-  on its record, and such a commit is ambiguous: the landing treats it as unrecorded. One exception,
+  on its record, and such a commit is ambiguous: the landing reads a code commit so claimed as its set
+  of claimants and refuses it only under a verdict by one of them, and a verdict commit so claimed as
+  UNRUNNABLE (ambiguous), since it has no one identity to compare; neither is read as unrecorded. One exception,
   where the commit's git record (below) says whose it is: a call whose own lineage key is stable does
   not claim a commit whose git record holds a stable key when its own key is none of that record's keys.
   The record holds, beneath its identity, every stable ancestor's key, so a commit a session made through
   a long-lived program (a `make` older than ten minutes, whose key is the identity) is still that session's
   and is claimed by its calls. Two agents of one session
-  share a key, so their overlapping calls still both claim, and the landing refuses that commit.
+  share a key, so their overlapping calls still both claim, and the landing reads that commit as both.
   *Why:* overlapping calls cannot tell whose the commit is; a guess could refuse a correct landing. The
+  author is one of the claimants, so a verdict by anyone outside the set is not the author's, and the set
+  is no guess. A commit with two claims is not sent to the git record either, which cannot tell one
+  session's legs apart and would read the verdict's leg as the code's. The
   git record is no guess: it is written inside the committing call, before any call's claim, by the
   committer's lineage, so the exception reads only what the commit itself recorded.
 - **The hook rewrites nothing, blocks nothing and prints nothing.** It always exits 0 and discards
@@ -51,7 +58,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   records nothing, a card whose commits predate them) still lands, by naming the reason once, not by default.
   The override applies to UNRUNNABLE only; it never waives `qa-verdict-same-agent`.
 - **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
-  writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
+  (and `post-merge` for a merge commit, which git makes without running `post-commit`) writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
   harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing
   process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. The Claude record is read alone where a commit has one (it separates legs by agent id); the git record is
@@ -100,8 +107,9 @@ lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` re
 2. Two overlapping calls that both see one commit both leave a claim on its record.
 3. A landing whose verdict and code were committed by one identity — one agent, or `main`, in one
    session — is refused with nothing moved; one where they differ (two agents of one session, or
-   `main` in two sessions) lands. A slice's move is refused the
-   same way.
+   `main` in two sessions) lands. A code commit two legs of one session both claimed lands under a
+   third leg's verdict and is refused under either's. A merge commit is compared like any other. A
+   slice's move is refused the same way.
 4. A landing with no record on either side prints `AGENT_CHECK: UNRUNNABLE` and is refused (`agent-check-unrunnable`, its Next by cause: hooks not wired, a
    commit made outside a recorded call, a lineage that could not be told, no verdict commit, an ambiguous one); `--unchecked "<reason>"` lands it and records the reason.
 
@@ -147,3 +155,5 @@ into `refs/kit-agent-remote/`, which is read together with the local record. The
   fetch, and `kit_agent_landing_check`, which `scripts/finish-pr.sh` and `scripts/subtask.sh` call.
   `scripts/lib/push-retry.sh` pushes the records after every trunk push it makes.
 - `scripts/githooks/post-commit` — KIT-CLASS: KIT. Writes the git record for a commit (above) and never fails a commit.
+- `scripts/githooks/post-merge` — KIT-CLASS: KIT. Hands a merge commit this repository made to `post-commit`, and
+  records nothing after a fast-forward or a squash; never fails a merge.

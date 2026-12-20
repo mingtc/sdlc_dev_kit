@@ -96,7 +96,7 @@ received the copy-list.
 Usage:
   ./scripts/kit-init.sh --prefix XYZ --trunk main [options]
 
-  Exit status: 0 initialized and the self-check green; 1 refused (the refusal names its Next:; a surplus positional argument is refused with "Unknown arg" and no Next:) or the self-check found a failure; 2 an unknown option or a bad option value.
+  Exit status: 0 initialized and the self-check green; 1 refused (the refusal names its Next:; a surplus positional argument is refused with "Unknown arg" and no Next:) or the self-check found a failure; 2 an unknown option, an option with no value, a missing --prefix or --trunk, or a malformed --project-name; any other bad value is refused with 1.
 
 Required:
   --prefix <P>        The issue-id prefix (e.g. XYZ → XYZ-001-<slug>.md). The
@@ -516,7 +516,7 @@ else
   if [ -n "$TRUNK" ]; then
     _own_head="$(git -C "$ROOT" ls-remote --symref "$REMOTE" HEAD 2>/dev/null | awk '!d && $1 == "ref:" { sub("^refs/heads/", "", $2); print $2; d = 1 }' || true)"
     if [ -z "$_own_head" ]; then
-      pft "cannot read the remote's own HEAD from '$REMOTE' ('git ls-remote --symref $REMOTE HEAD' printed none) — the trunk cannot be confirmed against the remote. Check the URL and your access, then re-run."
+      pft "cannot read the remote's own HEAD from '$REMOTE' ('git ls-remote --symref $REMOTE HEAD' printed none) — the trunk cannot be confirmed against the remote. Check the URL and your access, or whether its HEAD names a branch that does not exist yet (the symbolic-ref recipe below sets it), then re-run."
     elif [ "$_own_head" != "$TRUNK" ]; then
       pft "--trunk '$TRUNK' disagrees with the remote's own HEAD → '$_own_head' ('git ls-remote --symref $REMOTE HEAD'); 'git remote set-head' only changes your local copy. Set the forge's default branch to '$TRUNK', or run with --trunk '$_own_head'."
     fi
@@ -534,7 +534,8 @@ fi
 if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
   if [ -e "$ROOT/scripts/config.sh.bak" ]; then
     pf "this checkout holds a kit-init run that was cut off before it finished (scripts/config.sh.bak is its leftover). Do not commit it — set it aside, then run kit-init again:
-        git stash push --include-untracked -m 'kit-init half-run'"
+        git stash push --include-untracked -m 'kit-init half-run'
+      It also sets aside your other untracked files; git stash pop brings them back once the run is done."
   else
     pf "this checkout has uncommitted changes to TRACKED files — commit or stash them; kit-init commits the tree it initializes."
   fi
@@ -675,7 +676,8 @@ if [ ${#LIVED[@]} -eq 1 ] && [ "${LIVED[0]#scripts/config.sh: }" != "${LIVED[0]}
     "" \
     "  NOTHING WAS WRITTEN. There is no resume path, and there is no initialization commit to revert; the half-stamped files are only in this working tree." \
     "Next: set them aside, then run kit-init again with the arguments you gave before:" \
-    "        git stash push --include-untracked -m 'kit-init half-run'"
+    "        git stash push --include-untracked -m 'kit-init half-run'" \
+    "      It also sets aside your other untracked files; git stash pop brings them back once the run is done."
 fi
 
 if [ ${#LIVED[@]} -gt 0 ]; then
@@ -803,6 +805,11 @@ if [ -n "$GATE_CMD" ]; then
   # runs `cd` with arguments, and the gate can pass while the command fails.
   case "$GATE_CMD" in
     *[\&\;\<\>\(\)\$\`\\\']*|*$'\n'*) pf "--gate-command $(printf '%q' "$GATE_CMD") contains shell syntax (one of & ; < > ( ) \$ \` \\ ' or a newline) — verify.sh runs the words of the command, it does not interpret them; put the command in a script and name the script." ;;
+  esac
+  # Nor is an assignment: verify.sh runs the first word as the command, so `FOO=1 true` never runs `true`.
+  _gate_w1="$(printf '%s\n' "$GATE_CMD" | awk '{ print $1; exit }')"
+  case "$_gate_w1" in
+    [A-Za-z_]*=*) pf "--gate-command $(printf '%q' "$GATE_CMD") opens with an assignment ('$_gate_w1') — verify.sh runs the first word as the command, so the gate would never run; put the assignment in a script and name the script." ;;
   esac
   if [ ! -e "$VERIFY" ]; then
     GATE_MODE=write
@@ -1519,7 +1526,10 @@ SR_FILE="$ROOT/$KIT_HAT_FILE_REL"; SR_DIR="$(dirname "$SR_FILE")"; SR_PRE_EXISTI
 [ -f "$SR_FILE" ] && SR_PRE_EXISTING=true
 mkdir -p "$SR_DIR"
 [ "$SR_PRE_EXISTING" = true ] || printf 'Dev\n' > "$SR_FILE"
-if git -C "$ROOT" status --porcelain --untracked-files=all | grep -F -- "$KIT_HAT_FILE_REL" >/dev/null; then
+# A tracked file that is unchanged prints nothing in git status, so the index is asked first.
+if git -C "$ROOT" ls-files --error-unmatch -- "$KIT_HAT_FILE_REL" >/dev/null 2>&1; then
+  sc_bad "a hat declaration is tracked — $KIT_HAT_FILE_REL is committed, so every clone shares one hat (role-gate.md § 2): remove it from the index and keep the file"
+elif git -C "$ROOT" status --porcelain --untracked-files=all | grep -F -- "$KIT_HAT_FILE_REL" >/dev/null; then
   sc_bad "a hat declaration shows up in git status — $KIT_HAT_FILE_REL is not ignored (role-gate.md § 2)"
 else
   sc_ok "a hat declaration is invisible to git status — session state, not repository content"
@@ -1596,9 +1606,11 @@ if [ "$SC_FAIL" -eq 0 ]; then
   # The FIRST id is printed as a literal: on this empty board next-id.sh correctly refuses
   # (process/contracts/id-minting.md: where numbering starts is a decision). next-id.sh takes
   # over from the second mint.
-  say "      ./scripts/new-issue.sh <slug> --id ${PREFIX}-001      # the FIRST id: this board is empty,"
-  say "                                                    # so next-id.sh correctly refuses"
-  say "      ./scripts/new-issue.sh <slug> --id \"\$(./scripts/next-id.sh)\"   # every mint AFTER the first"
+  _prd="${PRD_PREFIX_NEW:-PRD}"
+  say "      ./scripts/new-issue.sh <slug> --id ${PREFIX}-001 --prd ${_prd}-001 --stories ${_prd}-001-F1-S1,…"
+  say "          # the FIRST id: this board is empty, so next-id.sh correctly refuses"
+  say "      ./scripts/new-issue.sh <slug> --id \"\$(./scripts/next-id.sh)\" --prd ${_prd}-001 --stories …"
+  say "          # every mint AFTER the first"
   say ""
   say "  Declare your hat before you commit anything: mkdir -p $(dirname "$KIT_HAT_FILE_REL"), then write"
   say "  $KIT_HAT_FILE_REL, one line  <Role> <scope>"

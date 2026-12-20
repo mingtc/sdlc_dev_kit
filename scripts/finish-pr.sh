@@ -121,6 +121,7 @@ finish-pr.sh
 githooks/applypatch-msg
 githooks/commit-msg
 githooks/post-commit
+githooks/post-merge
 githooks/pre-commit
 githooks/prepare-commit-msg
 hooks/agent-record.sh

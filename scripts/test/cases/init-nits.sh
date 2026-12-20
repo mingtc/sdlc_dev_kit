@@ -267,7 +267,7 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
 
   # (d) no sha256 tool: a PATH of the tools the installer names, and nothing else
   mkdir -p "$d/bin"
-  for t in bash awk sed grep cp mkdir dirname cat cmp; do
+  for t in bash awk sed grep cp mv rm mkdir dirname cat cmp; do   # mv and rm: each file is copied to a temporary name, then moved into place
     p="$(command -v "$t")" && ln -s "$p" "$d/bin/$t" || _fixture_die "${FUNCNAME[0]}: no $t on PATH for (d)"
   done
   rc=0; out="$(PATH="$d/bin" "$d/bin/bash" "$src/install-kit.sh" "$d/t-d" 2>&1)" || rc=$?
@@ -386,4 +386,178 @@ case_kit_init_names_the_route_when_its_first_push_is_refused() {
     teardown
   done
   finish "$L"
+}
+
+# =============================================================================
+# CASE — kit-init.sh's day-one nits from the blind audit: a gate command that opens with an assignment, a
+# tracked hat file, the first mint, the half-run recipe, a remote HEAD that names no branch, the help's exit 2.
+#   (a) --gate-command "FOO=1 true" is refused at the preflight (exit 1), naming the assignment, HEAD unmoved;
+#   (b) a hat file the repository tracks (committed, unmodified) is named by the self-check as tracked;
+#   (c) a run's closing Next: mints the first issue from its stories: new-issue.sh with --prd and --stories;
+#   (d) the half-run recipe (scripts/config.sh.bak left, a tracked change) says the stash takes the other
+#       untracked files, and names git stash pop;
+#   (e) a remote whose HEAD names a branch that does not exist: the refusal says so, beside the URL and access;
+#   (f) --help's exit-2 sentence says any other bad value is refused with 1.
+# =============================================================================
+case_kit_init_day_one_nits_name_what_they_mean() {
+  cf_reset
+  local L="kit-init.sh refuses a gate command opening with an assignment, finds a tracked hat file, prints the first mint with --prd and --stories, says what the half-run stash takes and how it comes back, names a remote HEAD that names no branch, and its help says what exits 2"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local out rc before
+
+  # (a) a leading assignment: verify.sh would run FOO=1 as the command.
+  kit_init_sandbox; _neu_array "$SB_WORK/scripts/verify.sh" GATES; publish_sandbox
+  before="$(git -C "$SB_WORK" rev-parse HEAD)"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command "FOO=1 true" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) --gate-command 'FOO=1 true' exited $rc, want the refusal's 1: $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'FOO=1' | grep -F 'assignment' >/dev/null || cf "(a) the refusal does not name the leading assignment: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$before" ] || cf "(a) HEAD moved during a refusal"
+  teardown
+
+  # (b) a tracked hat file, and (c) the closing Next: of the same run.
+  kit_init_sandbox; _neu_array "$SB_WORK/scripts/verify.sh" GATES
+  mkdir -p "$SB_WORK/.kit"; printf 'Dev\n' > "$SB_WORK/.kit/session-role"; git -C "$SB_WORK" add -f .kit/session-role >/dev/null 2>&1
+  publish_sandbox
+  git -C "$SB_WORK" ls-files --error-unmatch .kit/session-role >/dev/null 2>&1 || cf "(control) .kit/session-role is not tracked, so (b) has no subject"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command true 2>&1)" || rc=$?
+  printf '%s\n' "$out" | grep -F 'a hat declaration is invisible to git status' >/dev/null && cf "(b) a tracked hat file was reported invisible to git status"
+  printf '%s\n' "$out" | grep -F '.kit/session-role' | grep -F 'is tracked' >/dev/null || cf "(b) the self-check does not name the tracked hat file: $(printf '%s' "$out" | grep -i 'hat' | tr '\n' '|' | cut -c1-300)"
+  teardown
+  kit_init_sandbox; _neu_array "$SB_WORK/scripts/verify.sh" GATES; publish_sandbox
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command true 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) control: kit-init --gate-command true exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F './scripts/new-issue.sh <slug> --id SBX-001' | grep -F -- '--prd PRD-001' | grep -F -- '--stories PRD-001-F1-S1' >/dev/null \
+    || cf "(c) the first mint is not printed with --prd and --stories: $(printf '%s' "$out" | grep -F 'new-issue.sh' | tr '\n' '|' | cut -c1-300)"
+  teardown
+
+  # (d) the half-run recipe.
+  kit_init_sandbox; publish_sandbox
+  cp "$SB_WORK/scripts/config.sh" "$SB_WORK/scripts/config.sh.bak"; printf '# a stamp cut off\n' >> "$SB_WORK/scripts/config.sh"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  printf '%s\n' "$out" | grep -F "git stash push --include-untracked -m 'kit-init half-run'" >/dev/null || cf "(d) control: the half-run recipe was not printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)"
+  printf '%s\n' "$out" | grep -F 'git stash pop' >/dev/null || cf "(d) the half-run recipe does not name git stash pop"
+  printf '%s\n' "$out" | grep -F 'other untracked files' >/dev/null || cf "(d) the half-run recipe does not say the stash takes the other untracked files"
+  teardown
+
+  # (e) a remote whose HEAD names a branch that does not exist.
+  kit_init_sandbox; publish_sandbox
+  git -C "$SB_ORIGIN" symbolic-ref HEAD refs/heads/no-such-branch >/dev/null 2>&1
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(e) control: kit-init accepted a remote whose HEAD names no branch"
+  printf '%s\n' "$out" | grep -F "cannot read the remote's own HEAD" | grep -F 'does not exist yet' >/dev/null \
+    || cf "(e) the refusal does not say the remote's HEAD may name a branch that does not exist yet: $(printf '%s' "$out" | grep -F "own HEAD" | tr '\n' '|' | cut -c1-300)"
+  teardown
+
+  # (f) --help's exit 2.
+  kit_init_sandbox
+  out="$("$SB_WORK/scripts/kit-init.sh" --help 2>&1)"
+  printf '%s\n' "$out" | grep -F 'Exit status:' | grep -F 'any other bad value' >/dev/null \
+    || cf "(f) --help's exit-2 sentence does not say any other bad value is refused with 1: $(printf '%s' "$out" | grep -F 'Exit status:' | cut -c1-300)"
+  teardown
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — install-kit.sh REQUIRES THE SCRIPTS EXECUTABLE, AND A COPY CUT SHORT LEAVES NO PARTIAL FILE.
+# Operand: the shipped install-kit.sh, run from a miniature kit (a script, a hook, a README, a manifest of real rows).
+#   (a) the source's scripts/tool.sh lost its executable bit (a lossy unpack): refused before anything is written,
+#       naming it as not executable; the target not made;
+#   (b) a copy cut short at README.md (a cp that writes part of the file and fails): no partial README.md is left
+#       in the target, and a run again completes the install, exit 0, README.md with the kit's bytes.
+# =============================================================================
+case_install_kit_requires_the_scripts_executable_and_a_cut_short_copy_leaves_no_partial_file() {
+  cf_reset
+  local L="install-kit.sh refuses a source whose scripts lost their executable bit, naming it, and a copy cut short leaves no partial file, so a run again completes it"
+  local inst="$REAL_REPO_ROOT/install-kit.sh" d src out rc p sha="" t realcp
+  if [ ! -f "$inst" ]; then
+    if _member_removed install-kit.sh; then skp "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
+    cf "install-kit.sh is not at the tree's root"; finish "$L"; return
+  fi
+  d="$(_tmp_make d kit-install-bits)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$d"
+  src="$d/src"
+  mkdir -p "$src/scripts/githooks" "$src/process" || _fixture_die "${FUNCNAME[0]}: the miniature kit was not made"
+  printf '# readme\n%s\n' "$(printf 'line %s\n' 1 2 3 4 5 6 7 8)" > "$src/README.md"
+  printf '#!/usr/bin/env bash\necho tool\n' > "$src/scripts/tool.sh"; chmod +x "$src/scripts/tool.sh"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$src/scripts/githooks/pre-commit"; chmod +x "$src/scripts/githooks/pre-commit"
+  cp "$inst" "$src/install-kit.sh"; chmod +x "$src/install-kit.sh"
+  if command -v shasum >/dev/null 2>&1; then sha="shasum -a 256"; elif command -v sha256sum >/dev/null 2>&1; then sha="sha256sum"; fi
+  { printf '# the miniature manifest\n'
+    for p in README.md install-kit.sh scripts/tool.sh scripts/githooks/pre-commit; do
+      if [ -n "$sha" ]; then t="$(cd "$src" && $sha "$p" | awk '{ print $1 }')"; else t="0000"; fi
+      printf '%s  %s  KIT  -\n' "$t" "$p"
+    done; } > "$src/process/KIT-MANIFEST"
+
+  # (a) a script that lost its executable bit in the source.
+  chmod -x "$src/scripts/tool.sh"
+  rc=0; out="$(bash "$src/install-kit.sh" "$d/t-a" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) a source whose script lost its executable bit exited $rc, want the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'not executable  scripts/tool.sh' >/dev/null || cf "(a) the refusal does not name scripts/tool.sh as not executable: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ ! -e "$d/t-a" ] || cf "(a) a refused install made the target"
+  chmod +x "$src/scripts/tool.sh"
+
+  # (b) a copy cut short: a cp that writes the first line of README.md and fails.
+  realcp="$(command -v cp)" || _fixture_die "${FUNCNAME[0]}: no cp on PATH"
+  mkdir -p "$d/cutcp"
+  printf '#!/bin/sh\nfor a in "$@"; do last="$a"; done\ncase "$*" in *README.md*) head -1 "%s/README.md" > "$last"; exit 1 ;; esac\nexec "%s" "$@"\n' "$src" "$realcp" > "$d/cutcp/cp"
+  chmod +x "$d/cutcp/cp"
+  rc=0; out="$(PATH="$d/cutcp:$PATH" bash "$src/install-kit.sh" "$d/t-b" 2>&1)" || rc=$?
+  [ "$rc" -eq 3 ] || cf "(b) control: the cut-short copy exited $rc, want the copy step's 3: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ ! -e "$d/t-b/README.md" ] || cf "(b) a copy cut short left a partial README.md in the target"
+  rc=0; out="$(bash "$src/install-kit.sh" "$d/t-b" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) a run again after a copy cut short exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  cmp -s "$src/README.md" "$d/t-b/README.md" || cf "(b) the run again did not leave README.md with the kit's bytes"
+  rm -rf "${d:?}"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — setup.sh WIRES NO HOOKS FROM A KIT BELOW THE REPOSITORY'S ROOT.
+# core.hooksPath is the whole repository's: a kit in a subfolder of another repository would set it for files that are
+# not the kit's (kit-init refuses the same state). Rows: (a) a kit folder inside an outer repository: setup.sh --kit-only
+# leaves the outer core.hooksPath unset and names the repository root; (b) control: at the repository's root it wires it.
+# =============================================================================
+case_setup_wires_no_hooks_from_a_kit_below_the_repository_root() {
+  cf_reset
+  local L="setup.sh --kit-only sets core.hooksPath only where the kit's root is the repository's root, and names the root where it is not"
+  make_sandbox
+  if [ ! -f "$SB_WORK/setup.sh" ]; then skp "$L" "setup.sh absent"; teardown; return; fi
+  local outer="$SB_TMP/outer" out
+  git init -q "$outer" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: no outer repository"
+  cp -R "$SB_WORK" "$outer/kit"; rm -rf "$outer/kit/.git"
+  out="$( cd "$outer/kit" && ./setup.sh --kit-only 2>&1 )"
+  [ -z "$(git -C "$outer" config --get core.hooksPath 2>/dev/null)" ] || cf "(a) setup.sh set core.hooksPath on a repository whose root is not the kit's: $(git -C "$outer" config --get core.hooksPath)"
+  printf '%s\n' "$out" | grep -F 'is not the repository root' >/dev/null || cf "(a) setup.sh does not name the repository root: $(printf '%s' "$out" | grep -i 'hook' | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" config --unset core.hooksPath >/dev/null 2>&1 || true
+  out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )"
+  [ "$(git -C "$SB_WORK" config --get core.hooksPath 2>/dev/null)" = scripts/githooks ] || cf "(b) control: setup.sh did not wire core.hooksPath at the repository's root: $(printf '%s' "$out" | grep -i 'hook' | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — check-board.sh IN NO GIT REPOSITORY SAYS SO AND NAMES git init.
+# A report about a folder with no repository reads nothing; its arms skip one by one and no line says why.
+# Rows: (a) a copy of the scripts in a folder that is no repository: the header says so and names git init;
+# (b) control: in the sandbox's repository, no such line.
+# =============================================================================
+case_check_board_in_no_repository_names_git_init() {
+  cf_reset
+  local L="check-board.sh run from a folder that is no git repository says so in its header and names git init, and a repository's report has no such line"
+  make_sandbox
+  publish_sandbox
+  local loose="$SB_TMP/loose" out
+  mkdir -p "$loose"; cp -R "$SB_WORK/scripts" "$loose/scripts"
+  if git -C "$loose" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    cf "(control) the scratch directory is inside a repository, so (a) has no subject"
+  else
+    out="$(env -u CLAUDE_PROJECT_DIR "$loose/scripts/check-board.sh" 2>&1)"
+    printf '%s\n' "$out" | sed -n '1,8p' | grep -F 'NOT A GIT REPOSITORY' | grep -F 'git init' >/dev/null \
+      || cf "(a) the header does not say there is no repository and name git init: $(printf '%s' "$out" | sed -n '1,6p' | tr '\n' '|' | cut -c1-400)"
+  fi
+  out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh 2>&1 )"
+  printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' >/dev/null && cf "(b) a repository's report says it is no repository"
+  finish "$L"
+  teardown
 }
