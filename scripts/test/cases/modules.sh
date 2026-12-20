@@ -641,8 +641,9 @@ case_module_enable_before_kit_init_refuses_a_module_whose_files_carry_blanks() {
 #   The modules library read the name with one sed matching only the line kit-init writes, so a re-spelled line put
 #   nothing where the blank was. A fabricated module places a file carrying `<project name>` and `<PREFIX>` on a
 #   stamped sandbox. Rows, config.sh's PROJECT_NAME line spelled: (q) plain quotes; (x) with export; (s) single quotes;
-#   (c) kit-init's form with a trailing comment; (k) kit-init's own form (the control); (e) a plain line while the
-#   environment says another name: the file's name wins. (o) empty, and (l) kit-init's form still holding the literal
+#   (c) kit-init's form with a trailing comment; (k) kit-init's own form (the control); (e) kit-init's form while the
+#   environment exports another name: the file's name wins, because the variable is cleared before config.sh is read (a
+#   plain assignment would win either way and test nothing). (o) empty, and (l) kit-init's form still holding the literal
 #   blank: the blank stays open, the prefix is filled, and the run prints one note naming PROJECT_NAME.
 # =============================================================================
 case_a_modules_project_name_blank_is_filled_from_the_name_config_sh_gives() {
@@ -686,7 +687,7 @@ x@export PROJECT_NAME="Acme Widgets"@Acme Widgets
 s@PROJECT_NAME='Acme Widgets'@Acme Widgets
 c@PROJECT_NAME="${PROJECT_NAME:-Acme Widgets}"   # the product's name@Acme Widgets
 k@PROJECT_NAME="${PROJECT_NAME:-Acme Widgets}"@Acme Widgets
-e@PROJECT_NAME="Acme Widgets"@Acme Widgets
+e@PROJECT_NAME="${PROJECT_NAME:-Acme Widgets}"@Acme Widgets
 o@PROJECT_NAME=""@OPEN
 l@PROJECT_NAME="${PROJECT_NAME:-<project name>}"@OPEN
 PN_ROWS

@@ -464,7 +464,7 @@ _kit_mod_name_note() {
   while IFS="$(printf '\t')" read -r kind tgt rend extra; do
     grep -qF '<project name>' "$rend" 2>/dev/null && open="$open $tgt"
   done < "$1"
-  [ -z "$open" ] || echo "note: scripts/config.sh's PROJECT_NAME reads empty, so module $2 leaves <project name> open in:$open. Set the name there; the next kit upgrade fills it in."
+  [ -z "$open" ] || echo "note: scripts/config.sh's PROJECT_NAME reads empty (or config.sh could not be read), so module $2 leaves <project name> open in:$open. Set the name there; the next kit upgrade fills it in."
   return 0
 }
 
