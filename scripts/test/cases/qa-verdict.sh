@@ -268,7 +268,8 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
 #       so a collected refusal would print 'problems:' and name it); a heading quoted in a fence counts too;
 #   (d) a URL in a gate-diff cell was read as a path:line and refused unresolved: it passes, bare and inside <>, [] or quotes; a
 #       file:line row whose only token is a URL is still refused (the control: nothing that needed a pointer loses the need); and a
-#       path glued to a URL ('nope.js:99;http://h:1', one token) is read and refused, not skipped as a URL;
+#       path glued to a URL on either side ('nope.js:99;http://h:1', 'http://h:1;nope.js:99', each one token) is read and
+#       refused, not skipped as a URL;
 #   (e) the AC-mismatch Next says an id-shaped checklist bullet above the table is an AC id.
 # =============================================================================
 case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_reads_one_table() {
@@ -350,6 +351,10 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   grep -qF '| AC2 | PASS | gate-diff | nope.js:99;http://localhost:3000 |' "$c" || _fixture_die "${FUNCNAME[0]}: (d) the glued cell was not planted"
   _qr_gate "$c"
   [ "$rc" -ne 0 ] || cf "(d) a path glued to a URL ('nope.js:99;http://localhost:3000') PASSED the gate: its pointer was skipped as a URL"
+  _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | http:\/\/localhost:3000;nope.js:99 |/m'
+  grep -qF '| AC2 | PASS | gate-diff | http://localhost:3000;nope.js:99 |' "$c" || _fixture_die "${FUNCNAME[0]}: (d) the URL-first glued cell was not planted"
+  _qr_gate "$c"
+  [ "$rc" -ne 0 ] || cf "(d) a URL glued to a path ('http://localhost:3000;nope.js:99') PASSED the gate: its pointer was skipped as a URL"
 
   # (e) a plan checklist above the table: refused, and the Next says why
   _qr_add 's/(## QA Verdict\n)/## Spec \/ Plan\n\n- [ ] Tests: add unit tests\n\n$1/'

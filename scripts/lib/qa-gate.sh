@@ -676,10 +676,11 @@ _qav_cell_events() {
         s = part[i]; found = 0
         while (match(s, /[^[:space:]`"(),]+:[0-9]+(-[0-9]+)?/)) {
           t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
-          # A URL (scheme://host:port) is no pointer: a token that STARTS with a scheme, after any run of characters no path
-          # starts with (<, [, a quote, *). A token runs to its last :digits, so 'src/x.js:99;http://h:1' is one token that
-          # starts with a path: it is read, and refused, not skipped with the pointer at its front.
-          if (t ~ /^[^A-Za-z0-9._\/-]*[A-Za-z][A-Za-z0-9+.-]*:\/\//) continue
+          # A URL is no pointer: a token that is exactly <scheme>://<host>:<port>, after any run of characters no path starts
+          # with (<, [, a quote, *). A token runs to its last :digits, so anything glued to a URL makes the token something
+          # else, which is read, and refused, never skipped with a pointer inside it: "src/x.js:99;http://h:1" starts with
+          # a path, and in "http://h;src/x.js:3" the :3 is not the port of the host.
+          if (t ~ /^[^A-Za-z0-9._\/-]*[A-Za-z][A-Za-z0-9+.-]*:\/\/([A-Za-z0-9._~%@:+-]*|\[[0-9A-Fa-f:.]*\]):[0-9]+(-[0-9]+)?$/) continue
           print "P " t
           found = 1
         }
