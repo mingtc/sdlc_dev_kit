@@ -196,6 +196,10 @@ fi
 
 CL="$TGT/$UPGRADE_CHECKLIST"
 ST="$TGT/$STAGE_DIR"
+# The record --finish makes whole before its last writes (the archive, process/KIT-MANIFEST, process/KIT-VERSION), so a
+# --finish killed among them is finished by running it again: the archive's name and text and the two stamp files, in
+# the git directory beside the module lock, where no commit sees it and no dirty check reads it.
+FR="$(cd "$TGT" && fr_gd="$(git rev-parse --git-dir 2>/dev/null)" && cd "$fr_gd" && pwd -P)" && FR="$FR/kit-upgrade-finish" || FR=""
 
 # ver_ok <v> — X.Y.Z, or X.Y.Z+<tree> (process/KIT-RELEASE-NOTES.md § How versions work).
 ver_ok() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-f]+)?$ ]]; }
@@ -542,6 +546,79 @@ st_sha() {
 }
 # undo_gone — remove the scratch copy --finish keeps of what the stamp writes.
 undo_gone() { [ -z "${UNDO_DIR:-}" ] || rm -rf "$UNDO_DIR"; }
+# put <src> <dst> — copy, carrying the executable bit; never through a symbolic link at <dst>. The bytes go to a part file
+# beside <dst> and are renamed over it, so a kill leaves the old file or the new one, never part of one, and the rename
+# replaces a file, never writes through one; a part file a killed run left is removed first.
+put() {
+  [ ! -L "$2" ] && [ ! -d "$2" ] || return 1
+  mkdir -p "$(dirname "$2")" && rm -f "$2.kit-up-part" && cp "$1" "$2.kit-up-part" || { rm -f "$2.kit-up-part" 2>/dev/null; return 1; }
+  if [ -x "$1" ]; then chmod +x "$2.kit-up-part"; else chmod a-x "$2.kit-up-part"; fi \
+    && mv -f "$2.kit-up-part" "$2" || { rm -f "$2.kit-up-part" 2>/dev/null; return 1; }
+}
+# undo_save — save what the stamp writes before anything is written; a copy that fails refuses here, with nothing changed.
+undo_save() {
+  local f backed=1
+  UNDO_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-undo.XXXXXX" 2>/dev/null)" || UNDO_DIR=""
+  scratch_on_exit
+  [ -n "$UNDO_DIR" ] || backed=""
+  for f in KIT-VERSION KIT-MANIFEST; do
+    [ -n "$backed" ] || break
+    if [ -e "$TGT/process/$f" ]; then
+      cp -p "$TGT/process/$f" "$UNDO_DIR/$f" 2>/dev/null && cmp -s "$TGT/process/$f" "$UNDO_DIR/$f" || backed=""
+    else : > "$UNDO_DIR/$f.absent" || backed=""; fi
+  done
+  [ -n "$backed" ] || { undo_gone; kit_refuse 1 upgrade-write-failed \
+    "Error: could not save a copy of process/KIT-VERSION and process/KIT-MANIFEST under ${TMPDIR:-/tmp}, which --finish keeps to put them back if a write fails. Nothing was written." \
+    "Next: free space under ${TMPDIR:-/tmp} (or point TMPDIR at a directory with room), then run --finish again."; }
+  return 0
+}
+# fr_ok — status 0 when the record of a --finish's last writes (FR) is there whole: its four files, and an archive name
+# of the shape --finish gives one. It is moved into place whole, so one that is not cannot be a --finish's own.
+fr_ok() {
+  local n
+  [ -n "$FR" ] && [ -d "$FR" ] && [ ! -L "$FR" ] || return 1   # return-class: predicate
+  [ -f "$FR/archive-name" ] && [ -f "$FR/archive" ] && [ -f "$FR/KIT-VERSION" ] && [ -f "$FR/KIT-MANIFEST" ] || return 1   # return-class: predicate
+  n="$(sed -n '1p' "$FR/archive-name")"
+  case "$n" in process/upgrades/?*.md) ;; *) return 1 ;; esac   # return-class: predicate
+  case "${n#process/upgrades/}" in .*|*/*|*[!A-Za-z0-9.+_-]*) return 1 ;; esac   # return-class: predicate
+  return 0
+}
+# fr_tail <made> — the last writes of --finish, from its record: the archive when it is not there yet, then the manifest,
+# then the version, each only when it differs, then the staging, the checklist and the record. <made> is 1 when this run
+# made the record, so a failed write that puts the tree back removes it too; a record an earlier, killed run made stays,
+# and the next run finishes from it again.
+fr_tail() {
+  local made="$1" arch_new="" f undone
+  if [ ! -e "$TGT/$ARCHIVE_REL" ] && [ ! -L "$TGT/$ARCHIVE_REL" ]; then
+    { mkdir -p "$TGT/process/upgrades" && put "$FR/archive" "$TGT/$ARCHIVE_REL"; } \
+      || { undo_gone; [ -z "$made" ] || rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write $ARCHIVE_REL in $TGT." "Next: fix the write permission or free space under $TGT/process/upgrades/, then run --finish again."; }
+    arch_new=1
+  fi
+  # The manifest first and the version last: the version is what every reader takes as the kit this project runs, so a
+  # kill before it leaves the old version recorded. A failure here has the archive written and the manifest possibly
+  # replaced, which the next run would refuse as uncommitted: put the tree back as it was, so that "run --finish again"
+  # is the whole recovery.
+  if ! { { cmp -s "$FR/KIT-MANIFEST" "$TGT/process/KIT-MANIFEST" || put "$FR/KIT-MANIFEST" "$TGT/process/KIT-MANIFEST"; } \
+         && { cmp -s "$FR/KIT-VERSION" "$TGT/process/KIT-VERSION" || put "$FR/KIT-VERSION" "$TGT/process/KIT-VERSION"; }; }; then
+    undone=1
+    for f in KIT-VERSION KIT-MANIFEST; do
+      if [ -e "$UNDO_DIR/$f.absent" ]; then rm -f "$TGT/process/$f" 2>/dev/null || undone=""
+      else cmp -s "$UNDO_DIR/$f" "$TGT/process/$f" || cp "$UNDO_DIR/$f" "$TGT/process/$f" 2>/dev/null || undone=""; fi
+    done
+    [ -z "$arch_new" ] || rm -f "$TGT/$ARCHIVE_REL" 2>/dev/null || undone=""
+    if [ -n "$undone" ]; then
+      undo_gone; [ -z "$made" ] || rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write process/KIT-VERSION or process/KIT-MANIFEST in $TGT; they and $ARCHIVE_REL are back as they were." "Next: fix the write permission or free space under $TGT/process/, then run --finish again."
+    fi
+    undo_gone; [ -z "$made" ] || rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write process/KIT-VERSION or process/KIT-MANIFEST in $TGT, and could not put them back." "Next: fix the write permission or free space under $TGT/process/, then run: rm -f $TGT/$ARCHIVE_REL && git -C $TGT checkout -- process/KIT-VERSION process/KIT-MANIFEST ; then run --finish again."
+  fi
+  rm -rf "$UNDO_DIR"
+  rm -rf "$ST" && rm -f "$CL" && rm -rf "$FR"
+  echo "kit-upgrade: $TGT now records kit $new_v (process/KIT-VERSION, process/KIT-MANIFEST)."
+  echo "  The marked checklist is kept as $ARCHIVE_REL; $UPGRADE_CHECKLIST and $STAGE_DIR/ are removed."
+  echo "  Nothing is committed: commit this through your own board."
+  echo "  If a handoff in dev/handoffs/ describes this upgrade as unfinished, write a newer one pointing at $ARCHIVE_REL."
+  exit 0
+}
 # What a printed commit command cites, as a comment after it.
 HAT_CITE='the hat for this one commit: process/MANUAL.md, § Role-attribution commit prefixes'
 # st_hat — the role a printed commit command wears: the pre-role hat PM (process/contracts/role-gate.md § 2a) when the
@@ -757,6 +834,33 @@ refuse_staging_link() {
 
 # ── --finish ──────────────────────────────────────────────────────────────────
 if [ "$FINISH" = true ]; then
+  # A --finish killed among its last writes left its record: finish those writes from it, and run nothing before them
+  # again (every check passed when the record was made, and the staging or the checklist may already be gone). The
+  # version and the manifest holding what the record holds are that run's work; any other change to them is still the
+  # project's, and an archive under the record's name that is not its text is still another upgrade's.
+  if fr_ok; then
+    ARCHIVE_REL="$(sed -n '1p' "$FR/archive-name")"
+    new_v="$(read_version "$FR/KIT-VERSION")"
+    fr_dirty=""
+    for f in KIT-VERSION KIT-MANIFEST; do
+      fr_st="$(cd "$TGT" && git status --porcelain -- "process/$f" 2>/dev/null)"
+      [ -z "$fr_st" ] || cmp -s "$FR/$f" "$TGT/process/$f" || fr_dirty="$fr_dirty$fr_st
+"
+    done
+    [ -z "$fr_dirty" ] || kit_refuse 1 upgrade-target-dirty \
+      "Error: $TGT has uncommitted changes under paths --finish writes, other than what the killed --finish it is finishing was writing:" "$(printf '%s' "$fr_dirty" | sed 's/^/  /')" \
+      "Next: commit or stash them first, then run --finish again."
+    if [ -e "$TGT/$ARCHIVE_REL" ] || [ -L "$TGT/$ARCHIVE_REL" ]; then
+      [ ! -L "$TGT/$ARCHIVE_REL" ] && cmp -s "$FR/archive" "$TGT/$ARCHIVE_REL" || kit_refuse 1 upgrade-archive-exists \
+        "Error: $ARCHIVE_REL already exists and is not the record the killed --finish was writing; --finish would overwrite the record of an earlier upgrade." \
+        "Next: move or rename it (commit that), then run --finish again."
+    fi
+    echo "kit-upgrade: an earlier --finish was killed before its last writes; finishing them from its record ($FR)."
+    undo_save
+    fr_tail ""
+  fi
+  # A record that is not whole was never moved into place, so no write was made from it.
+  [ -z "$FR" ] || rm -rf "$FR" "$FR.part" 2>/dev/null
   # The checklist gone while the staging is still there: the first run says the upgrade is staged, so a plain "nothing
   # to finish, start one" sends the two runs back and forth.
   if [ ! -f "$CL" ] && [ ! -L "$ST" ] && [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed -n '1p')" ]; then
@@ -815,19 +919,7 @@ if [ "$FINISH" = true ]; then
       "Next: do the action each names (the command ran in $TGT), then run --finish again."
   fi
   # What the stamp writes is saved first, before anything is written: a copy that fails refuses here, with nothing changed.
-  UNDO_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-undo.XXXXXX" 2>/dev/null)" || UNDO_DIR=""
-  scratch_on_exit
-  backed=1
-  [ -n "$UNDO_DIR" ] || backed=""
-  for f in KIT-VERSION KIT-MANIFEST; do
-    [ -n "$backed" ] || break
-    if [ -e "$TGT/process/$f" ]; then
-      cp -p "$TGT/process/$f" "$UNDO_DIR/$f" 2>/dev/null && cmp -s "$TGT/process/$f" "$UNDO_DIR/$f" || backed=""
-    else : > "$UNDO_DIR/$f.absent" || backed=""; fi
-  done
-  [ -n "$backed" ] || { undo_gone; kit_refuse 1 upgrade-write-failed \
-    "Error: could not save a copy of process/KIT-VERSION and process/KIT-MANIFEST under ${TMPDIR:-/tmp}, which --finish keeps to put them back if a write fails. Nothing was written." \
-    "Next: free space under ${TMPDIR:-/tmp} (or point TMPDIR at a directory with room), then run --finish again."; }
+  undo_save
   finish_module_records
   new_v="$(read_version "$ST/KIT-VERSION")"
   old_v="$(read_version "$TGT/process/KIT-VERSION")"
@@ -841,30 +933,18 @@ if [ "$FINISH" = true ]; then
   [ ! -e "$TGT/$ARCHIVE_REL" ] || { undo_gone; kit_refuse 1 upgrade-archive-exists \
     "Error: $ARCHIVE_REL already exists; --finish would overwrite the record of an earlier upgrade." \
     "Next: move or rename it (commit that), then run --finish again."; }
-  mkdir -p "$TGT/process/upgrades" && cp "$CL" "$TGT/$ARCHIVE_REL" \
-    || { undo_gone; kit_refuse 1 upgrade-write-failed "Error: could not write $ARCHIVE_REL in $TGT." "Next: fix the write permission or free space under $TGT/process/upgrades/, delete any partial $ARCHIVE_REL, then run --finish again."; }
-  vf_record >> "$TGT/$ARCHIVE_REL" || { undo_gone; kit_refuse 1 upgrade-write-failed "Error: could not write $ARCHIVE_REL in $TGT." "Next: fix the write permission or free space under $TGT/process/upgrades/, delete the partial $ARCHIVE_REL, then run --finish again."; }
-  # A failure here has the archive written and KIT-VERSION possibly stamped, which the next run would refuse as
-  # uncommitted: put the tree back as it was, so that "run --finish again" is the whole recovery.
-  if ! { cp "$ST/KIT-VERSION" "$TGT/process/KIT-VERSION" && cp "$ST/KIT-MANIFEST" "$TGT/process/KIT-MANIFEST"; }; then
-    undone=1
-    for f in KIT-VERSION KIT-MANIFEST; do
-      if [ -e "$UNDO_DIR/$f.absent" ]; then rm -f "$TGT/process/$f" 2>/dev/null || undone=""
-      else cmp -s "$UNDO_DIR/$f" "$TGT/process/$f" || cp "$UNDO_DIR/$f" "$TGT/process/$f" 2>/dev/null || undone=""; fi
-    done
-    rm -f "$TGT/$ARCHIVE_REL" 2>/dev/null || undone=""
-    if [ -n "$undone" ]; then
-      undo_gone; kit_refuse 1 upgrade-write-failed "Error: could not write process/KIT-VERSION or process/KIT-MANIFEST in $TGT; they and $ARCHIVE_REL are back as they were." "Next: fix the write permission or free space under $TGT/process/, then run --finish again."
-    fi
-    undo_gone; kit_refuse 1 upgrade-write-failed "Error: could not write process/KIT-VERSION or process/KIT-MANIFEST in $TGT, and could not put them back." "Next: fix the write permission or free space under $TGT/process/, then run: rm -f $TGT/$ARCHIVE_REL && git -C $TGT checkout -- process/KIT-VERSION process/KIT-MANIFEST ; then run --finish again."
+  # The record of the last writes, made whole before the first of them: a kill from here on is finished by --finish again.
+  rm -rf "$FR" "$FR.part" 2>/dev/null
+  if [ -z "$FR" ] || ! { mkdir "$FR.part" && printf '%s\n' "$ARCHIVE_REL" > "$FR.part/archive-name" \
+       && cp "$CL" "$FR.part/archive" && vf_record >> "$FR.part/archive" \
+       && cp "$ST/KIT-VERSION" "$FR.part/KIT-VERSION" && cp "$ST/KIT-MANIFEST" "$FR.part/KIT-MANIFEST" \
+       && mv "$FR.part" "$FR"; }; then
+    [ -z "$FR" ] || rm -rf "$FR.part" 2>/dev/null
+    undo_gone; kit_refuse 1 upgrade-write-failed \
+      "Error: could not write ${FR:-the record --finish keeps of its last writes, in the git directory}; process/KIT-VERSION, process/KIT-MANIFEST and $ARCHIVE_REL are not written." \
+      "Next: fix the write permission or free space under $(dirname "${FR:-$TGT/.git/x}")/, then run --finish again."
   fi
-  rm -rf "$UNDO_DIR"
-  rm -rf "$ST" && rm -f "$CL"
-  echo "kit-upgrade: $TGT now records kit $new_v (process/KIT-VERSION, process/KIT-MANIFEST)."
-  echo "  The marked checklist is kept as $ARCHIVE_REL; $UPGRADE_CHECKLIST and $STAGE_DIR/ are removed."
-  echo "  Nothing is committed: commit this through your own board."
-  echo "  If a handoff in dev/handoffs/ describes this upgrade as unfinished, write a newer one pointing at $ARCHIVE_REL."
-  exit 0
+  fr_tail 1
 fi
 
 # ── THE SOURCE: the unpacked kit this script sits in. ─────────────────────────
@@ -1548,6 +1628,9 @@ if [ "$DRY" = true ]; then
 fi
 
 # ── WRITE ─────────────────────────────────────────────────────────────────────
+# The record of a --finish's last writes outlives that run only when a kill fell after its checklist and staging were
+# removed, so with no upgrade in progress here every write it records was made; this upgrade's --finish must not read it.
+[ -z "$FR" ] || rm -rf "$FR" "$FR.part" 2>/dev/null
 # removed_addon_dir <path> — the directory of an add-on this project deleted that <path> sits in, or nothing: the project's
 # manifest holds that directory's module.manifest row and the directory is gone from the tree.
 removed_addon_dir() {
@@ -1574,11 +1657,6 @@ staged_mod_rel() {
 write_src() {  # <path> — where its new bytes come from: the converted copy this run built (config.sh, process/ROLES, process/MODELS.md), else the new kit's
   if [ -n "$UNS_DIR" ] && [ -f "$UNS_DIR/conv/$1" ]; then printf '%s' "$UNS_DIR/conv/$1"
   elif [ -n "$LM_DIR" ] && [ -f "$LM_DIR/conv/$1" ]; then printf '%s' "$LM_DIR/conv/$1"; else new_src "$1"; fi
-}
-put() {  # <src> <dst> — copy, carrying the executable bit; never through a symbolic link at <dst>
-  [ ! -L "$2" ] || return 1
-  mkdir -p "$(dirname "$2")" && cp "$1" "$2" || return 1
-  if [ -x "$1" ]; then chmod +x "$2"; else chmod a-x "$2"; fi
 }
 N_WROTE=0
 fail_write() {
