@@ -104,6 +104,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - The gate is red ⇒ refuse; report the failure, mutate nothing.
 - The trunk moved between the squash the gate read and its publication ⇒ refuse (`landing-push-raced`), and drop
   the squash rather than rebase it or leave it for a later operation to publish; the re-run gates what lands then.
+- The commit holds a tree other than the one the gate read (a hook staged or changed a file while it was made) ⇒
+  refuse (`landing-commit-tree-changed`) and drop the commit, before anything is published.
 - The branch **introduces** a finding in a board property it touches — a card id, a dependency
   declaration, a register citation, a corpus or register change (`check-board.sh`'s arms `[d]` `[i]`
   `[l]` `[p]` `[r]` `[q]`) ⇒ refuse before any destructive step, naming the finding. The tree read is
@@ -217,7 +219,7 @@ the trunk it landed into has a problem — that is a fact about the **trunk**, n
 operation, and reporting it in this operation's own status is the instrument describing its subject
 and itself in one vocabulary ([`../doctrine/instruments.md`](../doctrine/instruments.md) § A.9).
 Report it on its own line, in a form a machine can key on. The pre-merge re-check read the tree that
-landed, so such a red is the checkout's it was read in (installed dependencies, a tree its prep did not
+landed, so such a red is the checkout's it was read in (installed dependencies, a tree the trunk's prep did not
 prepare), or a gate that does not give the same answer twice.
 
 **That run is a DETECTOR, never a gate — and for a coupled change it is the only reading that can
@@ -236,7 +238,7 @@ last is why the run is worth having at all:
   commit declares as `POST_MERGE_PREP` in `scripts/config.sh`; the line says when it was, and a
   prep that fails is UNRUNNABLE, not a red trunk. Where the landed commit declares one, the reading is always
   taken in such a prepared fresh worktree, never in the gate checkout, which may lack what it installs: a red
-  read there would be the checkout's, not the trunk's. It prepares any fresh checkout the gate runs in, before the merge (a prep that fails there refuses the landing) and after it. **If it cannot read the landed commit, it says so in its own word** —
+  read there would be the checkout's, not the trunk's. A fresh checkout the gate runs in before the merge is prepared the same way, by the trunk's declaration, never the branch's (a prep that fails there refuses the landing). **If it cannot read the landed commit, it says so in its own word** —
   neither green nor red, because neither was measured ([verify-gate.md](verify-gate.md) § 3's
   UNRUNNABLE, applied to the reading as a whole, and to a run whose own summary counts only gates
   that could not run).

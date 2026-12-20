@@ -34,7 +34,8 @@
 # the sha it read.
 #
 # A LOST PUSH RACE REFUSES (landing-push-raced): the trunk moved after the squash the pre-merge gate read, so the squash is
-# dropped, nothing is pushed, and the re-run gates what lands on the trunk as it now is. Nothing rebases a landing.
+# dropped, nothing is pushed, and the re-run gates what lands on the trunk as it now is. Nothing rebases a landing. A commit whose
+# tree is not the one gated (a hook staged a file while it was made) is dropped the same way and refused (landing-commit-tree-changed).
 #
 # No COMMIT is made in your checkout: trunk git ops run in the standing detached `.kanban-wt/`
 # worktree (scripts/lib/kanban-worktree.sh), and a checkout sitting clean on the trunk is
@@ -1070,6 +1071,17 @@ fi
 kwt_commit "$SQUASH_MSG" "the squash" "the branch's own content is what was refused (a hook names the staged path, for example a hat file the branch committed): fix it on '${BRANCH}', push the branch, then run finish-pr.sh again. ${ISSUE_ID} stays in dev_complete/."
 # Two lines, the second after the push, which reads the published sha back off the ref.
 _squash_pending=false   # committed: what is in the worktree now is a commit, not a staged change
+# THE COMMIT HOLDS THE TREE THE GATE READ: a pre-commit hook that stages or changes a file while the commit is made (the project's, through
+# core.hooksPath) puts a tree in it that no gate read. Drop the commit and its record, and refuse before anything is pushed.
+if [ "$(git -C "$KWT" rev-parse --verify --quiet 'HEAD^{tree}' 2>/dev/null || true)" != "$_land_tree" ]; then
+  git -C "$KWT" reset -q --hard HEAD^ >/dev/null 2>&1 || true
+  kwt__pending_prune
+  KWT_UNPUSHED=""
+  kit_refuse 1 landing-commit-tree-changed \
+    "Error: the squash commit holds a tree other than the one the pre-merge gate read (${_land_tree:0:12}): a hook changed what was staged while the commit was made — refusing (${ISSUE_ID} NOT advanced)." \
+    "       The commit was dropped from the board worktree: nothing reached ${KWT_REMOTE}, and '${BRANCH}' and ${ISSUE_ID} are where they were." \
+    "Next: find the hook that stages or rewrites files during a commit (core.hooksPath names where they are; it ran in '$KWT') and make it refuse instead of changing the commit, landed as an ordinary change to ${DEFAULT_BRANCH}; then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
+fi
 SHA=$(git -C "$KWT" rev-parse --short HEAD)
 echo "Squash commit: ${SHA} — made locally in the kanban worktree; publishing to the trunk next."
 # Push HEAD → trunk and keep the operator's checkout / local ref current.
@@ -1109,11 +1121,6 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   echo "   step 4 refuses an issue that is no longer in dev_complete/."
   echo ""
 } 
-# An `if`, not an `&&` chain: the chain returns non-zero when the shas match, and `set -e` would
-# then abort a green landing.
-if [ -n "${KWT_LANDED_SHA:-}" ] && [ "${KWT_LANDED_SHA}" != "${SHA}" ]; then
-  echo "  (the push rebased onto ${KWT_REMOTE}/${DEFAULT_BRANCH}; the landed commit is ${KWT_LANDED_SHA}, not ${SHA})"
-fi
 # ── THE TABLE, RE-READ AT THE LANDED COMMIT: surfaced, never gating (the landing is done). The gate read each pointer where it
 #    belongs, code at the branch and a record at the trunk; read-verdict.sh reads the landed trunk, where a line the squash changed
 #    (the trunk edited code the branch did not, or the branch a record) reads otherwise. Said now, while QA has the landing's output.

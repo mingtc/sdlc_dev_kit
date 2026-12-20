@@ -963,7 +963,9 @@ kit_md_row_cell() {
 # kit_gate_run <repo> <tip> <kanban worktree> <tmp prefix> [options] — THE ONE MEASUREMENT of the quick gate: `scripts/verify.sh --quick` run in a
 # fresh detached worktree at <tip>, prepared by the trunk's POST_MERGE_PREP, so an edit or an untracked file in the caller's checkout
 # cannot green a red revision. Two callers state the question differently, the mover for the trunk tip at a move to qa_complete/ and the landing
-# for the branch tip about to merge, and each keeps its own refusal ids and texts; the measurement is this function's and nobody else's.
+# for the squash about to land, and each keeps its own refusal ids and texts; the measurement is this function's and nobody else's. The prep is
+# read from the kanban worktree's HEAD, never its working tree: the landing has staged the branch's squash there, and a branch's own
+# POST_MERGE_PREP must not prepare the tree that judges it.
 #   --banner <text>         printed before the run; %TREE% is the worktree's path
 #   --staged-banner <text>  printed (a line each, \n separated) instead when the trunk's runner judges the tip: where <tip> changes
 #                           scripts/verify.sh, the kanban worktree's HEAD copy is staged beside it and runs in its place
@@ -1018,7 +1020,15 @@ kit_gate_run() {
     trap '_kqg_gate_cleanup; exit 143' TERM
     trap '_kqg_gate_cleanup; exit 129' HUP
     trap '_kqg_gate_cleanup; exit 130' INT
-    prep="$(kit_declared_value "$kwt/scripts/config.sh" POST_MERGE_PREP 2>/dev/null || true)"
+    prep=""
+    if git -C "$kwt" cat-file -e HEAD:scripts/config.sh 2>/dev/null; then
+      if ! git -C "$kwt" show HEAD:scripts/config.sh > "$tmp/trunk-config.sh" 2>/dev/null; then
+        _kqg_gate_cleanup
+        eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
+        KIT_GATE_CLASS=unavailable; return 0
+      fi
+      prep="$(kit_declared_value "$tmp/trunk-config.sh" POST_MERGE_PREP 2>/dev/null || true)"
+    fi
     if [ -n "$prep" ]; then
       [ -z "$preplabel" ] || echo "${preplabel}${prep}"
       if [ -n "$preplabel" ]; then ( cd "$tree" && sh -c "$prep" < /dev/null ) || KIT_GATE_PREP_RC=$?

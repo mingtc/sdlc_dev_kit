@@ -862,9 +862,14 @@ case_finish_pr_premerge_gate_reads_the_tree_that_lands() {
 #       the trunk's newer one, and that tree is the landed commit's (the 931 guard: behind is never refused for being behind);
 #   (c) a push that loses a race (another clone pushes the trunk first) is refused landing-push-raced: nothing reached the trunk, the
 #       board worktree holds no commit past it and no record of one, the branch and the card are where they were, and a re-run lands
-#       (red before: the squash was rebased onto the new tip and published, a tree no gate read).
+#       (red before: the squash was rebased onto the new tip and published, a tree no gate read);
+#   (d) a branch that changes POST_MERGE_PREP: the gate's tree is prepared by the trunk's declaration, never the branch's;
+#   (e) an earlier op's board commit, recorded and not published (the landing's sync ran offline), under a squash that loses the
+#       race: the refusal drops the squash and keeps that commit and its record, and the re-run publishes it and lands;
+#   (f) a hook that stages a file while the squash is committed: refused landing-commit-tree-changed, the commit dropped, nothing
+#       published, and the branch and the card where they were.
 # =============================================================================
-_fpr_sq_sandbox() {  # <id> — a trunk holding callee.txt and a runner that logs each tree it reads; the branch adds CALLER.txt
+_fpr_sq_sandbox() {  # <id> [trunk config line] [extra todo id] — a trunk holding callee.txt and a runner that logs each tree it reads; the branch adds CALLER.txt
   make_sandbox
   cat > "$SB_WORK/scripts/verify.sh" <<'V'
 #!/usr/bin/env bash
@@ -875,11 +880,43 @@ exit 0
 V
   chmod +x "$SB_WORK/scripts/verify.sh"
   echo "the callee" > "$SB_WORK/callee.txt"
+  if [ -n "${2:-}" ]; then
+    grep -v '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.sh" || true
+    printf '%s\n' "$2" >> "$SB_TMP/config.sh"
+    cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+  fi
   FPR_PM_BR="feature/$SB_PREFIX-$1-pg"
   seed_issue dev_complete "$SB_PREFIX-$1" pg chore "The gate reads the squash" "$FPR_PM_BR"
+  [ -z "${3:-}" ] || seed_issue todo "$SB_PREFIX-$3" strand chore "Stranded offline"
   publish_sandbox
   seed_branch "$SB_PREFIX-$1" pg CALLER.txt
   PG_LOG="$SB_TMP/gate.log"; : > "$PG_LOG"
+}
+_fpr_sq_shim() {  # <dir> — a git first on PATH that, per row, races the landing's push (SQ_FLAG), fails the board worktree's first fetch
+  # (SQ_FETCH_FLAG), or stages a file in it while its first commit is made (SQ_RESTAGE_FLAG); each once, and otherwise it is git
+  mkdir -p "$1"
+  cat > "$1/git" <<'SHIM'
+#!/bin/sh
+case " $* " in
+  *" push "*"HEAD:$SQ_TRUNK "*)
+    if [ -n "${SQ_FLAG:-}" ] && [ ! -e "$SQ_FLAG" ]; then
+      : > "$SQ_FLAG"
+      ( cd "$SQ_OTHER" && "$SQ_REAL_GIT" pull -q origin "$SQ_TRUNK" && MSG_OK=1 "$SQ_REAL_GIT" commit -q --allow-empty -m "[Dev] raced ahead" && "$SQ_REAL_GIT" push -q origin "HEAD:$SQ_TRUNK" ) >/dev/null 2>&1
+    fi ;;
+  *"/.kanban-wt fetch "*)
+    if [ -n "${SQ_FETCH_FLAG:-}" ] && [ ! -e "$SQ_FETCH_FLAG" ]; then : > "$SQ_FETCH_FLAG"; exit 1; fi ;;
+  *"/.kanban-wt commit "*)
+    if [ -n "${SQ_RESTAGE_FLAG:-}" ] && [ ! -e "$SQ_RESTAGE_FLAG" ]; then
+      : > "$SQ_RESTAGE_FLAG"; echo restaged > "$SQ_KWT/RESTAGED.txt"; "$SQ_REAL_GIT" -C "$SQ_KWT" add RESTAGED.txt
+    fi ;;
+esac
+exec "$SQ_REAL_GIT" "$@"
+SHIM
+  chmod +x "$1/git"
+}
+_fpr_sq_other() {  # <dir> — a second clone of the origin, the one that wins the race
+  git clone --no-local -q "$SB_ORIGIN" "$1" >/dev/null 2>&1 || _fixture_die "case_finish_pr_gates_the_squash_result: could not clone the origin"
+  git -C "$1" config user.email t@sandbox.invalid; git -C "$1" config user.name t
 }
 _fpr_sq_trunk() {  # <subject> <git args…> — one ordinary commit on the trunk, pushed (the trunk moving after the branch was cut)
   local subj="$1"; shift
@@ -889,8 +926,8 @@ _fpr_sq_trunk() {  # <subject> <git args…> — one ordinary commit on the trun
 }
 case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a_lost_race() {
   cf_reset
-  local L="finish-pr.sh gates the squash of the branch onto the trunk tip: a branch green at its tip and red with the trunk is refused, a branch only behind lands with the gated tree as the landed one, and a lost push race refuses and drops the squash"
-  local id kwt gd tip0 first
+  local L="finish-pr.sh gates the squash of the branch onto the trunk tip: a branch green at its tip and red with the trunk is refused (a), a branch only behind lands with the gated tree as the landed one (b), a lost push race refuses and drops the squash (c), the trunk's POST_MERGE_PREP prepares the gated tree, not the branch's (d), an earlier op's recorded commit under a squash that lost the race is kept and published by the re-run (e), and a commit whose tree a hook changed is refused and dropped (f)"
+  local id kwt gd tip0 first url c1
 
   # (a) green at the tip, red merged
   _fpr_sq_sandbox 981; id="$SB_PREFIX-981"
@@ -929,21 +966,8 @@ case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a
   _fpr_sq_sandbox 983; id="$SB_PREFIX-983"
   local bin="$SB_TMP/sq-bin" real flag="$SB_TMP/sq-raced"
   real="$(command -v git)"
-  git clone --no-local -q "$SB_ORIGIN" "$SB_TMP/sq-other" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (c) could not clone the origin"
-  git -C "$SB_TMP/sq-other" config user.email t@sandbox.invalid; git -C "$SB_TMP/sq-other" config user.name t
-  mkdir -p "$bin"
-  cat > "$bin/git" <<'SHIM'
-#!/bin/sh
-case " $* " in
-  *" push "*"HEAD:$SQ_TRUNK "*)
-    if [ ! -e "$SQ_FLAG" ]; then
-      : > "$SQ_FLAG"
-      ( cd "$SQ_OTHER" && "$SQ_REAL_GIT" pull -q origin "$SQ_TRUNK" && MSG_OK=1 "$SQ_REAL_GIT" commit -q --allow-empty -m "[Dev] raced ahead" && "$SQ_REAL_GIT" push -q origin "HEAD:$SQ_TRUNK" ) >/dev/null 2>&1
-    fi ;;
-esac
-exec "$SQ_REAL_GIT" "$@"
-SHIM
-  chmod +x "$bin/git"
+  _fpr_sq_other "$SB_TMP/sq-other"
+  _fpr_sq_shim "$bin"
   kwt="$SB_WORK/.kanban-wt"
   FPR_PM_OUT="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" PATH="$bin:$PATH" SQ_REAL_GIT="$real" SQ_FLAG="$flag" SQ_OTHER="$SB_TMP/sq-other" SQ_TRUNK="$SB_TRUNK" KIT_PROGRESS_DIR="$SB_TMP/sq-rec" \
     ./scripts/finish-pr.sh "$id" 2>&1 )"; FPR_PM_RC=$?
@@ -960,6 +984,70 @@ SHIM
   assert_landing_untouched "(c)" "$id" pg "$FPR_PM_BR" CALLER.txt
   _fpr_pg_run 983
   [ "$FPR_PM_RC" -eq 0 ] && [ -n "$FPR_PM_SQUASH" ] || cf "(c) the re-run after the race did not land (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -5 | tr '\n' '|')"
+  teardown
+
+  # (d) the branch changes POST_MERGE_PREP: the trunk's declaration prepares the gate's tree
+  _fpr_sq_sandbox 984 "POST_MERGE_PREP='echo trunk >> \"\$SQ_PREP_LOG\"'"; id="$SB_PREFIX-984"
+  git -C "$SB_WORK" checkout -q "$FPR_PM_BR" >/dev/null 2>&1
+  sed 's/echo trunk/echo branch/' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.sh" && cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+  git -C "$SB_WORK" add scripts/config.sh >/dev/null 2>&1
+  sbcommit -q -m "[Dev] $id: the branch declares its own prep" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$FPR_PM_BR" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  { git -C "$SB_WORK" show "origin/$FPR_PM_BR:scripts/config.sh" | grep -F 'echo branch' >/dev/null \
+    && git -C "$SB_WORK" show "origin/$SB_TRUNK:scripts/config.sh" | grep -F 'echo trunk' >/dev/null; } 2>/dev/null \
+    || _fixture_die "${FUNCNAME[0]}: (d) the trunk and the branch do not declare different preps"
+  : > "$SB_TMP/prep.log"
+  FPR_PM_OUT="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" SQ_PREP_LOG="$SB_TMP/prep.log" ./scripts/finish-pr.sh "$id" 2>&1 )"; FPR_PM_RC=$?
+  [ -s "$SB_TMP/prep.log" ] || _control_did_not_run "(d) run a declared POST_MERGE_PREP before the gate: $(printf '%s' "$FPR_PM_OUT" | tail -5 | tr '\n' '|')"
+  [ "$(sed -n 1p "$SB_TMP/prep.log")" = trunk ] \
+    || cf "(d) the gate's tree was prepared by the branch's POST_MERGE_PREP, not the trunk's (the preps that ran, in order: $(tr '\n' ' ' < "$SB_TMP/prep.log"))"
+  teardown
+
+  # (e) an earlier op's recorded commit under a squash that loses the race: kept, recorded, and published by the re-run
+  _fpr_sq_sandbox 985 "" 986; id="$SB_PREFIX-985"
+  kwt="$SB_WORK/.kanban-wt"
+  url="$(git -C "$SB_WORK" remote get-url origin)"
+  git -C "$SB_WORK" remote set-url origin "file://$SB_TMP/gone-$RANDOM.git" >/dev/null 2>&1
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$SB_PREFIX-986" in_progress --role Dev --note "stranded" ) >/dev/null 2>&1 \
+    && _fixture_die "${FUNCNAME[0]}: (e) the move with the remote gone exited 0, so no commit is stranded"
+  git -C "$SB_WORK" remote set-url origin "$url" >/dev/null 2>&1
+  c1="$(git -C "$kwt" rev-parse HEAD 2>/dev/null)"; gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
+  [ "$(git -C "$kwt" rev-list --count "origin/$SB_TRUNK..HEAD" 2>/dev/null)" = 1 ] && grep -F "$c1" "$gd/kit-pending" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: (e) no recorded board commit stranded in the board worktree"
+  _fpr_sq_other "$SB_TMP/sq-other-e"
+  _fpr_sq_shim "$SB_TMP/sq-bin-e"
+  FPR_PM_OUT="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" PATH="$SB_TMP/sq-bin-e:$PATH" SQ_REAL_GIT="$real" SQ_FLAG="$SB_TMP/sq-raced-e" SQ_FETCH_FLAG="$SB_TMP/sq-fetch-e" \
+    SQ_OTHER="$SB_TMP/sq-other-e" SQ_TRUNK="$SB_TRUNK" KIT_PROGRESS_DIR="$SB_TMP/sq-rec-e" ./scripts/finish-pr.sh "$id" 2>&1 )"; FPR_PM_RC=$?
+  [ -e "$SB_TMP/sq-raced-e" ] && printf '%s\n' "$FPR_PM_OUT" | grep -F 'could not fetch' >/dev/null \
+    || _control_did_not_run "(e) run the landing's sync offline and race its push: $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
+  grep -q 'refusal=landing-push-raced' "$SB_TMP/sq-rec-e"/*.tsv 2>/dev/null || cf "(e) no refusal=landing-push-raced record: $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
+  [ "$(git -C "$kwt" rev-parse HEAD 2>/dev/null)" = "$c1" ] \
+    || cf "(e) after the refusal the board worktree is at $(git -C "$kwt" rev-parse --short HEAD 2>/dev/null), not the earlier op's recorded commit ${c1:0:9}: a board move lost"
+  grep -F "$c1" "$gd/kit-pending" >/dev/null 2>&1 || cf "(e) the earlier op's record line was pruned with the dropped squash: $(tr '\n' '|' < "$gd/kit-pending" 2>/dev/null)"
+  [ "$(wc -l < "$gd/kit-pending" 2>/dev/null | tr -d ' ')" = 1 ] || cf "(e) the record holds a line besides the earlier op's: $(tr '\n' '|' < "$gd/kit-pending" 2>/dev/null)"
+  _fpr_pg_run 985
+  [ "$FPR_PM_RC" -eq 0 ] && [ -n "$FPR_PM_SQUASH" ] || cf "(e) the re-run did not land (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -5 | tr '\n' '|')"
+  origin_has_path "progress/in_progress/$SB_PREFIX-986-strand.md" || cf "(e) the earlier op's move did not reach the trunk"
+  teardown
+
+  # (f) a hook stages a file while the squash is committed: refused, dropped, nothing published
+  _fpr_sq_sandbox 987; id="$SB_PREFIX-987"
+  kwt="$SB_WORK/.kanban-wt"
+  _fpr_sq_shim "$SB_TMP/sq-bin-f"
+  FPR_PM_OUT="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" PATH="$SB_TMP/sq-bin-f:$PATH" SQ_REAL_GIT="$real" SQ_RESTAGE_FLAG="$SB_TMP/sq-restaged" SQ_KWT="$kwt" \
+    SQ_TRUNK="$SB_TRUNK" KIT_PROGRESS_DIR="$SB_TMP/sq-rec-f" ./scripts/finish-pr.sh "$id" 2>&1 )"; FPR_PM_RC=$?
+  _fpr_pm_landed
+  [ -e "$SB_TMP/sq-restaged" ] || _control_did_not_run "(f) stage a file while the squash was committed: $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
+  [ "$FPR_PM_RC" -ne 0 ] || cf "(f) a squash whose tree a hook changed LANDED (rc=0)"
+  [ -z "$FPR_PM_SQUASH" ] || cf "(f) the squash reached origin's trunk"
+  origin_has_path RESTAGED.txt && cf "(f) the file the hook staged reached the trunk, a tree no gate read"
+  grep -q 'refusal=landing-commit-tree-changed' "$SB_TMP/sq-rec-f"/*.tsv 2>/dev/null || cf "(f) no refusal=landing-commit-tree-changed record: $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
+  case "$FPR_PM_OUT" in *"Next: find the hook"*"re-run ./scripts/finish-pr.sh $id"*) : ;; *) cf "(f) the refusal's Next does not name the hook and the re-run: $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')" ;; esac
+  [ -z "$(git -C "$kwt" log --format=%h "origin/$SB_TRUNK..HEAD" 2>/dev/null)" ] || cf "(f) the board worktree still holds a commit past the trunk"
+  gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
+  [ ! -s "$gd/kit-pending" ] || cf "(f) the dropped commit is still recorded: $(tr '\n' '|' < "$gd/kit-pending")"
+  assert_landing_untouched "(f)" "$id" pg "$FPR_PM_BR" CALLER.txt
   teardown
 
   finish "$L"
