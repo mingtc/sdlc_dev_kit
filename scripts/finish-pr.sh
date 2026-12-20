@@ -1077,10 +1077,11 @@ if [ "$(git -C "$KWT" rev-parse --verify --quiet 'HEAD^{tree}' 2>/dev/null || tr
   git -C "$KWT" reset -q --hard HEAD^ >/dev/null 2>&1 || true
   kwt__pending_prune
   KWT_UNPUSHED=""
+  # kit-route: make it refuse instead of changing the commit => the operator's act, named so in this Next:
   kit_refuse 1 landing-commit-tree-changed \
     "Error: the squash commit holds a tree other than the one the pre-merge gate read (${_land_tree:0:12}): a hook changed what was staged while the commit was made — refusing (${ISSUE_ID} NOT advanced)." \
     "       The commit was dropped from the board worktree: nothing reached ${KWT_REMOTE}, and '${BRANCH}' and ${ISSUE_ID} are where they were." \
-    "Next: find the hook that stages or rewrites files during a commit (core.hooksPath names where they are; it ran in '$KWT') and make it refuse instead of changing the commit, landed as an ordinary change to ${DEFAULT_BRANCH}; then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
+    "Next: find the hook that stages or rewrites files during a commit (core.hooksPath names where they are; it ran in '$KWT') and make it refuse instead of changing the commit, landed on ${DEFAULT_BRANCH} (the operator's act: file it through ./scripts/ask.sh and carry on); then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
 fi
 SHA=$(git -C "$KWT" rev-parse --short HEAD)
 echo "Squash commit: ${SHA} — made locally in the kanban worktree; publishing to the trunk next."
