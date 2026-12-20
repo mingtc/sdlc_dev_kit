@@ -80,8 +80,8 @@ is acting as.
   writes, against `ls` and `git status`), so any rule it applied would cover some forms and read
   as covering all, or would refuse the reads the first invariant exempts.
   *Why:* a partial gate that reads as complete is worse than the exact one at the commit.
-- **The editor-tool gate is OPT-IN, and the process works without it.** It hardens a rule the
-  process already states in prose, and by default guarantees less than it reads: the hooks do nothing until installed, and the gate asks only that a declaration exist (the Limits above list the commits that pass without one).
+- **The editor-tool gate is on by default, and the process works without it.** `kit-init.sh` wires it unless
+  run with `--no-hooks`. It hardens a rule the process already states in prose, and guarantees less than it reads: the hooks do nothing until installed, and the gate asks only that a declaration exist (the Limits above list the commits that pass without one).
   *Why:* a process that only works with a particular harness wired in is not transferable.
 
 ## 2a. THE PRE-ROLE HAT — a SETTING, declared here with its default

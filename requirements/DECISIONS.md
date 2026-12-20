@@ -20,7 +20,9 @@ re-litigated.
 **Every entry is exactly three things.** The **current ruling**, present tense, stated as law.
 **One line of why** — the reason, not the history. **Provenance** — where it was ruled, where the
 evidence lives, and the work item that resolved it, or `no work item` where no card owns it (a recorded
-answer). The landing checks read it for that. An entry that needs a paragraph does not get one here: the paragraph belongs in the
+answer). The landing checks read it for that. A recorded answer's Provenance cites its question file, `<path>#P<n>`
+for the point it settles when the question has several ([`process/contracts/ask.md`](../process/contracts/ask.md) § 5
+says what that citation reconciles). An entry that needs a paragraph does not get one here: the paragraph belongs in the
 ruling's home document and the entry points at it.
 
 **A ruling sourced from a CONVERSATION may not be its own evidence.** Where the authority is

@@ -158,15 +158,18 @@ kit_answer_present() {
 # kit_pm_channel_token <channel-line-value>
 #   Echoes the channel PATH a channel line (as kit_pm_field extracted it) names. The channel line is
 #   prose ("dev/questions/, one dated file per question"): the FIRST token that looks like a
-#   repo-relative path is the channel, else the line's first word; a trailing comma is dropped. A
+#   repo-relative path is the channel, else the line's first word; a trailing comma is dropped, and
+#   a word written in one pair of quotes ("dev/questions/" or 'dev/questions/', as an example is
+#   easily copied) is read as the path inside them. A
 #   trailing `/` means a directory; a bare name is a directory only if it exists (kit_pm_channel_dir),
 #   else a file. scripts/ask.sh (which writes there)
 #   and check-board.sh's answered-question arm (which reads there) both call this, so the two
 #   cannot name different places.
 kit_pm_channel_token() {
-  local tok
-  tok="$(printf '%s' "$1" | awk '{ for (i=1;i<=NF;i++) if ($i ~ /^[A-Za-z0-9._-]+\/?([A-Za-z0-9._\/-]*)?$/ && $i ~ /\//) { print $i; exit } }')"
-  [ -n "$tok" ] || tok="$(printf '%s' "$1" | awk '{print $1}')"
+  local tok bare
+  bare='function bare(f,    c) { sub(/,$/, "", f); c = substr(f, 1, 1); if (length(f) >= 2 && (c == "\"" || c == q) && substr(f, length(f), 1) == c) f = substr(f, 2, length(f) - 2); return f }'
+  tok="$(printf '%s' "$1" | awk -v q="'" "$bare"' { for (i=1;i<=NF;i++) { f = bare($i); if (f ~ /^[A-Za-z0-9._-]+\/?([A-Za-z0-9._\/-]*)?$/ && f ~ /\//) { print f; exit } } }')"
+  [ -n "$tok" ] || tok="$(printf '%s' "$1" | awk -v q="'" "$bare"' { print bare($1) }')"
   printf '%s\n' "${tok%,}"
 }
 

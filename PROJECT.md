@@ -108,7 +108,7 @@ blank in this table is filled, delete this paragraph.
 | The release ritual | `./scripts/release.sh` (`release` pack) — `N/A` and why if nothing ships | [`process/contracts/release-ritual.md`](process/contracts/release-ritual.md) |
 | The configuration seam | `scripts/config.sh` — the NAME is fixed, the VALUES are yours | [`process/contracts/config-seam.md`](process/contracts/config-seam.md) |
 | The initializer | `./scripts/kit-init.sh` | [`process/contracts/initializer.md`](process/contracts/initializer.md) |
-| The role gate | `scripts/hooks/require-role.sh` and `scripts/githooks/commit-msg` read `.kit/session-role` | [`process/contracts/role-gate.md`](process/contracts/role-gate.md) |
+| The role gate | `scripts/hooks/require-role.sh` and the `pre-commit` and `commit-msg` git hooks read `.kit/session-role` | [`process/contracts/role-gate.md`](process/contracts/role-gate.md) |
 | The process self-test harness | `./scripts/test/run.sh` | [`process/contracts/self-test-harness.md`](process/contracts/self-test-harness.md) |
 | Liveness (i) — DURATION: is a long run still alive? | `<how a long run is watched, or N/A with the reason>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 1a |
 | Liveness (ii) — ABSENCE: has work stopped moving? **N/A is not a legal answer here** | `<what reads the remote's freshest ref, at what threshold, and who it reaches>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 2a |
@@ -277,15 +277,14 @@ enforces. *(Authority:
      makes `scripts/ask.sh` usable; leaving it blank is what `scripts/ask.sh` refuses on. -->
 
 - **`principal:`** `<who answers when no PM/human session is watching — a name or role, not a script, or "nobody">`
-- **Their channel:** `<the directory or file this project's questions go to, e.g. "dev/questions/">`
+- **Their channel:** `<the directory this project's questions go to, one file per question, e.g. dev/questions/>`
 
   *(A name or role, not a script, for `principal:` — or `nobody: an unattended session works
   from the recorded default and waits for the next human session`. A role names the SEAT that
   wakes to answer, distinct from whichever seat is asking — `scripts/ask.sh` refuses when the
   two are the same (`PM`, `the PM role` and `The PM seat` all name the PM seat). The channel is where
-  `scripts/ask.sh` writes and nowhere else, a path inside the repository — e.g. `dev/questions/`,
-  one dated file per question, or a file, which each question is appended to; a file channel is
-  not reconciled by `./scripts/check-board.sh`, which cannot tie an answer in it to one question,
-  so prefer the directory. Fill either line inside backticks or not — both
+  `scripts/ask.sh` writes and nowhere else, a directory inside the repository — e.g. `dev/questions/`,
+  one dated file per question, so `./scripts/check-board.sh` ties each answer to its question.
+  Fill either line inside backticks or not — both
   are read the same way. The principal answers by filling the answer block at the end of the question file; the
   first seat that reads it lands the file, and the Orchestrator reconciles it — [`process/contracts/ask.md`](process/contracts/ask.md) § 5, 5a.)*

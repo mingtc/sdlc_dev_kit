@@ -1190,7 +1190,8 @@ case_register_commit_refuses_a_register_line_citing_an_unlanded_answer() {
 # without the `/`. Rows: (a) `dev/questions` (no slash) + an answered, uncommitted question + a register
 # line citing it -> refused register-cites-unlanded-answer; (b) control: `dev/questions/` refuses too;
 # (c) blank channel, (d) absolute channel, (e) a file channel, (f) an unreadable REGISTERS declaration:
-# each lands and prints one `did not run` note naming its reason.
+# each lands and prints one `did not run` note naming its reason. (g) ask.sh and [t] agree on a no-slash
+# directory and on a file channel; (h) a channel written in quotes is the directory inside them.
 # =============================================================================
 case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip() {
   cf_reset
@@ -1260,7 +1261,122 @@ case_register_commit_guard_reads_a_channel_without_its_slash_and_names_each_skip
   gt="$(cb_run | _cb_t_section)"
   printf '%s\n' "$gt" | grep '(skipped)' | grep 'one file' >/dev/null || cf "(g) [t] did not skip a file channel as one file: $gt"
 
-  finish "register-commit.sh's unlanded-answer guard refuses a register line citing an uncommitted answer whether the channel is spelled with or without its trailing slash, and each path where it does not run prints a note naming why"
+  # (h) a channel written in quotes, as PROJECT.md's example once showed it ("dev/questions/"): ask.sh writes INTO the
+  # directory inside the quotes, and [t] reads it as a directory. Before, the quotes were kept and the token read as a file.
+  local gq
+  _ask_pm_section 'Sam, the owner' "\"$ch/\"" > "$SB_WORK/PROJECT.md"; publish_sandbox
+  gq="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rech" ./scripts/ask.sh --role Dev "Question h?" --default "H." 2>&1 )" || cf "(h) ask.sh refused a quoted directory channel: $(printf '%s' "$gq" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$gq" | grep -E "question written to .*/$ch/[^/]+-ask\.md" >/dev/null || cf "(h) ask.sh did not write inside the quoted directory channel: $(printf '%s' "$gq" | tr '\n' '|' | cut -c1-300)"
+  gt="$(cb_run | _cb_t_section)"
+  [ -n "$gt" ] && ! printf '%s\n' "$gt" | grep '(skipped)' >/dev/null || cf "(h) [t] skipped a quoted directory channel: $gt"
+
+  finish "register-commit.sh's unlanded-answer guard refuses a register line citing an uncommitted answer whether the channel is spelled with or without its trailing slash, and each path where it does not run prints a note naming why; a channel written in quotes is read as the directory inside them"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE UNLANDED-ANSWER GUARD READS EACH POINT A REGISTER LINE CITES, BY ITS STATE.
+#
+# A register line cites one point of a question as `<path>#P<n>` and every point with the bare path
+# (process/contracts/ask.md § 5); the guard reads each cited point's state (§ 5a) in the checkout and on
+# the trunk, and refuses where one reads answered in the checkout and not on the trunk.
+# Rows, on a two-point question whose P1 answer is on the trunk and whose P2 answer is only in the
+# checkout: (a) a line citing `#P2` -> refused, naming `<path>#P2`, with the file in its Next; (b) a line
+# citing `#P1` alone -> lands; (c) a line citing the bare path -> refused, naming P2 and not P1; (d) the
+# call with the question file added -> lands both; (g) one line citing `#P1` and then `#P2` -> refused.
+# On v1 files: (e) the trunk holds an unclosed `**Answer (pending` and the checkout an answer -> refused;
+# (f) the checkout holds only a placeholder answer (`TBD`) the trunk lacks -> lands: no answer to land;
+# (h) the question's text quotes a `**Question id:**` line, and its answer is only in the checkout -> refused.
+# =============================================================================
+case_register_commit_guard_reads_each_cited_point_by_its_state() {
+  cf_reset
+  make_sandbox
+  _ask_fill_pm "$SB_WORK"
+  mkdir -p "$SB_WORK/requirements"
+  printf '# DECISIONS.md\n\n## A. test bucket\n\n---\n' > "$SB_WORK/requirements/DECISIONS.md"
+  publish_sandbox
+  local o q r out rc v1="dev/questions/2026-10-28T000000Z-dev-ask.md" v1b="dev/questions/2026-10-28T000001Z-dev-ask.md"
+  o="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec" ./scripts/ask.sh --role Dev "Two things?" --point "Drop the column?" --default "keep it" --point "Is the window final?" --default "yes" 2>&1 )" \
+    || _fixture_die "case_register_commit_guard_reads_each_cited_point_by_its_state: ask.sh refused: $o"
+  q="$(printf '%s\n' "$o" | sed -n 's/^ask.sh: question written to //p')"; r="dev/questions/${q#*/dev/questions/}"
+  [ -f "$q" ] && grep '^P2: ' "$q" >/dev/null || _fixture_die "case_register_commit_guard_reads_each_cited_point_by_its_state: ask.sh wrote no two-point question: $o"
+  _rg_fill() {  # <file> <P<n>> <text>: the header's date and name, and one point's line
+    sed -e 's/^\*\*Answer (<YYYY-MM-DD>, <who>)/**Answer (2026-10-28, <owner>)/' -e "s/^$2: <yes | no | your words>\$/$2: $3/" "$1" > "$1.rg" && mv "$1.rg" "$1"
+  }
+  _cite() {  # <D-id> <citation>
+    printf '\n### %s — a ruling\n\n**Ruling.** As answered.\n**Why.** The principal said so.\n**Provenance.** 2026-10-28, the answer in %s; no work item.\n\n---\n' "$1" "$2" >> "$SB_WORK/requirements/DECISIONS.md"
+  }
+  _try() {  # <D-id> [<question file>] -> out, rc
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record $1" requirements/DECISIONS.md ${2:+"$2"} 2>&1 )" || rc=$?
+  }
+  _level() {  # drop the checkout's register edit and take the trunk
+    git -C "$SB_WORK" checkout -- requirements/DECISIONS.md >/dev/null 2>&1
+    git -C "$SB_WORK" merge --ff-only "origin/$SB_TRUNK" >/dev/null 2>&1 || cf "control: the checkout could not take the landing"
+  }
+  _rg_fill "$q" P1 "Keep it."
+  publish_sandbox
+  _rg_fill "$q" P2 "Yes."
+  grep -x 'P1: Keep it.' "$q" >/dev/null && grep -x 'P2: Yes.' "$q" >/dev/null || cf "(control) the checkout's question file does not hold both answers"
+
+  # (a) a line citing the point whose answer the trunk lacks.
+  _cite D-01 "$r#P2"; _try D-01
+  [ "$rc" -eq 1 ] || cf "(a) a line citing $r#P2, answered only in the checkout, was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "'$r#P2'" >/dev/null || cf "(a) the refusal does not name $r#P2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep '^Next:' | grep -F "'$r'" >/dev/null || cf "(a) the Next: line does not name the file to add: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_file_contains "requirements/DECISIONS.md" '^### D-01' && cf "(a) D-01 reached the trunk although the refusal fired"
+  _level
+
+  # (b) a line citing only the point whose answer the trunk holds.
+  _cite D-02 "$r#P1"; _try D-02
+  [ "$rc" -eq 0 ] || cf "(b) a line citing $r#P1, whose answer is on the trunk, was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_file_contains "requirements/DECISIONS.md" '^### D-02' || cf "(b) D-02 did not land"
+  _level
+
+  # (c) the bare path cites every point, so P2's missing answer refuses it, and P1's landed one is not named.
+  _cite D-03 "$r"; _try D-03
+  [ "$rc" -eq 1 ] || cf "(c) a line citing the bare path, P2 answered only in the checkout, was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "'$r#P2'" >/dev/null || cf "(c) the refusal does not name $r#P2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "'$r#P1'" >/dev/null && cf "(c) the refusal names $r#P1, whose answer the trunk holds: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _level
+
+  # (g) one line citing P1 and then P2: every citation on the line is read.
+  _cite D-07 "$r#P1 and $r#P2"; _try D-07
+  [ "$rc" -eq 1 ] || cf "(g) a line citing $r#P1 then $r#P2 was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _level
+
+  # (d) the call that carries the question file lands both.
+  _cite D-04 "$r#P2"; _try D-04 "$r"
+  [ "$rc" -eq 0 ] || cf "(d) the call that carries the question file was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_file_contains "requirements/DECISIONS.md" '^### D-04' || cf "(d) D-04 did not land"
+  origin_file_contains "$r" '^P2: Yes\.$' || cf "(d) P2's answer did not land with the entry that cites it"
+  git -C "$SB_WORK" checkout -- "$r" >/dev/null 2>&1; _level
+
+  # (e) v1: the trunk's block is an unclosed `**Answer (pending`, which answers nothing; the checkout's answers.
+  printf '# Question from Dev, 2026-10-28T000000Z\n\n**Asker:** Dev\n\n**Question:** One?\n\n**To answer:** add a block below.\n\n**Answer (pending\n' > "$SB_WORK/$v1"
+  publish_sandbox
+  printf '# Question from Dev, 2026-10-28T000000Z\n\n**Asker:** Dev\n\n**Question:** One?\n\n**To answer:** add a block below.\n\n**Answer (2026-10-28, <owner>):** Yes.\n' > "$SB_WORK/$v1"
+  _cite D-05 "$v1"; _try D-05
+  [ "$rc" -eq 1 ] || cf "(e) a v1 answer over the trunk's unclosed pending block was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "'$v1', whose **Answer is in your checkout and not on the trunk" >/dev/null || cf "(e) the refusal is not the v1 one naming $v1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" checkout -- "$v1" >/dev/null 2>&1; _level
+
+  # (f) v1: the checkout's only block is a placeholder, which answers nothing, so there is no answer to land.
+  printf '# Question from Dev, 2026-10-28T000001Z\n\n**Asker:** Dev\n\n**Question:** Two?\n\n**To answer:** add a block below.\n' > "$SB_WORK/$v1b"
+  publish_sandbox
+  printf '\n**Answer (2026-10-28, <owner>):** TBD\n' >> "$SB_WORK/$v1b"
+  _cite D-06 "$v1b"; _try D-06
+  [ "$rc" -eq 0 ] || cf "(f) a citation of a v1 file whose only block is a placeholder was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" checkout -- "$v1b" >/dev/null 2>&1; _level
+
+  # (h) v1: a question whose text quotes a `**Question id:**` line (in a fence) is v1 (kit_question_is_v2), so its answer, only in the checkout, refuses.
+  local v1c="dev/questions/2026-10-28T000002Z-dev-ask.md"
+  printf '# Question from Dev, 2026-10-28T000002Z\n\n**Asker:** Dev\n\n**Question:** May a question quote this line?\n\n```\n**Question id:** 2026-10-28T000002Z-dev-ask\n```\n\n**To answer:** add a block below.\n' > "$SB_WORK/$v1c"
+  publish_sandbox
+  printf '\n**Answer (2026-10-28, <owner>):** Yes.\n' >> "$SB_WORK/$v1c"
+  _cite D-08 "$v1c"; _try D-08
+  [ "$rc" -eq 1 ] || cf "(h) a v1 answer, its question quoting an id line, only in the checkout was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+
+  finish "register-commit.sh's unlanded-answer guard reads each point a register line cites (<path>#P<n>, every point for the bare path, every citation on the line) by its state in the checkout and on the trunk: it refuses a cited point answered only in the checkout, naming <path>#P<n>, lands a line citing only landed points or carrying the file, refuses a v1 answer over the trunk's unclosed pending block or below a quoted id line, and lands a citation of a v1 placeholder"
   teardown
 }
 

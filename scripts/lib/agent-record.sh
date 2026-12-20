@@ -10,8 +10,9 @@
 # separate reviewer), and two dispatched agents in one session are two identities (an orchestrated
 # run's Dev and QA legs). scripts/hooks/agent-record.sh writes the record around every Bash call;
 # nothing else in the kit writes it. A commit claimed by two identities (two Bash calls running at
-# once, both seeing it appear) carries both lines and is AMBIGUOUS: the check below treats it as
-# unrecorded rather than guessing. A call of another session does not claim a commit whose git record
+# once, both seeing it appear) carries both lines and is AMBIGUOUS: the check below reads a code
+# commit so claimed as its set of claimants (its author is one of them) and a verdict commit so
+# claimed as UNRUNNABLE, never either as unrecorded and never by guessing. A call of another session does not claim a commit whose git record
 # holds a stable lineage key not its own (the hook says how), so where that record can tell, the ambiguity left is two agents of one session.
 #
 #   kit_agent_claim <repo> <sha> <agent> <session> [<namespace> [<more lines>]]
@@ -44,11 +45,11 @@
 #   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root> [<declared-hat> <role> [<unchecked reason>]]]
 #     Refuses (kit_refuse 1 qa-verdict-same-agent) when the identity recorded for the QA-verdict
 #     commit is one of the identities recorded for the branch's code commits
-#     (<trunk-rev>..<branch>). The QA-verdict commit is the newest commit on <trunk-rev> that changed
+#     (<trunk-rev>..<branch>), a commit two calls claimed counting as each of them. The QA-verdict commit is the newest commit on <trunk-rev> that changed
 #     the card's `## QA Verdict` section; the card is <card-root>/<column>/<card-id>-*.md, found by
 #     id in each tree (<card-root> defaults to `progress`; a slice's is
-#     `progress/subtasks/<parent>`). When the verdict commit has no single recorded identity, or no
-#     code commit does, nothing can be compared: it prints `AGENT_CHECK: UNRUNNABLE — <why>` and REFUSES (kit_refuse 1
+#     `progress/subtasks/<parent>`). When the verdict commit has no single recorded identity, or a
+#     code commit has none in the namespace the verdict's is read in, nothing can be compared: it prints `AGENT_CHECK: UNRUNNABLE — <why>` and REFUSES (kit_refuse 1
 #     agent-check-unrunnable, the id on the Error line, a Next by cause and the override). Never a pass. A commit whose
 #     git record says `session=unstable` is unrecorded here, never a second agent. The override is the 8th argument, the
 #     reason of `--unchecked "<reason>"`: the landing goes on, prints `AGENT_CHECK: UNCHECKED — <reason>` and sets
@@ -292,6 +293,7 @@ _kit_agent_unrunnable() {
 kit_agent_landing_check() {
   local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
   local c verdict="" new old v_agents code_agents="" a sha n_code=0 tip shas ns ok vi ci ns_used="" v_used="" unstable_seen=0
+  local bare="" no_claude="" hit="" hit_ids="" wired=""
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
 
   # A SLICE with no commit of its own (worked on its parent's branch, or before any branch exists) has no code to compare the verdict's agent with: said, and not an UNRUNNABLE. A landing is not that: a branch
@@ -340,9 +342,12 @@ kit_agent_landing_check() {
     esac
   fi
 
-  # THE COMPARISON IS WITHIN ONE RECORD NAMESPACE. A commit has a Claude record (the harness hooks saw the call) or a git record (the post-commit hook saw the commit), and a call the hooks miss leaves one with only
-  # the second. An identity of one namespace is never compared with another's, which can never match: the Claude records are used if the verdict commit and EVERY code commit has a single one, else the git
-  # records if all of them have a single one, else the check is UNRUNNABLE. A git record that says `unstable` is no identity. The namespaces are never ORed.
+  # THE COMPARISON IS WITHIN ONE RECORD NAMESPACE. A commit has a Claude record (the harness hooks saw the call) or a git record (the post-commit and post-merge hooks saw the commit), and a call the hooks miss
+  # leaves one with only the second. An identity of one namespace is never compared with another's, which can never match: the Claude records are used if the verdict commit has a single one and EVERY code
+  # commit has one or more, else the git records on the same terms, else the check is UNRUNNABLE. A git record that says `unstable` is no identity. The namespaces are never ORed.
+  # A CODE COMMIT CLAIMED BY SEVERAL IDENTITIES (two calls running when it appeared) is read as its set of claimants, never as unrecorded: its author is one of them, so a verdict by an identity outside the
+  # set is not the author's, and one inside it is refused. Only a commit with NO identity in a namespace sends the check to the next one, so two legs of one session are never read through the git record,
+  # which cannot tell them apart. An ambiguous VERDICT commit was refused above (UNRUNNABLE, ambiguous): it has no one identity to look for.
   shas="$(git -C "$repo" rev-list "$trunk..$branch" 2>/dev/null)"
   tip="$(git -C "$repo" rev-parse --short=9 "$branch" 2>/dev/null || printf '%s' "$branch")"
   if [ -z "$shas" ]; then
@@ -352,6 +357,7 @@ kit_agent_landing_check() {
   for ns in claude git; do
     ok=1; ci=""
     vi="$(_kit_agent_ids_in "$repo" "$verdict" "$ns")"
+    [ "$ns" != claude ] || [ -n "$vi" ] || no_claude="${verdict:0:9}"
     case "$(printf '%s' "$vi" | LC_ALL=C awk 'END { print NR }')" in
       1) case "$vi" in *"session=unstable") unstable_seen=1; ok=0 ;; esac ;;
       *) ok=0 ;;
@@ -361,24 +367,46 @@ kit_agent_landing_check() {
         [ -n "$sha" ] || continue
         n_code=$((n_code + 1))
         a="$(_kit_agent_ids_in "$repo" "$sha" "$ns")"
-        case "$(printf '%s' "$a" | LC_ALL=C awk 'END { print NR }')" in
-          1) case "$a" in *"session=unstable") unstable_seen=1; ok=0 ;; *) ci="${ci}${a}"$'\n' ;; esac ;;
-          *) ok=0 ;;
-        esac
+        if [ -z "$a" ]; then
+          ok=0
+          [ "$ns" != claude ] || no_claude="${no_claude:+$no_claude }${sha:0:9}"
+          # A commit with no record in EITHER namespace (made where no hook ran) is named in the UNRUNNABLE reason: it is the one to look at.
+          [ -n "$bare" ] || [ -n "$(_kit_agent_ids_in "$repo" "$sha" "$([ "$ns" = claude ] && echo git || echo claude)")" ] || bare="${sha:0:9}"
+        else
+          case $'\n'"$a"$'\n' in *" session=unstable"$'\n'*) unstable_seen=1; ok=0 ;; *) ci="${ci}${a}"$'\n' ;; esac
+        fi
       done <<< "$shas"
     fi
     if [ "$ok" -eq 1 ]; then ns_used="$ns"; v_used="$vi"; code_agents="$ci"; break; fi
   done
   if [ -z "$ns_used" ]; then
-    _kit_agent_unrunnable "$repo" "the verdict commit ${verdict:0:9} and every code commit on the branch (tip $tip) do not all have a single recorded identity in one record namespace$([ "$unstable_seen" -eq 0 ] || printf ' (a lineage that could not be told from a one-call intermediate is no identity)'), so the verdict's ($v_agents) has nothing to be compared with." "$([ "$unstable_seen" -eq 0 ] && echo unrecorded || echo unstable)" "$unchecked"
+    _kit_agent_unrunnable "$repo" "the verdict commit ${verdict:0:9} and every code commit on the branch (tip $tip) are not all recorded in one record namespace$([ "$unstable_seen" -eq 0 ] || printf ' (a lineage that could not be told from a one-call intermediate is no identity)')$([ -z "$bare" ] || printf '; code commit %s has no record at all' "$bare"), so the verdict's ($v_agents) has nothing to be compared with." "$([ "$unstable_seen" -eq 0 ] && echo unrecorded || echo unstable)" "$unchecked"
     return 0
   fi
   case $'\n'"$code_agents" in *$'\n'"$v_used"$'\n'*)
+    # The first code commit the verdict's identity claimed, and everyone who claimed it.
+    while IFS= read -r sha; do
+      [ -n "$sha" ] || continue
+      a="$(_kit_agent_ids_in "$repo" "$sha" "$ns_used")"
+      case $'\n'"$a"$'\n' in *$'\n'"$v_used"$'\n'*) hit="${sha:0:9}"; hit_ids="$a"; break ;; esac
+    done <<< "$shas"
+    if [ "$(printf '%s' "$hit_ids" | LC_ALL=C awk 'END { print NR }')" -gt 1 ]; then
+      kit_refuse 1 qa-verdict-same-agent \
+        "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by $v_used, one of the identities that claimed code commit $hit on the branch (tip $tip): $(printf '%s' "$hit_ids" | tr '\n' ';')." \
+        "       Two calls were running when that commit was made, so each claimed it, and its author is one of them; a verdict by any of them may be the author's. The checker must not be the author." \
+        "Next: have an agent whose calls did not run while $hit was made (a fresh dispatched QA agent, or a fresh session) re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. --unchecked does not waive this." \
+        "       NOTHING WAS CHANGED."
+    fi
     if [ "$ns_used" = git ]; then
+      if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then
+        wired="the Claude hooks are wired here, and the git record was read because ${no_claude:-a commit} carries no Claude record (made outside a recorded call: a terminal, a run_in_background call, git commit-tree)"
+      else
+        wired="or wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart"
+      fi
       kit_refuse 1 qa-verdict-same-agent \
         "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip), as git recorded it: $v_used." \
         "       The checker must not be the author. This is the git record, which sees a commit's session and cannot tell a dispatched leg from the session that dispatched it." \
-        "Next: have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine), or wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
+        "Next: have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine); $wired; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
         "       NOTHING WAS CHANGED."
     fi
     kit_refuse 1 qa-verdict-same-agent \

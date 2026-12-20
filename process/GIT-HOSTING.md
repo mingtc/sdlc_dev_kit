@@ -43,6 +43,12 @@ Three things, and the initializer refuses without them rather than guessing:
 2. **That remote's HEAD set** — `refs/remotes/<remote>/HEAD`. This is the one that bites.
 3. **The trunk branch present on the remote** (`<trunk>`; **`main` is the stated default**).
 
+**And a trunk it can push to.** The landing, the board and `kit-init.sh` itself push `<trunk>`
+directly (§ 4.4); a host rule that forbids that puts every landing in § 6's blocked-push regime, and
+the initializer cannot see it coming (a `git push --dry-run` does not run the remote's hooks). The
+kit runs a repository whose trunk the project owns. Contributing to a trunk another authority owns,
+such as an open-source upstream, is not supported; adapt the kit for that.
+
 **The silent-corruption class this guards.** The worktree machinery resolves the trunk in order:
 `<remote>/HEAD` → the local `init.defaultBranch` → a built-in fallback. If nobody set the
 remote's HEAD, the resolution silently lands on a **branch name nobody chose** — and you discover
