@@ -67,6 +67,9 @@ guard can see a commit the operator makes by hand.
   *Why:* two lanes publishing board changes will collide, and a single bare push loses silently.
   Silent conflict resolution on the trunk is worse than the race; an orphaned commit that is
   *reported* costs a minute, and one discovered weeks later costs a day.
+  **The landing is the one exception:** its commit is a tree the landing gate read, and a rebase makes
+  another, so a landing that loses the race is refused and its commit dropped, never retried
+  ([landing-gate.md](landing-gate.md) § 3).
 - **A caller that stops reading the operation's output does not stop the operation.** Output goes
   through a drain that keeps reading after the caller's pipe or socket has closed, for stdout and
   stderr alike, and a stream closed outright is pointed at nowhere, so a later write cannot end

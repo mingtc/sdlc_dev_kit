@@ -838,7 +838,120 @@ case_finish_pr_premerge_gate_reads_the_tree_that_lands() {
   [ -z "$FPR_PM_SQUASH" ] || cf "(d) the squash reached origin's trunk"
   teardown
 
-  finish "finish-pr.sh: the pre-merge gate runs in a fresh worktree at the branch tip, so a clean red branch is refused (a), an uncommitted edit (b) or an untracked file (c) in the gate checkout cannot green it, and the declared POST_MERGE_PREP prepares that tree and refuses the landing when it fails (d)"
+  finish "finish-pr.sh: the pre-merge gate runs in a fresh worktree of the tree that lands, so a clean red branch is refused (a), an uncommitted edit (b) or an untracked file (c) in the gate checkout cannot green it, and the declared POST_MERGE_PREP prepares that tree and refuses the landing when it fails (d)"
+}
+
+# =============================================================================
+# CASE — THE PRE-MERGE GATE READS THE SQUASH OF THE BRANCH ONTO THE TRUNK TIP, AND A LOST PUSH RACE REFUSES.
+# The gate runner here is red only when CALLER.txt is in a tree without callee.txt: the branch adds the caller, and the trunk,
+# after the branch was cut, renames the callee. No textual conflict; the branch tip is green and the merged tree is red.
+#   (a) that branch is refused premerge-gate-failed, its Next naming the tree that would land, and nothing moves
+#       (red before: the gate read the branch tip and the landing exited 0 with a red trunk);
+#   (b) a branch only behind the trunk, by a commit that breaks nothing, lands: the gate read a tree holding both the branch's file and
+#       the trunk's newer one, and that tree is the landed commit's (the 931 guard: behind is never refused for being behind);
+#   (c) a push that loses a race (another clone pushes the trunk first) is refused landing-push-raced: nothing reached the trunk, the
+#       board worktree holds no commit past it and no record of one, the branch and the card are where they were, and a re-run lands
+#       (red before: the squash was rebased onto the new tip and published, a tree no gate read).
+# =============================================================================
+_fpr_sq_sandbox() {  # <id> — a trunk holding callee.txt and a runner that logs each tree it reads; the branch adds CALLER.txt
+  make_sandbox
+  cat > "$SB_WORK/scripts/verify.sh" <<'V'
+#!/usr/bin/env bash
+root="$(cd "$(dirname "$0")/.." && pwd)"
+{ printf 'tree %s\n' "$(git -C "$root" rev-parse 'HEAD^{tree}' 2>/dev/null)"; ls "$root" | sed 's/^/  /'; } >> "$PG_LOG"
+if [ -e "$root/CALLER.txt" ] && [ ! -e "$root/callee.txt" ]; then echo "gate: CALLER.txt calls callee.txt, which this tree lacks"; exit 1; fi
+exit 0
+V
+  chmod +x "$SB_WORK/scripts/verify.sh"
+  echo "the callee" > "$SB_WORK/callee.txt"
+  FPR_PM_BR="feature/$SB_PREFIX-$1-pg"
+  seed_issue dev_complete "$SB_PREFIX-$1" pg chore "The gate reads the squash" "$FPR_PM_BR"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-$1" pg CALLER.txt
+  PG_LOG="$SB_TMP/gate.log"; : > "$PG_LOG"
+}
+_fpr_sq_trunk() {  # <subject> <git args…> — one ordinary commit on the trunk, pushed (the trunk moving after the branch was cut)
+  local subj="$1"; shift
+  git -C "$SB_WORK" "$@" >/dev/null 2>&1 || _fixture_die "case_finish_pr_gates_the_squash_result: '$*' failed on the trunk"
+  sbcommit -q -m "$subj" >/dev/null 2>&1 && git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "case_finish_pr_gates_the_squash_result: the trunk commit '$subj' did not reach origin"
+}
+case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a_lost_race() {
+  cf_reset
+  local L="finish-pr.sh gates the squash of the branch onto the trunk tip: a branch green at its tip and red with the trunk is refused, a branch only behind lands with the gated tree as the landed one, and a lost push race refuses and drops the squash"
+  local id kwt gd tip0 first
+
+  # (a) green at the tip, red merged
+  _fpr_sq_sandbox 981; id="$SB_PREFIX-981"
+  _fpr_sq_trunk "[Dev] rename the callee" mv callee.txt callee2.txt
+  git -C "$SB_WORK" cat-file -e "origin/$SB_TRUNK:callee2.txt" 2>/dev/null && ! git -C "$SB_WORK" cat-file -e "origin/$SB_TRUNK:callee.txt" 2>/dev/null \
+    || _fixture_die "${FUNCNAME[0]}: (a) the trunk's rename was not published"
+  git -C "$SB_WORK" cat-file -e "$FPR_PM_BR:callee.txt" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: (a) the branch does not hold callee.txt, so its tip is not green"
+  _fpr_pg_run 981
+  [ "$FPR_PM_RC" -ne 0 ] || cf "(a) a branch green at its tip and red with the trunk's rename LANDED (rc=0): $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'pre-merge|POST_MERGE|Published' | tr '\n' '|')"
+  [ -z "$FPR_PM_SQUASH" ] || cf "(a) the squash reached origin's trunk"
+  case "$FPR_PM_OUT" in *"pre-merge gate FAILED"*"the tree that would land"*) : ;; *) cf "(a) the refusal is not the gate's naming the tree that would land: $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')" ;; esac
+  first="$(awk 'NR > 1 && /^tree / { exit } NR > 1' "$PG_LOG")"
+  case "$first" in *"  CALLER.txt"*) : ;; *) cf "(a) the gate's tree lacks the branch's CALLER.txt: $(tr '\n' '|' < "$PG_LOG" | cut -c1-300)" ;; esac
+  case "$first" in *"  callee2.txt"*) : ;; *) cf "(a) the gate's tree lacks the trunk's renamed callee2.txt, so it was not the squash onto the trunk tip: $(tr '\n' '|' < "$PG_LOG" | cut -c1-300)" ;; esac
+  assert_landing_untouched "(a)" "$id" pg "$FPR_PM_BR" CALLER.txt
+  teardown
+
+  # (b) only behind, and green with the trunk: lands, and the gated tree is the landed tree
+  _fpr_sq_sandbox 982; id="$SB_PREFIX-982"
+  echo other > "$SB_WORK/OTHER.txt"; _fpr_sq_trunk "[Dev] an unrelated trunk commit" add OTHER.txt
+  git -C "$SB_WORK" merge-base --is-ancestor "origin/$SB_TRUNK" "$FPR_PM_BR" 2>/dev/null && _fixture_die "${FUNCNAME[0]}: (b) the branch is not behind the trunk"
+  _fpr_pg_run 982
+  if [ "$FPR_PM_RC" -ne 0 ] || [ -z "$FPR_PM_SQUASH" ]; then
+    cf "(b) a branch only behind the trunk, green with it, was not landed (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
+  else
+    first="$(sed -n '1s/^tree //p' "$PG_LOG")"
+    [ -n "$first" ] && [ "$first" = "$(git -C "$SB_WORK" rev-parse "$FPR_PM_SQUASH^{tree}" 2>/dev/null)" ] \
+      || cf "(b) the tree the pre-merge gate read ($first) is not the landed commit's tree: $(tr '\n' '|' < "$PG_LOG" | cut -c1-300)"
+    first="$(awk 'NR > 1 && /^tree / { exit } NR > 1' "$PG_LOG")"
+    case "$first" in *"  CALLER.txt"*) : ;; *) cf "(b) the gated tree lacks the branch's CALLER.txt" ;; esac
+    case "$first" in *"  OTHER.txt"*) : ;; *) cf "(b) the gated tree lacks the trunk's newer OTHER.txt" ;; esac
+  fi
+  teardown
+
+  # (c) a lost push race refuses, drops the squash, and a re-run lands
+  _fpr_sq_sandbox 983; id="$SB_PREFIX-983"
+  local bin="$SB_TMP/sq-bin" real flag="$SB_TMP/sq-raced"
+  real="$(command -v git)"
+  git clone --no-local -q "$SB_ORIGIN" "$SB_TMP/sq-other" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (c) could not clone the origin"
+  git -C "$SB_TMP/sq-other" config user.email t@sandbox.invalid; git -C "$SB_TMP/sq-other" config user.name t
+  mkdir -p "$bin"
+  cat > "$bin/git" <<'SHIM'
+#!/bin/sh
+case " $* " in
+  *" push "*"HEAD:$SQ_TRUNK "*)
+    if [ ! -e "$SQ_FLAG" ]; then
+      : > "$SQ_FLAG"
+      ( cd "$SQ_OTHER" && "$SQ_REAL_GIT" pull -q origin "$SQ_TRUNK" && MSG_OK=1 "$SQ_REAL_GIT" commit -q --allow-empty -m "[Dev] raced ahead" && "$SQ_REAL_GIT" push -q origin "HEAD:$SQ_TRUNK" ) >/dev/null 2>&1
+    fi ;;
+esac
+exec "$SQ_REAL_GIT" "$@"
+SHIM
+  chmod +x "$bin/git"
+  kwt="$SB_WORK/.kanban-wt"
+  FPR_PM_OUT="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" PATH="$bin:$PATH" SQ_REAL_GIT="$real" SQ_FLAG="$flag" SQ_OTHER="$SB_TMP/sq-other" SQ_TRUNK="$SB_TRUNK" KIT_PROGRESS_DIR="$SB_TMP/sq-rec" \
+    ./scripts/finish-pr.sh "$id" 2>&1 )"; FPR_PM_RC=$?
+  _fpr_pm_landed
+  [ -e "$flag" ] || _fixture_die "${FUNCNAME[0]}: (c) the shim never saw the landing's push, so no race was run: $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
+  origin_log_has_subject 'raced ahead' || _fixture_die "${FUNCNAME[0]}: (c) the other clone's push did not land first"
+  [ "$FPR_PM_RC" -ne 0 ] || cf "(c) a landing that lost the push race exited 0: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'rebas|Published|pushed' | tr '\n' '|')"
+  [ -z "$FPR_PM_SQUASH" ] || cf "(c) the squash reached origin's trunk after a lost race (rebased onto the new tip, a tree no gate read)"
+  grep -q 'refusal=landing-push-raced' "$SB_TMP/sq-rec"/*.tsv 2>/dev/null || cf "(c) no refusal=landing-push-raced record: $(cat "$SB_TMP/sq-rec"/*.tsv 2>/dev/null | tr '\n' '|')"
+  case "$FPR_PM_OUT" in *"Next: re-run ./scripts/finish-pr.sh $id"*) : ;; *) cf "(c) the refusal's Next is not the re-run: $(printf '%s' "$FPR_PM_OUT" | tail -5 | tr '\n' '|')" ;; esac
+  [ -z "$(git -C "$kwt" log --format=%h "origin/$SB_TRUNK..HEAD" 2>/dev/null)" ] || cf "(c) the board worktree still holds a commit past the trunk, for a later op to publish"
+  gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
+  [ ! -s "$gd/kit-pending" ] || cf "(c) the dropped squash is still recorded for a later op to publish: $(tr '\n' '|' < "$gd/kit-pending")"
+  assert_landing_untouched "(c)" "$id" pg "$FPR_PM_BR" CALLER.txt
+  _fpr_pg_run 983
+  [ "$FPR_PM_RC" -eq 0 ] && [ -n "$FPR_PM_SQUASH" ] || cf "(c) the re-run after the race did not land (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -5 | tr '\n' '|')"
+  teardown
+
+  finish "$L"
 }
 
 # =============================================================================

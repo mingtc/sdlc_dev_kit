@@ -11,16 +11,20 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - **The gate is TWO LAYERS, and this sheet governs both.** The **REVIEW gate** is the **full**
   run, performed by the reviewer on the branch before the landing is requested — **not a narrowed
   run, and not a remembered result** (that phrase scopes to *this* layer). The **LANDING
-  re-check** then runs **immediately before the merge, on the tree that is about to land**, and
-  its floor is the project's **fast, unskippable** subset — a subset the project **declares**, so
+  re-check** then runs **immediately before the merge, on the tree that is about to land**: the
+  branch squashed onto the trunk tip the landing synced to, in a fresh checkout, never the branch tip
+  alone. A branch only behind the trunk is not refused for it: the gate reads what the two make
+  together. Its floor is the project's **fast, unskippable** subset — a subset the project **declares**, so
   it can be neither chosen by the caller nor quietly reduced to nothing.
-  **Which tree each layer reads is not this sheet's to define** — the review gate runs against the
+  **Which checkout each layer uses is not this sheet's to define** — the review gate runs against the
   **work branch** in the reviewer's own checkout, while the board move recording the verdict happens
   in the auxiliary trunk checkout. That split is
   [kanban-worktree.md](kanban-worktree.md) § 1, cited rather than restated so the two sheets cannot
   drift into disagreeing about one moment.
   *Why:* a branch that was green yesterday and a trunk that moved since are two different trees,
-  and only one of them is the one you are shipping — so *something* must run at merge time. But
+  and only one of them is the one you are shipping — so *something* must run at merge time, on
+  that one. For the same reason a push that finds the trunk moved again is refused, not rebased: the tree a
+  rebase makes was never gated, and the re-run gates the one that lands. But
   requiring the full run **twice** buys a second copy of a verdict the review just produced, at a
   cost that gets the re-check deleted. **A sheet that demands the full run at both layers is a
   sheet no adopter can satisfy.**
@@ -38,7 +42,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   Activity note carry the mark.
 - **The gate that runs is the COMMITTED one.** The gate definition in the gate checkout must be
   tracked and free of uncommitted modification, or landing refuses. The checkout need not be on
-  the branch: the pre-merge run reads a fresh tree at the branch tip.
+  the branch: the pre-merge run reads a fresh tree of the squash being landed.
   *Why:* the pre-merge run reads a fresh tree, and the post-merge reading runs in the gate checkout
   only when that checkout is clean (`scripts/finish-pr.sh`'s post-merge block), so neither reads an edited gate; one there is refused
   before anything moves, as a possibly tampered gate a caller may believe judged the landing.
@@ -98,6 +102,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   directory, is not on it. The card mover and
   the slice mover hold the same rule over their own lists.
 - The gate is red ⇒ refuse; report the failure, mutate nothing.
+- The trunk moved between the squash the gate read and its publication ⇒ refuse (`landing-push-raced`), and drop
+  the squash rather than rebase it or leave it for a later operation to publish; the re-run gates what lands then.
 - The branch **introduces** a finding in a board property it touches — a card id, a dependency
   declaration, a register citation, a corpus or register change (`check-board.sh`'s arms `[d]` `[i]`
   `[l]` `[p]` `[r]` `[q]`) ⇒ refuse before any destructive step, naming the finding. The tree read is
@@ -119,7 +125,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   that could not answer, are refused at once and alone. The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
-  That route loses the gate on the branch tip before the merge and the post-merge reading; the move's
+  That route loses the pre-merge gate on the tree that lands and the post-merge reading; the move's
   gate is the one measurement left, taken after the change is already on the trunk.
   The kinds are the built-in ones plus one per line of each file under `process/evidence-kinds.d/`
   **on the trunk**, so a branch cannot add one for its own landing; an added kind is read like
@@ -210,7 +216,8 @@ never meet, and nothing reports the divergence.
 the trunk it landed into has a problem — that is a fact about the **trunk**, not about this
 operation, and reporting it in this operation's own status is the instrument describing its subject
 and itself in one vocabulary ([`../doctrine/instruments.md`](../doctrine/instruments.md) § A.9).
-Report it on its own line, in a form a machine can key on.
+Report it on its own line, in a form a machine can key on. The pre-merge re-check read the tree that
+landed, so such a red is what the full gate sees that the project's fast subset did not.
 
 **That run is a DETECTOR, never a gate — and for a coupled change it is the only reading that can
 finish the proof, provided it reads the trunk.** It cannot abort a merge that has already happened,

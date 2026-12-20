@@ -21,13 +21,16 @@
 #     same race do not retry in step. No pause follows the last attempt.
 #
 # Usage:
-#   git_push_with_retry <repo_dir> <remote> <branch> [max_retries]
+#   git_push_with_retry <repo_dir> <remote> <branch> [max_retries] [--no-rebase]
+# --no-rebase (the landing's, finish-pr.sh through kwt_finalize): a rejection read as a lost race is NOT rebased and retried; it
+# returns 2 with HEAD where it was, because the tree a rebase makes is one no gate read. The caller refuses and the run is repeated.
+# It is an argument, never the environment, so no other caller can inherit it.
 # Once HEAD is pushed it also pushes the agent records (lib/agent-record.sh), and a record the
 # remote refuses never fails the push.
 # <repo_dir> is a working tree (or worktree) with the commit(s) already made on <branch>, which
 # names both the local and remote branch. Returns 0 once pushed; 1 (reason and unlanded commits
 # on stderr) when the bound is exhausted, the initial fetch fails (offline: retrying wastes the
-# bound), or a rebase conflicts.
+# bound), or a rebase conflicts; 2 only under --no-rebase, for a lost race.
 GIT_PUSH_RETRY_MAX="${GIT_PUSH_RETRY_MAX:-5}"   # the bound; a test sets it to exercise the exhaustion (cases/landing-nits.sh).
 
 # Every trunk push also carries the agent records (refs/kit-agent/*), never fatally.
@@ -44,8 +47,12 @@ _gpr_pause() {
 }
 
 git_push_with_retry() {
-  local repo="$1" remote="$2" branch="$3" max="${4:-$GIT_PUSH_RETRY_MAX}"
+  local repo="$1" remote="$2" branch="$3" max="$GIT_PUSH_RETRY_MAX" norebase="" _a
   local attempt=0 pre_head _unlanded
+  shift 3
+  for _a in "$@"; do
+    case "$_a" in --no-rebase) norebase=1 ;; *) max="$_a" ;; esac
+  done
 
   pre_head="$(git -C "$repo" rev-parse HEAD 2>/dev/null)" || {
     echo "Error: git_push_with_retry: '$repo' is not a valid git checkout." >&2
@@ -97,6 +104,14 @@ git_push_with_retry() {
       *) ;;
     esac
 
+    if [ -n "$norebase" ]; then
+      {
+        echo "Error: git_push_with_retry: push to $remote/$branch rejected — not a refusal known to be final, so taken as a lost race: $remote/$branch moved after this commit was made on it."
+        echo "       NOT rebased (--no-rebase): the commit stays where it was made, and nothing was pushed. git said:"
+        printf '%s\n' "$push_err" | sed 's/^/         /'
+      } >&2
+      return 2   # return-class: predicate
+    fi
     echo "Warning: git_push_with_retry: push to $remote/$branch rejected (attempt $attempt/$max) — not a refusal known to be final, so taken as a lost race; fetching + rebasing onto its tip." >&2
     [ "$attempt" -ge "$max" ] || _gpr_pause
 

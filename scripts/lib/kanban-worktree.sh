@@ -1038,15 +1038,27 @@ kwt__clear_absent_copies() {
 #     <remote>/<trunk> so it's current when the operator returns to it.
 # NEVER update-ref a branch checked out in another worktree (it desyncs that
 # worktree's index — makes the operator's checkout look dirty).
+# kwt_finalize [--no-rebase] — the landing's form (finish-pr.sh): a lost race is not rebased (git_push_with_retry --no-rebase), and
+# the commit is DROPPED, not left for the next op's sync to publish: HEAD goes back to <remote>/<trunk> as this op synced it and the
+# record of the commit goes with it. Returns 2 then, and prints nothing more; the caller refuses and names the re-run.
 # ---------------------------------------------------------------------------
 kwt_finalize() {
   # Captured BEFORE the push, only to tell "the retry rebased this op's commit" from "the
   # commit is unreferenced". It is not the operand of the ancestry check below.
-  local pre_head
+  local pre_head norebase="" push_rc=0
+  [ "${1:-}" != "--no-rebase" ] || norebase="--no-rebase"
   pre_head="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
 
   # Through the shared retry wrapper, never a bare push.
-  if ! git_push_with_retry "$KWT" "$KWT_REMOTE" "$DEFAULT_BRANCH"; then
+  git_push_with_retry "$KWT" "$KWT_REMOTE" "$DEFAULT_BRANCH" ${norebase:+"$norebase"} || push_rc=$?
+  if [ "$push_rc" -eq 2 ] && [ -n "$norebase" ]; then
+    # Nothing was pushed and HEAD is the commit this op made: drop it and its record, so no later sync publishes a tree no gate read.
+    git -C "$KWT" reset -q --hard "$KWT_REMOTE/$DEFAULT_BRANCH" >/dev/null 2>&1 || true
+    kwt__pending_prune
+    KWT_UNPUSHED=""
+    return 2   # return-class: relay
+  fi
+  if [ "$push_rc" -ne 0 ]; then
     # A retry that rebased the commit and was then refused leaves HEAD on a commit no record names, so the next sync would refuse where it publishes this one: put it back (the tree is clean).
     if [ -n "$pre_head" ] && [ "$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)" != "$pre_head" ]; then
       git -C "$KWT" reset -q --hard "$pre_head" >/dev/null 2>&1 || true
