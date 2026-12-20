@@ -998,6 +998,7 @@ _pre_rc="$KIT_GATE_RC"
 # The gate ran in a fresh tree of tracked files, so a gate that passes in your checkout and fails here is usually missing what the checkout
 # has installed; POST_MERGE_PREP prepares every fresh tree, and the trunk's declaration is the one read.
 _prep_next="$(kit_prep_hint "$ROLE" "$DEFAULT_BRANCH" "re-run finish-pr.sh")"
+_prep_rc_hint="$(kit_prep_rc_hint "${KIT_GATE_PREP_RC:-0}")"
 case "$KIT_GATE_CLASS" in
   pass)
     if [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; then
@@ -1014,6 +1015,7 @@ case "$KIT_GATE_CLASS" in
     kit_refuse 1 premerge-prep-failed \
       "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh pre-merge worktree — the gate did not run; refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
+      ${_prep_rc_hint:+"$_prep_rc_hint"} \
       "Next: fix the POST_MERGE_PREP command in scripts/config.sh on ${DEFAULT_BRANCH} (it prepares every fresh tree the gate runs in; the operator's act: file it through ./scripts/ask.sh and carry on), then re-run finish-pr.sh." ;;
   stage-failed)
     echo "Error: could not stage ${DEFAULT_BRANCH}'s scripts/verify.sh beside the branch's tree — refusing to merge '${BRANCH}'." >&2
@@ -1359,7 +1361,7 @@ fi
 # RULE-COPIES:END
 echo ""
 echo "Post-merge mechanical check (surfaced, not blocking):"
-PM_TREE=""; PM_HOW=""; PM_FRESH_DIR=""; PM_UNRUNNABLE=""; _pm_sum=""; _pm_failed=""; _pm_hint=""; _pm_dirty=""; _pm_without="without your installed dependencies"
+PM_TREE=""; PM_HOW=""; PM_FRESH_DIR=""; PM_UNRUNNABLE=""; _pm_prep_rc=""; _pm_sum=""; _pm_failed=""; _pm_hint=""; _pm_dirty=""; _pm_without="without your installed dependencies"
 _pm_landed=""
 [ -n "${KWT_LANDED_SHA:-}" ] \
   && _pm_landed="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${KWT_LANDED_SHA}^{commit}" 2>/dev/null || true)"
@@ -1491,6 +1493,7 @@ if [ -n "$PM_UNRUNNABLE" ]; then
   echo "  post-merge verify --quick: COULD NOT RUN — ${PM_UNRUNNABLE}." >&2
   echo "  NOTHING about ${DEFAULT_BRANCH} was measured. This is not a PASS and not a FAIL: run the gate on" >&2
   echo "  ${DEFAULT_BRANCH}${KWT_LANDED_SHA:+ at ${KWT_LANDED_SHA}} in a prepared checkout before calling the landing checked." >&2
+  [ -z "$_pm_prep_rc" ] || kit_prep_rc_hint "$_pm_prep_rc" >&2
   echo "POST_MERGE_GATE: UNRUNNABLE"
 elif [ "$_pm_rc" -eq 0 ]; then
   # The clearing line names the ref and the sha read, as the FAIL line does

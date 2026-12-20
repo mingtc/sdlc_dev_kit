@@ -592,6 +592,20 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
       || cf "(P3) the COULD NOT RUN line does not name POST_MERGE_PREP and its exit status: $(printf '%s\n' "$FPR_PM_OUT" | grep 'COULD NOT RUN' | tr '\n' '|')"
     [ "$(wc -l < "$PM_GATE_LOG" | tr -d ' ')" -eq 1 ] \
       || cf "(P3) the gate ran after the prep failed (it recorded $(wc -l < "$PM_GATE_LOG" | tr -d ' ') runs, expected only the pre-merge one)"
+    case "$FPR_PM_OUT" in *"is usually the shell's"*) cf "(P3) a prep that exited 1 carries the not-found hint" ;; esac
+  fi
+  teardown
+
+  # --- (P3b) a prep whose post-merge run names a command not on PATH (127) -> UNRUNNABLE, and what the shell meant by it
+  _fpr_prep_sandbox 963 "POST_MERGE_PREP='if [ -s \"\$PM_GATE_LOG\" ]; then kit_no_such_command_on_path; fi'"
+  _fpr_prep_dirty 963
+  _fpr_prep_run 963
+  if [ "$FPR_PM_RC" -ne 0 ]; then
+    cf "(P3b) the landing did not complete (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
+  else
+    printf '%s\n' "$FPR_PM_OUT" | grep 'COULD NOT RUN' | grep 'exited 127' >/dev/null \
+      || _control_did_not_run "(P3b) get the post-merge prep to exit 127: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'COULD NOT RUN|POST_MERGE_GATE' | tr '\n' '|')"
+    case "$FPR_PM_OUT" in *"COULD NOT RUN"*"Exit 127 is usually the shell's 'command not found'"*"nvm.sh"*"POST_MERGE_GATE: UNRUNNABLE"*) : ;; *) cf "(P3b) the UNRUNNABLE reading does not say what exit 127 usually means: $(printf '%s' "$FPR_PM_OUT" | tail -10 | tr '\n' '|' | cut -c1-500)" ;; esac
   fi
   teardown
 
@@ -847,9 +861,26 @@ case_finish_pr_premerge_gate_reads_the_tree_that_lands() {
     || cf "(d) the refusal names no next step"
   [ ! -s "$PG_LOG" ] || cf "(d) the gate ran after its preparation failed: $(tr '\n' '|' < "$PG_LOG")"
   [ -z "$FPR_PM_SQUASH" ] || cf "(d) the squash reached origin's trunk"
+  case "$FPR_PM_OUT" in *"POST_MERGE_PREP exited 1 in the fresh pre-merge worktree"*) : ;; *) cf "(d) the refusal does not name the prep's status: $(printf '%s' "$FPR_PM_OUT" | grep -F 'POST_MERGE_PREP' | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$FPR_PM_OUT" in *"is usually the shell's"*) cf "(d) a prep that exited 1 carries the not-found hint" ;; esac
   teardown
 
-  finish "finish-pr.sh: the pre-merge gate runs in a fresh worktree of the tree that lands, so a clean red branch is refused (a), an uncommitted edit (b) or an untracked file (c) in the gate checkout cannot green it, and the declared POST_MERGE_PREP prepares that tree and refuses the landing when it fails (d)"
+  # (d2) a prep naming a command not on PATH (127) and (d3) a file that is not executable (126): the refusal names the status, says what
+  # the shell meant by it, and shows the declaration loading a profile's toolchain itself
+  local pg_rc pg_cmd
+  for pg_rc in 127 126; do
+    case "$pg_rc" in 127) pg_cmd="kit_no_such_command_on_path" ;; 126) pg_cmd="/dev/null" ;; esac
+    _fpr_pg_sandbox 978 "POST_MERGE_PREP='$pg_cmd'"
+    : > "$SB_WORK/stray.txt"
+    _fpr_pg_run 978
+    [ "$FPR_PM_RC" -ne 0 ] || cf "(d, $pg_rc) a prep that exited $pg_rc did not stop the pre-merge gate"
+    case "$FPR_PM_OUT" in *"POST_MERGE_PREP exited $pg_rc in the fresh pre-merge worktree"*) : ;; *) _control_did_not_run "(d, $pg_rc) get the prep to exit $pg_rc: $(printf '%s' "$FPR_PM_OUT" | grep -F 'POST_MERGE_PREP' | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$FPR_PM_OUT" in *"Exit $pg_rc is usually the shell's"*"non-interactive  sh -c, which loads no profile"*"nvm.sh"*"Next: "*) : ;; *) cf "(d, $pg_rc) the refusal does not say what exit $pg_rc usually means and how the declaration loads a toolchain, before its Next: $(printf '%s' "$FPR_PM_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+    [ -z "$FPR_PM_SQUASH" ] || cf "(d, $pg_rc) the squash reached origin's trunk"
+    teardown
+  done
+
+  finish "finish-pr.sh: the pre-merge gate runs in a fresh worktree of the tree that lands, so a clean red branch is refused (a), an uncommitted edit (b) or an untracked file (c) in the gate checkout cannot green it, and the declared POST_MERGE_PREP prepares that tree and refuses the landing when it fails, naming its status (d), and for 127 and 126 what the shell meant by it"
 }
 
 # =============================================================================
@@ -4273,7 +4304,14 @@ case_move_to_qa_complete_without_a_landing_runs_the_gate_on_the_trunk_tip() {
   _mvg_config "POST_MERGE_PREP='exit 1'"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 704
-  _mvg_refused "(e5) a failing POST_MERGE_PREP" 704 "$idd-seam.md" "POST_MERGE_PREP failed" "POST_MERGE_PREP command in scripts/config.sh"
+  _mvg_refused "(e5) a failing POST_MERGE_PREP" 704 "$idd-seam.md" "POST_MERGE_PREP exited 1" "POST_MERGE_PREP command in scripts/config.sh"
+  case "$MVG_OUT" in *"is usually the shell's"*) cf "(e5) a prep that exited 1 carries the not-found hint" ;; esac
+  # (e5b) the trunk's POST_MERGE_PREP names a command not on PATH: the refusal names 127 and what the shell meant by it
+  _mvg_config "POST_MERGE_PREP='kit_no_such_command_on_path'"
+  origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
+  _mvg_run 704
+  _mvg_refused "(e5b) a POST_MERGE_PREP not on PATH" 704 "$idd-seam.md" "POST_MERGE_PREP exited 127" "POST_MERGE_PREP command in scripts/config.sh"
+  case "$MVG_OUT" in *"Exit 127 is usually the shell's 'command not found'"*"nvm.sh"*"Next: "*) : ;; *) cf "(e5b) the refusal does not say what exit 127 usually means before its Next: $(printf '%s' "$MVG_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   _mvg_config "POST_MERGE_PREP=''"
   # (e6) the gate's fresh worktree cannot be made: a git shim fails only that one `worktree add`.
   mkdir -p "$SB_TMP/shim"

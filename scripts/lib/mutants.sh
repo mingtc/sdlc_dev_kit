@@ -317,7 +317,7 @@ _mut_static() {
 _mut_armed() {
   local repo="$1" trunk="$2" id="$3" rev="$4" tmp="$5" cmd="$6" prep="$7" cg="$8" tg="$9" card_file="${10}" mdir="${11}"
   local blob path p ac boundary expect lines per_ac bad="" ids pass_ids waived="" counts="" n_total=0 line row v a d
-  local tree="$tmp/tree" t0 t1 base_s lim bout rc survivors="" wrong="" n_killed=0 nm before
+  local tree="$tmp/tree" t0 t1 base_s lim bout rc survivors="" wrong="" n_killed=0 nm before prc phint
   _mut_static "$repo" "$trunk" "$tmp" "$tg" "$card_file" full
   bad="$(cat "$tmp/bad")"; waived="$(cat "$tmp/waived")"; n_total="$(cat "$tmp/ntotal")"
   GIT_CEILING_DIRECTORIES="$(cd "$tmp" && pwd -P)"; export GIT_CEILING_DIRECTORIES
@@ -340,9 +340,13 @@ _mut_armed() {
   if git -C "$repo" cat-file -e "$trunk:scripts/verify.sh" 2>/dev/null; then
     mkdir -p "$tree/scripts"; git -C "$repo" show "$trunk:scripts/verify.sh" > "$tree/scripts/verify.sh" 2>/dev/null && chmod +x "$tree/scripts/verify.sh"
   fi
-  if [ -n "$prep" ] && ! ( cd "$tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1; then
+  prc=0
+  [ -z "$prep" ] || ( cd "$tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1 || prc=$?
+  if [ "$prc" -ne 0 ]; then
+    phint="$(kit_prep_rc_hint "$prc")"
     kit_refuse 1 mutant-check-could-not-run \
-      "Error: POST_MERGE_PREP failed in the export of ${rev:0:9}, so the mutants did not run." \
+      "Error: POST_MERGE_PREP exited ${prc} in the export of ${rev:0:9}, so the mutants did not run." \
+      ${phint:+"$phint"} \
       "Next: fix POST_MERGE_PREP in scripts/config.sh on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run ${_MUT_RERUN:-finish-pr.sh}. NOTHING WAS CHANGED."
   fi
   bout="$tmp/baseline.out"; t0="$(date +%s)"

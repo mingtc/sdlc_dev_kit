@@ -165,6 +165,33 @@ case_finish_pr_mutant_red_baseline_is_could_not_run() {
   teardown
 }
 
+# A POST_MERGE_PREP that fails in the export is refused with its status: exit 1 plain (a), and a command not on PATH (127) with what the
+# shell meant by it and how the declaration loads a profile's toolchain itself (b). The mutant runs come before the pre-merge gate, so this
+# refusal is the first a failing prep meets.
+case_finish_pr_mutant_prep_failure_names_its_status_and_what_127_means() {
+  cf_reset
+  local id v prep
+  for v in a b; do
+    make_sandbox
+    id="$SB_PREFIX-779"
+    case "$v" in a) prep="exit 1" ;; b) prep="kit_no_such_command_on_path" ;; esac
+    _mz_world "$id"
+    grep -v '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.sh" || true
+    printf "POST_MERGE_PREP='%s'\n" "$prep" >> "$SB_TMP/config.sh"
+    cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+    _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
+    _mz_commit_trunk "$id"; _mz_branch "$id"; _mz_land "$id" "$v"
+    _mz_refused mutant-check-could-not-run "$v" "a failing POST_MERGE_PREP"
+    case "$v" in
+      a) case "$MZ_OUT" in *"POST_MERGE_PREP exited 1 in the export"*) : ;; *) cf "(a) the refusal does not name the prep's status: $(printf '%s' "$MZ_OUT" | grep -F 'POST_MERGE_PREP' | tr '\n' '|' | cut -c1-300)" ;; esac
+         case "$MZ_OUT" in *"is usually the shell's"*) cf "(a) a prep that exited 1 carries the not-found hint" ;; esac ;;
+      b) case "$MZ_OUT" in *"POST_MERGE_PREP exited 127 in the export"*"Exit 127 is usually the shell's 'command not found'"*"nvm.sh"*"Next: "*) : ;; *) cf "(b) the refusal does not name 127 and what the shell meant by it before its Next: $(printf '%s' "$MZ_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac ;;
+    esac
+    teardown
+  done
+  finish "finish-pr.sh refuses a POST_MERGE_PREP that fails in the mutant export with its exit status (a), and for 127 with what the shell meant by it (b)"
+}
+
 # An unusable mutant is refused with its reason, and one may not touch a test
 case_finish_pr_mutant_unusable_refuses() {
   cf_reset

@@ -1078,6 +1078,23 @@ kit_prep_hint() {
     "       then ${3}."
 }
 
+# kit_prep_rc_hint <status> — printed beside a POST_MERGE_PREP that exited 127 or 126, the statuses the shell gives a command it could not find or
+# could not execute; nothing for any other status. A command's own `exit 127` gives the same status, hence "usually". The value is a shell program run
+# by a non-interactive `sh -c`, which reads no profile, so a toolchain a profile loads is not there unless the declaration loads it itself.
+kit_prep_rc_hint() {
+  local what
+  case "$1" in
+    127) what="the shell's 'command not found': a command in the declaration is not on PATH" ;;
+    126) what="the shell's 'found but not executable': a command in the declaration is a file without its executable bit" ;;
+    *) return 0 ;;
+  esac
+  printf '%s\n' \
+    "       Exit ${1} is usually ${what}." \
+    "       POST_MERGE_PREP runs in a non-interactive  sh -c, which loads no profile, so a toolchain your profile loads (nvm, for" \
+    "       one) is not loaded there. The declaration may carry the load itself, as this line of scripts/config.sh does:" \
+    "         POST_MERGE_PREP='. \"\$HOME/.nvm/nvm.sh\" && npm ci'"
+}
+
 # kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role> — the gate on the trunk tip, for a move
 # to qa_complete/ that no finish-pr.sh landing vouches for (a change squash-merged by hand, a direct-to-trunk close).
 # It runs the measurement of kit_gate_run on <trunk-rev>. Exit 0 passes. 1 (or any other status) is a red, 2 a runner that did not
@@ -1095,13 +1112,15 @@ kit_trunk_gate_check() {
   else
     kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --banner "Trunk gate (blocking): scripts/verify.sh --quick, run in a fresh worktree at ${tip:0:9}"
   fi
+  KIT_GATE_PREP_HINT="$(kit_prep_rc_hint "$KIT_GATE_PREP_RC")"
   case "$KIT_GATE_CLASS" in
     pass) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
     unavailable) kit_refuse 1 qa-complete-gate-tree-unavailable \
         "Error: ${id} cannot move to qa_complete/: could not make a fresh worktree at ${tip:0:9}, the trunk tip, to run the gate in." \
         "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
-        "Error: POST_MERGE_PREP failed in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
+        "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
+        ${KIT_GATE_PREP_HINT:+"$KIT_GATE_PREP_HINT"} \
         "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in; the operator's act: file it through ./scripts/ask.sh and carry on), then re-run the move. NOTHING WAS CHANGED." ;;
     runner-absent) kit_refuse 1 qa-complete-gate-runner-absent \
         "Error: the trunk at ${tip:0:9} has no executable scripts/verify.sh, so the gate did not run and ${id} cannot move to qa_complete/." \
