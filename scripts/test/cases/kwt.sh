@@ -93,6 +93,209 @@ SHIM
 }
 
 # =============================================================================
+# CASE — A BOARD LOCK THAT RECORDS NO HOLDER IS REAPED BY AGE, AND A YOUNG ONE IS LEFT AND NAMES ITS AGE.
+# kwt_lock makes the lock with mkdir and then stamps info; a holder killed between the two left a lock with no info, which
+# kwt__lock_abandoned never read as abandoned (no pid, host or epoch), while the refusal said age would reap it and to leave it
+# alone. The lock directory's own time is now the age when info gives no number. `touch -t` sets that time, on GNU and BSD alike.
+#   (a) no info, created long ago: the next move reaps it and lands;  (b) an info from another host whose epoch is not a number,
+#   long ago: reaped;  (c) CONTROL: a fresh lock with no info is left in place, and the refusal names its age and prints no removal;
+#   (d) an old lock with no info that the reaper cannot remove: the refusal says so and prints the removal, the operator's act.
+# =============================================================================
+case_a_board_lock_that_records_no_holder_is_reaped_by_age_and_a_young_one_names_its_age() {
+  cf_reset
+  local L="a board lock with no holder recorded is reaped once old by the lock directory's time, a young one stays and the refusal names its age, and one the reaper cannot remove prints the removal"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local a="$SB_PREFIX-881" b="$SB_PREFIX-882" c="$SB_PREFIX-883" d="$SB_PREFIX-884" out rc lock="$SB_WORK/.kanban-wt.lock"
+  seed_issue todo "$a" unstamped chore "A card behind a lock with no info"
+  seed_issue todo "$b" corrupt chore "A card behind another host's lock with no epoch"
+  seed_issue todo "$c" young chore "A card behind a fresh lock with no info"
+  seed_issue todo "$d" stuck chore "A card behind a lock the reaper cannot remove"
+  publish_sandbox
+
+  # (a) no info, created long ago.
+  mkdir "$lock" && touch -t 200001010000 "$lock" || _fixture_die "${FUNCNAME[0]}: (a) could not plant an old lock with no info"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KWT_LOCK_WAIT=3 ./scripts/move-issue.sh "$a" in_progress --role Dev --note "past a lock with no info" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) an old lock with no info was not reaped (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'looked abandoned' >/dev/null || cf "(a) the op did not say it reaped the lock: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/in_progress/$a-unstamped.md" || cf "(a) the card did not reach in_progress/ on the trunk"
+  [ ! -e "$lock" ] || cf "(a) the lock is still there after the op ended"
+  rm -rf "$lock"   # a lock (a) left must not stand in for (b)'s
+
+  # (b) another host's info with an epoch that is not a number, long ago.
+  mkdir "$lock" && printf 'pid=999999\nepoch=x\nhost=elsewhere.invalid\ntoken=x\n' > "$lock/info" && touch -t 200001010000 "$lock" \
+    || _fixture_die "${FUNCNAME[0]}: (b) could not plant the lock"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KWT_LOCK_WAIT=3 ./scripts/move-issue.sh "$b" in_progress --role Dev --note "past a corrupt lock" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) an old other-host lock with no usable epoch was not reaped (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "progress/in_progress/$b-corrupt.md" || cf "(b) the card did not reach in_progress/ on the trunk"
+  rm -rf "$lock"
+
+  # (c) CONTROL: a fresh lock with no info.
+  mkdir "$lock" || _fixture_die "${FUNCNAME[0]}: (c) could not plant a fresh lock"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KWT_LOCK_WAIT=1 KWT_LOCK_STALE=120 ./scripts/move-issue.sh "$c" in_progress --role Dev --note "behind a fresh lock" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(c) a fresh lock with no info was reaped: a holder between its mkdir and its stamp would lose its lock"
+  [ -d "$lock" ] || cf "(c) the fresh lock is gone"
+  printf '%s\n' "$out" | grep -F 'UNRECORDED' >/dev/null || cf "(c) the refusal does not say the holder is unrecorded: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -E "created [0-9]+s ago, by the lock directory's time" >/dev/null || cf "(c) the refusal does not name the lock's age by the directory's time: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'rm -rf' >/dev/null && cf "(c) a fresh lock is offered for removal: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  rm -rf "$lock"
+
+  # (d) an old lock with no info that the reaper cannot remove (a directory inside it that cannot be emptied).
+  if [ "$(id -u)" = 0 ]; then
+    : # root removes it whatever the modes say: no row
+  else
+    mkdir -p "$lock/held" && : > "$lock/held/f" && chmod 555 "$lock/held" && touch -t 200001010000 "$lock" \
+      || _fixture_die "${FUNCNAME[0]}: (d) could not plant a lock the reaper cannot remove"
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KWT_LOCK_WAIT=2 ./scripts/move-issue.sh "$d" in_progress --role Dev --note "behind a stuck lock" 2>&1 )" || rc=$?
+    [ "$rc" -ne 0 ] || cf "(d) the op moved past a lock that is still there"
+    printf '%s\n' "$out" | grep -F 'records no holder' | grep -F 'yet the reaper did not remove it' >/dev/null || cf "(d) the refusal does not say the reaper could not remove an unrecorded lock: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-500)"
+    [ "$(printf '%s\n' "$out" | grep -c 'looked abandoned')" -le 1 ] || cf "(d) the reap warning repeats once a second: $(printf '%s\n' "$out" | grep -c 'looked abandoned') times"
+    printf '%s\n' "$out" | grep -E "rm -rf '[^']*\.kanban-wt\.lock'" >/dev/null || cf "(d) the refusal prints no removal command: $(printf '%s' "$out" | grep -F 'Next:' | tail -1 | cut -c1-400)"
+    printf '%s\n' "$out" | grep -F 'leave' | grep -F 'alone' >/dev/null && cf "(d) the refusal still says to leave a lock the reaper cannot remove alone"
+    chmod 755 "$lock/held"; rm -rf "$lock"
+  fi
+  finish "$L"
+  teardown
+}
+
+# _nk_before_commit_shim <dir> — a git that, the first time it is asked to commit in the board worktree, sends TERM to its parent
+# (the op) and fails, so the op ends after it staged its change and before any commit; every other call is the real git.
+_nk_before_commit_shim() {
+  mkdir -p "$1"
+  cat > "$1/git" <<'SHIM'
+#!/bin/sh
+case " $* " in
+  *.kanban-wt*" commit "*)
+    if [ ! -e "$NK_FLAG" ]; then
+      : > "$NK_FLAG"
+      kill -TERM "$PPID"
+      exit 1
+    fi ;;
+esac
+exec "$NK_REAL_GIT" "$@"
+SHIM
+  chmod +x "$1/git"
+}
+
+# _nk_put_back <label> <out> <rc> — the assertions every signal row makes: the op did not succeed, the board worktree holds no
+# uncommitted tracked change, it said so, and the lock is released.
+_nk_put_back() {
+  [ -e "$NK_FLAG" ] || _fixture_die "${FUNCNAME[1]}: ($1) the shim never saw the board commit, so no TERM was sent"
+  [ "$3" -ne 0 ] || cf "($1) the op ended by TERM before its commit exited 0"
+  [ -z "$(git -C "$SB_WORK/.kanban-wt" status --porcelain --untracked-files=no 2>/dev/null)" ] \
+    || cf "($1) the board worktree still holds the op's uncommitted change: $(git -C "$SB_WORK/.kanban-wt" status --porcelain --untracked-files=no | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$2" | grep -F 'put back as its sync left it' >/dev/null || cf "($1) the op did not say it put the board worktree back: $(printf '%s' "$2" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  [ ! -d "$SB_WORK/.kanban-wt.lock" ] || cf "($1) the lock is still there after the op ended"
+}
+
+# =============================================================================
+# CASE — A BOARD OP ENDED BEFORE ITS COMMIT PUTS THE BOARD WORKTREE BACK, AND NEVER STATE IT FOUND.
+# A TERM between an op's first write into the board worktree (a git mv, a copied path) and its commit left that change staged, and
+# every later board op refused kanban-sync-dirty, whose Next gave only hand routes. kwt_unlock now resets the board worktree on the way
+# out when the op's own sync left it clean; a sync that refused over what it found never arms that, and the refusal names --discard-dirty.
+#   (a) move-issue.sh, (b) subtask.sh move, (c) register-commit.sh: ended before the commit, the worktree is clean, the lock released,
+#   nothing reached the trunk, and the next op lands without --discard-dirty;  (d) CONTROL: dirt made before an op is refused and left
+#   exactly as it was, and the Next names --discard-dirty for move-issue.sh and the four commands for archive.sh, which does not take it;
+#   the flag then clears it;  (e) CONTROL: finish-pr.sh ended after its squash is still put back by its own _squash_reset, before
+#   kwt_unlock, which then finds nothing to drop.
+# =============================================================================
+case_a_board_op_ended_before_its_commit_puts_the_board_worktree_back_and_never_state_it_found() {
+  cf_reset
+  local L="a board op ended by TERM before its commit leaves the board worktree as its sync left it and the next op lands, dirt made before an op is refused and kept with a Next naming --discard-dirty, and finish-pr.sh's squash reset is unchanged"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  mkdir -p "$SB_WORK/.claude/templates" "$SB_WORK/docs"
+  cp -R "$REAL_REPO_ROOT/.claude/templates/." "$SB_WORK/.claude/templates/"
+  printf 'one\n' > "$SB_WORK/docs/a.md"
+  local id="$SB_PREFIX-885" id2="$SB_PREFIX-886" pid="$SB_PREFIX-887" out rc bin="$SB_TMP/nk-before-commit" real kw="$SB_WORK/.kanban-wt" dirt
+  seed_issue todo "$id" halfmove chore "A card whose move is ended before its commit"
+  seed_issue todo "$id2" afterdirt chore "A card moved over dirt made before the op"
+  seed_issue todo "$pid" parent chore "A parent whose slice move is ended before its commit"
+  publish_sandbox
+  real="$(command -v git)"
+  _nk_before_commit_shim "$bin"
+
+  # (a) move-issue.sh
+  NK_FLAG="$SB_TMP/nk-flag-a"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK PATH="$bin:$PATH" NK_REAL_GIT="$real" NK_FLAG="$NK_FLAG" ./scripts/move-issue.sh "$id" in_progress --role Dev --note "ended before its commit" 2>&1 )" || rc=$?
+  _nk_put_back a "$out" "$rc"
+  origin_has_path "progress/todo/$id-halfmove.md" || cf "(a) the card left todo/ on the trunk although the move was ended before its commit"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "the move again" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) the next move was refused (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "progress/in_progress/$id-halfmove.md" || cf "(a) the next move did not reach in_progress/ on the trunk"
+
+  # (b) subtask.sh move. Each row starts from a clean board worktree, so a row that fails cannot abort the next one's set-up.
+  git -C "$kw" reset -q --hard HEAD >/dev/null 2>&1
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/subtask.sh new "$pid" s1 slice --title "A slice" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: (b) subtask.sh new exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  NK_FLAG="$SB_TMP/nk-flag-b"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK PATH="$bin:$PATH" NK_REAL_GIT="$real" NK_FLAG="$NK_FLAG" ./scripts/subtask.sh move "$pid-s1" in_progress --role Dev --note "ended before its commit" 2>&1 )" || rc=$?
+  _nk_put_back b "$out" "$rc"
+  origin_has_path "progress/subtasks/$pid/todo/$pid-s1-slice.md" || cf "(b) the slice left todo/ on the trunk although its move was ended before its commit"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/subtask.sh move "$pid-s1" in_progress --role Dev --note "the move again" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) the next slice move was refused (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+
+  # (c) register-commit.sh
+  git -C "$kw" reset -q --hard HEAD >/dev/null 2>&1
+  git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
+  printf 'two\n' >> "$SB_WORK/docs/a.md"
+  NK_FLAG="$SB_TMP/nk-flag-c"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK PATH="$bin:$PATH" NK_REAL_GIT="$real" NK_FLAG="$NK_FLAG" ./scripts/register-commit.sh --role PM --message "ended before its commit" docs/a.md 2>&1 )" || rc=$?
+  _nk_put_back c "$out" "$rc"
+  [ "$(git -C "$SB_ORIGIN" show "$SB_TRUNK:docs/a.md" 2>/dev/null)" = one ] || cf "(c) the trunk's docs/a.md changed although the landing was ended before its commit"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "the landing again" docs/a.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) the next register-commit.sh was refused (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+
+  # (d) CONTROL: dirt made before the op is the op's to refuse over and leave.
+  git -C "$kw" reset -q --hard HEAD >/dev/null 2>&1
+  dirt="progress/todo/$id2-afterdirt.md"
+  [ -f "$kw/$dirt" ] || _fixture_die "${FUNCNAME[0]}: (d) no $dirt in the board worktree to dirty"
+  printf 'a hand edit made before the op\n' >> "$kw/$dirt"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id2" in_progress --role Dev --note "over dirt" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) the move ran over dirt made before it"
+  printf '%s\n' "$out" | grep -F 'uncommitted tracked changes' >/dev/null || cf "(d) the move did not refuse over the dirt (kanban-sync-dirty): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  git -C "$kw" diff -- "$dirt" 2>/dev/null | grep -F 'a hand edit made before the op' >/dev/null || cf "(d) the dirt made before the op is gone: the op reset state it found"
+  printf '%s\n' "$out" | grep -F 'put back as its sync left it' >/dev/null && cf "(d) the refused op says it put the board worktree back"
+  printf '%s\n' "$out" | grep -F 're-run this same command with --discard-dirty' >/dev/null || cf "(d) the refusal's Next does not name --discard-dirty for move-issue.sh: $(printf '%s' "$out" | grep -F 'no other lane' | cut -c1-300)"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ARCHIVE_ROLE=PM ./scripts/archive.sh --apply 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -F 'uncommitted tracked changes' >/dev/null || cf "(d) archive.sh --apply did not refuse over the dirt: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'this command does not take --discard-dirty; move-issue.sh, finish-pr.sh, register-commit.sh and subtask.sh do' >/dev/null \
+    || cf "(d) archive.sh's refusal does not name the commands that take --discard-dirty: $(printf '%s' "$out" | grep -F 'no other lane' | cut -c1-300)"
+  git -C "$kw" diff -- "$dirt" 2>/dev/null | grep -F 'a hand edit made before the op' >/dev/null || cf "(d) archive.sh reset the dirt it found"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id2" in_progress --role Dev --note "over dirt, discarded" --discard-dirty 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) the named route, the same command with --discard-dirty, was refused (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  teardown
+
+  # (e) CONTROL: finish-pr.sh ended after its squash.
+  make_sandbox
+  local fp="$SB_WORK/scripts/finish-pr.sh" bin2="$SB_TMP/nk-squash"
+  seed_issue dev_complete "$SB_PREFIX-888" squashterm chore "A landing ended after its squash" "feature/$SB_PREFIX-888-squashterm"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-888" squashterm SQUASHTERM.txt
+  real="$(command -v git)"
+  mkdir -p "$bin2"
+  cat > "$bin2/git" <<'SHIM'
+#!/bin/sh
+case " $* " in
+  *.kanban-wt*" merge --squash "*)
+    "$NK_REAL_GIT" "$@"; rc=$?
+    kill -TERM "$PPID"
+    exit $rc ;;
+esac
+exec "$NK_REAL_GIT" "$@"
+SHIM
+  chmod +x "$bin2/git"
+  rc=0; out="$( cd "$SB_WORK" && env PATH="$bin2:$PATH" NK_REAL_GIT="$real" "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-888" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(e) the landing ended by TERM exited 0"
+  [ -z "$(git -C "$SB_WORK/.kanban-wt" status --porcelain 2>/dev/null)" ] || cf "(e) the board worktree holds the squash's staged change"
+  printf '%s\n' "$out" | grep -F 'put back as its sync left it' >/dev/null && cf "(e) kwt_unlock found the squash to drop: finish-pr.sh's own _squash_reset did not run first"
+  [ ! -d "$SB_WORK/.kanban-wt.lock" ] || cf "(e) the board lock was not released"
+  git -C "$SB_ORIGIN" ls-tree --name-only -r "$SB_TRUNK" 2>/dev/null | grep -x 'SQUASHTERM.txt' >/dev/null && cf "(e) the change reached the trunk although the landing was ended before its commit"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE FAILED-PUBLISH TEXT AND THE UNPUSHED-COMMIT REFUSAL NAME THE ROUTE THAT DISCARDS AN OP'S OWN COMMIT.
 # After a push that failed, the only named routes were a hand rebase and `ask`; the command that lets a re-run succeed,
 # `reset --hard <remote>/<trunk>` on the board worktree, was never printed, so a successor stalled on a commit that was

@@ -218,6 +218,13 @@ kwt__mtime() {
 # Set true by a consumer's --discard-dirty: kwt_sync then resets over uncommitted tracked
 # changes instead of aborting.
 KWT_DISCARD_DIRTY=false
+# Set true, after sourcing this file, by a consumer that takes --discard-dirty: kwt_sync's dirty refusal then names the flag
+# for the command that was run, and otherwise names the commands that take it. A declaration, not a knob.
+KWT_TAKES_DISCARD=false
+# Set true by kwt_sync once the board worktree is as the sync left it (clean, or reset by --discard-dirty), and cleared by
+# kwt_unlock. While it is true and the lock is held, anything uncommitted in the board worktree was written by this op, and
+# kwt_unlock puts it back. A sync that refused over what it found never sets it. A report for kwt_unlock, not a knob.
+KWT_CLEAN_AT_SYNC=false
 
 # Set by kwt_sync: true when it fetched and reset to the tip, false when it proceeded offline
 # on LOCAL state. A report, not a knob; declared so a `set -u` caller may read it.
@@ -330,7 +337,8 @@ KWT_LANDED_SHA=""
 # Echoes "yes" if the CURRENT lock holder is provably abandoned:
 #   - same host + holder PID no longer exists, or exists but began after the lock was taken (the pid
 #     was reused: a live process cannot hold a lock older than itself); or
-#   - cross-host / unknown PID + lock older than KWT_LOCK_STALE.
+#   - cross-host / unknown PID + lock older than KWT_LOCK_STALE, by the epoch info records, or by the lock
+#     directory's time when info gives no number (absent, unreadable, corrupt).
 # Liveness is `kill -0` OR `ps -p`, so another user's live process (EPERM) is not taken for
 # dead; a holder `ps -o stat=` names with a Z has exited and only waits for its parent to reap
 # it, and both probes still answer for it, so it is dead. When ps cannot say, the probes stand.
@@ -367,12 +375,23 @@ kwt__lock_abandoned() {
   if [ -n "$e" ] && [ -z "${e//[0-9]/}" ]; then
     a=$(( $(date +%s) - e ))
     [ "$a" -gt "$KWT_LOCK_STALE" ] && echo yes
+    return 0
+  fi
+  # NO USABLE EPOCH (no info, an unreadable one, or an epoch that is not a number): the lock directory's own time is the age. A holder
+  # claims the lock only after it reads its token back from info (kwt_lock's verify-after-acquire), so such a lock has no living owner
+  # but one in the milliseconds between its mkdir and its stamp, far below KWT_LOCK_STALE. Without this, a holder killed between the two
+  # left a lock nothing reaped, while the refusal said age would. A time the stat cannot read (0) decides nothing.
+  local m
+  m="$(kwt__mtime "$KWT_LOCK")"
+  if [ -n "$m" ] && [ -z "${m//[0-9]/}" ] && [ "$m" -gt 0 ]; then
+    a=$(( $(date +%s) - m ))
+    [ "$a" -gt "$KWT_LOCK_STALE" ] && echo yes
   fi
   return 0
 }
 
 kwt_lock() {
-  local waited=0 myhost tok back
+  local waited=0 myhost tok back reap_err="" reap_failed=false
   myhost="$(hostname 2>/dev/null || echo '?')"
   while true; do
     if mkdir "$KWT_LOCK" 2>/dev/null; then
@@ -403,12 +422,22 @@ kwt_lock() {
       if mkdir "${KWT_LOCK}.reap" 2>/dev/null; then
         # Won the reap claim → re-confirm under the claim and remove the dead lock,
         # then retry the acquire immediately.
+        # A REMOVAL THAT FAILS (a permission, a read-only filesystem) is not retried at once: under `set -e` the bare `rm` ended the op
+        # with rm's own words and no refusal, and without it the loop came straight back here and never counted a second of the wait.
+        # It now falls through to the bounded wait, warns once, and the refusal names the removal as the operator's act.
+        reap_failed=false
         if [ "$(kwt__lock_abandoned)" = "yes" ]; then
-          echo "Warning: kanban lock at $KWT_LOCK looked abandoned — reaping it. If its op was killed during its push, that push may still be in flight, and this op may then refuse (kanban-sync-unpushed) a commit that lands seconds later: re-run once first." >&2
-          rm -rf "$KWT_LOCK"
+          [ -n "$reap_err" ] || echo "Warning: kanban lock at $KWT_LOCK looked abandoned — reaping it. If its op was killed during its push, that push may still be in flight, and this op may then refuse (kanban-sync-unpushed) a commit that lands seconds later: re-run once first." >&2
+          if ! reap_err="$(rm -rf "$KWT_LOCK" 2>&1)" && [ -e "$KWT_LOCK" ]; then
+            reap_failed=true
+            [ "$waited" -gt 0 ] || echo "Warning: the abandoned lock could not be removed: $(printf '%s' "$reap_err" | head -2 | tr '\n' ' ')" >&2
+            reap_err="${reap_err:-rm -rf failed}"
+          else
+            reap_err=""
+          fi
         fi
         rmdir "${KWT_LOCK}.reap" 2>/dev/null || rm -rf "${KWT_LOCK}.reap" 2>/dev/null || true
-        continue
+        [ "$reap_failed" = true ] || continue
       fi
       # The claim is held: a reap in flight, or a claim LEAKED by a crashed reaper. Never
       # `continue` here (a busy-spin): clear a claim older than KWT_REAP_STALE and fall through
@@ -426,26 +455,37 @@ kwt_lock() {
     if [ "$waited" -ge "$KWT_LOCK_WAIT" ]; then
       # NAME THE HOLDER from the info file (contracts/kanban-worktree.md § 3). An absent or
       # unreadable info file is reported as that, not as blanks.
-      local h_pid h_host h_epoch h_age="" h_detail h_next
+      local h_pid h_host h_epoch h_age="" h_mt h_detail h_next
       h_pid="$(sed -n 's/^pid=//p'   "$KWT_LOCK/info" 2>/dev/null | head -1 || true)"
       h_host="$(sed -n 's/^host=//p' "$KWT_LOCK/info" 2>/dev/null | head -1 || true)"
       h_epoch="$(sed -n 's/^epoch=//p' "$KWT_LOCK/info" 2>/dev/null | head -1 || true)"
-      if [ -n "$h_epoch" ] && [ -z "${h_epoch//[0-9]/}" ]; then h_age=$(( $(date +%s) - h_epoch )); fi
+      if [ -n "$h_epoch" ] && [ -z "${h_epoch//[0-9]/}" ]; then
+        h_age=$(( $(date +%s) - h_epoch ))
+      else
+        # No number to read: the age the reaper uses, the lock directory's own time (kwt__lock_abandoned).
+        h_mt="$(kwt__mtime "$KWT_LOCK")"
+        if [ -n "$h_mt" ] && [ -z "${h_mt//[0-9]/}" ] && [ "$h_mt" -gt 0 ]; then h_age=$(( $(date +%s) - h_mt )); fi
+      fi
       h_detail="$(
         if [ -n "$h_pid" ] || [ -n "$h_host" ]; then
-          if [ -n "$h_age" ]; then
+          if [ -n "$h_epoch" ] && [ -z "${h_epoch//[0-9]/}" ]; then
             echo "       Holder: pid ${h_pid:-<unrecorded>} on host ${h_host:-<unrecorded>}, held for ${h_age}s."
           else
-            echo "       Holder: pid ${h_pid:-<unrecorded>} on host ${h_host:-<unrecorded>}, age unknown (epoch '${h_epoch:-<empty>}' is not a number)."
+            echo "       Holder: pid ${h_pid:-<unrecorded>} on host ${h_host:-<unrecorded>}; its epoch '${h_epoch:-<empty>}' is not a number, so its age is the lock directory's: ${h_age:-unknown}${h_age:+s}."
           fi
           echo "       If that host is this one, check it (the operator's act: file it through ./scripts/ask.sh and carry on):  ps -p ${h_pid:-<pid>}"
         else
           echo "       Holder: UNRECORDED — $KWT_LOCK/info is absent or unreadable, which usually means a"
           echo "       holder died between creating the lock and stamping it. The staleness reaper clears"
-          echo "       such a lock only by AGE (${KWT_LOCK_STALE}s), because there is no pid to probe."
+          echo "       such a lock only by AGE (${KWT_LOCK_STALE}s), because there is no pid to probe: it was"
+          echo "       created ${h_age:-<unknown>}${h_age:+s} ago, by the lock directory's time."
         fi
       )"
-      if [ -n "$h_age" ] && [ "$h_age" -gt "$KWT_LOCK_STALE" ]; then
+      if [ "$reap_failed" = true ]; then
+        # The reaper read the lock as abandoned and could not remove it: there is no holder to wait for or to check.
+        # kit-route: rm -rf => the operator's act, named so in this Next:
+        h_next="Next: the lock is abandoned (its holder is gone$([ -n "$h_pid$h_host" ] || printf ', and it records no holder'); ${h_age:-its age unknown}${h_age:+s old}), yet the reaper did not remove it: $(printf '%s' "$reap_err" | head -1). A permission or a read-only filesystem stops the removal. Remove it (the operator's act: file it through ./scripts/ask.sh and carry on) and re-run this same command:  rm -rf $(kwt__sq "$KWT_LOCK")"
+      elif [ -n "$h_age" ] && [ "$h_age" -gt "$KWT_LOCK_STALE" ]; then
         # kit-route: rm -rf => the operator's act, named so in this Next:
         h_next="Next: the lock is ${h_age}s old, longer than a kanban op runs (${KWT_LOCK_STALE}s), and its holder is not provably gone. Check the holder on ${h_host:-its host} (the operator's act: file it through ./scripts/ask.sh and carry on):  ps -p ${h_pid:-<pid>} -o pid,lstart,command  If that is not a kit script still running, remove the lock (the operator's act: file it through ./scripts/ask.sh and carry on) and re-run this same command:  rm -rf $(kwt__sq "$KWT_LOCK")"
       else
@@ -506,6 +546,24 @@ kwt_unlock() {
     fi
   fi
   KWT_COMMITTING_FROM=""
+  # AN OP ENDED BEFORE ITS COMMIT PUTS THE BOARD WORKTREE BACK (a move is all-or-nothing: contracts/board-mover.md § 2). Its own sync
+  # left the worktree clean under this lock, so anything uncommitted in it now is this op's half-written change (a staged `git mv`, an
+  # appended Activity line, a copied path), which the next op would refuse over. Never state the op found: a sync that refused over it
+  # never set KWT_CLEAN_AT_SYNC. Never while a rebase is stopped. After a commit nothing is uncommitted and this does nothing.
+  # Limit: a hand edit made in the board worktree while the op ran is dropped with it, and a card the mover moved with a plain `mv`
+  # (an untracked one) is not put back, since a reset restores tracked paths only.
+  if [ "$KWT_LOCK_HELD" = "true" ] && [ "$KWT_CLEAN_AT_SYNC" = "true" ] && [ "$_kwt_midrebase" = "false" ] && [ -n "${KWT:-}" ]; then
+    local _kwt_left
+    _kwt_left="$(git -C "$KWT" status --porcelain --untracked-files=no 2>/dev/null || true)"
+    if [ -n "$_kwt_left" ]; then
+      if git -C "$KWT" reset -q --hard HEAD >/dev/null 2>&1; then
+        echo "Note: this op ended before its commit; the kanban worktree is put back as its sync left it, and its own uncommitted change is dropped: $(printf '%s' "$_kwt_left" | tr '\n' ';' | cut -c1-300)" >&2
+      else
+        echo "Warning: this op ended before its commit and could not put the kanban worktree back; the next board op refuses over its uncommitted change (kanban-sync-dirty), whose Next names --discard-dirty." >&2
+      fi
+    fi
+  fi
+  KWT_CLEAN_AT_SYNC=false
   # The op ended with its commit made and no push landed: killed between the two. kwt_finalize
   # reports its own failures and clears this first, so what reaches here was cut off. The same signal can land after a
   # push that succeeded and before kwt_finalize clears it. The remote's tracking ref, which that push updated, then holds
@@ -808,12 +866,21 @@ kwt_sync() {
           echo "$untracked" | sed 's/^/    /'
         fi
       )"
+      # THE FLAG IS THE FIRST ROUTE for an op's own leftover: one the unattended profile allows, where the hand routes below are the
+      # operator's act. Named for this command when it takes the flag (KWT_TAKES_DISCARD), otherwise the commands that do are named.
+      local flag_route
+      if [ "$KWT_TAKES_DISCARD" = "true" ]; then
+        flag_route="re-run this same command with --discard-dirty: it resets over them and goes on."
+      else
+        flag_route="this command does not take --discard-dirty; move-issue.sh, finish-pr.sh, register-commit.sh and subtask.sh do: re-run the op that failed with --discard-dirty, then this command."
+      fi
       # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
       kit_refuse 1 kanban-sync-dirty \
         "Error: the kanban worktree has uncommitted tracked changes — refusing to sync." \
         "$detail" \
         "Next: read the changes above first. A board op leaves uncommitted changes here only when it failed mid-write, so changes you did not see an op fail on are not an op's: ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")." \
-        "      If you saw an op fail mid-write and these are its changes, resolve one of two ways (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run. Keep them — commit AND push (an unpushed commit BLOCKS the next sync until it lands), which publishes them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, unchecked:" \
+        "      If you saw an op of yours fail mid-write, these are its changes, and no other lane runs (--discard-dirty is single-operator only: with a second lane running it can destroy work you never saw): ${flag_route}" \
+        "      Or resolve them by hand, one of two ways (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run. Keep them — commit AND push (an unpushed commit BLOCKS the next sync until it lands), which publishes them to $KWT_REMOTE/$DEFAULT_BRANCH for everyone, unchecked:" \
         "        git -C '$KWT' add -- progress/ && git -C '$KWT' commit -m '…' && git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH" \
         "        (SCOPED TO progress/ ON PURPOSE — 'add -A' in this worktree commits everything in" \
         "         it straight to $DEFAULT_BRANCH, with no branch and no gate in between.)" \
@@ -843,6 +910,7 @@ kwt_sync() {
       # kit-route: git -C '$KWT' push => the operator's act, named so on this line
       echo "         returns (the operator's act: file it through ./scripts/ask.sh and carry on):  git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
     } >&2
+    KWT_CLEAN_AT_SYNC=true
     return 0
   fi
   KWT_SYNCED=true
@@ -892,6 +960,7 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
   fi
 
   git -C "$KWT" reset --hard "$KWT_REMOTE/$DEFAULT_BRANCH" --quiet
+  KWT_CLEAN_AT_SYNC=true
   return 0
 }
 
