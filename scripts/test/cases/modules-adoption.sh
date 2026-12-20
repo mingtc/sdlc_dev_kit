@@ -991,8 +991,11 @@ _mu_trace_last() { awk -F'\t' -v re="$2" '$3 ~ re { n = $1 } END { if (n != "") 
 #   A first run, marked and committed, is finished under the stand-ins that SIGKILL --finish before its Nth write into the
 #   project (the git directory included), for the N _md_kill_points chooses (every write with KIT_TEST_KILL_ALL=1): the
 #   record of its last writes, the archive, process/KIT-MANIFEST, process/KIT-VERSION, the staging, the checklist. After
-#   EACH kill, --finish again exits 0 and reaches the tree an uninterrupted --finish leaves, byte for byte: one archive,
-#   no `-2` beside it, no part file, no record left in the git directory.
+#   EACH kill, --finish again reaches the tree an uninterrupted --finish leaves, byte for byte: one archive, no `-2`
+#   beside it, no part file, no record left in the git directory. It exits 0, except after a kill that followed the
+#   checklist's removal, when the stamp is done and it refuses upgrade-nothing-to-finish, dropping the record.
+#   (stale record) that record left by such a kill, the tree committed and its version then moved on and committed:
+#   --finish refuses upgrade-nothing-to-finish and stamps nothing.
 #   Killed after its last write to process/KIT-MANIFEST, process/KIT-VERSION still names the old kit: the version goes last.
 #   Killed after its record and before the archive, the version edited by hand is still the project's change
 #   (upgrade-target-dirty); killed after the archive, an archive replaced by hand is still another upgrade's record
@@ -1000,7 +1003,7 @@ _mu_trace_last() { awk -F'\t' -v re="$2" '$3 ~ re { n = $1 } END { if (n != "") 
 # =============================================================================
 case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_again() {
   cf_reset
-  local L="kit-upgrade --finish killed before each of its writes in turn is finished by --finish again, reaching the tree an uninterrupted --finish leaves with one archive, no part file and no record left; after such a kill a hand edit of the version is still refused upgrade-target-dirty and a replaced archive upgrade-archive-exists"
+  local L="kit-upgrade --finish killed before each of its writes in turn is finished by --finish again, reaching the tree an uninterrupted --finish leaves with one archive, no part file and no record left (a stale record, outliving the checklist, finishes nothing); after such a kill a hand edit of the version is still refused upgrade-target-dirty and a replaced archive upgrade-archive-exists"
   _mu_reason="$(_mu_example_reason)"; if [ -n "$_mu_reason" ]; then skp_lived "$L" "$_mu_reason"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _mu_subject_ok || { finish "$L"; return; }
@@ -1008,7 +1011,7 @@ case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_agai
   _mu_project_edits; _mu_land "the project's edits to the module"
   _mu_new_version
   _md_make_count_shim
-  local base="$SB_TMP/base" run="$SB_TMP/run" rootp total pts n nr na nm fr arch
+  local base="$SB_TMP/base" run="$SB_TMP/run" rootp total pts n nr na nm nc fr arch
   _mu_up "$SB_WORK"
   [ "$_mu_rc" -eq 0 ] || { cf "(control) the first run exited $_mu_rc: $(_mu_flat)"; finish "$L"; teardown; return; }
   _mu_mark_commit "$SB_WORK"
@@ -1025,18 +1028,39 @@ case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_agai
   [ "$_mu_rc" -eq 0 ] || { cf "(control) the counted --finish exited $_mu_rc: $(_mu_flat)"; finish "$L"; teardown; return; }
   total="$(cat "$SB_TMP/count")"
   pts="$(_md_kill_points "$SB_TMP/trace" "$rootp" 'KIT-VERSION|KIT-MANIFEST|process/upgrades|UPGRADE-CHECKLIST|kit-upgrade')"
+  nc="$(_mu_trace_n "$SB_TMP/trace" rm 'UPGRADE-CHECKLIST')"
+  [ -n "$nc" ] || { cf "(control) the trace holds no removal of the checklist"; nc=999999999; }
   for n in $pts; do
     rm -rf "$run"; cp -R "$base" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
     _mu_fin "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" KILL_COUNT="$SB_TMP/count"
     if [ "$_mu_rc" -ne 137 ]; then cf "(write $n) exit $_mu_rc, want the kill's 137: $(_mu_flat)"; continue; fi
     _mu_fin "$run"
-    if [ "$_mu_rc" -ne 0 ]; then cf "(write $n) --finish again exited $_mu_rc: $(_mu_flat)"; continue; fi
+    if [ "$n" -gt "$nc" ]; then
+      [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-nothing-to-finish)" -ge 1 ] \
+        || { cf "(write $n) killed after the checklist's removal, --finish again exited $_mu_rc, want the refusal upgrade-nothing-to-finish: $(_mu_flat)"; continue; }
+    elif [ "$_mu_rc" -ne 0 ]; then cf "(write $n) --finish again exited $_mu_rc: $(_mu_flat)"; continue; fi
     _md_snap "$run" > "$SB_TMP/run.snap"
     cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(write $n) --finish again did not reach the tree an uninterrupted --finish leaves: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
     [ ! -e "$run/.git/kit-upgrade-finish" ] && [ ! -e "$run/.git/kit-upgrade-finish.part" ] || cf "(write $n) --finish again left its record in the git directory"
   done
   [ "$total" -ge 6 ] || cf "(control) the kill stand-ins counted only $total write(s) in --finish, so the enumeration did not reach its last writes"
-  echo "      (--finish makes $total write(s) into the project; $(printf '%s\n' "$pts" | grep -c .) of them were kill points)"
+  echo "      (--finish makes $total write(s) into the project; $(printf '%s\n' "$pts" | grep -c .) of them were kill points; the checklist's removal is write $nc)"
+
+  # (stale record) a record that outlived the checklist finishes nothing, though the tree has since moved on
+  if [ "$nc" -lt "$total" ]; then
+    rm -rf "$run"; cp -R "$base" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
+    _mu_fin "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$((nc + 1))" KILL_COUNT="$SB_TMP/count"
+    [ "$_mu_rc" -eq 137 ] || cf "(stale record) the kill after the checklist's removal exited $_mu_rc, want 137: $(_mu_flat)"
+    [ -d "$run/.git/kit-upgrade-finish" ] || cf "(stale record) (premise) the kill after the checklist's removal left no record"
+    git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null -C "$run" add -A >/dev/null 2>&1
+    git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null -C "$run" commit -q -m "the upgrade" >/dev/null 2>&1
+    printf '9.9.9\n' > "$run/process/KIT-VERSION"
+    git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null -C "$run" commit -q -am "a later version" >/dev/null 2>&1
+    _mu_fin "$run"
+    [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-nothing-to-finish)" -ge 1 ] || cf "(stale record) --finish with a record that outlived the checklist exited $_mu_rc, want the refusal upgrade-nothing-to-finish: $(_mu_flat)"
+    [ "$(cat "$run/process/KIT-VERSION")" = 9.9.9 ] || cf "(stale record) --finish stamped process/KIT-VERSION from a stale record: '$(cat "$run/process/KIT-VERSION")'"
+    [ ! -e "$run/.git/kit-upgrade-finish" ] || cf "(stale record) the stale record was not dropped"
+  else cf "(control) no write follows the checklist's removal (it is write $nc of $total), so no record can outlive it"; fi
 
   # the version is the last of the two stamp files written
   nm="$(_mu_trace_last "$SB_TMP/trace" 'process/KIT-MANIFEST')"

@@ -839,8 +839,10 @@ if [ "$FINISH" = true ]; then
   # A --finish killed among its last writes left its record: finish those writes from it, and run nothing before them
   # again (every check passed when the record was made, and the staging or the checklist may already be gone). The
   # version and the manifest holding what the record holds are that run's work; any other change to them is still the
-  # project's, and an archive under the record's name that is not its text is still another upgrade's.
-  if fr_ok; then
+  # project's, and an archive under the record's name that is not its text is still another upgrade's. Only while the
+  # checklist is there: it goes after the stamp's writes, so a record that outlived it is stale, and is dropped below
+  # (finishing from it would stamp a tree that has since moved on).
+  if [ -f "$CL" ] && fr_ok; then
     ARCHIVE_REL="$(sed -n '1p' "$FR/archive-name")"
     new_v="$(read_version "$FR/KIT-VERSION")"
     fr_dirty=""
@@ -861,7 +863,8 @@ if [ "$FINISH" = true ]; then
     undo_save
     fr_tail ""
   fi
-  # A record that is not whole was never moved into place, so no write was made from it.
+  # A record that is not whole was never moved into place, so no write was made from it; one left with the checklist
+  # gone is stale (above).
   [ -z "$FR" ] || rm -rf "$FR" "$FR.part" 2>/dev/null
   # The checklist gone while the staging is still there: the first run says the upgrade is staged, so a plain "nothing
   # to finish, start one" sends the two runs back and forth.
@@ -940,7 +943,7 @@ if [ "$FINISH" = true ]; then
   if [ -z "$FR" ] || ! { mkdir "$FR.part" && printf '%s\n' "$ARCHIVE_REL" > "$FR.part/archive-name" \
        && cp "$CL" "$FR.part/archive" && vf_record >> "$FR.part/archive" \
        && cp "$ST/KIT-VERSION" "$FR.part/KIT-VERSION" && cp "$ST/KIT-MANIFEST" "$FR.part/KIT-MANIFEST" \
-       && mv "$FR.part" "$FR"; }; then
+       && [ ! -e "$FR" ] && [ ! -L "$FR" ] && mv "$FR.part" "$FR"; }; then
     [ -z "$FR" ] || rm -rf "$FR.part" 2>/dev/null
     undo_gone; kit_refuse 1 upgrade-write-failed \
       "Error: could not write ${FR:-the record --finish keeps of its last writes, in the git directory}; process/KIT-VERSION, process/KIT-MANIFEST and $ARCHIVE_REL are not written." \

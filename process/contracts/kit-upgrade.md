@@ -196,13 +196,18 @@ there becomes a merge item, and the run says why. Never a guess.
 2. Re-running against the same new kit changes nothing; against another version it refuses.
 3. After finishing: the version and the manifest are the new kit's, the staging is gone, and the
    marked checklist is at `process/upgrades/<from>-to-<to>.md` (`-2`, `-3`, … added when the versions are equal and the name is taken), ending in a section that lists each
-   Action required item as verified or as declared and unverified. A `--finish` killed after its checks is
-   finished by running it again: before its first write it records the archive's name and text and the two files in
-   the git directory, then writes the archive, the manifest and the version last, and a re-run finishes those writes
-   from the record. A first run killed inside a copy leaves the file old or new, never part of one: each file is
-   written beside itself and renamed over it, so its mode bits other than the executable bit come from the umask and a
-   hard link to the old file keeps the old bytes. *Why:* a kill runs no trap, so only an order a re-run can read makes
-   the last writes safe, and the version goes last because every reader takes it as the kit the project runs.
+   Action required item as verified or as declared and unverified. A `--finish` killed after its checks is finished
+   by running it again: before its first write it records the archive's name and text and the two files in the git
+   directory, then writes the archive, the manifest and the version last, and a re-run finishes those writes from the
+   record while the checklist is still there; once the checklist is gone those writes are known done, so the record
+   is dropped and the re-run refuses as it would without one. A first run killed inside a copy leaves the file old or
+   new, never part of one: each file is written beside itself (`<path>.kit-up-part`) and renamed over it. So a
+   replaced file is a new file: it takes the kit copy's mode as the umask allows and belongs to whoever runs the
+   upgrade (its old mode, ownership, ACLs and extended attributes are not kept), a hard link to the old file keeps
+   the old bytes, and a file this user cannot write, or one in a directory this user cannot write, is refused
+   `upgrade-write-failed`. A part file a killed run left is removed when the re-run writes that path again, and stays
+   when it no longer does. *Why:* a kill runs no trap, so only an order a re-run can read makes the last writes safe,
+   and the version goes last because every reader takes it as the kit the project runs.
 4. Against a tree made from the same kit: nothing is written at all.
 5. With a module enabled: the files it placed are the new version's where the project had not edited them,
    `process/MODULES` is true of them, and each file the project edited that the module changed is a checklist
