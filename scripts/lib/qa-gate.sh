@@ -974,7 +974,8 @@ kit_md_row_cell() {
 #                           (a sibling file, because the runner roots itself at its own directory's parent). Without this option the tip's own runner runs.
 #   --prep-line <text>      print this line before POST_MERGE_PREP runs, and let it and the runner print; otherwise both run quiet
 #   --stub <cmd> <dir>      the test seam: <cmd> runs in <dir> in the runner's place, and nothing is measured (--stub-quiet silences it)
-# It sets KIT_GATE_CLASS to pass, unavailable (no tree could be made), prep-failed (KIT_GATE_PREP_RC), stage-failed, runner-absent (the tree
+# It sets KIT_GATE_CLASS to pass, unavailable (no tree could be made), prep-failed (KIT_GATE_PREP_RC; the command in KIT_GATE_PREP_CMD and, for a
+# quiet run, its last lines in KIT_GATE_PREP_TAIL), stage-failed, runner-absent (the tree
 # holds no scripts/verify.sh, or one that is not executable: nothing ran, and the runner's own status is not read), refused (runner
 # status 2), empty-table (exit 2, and `--list` says the table is empty), could-not-run (3) or failed (anything else), and KIT_GATE_RC. It
 # returns 0 whatever the class, so the caller decides; the worktree and the staged runner are gone when it returns, and a TERM, HUP or INT
@@ -989,7 +990,7 @@ _kqg_gate_cleanup() {
 }
 kit_gate_run() {
   local repo="$1" tip="$2" kwt="$3" prefix="$4" tmp="" tree prep runner="" staged="" list rc=0 _kq_t _kq_h _kq_i
-  local banner="" sbanner="" preplabel="" stub="" stubdir="" stubquiet=""
+  local banner="" sbanner="" preplabel="" stub="" stubdir="" stubquiet="" pout=""
   shift 4
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -1001,7 +1002,7 @@ kit_gate_run() {
       *) shift ;;
     esac
   done
-  KIT_GATE_CLASS=""; KIT_GATE_RC=0; KIT_GATE_PREP_RC=0
+  KIT_GATE_CLASS=""; KIT_GATE_RC=0; KIT_GATE_PREP_RC=0; KIT_GATE_PREP_CMD=""; KIT_GATE_PREP_TAIL=""
   if [ -n "$stub" ]; then
     if [ -n "$stubquiet" ]; then
       # shellcheck disable=SC2086  # the test seam's command is word-split on purpose
@@ -1034,8 +1035,15 @@ kit_gate_run() {
     if [ -n "$prep" ]; then
       [ -z "$preplabel" ] || echo "${preplabel}${prep}"
       if [ -n "$preplabel" ]; then ( cd "$tree" && sh -c "$prep" < /dev/null ) || KIT_GATE_PREP_RC=$?
-      else ( cd "$tree" && sh -c "$prep" < /dev/null ) > /dev/null 2>&1 || KIT_GATE_PREP_RC=$?; fi
+      else
+        # its output is kept for the refusal; where the file cannot be made (a full TMPDIR) it goes nowhere, so a failure is the prep's own
+        pout="$tmp/prep.out"; : > "$pout" 2>/dev/null || pout=/dev/null
+        ( cd "$tree" && sh -c "$prep" < /dev/null ) > "$pout" 2>&1 || KIT_GATE_PREP_RC=$?
+      fi
       if [ "$KIT_GATE_PREP_RC" -ne 0 ]; then
+        # a quiet run kept its output out of the caller's stream; its last lines are kept for the refusal, which names the command too
+        KIT_GATE_PREP_CMD="$prep"
+        [ -n "$preplabel" ] || [ "$pout" = /dev/null ] || KIT_GATE_PREP_TAIL="$(tail -n 5 "$pout" 2>/dev/null | cut -c1-300 | sed 's/^/         /' || true)"
         _kqg_gate_cleanup
         eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
         KIT_GATE_CLASS=prep-failed; return 0
@@ -1080,6 +1088,23 @@ kit_prep_hint() {
     "       then ${3}."
 }
 
+# kit_prep_rc_hint <status> — printed beside a POST_MERGE_PREP that exited 127 or 126, the statuses the shell gives a command it could not find or
+# could not execute; nothing for any other status. A command's own `exit 127` gives the same status, hence "usually". The value is a shell program run
+# by a non-interactive `sh -c`, which reads no profile, so a toolchain a profile loads is not there unless the declaration loads it itself.
+kit_prep_rc_hint() {
+  local what
+  case "$1" in
+    127) what="the shell's 'command not found': a command in the declaration is not on PATH" ;;
+    126) what="the shell's 'found but not executable': a command in the declaration is a file without its executable bit" ;;
+    *) return 0 ;;
+  esac
+  printf '%s\n' \
+    "       Exit ${1} is usually ${what}." \
+    "       POST_MERGE_PREP runs in a non-interactive  sh -c, which loads no profile, so a toolchain your profile loads (nvm, for" \
+    "       one) is not loaded there. The declaration may carry the load itself, as this line of scripts/config.sh does:" \
+    "         POST_MERGE_PREP='. \"\$HOME/.nvm/nvm.sh\" && npm ci'"
+}
+
 # kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role> — the gate on the trunk tip, for a move
 # to qa_complete/ that no finish-pr.sh landing vouches for (a change squash-merged by hand, a direct-to-trunk close).
 # It runs the measurement of kit_gate_run on <trunk-rev>. Exit 0 passes. 1 (or any other status) is a red, 2 a runner that did not
@@ -1097,13 +1122,21 @@ kit_trunk_gate_check() {
   else
     kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --banner "Trunk gate (blocking): scripts/verify.sh --quick, run in a fresh worktree at ${tip:0:9}"
   fi
+  local phint pshown
+  phint="$(kit_prep_rc_hint "$KIT_GATE_PREP_RC")"
+  pshown="       The last lines it printed: (none)"
+  [ -z "$KIT_GATE_PREP_TAIL" ] || pshown="       The last lines it printed:
+$KIT_GATE_PREP_TAIL"
   case "$KIT_GATE_CLASS" in
     pass) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
     unavailable) kit_refuse 1 qa-complete-gate-tree-unavailable \
         "Error: ${id} cannot move to qa_complete/: could not make a fresh worktree at ${tip:0:9}, the trunk tip, to run the gate in." \
         "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
-        "Error: POST_MERGE_PREP failed in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
+        "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
+        "       The command, as scripts/config.sh on the trunk declares it: ${KIT_GATE_PREP_CMD}" \
+        "$pshown" \
+        ${phint:+"$phint"} \
         "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in; the operator's act: file it through ./scripts/ask.sh and carry on), then re-run the move. NOTHING WAS CHANGED." ;;
     runner-absent) kit_refuse 1 qa-complete-gate-runner-absent \
         "Error: the trunk at ${tip:0:9} has no executable scripts/verify.sh, so the gate did not run and ${id} cannot move to qa_complete/." \

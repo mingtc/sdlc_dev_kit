@@ -23,7 +23,8 @@
 # Usage:
 #   git_push_with_retry <repo_dir> <remote> <branch> [max_retries] [--no-rebase]
 # --no-rebase (the landing's, finish-pr.sh through kwt_finalize): a rejection read as a lost race is NOT rebased and retried; it
-# returns 2 with HEAD where it was, because the tree a rebase makes is one no gate read. The caller refuses and the run is repeated.
+# returns 2 with HEAD where it was, because the tree a rebase makes is one no gate read. The caller refuses and the run is repeated. A rejection
+# is read as a race only when a re-fetch shows <remote>/<branch> moved; one that leaves it under HEAD is a refusal, and returns 1.
 # It is an argument, never the environment, so no other caller can inherit it.
 # Once HEAD is pushed it also pushes the agent records (lib/agent-record.sh), and a record the
 # remote refuses never fails the push.
@@ -105,8 +106,23 @@ git_push_with_retry() {
     esac
 
     if [ -n "$norebase" ]; then
+      # A LOST RACE IS ONE THE REMOTE SHOWS: re-fetched, $remote/$branch is no longer under this commit. A rejection that leaves it there (a
+      # server hook or a policy whose words the lists above do not name), or a re-fetch that fails, is not a race, and the re-run a race's
+      # caller prints would be refused the same way: it stops as a final refusal does, with git's words.
+      if ! git -C "$repo" fetch "$remote" "$branch" --quiet 2>/dev/null \
+         || git -C "$repo" merge-base --is-ancestor "$remote/$branch" HEAD 2>/dev/null; then
+        {
+          echo "Error: git_push_with_retry: $remote refused the push of HEAD to $branch, and $remote/$branch has not moved (re-fetched, it is still under this commit, or the re-fetch failed), so this is not a lost race — stopping, NOT rebased (--no-rebase). git said:"
+          printf '%s\n' "$push_err" | sed 's/^/         /'
+          echo "       Commits that did NOT land:"
+          git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
+          echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then the push, which is the operator's act:"
+          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+        } >&2
+        return 1   # return-class: internal
+      fi
       {
-        echo "Error: git_push_with_retry: push to $remote/$branch rejected — not a refusal known to be final, so taken as a lost race: $remote/$branch moved after this commit was made on it."
+        echo "Error: git_push_with_retry: push to $remote/$branch rejected — not a refusal known to be final, and $remote/$branch, re-fetched, has moved past this commit's base: a lost race."
         echo "       NOT rebased (--no-rebase): the commit stays where it was made, and nothing was pushed. git said:"
         printf '%s\n' "$push_err" | sed 's/^/         /'
       } >&2

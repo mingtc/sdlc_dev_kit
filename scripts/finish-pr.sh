@@ -89,7 +89,8 @@
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step.
 # --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
-# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0
+# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0; over commits an earlier op recorded and could not
+#            publish, which a real run's sync publishes first, it lists them and stops there, exit 0, publishing nothing
 #   before the blocking pre-merge gate runs, so a clean dry run does not predict that the gate,
 #   or the landing, will pass. The plan ends with a conflict check of the branch against the trunk (a three-way merge into a tree
 #   object, git 2.38 or later): a branch the squash would refuse as squash-conflict is named there, with its conflicting paths.
@@ -194,6 +195,8 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
     # kit-route: git remote set-head => the operator's act, named so in this Next:
     _held_next="Next: fetch the trunk (git fetch ${_held_rem} ${_held_trunk}); if ${_held_trunk} is not your trunk, setting it with
        git remote set-head ${_held_rem} <your-trunk> is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
+    git remote get-url "$_held_rem" >/dev/null 2>&1 || _held_next="Next: this repository has no remote '${_held_rem}', and a repository with no remote cannot land: adding one
+       is the operator's act (process/GIT-HOSTING.md § 3: file it through ./scripts/ask.sh and carry on); then re-run."
   else
     _held_err="Error: the landing tool here is not ${_held_trunk}'s committed copy — these differ from
        ${_held_rem}/${_held_trunk} (changed on this branch or locally, or older than the trunk's):
@@ -440,7 +443,32 @@ fi
 # the issue file, so the branch read sees the current trunk state.
 kwt_lock
 kwt_bootstrap
+KWT_NO_PUBLISH=false; [ "$DRY_RUN" != true ] || KWT_NO_PUBLISH=true
 kwt_sync
+# A DRY RUN PUBLISHES NOTHING: the commits an earlier op recorded and could not publish are what a real run's sync publishes first, so the plan
+# that follows them cannot be read yet, and the dry run reports them and stops.
+if [ "$DRY_RUN" = "true" ] && [ -n "${KWT_WOULD_PUBLISH:-}" ]; then
+  echo "Dry run: the board worktree holds commit(s) an earlier op of this tool made and could not publish to ${KWT_REMOTE}/${DEFAULT_BRANCH}:"
+  printf '%s\n' "$KWT_WOULD_PUBLISH"
+  _dry_then="then runs the landing of ${ISSUE_ID} on the trunk as it is then"
+  if [ -z "${KWT_WOULD_LANDINGS:-}" ]; then
+    echo "  A run without --dry-run publishes them first (its sync does, before anything else), ${_dry_then}."
+  else
+    while IFS=$'\t' read -r _dl_sha _dl_iss _dl_br _dl_what; do
+      [ -n "$_dl_sha" ] || continue
+      if [ "$_dl_what" = published ]; then
+        echo "  Among them is the squash ${_dl_sha:0:9} of ${_dl_iss}'s landing ('${_dl_br}'). ${KWT_REMOTE}/${DEFAULT_BRANCH} has not moved, so a run without --dry-run publishes them all as made, that squash as the tree its gate read, before anything else, unless the push is refused."
+        [ "$_dl_iss" != "$ISSUE_ID" ] || _dry_then="and that squash is ${ISSUE_ID}'s own: once it is published '${BRANCH:-its branch}' has landed, and the run refuses it as already landed, naming the move that records the landing"
+      else
+        echo "  Among them is the squash ${_dl_sha:0:9} of ${_dl_iss}'s landing ('${_dl_br}'). ${KWT_REMOTE}/${DEFAULT_BRANCH} has moved since its gate read it, so a run without --dry-run drops that squash ('${_dl_br}' still holds the work), keeps every other commit and publishes them unless the replay or the push is refused, and names the landing's re-run: ./scripts/finish-pr.sh ${_dl_iss}"
+      fi
+    done <<< "$KWT_WOULD_LANDINGS"
+    echo "  It does that first (its sync does, before anything else), ${_dry_then}."
+  fi
+  echo "  A dry run publishes nothing, so it stops here, before the plan."
+  echo "(dry run — no changes made. Re-run without --dry-run to apply.)"
+  exit 0
+fi
 # THE SQUASH COMMIT IS JUDGED BY THE HOOK IN $KWT, a copy of the trunk; the check above read this checkout's.
 kit_require_role_on_trunk "$KWT" "$ROLE" "${KWT_SYNCED:-false}" "$KWT_REMOTE/$DEFAULT_BRANCH" "the role tag '$ROLE'"
 
@@ -609,11 +637,16 @@ _stk_refuse_if_squashed() {
       if [ -n "$t_pid" ] && [ "$cand_pid" = "$t_pid" ]; then
         # The tip itself is the squash: the branch has landed, and a landing cut short after its push leaves exactly this.
         if [ "$cand" = "$QA_READ_FULL" ]; then
+          # kit-route: git branch -D => the operator's act, named so in this Next:
+          # kit-route: git push ${KWT_REMOTE} --delete => the operator's act, named so in this Next:
           kit_refuse 1 branch-already-landed \
             "Error: '${BRANCH}' has already landed on ${DEFAULT_BRANCH} (as ${t:0:9}): its whole diff is that commit." \
             "       A landing cut short after its push leaves this state: the commit is on ${DEFAULT_BRANCH} and the card is still in dev_complete/." \
             "Next: record the landing, then delete '${BRANCH}' if it is still there:" \
             "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${t} --note '<what the review found>'" \
+            "       The deletes, here and on ${KWT_REMOTE}, are the operator's act: file them through ./scripts/ask.sh and carry on:" \
+            "         git branch -D '${BRANCH}'   # the operator's act" \
+            "         git push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act" \
             "       NOTHING WAS CHANGED."
         fi
         kit_refuse 1 stacked-branch-squashed-base \
@@ -999,6 +1032,7 @@ _pre_rc="$KIT_GATE_RC"
 # The gate ran in a fresh tree of tracked files, so a gate that passes in your checkout and fails here is usually missing what the checkout
 # has installed; POST_MERGE_PREP prepares every fresh tree, and the trunk's declaration is the one read.
 _prep_next="$(kit_prep_hint "$ROLE" "$DEFAULT_BRANCH" "re-run finish-pr.sh")"
+_prep_rc_hint="$(kit_prep_rc_hint "${KIT_GATE_PREP_RC:-0}")"
 case "$KIT_GATE_CLASS" in
   pass)
     if [ "$ALLOW_STUB" = "true" ] && [ -n "${FINISH_PR_PREMERGE_CMD:-}" ]; then
@@ -1009,12 +1043,13 @@ case "$KIT_GATE_CLASS" in
   unavailable)
     kit_refuse 1 premerge-tree-unavailable \
       "Error: could not make a fresh worktree of ${_land_what}, the tree being landed, to run the pre-merge gate in." \
-      "       No squash, no push, no branch deletion, no issue advance." \
+      "       No squash commit, no push, no branch deletion, no issue advance." \
       "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run finish-pr.sh." ;;
   prep-failed)
     kit_refuse 1 premerge-prep-failed \
       "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh pre-merge worktree — the gate did not run; refusing to merge '${BRANCH}'." \
-      "       No squash, no push, no branch deletion, no issue advance." \
+      "       No squash commit, no push, no branch deletion, no issue advance." \
+      ${_prep_rc_hint:+"$_prep_rc_hint"} \
       "Next: fix the POST_MERGE_PREP command in scripts/config.sh on ${DEFAULT_BRANCH} (it prepares every fresh tree the gate runs in; the operator's act: file it through ./scripts/ask.sh and carry on), then re-run finish-pr.sh." ;;
   stage-failed)
     echo "Error: could not stage ${DEFAULT_BRANCH}'s scripts/verify.sh beside the branch's tree — refusing to merge '${BRANCH}'." >&2
@@ -1022,25 +1057,25 @@ case "$KIT_GATE_CLASS" in
   runner-absent)
     kit_refuse 1 premerge-gate-runner-absent \
       "Error: pre-merge gate COULD NOT RUN: the fresh tree of ${_land_what} holds no executable scripts/verify.sh — refusing to merge '${BRANCH}'." \
-      "       No squash, no push, no branch deletion, no issue advance." \
+      "       No squash commit, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured: the runner is absent, or it is there without its executable bit (mode 100755)." \
       "Next: land scripts/verify.sh on ${DEFAULT_BRANCH} (the kit ships it as a frame with an EMPTY gate table; declare your gates in it), committed executable (mode 100755). Under core.fileMode=false a plain  git add  records a new file as 100644, so record the bit with  git add --chmod=+x scripts/verify.sh  and commit it; then re-run finish-pr.sh." ;;
   empty-table)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: the GATES table is empty) — refusing to merge '${BRANCH}'." \
-      "       No squash, no push, no branch deletion, no issue advance." \
+      "       No squash commit, no push, no branch deletion, no issue advance." \
       "       ${DEFAULT_BRANCH}'s GATES table is empty, and a runner with no gate authorises no landing, so ${DEFAULT_BRANCH}'s runner has nothing to judge this branch by." \
       "Next: land the gate table on ${DEFAULT_BRANCH} first: declare the gates in scripts/verify.sh in this checkout, run  ./scripts/register-commit.sh --role $ROLE --message \"declare the gates\" scripts/verify.sh  (it commits to ${DEFAULT_BRANCH} and leaves this branch as it is), restore this checkout's committed copy with  git checkout -- scripts/verify.sh  (the gate checkout's copy must match its HEAD, or the re-run refuses it as LOCALLY MODIFIED; ${DEFAULT_BRANCH} now holds the table), then re-run finish-pr.sh; if that then says the branch is stacked on a base that already landed (the table was its only change), follow the rebase it names." ;;
   refused)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: an empty or malformed GATES table, an unknown argument, a narrowed run's precondition, or --quick over a table whose every gate is class full) — refusing to merge '${BRANCH}'." \
-      "       No squash, no push, no branch deletion, no issue advance." \
+      "       No squash commit, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured: this is the gate's own configuration, not the branch." \
       "Next: fix scripts/verify.sh (its own refusal names what it needs), then re-run finish-pr.sh." ;;
   could-not-run)
     kit_refuse 1 premerge-gate-could-not-run \
       "Error: pre-merge gate COULD NOT RUN (verify.sh exit 3: a gate never executed, and none failed) — refusing to merge '${BRANCH}'." \
-      "       No squash, no push, no branch deletion, no issue advance." \
+      "       No squash commit, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured." \
       "Next: fix what the gate needs to start (its summary names it), then re-run finish-pr.sh." \
       "$_prep_next" ;;
@@ -1048,7 +1083,7 @@ case "$KIT_GATE_CLASS" in
     kit_refuse 1 premerge-gate-failed \
       "Error: pre-merge gate FAILED — refusing to merge '${BRANCH}'." \
       "       It ran on ${_land_what}, the tree that would land: a red there is the branch's own, or the branch with what ${DEFAULT_BRANCH} gained since they parted, which a gate at the branch's tip does not see." \
-      "       No squash, no push, no branch deletion, no issue advance." \
+      "       No squash commit, no push, no branch deletion, no issue advance." \
       "Next: QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"; Dev brings '${BRANCH}' up to ${DEFAULT_BRANCH} and makes that tree green (a branch only behind ${DEFAULT_BRANCH} and green with it needs nothing), then re-run finish-pr.sh." \
       "$_prep_next" ;;
 esac
@@ -1360,7 +1395,7 @@ fi
 # RULE-COPIES:END
 echo ""
 echo "Post-merge mechanical check (surfaced, not blocking):"
-PM_TREE=""; PM_HOW=""; PM_FRESH_DIR=""; PM_UNRUNNABLE=""; _pm_sum=""; _pm_failed=""; _pm_hint=""; _pm_dirty=""; _pm_without="without your installed dependencies"
+PM_TREE=""; PM_HOW=""; PM_FRESH_DIR=""; PM_UNRUNNABLE=""; _pm_prep_rc=""; _pm_sum=""; _pm_failed=""; _pm_hint=""; _pm_dirty=""; _pm_without="without your installed dependencies"
 _pm_landed=""
 [ -n "${KWT_LANDED_SHA:-}" ] \
   && _pm_landed="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${KWT_LANDED_SHA}^{commit}" 2>/dev/null || true)"
@@ -1492,6 +1527,7 @@ if [ -n "$PM_UNRUNNABLE" ]; then
   echo "  post-merge verify --quick: COULD NOT RUN — ${PM_UNRUNNABLE}." >&2
   echo "  NOTHING about ${DEFAULT_BRANCH} was measured. This is not a PASS and not a FAIL: run the gate on" >&2
   echo "  ${DEFAULT_BRANCH}${KWT_LANDED_SHA:+ at ${KWT_LANDED_SHA}} in a prepared checkout before calling the landing checked." >&2
+  [ -z "$_pm_prep_rc" ] || kit_prep_rc_hint "$_pm_prep_rc" >&2
   echo "POST_MERGE_GATE: UNRUNNABLE"
 elif [ "$_pm_rc" -eq 0 ]; then
   # The clearing line names the ref and the sha read, as the FAIL line does

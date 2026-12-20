@@ -592,6 +592,20 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
       || cf "(P3) the COULD NOT RUN line does not name POST_MERGE_PREP and its exit status: $(printf '%s\n' "$FPR_PM_OUT" | grep 'COULD NOT RUN' | tr '\n' '|')"
     [ "$(wc -l < "$PM_GATE_LOG" | tr -d ' ')" -eq 1 ] \
       || cf "(P3) the gate ran after the prep failed (it recorded $(wc -l < "$PM_GATE_LOG" | tr -d ' ') runs, expected only the pre-merge one)"
+    case "$FPR_PM_OUT" in *"is usually the shell's"*) cf "(P3) a prep that exited 1 carries the not-found hint" ;; esac
+  fi
+  teardown
+
+  # --- (P3b) a prep whose post-merge run names a command not on PATH (127) -> UNRUNNABLE, and what the shell meant by it
+  _fpr_prep_sandbox 963 "POST_MERGE_PREP='if [ -s \"\$PM_GATE_LOG\" ]; then kit_no_such_command_on_path; fi'"
+  _fpr_prep_dirty 963
+  _fpr_prep_run 963
+  if [ "$FPR_PM_RC" -ne 0 ]; then
+    cf "(P3b) the landing did not complete (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
+  else
+    printf '%s\n' "$FPR_PM_OUT" | grep 'COULD NOT RUN' | grep 'exited 127' >/dev/null \
+      || _control_did_not_run "(P3b) get the post-merge prep to exit 127: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'COULD NOT RUN|POST_MERGE_GATE' | tr '\n' '|')"
+    case "$FPR_PM_OUT" in *"COULD NOT RUN"*"Exit 127 is usually the shell's 'command not found'"*"nvm.sh"*"POST_MERGE_GATE: UNRUNNABLE"*) : ;; *) cf "(P3b) the UNRUNNABLE reading does not say what exit 127 usually means: $(printf '%s' "$FPR_PM_OUT" | tail -10 | tr '\n' '|' | cut -c1-500)" ;; esac
   fi
   teardown
 
@@ -847,9 +861,27 @@ case_finish_pr_premerge_gate_reads_the_tree_that_lands() {
     || cf "(d) the refusal names no next step"
   [ ! -s "$PG_LOG" ] || cf "(d) the gate ran after its preparation failed: $(tr '\n' '|' < "$PG_LOG")"
   [ -z "$FPR_PM_SQUASH" ] || cf "(d) the squash reached origin's trunk"
+  case "$FPR_PM_OUT" in *"POST_MERGE_PREP exited 1 in the fresh pre-merge worktree"*) : ;; *) cf "(d) the refusal does not name the prep's status: $(printf '%s' "$FPR_PM_OUT" | grep -F 'POST_MERGE_PREP' | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$FPR_PM_OUT" in *"is usually the shell's"*) cf "(d) a prep that exited 1 carries the not-found hint" ;; esac
+  case "$FPR_PM_OUT" in *"No squash commit, no push, no branch deletion, no issue advance."*) : ;; *) cf "(d) the refusal does not say no squash commit was made (the squash itself is staged for the gate)" ;; esac
   teardown
 
-  finish "finish-pr.sh: the pre-merge gate runs in a fresh worktree of the tree that lands, so a clean red branch is refused (a), an uncommitted edit (b) or an untracked file (c) in the gate checkout cannot green it, and the declared POST_MERGE_PREP prepares that tree and refuses the landing when it fails (d)"
+  # (d2) a prep naming a command not on PATH (127) and (d3) a file that is not executable (126): the refusal names the status, says what
+  # the shell meant by it, and shows the declaration loading a profile's toolchain itself
+  local pg_rc pg_cmd
+  for pg_rc in 127 126; do
+    case "$pg_rc" in 127) pg_cmd="kit_no_such_command_on_path" ;; 126) pg_cmd="/dev/null" ;; esac
+    _fpr_pg_sandbox 978 "POST_MERGE_PREP='$pg_cmd'"
+    : > "$SB_WORK/stray.txt"
+    _fpr_pg_run 978
+    [ "$FPR_PM_RC" -ne 0 ] || cf "(d, $pg_rc) a prep that exited $pg_rc did not stop the pre-merge gate"
+    case "$FPR_PM_OUT" in *"POST_MERGE_PREP exited $pg_rc in the fresh pre-merge worktree"*) : ;; *) _control_did_not_run "(d, $pg_rc) get the prep to exit $pg_rc: $(printf '%s' "$FPR_PM_OUT" | grep -F 'POST_MERGE_PREP' | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$FPR_PM_OUT" in *"Exit $pg_rc is usually the shell's"*"non-interactive  sh -c, which loads no profile"*"nvm.sh"*"Next: "*) : ;; *) cf "(d, $pg_rc) the refusal does not say what exit $pg_rc usually means and how the declaration loads a toolchain, before its Next: $(printf '%s' "$FPR_PM_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+    [ -z "$FPR_PM_SQUASH" ] || cf "(d, $pg_rc) the squash reached origin's trunk"
+    teardown
+  done
+
+  finish "finish-pr.sh: the pre-merge gate runs in a fresh worktree of the tree that lands, so a clean red branch is refused (a), an uncommitted edit (b) or an untracked file (c) in the gate checkout cannot green it, and the declared POST_MERGE_PREP prepares that tree and refuses the landing when it fails, naming its status (d), and for 127 and 126 what the shell meant by it"
 }
 
 # =============================================================================
@@ -867,7 +899,9 @@ case_finish_pr_premerge_gate_reads_the_tree_that_lands() {
 #   (e) an earlier op's board commit, recorded and not published (the landing's sync ran offline), under a squash that loses the
 #       race: the refusal drops the squash and keeps that commit and its record, and the re-run publishes it and lands;
 #   (f) a hook that stages a file while the squash is committed: refused landing-commit-tree-changed, the commit dropped, nothing
-#       published, and the branch and the card where they were.
+#       published, and the branch and the card where they were;
+#   (g) the remote rejects the push in words no list names and the trunk has not moved: not a lost race (no landing-push-raced, whose
+#       re-run would be refused the same way) but landing-push-failed, with git's words.
 # =============================================================================
 _fpr_sq_sandbox() {  # <id> [trunk config line] [extra todo id] — a trunk holding callee.txt and a runner that logs each tree it reads; the branch adds CALLER.txt
   make_sandbox
@@ -893,8 +927,9 @@ V
   PG_LOG="$SB_TMP/gate.log"; : > "$PG_LOG"
 }
 _fpr_sq_shim() {  # <dir> — a git first on PATH that, per row, races the landing's push (SQ_FLAG), fails the board worktree's first fetch
-  # (SQ_FETCH_FLAG), stages a file in it while its first commit is made (SQ_RESTAGE_FLAG), or fails the landing's push as an unreachable
-  # host does (SQ_PUSHDOWN_FLAG, a refusal git_push_with_retry knows is final); each once, and otherwise it is git
+  # (SQ_FETCH_FLAG), stages a file in it while its first commit is made (SQ_RESTAGE_FLAG), fails the landing's push as an unreachable
+  # host does (SQ_PUSHDOWN_FLAG, a refusal git_push_with_retry knows is final), or rejects it in words no list names, the trunk unmoved
+  # (SQ_REJECT_FLAG); each once, and otherwise it is git
   mkdir -p "$1"
   cat > "$1/git" <<'SHIM'
 #!/bin/sh
@@ -902,6 +937,10 @@ case " $* " in
   *" push "*"HEAD:$SQ_TRUNK "*)
     if [ -n "${SQ_PUSHDOWN_FLAG:-}" ] && [ ! -e "$SQ_PUSHDOWN_FLAG" ]; then
       : > "$SQ_PUSHDOWN_FLAG"; echo "fatal: unable to access 'origin': Could not resolve host: origin" >&2; exit 128
+    fi
+    if [ -n "${SQ_REJECT_FLAG:-}" ] && [ ! -e "$SQ_REJECT_FLAG" ]; then
+      : > "$SQ_REJECT_FLAG"
+      printf '%s\n' "remote: policy: pushes to $SQ_TRUNK are closed today" "To origin" " ! [remote rejected] HEAD -> $SQ_TRUNK (custom policy)" "error: failed to push some refs to 'origin'" >&2; exit 1
     fi
     if [ -n "${SQ_FLAG:-}" ] && [ ! -e "$SQ_FLAG" ]; then
       : > "$SQ_FLAG"
@@ -930,7 +969,7 @@ _fpr_sq_trunk() {  # <subject> <git args…> — one ordinary commit on the trun
 }
 case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a_lost_race() {
   cf_reset
-  local L="finish-pr.sh gates the squash of the branch onto the trunk tip: a branch green at its tip and red with the trunk is refused (a), a branch only behind lands with the gated tree as the landed one (b), a lost push race refuses and drops the squash (c), the trunk's POST_MERGE_PREP prepares the gated tree, not the branch's (d), an earlier op's recorded commit under a squash that lost the race is kept and published by the re-run (e), and a commit whose tree a hook changed is refused and dropped (f)"
+  local L="finish-pr.sh gates the squash of the branch onto the trunk tip: a branch green at its tip and red with the trunk is refused (a), a branch only behind lands with the gated tree as the landed one (b), a lost push race refuses and drops the squash (c), the trunk's POST_MERGE_PREP prepares the gated tree, not the branch's (d), an earlier op's recorded commit under a squash that lost the race is kept and published by the re-run (e), a commit whose tree a hook changed is refused and dropped (f), and a rejection on an unmoved trunk is no lost race (g)"
   local id kwt gd tip0 first url c1
 
   # (a) green at the tip, red merged
@@ -1054,6 +1093,20 @@ case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a
   assert_landing_untouched "(f)" "$id" pg "$FPR_PM_BR" CALLER.txt
   teardown
 
+  # (g) the remote rejects the landing's push in words no list names, and the trunk has not moved: not a lost race; a refusal with git's words
+  _fpr_sq_sandbox 988; id="$SB_PREFIX-988"
+  _fpr_sq_shim "$SB_TMP/sq-bin-g"
+  FPR_PM_OUT="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" PATH="$SB_TMP/sq-bin-g:$PATH" SQ_REAL_GIT="$real" SQ_REJECT_FLAG="$SB_TMP/sq-rejected" \
+    SQ_TRUNK="$SB_TRUNK" KIT_PROGRESS_DIR="$SB_TMP/sq-rec-g" ./scripts/finish-pr.sh "$id" 2>&1 )"; FPR_PM_RC=$?
+  _fpr_pm_landed
+  [ -e "$SB_TMP/sq-rejected" ] || _control_did_not_run "(g) reject the landing's push: $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
+  [ "$FPR_PM_RC" -ne 0 ] || cf "(g) a landing whose push was rejected exited 0"
+  [ -z "$FPR_PM_SQUASH" ] || cf "(g) the squash reached origin's trunk"
+  grep -q 'refusal=landing-push-raced' "$SB_TMP/sq-rec-g"/*.tsv 2>/dev/null && cf "(g) a rejection on an unmoved trunk was called a lost race (landing-push-raced), whose re-run the remote refuses the same way"
+  case "$FPR_PM_OUT" in *"has not moved"*"not a lost race"*"custom policy"*) : ;; *) cf "(g) the refusal does not say the trunk has not moved, that this is no lost race, and git's words: $(printf '%s' "$FPR_PM_OUT" | tail -10 | tr '\n' '|' | cut -c1-600)" ;; esac
+  grep -q 'refusal=landing-push-failed' "$SB_TMP/sq-rec-g"/*.tsv 2>/dev/null || cf "(g) no refusal=landing-push-failed record: $(cat "$SB_TMP/sq-rec-g"/*.tsv 2>/dev/null | tr '\n' '|' | cut -c1-300)"
+  teardown
+
   finish "$L"
 }
 
@@ -1092,6 +1145,76 @@ _fpr_lu_op() {  # <todo id> [env…] — the next board op: a card moved to in_p
   local id="$1"; shift
   LU_OUT="$( cd "$SB_WORK" && env -u MSG_OK "$@" ./scripts/move-issue.sh "$SB_PREFIX-$id" in_progress --role Dev --note "next op" 2>&1 )"; LU_RC=$?
 }
+# =============================================================================
+# CASE — A DRY RUN PUBLISHES NOTHING. An op's move is recorded and left unpublished (its push failed as an unreachable host does);
+# finish-pr.sh --dry-run lists it, says a real run publishes it first, and stops: exit 0, the trunk and the board worktree as they were
+# (red before: the dry run's sync published the move and then printed its plan under "no changes made"). The control: the real run
+# publishes it first and lands. Over a recorded landing's squash it says what the real run does with it (rows L-a to L-c), changing nothing.
+# =============================================================================
+case_finish_pr_dry_run_publishes_nothing_and_names_what_a_real_run_publishes_first() {
+  cf_reset
+  local L="finish-pr.sh --dry-run over a move an earlier op recorded and could not publish lists it, says a real run publishes it first, and stops without publishing, and the real run publishes it and lands; over a recorded landing it says what the real run does, read with its own checks: publishes it on an unmoved trunk (L-a), drops it and names the re-run on a moved one (L-b), and refuses kanban-sync-landing-stale where the branch is gone (L-c), changing nothing"
+  local kwt t0 h0 out rc
+  _fpr_sq_sandbox 951 "" "952 954"; kwt="$SB_WORK/.kanban-wt"
+  _fpr_sq_shim "$SB_TMP/dr-bin"
+  _fpr_lu_op 952 PATH="$SB_TMP/dr-bin:$PATH" SQ_REAL_GIT="$(command -v git)" SQ_PUSHDOWN_FLAG="$SB_TMP/dr-down" SQ_TRUNK="$SB_TRUNK"
+  { [ -e "$SB_TMP/dr-down" ] && [ "$LU_RC" -ne 0 ]; } || _control_did_not_run "leave the op's move unpublished (rc=$LU_RC): $(printf '%s' "$LU_OUT" | tail -4 | tr '\n' '|')"
+  t0="$(git -C "$SB_WORK" ls-remote origin "refs/heads/$SB_TRUNK" 2>/dev/null | cut -f1)"
+  h0="$(git -C "$kwt" rev-parse HEAD 2>/dev/null)"
+  out="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" ./scripts/finish-pr.sh "$SB_PREFIX-951" --dry-run 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "the dry run exited $rc: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+  [ "$(git -C "$SB_WORK" ls-remote origin "refs/heads/$SB_TRUNK" 2>/dev/null | cut -f1)" = "$t0" ] || cf "the dry run published: origin's trunk moved"
+  [ "$(git -C "$kwt" rev-parse HEAD 2>/dev/null)" = "$h0" ] || cf "the dry run moved the board worktree off the unpublished move"
+  origin_has_path "progress/in_progress/$SB_PREFIX-952-strand.md" && cf "the dry run put the op's move on the trunk"
+  case "$out" in *"Dry run: the board worktree holds commit(s) an earlier op of this tool made and could not publish"*"$SB_PREFIX-952"*"publishes them first"*"(dry run — no changes made."*) : ;; *) cf "the dry run does not list the unpublished move, say a real run publishes it first, and stop: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"Plan:"*|*"would squash"*|*"Conflict check:"*) cf "the dry run printed a plan past commits it did not publish: $(printf '%s' "$out" | grep -E 'Plan|Conflict' | head -2 | tr '\n' '|')" ;; esac
+  # the flag is the dry run's alone: a board op run with KWT_NO_PUBLISH=true in its environment publishes the recorded move as ever
+  _fpr_lu_op 954 KWT_NO_PUBLISH=true
+  [ "$LU_RC" -eq 0 ] || cf "a board op with KWT_NO_PUBLISH=true exported was refused (rc=$LU_RC): $(printf '%s' "$LU_OUT" | tail -5 | tr '\n' '|')"
+  origin_has_path "progress/in_progress/$SB_PREFIX-952-strand.md" || cf "a board op with KWT_NO_PUBLISH=true exported did not publish the recorded move: the environment reached the library"
+  case "$LU_OUT" in *"this sync published them"*) : ;; *) cf "a board op with KWT_NO_PUBLISH=true exported skipped its sync's publish (the move went out, if at all, with the op's own push): $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+  # the control: the real run, with the variable exported too, lands
+  out="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" KWT_NO_PUBLISH=true ./scripts/finish-pr.sh "$SB_PREFIX-951" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || _control_did_not_run "land after the dry run (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+  _fpr_pm_landed
+  [ -n "$FPR_PM_SQUASH" ] || cf "the real run with KWT_NO_PUBLISH=true exported did not land"
+  teardown
+
+  # A recorded LANDING under the dry run: what a real run would do with it, read with the real sync's own checks, and nothing changed.
+  # (L-a) the trunk has not moved: the real run publishes the squash, the card's own, so it then finds the branch already landed.
+  # (L-b) the trunk has moved and the branch holds the work: the real run drops the squash and names the re-run; never "published".
+  # (L-c) the trunk has moved and the branch is gone: refused kanban-sync-landing-stale, exactly as the real run refuses.
+  local lv gd
+  for lv in a b c; do
+    _fpr_sq_sandbox 953; kwt="$SB_WORK/.kanban-wt"
+    _fpr_lu_fail 953
+    [ "$lv" = a ] || _fpr_lu_trunk_moves
+    if [ "$lv" = c ]; then
+      git -C "$SB_WORK" branch -D "$FPR_PM_BR" >/dev/null 2>&1
+      git -C "$SB_WORK" update-ref -d "refs/remotes/origin/$FPR_PM_BR" >/dev/null 2>&1
+    fi
+    t0="$(git -C "$SB_WORK" ls-remote origin "refs/heads/$SB_TRUNK" 2>/dev/null | cut -f1)"
+    gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
+    out="$( cd "$SB_WORK" && env PG_LOG="$PG_LOG" KIT_PROGRESS_DIR="$SB_TMP/dr-rec-$lv" ./scripts/finish-pr.sh "$SB_PREFIX-953" --dry-run 2>&1 )"; rc=$?
+    [ "$(git -C "$SB_WORK" ls-remote origin "refs/heads/$SB_TRUNK" 2>/dev/null | cut -f1)" = "$t0" ] || cf "(L-$lv) the dry run moved origin's trunk"
+    [ "$(git -C "$kwt" rev-parse HEAD 2>/dev/null)" = "$LU_SQ" ] || cf "(L-$lv) the dry run moved the board worktree off the landing's squash"
+    grep -F "$LU_SQ" "$gd/kit-pending" 2>/dev/null | grep -F "$(printf '\tlanding\t')" >/dev/null || cf "(L-$lv) the dry run dropped the squash's record"
+    case "$out" in *"Plan:"*|*"Conflict check:"*) cf "(L-$lv) the dry run printed a plan past a squash it did not publish" ;; esac
+    case "$lv" in
+      a) [ "$rc" -eq 0 ] || cf "(L-a) the dry run exited $rc: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+         case "$out" in *"has not moved, so a run without --dry-run publishes them all as made, that squash as the tree its gate read"*"squash is $SB_PREFIX-953's own"*"already landed"*"(dry run — no changes made."*) : ;; *) cf "(L-a) the dry run does not say the real run publishes the squash, the card's own, and then finds it landed: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-600)" ;; esac ;;
+      b) [ "$rc" -eq 0 ] || cf "(L-b) the dry run exited $rc: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
+         case "$out" in *"has moved since its gate read it, so a run without --dry-run drops that squash"*"./scripts/finish-pr.sh $SB_PREFIX-953"*"then runs the landing of $SB_PREFIX-953 on the trunk as it is then"*"(dry run — no changes made."*) : ;; *) cf "(L-b) the dry run does not say the real run drops the squash and names the re-run: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-600)" ;; esac
+         case "$out" in *"publishes them all as made"*) cf "(L-b) the dry run says a squash the real run drops is published" ;; esac ;;
+      c) [ "$rc" -ne 0 ] || cf "(L-c) the dry run exited 0 over a landing a real run refuses"
+         grep -q 'refusal=kanban-sync-landing-stale' "$SB_TMP/dr-rec-c"/*.tsv 2>/dev/null || cf "(L-c) no refusal=kanban-sync-landing-stale record: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-500)"
+         case "$out" in *"(dry run — no changes made."*) cf "(L-c) the dry run reported a plan-less stop where the real run refuses" ;; esac ;;
+    esac
+    teardown
+  done
+  finish "$L"
+}
+
 case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_re_run_named() {
   cf_reset
   local L="a landing's squash left unpublished (its push failed) is published by the next board op only as the fast-forward its gate read (b); when the trunk moved the op drops it and its record, keeps a move stranded on top of it, goes on and names the re-run, which lands gated on the new tip (a); when the branch no longer holds the work it refuses kanban-sync-landing-stale and drops nothing (c); an op whose sync ran offline over the squash does not rebase it with its own push (d); and the unpushed refusal offers no rebase over a landing's squash (e)"
@@ -1336,7 +1459,8 @@ V
 #       (--landed-at <sha>), and not as stacked with a rebase to run;
 #   (b) a card with no branch anywhere: the fetch is not offered, the refusal says the card has
 #       no code and names the move back to in_progress;
-#   (c) the control: a branch only on the remote still gets the fetch.
+#   (c) the control: a branch only on the remote still gets the fetch;
+#   (d) a repository with no remote: the lander check says it cannot land and names process/GIT-HOSTING.md § 3, with no fetch.
 # =============================================================================
 case_finish_pr_refusals_name_a_route_out() {
   cf_reset
@@ -1359,6 +1483,8 @@ case_finish_pr_refusals_name_a_route_out() {
   # THE SPELLING the unattended profile's allow rules match: `./scripts/move-issue.sh`, never a path to the script's directory.
   printf '%s\n' "$out" | grep -F "./scripts/move-issue.sh $id qa_complete --role" | grep -F -- "--landed-at" >/dev/null \
     || cf "(a) the landed-at move is not printed as ./scripts/move-issue.sh $id qa_complete --role ... --landed-at: $(printf '%s' "$out" | grep -F 'qa_complete --role' | head -1 | cut -c1-240)"
+  # the branch's deletes, here and on the remote, are printed, each the operator's act
+  case "$out" in *"git branch -D '$br'   # the operator's act"*"git push origin --delete '$br'   # the operator's act"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   teardown
 
   make_sandbox
@@ -1390,7 +1516,22 @@ case_finish_pr_refusals_name_a_route_out() {
     || cf "(c) a branch that is on the remote is not offered the fetch: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
   teardown
 
-  finish "finish-pr.sh: a branch already squash-landed is refused as landed with the --landed-at move, not a rebase (a); a card with no branch anywhere is not sent to a fetch that fails and is told to move back to in_progress (b); a branch on the remote still gets its fetch (c)"
+  # (d) a repository with no remote: the lander check cannot read a trunk ref; it says no remote can land and names GIT-HOSTING.md § 3,
+  # and offers no fetch from a remote that is not there
+  make_sandbox
+  id="$SB_PREFIX-984"; br="feature/$id-noremote"
+  seed_issue dev_complete "$id" noremote chore "A repository with no remote" "$br"
+  publish_sandbox
+  seed_branch "$id" noremote A984.txt
+  git -C "$SB_WORK" remote remove origin >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) could not remove the remote"
+  out="$( cd "$SB_WORK" && ./scripts/finish-pr.sh "$id" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) a repository with no remote landed (rc=0)"
+  case "$out" in *"lander-not-trunk-copy"*) : ;; *) _control_did_not_run "(d) get the lander check refused for want of a trunk ref: $(printf '%s' "$out" | tail -6 | tr '\n' '|')" ;; esac
+  case "$out" in *"has no remote 'origin', and a repository with no remote cannot land"*"process/GIT-HOSTING.md § 3"*) : ;; *) cf "(d) the refusal does not say a repository with no remote cannot land, naming GIT-HOSTING.md § 3: $(printf '%s' "$out" | tail -6 | tr '\n' '|')" ;; esac
+  case "$out" in *"git fetch origin"*) cf "(d) the refusal offers a fetch from a remote the repository does not have" ;; esac
+  teardown
+
+  finish "finish-pr.sh: a branch already squash-landed is refused as landed with the --landed-at move and the branch's two deletes, not a rebase (a); a card with no branch anywhere is not sent to a fetch that fails and is told to move back to in_progress (b); a branch on the remote still gets its fetch (c); a repository with no remote is told it cannot land, not to fetch (d)"
 }
 
 # =============================================================================
@@ -4273,7 +4414,17 @@ case_move_to_qa_complete_without_a_landing_runs_the_gate_on_the_trunk_tip() {
   _mvg_config "POST_MERGE_PREP='exit 1'"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 704
-  _mvg_refused "(e5) a failing POST_MERGE_PREP" 704 "$idd-seam.md" "POST_MERGE_PREP failed" "POST_MERGE_PREP command in scripts/config.sh"
+  _mvg_refused "(e5) a failing POST_MERGE_PREP" 704 "$idd-seam.md" "POST_MERGE_PREP exited 1" "POST_MERGE_PREP command in scripts/config.sh"
+  case "$MVG_OUT" in *"is usually the shell's"*) cf "(e5) a prep that exited 1 carries the not-found hint" ;; esac
+  case "$MVG_OUT" in *"The command, as scripts/config.sh on the trunk declares it: exit 1"*"The last lines it printed: (none)"*) : ;; *) cf "(e5) the refusal does not name the command and say it printed nothing: $(printf '%s' "$MVG_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+  # (e5b) the trunk's POST_MERGE_PREP names a command not on PATH: the refusal names 127 and what the shell meant by it
+  _mvg_config "POST_MERGE_PREP='kit_no_such_command_on_path'"
+  origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
+  _mvg_run 704
+  _mvg_refused "(e5b) a POST_MERGE_PREP not on PATH" 704 "$idd-seam.md" "POST_MERGE_PREP exited 127" "POST_MERGE_PREP command in scripts/config.sh"
+  case "$MVG_OUT" in *"Exit 127 is usually the shell's 'command not found'"*"nvm.sh"*"Next: "*) : ;; *) cf "(e5b) the refusal does not say what exit 127 usually means before its Next: $(printf '%s' "$MVG_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+  # the prep ran quiet; the refusal names the command and shows the last lines it printed, where the shell said what it could not find
+  case "$MVG_OUT" in *"The command, as scripts/config.sh on the trunk declares it: kit_no_such_command_on_path"*"The last lines it printed:"*"kit_no_such_command_on_path"*"not found"*"Exit 127"*) : ;; *) cf "(e5b) the refusal does not name the command and show the shell's not-found line it printed: $(printf '%s' "$MVG_OUT" | tail -10 | tr '\n' '|' | cut -c1-600)" ;; esac
   _mvg_config "POST_MERGE_PREP=''"
   # (e6) the gate's fresh worktree cannot be made: a git shim fails only that one `worktree add`.
   mkdir -p "$SB_TMP/shim"
