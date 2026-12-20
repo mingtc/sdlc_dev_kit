@@ -584,6 +584,39 @@ case_kit_upgrade_with_nothing_new_for_an_enabled_module_changes_nothing() {
   teardown
 }
 
+# _mu_pn_pre — the _mu_pair hook for a module `pn` whose one file carries the name blank, enabled while config.sh's
+# PROJECT_NAME reads empty.
+_mu_pn_pre() {
+  mkdir -p "$SB_WORK/modules/pn"
+  printf '# KIT-CLASS: KIT — a fixture module.\nname: pn\nversion: 0.1.0\npurpose: A fixture module whose file carries the name blank.\nfile: f.txt -> docs/pn.txt\n' > "$SB_WORK/modules/pn/module.manifest"
+  printf 'Name: <project name>.\n' > "$SB_WORK/modules/pn/f.txt"
+  awk '/^(export )?PROJECT_NAME=/ { if (!d++) print "PROJECT_NAME=\"\""; next } { print }' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.pn" && cp "$SB_TMP/config.pn" "$SB_WORK/scripts/config.sh"
+}
+
+# =============================================================================
+# CASE — A MODULE FILE PLACED WITH THE NAME BLANK OPEN IS FILLED IN BY THE NEXT UPGRADE ONCE THE NAME IS SET.
+#   A module `pn` is enabled while config.sh's PROJECT_NAME is empty, so its file keeps `<project name>` open. The
+#   project then sets the name with a plain line (not kit-init's spelling) and commits it. An upgrade at the same kit
+#   version renders the module with the name: (a) the untouched file is rewritten with it, (b) the record holds the
+#   new file's sha256, so the next upgrade reads it as placed.
+# =============================================================================
+case_kit_upgrade_fills_a_module_files_open_name_blank_once_the_name_is_set() {
+  cf_reset
+  local L="a module file placed while config.sh's PROJECT_NAME was empty keeps <project name> open, and once the project sets the name with a plain PROJECT_NAME line, kit-upgrade.sh at the same kit version rewrites the untouched file with the name and records the new sha256"
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _mu_subject_ok || { finish "$L"; return; }
+  MU_ENABLE=pn _mu_pair _mu_pn_pre
+  grep -Fx 'Name: <project name>.' "$SB_WORK/docs/pn.txt" >/dev/null || cf "(prereq) the file placed while the name was empty does not keep the blank open: '$(cat "$SB_WORK/docs/pn.txt" 2>/dev/null)'"
+  awk '/^(export )?PROJECT_NAME=/ { if (!d++) print "PROJECT_NAME=\"Acme Widgets\""; next } { print }' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.named" && cp "$SB_TMP/config.named" "$SB_WORK/scripts/config.sh"
+  _mu_land "the project sets its name"
+  _mu_up "$SB_WORK"
+  [ "$_mu_rc" -eq 0 ] || cf "(a) the upgrade exited $_mu_rc: $(_mu_flat)"
+  grep -Fx 'Name: Acme Widgets.' "$SB_WORK/docs/pn.txt" >/dev/null || cf "(a) the module's file was not rewritten with the name: '$(cat "$SB_WORK/docs/pn.txt" 2>/dev/null)'; $(_mu_flat)"
+  [ "$(_mu_record_sha docs/pn.txt)" = "$(_mu_sha "$SB_WORK/docs/pn.txt")" ] || cf "(b) process/MODULES does not hold the rewritten file's sha256"
+  finish "$L"
+  teardown
+}
+
 # =============================================================================
 # CASE — AN ENABLED MODULE WHOSE RECORD DOES NOT NAME THE VERSION THE KIT HOLDS IS WORK, WHATEVER THE KIT'S OWN VERSION.
 #   The same kit version is run over a project where (a) the module's version moved and nothing it places did, (b) the
