@@ -134,7 +134,7 @@ _md_kill_enable() {
   _md_out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" TMPDIR="$(_md_kill_tmp)" PATH="$SB_TMP/shim:$PATH" KILL_ON="$1" KILL_PID_FILE="$SB_TMP/kill-pid" bash -c 'echo $$ > "$KILL_PID_FILE"; exec "$@"' _ ./scripts/module.sh enable "${2:-example}" 2>&1 </dev/null )" || _md_rc=$?
 }
 # _md_strays <root> — every temporary file a killed run could leave behind, one per line.
-_md_strays() { find "$1" -path "$1/.git" -prune -o \( -name '*.kit-mod-new' -o -name '*.kit-mb.*' \) -print 2>/dev/null; }
+_md_strays() { find "$1" -path "$1/.git" -prune -o \( -name '*.kit-mod-new' -o -name '*.kit-mb.*' -o -name '*.kit-up-part' \) -print 2>/dev/null; }
 
 # _md_make_count_shim — stand-ins for the commands that write (cp mv mkdir rm mktemp chmod), first on PATH when a program
 # runs under them: every call that names a path under $KILL_ROOT is counted in the file $KILL_COUNT, and the call whose

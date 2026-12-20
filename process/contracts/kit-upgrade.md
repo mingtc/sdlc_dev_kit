@@ -163,20 +163,20 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) �
 | `upgrade-version-unreadable` | either version is not `X.Y.Z` or `X.Y.Z+<tree>` |
 | `upgrade-target-older` | the new kit is older than the tree |
 | `upgrade-checklist-other-version` | an upgrade to another version is already in progress |
-| `upgrade-target-dirty` | a path it would write holds uncommitted changes of the project's; the message names those paths |
+| `upgrade-target-dirty` | a path it would write holds uncommitted changes of the project's; the message names those paths. A `--finish` finishing a killed one's last writes (§ 4 item 3) reads the version and the manifest as that run's work when they hold what its record holds |
 | `upgrade-write-failed` | a write failed (a kit file, a module file, the record, the checklist, a scratch directory); the message says how many kit files were written and how to finish or undo |
 | `upgrade-staging-link` | the staging directory `.kit-upgrade/`, or a path inside it, is a symbolic link, so a staged copy would land, or one `--finish` reads would come from, wherever it points; nothing is written |
 | `upgrade-modules-no-sha` | the tree has enabled modules and the machine has no sha256 tool, so their files cannot be told from the project's edits; nothing is written |
 | `module-fragment-bad` | an enabled module's new copy in the kit would write, or stage for a merge, a fragment that every mint of its template refuses (a `KIT-MODULES` slot line of its own, or a byte 035 to 037), as `module enable` refuses it; the message names the module's source in the new kit; nothing is written |
 | `upgrade-nothing-to-finish` | finishing was asked for and no upgrade is in progress, or the checklist is gone while the staging is still there (the message then gives the command that restores the checklist from git, and the one that discards the staging) |
-| `upgrade-staging-missing` | the checklist exists but the staged version and manifest, the staged notes (and history, when the manifest lists one) or the staged item list do not |
+| `upgrade-staging-missing` | no killed `--finish` left a record of its last writes, the checklist exists, but the staged version and manifest, the staged notes (and history, when the manifest lists one) or the staged item list do not |
 | `upgrade-staging-edited` | finishing was asked for while a staged file it reads has uncommitted edits, a staged copy of the new kit's notes no longer hashes to the staged manifest's row for it, the item list differs from the one the staged notes give, or a module item has no entry in its staged notes |
 | `upgrade-checklist-item-missing` | finishing was asked for and the checklist no longer holds an Action required item the first run wrote to it (deleted, renumbered, or re-worded past its key) |
 | `upgrade-checklist-unmarked` | finishing was asked for with an item still unmarked |
 | `upgrade-merge-unchanged` | finishing was asked for while a merge item marked done (any mark but `[k]`) names a file that still holds what it held when the upgrade was staged (mark it `[k]` to keep it) |
 | `upgrade-open-card-refused` | finishing was asked for while an open card would still be refused by the new kit's landing checks |
 | `upgrade-verify-failed` | finishing was asked for while a marked Action required item's `Verify:` command exits non-zero |
-| `upgrade-archive-exists` | finishing was asked for, the two versions differ, and `process/upgrades/<from>-to-<to>.md` already exists |
+| `upgrade-archive-exists` | finishing was asked for, the two versions differ, and `process/upgrades/<from>-to-<to>.md` already exists; after a killed `--finish`, an archive under the name its record holds that is not the record's text |
 | `upgrade-checklist-uncommitted` | finishing was asked for while the marked checklist is uncommitted: finishing removes it, and the marks are the record |
 | `unknown-option`, `unexpected-argument` | a mis-invocation |
 
@@ -196,7 +196,18 @@ there becomes a merge item, and the run says why. Never a guess.
 2. Re-running against the same new kit changes nothing; against another version it refuses.
 3. After finishing: the version and the manifest are the new kit's, the staging is gone, and the
    marked checklist is at `process/upgrades/<from>-to-<to>.md` (`-2`, `-3`, … added when the versions are equal and the name is taken), ending in a section that lists each
-   Action required item as verified or as declared and unverified.
+   Action required item as verified or as declared and unverified. A `--finish` killed after its checks is finished
+   by running it again: before its first write it records the archive's name and text and the two files in the git
+   directory, then writes the archive, the manifest and the version last, and a re-run finishes those writes from the
+   record while the checklist is still there; once the checklist is gone those writes are known done, so the record
+   is dropped and the re-run refuses as it would without one. A first run killed inside a copy leaves the file old or
+   new, never part of one: each file is written beside itself (`<path>.kit-up-part`) and renamed over it. So a
+   replaced file is a new file: it takes the kit copy's mode as the umask allows and belongs to whoever runs the
+   upgrade (its old mode, ownership, ACLs and extended attributes are not kept), a hard link to the old file keeps
+   the old bytes, and a file this user cannot write, or one in a directory this user cannot write, is refused
+   `upgrade-write-failed`. A part file a killed run left is removed when the re-run writes that path again, and stays
+   when it no longer does. *Why:* a kill runs no trap, so only an order a re-run can read makes the last writes safe,
+   and the version goes last because every reader takes it as the kit the project runs.
 4. Against a tree made from the same kit: nothing is written at all.
 5. With a module enabled: the files it placed are the new version's where the project had not edited them,
    `process/MODULES` is true of them, and each file the project edited that the module changed is a checklist
