@@ -108,7 +108,7 @@ blank in this table is filled, delete this paragraph.
 | The release ritual | `./scripts/release.sh` (`release` pack) — `N/A` and why if nothing ships | [`process/contracts/release-ritual.md`](process/contracts/release-ritual.md) |
 | The configuration seam | `scripts/config.sh` — the NAME is fixed, the VALUES are yours | [`process/contracts/config-seam.md`](process/contracts/config-seam.md) |
 | The initializer | `./scripts/kit-init.sh` | [`process/contracts/initializer.md`](process/contracts/initializer.md) |
-| The role gate | `scripts/hooks/require-role.sh` and `scripts/githooks/commit-msg` read `.kit/session-role` | [`process/contracts/role-gate.md`](process/contracts/role-gate.md) |
+| The role gate | `scripts/hooks/require-role.sh` and the `pre-commit` and `commit-msg` git hooks read `.kit/session-role` | [`process/contracts/role-gate.md`](process/contracts/role-gate.md) |
 | The process self-test harness | `./scripts/test/run.sh` | [`process/contracts/self-test-harness.md`](process/contracts/self-test-harness.md) |
 | Liveness (i) — DURATION: is a long run still alive? | `<how a long run is watched, or N/A with the reason>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 1a |
 | Liveness (ii) — ABSENCE: has work stopped moving? **N/A is not a legal answer here** | `<what reads the remote's freshest ref, at what threshold, and who it reaches>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 2a |

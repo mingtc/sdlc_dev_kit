@@ -30,7 +30,7 @@ your memory of it.
   Turning them on after a `--no-hooks` run is the human's decision, not yours, and the harness will refuse your own write of
   that file. Hand the human this act: in your own terminal, at the project root, run
   `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve
-  the prompt, if an interactive session shows one. Do not try another route. Run `kit-init.sh` without `--no-hooks` unless the human
+  the prompt, if an interactive session shows one. Do not try another route. The human runs `kit-init.sh` (or you, when asked) without `--no-hooks` unless they
   said no to the hooks; once it has run, offer only the `cp` above;
   unattended, ask through `scripts/ask.sh` once `PROJECT.md` names the principal (SEED step 3),
   and on a yes the human runs that `cp`. Record a decision to decline as a register entry. With the hooks off the commit guard
