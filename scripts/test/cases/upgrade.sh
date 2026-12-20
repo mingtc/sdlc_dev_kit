@@ -1637,6 +1637,77 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
 }
 
 # =============================================================================
+# CASE — A CHECKLIST GONE WHILE ITS UPGRADE IS STAGED IS NAMED, WITH THE COMMANDS THAT RESTORE IT OR DISCARD THE STAGING.
+#
+# The staging committed and the checklist's removal committed after it: the first run said the upgrade was "already
+# staged … 0 item(s) unmarked … When none is: --finish", and --finish said "no upgrade is in progress … start one", each
+# sending the reader to the other. Rows: (a) the first run says the checklist is gone and prints a restore command and
+# a discard command, and no unmarked count; (b) --finish refuses upgrade-nothing-to-finish saying the checklist is gone,
+# not "start one", with the same commands; (e) --dry-run says the same; (c) the printed restore, run as printed under the
+# commit hooks, puts the checklist back, committed, and --finish then reaches its Verify: step; (f) a removal only in the
+# working tree is restored by the `checkout --` printed for it; (d) the printed discard, run as printed, leaves a clean
+# tree and the first run stages the upgrade again. And (w): a merge item for a file this project and the kit both
+# changed says a run cut short may have left it part-written, which reads the same.
+# =============================================================================
+case_kit_upgrade_names_a_checklist_gone_while_its_upgrade_is_staged() {
+  cf_reset
+  make_sandbox
+  local L="with the checklist removed and committed while the upgrade is staged, the first run and --dry-run say it is gone and print a restore and a discard command, --finish refuses upgrade-nothing-to-finish saying the same and not start one, each printed command run as printed gets past it, and a working-tree removal is restored by checkout --; a merge item for a file both changed names a part-written file as the other reading"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local cmd
+  _ku_judge_stage g
+  grep -F 'merge b.txt' "$KU_CL" | grep -F 'a run cut short may have left it part-written' >/dev/null || cf "(w) b.txt's merge item does not name a part-written file as the other reading: $(grep -F 'merge b.txt' "$KU_CL" | cut -c1-300)"
+  git -C "$KU_T" rm -q -- "$KU_CHECKLIST_REL" >/dev/null 2>&1 && git -C "$KU_T" commit -qm "drop the checklist" >/dev/null 2>&1 || cf "g: the checklist's removal was not committed"
+  _ku_run g-up --into "$KU_T"
+  [ "$(_ku_rc g-up)" = 0 ] || cf "(a) the first run exited $(_ku_rc g-up): $(_ku_out g-up)"
+  grep -F "$KU_CHECKLIST_REL is gone" "$SB_TMP/g-up.out" >/dev/null || cf "(a) the first run does not say the checklist is gone: $(_ku_out g-up)"
+  grep -F 'item(s) unmarked' "$SB_TMP/g-up.out" >/dev/null && cf "(a) the first run still counts unmarked items in a checklist that is gone: $(_ku_out g-up)"
+  grep -E "^  git -C '[^']*' checkout '[0-9a-f]+\^' -- '$KU_CHECKLIST_REL'" "$SB_TMP/g-up.out" >/dev/null || cf "(a) the first run prints no restore command: $(_ku_out g-up)"
+  grep -E '^  rm -rf ' "$SB_TMP/g-up.out" >/dev/null || cf "(a) the first run prints no discard command: $(_ku_out g-up)"
+  _ku_run g-dry --dry-run --into "$KU_T"
+  grep -F "$KU_CHECKLIST_REL is gone" "$SB_TMP/g-dry.out" >/dev/null && grep -E '^  rm -rf ' "$SB_TMP/g-dry.out" >/dev/null || cf "(e) --dry-run does not say the checklist is gone with the commands: $(_ku_out g-dry)"
+  _ku_run g-fin --finish --into "$KU_T"
+  [ "$(_ku_rc g-fin)" = 1 ] || cf "(b) --finish exited $(_ku_rc g-fin), not 1: $(_ku_out g-fin)"
+  [ "$(_ku_recs "$KU_T/.progress-records" upgrade-nothing-to-finish)" -eq 1 ] || cf "(b) no single refusal=upgrade-nothing-to-finish record: $(_ku_out g-fin)"
+  grep -F "$KU_CHECKLIST_REL is gone" "$SB_TMP/g-fin.out" >/dev/null || cf "(b) --finish does not say the checklist is gone: $(_ku_out g-fin)"
+  grep -F 'start one' "$SB_TMP/g-fin.out" >/dev/null && cf "(b) --finish still says to start an upgrade: $(_ku_out g-fin)"
+  cmd="$(grep -E '^  git -C' "$SB_TMP/g-fin.out" | sed -n 1p)"
+  [ -n "$cmd" ] || cf "(b) --finish prints no restore command: $(_ku_out g-fin)"
+  grep -E '^  rm -rf ' "$SB_TMP/g-fin.out" >/dev/null || cf "(b) --finish prints no discard command: $(_ku_out g-fin)"
+  _ku_hook_live
+  if [ -n "$cmd" ]; then
+    _ku_printed_commit c PM "$cmd"
+    [ -f "$KU_CL" ] && [ -z "$(git -C "$KU_T" status --porcelain -- "$KU_CHECKLIST_REL" 2>/dev/null)" ] || cf "(c) after the printed restore the checklist is not back and committed"
+    _ku_run c-fin --finish --into "$KU_T"
+    [ "$(_ku_recs "$KU_T/.progress-records" upgrade-verify-failed)" -eq 1 ] || cf "(c) after the printed restore, --finish did not reach its Verify: step: $(_ku_out c-fin)"
+  fi
+
+  _ku_judge_stage f
+  rm -f "$KU_CL"
+  _ku_run f-fin --finish --into "$KU_T"
+  cmd="$(grep -E '^  git -C' "$SB_TMP/f-fin.out" | sed -n 1p)"
+  case "$cmd" in "  git -C '"*"/project' checkout -- '$KU_CHECKLIST_REL'") ;; *) false ;; esac || cf "(f) --finish over a working-tree removal does not print checkout --: '$cmd' in $(_ku_out f-fin)"
+  [ -z "$cmd" ] || bash -c "$cmd" >/dev/null 2>&1 || cf "(f) the printed checkout failed"
+  [ -f "$KU_CL" ] || cf "(f) after the printed checkout the checklist is not back"
+
+  _ku_judge_stage d
+  git -C "$KU_T" rm -q -- "$KU_CHECKLIST_REL" >/dev/null 2>&1 && git -C "$KU_T" commit -qm "drop the checklist" >/dev/null 2>&1 || cf "d: the checklist's removal was not committed"
+  _ku_hook_live
+  _ku_run d-fin --finish --into "$KU_T"
+  cmd="$(grep -E '^  rm -rf ' "$SB_TMP/d-fin.out" | sed -n 1p)"
+  [ -n "$cmd" ] || cf "(d) --finish prints no discard command: $(_ku_out d-fin)"
+  if [ -n "$cmd" ]; then
+    _ku_printed_commit d PM "$cmd"
+    [ -z "$(git -C "$KU_T" status --porcelain -- . ':!.progress-records' 2>/dev/null)" ] || cf "(d) after the printed discard the tree is not clean: $(git -C "$KU_T" status --porcelain | tr '\n' '|')"
+    _ku_run d-up --into "$KU_T"
+    { [ "$(_ku_rc d-up)" = 0 ] && [ -f "$KU_CL" ]; } || cf "(d) the first run after the printed discard did not stage again: $(_ku_out d-up)"
+  fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A REFUSED OR SIGNALLED --finish LEAVES NO SCRATCH DIRECTORY BEHIND.
 #
 # --finish keeps a copy of what the stamp writes in a directory under TMPDIR (kit-upgrade-undo.*). Every way the run

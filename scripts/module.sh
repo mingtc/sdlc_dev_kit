@@ -15,8 +15,9 @@
 #   ./scripts/module.sh enable <name>
 #   ./scripts/module.sh disable <name>
 #
-# list      the modules this kit ships, enabled or not: version, purpose, and what each needs.
-# status    every enabled module, or one: each thing it placed, as intact, edited or missing (unjudged on a machine with no sha256 tool), and each
+# list      the modules this kit ships, enabled or not: version, purpose, and what each needs; and any module
+#           process/MODULES records whose directory this kit no longer holds.
+# status    every module process/MODULES records (enabled, unfinished, or disabled with files kept), or one: each thing it placed, as intact, edited or missing (unjudged on a machine with no sha256 tool), and each
 #           requirement as holding or not (it runs the module's checks).
 # enable    place the module and register it. A required command the module's checks do not find, a path
 #           that is not the module's to take (a file that exists, a core kit file, a missing slot), or an
@@ -150,12 +151,23 @@ case "$CMD" in
         _ml_say '  %-16s needs: %s\n' "" "$needs"
       done <<< "$avail"
     fi
+    # A module the record names and this kit no longer holds (its directory deleted): listed, so the record's own state
+    # is not hidden from the one command that lists modules.
+    recorded="$(kit_mod_recorded_names)" || exit "$?"   # exit-class: internal
+    while read -r n; do
+      [ -n "$n" ] || continue
+      [ ! -f "$(_kit_mod_src)/modules/$n/module.manifest" ] || continue
+      if kit_mod_is_enabled "$n"; then st="enabled "; v="$(kit_mod_enabled_version "$n")"
+      elif kit_mod_is_pending "$n"; then st="UNFINISHED"; v="$(awk -v n="$n" '$1 == "pending" && $2 == n { print $3; exit }' "$(_kit_mod_state)")"
+      else st="disabled"; v="$(kit_mod_kept_version "$n")"; fi
+      _ml_say '  %-16s %-8s %s  %s\n' "$n" "${v:-?}" "$st" "[recorded in process/MODULES, and this kit holds no modules/$n: ./scripts/module.sh status $n]"
+    done <<< "$recorded"
     _ml_say '%s\n' "Enable one with: ./scripts/module.sh enable <name>   (process/MODULES.md § The catalogue says what each does; enable checks what it needs)" ;;
   status)
     kit_mod_stray_note
     if [ -n "$NAME" ]; then kit_mod_status "$NAME"
     else
-      names="$(kit_mod_enabled_names)"
+      names="$(kit_mod_recorded_names)"
       if [ -z "$names" ]; then echo "module: none enabled (no process/MODULES, or it records none). ./scripts/module.sh list names what could be."
       else
         # Not a pipe: a refusal inside kit_mod_status must end this script, which a pipe's subshell cannot.

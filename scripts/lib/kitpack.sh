@@ -16,6 +16,8 @@
 #                                     every check runs and nothing is written or printed. With --record
 #                                     each path is appended to <file> before its member is written, so a
 #                                     run that stops partway has named every member it may have written.
+#                                     A temporary file a killed unpack left in a directory it writes to
+#                                     (.kitpack.XXXXXX) is removed and printed as "cleared <path>".
 #   build  <srcdir> <out> <name> <epoch> [<zlib level, default 9>]
 #                                     the builder's half: every file under <srcdir> becomes a member.
 #                                     The bytes are a function of the members, the name and the epoch.
@@ -257,6 +259,13 @@ pack_unpack() {  # [--missing] [--check] [--record <file>] <pack> <dest>: every 
     if [ "$_pu_skip" = 1 ]; then printf 'kept %s\n' "$p"; continue; fi
     [ -z "$record" ] || printf '%s\n' "$p" >> "$record" || _pk_die 3 "unpack: could not record $p in $record (it was not written)."
     mkdir -p "$dest/$(dirname "$p")" || _pk_die 3 "unpack: could not create the directory for $p."
+    # A killed unpack leaves its temporary file beside the member; the next unpack into that directory clears it and
+    # says so. Only a regular file of this reader's own name (mktemp's six characters) is taken.
+    for _pu_t in "$dest/$(dirname "$p")"/.kitpack.??????; do
+      [ -f "$_pu_t" ] && [ ! -L "$_pu_t" ] || continue
+      rm -f "$_pu_t" || _pk_die 3 "unpack: could not remove $_pu_t, the leftover of a killed unpack."
+      _pu_r="${_pu_t#"$dest/"}"; printf 'cleared %s\n' "${_pu_r#./}"
+    done
     PK_T="$(mktemp "$dest/$(dirname "$p")/.kitpack.XXXXXX")" || _pk_die 3 "unpack: could not create a file beside $p."
     git cat-file blob "$sha" > "$PK_T" || _pk_die 3 "unpack: could not write $p."
     if [ "$mode" = 100755 ]; then chmod 755 "$PK_T"; else chmod 644 "$PK_T"; fi

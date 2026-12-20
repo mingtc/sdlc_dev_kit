@@ -24,7 +24,8 @@
 #           and for the paths of all of them together (two packs may not write one path, nor a file where
 #           another needs a directory, nor two paths that differ only by case), before the first byte is
 #           written; a symlink, or a file where a directory must go, refuses and writes nothing. A write
-#           that fails or is interrupted partway leaves the members already written, each in the record.
+#           that fails or is interrupted partway leaves the members already written, each in the record, and
+#           may leave one temporary file (.kitpack.XXXXXX) beside a member: the next unpack removes it and says so.
 # remove    delete each member this project unpacked (it is in the record) that is still byte-equal to the
 #           pack's copy, then the directories that emptied, then the record. A member the project edited,
 #           replaced by a link, placed under a link, committed (git tracks it; its case folds when
@@ -267,9 +268,9 @@ case "$CMD" in
           [ ! -s "$rec" ] || PK_PARTIAL="Members it may have written are recorded in $PACK_DIR/$n.wrote; $(basename "$0") remove $n takes back those still byte-equal to the pack.${wrote_packs:+ Already written before it:$wrote_packs.}"
           reader_refusal "$n" "$rc"
         fi
-        w=0; k=0
+        w=0; k=0; c=0
         while read -r verb p; do
-          case "$verb" in wrote) w=$(( w + 1 )) ;; kept) k=$(( k + 1 )) ;; esac
+          case "$verb" in wrote) w=$(( w + 1 )) ;; kept) k=$(( k + 1 )) ;; cleared) c=$(( c + 1 )) ;; esac
         done <<< "$PK_OUT"
         wrote_packs="$wrote_packs $n"
         if [ -f "$rec" ]; then
@@ -280,6 +281,7 @@ case "$CMD" in
         fi
         if [ "$k" -eq 0 ]; then printf '%s: wrote %s member(s).\n' "$n" "$w"
         else printf '%s: wrote %s member(s); %s already on disk, left as they are.\n' "$n" "$w" "$k"; fi
+        [ "$c" -eq 0 ] || printf '%s: removed %s temporary file(s) (.kitpack.*) a killed unpack had left.\n' "$n" "$c"
       done <<< "$names"
       echo "Nothing is committed. Next: review what was written, then commit it like any file."
     fi ;;

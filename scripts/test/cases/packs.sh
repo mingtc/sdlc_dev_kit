@@ -321,6 +321,55 @@ case_pack_reader_refuses_to_overwrite() {
 }
 
 # =============================================================================
+# CASE — AN UNPACK CLEARS THE TEMPORARY FILE A KILLED UNPACK LEFT, AND SAYS SO.
+# A member is written to a temporary `.kitpack.XXXXXX` beside it and moved into place; a kill between the two leaves
+# that file, which no command named. (a) The reader, into a directory holding two such leftovers: both removed, each
+# printed as "cleared <path>", and the tree is the pack's. (b) A file of another name (five or seven characters after
+# the prefix) and a symbolic link of that name are left as they are. (c) pack.sh's unpack, over a leftover beside a
+# member it writes, removes it and its summary counts it.
+# =============================================================================
+case_an_unpack_clears_the_temporary_file_a_killed_unpack_left() {
+  cf_reset
+  local L="an unpack removes the .kitpack.XXXXXX temporary file a killed unpack left in a directory it writes to and prints it as cleared, leaves a file of another name and a link of that name alone, and pack.sh's unpack counts what it removed"
+  local kp="$REAL_SCRIPTS/lib/kitpack.sh" t out rc
+  [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "$L"; return; }
+  t="$(mktemp -d)" || _fixture_die "case_an_unpack_clears_the_temporary_file_a_killed_unpack_left: no scratch directory"
+  _scratch_register "$t"
+  _pkc_fixture "$t/src" || _fixture_die "case_an_unpack_clears_the_temporary_file_a_killed_unpack_left: the fixture was not written"
+  sh "$kp" build "$t/src" "$t/p.kitpack" demo 1700000000 >/dev/null 2>&1 || _fixture_die "case_an_unpack_clears_the_temporary_file_a_killed_unpack_left: the pack was not built"
+
+  mkdir -p "$t/d1/deep/a/b/c"
+  printf 'part' > "$t/d1/deep/a/b/c/.kitpack.Ab12Cd"; printf 'part' > "$t/d1/.kitpack.Zz99Yy"
+  rc=0; out="$(sh "$kp" unpack --missing "$t/p.kitpack" "$t/d1" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) unpack exited $rc: $(printf '%s' "$out" | head -2 | tr '\n' '|')"
+  [ ! -e "$t/d1/deep/a/b/c/.kitpack.Ab12Cd" ] && [ ! -e "$t/d1/.kitpack.Zz99Yy" ] || cf "(a) a leftover temporary file is still there: $(cd "$t/d1" && find . -name '.kitpack.*' | tr '\n' ' ')"
+  printf '%s\n' "$out" | grep -Fx 'cleared deep/a/b/c/.kitpack.Ab12Cd' >/dev/null || cf "(a) the reader did not print 'cleared deep/a/b/c/.kitpack.Ab12Cd': $(printf '%s' "$out" | grep -v '^wrote' | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$out" | grep -Fx 'cleared .kitpack.Zz99Yy' >/dev/null || cf "(a) the reader did not print 'cleared .kitpack.Zz99Yy': $(printf '%s' "$out" | grep -v '^wrote' | tr '\n' '|' | cut -c1-200)"
+  _pkc_same_tree "$t/src" "$t/d1" || cf "(a) the tree after the unpack is not the pack's: $(diff -r "$t/src" "$t/d1" 2>&1 | head -3 | tr '\n' '|')"
+
+  mkdir -p "$t/d2"; printf 'mine\n' > "$t/d2/.kitpack.short"; printf 'mine\n' > "$t/d2/.kitpack.Ab12Cd7"
+  printf 'target\n' > "$t/target"; ln -s "$t/target" "$t/d2/.kitpack.Lnk123"
+  rc=0; out="$(sh "$kp" unpack --missing "$t/p.kitpack" "$t/d2" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) unpack exited $rc: $(printf '%s' "$out" | head -2 | tr '\n' '|')"
+  [ "$(cat "$t/d2/.kitpack.short" 2>/dev/null)" = mine ] && [ "$(cat "$t/d2/.kitpack.Ab12Cd7" 2>/dev/null)" = mine ] || cf "(b) a file whose name is not the reader's own was removed or changed"
+  [ -L "$t/d2/.kitpack.Lnk123" ] && [ "$(cat "$t/target")" = target ] || cf "(b) a symbolic link of the reader's own name, or what it points to, was removed or changed"
+  printf '%s\n' "$out" | grep '^cleared' >/dev/null && cf "(b) the reader said it cleared something: $(printf '%s' "$out" | grep '^cleared' | tr '\n' '|')"
+
+  if [ -f "$REAL_SCRIPTS/pack.sh" ]; then
+    _pkc_project "$t/p" || _fixture_die "case_an_unpack_clears_the_temporary_file_a_killed_unpack_left: the project was not built"
+    printf 'part' > "$t/p/docs/.kitpack.Qw34Er"
+    _pkc_pack unpack fix
+    [ "$PKC_RC" -eq 0 ] || cf "(c) pack.sh unpack exited $PKC_RC: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|')"
+    [ ! -e "$t/p/docs/.kitpack.Qw34Er" ] || cf "(c) pack.sh unpack left the temporary file beside docs/c.md"
+    case "$PKC_OUT" in *"fix: removed 1 temporary file"*) ;; *) cf "(c) pack.sh unpack did not say it removed 1 temporary file: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+  else
+    cf "(c) scripts/pack.sh is absent: there is no verb to drive"
+  fi
+  finish "$L"
+  rm -rf "$t"
+}
+
+# =============================================================================
 # CASE — THE READER RUNS ON THE FLOOR: git AND A POSIX SHELL, AND NOTHING ELSE.
 # verify, ls, cat, unpack and build run with a PATH that holds exactly the utilities listed here
 # (and, if the machine has it, dash), and give the same bytes as with the machine's own PATH.
