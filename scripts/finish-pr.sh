@@ -707,7 +707,7 @@ kit_board_property_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_REA
 #    The checker is not the author (process/contracts/agent-record.md): the (session, agent)
 #    recorded for the commit that wrote the card's ## QA Verdict on the trunk must not be one
 #    recorded for the branch's code commits. Read before the squash, which replaces those commits. No record on
-#    either side prints AGENT_CHECK: UNRUNNABLE and lands.
+#    either side prints AGENT_CHECK: UNRUNNABLE and refuses, unless --unchecked names a reason.
 kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
 kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE" "$UNCHECKED_REASON"
 _unchecked_subject=""; _unchecked_clause=""
