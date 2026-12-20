@@ -1324,14 +1324,12 @@ ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, t
 # yet, so ./scripts/ask.sh has nobody to ask. No preflight can see this coming: a `git push --dry-run`
 # does not run the remote's hooks.
 if ! git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"; then
-  {
-    echo "✗ kit-init STOPPED: the initialization is committed in this checkout and is NOT on $REMOTE/$TRUNK, and the self-check has not run."
-    # kit-route: git -C '$ROOT' push $REMOTE $TRUNK => the operator's act, named so on this line
-    echo "Next: do not re-run kit-init.sh (it refuses a repository that has lived). Answer what refused the push (git's words above), then push it, the operator's act:  git -C '$ROOT' push $REMOTE $TRUNK"
-    echo "      Then run ./scripts/check-board.sh and ./scripts/test/run.sh --core in place of the self-check."
-    echo "      If $REMOTE refuses every push to $TRUNK (a protected branch, a pre-receive rule), the project is in process/GIT-HOSTING.md § 6's blocked-push regime; a trunk another authority owns is outside the kit's scope (process/GIT-HOSTING.md § 2)."
-  } >&2
-  exit 1
+  # kit-route: git -C '$ROOT' push $REMOTE $TRUNK => the operator's act, named so in this Next:
+  kit_refuse 1 first-push-refused \
+    "✗ kit-init STOPPED: the initialization is committed in this checkout and is NOT on $REMOTE/$TRUNK, and the self-check has not run." \
+    "Next: do not re-run kit-init.sh (it refuses a repository that has lived). Answer what refused the push (git's words above), then push it, the operator's act:  git -C '$ROOT' push $REMOTE $TRUNK" \
+    "      Then run ./scripts/check-board.sh and ./scripts/test/run.sh --core in place of the self-check." \
+    "      If $REMOTE refuses every push to $TRUNK (a protected branch, a pre-receive rule), the project is in process/GIT-HOSTING.md § 6's blocked-push regime; a trunk another authority owns is outside the kit's scope (process/GIT-HOSTING.md § 2)."
 fi
 say "  committed + pushed → $REMOTE/$TRUNK"
 
