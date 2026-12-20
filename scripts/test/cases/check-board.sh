@@ -1760,6 +1760,9 @@ EOF
 #   (ii)  arrow disagreeing with the folder → still a finding (the fix must not
 #         have simply stopped judging arrows);
 #   (iii) a backtick with NO arrow → still judged, as the fallback it is.
+# And the first arrow is the declaration, the mover's own, since its note follows it:
+#   (iv)  a note quoting a later arrow, card in the first arrow's folder → no finding;
+#   (v)   the same line on a card hand-moved to the quoted folder → a finding naming the first arrow's.
 # =============================================================================
 case_check_board_arrow_beats_mention() {
   cf_reset
@@ -1778,6 +1781,13 @@ case_check_board_arrow_beats_mention() {
   seed_issue todo "$SB_PREFIX-242" tickonly chore "Backtick only"
   printf -- '- 2026-01-04 [QA] Reviewed and moved to `qa_complete`.\n' \
     >> "$SB_WORK/progress/todo/$SB_PREFIX-242-tickonly.md"
+  # (iv) and (v): the mover's arrow, then a note quoting another.
+  seed_issue in_progress "$SB_PREFIX-243" notearrow chore "A note quotes an arrow"
+  printf -- '- 2026-01-04 [Dev] → in_progress: picked up; goes → dev_complete when the gate is green.\n' \
+    >> "$SB_WORK/progress/in_progress/$SB_PREFIX-243-notearrow.md"
+  seed_issue dev_complete "$SB_PREFIX-244" notehand chore "Hand-moved to the quoted folder"
+  printf -- '- 2026-01-04 [Dev] → in_progress: picked up; goes → dev_complete when the gate is green.\n' \
+    >> "$SB_WORK/progress/dev_complete/$SB_PREFIX-244-notehand.md"
   publish_sandbox
 
   out="$(cb_run)"; rc=$?
@@ -1790,8 +1800,12 @@ case_check_board_arrow_beats_mention() {
     || cf "(ii) the finding does not name what the arrow declared: $(printf '%s\n' "$out" | grep "$SB_PREFIX-241")"
   printf '%s\n' "$out" | grep "$SB_PREFIX-242" >/dev/null \
     || cf "(iii) a backticked declaration with NO arrow was not judged — the fallback pass is gone: $out"
+  printf '%s\n' "$out" | grep "$SB_PREFIX-243" >/dev/null \
+    && cf "(iv) FALSE DRIFT — a card in its mover's folder was read by the arrow its note quotes: $(printf '%s\n' "$out" | grep "$SB_PREFIX-243")"
+  printf '%s\n' "$out" | grep "$SB_PREFIX-244" | grep -F 'declares → in_progress' >/dev/null \
+    || cf "(v) a card hand-moved to the folder its note quotes was not reported as declaring the mover's in_progress: $(printf '%s\n' "$out" | grep "$SB_PREFIX-244")"
 
-  finish "check (a): an arrow outranks a backticked mention in the same bullet (no false drift), an arrow that disagrees is still a finding, and a backtick with no arrow is still judged"
+  finish "check (a): an arrow outranks a backticked mention in the same bullet (no false drift), an arrow that disagrees is still a finding, a backtick with no arrow is still judged, and the first arrow, the mover's, outranks one its note quotes"
   teardown
 }
 

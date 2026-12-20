@@ -604,8 +604,10 @@ fi
 #     arrow declares nothing, whatever its note says.
 #     The declared status comes from the last Activity bullet that carries a transition arrow
 #     `→ <folder>` (a declaration, what the mover emits), so a later `--note-only` entry, which
-#     carries none, does not hide a hand move; only when no bullet carries an arrow does a
-#     backticked `<folder>` in the last bullet count (a mention). A card with neither is not
+#     carries none, does not hide a hand move; on that bullet the FIRST arrow is read, the
+#     mover's own (`[<Role>] → <folder>: <note>`), since the note follows it and may quote one;
+#     only when no bullet carries an arrow does a backticked `<folder>` in the last bullet count
+#     (a mention). A card with neither is not
 #     judgeable, and the arm counts it. A bare `<folder>/` substring is never read: it matches
 #     incidental path mentions.
 # ---------------------------------------------------------------------------
@@ -666,7 +668,7 @@ for folder in ${a_cols_list[@]+"${a_cols_list[@]}"}; do
     if [ -n "$a_slice" ] && ! printf '%s' "$last" | grep -E "$a_re" >/dev/null 2>&1; then last=""; fi
     declared="$(printf '%s' "$last" \
       | grep -oE "→[[:space:]]*(${STATUS_FOLDERS})" 2>/dev/null \
-      | grep -oE "(${STATUS_FOLDERS})" 2>/dev/null | tail -1 || true)"
+      | grep -oE "(${STATUS_FOLDERS})" 2>/dev/null | head -1 || true)"
     if [ -n "$a_slice" ]; then
       declared="$(printf '%s' "$last" | grep -oE "][[:space:]]*→[[:space:]]*(${STATUS_FOLDERS})" 2>/dev/null | head -1 | grep -oE "(${STATUS_FOLDERS})" 2>/dev/null || true)"
     elif [ -z "$declared" ]; then

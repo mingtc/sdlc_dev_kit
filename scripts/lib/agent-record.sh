@@ -222,6 +222,16 @@ kit_agent_git_identity() {
   printf 'agent=git session=%s\n' "$k"
 }
 
+# kit_agent_merges_made_here [<dir> [<n>]] — the sha of each merge commit HEAD's reflog in <dir> (default .) records this repository making, one a line, from the newest <n> entries
+# (all where unset). An entry is one when its commit has two parents or more and its subject ends as git's own merge message: `: Merge made by the '<strategy>' strategy.`, or
+# `: In-index merge`, which `-s resolve` writes. Only that suffix is read: the prefix is the action, which GIT_REFLOG_ACTION or a pull's arguments (a URL, a refspec, a colon) set, and git
+# does not translate either message (neither is in its German catalogue). No reset, checkout or fast-forward subject ends so, so a move onto a merge made elsewhere is not one; nor is a
+# merge `rebase -r` replays. Both merge hooks read merges through this, the Claude hook (scripts/hooks/agent-record.sh) and scripts/githooks/post-merge.
+kit_agent_merges_made_here() {
+  git -C "${1:-.}" reflog show ${2:+-n "$2"} --format='%H%x09%P%x09%gs' HEAD 2>/dev/null \
+    | awk -F '\t' -v q="'" 'split($2, p, " ") >= 2 && $0 ~ (": (Merge made by the " q "[a-z-]+" q " strategy[.]|In-index merge)$") { print $1 }'
+}
+
 kit_agent_records_push() {
   local repo="$1" remote="$2" any err
   any="$(git -C "$repo" for-each-ref --count=1 --format='x' "$KIT_AGENT_NS/" "$KIT_AGENT_GIT_NS/" 2>/dev/null)"

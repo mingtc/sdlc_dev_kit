@@ -12,7 +12,7 @@
 #   post  take the commits reachable from a tip that moved and not from the snapshot, keep only
 #         those some worktree's HEAD reflog shows this repository CREATING (commit, cherry-pick,
 #         revert, am, a rebase's pick, a merge or a pull that made a merge commit: that commit only,
-#         read by git's fixed suffix, since a pull's arguments as typed may hold a colon: a URL, a refspec)
+#         read by lib/agent-record.sh's kit_agent_merges_made_here: git's own merge subject, by its suffix)
 #         — a fetched or pulled commit is not the caller's, and a fast-forward makes none — and add
 #         `agent=<id> session=<id>` to each one's record (lib/agent-record.sh), unless the commit's
 #         git record says another session made it (below).
@@ -97,10 +97,11 @@ case "$mode" in
       # shellcheck disable=SC2046  # one sha per word, by construction
       created="$(git rev-list $new --not $(cat "$marker") 2>/dev/null)"
       made="$(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while IFS= read -r w; do
-                git -C "$w" reflog show --format='%H %gs' HEAD 2>/dev/null
-              done | grep -E -e '^[0-9a-f]+ (commit( \((amend|initial|merge)\))?|cherry-pick|revert|am|[a-z -]*rebase[a-z -]* \((pick|reword|edit|squash|fixup|continue)\)): ' \
-                              -e "^[0-9a-f]+ (merge|pull)( .*)?: Merge made by the '[a-z-]+' strategy[.]\$" \
-                   | cut -d' ' -f1 | sort -u)"
+                git -C "$w" reflog show --format='%H %gs' HEAD 2>/dev/null \
+                  | grep -E '^[0-9a-f]+ (commit( \((amend|initial|merge)\))?|cherry-pick|revert|am|[a-z -]*rebase[a-z -]* \((pick|reword|edit|squash|fixup|continue)\)): ' \
+                  | cut -d' ' -f1
+                kit_agent_merges_made_here "$w"
+              done | sort -u)"
       own=""   # this hook's lineage key, read once and only for a commit that has a git record
       _another_session() {   # <sha> — 0 when <sha>'s git record holds a stable lineage key and this hook's own key is none of its keys
         local body line other=1

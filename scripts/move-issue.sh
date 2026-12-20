@@ -404,8 +404,8 @@ if [ "$NOTE_ONLY" -eq 1 ] && [ -z "$NOTE" ]; then
 fi
 
 # A NOTE-ONLY ENTRY MAY NOT EMIT A STATUS DECLARATION. check-board's folder-vs-Activity arm
-# reads the LAST `→ <folder>` or backticked `<folder>` token on the last Activity bullet as the
-# card's declared status. The formatter below emits none; this refuses one in the note itself.
+# reads the first `→ <folder>` of the last Activity bullet that carries one (with none, a
+# backticked `<folder>` in the last bullet) as the card's declared status. The formatter below emits none; this refuses one in the note itself.
 if [ "$NOTE_ONLY" -eq 1 ]; then
   if grep -qE -- "(→[[:space:]]*($TARGET_FOLDERS))|(\`($TARGET_FOLDERS)/?\`)" <<< "$NOTE"; then
     kit_refuse 1 note-only-reads-as-status \
