@@ -156,4 +156,4 @@ into `refs/kit-agent-remote/`, which is read together with the local record. The
   `scripts/lib/push-retry.sh` pushes the records after every trunk push it makes.
 - `scripts/githooks/post-commit` — KIT-CLASS: KIT. Writes the git record for a commit (above) and never fails a commit.
 - `scripts/githooks/post-merge` — KIT-CLASS: KIT. Hands a merge commit this repository made to `post-commit`, and
-  records nothing after a fast-forward; never fails a merge.
+  records nothing after a fast-forward or a squash; never fails a merge.

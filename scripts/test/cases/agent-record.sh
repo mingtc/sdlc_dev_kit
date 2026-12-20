@@ -968,7 +968,9 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
 #   (ii) the merge made by qa-1's call: refused qa-verdict-same-agent (the merge is compared);
 #   (iii) a fast-forward merge: no record for the trunk's commit in either namespace;
 #   (iv) a pull that fetches a commit and merges: the merge commit is claimed, the fetched commit is not;
+#   (iv-b) the same pull from a URL with a colon (`file://…`, as an scp or https remote, or a src:dst refspec, has one): still claimed and recorded, since the hooks read git's fixed suffix;
 #   (v) post-merge with the library gone: the merge succeeds and nothing is recorded;
+#   (v-b) `merge --squash` (post-merge gets 1, HEAD unmoved, its newest reflog entry still a `Merge made by`): the squashing session is not added to HEAD's git record;
 #   (vi) a merge made outside a recorded call with post-merge off: UNRUNNABLE, and the reason names the merge commit.
 # =============================================================================
 _mg_trunk_change() {   # a trunk commit no hook records, pushed: the change the branch then merges
@@ -1030,6 +1032,16 @@ case_a_merge_commit_is_recorded_in_both_namespaces_and_compared() {
   [ -z "$(_ar_agents "$c")" ] || cf "(iv) the fetched commit was claimed by '$(_ar_agents "$c")'; a pull is not authorship"
   _mg_git_record "$m" || cf "(iv) the pull's merge commit has no git record"
   _mg_git_record "$c" && cf "(iv) the fetched commit was given a git record"
+  # (iv-b) a colon in the pull's arguments: the reflog subject holds the URL as typed
+  ( cd "$other" && echo o2 > o2.txt && git add o2.txt && git commit -q -m "[Dev] someone else's second commit" && git push -q origin "HEAD:$SB_TRUNK" ) >/dev/null 2>&1
+  c="$(git -C "$other" rev-parse HEAD)"
+  ( cd "$SB_WORK" && echo p2 > p2.txt && git add p2.txt && MSG_OK=1 git commit -q -m "[Dev] pull-branch 2" ) >/dev/null 2>&1
+  _ar_call dev-1@sess-1 tu-p2 git pull -q --no-rebase --no-edit "file://$SB_ORIGIN" "$SB_TRUNK"
+  m="$(git -C "$SB_WORK" rev-parse HEAD)"
+  case "$(git -C "$SB_WORK" reflog show -n 1 --format=%gs HEAD 2>/dev/null)" in "pull "*"file://"*": Merge made by"*) : ;; *) _control_did_not_run "pull from a file:// URL and merge (reflog: $(git -C "$SB_WORK" reflog show -n 1 --format=%gs HEAD 2>/dev/null))" ;; esac
+  [ "$(git -C "$SB_WORK" rev-parse -q --verify "$m^2" 2>/dev/null)" = "$c" ] || _control_did_not_run "merge the second fetched commit"
+  [ "$(_ar_agents "$m")" = dev-1 ] || cf "(iv-b) a pull merge whose arguments hold a colon has the Claude record '$(_ar_agents "$m")', want dev-1"
+  _mg_git_record "$m" || cf "(iv-b) a pull merge whose arguments hold a colon has no git record"
   # (v) the library gone: the merge still succeeds, and post-merge records nothing
   git -C "$SB_WORK" checkout -q -b lib-branch HEAD~1 >/dev/null 2>&1
   ( cd "$SB_WORK" && echo l > l.txt && git add l.txt && MSG_OK=1 git commit -q -m "[Dev] lib-branch" ) >/dev/null 2>&1
@@ -1039,6 +1051,21 @@ case_a_merge_commit_is_recorded_in_both_namespaces_and_compared() {
   git -C "$SB_WORK" rev-parse -q --verify "$m^2" >/dev/null 2>&1 || cf "(v) no merge commit was made"
   _mg_git_record "$m" && cf "(v) a git record was written with no library"
   mv "$SB_TMP/agent-record.sh.away" "$SB_WORK/scripts/lib/agent-record.sh"
+  # (v-b) a squash merge on top of a recorded merge commit: HEAD does not move, and its git record gains nobody. sq-src is made with plumbing, which writes nothing to HEAD's reflog, so HEAD's
+  #       newest entry is still the merge's `Merge made by` when the squash runs (the state N1 of the review names).
+  ( cd "$SB_WORK" && export GIT_INDEX_FILE="$SB_TMP/sq-index" && git read-tree "$SB_TRUNK" \
+      && git update-index --add --cacheinfo "100644,$(echo s | git hash-object -w --stdin),s.txt" \
+      && git branch -q sq-src "$(git commit-tree "$(git write-tree)" -p "$SB_TRUNK" -m "[Dev] sq-src")" ) >/dev/null 2>&1
+  git -C "$SB_WORK" rev-parse -q --verify sq-src >/dev/null 2>&1 || _control_did_not_run "make the branch to squash"
+  git -C "$SB_WORK" checkout -q -b sq-base HEAD~1 >/dev/null 2>&1
+  ( cd "$SB_WORK" && KIT_SESSION_ID=sess-m git merge -q --no-edit pull-branch ) >/dev/null 2>&1
+  m="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$m" 2>/dev/null | grep -x 'agent=main session=sess-m' >/dev/null || _control_did_not_run "record a merge commit as session sess-m"
+  ( cd "$SB_WORK" && KIT_SESSION_ID=sess-sq git merge -q --squash sq-src ) >/dev/null 2>&1
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$m" ] || _control_did_not_run "squash-merge without moving HEAD"
+  git -C "$SB_WORK" diff --cached --quiet && _control_did_not_run "stage the squash"
+  git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$m" 2>/dev/null | grep -F 'session=sess-sq' >/dev/null && cf "(v-b) a squash merge added the squashing session to the unmoved HEAD's git record: $(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$m" | tr '\n' ';')"
+  git -C "$SB_WORK" reset -q --hard >/dev/null 2>&1
   teardown
   # (vi) a merge no hook saw: UNRUNNABLE names it
   id="$SB_PREFIX-1826"
@@ -1054,7 +1081,7 @@ case_a_merge_commit_is_recorded_in_both_namespaces_and_compared() {
   case "$AG_OUT" in *"AGENT_CHECK: UNRUNNABLE"*"code commit ${m:0:9} has no record at all"*) : ;;
     *) cf "(vi) the UNRUNNABLE reason does not name the unrecorded merge ${m:0:9}: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'AGENT_CHECK: UNRUNNABLE' | head -1 | cut -c1-300)" ;; esac
   teardown
-  finish "a merge commit is recorded by the Claude hook (the merge only, never what a pull fetched) and by the post-merge githook (never after a fast-forward), so a merge by the code's leg lands under another leg's verdict and one by the verdict's leg is refused; post-merge never fails a merge; and a merge no hook saw is named in the UNRUNNABLE reason"
+  finish "a merge commit is recorded by the Claude hook (the merge only, never what a pull fetched) and by the post-merge githook (never after a fast-forward), so a merge by the code's leg lands under another leg's verdict and one by the verdict's leg is refused; a pull whose arguments hold a colon is recorded the same; post-merge never fails a merge and records nothing for a squash; and a merge no hook saw is named in the UNRUNNABLE reason"
 }
 
 # =============================================================================
