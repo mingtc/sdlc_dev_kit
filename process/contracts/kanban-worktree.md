@@ -49,7 +49,12 @@ guard can see a commit the operator makes by hand.
   *Why:* that area is shared between lanes, so what is left there blocks the next operation and
   may be another run's work; the drift report checks this specifically.
 - **Concurrent operations are serialized by a lock, and an abandoned lock is reclaimable.** The
-  lock is acquired atomically; a stale one is detected by liveness, not by age alone.
+  lock is acquired atomically; a stale one is detected by liveness, not by age alone. A lock that
+  records no holder has no liveness to read and is reclaimed by age, because a holder records
+  itself before it acts: such a lock has no living owner past the moment between its creation and
+  that record. A holder that stalls in that moment past the age is reclaimed before it has acted,
+  and no record overwrites another, so of it and the op that made the lock again only the first to
+  record holds it; the other waits again.
   *Why:* a lock nobody can reclaim converts one crashed run into a permanently stuck board; a
   lock reclaimed by age alone corrupts a slow but living run.
 - **The operator's workspace may be brought forward only when it is UNAMBIGUOUSLY SAFE** — on the

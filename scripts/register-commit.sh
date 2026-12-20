@@ -97,6 +97,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/kanban-worktree.sh
 . "$SCRIPT_DIR/lib/kanban-worktree.sh"
+KWT_TAKES_DISCARD=true   # this command takes --discard-dirty, so the sync's dirty refusal names it
 # A reader that closes our output (`| head -1`) must not stop us between the commit and the push.
 kwt_hold_output
 
