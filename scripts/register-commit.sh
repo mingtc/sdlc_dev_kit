@@ -510,9 +510,7 @@ else
     echo "Note: the unlanded-answer guard did not run: $_ug_skip." >&2
   else
     _ug_added="$(mktemp "$RC_TMP/a.XXXXXX")"
-    # A file's points and their states (process/contracts/ask.md § 5a). A v1 file has no id of its own
-    # (kit_question_is_v2), so an id line its text quotes is not read as one.
-    _ug_state() { if kit_question_is_v2 "$1"; then kit_answer_state "$1"; else sed '/^\*\*Question id:\*\*/d' "$1" | kit_answer_state; fi; }
+    # A file's points and their states (process/contracts/ask.md § 5a), read by kit_answer_state, which takes no id from a v1 file's text.
     for rel in "${PATHS[@]}"; do
       _ug_is=""
       while IFS='|' read -r _ug_rp _ug_m _ug_s; do
@@ -530,8 +528,8 @@ UG_REGS
         # The points the added lines cite (process/contracts/ask.md § 5): `<path>#P<n>` that one, the bare path
         # every one (`*`), each citation on a line. A cited point refuses where it reads answered (§ 5a) here and not on the trunk.
         _ug_cited="$(LC_ALL=C awk -v p="$_ug_qrel" '{ s = $0; while ((i = index(s, p)) > 0) { s = substr(s, i + length(p)); if (match(s, /^#P[0-9]+/)) print substr(s, 2, RLENGTH - 1); else print "*" } }' "$_ug_added")"
-        _ug_here="$(_ug_state "$_ug_q")" || _ug_here=""
-        _ug_there=""; [ ! -f "$KWT/$_ug_qrel" ] || _ug_there="$(_ug_state "$KWT/$_ug_qrel")" || _ug_there=""
+        _ug_here="$(kit_answer_state "$_ug_q")" || _ug_here=""
+        _ug_there=""; [ ! -f "$KWT/$_ug_qrel" ] || _ug_there="$(kit_answer_state "$KWT/$_ug_qrel")" || _ug_there=""
         _ug_pts=""; _ug_n=0
         while IFS=$'\t' read -r _ug_l _ug_st; do
           [ -n "$_ug_l" ] || continue

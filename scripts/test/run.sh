@@ -10,6 +10,7 @@
 #                                  # a listed case this tree does not define is left out and named: one held in a pack
 #                                  # that is not unpacked says so, one of a removed add-on says that
 #   ./scripts/test/run.sh --list   # print the case names, one a line, and run nothing; cases held in a pack are counted, not listed
+#   UNPACK FIRST: the whole list and --core need ./scripts/pack.sh unpack --all, since a case held in a pack does not run.
 #   A SELECTED RUN IS A PARTIAL RUN, AND IS NEVER A GREEN FULL RUN: it prints a `partial:` line, exits 1 when a
 #   selected case FAILs and exits 3 (never 0) when every selected case passed. Exit 0 is the full list's alone.
 #   A name that is not a defined case refuses the run (exit 2) before anything runs. The selection is applied
