@@ -862,7 +862,7 @@ case_finish_pr_refuses_on_unrunnable_by_cause_and_unchecked_is_the_one_named_rou
 # only the second. Comparing a Claude identity with a git identity as strings never matches, so a verdict and a code commit of ONE session passed in silence. The check compares in one namespace: the Claude records if
 # the verdict commit and EVERY code commit has one, else the git records if all of them have one, else it is UNRUNNABLE; the namespaces are never ORed.
 #   (a) the verdict has both records, the code commit only a git record, one session behind both: refused qa-verdict-same-agent (this passed before), and the Next does not send the reviewer to a dispatched leg,
-#       which shares the session's lineage and would be refused again: it names a separate session or terminal, or wiring the hooks;
+#       which shares the session's lineage and would be refused again: it names a separate session or terminal, or wiring the hooks (KIT_SESSION_ID under another harness);
 #   (b) the verdict has only a git record and the code commit only a Claude record: UNRUNNABLE, refused agent-check-unrunnable, never a pass.
 # =============================================================================
 _ag_setup() {   # <id> — a sandbox in the real landing order up to the verdict: the card in dev_complete/ without its table, published; sets AG_ID, AG_CARD, AG_FULL
@@ -889,6 +889,7 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
   case "$AG_OUT" in *"dispatched QA agent"*) cf "(a) the Next sends the reviewer to a dispatched QA agent, which shares the lineage and is refused again" ;; esac
   case "$AG_OUT" in *"separate session or terminal"*) : ;; *) cf "(a) the Next does not name a separate session or terminal for a git record: $(printf '%s' "$AG_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$AG_OUT" in *"wire the Claude hooks"*) : ;; *) cf "(a) with no settings file the git record's Next does not say to wire the Claude hooks" ;; esac
+  case "$AG_OUT" in *"harness other than Claude Code"*KIT_SESSION_ID*) : ;; *) cf "(a) with no settings file the git record's Next does not name KIT_SESSION_ID for a harness other than Claude Code" ;; esac
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/ on a refused landing"
   teardown
   id="$SB_PREFIX-897"

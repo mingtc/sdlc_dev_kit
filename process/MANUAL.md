@@ -242,12 +242,11 @@ version control by the initializer, not left for each actor to discover
 
 ## The default path is lite — full ceremony is for feature-area work
 
-**Default (lite) — small, well-understood work:** for **code**, `issue → branch → TDD →
-finish-pr`: create one issue (`new-issue.sh`), work it on a work branch, TDD, land via
-`finish-pr.sh`. For a **pure docs/process change** there is no branch to squash — it commits
-**direct to the trunk** (per § The code-vs-metadata rule) and lands via `move-issue.sh <ID>
-qa_complete` instead of `finish-pr.sh`. Either way: **no spec, no subtask tree** — a one-file fix
-should cost **one issue, not five artifacts.**
+**Default (lite) — small, well-understood work:** for **code**, `issue → branch → TDD → finish-pr`: create one issue (`new-issue.sh`), work it on a work branch, TDD,
+land via `finish-pr.sh`. For a **pure docs/process change** there is no branch to squash — it commits **direct to the trunk** (per § The code-vs-metadata rule) and
+lands via `move-issue.sh <ID> qa_complete` instead of `finish-pr.sh`. Either way: **no spec, no subtask tree** — a one-file fix should cost **one issue, not five artifacts.**
+
+**A prototype the owner asks to see before any AC exist is a `type: spike` card**, not a cardless path: its AC is "the owner has answered", it is built on the usual branch and parked with `ask.sh --card`, and QA closes it without landing it (`.claude/roles/qa.md` § Definition of Pass vs Fail); the PM mints the feature card's AC from the answer.
 
 **This rule does not repeal day one's `PRD-001`.** [`SEED.md`](SEED.md) step 6 mandates a real PM
 session minting `PRD-001` because that spec **scopes the PRODUCT** — the one thing no subsequent
