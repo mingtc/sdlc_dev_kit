@@ -610,7 +610,7 @@ for rel in "${PATHS[@]}"; do
   if [ -d "$src" ]; then
     kit_refuse 1 register-path-is-directory \
       "Error: '$rel' is a directory — this script lands files, one path each. Nothing was changed on the trunk." \
-      "Next: name the files inside it that you changed, then re-run."
+      "Next: name the files inside it that you changed (git status --short -uall -- '$rel' lists them), then re-run."
   fi
   if [ ! -r "$src" ]; then
     kit_refuse 1 register-path-unreadable \

@@ -311,6 +311,41 @@ case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
 }
 
 # =============================================================================
+# CASE — A DIRECTORY GIVEN TO register-commit.sh IS REFUSED WITH A LISTING ROUTE, AND THE ROUTE LISTS THE FILES CHANGED IN IT.
+#   The refusal said only "name the files inside it that you changed", so an unattended leg had to guess how to list them. The
+#   directory is not expanded (each path keeps its own checks); the Next names a read-only command the unattended profile allows.
+#   (a) a directory holding an unchanged file, an edited one and a new one: refused register-path-is-directory, exit 1, nothing
+#       landed, and the Next names `git status --short -uall -- '<dir>'`;
+#   (b) that command, run as printed, lists the edited and the new file and not the unchanged one.
+# =============================================================================
+case_register_commit_directory_refusal_names_a_listing_route() {
+  cf_reset
+  local L="register-commit.sh refuses a directory (register-path-is-directory) with a Next naming git status --short -uall -- '<dir>', landing nothing, and that command lists the files changed in it"
+  make_sandbox
+  local d="dev/evidence/$SB_PREFIX-970" out rc rec="$SB_TMP/rec-dir" route
+  mkdir -p "$SB_WORK/$d"
+  printf 'one\n' > "$SB_WORK/$d/same.txt"
+  printf 'one\n' > "$SB_WORK/$d/edited.txt"
+  publish_sandbox
+  printf 'two\n' >> "$SB_WORK/$d/edited.txt"
+  printf 'new\n' > "$SB_WORK/$d/new.txt"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role QA --message "land the evidence" "$d" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) a directory landed or was refused with exit $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep -q 'refusal=register-path-is-directory' "$rec"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=register-path-is-directory: $(cat "$rec"/*.tsv 2>/dev/null | cut -c1-200)"
+  route="git status --short -uall -- '$d'"
+  printf '%s\n' "$out" | grep -E '^Next:' | grep -F -- "$route" >/dev/null \
+    || cf "(a) the Next: line does not name the listing route $route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "$d/new.txt" && cf "(a) the refused call landed $d/new.txt"
+  origin_file_contains "$d/edited.txt" '^two$' && cf "(a) the refused call landed the edit of $d/edited.txt"
+  out="$( cd "$SB_WORK" && eval "$route" 2>&1 )"
+  case "$out" in *"$d/edited.txt"*) : ;; *) cf "(b) the printed route does not list the edited file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *"$d/new.txt"*) : ;; *) cf "(b) the printed route does not list the new file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *"$d/same.txt"*) cf "(b) the printed route lists the unchanged file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — register-commit.sh REFUSES A CARD MOVED BETWEEN COLUMNS BY HAND, WITH OR WITHOUT --delete, AND NAMES THE MOVER; A RENAME WITHIN A COLUMN NEEDS --delete.
 #   A card moved by hand through this script reaches a column with whatever its table holds; the mover reads the table, this does not.
 #   (a) the old path absent, the same card present under another column, one call, no flag: register-card-column-move, the Next names move-issue.sh;
