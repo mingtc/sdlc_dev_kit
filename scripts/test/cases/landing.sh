@@ -863,6 +863,7 @@ case_finish_pr_premerge_gate_reads_the_tree_that_lands() {
   [ -z "$FPR_PM_SQUASH" ] || cf "(d) the squash reached origin's trunk"
   case "$FPR_PM_OUT" in *"POST_MERGE_PREP exited 1 in the fresh pre-merge worktree"*) : ;; *) cf "(d) the refusal does not name the prep's status: $(printf '%s' "$FPR_PM_OUT" | grep -F 'POST_MERGE_PREP' | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$FPR_PM_OUT" in *"is usually the shell's"*) cf "(d) a prep that exited 1 carries the not-found hint" ;; esac
+  case "$FPR_PM_OUT" in *"No squash commit, no push, no branch deletion, no issue advance."*) : ;; *) cf "(d) the refusal does not say no squash commit was made (the squash itself is staged for the gate)" ;; esac
   teardown
 
   # (d2) a prep naming a command not on PATH (127) and (d3) a file that is not executable (126): the refusal names the status, says what
@@ -1367,7 +1368,8 @@ V
 #       (--landed-at <sha>), and not as stacked with a rebase to run;
 #   (b) a card with no branch anywhere: the fetch is not offered, the refusal says the card has
 #       no code and names the move back to in_progress;
-#   (c) the control: a branch only on the remote still gets the fetch.
+#   (c) the control: a branch only on the remote still gets the fetch;
+#   (d) a repository with no remote: the lander check says it cannot land and names process/GIT-HOSTING.md § 3, with no fetch.
 # =============================================================================
 case_finish_pr_refusals_name_a_route_out() {
   cf_reset
@@ -1390,6 +1392,8 @@ case_finish_pr_refusals_name_a_route_out() {
   # THE SPELLING the unattended profile's allow rules match: `./scripts/move-issue.sh`, never a path to the script's directory.
   printf '%s\n' "$out" | grep -F "./scripts/move-issue.sh $id qa_complete --role" | grep -F -- "--landed-at" >/dev/null \
     || cf "(a) the landed-at move is not printed as ./scripts/move-issue.sh $id qa_complete --role ... --landed-at: $(printf '%s' "$out" | grep -F 'qa_complete --role' | head -1 | cut -c1-240)"
+  # the branch's deletes, here and on the remote, are printed, each the operator's act
+  case "$out" in *"git branch -D '$br'   # the operator's act"*"git push origin --delete '$br'   # the operator's act"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   teardown
 
   make_sandbox
@@ -1421,7 +1425,22 @@ case_finish_pr_refusals_name_a_route_out() {
     || cf "(c) a branch that is on the remote is not offered the fetch: $(printf '%s' "$out" | tail -6 | tr '\n' '|')"
   teardown
 
-  finish "finish-pr.sh: a branch already squash-landed is refused as landed with the --landed-at move, not a rebase (a); a card with no branch anywhere is not sent to a fetch that fails and is told to move back to in_progress (b); a branch on the remote still gets its fetch (c)"
+  # (d) a repository with no remote: the lander check cannot read a trunk ref; it says no remote can land and names GIT-HOSTING.md § 3,
+  # and offers no fetch from a remote that is not there
+  make_sandbox
+  id="$SB_PREFIX-984"; br="feature/$id-noremote"
+  seed_issue dev_complete "$id" noremote chore "A repository with no remote" "$br"
+  publish_sandbox
+  seed_branch "$id" noremote A984.txt
+  git -C "$SB_WORK" remote remove origin >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) could not remove the remote"
+  out="$( cd "$SB_WORK" && ./scripts/finish-pr.sh "$id" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) a repository with no remote landed (rc=0)"
+  case "$out" in *"lander-not-trunk-copy"*) : ;; *) _control_did_not_run "(d) get the lander check refused for want of a trunk ref: $(printf '%s' "$out" | tail -6 | tr '\n' '|')" ;; esac
+  case "$out" in *"has no remote 'origin', and a repository with no remote cannot land"*"process/GIT-HOSTING.md § 3"*) : ;; *) cf "(d) the refusal does not say a repository with no remote cannot land, naming GIT-HOSTING.md § 3: $(printf '%s' "$out" | tail -6 | tr '\n' '|')" ;; esac
+  case "$out" in *"git fetch origin"*) cf "(d) the refusal offers a fetch from a remote the repository does not have" ;; esac
+  teardown
+
+  finish "finish-pr.sh: a branch already squash-landed is refused as landed with the --landed-at move and the branch's two deletes, not a rebase (a); a card with no branch anywhere is not sent to a fetch that fails and is told to move back to in_progress (b); a branch on the remote still gets its fetch (c); a repository with no remote is told it cannot land, not to fetch (d)"
 }
 
 # =============================================================================
