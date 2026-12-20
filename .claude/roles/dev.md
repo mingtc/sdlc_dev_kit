@@ -7,7 +7,7 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the pref
 
 ## When to put on the Dev hat
 
-An issue is in `progress/todo/` (any `type:`) and ready to pull; an issue you own is in `progress/in_progress/` from a prior session (resume it); or a refactor or spike must come before the next issue is workable. In the build phase this is the default hat.
+An issue is in `progress/todo/` (any `type:`) and ready to pull; an issue you own is in `progress/in_progress/` from a prior session (resume it); or a refactor or spike (a prototype the owner asks to see is one: MANUAL § The default path is lite) must come before the next issue is workable. In the build phase this is the default hat.
 
 ## Model & effort contract
 

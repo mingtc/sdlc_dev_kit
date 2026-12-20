@@ -401,7 +401,7 @@ kit_agent_landing_check() {
       if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then
         wired="the Claude hooks are wired here, and the git record was read because ${no_claude:-a commit} carries no Claude record (made outside a recorded call: a terminal, a run_in_background call, git commit-tree)"
       else
-        wired="or wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart"
+        wired="or wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, or, under a harness other than Claude Code, have it export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent, which the git record reads first"
       fi
       kit_refuse 1 qa-verdict-same-agent \
         "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip), as git recorded it: $v_used." \

@@ -42,7 +42,8 @@ kit_answer_state() {
   local rows k v rest n=0 lead="" closed="" hid="" qid="" i j st seen
   local labels=() texts=()
   # One pass buffers the file; END reads it around the LAST `**To answer:**` line, the file's own (ask.sh writes it last):
-  # the id (the FIRST `**Question id:**`, as kit_pm_field reads a field) and the points above it, the answer below it.
+  # the id (the first `**Question id:**` where kit_question_is_v2 finds one: above `**Question:**`, outside a fence, so a v1 file's
+  # quoted id line is its text and the file has none) and the points above it, the answer below it.
   rows="$(LC_ALL=C awk '
     function flush() { if (cur != "") print "T\t" cur "\t" buf; else if (buf != "") print "X\t" buf; buf = "" }
     function add(s) { gsub(/[ \t]+/, " ", s); sub(/^ /, "", s); sub(/ $/, "", s); if (s != "") buf = (buf == "" ? s : buf " " s) }
@@ -50,7 +51,11 @@ kit_answer_state() {
     /^\*\*To answer:\*\*/ { ta = NR }
     END {
       lim = ta ? ta : NR + 1
-      for (i = 1; i < lim; i++) if (l[i] ~ /^\*\*Question id:\*\*/) { s = l[i]; sub(/^\*\*Question id:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print "Q\t" s; break }
+      for (i = 1; i < lim; i++) {
+        if (l[i] ~ /^```/) { fence = !fence; continue }
+        if (l[i] ~ /^\*\*Question:\*\*/) break
+        if (!fence && l[i] ~ /^\*\*Question id:\*\*/) { s = l[i]; sub(/^\*\*Question id:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s); print "Q\t" s; break }
+      }
       for (i = 1; i < lim; i++) if (l[i] ~ /^\*\*Points:\*\*/) break
       for (i++; i < lim; i++) {
         if (l[i] ~ /^[ \t]*$/ && !np) continue
