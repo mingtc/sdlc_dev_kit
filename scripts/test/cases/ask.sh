@@ -2101,7 +2101,7 @@ EOF3
 # THE REASON IS ONE OF THREE KINDS, each checked against the statement it declares: `the operator's act …` and `the profile names …` need the words "operator's act" in that statement (so the
 # text the reader sees says it), `a label …` needs "read from:" (a provenance label, not a step); any other reason fails. A PUSH is never plain: a `git push` route, found or declared, must be
 # declared with an operator's-act reason even where the profile allows it, because an allowed bare trunk push publishes unreviewed commits past the gate.
-# THE LINT ARM reads what the declaration cannot promise: in the printed part of a logical line holding `Next:`, `Note:`, `then run`, `run:` or `Re-run`, it finds `git [-C <dir>] <verb>`
+# THE LINT ARM reads what the declaration cannot promise: in the printed part of a logical line (one a `\` or a `"…"` left open at its end joins to the next; a string never closed fails, (h)) holding `Next:`, `Note:`, `then run`, `run:` or `Re-run`, it finds `git [-C <dir>] <verb>`
 # (a verb of a fixed list) and a bare `rm mv cp mkdir rmdir touch ln chmod cd`, each with the `NAME=value` words before it (the allow list matches nothing behind one), and a found route that no declaration above the statement covers must be allowed or fails. It is a LOWER BOUND:
 # prose that names a step without a command, and a command built by a function, are seen only when declared, so a clean lint is not the population.
 # TWO READINGS WIDEN IT, for the push the profile never allows the unattended session to take (the force flags it denies, and a bare push that reaches the trunk past the gate): (1) an `echo` or
@@ -2127,6 +2127,40 @@ function strip(out) {
   while (match(out, /\$\{[^}]*\}/)) out = substr(out, 1, RSTART - 1) substr(out, RSTART + RLENGTH)
   return out
 }
+# lex(s) — carry the quote state over one line: a stack (stk, sd) of D "…", S '…', A $'…', C $( … ) with its depth of ( ), B ${…}; the
+# file's top is sd == 0. A backslash escapes outside '…', a # at a word's start ends the line, and a `<<WORD` queues a heredoc body,
+# which is not lexed. Known misses: a backtick substitution and a `case` pattern's `)` inside $( … ).
+function lex(s,    i, n, c, c2, t, j, w) {
+  n = length(s)
+  for (i = 1; i <= n; i++) {
+    c = substr(s, i, 1); c2 = substr(s, i, 2); t = (sd > 0) ? stk[sd] : ""
+    if (t == "S") { if (c == "\047") sd--; continue }
+    if (c == "\\") { i++; continue }
+    if (t == "A") { if (c == "\047") sd--; continue }
+    if (t == "D" || t == "B") {
+      if (t == "D" && c == "\"") sd--
+      else if (t == "B" && c == "}") sd--
+      else if (t == "B" && c == "\"") stk[++sd] = "D"
+      else if (t == "B" && c == "\047" && stk[sd - 1] != "D") stk[++sd] = "S"
+      else if (c2 == "$(") { stk[++sd] = "C"; dep[sd] = 0; i++ }
+      else if (c2 == "${") { stk[++sd] = "B"; i++ }
+      continue
+    }
+    if (c2 == "$(") { stk[++sd] = "C"; dep[sd] = 0; i++ }
+    else if (c2 == "${") { stk[++sd] = "B"; i++ }
+    else if (c2 == "$\047") { stk[++sd] = "A"; i++ }
+    else if (c == "\"") stk[++sd] = "D"
+    else if (c == "\047") stk[++sd] = "S"
+    else if (c == "(" && t == "C") dep[sd]++
+    else if (c == ")" && t == "C") { if (dep[sd] > 0) dep[sd]--; else sd-- }
+    else if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t;(|&]/)) break
+    else if (c2 == "<<" && substr(s, i + 2, 1) != "<") {
+      j = i + 2; w = substr(s, j); hd = (w ~ /^-/); sub(/^-?[ \t]*[\047"]?/, "", w)
+      if (match(w, /^[A-Za-z_][A-Za-z0-9_]*/)) { hterm[++hn] = substr(w, 1, RLENGTH); hdash[hn] = hd }
+      i++
+    }
+  }
+}
 function strs(L, needmark) {
   if (needmark) { if (!match(L, /Next:|Note:|then run|run:|Re-run/)) return ""; L = substr(L, RSTART) }
   return strip(L)
@@ -2149,7 +2183,7 @@ function scan(T, file, ln, pend, np,    rest, st, k, cov, pre, cand, clen, asg, 
     rest = substr(T, st)
     pre = (st > 4) ? substr(T, st - 4, 4) : ""
     cand = ""
-    if (rest ~ /^git( -[cC] [^ ]+)* (add|commit|checkout|restore|rm|mv|push|fetch|pull|rebase|reset|merge|log|show|diff|status|stash|worktree|remote|config|tag|clean|cherry-pick|switch|ls-files|rev-parse|check-ignore|update-ref|fsck|prune|symbolic-ref|rev-list|merge-base|ls-remote)( |$)/ \
+    if (rest ~ /^git( -[cC] [^ ]+)* (add|commit|checkout|restore|rm|mv|push|fetch|pull|rebase|reset|merge|log|show|diff|status|stash|worktree|remote|config|tag|clean|cherry-pick|switch|ls-files|rev-parse|check-ignore|update-ref|fsck|prune|symbolic-ref|rev-list|merge-base|ls-remote|update-index)( |$)/ \
         || rest ~ /^git( -[cC] [^ ]+)* branch -[A-Za-z]/) cand = cut(rest)
     else if (pre != "git " && (rest ~ /^(cd|chmod)( |$)/ || (rest ~ /^(rm|mv|cp|mkdir|rmdir|touch|ln) / && argy(rest)))) cand = cut(rest)
     if (cand != "" && pushonly && cand !~ /^git( -[cC] [^ ]+)* push( |$)/) { T = substr(T, st + length(cand)); continue }
@@ -2189,11 +2223,18 @@ function cedit(P, file, ln,    lp, st, rest, e, p, seg) {
     if (index(seg, "in scripts/config.sh")) { print "G\t" file ":" ln "\t" substr(seg, 1, 160) "\t" opcov; return }
   }
 }
-FNR == 1 { np = 0; buf = ""; start = 0; ingates = 0 }
+# A STRING LEFT OPEN AT A LINE'S END goes on, as a `\` does: its next line is the same statement, so a marker on the first covers a route on the second.
+# One never closed would hide the rest of its file, so it is reported (U), not dropped.
+function unclosed() { if (buf != "") print "U\t" pf ":" start "\ta string opened here is never closed\t" }
+FNR == 1 { unclosed(); np = 0; buf = ""; start = 0; ingates = 0; sd = 0; hn = 0; hc = 0 }
+END { unclosed() }
 {
-  line = $0
+  line = $0; pf = FILENAME
   if (buf == "") start = FNR
+  if (hc > 0) { w = line; if (hdash[hc]) sub(/^\t+/, "", w); if (w == hterm[hc] && ++hc > hn) { hn = 0; hc = 0 } }
+  else { lex(line); if (hn > 0) hc = 1 }
   if (line ~ /\\$/) { sub(/\\$/, " ", line); buf = buf line; next }
+  if (hc == 0 && sd > 0 && stk[sd] == "D") { buf = buf line " "; next }
   L = buf line; buf = ""
   if (L ~ /^[ \t]*# kit-route: /) {
     t = L; sub(/^[ \t]*# kit-route: /, "", t)
@@ -2267,6 +2308,7 @@ _pr_problems() {
     push=""; printf '%s\n' "$t" | grep -E 'git( -[cC] [^ ]+)* push( |$)' >/dev/null && push=1
     case "$k" in
       S) printf 'stale\t%s\t%s\n' "$w" "$t" ;;
+      U) printf 'unclosed\t%s\t%s\n' "$w" "$t" ;;
       F) [ "$op" = 1 ] || printf 'flag\t%s\t%s\n' "$w" "$t" ;;
       D) v="$(_pr_verdict "$prof" "$t")"
          if [ -z "$r" ]; then
@@ -2364,6 +2406,33 @@ kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/a
 # kit-route: git push plant-origin plant-two-a => the operator's act, named so in this Next:
 # kit-route: git push plant-origin plant-two-b => the operator's act, named so in this Next:
 kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/ask.sh, then git push plant-origin plant-two-a" "       the operator's act again, then git push plant-origin plant-two-b"
+kit_refuse 1 a "Error: e" "Next: index it again, then run
+         git -C 'plant-gc' update-index --refresh plant-continuation"
+plant_nm="no marker opens this string, so
+         git -C 'plant-gc' update-index plant-continuation-unmarked is not read"
+x='a "quote in single quotes'
+# kit-route: git rm plant-lexed-sq => a label, not a step
+echo "Next: git rm plant-lexed-sq (read from: here)"
+y=1   # a "quote in a comment
+# kit-route: git rm plant-lexed-comment => a label, not a step
+echo "Next: git rm plant-lexed-comment (read from: here)"
+echo "an escaped \" quote"
+# kit-route: git rm plant-lexed-escape => a label, not a step
+echo "Next: git rm plant-lexed-escape (read from: here)"
+plant_cs="$(awk '{ f = ""
+  print f }' plant-file)"
+# kit-route: git rm plant-lexed-cmdsub => a label, not a step
+echo "Next: git rm plant-lexed-cmdsub (read from: here)"
+plant_ms="$(
+  echo "a line inside"
+)"
+# kit-route: git rm plant-lexed-multicmdsub => a label, not a step
+echo "Next: git rm plant-lexed-multicmdsub (read from: here)"
+cat <<PLANT_HD
+a heredoc body's apostrophe and a " quote
+PLANT_HD
+# kit-route: git rm plant-lexed-heredoc => a label, not a step
+echo "Next: git rm plant-lexed-heredoc (read from: here)"
 GATES=(
   "g|core|./scripts/plant-gates-elsewhere.sh --x"
 )
@@ -2376,7 +2445,8 @@ GATES=(
 )
 echo "Next: run ./scripts/plant-after-gates.sh --y"
 PR_PLANT_EOF
-  _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh scripts/verify.sh > "$ctl/out" 2>&1
+  printf '%s\n' 'echo "Next: a string never closed' 'git rm plant-unclosed-hidden' > "$ctl/scripts/u.sh"
+  _pr_problems "$prof" "$awkf" "$ctl" scripts/p.sh scripts/verify.sh scripts/u.sh > "$ctl/out" 2>&1
   out="$(cat "$ctl/out")"
   _pr_has undeclared "rm -- 'plant-undeclared'"      || cf "(model) an undeclared rm in a Next: was not found"
   _pr_has no-reason  "rm -- 'plant-noreason'"        || cf "(model) a declared route the profile denies, with no reason, was not refused"
@@ -2414,6 +2484,10 @@ PR_PLANT_EOF
   printf '%s\n' "$out" | grep -F 'run-it' | grep -v 'plant-runit-flag' >/dev/null && cf "(model) the bare ./scripts/run-it.sh, allowed in that spelling, was refused"
   _pr_has undeclared "./scripts/run-it.sh --plant-runit-flag" || cf "(model) ./scripts/run-it.sh with a flag, which its exact rule does not allow, was not found"
   _pr_has undeclared "./scripts/kit-init.sh --plant-script-multiline" || cf "(model) a script route on a line of a multi-line string, with no marker on that line, was not found"
+  _pr_has undeclared "git -C 'plant-gc' update-index --refresh plant-continuation" || cf "(model) a git route on the next line of a string a Next: opens, with no marker on its own line, was not found"
+  ! printf '%s\n' "$out" | grep -F 'plant-continuation-unmarked' >/dev/null || cf "(model) a git route in a multi-line string no marker opens was read as a route"
+  ! printf '%s\n' "$out" | grep -F 'plant-lexed-' >/dev/null || cf "(model) a \" inside '…', a # comment, after a backslash, inside a \$( … ) or in a heredoc body was taken to open a string, so the declaration below it was read as part of a statement: $(printf '%s\n' "$out" | grep -F 'plant-lexed-' | head -2 | tr '\n' '|')"
+  _pr_has unclosed "scripts/u.sh:1" || cf "(model) a string never closed before the end of its file was not reported"
   ! printf '%s\n' "$out" | grep -F 'plant-script-dotdot' >/dev/null || cf "(model) ../scripts/<name>.sh was read as a route"
   _pr_has config-edit "plant-cfg-bare" || cf "(model) a Next: that sets a value in scripts/config.sh with no operator's-act words was not found"
   ! printf '%s\n' "$out" | grep -F 'plant-cfg-said' >/dev/null || cf "(model) a Next: that sets a value in scripts/config.sh and says it is the operator's act was refused"
@@ -2445,6 +2519,7 @@ PR_PLANT_EOF
       no-reason)  cf "(b) $w declares \`$t\`, which the profile does not allow, with no reason after ' => '" ;;
       flag)       cf "(f) $w prints a push with \`$t\`, a flag the unattended profile denies, in text that does not say it is the operator's act (the profile names the force push as the operator's: say \"the operator's act: file it through ./scripts/ask.sh and carry on\" in that statement)" ;;
       stale)      cf "(c) $w declares \`$t\`, which the statement below it does not print" ;;
+      unclosed)   cf "(h) $w opens a \"…\" string the census never sees closed, so it read nothing after it in that file (an escape or a quote it does not model)" ;;
       config-edit) cf "(g) $w tells the agent to \`$t\`, an edit of scripts/config.sh the unattended profile denies, in a statement that does not say it is the operator's act" ;;
     esac
   done <<PR_SUBJECT_EOF

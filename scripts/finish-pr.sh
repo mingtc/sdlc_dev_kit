@@ -191,6 +191,7 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
   if [ "$_held_noref" = true ]; then
     _held_err="Error: cannot tell whether the landing tool here is ${_held_trunk}'s committed copy: no ${_held_rem}/${_held_trunk} ref could be read
        (the fetch failed, or this directory is not a clone of the project). NOTHING WAS CHANGED. (lander-not-trunk-copy)"
+    # kit-route: git remote set-head => the operator's act, named so in this Next:
     _held_next="Next: fetch the trunk (git fetch ${_held_rem} ${_held_trunk}); if ${_held_trunk} is not your trunk, setting it with
        git remote set-head ${_held_rem} <your-trunk> is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
   else
@@ -816,7 +817,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
     else
       _gate_next="Next: land ${ISSUE_ID} one of two conforming ways:
     • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it, or restore the
-      committed copy with  git -C '$GATE_WORKTREE' checkout -- scripts/verify.sh), then re-run
+      committed copy with  git checkout -- scripts/verify.sh  run there), then re-run
     • or gate against a worktree that holds it that way:
         ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>
   Either way, the post-merge check then reads ${DEFAULT_BRANCH} at the landed commit: the gate
@@ -1023,7 +1024,7 @@ case "$KIT_GATE_CLASS" in
       "Error: pre-merge gate COULD NOT RUN: the fresh tree of ${_land_what} holds no executable scripts/verify.sh — refusing to merge '${BRANCH}'." \
       "       No squash, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured: the runner is absent, or it is there without its executable bit (mode 100755)." \
-      "Next: land scripts/verify.sh on ${DEFAULT_BRANCH} (the kit ships it as a frame with an EMPTY gate table; declare your gates in it), committed executable (mode 100755). Under core.fileMode=false  git add  records a new file as 100644, so record the bit with  git update-index --chmod=+x scripts/verify.sh  and commit it; then re-run finish-pr.sh." ;;
+      "Next: land scripts/verify.sh on ${DEFAULT_BRANCH} (the kit ships it as a frame with an EMPTY gate table; declare your gates in it), committed executable (mode 100755). Under core.fileMode=false a plain  git add  records a new file as 100644, so record the bit with  git add --chmod=+x scripts/verify.sh  and commit it; then re-run finish-pr.sh." ;;
   empty-table)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: the GATES table is empty) — refusing to merge '${BRANCH}'." \
