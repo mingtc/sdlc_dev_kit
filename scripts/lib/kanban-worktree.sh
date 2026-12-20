@@ -1168,7 +1168,7 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
       kwt__all_recorded || lask="      A commit no record names, made by hand or another author's, is among them: publish none and discard none of them; ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
       if git -C "$KWT" merge-base --is-ancestor "$KWT_REMOTE/$DEFAULT_BRANCH" HEAD 2>/dev/null; then
         if [ -z "$lask" ]; then
-          lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved and every commit is one a record names, so the plain push publishes them as made, the squash as its gate read it, with no fetch and no rebase (a refused push means the trunk has moved: run this op again, and its sync drops the squash). The command is the operator's act: file it through ./scripts/ask.sh and carry on:"
+          lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved and every commit is one a record names, so the plain push publishes them as made, the squash as its gate read it, with no fetch and no rebase. If that push is refused and $KWT_REMOTE/$DEFAULT_BRANCH has moved, run this op again: its sync drops the squash and names the re-run; if it is refused for another reason, git's words say why: ask (./scripts/ask.sh). The command is the operator's act: file it through ./scripts/ask.sh and carry on:"
           # kit-route: git -C '$KWT' push => the operator's act, named so on this line
           lcmd="        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
         else
