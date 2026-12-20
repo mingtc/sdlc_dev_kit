@@ -99,11 +99,14 @@ SHIM
 # alone. The lock directory's own time is now the age when info gives no number. `touch -t` sets that time, on GNU and BSD alike.
 #   (a) no info, created long ago: the next move reaps it and lands;  (b) an info from another host whose epoch is not a number,
 #   long ago: reaped;  (c) CONTROL: a fresh lock with no info is left in place, and the refusal names its age and prints no removal;
-#   (d) an old lock with no info that the reaper cannot remove: the refusal says so and prints the removal, the operator's act.
+#   (d) an old lock with no info that the reaper cannot remove: the refusal says so and prints the removal, the operator's act;
+#   (e) a reap fails, then the lock is replaced by a live op's: the refusal neither calls it abandoned nor prints its removal;
+#   (f) the holder dies mid-wait and the reap then fails: the removal warning is printed once;  (g) the lock the op just made is
+#   already stamped by another op: the stamp is not overwritten and the op does not go on.
 # =============================================================================
 case_a_board_lock_that_records_no_holder_is_reaped_by_age_and_a_young_one_names_its_age() {
   cf_reset
-  local L="a board lock with no holder recorded is reaped once old by the lock directory's time, a young one stays and the refusal names its age, and one the reaper cannot remove prints the removal"
+  local L="a board lock with no holder recorded is reaped once old by the lock directory's time, a young one stays and the refusal names its age, one the reaper cannot remove prints the removal while it still reads abandoned and not once a live op holds it, the failed removal warns once whenever it happens, and a lock already stamped is never stamped over"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local a="$SB_PREFIX-881" b="$SB_PREFIX-882" c="$SB_PREFIX-883" d="$SB_PREFIX-884" out rc lock="$SB_WORK/.kanban-wt.lock"
@@ -154,6 +157,87 @@ case_a_board_lock_that_records_no_holder_is_reaped_by_age_and_a_young_one_names_
     printf '%s\n' "$out" | grep -F 'leave' | grep -F 'alone' >/dev/null && cf "(d) the refusal still says to leave a lock the reaper cannot remove alone"
     chmod 755 "$lock/held"; rm -rf "$lock"
   fi
+
+  # Rows (e)-(g) drive the wait through shims on PATH: `sleep 1` is kwt_lock's wait step and nothing else a plain move runs, and a
+  # `mkdir` of the lock path alone is kwt_lock's create. A live holder is a sleep this case started, on this host.
+  local sh_dir="$SB_TMP/nk-lock-shims" live real_sleep real_mkdir e="$SB_PREFIX-885" f="$SB_PREFIX-886" g="$SB_PREFIX-887"
+  real_sleep="$(command -v sleep)"; real_mkdir="$(command -v mkdir)"
+  seed_issue todo "$e" replaced chore "A card behind a lock replaced after a failed reap"
+  seed_issue todo "$f" diesmid chore "A card behind a lock whose holder dies mid-wait"
+  seed_issue todo "$g" prestamped chore "A card whose claimed lock is already stamped"
+  publish_sandbox
+  if [ "$(id -u)" != 0 ]; then
+    # (e) a reap fails, then the lock is removed by hand and made again by a live op: the refusal must not call that op's lock
+    # abandoned or print its removal (the failed reap is about a lock that is gone).
+    rm -rf "$sh_dir"; "$real_mkdir" -p "$sh_dir"
+    cat > "$sh_dir/sleep" <<'SHIM'
+#!/bin/sh
+if [ "$*" = 1 ] && [ ! -e "$NK_FLAG" ] && [ -d "$NK_LOCK/held" ]; then
+  : > "$NK_FLAG"
+  chmod 755 "$NK_LOCK/held"; rm -rf "$NK_LOCK"; mkdir "$NK_LOCK"
+  printf 'pid=%s\nepoch=%s\nhost=%s\ntoken=live\n' "$NK_LIVE" "$(date +%s)" "$(hostname 2>/dev/null || echo '?')" > "$NK_LOCK/info"
+fi
+exec "$NK_REAL_SLEEP" "$@"
+SHIM
+    chmod +x "$sh_dir/sleep"
+    "$real_sleep" 300 & live=$!
+    mkdir -p "$lock/held" && : > "$lock/held/f" && chmod 555 "$lock/held" && touch -t 200001010000 "$lock" \
+      || _fixture_die "${FUNCNAME[0]}: (e) could not plant a lock the reaper cannot remove"
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK PATH="$sh_dir:$PATH" NK_FLAG="$SB_TMP/nk-e.flag" NK_LOCK="$lock" NK_LIVE="$live" NK_REAL_SLEEP="$real_sleep" KWT_LOCK_WAIT=3 \
+      ./scripts/move-issue.sh "$e" in_progress --role Dev --note "behind a replaced lock" 2>&1 )" || rc=$?
+    [ -e "$SB_TMP/nk-e.flag" ] || _fixture_die "${FUNCNAME[0]}: (e) the sleep shim never replaced the lock"
+    [ "$rc" -ne 0 ] || cf "(e) the op moved past a live op's lock"
+    printf '%s\n' "$out" | grep -F 'could not be removed' >/dev/null || cf "(e) the reap did not fail first, so the row measured nothing: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+    printf '%s\n' "$out" | grep -F 'Next:' | grep -F 'rm -rf' >/dev/null && cf "(e) the refusal prints the removal of a live op's lock: $(printf '%s' "$out" | grep -F 'Next:' | tail -1 | cut -c1-400)"
+    printf '%s\n' "$out" | grep -F 'yet the reaper did not remove it' >/dev/null && cf "(e) the refusal calls a live op's lock abandoned"
+    grep -Fx 'token=live' "$lock/info" >/dev/null 2>&1 || cf "(e) the live op's lock was touched: $(cat "$lock/info" 2>/dev/null | tr '\n' '|')"
+    kill "$live" 2>/dev/null; wait "$live" 2>/dev/null; rm -rf "$lock"
+
+    # (f) the holder dies mid-wait and the reap then fails: the removal warning is printed (once), not only on a first-second failure.
+    rm -rf "$sh_dir"; "$real_mkdir" -p "$sh_dir"
+    cat > "$sh_dir/sleep" <<'SHIM'
+#!/bin/sh
+if [ "$*" = 1 ] && [ ! -e "$NK_FLAG" ]; then : > "$NK_FLAG"; kill -9 "$NK_LIVE" 2>/dev/null; fi
+exec "$NK_REAL_SLEEP" "$@"
+SHIM
+    chmod +x "$sh_dir/sleep"
+    "$real_sleep" 300 & live=$!
+    mkdir -p "$lock/held" && : > "$lock/held/f" && chmod 555 "$lock/held" \
+      && printf 'pid=%s\nepoch=%s\nhost=%s\ntoken=dies\n' "$live" "$(date +%s)" "$(hostname 2>/dev/null || echo '?')" > "$lock/info" \
+      || _fixture_die "${FUNCNAME[0]}: (f) could not plant a live holder's lock the reaper cannot remove"
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK PATH="$sh_dir:$PATH" NK_FLAG="$SB_TMP/nk-f.flag" NK_LIVE="$live" NK_REAL_SLEEP="$real_sleep" KWT_LOCK_WAIT=3 \
+      ./scripts/move-issue.sh "$f" in_progress --role Dev --note "behind a holder that dies" 2>&1 )" || rc=$?
+    [ -e "$SB_TMP/nk-f.flag" ] || _fixture_die "${FUNCNAME[0]}: (f) the sleep shim never ended the holder"
+    [ "$rc" -ne 0 ] || cf "(f) the op moved past a lock that is still there"
+    [ "$(printf '%s\n' "$out" | grep -c 'could not be removed')" -eq 1 ] || cf "(f) a reap that failed after the first second warned $(printf '%s\n' "$out" | grep -c 'could not be removed') times, not once"
+    printf '%s\n' "$out" | grep -F 'yet the reaper did not remove it' >/dev/null || cf "(f) the refusal does not say the reaper could not remove the dead holder's lock: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-400)"
+    wait "$live" 2>/dev/null; chmod 755 "$lock/held"; rm -rf "$lock"
+  fi
+
+  # (g) the lock this op just made is already stamped by another op (the reaped-and-remade race, made deterministic by a mkdir
+  # shim that stamps it): the op must not overwrite that stamp or go on.
+  rm -rf "$sh_dir"; "$real_mkdir" -p "$sh_dir"
+  cat > "$sh_dir/mkdir" <<'SHIM'
+#!/bin/sh
+case "$1" in */.kanban-wt.lock) is_lock=1 ;; *) is_lock=0 ;; esac
+if [ "$#" -eq 1 ] && [ "$is_lock" = 1 ] && [ ! -e "$NK_FLAG" ]; then
+  "$NK_REAL_MKDIR" "$1" || exit 1
+  : > "$NK_FLAG"
+  printf 'pid=%s\nepoch=%s\nhost=%s\ntoken=other\n' "$NK_LIVE" "$(date +%s)" "$(hostname 2>/dev/null || echo '?')" > "$1/info"
+  exit 0
+fi
+exec "$NK_REAL_MKDIR" "$@"
+SHIM
+  chmod +x "$sh_dir/mkdir"
+  "$real_sleep" 300 & live=$!
+  rm -rf "$lock"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK PATH="$sh_dir:$PATH" NK_FLAG="$SB_TMP/nk-g.flag" NK_LIVE="$live" NK_REAL_MKDIR="$real_mkdir" KWT_LOCK_WAIT=2 \
+    ./scripts/move-issue.sh "$g" in_progress --role Dev --note "into a stamped lock" 2>&1 )" || rc=$?
+  [ -e "$SB_TMP/nk-g.flag" ] || _fixture_die "${FUNCNAME[0]}: (g) the mkdir shim never saw the lock's create"
+  [ "$rc" -ne 0 ] || cf "(g) the op went on in a lock another op had already stamped"
+  grep -Fx 'token=other' "$lock/info" >/dev/null 2>&1 || cf "(g) the op overwrote another op's stamp: $(cat "$lock/info" 2>/dev/null | tr '\n' '|')"
+  origin_has_path "progress/in_progress/$g-prestamped.md" && cf "(g) the card reached the trunk under another op's lock"
+  kill "$live" 2>/dev/null; wait "$live" 2>/dev/null; rm -rf "$lock" "$sh_dir"
   finish "$L"
   teardown
 }

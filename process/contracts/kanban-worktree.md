@@ -52,7 +52,9 @@ guard can see a commit the operator makes by hand.
   lock is acquired atomically; a stale one is detected by liveness, not by age alone. A lock that
   records no holder has no liveness to read and is reclaimed by age, because a holder records
   itself before it acts: such a lock has no living owner past the moment between its creation and
-  that record.
+  that record. A holder that stalls in that moment past the age is reclaimed before it has acted,
+  and no record overwrites another, so of it and the op that made the lock again only the first to
+  record holds it; the other waits again.
   *Why:* a lock nobody can reclaim converts one crashed run into a permanently stuck board; a
   lock reclaimed by age alone corrupts a slow but living run.
 - **The operator's workspace may be brought forward only when it is UNAMBIGUOUSLY SAFE** — on the

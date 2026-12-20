@@ -379,7 +379,8 @@ kwt__lock_abandoned() {
   fi
   # NO USABLE EPOCH (no info, an unreadable one, or an epoch that is not a number): the lock directory's own time is the age. A holder
   # claims the lock only after it reads its token back from info (kwt_lock's verify-after-acquire), so such a lock has no living owner
-  # but one in the milliseconds between its mkdir and its stamp, far below KWT_LOCK_STALE. Without this, a holder killed between the two
+  # but one in the milliseconds between its mkdir and its stamp, far below KWT_LOCK_STALE; one that stalls there longer is reaped before it
+# has acted, and since no stamp clobbers another, it holds the lock again only if it stamps first (kwt_lock). Without this, a holder killed between the two
   # left a lock nothing reaped, while the refusal said age would. A time the stat cannot read (0) decides nothing.
   local m
   m="$(kwt__mtime "$KWT_LOCK")"
@@ -391,13 +392,17 @@ kwt__lock_abandoned() {
 }
 
 kwt_lock() {
-  local waited=0 myhost tok back reap_err="" reap_failed=false
+  local waited=0 myhost tok back reap_err="" reap_failed=false reap_warned=false
   myhost="$(hostname 2>/dev/null || echo '?')"
   while true; do
     if mkdir "$KWT_LOCK" 2>/dev/null; then
       # Won the create. Stamp who/when + a UNIQUE token for verify-after-acquire.
+      # THE STAMP NEVER CLOBBERS (noclobber is an exclusive create): a holder that stalled between its mkdir and here for longer
+      # than KWT_LOCK_STALE has been reaped by age, and the lock it finds may be another op's, already stamped. Overwriting that
+      # stamp let both ops go on. An info already there means the claim is lost; the read-back below then fails and it waits again.
+      # (If this stamp lands first in a lock the other op just made, the other op's stamp is the one refused: one holder either way.)
       tok="$$.$(date +%s).${RANDOM:-0}"
-      printf 'pid=%s\nepoch=%s\nhost=%s\ntoken=%s\n' "$$" "$(date +%s)" "$myhost" "$tok" > "$KWT_LOCK/info" 2>/dev/null || true
+      ( set -C; printf 'pid=%s\nepoch=%s\nhost=%s\ntoken=%s\n' "$$" "$(date +%s)" "$myhost" "$tok" > "$KWT_LOCK/info" ) 2>/dev/null || true
       # Verify-after-acquire: if a racing stealer wiped + recreated our fresh lock
       # in the gap, the token won't match — do NOT claim ownership (which would
       # double-hold and let our EXIT trap delete the thief's lock); loop instead.
@@ -430,7 +435,8 @@ kwt_lock() {
           [ -n "$reap_err" ] || echo "Warning: kanban lock at $KWT_LOCK looked abandoned — reaping it. If its op was killed during its push, that push may still be in flight, and this op may then refuse (kanban-sync-unpushed) a commit that lands seconds later: re-run once first." >&2
           if ! reap_err="$(rm -rf "$KWT_LOCK" 2>&1)" && [ -e "$KWT_LOCK" ]; then
             reap_failed=true
-            [ "$waited" -gt 0 ] || echo "Warning: the abandoned lock could not be removed: $(printf '%s' "$reap_err" | head -2 | tr '\n' ' ')" >&2
+            # Once per op, whenever the first failure comes: a lock that becomes abandoned mid-wait warns too.
+            [ "$reap_warned" = true ] || { echo "Warning: the abandoned lock could not be removed: $(printf '%s' "$reap_err" | head -2 | tr '\n' ' ')" >&2; reap_warned=true; }
             reap_err="${reap_err:-rm -rf failed}"
           else
             reap_err=""
@@ -450,6 +456,9 @@ kwt_lock() {
           rm -rf "${KWT_LOCK}.reap" 2>/dev/null || true
         fi
       fi
+    else
+      # Not abandoned now: a failed reap read earlier is about a lock that is gone (removed by hand, then made again by a live op).
+      reap_failed=false
     fi
 
     if [ "$waited" -ge "$KWT_LOCK_WAIT" ]; then
@@ -481,8 +490,9 @@ kwt_lock() {
           echo "       created ${h_age:-<unknown>}${h_age:+s} ago, by the lock directory's time."
         fi
       )"
-      if [ "$reap_failed" = true ]; then
-        # The reaper read the lock as abandoned and could not remove it: there is no holder to wait for or to check.
+      if [ "$reap_failed" = true ] && [ "$(kwt__lock_abandoned)" = "yes" ]; then
+        # The reaper read the lock as abandoned and could not remove it, and it still reads so: there is no holder to wait for or
+        # to check. Re-read here, so a lock replaced by a live op since the failed reap is never called abandoned.
         # kit-route: rm -rf => the operator's act, named so in this Next:
         h_next="Next: the lock is abandoned (its holder is gone$([ -n "$h_pid$h_host" ] || printf ', and it records no holder'); ${h_age:-its age unknown}${h_age:+s old}), yet the reaper did not remove it: $(printf '%s' "$reap_err" | head -1). A permission or a read-only filesystem stops the removal. Remove it (the operator's act: file it through ./scripts/ask.sh and carry on) and re-run this same command:  rm -rf $(kwt__sq "$KWT_LOCK")"
       elif [ -n "$h_age" ] && [ "$h_age" -gt "$KWT_LOCK_STALE" ]; then
