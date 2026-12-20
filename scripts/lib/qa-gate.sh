@@ -988,7 +988,7 @@ _kqg_gate_cleanup() {
 }
 kit_gate_run() {
   local repo="$1" tip="$2" kwt="$3" prefix="$4" tmp="" tree prep runner="" staged="" list rc=0 _kq_t _kq_h _kq_i
-  local banner="" sbanner="" preplabel="" stub="" stubdir="" stubquiet=""
+  local banner="" sbanner="" preplabel="" stub="" stubdir="" stubquiet="" pout=""
   shift 4
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -1033,11 +1033,15 @@ kit_gate_run() {
     if [ -n "$prep" ]; then
       [ -z "$preplabel" ] || echo "${preplabel}${prep}"
       if [ -n "$preplabel" ]; then ( cd "$tree" && sh -c "$prep" < /dev/null ) || KIT_GATE_PREP_RC=$?
-      else ( cd "$tree" && sh -c "$prep" < /dev/null ) > "$tmp/prep.out" 2>&1 || KIT_GATE_PREP_RC=$?; fi
+      else
+        # its output is kept for the refusal; where the file cannot be made (a full TMPDIR) it goes nowhere, so a failure is the prep's own
+        pout="$tmp/prep.out"; : > "$pout" 2>/dev/null || pout=/dev/null
+        ( cd "$tree" && sh -c "$prep" < /dev/null ) > "$pout" 2>&1 || KIT_GATE_PREP_RC=$?
+      fi
       if [ "$KIT_GATE_PREP_RC" -ne 0 ]; then
         # a quiet run kept its output out of the caller's stream; its last lines are kept for the refusal, which names the command too
         KIT_GATE_PREP_CMD="$prep"
-        [ -n "$preplabel" ] || KIT_GATE_PREP_TAIL="$(tail -n 5 "$tmp/prep.out" 2>/dev/null | cut -c1-300 | sed 's/^/         /' || true)"
+        [ -n "$preplabel" ] || [ "$pout" = /dev/null ] || KIT_GATE_PREP_TAIL="$(tail -n 5 "$pout" 2>/dev/null | cut -c1-300 | sed 's/^/         /' || true)"
         _kqg_gate_cleanup
         eval "${_kq_t:-trap - TERM}"; eval "${_kq_h:-trap - HUP}"; eval "${_kq_i:-trap - INT}"
         KIT_GATE_CLASS=prep-failed; return 0
@@ -1116,9 +1120,10 @@ kit_trunk_gate_check() {
   else
     kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --banner "Trunk gate (blocking): scripts/verify.sh --quick, run in a fresh worktree at ${tip:0:9}"
   fi
-  KIT_GATE_PREP_HINT="$(kit_prep_rc_hint "$KIT_GATE_PREP_RC")"
-  KIT_GATE_PREP_SHOWN="       The last lines it printed: (none)"
-  [ -z "$KIT_GATE_PREP_TAIL" ] || KIT_GATE_PREP_SHOWN="       The last lines it printed:
+  local phint pshown
+  phint="$(kit_prep_rc_hint "$KIT_GATE_PREP_RC")"
+  pshown="       The last lines it printed: (none)"
+  [ -z "$KIT_GATE_PREP_TAIL" ] || pshown="       The last lines it printed:
 $KIT_GATE_PREP_TAIL"
   case "$KIT_GATE_CLASS" in
     pass) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
@@ -1128,8 +1133,8 @@ $KIT_GATE_PREP_TAIL"
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
         "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
         "       The command, as scripts/config.sh on the trunk declares it: ${KIT_GATE_PREP_CMD}" \
-        "$KIT_GATE_PREP_SHOWN" \
-        ${KIT_GATE_PREP_HINT:+"$KIT_GATE_PREP_HINT"} \
+        "$pshown" \
+        ${phint:+"$phint"} \
         "Next: fix the POST_MERGE_PREP command in scripts/config.sh on the trunk (it prepares every fresh tree the gate runs in; the operator's act: file it through ./scripts/ask.sh and carry on), then re-run the move. NOTHING WAS CHANGED." ;;
     runner-absent) kit_refuse 1 qa-complete-gate-runner-absent \
         "Error: the trunk at ${tip:0:9} has no executable scripts/verify.sh, so the gate did not run and ${id} cannot move to qa_complete/." \

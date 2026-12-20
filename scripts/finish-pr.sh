@@ -442,14 +442,28 @@ fi
 # the issue file, so the branch read sees the current trunk state.
 kwt_lock
 kwt_bootstrap
-[ "$DRY_RUN" != "true" ] || KWT_NO_PUBLISH=true
+KWT_NO_PUBLISH=false; [ "$DRY_RUN" != true ] || KWT_NO_PUBLISH=true
 kwt_sync
 # A DRY RUN PUBLISHES NOTHING: the commits an earlier op recorded and could not publish are what a real run's sync publishes first, so the plan
 # that follows them cannot be read yet, and the dry run reports them and stops.
 if [ "$DRY_RUN" = "true" ] && [ -n "${KWT_WOULD_PUBLISH:-}" ]; then
   echo "Dry run: the board worktree holds commit(s) an earlier op of this tool made and could not publish to ${KWT_REMOTE}/${DEFAULT_BRANCH}:"
   printf '%s\n' "$KWT_WOULD_PUBLISH"
-  echo "  A run without --dry-run publishes them first (its sync does, before anything else) and then lands on the trunk as it is then."
+  _dry_then="then runs the landing of ${ISSUE_ID} on the trunk as it is then"
+  if [ -z "${KWT_WOULD_LANDINGS:-}" ]; then
+    echo "  A run without --dry-run publishes them first (its sync does, before anything else), ${_dry_then}."
+  else
+    while IFS=$'\t' read -r _dl_sha _dl_iss _dl_br _dl_what; do
+      [ -n "$_dl_sha" ] || continue
+      if [ "$_dl_what" = published ]; then
+        echo "  Among them is the squash ${_dl_sha:0:9} of ${_dl_iss}'s landing ('${_dl_br}'). ${KWT_REMOTE}/${DEFAULT_BRANCH} has not moved, so a run without --dry-run publishes them all as made, that squash as the tree its gate read, before anything else."
+        [ "$_dl_iss" != "$ISSUE_ID" ] || _dry_then="and that squash is ${ISSUE_ID}'s own: once it is published '${BRANCH:-its branch}' has landed, and the run refuses it as already landed, naming the move that records the landing"
+      else
+        echo "  Among them is the squash ${_dl_sha:0:9} of ${_dl_iss}'s landing ('${_dl_br}'). ${KWT_REMOTE}/${DEFAULT_BRANCH} has moved since its gate read it, so a run without --dry-run drops that squash ('${_dl_br}' still holds the work), keeps every other commit and publishes them, and names the landing's re-run: ./scripts/finish-pr.sh ${_dl_iss}"
+      fi
+    done <<< "$KWT_WOULD_LANDINGS"
+    echo "  It does that first (its sync does, before anything else), ${_dry_then}."
+  fi
   echo "  A dry run publishes nothing, so it stops here, before the plan."
   echo "(dry run — no changes made. Re-run without --dry-run to apply.)"
   exit 0

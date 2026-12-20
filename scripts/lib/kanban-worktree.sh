@@ -238,6 +238,12 @@ KWT_UNPUSHED=""
 # commit. KWT_UNPUSHED_LANDING is true while the commit KWT_UNPUSHED names is such a landing, so what an ended op prints names that route.
 KWT_RECORD_LANDING=""
 KWT_UNPUSHED_LANDING=false
+# Set true by a consumer that changes nothing (finish-pr.sh --dry-run): kwt_sync then publishes and resets nothing over commits an earlier op
+# recorded, and says what a real sync would do with them (KWT_WOULD_PUBLISH, KWT_WOULD_LANDINGS). Initialised here, so an exported value never
+# reaches a caller that did not set it.
+KWT_NO_PUBLISH=false
+KWT_WOULD_PUBLISH=""
+KWT_WOULD_LANDINGS=""
 # Set by kwt__publish_recorded when a landing it would drop is no longer held by its branch: "<squash><TAB><issue><TAB><branch><TAB><read sha>".
 # kwt_sync then refuses kanban-sync-landing-stale. A report, not a knob.
 KWT_STALE_LANDING=""
@@ -937,14 +943,21 @@ kwt__publish_recorded() {
 # each landing's re-run, and return 0. It is lossless only while the branch holds the work, so it first checks that each landing's read sha is
 # reachable from its branch, as this clone has it or as it last fetched it; one that is not sets KWT_STALE_LANDING and returns 1 with nothing
 # changed. A replay that conflicts puts HEAD back and returns 1 (the sync then refuses over the commits, as for any it cannot publish).
+# kwt__landing_held <read sha> <branch> — 0 when <branch> holds the sha a landing read, as this clone has it or as it last fetched it. Read-only:
+# the drop's check, and the dry run's reading of what the drop would do.
+kwt__landing_held() {
+  [ -n "$1" ] || return 1   # return-class: predicate
+  git -C "$KWT" merge-base --is-ancestor "$1" "refs/heads/$2" 2>/dev/null \
+    || git -C "$KWT" merge-base --is-ancestor "$1" "refs/remotes/$KWT_REMOTE/$2" 2>/dev/null
+}
+
 kwt__drop_stale_landings() {
   local f="$1" lands="$2" L iss br rd pre base c tmp map="" keep notes=""
   pre="$(git -C "$KWT" rev-parse HEAD 2>/dev/null)" || return 1   # return-class: predicate
   while IFS= read -r L; do
     [ -n "$L" ] || continue
     IFS=$'\t' read -r iss br rd <<< "$(awk -F'\t' -v s="$L" '$1 == s { print $9 "\t" $10 "\t" $11; exit }' "$f")"
-    if [ -z "$rd" ] || ! { git -C "$KWT" merge-base --is-ancestor "$rd" "refs/heads/$br" 2>/dev/null \
-         || git -C "$KWT" merge-base --is-ancestor "$rd" "refs/remotes/$KWT_REMOTE/$br" 2>/dev/null; }; then
+    if ! kwt__landing_held "$rd" "$br"; then
       KWT_STALE_LANDING="$(printf '%s\t%s\t%s\t%s' "$L" "$iss" "$br" "$rd")"
       return 1   # return-class: predicate
     fi
@@ -1082,14 +1095,34 @@ kwt_sync() {
   local unpushed
   unpushed="$(git -C "$KWT" log --format='%h %an %s' "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null || true)"
   # Commits an earlier op of this tool recorded and could not publish are published here, all of them or none; what it cannot publish is refused below.
-  # A caller that changes nothing (KWT_NO_PUBLISH=true, finish-pr.sh --dry-run) is told what would be published (KWT_WOULD_PUBLISH) and the sync stops
-  # there, the worktree as it found it: no publish, no reset.
-  KWT_WOULD_PUBLISH=""
-  if [ -n "$unpushed" ] && [ "${KWT_NO_PUBLISH:-}" = true ] && kwt__all_recorded; then
-    KWT_WOULD_PUBLISH="$(git -C "$KWT" log --reverse --format='         %h %s' "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null || true)"
-    return 0
+  # A caller that changes nothing (KWT_NO_PUBLISH=true, finish-pr.sh --dry-run) publishes and resets nothing. It is told what a real sync would
+  # do, read with the real sync's own read-only checks: the commits (KWT_WOULD_PUBLISH) and, for each landing among them, "published" (the trunk
+  # has not moved: its fast-forward) or "dropped" (it has, and the branch holds the work) in KWT_WOULD_LANDINGS ("<squash>\t<issue>\t<branch>\t<what>"
+  # a line), and the sync stops there, the worktree as it found it. A landing the branch no longer holds, on a moved trunk, is refused below
+  # exactly as a real sync refuses it (kanban-sync-landing-stale), and so is any commit no record names.
+  KWT_WOULD_PUBLISH=""; KWT_WOULD_LANDINGS=""
+  if [ -n "$unpushed" ] && [ "$KWT_NO_PUBLISH" = true ] && kwt__all_recorded; then
+    local wl wsha wiss wbr wrd what=published
+    wl="$(kwt__landings_past)"
+    git -C "$KWT" merge-base --is-ancestor "$KWT_REMOTE/$DEFAULT_BRANCH" HEAD 2>/dev/null || what=dropped
+    KWT_STALE_LANDING=""
+    if [ -n "$wl" ] && [ "$what" = dropped ]; then
+      while IFS=$'\t' read -r wsha wiss wbr wrd; do
+        [ -n "$wsha" ] || continue
+        kwt__landing_held "$wrd" "$wbr" && continue
+        KWT_STALE_LANDING="$(printf '%s\t%s\t%s\t%s' "$wsha" "$wiss" "$wbr" "$wrd")"; break
+      done <<< "$wl"
+    fi
+    if [ -z "$KWT_STALE_LANDING" ]; then
+      KWT_WOULD_PUBLISH="$(git -C "$KWT" log --reverse --format='         %h %s' "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null || true)"
+      while IFS=$'\t' read -r wsha wiss wbr wrd; do
+        [ -n "$wsha" ] || continue
+        KWT_WOULD_LANDINGS="$KWT_WOULD_LANDINGS$(printf '%s\t%s\t%s\t%s' "$wsha" "$wiss" "$wbr" "$what")"$'\n'
+      done <<< "$wl"
+      return 0
+    fi
   fi
-  if [ -n "$unpushed" ] && kwt__publish_recorded; then
+  if [ -n "$unpushed" ] && [ "$KWT_NO_PUBLISH" != true ] && kwt__publish_recorded; then
     unpushed="$(git -C "$KWT" log --format='%h %an %s' "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null || true)"
   fi
   [ -n "$unpushed" ] || kwt__pending_prune
