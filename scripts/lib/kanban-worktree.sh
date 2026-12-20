@@ -261,8 +261,13 @@ kwt__publish_next() {
 # What happens to a LANDING's squash left unpublished in $KWT (KWT_UNPUSHED_LANDING), for kwt_finalize's push failure and kwt_unlock: the next
 # sync publishes it only as the fast-forward the gate read, and otherwise drops it and names the re-run. Nothing to do by hand, and the
 # publish route printed is the push alone, never the rebase kwt__publish_next offers an ordinary commit: a rebased squash is a tree no gate read.
+# kwt__landing_left_next [<kwt__landings_past lines>] — with lines, the landing is under this op's own commit (its offline sync built on it).
 kwt__landing_left_next() {
-  echo "       It is a landing's squash, recorded as one: once $KWT_REMOTE answers, the next board op's sync publishes it if $KWT_REMOTE/$DEFAULT_BRANCH has not moved (a fast-forward, the tree its gate read), and if the trunk has moved it drops the squash and its record and names the re-run of the landing, ./scripts/finish-pr.sh <id>, which gates it on the trunk as it is then."
+  if [ -n "${1:-}" ]; then
+    echo "       Under it is a landing's squash an earlier op could not publish ($(printf '%s\n' "$1" | cut -f2 | tr '\n' ' ' | sed 's/ $//')), which is published only as the tree its gate read, so nothing was rebased: once $KWT_REMOTE answers, the next board op's sync publishes them all if $KWT_REMOTE/$DEFAULT_BRANCH has not moved, and if the trunk has moved it drops the squash and its record, keeps every other commit, this one included, and names the re-run of the landing, ./scripts/finish-pr.sh <id>."
+  else
+    echo "       It is a landing's squash, recorded as one: once $KWT_REMOTE answers, the next board op's sync publishes it if $KWT_REMOTE/$DEFAULT_BRANCH has not moved (a fast-forward, the tree its gate read), and if the trunk has moved it drops the squash and its record and names the re-run of the landing, ./scripts/finish-pr.sh <id>, which gates it on the trunk as it is then."
+  fi
   echo "Next: nothing by hand; the next board op does the above. To publish it yourself instead, only while $KWT_REMOTE/$DEFAULT_BRANCH has not moved (the operator's act: file it through ./scripts/ask.sh and carry on; a refused push means the trunk moved, so leave it to the next board op):"
   # kit-route: git -C '$KWT' => the operator's act, named so on this line
   echo "         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
@@ -630,9 +635,11 @@ kwt_unlock() {
   if [ -n "$KWT_UNPUSHED" ]; then
     {
       echo "Error: this op ended after its commit ($(git -C "$KWT" rev-parse --short HEAD 2>/dev/null || echo "$KWT_UNPUSHED")) in the kanban worktree, while its push was still to run or in flight."
-      if [ "$KWT_UNPUSHED_LANDING" = true ]; then
+      local _kwt_under=""
+      [ "$KWT_UNPUSHED_LANDING" = true ] || _kwt_under="$(kwt__landings_past)"
+      if [ "$KWT_UNPUSHED_LANDING" = true ] || [ -n "$_kwt_under" ]; then
         echo "       The push may or may not have landed on $KWT_REMOTE."
-        kwt__landing_left_next
+        kwt__landing_left_next "$_kwt_under"
       else
         echo "       The push may or may not have landed on $KWT_REMOTE. If it did not, the next kanban op's sync publishes it as this op made it (this op recorded it), or REFUSES over it when that push is refused or conflicts."
         echo "Next: run these (the operator's act: file it through ./scripts/ask.sh and carry on); they are safe whether or not the push landed (a rebase that conflicts: resolve, git rebase --continue):"
@@ -795,7 +802,9 @@ kwt__ensure_detached() {
 
 # ---------------------------------------------------------------------------
 # The record of an op's own commit. kwt_commit appends one line to <the board worktree's own git directory>/kit-pending once the commit exists:
-# the commit, the commit it was made on, the op's pid, its script, the remote and the trunk it was made against, and the subject, tab-separated. The file is untracked state beside the worktree's
+# the commit, the commit it was made on, the op's pid, its script, the remote and the trunk it was made against, and the subject, tab-separated; a landing's
+# squash (finish-pr.sh's) carries three more, `landing`, then the issue, the branch and the sha the landing read, which kwt__publish_recorded, kwt_finalize,
+# kwt_unlock and the unpushed refusal read so that no route rebases it. The file is untracked state beside the worktree's
 # HEAD, outside the dirty guard, and goes with the worktree. A commit's sha is a content address, so a line names exactly that commit: a commit a person
 # made by hand under the same subject is none of them, and a line made for another remote or trunk is not this worktree's to publish. kwt_sync reads it to tell a commit an op of this tool made and failed to publish from any other
 # commit past the trunk; nothing else reads it. A line is dropped once its commit is no longer past <remote>/<trunk> (published, or discarded by the
@@ -814,9 +823,24 @@ kwt__pending_file() {
 kwt__pending_record() {
   local f subj extra=""
   f="$(kwt__pending_file)" || return 0
-  [ -z "${KWT_RECORD_LANDING:-}" ] || { extra="$(printf '\tlanding\t%s' "$KWT_RECORD_LANDING")"; KWT_UNPUSHED_LANDING=true; }
+  [ -z "${KWT_RECORD_LANDING:-}" ] || extra="$(printf '\tlanding\t%s' "$KWT_RECORD_LANDING")"
   subj="$(git -C "$KWT" log -1 --format=%s "$1" 2>/dev/null | tr '\t\r\n' '   ' || true)"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' "$1" "$2" "$$" "${0##*/}" "${KWT_REMOTE:-}" "${DEFAULT_BRANCH:-}" "$subj" "$extra" >> "$f" 2>/dev/null || true
+  if printf '%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' "$1" "$2" "$$" "${0##*/}" "${KWT_REMOTE:-}" "${DEFAULT_BRANCH:-}" "$subj" "$extra" >> "$f" 2>/dev/null; then
+    [ -z "$extra" ] || KWT_UNPUSHED_LANDING=true
+  fi
+  return 0
+}
+
+# kwt__landings_past — one line per commit past <remote>/<trunk> (as last fetched) that the record marks a landing, oldest first:
+# the commit, the issue, the branch and the read sha, tab-separated. Nothing when there is none or no record.
+kwt__landings_past() {
+  local f sha
+  f="$(kwt__pending_file)" || return 0
+  [ -s "$f" ] || return 0
+  git -C "$KWT" log --reverse --format=%H "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null | while IFS= read -r sha; do
+    [ -n "$sha" ] || continue
+    awk -F'\t' -v s="$sha" '$1 == s && $8 == "landing" { print $1 "\t" $9 "\t" $10 "\t" $11; exit }' "$f"
+  done
   return 0
 }
 
@@ -1083,6 +1107,32 @@ kwt_sync() {
 $(printf '%s\n' "$replay" | sed 's/^/        /')
       A replayed move the mover refuses is refused on its own terms: read its Next:."
     fi
+    # A LANDING AMONG THEM IS NEVER REBASED: the fetch-and-rebase below would publish a squash no gate read. The landing's own
+    # route: while the trunk has not moved, the plain push; once it has, drop each squash (newest first, so an older one's sha stands)
+    # keeping what is on top of it, then re-run its landing.
+    local lp lcmd="" lsha liss lbr lrd lwhy
+    lp="$(kwt__landings_past)"
+    if [ -n "$lp" ]; then
+      if git -C "$KWT" merge-base --is-ancestor "$KWT_REMOTE/$DEFAULT_BRANCH" HEAD 2>/dev/null; then
+        lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved, so the plain push publishes them as made, the squash as its gate read it, with no fetch and no rebase (a refused push means the trunk has moved: run this op again, and its sync drops the squash)"
+        # kit-route: git -C '$KWT' push => the operator's act, named so on this line
+        lcmd="        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+      else
+        lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has moved since, so a squash is not the tree its gate read: drop each, newest first, keeping every commit on top of it, then re-run its landing, which gates it on the trunk as it is now (the commits kept are then published, or refused over, by the next op)"
+        while IFS=$'\t' read -r lsha liss lbr lrd; do
+          [ -n "$lsha" ] || continue
+          # kit-route: git -C '$KWT' rebase --onto => the operator's act, named so on this line
+          lcmd="        git -C '$KWT' rebase --onto ${lsha}^ ${lsha}   # the operator's act, then: ./scripts/finish-pr.sh ${liss}"$'\n'"$lcmd"
+        done <<< "$lp"
+        lcmd="${lcmd%$'\n'}"
+      fi
+      kit_refuse 1 kanban-sync-unpushed \
+        "Error: the kanban worktree holds commit(s) that are NOT on $KWT_REMOTE/$DEFAULT_BRANCH, among them a landing's squash ($(printf '%s\n' "$lp" | cut -f2 | tr '\n' ' ' | sed 's/ $//')) — refusing to sync." \
+        "$detail" \
+        "Next: a landing's squash is published only as the tree its gate read, never rebased, so the fetch-and-rebase route an ordinary commit takes is not offered. $lwhy. Each command is the operator's act: file it through ./scripts/ask.sh and carry on:" \
+        "$lcmd" \
+        "      A commit no record names, made by hand or another author's: publish none and discard none of them; ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
+    fi
     # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
     kit_refuse 1 kanban-sync-unpushed \
       "Error: the kanban worktree holds commit(s) that are NOT on $KWT_REMOTE/$DEFAULT_BRANCH — refusing to sync." \
@@ -1254,13 +1304,16 @@ kwt__clear_absent_copies() {
 kwt_finalize() {
   # Captured BEFORE the push, only to tell "the retry rebased this op's commit" from "the
   # commit is unreferenced". It is not the operand of the ancestry check below.
-  local pre_head norebase="" push_rc=0
+  local pre_head norebase="" push_rc=0 under=""
   [ "${1:-}" != "--no-rebase" ] || norebase="--no-rebase"
   pre_head="$(git -C "$KWT" rev-parse HEAD 2>/dev/null || true)"
+  # A LANDING UNDER THIS OP'S COMMIT (its sync ran offline and built on a squash an earlier landing could not publish) is not rebased either:
+  # the push is --no-rebase, and a refused one leaves every commit where it is, recorded, for the next online sync to publish or drop.
+  if [ -z "$norebase" ]; then under="$(kwt__landings_past)"; [ -z "$under" ] || norebase="--no-rebase"; fi
 
   # Through the shared retry wrapper, never a bare push.
   git_push_with_retry "$KWT" "$KWT_REMOTE" "$DEFAULT_BRANCH" ${norebase:+"$norebase"} || push_rc=$?
-  if [ "$push_rc" -eq 2 ] && [ -n "$norebase" ]; then
+  if [ "$push_rc" -eq 2 ] && [ -n "$norebase" ] && [ -z "$under" ]; then
     # Nothing was pushed and HEAD is the commit this op made: drop it and its record, so no later sync publishes a tree no gate read.
     # Back to its parent: a recorded commit under it is an earlier op's, and the prune keeps its line (it is still past <remote>/<trunk>).
     git -C "$KWT" reset -q --hard "${pre_head}^" >/dev/null 2>&1 || true
@@ -1276,9 +1329,9 @@ kwt_finalize() {
     KWT_UNPUSHED=""   # this text is the report; the exit must not repeat it
     echo "Error: push of HEAD → $KWT_REMOTE/$DEFAULT_BRANCH failed (git's reason is printed above)." >&2
     echo "       The commit was made LOCALLY in the kanban worktree but is NOT on $KWT_REMOTE." >&2
-    if [ "$KWT_UNPUSHED_LANDING" = true ]; then
+    if [ "$KWT_UNPUSHED_LANDING" = true ] || [ -n "$under" ]; then
       KWT_UNPUSHED_LANDING=false
-      kwt__landing_left_next >&2   # its own Next: line, the landing's
+      kwt__landing_left_next "$under" >&2   # its own Next: line, the landing's
     else
       echo "       If this op recorded the commit (it does, unless the record could not be written), the next kanban op's sync publishes it as made once $KWT_REMOTE answers," >&2
       echo "       and REFUSES rather than resets over it if that push is refused or conflicts; a commit no record names is only refused over (see kwt_sync), so it is not about to be destroyed." >&2

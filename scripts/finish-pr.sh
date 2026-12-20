@@ -1108,10 +1108,10 @@ if [ "$_fin_rc" -ne 0 ]; then
   kit_refuse 1 landing-push-failed \
     "Error: push failed after the squash commit — aborting BEFORE branch deletion (${ISSUE_ID} NOT advanced)." \
     "       The squash commit is local in '$KWT', recorded as this landing (unless the record could not be written: then every later board command refuses until it is published). Once the remote answers, the next board command publishes it if ${DEFAULT_BRANCH} has not moved, the tree the gate read; if ${DEFAULT_BRANCH} has moved, it drops the squash and its record and names the re-run, which gates it on the trunk as it is then." \
-    "Next: if that command PUBLISHED the squash (its Note says so), finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
+    "Next: if that command's Note says it published the commits an earlier op left, the squash among them (its subject holds '(squash-merge ${BRANCH})'), finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
     "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'" \
     "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'" \
-    "      If it DROPPED the squash, run ./scripts/finish-pr.sh ${ISSUE_ID} again instead."
+    "      If its Note says it dropped the squash, run ./scripts/finish-pr.sh ${ISSUE_ID} again instead."
 fi
 # The PUBLISHED sha, from the library that read it back off the ref; no rebase remakes it (a lost race refused above).
 echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUASH_MSG}\""

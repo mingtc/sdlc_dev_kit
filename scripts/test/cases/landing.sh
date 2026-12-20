@@ -1065,7 +1065,11 @@ case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a
 #       lands, gated on a tree with OTHER.txt (red before: the sync rebased the squash onto the new tip and published it, a tree no gate read);
 #   (b) the trunk does not move: the next op publishes the squash as the fast-forward its gate read, the very commit;
 #   (c) the trunk moves and the branch is gone, here and as last fetched: the next op refuses kanban-sync-landing-stale, publishes and drops
-#       nothing, and its Next keeps the work as a branch before the drop (red before: the rebased squash was published).
+#       nothing, and its Next keeps the work as a branch before the drop (red before: the rebased squash was published);
+#   (d) the trunk moves and the next op's sync fetch fails once, so it builds on the squash offline: its own push does not rebase the squash
+#       onto the moved trunk; it is refused with everything left recorded, and the op after it drops the squash and publishes that op's move;
+#   (e) a commit no record names on top of the squash sends the sync to its unpushed refusal: with the trunk unmoved its Next offers the plain
+#       push and no rebase, and with the trunk moved the drop and the re-run, never the fetch-and-rebase an ordinary commit gets.
 # =============================================================================
 _fpr_lu_fail() {  # <id> — the landing, its push failing as an unreachable host does; sets FPR_PM_OUT, FPR_PM_RC, LU_SQ (the squash it left)
   _fpr_sq_shim "$SB_TMP/lu-bin"
@@ -1074,6 +1078,7 @@ _fpr_lu_fail() {  # <id> — the landing, its push failing as an unreachable hos
     SQ_TRUNK="$SB_TRUNK" ./scripts/finish-pr.sh "$SB_PREFIX-$1" 2>&1 )"; FPR_PM_RC=$?
   [ -e "$SB_TMP/lu-down" ] && [ "$FPR_PM_RC" -ne 0 ] || _fixture_die "case_a_landing_left_unpublished: the landing's push did not fail as planted (rc=$FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -4 | tr '\n' '|')"
   LU_SQ="$(git -C "$SB_WORK/.kanban-wt" rev-parse HEAD 2>/dev/null)"
+  case "$FPR_PM_OUT" in *"It is a landing's squash, recorded as one"*"Next: nothing by hand"*) : ;; *) cf "the failed landing does not say what the next op does with its squash: $(printf '%s' "$FPR_PM_OUT" | tail -10 | tr '\n' '|' | cut -c1-500)" ;; esac
   grep -F "$LU_SQ" "$(git -C "$SB_WORK/.kanban-wt" rev-parse --absolute-git-dir)/kit-pending" 2>/dev/null | grep -F "$(printf '\tlanding\t')" >/dev/null \
     || cf "the squash the failed landing left is not recorded as a landing: $(cat "$(git -C "$SB_WORK/.kanban-wt" rev-parse --absolute-git-dir)/kit-pending" 2>/dev/null | tr '\n' '|')"
 }
@@ -1088,7 +1093,7 @@ _fpr_lu_op() {  # <todo id> [env…] — the next board op: a card moved to in_p
 }
 case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_re_run_named() {
   cf_reset
-  local L="a landing's squash left unpublished (its push failed) is published by the next board op only as the fast-forward its gate read (b); when the trunk moved the op drops it and its record, keeps a move stranded on top of it, goes on and names the re-run, which lands gated on the new tip (a); when the branch no longer holds the work it refuses kanban-sync-landing-stale and drops nothing (c)"
+  local L="a landing's squash left unpublished (its push failed) is published by the next board op only as the fast-forward its gate read (b); when the trunk moved the op drops it and its record, keeps a move stranded on top of it, goes on and names the re-run, which lands gated on the new tip (a); when the branch no longer holds the work it refuses kanban-sync-landing-stale and drops nothing (c); an op whose sync ran offline over the squash does not rebase it with its own push (d); and the unpushed refusal offers no rebase over a landing's squash (e)"
   local kwt gd url last
 
   # (a) the trunk moved: dropped, the stranded move kept, the re-run named and landing on the new tip
@@ -1148,6 +1153,54 @@ case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_r
   gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
   grep -F "$LU_SQ" "$gd/kit-pending" >/dev/null 2>&1 || cf "(c) the refusal dropped the squash's record"
   teardown
+
+  # (d) the next op's sync runs offline over the squash and the trunk has moved: its push does not rebase the squash
+  local c2
+  _fpr_sq_sandbox 961 "" "962 963"; kwt="$SB_WORK/.kanban-wt"
+  _fpr_lu_fail 961
+  _fpr_lu_trunk_moves
+  _fpr_sq_shim "$SB_TMP/lu-bin-d"
+  _fpr_lu_op 962 PATH="$SB_TMP/lu-bin-d:$PATH" SQ_REAL_GIT="$(command -v git)" SQ_FETCH_FLAG="$SB_TMP/lu-fetch-d" SQ_TRUNK="$SB_TRUNK"
+  [ -e "$SB_TMP/lu-fetch-d" ] && printf '%s\n' "$LU_OUT" | grep -F 'could not fetch' >/dev/null \
+    || _control_did_not_run "(d) run the op's sync offline: $(printf '%s' "$LU_OUT" | tail -4 | tr '\n' '|')"
+  _fpr_pm_landed
+  [ -z "$FPR_PM_SQUASH" ] || cf "(d) the op's own push rebased the squash onto the moved trunk and published it, a tree no gate read"
+  [ "$LU_RC" -ne 0 ] || cf "(d) the op exited 0 though its push could not publish without rebasing a squash"
+  case "$LU_OUT" in *"Under it is a landing's squash"*"Next: nothing by hand"*) : ;; *) cf "(d) the op does not say a landing's squash is under its commit and what happens next: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-500)" ;; esac
+  c2="$(git -C "$kwt" rev-parse HEAD 2>/dev/null)"
+  [ "$(git -C "$kwt" rev-parse HEAD^ 2>/dev/null)" = "$LU_SQ" ] || cf "(d) the board worktree is not the op's commit on the squash, as made"
+  gd="$(git -C "$kwt" rev-parse --absolute-git-dir 2>/dev/null)"
+  grep -F "$LU_SQ" "$gd/kit-pending" >/dev/null 2>&1 && grep -F "$c2" "$gd/kit-pending" >/dev/null 2>&1 \
+    || cf "(d) the squash and the op's commit are not both still recorded: $(tr '\n' '|' < "$gd/kit-pending" 2>/dev/null | cut -c1-300)"
+  _fpr_lu_op 963
+  [ "$LU_RC" -eq 0 ] || cf "(d) the op after it exited $LU_RC: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|')"
+  case "$LU_OUT" in *"dropped the squash"*"./scripts/finish-pr.sh $SB_PREFIX-961"*) : ;; *) cf "(d) the op after it does not drop the squash and name the re-run: $(printf '%s' "$LU_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
+  _fpr_pm_landed
+  [ -z "$FPR_PM_SQUASH" ] || cf "(d) the squash reached the trunk"
+  origin_has_path "progress/in_progress/$SB_PREFIX-962-strand.md" || cf "(d) the offline op's move was not published"
+  teardown
+
+  # (e) a hand commit on the squash: the unpushed refusal offers no rebase, the plain push while the trunk is unmoved, the drop once it moved
+  local lu_moved
+  for lu_moved in no yes; do
+    _fpr_sq_sandbox 964 "" 965; kwt="$SB_WORK/.kanban-wt"
+    _fpr_lu_fail 964
+    git -C "$kwt" -c core.hooksPath=/dev/null commit -q --allow-empty -m "made by hand" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) no hand commit"
+    [ "$lu_moved" = no ] || _fpr_lu_trunk_moves
+    _fpr_lu_op 965 KIT_PROGRESS_DIR="$SB_TMP/lu-rec-e"
+    [ "$LU_RC" -ne 0 ] && grep -q 'refusal=kanban-sync-unpushed' "$SB_TMP/lu-rec-e"/*.tsv 2>/dev/null \
+      || cf "(e, trunk moved: $lu_moved) the op was not refused kanban-sync-unpushed over a commit no record names: $(printf '%s' "$LU_OUT" | tail -5 | tr '\n' '|')"
+    case "$LU_OUT" in *"rebase origin/$SB_TRUNK"*) cf "(e, trunk moved: $lu_moved) the refusal offers the fetch-and-rebase route over a landing's squash" ;; esac
+    case "$LU_OUT" in *"among them a landing's squash ($SB_PREFIX-964)"*) : ;; *) cf "(e, trunk moved: $lu_moved) the refusal does not name the landing among the commits" ;; esac
+    if [ "$lu_moved" = no ]; then
+      case "$LU_OUT" in *"push origin HEAD:$SB_TRUNK   # the operator's act"*) : ;; *) cf "(e, unmoved) the refusal does not offer the plain push: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+    else
+      case "$LU_OUT" in *"rebase --onto ${LU_SQ}^ ${LU_SQ}"*"./scripts/finish-pr.sh $SB_PREFIX-964"*) : ;; *) cf "(e, moved) the refusal does not offer the drop and the re-run: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+    fi
+    _fpr_pm_landed
+    [ -z "$FPR_PM_SQUASH" ] || cf "(e, trunk moved: $lu_moved) the squash reached the trunk"
+    teardown
+  done
 
   finish "$L"
 }
