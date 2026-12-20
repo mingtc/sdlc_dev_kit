@@ -680,7 +680,7 @@ kwt_bootstrap() {
   # commit it never published: its path and HEAD are read first, for the refusal below to name.
   local _kwt_gone
   _kwt_gone="$(git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | awk -v b="/${KWT##*/}" -v k="$KWT" '/^worktree /{w=substr($0,10); h=""} /^HEAD /{h=$2}
-    /^prunable/ && w != k && substr(w, length(w) - length(b) + 1) == b { print w " (its HEAD " h ")"; exit }')"
+    /^prunable/ && w != k && substr(w, length(w) - length(b) + 1) == b { print w (h == "" ? "" : " (its HEAD " h ")"); exit }')"
   git -C "$MAIN_ROOT" worktree prune 2>/dev/null || true
   if git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null \
        | grep -xF "worktree $KWT" >/dev/null; then
