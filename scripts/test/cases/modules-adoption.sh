@@ -1665,6 +1665,88 @@ ST_ROWS
 }
 
 # =============================================================================
+# CASE — module.sh status AND list SHOW EVERY MODULE THE RECORD NAMES.
+#   Bare status read only the enabled names, so it said "none enabled" over a record of an enable that did not finish or
+#   of a disable that kept files; list read only the shipped directories, so a recorded module whose directory was
+#   deleted was absent. Rows: (p) the record holds only `pending example`: bare status reports it as NOT enabled, an
+#   enable that did not finish; (k) only `kept example`: bare status reports it as disabled with files kept; (g) enabled
+#   with modules/example deleted: list names it, enabled, as recorded with no directory; (h) kept with the directory
+#   deleted: list names it, disabled; (control) no record: status says none enabled and list names no recorded module.
+# =============================================================================
+case_module_status_and_list_show_every_module_the_record_names() {
+  cf_reset
+  local L="bare module.sh status reports a module the record holds as an unfinished enable or as disabled with files kept, not none enabled, and module.sh list names a recorded module whose directory this kit no longer holds, enabled or disabled"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  local miss; miss="$(_md_missing_program)"
+  [ -z "$miss" ] || { cf "(prereq) $miss is absent from the tree under test"; finish "$L"; return; }
+  _md_sandbox
+  _md_mod status
+  [ "$_md_rc" -eq 0 ] && printf '%s\n' "$_md_out" | grep -F 'none enabled' >/dev/null || cf "(control) status with no record did not say none enabled (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  _md_mod list
+  printf '%s\n' "$_md_out" | grep -F 'this kit holds no modules/' >/dev/null && cf "(control) list with no record names a recorded module with no directory: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || { cf "(prereq) enable exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"; finish "$L"; teardown; return; }
+  local rec="$SB_WORK/process/MODULES"
+  cp "$rec" "$SB_TMP/MODULES.clean"
+
+  sed 's/^module example /pending example /' "$SB_TMP/MODULES.clean" > "$rec"
+  _md_mod status
+  [ "$_md_rc" -eq 0 ] || cf "(p) bare status over a pending record exited $_md_rc"
+  printf '%s\n' "$_md_out" | grep -F 'module: example is NOT enabled: an enable of it did not finish' >/dev/null \
+    || cf "(p) bare status does not report the unfinished enable: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F 'none enabled' >/dev/null && cf "(p) bare status says none enabled over a pending record"
+
+  sed 's/^module example /kept example /' "$SB_TMP/MODULES.clean" > "$rec"
+  _md_mod status
+  [ "$_md_rc" -eq 0 ] || cf "(k) bare status over a kept record exited $_md_rc"
+  printf '%s\n' "$_md_out" | grep -F 'module: example is not enabled. It was disabled at 0.1.0' >/dev/null \
+    || cf "(k) bare status does not report the files a disable kept: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -F 'none enabled' >/dev/null && cf "(k) bare status says none enabled over a kept record"
+
+  cp -R "$SB_WORK/modules/example" "$SB_TMP/example.module"
+  rm -rf "$SB_WORK/modules/example"
+  cp "$SB_TMP/MODULES.clean" "$rec"
+  _md_mod list
+  [ "$_md_rc" -eq 0 ] || cf "(g) list exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +enabled .*this kit holds no modules/example' >/dev/null \
+    || cf "(g) list does not name the enabled module whose directory is gone: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+  sed 's/^module example /kept example /' "$SB_TMP/MODULES.clean" > "$rec"
+  _md_mod list
+  printf '%s\n' "$_md_out" | grep -E '^  example +0\.1\.0 +disabled .*this kit holds no modules/example' >/dev/null \
+    || cf "(h) list does not name the kept module whose directory is gone as disabled: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+  cp -R "$SB_TMP/example.module" "$SB_WORK/modules/example"
+  cp "$SB_TMP/MODULES.clean" "$rec"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — AN ENABLE REFUSED FOR A MISSING SLOT LINE NAMES THE LINE TO ADD.
+#   The conflict names the missing `<!-- KIT-MODULES:<slot>` line on its Error lines, and the Next was the generic one
+#   (move or merge the path yourself), which does not say what to add. PROJECT.md's gates slot line removed: the enable
+#   refuses `module-enable-conflict`, writes nothing, and its Next names the line and the file.
+# =============================================================================
+case_an_enable_refused_for_a_missing_slot_line_names_the_line_to_add() {
+  cf_reset
+  local L="module.sh enable refused because PROJECT.md has no gates slot line exits 1 with module-enable-conflict, writes no record, and its Next: names the slot line to add and the file it goes in"
+  if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  local miss; miss="$(_md_missing_program)"
+  [ -z "$miss" ] || { cf "(prereq) $miss is absent from the tree under test"; finish "$L"; return; }
+  _md_sandbox
+  grep -v '^<!-- KIT-MODULES:gates' "$SB_WORK/PROJECT.md" > "$SB_TMP/PROJECT.md" && cp "$SB_TMP/PROJECT.md" "$SB_WORK/PROJECT.md"
+  _md_mod enable example
+  [ "$_md_rc" -eq 1 ] || cf "(a) enable with no gates slot line exited $_md_rc, not 1: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  [ "$(_md_recs module-enable-conflict)" -ge 1 ] || cf "(a) no refusal=module-enable-conflict record: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  [ ! -e "$SB_WORK/process/MODULES" ] || cf "(a) the refused enable wrote process/MODULES"
+  printf '%s\n' "$_md_out" | grep -F 'Next:' | grep -F "'<!-- KIT-MODULES:gates -->' in PROJECT.md" >/dev/null \
+    || cf "(b) the Next does not name the gates slot line and PROJECT.md: $(printf '%s' "$_md_out" | grep -F 'Next:' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A RECORD-ONLY RUN IS SENT TO THE FULL PATH BY AN UNCOMMITTED CHANGE IN WHAT THE MODULE PLACES, NOT BY ONE ELSEWHERE IN A FILE IT ONLY ADDS A BLOCK TO.
 #   The module's version moved and nothing it places did. (a) An uncommitted edit outside the module's blocks in
 #   PROJECT.md and .gitignore: the record is moved, nothing staged, and the edits are left as they were. (b) An edit
