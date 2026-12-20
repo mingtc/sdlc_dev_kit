@@ -426,24 +426,46 @@ _kit_mod_bad() {  # <name> <what>
 }
 
 # _kit_mod_stamp — sets KMS_PREFIX, KMS_TRUNK, KMS_NAME from what kit-init stamped, or all empty
-# when this tree has not been stamped (the placeholders then stay in what is placed).
+# when this tree has not been stamped (the placeholders then stay in what is placed). The prefix and the trunk come from
+# kit-init's receipt line; the name is PROJECT_NAME as scripts/config.sh gives it, read by sourcing the file as every
+# kit script does (in a subshell, with the variable cleared first so the environment cannot answer instead), so a line
+# spelled otherwise than kit-init writes it is read too. A name that reads empty, still holds the blank, or spans lines is
+# left empty, and _kit_mod_render then leaves <project name> open.
 _kit_mod_stamp() {
-  local cfg="$KIT_MOD_ROOT/scripts/config.sh" line
+  local cfg="$KIT_MOD_ROOT/scripts/config.sh" line nl
   KMS_PREFIX=""; KMS_TRUNK=""; KMS_NAME=""
   [ -f "$cfg" ] || return 0
   line="$(sed -n 's/^# Stamped by scripts\/kit-init\.sh on [^ ]* .* prefix \([^ ,]*\), trunk \([^ ]*\) (kit-init.*$/\1 \2/p' "$cfg" | head -1)"
   [ -n "$line" ] || return 0
   KMS_PREFIX="${line%% *}"; KMS_TRUNK="${line#* }"
-  KMS_NAME="$(sed -n 's/^PROJECT_NAME="${PROJECT_NAME:-\(.*\)}"$/\1/p' "$cfg" | head -1)"
+  KMS_NAME="$( unset PROJECT_NAME; . "$cfg" >/dev/null 2>&1 </dev/null; printf '%s' "${PROJECT_NAME:-}" )" || KMS_NAME=""
+  nl="$(printf '\nx')"; nl="${nl%x}"
+  case "$KMS_NAME" in '<project name>'|*"$nl"*) KMS_NAME="" ;; esac
   return 0
 }
 _kit_mod_esc() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
 # _kit_mod_render <source> <destination> — the source with the stamped values put in.
 _kit_mod_render() {
   if [ -z "$KMS_PREFIX" ]; then cp "$1" "$2"; return $?; fi   # return-class: relay
+  # A name that reads empty leaves <project name> open (_kit_mod_stamp), where an empty substitution would erase it.
+  if [ -z "$KMS_NAME" ]; then
+    LC_ALL=C sed -e "s|<PREFIX>|$(_kit_mod_esc "$KMS_PREFIX")|g" -e "s|<trunk>|$(_kit_mod_esc "$KMS_TRUNK")|g" "$1" > "$2"
+    return $?   # return-class: relay
+  fi
   LC_ALL=C sed -e "s|<PREFIX>|$(_kit_mod_esc "$KMS_PREFIX")|g" \
       -e "s|<trunk>|$(_kit_mod_esc "$KMS_TRUNK")|g" \
       -e "s|<project name>|$(_kit_mod_esc "$KMS_NAME")|g" "$1" > "$2"
+}
+# _kit_mod_name_note <plan> <name> — on a stamped tree whose name reads empty, one note naming the module's files that
+# keep <project name> open and where the name is set. A note, not a refusal: an accident to catch, not an adversary.
+_kit_mod_name_note() {
+  local kind tgt rend extra open=""
+  [ -n "$KMS_PREFIX" ] && [ -z "$KMS_NAME" ] || return 0
+  while IFS="$(printf '\t')" read -r kind tgt rend extra; do
+    grep -qF '<project name>' "$rend" 2>/dev/null && open="$open $tgt"
+  done < "$1"
+  [ -z "$open" ] || echo "note: scripts/config.sh's PROJECT_NAME reads empty, so module $2 leaves <project name> open in:$open. Set the name there; the next kit upgrade fills it in."
+  return 0
 }
 
 # _kit_mod_status_folders — the board's status folders as the project's own scripts/lib/status-folders.sh
@@ -1309,6 +1331,7 @@ kit_mod_enable() {
   echo "  placed $placed file(s), $blocks block(s); recorded in $KIT_MOD_STATE_REL"
   awk -F' ' '{ print "    " $3 }' "$rows" | sort -u
   _kit_mod_req_lines "$KIT_MOD_TMP/req-results" warn
+  _kit_mod_name_note "$plan" "$name"
   if [ -n "$KIT_MOD_SETUP" ]; then
     echo "  setup — the steps no script can do:"
     sed -e '/^<!-- KIT-CLASS:.*-->$/d' -e 's/^/    /' "$(_kit_mod_src)/$KIT_MOD_SETUP"
