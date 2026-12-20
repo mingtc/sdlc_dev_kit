@@ -2353,6 +2353,9 @@ case_option_parsing_hygiene() {
   fi
   _opt 0 "--help prints usage and SUCCEEDS"        finish-pr.sh --help
   _opt 2 "a leading '-' is never an issue id"      finish-pr.sh --note x
+  _opt 2 "a leading '-' is never an issue id"      finish-pr.sh --worktree x
+  _member_removed scripts/finish-pr.sh || case "$out" in *"'--worktree' is not an issue id"*"the issue id comes first"*) : ;;
+    *) cf "finish-pr.sh: the leading-'-' refusal does not say the issue id comes first: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   _opt 2 "an unknown option refuses"               finish-pr.sh "$SB_PREFIX-999" --bogus x
 
   # The real damage: the refusals must have created NOTHING. A refusal that

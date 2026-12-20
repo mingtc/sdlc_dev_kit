@@ -273,7 +273,7 @@ for _a in "$@"; do case "$_a" in -h|--help) usage_help; exit 0 ;; esac; done
 ISSUE_ID="${1:-}"
 [ -z "$ISSUE_ID" ] && { usage >&2; exit 1; }
 case "$ISSUE_ID" in
-  -*) echo "Error: '$ISSUE_ID' is not an issue id — a leading '-' is never a name." >&2; usage >&2; exit 2 ;;
+  -*) echo "Error: '$ISSUE_ID' is not an issue id — a leading '-' is never a name: the issue id comes first (finish-pr.sh <ISSUE-ID> $ISSUE_ID …)." >&2; usage >&2; exit 2 ;;
 esac
 kit_require_issue_id "$ISSUE_ID" "<issue-id>"
 shift
