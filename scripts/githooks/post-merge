@@ -4,13 +4,16 @@
 # Git runs no post-commit for a merge commit that `git merge` or `git pull` makes without a conflict; it runs this hook, so without it such a commit has no git record and the landing's
 # same-agent check reads it as unrecorded. A merge that resolves a conflict and carries code is still code the checker must not have written, so it is recorded, not exempted. Git also runs this hook
 # after a fast-forward, where HEAD is a commit someone else made, and after `merge --squash` (argument 1), where HEAD has not moved: it records only when HEAD has two parents and HEAD's newest reflog
-# entry says this repository made the merge (`Merge made by the '<strategy>' strategy.`, read by that fixed suffix, as the Claude hook reads it). The
+# entry says this repository made the merge, read as the Claude hook reads it (lib/agent-record.sh's kit_agent_merges_made_here, which needs no English subject). The
 # record is written by post-commit, handed over with exec so that its $PPID is still git and the session is read from the committer's lineage, as for any commit. It refuses nothing and always exits 0.
 # A merge that stopped on a conflict and was finished with `git commit` is a commit, recorded by post-commit itself.
 [ "${1:-0}" = 1 ] && exit 0   # a squash merge: git passes 1 and HEAD has not moved, so HEAD is not this merge's commit
 git rev-parse -q --verify 'HEAD^2' >/dev/null 2>&1 || exit 0
-subject="$(git reflog show -n 1 --format=%gs HEAD 2>/dev/null)"
-printf '%s\n' "$subject" | grep -E "^(merge|pull)( .*)?: Merge made by the '[a-z-]+' strategy[.]\$" >/dev/null || exit 0
+LIB="$(dirname "${BASH_SOURCE[0]}")/../lib/agent-record.sh"
+[ -r "$LIB" ] || exit 0
+# shellcheck source=../lib/agent-record.sh
+. "$LIB" 2>/dev/null || exit 0
+kit_agent_merges_made_here . 2 | grep -xF "$(git rev-parse HEAD 2>/dev/null)" >/dev/null || exit 0
 HOOK="$(dirname "${BASH_SOURCE[0]}")/post-commit"
 [ -x "$HOOK" ] || exit 0
 exec "$HOOK"

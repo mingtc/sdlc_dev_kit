@@ -222,6 +222,28 @@ kit_agent_git_identity() {
   printf 'agent=git session=%s\n' "$k"
 }
 
+# kit_agent_merges_made_here [<dir> [<n>]] — the sha of each merge commit HEAD's reflog in <dir> (default .) records this repository making, one a line, from the newest <n> entries
+# (all where unset). An entry is one when its commit has two parents or more and either its subject is git's English `<merge|pull …>: Merge made by the '<strategy>' strategy.` (read by that fixed suffix, since
+# a pull's arguments as typed may hold a colon: a URL, a refspec), or,
+# whatever the subject says (git translates it, and `-s resolve` writes `In-index merge`), the entry moved HEAD from the commit's first parent, the commit's committer name and email are the
+# entry's own and its time the entry's or a second before (git stamps the commit, then moves the ref), and the subject is not a fast-forward's. A fast-forward, reset or checkout onto a merge
+# made elsewhere is not one, unless the same identity made it within that second. Both merge hooks read merges through this, the Claude hook (scripts/hooks/agent-record.sh) and scripts/githooks/post-merge.
+kit_agent_merges_made_here() {
+  git -C "${1:-.}" reflog show ${2:+-n "$2"} --date=unix --format='%H%x09%P%x09%gd%x09%gn <%ge>%x09%cn <%ce> %ct%x09%gs' HEAD 2>/dev/null \
+    | awk -F '\t' -v q="'" '
+        function made(l, old,   f, p, ts) {
+          if (split(l, f, "\t") < 6 || split(f[2], p, " ") < 2) return
+          if (f[6] ~ ("^(merge|pull)( .*)?: Merge made by the " q "[a-z-]+" q " strategy[.]$")) { print f[1]; return }
+          if (old != p[1] || f[6] ~ /: Fast-forward$/) return
+          ts = f[3]; gsub(/[^0-9]/, "", ts)
+          c = f[5]; ct = c; sub(/.* /, "", ct); sub(/ [^ ]*$/, "", c)
+          if (f[4] == c && ts - ct >= 0 && ts - ct <= 1) print f[1]
+        }
+        NR > 1 { made(prev, $1) }
+        { prev = $0 }
+        END { if (NR) made(prev, "") }'
+}
+
 kit_agent_records_push() {
   local repo="$1" remote="$2" any err
   any="$(git -C "$repo" for-each-ref --count=1 --format='x' "$KIT_AGENT_NS/" "$KIT_AGENT_GIT_NS/" 2>/dev/null)"

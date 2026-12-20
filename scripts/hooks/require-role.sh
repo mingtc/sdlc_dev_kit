@@ -18,7 +18,8 @@
 #                                              gate is a permanent deadlock).
 # The hat file's path is KIT_HAT_FILE_REL in scripts/lib/hat-file.sh, the one definition.
 #   • target is OUTSIDE the repo (scratchpad)→ allow (not our concern).
-#   • target is UNDER the repo, no role file → BLOCK (exit 2 + instructive stderr).
+#   • target is UNDER the repo, no role file → BLOCK (exit 2 + instructive stderr; a dispatched leg,
+#                                              whose payload carries agent_id, is sent to its seat).
 #
 # A HAT DECLARATION IS SESSION STATE, NEVER REPOSITORY CONTENT (process/contracts/role-gate.md
 # § 2): kit-init.sh gitignores the hat file, because a tracked one forks per branch,
@@ -141,6 +142,21 @@ else
   [ -e "$ROLE_FILE" ] || msg4="$msg4
   If this session had declared one, another session started in this checkout and its start cleared it: move one of the two to its
   own worktree (git worktree add <dir>), whose hat file is its own (process/contracts/role-gate.md § 2), then declare."
+  # A dispatched leg (its payload carries agent_id) is never told to write the file: its write would overwrite the seat's.
+  agent=""
+  command -v jq >/dev/null 2>&1 && agent="$(printf '%s' "$payload" | jq -r '.agent_id // empty' 2>/dev/null || true)"
+  [ -n "$agent" ] || ! command -v python3 >/dev/null 2>&1 || agent="$(printf '%s' "$payload" | python3 -c 'import sys, json
+try:
+    sys.stdout.write(str(json.load(sys.stdin).get("agent_id") or ""))
+except Exception:
+    pass' 2>/dev/null || true)"
+  [ -n "$agent" ] || agent="$(printf '%s' "$payload" | grep -oE '"agent_id"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 || true)"
+  if [ -n "$agent" ]; then
+    msg3="Next: you are a dispatched leg, and a leg declares no hat: it inherits its seat's (process/contracts/role-gate.md § 2),
+  and a leg that wrote $ROLE_REL would overwrite the seat's declaration for every other leg.
+  Report this refusal to the seat that dispatched you; the seat declares the hat."
+    msg4="  Then retry the edit. Read-only work needs no role; paths outside the repo are never gated."
+  fi
 fi
 msg2="  Target: $abs"
 if command -v kit_refuse >/dev/null 2>&1; then

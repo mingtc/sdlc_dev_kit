@@ -424,13 +424,15 @@ case_an_empty_hat_file_declares_no_hat() {
 #   (c) over no file it prints no such line; (d) a resume keeps the file and prints nothing;
 #   (e) pre-commit with no hat file names another session's start and `git worktree add`; (f) with an empty one it does not;
 #   (g) require-role.sh with no hat file names them; (h) with an empty one it does not.
+#   (l) a dispatched leg (agent_id in the payload) with an empty hat file and (m) with none is sent to its seat, which declares
+#   the hat, and is never told to write the file (role-gate.md § 2: a leg declares no hat).
 # =============================================================================
 case_a_second_sessions_start_says_which_hat_it_cleared_and_the_no_hat_refusals_name_that_cause() {
   cf_reset
-  local L="session-start.sh prints the hat it clears and the worktree route, and still deletes the file (a CR or a future mtime printing neither a CR nor an age); pre-commit's and require-role.sh's no-hat refusals name another session's start and a worktree each when the file is absent, and not when it is empty; and the sequence itself: a second start in a declared checkout, then the first session's commit"
+  local L="session-start.sh prints the hat it clears and the worktree route, and still deletes the file (a CR or a future mtime printing neither a CR nor an age); pre-commit's and require-role.sh's no-hat refusals name another session's start and a worktree each when the file is absent, and not when it is empty; a dispatched leg's refusal sends it to its seat instead; and the sequence itself: a second start in a declared checkout, then the first session's commit"
   make_sandbox
   local hook="$SB_WORK/scripts/hooks/session-start.sh" rr="$SB_WORK/scripts/hooks/require-role.sh" pc="$SB_WORK/scripts/githooks/pre-commit"
-  local rel root="$SB_TMP/hn-2s" out rc payload cause='another session started in this checkout'
+  local rel root="$SB_TMP/hn-2s" out rc payload leg row cause='another session started in this checkout'
   if [ ! -f "$hook" ] || [ ! -x "$rr" ] || [ ! -x "$pc" ]; then skp "$L" "session-start.sh, require-role.sh or pre-commit absent"; teardown; return; fi
   rel="$(_sandbox_hat_file)"
   [ -n "$rel" ] || _fixture_die "hook-nits.sh: scripts/lib/hat-file.sh declares no KIT_HAT_FILE_REL"
@@ -467,6 +469,8 @@ case_a_second_sessions_start_says_which_hat_it_cleared_and_the_no_hat_refusals_n
   rc=0; out="$(printf '%s' "$payload" | env CLAUDE_PROJECT_DIR="$SB_WORK" "$rr" 2>&1)" || rc=$?
   [ "$rc" -eq 2 ] || cf "(g) require-role.sh exited $rc with no hat file, want 2"
   case "$out" in *"$cause"*'git worktree add'*) : ;; *) cf "(g) require-role.sh's no-hat refusal does not name another session's start and a worktree each: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"write $rel with a single line"*) : ;; *) cf "(g) control: a payload with no agent_id was not told to write $rel" ;; esac
+  case "$out" in *'dispatched leg'*) cf "(g) control: a payload with no agent_id was called a dispatched leg" ;; esac
   mkdir -p "$SB_WORK/$(dirname "$rel")"; : > "$SB_WORK/$rel"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK -u KIT_COMMIT_HAT "$pc" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(f) pre-commit accepted a commit under an empty hat file"
@@ -474,6 +478,14 @@ case_a_second_sessions_start_says_which_hat_it_cleared_and_the_no_hat_refusals_n
   rc=0; out="$(printf '%s' "$payload" | env CLAUDE_PROJECT_DIR="$SB_WORK" "$rr" 2>&1)" || rc=$?
   [ "$rc" -eq 2 ] || cf "(h) require-role.sh exited $rc with an empty hat file, want 2"
   case "$out" in *"$cause"*) cf "(h) require-role.sh named another session's start for an empty hat file, which no start leaves" ;; esac
+  leg="$(printf '{"agent_id":"leg-1","tool_name":"Write","tool_input":{"file_path":"%s/x.txt"},"cwd":"%s"}' "$SB_WORK" "$SB_WORK")"
+  for row in l:empty m:absent; do
+    [ "${row#*:}" = empty ] || rm -f "$SB_WORK/$rel"
+    rc=0; out="$(printf '%s' "$leg" | env CLAUDE_PROJECT_DIR="$SB_WORK" "$rr" 2>&1)" || rc=$?
+    [ "$rc" -eq 2 ] || cf "(${row%%:*}) require-role.sh exited $rc for a leg with an ${row#*:} hat file, want 2"
+    case "$out" in *'dispatched leg'*'the seat declares the hat'*) : ;; *) cf "(${row%%:*}) a leg's no-hat refusal (${row#*:} hat file) does not send it to its seat: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$out" in *"write $rel with a single line"*|*"$cause"*) cf "(${row%%:*}) a leg's no-hat refusal (${row#*:} hat file) tells it to write the hat file or names another session's start" ;; esac
+  done
   # (k) the sequence itself, in one checkout: A starts and declares, B starts (clearing it), A commits
   rm -f "$SB_WORK/$rel"
   printf '{"session_id":"aaaa","source":"startup"}\n' | CLAUDE_PROJECT_DIR="$SB_WORK" bash "$SB_WORK/scripts/hooks/session-start.sh" >/dev/null 2>&1

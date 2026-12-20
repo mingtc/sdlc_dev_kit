@@ -68,7 +68,9 @@ guard can see a commit the operator makes by hand.
 - **A publication that loses a race is RETRIED against the new tip, within a stated bound — and a
   conflict STOPS.** Fetch, rebase onto the remote tip, retry; a conflicted rebase restores the
   pre-attempt state and says what a human must do. The bound is stated in the implementation, and
-  the final failure, and an unreachable remote, **name the commits that did not land**.
+  the final failure, and an unreachable remote, **name the commits that did not land**. The retry
+  re-reads no precondition its command read (`subtask.sh`'s retired parent, say), so with two
+  clones a retried publication can land on a tip that no longer meets it.
   *Why:* two lanes publishing board changes will collide, and a single bare push loses silently.
   Silent conflict resolution on the trunk is worse than the race; an orphaned commit that is
   *reported* costs a minute, and one discovered weeks later costs a day.
