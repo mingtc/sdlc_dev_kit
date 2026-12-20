@@ -548,9 +548,11 @@ st_sha() {
 undo_gone() { [ -z "${UNDO_DIR:-}" ] || rm -rf "$UNDO_DIR"; }
 # put <src> <dst> — copy, carrying the executable bit; never through a symbolic link at <dst>. The bytes go to a part file
 # beside <dst> and are renamed over it, so a kill leaves the old file or the new one, never part of one, and the rename
-# replaces a file, never writes through one; a part file a killed run left is removed first.
+# replaces a file, never writes through one; a part file a killed run left is removed first. A <dst> this user cannot
+# write is refused, as the copy in place refused it, where the rename alone would replace it.
 put() {
   [ ! -L "$2" ] && [ ! -d "$2" ] || return 1
+  [ ! -e "$2" ] || [ -w "$2" ] || return 1
   mkdir -p "$(dirname "$2")" && rm -f "$2.kit-up-part" && cp "$1" "$2.kit-up-part" || { rm -f "$2.kit-up-part" 2>/dev/null; return 1; }
   if [ -x "$1" ]; then chmod +x "$2.kit-up-part"; else chmod a-x "$2.kit-up-part"; fi \
     && mv -f "$2.kit-up-part" "$2" || { rm -f "$2.kit-up-part" 2>/dev/null; return 1; }
