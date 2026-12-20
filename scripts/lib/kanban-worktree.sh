@@ -1278,14 +1278,14 @@ kwt_finalize() {
     echo "       The commit was made LOCALLY in the kanban worktree but is NOT on $KWT_REMOTE." >&2
     if [ "$KWT_UNPUSHED_LANDING" = true ]; then
       KWT_UNPUSHED_LANDING=false
-      kwt__landing_left_next >&2
-      return 1   # return-class: refusal
+      kwt__landing_left_next >&2   # its own Next: line, the landing's
+    else
+      echo "       If this op recorded the commit (it does, unless the record could not be written), the next kanban op's sync publishes it as made once $KWT_REMOTE answers," >&2
+      echo "       and REFUSES rather than resets over it if that push is refused or conflicts; a commit no record names is only refused over (see kwt_sync), so it is not about to be destroyed." >&2
+      echo "Next: publish it yourself, or when the next op refuses over it (the operator's act: file it through ./scripts/ask.sh and carry on; a rebase that conflicts: resolve, git rebase --continue), once $KWT_REMOTE answers:" >&2
+      kwt__publish_next >&2
+      kwt__discard_next >&2
     fi
-    echo "       If this op recorded the commit (it does, unless the record could not be written), the next kanban op's sync publishes it as made once $KWT_REMOTE answers," >&2
-    echo "       and REFUSES rather than resets over it if that push is refused or conflicts; a commit no record names is only refused over (see kwt_sync), so it is not about to be destroyed." >&2
-    echo "Next: publish it yourself, or when the next op refuses over it (the operator's act: file it through ./scripts/ask.sh and carry on; a rebase that conflicts: resolve, git rebase --continue), once $KWT_REMOTE answers:" >&2
-    kwt__publish_next >&2
-    kwt__discard_next >&2
     return 1   # return-class: refusal
   fi
 
