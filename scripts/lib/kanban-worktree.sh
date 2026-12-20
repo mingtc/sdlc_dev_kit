@@ -839,8 +839,19 @@ kwt__landings_past() {
   [ -s "$f" ] || return 0
   git -C "$KWT" log --reverse --format=%H "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null | while IFS= read -r sha; do
     [ -n "$sha" ] || continue
-    awk -F'\t' -v s="$sha" '$1 == s && $8 == "landing" { print $1 "\t" $9 "\t" $10 "\t" $11; exit }' "$f"
+    awk -F'\t' -v s="$sha" -v r="$KWT_REMOTE" -v t="$DEFAULT_BRANCH" '$1 == s && $5 == r && $6 == t && $8 == "landing" { print $1 "\t" $9 "\t" $10 "\t" $11; exit }' "$f"
   done
+  return 0
+}
+
+kwt__all_recorded() {  # 0 when every commit past <remote>/<trunk> is one a record line for this remote and trunk names
+  local f sha
+  f="$(kwt__pending_file)" || return 1   # return-class: predicate
+  [ -s "$f" ] || return 1   # return-class: predicate
+  while IFS= read -r sha; do
+    [ -n "$sha" ] || continue
+    awk -F'\t' -v s="$sha" -v r="$KWT_REMOTE" -v t="$DEFAULT_BRANCH" '$1 == s && $5 == r && $6 == t { f = 1 } END { exit !f }' "$f" || return 1   # return-class: predicate
+  done <<< "$(git -C "$KWT" log --format=%H "$KWT_REMOTE/$DEFAULT_BRANCH..HEAD" 2>/dev/null)"
   return 0
 }
 
@@ -1108,30 +1119,39 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
       A replayed move the mover refuses is refused on its own terms: read its Next:."
     fi
     # A LANDING AMONG THEM IS NEVER REBASED: the fetch-and-rebase below would publish a squash no gate read. The landing's own
-    # route: while the trunk has not moved, the plain push; once it has, drop each squash (newest first, so an older one's sha stands)
-    # keeping what is on top of it, then re-run its landing.
-    local lp lcmd="" lsha liss lbr lrd lwhy
+    # route: while the trunk has not moved and every commit is recorded, the plain push (a commit no record names is never published
+    # by it: then only the ask); once the trunk has moved, drop each squash (newest first, so an older one's sha stands) keeping what
+    # is on top of it, then re-run each landing.
+    local lp lcmd="" lrun="" lsha liss lbr lrd lwhy lask=""
     lp="$(kwt__landings_past)"
     if [ -n "$lp" ]; then
+      kwt__all_recorded || lask="      A commit no record names, made by hand or another author's, is among them: publish none and discard none of them; ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
       if git -C "$KWT" merge-base --is-ancestor "$KWT_REMOTE/$DEFAULT_BRANCH" HEAD 2>/dev/null; then
-        lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved, so the plain push publishes them as made, the squash as its gate read it, with no fetch and no rebase (a refused push means the trunk has moved: run this op again, and its sync drops the squash)"
-        # kit-route: git -C '$KWT' push => the operator's act, named so on this line
-        lcmd="        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+        if [ -z "$lask" ]; then
+          lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved and every commit is one a record names, so the plain push publishes them as made, the squash as its gate read it, with no fetch and no rebase (a refused push means the trunk has moved: run this op again, and its sync drops the squash). The command is the operator's act: file it through ./scripts/ask.sh and carry on:"
+          # kit-route: git -C '$KWT' push => the operator's act, named so on this line
+          lcmd="        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+        else
+          lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved, but a push would publish a commit no record names along with the squash, so none is offered:"
+        fi
       else
-        lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has moved since, so a squash is not the tree its gate read: drop each, newest first, keeping every commit on top of it, then re-run its landing, which gates it on the trunk as it is now (the commits kept are then published, or refused over, by the next op)"
+        lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has moved since, so a squash is not the tree its gate read: drop each, newest first, keeping every commit on top of it, then re-run each landing, which gates it on the trunk as it is now (the commits kept are then published, or refused over, by the next op). Each drop is the operator's act: file it through ./scripts/ask.sh and carry on:"
         while IFS=$'\t' read -r lsha liss lbr lrd; do
           [ -n "$lsha" ] || continue
           # kit-route: git -C '$KWT' rebase --onto => the operator's act, named so on this line
-          lcmd="        git -C '$KWT' rebase --onto ${lsha}^ ${lsha}   # the operator's act, then: ./scripts/finish-pr.sh ${liss}"$'\n'"$lcmd"
+          lcmd="        git -C '$KWT' rebase --onto ${lsha}^ ${lsha}   # the operator's act"$'\n'"$lcmd"
+          lrun="$lrun"$'\n'"        ./scripts/finish-pr.sh ${liss}"
         done <<< "$lp"
         lcmd="${lcmd%$'\n'}"
+        lrun="      Then re-run each landing:$lrun"
       fi
       kit_refuse 1 kanban-sync-unpushed \
         "Error: the kanban worktree holds commit(s) that are NOT on $KWT_REMOTE/$DEFAULT_BRANCH, among them a landing's squash ($(printf '%s\n' "$lp" | cut -f2 | tr '\n' ' ' | sed 's/ $//')) — refusing to sync." \
         "$detail" \
-        "Next: a landing's squash is published only as the tree its gate read, never rebased, so the fetch-and-rebase route an ordinary commit takes is not offered. $lwhy. Each command is the operator's act: file it through ./scripts/ask.sh and carry on:" \
-        "$lcmd" \
-        "      A commit no record names, made by hand or another author's: publish none and discard none of them; ask (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
+        "Next: a landing's squash is published only as the tree its gate read, never rebased, so the fetch-and-rebase route an ordinary commit takes is not offered. $lwhy" \
+        ${lcmd:+"$lcmd"} \
+        ${lrun:+"$lrun"} \
+        ${lask:+"$lask"}
     fi
     # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
     kit_refuse 1 kanban-sync-unpushed \

@@ -1068,8 +1068,9 @@ case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a
 #       nothing, and its Next keeps the work as a branch before the drop (red before: the rebased squash was published);
 #   (d) the trunk moves and the next op's sync fetch fails once, so it builds on the squash offline: its own push does not rebase the squash
 #       onto the moved trunk; it is refused with everything left recorded, and the op after it drops the squash and publishes that op's move;
-#   (e) a commit no record names on top of the squash sends the sync to its unpushed refusal: with the trunk unmoved its Next offers the plain
-#       push and no rebase, and with the trunk moved the drop and the re-run, never the fetch-and-rebase an ordinary commit gets.
+#   (e) the sync's unpushed refusal over the squash never offers the fetch-and-rebase an ordinary commit gets: every commit recorded, the
+#       trunk unmoved and the op's push down, the plain push; a commit no record names on top, the trunk unmoved, no push and the ask; the
+#       trunk moved, every drop, then every re-run.
 # =============================================================================
 _fpr_lu_fail() {  # <id> — the landing, its push failing as an unreachable host does; sets FPR_PM_OUT, FPR_PM_RC, LU_SQ (the squash it left)
   _fpr_sq_shim "$SB_TMP/lu-bin"
@@ -1180,25 +1181,42 @@ case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_r
   origin_has_path "progress/in_progress/$SB_PREFIX-962-strand.md" || cf "(d) the offline op's move was not published"
   teardown
 
-  # (e) a hand commit on the squash: the unpushed refusal offers no rebase, the plain push while the trunk is unmoved, the drop once it moved
-  local lu_moved
-  for lu_moved in no yes; do
+  # (e) the unpushed refusal over a landing offers no rebase: every commit recorded and the trunk unmoved (the op's push down), the
+  # plain push; a hand commit on the squash, the trunk unmoved, no push and the ask; the trunk moved, every drop, then every re-run
+  local lu_v lu_env
+  for lu_v in recorded hand moved; do
     _fpr_sq_sandbox 964 "" 965; kwt="$SB_WORK/.kanban-wt"
     _fpr_lu_fail 964
-    git -C "$kwt" -c core.hooksPath=/dev/null commit -q --allow-empty -m "made by hand" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) no hand commit"
-    [ "$lu_moved" = no ] || _fpr_lu_trunk_moves
-    _fpr_lu_op 965 KIT_PROGRESS_DIR="$SB_TMP/lu-rec-e"
-    [ "$LU_RC" -ne 0 ] && grep -q 'refusal=kanban-sync-unpushed' "$SB_TMP/lu-rec-e"/*.tsv 2>/dev/null \
-      || cf "(e, trunk moved: $lu_moved) the op was not refused kanban-sync-unpushed over a commit no record names: $(printf '%s' "$LU_OUT" | tail -5 | tr '\n' '|')"
-    case "$LU_OUT" in *"rebase origin/$SB_TRUNK"*) cf "(e, trunk moved: $lu_moved) the refusal offers the fetch-and-rebase route over a landing's squash" ;; esac
-    case "$LU_OUT" in *"among them a landing's squash ($SB_PREFIX-964)"*) : ;; *) cf "(e, trunk moved: $lu_moved) the refusal does not name the landing among the commits" ;; esac
-    if [ "$lu_moved" = no ]; then
-      case "$LU_OUT" in *"push origin HEAD:$SB_TRUNK   # the operator's act"*) : ;; *) cf "(e, unmoved) the refusal does not offer the plain push: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+    lu_env=""
+    if [ "$lu_v" = recorded ]; then
+      rm -f "$SB_TMP/lu-down"
+      lu_env=1
     else
-      case "$LU_OUT" in *"rebase --onto ${LU_SQ}^ ${LU_SQ}"*"./scripts/finish-pr.sh $SB_PREFIX-964"*) : ;; *) cf "(e, moved) the refusal does not offer the drop and the re-run: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+      git -C "$kwt" -c core.hooksPath=/dev/null commit -q --allow-empty -m "made by hand" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) no hand commit"
     fi
+    [ "$lu_v" != moved ] || _fpr_lu_trunk_moves
+    if [ -n "$lu_env" ]; then
+      _fpr_lu_op 965 KIT_PROGRESS_DIR="$SB_TMP/lu-rec-e" PATH="$SB_TMP/lu-bin:$PATH" SQ_REAL_GIT="$(command -v git)" SQ_PUSHDOWN_FLAG="$SB_TMP/lu-down" SQ_TRUNK="$SB_TRUNK"
+      [ -e "$SB_TMP/lu-down" ] || _control_did_not_run "(e, recorded) fail the op's publish of the recorded commits"
+    else
+      _fpr_lu_op 965 KIT_PROGRESS_DIR="$SB_TMP/lu-rec-e"
+    fi
+    [ "$LU_RC" -ne 0 ] && grep -q 'refusal=kanban-sync-unpushed' "$SB_TMP/lu-rec-e"/*.tsv 2>/dev/null \
+      || cf "(e, $lu_v) the op was not refused kanban-sync-unpushed: $(printf '%s' "$LU_OUT" | tail -5 | tr '\n' '|')"
+    case "$LU_OUT" in *"rebase origin/$SB_TRUNK"*) cf "(e, $lu_v) the refusal offers the fetch-and-rebase route over a landing's squash" ;; esac
+    case "$LU_OUT" in *"among them a landing's squash ($SB_PREFIX-964)"*) : ;; *) cf "(e, $lu_v) the refusal does not name the landing among the commits" ;; esac
+    case "$lu_v" in
+      recorded)
+        case "$LU_OUT" in *"push origin HEAD:$SB_TRUNK   # the operator's act"*) : ;; *) cf "(e, recorded) the refusal does not offer the plain push: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+        case "$LU_OUT" in *"A commit no record names"*) cf "(e, recorded) the refusal says a commit no record names is among them, when every one is recorded" ;; esac ;;
+      hand)
+        case "$LU_OUT" in *"push origin HEAD:$SB_TRUNK"*) cf "(e, hand) the refusal offers a push that would publish the hand commit no record names" ;; esac
+        case "$LU_OUT" in *"A commit no record names"*"ask (./scripts/ask.sh"*) : ;; *) cf "(e, hand) the refusal does not say to ask over the commit no record names: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac ;;
+      moved)
+        case "$LU_OUT" in *"rebase --onto ${LU_SQ}^ ${LU_SQ}   # the operator's act"*"Then re-run each landing:"*"./scripts/finish-pr.sh $SB_PREFIX-964"*) : ;; *) cf "(e, moved) the refusal does not offer every drop, then every re-run: $(printf '%s' "$LU_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac ;;
+    esac
     _fpr_pm_landed
-    [ -z "$FPR_PM_SQUASH" ] || cf "(e, trunk moved: $lu_moved) the squash reached the trunk"
+    [ -z "$FPR_PM_SQUASH" ] || cf "(e, $lu_v) the squash reached the trunk"
     teardown
   done
 
