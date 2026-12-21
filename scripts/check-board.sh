@@ -1674,14 +1674,16 @@ else
       }
       {
         # HTML comments: every span goes, an unclosed one runs to the next --> or --!>, and a line wholly inside one is no
-        # line. <!--> and <!---> are whole, empty comments.
-        line = ""; rest = $0; wasinc = inc; left = 0
+        # line. <!--> and <!---> are whole, empty comments. A <!-- with no close after it on its line opens one only at the
+        # start of its line (up to 3 spaces, no comment before it), as CommonMark opens an HTML block; elsewhere it is text.
+        line = ""; rest = $0; wasinc = inc; left = 0; op = 0
         while (rest != "") {
           if (inc) { if (!match(rest, /--!?>/)) break; rest = substr(rest, RSTART + RLENGTH); inc = 0; left = 1; continue }
           cs = index(rest, "<!--"); if (!cs) { line = line rest; break }
           line = line substr(rest, 1, cs - 1); rest = substr(rest, cs + 4)
-          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); continue }
-          inc = 1
+          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); op = 1; continue }
+          if (!match(rest, /--!?>/) && (wasinc || op || line !~ /^ ? ? ?$/)) { line = line "<!--" rest; break }
+          inc = 1; op = 1
         }
         if (wasinc && !left) next
         if (fence) { if (fence_close(line)) fence = 0; else held[++nh] = line; next }
@@ -2081,15 +2083,16 @@ else
       FNR == 1 { if (NR > 1) { print "S " ns + 0; said = 1 } inc = 0; fence = 0; pb = 0; pc = 0; pend = "" }
       END { if (!said) print "S " ns + 0 }
       {
-        sub(/\r$/, ""); raw = $0; line = ""; rest = raw
+        sub(/\r$/, ""); raw = $0; line = ""; rest = raw; wasinc = inc; op = 0
         # HTML comments: every span goes, and an unclosed one runs to the next --> or --!>. <!--> and <!---> are whole, empty
-        # ones.
+        # ones. A <!-- with no close after it on its line opens one only at the start of its line, as (g2) reads it.
         while (rest != "") {
           if (inc) { if (!match(rest, /--!?>/)) break; rest = substr(rest, RSTART + RLENGTH); inc = 0; line = line " "; continue }
           k = index(rest, "<!--"); if (!k) { line = line rest; break }
           line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4)
-          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); line = line " "; continue }
-          inc = 1
+          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); line = line " "; op = 1; continue }
+          if (!match(rest, /--!?>/) && (wasinc || op || line !~ /^ ? ? ?$/)) { line = line "<!--" rest; break }
+          inc = 1; op = 1
         }
         # FENCES ARE MATCHED BY SHAPE: a closer is the opener char, at least as long, nothing else.
         isf = 0

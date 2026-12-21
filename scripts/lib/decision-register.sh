@@ -146,21 +146,24 @@ kit_decision_register_live() {
 # kit_decision_register_retired <file> <id-shape>
 #   Echoes, one per line, every id retired under "## Retired ids" — HTML comment spans stripped
 #   first (the shipped register names example ids inside one; '<!-->' and '<!--->' are whole,
-#   empty comments that close where they open, and a comment closes at '-->' or '--!>'), anchored on the row's FIRST
-#   backticked id (a retired row names its live successor in the same sentence).
+#   empty comments that close where they open, a comment closes at '-->' or '--!>', and a '<!--' with no close after
+#   it opens one only at its line's start, up to 3 spaces in with no comment before it, where CommonMark opens an HTML
+#   block: elsewhere CommonMark shows it, and the row it holds or that follows retires its id), anchored on the row's
+#   FIRST backticked id (a retired row names its live successor in the same sentence).
 # ALWAYS RETURNS 0 — see kit_decision_register_live.
 kit_decision_register_retired() {
   local file="$1" shape="$2" _kit_reg_what="${_kit_reg_label:-$1}"
   [ -f "$file" ] || return 0
   _kit_reg_run sed -n '/^## Retired ids/,/^## /{ /^## Retired ids/d; /^## /d; p; }' "$file" 2>/dev/null \
-    | LC_ALL=C _kit_reg_run awk 'BEGIN{c=0} { line=$0
+    | LC_ALL=C _kit_reg_run awk 'BEGIN{c=0} { line=$0; wasc=c; op=0
             while (1) {
               if (c) { if (!match(line,/--!?>/)) { line=""; break }
                        line=substr(line,RSTART+RLENGTH); c=0; continue }
               i=index(line,"<!--"); if (!i) break
               rest=substr(line,i+4); line=substr(line,1,i-1)
-              if (rest ~ /^-?>/) { line=line substr(rest,(substr(rest,1,1)==">") ? 2 : 3); continue }
-              if (match(rest,/--!?>/)) { line=line substr(rest,RSTART+RLENGTH); continue }
+              if (rest ~ /^-?>/) { line=line substr(rest,(substr(rest,1,1)==">") ? 2 : 3); op=1; continue }
+              if (match(rest,/--!?>/)) { line=line substr(rest,RSTART+RLENGTH); op=1; continue }
+              if (wasc || op || line !~ /^ ? ? ?$/) { line=line "<!--" rest; break }
               c=1; break }
             print line }' \
     | _kit_reg_run grep -oE "^[[:space:]]*\`${shape}\`" \
