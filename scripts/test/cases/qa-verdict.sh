@@ -3044,6 +3044,60 @@ case_finish_pr_qa_verdict_artifact_cell_refusal_names_the_token() {
 }
 
 # =============================================================================
+# CASE — A NOTE IN AN `artifact` OR `ruling` CELL MAY CARRY `\"`, AS A POINTER'S QUOTE MAY.
+# The pair reader stripped notes with a pattern that knew no `\"`: the first one ended the note, its tail was read as a
+# token, and the cell was refused as "not a hex blob sha", with a Next that says to put the note in double quotes, which
+# it already was. Each cell below must land:
+#   (a) an artifact pair whose quoted note holds `\"`;
+#   (b) a ruling pair whose quoted note holds `\"`;
+#   (c) an artifact cell with such a note, then a path:line pointer whose quote holds `\"` (the quotes after the first
+#       note keep their pairing, so neither leaks a token).
+# And one must not:
+#   (d) a `\"` outside any note, in a path, `a\"b.png` where `ab.png` is the file: refused, never read as the path without it.
+# =============================================================================
+case_finish_pr_qa_verdict_artifact_and_ruling_notes_may_carry_an_escaped_quote() {
+  cf_reset
+  make_sandbox
+
+  local ok="c13971e4a02e4dd28792b6a4756b144ebaf30bca" ev="dev/evidence" q="dev/questions" out rc sha_b label id
+  local ida="$SB_PREFIX-963" idb="$SB_PREFIX-964" idc="$SB_PREFIX-965" idd="$SB_PREFIX-966"
+  for id in "$ida" "$idb" "$idc" "$idd"; do seed_issue dev_complete "$id" card chore "escaped quote $id" "feature/$id-work"; done
+  mkdir -p "$SB_WORK/$q"
+  _qvr_project "$q/"
+  _qvr_q "$idb" text > "$SB_WORK/$q/b-ask.md"
+  sha_b="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/b-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$ida-card.md" artifact "$ev/$ida/render.png $ok \"the \\\"forward\\\" leg\""
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idb-card.md" ruling "$q/b-ask.md $sha_b \"the \\\"drop it\\\" answer\""
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idc-card.md" artifact "$ev/$idc/render.png $ok \"a \\\"b\\\" c\"; $ev/$idc/say.txt:1 \"say \\\"hi\\\" now\""
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idd-card.md" artifact "$ev/$idd/a\\\"b.png $ok"
+  for id in "$ida" "$idc"; do mkdir -p "$SB_WORK/$ev/$id"; printf 'render one\n' > "$SB_WORK/$ev/$id/render.png"; done
+  printf 'say "hi" now\n' > "$SB_WORK/$ev/$idc/say.txt"; mkdir -p "$SB_WORK/$ev/$idd"; printf 'render one\n' > "$SB_WORK/$ev/$idd/ab.png"
+  publish_sandbox
+  for id in "$ida" "$idb" "$idc" "$idd"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  origin_has_path "$ev/$idd/ab.png" || _fixture_die "case_finish_pr_qa_verdict_artifact_and_ruling_notes_may_carry_an_escaped_quote: (d)'s file is not on the trunk"
+  grep -qF -- 'a\"b.png' "$SB_WORK/progress/dev_complete/$idd-card.md" \
+    || _fixture_die "case_finish_pr_qa_verdict_artifact_and_ruling_notes_may_carry_an_escaped_quote: (d)'s cell does not carry the escaped quote in its path"
+  origin_has_path "$ev/$idc/say.txt" || _fixture_die "case_finish_pr_qa_verdict_artifact_and_ruling_notes_may_carry_an_escaped_quote: the evidence is not on the trunk"
+  origin_has_path "$q/b-ask.md" || _fixture_die "case_finish_pr_qa_verdict_artifact_and_ruling_notes_may_carry_an_escaped_quote: the question is not on the trunk"
+  grep -qF -- '\"forward\"' "$SB_WORK/progress/dev_complete/$ida-card.md" \
+    || _fixture_die "case_finish_pr_qa_verdict_artifact_and_ruling_notes_may_carry_an_escaped_quote: (a)'s cell does not carry the escaped quote"
+
+  for label in a b c; do
+    case "$label" in a) id="$ida" ;; b) id="$idb" ;; c) id="$idc" ;; esac
+    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$label" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] || cf "($label) a note holding an escaped quote — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)"
+    origin_has_path "progress/qa_complete/$id-card.md" || cf "($label) the card did not advance to qa_complete/"
+  done
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-d" "$SB_WORK/scripts/finish-pr.sh" "$idd" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(d) a path spelled with an escaped quote outside any note landed, read as the path without it"
+  origin_has_path "progress/qa_complete/$idd-card.md" && cf "(d) the card advanced to qa_complete/ on a pointer to a path it does not spell"
+  case "$out" in *'a\"b.png'*) : ;; *) cf "(d) the refusal does not name the path as spelled: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+
+  finish "a quoted note holding an escaped quote is set aside whole in an artifact cell (a) and a ruling cell (b), and the quotes after it keep their pairing, so a path:line quote holding one is read too (c): each lands; one outside a note is read as typed, so a path spelled with it is refused, not read as the path without it (d)"
+  teardown
+}
+
+# =============================================================================
 # CASE — A TEST CAN BE POINTED AT BY NAME: `path:"name"`, in place of `path:line`.
 # The gate resolves the quoted name to exactly one line of the file at the revision being landed (the
 # name, whitespace-normalised and backticks ignored, occurs once), and the row stands though lines
