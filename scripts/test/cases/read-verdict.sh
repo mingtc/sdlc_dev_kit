@@ -153,3 +153,67 @@ case_read_verdict_names_the_deferred_landing() {
   finish "read-verdict.sh notes, on a would-REFUSE for a card in dev_complete/ whose evidence pointer does not resolve on the trunk, that a deferred landing's evidence is on its branch, and prints no such note for a card in qa_complete/ or for a dev_complete/ table defect; a card in another column gets the note when its branch is not merged (d) and not when it is (e)"
   teardown
 }
+
+# =============================================================================
+# CASE — read-verdict.sh --branch READS THE TABLE AS THE LANDING WILL: CODE AT THE BRANCH TIP, RECORDS AT THE TRUNK.
+# Without it a deferred landing's table reads REFUSE (its code is on the branch), and nothing gave QA the landing's read
+# before the landing. A card in dev_complete/ whose AC1 cites a line that exists only on its pushed branch:
+#   (a) no flag: would REFUSE, with the deferred-landing note (the default is unchanged);
+#   (b) --branch: the card's branch: line, read as the landing resolves it: would ACCEPT, `read at <branch>@<sha>`, no note,
+#       and with --check it exits 0;
+#   (c) --branch=<ref> after the id, a remote-tracking ref: would ACCEPT, read at that ref;
+#   (d) --branch <ref> naming no commit: refused read-verdict-branch-unresolved (exit 1), with a Next;
+#   (e) --branch on a card whose branch: is n/a: refused the same.
+# =============================================================================
+case_read_verdict_branch_reads_the_table_as_the_landing_does() {
+  cf_reset
+  make_sandbox
+  local id="$SB_PREFIX-706" nob="$SB_PREFIX-707" f out rc br
+  br="feature/$id-work"
+  seed_issue dev_complete "$id" branchread chore "Deferred landing, read at its branch" "$br"
+  seed_issue dev_complete "$nob" nobranch chore "A card with no branch" "n/a"
+  for f in "$SB_WORK/progress/dev_complete/$id-branchread.md" "$SB_WORK/progress/dev_complete/$nob-nobranch.md"; do
+    perl -i -pe 's/^(\| AC1 \| PASS \| test \| ).*$/${1}src\/feature.js:3 "return value + 1" |/' "$f"
+    grep -qF 'src/feature.js:3 "return value + 1"' "$f" \
+      || _fixture_die "case_read_verdict_branch_reads_the_table_as_the_landing_does: the branch-only pointer was not planted in $f"
+  done
+  publish_sandbox
+  git -C "$SB_WORK" checkout -q -b "$br" "$SB_TRUNK" >/dev/null 2>&1
+  mkdir -p "$SB_WORK/src"; printf 'function f(value) {\n  // the change\n  return value + 1\n}\n' > "$SB_WORK/src/feature.js"
+  git -C "$SB_WORK" add src/feature.js >/dev/null 2>&1
+  sbcommit -m "[Dev] $id: the change" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q -u origin "$br" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null \
+    || _fixture_die "case_read_verdict_branch_reads_the_table_as_the_landing_does: the branch was not pushed"
+  [ -f "$SB_WORK/src/feature.js" ] && _fixture_die "case_read_verdict_branch_reads_the_table_as_the_landing_does: the code is on the trunk's checkout, so (a) reads nothing branch-only"
+
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$id" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) no flag: exit $rc, want 0"
+  case "$out" in *"would REFUSE"*"note: "*"on its branch"*) : ;; *) cf "(a) without --branch the table no longer reads REFUSE with the deferred note: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"read at "*" for code, "*) cf "(a) without --branch the output says it read a branch: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh --branch "$id" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) --branch: exit $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"read at $br@"*"would ACCEPT"*) : ;; *) cf "(b) --branch does not read at the card's branch and ACCEPT: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"note: "*) cf "(b) --branch still prints the deferred-landing note: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh --check --branch "$id" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) --check --branch on a table the landing would accept: exit $rc, want 0"
+
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$id" --branch="origin/$br" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) --branch=<ref> after the id: exit $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  case "$out" in *"read at origin/$br@"*"would ACCEPT"*) : ;; *) cf "(c) --branch=<ref> does not read at that ref and ACCEPT: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-d" ./scripts/read-verdict.sh --branch no-such-ref "$id" 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] || cf "(d) --branch naming no commit: exit $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -q 'refusal=read-verdict-branch-unresolved' "$SB_TMP"/rec-d/*.tsv 2>/dev/null || cf "(d) no refusal=read-verdict-branch-unresolved record: $(cat "$SB_TMP"/rec-d/*.tsv 2>/dev/null | cut -c1-200)"
+  case "$out" in *"no-such-ref"*"Next:"*) : ;; *) cf "(d) the refusal does not name the ref and a Next: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-e" ./scripts/read-verdict.sh --branch "$nob" 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] || cf "(e) --branch on a card with no branch: exit $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -q 'refusal=read-verdict-branch-unresolved' "$SB_TMP"/rec-e/*.tsv 2>/dev/null || cf "(e) no refusal=read-verdict-branch-unresolved record"
+
+  finish "read-verdict.sh --branch reads code at the branch tip and records at the trunk, as the landing does: a deferred table it would REFUSE without the flag (a) reads ACCEPT at the card's branch with 'read at <branch>@<sha>' and no deferred note (b), or at a <ref> given after the id (c); a ref naming no commit (d) and a card with no branch (e) are refused read-verdict-branch-unresolved"
+  teardown
+}
