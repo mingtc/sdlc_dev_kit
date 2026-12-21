@@ -394,17 +394,23 @@ kit_agent_landing_check() {
     return 0
   fi
   case $'\n'"$code_agents" in *$'\n'"$v_used"$'\n'*)
-    # The first code commit the verdict's identity claimed, and everyone who claimed it.
+    # The first code commit the verdict's identity claimed, and everyone who claimed it; and every other one it claimed (hits), so a re-walk
+    # that answers the first is not refused again on the next.
+    local hits="" nh=0
     while IFS= read -r sha; do
       [ -n "$sha" ] || continue
       a="$(_kit_agent_ids_in "$repo" "$sha" "$ns_used")"
-      case $'\n'"$a"$'\n' in *$'\n'"$v_used"$'\n'*) hit="${sha:0:9}"; hit_ids="$a"; break ;; esac
+      case $'\n'"$a"$'\n' in *$'\n'"$v_used"$'\n'*)
+        nh=$((nh + 1)); hits="${hits}${hits:+, }${sha:0:9}"
+        [ -n "$hit" ] || { hit="${sha:0:9}"; hit_ids="$a"; } ;;
+      esac
     done <<< "$shas"
     if [ "$(printf '%s' "$hit_ids" | LC_ALL=C awk 'END { print NR }')" -gt 1 ]; then
-      kit_refuse 1 qa-verdict-same-agent \
-        "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by $v_used, one of the identities that claimed code commit $hit on the branch (tip $tip): $(printf '%s' "$hit_ids" | tr '\n' ';')." \
-        "       Two calls were running when that commit was made, so each claimed it, and its author is one of them; a verdict by any of them may be the author's. The checker must not be the author." \
-        "Next: have an agent whose calls did not run while $hit was made (a fresh dispatched QA agent, or a fresh session) re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. --unchecked does not waive this." \
+      local -a mc=("Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by $v_used, one of the identities that claimed code commit $hit on the branch (tip $tip): $(printf '%s' "$hit_ids" | tr '\n' ';')."
+        "       Two calls were running when that commit was made, so each claimed it, and its author is one of them; a verdict by any of them may be the author's. The checker must not be the author.")
+      [ "$nh" -le 1 ] || mc+=("       $v_used claimed $nh code commits on the branch in all: $hits; the agent that re-walks must have run during none of them.")
+      kit_refuse 1 qa-verdict-same-agent "${mc[@]}" \
+        "Next: have an agent whose calls did not run while ${hits} $([ "$nh" -le 1 ] && echo was || echo were) made (a fresh dispatched QA agent, or a fresh session) re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. --unchecked does not waive this." \
         "       NOTHING WAS CHANGED."
     fi
     if [ "$ns_used" = git ]; then
