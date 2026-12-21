@@ -45,7 +45,9 @@
 #   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root> [<declared-hat> <role> [<unchecked reason>]]]
 #     Refuses (kit_refuse 1 qa-verdict-same-agent) when the identity recorded for the QA-verdict
 #     commit is one of the identities recorded for the branch's code commits
-#     (<trunk-rev>..<branch>), a commit two calls claimed counting as each of them. The QA-verdict commit is the newest commit on <trunk-rev> that changed
+#     (<trunk-rev>..<branch>), a commit two calls claimed counting as each of them; when every one it claimed touches only
+#     dev/evidence/<card-id>/, the Next names QA's own evidence on the work branch and its trunk home, keeps the re-walk as the route,
+#     and adds dropping those commits as the operator's act (a force push); the count is the same. The QA-verdict commit is the newest commit on <trunk-rev> that changed
 #     the card's `## QA Verdict` section; the card is <card-root>/<column>/<card-id>-*.md, found by
 #     id in each tree (<card-root> defaults to `progress`; a slice's is
 #     `progress/subtasks/<parent>`). When the verdict commit has no single recorded identity, or a
@@ -304,7 +306,7 @@ _kit_agent_unrunnable() {
 kit_agent_landing_check() {
   local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
   local c verdict="" new old v_agents code_agents="" a sha n_code=0 tip shas ns ok vi ci ns_used="" v_used="" unstable_seen=0
-  local bare="" no_claude="" hit="" hit_ids="" wired=""
+  local bare="" no_claude="" hit="" hit_ids="" wired="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
 
   # A SLICE with no commit of its own (worked on its parent's branch, or before any branch exists) has no code to compare the verdict's agent with: said, and not an UNRUNNABLE. A landing is not that: a branch
@@ -406,12 +408,32 @@ kit_agent_landing_check() {
         [ -n "$hit" ] || { hit="${sha:0:9}"; hit_ids="$a"; } ;;
       esac
     done <<< "$shas"
+    # EVIDENCE ONLY. When every branch commit the verdict's identity claimed touches only dev/evidence/<id>/, the likely cause is QA's own
+    # evidence committed on the work branch, and the Next names it and its trunk route. Only the Next changes: those commits are still counted
+    # (a Dev evidence-only commit by the verdict's identity is authorship too). A merge lists no paths here, so it is never evidence only.
+    while IFS= read -r sha; do
+      [ -n "$sha" ] || continue
+      a="$(_kit_agent_ids_in "$repo" "$sha" "$ns_used")"
+      case $'\n'"$a"$'\n' in *$'\n'"$v_used"$'\n'*) : ;; *) continue ;; esac
+      ev_paths="$(git -C "$repo" diff-tree --no-commit-id --name-only -r "$sha" 2>/dev/null)"
+      [ -n "$ev_paths" ] || { ev_shas=""; break; }
+      while IFS= read -r ev_p; do
+        case "$ev_p" in "dev/evidence/$id/"?*) : ;; *) ev_paths="" ;; esac
+      done <<< "$ev_paths"
+      [ -n "$ev_paths" ] || { ev_shas=""; break; }
+      ev_shas="${ev_shas}${ev_shas:+ }${sha:0:9}"
+    done <<< "$shas"
+    if [ -n "$ev_shas" ]; then
+      ev_lead="every branch commit by $v_used ($ev_shas) touches only dev/evidence/${id}/, so the likely cause is QA's own evidence committed on the work branch, which makes QA an author there: QA's evidence, cited or not, goes on the trunk with ./scripts/register-commit.sh --role QA, never on the work branch. So: "
+      ev_alt="       Or drop those commits instead (the operator's act: file it through ./scripts/ask.sh and carry on): commit those files on the trunk with ./scripts/register-commit.sh --role QA, have the branch's Dev remove those commits and push the branch with --force-with-lease (QA does not rewrite a branch it reviewed), then re-run the command that refused."
+    fi
     if [ "$(printf '%s' "$hit_ids" | LC_ALL=C awk 'END { print NR }')" -gt 1 ]; then
       local -a mc=("Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by $v_used, one of the identities that claimed code commit $hit on the branch (tip $tip): $(printf '%s' "$hit_ids" | tr '\n' ';')."
         "       Two calls were running when that commit was made, so each claimed it, and its author is one of them; a verdict by any of them may be the author's. The checker must not be the author.")
       [ "$nh" -le 1 ] || mc+=("       $v_used claimed $nh code commits on the branch in all: $hits; the agent that re-walks must have run during none of them.")
       kit_refuse 1 qa-verdict-same-agent "${mc[@]}" \
-        "Next: have an agent whose calls did not run while ${hits} $([ "$nh" -le 1 ] && echo was || echo were) made (a fresh dispatched QA agent, or a fresh session) re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. --unchecked does not waive this." \
+        "Next: ${ev_lead}have an agent whose calls did not run while ${hits} $([ "$nh" -le 1 ] && echo was || echo were) made (a fresh dispatched QA agent, or a fresh session) re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. --unchecked does not waive this." \
+        ${ev_alt:+"$ev_alt"} \
         "       NOTHING WAS CHANGED."
     fi
     if [ "$ns_used" = git ]; then
@@ -423,14 +445,16 @@ kit_agent_landing_check() {
       kit_refuse 1 qa-verdict-same-agent \
         "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip), as git recorded it: $v_used." \
         "       The checker must not be the author. This is the git record, which sees a commit's session and cannot tell a dispatched leg from the session that dispatched it." \
-        "Next: have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine); $wired; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
+        "Next: ${ev_lead}have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine); $wired; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
+        ${ev_alt:+"$ev_alt"} \
         "       NOTHING WAS CHANGED."
     fi
     kit_refuse 1 qa-verdict-same-agent \
       "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip): $v_used." \
       "       The checker must not be the author." \
-      "Next: have a different agent — a dispatched QA agent, or a fresh session — re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk (the check reads the NEWEST commit that changed that section), then re-run the command that refused." \
+      "Next: ${ev_lead}have a different agent — a dispatched QA agent, or a fresh session — re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk (the check reads the NEWEST commit that changed that section), then re-run the command that refused." \
       "      Re-committing this table under the same agent and session changes nothing; if no other agent is available, stop and hand off." \
+      ${ev_alt:+"$ev_alt"} \
       "       NOTHING WAS CHANGED." ;;
   esac
   return 0
