@@ -235,17 +235,21 @@ kit_agent_merges_made_here() {
 }
 
 kit_agent_records_push() {
-  local repo="$1" remote="$2" any err
+  local repo="$1" remote="$2" any err act said
   any="$(git -C "$repo" for-each-ref --count=1 --format='x' "$KIT_AGENT_NS/" "$KIT_AGENT_GIT_NS/" 2>/dev/null)"
   [ -n "$any" ] || return 0
   err="$(git -C "$repo" push --quiet "$remote" "$KIT_AGENT_NS/*:$KIT_AGENT_NS/*" "$KIT_AGENT_GIT_NS/*:$KIT_AGENT_GIT_NS/*" 2>&1 >/dev/null)" && return 0
+  # Every form ends with the leg's act, which is nothing: this follows a trunk push that succeeded. Then what it costs.
+  act="Nothing to do here: the trunk push succeeded, and the records stay in this clone."
+  # git's own first line that says why: a ref's [rejected] or [remote rejected] line, else its first error: or fatal: line.
+  said="$(printf '%s\n' "$err" | sed -n -e '/\[rejected\]/{s/^[[:space:]!]*//;p;q;}' -e '/\[remote rejected\]/{s/^[[:space:]!]*//;p;q;}' -e '/^error:/{p;q;}' -e '/^fatal:/{p;q;}' | tr -s ' ')"
   case "$err" in
     *commit_refs_rules*)
-      echo "Note: $remote refuses the agent records (refs/kit-agent/*, refs/kit-agent-git/*): it accepts only commits at refs outside refs/tags, and a record is a blob. The records stay local; a landing from another clone reads AGENT_CHECK: UNRUNNABLE and needs --unchecked \"<reason>\". The trunk push itself is unaffected." >&2 ;;
+      echo "Note: $remote refuses the agent records (refs/kit-agent/*, refs/kit-agent-git/*): it accepts only commits at refs outside refs/tags, and a record is a blob. $act A landing run from another clone reads AGENT_CHECK: UNRUNNABLE and needs --unchecked \"<reason>\"." >&2 ;;
     *"remote rejected"*"refs/kit-agent"*)
-      echo "Note: $remote rejected the agent records (refs/kit-agent/*, refs/kit-agent-git/*); git said: $(printf '%s\n' "$err" | sed -n '/remote rejected/{s/^[[:space:]!]*//;p;q;}'). The records stay local; a landing from another clone reads AGENT_CHECK: UNRUNNABLE and needs --unchecked \"<reason>\". The trunk push itself is unaffected." >&2 ;;
+      echo "Note: $remote rejected the agent records (refs/kit-agent/*, refs/kit-agent-git/*); git said: $said. $act A landing run from another clone reads AGENT_CHECK: UNRUNNABLE and needs --unchecked \"<reason>\"." >&2 ;;
     *)
-      echo "Note: some agent records (refs/kit-agent/*, refs/kit-agent-git/*) did not reach $remote — the remote holds a different record for the same commit, or the push failed. The trunk push itself is unaffected." >&2 ;;
+      echo "Note: some agent records (refs/kit-agent/*, refs/kit-agent-git/*) did not reach $remote; git said: ${said:-nothing it could quote}. $act A landing run from another clone cannot read them, and where it reads AGENT_CHECK: UNRUNNABLE it needs --unchecked \"<reason>\"." >&2 ;;
   esac
   return 0
 }

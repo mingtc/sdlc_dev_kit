@@ -126,7 +126,7 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
   agent also commits it — the same limit overlapping calls have, without the second claim.
 - **Records reach the remote on the next trunk push after the call that made them**, not at once, and
   only where the remote takes a ref at a blob: a host that accepts only commits at refs outside `refs/tags` (GitHub) refuses them,
-  the push says so in a Note, and they stay local. The landing reads the local records, which the same machine always has;
+  the push says so in a Note that leaves the leg nothing to do, and they stay local. The landing reads the local records, which the same machine always has;
   one from another clone or CI finds none, reads UNRUNNABLE, and is landed with `--unchecked`.
 
 ## 5. MINIMAL INTERFACE
