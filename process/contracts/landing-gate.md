@@ -126,8 +126,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   that do not match the AC checklist one for one ⇒ refuse before any destructive step, naming each
   row and, for a quote, its pointer. Every one of these the table breaks is named in **one** refusal, so the
   table is fixed in one commit: a head line lists their rule ids, each prints its own message and `Next:`, and the
-  one record carries the first's rule id; one alone prints as it always has. A missing table, a second `## QA Verdict` heading
-  (`qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone. The board move into the reviewed state runs the same check on an
+  one record carries the first's rule id; one alone prints as it always has. A missing table, a second QA Verdict heading (any
+  heading whose text starts `QA Verdict`, at any level: `qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone. The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
   That route loses the pre-merge gate on the tree that lands and the post-merge reading; the move's

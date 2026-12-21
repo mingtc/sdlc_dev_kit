@@ -852,9 +852,11 @@ _qav_ruling_events() {
     fi
     case "$path" in "$chan_dir"/*) : ;; *) printf 'BAD %s\n' "${path} is not in the question channel PROJECT.md declares (${chan_dir}/): a ruling answers a question asked there"; continue ;; esac
     body="$(git -C "$repo" show "${trunk}:${path}" 2>/dev/null || true)"
-    rm -f "$tmp"/q.*
+    rm -f "$tmp"/q.* "$tmp/unclosed"
     # split at the heading scripts/ask.sh writes; a `<!-- -->` span is dropped first, so a Parks line quoted inside one is no line
-    # ('<!-->' and '<!--->' are whole, empty comments: they close where they open)
+    # ('<!-->' and '<!--->' are whole, empty comments: they close where they open).
+    # A `<!--` with no `-->` after it would drop every line below it (the Answer block among them), where the board's answer reader
+    # (kit_answer_state), which strips no comment, reads them: the file is refused by name instead (`unclosed`), so the two never disagree.
     printf '%s\n' "$body" | LC_ALL=C awk -v dir="$tmp" '
       { line = $0; out = ""
         while (1) {
@@ -865,7 +867,11 @@ _qav_ruling_events() {
           incom = 1 }
         line = out
         if (line ~ /^# Question from /) { nb++; f = dir "/q." nb }
-        if (nb > 0) print line > f }'
+        if (nb > 0) print line > f }
+      END { if (incom) print "" > (dir "/unclosed") }'
+    if [ -f "$tmp/unclosed" ]; then
+      printf 'BAD %s\n' "${path} has a \`<!--\` with no \`-->\` after it, which would hide every line below it from the landing while the board still reads them: close the comment (or remove it), commit the file on the trunk, then cite its new blob"; continue
+    fi
     if ! ls "$tmp"/q.* > /dev/null 2>&1; then
       printf 'BAD %s\n' "${path} has no \`# Question from\` heading, so it is not a question scripts/ask.sh wrote and no block of it can be read as the answer to this card's"; continue
     fi
@@ -1299,12 +1305,16 @@ kit_qa_verdict_check() {
 
   # ONE TABLE. Both readers take the first '## QA Verdict' and stop at a heading, so a second table was read in part or not at all,
   # whatever it said. Counted on the raw lines, as both readers read them: a fenced or commented heading counts too (fails closed).
-  _qav_heads="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
+  # A heading at any level whose text starts 'QA Verdict' counts ('### QA Verdict', '## QA Verdict (re-review)'). Under another `## `
+  # heading the table went unread (the readers stop at that heading; lib/agent-record.sh's, before it read the exact heading too, could
+  # take it for the section). A `### QA Verdict` nested in the section was read in full with the first table, and is refused now too:
+  # fail-closed, and the Next says how to keep one table.
+  _qav_heads="$(LC_ALL=C awk '/^#+[ \t]+QA Verdict/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
   case "$_qav_heads" in
     *,*) kit_refuse 1 qa-verdict-heading-duplicate \
-      "Error: ${issue_id} has more than one '## QA Verdict' heading (lines ${_qav_heads}): the gate reads one table, and a second is read in part or not at all." \
+      "Error: ${issue_id} has more than one QA Verdict heading (lines ${_qav_heads}): the gate reads one table, under '## QA Verdict', and a second is read in part or not at all." \
       "       (.claude/roles/qa.md step 4.)" \
-      "Next: keep one table: merge the rows into the first '## QA Verdict' section, one row per AC id (a re-review rewrites its rows, it does not add a table), and remove the other heading. The heading is counted on every line, a fenced or commented one included: a card that quotes it writes it without the leading '## '. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: keep one table: merge the rows into the '## QA Verdict' section, one row per AC id (a re-review rewrites its rows, it does not add a table), and remove the other heading. A heading at any level whose text starts 'QA Verdict' is counted, on every line, a fenced or commented one included ('### QA Verdict', '## QA Verdict (re-review)'): a card that quotes one writes it without the leading '#'s. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED." ;;
   esac
 
