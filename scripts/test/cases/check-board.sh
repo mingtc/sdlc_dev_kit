@@ -2928,6 +2928,21 @@ ADP
   [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$verdict" ] \
     || cf "(b) the ADAPTER BLANKS warning changed the board verdict: $(printf '%s\n' "$out" | grep '^── board-drift')"
 
+  # ── (b2) AN EMPTY COMMENT HIDES NOTHING: '<!-->' and '<!--->' close where they open, so the blanks after them are read. ──
+  cat > "$SB_WORK/AGENTS.md" <<'ADP'
+# AGENTS.md — Acme operating manual
+<!-->
+- **Owner:** `<owner handle>`, <!---> and <Role> -->
+ADP
+  publish_sandbox
+  out="$(cb_run)"
+  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
+  printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 2 blank' >/dev/null \
+    || cf "(b2) the two blanks after an empty comment were not reported as two: $ab"
+  for want in 'L3 <owner handle>' 'L3 <Role>'; do
+    printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b2) the warning did not name $want: $ab"
+  done
+
   # ── (c) THE SHIPPED TEMPLATE, COPIED VERBATIM AS AGENTS.md, is reported. ──
   if [ -f "$REAL_REPO_ROOT/$tpl" ]; then
     cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/$tpl" && cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/AGENTS.md" \
@@ -2954,7 +2969,7 @@ ADP
   { printf '%s\n' "$ab" | grep 'not read.*bootstrap stub' >/dev/null && ! printf '%s\n' "$ab" | grep -F '✓' >/dev/null; } \
     || cf "(e) an AGENTS.md that is still the bootstrap stub was read for adapter blanks: $ab"
 
-  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
+  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reads past an empty comment ('<!-->', '<!--->'); reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
   teardown
 }
 
@@ -4363,7 +4378,18 @@ Owner: <owner>.'
   printf '%s\n' "$_cb_fill_out" | grep 'still holds 1 <angle-bracket> blank' >/dev/null \
     || cf "(8) a blank between two inline comments was swallowed: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
 
-  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, and a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped"
+  # (9) an empty comment ('<!-->') on a line of its own closes where it opens: the blank below it counts
+  _cb_fill_sheet "$decl" '<!-->
+Owner: <owner>.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(9) a blank below a '<!-->' line was hidden: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  # (10) a '<!--->' and a later '-->' on its line: the blank between them is shown, so it counts
+  _cb_fill_sheet "$decl" '- <!---> `<fill me>` -->'
+  printf '%s\n' "$_cb_fill_out" | grep 'still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(10) a blank after a '<!--->' was read as inside a comment: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, and a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped"
   teardown
 }
 
@@ -7919,7 +7945,8 @@ case_check_board_f7_says_when_it_did_not_run_and_when_the_trunk_ref_is_absent() 
 # with the gate's remedy (fill the block ask.sh wrote); (h) a header naming another id: "answers another
 # question"; (i) v1 files, hand-planted (no `**Question id:**`): a real answer and a placeholder answer
 # both listed by bare path in the old words, a citation of the bare path reconciles, and an uncommitted
-# v1 answer is named as before; (j) a v1 file that quotes an id line in a fence reads as v1. No row moves the verdict.
+# v1 answer is named as before; (j) a v1 file that quotes an id line in a fence reads as v1; (k) a point answered `<no>` is
+# named as read as an unfilled placeholder and not listed as answered, while `<NO>` is listed as answered. No row moves the verdict.
 # =============================================================================
 case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before() {
   cf_reset
@@ -8045,6 +8072,18 @@ case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before() {
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$v1q — card: $c3 — answered, " >/dev/null \
     || cf "(j) a v1 file that quotes an id line in a fence is not listed as answered by its bare path (read as v2?): $sec"
 
-  finish "arm (t) reads a v2 question per point: a point answered (found per point, not by an **Answer diff) is listed as <path>#P<n> with the card that parks it, a citation of <path>#P<n> reconciles it and the bare path or #P12 does not, a point answered only here is named, an ambiguous answer says answer per point, an appended block with no id is named with the gate's remedy, a header naming another id answers another question; a v1 file is listed and reconciled by its bare path as before"
+  # (k) a point answered `<no>` reads open (the lowercase blank's shape) and is named as read as an unfilled placeholder; `<NO>` is an answer, listed as one
+  local qk rk
+  qk="$(_ask2 rec5 --card "$c1:P1" --card "$c2:P2")"; rk="$(_qpath "$qk")"
+  _fillp "$qk" P1 "<no>"; _fillp "$qk" P2 "<NO>"; publish_sandbox
+  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$rk#P1 — card: $c1 — its answer \`<no>\` is read as an unfilled placeholder" >/dev/null \
+    || cf "(k) P1 answered '<no>' is not named as read as an unfilled placeholder: $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$rk#P1" | grep -F -- '— answered' >/dev/null && cf "(k) P1 answered '<no>' is listed as answered: $sec"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$rk#P2 — card: $c2 — answered" >/dev/null || cf "(k) P2 answered '<NO>' is not listed as answered: $sec"
+  printf '%s\n' "$sec" | grep -F "$rk#P2" | grep -F 'placeholder' >/dev/null && cf "(k) P2 answered '<NO>' is named as a placeholder: $sec"
+  [ "$(_verdict "$out")" = "$v_clean" ] || cf "(k) [t] moved the verdict: '$v_clean' before, '$(_verdict "$out")' after"
+
+  finish "arm (t) reads a v2 question per point: a point answered (found per point, not by an **Answer diff) is listed as <path>#P<n> with the card that parks it, a citation of <path>#P<n> reconciles it and the bare path or #P12 does not, a point answered only here is named, an ambiguous answer says answer per point, an appended block with no id is named with the gate's remedy, a header naming another id answers another question, a point answered <no> is named as read as an unfilled placeholder; a v1 file is listed and reconciled by its bare path as before"
   teardown
 }

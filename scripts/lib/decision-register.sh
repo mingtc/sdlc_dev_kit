@@ -145,7 +145,8 @@ kit_decision_register_live() {
 
 # kit_decision_register_retired <file> <id-shape>
 #   Echoes, one per line, every id retired under "## Retired ids" — HTML comment spans stripped
-#   first (the shipped register names example ids inside one), anchored on the row's FIRST
+#   first (the shipped register names example ids inside one; '<!-->' and '<!--->' are whole,
+#   empty comments that close where they open), anchored on the row's FIRST
 #   backticked id (a retired row names its live successor in the same sentence).
 # ALWAYS RETURNS 0 — see kit_decision_register_live.
 kit_decision_register_retired() {
@@ -158,6 +159,7 @@ kit_decision_register_retired() {
                        line=substr(line,i+3); c=0; continue }
               i=index(line,"<!--"); if (!i) break
               rest=substr(line,i+4); line=substr(line,1,i-1)
+              if (rest ~ /^-?>/) { line=line substr(rest,(substr(rest,1,1)==">") ? 2 : 3); continue }
               j=index(rest,"-->")
               if (j) { line=line substr(rest,j+3); continue }
               c=1; break }

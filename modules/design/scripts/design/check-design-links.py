@@ -166,7 +166,9 @@ META = re.compile(r'(?<!\s)\s+data-stories=(?:"[^"]*"|\'[^\']*\')')
 MISSING_IS_A_GAP = False
 DESIGN_REL = 'requirements/design'
 ABSENT = object()
-HTML_COMMENT = re.compile(r'<!--.*?-->', re.S)
+# '<!-->' and '<!--->' are whole, empty comments (CommonMark and a browser close each where it opens), not openers that
+# run to the next '-->'
+HTML_COMMENT = re.compile(r'<!--(?:-?>|.*?-->)', re.S)
 STYLE_BLOCK = re.compile(r'<style\b[^>]*>(.*?)</style>', re.S | re.I)
 SCRIPT_BLOCK = re.compile(r'<script\b.*?</script>', re.S | re.I)
 SCRIPT_BODY = re.compile(r'(<script\b[^>]*>).*?</script>', re.S | re.I)

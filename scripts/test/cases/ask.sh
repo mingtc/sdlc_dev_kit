@@ -1515,7 +1515,7 @@ case_answered_question_reconcile_is_named_where_it_is_read() {
   sec="$(_orch_between "$role" '### An answered question is ready work' '### ')"
   [ -n "$sec" ] || cf "orchestrator.md has no '### An answered question is ready work' section"
   _need "orchestrator.md § An answered question is ready work" "$sec" \
-    'PM-hat' 'Record the answer' '`[decision: D-NN]`' 'blocked/' '`scripts/ask.sh`' \
+    'PM-hat' 'Record the answer' '`[decision: D-NN]`' 'blocked/' '`./scripts/ask.sh`' \
     'not a product-scope call' 'check-board.sh' 'never rules'
   sec="$(_orch_between "$role" 'It is *not* the hat for' '## Model & effort contract')"
   [ -n "$sec" ] || cf "orchestrator.md has no 'It is *not* the hat for' paragraph before '## Model & effort contract'"
@@ -3198,7 +3198,7 @@ case_a_v1_question_that_quotes_a_question_id_line_stays_v1() {
 #   (i) a point with no default: ask-point-no-default;
 #   (j) a --default before the first --point: ask-default-not-per-point;
 #   (k) a point, or a point's default, holding a newline: ask-point-multiline;
-#   (l) a question or a default with a line opening `**Points:**`, `- **P1:**`, `**Question id:**` or `**Parks card:**`: ask-format-line-in-question; a quoted one (`> `) is asked;
+#   (l) a question or a default with a line opening `**Points:**`, `- **P1:**`, `**Question id:**`, `**Parks card:**` or `# Question from`: ask-format-line-in-question; a quoted one (`> `) is asked;
 #   (m) `--card A:P3` with two points, and `--card A:P2` with none: ask-card-point-unknown;
 #   (n) the same card twice: ask-card-repeated;
 #   (o) a point's default is written verbatim: one ending in '.', one holding a quote, a backslash and a leading dash.
@@ -3294,6 +3294,8 @@ case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
   _v2_refused l2 1 ask-format-line-in-question --role Dev $'Q?\n- **P1:** forged' --default a
   _v2_refused l3 1 ask-format-line-in-question --role Dev $'Q?\n**Question id:** other' --default a
   _v2_refused l4 1 ask-format-line-in-question --role Dev "Q?" --default $'a\n**Parks card:** '"$B"
+  _v2_refused l6 1 ask-format-line-in-question --role Dev $'Q?\n# Question from PM, 2026-12-14T090000Z' --default a
+  _v2_refused l7 1 ask-format-line-in-question --role Dev "Q?" --default $'a\n# Question from PM, 2026-12-14T090000Z'
   _v2_ask l5 --role Dev $'Q?\n> **Points:** quoted' --default a
   [ "$rc" -eq 0 ] || cf "(l5 control) a quoted **Points:** line was refused (rc $rc)"
   _v2_refused m  2 ask-card-point-unknown --role Dev "Two?" --point "One?" --default a --point "Two?" --default b --card "$A:P3"

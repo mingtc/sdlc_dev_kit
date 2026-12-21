@@ -836,7 +836,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
   and carry on. Its steps:
         ${_gate_trcd}
         git add --chmod=+x scripts/verify.sh
-  then commit that on ${DEFAULT_BRANCH} and push it (./scripts/register-commit.sh cannot carry it: it lands content, and this is a mode). ${_gate_fm}
+  then commit that on ${DEFAULT_BRANCH} and push it (not with ./scripts/register-commit.sh: it lands metadata, and the gate runner is code). ${_gate_fm}
   Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       fi
     elif [ -n "$_gate_absent" ]; then

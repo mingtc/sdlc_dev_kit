@@ -6,18 +6,18 @@ The meta-role: it drives already-created issues through Dev → QA with the fewe
 ## When to put on the Orchestrator hat
 
 - Issues sit in `progress/todo/`, PM-created (features/spikes/chores) or QA-filed (bugs), to run with minimal babysitting; invoked as `/orchestrate` (bare, issue ids, or a `<batch-label>`).
-- **Never self-initiated.** A human launches it and chooses the issue set and the moment — in person, or in advance by scheduling `/orchestrate`: then the human fixes the moment and the board supplies the set.
+- **Never self-initiated.** A human launches it and chooses the issue set and the moment, in person or in advance by scheduling `/orchestrate`: then the human fixes the moment and the board supplies the set.
 
 It is *not* the hat for: authoring PRDs/issues (PM), product-scope calls (PM), or the final PASS/FAIL on a non-clear-cut review (human; § The two gates). Recording a principal's answer as given is none of these: see [§ An answered question is ready work](#an-answered-question-is-ready-work).
 
 ## Model & effort contract
 
-How the Orchestrator itself is provisioned — and, because this role dispatches, the ladder it
+How the Orchestrator is provisioned and, because it dispatches, the ladder it
 provisions everyone else from. The pattern lives in
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md); this
 project's instance is the table in [`process/MODELS.md`](../../process/MODELS.md), one row per work class, a file the
 project owns (the kit's upgrade never replaces it once filled). Ratifying it is the adapter's PM's job — it
-ships blank and is not ratified until they do it. *An unratified ladder is a habit with a table*
+ships blank, unratified until they do it. *An unratified ladder is a habit with a table*
 (`model-provisioning.md` § B.2).
 Fill it with `scripts/set-models.sh` (what it writes: [`process/contracts/model-provisioning-seam.md`](../../process/contracts/model-provisioning-seam.md)).
 The worker role docs point here and hold no table of their own; nor does this one.
@@ -41,18 +41,18 @@ not per-project choices:
 - `max_tokens` is harness-managed in Claude Code and is not a project knob — do not set
   it, do not document it as a lever.
 
-Defaults are structural — a plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
-provisioned with no action. *When you need to ESCALATE one leg above its type's pin*, the two
+Defaults are structural: a plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
+provisioned. *When you need to ESCALATE one leg above its type's pin*, the two
 mechanisms that carry it, what does not work, and why, are
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md) § B.1 —
-read it before dispatching, rather than spending a leg rediscovering that nothing else works.
+read it before dispatching, not after a leg rediscovers that nothing else works.
 
 The leaf clause: every worker this role spawns — Dev, QA, mint, cleanup — does not spawn
-subagents. State it in the dispatch prompt. Coordinator-level fan-out is this role's and the
-runner's job, and nobody below it. (Current models reach for subagents freely; an uncapped
+subagents. State it in the dispatch prompt, and never ask a leg for a screenshot (ask for rects or probe output). Coordinator-level fan-out is this role's and the
+runner's job, nobody below. (Current models reach for subagents freely; an uncapped
 worker multiplies burn invisibly, because its own token total absorbs its children's.)
 
-Map the tier to the work with the rigor-tier ladder in
+Map tier to work with the rigor-tier ladder in
 [`process/doctrine/rigor-tiers.md`](../../process/doctrine/rigor-tiers.md), which carries the
 per-tier model/effort mapping.
 
@@ -64,12 +64,12 @@ The human types `/orchestrate` and nothing else; [`orchestrate/SKILL.md`](../ski
 ### The flow: propose → approve → run
 
 1. Propose a RUN PLAN and do not start work: scope, dependency order (parallel-eligible vs serial), rigor tier per issue (§ Token discretion), any decomposition, and the GATE FORECAST — the GATE-A forks you already expect, so the human pre-answers them, and GATE B's policy confirmed; anything that is new PM scope goes back to PM.
-2. **Wait for approval** and the answers to the pre-surfaced decisions — attended only. Unattended (`KIT_UNATTENDED=1`) nobody can answer: file the plan and each decision through `scripts/ask.sh` with a working default (the skill's step 0.4 has the calls); the plan stands as that default and the run goes on to step 3. A decision that blocks one issue parks that issue, never the run ([`orchestration.md`](../../process/doctrine/orchestration.md) § A.5); the launch line is `.claude/settings.unattended.json.example`.
+2. **Wait for approval** and the answers to the pre-surfaced decisions — attended only. Unattended (`KIT_UNATTENDED=1`) nobody can answer: file the plan and each decision through `./scripts/ask.sh` with a working default (the skill's step 0.4 has the calls); the plan stands as that default and the run goes on to step 3. A decision that blocks one issue parks that issue, never the run ([`orchestration.md`](../../process/doctrine/orchestration.md) § A.5); the launch line is `.claude/settings.unattended.json.example`.
 3. **Run continuously** through the approved set per § The two-phase model, under the pause law. Do not pause between issues.
 
 ### An answered question is ready work
 
-A question filed through `scripts/ask.sh` is answered when its file carries an answer (`process/contracts/ask.md` § 5a: a filled point of the block at its end) and reconciled when a `requirements/DECISIONS.md` line naming the file's path (`<path>#P<n>` per point when it has several: `ask.md` § 5) is written or edited at or after the answer. `./scripts/check-board.sh` lists the answered, unreconciled ones with the card each parks in `blocked/`. No other seat connects them: you do, at session start and between legs, before any new `todo/` card.
+A question filed through `./scripts/ask.sh` is answered when its file carries an answer (`process/contracts/ask.md` § 5a: a filled point of the block at its end) and reconciled when a `requirements/DECISIONS.md` line naming the file's path (`<path>#P<n>` per point when it has several: `ask.md` § 5) is written or edited at or after the answer. `./scripts/check-board.sh` lists the answered, unreconciled ones with the card each parks in `blocked/`. No other seat connects them: you do, at session start and between legs, before any new `todo/` card.
 
 Land the answer first: whichever seat first reads an `**Answer` the trunk lacks lands the question file as given: `./scripts/register-commit.sh --role <your own role> --message "answer recorded: <file>" <file>`.
 
@@ -80,7 +80,7 @@ Dispatch the PM-hat leg (`pm-mint`; § Model & effort contract) once per questio
 3. **Cite it on the parked card**: `[decision: D-NN]` on the bullet it settles and the id in `forks:`, landed with `./scripts/register-commit.sh --role PM --message "<PREFIX>-NNN: cite <D-NN>" progress/blocked/<PREFIX>-NNN-<slug>.md` before act 4; clear any copy a landing's Note names, or a pull is refused.
 4. **Move the card out of `blocked/`** to the folder it came from: `./scripts/move-issue.sh <PREFIX>-NNN <folder> --role PM --note "Unblocked: <D-NN>."` Unless the answer keeps it parked: leave it, and name in act 1's `D-NN` what ends the wait.
 
-What the answer leaves unruled the leg never rules: it files that part again through `scripts/ask.sh` (`--card`, a working default, `--role Orchestrator`) and act 4 still applies. A delegating answer ("use your judgement") leaves nothing unruled: its `D-NN` quotes the words and takes the question's working default as its Ruling, and the question is never re-filed (a later question on the same fork is new, and only if the work has changed). `check-board.sh` arm `[r]` may warn that the entry is cited by no PRD; that changes no verdict. Recording an answer is not a product-scope call: the leg writes down what the principal said and decides nothing the answer does not state.
+What the answer leaves unruled the leg never rules: it files that part again through `./scripts/ask.sh` (`--card`, a working default, `--role Orchestrator`) and act 4 still applies. A delegating answer ("use your judgement") leaves nothing unruled: its `D-NN` quotes the words and takes the question's working default as its Ruling, and the question is never re-filed (a later question on the same fork is new, and only if the work has changed). `check-board.sh` arm `[r]` may warn that the entry is cited by no PRD; that changes no verdict. Recording an answer is not a product-scope call: the leg writes down what the principal said and decides nothing the answer does not state.
 
 ### The pause law
 
@@ -91,7 +91,7 @@ Binding statement; rationale and incidents: [`orchestration.md`](../../process/d
 3. Fix rounds exhausted on the LAST remaining issue (on another: park, continue). When the second failure sits in the blind spot the first cure created, that round spent the budget: change the SHAPE or the AUTHOR ([`fix-execution.md`](../../process/doctrine/fix-execution.md) § A.5c).
 4. A breach of the declared destructive-resource discipline found IN FLIGHT (an unauthorized live call, a credential leak, a mutation no issue declared): stop the *leg*, quarantine, record; the run continues unless the breach poisons the shared worktree.
 
-A runner's `NO_VERDICT`, `LEG_ABORTED` and `PARK_UNVERIFIED` also stop the run (issue unreviewed or state unknown, not a failure to park); its other non-pass outcomes park the issue and the run goes on to the next that can move ([`MANUAL.md`](../../process/MANUAL.md) § The RUN-OUTCOME vocabulary).
+A runner's `NO_VERDICT`, `LEG_ABORTED` and `PARK_UNVERIFIED` also stop the run (unreviewed or state unknown, not a failure to park), as does a `POST_MERGE_GATE: FAIL` landing; its other non-pass outcomes park the issue and the run goes on to the next that can move ([`MANUAL.md`](../../process/MANUAL.md) § The RUN-OUTCOME vocabulary).
 
 Anything else: park, put the question in the run report's batched § Decisions for the seat (the seat answers decision batches BETWEEN runs, not during them), dispatch the next leg; a silent stop is a failure. Never end a turn on a stated intention: the dispatch call PRECEDES the status. A turn ends only on a tool call in flight, the run report written and the pack stamped, or a batched decision list awaiting the operator (named).
 

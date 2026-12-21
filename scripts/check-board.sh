@@ -1671,10 +1671,17 @@ else
         return substr(t, 1, 1) == fch && length(t) >= flen
       }
       {
-        line = $0
-        while ((cs = index(line, "<!--")) > 0 && (ce = index(substr(line, cs + 4), "-->")) > 0) line = substr(line, 1, cs - 1) substr(line, cs + ce + 6)
-        if (inc) { if (match(line, /-->/)) { sub(/^.*-->/, "", line); inc = 0 } else next }
-        if (match(line, /<!--/)) { sub(/<!--.*$/, "", line); inc = 1 }
+        # HTML comments: every span goes, an unclosed one runs to the next -->, and a line wholly inside one is no line.
+        # <!--> and <!---> are whole, empty comments.
+        line = ""; rest = $0; wasinc = inc; left = 0
+        while (rest != "") {
+          if (inc) { cs = index(rest, "-->"); if (!cs) break; rest = substr(rest, cs + 3); inc = 0; left = 1; continue }
+          cs = index(rest, "<!--"); if (!cs) { line = line rest; break }
+          line = line substr(rest, 1, cs - 1); rest = substr(rest, cs + 4)
+          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); continue }
+          inc = 1
+        }
+        if (wasinc && !left) next
         if (fence) { if (fence_close(line)) fence = 0; else held[++nh] = line; next }
         if (fence_open(line)) { fence = 1; nh = 0; next }
         print spans(line)
@@ -2071,11 +2078,13 @@ else
       END { if (!said) print "S " ns + 0 }
       {
         sub(/\r$/, ""); raw = $0; line = ""; rest = raw
-        # HTML comments: every span goes, and an unclosed one runs to the next -->.
+        # HTML comments: every span goes, and an unclosed one runs to the next -->. <!--> and <!---> are whole, empty ones.
         while (rest != "") {
           if (inc) { k = index(rest, "-->"); if (!k) break; rest = substr(rest, k + 3); inc = 0; line = line " "; continue }
           k = index(rest, "<!--"); if (!k) { line = line rest; break }
-          line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4); inc = 1
+          line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4)
+          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); line = line " "; continue }
+          inc = 1
         }
         # FENCES ARE MATCHED BY SHAPE: a closer is the opener char, at least as long, nothing else.
         isf = 0
@@ -2741,8 +2750,8 @@ fi
 #     question parks (its `**Parks card:**` line), else says none is named. A v2 question (process/contracts/ask.md
 #     § 5a) is read per point: each answered point is listed as `<path>#P<n>` with the cards parked on it, and is
 #     reconciled by a register line citing `<path>#P<n>` (the bare path when it has one point) at or after the
-#     commit that answered that point; an ambiguous answer, a header naming another id and a block appended with
-#     no id are named for the principal to fix. A v1 file (no id) is read as above. Reports only, like
+#     commit that answered that point; an ambiguous answer, a header naming another id, a block appended with
+#     no id and a point answered `<…>` (read as an unfilled placeholder) are named for the principal to fix. A v1 file (no id) is read as above. Reports only, like
 #     [k]/[m]/[n]/[o]/[q]/[r]/[s]: the owner is the Orchestrator's PM-hat leg, not this report. A
 #     channel that is one file holds several questions and no answer can be tied to one of them: the
 #     arm says so and lists nothing. Findings are single `⚠` lines so they survive the session-start
@@ -2854,6 +2863,17 @@ T_CITES
     done <<T_ST
 $st
 T_ST
+    # An open point whose line holds a `<…>` other than the block's own `<yes | no | your words>`: a lowercase one is the blank's
+    # shape (kit_pm_blank), so `P1: <no>` reads open where its writer meant an answer. Named for the principal; never read as answered.
+    while IFS=$'\t' read -r k s; do
+      [ -n "$k" ] || continue
+      case $'\n'"$st"$'\n' in *$'\n'"$k"$'\t'open$'\n'*) ;; *) continue ;; esac
+      if [ "$n" -eq 1 ]; then tok="$rel"; k2="$cards"; else tok="$rel#$k"; k2="$(t_parks "$f" "$k")"; fi
+      echo "      ⚠ $tok — card: ${k2:-no card named} — its answer \`$s\` is read as an unfilled placeholder (a lowercase \`<…>\` is the blank's shape), so the point is open: the principal writes the answer without the angle brackets"
+      t_fix=$((t_fix + 1))
+    done <<T_PH
+$(tr -d '\r' < "$f" | LC_ALL=C awk '/^\*\*To answer:\*\*/ { h = 0; o = "" } /^\*\*Answer/ { h = 1; o = ""; next } h && match($0, /^[ \t]*P[0-9]+:[ \t]*/) { k = substr($0, 1, RLENGTH); gsub(/[ \t:]/, "", k); s = substr($0, RLENGTH + 1); sub(/[ \t]+$/, "", s); if (s ~ /^<.*>$/ && s != "<yes | no | your words>") o = o k "\t" s "\n" } END { printf "%s", o }')
+T_PH
     if [ "$ans" -eq 0 ] && [ -z "$amb" ]; then
       case "${hid#\*\*Answer}" in *"**"*)
         case "$hid" in *" to $qid"*) : ;; *)

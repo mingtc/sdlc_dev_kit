@@ -871,6 +871,7 @@ case_runner_qa_leg_lands_only_on_a_recorded_signoff() {
       out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ",\"signoff\":\"$sig\"")" 2>&1)"
       _so_has "$out" '"ok":true' || cf "$r refused signoff=$sig, a documented value: $(printf '%s' "$out" | cut -c1-200)"
       _so_has "$out" "$LAND" || cf "$r: signoff=$sig and the QA brief no longer tells the leg to land ($LAND) — the gate would hold every landing"
+      _so_has "$out" 'copy its POST_MERGE_GATE: word into post_merge_gate' || cf "$r: signoff=$sig and the landing brief does not tell the leg to copy the POST_MERGE_GATE: line into post_merge_gate, the field the halt reads"
       _so_has "$out" "$HELD" && cf "$r: signoff=$sig and the QA brief still carries the hold"
     done
     # a value outside the two is refused by name, before any agent starts
@@ -932,7 +933,7 @@ case_runner_qa_leg_lands_only_on_a_recorded_signoff() {
 
   rm -rf "$dir"
   unset -f _so_args _so_has
-  finish "both runners' QA briefs tell a leg to land only when the issue records signoff not_needed or recorded, hold the landing otherwise (and say how a person lands the held branch), refuse any other value by name at 0 agents, leave a docs-path close alone, and each check is ablation-proven ($n runner(s), nothing dispatched)"
+  finish "both runners' QA briefs tell a leg to land only when the issue records signoff not_needed or recorded (and to copy the landing's POST_MERGE_GATE: word), hold the landing otherwise (and say how a person lands the held branch), refuse any other value by name at 0 agents, leave a docs-path close alone, and each check is ablation-proven ($n runner(s), nothing dispatched)"
 }
 
 # CASE — a prose (non-JSON) `args` is refused at 0 agents, naming the runner and its args shape.
@@ -1267,6 +1268,8 @@ ROWS
 # or BLOCKED_DEV is parked and the run goes on to the next issue that can move, halting only when none
 # can; NO_VERDICT, LEG_ABORTED and PARK_UNVERIFIED halt the run, because the issue is unreviewed or its
 # state unknown. An issue whose `depends_on` names a parked issue cannot move and is skipped by name.
+# A LANDED whose QA leg copied `post_merge_gate: FAIL` from the landing's POST_MERGE_GATE: line halts too (the trunk
+# may be red); UNRUNNABLE, its control, does not.
 #
 # Rows are driven through the shipped runners with a stubbed agent(). The CONTROL rows hold the three
 # halting outcomes on their old behaviour, so the case cannot go green by parking everything.
@@ -1367,10 +1370,14 @@ wave-runner.js|CONTROL: LEG_ABORTED halts at once|3|_|_|_|_|{"qa:ZZ-1":"THROW"}|
 tranche-runner.js|CONTROL: PARK_UNVERIFIED halts at once|3|,"parkable":true|_|_|_|{"dev:ZZ-1":{"status":"blocked"},"park-qa:ZZ-1":{"verdict":"FAIL_AC"},"dev-park-fix:ZZ-1":{"status":"blocked"},"park-qa2:ZZ-1":{"verdict":"FAIL_AC"}}|ZZ-1|ZZ-1=PARK_UNVERIFIED,ZZ-2=skipped,ZZ-3=skipped
 wave-runner.js|CONTROL: PARK_UNVERIFIED halts at once|3|,"parkable":true|_|_|_|{"dev:ZZ-1":{"status":"blocked"},"park-qa:ZZ-1":{"verdict":"FAIL_AC"}}|wave1|ZZ-1=PARK_UNVERIFIED,ZZ-2=LANDED
 wave-runner.js|a park beside a halting outcome in one wave still halts|3|_|_|_|_|{"qa:ZZ-1":{"verdict":"HUMAN_NEEDED"},"qa:ZZ-2":{"precondition_failure":"gate X could not run"}}|wave1|ZZ-1=HUMAN_NEEDED,ZZ-2=NO_VERDICT
+tranche-runner.js|a landing whose POST_MERGE_GATE read FAIL halts|3|_|_|_|_|{"qa:ZZ-1":{"post_merge_gate":"FAIL"}}|ZZ-1|ZZ-1=LANDED,ZZ-2=skipped,ZZ-3=skipped
+wave-runner.js|a landing whose POST_MERGE_GATE read FAIL halts at its wave's end|3|_|_|_|_|{"qa:ZZ-1":{"post_merge_gate":"FAIL"}}|wave1|ZZ-1=LANDED,ZZ-2=LANDED
+tranche-runner.js|CONTROL: a POST_MERGE_GATE of UNRUNNABLE does not halt|3|_|_|_|_|{"qa:ZZ-1":{"post_merge_gate":"UNRUNNABLE"}}|null|ZZ-1=LANDED,ZZ-2=LANDED,ZZ-3=LANDED
+wave-runner.js|CONTROL: a POST_MERGE_GATE of UNRUNNABLE does not halt|3|_|_|_|_|{"qa:ZZ-1":{"post_merge_gate":"UNRUNNABLE"}}|null|ZZ-1=LANDED,ZZ-2=LANDED,ZZ-3=LANDED
 ROWS
 
   rm -rf "$(dirname "$stub")"
-  finish "a runner parks a HUMAN_NEEDED, FAILED_AFTER_FIX_ROUND or BLOCKED_DEV issue and goes on to the next one that can move, skips an issue that depends on a parked one, and halts only when none can move — while NO_VERDICT, LEG_ABORTED and PARK_UNVERIFIED still halt at once, in both runners ($n drive(s), nothing dispatched)"
+  finish "a runner parks a HUMAN_NEEDED, FAILED_AFTER_FIX_ROUND or BLOCKED_DEV issue and goes on to the next one that can move, skips an issue that depends on a parked one, and halts only when none can move — while NO_VERDICT, LEG_ABORTED and PARK_UNVERIFIED still halt at once, and a landing whose POST_MERGE_GATE read FAIL halts (UNRUNNABLE does not), in both runners ($n drive(s), nothing dispatched)"
 }
 
 # CASE — a reviewer that reports a PRECONDITION FAILURE has a legal reply, and it is NO_VERDICT.

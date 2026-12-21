@@ -731,8 +731,8 @@ need the reflog. The contract is
 [`contracts/kanban-worktree.md`](contracts/kanban-worktree.md).
 
 **A COORDINATOR WRITING THE TRUNK WHILE A WORKER HOLDS A BRANCH IS EXPECTED, NOT A RACE.** Board
-moves, rulings, PRDs and `dev/` evidence are metadata by the code-vs-metadata rule above, so they
-commit direct to the trunk — *while* a dispatched leg is working on its own branch. That is the rule
+moves, rulings, PRDs and `dev/` records are metadata by the code-vs-metadata rule above, so they
+commit direct to the trunk (a Dev card's own evidence rides its branch: `.claude/roles/dev.md` § Where a file lands) — *while* a dispatched leg is working on its own branch. That is the rule
 operating as designed. **What is protected is the shared working tree, not the trunk**; the board scripts route through
 `.kanban-wt/` precisely so both can proceed.
 

@@ -266,11 +266,11 @@ for _txt in "$QUESTION" "$DEFAULT_TXT" ${POINTS[@]+"${POINTS[@]}"} ${PDEFS[@]+"$
   fi
 done
 # NOR A LINE OF THE FILE'S OWN FORMAT: the reader takes the FIRST `**Points:**` list and `**Question id:**`, and the gate every `**Parks card:**` line above `**Question:**`
-# (process/contracts/ask.md § 5a), so a question that carried one would be read as the file's own points, id or parked card.
+# (process/contracts/ask.md § 5a), and each `# Question from` heading opens a question, so a question that carried one would be read as the file's own points, id, parked card or second question.
 for _txt in "$QUESTION" "$DEFAULT_TXT"; do
-  if grep -qE '^[[:space:]]*(\*\*Points:\*\*|- \*\*P[0-9]+:\*\*|\*\*Question id:\*\*|\*\*Parks card:\*\*)' <<< "$_txt"; then
+  if grep -qE '^[[:space:]]*(\*\*Points:\*\*|- \*\*P[0-9]+:\*\*|\*\*Question id:\*\*|\*\*Parks card:\*\*|# Question from)' <<< "$_txt"; then
     kit_refuse 1 ask-format-line-in-question \
-      "Error: the question or the --default holds a line that starts '**Points:**', '- **P<n>:**', '**Question id:**' or '**Parks card:**'. Those lines are the question file's own format, and a reader would take this one for the file's. Nothing was written." \
+      "Error: the question or the --default holds a line that starts '**Points:**', '- **P<n>:**', '**Question id:**', '**Parks card:**' or '# Question from'. Those lines are the question file's own format, and a reader would take this one for the file's. Nothing was written." \
       "Next: reword it so no line starts so (quote the line with a leading '> ', or drop the bold); give points with --point and parked cards with --card, then re-run."
   fi
 done

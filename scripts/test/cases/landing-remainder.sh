@@ -311,6 +311,85 @@ case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
 }
 
 # =============================================================================
+# CASE — register-commit.sh CARRIES AN EXECUTABLE BIT THE CALLER CHANGED, AND ONLY ONE IT CHANGED.
+#   It compared bytes alone and copied them with a plain `cp`, which keeps an existing file's mode: a call that changed only the bit had
+#   nothing to publish, and one that changed bytes and bit published the bytes without it. The caller's bit is the one `git add` would
+#   record (the file's under core.fileMode=true, the index's under false); it is carried when it differs from the copy at the merge base of
+#   the checkout's HEAD and the trunk's tip, and always for a path the trunk lacks.
+#   (a) `chmod +x` alone on a tracked 644 file: lands, exit 0, the trunk records 100755;
+#   (b) bytes and `chmod +x` on a 644 file: the trunk records the new bytes at 100755;
+#   (c) CONTROL: bytes alone on a 755 file: the trunk keeps 100755;
+#   (d) `chmod -x` alone on that file: the trunk records 100644;
+#   (e) under core.fileMode=false, `git update-index --chmod=+x` alone: the trunk records 100755;
+#   (f) CONTROL: a checkout whose HEAD predates another clone's `chmod +x` on the trunk lands a byte edit and the trunk keeps 100755;
+#   (g) a linked worktree whose branch committed `chmod +x` (HEAD and file both 100755): the trunk records 100755;
+#   (h) under core.fileMode=false, a 100755 file another clone deleted from the trunk, landed again from a checkout whose HEAD and
+#       index still hold it: the trunk records 100755 (`git add` of a path new to the index records 100644 under that setting).
+# =============================================================================
+case_register_commit_carries_an_executable_bit_the_caller_changed() {
+  cf_reset
+  local L="register-commit.sh lands a mode-only chmod (+x and -x, and under core.fileMode=false the index's bit), keeps the bit beside a byte edit, and leaves a trunk's bit alone when the checkout did not change it"
+  make_sandbox
+  mkdir -p "$SB_WORK/docs"
+  printf 'm\n' > "$SB_WORK/docs/m.txt"; printf 'b\n' > "$SB_WORK/docs/b.txt"; printf 'x\n' > "$SB_WORK/docs/x.txt"
+  printf 'f\n' > "$SB_WORK/docs/f.txt"; printf 's\n' > "$SB_WORK/docs/s.txt"
+  printf 'g\n' > "$SB_WORK/docs/g.txt"; printf 'h\n' > "$SB_WORK/docs/h.txt"
+  chmod +x "$SB_WORK/docs/x.txt" "$SB_WORK/docs/h.txt"
+  publish_sandbox
+  local out rc mode cl="$SB_TMP/other-clone"
+  _rcx_land() {  # <row> <message> <path> — lands <path> as PM; a refusal is the row's failure
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "$2" "$3" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "($1) the call exited $rc, want 0: $(printf '%s' "$out" | grep -v '^NOTE: CODE_GLOBS' | tr '\n' '|' | cut -c1-240)"
+  }
+  _rcx_mode() {  # <path> — the mode the trunk's tip records for it
+    origin_fetch_or_die
+    mode="$(git -C "$SB_WORK" ls-tree "origin/$SB_TRUNK" -- "$1" 2>/dev/null)"; mode="${mode%% *}"
+  }
+  chmod +x "$SB_WORK/docs/m.txt"
+  _rcx_land a "chmod m" docs/m.txt; _rcx_mode docs/m.txt
+  [ "$mode" = 100755 ] || cf "(a) after a chmod +x alone the trunk records docs/m.txt as $mode, want 100755"
+  printf 'b2\n' >> "$SB_WORK/docs/b.txt"; chmod +x "$SB_WORK/docs/b.txt"
+  _rcx_land b "edit and chmod b" docs/b.txt; _rcx_mode docs/b.txt
+  [ "$mode" = 100755 ] || cf "(b) after bytes and chmod +x the trunk records docs/b.txt as $mode, want 100755"
+  origin_file_contains docs/b.txt '^b2$' || cf "(b) the byte edit beside the chmod did not land"
+  printf 'x2\n' >> "$SB_WORK/docs/x.txt"
+  _rcx_land c "edit x" docs/x.txt; _rcx_mode docs/x.txt
+  [ "$mode" = 100755 ] || cf "(c) after a byte edit alone the trunk records the executable docs/x.txt as $mode, want 100755"
+  chmod -x "$SB_WORK/docs/x.txt"
+  _rcx_land d "chmod -x x" docs/x.txt; _rcx_mode docs/x.txt
+  [ "$mode" = 100644 ] || cf "(d) after a chmod -x alone the trunk records docs/x.txt as $mode, want 100644"
+  # (f) before (e): another clone makes docs/s.txt executable on the trunk; this checkout's HEAD still records 100644.
+  git clone --no-local -q "$SB_ORIGIN" "$cl" >/dev/null 2>&1 \
+    && git -C "$cl" checkout -q "$SB_TRUNK" >/dev/null 2>&1 \
+    && chmod +x "$cl/docs/s.txt" && git -C "$cl" add docs/s.txt \
+    && git -C "$cl" -c user.name=other -c user.email=other@example.invalid commit -q --no-verify -m "chmod s elsewhere" >/dev/null 2>&1 \
+    && git -C "$cl" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make docs/s.txt executable from another clone"
+  printf 's2\n' >> "$SB_WORK/docs/s.txt"
+  _rcx_land f "edit s" docs/s.txt; _rcx_mode docs/s.txt
+  [ "$mode" = 100755 ] || cf "(f) a byte edit from a checkout whose HEAD predates the trunk's chmod +x left docs/s.txt as $mode, want 100755"
+  local leg="$SB_TMP/leg-g"
+  git -C "$SB_WORK" worktree add -q -b mode-branch "$leg" "$SB_TRUNK" >/dev/null 2>&1 \
+    && chmod +x "$leg/docs/g.txt" && git -C "$leg" add docs/g.txt \
+    && git -C "$leg" -c core.hooksPath=/dev/null -c user.name=leg -c user.email=leg@example.invalid commit -q --no-verify -m "chmod g on the branch" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: could not commit chmod +x on a branch in a linked worktree"
+  rc=0; out="$( cd "$leg" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "land g's bit" docs/g.txt 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(g) the call from the branch worktree exited $rc, want 0: $(printf '%s' "$out" | grep -v '^NOTE: CODE_GLOBS' | tr '\n' '|' | cut -c1-240)"
+  _rcx_mode docs/g.txt
+  [ "$mode" = 100755 ] || cf "(g) a chmod +x the branch committed left docs/g.txt as $mode on the trunk, want 100755"
+  git -C "$SB_WORK" config core.fileMode false
+  git -C "$SB_WORK" update-index --chmod=+x docs/f.txt
+  _rcx_land e "chmod f in the index" docs/f.txt; _rcx_mode docs/f.txt
+  [ "$mode" = 100755 ] || cf "(e) under core.fileMode=false, after update-index --chmod=+x alone the trunk records docs/f.txt as $mode, want 100755"
+  out="$( { git -C "$cl" pull -q --ff-only origin "$SB_TRUNK" && git -C "$cl" rm -q docs/h.txt \
+    && git -C "$cl" -c user.name=other -c user.email=other@example.invalid commit -q --no-verify -m "delete h elsewhere" \
+    && git -C "$cl" push -q origin "$SB_TRUNK"; } 2>&1 )" || _fixture_die "${FUNCNAME[0]}: could not delete docs/h.txt from another clone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  _rcx_land h "land h again" docs/h.txt; _rcx_mode docs/h.txt
+  [ "$mode" = 100755 ] || cf "(h) under core.fileMode=false, a 100755 file landed again after the trunk deleted it records as ${mode:-absent}, want 100755"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A DIRECTORY GIVEN TO register-commit.sh IS REFUSED WITH A LISTING ROUTE, AND THE ROUTE LISTS THE FILES CHANGED IN IT.
 #   The refusal said only "name the files inside it that you changed", so an unattended leg had to guess how to list them. The
 #   directory is not expanded (each path keeps its own checks); the Next names a read-only command the unattended profile allows.
