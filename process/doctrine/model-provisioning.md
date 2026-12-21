@@ -103,7 +103,7 @@ write what you find into your § B.2 with the date you checked.**
    `--class` writes one class's pin(s) and ladder row and leaves the untyped-leg fallback alone, on purpose.
    A parked role's pin is outside the ladder and the arm, and is edited by hand. Editing any other pin or the table by hand is how they drift. `check-board.sh` arm `[s]` reports a pin that
    disagrees with its ladder cell (or, where the cell is unfilled, with what `set-models.sh` last wrote). It also counts the
-   ladder rows still unfilled, and ticks only over fields it compared.
+   ladder rows still unfilled, and ticks only over fields it compared. A running session keeps the pins it started with: a rewrite takes effect at the next session.
 
 ---
 
