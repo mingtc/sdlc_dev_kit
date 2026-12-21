@@ -143,19 +143,58 @@ kit_decision_register_live() {
   LC_ALL=C _kit_reg_run grep -E "^${mark}${shape}([[:space:]]|\$)" "$file" 2>/dev/null | LC_ALL=C _kit_reg_run grep -oE "^${mark}${shape}" | _kit_reg_run sed "s|^${mark}||" || true
 }
 
+# KIT_MD_INLINE_COMMENT_AWK — awk functions shared by the comment readers that strip a '<!--' span: check-board.sh's
+#   (g2) and (g6), and kit_decision_register_retired below. kit_md_inline_closes(<line>) says whether a '<!--' with
+#   no close after it on <line>, the current record of FILENAME, opens an inline comment. CommonMark lets one run over
+#   the lines of its paragraph, so it does when a '-->' or '--!>' comes on a later line before the paragraph ends: a
+#   blank line, or a line that starts a block able to interrupt a paragraph (an ATX heading, a fence, a thematic break
+#   or setext underline, a list item, an HTML block of kinds 1 to 6, a block quote unless <line> is in one, whose '>'
+#   lines continue it). A heading is one line, so a '<!--' in one closes on it or not at all. Otherwise CommonMark
+#   shows the '<!--' as text. The caller decides first whether the '<!--' opens its line (an HTML block, which runs
+#   to its close) or sits on a line of an HTML block (text). The lines ahead are re-read from FILENAME, so a caller
+#   reads a file, never stdin; it runs only for such a '<!--', which is rare.
+KIT_MD_INLINE_COMMENT_AWK='
+function kit_md_interrupts(s,   l) {
+  if (s ~ /^[ \t]*$/ || s ~ /^ ? ? ?(#+([ \t]|$)|```|~~~|>)/) return 1
+  if (s ~ /^ ? ? ?(=+|-+)[ \t]*$/ || s ~ /^ ? ? ?(\*[ \t]*\*[ \t]*\*[ \t*]*|_[ \t]*_[ \t]*_[ \t_]*)$/) return 1
+  if (s ~ /^ ? ? ?([-*+]|1[.)])[ \t]+[^ \t]/) return 1
+  l = tolower(s); sub(/^ ? ? ?/, "", l)
+  return (l ~ /^<(script|pre|style|textarea)([ \t>]|$)/ || l ~ /^<!--/ || l ~ /^<\?/ || l ~ /^<![a-z]/ || l ~ /^<!\[cdata\[/ \
+    || l ~ /^<\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ \t]|\/?>|$)/)
+}
+function kit_md_inline_closes(line,   q, ln, k, f) {
+  q = (line ~ /^ ? ? ?>/); while (line ~ /^ ? ? ?>/) sub(/^ ? ? ?> ?/, "", line)
+  if (line ~ /^ ? ? ?#+([ \t]|$)/) return 0
+  k = 0; f = 0
+  while ((getline ln < FILENAME) > 0) {
+    if (++k <= FNR) continue
+    sub(/\r$/, "", ln)
+    if (q && ln ~ /^ ? ? ?>/) while (ln ~ /^ ? ? ?>/) sub(/^ ? ? ?> ?/, "", ln)
+    if (kit_md_interrupts(ln)) break
+    if (ln ~ /--!?>/) { f = 1; break }
+  }
+  close(FILENAME); return f
+}
+'
+
 # kit_decision_register_retired <file> <id-shape>
 #   Echoes, one per line, every id retired under "## Retired ids" — HTML comment spans stripped
 #   first (the shipped register names example ids inside one; '<!-->' and '<!--->' are whole,
 #   empty comments that close where they open, a comment closes at '-->' or '--!>', and a '<!--' with no close after
-#   it opens one only at its line's start, up to 3 spaces in with no comment before it, where CommonMark opens an HTML
-#   block: elsewhere CommonMark shows it, and the row it holds or that follows retires its id), anchored on the row's
-#   FIRST backticked id (a retired row names its live successor in the same sentence).
+#   it on its line opens one at its line's start, up to 3 spaces in with no comment before it, where CommonMark opens an
+#   HTML block, or inline where a close follows within its paragraph (KIT_MD_INLINE_COMMENT_AWK above); elsewhere
+#   CommonMark shows it, and the row it holds or that follows retires its id), anchored on the row's FIRST backticked
+#   id (a retired row names its live successor in the same sentence).
 # ALWAYS RETURNS 0 — see kit_decision_register_live.
 kit_decision_register_retired() {
   local file="$1" shape="$2" _kit_reg_what="${_kit_reg_label:-$1}"
   [ -f "$file" ] || return 0
-  _kit_reg_run sed -n '/^## Retired ids/,/^## /{ /^## Retired ids/d; /^## /d; p; }' "$file" 2>/dev/null \
-    | LC_ALL=C _kit_reg_run awk 'BEGIN{c=0} { line=$0; wasc=c; op=0
+  # The section is cut here, not by a sed in front: the inline-comment test re-reads the file for the lines ahead.
+  LC_ALL=C _kit_reg_run awk "$KIT_MD_INLINE_COMMENT_AWK"'BEGIN{c=0}
+          /^## Retired ids/ && !sec { sec=1; next }
+          sec && /^## / { sec=0; next }
+          !sec { next }
+          { line=$0; wasc=c; op=0; blk=(c && cb) || (!c && $0 ~ /^ ? ? ?<!--/)
             while (1) {
               if (c) { if (!match(line,/--!?>/)) { line=""; break }
                        line=substr(line,RSTART+RLENGTH); c=0; continue }
@@ -163,9 +202,10 @@ kit_decision_register_retired() {
               rest=substr(line,i+4); line=substr(line,1,i-1)
               if (rest ~ /^-?>/) { line=line substr(rest,(substr(rest,1,1)==">") ? 2 : 3); op=1; continue }
               if (match(rest,/--!?>/)) { line=line substr(rest,RSTART+RLENGTH); op=1; continue }
-              if (wasc || op || line !~ /^ ? ? ?$/) { line=line "<!--" rest; break }
-              c=1; break }
-            print line }' \
+              if (!wasc && !op && line ~ /^ ? ? ?$/) { c=1; cb=1; break }
+              if (!blk && kit_md_inline_closes($0)) { c=1; cb=0; break }
+              line=line "<!--" rest; break }
+            print line }' "$file" 2>/dev/null \
     | _kit_reg_run grep -oE "^[[:space:]]*\`${shape}\`" \
     | _kit_reg_run grep -oE "$shape" || true
 }
