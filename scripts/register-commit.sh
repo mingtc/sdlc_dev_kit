@@ -29,7 +29,8 @@
 #
 #   <path>...   One or more paths, relative to your checkout's root, whose CURRENT ON-DISK
 #               CONTENT (tracked or not, staged or not — this reads the working tree, not the
-#               index) is what lands. A path absent from your checkout but present on the trunk
+#               index) is what lands, with an executable bit you changed against your HEAD (the
+#               bit `git add` would record: the index's under core.fileMode=false). A path absent from your checkout but present on the trunk
 #               is REFUSED unless the call passes --delete. Every path must be metadata: this
 #               script does not itself check the code-vs-metadata split (your adapter's own list
 #               does that); it is the route for the metadata side, not a bypass for the code side.
@@ -639,16 +640,42 @@ _rc_rollback() {
     fi
   done
 }
+# THE EXECUTABLE BIT is carried where the caller changed it: the bit its `git add` would record (the file's under
+# core.fileMode=true, the index's under false) against its HEAD copy's. A bit the caller did not change is the
+# trunk's: a checkout cut before the trunk changed it would otherwise put the old one back. A plain `cp` keeps
+# an existing file's mode, so the bit is set on the copy and in the index, whatever core.fileMode says.
+_rc_fm="$(git -C "$CALLER_ROOT" config --bool core.fileMode 2>/dev/null || echo true)"
+_rc_mode_of() {   # <repo> <tree-ish> <rel> — the mode that tree records for <rel>, or nothing
+  local m; m="$(git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null)"; printf '%s' "${m%% *}"
+}
+_rc_want_mode() {   # <rel> — prints 100755 or 100644 when the caller changed the bit (or adds the file), else nothing
+  local c h
+  if [ "$_rc_fm" = false ]; then
+    c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
+    [ "$c" = 100755 ] || c=100644
+  elif [ -x "$CALLER_ROOT/$1" ]; then c=100755; else c=100644; fi
+  h="$(_rc_mode_of "$CALLER_ROOT" HEAD "$1")"
+  case "$h" in
+    100644|100755) [ "$c" = "$h" ] || printf '%s' "$c" ;;
+    '') [ -e "$KWT/$1" ] || [ -L "$KWT/$1" ] || printf '%s' "$c" ;;
+  esac
+  return 0
+}
 for rel in "${PATHS[@]}"; do
   src="$CALLER_ROOT/$rel"
   dst="$KWT/$rel"
   if [ -e "$src" ]; then
+    want="$(_rc_want_mode "$rel")"
     if [ -f "$dst" ] && cmp -s "$src" "$dst" 2>/dev/null; then
-      continue   # identical — nothing to carry for this path
+      # identical bytes — nothing to carry for this path, unless the caller changed its bit
+      [ -n "$want" ] && [ "$want" != "$(_rc_mode_of "$KWT" HEAD "$rel")" ] || continue
     fi
     if [ ! -e "$dst" ] && [ ! -L "$dst" ]; then CREATED+=("$rel"); fi
     CHANGED+=("$rel")   # before the copy, so a copy that dies half-way is undone with the rest
-    if ! { mkdir -p "$(dirname "$dst")" && cp "$src" "$dst" && git -C "$KWT" add -- "$rel"; }; then
+    _rc_x=""; case "$want" in 100755) _rc_x=+x ;; 100644) _rc_x=-x ;; esac
+    if ! { mkdir -p "$(dirname "$dst")" && cp "$src" "$dst" && { [ -z "$_rc_x" ] || chmod "$_rc_x" "$dst"; } \
+           && git -C "$KWT" add -- "$rel" \
+           && { [ -z "$_rc_x" ] || GIT_LITERAL_PATHSPECS=1 git -C "$KWT" update-index --chmod="$_rc_x" -- "$rel"; }; }; then
       _rc_rollback
       kit_refuse 1 register-stage-failed \
         "Error: could not stage '$rel' in the kanban worktree (the reason is printed above)." \
