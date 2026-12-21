@@ -419,9 +419,10 @@ _qav_ac_ids_then() {
 # text of the item that holds it (past column 0 outside any item), a tab counting to the next multiple of four;
 # one indented further is indented code or a paragraph's continuation, literal text that hides nothing below it,
 # and so is one with no '-->' after it that follows other text or a '-->' on its line (a line on which a comment
-# closes ends any HTML block there). The gate never hides a line a reader sees (the owner's ruling on following
-# CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's rule) and the frontmatter pass unchanged, so a '<!--'
-# in code opens no comment, and a fence inside a comment opens nothing.
+# closes ends any HTML block there). '<!-->' and '<!--->' are whole, empty comments, as CommonMark and a browser read
+# them: each is cut where it stands, closes on its own line, and opens nothing. The gate never hides a line a reader
+# sees (the owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's rule) and the
+# frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens nothing.
 _qav_cut_comments() {
   LC_ALL=C awk "$_QAV_FENCE_FN"'
     function lead(s) { s = detab(s); match(s, /^ */); return RLENGTH }
@@ -432,6 +433,8 @@ _qav_cut_comments() {
         if (incom) { ci = index(cl, "-->"); if (!ci) break; cl = substr(cl, ci + 3); incom = 0; closed = 1; continue }
         ci = index(cl, "<!--")
         if (!ci) { co = co cl; break }
+        ce = (substr(cl, ci + 4, 1) == ">" ? 5 : (substr(cl, ci + 4, 2) == "->" ? 6 : 0))
+        if (ce) { co = co substr(cl, 1, ci - 1); cl = substr(cl, ci + ce); closed = 1; continue }
         cr = substr(cl, ci + 4); cp = substr(cl, 1, ci - 1)
         if (!index(cr, "-->")) {
           if (closed || cp !~ /^[ \t]*$/) { co = co cl; break }
@@ -850,7 +853,8 @@ _qav_ruling_events() {
     case "$path" in "$chan_dir"/*) : ;; *) printf 'BAD %s\n' "${path} is not in the question channel PROJECT.md declares (${chan_dir}/): a ruling answers a question asked there"; continue ;; esac
     body="$(git -C "$repo" show "${trunk}:${path}" 2>/dev/null || true)"
     rm -f "$tmp"/q.* "$tmp/unclosed"
-    # split at the heading scripts/ask.sh writes; a `<!-- -->` span is dropped first, so a Parks line quoted inside one is no line.
+    # split at the heading scripts/ask.sh writes; a `<!-- -->` span is dropped first, so a Parks line quoted inside one is no line
+    # ('<!-->' and '<!--->' are whole, empty comments: they close where they open).
     # A `<!--` with no `-->` after it would drop every line below it (the Answer block among them), where the board's answer reader
     # (kit_answer_state), which strips no comment, reads them: the file is refused by name instead (`unclosed`), so the two never disagree.
     printf '%s\n' "$body" | LC_ALL=C awk -v dir="$tmp" '
@@ -858,7 +862,9 @@ _qav_ruling_events() {
         while (1) {
           if (incom) { p = index(line, "-->"); if (!p) { line = ""; break }; line = substr(line, p + 3); incom = 0 }
           p = index(line, "<!--"); if (!p) { out = out line; break }
-          out = out substr(line, 1, p - 1); line = substr(line, p + 4); incom = 1 }
+          out = out substr(line, 1, p - 1); line = substr(line, p + 4)
+          if (line ~ /^-?>/) { line = substr(line, (substr(line, 1, 1) == ">") ? 2 : 3); continue }
+          incom = 1 }
         line = out
         if (line ~ /^# Question from /) { nb++; f = dir "/q." nb }
         if (nb > 0) print line > f }
@@ -1299,8 +1305,10 @@ kit_qa_verdict_check() {
 
   # ONE TABLE. Both readers take the first '## QA Verdict' and stop at a heading, so a second table was read in part or not at all,
   # whatever it said. Counted on the raw lines, as both readers read them: a fenced or commented heading counts too (fails closed).
-  # A heading at any level whose text starts 'QA Verdict' counts ('### QA Verdict', '## QA Verdict (re-review)'): the readers stop
-  # before such a table, or (lib/agent-record.sh's, before it read the exact heading too) took it for the section.
+  # A heading at any level whose text starts 'QA Verdict' counts ('### QA Verdict', '## QA Verdict (re-review)'). Under another `## `
+  # heading the table went unread (the readers stop at that heading; lib/agent-record.sh's, before it read the exact heading too, could
+  # take it for the section). A `### QA Verdict` nested in the section was read in full with the first table, and is refused now too:
+  # fail-closed, and the Next says how to keep one table.
   _qav_heads="$(LC_ALL=C awk '/^#+[ \t]+QA Verdict/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
   case "$_qav_heads" in
     *,*) kit_refuse 1 qa-verdict-heading-duplicate \

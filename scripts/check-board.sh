@@ -1671,10 +1671,17 @@ else
         return substr(t, 1, 1) == fch && length(t) >= flen
       }
       {
-        line = $0
-        while ((cs = index(line, "<!--")) > 0 && (ce = index(substr(line, cs + 4), "-->")) > 0) line = substr(line, 1, cs - 1) substr(line, cs + ce + 6)
-        if (inc) { if (match(line, /-->/)) { sub(/^.*-->/, "", line); inc = 0 } else next }
-        if (match(line, /<!--/)) { sub(/<!--.*$/, "", line); inc = 1 }
+        # HTML comments: every span goes, an unclosed one runs to the next -->, and a line wholly inside one is no line.
+        # <!--> and <!---> are whole, empty comments.
+        line = ""; rest = $0; wasinc = inc; left = 0
+        while (rest != "") {
+          if (inc) { cs = index(rest, "-->"); if (!cs) break; rest = substr(rest, cs + 3); inc = 0; left = 1; continue }
+          cs = index(rest, "<!--"); if (!cs) { line = line rest; break }
+          line = line substr(rest, 1, cs - 1); rest = substr(rest, cs + 4)
+          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); continue }
+          inc = 1
+        }
+        if (wasinc && !left) next
         if (fence) { if (fence_close(line)) fence = 0; else held[++nh] = line; next }
         if (fence_open(line)) { fence = 1; nh = 0; next }
         print spans(line)
@@ -2071,11 +2078,13 @@ else
       END { if (!said) print "S " ns + 0 }
       {
         sub(/\r$/, ""); raw = $0; line = ""; rest = raw
-        # HTML comments: every span goes, and an unclosed one runs to the next -->.
+        # HTML comments: every span goes, and an unclosed one runs to the next -->. <!--> and <!---> are whole, empty ones.
         while (rest != "") {
           if (inc) { k = index(rest, "-->"); if (!k) break; rest = substr(rest, k + 3); inc = 0; line = line " "; continue }
           k = index(rest, "<!--"); if (!k) { line = line rest; break }
-          line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4); inc = 1
+          line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4)
+          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); line = line " "; continue }
+          inc = 1
         }
         # FENCES ARE MATCHED BY SHAPE: a closer is the opener char, at least as long, nothing else.
         isf = 0

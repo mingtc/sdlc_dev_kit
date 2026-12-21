@@ -163,7 +163,11 @@ case_read_verdict_names_the_deferred_landing() {
 #       and with --check it exits 0;
 #   (c) --branch=<ref> after the id, a remote-tracking ref: would ACCEPT, read at that ref;
 #   (d) --branch <ref> naming no commit: refused read-verdict-branch-unresolved (exit 1), with a Next;
-#   (e) --branch on a card whose branch: is n/a: refused the same.
+#   (e) --branch on a card whose branch: is n/a: refused the same;
+#   (g) an empty <ref> (`--branch=`, `--branch ''`): a usage error (exit 2) naming it, never a silent read of the branch: line;
+#   (h) `--branch <id> <id>`: a usage error that says an id-shaped <ref> needs --branch=<ref>;
+#   (f) the local branch deleted, the pushed one kept: refused read-verdict-branch-unresolved, as the landing refuses branch-not-found
+#       (it reads the local branch only), with a Next naming both routes: create it from the remote, or --branch origin/<b>.
 # =============================================================================
 case_read_verdict_branch_reads_the_table_as_the_landing_does() {
   cf_reset
@@ -214,6 +218,26 @@ case_read_verdict_branch_reads_the_table_as_the_landing_does() {
   [ "$rc" -eq 1 ] || cf "(e) --branch on a card with no branch: exit $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   grep -q 'refusal=read-verdict-branch-unresolved' "$SB_TMP"/rec-e/*.tsv 2>/dev/null || cf "(e) no refusal=read-verdict-branch-unresolved record"
 
-  finish "read-verdict.sh --branch reads code at the branch tip and records at the trunk, as the landing does: a deferred table it would REFUSE without the flag (a) reads ACCEPT at the card's branch with 'read at <branch>@<sha>' and no deferred note (b), or at a <ref> given after the id (c); a ref naming no commit (d) and a card with no branch (e) are refused read-verdict-branch-unresolved"
+  local ea
+  for ea in "--branch=" "--branch|"; do
+    if [ "$ea" = "--branch=" ]; then out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh --branch= "$id" 2>&1 )"; rc=$?
+    else out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh --branch '' "$id" 2>&1 )"; rc=$?; fi
+    [ "$rc" -eq 2 ] || cf "(g) an empty <ref> ($ea): exit $rc, want the usage error's 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    case "$out" in *"empty <ref>"*) : ;; *) cf "(g) an empty <ref> ($ea) is not named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  done
+
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh --branch "$id" "$id" 2>&1 )"; rc=$?
+  [ "$rc" -eq 2 ] || cf "(h) --branch <id> <id>: exit $rc, want 2"
+  case "$out" in *"--branch=<ref>"*) : ;; *) cf "(h) the usage error does not say an id-shaped <ref> needs --branch=<ref>: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+
+  git -C "$SB_WORK" branch -q -D "$br" >/dev/null 2>&1
+  git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null 2>&1 && _fixture_die "case_read_verdict_branch_reads_the_table_as_the_landing_does: (f) the local branch was not deleted"
+  git -C "$SB_WORK" rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null 2>&1 || _fixture_die "case_read_verdict_branch_reads_the_table_as_the_landing_does: (f) the pushed branch is gone"
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-f" ./scripts/read-verdict.sh --branch "$id" 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] || cf "(f) --branch with only the pushed branch: exit $rc, want 1 (the landing reads the local branch only): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -q 'refusal=read-verdict-branch-unresolved' "$SB_TMP"/rec-f/*.tsv 2>/dev/null || cf "(f) no refusal=read-verdict-branch-unresolved record"
+  case "$out" in *"git fetch origin '$br:$br'"*"--branch origin/$br $id"*) : ;; *) cf "(f) the Next does not name both routes (create the local branch, or --branch origin/<b>): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+
+  finish "read-verdict.sh --branch reads code at the branch tip and records at the trunk, as the landing does: a deferred table it would REFUSE without the flag (a) reads ACCEPT at the card's branch with 'read at <branch>@<sha>' and no deferred note (b), or at a <ref> given after the id (c); a ref naming no commit (d), a card with no branch (e) and a branch only the remote has (f) are refused read-verdict-branch-unresolved, and an empty <ref> (g) or an id-shaped one (h) is a usage error that says so"
   teardown
 }
