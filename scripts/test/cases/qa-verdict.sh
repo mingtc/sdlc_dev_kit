@@ -349,7 +349,7 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   perl -0pi -e 's/^## QA Verdict[ \t]*\n/## QA Verdict (draft)\n\nnot the table\n\n## QA Verdict\n/m' "$f"
   grep -qF '## QA Verdict (draft)' "$f" || _fixture_die "${FUNCNAME[0]}: (c) the draft heading was not planted"
   git -C "$SB_WORK" add -A progress >/dev/null 2>&1; sbcommit -m "a draft heading" --quiet >/dev/null 2>&1
-  out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/lib/agent-record.sh; _kit_agent_verdict_section "$1" HEAD "$2" progress/dev_complete' _ "$SB_WORK" "$id" 2>&1 )"
+  out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/lib/agent-record.sh; _kit_agent_verdict_section "$1" HEAD "$2" progress' _ "$SB_WORK" "$id" 2>&1 )"
   case "$out" in "## QA Verdict"$'\n'*) : ;; *) cf "(c) the agent check's section reader does not start at the exact '## QA Verdict' heading: $(_qr_one)" ;; esac
   case "$out" in *"(draft)"*|*"not the table"*) cf "(c) the agent check's section reader took '## QA Verdict (draft)' for the section: $(_qr_one)" ;; esac
   git -C "$SB_WORK" reset -q --hard HEAD~1 >/dev/null 2>&1; cmp -s "$f" "$SB_TMP/qr-keep.md" || _fixture_die "${FUNCNAME[0]}: (c) the card was not restored after the draft-heading row"

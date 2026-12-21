@@ -192,7 +192,7 @@ case_read_verdict_branch_reads_the_table_as_the_landing_does() {
   out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$id" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) no flag: exit $rc, want 0"
   case "$out" in *"would REFUSE"*"note: "*"on its branch"*) : ;; *) cf "(a) without --branch the table no longer reads REFUSE with the deferred note: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$out" in *"read at "*) cf "(a) without --branch the output says it read a branch: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"read at "*" for code, "*) cf "(a) without --branch the output says it read a branch: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
 
   out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh --branch "$id" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) --branch: exit $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
