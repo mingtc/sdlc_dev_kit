@@ -320,7 +320,7 @@ columns and never the cards.*
 
 ### Changed
 
-- **`register-commit.sh` given a directory now says how to list the files in it that you changed**: `git status --short -uall -- '<dir>'`, then name each one. It refuses as before and still lands only the files named. Nothing to do.
+- **`register-commit.sh` given a directory now says how to list the files in it that you changed**: `git status --porcelain -uall -- ':/<dir>'`, then name each one. It refuses as before and still lands only the files named. Nothing to do.
 - **`finish-pr.sh` given an option before the issue id now says the id comes first**, showing the option after it (`finish-pr.sh <ISSUE-ID> --worktree …`). It refuses as before. Nothing to do.
 - **A `\"` inside the quoted note of an `artifact` or `ruling` QA Verdict row is now part of the note, as it already was in a `path:line` quote.** The landing read the first `\"` as the end of the note and refused the cell as "not a hex blob sha", with a Next that says to put the note in double quotes, which it was. Nothing to do.
 - **A landing's push the remote rejects in words the kit does not know is refused `landing-push-failed` when the trunk has not moved, not `landing-push-raced`.** The landing reads a rejection as a lost race only when a fresh fetch shows the trunk moved; a server hook or policy that rejects the push of an unmoved trunk now stops with git's own words and the push as the operator's act, where the race's re-run would have been refused the same way.

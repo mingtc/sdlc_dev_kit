@@ -315,12 +315,13 @@ case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
 #   The refusal said only "name the files inside it that you changed", so an unattended leg had to guess how to list them. The
 #   directory is not expanded (each path keeps its own checks); the Next names a read-only command the unattended profile allows.
 #   (a) a directory holding an unchanged file, an edited one and a new one: refused register-path-is-directory, exit 1, nothing
-#       landed, and the Next names `git status --short -uall -- '<dir>'`;
-#   (b) that command, run as printed, lists the edited and the new file and not the unchanged one.
+#       landed, and the Next names `git status --porcelain -uall -- ':/<dir>'`;
+#   (b) that command, run as printed, lists the edited and the new file and not the unchanged one;
+#   (c) the same command run from a subdirectory lists the same paths, from the checkout's root, as register-commit.sh takes them.
 # =============================================================================
 case_register_commit_directory_refusal_names_a_listing_route() {
   cf_reset
-  local L="register-commit.sh refuses a directory (register-path-is-directory) with a Next naming git status --short -uall -- '<dir>', landing nothing, and that command lists the files changed in it"
+  local L="register-commit.sh refuses a directory (register-path-is-directory) with a Next naming git status --porcelain -uall -- ':/<dir>', landing nothing, and that command lists the files changed in it, from the checkout's root wherever it is run"
   make_sandbox
   local d="dev/evidence/$SB_PREFIX-970" out rc rec="$SB_TMP/rec-dir" route
   mkdir -p "$SB_WORK/$d"
@@ -332,7 +333,7 @@ case_register_commit_directory_refusal_names_a_listing_route() {
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role QA --message "land the evidence" "$d" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(a) a directory landed or was refused with exit $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   grep -q 'refusal=register-path-is-directory' "$rec"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=register-path-is-directory: $(cat "$rec"/*.tsv 2>/dev/null | cut -c1-200)"
-  route="git status --short -uall -- '$d'"
+  route="git status --porcelain -uall -- ':/$d'"
   printf '%s\n' "$out" | grep -E '^Next:' | grep -F -- "$route" >/dev/null \
     || cf "(a) the Next: line does not name the listing route $route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_has_path "$d/new.txt" && cf "(a) the refused call landed $d/new.txt"
@@ -341,6 +342,10 @@ case_register_commit_directory_refusal_names_a_listing_route() {
   case "$out" in *"$d/edited.txt"*) : ;; *) cf "(b) the printed route does not list the edited file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   case "$out" in *"$d/new.txt"*) : ;; *) cf "(b) the printed route does not list the new file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   case "$out" in *"$d/same.txt"*) cf "(b) the printed route lists the unchanged file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  out="$( cd "$SB_WORK/dev" && eval "$route" 2>&1 )"
+  case "$out" in *"../"*) cf "(c) from a subdirectory the printed route lists paths relative to it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *" $d/edited.txt"*) : ;; *) cf "(c) from a subdirectory the printed route does not list the edited file from the root: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  case "$out" in *"?? $d/new.txt"*) : ;; *) cf "(c) from a subdirectory the printed route does not list the new file from the root: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   finish "$L"
   teardown
 }
