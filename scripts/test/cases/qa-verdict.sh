@@ -902,7 +902,43 @@ case_finish_pr_qa_verdict_pointer_unresolved_refuses() {
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-d" "$SB_WORK/scripts/finish-pr.sh" "$idd" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(d) the ratio written without the bare colon was still refused (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
 
-  finish "finish-pr.sh refuses a landing whose QA Verdict table has a path:line pointer that does not resolve at the revision being landed — the file absent (a) or the line past the file's length (b) — with a refusal=qa-verdict-pointer-unresolved record; a number written with a colon (c) is refused the same, and only its Next says how to write it, which then lands (d)"
+  # (e) a word, a colon and digits in the prose (a CSS bottom:172px) is read as a pointer, bottom:172, a file at neither revision: refused, and
+  #     the Next names the token and the cure, as it does for (a)'s absent path. (f) CONTROL: the colon dropped, it lands. (g) a record the
+  #     trunk took after the branch was cut, read at the tip (the sandbox's CODE_GLOBS is empty): refused, but a file at the trunk, so no cure.
+  local ide="$SB_PREFIX-680" idf="$SB_PREFIX-681" idg="$SB_PREFIX-682" cure="drop the colon"
+  for x in "$ide:bottom:172px" "$idf:bottom 172px"; do
+    seed_issue dev_complete "${x%%:*}" css chore "A row whose prose carries a CSS length" "feature/${x%%:*}-work"
+    fx="$SB_WORK/progress/dev_complete/${x%%:*}-css.md"
+    KIT_CSS="${x#*:}" perl -i -pe 's/^(\| AC1 \| PASS \| test \| .*") \|$/$1 at $ENV{KIT_CSS} |/' "$fx"
+    grep -qF "at ${x#*:} |" "$fx" || _fixture_die "case_finish_pr_qa_verdict_pointer_unresolved_refuses: the CSS row was not planted in ${x%%:*}"
+  done
+  seed_issue dev_complete "$idg" late chore "A row citing a record the trunk took late" "feature/$idg-work"
+  perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/| AC1 | PASS | file:line | late-record.txt:1 "a record the trunk took late" |/' "$SB_WORK/progress/dev_complete/$idg-late.md"
+  grep -qF 'late-record.txt:1' "$SB_WORK/progress/dev_complete/$idg-late.md" || _fixture_die "case_finish_pr_qa_verdict_pointer_unresolved_refuses: (g) the late-record row was not planted"
+  publish_sandbox
+  seed_branch "$ide" work CHANGE680E.txt
+  seed_branch "$idf" work CHANGE681F.txt
+  seed_branch "$idg" work CHANGE682G.txt
+  printf 'a record the trunk took late\n' > "$SB_WORK/late-record.txt"
+  git -C "$SB_WORK" add late-record.txt >/dev/null 2>&1; sbcommit -m "[QA] $idg: a late record" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" cat-file -e "origin/$SB_TRUNK:late-record.txt" 2>/dev/null \
+    || _fixture_die "case_finish_pr_qa_verdict_pointer_unresolved_refuses: (g) the late record is not on the trunk"
+
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-e" "$SB_WORK/scripts/finish-pr.sh" "$ide" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(e) a CSS length read as a path:line token — finish-pr.sh exited 0"
+  case "$out" in *"Next:"*"bottom:172 names a file at neither"*"$cure"*) : ;; *) cf "(e) the Next does not name bottom:172 as a file at neither revision with the cure: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-700)" ;; esac
+  case "$out" in *"$num"*) cf "(e) a word token is told how to write a number $num" ;; esac
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a3" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )" || true
+  case "$out" in *"test/does-not-exist.test.js:1 names a file at neither"*) : ;; *) cf "(a) the Next does not name the absent path as a file at neither revision: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-f" "$SB_WORK/scripts/finish-pr.sh" "$idf" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(f) the CSS length written without the colon was still refused (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-g" "$SB_WORK/scripts/finish-pr.sh" "$idg" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(g) control: a pointer to a record only the trunk holds, read at the tip, landed"
+  case "$out" in *"late-record.txt:1"*) : ;; *) cf "(g) control: the refusal does not name late-record.txt:1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"$cure"*) cf "(g) a pointer to a file the trunk holds is told to drop the colon: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+
+  finish "finish-pr.sh refuses a landing whose QA Verdict table has a path:line pointer that does not resolve at the revision being landed — the file absent (a) or the line past the file's length (b) — with a refusal=qa-verdict-pointer-unresolved record; a number written with a colon (c) is refused the same, and only its Next says how to write it, which then lands (d); a word, a colon and digits (e), like an absent path (a), is named in the Next as a file at neither revision with the cure, which then lands (f), and a file the trunk holds is not (g)"
   teardown
 }
 

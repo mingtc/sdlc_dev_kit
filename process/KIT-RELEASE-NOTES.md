@@ -322,6 +322,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **The landing's unresolved-pointer refusal names prose read as a pointer.** A word, a colon and digits outside a verdict row's double quotes, such as the CSS `bottom:172px`, is read as the pointer `bottom:172`. When its path is a file at neither the revision landed nor the trunk, `qa-verdict-pointer-unresolved`'s Next now names it and the cure: put the prose inside the quotes or drop the colon. `.claude/roles/qa.md` step 4 says so.
 - **A before/after comparison takes its "before" from a state the change never ran in.** `.claude/roles/dev.md` (binding-gate evidence) says the handoff states how the before was made; `.claude/roles/qa.md` says a before of unstated making is re-taken. Nothing to do unless your handoffs record a before taken from a tree your own change had touched.
 - **Two role rules are now written down.** `.claude/roles/dev.md` step 5: in a new worktree run the declared `POST_MERGE_PREP` and never symlink the main checkout's dependency directory into it. `.claude/roles/orchestrator.md`: a brief never asks a leg for a screenshot (ask for element rects or probe output). Nothing to do.
 - **`register-commit.sh` given a directory now says how to list the files in it that you changed**: `git status --porcelain -uall -- ':/<dir>'`, then name each one. It refuses as before and still lands only the files named. Nothing to do.
