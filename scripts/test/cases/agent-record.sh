@@ -267,15 +267,24 @@ _ar_landing() {
   AR_OUT="$( cd "$runin" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" ${AR_ARGS[@]+"${AR_ARGS[@]}"} 2>&1 )"; AR_RC=$?
 }
 
+_ar_ev() {   # <id> — in $SB_WORK: the probe log committed on the card's branch and pushed, then back to the trunk
+  git checkout -q "feature/$1-agentcheck" && mkdir -p "dev/evidence/$1" && echo "probe output" > "dev/evidence/$1/AC1-probe.log" \
+    && git add "dev/evidence/$1/AC1-probe.log" && MSG_OK=1 git commit -q -m "[QA] $1: probe output" \
+    && git push -q origin "feature/$1-agentcheck"
+  git checkout -q "$SB_TRUNK"
+}
 # _ar_qa_evidence_on_branch <id> — agent-qa-2 in sess-x commits a probe log under dev/evidence/<id>/ on the card's branch and pushes it.
 _ar_qa_evidence_on_branch() {
-  _ar_ev() {
-    git checkout -q "feature/$1-agentcheck" && mkdir -p "dev/evidence/$1" && echo "probe output" > "dev/evidence/$1/AC1-probe.log" \
-      && git add "dev/evidence/$1/AC1-probe.log" && MSG_OK=1 git commit -q -m "[QA] $1: probe output" \
-      && git push -q origin "feature/$1-agentcheck"
-    git checkout -q "$SB_TRUNK"
-  }
   _ar_call agent-qa-2@sess-x "tu-ev-$1" _ar_ev "$1"
+}
+# _ar_qa_evidence_overlapped <id> — the same, while a call of agent-x in sess-x overlaps it, so both claim the evidence commit.
+_ar_qa_evidence_overlapped() {
+  local hook="$SB_WORK/scripts/hooks/agent-record.sh"
+  printf '{"session_id":"sess-x","tool_use_id":"tu-ov-q","agent_id":"agent-qa-2","cwd":"%s"}' "$SB_WORK" | "$hook" pre
+  printf '{"session_id":"sess-x","tool_use_id":"tu-ov-x","agent_id":"agent-x","cwd":"%s"}' "$SB_WORK" | "$hook" pre
+  ( cd "$SB_WORK" && _ar_ev "$1" ) >/dev/null 2>&1
+  printf '{"session_id":"sess-x","tool_use_id":"tu-ov-q","agent_id":"agent-qa-2","cwd":"%s"}' "$SB_WORK" | "$hook" post
+  printf '{"session_id":"sess-x","tool_use_id":"tu-ov-x","agent_id":"agent-x","cwd":"%s"}' "$SB_WORK" | "$hook" post
 }
 
 # =============================================================================
@@ -318,6 +327,18 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   AR_BEFORE_LAND=_ar_qa_evidence_on_branch _ar_landing "$id" agent-qa-2@sess-x agent-qa-2@sess-x
   [ "$AR_RC" -eq 1 ] || cf "(h) code and evidence by the verdict's agent: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
   case "$AR_OUT" in *"touches only dev/evidence/"*|*"Or drop those commits"*) cf "(h) the agent also committed code, yet the Next names only QA evidence on the branch" ;; esac
+  teardown
+
+  # (i) The evidence commit of (g) was claimed by two calls (the verdict's agent's and another's): the several-claimants refusal names
+  #     the same cause and keeps its own re-walk as the route.
+  id="$SB_PREFIX-898"
+  AR_BEFORE_LAND=_ar_qa_evidence_overlapped _ar_landing "$id" agent-dev-1@sess-x agent-qa-2@sess-x
+  [ "$(git -C "$SB_WORK" log --format=%s "feature/$id-agentcheck" -1)" = "[QA] $id: probe output" ] \
+    || _control_did_not_run "commit QA's evidence on the branch under two overlapping calls (the branch tip is not the evidence commit)"
+  [ "$AR_RC" -eq 1 ] || cf "(i) overlapped evidence commit: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
+  case "$AR_OUT" in *"one of the identities that claimed code commit"*) : ;; *) cf "(i) the refusal is not the several-claimants one: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$AR_OUT" in *"touches only dev/evidence/$id/"*"So: have an agent whose calls did not run while"*"Or drop those commits instead (the operator's act"*) : ;;
+    *) cf "(i) the several-claimants Next does not name QA's evidence on the branch, keep its re-walk and offer the drop as the operator's act" ;; esac
   teardown
 
   # (b) The session's own thread wrote both, in ONE session: refused.
