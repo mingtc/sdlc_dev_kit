@@ -3071,8 +3071,7 @@ case_finish_pr_qa_verdict_artifact_and_ruling_notes_may_carry_an_escaped_quote()
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idc-card.md" artifact "$ev/$idc/render.png $ok \"a \\\"b\\\" c\"; $ev/$idc/say.txt:1 \"say \\\"hi\\\" now\""
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idd-card.md" artifact "$ev/$idd/a\\\"b.png $ok"
   for id in "$ida" "$idc"; do mkdir -p "$SB_WORK/$ev/$id"; printf 'render one\n' > "$SB_WORK/$ev/$id/render.png"; done
-  mkdir -p "$SB_WORK/$ev/$idd"; printf 'render one\n' > "$SB_WORK/$ev/$idd/ab.png"
-  printf 'say "hi" now\n' > "$SB_WORK/$ev/$idc/say.txt"
+  printf 'say "hi" now\n' > "$SB_WORK/$ev/$idc/say.txt"; mkdir -p "$SB_WORK/$ev/$idd"; printf 'render one\n' > "$SB_WORK/$ev/$idd/ab.png"
   publish_sandbox
   for id in "$ida" "$idb" "$idc" "$idd"; do seed_branch "$id" work "CHANGE$id.txt"; done
   origin_has_path "$ev/$idd/ab.png" || _fixture_die "case_finish_pr_qa_verdict_artifact_and_ruling_notes_may_carry_an_escaped_quote: (d)'s file is not on the trunk"
