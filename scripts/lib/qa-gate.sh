@@ -1247,7 +1247,7 @@ _qav_read_verdict() {
 # ── kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>] ──────────────────────
 kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
-  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_num_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open="" _qav_ruling_malformed_pt=""
+  local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_num_bad="" _qav_word_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open="" _qav_ruling_malformed_pt=""
   local _qav_body _qav_ac_ids _qav_rows _qav_unclosed
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
   local _qav_noid=0 _qav_heads=""
@@ -1398,6 +1398,14 @@ kit_qa_verdict_check() {
               case "$_qav_ev_detail" in *"is a directory"*) _qav_dir_bad=1 ;; "the test name"*) _qav_name_bad=1 ;; esac
               # A token whose path is only digits and dots (a ratio 6.02:1, a time 10:30) is a number in the prose, not a pointer.
               case "${_qav_cur%%:*}" in ''|*[!0-9.]*) : ;; *[0-9]*) _qav_num_bad=1 ;; esac
+              # A word token whose path is a file at neither revision (a CSS bottom:172px reads bottom:172) is most often prose
+              # outside double quotes: its Next names the cure beside the route.
+              case "${_qav_cur%%:*}:${_qav_ev_detail}" in
+                *[!0-9.]*:"does not exist at "*)
+                  git -C "$repo" cat-file -e "${rev}:${_qav_cur%%:*}" 2>/dev/null \
+                    || git -C "$repo" cat-file -e "${trunk_rev}:${_qav_cur%%:*}" 2>/dev/null \
+                    || _qav_word_bad="${_qav_word_bad}${_qav_word_bad:+, }${_qav_cur}" ;;
+              esac
             fi
             ;;
           Q)
@@ -1559,9 +1567,10 @@ kit_qa_verdict_check() {
     [ -z "$_qav_ruling_wrongid" ] || _qav_artifact_next="${_qav_artifact_next}An answer block whose header names another question's id was pasted from that question: the principal answers this question in the block ask.sh wrote for it, whose header names this file's id. "
     [ -z "$_qav_ruling_malformed_pt" ] || _qav_artifact_next="${_qav_artifact_next}A \`**Parks card:**\` line names the card alone, to park it on every point, or the card and one point as \`<ID> (P<n>)\`: correct the line to one of those forms, land the file, and cite its new sha. "
     [ -z "$_qav_ruling_unlisted" ] || _qav_artifact_next="${_qav_artifact_next}A card parks only on points the question lists: correct its \`**Parks card:**\` line to one of them, or ask the point as a question of its own (./scripts/ask.sh). "
-    local _qav_name_next="" _qav_dir_next="" _qav_num_next=""
+    local _qav_name_next="" _qav_dir_next="" _qav_num_next="" _qav_word_next=""
     [ -z "$_qav_dir_bad" ] || _qav_dir_next="A pointer names a file, not a directory: cite the file inside it that shows the claim. "
     [ -z "$_qav_num_bad" ] || _qav_num_next="A number written with a colon outside double quotes, such as a ratio 4.5:1 or a time 10:30, is read as a path:line token: write it without the bare colon (4.5 to 1). "
+    [ -z "$_qav_word_bad" ] || _qav_word_next="Any word, a colon and digits outside double quotes is read as a path:line token, digits first (a CSS bottom:172px reads bottom:172), and ${_qav_word_bad} names a file at neither the revision landed nor the trunk: if it is prose, put it inside the row's double quotes or drop the colon (bottom 172px); if it is a pointer, correct its path. "
     # The route depends on where the pointer was read. Code missing from the branch is the branch's defect; a record read at the
     # trunk is QA's to commit there; with CODE_GLOBS undeclared everything was read at the tip, and a record committed to the trunk
     # after the branch was cut is absent there by the kit's own order, not by Dev's fault.
@@ -1581,7 +1590,7 @@ kit_qa_verdict_check() {
       "       A file:line/path:a-b token must name a file that exists at the revision it is read at (code, a path the trunk's" \
       "       CODE_GLOBS names, at the revision being landed; any other path at the trunk), at a line (or range) within its length, or a path:\"name\" whose name occurs once in the file; an artifact row's '<path> <full blob sha>'" \
       "       must name a file that exists on the trunk with exactly that blob sha. (.claude/roles/qa.md step 4.)" \
-      "Next: re-read the file each row cites and give the pointer that is actually there at the revision it is read at — a pointer edited to resolve without re-reading is not a fix. ${_qav_where_next}${_qav_artifact_next}${_qav_dir_next}${_qav_name_next}${_qav_num_next}Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: re-read the file each row cites and give the pointer that is actually there at the revision it is read at — a pointer edited to resolve without re-reading is not a fix. ${_qav_where_next}${_qav_artifact_next}${_qav_dir_next}${_qav_name_next}${_qav_num_next}${_qav_word_next}Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
