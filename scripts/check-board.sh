@@ -1671,11 +1671,11 @@ else
         return substr(t, 1, 1) == fch && length(t) >= flen
       }
       {
-        # HTML comments: every span goes, an unclosed one runs to the next -->, and a line wholly inside one is no line.
-        # <!--> and <!---> are whole, empty comments.
+        # HTML comments: every span goes, an unclosed one runs to the next --> or --!>, and a line wholly inside one is no
+        # line. <!--> and <!---> are whole, empty comments.
         line = ""; rest = $0; wasinc = inc; left = 0
         while (rest != "") {
-          if (inc) { cs = index(rest, "-->"); if (!cs) break; rest = substr(rest, cs + 3); inc = 0; left = 1; continue }
+          if (inc) { if (!match(rest, /--!?>/)) break; rest = substr(rest, RSTART + RLENGTH); inc = 0; left = 1; continue }
           cs = index(rest, "<!--"); if (!cs) { line = line rest; break }
           line = line substr(rest, 1, cs - 1); rest = substr(rest, cs + 4)
           if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); continue }
@@ -2078,9 +2078,10 @@ else
       END { if (!said) print "S " ns + 0 }
       {
         sub(/\r$/, ""); raw = $0; line = ""; rest = raw
-        # HTML comments: every span goes, and an unclosed one runs to the next -->. <!--> and <!---> are whole, empty ones.
+        # HTML comments: every span goes, and an unclosed one runs to the next --> or --!>. <!--> and <!---> are whole, empty
+        # ones.
         while (rest != "") {
-          if (inc) { k = index(rest, "-->"); if (!k) break; rest = substr(rest, k + 3); inc = 0; line = line " "; continue }
+          if (inc) { if (!match(rest, /--!?>/)) break; rest = substr(rest, RSTART + RLENGTH); inc = 0; line = line " "; continue }
           k = index(rest, "<!--"); if (!k) { line = line rest; break }
           line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4)
           if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); line = line " "; continue }

@@ -6393,11 +6393,14 @@ case_a_design_checker_takes_help_and_names_an_artboard_it_cannot_read() {
 #   (m1) a Mode line after a '<!-->' line, with a closed comment below it, is read; (m2) the same after '<!--->';
 #   (d1) a register entry after a '<!-->' line is read;  (h1) a link after '<!-->' in an artboard stays to be checked;
 #   (c1) CONTROL: a Mode line inside a closed '<!--' ... '-->' is still not read.
-# RED FIRST: the comment pattern ran from '<!-->' to the next '-->', hiding (m1), (m2), (d1) and (h1).
+# A browser closes a comment at '--!>' too: (b1) a Mode line and (b2) a link after one are read; (c2) CONTROL: '-!>' closes
+# nothing.
+# RED FIRST: the comment pattern ran from '<!-->' to the next '-->', hiding (m1), (m2), (d1) and (h1); and past a '--!>'
+# to the next '-->', hiding (b1) and (b2).
 # =============================================================================
 case_the_design_link_check_reads_an_empty_comment_as_closed() {
   cf_reset
-  local L="check-design-links.py reads a Mode line, a register entry and an artboard link that follow an empty comment ('<!-->', '<!--->'), and a closed comment still hides what it holds"
+  local L="check-design-links.py reads a Mode line, a register entry and an artboard link that follow an empty comment ('<!-->', '<!--->') or a comment closed by '--!>', and a closed comment still hides what it holds"
   if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
   _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
   _md_sandbox
@@ -6411,6 +6414,9 @@ rows = [
   ("d1", c.register_from_text("<!-->\n### " + did + " — x\n\n**Ruling.** ruled\n<!-- a note -->\n") == {did: True}),
   ("h1", "gone.css" in c.HTML_COMMENT.sub(" ", "<!--><link rel=\"stylesheet\" href=\"gone.css\"><!-- a note -->")),
   ("c1", len(c.read_mode("<!--\n- **Mode:** wireframe\n-->\n")) == 0),
+  ("b1", len(c.read_mode("<!-- a --!>\n- **Mode:** wireframe\n<!-- a note -->\n")) == 1),
+  ("b2", "gone.css" in c.HTML_COMMENT.sub(" ", "<!-- a --!><link rel=\"stylesheet\" href=\"gone.css\"><!-- a note -->")),
+  ("c2", len(c.read_mode("<!-- a -!>\n- **Mode:** wireframe\n-->\n")) == 0),
 ]
 print("failed:" + "".join(" " + n for n, ok in rows if not ok))' "$REAL_REPO_ROOT/modules/design/scripts/design/check-design-links.py"
   [ "$_dm_rc" -eq 0 ] && [ "$_dm_out" = "failed:" ] \

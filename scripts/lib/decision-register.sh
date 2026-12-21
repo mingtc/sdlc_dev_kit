@@ -146,7 +146,7 @@ kit_decision_register_live() {
 # kit_decision_register_retired <file> <id-shape>
 #   Echoes, one per line, every id retired under "## Retired ids" — HTML comment spans stripped
 #   first (the shipped register names example ids inside one; '<!-->' and '<!--->' are whole,
-#   empty comments that close where they open), anchored on the row's FIRST
+#   empty comments that close where they open, and a comment closes at '-->' or '--!>'), anchored on the row's FIRST
 #   backticked id (a retired row names its live successor in the same sentence).
 # ALWAYS RETURNS 0 — see kit_decision_register_live.
 kit_decision_register_retired() {
@@ -155,13 +155,12 @@ kit_decision_register_retired() {
   _kit_reg_run sed -n '/^## Retired ids/,/^## /{ /^## Retired ids/d; /^## /d; p; }' "$file" 2>/dev/null \
     | LC_ALL=C _kit_reg_run awk 'BEGIN{c=0} { line=$0
             while (1) {
-              if (c) { i=index(line,"-->"); if (!i) { line=""; break }
-                       line=substr(line,i+3); c=0; continue }
+              if (c) { if (!match(line,/--!?>/)) { line=""; break }
+                       line=substr(line,RSTART+RLENGTH); c=0; continue }
               i=index(line,"<!--"); if (!i) break
               rest=substr(line,i+4); line=substr(line,1,i-1)
               if (rest ~ /^-?>/) { line=line substr(rest,(substr(rest,1,1)==">") ? 2 : 3); continue }
-              j=index(rest,"-->")
-              if (j) { line=line substr(rest,j+3); continue }
+              if (match(rest,/--!?>/)) { line=line substr(rest,RSTART+RLENGTH); continue }
               c=1; break }
             print line }' \
     | _kit_reg_run grep -oE "^[[:space:]]*\`${shape}\`" \

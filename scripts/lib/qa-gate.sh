@@ -420,9 +420,13 @@ _qav_ac_ids_then() {
 # one indented further is indented code or a paragraph's continuation, literal text that hides nothing below it,
 # and so is one with no '-->' after it that follows other text or a '-->' on its line (a line on which a comment
 # closes ends any HTML block there). '<!-->' and '<!--->' are whole, empty comments, as CommonMark and a browser read
-# them: each is cut where it stands, closes on its own line, and opens nothing. The gate never hides a line a reader
-# sees (the owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's rule) and the
-# frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens nothing.
+# them: each is cut where it stands, closes on its own line, and opens nothing. A comment closes at its first '-->' or
+# '--!>' (a browser's close too, in the raw HTML CommonMark passes it); whether a '<!--' opens one is still decided by
+# '-->', so a '--!>' in text CommonMark shows hides nothing. '<!--!>' and '<!---!>' hold a '--!>': a browser in a
+# comment closes it there and one outside opens one, so the cut reads both as empty ones too. The gate never hides a
+# line a reader sees (the owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's
+# rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens
+# nothing.
 _qav_cut_comments() {
   LC_ALL=C awk "$_QAV_FENCE_FN"'
     function lead(s) { s = detab(s); match(s, /^ */); return RLENGTH }
@@ -430,11 +434,10 @@ _qav_cut_comments() {
       if (incom && cbound > 0 && cl !~ /^[ \t]*$/ && lead(cl) < cbound) incom = 0
       if (!incom && (fence_line(cl) || isfm)) { print cl; next }
       while (cl != "") {
-        if (incom) { ci = index(cl, "-->"); if (!ci) break; cl = substr(cl, ci + 3); incom = 0; closed = 1; continue }
+        if (incom) { if (!match(cl, /--!?>/)) break; cl = substr(cl, RSTART + RLENGTH); incom = 0; closed = 1; continue }
         ci = index(cl, "<!--")
         if (!ci) { co = co cl; break }
-        ce = (substr(cl, ci + 4, 1) == ">" ? 5 : (substr(cl, ci + 4, 2) == "->" ? 6 : 0))
-        if (ce) { co = co substr(cl, 1, ci - 1); cl = substr(cl, ci + ce); closed = 1; continue }
+        if (match(substr(cl, ci + 4), /^-?!?>/)) { co = co substr(cl, 1, ci - 1); cl = substr(cl, ci + 4 + RLENGTH); closed = 1; continue }
         cr = substr(cl, ci + 4); cp = substr(cl, 1, ci - 1)
         if (!index(cr, "-->")) {
           if (closed || cp !~ /^[ \t]*$/) { co = co cl; break }
@@ -854,13 +857,13 @@ _qav_ruling_events() {
     body="$(git -C "$repo" show "${trunk}:${path}" 2>/dev/null || true)"
     rm -f "$tmp"/q.* "$tmp/unclosed"
     # split at the heading scripts/ask.sh writes; a `<!-- -->` span is dropped first, so a Parks line quoted inside one is no line
-    # ('<!-->' and '<!--->' are whole, empty comments: they close where they open).
-    # A `<!--` with no `-->` after it would drop every line below it (the Answer block among them), where the board's answer reader
+    # ('<!-->' and '<!--->' are whole, empty comments: they close where they open; a comment closes at '-->' or '--!>').
+    # A `<!--` with no `-->` or `--!>` after it would drop every line below it (the Answer block among them), where the board's answer reader
     # (kit_answer_state), which strips no comment, reads them: the file is refused by name instead (`unclosed`), so the two never disagree.
     printf '%s\n' "$body" | LC_ALL=C awk -v dir="$tmp" '
       { line = $0; out = ""
         while (1) {
-          if (incom) { p = index(line, "-->"); if (!p) { line = ""; break }; line = substr(line, p + 3); incom = 0 }
+          if (incom) { if (!match(line, /--!?>/)) { line = ""; break }; line = substr(line, RSTART + RLENGTH); incom = 0 }
           p = index(line, "<!--"); if (!p) { out = out line; break }
           out = out substr(line, 1, p - 1); line = substr(line, p + 4)
           if (line ~ /^-?>/) { line = substr(line, (substr(line, 1, 1) == ">") ? 2 : 3); continue }
@@ -870,7 +873,7 @@ _qav_ruling_events() {
         if (nb > 0) print line > f }
       END { if (incom) print "" > (dir "/unclosed") }'
     if [ -f "$tmp/unclosed" ]; then
-      printf 'BAD %s\n' "${path} has a \`<!--\` with no \`-->\` after it, which would hide every line below it from the landing while the board still reads them: close the comment (or remove it), commit the file on the trunk, then cite its new blob"; continue
+      printf 'BAD %s\n' "${path} has a \`<!--\` with no \`-->\` or \`--!>\` after it, which would hide every line below it from the landing while the board still reads them: close the comment (or remove it), commit the file on the trunk, then cite its new blob"; continue
     fi
     if ! ls "$tmp"/q.* > /dev/null 2>&1; then
       printf 'BAD %s\n' "${path} has no \`# Question from\` heading, so it is not a question scripts/ask.sh wrote and no block of it can be read as the answer to this card's"; continue
