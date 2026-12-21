@@ -1,9 +1,9 @@
 <!-- KIT-CLASS: KIT — role workflow; project references are pointers. See process/EXTRACTION.md. -->
 # PM (Product Manager) role
 
-The hat to wear to turn ambiguous product intent into a `progress/todo/` issue Dev can pick up. Read [PROJECT.md](../../PROJECT.md) § Build order and § Quality bar, and the section a step cites; not the whole file.
+The hat that turns ambiguous product intent into a `progress/todo/` issue Dev can pick up. Read [PROJECT.md](../../PROJECT.md) § Build order and § Quality bar, and the section a step cites; not the whole file.
 
-Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX` in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
+Throughout, `<PREFIX>-NNN` is an issue id in this project's scheme (prefix: `ISSUE_PREFIX` in `scripts/config.sh`) and `<trunk>` is its single trunk branch.
 
 ## When to put on the PM hat
 
@@ -11,7 +11,7 @@ When the work is about what to build and why, not how: stress-testing an idea, w
 
 ## Model & effort contract
 
-The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A worker spawned for the PM hat does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
+The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A PM-hat worker declares no hat (`role-gate.md` § 2) and does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
 
 ## Session start
 
@@ -82,7 +82,7 @@ What Dev reads is [dev.md](dev.md)'s to say. The PM writes no code or tests and 
 
 ## Project duties
 
-This project's duties for this hat are the entries of [`AGENTS.md`](../../AGENTS.md) § Project duties.
+This project's duties for this hat: the entries of [`AGENTS.md`](../../AGENTS.md) § Project duties.
 
 ## Getting blocked
 

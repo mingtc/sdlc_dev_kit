@@ -6,18 +6,18 @@ The meta-role: it drives already-created issues through Dev → QA with the fewe
 ## When to put on the Orchestrator hat
 
 - Issues sit in `progress/todo/`, PM-created (features/spikes/chores) or QA-filed (bugs), to run with minimal babysitting; invoked as `/orchestrate` (bare, issue ids, or a `<batch-label>`).
-- **Never self-initiated.** A human launches it and chooses the issue set and the moment — in person, or in advance by scheduling `/orchestrate`: then the human fixes the moment and the board supplies the set.
+- **Never self-initiated.** A human launches it and chooses the issue set and the moment, in person or in advance by scheduling `/orchestrate`: then the human fixes the moment and the board supplies the set.
 
 It is *not* the hat for: authoring PRDs/issues (PM), product-scope calls (PM), or the final PASS/FAIL on a non-clear-cut review (human; § The two gates). Recording a principal's answer as given is none of these: see [§ An answered question is ready work](#an-answered-question-is-ready-work).
 
 ## Model & effort contract
 
-How the Orchestrator itself is provisioned — and, because this role dispatches, the ladder it
+How the Orchestrator is provisioned and, because it dispatches, the ladder it
 provisions everyone else from. The pattern lives in
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md); this
 project's instance is the table in [`process/MODELS.md`](../../process/MODELS.md), one row per work class, a file the
 project owns (the kit's upgrade never replaces it once filled). Ratifying it is the adapter's PM's job — it
-ships blank and is not ratified until they do it. *An unratified ladder is a habit with a table*
+ships blank, unratified until they do it. *An unratified ladder is a habit with a table*
 (`model-provisioning.md` § B.2).
 Fill it with `scripts/set-models.sh` (what it writes: [`process/contracts/model-provisioning-seam.md`](../../process/contracts/model-provisioning-seam.md)).
 The worker role docs point here and hold no table of their own; nor does this one.
@@ -41,18 +41,18 @@ not per-project choices:
 - `max_tokens` is harness-managed in Claude Code and is not a project knob — do not set
   it, do not document it as a lever.
 
-Defaults are structural — a plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
-provisioned with no action. *When you need to ESCALATE one leg above its type's pin*, the two
+Defaults are structural: a plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
+provisioned. *When you need to ESCALATE one leg above its type's pin*, the two
 mechanisms that carry it, what does not work, and why, are
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md) § B.1 —
-read it before dispatching, rather than spending a leg rediscovering that nothing else works.
+read it before dispatching, not after a leg rediscovers that nothing else works.
 
 The leaf clause: every worker this role spawns — Dev, QA, mint, cleanup — does not spawn
-subagents. State it in the dispatch prompt. Coordinator-level fan-out is this role's and the
-runner's job, and nobody below it. (Current models reach for subagents freely; an uncapped
+subagents. State it in the dispatch prompt, and never ask a leg for a screenshot (ask for rects or probe output). Coordinator-level fan-out is this role's and the
+runner's job, nobody below. (Current models reach for subagents freely; an uncapped
 worker multiplies burn invisibly, because its own token total absorbs its children's.)
 
-Map the tier to the work with the rigor-tier ladder in
+Map tier to work with the rigor-tier ladder in
 [`process/doctrine/rigor-tiers.md`](../../process/doctrine/rigor-tiers.md), which carries the
 per-tier model/effort mapping.
 
