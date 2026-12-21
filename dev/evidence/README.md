@@ -21,8 +21,8 @@ A file is committed in one place, by Dev or the project's tooling, and which pla
 - **A path a test reads is code, not evidence**: list it in `CODE_GLOBS` and it commits with the code.
 
 - **The file is on the trunk before the row cites it**, committed with `./scripts/register-commit.sh --role
-  <role> --message "<message>" dev/evidence/<card-id>/<file>`. The landing resolves the pair on the trunk,
-  never on the work branch, so a file that exists only on the branch is refused.
+  <role> --message "<message>" dev/evidence/<card-id>/<file>`, one path per file (a directory is refused). The
+  landing resolves the pair on the trunk, never on the work branch, so a file only on the branch is refused.
 - **The sha is the whole blob sha**, copied from `git rev-parse <remote>/<trunk>:<path>` (all of it;
   a prefix is refused). It ties the row to the bytes it cites.
 - **Name each file for the AC it shows** (`AC2-login-error.png`); a row citing several files lists
