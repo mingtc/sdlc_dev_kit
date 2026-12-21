@@ -228,7 +228,7 @@ case_read_verdict_branch_reads_the_table_as_the_landing_does() {
 
   out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh --branch "$id" "$id" 2>&1 )"; rc=$?
   [ "$rc" -eq 2 ] || cf "(h) --branch <id> <id>: exit $rc, want 2"
-  case "$out" in *"--branch=<ref>"*) : ;; *) cf "(h) the usage error does not say an id-shaped <ref> needs --branch=<ref>: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"read as the id, not the <ref>. Pass an id-shaped <ref> as --branch=<ref>"*) : ;; *) cf "(h) the usage error does not say an id-shaped <ref> needs --branch=<ref>: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
 
   git -C "$SB_WORK" branch -q -D "$br" >/dev/null 2>&1
   git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null 2>&1 && _fixture_die "case_read_verdict_branch_reads_the_table_as_the_landing_does: (f) the local branch was not deleted"
