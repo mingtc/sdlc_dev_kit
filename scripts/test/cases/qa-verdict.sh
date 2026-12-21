@@ -2617,22 +2617,24 @@ _qvr_q() {
 #   (c) an answered question that parks another card: refused, the other card named;
 #   (d) an answered question edited AFTER the row named its blob (a later edit of an answered file): refused, the sha does not match;
 #   (e) a question file that exists only on the branch: refused, it does not exist at the trunk;
-#   (f) a question whose Answer block is empty (the marker and nothing after it): refused as unanswered.
+#   (f) a question whose Answer block is empty (the marker and nothing after it): refused as unanswered;
+#   (u) an answered question for this card with a `<!--` above its Answer block and no `-->`: refused, the unclosed comment named
+#       (it hid the Answer from this reading, and the board, which strips no comment, reads it answered).
 # Every refusal is qa-verdict-pointer-unresolved, carries a Next, and says the file must be on the trunk (the trunk-only rule).
 # =============================================================================
 case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
   cf_reset
   make_sandbox
-  local ida="$SB_PREFIX-891" idb="$SB_PREFIX-892" idc="$SB_PREFIX-893" idd="$SB_PREFIX-894" ide="$SB_PREFIX-895" idf="$SB_PREFIX-896" id out rc
+  local ida="$SB_PREFIX-891" idb="$SB_PREFIX-892" idc="$SB_PREFIX-893" idd="$SB_PREFIX-894" ide="$SB_PREFIX-895" idf="$SB_PREFIX-896" idu="$SB_PREFIX-897" id out rc
   local q="dev/questions" sha_a sha_d sha_e
-  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idu"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
   mkdir -p "$SB_WORK/$q"
   _qvr_project "$q/"
   _qvr_q "$ida" text > "$SB_WORK/$q/a-ask.md"
   _qvr_q "$idb" none > "$SB_WORK/$q/b-ask.md"
   _qvr_q "$SB_PREFIX-999" text > "$SB_WORK/$q/c-ask.md"
   _qvr_q "$idd" text > "$SB_WORK/$q/d-ask.md"
-  _qvr_q "$idf" empty > "$SB_WORK/$q/f-ask.md"
+  _qvr_q "$idf" empty > "$SB_WORK/$q/f-ask.md"; { _qvr_q "$idu" none; printf '\n<!-- a draft note, never closed\n\n**Answer (2026-12-14, owner):** Yes, drop it.\n'; } > "$SB_WORK/$q/u-ask.md"
   sha_a="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/a-ask.md")"; sha_d="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/d-ask.md")"
   _qvr_q "$ide" text > "$SB_WORK/$q/e-ask.md"; sha_e="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/e-ask.md")"; mv "$SB_WORK/$q/e-ask.md" "$SB_TMP/e-ask.md"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$ida-card.md" ruling "$q/a-ask.md $sha_a"
@@ -2641,8 +2643,9 @@ case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idd-card.md" ruling "$q/d-ask.md $sha_d"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$ide-card.md" ruling "$q/e-ask.md $sha_e"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idf-card.md" ruling "$q/f-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/f-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idu-card.md" ruling "$q/u-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/u-ask.md")"
   publish_sandbox
-  for id in "$ida" "$idb" "$idc" "$idd" "$idf"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  for id in "$ida" "$idb" "$idc" "$idd" "$idf" "$idu"; do seed_branch "$id" work "CHANGE$id.txt"; done
   mkdir -p "$SB_WORK/$q"; cp "$SB_TMP/e-ask.md" "$SB_WORK/$q/e-ask.md"
   seed_branch "$ide" work "$q/e-ask.md"
   # (d) the answered file is edited on the trunk after the row named its blob.
@@ -2656,7 +2659,8 @@ case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
                  "c|$idc|parks $SB_PREFIX-999"
                  "d|$idd|sha does not match"
                  "e|$ide|does not exist at"
-                 "f|$idf|has no Answer block")
+                 "f|$idf|has no Answer block"
+                 "u|$idu|with no \`-->\` after it")
   local row label rid need
   for row in "${rows[@]}"; do
     IFS='|' read -r label rid need <<< "$row"
@@ -2668,7 +2672,7 @@ case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) an answered ruling row for this card on the trunk — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-400)"
   origin_has_path "progress/qa_complete/$ida-card.md" || cf "(a) the card did not advance to qa_complete/"
-  finish "a ruling row lands when its question is on the trunk, answered, at the named blob and parks this card (a), and is refused (qa-verdict-pointer-unresolved, a Next naming the trunk-only rule) for a question with no Answer block (b), one parking another card (c), an answered file edited after the row named it (d), a branch-only file (e) and an empty Answer block (f)"
+  finish "a ruling row lands when its question is on the trunk, answered, at the named blob and parks this card (a), and is refused (qa-verdict-pointer-unresolved, a Next naming the trunk-only rule) for a question with no Answer block (b), one parking another card (c), an answered file edited after the row named it (d), a branch-only file (e) and an empty Answer block (f), and a file with an unclosed \`<!--\` (u), named as such"
   teardown
 }
 

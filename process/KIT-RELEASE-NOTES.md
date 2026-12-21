@@ -320,6 +320,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **A `ruling` QA Verdict row whose question file has a `<!--` with no `-->` is now refused naming the unclosed comment.** The landing read every line below it as hidden and refused the row as having no Answer, while the board read the question answered. Close the comment and cite the file's new blob. Nothing to do otherwise.
 - **`read-verdict.sh --branch [<ref>]` reads a card's QA Verdict as the landing will, before the landing**: code at the branch tip (the card's `branch:` when no `<ref>` is given) and records at the trunk, and says `read at <branch>@<sha>`. Without the flag it reads the trunk alone, as before. Nothing to do.
 - **`register-commit.sh` given a directory now says how to list the files in it that you changed**: `git status --porcelain -uall -- ':/<dir>'`, then name each one. It refuses as before and still lands only the files named. Nothing to do.
 - **`finish-pr.sh` given an option before the issue id now says the id comes first**, showing the option after it (`finish-pr.sh <ISSUE-ID> --worktree …`). It refuses as before. Nothing to do.
