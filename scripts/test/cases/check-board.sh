@@ -4349,6 +4349,8 @@ case_check_board_fill_arm_reads_blanks_not_usage() {
 $_cb_fill_usage"
   printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 2 <angle-bracket> blank' >/dev/null \
     || cf "(2) expected exactly 2 blanks (one bare, one whole-span — the shipped shape), beside usage that must not count: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL, lone spans' >/dev/null \
+    && cf "(2) the lone-span hint was printed where no counted blank is a one-word span: $(printf '%s' "$_cb_fill_out" | grep 'FILL, lone spans')"
 
   # (3) undeclared, one real blank among the usage -> a finding, never a skip
   _cb_fill_sheet "" "Owner: <owner>.
@@ -4413,7 +4415,23 @@ runs on --!> `<fill me>` -->'
   printf '%s\n' "$_cb_fill_out" | grep 'still holds 1 <angle-bracket> blank' >/dev/null \
     || cf "(12) a blank after a carried-over comment's '--!>' was read as inside it: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
 
-  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, a comment ends at its first '--!>' as at '-->', and a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped"
+  # (13) an adopter's HTML tag alone in a span still counts (spans are not stripped), and the hint names it
+  _cb_fill_sheet "$decl" 'Embed it with a `<video>` tag. Owner: <owner>.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 2 <angle-bracket> blank' >/dev/null \
+    || cf "(13) a lone one-word span beside a bare blank was not counted as one of 2: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL, lone spans: `<video>` ' | grep -F '`<video> element`' | grep -F '`<VIDEO>`' >/dev/null \
+    || cf "(13) no hint named the lone span <video> and the two ways to write it: $(printf '%s' "$_cb_fill_out" | grep 'FILL' | tr '\n' '|')"
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL, lone spans' | grep '<owner>' >/dev/null \
+    && cf "(13) the hint named a bare blank, which is no span: $(printf '%s' "$_cb_fill_out" | grep 'FILL, lone spans')"
+
+  # (14) the hint's two rewrites are true: neither is counted, and no hint follows
+  _cb_fill_sheet "$decl" 'Embed it with a `<video> element`, or `<VIDEO>`.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md holds 0 <angle-bracket> blanks' >/dev/null \
+    || cf "(14) a rewrite the hint offers was still counted as a blank: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL, lone spans' >/dev/null \
+    && cf "(14) the lone-span hint was printed over a sheet holding no blank"
+
+  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, a comment ends at its first '--!>' as at '-->', a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped, and a lone one-word span still counts, named by a hint whose two rewrites are not counted"
   teardown
 }
 
