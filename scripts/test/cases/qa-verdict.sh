@@ -2715,7 +2715,7 @@ case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
                  "d|$idd|sha does not match"
                  "e|$ide|does not exist at"
                  "f|$idf|has no Answer block"
-                 "u|$idu|with no \`-->\` after it")
+                 "u|$idu|with no \`-->\` or \`--!>\` after it")
   local row label rid need
   for row in "${rows[@]}"; do
     IFS='|' read -r label rid need <<< "$row"
@@ -3382,10 +3382,12 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
 #   (q4) CONTROL: a '<!--' never closed above the heading is still read as a comment, not as text: the file is refused by name as an
 #        unclosed comment, before any line of it is read (it would hide the heading and the Answer below it);
 #   (q5) a comment closed by '--!>', as a browser closes one: the file is not refused as unclosed, and its Answer is read;
+#   (q6) a comment above the heading that a '--!>' closes on its second line: the file is read, not refused as unclosed;
 #   (r)  `D-07` below a '<!-->' line, `D-08` after a '<!--->' on its line and `D-09` before a closed comment are all retired,
-#        and so are `D-10` after a comment closed by '--!>' and `D-11` below it.
+#        and so are `D-10` after a comment closed by '--!>' and `D-11` below it;
+#   (r2) CONTROL: a '--!' with no '>' closes nothing, so `D-12` below it stays in the comment and `D-13` after its '-->' is retired.
 # RED FIRST: the question file lost everything after '<!-->' (q1: its Answer) or '<!--->' (q2: its heading), and the
-# retired list lost `D-07`; a comment ran past a '--!>' (q5: its Answer; `D-10`, `D-11`).
+# retired list lost `D-07`; a comment ran past a '--!>' (q5: its Answer; q6: refused as unclosed; `D-10`, `D-11`).
 # =============================================================================
 case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
   cf_reset
@@ -3407,20 +3409,21 @@ case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
   _ecr_q - 'may the export drop the legacy column? <!-- a note -->' > "$r/repo/dev/questions/q3-ask.md"
   _ecr_q '<!-- never closed' 'may the export drop the legacy column?' > "$r/repo/dev/questions/q4-ask.md"
   _ecr_q - 'may the export drop the legacy column? <!-- a note --!>' > "$r/repo/dev/questions/q5-ask.md"
+  _ecr_q $'<!-- a note\nstill the note --!>' 'may the export drop the legacy column?' > "$r/repo/dev/questions/q6-ask.md"
   { git -C "$r/repo" add -A && git -C "$r/repo" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -q --no-verify -m init; } >/dev/null 2>&1 \
     || _fixture_die "${FUNCNAME[0]}: the question files were not committed"
-  for f in q1 q2 q3 q4 q5; do
+  for f in q1 q2 q3 q4 q5 q6; do
     sha="$(git -C "$r/repo" hash-object "$r/repo/dev/questions/$f-ask.md")" || _fixture_die "${FUNCNAME[0]}: no blob for $f"
     out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ruling_events "$2" main XYZ-1 "$3"' _ "$REAL_SCRIPTS" "$r/repo" "dev/questions/$f-ask.md $sha" 2>&1)"
     case "$f" in
-      q4) case "$out" in *"has a \`<!--\` with no \`-->\` after it"*) : ;; *) cf "($f) a '<!--' never closed above the heading was not refused as an unclosed comment: [$out]" ;; esac ;;
+      q4) case "$out" in *"has a \`<!--\` with no \`-->\` or \`--!>\` after it"*) : ;; *) cf "($f) a '<!--' never closed above the heading was not refused as an unclosed comment: [$out]" ;; esac ;;
       *) [ -z "$out" ] || cf "($f) the ruling reader raised [$(printf '%s' "$out" | cut -c1-200)] over an answered question for this card" ;;
     esac
   done
-  printf '# DECISIONS\n\n## Retired ids\n\n<!-->\n`D-07`\n<!--->`D-08`\n`D-09` <!-- a note -->\n<!-- a note --!>`D-10`\n`D-11`\n' > "$r/reg.md"
-  want="D-07 D-08 D-09 D-10 D-11"
+  printf '# DECISIONS\n\n## Retired ids\n\n<!-->\n`D-07`\n<!--->`D-08`\n`D-09` <!-- a note -->\n<!-- a note --!>`D-10`\n`D-11`\n<!-- a note --!\n`D-12`\n-->\n`D-13`\n' > "$r/reg.md"
+  want="D-07 D-08 D-09 D-10 D-11 D-13"
   got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
   [ "$got" = "$want" ] || cf "(r) the retired ids read '$got': want '$want'"
   rm -rf "${r:?}"
-  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>', and a comment never closed is still a comment: the file is refused by name"
+  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>' (one '--!' with no '>' closes nothing), and a comment never closed is still a comment: the file is refused by name"
 }

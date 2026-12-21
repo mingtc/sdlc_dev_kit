@@ -858,7 +858,7 @@ _qav_ruling_events() {
     rm -f "$tmp"/q.* "$tmp/unclosed"
     # split at the heading scripts/ask.sh writes; a `<!-- -->` span is dropped first, so a Parks line quoted inside one is no line
     # ('<!-->' and '<!--->' are whole, empty comments: they close where they open; a comment closes at '-->' or '--!>').
-    # A `<!--` nothing closes would drop every line below it (the Answer block among them), where the board's answer reader
+    # A `<!--` with no `-->` or `--!>` after it would drop every line below it (the Answer block among them), where the board's answer reader
     # (kit_answer_state), which strips no comment, reads them: the file is refused by name instead (`unclosed`), so the two never disagree.
     printf '%s\n' "$body" | LC_ALL=C awk -v dir="$tmp" '
       { line = $0; out = ""
@@ -873,7 +873,7 @@ _qav_ruling_events() {
         if (nb > 0) print line > f }
       END { if (incom) print "" > (dir "/unclosed") }'
     if [ -f "$tmp/unclosed" ]; then
-      printf 'BAD %s\n' "${path} has a \`<!--\` with no \`-->\` after it, which would hide every line below it from the landing while the board still reads them: close the comment (or remove it), commit the file on the trunk, then cite its new blob"; continue
+      printf 'BAD %s\n' "${path} has a \`<!--\` with no \`-->\` or \`--!>\` after it, which would hide every line below it from the landing while the board still reads them: close the comment (or remove it), commit the file on the trunk, then cite its new blob"; continue
     fi
     if ! ls "$tmp"/q.* > /dev/null 2>&1; then
       printf 'BAD %s\n' "${path} has no \`# Question from\` heading, so it is not a question scripts/ask.sh wrote and no block of it can be read as the answer to this card's"; continue
