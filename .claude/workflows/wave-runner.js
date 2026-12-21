@@ -331,6 +331,8 @@ const QA_SCHEMA = {
     // ratified tokens.
     precondition_failure: { type: 'string', description: 'OPTIONAL. Set ONLY when no verdict can be formed (MANUAL step 6): a gate that could not run, or an AC naming a gate this tree does not hold. Name it. When set, omit verdict and send landing=not_applicable; the run files it as NO_VERDICT, never as a failure. Otherwise OMIT this field — never an empty string, and never a filler such as "N/A" or "none": ANY non-empty value halts the run.' },
     landing: { enum: LANDING, description: 'landed = the landing script completed; deferred = verified but deliberately not landed (blocked-push regime) — a SUCCESS, not a failure; not_applicable = there was nothing to land (docs path)' },
+    // The landing's own post-merge reading, copied from its machine line: FAIL halts the run (the pause law), the rest do not.
+    post_merge_gate: { enum: ['PASS', 'FAIL', 'UNRUNNABLE', 'STUB'], description: 'OPTIONAL. Send only with landing=landed: the word of the POST_MERGE_GATE: line ./scripts/finish-pr.sh printed, as printed. Omit it otherwise.' },
     // A third axis, neither verdict nor landing: the issue's own premise, refuted by what it
     // measured. Omit it when the premise stood; an empty string claims a refutation and names none.
     premise_refuted: { type: 'string', description: 'OPTIONAL. Omit unless the stated premise OF THIS ISSUE was refuted by what this work measured. When present: what the issue assumed, what was measured instead, and where that measurement is recorded. A PASS/landed issue can carry this and it is not a defect — it is the run learning something.' },
@@ -430,7 +432,7 @@ Procedure (the Dev → QA boundary, code-work flavor):
 4. Walk the AC line by line; record PASS/FAIL per bullet with concrete evidence. An AC whose deliverable is prose describing code behaviour is graded claim by claim: each behavioural claim tied to a falsifier the suite resolves (name the test) or checked by you at a named file:line. A claim you cannot tie to a test or locate at a file:line leaves the bullet unmet — FAIL_AC, naming the claim; "it is a description" does not excuse it (.claude/roles/qa.md step 4). Record the walk in the card's ## QA Verdict table, one row per AC id plus the shadow-check row (qa.md step 4): both the board move to qa_complete and the landing refuse without it.
 5. Binding cross-cut gates for this issue: ${gatesOf(issue)}. A green suite alone is NOT a PASS where a binding gate applies.${driftStep}
 6. Verdict — the ratified tokens, from process/MANUAL.md § The Dev → QA handoff step 6, which is their one authoring site: PASS · PASS_AC_CORRECTED (the implementation is right and the AC's own illustration was wrong; correct it with the issue — only when you checked the fact yourself against a citable source; the amendment carries the corrected illustration AND its source) · FAIL_AC · FAIL_REGRESSION · HUMAN_NEEDED (you cannot decide whether an AC is met: write the question with ask.sh and cite it as the row's artifact; it parks for a human and this is never filed as a FAIL). Report the verdict and the landing SEPARATELY: they are two facts.
-   On a pass (all AC + gates, and at least one OBSERVED claim in observed — a PASS reported with none is filed NO_VERDICT) → ${issue.docsPath ? `close it — ./scripts/move-issue.sh ${issue.id} qa_complete --role QA --note "<verdict summary>", then set landing=not_applicable: a docs path has NOTHING to land, which is a true statement rather than a workaround.` : !landsOnPass(issue) ? holdLanding(issue) : `land via ./scripts/finish-pr.sh ${issue.id} FROM THE MAIN REPO DIR, then set landing=landed only if that script COMPLETED. If you verified the change but deliberately did not land it — a blocked-push regime, a held trunk — that is landing=deferred, and it is a SUCCESS: report it and do not downgrade the verdict to make it look like one.`}
+   On a pass (all AC + gates, and at least one OBSERVED claim in observed — a PASS reported with none is filed NO_VERDICT) → ${issue.docsPath ? `close it — ./scripts/move-issue.sh ${issue.id} qa_complete --role QA --note "<verdict summary>", then set landing=not_applicable: a docs path has NOTHING to land, which is a true statement rather than a workaround.` : !landsOnPass(issue) ? holdLanding(issue) : `land via ./scripts/finish-pr.sh ${issue.id} FROM THE MAIN REPO DIR, then set landing=landed only if that script COMPLETED, and copy its POST_MERGE_GATE: word into post_merge_gate. If you verified the change but deliberately did not land it — a blocked-push regime, a held trunk — that is landing=deferred, and it is a SUCCESS: report it and do not downgrade the verdict to make it look like one.`}
    Append the progress.md QA line. On a fail → ./scripts/move-issue.sh ${issue.id} in_progress --role QA --note "<unmet AC>" and return FAIL_AC (an AC bullet is unmet) or FAIL_REGRESSION (a previously-green test broke, at any severity; or behaviour the suite does not cover broke at Blocker/Critical severity — a Major/Minor one there is filed and does not fail the review). Do NOT fix code yourself.
    If ${CFG.gateCmd} reports a gate that COULD NOT RUN — or an AC names a gate this tree does not hold — you have no evidence about the implementation and therefore no verdict to issue: stop, set precondition_failure to name it, OMIT verdict, and send landing=not_applicable. Do not spend FAIL_AC or FAIL_REGRESSION on it — both assert something false about the code.
 ${issue.extraQA || ''}
@@ -525,7 +527,7 @@ async function runIssue(issue, wavePhase) {
   // A PASS that did not land is LAND_READY: still a success, and named as such.
   if (qa.landing === 'landed' || qa.landing === 'not_applicable') {
     log(`${issue.id}: LANDED`)
-    return { id: issue.id, outcome: OUTCOME.LANDED, qa_evidence: qa.ac_walk, gates: qa.gate_evidence }
+    return { id: issue.id, outcome: OUTCOME.LANDED, qa_evidence: qa.ac_walk, gates: qa.gate_evidence, post_merge_gate: qa.post_merge_gate }
   }
   log(`${issue.id}: LAND_READY (verified; landing deferred)${heldNext(issue)}`)
   return { id: issue.id, outcome: OUTCOME.LAND_READY, qa_evidence: qa.ac_walk, gates: qa.gate_evidence }
@@ -588,6 +590,10 @@ for (const [wi, w] of WAVES.entries()) {
   for (const r of out) r.leg_notes = legNotes(r.id)
   results.push(...out)
   if (out.some(r => HALTING.includes(r.outcome))) return { halted: w.halt, results }
+  // A landing whose post-merge reading was FAIL may have left the trunk red: the run stops at the end of this wave (the pause law).
+  const red = out.filter(r => r.post_merge_gate === 'FAIL')
+  for (const r of red) log(`${r.id}: LANDED, and its POST_MERGE_GATE read FAIL — ${CFG.trunk} may be red; the wave HALTS (fix it on ${CFG.trunk})`)
+  if (red.length) return { halted: w.halt, results }
   for (const r of out) if (!waveOk([r], 1)) { stopped.add(r.id); log(`${r.id}: ${r.outcome} — parked`) }
   // Something parked and no later issue can move: the run ends here (event 3 of the pause law).
   if (!waveOk(out, go.length) && !WAVES.slice(wi + 1).some(x => x.issues.some(i => !waitingOn(i).length))) return { halted: w.halt, results }

@@ -61,7 +61,7 @@ interactive prompt nothing will answer.
 | `ask-no-question` | no question given |
 | `ask-no-default` | no `--default "<working default>"` given |
 | `ask-answer-line-in-question` | the question or the `--default` holds a line that starts `**Answer`, the shape of the principal's answer block; `Next:` reword it so no line starts so (quote it with a leading `> `) |
-| `ask-format-line-in-question` | the question or the `--default` holds a line that starts `**Points:**`, `- **P<n>:**`, `**Question id:**` or `**Parks card:**`, the file's own format (§ 5a); `Next:` reword it (quote it with a leading `> `), and give points with `--point` and cards with `--card` |
+| `ask-format-line-in-question` | the question or the `--default` holds a line that starts `**Points:**`, `- **P<n>:**`, `**Question id:**`, `**Parks card:**` or `# Question from`, the file's own format (§ 5a); `Next:` reword it (quote it with a leading `> `), and give points with `--point` and cards with `--card` |
 | `ask-default-not-per-point` | with `--point`, a `--default` before the first `--point`, or two after one; `Next:` one `--default` right after each `--point` |
 | `ask-point-no-default` | a `--point` with no `--default` after it; `Next:` add one |
 | `ask-point-multiline` | a point or its default holds a line break (a point is one line in the file); `Next:` one line each |

@@ -2264,6 +2264,10 @@ case_verify_refuses_a_gate_with_shell_syntax() {
   printf '%s\n' "$out" | grep 'shell syntax' >/dev/null || cf "the refusal did not name shell syntax: $out"
   printf '%s\n' "$out" | grep '^Next:' >/dev/null || cf "the refusal printed no Next: route: $out"
   printf '%s\n' "$out" | grep 'PASS  shell' >/dev/null && cf "the gate with shell syntax reported PASS: $out"
+  # a pipe: the word-split run echoes `ok | false` and passes
+  teardown; make_sandbox; _declare_gate 'pipe|core|echo ok | false'
+  out="$( cd "$SB_WORK" && ./scripts/verify.sh --quick 2>&1 )"; rc=$?
+  { [ "$rc" -eq 2 ] && printf '%s\n' "$out" | grep -F 'shell syntax' >/dev/null; } || cf "(pipe) a gate 'echo ok | false' was not refused as shell syntax (rc $rc): $out"
   # control: the same table without that record is not refused for this reason
   teardown
   make_sandbox
@@ -2272,7 +2276,7 @@ case_verify_refuses_a_gate_with_shell_syntax() {
   [ "$rc" -eq 0 ] || cf "(control) a plain declared gate exited $rc: $out"
   printf '%s\n' "$out" | grep 'shell syntax' >/dev/null && cf "(control) a plain command was refused as shell syntax: $out"
 
-  finish "verify.sh: a declared gate carrying shell syntax is refused with a Next: route, and a plain command still runs"
+  finish "verify.sh: a declared gate carrying shell syntax (a pipe included) is refused with a Next: route, and a plain command still runs"
   teardown
 }
 

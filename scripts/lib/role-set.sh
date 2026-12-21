@@ -155,13 +155,14 @@ kit_require_role() {
   case "|$set_|" in
     *"|$tag|"*) return 0 ;;
   esac
+  # kit-route: $knob=<tag> => the operator's act, named so in this Next: (no allow rule matches past a leading assignment)
   kit_refuse 1 role-tag-not-declared \
     "Error: the role tag '$tag' is not in this project's declared role set." \
     "         declared: $set_" \
     "       This script commits under that tag, and the commit-msg hook would reject it" \
     "       AFTER the board move had already been made — leaving uncommitted state in the" \
     "       shared kanban worktree that blocks every later board operation. Refusing first." \
-    "Next: set the seat this script acts as, one of the declared tags above:  $knob=<tag> $0 ...;" \
+    "Next: set the seat this script acts as, one of the declared tags above:  $knob=<tag> $0 ...  (the operator's act unattended: no allow rule matches a leading assignment);" \
     "       or, $(kit_role_unpulled_hint "$tag");" \
     "       or, $(kit_role_add_hint "$tag")." \
     "       NOTHING WAS CHANGED."

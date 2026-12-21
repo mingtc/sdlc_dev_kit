@@ -46,8 +46,8 @@ are loaded on demand by the `SKILL.md` that owns them; they are not entry points
 
 **A skill's BODY is lazy — its `description` is not.** The harness reads every skill's frontmatter to
 build its menu and loads a body only when the skill is invoked, so the always-loaded price of this
-whole directory is the descriptions, and a body's length is nearly free. That inverts the intuition,
-and it is the reason the rule below is about precision rather than deletion.
+whole directory is the descriptions; a body costs only from its first use (then it stays in context, so
+keep it lean). That inverts the intuition, and it is why the rule below is about precision, not deletion.
 
 **The rule: a description names a condition the reader can TEST, and names it first.** Read a
 capability sentence first and the condition becomes optional; an instruction to load
