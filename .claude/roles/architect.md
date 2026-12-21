@@ -77,8 +77,8 @@ conversation with the PM. One person per side; the architect is a succession of 
 ## Delegation patterns
 
 > **Nesting constraint:** how deep agents nest is the harness's limit; on the harness measured
-> (2026-10-07, `.claude/skills/orchestrate/SKILL.md`), subagents nest two spawns deep below the top-level
-> session and the third level has no Agent tool. So plan as if agents the seat spawns cannot spawn
+> (2026-10-07, `.claude/skills/orchestrate/SKILL.md`) it was two spawns deep below the top-level
+> session; the harness's pages now say three layers. So plan as if agents the seat spawns cannot spawn
 > subagents of their own — one level deep — unless the seat has measured otherwise on its own
 > harness. Fresh-eyes isolation therefore comes from the seat's own level (Pattern B) or an
 > operator-launched top-level instance (Pattern C). The seat drives pattern selection by

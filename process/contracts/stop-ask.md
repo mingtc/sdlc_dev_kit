@@ -30,10 +30,10 @@ kit cannot predict it), and it tells the session what a refusal means and how to
 - **The question arm fires at most once per turn.** The harness re-invokes a blocked turn's own stop
   event, and that second call must be let through, or the session is stuck re-asking itself forever.
   *Why:* a hook with no loop guard turns "catch it once" into "catch it forever." *Amended:* this
-  read "it fires at most once per turn" before the denial arm existed. A refusal that happens AFTER a
-  block is new information the session has not been told about, so the denial arm below may block again
-  within the same turn; its guard is the transcript, not `stop_hook_active`. The question arm keeps
-  the flag as its guard, unchanged.
+  read "it fires at most once per turn" before the denial arm existed. A refusal AFTER a block is news
+  the session has not been told, so the denial arm below may block again within the turn (its guard is
+  the transcript, not `stop_hook_active`). The question arm keeps the flag, and that is a known limit:
+  a question ending the turn a denial-arm block re-invoked is let through, the flag being already set.
 - **The denial arm blocks once per NEW refusal, never twice for the same one.** It is judged before
   the question arm's loop guard and whether or not `stop_hook_active` is true. It blocks when, and only
   when, the transcript holds a harness permission denial of this turn that is strictly later than the
