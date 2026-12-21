@@ -322,6 +322,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **Two role rules are now written down.** `.claude/roles/dev.md` step 5: in a new worktree run the declared `POST_MERGE_PREP` and never symlink the main checkout's dependency directory into it. `.claude/roles/orchestrator.md`: a brief never asks a leg for a screenshot (ask for element rects or probe output). Nothing to do.
 - **`register-commit.sh` given a directory now says how to list the files in it that you changed**: `git status --porcelain -uall -- ':/<dir>'`, then name each one. It refuses as before and still lands only the files named. Nothing to do.
 - **`finish-pr.sh` given an option before the issue id now says the id comes first**, showing the option after it (`finish-pr.sh <ISSUE-ID> --worktree …`). It refuses as before. Nothing to do.
 - **A `\"` inside the quoted note of an `artifact` or `ruling` QA Verdict row is now part of the note, as it already was in a `path:line` quote.** The landing read the first `\"` as the end of the note and refused the cell as "not a hex blob sha", with a Next that says to put the note in double quotes, which it was. Nothing to do.
