@@ -419,8 +419,9 @@ _qav_ac_ids_then() {
 # text of the item that holds it (past column 0 outside any item), a tab counting to the next multiple of four;
 # one indented further is indented code or a paragraph's continuation, literal text that hides nothing below it,
 # and so is one with no '-->' after it that follows other text or a '-->' on its line (a line on which a comment
-# closes ends any HTML block there). The gate never hides a line a reader sees (the owner's ruling on following
-# CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's rule) and the frontmatter pass unchanged, so a '<!--'
+# closes ends any HTML block there). '<!-->' and '<!--->' are whole, empty comments, as CommonMark and a browser read
+# them: each is cut where it stands, closes on its own line, and opens nothing. The gate never hides a line a reader
+# sees (the owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's rule) and the frontmatter pass unchanged, so a '<!--'
 # in code opens no comment, and a fence inside a comment opens nothing.
 _qav_cut_comments() {
   LC_ALL=C awk "$_QAV_FENCE_FN"'
@@ -432,6 +433,8 @@ _qav_cut_comments() {
         if (incom) { ci = index(cl, "-->"); if (!ci) break; cl = substr(cl, ci + 3); incom = 0; closed = 1; continue }
         ci = index(cl, "<!--")
         if (!ci) { co = co cl; break }
+        ce = (substr(cl, ci + 4, 1) == ">" ? 5 : (substr(cl, ci + 4, 2) == "->" ? 6 : 0))
+        if (ce) { co = co substr(cl, 1, ci - 1); cl = substr(cl, ci + ce); closed = 1; continue }
         cr = substr(cl, ci + 4); cp = substr(cl, 1, ci - 1)
         if (!index(cr, "-->")) {
           if (closed || cp !~ /^[ \t]*$/) { co = co cl; break }

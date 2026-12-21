@@ -3224,12 +3224,14 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # (inline-closed-then-open, para-closed-then-open, line-closed-then-open, block-closes-then-open).
 # Opening its line is at most three columns past the container's text: three spaces open a block (indent-3-opens),
 # four spaces or a tab are indented code or a paragraph's continuation and hide nothing (indent-4-literal,
-# tab-literal), by the owner's ruling to follow CommonMark (2026-12-12). Each fixture is read three ways, the id
-# population (_qav_ac_ids), the freeze's ids (_qav_ac_ids_then) and the '## Activity' lines (_qav_section_lines), and
-# the three must give one answer.
+# tab-literal), by the owner's ruling to follow CommonMark (2026-12-12). '<!-->' and '<!--->' are whole, empty
+# comments that open nothing, on a line of their own, in an item, before a '-->' or before an opener (empty-block,
+# empty-dash-block, empty-in-item, empty-then-close, empty-then-open; empty-inline, four-dashes-block and spaced-block
+# are controls). Each fixture is read three ways, the id population (_qav_ac_ids), the freeze's ids (_qav_ac_ids_then)
+# and the '## Activity' lines (_qav_section_lines), and the three must give one answer.
 # RED FIRST: the population reads an id out of a comment and a fence out of one, and the cut reads a mid-line
 # '<!--' with no '-->' as a comment to the end of the card; a '<!--' in a fence hides every row below it; a '<!--'
-# after a '-->' on its line hid every line below it.
+# after a '-->' on its line hid every line below it; '<!-->' and '<!--->' opened a comment, hiding what follows them.
 # =============================================================================
 _comment_shape() {
   case "$1" in
@@ -3252,6 +3254,14 @@ _comment_shape() {
     para-closed-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes <!-- a --> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     line-closed-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- a --> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     block-closes-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--' '- [ ] AC9 — commented out' '--> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    empty-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    empty-dash-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    empty-in-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '  <!-->' '  - AC2 noted in the item' ;;
+    empty-then-close) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted <!--> AC2 shown -->' ;;
+    empty-inline) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' 'text <!--> AC2 — shown' ;;
+    empty-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    four-dashes-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!---->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    spaced-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- -->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
   esac
 }
 _comment_shape_ids() {
@@ -3260,6 +3270,7 @@ _comment_shape_ids() {
     fence-in-comment|midline-unclosed|inline-closed|fence-holds-open|fence-holds-open-close-after) echo "AC1 AC2" ;;
     indent-4-literal|tab-literal|in-item|nested-item|in-item-activity) echo "AC1 AC2" ;;
     nested-item-hides|inline-closed-then-open|para-closed-then-open|line-closed-then-open|block-closes-then-open) echo "AC1 AC2" ;;
+    empty-block|empty-dash-block|empty-in-item|empty-then-close|empty-then-open|empty-inline|four-dashes-block|spaced-block) echo "AC1 AC2" ;;
     two-opens) echo "AC1 AC2 AC3" ;;
   esac
 }
@@ -3268,7 +3279,8 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
   local shape want got then act want_act body ul
   for shape in commented-ac fence-in-comment fence-holds-open fence-holds-open-close-after midline-unclosed block-unclosed inline-closed two-opens \
                indent-3-opens indent-4-literal tab-literal in-item nested-item in-item-activity nested-item-hides \
-               inline-closed-then-open para-closed-then-open line-closed-then-open block-closes-then-open; do
+               inline-closed-then-open para-closed-then-open line-closed-then-open block-closes-then-open \
+               empty-block empty-dash-block empty-in-item empty-then-close empty-then-open empty-inline four-dashes-block spaced-block; do
     want="$(_comment_shape_ids "$shape")"
     body="$(_comment_shape "$shape")"
     got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
@@ -3284,5 +3296,5 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
     want_act="$want"; case "$shape" in block-unclosed|indent-3-opens) want_act="" ;; esac   # the block comment above '## Activity' hides it whole
     [ "$act" = "$want_act" ] || cf "($shape) the Activity reader sees '$act': the population has '$want_act'"
   done
-  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, and the population, the freeze and the Activity reader give one answer"
+  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, and the population, the freeze and the Activity reader give one answer"
 }
