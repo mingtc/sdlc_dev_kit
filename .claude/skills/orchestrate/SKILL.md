@@ -151,15 +151,15 @@ Per issue:
 
 Read every leg's report by its contract (`process/MANUAL.md` § The leg-report contract). The
 runners' schemas require the typed claims; a leg you dispatch with the Agent tool is briefed to
-return them. Promote a verdict or a board move only on an OBSERVED claim — a command with its
-output, or a file and line with a verbatim quote of that line. INFERRED and NOT CHECKED claims go in the run
+return them. Promote a verdict or a board move only on an OBSERVED claim — a command and its
+output, or a file and line quoted verbatim. INFERRED and NOT CHECKED claims go in the run
 report and decide nothing; a PASS with none observed behind it is no verdict, so re-dispatch the
 review. A leg that dispatches waits for every child and never reports "awaiting completion" as
 its final report: the child's answer surfaces elsewhere and the parent has reported nothing. A runner
 treats a reply without `children: none | all_returned` as a leg that returned nothing; with the plain
 Agent tool, refuse an "awaiting" report and wait for the child, or re-dispatch. On the harness
-measured (2026-10-07), subagents nest two spawns deep below the main session, and the third level has
-no Agent tool.
+measured (2026-10-07), subagents nested two spawns deep; its pages now say three layers, so measure
+yours.
 
 Keep a `progress.md` resume pointer current, naming each leg in flight (role doc § Quota / resume).
 
