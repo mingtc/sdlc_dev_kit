@@ -426,13 +426,48 @@ _qav_ac_ids_then() {
 # comment closes it there and one outside opens one, so the cut reads both as empty ones too. The gate never hides a
 # line a reader sees (the owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's
 # rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens
-# nothing.
+# nothing. So does indented code, which a reader shows literally, comment and all: a line four columns past its
+# container while no paragraph is open and no HTML block runs. A paragraph ends at a blank line, a heading, a break, a
+# fence or a bare item marker, and at a lazy line (indented less than the paragraph's container) that would open an
+# HTML block, a heading, a break, a quote or a fence there; an HTML block of kinds 1-5 ends on the line holding its
+# end, one of kinds 6 and 7 at a blank line. A misreading either way hides nothing new: a line read as code passes
+# whole, and one read as a paragraph is cut as it was before code was read.
 _qav_cut_comments() {
   LC_ALL=C awk "$_QAV_FENCE_FN"'
     function lead(s) { s = detab(s); match(s, /^ */); return RLENGTH }
-    { sub(/\r$/, ""); cl = $0; co = ""; closed = 0
-      if (incom && cbound > 0 && cl !~ /^[ \t]*$/ && lead(cl) < cbound) incom = 0
-      if (!incom && (fence_line(cl) || isfm)) { print cl; next }
+    function html_end(s) {   # the end, as a regex, of a CommonMark HTML block of kinds 1-5 opening <s>; "" for none
+      if (tolower(s) ~ /^<(script|pre|style|textarea)([ \t>]|$)/) return "</(script|pre|style|textarea)>"
+      if (substr(s, 1, 4) == "<!--") return "-->"
+      if (substr(s, 1, 2) == "<?") return "[?]>"
+      if (substr(s, 1, 9) == "<![CDATA[") return "]]>"
+      return (s ~ /^<![A-Za-z]/ ? ">" : "")
+    }
+    function html6(s) {
+      return (tolower(s) ~ /^<\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ \t]|\/?>|$)/)
+    }
+    function html67(s, p) {   # <s> opens a block a blank line ends: kind 6, or kind 7 with no paragraph <p> open
+      return (html6(s) || !p && (s ~ /^<[A-Za-z][A-Za-z0-9-]*([ \t][^<>]*)?\/?>[ \t]*$/ || s ~ /^<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>[ \t]*$/))
+    }
+    function atx(s) { return (match(s, /^#+/) && RLENGTH <= 6 && substr(s, RLENGTH + 1, 1) ~ /^[ \t]?$/) }
+    function interrupts(s) {   # a lazy line that ends the paragraph its container holds (a list item does not)
+      return (html_end(s) != "" || html6(s) || atx(s) || is_hr(s) || s ~ /^(>|```|~~~)/)
+    }
+    { sub(/\r$/, ""); cl = $0; co = ""; closed = 0; wasin = incom; endh = 0
+      if (incom && cbound > 0 && cl !~ /^[ \t]*$/ && lead(cl) < cbound) { incom = 0; wasin = 0; inhtml = 0; in67 = 0; para = 0 }
+      if (inhtml && tolower(cl) ~ hend) { inhtml = 0; endh = 1 }
+      if (!incom && (fence_line(cl) || isfm)) { para = 0; print cl; next }
+      if (!incom) {
+        base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0); t = substr(ps, pind + 1)
+        if (pblank) { para = 0; in67 = 0 }
+        else {
+          if (para && pind < pbase && interrupts(t)) para = 0
+          if (!inhtml && !in67 && !endh && !para && pind - base > 3) { print cl; next }
+        }
+        if (!inhtml && !in67 && !endh && pind - base <= 3) {
+          if ((hx = html_end(t)) != "") { if (tolower(cl) ~ hx) endh = 1; else { inhtml = 1; hend = hx } }
+          else if (html67(t, para)) in67 = 1
+        }
+      }
       while (cl != "") {
         if (incom) { if (!match(cl, /--!?>/)) break; cl = substr(cl, RSTART + RLENGTH); incom = 0; closed = 1; continue }
         ci = index(cl, "<!--")
@@ -445,6 +480,11 @@ _qav_cut_comments() {
           if (length(detab(cp)) - cbound > 3) { co = co cl; break }
         }
         co = co cp; cl = cr; incom = 1
+      }
+      if (wasin || endh || inhtml || in67) para = 0
+      else if (!pblank) {
+        if (pind - base <= 3 && (atx(t) || is_hr(ps) || para && t ~ /^(=+|-+)[ \t]*$/ || t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
+        else { if (!para) pbase = base; para = 1 }
       }
       print co }'
 }

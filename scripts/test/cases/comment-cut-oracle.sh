@@ -21,7 +21,8 @@
 # A document the cut drops a shown marker from is not a row: it is a defect, and was filed as one. A
 # document holding an empty comment ('<!-->' or '<!--->') is not a row either, whatever its class, so
 # the change that closes those changes no row; the second case holds such documents to what the reader shows, and
-# the third holds documents with a '--!>' (none of the first case's documents has one).
+# the third holds documents with a '--!>' (none of the first case's documents has one), the fourth documents with a
+# comment in indented code.
 # =============================================================================
 
 # =============================================================================
@@ -88,7 +89,18 @@ case_the_comment_cut_hides_no_marker_a_commonmark_reader_shows_around_a_bang_clo
   _cco_keeps_shown _cco_bang_rows kit-cut-bang "_qav_cut_comments keeps, of each generated document holding a '--!>', every marker a CommonMark reader shows"
 }
 
-# _cco_keeps_shown <rows-fn> <scratch-name> <label> — the body of the two cases above: splits the rows and holds the
+# =============================================================================
+# CASE — THE CUT HIDES NO MARKER A COMMONMARK READER SHOWS IN INDENTED CODE. A line indented four columns past its
+# container, where no paragraph is open and no HTML block runs, is indented code, which a reader shows literally, comment
+# and all. Each row (_cco_code_rows, the same shape as _cco_empty_rows) is a generated document from the oracle's two
+# runs whose documents the cut once hid a shown marker in and no longer does; the second run's ids carry a 'b'.
+# RED FIRST: the cut dropped a comment's text inside indented code.
+# =============================================================================
+case_the_comment_cut_hides_no_marker_a_commonmark_reader_shows_in_indented_code() {
+  _cco_keeps_shown _cco_code_rows kit-cut-code "_qav_cut_comments keeps, of each generated document with a comment in indented code, every marker a CommonMark reader shows"
+}
+
+# _cco_keeps_shown <rows-fn> <scratch-name> <label> — the body of the three cases above: splits the rows and holds the
 # cut to keeping every marker each row says the reader shows.
 _cco_keeps_shown() {
   cf_reset
@@ -229,6 +241,31 @@ more text mk03z
 <!DOCTYPE html>
 ```
 @@end
+@@doc 00066 agree
+    <!-- mk01z -->
+<div>mk02z</div>
+<div>
+ ```
+<div>
+mk03z -->
+```
+ <div>
+  text mk04z
+<td>mk05z
+text mk06z
+@@cut
+    <!-- mk01z -->
+<div>mk02z</div>
+<div>
+ ```
+<div>
+mk03z -->
+```
+ <div>
+  text mk04z
+<td>mk05z
+text mk06z
+@@end
 @@doc 00081 agree
   - nested mk01z
     mk02z</div>
@@ -246,33 +283,6 @@ more text mk03z
     <?php mk03z ?>
   ## Heading mk04z
 
-
-@@end
-@@doc 00101 agree
---> mk01z
-1. numbered mk02z
-   mk03z</div>
-mk04z</div>
-    code mk05z
-<!-- a --> mk06z
-<details>
-1. numbered mk07z
-</details>
-    ```
-<span>mk08z</span>
-
-@@cut
---> mk01z
-1. numbered mk02z
-   mk03z</div>
-mk04z</div>
-    code mk05z
- mk06z
-<details>
-1. numbered mk07z
-</details>
-    ```
-<span>mk08z</span>
 
 @@end
 @@doc 00104 agree
@@ -416,7 +426,7 @@ mk05z -->
 
 @@cut
 
-	 mk01z
+	<!-- a --> mk01z
 * star mk02z
 ```
 -->
@@ -426,6 +436,31 @@ mk05z -->
 > <!-- mk06z
 <p>
 
+@@end
+@@doc 00190 agree
+```
+more text mk01z
+<!-- mk02z
+<span>mk03z</span>
+
+<!DOCTYPE html>
+  - nested mk04z
+~~~
+ mk05z <!-- -->
+<div>
+## Heading mk06z
+@@cut
+```
+more text mk01z
+<!-- mk02z
+<span>mk03z</span>
+
+<!DOCTYPE html>
+  - nested mk04z
+~~~
+ mk05z <!-- -->
+<div>
+## Heading mk06z
 @@end
 @@doc 00198 agree
 	## Heading mk01z
@@ -673,6 +708,33 @@ mk08z -->
 text mk09z
     code mk10z
 @@end
+@@doc 00379 agree
+- item mk01z
+  mk02z <!--
+    ```
+```
+<!-- a --> mk03z
+-->
+a <!-- b --> mk04z <!-- c
+text mk05z
+    code mk06z
+1. numbered mk07z
+<div>
+mk08z -->
+@@cut
+- item mk01z
+  mk02z <!--
+    ```
+```
+<!-- a --> mk03z
+-->
+a <!-- b --> mk04z <!-- c
+text mk05z
+    code mk06z
+1. numbered mk07z
+<div>
+mk08z -->
+@@end
 @@doc 00385 agree
 -->
 ~~~
@@ -743,31 +805,6 @@ mk03z
 <p>
 <!DOCTYPE html>
 <td>mk07z
-@@end
-@@doc 00461 agree
-  </details>
-mk01z <!-- x -->
- mk02z <!-- -->
-<!---->
-mk03z -->
-1. numbered mk04z
-text mk05z
-> quoted mk06z
---> mk07z
-  - nested mk08z
-text mk09z
-@@cut
-  </details>
-mk01z 
- mk02z 
-
-mk03z -->
-1. numbered mk04z
-text mk05z
-> quoted mk06z
---> mk07z
-  - nested mk08z
-text mk09z
 @@end
 @@doc 00468 agree
 a <!-- b --> mk01z <!-- c
@@ -1052,28 +1089,28 @@ more text mk04z
     1. numbered mk05z
 
 @@end
-@@doc 00657 agree
-- item mk01z
---> mk02z
+@@doc 00653 agree
 <p>
-<!-- mk03z -->
-   <!-- mk04z -->
- -->
-## Heading mk05z
+mk01z <!-- -->
+text mk02z
+<!--
+- [ ] AC1 — mk03z
+  <!DOCTYPE html>
+a <!-- b --> mk04z <!-- c
 
-<div>
-
-
+<!-- mk05z
+## Heading mk06z
+	mk07z</div>
 @@cut
-- item mk01z
---> mk02z
 <p>
+mk01z 
+text mk02z
 
-   
- -->
-## Heading mk05z
 
-<div>
+
+ mk04z <!-- c
+
+
 
 
 @@end
@@ -1151,6 +1188,27 @@ text mk05z
 <!-- a --> mk06z
 <details>
   > -->
+@@end
+@@doc 00726 agree
+  - nested mk01z
+<!---->
+> quoted mk02z
+```
+<details>
+mk03z <!-- -->
+> quoted mk04z
+mk05z</div>
+ <?php mk06z ?>
+@@cut
+  - nested mk01z
+
+> quoted mk02z
+```
+<details>
+mk03z <!-- -->
+> quoted mk04z
+mk05z</div>
+ <?php mk06z ?>
 @@end
 @@doc 00736 agree
 more text mk01z
@@ -1591,33 +1649,6 @@ mk02z</div>
 mk04z -->
    - nested mk05z
 @@end
-@@doc 01275 agree
-<p>
-
-<!-- mk01z
-  - nested mk02z
-  --> mk03z
-~~~
-<div>mk04z</div>
-> quoted mk05z
-mk06z</div>
-```
-more text mk07z
-<!---->
-@@cut
-<p>
-
-
-
- mk03z
-~~~
-<div>mk04z</div>
-> quoted mk05z
-mk06z</div>
-```
-more text mk07z
-<!---->
-@@end
 @@doc 01285 agree
    ```
 </details>
@@ -1641,27 +1672,6 @@ more text mk02z
   -->
 
 @@end
-@@doc 01290 agree
-<details>
-
-<p>
-<details>
--->
-	<!DOCTYPE html>
-* star mk01z
-## Heading mk02z
-a <!-- b --> mk03z <!-- c
-@@cut
-<details>
-
-<p>
-<details>
--->
-	<!DOCTYPE html>
-* star mk01z
-## Heading mk02z
-a  mk03z <!-- c
-@@end
 @@doc 01331 agree
 --> mk01z
 * star mk02z
@@ -1684,6 +1694,33 @@ mk06z</div>
 -->
 -->
 1. numbered mk07z
+@@end
+@@doc 01344 agree
+</div>
+--> mk01z
+
+<!-- a --> mk02z
+	<!-- mk03z -->
+    a <!-- b --> mk04z <!-- c
+<!-- a --> mk05z
+```
+ mk06z -->
+## Heading mk07z
+ <div>
+  <div>mk08z</div>
+@@cut
+</div>
+--> mk01z
+
+ mk02z
+	<!-- mk03z -->
+    a <!-- b --> mk04z <!-- c
+ mk05z
+```
+ mk06z -->
+## Heading mk07z
+ <div>
+  <div>mk08z</div>
 @@end
 @@doc 01346 agree
 a <!-- b --> mk01z <!-- c
@@ -1837,6 +1874,29 @@ mk02z -->
  
 
 @@end
+@@doc 01473 agree
+    <!-- mk01z -->
+    code mk02z
+    <!-- --> <!-- mk03z
+<div>
+</details>
+   <p>
+   <p>
+<div>
+text mk04z
+<!-- a --> mk05z
+@@cut
+    <!-- mk01z -->
+    code mk02z
+    <!-- --> <!-- mk03z
+<div>
+</details>
+   <p>
+   <p>
+<div>
+text mk04z
+ mk05z
+@@end
 @@doc 01508 agree
  mk01z <!-- x -->
 a <!-- b --> mk02z <!-- c
@@ -1890,7 +1950,7 @@ text mk04z
  more text mk06z
 @@cut
 
-    
+    <!---->
 
 more text mk01z
 
@@ -2129,7 +2189,7 @@ text mk04z
 </details>
   </details>
 @@cut
-	a  mk01z <!-- c
+	a <!-- b --> mk01z <!-- c
 -->
 <div>mk02z</div>
 - [ ] AC1 — mk03z
@@ -2191,33 +2251,6 @@ mk03z
 -->
 mk04z</div>
 ~~~
-@@end
-@@doc 01852 agree
--->
---> mk01z
-<!-- mk02z -->
-> quoted mk03z
-```
-mk04z -->
-    code mk05z
-    <!-- mk06z -->
-```
-<!-- a --> mk07z
-<!-- mk08z
-</details>
-@@cut
--->
---> mk01z
-
-> quoted mk03z
-```
-mk04z -->
-    code mk05z
-    <!-- mk06z -->
-```
- mk07z
-
-
 @@end
 @@doc 01900 agree
 
@@ -2400,32 +2433,32 @@ a  mk03z <!-- c
 <p>
     <!--
 @@end
-@@doc 02008 agree
-</details>
-text mk01z
- <!-- mk02z
+@@doc 01978 agree
+<div>mk01z</div>
+> quoted mk02z
+--> mk03z
+text mk04z
+<!DOCTYPE html>
+
+mk05z <!--
+- [ ] AC1 — mk06z
+    code mk07z
+<div>
 ```
-mk03z</div>
-<p>
-    mk04z <!--
-* star mk05z
-  > -->
-~~~
-more text mk06z
-  - nested mk07z
+	<!DOCTYPE html>
 @@cut
-</details>
-text mk01z
- 
+<div>mk01z</div>
+> quoted mk02z
+--> mk03z
+text mk04z
+<!DOCTYPE html>
 
-
-
-
-
-
-~~~
-more text mk06z
-  - nested mk07z
+mk05z <!--
+- [ ] AC1 — mk06z
+    code mk07z
+<div>
+```
+	<!DOCTYPE html>
 @@end
 @@doc 02025 agree
 a <!-- b --> mk01z <!-- c
@@ -2453,29 +2486,6 @@ mk08z <!--
 --> mk09z
   
    
-@@end
-@@doc 02034 agree
-```
-<details>
-</details>
-more text mk01z
-<!-- mk02z
-	text mk03z
-<!---->
-   </div>
-<div>
-      - nested mk04z
-@@cut
-```
-<details>
-</details>
-more text mk01z
-<!-- mk02z
-	text mk03z
-<!---->
-   </div>
-<div>
-      - nested mk04z
 @@end
 @@doc 02094 agree
     code mk01z
@@ -2613,7 +2623,7 @@ mk03z -->
 <div>
 ```
 @@cut
-     mk01z
+    <!-- a --> mk01z
 
 
 
@@ -2979,27 +2989,6 @@ more text mk04z
 <div>
 <!DOCTYPE html>
 @@end
-@@doc 02740 agree
-  text mk01z
-a <!-- b --> mk02z <!-- c
-  - nested mk03z
-    - nested mk04z
-> quoted mk05z
-  - item mk06z
-a <!-- b --> mk07z <!-- c
-mk08z <!--
-<!--
-@@cut
-  text mk01z
-a  mk02z <!-- c
-  - nested mk03z
-    - nested mk04z
-> quoted mk05z
-  - item mk06z
-a  mk07z <!-- c
-mk08z <!--
-
-@@end
 @@doc 02741 agree
 - [ ] AC1 — mk01z
 <td>mk02z
@@ -3080,6 +3069,31 @@ text mk07z
 <div>
  mk09z
  mk10z 
+@@end
+@@doc 02903 agree
+
+    <!-- mk01z -->
+text mk02z
+</details>
+    ```
+> quoted mk03z
+        code mk04z
+> quoted mk05z
+<span>mk06z</span>
+ -->
+<td>mk07z
+@@cut
+
+    <!-- mk01z -->
+text mk02z
+</details>
+    ```
+> quoted mk03z
+        code mk04z
+> quoted mk05z
+<span>mk06z</span>
+ -->
+<td>mk07z
 @@end
 @@doc 02907 agree
 <details>
@@ -3946,32 +3960,30 @@ more text mk07z
     
 <td>mk04z
 @@end
-@@doc 01991 safe reads-hidden=mk08z
-<p>
-<!-- mk01z
-     code mk02z
-<div>
-text mk03z
-  - nested mk04z
-> -->
-text mk05z
-</details>
- text mk06z
-- [ ] AC1 — mk07z
-	<?php mk08z ?>
+@@doc 02049 safe reads-hidden=mk02z,mk03z,mk04z,mk06z,mk07z,mk08z
+    <!-- mk01z -->
+
+<!-- --> <!-- mk02z
+  - nested mk03z
+</div>
+    more text mk04z
+<!DOCTYPE html>
+	<!-- a --> mk05z
+> <!-- mk06z
+	* star mk07z
+mk08z <!-- x -->
 @@cut
-<p>
+    <!-- mk01z -->
 
-
-
-
-
-
-text mk05z
-</details>
- text mk06z
-- [ ] AC1 — mk07z
-	<?php mk08z ?>
+ <!-- mk02z
+  - nested mk03z
+</div>
+    more text mk04z
+<!DOCTYPE html>
+	 mk05z
+> <!-- mk06z
+	* star mk07z
+mk08z 
 @@end
 @@doc 02200 safe reads-hidden=mk05z,mk08z
 mk01z</div>
@@ -4862,4 +4874,290 @@ a <!-- b --> mk03z <!-- c
 <?php mk10z ?>
 @@end
 COMMENT_CUT_BANG_ROWS
+}
+
+# _cco_code_rows — the indented-code case's rows, chosen by the oracle's second selector from its two runs (the second's
+# ids prefixed 'b'), each cut before and after the cut read indented code. Never edited by hand: regenerate them.
+_cco_code_rows() {
+  cat <<'COMMENT_CUT_CODE_ROWS'
+@@doc 00049 shown=mk01z,mk02z,mk03z,mk04z,mk05z
+<p>
+
+    <!-- mk01z -->
+- item mk02z
+~~~
+<!-->
+mk03z <!--
+  - nested mk04z
+1. numbered mk05z
+-->
+   </div>
+@@end
+@@doc 00066 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z
+    <!-- mk01z -->
+<div>mk02z</div>
+<div>
+ ```
+<div>
+mk03z -->
+```
+ <div>
+  text mk04z
+<td>mk05z
+text mk06z
+@@end
+@@doc 00375 shown=mk01z
+
+    <!-- mk01z -->
+	<p>
+```
+@@end
+@@doc 00731 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z,mk07z,mk08z,mk09z
+	mk01z <!-- x -->
+    <!-- mk02z -->
+   ```
+<!-->
+<!-- mk03z -->
+mk04z</div>
+more text mk05z
+> <!-- mk06z
+<details>
+- [ ] AC1 — mk07z
+## Heading mk08z
+    mk09z</div>
+@@end
+@@doc 00804 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z
+a <!-- b --> mk01z <!-- c
+    <div>
+	<!-->
+
+    <?php mk02z ?>
+	<!-- mk03z -->
+	mk04z <!-- x -->
+mk05z -->
+
+- item mk06z
+<?php mk07z ?>
+@@end
+@@doc 00894 shown=mk02z
+<!-- mk01z
+<!-->
+    <!-- mk02z -->
+@@end
+@@doc 01305 shown=mk01z,mk02z,mk03z,mk04z
+	<!-- mk01z -->
+mk02z <!--
+mk03z <!--
+<!DOCTYPE html>
+<!---->
+
+mk04z</div>
+@@end
+@@doc 01338 shown=mk01z,mk02z,mk03z
+    <!-- mk01z -->
+- [ ] AC1 — mk02z
+   </details>
+</div>
+<div>
+- item mk03z
+@@end
+@@doc 01344 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z,mk07z,mk08z
+</div>
+--> mk01z
+
+<!-- a --> mk02z
+	<!-- mk03z -->
+    a <!-- b --> mk04z <!-- c
+<!-- a --> mk05z
+```
+ mk06z -->
+## Heading mk07z
+ <div>
+  <div>mk08z</div>
+@@end
+@@doc 01473 shown=mk01z,mk02z,mk03z,mk04z,mk05z
+    <!-- mk01z -->
+    code mk02z
+    <!-- --> <!-- mk03z
+<div>
+</details>
+   <p>
+   <p>
+<div>
+text mk04z
+<!-- a --> mk05z
+@@end
+@@doc 01664 shown=mk01z,mk02z,mk03z,mk05z
+
+	<!-- mk01z -->
+    <!-- mk02z
+</div>
+- [ ] AC1 — mk03z
+<!-- mk04z -->
+<div>mk05z</div>
+~~~
+~~~
+<!-->
+<!-- mk06z -->
+~~~
+@@end
+@@doc 02049 shown=mk01z,mk05z
+    <!-- mk01z -->
+
+<!-- --> <!-- mk02z
+  - nested mk03z
+</div>
+    more text mk04z
+<!DOCTYPE html>
+	<!-- a --> mk05z
+> <!-- mk06z
+	* star mk07z
+mk08z <!-- x -->
+@@end
+@@doc 02342 shown=mk01z,mk02z,mk03z
+	<!-- mk01z -->
+   text mk02z
+> quoted mk03z
+<!DOCTYPE html>
+@@end
+@@doc 02713 shown=mk01z,mk02z,mk03z
+<!DOCTYPE html>
+    <!-- mk01z -->
+--> mk02z
+	  - nested mk03z
+> <!-- mk04z
+ text mk05z
+<!--
+@@end
+@@doc 02822 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk07z,mk08z,mk09z
+    <!-- mk01z -->
+<div>mk02z</div>
+<!-->
+mk03z -->
+   mk04z <!-- x -->
+- item mk05z
+<!-- mk06z -->
+<span>mk07z</span>
+text mk08z
+    <!-->
+  - nested mk09z
+
+@@end
+@@doc 02892 shown=mk01z,mk02z,mk03z,mk04z,mk05z
+<p>
+<!---->
+
+	<!-- mk01z -->
+- [ ] AC1 — mk02z
+* star mk03z
+more text mk04z
+mk05z <!-- -->
+> <!-- mk06z
+> <!-- mk07z
+<!-- mk08z
+<!--
+@@end
+@@doc 02903 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z,mk07z
+
+    <!-- mk01z -->
+text mk02z
+</details>
+    ```
+> quoted mk03z
+        code mk04z
+> quoted mk05z
+<span>mk06z</span>
+ -->
+<td>mk07z
+@@end
+@@doc b00550 shown=mk01z,mk02z,mk04z,mk05z
+	mk01z <!-- x -->
+x <!-- y --!> mk02z
+<div>
+  <!DOCTYPE html>
+<details>
+<!-- mk03z --!>
+
+<span>mk04z</span>
+
+	<!-- mk05z -->
+@@end
+@@doc b00711 shown=mk01z,mk02z,mk03z,mk04z,mk05z
+> -->
+<!----!> mk01z
+a <!-- b --!> mk02z -->
+     code mk03z
+	<!-- mk04z -->
+mk05z <!-- -->
+@@end
+@@doc b00811 shown=mk01z,mk02z,mk03z,mk04z
+	text mk01z
+    code mk02z
+	<!-- mk03z -->
+
+<!-->
+mk04z --!>
+<div>
+@@end
+@@doc b00986 shown=mk01z,mk02z,mk03z,mk07z,mk08z
+--!> mk01z
+ - item mk02z
+<!---->
+    <!-- mk03z -->
+  > <!-- mk04z
+<span>mk05z</span>
+mk06z <!-- -->
+mk07z <!--
+
+* star mk08z
+@@end
+@@doc b01081 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z
+	<!-- mk01z -->
+<div>
+<!-->
+<details>
+mk02z --!>
+  <!-->
+- item mk03z
+<span>mk04z</span>
+* star mk05z
+<!-- x --!> mk06z
+<div>
+ <!---->
+@@end
+@@doc b01934 shown=mk01z,mk02z,mk03z,mk04z
+    code mk01z
+	<!-- mk02z -->
+a <!-- b --> mk03z <!-- c
+
+
+- item mk04z
+ <!---->
+@@end
+@@doc b02421 shown=mk01z,mk03z
+    <!-- mk01z -->
+ <!--!> mk02z
+<details>
+
+   <details>
+	a <!-- b --> mk03z <!-- c
+```
+<td>mk04z
+## Heading mk05z
+mk06z <!-- -->
+@@end
+@@doc b02968 shown=mk01z,mk02z,mk03z
+    <!-- mk01z -->
+<!-- x --!> mk02z
+- [ ] AC1 — mk03z
+~~~
+> <!-- mk04z
+<!DOCTYPE html>
+  mk05z -->
+<!--
+<!-- --> <!-- mk06z
+~~~
+<!----!> mk07z
+@@end
+COMMENT_CUT_CODE_ROWS
 }
