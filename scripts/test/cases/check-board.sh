@@ -2973,6 +2973,19 @@ ADP
     printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b4) the warning did not name $want: $ab"
   done
 
+  # ── (b5) A MID-LINE '<!--' CLOSED ON A LATER LINE OF ITS PARAGRAPH is an inline comment: what it holds is hidden. ──
+  cat > "$SB_WORK/AGENTS.md" <<'ADP'
+# AGENTS.md — Acme operating manual
+- **Owner:** see the note <!-- about
+  the `<owner handle>` slot --> done
+- **Hat:** <Role>
+ADP
+  publish_sandbox
+  out="$(cb_run)"
+  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
+  { printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 1 blank' >/dev/null && printf '%s\n' "$ab" | grep -F 'L4 <Role>' >/dev/null; } \
+    || cf "(b5) a blank inside an inline comment closed on the next line of its paragraph was reported, or <Role> after it was not: $ab"
+
   # ── (c) THE SHIPPED TEMPLATE, COPIED VERBATIM AS AGENTS.md, is reported. ──
   if [ -f "$REAL_REPO_ROOT/$tpl" ]; then
     cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/$tpl" && cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/AGENTS.md" \
@@ -2999,7 +3012,7 @@ ADP
   { printf '%s\n' "$ab" | grep 'not read.*bootstrap stub' >/dev/null && ! printf '%s\n' "$ab" | grep -F '✓' >/dev/null; } \
     || cf "(e) an AGENTS.md that is still the bootstrap stub was read for adapter blanks: $ab"
 
-  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reads past an empty comment ('<!-->', '<!--->'), a '--!>' close and a '<!--' with no close that does not open its line; reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
+  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reads past an empty comment ('<!-->', '<!--->'), a '--!>' close and a '<!--' with no close that neither opens its line nor closes within its paragraph, and hides one that does; reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
   teardown
 }
 
@@ -4468,7 +4481,37 @@ Owner: <owner>.'
   printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
     || cf "(18) a blank below a '<!--' with no close four spaces in was hidden: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
 
-  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, a comment ends at its first '--!>' as at '-->', a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped, a lone one-word span still counts, named by a hint whose two rewrites are not counted, and a '<!--' with no close opens a comment only at its line's start"
+  # (19)-(24) a mid-line '<!--' with no close on its line opens an inline comment when a '-->' or '--!>' follows before
+  # its paragraph ends (CommonMark lets one run over the paragraph's lines), and is text when none does: a blank line, a
+  # list item, a heading's own end, and the next block-quote line read as the same paragraph
+  _cb_fill_sheet "$decl" 'Owner: see the note <!-- about
+the <owner> slot --> done.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md holds 0 <angle-bracket> blanks' >/dev/null \
+    || cf "(19) a blank inside an inline comment that closes on the next line of its paragraph was counted: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  _cb_fill_sheet "$decl" '<!-- a
+b --> <!-- c
+Owner: <owner>.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(20) a '<!--' with no close on the line that ends an HTML-block comment hid the line below: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  _cb_fill_sheet "$decl" 'See the note <!-- not closed here
+
+Owner: <owner>. -->'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(21) a '-->' past a blank line closed an inline comment opened in the paragraph before it: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  _cb_fill_sheet "$decl" '- see the note <!-- not closed here
+- Owner: <owner>. -->'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(22) a '-->' in the next list item closed an inline comment opened in the item before it: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  _cb_fill_sheet "$decl" '## Notes <!-- not closed here
+Owner: <owner>. -->'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(23) a '-->' below a heading closed an inline comment opened in the heading, which is one line: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  _cb_fill_sheet "$decl" '> see the note <!-- about
+> the <owner> slot --> done.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md holds 0 <angle-bracket> blanks' >/dev/null \
+    || cf "(24) a blank inside an inline comment that closes on the next line of a block quote's paragraph was counted: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, a comment ends at its first '--!>' as at '-->', a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped, a lone one-word span still counts, named by a hint whose two rewrites are not counted, and a '<!--' with no close on its line opens a comment at its line's start, or inline when a close follows within its paragraph"
   teardown
 }
 
