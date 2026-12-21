@@ -245,7 +245,7 @@ _ar_landing() {
   if [ "$dev" = none ]; then ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; seed_branch "$id" agentcheck "agentcheck.txt" )
   else _ar_call "$dev" "tu-dev-$id" ${AR_DEV_WRAP:+"$AR_DEV_WRAP"} seed_branch "$id" agentcheck "agentcheck.txt"; fi
 
-  _ar_qa_verdict() { cp "$full" "$card" && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $id: QA verdict" && git push -q origin "$SB_TRUNK"; }
+  _ar_qa_verdict() { cp "$full" "$card" && { [ -z "${AR_VERDICT_CRLF:-}" ] || perl -pi -e 's/^(## QA Verdict)[ \t]*$/$1\r/' "$card"; } && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $id: QA verdict" && git push -q origin "$SB_TRUNK"; }
   if [ "$qa" = none ]; then ( cd "$SB_WORK" && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null && _ar_qa_verdict ) >/dev/null 2>&1
   else _ar_call "$qa" "tu-qa-$id" _ar_qa_verdict; fi
 
@@ -317,6 +317,16 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(e) no records, and no 'AGENT_CHECK: UNRUNNABLE' line — a check that did not run must say so" ;; esac
   case "$AR_OUT" in *"wire the harness hooks"*) : ;; *) cf "(e) no records, and the refusal names no route" ;; esac
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(e) the card left dev_complete/ on a refused landing"
+  teardown
+
+  # (crlf) The verdict's heading line ends in CRLF, which the gate's own heading pattern reads: the agent check finds the verdict commit too, so
+  #     one agent's code and verdict is refused qa-verdict-same-agent, not agent-check-unrunnable for a verdict it could not find.
+  id="$SB_PREFIX-899"
+  AR_VERDICT_CRLF=1 _ar_landing "$id" agent-dev-1@sess-x agent-dev-1@sess-x
+  git -C "$SB_WORK" show "$SB_TRUNK:progress/dev_complete/$id-agentcheck.md" 2>/dev/null | LC_ALL=C grep -c $'^## QA Verdict\r$' >/dev/null \
+    || _control_did_not_run "commit a verdict whose heading line ends in CRLF"
+  [ "$AR_RC" -eq 1 ] || cf "(crlf) CRLF heading: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
+  case "$AR_OUT" in *"same agent, in the same session"*) : ;; *) cf "(crlf) a verdict under a CRLF heading is not read as the verdict (the refusal is not qa-verdict-same-agent): $(printf '%s' "$AR_OUT" | grep -E 'UNRUNNABLE|Error:' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
 
   # (f) The verdict is recorded and the code is not: UNRUNNABLE, refused.

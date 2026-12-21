@@ -1305,8 +1305,10 @@ kit_qa_verdict_check() {
 
   # ONE TABLE. Both readers take the first '## QA Verdict' and stop at a heading, so a second table was read in part or not at all,
   # whatever it said. Counted on the raw lines, as both readers read them: a fenced or commented heading counts too (fails closed).
-  # A heading at any level whose text starts 'QA Verdict' counts ('### QA Verdict', '## QA Verdict (re-review)'): the readers stop
-  # before such a table, or (lib/agent-record.sh's, before it read the exact heading too) took it for the section.
+  # A heading at any level whose text starts 'QA Verdict' counts ('### QA Verdict', '## QA Verdict (re-review)'). Under another `## `
+  # heading the table went unread (the readers stop at that heading; lib/agent-record.sh's, before it read the exact heading too, could
+  # take it for the section). A `### QA Verdict` nested in the section was read in full with the first table, and is refused now too:
+  # fail-closed, and the Next says how to keep one table.
   _qav_heads="$(LC_ALL=C awk '/^#+[ \t]+QA Verdict/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
   case "$_qav_heads" in
     *,*) kit_refuse 1 qa-verdict-heading-duplicate \

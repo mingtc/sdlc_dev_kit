@@ -32,12 +32,15 @@
 # A deferred landing's expected REFUSE exits 3 too: the note above says why.
 #
 # --branch [<ref>] reads the table as the landing will: code at the branch tip, records at the trunk tip
-# (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev). With no <ref> it is the card's `branch:`, resolved
-# through lib/branch-rev.sh as the landing resolves it; a <ref> is any revision git names (the next word,
-# unless it starts with '-' or is shaped like an issue id, or `--branch=<ref>`). The output then says
-# `read at <branch>@<sha>`, and the deferred-landing notes are not printed, since the branch is read.
-# A branch that resolves to no commit refuses (exit 1, `read-verdict-branch-unresolved`). It
-# fetches nothing: `git fetch` first for the branch's pushed tip. Without --branch the read is the trunk's alone, as before.
+# (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev). With no <ref> it is the card's `branch:` as a LOCAL
+# branch only, exactly as finish-pr.sh resolves it (lib/branch-rev.sh, kit_card_branch_rev with `-`): a branch
+# only the remote has refuses (exit 1, `read-verdict-branch-unresolved`), as the landing would, and its Next names
+# both routes: create the local branch from the remote, or read the pushed tip explicitly with `--branch <remote>/<b>`.
+# A <ref> is any revision git names (the next word, unless it starts with '-' or is shaped like an issue id, or
+# `--branch=<ref>`; an id-shaped <ref> needs `--branch=<ref>`); an empty one (`--branch=`, `--branch ''`) is a usage
+# error (exit 2). The output then says `read at <branch>@<sha>`, and the deferred-landing notes are not printed,
+# since the branch is read. A <ref> that resolves to no commit refuses the same way. It fetches nothing.
+# Without --branch the read is the trunk's alone, as before.
 #
 # Usage:   ./scripts/read-verdict.sh [--check] [--branch [<ref>]] <id>
 # Example: ./scripts/read-verdict.sh <PREFIX>-012
@@ -60,18 +63,18 @@ done
 # --check and --branch are taken out of the arguments wherever they stand; the id and the unknown-option test below read the rest.
 # --branch takes the next word as its <ref> unless that word starts with '-' or is shaped like an issue id (then it is the id).
 RV_ID_RE='^[A-Za-z0-9]+-[0-9]+(-s[0-9]+)?$'
-CHECK=0; BRANCH_MODE=0; BRANCH_REF=""; _n=$#
+CHECK=0; BRANCH_MODE=0; BRANCH_REF=""; BRANCH_GIVEN=0; _n=$#
 while [ "$_n" -gt 0 ]; do
   _a="$1"; shift; _n=$((_n - 1))
   case "$_a" in
     --check) CHECK=1 ;;
-    --branch=*) BRANCH_MODE=1; BRANCH_REF="${_a#--branch=}" ;;
+    --branch=*) BRANCH_MODE=1; BRANCH_GIVEN=1; BRANCH_REF="${_a#--branch=}" ;;
     --branch)
       BRANCH_MODE=1
       if [ "$_n" -gt 0 ]; then
         case "$1" in
           -*) : ;;
-          *) if ! printf '%s' "$1" | grep -qE "$RV_ID_RE"; then BRANCH_REF="$1"; shift; _n=$((_n - 1)); fi ;;
+          *) if ! printf '%s' "$1" | grep -qE "$RV_ID_RE"; then BRANCH_GIVEN=1; BRANCH_REF="$1"; shift; _n=$((_n - 1)); fi ;;
         esac
       fi ;;
     *) set -- "$@" "$_a" ;;
@@ -80,6 +83,16 @@ done
 for _a in "$@"; do
   case "$_a" in -*) echo "Error: unknown option: $_a" >&2; kit_usage "${BASH_SOURCE[0]}" >&2; exit 2 ;; esac   # exit-class: usage
 done
+# An empty <ref> is refused, never read as no <ref>: the caller named a revision and it was lost (an unset variable, a quoting slip).
+if [ "$BRANCH_GIVEN" -eq 1 ] && [ -z "$BRANCH_REF" ]; then
+  echo "Error: --branch was given an empty <ref>. Name the revision (--branch=<ref>), or pass --branch alone to read the card's branch: line." >&2
+  kit_usage "${BASH_SOURCE[0]}" >&2; exit 2   # exit-class: usage
+fi
+# Two words left after --branch: the first was shaped like an issue id, so it was not taken as the <ref>.
+if [ "$BRANCH_MODE" -eq 1 ] && [ "$BRANCH_GIVEN" -eq 0 ] && [ "$#" -eq 2 ]; then
+  echo "Error: two arguments where one id is expected: after --branch a word shaped like an issue id is read as the id, not the <ref>. Pass an id-shaped <ref> as --branch=<ref>." >&2
+  kit_usage "${BASH_SOURCE[0]}" >&2; exit 2   # exit-class: usage
+fi
 ID="${1:-}"
 # The id is tested whole: `grep` reads lines, so `SBX-001<newline>x` would pass on its first line.
 if [ "$#" -ne 1 ] || { case "$ID" in *$'\n'*) true ;; *) false ;; esac; } || ! printf '%s' "$ID" | grep -qE "$RV_ID_RE"; then
@@ -146,16 +159,18 @@ if [ "$BRANCH_MODE" -eq 1 ]; then
     READ_REV="$(git -C "$ROOT" rev-parse --verify --quiet "${BRANCH_REF}^{commit}" 2>/dev/null || true)"
   else
     _rv_name="$(kit_card_field "$CARD" branch)"; READ_REV=""
-    if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_name" "${TRUNK_REF%%/*}")"; then
+    if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_name" -)"; then
       READ_REV="$(git -C "$ROOT" rev-parse --verify --quiet "${_rv_ref}^{commit}" 2>/dev/null || true)"
     fi
   fi
-  if [ -z "$READ_REV" ]; then
-    _rv_from="the <ref> given"
-    [ -n "$BRANCH_REF" ] || _rv_from="${ID}'s branch: line, resolved as the landing resolves it: the local branch, then ${TRUNK_REF%%/*}'s"
+  if [ -z "$READ_REV" ] && [ -n "$BRANCH_REF" ]; then
     kit_refuse 1 read-verdict-branch-unresolved \
-      "Error: --branch: '${_rv_name:-}' (${_rv_from}) names no commit in this repository, so there is no branch tip to read ${ID}'s table at. Nothing was read." \
-      "Next: git fetch ${TRUNK_REF%%/*} and re-run, or name the revision: ./scripts/read-verdict.sh --branch <ref> ${ID}. Without --branch it reads the trunk alone."
+      "Error: --branch: '${_rv_name}' (the <ref> given) names no commit in this repository, so there is no branch tip to read ${ID}'s table at. Nothing was read." \
+      "Next: git fetch ${TRUNK_REF%%/*} and re-run, or name another revision: ./scripts/read-verdict.sh --branch=<ref> ${ID}. Without --branch it reads the trunk alone."
+  elif [ -z "$READ_REV" ]; then
+    kit_refuse 1 read-verdict-branch-unresolved \
+      "Error: --branch: ${ID}'s branch: line names '${_rv_name:-}', and no local branch of that name exists here. The landing reads the local branch only (finish-pr.sh refuses branch-not-found), so there is nothing to read as it would. Nothing was read." \
+      "Next: create the local branch from the remote and re-run:  git fetch ${TRUNK_REF%%/*} '${_rv_name:-<branch>}:${_rv_name:-<branch>}'  or read the pushed tip explicitly: ./scripts/read-verdict.sh --branch ${TRUNK_REF%%/*}/${_rv_name:-<branch>} ${ID}. Without --branch it reads the trunk alone."
   fi
   echo "read at ${_rv_name}@$(git -C "$ROOT" rev-parse --short "$READ_REV") for code, ${TRUNK_REF} @ $(git -C "$ROOT" rev-parse --short "$TIP") for records (as the landing reads them; not fetched now)"
 fi
