@@ -29,8 +29,9 @@
 #
 #   <path>...   One or more paths, relative to your checkout's root, whose CURRENT ON-DISK
 #               CONTENT (tracked or not, staged or not — this reads the working tree, not the
-#               index) is what lands, with an executable bit you changed against your HEAD (the
-#               bit `git add` would record: the index's under core.fileMode=false). A path absent from your checkout but present on the trunk
+#               index) is what lands, with an executable bit you changed since your HEAD's
+#               merge base with the trunk (the bit `git add` would record: the index's under
+#               core.fileMode=false). A path absent from your checkout but present on the trunk
 #               is REFUSED unless the call passes --delete. Every path must be metadata: this
 #               script does not itself check the code-vs-metadata split (your adapter's own list
 #               does that); it is the route for the metadata side, not a bypass for the code side.
@@ -641,24 +642,24 @@ _rc_rollback() {
   done
 }
 # THE EXECUTABLE BIT is carried where the caller changed it: the bit its `git add` would record (the file's under
-# core.fileMode=true, the index's under false) against its HEAD copy's. A bit the caller did not change is the
-# trunk's: a checkout cut before the trunk changed it would otherwise put the old one back. A plain `cp` keeps
-# an existing file's mode, so the bit is set on the copy and in the index, whatever core.fileMode says.
+# core.fileMode=true, the index's under false) against the copy at the merge base of its HEAD and the trunk's tip,
+# so a bit a branch committed counts as changed. A bit the caller did not change is the trunk's: a checkout cut
+# before the trunk changed it would otherwise put the old one back. A path the trunk lacks takes the caller's bit.
+# A plain `cp` keeps an existing file's mode, so the bit is set on the copy and in the index, whatever
+# core.fileMode says. A limit: `[ -x ]` asks whether this user may run the file (a link answers for its target).
 _rc_fm="$(git -C "$CALLER_ROOT" config --bool core.fileMode 2>/dev/null || echo true)"
 _rc_mode_of() {   # <repo> <tree-ish> <rel> — the mode that tree records for <rel>, or nothing
   local m; m="$(git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null)"; printf '%s' "${m%% *}"
 }
-_rc_want_mode() {   # <rel> — prints 100755 or 100644 when the caller changed the bit (or adds the file), else nothing
+_rc_want_mode() {   # <rel> — prints 100755 or 100644 when the caller changed the bit (or the trunk lacks the file), else nothing
   local c h
   if [ "$_rc_fm" = false ]; then
     c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
     [ "$c" = 100755 ] || c=100644
   elif [ -x "$CALLER_ROOT/$1" ]; then c=100755; else c=100644; fi
-  h="$(_rc_mode_of "$CALLER_ROOT" HEAD "$1")"
-  case "$h" in
-    100644|100755) [ "$c" = "$h" ] || printf '%s' "$c" ;;
-    '') [ -e "$KWT/$1" ] || [ -L "$KWT/$1" ] || printf '%s' "$c" ;;
-  esac
+  if [ ! -e "$KWT/$1" ] && [ ! -L "$KWT/$1" ]; then printf '%s' "$c"; return 0; fi
+  h="$(_rc_mode_of "$CALLER_ROOT" "${BASE:-HEAD}" "$1")"
+  case "$h" in 100644|100755) [ "$c" = "$h" ] || printf '%s' "$c" ;; esac
   return 0
 }
 for rel in "${PATHS[@]}"; do
@@ -697,7 +698,7 @@ done
 
 if [ ${#CHANGED[@]} -eq 0 ]; then
   kit_refuse 1 nothing-to-commit \
-    "Nothing to commit: every named path already matches the trunk's tip." \
+    "Nothing to commit: every named path's bytes already match the trunk's tip, and any mode difference comes from the trunk, not this checkout." \
     "  Paths checked: ${PATHS[*]}" \
     "Next: edit the files first, or name the paths you actually changed; if the edit already landed, there is nothing to do."
 fi
