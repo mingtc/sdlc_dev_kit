@@ -300,7 +300,8 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   teardown
 
   # (g) Dev wrote the code; the verdict's agent committed only its own evidence on the branch, as a brief that put QA's evidence there had it: still
-  #     refused (the count is unchanged), and the Next names that cause and the trunk route.
+  #     refused (the count is unchanged); the Next names that cause and QA evidence's trunk home, keeps the re-walk as the route, and offers dropping
+  #     those commits (a force push) as the operator's act.
   id="$SB_PREFIX-896"
   AR_BEFORE_LAND=_ar_qa_evidence_on_branch _ar_landing "$id" agent-dev-1@sess-x agent-qa-2@sess-x
   [ "$(git -C "$SB_WORK" log --format=%s "feature/$id-agentcheck" -1)" = "[QA] $id: probe output" ] \
@@ -308,13 +309,15 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   [ "$AR_RC" -eq 1 ] || cf "(g) QA's evidence on the branch: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
   case "$AR_OUT" in *"touches only dev/evidence/$id/"*"register-commit.sh --role QA, never on the work branch"*) : ;;
     *) cf "(g) the Next does not name QA's evidence on the branch and its trunk route: $(printf '%s' "$AR_OUT" | grep -F 'Next:' | cut -c1-300)" ;; esac
+  case "$AR_OUT" in *"So: have a different agent"*"Or drop those commits instead (the operator's act: file it through ./scripts/ask.sh and carry on)"*"--force-with-lease"*) : ;;
+    *) cf "(g) the Next does not keep the re-walk as the route and offer dropping the commits, a force push, as the operator's act" ;; esac
   teardown
 
   # (h) Control: the verdict's agent committed evidence AND code on the branch: refused, and the Next does not call it evidence.
   id="$SB_PREFIX-897"
   AR_BEFORE_LAND=_ar_qa_evidence_on_branch _ar_landing "$id" agent-qa-2@sess-x agent-qa-2@sess-x
   [ "$AR_RC" -eq 1 ] || cf "(h) code and evidence by the verdict's agent: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
-  case "$AR_OUT" in *"touches only dev/evidence/"*) cf "(h) the agent also committed code, yet the Next names only QA evidence on the branch" ;; esac
+  case "$AR_OUT" in *"touches only dev/evidence/"*|*"Or drop those commits"*) cf "(h) the agent also committed code, yet the Next names only QA evidence on the branch" ;; esac
   teardown
 
   # (b) The session's own thread wrote both, in ONE session: refused.
