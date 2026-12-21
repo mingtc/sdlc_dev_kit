@@ -322,6 +322,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **A before/after comparison takes its "before" from a state the change never ran in.** `.claude/roles/dev.md` (binding-gate evidence) says the handoff states how the before was made; `.claude/roles/qa.md` says a before of unstated making is re-taken. Nothing to do unless your handoffs record a before taken from a tree your own change had touched.
 - **Two role rules are now written down.** `.claude/roles/dev.md` step 5: in a new worktree run the declared `POST_MERGE_PREP` and never symlink the main checkout's dependency directory into it. `.claude/roles/orchestrator.md`: a brief never asks a leg for a screenshot (ask for element rects or probe output). Nothing to do.
 - **`register-commit.sh` given a directory now says how to list the files in it that you changed**: `git status --porcelain -uall -- ':/<dir>'`, then name each one. It refuses as before and still lands only the files named. Nothing to do.
 - **`finish-pr.sh` given an option before the issue id now says the id comes first**, showing the option after it (`finish-pr.sh <ISSUE-ID> --worktree …`). It refuses as before. Nothing to do.
