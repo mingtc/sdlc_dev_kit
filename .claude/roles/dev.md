@@ -22,9 +22,9 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 Pure git, no forge object: Dev hands off a pushed work branch (`feature|fix|refactor/<PREFIX>-NNN-<slug>`, the issue's `branch:`); QA checks it out and lands it with `finish-pr.sh` (squash-merge → `<trunk>`). The issue's § Handoff to QA is the handoff record. Docs/process/metadata issues skip the branch: [`process/MANUAL.md`](../../process/MANUAL.md) § The direct-to-trunk lite variant (what counts as code: the adapter's § The trunk, the branches, and what counts as code here). A TIER 1 change (a copy/comment tweak, a test-only edit) skips brainstorming and writing-plans, running one inline implementer; the ladder is [`process/doctrine/rigor-tiers.md`](../../process/doctrine/rigor-tiers.md).
 
 1. Pick up the issue: read `progress/todo/<PREFIX>-NNN-<slug>.md` and note `id`, `type`, `branch`, `prd`, `stories`, AC, Dependencies.
-2. Move the file: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role Dev --note "Picked up. Branch: <branch>."` from the primary checkout on the trunk; from any checkout whose `scripts/` differ from the trunk's it refuses and names the way out. Your branch and a dirty tree are left as they were.
+2. Move the file: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role Dev --note "Picked up. Branch: <branch>."` from the primary checkout on the trunk; a checkout whose `scripts/` differ from the trunk's is refused with the way out. Your branch and a dirty tree are left as they were.
 3. Design check. The PRD defines WHAT; an engineering design (`dev/specs/YYYY-MM-DD-<topic>-design.md`, from [brainstorming](../skills/brainstorming/)) defines HOW. Skip brainstorming only when the PRD and existing patterns fully constrain the HOW; with architectural forks or cross-cutting changes its HARD-GATE applies: commit the spec before planning.
-4. Plan (TIER 2/3): `dev/plans/YYYY-MM-DD-<PREFIX>-NNN-<slug>.md`, with [writing-plans](../skills/writing-plans/) when there are several tasks. Link spec and plan in the issue's "Spec / Plan" section, landing that edit with `register-commit.sh`.
+4. Plan (TIER 2/3): `dev/plans/YYYY-MM-DD-<PREFIX>-NNN-<slug>.md`, with [writing-plans](../skills/writing-plans/) when there are several tasks. Link spec and plan in the issue's "Spec / Plan" section, landing that edit per § Where a file lands.
 5. Isolate. As the brief says; seated: `git worktree add --no-track -b <branch> .worktrees/<branch> <remote>/<trunk>` (an existing branch: `git worktree add .worktrees/<branch> <branch>`), the branch from the issue's frontmatter ([using-git-worktrees](../skills/using-git-worktrees/)); in it run the declared `POST_MERGE_PREP`; never symlink the main checkout's dependencies. Unattended, a leg branches in its own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`. Baseline tests must be green first, bar the first card (`process/SEED.md` § Day one is done when).
 6. Execute the plan task by task. Seated: [subagent-driven-development](../skills/subagent-driven-development/) (preferred) or [executing-plans](../skills/executing-plans/). A dispatched worker is a leaf and does the tasks itself.
 7. TDD for code. A diff touching a path CODE_GLOBS or TEST_GLOBS declares is code. Red → verify red → green → verify green → refactor → commit, per [test-driven-development](../skills/test-driven-development/): no production code without a failing test first. Where TDD does not fit (manual/live verification, hard-to-test integrations), use characterization tests and manual verification, and record the deviation in `progress.md` so QA knows what was automated. A docs-only diff has no TDD cycle, and each AC still needs its own evidence pointer.
@@ -34,10 +34,19 @@ Pure git, no forge object: Dev hands off a pushed work branch (`feature|fix|refa
 9. Review per task with [requesting-code-review](../skills/requesting-code-review/) (the subagent skill calls it; under [executing-plans] invoke it at task boundaries). When QA responds, use [receiving-code-review](../skills/receiving-code-review/).
 10. Update `progress.md` after each meaningful task: decisions, surprises, deviations, skipped tests with reasons.
 11. Verify ([verification-before-completion](../skills/verification-before-completion/)): run `./scripts/verify.sh`, which wraps the gates PROJECT.md lists. A linter or typechecker is a gate only if the project configures one.
-12. Finish the branch ([finishing-a-development-branch](../skills/finishing-a-development-branch/)): push the work branch and create no forge PR. Evidence you produced (probe output, a log) is committed on the work branch under `dev/evidence/<PREFIX>-NNN/`, in a commit of its own whenever it changes (the pre-commit hook lets that path through); a file a QA `artifact` row will cite goes to the trunk ([`dev/evidence/README.md`](../../dev/evidence/README.md)).
+12. Finish the branch ([finishing-a-development-branch](../skills/finishing-a-development-branch/)): push the work branch and create no forge PR. Evidence lands per § Where a file lands ([`dev/evidence/README.md`](../../dev/evidence/README.md)).
 13. Move the file to `dev_complete/` without switching your branch checkout to `<trunk>`: `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev --note "Ready for review. Branch <branch> pushed; gates green. Handoff notes below."` Name no sha in the note: the card's `branch:` is the pointer, and a hand-copied tip goes stale. The mover runs only as the trunk's committed copy and refuses a branch that changed `scripts/` or was cut before the trunk last changed it, naming the files: if it is only behind, `git fetch && git rebase origin/<trunk>`, otherwise run the command from a freshly pulled trunk checkout. Append a session summary to `progress.md`.
 
-**The card is the trunk's: never commit it on the work branch, and change it only through the mover or `register-commit.sh`, never by editing `progress/` in your checkout.** The mover re-derives the move in the kanban worktree, so an edit in your checkout sits at the old path and your next pull collides on the rename; nothing of yours is destroyed, only stranded.
+**Where a file lands.** The card is the trunk's: never commit it on the work branch or edit `progress/` in your checkout. The mover re-derives the move in the kanban worktree, so such an edit sits at the old path and your next pull collides on the rename.
+
+| You touched | It lands | With |
+|---|---|---|
+| Code and tests | the work branch | QA's landing (`finish-pr.sh`) |
+| Evidence you produce | the work branch, `dev/evidence/<PREFIX>-NNN/`, its own commit | `git commit` |
+| A file a QA `artifact` row will cite | the trunk first, one path per file | `register-commit.sh` |
+| Plan, spec, PRD, decision entry, the card's Handoff to QA and Ablation | the trunk, not the branch (what the code makes true rides its commit) | `register-commit.sh` |
+| The card's move, its Activity line | the trunk | `move-issue.sh` |
+| Spike findings, captures | the trunk, `dev/<slug>/` | `register-commit.sh` |
 
 ### Worktree decision
 
@@ -52,7 +61,7 @@ If you hit something that needs a PM decision (AC ambiguous, architectural fork,
 3. Append a `progress.md` line.
 4. Pick a different issue from `todo/`, or end the session.
 
-With a PM session watching, step 4's "end the session" is the normal close. With nobody watching, an interactive question is a hang, not a pause; ending the session on it alone is the failure [`process/doctrine/orchestration.md`](../../process/doctrine/orchestration.md) § A.5's unattended corollary names, in a single session too. Ask through `./scripts/ask.sh` (`PROJECT.md` § *Who answers when nobody is watching*) with `--card <PREFIX>-NNN`, commit the question file to the trunk, as a file only your checkout holds is one nobody can open (`./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: question" <question file>`; clear any copy its Note names), and carry on under the working default it records.
+With a PM session watching, step 4's "end the session" is the normal close. With nobody watching, an interactive question is a hang, not a pause; ending the session on it alone is the failure [`process/doctrine/orchestration.md`](../../process/doctrine/orchestration.md) § A.5's unattended corollary names, in a single session too. Ask through `./scripts/ask.sh` (`PROJECT.md` § *Who answers when nobody is watching*) with `--card <PREFIX>-NNN`, land the question file on the trunk, as a file only your checkout holds is one nobody can open (`./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: question" <question file>`), and carry on under the working default it records.
 
 A default the card's work can go on under leaves it in `in_progress/`; continue it. If the default is to wait or pause, or nothing left on the card can be done under it (now, or once the work goes past what it covers), park the card **in the same session**, before other work: step 1's move with `--note "Blocked: <the question file's path>"`, the pair by which the answer finds the card. End the session only after that move, and only when nothing in `todo/` can be picked: a card left in `in_progress/` reads to an unattended `/start` as ready work, so a loop of such cards ends with nothing any session can move.
 A denied tool call is such a question too: file it as above, and if no allowed spelling does the card's work (a rewritten form of the denied call is not one, but the project's own allowed spelling of the same operation is: try it first), park the card the same way. A live run's one allowed spelling is `./scripts/run-it.sh`; when it cannot do this card's run, the question names the command it needs, for the profile's owner. A keyed probe `scripts/run-it.probes` lacks is that question: print the line to add (format: `live-resources.md` § A.12), ask one yes or no; never edit the list.
@@ -96,14 +105,12 @@ QA reads the pushed work branch and the issue body's `## Handoff to QA` section 
 
 A stacked branch is rebased by its Dev once QA lands its base; QA does not rewrite a branch it reviewed. After a squash landing: `git fetch <remote> && git rebase --onto <remote>/<trunk> <old-base-tip> <branch>` (the `stacked-branch-squashed-base` refusal names `<old-base-tip>` and prints this command; use `<remote>/<trunk>`, as a fetch never moves your local trunk), then `git push --force-with-lease`. A plain `git rebase <remote>/<trunk>` replays the base's commits the squash already carries, conflicting or duplicating them.
 
-Land this section and `## Ablation` with `register-commit.sh` (the mover never reads your checkout's copy). A worktree holds the card as the branch was cut, so first copy in the trunk's, at the column it is in now (`in_progress/`, or `dev_complete/` after step 13): `git fetch <remote>`, then `git show <remote>/<trunk>:<card> > <card>` (the stale refusal's route). Then:
+Land this section and `## Ablation` per that table (the mover never reads your checkout's copy). A worktree holds the card as the branch was cut, so first copy in the trunk's, from the column it is in now (`in_progress/`, or `dev_complete/` after step 13): `git fetch <remote>`, `git show <remote>/<trunk>:<card> > <card>`. Then:
 
 ```sh
 ./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: Handoff to QA notes" \
   progress/in_progress/<PREFIX>-NNN-<slug>.md    # or progress/dev_complete/... if step 13 already ran
 ```
-
-A stale or moved copy is refused with its way out; after `Published:` the landing clears an exact copy in the main checkout when nothing else there is dirty, else its Note says how.
 
 ```markdown
 ## Handoff to QA
