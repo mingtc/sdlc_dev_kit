@@ -267,6 +267,17 @@ _ar_landing() {
   AR_OUT="$( cd "$runin" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" ${AR_ARGS[@]+"${AR_ARGS[@]}"} 2>&1 )"; AR_RC=$?
 }
 
+# _ar_qa_evidence_on_branch <id> — agent-qa-2 in sess-x commits a probe log under dev/evidence/<id>/ on the card's branch and pushes it.
+_ar_qa_evidence_on_branch() {
+  _ar_ev() {
+    git checkout -q "feature/$1-agentcheck" && mkdir -p "dev/evidence/$1" && echo "probe output" > "dev/evidence/$1/AC1-probe.log" \
+      && git add "dev/evidence/$1/AC1-probe.log" && MSG_OK=1 git commit -q -m "[QA] $1: probe output" \
+      && git push -q origin "feature/$1-agentcheck"
+    git checkout -q "$SB_TRUNK"
+  }
+  _ar_call agent-qa-2@sess-x "tu-ev-$1" _ar_ev "$1"
+}
+
 # =============================================================================
 # CASE — finish-pr.sh REFUSES A QA VERDICT COMMITTED BY THE IDENTITY (session, agent) THAT WROTE
 #        THE CODE.
@@ -283,6 +294,27 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   git -C "$SB_WORK" rev-parse -q --verify "refs/heads/feature/$id-agentcheck" >/dev/null 2>&1 \
     || cf "(a) the branch is gone — the refusal ran after something moved"
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/ on a refused landing"
+  teardown
+
+  case "$AR_OUT" in *"touches only dev/evidence/"*) cf "(a) the agent committed code, yet the Next names QA evidence committed on the branch" ;; esac
+  teardown
+
+  # (g) Dev wrote the code; the verdict's agent committed only its own evidence on the branch, as a brief that put QA's evidence there had it: still
+  #     refused (the count is unchanged), and the Next names that cause and the trunk route.
+  id="$SB_PREFIX-896"
+  AR_BEFORE_LAND=_ar_qa_evidence_on_branch _ar_landing "$id" agent-dev-1@sess-x agent-qa-2@sess-x
+  [ "$(git -C "$SB_WORK" log --format=%s "feature/$id-agentcheck" -1)" = "[QA] $id: probe output" ] \
+    || _control_did_not_run "commit QA's evidence on the branch (the branch tip is not the evidence commit)"
+  [ "$AR_RC" -eq 1 ] || cf "(g) QA's evidence on the branch: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
+  case "$AR_OUT" in *"touches only dev/evidence/$id/"*"register-commit.sh --role QA, never on the work branch"*) : ;;
+    *) cf "(g) the Next does not name QA's evidence on the branch and its trunk route: $(printf '%s' "$AR_OUT" | grep -F 'Next:' | cut -c1-300)" ;; esac
+  teardown
+
+  # (h) Control: the verdict's agent committed evidence AND code on the branch: refused, and the Next does not call it evidence.
+  id="$SB_PREFIX-897"
+  AR_BEFORE_LAND=_ar_qa_evidence_on_branch _ar_landing "$id" agent-qa-2@sess-x agent-qa-2@sess-x
+  [ "$AR_RC" -eq 1 ] || cf "(h) code and evidence by the verdict's agent: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
+  case "$AR_OUT" in *"touches only dev/evidence/"*) cf "(h) the agent also committed code, yet the Next names only QA evidence on the branch" ;; esac
   teardown
 
   # (b) The session's own thread wrote both, in ONE session: refused.
@@ -326,7 +358,7 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(f) code commits unrecorded, and no 'AGENT_CHECK: UNRUNNABLE' line" ;; esac
   teardown
 
-  finish "finish-pr.sh refuses a verdict whose (session, agent) committed the branch's code (a1/X twice, main/X twice), lands a1/X vs a2/X and main/X vs main/Y and pushes the records, and refuses (naming UNRUNNABLE) when either side has no record"
+  finish "finish-pr.sh refuses a verdict whose (session, agent) committed the branch's code (a1/X twice, main/X twice; a Next that names QA's own evidence on the branch only when that is all the agent committed there), lands a1/X vs a2/X and main/X vs main/Y and pushes the records, and refuses (naming UNRUNNABLE) when either side has no record"
 }
 
 # =============================================================================
