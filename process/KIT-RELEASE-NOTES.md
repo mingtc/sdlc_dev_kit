@@ -320,6 +320,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **A second QA Verdict table under a heading such as `### QA Verdict` or `## QA Verdict (re-review)` is now refused as a second table (`qa-verdict-heading-duplicate`).** The gate read only an exact `## QA Verdict`, so such a table went unread and the card could land with a FAIL row in it. Keep one table under `## QA Verdict`; quote the heading without its leading `#`s. Nothing to do otherwise.
 - **The same-agent refusal for a code commit several agents claimed now names every commit on the branch the verdict's agent claimed**, newest first, so a re-walk that answers the newest is not refused again on an older one. It refuses as before. Nothing to do.
 - **A `ruling` QA Verdict row whose question file has a `<!--` with no `-->` is now refused naming the unclosed comment.** The landing read every line below it as hidden and refused the row as having no Answer, while the board read the question answered. Close the comment and cite the file's new blob. Nothing to do otherwise.
 - **`read-verdict.sh --branch [<ref>]` reads a card's QA Verdict as the landing will, before the landing**: code at the branch tip (the card's `branch:` when no `<ref>` is given) and records at the trunk, and says `read at <branch>@<sha>`. Without the flag it reads the trunk alone, as before. Nothing to do.

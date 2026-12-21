@@ -265,7 +265,9 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
 #       reader, the dash row is kept and an all-separator, an aligned and an all-blank row are still skipped;
 #   (c) a second `## QA Verdict` heading (a FAIL table below another section, which was not read): refused at once and alone,
 #       qa-verdict-heading-duplicate, naming both lines, its Next naming the fence case (the first table carries a bad token too,
-#       so a collected refusal would print 'problems:' and name it); a heading quoted in a fence counts too;
+#       so a collected refusal would print 'problems:' and name it); a heading quoted in a fence counts too; so does a second
+#       heading that starts 'QA Verdict' at another level or with more text ('### QA Verdict', '## QA Verdict (re-review)'),
+#       and lib/agent-record.sh's section reader reads the exact heading the gate reads, not a '## QA Verdict (draft)' above it;
 #   (d) a URL in a gate-diff cell was read as a path:line and refused unresolved: it passes, bare and inside <>, [] or quotes; a
 #       file:line row whose only token is a URL is still refused (the control: nothing that needed a pointer loses the need); and a
 #       path glued to a URL on either side ('nope.js:99;http://h:1', 'http://h:1;nope.js:99', each one token) is read and
@@ -334,6 +336,23 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   cp "$f" "$c"; printf '%s\n' '' '```' '## QA Verdict' '```' >> "$c"
   _qr_gate "$c"
   [ "$(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=qa-verdict-heading-duplicate' || true)" = 1 ] || cf "(c) a heading quoted inside a fence is not counted (exit $rc): $(_qr_one)"
+  local hv
+  for hv in '### QA Verdict' '## QA Verdict (re-review)'; do
+    cp "$f" "$c"; printf '%s\n' '' "$hv" '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|' \
+      "| AC1 | FAIL_AC | test | ARCHIVE.md:1 $row |" >> "$c"
+    _qr_gate "$c"
+    [ "$rc" -ne 0 ] || cf "(c) a second table under '$hv' holding a FAIL row PASSED the gate"
+    [ "$(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=qa-verdict-heading-duplicate' || true)" = 1 ] || cf "(c) a second heading '$hv' is not refused qa-verdict-heading-duplicate (exit $rc): $(_qr_one)"
+  done
+  # the agent check's section reader: a '## QA Verdict (draft)' above the table is no section, as the gate reads it
+  cp "$f" "$SB_TMP/qr-keep.md"
+  perl -0pi -e 's/^## QA Verdict[ \t]*\n/## QA Verdict (draft)\n\nnot the table\n\n## QA Verdict\n/m' "$f"
+  grep -qF '## QA Verdict (draft)' "$f" || _fixture_die "${FUNCNAME[0]}: (c) the draft heading was not planted"
+  git -C "$SB_WORK" add -A progress >/dev/null 2>&1; sbcommit -m "a draft heading" --quiet >/dev/null 2>&1
+  out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/lib/agent-record.sh; _kit_agent_verdict_section "$1" HEAD "$2" progress/dev_complete' _ "$SB_WORK" "$id" 2>&1 )"
+  case "$out" in "## QA Verdict"$'\n'*) : ;; *) cf "(c) the agent check's section reader does not start at the exact '## QA Verdict' heading: $(_qr_one)" ;; esac
+  case "$out" in *"(draft)"*|*"not the table"*) cf "(c) the agent check's section reader took '## QA Verdict (draft)' for the section: $(_qr_one)" ;; esac
+  git -C "$SB_WORK" reset -q --hard HEAD~1 >/dev/null 2>&1; cmp -s "$f" "$SB_TMP/qr-keep.md" || _fixture_die "${FUNCNAME[0]}: (c) the card was not restored after the draft-heading row"
 
   # (d) a URL in a gate-diff cell passes; a file:line row whose only token is a URL is still refused
   _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | curl http:\/\/localhost:3000\/health returned 200 |/m'

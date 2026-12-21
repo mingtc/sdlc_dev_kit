@@ -255,7 +255,8 @@ kit_agent_records_fetch() {
 }
 
 # _kit_agent_verdict_section <repo> <rev> <card-id> <card-root> — the card's `## QA Verdict`
-# section at <rev> (heading to the next `## ` heading), or nothing when the card is absent there.
+# section at <rev> (heading to the next `## ` heading), or nothing when the card is absent there. The heading is the exact
+# line the gate reads (lib/qa-gate.sh, `^## QA Verdict` and trailing blanks), so `## QA Verdict (re-review)` is no section here either.
 _kit_agent_verdict_section() {
   local repo="$1" rev="$2" id="$3" root="$4" path
   path="$(git -C "$repo" ls-tree -r --name-only "$rev" -- "$root/" 2>/dev/null \
@@ -264,7 +265,7 @@ _kit_agent_verdict_section() {
               if (n == 2 && index(p[2], id "-") == 1) { print; found = 1 } }')"
   [ -n "$path" ] || return 0
   git -C "$repo" show "$rev:$path" 2>/dev/null \
-    | LC_ALL=C awk 'done { next } /^## QA Verdict/ { on = 1; print; next } on && /^## / { done = 1; next } on { print }'
+    | LC_ALL=C awk 'done { next } /^## QA Verdict[ \t]*$/ { on = 1; print; next } on && /^## / { done = 1; next } on { print }'
 }
 
 # _kit_agent_unrunnable <repo> <why> <cause> <unchecked reason> — the check could not run. Prints the UNRUNNABLE line, then either returns 0 (the override, or the self-test's lenient seam) or refuses

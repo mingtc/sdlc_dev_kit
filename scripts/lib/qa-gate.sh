@@ -1299,12 +1299,14 @@ kit_qa_verdict_check() {
 
   # ONE TABLE. Both readers take the first '## QA Verdict' and stop at a heading, so a second table was read in part or not at all,
   # whatever it said. Counted on the raw lines, as both readers read them: a fenced or commented heading counts too (fails closed).
-  _qav_heads="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
+  # A heading at any level whose text starts 'QA Verdict' counts ('### QA Verdict', '## QA Verdict (re-review)'): the readers stop
+  # before such a table, or (lib/agent-record.sh's, before it read the exact heading too) took it for the section.
+  _qav_heads="$(LC_ALL=C awk '/^#+[ \t]+QA Verdict/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
   case "$_qav_heads" in
     *,*) kit_refuse 1 qa-verdict-heading-duplicate \
-      "Error: ${issue_id} has more than one '## QA Verdict' heading (lines ${_qav_heads}): the gate reads one table, and a second is read in part or not at all." \
+      "Error: ${issue_id} has more than one QA Verdict heading (lines ${_qav_heads}): the gate reads one table, under '## QA Verdict', and a second is read in part or not at all." \
       "       (.claude/roles/qa.md step 4.)" \
-      "Next: keep one table: merge the rows into the first '## QA Verdict' section, one row per AC id (a re-review rewrites its rows, it does not add a table), and remove the other heading. The heading is counted on every line, a fenced or commented one included: a card that quotes it writes it without the leading '## '. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: keep one table: merge the rows into the '## QA Verdict' section, one row per AC id (a re-review rewrites its rows, it does not add a table), and remove the other heading. A heading at any level whose text starts 'QA Verdict' is counted, on every line, a fenced or commented one included ('### QA Verdict', '## QA Verdict (re-review)'): a card that quotes one writes it without the leading '#'s. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED." ;;
   esac
 
