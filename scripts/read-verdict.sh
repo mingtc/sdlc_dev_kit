@@ -31,8 +31,17 @@
 # names the rule and nothing is recorded); an ACCEPT still exits 0, and every other status above is unchanged.
 # A deferred landing's expected REFUSE exits 3 too: the note above says why.
 #
-# Usage:   ./scripts/read-verdict.sh [--check] <id>
+# --branch [<ref>] reads the table as the landing will: code at the branch tip, records at the trunk tip
+# (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev). With no <ref> it is the card's `branch:`, resolved
+# through lib/branch-rev.sh as the landing resolves it; a <ref> is any revision git names (the next word,
+# unless it starts with '-' or is shaped like an issue id, or `--branch=<ref>`). The output then says
+# `read at <branch>@<sha>`, and the deferred-landing notes are not printed, since the branch is read.
+# A branch that resolves to no commit refuses (exit 1, `read-verdict-branch-unresolved`). It
+# fetches nothing: `git fetch` first for the branch's pushed tip. Without --branch the read is the trunk's alone, as before.
+#
+# Usage:   ./scripts/read-verdict.sh [--check] [--branch [<ref>]] <id>
 # Example: ./scripts/read-verdict.sh <PREFIX>-012
+#          ./scripts/read-verdict.sh --branch <PREFIX>-012
 
 set -uo pipefail
 
@@ -48,18 +57,32 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 for _a in "$@"; do
   case "$_a" in -h|--help) kit_usage "${BASH_SOURCE[0]}"; exit 0 ;; esac
 done
-# --check is taken out of the arguments wherever it stands; the id and the unknown-option test below read the rest.
-CHECK=0; _n=$#
+# --check and --branch are taken out of the arguments wherever they stand; the id and the unknown-option test below read the rest.
+# --branch takes the next word as its <ref> unless that word starts with '-' or is shaped like an issue id (then it is the id).
+RV_ID_RE='^[A-Za-z0-9]+-[0-9]+(-s[0-9]+)?$'
+CHECK=0; BRANCH_MODE=0; BRANCH_REF=""; _n=$#
 while [ "$_n" -gt 0 ]; do
   _a="$1"; shift; _n=$((_n - 1))
-  case "$_a" in --check) CHECK=1 ;; *) set -- "$@" "$_a" ;; esac
+  case "$_a" in
+    --check) CHECK=1 ;;
+    --branch=*) BRANCH_MODE=1; BRANCH_REF="${_a#--branch=}" ;;
+    --branch)
+      BRANCH_MODE=1
+      if [ "$_n" -gt 0 ]; then
+        case "$1" in
+          -*) : ;;
+          *) if ! printf '%s' "$1" | grep -qE "$RV_ID_RE"; then BRANCH_REF="$1"; shift; _n=$((_n - 1)); fi ;;
+        esac
+      fi ;;
+    *) set -- "$@" "$_a" ;;
+  esac
 done
 for _a in "$@"; do
   case "$_a" in -*) echo "Error: unknown option: $_a" >&2; kit_usage "${BASH_SOURCE[0]}" >&2; exit 2 ;; esac   # exit-class: usage
 done
 ID="${1:-}"
 # The id is tested whole: `grep` reads lines, so `SBX-001<newline>x` would pass on its first line.
-if [ "$#" -ne 1 ] || { case "$ID" in *$'\n'*) true ;; *) false ;; esac; } || ! printf '%s' "$ID" | grep -qE '^[A-Za-z0-9]+-[0-9]+(-s[0-9]+)?$'; then
+if [ "$#" -ne 1 ] || { case "$ID" in *$'\n'*) true ;; *) false ;; esac; } || ! printf '%s' "$ID" | grep -qE "$RV_ID_RE"; then
   kit_usage "${BASH_SOURCE[0]}" >&2
   exit 2   # exit-class: usage
 fi
@@ -115,6 +138,28 @@ if ! grep -qE '^## QA Verdict[[:space:]]*$' "$CARD"; then
     "Next: the verdict is the committed table; until QA has written one to the trunk the reply decides nothing. Re-dispatch the review or wait for the QA leg to commit its table."
 fi
 
+# --branch: the revision the landing would read code at, resolved as the landing resolves it (lib/branch-rev.sh), or the <ref> given.
+READ_REV="$TIP"
+if [ "$BRANCH_MODE" -eq 1 ]; then
+  if [ -n "$BRANCH_REF" ]; then
+    _rv_name="$BRANCH_REF"
+    READ_REV="$(git -C "$ROOT" rev-parse --verify --quiet "${BRANCH_REF}^{commit}" 2>/dev/null || true)"
+  else
+    _rv_name="$(kit_card_field "$CARD" branch)"; READ_REV=""
+    if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_name" "${TRUNK_REF%%/*}")"; then
+      READ_REV="$(git -C "$ROOT" rev-parse --verify --quiet "${_rv_ref}^{commit}" 2>/dev/null || true)"
+    fi
+  fi
+  if [ -z "$READ_REV" ]; then
+    _rv_from="the <ref> given"
+    [ -n "$BRANCH_REF" ] || _rv_from="${ID}'s branch: line, resolved as the landing resolves it: the local branch, then ${TRUNK_REF%%/*}'s"
+    kit_refuse 1 read-verdict-branch-unresolved \
+      "Error: --branch: '${_rv_name:-}' (${_rv_from}) names no commit in this repository, so there is no branch tip to read ${ID}'s table at. Nothing was read." \
+      "Next: git fetch ${TRUNK_REF%%/*} and re-run, or name the revision: ./scripts/read-verdict.sh --branch <ref> ${ID}. Without --branch it reads the trunk alone."
+  fi
+  echo "read at ${_rv_name}@$(git -C "$ROOT" rev-parse --short "$READ_REV") for code, ${TRUNK_REF} @ $(git -C "$ROOT" rev-parse --short "$TIP") for records (as the landing reads them; not fetched now)"
+fi
+
 echo "verdicts:"
 ROWS="$(kit_qa_verdict_rows "$CARD")"
 while IFS= read -r row; do
@@ -125,7 +170,7 @@ done <<< "$ROWS"
 
 # The landing gate's own verdict on this table at this tip. The gate records its refusal through
 # kit_refuse; that record goes to the scratch directory, so the project's own is untouched.
-GATE_OUT="$( KIT_PROGRESS_DIR="$SCRATCH/rec" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$TIP" 2>&1 )"; GATE_RC=$?
+GATE_OUT="$( KIT_PROGRESS_DIR="$SCRATCH/rec" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$READ_REV" "$TIP" 2>&1 )"; GATE_RC=$?
 if [ "$GATE_RC" -eq 0 ]; then
   echo "landing gate: would ACCEPT this table"
 else
@@ -158,6 +203,8 @@ else
   # the note explains a refusal that is only the deferred evidence: with several classes it is given only when every class named is one
   # of those two, since beside any other class there is a real defect
   case "$rule" in qa-verdict-pointer-unresolved|qa-verdict-quote-not-found) deferred_rule=1 ;; *) deferred_rule=0 ;; esac
+  # Under --branch the branch was read, so a refusal is not the deferred evidence the notes below explain.
+  [ "$BRANCH_MODE" -eq 0 ] || deferred_rule=0
   if [ "$several" -eq 1 ]; then
     for cls in $(printf '%s\n' "$GATE_OUT" | sed -n "s/^Error: .*QA Verdict table has [0-9]* problems: \(qa-verdict-.*\)\.\$/\1/p" | sed -n '1p' | tr -d ','); do
       case "$cls" in qa-verdict-pointer-unresolved|qa-verdict-quote-not-found) ;; *) deferred_rule=0 ;; esac

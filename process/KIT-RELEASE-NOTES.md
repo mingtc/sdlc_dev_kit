@@ -320,6 +320,7 @@ columns and never the cards.*
 
 ### Changed
 
+- **`read-verdict.sh --branch [<ref>]` reads a card's QA Verdict as the landing will, before the landing**: code at the branch tip (the card's `branch:` when no `<ref>` is given) and records at the trunk, and says `read at <branch>@<sha>`. Without the flag it reads the trunk alone, as before. Nothing to do.
 - **`register-commit.sh` given a directory now says how to list the files in it that you changed**: `git status --porcelain -uall -- ':/<dir>'`, then name each one. It refuses as before and still lands only the files named. Nothing to do.
 - **`finish-pr.sh` given an option before the issue id now says the id comes first**, showing the option after it (`finish-pr.sh <ISSUE-ID> --worktree …`). It refuses as before. Nothing to do.
 - **A `\"` inside the quoted note of an `artifact` or `ruling` QA Verdict row is now part of the note, as it already was in a `path:line` quote.** The landing read the first `\"` as the end of the note and refused the cell as "not a hex blob sha", with a Next that says to put the note in double quotes, which it was. Nothing to do.
