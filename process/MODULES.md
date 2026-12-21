@@ -36,7 +36,8 @@ consent for the Claude Code hooks is.
 ```
 
 **Enable** copies the module's files into place (re-arming names: `_claude/` becomes `.claude/`), puts in the
-project's own prefix, trunk and name for the placeholders `<PREFIX>`, `<trunk>` and `<project name>`, registers
+project's own prefix, trunk and name for the placeholders `<PREFIX>`, `<trunk>` and `<project name>` (the name as
+`scripts/config.sh` gives it; with none, `<project name>` stays open and enable says so), registers
 the module with the extension points below, and records the module and the sha256 of every file and block it
 wrote in **`process/MODULES`** — tracked, created by the first enable, deleted by the last disable. It refuses,
 naming every path and writing nothing, when:
