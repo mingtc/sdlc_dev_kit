@@ -2277,7 +2277,8 @@ case_an_upgrade_takes_the_module_lock_an_enable_takes() {
     _try=$((_try + 1)); [ "$_try" -lt 20 ] || _fixture_die "${FUNCNAME[0]}: no pid that is gone could be found"
   done
   _md_snap "$SB_WORK" > "$s0"
-  mkdir "$lock"; printf '%s\n' "$live" > "$lock/pid"
+  mkdir "$lock" || _fixture_die "${FUNCNAME[0]}: (a) the live holder's lock could not be planted (one is there already)"
+  printf '%s\n' "$live" > "$lock/pid"
   _mu_up "$SB_WORK"
   [ "$_mu_rc" -eq 1 ] || cf "(a) the upgrade over a live lock exited $_mu_rc, not 1: $(_mu_flat)"
   printf '%s\n' "$_mu_out" | grep -F "pid $live" >/dev/null || cf "(a) the refusal does not name the holder's pid: $(_mu_flat)"
@@ -2319,7 +2320,13 @@ case_an_upgrade_takes_the_module_lock_an_enable_takes() {
     for how in rerun finish; do
       rm -rf "$run2"; cp -R "$run" "$run2"
       gd="$(git -C "$run2" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$run2/$gd" ;; esac
-      mkdir "$gd/kit-module.lock"; printf '%s\n' "$live" > "$gd/kit-module.lock/pid"
+      # The killed run took the lock before it was killed, so its lock (its pid and its start time) is still here: planting a pid
+      # into it would pair the live holder with the killed run's start time, which reads as a reused pid once that start is more
+      # than five seconds older than the holder (_kit_mod_alive), and the row passed or failed by the host's speed. Cleared, then
+      # planted as a run takes it: the holder's pid and the time it was planted.
+      rm -rf "$gd/kit-module.lock" "$gd/kit-module.lock.reap" "$gd"/kit-module.lock.reap.*
+      mkdir "$gd/kit-module.lock" || _fixture_die "${FUNCNAME[0]}: (e $how) the live holder's lock could not be planted"
+      printf '%s\n' "$live" > "$gd/kit-module.lock/pid"; date +%s > "$gd/kit-module.lock/epoch"
       rm -rf "$SB_TMP/rec-e"; rc=0
       if [ "$how" = rerun ]; then
         out="$( cd "$MU_ELSE" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec-e" "$MU_NEW/scripts/kit-upgrade.sh" --into "$run2" 2>&1 </dev/null )" || rc=$?
@@ -2343,7 +2350,8 @@ case_an_upgrade_takes_the_module_lock_an_enable_takes() {
   _ku_pair 0.1.0 0.2.0
   gd="$(git -C "$KU_T" rev-parse --git-dir)"; case "$gd" in /*) ;; *) gd="$KU_T/$gd" ;; esac
   sleep 60 & live=$!
-  mkdir "$gd/kit-module.lock"; printf '%s\n' "$live" > "$gd/kit-module.lock/pid"
+  mkdir "$gd/kit-module.lock" || _fixture_die "${FUNCNAME[0]}: (d) the live holder's lock could not be planted (one is there already)"
+  printf '%s\n' "$live" > "$gd/kit-module.lock/pid"
   _ku_run nomod --into "$KU_T"
   [ "$(_ku_rc nomod)" = 1 ] || cf "(d) an upgrade over a project that records no module, while a live process holds the module lock, exited $(_ku_rc nomod), not 1: $(_ku_out nomod)"
   [ "$(_ku_recs "$KU_T/.progress-records" module-busy)" -eq 1 ] || cf "(d) no single refusal=module-busy record: $(_ku_out nomod)"
