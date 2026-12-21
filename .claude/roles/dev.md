@@ -22,7 +22,7 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 Pure git, no forge object: Dev hands off a pushed work branch (`feature|fix|refactor/<PREFIX>-NNN-<slug>`, the issue's `branch:`); QA checks it out and lands it with `finish-pr.sh` (squash-merge → `<trunk>`). The issue's § Handoff to QA is the handoff record. Docs/process/metadata issues skip the branch: [`process/MANUAL.md`](../../process/MANUAL.md) § The direct-to-trunk lite variant (what counts as code: the adapter's § The trunk, the branches, and what counts as code here). A TIER 1 change (a copy/comment tweak, a test-only edit) skips brainstorming and writing-plans, running one inline implementer; the ladder is [`process/doctrine/rigor-tiers.md`](../../process/doctrine/rigor-tiers.md).
 
 1. Pick up the issue: read `progress/todo/<PREFIX>-NNN-<slug>.md` and note `id`, `type`, `branch`, `prd`, `stories`, AC, Dependencies.
-2. Move the file: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role Dev --note "Picked up. Branch: <branch>."` from the primary checkout on the trunk; a checkout whose `scripts/` differ from the trunk's is refused with the way out. Your branch and a dirty tree are left as they were.
+2. Move the file: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role Dev --note "Picked up. Branch: <branch>."` from the primary checkout on the trunk; a checkout whose `scripts/` differ from the trunk's is refused. Your branch and a dirty tree are left as they were.
 3. Design check. The PRD defines WHAT; an engineering design (`dev/specs/YYYY-MM-DD-<topic>-design.md`, from [brainstorming](../skills/brainstorming/)) defines HOW. Skip brainstorming only when the PRD and existing patterns fully constrain the HOW; with architectural forks or cross-cutting changes its HARD-GATE applies: commit the spec before planning.
 4. Plan (TIER 2/3): `dev/plans/YYYY-MM-DD-<PREFIX>-NNN-<slug>.md`, with [writing-plans](../skills/writing-plans/) when there are several tasks. Link spec and plan in the issue's "Spec / Plan" section, landing that edit per § Where a file lands.
 5. Isolate. As the brief says; seated: `git worktree add --no-track -b <branch> .worktrees/<branch> <remote>/<trunk>` (an existing branch: `git worktree add .worktrees/<branch> <branch>`), the branch from the issue's frontmatter ([using-git-worktrees](../skills/using-git-worktrees/)); in it run the declared `POST_MERGE_PREP`; never symlink the main checkout's dependencies. Unattended, a leg branches in its own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`. Baseline tests must be green first, bar the first card (`process/SEED.md` § Day one is done when).
@@ -35,7 +35,7 @@ Pure git, no forge object: Dev hands off a pushed work branch (`feature|fix|refa
 10. Update `progress.md` after each meaningful task: decisions, surprises, deviations, skipped tests with reasons.
 11. Verify ([verification-before-completion](../skills/verification-before-completion/)): run `./scripts/verify.sh`, which wraps the gates PROJECT.md lists. A linter or typechecker is a gate only if the project configures one.
 12. Finish the branch ([finishing-a-development-branch](../skills/finishing-a-development-branch/)): push the work branch and create no forge PR. Evidence lands per § Where a file lands ([`dev/evidence/README.md`](../../dev/evidence/README.md)).
-13. Move the file to `dev_complete/` without switching your branch checkout to `<trunk>`: `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev --note "Ready for review. Branch <branch> pushed; gates green. Handoff notes below."` Name no sha in the note: the card's `branch:` is the pointer, and a hand-copied tip goes stale. The mover runs only as the trunk's committed copy and refuses a branch that changed `scripts/` or was cut before the trunk last changed it, naming the files: if it is only behind, `git fetch && git rebase origin/<trunk>`, otherwise run the command from a freshly pulled trunk checkout. Append a session summary to `progress.md`.
+13. Move the file to `dev_complete/` without switching your branch checkout to `<trunk>`: `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev --note "Ready for review. Branch <branch> pushed; gates green. Handoff notes below."` Name no sha in the note: the card's `branch:` is the pointer, and a copied tip goes stale. The mover runs only as the trunk's committed copy and refuses a branch that changed `scripts/` or was cut before the trunk last changed it, naming the files: if it is only behind, `git fetch && git rebase origin/<trunk>`, otherwise run the command from a freshly pulled trunk checkout.
 
 **Where a file lands.** The card is the trunk's: never commit it on the work branch or edit `progress/` in your checkout. The mover re-derives the move in the kanban worktree, so it sits at the old path and your next pull collides on the rename (stranded, not destroyed).
 
@@ -50,7 +50,7 @@ Pure git, no forge object: Dev hands off a pushed work branch (`feature|fix|refa
 
 ### Worktree decision
 
-Use a worktree for a new feature or chore issue, a bug fix touching more than one file, a multi-task plan, and a spike (discarded cleanly). Work in place for a one-line typo fix on an issue already in `in_progress/`.
+Use a worktree for a new feature or chore issue, a bug fix touching more than one file, a multi-task plan, and a spike. Work in place for a one-line typo fix on an issue already in `in_progress/`.
 
 ### Getting blocked
 
@@ -93,7 +93,7 @@ Before moving the issue to `progress/dev_complete/`, every item is true ([verifi
 
 ### Output-length calibration
 
-Lead with the outcome; the final report is at most ~30 lines of pointers, not a narrative. Commit subjects are one line, what and why. Activity notes carry evidence pointers (`file:line`, a test name, a result line, a command and its count), never a transcript: the reader can re-run the command.
+Lead with the outcome; the final report is at most ~30 lines of pointers. Commit subjects are one line, what and why. Activity notes carry evidence pointers (`file:line`, a test name, a result line, a command and its count), never a transcript: the reader can re-run the command.
 
 ## Project duties
 
@@ -133,7 +133,7 @@ Land this section and `## Ablation` per that table (the mover never reads your c
 3. <steps QA can follow>
 
 ### Binding-gate evidence
-<on a declared risk surface: the gate's own output, before/after>
+<on a declared risk surface: the gate's own output, before/after; the before from a state the change never ran in, its making stated (`instruments.md` § A.9)>
 
 ### Known limitations
 <what QA should not flag as a bug, e.g. a case deferred to <PREFIX>-NNN>
