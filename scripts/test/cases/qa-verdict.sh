@@ -3424,6 +3424,11 @@ case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
   want="D-07 D-08 D-09 D-10 D-11 D-13"
   got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
   [ "$got" = "$want" ] || cf "(r) the retired ids read '$got': want '$want'"
+  # (r2) a '<!--' with no close opens a comment only at its line's start (CommonMark's HTML block); mid-line it is text
+  printf '# DECISIONS\n\n## Retired ids\n\n`D-14` <!-- never closed\n`D-15`\n<!-- a --> <!-- never closed\n`D-16`\n   <!-- opens its line\n`D-17`\n' > "$r/reg.md"
+  want="D-14 D-15 D-16"
+  got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+  [ "$got" = "$want" ] || cf "(r2) the retired ids read '$got': want '$want'"
   rm -rf "${r:?}"
-  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>' (one '--!' with no '>' closes nothing), and a comment never closed is still a comment: the file is refused by name"
+  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>' (one '--!' with no '>' closes nothing), and a comment never closed is still a comment: the file is refused by name; the register reads a '<!--' with no close as opening a comment only at its line's start"
 }
