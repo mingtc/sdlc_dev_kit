@@ -3291,15 +3291,17 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # and bang-token-block, where a browser hides AC2: the cut reads more, never less); a '--!>' after other text with no
 # '-->' is literal (bang-inline) and '-!>' closes nothing (bang-short-no-close), both controls. A line four columns past
 # its container where no paragraph is open and no HTML block runs is indented code, shown literally, comment and all:
-# after a blank line, a heading, a comment, a '<!DOCTYPE>', an HTML block a '-->' line ends, a '<div>' a blank ends, in
-# an item, and a lazy line that a '<!--' makes end its item (the code-* shapes that show AC2). The controls hide AC9: a
-# paragraph's continuation, a lazy quote line, a line in a '<div>' block, a paragraph in an item, and a '<!DOCTYPE>'
-# inside a '<div>', which ends nothing. Each fixture is read three ways, the id population (_qav_ac_ids), the freeze's
+# after a blank line, a heading, a comment, a '<!DOCTYPE>', an HTML block a '-->' line ends, a '<div>' a blank ends, a
+# bare '-' (a setext underline), in an item, a lazy line that a '<!--' makes end its item, and after a lazy bare '*'
+# that ends an item's or a quote's paragraph (the code-* shapes that show AC2). The controls hide AC9: a paragraph's continuation, one past a bare '*' (an empty item cannot interrupt a
+# paragraph), a lazy quote line, a line in a '<div>' block, a paragraph in an item, and a '<!DOCTYPE>' inside a
+# '<div>', which ends nothing. Each fixture is read three ways, the id population (_qav_ac_ids), the freeze's
 # ids (_qav_ac_ids_then) and the '## Activity' lines (_qav_section_lines), and the three must give one answer.
 # RED FIRST: the population reads an id out of a comment and a fence out of one, and the cut reads a mid-line
 # '<!--' with no '-->' as a comment to the end of the card; a '<!--' in a fence hides every row below it; a '<!--'
 # after a '-->' on its line hid every line below it; '<!-->' and '<!--->' opened a comment, hiding what follows them;
-# a comment ran past a '--!>' to the next '-->'; a comment in indented code was cut (every code-* shape that shows AC2).
+# a comment ran past a '--!>' to the next '-->'; a comment in indented code was cut (every code-* shape that shows AC2);
+# a bare '*' ended a paragraph, so the line it continues was read as code (code-star-continues).
 # =============================================================================
 _comment_shape() {
   case "$1" in
@@ -3352,6 +3354,10 @@ _comment_shape() {
     code-in-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '<div>' '    <!-- AC9 hidden -->' '' '- AC2 noted' ;;
     code-item-paragraph) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '    <!-- AC9 hidden -->' '- AC2 noted' ;;
     code-doctype-in-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '<div>' '<!DOCTYPE html>' '    <!-- AC9 hidden -->' '' '- AC2 noted' ;;
+    code-after-setext-dash) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '-' '      <!-- AC2 noted -->' ;;
+    code-star-continues) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '*' '      <!-- AC9 hidden -->' '' '- AC2 noted' ;;
+    code-lazy-star-ends-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '*' '      <!-- AC2 noted -->' ;;
+    code-lazy-star-ends-quote) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> Notes.' '*' '      <!-- AC2 noted -->' ;;
   esac
 }
 _comment_shape_ids() {
@@ -3364,6 +3370,7 @@ _comment_shape_ids() {
     bang-block|bang-closes-block|bang-then-close|bang-empty-block|bang-token-closes|bang-token-block|bang-inline|bang-short-no-close) echo "AC1 AC2" ;;
     code-after-blank|code-tab|code-after-heading|code-in-item|code-after-comment|code-after-doctype|code-after-html-block) echo "AC1 AC2" ;;
     code-lazy-ends-item|code-after-div|code-para-continuation|code-lazy-quote|code-in-div|code-item-paragraph|code-doctype-in-div) echo "AC1 AC2" ;;
+    code-after-setext-dash|code-star-continues|code-lazy-star-ends-item|code-lazy-star-ends-quote) echo "AC1 AC2" ;;
     two-opens) echo "AC1 AC2 AC3" ;;
   esac
 }
@@ -3376,7 +3383,8 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
                empty-block empty-dash-block empty-in-item empty-then-close empty-then-open empty-inline four-dashes-block spaced-block \
                bang-block bang-closes-block bang-then-close bang-empty-block bang-token-closes bang-token-block bang-inline bang-short-no-close \
                code-after-blank code-tab code-after-heading code-in-item code-after-comment code-after-doctype code-after-html-block \
-               code-lazy-ends-item code-after-div code-para-continuation code-lazy-quote code-in-div code-item-paragraph code-doctype-in-div; do
+               code-lazy-ends-item code-after-div code-para-continuation code-lazy-quote code-in-div code-item-paragraph code-doctype-in-div \
+               code-after-setext-dash code-star-continues code-lazy-star-ends-item code-lazy-star-ends-quote; do
     want="$(_comment_shape_ids "$shape")"
     body="$(_comment_shape "$shape")"
     got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"

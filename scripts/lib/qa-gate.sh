@@ -428,10 +428,11 @@ _qav_ac_ids_then() {
 # rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens
 # nothing. So does indented code, which a reader shows literally, comment and all: a line four columns past its
 # container while no paragraph is open and no HTML block runs. A paragraph ends at a blank line, a heading, a break, a
-# fence or a bare item marker, and at a lazy line (indented less than the paragraph's container) that would open an
-# HTML block, a heading, a break, a quote or a fence there; an HTML block of kinds 1-5 ends on the line holding its
-# end, one of kinds 6 and 7 at a blank line. A misreading either way hides nothing new: a line read as code passes
-# whole, and one read as a paragraph is cut as it was before code was read.
+# fence or a setext underline (a bare '-' is one); a bare '*', '+' or '1.' continues it, as an empty item cannot
+# interrupt one, unless the line is lazy (indented less than the paragraph's container, or outside its quote). A lazy
+# line also ends it where it would open an HTML block, a heading, a break, a quote or a fence there; an HTML block of
+# kinds 1-5 ends on the line holding its end, one of kinds 6 and 7 at a blank line. A misreading either way hides
+# nothing new: a line read as code passes whole, and one read as a paragraph is cut as it was before code was read.
 _qav_cut_comments() {
   LC_ALL=C awk "$_QAV_FENCE_FN"'
     function lead(s) { s = detab(s); match(s, /^ */); return RLENGTH }
@@ -483,8 +484,8 @@ _qav_cut_comments() {
       }
       if (wasin || endh || inhtml || in67) para = 0
       else if (!pblank) {
-        if (pind - base <= 3 && (atx(t) || is_hr(ps) || para && t ~ /^(=+|-+)[ \t]*$/ || t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
-        else { if (!para) pbase = base; para = 1 }
+        if (pind - base <= 3 && (atx(t) || is_hr(ps) || para && t ~ /^(=+|-+)[ \t]*$/ || (!para || pind < pbase || pd < ppd) && t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
+        else { if (!para) { pbase = base; ppd = pd }; para = 1 }
       }
       print co }'
 }
