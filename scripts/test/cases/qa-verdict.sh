@@ -3298,3 +3298,52 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
   done
   finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, and the population, the freeze and the Activity reader give one answer"
 }
+
+# =============================================================================
+# CASE — THE QUESTION-FILE READER AND THE RETIRED-ID READER READ AN EMPTY COMMENT AS CLOSED. Each strips HTML comment
+# spans before it reads: _qav_ruling_events (a `ruling` row's question file, split at its `# Question from` heading)
+# and kit_decision_register_retired (the register's `## Retired ids`). '<!-->' and '<!--->' are whole, empty comments:
+#   (q1) a question whose text holds '<!-->': its Answer below is read, so the row raises nothing;
+#   (q2) a '<!--->' line above the heading: the heading is read, so the row raises nothing;
+#   (q3) CONTROL: a closed '<!-- a note -->' in the text raises nothing;
+#   (q4) CONTROL: a '<!--' never closed above the heading still hides it (the reader still strips comments);
+#   (r)  `D-07` below a '<!-->' line, `D-08` after a '<!--->' on its line and `D-09` before a closed comment are all retired.
+# RED FIRST: the question file lost everything after '<!-->' (q1: its Answer) or '<!--->' (q2: its heading), and the
+# retired list lost `D-07`.
+# =============================================================================
+case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
+  cf_reset
+  local r out sha f want got
+  r="$(_tmp_make d kit-empty-comment-readers)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$r"
+  git init -q -b main "$r/repo" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: git init failed"
+  mkdir -p "$r/repo/dev/questions"
+  printf '# PROJECT.md\n\n## Who answers when nobody is watching\n\n- **`principal:`** `owner`\n- **Their channel:** `dev/questions/`\n' > "$r/repo/PROJECT.md"
+  _ecr_q() {  # <line above the heading, or -> <question text>
+    [ "$1" = - ] || printf '%s\n' "$1"
+    printf '# Question from QA, 2026-12-14T09:00:00Z\n\n**Asker:** QA\n**Time:** 2026-12-14T09:00:00Z\n**Parks card:** XYZ-1\n'
+    printf '**Question:** %s\n\n**Working default (provisional):** keep it.\n\n' "$2"
+    printf '**To answer:** add one block at the very end of this file, `**Answer (<YYYY-MM-DD>, <who>):** <the answer>`.\n'
+    printf '\n**Answer (2026-12-14, owner):** Yes, drop it.\n'
+  }
+  _ecr_q - 'may the export drop the legacy column? <!--> is a whole comment' > "$r/repo/dev/questions/q1-ask.md"
+  _ecr_q '<!--->' 'may the export drop the legacy column?' > "$r/repo/dev/questions/q2-ask.md"
+  _ecr_q - 'may the export drop the legacy column? <!-- a note -->' > "$r/repo/dev/questions/q3-ask.md"
+  _ecr_q '<!-- never closed' 'may the export drop the legacy column?' > "$r/repo/dev/questions/q4-ask.md"
+  { git -C "$r/repo" add -A && git -C "$r/repo" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -q --no-verify -m init; } >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: the question files were not committed"
+  for f in q1 q2 q3 q4; do
+    sha="$(git -C "$r/repo" hash-object "$r/repo/dev/questions/$f-ask.md")" || _fixture_die "${FUNCNAME[0]}: no blob for $f"
+    out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ruling_events "$2" main XYZ-1 "$3"' _ "$REAL_SCRIPTS" "$r/repo" "dev/questions/$f-ask.md $sha" 2>&1)"
+    case "$f" in
+      q4) case "$out" in *"no \`# Question from\` heading"*) : ;; *) cf "($f) a '<!--' never closed above the heading did not hide it: [$out]" ;; esac ;;
+      *) [ -z "$out" ] || cf "($f) the ruling reader raised [$(printf '%s' "$out" | cut -c1-200)] over an answered question for this card" ;;
+    esac
+  done
+  printf '# DECISIONS\n\n## Retired ids\n\n<!-->\n`D-07`\n<!--->`D-08`\n`D-09` <!-- a note -->\n' > "$r/reg.md"
+  want="D-07 D-08 D-09"
+  got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+  [ "$got" = "$want" ] || cf "(r) the retired ids read '$got': want '$want'"
+  rm -rf "${r:?}"
+  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->'), and a comment never closed still hides what follows it"
+}

@@ -854,12 +854,15 @@ _qav_ruling_events() {
     body="$(git -C "$repo" show "${trunk}:${path}" 2>/dev/null || true)"
     rm -f "$tmp"/q.*
     # split at the heading scripts/ask.sh writes; a `<!-- -->` span is dropped first, so a Parks line quoted inside one is no line
+    # ('<!-->' and '<!--->' are whole, empty comments: they close where they open)
     printf '%s\n' "$body" | LC_ALL=C awk -v dir="$tmp" '
       { line = $0; out = ""
         while (1) {
           if (incom) { p = index(line, "-->"); if (!p) { line = ""; break }; line = substr(line, p + 3); incom = 0 }
           p = index(line, "<!--"); if (!p) { out = out line; break }
-          out = out substr(line, 1, p - 1); line = substr(line, p + 4); incom = 1 }
+          out = out substr(line, 1, p - 1); line = substr(line, p + 4)
+          if (line ~ /^-?>/) { line = substr(line, (substr(line, 1, 1) == ">") ? 2 : 3); continue }
+          incom = 1 }
         line = out
         if (line ~ /^# Question from /) { nb++; f = dir "/q." nb }
         if (nb > 0) print line > f }'
