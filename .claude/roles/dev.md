@@ -37,15 +37,15 @@ Pure git, no forge object: Dev hands off a pushed work branch (`feature|fix|refa
 12. Finish the branch ([finishing-a-development-branch](../skills/finishing-a-development-branch/)): push the work branch and create no forge PR. Evidence lands per § Where a file lands ([`dev/evidence/README.md`](../../dev/evidence/README.md)).
 13. Move the file to `dev_complete/` without switching your branch checkout to `<trunk>`: `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev --note "Ready for review. Branch <branch> pushed; gates green. Handoff notes below."` Name no sha in the note: the card's `branch:` is the pointer, and a hand-copied tip goes stale. The mover runs only as the trunk's committed copy and refuses a branch that changed `scripts/` or was cut before the trunk last changed it, naming the files: if it is only behind, `git fetch && git rebase origin/<trunk>`, otherwise run the command from a freshly pulled trunk checkout. Append a session summary to `progress.md`.
 
-**Where a file lands.** The card is the trunk's: never commit it on the work branch or edit `progress/` in your checkout. The mover re-derives the move in the kanban worktree, so such an edit sits at the old path and your next pull collides on the rename.
+**Where a file lands.** The card is the trunk's: never commit it on the work branch or edit `progress/` in your checkout. The mover re-derives the move in the kanban worktree, so it sits at the old path and your next pull collides on the rename (stranded, not destroyed).
 
-| You touched | It lands | With |
+| File | Lands | Via |
 |---|---|---|
 | Code and tests | the work branch | QA's landing (`finish-pr.sh`) |
-| Evidence you produce | the work branch, `dev/evidence/<PREFIX>-NNN/`, its own commit | `git commit` |
+| Your evidence | the work branch, `dev/evidence/<PREFIX>-NNN/`, its own commit | `git commit` |
 | A file a QA `artifact` row will cite | the trunk first, one path per file | `register-commit.sh` |
-| Plan, spec, PRD, decision entry, the card's Handoff to QA and Ablation | the trunk, not the branch (what the code makes true rides its commit) | `register-commit.sh` |
-| The card's move, its Activity line | the trunk | `move-issue.sh` |
+| Plan, spec, PRD, decision, the card's Handoff to QA and Ablation | the trunk (what the code makes true rides its commit) | `register-commit.sh` |
+| The card's move and Activity | the trunk | `move-issue.sh` |
 | Spike findings, captures | the trunk, `dev/<slug>/` | `register-commit.sh` |
 
 ### Worktree decision
@@ -61,7 +61,7 @@ If you hit something that needs a PM decision (AC ambiguous, architectural fork,
 3. Append a `progress.md` line.
 4. Pick a different issue from `todo/`, or end the session.
 
-With a PM session watching, step 4's "end the session" is the normal close. With nobody watching, an interactive question is a hang, not a pause; ending the session on it alone is the failure [`process/doctrine/orchestration.md`](../../process/doctrine/orchestration.md) § A.5's unattended corollary names, in a single session too. Ask through `./scripts/ask.sh` (`PROJECT.md` § *Who answers when nobody is watching*) with `--card <PREFIX>-NNN`, land the question file on the trunk, as a file only your checkout holds is one nobody can open (`./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: question" <question file>`), and carry on under the working default it records.
+With a PM session watching, step 4's "end the session" is the normal close. With nobody watching, an interactive question is a hang, not a pause; ending the session on it alone is the failure [`process/doctrine/orchestration.md`](../../process/doctrine/orchestration.md) § A.5's unattended corollary names, in a single session too. Ask through `./scripts/ask.sh` (`PROJECT.md` § *Who answers when nobody is watching*) with `--card <PREFIX>-NNN`, land the question file on the trunk, as a file only your checkout holds is one nobody can open (`./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: question" <question file>`; clear any copy its Note names), and carry on under the working default it records.
 
 A default the card's work can go on under leaves it in `in_progress/`; continue it. If the default is to wait or pause, or nothing left on the card can be done under it (now, or once the work goes past what it covers), park the card **in the same session**, before other work: step 1's move with `--note "Blocked: <the question file's path>"`, the pair by which the answer finds the card. End the session only after that move, and only when nothing in `todo/` can be picked: a card left in `in_progress/` reads to an unattended `/start` as ready work, so a loop of such cards ends with nothing any session can move.
 A denied tool call is such a question too: file it as above, and if no allowed spelling does the card's work (a rewritten form of the denied call is not one, but the project's own allowed spelling of the same operation is: try it first), park the card the same way. A live run's one allowed spelling is `./scripts/run-it.sh`; when it cannot do this card's run, the question names the command it needs, for the profile's owner. A keyed probe `scripts/run-it.probes` lacks is that question: print the line to add (format: `live-resources.md` § A.12), ask one yes or no; never edit the list.
