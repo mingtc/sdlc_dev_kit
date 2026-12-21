@@ -265,7 +265,9 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
 #       reader, the dash row is kept and an all-separator, an aligned and an all-blank row are still skipped;
 #   (c) a second `## QA Verdict` heading (a FAIL table below another section, which was not read): refused at once and alone,
 #       qa-verdict-heading-duplicate, naming both lines, its Next naming the fence case (the first table carries a bad token too,
-#       so a collected refusal would print 'problems:' and name it); a heading quoted in a fence counts too;
+#       so a collected refusal would print 'problems:' and name it); a heading quoted in a fence counts too; so does a second
+#       heading that starts 'QA Verdict' at another level or with more text ('### QA Verdict', '## QA Verdict (re-review)'),
+#       and lib/agent-record.sh's section reader reads the exact heading the gate reads, not a '## QA Verdict (draft)' above it;
 #   (d) a URL in a gate-diff cell was read as a path:line and refused unresolved: it passes, bare and inside <>, [] or quotes; a
 #       file:line row whose only token is a URL is still refused (the control: nothing that needed a pointer loses the need); and a
 #       path glued to a URL on either side ('nope.js:99;http://h:1', 'http://h:1;nope.js:99', each one token) is read and
@@ -334,6 +336,23 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   cp "$f" "$c"; printf '%s\n' '' '```' '## QA Verdict' '```' >> "$c"
   _qr_gate "$c"
   [ "$(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=qa-verdict-heading-duplicate' || true)" = 1 ] || cf "(c) a heading quoted inside a fence is not counted (exit $rc): $(_qr_one)"
+  local hv
+  for hv in '### QA Verdict' '## QA Verdict (re-review)'; do
+    cp "$f" "$c"; printf '%s\n' '' "$hv" '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|' \
+      "| AC1 | FAIL_AC | test | ARCHIVE.md:1 $row |" >> "$c"
+    _qr_gate "$c"
+    [ "$rc" -ne 0 ] || cf "(c) a second table under '$hv' holding a FAIL row PASSED the gate"
+    [ "$(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=qa-verdict-heading-duplicate' || true)" = 1 ] || cf "(c) a second heading '$hv' is not refused qa-verdict-heading-duplicate (exit $rc): $(_qr_one)"
+  done
+  # the agent check's section reader: a '## QA Verdict (draft)' above the table is no section, as the gate reads it
+  cp "$f" "$SB_TMP/qr-keep.md"
+  perl -0pi -e 's/^## QA Verdict[ \t]*\n/## QA Verdict (draft)\n\nnot the table\n\n## QA Verdict\n/m' "$f"
+  grep -qF '## QA Verdict (draft)' "$f" || _fixture_die "${FUNCNAME[0]}: (c) the draft heading was not planted"
+  git -C "$SB_WORK" add -A progress >/dev/null 2>&1; sbcommit -m "a draft heading" --quiet >/dev/null 2>&1
+  out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/lib/agent-record.sh; _kit_agent_verdict_section "$1" HEAD "$2" progress' _ "$SB_WORK" "$id" 2>&1 )"
+  case "$out" in "## QA Verdict"$'\n'*) : ;; *) cf "(c) the agent check's section reader does not start at the exact '## QA Verdict' heading: $(_qr_one)" ;; esac
+  case "$out" in *"(draft)"*|*"not the table"*) cf "(c) the agent check's section reader took '## QA Verdict (draft)' for the section: $(_qr_one)" ;; esac
+  git -C "$SB_WORK" reset -q --hard HEAD~1 >/dev/null 2>&1; cmp -s "$f" "$SB_TMP/qr-keep.md" || _fixture_die "${FUNCNAME[0]}: (c) the card was not restored after the draft-heading row"
 
   # (d) a URL in a gate-diff cell passes; a file:line row whose only token is a URL is still refused
   _qr_add "$ac2"'; s/^(\| AC1 \| PASS \|[^\n]*\|)$/$1\n| AC2 | PASS | gate-diff | curl http:\/\/localhost:3000\/health returned 200 |/m'
@@ -902,7 +921,43 @@ case_finish_pr_qa_verdict_pointer_unresolved_refuses() {
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-d" "$SB_WORK/scripts/finish-pr.sh" "$idd" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(d) the ratio written without the bare colon was still refused (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
 
-  finish "finish-pr.sh refuses a landing whose QA Verdict table has a path:line pointer that does not resolve at the revision being landed — the file absent (a) or the line past the file's length (b) — with a refusal=qa-verdict-pointer-unresolved record; a number written with a colon (c) is refused the same, and only its Next says how to write it, which then lands (d)"
+  # (e) a word, a colon and digits in the prose (a CSS bottom:172px) is read as a pointer, bottom:172, a file at neither revision: refused, and
+  #     the Next names the token and the cure, as it does for (a)'s absent path. (f) CONTROL: the colon dropped, it lands. (g) a record the
+  #     trunk took after the branch was cut, read at the tip (the sandbox's CODE_GLOBS is empty): refused, but a file at the trunk, so no cure.
+  local ide="$SB_PREFIX-680" idf="$SB_PREFIX-681" idg="$SB_PREFIX-682" cure="drop the colon"
+  for x in "$ide:bottom:172px" "$idf:bottom 172px"; do
+    seed_issue dev_complete "${x%%:*}" css chore "A row whose prose carries a CSS length" "feature/${x%%:*}-work"
+    fx="$SB_WORK/progress/dev_complete/${x%%:*}-css.md"
+    KIT_CSS="${x#*:}" perl -i -pe 's/^(\| AC1 \| PASS \| test \| .*") \|$/$1 at $ENV{KIT_CSS} |/' "$fx"
+    grep -qF "at ${x#*:} |" "$fx" || _fixture_die "case_finish_pr_qa_verdict_pointer_unresolved_refuses: the CSS row was not planted in ${x%%:*}"
+  done
+  seed_issue dev_complete "$idg" late chore "A row citing a record the trunk took late" "feature/$idg-work"
+  perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/| AC1 | PASS | file:line | late-record.txt:1 "a record the trunk took late" |/' "$SB_WORK/progress/dev_complete/$idg-late.md"
+  grep -qF 'late-record.txt:1' "$SB_WORK/progress/dev_complete/$idg-late.md" || _fixture_die "case_finish_pr_qa_verdict_pointer_unresolved_refuses: (g) the late-record row was not planted"
+  publish_sandbox
+  seed_branch "$ide" work CHANGE680E.txt
+  seed_branch "$idf" work CHANGE681F.txt
+  seed_branch "$idg" work CHANGE682G.txt
+  printf 'a record the trunk took late\n' > "$SB_WORK/late-record.txt"
+  git -C "$SB_WORK" add late-record.txt >/dev/null 2>&1; sbcommit -m "[QA] $idg: a late record" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" cat-file -e "origin/$SB_TRUNK:late-record.txt" 2>/dev/null \
+    || _fixture_die "case_finish_pr_qa_verdict_pointer_unresolved_refuses: (g) the late record is not on the trunk"
+
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-e" "$SB_WORK/scripts/finish-pr.sh" "$ide" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(e) a CSS length read as a path:line token — finish-pr.sh exited 0"
+  case "$out" in *"Next:"*"bottom:172 names a file at neither"*"$cure"*) : ;; *) cf "(e) the Next does not name bottom:172 as a file at neither revision with the cure: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-700)" ;; esac
+  case "$out" in *"$num"*) cf "(e) a word token is told how to write a number $num" ;; esac
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a3" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )" || true
+  case "$out" in *"test/does-not-exist.test.js:1 names a file at neither"*) : ;; *) cf "(a) the Next does not name the absent path as a file at neither revision: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-f" "$SB_WORK/scripts/finish-pr.sh" "$idf" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(f) the CSS length written without the colon was still refused (exit $rc): $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-g" "$SB_WORK/scripts/finish-pr.sh" "$idg" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(g) control: a pointer to a record only the trunk holds, read at the tip, landed"
+  case "$out" in *"late-record.txt:1"*) : ;; *) cf "(g) control: the refusal does not name late-record.txt:1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"$cure"*) cf "(g) a pointer to a file the trunk holds is told to drop the colon: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+
+  finish "finish-pr.sh refuses a landing whose QA Verdict table has a path:line pointer that does not resolve at the revision being landed — the file absent (a) or the line past the file's length (b) — with a refusal=qa-verdict-pointer-unresolved record; a number written with a colon (c) is refused the same, and only its Next says how to write it, which then lands (d); a word, a colon and digits (e), like an absent path (a), is named in the Next as a file at neither revision with the cure, which then lands (f), and a file the trunk holds is not (g)"
   teardown
 }
 
@@ -2617,22 +2672,24 @@ _qvr_q() {
 #   (c) an answered question that parks another card: refused, the other card named;
 #   (d) an answered question edited AFTER the row named its blob (a later edit of an answered file): refused, the sha does not match;
 #   (e) a question file that exists only on the branch: refused, it does not exist at the trunk;
-#   (f) a question whose Answer block is empty (the marker and nothing after it): refused as unanswered.
+#   (f) a question whose Answer block is empty (the marker and nothing after it): refused as unanswered;
+#   (u) an answered question for this card with a `<!--` above its Answer block and no `-->`: refused, the unclosed comment named
+#       (it hid the Answer from this reading, and the board, which strips no comment, reads it answered).
 # Every refusal is qa-verdict-pointer-unresolved, carries a Next, and says the file must be on the trunk (the trunk-only rule).
 # =============================================================================
 case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
   cf_reset
   make_sandbox
-  local ida="$SB_PREFIX-891" idb="$SB_PREFIX-892" idc="$SB_PREFIX-893" idd="$SB_PREFIX-894" ide="$SB_PREFIX-895" idf="$SB_PREFIX-896" id out rc
+  local ida="$SB_PREFIX-891" idb="$SB_PREFIX-892" idc="$SB_PREFIX-893" idd="$SB_PREFIX-894" ide="$SB_PREFIX-895" idf="$SB_PREFIX-896" idu="$SB_PREFIX-897" id out rc
   local q="dev/questions" sha_a sha_d sha_e
-  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
+  for id in "$ida" "$idb" "$idc" "$idd" "$ide" "$idf" "$idu"; do seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"; done
   mkdir -p "$SB_WORK/$q"
   _qvr_project "$q/"
   _qvr_q "$ida" text > "$SB_WORK/$q/a-ask.md"
   _qvr_q "$idb" none > "$SB_WORK/$q/b-ask.md"
   _qvr_q "$SB_PREFIX-999" text > "$SB_WORK/$q/c-ask.md"
   _qvr_q "$idd" text > "$SB_WORK/$q/d-ask.md"
-  _qvr_q "$idf" empty > "$SB_WORK/$q/f-ask.md"
+  _qvr_q "$idf" empty > "$SB_WORK/$q/f-ask.md"; { _qvr_q "$idu" none; printf '\n<!-- a draft note, never closed\n\n**Answer (2026-12-14, owner):** Yes, drop it.\n'; } > "$SB_WORK/$q/u-ask.md"
   sha_a="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/a-ask.md")"; sha_d="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/d-ask.md")"
   _qvr_q "$ide" text > "$SB_WORK/$q/e-ask.md"; sha_e="$(git -C "$SB_WORK" hash-object "$SB_WORK/$q/e-ask.md")"; mv "$SB_WORK/$q/e-ask.md" "$SB_TMP/e-ask.md"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$ida-card.md" ruling "$q/a-ask.md $sha_a"
@@ -2641,8 +2698,9 @@ case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idd-card.md" ruling "$q/d-ask.md $sha_d"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$ide-card.md" ruling "$q/e-ask.md $sha_e"
   _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idf-card.md" ruling "$q/f-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/f-ask.md")"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$idu-card.md" ruling "$q/u-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/$q/u-ask.md")"
   publish_sandbox
-  for id in "$ida" "$idb" "$idc" "$idd" "$idf"; do seed_branch "$id" work "CHANGE$id.txt"; done
+  for id in "$ida" "$idb" "$idc" "$idd" "$idf" "$idu"; do seed_branch "$id" work "CHANGE$id.txt"; done
   mkdir -p "$SB_WORK/$q"; cp "$SB_TMP/e-ask.md" "$SB_WORK/$q/e-ask.md"
   seed_branch "$ide" work "$q/e-ask.md"
   # (d) the answered file is edited on the trunk after the row named its blob.
@@ -2656,7 +2714,8 @@ case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
                  "c|$idc|parks $SB_PREFIX-999"
                  "d|$idd|sha does not match"
                  "e|$ide|does not exist at"
-                 "f|$idf|has no Answer block")
+                 "f|$idf|has no Answer block"
+                 "u|$idu|with no \`-->\` after it")
   local row label rid need
   for row in "${rows[@]}"; do
     IFS='|' read -r label rid need <<< "$row"
@@ -2668,7 +2727,7 @@ case_finish_pr_qa_verdict_ruling_kind_reads_the_question_on_the_trunk() {
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) an answered ruling row for this card on the trunk — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-400)"
   origin_has_path "progress/qa_complete/$ida-card.md" || cf "(a) the card did not advance to qa_complete/"
-  finish "a ruling row lands when its question is on the trunk, answered, at the named blob and parks this card (a), and is refused (qa-verdict-pointer-unresolved, a Next naming the trunk-only rule) for a question with no Answer block (b), one parking another card (c), an answered file edited after the row named it (d), a branch-only file (e) and an empty Answer block (f)"
+  finish "a ruling row lands when its question is on the trunk, answered, at the named blob and parks this card (a), and is refused (qa-verdict-pointer-unresolved, a Next naming the trunk-only rule) for a question with no Answer block (b), one parking another card (c), an answered file edited after the row named it (d), a branch-only file (e) and an empty Answer block (f), and a file with an unclosed \`<!--\` (u), named as such"
   teardown
 }
 
@@ -3320,8 +3379,9 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
 #   (q1) a question whose text holds '<!-->': its Answer below is read, so the row raises nothing;
 #   (q2) a '<!--->' line above the heading: the heading is read, so the row raises nothing;
 #   (q3) CONTROL: a closed '<!-- a note -->' in the text raises nothing;
-#   (q4) CONTROL: a '<!--' never closed above the heading still hides it (the reader still strips comments);
-#   (q5) a comment closed by '--!>', as a browser closes one: its Answer below is read;
+#   (q4) CONTROL: a '<!--' never closed above the heading is still read as a comment, not as text: the file is refused by name as an
+#        unclosed comment, before any line of it is read (it would hide the heading and the Answer below it);
+#   (q5) a comment closed by '--!>', as a browser closes one: the file is not refused as unclosed, and its Answer is read;
 #   (r)  `D-07` below a '<!-->' line, `D-08` after a '<!--->' on its line and `D-09` before a closed comment are all retired,
 #        and so are `D-10` after a comment closed by '--!>' and `D-11` below it.
 # RED FIRST: the question file lost everything after '<!-->' (q1: its Answer) or '<!--->' (q2: its heading), and the
@@ -3353,7 +3413,7 @@ case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
     sha="$(git -C "$r/repo" hash-object "$r/repo/dev/questions/$f-ask.md")" || _fixture_die "${FUNCNAME[0]}: no blob for $f"
     out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ruling_events "$2" main XYZ-1 "$3"' _ "$REAL_SCRIPTS" "$r/repo" "dev/questions/$f-ask.md $sha" 2>&1)"
     case "$f" in
-      q4) case "$out" in *"no \`# Question from\` heading"*) : ;; *) cf "($f) a '<!--' never closed above the heading did not hide it: [$out]" ;; esac ;;
+      q4) case "$out" in *"has a \`<!--\` with no \`-->\` after it"*) : ;; *) cf "($f) a '<!--' never closed above the heading was not refused as an unclosed comment: [$out]" ;; esac ;;
       *) [ -z "$out" ] || cf "($f) the ruling reader raised [$(printf '%s' "$out" | cut -c1-200)] over an answered question for this card" ;;
     esac
   done
@@ -3362,5 +3422,5 @@ case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
   got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
   [ "$got" = "$want" ] || cf "(r) the retired ids read '$got': want '$want'"
   rm -rf "${r:?}"
-  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>', and a comment never closed still hides what follows it"
+  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>', and a comment never closed is still a comment: the file is refused by name"
 }

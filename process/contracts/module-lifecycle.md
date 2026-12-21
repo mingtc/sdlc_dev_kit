@@ -71,8 +71,12 @@ what "enabled" and "disabled" must mean.
   *Why:* the drift report judges every trunk commit against today's role set, so withdrawing the role turns
   history that was valid into findings that fail the release gate.
 - **Enable fills the module's blanks, so it needs a stamped project.** A file carrying the prefix, trunk or
-  name blanks is refused before kit-init has filled them in the project.
-  *Why:* kit-init's later stamp would otherwise read as an edit of the module's file, and disable would keep it.
+  name blanks is refused before kit-init has filled them in the project. The name is `PROJECT_NAME` as
+  `scripts/config.sh` gives it, however the line is spelled; one that reads empty leaves `<project name>` open, with a
+  note, and the next kit upgrade fills it in once it is set.
+  *Why:* kit-init's later stamp would otherwise read as an edit of the module's file, and disable would keep it. An
+  empty name is a note, not a refusal: it is an accident to catch, and a blank left open can be filled later, where
+  one erased cannot.
 - **Day one enables inside the initialization commit, or not at all.** The initializer asks, before it writes
   anything, every question enable asks (and whether git would add what enable places), and refuses on any of
   them, and whether two modules named together place one path; it then stamps, enables through the one program that

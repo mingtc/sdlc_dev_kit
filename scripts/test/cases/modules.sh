@@ -637,6 +637,66 @@ case_module_enable_before_kit_init_refuses_a_module_whose_files_carry_blanks() {
 }
 
 # =============================================================================
+# CASE — A MODULE'S <project name> BLANK IS FILLED FROM THE NAME config.sh GIVES, OR LEFT OPEN WITH ONE NOTE.
+#   The modules library read the name with one sed matching only the line kit-init writes, so a re-spelled line put
+#   nothing where the blank was. A fabricated module places a file carrying `<project name>` and `<PREFIX>` on a
+#   stamped sandbox. Rows, config.sh's PROJECT_NAME line spelled: (q) plain quotes; (x) with export; (s) single quotes;
+#   (c) kit-init's form with a trailing comment; (k) kit-init's own form (the control); (e) kit-init's form while the
+#   environment exports another name: the file's name wins, because the variable is cleared before config.sh is read (a
+#   plain assignment would win either way and test nothing). (o) empty, and (l) kit-init's form still holding the literal
+#   blank: the blank stays open, the prefix is filled, and the run prints one note naming PROJECT_NAME.
+# =============================================================================
+case_a_modules_project_name_blank_is_filled_from_the_name_config_sh_gives() {
+  cf_reset
+  local L="module.sh enable fills a module's <project name> from scripts/config.sh's PROJECT_NAME however the line is spelled (plain, export, single quotes, a trailing comment, kit-init's form), takes the file's value over the environment's, and with the name empty or still the blank leaves <project name> open and prints one note naming PROJECT_NAME"
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _md_sandbox
+  [ -f "$SB_WORK/scripts/module.sh" ] || { cf "(prereq) scripts/module.sh is absent from the tree under test"; finish "$L"; teardown; return; }
+  local cfg="$SB_WORK/scripts/config.sh" row line want got notes
+  grep -F 'Stamped by scripts/kit-init.sh' "$cfg" >/dev/null || _fixture_die "${FUNCNAME[0]}: the sandbox's config.sh carries no stamp line."
+  mkdir -p "$SB_WORK/modules/pn"
+  printf 'name: pn\nversion: 0.1.0\npurpose: A fabricated module whose file carries the name blank.\nfile: f.txt -> pn/f.txt\n' > "$SB_WORK/modules/pn/module.manifest"
+  printf 'Name: <project name>. Ids: <PREFIX>-NNN.\n' > "$SB_WORK/modules/pn/f.txt"
+  cp "$cfg" "$SB_TMP/config.orig"
+  # <row>@<the PROJECT_NAME line>@<the name the file must carry, or OPEN>
+  while IFS='@' read -r row line want; do
+    [ -n "$row" ] || continue
+    awk -v l="$line" '/^(export )?PROJECT_NAME=/ { if (!d++) print l; next } { print }' "$SB_TMP/config.orig" > "$cfg"
+    grep -Fx -- "$line" "$cfg" >/dev/null || _fixture_die "${FUNCNAME[0]}: ($row) the PROJECT_NAME line was not written into config.sh."
+    if [ "$row" = e ]; then
+      rm -rf "$SB_TMP/records"; _md_rc=0
+      _md_out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR PROJECT_NAME='Other Name' KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh enable pn 2>&1 </dev/null )" || _md_rc=$?
+    else
+      _md_mod enable pn
+    fi
+    [ "$_md_rc" -eq 0 ] || { cf "($row) enable exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"; continue; }
+    got="$(cat "$SB_WORK/pn/f.txt" 2>/dev/null)"
+    notes="$(printf '%s\n' "$_md_out" | grep -c 'PROJECT_NAME' || true)"
+    if [ "$want" = OPEN ]; then
+      [ "$got" = "Name: <project name>. Ids: $SB_PREFIX-NNN." ] || cf "($row) the placed file is not the blank left open with the prefix filled: '$got'"
+      [ "$notes" -eq 1 ] || cf "($row) $notes line(s) name PROJECT_NAME, want the one note: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+    else
+      [ "$got" = "Name: $want. Ids: $SB_PREFIX-NNN." ] || cf "($row) the placed file does not carry the name '$want': '$got'"
+      [ "$notes" -eq 0 ] || cf "($row) a note names PROJECT_NAME though the name was read: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+    fi
+    _md_mod disable pn
+    [ "$_md_rc" -eq 0 ] || cf "($row) disable exited $_md_rc: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  done <<'PN_ROWS'
+q@PROJECT_NAME="Acme Widgets"@Acme Widgets
+x@export PROJECT_NAME="Acme Widgets"@Acme Widgets
+s@PROJECT_NAME='Acme Widgets'@Acme Widgets
+c@PROJECT_NAME="${PROJECT_NAME:-Acme Widgets}"   # the product's name@Acme Widgets
+k@PROJECT_NAME="${PROJECT_NAME:-Acme Widgets}"@Acme Widgets
+e@PROJECT_NAME="${PROJECT_NAME:-Acme Widgets}"@Acme Widgets
+o@PROJECT_NAME=""@OPEN
+l@PROJECT_NAME="${PROJECT_NAME:-<project name>}"@OPEN
+PN_ROWS
+  cp "$SB_TMP/config.orig" "$cfg"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE MANIFEST KEYS FOR THE FRAGMENT, MOVE-CHECK AND QA-CELL POINTS PLACE THEIR FILES WHERE EACH POINT'S READER LOOKS,
 # AND A VALUE THAT COULD NEVER BE READ THERE IS REFUSED.
 # =============================================================================

@@ -19,6 +19,9 @@ A file is committed in one place, by Dev or the project's tooling, and which pla
   the refusal. **Never edit, delete or re-add, on the branch, a file the trunk already holds**: a QA row may cite its sha,
   and the hook refuses it in any commit, code or not; add a new file instead.
 - **A path a test reads is code, not evidence**: list it in `CODE_GLOBS` and it commits with the code.
+- **QA's own evidence, cited or not** (a probe QA ran, a log it read), goes on the trunk with `./scripts/register-commit.sh
+  --role QA`, never on the work branch: a QA commit there makes QA an author of the branch, and the landing refuses its
+  verdict (`qa-verdict-same-agent`).
 
 - **The file is on the trunk before the row cites it**, committed with `./scripts/register-commit.sh --role
   <role> --message "<message>" dev/evidence/<card-id>/<file>`, one path per file (a directory is refused). The

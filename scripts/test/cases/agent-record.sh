@@ -245,7 +245,7 @@ _ar_landing() {
   if [ "$dev" = none ]; then ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; seed_branch "$id" agentcheck "agentcheck.txt" )
   else _ar_call "$dev" "tu-dev-$id" ${AR_DEV_WRAP:+"$AR_DEV_WRAP"} seed_branch "$id" agentcheck "agentcheck.txt"; fi
 
-  _ar_qa_verdict() { cp "$full" "$card" && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $id: QA verdict" && git push -q origin "$SB_TRUNK"; }
+  _ar_qa_verdict() { cp "$full" "$card" && { [ -z "${AR_VERDICT_CRLF:-}" ] || perl -pi -e 's/^(## QA Verdict)[ \t]*$/$1\r/' "$card"; } && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $id: QA verdict" && git push -q origin "$SB_TRUNK"; }
   if [ "$qa" = none ]; then ( cd "$SB_WORK" && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null && _ar_qa_verdict ) >/dev/null 2>&1
   else _ar_call "$qa" "tu-qa-$id" _ar_qa_verdict; fi
 
@@ -267,6 +267,26 @@ _ar_landing() {
   AR_OUT="$( cd "$runin" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" ${AR_ARGS[@]+"${AR_ARGS[@]}"} 2>&1 )"; AR_RC=$?
 }
 
+_ar_ev() {   # <id> — in $SB_WORK: the probe log committed on the card's branch and pushed, then back to the trunk
+  git checkout -q "feature/$1-agentcheck" && mkdir -p "dev/evidence/$1" && echo "probe output" > "dev/evidence/$1/AC1-probe.log" \
+    && git add "dev/evidence/$1/AC1-probe.log" && MSG_OK=1 git commit -q -m "[QA] $1: probe output" \
+    && git push -q origin "feature/$1-agentcheck"
+  git checkout -q "$SB_TRUNK"
+}
+# _ar_qa_evidence_on_branch <id> — agent-qa-2 in sess-x commits a probe log under dev/evidence/<id>/ on the card's branch and pushes it.
+_ar_qa_evidence_on_branch() {
+  _ar_call agent-qa-2@sess-x "tu-ev-$1" _ar_ev "$1"
+}
+# _ar_qa_evidence_overlapped <id> — the same, while a call of agent-x in sess-x overlaps it, so both claim the evidence commit.
+_ar_qa_evidence_overlapped() {
+  local hook="$SB_WORK/scripts/hooks/agent-record.sh"
+  printf '{"session_id":"sess-x","tool_use_id":"tu-ov-q","agent_id":"agent-qa-2","cwd":"%s"}' "$SB_WORK" | "$hook" pre
+  printf '{"session_id":"sess-x","tool_use_id":"tu-ov-x","agent_id":"agent-x","cwd":"%s"}' "$SB_WORK" | "$hook" pre
+  ( cd "$SB_WORK" && _ar_ev "$1" ) >/dev/null 2>&1
+  printf '{"session_id":"sess-x","tool_use_id":"tu-ov-q","agent_id":"agent-qa-2","cwd":"%s"}' "$SB_WORK" | "$hook" post
+  printf '{"session_id":"sess-x","tool_use_id":"tu-ov-x","agent_id":"agent-x","cwd":"%s"}' "$SB_WORK" | "$hook" post
+}
+
 # =============================================================================
 # CASE — finish-pr.sh REFUSES A QA VERDICT COMMITTED BY THE IDENTITY (session, agent) THAT WROTE
 #        THE CODE.
@@ -283,6 +303,42 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   git -C "$SB_WORK" rev-parse -q --verify "refs/heads/feature/$id-agentcheck" >/dev/null 2>&1 \
     || cf "(a) the branch is gone — the refusal ran after something moved"
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/ on a refused landing"
+  teardown
+
+  case "$AR_OUT" in *"touches only dev/evidence/"*) cf "(a) the agent committed code, yet the Next names QA evidence committed on the branch" ;; esac
+  teardown
+
+  # (g) Dev wrote the code; the verdict's agent committed only its own evidence on the branch, as a brief that put QA's evidence there had it: still
+  #     refused (the count is unchanged); the Next names that cause and QA evidence's trunk home, keeps the re-walk as the route, and offers dropping
+  #     those commits (a force push) as the operator's act.
+  id="$SB_PREFIX-896"
+  AR_BEFORE_LAND=_ar_qa_evidence_on_branch _ar_landing "$id" agent-dev-1@sess-x agent-qa-2@sess-x
+  [ "$(git -C "$SB_WORK" log --format=%s "feature/$id-agentcheck" -1)" = "[QA] $id: probe output" ] \
+    || _control_did_not_run "commit QA's evidence on the branch (the branch tip is not the evidence commit)"
+  [ "$AR_RC" -eq 1 ] || cf "(g) QA's evidence on the branch: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
+  case "$AR_OUT" in *"touches only dev/evidence/$id/"*"register-commit.sh --role QA, never on the work branch"*) : ;;
+    *) cf "(g) the Next does not name QA's evidence on the branch and its trunk route: $(printf '%s' "$AR_OUT" | grep -F 'Next:' | cut -c1-300)" ;; esac
+  case "$AR_OUT" in *"So: have a different agent"*"Or drop those commits instead (the operator's act: file it through ./scripts/ask.sh and carry on)"*"--force-with-lease"*) : ;;
+    *) cf "(g) the Next does not keep the re-walk as the route and offer dropping the commits, a force push, as the operator's act" ;; esac
+  teardown
+
+  # (h) Control: the verdict's agent committed evidence AND code on the branch: refused, and the Next does not call it evidence.
+  id="$SB_PREFIX-897"
+  AR_BEFORE_LAND=_ar_qa_evidence_on_branch _ar_landing "$id" agent-qa-2@sess-x agent-qa-2@sess-x
+  [ "$AR_RC" -eq 1 ] || cf "(h) code and evidence by the verdict's agent: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
+  case "$AR_OUT" in *"touches only dev/evidence/"*|*"Or drop those commits"*) cf "(h) the agent also committed code, yet the Next names only QA evidence on the branch" ;; esac
+  teardown
+
+  # (i) The evidence commit of (g) was claimed by two calls (the verdict's agent's and another's): the several-claimants refusal names
+  #     the same cause and keeps its own re-walk as the route.
+  id="$SB_PREFIX-898"
+  AR_BEFORE_LAND=_ar_qa_evidence_overlapped _ar_landing "$id" agent-dev-1@sess-x agent-qa-2@sess-x
+  [ "$(git -C "$SB_WORK" log --format=%s "feature/$id-agentcheck" -1)" = "[QA] $id: probe output" ] \
+    || _control_did_not_run "commit QA's evidence on the branch under two overlapping calls (the branch tip is not the evidence commit)"
+  [ "$AR_RC" -eq 1 ] || cf "(i) overlapped evidence commit: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
+  case "$AR_OUT" in *"one of the identities that claimed code commit"*) : ;; *) cf "(i) the refusal is not the several-claimants one: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$AR_OUT" in *"touches only dev/evidence/$id/"*"So: have an agent whose calls did not run while"*"Or drop those commits instead (the operator's act"*) : ;;
+    *) cf "(i) the several-claimants Next does not name QA's evidence on the branch, keep its re-walk and offer the drop as the operator's act" ;; esac
   teardown
 
   # (b) The session's own thread wrote both, in ONE session: refused.
@@ -319,6 +375,16 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(e) the card left dev_complete/ on a refused landing"
   teardown
 
+  # (crlf) The verdict's heading line ends in CRLF, which the gate's own heading pattern reads: the agent check finds the verdict commit too, so
+  #     one agent's code and verdict is refused qa-verdict-same-agent, not agent-check-unrunnable for a verdict it could not find.
+  id="$SB_PREFIX-899"
+  AR_VERDICT_CRLF=1 _ar_landing "$id" agent-dev-1@sess-x agent-dev-1@sess-x
+  git -C "$SB_WORK" show "$SB_TRUNK:progress/dev_complete/$id-agentcheck.md" 2>/dev/null | LC_ALL=C grep -c $'^## QA Verdict\r$' >/dev/null \
+    || _control_did_not_run "commit a verdict whose heading line ends in CRLF"
+  [ "$AR_RC" -eq 1 ] || cf "(crlf) CRLF heading: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
+  case "$AR_OUT" in *"same agent, in the same session"*) : ;; *) cf "(crlf) a verdict under a CRLF heading is not read as the verdict (the refusal is not qa-verdict-same-agent): $(printf '%s' "$AR_OUT" | grep -E 'UNRUNNABLE|Error:' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  teardown
+
   # (f) The verdict is recorded and the code is not: UNRUNNABLE, refused.
   id="$SB_PREFIX-865"
   _ar_landing "$id" none agent-qa-2@sess-x
@@ -326,7 +392,7 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(f) code commits unrecorded, and no 'AGENT_CHECK: UNRUNNABLE' line" ;; esac
   teardown
 
-  finish "finish-pr.sh refuses a verdict whose (session, agent) committed the branch's code (a1/X twice, main/X twice), lands a1/X vs a2/X and main/X vs main/Y and pushes the records, and refuses (naming UNRUNNABLE) when either side has no record"
+  finish "finish-pr.sh refuses a verdict whose (session, agent) committed the branch's code (a1/X twice, main/X twice; a Next that names QA's own evidence on the branch only when that is all the agent committed there), lands a1/X vs a2/X and main/X vs main/Y and pushes the records, and refuses (naming UNRUNNABLE) when either side has no record"
 }
 
 # =============================================================================
@@ -909,6 +975,7 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
 # refused qa-verdict-same-agent, which --unchecked does not waive. The commit's author is one of its claimants, so it is compared as the set: a verdict by anyone outside it lands, one inside it is refused.
 #   (i) code claimed by dev-1 and dev-2, verdict by qa-1: lands, no same-agent refusal (refused "as git recorded it" before);
 #   (ii) the same, verdict by dev-2: refused qa-verdict-same-agent, naming the commit's claimants;
+#   (iv) two such commits on the branch, verdict by dev-2: refused naming both, so a re-walk is not refused again on the older one;
 #   (iii) the Claude hooks wired, a code commit with only a git record, one session behind it and the verdict: the git record's refusal says the hooks are wired and names the commit with no Claude
 #         record, never "wire the Claude hooks" (case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_names_a_route_it_can_take holds the unwired Next).
 # =============================================================================
@@ -917,6 +984,13 @@ _cl_two_legs() {   # <id> — two legs' calls of sess-1 running at once around o
   for a in dev-1:tu-c1 dev-2:tu-c2; do printf '{"session_id":"sess-1","tool_use_id":"%s","agent_id":"%s","cwd":"%s","tool_name":"Bash"}' "${a#*:}" "${a%%:*}" "$SB_WORK" | "$hook" pre; done
   ( cd "$SB_WORK" && seed_branch "$1" agentcheck agentcheck.txt ) >/dev/null 2>&1
   for a in dev-1:tu-c1 dev-2:tu-c2; do printf '{"session_id":"sess-1","tool_use_id":"%s","agent_id":"%s","cwd":"%s","tool_name":"Bash"}' "${a#*:}" "${a%%:*}" "$SB_WORK" | "$hook" post; done
+}
+_cl_two_legs_again() {   # <id> — the same, around a second commit on the branch _cl_two_legs made
+  local hook="$SB_WORK/scripts/hooks/agent-record.sh" a
+  for a in dev-1:tu-c3 dev-2:tu-c4; do printf '{"session_id":"sess-1","tool_use_id":"%s","agent_id":"%s","cwd":"%s","tool_name":"Bash"}' "${a#*:}" "${a%%:*}" "$SB_WORK" | "$hook" pre; done
+  ( cd "$SB_WORK" && git checkout -q "feature/$1-agentcheck" && printf 'a second change\n' > agentcheck2.txt && git add agentcheck2.txt \
+      && sbcommit -m "[Dev] $1: a second change" --quiet && git push -q origin "feature/$1-agentcheck" && git checkout -q "$SB_TRUNK" ) >/dev/null 2>&1
+  for a in dev-1:tu-c3 dev-2:tu-c4; do printf '{"session_id":"sess-1","tool_use_id":"%s","agent_id":"%s","cwd":"%s","tool_name":"Bash"}' "${a#*:}" "${a%%:*}" "$SB_WORK" | "$hook" post; done
 }
 _cl_wire() {   # a settings file that wires the harness hook, kept out of the tree the landing judges
   mkdir -p "$SB_WORK/.claude"; printf '%s\n' '.claude/settings.json' >> "$SB_WORK/.git/info/exclude"
@@ -944,6 +1018,23 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
     *) cf "(ii) the refusal does not name the commit and its claimants: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
   case "$AG_OUT" in *"as git recorded it"*) cf "(ii) the claimant set was read through the git record" ;; esac
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(ii) the card left dev_complete/ on a refused landing"
+  case "$AG_OUT" in *"code commits on the branch in all"*) cf "(ii) one claimed commit is reported as several" ;; esac
+  teardown
+  id="$SB_PREFIX-1824"
+  local older newer
+  _ag_setup "$id"; _cl_two_legs "$id"
+  older="$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"
+  _cl_two_legs_again "$id"
+  newer="$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"
+  [ "$newer" != "$older" ] && [ "$(_ar_agents "$newer")" = "dev-1 dev-2" ] \
+    || _control_did_not_run "make a second code commit both legs claim (got '$(_ar_agents "$newer")' on ${newer:0:9})"
+  _ar_call dev-2@sess-1 tu-q _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 1 ] || cf "(iv) two claimed commits, verdict by dev-2: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"claimed code commit ${newer:0:9}"*"2 code commits on the branch in all: ${newer:0:9}, ${older:0:9}"*) : ;;
+    *) cf "(iv) the refusal does not name both claimed commits: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F -v 'NOTHING' | head -4 | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$AG_OUT" in *"Next:"*"${newer:0:9}, ${older:0:9} were made"*) : ;;
+    *) cf "(iv) the Next does not ask for an agent that ran during neither commit: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
   teardown
   id="$SB_PREFIX-1823"
   _ag_setup "$id"
@@ -957,7 +1048,7 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
     *) cf "(iii) a wired project's git-record Next does not say so and name the commit with no Claude record: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
   case "$AG_OUT" in *"copy .claude/settings.json.example"*) cf "(iii) a wired project is told to wire the Claude hooks" ;; esac
   teardown
-  finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants, and a wired project's git-record refusal names the commit with no Claude record instead of telling it to wire the hooks"
+  finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants and every commit it claimed, and a wired project's git-record refusal names the commit with no Claude record instead of telling it to wire the hooks"
 }
 
 # =============================================================================
