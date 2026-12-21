@@ -2112,6 +2112,8 @@ case_pre_commit_judges_an_amend_on_the_commit_being_made() {
     || cf "the refusal does not name the trunk route (register-commit.sh): $out"
   printf '%s' "$out" | grep -F 'commit --amend' >/dev/null \
     || cf "the refusal does not name adding the file to the code commit it describes (git commit --amend): $out"
+  printf '%s' "$out" | grep -F "docs lead the code until it lands" >/dev/null \
+    || cf "the refusal does not name the pushed case (the trunk, the card noting its docs lead the code): $out"
 
   # Row 4: a message containing the text --amend is not an amend: still refused.
   out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] notes, not an --amend of anything" 2>&1 )"; rc=$?
