@@ -2943,6 +2943,18 @@ ADP
     printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b2) the warning did not name $want: $ab"
   done
 
+  # ── (b3) A COMMENT CLOSED BY '--!>', as a browser closes one, hides nothing after it. ──
+  cat > "$SB_WORK/AGENTS.md" <<'ADP'
+# AGENTS.md — Acme operating manual
+<!-- a note --!>
+- **Owner:** `<owner handle>`, and <Role>
+ADP
+  publish_sandbox
+  out="$(cb_run)"
+  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
+  printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 2 blank' >/dev/null \
+    || cf "(b3) the two blanks after a comment closed by '--!>' were not reported as two: $ab"
+
   # ── (c) THE SHIPPED TEMPLATE, COPIED VERBATIM AS AGENTS.md, is reported. ──
   if [ -f "$REAL_REPO_ROOT/$tpl" ]; then
     cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/$tpl" && cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/AGENTS.md" \
@@ -2969,7 +2981,7 @@ ADP
   { printf '%s\n' "$ab" | grep 'not read.*bootstrap stub' >/dev/null && ! printf '%s\n' "$ab" | grep -F '✓' >/dev/null; } \
     || cf "(e) an AGENTS.md that is still the bootstrap stub was read for adapter blanks: $ab"
 
-  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reads past an empty comment ('<!-->', '<!--->'); reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
+  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reads past an empty comment ('<!-->', '<!--->') and a '--!>' close; reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
   teardown
 }
 
@@ -4389,7 +4401,19 @@ Owner: <owner>.'
   printf '%s\n' "$_cb_fill_out" | grep 'still holds 1 <angle-bracket> blank' >/dev/null \
     || cf "(10) a blank after a '<!--->' was read as inside a comment: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
 
-  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, and a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped"
+  # (11) a comment closed by '--!>', as a browser closes one: the blank below it counts
+  _cb_fill_sheet "$decl" '<!-- a note --!>
+Owner: <owner>.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(11) a blank below a comment closed by '--!>' was hidden: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  # (12) a comment carried over from an earlier line closes at its first '--!>', before a later '-->': the blank between counts
+  _cb_fill_sheet "$decl" '<!-- a note
+runs on --!> `<fill me>` -->'
+  printf '%s\n' "$_cb_fill_out" | grep 'still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(12) a blank after a carried-over comment's '--!>' was read as inside it: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, a comment ends at its first '--!>' as at '-->', and a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped"
   teardown
 }
 

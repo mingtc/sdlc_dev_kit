@@ -3227,11 +3227,15 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # tab-literal), by the owner's ruling to follow CommonMark (2026-12-12). '<!-->' and '<!--->' are whole, empty
 # comments that open nothing, on a line of their own, in an item, before a '-->' or before an opener (empty-block,
 # empty-dash-block, empty-in-item, empty-then-close, empty-then-open; empty-inline, four-dashes-block and spaced-block
-# are controls). Each fixture is read three ways, the id population (_qav_ac_ids), the freeze's ids (_qav_ac_ids_then)
+# are controls). A comment closes at '--!>' as at '-->', as a browser reads raw HTML (bang-block, bang-closes-block,
+# bang-then-close, bang-empty-block); '<!---!>' and '<!--!>' close one that is open and open nothing (bang-token-closes,
+# and bang-token-block, where a browser hides AC2: the cut reads more, never less); a '--!>' after other text with no
+# '-->' is literal (bang-inline) and '-!>' closes nothing (bang-short-no-close), both controls. Each fixture is read three ways, the id population (_qav_ac_ids), the freeze's ids (_qav_ac_ids_then)
 # and the '## Activity' lines (_qav_section_lines), and the three must give one answer.
 # RED FIRST: the population reads an id out of a comment and a fence out of one, and the cut reads a mid-line
 # '<!--' with no '-->' as a comment to the end of the card; a '<!--' in a fence hides every row below it; a '<!--'
-# after a '-->' on its line hid every line below it; '<!-->' and '<!--->' opened a comment, hiding what follows them.
+# after a '-->' on its line hid every line below it; '<!-->' and '<!--->' opened a comment, hiding what follows them;
+# a comment ran past a '--!>' to the next '-->'.
 # =============================================================================
 _comment_shape() {
   case "$1" in
@@ -3262,6 +3266,14 @@ _comment_shape() {
     empty-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     four-dashes-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!---->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     spaced-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- -->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    bang-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- a --!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    bang-closes-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--' '- [ ] AC9 — commented out' '--!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    bang-then-close) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted <!-- x --!> AC2 shown -->' ;;
+    bang-empty-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!----!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    bang-token-closes) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--' '- [ ] AC9 — commented out' '<!---!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    bang-token-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    bang-inline) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' 'text <!-- a --!> AC2 — shown' ;;
+    bang-short-no-close) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- a -!>' '- [ ] AC9 — still in the comment' '-->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
   esac
 }
 _comment_shape_ids() {
@@ -3271,6 +3283,7 @@ _comment_shape_ids() {
     indent-4-literal|tab-literal|in-item|nested-item|in-item-activity) echo "AC1 AC2" ;;
     nested-item-hides|inline-closed-then-open|para-closed-then-open|line-closed-then-open|block-closes-then-open) echo "AC1 AC2" ;;
     empty-block|empty-dash-block|empty-in-item|empty-then-close|empty-then-open|empty-inline|four-dashes-block|spaced-block) echo "AC1 AC2" ;;
+    bang-block|bang-closes-block|bang-then-close|bang-empty-block|bang-token-closes|bang-token-block|bang-inline|bang-short-no-close) echo "AC1 AC2" ;;
     two-opens) echo "AC1 AC2 AC3" ;;
   esac
 }
@@ -3280,7 +3293,8 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
   for shape in commented-ac fence-in-comment fence-holds-open fence-holds-open-close-after midline-unclosed block-unclosed inline-closed two-opens \
                indent-3-opens indent-4-literal tab-literal in-item nested-item in-item-activity nested-item-hides \
                inline-closed-then-open para-closed-then-open line-closed-then-open block-closes-then-open \
-               empty-block empty-dash-block empty-in-item empty-then-close empty-then-open empty-inline four-dashes-block spaced-block; do
+               empty-block empty-dash-block empty-in-item empty-then-close empty-then-open empty-inline four-dashes-block spaced-block \
+               bang-block bang-closes-block bang-then-close bang-empty-block bang-token-closes bang-token-block bang-inline bang-short-no-close; do
     want="$(_comment_shape_ids "$shape")"
     body="$(_comment_shape "$shape")"
     got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
@@ -3296,7 +3310,7 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
     want_act="$want"; case "$shape" in block-unclosed|indent-3-opens) want_act="" ;; esac   # the block comment above '## Activity' hides it whole
     [ "$act" = "$want_act" ] || cf "($shape) the Activity reader sees '$act': the population has '$want_act'"
   done
-  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, and the population, the freeze and the Activity reader give one answer"
+  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, a comment closes at '--!>' too, and the population, the freeze and the Activity reader give one answer"
 }
 
 # =============================================================================
@@ -3307,9 +3321,11 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
 #   (q2) a '<!--->' line above the heading: the heading is read, so the row raises nothing;
 #   (q3) CONTROL: a closed '<!-- a note -->' in the text raises nothing;
 #   (q4) CONTROL: a '<!--' never closed above the heading still hides it (the reader still strips comments);
-#   (r)  `D-07` below a '<!-->' line, `D-08` after a '<!--->' on its line and `D-09` before a closed comment are all retired.
+#   (q5) a comment closed by '--!>', as a browser closes one: its Answer below is read;
+#   (r)  `D-07` below a '<!-->' line, `D-08` after a '<!--->' on its line and `D-09` before a closed comment are all retired,
+#        and so are `D-10` after a comment closed by '--!>' and `D-11` below it.
 # RED FIRST: the question file lost everything after '<!-->' (q1: its Answer) or '<!--->' (q2: its heading), and the
-# retired list lost `D-07`.
+# retired list lost `D-07`; a comment ran past a '--!>' (q5: its Answer; `D-10`, `D-11`).
 # =============================================================================
 case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
   cf_reset
@@ -3330,9 +3346,10 @@ case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
   _ecr_q '<!--->' 'may the export drop the legacy column?' > "$r/repo/dev/questions/q2-ask.md"
   _ecr_q - 'may the export drop the legacy column? <!-- a note -->' > "$r/repo/dev/questions/q3-ask.md"
   _ecr_q '<!-- never closed' 'may the export drop the legacy column?' > "$r/repo/dev/questions/q4-ask.md"
+  _ecr_q - 'may the export drop the legacy column? <!-- a note --!>' > "$r/repo/dev/questions/q5-ask.md"
   { git -C "$r/repo" add -A && git -C "$r/repo" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -q --no-verify -m init; } >/dev/null 2>&1 \
     || _fixture_die "${FUNCNAME[0]}: the question files were not committed"
-  for f in q1 q2 q3 q4; do
+  for f in q1 q2 q3 q4 q5; do
     sha="$(git -C "$r/repo" hash-object "$r/repo/dev/questions/$f-ask.md")" || _fixture_die "${FUNCNAME[0]}: no blob for $f"
     out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ruling_events "$2" main XYZ-1 "$3"' _ "$REAL_SCRIPTS" "$r/repo" "dev/questions/$f-ask.md $sha" 2>&1)"
     case "$f" in
@@ -3340,10 +3357,10 @@ case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
       *) [ -z "$out" ] || cf "($f) the ruling reader raised [$(printf '%s' "$out" | cut -c1-200)] over an answered question for this card" ;;
     esac
   done
-  printf '# DECISIONS\n\n## Retired ids\n\n<!-->\n`D-07`\n<!--->`D-08`\n`D-09` <!-- a note -->\n' > "$r/reg.md"
-  want="D-07 D-08 D-09"
+  printf '# DECISIONS\n\n## Retired ids\n\n<!-->\n`D-07`\n<!--->`D-08`\n`D-09` <!-- a note -->\n<!-- a note --!>`D-10`\n`D-11`\n' > "$r/reg.md"
+  want="D-07 D-08 D-09 D-10 D-11"
   got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
   [ "$got" = "$want" ] || cf "(r) the retired ids read '$got': want '$want'"
   rm -rf "${r:?}"
-  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->'), and a comment never closed still hides what follows it"
+  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>', and a comment never closed still hides what follows it"
 }

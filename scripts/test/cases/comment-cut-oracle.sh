@@ -20,7 +20,8 @@
 #                       a change to it is seen, not because the cut must read what is hidden.
 # A document the cut drops a shown marker from is not a row: it is a defect, and was filed as one. A
 # document holding an empty comment ('<!-->' or '<!--->') is not a row either, whatever its class, so
-# the change that closes those changes no row; the second case holds such documents to what the reader shows.
+# the change that closes those changes no row; the second case holds such documents to what the reader shows, and
+# the third holds documents with a '--!>' (none of the first case's documents has one).
 # =============================================================================
 
 # =============================================================================
@@ -73,19 +74,36 @@ case_the_comment_cut_makes_the_recorded_cut_of_each_commonmark_oracle_document()
 # card (or of its item), and one followed by a '-->' later on its line hid the text between.
 # =============================================================================
 case_the_comment_cut_hides_no_marker_a_commonmark_reader_shows_around_an_empty_comment() {
+  _cco_keeps_shown _cco_empty_rows kit-cut-empty "_qav_cut_comments keeps, of each generated document holding a '<!-->' or a '<!--->', every marker a CommonMark reader shows"
+}
+
+# =============================================================================
+# CASE — THE CUT HIDES NO MARKER A COMMONMARK READER SHOWS AROUND A '--!>'. A browser closes a comment at '--!>' as at
+# '-->', in the raw HTML CommonMark passes it; '<!--!>' and '<!---!>' hold one, so they close a comment that is open.
+# Each row (_cco_bang_rows, the same shape as _cco_empty_rows) is a generated document holding a '--!>', from the
+# oracle run whose documents the cut once hid a shown marker in and no longer does.
+# RED FIRST: a comment ran past a '--!>' to the next '-->' or to the end, and '<!--!>' and '<!---!>' opened one.
+# =============================================================================
+case_the_comment_cut_hides_no_marker_a_commonmark_reader_shows_around_a_bang_close() {
+  _cco_keeps_shown _cco_bang_rows kit-cut-bang "_qav_cut_comments keeps, of each generated document holding a '--!>', every marker a CommonMark reader shows"
+}
+
+# _cco_keeps_shown <rows-fn> <scratch-name> <label> — the body of the two cases above: splits the rows and holds the
+# cut to keeping every marker each row says the reader shows.
+_cco_keeps_shown() {
   cf_reset
-  local L="_qav_cut_comments keeps, of each generated document holding a '<!-->' or a '<!--->', every marker a CommonMark reader shows"
+  local rows_fn="$1" L="$3" caller="${FUNCNAME[1]}"
   local lib="$REAL_REPO_ROOT/scripts/lib" d n_doc n_end out
-  d="$(_tmp_make d kit-cut-empty)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  d="$(_tmp_make d "$2")" || _fixture_die "$caller: no scratch directory"
   _scratch_register "$d"
-  _cco_empty_rows | LC_ALL=C awk -v d="$d" '
+  "$rows_fn" | LC_ALL=C awk -v d="$d" '
     /^@@doc / { id = $2; sh = $3; sub(/^shown=/, "", sh); f = d "/" id ".md"; printf "" > f; print id " " sh >> (d "/rows"); ndoc++; part = 1; next }
     /^@@end$/ { close(f); part = 0; nend++; next }
     part { print >> f }
-    END { print ndoc + 0, nend + 0 > (d "/count") }' || _fixture_die "${FUNCNAME[0]}: the rows were not split"
-  read -r n_doc n_end < "$d/count" || _fixture_die "${FUNCNAME[0]}: the split left no count"
+    END { print ndoc + 0, nend + 0 > (d "/count") }' || _fixture_die "$caller: the rows were not split"
+  read -r n_doc n_end < "$d/count" || _fixture_die "$caller: the split left no count"
   { [ "$n_doc" -gt 0 ] && [ "$n_doc" = "$n_end" ] && LC_ALL=C awk 'NF != 2 { bad = 1 } END { exit bad }' "$d/rows"; } \
-    || _fixture_die "${FUNCNAME[0]}: the rows did not split whole ($n_doc @@doc, $n_end @@end)"
+    || _fixture_die "$caller: the rows did not split whole ($n_doc @@doc, $n_end @@end)"
   out="$( bash -c '. "$1/refuse.sh" && . "$1/qa-gate.sh" || { echo "LIB-NOT-SOURCED"; exit 0; }
     while read -r id shown; do
       _qav_cut_comments < "$2/$id.md" > "$2/$id.got" 2>&1 || { echo "$id the cut failed"; continue; }
@@ -4505,4 +4523,343 @@ more text mk05z
 </details>
 @@end
 COMMENT_CUT_EMPTY_ROWS
+}
+
+# _cco_bang_rows — the bang case's rows, chosen by the second selector, given the pattern '--!>', from a run that adds
+# '--!>' fragments, cut before and after the cut closed a comment there. Never edited by hand: regenerate them.
+_cco_bang_rows() {
+  cat <<'COMMENT_CUT_BANG_ROWS'
+@@doc 00109 shown=mk01z,mk02z,mk04z,mk05z,mk06z,mk07z,mk08z,mk09z
+text mk01z
+<!----!> mk02z
+<!-- mk03z -->
+more text mk04z
+~~~
+* star mk05z
+<details>
+<!-->
+> <!-- mk06z
+<!-- a --> mk07z
+  1. numbered mk08z
+ mk09z</div>
+@@end
+@@doc 00115 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z,mk07z,mk09z,mk10z
+  <p>
+* star mk01z
+  mk02z <!--
+ a <!-- b --> mk03z <!-- c
+ --!> mk04z
+a <!-- b --!> mk05z -->
+  - nested mk06z
+mk07z <!-- x -->
+	<?php mk08z ?>
+1. numbered mk09z
+* star mk10z
+@@end
+@@doc 00288 shown=mk01z,mk02z,mk04z,mk05z,mk06z,mk08z
+more text mk01z
+a <!-- b --!> mk02z -->
+<!-- mk03z -->
+ > -->
+	  - nested mk04z
+  a <!-- b --> mk05z <!-- c
+mk06z <!--
+<div>
+<?php mk07z ?>
+> quoted mk08z
+</details>
+   <div>
+@@end
+@@doc 00355 shown=mk01z,mk02z,mk03z,mk04z,mk05z
+<!---->
+<td>mk01z
+mk02z <!--
+a <!-- b --> mk03z <!-- c
+	```
+a <!-- b --!> mk04z -->
+```
+<!---->
+   ```
+~~~
+mk05z <!-- x -->
+   <details>
+@@end
+@@doc 00389 shown=mk03z,mk04z,mk05z,mk06z,mk07z,mk08z,mk09z
+<!--!> mk01z
+	mk02z --!>
+mk03z</div>
+```
+ <details>
+    mk04z <!--
+	x <!-- y --!> mk05z
+mk06z <!-- x -->
+mk07z -->
+1. numbered mk08z
+<!----!> mk09z
+  > -->
+@@end
+@@doc 00396 shown=mk03z,mk04z,mk05z,mk07z,mk08z,mk09z
+<!-- --> <!-- mk01z
+ more text mk02z
+<!-- a --!> mk03z <!-- c
+--!> mk04z
+text mk05z
+	<!-- mk06z -->
+    mk07z <!-- -->
+	text mk08z
+<!-->
+* star mk09z
+<!-- mk10z --!>
+@@end
+@@doc 00413 shown=mk01z,mk03z,mk04z,mk05z,mk06z,mk07z,mk08z,mk09z,mk10z
+    --> mk01z
+<!---!> mk02z
+```
+<!----!> mk03z
+  - nested mk04z
+  <!---->
+    x <!-- y --!> mk05z
+<div>mk06z</div>
+    code mk07z
+* star mk08z
+    mk09z <!-- x -->
+--!> mk10z
+@@end
+@@doc 00736 shown=mk02z,mk03z,mk04z,mk05z,mk06z
+</details>
+ <!-- --> <!-- mk01z
+> -->
+  --> mk02z
+	~~~
+a <!-- b --!> mk03z -->
+  a <!-- b --!> mk04z -->
+<!DOCTYPE html>
+mk05z -->
+~~~
+    mk06z -->
+</details>
+@@end
+@@doc 00887 shown=mk01z,mk02z,mk03z,mk05z,mk06z,mk07z,mk08z,mk09z
+  ## Heading mk01z
+    mk02z</div>
+mk03z</div>
+<!-- mk04z -->
+<!---->
+    <div>mk05z</div>
+   <!-- x --!> mk06z
+  mk07z -->
+	mk08z <!-- x -->
+x <!-- y --!> mk09z
+@@end
+@@doc 00968 shown=mk01z,mk02z,mk04z,mk06z,mk08z,mk09z
+</div>
+<span>mk01z</span>
+  <!-- x --!> mk02z
+<!-- mk03z
+-->
+- item mk04z
+<?php mk05z ?>
+ <!-- a --!> mk06z <!-- c
+mk07z <!-- -->
+--!> mk08z
+```
+<td>mk09z
+@@end
+@@doc 01027 shown=mk01z,mk03z,mk04z,mk05z,mk06z,mk07z
+<p>
+<!-- a --!> mk01z <!-- c
+<!--
+mk02z <!-- x -->
+ * star mk03z
+--> mk04z
+- [ ] AC1 — mk05z
+      code mk06z
+> quoted mk07z
+<!-- --> <!-- mk08z
+    code mk09z
+
+@@end
+@@doc 01052 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z,mk07z,mk08z,mk09z,mk10z
+  <!DOCTYPE html>
+<!---->
+    mk01z --!>
+1. numbered mk02z
+    mk03z -->
+    <td>mk04z
+mk05z <!-- -->
+  --> mk06z
+<!----!> mk07z
+      code mk08z
+mk09z --!>
+1. numbered mk10z
+@@end
+@@doc 01151 shown=mk02z,mk03z,mk04z,mk05z,mk06z,mk07z
+<!--!> mk01z
+<!-- x --!> mk02z
+x <!-- y --!> mk03z
+<div>
+* star mk04z
+--> mk05z
+	<!-- x --!> mk06z
+<div>
+    <details>
+    > -->
+> quoted mk07z
+```
+@@end
+@@doc 01299 shown=mk01z,mk03z,mk05z,mk07z
+a <!-- b --> mk01z <!-- c
+ mk02z <!-- x -->
+<div>
+a <!-- b --> mk03z <!-- c
+<div>mk04z</div>
+   <!-- x --!> mk05z
+ <?php mk06z ?>
+ </details>
+   a <!-- b --!> mk07z -->
+<!DOCTYPE html>
+<!--!> mk08z
+## Heading mk09z
+@@end
+@@doc 01373 shown=mk01z,mk02z,mk03z,mk05z,mk06z,mk09z,mk10z
+</div>
+<!-- x --!> mk01z
+   mk02z</div>
+--!> mk03z
+<!--!> mk04z
+ a <!-- b --!> mk05z -->
+text mk06z
+    <!-- --> <!-- mk07z
+mk08z --!>
+  <div>
+mk09z <!--
+<!--!> mk10z
+@@end
+@@doc 01478 shown=mk01z,mk02z,mk06z,mk07z,mk08z,mk09z
+    <div>
+-->
+mk01z</div>
+<div>
+<span>mk02z</span>
+    <!--!> mk03z
+text mk04z
+mk05z --!>
+text mk06z
+<!----!> mk07z
+   --!> mk08z
+	* star mk09z
+@@end
+@@doc 01575 shown=mk01z,mk02z,mk05z,mk06z,mk07z
+<!-- x --!> mk01z
+	<!-->
+<div>
+text mk02z
+> -->
+<?php mk03z ?>
+> <!-- mk04z
+	--> mk05z
+    code mk06z
+   <!-->
+   a <!-- b --!> mk07z -->
+   <!---!> mk08z
+@@end
+@@doc 01589 shown=mk01z,mk09z
+    <!-->
+* star mk01z
+    <!-- mk02z
+<!-->
+<!---!> mk03z
+text mk04z
+## Heading mk05z
+<!-- --> <!-- mk06z
+text mk07z
+  text mk08z
+<!--!> mk09z
+    ```
+@@end
+@@doc 01634 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk08z
+<div>
+<!DOCTYPE html>
+<!-- x --!> mk01z
+~~~
+  <!-- x --!> mk02z
+<!---->
+	- item mk03z
+<!-- x --!> mk04z
+ text mk05z
+  <!---!> mk06z
+mk07z <!-- -->
+mk08z -->
+@@end
+@@doc 01688 shown=mk02z,mk03z,mk04z,mk05z,mk07z,mk08z,mk09z
+<!-- mk01z --!>
+1. numbered mk02z
+<!-->
+  - item mk03z
+ <!-- x --!> mk04z
+x <!-- y --!> mk05z
+<!--!> mk06z
+x <!-- y --!> mk07z
+  - nested mk08z
+   <!---->
+a <!-- b --!> mk09z -->
+-->
+@@end
+@@doc 01914 shown=mk01z,mk02z,mk03z,mk07z,mk08z,mk09z,mk10z
+ --!> mk01z
+  <!-- a --!> mk02z <!-- c
+<!-- a --!> mk03z <!-- c
+<!-- mk04z
+	</div>
+```
+  - nested mk05z
+  <!-- mk06z -->
+	> quoted mk07z
+1. numbered mk08z
+--!> mk09z
+<span>mk10z</span>
+@@end
+@@doc 02119 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z,mk07z
+
+   mk01z -->
+<div>mk02z</div>
+--> mk03z
+<td>mk04z
+   <!----!> mk05z
+   <td>mk06z
+```
+      code mk07z
+<!---!> mk08z
+  ```
+text mk09z
+@@end
+@@doc 02122 shown=mk01z,mk02z,mk05z,mk06z,mk08z,mk09z
+<!----!> mk01z
+ <p>
+<!-- a --!> mk02z <!-- c
+  <!---->
+
+<!-- --> <!-- mk03z
+   mk04z <!-- -->
+      - nested mk05z
+    a <!-- b --> mk06z <!-- c
+ mk07z <!-- x -->
+--!> mk08z
+> quoted mk09z
+@@end
+@@doc 02698 shown=mk01z,mk02z,mk03z,mk04z,mk05z,mk06z,mk09z
+mk01z</div>
+	## Heading mk02z
+a <!-- b --> mk03z <!-- c
+    a <!-- b --!> mk04z -->
+</div>
+	x <!-- y --!> mk05z
+ mk06z <!--
+</details>
+> <!-- mk07z
+	mk08z <!--
+--> mk09z
+<?php mk10z ?>
+@@end
+COMMENT_CUT_BANG_ROWS
 }
