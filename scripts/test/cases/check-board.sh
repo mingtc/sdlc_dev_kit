@@ -3352,6 +3352,10 @@ case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused()
 #   (7) a FRESH kit-init completes with the arm in the report: the ⚠ condition cannot coexist with
 #       a fresh install (a dated progress.md entry is a lived signal, which kit-init refuses — also
 #       asserted here), so the install meets the arm's no-entry branch and must stay COMPLETE.
+#   (8) a dated `## YYYY-MM-DD` heading among the `### ` entries → the Log goes on past it (archive-progress.sh's
+#       reading), and the newest `### ` after it is read and named with its line
+#   (9) an undated `## ` heading ends the Log → the entry before it is read, and the dated ones after it are named
+#   (10) [c]'s § Log SLICE is the same span: past a dated `## `, not past an undated one (the control)
 # =============================================================================
 _kf_board() {  # <PROJECT.md setting line or ""> <progress.md Log body> — writes, publishes, runs
   make_sandbox
@@ -3442,7 +3446,33 @@ case_kit_feedback_line_is_reported_not_refused() {
     teardown
   fi
 
-  finish "check-board's kit-feedback arm reports the newest entry's line (1), reports a missing one without moving the verdict (2), skips off (3), reads a missing setting as auto out loud (4), has nothing to check before the first entry (5), is dropped by kit-init's own extracted filter (6), and a fresh install still completes (7)"
+  # (8) a dated `## ` entry among the `### ` ones does not end § Log, as the rotation reads it: the newest is
+  #     the `### ` after it, named with its line. The two older entries carry the line, the newest none.
+  _kf_board "$auto" "$(printf '### 2026-01-01\n\n- [Dev] older.\n- `kit-feedback: none`\n\n## 2026-01-02 written a level up\n\n- [Dev] stray.\n- `kit-feedback: none`\n\n### 2026-01-03\n\n- [Dev] newest, no line.\n')"
+  printf '%s\n' "$_kf_sec" | grep '⚠' | grep -F 'progress.md:15 (2026-01-03) has no kit-feedback:' >/dev/null \
+    || cf "(8) a dated '## ' heading ended the Log: the newest entry (progress.md:15, 2026-01-03, no line) was not the one read: ${_kf_one:-no section}"
+  teardown
+  # (9) an undated `## ` ends § Log, for this arm and the rotation alike; the dated entries after it are named.
+  _kf_board "$auto" "$(printf '### 2026-01-01\n\n- [Dev] older.\n- `kit-feedback: none`\n\n## Notes\n\nloose text\n\n### 2026-01-03\n\n- [Dev] newest, no line.\n')"
+  printf '%s\n' "$_kf_sec" | grep -F 'newest entry at progress.md:5 (2026-01-01): kit-feedback: none' >/dev/null \
+    || cf "(9) the entry read before an undated '## ' was not named with its line: ${_kf_one:-no section}"
+  printf '%s\n' "$_kf_sec" | grep '⚠' | grep -F "'## Notes' at progress.md:10" | grep -F 'progress.md:14' >/dev/null \
+    || cf "(9) the dated entry after the undated '## Notes' that ends the Log was not named: ${_kf_one:-no section}"
+  teardown
+  # (10) [c] reads the same § Log: the bytes after a dated `## ` count toward the rotation threshold;
+  #      after an undated one they do not (the control).
+  local big
+  big="$(awk 'BEGIN { for (i = 0; i < 700; i++) print "- [Dev] a line of filler that makes the Log long enough to rotate." }')"
+  _kf_board "$auto" "$(printf '### 2026-01-01\n\n- old.\n\n## 2026-01-02 a level up\n\n%s\n' "$big")"
+  printf '%s\n' "$_kf_out" | grep -E '^\[c\] progress.md § Log SLICE: [0-9]+ / [0-9]+ bytes  ⚠ over' >/dev/null \
+    || cf "(10) [c] stopped at a dated '## ' heading, so the entries after it are not counted: $(printf '%s\n' "$_kf_out" | grep '^\[c\] progress.md § Log SLICE')"
+  teardown
+  _kf_board "$auto" "$(printf '### 2026-01-01\n\n- old.\n\n## Notes\n\n%s\n' "$big")"
+  printf '%s\n' "$_kf_out" | grep -E '^\[c\] progress.md § Log SLICE: [0-9]+ / [0-9]+ bytes  ✓' >/dev/null \
+    || _control_did_not_run "show [c] stops at an undated '## ' heading (it read: $(printf '%s\n' "$_kf_out" | grep '^\[c\] progress.md § Log SLICE'))"
+  teardown
+
+  finish "check-board's kit-feedback arm reports the newest entry's line (1), reports a missing one without moving the verdict (2), skips off (3), reads a missing setting as auto out loud (4), has nothing to check before the first entry (5), is dropped by kit-init's own extracted filter (6), a fresh install still completes (7), reads past a dated '## ' entry to the newest, naming its line (8), names the dated entries an undated '## ' leaves outside the Log (9), and [c] measures the same Log (10)"
 }
 
 # =============================================================================

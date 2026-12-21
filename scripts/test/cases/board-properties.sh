@@ -818,6 +818,79 @@ case_board_property_report_and_refusal_share_one_implementation() {
 }
 
 # =============================================================================
+# CASE — check-board.sh --branch [<ref>] PRINTS, BEFORE THE LANDING, THE FINDINGS THE LANDING WOULD REFUSE.
+# The trunk already carries one dangling citation (D-55); a branch adds another (D-57). The landing's own
+# comparison (lib/qa-gate.sh kit_board_property_check) refuses only the new one, so the report names D-57
+# at <branch>@<sha> and not D-55 as new; it lands nothing, writes no refusal record and exits 0.
+#   (a) --branch <ref>: the new finding at <branch>@<sha>, ⚠, exit 0, nothing landed, no record
+#   (b) --branch alone, on the branch: the checkout's own branch is read the same way
+#   (c) a branch with no new finding: the landing's PASS line, no ⚠, D-55 counted as already on the trunk
+#   (d) a <ref> that names no commit: said, with the route, exit 0; `--branch=` is a usage error (exit 2)
+#   (e) the comparison IS the landing's function: a line planted at its top in the sandbox's lib/qa-gate.sh prints
+#   (f) the default read is unchanged: no BOARD_PROPERTY_CHECK line
+# =============================================================================
+case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
+  cf_reset
+  make_sandbox
+  _bpf_seed_requirements
+  printf 'See [decision: D-55].\n' > "$SB_WORK/docs/old.md"
+  publish_sandbox
+  local id="$SB_PREFIX-793" idc="$SB_PREFIX-794" out rc sha br="feature/$SB_PREFIX-793-new" brc="feature/$SB_PREFIX-794-clean"
+  _bpf_begin "$id" new
+  printf 'See [decision: D-57].\n' > "$SB_WORK/docs/new.md"
+  _bpf_end "$id" new
+  _bpf_begin "$idc" clean
+  printf 'No citation here.\n' > "$SB_WORK/docs/clean.md"
+  _bpf_end "$idc" clean
+  sha="$(git -C "$SB_WORK" rev-parse --short "$br")"
+  _cbb() { ( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh "$@" 2>&1 ); }
+
+  # (a)
+  rc=0; out="$(_cbb --branch "$br")" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) check-board.sh --branch exited $rc, wanted 0: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "$br@$sha" >/dev/null || cf "(a) the report does not name $br@$sha: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'D-57' >/dev/null || cf "(a) the new finding (docs/new.md cites D-57) is not printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'D-55' >/dev/null && cf "(a) the trunk's own finding (D-55) is printed as new: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep '⚠' >/dev/null || cf "(a) a new finding carries no ⚠: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "BP-$id.txt" && cf "(a) the report landed the branch"
+  [ -z "$(ls -A "$SB_TMP/rec-cbb" 2>/dev/null)" ] || cf "(a) the report wrote a refusal record: $(cat "$SB_TMP/rec-cbb"/* 2>/dev/null | cut -c1-200)"
+
+  # (b)
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not check out $br"
+  out="$(_cbb --branch)"
+  printf '%s\n' "$out" | grep -F "$br@$sha" >/dev/null && printf '%s\n' "$out" | grep -F 'D-57' >/dev/null \
+    || cf "(b) --branch alone on $br did not read it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+
+  # (c)
+  out="$(_cbb --branch "$brc")"
+  printf '%s\n' "$out" | grep -F 'BOARD_PROPERTY_CHECK: PASS' >/dev/null \
+    || cf "(c) a branch with no new finding did not print the landing's PASS line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep '⚠' >/dev/null && cf "(c) a branch with no new finding printed a ⚠: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+
+  # (d)
+  rc=0; out="$(_cbb --branch no-such-branch)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) an unresolved <ref> exited $rc, wanted 0 (a report): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep '⚠' | grep -F "'no-such-branch'" | grep -F 'names no commit' >/dev/null \
+    || cf "(d) an unresolved <ref> was not said: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  rc=0; out="$(_cbb --branch=)" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(d) --branch= exited $rc, wanted 2 (usage): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+
+  # (e)
+  _plant_in_function "$SB_WORK/scripts/lib/qa-gate.sh" kit_board_property_check 'echo "PLANTED-IN-THE-LANDING-CHECK"' "${FUNCNAME[0]}"
+  out="$(_cbb --branch "$br")"
+  printf '%s\n' "$out" | grep -F 'PLANTED-IN-THE-LANDING-CHECK' >/dev/null \
+    || cf "(e) --branch does not run lib/qa-gate.sh's kit_board_property_check: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  git -C "$SB_WORK" checkout -q -- scripts/lib/qa-gate.sh
+
+  # (f)
+  cb_run | grep -F 'BOARD_PROPERTY_CHECK' >/dev/null && cf "(f) the default read ran the branch comparison"
+
+  finish "check-board.sh --branch [<ref>] prints the finding a branch introduces at <branch>@<sha> and not the trunk's own, lands and records nothing (a), reads the checkout's branch with no <ref> (b), prints the landing's PASS for a clean branch (c), says a <ref> that names no commit and refuses an empty one as usage (d), runs the landing's own kit_board_property_check (e), and leaves the default read alone (f)"
+  teardown
+}
+
+# =============================================================================
 # CASE — A MERGE THAT CONFLICTS LEAVES THE CHECK UNRUNNABLE, SAID ON STDOUT, AND THE SQUASH REFUSES.
 # The check reads the tree the landing would produce; with no such tree it prints that it did not
 # run instead of reading as a pass, and the landing is still refused by the squash itself.
