@@ -1613,7 +1613,8 @@ else
   #   • a code sample. A code span counts only when its WHOLE content is one <angle-bracket> (the
   #     shipped blank shape); a fenced block never counts. Do NOT strip code spans wholesale:
   #     most real blanks in the shipped sheet sit inside them.
-  # Limits: an adopter's own lone `<input.csv>` span still counts; `<host>:<port>` in one span
+  # Limits: an adopter's own lone `<input.csv>` span still counts (the lone-span hint names it and
+  # its two rewrites, since an adopted tree holds no pristine copy of the sheet to tell its blanks by); `<host>:<port>` in one span
   # does not; a span wrapped across lines is not seen as one.
   g_pm="$CB_TREE/PROJECT.md"
   g_fill_state=""
@@ -1650,7 +1651,8 @@ else
           if (j == 0) { out = out tick; rest = after; continue }
           c = substr(after, 1, j - 1); rest = substr(after, j + n)
           gsub(/^[ \t]+/, "", c); gsub(/[ \t]+$/, "", c)
-          if (c ~ /^<[a-z][^<>]*>$/) out = out " " c " "
+          # A one-word span is marked with \001, for the lone-span hint: it is also the shape of an HTML tag (<video>).
+          if (c ~ /^<[a-z][^<>]*>$/) out = out " " ((c ~ /^<[a-z][a-z0-9.-]*>$/) ? "\001" : "") c " "
           else out = out " "
         }
         return out rest
@@ -1704,6 +1706,8 @@ else
     elif [ "${g_blanks:-0}" -gt 0 ]; then
       echo "      FILL: ${g_why} still holds ${g_blanks} <angle-bracket> blank(s)  ⚠ a FILL file is not done until no blank remains — $(cb_src)"
       g_find=1; g_measured=$((g_measured+1))
+      g_lone="$(printf '%s\n' "$g_text" | grep -oE "$(printf '\001')<[a-z][a-z0-9.-]*>" | tr -d '\001' | awk '!s[$0]++ { printf "%s`%s`", (n++ ? " " : ""), $0 }')"
+      [ -n "$g_lone" ] && echo "      (FILL, lone spans: $g_lone read as blanks, since a code span holding only one lowercase <word> has the shipped blank's shape. If one is an example, not a blank, put more in the same span (\`<video> element\`) or write it in capitals (\`<VIDEO>\`).)"
     else
       echo "      FILL: ${g_why} holds 0 <angle-bracket> blanks  ✓ — $(cb_src)"
       g_measured=$((g_measured+1))
