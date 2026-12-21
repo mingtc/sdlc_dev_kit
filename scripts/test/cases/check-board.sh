@@ -2928,6 +2928,21 @@ ADP
   [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$verdict" ] \
     || cf "(b) the ADAPTER BLANKS warning changed the board verdict: $(printf '%s\n' "$out" | grep '^── board-drift')"
 
+  # ── (b2) AN EMPTY COMMENT HIDES NOTHING: '<!-->' and '<!--->' close where they open, so the blanks after them are read. ──
+  cat > "$SB_WORK/AGENTS.md" <<'ADP'
+# AGENTS.md — Acme operating manual
+<!-->
+- **Owner:** `<owner handle>`, <!---> and <Role> -->
+ADP
+  publish_sandbox
+  out="$(cb_run)"
+  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
+  printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 2 blank' >/dev/null \
+    || cf "(b2) the two blanks after an empty comment were not reported as two: $ab"
+  for want in 'L3 <owner handle>' 'L3 <Role>'; do
+    printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b2) the warning did not name $want: $ab"
+  done
+
   # ── (c) THE SHIPPED TEMPLATE, COPIED VERBATIM AS AGENTS.md, is reported. ──
   if [ -f "$REAL_REPO_ROOT/$tpl" ]; then
     cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/$tpl" && cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/AGENTS.md" \
@@ -2954,7 +2969,7 @@ ADP
   { printf '%s\n' "$ab" | grep 'not read.*bootstrap stub' >/dev/null && ! printf '%s\n' "$ab" | grep -F '✓' >/dev/null; } \
     || cf "(e) an AGENTS.md that is still the bootstrap stub was read for adapter blanks: $ab"
 
-  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
+  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reads past an empty comment ('<!-->', '<!--->'); reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
   teardown
 }
 
@@ -4363,7 +4378,18 @@ Owner: <owner>.'
   printf '%s\n' "$_cb_fill_out" | grep 'still holds 1 <angle-bracket> blank' >/dev/null \
     || cf "(8) a blank between two inline comments was swallowed: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
 
-  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, and a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped"
+  # (9) an empty comment ('<!-->') on a line of its own closes where it opens: the blank below it counts
+  _cb_fill_sheet "$decl" '<!-->
+Owner: <owner>.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(9) a blank below a '<!-->' line was hidden: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  # (10) a '<!--->' and a later '-->' on its line: the blank between them is shown, so it counts
+  _cb_fill_sheet "$decl" '- <!---> `<fill me>` -->'
+  printf '%s\n' "$_cb_fill_out" | grep 'still holds 1 <angle-bracket> blank' >/dev/null \
+    || cf "(10) a blank after a '<!--->' was read as inside a comment: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+
+  finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, and a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped"
   teardown
 }
 
