@@ -23,9 +23,9 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 
 ## Workflow: idea → `progress/todo/` issue
 
-End: issue files in `progress/todo/` ready for Dev. Three intake shapes:
+End: issue files ready for Dev. Three intake shapes:
 
-- **Lite (the default for small work).** Mint one issue directly, no PRD: real AC, `prd: n/a` with a one-line `prd_reason:`, `stories: []`, no subtask tree, handed to Dev for `issue → branch → TDD → land` (the adapter § "The default path is lite"); if it changes behaviour a PRD describes, `prd_reason:` says why that PRD stays true, or file a change ticket (below). `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd n/a`, then fill `prd_reason:` by hand.
+- **Lite (the default for small, well-understood work).** Mint one issue directly, no PRD: real AC, `prd: n/a` with a one-line `prd_reason:`, `stories: []`, no subtask tree, handed to Dev for `issue → branch → TDD → land` (the adapter § "The default path is lite"); if it changes behaviour a PRD describes, `prd_reason:` says why that PRD stays true, or file a change ticket (below). `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd n/a`, then fill `prd_reason:` by hand.
 - **Feedback-round** (a raw batch of operator complaints; never mint straight from the list): code-ground each item; the operator verifies the categorization (bug / polish / new scope / won't-do); QA vets each survivor read-only against actual behaviour; then mint the vetted issues, with a `dev/design-passes/<date>-<slug>-pass.md` rationale note for a multi-issue round. AFK, batch the sign-offs ([orchestrator.md § AFK decision-batching](orchestrator.md#afk-decision-batching-autonomous-runs)).
 - **PRD-first** (a feature area spanning multiple issues):
   1. Frame the ask in one sentence (what problem, whose); if you cannot, run product-brainstorming first, and log a strategic decision that forecloses alternatives in `progress.md`.

@@ -16,7 +16,7 @@ Calibrate rigor to the quality bar (PROJECT.md) and the ladder in [`process/doct
 
 ## Model & effort contract
 
-The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker; a worker spawned for it does not spawn subagents and reviews directly. Effort buys review depth, not review architecture: the fresh-eyes rule (a QA agent reads the branch, the AC and this doc, and of the implementer's reasoning nothing beyond the handoff's stated limitations) holds at every tier.
+The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker; a worker spawned for the QA hat does not spawn subagents and reviews directly. Effort buys review depth, not review architecture: the fresh-eyes rule (a QA agent reads the branch, the AC and this doc, and of the implementer's reasoning nothing beyond the handoff's stated limitations) holds at every tier.
 
 ## Session start
 
@@ -64,11 +64,11 @@ Action on PASS:
 
 > The verdict vocabulary is authored in [`process/MANUAL.md`](../../process/MANUAL.md) § The Dev → QA handoff, step 6; step 4 lists its five tokens, and a separate field says whether the change reached the trunk: `landed`, `deferred` or `not_applicable`. Where this section and that list disagree, that list wins and this one is the defect.
 >
-> Report the two separately: a green review whose landing was deliberately deferred (a blocked-push regime, a held trunk) is `PASS` + `deferred`, a success; a docs-path issue has nothing to land and is `not_applicable`, which is why the field is not a boolean.
+> Report the two separately and never trade one for the other: a green review whose landing was deliberately deferred (a blocked-push regime, a held trunk) is `PASS` + `deferred`, a success; a docs-path issue has nothing to land and is `not_applicable`, which is why the field is not a boolean.
 >
 > If the gate runner reports a gate that could not RUN, or an AC names a gate the tree under review does not hold, issue no verdict: neither FAIL token is honest, since both assert something false about the code. Report the precondition failure naming the AC (set `precondition_failure` and omit `verdict`; never invent a token), or run the gate against a tree holding both this change and the gate and record that tree and commit. A leg that forms no verdict is `NO_VERDICT`, never `FAILED_AFTER_FIX_ROUND` or `PARK_UNVERIFIED` (MANUAL step 6).
 
-When the project declares `MUTANT_CMD`, write a mutant for each boundary an AC names and run it yourself: [on-demand/qa-variations.md](on-demand/qa-variations.md) § Mutants. A mutant that still passes means the AC is not covered (`FAIL_AC`, or `HUMAN_NEEDED` when you cannot tell whether it is equivalent to the real code).
+When the project declares `MUTANT_CMD`, write a mutant for each boundary an AC names and run it yourself: [on-demand/qa-variations.md](on-demand/qa-variations.md) § Mutants. A mutant that still passes means the AC is not covered (`FAIL_AC`, or `HUMAN_NEEDED` when you cannot call it equivalent).
 
 HUMAN_NEEDED is for an AC you cannot decide (the behaviour needs an environment the tree cannot exercise, the AC has two readings the tests satisfy equally (a reading you chose, or a call you would pin on the PM, is this case, not PASS with a note), it asks for a human judgement, or a surviving mutant you cannot call equivalent or a real gap): run `./scripts/ask.sh --role QA "<the question>" --default "<the working default>" --card <PREFIX>-NNN`, commit the file it wrote with `./scripts/register-commit.sh --role QA`, cite it as the row's `artifact` pointer, and park the card: `./scripts/move-issue.sh <PREFIX>-NNN blocked --role QA --note "<the question>"`. A planned owner check on a device is this route: one question, a `--point` per AC. Once answered, commit the answered file on the trunk and re-walk: `PASS` as a `ruling` row (`<path> <full blob sha>`), `FAIL_AC`, or `PASS_AC_CORRECTED`. It is not a way to pass an AC nobody checked. An answer of "no" is a ruling, not a `PASS`: the PM writes its register entry (its id goes in `forks:`) and amends the AC with `[decision: D-NN]`.
 
@@ -117,7 +117,7 @@ Defined here; `BUG.template.md` carries the four labels and points back. The def
 | Blocker | The product is unusable; the core flow cannot execute. | Auto-FAIL. Original issue back to `in_progress/`. Fix before any merge to the trunk. |
 | Critical | A major feature is broken with no workaround; a key flow doesn't work. | Auto-FAIL. Original issue back to `in_progress/`. Fix before the next release. |
 | Major | A feature is degraded but a workaround exists. | In behavior the suite does not cover, it does not fail the review (§ Definition of Pass vs Fail): file it; the PM decides defer-or-fix. |
-| Minor | Cosmetic / edge case / polish. | In behavior the suite does not cover, it does not fail the review: file it for the backlog. |
+| Minor | Cosmetic / edge case / polish. | As Major, but file it for the backlog. |
 
 ## Getting blocked
 
