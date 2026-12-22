@@ -2269,6 +2269,38 @@ case_the_freeze_reads_no_checklist_line_inside_a_comment_and_still_reads_the_vis
 }
 
 
+# =============================================================================
+# CASE — A '```' INSIDE AN HTML BLOCK OPENS NO FENCE FOR THE FREEZE. Operand: kit_ac_drift_check, as in the cases above. A block
+# with one '```' in it stands above AC1 and again below it; read as a fence, the first opens it and the second closes it, so AC1
+# is code to the count, nothing is unclosed, and a change to AC1 lands. Each block, AC1 reworded and uncited: refused naming AC1:
+#   (a) a comment in a '<details>', then indented code, then '<br>' and the '```';  (b) a comment in a '<details>', then a
+#   '<table>', a '> x', a '>' and the '```';  (c) the '<table>' with no comment.
+#   (d) one block of (a) above an unchanged AC1: lands;  (e) one of (b);  (f) one of (c).
+# RED FIRST: (c) lands and (f) is refused as an unclosed fence.
+# =============================================================================
+case_the_freeze_compares_an_ac_between_two_html_blocks_that_each_hold_a_fence_shaped_line() {
+  cf_reset
+  make_sandbox
+  local b q t out
+  b=$'<details>\n<!-- old steps\n\n    npm test\n<br>\n```\n-->\n</details>\n\n'
+  q=$'<details>\n<!-- old\n\n<table>\n> x\n>\n```\n-->\n</details>\n\n'
+  t=$'<table>\n> x\n>\n```\n</table>\n\n'
+  out="$(_ac_run "$b- [ ] AC1 — real a"$'\n\n'"$b- [ ] AC2 — two" "$b- [ ] AC1 — real b"$'\n\n'"$b- [ ] AC2 — two" - yes)"
+  _ac_want a "$out" 1 "of its own: AC1"
+  out="$(_ac_run "$q- [ ] AC1 — real a"$'\n\n'"$q- [ ] AC2 — two" "$q- [ ] AC1 — real b"$'\n\n'"$q- [ ] AC2 — two" - yes)"
+  _ac_want b "$out" 1 "of its own: AC1"
+  out="$(_ac_run "$t- [ ] AC1 — real a"$'\n\n'"$t- [ ] AC2 — two" "$t- [ ] AC1 — real b"$'\n\n'"$t- [ ] AC2 — two" - yes)"
+  _ac_want c "$out" 1 "of its own: AC1"
+  out="$(_ac_run "$b- [ ] AC1 — real a" "$b- [ ] AC1 — real a" - yes)"
+  _ac_want d "$out" 0
+  out="$(_ac_run "$q- [ ] AC1 — real a" "$q- [ ] AC1 — real a" - yes)"
+  _ac_want e "$out" 0
+  out="$(_ac_run "$t- [ ] AC1 — real a" "$t- [ ] AC1 — real a" - yes)"
+  _ac_want f "$out" 0
+  finish "the freeze compares an AC that stands between two HTML blocks each holding a fence-shaped line, with and without a comment in them, and lands an unchanged one"
+  teardown
+}
+
 # _forks_midwork_entry <id> <slug> <entry-id> <forks-value> — the card is picked up, its branch is cut,
 # and only then does a ruling naming the card land on the trunk, published; the card's trunk copy gets
 # <forks-value>. The branch never holds the entry and is not merged with the trunk.

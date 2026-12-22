@@ -290,7 +290,7 @@ function is_hr(s) {   # a thematic break, which is no list item; no {n,m} interv
 function fence_parse(ln,    k, ch, s, ind, c, jp, base) {
   sub(/\r$/, "", ln); ln = detab(ln)
   s = ln; pd = 0; pj = 0
-  while (fch == "" || pd < fq) {
+  while (fch == "" ? !qlim || pd < qlim - 1 : pd < fq) {   # in a fence, and in an HTML block (qlim), a further > is text
     ind = 0
     for (k = 1; k <= length(s); k++) {
       ch = substr(s, k, 1)
@@ -444,7 +444,7 @@ _qav_ac_ids_then() {
 # its quote). A lazy line also ends it where it would open an HTML block, a heading, a break, a quote or a fence there; an HTML block of
 # kinds 1-5 ends on the line holding its end, one of kinds 6 and 7 at a blank line (inside a comment too), and either
 # ends with its quote, or with its item at a line indented less than the item's text; inside one no fence and no item
-# opens. A comment opened inside a kind 6 or 7 block runs on past the blank line that ends the block, as a browser reads
+# opens, and a '>' past the block's own quote is text of it. A comment opened inside a kind 6 or 7 block runs on past the blank line that ends the block, as a browser reads
 # it, and hides what it holds; but CommonMark reads the lines after that blank as Markdown, so their containers, fences and
 # HTML blocks are read there while the comment hides them: a fence there is a fence, and one nothing closes is unclosed.
 # The cut keeps the containers a reader keeps: an item's own line is read past its marker, an empty item or one
@@ -491,11 +491,11 @@ _qav_cut_comments() {
       return (html_end(s) != "" || html6(s) || atx(s) || is_hr(s) || s ~ /^(>|```|~~~)/)
     }
     function hopen() { hpd = pd; hisp = (isp > 0 && iq[isp] == pd ? isp : 0); hser = iser[hisp] }   # the block s container
-    { sub(/\r$/, ""); raw = cl = $0; inraw = 0; co = ""; closed = 0; wasin = incom; endh = 0; inblk = 0; opened = 0; drop = 0; pe = eitem; eitem = 0
-      if (incom && cbound > 0 && cl !~ /^[ \t]*$/ && lead(cl) < cbound) { incom = 0; wasin = 0; inhtml = 0; in67 = 0; para = 0 }
+    { sub(/\r$/, ""); raw = cl = $0; inraw = 0; co = ""; closed = 0; wasin = incom; endh = 0; inblk = 0; opened = 0; drop = 0; code = 0; pe = eitem; eitem = 0
+      if (incom && cbound > 0 && cl !~ /^[ \t]*$/ && lead(cl) < cbound) { incom = 0; wasin = 0; inhtml = 0; in67 = 0; if (!past) para = 0 }
       if (!incom) past = 0
       if (inhtml || in67) {   # an HTML block ends with its quote, and with its item at a line indented less
-        fence_parse(cl)
+        qlim = hpd + 1; fence_parse(cl); qlim = 0
         if (in67 && pblank) { in67 = 0; past = incom }   # in a comment too: the comment runs on past the block
         else if (!incom || past) {
           if (pd < hpd || !pblank && hisp > 0 && pd == hpd && (isp < hisp || iser[hisp] != hser || pind < icol[hisp])) { inhtml = 0; in67 = 0 }
@@ -523,7 +523,8 @@ _qav_cut_comments() {
         if (pblank) { para = 0; in67 = 0 }
         else {
           if (para && pind < pbase && interrupts(t)) para = 0
-          if (!inhtml && !in67 && !endh && !para && eind - base > 3 && !incom) { out(cl); next }
+          code = (!inhtml && !in67 && !endh && !para && eind - base > 3)
+          if (code && !incom) { out(cl); next }   # in a comment that runs on past its block, code is no paragraph but is hidden
         }
         if (!inblk && !inhtml && !in67 && !endh && eind - base <= 3) {
           if ((hx = html_end(t)) != "") { if (tolower(cl) ~ hx) endh = 1; else { inhtml = 1; hend = hx; hopen() } }
@@ -543,7 +544,7 @@ _qav_cut_comments() {
         }
         co = co cp; cl = cr; incom = 1
       }
-      if (wasin && !past || fr || endh || inhtml || in67) para = 0
+      if (wasin && !past || fr || code || endh || inhtml || in67) para = 0
       else if (!pblank) {
         if (opened && t ~ /^[ \t]*$/) { para = 0; eitem = isp; eser = iser[isp] }   # an empty item holds no paragraph
         else if (eind - base <= 3 && (atx(t) || is_hr(t) || para && t ~ /^(=+|-+)[ \t]*$/ || (!para || pind < pbase || pd < ppd) && t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
