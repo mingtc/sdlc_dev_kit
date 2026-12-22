@@ -2415,7 +2415,7 @@ case_a_forks_register_read_that_failed_refuses_as_unreadable() {
   done <<'FK_ROWS'
 cited@grep@-IaoE'*'forks-cited@@cited
 live@grep@-oE ^### D-[0-9]+@D-@cited
-retired@sed@-n /^## Retired ids@@cited
+retired@awk@BEGIN{c=0}@@cited
 drift@grep@-IaoE'*'forks-ac-bullet@@drift
 FK_ROWS
   # the control: the same journey with the real tools lands

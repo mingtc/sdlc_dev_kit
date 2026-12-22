@@ -155,11 +155,11 @@ kit_decision_register_live() {
 #   reads a file, never stdin; it runs only for such a '<!--', which is rare.
 KIT_MD_INLINE_COMMENT_AWK='
 function kit_md_interrupts(s,   l) {
-  if (s ~ /^[ \t]*$/ || s ~ /^ ? ? ?(#+([ \t]|$)|```|~~~|>)/) return 1
-  if (s ~ /^ ? ? ?(=+|-+)[ \t]*$/ || s ~ /^ ? ? ?(\*[ \t]*\*[ \t]*\*[ \t*]*|_[ \t]*_[ \t]*_[ \t_]*)$/) return 1
-  if (s ~ /^ ? ? ?([-*+]|1[.)])[ \t]+[^ \t]/) return 1
   l = tolower(s); sub(/^ ? ? ?/, "", l)
-  return (l ~ /^<(script|pre|style|textarea)([ \t>]|$)/ || l ~ /^<!--/ || l ~ /^<\?/ || l ~ /^<![a-z]/ || l ~ /^<!\[cdata\[/ \
+  return (s ~ /^[ \t]*$/ || s ~ /^ ? ? ?(#+([ \t]|$)|```|~~~|>)/ ||
+    s ~ /^ ? ? ?(=+|-+)[ \t]*$/ || s ~ /^ ? ? ?(\*[ \t]*\*[ \t]*\*[ \t*]*|_[ \t]*_[ \t]*_[ \t_]*)$/ ||
+    s ~ /^ ? ? ?([-*+]|1[.)])[ \t]+[^ \t]/ ||
+    l ~ /^<(script|pre|style|textarea)([ \t>]|$)/ || l ~ /^<!--/ || l ~ /^<\?/ || l ~ /^<![a-z]/ || l ~ /^<!\[cdata\[/ \
     || l ~ /^<\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ \t]|\/?>|$)/)
 }
 function kit_md_inline_closes(line,   q, ln, k, f) {

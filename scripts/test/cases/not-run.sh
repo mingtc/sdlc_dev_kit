@@ -651,7 +651,6 @@ live@grep@-E ^### D-[0-9]+([[:space:]]|$) /@@d l r
 liveids@grep@-oE ^### D-[0-9]+@D-@d l r
 filterlive@grep@-E ^(D-[0-9]+)$@D-01@l r
 filterretired@grep@-E ^(D-[0-9]+)$@D-00@l
-retiredsed@sed@-n /^## Retired ids/@@l
 retiredawk@awk@BEGIN{c=0}@@l
 retiredfirst@grep@-oE ^[[:space:]]*@@l
 retiredid@grep@-oE D-[0-9]+@D-@l
