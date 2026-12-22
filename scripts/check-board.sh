@@ -568,7 +568,9 @@ if [ "$CB_BRANCH" -eq 1 ]; then
     # however the run ends (a refusal's exit, a signal): every worktree registered under it is removed, then the
     # directory. Its own cleanup's bare `git worktree prune` would also drop a registration of the user's whose
     # directory is gone, so it is skipped here; this reap prunes only when a removal of its own failed.
-    cbb_out="$( (
+    # Its body is a function, called inside the command substitution (the subshell its traps and exits belong to):
+    # bash 3.2 cannot parse a `case` written inside $( ).
+    cbb_compare() {
       cbb_tmp="$(mktemp -d 2>/dev/null)" || { echo "no scratch directory could be made"; exit 70; }   # exit-class: internal
       cbb_tmp="$(cd "$cbb_tmp" && pwd -P)"
       cbb_reap() {
@@ -583,7 +585,9 @@ if [ "$CB_BRANCH" -eq 1 ]; then
       export TMPDIR="$cbb_tmp"
       git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
       { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
-      unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha" ) 2>&1 )" || cbb_rc=$?
+      unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha"
+    }
+    cbb_out="$(cbb_compare 2>&1)" || cbb_rc=$?
     printf '%s\n' "$cbb_out" | sed 's/^/      /'
     if [ "$cbb_rc" -eq 1 ]; then
       echo "      ⚠ a landing of ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") would be REFUSED for what the lines above name"
