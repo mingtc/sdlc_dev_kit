@@ -564,8 +564,26 @@ if [ "$CB_BRANCH" -eq 1 ]; then
   else
     echo "      ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") onto $(cb_src | sed 's/^read from: //')"
     cbb_rc=0
-    cbb_out="$( ( { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
-                  unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha" ) 2>&1 )" || cbb_rc=$?
+    # NO TRACE: the function's scratch goes under a directory of this run's own (TMPDIR), which the trap reaps
+    # however the run ends (a refusal's exit, a signal): every worktree registered under it is removed, then the
+    # directory. Its own cleanup's bare `git worktree prune` would also drop a registration of the user's whose
+    # directory is gone, so it is skipped here; this reap prunes only when a removal of its own failed.
+    cbb_out="$( (
+      cbb_tmp="$(mktemp -d 2>/dev/null)" || { echo "no scratch directory could be made"; exit 70; }   # exit-class: internal
+      cbb_tmp="$(cd "$cbb_tmp" && pwd -P)"
+      cbb_reap() {
+        local w left=0
+        while IFS= read -r w; do
+          case "$w" in "worktree $cbb_tmp"/*|"worktree ${TMPDIR%/}"/*) command git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || left=1 ;; esac
+        done < <(command git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
+        rm -rf "$cbb_tmp" 2>/dev/null
+        [ "$left" -eq 0 ] || command git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1
+      }
+      trap cbb_reap EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
+      export TMPDIR="$cbb_tmp"
+      git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
+      { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
+      unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha" ) 2>&1 )" || cbb_rc=$?
     printf '%s\n' "$cbb_out" | sed 's/^/      /'
     if [ "$cbb_rc" -eq 1 ]; then
       echo "      ⚠ a landing of ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") would be REFUSED for what the lines above name"

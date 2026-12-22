@@ -828,6 +828,9 @@ case_board_property_report_and_refusal_share_one_implementation() {
 #   (d) a <ref> that names no commit: said, with the route, exit 0; `--branch=` is a usage error (exit 2)
 #   (e) the comparison IS the landing's function: a line planted at its top in the sandbox's lib/qa-gate.sh prints
 #   (f) the default read is unchanged: no BOARD_PROPERTY_CHECK line
+#   (g) it leaves no trace: `git worktree list` (a stale entry of the user's included, which a bare prune would drop),
+#       `git status`, every ref and TMPDIR are as before, for a refused branch and a clean one
+#   (h) interrupted (INT to its process group) while the landing's scratch worktree exists: the same holds
 # =============================================================================
 case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
   cf_reset
@@ -886,7 +889,43 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
   # (f)
   cb_run | grep -F 'BOARD_PROPERTY_CHECK' >/dev/null && cf "(f) the default read ran the branch comparison"
 
-  finish "check-board.sh --branch [<ref>] prints the finding a branch introduces at <branch>@<sha> and not the trunk's own, lands and records nothing (a), reads the checkout's branch with no <ref> (b), prints the landing's PASS for a clean branch (c), says a <ref> that names no commit and refuses an empty one as usage (d), runs the landing's own kit_board_property_check (e), and leaves the default read alone (f)"
+  # (g) a stale worktree registration of the user's (its directory gone) must survive: a bare `git worktree prune` drops it
+  local tmpd="$SB_TMP/cbb-tmpd" before after mark="$SB_TMP/cbb-mark" pid i b
+  _cbb_state() { git -C "$SB_WORK" worktree list --porcelain; echo ---; git -C "$SB_WORK" status --porcelain; echo ---; git -C "$SB_WORK" for-each-ref --format='%(refname) %(objectname)'; }
+  git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/gone-wt" "$SB_TRUNK" >/dev/null 2>&1 && rm -rf "$SB_TMP/gone-wt" \
+    || _fixture_die "${FUNCNAME[0]}: could not plant a stale worktree registration"
+  mkdir -p "$tmpd"
+  before="$(_cbb_state)"
+  for b in "$br" "$brc"; do
+    ( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$b" >/dev/null 2>&1 )
+    after="$(_cbb_state)"
+    [ "$before" = "$after" ] || cf "(g) --branch $b changed the worktree list, the status or a ref: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' '|' | cut -c1-300)"
+    [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || cf "(g) --branch $b left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"
+  done
+
+  # (h) interrupted mid-comparison: a line planted where the scratch worktree exists marks the moment and waits
+  _plant_in_function "$SB_WORK/scripts/lib/qa-gate.sh" _bpc_new_findings ': > "${CBB_TEST_MARK:?}"; sleep 30' "${FUNCNAME[0]}"
+  ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" CBB_TEST_MARK="$mark" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$br" > "$SB_TMP/cbb-int.out" 2>&1 ) &
+  pid=$!
+  for i in $(seq 1 300); do [ -e "$mark" ] && break; sleep 0.2; done
+  if [ ! -e "$mark" ]; then
+    kill -KILL "-$pid" 2>/dev/null; cf "(h) the comparison never reached its findings within 60 s: $(tail -3 "$SB_TMP/cbb-int.out" | tr '\n' '|' | cut -c1-200)"
+  else
+    git -C "$SB_WORK" worktree list | grep -F "$tmpd" >/dev/null || git -C "$SB_WORK" worktree list | grep -F 'board-props' >/dev/null \
+      || _control_did_not_run "show the scratch worktree is registered at the moment of the interrupt (list: $(git -C "$SB_WORK" worktree list | tr '\n' '|'))"
+    kill -INT "-$pid" 2>/dev/null
+    for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+    if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "(h) check-board.sh --branch was still running 30 s after INT"; fi
+    wait "$pid" 2>/dev/null
+    sleep 1
+    after="$(_cbb_state)"
+    [ "$before" = "$after" ] || cf "(h) an interrupted --branch changed the worktree list, the status or a ref: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' '|' | cut -c1-300)"
+    [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || cf "(h) an interrupted --branch left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"
+  fi
+  git -C "$SB_WORK" checkout -q -- scripts/lib/qa-gate.sh
+  [ -z "$(ls -A "$SB_TMP/rec-cbb" 2>/dev/null)" ] || cf "(g/h) a refusal record was written: $(cat "$SB_TMP/rec-cbb"/* 2>/dev/null | cut -c1-200)"
+
+  finish "check-board.sh --branch [<ref>] prints the finding a branch introduces at <branch>@<sha> and not the trunk's own, lands and records nothing (a), reads the checkout's branch with no <ref> (b), prints the landing's PASS for a clean branch (c), says a <ref> that names no commit and refuses an empty one as usage (d), runs the landing's own kit_board_property_check (e), leaves the default read alone (f), and leaves no trace in the worktree list, the status, the refs or TMPDIR, run to its end (g) or interrupted (h)"
   teardown
 }
 
