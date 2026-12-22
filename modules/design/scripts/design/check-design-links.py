@@ -1726,7 +1726,7 @@ def analyse(root, requirements='requirements', design=None, cards='progress', le
         acs, cstories = card_facts(ctext)
         hidden = hidden_ac(ctext) if leave else None
         if hidden:
-            out.append(line('FENCE', f"{where}:{hidden[0]}: the code fence opened on this line is never closed (a line indented less than its list item's text ends the item and the fence), and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: indent every line of the fence to the item's text, or close the fence"))
+            out.append(line('FENCE', f"{where}:{hidden[0]}: the code fence opened on this line is never closed (a line indented less than its list item's text ends the item and the fence), and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: indent every line of the fence to the item's text, or close the fence when it has no closing line"))
         if shelf_name != 'todo' or leave:
             ui_why, story_why = None, None
             if acs:
