@@ -1238,7 +1238,7 @@ _fence_shape_ids() {
     nested-tilde|longer-outer|in-item|tab-indented|inline-span|trailing-text) echo "AC1 AC2" ;;
     four-indented) echo "AC1 AC2 AC3" ;;
     unclosed) echo "AC1" ;;
-    item-four|item-five|item-tab|top-tab) echo "AC1 AC2" ;;
+    item-four|item-five|item-tab|top-tab|top-tab-code) echo "AC1 AC2" ;;
     item-unclosed) echo "AC1 AC3" ;;
     quote-fence|quote-open|deep-nested|deep-unclosed|frontmatter|doctest|shell-continue|gt-in-fence|quote-item-open|quote-bare-end) echo "AC1 AC2" ;;
     ten-item) echo "AC1 AC3 AC4" ;;
@@ -1259,7 +1259,8 @@ _fence_shape_ids() {
 # '## Out of Scope' inside a longer outer fence as inside it; (t) a fence an AC's item holds, up to six columns in (four
 # spaces, five, a tab), hides the checklist-looking line it holds from the stray check; (u) a fence never closed is
 # found, by the line that opened it, in a card where it sits in an item, in Context or at the top level, and in none
-# of the cards that close theirs.
+# of the cards that close theirs; a tab line after a lazy line is in the item (top-tab: a fence the next item ends),
+# and one after a blank and a top-level paragraph is indented code (top-tab-code: no fence).
 # RED FIRST: nested-tilde, four-indented, tab-indented, inline-span, trailing-text and longer-outer read other ids
 # under a plain any-indent toggle.
 # =============================================================================
@@ -1300,6 +1301,9 @@ case_qa_gate_fence_rule_shapes() {
     if [ -n "$cm" ]; then case "$cm" in *' '*) wantl="${cm#* }" ;; *) wantl="" ;; esac
     else case "$shape" in
       unclosed|context-open|item-unclosed|quote-open|deep-unclosed|quote-item-open) wantl="$(_fence_shape "$shape" | grep -n '^[ >]*```' | head -1 | cut -d: -f1)" ;;
+      # a lazy line keeps AC1's item, so the tab line, two columns past its text, opens a fence there that AC2's item ends:
+      # markdown-it's commonmark preset reads one fence token in the item, ended unclosed (top-tab-code is the top-level tab)
+      top-tab) wantl="$(_fence_shape "$shape" | grep -n "$(printf '\t')\`\`\`" | head -1 | cut -d: -f1)" ;;
       four-indented|tab-indented) continue ;;   # an item's fence the next item ends: found too, by the first opener
       *) wantl="" ;;
     esac; fi
@@ -1308,7 +1312,7 @@ case_qa_gate_fence_rule_shapes() {
   # (v) the line a container ended a fence on: the unclosed fence's second number is the first line past the item or
   # quote that held it, and a fence the text ends on has none; (w) the refusal names that line, and says to indent
   local uo ue wante msg
-  for shape in unclosed item-unclosed quote-open deep-unclosed quote-item-open; do
+  for shape in unclosed item-unclosed quote-open deep-unclosed quote-item-open top-tab; do
     read -r uo ue <<< "$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$(_fence_shape "$shape")" 2>&1)"
     case "$shape" in
       unclosed) wante="" ;;

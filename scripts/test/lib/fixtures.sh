@@ -1160,7 +1160,8 @@ _fence_shape() {
     in-item)       tail="$(printf '%s\n' "  $f" '  - [ ] AC9 — (UI) in item.' "  $f" '- [ ] AC2 — (UI) b.')" ;;
     item-four)     tail="$(printf '%s\n' '  The page shows:' "    $f" '    - [ ] step one' "    $f" '- [ ] AC2 — (UI) b.')" ;;
     item-five)     tail="$(printf '%s\n' '  The page shows:' '' "     $f" '     - [ ] step one' "     $f" '- [ ] AC2 — (UI) b.')" ;;
-    top-tab)       tail="$(printf '%s\n' 'Some prose.' "$(printf '\t')$f" '- [ ] AC2 — (UI) b.')" ;;
+    top-tab)       tail="$(printf '%s\n' 'Some prose.' "$(printf '\t')$f" '- [ ] AC2 — (UI) b.')" ;;   # 'Some prose.' is lazy: the tab line is in AC1's item
+    top-tab-code)  tail="$(printf '%s\n' '' 'Some prose.' '' "$(printf '\t')$f" '- [ ] AC2 — (UI) b.')" ;;   # the item ends: a top-level tab is code
     item-tab)      tail="$(printf '%s\n' '  The page shows:' "$(printf '\t')$f" "$(printf '\t')- [ ] step one" "$(printf '\t')$f" '- [ ] AC2 — (UI) b.')" ;;
     item-unclosed) tail="$(printf '%s\n' "  $f" '  make test' '- [ ] AC3 — (UI) c.')" ;;
     doctest)       tail="$(printf '%s\n' '  The REPL prints four:' "  ${f}python" '  >>> f(2)' '  4' "  $f" '- [ ] AC2 — (UI) b.')" ;;
@@ -1201,7 +1202,7 @@ _fence_shape() {
   esac
   printf '%s\n%s\n' "$head" "$tail"
 }
-_fence_shapes="nested-tilde longer-outer unclosed four-indented tab-indented inline-span trailing-text in-item context-open item-four item-five item-tab top-tab quote-fence quote-open deep-nested deep-unclosed ten-item frontmatter doctest shell-continue gt-in-fence quote-item-open quote-bare-end item-fence item-tilde-open numbered-fence item-quote-fence ten-quote-fence two-markers quote-item-fence item-task-box item-code-five item-info-tick hr-dashes hr-stars quote-tab-card quote-tab-body quote-space-tab quote-tab-two marker-tab quote-bare-gt quote-blank-hole quote-blank-deep quote-bare-same"
+_fence_shapes="nested-tilde longer-outer unclosed four-indented tab-indented inline-span trailing-text in-item context-open item-four item-five item-tab top-tab top-tab-code quote-fence quote-open deep-nested deep-unclosed ten-item frontmatter doctest shell-continue gt-in-fence quote-item-open quote-bare-end item-fence item-tilde-open numbered-fence item-quote-fence ten-quote-fence two-markers quote-item-fence item-task-box item-code-five item-info-tick hr-dashes hr-stars quote-tab-card quote-tab-body quote-space-tab quote-tab-two marker-tab quote-bare-gt quote-blank-hole quote-blank-deep quote-bare-same"
 # _fence_shape_cm <name> — what a CommonMark parser makes of that shape, for the shapes whose answer shows in the
 # fence lines and not in the ids: one flag per line of the body (1 for a fence delimiter or a line inside a fence),
 # then, after a space, the line the first fence nothing closes opened on. Read off markdown-it's commonmark preset
@@ -1215,6 +1216,7 @@ _fence_shape_cm() {
     quote-bare-gt|quote-blank-deep) echo "000000011010 8" ;;
     quote-blank-hole) echo "000000010010 8" ;;
     quote-bare-same) echo "000000011110" ;;
+    top-tab-code) echo "000000000000" ;;
   esac
 }
 
