@@ -46,7 +46,7 @@ Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it r
 
 ### Moving an issue (occasional PM use)
 
-PM's moves: triaging `progress/blocked/` (answer the blocker, then return the issue to its prior folder), and a `todo/` card that fails Definition of Ready: `blocked/` if answerable, `declined/` if it should not be built, never a scratch location. A card parked on a `scripts/ask.sh` question takes `--card <PREFIX>-NNN` on the ask, and the move's `--note` names the question file's path: the pair ties the principal's answer to the card.
+PM's moves: triaging `progress/blocked/` (answer the blocker, then return the card to its prior folder), and a `todo/` card that fails Definition of Ready: `blocked/` if answerable, `declined/` if it should not be built, never a scratch location. A card parked on a `scripts/ask.sh` question takes `--card <PREFIX>-NNN` on the ask, and the move's `--note` names the question file's path: the pair ties the principal's answer to the card.
 
 ```
 ./scripts/move-issue.sh <PREFIX>-NNN <target> --role PM --note "Unblocked: <answer>."
