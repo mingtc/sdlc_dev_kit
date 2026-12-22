@@ -321,7 +321,7 @@ function fence_line(ln,    lim, was, res, lead, rest2, mlen, after, sp, top, qs,
   isfm = 0; fmid = (fch != "")
   if (NR == 1 && ln ~ /^---[ \t\r]*$/) { infm = 1; isfm = 1; return 0 }
   if (infm) { isfm = 1; if (ln ~ /^---[ \t\r]*$/) infm = 0; return 0 }
-  if (fxs != "") { fv = substr(fxs, NR, 1) + 0; fch = (int(fv / 4) ? "`" : ""); flen = (fch != "" ? 3 : 0) }
+  if (fxs != "") { fv = substr(fxs, NR, 1) + 0; fch = (int(fv / 4) % 2 ? "`" : ""); flen = (fch != "" ? 3 : 0) }
   fence_parse(ln)
   qs = ps; qdp = pd
   if (!pblank) {
@@ -373,8 +373,9 @@ function fence_unclosed_end() { return uncl ? uend : 0 }'
 
 # _qav_cut_flags <body> — one digit per line of <body>, the comment cut's fences (_qav_cut_comments flags): 4 when a
 # fence is open once the line's containers are read, 2 when the line is fenced or frontmatter (an example in a fence
-# is text, never a checklist bullet), 1 when a fence is open after it. A reader of the lines as written takes its
-# fences from these (fxs), so it skips the lines the cut skips and no other.
+# is text, never a checklist bullet), 1 when a fence is open after it; or 8 alone, when the line starts inside a
+# comment an earlier line opened (a commented-out draft is no checklist bullet either). A reader of the lines as
+# written takes its fences from these (fxs), and its checklist line from the lines that are neither fenced nor 8.
 _qav_cut_flags() {
   printf '%s\n' "$1" | _qav_cut_comments flags | tr -d '\n'
 }
@@ -487,6 +488,7 @@ _qav_cut_comments() {
       if (inhtml && tolower(cl) ~ hend) { inhtml = 0; endh = 1 }
       s0 = iseq; sisp = isp; wpara = para
       fr = 0; fl = (fch != "") * 5   # a line the fence rule does not read leaves the fence as it was
+      if (incom) fl = 8   # the line starts inside a comment: no checklist line, whatever it reads as
       if (!incom && !inblk) { fr = (fence_line(cl) || isfm); fl = fmid * 4 + fr * 2 + (fch != "") }
       if (fr) { para = 0; if (cutmode == "") print cl; else if (cutmode == "flags") print fl; next }
       if (!incom) {
@@ -587,13 +589,13 @@ _qav_ac_removal_cited() {
 }
 
 # _qav_ac_bullet_text <body> <id> — the NORMALISED text of AC <id>'s own checklist LINE (the part after its
-# separator), or empty if <id> has no bullet in <body> outside the cut's fences (_qav_cut_flags). Normalised so a pure separator/whitespace reformat
+# separator), or empty if <id> has no bullet in <body> outside the cut's fences and comments (_qav_cut_flags). Normalised so a pure separator/whitespace reformat
 # (em-dash <-> hyphen <-> colon, a run of spaces, trailing whitespace) compares equal. This is where a
 # '[decision: D-NN]' must sit to answer a change; what is COMPARED is _qav_ac_bullet_block's.
 _qav_ac_bullet_text() {
   local body="$1" id="$2" _line _text
-  _line="$(printf '%s\n' "$body" | KAB_FX="$(_qav_cut_flags "$body")" LC_ALL=C awk '{ v = substr(ENVIRON["KAB_FX"], NR, 1) + 0; if (int(v / 2) % 2 == 0) print }' \
-    | grep -E "^${KIT_AC_LEAD}${id}${KIT_AC_SEP}" | head -1)"   # the lines the cut leaves unfenced, as written
+  _line="$(printf '%s\n' "$body" | KAB_FX="$(_qav_cut_flags "$body")" LC_ALL=C awk '{ v = substr(ENVIRON["KAB_FX"], NR, 1) + 0; if (v != 8 && int(v / 2) % 2 == 0) print }' \
+    | grep -E "^${KIT_AC_LEAD}${id}${KIT_AC_SEP}" | head -1)"   # the lines the cut leaves unfenced and outside a comment, as written
   [ -n "$_line" ] || return 0
   _text="$(printf '%s' "$_line" | sed -E "s/^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*//")"
   printf '%s' "$_text" | tr -s '[:space:]' ' ' | sed -E 's/^ //; s/ $//'
@@ -609,7 +611,8 @@ _qav_ac_bullet_text() {
 # sibling of its own list (same delimiter, any number: it is the list's next item); any other numbered line is read
 # as text of the item, so a change to it is a change to the AC. Whatever ends the item ends the
 # text: a line indented less, a sibling item, a blank line followed by such a line. A carriage return is
-# whitespace and an HTML comment is text, so adding one is a change. Empty if <id> has no bullet.
+# whitespace and an HTML comment under the checklist line is text, so adding one is a change; a checklist line that
+# itself starts inside a comment begins no item (_qav_cut_flags's 8). Empty if <id> has no bullet.
 _qav_ac_bullet_block() { _qav_ac_bullet_read "$1" "$2" text; }
 
 # _qav_ac_bullet_linenos <body> <id> — the line numbers of those lines, space-separated: the lines of <body> that
@@ -633,6 +636,7 @@ _qav_ac_bullet_read() {
       fin { next }
       { line = $0; sub(/\r$/, "", line) }
       !on {
+        if (substr(fxs, NR, 1) == "8") next   # inside a comment: no bullet and no container
         if (fence_line(line)) next
         if (isfm) next
         if (line ~ start) { on = 1; base = isp; aid = iser[isp]; t = line; sub(lead, "", t); ln = NR; para = 1; adel = ""

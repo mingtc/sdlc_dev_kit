@@ -2203,6 +2203,48 @@ case_the_freeze_reads_the_fences_the_count_reads_and_refuses_an_ac_it_cannot_rea
 }
 
 
+# =============================================================================
+# CASE — THE FREEZE READS NO CHECKLIST LINE INSIDE A COMMENT. Operand: kit_ac_drift_check, as in the case above. The count of a
+# card's ACs skips a line inside a comment an earlier line opened; the comparison of an AC's text and the citation on its
+# checklist line skip it too, so a commented-out draft of an AC never stands for the AC below it:
+#   (a) a draft of AC1 in a comment above it, AC1 reworded, uncited: refused naming AC1;  (b) unchanged: lands;  (c) reworded
+#   and cited: lands;  (d) the draft alone cites a ruling, AC1 reworded: refused, a citation nobody sees covers nothing;
+#   (e) the draft alone reworded: lands;  (f) the comment closes on the draft's own line, AC1 reworded: refused;  (g) no
+#   draft in the todo copy, AC1 reworded and its old line kept in a comment above it: refused.
+# A line the comment hides only part of is still read:
+#   (h) text after a comment on AC1's checklist line reworded: refused;  (i) text after the '-->' of a comment opened under
+#   AC1's line and closed on a later one, reworded: refused;  (j) '-->- [ ] AC1 — …', which the count reads: refused as unread.
+# RED FIRST: (a), (d), (f) and (g) land, the line in the comment read as AC1, and (e) is refused.
+# =============================================================================
+case_the_freeze_reads_no_checklist_line_inside_a_comment_and_still_reads_the_visible_ones() {
+  cf_reset
+  make_sandbox
+  local d='- [ ] AC1 — draft' out
+  out="$(_ac_run "<!--"$'\n'"$d"$'\n-->\n- [ ] AC1 — real a' "<!--"$'\n'"$d"$'\n-->\n- [ ] AC1 — real b' - yes)"
+  _ac_want a "$out" 1 "of its own: AC1"
+  out="$(_ac_run "<!--"$'\n'"$d"$'\n-->\n- [ ] AC1 — real a' "<!--"$'\n'"$d"$'\n-->\n- [ ] AC1 — real a' - yes)"
+  _ac_want b "$out" 0
+  out="$(_ac_run "<!--"$'\n'"$d"$'\n-->\n- [ ] AC1 — real a' "<!--"$'\n'"$d"$'\n-->\n- [ ] AC1 — real b [decision: D-01]' - yes)"
+  _ac_want c "$out" 0
+  out="$(_ac_run "<!--"$'\n'"$d"$'\n-->\n- [ ] AC1 — real a' "<!--"$'\n'"$d"$' [decision: D-01]\n-->\n- [ ] AC1 — real b' - yes)"
+  _ac_want d "$out" 1 "of its own: AC1"
+  out="$(_ac_run "<!--"$'\n'"$d"$'\n-->\n- [ ] AC1 — real a' "<!--"$'\n'"$d"$' two\n-->\n- [ ] AC1 — real a' - yes)"
+  _ac_want e "$out" 0
+  out="$(_ac_run "<!--"$'\n'"$d"$' -->\n\n- [ ] AC1 — real a' "<!--"$'\n'"$d"$' -->\n\n- [ ] AC1 — real b' - yes)"
+  _ac_want f "$out" 1 "of its own: AC1"
+  out="$(_ac_run '- [ ] AC1 — real a' $'<!--\n- [ ] AC1 — real a\n\n-->\n- [ ] AC1 — real b' - yes)"
+  _ac_want g "$out" 1 "of its own: AC1"
+  out="$(_ac_run '- [ ] AC1 — real <!-- c --> tail a' '- [ ] AC1 — real <!-- c --> tail b' - yes)"
+  _ac_want h "$out" 1 "of its own: AC1"
+  out="$(_ac_run $'- [ ] AC1 — real\n  more <!-- x\n  y --> tail a' $'- [ ] AC1 — real\n  more <!-- x\n  y --> tail b' - yes)"
+  _ac_want i "$out" 1 "of its own: AC1"
+  out="$(_ac_run $'<!--\n-->- [ ] AC1 — real a' $'<!--\n-->- [ ] AC1 — real b' - yes)"
+  _ac_want j "$out" 1 "lists AC1 among its acceptance criteria" "cannot be read"
+  finish "the freeze compares the AC a reader sees, never a draft of it inside a comment, nor takes that draft's citation, and still compares the visible text of a line a comment hides part of"
+  teardown
+}
+
+
 # _forks_midwork_entry <id> <slug> <entry-id> <forks-value> — the card is picked up, its branch is cut,
 # and only then does a ruling naming the card land on the trunk, published; the card's trunk copy gets
 # <forks-value>. The branch never holds the entry and is not merged with the trunk.
