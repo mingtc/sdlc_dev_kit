@@ -42,7 +42,7 @@ case "$rc" in
      printf '%s\n' "$found"
      # a fence that hides an AC has its own route; the design: key's is printed only when another finding needs it
      if printf '%s\n' "$found" | grep -q '^FENCE '; then
-       echo "Next: indent every line of the fence, its closing line included, to the text of the list item it sits in (or close it, when it has no closing line), commit the card to the trunk, then move $id again: the AC it hides is judged then."
+       echo "Next: indent every line of the fence, its closing line included, to the text of the list item it sits in (or close it, when it has no closing line; when the finding names a line indented too far, indent that line as the opening one is; when it names an HTML block, put a blank line between the tag and the fence, or take the '-->' out of the commented example), commit the card to the trunk, then move $id again: the AC it hides is judged then."
        printf '%s\n' "$found" | grep -qv '^FENCE ' || exit 3   # exit-class: internal — the check contract's refusal status
      fi
      echo "Next: make the card's design: key list every screen its ACs cite, each entry pinned as UX-NNN#state@<commit> (the commit of the Designer's Pin-ready: line) of a screen whose gate1 is approved@<sha> (or cite a recorded [decision: D-NN] on the design: line), or take the (UI) tag or the [design: ...] marker off an AC of a card that builds no screen, commit the card to the trunk, then move $id again (requirements/design/README.md § 4)."

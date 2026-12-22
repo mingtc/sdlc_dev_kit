@@ -1865,15 +1865,23 @@ case_the_card_gate_refuses_a_card_arriving_in_progress_or_dev_complete_that_the_
   _dm_gate_move "$id" PM
   [ "$_dm_rc" -eq 0 ] || cf "(k2) a pin on the commit that holds the render is refused (exit $_dm_rc): $(printf '%s' "$_dm_out" | tr '\n' '|' | cut -c1-240)"
   # (l) an unclosed fence that hides an AC tagged (UI): the gate cannot judge that AC, so it says so and how to mend the fence; mended, the AC
-  # is judged. F is three backticks. The row (l2) is the same under an AC of one line; (l3) hides no such AC, so it is no finding here
+  # is judged. F is three backticks. The row (l2) is the same under an AC of one line; (l3) hides no such AC, so it is no finding here;
+  # (l5) a lone fence line in a comment above the ACs hides nothing, so a pinned card moves; (l6) nor is an AC in a commented example judged;
+  # (l7) a fence right under a tag: the tag's block ends at the blank line in it, so its closing line opens a fence, which the next one closes;
+  # (l8) a closing line indented too far closes nothing, and the next fence line does
   local fj=$'  F json\n{"a": 1}\n  F\n' fl nl
-  for fl in 'l 851 wrapped' 'l2 852 plain' 'l3 853 none' 'l4 854 mended'; do
+  for fl in 'l 851 wrapped' 'l2 852 plain' 'l3 853 none' 'l4 854 mended' 'l5 855 comment' 'l6 856 example' 'l7 857 tag' 'l8 858 deep'; do
     set -- $fl
-    _dm_seed "$2" "design: none"; id="$_DM_CARD"
+    case "$3" in comment) _dm_seed "$2" "design: [UX-001#default@$X]" ;; *) _dm_seed "$2" "design: none" ;; esac
+    id="$_DM_CARD"
     case "$3" in
       wrapped) nl=$'- [ ] AC2 — the API answers with this\nbody:\n\n'"$fj"'- [ ] AC3 — the page shows it (UI)' ;;
       plain)   nl=$'- [ ] AC2 — the API answers with this body:\n\n'"$fj"'- [ ] AC3 — the page shows it (UI)' ;;
       none)    nl=$'- [ ] AC2 — the API answers with this\nbody:\n\n'"$fj"'- [ ] AC3 — the API logs it' ;;
+      comment) nl=$'<!-- paste the response under this line\nF\n-->\n\n- [ ] AC3 — the page shows it (UI) [design: UX-001#default]' ;;
+      example) nl=$'<!-- the shape of an AC:\nF\n- [ ] AC3 — the page shows it (UI)\nF\n-->\n' ;;
+      tag)     nl=$'<details>\nF\n{\n\n}\nF\n</details>\n\n- [ ] AC2 — the API answers with this\n- [ ] AC3 — the page shows it (UI)\n\nF\nx\nF\n' ;;
+      deep)    nl=$'- [ ] AC2 — the API answers with this\n\nF\n{}\n\tF\n- [ ] AC3 — the page shows it (UI)\n\nF\nx\nF\n' ;;
       mended)  nl=$'- [ ] AC2 — the API answers with this\nbody:\n\n'"${fj/\{/  \{}"'- [ ] AC3 — the page shows it (UI)' ;;
     esac
     NL="${nl//F/\`\`\`}" perl -0pi -e 's/(## Acceptance Criteria\n\n)/$1$ENV{NL}\n/' "$SB_WORK/progress/todo/$id-gate.md"
@@ -1886,6 +1894,16 @@ case_the_card_gate_refuses_a_card_arriving_in_progress_or_dev_complete_that_the_
         printf '%s\n' "$_dm_out" | grep '^Next: indent every line of the fence' >/dev/null || cf "($1) the refusal's Next: does not say to mend the fence: $(_dm_brief 600)"
         printf '%s\n' "$_dm_out" | grep "^Next: make the card's design: key" >/dev/null && cf "($1) the refusal for the fence alone also prints the design: key route" ;;
       none) { [ "$_dm_rc" -eq 0 ] && origin_has_path "progress/in_progress/$id-gate.md"; } || cf "($1) an unclosed fence that hides no (UI) AC is refused at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
+      comment) { [ "$_dm_rc" -eq 0 ] && origin_has_path "progress/in_progress/$id-gate.md"; } || cf "($1) a pinned card with a lone fence line in a comment above its ACs is refused at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
+      example) { [ "$_dm_rc" -eq 0 ] && origin_has_path "progress/in_progress/$id-gate.md"; } || cf "($1) an AC in a fenced example inside a comment is judged at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
+      tag)
+        nl="$(grep -n '^```' "$SB_WORK/progress/todo/$id-gate.md" | sed -n '1p;2p' | cut -d: -f1 | tr '\n' ' ')"
+        { [ "$_dm_rc" -ne 0 ] && printf '%s\n' "$_dm_out" | grep -E "^ *FENCE +progress/todo/$id-gate\.md:$(echo "$nl" | cut -d' ' -f2): .* the fence line $(echo "$nl" | cut -d' ' -f1) opens none: .* AC3 on line " >/dev/null; } || cf "($1) a (UI) AC hidden by a fence whose opening line sits in an HTML block is not refused as FENCE naming lines $nl and AC3 (exit $_dm_rc): $(_dm_brief 600)"
+        printf '%s\n' "$_dm_out" | grep '^Next: .*put a blank line between the tag and the fence' >/dev/null || cf "($1) the refusal's Next: does not say to part the tag and the fence: $(_dm_brief 900)" ;;
+      deep)
+        nl="$(grep -n '```' "$SB_WORK/progress/todo/$id-gate.md" | sed -n '1p;2p' | cut -d: -f1 | tr '\n' ' ')"
+        { [ "$_dm_rc" -ne 0 ] && printf '%s\n' "$_dm_out" | grep -E "^ *FENCE +progress/todo/$id-gate\.md:$(echo "$nl" | cut -d' ' -f1): .* goes on past line $(echo "$nl" | cut -d' ' -f2), .* AC3 on line " >/dev/null; } || cf "($1) a (UI) AC hidden by a fence whose closing line is indented too far is not refused as FENCE naming lines $nl and AC3 (exit $_dm_rc): $(_dm_brief 600)"
+        printf '%s\n' "$_dm_out" | grep '^Next: .*indent that line as the opening one is' >/dev/null || cf "($1) the refusal's Next: does not say to indent the closing line as the opening one: $(_dm_brief 900)" ;;
       mended) { [ "$_dm_rc" -ne 0 ] && _dm_has "$_dm_out" "DESIGN-NONE" && _dm_has "$_dm_out" "AC3" && ! _dm_has "$_dm_out" "FENCE "; } || cf "($1) the card with its fence mended is not refused as DESIGN-NONE for AC3 (exit $_dm_rc): $(_dm_brief 300)" ;;
     esac
   done
@@ -5097,6 +5115,80 @@ no paragraph in indented code|\tF\n2. b\n\tF\n|001
 a lazy line indented as code would be|> - a\n\tb\n>     F\n|001
 an HTML block ends with its quote|> <div>\n- a\nb\n\tF\n|0001
 a quote line that ended a fence holds no paragraph|- F\n> q\n2. b\n\tF\n|1001
+a line in a comment opens no fence|<!-- c\nF\n-->\na\n|0000
+a line in an HTML block opens no fence|<div>\n~~~\n\na\n|0000
+a line in an HTML block opens no item|<div>\n- a\n\n\tF\n|0000
+a quote marker in an HTML block is text, not a blank line|<div>\n>\nF\n|000
+an HTML block ends with its quote at a blank line|> <!-- c\n\n> F\n|001
+an empty item ends at a blank line|-\n\n\tF\n|000
+an item with text on its second line is not empty|-\n  a\n\n\tF\n|0001
+an empty item in a quote ends with it, the item around it does not|- > -\n\n\tF\n|001
+an item whose second line opens a quote is not empty|-\n  >\n\tF\n|001
+an item that holds an empty quote is not empty|- >\n\n\tF\n|001
+a quoted item ends with its quote at a blank line|> - a\n\n>     F\n|000
+a quote line that ended an item's fence is read again|- F\n> F\n|11
+a quote line that ended an item's HTML block is read again|- <div>\n> F\n|01
+ROWS
+  # (c2c) a pair of fence lines inside a comment is an example, so an AC between them is none; a lone one hides nothing: the (UI) ACs the
+  # module reads, and the core's beside them where the row says so (the core reads no AC in a comment, and the module does outside a pair)
+  while IFS='|' read -r lz lzt cm core; do
+    lzt="${lzt//F/\`\`\`}"; printf -- "${lzt//AC/- [ ] AC}" > "$cf2"
+    _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(' '.join(sorted(a for a, _ in m.card_facts(open('$cf2').read())[0])))"
+    [ "$_dm_out" = "$cm" ] || cf "(c2c) $lz: the module reads the ACs '$_dm_out', want '$cm'"
+    [ "$core" = core ] || continue
+    c_ids="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; _qav_ac_ids "$(cat "$1")"' _ "$cf2" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+    [ "$c_ids" = "$cm" ] || cf "(c2c) $lz: the core reads the ACs '$c_ids', want '$cm'"
+  done <<'ROWS'
+a lone fence line in a comment above the ACs|<!-- paste it under\nF\n-->\n\nAC1 — (UI) a\nAC2 — (UI) b\n|AC1 AC2|core
+a fenced example in a comment|<!--\nF\nAC9 — (UI) x\nF\n-->\nAC1 — (UI) a\n|AC1|core
+a lone fence line in each of two comments|<!--\nF\n-->\nAC1 — (UI) a\n\n<!--\nF\n-->\n|AC1|core
+a fence line in an HTML block is text|<div>\nF\nAC1 — (UI) a\nF\n</div>\n|AC1|core
+another character closes no example|<!--\n~~~\nF\nAC9 — (UI) x\nF\n~~~\n-->\nAC1 — (UI) a\n|AC1|core
+a shorter run closes no example|<!--\nF`\nF\nAC9 — (UI) x\nF\nF`\n-->\nAC1 — (UI) a\n|AC1|core
+a run with an info string closes no example|<!--\nF\nF js\nAC9 — (UI) x\nF\n-->\nAC1 — (UI) a\n|AC1|core
+a code span opens no example|<!--\nF `x`\nAC1 — (UI) a\nF\n-->\n|AC1|
+ROWS
+  # (c2d) the (UI) AC a card's fence hides, as hidden_ac names it: fence line, id, AC line, the fence line an HTML block held, the closing
+  # line indented too far, the line that would open a fence in it (None for each it is not); the last rows are examples a fence holds whole, which are none
+  while IFS='|' read -r lz lzt cm; do
+    lzt="${lzt//F/\`\`\`}"; printf -- "${lzt//AC/- [ ] AC}" > "$cf2"
+    _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(*(m.hidden_ac(open('$cf2', newline='').read()) or ['none']))"
+    [ "$_dm_out" = "$cm" ] || cf "(c2d) $lz: hidden_ac says '$_dm_out', want '$cm'"
+  done <<'ROWS'
+a fence under a tag, split by a blank line|<div>\nF\n\nF\n</div>\n\nAC1 — (UI) a\nF\n|4 AC1 7 2 None None
+a commented diagram, split by its arrow|<!--\nF mermaid\nA --> B\nF\n-->\nAC1 — (UI) a\nF\n|4 AC1 6 2 None None
+the next pair of fence lines is inverted too|<div>\nF\n\nF\n\nF\nx\nF\nAC1 — (UI) a\nF\n|8 AC1 9 2 None None
+a pair inside the tag's block splits nothing|<div>\nF\nF\n\nF\nAC9 — (UI) x\nF\n|none
+a lone fence line in a comment splits nothing|<!-- c\nF\n-->\nF\nAC9 — (UI) x\nF\n|none
+a fence with an info string is its own|<div>\nF\n\nF js\nAC9 — (UI) x\nF\n|none
+a fence of another character is its own|<div>\nF\n\n~~~\nAC9 — (UI) x\n~~~\n|none
+a shorter fence is its own|<div>\nF`\n\nF\nAC9 — (UI) x\nF\n|none
+an example in a closed fence is none|F\nAC9 — (UI) x\nF\n|none
+a fence never closed|- a\n  F\nAC1 — (UI) a\nF\nAC2 — (UI) b\n|2 AC2 5 None None None
+a closing line indented too far, a later one closes|F\nx\n\tF\nAC1 — (UI) a\n\nF\ny\nF\n|1 AC1 4 None 3 None
+a closing line indented too far, and no other|F\nx\n    F\nAC1 — (UI) a\n|1 AC1 4 None 3 None
+an example that quotes an indented fence|F\n- a\n\n    F js\n    x\n    F\nAC9 — (UI) x\nF\n|none
+an example that quotes an indented fence with no info string|F\n- a\n\n    F\n    x\n    F\nAC9 — (UI) x\nF\n|none
+an example that quotes a shorter fence|F`\n    F\nAC9 — (UI) x\nF`\n|none
+an example in a tag, spaced|<details>\n<summary>x</summary>\n\nF\nAC9 — (UI) x\n\nAC8 — (UI) y\nF\n\n</details>\n\nAC1 — (UI) a\n|none
+an example indented in an item|- a\n\n  F\n  AC9 — (UI) x\n  F\nAC1 — (UI) a\n|none
+a closing line left out, the next fence has an info string|F\nx\n\nAC1 — (UI) a\n\nF js\ny\nF\n|1 AC1 4 None None 6
+a closing line left out, the last fence is the open one|F\nx\n\nAC1 — (UI) a\n\nF\ny\nF\n|8 AC1 4 None None None
+a closing line left out, a fence indented too far is after the AC|F\nx\n\nAC1 — (UI) a\n\n    F js\ny\nF\n|1 AC1 4 None None 6
+two lines indented too far, the second with an info string|F\nx\n    F\n    F js\nAC1 — (UI) a\nF\n|1 AC1 5 None 3 None
+an example whose quoted indented fence, with no info string, holds the AC|F\n    F\nAC9 — (UI) x\n    F\nF\n|none
+an indented line with an info string was not written to close|F\n    F js\nAC9 — (UI) x\nF\n|none
+an example whose quoted indented fence holds the AC|F\n    F js\nAC9 — (UI) x\n    F\nF\n|none
+an example that quotes an indented fence after the AC|F\nAC9 — (UI) x\n\n    F js\n    x\n    F\nF\n|none
+an example in a longer fence quotes a whole fence, the AC before it|F`\nAC9 — (UI) x\nF js\ny\nF\nF`\n|none
+an example in tildes quotes a whole fence, the AC before it|~~~\nAC9 — (UI) x\nF js\ny\nF\n~~~\n|none
+an example in a longer fence quotes a whole fence, the AC in it|F`\nF js\nAC9 — (UI) x\ny\nF\nF`\n|none
+an example in a longer fence quotes a whole fence, the AC after it|F`\nF js\ny\nF\nAC9 — (UI) x\nF`\n|none
+an example in tildes quotes a whole fence, the AC in it|~~~\nF js\nAC9 — (UI) x\ny\nF\n~~~\n|none
+an example in tildes quotes a whole fence, the AC after it|~~~\nF js\ny\nF\nAC9 — (UI) x\n~~~\n|none
+the same in a longer fence, with carriage returns|F`\r\nF js\r\nAC9 — (UI) x\r\nF\r\nAC8 — (UI) y\r\nF`\r\n|none
+the same in tildes, with carriage returns|~~~\r\nF js\r\nAC9 — (UI) x\r\nF\r\nAC8 — (UI) y\r\n~~~\r\n|none
+a closing line left out, with carriage returns|F\r\nx\r\n\r\nAC1 — (UI) a\r\n\r\nF js\r\ny\r\nF\r\n|1 AC1 4 None None 6
 ROWS
   # (c3) the line splitter: a line ends at a line feed, a carriage return or both and nowhere else, so a form feed, a vertical tab,
   # \x1c, U+0085 and U+2028 inside a line leave the line numbers alone (the fence on line 3 below opens there and nothing closes it)
@@ -6329,6 +6421,13 @@ case_a_fence_a_list_item_ended_before_it_closed_is_reported_with_its_cause_and_a
   _dm_line_has "$_dm_out" "FENCE" "requirements/PRD-004-lists.md:5: " || cf "(a) no FENCE line names the PRD and the line the fence opened on: $(_dm_brief 400)"
   _dm_line_has "$_dm_out" "FENCE" "list item" || cf "(b) the FENCE line does not name a list item that ends first as a cause: $(_dm_brief 400)"
   _dm_line_has "$_dm_out" "FENCE" "Next: close the fence, or indent every line of it to the item" || cf "(c) the FENCE line names no next action: $(_dm_brief 400)"
+  # (d) a fence right under a tag, with a blank line in it: its closing line opens one, though a later line closes that; (e) with a blank line after the tag, none
+  printf '# PRD-004 — Lists\n\n<details>\n```\na\n\nb\n```\n</details>\n\ntext\n\n```\nc\n```\n' > "$SB_WORK/requirements/PRD-004-lists.md"
+  _dm_py scripts/design/check-design-links.py
+  { _dm_line_has "$_dm_out" "FENCE" "requirements/PRD-004-lists.md:8: " && _dm_line_has "$_dm_out" "FENCE" "the fence line 4 opens none" && _dm_line_has "$_dm_out" "FENCE" "Next: put a blank line between the HTML tag and line 4"; } || cf "(d) no FENCE line names the fence line under the tag, the line that opens one instead and the route: $(_dm_brief 600)"
+  perl -0pi -e 's/<details>\n/<details>\n\n/' "$SB_WORK/requirements/PRD-004-lists.md"
+  _dm_py scripts/design/check-design-links.py
+  _dm_has "$_dm_out" "FENCE " && cf "(e) a blank line after the tag leaves the FENCE line: $(_dm_brief 400)"
   finish "$L"
   teardown
 }
