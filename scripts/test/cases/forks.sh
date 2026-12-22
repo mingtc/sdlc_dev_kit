@@ -1219,6 +1219,8 @@ case_forks_check_live_citation_exemption_has_edges() {
 #   (c) D-01 cited on a prose line under the same non-exact heading:      nothing counted
 #   (d) AC1 changed, D-01 not live:                                       counted
 #   (e) the AC bullets read as no line (ablation):                        (a) counts nothing
+#   (f) D-02, not live, cited only on a draft inside a comment, with D-01 live and with nothing live:  nothing counted
+#   (g) D-02 cited after the '-->' that closes a comment of several lines:  counted
 # RED FIRST: (a) fails on a reader that classifies a line by its heading.
 # =============================================================================
 case_forks_cited_ids_counts_a_changed_ac_bullet_whatever_its_heading() {
@@ -1261,7 +1263,13 @@ case_forks_cited_ids_counts_a_changed_ac_bullet_whatever_its_heading() {
   _fc_card '## Acceptance Criteria:' '- [ ] AC1 — one, per [decision: D-01].' 'No citation here.' > "$d/new.md"
   out="$(_fc_cited "$d/new.md" D-01 "$abl")"
   [ -z "$out" ] || cf "ABLATION FAILED — with no line read as an AC bullet the changed AC1 still counted [$out], so (a) is not attributable to the bullet read"
-  finish "forks: a changed or added AC bullet citing a live ruling counts under any heading or none, an unchanged one and a prose line do not, and the bullet read is ablation-proven"
+  _fc_card '## Acceptance Criteria' '- [ ] AC1 — one.' $'<!--\n- [ ] AC1 — draft [decision: D-02]\n-->' > "$d/new.md"
+  out="$(_fc_cited "$d/new.md" D-01)$(_fc_cited "$d/new.md" "")"
+  [ -z "$out" ] || cf "(f) a citation only a comment holds counted [$out], want nothing"
+  _fc_card '## Acceptance Criteria' '- [ ] AC1 — one.' $'<!--\nnote --> Per [decision: D-02].' > "$d/new.md"
+  out="$(_fc_cited "$d/new.md" D-01)"
+  [ "$out" = "D-02" ] || cf "(g) a citation after the close of a comment counted [$out], want [D-02]"
+  finish "forks: a changed or added AC bullet citing a live ruling counts under any heading or none, an unchanged one, a prose line and a citation inside a comment of several lines do not, and the bullet read is ablation-proven"
   teardown
 }
 
@@ -2166,17 +2174,20 @@ case_a_numbered_ac_list_is_compared_item_by_item() {
 # an AC's text takes its fences from the cut too, so it finds every AC the count finds:
 #   (a) a '```' in a '<div>' above the ACs, AC1 reworded, uncited: refused naming AC1 as changed;  (b) unchanged: lands;
 #   (c) reworded and cited: lands;  (d) a '```' in a comment above AC2, AC2 reworded: refused naming AC2;  (e) unchanged: lands.
-# An AC the count reads and the comparison cannot is refused, never read as new or unchanged (forks-ac-unread):
-#   (f) '<!-- c -->- [ ] AC1 — …', reworded: refused, with a Next: that moves what is before it;  (g) unchanged: refused too;
-#   (h) the todo copy held that line and the card's own line is fixed, uncited: refused, naming the todo copy, with a Next:
-#   to cite;  (i) the same, cited: lands.
-# RED FIRST: (a) and (d) land, AC1's and AC2's text read empty in both copies and so read as an AC added after todo/; (f), (g)
-# and (h) land for the same reason.
+# A checklist line a comment stands before is read from its '- [ ]' on, as the count reads it:
+#   (f) '<!-- c -->- [ ] AC1 — …', reworded: refused naming AC1;  (g) unchanged: lands;  (h) the comment moved to a line of
+#   its own and AC1 reworded: refused naming AC1;  (i) the same, cited: lands;  (j) a comment of several lines closed right
+#   before '- [ ] AC1', unchanged: lands;  (k) its '-->' moved to a line of its own, AC1 unchanged: lands, no ruling asked for;
+#   (l) a comment between '- [ ]' and the id, AC1 reworded: refused naming AC1.
+# An AC the count reads and the comparison does not is refused, never read as new or unchanged (forks-ac-unread). No card is
+# known to reach it, so the block reader is replaced:  (m) it reads nothing: refused;  (n) it reads nothing in the todo copy: refused.
+# RED FIRST: (a) and (d) land, AC1's and AC2's text read empty in both copies and so read as an AC added after todo/; (g), (j)
+# and (k) are refused as unread, (k) asking for a ruling though nobody changed AC1.
 # =============================================================================
 case_the_freeze_reads_the_fences_the_count_reads_and_refuses_an_ac_it_cannot_read() {
   cf_reset
   make_sandbox
-  local div com lead out
+  local div com lead stub out
   div="$(printf -- '<div>\n```\n</div>\n\n')"
   com="$(printf -- '- [ ] AC1 — x\n<!--\n```\n-->')"
   lead="$(printf -- '- [ ] AC2 — y\n<!-- c -->- [ ] AC1 — old')"
@@ -2191,14 +2202,27 @@ case_the_freeze_reads_the_fences_the_count_reads_and_refuses_an_ac_it_cannot_rea
   out="$(_ac_run "$com"$'\n- [ ] AC2 — old' "$com"$'\n- [ ] AC2 — old' - yes)"
   _ac_want e "$out" 0
   out="$(_ac_run "$lead" "$(printf -- '- [ ] AC2 — y\n<!-- c -->- [ ] AC1 — new')" - yes)"
-  _ac_want f "$out" 1 "lists AC1 among its acceptance criteria" "cannot be read" "Next: begin each of those lines"
+  _ac_want f "$out" 1 "of its own: AC1"
   out="$(_ac_run "$lead" "$lead" - yes)"
-  _ac_want g "$out" 1 "lists AC1 among its acceptance criteria"
+  _ac_want g "$out" 0
   out="$(_ac_run "$lead" "$(printf -- '- [ ] AC2 — y\n<!-- c -->\n- [ ] AC1 — new')" - yes)"
-  _ac_want h "$out" 1 "as it left its 'todo/' column" "listed AC1" "Next: put the register id"
+  _ac_want h "$out" 1 "of its own: AC1"
   out="$(_ac_run "$lead" "$(printf -- '- [ ] AC2 — y\n<!-- c -->\n- [ ] AC1 — new [decision: D-01]')" - yes)"
   _ac_want i "$out" 0
-  finish "the freeze compares every AC the count reads, past a fence-shaped line inside a '<div>' block or a comment, and refuses one it counts but cannot read, in the card or in its todo copy, with a Next: line"
+  out="$(_ac_run $'<!--\n- [ ] AC1 — draft\n-->- [ ] AC1 — a' $'<!--\n- [ ] AC1 — draft\n-->- [ ] AC1 — a' - yes)"
+  _ac_want j "$out" 0
+  out="$(_ac_run $'<!--\n- [ ] AC1 — draft\n-->- [ ] AC1 — a' $'<!--\n- [ ] AC1 — draft\n-->\n- [ ] AC1 — a' - yes)"
+  _ac_want k "$out" 0
+  out="$(_ac_run '- [ ] <!-- x -->AC1 — a' '- [ ] <!-- x -->AC1 — b' - yes)"
+  _ac_want l "$out" 1 "of its own: AC1"
+  stub="$SB_TMP/stub"; rm -rf "$stub"; mkdir -p "$stub"; cp -R "$REAL_SCRIPTS/lib" "$stub/lib"
+  printf '%s\n' '_qav_ac_bullet_block() { :; }' >> "$stub/lib/qa-gate.sh"
+  out="$(REAL_SCRIPTS="$stub" _ac_run '- [ ] AC1 — a' '- [ ] AC1 — a' - yes)"
+  _ac_want m "$out" 1 "lists AC1 among its acceptance criteria" "cannot be read" "Next: begin each of those lines"
+  printf '%s\n' '_qav_ac_bullet_block() { case "$1" in *"— old"*) : ;; *) printf new ;; esac; }' >> "$stub/lib/qa-gate.sh"
+  out="$(REAL_SCRIPTS="$stub" _ac_run '- [ ] AC1 — old' '- [ ] AC1 — new' - yes)"
+  _ac_want n "$out" 1 "as it left its 'todo/' column" "listed AC1" "Next: put the register id"
+  finish "the freeze compares every AC the count reads, past a fence-shaped line inside a '<div>' block or a comment and past a comment before its '- [ ]', and refuses one it counts but cannot read, in the card or in its todo copy, with a Next: line"
   teardown
 }
 
@@ -2213,7 +2237,7 @@ case_the_freeze_reads_the_fences_the_count_reads_and_refuses_an_ac_it_cannot_rea
 #   draft in the todo copy, AC1 reworded and its old line kept in a comment above it: refused.
 # A line the comment hides only part of is still read:
 #   (h) text after a comment on AC1's checklist line reworded: refused;  (i) text after the '-->' of a comment opened under
-#   AC1's line and closed on a later one, reworded: refused;  (j) '-->- [ ] AC1 — …', which the count reads: refused as unread.
+#   AC1's line and closed on a later one, reworded: refused;  (j) '-->- [ ] AC1 — …', which the count reads, reworded: refused.
 # RED FIRST: (a), (d), (f) and (g) land, the line in the comment read as AC1, and (e) is refused.
 # =============================================================================
 case_the_freeze_reads_no_checklist_line_inside_a_comment_and_still_reads_the_visible_ones() {
@@ -2239,7 +2263,7 @@ case_the_freeze_reads_no_checklist_line_inside_a_comment_and_still_reads_the_vis
   out="$(_ac_run $'- [ ] AC1 — real\n  more <!-- x\n  y --> tail a' $'- [ ] AC1 — real\n  more <!-- x\n  y --> tail b' - yes)"
   _ac_want i "$out" 1 "of its own: AC1"
   out="$(_ac_run $'<!--\n-->- [ ] AC1 — real a' $'<!--\n-->- [ ] AC1 — real b' - yes)"
-  _ac_want j "$out" 1 "lists AC1 among its acceptance criteria" "cannot be read"
+  _ac_want j "$out" 1 "of its own: AC1"
   finish "the freeze compares the AC a reader sees, never a draft of it inside a comment, nor takes that draft's citation, and still compares the visible text of a line a comment hides part of"
   teardown
 }
