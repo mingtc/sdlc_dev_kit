@@ -77,7 +77,10 @@ It joins the existing `supersedes: []` / `references: []` frontmatter fields.
   — that value is for a spec replaced whole. A `draft`, `approved` or `completed` spec can carry
   `superseded_in_part` entries and keep its status unchanged.
 - **It is a pointer, not a rewrite.** The entry names *where* to look; the reason and the new
-  conclusion live in the ruling itself, per § A.1. The spec's own prose is left alone.
+  conclusion live in the ruling itself, per § A.1. The spec's own prose is left alone but for one
+  optional line at the overtaken section or AC, a pointer too, restating nothing:
+  `Superseded in part: <issue-id>, <YYYY-MM-DD>.` (a `[decision: D-NN]` may stand for the issue id).
+  The list stays the index; the line warns the reader who opens the section and skips the frontmatter.
 - **Document it in three places** so a session cannot miss it: the spec-authoring role doc (where
   a ruling is authored — `.claude/roles/pm.md` in a stock installation), the spec template's
   frontmatter (where a new spec inherits it — `.claude/templates/PRD.template.md`), and this rule

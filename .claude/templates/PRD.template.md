@@ -29,7 +29,8 @@ superseded_in_part: []  # parts of THIS PRD a later ruling overturned — entrie
                         #   [<issue-id> → <section>], e.g. [<PREFIX>-356 → F2 § S3]
                         #   annotate IN THE SAME CHANGE as the ruling; orthogonal to status
                         #   (superseded in part is NOT status: superseded)
-                        #   the rule: process/doctrine/supersession.md
+                        #   one pointer line at the section may echo an entry, restating nothing
+                        #   the rule, and that line's shape: process/doctrine/supersession.md § A.2
 ---
 
 # PRD-NNN — <feature area name>

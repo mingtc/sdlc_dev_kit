@@ -95,7 +95,7 @@ CB_FULL=0
 for _a in "$@"; do
   case "$_a" in
     -h|--help)
-      echo "Usage: $(basename "$0") [--full]"
+      echo "Usage: $(basename "$0") [--full | --branch [<ref>]]"
       echo ""
       echo "Reports board drift. The arms and their letters are printed as it runs."
       echo ""
@@ -104,6 +104,12 @@ for _a in "$@"; do
       echo "each with its count and the source it read."
       echo ""
       echo "--full also reads each declared register's git history for a changed Ruling with no stamp."
+      echo ""
+      echo "--branch [<ref>] prints, in place of the report, what a landing of <ref> would refuse: the board"
+      echo "properties [d] [i] [l] [p] [q] [r] the trunk tip as last fetched lacks and the trunk with <ref> squash-merged"
+      echo "into it has, by the landing's own comparison (lib/qa-gate.sh kit_board_property_check), at <ref>@<sha>."
+      echo "<ref> defaults to the checkout's branch; a branch name is the LOCAL branch, as the landing reads it. It"
+      echo "runs only from a copy of scripts/ that is the trunk's, as the landing does. Nothing is fetched. It exits 0."
       echo ""
       echo "Environment it reads: KWT_REMOTE (the remote, default origin), DQ_FILE (arm [j]'s queue),"
       echo "CORPUS_FILE (arm [p]'s manifest), and CLAUDE_PROJECT_DIR (the project root, followed only"
@@ -115,15 +121,26 @@ for _a in "$@"; do
       exit 0 ;;
   esac
 done
-for _a in "$@"; do
+# --branch takes the next word as its <ref> unless that word starts with '-'; an empty <ref> is a usage error.
+CB_BRANCH=0; CB_BRANCH_REF=""; CB_BRANCH_GIVEN=0; _n=$#
+while [ "$_n" -gt 0 ]; do
+  _a="$1"; shift; _n=$((_n - 1))
   case "$_a" in
     --full) CB_FULL=1 ;;
+    --branch=*) CB_BRANCH=1; CB_BRANCH_GIVEN=1; CB_BRANCH_REF="${_a#--branch=}" ;;
+    --branch)
+      CB_BRANCH=1
+      if [ "$_n" -gt 0 ]; then case "$1" in -*) : ;; *) CB_BRANCH_GIVEN=1; CB_BRANCH_REF="$1"; shift; _n=$((_n - 1)) ;; esac; fi ;;
     *)
       echo "Error: unknown option: $_a" >&2
-      echo "  $(basename "$0") takes one option, --full (and --help); run it with no arguments for the folded report." >&2
+      echo "  $(basename "$0") takes one option, --full or --branch [<ref>] (and --help); run it with no arguments for the folded report." >&2
       exit 2 ;;   # exit-class: usage
   esac
 done
+if { [ "$CB_BRANCH_GIVEN" -eq 1 ] && [ -z "$CB_BRANCH_REF" ]; } || { [ "$CB_BRANCH" -eq 1 ] && [ "$CB_FULL" -eq 1 ]; }; then
+  echo "Error: --branch was given an empty <ref>, or beside --full. Name the revision (--branch=<ref>), or pass --branch alone for the checkout's branch." >&2
+  exit 2   # exit-class: usage
+fi
 
 # ── THE FOLDED REPORT (the default). The report below is written arm by arm, in letter order, and a
 #    session that reads it through the SessionStart hook is cut at a byte budget, so what prints first
@@ -149,7 +166,7 @@ done
 #    when its letter heads more than one section, so no letter is both printed and called quiet.
 #    scripts/hooks/session-start.sh keys on the folded line's lead, and keeps the lines above past its
 #    byte budget.
-if [ "$CB_FULL" -eq 0 ]; then
+if [ "$CB_FULL" -eq 0 ] && [ "$CB_BRANCH" -eq 0 ]; then
   cb_raw_rc=0
   export CB_FOLD_CHILD=1
   cb_raw="$("${BASH:-bash}" "${BASH_SOURCE[0]}" --full)" || cb_raw_rc=$?
@@ -238,8 +255,8 @@ KIT_QA_COMPLETE_THRESHOLD_DEFAULT=10
 # § Log rotation trigger, in BYTES: a few long lines carry real token weight at a small line
 # count. 32 KiB ≈ 8k tokens of session-start budget. Rotate with archive-progress.sh.
 PROGRESS_LOG_BYTE_THRESHOLD=32768
-# WHOLE-FILE size, a separate advisory threshold (10x the § Log one): the § Log arm stops at the
-# next "## " heading and cannot see the rest of the file. Reusing the § Log number would make this
+# WHOLE-FILE size, a separate advisory threshold (10x the § Log one): the § Log arm stops where
+# § Log ends (CB_LOG_DATED_H2, below) and cannot see the rest of the file. Reusing the § Log number would make this
 # arm red forever, and so ignored. It never sets `drift`.
 PROGRESS_WHOLE_FILE_BYTE_THRESHOLD=327680
 # THE REPORT'S TIME BUDGET: REPORT_BUDGET_FILES more tracked files add at most REPORT_BUDGET_SECONDS
@@ -322,6 +339,10 @@ cb_staged() { [ -n "$CB_STAGE_DIR" ] || return 1; case "$1" in "$CB_STAGE_DIR"/*
 # script; REPO_ROOT may name another tree). It also declares § Log's heading, which arms
 # c and n read. A load failure is a recorded skip, never an
 # exit (the one exit 2 is the usage error above).
+# § Log ENDS, for arms c and n alike and at the same Log boundary as archive-progress.sh, at the next `## `
+# heading that is not a dated entry: an entry written a level up (`## YYYY-MM-DD`) is still in the Log.
+CB_LOG_DATED_H2='^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+
 CB_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)/lib"
 CB_LIVED_LIB_ERR=""
 # shellcheck source=lib/lived-probe.sh
@@ -517,6 +538,106 @@ else
   CB_SRC_LABEL="WORKING TREE on $(cb_head_label "$REPO_ROOT") (no $CB_REMOTE/${CB_TRUNK:-<unresolved trunk>} ref)"
 fi
 
+
+# ── --branch [<ref>]: THE LANDING'S OWN COMPARISON, before the landing, in place of the report. The function is
+#    lib/qa-gate.sh's kit_board_property_check, called as finish-pr.sh calls it: the trunk tip is the baseline, <ref>
+#    is squash-merged into it in a scratch worktree, and only a finding it adds is refused. Its answer is printed as
+#    it came; a refusal is printed, not made (exit 0, and no refusal record: kit_progress is unset in the subshell).
+#    A branch name is the LOCAL branch (lib/branch-rev.sh, `-`), as the landing reads it; any other revision is read
+#    as git names it. No card is named, so the landing's own move of the card is not applied. It runs only from a copy
+#    of scripts/ the landing would run from: every file the landing holds (finish-pr.sh's _held_files, read from the
+#    trunk's copy, never restated here) must equal the trunk ref's, as the landing's lander-not-trunk-copy test reads
+#    them; otherwise this copy's answer is not the landing's, and it says so instead of answering.
+# cbb_held_off — prints " scripts/<f>" for each held file that differs from $CB_REF's; returns 1 when the list
+# cannot be read (or this copy's scripts/lib is not there to compare).
+cbb_held_off() {
+  local list f sd
+  sd="$(cd "$CB_LIB_DIR/.." 2>/dev/null && pwd)" || return 1
+  list="$(git -C "$REPO_ROOT" show "$CB_REF:scripts/finish-pr.sh" 2>/dev/null | awk '/^_held_files="$/ { f = 1; next } f && /^"$/ { exit } f { print }')"
+  [ -n "$list" ] || return 1
+  for f in $list; do
+    if git -C "$REPO_ROOT" cat-file -e "$CB_REF:scripts/$f" 2>/dev/null; then
+      [ -e "$sd/$f" ] && git -C "$REPO_ROOT" show "$CB_REF:scripts/$f" 2>/dev/null | cmp -s - "$sd/$f" 2>/dev/null \
+        || printf ' scripts/%s' "$f"
+    elif [ -e "$sd/$f" ]; then   # here, and not on the trunk
+      printf ' scripts/%s' "$f"
+    fi
+  done
+}
+if [ "$CB_BRANCH" -eq 1 ]; then
+  trap 'rm -f "${CB_BP_FAIL:-}" "${CB_RD_FAIL:-}" 2>/dev/null' EXIT   # made above, before cb_cleanup's trap is set
+  cbb_name="${CB_BRANCH_REF:-$(git -C "$REPO_ROOT" symbolic-ref -q --short HEAD 2>/dev/null || true)}"
+  cbb_sha=""; cbb_off=""
+  if ! command -v kit_card_branch_rev >/dev/null 2>&1; then
+    :   # said below: the landing resolves a branch name through lib/branch-rev.sh
+  elif [ -n "$cbb_name" ] && cbb_ref="$(kit_card_branch_rev "$REPO_ROOT" "$cbb_name" -)"; then
+    cbb_sha="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${cbb_ref}^{commit}" 2>/dev/null || true)"
+  elif [ -n "$CB_BRANCH_REF" ]; then
+    cbb_sha="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${CB_BRANCH_REF}^{commit}" 2>/dev/null || true)"
+  fi
+  echo "board at a branch — what a landing would refuse, by its own comparison (lib/qa-gate.sh kit_board_property_check); reports only, nothing is fetched or landed:"
+  if [ -z "$cbb_name" ]; then
+    echo "      ⚠ DID NOT RUN — the checkout is $(cb_head_label "$REPO_ROOT"), not a branch, and no <ref> was given. Next: ./scripts/check-board.sh --branch <branch>"
+  elif ! command -v kit_card_branch_rev >/dev/null 2>&1; then
+    echo "      ⚠ DID NOT RUN — scripts/lib/branch-rev.sh did not load, and the landing reads '${cbb_name}' through it"
+  elif [ -z "$cbb_sha" ]; then
+    echo "      ⚠ DID NOT RUN — '${cbb_name}' names no commit here; a branch name is read as the LOCAL branch, as the landing reads it. Next: git fetch ${CB_REMOTE} '${cbb_name}:${cbb_name}' and re-run, or read the pushed tip: ./scripts/check-board.sh --branch ${CB_REMOTE}/${cbb_name}"
+  elif [ "$CB_SRC_KIND" != ref ]; then
+    echo "      ⚠ DID NOT RUN — no ${CB_REMOTE}/${CB_TRUNK:-<trunk>} ref to compare with, and a landing compares with nothing else  (read from: $CB_SRC_LABEL)"
+  elif ! cbb_off="$(cbb_held_off)"; then
+    if [ ! -d "$CB_LIB_DIR" ]; then
+      echo "      ⚠ DID NOT RUN — this copy's scripts/lib was not found, so it cannot be compared with ${CB_REF}'s, and the landing runs only from a copy that is the trunk's"
+    else
+      echo "      ⚠ DID NOT RUN — the landing's list of the files it holds could not be read from ${CB_REF}:scripts/finish-pr.sh, and this copy of scripts/ is held to it"
+    fi
+  elif [ -n "$cbb_off" ]; then
+    echo "      ⚠ DID NOT RUN — this copy of scripts/ is not ${CB_TRUNK}'s: these differ from ${CB_REF} (changed on this branch or locally, or older than the trunk's):${cbb_off}"
+    echo "        The landing refuses to run from such a copy (lander-not-trunk-copy), and this comparison is sourced from it, so its answer would not be the landing's."
+    echo "        Next: run it from a checkout of ${CB_TRUNK}, freshly pulled: git switch ${CB_TRUNK} && git pull --ff-only && ./scripts/check-board.sh --branch ${cbb_name}"
+  elif [ ! -f "$CB_LIB_DIR/qa-gate.sh" ] || [ ! -f "$CB_LIB_DIR/refuse.sh" ]; then
+    echo "      ⚠ DID NOT RUN — scripts/lib/qa-gate.sh or refuse.sh is missing, and the comparison is theirs"
+  else
+    echo "      ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") onto $CB_SRC_LABEL (as last fetched)"
+    case "$CB_TRUNK_SRC" in GUESSED*) echo "      trunk: $CB_TRUNK_SRC" ;; esac
+    cbb_rc=0
+    # NO TRACE: the function's scratch goes under a directory of this run's own (TMPDIR; made from a template,
+    # since macOS mktemp -d without one ignores TMPDIR), which the EXIT trap reaps however the run ends: every
+    # worktree registered under it is removed, then the directory. Bash runs that trap when TERM or HUP ends the
+    # subshell too; an INT (Ctrl-C) may end only the step it lands in (bash 3.2 does), and the function runs on to its
+    # own cleanup.
+    # Its cleanup's bare `git worktree prune` would also drop a registration of the user's whose directory is gone,
+    # so it is skipped here; this reap prunes only when a removal of its own failed. The body is a function, called
+    # inside the command substitution (the subshell its trap and exits belong to): bash 3.2 cannot parse a `case`
+    # written inside $( ).
+    cbb_compare() {
+      cbb_tmp="$(mktemp -d "${TMPDIR:-/tmp}/check-board-branch.XXXXXX" 2>/dev/null)" || { echo "no scratch directory could be made"; exit 70; }   # exit-class: internal
+      cbb_tmp="$(cd "$cbb_tmp" && pwd -P)"
+      export TMPDIR="$cbb_tmp"   # before the trap: the reap takes only what is under this run's own directory
+      cbb_reap() {
+        local w left=0
+        while IFS= read -r w; do
+          case "$w" in "worktree $cbb_tmp"/*) command git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || left=1 ;; esac
+        done < <(command git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
+        rm -rf "$cbb_tmp" 2>/dev/null
+        [ "$left" -eq 0 ] || command git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1
+      }
+      trap cbb_reap EXIT
+      git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
+      { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
+      unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha"
+    }
+    cbb_out="$(cbb_compare 2>&1)" || cbb_rc=$?
+    printf '%s\n' "$cbb_out" | sed 's/^/      /'
+    if [ "$cbb_rc" -eq 1 ]; then
+      echo "      ⚠ a landing of ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") would be REFUSED for what the lines above name"
+    elif [ "$cbb_rc" -eq 0 ] && grep -q '^BOARD_PROPERTY_CHECK: PASS' <<< "$cbb_out"; then
+      echo "      ✓ no board finding this branch adds"
+    else
+      echo "      ⚠ the comparison did not run, for what the lines above name, so this is not a pass"
+    fi
+  fi
+  exit 0
+fi
 
 # CB_TREE is the directory the board-reading arms walk. For a ref, one checkout of the ref into a temp
 # dir: a `git show` per file would break the time budget on a large board.
@@ -773,7 +894,7 @@ fi
 
 # ---------------------------------------------------------------------------
 # (c) progress.md size — two distinct readings, so a ✓ on one is never read as the other:
-#       • § Log SLICE: bytes from "## Log" to the next "## " heading (or EOF); sets drift.
+#       • § Log SLICE: bytes from "## Log" to the next undated "## " heading (or EOF); sets drift.
 #       • WHOLE FILE: total bytes against its own threshold; advisory, never sets drift.
 # ---------------------------------------------------------------------------
 echo
@@ -784,8 +905,8 @@ if [ -f "$pmd" ]; then
     echo "[c] progress.md § Log SLICE: THIS CHECK DID NOT RUN — ${CB_LIVED_LIB_ERR:-scripts/lib/lived-probe.sh declares no KIT_LOG_HEADING_ERE}, and that file declares the '## Log' heading  (skipped) — $(cb_src)"
   elif grep -qE "$KIT_LOG_HEADING_ERE" "$pmd"; then
     cb_rd_begin
-    logbytes="$(cb_awk -v re="$KIT_LOG_HEADING_ERE" '
-      /^##[[:space:]]/ { if (inlog) exit; if ($0 ~ re) inlog=1 }
+    logbytes="$(cb_awk -v re="$KIT_LOG_HEADING_ERE" -v dh="$CB_LOG_DATED_H2" '
+      /^##[[:space:]]/ && $0 !~ dh { if (inlog) exit; if ($0 ~ re) inlog=1 }
       inlog { print }
     ' "$pmd" | wc -c | tr -d ' ')"
     if cb_rd_dead; then
@@ -2556,7 +2677,8 @@ fi
 # BEGIN kit-feedback arm — `process/MANUAL.md` § Kit feedback
 # ---------------------------------------------------------------------------
 # (n) KIT-FEEDBACK LINE — under `kit-feedback: auto` (a missing setting reads as auto), whether the
-#      NEWEST dated `## Log` entry ends with a `kit-feedback:` OR a `kit-finding:` line — a
+#      NEWEST dated `## Log` entry (the last `### ` or `## ` dated heading before § Log ends; its line is
+#      printed, and dated headings left after an undated `## ` are named) ends with a `kit-feedback:` OR a `kit-finding:` line — a
 #      dispatched leg's own entry correctly carries only the latter (MANUAL § Kit feedback, M1;
 #      the orchestrator writes `kit-feedback:` at M4). Reported, never refused: the line records
 #      that the questions were asked, not that the answers are true, so a gate would only teach
@@ -2582,19 +2704,24 @@ case "$n_set" in
     elif [ -z "${KIT_LOG_HEADING_ERE:-}" ]; then
       echo "      THIS CHECK DID NOT RUN — ${CB_LIVED_LIB_ERR:-scripts/lib/lived-probe.sh declares no KIT_LOG_HEADING_ERE}, and that file declares the '## Log' heading  (skipped)"
     else
-      # The NEWEST dated entry: the last `### YYYY-MM-DD` block under `## Log` (entries are appended).
-      n_entry="$(cb_awk -v re="$KIT_LOG_HEADING_ERE" '
-          $0 ~ re { inlog = 1; next }
-          inlog && /^##[[:space:]]/ && !/^###/ { inlog = 0 }
-          inlog && /^###[[:space:]]+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { buf = ""; have = 1 }
+      # The NEWEST dated entry: the last dated `### ` (or `## `) block in § Log (entries are appended). The first
+      # line out is <its line>|<dated headings after § Log ends>|<the last of them>|<the ending line>|<its text>.
+      n_entry="$(cb_awk -v re="$KIT_LOG_HEADING_ERE" -v dh="$CB_LOG_DATED_H2" '
+          function dated() { return $0 ~ /^###[[:space:]]+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ || $0 ~ dh }
+          !inlog && !done && $0 ~ re { inlog = 1; next }
+          inlog && /^##[[:space:]]/ && $0 !~ dh { inlog = 0; done = 1; endl = NR; endh = $0; next }
+          inlog && dated() { buf = ""; have = 1; at = NR }
           inlog && have { buf = buf $0 "\n" }
-          END { printf "%s", buf }' "$CB_TREE/progress.md" 2>/dev/null || true)"
+          done && dated() { after++; last = NR }
+          END { printf "%d|%d|%d|%d|%s\n%s", at, after, last, endl, endh, buf }' "$CB_TREE/progress.md" 2>/dev/null || true)"
+      IFS='|' read -r n_at n_after n_last n_endl n_endh <<< "${n_entry%%$'\n'*}"
+      case "$n_entry" in *$'\n'*) n_entry="${n_entry#*$'\n'}" ;; *) n_entry="" ;; esac
       if cb_rd_dead; then
         cb_rd_say "      "
       elif [ -z "$n_entry" ]; then
         echo "      no session entry yet — nothing to check"
       else
-        n_head="$(printf '%s\n' "$n_entry" | sed -n '1s/^###[[:space:]]*//p')"
+        n_head="$(printf '%s\n' "$n_entry" | sed -n '1s/^###*[[:space:]]*//p')"
         # A DISPATCHED LEG'S OWN ENTRY correctly carries `kit-finding:`, never `kit-feedback:`
         # (MANUAL § Kit feedback, M1: "A dispatched leg writes no entry. It puts one
         # `kit-finding: …` line…"; the ORCHESTRATOR writes `kit-feedback:` at M4). Either line
@@ -2603,10 +2730,13 @@ case "$n_set" in
         n_line="$(printf '%s\n' "$n_entry" | grep -E '^[[:space:]]*([-*][[:space:]]+)?`?(kit-feedback|kit-finding):' | tail -n 1 || true)"
         if [ -n "$n_line" ]; then
           n_line="$(printf '%s' "$n_line" | sed -E 's/^[[:space:]]*([-*][[:space:]]+)?`?//; s/`[[:space:]]*$//')"
-          echo "      newest entry ($n_head): $n_line"
+          echo "      newest entry at progress.md:$n_at ($n_head): $n_line"
         else
-          echo "      ⚠ the newest session entry ($n_head) has no kit-feedback: (or, from a dispatched leg, kit-finding:) line — the session-close questions (MANUAL § Kit feedback, M2) end with one"
+          echo "      ⚠ the newest session entry at progress.md:$n_at ($n_head) has no kit-feedback: (or, from a dispatched leg, kit-finding:) line — the session-close questions (MANUAL § Kit feedback, M2) end with one"
         fi
+      fi
+      if ! cb_rd_dead && [ "${n_after:-0}" -gt 0 ]; then
+        echo "      note: $n_after dated heading(s) after '$n_endh' at progress.md:$n_endl (the last at progress.md:$n_last) are outside § Log, which ends at that undated '## ' heading here, in [c] and at the same Log boundary as ./scripts/archive-progress.sh; if they are session entries, move that section below them"
       fi
     fi ;;
   *)

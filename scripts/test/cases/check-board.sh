@@ -1926,10 +1926,13 @@ case_check_board_reads_the_configured_archive_threshold() {
 # shipped reader now reads KIT_LOG_HEADING_ERE from scripts/lib/lived-probe.sh. The census holds
 # the shipped scripts to that one declaration; each reader is then driven over a `## Logistics`
 # section before § Log and a `## Login notes` section after it, each carrying a dated `###`.
+# (6) the lived probe itself (kit_lived_signals, which kit-init and arm [g] read) ends § Log where [c] does: a Log
+# whose first entry is a `## YYYY-MM-DD` heading, with nothing above it, is a Log with entries; an undated `## `
+# right after the heading still ends it (the control).
 # =============================================================================
 case_log_heading_is_one_bounded_declaration() {
   cf_reset
-  local L="§ Log's heading is declared once and bounded: kit-init, check-board arms c and n, setup.sh and archive-progress.sh each skip a '## Logistics' and a '## Login notes' section"
+  local L="§ Log's heading is declared once and bounded: kit-init, check-board arms c and n, setup.sh and archive-progress.sh each skip a '## Logistics' and a '## Login notes' section, and the lived probe reads a Log that opens with a dated '## ' entry"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
@@ -1972,7 +1975,7 @@ case_log_heading_is_one_bounded_declaration() {
   out="$(cb_run)"
   printf '%s\n' "$out" | grep '^\[c\] progress.md § Log SLICE: .*✓' >/dev/null \
     || cf "(arm c) § Log was not measured as the small section it is: $(printf '%s\n' "$out" | grep '^\[c\]' | tr '\n' '|')"
-  printf '%s\n' "$out" | grep 'newest entry (2026-01-02 \[Dev\] a session): kit-feedback: none' >/dev/null \
+  printf '%s\n' "$out" | grep 'newest entry at progress.md:[0-9]* (2026-01-02 \[Dev\] a session): kit-feedback: none' >/dev/null \
     || cf "(arm n) the newest § Log entry was not the one read: $(printf '%s\n' "$out" | grep -A3 '^\[n\]' | tr '\n' '|')"
 
   # ── (4) setup.sh: a progress.md whose only heading is `## Logistics` has no § Log.
@@ -1997,6 +2000,18 @@ case_log_heading_is_one_bounded_declaration() {
     && cf "(archive-progress) a section beside § Log was moved into the history chunk"
   grep -qxF '## Logistics' "$R/progress.md" && grep -qxF '## Login notes' "$R/progress.md" \
     || cf "(archive-progress) progress.md lost a section beside § Log"
+
+  # ── (6) the lived probe: a Log whose first entry is written a level up.
+  local T="$SB_TMP/lived-h2" sig
+  mkdir -p "$T" || _fixture_die "case_log_heading_is_one_bounded_declaration: could not make $T"
+  printf '# progress.md\n\n## Log\n\n## 2026-01-02 [Dev] a session\n- kit-feedback: none\n' > "$T/progress.md"
+  sig="$( . "$lib" && kit_lived_signals "$T" 'KIT-NO-SUCH-MARK' todo 2>&1 )"
+  printf '%s\n' "$sig" | grep -E '^log\|[1-9][0-9]*$' >/dev/null \
+    || cf "(lived probe) a Log whose first entry is a dated '## ' heading counted no entries, so the tree reads as not started: '$(printf '%s' "$sig" | tr '\n' '|')'"
+  printf '# progress.md\n\n## Log\n\n## Notes\n- a note, not an entry\n' > "$T/progress.md"
+  sig="$( . "$lib" && kit_lived_signals "$T" 'KIT-NO-SUCH-MARK' todo 2>&1 )"
+  printf '%s\n' "$sig" | grep '^log|' >/dev/null \
+    && cf "(lived probe, control) an undated '## ' right after the heading did not end the Log: '$(printf '%s' "$sig" | tr '\n' '|')'"
 
   finish "$L"
   teardown
@@ -3383,6 +3398,13 @@ case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused()
 #   (7) a FRESH kit-init completes with the arm in the report: the ⚠ condition cannot coexist with
 #       a fresh install (a dated progress.md entry is a lived signal, which kit-init refuses — also
 #       asserted here), so the install meets the arm's no-entry branch and must stay COMPLETE.
+#   (8) a dated `## YYYY-MM-DD` heading among the `### ` entries → the Log goes on past it (archive-progress.sh's
+#       reading), and the newest `### ` after it is read and named with its line
+#   (9) an undated `## ` heading ends the Log → the entry before it is read, and the dated ones after it are named,
+#       in a note without a ⚠: a sibling section (`## Login notes`) may hold dated headings of its own
+#   (10) [c]'s § Log SLICE is the same span: past a dated `## `, not past an undated one (the control)
+#   (11) archive-progress.sh's rotation-due check measures that span too: on (10)'s file, a cut that matches
+#        nothing reports the § Log byte count [c] reports, so it cannot read "under threshold" where [c] reads over
 # =============================================================================
 _kf_board() {  # <PROJECT.md setting line or ""> <progress.md Log body> — writes, publishes, runs
   make_sandbox
@@ -3473,7 +3495,47 @@ case_kit_feedback_line_is_reported_not_refused() {
     teardown
   fi
 
-  finish "check-board's kit-feedback arm reports the newest entry's line (1), reports a missing one without moving the verdict (2), skips off (3), reads a missing setting as auto out loud (4), has nothing to check before the first entry (5), is dropped by kit-init's own extracted filter (6), and a fresh install still completes (7)"
+  # (8) a dated `## ` entry among the `### ` ones does not end § Log, as the rotation reads it: the newest is
+  #     the `### ` after it, named with its line. The two older entries carry the line, the newest none.
+  _kf_board "$auto" "$(printf '### 2026-01-01\n\n- [Dev] older.\n- `kit-feedback: none`\n\n## 2026-01-02 written a level up\n\n- [Dev] stray.\n- `kit-feedback: none`\n\n### 2026-01-03\n\n- [Dev] newest, no line.\n')"
+  printf '%s\n' "$_kf_sec" | grep '⚠' | grep -F 'progress.md:15 (2026-01-03) has no kit-feedback:' >/dev/null \
+    || cf "(8) a dated '## ' heading ended the Log: the newest entry (progress.md:15, 2026-01-03, no line) was not the one read: ${_kf_one:-no section}"
+  teardown
+  # (9) an undated `## ` ends § Log, for this arm and the rotation alike; the dated entries after it are named.
+  _kf_board "$auto" "$(printf '### 2026-01-01\n\n- [Dev] older.\n- `kit-feedback: none`\n\n## Notes\n\nloose text\n\n### 2026-01-03\n\n- [Dev] newest, no line.\n')"
+  printf '%s\n' "$_kf_sec" | grep -F 'newest entry at progress.md:5 (2026-01-01): kit-feedback: none' >/dev/null \
+    || cf "(9) the entry read before an undated '## ' was not named with its line: ${_kf_one:-no section}"
+  printf '%s\n' "$_kf_sec" | grep -F "'## Notes' at progress.md:10" | grep -F 'progress.md:14' >/dev/null \
+    || cf "(9) the dated entry after the undated '## Notes' that ends the Log was not named: ${_kf_one:-no section}"
+  printf '%s\n' "$_kf_sec" | grep '⚠' | grep -F '## Notes' >/dev/null \
+    && cf "(9) a section after the Log was flagged with a ⚠ (a sibling section may hold dated headings): $_kf_one"
+  teardown
+  # (10) [c] reads the same § Log: the bytes after a dated `## ` count toward the rotation threshold;
+  #      after an undated one they do not (the control).
+  local big
+  big="$(awk 'BEGIN { for (i = 0; i < 700; i++) print "- [Dev] a line of filler that makes the Log long enough to rotate." }')"
+  _kf_board "$auto" "$(printf '### 2026-01-01\n\n- old.\n\n## 2026-01-02 a level up\n\n%s\n' "$big")"
+  printf '%s\n' "$_kf_out" | grep -E '^\[c\] progress.md § Log SLICE: [0-9]+ / [0-9]+ bytes  ⚠ over' >/dev/null \
+    || cf "(10) [c] stopped at a dated '## ' heading, so the entries after it are not counted: $(printf '%s\n' "$_kf_out" | grep '^\[c\] progress.md § Log SLICE')"
+  # (11) the same file through archive-progress.sh, with a cut that matches nothing: both byte counts agree.
+  local R="$SB_TMP/ap-dated" ap rc cbytes abytes
+  mkdir -p "$R/progress/history" && cp "$SB_WORK/progress.md" "$R/progress.md" || _fixture_die "${FUNCNAME[0]}: could not copy (10)'s progress.md"
+  rc=0; ap="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone m --before 2000-01-01 2>&1 )" || rc=$?
+  cbytes="$(printf '%s\n' "$_kf_out" | sed -n 's/^\[c\] progress.md § Log SLICE: \([0-9][0-9]*\) .*/\1/p' | head -1)"
+  abytes="$(printf '%s\n' "$ap" | sed -n -e 's/.*§ Log measures \([0-9][0-9]*\) .*/\1/p' -e 's/.*§ Log is \([0-9][0-9]*\) .*/\1/p' | head -1)"
+  [ -n "$cbytes" ] && [ -n "$abytes" ] \
+    || _control_did_not_run "read both byte counts ([c]: '${cbytes}'; archive-progress.sh exited $rc: $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300))"
+  [ "$cbytes" = "$abytes" ] \
+    || cf "(11) archive-progress.sh measures § Log at ${abytes} bytes where [c] measures ${cbytes}: $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300)"
+  [ "$rc" -eq 3 ] && printf '%s\n' "$ap" | grep -F 'A ROTATION IS STILL DUE' >/dev/null \
+    || cf "(11) a cut matching nothing on a Log over the threshold did not say a rotation is still due (rotation-due-nothing-matched, exit 3; it exited $rc): $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300)"
+  teardown
+  _kf_board "$auto" "$(printf '### 2026-01-01\n\n- old.\n\n## Notes\n\n%s\n' "$big")"
+  printf '%s\n' "$_kf_out" | grep -E '^\[c\] progress.md § Log SLICE: [0-9]+ / [0-9]+ bytes  ✓' >/dev/null \
+    || _control_did_not_run "show [c] stops at an undated '## ' heading (it read: $(printf '%s\n' "$_kf_out" | grep '^\[c\] progress.md § Log SLICE'))"
+  teardown
+
+  finish "check-board's kit-feedback arm reports the newest entry's line (1), reports a missing one without moving the verdict (2), skips off (3), reads a missing setting as auto out loud (4), has nothing to check before the first entry (5), is dropped by kit-init's own extracted filter (6), a fresh install still completes (7), reads past a dated '## ' entry to the newest, naming its line (8), names the dated entries an undated '## ' leaves outside the Log (9), and [c] (10) and archive-progress.sh's rotation-due check (11) measure the same Log"
 }
 
 # =============================================================================
@@ -4193,7 +4255,7 @@ case_check_board_arm_n_accepts_kit_finding() {
 
   # (1)
   _kf_board '' "$(printf "$e_finding")"
-  printf '%s\n' "$_kf_sec" | grep -F 'newest entry (2026-01-03): kit-finding:' >/dev/null \
+  printf '%s\n' "$_kf_sec" | grep -F 'newest entry at progress.md:5 (2026-01-03): kit-finding:' >/dev/null \
     || cf "(1) a leg's kit-finding:-only entry was not reported as its newest-entry line: ${_kf_one:-no section}"
   printf '%s\n' "$_kf_sec" | grep '⚠' >/dev/null \
     && cf "(1) a leg's kit-finding:-only entry was flagged as missing a kit-feedback: line: $_kf_one"

@@ -818,6 +818,143 @@ case_board_property_report_and_refusal_share_one_implementation() {
 }
 
 # =============================================================================
+# CASE — check-board.sh --branch [<ref>] PRINTS, BEFORE THE LANDING, THE FINDINGS THE LANDING WOULD REFUSE.
+# The trunk already carries one dangling citation (D-55); a branch adds another (D-57). The landing's own
+# comparison (lib/qa-gate.sh kit_board_property_check) refuses only the new one, so the report names D-57
+# at <branch>@<sha> and not D-55 as new; it lands nothing, writes no refusal record and exits 0.
+#   (a) --branch <ref>: the new finding at <branch>@<sha>, ⚠, exit 0, nothing landed, no record
+#   (b) --branch alone, on the branch: the checkout's own branch is read the same way
+#   (c) a branch with no new finding: the landing's PASS line, no ⚠, D-55 counted as already on the trunk
+#   (d) a <ref> that names no commit: said, with the route, exit 0; `--branch=` is a usage error (exit 2)
+#   (e) it runs only from the trunk's copy of scripts/, as the landing does: a line planted in the checkout's
+#       lib/qa-gate.sh and not committed is a copy the landing refuses (lander-not-trunk-copy), so it says it did not
+#       run, names the file and the route, and the line never runs; the same line on the trunk makes the copies match,
+#       and the comparison runs and prints it: it IS the landing's function
+#   (f) the default read is unchanged: no BOARD_PROPERTY_CHECK line
+#   (g) it leaves no trace: `git worktree list` (a stale entry of the user's included, which a bare prune would drop),
+#       `git status`, every ref and TMPDIR are as before, for a refused branch and a clean one
+#   (h) interrupted (INT, then TERM, to its process group) while the landing's scratch worktree exists: the same holds
+# =============================================================================
+case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
+  cf_reset
+  make_sandbox
+  _bpf_seed_requirements
+  printf 'See [decision: D-55].\n' > "$SB_WORK/docs/old.md"
+  publish_sandbox
+  local id="$SB_PREFIX-793" idc="$SB_PREFIX-794" out rc sha br="feature/$SB_PREFIX-793-new" brc="feature/$SB_PREFIX-794-clean"
+  _bpf_begin "$id" new
+  printf 'See [decision: D-57].\n' > "$SB_WORK/docs/new.md"
+  _bpf_end "$id" new
+  _bpf_begin "$idc" clean
+  printf 'No citation here.\n' > "$SB_WORK/docs/clean.md"
+  _bpf_end "$idc" clean
+  sha="$(git -C "$SB_WORK" rev-parse --short "$br")"
+  _cbb() { ( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh "$@" 2>&1 ); }
+  # _cbb_trunk <what> — the checkout's lib/qa-gate.sh, as planted, committed to the trunk and pushed, so the trunk's copy is it
+  _cbb_trunk() {
+    git -C "$SB_WORK" add scripts/lib/qa-gate.sh >/dev/null 2>&1 && sbcommit -q -m "[PM] $1" >/dev/null 2>&1 \
+      && git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 && git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1 \
+      || _fixture_die "${FUNCNAME[1]}: could not put lib/qa-gate.sh on the trunk ($1)"
+  }
+
+  # (a)
+  rc=0; out="$(_cbb --branch "$br")" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) check-board.sh --branch exited $rc, wanted 0: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "$br@$sha" >/dev/null || cf "(a) the report does not name $br@$sha: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'D-57' >/dev/null || cf "(a) the new finding (docs/new.md cites D-57) is not printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'D-55' >/dev/null && cf "(a) the trunk's own finding (D-55) is printed as new: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep '⚠' >/dev/null || cf "(a) a new finding carries no ⚠: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "BP-$id.txt" && cf "(a) the report landed the branch"
+  [ -z "$(ls -A "$SB_TMP/rec-cbb" 2>/dev/null)" ] || cf "(a) the report wrote a refusal record: $(cat "$SB_TMP/rec-cbb"/* 2>/dev/null | cut -c1-200)"
+
+  # (b)
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not check out $br"
+  out="$(_cbb --branch)"
+  printf '%s\n' "$out" | grep -F "$br@$sha" >/dev/null && printf '%s\n' "$out" | grep -F 'D-57' >/dev/null \
+    || cf "(b) --branch alone on $br did not read it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+
+  # (c)
+  out="$(_cbb --branch "$brc")"
+  printf '%s\n' "$out" | grep -F 'BOARD_PROPERTY_CHECK: PASS' >/dev/null \
+    || cf "(c) a branch with no new finding did not print the landing's PASS line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep '⚠' >/dev/null && cf "(c) a branch with no new finding printed a ⚠: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+
+  # (d)
+  rc=0; out="$(_cbb --branch no-such-branch)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) an unresolved <ref> exited $rc, wanted 0 (a report): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep '⚠' | grep -F "'no-such-branch'" | grep -F 'names no commit' >/dev/null \
+    || cf "(d) an unresolved <ref> was not said: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  rc=0; out="$(_cbb --branch=)" || rc=$?
+  [ "$rc" -eq 2 ] || cf "(d) --branch= exited $rc, wanted 2 (usage): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+
+  # (e)
+  _plant_in_function "$SB_WORK/scripts/lib/qa-gate.sh" kit_board_property_check 'echo "PLANTED-IN-THE-LANDING-CHECK"' "${FUNCNAME[0]}"
+  rc=0; out="$(_cbb --branch "$br")" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(e) a copy of scripts/ that is not the trunk's exited $rc, wanted 0 (a report): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep '⚠ DID NOT RUN' | grep -F "not $SB_TRUNK's" | grep -F 'scripts/lib/qa-gate.sh' >/dev/null \
+    || cf "(e) a copy of scripts/ whose lib/qa-gate.sh differs from the trunk's was not said: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F "Next: run it from a checkout of $SB_TRUNK" | grep -F -- "--branch $br" >/dev/null \
+    || cf "(e) the route to the trunk's copy was not printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F -e 'PLANTED-IN-THE-LANDING-CHECK' -e 'BOARD_PROPERTY_CHECK' >/dev/null \
+    && cf "(e) the comparison ran from a copy of scripts/ the landing refuses to run from: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  _cbb_trunk "plant a line in kit_board_property_check"
+  out="$(_cbb --branch "$br")"
+  printf '%s\n' "$out" | grep -F 'PLANTED-IN-THE-LANDING-CHECK' >/dev/null \
+    || cf "(e) with the trunk's copy, --branch does not run lib/qa-gate.sh's kit_board_property_check: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'DID NOT RUN' >/dev/null && cf "(e) the trunk's own copy of scripts/ was refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+
+  # (f)
+  cb_run | grep -F 'BOARD_PROPERTY_CHECK' >/dev/null && cf "(f) the default read ran the branch comparison"
+
+  # (g) a stale worktree registration of the user's (its directory gone) must survive: a bare `git worktree prune` drops it
+  local tmpd="$SB_TMP/cbb-tmpd" before after mark="$SB_TMP/cbb-mark" pid i b
+  _cbb_state() { git -C "$SB_WORK" worktree list --porcelain; echo ---; git -C "$SB_WORK" status --porcelain; echo ---; git -C "$SB_WORK" for-each-ref --format='%(refname) %(objectname)'; }
+  git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/gone-wt" "$SB_TRUNK" >/dev/null 2>&1 && rm -rf "$SB_TMP/gone-wt" \
+    || _fixture_die "${FUNCNAME[0]}: could not plant a stale worktree registration"
+  mkdir -p "$tmpd"
+  before="$(_cbb_state)"
+  for b in "$br" "$brc"; do
+    ( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$b" >/dev/null 2>&1 )
+    after="$(_cbb_state)"
+    [ "$before" = "$after" ] || cf "(g) --branch $b changed the worktree list, the status or a ref: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' '|' | cut -c1-300)"
+    [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || cf "(g) --branch $b left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"
+  done
+
+  # (h) interrupted mid-comparison: a line planted where the scratch worktree exists marks the moment and waits.
+  #     INT is Ctrl-C (bash 3.2 lets the function run on to its own cleanup); TERM ends the subshell, and only the
+  #     EXIT trap's reap can leave nothing, so TERM is the row an absent trap turns red.
+  local sig
+  _plant_in_function "$SB_WORK/scripts/lib/qa-gate.sh" _bpc_new_findings ': > "${CBB_TEST_MARK:?}"; sleep 30' "${FUNCNAME[0]}"
+  _cbb_trunk "plant a wait in _bpc_new_findings"   # on the trunk, so the copy is the one the landing would run
+  before="$(_cbb_state)"   # the plant's commit is the test's own change to the refs; the run must add nothing to them
+  for sig in INT TERM; do
+    rm -f "$mark"
+    ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" CBB_TEST_MARK="$mark" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$br" > "$SB_TMP/cbb-$sig.out" 2>&1 ) &
+    pid=$!
+    for i in $(seq 1 300); do [ -e "$mark" ] && break; sleep 0.2; done
+    if [ ! -e "$mark" ]; then
+      kill -KILL "-$pid" 2>/dev/null; cf "(h) $sig: the comparison never reached its findings within 60 s: $(tail -3 "$SB_TMP/cbb-$sig.out" | tr '\n' '|' | cut -c1-200)"
+      continue
+    fi
+    git -C "$SB_WORK" worktree list | grep -F "$tmpd" >/dev/null \
+      || _control_did_not_run "show the scratch worktree is registered under TMPDIR at the moment of the $sig (list: $(git -C "$SB_WORK" worktree list | tr '\n' '|'))"
+    kill -"$sig" "-$pid" 2>/dev/null
+    for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+    if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "(h) $sig: check-board.sh --branch was still running 30 s after it"; fi
+    wait "$pid" 2>/dev/null
+    sleep 1
+    after="$(_cbb_state)"
+    [ "$before" = "$after" ] || cf "(h) $sig: an interrupted --branch changed the worktree list, the status or a ref: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' '|' | cut -c1-300)"
+    [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || cf "(h) $sig: an interrupted --branch left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"
+  done
+  [ -z "$(ls -A "$SB_TMP/rec-cbb" 2>/dev/null)" ] || cf "(g/h) a refusal record was written: $(cat "$SB_TMP/rec-cbb"/* 2>/dev/null | cut -c1-200)"
+
+  finish "check-board.sh --branch [<ref>] prints the finding a branch introduces at <branch>@<sha> and not the trunk's own, lands and records nothing (a), reads the checkout's branch with no <ref> (b), prints the landing's PASS for a clean branch (c), says a <ref> that names no commit and refuses an empty one as usage (d), runs only from the trunk's copy of scripts/, as the landing does, and then runs the landing's own kit_board_property_check (e), leaves the default read alone (f), and leaves no trace in the worktree list, the status, the refs or TMPDIR, run to its end (g) or interrupted (h)"
+  teardown
+}
+
+# =============================================================================
 # CASE — A MERGE THAT CONFLICTS LEAVES THE CHECK UNRUNNABLE, SAID ON STDOUT, AND THE SQUASH REFUSES.
 # The check reads the tree the landing would produce; with no such tree it prints that it did not
 # run instead of reading as a pass, and the landing is still refused by the squash itself.

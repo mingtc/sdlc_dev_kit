@@ -50,9 +50,10 @@ kit_lived_signals() {
     [ "${n:-0}" -gt 0 ] && printf 'folder|%s|%s\n' "$c" "$n"
   done
 
-  # (3) progress.md § Log, and (4) ARCHIVE.md § Archived.
+  # (3) progress.md § Log, and (4) ARCHIVE.md § Archived. § Log ends where check-board.sh's [c] and
+  # archive-progress.sh end it: at the next `## ` heading that is not a dated entry (`## YYYY-MM-DD`).
   if [ -f "$tree/progress.md" ]; then
-    n="$(LC_ALL=C awk -v re="$KIT_LOG_HEADING_ERE" '/^##[[:space:]]/ { if (inlog) exit; if ($0 ~ re) { inlog=1; next } } inlog && NF { print }' "$tree/progress.md" 2>/dev/null | wc -l | tr -d ' ')"
+    n="$(LC_ALL=C awk -v re="$KIT_LOG_HEADING_ERE" '/^##[[:space:]]/ && !/^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { if (inlog) exit; if ($0 ~ re) { inlog=1; next } } inlog && NF { print }' "$tree/progress.md" 2>/dev/null | wc -l | tr -d ' ')"
     [ "${n:-0}" -gt 0 ] && printf 'log|%s\n' "$n"
   fi
   if [ -f "$tree/ARCHIVE.md" ]; then
