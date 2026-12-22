@@ -3292,16 +3292,23 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # '-->' is literal (bang-inline) and '-!>' closes nothing (bang-short-no-close), both controls. A line four columns past
 # its container where no paragraph is open and no HTML block runs is indented code, shown literally, comment and all:
 # after a blank line, a heading, a comment, a '<!DOCTYPE>', an HTML block a '-->' line ends, a '<div>' a blank ends, a
-# bare '-' (a setext underline), in an item, a lazy line that a '<!--' makes end its item, and after a lazy bare '*'
-# that ends an item's or a quote's paragraph (the code-* shapes that show AC2). The controls hide AC9: a paragraph's continuation, one past a bare '*' (an empty item cannot interrupt a
-# paragraph), a lazy quote line, a line in a '<div>' block, a paragraph in an item, and a '<!DOCTYPE>' inside a
-# '<div>', which ends nothing. Each fixture is read three ways, the id population (_qav_ac_ids), the freeze's
-# ids (_qav_ac_ids_then) and the '## Activity' lines (_qav_section_lines), and the three must give one answer.
+# bare '-' (a setext underline, six columns in or four), in an item, a lazy line that a '<!--' makes end its item,
+# after a lazy bare '*' that ends an item's or a quote's paragraph, on an item's own line past five spaces and below
+# it, below an item whose own line holds a whole comment or '<pre></pre>', below a '> <div>' the quote ends, and past
+# an empty item a blank line ends (the code-* shapes that show AC2); a fence's lines no reader here reads, so the
+# fence shapes are rows of the oracle's block case (comment-cut-oracle.sh). The controls hide AC9: a paragraph's
+# continuation, one past a bare '*' (an empty item cannot interrupt a paragraph), a lazy quote line, a line in a
+# '<div>' block, a paragraph in an item, a '<!DOCTYPE>' inside a '<div>', which ends nothing, a '<div>' in a quote and
+# one in an item, and an item a lazy line keeps (its comment is an HTML block). Each fixture is read three ways, the id
+# population (_qav_ac_ids), the freeze's ids (_qav_ac_ids_then) and the '## Activity' lines (_qav_section_lines), and
+# the three must give one answer.
 # RED FIRST: the population reads an id out of a comment and a fence out of one, and the cut reads a mid-line
 # '<!--' with no '-->' as a comment to the end of the card; a '<!--' in a fence hides every row below it; a '<!--'
 # after a '-->' on its line hid every line below it; '<!-->' and '<!--->' opened a comment, hiding what follows them;
 # a comment ran past a '--!>' to the next '-->'; a comment in indented code was cut (every code-* shape that shows AC2);
-# a bare '*' ended a paragraph, so the line it continues was read as code (code-star-continues).
+# a bare '*' ended a paragraph, so the line it continues was read as code (code-star-continues); a setext '-', an
+# empty item and a lazy line moved the container column, an item's own line was read with its marker, and a block
+# outlived its quote (code-under-setext-dash through code-lazy-keeps-item).
 # =============================================================================
 _comment_shape() {
   case "$1" in
@@ -3358,6 +3365,16 @@ _comment_shape() {
     code-star-continues) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '*' '      <!-- AC9 hidden -->' '' '- AC2 noted' ;;
     code-lazy-star-ends-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '*' '      <!-- AC2 noted -->' ;;
     code-lazy-star-ends-quote) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> Notes.' '*' '      <!-- AC2 noted -->' ;;
+    code-under-setext-dash) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '-' '    <!-- AC2 noted -->' ;;
+    code-opens-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '-     <!-- AC2 noted -->' ;;
+    code-opens-item-cont) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '-     x' '      <!-- AC2 noted -->' ;;
+    code-after-item-comment) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- <!-- a -->' '      <!-- AC2 noted -->' ;;
+    code-after-item-pre) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- <pre></pre>' '      <!-- AC2 noted -->' ;;
+    code-after-quote-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> <div>' '    <!-- AC2 noted -->' ;;
+    code-after-empty-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '*' '' '    <!-- AC2 noted -->' ;;
+    code-in-quote-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> <div>' '>     <!-- AC9 hidden -->' '' '- AC2 noted' ;;
+    code-in-item-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- <div>' '      <!-- AC9 hidden -->' '' '- AC2 noted' ;;
+    code-lazy-keeps-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' 'more' '' '    <!-- AC9 hidden -->' '- AC2 noted' ;;
   esac
 }
 _comment_shape_ids() {
@@ -3371,6 +3388,8 @@ _comment_shape_ids() {
     code-after-blank|code-tab|code-after-heading|code-in-item|code-after-comment|code-after-doctype|code-after-html-block) echo "AC1 AC2" ;;
     code-lazy-ends-item|code-after-div|code-para-continuation|code-lazy-quote|code-in-div|code-item-paragraph|code-doctype-in-div) echo "AC1 AC2" ;;
     code-after-setext-dash|code-star-continues|code-lazy-star-ends-item|code-lazy-star-ends-quote) echo "AC1 AC2" ;;
+    code-under-setext-dash|code-opens-item|code-opens-item-cont|code-after-item-comment|code-after-item-pre|code-after-quote-div|code-after-empty-item) echo "AC1 AC2" ;;
+    code-in-quote-div|code-in-item-div|code-lazy-keeps-item) echo "AC1 AC2" ;;
     two-opens) echo "AC1 AC2 AC3" ;;
   esac
 }
@@ -3384,7 +3403,9 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
                bang-block bang-closes-block bang-then-close bang-empty-block bang-token-closes bang-token-block bang-inline bang-short-no-close \
                code-after-blank code-tab code-after-heading code-in-item code-after-comment code-after-doctype code-after-html-block \
                code-lazy-ends-item code-after-div code-para-continuation code-lazy-quote code-in-div code-item-paragraph code-doctype-in-div \
-               code-after-setext-dash code-star-continues code-lazy-star-ends-item code-lazy-star-ends-quote; do
+               code-after-setext-dash code-star-continues code-lazy-star-ends-item code-lazy-star-ends-quote \
+               code-under-setext-dash code-opens-item code-opens-item-cont code-after-item-comment code-after-item-pre code-after-quote-div code-after-empty-item \
+               code-in-quote-div code-in-item-div code-lazy-keeps-item; do
     want="$(_comment_shape_ids "$shape")"
     body="$(_comment_shape "$shape")"
     got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
@@ -3400,7 +3421,7 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
     want_act="$want"; case "$shape" in block-unclosed|indent-3-opens) want_act="" ;; esac   # the block comment above '## Activity' hides it whole
     [ "$act" = "$want_act" ] || cf "($shape) the Activity reader sees '$act': the population has '$want_act'"
   done
-  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, a comment closes at '--!>' too, a comment in indented code is kept as code while one a paragraph or an HTML block holds is still cut, and the population, the freeze and the Activity reader give one answer"
+  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, a comment closes at '--!>' too, a comment in indented code is kept as code while one a paragraph or an HTML block holds is still cut, an item's own line, an empty item, a setext '-', a lazy line and an HTML block's quote and item are read as CommonMark reads them, and the population, the freeze and the Activity reader give one answer"
 }
 
 # =============================================================================

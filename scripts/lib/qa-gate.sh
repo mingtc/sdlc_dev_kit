@@ -355,6 +355,7 @@ function fence_line(ln,    lim, was, res, lead, rest2, mlen, after, sp, top, qs,
     if (pd > 0) { top = isp; isp = pj; while (isp < top && iq[isp + 1] == pd) isp++ }
     if (fch != "" && ((pd > 0 && isp < fdepth) || fq > pd)) fence_end()
   }
+  fql = qs   # the line past its quote and item markers, at its own column; only the comment cut reads it
   if (fch == "") lim = (isp > 0 && iq[isp] == qdp ? icol[isp] : 0) + 3
   else lim = (fdepth > 0 ? icol[fdepth] : 0) + 3
   was = (fch != "")
@@ -428,11 +429,15 @@ _qav_ac_ids_then() {
 # rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens
 # nothing. So does indented code, which a reader shows literally, comment and all: a line four columns past its
 # container while no paragraph is open and no HTML block runs. A paragraph ends at a blank line, a heading, a break, a
-# fence or a setext underline (a bare '-' is one); a bare '*', '+' or '1.' continues it, as an empty item cannot
-# interrupt one, unless the line is lazy (indented less than the paragraph's container, or outside its quote). A lazy
-# line also ends it where it would open an HTML block, a heading, a break, a quote or a fence there; an HTML block of
-# kinds 1-5 ends on the line holding its end, one of kinds 6 and 7 at a blank line. A misreading either way hides
-# nothing new: a line read as code passes whole, and one read as a paragraph is cut as it was before code was read.
+# fence, a quote it is not in or a setext underline (a bare '-' is one); a bare '*', '+' or '1.' continues it, as an
+# empty item cannot interrupt one, unless the line is lazy (indented less than the paragraph's container, or outside
+# its quote). A lazy line also ends it where it would open an HTML block, a heading, a break, a quote or a fence there; an HTML block of
+# kinds 1-5 ends on the line holding its end, one of kinds 6 and 7 at a blank line (inside a comment too), and either
+# ends with its quote, or with its item at a line indented less than the item's text; inside one no fence and no item
+# opens. The cut keeps the containers a reader keeps: an item's own line is read past its marker, an empty item or one
+# not at 1 is no item where a paragraph is open (a bare '-' there is a setext underline), an empty item ends at a blank
+# line, and a lazy line ends no item. A line read as code passes whole, and one read as a paragraph is cut as it was
+# before code was read; keeping an item a lazy line holds cuts a line there as a reader hides it.
 _qav_cut_comments() {
   LC_ALL=C awk "$_QAV_FENCE_FN"'
     function lead(s) { s = detab(s); match(s, /^ */); return RLENGTH }
@@ -453,20 +458,39 @@ _qav_cut_comments() {
     function interrupts(s) {   # a lazy line that ends the paragraph its container holds (a list item does not)
       return (html_end(s) != "" || html6(s) || atx(s) || is_hr(s) || s ~ /^(>|```|~~~)/)
     }
-    { sub(/\r$/, ""); cl = $0; co = ""; closed = 0; wasin = incom; endh = 0
+    function hopen() { hpd = pd; hisp = (isp > 0 && iq[isp] == pd ? isp : 0); hser = iser[hisp] }   # the block s container
+    { sub(/\r$/, ""); cl = $0; co = ""; closed = 0; wasin = incom; endh = 0; inblk = 0; opened = 0; pe = eitem; eitem = 0
       if (incom && cbound > 0 && cl !~ /^[ \t]*$/ && lead(cl) < cbound) { incom = 0; wasin = 0; inhtml = 0; in67 = 0; para = 0 }
+      if (inhtml || in67) {   # an HTML block ends with its quote, and with its item at a line indented less
+        fence_parse(cl)
+        if (in67 && pblank) in67 = 0   # in a comment too
+        else if (!incom) {
+          if (pd < hpd || !pblank && hisp > 0 && pd == hpd && (isp < hisp || iser[hisp] != hser || pind < icol[hisp])) { inhtml = 0; in67 = 0 }
+          else inblk = 1   # a line inside one opens no fence and no item
+        }
+      }
       if (inhtml && tolower(cl) ~ hend) { inhtml = 0; endh = 1 }
-      if (!incom && (fence_line(cl) || isfm)) { para = 0; print cl; next }
+      s0 = iseq; sisp = isp; wpara = para
+      if (!incom && !inblk && (fence_line(cl) || isfm)) { para = 0; print cl; next }
       if (!incom) {
-        base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0); t = substr(ps, pind + 1)
+        base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0); t = substr(ps, pind + 1); eind = pind
+        if (pe && pblank && isp >= pe && iser[pe] == eser) { isp = pe - 1; base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0) }   # an empty item ends at a blank
+        if (para && !pblank && pd > ppd) para = 0   # a quote the paragraph is not in opens here
+        if (!inblk && iseq > s0 && !pblank) {   # the line opened an item
+          match(t, /^([-*+]|[0-9]+[.)])/); mt = substr(t, 1, RLENGTH)
+          if (para && pind >= pbase && pd == ppd && (substr(t, RLENGTH + 1) ~ /^[ \t]*$/ || mt !~ /^([-*+]|0*1[.)])$/)) {
+            while (isp > 0 && iser[isp] > s0) isp--   # an empty item or one not at 1 cannot interrupt a paragraph: no item
+            base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0)
+          } else if (qd == pd) { para = 0; opened = 1; eind = lead(fql); t = substr(fql, eind + 1); base = icol[isp] }
+        }
         if (pblank) { para = 0; in67 = 0 }
         else {
           if (para && pind < pbase && interrupts(t)) para = 0
-          if (!inhtml && !in67 && !endh && !para && pind - base > 3) { print cl; next }
+          if (!inhtml && !in67 && !endh && !para && eind - base > 3) { print cl; next }
         }
-        if (!inhtml && !in67 && !endh && pind - base <= 3) {
-          if ((hx = html_end(t)) != "") { if (tolower(cl) ~ hx) endh = 1; else { inhtml = 1; hend = hx } }
-          else if (html67(t, para)) in67 = 1
+        if (!inblk && !inhtml && !in67 && !endh && eind - base <= 3) {
+          if ((hx = html_end(t)) != "") { if (tolower(cl) ~ hx) endh = 1; else if (!(opened && hx == "-->")) { inhtml = 1; hend = hx; hopen() } }
+          else if (html67(t, para)) { in67 = 1; hopen() }
         }
       }
       while (cl != "") {
@@ -484,8 +508,10 @@ _qav_cut_comments() {
       }
       if (wasin || endh || inhtml || in67) para = 0
       else if (!pblank) {
-        if (pind - base <= 3 && (atx(t) || is_hr(ps) || para && t ~ /^(=+|-+)[ \t]*$/ || (!para || pind < pbase || pd < ppd) && t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
+        if (opened && t ~ /^[ \t]*$/) { para = 0; eitem = isp; eser = iser[isp] }   # an empty item holds no paragraph
+        else if (eind - base <= 3 && (atx(t) || is_hr(t) || para && t ~ /^(=+|-+)[ \t]*$/ || (!para || pind < pbase || pd < ppd) && t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
         else { if (!para) { pbase = base; ppd = pd }; para = 1 }
+        if (wpara && para && iseq == s0 && (pind < pbase || pd < ppd)) isp = sisp   # a lazy line ends no item
       }
       print co }'
 }
