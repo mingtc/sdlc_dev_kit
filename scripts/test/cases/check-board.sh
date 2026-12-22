@@ -1972,7 +1972,7 @@ case_log_heading_is_one_bounded_declaration() {
   out="$(cb_run)"
   printf '%s\n' "$out" | grep '^\[c\] progress.md § Log SLICE: .*✓' >/dev/null \
     || cf "(arm c) § Log was not measured as the small section it is: $(printf '%s\n' "$out" | grep '^\[c\]' | tr '\n' '|')"
-  printf '%s\n' "$out" | grep 'newest entry (2026-01-02 \[Dev\] a session): kit-feedback: none' >/dev/null \
+  printf '%s\n' "$out" | grep 'newest entry at progress.md:[0-9]* (2026-01-02 \[Dev\] a session): kit-feedback: none' >/dev/null \
     || cf "(arm n) the newest § Log entry was not the one read: $(printf '%s\n' "$out" | grep -A3 '^\[n\]' | tr '\n' '|')"
 
   # ── (4) setup.sh: a progress.md whose only heading is `## Logistics` has no § Log.
@@ -3354,7 +3354,8 @@ case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused()
 #       asserted here), so the install meets the arm's no-entry branch and must stay COMPLETE.
 #   (8) a dated `## YYYY-MM-DD` heading among the `### ` entries → the Log goes on past it (archive-progress.sh's
 #       reading), and the newest `### ` after it is read and named with its line
-#   (9) an undated `## ` heading ends the Log → the entry before it is read, and the dated ones after it are named
+#   (9) an undated `## ` heading ends the Log → the entry before it is read, and the dated ones after it are named,
+#       in a note without a ⚠: a sibling section (`## Login notes`) may hold dated headings of its own
 #   (10) [c]'s § Log SLICE is the same span: past a dated `## `, not past an undated one (the control)
 # =============================================================================
 _kf_board() {  # <PROJECT.md setting line or ""> <progress.md Log body> — writes, publishes, runs
@@ -3456,8 +3457,10 @@ case_kit_feedback_line_is_reported_not_refused() {
   _kf_board "$auto" "$(printf '### 2026-01-01\n\n- [Dev] older.\n- `kit-feedback: none`\n\n## Notes\n\nloose text\n\n### 2026-01-03\n\n- [Dev] newest, no line.\n')"
   printf '%s\n' "$_kf_sec" | grep -F 'newest entry at progress.md:5 (2026-01-01): kit-feedback: none' >/dev/null \
     || cf "(9) the entry read before an undated '## ' was not named with its line: ${_kf_one:-no section}"
-  printf '%s\n' "$_kf_sec" | grep '⚠' | grep -F "'## Notes' at progress.md:10" | grep -F 'progress.md:14' >/dev/null \
+  printf '%s\n' "$_kf_sec" | grep -F "'## Notes' at progress.md:10" | grep -F 'progress.md:14' >/dev/null \
     || cf "(9) the dated entry after the undated '## Notes' that ends the Log was not named: ${_kf_one:-no section}"
+  printf '%s\n' "$_kf_sec" | grep '⚠' | grep -F '## Notes' >/dev/null \
+    && cf "(9) a section after the Log was flagged with a ⚠ (a sibling section may hold dated headings): $_kf_one"
   teardown
   # (10) [c] reads the same § Log: the bytes after a dated `## ` count toward the rotation threshold;
   #      after an undated one they do not (the control).
@@ -4192,7 +4195,7 @@ case_check_board_arm_n_accepts_kit_finding() {
 
   # (1)
   _kf_board '' "$(printf "$e_finding")"
-  printf '%s\n' "$_kf_sec" | grep -F 'newest entry (2026-01-03): kit-finding:' >/dev/null \
+  printf '%s\n' "$_kf_sec" | grep -F 'newest entry at progress.md:5 (2026-01-03): kit-finding:' >/dev/null \
     || cf "(1) a leg's kit-finding:-only entry was not reported as its newest-entry line: ${_kf_one:-no section}"
   printf '%s\n' "$_kf_sec" | grep '⚠' >/dev/null \
     && cf "(1) a leg's kit-finding:-only entry was flagged as missing a kit-feedback: line: $_kf_one"

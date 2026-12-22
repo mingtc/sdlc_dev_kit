@@ -558,11 +558,11 @@ if [ "$CB_BRANCH" -eq 1 ]; then
   elif [ -z "$cbb_sha" ]; then
     echo "      ⚠ DID NOT RUN — '${cbb_name}' names no commit here; a branch name is read as the LOCAL branch, as the landing reads it. Next: git fetch ${CB_REMOTE} '${cbb_name}:${cbb_name}' and re-run, or read the pushed tip: ./scripts/check-board.sh --branch ${CB_REMOTE}/${cbb_name}"
   elif [ "$CB_SRC_KIND" != ref ]; then
-    echo "      ⚠ DID NOT RUN — no ${CB_REMOTE}/${CB_TRUNK:-<trunk>} ref to compare with, and a landing compares with nothing else  ($(cb_src))"
+    echo "      ⚠ DID NOT RUN — no ${CB_REMOTE}/${CB_TRUNK:-<trunk>} ref to compare with, and a landing compares with nothing else  (read from: $CB_SRC_LABEL)"
   elif [ ! -f "$CB_LIB_DIR/qa-gate.sh" ] || [ ! -f "$CB_LIB_DIR/refuse.sh" ]; then
     echo "      ⚠ DID NOT RUN — scripts/lib/qa-gate.sh or refuse.sh is missing, and the comparison is theirs"
   else
-    echo "      ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") onto $(cb_src | sed 's/^read from: //')"
+    echo "      ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") onto $CB_SRC_LABEL"
     cbb_rc=0
     # NO TRACE: the function's scratch goes under a directory of this run's own (TMPDIR), which the trap reaps
     # however the run ends (a refusal's exit, a signal): every worktree registered under it is removed, then the
@@ -587,7 +587,7 @@ if [ "$CB_BRANCH" -eq 1 ]; then
     printf '%s\n' "$cbb_out" | sed 's/^/      /'
     if [ "$cbb_rc" -eq 1 ]; then
       echo "      ⚠ a landing of ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") would be REFUSED for what the lines above name"
-    elif [ "$cbb_rc" -eq 0 ] && printf '%s\n' "$cbb_out" | grep -q '^BOARD_PROPERTY_CHECK: PASS'; then
+    elif [ "$cbb_rc" -eq 0 ] && grep -q '^BOARD_PROPERTY_CHECK: PASS' <<< "$cbb_out"; then
       echo "      ✓ no board finding this branch adds"
     else
       echo "      ⚠ the comparison did not run, for what the lines above name, so this is not a pass"
@@ -2682,7 +2682,7 @@ case "$n_set" in
         fi
       fi
       if ! cb_rd_dead && [ "${n_after:-0}" -gt 0 ]; then
-        echo "      ⚠ $n_after dated entry heading(s) follow '$n_endh' at progress.md:$n_endl, an undated '## ' heading that ends § Log here, in [c] and for ./scripts/archive-progress.sh, so none of them reads those entries (the last at progress.md:$n_last): move that section below the entries"
+        echo "      note: $n_after dated heading(s) after '$n_endh' at progress.md:$n_endl (the last at progress.md:$n_last) are outside § Log, which ends at that undated '## ' heading here, in [c] and for ./scripts/archive-progress.sh; if they are session entries, move that section below them"
       fi
     fi ;;
   *)
