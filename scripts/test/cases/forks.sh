@@ -2159,6 +2159,49 @@ case_a_numbered_ac_list_is_compared_item_by_item() {
   teardown
 }
 
+# =============================================================================
+# CASE — THE FREEZE READS THE FENCES THE COUNT READS, AND REFUSES AN AC IT COUNTS BUT CANNOT READ. Operand: kit_ac_drift_check
+# over a scratch repository whose history leaves the todo copy, one fixed answer per row. The count of a card's ACs reads it
+# through the comment cut, which takes a '```' inside a '<div>' block, or inside a comment, for no fence; the comparison of
+# an AC's text takes its fences from the cut too, so it finds every AC the count finds:
+#   (a) a '```' in a '<div>' above the ACs, AC1 reworded, uncited: refused naming AC1 as changed;  (b) unchanged: lands;
+#   (c) reworded and cited: lands;  (d) a '```' in a comment above AC2, AC2 reworded: refused naming AC2;  (e) unchanged: lands.
+# An AC the count reads and the comparison cannot is refused, never read as new or unchanged (forks-ac-unread):
+#   (f) '<!-- c -->- [ ] AC1 — …', reworded: refused, with a Next: that moves what is before it;  (g) unchanged: refused too;
+#   (h) the todo copy held that line and the card's own line is fixed, uncited: refused, naming the todo copy, with a Next:
+#   to cite;  (i) the same, cited: lands.
+# RED FIRST: (a) and (d) land, AC1's and AC2's text read empty in both copies and so read as an AC added after todo/; (f), (g)
+# and (h) land for the same reason.
+# =============================================================================
+case_the_freeze_reads_the_fences_the_count_reads_and_refuses_an_ac_it_cannot_read() {
+  cf_reset
+  make_sandbox
+  local div com lead out
+  div="$(printf -- '<div>\n```\n</div>\n\n')"
+  com="$(printf -- '- [ ] AC1 — x\n<!--\n```\n-->')"
+  lead="$(printf -- '- [ ] AC2 — y\n<!-- c -->- [ ] AC1 — old')"
+  out="$(_ac_run "$div"$'\n- [ ] AC1 — old text\n- [ ] AC2 — y' "$div"$'\n- [ ] AC1 — new text\n- [ ] AC2 — y' - yes)"
+  _ac_want a "$out" 1 "of its own: AC1"
+  out="$(_ac_run "$div"$'\n- [ ] AC1 — old text\n- [ ] AC2 — y' "$div"$'\n- [ ] AC1 — old text\n- [ ] AC2 — y' - yes)"
+  _ac_want b "$out" 0
+  out="$(_ac_run "$div"$'\n- [ ] AC1 — old text\n- [ ] AC2 — y' "$div"$'\n- [ ] AC1 — new text [decision: D-01]\n- [ ] AC2 — y' - yes)"
+  _ac_want c "$out" 0
+  out="$(_ac_run "$com"$'\n- [ ] AC2 — old' "$com"$'\n- [ ] AC2 — new' - yes)"
+  _ac_want d "$out" 1 "of its own: AC2"
+  out="$(_ac_run "$com"$'\n- [ ] AC2 — old' "$com"$'\n- [ ] AC2 — old' - yes)"
+  _ac_want e "$out" 0
+  out="$(_ac_run "$lead" "$(printf -- '- [ ] AC2 — y\n<!-- c -->- [ ] AC1 — new')" - yes)"
+  _ac_want f "$out" 1 "lists AC1 among its acceptance criteria" "cannot be read" "Next: begin each of those lines"
+  out="$(_ac_run "$lead" "$lead" - yes)"
+  _ac_want g "$out" 1 "lists AC1 among its acceptance criteria"
+  out="$(_ac_run "$lead" "$(printf -- '- [ ] AC2 — y\n<!-- c -->\n- [ ] AC1 — new')" - yes)"
+  _ac_want h "$out" 1 "as it left its 'todo/' column" "listed AC1" "Next: put the register id"
+  out="$(_ac_run "$lead" "$(printf -- '- [ ] AC2 — y\n<!-- c -->\n- [ ] AC1 — new [decision: D-01]')" - yes)"
+  _ac_want i "$out" 0
+  finish "the freeze compares every AC the count reads, past a fence-shaped line inside a '<div>' block or a comment, and refuses one it counts but cannot read, in the card or in its todo copy, with a Next: line"
+  teardown
+}
+
 
 # _forks_midwork_entry <id> <slug> <entry-id> <forks-value> — the card is picked up, its branch is cut,
 # and only then does a ruling naming the card land on the trunk, published; the card's trunk copy gets

@@ -254,7 +254,8 @@ KIT_AC_LEAD='(>[[:space:]]*)?(-|[0-9]+[.)]) \[[ xX]\] '
 # it may open a quote, a nested item or a fence. A tab counts to the next multiple of four columns from the line's
 # start, after a '>' or a marker too. A fence that its container ends before it closes is a fence never closed,
 # and so is one the text ends on: fence_unclosed() is the line it opened on, fence_unclosed_end() the line its
-# container ended on (0 when the text did).
+# container ended on (0 when the text did). A reader that sets fxs to the comment cut's flags for its text
+# (_qav_cut_flags) keeps the containers but takes every fence from the cut, which alone reads HTML blocks and comments.
 _QAV_FENCE_FN='
 function fence_skip(ln, maxind,    ind, k, ch, s, c, n, rest, res) {
   sub(/\r$/, "", ln)
@@ -316,21 +317,23 @@ function fence_end() {
   if (!uncl) { uncl = fopened; uend = NR }
   fch = ""; flen = 0; fdepth = 0
 }
-function fence_line(ln,    lim, was, res, lead, rest2, mlen, after, sp, top, qs, qdp, off) {
-  isfm = 0
+function fence_line(ln,    lim, was, res, lead, rest2, mlen, after, sp, top, qs, qdp, off, fv) {
+  isfm = 0; fmid = (fch != "")
   if (NR == 1 && ln ~ /^---[ \t\r]*$/) { infm = 1; isfm = 1; return 0 }
   if (infm) { isfm = 1; if (ln ~ /^---[ \t\r]*$/) infm = 0; return 0 }
+  if (fxs != "") { fv = substr(fxs, NR, 1) + 0; fch = (int(fv / 4) ? "`" : ""); flen = (fch != "" ? 3 : 0) }
   fence_parse(ln)
   qs = ps; qdp = pd
   if (!pblank) {
     top = isp; isp = pj
     while (isp < top && iq[isp + 1] == pd) isp++
     if (pd != qd) {
-      if (fch != "" && fq > pd) fence_end()
+      if (fxs == "" && fch != "" && fq > pd) fence_end()
       qd = pd
     }
     while (isp > 0 && iq[isp] == pd && pind < icol[isp]) isp--
-    if (fch != "" && isp < fdepth) fence_end()
+    if (fxs == "" && fch != "" && isp < fdepth) fence_end()
+    fmid = (fch != "")
     if (fch == "" && pind < (isp > 0 && iq[isp] == pd ? icol[isp] : 0) + 4 && !is_hr(ps) && match(ps, /^[ \t]*([-*+]|[0-9]+[.)])([ \t]+|$)/)) {
       off = pind
       while (1) {   # a marker; what follows it on the line is the first line of the item: it may open a quote, another item or a fence
@@ -353,23 +356,27 @@ function fence_line(ln,    lim, was, res, lead, rest2, mlen, after, sp, top, qs,
     }
   } else {
     if (pd > 0) { top = isp; isp = pj; while (isp < top && iq[isp + 1] == pd) isp++ }
-    if (fch != "" && ((pd > 0 && isp < fdepth) || fq > pd)) fence_end()
+    if (fxs == "" && fch != "" && ((pd > 0 && isp < fdepth) || fq > pd)) fence_end()
+    fmid = (fch != "")
   }
   fql = qs   # the line past its quote and item markers, at its own column; only the comment cut reads it
   if (fch == "") lim = (isp > 0 && iq[isp] == qdp ? icol[isp] : 0) + 3
   else lim = (fdepth > 0 ? icol[fdepth] : 0) + 3
   was = (fch != "")
-  res = fence_skip(qs, lim)
+  if (fxs != "") { res = int(fv / 2) % 2; fch = (fv % 2 ? "`" : ""); flen = (fch != "" ? 3 : 0) }
+  else res = fence_skip(qs, lim)
   if (!was && fch != "") { fopened = NR; fdepth = isp; fq = qdp }
   return res
 }
 function fence_unclosed() { return uncl ? uncl : (fch != "" ? fopened : 0) }
 function fence_unclosed_end() { return uncl ? uend : 0 }'
 
-# _qav_unfenced — stdin without the lines of a fenced code block, delimiters included, and without the YAML
-# frontmatter: an example in a fence is text, never a heading or a checklist bullet, and frontmatter is no body.
-_qav_unfenced() {
-  LC_ALL=C awk "$_QAV_FENCE_FN"' { r = fence_line($0); if (!r && !isfm) print }'
+# _qav_cut_flags <body> — one digit per line of <body>, the comment cut's fences (_qav_cut_comments flags): 4 when a
+# fence is open once the line's containers are read, 2 when the line is fenced or frontmatter (an example in a fence
+# is text, never a checklist bullet), 1 when a fence is open after it. A reader of the lines as written takes its
+# fences from these (fxs), so it skips the lines the cut skips and no other.
+_qav_cut_flags() {
+  printf '%s\n' "$1" | _qav_cut_comments flags | tr -d '\n'
 }
 
 # _qav_fence_flags — one line per stdin line: 1 when it is a fence delimiter or inside a fence, else 0. No script
@@ -439,13 +446,15 @@ _qav_ac_ids_then() {
 # not at 1 is no item where a paragraph is open (a bare '-' there is a setext underline), an empty item ends at a blank
 # line, and a lazy line ends no item. A line read as code passes whole, and one read as a paragraph is cut as it was
 # before code was read; keeping an item a lazy line holds cuts a line there as a reader hides it.
-# _qav_cut_comments unfenced also drops the fenced lines and the frontmatter, and _qav_cut_comments unclosed prints
-# only what _qav_unclosed_fence says: the fences are the ones the cut reads, from the lines as written. Reading them
-# again from the cut's output would find others: a line left after a comment is cut ('<!-- c --> ```'), or one
-# inside an HTML block, can look like a fence there, and a fence would swallow the bullets below it.
+# _qav_cut_comments unfenced also drops the fenced lines and the frontmatter, _qav_cut_comments unclosed prints
+# only what _qav_unclosed_fence says, and _qav_cut_comments flags prints _qav_cut_flags's digit for each line: the
+# fences are the ones the cut reads, from the lines as written. Reading them again, from the cut's output or from
+# the lines without the cut's HTML blocks and comments, would find others: a line left after a comment is cut
+# ('<!-- c --> ```'), one inside an HTML block, or one inside a comment can look like a fence there, and a fence
+# would swallow the bullets below it.
 _qav_cut_comments() {
   LC_ALL=C awk -v cutmode="${1:-}" "$_QAV_FENCE_FN"'
-    function out(s) { if (cutmode != "unclosed") print s }
+    function out(s) { if (cutmode == "flags") print fl; else if (cutmode != "unclosed") print s }
     function lead(s) { s = detab(s); match(s, /^ */); return RLENGTH }
     function html_end(s) {   # the end, as a regex, of a CommonMark HTML block of kinds 1-5 opening <s>; "" for none
       if (tolower(s) ~ /^<(script|pre|style|textarea)([ \t>]|$)/) return "</(script|pre|style|textarea)>"
@@ -477,7 +486,9 @@ _qav_cut_comments() {
       }
       if (inhtml && tolower(cl) ~ hend) { inhtml = 0; endh = 1 }
       s0 = iseq; sisp = isp; wpara = para
-      if (!incom && !inblk && (fence_line(cl) || isfm)) { para = 0; if (cutmode == "") print cl; next }
+      fr = 0; fl = (fch != "") * 5   # a line the fence rule does not read leaves the fence as it was
+      if (!incom && !inblk) { fr = (fence_line(cl) || isfm); fl = fmid * 4 + fr * 2 + (fch != "") }
+      if (fr) { para = 0; if (cutmode == "") print cl; else if (cutmode == "flags") print fl; next }
       if (!incom) {
         base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0); t = substr(ps, pind + 1); eind = pind
         if (pe && pblank && isp >= pe && iser[pe] == eser) { isp = pe - 1; base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0) }   # an empty item ends at a blank
@@ -576,12 +587,13 @@ _qav_ac_removal_cited() {
 }
 
 # _qav_ac_bullet_text <body> <id> — the NORMALISED text of AC <id>'s own checklist LINE (the part after its
-# separator), or empty if <id> has no bullet in <body>. Normalised so a pure separator/whitespace reformat
+# separator), or empty if <id> has no bullet in <body> outside the cut's fences (_qav_cut_flags). Normalised so a pure separator/whitespace reformat
 # (em-dash <-> hyphen <-> colon, a run of spaces, trailing whitespace) compares equal. This is where a
 # '[decision: D-NN]' must sit to answer a change; what is COMPARED is _qav_ac_bullet_block's.
 _qav_ac_bullet_text() {
   local body="$1" id="$2" _line _text
-  _line="$(printf '%s\n' "$body" | _qav_unfenced | grep -E "^${KIT_AC_LEAD}${id}${KIT_AC_SEP}" | head -1)"
+  _line="$(printf '%s\n' "$body" | KAB_FX="$(_qav_cut_flags "$body")" LC_ALL=C awk '{ v = substr(ENVIRON["KAB_FX"], NR, 1) + 0; if (int(v / 2) % 2 == 0) print }' \
+    | grep -E "^${KIT_AC_LEAD}${id}${KIT_AC_SEP}" | head -1)"   # the lines the cut leaves unfenced, as written
   [ -n "$_line" ] || return 0
   _text="$(printf '%s' "$_line" | sed -E "s/^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*//")"
   printf '%s' "$_text" | tr -s '[:space:]' ' ' | sed -E 's/^ //; s/ $//'
@@ -590,7 +602,7 @@ _qav_ac_bullet_text() {
 # _qav_ac_bullet_block <body> <id> — the NORMALISED text of AC <id>'s whole list item, which is what the freeze
 # compares: its checklist line, then every line that belongs to the item as CommonMark holds them. A line is in
 # the item while it is indented to the item's text, a blank line included when more such lines follow; nested
-# items (a '- [ ] step' under it) and fences (see _QAV_FENCE_FN, whatever their depth) belong to it; a quoted AC
+# items (a '- [ ] step' under it) and fences (the comment cut's, _qav_cut_flags, whatever their depth) belong to it; a quoted AC
 # keeps the lines under the same '>' markers. A lazy line, one that is not indented that far, still belongs when
 # it directly continues a paragraph and would not open anything on its own: a list item, a heading, a thematic
 # break, a quote, an HTML block start (a comment block, '<div>', '<pre>'; '<span>' cannot interrupt) or a fence. A list item that interrupts is a bullet, a '1.' or '1)', or, under an ordered AC, a
@@ -606,7 +618,7 @@ _qav_ac_bullet_linenos() { _qav_ac_bullet_read "$1" "$2" lines; }
 
 _qav_ac_bullet_read() {
   local body="$1" id="$2" mode="$3"
-  printf '%s\n' "$body" | KAB_MODE="$mode" KAB_START="^${KIT_AC_LEAD}${id}${KIT_AC_SEP}" KAB_LEAD="^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*" \
+  printf '%s\n' "$body" | KAB_FX="$(_qav_cut_flags "$body")" KAB_MODE="$mode" KAB_START="^${KIT_AC_LEAD}${id}${KIT_AC_SEP}" KAB_LEAD="^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*" \
     LC_ALL=C awk "$_QAV_FENCE_FN"'
       function ordsib(s, d) {
         if (!match(s, /^[ \t]*[0-9]+[.)]/) || substr(s, RSTART + RLENGTH - 1, 1) != d) return 0
@@ -616,7 +628,7 @@ _qav_ac_bullet_read() {
         l = tolower(s); sub(/^[ \t]+/, "", l)
         return (l ~ /^<(script|pre|style|textarea)([ \t>]|$)/ || l ~ /^<!--/ || l ~ /^<\?/ || l ~ /^<![a-z]/ || l ~ /^<!\[cdata\[/ || l ~ ("^</?(" TAGS ")([ \t]|/?>|$)"))
       }
-      BEGIN { start = ENVIRON["KAB_START"]; lead = ENVIRON["KAB_LEAD"]; mode = ENVIRON["KAB_MODE"]
+      BEGIN { start = ENVIRON["KAB_START"]; lead = ENVIRON["KAB_LEAD"]; mode = ENVIRON["KAB_MODE"]; fxs = ENVIRON["KAB_FX"]
         TAGS = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul" }
       fin { next }
       { line = $0; sub(/\r$/, "", line) }
@@ -2017,11 +2029,13 @@ _qav_refuse_unclosed_fence() {
 #   touches the register and never adds a '[decision: D-NN]' citation, so the register derivation
 #   cannot see it; the only trace is the AC TEXT itself changing after the card was underway, and
 #   "underway" is the card's own file history, never a commit subject a hand edit could spoof.
-#   Refuses through kit_refuse with forks-ac-unclosed-fence (a fence nothing closes, first), forks-ac-changed-uncited, forks-ac-ungraded (a checklist line of
+#   Refuses through kit_refuse with forks-ac-unclosed-fence (a fence nothing closes, first), forks-ac-unread (an AC counted whose
+#   text cannot be read, in either copy), forks-ac-changed-uncited, forks-ac-ungraded (a checklist line of
 #   '## Acceptance Criteria', or a refactor card's '## Behaviors Preserved', the QA gate cannot grade one for one) and forks-ac-none (no AC at all).
 kit_ac_drift_check() {
   local src="$1" issue_id="$2" repo="$3" leave_commit="$4" leave_path="$5"
   local new_body old_body ac_ids old_ids new_then_ids ac ac_old ac_new tpl_texts scratch old_card drift="" removed="" stray id_shape='D-[0-9]+' _forks_reads_own unclosed
+  local old_pop unread="" unread_old=""
   local _kit_reg_label="$src (a scratch copy of its AC text)"
 
   new_body="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}' "$src")"
@@ -2064,10 +2078,21 @@ kit_ac_drift_check() {
   # this the printed route of card-template-placeholder (fill the line in) ran into forks-ac-changed-uncited, whose own Next asked to restore the placeholder. Only a line holding a
   # placeholder token is that text (_kit_template_literals): a template's fixed criterion whose `<` is prose, `latency < 200ms`, is a ruling once the card leaves todo/, like any other.
   tpl_texts="$(_kit_template_ac_texts "$repo" "${leave_commit}^")"
+  old_pop="$(_qav_ac_ids "$old_body")"
   while IFS= read -r ac; do
     [ -n "$ac" ] || continue
     ac_old="$(_qav_ac_bullet_block "$old_body" "$ac")"
     ac_new="$(_qav_ac_bullet_block "$new_body" "$ac")"
+    # An id the count reads in a copy whose text the comparison cannot read there is never read as unchanged or as
+    # new: refused (forks-ac-unread, below), so a reader that misses a bullet fails closed.
+    if [ -z "$ac_new" ]; then unread="${unread}${unread:+, }$ac"; continue; fi
+    if [ -z "$ac_old" ] && grep -qx -- "$ac" <<< "$old_pop"; then
+      if [ -n "$scratch" ]; then
+        _qav_ac_bullet_text "$new_body" "$ac" > "$scratch"
+        [ -z "$(kit_decisions_cited "$scratch" "$id_shape")" ] || continue
+      fi
+      unread_old="${unread_old}${unread_old:+, }$ac"; continue
+    fi
     # A bullet absent from the leave-todo revision (a new AC added after todo) is not a
     # TEXT CHANGE of an existing ruling — nothing to compare, so it is not drift.
     [ -n "$ac_old" ] || continue
@@ -2093,6 +2118,16 @@ kit_ac_drift_check() {
   rm -f "$scratch" "$old_card"
   _forks_reads_end "AC-drift"
 
+  if [ -n "$unread" ]; then
+    kit_refuse 1 forks-ac-unread \
+      "Error: ${issue_id} lists ${unread} among its acceptance criteria, but the checklist line of each cannot be read where it stands, so the landing cannot tell whether it changed after the card left its 'todo/' column (${leave_commit:0:9}). A checklist line is read only when '- [ ] <id> — ' begins it; an HTML comment before it is skipped when the criteria are counted, and not when their text is compared." \
+      "Next: begin each of those lines with its '- [ ] <id> — ', moving anything before it to a line of its own, commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. NOTHING WAS CHANGED."
+  fi
+  if [ -n "$unread_old" ]; then
+    kit_refuse 1 forks-ac-unread \
+      "Error: ${issue_id} as it left its 'todo/' column (${leave_commit:0:9}) listed ${unread_old} among its acceptance criteria, but the checklist line of each cannot be read in that copy, so the landing cannot tell whether it has changed since, and that copy cannot be edited." \
+      "Next: put the register id of the ruling each criterion stands on now on its checklist line (${unread_old}) as '[decision: D-NN]', and name that id in the card's 'forks:' ('forks: [D-NN]'). If no entry decided it, record the ruling in the register first (or ask for it: ./scripts/ask.sh --role <role> \"<question>\" --default \"<working default>\"). Then commit the card to the trunk with ./scripts/register-commit.sh and re-run the command that refused. NOTHING WAS CHANGED."
+  fi
   if [ -n "$removed" ]; then
     kit_refuse 1 forks-ac-changed-uncited \
       "Error: ${issue_id}'s AC text changed after the card left its 'todo/' column (${leave_commit:0:9}): ${removed} was on the card then and is not now, and no '[decision: D-NN]' citation covers the removal." \
