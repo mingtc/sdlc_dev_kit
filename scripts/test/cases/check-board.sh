@@ -3512,8 +3512,8 @@ case_kit_feedback_line_is_reported_not_refused() {
     || _control_did_not_run "read both byte counts ([c]: '${cbytes}'; archive-progress.sh exited $rc: $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300))"
   [ "$cbytes" = "$abytes" ] \
     || cf "(11) archive-progress.sh measures § Log at ${abytes} bytes where [c] measures ${cbytes}: $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300)"
-  [ "$rc" -eq 3 ] && printf '%s\n' "$ap" | grep -F 'rotation-due-nothing-matched' >/dev/null \
-    || cf "(11) a cut matching nothing on a Log over the threshold was not refused rotation-due-nothing-matched (exit $rc): $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300)"
+  [ "$rc" -eq 3 ] && printf '%s\n' "$ap" | grep -F 'A ROTATION IS STILL DUE' >/dev/null \
+    || cf "(11) a cut matching nothing on a Log over the threshold did not say a rotation is still due (rotation-due-nothing-matched, exit 3; it exited $rc): $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300)"
   teardown
   _kf_board "$auto" "$(printf '### 2026-01-01\n\n- old.\n\n## Notes\n\n%s\n' "$big")"
   printf '%s\n' "$_kf_out" | grep -E '^\[c\] progress.md § Log SLICE: [0-9]+ / [0-9]+ bytes  ✓' >/dev/null \
