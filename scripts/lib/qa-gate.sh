@@ -380,16 +380,17 @@ _qav_fence_flags() {
 
 # _qav_unclosed_fence <body> — '<open>' or '<open> <end>': the line (1-based, in <body>) a fence opened on that
 # nothing closes, and, when its list item ended it, the line the item ended on. Nothing when every fence closes.
+# The fences are the comment cut's own (_qav_cut_comments unclosed), read from the lines as written.
 _qav_unclosed_fence() {
-  printf '%s\n' "$1" | _qav_cut_comments | LC_ALL=C awk "$_QAV_FENCE_FN"' { fence_line($0) } END { u = fence_unclosed(); e = fence_unclosed_end(); if (u) print (e ? u " " e : u) }'
+  printf '%s\n' "$1" | _qav_cut_comments unclosed
 }
 
 # _qav_ac_idlines <body> — the id-shaped bullet lines of <body> outside a fenced block and an HTML comment
-# (_qav_cut_comments, the cut every reader of the card shares), in order. An id directly followed by
+# (_qav_cut_comments unfenced, the cut every reader of the card shares), in order. An id directly followed by
 # '-' and an alphanumeric ('AC-1', 'S1-AC1') is not one: the separator rule would read it as the id
 # 'AC', and every such line would fold into one graded id.
 _qav_ac_idlines() {
-  { printf '%s\n' "$1" | _qav_cut_comments | _qav_unfenced | grep -E "^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" \
+  { printf '%s\n' "$1" | _qav_cut_comments unfenced | grep -E "^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" \
     | grep -vE "^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]"; } || true   # no match: empty, never an exit under pipefail
 }
 
@@ -438,8 +439,13 @@ _qav_ac_ids_then() {
 # not at 1 is no item where a paragraph is open (a bare '-' there is a setext underline), an empty item ends at a blank
 # line, and a lazy line ends no item. A line read as code passes whole, and one read as a paragraph is cut as it was
 # before code was read; keeping an item a lazy line holds cuts a line there as a reader hides it.
+# _qav_cut_comments unfenced also drops the fenced lines and the frontmatter, and _qav_cut_comments unclosed prints
+# only what _qav_unclosed_fence says: the fences are the ones the cut reads, from the lines as written. Reading them
+# again from the cut's output would find others: a line left after a comment is cut ('<!-- c --> ```'), or one
+# inside an HTML block, can look like a fence there, and a fence would swallow the bullets below it.
 _qav_cut_comments() {
-  LC_ALL=C awk "$_QAV_FENCE_FN"'
+  LC_ALL=C awk -v cutmode="${1:-}" "$_QAV_FENCE_FN"'
+    function out(s) { if (cutmode != "unclosed") print s }
     function lead(s) { s = detab(s); match(s, /^ */); return RLENGTH }
     function html_end(s) {   # the end, as a regex, of a CommonMark HTML block of kinds 1-5 opening <s>; "" for none
       if (tolower(s) ~ /^<(script|pre|style|textarea)([ \t>]|$)/) return "</(script|pre|style|textarea)>"
@@ -471,7 +477,7 @@ _qav_cut_comments() {
       }
       if (inhtml && tolower(cl) ~ hend) { inhtml = 0; endh = 1 }
       s0 = iseq; sisp = isp; wpara = para
-      if (!incom && !inblk && (fence_line(cl) || isfm)) { para = 0; print cl; next }
+      if (!incom && !inblk && (fence_line(cl) || isfm)) { para = 0; if (cutmode == "") print cl; next }
       if (!incom) {
         base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0); t = substr(ps, pind + 1); eind = pind
         if (pe && pblank && isp >= pe && iser[pe] == eser) { isp = pe - 1; base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0) }   # an empty item ends at a blank
@@ -486,10 +492,10 @@ _qav_cut_comments() {
         if (pblank) { para = 0; in67 = 0 }
         else {
           if (para && pind < pbase && interrupts(t)) para = 0
-          if (!inhtml && !in67 && !endh && !para && eind - base > 3) { print cl; next }
+          if (!inhtml && !in67 && !endh && !para && eind - base > 3) { out(cl); next }
         }
         if (!inblk && !inhtml && !in67 && !endh && eind - base <= 3) {
-          if ((hx = html_end(t)) != "") { if (tolower(cl) ~ hx) endh = 1; else if (!(opened && hx == "-->")) { inhtml = 1; hend = hx; hopen() } }
+          if ((hx = html_end(t)) != "") { if (tolower(cl) ~ hx) endh = 1; else { inhtml = 1; hend = hx; hopen() } }
           else if (html67(t, para)) { in67 = 1; hopen() }
         }
       }
@@ -513,17 +519,18 @@ _qav_cut_comments() {
         else { if (!para) { pbase = base; ppd = pd }; para = 1 }
         if (wpara && para && iseq == s0 && (pind < pbase || pd < ppd)) isp = sisp   # a lazy line ends no item
       }
-      print co }'
+      out(co) }
+    END { if (cutmode == "unclosed") { u = fence_unclosed(); e = fence_unclosed_end(); if (u) print (e ? u " " e : u) } }'
 }
 
 # _qav_section_lines <heading>... — stdin's lines under every '## ' heading whose text, lower-cased, is
 # a <heading> or a <heading> then a space and '(' ('acceptance criteria' also reads a subtask card's
 # 'Acceptance Criteria (sliced from the parent)', and not 'Acceptance Criteria notes'), read through
-# _qav_cut_comments; a fenced block (_QAV_FENCE_FN's rule) is skipped.
+# _qav_cut_comments unfenced, which skips a fenced block (_QAV_FENCE_FN's rule, as the cut reads it).
 _qav_section_lines() {
   local wants
   wants="$(printf '%s|' "$@")"
-  _qav_cut_comments | _qav_unfenced | LC_ALL=C awk -v wants="$wants" '
+  _qav_cut_comments unfenced | LC_ALL=C awk -v wants="$wants" '
     BEGIN { nw = split(wants, W, "|") - 1 }
     /^##[ \t]/ { h = tolower($0); sub(/^##[ \t]+/, "", h); sub(/[ \t]+$/, "", h); sect = 0
       for (i = 1; i <= nw; i++) if (h == W[i] || index(h, W[i] " (") == 1) sect = 1
