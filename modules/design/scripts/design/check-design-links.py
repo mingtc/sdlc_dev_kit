@@ -1119,6 +1119,25 @@ def parse_registry(text, label, canvas):
 
 LIST_ITEM = re.compile(r'[ \t]*([-*+]|[0-9]+[.)])([ \t]+|$)')
 HR = re.compile(r'[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$')
+ATX = re.compile(r'#{1,6}(?:[ \t]|$)')
+HTML_ENDS = (   # what opens a CommonMark HTML block of kinds 1 to 5, and what ends it
+    (re.compile(r'<(?:script|pre|style|textarea)(?:[ \t>]|$)', re.I), re.compile(r'</(?:script|pre|style|textarea)>', re.I)),
+    (re.compile(r'<!--'), re.compile(r'-->')), (re.compile(r'<\?'), re.compile(r'\?>')),
+    (re.compile(r'<!\[CDATA\['), re.compile(r'\]\]>')), (re.compile(r'<![A-Za-z]'), re.compile(r'>')))
+HTML6 = re.compile(   # kind 6: a blank line ends it, as it does kind 7
+    r'</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset'
+    r'|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol'
+    r'|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[ \t]|/?>|$)', re.I)
+HTML7 = re.compile(r'(?:<[A-Za-z][A-Za-z0-9-]*(?:[ \t][^<>]*)?/?>|</[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$')
+BLANK = re.compile(r'^$')
+
+
+def html_block(t, para):
+    """-> what ends the HTML block the text `t` opens (BLANK: a blank line), or None. Kind 7 opens none while a paragraph is open."""
+    for start, end in HTML_ENDS:
+        if start.match(t):
+            return end
+    return BLANK if HTML6.match(t) or (not para and HTML7.match(t)) else None
 
 
 def fence_parse(ln, cols=(), iqs=(), maxq=None):
@@ -1164,11 +1183,13 @@ def fence_scan(text):
     `_QAV_FENCE_FN`): a fence opens on three or more backticks or tildes (a backtick fence's info string holds no backtick) at most three
     columns past its container, and closes on a line of the same character, at least as long, with nothing else; a block quote
     (`>` markers) and the list items, kept as the column their text starts at, are the containers: a line indented less than an
-    item's text ends the item, one with fewer markers (a blank line included) ends the quote, and a fence its container ends first is
+    item's text ends the item unless it is lazy (text that continues an open paragraph, so no blank line, heading, break, fence, item, quote
+    or HTML block comes between or opens there), one with fewer markers (a blank line included) ends the quote, and a fence its container ends first is
     never closed. A thematic break is no item; what follows an item's marker on its line is read as the item's first line, so it may open
     a quote, a nested item or a fence; a tab expands to the next multiple of four columns; lines end at '\\n' only (a carriage return is
     stripped, a form feed or U+2028 is no line end). YAML frontmatter is no fence: its lines are returned as they are."""
     out, icol, iq, fch, flen, fdepth, fq, qd, fopened, unclosed, infm = [], [], [], None, 0, 0, 0, 0, None, None, False
+    para, pcol, pq, html, hdepth, hq = False, 0, 0, None, 0, 0   # an open paragraph and its container; an open HTML block's end and its container
     lines = text.split('\n')
     if lines and lines[-1] == '':
         lines.pop()
@@ -1182,6 +1203,7 @@ def fence_scan(text):
             out.append((n, raw))
             continue
         d, j, s, ind = fence_parse(raw.expandtabs(4), icol, iq, fq if fch else None)
+        held, d0, ind0, pushed = (icol[:], iq[:]), d, ind, False
         if s.strip(' \t'):
             keep = j
             while keep < len(icol) and iq[keep] == d:
@@ -1196,9 +1218,13 @@ def fence_scan(text):
                 iq.pop()
             if fch and len(icol) < fdepth:
                 unclosed, fch = unclosed or fopened, None
+            if html and (d < hq or len(icol) < hdepth):
+                html = None
             if not fch and ind < (icol[-1] if icol and iq[-1] == d else 0) + 4:
                 m = LIST_ITEM.match(s)
-                off, pushed = ind, False
+                if m and para and d == pq and ind >= pcol and (m.end() == len(s) or not re.match(r'(?:[-*+]|0*1[.)])$', m.group(1))):
+                    m = None   # an empty item, or one not at 1, cannot interrupt a paragraph
+                off = ind
                 while m and not HR.match(s):
                     pushed = True
                     after = s[m.end(1):]
@@ -1233,9 +1259,28 @@ def fence_scan(text):
         rest = t[run:]
         if not fch:
             if run >= 3 and not (c == '`' and '`' in rest):
-                fch, flen, fopened, fdepth, fq = c, run, n, len(icol), d
+                fch, flen, fopened, fdepth, fq, para, html = c, run, n, len(icol), d, False, None
+                continue
+            out.append((n, raw))
+            if html or not t:
+                para = False
+                if html and html.search(t):
+                    html = None
+                continue
+            base = icol[-1] if icol and iq[-1] == d else 0
+            cont = para and not pushed and d0 <= pq
+            lazy = cont and (d0 < pq or ind0 < pcol)
+            if ind - base > 3:
+                para = cont   # indented code, unless it continues a paragraph
             else:
-                out.append((n, raw))
+                end = html_block(t, cont)
+                if end:
+                    html, hdepth, hq = None if end.search(t) else end, len(icol), d
+                para = not (end or t[0] == '>' or ATX.match(t) or HR.match(t) or (cont and not lazy and re.match(r'(?:=+|-+)[ \t]*$', t)))
+            if para and lazy:
+                icol, iq = held   # a lazy line ends no item
+            elif para and not cont:
+                pcol, pq = base, d
         elif run >= 3 and c == fch and run >= flen and not rest.strip(' \t'):
             fch = None
     if fch:

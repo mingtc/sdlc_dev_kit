@@ -5030,15 +5030,9 @@ case_the_card_reader_takes_any_ac_id_and_a_slices_drift_line_names_the_slice() {
     _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.fence_scan(open('$cf2').read())[1] or '')"
     m_open="$_dm_out"
     c_open="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; _qav_unclosed_fence "$(cat "$1")"' _ "$cf2" 2>&1 | cut -d' ' -f1)"
-    if [ "$shp" = top-tab ]; then
-      # KNOWN DISAGREEMENT, the core right and the module behind: 'Some prose.' is a lazy line, which keeps AC1's item, so the tab
-      # line opens a fence in the item that AC2's item ends (markdown-it reads it so). The core's fences are its comment cut's, which
-      # keeps the item; the module's scan ends the item at the lazy line and reads no fence. Goes red when the module learns it.
-      [ -z "$m_open" ] && [ "$c_open" = "$(grep -n "$(printf '\t')\`\`\`" "$cf2" | head -1 | cut -d: -f1)" ] \
-        || cf "(c2) fence shape 'top-tab': the known disagreement moved: the module finds the unclosed fence at '$m_open' and the core at '$c_open'"
-    else
-      [ "$m_open" = "$c_open" ] || cf "(c2) fence shape '$shp': the module finds the unclosed fence at '$m_open' and the core at '$c_open'"
-    fi
+    [ "$m_open" = "$c_open" ] || cf "(c2) fence shape '$shp': the module finds the unclosed fence at '$m_open' and the core at '$c_open'"
+    # a lazy line ('Some prose.') keeps AC1's item, so the tab line opens a fence in it that AC2's item ends (markdown-it reads it so)
+    [ "$shp" != top-tab ] || [ "$m_open" = "$(grep -n "$(printf '\t')\`\`\`" "$cf2" | head -1 | cut -d: -f1)" ] || cf "(c2) fence shape 'top-tab': the module finds the unclosed fence at '$m_open', not on the tab line"
     # the fence lines and the unclosed line CommonMark has, for the shapes that carry them: two readers can agree on the wrong answer
     cm="$(_fence_shape_cm "$shp")"
     if [ -n "$cm" ]; then
@@ -5048,6 +5042,27 @@ case_the_card_reader_takes_any_ac_id_and_a_slices_drift_line_names_the_slice() {
       [ "$m_open" = "$cm" ] || cf "(c2) fence shape '$shp': the module finds the unclosed fence at '$m_open': CommonMark has '$cm'"
     fi
   done
+  # (c2b) which line is lazy and which ends the item, one row per reason: <what>|<text, for printf>|<CommonMark's fence lines, 1 for fenced>,
+  # read off markdown-it's commonmark preset. The last line of each is a fence only if the item above it is still open there.
+  local lz lzt
+  while IFS='|' read -r lz lzt cm; do
+    printf -- "${lzt//F/\`\`\`}" > "$cf2"
+    _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); t = open('$cf2').read(); k = {n for n, _ in m.fence_scan(t)[0]}; print(''.join('0' if i in k else '1' for i in range(1, t.count(chr(10)) + 1)))"
+    [ "$_dm_out" = "$cm" ] || cf "(c2b) $lz: the module reads the fence lines as '$_dm_out': CommonMark has '$cm'"
+  done <<'ROWS'
+a lazy line in a quoted item|> - a\n   b\n>     F\n|001
+a lazy line that only looks like a setext underline|- a\n===\n\tF\n|001
+a tag that cannot interrupt a paragraph is lazy|- a\n<b>\n\tF\n|001
+a paragraph after a comment that closed|- <!-- c\n  c -->\n  a\nb\n\tF\n|00001
+a paragraph in the item after an HTML block's|- <div>\n- a\nb\n\tF\n|0001
+a comment ends the item|- a\n<!-- c -->\n\tF\n|000
+no paragraph after a heading|- # h\nb\n\tF\n|000
+no paragraph after a setext underline|- a\n  ===\nb\n\tF\n|0000
+no paragraph in an HTML block|- <div>\n  a\nb\n\tF\n|0000
+an item not at 1 under a paragraph is none|a\n2. b\nc\n\tF\n|0000
+an empty item under a paragraph is none|- a\n  *\nb\n\tF\n|0001
+a quote line that ended a fence holds no paragraph|- F\n> q\n2. b\n\tF\n|1001
+ROWS
   # (c3) the line splitter: a line ends at a line feed, a carriage return or both and nowhere else, so a form feed, a vertical tab,
   # \x1c, U+0085 and U+2028 inside a line leave the line numbers alone (the fence on line 3 below opens there and nothing closes it)
   local sep sepname
