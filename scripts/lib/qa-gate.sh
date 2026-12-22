@@ -443,7 +443,10 @@ _qav_ac_ids_then() {
 # its quote). A lazy line also ends it where it would open an HTML block, a heading, a break, a quote or a fence there; an HTML block of
 # kinds 1-5 ends on the line holding its end, one of kinds 6 and 7 at a blank line (inside a comment too), and either
 # ends with its quote, or with its item at a line indented less than the item's text; inside one no fence and no item
-# opens. The cut keeps the containers a reader keeps: an item's own line is read past its marker, an empty item or one
+# opens. A comment opened inside a kind 6 or 7 block runs on past the blank line that ends the block, as a browser reads
+# it, and hides what it holds; but CommonMark reads the lines after that blank as Markdown, so their containers, fences and
+# HTML blocks are read there while the comment hides them: a fence there is a fence, and one nothing closes is unclosed.
+# The cut keeps the containers a reader keeps: an item's own line is read past its marker, an empty item or one
 # not at 1 is no item where a paragraph is open (a bare '-' there is a setext underline), an empty item ends at a blank
 # line, and a lazy line ends no item. A line read as code passes whole, and one read as a paragraph is cut as it was
 # before code was read; keeping an item a lazy line holds cuts a line there as a reader hides it.
@@ -475,12 +478,13 @@ _qav_cut_comments() {
       return (html_end(s) != "" || html6(s) || atx(s) || is_hr(s) || s ~ /^(>|```|~~~)/)
     }
     function hopen() { hpd = pd; hisp = (isp > 0 && iq[isp] == pd ? isp : 0); hser = iser[hisp] }   # the block s container
-    { sub(/\r$/, ""); cl = $0; co = ""; closed = 0; wasin = incom; endh = 0; inblk = 0; opened = 0; pe = eitem; eitem = 0
+    { sub(/\r$/, ""); cl = $0; co = ""; closed = 0; wasin = incom; endh = 0; inblk = 0; opened = 0; drop = 0; pe = eitem; eitem = 0
       if (incom && cbound > 0 && cl !~ /^[ \t]*$/ && lead(cl) < cbound) { incom = 0; wasin = 0; inhtml = 0; in67 = 0; para = 0 }
+      if (!incom) past = 0
       if (inhtml || in67) {   # an HTML block ends with its quote, and with its item at a line indented less
         fence_parse(cl)
-        if (in67 && pblank) in67 = 0   # in a comment too
-        else if (!incom) {
+        if (in67 && pblank) { in67 = 0; past = incom }   # in a comment too: the comment runs on past the block
+        else if (!incom || past) {
           if (pd < hpd || !pblank && hisp > 0 && pd == hpd && (isp < hisp || iser[hisp] != hser || pind < icol[hisp])) { inhtml = 0; in67 = 0 }
           else inblk = 1   # a line inside one opens no fence and no item
         }
@@ -489,9 +493,10 @@ _qav_cut_comments() {
       s0 = iseq; sisp = isp; wpara = para
       fr = 0; fl = (fch != "") * 5   # a line the fence rule does not read leaves the fence as it was
       if (incom) fl = 8   # the line starts inside a comment: no checklist line, whatever it reads as
-      if (!incom && !inblk) { fr = (fence_line(cl) || isfm); fl = fmid * 4 + fr * 2 + (fch != "") }
-      if (fr) { para = 0; if (cutmode == "") print cl; else if (cutmode == "flags") print fl; next }
-      if (!incom) {
+      if ((!incom || past) && !inblk) { fr = (fence_line(cl) || isfm); if (fr || !incom) fl = fmid * 4 + fr * 2 + (fch != "") }
+      if (fr && incom) { para = 0; if (cutmode == "unfenced") drop = 1 }   # past its block, a comment hides a fenced line and may close on it
+      else if (fr) { para = 0; if (cutmode == "") print cl; else if (cutmode == "flags") print fl; next }
+      if ((!incom || past) && !fr) {
         base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0); t = substr(ps, pind + 1); eind = pind
         if (pe && pblank && isp >= pe && iser[pe] == eser) { isp = pe - 1; base = (isp > 0 && iq[isp] == pd ? icol[isp] : 0) }   # an empty item ends at a blank
         if (para && !pblank && pd > ppd) para = 0   # a quote the paragraph is not in opens here
@@ -505,7 +510,7 @@ _qav_cut_comments() {
         if (pblank) { para = 0; in67 = 0 }
         else {
           if (para && pind < pbase && interrupts(t)) para = 0
-          if (!inhtml && !in67 && !endh && !para && eind - base > 3) { out(cl); next }
+          if (!inhtml && !in67 && !endh && !para && eind - base > 3 && !incom) { out(cl); next }
         }
         if (!inblk && !inhtml && !in67 && !endh && eind - base <= 3) {
           if ((hx = html_end(t)) != "") { if (tolower(cl) ~ hx) endh = 1; else { inhtml = 1; hend = hx; hopen() } }
@@ -525,14 +530,14 @@ _qav_cut_comments() {
         }
         co = co cp; cl = cr; incom = 1
       }
-      if (wasin || endh || inhtml || in67) para = 0
+      if (wasin && !past || fr || endh || inhtml || in67) para = 0
       else if (!pblank) {
         if (opened && t ~ /^[ \t]*$/) { para = 0; eitem = isp; eser = iser[isp] }   # an empty item holds no paragraph
         else if (eind - base <= 3 && (atx(t) || is_hr(t) || para && t ~ /^(=+|-+)[ \t]*$/ || (!para || pind < pbase || pd < ppd) && t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
         else { if (!para) { pbase = base; ppd = pd }; para = 1 }
         if (wpara && para && iseq == s0 && (pind < pbase || pd < ppd)) isp = sisp   # a lazy line ends no item
       }
-      out(co) }
+      if (!drop) out(co) }
     END { if (cutmode == "unclosed") { u = fence_unclosed(); e = fence_unclosed_end(); if (u) print (e ? u " " e : u) } }'
 }
 
