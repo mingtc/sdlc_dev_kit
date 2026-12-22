@@ -1789,7 +1789,7 @@ def analyse(root, requirements='requirements', design=None, cards='progress', le
         elif hidden and hidden[5]:
             out.append(line('FENCE', f"{where}:{hidden[0]}: the code fence opened on this line is still open at line {hidden[5]}, which was written to open another, and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: close the fence before line {hidden[2]}"))
         elif hidden:
-            out.append(line('FENCE', f"{where}:{hidden[0]}: the code fence opened on this line is never closed (a line indented less than its list item's text ends the item and the fence), and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: indent every line of the fence to the item's text, or close the fence"))
+            out.append(line('FENCE', f"{where}:{hidden[0]}: the code fence opened on this line is never closed (a line indented less than its list item's text ends the item and the fence), and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: indent every line of the fence to the item's text, or close the fence when it has no closing line"))
         if shelf_name != 'todo' or leave:
             ui_why, story_why = None, None
             if acs:
