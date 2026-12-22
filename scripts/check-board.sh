@@ -1714,7 +1714,7 @@ else
     g_fill_state="undeclared"
   fi
   if [ "$g_fill_state" = "declared" ] || [ "$g_fill_state" = "undeclared" ]; then
-    g_text="$(awk '
+    g_text="$(awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
       # A span: a run of N backticks closed by the next run of EXACTLY N on the line.
       function run_at(s, n,   p, k, m) {
         p = 1
@@ -1760,14 +1760,21 @@ else
       }
       {
         # HTML comments: every span goes, an unclosed one runs to the next --> or --!>, and a line wholly inside one is no
-        # line. <!--> and <!---> are whole, empty comments.
-        line = ""; rest = $0; wasinc = inc; left = 0
+        # line. <!--> and <!---> are whole, empty comments. A <!-- with no close after it on its line opens one at the
+        # start of its line (up to 3 spaces, no comment before it), as CommonMark opens an HTML block, or inline where a
+        # close follows within its paragraph (KIT_MD_INLINE_COMMENT_AWK, lib/decision-register.sh); elsewhere it is text.
+        line = ""; rest = $0; wasinc = inc; left = 0; op = 0; blk = (inc && incb) || (!inc && $0 ~ /^ ? ? ?<!--/)
         while (rest != "") {
           if (inc) { if (!match(rest, /--!?>/)) break; rest = substr(rest, RSTART + RLENGTH); inc = 0; left = 1; continue }
           cs = index(rest, "<!--"); if (!cs) { line = line rest; break }
           line = line substr(rest, 1, cs - 1); rest = substr(rest, cs + 4)
-          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); continue }
-          inc = 1
+          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); op = 1; continue }
+          if (!match(rest, /--!?>/)) {
+            if (!wasinc && !op && line ~ /^ ? ? ?$/) incb = 1
+            else if (!blk && kit_md_inline_closes($0)) incb = 0
+            else { line = line "<!--" rest; break }
+          }
+          inc = 1; op = 1
         }
         if (wasinc && !left) next
         if (fence) { if (fence_close(line)) fence = 0; else held[++nh] = line; next }
@@ -2115,7 +2122,7 @@ else
   elif [ ! -s "$CB_TREE/$GRADUATION_ADAPTER_TEMPLATE" ]; then
     echo "      ADAPTER BLANKS: $GRADUATION_ADAPTER_TEMPLATE is empty, so it ships no blank to look for  (reported only) — $(cb_src)"
   else
-    g_ab_out="$(LC_ALL=C awk '
+    g_ab_out="$(LC_ALL=C awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
       # A span: a run of N backticks closed by the next run of EXACTLY N on the line.
       function run_at(s, n,   p, k, m) {
         p = 1
@@ -2167,15 +2174,20 @@ else
       FNR == 1 { if (NR > 1) { print "S " ns + 0; said = 1 } inc = 0; fence = 0; pb = 0; pc = 0; pend = "" }
       END { if (!said) print "S " ns + 0 }
       {
-        sub(/\r$/, ""); raw = $0; line = ""; rest = raw
+        sub(/\r$/, ""); raw = $0; line = ""; rest = raw; wasinc = inc; op = 0; blk = (inc && incb) || (!inc && raw ~ /^ ? ? ?<!--/)
         # HTML comments: every span goes, and an unclosed one runs to the next --> or --!>. <!--> and <!---> are whole, empty
-        # ones.
+        # ones. A <!-- with no close after it on its line opens one as (g2) reads it.
         while (rest != "") {
           if (inc) { if (!match(rest, /--!?>/)) break; rest = substr(rest, RSTART + RLENGTH); inc = 0; line = line " "; continue }
           k = index(rest, "<!--"); if (!k) { line = line rest; break }
           line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4)
-          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); line = line " "; continue }
-          inc = 1
+          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); line = line " "; op = 1; continue }
+          if (!match(rest, /--!?>/)) {
+            if (!wasinc && !op && line ~ /^ ? ? ?$/) incb = 1
+            else if (!blk && kit_md_inline_closes(raw)) incb = 0
+            else { line = line "<!--" rest; break }
+          }
+          inc = 1; op = 1
         }
         # FENCES ARE MATCHED BY SHAPE: a closer is the opener char, at least as long, nothing else.
         isf = 0
