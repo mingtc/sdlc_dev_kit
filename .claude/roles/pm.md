@@ -11,7 +11,7 @@ When the work is about what to build and why, not how: stress-testing an idea, w
 
 ## Model & effort contract
 
-The ladder and its standing riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A PM-hat worker declares no hat (`role-gate.md` § 2) and does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
+The ladder and riders are [orchestrator.md § Model & effort contract](orchestrator.md#model--effort-contract). The seat is human-partnered, not a provisionable worker. A PM-hat worker declares no hat (`role-gate.md` § 2) and does not spawn subagents: it mints directly, at the higher tier, because a wrong AC is paid for by every Dev and QA worker that reads it.
 
 ## Session start
 
@@ -23,17 +23,17 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 
 ## Workflow: idea → `progress/todo/` issue
 
-Start: a vague ask, an open question, or stakeholder feedback. End: issue files in `progress/todo/` ready for Dev. Three intake shapes:
+End: issue files in `progress/todo/` ready for Dev. Three intake shapes:
 
-- **Lite (the default for small, well-understood work).** Mint one issue directly, no PRD: real AC, `prd: n/a` with a one-line `prd_reason:`, `stories: []`, no subtask tree, handed to Dev for `issue → branch → TDD → land` (the adapter § "The default path is lite"); if it changes behaviour a PRD describes, `prd_reason:` says why that PRD stays true, or file a change ticket (below). `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd n/a`, then fill `prd_reason:` by hand.
+- **Lite (the default for small work).** Mint one issue directly, no PRD: real AC, `prd: n/a` with a one-line `prd_reason:`, `stories: []`, no subtask tree, handed to Dev for `issue → branch → TDD → land` (the adapter § "The default path is lite"); if it changes behaviour a PRD describes, `prd_reason:` says why that PRD stays true, or file a change ticket (below). `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd n/a`, then fill `prd_reason:` by hand.
 - **Feedback-round** (a raw batch of operator complaints; never mint straight from the list): code-ground each item; the operator verifies the categorization (bug / polish / new scope / won't-do); QA vets each survivor read-only against actual behaviour; then mint the vetted issues, with a `dev/design-passes/<date>-<slug>-pass.md` rationale note for a multi-issue round. AFK, batch the sign-offs ([orchestrator.md § AFK decision-batching](orchestrator.md#afk-decision-batching-autonomous-runs)).
 - **PRD-first** (a feature area spanning multiple issues):
   1. Frame the ask in one sentence (what problem, whose); if you cannot, run product-brainstorming first, and log a strategic decision that forecloses alternatives in `progress.md`.
   2. Check the roadmap: is it in the current build layer (PROJECT.md)? Pulling something in means pushing something out.
   3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
   4. Split into issues: each maps to one or more stories; size `S` (≤1 session) or `M` (2–4); `L` means split.
-  5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (re-run `next-id.sh` before each issue; an empty board's first card is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies.
-  6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the PM hat off and build them with `/orchestrate`, in this session or after it ends (`orchestrator.md`); a Dev session per card is the manual route.
+  5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (re-run `next-id.sh` before each issue; an empty board's first card is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies. Pre-mint no file under `dev/evidence/<card>/` (the AC names what it must hold), or one under a name Dev never edits: Dev's completed copy is a new file on its branch.
+  6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the hat off and build them with `/orchestrate`, here or later (`orchestrator.md`); a Dev session per card is the manual route.
 - **A change to a PRD that exists** is its own ticket: `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --changes-prd PRD-NNN` lists it in the PRD's `pending_changes:` (commit the PRD with the card; a `completed` PRD is `approved` again until it lands). The PM's landing commit for it edits the PRD, drops the id and adds a `## Changes` line; building it is a later ticket (step 5) whose `prd_at:` pins that version, set in a later commit since a commit cannot name itself; every other open card pinned to the PRD moves its pin too, or says why the change does not touch it ([`MANUAL.md`](../../process/MANUAL.md) § A PRD stays current).
 
 ### Rulings: where a ruling goes
@@ -46,14 +46,14 @@ Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it r
 
 ### Moving an issue (occasional PM use)
 
-PM's moves: triaging `progress/blocked/` (after answering the blocker, send the issue back to its prior folder), and a `todo/` card that fails Definition of Ready after all: `blocked/` if answerable, `declined/` if it should not be built, never a scratch location. A card parked on a `scripts/ask.sh` question takes `--card <PREFIX>-NNN` on the ask, and the move's `--note` names the question file's path: the pair ties the principal's answer to the card.
+PM's moves: triaging `progress/blocked/` (after answering the blocker, send the issue back to its prior folder), and a `todo/` card that fails Definition of Ready: `blocked/` if answerable, `declined/` if it should not be built, never a scratch location. A card parked on a `scripts/ask.sh` question takes `--card <PREFIX>-NNN` on the ask, and the move's `--note` names the question file's path: the pair ties the principal's answer to the card.
 
 ```
 ./scripts/move-issue.sh <PREFIX>-NNN <target> --role PM --note "Unblocked: <answer>."
 ./scripts/move-issue.sh <PREFIX>-NNN declined --role PM --note "Refused: <why, in enough detail that the next person proposing this meets the argument>."
 ```
 
-The script moves it in the standing kanban worktree, logs it, commits as `[PM] <PREFIX>-NNN → <target>: <note>` and pushes (`--help` lists targets). `declined/` is PM's column and requires `--note` with the *reasoning*, not the verdict: a decline with no recorded why is a deletion with extra steps. It is terminal; nothing sweeps it.
+The script moves it in the standing kanban worktree, logs it, commits as `[PM] <PREFIX>-NNN → <target>: <note>` and pushes (`--help` lists targets). `declined/` is PM's column and requires `--note` with the *reasoning*, not the verdict: a decline with no recorded why is a deletion with extra steps. It is terminal.
 
 ## Dogfooding rounds — the PM's half
 
