@@ -110,7 +110,10 @@ case_the_comment_cut_hides_no_marker_a_commonmark_reader_shows_in_indented_code(
 # and inside one no fence opens. Each row (_cco_block_rows, the same shape as _cco_empty_rows) is a document: an 'h-'
 # row is written by hand, its shown markers from the reader; an 's<seed>' row is generated (a 'b' after the seed: the
 # '--!>' run), three that the cut once hid a shown marker in and two that a first draft of this rule hid one in.
-# RED FIRST: each 'h-' row and the three generated ones lost a marker the reader shows.
+# RED FIRST: 34 of the 'h-' rows and the three generated ones lost a marker the reader shows. The other three
+# (h-e-pre-fence, h-l-lazy-blank-6, h-l-lazy-td-fence) and the first draft's two pass on the cut before too:
+# h-l-lazy-td-fence and the two documents go red when the lazy-line, block-container or blank-in-comment rule is
+# taken out; h-e-pre-fence and h-l-lazy-blank-6 hold readings the cut before already made, beside rules that move them.
 # =============================================================================
 case_the_comment_cut_hides_no_marker_a_commonmark_reader_shows_around_an_item_a_quote_or_an_html_block() {
   _cco_keeps_shown _cco_block_rows kit-cut-block "_qav_cut_comments keeps, of each document around an item's own line, an empty item, a setext '-', a lazy line or an HTML block's quote, item and fence, every marker a CommonMark reader shows"
