@@ -152,7 +152,8 @@ kit_decision_register_live() {
 #   lines continue it). A heading is one line, so a '<!--' in one closes on it or not at all. Otherwise CommonMark
 #   shows the '<!--' as text. The caller decides first whether the '<!--' opens its line (an HTML block, which runs
 #   to its close) or sits on a line of an HTML block (text). The lines ahead are re-read from FILENAME, so a caller
-#   reads a file, never stdin; it runs only for such a '<!--', which is rare.
+#   reads a file, never stdin; it runs only for such a '<!--', which is rare. Read from stdin, or from a FILENAME it
+#   cannot open, it finds no close, so the '<!--' is text: the direction that reads more, never one that hides a row.
 KIT_MD_INLINE_COMMENT_AWK='
 function kit_md_interrupts(s,   l) {
   l = tolower(s); sub(/^ ? ? ?/, "", l)
@@ -163,6 +164,9 @@ function kit_md_interrupts(s,   l) {
     || l ~ /^<\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ \t]|\/?>|$)/)
 }
 function kit_md_inline_closes(line,   q, ln, k, f) {
+  # Read from stdin, FILENAME is "" or "-": a getline from "" is fatal in BSD awk and one from "-" eats the
+  # input still to come. No such re-read is made; the opener is text, so the lines after it are read.
+  if (FILENAME == "" || FILENAME == "-") return 0
   q = (line ~ /^ ? ? ?>/); while (line ~ /^ ? ? ?>/) sub(/^ ? ? ?> ?/, "", line)
   if (line ~ /^ ? ? ?#+([ \t]|$)/) return 0
   k = 0; f = 0
