@@ -549,7 +549,7 @@ fi
 #    trunk's copy, never restated here) must equal the trunk ref's, as the landing's lander-not-trunk-copy test reads
 #    them; otherwise this copy's answer is not the landing's, and it says so instead of answering.
 # cbb_held_off — prints " scripts/<f>" for each held file that differs from $CB_REF's; returns 1 when the list
-# cannot be read.
+# cannot be read (or this copy's scripts/lib is not there to compare).
 cbb_held_off() {
   local list f sd
   sd="$(cd "$CB_LIB_DIR/.." 2>/dev/null && pwd)" || return 1
@@ -585,7 +585,11 @@ if [ "$CB_BRANCH" -eq 1 ]; then
   elif [ "$CB_SRC_KIND" != ref ]; then
     echo "      ⚠ DID NOT RUN — no ${CB_REMOTE}/${CB_TRUNK:-<trunk>} ref to compare with, and a landing compares with nothing else  (read from: $CB_SRC_LABEL)"
   elif ! cbb_off="$(cbb_held_off)"; then
-    echo "      ⚠ DID NOT RUN — the landing's list of the files it holds could not be read from ${CB_REF}:scripts/finish-pr.sh, and this copy of scripts/ is held to it"
+    if [ ! -d "$CB_LIB_DIR" ]; then
+      echo "      ⚠ DID NOT RUN — this copy's scripts/lib was not found, so it cannot be compared with ${CB_REF}'s, and the landing runs only from a copy that is the trunk's"
+    else
+      echo "      ⚠ DID NOT RUN — the landing's list of the files it holds could not be read from ${CB_REF}:scripts/finish-pr.sh, and this copy of scripts/ is held to it"
+    fi
   elif [ -n "$cbb_off" ]; then
     echo "      ⚠ DID NOT RUN — this copy of scripts/ is not ${CB_TRUNK}'s: these differ from ${CB_REF} (changed on this branch or locally, or older than the trunk's):${cbb_off}"
     echo "        The landing refuses to run from such a copy (lander-not-trunk-copy), and this comparison is sourced from it, so its answer would not be the landing's."

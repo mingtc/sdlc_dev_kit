@@ -1926,10 +1926,13 @@ case_check_board_reads_the_configured_archive_threshold() {
 # shipped reader now reads KIT_LOG_HEADING_ERE from scripts/lib/lived-probe.sh. The census holds
 # the shipped scripts to that one declaration; each reader is then driven over a `## Logistics`
 # section before § Log and a `## Login notes` section after it, each carrying a dated `###`.
+# (6) the lived probe itself (kit_lived_signals, which kit-init and arm [g] read) ends § Log where [c] does: a Log
+# whose first entry is a `## YYYY-MM-DD` heading, with nothing above it, is a Log with entries; an undated `## `
+# right after the heading still ends it (the control).
 # =============================================================================
 case_log_heading_is_one_bounded_declaration() {
   cf_reset
-  local L="§ Log's heading is declared once and bounded: kit-init, check-board arms c and n, setup.sh and archive-progress.sh each skip a '## Logistics' and a '## Login notes' section"
+  local L="§ Log's heading is declared once and bounded: kit-init, check-board arms c and n, setup.sh and archive-progress.sh each skip a '## Logistics' and a '## Login notes' section, and the lived probe reads a Log that opens with a dated '## ' entry"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
@@ -1997,6 +2000,18 @@ case_log_heading_is_one_bounded_declaration() {
     && cf "(archive-progress) a section beside § Log was moved into the history chunk"
   grep -qxF '## Logistics' "$R/progress.md" && grep -qxF '## Login notes' "$R/progress.md" \
     || cf "(archive-progress) progress.md lost a section beside § Log"
+
+  # ── (6) the lived probe: a Log whose first entry is written a level up.
+  local T="$SB_TMP/lived-h2" sig
+  mkdir -p "$T" || _fixture_die "case_log_heading_is_one_bounded_declaration: could not make $T"
+  printf '# progress.md\n\n## Log\n\n## 2026-01-02 [Dev] a session\n- kit-feedback: none\n' > "$T/progress.md"
+  sig="$( . "$lib" && kit_lived_signals "$T" 'KIT-NO-SUCH-MARK' todo 2>&1 )"
+  printf '%s\n' "$sig" | grep -E '^log\|[1-9][0-9]*$' >/dev/null \
+    || cf "(lived probe) a Log whose first entry is a dated '## ' heading counted no entries, so the tree reads as not started: '$(printf '%s' "$sig" | tr '\n' '|')'"
+  printf '# progress.md\n\n## Log\n\n## Notes\n- a note, not an entry\n' > "$T/progress.md"
+  sig="$( . "$lib" && kit_lived_signals "$T" 'KIT-NO-SUCH-MARK' todo 2>&1 )"
+  printf '%s\n' "$sig" | grep '^log|' >/dev/null \
+    && cf "(lived probe, control) an undated '## ' right after the heading did not end the Log: '$(printf '%s' "$sig" | tr '\n' '|')'"
 
   finish "$L"
   teardown
