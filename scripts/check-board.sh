@@ -581,7 +581,7 @@ if [ "$CB_BRANCH" -eq 1 ]; then
         rm -rf "$cbb_tmp" 2>/dev/null
         [ "$left" -eq 0 ] || command git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1
       }
-      trap cbb_reap EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
+      trap cbb_reap EXIT   # bash runs an EXIT trap when INT, TERM or HUP ends the shell too, so it alone covers Ctrl-C
       export TMPDIR="$cbb_tmp"
       git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
       { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal

@@ -905,6 +905,7 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
 
   # (h) interrupted mid-comparison: a line planted where the scratch worktree exists marks the moment and waits
   _plant_in_function "$SB_WORK/scripts/lib/qa-gate.sh" _bpc_new_findings ': > "${CBB_TEST_MARK:?}"; sleep 30' "${FUNCNAME[0]}"
+  before="$(_cbb_state)"   # the plant is the test's own change to the status; the run must add nothing to it
   ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" CBB_TEST_MARK="$mark" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$br" > "$SB_TMP/cbb-int.out" 2>&1 ) &
   pid=$!
   for i in $(seq 1 300); do [ -e "$mark" ] && break; sleep 0.2; done
