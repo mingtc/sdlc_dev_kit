@@ -73,7 +73,8 @@ Reports (each line starts with its class)
                 drawn is no finding, nor is any when git cannot answer; a superseded row may lose its file); each says its Next. "Exists" follows the filesystem: a registry path that differs from a
                 tracked file only in case resolves on a case-insensitive one, so ARTBOARD stays silent there and STALE-APPROVAL
                 (which reads git) still reports a missing approved file
-  FENCE         a PRD with a code fence never closed, or whose list item or quote ended before it closed: everything after it is prose to this check
+  FENCE         a PRD with a code fence never closed, or whose list item or quote ended before it closed: everything after it is prose to this check;
+                (with --leaving) a card whose fence never closed hides an AC line tagged (UI) or carrying a [design: ...] marker
   LITERAL-COLOUR an artboard holding a colour literal (#hex, rgb(), hsl(), oklch() ...) in a style block, a style attribute, a
                 presentation attribute, or in a local stylesheet or imported artboard it loads (comments, strings and url() left out),
                 except a custom property whose name is a token's (where a screen, a :root rule or a token sheet holds a token's value), unless the screen's registry row carries a
@@ -1259,13 +1260,15 @@ def fence_scan(text):
         rest = t[run:]
         if not fch:
             if run >= 3 and not (c == '`' and '`' in rest):
-                fch, flen, fopened, fdepth, fq, para, html = c, run, n, len(icol), d, False, None
+                fch, flen, fopened, fdepth, fq, para = c, run, n, len(icol), d, False
                 continue
             out.append((n, raw))
-            if html or not t:
+            if not t:
                 para = False
-                if html and html.search(t):
-                    html = None
+            if html and html.search(t):
+                html = None
+                continue
+            if html or not t:
                 continue
             base = icol[-1] if icol and iq[-1] == d else 0
             cont = para and not pushed and d0 <= pq
@@ -1344,6 +1347,20 @@ def scan_prd(path, prd_id):
     for sid in set(STORY_ROW.findall(text)):
         stories.setdefault(f'{prd_id}-{sid}', {'head': 0, 'acs': [], 'ui_field': None, 'notes_cite': False})
     return {'stories': stories, 'markers': markers, 'pending': pend}
+
+
+def hidden_ac(text):
+    """-> (the line of a card's first fence never closed, the id and line of the first AC after it that a fence hides and that is tagged (UI)
+    or carries a [design: ...] marker), or None: no reader of the card's ACs sees that one, so it could not be judged."""
+    m = re.search(r'^---\n(.*?)\n---', text, re.S | re.M)
+    body, before = (text[m.end():], text[:m.end()].count('\n')) if m else (text, 0)
+    lines, opened = fence_scan(body)
+    seen = {n for n, _ in lines}
+    for n, ln in enumerate(body.split('\n'), 1):
+        am = CARD_AC.match(ln)
+        if opened and n > opened and n not in seen and am and ('(UI)' in ln or CITE.search(CODESPAN.sub('', ln))):
+            return before + opened, am.group(1), before + n
+    return None
 
 
 def card_facts(text):
@@ -1707,6 +1724,9 @@ def analyse(root, requirements='requirements', design=None, cards='progress', le
         where = str(card.relative_to(root))
         leave = where in leaving
         acs, cstories = card_facts(ctext)
+        hidden = hidden_ac(ctext) if leave else None
+        if hidden:
+            out.append(line('FENCE', f"{where}:{hidden[0]}: the code fence opened on this line is never closed (a line indented less than its list item's text ends the item and the fence), and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: indent every line of the fence to the item's text, or close the fence"))
         if shelf_name != 'todo' or leave:
             ui_why, story_why = None, None
             if acs:
