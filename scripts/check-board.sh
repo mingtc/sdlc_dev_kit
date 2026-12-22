@@ -545,6 +545,7 @@ fi
 #    A branch name is the LOCAL branch (lib/branch-rev.sh, `-`), as the landing reads it; any other revision is read
 #    as git names it. No card is named, so the landing's own move of the card is not applied.
 if [ "$CB_BRANCH" -eq 1 ]; then
+  trap 'rm -f "${CB_BP_FAIL:-}" "${CB_RD_FAIL:-}" 2>/dev/null' EXIT   # made above, before cb_cleanup's trap is set
   cbb_name="${CB_BRANCH_REF:-$(git -C "$REPO_ROOT" symbolic-ref -q --short HEAD 2>/dev/null || true)}"
   cbb_sha=""
   if [ -n "$cbb_name" ] && command -v kit_card_branch_rev >/dev/null 2>&1 && cbb_ref="$(kit_card_branch_rev "$REPO_ROOT" "$cbb_name" -)"; then
@@ -564,14 +565,17 @@ if [ "$CB_BRANCH" -eq 1 ]; then
   else
     echo "      ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") onto $CB_SRC_LABEL"
     cbb_rc=0
-    # NO TRACE: the function's scratch goes under a directory of this run's own (TMPDIR), which the trap reaps
-    # however the run ends (a refusal's exit, a signal): every worktree registered under it is removed, then the
-    # directory. Its own cleanup's bare `git worktree prune` would also drop a registration of the user's whose
-    # directory is gone, so it is skipped here; this reap prunes only when a removal of its own failed.
-    # Its body is a function, called inside the command substitution (the subshell its traps and exits belong to):
-    # bash 3.2 cannot parse a `case` written inside $( ).
+    # NO TRACE: the function's scratch goes under a directory of this run's own (TMPDIR; made from a template,
+    # since macOS mktemp -d without one ignores TMPDIR), which the EXIT trap reaps however the run ends: every
+    # worktree registered under it is removed, then the directory. Bash runs that trap when TERM or HUP ends the
+    # subshell too; an INT (Ctrl-C) may end only the step it lands in (bash 3.2 does), and the function runs on to its
+    # own cleanup.
+    # Its cleanup's bare `git worktree prune` would also drop a registration of the user's whose directory is gone,
+    # so it is skipped here; this reap prunes only when a removal of its own failed. The body is a function, called
+    # inside the command substitution (the subshell its trap and exits belong to): bash 3.2 cannot parse a `case`
+    # written inside $( ).
     cbb_compare() {
-      cbb_tmp="$(mktemp -d 2>/dev/null)" || { echo "no scratch directory could be made"; exit 70; }   # exit-class: internal
+      cbb_tmp="$(mktemp -d "${TMPDIR:-/tmp}/check-board-branch.XXXXXX" 2>/dev/null)" || { echo "no scratch directory could be made"; exit 70; }   # exit-class: internal
       cbb_tmp="$(cd "$cbb_tmp" && pwd -P)"
       cbb_reap() {
         local w left=0
@@ -581,7 +585,7 @@ if [ "$CB_BRANCH" -eq 1 ]; then
         rm -rf "$cbb_tmp" 2>/dev/null
         [ "$left" -eq 0 ] || command git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1
       }
-      trap cbb_reap EXIT   # bash runs an EXIT trap when INT, TERM or HUP ends the shell too, so it alone covers Ctrl-C
+      trap cbb_reap EXIT
       export TMPDIR="$cbb_tmp"
       git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
       { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
@@ -597,7 +601,6 @@ if [ "$CB_BRANCH" -eq 1 ]; then
       echo "      ⚠ the comparison did not run, for what the lines above name, so this is not a pass"
     fi
   fi
-  rm -f "${CB_BP_FAIL:-}" "${CB_RD_FAIL:-}" 2>/dev/null   # made above, before cb_cleanup's trap is set
   exit 0
 fi
 

@@ -830,7 +830,7 @@ case_board_property_report_and_refusal_share_one_implementation() {
 #   (f) the default read is unchanged: no BOARD_PROPERTY_CHECK line
 #   (g) it leaves no trace: `git worktree list` (a stale entry of the user's included, which a bare prune would drop),
 #       `git status`, every ref and TMPDIR are as before, for a refused branch and a clean one
-#   (h) interrupted (INT to its process group) while the landing's scratch worktree exists: the same holds
+#   (h) interrupted (INT, then TERM, to its process group) while the landing's scratch worktree exists: the same holds
 # =============================================================================
 case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
   cf_reset
@@ -903,26 +903,32 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
     [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || cf "(g) --branch $b left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"
   done
 
-  # (h) interrupted mid-comparison: a line planted where the scratch worktree exists marks the moment and waits
+  # (h) interrupted mid-comparison: a line planted where the scratch worktree exists marks the moment and waits.
+  #     INT is Ctrl-C (bash 3.2 lets the function run on to its own cleanup); TERM ends the subshell, and only the
+  #     EXIT trap's reap can leave nothing, so TERM is the row an absent trap turns red.
+  local sig
   _plant_in_function "$SB_WORK/scripts/lib/qa-gate.sh" _bpc_new_findings ': > "${CBB_TEST_MARK:?}"; sleep 30' "${FUNCNAME[0]}"
   before="$(_cbb_state)"   # the plant is the test's own change to the status; the run must add nothing to it
-  ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" CBB_TEST_MARK="$mark" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$br" > "$SB_TMP/cbb-int.out" 2>&1 ) &
-  pid=$!
-  for i in $(seq 1 300); do [ -e "$mark" ] && break; sleep 0.2; done
-  if [ ! -e "$mark" ]; then
-    kill -KILL "-$pid" 2>/dev/null; cf "(h) the comparison never reached its findings within 60 s: $(tail -3 "$SB_TMP/cbb-int.out" | tr '\n' '|' | cut -c1-200)"
-  else
-    git -C "$SB_WORK" worktree list | grep -F "$tmpd" >/dev/null || git -C "$SB_WORK" worktree list | grep -F 'board-props' >/dev/null \
-      || _control_did_not_run "show the scratch worktree is registered at the moment of the interrupt (list: $(git -C "$SB_WORK" worktree list | tr '\n' '|'))"
-    kill -INT "-$pid" 2>/dev/null
+  for sig in INT TERM; do
+    rm -f "$mark"
+    ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" CBB_TEST_MARK="$mark" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$br" > "$SB_TMP/cbb-$sig.out" 2>&1 ) &
+    pid=$!
+    for i in $(seq 1 300); do [ -e "$mark" ] && break; sleep 0.2; done
+    if [ ! -e "$mark" ]; then
+      kill -KILL "-$pid" 2>/dev/null; cf "(h) $sig: the comparison never reached its findings within 60 s: $(tail -3 "$SB_TMP/cbb-$sig.out" | tr '\n' '|' | cut -c1-200)"
+      continue
+    fi
+    git -C "$SB_WORK" worktree list | grep -F "$tmpd" >/dev/null \
+      || _control_did_not_run "show the scratch worktree is registered under TMPDIR at the moment of the $sig (list: $(git -C "$SB_WORK" worktree list | tr '\n' '|'))"
+    kill -"$sig" "-$pid" 2>/dev/null
     for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-    if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "(h) check-board.sh --branch was still running 30 s after INT"; fi
+    if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "(h) $sig: check-board.sh --branch was still running 30 s after it"; fi
     wait "$pid" 2>/dev/null
     sleep 1
     after="$(_cbb_state)"
-    [ "$before" = "$after" ] || cf "(h) an interrupted --branch changed the worktree list, the status or a ref: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' '|' | cut -c1-300)"
-    [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || cf "(h) an interrupted --branch left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"
-  fi
+    [ "$before" = "$after" ] || cf "(h) $sig: an interrupted --branch changed the worktree list, the status or a ref: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' '|' | cut -c1-300)"
+    [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || cf "(h) $sig: an interrupted --branch left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"
+  done
   git -C "$SB_WORK" checkout -q -- scripts/lib/qa-gate.sh
   [ -z "$(ls -A "$SB_TMP/rec-cbb" 2>/dev/null)" ] || cf "(g/h) a refusal record was written: $(cat "$SB_TMP/rec-cbb"/* 2>/dev/null | cut -c1-200)"
 
