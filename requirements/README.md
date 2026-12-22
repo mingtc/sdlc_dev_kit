@@ -35,6 +35,7 @@ to a retired id, is a drift finding.
 
 **A PRD overtaken in part is annotated in the same change** — `superseded_in_part: [<issue-id> →
 <section>]` in the PRD's frontmatter, landing with the ruling that caused it, never in a later
-sweep. It is orthogonal to `status`: *superseded in part* is not `status: superseded`. The law is
+sweep. It is orthogonal to `status`: *superseded in part* is not `status: superseded`. One pointer
+line at the overtaken section may echo it, restating nothing. The law, and that line's shape, is
 [`process/doctrine/supersession.md`](../process/doctrine/supersession.md) § A.2.
 A *planned* change to a PRD is its own ticket, with a version trail: [`process/MANUAL.md`](../process/MANUAL.md) § A PRD stays current.

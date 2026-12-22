@@ -38,7 +38,7 @@ End: issue files ready for Dev. Three intake shapes:
 
 ### Rulings: where a ruling goes
 
-*When a ruling of yours overturns part of a PRD or story*, annotate the PRD's frontmatter `superseded_in_part: [<issue-id> → <section>]` in the same change (format and ethic: [`supersession.md`](../../process/doctrine/supersession.md) § A.2); a ruling that overturns any recorded conclusion is not done until the predecessor carries its stamp ([`staleness.md`](../../process/doctrine/staleness.md)). **Every ruling made in this hat gets its entry in the decision register in that same change** ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6; the shape: [`requirements/DECISIONS.md`](../../requirements/DECISIONS.md)).
+*When your ruling overturns part of a PRD or story*, annotate the PRD's frontmatter `superseded_in_part: [<issue-id> → <section>]` in the same change; the section may carry a pointer line (format and ethic: [`supersession.md`](../../process/doctrine/supersession.md) § A.2); a ruling overturning any recorded conclusion is not done until the predecessor carries its stamp ([`staleness.md`](../../process/doctrine/staleness.md)). **Every ruling in this hat gets its register entry in that same change** ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6; the shape: [`requirements/DECISIONS.md`](../../requirements/DECISIONS.md)).
 
 Fork or fact? A *fork* (two defensible answers existed, one was chosen) is a `D-NN` in the register; a *fact* (what the product does changed, no fork) amends the PRD. Diagnostic, for any reading including a card's AC: *could a competent stranger, reading only the source text, arrive at a different answer and be reasonable?* Yes → fork. A fork that constrains a requirement gets both the register entry and the PRD citing it as `[decision: D-NN]` in its § Decision Log (a citation list, never a second copy of the ruling); a fork that binds the whole project is marked `[cross-cutting]` instead (`requirements/DECISIONS.md` § *Which decisions live HERE*); a lite card's (`prd: n/a`) is anchored by its own `forks:` (`check-board.sh` arm `[r]`).
 
@@ -46,7 +46,7 @@ Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it r
 
 ### Moving an issue (occasional PM use)
 
-PM's moves: triaging `progress/blocked/` (after answering the blocker, send the issue back to its prior folder), and a `todo/` card that fails Definition of Ready: `blocked/` if answerable, `declined/` if it should not be built, never a scratch location. A card parked on a `scripts/ask.sh` question takes `--card <PREFIX>-NNN` on the ask, and the move's `--note` names the question file's path: the pair ties the principal's answer to the card.
+PM's moves: triaging `progress/blocked/` (answer the blocker, then return the issue to its prior folder), and a `todo/` card that fails Definition of Ready: `blocked/` if answerable, `declined/` if it should not be built, never a scratch location. A card parked on a `scripts/ask.sh` question takes `--card <PREFIX>-NNN` on the ask, and the move's `--note` names the question file's path: the pair ties the principal's answer to the card.
 
 ```
 ./scripts/move-issue.sh <PREFIX>-NNN <target> --role PM --note "Unblocked: <answer>."
