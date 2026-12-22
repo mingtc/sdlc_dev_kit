@@ -106,9 +106,10 @@ for _a in "$@"; do
       echo "--full also reads each declared register's git history for a changed Ruling with no stamp."
       echo ""
       echo "--branch [<ref>] prints, in place of the report, what a landing of <ref> would refuse: the board"
-      echo "properties [d] [i] [l] [p] [q] [r] the trunk tip lacks and the trunk with <ref> squash-merged into it has,"
-      echo "by the landing's own comparison (lib/qa-gate.sh kit_board_property_check), at <ref>@<sha>. <ref> defaults"
-      echo "to the checkout's branch; a branch name is the LOCAL branch, as the landing reads it. It exits 0."
+      echo "properties [d] [i] [l] [p] [q] [r] the trunk tip as last fetched lacks and the trunk with <ref> squash-merged"
+      echo "into it has, by the landing's own comparison (lib/qa-gate.sh kit_board_property_check), at <ref>@<sha>."
+      echo "<ref> defaults to the checkout's branch; a branch name is the LOCAL branch, as the landing reads it. It"
+      echo "runs only from a copy of scripts/ that is the trunk's, as the landing does. Nothing is fetched. It exits 0."
       echo ""
       echo "Environment it reads: KWT_REMOTE (the remote, default origin), DQ_FILE (arm [j]'s queue),"
       echo "CORPUS_FILE (arm [p]'s manifest), and CLAUDE_PROJECT_DIR (the project root, followed only"
@@ -338,8 +339,8 @@ cb_staged() { [ -n "$CB_STAGE_DIR" ] || return 1; case "$1" in "$CB_STAGE_DIR"/*
 # script; REPO_ROOT may name another tree). It also declares § Log's heading, which arms
 # c and n read. A load failure is a recorded skip, never an
 # exit (the one exit 2 is the usage error above).
-# § Log ENDS, for arms c and n alike and as archive-progress.sh rotates it, at the next `## ` heading that
-# is not a dated entry: an entry written a level up (`## YYYY-MM-DD`) is still in the Log.
+# § Log ENDS, for arms c and n alike and at the same Log boundary as archive-progress.sh, at the next `## `
+# heading that is not a dated entry: an entry written a level up (`## YYYY-MM-DD`) is still in the Log.
 CB_LOG_DATED_H2='^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
 
 CB_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)/lib"
@@ -543,12 +544,33 @@ fi
 #    is squash-merged into it in a scratch worktree, and only a finding it adds is refused. Its answer is printed as
 #    it came; a refusal is printed, not made (exit 0, and no refusal record: kit_progress is unset in the subshell).
 #    A branch name is the LOCAL branch (lib/branch-rev.sh, `-`), as the landing reads it; any other revision is read
-#    as git names it. No card is named, so the landing's own move of the card is not applied.
+#    as git names it. No card is named, so the landing's own move of the card is not applied. It runs only from a copy
+#    of scripts/ the landing would run from: every file the landing holds (finish-pr.sh's _held_files, read from the
+#    trunk's copy, never restated here) must equal the trunk ref's, as the landing's lander-not-trunk-copy test reads
+#    them; otherwise this copy's answer is not the landing's, and it says so instead of answering.
+# cbb_held_off — prints " scripts/<f>" for each held file that differs from $CB_REF's; returns 1 when the list
+# cannot be read.
+cbb_held_off() {
+  local list f sd
+  sd="$(cd "$CB_LIB_DIR/.." 2>/dev/null && pwd)" || return 1
+  list="$(git -C "$REPO_ROOT" show "$CB_REF:scripts/finish-pr.sh" 2>/dev/null | awk '/^_held_files="$/ { f = 1; next } f && /^"$/ { exit } f { print }')"
+  [ -n "$list" ] || return 1
+  for f in $list; do
+    if git -C "$REPO_ROOT" cat-file -e "$CB_REF:scripts/$f" 2>/dev/null; then
+      [ -e "$sd/$f" ] && git -C "$REPO_ROOT" show "$CB_REF:scripts/$f" 2>/dev/null | cmp -s - "$sd/$f" 2>/dev/null \
+        || printf ' scripts/%s' "$f"
+    elif [ -e "$sd/$f" ]; then   # here, and not on the trunk
+      printf ' scripts/%s' "$f"
+    fi
+  done
+}
 if [ "$CB_BRANCH" -eq 1 ]; then
   trap 'rm -f "${CB_BP_FAIL:-}" "${CB_RD_FAIL:-}" 2>/dev/null' EXIT   # made above, before cb_cleanup's trap is set
   cbb_name="${CB_BRANCH_REF:-$(git -C "$REPO_ROOT" symbolic-ref -q --short HEAD 2>/dev/null || true)}"
-  cbb_sha=""
-  if [ -n "$cbb_name" ] && command -v kit_card_branch_rev >/dev/null 2>&1 && cbb_ref="$(kit_card_branch_rev "$REPO_ROOT" "$cbb_name" -)"; then
+  cbb_sha=""; cbb_off=""
+  if ! command -v kit_card_branch_rev >/dev/null 2>&1; then
+    :   # said below: the landing resolves a branch name through lib/branch-rev.sh
+  elif [ -n "$cbb_name" ] && cbb_ref="$(kit_card_branch_rev "$REPO_ROOT" "$cbb_name" -)"; then
     cbb_sha="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${cbb_ref}^{commit}" 2>/dev/null || true)"
   elif [ -n "$CB_BRANCH_REF" ]; then
     cbb_sha="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${CB_BRANCH_REF}^{commit}" 2>/dev/null || true)"
@@ -556,14 +578,23 @@ if [ "$CB_BRANCH" -eq 1 ]; then
   echo "board at a branch — what a landing would refuse, by its own comparison (lib/qa-gate.sh kit_board_property_check); reports only, nothing is fetched or landed:"
   if [ -z "$cbb_name" ]; then
     echo "      ⚠ DID NOT RUN — the checkout is $(cb_head_label "$REPO_ROOT"), not a branch, and no <ref> was given. Next: ./scripts/check-board.sh --branch <branch>"
+  elif ! command -v kit_card_branch_rev >/dev/null 2>&1; then
+    echo "      ⚠ DID NOT RUN — scripts/lib/branch-rev.sh did not load, and the landing reads '${cbb_name}' through it"
   elif [ -z "$cbb_sha" ]; then
     echo "      ⚠ DID NOT RUN — '${cbb_name}' names no commit here; a branch name is read as the LOCAL branch, as the landing reads it. Next: git fetch ${CB_REMOTE} '${cbb_name}:${cbb_name}' and re-run, or read the pushed tip: ./scripts/check-board.sh --branch ${CB_REMOTE}/${cbb_name}"
   elif [ "$CB_SRC_KIND" != ref ]; then
     echo "      ⚠ DID NOT RUN — no ${CB_REMOTE}/${CB_TRUNK:-<trunk>} ref to compare with, and a landing compares with nothing else  (read from: $CB_SRC_LABEL)"
+  elif ! cbb_off="$(cbb_held_off)"; then
+    echo "      ⚠ DID NOT RUN — the landing's list of the files it holds could not be read from ${CB_REF}:scripts/finish-pr.sh, and this copy of scripts/ is held to it"
+  elif [ -n "$cbb_off" ]; then
+    echo "      ⚠ DID NOT RUN — this copy of scripts/ is not ${CB_TRUNK}'s: these differ from ${CB_REF} (changed on this branch or locally, or older than the trunk's):${cbb_off}"
+    echo "        The landing refuses to run from such a copy (lander-not-trunk-copy), and this comparison is sourced from it, so its answer would not be the landing's."
+    echo "        Next: run it from a checkout of ${CB_TRUNK}, freshly pulled: git switch ${CB_TRUNK} && git pull --ff-only && ./scripts/check-board.sh --branch ${cbb_name}"
   elif [ ! -f "$CB_LIB_DIR/qa-gate.sh" ] || [ ! -f "$CB_LIB_DIR/refuse.sh" ]; then
     echo "      ⚠ DID NOT RUN — scripts/lib/qa-gate.sh or refuse.sh is missing, and the comparison is theirs"
   else
-    echo "      ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") onto $CB_SRC_LABEL"
+    echo "      ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") onto $CB_SRC_LABEL (as last fetched)"
+    case "$CB_TRUNK_SRC" in GUESSED*) echo "      trunk: $CB_TRUNK_SRC" ;; esac
     cbb_rc=0
     # NO TRACE: the function's scratch goes under a directory of this run's own (TMPDIR; made from a template,
     # since macOS mktemp -d without one ignores TMPDIR), which the EXIT trap reaps however the run ends: every
@@ -577,16 +608,16 @@ if [ "$CB_BRANCH" -eq 1 ]; then
     cbb_compare() {
       cbb_tmp="$(mktemp -d "${TMPDIR:-/tmp}/check-board-branch.XXXXXX" 2>/dev/null)" || { echo "no scratch directory could be made"; exit 70; }   # exit-class: internal
       cbb_tmp="$(cd "$cbb_tmp" && pwd -P)"
+      export TMPDIR="$cbb_tmp"   # before the trap: the reap takes only what is under this run's own directory
       cbb_reap() {
         local w left=0
         while IFS= read -r w; do
-          case "$w" in "worktree $cbb_tmp"/*|"worktree ${TMPDIR%/}"/*) command git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || left=1 ;; esac
+          case "$w" in "worktree $cbb_tmp"/*) command git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || left=1 ;; esac
         done < <(command git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
         rm -rf "$cbb_tmp" 2>/dev/null
         [ "$left" -eq 0 ] || command git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1
       }
       trap cbb_reap EXIT
-      export TMPDIR="$cbb_tmp"
       git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
       { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
       unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha"
@@ -2701,7 +2732,7 @@ case "$n_set" in
         fi
       fi
       if ! cb_rd_dead && [ "${n_after:-0}" -gt 0 ]; then
-        echo "      note: $n_after dated heading(s) after '$n_endh' at progress.md:$n_endl (the last at progress.md:$n_last) are outside § Log, which ends at that undated '## ' heading here, in [c] and for ./scripts/archive-progress.sh; if they are session entries, move that section below them"
+        echo "      note: $n_after dated heading(s) after '$n_endh' at progress.md:$n_endl (the last at progress.md:$n_last) are outside § Log, which ends at that undated '## ' heading here, in [c] and at the same Log boundary as ./scripts/archive-progress.sh; if they are session entries, move that section below them"
       fi
     fi ;;
   *)

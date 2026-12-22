@@ -426,8 +426,9 @@ if [ "$PRE_COUNT" = "0" ]; then
   # checker, never re-declared here (lookup-tables.md § A.1).
   _cb="$(dirname "${BASH_SOURCE[0]}")/check-board.sh"
   THRESH="$(sed -n 's/^PROGRESS_LOG_BYTE_THRESHOLD=\([0-9]*\).*/\1/p' "$_cb" 2>/dev/null | head -1)"
-  # § Log as the board slices it: to the next `## ` heading, in bytes (check-board.sh arm c).
-  LOGBYTES="$(awk -v log_re="$LOG_RE" '/^##[[:space:]]/ { if (f) exit; if ($0 ~ log_re) f=1 } f { print }' "$PROGRESS" | wc -c | tr -d ' ')"
+  # § Log as the board slices it: to the next `## ` heading that is not a dated entry, the end the
+  # rotation itself reads above, in bytes (check-board.sh arm c).
+  LOGBYTES="$(awk -v log_re="$LOG_RE" '/^##[[:space:]]/ && !/^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { if (f) exit; if ($0 ~ log_re) f=1 } f { print }' "$PROGRESS" | wc -c | tr -d ' ')"
 
   # "Nothing to archive" is printed only under the threshold, so a reader grepping for the
   # green phrase never finds it on a run where a rotation was due.

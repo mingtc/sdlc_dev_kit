@@ -3388,6 +3388,8 @@ case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused()
 #   (9) an undated `## ` heading ends the Log → the entry before it is read, and the dated ones after it are named,
 #       in a note without a ⚠: a sibling section (`## Login notes`) may hold dated headings of its own
 #   (10) [c]'s § Log SLICE is the same span: past a dated `## `, not past an undated one (the control)
+#   (11) archive-progress.sh's rotation-due check measures that span too: on (10)'s file, a cut that matches
+#        nothing reports the § Log byte count [c] reports, so it cannot read "under threshold" where [c] reads over
 # =============================================================================
 _kf_board() {  # <PROJECT.md setting line or ""> <progress.md Log body> — writes, publishes, runs
   make_sandbox
@@ -3500,13 +3502,25 @@ case_kit_feedback_line_is_reported_not_refused() {
   _kf_board "$auto" "$(printf '### 2026-01-01\n\n- old.\n\n## 2026-01-02 a level up\n\n%s\n' "$big")"
   printf '%s\n' "$_kf_out" | grep -E '^\[c\] progress.md § Log SLICE: [0-9]+ / [0-9]+ bytes  ⚠ over' >/dev/null \
     || cf "(10) [c] stopped at a dated '## ' heading, so the entries after it are not counted: $(printf '%s\n' "$_kf_out" | grep '^\[c\] progress.md § Log SLICE')"
+  # (11) the same file through archive-progress.sh, with a cut that matches nothing: both byte counts agree.
+  local R="$SB_TMP/ap-dated" ap rc cbytes abytes
+  mkdir -p "$R/progress/history" && cp "$SB_WORK/progress.md" "$R/progress.md" || _fixture_die "${FUNCNAME[0]}: could not copy (10)'s progress.md"
+  rc=0; ap="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone m --before 2000-01-01 2>&1 )" || rc=$?
+  cbytes="$(printf '%s\n' "$_kf_out" | sed -n 's/^\[c\] progress.md § Log SLICE: \([0-9][0-9]*\) .*/\1/p' | head -1)"
+  abytes="$(printf '%s\n' "$ap" | sed -n -e 's/.*§ Log measures \([0-9][0-9]*\) .*/\1/p' -e 's/.*§ Log is \([0-9][0-9]*\) .*/\1/p' | head -1)"
+  [ -n "$cbytes" ] && [ -n "$abytes" ] \
+    || _control_did_not_run "read both byte counts ([c]: '${cbytes}'; archive-progress.sh exited $rc: $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300))"
+  [ "$cbytes" = "$abytes" ] \
+    || cf "(11) archive-progress.sh measures § Log at ${abytes} bytes where [c] measures ${cbytes}: $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300)"
+  [ "$rc" -eq 3 ] && printf '%s\n' "$ap" | grep -F 'rotation-due-nothing-matched' >/dev/null \
+    || cf "(11) a cut matching nothing on a Log over the threshold was not refused rotation-due-nothing-matched (exit $rc): $(printf '%s' "$ap" | tr '\n' '|' | cut -c1-300)"
   teardown
   _kf_board "$auto" "$(printf '### 2026-01-01\n\n- old.\n\n## Notes\n\n%s\n' "$big")"
   printf '%s\n' "$_kf_out" | grep -E '^\[c\] progress.md § Log SLICE: [0-9]+ / [0-9]+ bytes  ✓' >/dev/null \
     || _control_did_not_run "show [c] stops at an undated '## ' heading (it read: $(printf '%s\n' "$_kf_out" | grep '^\[c\] progress.md § Log SLICE'))"
   teardown
 
-  finish "check-board's kit-feedback arm reports the newest entry's line (1), reports a missing one without moving the verdict (2), skips off (3), reads a missing setting as auto out loud (4), has nothing to check before the first entry (5), is dropped by kit-init's own extracted filter (6), a fresh install still completes (7), reads past a dated '## ' entry to the newest, naming its line (8), names the dated entries an undated '## ' leaves outside the Log (9), and [c] measures the same Log (10)"
+  finish "check-board's kit-feedback arm reports the newest entry's line (1), reports a missing one without moving the verdict (2), skips off (3), reads a missing setting as auto out loud (4), has nothing to check before the first entry (5), is dropped by kit-init's own extracted filter (6), a fresh install still completes (7), reads past a dated '## ' entry to the newest, naming its line (8), names the dated entries an undated '## ' leaves outside the Log (9), and [c] (10) and archive-progress.sh's rotation-due check (11) measure the same Log"
 }
 
 # =============================================================================
