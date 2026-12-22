@@ -3417,6 +3417,8 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
 #   (r)  `D-07` below a '<!-->' line, `D-08` after a '<!--->' on its line and `D-09` before a closed comment are all retired,
 #        and so are `D-10` after a comment closed by '--!>' and `D-11` below it;
 #   (r2) CONTROL: a '--!' with no '>' closes nothing, so `D-12` below it stays in the comment and `D-13` after its '-->' is retired.
+#   (r2) a '<!--' with no close opens a comment only at its line start; (r3) or inline, closed later in its paragraph;
+#   (r4) the shared inline test read from stdin makes no re-read and reads every line, the opener as text.
 # RED FIRST: the question file lost everything after '<!-->' (q1: its Answer) or '<!--->' (q2: its heading), and the
 # retired list lost `D-07`; a comment ran past a '--!>' (q5: its Answer; q6: refused as unclosed; `D-10`, `D-11`).
 # =============================================================================
@@ -3455,6 +3457,24 @@ case_the_question_and_retired_id_readers_read_an_empty_comment_as_closed() {
   want="D-07 D-08 D-09 D-10 D-11 D-13"
   got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
   [ "$got" = "$want" ] || cf "(r) the retired ids read '$got': want '$want'"
+  # (r2) a '<!--' with no close opens a comment only at its line's start (CommonMark's HTML block); mid-line it is text
+  printf '# DECISIONS\n\n## Retired ids\n\n`D-14` <!-- never closed\n`D-15`\n<!-- a --> <!-- never closed\n`D-16`\n   <!-- opens its line\n`D-17`\n' > "$r/reg.md"
+  want="D-14 D-15 D-16"
+  got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+  [ "$got" = "$want" ] || cf "(r2) the retired ids read '$got': want '$want'"
+  # (r3) a mid-line '<!--' closed on a later line of its paragraph is an inline comment, so the live D-07 inside it is no
+  # retired row; a '<!--' with no close on the line that ends an HTML-block comment is text, so D-09 below it is read
+  printf '# DECISIONS\n\n## Retired ids\n\n`D-05` retired; moved into D-07 <!-- note that\n`D-07` stays live -->\n`D-08` gone\n\n<!-- a\nb --> <!-- c\n`D-09` gone\n' > "$r/reg.md"
+  want="D-05 D-08 D-09"
+  got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; kit_decision_register_retired "$2" "D-[0-9]+"' _ "$REAL_SCRIPTS" "$r/reg.md" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+  [ "$got" = "$want" ] || cf "(r3) the retired ids read '$got': want '$want'"
+  # (r4) the shared inline test fed on stdin, with no file argument or with '-', makes no re-read: each line is read and
+  # an opener is text (a getline from "" is fatal in BSD awk, and one from "-" eats the lines still to come)
+  local a prog='{ printf "%s:%s ", FNR, kit_md_inline_closes($0) }'
+  for a in '' -; do
+    got="$(printf 'a <!-- b\nc --> d\n' | bash -c '. "$1/lib/decision-register.sh"; awk "$KIT_MD_INLINE_COMMENT_AWK$2" ${3:+"$3"}' _ "$REAL_SCRIPTS" "$prog" "$a" 2>&1 | sed 's/ $//')"
+    [ "$got" = "1:0 2:0" ] || cf "(r4${a:+ $a}) the inline test read from stdin gave '$got': want '1:0 2:0'"
+  done
   rm -rf "${r:?}"
-  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>' (one '--!' with no '>' closes nothing), and a comment never closed is still a comment: the file is refused by name"
+  finish "a question file and the register's retired ids are read past an empty comment ('<!-->', '<!--->') and past a comment closed by '--!>' (one '--!' with no '>' closes nothing), and a comment never closed is still a comment: the file is refused by name; the register reads a '<!--' with no close on its line as opening a comment at its line's start, or inline when a close follows within its paragraph, and read from stdin it reads every line"
 }
