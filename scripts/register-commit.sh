@@ -471,7 +471,7 @@ for rel in "${PATHS[@]}"; do
       if git -C "$CALLER_ROOT" rev-parse --verify -q "HEAD:$rel" >/dev/null 2>&1; then
         _stale_br=" This checkout is $_stale_on, where that first command STAGES the trunk's copy: commit no code until the landing's Note has cleared it with  git checkout HEAD -- $(kwt__sq "$rel")  ."
       else
-        _stale_br=" This checkout is $_stale_on, and its HEAD lacks the path, where that first command stages the trunk's copy as an add: commit no code until the landing's Note has named what is left."
+        _stale_br=" This checkout is $_stale_on, and its HEAD lacks the path, where that first command stages the trunk's copy as an add: commit no code until the landing has printed that it Cleared the copy, or a Note naming what is left."
       fi
     fi
     kit_refuse 1 register-checkout-stale \

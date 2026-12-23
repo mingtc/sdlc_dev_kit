@@ -1569,7 +1569,8 @@ case_check_board_register_shape_reads_the_direction_of_a_supersession() {
 # =============================================================================
 # CASE — ARM (q): AN ORDINARY SENTENCE NEAR AN ID IS NO REOPENING.
 # "Replace" is a product word: it counts only where it takes the id as its object, never as a nearby word and never as a tie. The other
-# words count within one sentence. Each row is `<the pairs expected>|<sentence in D-22>`, read by the function the arm and the landing share.
+# words count beside an id whatever stops lie between them, as in 0.15.0, except in a plain sentence about something else (_bp_sentences). In doubt the
+# pair is reported, as in the last row: a supersession that goes unseen is what the arm exists to stop. Each row is `<the pairs expected>|<sentence in D-22>`, read by the function the arm and the landing share.
 # =============================================================================
 case_check_board_register_shape_reads_no_reopening_in_an_ordinary_sentence() {
   cf_reset
@@ -1613,9 +1614,49 @@ pair D-20 D-22;pair D-21 D-22;|This overturns both. (D-20, D-21) The rest stays.
 pair D-21 D-22;|This supersedes the hours rule, cf. D-21.
 pair D-21 D-22;|This supersedes the hours rule, i.e. D-21.
 |The answer is no. The shop reopens on Monday. Its hours follow D-21.
+pair D-21 D-22;|Supersedes the U.S. Format chosen in D-21.
+pair D-21 D-22;|Supersedes the rule "Imports read CSV. Exports read XLSX." of D-21.
+pair D-21 D-22;|This supersedes the earlier ruling. See D-21.
+tie D-21 D-22;|D-21 set the hours. This supersedes it.
+tie D-21 D-22;|Reopened. D-21 is no longer the rule.
+tie D-31 D-22;|Superseded by the 2026 rule. See D-31.
+pair D-21 D-22;|Prices follow D-20. Supersedes D-21.
+pair D-20 D-22;|Supersedes D-20. Its hours follow D-21.
+pair D-21 D-22;|The new hours supersede the old ones. See D-21.
+pair D-21 D-22;|The new hours supersede the old ones. (Cf. D-21)
+pair D-21 D-22;|The new hours supersede the old ones. [decision: D-21]
+pair D-21 D-22;|The new hours supersede the old ones. (D-21) The rest stays.
+pair D-21 D-22;|The new hours supersede the old ones. [D-21](#d-21)
+tie D-21 D-22;|The old form is superseded. D-21 had it.
+tie D-21 D-22;|D-21 set the hours. The board overturned them.
+pair D-21 D-22;|The new rule supersedes the U.S. Format of D-21.
+|An office reopens in 2027. Its hours follow D-21.
+|D-21 sets the hours. **Our shop reopens (at last).** Prices stay.
+|The hall reopens in January. D-21 sets its hours.
+pair D-21 D-22;|Prices follow **D-20.** Supersedes D-21.
+pair D-21 D-22;|The new hours supersede the approx. hours of D-21.
+tie D-21 D-22;|D-21 allowed CSV only. This supersedes it for PRD-020.
+pair D-21 D-22;|Supersedes the format PRD-020 was written against. See D-21.
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This entry supersedes it, as the owner signed under D-20.
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This supersedes that ruling, as D-20 allows.
+tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. We overturned **them** under D-20.
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns both under D-20.
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns those (see D-20).
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns these; the vote is D-20.
+tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. Superseded here, as signed under D-20.
+tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. It is now superseded, as signed under D-20.
+tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. They were overturned under D-20.
+tie D-21 D-22;pair D-20 D-22;|D-21 set the hours. This supersedes it. See D-20 for why.
+tie D-20 D-22;pair D-21 D-22;|Prices follow D-20. The clock rule is gone. This supersedes it (D-21).
+pair D-21 D-22;|Prices follow D-20. This supersedes the earlier ruling. [decision: D-21]
+pair D-21 D-22;|The new hours supersede the old ones. Ref: D-21.
+pair D-21 D-22;|The new hours supersede the old ones. Was D-21.
+|The new hours supersede the old ones. Refunds follow D-21.
+pair D-21 D-22;|The new hours supersede the old ones. Compare D-21.
+pair D-21 D-22;|Every shop reopens on Monday. Its hours follow D-21.
 ROWS
-  [ "$n" -eq 33 ] || cf "(control) $n rows were read, not 33"
-  finish "arm (q): 'replace' counts only where it takes a decision id as its object, no word counts across a sentence's end, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
+  [ "$n" -eq 73 ] || cf "(control) $n rows were read, not 73"
+  finish "arm (q): 'replace' counts only where it takes a decision id as its object, another word counts across a stop except in a plain sentence about something else, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
 }
 
 # =============================================================================

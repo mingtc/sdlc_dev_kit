@@ -837,8 +837,8 @@ if [ "$ALLOW_STUB" != "true" ]; then
         ${_gate_cd}
         git add --chmod=+x scripts/verify.sh
   ${_gate_commit}; the commit holds the bit and the file does not, so  git checkout -- scripts/verify.sh  there sets it on
-  the file. ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}. The pre-merge gate runs the copy the branch tip commits, so the bit must
-  be in the commit, not only on this file."
+  the file. ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}. What lands is the commit, so the bit must
+  be in it, not only on this file."
       elif [ "$(git -C "$MAIN_ROOT" ls-tree "$QA_READ_FULL" -- scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ]; then
         _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_ref}, not the card's branch '${BRANCH}') records it without
   its executable bit (${_gate_mode:-not committed}); the branch tip (${QA_READ_FULL:0:9}) records it executable. Do NOT write a new runner over
@@ -1182,7 +1182,7 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   echo ""
 } 
 # ── THE TABLE, RE-READ AT THE LANDED COMMIT: surfaced, never gating (the landing is done). The gate read each pointer where it
-#    belongs, code at the branch and a record at the trunk; read-verdict.sh reads the landed trunk, where a line the squash changed
+#    belongs, code at the branch, any other path at the trunk or else at the branch; read-verdict.sh reads the landed trunk, where a line the squash changed
 #    (the trunk edited code the branch did not, or the branch a record) reads otherwise. Said now, while QA has the landing's output.
 #    It is the whole table check, the project's own cell checks (scripts/qa-cell.d/) included, run once more after the publish.
 if [ -n "${KWT_LANDED_SHA:-}" ]; then

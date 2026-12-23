@@ -2333,6 +2333,7 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
   _grb_common c
   printf '%s\n' "$nx" | grep -E '^ *git add --chmod=\+x scripts/verify\.sh$' >/dev/null || cf "(c) the Next does not record the bit with a bare  git add --chmod=+x scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F '100644' >/dev/null || cf "(c) the Next does not say HEAD records the runner without its bit (100644): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -F 'What lands is the commit' >/dev/null || cf "(c) the Next does not say why the bit must be in the commit: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-900)"
   printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null || cf "(c) the gate checkout is on the card's branch and the Next does not say to commit it there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(c)" "$SB_PREFIX-797" modeless "$br" CHANGE797.txt
   teardown
