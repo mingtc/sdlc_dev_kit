@@ -718,7 +718,8 @@ _qav_ptr_rev() {
 
 # _qav_branch_shows <repo> <path> <rev> <trunk-rev> <range, or N for a name> <pointer's quotes, one a line> — true if a record pointer that does
 # not hold at <trunk-rev> holds at <rev>, and <rev>'s own commits (merge base to <rev>) changed <path>. A pointer holds when the path is a file,
-# the range is in it (or the name, the first quote, occurs once) and every quote is found there and is long enough or the whole range.
+# the range is in it (or the name, the first quote, occurs once) and every quote given is found there and is long enough or the whole range:
+# _qav_cell_events gives a `test` or `file:line` row's quotes together, and in a row of another kind asks for each alone, then for none.
 # <rev> given as `HEAD` is the pre-commit hook's check of a hand move, which lands no branch: never true.
 _qav_ptr_holds() {   # <repo> <rev> <path> <range|N> <quotes>
   local _lo _hi _n _q _first=1
@@ -761,14 +762,22 @@ _qav_branch_shows() {
 # (_qav_name_lines). It is read as `P path:"name" OK <n> <n>` then `Q name`, so the quote checks run on
 # it as on any other. In every other row, and anywhere else in a test row, `word:"` is prose as before.
 _qav_cell_events() {
-  local repo="$1" tip="$2" cell="$3" kind="${4:-}" trunk="${5:-$2}" globs="${6:-}" rev _nm=0 _kind _tok _path _range _lo _hi _nlines _name _tk _count _first _all _at=0 _ok
+  local repo="$1" tip="$2" cell="$3" kind="${4:-}" trunk="${5:-$2}" globs="${6:-}" rev _nm=0 _kind _tok _path _range _lo _hi _nlines _name _tk _count _first _all _at=0 _ok _qs _q
   [ "$kind" != test ] || _nm=1
   # _qav_ev_rev <path> <range|N> [<name>] — sets rev and _ok for the pointer on line _at of _all, whose quotes are the Q lines right after it
   _qav_ev_rev() {
     _qav_ptr_rev "$1" "$tip" "$trunk" "$globs"; rev="$_QAV_PTR_REV"; _ok=OK
     [ "$rev" != "$tip" ] || return 0
     case "/$1/" in */./*|*/../*) return 0 ;; esac
-    if _qav_branch_shows "$repo" "$1" "$tip" "$trunk" "$2" "${3:-}${3:+$'\n'}$(printf '%s\n' "$_all" | LC_ALL=C awk -v n="$_at" 'NR > n { if (!/^Q /) exit; print substr($0, 3) }')"; then rev="$tip"; _ok=OKB; fi
+    _qs="${3:-}${3:+$'\n'}$(printf '%s\n' "$_all" | LC_ALL=C awk -v n="$_at" 'NR > n { if (!/^Q /) exit; print substr($0, 3) }')"
+    case "$kind" in
+      test|file:line) if _qav_branch_shows "$repo" "$1" "$tip" "$trunk" "$2" "$_qs"; then rev="$tip"; _ok=OKB; fi; return 0 ;;
+    esac
+    # A row of another kind owes no quote, so one may be a note: the tip is asked for each quote alone (a line the gate re-read, for the
+    # observed row), then for the path and the range alone.
+    while IFS= read -r _q; do
+      if _qav_branch_shows "$repo" "$1" "$tip" "$trunk" "$2" "$_q"; then rev="$tip"; _ok=OKB; break; fi
+    done <<< "${_qs}${_qs:+$'\n'}"
     return 0
   }
   _all="$(printf '%s\n' "$cell" | LC_ALL=C awk -v nm="$_nm" '{
@@ -1341,8 +1350,23 @@ $KIT_GATE_PREP_TAIL"
 # separator (':?-+:?', so an aligned '|:---|:---:|' too) or blank. A row with anything else in it is a data row, its id cell
 # a lone '-' included: a filter on the first cell alone dropped a FAIL row whose id was '-', unread. Empty when the card has
 # no such section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
+# A fence does not hide a row in column 1: one is read inside it too. A '|' line indented by one to three spaces is no row in a fence the
+# comment cut reads (_qav_cut_flags, which knows quotes, lists, HTML blocks and comments), as tool output under a list item is, when that
+# fence opens and closes in the section and holds no '|' in column 1. Anything less certain is read: a FAIL row the page shows is never dropped.
 kit_qa_verdict_rows() {
-  LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$1" \
+  local card
+  card="$(cat "$1" || true)"
+  printf '%s\n' "$card" | KQR_FX="$(_qav_cut_flags "$card")" LC_ALL=C awk '
+      BEGIN { fx = ENVIRON["KQR_FX"] }
+      /^## QA Verdict[[:space:]]*$/ { f = 1; next }
+      f && /^## / { exit }
+      !f { next }
+      { L[++n] = $0; v = substr(fx, NR, 1) }   # 3 opens a fence, 7 is inside it, 6 closes it
+      v == "3" { open = 1; top = 0; nh = 0 }
+      v == "7" { if (/^[|]/) top = 1; else if (/^ ? ? ?[|]/) H[++nh] = n }
+      v == "6" { if (open && !top) for (i = 1; i <= nh; i++) L[H[i]] = "" }
+      v != "3" && v != "7" { open = 0 }
+      END { for (i = 1; i <= n; i++) print L[i] }' \
     | LC_ALL=C awk "$_QAV_FENCE_FN$_QAV_HTML_FN"'
       { b = $0; sub(/\r$/, "", b); gsub(/\\[|]/, "x", b); row = (b ~ /^ ? ? ?[|]/); fenced = fence_skip(b, 3); t = (row || t) && !fenced }
       !row && !fenced && b ~ /^ ? ? ?:?-+:?[ \t]*([|][ \t]*:?-+:?[ \t]*)+[|]?[ \t\r]*$/ { t = 1; next }
@@ -1770,7 +1794,7 @@ kit_qa_verdict_check() {
       case "$_qav_globs_read" in D|D$'\n'*|*$'\n'D|*$'\n'D$'\n'*) _qav_globs_how="is declared empty on purpose in the trunk's scripts/config.sh (nothing there is code)" ;; esac
       _qav_where_next="CODE_GLOBS ${_qav_globs_how}, so every pointer was read at the branch tip, which does not hold a record (evidence, a doc, a note) committed to the trunk after the branch was cut: declare CODE_GLOBS on the trunk (a path it does not name is then read at the trunk), or cite such a file as an artifact row's '<path> <full blob sha>'. If the file is code missing from the branch, that is a defect on the branch: send the card back to Dev. "
     elif [ "$_qav_split" -eq 1 ]; then
-      local _qav_where_tip=", and at the branch tip only where the trunk does not show the line and this branch's own commits changed the file: here neither shows it"
+      local _qav_where_tip=", and at the branch tip only where this branch's own commits changed the file and the trunk does not show the line (in a test or file:line row, with its quotes): read so, it resolves at neither"
       [ "$_qav_hand" -eq 0 ] || _qav_where_tip=""
       _qav_where_next=""
       [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it${_qav_where_tip}. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
@@ -1847,7 +1871,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has row(s) whose verdict is not one of the ratified tokens: ${_qav_token_bad}" \
       "       A row's verdict is exactly one of ${KIT_QAV_VERDICTS// / | }," \
       "       spelled so (case-sensitive) and nothing else. (.claude/roles/qa.md § Definition of Pass vs Fail.)" \
-      "Next: a line that is not a row goes after a blank line; set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md § Definition of Pass vs Fail); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence; set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md § Definition of Pass vs Fail); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1892,7 +1916,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table's AC ids do not match its AC checklist one for one." \
       "       Missing from the table: ${_qav_missing:-none}. Extra in the table: ${_qav_extra:-none}${_qav_noid_txt}." \
       "       (.claude/roles/qa.md step 4.)" \
-      "Next: walk each missing AC and add its row, remove each extra row (a line that is not a row goes after a blank line); ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
+      "Next: walk each missing AC and add its row, remove each extra row (a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence); ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
       "       NOTHING WAS CHANGED."
   fi
 

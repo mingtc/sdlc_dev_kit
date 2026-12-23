@@ -1372,7 +1372,7 @@ CUT_BARE = re.compile(r'(?:[-*+]|[0-9]+[.)])[ \t]*$')
 class Cut:
     """The state of cut_comments: the core's names (qa-gate.sh `_QAV_FENCE_FN`), so the two read side by side. Lists hold one entry per open item."""
     def __init__(self):
-        self.fch, self.flen, self.fdepth, self.fq, self.qd, self.infm, self.iseq = '', 0, 0, 0, 0, False, 0
+        self.fch, self.flen, self.fdepth, self.fq, self.qd, self.infm, self.iseq, self.mid = '', 0, 0, 0, 0, False, 0, False
         self.icol, self.iq, self.iser = [], [], []
 
     def parse(self, ln, qlim=0):
@@ -1389,7 +1389,8 @@ class Cut:
         self.fch, self.flen, self.fdepth = '', 0, 0
 
     def line(self, n, ln):
-        """fence_line: True for a delimiter, a line in a fence or a frontmatter line."""
+        """fence_line: True for a delimiter, a line in a fence or a frontmatter line; `mid` says whether a fence was open before it."""
+        self.mid = False
         if n == 1 and re.match(r'---[ \t\r]*$', ln):
             self.infm = True
             return True
@@ -1445,6 +1446,7 @@ class Cut:
         c, run = t[:1], 0
         if c in ('`', '~') and len(qs) - len(t) <= lim:
             run = len(t) - len(t.lstrip(c))
+        self.mid = bool(self.fch)
         if self.fch:
             if run >= 3 and c == self.fch and run >= self.flen and not t[run:].strip(' \t'):
                 self.fch, self.flen = '', 0
@@ -1455,11 +1457,12 @@ class Cut:
         return False
 
 
-def cut_comments(text):
+def cut_comments(text, fences=None):
     """-> ([(line_no, what is left)], the numbers of the lines that start inside a comment). The lines are those a reader of the card sees: outside code fences and frontmatter, each with its HTML comments cut
     out (a line inside one is left empty). The rule is the core's (qa-gate.sh `_qav_cut_comments unfenced`, whose comment says why each line
     is here), so an AC bullet is one to both or to neither: a commented-out AC is none, and a closed comment before a bullet or in it hides
-    only itself. A `<!--` nothing closes hides what follows only where it opens its line, and then to the end of its list item if it sits in one."""
+    only itself. A `<!--` nothing closes hides what follows only where it opens its line, and then to the end of its list item if it sits in one.
+    `fences`, a dict, is given the core's digits (`_qav_cut_flags`): {line: 3 opens a fence, 7 is inside it, 6 closes it}, no line that starts in a comment."""
     k, out, within = Cut(), [], set()
     incom = past = para = inhtml = in67 = False
     cbound = hpd = hisp = hser = pbase = ppd = eitem = eser = 0
@@ -1489,6 +1492,8 @@ def cut_comments(text):
         within.update([n] if incom else ())
         if (not incom or past) and not inblk:
             fr = k.line(n, cl)
+            if fences is not None and fr and not incom:
+                fences[n] = 4 * k.mid + 2 + bool(k.fch)
         if fr:
             para = False
             if not incom:
