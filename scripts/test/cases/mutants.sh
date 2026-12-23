@@ -716,12 +716,13 @@ BUMP_EOF
 # such a slice in flight is refused at the move for the first time, so the notes carry a Verify line that finds them (KIT-RELEASE-NOTES.md, Action required).
 #   (a) the premise: an armed project, a slice with its own branch and a PASS row with no mutant and no waiver: the move is refused mutant-unusable;
 #   (b) the line, run in the project's root, exits 1 and names that slice;
-#   (c) with a waiver for the AC the line exits 0; with a mutant file for it, 0; with the lever off, 0 (the slice is the same).
+#   (c) with a waiver for the AC the line exits 0; with a mutant file for it, 0; with the lever off, 0 (the slice is the same);
+#   (d) a PASS row in another table of the card is no AC: with AC1 waived the line exits 0, without it 1 naming AC1 alone;  (e) a slice whose branch only the remote holds is read, the remote named upstream.
 # =============================================================================
 case_the_notes_line_for_slice_mutant_coverage_names_a_slice_the_move_would_refuse() {
   cf_reset
   local L="the release notes' Verify line for slice mutant coverage exits 1 naming a slice whose PASS row has no mutant and no waiver in an armed project, and 0 once a waiver or a mutant covers it or the lever is off"
-  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line p id out rc
+  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line p id out rc card
   [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   line="$(awk '/^  Verify: .*mutants.*waivers[.]txt/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
@@ -742,6 +743,20 @@ case_the_notes_line_for_slice_mutant_coverage_names_a_slice_the_move_would_refus
   rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(c) with a mutant file for the AC the line exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   rm -f "$SB_WORK/dev/evidence/$id/mutants/AC1-01.patch"
+  # (d) the gate reads the QA Verdict table alone: a PASS in another table of the card is no AC, before that table or after it
+  card="$(ls "$SB_WORK/progress/subtasks/$p/dev_complete/$id-"*.md)"; cp "$card" "$SB_TMP/slice.asis"
+  printf 'AC1: the slice has no code to mutate\n' > "$SB_WORK/dev/evidence/$id/mutants/waivers.txt"
+  awk '/^## QA Verdict/ { print "## Checks run\n\n| check | result | note |\n|---|---|---|\n| lint | PASS | ok |\n" } { print } END { print "\n## After\n\n| types | PASS | ok |" }' "$SB_TMP/slice.asis" > "$card"
+  rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) a PASS in a table that is not the QA Verdict's was read as an AC (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  rm -f "$SB_WORK/dev/evidence/$id/mutants/waivers.txt"
+  rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
+  case "$rc:$out" in 1:*"$id:AC1") ;; *) cf "(d) beside such tables the uncovered AC1 is not the one named (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  cp "$SB_TMP/slice.asis" "$card"
+  # (e) the slice's branch on the project's remote only, whatever the remote is called
+  git -C "$SB_WORK" branch -q -D "feature/$id"; git -C "$SB_WORK" remote rename origin upstream >/dev/null 2>&1
+  rc=0; out="$( cd "$SB_WORK" && KWT_REMOTE=upstream bash -c "$line" 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(e) a slice whose branch is on the remote upstream only was skipped (exit $rc)"
   sed -i.bak "/^MUTANT_CMD=/d" "$SB_WORK/scripts/config.sh" && rm -f "$SB_WORK/scripts/config.sh.bak"
   rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(c) with the lever off the line exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

@@ -87,19 +87,20 @@
 #   `AGENT_CHECK: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to UNRUNNABLE only and never waives a
 #   same-agent refusal (qa-verdict-same-agent), and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
-#   them instead of aborting the sync — propagated to the move sub-step.
+#   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
+#   the worktree is shared between lanes (single operator only).
 # --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
-# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0; over commits an earlier op recorded and could not
-#            publish, which a real run's sync publishes first, it lists them and stops there, exit 0, publishing nothing
+# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0
 #   before the blocking pre-merge gate runs, so a clean dry run does not predict that the gate,
-#   or the landing, will pass. The plan ends with a conflict check of the branch against the trunk (a three-way merge into a tree
+#   or the landing, will pass. Over commits an earlier op recorded and could not publish, which a real run's sync
+#   publishes first, it lists them and stops there, exit 0, publishing nothing. The plan ends with a conflict check of the branch against the trunk (a three-way merge into a tree
 #   object, git 2.38 or later): a branch the squash would refuse as squash-conflict is named there, with its conflicting paths.
 #
 # The gate checkout (the main one, or --worktree's) must hold a committed, unmodified scripts/verify.sh, and need not be
 # on the branch: the gate reads a fresh tree of the squash being landed. A decomposed
 # issue's subtasks (progress/subtasks/<ID>/) must all be in qa_complete/ or declined/; and this
-# script, the mover it runs and every library either sources must be byte-identical to <trunk>'s
-# committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
+# script, the mover it runs, check-board.sh, every hook under scripts/githooks/ and scripts/hooks/, and
+# every library they source must be byte-identical to <trunk>'s committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
 # was forked before <trunk>'s copy last changed, lands from the main checkout on <trunk>, with
 # --worktree). Otherwise this refuses before anything moves.
 #
@@ -409,7 +410,7 @@ if [ -n "$WORKTREE" ]; then
     kit_refuse 1 worktree-not-a-gate-checkout \
       "Error: $_err — refusing before any destructive step." \
       "       --worktree must name a genuine worktree of this repo that holds scripts/verify.sh committed and" \
-      "       unmodified (the gate itself runs in a fresh detached worktree at the branch tip; the executable is never caller-chosen)." \
+      "       unmodified (the gate itself runs in a fresh detached worktree of the squash that would land; the executable is never caller-chosen)." \
       "Next: pass --worktree <path> naming a worktree of THIS repo (git worktree list) whose scripts/verify.sh is committed and unmodified, or omit --worktree to gate the main checkout."
   fi
   # ABSOLUTE: the post-merge reading runs the gate from inside this checkout, where a relative
@@ -458,7 +459,7 @@ if [ "$DRY_RUN" = "true" ] && [ -n "${KWT_WOULD_PUBLISH:-}" ]; then
       [ -n "$_dl_sha" ] || continue
       if [ "$_dl_what" = published ]; then
         echo "  Among them is the squash ${_dl_sha:0:9} of ${_dl_iss}'s landing ('${_dl_br}'). ${KWT_REMOTE}/${DEFAULT_BRANCH} has not moved, so a run without --dry-run publishes them all as made, that squash as the tree its gate read, before anything else, unless the push is refused."
-        [ "$_dl_iss" != "$ISSUE_ID" ] || _dry_then="and that squash is ${ISSUE_ID}'s own: once it is published '${BRANCH:-its branch}' has landed, and the run refuses it as already landed, naming the move that records the landing"
+        [ "$_dl_iss" != "$ISSUE_ID" ] || _dry_then="and that squash is ${ISSUE_ID}'s own: once it is published '${_dl_br}' has landed, and the run refuses it as already landed, naming the move that records the landing"
       else
         echo "  Among them is the squash ${_dl_sha:0:9} of ${_dl_iss}'s landing ('${_dl_br}'). ${KWT_REMOTE}/${DEFAULT_BRANCH} has moved since its gate read it, so a run without --dry-run drops that squash ('${_dl_br}' still holds the work), keeps every other commit and publishes them unless the replay or the push is refused, and names the landing's re-run: ./scripts/finish-pr.sh ${_dl_iss}"
       fi
@@ -767,8 +768,8 @@ kit_move_checks "$MAIN_ROOT" "refs/remotes/${KWT_REMOTE}/${DEFAULT_BRANCH}" "$IS
 
 # ── THE GATE CHECKOUT MUST HOLD THE COMMITTED, UNMODIFIED verify.sh
 #    (contracts/landing-gate.md § 2), on both paths, and the refusal names which check failed
-#    (§ 3). It need not be on the branch: the pre-merge gate below reads a fresh tree at the branch
-#    tip, and the post-merge block reads the landed commit. It runs after kwt_sync because
+#    (§ 3). It need not be on the branch: the pre-merge gate below reads a fresh tree of the squash
+#    that would land, and the post-merge block reads the landed commit. It runs after kwt_sync because
 #    `branch:` is read from the kanban worktree; nothing the contract protects has been touched yet.
 if [ "$ALLOW_STUB" != "true" ]; then
   _gate_v="$GATE_WORKTREE/scripts/verify.sh"
@@ -863,7 +864,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
       "       Refusing BEFORE any destructive step: no squash, no push, no branch" \
       "       deletion, no issue advance." \
       "       The gate checkout must hold scripts/verify.sh committed and unmodified." \
-      "       The pre-merge gate itself reads a fresh tree at the branch tip, and where the" \
+      "       The pre-merge gate itself reads a fresh tree of the squash that would land, and where the" \
       "       branch changes the runner the trunk's copy judges it" \
       "       (process/contracts/landing-gate.md § 2-3)." \
       "" \

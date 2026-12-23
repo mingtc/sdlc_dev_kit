@@ -11,7 +11,7 @@
 #      probe may only REFUSE; it falls through whenever it cannot answer.
 #   1. Takes a lock, bootstraps + syncs the kanban worktree to <remote>/<trunk>.
 #   2. Moves the file (git mv) inside the worktree.
-#   3. Appends `- DATE [ROLE] NOTE` to the end of the file.
+#   3. Appends `- DATE [ROLE] → TARGET: NOTE` to the end of the file (--note-only: `- DATE [ROLE] NOTE: <note>`).
 #   4. Commits with `[ROLE] <ID> → TARGET: NOTE`, pushes HEAD → <trunk>.
 #   5. Fast-forwards the main checkout IF it's clean-on-<trunk> (board view).
 #
@@ -25,7 +25,7 @@
 #   ./scripts/move-issue.sh <ID> <target> --role <R> [--note "..."] [--discard-dirty] [--set-pr <val>] [--landed-at <sha> | --squash <sha>]
 #   ./scripts/move-issue.sh <ID> --note-only --role <R> --note "..."   # record WITHOUT moving
 #
-#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, or an option missing its value.
+#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, an option missing its value, or a required option left out.
 #
 #   <R> = @ROLE_SET@
 #
@@ -43,8 +43,8 @@
 #   (declined/ is for a card that was considered and REFUSED. Like blocked/, it
 #    requires --note: the reason is the entire reason to keep the card. It is not
 #    swept — its value is being browsable.)
-#   (dev_complete/ refuses a card whose `forks:` field the landing's own check would refuse, so
-#    the author meets it at hand-off; the card's `branch:` tip is read when it resolves.)
+#   (dev_complete/ refuses a card that still carries the card template's own title or acceptance line, or
+#    whose `forks:` field the landing's own check would refuse, so the author meets it at hand-off; the card's `branch:` tip is read when it resolves.)
 #   (qa_complete/ and done/ refuse a PARENT while any card under progress/subtasks/<ID>/
 #    is outside qa_complete/ and declined/: a parent advances only when every subtask is reviewed
 #    or declined.)

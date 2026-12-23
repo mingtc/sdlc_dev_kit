@@ -47,8 +47,7 @@
 #       that cell is unfilled, with what scripts/set-models.sh last wrote; and a line counting the
 #       ladder rows still `<fill in>` (advisory).
 #   (t) answered, not reconciled — a question file in the project's question channel that carries an
-#       `**Answer` block below its own `**To answer:**` line and that no register line has named since
-#       the answer, with the card it parks; and one whose answer this checkout holds but the trunk does not (advisory).
+#       answer (process/contracts/ask.md § 5a) that no register line has named since, with the card it parks; and one whose answer this checkout holds but the trunk does not (advisory).
 #   (u) unquoted card titles that are not valid plain YAML — a `title:` holding `: ` or ` #`, ending
 #       in `:`, or starting with a YAML indicator (advisory; never part of a landing's property check).
 #   (v) scripts/ against process/KIT-MANIFEST — a listed file missing from the trunk, and a script the
@@ -75,7 +74,7 @@
 # PRESENTATION (process/contracts/drift-report.md § 4 item 6): by default the findings print first and
 # the arms that found nothing fold into one named line; --full prints every arm in the order below, with
 # each one's count and source, and alone walks a register's history (arm (q)). Both end on the same
-# verdict line.
+# verdict line. --branch [<ref>] prints, in place of the report, what a landing of <ref> would refuse (--help).
 # Callers: the SessionStart hook (scripts/hooks/session-start.sh); release.sh gate (d) and
 # kit-init.sh self-check (3), which both key on its verdict line; a human at session close.
 # Exit 0 whatever it finds (drift is in the output, not the exit status); 2 on a usage error.
@@ -115,7 +114,7 @@ for _a in "$@"; do
       echo "CORPUS_FILE (arm [p]'s manifest), and CLAUDE_PROJECT_DIR (the project root, followed only"
       echo "when this script sits in no git repository; otherwise the report is about its own)."
       echo ""
-      echo "Informational by convention: it exits 0 whatever it finds (2 only for an unknown option), because drift belongs in the"
+      echo "Informational by convention: it exits 0 whatever it finds (2 only for a usage error), because drift belongs in the"
       echo "output and not in the exit status. Read-only — it inspects files and the repository's"
       echo "status, and never mutates."
       exit 0 ;;

@@ -4,7 +4,7 @@
 
 > **Scope guard: this doc binds ONLY the seated architect instance** — the single
 > standing agent partnered with the PM across sessions. It is never assigned to a
-> subagent, never forwarded in spawn instructions, and no other role doc references it.
+> subagent and never forwarded in spawn instructions.
 > Every other agent in the repo operates purely on the adapter (`AGENTS.md`) + its own role doc.
 >
 > This contract is agreed between the PM and the seat, in conversation, and committed with
