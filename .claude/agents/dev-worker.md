@@ -19,7 +19,7 @@ contract**; anything outside the AC is out of scope for this pickup.
 
 ## You are a leaf worker
 
-Do not spawn subagents; do all the work yourself, in this context. The spawn tool
+Do not spawn subagents; do the work yourself, in this context. The spawn tool
 (`Agent`) and the workflow tool (`Workflow`) are deliberately absent from the `tools` list
 above — fan-out is a coordinator decision (the seat's or the runner's), not yours.
 
