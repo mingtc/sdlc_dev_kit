@@ -3464,6 +3464,12 @@ case_kit_feedback_line_is_reported_not_refused() {
     || cf "(3) off was not reported as not checked: ${_kf_one:-no section}"
   printf '%s\n' "$_kf_sec" | grep '⚠' >/dev/null && cf "(3) a missing line was reported under off: $_kf_one"
   teardown
+  # (3b) the same setting as a person may write it: a bold label, quotes, a span on the value alone, a capital
+  for out in '- **kit-feedback:** off' '- **`kit-feedback:`** `off`' '- kit-feedback: "off"' '* `kit-feedback`: Off'; do
+    _kf_board "$out" "$(printf "$e_without")"
+    printf '%s\n' "$_kf_sec" | grep -F 'kit-feedback: off — not checked' >/dev/null || cf "(3b) '$out' was not read as off: ${_kf_one:-no section}"
+    teardown
+  done
 
   # (4)
   _kf_board "" "$(printf "$e_without")"
@@ -4572,6 +4578,35 @@ Owner: <owner>. -->'
 > the <owner> slot --> done.'
   printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md holds 0 <angle-bracket> blanks' >/dev/null \
     || cf "(24) a blank inside an inline comment that closes on the next line of a block quote's paragraph was counted: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  # A blank wrapped over lines is one blank: in a code span over two and over four lines, bare in a list item, and in a quote.
+  _cb_fill_sheet "$decl" '- **Policy:** `<e.g. no new dependency; state the
+  narrow class, if any, that is exempt>`
+- **Floor:** `<the kit needs git; its
+  optional extras are deletable, and
+  a module may need more. Name the
+  rest>`
+- **Never:** <e.g. widen a permission —
+  a person grants it>.
+> **Gate:** <the check
+> that is not blind>'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md still holds 4 <angle-bracket> blank' >/dev/null \
+    || cf "(25) four blanks wrapped over lines were not counted as four: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
+  # What is no blank stays none: a `<` that its paragraph, item, row or quote never closes, and a wrapped code span of usage.
+  _cb_fill_sheet "$decl" 'Keep p95 <two seconds.
+
+- a <b
+- c> d
+
+| x <y | z |
+| w> | v |
+
+Kept <under
+> a quote> here.
+
+Run `tool --in
+<input.csv> --out x` twice.'
+  printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md holds 0 <angle-bracket> blanks' >/dev/null \
+    || cf "(26) text with no blank in it was counted: $(printf '%s' "$_cb_fill_out" | grep 'FILL:')"
 
   finish "check (g2): usage metavariables in code spans and fenced blocks are not blanks while a whole-span <blank> still is, a fence closes only on its own shape and an unclosed one hides nothing, an empty comment ('<!-->', '<!--->') hides nothing, a comment ends at its first '--!>' as at '-->', a PROJECT.md that lost its FILL declaration is read — a finding while a blank remains, graduated once none does — never skipped, a lone one-word span still counts, named by a hint whose two rewrites are not counted, and a '<!--' with no close on its line opens a comment at its line's start, or inline when a close follows within its paragraph"
   teardown
@@ -4621,7 +4656,9 @@ ROWS_EOF
   printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
 
   # (2) the sheet filled everywhere but the fixed rows
-  awk 'NR == FNR { fx[$0] = 1; next } fx[$0] { print; next } { gsub(/<[a-z][^<>]*>/, "filled"); print }' "$fixed" "$pm" > "$SB_WORK/PROJECT.md"
+  # (a blank of the sheet may be wrapped over lines, so the lines are joined before they are filled)
+  awk 'NR == FNR { fx[$0] = 1; next } fx[$0] { gsub(/</, "\001"); gsub(/>/, "\002") } { t = t $0 "\n" }
+    END { gsub(/<[a-z][^<>]*>/, "filled", t); gsub(/\001/, "<", t); gsub(/\002/, ">", t); printf "%s", t }' "$fixed" "$pm" > "$SB_WORK/PROJECT.md"
   publish_sandbox
   _cb_fill_out="$(cb_run | _cb_g_section)"
   printf '%s\n' "$_cb_fill_out" | grep 'FILL: PROJECT.md holds 0 <angle-bracket> blanks' >/dev/null \
@@ -7091,6 +7128,19 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   _cb_w_row 'none'; _cb_republish
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(none) a Run it row set to none still draws a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  # (na) N/A is none; (bare) a command written without backticks, and one under a bold label, is the command
+  for row in 'N/A' '`n/a`' 'None (a library)'; do
+    _cb_w_row "$row"; _cb_republish
+    out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+    printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(na) the row '$row' is read as a command: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  done
+  _cb_w_row 'go run ./cmd/svc (starts on 8080)'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'Run it is `go run ./cmd/svc`,' >/dev/null || cf "(bare) a command without backticks is not read: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  _cb_w_row '`go run ./cmd/svc`'; awk '{ sub(/^[|] Run it [|]/, "| **Run it** |"); print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'Run it is `go run ./cmd/svc`,' >/dev/null || cf "(bold) a row whose label is bold is not read: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  awk '{ sub(/^[|] [*][*]Run it[*][*] [|]/, "| Run it |"); print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
   # (reader) the arm's own awk exits 2: it says DID NOT RUN, prints no ✓, and the verdict is not clean
   _cb_w_row '`go run ./cmd/svc`'; _cb_republish
   _nr_shim_awk_for "$SB_TMP/shim-w" 'Run it['
@@ -8206,6 +8256,9 @@ case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before() {
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" | grep -F "answered but not on origin/$SB_TRUNK" | grep -F '(uncommitted)' >/dev/null \
     || cf "(d) P2's uncommitted answer is not named (the trunk already holds P1's): $sec"
+  # (d2) the card named is the one parked on the point answered here, not the file's first
+  printf '%s\n' "$sec" | grep -F "answered but not on origin/$SB_TRUNK" | grep -F "$r1 — card: $c2 — " >/dev/null \
+    || cf "(d2) P2's uncommitted answer does not name $c2, the card P2 parks: $sec"
 
   # (e) P2 pushed
   publish_sandbox
