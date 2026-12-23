@@ -336,7 +336,10 @@ lc_probe() {
   LC_RULE=""; LC_MSG=""
   if [ "$rc" -ne 0 ]; then
     LC_RULE="$(sed 's/^refusal=//' "$LC_TMP/rule")"; [ -n "$LC_RULE" ] || LC_RULE="landing-check-failed"
-    LC_MSG="$(sed -n '1s/^Error: //p' "$LC_TMP/err")"; [ -n "$LC_MSG" ] || LC_MSG="the check exited $rc without a message"
+    # A first line that ends in a colon introduces the indented lines under it: the first three go with it, on the one line an item has.
+    LC_MSG="$(awk 'NR == 1 { if (!sub(/^Error: /, "")) exit; m = $0; if (m !~ /:$/) exit; next }
+      /^[[:space:]]+[^[:space:]]/ { sub(/^[[:space:]]+/, ""); if (++n <= 3) m = m (n > 1 ? "; " : " ") $0; next } { exit }
+      END { if (n > 3) m = m "; and more"; if (m != "") print m }' "$LC_TMP/err")"; [ -n "$LC_MSG" ] || LC_MSG="the check exited $rc without a message"
   fi
 }
 # lc_begun <card> — whether QA has begun to fill the card's QA Verdict table, by the new kit's own reader.
@@ -575,26 +578,67 @@ undo_save() {
     "Next: free space under ${TMPDIR:-/tmp} (or point TMPDIR at a directory with room), then run --finish again."; }
   return 0
 }
-# fr_ok — status 0 when the record of a --finish's last writes (FR) is there whole: its four files, and an archive name
-# of the shape --finish gives one. It is moved into place whole, so one that is not cannot be a --finish's own.
+# fr_ok — status 0 when the record of a --finish's last writes (FR) is there whole: its four files, the version and the
+# manifest as they were (old/), the staging as it was (stage/), and an archive name of the shape --finish gives one. It is moved into place whole, so one that is not cannot be a --finish's own.
 fr_ok() {
   local n
   [ -n "$FR" ] && [ -d "$FR" ] && [ ! -L "$FR" ] || return 1   # return-class: predicate
-  [ -f "$FR/archive-name" ] && [ -f "$FR/archive" ] && [ -f "$FR/KIT-VERSION" ] && [ -f "$FR/KIT-MANIFEST" ] || return 1   # return-class: predicate
+  [ -f "$FR/archive-name" ] && [ -f "$FR/archive" ] && [ -f "$FR/KIT-VERSION" ] && [ -f "$FR/KIT-MANIFEST" ] \
+    && [ -d "$FR/old" ] && [ -d "$FR/stage" ] || return 1   # return-class: predicate
   n="$(sed -n '1p' "$FR/archive-name")"
   case "$n" in process/upgrades/?*.md) ;; *) return 1 ;; esac   # return-class: predicate
   case "${n#process/upgrades/}" in .*|*/*|*[!A-Za-z0-9.+_-]*) return 1 ;; esac   # return-class: predicate
   return 0
 }
-# fr_tail <made> — the last writes of --finish, from its record: the archive when it is not there yet, then the manifest,
-# then the version, each only when it differs, then the staging, the checklist and the record. <made> is 1 when this run
-# made the record, so a failed write that puts the tree back removes it too; a record an earlier, killed run made stays,
-# and the next run finishes from it again.
+# fr_was_old <name> — status 0 when process/<name> holds what the record says it held before the killed --finish wrote it.
+fr_was_old() {
+  if [ -e "$FR/old/$1.absent" ]; then [ ! -e "$TGT/process/$1" ]; else cmp -s "$FR/old/$1" "$TGT/process/$1"; fi
+}
+# fr_back — undo the last writes a killed --finish made, from its record: the staging's missing files, the version, the
+# manifest and the archive are as they were before it, so every check can run again on the tree as it is now. The version
+# and the manifest holding what the record holds, before or after, are that run's work; any other change to them is the
+# project's, and an archive under the record's name that is not its text is another upgrade's: both are refused, nothing
+# written. The record stays until the checks have passed and a new one takes its place, so a kill in here is run again.
+fr_back() {
+  local f st rel dirty="" bad=""
+  ARCHIVE_REL="$(sed -n '1p' "$FR/archive-name")"
+  for f in KIT-VERSION KIT-MANIFEST; do
+    st="$(cd "$TGT" && git status --porcelain -- "process/$f" 2>/dev/null)"
+    [ -z "$st" ] || cmp -s "$FR/$f" "$TGT/process/$f" || fr_was_old "$f" || dirty="$dirty$st
+"
+  done
+  [ -z "$dirty" ] || kit_refuse 1 upgrade-target-dirty \
+    "Error: $TGT has uncommitted changes under paths --finish writes, other than what the killed --finish it is finishing was writing:" "$(printf '%s' "$dirty" | sed 's/^/  /')" \
+    "Next: commit or stash them first, then run --finish again."
+  if [ -e "$TGT/$ARCHIVE_REL" ] || [ -L "$TGT/$ARCHIVE_REL" ]; then
+    [ ! -L "$TGT/$ARCHIVE_REL" ] && cmp -s "$FR/archive" "$TGT/$ARCHIVE_REL" || kit_refuse 1 upgrade-archive-exists \
+      "Error: $ARCHIVE_REL already exists and is not the record the killed --finish was writing; --finish would overwrite the record of an earlier upgrade." \
+      "Next: move or rename it (commit that), then run --finish again."
+  fi
+  [ -z "$(staging_link)" ] || refuse_staging_link
+  while IFS= read -r rel; do
+    [ -n "$rel" ] && [ ! -e "$ST/$rel" ] || continue
+    put "$FR/stage/$rel" "$ST/$rel" || bad="$STAGE_DIR/$rel"
+  done <<FR_STAGE_EOF
+$(cd "$FR/stage" && find . -type f | sed 's|^\./||')
+FR_STAGE_EOF
+  for f in KIT-VERSION KIT-MANIFEST; do
+    ! fr_was_old "$f" && cmp -s "$FR/$f" "$TGT/process/$f" || continue
+    if [ -e "$FR/old/$f.absent" ]; then rm -f "$TGT/process/$f"; else put "$FR/old/$f" "$TGT/process/$f"; fi || bad="process/$f"
+  done
+  rm -f "$TGT/$ARCHIVE_REL" 2>/dev/null || bad="$ARCHIVE_REL"
+  [ -z "$bad" ] || kit_refuse 1 upgrade-write-failed \
+    "Error: an earlier --finish was killed among its last writes, and this run could not put $bad back in $TGT to check the upgrade again." \
+    "Next: fix the write permission or free space under $TGT/process/ and $TGT/$STAGE_DIR/, then run --finish again."
+}
+# fr_tail — the last writes of --finish, from the record it has just made: the archive, then the manifest, then the
+# version, each only when it differs, then the staging, the checklist and the record. A failed write puts the tree back
+# and removes the record with it.
 fr_tail() {
-  local made="$1" arch_new="" f undone
+  local arch_new="" f undone
   if [ ! -e "$TGT/$ARCHIVE_REL" ] && [ ! -L "$TGT/$ARCHIVE_REL" ]; then
     { mkdir -p "$TGT/process/upgrades" && put "$FR/archive" "$TGT/$ARCHIVE_REL"; } \
-      || { undo_gone; [ -z "$made" ] || rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write $ARCHIVE_REL in $TGT." "Next: fix the write permission or free space under $TGT/process/upgrades/, then run --finish again."; }
+      || { undo_gone; rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write $ARCHIVE_REL in $TGT." "Next: fix the write permission or free space under $TGT/process/upgrades/, then run --finish again."; }
     arch_new=1
   fi
   # The manifest first and the version last: the version is what every reader takes as the kit this project runs, so a
@@ -610,9 +654,9 @@ fr_tail() {
     done
     [ -z "$arch_new" ] || rm -f "$TGT/$ARCHIVE_REL" 2>/dev/null || undone=""
     if [ -n "$undone" ]; then
-      undo_gone; [ -z "$made" ] || rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write process/KIT-VERSION or process/KIT-MANIFEST in $TGT; they and $ARCHIVE_REL are back as they were." "Next: fix the write permission or free space under $TGT/process/, then run --finish again."
+      undo_gone; rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write process/KIT-VERSION or process/KIT-MANIFEST in $TGT; they and $ARCHIVE_REL are back as they were." "Next: fix the write permission or free space under $TGT/process/, then run --finish again."
     fi
-    undo_gone; [ -z "$made" ] || rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write process/KIT-VERSION or process/KIT-MANIFEST in $TGT, and could not put them back." "Next: fix the write permission or free space under $TGT/process/, then run: rm -f $TGT/$ARCHIVE_REL && git -C $TGT checkout -- process/KIT-VERSION process/KIT-MANIFEST ; then run --finish again."
+    undo_gone; rm -rf "$FR"; kit_refuse 1 upgrade-write-failed "Error: could not write process/KIT-VERSION or process/KIT-MANIFEST in $TGT, and could not put them back." "Next: fix the write permission or free space under $TGT/process/, then run: rm -f $(kit_shq "$TGT/$ARCHIVE_REL") && git -C $(kit_shq "$TGT") checkout -- process/KIT-VERSION process/KIT-MANIFEST ; then run --finish again."
   fi
   rm -rf "$UNDO_DIR"
   rm -rf "$ST" && rm -f "$CL" && rm -rf "$FR"
@@ -633,32 +677,32 @@ st_hat() {
 # st_discard_cmd — the one command line that discards a staged upgrade the way the first run can start over from: the
 # checklist and everything in .kit-upgrade/, with the deletion committed.
 st_discard_cmd() {
-  local r; r="$(st_hat)"
+  local r t; r="$(st_hat)"; t="$(kit_sq "$TGT")"
   # A checklist already gone, its removal committed, is a pathspec git knows nothing of, and naming it would fail the add.
   if [ ! -e "$CL" ] && ! (cd "$TGT" && git ls-files --error-unmatch -- "$UPGRADE_CHECKLIST") >/dev/null 2>&1; then
-    printf "  rm -rf '%s/%s' ; git -C '%s' add -A -- '%s' && %s=%s git -C '%s' commit -q -m '[%s] Discard the staged kit upgrade' -- '%s'  # %s" \
-      "$TGT" "$STAGE_DIR" "$TGT" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$STAGE_DIR" "$HAT_CITE"
+    printf "  rm -rf %s ; git -C %s add -A -- '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s'  # %s" \
+      "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$STAGE_DIR" "$HAT_CITE"
     return 0
   fi
-  printf "  rm -f '%s/%s' && rm -rf '%s/%s' ; git -C '%s' add -A -- '%s' '%s' && %s=%s git -C '%s' commit -q -m '[%s] Discard the staged kit upgrade' -- '%s' '%s'  # %s" \
-    "$TGT" "$UPGRADE_CHECKLIST" "$TGT" "$STAGE_DIR" "$TGT" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$HAT_CITE"
+  printf "  rm -f %s && rm -rf %s ; git -C %s add -A -- '%s' '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s' '%s'  # %s" \
+    "$(kit_sq "$TGT/$UPGRADE_CHECKLIST")" "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$HAT_CITE"
 }
 # cl_restore_cmd — a command line putting back a checklist that is gone while its upgrade is still staged: from the index
 # or HEAD when only the working tree lost it, else from the commit before the one that removed it, committing that;
 # nothing when git never held it.
 cl_restore_cmd() {
-  local c r
+  local c r t; t="$(kit_sq "$TGT")"
   if (cd "$TGT" && git ls-files --error-unmatch -- "$UPGRADE_CHECKLIST") >/dev/null 2>&1; then
-    printf "  git -C '%s' checkout -- '%s'" "$TGT" "$UPGRADE_CHECKLIST"; return 0
+    printf "  git -C %s checkout -- '%s'" "$t" "$UPGRADE_CHECKLIST"; return 0
   fi
   if (cd "$TGT" && git cat-file -e "HEAD:$UPGRADE_CHECKLIST") >/dev/null 2>&1; then
-    printf "  git -C '%s' checkout HEAD -- '%s'" "$TGT" "$UPGRADE_CHECKLIST"; return 0
+    printf "  git -C %s checkout HEAD -- '%s'" "$t" "$UPGRADE_CHECKLIST"; return 0
   fi
   c="$(cd "$TGT" && git log --diff-filter=D --format=%H -1 -- "$UPGRADE_CHECKLIST" 2>/dev/null)"
   [ -n "$c" ] || return 0
   r="$(st_hat)"
-  printf "  git -C '%s' checkout '%s^' -- '%s' && %s=%s git -C '%s' commit -q -m '[%s] Restore the kit upgrade checklist' -- '%s'  # %s" \
-    "$TGT" "$c" "$UPGRADE_CHECKLIST" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$UPGRADE_CHECKLIST" "$HAT_CITE"
+  printf "  git -C %s checkout '%s^' -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the kit upgrade checklist' -- '%s'  # %s" \
+    "$t" "$c" "$UPGRADE_CHECKLIST" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST" "$HAT_CITE"
 }
 # cl_gone_lines — what to do when the checklist is gone and its upgrade is still staged, as printed lines: restore it,
 # or discard the staging and start over.
@@ -674,11 +718,11 @@ cl_gone_lines() {
 # st_restore_cmd <path under the stage> — a command line restoring a staged file from the commit that added it, and committing
 # that; nothing when git knows no such commit.
 st_restore_cmd() {
-  local rel="$STAGE_DIR/$1" c r
+  local rel="$STAGE_DIR/$1" c r t; t="$(kit_sq "$TGT")"
   c="$(cd "$TGT" && git log --diff-filter=A --format=%H -1 -- "$rel" 2>/dev/null)"
   [ -n "$c" ] || return 0
   r="$(st_hat)"
-  printf "  git -C '%s' checkout %s -- '%s' && %s=%s git -C '%s' commit -q -m '[%s] Restore the staged %s' -- '%s'  # %s" "$TGT" "$c" "$rel" "$KIT_HAT_ENV" "$r" "$TGT" "$r" "$1" "$rel" "$HAT_CITE"
+  printf "  git -C %s checkout %s -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the staged %s' -- '%s'  # %s" "$t" "$c" "$rel" "$KIT_HAT_ENV" "$r" "$t" "$r" "$1" "$rel" "$HAT_CITE"
 }
 # st_changed <path under the stage> — status 0 when git holds that file differently from the commit that added it.
 st_changed() {
@@ -832,41 +876,28 @@ staging_link() {
 refuse_staging_link() {
   kit_refuse 1 upgrade-staging-link \
     "Error: $(staging_link) in $TGT is a symbolic link, and the upgrade writes and reads its staged copies through that path, which would reach wherever the link points. Nothing was written." \
-    "Next: remove the link ('git -C $TGT rm -f $(staging_link)' if it is tracked, then commit that), then run this again."
+    "Next: remove the link (git -C $(kit_shq "$TGT") rm -f $(kit_shq "$(staging_link)"), if it is tracked, then commit that), then run this again."
 }
 
 # ── --finish ──────────────────────────────────────────────────────────────────
 if [ "$FINISH" = true ]; then
-  # A --finish killed among its last writes left its record: finish those writes from it, and run nothing before them
-  # again (every check passed when the record was made, and the staging or the checklist may already be gone). The
-  # version and the manifest holding what the record holds are that run's work; any other change to them is still the
-  # project's, and an archive under the record's name that is not its text is still another upgrade's. Only while the
-  # checklist is there: it goes after the stamp's writes, so a record that outlived it is stale, and is dropped below
-  # (finishing from it would stamp a tree that has since moved on).
+  # One --finish at a time, held from before the record and the checklist are read: a second one read files the first was
+  # writing and removing, and said that they were not written.
+  mod_lock
+  # A --finish killed among its last writes left its record. Its writes are put back (fr_back), and everything below runs as
+  # on any --finish: the tree may have changed since the kill, so a check that passed then says nothing now. Only while the
+  # checklist is there: it goes after the stamp's writes, so a record that outlived it is stale, and is dropped (finishing
+  # from it would stamp a tree that has since moved on).
+  FR_RESUMED=""
   if [ -f "$CL" ] && fr_ok; then
-    ARCHIVE_REL="$(sed -n '1p' "$FR/archive-name")"
-    new_v="$(read_version "$FR/KIT-VERSION")"
-    fr_dirty=""
-    for f in KIT-VERSION KIT-MANIFEST; do
-      fr_st="$(cd "$TGT" && git status --porcelain -- "process/$f" 2>/dev/null)"
-      [ -z "$fr_st" ] || cmp -s "$FR/$f" "$TGT/process/$f" || fr_dirty="$fr_dirty$fr_st
-"
-    done
-    [ -z "$fr_dirty" ] || kit_refuse 1 upgrade-target-dirty \
-      "Error: $TGT has uncommitted changes under paths --finish writes, other than what the killed --finish it is finishing was writing:" "$(printf '%s' "$fr_dirty" | sed 's/^/  /')" \
-      "Next: commit or stash them first, then run --finish again."
-    if [ -e "$TGT/$ARCHIVE_REL" ] || [ -L "$TGT/$ARCHIVE_REL" ]; then
-      [ ! -L "$TGT/$ARCHIVE_REL" ] && cmp -s "$FR/archive" "$TGT/$ARCHIVE_REL" || kit_refuse 1 upgrade-archive-exists \
-        "Error: $ARCHIVE_REL already exists and is not the record the killed --finish was writing; --finish would overwrite the record of an earlier upgrade." \
-        "Next: move or rename it (commit that), then run --finish again."
-    fi
-    echo "kit-upgrade: an earlier --finish was killed before its last writes; finishing them from its record ($FR)."
-    undo_save
-    fr_tail ""
+    echo "kit-upgrade: an earlier --finish was killed before its last writes; what it had written is put back, and every check runs again."
+    fr_back
+    FR_RESUMED=1
   fi
   # A record that is not whole was never moved into place, so no write was made from it; one left with the checklist
   # gone is stale (above).
-  [ -z "$FR" ] || rm -rf "$FR" "$FR.part" 2>/dev/null
+  [ -z "$FR" ] || rm -rf "$FR.part" 2>/dev/null
+  [ -z "$FR" ] || [ -n "$FR_RESUMED" ] || rm -rf "$FR" 2>/dev/null
   # The checklist gone while the staging is still there: the first run says the upgrade is staged, so a plain "nothing
   # to finish, start one" sends the two runs back and forth.
   if [ ! -f "$CL" ] && [ ! -L "$ST" ] && [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed -n '1p')" ]; then
@@ -878,7 +909,7 @@ if [ "$FINISH" = true ]; then
   fi
   [ -f "$CL" ] || kit_refuse 1 upgrade-nothing-to-finish \
     "Error: no upgrade is in progress in $TGT: $UPGRADE_CHECKLIST is absent." \
-    "Next: start one with the NEW kit's copy: <scratch>/scripts/kit-upgrade.sh --into $TGT"
+    "Next: start one with the NEW kit's copy: <scratch>/scripts/kit-upgrade.sh --into $(kit_shq "$TGT")"
   [ -z "$(staging_link)" ] || refuse_staging_link
   { [ -f "$ST/KIT-VERSION" ] && [ -f "$ST/KIT-MANIFEST" ]; } || kit_refuse 1 upgrade-staging-missing \
     "Error: $UPGRADE_CHECKLIST exists but $STAGE_DIR/ does not hold the new KIT-VERSION and KIT-MANIFEST." \
@@ -898,7 +929,14 @@ if [ "$FINISH" = true ]; then
     "Next: commit it as marked first, so the record of what was done survives, then run --finish again."
   st_check
   merge_unmerged_check
-  dirty="$(cd "$TGT" && git status --porcelain -- process/KIT-VERSION process/KIT-MANIFEST 2>/dev/null)"
+  # After fr_back the two may differ from the last commit while they are what they were before the killed run: a project
+  # that committed that run's half-made stamp. That is no change of the project's.
+  dirty=""
+  for f in KIT-VERSION KIT-MANIFEST; do
+    st="$(cd "$TGT" && git status --porcelain -- "process/$f" 2>/dev/null)"
+    [ -z "$st" ] || { [ -n "$FR_RESUMED" ] && fr_was_old "$f"; } || dirty="${dirty:+$dirty
+}$st"
+  done
   [ -z "$dirty" ] || kit_refuse 1 upgrade-target-dirty \
     "Error: $TGT has uncommitted changes under paths --finish writes:" "$(printf '%s\n' "$dirty" | sed 's/^/  /')" \
     "Next: commit or stash them first, then run --finish again."
@@ -940,17 +978,19 @@ if [ "$FINISH" = true ]; then
     "Error: $ARCHIVE_REL already exists; --finish would overwrite the record of an earlier upgrade." \
     "Next: move or rename it (commit that), then run --finish again."; }
   # The record of the last writes, made whole before the first of them: a kill from here on is finished by --finish again.
-  rm -rf "$FR" "$FR.part" 2>/dev/null
+  # An earlier one stays until the new one is whole.
+  [ -z "$FR" ] || rm -rf "$FR.part" 2>/dev/null
   if [ -z "$FR" ] || ! { mkdir "$FR.part" && printf '%s\n' "$ARCHIVE_REL" > "$FR.part/archive-name" \
        && cp "$CL" "$FR.part/archive" && vf_record >> "$FR.part/archive" \
        && cp "$ST/KIT-VERSION" "$FR.part/KIT-VERSION" && cp "$ST/KIT-MANIFEST" "$FR.part/KIT-MANIFEST" \
-       && [ ! -e "$FR" ] && [ ! -L "$FR" ] && mv "$FR.part" "$FR"; }; then
+       && cp -R "$UNDO_DIR" "$FR.part/old" && cp -R "$ST" "$FR.part/stage" \
+       && { rm -rf "$FR" 2>/dev/null; [ ! -e "$FR" ] && [ ! -L "$FR" ]; } && mv "$FR.part" "$FR"; }; then
     [ -z "$FR" ] || rm -rf "$FR.part" 2>/dev/null
     undo_gone; kit_refuse 1 upgrade-write-failed \
       "Error: could not write ${FR:-the record --finish keeps of its last writes, in the git directory}; process/KIT-VERSION, process/KIT-MANIFEST and $ARCHIVE_REL are not written." \
       "Next: fix the write permission or free space under $(dirname "${FR:-$TGT/.git/x}")/, then run --finish again."
   fi
-  fr_tail 1
+  fr_tail
 fi
 
 # ── THE SOURCE: the unpacked kit this script sits in. ─────────────────────────
@@ -967,7 +1007,7 @@ if [ ! -f "$NEW_MAN" ] || [ ! -f "$SRC/process/KIT-VERSION" ]; then
 fi
 [ "$SRC" != "$TGT" ] || kit_refuse 1 upgrade-source-is-target \
   "Error: this is the project's own copy of kit-upgrade.sh, so it would upgrade $TGT to itself." \
-  "Next: run the NEW release's copy (unzip, or any zip extractor, opens the release): unzip -q project-kit-v<X.Y.Z>.zip -d <scratch> && <scratch>/scripts/kit-upgrade.sh --into $TGT"
+  "Next: run the NEW release's copy (unzip, or any zip extractor, opens the release): unzip -q project-kit-v<X.Y.Z>.zip -d <scratch> && <scratch>/scripts/kit-upgrade.sh --into $(kit_shq "$TGT")"
 
 NEW_V="$(read_version "$SRC/process/KIT-VERSION")"
 CUR_V="$(read_version "$TGT/process/KIT-VERSION")"
@@ -1003,7 +1043,7 @@ if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed 
   fi
   if [ "$DRY" = true ]; then
     echo "kit-upgrade --dry-run: the upgrade to $NEW_V is already staged in $TGT ($UPGRADE_CHECKLIST, $STAGE_DIR/). Nothing was written, and a first run would write nothing either."
-    if [ -f "$CL" ]; then echo "  $(grep -c '^- \[ \]' "$CL" 2>/dev/null || true) item(s) unmarked in $UPGRADE_CHECKLIST. When none is: $TGT/scripts/kit-upgrade.sh --finish --into $TGT"
+    if [ -f "$CL" ]; then echo "  $(grep -c '^- \[ \]' "$CL" 2>/dev/null || true) item(s) unmarked in $UPGRADE_CHECKLIST. When none is: $(kit_shq "$TGT/scripts/kit-upgrade.sh") --finish --into $(kit_shq "$TGT")"
     else echo "  $UPGRADE_CHECKLIST is gone, and --finish reads it."; cl_gone_lines | sed -e '1s/^/  Next: /' -e '2,$s/^\([^ ]\)/  \1/'; fi
     exit 0
   fi
@@ -1016,7 +1056,7 @@ if [ -f "$CL" ] || [ -n "$(find "$ST" -mindepth 1 -maxdepth 1 2>/dev/null | sed 
     exit 0
   fi
   open_n="$(grep -c '^- \[ \]' "$CL" 2>/dev/null)"
-  echo "  ${open_n:-0} item(s) unmarked in $UPGRADE_CHECKLIST. When none is: $TGT/scripts/kit-upgrade.sh --finish --into $TGT"
+  echo "  ${open_n:-0} item(s) unmarked in $UPGRADE_CHECKLIST. When none is: $(kit_shq "$TGT/scripts/kit-upgrade.sh") --finish --into $(kit_shq "$TGT")"
   exit 0
 fi
 
@@ -1026,7 +1066,8 @@ c="$(ver_cmp "$NEW_B" "$CUR_B")"
 if [ "$c" = -1 ] || { [ "$c" = 0 ] && ver_is_build "$CUR_V" && ! ver_is_build "$NEW_V"; }; then
   kit_refuse 1 upgrade-target-older \
     "Error: this kit is $NEW_V, older than the $CUR_V that $TGT records. Nothing was changed." \
-    "Next: unzip a release at least as new as $CUR_V and run its copy: <scratch>/scripts/kit-upgrade.sh --into $TGT. Going back to an older kit is the owner's decision: stop and hand off."
+    "Next: unzip a release at least as new as $CUR_V and run its copy: <scratch>/scripts/kit-upgrade.sh --into $(kit_shq "$TGT")" \
+    "      Going back to an older kit is the owner's decision: stop and hand off."
 fi
 
 # ── THE FILE PASS: classify every path, write nothing yet. ────────────────────
@@ -1102,7 +1143,7 @@ if [ -n "$PK_LIST" ] && [ -n "$SHA" ]; then
     pn="${pk#"$PK_DIR"/}"; pn="${pn%."$PK_EXT"}"
     [ -f "$SRC/$pk" ] || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's manifest names $pk, which the kit does not hold." "Next: unzip the release again from the original zip and run its copy; if the fresh unzip fails the same way, the release is damaged: report it."
     { sh "$SCRIPT_DIR/lib/kitpack.sh" ls "$SRC/$pk" > "$PKD/$pn.newls" && sh "$SCRIPT_DIR/lib/kitpack.sh" unpack "$SRC/$pk" "$PK_NEW" > /dev/null; } 2> "$PKD/err" \
-      || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's pack $pk cannot be read: $(head -1 "$PKD/err")" "Next: sh $SCRIPT_DIR/lib/kitpack.sh verify $SRC/$pk names what is wrong with it; take the release again from the original zip and run its copy, and if the fresh copy fails the same way the release is damaged: report it."
+      || kit_refuse 1 upgrade-source-not-a-kit "Error: the new kit's pack $pk cannot be read: $(head -1 "$PKD/err")" "Next: sh $(kit_shq "$SCRIPT_DIR/lib/kitpack.sh") verify $(kit_shq "$SRC/$pk") names what is wrong with it; take the release again from the original zip and run its copy, and if the fresh copy fails the same way the release is damaged: report it."
     : > "$PKD/$pn.oldls"; : > "$PKD/$pn.oldsha"; oldp=""
     oldrow="$( [ -f "$OLD_MAN" ] && awk -F'  ' -v p="$pk" '!/^#/ && $2 == p { print $1; exit }' "$OLD_MAN" )"
     # The old pack is the project's own copy when it is what the old manifest says the old kit shipped; a run killed after it
@@ -1223,7 +1264,7 @@ unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/c
 # ── THE MODEL LADDER'S MOVE ───────────────────────────────────────────────────
 # A kit before process/MODELS.md kept the model ladder's rows in .claude/roles/orchestrator.md § Model & effort contract, where day one
 # filled them, so every upgrade of that kit-owned doc was a hand merge. The new kit ships their home, process/MODELS.md, which the
-# project owns. Where this project's role doc still holds ladder rows (a line opening `| **` in that section) and the new kit's holds
+# project owns. Where this project's role doc still holds ladder rows (a line opening a bold label cell, `| **`, however its spaces are set, in that section) and the new kit's holds
 # none, the rows are written, byte for byte, into the new kit's process/MODELS.md in place of its blank rows: added where the project
 # has no such file, current where it holds exactly that (an earlier run of this pass, killed before the role doc), and left alone
 # otherwise. The role doc is replaced when putting the new kit's blank rows back in place of the project's makes it hash to its old
@@ -1234,13 +1275,13 @@ unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/c
 LM_ORCH=.claude/roles/orchestrator.md; LM_HOME=process/MODELS.md
 LM_DIR=""; LM_STATE=""; LM_ROLE=""; LM_WHY=""; LM_N=0
 lm_rows() {  # <file> [all] — its ladder rows: those of § Model & effort contract, or with `all` every line opening a bold label cell
-  awk -v mode="${2:-}" '/^## / { s = ($0 ~ /^## Model & effort contract/) } (mode == "all" || s) && /^\| \*\*/' "$1" 2>/dev/null
+  awk -v mode="${2:-}" '/^## / { s = ($0 ~ /^## Model & effort contract/) } (mode == "all" || s) && /^\|[[:space:]]*\*\*/' "$1" 2>/dev/null
 }
 lm_splice() {  # <file> <rows file> [all] — the file with its run of ladder rows replaced by the lines of <rows file>, where the first stood
   awk -v rf="$2" -v mode="${3:-}" '
     BEGIN { while ((getline l < rf) > 0) r[++n] = l }
     /^## / { s = ($0 ~ /^## Model & effort contract/) }
-    (mode == "all" || s) && /^\| \*\*/ { if (!d) for (i = 1; i <= n; i++) print r[i]; d = 1; next }
+    (mode == "all" || s) && /^\|[[:space:]]*\*\*/ { if (!d) for (i = 1; i <= n; i++) print r[i]; d = 1; next }
     { print }' "$1"
 }
 if [ -f "$TGT/$LM_ORCH" ] && [ ! -L "$TGT/$LM_ORCH" ] && [ -z "$(link_on_path "$LM_ORCH")" ] && [ -z "$(link_on_path "$LM_HOME")" ] \
@@ -1268,7 +1309,7 @@ if [ -f "$TGT/$LM_ORCH" ] && [ ! -L "$TGT/$LM_ORCH" ] && [ -z "$(link_on_path "$
 fi
 
 WRITE=(); ADDED=(); REPLACED=(); MERGE=(); MERGE_WHY=(); REMOVED=(); REMOVED_CHANGED=(); BLOCKED=()
-n_current=0; n_kept=0
+n_current=0; n_kept=0; NO_INSTALLER=""
 NL='
 '; TAB="$(printf '\t')"
 while IFS="$(printf '\t')" read -r p nh oh; do
@@ -1357,6 +1398,8 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     else MERGE_WHY+=("$lnk/ is a symbolic link here, and the kit writes no file through one (it would land wherever the link points)"); fi
     continue
   fi
+  # The installer copies a kit into a folder that has none, so a project that has one is past its use: never added.
+  if [ "$p" = install-kit.sh ] && [ ! -e "$dst" ]; then NO_INSTALLER=1; continue; fi
   if [ ! -e "$dst" ]; then
     if [ -f "$OLD_MAN" ] && [ -z "$oh" ]; then   # new upstream
       d="${p%/*}"
@@ -1401,6 +1444,10 @@ JOINED_EOF
 # The project's set moves to process/ROLES (a `-Role` line for each kit role it dropped, a plain line for each it added) and the
 # scripts go back to the kit's bytes. That is only safe when the library that reads those lines is the new one and process/ROLES
 # can take them: otherwise the scripts stay stamped and each is a merge item that says so, and nothing is half-moved.
+roles_with() {  # <process/ROLES to start from> <role lines> — that file with the project's role set added under the mark
+  cat "$1" && { [ -z "$(tail -c1 "$1" 2>/dev/null)" ] || printf '\n'; }
+  printf "%s, as the difference from the kit's.\n%s\n" "$UNS_ROLES_MARK" "$2"
+}
 if [ "${#UNS_PROVEN_ROLE[@]}" -gt 0 ]; then
   roles_ok=1; in_write=""
   for q in ${MERGE[@]+"${MERGE[@]}"}; do case "$q" in process/ROLES|scripts/lib/role-set.sh) roles_ok="" ;; esac; done
@@ -1413,8 +1460,7 @@ if [ "${#UNS_PROVEN_ROLE[@]}" -gt 0 ]; then
     if [ -n "$role_lines" ]; then
       mkdir -p "$UNS_DIR/conv/process" || roles_ok=""
       if [ -n "$roles_ok" ]; then
-        { cat "$roles_base"; [ -z "$(tail -c1 "$roles_base" 2>/dev/null)" ] || printf '\n'
-          printf "%s, as the difference from the kit's.\n%s\n" "$UNS_ROLES_MARK" "$role_lines"; } > "$UNS_DIR/conv/process/ROLES" || roles_ok=""
+        roles_with "$roles_base" "$role_lines" > "$UNS_DIR/conv/process/ROLES" || roles_ok=""
         [ -z "$in_write" ] && WRITE+=(process/ROLES)
       fi
     fi
@@ -1629,7 +1675,7 @@ if [ "$DRY" = true ]; then
   [ -z "$DEGRADED" ] || echo "  every file the kit changed that differs here is a merge item, because $DEGRADED."
   echo "  Not run in a dry run: the new kit's landing checks over the open cards (they read the staged copy of the new kit's libraries, which the first run stages)."
   echo
-  echo "Nothing was changed. To do it: $SRC/scripts/kit-upgrade.sh --into $TGT"
+  echo "Nothing was changed. To do it: $(kit_shq "$SRC/scripts/kit-upgrade.sh") --into $(kit_shq "$TGT")"
   exit 0
 fi
 
@@ -1665,10 +1711,63 @@ write_src() {  # <path> — where its new bytes come from: the converted copy th
   elif [ -n "$LM_DIR" ] && [ -f "$LM_DIR/conv/$1" ]; then printf '%s' "$LM_DIR/conv/$1"; else new_src "$1"; fi
 }
 N_WROTE=0
+# made_here <path> — status 0 when <path> holds what this upgrade writes there: the bytes write_src names, or, for the three files a
+# run converts, what the conversion makes of the project's COMMITTED copies. A second run finds those three already converted and no
+# longer builds them, so they are built again here; a copy the project has edited since is not what comes out, and is not the run's.
+made_here() {
+  local d="$UNDO_DIR/again" f="$TGT/$1"
+  [ -f "$f" ] && [ ! -L "$f" ] || return 1   # return-class: predicate
+  cmp -s "$(write_src "$1")" "$f" && return 0   # return-class: predicate
+  [ -n "$UNDO_DIR" ] && mkdir -p "$d/scripts/githooks" "$d/process" || return 1   # return-class: predicate
+  case "$1" in
+    scripts/config.sh|process/ROLES)   # the unstamp library, over the committed copies of the files it reads
+      [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] && cp "$OLD_MAN" "$d/process/KIT-MANIFEST" \
+        && git -C "$TGT" show :scripts/config.sh > "$d/scripts/config.sh" 2>/dev/null || return 1   # return-class: predicate
+      git -C "$TGT" show :scripts/githooks/commit-msg > "$d/scripts/githooks/commit-msg" 2>/dev/null || true
+      ( kit_us_init "$d" "$SRC" || exit 1   # exit-class: internal
+        if [ "$1" = process/ROLES ]; then roles_with "$SRC/$1" "$(kit_us_role_lines "$SRC/$1")" > "$d/made"
+        else kit_us_convert_config "$d/made"; fi ) 2>/dev/null ;;
+    "$LM_HOME")
+      [ -f "$SRC/$1" ] && git -C "$TGT" show ":$LM_ORCH" > "$d/orch" 2>/dev/null && lm_rows "$d/orch" > "$d/rows" && [ -s "$d/rows" ] \
+        && lm_splice "$SRC/$1" "$d/rows" all > "$d/made" ;;
+    *) false ;;
+  esac && cmp -s "$d/made" "$f"   # return-class: predicate
+}
+# undo_cmd — the command line that puts a part-written tree back as it was, naming each path: the tracked files this upgrade wrote,
+# from the index, and the files it added, removed, which a checkout alone leaves behind (a git hook among them stays live).
+#   put back   a changed tracked file that this run writes (it was refused upgrade-target-dirty had it held an edit of the project's),
+#              or that holds what this upgrade writes there (an earlier run of it, cut short). Never `checkout -- .`: a merge item,
+#              a file the kit did not change and any other file may hold an edit that no commit has.
+#   removed    an untracked file that was absent before this run, or that the old kit did not ship and holds what this upgrade writes
+#              there. An untracked file the old kit shipped (a project that ignores .claude/) has no copy in git, and is left.
+undo_cmd() {
+  local p ours="" added="" tracked wrote news
+  tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
+  wrote="$NL$(printf '%s\n' process/MODULES ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
+  news="$NL$(printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"})$NL"
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    ours="$ours $(kit_shq "$p")"
+  done < <(git -C "$TGT" -c core.quotePath=false diff --name-only 2>/dev/null)
+  while IFS= read -r p; do
+    [ -n "$p" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] || continue
+    case "$tracked" in *"$NL$p$NL"*) continue ;; esac
+    case "$news" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    added="$added $(kit_shq "$p")"
+  done < <( { printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"}
+      [ ! -f "$OLD_MAN" ] || printf '%s\n' "$JOINED" | awk -F'\t' '$1 != "" && $2 != "-" && $3 == "" { print $1 }'; } | LC_ALL=C sort -u )
+  printf '  cd %s' "$(kit_sq "$TGT")"
+  [ -z "$ours" ] || printf ' && git checkout --%s' "$ours"
+  [ -z "$added" ] || printf ' && rm -f --%s' "$added"
+  printf " && rm -rf -- '%s' '%s' '%s'" "$STAGE_DIR" "$UPGRADE_CHECKLIST" "$UPGRADE_CHECKLIST.new"
+}
 fail_write() {
+  scratch_on_exit; UNDO_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-undo.XXXXXX" 2>/dev/null)" || UNDO_DIR=""
   kit_refuse 1 upgrade-write-failed \
-    "Error: could not write $1. This run had written $N_WROTE of ${#WRITE[@]} kit file(s) before it stopped, and may have written module files, staged copies and the record; the tree is part-written ('git -C $TGT status' lists it)." \
-    "Next: fix the write failure, then run this again: it takes a file already written as done and finishes the rest. To undo instead: 'git -C $TGT checkout -- .', then remove $STAGE_DIR/ and $UPGRADE_CHECKLIST."
+    "Error: could not write $1. This run had written $N_WROTE of ${#WRITE[@]} kit file(s) before it stopped, and may have written module files, staged copies and the record; the tree is part-written (git -C $(kit_shq "$TGT") status lists it)." \
+    "Next: fix the write failure, then run this again: it takes a file already written as done and finishes the rest. To undo instead, run this, which puts back each file the run replaced and removes each it added:" \
+    "$(undo_cmd)"
 }
 # A run whose only work is an enabled module's record (another version than the kit holds, or a `pending` section) has
 # no file to merge and nothing to check: it writes the record and stops, with no checklist, no staging and no --finish.
@@ -1717,6 +1816,8 @@ MODNAMES_EOF
     exit 0
   fi
 fi
+MOD_NEW=()   # the module files that are not here yet: this run adds them, so the undo removes them
+for p in ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"}; do [ -e "$TGT/$p" ] || [ -L "$TGT/$p" ] || MOD_NEW+=("$p"); done
 for p in ${WRITE[@]+"${WRITE[@]}"}; do put "$(write_src "$p")" "$TGT/$p" || fail_write "$p"; N_WROTE=$((N_WROTE + 1)); done
 # The enabled modules' files, and their record.
 while IFS= read -r mn; do
@@ -1866,7 +1967,10 @@ $g
     done <<GRP_EOF
 $GRP_DIRS
 GRP_EOF
-    [ -z "$UNS_REFUSED_N" ] || [ "${#MERGE[@]}" -eq 0 ] || echo "- [ ] for each merge item above whose old shipped copy could not be rebuilt: diff this project's file against its new copy, keep only your own lines in the new copy (leave <PREFIX> and <trunk> as written), save it as the project's file, and tick the item; --finish checks only that no role document or template still reads <your prefix>-NNN, not the trunk"
+    # Printed only where an item above says so: a refused file may hold no stamp, or be no merge item at all.
+    unrebuilt=""
+    for l in ${MERGE_WHY[@]+"${MERGE_WHY[@]}"}; do case "$l" in "the old shipped copy cannot be rebuilt"*) unrebuilt=1 ;; esac; done
+    [ -z "$unrebuilt" ] || echo "- [ ] for each merge item above whose old shipped copy could not be rebuilt: diff this project's file against its new copy, keep only your own lines in the new copy (leave <PREFIX> and <trunk> as written), save it as the project's file, and tick the item; --finish checks only that no role document or template still reads <your prefix>-NNN, not the trunk"
     for l in ${MOD_STAGED[@]+"${MOD_STAGED[@]}"}; do
       IFS='|' read -r mn t s w mst <<< "$l"
       echo "- [ ] merge $t$([ "$s" = - ] || echo " (block, slot $s)") — module $mn: $w; the module's new copy is $mst"
@@ -1926,6 +2030,7 @@ finish_module_records quiet
 
 echo "kit-upgrade: $TGT, kit $CUR_V → $NEW_V (staged; process/KIT-VERSION is unchanged)."
 echo "  replaced ${#REPLACED[@]}, added ${#ADDED[@]}, already current $n_current, unchanged upstream (kept as you have them) $n_kept"
+[ -z "$NO_INSTALLER" ] || echo "  not added: install-kit.sh, which only puts a kit into a folder that has none"
 [ "${#UNS_STAMPED[@]}" -eq 0 ] || echo "  stamped by an older kit-init.sh and put back to the kit's copy, with the project's values kept in scripts/config.sh and process/ROLES: ${#UNS_STAMPED[@]}"
 [ -z "$LM_STATE" ] || echo "  the model ladder: $LM_N row(s) moved from $LM_ORCH to $LM_HOME$( [ "$LM_STATE" = other ] && printf ' (this project already held that file: nothing was written there)' ); the role doc $( [ "$LM_ROLE" = proven ] && printf 'was replaced' || printf 'is a merge item' )"
 uns_stamped="$(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" 'NF && $3 != "plain"')"   # the refused files that hold a stamp: a file with none is the project's own edit, not counted here
@@ -1948,8 +2053,9 @@ for p in ${WRITE[@]+"${WRITE[@]}"}; do case "$p" in scripts/*) n_scripts=$((n_sc
 [ "$LC_TODO" -eq 0 ] || echo "  todo/ cards not read: $LC_TODO (no branch to check; each is judged at its own landing)"
 echo
 echo "Nothing is committed. Next:"
-echo "  1. Review: git -C $TGT status; git -C $TGT diff"
+echo "  1. Review: git -C $(kit_shq "$TGT") status; git -C $(kit_shq "$TGT") diff"
 echo "  2. Commit it — $UPGRADE_CHECKLIST and $STAGE_DIR/ included — through your own board and gates, and move no card until it is pushed (process/UPGRADE-SEAT.md has the route that lands it from a worktree)."
 echo "  3. Work through $UPGRADE_CHECKLIST, marking each item \"- [x]\"."
-echo "  4. $TGT/scripts/kit-upgrade.sh --finish --into $TGT, then commit that too."
+echo "  4. $(kit_shq "$TGT/scripts/kit-upgrade.sh") --finish --into $(kit_shq "$TGT")"
+echo "     Then commit that too."
 exit 0

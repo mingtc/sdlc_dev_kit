@@ -2206,7 +2206,7 @@ case_kit_init_ignore_entries_hold_after_a_gitignore_with_no_final_newline() {
   [ "$rc" -eq 0 ] || cf "(a) kit-init exited $rc after a .gitignore with no final newline: $(printf '%s\n' "$out" | grep -E '✗|refus|REFUS' | tr '\n' '|' | cut -c1-600)"
   grep -xF 'node_modules/' "$SB_WORK/.gitignore" >/dev/null || cf "(a) the adopter's own line 'node_modules/' is not intact: $(cat "$SB_WORK/.gitignore" | tr '\n' '|')"
   ( cd "$SB_WORK" && git check-ignore --no-index -q node_modules/x ) || cf "(a) node_modules/ no longer ignores node_modules/x"
-  for line in .kanban-wt/x .kanban-wt.lock/x .kanban-wt.lock.reap/x "$role_rel" .env .env.local; do
+  for line in .kanban-wt/x .kanban-wt.lock/x .kanban-wt.lock.reap/x "$role_rel" .progress-records/x .env .env.local; do
     ( cd "$SB_WORK" && git check-ignore --no-index -q "$line" ) || cf "(a) after kit-init, git does not ignore $line: $(cat "$SB_WORK/.gitignore" | tr '\n' '|')"
   done
   printf '%s\n' "$out" | grep -F '.gitignore — each of the kit' | grep -F 'is in force' >/dev/null \
@@ -2214,14 +2214,14 @@ case_kit_init_ignore_entries_hold_after_a_gitignore_with_no_final_newline() {
   teardown
 
   # (b)
-  _k78_run ".kanban-wt/\n.kanban-wt.lock/\n.kanban-wt.lock.reap/\n${role_rel}\n.env\n.env.*\n!.env.example"
+  _k78_run ".kanban-wt/\n.kanban-wt.lock/\n.kanban-wt.lock.reap/\n${role_rel}\n.progress-records/\n.env\n.env.*\n!.env.example"
   [ "$rc" -eq 0 ] || cf "(b) kit-init exited $rc: $(printf '%s\n' "$out" | grep -E '✗|refus|REFUS' | tr '\n' '|' | cut -c1-600)"
   printf '%s\n' "$out" | grep -F '.gitignore: 0 entries added' >/dev/null || cf "(b) entries were added to a .gitignore that held them all: $(printf '%s\n' "$out" | grep -F '.gitignore:')"
   [ "$(tail -c1 "$SB_WORK/.gitignore")" = 'e' ] || cf "(b) a run that added nothing changed the file's last byte (a newline was written for no entry)"
   teardown
 
   # (c) the red of the self-check row: every line is there, and the adopter's last line overrides one
-  _k78_run ".kanban-wt/\n.kanban-wt.lock/\n.kanban-wt.lock.reap/\n${role_rel}\n.env\n.env.*\n!.env.example\n!.kanban-wt/\n"
+  _k78_run ".kanban-wt/\n.kanban-wt.lock/\n.kanban-wt.lock.reap/\n${role_rel}\n.progress-records/\n.env\n.env.*\n!.env.example\n!.kanban-wt/\n"
   [ "$rc" -ne 0 ] || cf "(c) kit-init exited 0 with '.kanban-wt/' overridden by a later '!.kanban-wt/'"
   printf '%s\n' "$out" | grep -F 'entries not in force' | grep -F "'.kanban-wt/'" >/dev/null \
     || cf "(c) the self-check did not name '.kanban-wt/' as not in force: $(printf '%s\n' "$out" | grep -F '.gitignore' | tr '\n' '|')"
@@ -3563,7 +3563,7 @@ case_kit_init_text_matches_what_it_does() {
   teardown
 
   # (d) the .gitignore count: one entry missing prints '1 entry', all missing prints 'N entries'.
-  _hk_sandbox; printf '%s\n' '.kanban-wt/' '.kanban-wt.lock/' '.kanban-wt.lock.reap/' '.env' '.env.*' '!.env.example' > "$SB_WORK/.gitignore"; _hk_run
+  _hk_sandbox; printf '%s\n' '.kanban-wt/' '.kanban-wt.lock/' '.kanban-wt.lock.reap/' '.progress-records/' '.env' '.env.*' '!.env.example' > "$SB_WORK/.gitignore"; _hk_run
   [ "$_hk_rc" -eq 0 ] || cf "(d) the run exited $_hk_rc: $(printf '%s\n' "$_hk_out" | tail -3 | tr '\n' '|')"
   printf '%s\n' "$_hk_out" | grep -F '.gitignore: 1 entry added' >/dev/null || cf "(d) one missing entry did not print '1 entry added': $(printf '%s\n' "$_hk_out" | grep -F '.gitignore:')"
   teardown
@@ -3595,4 +3595,61 @@ case_the_hooks_act_is_worded_the_same_wherever_the_kit_names_it() {
   grep -F -- '--no-hooks' "$REAL_REPO_ROOT/scripts/kit-init.sh" >/dev/null || cf "scripts/kit-init.sh does not name --no-hooks in its usage"
   grep -F 'Pass it only' "$REAL_REPO_ROOT/scripts/kit-init.sh" >/dev/null && cf "scripts/kit-init.sh still tells the human to pass --enable-hooks only when they have said yes"
   finish "$L"
+}
+
+# =============================================================================
+# CASE — A RULE THAT IGNORES THE CARDS IS REFUSED BEFORE ANYTHING IS WRITTEN, AND A REPLACED HOOKS DIRECTORY IS NAMED.
+# `*.md` in the project's .gitignore stops no `git add` of a directory, so the preflight passed, and the run stamped, committed and
+# pushed before `git add` refused its scratch card, with git's words and no Next:. Rows: (cards) refused with no commit made and the
+# rule's un-ignore command printed; (recipe) that command run as printed, kit-init completes; (hooks) the core.hooksPath and the hook
+# the project had are named in the output, with how to keep them; (setup) setup.sh names them too, and a second run says nothing; (no hooks) a project with none sees no such line.
+# =============================================================================
+case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_replaces() {
+  cf_reset
+  local T="kit-init refuses a .gitignore that hides the cards before it commits, its printed command clears it, and it names the project's own git hooks when it replaces core.hooksPath"
+  if ! has_kit_init; then skp "$T" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$T" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local out rc n0 n1 line
+  kit_init_sandbox
+  _neu_array "$SB_WORK/scripts/verify.sh" GATES
+  printf '*.md\n!/progress.md\n!/ARCHIVE.md\n!/PROJECT.md\n' > "$SB_WORK/.gitignore"
+  mkdir -p "$SB_WORK/.husky"; printf '#!/bin/sh\nexit 0\n' > "$SB_WORK/.husky/pre-commit"; chmod +x "$SB_WORK/.husky/pre-commit"
+  git -C "$SB_WORK" add -A -f >/dev/null 2>&1
+  publish_sandbox
+  git -C "$SB_WORK" config core.hooksPath .husky
+  n0="$(git -C "$SB_WORK" rev-list --count HEAD)"
+  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' 2>&1 </dev/null)" && rc=0 || rc=$?
+  n1="$(git -C "$SB_WORK" rev-list --count HEAD)"
+  [ "$rc" -eq 1 ] || cf "(cards) kit-init exited $rc with the cards ignored, want the refusal's 1: $(printf '%s\n' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  [ "$n0" = "$n1" ] || cf "(cards) kit-init made $((n1 - n0)) commit(s) before it found the cards ignored"
+  printf '%s\n' "$out" | grep -F 'IGNORED' | grep -F 'progress/todo/' >/dev/null || cf "(cards) the refusal does not name progress/todo/ as ignored: $(printf '%s\n' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep '^Next: ' >/dev/null || cf "(cards) the refusal prints no Next: line"
+  line="$(printf '%s\n' "$out" | grep -F '>> .gitignore' | sed 's/^ *//')"
+  if [ -n "$line" ] && [ "$n0" = "$n1" ]; then
+    git -C "$SB_WORK" config core.hooksPath /dev/null   # the recipe's commit is the operator's; the hooks are not this row's subject
+    ( cd "$SB_WORK" && bash -c "$line" ) >/dev/null 2>&1 || cf "(recipe) the printed un-ignore command failed: $line"
+    git -C "$SB_WORK" config core.hooksPath .husky
+    out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' 2>&1 </dev/null)" && rc=0 || rc=$?
+    [ "$rc" -eq 0 ] || cf "(recipe) kit-init after the printed command exited $rc: $(printf '%s\n' "$out" | grep -E '✗|Error|IGNORED' | tr '\n' '|' | cut -c1-400)"
+    printf '%s\n' "$out" | grep -F "core.hooksPath was '.husky' (pre-commit)" >/dev/null || cf "(hooks) the output does not name the replaced core.hooksPath and its hook: $(printf '%s\n' "$out" | grep -i 'hook' | head -4 | tr '\n' '|' | cut -c1-400)"
+    printf '%s\n' "$out" | grep -F 'To keep a check, call it from' >/dev/null || cf "(hooks) the output does not say how to keep the project's own checks"
+    [ -x "$SB_WORK/.husky/pre-commit" ] || cf "(hooks) the project's own hook file was changed"
+    if [ -f "$SB_WORK/setup.sh" ]; then
+      git -C "$SB_WORK" config core.hooksPath .husky
+      out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )" || true
+      printf '%s\n' "$out" | grep -F "core.hooksPath was '.husky' (pre-commit)" >/dev/null || cf "(setup) setup.sh does not name the core.hooksPath it replaces: $(printf '%s\n' "$out" | grep -i 'hook' | head -4 | tr '\n' '|' | cut -c1-400)"
+      out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )" || true
+      printf '%s\n' "$out" | grep -F 'git hooks wired' >/dev/null || cf "(setup) (control) a second setup.sh does not say the hooks are wired"
+      printf '%s\n' "$out" | grep -F 'YOUR OWN GIT HOOKS' >/dev/null && cf "(setup) a second setup.sh takes the kit's own hooks for the project's"
+    fi
+  else cf "(recipe) no un-ignore command to run"; fi
+  teardown
+  kit_init_sandbox
+  _neu_array "$SB_WORK/scripts/verify.sh" GATES
+  publish_sandbox
+  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' 2>&1 </dev/null)" && rc=0 || rc=$?
+  [ "$rc" -eq 0 ] || cf "(no hooks) (control) kit-init exited $rc: $(printf '%s\n' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'YOUR OWN GIT HOOKS' >/dev/null && cf "(no hooks) a project with no hooks of its own is told they no longer run"
+  teardown
+  finish "$T"
 }

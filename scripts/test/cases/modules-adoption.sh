@@ -1037,7 +1037,7 @@ _mu_trace_last() { awk -F'\t' -v re="$2" '$3 ~ re { n = $1 } END { if (n != "") 
 # =============================================================================
 case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_again() {
   cf_reset
-  local L="kit-upgrade --finish killed before each of a chosen set of its writes (every one with KIT_TEST_KILL_ALL=1) is finished by --finish again, reaching the tree an uninterrupted --finish leaves with one archive, no part file and no record left (a stale record, outliving the checklist, finishes nothing); after such a kill a hand edit of the version is still refused upgrade-target-dirty and a replaced archive upgrade-archive-exists"
+  local L="kit-upgrade --finish killed before each of a chosen set of its writes (every one with KIT_TEST_KILL_ALL=1) is finished by --finish again, reaching the tree an uninterrupted --finish leaves with one archive, no part file and no record left (a stale record, outliving the checklist, finishes nothing); after such a kill a hand edit of the version is still refused upgrade-target-dirty and a replaced archive upgrade-archive-exists, and an item unmarked since the kill is refused upgrade-checklist-unmarked with the old version back"
   _mu_reason="$(_mu_example_reason)"; if [ -n "$_mu_reason" ]; then skp_lived "$L" "$_mu_reason"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _mu_subject_ok || { finish "$L"; return; }
@@ -1105,6 +1105,33 @@ case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_agai
     cmp -s "$base/process/KIT-MANIFEST" "$run/process/KIT-MANIFEST" && cf "(version last) (premise) the manifest was not written before the kill"
     cmp -s "$base/process/KIT-VERSION" "$run/process/KIT-VERSION" || cf "(version last) process/KIT-VERSION names the new kit while the manifest's write was the last one made: the version is not written last"
   fi
+
+  # (changed since) what a check would refuse now is refused after the kill too, whatever the killed run had written: an item
+  # unmarked and committed since. Killed after the record, and before the checklist's removal, when every other write is made.
+  local at gi="-c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null"
+  nr="$(_mu_trace_n "$SB_TMP/trace" mv 'kit-upgrade-finish\.part')"
+  for at in "${nr:+$((nr + 1))}" "$nc"; do
+    [ -n "$at" ] || { cf "(control) the trace holds no move of the record"; continue; }
+    rm -rf "$run"; cp -R "$base" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
+    _mu_fin "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$at" KILL_COUNT="$SB_TMP/count"
+    [ "$_mu_rc" -eq 137 ] || { cf "(changed since, write $at) the kill exited $_mu_rc, want 137: $(_mu_flat)"; continue; }
+    awk '!d && /^- \[x\]/ { sub(/\[x\]/, "[ ]"); d = 1 } { print }' "$run/process/UPGRADE-CHECKLIST.md" > "$SB_TMP/unmarked" && cp "$SB_TMP/unmarked" "$run/process/UPGRADE-CHECKLIST.md"
+    grep '^- \[ \]' "$run/process/UPGRADE-CHECKLIST.md" >/dev/null || cf "(changed since, write $at) (premise) no item was unmarked"
+    # shellcheck disable=SC2086
+    git $gi -C "$run" commit -q -m "unmark it" -- process/UPGRADE-CHECKLIST.md >/dev/null 2>&1
+    _mu_fin "$run"
+    [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-checklist-unmarked)" -ge 1 ] || cf "(changed since, write $at) --finish over an item unmarked since the kill was not refused upgrade-checklist-unmarked (exit $_mu_rc): $(_mu_flat)"
+    cmp -s "$base/process/KIT-VERSION" "$run/process/KIT-VERSION" || cf "(changed since, write $at) the refused --finish left process/KIT-VERSION at '$(cat "$run/process/KIT-VERSION")'"
+    [ -z "$(ls "$run/process/upgrades" 2>/dev/null)" ] || cf "(changed since, write $at) the refused --finish left the killed run's archive"
+    [ -f "$run/process/UPGRADE-CHECKLIST.md" ] || continue
+    sed -i.bak 's/^- \[ \]/- [x]/' "$run/process/UPGRADE-CHECKLIST.md"; rm -f "$run/process/UPGRADE-CHECKLIST.md.bak"
+    # shellcheck disable=SC2086
+    git $gi -C "$run" commit -q -m "mark it again" -- process/UPGRADE-CHECKLIST.md >/dev/null 2>&1
+    _mu_fin "$run"
+    [ "$_mu_rc" -eq 0 ] || cf "(changed since, write $at) --finish with the item marked again exited $_mu_rc: $(_mu_flat)"
+    _md_snap "$run" > "$SB_TMP/run.snap"
+    cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(changed since, write $at) the finished tree is not the uninterrupted one: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
+  done
 
   # the two refusals that still hold after a kill: the write after the record's move, and the write after the archive's
   nr="$(_mu_trace_n "$SB_TMP/trace" mv 'kit-upgrade-finish\.part')"

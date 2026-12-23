@@ -25,7 +25,7 @@
 #           another needs a directory, nor two paths that differ only by case), before the first byte is
 #           written; a symlink, or a file where a directory must go, refuses and writes nothing. A write
 #           that fails or is interrupted partway leaves the members already written, each in the record, and
-#           may leave one temporary file (.kitpack.XXXXXX) beside a member: the next unpack removes it and says so.
+#           may leave one temporary file (.kitpack.<pid>.XXXXXX) beside a member: the next unpack removes it and says so.
 # remove    delete each member this project unpacked (it is in the record) that is still byte-equal to the
 #           pack's copy, then the directories that emptied, then the record. A member the project edited,
 #           replaced by a link, placed under a link, committed (git tracks it; its case folds when
@@ -167,14 +167,14 @@ on_the_way_clean() {
 }
 
 # prune_dirs <path> — remove the directories above <path> that are empty, from the innermost out, inside the project.
-# A directory that holds only the temporary files a killed reader left beside a member (.kitpack.XXXXXX, which no record
+# A directory that holds only the temporary files a killed reader left beside a member (.kitpack.<pid>.XXXXXX, or .kitpack.XXXXXX from an older kit, which no record
 # names and the reader alone makes) is empty for this purpose: they go, and the directory with them.
 prune_one() {
   local d="$1" other
   rmdir "$d" 2>/dev/null && return 0   # return-class: predicate
-  other="$(find "$d" -mindepth 1 -maxdepth 1 ! -name '.kitpack.??????' 2>/dev/null | sed -n 1p)"
+  other="$(find "$d" -mindepth 1 -maxdepth 1 ! -name '.kitpack.??????' ! -name '.kitpack.[0-9]*.??????' 2>/dev/null | sed -n 1p)"
   [ -z "$other" ] || return 1   # return-class: predicate
-  find "$d" -mindepth 1 -maxdepth 1 -type f -name '.kitpack.??????' -exec rm -f {} + 2>/dev/null
+  find "$d" -mindepth 1 -maxdepth 1 -type f \( -name '.kitpack.??????' -o -name '.kitpack.[0-9]*.??????' \) -exec rm -f {} + 2>/dev/null
   rmdir "$d" 2>/dev/null   # return-class: predicate
 }
 prune_dirs() {
@@ -274,8 +274,8 @@ case "$CMD" in
         done <<< "$PK_OUT"
         wrote_packs="$wrote_packs $n"
         if [ -f "$rec" ]; then
-          PK_PART="$rec.part"
-          LC_ALL=C sort -u "$rec" > "$PK_TMP/record" && cp "$PK_TMP/record" "$rec.part" && mv "$rec.part" "$rec" \
+          PK_PART="$ROOT/$PACK_DIR/$n.$$.wrote.part"   # this run's own: another unpack of the pack may be tidying the same record
+          LC_ALL=C sort -u "$rec" > "$PK_TMP/record" && cp "$PK_TMP/record" "$PK_PART" && mv "$PK_PART" "$rec" \
             || kit_refuse 1 pack-record-failed "Error: $n was unpacked but its record of what was written could not be tidied ($PACK_DIR/$n.wrote)." "Next: check that $PACK_DIR/ is writable; the record is still usable as it is, and $(basename "$0") remove $n reads it."
           PK_PART=""
         fi

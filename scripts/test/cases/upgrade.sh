@@ -2704,6 +2704,8 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
   [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
   grep -F 'open card ROTA-008 (dev_complete)' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
     || cf "(a) no item names ROTA-008 (no branch) and card-template-placeholder: $(grep -F ROTA-008 "$cl" | tr '\n' '|' | cut -c1-400)"
+  grep -F 'open card ROTA-008 (dev_complete)' "$cl" | grep -E 'never written: line [0-9]+: title: ' >/dev/null \
+    || cf "(a) ROTA-008's item does not name the line to fix: $(grep -F ROTA-008 "$cl" | tr '\n' '|' | cut -c1-400)"
   grep -F 'open card ROTA-009 (in_progress)' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
     || cf "(b) no item names ROTA-009 (an AC placeholder) and card-template-placeholder: $(grep -F ROTA-009 "$cl" | tr '\n' '|' | cut -c1-400)"
   grep -F 'ROTA-010' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
@@ -2824,6 +2826,17 @@ case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
     || cf "(e) orchestrator.md's item does not say to delete the ladder rows there because they are in process/MODELS.md: $item"
   [ -f "$KU_T/.kit-upgrade/files/_claude/roles/orchestrator.md.kit-new" ] || cf "(e) orchestrator.md's new copy is not staged"
 
+  # (spaced) a row whose spaces a table formatter set moves with the others: left behind, the item's "delete the ladder rows here"
+  # would drop it.
+  _lm_pair
+  sed 's/^| \*\*Dev\*\*/|  **Dev**  /' "$KU_T/.claude/roles/orchestrator.md" > "$SB_TMP/orch.spaced" && cp "$SB_TMP/orch.spaced" "$KU_T/.claude/roles/orchestrator.md"
+  grep -q '^|  \*\*Dev\*\*' "$KU_T/.claude/roles/orchestrator.md" || _fixture_die "case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file: the Dev row was not re-spaced"
+  git -C "$KU_T" commit -qam "format the table" >/dev/null 2>&1
+  _ku_run ups --into "$KU_T"
+  [ "$(_ku_rc ups)" = 0 ] || cf "(spaced) the upgrade exited $(_ku_rc ups): $(_ku_out ups)"
+  grep '^|  \*\*Dev\*\*.*`m-dev`' "$KU_T/process/MODELS.md" >/dev/null || cf "(spaced) the re-spaced Dev row is not in process/MODELS.md: $(grep -F Dev "$KU_T/process/MODELS.md" | tr '\n' '|')"
+  [ "$(grep -cE '^\|[[:space:]]*\*\*' "$KU_T/process/MODELS.md")" -eq 3 ] || cf "(spaced) process/MODELS.md does not hold the three rows once each"
+
   # (renamed) the project renamed the § Model & effort contract heading, so the move cannot find the rows: the role doc's merge item
   # says it holds ladder rows to copy into process/MODELS.md, or taking the new copy would drop the fill.
   _lm_pair
@@ -2922,6 +2935,178 @@ case_kit_upgrade_ladder_move_survives_a_kill_at_every_write() {
     cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(write $n) the rerun did not reach the tree an uninterrupted run leaves: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
   done
   echo "      (the upgrade makes $total write(s) into the project; $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them were kill points)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE UNDO A PART-WRITTEN UPGRADE PRINTS PUTS THE TREE BACK AS IT WAS.
+# A write that fails part-way refuses upgrade-write-failed and prints one command. Run as printed, in a folder whose name holds a
+# space and an apostrophe, it leaves git status as it was before the run: the files the run replaced are back, the ones it added
+# are gone (a checkout leaves those, a live git hook among them), and an uncommitted edit of the project's in a file the run does
+# not write is kept. Rows: (undo) with no edit of the project's; (own edit) with one in a merge item and one in a file the kit
+# dropped; (kit edit) with one in the merge item alone, a path the new kit ships; (late edit) one made after the command was printed.
+# =============================================================================
+case_the_undo_a_part_written_upgrade_prints_puts_the_tree_back() {
+  cf_reset
+  make_sandbox
+  local L="the undo command a part-written kit-upgrade.sh prints, run as printed in a folder whose name holds a space and an apostrophe, removes the files the run added, puts back the ones it replaced and keeps an uncommitted edit of the project's own"
+  _ku_subject_or_fail "$L" || return
+  if [ "$(id -u)" = 0 ]; then cf "the case cannot run as root, where a read-only file is still writable"; finish "$L"; teardown; return; fi
+  local row cmd before
+  for row in undo "own edit" "kit edit" "late edit"; do
+    _ku_pair 0.1.0 0.2.0
+    mkdir -p "$KU_NEW/scripts/githooks"; printf '#!/bin/sh\nexit 0\n' > "$KU_NEW/scripts/githooks/post-merge"; chmod +x "$KU_NEW/scripts/githooks/post-merge"
+    printf 'z1\n' > "$KU_OLD/z.txt"; printf 'z2\n' > "$KU_NEW/z.txt"
+    _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+    rm -rf "$KU_T"; KU_T="$SB_TMP/the owner's project"; rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+    printf '.progress-records/\n' >> "$KU_T/.git/info/exclude"
+    case "$row" in "own edit"|"kit edit") printf 'the project own line\n' >> "$KU_T/b.txt" ;; esac
+    printf 'c1 mine\n' > "$KU_T/c.txt"; git -C "$KU_T" commit -qm "own c" -- c.txt >/dev/null 2>&1
+    [ "$row" != "own edit" ] || printf 'uncommitted\n' >> "$KU_T/c.txt"
+    # b.txt is a merge item (never written), c.txt is gone upstream (never written): both may carry an edit.
+    before="$(git -C "$KU_T" status --porcelain; cat "$KU_T/a.txt" "$KU_T/b.txt" "$KU_T/c.txt" "$KU_T/z.txt")"
+    chmod a-w "$KU_T/z.txt"
+    _ku_run up --into "$KU_T"
+    chmod u+w "$KU_T/z.txt"
+    [ "$(_ku_rc up)" = 1 ] && [ "$(_ku_recs "$KU_T/.progress-records" upgrade-write-failed)" -eq 1 ] || { cf "($row) (premise) the run was not refused upgrade-write-failed: $(_ku_out up)"; continue; }
+    [ -f "$KU_T/scripts/githooks/post-merge" ] || cf "($row) (premise) the run added no file before it failed, so the undo has nothing to remove"
+    [ "$(cat "$KU_T/a.txt")" = a2 ] || cf "($row) (premise) the run replaced no file before it failed"
+    cmd="$(grep '^  cd ' "$SB_TMP/up.out")"
+    [ -n "$cmd" ] || { cf "($row) the refusal prints no undo command: $(_ku_out up)"; continue; }
+    [ "$row" != "late edit" ] || { printf 'after the command was printed\n' >> "$KU_T/b.txt"; before="$(cat "$KU_T/b.txt")"; }
+    ( cd "$KU_ELSE" && bash -c "$cmd" ) > "$SB_TMP/undo.out" 2>&1 || cf "($row) the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300) from: $cmd"
+    [ "$row" != "late edit" ] || { [ "$(cat "$KU_T/b.txt")" = "$before" ] || cf "($row) the printed undo took an edit made after it was printed"; continue; }
+    [ "$(git -C "$KU_T" status --porcelain; cat "$KU_T/a.txt" "$KU_T/b.txt" "$KU_T/c.txt" "$KU_T/z.txt")" = "$before" ] \
+      || cf "($row) after the printed undo the tree is not as it was: $(git -C "$KU_T" status --porcelain | tr '\n' '|' | cut -c1-300)"
+    [ ! -e "$KU_T/scripts/githooks/post-merge" ] || cf "($row) the printed undo left the git hook the run added"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE PRINTED UNDO KNOWS WHAT AN EARLIER FAILED RUN WROTE, AND LEAVES WHAT GIT HAS NO COPY OF.
+# The run fails at its checklist, after every kit file is written: a directory stands where the checklist is made. Rows:
+# (ignored) a project that ignores .claude/ keeps the role doc the old kit shipped, which holds the new kit's bytes too and has no
+# copy in git; (no manifest) the same with no process/KIT-MANIFEST, where no row says what the old kit shipped; (ladder) and (config)
+# two failed runs in a row over a project whose model ladder, or stamped values, the first run converted: the undo the SECOND prints
+# puts back or removes the converted files too; (config edited) a value the project changed in the converted scripts/config.sh
+# between the two runs is kept.
+# =============================================================================
+case_the_undo_after_two_failed_upgrades_puts_the_converted_files_back_and_keeps_an_ignored_doc() {
+  cf_reset
+  make_sandbox
+  local L="the undo a kit-upgrade.sh prints after a second failed run also puts back the files the first run converted (scripts/config.sh, process/ROLES, process/MODELS.md), keeps a value changed in one since, and deletes no role doc of a project that ignores .claude/"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local row n cmd st doc=.claude/roles/dev.md
+  for row in ignored "no manifest" ladder config "config edited"; do
+    case "$row" in
+      ignored|"no manifest")
+        _ku_pair 0.1.0 0.2.0
+        mkdir -p "$KU_OLD/.claude/roles" "$KU_NEW/.claude/roles"; printf 'the same in both kits\n' | tee "$KU_OLD/$doc" > "$KU_NEW/$doc"
+        _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+        rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+        printf '.claude/\n' >> "$KU_T/.gitignore"; git -C "$KU_T" rm -rq --cached .claude >/dev/null 2>&1
+        [ "$row" = ignored ] || rm -f "$KU_T/process/KIT-MANIFEST"
+        git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "ignore .claude" >/dev/null 2>&1 ;;
+      ladder) _lm_pair ;;
+      config*) [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || continue; _us_upgrade_pair none 'PM|Dev|QA|Architect' ;;
+    esac
+    printf '.progress-records/\n' >> "$KU_T/.git/info/exclude"
+    [ -z "$(git -C "$KU_T" status --porcelain)" ] || { cf "($row) (premise) the project is not clean before the upgrade"; continue; }
+    mkdir -p "$KU_T/process/UPGRADE-CHECKLIST.md.new"
+    for n in 1 2; do
+      rm -rf "$KU_T/.progress-records"
+      _ku_run up --into "$KU_T"
+      [ "$(_ku_rc up)" = 1 ] && [ "$(_ku_recs "$KU_T/.progress-records" upgrade-write-failed)" -eq 1 ] || { cf "($row) (premise) run $n was not refused upgrade-write-failed: $(_ku_out up)"; continue 2; }
+      [ "$row$n" != "config edited1" ] || { sed 's/^PROJECT_NAME=.*/PROJECT_NAME="Renamed Since"/' "$KU_T/scripts/config.sh" > "$SB_TMP/cfg" && cat "$SB_TMP/cfg" > "$KU_T/scripts/config.sh"; }
+    done
+    case "$row" in
+      ladder) grep -F '| **' "$KU_T/process/MODELS.md" >/dev/null 2>&1 || cf "($row) (premise) the first run did not convert process/MODELS.md" ;;
+      config*) grep -F 'lib/config-lib.sh' "$KU_T/scripts/config.sh" >/dev/null || cf "($row) (premise) the first run did not convert scripts/config.sh"
+               grep -qx -- '-Refactorer' "$KU_T/process/ROLES" 2>/dev/null || cf "($row) (premise) the first run did not write the role set to process/ROLES" ;;
+    esac
+    cmd="$(grep '^  cd ' "$SB_TMP/up.out")"
+    [ -n "$cmd" ] || { cf "($row) the refusal prints no undo command: $(_ku_out up)"; continue; }
+    ( cd "$KU_ELSE" && bash -c "$cmd" ) > "$SB_TMP/undo.out" 2>&1 || cf "($row) the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300) from: $cmd"
+    st="$(git -C "$KU_T" status --porcelain)"
+    if [ "$row" = "config edited" ]; then
+      grep -F 'Renamed Since' "$KU_T/scripts/config.sh" >/dev/null || cf "($row) the printed undo threw away a value changed since the first run"
+      st="$(printf '%s\n' "$st" | grep -vxF ' M scripts/config.sh')"
+    fi
+    [ -z "$st" ] || cf "($row) after the printed undo the tree is not as it was: $(printf '%s' "$st" | tr '\n' '|' | cut -c1-300)"
+    case "$row" in ignored|"no manifest") [ -f "$KU_T/$doc" ] || cf "($row) the printed undo deleted $doc, which git holds no copy of" ;; esac
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE COMMANDS AN UPGRADE PRINTS RUN AS PRINTED IN A FOLDER WHOSE NAME HOLDS A SPACE, AND WHAT IT ADDS AND LISTS IS TRUE.
+# Rows: (review) step 1's git commands; (finish) step 4's command; (gone) the discard command of a checklist that is gone, whose
+# path also holds an apostrophe; (installer) install-kit.sh, new upstream, is not added to a project that has a kit, and the summary
+# says so.
+# =============================================================================
+case_the_commands_an_upgrade_prints_run_in_a_folder_whose_name_holds_a_space() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh's printed review, finish and discard commands run as printed in a folder whose name holds a space and an apostrophe; install-kit.sh is not added to a project that has a kit, and the summary says so"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local cmd cl t="$SB_TMP/the owner's project"
+  _ku_pair 0.1.0 0.2.0
+  printf '#!/bin/sh\n# KIT-DISPOSITION: DELETE-IF-UNUSED\n' > "$KU_NEW/install-kit.sh"; _ku_manifest "$KU_NEW"
+  rm -rf "$KU_T"; KU_T="$t"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1; cl="$KU_T/$KU_CHECKLIST_REL"
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
+  cmd="$(sed -n 's/^  1\. Review: //p' "$SB_TMP/up.out")"
+  [ -n "$cmd" ] && ( cd "$KU_ELSE" && set -e; eval "$cmd" ) > "$SB_TMP/review.out" 2>&1 || cf "(review) step 1 failed as printed: $cmd -> $(tr '\n' '|' < "$SB_TMP/review.out" | cut -c1-200)"
+  [ ! -e "$KU_T/install-kit.sh" ] || cf "(installer) install-kit.sh was added to a project that has a kit"
+  grep -F 'not added: install-kit.sh' "$SB_TMP/up.out" >/dev/null || cf "(installer) the summary does not say install-kit.sh was not added: $(_ku_out up)"
+  grep -F 'e.txt' "$SB_TMP/up.out" "$cl" >/dev/null; [ -f "$KU_T/e.txt" ] || cf "(installer) (control) another new file, e.txt, was not added"
+  sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
+  git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark" >/dev/null 2>&1
+  # (gone) on a copy: the checklist removed and committed, --finish prints the discard among its routes
+  local keep="$KU_T"; KU_T="$SB_TMP/a second owner's one"; rm -rf "$KU_T"; cp -R "$keep" "$KU_T"
+  git -C "$KU_T" rm -q "$KU_CHECKLIST_REL" >/dev/null 2>&1; git -C "$KU_T" commit -qm "drop it" >/dev/null 2>&1
+  _ku_run gone --finish --into "$KU_T"
+  cmd="$(grep -F 'Discard the staged kit upgrade' "$SB_TMP/gone.out" | tail -1)"
+  [ -n "$cmd" ] || cf "(gone) (premise) no discard command is printed: $(_ku_out gone)"
+  ( cd "$KU_ELSE" && bash -c "$cmd" ) > "$SB_TMP/discard.out" 2>&1 || cf "(gone) the discard failed as printed: $(tr '\n' '|' < "$SB_TMP/discard.out" | cut -c1-240)"
+  [ ! -e "$KU_T/.kit-upgrade" ] || cf "(gone) the printed discard left the staging directory"
+  KU_T="$keep"
+  # (finish) step 4 names the project's own copy; the target of this fixture carries the new kit's after staging
+  cmd="$(sed -n 's/^  4\. //p' "$SB_TMP/up.out")"
+  [ -n "$cmd" ] && ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR bash -c "$cmd" ) > "$SB_TMP/four.out" 2>&1 || cf "(finish) step 4 failed as printed: $cmd -> $(tr '\n' '|' < "$SB_TMP/four.out" | cut -c1-240)"
+  [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.2.0 ] || cf "(finish) step 4 did not stamp the version"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — --finish TAKES THE LOCK BEFORE IT READS ANYTHING.
+# Two at once read files the other was writing and removing, and one or both said that nothing was written. A live holder of the
+# project's module lock (this shell's pid) refuses --finish module-busy with nothing changed; the lock gone, it finishes.
+# =============================================================================
+case_kit_upgrade_finish_refuses_while_another_run_holds_the_lock() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh --finish refuses module-busy, with nothing changed, while another live run holds the project's lock, and finishes once it is gone"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  _ku_judge_stage lk; printf 'x\n' > "$KU_T/DONE-MARKER"; git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "marker" >/dev/null 2>&1
+  mkdir "$KU_T/.git/kit-module.lock"; printf '%s\n' "$$" > "$KU_T/.git/kit-module.lock/pid"
+  _ku_run lk-busy --finish --into "$KU_T"
+  [ "$(_ku_rc lk-busy)" = 1 ] && [ "$(_ku_recs "$KU_T/.progress-records" module-busy)" -eq 1 ] || cf "--finish beside a live holder was not refused module-busy (exit $(_ku_rc lk-busy)): $(_ku_out lk-busy)"
+  [ -f "$KU_CL" ] && [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] && [ ! -e "$KU_T/process/upgrades" ] || cf "the refused --finish changed the tree: $(git -C "$KU_T" status --porcelain | tr '\n' '|' | cut -c1-240)"
+  rm -rf "$KU_T/.git/kit-module.lock"
+  if [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ]; then
+    _ku_run lk-fin --finish --into "$KU_T"
+    [ "$(_ku_rc lk-fin)" = 0 ] || cf "--finish with the lock gone exited $(_ku_rc lk-fin): $(_ku_out lk-fin)"
+  fi
+  [ ! -e "$KU_T/.git/kit-module.lock" ] || cf "--finish left its lock behind"
   finish "$L"
   teardown
 }
