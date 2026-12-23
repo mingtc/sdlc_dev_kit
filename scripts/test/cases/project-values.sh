@@ -159,6 +159,123 @@ case_config_split_sources_like_the_single_file() {
 }
 
 # =============================================================================
+# CASE — A GLOB ARRAY IS READ AS THE SHELL READS IT, OR SAID TO BE UNREAD. lib/glob-array.sh reads CODE_GLOBS and TEST_GLOBS as
+# text for the commit guard, the landing and the board; an entry it reads otherwise than the shell does enforces nothing.
+# Rows: (a) for each ordinary spelling, the reader's entries are the array the shell holds after sourcing the same text (globbing
+# off: a glob here is a pattern, never a listing); (b) a spelling whose value it cannot give yields a `U|` line and no `E|` line,
+# with a Next: on stderr; (c) the declared-empty comments still read; (d) with 'src/*' in single quotes the commit guard takes a
+# code commit off the trunk, and still refuses a metadata-only one; (e) the board names an unread line as a finding.
+# =============================================================================
+case_glob_arrays_are_read_as_the_shell_reads_them() {
+  cf_reset
+  local L="CODE_GLOBS and TEST_GLOBS are read as the shell reads them (single, double or no quotes, several on a line, trailing comments), a line that cannot be read is named and never guessed, and a code commit passes the guard whichever quotes the glob is in"
+  make_sandbox
+  local lib="$SB_WORK/scripts/lib/glob-array.sh" d="$SB_TMP/globs" row want got err out n=0
+  mkdir -p "$d"
+  _ga_read() { bash -c '. "$1"; kit_glob_array CODE_GLOBS "$2"' _ "$lib" "$1" 2>"$d/err"; }
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    n=$((n + 1)); printf 'CODE_GLOBS=(\n%b\n)\n' "$row" > "$d/c.sh"
+    want="$(bash -f -c '. "$1"; for g in "${CODE_GLOBS[@]}"; do printf "E|%s\n" "$g"; done' _ "$d/c.sh" 2>&1)"
+    got="$(_ga_read "$d/c.sh")"
+    [ "$got" = "$want" ] || cf "(a) [$row] read as '$(printf '%s' "$got" | tr '\n' ' ')', the shell holds '$(printf '%s' "$want" | tr '\n' ' ')'"
+    [ ! -s "$d/err" ] || cf "(a) [$row] printed on stderr: $(cat "$d/err")"
+  done <<'ROWS'
+  "src/*"
+  'src/*'
+  src/*
+  'src/*'   # the code
+  "src/*"\t# the code's own "tree"
+  'src/*' "lib/*" bin/*
+  'my src/*'\n  "c#/*"\n  'app/$id/*'
+  src'/a b/'"*.js"
+ROWS
+  [ "$n" -eq 8 ] || _fixture_die "${FUNCNAME[0]}: $n of 8 spellings were read"
+  printf "CODE_GLOBS=( 'src/*' \"lib/*\" ) # one line\n" > "$d/c.sh"; got="$(_ga_read "$d/c.sh" | tr '\n' ' ')"
+  [ "$got" = "E|src/* E|lib/* " ] || cf "(a) an array on one line read as '$got'"
+
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    printf 'CODE_GLOBS=(\n  %s\n)\n' "$row" > "$d/c.sh"; got="$(_ga_read "$d/c.sh")"
+    [ "$got" = "U|$row" ] || cf "(b) [$row] is not named as unread: '$got'"
+    grep -F 'Next: ' "$d/err" >/dev/null || cf "(b) [$row] printed no Next: on stderr: $(cat "$d/err")"
+  done <<'ROWS'
+"$SRC/*"
+{src,lib}/*
+'src/*
+ROWS
+  printf 'CODE_GLOBS="src/*"\n' > "$d/c.sh"; got="$(_ga_read "$d/c.sh")"
+  [ "$got" = 'U|CODE_GLOBS="src/*"' ] || cf "(b) a plain string in place of the array is not named as unread: '$got'"
+
+  printf "CODE_GLOBS=(\n  # DECLARED EMPTY — none\n)\n" > "$d/c.sh"; got="$(_ga_read "$d/c.sh")"
+  [ "$got" = D ] || cf "(c) a declared-empty array read as '$got'"
+  printf "CODE_GLOBS=(\n  'gone/*'  # DECLARED NONE — dropped\n)\n" > "$d/c.sh"; got="$(_ga_read "$d/c.sh" | tr '\n' ' ')"
+  [ "$got" = "N|gone/* D " ] || cf "(c) an entry marked DECLARED NONE read as '$got'"
+
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS "  'src/*'   # single quotes"
+  publish_sandbox
+  git -C "$SB_WORK" checkout -q -b feature/quotes; mkdir -p "$SB_WORK/src"
+  echo x > "$SB_WORK/src/one.sh"; git -C "$SB_WORK" add src/one.sh
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] add one.sh" 2>&1 )" || cf "(d) a code commit under 'src/*' in single quotes was refused: $out"
+  echo x > "$SB_WORK/a-metadata-file.md"; git -C "$SB_WORK" add a-metadata-file.md
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] add a note" 2>&1 )" && cf "(d) a metadata-only commit off the trunk was accepted"
+  git -C "$SB_WORK" reset -q --hard; git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+
+  seed_issue todo "$SB_PREFIX-441" globs chore "Globs"
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS "  'src/*'" '  "$LIB/*"'
+  publish_sandbox
+  out="$(cb_run | _cb_g_section | grep 'config.sh CODE_GLOBS')"
+  printf '%s\n' "$out" | grep -F 'cannot be read' | grep -F '"$LIB/*"' >/dev/null || cf "(e) the board does not name the unread line: ${out:-no CODE_GLOBS line}"
+  unset -f _ga_read
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A scripts/config.sh THAT IS THERE AND DOES NOT LOAD IS SAID TO BE THAT, NEVER "missing". The two need opposite acts: a missing
+# file is restored, and restoring one with a fault in it discards the edit that holds the fault.
+# Rows, for every script that carries the guarded source: with a syntax error, and with lib/config-lib.sh gone, it refuses, shows the
+# shell's own words, says neither "is missing." of config.sh nor a `git checkout -- scripts/config.sh`, and leaves the file's bytes; with
+# the file gone (the control) it still says missing and names that restore.
+# =============================================================================
+case_a_config_that_does_not_load_is_not_called_missing() {
+  cf_reset
+  local L="a scripts/config.sh with a syntax error, or whose library is gone, is refused by every script that sources it as a file that does not load, with the shell's own words and no command that discards the edit, while an absent one is still called missing"
+  make_sandbox
+  local cfg="$SB_WORK/scripts/config.sh" lib="$SB_WORK/scripts/lib/config-lib.sh" s out rc sum consumers n=0 args
+  consumers="$(cd "$SB_WORK/scripts" && grep -lF 'if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then' ./*.sh 2>/dev/null | sed 's@^\./@@' | sort)"
+  [ -n "$consumers" ] || _fixture_die "${FUNCNAME[0]}: no script carries the guarded source, so this case would assert nothing"
+  cp "$cfg" "$SB_TMP/config.good"; cp "$lib" "$SB_TMP/config-lib.good"
+  for s in $consumers; do
+    n=$((n + 1))
+    case "$s" in new-*) args=someslug ;; archive.sh) args=--apply ;; *) args="" ;; esac
+    # shellcheck disable=SC2086  # no argument, or one word
+    _cl_run() { out="$( cd "$SB_WORK" && "./scripts/$s" $args </dev/null 2>&1 )"; rc=$?; }
+    _cl_judge() {   # <row> <the shell's words>
+      [ "$rc" -ne 0 ] || cf "($1) $s exited 0"
+      printf '%s' "$out" | grep -F 'scripts/config.sh is there and does not load' >/dev/null || cf "($1) $s does not say the file does not load: $out"
+      printf '%s' "$out" | grep -F "$2" >/dev/null || cf "($1) $s does not show the shell's own words ($2): $out"
+      printf '%s' "$out" | grep -F 'Next: ' >/dev/null || cf "($1) $s names no Next: step: $out"
+      printf '%s' "$out" | grep -F 'scripts/config.sh is missing.' >/dev/null && cf "($1) $s calls the file missing: $out"
+      printf '%s' "$out" | grep -F 'git checkout -- scripts/config.sh' >/dev/null && cf "($1) $s prints a command that discards the edit: $out"
+    }
+    { cat "$SB_TMP/config.good"; printf 'if then\n'; } > "$cfg"; sum="$(cksum < "$cfg")"
+    _cl_run; _cl_judge "syntax error" 'syntax error near unexpected token'
+    [ "$(cksum < "$cfg")" = "$sum" ] || cf "(syntax error) $s changed scripts/config.sh"
+    cp "$SB_TMP/config.good" "$cfg"; rm -f "$lib"
+    _cl_run; _cl_judge "library gone" 'scripts/lib/config-lib.sh is missing or broken'
+    cp "$SB_TMP/config-lib.good" "$lib"; rm -f "$cfg"
+    _cl_run
+    [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'scripts/config.sh is missing.' >/dev/null && printf '%s' "$out" | grep -F 'git checkout -- scripts/config.sh' >/dev/null \
+      || cf "(control) $s, with the file gone, does not call it missing and name its restore (rc $rc): $out"
+    cp "$SB_TMP/config.good" "$cfg"
+  done
+  unset -f _cl_run _cl_judge
+  finish "$L ($n script(s))"
+  teardown
+}
+
+# =============================================================================
 # CASE — process/ROLES REMOVES A ROLE WITH A `-Tag` LINE, AND kit-init --roles WRITES THERE, NOT INTO SCRIPTS. The kit's role set
 # is the hook's own ROLE_PREFIXES line, which no project edits any more; a project that wants fewer roles, or more, says so in
 # process/ROLES. `kit-init --roles "<set>"` writes the difference between that set and the kit's.

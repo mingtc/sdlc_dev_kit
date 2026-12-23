@@ -170,6 +170,19 @@ kit_refuse_flush() {
   exit "$status"
 }
 
+# kit_config_loads <scripts/config.sh> — called before a script sources the seam: refuses a file that is there and does not
+# load, with the shell's own words, so an edit gone wrong is never reported as a missing file. An absent file is the caller's
+# refusal. It is tried in a subshell because bash 3.2 ends the script inside a `.` that meets a syntax error.
+kit_config_loads() {
+  local err
+  [ -f "$1" ] || return 0
+  err="$( { ( . "$1" ) >/dev/null; } 2>&1 )" && return 0
+  kit_refuse 1 config-seam-unloadable \
+    "Error: scripts/config.sh is there and does not load, so its values cannot be read (process/contracts/config-seam.md). The shell says:" \
+    "$(printf '%s\n' "$err" | sed 's/^/       /')" \
+    "Next: correct what that names where it stands (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run. Do not take back an older copy of scripts/config.sh: that would discard the edit."
+}
+
 # kit_require_issue_id <id> <what> — refuse (usage, exit 2) an <id> that is not one card's full id:
 # the project's prefix (a letter, then letters and digits), a dash, digits. A bare prefix, or an id with
 # text after its number, would match more than the card named, because the board lookups read `<id>-*.md`.

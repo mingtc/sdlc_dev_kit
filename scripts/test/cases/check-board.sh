@@ -5938,13 +5938,16 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
   seed_issue todo "$SB_PREFIX-911" recut chore "Recut"
   seed_issue todo "$SB_PREFIX-912" live chore "Still open"
   seed_issue todo "$SB_PREFIX-913" qa chore "Landed to qa_complete"
+  seed_issue todo "$SB_PREFIX-914" proto spike "Closed spike"
   publish_sandbox
   seed_branch "$SB_PREFIX-911" recut m911
   seed_branch "$SB_PREFIX-912" live m912
   seed_branch "$SB_PREFIX-913" qa m913
+  seed_branch "$SB_PREFIX-914" proto m914
   git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-911-recut.md" "progress/done/$SB_PREFIX-911-recut.md" >/dev/null 2>&1
   git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-913-qa.md" "progress/qa_complete/$SB_PREFIX-913-qa.md" >/dev/null 2>&1
-  sbcommit -m "[QA] board: 911 and 913 landed" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-914-proto.md" "progress/qa_complete/$SB_PREFIX-914-proto.md" >/dev/null 2>&1
+  sbcommit -m "[QA] board: 911 and 913 landed, 914 closed" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1
   local out sec
   _sec() { printf '%s\n' "$1" | awk '/^\[f\] remote branches/ { f = 1; print; next } f && /^\[[a-z]\]/ { exit } f && /^──/ { exit } f'; }
@@ -5955,17 +5958,22 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
     || cf "(a) a branch for a card in qa_complete/ was not named: $sec"
   printf '%s\n' "$sec" | grep -F "feature/$SB_PREFIX-912-live" >/dev/null \
     && cf "(a) the branch of a card still open was named: $sec"
-  printf '%s\n' "$sec" | grep -F '4 read, 3 named for a card' >/dev/null \
-    || cf "(a) the population was not printed (4 branches read incl. the trunk, 3 named for a card): $sec"
+  printf '%s\n' "$sec" | grep -F '5 read, 4 named for a card' >/dev/null \
+    || cf "(a) the population was not printed (5 branches read incl. the trunk, 4 named for a card): $sec"
+  # A closed spike's branch is the record its findings cite (MANUAL.md): named as kept, never among the leftovers.
+  printf '%s\n' "$sec" | grep -F '⚠' | sed 's/ — a leftover.*//' | grep -F "$SB_PREFIX-914" >/dev/null \
+    && cf "(a) a closed spike's kept branch was called a leftover: $sec"
+  printf '%s\n' "$sec" | grep -F "kept, a closed spike's record: feature/$SB_PREFIX-914-proto" >/dev/null \
+    || cf "(a) a closed spike's branch was not named as kept: $sec"
   printf '%s\n' "$sec" | grep -F 'reports only' >/dev/null \
     || cf "(a) the section's header does not declare itself advisory (reports only): $(printf '%s\n' "$sec" | head -1)"
 
   # (b) the stale branches deleted: the same section reads clean, with its population.
   git -C "$SB_WORK" push origin --delete "feature/$SB_PREFIX-911-recut" "feature/$SB_PREFIX-913-qa" --quiet >/dev/null 2>&1
   out="$(cb_run)"; sec="$(_sec "$out")"
-  printf '%s\n' "$sec" | grep -F '2 read, 1 named for a card, none for a card in done/' >/dev/null \
+  printf '%s\n' "$sec" | grep -F '3 read, 2 named for a card, none for a card in done/' >/dev/null \
     || cf "(b) with the stale branches deleted the section did not read clean with its population: ${sec:-no section}"
-  finish "check-board arm [f]: a remote branch named for a card in done/ or qa_complete/ is named with its population, a branch of an open card is not, the verdict does not move, and deleting the stale branch clears it"
+  finish "check-board arm [f]: a remote branch named for a card in done/ or qa_complete/ is named with its population, a branch of an open card is not, a closed spike's is named as kept, the verdict does not move, and deleting the stale branch clears it"
   teardown
 }
 
@@ -6088,8 +6096,8 @@ case_check_board_fill_arm_reports_test_globs_missing_the_kits_own_tests() {
 }
 
 # =============================================================================
-# CASE — arm [g] reports `hooks: off` while .claude/settings.json is absent, and says nothing once
-# it exists. A report line only: the verdict lines are the same in both runs.
+# CASE — arm [g] reports `hooks: off` while .claude/settings.json is absent or wires no hook, and says nothing once
+# it wires them. A report line only: the verdict lines are the same in both runs.
 # =============================================================================
 case_check_board_graduation_reports_hooks_off() {
   cf_reset
@@ -6097,7 +6105,7 @@ case_check_board_graduation_reports_hooks_off() {
   seed_issue todo "$SB_PREFIX-431" hookswatch chore "Hooks watch"
   publish_sandbox
 
-  local off on
+  local off on bare
   rm -f "$SB_WORK/.claude/settings.json"
   off="$(cb_run | _cb_g_section)"
   printf '%s\n' "$off" | grep 'enabled by:' >/dev/null || cf "(precondition) the arm is not enabled, so the report line could not be judged: $off"
@@ -6105,19 +6113,27 @@ case_check_board_graduation_reports_hooks_off() {
     || cf "with .claude/settings.json absent the arm did not print the hooks-off line: $off"
 
   # The arm reads the trunk's copy, so the file is committed and pushed as kit-init does.
-  mkdir -p "$SB_WORK/.claude"; printf '{}\n' > "$SB_WORK/.claude/settings.json"
+  mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
   sbcommit -m "[PM] turn the hooks on" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
   on="$(cb_run | _cb_g_section)"
   printf '%s\n' "$on" | grep 'enabled by:' >/dev/null || cf "(precondition) the arm is not enabled once the file exists: $on"
   printf '%s\n' "$on" | grep 'hooks: off' >/dev/null && cf "the arm printed hooks: off with .claude/settings.json present: $on"
+  # A settings file that wires no hook (only the attribution key, which a hooks-off project may add) is not hooks on.
+  printf '{\n  "attribution": { "commit": "", "pr": "" }\n}\n' > "$SB_WORK/.claude/settings.json"
+  git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
+  sbcommit -m "[PM] the attribution key alone" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
+  bare="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$bare" | grep -F 'hooks: off (`.claude/settings.json` wires none)' >/dev/null \
+    || cf "a .claude/settings.json holding only the attribution key was read as hooks on: $bare"
   # Not a finding: the same lines minus the report line.
   # (the trunk's short sha in each "read from:" label moved with the commit above, so it is masked)
   [ "$(printf '%s\n' "$off" | grep -v 'hooks: off' | sed -E 's/@ [0-9a-f]{7,}/@ SHA/g')" = "$(printf '%s\n' "$on" | grep -v 'hooks: off' | sed -E 's/@ [0-9a-f]{7,}/@ SHA/g')" ] \
     || cf "the hooks-off report changed another line of the arm (it must be a report, not a verdict input)"
 
-  finish "arm [g] prints 'hooks: off (.claude/settings.json absent)' when the file is absent and not when it is present, and the rest of the arm is identical in both runs"
+  finish "arm [g] prints 'hooks: off (.claude/settings.json absent)' when the file is absent, says so of one that wires no hook, and not when it wires them, and the rest of the arm is identical in both runs"
   teardown
 }
 
@@ -6844,7 +6860,7 @@ case_check_board_fold_keeps_the_graduation_verdict_and_the_hooks_line() {
       END { if (h != "" && !keep && h !~ /^\[g\]/) print h }')"
   [ -z "$noisy" ] || cf "(3b) a clean graduated tree's default report still prints arm(s) that found nothing: $(printf '%s' "$noisy" | cut -c1-60 | tr '\n' '|')"
   # With hooks on, the line is absent from both and the verdict stays.
-  mkdir -p "$SB_WORK/.claude"; printf '{}\n' > "$SB_WORK/.claude/settings.json"
+  mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
   sbcommit -m "[PM] turn the hooks on" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1

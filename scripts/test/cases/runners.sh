@@ -871,9 +871,13 @@ case_runner_qa_leg_lands_only_on_a_recorded_signoff() {
       out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ",\"signoff\":\"$sig\"")" 2>&1)"
       _so_has "$out" '"ok":true' || cf "$r refused signoff=$sig, a documented value: $(printf '%s' "$out" | cut -c1-200)"
       _so_has "$out" "$LAND" || cf "$r: signoff=$sig and the QA brief no longer tells the leg to land ($LAND) — the gate would hold every landing"
+      [ "$r" != wave-runner.js ] || _so_has "$out" "$LAND --worktree /tmp/wt-qa-ZZ-1 FROM THE MAIN REPO DIR" || cf "$r: signoff=$sig and a worktree leg's landing names no --worktree, so it would detach the main checkout, the other leg's"
       _so_has "$out" 'copy its POST_MERGE_GATE: word into post_merge_gate' || cf "$r: signoff=$sig and the landing brief does not tell the leg to copy the POST_MERGE_GATE: line into post_merge_gate, the field the halt reads"
       _so_has "$out" "$HELD" && cf "$r: signoff=$sig and the QA brief still carries the hold"
     done
+    # a leg in the main checkout has no worktree to name
+    out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ',"signoff":"recorded"' | sed 's/,"worktreeMode":"self"//')" 2>&1)"
+    _so_has "$out" "$LAND --worktree" && cf "$r: a leg in the main checkout is told to land with --worktree"
     # a value outside the two is refused by name, before any agent starts
     out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ',"signoff":"approved"')" 2>&1)"
     { _so_has "$out" '"ok":false' && _so_has "$out" '"briefs":0' && _so_has "$out" 'signoff'; } \

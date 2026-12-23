@@ -31,7 +31,8 @@ process is an edit rather than an excavation.
     guard, which is a worse defect than the one this bullet exists to prevent.
   - **glob array — `NAME=(` … `)`.** `CODE_GLOBS` and `TEST_GLOBS` open at column 1 and close on a
     line of their own; `scripts/lib/glob-array.sh` reads them as text, never sourcing the file, and
-    the environment cannot change them.
+    the environment cannot change them. An entry takes the shell's quoting (single, double or none); a line
+    the reader cannot read (an expansion, a brace list) is named as unread, never guessed.
 
   **What binds every file
   is the INVARIANT, not one spelling: a declaration's shape is fixed, matched exactly by its
