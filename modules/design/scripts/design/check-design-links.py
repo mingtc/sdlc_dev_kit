@@ -134,6 +134,9 @@ STORY_H = re.compile(r'^(#{3,6})\s*(F\d+-S\d+)\b')
 # optionally quoted (`>`), a `-` or a numbered (`1.` `1)`) checkbox bullet; an id of a letter then letters and digits (AC1, B1) and a dash,
 # an em dash or a colon, the id not directly followed by `-` and an alphanumeric (`Re-enable`). A plain bullet is no AC.
 CARD_AC = re.compile(r'^(?:>\s*)?(?:-|\d+[.)]) \[[ xX]\] ([A-Za-z][A-Za-z0-9]*)(?!-[A-Za-z0-9])\s*(?:\u2014|-|:)')
+# the line the core stops reading a card's ACs at (scripts/lib/qa-gate.sh kit_qa_verdict_check): the first, on the lines as written, so one
+# in a fence or a comment is it too. What stands below the table (a scope list, a plan's tasks) is no AC, whatever its shape.
+VERDICT_H = re.compile(r'^## QA Verdict[ \t\r\f\v]*$', re.M)
 AC_LINE = re.compile(r'^\s*[-*]\s*(?:\[[ xX]\]\s*)?(AC\d+)\b(.{0,24})')
 PENDING = re.compile(r'^design\s*:\s*pending\b', re.I)
 UI_FIELD = re.compile(r'^ui\s*:\s*(.*)$', re.I)
@@ -1372,7 +1375,7 @@ CUT_BARE = re.compile(r'(?:[-*+]|[0-9]+[.)])[ \t]*$')
 class Cut:
     """The state of cut_comments: the core's names (qa-gate.sh `_QAV_FENCE_FN`), so the two read side by side. Lists hold one entry per open item."""
     def __init__(self):
-        self.fch, self.flen, self.fdepth, self.fq, self.qd, self.infm, self.iseq = '', 0, 0, 0, 0, False, 0
+        self.fch, self.flen, self.fdepth, self.fq, self.qd, self.infm, self.iseq, self.mid = '', 0, 0, 0, 0, False, 0, False
         self.icol, self.iq, self.iser = [], [], []
 
     def parse(self, ln, qlim=0):
@@ -1389,7 +1392,8 @@ class Cut:
         self.fch, self.flen, self.fdepth = '', 0, 0
 
     def line(self, n, ln):
-        """fence_line: True for a delimiter, a line in a fence or a frontmatter line."""
+        """fence_line: True for a delimiter, a line in a fence or a frontmatter line; `mid` says whether a fence was open before it."""
+        self.mid = False
         if n == 1 and re.match(r'---[ \t\r]*$', ln):
             self.infm = True
             return True
@@ -1445,6 +1449,7 @@ class Cut:
         c, run = t[:1], 0
         if c in ('`', '~') and len(qs) - len(t) <= lim:
             run = len(t) - len(t.lstrip(c))
+        self.mid = bool(self.fch)
         if self.fch:
             if run >= 3 and c == self.fch and run >= self.flen and not t[run:].strip(' \t'):
                 self.fch, self.flen = '', 0
@@ -1455,11 +1460,12 @@ class Cut:
         return False
 
 
-def cut_comments(text):
+def cut_comments(text, fences=None):
     """-> ([(line_no, what is left)], the numbers of the lines that start inside a comment). The lines are those a reader of the card sees: outside code fences and frontmatter, each with its HTML comments cut
     out (a line inside one is left empty). The rule is the core's (qa-gate.sh `_qav_cut_comments unfenced`, whose comment says why each line
     is here), so an AC bullet is one to both or to neither: a commented-out AC is none, and a closed comment before a bullet or in it hides
-    only itself. A `<!--` nothing closes hides what follows only where it opens its line, and then to the end of its list item if it sits in one."""
+    only itself. A `<!--` nothing closes hides what follows only where it opens its line, and then to the end of its list item if it sits in one.
+    `fences`, a dict, is given the core's digits (`_qav_cut_flags`): {line: 3 opens a fence, 7 is inside it, 6 closes it}, no line that starts in a comment."""
     k, out, within = Cut(), [], set()
     incom = past = para = inhtml = in67 = False
     cbound = hpd = hisp = hser = pbase = ppd = eitem = eser = 0
@@ -1489,6 +1495,8 @@ def cut_comments(text):
         within.update([n] if incom else ())
         if (not incom or past) and not inblk:
             fr = k.line(n, cl)
+            if fences is not None and fr and not incom:
+                fences[n] = 4 * k.mid + 2 + bool(k.fch)
         if fr:
             para = False
             if not incom:
@@ -1675,11 +1683,19 @@ def scan_prd(path, prd_id):
     return {'stories': stories, 'markers': markers, 'pending': pend}
 
 
+def ac_part(text):
+    """The part of a card its ACs are read from: all of it above its first `## QA Verdict` line."""
+    m = VERDICT_H.search(text)
+    return text[:m.start()] if m else text
+
+
 def hidden_ac(text):
     """-> (the line of the fence, the id and line of the first AC it hides that is tagged (UI) or carries a [design: ...] marker, what is wrong
     with the fence, the Next that makes the AC read), or None. The fence is one written to close a fence that an HTML block held or that ended with
     its list item, one whose closing line is indented too far or missing, or, in a card with a fence never closed, the one the AC sits in: no reader
-    of the card's ACs sees that one, so it could not be judged."""
+    of the card's ACs sees that one, so it could not be judged. The text is ac_part's, so a fence that closes only below the table is never closed."""
+    above = " above the card's '## QA Verdict'" if VERDICT_H.search(text) else ''
+    text = ac_part(text)
     m = re.search(r'^---\n(.*?)\n---', text, re.S | re.M)
     at = m.end() if m else 0
     body = re.sub(r'[^\n]+', '', text[:at]) + text[at:]   # the frontmatter's lines stay, empty, so a line keeps its number
@@ -1704,20 +1720,20 @@ def hidden_ac(text):
             if split:
                 return split
             if opened:
-                return at, am.group(1), n, "the code fence opened on this line is never closed" if at == opened else f"the code fence opened on this line is open here, and the one opened on line {opened} is never closed, so a closing line is missing", shut + ('' if at == opened else f", or, if that AC is an example's, close the one opened on line {opened}")
+                return at, am.group(1), n, f"the code fence opened on this line is never closed{above}" if at == opened else f"the code fence opened on this line is open here, and the one opened on line {opened} is never closed{above}, so a closing line is missing", shut + ((above and ", or, if the fence quotes that heading, quote the heading without its leading '#'s") if at == opened else f", or, if that AC is an example's, close the one opened on line {opened}")
     return None
 
 
 def card_facts(text):
     """-> ([(AC id, [(UX id, state or None)])] for each AC line of a card that is tagged (UI) or carries a [design: ...] marker, outside code
-    fences and HTML comments (`cut_comments`), [story ids] from the frontmatter `stories:` key). The one reading of a card's ACs for the link check and the cell check."""
+    fences and HTML comments (`cut_comments`) and above the verdict table (`ac_part`), [story ids] from the frontmatter `stories:` key). The one reading of a card's ACs for the link check and the cell check."""
     m = re.search(r'^---\n(.*?)\n---', text, re.S | re.M)
     stories = []
     if m:
         sm = re.search(r'^stories:\s*\[([^\]]*)\]', m.group(1), re.M)
         stories = [x.strip() for x in sm.group(1).split(',') if x.strip()] if sm else []
     acs = []
-    for _, ln in cut_comments(text)[0]:
+    for _, ln in cut_comments(ac_part(text))[0]:
         am = CARD_AC.match(ln)
         if not am:
             continue

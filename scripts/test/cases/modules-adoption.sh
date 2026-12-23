@@ -2624,3 +2624,43 @@ case_an_upgrade_takes_the_module_lock_an_enable_takes() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — THE UNDO A FAILED UPGRADE PRINTS LEAVES A DISABLE THAT IS NOT COMMITTED YET, HOSTS INCLUDED.
+# A disable takes the module's block out of its host, which leaves the host byte for byte as the kit ships it. The undo reads a file
+# that holds the kit's bytes as the upgrade's own write, so it put the committed copy back, block and all, while process/MODULES stayed
+# without the module; the next enable was then refused over the block. Walked to the end: enable, commit, disable, an upgrade that
+# fails on a read-only file, the printed undo, enable again.
+# =============================================================================
+case_the_undo_of_a_failed_upgrade_keeps_a_disable_that_is_not_committed() {
+  cf_reset
+  local L="the undo a failed kit-upgrade.sh prints leaves an uncommitted module.sh disable whole: the host file it took a block out of stays without it, and the module enables again"
+  _mu_subject_ok || { finish "$L"; return; }
+  local why cmd host ro=modules/example/qa-cell.d/50-example.sh
+  why="$(_mu_example_reason)"; if [ -n "$why" ]; then skp "$L" "$why"; return; fi
+  if _pw_is_root; then cf "the case cannot run as root, where a read-only file is still writable"; finish "$L"; return; fi
+  _mu_pair
+  _mu_new_version
+  _md_mod disable example
+  [ "$_md_rc" -eq 0 ] || cf "(premise) the disable exited $_md_rc: $_md_out"
+  cp "$SB_WORK/PROJECT.md" "$MU_NEW/PROJECT.md"   # the kit's own copy is the host without the block
+  printf '%s  PROJECT.md  -\n' "$(_mu_sha "$MU_NEW/PROJECT.md")" >> "$MU_NEW/process/KIT-MANIFEST"
+  printf '%s  PROJECT.md  -\n' "$(_mu_sha "$MU_NEW/PROJECT.md")" >> "$SB_WORK/process/KIT-MANIFEST"
+  git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "the manifest" -- process/KIT-MANIFEST >/dev/null 2>&1
+  git -C "$SB_WORK" show HEAD:PROJECT.md | grep 'KIT-MODULE:example.* BEGIN' >/dev/null || cf "(premise) the committed PROJECT.md holds no block of the module"
+  host="$(cat "$SB_WORK/PROJECT.md")"
+  chmod a-w "$SB_WORK/$ro"
+  _mu_up "$SB_WORK"
+  chmod u+w "$SB_WORK/$ro"
+  [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-write-failed)" -eq 1 ] || cf "(premise) the upgrade was not refused upgrade-write-failed ($_mu_rc): $(_mu_flat 500)"
+  cmd="$(printf '%s\n' "$_mu_out" | grep '^  cd ')"
+  [ -n "$cmd" ] || cf "the refusal prints no undo command: $(_mu_flat 500)"
+  ( cd "$MU_ELSE" && bash -c "${cmd:-false}" ) >"$SB_TMP/undo.out" 2>&1 || cf "the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300)"
+  git -C "$SB_WORK" diff --quiet -- modules || cf "the printed undo left a kit file the upgrade wrote: $(git -C "$SB_WORK" status --porcelain -- modules | tr '\n' '|' | cut -c1-300)"
+  [ "$(cat "$SB_WORK/PROJECT.md")" = "$host" ] || cf "the printed undo put back the block the disable took out of PROJECT.md, from: $(printf '%s' "$cmd" | cut -c1-400)"
+  grep -F 'module example ' "$SB_WORK/process/MODULES" >/dev/null 2>&1 && cf "the printed undo put the disabled module back into process/MODULES"
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "after the printed undo the module does not enable again ($_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}

@@ -140,3 +140,63 @@ case_the_example_modules_release_notes_hold_no_action_required_entry_to_copy_as_
   grep -E '^[[:space:]]+Verify:' "$n" >/dev/null && cf "an indented Verify: line starts a line in the example module's notes"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — WHAT THE CELL CHECK'S Next: TELLS ITS READER TO DO, DONE, LANDS THE CARD.
+#   The reader is QA, at the landing. A note QA commits on the branch itself makes QA an author there, and the landing refuses
+#   the verdict (qa-verdict-same-agent), so the line must name Dev. Both are done here, with the post-commit record on:
+#   (a) Dev commits the note the line asks for: the same table lands; (b) QA commits it: refused, the card stays.
+# =============================================================================
+_ex_as() {  # <session> <command...> — a commit the post-commit hook records under that session, in the sandbox
+  local s="$1"; shift
+  ( cd "$SB_WORK" && export KIT_SESSION_ID="$s" KIT_AGENT_ID=ex-leg && "$@" ) >/dev/null 2>&1
+}
+_ex_finish() { _ex_rc=0; _ex_out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$1" 2>&1 )" || _ex_rc=$?; }
+_ex_note() {  # <id> <role> — the note the refusal asks for, committed on the card's branch and pushed
+  git checkout -q "feature/$1-note" && mkdir -p "dev/evidence/$1" && echo "a note" > "dev/evidence/$1/note.md" && git add "dev/evidence/$1/note.md" \
+    && MSG_OK=1 git commit -q -m "[$2] $1: the note" && git push -q origin "feature/$1-note"
+  git checkout -q "$SB_TRUNK"
+}
+_ex_note_refused() {  # <id> — a card whose AC2 cites a note nobody committed, met by its reviewer at the landing
+  local card full
+  _md_sandbox
+  card="$SB_WORK/progress/dev_complete/$1-note.md"; full="$SB_TMP/card-with-verdict.md"
+  git -C "$SB_WORK" config core.hooksPath scripts/githooks
+  _md_mod enable example
+  [ "$_md_rc" -eq 0 ] || cf "enable exited $_md_rc: $_md_out"
+  seed_issue dev_complete "$1" note chore "A card that cites a note" "feature/$1-note"
+  awk -v id="$1" '{ print } /^- \[ \] AC1 /{ print "- [ ] AC2 — the note says so." } /^[|] AC1 [|]/{ print "| AC2 | PASS | example-note | dev/evidence/" id "/note.md:1 |" }' "$card" > "$full"
+  awk '/^## QA Verdict/ { skip = 1; next } skip && /^## / { skip = 0 } !skip { print }' "$full" > "$card"
+  _ex_land "enable the example module and seed the card"
+  _ex_as ex-dev seed_branch "$1" note note.txt
+  _ex_verdict() { cp "$full" "$card" && git add "$card" && MSG_OK=1 git commit -q -m "[QA] $1: QA verdict" && git push -q origin "$SB_TRUNK"; }
+  _ex_as ex-qa _ex_verdict "$1"
+  _ex_finish "$1"
+  { [ "$_ex_rc" -eq 1 ] && printf '%s\n' "$_ex_out" | grep -F "the note dev/evidence/$1/note.md is not at the landed revision" >/dev/null; } \
+    || cf "(prereq) a cited note nobody committed was not refused by the cell check (exit $_ex_rc): $(printf '%s' "$_ex_out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+}
+case_the_example_cell_checks_next_lands_when_dev_does_it_and_not_when_qa_does() {
+  cf_reset
+  local L="the example cell check's Next: tells QA to have the card's Dev commit the note on the branch; done by Dev the same table lands, and done by QA the landing refuses the verdict as the same agent's"
+  if [ ! -f "$REAL_REPO_ROOT/modules/example/module.manifest" ]; then skp_lived "$L" "modules/example/module.manifest is absent from this tree"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  local id="$SB_PREFIX-732" next
+  _ex_note_refused "$id"
+  next="$(printf '%s\n' "$_ex_out" | grep '^Next:' | grep -F "dev/evidence/$id/")"
+  case "$next" in *"have the card's Dev commit the note on its branch"*"never QA"*) : ;; *) cf "(a) the Next: does not name Dev as the one who commits the note, and QA as the one who must not: ${next:-no Next: naming dev/evidence/$id/}" ;; esac
+  _ex_as ex-dev _ex_note "$id" Dev
+  _ex_finish "$id"
+  { [ "$_ex_rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-note.md"; } \
+    || cf "(a) Dev committed the note the Next: asks for and the card did not land (exit $_ex_rc): $(printf '%s' "$_ex_out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  teardown
+
+  id="$SB_PREFIX-733"
+  _ex_note_refused "$id"
+  _ex_as ex-qa _ex_note "$id" QA
+  _ex_finish "$id"
+  { [ "$_ex_rc" -eq 1 ] && printf '%s\n' "$_ex_out" | grep -F 'same agent, in the same session' >/dev/null; } \
+    || cf "(b) QA committed the note on the branch and the landing did not refuse its verdict as the same agent's (exit $_ex_rc): $(printf '%s' "$_ex_out" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/dev_complete/$id-note.md" || cf "(b) the card left dev_complete/ on a refused landing"
+  teardown
+  finish "$L"
+}

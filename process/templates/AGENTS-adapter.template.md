@@ -31,8 +31,8 @@ it needs, and offer to enable it; enable one only on their yes.
 3. Run the drift report: `<your check-board command>`, unless the session-start hook printed it whole (the hook cuts a long
    report; `./scripts/check-board.sh --full` prints all of it).
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool** (an editor, a shell command, a
-   commit): write `.kit/session-role`, one line `<Role> <scope>` (create `.kit/` if absent). A commit is refused without it,
-   and a dispatched leg declares none. The role doc in `.claude/roles/` is your workflow. *(Form and the operator
+   commit): write `.kit/session-role`, one line `<Role> <scope>` (create `.kit/` if absent). A commit is refused without it;
+   a dispatched leg uses its seat's. The role doc in `.claude/roles/` is your workflow. *(Form and the operator
    waiver: [`process/MANUAL.md`](process/MANUAL.md) § Session start. Rule: [`process/contracts/role-gate.md`](process/contracts/role-gate.md).)*
 5. Read `process/LOCAL-PROCEDURES.md` if it exists: **this project's resolved kit contradictions, as law**; when you resolve a new one,
    **append to it in the same session**. **Kit feedback**, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: an append that
@@ -120,7 +120,7 @@ Calibrate rigor by [`process/doctrine/rigor-tiers.md`](process/doctrine/rigor-ti
   harness adds its own co-author trailer, say so and what you did: the hook refuses it; delete the line or set the harness not
   to add it.
 - **Doctrine is not yours to soften:** [`commit-hygiene.md`](process/doctrine/commit-hygiene.md) (your additions are **subject style only**);
-  [`model-provisioning.md`](process/doctrine/model-provisioning.md), whose § B.2 is **your** ratified ladder (summarise it here in one line);
+  [`model-provisioning.md`](process/doctrine/model-provisioning.md), **your** ladder in `process/MODELS.md` (summarise it here in one line);
   [`supersession.md`](process/doctrine/supersession.md) (preserve the reason; a document that replaces another stamps it in the same commit and keeps it).
 
 ## Where a ruling is recorded
