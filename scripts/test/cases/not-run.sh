@@ -511,7 +511,7 @@ a|a|END{print l}|✓ none across|1
 c|c|if (inlog) exit|Log SLICE: 0 /|0
 j|j|Wake condition|no open row claims a landed issue ✓|1
 m|m|k=prd|landed issue(s) carry prd|1
-nproject|n|kit-feedback:[[:space:]]|newest entry|1
+nproject|n|kit-feedback[|newest entry|1
 nlog|n|have = 1|newest entry|1
 tchannel|t|marker|does not cite it since the answer|1
 tcard|t|Parks card|no card named|0
