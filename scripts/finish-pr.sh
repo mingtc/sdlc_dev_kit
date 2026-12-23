@@ -823,7 +823,8 @@ if [ "$ALLOW_STUB" != "true" ]; then
           _gate_code=0
           # shellcheck disable=SC2254 # the glob is the pattern
           while IFS= read -r _gate_g; do case scripts/verify.sh in $_gate_g) _gate_code=1 ;; esac; done <<< "$_gate_globs"
-          [ "$_gate_code" -eq 1 ] || _gate_commit="then commit it with the branch's next code change and push the branch. CODE_GLOBS does not name scripts/verify.sh, so the
+          [ "$_gate_code" -eq 1 ] || _gate_commit="then commit it with the branch's next code change, that change staged by name (git commit -a and git add -A take the
+  bit off again, since the file lacks it), and push the branch. CODE_GLOBS does not name scripts/verify.sh, so the
   pre-commit hook refuses a commit of it alone here, and the ./scripts/register-commit.sh it prints lands on ${DEFAULT_BRANCH}, not on this branch.
   With no code left to change, that commit alone is the operator's act (file it through ./scripts/ask.sh and carry on):
         MSG_OK=1 git commit -m '[Dev] ${ISSUE_ID}: record the executable bit of scripts/verify.sh'

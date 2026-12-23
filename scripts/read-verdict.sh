@@ -119,7 +119,7 @@ TIP="$(git -C "$ROOT" rev-parse --verify --quiet "refs/remotes/${TRUNK_REF}^{com
 
 # The card: a column folder directly under progress/, or a slice's own column under
 # progress/subtasks/<parent>/. A parent's id does not claim its slices' files.
-PATHS="$(git -C "$ROOT" ls-tree -r --name-only "$TIP" -- progress 2>/dev/null \
+PATHS="$(git -C "$ROOT" -c core.quotePath=off ls-tree -r --name-only "$TIP" -- progress 2>/dev/null \
   | { grep -E "^progress/(subtasks/[^/]+/)?[^/]+/${ID}-[^/]*\\.md\$" || true; })"
 case "$ID" in *-s[0-9]*) : ;; *) PATHS="$(printf '%s\n' "$PATHS" | { grep -vE "/${ID}-s[0-9]+-[^/]*\\.md\$" || true; })" ;; esac
 N="$(printf '%s\n' "$PATHS" | grep -c . || true)"

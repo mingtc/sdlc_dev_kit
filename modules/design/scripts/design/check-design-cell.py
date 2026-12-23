@@ -107,23 +107,31 @@ def split_cells(ln):
 def verdict_rows(text):
     """[[cell, ...]] of the data rows of the card's `## QA Verdict` table."""
     # The rows lib/qa-gate.sh kit_qa_verdict_rows reads, by its rule: a `|` line indented by up to three spaces, and in a table a line
-    # with a `|` it does not open with.
-    out, on, table = [], False, False
+    # with a `|` it does not open with. A blank line, another block's start and a fence end the table.
+    out, on, table, fence = [], False, False, None
     for ln in text.splitlines():
         if re.match(r'^## QA Verdict\s*$', ln):
-            on = True
+            on, table, fence = True, False, None
             continue
         if on and ln.startswith('## '):
             break
         bare = ln.replace('\\|', 'x')
         row = bool(re.match(r' {0,3}\|', ln))
-        if row or re.match(r' {0,3}:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?\s*$', bare):
+        m = re.match(r' {0,3}(`{3,}|~{3,})(.*)$', ln)
+        fenced = bool(fence)
+        if fence:
+            fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
+        elif m and not (m.group(1)[0] == '`' and '`' in m.group(2)):
+            fence, fenced = m.group(1), True
+        if fenced:
+            table = False
+        elif row or re.match(r' {0,3}:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?\s*$', bare):
             table = True
-        elif not ln.strip() or re.match(r'    | {0,3}(\t|#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t]|```|~~~|<!--)', ln):
+        elif not ln.strip() or re.match(r'    | {0,3}(\t|#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t])', ln) or cdl.HR.match(ln) or cdl.html_block(ln.lstrip(' '), True):
             table = False
         if on and (row or (table and '|' in bare)):
             cells = split_cells(ln)
-            if cells and not re.match(r'^(AC id|-+)$', cells[0].replace(':', '')):
+            if cells and cells[0].lower() != 'ac id' and not all(re.fullmatch(r'(:?-+:?)?', c) for c in cells):
                 out.append(cells)
     return out
 

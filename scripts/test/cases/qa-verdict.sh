@@ -886,6 +886,27 @@ K_LINES
   case "$out" in *"is not on the cited line"*"read at the trunk alone"*) : ;; *) cf "(o) the quote refusal does not say the record is read at the trunk alone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)" ;; esac
   git -C "$W" reset -q --hard HEAD >/dev/null 2>&1
 
+  # (p) the same with a cell-check folder on the trunk, for which the gate resolves HEAD to a commit first: still no card's branch.
+  local idp="$SB_PREFIX-825"
+  git -C "$W" checkout -q -f "$SB_TRUNK"
+  seed_issue dev_complete "$idp" cell chore "Hand-moved, a cell-check folder on the trunk" "feature/$idp-work"
+  perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/| AC1 | PASS | file:line | docs\/rec-825.md:1 "a record of this hand move" |/' "$W/$dc/$idp-cell.md"
+  grep -qF 'docs/rec-825.md:1 "a record' "$W/$dc/$idp-cell.md" || _fixture_die "${FUNCNAME[0]}: (p) the row was not planted"
+  mkdir -p "$W/scripts/qa-cell.d"; echo "cell checks" > "$W/scripts/qa-cell.d/README.md"
+  git -C "$W" add -A "$dc" scripts/qa-cell.d; MSG_OK=1 git -C "$W" commit -q -m "[PM] $idp: a card, and the cell-check folder" && git -C "$W" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: (p) the trunk was not published"
+  git -C "$W" checkout -q -b "feature/$idp-work"; mkdir -p "$W/docs"; echo "a record of this hand move" > "$W/docs/rec-825.md"; echo x > "$W/CHANGE825.txt"
+  git -C "$W" add docs/rec-825.md CHANGE825.txt; MSG_OK=1 git -C "$W" commit -q -m "[Dev] $idp: a change and its record" || _fixture_die "${FUNCNAME[0]}: (p) the branch commit failed"
+  git -C "$W" mv "$dc/$idp-cell.md" "$qc/"
+  # the gate itself first: the branch's own guard refuses a commit of a card alone, whatever the table says
+  out="$( cd "$W" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_check "$@"' _ "$W/$qc/$idp-cell.md" "$idp" "$W" HEAD "origin/$SB_TRUNK" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(p) with scripts/qa-cell.d on the trunk, the gate at HEAD passes a record only the branch holds"
+  out="$( cd "$W" && env -u MSG_OK git commit -q -m "[QA] $idp → qa_complete: pass" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(p) with scripts/qa-cell.d on the trunk, a hand move citing a record only its branch holds committed"
+  case "$out" in *"docs/rec-825.md:1"*"read at the trunk alone"*) : ;; *) cf "(p) the refusal does not say the record is read at the trunk alone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)" ;; esac
+  case "$out" in *"and at the branch tip only"*) cf "(p) the refusal of a hand move speaks of a reading at the branch tip" ;; esac
+  git -C "$W" reset -q --hard HEAD >/dev/null 2>&1
+
   finish "pre-commit gives a hand-made move into qa_complete/ the QA Verdict table check on the staged card: a failing table is refused with an undo that keeps the edit and the other staged work and a move-issue command that passes its role check; a good table, an edit, another column, a conflicted merge or cherry-pick bringing a tool-made move, and the kanban worktree commit; a hand move during a merge is refused; a library that cannot load is refused as its own rule"
   teardown
 }

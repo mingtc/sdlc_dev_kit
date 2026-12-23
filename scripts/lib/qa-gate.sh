@@ -372,6 +372,14 @@ function fence_line(ln,    lim, was, res, lead, rest2, mlen, after, sp, top, qs,
 function fence_unclosed() { return uncl ? uncl : (fch != "" ? fopened : 0) }
 function fence_unclosed_end() { return uncl ? uend : 0 }'
 
+# _QAV_HTML_FN — html_start(line): 1 when <line> opens an HTML block that can interrupt a paragraph or a table (CommonMark start conditions
+# 1 to 6, not 7). As awk source, like _QAV_FENCE_FN.
+_QAV_HTML_FN='
+function html_start(s,    l) {
+  l = tolower(s); sub(/^[ \t]+/, "", l)
+  return (l ~ /^<(script|pre|style|textarea)([ \t>]|$)/ || l ~ /^<!--/ || l ~ /^<\?/ || l ~ /^<![a-z]/ || l ~ /^<!\[cdata\[/ || l ~ /^<\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ \t]|\/?>|$)/)
+}'
+
 # _qav_cut_flags <body> — one digit per line of <body>, the comment cut's fences and comments (_qav_cut_comments flags): 4 when a
 # fence is open once the line's containers are read, 2 when the line is fenced or frontmatter (an example in a fence
 # is text, never a checklist bullet), 1 when a fence is open after it; or 'c', read as 0, when the line starts inside
@@ -643,17 +651,12 @@ _qav_ac_bullet_linenos() { _qav_ac_bullet_read "$1" "$2" lines; }
 _qav_ac_bullet_read() {
   local body="$1" id="$2" mode="$3"
   printf '%s\n' "$body" | _qav_cut_comments bullets | KAB_FX="$(_qav_cut_flags "$body")" KAB_MODE="$mode" KAB_START="^${KIT_AC_LEAD}${id}${KIT_AC_SEP}" KAB_LEAD="^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}[[:space:]]*" \
-    LC_ALL=C awk "$_QAV_FENCE_FN"'
+    LC_ALL=C awk "$_QAV_FENCE_FN$_QAV_HTML_FN"'
       function ordsib(s, d) {
         if (!match(s, /^[ \t]*[0-9]+[.)]/) || substr(s, RSTART + RLENGTH - 1, 1) != d) return 0
         return substr(s, RSTART + RLENGTH) ~ /^([ \t]|$)/
       }
-      function html_start(s,    l) {   # an HTML block start that can interrupt a paragraph (CommonMark start conditions 1 to 6, not 7)
-        l = tolower(s); sub(/^[ \t]+/, "", l)
-        return (l ~ /^<(script|pre|style|textarea)([ \t>]|$)/ || l ~ /^<!--/ || l ~ /^<\?/ || l ~ /^<![a-z]/ || l ~ /^<!\[cdata\[/ || l ~ ("^</?(" TAGS ")([ \t]|/?>|$)"))
-      }
-      BEGIN { start = ENVIRON["KAB_START"]; lead = ENVIRON["KAB_LEAD"]; mode = ENVIRON["KAB_MODE"]; fxs = ENVIRON["KAB_FX"]
-        TAGS = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul" }
+      BEGIN { start = ENVIRON["KAB_START"]; lead = ENVIRON["KAB_LEAD"]; mode = ENVIRON["KAB_MODE"]; fxs = ENVIRON["KAB_FX"] }
       fin { next }
       { line = $0; sub(/\r$/, "", line) }
       !on {
@@ -738,7 +741,7 @@ _qav_ptr_holds() {   # <repo> <rev> <path> <range|N> <quotes>
 }
 _qav_branch_shows() {
   local _base _rc=0
-  [ "$3" != HEAD ] || return 1   # return-class: predicate
+  [ "$3" != HEAD ] && [ "${_qav_hand:-0}" -eq 0 ] || return 1   # return-class: predicate
   ! _qav_ptr_holds "$1" "$4" "$2" "$5" "$6" || return 1   # return-class: predicate
   _base="$(git -C "$1" merge-base "$4" "$3" 2>/dev/null)" || return 1   # return-class: predicate
   GIT_LITERAL_PATHSPECS=1 git -C "$1" diff --quiet "$_base" "$3" -- "$2" >/dev/null 2>&1 || _rc=$?
@@ -1331,18 +1334,17 @@ $KIT_GATE_PREP_TAIL"
 
 # kit_qa_verdict_rows <card-file> — the '## QA Verdict' table's data rows, one per line, each printed from its first '|': a row a
 # reader of the rendered card sees as one is read. That is a '|' line indented by up to three spaces, and, in a table (below a '|'
-# line or a separator row, up to a blank line, a line indented by four or a tab, or a heading, quote, list, fence or comment), a
+# line or a separator row, up to a blank line, a line indented by four or a tab, or a heading, quote, list, thematic break, fence or HTML block), a
 # line that holds a '|' and does not open with one, printed with the '|' it lacks. Without the header row (its first cell 'AC id', any case) and without a row whose EVERY cell is a
 # separator (':?-+:?', so an aligned '|:---|:---:|' too) or blank. A row with anything else in it is a data row, its id cell
 # a lone '-' included: a filter on the first cell alone dropped a FAIL row whose id was '-', unread. Empty when the card has
 # no such section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
 kit_qa_verdict_rows() {
   LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$1" \
-    | LC_ALL=C awk '
-      { b = $0; gsub(/\\[|]/, "x", b); row = 0 }
-      /^ ? ? ?[|]/ { row = 1; t = 1 }
-      !row && b ~ /^ ? ? ?:?-+:?[ \t]*([|][ \t]*:?-+:?[ \t]*)+[|]?[ \t\r]*$/ { t = 1; next }
-      !row && (/^[ \t\r]*$/ || /^(    | ? ? ?\t)/ || /^ ? ? ?(#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t]|```|~~~|<!--)/) { t = 0 }
+    | LC_ALL=C awk "$_QAV_FENCE_FN$_QAV_HTML_FN"'
+      { b = $0; sub(/\r$/, "", b); gsub(/\\[|]/, "x", b); row = (b ~ /^ ? ? ?[|]/); fenced = fence_skip(b, 3); t = (row || t) && !fenced }
+      !row && !fenced && b ~ /^ ? ? ?:?-+:?[ \t]*([|][ \t]*:?-+:?[ \t]*)+[|]?[ \t\r]*$/ { t = 1; next }
+      !row && (fenced || /^[ \t\r]*$/ || /^(    | ? ? ?\t)/ || /^ ? ? ?(#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t])/ || is_hr(b) || html_start(b)) { t = 0 }
       !row && t && b ~ /[|]/ { row = 1; sub(/^ */, "| ") }
       row { sub(/^ +/, ""); print }' \
     | LC_ALL=C awk '{
@@ -1431,6 +1433,10 @@ kit_qa_verdict_check() {
     echo "kit_qa_verdict_check: <repo> and <rev> are required — evidence pointers are read at the revision being landed." >&2
     exit 2   # exit-class: internal
   fi
+
+  # HEAD is no card's branch (the pre-commit hook's hand move), and <rev> may be resolved to a commit below: asked before that.
+  local _qav_hand=0
+  [ "$rev" != HEAD ] || _qav_hand=1
 
   # The kinds come from the TRUNK's layers: a branch cannot widen the gate it is judged by, and a
   # branch cut before the trunk gained a kind is still judged by the trunk's list.
@@ -1737,7 +1743,7 @@ kit_qa_verdict_check() {
   # Judged at HEAD (the pre-commit hook's hand move), a record gets no reading at the branch. The hook carries the Error lines and
   # drops the Next:, so the route is said here.
   local _qav_hand_why=""
-  [ "$rev" != HEAD ] || _qav_hand_why=$'\n'"       This check read HEAD, not a card's branch, so a record (a path the trunk's CODE_GLOBS does not name) is read at the trunk alone:"$'\n'"       put the record there first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed."
+  [ "$_qav_hand" -eq 0 ] || _qav_hand_why=$'\n'"       This check read HEAD, not a card's branch, so a record (a path the trunk's CODE_GLOBS does not name) is read at the trunk alone:"$'\n'"       put the record there first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed."
   if [ -n "$_qav_unresolved" ]; then
     local _qav_artifact_next=""
     [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse ${KWT_REMOTE:-origin}/<trunk>:<path>, all forty characters. "
@@ -1763,7 +1769,7 @@ kit_qa_verdict_check() {
       _qav_where_next="CODE_GLOBS ${_qav_globs_how}, so every pointer was read at the branch tip, which does not hold a record (evidence, a doc, a note) committed to the trunk after the branch was cut: declare CODE_GLOBS on the trunk (a path it does not name is then read at the trunk), or cite such a file as an artifact row's '<path> <full blob sha>'. If the file is code missing from the branch, that is a defect on the branch: send the card back to Dev. "
     elif [ "$_qav_split" -eq 1 ]; then
       local _qav_where_tip=", and at the branch tip only where the trunk does not show the line and this branch's own commits changed the file: here neither shows it"
-      [ "$rev" != HEAD ] || _qav_where_tip=""
+      [ "$_qav_hand" -eq 0 ] || _qav_where_tip=""
       _qav_where_next=""
       [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it${_qav_where_tip}. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
       [ -z "$_qav_unres_tip" ] || _qav_where_next="${_qav_where_next}A path CODE_GLOBS names is code, read at the branch tip: if the file is missing from the branch, that is a defect on the branch: send the card back to Dev. "
@@ -1839,7 +1845,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has row(s) whose verdict is not one of the ratified tokens: ${_qav_token_bad}" \
       "       A row's verdict is exactly one of ${KIT_QAV_VERDICTS// / | }," \
       "       spelled so (case-sensitive) and nothing else. (.claude/roles/qa.md § Definition of Pass vs Fail.)" \
-      "Next: set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md § Definition of Pass vs Fail); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: a line that is not a row goes after a blank line; set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md § Definition of Pass vs Fail); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1884,7 +1890,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table's AC ids do not match its AC checklist one for one." \
       "       Missing from the table: ${_qav_missing:-none}. Extra in the table: ${_qav_extra:-none}${_qav_noid_txt}." \
       "       (.claude/roles/qa.md step 4.)" \
-      "Next: walk each missing AC and add its row, remove each extra row; ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
+      "Next: walk each missing AC and add its row, remove each extra row (a line that is not a row goes after a blank line); ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
       "       NOTHING WAS CHANGED."
   fi
 

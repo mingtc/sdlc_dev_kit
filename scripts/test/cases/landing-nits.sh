@@ -364,6 +364,15 @@ case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
     _ri_below "$x"
     [ "$rc" -eq 0 ] || cf "(c) a line that is no table row [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done
+  # (e) another block right below the table ends it, so its lines with a pipe are no rows; an inline tag opens no block
+  for x in $'<details><summary>How it was run</summary>\nrun.sh | tee out.txt\n</details>' $'---\nThe kinds are test | file:line.' $'***\nThe kinds are test | file:line.' $'```\nname | value\n--- | ---\nAC1 | FAIL_AC\n```'; do
+    _ri_below "$x"
+    [ "$rc" -eq 0 ] || cf "(e) a line below the table's end [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as a row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
+  _ri_below "<b>AC1</b> | FAIL_AC $tail"
+  case "$rc:$out" in 0:*) cf "(e) a row that opens with an inline tag is not read" ;; *"AC1"*) : ;; *) cf "(e) the row that opens with an inline tag is not the one refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  _ri_below $'The kinds are test | file:line.'
+  case "$rc:$out" in 0:*) cf "(e) a line with a pipe right below the table is not read as its row" ;; *"a line that is not a row goes after a blank line"*) : ;; *) cf "(e) the Next does not say where a line that is not a row goes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   perl -0pe 's/^(## QA Verdict[ \t]*\n)/$1\nA kind is one of test | file:line.\n/m' "$f" > "$c"
   cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[0]}: (c) the prose line was not planted"
   _ri_gate

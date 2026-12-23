@@ -21,6 +21,7 @@ case_read_verdict_reads_the_trunk_and_writes_nothing() {
   perl -i -pe 's/^(\| AC1 \| )PASS( \| test \|.*\|)$/${1}FAIL_AC${2}/' "$SB_WORK/progress/qa_complete/$bad-direct.md"
   grep -qF '| AC1 | FAIL_AC |' "$SB_WORK/progress/qa_complete/$bad-direct.md" \
     || _fixture_die "case_read_verdict_reads_the_trunk_and_writes_nothing: the FAIL_AC row was not planted"
+  seed_issue qa_complete "$SB_PREFIX-709" "é-slug" chore "A slug git quotes in a listing" "n/a"
   publish_sandbox
   seed_issue dev_complete "$off" local chore "In a local commit only" "n/a"
   git -C "$SB_WORK" add -A >/dev/null 2>&1
@@ -37,6 +38,9 @@ case_read_verdict_reads_the_trunk_and_writes_nothing() {
   case "$out" in *"column: qa_complete"*) : ;; *) cf "(a) no 'column: qa_complete': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   printf '%s\n' "$out" | grep -E '^ +AC1 +PASS$' >/dev/null || cf "(a) no AC1 PASS row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   case "$out" in *"would ACCEPT"*) : ;; *) cf "(a) the gate's verdict is not ACCEPT: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$SB_PREFIX-709" 2>&1 )"; rc=$?
+  case "$rc:$out" in 0:*"column: qa_complete"*) : ;; *) cf "(a) a card whose slug is not ASCII is not found (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
 
   out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$bad" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) the FAIL card: exit $rc, want 0 — a FAIL row is printed, not refused"
