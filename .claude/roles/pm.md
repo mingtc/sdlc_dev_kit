@@ -19,7 +19,7 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 
 ## Skills used in this role
 
-[write-spec](../skills/write-spec/) (a PRD for a feature area spanning several issues) and [product-brainstorming](../skills/product-brainstorming/) (a vague shape, open questions in PROJECT.md).
+[write-spec](../skills/write-spec/SKILL.md) (a PRD spanning several issues) and [product-brainstorming](../skills/product-brainstorming/SKILL.md) (a vague shape, open questions in PROJECT.md).
 
 ## Workflow: idea → `progress/todo/` issue
 
@@ -33,7 +33,7 @@ End: issue files ready for Dev. Three intake shapes:
   3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
   4. Split into issues: each maps to one or more stories; size `S` (≤1 session) or `M` (2–4); `L` means split.
   5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (re-run `next-id.sh` before each issue; an empty board's first card is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies. Pre-mint no file under `dev/evidence/<card>/` (the AC names what it must hold), or one under a name Dev never edits: Dev's completed copy is a new file on its branch.
-  6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the hat off and build them with `/orchestrate`, here or later (`orchestrator.md`); a Dev session per card is the manual route.
+  6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the hat off and build them with [`/orchestrate`](../skills/orchestrate/SKILL.md), here or later; by hand: a Dev session per card.
 - **A change to a PRD that exists** is its own ticket: `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --changes-prd PRD-NNN` lists it in the PRD's `pending_changes:` (commit the PRD with the card; a `completed` PRD is `approved` again until it lands). The PM's landing commit for it edits the PRD, drops the id and adds a `## Changes` line; building it is a later ticket (step 5) whose `prd_at:` pins that version, set in a later commit since a commit cannot name itself; every other open card pinned to the PRD moves its pin too, or says why the change does not touch it ([`MANUAL.md`](../../process/MANUAL.md) § A PRD stays current).
 
 ### Rulings: where a ruling goes

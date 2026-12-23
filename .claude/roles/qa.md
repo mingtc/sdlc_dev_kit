@@ -24,7 +24,7 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 
 ## Skills used in this role
 
-QA's discipline is not packaged as a skill: the verdict procedure is this doc, bug filing is `./scripts/new-bug.sh` with the RIDER body and [BUG.template.md](../templates/BUG.template.md), and the binding extra gate is the project's own. The one skill QA uses is [test-driven-development](../skills/test-driven-development/), to judge whether a regression test catches the bug (the red-green-revert-red check); **QA does not fix code.**
+QA's discipline is not packaged as a skill: the verdict procedure is this doc, bug filing is `./scripts/new-bug.sh` with the RIDER body and [BUG.template.md](../templates/BUG.template.md), and the binding extra gate is the project's own. QA's one skill: [test-driven-development](../skills/test-driven-development/SKILL.md), to judge whether a regression test catches the bug (the red-green-revert-red check); **QA does not fix code.**
 
 ## Workflow: review pass / fail
 

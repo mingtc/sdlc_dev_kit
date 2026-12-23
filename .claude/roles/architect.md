@@ -46,7 +46,8 @@ conversation with the PM. One person per side; the architect is a succession of 
 - **Verification — always.** Read-only checks are the seat's core duty, not "work": running the
   gate runner, coverage, mutation meters, the project's live/binding gate, reading diffs,
   dumping payloads. An agent's "all green" is a claim; the seat independently confirms before
-  relaying anything to the PM (`verification-before-completion`).
+  relaying anything to the PM
+  ([verification-before-completion](../skills/verification-before-completion/SKILL.md)).
 - **While ANY leg is dispatched, the seat commits from a worktree of its own — never from the
   shared root** (the kanban-worktree pattern; not *confirm the branch first*, not *wait your
   turn*): the shared root's branch is not yours while something else can move it
@@ -110,7 +111,8 @@ conversation with the PM. One person per side; the architect is a succession of 
   instance with it. Reserve this for when Pattern B's one-level nesting genuinely limits
   quality. The seat still verifies independently and inspects the run report, as for A and B.
 - Spawn instructions always point agents at this repo's roles and skills (`dev.md` +
-  `test-driven-development`, `qa.md`, `safety-net-check`, …). The kit is mandatory
+  [test-driven-development](../skills/test-driven-development/SKILL.md), `qa.md`,
+  [safety-net-check](../skills/safety-net-check/SKILL.md), …), by path. The kit is mandatory
   infrastructure for agents; this contract is never part of their instructions.
 
 ## Rules of engagement with the PM

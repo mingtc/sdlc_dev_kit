@@ -1,7 +1,8 @@
 <!-- KIT-CLASS: KIT — a blank shape. Travels unedited; every angle-bracket blank is yours to fill. -->
 <!--
-  HOW TO USE THIS FILE: copy it to the repository root as AGENTS.md, replacing the bootstrap stub (a harness that reads
-  another instructions file: point that file at this one, never copy it). Fill every <angle-bracket> blank; delete every
+  HOW TO USE THIS FILE: copy it to the repository root as AGENTS.md, replacing the bootstrap stub. If your agent does not
+  read AGENTS.md by itself, give it one line in the file it does read: "Read AGENTS.md first and follow it." Never copy
+  this file there. Fill every <angle-bracket> blank; delete every
   HTML comment and the KIT-CLASS line (your adapter is PROJECT-class). Only check-board's [g] reads it, for a blank left
   from this file; read the rest as a stranger would. Keep it SHORT: it routes, it never restates process/MANUAL.md, and
   every line is paid by every session. Links are written for the repository root, where this file lands.

@@ -121,7 +121,7 @@ Never invoke AskUserQuestion. Batch every decision (forks, parked verdicts, sign
 
 ## Dev-phase execution
 
-Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one scoped background agent locked to the touched files, no push, merge or board move; a multi-slice plan → `subagent-driven-development`, serial (`dispatching-parallel-agents` only for genuinely independent issues). **Verify before the QA handoff**: re-run the changed-area tests and read the diff; a self-report is a claim. Then hand off with `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`.
+Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one background agent locked to the touched files, no push, merge or board move; a multi-slice plan → [subagent-driven-development](../skills/subagent-driven-development/SKILL.md), serial ([dispatching-parallel-agents](../skills/dispatching-parallel-agents/SKILL.md) only for independent issues). **Verify before the QA handoff**: re-run the changed-area tests and read the diff; a self-report is a claim. Hand off with `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`.
 
 - Post-merge: `finish-pr.sh` refuses a red quick gate and surfaces the landed commit's result; read the line naming a trunk commit (UNRUNNABLE is no reading), fix a red trunk ON the trunk, and hotfix a trunk-gate fix a parked branch carries.
 - Chain-verify-first: before dispatching an issue with `blocked_by`, confirm each blocker sits in `qa_complete/` or `done/`, and put that evidence in the dispatch prompt.
@@ -148,7 +148,7 @@ Keep a one-line resume pointer current in `progress.md`; after an account switch
 
 ## Attribution
 
-A dispatched Dev leg's work is `[Dev]`, a QA leg's moves and merges `[QA]`, your narration `[Orchestrator]`; you wear neither ([`MANUAL.md`](../../process/MANUAL.md) § Roles as hats), bar `architect.md`'s labelled Pattern A. Label each dispatch and read the run id the operator set at launch back from the records ([`orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) § Dispatch attribution; a missing `run=` is SILENT). None of the labels is load-bearing: omitting one costs legibility, never correctness, so build nothing that breaks when one is missing.
+A dispatched Dev leg's work is `[Dev]`, a QA leg's moves and merges `[QA]`, your narration `[Orchestrator]`; you wear neither ([`MANUAL.md`](../../process/MANUAL.md) § Roles as hats), bar `architect.md`'s labelled Pattern A. Label each dispatch and read the run id the operator set at launch back from the records (the skill's § Dispatch attribution; a missing `run=` is SILENT). Omitting a label costs legibility, never correctness, so build nothing that breaks when one is missing.
 
 ## Worktree / trunk discipline
 
