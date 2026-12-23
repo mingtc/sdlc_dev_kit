@@ -147,7 +147,7 @@ case_a_board_file_with_a_non_ascii_name_is_found_in_gits_listing() {
   case "$got" in *"already exists on"*"$two-$GQ_E.md"*) : ;; *) cf "(c) the refusal does not name the trunk's card: $(printf '%s' "$got" | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
 
   tpl="$REAL_REPO_ROOT/.claude/templates/PRD.template.md"; [ -f "$tpl" ] || tpl="$REAL_REPO_ROOT/_claude/templates/PRD.template.md"
-  if [ -f "$tpl" ] && [ -f "$SB_WORK/scripts/new-prd.sh" ]; then
+  if has_issue_template && [ -f "$tpl" ] && [ -f "$SB_WORK/scripts/new-prd.sh" ]; then
     mkdir -p "$SB_WORK/.claude/templates"; cp "$tpl" "$SB_WORK/.claude/templates/PRD.template.md"
     mv "$SB_WORK/requirements/PRD-007-$GQ_E.md" "$SB_TMP/prd.md"
     out="$( cd "$SB_WORK" && ./scripts/new-prd.sh next-one 2>&1 )"
@@ -206,7 +206,7 @@ case_the_landing_names_a_conflicted_card_with_a_non_ascii_name() {
   rel="progress/dev_complete/$id-$GQ_E.md"
   seed_issue dev_complete "$id" "$GQ_E" chore "An accented card" "feature/$id-x"
   publish_sandbox
-  git -C "$SB_WORK" checkout -q -b "feature/$id-x"
+  git -C "$SB_WORK" branch "feature/$id-x" && git -C "$SB_WORK" checkout -q "feature/$id-x"
   _gq_edit "$SB_WORK/$rel" 's/^title: .*/title: the branch/'; echo x > "$SB_WORK/x.txt"
   git -C "$SB_WORK" add progress x.txt; sbcommit -q -m "[Dev] $id: work" >/dev/null 2>&1; git -C "$SB_WORK" push -q -u origin "feature/$id-x" >/dev/null 2>&1
   git -C "$SB_WORK" checkout -q "$SB_TRUNK"
