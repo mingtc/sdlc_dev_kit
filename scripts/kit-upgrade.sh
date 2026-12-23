@@ -977,12 +977,13 @@ if [ "$FINISH" = true ]; then
     "Error: $ARCHIVE_REL already exists; --finish would overwrite the record of an earlier upgrade." \
     "Next: move or rename it (commit that), then run --finish again."; }
   # The record of the last writes, made whole before the first of them: a kill from here on is finished by --finish again.
-  rm -rf "$FR" "$FR.part" 2>/dev/null
+  # An earlier one stays until the new one is whole.
+  [ -z "$FR" ] || rm -rf "$FR.part" 2>/dev/null
   if [ -z "$FR" ] || ! { mkdir "$FR.part" && printf '%s\n' "$ARCHIVE_REL" > "$FR.part/archive-name" \
        && cp "$CL" "$FR.part/archive" && vf_record >> "$FR.part/archive" \
        && cp "$ST/KIT-VERSION" "$FR.part/KIT-VERSION" && cp "$ST/KIT-MANIFEST" "$FR.part/KIT-MANIFEST" \
        && cp -R "$UNDO_DIR" "$FR.part/old" && cp -R "$ST" "$FR.part/stage" \
-       && [ ! -e "$FR" ] && [ ! -L "$FR" ] && mv "$FR.part" "$FR"; }; then
+       && { rm -rf "$FR" 2>/dev/null; [ ! -e "$FR" ] && [ ! -L "$FR" ]; } && mv "$FR.part" "$FR"; }; then
     [ -z "$FR" ] || rm -rf "$FR.part" 2>/dev/null
     undo_gone; kit_refuse 1 upgrade-write-failed \
       "Error: could not write ${FR:-the record --finish keeps of its last writes, in the git directory}; process/KIT-VERSION, process/KIT-MANIFEST and $ARCHIVE_REL are not written." \
@@ -1442,6 +1443,10 @@ JOINED_EOF
 # The project's set moves to process/ROLES (a `-Role` line for each kit role it dropped, a plain line for each it added) and the
 # scripts go back to the kit's bytes. That is only safe when the library that reads those lines is the new one and process/ROLES
 # can take them: otherwise the scripts stay stamped and each is a merge item that says so, and nothing is half-moved.
+roles_with() {  # <process/ROLES to start from> <role lines> — that file with the project's role set added under the mark
+  cat "$1" && { [ -z "$(tail -c1 "$1" 2>/dev/null)" ] || printf '\n'; }
+  printf "%s, as the difference from the kit's.\n%s\n" "$UNS_ROLES_MARK" "$2"
+}
 if [ "${#UNS_PROVEN_ROLE[@]}" -gt 0 ]; then
   roles_ok=1; in_write=""
   for q in ${MERGE[@]+"${MERGE[@]}"}; do case "$q" in process/ROLES|scripts/lib/role-set.sh) roles_ok="" ;; esac; done
@@ -1454,8 +1459,7 @@ if [ "${#UNS_PROVEN_ROLE[@]}" -gt 0 ]; then
     if [ -n "$role_lines" ]; then
       mkdir -p "$UNS_DIR/conv/process" || roles_ok=""
       if [ -n "$roles_ok" ]; then
-        { cat "$roles_base"; [ -z "$(tail -c1 "$roles_base" 2>/dev/null)" ] || printf '\n'
-          printf "%s, as the difference from the kit's.\n%s\n" "$UNS_ROLES_MARK" "$role_lines"; } > "$UNS_DIR/conv/process/ROLES" || roles_ok=""
+        roles_with "$roles_base" "$role_lines" > "$UNS_DIR/conv/process/ROLES" || roles_ok=""
         [ -z "$in_write" ] && WRITE+=(process/ROLES)
       fi
     fi
@@ -1706,33 +1710,59 @@ write_src() {  # <path> — where its new bytes come from: the converted copy th
   elif [ -n "$LM_DIR" ] && [ -f "$LM_DIR/conv/$1" ]; then printf '%s' "$LM_DIR/conv/$1"; else new_src "$1"; fi
 }
 N_WROTE=0
-# undo_cmd — the command line that puts a part-written tree back as it was: the tracked files this run replaced from the
-# index, and the files it added removed, which a checkout alone leaves behind (a git hook among them stays live). An added
-# file is one git does not track, at a path the new kit ships, holding the new kit's bytes, or at a path a module's plan
-# writes: an untracked file of the project's at such a path refused the run before it wrote. `checkout -- .` only where no
-# other tracked file is changed, so the project's own uncommitted edits are never taken with it.
+# made_here <path> — status 0 when <path> holds what this upgrade writes there: the bytes write_src names, or, for the three files a
+# run converts, what the conversion makes of the project's COMMITTED copies. A second run finds those three already converted and no
+# longer builds them, so they are built again here; a copy the project has edited since is not what comes out, and is not the run's.
+made_here() {
+  local d="$UNDO_DIR/again" f="$TGT/$1"
+  [ -f "$f" ] && [ ! -L "$f" ] || return 1   # return-class: predicate
+  cmp -s "$(write_src "$1")" "$f" && return 0   # return-class: predicate
+  [ -n "$UNDO_DIR" ] && mkdir -p "$d/scripts" || return 1   # return-class: predicate
+  case "$1" in
+    scripts/config.sh)
+      [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] && git -C "$TGT" show ":$1" > "$d/$1" 2>/dev/null \
+        && ( KUS_TGT="$d"; kit_us_convert_config "$d/made" ) 2>/dev/null ;;
+    process/ROLES)
+      [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] || return 1   # return-class: predicate
+      ( KUS_PROJ_ROLES="$(git -C "$TGT" show :scripts/githooks/commit-msg 2>/dev/null | sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" | head -1)"
+        roles_with "$SRC/$1" "$(kit_us_role_lines "$SRC/$1")" ) > "$d/made" ;;
+    "$LM_HOME")
+      [ -f "$SRC/$1" ] && git -C "$TGT" show ":$LM_ORCH" > "$d/orch" 2>/dev/null && lm_rows "$d/orch" > "$d/rows" && [ -s "$d/rows" ] \
+        && lm_splice "$SRC/$1" "$d/rows" all > "$d/made" ;;
+    *) false ;;
+  esac && cmp -s "$d/made" "$f"   # return-class: predicate
+}
+# undo_cmd — the command line that puts a part-written tree back as it was, naming each path: the tracked files this upgrade wrote,
+# from the index, and the files it added, removed, which a checkout alone leaves behind (a git hook among them stays live).
+#   put back   a changed tracked file that this run writes (it was refused upgrade-target-dirty had it held an edit of the project's),
+#              or that holds what this upgrade writes there (an earlier run of it, cut short). Never `checkout -- .`: a merge item,
+#              a file the kit did not change and any other file may hold an edit that no commit has.
+#   removed    an untracked file that was absent before this run, or that the old kit did not ship and holds what this upgrade writes
+#              there. An untracked file the old kit shipped (a project that ignores .claude/) has no copy in git, and is left.
 undo_cmd() {
-  local t p ours="" added="" others="" tracked mine
-  t="$(kit_sq "$TGT")"
-  tracked="$(git -C "$TGT" -c core.quotePath=false ls-files)"
-  mine="$( { printf '%s\n' "$JOINED" | awk -F'\t' '$1 != "" && $2 != "-" { print $1 }'
-    printf '%s\n' process/ROLES process/MODULES ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"}; } | LC_ALL=C sort -u )"
-  while IFS= read -r p; do
-    [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] || continue
-    case "$NL$(printf '%s\n' ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL" in *"$NL$p$NL"*) ;; *) cmp -s "$(write_src "$p")" "$TGT/$p" || continue ;; esac
-    added="$added $(kit_shq "$p")"
-  done < <(printf '%s\n' "$mine" | awk 'NR == FNR { t[$0] = 1; next } $0 != "" && !($0 in t)' <(printf '%s\n' "$tracked") -)
+  local p ours="" added="" tracked wrote news
+  tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
+  wrote="$NL$(printf '%s\n' process/MODULES ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
+  news="$NL$(printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"})$NL"
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    case "$NL$mine$NL" in *"$NL$p$NL"*) ours="$ours $(kit_shq "$p")" ;; *) others=1 ;; esac
+    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    ours="$ours $(kit_shq "$p")"
   done < <(git -C "$TGT" -c core.quotePath=false diff --name-only 2>/dev/null)
-  [ -n "$others" ] || ours=" ."
-  printf '  cd %s' "$t"
+  while IFS= read -r p; do
+    [ -n "$p" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] || continue
+    case "$tracked" in *"$NL$p$NL"*) continue ;; esac
+    case "$news" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    added="$added $(kit_shq "$p")"
+  done < <( { printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"}
+      [ ! -f "$OLD_MAN" ] || printf '%s\n' "$JOINED" | awk -F'\t' '$1 != "" && $2 != "-" && $3 == "" { print $1 }'; } | LC_ALL=C sort -u )
+  printf '  cd %s' "$(kit_sq "$TGT")"
   [ -z "$ours" ] || printf ' && git checkout --%s' "$ours"
   [ -z "$added" ] || printf ' && rm -f --%s' "$added"
   printf " && rm -rf -- '%s' '%s' '%s'" "$STAGE_DIR" "$UPGRADE_CHECKLIST" "$UPGRADE_CHECKLIST.new"
 }
 fail_write() {
+  scratch_on_exit; UNDO_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-undo.XXXXXX" 2>/dev/null)" || UNDO_DIR=""
   kit_refuse 1 upgrade-write-failed \
     "Error: could not write $1. This run had written $N_WROTE of ${#WRITE[@]} kit file(s) before it stopped, and may have written module files, staged copies and the record; the tree is part-written (git -C $(kit_shq "$TGT") status lists it)." \
     "Next: fix the write failure, then run this again: it takes a file already written as done and finishes the rest. To undo instead, run this, which puts back each file the run replaced and removes each it added:" \
@@ -1785,6 +1815,8 @@ MODNAMES_EOF
     exit 0
   fi
 fi
+MOD_NEW=()   # the module files that are not here yet: this run adds them, so the undo removes them
+for p in ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"}; do [ -e "$TGT/$p" ] || [ -L "$TGT/$p" ] || MOD_NEW+=("$p"); done
 for p in ${WRITE[@]+"${WRITE[@]}"}; do put "$(write_src "$p")" "$TGT/$p" || fail_write "$p"; N_WROTE=$((N_WROTE + 1)); done
 # The enabled modules' files, and their record.
 while IFS= read -r mn; do
@@ -2023,5 +2055,6 @@ echo "Nothing is committed. Next:"
 echo "  1. Review: git -C $(kit_shq "$TGT") status; git -C $(kit_shq "$TGT") diff"
 echo "  2. Commit it — $UPGRADE_CHECKLIST and $STAGE_DIR/ included — through your own board and gates, and move no card until it is pushed (process/UPGRADE-SEAT.md has the route that lands it from a worktree)."
 echo "  3. Work through $UPGRADE_CHECKLIST, marking each item \"- [x]\"."
-echo "  4. $(kit_shq "$TGT/scripts/kit-upgrade.sh") --finish --into $(kit_shq "$TGT")   (then commit that too)"
+echo "  4. $(kit_shq "$TGT/scripts/kit-upgrade.sh") --finish --into $(kit_shq "$TGT")"
+echo "     Then commit that too."
 exit 0

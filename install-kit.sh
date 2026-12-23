@@ -189,4 +189,5 @@ if [ -n "$SHA" ]; then
 else
   echo "Checked: every row of $MAN_REL is there and executable where it was; its sha256 was not compared (no shasum or sha256sum on PATH)."
 fi
-echo "Next: cd $(_q "$TARGET")   then open it in Claude Code (or your agent) and run /start; without a harness, read AGENTS.md."
+echo "Next: cd $(_q "$TARGET")"
+echo "Then open that folder in Claude Code (or your agent) and run /start; without a harness, read AGENTS.md."

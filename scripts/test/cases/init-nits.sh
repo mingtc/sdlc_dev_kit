@@ -249,7 +249,7 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
   local nx
   rc=0; out="$(bash "$src/install-kit.sh" "$d/the owner's app" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || cf "(quoted) the install exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  nx="$(printf '%s\n' "$out" | sed -n 's/^Next: \(cd .*\)   then open it.*/\1/p')"
+  nx="$(printf '%s\n' "$out" | sed -n 's/^Next: \(cd .*\)/\1/p')"
   [ -n "$nx" ] && ( eval "$nx" && [ -f process/KIT-MANIFEST ] ) >/dev/null 2>&1 || cf "(quoted) the closing cd fails as printed: $(printf '%s\n' "$out" | tail -1)"
   mkdir -p "$d/lossy-q"; cp -R "$src"/* "$d/lossy-q/"
   out="$(bash "$d/lossy-q/install-kit.sh" "$d/my new app" 2>&1)"
