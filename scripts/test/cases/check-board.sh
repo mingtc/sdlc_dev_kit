@@ -1622,9 +1622,9 @@ tie D-21 D-22;|Reopened. D-21 is no longer the rule.
 tie D-31 D-22;|Superseded by the 2026 rule. See D-31.
 pair D-21 D-22;|Prices follow D-20. Supersedes D-21.
 pair D-20 D-22;|Supersedes D-20. Its hours follow D-21.
-pair D-21 D-22;|The new hours supersede the old ones. See D-21.
+pair D-21 D-22;|The new hours supersede the old ones. See D-21 for why.
 pair D-21 D-22;|The new hours supersede the old ones. (Cf. D-21)
-pair D-21 D-22;|The new hours supersede the old ones. [decision: D-21]
+pair D-21 D-22;|The new hours supersede the old ones. [decision: D-21, signed in May]
 pair D-21 D-22;|The new hours supersede the old ones. (D-21) The rest stays.
 pair D-21 D-22;|The new hours supersede the old ones. [D-21](#d-21)
 tie D-21 D-22;|The old form is superseded. D-21 had it.
@@ -1649,13 +1649,26 @@ tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. They were overturned under D-
 tie D-21 D-22;pair D-20 D-22;|D-21 set the hours. This supersedes it. See D-20 for why.
 tie D-20 D-22;pair D-21 D-22;|Prices follow D-20. The clock rule is gone. This supersedes it (D-21).
 pair D-21 D-22;|Prices follow D-20. This supersedes the earlier ruling. [decision: D-21]
-pair D-21 D-22;|The new hours supersede the old ones. Ref: D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Was D-21.
+pair D-21 D-22;|The new hours supersede the old ones. Ref: D-21 and its table.
+pair D-21 D-22;|The new hours supersede the old ones. Was D-21 until May.
 |The new hours supersede the old ones. Refunds follow D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Compare D-21.
+pair D-21 D-22;|The new hours supersede the old ones. Compare D-21 for the old text.
+pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (D-20, D-21)
+pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. [D-20, D-21]
+pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. D-20, D-21.
+pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. [D-20](#d-20) and [D-21](#d-21). Prices stay.
+pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (per D-20 / D-21)
+pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (see [D-20](#d-20), [D-21](#d-21))
+pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. D-20 to D-21.
+pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (D-20, D-21), signed in May.
+pair D-21 D-22;|The new hours supersede the old ones. [D-21] Prices stay.
+|The hall reopens in January. D-20, D-21 and the lease stay.
+|The hall reopens in January. [D-20](#d-20) and [D-21](#d-21) set its hours.
+|The hall reopens in January. Per D-21, it opens late.
+|The hall reopens in January. As D-21 says, it opens late.
 pair D-21 D-22;|Every shop reopens on Monday. Its hours follow D-21.
 ROWS
-  [ "$n" -eq 73 ] || cf "(control) $n rows were read, not 73"
+  [ "$n" -eq 86 ] || cf "(control) $n rows were read, not 86"
   finish "arm (q): 'replace' counts only where it takes a decision id as its object, another word counts across a stop except in a plain sentence about something else, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
 }
 

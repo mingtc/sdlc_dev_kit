@@ -698,6 +698,15 @@ _bp_entry_spans() {
 #   D-04." That is an article, a subject and the verb, with no passive, pronoun or rule in it. In doubt it keeps the word.
 _bp_sentences() {
   _bp_awk -v shape="$1" '
+    # cites(s) — s opens with a citation: one of the words below, or ids, a word before them or none ("(per D-04, D-05)"), and then the end, a ")" or a
+    # capital. "D-04 and D-05 set its hours." goes on in small letters: it is a sentence.
+    function cites(s) {
+      if (s ~ /^[^A-Za-z]*(See |Cf|Ref[.: ]|Was |Compare |decision:)/) return 1
+      gsub(/[]][(][^) ]*[)]/, "", s)
+      if (!sub("^[^A-Za-z]*([A-Za-z]+:? [^A-Za-z]*)?" shape, "", s)) return 0
+      gsub(shape, "", s)
+      return s ~ /^([^A-Za-z)]|and |to )*([)A-Z]|$)/
+    }
     BEGIN { w = "(reopen|supersed|overturn)[a-z]*"; p = "(it|they|them|both|that|those|these|here)"
             pronoun = "(" w " +[^a-z0-9 ]*" p "|(^|[^a-z])" p " +(is|are|was|were|has|have)( [a-z]+)* +" w ")([^a-z]|$)" }
     function word(t) { return tolower(t) ~ /reopen|supersed|overturn/ }
@@ -712,7 +721,7 @@ _bp_sentences() {
     { out = " "; alone = t = ""; s = $0
       while (match(s, /[.!?][])"*_`]*[[:space:]]+[^a-z0-9]/)) {
         t = t substr(s, 1, RSTART + RLENGTH - 2); s = substr(s, RSTART + RLENGTH - 1)
-        if (word(t) && t !~ shape && s ~ ("^[^A-Za-z]*(See |Cf|Ref[.: ]|Was |Compare |decision:|" shape "([)]|[^ ]*$))")) continue
+        if (word(t) && t !~ shape && cites(s)) continue
         out = out put(t); t = ""
       }
       out = out put(t s); print out alone }'
