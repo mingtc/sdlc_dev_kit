@@ -103,7 +103,7 @@ _prd_ref=""; _prd_rc=0
 _prd_ref="$(kit_trunk_ref "$ROOT")" || _prd_rc=$?
 if [ "$_prd_rc" -eq 0 ] && [ -n "$_prd_ref" ]; then
   _prd_names="$_prd_names
-$(git -C "$ROOT" ls-tree --name-only "refs/remotes/$_prd_ref" -- requirements/ 2>/dev/null || true)"
+$(git -C "$ROOT" -c core.quotePath=off ls-tree --name-only "refs/remotes/$_prd_ref" -- requirements/ 2>/dev/null || true)"
 fi
 LAST_NUM=$(printf '%s\n' "$_prd_names" \
   | sed -nE "s@.*/${PRD_PREFIX}-0*([0-9]+)(-.*)?\\.md\$@\\1@p" \

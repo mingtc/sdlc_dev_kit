@@ -2235,7 +2235,7 @@ case_an_enable_over_kept_files_keeps_their_record_when_killed_or_failed() {
 # =============================================================================
 case_history_uses_a_role_only_when_the_tag_opens_a_subject() {
   cf_reset
-  local L="module.sh disable keeps a role layer for a commit subject that opens with the role's tag and removes it when the tag only appears inside a subject"
+  local L="module.sh disable keeps a role layer for a commit subject that opens with the role's tag and removes it when the tag only appears inside a subject, whatever the remote is named"
   if ! _md_have_example; then skp_lived "$L" "$(_md_gone_reason)"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   local role
@@ -2254,6 +2254,15 @@ case_history_uses_a_role_only_when_the_tag_opens_a_subject() {
   sbcommit -q --allow-empty -m "[$role] $SB_PREFIX-742: a commit that uses the role" >/dev/null 2>&1
   _md_mod disable example
   [ -f "$SB_WORK/process/roles.d/example" ] || cf "(open) a subject that opens with the tag did not keep the role layer"
+  # (remote) only the trunk of a remote not named origin holds the commit that uses the role.
+  git -C "$SB_WORK" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 && git -C "$SB_WORK" remote rename origin upstream >/dev/null 2>&1 \
+    && git -C "$SB_WORK" fetch -q upstream && git -C "$SB_WORK" remote set-head upstream "$SB_TRUNK" >/dev/null 2>&1 && git -C "$SB_WORK" reset -q --hard HEAD~1 \
+    || _fixture_die "${FUNCNAME[0]}: the remote named upstream was not made"
+  _md_mod enable example
+  git -C "$SB_WORK" log --format=%s | grep -F "[$role] $SB_PREFIX-742" >/dev/null && _fixture_die "${FUNCNAME[0]}: the branch still holds the commit that uses the role"
+  _md_out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR KWT_REMOTE=upstream KIT_PROGRESS_DIR="$SB_TMP/records" ./scripts/module.sh disable example 2>&1 </dev/null )" \
+    || cf "(remote) disable exited nonzero: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
+  [ -f "$SB_WORK/process/roles.d/example" ] || cf "(remote) a role only upstream's trunk uses did not keep the role layer"
   finish "$L"
   teardown
 }

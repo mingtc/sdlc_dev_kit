@@ -57,7 +57,7 @@ kit_addon_check_list() {
 kit_addon_check_keys() {
   local repo="$1" rev="$2" dir="${3%/}" meta path
   [ -n "$rev" ] || return 0   # return-class: predicate
-  git -C "$repo" ls-tree "$rev" "$dir/" 2>/dev/null | while IFS=$'\t' read -r meta path; do
+  git -C "$repo" -c core.quotePath=off ls-tree "$rev" "$dir/" 2>/dev/null | while IFS=$'\t' read -r meta path; do
     case "$meta" in *" tree "*) printf '%s\n' "${path##*/}" ;; esac
   done
   return 0   # return-class: predicate
