@@ -111,18 +111,29 @@ def split_cells(ln):
 
 def tool_output_blanked(text):
     """The lines of text, with each `|` line of the QA Verdict section that is indented by one to three spaces left empty when it stands in a
-    fence that opens and closes in the section and holds no `|` in column 1: tool output, not a row (the core's rule, kit_qa_verdict_rows)."""
-    lines, digit, on, live, held = text.split('\n'), {}, False, False, []
+    fence that opens and closes in the section and holds no `|` in column 1: tool output, not a row. None is from a tag, a number, an empty
+    bullet or a line indented less than it right below a table on, where the cut's fences are not the page's (the core's rule, kit_qa_verdict_rows)."""
+    lines, digit, on, live, held, table, lost = text.split('\n'), {}, False, False, [], 0, False
+    indent = lambda s: len(s) - len(s.lstrip(' \t>'))
     cdl.cut_comments(text, digit)
     for n, ln in enumerate(lines, 1):
+        d = digit.get(n)
+        if d not in (3, 6, 7):
+            if not ln.strip(' \t\r>'):
+                table = 0
+            elif table and (re.match(r'[ \t>]*([0-9<]|[-*+][ \t\r]*$)', ln) or (indent(ln) + 1 < table and not re.match(r'[ \t>]*[-*+][ \t]', ln))):
+                lost = True
+            elif re.fullmatch(r'[-|:> \t\r\v\f]*[|:][-|:> \t\r\v\f]*', ln):
+                table = indent(ln.replace('\t', '    ')) + 1
         if re.match(r'^## QA Verdict\s*$', ln):
             on = True
             continue
         if on and ln.startswith('## '):
             break
-        d = digit.get(n) if on else None
+        if not on:
+            continue
         if d == 3:
-            live, held = True, []
+            live, held = not lost, []
         elif d == 7:
             live = live and not ln.startswith('|')
             held += [n] if re.match(r' {1,3}\|', ln) else []
