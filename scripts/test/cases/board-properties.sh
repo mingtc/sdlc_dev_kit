@@ -584,7 +584,7 @@ EOF
 
 ### D-10
 
-**Ruling.** [cross-cutting] The welcome letter replaces the phone call. Its table follows D-09.
+**Ruling.** [cross-cutting] The welcome letter replaces the phone call. Its table follows D-09. An email replaces the reminder; its rows use D-09's format.
 **Why.** Because.
 **Provenance.** Here.
 EOF
