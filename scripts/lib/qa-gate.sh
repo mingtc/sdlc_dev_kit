@@ -253,7 +253,8 @@ KIT_AC_LEAD='(>[[:space:]]*)?(-|[0-9]+[.)]) \[[ xX]\] '
 # break ('- - -') is no item. What follows an item's marker on its own line is read as the item's first line, so
 # it may open a quote, a nested item or a fence. A tab counts to the next multiple of four columns from the line's
 # start, after a '>' or a marker too. A fence that its container ends before it closes is a fence never closed,
-# and so is one the text ends on: fence_unclosed() is the line it opened on, fence_unclosed_end() the line its
+# and so is one the text ends on. The line that ends it is read again with no fence open, since a '>' past the fence's quote
+# was text of the fence and is now a quote, which may hold a fence of its own. fence_unclosed() is the line it opened on, fence_unclosed_end() the line its
 # container ended on (0 when the text did). A reader that sets fxs to the comment cut's flags for its text
 # (_qav_cut_flags) keeps the containers but takes every fence from the cut, which alone reads HTML blocks and comments.
 _QAV_FENCE_FN='
@@ -332,7 +333,7 @@ function fence_line(ln,    lim, was, res, lead, rest2, mlen, after, sp, top, qs,
       qd = pd
     }
     while (isp > 0 && iq[isp] == pd && pind < icol[isp]) isp--
-    if (fxs == "" && fch != "" && isp < fdepth) fence_end()
+    if (fxs == "" && fch != "" && isp < fdepth) { fence_end(); isp = top; return fence_line(ln) }   # read again: a > was text of the fence
     fmid = (fch != "")
     if (fch == "" && pind < (isp > 0 && iq[isp] == pd ? icol[isp] : 0) + 4 && !is_hr(ps) && match(ps, /^[ \t]*([-*+]|[0-9]+[.)])([ \t]+|$)/)) {
       off = pind
@@ -439,7 +440,7 @@ _qav_ac_ids_then() {
 # rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens
 # nothing. So does indented code, which a reader shows literally, comment and all: a line four columns past its
 # container while no paragraph is open and no HTML block runs. A paragraph ends at a blank line, a heading, a break, a
-# fence, a quote it is not in or a setext underline (a bare '-' is one); a bare '*', '+' or '1.' continues it, as an
+# fence, a quote it is not in or a setext underline (a bare '-' is one; a lazy '===' or '--' is not, but text of the paragraph); a bare '*', '+' or '1.' continues it, as an
 # empty item cannot interrupt one, unless the line is lazy (indented less than the paragraph's container, or outside
 # its quote). A lazy line also ends it where it would open an HTML block, a heading, a break, a quote or a fence there; an HTML block of
 # kinds 1-5 ends on the line holding its end, one of kinds 6 and 7 at a blank line (inside a comment too), and either
@@ -547,7 +548,7 @@ _qav_cut_comments() {
       if (wasin && !past || fr || code || endh || inhtml || in67) para = 0
       else if (!pblank) {
         if (opened && t ~ /^[ \t]*$/) { para = 0; eitem = isp; eser = iser[isp] }   # an empty item holds no paragraph
-        else if (eind - base <= 3 && (atx(t) || is_hr(t) || para && t ~ /^(=+|-+)[ \t]*$/ || (!para || pind < pbase || pd < ppd) && t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
+        else if (eind - base <= 3 && (atx(t) || is_hr(t) || para && pind >= pbase && pd >= ppd && t ~ /^(=+|-+)[ \t]*$/ || (!para || pind < pbase || pd < ppd) && t ~ /^([-*+]|[0-9]+[.)])[ \t]*$/)) para = 0
         else { if (!para) { pbase = base; ppd = pd }; para = 1 }
         if (wpara && para && iseq == s0 && (pind < pbase || pd < ppd)) isp = sisp   # a lazy line ends no item
       }
