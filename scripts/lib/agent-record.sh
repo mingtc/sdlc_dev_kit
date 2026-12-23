@@ -370,10 +370,10 @@ _kit_agent_verdict_section() {
 }
 
 # _kit_agent_unrunnable <repo> <why> <cause> <unchecked reason> — the check could not run. Prints the UNRUNNABLE line, then either returns 0 (the override, or the self-test's lenient seam) or refuses
-# agent-check-unrunnable with a Next by <cause>: unrecorded (the hooks are or are not wired here), unstable, no-verdict, ambiguous, legs (one session, and git cannot say which agent of it), unset and set (the two sides name their session in two ways, and git cannot say whether one session made both: the verdict has to be made as the code was). The lenient seam is honoured only behind a test-stub guard the
+# agent-check-unrunnable with a Next by <cause>: unrecorded (the hooks are or are not wired here), unstable, no-verdict, ambiguous, legs (one session, and git cannot say which agent of it; legs-host where git told it by its process), unset, own and set (the two sides name their session in two ways, and git cannot say whether one session made both: the verdict has to be made as the code was). The lenient seam is honoured only behind a test-stub guard the
 # production landing path refuses, as the gate command's is; nothing else turns this into a pass.
 _kit_agent_unrunnable() {
-  local repo="$1" why="$2" cause="$3" unchecked="$4" next="" over other claude=""
+  local repo="$1" why="$2" cause="$3" unchecked="$4" next="" over other claude="" how
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
   echo "AGENT_CHECK: UNRUNNABLE — $why"
   if [ -n "$unchecked" ]; then KIT_AGENT_CHECK_UNCHECKED_USED=1; KIT_AGENT_CHECK_UNCHECKED_REASON="$unchecked"; echo "AGENT_CHECK: UNCHECKED — $unchecked"; return 0; fi
@@ -390,8 +390,10 @@ _kit_agent_unrunnable() {
   case "$cause" in
     no-verdict) next="Next: QA commits the card's ## QA Verdict table on the trunk first, then the landing runs again; $over" ;;
     ambiguous) next="Next: re-commit the verdict table from one session, so the commit has one identity; $over" ;;
-    legs) next="Next: have the review committed from a separate session or terminal, as a changed ## QA Verdict table on the trunk; or, where another agent of this session did the review, $other" ;;
-    unset|set) next="Next: have a session that wrote none of this code commit a changed ## QA Verdict table on the trunk with KIT_SESSION_ID $([ "$cause" = unset ] && echo unset || echo "set to that session's own id"), as it was for the code, then run the landing again; or, where another session did this review, $other" ;;
+    legs|legs-host) next="Next: have the review committed from a separate session or terminal$([ "$cause" = legs ] || echo " (not one the same editor or server process runs)"), as a changed ## QA Verdict table on the trunk; or, where another agent of this session did the review, $other" ;;
+    unset|own|set)
+      how="set to that session's own id"; [ "$cause" != own ] || how=unset; [ "$cause" != unset ] || how="unset (once that session has run ten minutes)"
+      next="Next: have a session that wrote none of this code commit a changed ## QA Verdict table on the trunk with KIT_SESSION_ID $how, as it was for the code, then run the landing again; or, where another session did this review, $other" ;;
     unstable)
       if _kit_agent_ps -o pid= -p "$$" >/dev/null 2>&1; then
         next="Next: the commit's lineage could not be told from a one-call intermediate (a session younger than ten minutes, a python3 -c child, a per-call launcher), so it is not read as a second agent: have the harness export KIT_SESSION_ID (and KIT_AGENT_ID) from its next session on (set now, it does not make this session a second one), or commit from a plain shell in a session that has run ten minutes"
@@ -419,7 +421,7 @@ _kit_agent_unrunnable() {
 kit_agent_landing_check() {
   local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
   local c verdict="" new old v_agents code_agents="" a sha n_code=0 tip shas ns ok vi ci ns_used="" v_used="" unstable_seen=0
-  local bare="" no_claude="" same="" hit="" hit_ids="" wired="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths vc vg near="" blind="" redo="" untold="" cross="" hit_sha=""
+  local bare="" no_claude="" same="" hit="" hit_ids="" wired="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths vc vg near="" blind="" redo="" untold="" cross="" hit_sha="" host="" from=""
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
 
   # A SLICE with no commit of its own (worked on its parent's branch, or before any branch exists) has no code to compare the verdict's agent with: said, and not an UNRUNNABLE. A landing is not that: a branch
@@ -515,7 +517,7 @@ kit_agent_landing_check() {
   done
   if [ -z "$ns_used" ] && [ -n "$untold" ] && [ "$unstable_seen" -eq 0 ] && [ -z "$bare" ]; then
     a="${untold#*$'\n'}"; a="${a%%$'\n'*}"
-    cross=unset; [ "$(_kit_agent_kind "$a")" != kit ] || cross=set   # how the code was made, so how the next verdict has to be
+    cross="$(_kit_agent_kind "$a")"; cross="${cross/process/unset}"; cross="${cross/kit/set}"   # how the code was made, so how the next verdict has to be
     _kit_agent_unrunnable "$repo" "of the QA verdict commit ${verdict:0:9} ($vi) and code commit ${untold%%$'\n'*} ($a) each names its session another way (KIT_SESSION_ID, the agent's own variable, or its process), and ${untold##*untold }, so git cannot tell whether one session made both." "$cross" "$unchecked"
     return 0
   fi
@@ -534,17 +536,19 @@ kit_agent_landing_check() {
       case $'\n'"$a"$'\n' in $'\n\n'|*" session=unstable"$'\n'*) blind="${blind}${blind:+ }${sha:0:9}" ;; esac
       if [ -n "$(_kit_agent_ids_in "$repo" "$sha" claude)" ]; then ci=1; continue; fi
       no_claude="${no_claude}${no_claude:+ }${sha:0:9}"
+      # host: git read this one by its process, so every session that process runs reads as its author, whatever variable the next verdict is made with. Of two commits with the variable, the values decide.
+      case "$(_kit_agent_ids_in "$repo" "$sha" git)" in *"agent=git session="[0-9]*@*@*) host=1 ;; esac
       case $'\n'"$a"$'\n' in *$'\n'"$vg"$'\n'*|*$'\n'"untold "*) near=1 ;; *) [ -n "$vg" ] || near=1 ;; esac
     done <<< "$shas"
     if [ "$ns_used" = git ]; then
       [ -z "$vc" ] || [ -n "$near" ] || return 0
       if [ -n "$ci" ]; then
-        _kit_agent_unrunnable "$repo" "the QA verdict commit ${verdict:0:9} and code on the branch (tip $tip) came from one session, as git recorded it ($v_used), and git cannot tell two agents of a session apart; the harness recorded an agent for some of these commits and none for: $no_claude." legs "$unchecked"
+        _kit_agent_unrunnable "$repo" "the QA verdict commit ${verdict:0:9} and code on the branch (tip $tip) came from one session, as git recorded it ($v_used), and git cannot tell two agents of a session apart; the harness recorded an agent for some of these commits and none for: $no_claude." "legs${host:+-host}" "$unchecked"
         return 0
       fi
     elif [ -n "$no_claude" ] && [ -n "$near$blind" ]; then
       # An agent dispatched from this session would pass rule 1 and meet rule 3 or 4, a second refusal after a whole re-review, so the route names only what gets past both.
-      redo="have a fresh session, or a terminal that made none of these commits, re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. Not an agent dispatched from this session: the harness recorded no agent for $no_claude, so git's record is read, and that agent shares this session's.${blind:+ The re-run will then need --unchecked \"<reason>\", because git has no usable record of $blind.} --unchecked does not waive this refusal."
+      redo="have a fresh session, or a terminal that made none of these commits, re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. Not an agent dispatched from this session${host:+, nor a session the same editor or server process runs}: the harness recorded no agent for $no_claude, so git's record is read, and that agent shares this session's.${blind:+ The re-run will then need --unchecked \"<reason>\", because git has no usable record of $blind.} --unchecked does not waive this refusal."
     fi
     # The first code commit the verdict's identity claimed, and everyone who claimed it; and every other one it claimed (hits), so a re-walk
     # that answers the first is not refused again on the next.
@@ -591,16 +595,20 @@ kit_agent_landing_check() {
         "       NOTHING WAS CHANGED."
     fi
     if [ "$ns_used" = git ]; then
+      from=", with a KIT_SESSION_ID of its own"
+      [ "$(_kit_agent_kind "$(_kit_agent_ids_in "$repo" "$hit_sha" git)")" != own ] || from="; KIT_SESSION_ID unset there, as it was for the code"
+      [ -z "$host" ] || from="; this card's code was committed with no session variable, so not a session the same editor or server process runs, with the variable or without"
       if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then
         wired="the Claude hooks are wired here, and the git record was read because these commits carry no Claude record: $no_claude (made outside a recorded call: a terminal, a run_in_background call, git commit-tree)"
       else
-        wired="or have the harness export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent from its next session on, which the git record reads first (set now, it does not make this session a second one)"
-        case "${CLAUDE_CODE_SESSION_ID:+claude:}$v_used$cross" in *claude:*) wired="or wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, $wired" ;; esac
+        wired="have the harness export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent from each session's start, before the code (set now, it does not make this session a second one)"
+        case "${CLAUDE_CODE_SESSION_ID:+claude:}$v_used$cross" in *claude:*) wired="wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, or $wired" ;; esac
+        wired="or, for the cards after this one, $wired"
       fi
       kit_refuse 1 qa-verdict-same-agent \
         "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip), as git recorded it: $v_used$cross." \
         "       The checker must not be the author. This is the git record, which sees a commit's session and cannot tell a dispatched leg from the session that dispatched it unless the harness names its legs." \
-        "Next: ${ev_lead}have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine); $wired; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
+        "Next: ${ev_lead}have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine${from}); $wired; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
         ${ev_alt:+"$ev_alt"} \
         "       NOTHING WAS CHANGED."
     fi
