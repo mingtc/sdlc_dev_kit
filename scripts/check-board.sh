@@ -1921,9 +1921,9 @@ else
       if [ "$g_arr_nn" -gt 0 ]; then
         if [ -z "${g_paths+x}" ]; then
           if [ -n "$CB_REF" ]; then
-            g_paths="$(git -C "$REPO_ROOT" ls-tree -r --name-only "$CB_REF" 2>/dev/null || true)"
+            g_paths="$(git -C "$REPO_ROOT" -c core.quotePath=off ls-tree -r --name-only "$CB_REF" 2>/dev/null || true)"
           else
-            g_paths="$(git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard 2>/dev/null || true)"
+            g_paths="$(git -C "$REPO_ROOT" -c core.quotePath=off ls-files --cached --others --exclude-standard 2>/dev/null || true)"
           fi
         fi
         while IFS= read -r g_glob; do
@@ -1949,9 +1949,9 @@ else
         if [ "$g_arr" = "TEST_GLOBS" ]; then
           if [ -z "${g_paths+x}" ]; then
             if [ -n "$CB_REF" ]; then
-              g_paths="$(git -C "$REPO_ROOT" ls-tree -r --name-only "$CB_REF" 2>/dev/null || true)"
+              g_paths="$(git -C "$REPO_ROOT" -c core.quotePath=off ls-tree -r --name-only "$CB_REF" 2>/dev/null || true)"
             else
-              g_paths="$(git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard 2>/dev/null || true)"
+              g_paths="$(git -C "$REPO_ROOT" -c core.quotePath=off ls-files --cached --others --exclude-standard 2>/dev/null || true)"
             fi
           fi
           while IFS= read -r g_glob; do
@@ -3098,7 +3098,7 @@ T_ANSC
   if [ -n "$CB_REF" ]; then
     t_lref="refs/heads/$CB_TRUNK"
     t_names="$( { for t_f in "$REPO_ROOT/$t_dir"/*-ask.md; do [ -f "$t_f" ] && echo "${t_f##*/}"; done
-                  git -C "$REPO_ROOT" ls-tree --name-only "$t_lref" -- "$t_dir/" 2>/dev/null | sed 's|.*/||' | grep -E -- '-ask\.md$' || true
+                  git -C "$REPO_ROOT" -c core.quotePath=off ls-tree --name-only "$t_lref" -- "$t_dir/" 2>/dev/null | sed 's|.*/||' | grep -E -- '-ask\.md$' || true
                 } | sort -u )"
     while IFS= read -r t_n; do
       [ -n "$t_n" ] || continue

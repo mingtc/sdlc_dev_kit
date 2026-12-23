@@ -139,7 +139,7 @@ _mut_ids() {
 # kit_mutant_slice_card <repo> <trunk ref> <slice id> <parent id> — the path, on the trunk, of the slice's card in whatever column it sits (progress/subtasks/<parent>/<status>/<id>-<slug>.md): one
 # path, or nothing when no card or more than one is named for the slice. The gate reads the card there, and so does the slice's move, which asks which branch to run the mutants on before the lock.
 kit_mutant_slice_card() {
-  git -C "$1" ls-tree -r --name-only "$2" "progress/subtasks/${4}/" 2>/dev/null | LC_ALL=C awk -v id="$3" '
+  git -C "$1" -c core.quotePath=off ls-tree -r --name-only "$2" "progress/subtasks/${4}/" 2>/dev/null | LC_ALL=C awk -v id="$3" '
     { m = split($0, a, "/"); if (m == 5 && substr(a[5], 1, length(id) + 1) == id "-" && a[5] ~ /[.]md$/) { c[++n] = $0 } }
     END { if (n == 1) print c[1] }'
 }
@@ -171,11 +171,11 @@ kit_mutant_gate() {
     # A slice's card is under progress/subtasks/<parent>/<status>/ on the trunk, in whatever column it sits: one file named for the slice, or none.
     card_rel="$(kit_mutant_slice_card "$repo" "$trunk" "$id" "$slice_parent")"
   else
-    card_rel="$(git -C "$repo" ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
+    card_rel="$(git -C "$repo" -c core.quotePath=off ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
   fi
   [ -z "$card_rel" ] || git -C "$repo" show "$trunk:$card_rel" > "$card_file" 2>/dev/null || true
   mdir="dev/evidence/$id/mutants"
-  git -C "$repo" ls-tree -r "$trunk" -- "$mdir/" 2>/dev/null | sed 's/^[0-7]* blob //' | LC_ALL=C sort > "$tmp/listing"   # "<blob>TAB<path>"
+  git -C "$repo" -c core.quotePath=off ls-tree -r "$trunk" -- "$mdir/" 2>/dev/null | sed 's/^[0-7]* blob //' | LC_ALL=C sort > "$tmp/listing"   # "<blob>TAB<path>"
 
   # THE KEY: everything the check reads. A landing computes it before the lock (the runs are slow and the lock is not) and under it; a difference
   # means a mutant, the declared command or the card moved between the two, and the results do not stand.
@@ -205,7 +205,7 @@ kit_mutant_gate() {
   if ! [ -s "$cg" ] || [ "$(sed -n '1p' "$cg")" = D ] || ! [ -s "$tg" ] || [ "$(sed -n '1p' "$tg")" = D ]; then
     echo "MUTANT_CHECK: did not run — CODE_GLOBS and TEST_GLOBS must both be declared and non-empty in scripts/config.sh (the path rule needs both)"; rm -rf "$tmp"; return 0
   fi
-  git -C "$repo" diff --no-renames --name-only "$trunk...$rev" 2>/dev/null > "$tmp/changed"
+  git -C "$repo" -c core.quotePath=off diff --no-renames --name-only "$trunk...$rev" 2>/dev/null > "$tmp/changed"
   n=0; while IFS= read -r f; do [ -n "$f" ] || continue; _mut_under_glob "$f" "$cg" && n=$((n + 1)); done < "$tmp/changed"
   if [ "$n" -eq 0 ]; then
     echo "MUTANT_CHECK: did not run — the branch changes no CODE_GLOBS path (no code change)"; rm -rf "$tmp"; return 0
@@ -251,7 +251,7 @@ _mut_check_patch() {
   if [ "$ids" != "-" ] && ! grep -qxF -- "$_MUT_AC" <<< "$ids"; then _MUT_PROB="  ${nm}: AC: ${_MUT_AC} is not an AC id on the card"$'\n'; return 1; fi
   sed -n '/^diff --git /,$p' "$p" > "$p.diff"
   [ -s "$p.diff" ] || { _MUT_PROB="  ${nm}: no diff after the header"$'\n'; return 1; }
-  if ! git -C "$repo" apply --numstat "$p.diff" > "$p.num" 2>/dev/null || [ ! -s "$p.num" ]; then _MUT_PROB="  ${nm}: git cannot read it as a patch"$'\n'; return 1; fi
+  if ! git -C "$repo" -c core.quotePath=off apply --numstat "$p.diff" > "$p.num" 2>/dev/null || [ ! -s "$p.num" ]; then _MUT_PROB="  ${nm}: git cannot read it as a patch"$'\n'; return 1; fi
   git -C "$repo" apply --summary "$p.diff" 2>/dev/null | grep -E '^ (create|delete|rename) ' > /dev/null && { _MUT_PROB="  ${nm}: creates, deletes or renames a file (a mutant changes lines)"$'\n'; return 1; }
   lines=0
   while IFS=$'\t' read -r a d f; do
@@ -439,7 +439,7 @@ kit_mutant_static() {
     rm -rf "$tmp"; return 0
   fi
   tg="$tmp/test.globs"; _mut_globs "$cfg" TEST_GLOBS > "$tg"
-  git -C "$repo" ls-tree -r "$trunk" -- "$mdir/" 2>/dev/null | sed 's/^[0-7]* blob //' | LC_ALL=C sort > "$tmp/listing"
+  git -C "$repo" -c core.quotePath=off ls-tree -r "$trunk" -- "$mdir/" 2>/dev/null | sed 's/^[0-7]* blob //' | LC_ALL=C sort > "$tmp/listing"
   ( _mut_static "$repo" "$trunk" "$tmp" "$tg" "$card" structure ) || true
   bad="$(cat "$tmp/bad" 2>/dev/null || true)"; n="$(cat "$tmp/ntotal" 2>/dev/null || echo 0)"
   rm -rf "$tmp"
@@ -485,7 +485,7 @@ MUT_STAGED_EOF
 kit_mutant_branch() {
   local repo="$1" trunk="$2" id="$3" br="${4:-}" t rel
   if [ -z "$br" ]; then
-    rel="$(git -C "$repo" ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
+    rel="$(git -C "$repo" -c core.quotePath=off ls-tree --name-only "$trunk" progress/dev_complete/ 2>/dev/null | sed -n "s|^progress/dev_complete/\\(${id}-.*\\.md\\)\$|progress/dev_complete/\\1|p" | sed -n '1p')"
     [ -n "$rel" ] || return 0
     t="$(mktemp "${TMPDIR:-/tmp}/finish-pr-card.XXXXXX" 2>/dev/null)" || return 0
     git -C "$repo" show "$trunk:$rel" > "$t" 2>/dev/null || true

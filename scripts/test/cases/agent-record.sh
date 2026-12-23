@@ -1052,6 +1052,83 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
 }
 
 # =============================================================================
+# CASE — A SAME-AGENT MATCH ON ONE CODE COMMIT IS FINAL, WHATEVER THE BRANCH'S OTHER COMMITS LACK.
+# One code commit with no Claude record sent the whole check to the git record, and a Claude match already found on another commit went with it: a self-reviewed card landed,
+# or was UNRUNNABLE, which --unchecked waives. A match in the Claude namespace names an agent, so it refuses by itself; the git record names a session, so a match there still
+# needs every commit in that namespace.
+#   (a) code c1 and the verdict by dev-1, c2 with a git record only, three git sessions: refused qa-verdict-same-agent, naming the agent (landed before);
+#   (b) the same with no record at all on c2, landed with --unchecked: still refused qa-verdict-same-agent (UNCHECKED before);
+#   (c) CONTROL: (a) with the verdict by qa-1: lands through the git record, as it did;
+#   (d) CONTROL: a verdict and c1 of one git session with no Claude record, c2 with no record: UNRUNNABLE, not a refusal --unchecked cannot waive;
+#   (e) c1 claimed by dev-1 and dev-2, c2 with no record, the verdict by dev-2: refused naming c1's claimants.
+# =============================================================================
+_sm_second() {   # a second code commit on the card's branch, pushed, then back to the trunk
+  git checkout -q "feature/$AG_ID-agentcheck" && printf 'a second change\n' > agentcheck2.txt && git add agentcheck2.txt \
+    && MSG_OK=1 git commit -q -m "[Dev] $AG_ID: a second change" && git push -q origin "feature/$AG_ID-agentcheck" && git checkout -q "$SB_TRUNK"
+}
+_sm_bare() { ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; cd "$SB_WORK" && "$@" ) >/dev/null 2>&1; }   # with no hook, so no record
+_sm_recs() {   # <want> — the control that a row planted what it says: per branch commit, newest first, `<claude>/<git>` as 1 (a record) or 0
+  local c g sha out=""
+  for sha in $(git -C "$SB_WORK" rev-list "$SB_TRUNK..feature/$AG_ID-agentcheck"); do
+    c=0; g=0
+    git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent/$sha" >/dev/null 2>&1 && c=1
+    git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent-git/$sha" >/dev/null 2>&1 && g=1
+    out="$out$c/$g "
+  done
+  [ "$out" = "$1" ] || _control_did_not_run "plant the branch's records [$1], newest first, Claude/git (got [$out])"
+}
+_sm_refused() {   # <row> <text the refusal must hold>
+  [ "$AG_RC" -eq 1 ] || cf "($1) finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  case "$AG_OUT" in *"same agent, in the same session"*|*"one of the identities"*) : ;; *) cf "($1) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"$2"*) : ;; *) cf "($1) the refusal does not hold '$2': $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"as git recorded it"*) cf "($1) the match was read through the git record" ;; esac
+  origin_has_path "progress/dev_complete/$AG_ID-agentcheck.md" || cf "($1) the card left dev_complete/ on a refused landing"
+}
+case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lacks() {
+  cf_reset
+  _ag_setup "$SB_PREFIX-1831"
+  _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
+  _gr_commit git-2 _sm_second
+  _sm_recs "0/1 1/1 "
+  _ar_call dev-1@sess-1 tu-q _ag_with_session git-3 _ag_qa
+  _ag_land
+  _sm_refused a "agent=dev-1 session=sess-1"
+  teardown
+  _ag_setup "$SB_PREFIX-1832"
+  _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
+  _sm_bare _sm_second
+  _sm_recs "0/0 1/1 "
+  _ar_call dev-1@sess-1 tu-q _ag_with_session git-3 _ag_qa
+  AG_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$AG_ID" --unchecked "a terminal commit" 2>&1 )"; AG_RC=$?
+  _sm_refused b "agent=dev-1 session=sess-1"
+  teardown
+  _ag_setup "$SB_PREFIX-1833"
+  _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
+  _gr_commit git-2 _sm_second
+  _sm_recs "0/1 1/1 "
+  _ar_call qa-1@sess-1 tu-q _ag_with_session git-3 _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 0 ] || cf "(c) a verdict by another agent, one code commit with a git record only: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  teardown
+  _ag_setup "$SB_PREFIX-1834"
+  _gr_commit git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
+  _sm_bare _sm_second
+  _sm_recs "0/0 0/1 "
+  _gr_commit git-1 _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 1 ] || cf "(d) a git-only match beside a commit with no record: finish-pr exited $AG_RC, want 1"
+  case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(d) a partial match in the git record is not UNRUNNABLE: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+  teardown
+  _ag_setup "$SB_PREFIX-1835"; _cl_two_legs "$AG_ID"
+  _sm_bare _sm_second
+  _ar_call dev-2@sess-1 tu-q _ag_qa
+  _ag_land
+  _sm_refused e "agent=dev-1 session=sess-1;agent=dev-2 session=sess-1"
+  teardown
+  finish "a verdict by an agent the Claude record names on one code commit is refused qa-verdict-same-agent, --unchecked included, whatever record another commit lacks; another agent's verdict still lands through the git record, and a match in the git record alone still needs every commit"
+}
+
+# =============================================================================
 # CASE — A MERGE COMMIT IS RECORDED IN BOTH NAMESPACES, AND COMPARED.
 # Git runs no post-commit for a merge commit `git merge` or `git pull` makes, and the Claude hook took only commit, cherry-pick, revert, am and a rebase's pick from the reflog, so a trunk merged into
 # the branch left a commit with no record and every landing of that branch was UNRUNNABLE. Both hooks record it now: the Claude hook the merge commit only (never what a pull fetched), and the

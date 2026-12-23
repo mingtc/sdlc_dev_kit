@@ -504,7 +504,7 @@ PROBE_SEEN=0   # tracked paths seen under progress/ — 0 means "no board here",
 PROBE_HIT=0    #   not the same fact as "the card is not on the board"
 probe_board() {   # <tree-ish> → sets PROBE_SEEN/PROBE_HIT; non-zero if the ref is unreadable
   local listing p b
-  listing="$(git -C "$MAIN_ROOT" ls-tree -r --name-only "$1" -- progress 2>/dev/null)" || return 1
+  listing="$(git -C "$MAIN_ROOT" -c core.quotePath=off ls-tree -r --name-only "$1" -- progress 2>/dev/null)" || return 1
   PROBE_SEEN=0; PROBE_HIT=0
   while IFS= read -r p; do
     [ -n "$p" ] || continue

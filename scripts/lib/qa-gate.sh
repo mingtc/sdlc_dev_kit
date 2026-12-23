@@ -197,7 +197,7 @@ kit_qa_evidence_kinds() {
   local repo="${1:-.}" rev="${2:-}" f k out="" extra="" body paths=""
   local pick='{ sub(/\r$/, ""); sub(/#.*/, ""); if (NF && $1 ~ /^[a-z][a-z0-9:_-]*$/) print $1 }'
   if [ -n "$rev" ]; then
-    paths="$(git -C "$repo" ls-tree "$rev" process/evidence-kinds.d/ 2>/dev/null | LC_ALL=C awk -F'\t' '$1 ~ / blob / { print $2 }' || true)"
+    paths="$(git -C "$repo" -c core.quotePath=off ls-tree "$rev" process/evidence-kinds.d/ 2>/dev/null | LC_ALL=C awk -F'\t' '$1 ~ / blob / { print $2 }' || true)"
     while IFS= read -r f; do
       [ -n "$f" ] || continue
       body="$(git -C "$repo" show "$rev:$f" 2>/dev/null)" || continue
@@ -1917,7 +1917,7 @@ _forks_window_entries() {
   tokre="\\b${pre}-[0-9]+(-s[0-9]+)?\\b"
   added="$(comm -13 <(_forks_entry_ids "$repo" "${lo}^" "$path" "$mark" "$shape") <(_forks_entry_ids "$repo" "$hi" "$path" "$mark" "$shape"))"
   [ -n "$added" ] || return 0
-  files="$(git -C "$repo" ls-tree -r --name-only "$tip" -- progress 2>/dev/null || true)"
+  files="$(git -C "$repo" -c core.quotePath=off ls-tree -r --name-only "$tip" -- progress 2>/dev/null || true)"
   tipcopy="$(kit_register_read "$repo" "$tip" "$path")" || { _kit_reg_note "git could not read ${tip}:${path}"; tipcopy=""; }
   for c in $(git -C "$repo" log --no-renames --reverse --format=%H "${lo}^..${hi}" -- "$path" 2>/dev/null || true); do
     cids="$(kit_decisions_touched_by_diff "$repo" "${c}^" "$c" "$path" "$mark")"
@@ -1979,7 +1979,7 @@ kit_card_leave_todo() {
   local -a sub_excl=()
   excl="$(_forks_sub_excl_for "$issue_id")"
   [ -z "$excl" ] || sub_excl=("$excl")
-  log="$(git -C "$repo" log --no-renames --diff-filter=D --name-only \
+  log="$(git -C "$repo" -c core.quotePath=off log --no-renames --diff-filter=D --name-only \
     --format='COMMIT %H' "$old_rev" -- ":(glob)**/todo/${issue_id}-*.md" ${sub_excl[@]+"${sub_excl[@]}"} 2>/dev/null || true)"
   while IFS= read -r line; do
     case "$line" in
@@ -2495,7 +2495,7 @@ kit_ablation_check() {
     # --no-renames: a path RENAMED out of a declared glob must still surface under its OLD
     # name, or a weakened test moved out of TEST_GLOBS (e.g. test/*.test.js -> src/*.test.js)
     # shows only its new, undeclared path and the touched-test population silently excludes it.
-    _abl_diff_paths="$(git -C "$repo" diff --no-renames --name-only "${old_rev}...${new_rev}" 2>/dev/null || true)"
+    _abl_diff_paths="$(git -C "$repo" -c core.quotePath=off diff --no-renames --name-only "${old_rev}...${new_rev}" 2>/dev/null || true)"
     while IFS= read -r _abl_path; do
       [ -n "$_abl_path" ] || continue
       for _abl_g in "${_abl_test_globs[@]}"; do
@@ -2653,7 +2653,7 @@ kit_board_property_check() {
   fi
 
   # WHICH PROPERTIES THE BRANCH TOUCHES.
-  touched="$(git -C "$repo" diff --no-renames --name-only "${old_rev}...${new_rev}" 2>/dev/null || true)"
+  touched="$(git -C "$repo" -c core.quotePath=off diff --no-renames --name-only "${old_rev}...${new_rev}" 2>/dev/null || true)"
   [ -z "$card_rel" ] || touched="${touched}"$'\n'"${card_rel}"
   [ -z "$card_dest" ] || touched="${touched}"$'\n'"${card_dest}"
   IFS='|' read -r -a cols <<< "$STATUS_FOLDERS"

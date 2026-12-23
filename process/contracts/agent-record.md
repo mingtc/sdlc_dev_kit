@@ -62,7 +62,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing
   process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. The Claude record is read alone where a commit has one (it separates legs by agent id); the git record is
-  read only where it has none, so the two are never mixed in one comparison. Beneath a stable lineage identity the git record
+  read only where it has none, so the two are never mixed in one comparison. A verdict identity that a Claude record names on any one code commit is refused whatever record the branch's other commits lack; a match in the git record counts only where every commit has one there, since it names a session and not a leg. Beneath a stable lineage identity the git record
   also holds one `lineage=<key>` line for every ancestor on the chain old enough to have a key; no identity comparison reads
   them, and only the exception above does. An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground

@@ -295,7 +295,7 @@ kwt__discard_next() {
 # and a commit made by hand in this exact shape does what the printed command does, through the mover's checks.
 kwt__replay_line() {
   local sha="$1" ns num status src dest dcol scol base id role after tgt note enote subj added rest line q
-  ns="$(git -C "$KWT" diff-tree -r -M --no-commit-id --name-status "$sha" 2>/dev/null)"
+  ns="$(git -C "$KWT" -c core.quotePath=off diff-tree -r -M --no-commit-id --name-status "$sha" 2>/dev/null)"
   num="$(git -C "$KWT" diff-tree -r -M --no-commit-id --numstat "$sha" 2>/dev/null)"
   # One path changed (one line of each listing), one line added and none removed.
   case "$ns" in ''|*$'\n'*) return 1 ;; esac   # return-class: predicate
@@ -609,7 +609,7 @@ kwt_unlock() {
   # (an untracked one) is not put back, since a reset restores tracked paths only.
   if [ "$KWT_LOCK_HELD" = "true" ] && [ "$KWT_CLEAN_AT_SYNC" = "true" ] && [ "$_kwt_midrebase" = "false" ] && [ -n "${KWT:-}" ]; then
     local _kwt_left
-    _kwt_left="$(git -C "$KWT" status --porcelain --untracked-files=no 2>/dev/null || true)"
+    _kwt_left="$(git -C "$KWT" -c core.quotePath=off status --porcelain --untracked-files=no 2>/dev/null || true)"
     if [ -n "$_kwt_left" ]; then
       if git -C "$KWT" reset -q --hard HEAD >/dev/null 2>&1; then
         echo "Note: this op ended before its commit; the kanban worktree is put back as its sync left it, and its own uncommitted change is dropped: $(printf '%s' "$_kwt_left" | tr '\n' ';' | cut -c1-300)" >&2
@@ -726,7 +726,7 @@ kwt__ensure_detached() {
   fi
 
   local dirty untracked detail
-  dirty="$(git -C "$KWT" status --porcelain --untracked-files=no 2>/dev/null || true)"
+  dirty="$(git -C "$KWT" -c core.quotePath=off status --porcelain --untracked-files=no 2>/dev/null || true)"
   if [ -n "$dirty" ] && [ "$KWT_DISCARD_DIRTY" != "true" ]; then
     detail="$(
       echo "       uncommitted tracked changes — refusing to repair it while they're there."
@@ -737,7 +737,7 @@ kwt__ensure_detached() {
       # Untracked files are listed as CONTEXT, not refused on: the refusal is scoped to what
       # `reset --hard` destroys, but untracked files accumulate and the remedy below would
       # commit them.
-      untracked="$(git -C "$KWT" ls-files --others --exclude-standard 2>/dev/null || true)"
+      untracked="$(git -C "$KWT" -c core.quotePath=off ls-files --others --exclude-standard 2>/dev/null || true)"
       if [ -n "$untracked" ]; then
         echo ""
         echo "  ALSO PRESENT, untracked — NOT what the refusal above is about, and NOT destroyed by a"
@@ -1027,7 +1027,7 @@ kwt_sync() {
   # Dirty guard FIRST: it is local, so it must run even when the fetch below fails.
   if [ "$KWT_DISCARD_DIRTY" != "true" ]; then
     local dirty untracked
-    dirty="$(git -C "$KWT" status --porcelain --untracked-files=no 2>/dev/null || true)"
+    dirty="$(git -C "$KWT" -c core.quotePath=off status --porcelain --untracked-files=no 2>/dev/null || true)"
     if [ -n "$dirty" ]; then
       detail="$(
         echo "       Syncing would 'git reset --hard $KWT_REMOTE/$DEFAULT_BRANCH' and DESTROY them."
@@ -1038,7 +1038,7 @@ kwt_sync() {
         # Untracked files are listed as CONTEXT, not refused on: the refusal is scoped to what
         # `reset --hard` destroys, but untracked files accumulate and the remedy below would
         # commit them.
-        untracked="$(git -C "$KWT" ls-files --others --exclude-standard 2>/dev/null || true)"
+        untracked="$(git -C "$KWT" -c core.quotePath=off ls-files --others --exclude-standard 2>/dev/null || true)"
         if [ -n "$untracked" ]; then
           echo ""
           echo "  ALSO PRESENT, untracked — NOT what the refusal above is about, and NOT destroyed by a"

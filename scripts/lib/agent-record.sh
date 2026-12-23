@@ -265,7 +265,7 @@ kit_agent_records_fetch() {
 # line the gate reads (lib/qa-gate.sh, `^## QA Verdict[[:space:]]*$`: trailing whitespace, a CRLF line's CR included), so `## QA Verdict (re-review)` is no section here either.
 _kit_agent_verdict_section() {
   local repo="$1" rev="$2" id="$3" root="$4" path
-  path="$(git -C "$repo" ls-tree -r --name-only "$rev" -- "$root/" 2>/dev/null \
+  path="$(git -C "$repo" -c core.quotePath=off ls-tree -r --name-only "$rev" -- "$root/" 2>/dev/null \
           | LC_ALL=C awk -v id="$id" -v root="$root/" '!found && index($0, root) == 1 {
               rest = substr($0, length(root) + 1); n = split(rest, p, "/")
               if (n == 2 && index(p[2], id "-") == 1) { print; found = 1 } }')"
@@ -310,7 +310,7 @@ _kit_agent_unrunnable() {
 kit_agent_landing_check() {
   local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
   local c verdict="" new old v_agents code_agents="" a sha n_code=0 tip shas ns ok vi ci ns_used="" v_used="" unstable_seen=0
-  local bare="" no_claude="" hit="" hit_ids="" wired="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
+  local bare="" no_claude="" same="" hit="" hit_ids="" wired="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
 
   # A SLICE with no commit of its own (worked on its parent's branch, or before any branch exists) has no code to compare the verdict's agent with: said, and not an UNRUNNABLE. A landing is not that: a branch
@@ -362,6 +362,8 @@ kit_agent_landing_check() {
   # THE COMPARISON IS WITHIN ONE RECORD NAMESPACE. A commit has a Claude record (the harness hooks saw the call) or a git record (the post-commit and post-merge hooks saw the commit), and a call the hooks miss
   # leaves one with only the second. An identity of one namespace is never compared with another's, which can never match: the Claude records are used if the verdict commit has a single one and EVERY code
   # commit has one or more, else the git records on the same terms, else the check is UNRUNNABLE. A git record that says `unstable` is no identity. The namespaces are never ORed.
+  # A MATCH IN THE CLAUDE NAMESPACE IS FINAL, on any one code commit and whatever the others lack: it names the agent that made that commit, and moving on to the git record
+  # would drop it. A match in the git namespace is not: it names a session, not a leg, so it counts only where every commit has a record there.
   # A CODE COMMIT CLAIMED BY SEVERAL IDENTITIES (two calls running when it appeared) is read as its set of claimants, never as unrecorded: its author is one of them, so a verdict by an identity outside the
   # set is not the author's, and one inside it is refused. Only a commit with NO identity in a namespace sends the check to the next one, so two legs of one session are never read through the git record,
   # which cannot tell them apart. An ambiguous VERDICT commit was refused above (UNRUNNABLE, ambiguous): it has no one identity to look for.
@@ -384,6 +386,7 @@ kit_agent_landing_check() {
         [ -n "$sha" ] || continue
         n_code=$((n_code + 1))
         a="$(_kit_agent_ids_in "$repo" "$sha" "$ns")"
+        [ "$ns" != claude ] || case $'\n'"$a"$'\n' in *$'\n'"$vi"$'\n'*) same="$vi" ;; esac
         if [ -z "$a" ]; then
           ok=0
           [ "$ns" != claude ] || no_claude="${no_claude:+$no_claude }${sha:0:9}"
@@ -394,6 +397,7 @@ kit_agent_landing_check() {
         fi
       done <<< "$shas"
     fi
+    if [ -n "$same" ]; then ok=1; ci="$same"$'\n'; fi
     if [ "$ok" -eq 1 ]; then ns_used="$ns"; v_used="$vi"; code_agents="$ci"; break; fi
   done
   if [ -z "$ns_used" ]; then
@@ -419,7 +423,7 @@ kit_agent_landing_check() {
       [ -n "$sha" ] || continue
       a="$(_kit_agent_ids_in "$repo" "$sha" "$ns_used")"
       case $'\n'"$a"$'\n' in *$'\n'"$v_used"$'\n'*) : ;; *) continue ;; esac
-      ev_paths="$(git -C "$repo" diff-tree --no-commit-id --name-only -r "$sha" 2>/dev/null)"
+      ev_paths="$(git -C "$repo" -c core.quotePath=off diff-tree --no-commit-id --name-only -r "$sha" 2>/dev/null)"
       [ -n "$ev_paths" ] || { ev_shas=""; break; }
       while IFS= read -r ev_p; do
         case "$ev_p" in "dev/evidence/$id/"?*) : ;; *) ev_paths="" ;; esac

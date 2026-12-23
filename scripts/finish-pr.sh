@@ -900,7 +900,7 @@ fi
 if [ "$DRY_RUN" = "true" ]; then
   # THE PLAN READS THE CONFLICT: the squash below would refuse as squash-conflict, and a plan that says nothing of it reads as a green one. The probe is
   # git's own three-way merge into a tree object (nothing is staged or moved: git 2.38 and later; an older git prints that the check did not run).
-  _dry_mt=0; _dry_mt_out="$(git -C "$KWT" merge-tree --write-tree --name-only HEAD "$QA_READ_FULL" 2>/dev/null)" || _dry_mt=$?
+  _dry_mt=0; _dry_mt_out="$(git -C "$KWT" -c core.quotePath=off merge-tree --write-tree --name-only HEAD "$QA_READ_FULL" 2>/dev/null)" || _dry_mt=$?
   echo ""
   case "$_dry_mt" in
     0) echo "Conflict check: '${BRANCH}' merges cleanly onto ${KWT_REMOTE}/${DEFAULT_BRANCH}." ;;
@@ -946,7 +946,7 @@ _squash_pending=true
 if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
   # Name the issue file only when it IS a conflicted path, matched by basename (the mover may
   # already have moved it on the trunk).
-  _fpr_conflicted="$(git -C "$KWT" diff --name-only --diff-filter=U 2>/dev/null)"
+  _fpr_conflicted="$(git -C "$KWT" -c core.quotePath=off diff --name-only --diff-filter=U 2>/dev/null)"
   _fpr_card_conflict=""
   case "$(printf '%s\n' "$_fpr_conflicted" | sed 's|.*/||')" in
     *"${ISSUE_ID}-"*.md*) _fpr_card_conflict=yes ;;
@@ -964,7 +964,7 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
         [ -n "$_fpr_p" ] || continue
         case "${_fpr_p##*/}" in "${ISSUE_ID}-"*.md) ;; *) continue ;; esac
         if git -C "$KWT" cat-file -e "$_fpr_mb:$_fpr_p" 2>/dev/null; then _fpr_back="$_fpr_back $(kwt__sq "$_fpr_p")"; else _fpr_extra="$_fpr_extra $(kwt__sq "$_fpr_p")"; fi
-      done < <(git -C "$KWT" diff --name-only --no-renames "$_fpr_mb" "$QA_READ_FULL" -- progress/ 2>/dev/null)
+      done < <(git -C "$KWT" -c core.quotePath=off diff --name-only --no-renames "$_fpr_mb" "$QA_READ_FULL" -- progress/ 2>/dev/null)
     fi
     _fpr_card_note="       The conflict includes the ISSUE FILE: the branch changes the card, and the card is the trunk's, never a work branch's."
     [ -z "$_fpr_tp" ] || _fpr_card_note="$_fpr_card_note
@@ -1431,7 +1431,7 @@ else
   elif ! _pm_clean "$GATE_WORKTREE"; then
     _pm_why="has uncommitted tracked changes"
     _pm_hint="  Commit or stash the tracked changes in the gate checkout to read it in place (its installed dependencies are then part of the reading)."
-    _pm_dirty="$( { git -C "$GATE_WORKTREE" diff --name-only; git -C "$GATE_WORKTREE" diff --cached --name-only; } 2>/dev/null | sort -u )"
+    _pm_dirty="$( { git -C "$GATE_WORKTREE" -c core.quotePath=off diff --name-only; git -C "$GATE_WORKTREE" -c core.quotePath=off diff --cached --name-only; } 2>/dev/null | sort -u )"
   elif [ -z "$_pm_ref" ] && [ "$_pm_head" = "$_pm_landed" ]; then
     PM_TREE="$GATE_WORKTREE"
     PM_HOW="the gate checkout, detached at the landed commit"
