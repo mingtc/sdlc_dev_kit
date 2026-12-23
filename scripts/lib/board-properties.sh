@@ -59,7 +59,9 @@ _BP_STAMP_WORDS='Amended|CONFIRMED|Clarified|SUPERSEDED|WITHDRAWN|WORKING DEFAUL
 # The stamp's form, as every finding that asks for a stamp prints it.
 _BP_STAMP_FORM="**<word> <YYYY-MM-DD>.** inside the entry's Ruling, <word> one of ${_BP_STAMP_WORDS//|/, }"
 # The words that say one entry reopens another; a word's form and side give the direction (_bp_reopen_pairs).
-_BP_REOPEN_WORDS='reopen|supersed|overturn|replac'
+_BP_REOPEN_WORDS='reopen|supersed|overturn'
+# What may stand between "replaces" (or "replaced by") and the id it names: "replaces part of D-x", "replaces the ruling in D-x".
+_BP_REPLACE_LEAD='[[`*_("]*((in part|partly|parts? of|all of|(the +)?(entry|ruling|decision):?( +(in|of))?) +)*[[`*_("]*'
 
 _bp_reset() { KIT_BP_NHITS=0; }
 
@@ -688,7 +690,7 @@ _bp_entry_spans() {
 }
 
 # _bp_reopen_pairs <holder-id> <id-shape> <entry body> — one line per reopen relationship the body
-# states, read from each fragment where a _BP_REOPEN_WORDS word and an id are within 60 characters:
+# states, read from each fragment of one sentence where a _BP_REOPEN_WORDS word and an id are within 60 characters:
 #   "pair <predecessor> <successor>"  when the sentence gives the direction;
 #   "tie <id> <holder-id>"            when it does not (the caller settles it by the register's order).
 # Word first: a past participle followed by "by" ("superseded in part by D-x") makes the holder the
@@ -696,11 +698,15 @@ _bp_entry_spans() {
 # "by" ("replaced D-x", or a stamp "SUPERSEDED <date>." that names D-x) says neither, so it is a tie.
 # Id first: a past participle ("D-x is superseded") makes D-x the predecessor; a present form ("D-x
 # supersedes this") makes the holder the predecessor. Any other form (reopening, supersession) is a tie.
+# "Replace" is an ordinary word, so it counts only where it takes the id as its object ("replaces part of D-x",
+# "replaced by D-x", "D-x is replaced", "D-x replaces this entry"), never as a nearby word, a tie or a negation.
 _bp_reopen_pairs() {
-  local holder="$1" shape="$2" body="$3" frag low w ids id side dir lead
+  local holder="$1" shape="$2" body="$3" frag low w ids id side dir lead rid
   # The entry's own id is masked first, so a fragment that starts at it ("D-05 — reopening D-04" in
   # D-05's heading) does not swallow the word the cited id needs.
-  body="$(printf '%s\n' "$body" | sed -E "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g")"
+  # One sentence a line: a word and an id on two sides of a sentence's end ("The shop reopens. Its hours follow D-04.") are no relationship.
+  body="$(printf '%s\n' "$body" | sed -E -e 's/([.!?][])"*_`]*)[[:space:]]+([^[:lower:][:digit:]])/\1\
+ \2/g' -e "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g")"
   while IFS= read -r frag; do
     [ -n "$frag" ] || continue
     low="$(printf '%s' "$frag" | tr 'A-Z' 'a-z')"
@@ -717,7 +723,7 @@ _bp_reopen_pairs() {
              lead="$(printf '%s' "$frag" | sed -E "s/[^A-Za-z]${shape}.*//")"
              grep -qiE "(^|[^a-z])by([^a-z]|$)" <<< "${lead#"${lead%%[!A-Za-z]*}"}" && dir=succ
            fi ;;
-      *s|reopen|supersede|overturn|replace)
+      *s|reopen|supersede|overturn)
            if [ "$side" = word ]; then dir=pred; else dir=succ; fi ;;
       *)   dir=tie ;;
     esac
@@ -731,6 +737,19 @@ _bp_reopen_pairs() {
       esac
     done <<< "$ids"
   done < <(grep -oiE "([^A-Za-z]${shape}.{0,60}(${_BP_REOPEN_WORDS})[a-z]*|(${_BP_REOPEN_WORDS})[a-z]*.{0,60}[^A-Za-z]${shape})" <<< "$body" || true)
+  rid="${_BP_REPLACE_LEAD}${shape}"
+  while IFS= read -r frag; do
+    low="$(printf '%s' "$frag" | tr 'A-Z' 'a-z')"
+    case "$low" in
+      ''|not\ *|never\ *|n[!a-z\ ]*t\ *) continue ;;
+      replaced*|*this*) dir=succ ;;
+      *) dir=pred ;;
+    esac
+    while IFS= read -r id; do
+      [ -n "$id" ] && [ "$id" != "$holder" ] || continue
+      if [ "$dir" = pred ]; then printf 'pair %s %s\n' "$id" "$holder"; else printf 'pair %s %s\n' "$holder" "$id"; fi
+    done <<< "$(grep -oE "$shape" <<< "$frag" || true)"
+  done < <(sed -e 's/^/ /' -e 's/$/ /' <<< "$body" | grep -oiE "((not|never|n[^a-z ]+t) +)?(replac(e|es|ing)|replaced( +[(]?in part[)]?,?| +partly)? +by) +${rid}((,|,? +and) +${rid})*|[^A-Za-z]${shape}[]\`*_)]* +(is|was|has been)( +now| +partly| +in part)* +replaced|[^A-Za-z]${shape}[]\`*_)]* +(now +|partly +)?replaces +[\`*_]*this( +(entry|ruling|decision|one)|[^A-Za-z ]| +$)" || true)
   return 0
 }
 
@@ -751,7 +770,7 @@ _bp_reopen_pairs() {
 # Neither is recorded for a landing.
 # CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a reopen relationship
 # in words the vocabulary does not cover, or more than 60 characters from the id it names; a direction a
-# sentence states some other way than the cues above; a stamp that is present but false; a Ruling change whose
+# sentence states some other way than the cues above, or over two sentences; a stamp that is present but false; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
 kit_bp_register_shape() {

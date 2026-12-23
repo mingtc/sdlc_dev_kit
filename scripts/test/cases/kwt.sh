@@ -463,12 +463,17 @@ case_a_failed_publish_and_the_unpushed_refusal_name_the_discard_route() {
 # =============================================================================
 # CASE — THE NEXT THAT SETS AN UNREGISTERED .kanban-wt ASIDE DOES NOT LEAVE AN UNTRACKED, UNIGNORED DIRECTORY.
 # It moved the directory to `.kanban-wt.stale-<time>` at the repository root, which no ignore line covers, so the next
-# `git status` listed it and a blanket `git add -A` would have carried a board worktree's contents into a commit. (r) After a project
-# folder rename the op prunes the registration first, which held the only reference to a commit the board worktree never published.
+# `git status` listed it and a blanket `git add -A` would have carried a board worktree's contents into a commit. After a project folder rename
+# the registration holds the only reference to a commit the board worktree never published, and an op that prunes it loses the commit:
+#   (r) the folder renamed: the next op links the board worktree again, publishes the commit and lands;
+#   (s) renamed, and the board worktree's .git file lost, so nothing can be linked: refused, the SAME way twice, naming the commit and the branch that keeps
+#       it; the commit is still registered after both; the printed commands run, the op lands and the branch holds the commit;
+#   (t) the board worktree's folder deleted over an unpublished commit: refused, and `git worktree prune`, as printed, lets the op land;
+#   (u) a COPIED project folder whose original is still there: the original's board worktree stays the original's.
 # =============================================================================
 case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_see_it() {
   cf_reset
-  local L="the Next of kanban-wt-unregistered sets the directory aside where git status does not list it, loses nothing it still holds, and the same command then lands; after a project folder rename the refusal names the pruned registration's unpublished HEAD and how to keep it"
+  local L="the Next of kanban-wt-unregistered sets the directory aside where git status does not list it, loses nothing it still holds, and the same command then lands; after a project folder rename the op links the board worktree again and publishes its commit, and where it cannot, or the folder is gone, every refusal names that commit and how to keep it, and nothing prunes it"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local id="$SB_PREFIX-878" out rc cmd dest st
@@ -487,21 +492,61 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
     rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "stray" 2>&1 )" || rc=$?
     [ "$rc" -eq 0 ] || cf "(control) the op after the printed mv was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   fi
-  # (r) the project folder renamed while the board worktree holds a commit it never published: the next op prunes the registration, which held the only
-  # reference to that commit, so the refusal names the registration it pruned, the commit and how to keep it, and no longer says moving it aside loses nothing.
-  local kw="$SB_WORK/.kanban-wt" lost ren="$SB_WORK-renamed"
-  git -C "$kw" commit -q --allow-empty -m "[Dev] an op's commit never pushed" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (r) could not commit in the board worktree"
-  lost="$(git -C "$kw" rev-parse HEAD)"
+  # (r) renamed: linked again, and the commit the registration alone held is on the trunk with the op's own
+  local kw="$SB_WORK/.kanban-wt" lost ren="$SB_WORK-renamed" cp="$SB_WORK-copied" n k1="" k2=""
+  _kwt_strand() {   # <dir> — a card's board change committed in the board worktree and never pushed
+    printf -- '- 2026-01-02 [Dev] %s\n' "$2" >> "$1/.kanban-wt/progress/in_progress/$id-stale.md"
+    MSG_OK=1 git -C "$1/.kanban-wt" commit -q --no-verify -am "[Dev] $id: $2" >/dev/null 2>&1 || _fixture_die "case_the_unregistered_kanban_worktrees_next: could not commit in the board worktree"
+    lost="$(git -C "$1/.kanban-wt" rev-parse HEAD)"
+    printf '%s\t%s\t1\tmove-issue.sh\torigin\t%s\tx\n' "$lost" "$lost~1" "$SB_TRUNK" >> "$(git -C "$1/.kanban-wt" rev-parse --absolute-git-dir)/kit-pending"
+  }
+  _kwt_strand "$SB_WORK" "stranded r"
   mv "$SB_WORK" "$ren" || _fixture_die "${FUNCNAME[0]}: (r) could not rename the project folder"
-  rc=0; out="$( cd "$ren" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "after a rename" 2>&1 )" || rc=$?
-  [ "$rc" -ne 0 ] || cf "(r) an op after the project folder was renamed was not refused"
-  printf '%s\n' "$out" | grep -F 'exists but is not a registered worktree' >/dev/null || _fixture_die "${FUNCNAME[0]}: (r) the refusal is not kanban-wt-unregistered, so the premise is gone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  # the path as git recorded it (a resolved one on a system whose temporary directory is a link), so only its end is matched
-  printf '%s\n' "$out" | grep -F 'pruned the registration of ' | grep -F "/.kanban-wt (its HEAD $lost)" | grep -F 'renamed or moved project folder' | grep -F 'git branch kanban-wt-rescue' >/dev/null \
-    || cf "(r) the refusal does not name the registration it pruned (…/.kanban-wt), its unpublished HEAD ($lost) and how to keep it: $(printf '%s' "$out" | grep -F 'Error:' | cut -c1-500)"
-  printf '%s\n' "$out" | grep -F 'loses nothing (' >/dev/null && cf "(r) the Next still says moving it aside loses nothing, unqualified"
-  git -C "$ren" cat-file -e "$lost^{commit}" 2>/dev/null || cf "(r) the commit the refusal names is not in the repository"
-  mv "$ren" "$SB_WORK" 2>/dev/null || true
+  rc=0; out="$( cd "$ren" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "after a rename" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(r) an op after the project folder was renamed exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep -F 'Note: the project folder was renamed or moved' >/dev/null || cf "(r) the op does not say it linked the board worktree again: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  git -C "$ren" merge-base --is-ancestor "$lost" "origin/$SB_TRUNK" 2>/dev/null || cf "(r) the commit the board worktree had not published is not on the trunk after the op"
+  if [ ! -f "$ren/.kanban-wt/.git" ] || ! git -C "$ren/.kanban-wt" rev-parse HEAD >/dev/null 2>&1; then   # (r) failed: a fresh board worktree, so (s) and (t) are still read
+    rm -rf "$ren/.kanban-wt"; git -C "$ren" worktree prune
+    ( cd "$ren" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "fresh" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: no fresh board worktree for (s)"
+  fi
+  # (s) renamed, and nothing left to link with
+  _kwt_strand "$ren" "stranded s"
+  rm -rf "$SB_WORK"; mv "$ren" "$SB_WORK" && rm -f "$kw/.git" || _fixture_die "${FUNCNAME[0]}: (s) could not rename the project folder back"
+  for n in 1 2; do
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "after s" 2>&1 )" || rc=$?
+    [ "$rc" -eq 1 ] || cf "(s) op $n over a board worktree that cannot be linked exited $rc, not 1"
+    printf '%s\n' "$out" | grep -F 'Error:' | grep -F "$lost" >/dev/null || cf "(s) refusal $n does not name the commit only the registration holds ($lost): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+    printf '%s\n' "$out" | grep -F "git branch kanban-wt-rescue-${lost:0:9} $lost" >/dev/null || cf "(s) refusal $n does not print the branch that keeps the commit"
+    printf '%s\n' "$out" | grep -F 'loses nothing' >/dev/null && cf "(s) refusal $n says moving the folder aside loses nothing, over a commit that would be lost"
+    git -C "$SB_WORK" worktree list --porcelain | grep -F "HEAD $lost" >/dev/null || cf "(s) after refusal $n git no longer has the registration that holds $lost"
+  done
+  k1="$(printf '%s\n' "$out" | sed -n 's/.*\(git branch kanban-wt-rescue-[0-9a-f]* [0-9a-f]*\).*/\1/p' | head -1)"
+  k2="$(printf '%s\n' "$out" | sed -n "s/.*\(mv '[^']*' '[^']*'\).*/\1/p" | head -1)"
+  if [ -z "$k1" ] || [ -z "$k2" ]; then cf "(s) the Next prints no branch or no mv command"; else
+    ( cd "$SB_WORK" && bash -c "$k1" && bash -c "$k2" ) >/dev/null 2>&1 || cf "(s) the printed commands failed: $k1; $k2"
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "after s" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(s) the op after the printed commands was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    [ "$(git -C "$SB_WORK" rev-parse -q --verify "kanban-wt-rescue-${lost:0:9}")" = "$lost" ] || cf "(s) no branch holds the commit after the printed commands"
+  fi
+  # (t) the folder deleted over a commit nothing else holds
+  if [ -f "$kw/.git" ]; then
+    _kwt_strand "$SB_WORK" "stranded t"; rm -rf "$kw"
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "after t" 2>&1 )" || rc=$?
+    { [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F 'Error:' | grep -F "$lost" >/dev/null; } || cf "(t) an op over a deleted board worktree that held an unpublished commit exited $rc and did not name it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    printf '%s\n' "$out" | grep -F 'git worktree prune' >/dev/null || cf "(t) the refusal does not say how to drop the commit instead"
+    git -C "$SB_WORK" worktree prune
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "after t" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(t) the op after the printed prune was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    # (u) a copy beside its original
+    cp -R "$SB_WORK" "$cp"
+    rc=0; out="$( cd "$cp" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "in the copy" 2>&1 )" || rc=$?
+    printf '%s\n' "$out" | grep -F 'exists but is not a registered worktree' >/dev/null || cf "(u) an op in a copied project folder did not refuse over the copied board worktree (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_WORK" worktree list --porcelain | grep -F "/${SB_WORK##*/}/.kanban-wt" >/dev/null || cf "(u) the original project no longer has its own board worktree registered"
+    rm -rf "$cp"
+  else
+    cf "(t) (control) no board worktree to delete"
+  fi
   finish "$L"
   teardown
 }
