@@ -229,6 +229,8 @@ case_ask_principal_placeholder_forms_read_as_blank() {
   _blank_row whitespace-backtick '` `'
   _blank_row tbd-upper '`TBD`'
   _blank_row tbd-lower 'tbd'
+  _blank_row tbd-quoted '"TBD"'
+  _blank_row tbd-comment 'TBD <!-- ask Sam -->'
   _blank_row fill-in '`[fill in: who answers?]`'
   _blank_row double-brace '`{{ principal }}`'
   _blank_row underscores '`___`'
