@@ -593,7 +593,7 @@ case_no_shipped_file_hard_codes_the_grep_path() {
   done <<EOF_MAN
 $(_shipped_paths "$REAL_REPO_ROOT")
 EOF_MAN
-  [ "$n" -gt 0 ] || cf "(control) no path was read from process/KIT-MANIFEST, so the scan covered nothing"
+  [ "$n" -gt 0 ] || cf "(control) no shipped path was read, from process/KIT-MANIFEST or a pack, so the scan covered nothing"
   [ -z "$hits" ] || cf "a shipped file names a grep binary by its path — use plain grep (a non-interactive shell resolves it from PATH), or move the reason beside the one test that needs a specific binary:$hits"
   finish "no file the kit ships, in the manifest or in an unpacked pack, hard-codes a grep binary's path"
 }

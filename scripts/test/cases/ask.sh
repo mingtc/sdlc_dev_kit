@@ -1680,9 +1680,10 @@ case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_mat
     done
   fi
   # (a) nothing wider: every push rule is one of the derived pair, and no other rule covers a push to a trunk
-  local rule
+  local rule nr=0
   while IFS= read -r rule; do
     [ -n "$rule" ] || continue
+    nr=$((nr + 1))
     case "$rule" in
       'Bash(git push'*)
         n=""; for k in ${kinds:-feature fix refactor}; do case "$rule" in "Bash(git push -u origin $k/*)"|"Bash(git push origin $k/*)") n=1 ;; esac; done
@@ -1692,6 +1693,7 @@ case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_mat
   done <<UP_PUSH_EOF
 $(_up_list "$f" allow)
 UP_PUSH_EOF
+  [ "$nr" -gt 0 ] || cf "(a) (control) no allow rule was read from the profile, so the scan covered nothing"
   # (f) no role doc tells an agent to push a card to the trunk with a bare push, which the narrowed profile refuses: it lands through register-commit.sh
   for k in "$REAL_REPO_ROOT/.claude/roles/dev.md" "$REAL_REPO_ROOT/.claude/roles/pm.md"; do
     [ -f "$k" ] || continue

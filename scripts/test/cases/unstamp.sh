@@ -520,7 +520,7 @@ _us_up() {
 case_unstamp_survives_a_kill_at_every_write() {
   cf_reset
   make_sandbox
-  local L="a kit-upgrade that moves a stamped project's values, killed before each of its writes in turn, leaves scripts/config.sh sourcing with the project's prefix, an effective role set never wider than the project's, and a rerun that reaches the tree an uninterrupted run leaves"
+  local L="a kit-upgrade that moves a stamped project's values, killed before each of a chosen set of its writes (every one with KIT_TEST_KILL_ALL=1), leaves scripts/config.sh sourcing with the project's prefix, an effective role set never wider than the project's, and a rerun that reaches the tree an uninterrupted run leaves"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }

@@ -1260,7 +1260,7 @@ case_a_merge_made_here_is_read_by_the_suffix_of_gits_own_subject_and_a_reset_or_
 case_the_lineage_key_does_not_move_with_the_callers_locale_time_zone_or_hostname() {
   cf_reset
   local L="kit_agent_lineage_key gives one key for one chain whatever TZ, LC_ALL, PATH or environment the caller has, names the machine by a stable id read by absolute path, and is unstable where there is none"
-  local lib="$REAL_SCRIPTS/lib/agent-record.sh" k1 k2 k3 k4 k5 d m1 m2 m3 p1 p2 p3
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" k1 k2 k3 k4 k5 d m1 m2 m3 p1 p2 p3 has=""
   [ -f "$lib" ] || { skp "$L" "scripts/lib/agent-record.sh is absent from this tree"; return; }
   SB_TMP="$(mktemp -d)"; _scratch_register "$SB_TMP"; d="$SB_TMP/glps"; mkdir -p "$d"
   cat > "$d/ps" <<'GLPS'
@@ -1286,11 +1286,15 @@ GLT
   [ "$k1" = "$k2" ] || cf "(a) the key moved with TZ: [$k1] [$k2]"
   [ "$k1" = "$k3" ] || cf "(a) the key moved with LC_ALL: [$k1] [$k3]"
   # (b) the machine's name: the same under a bare environment and a short PATH, where a tool named without its directory is not found (ioreg lives in /usr/sbin on macOS)
-  # On a machine with no id all three are empty and the row proves nothing, which the label says.
+  # On a machine with no id all three are empty and the row proves nothing, which the label says. Whether this one has an id is asked
+  # of the machine: the library's own empty answer is also what a library that cannot read one gives.
   m1="$(env -u KIT_AGENT_MACHINE_ID_FILES -u KIT_AGENT_IOREG /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
   m2="$(env -i /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
   m3="$(env -u KIT_AGENT_MACHINE_ID_FILES -u KIT_AGENT_IOREG PATH=/usr/bin:/bin /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
-  [ -n "$m1$m2$m3" ] || L="$L — NOT COVERED on this host: row (b), which has no machine id to read"
+  for k5 in /etc/machine-id /var/lib/dbus/machine-id; do [ -s "$k5" ] && [ -r "$k5" ] && has=1; done
+  /usr/sbin/ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | grep IOPlatformUUID >/dev/null && has=1
+  if [ -z "$has" ]; then L="$L — NOT COVERED on this host: row (b), which has no machine id to read"
+  elif [ -z "$m1" ]; then cf "(b) this machine has an id and the library read none"; fi
   [ "$m1" = "$m2" ] || cf "(b) the machine id moved under env -i: [$m1] [$m2] (a hostname stands in for a tool that was not found)"
   [ "$m1" = "$m3" ] || cf "(b) the machine id moved under PATH=/usr/bin:/bin: [$m1] [$m3]"
   # (c) no stable machine id (no id file, no platform tool): the key is unstable, never a name that moves with the network

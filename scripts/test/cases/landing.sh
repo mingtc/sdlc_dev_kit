@@ -4556,7 +4556,7 @@ case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_
   _pmr_prep_sandbox "$id" "POST_MERGE_PREP=':'"
   rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-d0" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
   { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-pm.md"; } || cf "(d control) a landing whose prep changes nothing did not land (rc=$rc), so (d)'s refusal is not shown to be the prep's: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
-  # the ablation: (d)'s landing with the class line out of the library's copy is not that refusal
+  # the ablation: (d)'s landing with the class line out of the trunk's library is refused premerge-gate-refused-to-run
   teardown; make_sandbox
   id="$SB_PREFIX-1067"
   _pmr_prep_sandbox "$id" "POST_MERGE_PREP='chmod -x scripts/verify.sh'"

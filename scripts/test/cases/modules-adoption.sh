@@ -1210,7 +1210,7 @@ _mu_module_items() { grep -E 'module (example|second)' "$1/process/UPGRADE-CHECK
 # =============================================================================
 # CASE — A KILLED kit-upgrade OVER MODULES THAT SHARE A BLOCK HOST IS FINISHED BY RUNNING IT AGAIN; THE PROJECT'S OWN EDIT STILL IS NOT.
 #   Two modules put blocks in the same PROJECT.md and .gitignore, and one of them puts two blocks in PROJECT.md. The
-#   upgrade is killed before each of its writes in turn, in both orders of enabling and with the second module alone.
+#   upgrade is killed before each of a chosen set of its writes, in both orders of enabling and with the second module alone.
 #   After EACH kill the host holds a block the killed run wrote and is not committed, and running the upgrade again must
 #   reach the tree an uninterrupted run leaves, not refuse it as the project's uncommitted change. Where PROJECT.md is
 #   changed by the kill, the same state with a line of the project's own added outside any block, and with a block edited
@@ -1222,7 +1222,7 @@ _mu_module_items() { grep -E 'module (example|second)' "$1/process/UPGRADE-CHECK
 # =============================================================================
 case_a_killed_kit_upgrade_over_modules_sharing_a_block_host_is_finished_by_running_it_again() {
   cf_reset
-  local L="a kit-upgrade killed before each of its writes in turn, over two modules that put blocks in the same PROJECT.md and .gitignore (one of them two blocks in PROJECT.md), is finished by running it again to the tree an uninterrupted run leaves, in both orders of enabling; a line of the project's own in that PROJECT.md, or a block edited by hand, at the same kill points is still refused as upgrade-target-dirty, and stashing only the path the refusal names lets the rerun finish"
+  local L="a kit-upgrade killed before each of a chosen set of its writes (every one with KIT_TEST_KILL_ALL=1), over two modules that put blocks in the same PROJECT.md and .gitignore (one of them two blocks in PROJECT.md), is finished by running it again to the tree an uninterrupted run leaves, in both orders of enabling; a line of the project's own in that PROJECT.md, or a block edited by hand, at the same kill points is still refused as upgrade-target-dirty, and stashing only the path the refusal names lets the rerun finish"
   _mu_reason="$(_mu_example_reason)"; if [ -n "$_mu_reason" ]; then skp_lived "$L" "$_mu_reason"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _mu_subject_ok || { finish "$L"; return; }
