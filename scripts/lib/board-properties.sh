@@ -689,6 +689,76 @@ _bp_entry_spans() {
   ' "$1" 2>/dev/null
 }
 
+# _bp_sentences <id-shape> — stdin, one sentence a line: a word and an id on two sides of a sentence's end ("The shop reopens. Its hours
+# follow D-04.") are no relationship. A stop ends a sentence only before a space and a capital or a mark. IN DOUBT IT ENDS NONE, since a
+# supersession that goes unseen is what the arm exists to stop. So no sentence ends:
+#   after an abbreviation: a single letter (J., U.S., a.m.), letters with no vowel among them (Ltd, Mr, Blvd; not an acronym, CSV), one of the list
+#   below, an ellipsis, or a list number after a colon, a semicolon or a comma ("supersedes: 1. The rule of D-04");
+#   inside a quotation or a bracket that opened earlier in the sentence and closes later on the line;
+#   after a bare "Reopened." or "Superseded.";
+#   before a citation: "See D-04 ...", "Cf. D-04", or a sentence that is only ids, linked, bracketed or plain ("[decision: D-04]", "(D-04)").
+# "It" after a word of supersession is the ids of the sentence before ("D-04 set the hours. This supersedes it."); "reopens it" only where "This" does it.
+_bp_sentences() {
+  _bp_awk -v shape="$1" '
+    BEGIN {
+      n = split("no nos inc co corp etc incl excl approx viz prof dept gov govt fig figs sec art vol ave rev gen sen rep capt col univ assoc intl natl bros ed eds ca al avg misc resp tel ext est op jan feb mar apr jun jul aug sep sept oct nov dec mon tue tues wed thu thur thurs fri sat sun", l, " ")
+      for (i = 1; i <= n; i++) abbr[l[i]] = 1
+      # These are words too, so they are abbreviations only with a capital.
+      n = split("art sen rep ed op mar jun sun sat wed mon fig gen rev col est", l, " "); for (i = 1; i <= n; i++) cap[l[i]] = 1
+      open = "[[(\"*_`]*"; shut = "[])\"*_`]*"; id = "(decision: *)?" shape
+      item = open id shut "([(][^)]*[)])?" shut
+      list = item "((,|;| and|, and|[.][.]| to| -) *" item ")*"
+    }
+    # abbreviation(<text up to and without the stop>) — 1 where the stop belongs to its last word
+    function abbreviation(t,   w, lw) {
+      if (t ~ /[.]$/) return 1
+      if (t ~ /[:;,(] *[(]?[0-9][0-9]?$/) return 1
+      if (!match(t, /[A-Za-z]+$/)) return 0
+      w = substr(t, RSTART); lw = tolower(w)
+      if (length(w) == 1) return 1
+      if (lw !~ /[aeiouy]/ && substr(w, 2) ~ /[a-z]/) return 1
+      return (lw in abbr) && (!(lw in cap) || w != lw)
+    }
+    # inside(<the sentence so far>, <the rest>) — 1 where a quotation or bracket opened after its first character and closes in the rest
+    function inside(t, rest,   q, o) {
+      sub(/^[^A-Za-z0-9]*/, "", t)
+      q = gsub(/"/, "", t); if (q % 2 && rest ~ /"/) return 1
+      o = gsub(/[(]/, "", t) - gsub(/[)]/, "", t)
+      return o > 0 && rest ~ /[)]/
+    }
+    function citation(r) {
+      if (r ~ ("^" open "([Ss]ee( also)?|[Cc]f[.]?|[Cc]ompare|[Rr]ef[.]?):? +" open id)) return 1
+      if (r ~ ("^[[(]decision: *" shape)) return 1
+      if (match(r, "^[[(]" shape "(, *" shape ")*[])]") && substr(r, RLENGTH + 1, 1) != "(") return 1
+      return match(r, "^" list "[.!?]?" shut) && substr(r, RLENGTH + 1) ~ /^([[:space:]]|$)/ && substr(r, RLENGTH + 1) !~ /^[[:space:]]+[a-z(]/
+    }
+    # put(<sentence>) — print it, with "it" read as the ids of the sentence before
+    function put(t,   had, r) {
+      had = ""; r = t
+      while (match(r, shape)) { had = had (had == "" ? "" : ", ") substr(r, RSTART, RLENGTH); r = substr(r, RSTART + RLENGTH) }
+      if (had == "" && prev != "" && t !~ /(not|never|n[^A-Za-z ]+t)( +[a-z]+)? +(reopen|supersed|overturn)/) {
+        if (match(t, /([Ss]upersed|[Oo]verturn)[a-z]* +(it|that|them|both|these|those)([^A-Za-z]|$)/) || match(t, /This( entry| ruling)? reopens +(it|that|them|both|these|those)([^A-Za-z]|$)/)) {
+          r = substr(t, RSTART, RLENGTH); sub(/ +(it|that|them|both|these|those)[^A-Za-z]?$/, "", r); t = substr(t, 1, RSTART - 1) r " " prev " " substr(t, RSTART + RLENGTH)
+        } else if (match(t, /^[^A-Za-z]*(It|They|That|Both|Those|These) +(is|are|was|were|has been|have been)( now| hereby)? +(supersed|overturn)/)) {
+          r = substr(t, RSTART, RLENGTH); sub(/^[^A-Za-z]*[A-Za-z]+/, "", r); t = prev r substr(t, RSTART + RLENGTH)
+        } else if (t ~ /^[^A-Za-z]*(Superseded|Overturned|Reopened) (here|now|by this)([^A-Za-z]|$)/) t = prev " " t
+      }
+      print " " t; prev = had   # the space: a reader of these lines asks for a character before an id
+    }
+    {
+      s = $0; cur = ""; prev = ""
+      while (match(s, "[.!?]" shut "[[:space:]]+[^a-z0-9]")) {
+        stop = substr(s, RSTART, 1); m = substr(s, RSTART, RLENGTH - 1); cur = cur substr(s, 1, RSTART - 1); s = substr(s, RSTART + RLENGTH - 1)
+        tail = m; sub(/^./, "", tail); sub(/[[:space:]]+$/, "", tail)
+        bare = cur; gsub(/[^A-Za-z]/, "", bare)
+        if (citation(s)) cur = cur tail " "
+        else if (substr(s, 1, 1) > "~" || (stop == "." && abbreviation(cur)) || inside(cur, tail s) || (tail == "" && tolower(bare) ~ /^(reopened|superseded|overturned)$/)) cur = cur m
+        else { put(cur stop tail); cur = "" }
+      }
+      put(cur s)
+    }'
+}
+
 # _bp_reopen_pairs <holder-id> <id-shape> <entry body> — one line per reopen relationship the body
 # states, read from each fragment of one sentence where a _BP_REOPEN_WORDS word and an id are within 60 characters:
 #   "pair <predecessor> <successor>"  when the sentence gives the direction;
@@ -704,11 +774,7 @@ _bp_reopen_pairs() {
   local holder="$1" shape="$2" body="$3" frag low w ids id side dir lead rid
   # The entry's own id is masked first, so a fragment that starts at it ("D-05 — reopening D-04" in
   # D-05's heading) does not swallow the word the cited id needs.
-  # One sentence a line: a word and an id on two sides of a sentence's end ("The shop reopens. Its hours follow D-04.") are no relationship.
-  # An abbreviation's full stop ends no sentence, and a citation after one ("... the earlier ruling. [decision: D-04]", "(D-04)") belongs to the sentence before it; a bracket that holds more, or a link, opens the next.
-  body="$(printf '%s\n' "$body" | sed -E -e 's/(^|[^A-Za-z.])(i\.e|e\.g|cf|vs|viz|nos?|incl|approx|Mrs?|St|Dr)\.([[:space:]])/\1\2\3/g' \
-    -e "s/[.!?]([])\"*_\`]*[[:space:]]+([[(]decision: *${shape}|[[(]${shape}(, *${shape})*[])]([^(]|\$)))/\1/g" -e 's/([.!?][])"*_`]*)[[:space:]]+([^[:lower:][:digit:]])/\1\
- \2/g' -e "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g")"
+  body="$(printf '%s\n' "$body" | _bp_sentences "$shape" | sed -E "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g")"
   while IFS= read -r frag; do
     [ -n "$frag" ] || continue
     low="$(printf '%s' "$frag" | tr 'A-Z' 'a-z')"
@@ -772,7 +838,7 @@ _bp_reopen_pairs() {
 # Neither is recorded for a landing.
 # CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a reopen relationship
 # in words the vocabulary does not cover, or more than 60 characters from the id it names; a direction a
-# sentence states some other way than the cues above, or over two sentences; a stamp that is present but false; a Ruling change whose
+# sentence states some other way than the cues above, or over two sentences otherwise than `_bp_sentences` joins them (an abbreviation its list lacks ends one); a stamp that is present but false; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
 kit_bp_register_shape() {

@@ -1569,7 +1569,8 @@ case_check_board_register_shape_reads_the_direction_of_a_supersession() {
 # =============================================================================
 # CASE — ARM (q): AN ORDINARY SENTENCE NEAR AN ID IS NO REOPENING.
 # "Replace" is a product word: it counts only where it takes the id as its object, never as a nearby word and never as a tie. The other
-# words count within one sentence. Each row is `<the pairs expected>|<sentence in D-22>`, read by the function the arm and the landing share.
+# words count within one sentence, and a sentence goes on wherever its end is in doubt (_bp_sentences): a supersession that goes unseen is what the arm
+# exists to stop, so the rows with a pair in the second half were each reported by 0.15.0. Each row is `<the pairs expected>|<sentence in D-22>`, read by the function the arm and the landing share.
 # =============================================================================
 case_check_board_register_shape_reads_no_reopening_in_an_ordinary_sentence() {
   cf_reset
@@ -1613,9 +1614,42 @@ pair D-20 D-22;pair D-21 D-22;|This overturns both. (D-20, D-21) The rest stays.
 pair D-21 D-22;|This supersedes the hours rule, cf. D-21.
 pair D-21 D-22;|This supersedes the hours rule, i.e. D-21.
 |The answer is no. The shop reopens on Monday. Its hours follow D-21.
+pair D-21 D-22;|Supersedes the U.S. Format chosen in D-21.
+pair D-21 D-22;|Supersedes the 30-day rule by J. Smith in D-21.
+pair D-21 D-22;|Overturns the 9 a.m. Monday opening of D-21.
+pair D-21 D-22;|Overturns the format Acme Ltd. Germany asked for in D-21.
+pair D-21 D-22;|Overturns the format Acme Inc. Germany asked for in D-21.
+pair D-21 D-22;|Supersedes the hours, prices, etc. Monday had in D-21.
+pair D-21 D-22;|Supersedes the Sec. Four rule of D-21.
+pair D-21 D-22;|Supersedes the old rule... D-21 is out of date.
+pair D-21 D-22;|This supersedes: 1. The date rule of D-21; 2. The time rule.
+pair D-21 D-22;|Supersedes the rule "Imports read CSV. Exports read XLSX." of D-21.
+pair D-21 D-22;|Supersedes the rule (imports read CSV. Exports too) of D-21.
+tie D-21 D-22;|Reopened. D-21 is no longer the rule.
+pair D-21 D-22;|Supersedes the menu rule. à la carte is gone, as D-21 had it.
+pair D-21 D-22;|This supersedes the earlier ruling. See D-21.
+pair D-21 D-22;|This supersedes the earlier ruling. (See D-21.)
+pair D-21 D-22;|This supersedes the earlier ruling. Cf. D-21 for the old text.
+pair D-21 D-22;|This supersedes the earlier ruling. [D-21](#d-21)
+pair D-21 D-22;|This supersedes the earlier ruling. `D-21`.
+pair D-20 D-22;pair D-21 D-22;|This supersedes the earlier rulings. D-20 and D-21. The rest stays.
+pair D-21 D-22;|This supersedes the earlier ruling. [decision: D-21] is kept for the record.
+pair D-21 D-22;|This supersedes the earlier ruling. (D-21) is kept for the record.
+pair D-21 D-22;|The form stays. D-21 is superseded.
+pair D-21 D-22;|D-21 set the hours. This supersedes it.
+pair D-21 D-22;|D-21 set the hours. This entry reopens it.
+pair D-21 D-22;|D-21 set the hours. It is now superseded by this entry.
+pair D-21 D-22;|D-21 set the hours. Superseded here.
+|The shop reopens with a new CSV. Its hours follow D-21.
+|The hall reopens in the sun. Its hours follow D-21.
+|The hall reopens in January. D-21 sets its hours.
+|The hall reopens (at last). Its hours follow D-21.
+|The hall reopens in 2027. Its hours follow D-21.
+|D-21 closed the hall. The council reopens it on Monday.
+|D-21 stands. This does not supersede it.
 ROWS
-  [ "$n" -eq 33 ] || cf "(control) $n rows were read, not 33"
-  finish "arm (q): 'replace' counts only where it takes a decision id as its object, no word counts across a sentence's end, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
+  [ "$n" -eq 66 ] || cf "(control) $n rows were read, not 66"
+  finish "arm (q): 'replace' counts only where it takes a decision id as its object, no word counts across a sentence's end, an abbreviation, a citation, a quotation or "it" ends none, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
 }
 
 # =============================================================================
