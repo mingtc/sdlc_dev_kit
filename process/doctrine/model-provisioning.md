@@ -118,11 +118,12 @@ write what you find into `process/MODELS.md` with the date you checked.**
 
 - **Never used at all:** what the orchestrator's § "Model & effort contract" fixes for every project, and
   `<any further tier/effort combination your project has decided is waste>`.
-- **Needs sign-off to exceed:** the ceiling, and **whose** sign-off, both written in `process/MODELS.md`.
+- **Needs sign-off to exceed:** the ceiling, and **whose** sign-off: write both below the table in
+  `process/MODELS.md`, which ships no line for them.
   **THIS IS THE SANCTION GATE:** workers are capped by what the project has sanctioned, not by the
   model the seat happens to run, which would cap them by accident. **If that file names no ceiling, the
   ceiling is the tier the seat is running: never provision a worker above it.** Once written, the
-  sanctioned ceiling governs and the seat's class is not a ceiling. A project that fills this in is
+  sanctioned ceiling governs and the seat's class is not a ceiling. A project that writes one is
   choosing something better; one that has not is not left ungoverned.
 - **The leaf clause (§ A.3, binding, not optional):** *a worker spawned for a role does not spawn
   subagents.* Coordinator-level fan-out is the seat's and the runner's job.
