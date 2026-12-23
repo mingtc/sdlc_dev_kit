@@ -16,8 +16,7 @@ sha="$(git rev-parse -q --verify HEAD 2>/dev/null)" || exit 0
 id="$(kit_agent_git_identity "$PPID" 2>/dev/null)" || exit 0
 [ -n "$id" ] || exit 0
 agent="${id#agent=}"; agent="${agent%% *}"; session="${id##*session=}"
-# Beneath a stable lineage identity, every stable ancestor's key as a `lineage=` line: the Claude hook's post reads them, so a commit its own session made through a long-lived program is still claimed.
-lineage=""
-case "$id" in "agent=git session=unstable") ;; "agent=git session="?*) lineage="$(kit_agent_lineage_keys "$PPID" 2>/dev/null | sed 's/^/lineage=/')" ;; esac
+# Beneath it, the keys of the processes above the commit (kit_agent_git_lines): the Claude hook's post reads them to know its own session's commit, and the landing to compare a commit made with KIT_SESSION_ID and one made without.
+lineage="$(kit_agent_git_lines "$PPID" "$id" 2>/dev/null)"
 kit_agent_claim "$ROOT" "$sha" "$agent" "$session" "$KIT_AGENT_GIT_NS" "$lineage" >/dev/null 2>&1 || true
 exit 0
