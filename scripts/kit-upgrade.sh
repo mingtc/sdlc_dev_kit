@@ -1717,15 +1717,15 @@ made_here() {
   local d="$UNDO_DIR/again" f="$TGT/$1"
   [ -f "$f" ] && [ ! -L "$f" ] || return 1   # return-class: predicate
   cmp -s "$(write_src "$1")" "$f" && return 0   # return-class: predicate
-  [ -n "$UNDO_DIR" ] && mkdir -p "$d/scripts" || return 1   # return-class: predicate
+  [ -n "$UNDO_DIR" ] && mkdir -p "$d/scripts/githooks" "$d/process" || return 1   # return-class: predicate
   case "$1" in
-    scripts/config.sh)
-      [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] && git -C "$TGT" show ":$1" > "$d/$1" 2>/dev/null \
-        && ( KUS_TGT="$d"; kit_us_convert_config "$d/made" ) 2>/dev/null ;;
-    process/ROLES)
-      [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] || return 1   # return-class: predicate
-      ( KUS_PROJ_ROLES="$(git -C "$TGT" show :scripts/githooks/commit-msg 2>/dev/null | sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" | head -1)"
-        roles_with "$SRC/$1" "$(kit_us_role_lines "$SRC/$1")" ) > "$d/made" ;;
+    scripts/config.sh|process/ROLES)   # the unstamp library, over the committed copies of the files it reads
+      [ -n "$UNS_DIR" ] && [ -z "$UNS_STATE" ] && cp "$OLD_MAN" "$d/process/KIT-MANIFEST" \
+        && git -C "$TGT" show :scripts/config.sh > "$d/scripts/config.sh" 2>/dev/null || return 1   # return-class: predicate
+      git -C "$TGT" show :scripts/githooks/commit-msg > "$d/scripts/githooks/commit-msg" 2>/dev/null || true
+      ( kit_us_init "$d" "$SRC" || exit 1   # exit-class: internal
+        if [ "$1" = process/ROLES ]; then roles_with "$SRC/$1" "$(kit_us_role_lines "$SRC/$1")" > "$d/made"
+        else kit_us_convert_config "$d/made"; fi ) 2>/dev/null ;;
     "$LM_HOME")
       [ -f "$SRC/$1" ] && git -C "$TGT" show ":$LM_ORCH" > "$d/orch" 2>/dev/null && lm_rows "$d/orch" > "$d/rows" && [ -s "$d/rows" ] \
         && lm_splice "$SRC/$1" "$d/rows" all > "$d/made" ;;
