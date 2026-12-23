@@ -2524,7 +2524,7 @@ EOF
 # =============================================================================
 # CASE — THE Verify: LINES FOR THE QUESTION CHANNEL AND THE GATES TABLE PASS A PROJECT WITH NOTHING TO DO.
 #   channel: (a) a line that names no path (`DECLARED NONE`, `none`, `n/a`, a chat room, a URL): 0;  (b) a directory, here or with a trailing /: 0;  (c) one file, there or not yet: 1, and --split is offered only for
-#   a file that exists;  (d) a bare path with no directory of that name: 1;  (e) a file in the directory holding two questions: 1, holding one: 0;
+#   a file that exists;  (d) a bare path with no directory of that name, a line offering two directories, and a directory with a space in its name: 1;  (e) a file in the directory holding two questions: 1, holding one: 0;
 #   gates: (f) a one-line table, a `GATES+=` block and an ordinary row whose command holds a `|`: 1, each refused by verify.sh too;  (g) a sound row whose trailing comment holds one, a comment line holding one, and the
 #   empty table: 0.
 # =============================================================================
@@ -2556,6 +2556,9 @@ case_the_channel_and_gates_verify_lines_pass_a_project_with_nothing_to_do() {
 0~
 0~`dev/questions/`, one file per question
 0~`dev/here`
+0~[`dev/here/`](dev/here/), e-mail/Slack
+1~`dev/here/` or `dev/two/`
+1~`dev/my questions/`
 1~`dev/old.md`
 1~`dev/new.md`
 1~`QUESTIONS.md`

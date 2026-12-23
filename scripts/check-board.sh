@@ -2033,7 +2033,7 @@ else
   fi
 
   # (g2d) `principal:`, in PROJECT.md — read the same way scripts/ask.sh reads it: the ONE
-  # shared reader, lib/pm-field.sh's kit_pm_field (a backtick span after the marker if there is
+  # shared reader, lib/pm-field.sh's kit_pm_field (the backtick span the value opens with if there is
   # one, else the rest of the line with Markdown emphasis stripped — a natural fill with no
   # backticks is not unfilled), and judged blank by that same file's kit_pm_blank — the ONE
   # blank test, so this arm and ask.sh can never disagree. `"nobody"` is PROJECT.md's own
