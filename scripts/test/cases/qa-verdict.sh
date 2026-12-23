@@ -849,6 +849,35 @@ K_LINES
   git -C "$W" reset -q --hard HEAD >/dev/null 2>&1
   cp "$SB_TMP/qa-gate.sh.keep" "$W/scripts/lib/qa-gate.sh"
 
+  # (o) a record only the card's own branch holds: HEAD is not a card's branch, so it is refused, by its absence and by its quote; the
+  #     refusal says it is read at the trunk alone and names the route, and the hand move commits once that route is run.
+  local ido="$SB_PREFIX-824"
+  git -C "$W" checkout -q -f "$SB_TRUNK"
+  seed_issue dev_complete "$ido" rec chore "Hand-moved, its record on its branch" "feature/$ido-work"
+  perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/| AC1 | PASS | file:line | docs\/rec-824.md:1 "a record of the hand move" |/' "$W/$dc/$ido-rec.md"
+  grep -qF 'docs/rec-824.md:1 "a record' "$W/$dc/$ido-rec.md" || _fixture_die "${FUNCNAME[0]}: (o) the row was not planted"
+  _array_set_body "$W/scripts/config.sh" CODE_GLOBS '  "CHANGE*"'
+  git -C "$W" add -A "$dc" scripts/config.sh; MSG_OK=1 git -C "$W" commit -q -m "[PM] $ido: a card whose record is on its branch" && git -C "$W" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: (o) the trunk was not published"
+  git -C "$W" checkout -q -b "feature/$ido-work"; mkdir -p "$W/docs"; echo "a record of the hand move" > "$W/docs/rec-824.md"; echo x > "$W/CHANGE824.txt"
+  git -C "$W" add docs/rec-824.md CHANGE824.txt; MSG_OK=1 git -C "$W" commit -q -m "[Dev] $ido: a change and its record" || _fixture_die "${FUNCNAME[0]}: (o) the branch commit failed"
+  git -C "$W" mv "$dc/$ido-rec.md" "$qc/"
+  out="$( cd "$W" && env -u MSG_OK git commit -q -m "[QA] $ido → qa_complete: pass" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(o) a hand move citing a record only its branch holds committed"
+  case "$out" in *"docs/rec-824.md:1"*"read at the trunk alone"*"register-commit.sh --role QA --message"*"push the trunk"*) : ;; *) cf "(o) the refusal does not say the record is read at the trunk alone and name the route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)" ;; esac
+  git -C "$W" mv "$qc/$ido-rec.md" "$dc/"
+  out="$( cd "$W" && ./scripts/register-commit.sh --role QA --message "the record the hand move cites" docs/rec-824.md 2>&1 )" || cf "(o) the printed route did not run: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  git -C "$W" checkout -q "$SB_TRUNK" || _fixture_die "${FUNCNAME[0]}: (o) could not return to the trunk"   # the branch's own guard refuses a commit of a card alone
+  git -C "$W" mv "$dc/$ido-rec.md" "$qc/"
+  out="$( cd "$W" && env -u MSG_OK git commit -q -m "[QA] $ido → qa_complete: pass" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(o) after the printed route the hand move is still refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  git -C "$W" mv "$qc/$ido-rec.md" "$dc/"; perl -i -pe 's/"a record of the hand move"/"a line the trunk does not show"/' "$W/$dc/$ido-rec.md"; git -C "$W" add "$dc"
+  MSG_OK=1 git -C "$W" commit -q -m "[QA] $ido: another quote"; git -C "$W" mv "$dc/$ido-rec.md" "$qc/"
+  out="$( cd "$W" && env -u MSG_OK git commit -q -m "[QA] $ido → qa_complete: pass" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(o) a hand move whose quote is not on the trunk's line committed"
+  case "$out" in *"is not on the cited line"*"read at the trunk alone"*) : ;; *) cf "(o) the quote refusal does not say the record is read at the trunk alone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)" ;; esac
+  git -C "$W" reset -q --hard HEAD >/dev/null 2>&1
+
   finish "pre-commit gives a hand-made move into qa_complete/ the QA Verdict table check on the staged card: a failing table is refused with an undo that keeps the edit and the other staged work and a move-issue command that passes its role check; a good table, an edit, another column, a conflicted merge or cherry-pick bringing a tool-made move, and the kanban worktree commit; a hand move during a merge is refused; a library that cannot load is refused as its own rule"
   teardown
 }

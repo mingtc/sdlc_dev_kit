@@ -1447,7 +1447,7 @@ kit_qa_verdict_check() {
   # WHERE A POINTER IS READ: a path the TRUNK's CODE_GLOBS names is code, read at <rev>; any other path is a record, read at
   # <trunk-rev>, then at <rev> if it does not hold there and the branch changed it (_qav_ptr_rev). The trunk's declaration, so a branch cannot move a path to the side it controls. Undeclared, or
   # a caller that reads one revision, reads every pointer at <rev> as before, and an unresolved pointer's Next says which.
-  local _qav_code_globs="" _qav_globs_read="" _qav_split=0 _qav_cur_rev="" _qav_unres_trunk="" _qav_unres_tip=""
+  local _qav_code_globs="" _qav_globs_read="" _qav_split=0 _qav_cur_rev="" _qav_unres_trunk="" _qav_unres_tip="" _qav_quote_trunk=""
   if [ "$rev" != "$trunk_rev" ]; then
     _qav_split=1
     _qav_globs_read="$( { git -C "$repo" show "${trunk_rev}:scripts/config.sh" 2>/dev/null || true; } | kit_glob_array CODE_GLOBS -)" || _qav_globs_read=""
@@ -1621,6 +1621,7 @@ kit_qa_verdict_check() {
                 _qav_now_n="${_qav_now% *}"; _qav_now_line="${_qav_now#* }"
                 _qav_now=""
                 [ "$_qav_now_n" -ne 1 ] || _qav_now="; it is at ${_qav_cur%%:*}:${_qav_now_line} now"
+                [ "$_qav_cur_rev" = "$rev" ] || _qav_quote_trunk=1
                 _qav_quote_not_found="${_qav_quote_not_found}${_qav_quote_not_found:+, }${_qid} (\"${_qav_quote}\" not found at ${_qav_cur%%:*}:${_qav_cur_lo}-${_qav_cur_hi}${_qav_now})"
               fi
             fi
@@ -1733,6 +1734,10 @@ kit_qa_verdict_check() {
       "       NOTHING WAS CHANGED."
   fi
 
+  # Judged at HEAD (the pre-commit hook's hand move), a record gets no reading at the branch. The hook carries the Error lines and
+  # drops the Next:, so the route is said here.
+  local _qav_hand_why=""
+  [ "$rev" != HEAD ] || _qav_hand_why=$'\n'"       This check read HEAD, not a card's branch, so a record (a path the trunk's CODE_GLOBS does not name) is read at the trunk alone:"$'\n'"       put the record there first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed."
   if [ -n "$_qav_unresolved" ]; then
     local _qav_artifact_next=""
     [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse ${KWT_REMOTE:-origin}/<trunk>:<path>, all forty characters. "
@@ -1757,8 +1762,10 @@ kit_qa_verdict_check() {
       case "$_qav_globs_read" in D|D$'\n'*|*$'\n'D|*$'\n'D$'\n'*) _qav_globs_how="is declared empty on purpose in the trunk's scripts/config.sh (nothing there is code)" ;; esac
       _qav_where_next="CODE_GLOBS ${_qav_globs_how}, so every pointer was read at the branch tip, which does not hold a record (evidence, a doc, a note) committed to the trunk after the branch was cut: declare CODE_GLOBS on the trunk (a path it does not name is then read at the trunk), or cite such a file as an artifact row's '<path> <full blob sha>'. If the file is code missing from the branch, that is a defect on the branch: send the card back to Dev. "
     elif [ "$_qav_split" -eq 1 ]; then
+      local _qav_where_tip=", and at the branch tip only where the trunk does not show the line and this branch's own commits changed the file: here neither shows it"
+      [ "$rev" != HEAD ] || _qav_where_tip=""
       _qav_where_next=""
-      [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it, and at the branch tip only where the trunk does not show the line and this branch's own commits changed the file: here neither shows it. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
+      [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it${_qav_where_tip}. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
       [ -z "$_qav_unres_tip" ] || _qav_where_next="${_qav_where_next}A path CODE_GLOBS names is code, read at the branch tip: if the file is missing from the branch, that is a defect on the branch: send the card back to Dev. "
     fi
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "
@@ -1766,7 +1773,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has row(s) whose evidence pointer does not resolve at the revision it is read at: ${_qav_unresolved}" \
       "       A file:line/path:a-b token must name a file that exists at the revision it is read at (code, a path the trunk's" \
       "       CODE_GLOBS names, at the revision being landed; any other path at the trunk, or there if the branch changed it), at a line (or range) within its length, or a path:\"name\" whose name occurs once in the file; an artifact row's '<path> <full blob sha>'" \
-      "       must name a file that exists on the trunk with exactly that blob sha. (.claude/roles/qa.md step 4.)" \
+      "       must name a file that exists on the trunk with exactly that blob sha. (.claude/roles/qa.md step 4.)${_qav_unres_trunk:+$_qav_hand_why}" \
       "Next: re-read the file each row cites and give the pointer that is actually there at the revision it is read at — a pointer edited to resolve without re-reading is not a fix. ${_qav_where_next}${_qav_artifact_next}${_qav_dir_next}${_qav_name_next}${_qav_num_next}${_qav_word_next}Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
@@ -1797,7 +1804,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has row(s) whose quote is not on the cited line: ${_qav_quote_not_found}" \
       "       The quote (surrounding whitespace normalised) must be a substring of the lines of the" \
       "       path:line/path:a-b it follows, at the revision it is read at (code at the revision being landed, any other path at" \
-      "       the trunk, or there if the branch changed it, when the trunk's CODE_GLOBS is declared). (.claude/roles/qa.md step 4.)" \
+      "       the trunk, or there if the branch changed it, when the trunk's CODE_GLOBS is declared). (.claude/roles/qa.md step 4.)${_qav_quote_trunk:+$_qav_hand_why}" \
       "Next: re-read the cited line at the revision it is read at and quote what it says, or cite where the code now is. If the code no longer shows what the AC needs, the row is a FAIL (.claude/roles/qa.md § Definition of Pass vs Fail), not a re-quote. Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
