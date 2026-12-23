@@ -1508,7 +1508,6 @@ case_finish_pr_qa_verdict_fence_in_an_ac_item() {
   [ "$rc" -ne 0 ] || cf "(a) a fence nothing closes hid AC3 and the card landed — finish-pr.sh exited 0"
   case "$out" in *"line $n"*) : ;; *) cf "(a) the refusal does not name line $n: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"Next:"*"close"*) : ;; *) cf "(a) the Next: does not say to close the fence: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$out" in *"Next:"*"quotes that heading, quote the heading without its leading '#'s"*) : ;; *) cf "(a) the Next: does not give the way out for a closed fence that quotes the heading: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   grep -q 'refusal=forks-ac-unclosed-fence' "$SB_TMP/rec-a"/*.tsv 2>/dev/null \
     || cf "(a) no progress record carries refusal=forks-ac-unclosed-fence: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null | cut -c1-200)"
   origin_has_path "CHANGE860.txt" && cf "(a) the branch was merged before the refusal"
@@ -1525,6 +1524,7 @@ case_finish_pr_qa_verdict_fence_in_an_ac_item() {
   seed_branch "$id" work CHANGE864.txt
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-e" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(e) a fence in Context hid every criterion and the card landed — finish-pr.sh exited 0"
+  case "$out" in *"Next:"*"quotes that heading, quote the heading without its leading '#'s"*) : ;; *) cf "(e) the Next: does not give the way out for a closed fence that quotes the heading: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   grep -q 'refusal=forks-ac-unclosed-fence' "$SB_TMP/rec-e"/*.tsv 2>/dev/null \
     || cf "(e) the refusal is not forks-ac-unclosed-fence: $(cat "$SB_TMP/rec-e"/*.tsv 2>/dev/null | cut -c1-200)"
   teardown

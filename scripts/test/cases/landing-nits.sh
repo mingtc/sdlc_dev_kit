@@ -372,7 +372,7 @@ case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
     _ri_below "$x"
     [ "$rc" -eq 0 ] || cf "(e) a line below the table's end [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as a row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done
-  for x in $'\n' '' $'\n-   | a | b |\n    |---|---|\n'; do
+  for x in $'\n' '' $'\n-   | a | b |\n    |---|---|\n' $'\n> | a | b |\n> |---|---|\n>\n> x\n\n'; do
     _ri_below "$x"$'- Coverage as printed:\n\n  ```\n  | file | pct |\n  | s.js | 100 |\n  ```'
     [ "$rc" -eq 0 ] || cf "(f) tool output in a fence under a list item [after $(printf '%s' "$x" | tr '\n' '~')] is read as rows: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done
