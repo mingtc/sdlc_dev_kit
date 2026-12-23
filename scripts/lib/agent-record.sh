@@ -393,7 +393,8 @@ _kit_agent_unrunnable() {
     unstable) next="Next: the verdict's commit could not be told from a one-call intermediate (a session younger than ten minutes, a python3 -c child, a per-call launcher), so it is not read as a second agent: $route; or, $already." ;;
     unrecorded)
       if [ -n "$wired" ]; then next="Next: the hooks are wired here, so the verdict was committed outside a recorded call (a terminal, git commit-tree, a run_in_background call, or before the hooks were wired): $route; or, $already."
-      else next="Next: run git config core.hooksPath scripts/githooks, so that a commit is recorded, then $route; or, $already."; fi ;;
+      # kit-route: ./setup.sh --kit-only => the operator's act, named so in this Next:
+      else next="Next: run ./setup.sh --kit-only (it sets core.hooksPath in the shared .git/config; the operator's act: file it through ./scripts/ask.sh and carry on), so that a commit is recorded, then $route; or, $already."; fi ;;
   esac
   case "$cause" in no-code|ambiguous) ;; *) [ -n "$wired" ] || next="$next And $later." ;; esac
   kit_refuse 1 agent-check-unrunnable \
