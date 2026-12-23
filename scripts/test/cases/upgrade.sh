@@ -2401,8 +2401,9 @@ _vl_row() {
 # CASE — THE Verify: LINE FOR A RECORD A QA VERDICT CITES READS THE PROJECT'S OWN REMOTE, AND AGREES WITH THE LANDING.
 # `--finish` refuses while the line fails, so on a project whose publication remote is not named origin (KWT_REMOTE) a line that reads origin refuses a
 # sound upgrade and prints a route that cannot work. Each state on origin and on upstream:
-#   (a) a dev_complete/ card whose cited record is on the trunk: 0;  (b) a card whose record only its branch holds: 1, naming it and the command that reads as the landing does;
-#   (c) the same card, its branch on the remote only: 1;
+#   (a) a dev_complete/ card whose cited record is on the trunk, and one whose own branch commits it: 0;  (b) a card whose record is committed nowhere: 1, naming it and the command that reads as the landing does;
+#   (c) the same card, its branch on the remote only: 1; and (h) the route it prints (never an artifact row, which is read at the trunk too), run: 0;
+#   (i) a slice in progress/subtasks/<parent>/dev_complete/ whose record is committed nowhere: 1, naming the slice;
 #   (d) upstream, KWT_REMOTE not exported: 1, naming KWT_REMOTE;  (e) upstream, its trunk never fetched: 1, and the printed route, run, clears it;  (f) no remote at all: 0;
 #   (g) it leaves no progress record in the project.
 # =============================================================================
@@ -2411,7 +2412,7 @@ case_the_cited_record_verify_line_reads_the_projects_own_remote() {
   local L="the Verify: line for a record a QA Verdict cites exits 0 when the record is on the trunk or in the card's own branch commits and 1 when neither holds it, with the remote named origin or upstream, and its route for an unknown trunk works"
   [ -n "$(notes_files)" ] || { skp_lived "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local line item="- **Commit where the landing reads it every record an in-flight card" ok="$SB_PREFIX-771" bad="$SB_PREFIX-772" own="$SB_PREFIX-773" id c r route
+  local line item="- **Commit where the landing reads it every record an in-flight card" ok="$SB_PREFIX-771" bad="$SB_PREFIX-772" own="$SB_PREFIX-773" id c r route slice
   line="$(notes_verify_line "$item")" || line=""
   if [ -z "$line" ]; then
     if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "neither the notes nor the history carries the item"; return; fi
@@ -2425,15 +2426,18 @@ case_the_cited_record_verify_line_reads_the_projects_own_remote() {
     KIT_ROW="| AC1 | PASS | file:line | dev/evidence/$id/run.txt:1 \"the run printed ten\" |" perl -i -pe 's/^\| AC1 \| PASS \|.*$/$ENV{KIT_ROW}/' "$c"
     grep -qF "dev/evidence/$id/run.txt:1" "$c" || _fixture_die "${FUNCNAME[0]}: the row of $id was not planted"
   done
+  slice="$(_seed_subtask "$ok" s1 dev_complete rec "A slice that cites a record" "feature/$ok-s1")"; slice="${slice#"$SB_WORK/"}"
+  KIT_ROW="| AC1 | PASS | file:line | dev/evidence/$ok-s1/run.txt:1 \"the run printed ten\" |" perl -i -pe 's/^\| AC1 \| PASS \|.*$/$ENV{KIT_ROW}/' "$SB_WORK/$slice"
+  grep -qF "dev/evidence/$ok-s1/run.txt:1" "$SB_WORK/$slice" || _fixture_die "${FUNCNAME[0]}: the slice's row was not planted in $slice"
   mkdir -p "$SB_WORK/dev/evidence/$ok"; printf 'the run printed ten\n' > "$SB_WORK/dev/evidence/$ok/run.txt"
   publish_sandbox
-  for id in "$ok" "$bad" "$own"; do
+  for id in "$ok" "$bad" "$own" "$ok-s1"; do
     git -C "$SB_WORK" checkout -q -b "feature/$id" "$SB_TRUNK" 2>/dev/null
-    [ "$id" = "$bad" ] || { mkdir -p "$SB_WORK/dev/evidence/$id"; printf 'the run printed ten\n' > "$SB_WORK/dev/evidence/$id/run.txt"; }
+    case "$id" in "$bad"|"$ok-s1") ;; *) mkdir -p "$SB_WORK/dev/evidence/$id"; printf 'the run printed ten\n' > "$SB_WORK/dev/evidence/$id/run.txt" ;; esac
     git -C "$SB_WORK" add -A; sbcommit -m "[Dev] $id: the run" --allow-empty --quiet >/dev/null 2>&1
     git -C "$SB_WORK" push -q origin "feature/$id" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q "$SB_TRUNK" 2>/dev/null
   done
-  mv "$SB_WORK/progress/dev_complete/$bad-rec.md" "$SB_TMP/bad.md"
+  mv "$SB_WORK/progress/dev_complete/$bad-rec.md" "$SB_TMP/bad.md"; mv "$SB_WORK/$slice" "$SB_TMP/slice.md"
   for r in origin upstream; do
     [ "$r" = origin ] || git -C "$SB_WORK" remote rename origin upstream >/dev/null 2>&1
     git -C "$SB_WORK" rev-parse -q --verify "refs/remotes/$r/$SB_TRUNK" >/dev/null || _fixture_die "${FUNCNAME[0]}: $r/$SB_TRUNK does not resolve"
@@ -2442,11 +2446,20 @@ case_the_cited_record_verify_line_reads_the_projects_own_remote() {
     cp "$SB_TMP/bad.md" "$SB_WORK/progress/dev_complete/$bad-rec.md"
     _vl_row "$c" 1 "(b) $r, a record committed nowhere" "$bad"
     case "$VL_OUT" in *"$ok"*|*"$own"*) cf "(b) $r: the line names a card whose record the landing reads: $VL_OUT" ;; esac
+    case "$VL_OUT" in *artifact*) cf "(h) $r: the line offers an artifact row, which is read at the trunk too: $VL_OUT" ;; esac
     case "$VL_OUT" in *"read-verdict.sh --branch"*) ;; *) cf "(b) $r: the line does not name the command that reads as the landing does: $VL_OUT" ;; esac
     git -C "$SB_WORK" branch -q -m "feature/$bad" "aside-$r"
     _vl_row "$c" 1 "(c) $r, the branch on the remote only" "$bad"
     git -C "$SB_WORK" branch -q -m "aside-$r" "feature/$bad"; rm -f "$SB_WORK/progress/dev_complete/$bad-rec.md"
   done
+  # (i) the slice, then (h) the printed route for the card and the slice: each record committed to the trunk and pushed
+  _vl_row "export KWT_REMOTE=upstream; $line" 0 "(i premise) neither the card nor the slice is there"
+  cp "$SB_TMP/slice.md" "$SB_WORK/$slice"
+  _vl_row "export KWT_REMOTE=upstream; $line" 1 "(i) a slice whose record is committed nowhere" "$ok-s1"
+  cp "$SB_TMP/bad.md" "$SB_WORK/progress/dev_complete/$bad-rec.md"
+  for id in "$bad" "$ok-s1"; do mkdir -p "$SB_WORK/dev/evidence/$id"; printf 'the run printed ten\n' > "$SB_WORK/dev/evidence/$id/run.txt"; git -C "$SB_WORK" add "dev/evidence/$id"; done
+  sbcommit -m "[QA] the records" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q upstream "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the records were not pushed"
+  _vl_row "export KWT_REMOTE=upstream; $line" 0 "(h) after the printed route"
   _vl_row "unset KWT_REMOTE; $line" 1 "(d) the remote is upstream and KWT_REMOTE is not exported" "KWT_REMOTE"
   git -C "$SB_WORK" remote set-head upstream --delete >/dev/null 2>&1; git -C "$SB_WORK" update-ref -d "refs/remotes/upstream/$SB_TRUNK"
   _vl_row "export KWT_REMOTE=upstream; $line" 1 "(e) upstream's trunk was never fetched"
@@ -2500,6 +2513,10 @@ EOF
   grep -vF '"Edit(scripts/lib/qa-gate.sh)"' "$ex" > "$f"; _vl_row "$push" 1 "(h) no Edit deny of qa-gate.sh" 'Edit(scripts/lib/qa-gate.sh)'
   grep -vE '"(Edit\((\*\*/)?|Bash\(git mv \*)scripts/config\.sh' "$ex" > "$f"
   _vl_row "$push" 0 "(i) config.sh left editable"; _vl_row "$mv" 0 "(i) config.sh left editable, git mv item"
+  perl -i -pe 's|^(\s*)"allow": \[|$1"ask": [ "Edit(scripts/config.sh)", "Edit(scripts/hooks/**)" ],\n$1"allow": [|' "$f"; grep -qF '"ask": [ "Edit(scripts/config.sh)"' "$f" || _fixture_die "${FUNCNAME[0]}: the ask list was not planted"
+  _vl_row "$push" 0 "(k) config.sh under ask, not deny"; _vl_row "$mv" 0 "(k) config.sh under ask, git mv item"
+  perl -0pe 's|"Edit\(scripts/lib/qa-gate\.sh\)",\s*||; s|"allow": \[|"allow": [\n      "Edit(scripts/lib/qa-gate.sh)",|' "$ex" > "$f"
+  _vl_row "$push" 1 "(l) the Edit rule of qa-gate.sh under allow, not deny" 'Edit(scripts/lib/qa-gate.sh)'
   finish "$L"
   teardown
 }
@@ -2534,6 +2551,8 @@ case_the_channel_and_gates_verify_lines_pass_a_project_with_nothing_to_do() {
 0~n/a
 0~Slack #dev
 0~https://chat.example.com/dev
+0~Slack/Teams
+0~github.com/acme/app/issues
 0~
 0~`dev/questions/`, one file per question
 0~`dev/here`
@@ -2554,6 +2573,8 @@ EOF
   done <<'EOF'
 1~GATES=("unit|core|echo ok | false")
 1~GATES=(\n  "unit|core|echo ok | false"\n)
+1~declare -a GATES=(\n  "unit|core|echo ok | false"\n)
+1~  GATES=(\n  "unit|core|echo ok | false"\n)
 1~GATES=(\n  "unit|core|true"\n)\nGATES+=(\n  "lint|core|echo ok | false"\n)
 0~GATES=(\n  "unit|core|true"   # was: pytest | tee log\n)
 0~GATES=(\n  # "old|core|echo ok | false"\n  "unit|core|true"\n)
