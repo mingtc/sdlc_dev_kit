@@ -315,7 +315,7 @@ case_ask_principal_phrase_is_normalised() {
       || cf "principal '$phrase': no refusal=ask-role-is-principal record: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
   done
   # The same seat as a person fills the line without the span: quoted, with a remark in parentheses or in a comment.
-  for phrase in '"PM"' '`"PM"`' 'PM <!-- wakes at 9 -->' '`PM` <!-- wakes at 9 -->' 'the PM (Sam)' '**PM** (Sam), see `process/MANUAL.md`'; do
+  for phrase in '"PM"' '`"PM"`' 'PM <!-- wakes at 9 -->' '`PM` <!-- wakes at 9 -->' 'the PM (Sam)' '**PM** (Sam), see `process/MANUAL.md`' 'Sam (`PM`)' 'Sam, the `PM`'; do
     n=$((n+1))
     printf '# PROJECT.md\n\n- **`principal:`** %s\n- **Their channel:** `dev/questions/`\n' "$phrase" > "$SB_WORK/PROJECT.md"
     out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role PM "q?" --default "d" 2>&1 )"; rc=$?
@@ -420,12 +420,23 @@ d docs/questions|docs/questions
 d docs/here|docs/here
 d docs/here|the docs/here directory
 d notes|notes
+d dev/questions|[`dev/questions/`](dev/questions/)
+d dev/questions|[dev/questions/](dev/questions/), one file per question
+d dev/questions|one file per question in [the questions folder](dev/questions/)
+d dev/questions|`dev/questions/`, e-mail/Slack
+d dev/questions|dev/questions/ and PRs/issues
 f notes/questions.md|`notes/questions.md`
 f notes/empty-questions.md|notes/empty-questions.md
 f notes/new.md|notes/new.md
 x|dev/questions/ or docs/here/
 x|`dev/questions/` or `docs/here/`
 x|either `dev/questions/` or `docs/here/`
+x|`docs/here`, or `dev/questions/`
+x|`dev/questions/*.md`
+x|`dev/questions/<date>-ask.md`
+x|dev/questions/{a,b}/
+x|`docs/my questions/`
+x|docs/my old questions/ (one file per question)
 x|`scripts/move-issue.sh`
 x|see `scripts/move-issue.sh`
 x|notes/prose.md

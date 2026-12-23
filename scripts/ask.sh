@@ -364,8 +364,8 @@ PM="$ROOT/PROJECT.md"
   "Next: run this from the project root, where PROJECT.md lives. A project with no PROJECT.md has declared no principal and no channel: stop and hand off — the owner declares them (PROJECT.md § Who answers when nobody is watching)."
 
 # One line each: `**label:**` or `` `label:` ``, then its value — read by lib/pm-field.sh's
-# kit_pm_field, the ONE reader check-board.sh's [g2d] arm shares: the first backtick-delimited
-# span after the marker if there is one, else the rest of the line with Markdown emphasis and
+# kit_pm_field, the ONE reader check-board.sh's [g2d] arm shares: the backtick-delimited span the
+# value opens with, if it opens with one, else the rest of the line with Markdown emphasis and
 # surrounding whitespace stripped (a bare fill, with no backticks, is not unfilled). Blankness
 # itself is judged by the same file's kit_pm_blank, so this and [g2d] can never disagree.
 PRINCIPAL_LINE="$(kit_pm_field '`principal:`' "$PM")"
@@ -388,14 +388,16 @@ fi
 # The principal line is prose a person wrote ("a name or role"), so both sides are put in one form
 # before they are compared: lower-cased, Markdown emphasis, backticks and double quotes dropped, edge
 # punctuation, a leading article and a remark from its opening parenthesis on dropped, and a trailing
-# "role"/"seat"/"hat" dropped — "the PM role" and "the PM (Sam)" are PM.
+# "role"/"seat"/"hat" dropped — "the PM role" and "the PM (Sam)" are PM. A seat named in backticks
+# further on ("Sam, the `PM`") is compared as well.
 _ask_norm() {
   printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -d '`*"' \
     | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/[.,;:]+$//; s/[[:space:]]+\(.*$//; s/^(the|a|an)[[:space:]]+//; s/[[:space:]]+(role|seat|hat)$//'
 }
 PRINCIPAL_CMP="$(_ask_norm "$PRINCIPAL_LINE")"
+PRINCIPAL_SPAN="$(_ask_norm "$(printf '%s\n' "$PRINCIPAL_LINE" | sed -n 's/^[^`]*`\([^`]*\)`.*$/\1/p')")"
 ROLE_CMP="$(_ask_norm "$ROLE")"
-if [ "$ROLE_CMP" = "$PRINCIPAL_CMP" ]; then
+if [ "$ROLE_CMP" = "$PRINCIPAL_CMP" ] || [ "$ROLE_CMP" = "$PRINCIPAL_SPAN" ]; then
   kit_refuse 1 ask-role-is-principal \
     "Error: --role $ROLE is this project's declared principal — § Who answers when nobody is watching's \`principal:\` line names the seat that wakes to answer, not the one asking." \
     "Next: if the seat asking is not the principal, re-run with --role naming it. If you ARE the principal's seat, nobody else answers this: decide it yourself and record the ruling in requirements/DECISIONS.md, or stop and hand off to a human."
@@ -403,8 +405,8 @@ fi
 
 # The channel line is prose; lib/pm-field.sh's kit_pm_channel_token reads the path out of it (the
 # same reader check-board.sh's answered-question arm uses), and never guesses one: a line that names
-# no path, or two, is refused. A channel that names a .md file (an earlier kit's form, which PROJECT.md
-# no longer offers) is a FILE to append to; any other path is a directory (kit_pm_channel_class decides).
+# no path, or two, is refused. kit_pm_channel_class says what the path is: a directory, a FILE to append to
+# (an earlier kit's form, which PROJECT.md no longer offers), or nothing that can be read as either.
 CHANNEL_TOKEN="$(kit_pm_channel_token "$CHANNEL_LINE")"
 
 # The channel is a path INSIDE the repository: an absolute one would be re-rooted under it, and a

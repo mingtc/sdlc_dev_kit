@@ -179,12 +179,14 @@ kit_answer_present() {
 #   PROJECT.md asks for a directory, and people write a remark after it ("dev/questions/, one dated file per
 #   question"), so:
 #     - a value that OPENS with a path names that path, and what follows is a remark, unless what follows
-#       offers a second directory ("a/ or b/"): then it names neither;
+#       offers a second path ending in `/` ("a/ or b/"): then it names neither. One with a space in it
+#       ("docs/my questions/") is given back whole too;
 #     - a value that opens with other words names the one directory (a path ending in `/`) it holds, else the
 #       one path it holds; with two of them it names neither;
 #     - a value with no path in it names its first word where that word stands alone (or before a comma or a
-#       parenthesis) or ends in .md, .markdown or .txt.
+#       parenthesis) or ends in .md, .markdown or .txt, and holds no character a path is not read with.
 #   Quotes, backticks, parentheses and closing punctuation around a word are dropped; a URL and `n/a` are no path.
+#   A Markdown link `[text](target)` is read as its target.
 #   scripts/ask.sh (which writes there) and check-board.sh's answered-question arm (which reads there) both call
 #   this, so the two cannot name different places.
 kit_pm_channel_token() {
@@ -195,14 +197,19 @@ kit_pm_channel_token() {
       gsub(/[`"\047)*]+$/, "", f)
       return f
     }
-    function ispath(f) { return f ~ /\// && f !~ /[]<>|?*"`:\\(){}[]/ && f !~ /^[@#]/ && tolower(f) != "n/a" }
-    function isdir(f) { return f ~ /\/$/ || f !~ /\.[^\/]*$/ }
+    function plain(f) { return f !~ /[]<>|?*"`:\\(){}[]/ && f !~ /^[@#]/ }
+    function ispath(f) { return f ~ /\// && plain(f) && tolower(f) != "n/a" }
     function word(f) { f = tolower(f); return f == "or" || f == "and" || f == "else" || f == "then" || f == "also" || f == "&" || f == "+" }
     {
+      while (match($0, /\[[^][]*\]\([^() \t]*\)/)) {
+        a = substr($0, RSTART, RLENGTH - 1); sub(/^[^]]*\]\(/, "", a)
+        $0 = substr($0, 1, RSTART - 1) a substr($0, RSTART + RLENGTH)
+      }
       for (i = 1; i <= NF; i++) c[i] = clean($i)
       if (ispath(c[1])) {
+        if (c[1] !~ /\/$/ && $0 ~ /^[^(,;:]*\/[`"\047]*([.]?|[ \t]*[(,;].*)$/) { print $0; exit }
         for (j = 2; j <= NF && word(c[j]); j++) ;
-        if (j <= NF && (j > 2 || $1 ~ /[,;][`"\047)]*$/) && ispath(c[j]) && isdir(c[j]) && c[j] != c[1]) print $0
+        if (j <= NF && (j > 2 || $1 ~ /[,;][`"\047)]*$/) && ispath(c[j]) && c[j] ~ /\/$/ && c[j] != c[1]) print $0
         else print c[1]
         exit
       }
@@ -212,7 +219,7 @@ kit_pm_channel_token() {
       }
       if (nd == 1) print d
       else if (nd == 0 && np == 1) print p
-      else if (np == 0 && (NF == 1 || $1 ~ /,$/ || $2 ~ /^\(/ || c[1] ~ /\.(md|markdown|txt)$/)) print c[1]
+      else if (np == 0 && plain(c[1]) && (NF == 1 || $1 ~ /,$/ || $2 ~ /^\(/ || c[1] ~ /\.(md|markdown|txt)$/)) print c[1]
       else print $0
       exit
     }'
@@ -232,6 +239,7 @@ kit_pm_channel_class() {
   case "$low" in
     ''|n/a|n/a/|none|nobody) printf 'the question channel (%s) names no path\n' "$tok"; return 1 ;;   # return-class: predicate
     *[[:space:]]*) printf 'the question channel line (%s) names no path, or more than one, so none is read from it\n' "$tok"; return 1 ;;   # return-class: predicate
+    *[]\[\<\>\|\?\*\"\`\(\)\{\}]*) printf 'the question channel (%s) holds a character no path is read with\n' "$tok"; return 1 ;;   # return-class: predicate
     /*|..|../*|*/../*|*/..) printf 'the declared channel (%s) is not a path inside the repository\n' "$tok"; return 1 ;;   # return-class: predicate
     *://*) printf 'the declared channel (%s) is an address, not a path inside the repository\n' "$tok"; return 1 ;;   # return-class: predicate
     */) printf '%s\n' "${tok%/}"; return 0 ;;
