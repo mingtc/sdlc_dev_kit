@@ -1740,6 +1740,7 @@ made_here() {
 #              a file the kit did not change and any other file may hold an edit that no commit has.
 #   removed    an untracked file that was absent before this run, or that the old kit did not ship and holds what this upgrade writes
 #              there. An untracked file the old kit shipped (a project that ignores .claude/) has no copy in git, and is left.
+#              So is the library scripts/config.sh reads, where that file is left for the edit it holds: without it no script starts.
 undo_cmd() {
   local p ours="" added="" tracked wrote news
   tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
@@ -1754,6 +1755,9 @@ undo_cmd() {
     [ -n "$p" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] || continue
     case "$tracked" in *"$NL$p$NL"*) continue ;; esac
     case "$news" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    if [ "$p" = scripts/lib/config-lib.sh ] && grep -qF 'lib/config-lib.sh' "$TGT/scripts/config.sh" 2>/dev/null; then
+      case "$ours " in *" scripts/config.sh "*) ;; *) continue ;; esac
+    fi
     added="$added $(kit_shq "$p")"
   done < <( { printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"}
       [ ! -f "$OLD_MAN" ] || printf '%s\n' "$JOINED" | awk -F'\t' '$1 != "" && $2 != "-" && $3 == "" { print $1 }'; } | LC_ALL=C sort -u )
