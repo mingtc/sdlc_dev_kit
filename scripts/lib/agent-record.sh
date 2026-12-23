@@ -51,7 +51,7 @@
 #     the card's `## QA Verdict` section; the card is <card-root>/<column>/<card-id>-*.md, found by
 #     id in each tree (<card-root> defaults to `progress`; a slice's is
 #     `progress/subtasks/<parent>`). When the verdict commit has no single recorded identity, or a
-#     code commit has none in the namespace the verdict's is read in, nothing can be compared: it prints `AGENT_CHECK: UNRUNNABLE — <why>` and REFUSES (kit_refuse 1
+#     code commit has none in the namespace the verdict's is read in, or the match is git's alone while the harness recorded an agent on one of these commits (cause `legs`), nothing can be told: it prints `AGENT_CHECK: UNRUNNABLE — <why>` and REFUSES (kit_refuse 1
 #     agent-check-unrunnable, the id on the Error line, a Next by cause and the override). Never a pass. A commit whose
 #     git record says `session=unstable` is unrecorded here, never a second agent. The override is the 8th argument, the
 #     reason of `--unchecked "<reason>"`: the landing goes on, prints `AGENT_CHECK: UNCHECKED — <reason>` and sets
@@ -311,7 +311,7 @@ _kit_agent_unrunnable() {
 kit_agent_landing_check() {
   local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
   local c verdict="" new old v_agents code_agents="" a sha n_code=0 tip shas ns ok vi ci ns_used="" v_used="" unstable_seen=0
-  local bare="" no_claude="" same="" hit="" hit_ids="" wired="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
+  local bare="" no_claude="" same="" hit="" hit_ids="" wired="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths vc vg near="" blind="" redo=""
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
 
   # A SLICE with no commit of its own (worked on its parent's branch, or before any branch exists) has no code to compare the verdict's agent with: said, and not an UNRUNNABLE. A landing is not that: a branch
@@ -366,6 +366,7 @@ kit_agent_landing_check() {
   #   2. else, where the verdict commit has a single Claude record and every code commit has one or more, that namespace decides, and no match is clean;
   #   3. else the git namespace is read on the same terms. It names a session, not a leg: another session is clean, and a match refuses only where no commit here has a Claude record. Where one has, two legs of
   #      that session may be in play, so the match is UNRUNNABLE: a refusal would call two agents one with no way past it, and a pass would let one session's verdict and code through in silence.
+  #      Where the verdict commit has a Claude record, a code commit with one of its own is no match here: 1 has already told its author from the reviewer;
   #   4. else the check is UNRUNNABLE. A git record that says `unstable` is no identity.
   # A CODE COMMIT CLAIMED BY SEVERAL IDENTITIES (two calls running when it appeared) is read as its set of claimants, never as unrecorded: its author is one of them, so a verdict by an identity outside the
   # set is not the author's, and one inside it is refused. Only a commit with NO identity in a namespace sends the check to the next one, so two legs of one session are never read through the git record,
@@ -406,15 +407,27 @@ kit_agent_landing_check() {
     return 0
   fi
   case $'\n'"$code_agents" in *$'\n'"$v_used"$'\n'*)
+    # What each commit's records can tell, for rule 3 and for the route a refusal prints. near: a commit with no Claude record that git may read as the verdict's session; blind: the commits whose git record
+    # cannot be read; no_claude: those the harness recorded no agent for.
+    vc="$(_kit_agent_ids_in "$repo" "$verdict" claude)"; vg="$(_kit_agent_ids_in "$repo" "$verdict" git)"
+    case "$vg" in *$'\n'*|*"session=unstable") vg="" ;; esac
+    ci="$vc"; [ -n "$vc" ] || no_claude="${verdict:0:9}"
+    while IFS= read -r sha; do
+      a="$(_kit_agent_ids_in "$repo" "$sha" git)"
+      case $'\n'"$a"$'\n' in $'\n\n'|*" session=unstable"$'\n'*) blind="${blind}${blind:+ }${sha:0:9}" ;; esac
+      if [ -n "$(_kit_agent_ids_in "$repo" "$sha" claude)" ]; then ci=1; continue; fi
+      no_claude="${no_claude}${no_claude:+ }${sha:0:9}"
+      case $'\n'"$a"$'\n' in *$'\n'"$vg"$'\n'*) near=1 ;; *) [ -n "$vg" ] || near=1 ;; esac
+    done <<< "$shas"
     if [ "$ns_used" = git ]; then
-      no_claude=""; a=""   # rule 3 above: the commits with a Claude record (a) and those without
-      while IFS= read -r sha; do
-        if [ -n "$(_kit_agent_ids_in "$repo" "$sha" claude)" ]; then a=1; else no_claude="${no_claude}${no_claude:+ }${sha:0:9}"; fi
-      done <<< "$verdict"$'\n'"$shas"
-      if [ -n "$a" ]; then
+      [ -z "$vc" ] || [ -n "$near" ] || return 0
+      if [ -n "$ci" ]; then
         _kit_agent_unrunnable "$repo" "the QA verdict commit ${verdict:0:9} and code on the branch (tip $tip) came from one session, as git recorded it ($v_used), and git cannot tell two agents of a session apart; the harness recorded an agent for some of these commits and none for: $no_claude." legs "$unchecked"
         return 0
       fi
+    elif [ -n "$no_claude" ] && [ -n "$near$blind" ]; then
+      # An agent dispatched from this session would pass rule 1 and meet rule 3 or 4, a second refusal after a whole re-review, so the route names only what gets past both.
+      redo="have a fresh session, or a terminal that made none of these commits, re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. Not an agent dispatched from this session: the harness recorded no agent for $no_claude, so git's record is read, and that agent shares this session's.${blind:+ The re-run will then need --unchecked \"<reason>\", because git has no usable record of $blind.} --unchecked does not waive this refusal."
     fi
     # The first code commit the verdict's identity claimed, and everyone who claimed it; and every other one it claimed (hits), so a re-walk
     # that answers the first is not refused again on the next.
@@ -451,7 +464,7 @@ kit_agent_landing_check() {
         "       Two calls were running when that commit was made, so each claimed it, and its author is one of them; a verdict by any of them may be the author's. The checker must not be the author.")
       [ "$nh" -le 1 ] || mc+=("       $v_used claimed $nh code commits on the branch in all: $hits; the agent that re-walks must have run during none of them.")
       kit_refuse 1 qa-verdict-same-agent "${mc[@]}" \
-        "Next: ${ev_lead}have an agent whose calls did not run while ${hits} $([ "$nh" -le 1 ] && echo was || echo were) made (a fresh dispatched QA agent, or a fresh session) re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. --unchecked does not waive this." \
+        "Next: ${ev_lead}${redo:-have an agent whose calls did not run while ${hits} $([ "$nh" -le 1 ] && echo was || echo were) made (a fresh dispatched QA agent, or a fresh session) re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. --unchecked does not waive this.}" \
         ${ev_alt:+"$ev_alt"} \
         "       NOTHING WAS CHANGED."
     fi
@@ -471,7 +484,7 @@ kit_agent_landing_check() {
     kit_refuse 1 qa-verdict-same-agent \
       "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip): $v_used." \
       "       The checker must not be the author." \
-      "Next: ${ev_lead}have a different agent — a dispatched QA agent, or a fresh session — re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk (the check reads the NEWEST commit that changed that section), then re-run the command that refused." \
+      "Next: ${ev_lead}${redo:-have a different agent — a dispatched QA agent, or a fresh session — re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk (the check reads the NEWEST commit that changed that section), then re-run the command that refused.}" \
       "      Re-committing this table under the same agent and session changes nothing; if no other agent is available, stop and hand off." \
       ${ev_alt:+"$ev_alt"} \
       "       NOTHING WAS CHANGED." ;;

@@ -62,7 +62,8 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   1. the verdict's identity in the Claude record of any one code commit: refused, whatever the other commits lack;
   2. else, a Claude record on the verdict commit and on every code commit: that record decides, and the landing goes on;
   3. else the git record. Another session: the landing goes on. The same session: refused where none of these commits has a
-     Claude record, and UNRUNNABLE where one has;
+     Claude record, and UNRUNNABLE where one has. Under a verdict with a Claude record, a code commit with one of its own does
+     not count here: 1 has already told its author from the reviewer;
   4. a commit the record being read does not hold, or holds as `unstable`: UNRUNNABLE.
 
   *Why:* the git record names a session, not an agent. Where the Claude record shows agents at work, a match in it may be two
