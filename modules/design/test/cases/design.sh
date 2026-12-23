@@ -4969,6 +4969,12 @@ case_a_design_pin_must_be_a_commit_the_trunk_holds_at_landing_and_a_local_only_p
   _dm_land "a (UI) AC commented out"; trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
   _dm_hook_rows
   [ "$rc" -eq 0 ] || cf "(a4) the rows check asks a row for an AC in a comment (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # (a6) nor for an AC-shaped line below the verdict table, a scope list's or a plan's: the core reads no AC there, and refuses a row for one
+  cp "$SB_TMP/sound.md" "$card"
+  printf '\n## Scope notes\n\n- [ ] AC7 — the page shows a badge (UI)\n\n## Plan notes\n\n- [ ] Task1 — build the page (UI)\n' >> "$card"
+  _dm_land "AC-shaped lines below the table"; trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+  _dm_hook_rows
+  [ "$rc" -eq 0 ] || cf "(a6) the rows check asks a row for a line below the verdict table (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   # (a5) a card that pins a screen, with no (UI) AC and no design row: a CRLF one is refused as the LF one is
   for x in lf crlf; do
     grep -v -e '^| AC2 |' -e '^- \[ \] AC2 ' "$SB_TMP/sound.md" > "$card"; [ "$x" = lf ] || perl -pi -e 's/\n/\r\n/' "$card"
@@ -5212,13 +5218,13 @@ a line after the quote line that ended an item's fence is out of the quote|- i\n
 ROWS
   # (c2c) a pair of fence lines inside a comment is an example, so an AC between them is none; a lone one hides nothing. An AC a comment
   # hides is none, and a closed comment in front of an AC's box or its separator hides only itself: the (UI) ACs the module reads, and the
-  # core's beside them where the row says so (the core does not ask for the tag)
+  # core's beside them where the row says so (the core does not ask for the tag), cut at the '## QA Verdict' line as kit_qa_verdict_check cuts it
   while IFS='|' read -r lz lzt cm core; do
     lzt="${lzt//F/\`\`\`}"; printf -- "${lzt//AC/- [ ] AC}" > "$cf2"
     _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(' '.join(sorted(a for a, _ in m.card_facts(open('$cf2').read())[0])))"
     [ "$_dm_out" = "$cm" ] || cf "(c2c) $lz: the module reads the ACs '$_dm_out', want '$cm'"
     [ "$core" = core ] || continue
-    c_ids="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; _qav_ac_ids "$(cat "$1")"' _ "$cf2" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+    c_ids="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; _qav_ac_ids "$(LC_ALL=C awk "/^## QA Verdict[[:space:]]*\$/{exit} {print}" "$1")"' _ "$cf2" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
     [ "$c_ids" = "$cm" ] || cf "(c2c) $lz: the core reads the ACs '$c_ids', want '$cm'"
   done <<'ROWS'
 a lone fence line in a comment above the ACs|<!-- paste it under\nF\n-->\n\nAC1 — (UI) a\nAC2 — (UI) b\n|AC1 AC2|core
@@ -5237,6 +5243,10 @@ a closed comment before the separator|AC1 <!-- was B3 -->— (UI) a\n|AC1|core
 an AC behind the comment that ends on its line|<!-- b\n-->AC1 — (UI) a\n|AC1|core
 a tag in a comment is no tag|AC1 — the API answers <!-- not (UI) -->\nAC2 — (UI) b\n|AC2|
 a comment nothing closes, mid-line|AC1 — (UI) a <!-- b\nAC2 — (UI) c\n|AC1 AC2|core
+an AC-shaped line of a scope list below the table|AC1 — (UI) a\n\n## QA Verdict\n\n## Out of Scope\n\nAC7 — the page shows a badge (UI)\n|AC1|core
+a task of a plan below the table|AC1 — (UI) a\n\n## QA Verdict \n\n## Spec / Plan\n\n- [ ] Task1 — build the page (UI)\n|AC1|core
+a heading that only starts like the table's|AC1 — (UI) a\n### QA Verdict\nAC2 — (UI) b\n## QA Verdict (old)\nAC3 — (UI) c\n|AC1 AC2 AC3|core
+the table's heading in a comment, which the core stops at too|AC1 — (UI) a\n<!--\n## QA Verdict\n-->\nAC2 — (UI) b\n|AC1|core
 ROWS
   # (c2d) the (UI) AC a card's fence hides, as hidden_ac names it: fence line, id, AC line and the Next; then the text with that Next done word
   # for word, where the AC must be read (a finding that is only gone would leave it unjudged). none: an example a fence holds whole
@@ -5260,6 +5270,8 @@ a shorter fence is its own|<div>\nF`\n\nF\nAC9 — (UI) x\nF\n|none|
 an example in a closed fence is none|F\nAC9 — (UI) x\nF\n|none|
 an example in a comment, above a fence never closed|<!--\nF\nAC9 — (UI) x\nF\n-->\nF\ny\n|none|
 a fence line and an AC in a comment a tag above it holds|<div>\n<!--\n\nF\nAC9 — (UI) x\n|none|
+an AC-shaped line in a fence below the table|AC1 — (UI) a\n\n## QA Verdict\n\nF\nAC7 — (UI) b\n|none|
+a fence that closes only below the table|F\nAC1 — (UI) a\n\n## QA Verdict\n\nF\n|1 AC1 2 close the fence before line 2|F\nF\nAC1 — (UI) a\n\n## QA Verdict\n\nF\n
 a closed comment before the box of an AC a fence hides|F\nx\n<!-- was B3 -->AC1 — (UI) a\n|1 AC1 3 close the fence before line 3|F\nx\nF\n<!-- was B3 -->AC1 — (UI) a\n
 a fence never closed|- a\n  F\nAC1 — (UI) a\nF\nAC2 — (UI) b\n|4 AC2 5 close the fence before line 5, or, if that AC is an example's, close the one opened on line 2|- a\n  F\nAC1 — (UI) a\nF\nF\nAC2 — (UI) b\n
 a closing line indented too far, a later one closes|F\nx\n\tF\nAC1 — (UI) a\n\nF\ny\nF\n|1 AC1 4 indent line 3 as the fence's opening line is|F\nx\nF\nAC1 — (UI) a\n\nF\ny\nF\n
