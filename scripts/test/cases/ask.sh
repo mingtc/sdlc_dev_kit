@@ -312,6 +312,14 @@ case_ask_principal_phrase_is_normalised() {
     grep -q 'refusal=ask-role-is-principal' "$SB_TMP/rec-$n"/*.tsv 2>/dev/null \
       || cf "principal '$phrase': no refusal=ask-role-is-principal record: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
   done
+  # The same seat as a person fills the line without the span: quoted, with a remark in parentheses or in a comment.
+  for phrase in '"PM"' '`"PM"`' 'PM <!-- wakes at 9 -->' '`PM` <!-- wakes at 9 -->' 'the PM (Sam)' '**PM** (Sam), see `process/MANUAL.md`'; do
+    n=$((n+1))
+    printf '# PROJECT.md\n\n- **`principal:`** %s\n- **Their channel:** `dev/questions/`\n' "$phrase" > "$SB_WORK/PROJECT.md"
+    out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role PM "q?" --default "d" 2>&1 )"; rc=$?
+    { [ "$rc" -ne 0 ] && grep -q 'refusal=ask-role-is-principal' "$SB_TMP/rec-$n"/*.tsv 2>/dev/null; } \
+      || cf "--role PM against the principal line '$phrase' was not refused as the principal (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
+  done
   [ -z "$(find "$SB_WORK/dev" -type f -name '*-ask.md' 2>/dev/null)" ] || cf "a question file was written by a refused ask"
 
   # THE CONTROLS: a different asker against the phrase, and a principal that names no seat.
@@ -360,6 +368,72 @@ case_ask_channel_stays_inside_the_repository() {
   case "$out" in *appended*) : ;; *) cf "--help does not say a channel that names a file has each question appended" ;; esac
 
   finish "ask.sh refuses an absolute or '..' channel (ask-channel-unusable) without writing anywhere, still files into dev/questions/, and --help says a channel naming a file has each question appended"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE CHANNEL LINE IS READ AS PROJECT.md SAYS TO WRITE IT, AND NEVER GUESSED. A directory inside the repository, in
+# backticks or not, with a remark after it. Each row writes the line, asks once, and says where the question must be: in a new
+# file under a directory, at the end of a file, or nowhere, with ask-channel-unusable and a line to copy in the Next.
+#   d <dir>  one new *-ask.md in <dir>;  f <file>  appended to <file>;  x  refused, and no file in the tree changed.
+# =============================================================================
+case_ask_channel_line_is_read_as_project_md_writes_it_and_never_guessed() {
+  cf_reset
+  make_sandbox
+  [ -x "$SB_WORK/scripts/ask.sh" ] || _fixture_die "case_ask_channel_line_is_read_as_project_md_writes_it_and_never_guessed: scripts/ask.sh is not in the sandbox or not executable"
+  local out rc row want line n=0 at before after made
+  mkdir -p "$SB_WORK/docs/here" "$SB_WORK/notes"
+  printf '#!/bin/sh\n# a script of the project\necho run\n' > "$SB_WORK/scripts/move-issue.sh"
+  printf 'keep\n' > "$SB_WORK/docs/here/keep.txt"
+  printf '# Notes\n\nProse a person wrote.\n' > "$SB_WORK/notes/prose.md"
+  printf '# Questions\n\n<!-- each question is appended below -->\n' > "$SB_WORK/notes/empty-questions.md"
+  printf '# Question from Dev\n\n**Question:** old?\n\n**To answer:** add it below.\n' > "$SB_WORK/notes/questions.md"
+  _tree_sum() { ( cd "$SB_WORK" && find . -path ./.git -prune -o -type f ! -name PROJECT.md ! -path './.progress-records/*' -exec cksum {} + | LC_ALL=C sort ); }
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    want="${row%%|*}"; line="${row#*|}"; n=$((n+1)); at="${want#? }"
+    printf '# PROJECT.md\n\n- **`principal:`** `Sam`\n- **Their channel:** %s\n' "$line" > "$SB_WORK/PROJECT.md"
+    before="$(_tree_sum)"
+    out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role Dev "q$n?" --default "d" 2>&1 )"; rc=$?
+    after="$(_tree_sum)"
+    case "$want" in
+      d*) made="$(find "$SB_WORK/$at" -type f -name '*-ask.md' 2>/dev/null | wc -l | tr -d ' ')"
+          { [ "$rc" -eq 0 ] && [ "$made" = 1 ]; } || cf "'$line': want one question file in $at/, got $made (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+          find "$SB_WORK" -path "$SB_WORK/.git" -prune -o -type f -name '*-ask.md' -exec rm -f {} + ;;
+      f*) { [ "$rc" -eq 0 ] && grep -qF "q$n?" "$SB_WORK/$at" 2>/dev/null; } || cf "'$line': the question was not appended to $at (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;;
+      x)  { [ "$rc" -ne 0 ] && grep -q 'refusal=ask-channel-unusable' "$SB_TMP/rec-$n"/*.tsv 2>/dev/null; } \
+            || cf "'$line': not refused with ask-channel-unusable (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+          printf '%s\n' "$out" | grep -F 'Next:' | grep -F -- '- **Their channel:** `dev/questions/`' >/dev/null || cf "'$line': the Next shows no line to write"
+          [ "$before" = "$after" ] || cf "'$line': refused, and the tree changed" ;;
+    esac
+  done <<'ROWS'
+d dev/questions|`dev/questions/`
+d dev/questions|dev/questions/ (one file per question, see `scripts/move-issue.sh`)
+d dev/questions|dev/questions/, one dated file per question
+d dev/questions|`dev/questions/` and `scripts/move-issue.sh` lands them
+d dev/questions|"dev/questions/" <!-- Sam reads docs/here/ too -->
+d dev/questions|one file per question in `dev/questions/`, landed with `scripts/move-issue.sh`.
+d docs/questions|`docs/questions`
+d docs/questions|docs/questions
+d docs/here|docs/here
+d docs/here|the docs/here directory
+d notes|notes
+f notes/questions.md|`notes/questions.md`
+f notes/empty-questions.md|notes/empty-questions.md
+f notes/new.md|notes/new.md
+x|dev/questions/ or docs/here/
+x|`dev/questions/` or `docs/here/`
+x|either `dev/questions/` or `docs/here/`
+x|`scripts/move-issue.sh`
+x|see `scripts/move-issue.sh`
+x|notes/prose.md
+x|questions
+x|DECLARED NONE
+x|n/a
+x|the team's chat room
+x|https://chat.example.com/room/
+ROWS
+  finish "ask.sh reads the channel line as PROJECT.md writes it: the directory it opens with, in backticks or not, with a trailing slash or not and any remark after it, or the one directory it holds; it refuses a line that names two directories, none, a bare name that is not here or an address, never appends to a file that holds no question, and shows the line to write"
   teardown
 }
 

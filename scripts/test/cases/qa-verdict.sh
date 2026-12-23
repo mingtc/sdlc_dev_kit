@@ -2849,6 +2849,18 @@ case_finish_pr_qa_verdict_ruling_is_refused_where_the_channel_is_one_file() {
   for id in "$idq1" "$idq2"; do seed_branch "$id" work "CHANGE$id.txt"; done
   _qvr_refused_one_file q1 "$idq1"
   _qvr_refused_one_file q2 "$idq2"
+  teardown
+  # (r) a line that names two directories names no channel: the row is refused for that, though its file sits in the first of them
+  make_sandbox
+  id="$SB_PREFIX-866"; seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"
+  mkdir -p "$SB_WORK/dev/questions"
+  printf '# PROJECT.md\n\n- **`principal:`** `owner`\n- **Their channel:** `dev/questions/` or `docs/questions/`\n' > "$SB_WORK/PROJECT.md"
+  _qvr_q "$id" text > "$SB_WORK/dev/questions/a-ask.md"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$id-card.md" ruling "dev/questions/a-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/dev/questions/a-ask.md")"
+  publish_sandbox; seed_branch "$id" work "CHANGE$id.txt"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-r" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
+  _qva_refused r "$id" qa-verdict-pointer-unresolved "$out" "$rc" "$SB_TMP/rec-r"
+  case "$out" in *"names no path, or more than one"*) : ;; *) cf "(r) the refusal does not say the channel line names two: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   finish "a ruling row cited from a project whose declared channel is a single file is refused, whichever question of the file is answered and wherever the one appended answer sits (the second question's card is not given the first's answer), with the channel named as one file and a directory channel named as the route"
   teardown
 }

@@ -1736,7 +1736,8 @@ else
   #     most real blanks in the shipped sheet sit inside them.
   # Limits: an adopter's own lone `<input.csv>` span still counts (the lone-span hint names it and
   # its two rewrites, since an adopted tree holds no pristine copy of the sheet to tell its blanks by); `<host>:<port>` in one span
-  # does not; a span wrapped across lines is not seen as one.
+  # does not. A blank wrapped over lines is one blank, as far as its paragraph, list item or quote goes
+  # (a blank line, a heading, a table row, a fence or a new item ends it); one wrapped past that is not seen.
   g_pm="$CB_TREE/PROJECT.md"
   g_fill_state=""
   if [ ! -f "$g_pm" ]; then
@@ -1778,6 +1779,17 @@ else
         }
         return out rest
       }
+      # A paragraph, a list item, a quote, a heading or a table row is read as one line, since a blank and a code span may
+      # each be wrapped inside it, and neither runs past its end.
+      function flush() { if (open) print spans(joined); open = 0; joined = "" }
+      function emit(line,   one) {
+        one = (line ~ /^[ \t]*#+[ \t]/ || line ~ /^[ \t]*[|]/)
+        if (one || line ~ /^[ \t]*$/ || line ~ /^[ \t]*([-*+]|[0-9]+[.)])[ \t]/ || (line ~ /^ ? ? ?>/) != quoted) flush()
+        if (open && quoted) sub(/^ ? ? ?>[ \t]?/, "", line)
+        else if (!open) quoted = (line ~ /^ ? ? ?>/)
+        joined = open ? joined " " line : line; open = 1
+        if (one) flush()
+      }
       # FENCES ARE MATCHED BY SHAPE, NEVER TOGGLED. An opener: up to 3 spaces, then 3+ of one
       # char; a backtick opener whose info string holds a backtick is an inline span instead.
       # A closer: the SAME char, AT LEAST as long, nothing after it. Anything else inside is code.
@@ -1813,12 +1825,12 @@ else
         }
         if (wasinc && !left) next
         if (fence) { if (fence_close(line)) fence = 0; else held[++nh] = line; next }
-        if (fence_open(line)) { fence = 1; nh = 0; next }
-        print spans(line)
+        if (fence_open(line)) { flush(); fence = 1; nh = 0; next }
+        emit(line)
       }
       # A FENCE STILL OPEN AT END OF FILE HIDES NOTHING: its lines are read as prose, so a
       # blank after a broken fence still counts. The error runs toward a red, never a clean.
-      END { if (fence) for (k = 1; k <= nh; k++) print spans(held[k])
+      END { if (fence) for (k = 1; k <= nh; k++) emit(held[k]); flush()
       }' "$g_pm" 2>/dev/null)" && g_read=ok || g_read=""
     # An unread sheet is not a clean one: the count is taken only from a reading that completed.
     g_blanks="$(printf '%s\n' "$g_text" | grep -oE '<[a-z][^<>]*>' | grep -v '://' | wc -l | tr -d ' ')"
@@ -2689,8 +2701,8 @@ echo
 echo "[n] kit-feedback line (reports only — a missing line is reported, never refused, and never changes the verdict below unless it could not run) — $(cb_src):"
 n_set=""
 cb_rd_begin
-[ -f "$CB_TREE/PROJECT.md" ] && n_set="$(cb_awk 'match($0, /^[[:space:]]*[-*][[:space:]]*`?kit-feedback:[[:space:]]*[A-Za-z]+/) {
-    v = substr($0, RSTART, RLENGTH); sub(/.*kit-feedback:[[:space:]]*/, "", v); print v; exit }' "$CB_TREE/PROJECT.md" 2>/dev/null || true)"
+[ -f "$CB_TREE/PROJECT.md" ] && n_set="$(cb_awk 'match($0, /^[[:space:]]*[-*+][[:space:]]*[`"*_]*kit-feedback[`"*_]*:[`"*_[:space:]]*[A-Za-z]+/) {
+    v = substr($0, RSTART, RLENGTH); sub(/.*:[^A-Za-z]*/, "", v); print tolower(v); exit }' "$CB_TREE/PROJECT.md" 2>/dev/null || true)"
 if cb_rd_dead; then
   cb_rd_say "      "
 else
@@ -3288,9 +3300,13 @@ else
   else
     cb_rd_begin
     # the row's command: ./scripts/run-it.sh when any code span of its second cell names it (the template's shape,
-    # `<run command>`; unattended: `./scripts/run-it.sh`), else the cell's first code span
-    w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t]*Run it[ \t]*$/ { c = $3; f = ""
+    # `<run command>`; unattended: `./scripts/run-it.sh`), else the cell's first code span, else the cell's own words
+    # up to a semicolon or a parenthesis. The label may be bold. "None" and "N/A", in a span or not, are none.
+    w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t*_]*Run it[ \t*_]*$/ { c = $3; f = ""; b = c
+      gsub(/[*]/, "", b); sub(/[;(].*$/, "", b); gsub(/^[ \t_]+/, "", b); gsub(/[ \t_]+$/, "", b)
       while (match(c, /`[^`]+`/)) { s = substr(c, RSTART + 1, RLENGTH - 2); c = substr(c, RSTART + RLENGTH); if (f == "") f = s; if (s == "./scripts/run-it.sh") { f = s; break } }
+      if (f == "") f = b
+      if (tolower(f) ~ /^(none|n\/a|-|—)([^A-Za-z0-9].*)?$/) f = "none"
       print f; exit }' "$CB_TREE/PROJECT.md")"
     # w_allows <command>: prints yes when an allow rule of the profile covers it (an awk that exits non-zero is a failed reader)
     w_allows() {
