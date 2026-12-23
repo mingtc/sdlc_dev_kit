@@ -871,9 +871,13 @@ case_runner_qa_leg_lands_only_on_a_recorded_signoff() {
       out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ",\"signoff\":\"$sig\"")" 2>&1)"
       _so_has "$out" '"ok":true' || cf "$r refused signoff=$sig, a documented value: $(printf '%s' "$out" | cut -c1-200)"
       _so_has "$out" "$LAND" || cf "$r: signoff=$sig and the QA brief no longer tells the leg to land ($LAND) — the gate would hold every landing"
+      [ "$r" != wave-runner.js ] || _so_has "$out" "$LAND --worktree /tmp/wt-qa-ZZ-1 FROM THE MAIN REPO DIR" || cf "$r: signoff=$sig and a worktree leg's landing names no --worktree, so it would detach the main checkout, the other leg's"
       _so_has "$out" 'copy its POST_MERGE_GATE: word into post_merge_gate' || cf "$r: signoff=$sig and the landing brief does not tell the leg to copy the POST_MERGE_GATE: line into post_merge_gate, the field the halt reads"
       _so_has "$out" "$HELD" && cf "$r: signoff=$sig and the QA brief still carries the hold"
     done
+    # a leg in the main checkout has no worktree to name
+    out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ',"signoff":"recorded"' | sed 's/,"worktreeMode":"self"//')" 2>&1)"
+    _so_has "$out" "$LAND --worktree" && cf "$r: a leg in the main checkout is told to land with --worktree"
     # a value outside the two is refused by name, before any agent starts
     out="$(node "$stub" "$wf/$r" "$(_so_args "$r" ',"signoff":"approved"')" 2>&1)"
     { _so_has "$out" '"ok":false' && _so_has "$out" '"briefs":0' && _so_has "$out" 'signoff'; } \
@@ -3534,7 +3538,7 @@ case_set_models_list_changes_nothing() {
 #   (unmoved)  ladder rows in orchestrator.md § Model & effort contract beside a filled home: ladder-unmoved, naming both
 #              files, so two tables never both stand; with no home as well, the Next: restores process/MODELS.md first;
 #   (runners)  --runners reads no ladder, and writes the runners with the home missing.
-# RED FIRST: set-models.sh reads orchestrator.md's table, so (missing) and (empty) write it and (unmoved) writes it too.
+# (missing), (empty) and (unmoved) fail on a set-models.sh that reads orchestrator.md's table, which writes in all three.
 # =============================================================================
 case_set_models_refuses_a_missing_or_unmoved_ladder_home() {
   cf_reset
@@ -3589,6 +3593,10 @@ SM_HOME_ROWS
   # (runners) the runner fallback is no ladder row: it is written with the home missing.
   rm -rf "$SB_WORK" && cp -R "$base" "$SB_WORK" && rm -f "$SB_WORK/process/MODELS.md"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --runners --model m-r --effort high 2>&1 )"; rc=$?
+  for n in wave-runner.js tranche-runner.js; do
+    [ -f "$base/.claude/workflows/$n" ] || continue
+    grep -q "'m-r'" "$SB_WORK/.claude/workflows/$n" || cf "(runners) --runners with no process/MODELS.md did not write m-r into $n: $(grep defaultModel "$SB_WORK/.claude/workflows/$n" | tr '\n' '|')"
+  done
   [ "$rc" -eq 0 ] || cf "(runners) --runners with no process/MODELS.md exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   finish "$L"
   teardown

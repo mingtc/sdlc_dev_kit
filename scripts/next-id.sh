@@ -46,6 +46,7 @@ case "${1:-}" in
 esac
 
 CONFIG="$ROOT/scripts/config.sh"
+kit_config_loads "$CONFIG"
 if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
   kit_refuse 1 config-seam-missing \
     "Error: scripts/config.sh is missing." \
@@ -56,8 +57,7 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       board only finds out at the first move." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree that HAD it." \
     "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on" \
-    "       (This check sees ABSENCE only — an unsourceable file aborts before this message.)"
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on"
 fi
 if [ -z "${ISSUE_PREFIX:-}" ]; then
   kit_refuse 1 prefix-empty \

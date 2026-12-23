@@ -12,7 +12,7 @@
 #   ./scripts/test/run.sh --list   # print the case names, one a line, and run nothing; cases held in a pack are counted, not listed
 #   UNPACK FIRST: the whole list and --core need ./scripts/pack.sh unpack --all, since a case held in a pack does not run.
 #   A SELECTED RUN IS A PARTIAL RUN, AND IS NEVER A GREEN FULL RUN: it prints a `partial:` line, exits 1 when a
-#   selected case FAILs and exits 3 (never 0) when every selected case passed. Exit 0 is the full list's alone.
+#   selected case FAILs and exits 3 (never 0) when none did, a case that SKIPped or was N/A included (the summary counts them). Exit 0 is the full list's alone.
 #   A name that is not a defined case refuses the run (exit 2) before anything runs. The selection is applied
 #   after the case-list check, so the full run is the same run it always was. Every run prints each case's
 #   seconds in `case-seconds:` lines after its outcome table, and the whole run's in `run-seconds:`.
@@ -24,7 +24,7 @@
 #                                  # and every order of enabling, not the bounded set (lib/modules.sh)
 #
 # A full run exits 0 when no case FAILs and 1 when any does (a selected run is a partial run, above: 3 when
-# every selected case passed), printing a summary at the end of four outcomes: PASS, FAIL, SKIP, and
+# no selected case failed), printing a summary at the end of four outcomes: PASS, FAIL, SKIP, and
 # N/A-on-lived-tree — a case whose subject (a shipped file) is gone from a tree that finished day one. N/A is
 # expected only on an adopted tree, and the four add up to the number of cases run (every case defined, on a full run).
 #
@@ -865,7 +865,7 @@ SEL_UNKNOWN_EOF
     for _n in $_sel_names; do [ "$_c" = "$_n" ] && { _sel_cases+=("$_c"); break; }; done
   done
   CASES=("${_sel_cases[@]}")
-  PARTIAL="partial: ${#CASES[@]} of $_total_cases case(s) selected by $SEL_VIA — this is NOT a full run; exit 3 means every selected case passed, exit 0 is the full list's alone."
+  PARTIAL="partial: ${#CASES[@]} of $_total_cases case(s) selected by $SEL_VIA — this is NOT a full run; exit 3 means no selected case failed (the summary counts the SKIPs and N/As), exit 0 is the full list's alone."
   echo "$PARTIAL"
   echo
 fi

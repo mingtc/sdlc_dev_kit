@@ -680,10 +680,10 @@ _gl_fake_ps() {   # <dir> — a ps in <dir> answering `-o ppid=,lstart=,comm= -p
 last=""; for a in "$@"; do last="$a"; done
 awk -F'|' -v p="$last" -v mode="$*" '$1 == p { if (mode ~ /etime/) print $4; else print $2 " " $3 " " $5; found = 1 } END { exit !found }' "$GL_TABLE"
 GLPS
-  chmod +x "$1/ps"
+  chmod +x "$1/ps"; echo mid-for-the-self-test > "$1/mid"   # the machine's id, planted: a container may have none, and the key is then rightly unstable
 }
 _gl_key() {   # <start pid> — the lineage key for the chain beginning there, from $GL_TABLE through the fake ps
-  KIT_AGENT_PS="$SB_TMP/glps/ps" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key "$2"' _ "$REAL_SCRIPTS/lib/agent-record.sh" "$1" 2>/dev/null
+  KIT_AGENT_PS="$SB_TMP/glps/ps" KIT_AGENT_MACHINE_ID_FILES="$SB_TMP/glps/mid" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key "$2"' _ "$REAL_SCRIPTS/lib/agent-record.sh" "$1" 2>/dev/null
 }
 case_the_lineage_key_names_the_nearest_session_ancestor_and_is_unstable_where_it_cannot_be_trusted() {
   cf_reset
@@ -1023,7 +1023,7 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(ii) code claimed by dev-1 and dev-2, verdict by dev-2: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"one of the identities that claimed code commit ${code:0:9}"*"agent=dev-1 session=sess-1;agent=dev-2 session=sess-1"*) : ;;
-    *) cf "(ii) the refusal does not name the commit and its claimants: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+    *) cf "(ii) the refusal does not name the commit and its claimants: $(printf '%s' "$AG_OUT" | grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
   case "$AG_OUT" in *"as git recorded it"*) cf "(ii) the claimant set was read through the git record" ;; esac
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(ii) the card left dev_complete/ on a refused landing"
   case "$AG_OUT" in *"code commits on the branch in all"*) cf "(ii) one claimed commit is reported as several" ;; esac
@@ -1040,9 +1040,9 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(iv) two claimed commits, verdict by dev-2: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"claimed code commit ${newer:0:9}"*"2 code commits on the branch in all: ${newer:0:9}, ${older:0:9}"*) : ;;
-    *) cf "(iv) the refusal does not name both claimed commits: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F -v 'NOTHING' | head -4 | tr '\n' '|' | cut -c1-400)" ;; esac
+    *) cf "(iv) the refusal does not name both claimed commits: $(printf '%s' "$AG_OUT" | grep -F -v 'NOTHING' | head -4 | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$AG_OUT" in *"Next:"*"${newer:0:9}, ${older:0:9} were made"*) : ;;
-    *) cf "(iv) the Next does not ask for an agent that ran during neither commit: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
+    *) cf "(iv) the Next does not ask for an agent that ran during neither commit: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
   teardown
   id="$SB_PREFIX-1823"
   _ag_setup "$id"
@@ -1053,7 +1053,7 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(iii) one session behind a code commit and a verdict with git records alone: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"Claude hooks are wired here"*"carry no Claude record: "*"${code:0:9}"*) : ;;
-    *) cf "(iii) a wired project's git-record Next does not say so and name the code commit with no Claude record: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
+    *) cf "(iii) a wired project's git-record Next does not say so and name the code commit with no Claude record: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
   case "$AG_OUT" in *"copy .claude/settings.json.example"*) cf "(iii) a wired project is told to wire the Claude hooks" ;; esac
   teardown
   finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants and every commit it claimed, and a wired project's git-record refusal names the commit with no Claude record instead of telling it to wire the hooks"
@@ -1094,18 +1094,18 @@ _sm_recs() {   # <want> — the control that a row planted what it says: per bra
 }
 _sm_refused() {   # <row> <text the refusal must hold>
   [ "$AG_RC" -eq 1 ] || cf "($1) finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
-  case "$AG_OUT" in *"same agent, in the same session"*|*"one of the identities"*) : ;; *) cf "($1) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
-  case "$AG_OUT" in *"$2"*) : ;; *) cf "($1) the refusal does not hold '$2': $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"same agent, in the same session"*|*"one of the identities"*) : ;; *) cf "($1) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AG_OUT" | grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"$2"*) : ;; *) cf "($1) the refusal does not hold '$2': $(printf '%s' "$AG_OUT" | grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
   case "$AG_OUT" in *"as git recorded it"*) cf "($1) the match was read through the git record" ;; esac
   origin_has_path "progress/dev_complete/$AG_ID-agentcheck.md" || cf "($1) the card left dev_complete/ on a refused landing"
 }
 _sm_unrunnable() {   # <row>
   [ "$AG_RC" -eq 1 ] || cf "($1) finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
-  case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "($1) the refusal is not agent-check-unrunnable: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
-  case "$AG_OUT" in *"Next:"*"separate session or terminal"*"--unchecked"*) : ;; *) cf "($1) the Next does not name a separate session and --unchecked: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "($1) the refusal is not agent-check-unrunnable: $(printf '%s' "$AG_OUT" | grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"Next:"*"separate session or terminal"*"--unchecked"*) : ;; *) cf "($1) the Next does not name a separate session and --unchecked: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
 }
 _sm_route() {   # <row> <the code commit with no Claude record> [unc] — the refusal's Next offers no dispatched agent, names the commit, and with `unc` says the re-run needs --unchecked
-  local next; next="$(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Next:' | head -1)"
+  local next; next="$(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1)"
   case "$next" in *"dispatched QA agent"*) cf "($1) the Next offers a dispatched QA agent, which is refused again" ;; esac
   case "$next" in *"have a fresh session, or a terminal"*"Not an agent dispatched from this session"*"${2:0:9}"*) : ;; *) cf "($1) the Next does not name a fresh session and ${2:0:9}: $(printf '%s' "$next" | cut -c1-400)" ;; esac
   case "${3:-}:$next" in unc:*"will then need --unchecked"*"${2:0:9}"*|:*) : ;; *) cf "($1) the Next does not say the re-run will need --unchecked: $(printf '%s' "$next" | cut -c1-500)" ;; esac
@@ -1121,7 +1121,7 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _ar_call dev-1@sess-1 tu-q _ag_with_session git-3 _ag_qa
   _ag_land
   _sm_refused a "agent=dev-1 session=sess-1"
-  case "$AG_OUT" in *"Next:"*"a dispatched QA agent"*) : ;; *) cf "(a) the Next no longer offers a dispatched agent, whose verdict would land: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"Next:"*"a dispatched QA agent"*) : ;; *) cf "(a) the Next no longer offers a dispatched agent, whose verdict would land: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
   teardown
   _ag_setup "$SB_PREFIX-1839"
   _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
@@ -1134,7 +1134,7 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _sm_rewalk() { git pull -q --ff-only origin "$SB_TRUNK"; awk '/^## QA Verdict/ { print; print ""; print "Re-walked."; next } { print }' "$AG_CARD" > "$SB_TMP/re.md" && cp "$SB_TMP/re.md" "$AG_CARD" && git add "$AG_CARD" && MSG_OK=1 git commit -q -m "[QA] ${AG_ID}: re-walk" && git push -q origin "$SB_TRUNK"; }
   _ar_call qa-9@sess-9 tu-r _ag_with_session git-9 _sm_rewalk
   _ag_land
-  [ "$AG_RC" -eq 0 ] || cf "(a3) the Next's route, a re-walk from a fresh session: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error' | head -1 | cut -c1-300)"
+  [ "$AG_RC" -eq 0 ] || cf "(a3) the Next's route, a re-walk from a fresh session: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | grep -F 'Error' | head -1 | cut -c1-300)"
   teardown
   _ag_setup "$SB_PREFIX-1832"
   _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
@@ -1160,7 +1160,7 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _gr_commit git-1 _ag_qa
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(d) a git-only match beside a commit with no record: finish-pr exited $AG_RC, want 1"
-  case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(d) a partial match in the git record is not UNRUNNABLE: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(d) a partial match in the git record is not UNRUNNABLE: $(printf '%s' "$AG_OUT" | grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
   teardown
   _ag_setup "$SB_PREFIX-1835"; _cl_two_legs "$AG_ID"
   _sm_bare _sm_second
@@ -1200,7 +1200,7 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _sm_recs "0/1 1/1 "
   _ar_call qa-1@sess-1 tu-q _ag_with_session git-1 _ag_qa
   _ag_land
-  [ "$AG_RC" -eq 0 ] || cf "(j) two legs of one session and a commit from another session's terminal: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'Error' | head -1 | cut -c1-300)"
+  [ "$AG_RC" -eq 0 ] || cf "(j) two legs of one session and a commit from another session's terminal: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | grep -F 'Error' | head -1 | cut -c1-300)"
   teardown
   _ag_setup "$SB_PREFIX-1841"
   _ar_call dev-1@sess-1 tu-c _ag_with_session git-2 seed_branch "$AG_ID" agentcheck agentcheck.txt
@@ -1306,7 +1306,7 @@ case_a_merge_commit_is_recorded_in_both_namespaces_and_compared() {
   _mg_git_record "$m" && cf "(v) a git record was written with no library"
   mv "$SB_TMP/agent-record.sh.away" "$SB_WORK/scripts/lib/agent-record.sh"
   # (v-b) a squash merge on top of a recorded merge commit: HEAD does not move, and its git record gains nobody. sq-src is made with plumbing, which writes nothing to HEAD's reflog, so HEAD's
-  #       newest entry is still the merge's `Merge made by` when the squash runs (the state N1 of the review names).
+  #       newest entry is still the merge's `Merge made by` when the squash runs.
   ( cd "$SB_WORK" && export GIT_INDEX_FILE="$SB_TMP/sq-index" && git read-tree "$SB_TRUNK" \
       && git update-index --add --cacheinfo "100644,$(echo s | git hash-object -w --stdin),s.txt" \
       && git branch -q sq-src "$(git commit-tree "$(git write-tree)" -p "$SB_TRUNK" -m "[Dev] sq-src")" ) >/dev/null 2>&1
@@ -1333,7 +1333,7 @@ case_a_merge_commit_is_recorded_in_both_namespaces_and_compared() {
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(vi) an unrecorded merge: finish-pr exited $AG_RC, want the refusal's 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"AGENT_CHECK: UNRUNNABLE"*"code commit ${m:0:9} has no record at all"*) : ;;
-    *) cf "(vi) the UNRUNNABLE reason does not name the unrecorded merge ${m:0:9}: $(printf '%s' "$AG_OUT" | /usr/bin/grep -F 'AGENT_CHECK: UNRUNNABLE' | head -1 | cut -c1-300)" ;; esac
+    *) cf "(vi) the UNRUNNABLE reason does not name the unrecorded merge ${m:0:9}: $(printf '%s' "$AG_OUT" | grep -F 'AGENT_CHECK: UNRUNNABLE' | head -1 | cut -c1-300)" ;; esac
   teardown
   finish "a merge commit is recorded by the Claude hook (the merge only, never what a pull fetched) and by the post-merge githook (never after a fast-forward), so a merge by the code's leg lands under another leg's verdict and one by the verdict's leg is refused; a pull whose arguments hold a colon is recorded the same; post-merge never fails a merge and records nothing for a squash; and a merge no hook saw is named in the UNRUNNABLE reason"
 }
@@ -1422,7 +1422,7 @@ case_a_merge_made_here_is_read_by_the_suffix_of_gits_own_subject_and_a_reset_or_
 case_the_lineage_key_does_not_move_with_the_callers_locale_time_zone_or_hostname() {
   cf_reset
   local L="kit_agent_lineage_key gives one key for one chain whatever TZ, LC_ALL, PATH or environment the caller has, names the machine by a stable id read by absolute path, and is unstable where there is none"
-  local lib="$REAL_SCRIPTS/lib/agent-record.sh" k1 k2 k3 k4 k5 d m1 m2 m3 p1 p2 p3
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" k1 k2 k3 k4 k5 d m1 m2 m3 p1 p2 p3 has=""
   [ -f "$lib" ] || { skp "$L" "scripts/lib/agent-record.sh is absent from this tree"; return; }
   SB_TMP="$(mktemp -d)"; _scratch_register "$SB_TMP"; d="$SB_TMP/glps"; mkdir -p "$d"
   cat > "$d/ps" <<'GLPS'
@@ -1433,7 +1433,7 @@ case "$*" in
   *) awk -F'|' -v p="$last" -v tz="${TZ:-none}" -v lc="${LC_ALL:-none}" '$1 == p { print $2 " Sat " tz " " lc " 15:58:06 2026 " $5 }' "$GL_TABLE" ;;
 esac
 GLPS
-  chmod +x "$d/ps"
+  chmod +x "$d/ps"; echo mid-for-the-self-test > "$d/mid"
   GL_TABLE="$SB_TMP/table"
   cat > "$GL_TABLE" <<'GLT'
 100|101|Mon Dec 14 23:00:00 2026|00:00|git
@@ -1441,16 +1441,22 @@ GLPS
 102|103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
 103|1|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
 GLT
-  k1="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
-  k2="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" TZ=Asia/Tokyo bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
-  k3="$(KIT_AGENT_PS="$d/ps" GL_TABLE="$GL_TABLE" LC_ALL=de_DE.UTF-8 bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k1="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$d/mid" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k2="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$d/mid" GL_TABLE="$GL_TABLE" TZ=Asia/Tokyo bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k3="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$d/mid" GL_TABLE="$GL_TABLE" LC_ALL=de_DE.UTF-8 bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
   [ -n "$k1" ] && [ "$k1" != unstable ] || cf "(a) the baseline chain gave [$k1], want a key"
   [ "$k1" = "$k2" ] || cf "(a) the key moved with TZ: [$k1] [$k2]"
   [ "$k1" = "$k3" ] || cf "(a) the key moved with LC_ALL: [$k1] [$k3]"
   # (b) the machine's name: the same under a bare environment and a short PATH, where a tool named without its directory is not found (ioreg lives in /usr/sbin on macOS)
-  m1="$(/bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  # On a machine with no id all three are empty and the row proves nothing, which the label says. Whether this one has an id is asked
+  # of the machine: the library's own empty answer is also what a library that cannot read one gives.
+  m1="$(env -u KIT_AGENT_MACHINE_ID_FILES -u KIT_AGENT_IOREG /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
   m2="$(env -i /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
-  m3="$(env PATH=/usr/bin:/bin /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  m3="$(env -u KIT_AGENT_MACHINE_ID_FILES -u KIT_AGENT_IOREG PATH=/usr/bin:/bin /bin/bash -c '. "$1"; _kit_agent_machine_id' _ "$lib" 2>/dev/null)"
+  for k5 in /etc/machine-id /var/lib/dbus/machine-id; do [ -s "$k5" ] && [ -r "$k5" ] && has=1; done
+  /usr/sbin/ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | grep IOPlatformUUID >/dev/null && has=1
+  if [ -z "$has" ]; then L="$L — NOT COVERED on this host: row (b), which has no machine id to read"
+  elif [ -z "$m1" ]; then cf "(b) this machine has an id and the library read none"; fi
   [ "$m1" = "$m2" ] || cf "(b) the machine id moved under env -i: [$m1] [$m2] (a hostname stands in for a tool that was not found)"
   [ "$m1" = "$m3" ] || cf "(b) the machine id moved under PATH=/usr/bin:/bin: [$m1] [$m3]"
   # (c) no stable machine id (no id file, no platform tool): the key is unstable, never a name that moves with the network

@@ -170,6 +170,20 @@ kit_refuse_flush() {
   exit "$status"
 }
 
+# kit_config_loads <scripts/config.sh> — called before a script sources the seam: refuses a file that is there and does not
+# load, with the shell's own words, so an edit gone wrong is never reported as a missing file. An absent file is the caller's
+# refusal. It is tried in a subshell because bash 3.2 ends the script inside a `.` that meets a syntax error.
+kit_config_loads() {
+  local err rc
+  [ -f "$1" ] || return 0
+  err="$( { ( . "$1" ) >/dev/null; } 2>&1 )" && return 0
+  rc=$?; [ -n "$err" ] || err="nothing: the file ended with status $rc and printed no error."
+  kit_refuse 1 config-seam-unloadable \
+    "Error: scripts/config.sh is there and does not load, so its values cannot be read (process/contracts/config-seam.md). The shell says:" \
+    "$(printf '%s\n' "$err" | sed 's/^/       /')" \
+    "Next: correct what that names where it stands (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run. Do not take back an older copy of scripts/config.sh: that would discard the edit."
+}
+
 # kit_require_issue_id <id> <what> — refuse (usage, exit 2) an <id> that is not one card's full id:
 # the project's prefix (a letter, then letters and digits), a dash, digits. A bare prefix, or an id with
 # text after its number, would match more than the card named, because the board lookups read `<id>-*.md`.
@@ -185,4 +199,31 @@ kit_require_issue_id() {
     "Error: '$1' is not an issue id — $2 takes one card's full id: the project's prefix, a dash, then digits (for example ABC-012)." \
     "       A bare prefix, or an id with more after its number, would match other cards. Nothing was read or changed." \
     "Next: name the card by its full id (ls progress/*/ lists them) and re-run."
+}
+
+# kit_sq <text>: <text> as one shell word in single quotes, for a command a script prints.
+# kit_shq <text>: the same, bare where no character of it needs quoting. A printed command that carries a path goes through
+# one of the two: a folder's name may hold a space or an apostrophe, and the command is pasted as it is printed.
+kit_sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+kit_shq() { case "$1" in ''|*[!A-Za-z0-9_./+:@%,=-]*) kit_sq "$1" ;; *) printf '%s' "$1" ;; esac; }
+
+# kit_hooks_replaced <root>: what wiring core.hooksPath to scripts/githooks is about to stop, as the text to print once it is wired;
+# nothing where no hook of the project's own is in force. Git runs the hooks of one directory only. Call it BEFORE the config is set.
+kit_hooks_replaced() {
+  local was dir f names=""
+  was="$(git -C "$1" config --get core.hooksPath 2>/dev/null || true)"
+  case "$was" in /dev/null|scripts/githooks|*/scripts/githooks) return 0 ;; esac
+  dir="$(cd "$1" && f="$(git rev-parse --git-path hooks 2>/dev/null)" && cd "$f" 2>/dev/null && pwd -P || true)"
+  if [ -n "$dir" ]; then
+    for f in "$dir"/*; do
+      [ -f "$f" ] && [ -x "$f" ] || continue
+      case "${f##*/}" in *.*|_*) continue ;; esac   # git's *.sample files, a hook manager's own helpers
+      names="${names:+$names, }${f##*/}"
+    done
+  fi
+  [ -n "$was" ] || [ -n "$names" ] || return 0
+  if [ -n "$was" ]; then was="core.hooksPath was '$was'"; else was="they are in .git/hooks"; fi
+  printf '%s\n' "  ⚠ YOUR OWN GIT HOOKS NO LONGER RUN: $was${names:+ ($names)}, and git runs the hooks of one directory only." \
+    "    The files are still there. To keep a check, call it from the kit's hook of the same name in scripts/githooks/" \
+    "    (a later kit upgrade then offers that hook as a merge), or make it a gate in scripts/verify.sh."
 }
