@@ -15,7 +15,7 @@ kit_json_get() {
     return 0
   fi
   printf '%s' "$doc" | LC_ALL=C awk -v want="$1" '
-    function hex(h,  k, d, n) { n = 0; h = tolower(h); for (k = 1; k <= 4; k++) { d = index("0123456789abcdef", substr(h, k, 1)) - 1; if (d < 0 || length(h) < 4) return 63; n = n * 16 + d } return n }
+    function hex(h,  k, d, n) { n = 0; h = tolower(h); for (k = 1; k <= 4; k++) { d = index("0123456789abcdef", substr(h, k, 1)) - 1; if (d < 0 || length(h) < 4) { n = 63; break }; n = n * 16 + d } return n }
     function utf8(n) {
       if (n < 128) printf "%c", n
       else if (n < 2048) printf "%c%c", 192 + int(n / 64), 128 + n % 64

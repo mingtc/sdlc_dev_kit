@@ -134,7 +134,7 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
   cf_reset
   local r n=0 row agent pre post want got sha root="00000001-0000-4000-8000-000000000001" sub="00000002-0000-4000-8000-000000000002"
   [ -x "$REAL_REPO_ROOT/scripts/hooks/agent-message.sh" ] || { cf "scripts/hooks/agent-message.sh is not in the shipped tree or not executable"; finish "a commit under Codex and Antigravity is recorded to its session and its sub-agent"; return; }
-  _am_setup
+  _am_setup; publish_sandbox; rm -f "$AM_HAT"
   for r in jq awk; do
     AM_ENV=""; [ "$r" = jq ] || AM_ENV="KIT_JSON_NO_JQ=1"
     for row in a b c d; do
@@ -146,7 +146,7 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
         d) agent=codex; pre="$(_am_typed_codex PreToolUse Bash "call_$n" 'git commit -m x' codex-leg)"; post="$(_am_typed_codex PostToolUse Bash "call_$n" 'git commit -m x' codex-leg)"; want="agent=codex-leg session=codex-s1" ;;
       esac
       _am "$agent" agent-record.sh pre <<< "$pre"; _am_allowed "$row-pre/$r" "$agent"
-      ( cd "$SB_WORK" && _ar_commit "am-$n.txt" "[Dev] $row $r" ) >/dev/null 2>&1
+      got="$( cd "$SB_WORK" && _ar_commit "am-$n.txt" "[Dev] $row $r" 2>&1 )" || _control_did_not_run "commit in the call of row $row/$r: $(printf '%s' "$got" | tail -3 | tr '\n' '|')"
       _am "$agent" agent-record.sh post <<< "$post"; _am_allowed "$row-post/$r" "$agent"
       sha="$(git -C "$SB_WORK" rev-parse HEAD)"; got="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent/$sha" 2>/dev/null)"
       [ "$got" = "$want" ] || cf "($row/$r) the commit is recorded [$got], want [$want]"

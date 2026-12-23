@@ -73,7 +73,7 @@ _hand() {   # <path of the edit> [the hook's arguments] — the message as the h
 }
 _judge() {   # <path of the edit> [the hook's arguments] — hand it over; on a refusal, answer in the agent's form and end
   local why rc
-  if [ "$refusal" = exit ]; then _hand "$@" || { rc=$?; exit "$rc"; }; return 0; fi
+  if [ "$refusal" = exit ]; then _hand "$@" || { rc=$?; exit "$rc"; }; return 0; fi   # exit-class: internal (the hook's own status, handed on; its refusal is printed)
   why="$(_hand "$@" 2>&1 >/dev/null)"; rc=$?
   [ "$rc" -ne 2 ] || { printf '{"decision":"deny","reason":"%s"}\n' "$(_js "$why")"; exit 0; }
   [ -z "$why" ] || printf '%s\n' "$why" >&2
