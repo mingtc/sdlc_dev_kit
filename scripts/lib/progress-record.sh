@@ -2,7 +2,7 @@
 # KIT-CLASS: KIT — the ONE progress-record writer. See process/EXTRACTION.md.
 # The contract, with every rule below and its reasons: process/contracts/progress-record.md.
 #
-# One record shape, appended as one line to one gitignored directory, by a script or a role.
+# One record shape, appended as one line to one directory that git ignores, by a script or a role.
 #
 # THE FOUR REQUIRED FIELDS, and nothing else is required:
 #
@@ -152,6 +152,9 @@ kit_progress() {
   local dir; dir="$(kit_progress_dir)"
   mkdir -p "$dir" 2>/dev/null || return 0
   [ -w "$dir" ] || return 0
+  # THE FOLDER IGNORES ITSELF, so no `git add -A` takes it in a project whose .gitignore does not name it yet, and one made
+  # before `git init` is covered too. Only the default folder: KIT_PROGRESS_DIR may name one that holds other files.
+  [ -n "${KIT_PROGRESS_DIR:-}" ] || [ -e "$dir/.gitignore" ] || { printf '*\n' > "$dir/.gitignore"; } 2>/dev/null || true
   _pr_expire "$dir"
 
   local ts day

@@ -326,7 +326,8 @@ does not care about runs to learn it, which § 2's four-field envelope exists to
 
 - [`scripts/lib/progress-record.sh`](../../scripts/lib/progress-record.sh) (`KIT-CLASS: KIT`) —
   the one writer. Tab-separated, four fixed columns then `key=value` extras; one file per UTC day
-  under a version-control-ignored directory at the main checkout's root, from the first entry of
+  under a directory at the main checkout's root that ignores itself (it holds its own ignore file, so
+  a stage-everything commit takes no record in a project that does not name it yet), from the first entry of
   `git worktree list`, accepted only when it is not bare and is its own top level; expiry on write;
   the operator's read is `bash scripts/lib/progress-record.sh tail [n]`. It validates the class and the
   actor the same way — write, normalise, preserve the offered value — and reads the role

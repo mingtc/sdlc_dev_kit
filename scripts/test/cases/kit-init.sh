@@ -3653,3 +3653,87 @@ case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_repl
   teardown
   finish "$T"
 }
+
+# =============================================================================
+# CASE — THE RECIPE A kit-init REFUSAL PRINTS, WALKED AS PRINTED, ENDS IN AN ADOPTED PROJECT.
+# A refusal writes its own record under .progress-records/ and then prints a recipe that holds `git add -A`. In a project that keeps
+# its own .gitignore nothing ignored that folder, so the recipe committed it, and the next run stopped at its push over a tree its
+# own record had changed. Rows: (walk) the printed steps, run as printed over a project with its own .gitignore and no commit yet,
+# after a refusal inside git and one before `git init`: no record is committed and kit-init exits 0; (tracked) a project whose
+# trunk already holds the folder is refused before anything is written, and the printed command clears it; (lived) one a run has
+# stamped since is refused as already lived, whose own steps git refuses over that change, so the command stands before them; (staged) one that has
+# it in the index alone, with no commit, is given the command for that.
+# =============================================================================
+case_the_recipe_a_kit_init_refusal_prints_commits_no_progress_record() {
+  cf_reset
+  local T="the recipe a kit-init refusal prints, walked as printed in a project with its own .gitignore, commits no .progress-records/ and ends in an adopted project; a project that already tracks the folder is refused with the command that untracks it"
+  if ! has_kit_init; then skp "$T" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$T" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local out rc row bare rec step n0
+  _rk_run() { out="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' 2>&1 </dev/null)" && rc=0 || rc=$?; }
+  for row in "inside git" "before git"; do
+    kit_init_sandbox
+    _neu_array "$SB_WORK/scripts/verify.sh" GATES
+    printf 'node_modules/\n' > "$SB_WORK/.gitignore"
+    rm -rf "$SB_WORK/.git" "$SB_WORK/.progress-records"
+    [ "$row" != "before git" ] || { _rk_run; [ "$rc" -ne 0 ] || cf "($row) (premise) kit-init ran outside git"; }
+    git -C "$SB_WORK" init -q && git -C "$SB_WORK" config user.name t && git -C "$SB_WORK" config user.email t@example.invalid
+    _rk_run
+    [ "$rc" -eq 1 ] || cf "($row) (premise) kit-init with no remote exited $rc, want the refusal's 1: $(printf '%s\n' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)"
+    ls "$SB_WORK/.progress-records/"*.tsv >/dev/null 2>&1 || cf "($row) (premise) the refusal left no record, so there is nothing to commit"
+    # The printed steps, in order, with the one path a reader fills in.
+    bare="$SB_TMP/rk-$(printf '%s' "$row" | tr ' ' '-').git"
+    rec="$(printf '%s\n' "$out" | awk '/^  The remote \+ trunk recipe/ { on = 1 } /^  Step 4 names/ { on = 0 } on && /^ *([1-4]\.  )?git / { sub(/^ *([1-4]\.  )?/, ""); print }' | sed "s|/path/to/[^ ]*|$bare|")"
+    [ "$(printf '%s\n' "$rec" | grep -c .)" -eq 7 ] || cf "($row) (instrument) read $(printf '%s\n' "$rec" | grep -c .) step(s) of the printed recipe, want 7: $(printf '%s' "$rec" | tr '\n' '|' | cut -c1-300)"
+    while IFS= read -r step; do
+      [ -n "$step" ] || continue
+      case "$step" in "git switch -c"*) [ "$(git -C "$SB_WORK" symbolic-ref --short HEAD 2>/dev/null)" != "$SB_TRUNK" ] || continue ;; esac   # "if the trunk does not exist yet"
+      ( cd "$SB_WORK" && bash -c "$step" ) >"$SB_TMP/rk.out" 2>&1 </dev/null || cf "($row) the printed step failed: $step — $(tr '\n' '|' < "$SB_TMP/rk.out" | cut -c1-200)"
+    done <<RK_STEPS_EOF
+$rec
+RK_STEPS_EOF
+    [ -z "$(git -C "$SB_WORK" ls-files -- .progress-records)" ] || cf "($row) the recipe's git add -A committed the refusal's own record: $(git -C "$SB_WORK" ls-files -- .progress-records | tr '\n' ' ')"
+    _rk_run
+    [ "$rc" -eq 0 ] || cf "($row) kit-init after its own recipe exited $rc: $(printf '%s\n' "$out" | grep -E '✗|[Ee]rror|cannot' | head -4 | tr '\n' '|' | cut -c1-300)"
+    teardown
+  done
+
+  # (tracked) the folder is on the trunk already, as the recipe used to leave it.
+  kit_init_sandbox
+  _neu_array "$SB_WORK/scripts/verify.sh" GATES
+  printf 'node_modules/\n' > "$SB_WORK/.gitignore"
+  mkdir -p "$SB_WORK/.progress-records"; printf 'an old record\n' > "$SB_WORK/.progress-records/2026-01-01.tsv"
+  git -C "$SB_WORK" add -A -f >/dev/null 2>&1
+  publish_sandbox
+  n0="$(git -C "$SB_WORK" rev-list --count HEAD)"
+  _rk_run
+  [ "$rc" -eq 1 ] && [ "$(git -C "$SB_WORK" rev-list --count HEAD)" = "$n0" ] || cf "(tracked) kit-init exited $rc after $(( $(git -C "$SB_WORK" rev-list --count HEAD) - n0 )) commit(s), want a refusal before the first"
+  [ -z "$(git -C "$SB_WORK" status --porcelain -- scripts)" ] || cf "(tracked) kit-init stamped the tree before it stopped"
+  step="$(printf '%s\n' "$out" | grep -F 'git rm -r' | sed 's/^ *//')"
+  if [ -n "$step" ]; then
+    ( cd "$SB_WORK" && bash -c "$step" ) >"$SB_TMP/rk.out" 2>&1 </dev/null || cf "(tracked) the printed command failed: $step — $(tr '\n' '|' < "$SB_TMP/rk.out" | cut -c1-200)"
+    [ -f "$SB_WORK/.progress-records/2026-01-01.tsv" ] || cf "(tracked) the printed command deleted the records from disk"
+    _rk_run
+    [ "$rc" -eq 0 ] || cf "(tracked) kit-init after the printed command exited $rc: $(printf '%s\n' "$out" | grep -E '✗|[Ee]rror|cannot|•' | head -4 | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_WORK" add -f .progress-records >/dev/null 2>&1; git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -qm "as an older kit left it" >/dev/null 2>&1
+    _rk_run
+    printf '%s\n' "$out" | grep -F 'already lived' >/dev/null || cf "(lived) (premise) a second kit-init was not refused as already lived: $(printf '%s\n' "$out" | grep '✗' | cut -c1-200)"
+    printf '%s\n' "$out" | awk '/git rm -r .*\.progress-records/ && !/git push/ { rm = NR } /git revert --no-commit/ { rv = NR } END { exit !(rm && rv && rm < rv) }' \
+      || cf "(lived) the refusal does not print the untrack command, without a push, before its git revert: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-400)"
+  else cf "(tracked) the refusal prints no git rm command: $(printf '%s\n' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"; fi
+  teardown
+
+  # (staged) in the index, in no commit: a commit command would have nothing to commit, or would commit the kit under the wrong subject.
+  kit_init_sandbox
+  printf 'node_modules/\n' > "$SB_WORK/.gitignore"
+  rm -rf "$SB_WORK/.git"; git -C "$SB_WORK" init -q
+  mkdir -p "$SB_WORK/.progress-records"; printf 'an old record\n' > "$SB_WORK/.progress-records/2026-01-01.tsv"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1
+  _rk_run
+  step="$(printf '%s\n' "$out" | grep -F 'git rm -r' | sed 's/^ *//')"
+  case "$step" in ''|*commit*) cf "(staged) the refusal's command for a folder no commit holds is '${step:-missing}', want a git rm alone" ;; esac
+  ( cd "$SB_WORK" && bash -c "${step:-false}" ) >/dev/null 2>&1 && [ -z "$(git -C "$SB_WORK" ls-files -- .progress-records)" ] || cf "(staged) after the printed command the folder is still in the index"
+  teardown
+  unset -f _rk_run
+  finish "$T"
+}

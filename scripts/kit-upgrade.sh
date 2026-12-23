@@ -61,7 +61,7 @@
 # process/contracts/kit-upgrade.md § 2 has the rule. The library and this block are deleted two releases after the stamping stopped.
 #
 # THE MODEL LADDER'S MOVE: a project whose .claude/roles/orchestrator.md still holds the ladder's rows (a kit before process/MODELS.md
-# kept them there, and day one filled them) gets them written byte for byte into the new kit's process/MODELS.md, its own file from
+# kept them there, and day one filled them) gets them written, cells unchanged, into the new kit's process/MODELS.md, its own file from
 # then on, and the role doc replaced when the fill was its only edit there, else a merge item that says to delete the rows. MODELS.md
 # is written first, so a run killed between the two leaves the rows in both files and a run again finishes the move.
 #
@@ -1265,7 +1265,7 @@ unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/c
 # A kit before process/MODELS.md kept the model ladder's rows in .claude/roles/orchestrator.md § Model & effort contract, where day one
 # filled them, so every upgrade of that kit-owned doc was a hand merge. The new kit ships their home, process/MODELS.md, which the
 # project owns. Where this project's role doc still holds ladder rows (a line opening a bold label cell, `| **`, however its spaces are set, in that section) and the new kit's holds
-# none, the rows are written, byte for byte, into the new kit's process/MODELS.md in place of its blank rows: added where the project
+# none, the rows are written, each opened `| **` (the one spelling every reader of the ladder looks for) and otherwise byte for byte, into the new kit's process/MODELS.md in place of its blank rows: added where the project
 # has no such file, current where it holds exactly that (an earlier run of this pass, killed before the role doc), and left alone
 # otherwise. The role doc is replaced when putting the new kit's blank rows back in place of the project's makes it hash to its old
 # manifest row (the fill was the project's only edit there); otherwise it is a merge item that says to delete the rows. A first upgrade
@@ -1277,6 +1277,7 @@ LM_DIR=""; LM_STATE=""; LM_ROLE=""; LM_WHY=""; LM_N=0
 lm_rows() {  # <file> [all] — its ladder rows: those of § Model & effort contract, or with `all` every line opening a bold label cell
   awk -v mode="${2:-}" '/^## / { s = ($0 ~ /^## Model & effort contract/) } (mode == "all" || s) && /^\|[[:space:]]*\*\*/' "$1" 2>/dev/null
 }
+lm_moved() { lm_rows "$1" | sed 's/^|[[:space:]]*\*\*/| **/'; }  # <role doc> — its ladder rows as they are written into process/MODELS.md
 lm_splice() {  # <file> <rows file> [all] — the file with its run of ladder rows replaced by the lines of <rows file>, where the first stood
   awk -v rf="$2" -v mode="${3:-}" '
     BEGIN { while ((getline l < rf) > 0) r[++n] = l }
@@ -1290,7 +1291,7 @@ if [ -f "$TGT/$LM_ORCH" ] && [ ! -L "$TGT/$LM_ORCH" ] && [ -z "$(link_on_path "$
     || kit_refuse 1 upgrade-write-failed "Error: could not make a scratch directory." "Next: check the temp directory (TMPDIR), then run this again."
   scratch_on_exit
   mkdir -p "$LM_DIR/conv/process" || kit_refuse 1 upgrade-write-failed "Error: could not write under the scratch directory $LM_DIR." "Next: check the temp directory (TMPDIR), then run this again."
-  lm_rows "$TGT/$LM_ORCH" > "$LM_DIR/rows"; lm_rows "$SRC/$LM_HOME" all > "$LM_DIR/blank"
+  lm_moved "$TGT/$LM_ORCH" > "$LM_DIR/rows"; lm_rows "$SRC/$LM_HOME" all > "$LM_DIR/blank"
   LM_N="$(awk 'END { print NR }' "$LM_DIR/rows")"
   lm_splice "$SRC/$LM_HOME" "$LM_DIR/rows" all > "$LM_DIR/conv/$LM_HOME" \
     || kit_refuse 1 upgrade-write-failed "Error: could not write under the scratch directory $LM_DIR." "Next: check the temp directory (TMPDIR), then run this again."
@@ -1304,7 +1305,7 @@ if [ -f "$TGT/$LM_ORCH" ] && [ ! -L "$TGT/$LM_ORCH" ] && [ -z "$(link_on_path "$
   elif [ "$LM_STATE" = other ]; then
     LM_WHY="the model ladder's rows moved to process/MODELS.md, which this project already holds, so this run wrote nothing there: copy into it any row here it lacks, then delete the ladder rows here; they are in process/MODELS.md from then on, and the new copy carries no ladder table"
   else
-    LM_WHY="the model ladder's rows moved to process/MODELS.md, where this run wrote them byte for byte, and this project also edited this file elsewhere: delete the ladder rows here; they are in process/MODELS.md; then merge the new copy, which carries no ladder table, keeping your other edits"
+    LM_WHY="the model ladder's rows moved to process/MODELS.md, where this run wrote them, and this project also edited this file elsewhere: delete the ladder rows here; they are in process/MODELS.md; then merge the new copy, which carries no ladder table, keeping your other edits"
   fi
 fi
 
@@ -1728,7 +1729,7 @@ made_here() {
         if [ "$1" = process/ROLES ]; then roles_with "$SRC/$1" "$(kit_us_role_lines "$SRC/$1")" > "$d/made"
         else kit_us_convert_config "$d/made"; fi ) 2>/dev/null ;;
     "$LM_HOME")
-      [ -f "$SRC/$1" ] && git -C "$TGT" show ":$LM_ORCH" > "$d/orch" 2>/dev/null && lm_rows "$d/orch" > "$d/rows" && [ -s "$d/rows" ] \
+      [ -f "$SRC/$1" ] && git -C "$TGT" show ":$LM_ORCH" > "$d/orch" 2>/dev/null && lm_moved "$d/orch" > "$d/rows" && [ -s "$d/rows" ] \
         && lm_splice "$SRC/$1" "$d/rows" all > "$d/made" ;;
     *) false ;;
   esac && cmp -s "$d/made" "$f"   # return-class: predicate
@@ -1737,14 +1738,23 @@ made_here() {
 # from the index, and the files it added, removed, which a checkout alone leaves behind (a git hook among them stays live).
 #   put back   a changed tracked file that this run writes (it was refused upgrade-target-dirty had it held an edit of the project's),
 #              or that holds what this upgrade writes there (an earlier run of it, cut short). Never `checkout -- .`: a merge item,
-#              a file the kit did not change and any other file may hold an edit that no commit has.
+#              a file the kit did not change and any other file may hold an edit that no commit has. process/MODULES only where
+#              an upgrade's own rows are all that changed in it: an enable or a disable not committed yet stays.
 #   removed    an untracked file that was absent before this run, or that the old kit did not ship and holds what this upgrade writes
 #              there. An untracked file the old kit shipped (a project that ignores .claude/) has no copy in git, and is left.
 #              So is the library scripts/config.sh reads, where that file is left for the edit it holds: without it no script starts.
+# undo_record_ours — status 0 when process/MODULES differs from the index by nothing but `pending` sections of enabled modules: the
+# rows an upgrade records before a module's files, which no enable or disable writes. This run's or an earlier, killed one's.
+undo_record_ours() {
+  local strip='{ sub(/\r$/, "") } FNR == NR { if ($1 == "module") en[$2] = 1; next }
+    $1 == "module" || $1 == "kept" || $1 == "pending" { skip = ($1 == "pending" && ($2 in en)) } !skip { print }'
+  [ -n "$UNDO_DIR" ] && git -C "$TGT" show :process/MODULES > "$UNDO_DIR/rec" 2>/dev/null || return 1   # return-class: predicate
+  [ "$(awk "$strip" "$UNDO_DIR/rec" "$UNDO_DIR/rec")" = "$(awk "$strip" "$TGT/process/MODULES" "$TGT/process/MODULES" 2>/dev/null)" ]
+}
 undo_cmd() {
   local p ours="" added="" tracked wrote news
   tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
-  wrote="$NL$(printf '%s\n' process/MODULES ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
+  wrote="$NL$(undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
   news="$NL$(printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"})$NL"
   while IFS= read -r p; do
     [ -n "$p" ] || continue

@@ -584,6 +584,20 @@ elif [ ! -f "$KIT_MANIFEST_FILE" ]; then
   say "  ℹ no process/KIT-MANIFEST — the uncommitted-kit check is skipped (it reads that file). A clone of the kit has none: ./scripts/kit-manifest.sh writes it in an unmodified clone; copy it here and run this again."
 fi
 
+# --- the progress records must not be tracked ---
+# Every refusal, this script's included, appends to .progress-records/ (lib/progress-record.sh). Tracked, each append is an unstaged
+# change, and this script's own push stops on it AFTER stamping. An ignore rule does not reach a tracked file, so it is asked of the index.
+# The already-lived refusal below prints the same command first: its own steps rebase and revert, which git refuses over that change.
+_pr_rm=""
+if [ -n "$(git -C "$ROOT" ls-files -- .progress-records 2>/dev/null)" ]; then
+  _pr_rm='cd "$(git rev-parse --show-toplevel)" && git rm -r -q -f --cached -- .progress-records'
+  if [ -n "$(git -C "$ROOT" ls-tree -r --name-only HEAD -- .progress-records 2>/dev/null)" ]; then
+    _pr_rm="$_pr_rm && ${KIT_HAT_ENV}=PM git commit -m '[PM] untrack the progress records'"; _pr_push=" && git push"
+  else _pr_push=""; fi
+  pf ".progress-records/ is TRACKED — the kit's scripts append to it as they run, so git would refuse this script's push over the change AFTER stamping, leaving a half-initialized repository with no resume path. Untrack it (the files stay on disk, and git ignores them from then on):
+          $_pr_rm$_pr_push"
+fi
+
 # --- every path § 5 will commit must be ADDABLE: none of them ignored ---
 # git refuses an EXPLICIT pathspec that an ignore rule matches, even over tracked content, and
 # § 5 runs AFTER stamping — a failure there leaves a half-initialized repository with no resume
@@ -777,6 +791,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       "  there is no resume path." \
       "Next: do not initialize this repository. If this is a re-run you meant to make, or an earlier run was cut off" \
       "  after its commits, undo every commit kit-init made, then run it again:" \
+      ${_pr_rm:+"  .progress-records/ is tracked, and git refuses the steps below over a change in it, so untrack it first:"} \
+      ${_pr_rm:+"        $_pr_rm"} \
       ${_lv_div:+"  This checkout has diverged from ${_lv_div}: bring it up to date first, then run kit-init again for the full list:"} \
       ${_lv_div:+"        git pull --rebase ${REMOTE} ${TRUNK}"} \
       ${_lv_ff:+${_lv_fetch:+"        ${_lv_fetchcmd}"}} \
