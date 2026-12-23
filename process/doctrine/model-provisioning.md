@@ -119,7 +119,7 @@ spelled as the ladder's rows spell them.
 | **Normal** | your everyday coding model | Dev, QA |
 | **Light** | a cheaper model that still lands a card through every gate with nothing waived; a Normal one will do | XS / mechanical, Cleanup / classifier |
 
-- **QA is never given a lower tier than Dev.** No script checks it.
+- **QA is never given a lower tier than Dev.** No script checks the models you fill in for this.
 - With one model, write it in every row. The table is a starting point and changes no other rule.
 - An agent may propose the names from its own current list of models; the person who ratifies the ladder approves them.
 
