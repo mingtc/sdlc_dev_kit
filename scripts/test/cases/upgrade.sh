@@ -2348,7 +2348,8 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   [ "$rc" -eq 0 ] || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: kit-init exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|')"
   sandbox_hat_declare
   # SEED's day-one blanks, each in the shape arm [g] reads.
-  perl -i -pe 'BEGIN{$c=0} $o=/<!--/; $x=/-->/; unless($c||$o){ s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $c=1 if $o&&!$x; $c=0 if $x;' "$SB_WORK/PROJECT.md"
+  # Read as one text: [g] counts a blank wrapped over lines too.
+  perl -0777 -i -pe '@p = split /(<!--.*?-->)/s; for my $q (@p) { next if $q =~ /^<!--/; $q =~ s{<([a-z](?:[^<>\n]|\n(?![ \t]*\n))*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $_ = join "", @p;' "$SB_WORK/PROJECT.md"
   # The question channel as a graduated project declares it: a directory. The generic fill makes it one file, which a
   # released line has an upgrader migrate off, so it would fail here on a fixture no correctly adopted tree matches.
   perl -i -pe 's{^(- \*\*Their channel:\*\* )`FIXTURE`}{$1`dev/questions/`}' "$SB_WORK/PROJECT.md"
