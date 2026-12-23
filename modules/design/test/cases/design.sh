@@ -5241,8 +5241,9 @@ the same, an end mark in the text after the comment|<!-- c\nF\nsee x -->\n-->\nF
 a comment split after a comment left open in a fence|<!-- c\nF\nsee x -->\nF\n<!-- n\nF\n\nF js\nF\n<!-- c\nF js\nx -->\nF\n-->\nAC2 — (UI) b\nF\n|13 AC2 15 take every '-->' out of lines 11 to 13|<!-- c\nF\nsee x -->\nF\n<!-- n\nF\n\nF js\nF\n<!-- c\nF js\nx \nF\n-->\nAC2 — (UI) b\nF\n
 ROWS
   # (c2e) what a PRD's HTML block holds from a fence line on is an example: no heading, field, table row, marker or Design: pending line of the PRD
-  # there, and no heading but a story's in the rest of the block; an AC line is read. Each story with its (UI) ACs, its UI: field and its other
-  # markers, then the pending lines; the PRD view reads the same stories and markers
+  # there, and another heading in the rest of the block ends the section, not the story's ACs; an AC line is read. The example runs on past the block's end to a closing line that a
+  # later block holds, unless a story heading stands between. Each story with its (UI) ACs, its UI: field and its other
+  # markers, then the stories a Design: pending line covers; the PRD view reads the same stories and markers
   cat > "$SB_TMP/prd-rows.py" <<'PY'
 import importlib.util, pathlib, sys
 def load(n):
@@ -5250,7 +5251,7 @@ def load(n):
 c, v, p = load('check-design-links.py'), load('prd-view.py'), pathlib.Path(sys.argv[1])
 d = c.scan_prd(p, 'P')
 print(*[s[5:] + ':' + ','.join(a['ac'] for a in x['acs'] if a['ui']) + ':' + (x['ui_field'] or '') for s, x in sorted(d['stories'].items())],
-      'refs=' + ','.join(m[2] for m in d['markers']), 'pending=' + str(len(d['pending'])),
+      'refs=' + ','.join(m[2] for m in d['markers']), 'pending=' + (','.join(s[5:] for s, x in sorted(d['stories'].items()) if any(a <= x['head'] <= b for _, a, b in d['pending'])) or 'none') if d['pending'] else 'pending=0',
       'view=' + ','.join(sorted(s[5:] for s in v.stories_of(p, 'P'))), 'cites=' + ','.join(m[0][5:] + '/' + (m[1] or '') + '/' + m[2] for m in v.read_markers(p, 'P')))
 PY
   while IFS='|' read -r lz lzt cm; do
@@ -5262,9 +5263,25 @@ a shell comment in a fence under a tag|### @S1 — a\n\nAC1 — (UI) a\n\n<detai
 a story in a fence under a tag|### @S1 — a\n\n<details>\nF\n### @S9 — x\nUI: none\nDesign: pending\n^ @S8 ^ x ^\n[design: UX-009#x]\nF\n</details>\n\nUI: UX-001\nAC1 — (UI) a\n|S1:AC1:ux-001 refs= pending=0 view=S1 cites=
 the same after a lone fence line in a comment|### @S1 — a\n\n<!-- c\nF\n### @S9 — x\n-->\n\nAC1 — (UI) a\n|S1:AC1: refs= pending=0 view=S1 cites=
 a comment mark in a tag with no fence|### @S1 — a\n\n<div>\n# x\n</div>\n\nAC1 — (UI) a [design: UX-001#d]\n|S1:AC1: refs=UX-001#d pending=0 view=S1 cites=S1/AC1/UX-001
+a heading right under a closing tag: its lines are its own, the ACs are the story's|### @S1 — a\n\nAC1 — (UI) a\n\n</details>\n## T\n\nUI: none\nDesign: pending\n[design: UX-009#x]\n\nAC2 — (UI) b\n\n## U\n\nAC3 — (UI) c\n|S1:AC1,AC2: refs=UX-009#x pending=none view=S1 cites=
 a story heading right under a tag|### @S1 — a\n\n<br>\n### @S2 — b\n\nAC1 — (UI) a\n|S1:: S2:AC1: refs= pending=0 view=S1,S2 cites=
 an AC line in a fence under a tag|### @S1 — a\n\n<div>\nF\nAC1 — (UI) a\nF\n</div>\n|S1:AC1: refs= pending=0 view=S1 cites=
-the same lines with no tag|### @S1 — a\n\nUI: none\nDesign: pending\n[design: UX-009#x]\n\n## T\n^ @S8 ^ x ^\n|S1::none S8:: refs=UX-009#x pending=1 view=S1,S8 cites=S1//UX-009
+an example a blank line splits, a page's tag in its second half|### @S1 — a\n\nAC1 — (UI) a\n\n<details>\n<summary>How</summary>\nFsh\n# start\nmake\n\n# add a page\ncat > index.html <<EOF\n<h1>Hi</h1>\nEOF\nF\n</details>\n\nAC2 — (UI) b [design: UX-001#d]\n|S1:AC1,AC2: refs=UX-001#d pending=0 view=S1 cites=S1/AC2/UX-001
+the same, a title and a div|### @S1 — a\n\nAC1 — (UI) a\n\n<details>\nFhtml\n# Title\n\n## Usage\n<div>\n</div>\nF\n</details>\n\nAC2 — (UI) b [design: UX-001#d]\n|S1:AC1,AC2: refs=UX-001#d pending=0 view=S1 cites=S1/AC2/UX-001
+the same, an address in angle brackets|### @S1 — a\n\nAC1 — (UI) a\n\n<details>\nFsh\n\n# open\n<url>\nF\n</details>\n\nAC2 — (UI) b [design: UX-001#d]\n|S1:AC1,AC2: refs=UX-001#d pending=0 view=S1 cites=S1/AC2/UX-001
+a commented example a comment in it splits, then a div|### @S1 — a\n\nAC1 — (UI) a\n\n<!-- old\nFhtml\n<!-- header -->\n# x\n<div>\nF\n-->\n\nAC2 — (UI) b [design: UX-001#d]\n|S1:AC1,AC2: refs=UX-001#d pending=0 view=S1 cites=S1/AC2/UX-001
+a pending line and a field in the second half|### @S1 — a\n\nAC1 — (UI) a\n\n<div>\nF\n\nDesign: pending\nUI: none\n<div>\nF\n</div>\n\nAC2 — (UI) b [design: UX-001#d]\n|S1:AC1,AC2: refs=UX-001#d pending=0 view=S1 cites=S1/AC2/UX-001
+a story right under the split example's closing line|### @S1 — a\n\nAC1 — (UI) a\n\n<div>\nF\n\n# x\n<div>\nF\n### @S2 — b\n\nAC2 — (UI) b\n|S1:AC1: S2:AC2: refs= pending=0 view=S1,S2 cites=
+another heading right under it, and its own pending line|### @S1 — a\n\nAC1 — (UI) a\n\n<div>\nF\n\n# x\n<div>\nF\n## T\n\nDesign: pending\n|S1:AC1: refs= pending=none view=S1 cites=
+a story and its field between two fence lines that are no pair|### @S1 — a\n\n<div>\nF\n\n### @S2 — b\n\nUI: UX-001\n\n<div>\nF\n</div>\n\nAC1 — (UI) a\n|S1:: S2:AC1:ux-001 refs= pending=0 view=S1,S2 cites=
+an AC and a pending line in an example a blank line splits|### @S1 — a\n\n<div>\nF\n\nUI: UX-001\nDesign: pending\nAC1 — (UI) a\n\n<div>\nF\n</div>\n|S1:AC1: refs= pending=0 view=S1 cites=
+a story under a fence pair, below a split example|### @S1 — a\n\n<div>\nF\n\n<div>\nF\n\n<div>\nF\nF\n### @S2 — b\n\nAC1 — (UI) a\n|S1:: S2:AC1: refs= pending=0 view=S1,S2 cites=
+a second split example right under the first one's closing line|### @S1 — a\n\nAC1 — (UI) a\n\n<div>\nF\n\n<div>\nF\nF\n\nDesign: pending\n<div>\nF\n</div>\n|S1:AC1: refs= pending=0 view=S1 cites=
+a later fence line of another character closes no example|### @S1 — a\n\nAC1 — (UI) a\n\n<div>\nF\n\nUI: UX-001\n<div>\n~~~\n</div>\n|S1:AC1:ux-001 refs= pending=0 view=S1 cites=
+nor does a shorter one|### @S1 — a\n\nAC1 — (UI) a\n\n<div>\nF`\n\nUI: UX-001\n<div>\nF\n</div>\n|S1:AC1:ux-001 refs= pending=0 view=S1 cites=
+nor one with an info string|### @S1 — a\n\nAC1 — (UI) a\n\n<div>\nF\n\nUI: UX-001\n<div>\nF js\n</div>\n|S1:AC1:ux-001 refs= pending=0 view=S1 cites=
+nor one inside another example|### @S1 — a\n\nAC1 — (UI) a\n\n<div>\nF\n\nUI: UX-001\n<div>\n~~~\nF\n~~~\n</div>\n|S1:AC1:ux-001 refs= pending=0 view=S1 cites=
+the same lines with no tag|### @S1 — a\n\nUI: none\nDesign: pending\n[design: UX-009#x]\n\n## T\n^ @S8 ^ x ^\n|S1::none S8:: refs=UX-009#x pending=S1 view=S1,S8 cites=S1//UX-009
 ROWS
   # (c2f) nor is an example ruling in the register, or an example Mode line in a registry, one that counts
   cat > "$SB_TMP/reg-rows.py" <<'PY'
@@ -6523,6 +6540,13 @@ case_a_fence_a_list_item_ended_before_it_closed_is_reported_with_its_cause_and_a
   printf '# PRD-004 — Lists\n\n### F1-S1 — A list\n\n<div>\n```\nx\n\n- [ ] AC1 — (UI) a\n\n```\ny\n```\n' > "$SB_WORK/requirements/PRD-004-lists.md"
   _dm_py scripts/design/check-design-links.py
   _dm_line_has "$_dm_out" "FENCE" "Next: put a blank line directly above line 6 and close the fence of line 6 before line 9" || cf "(g) the Next for a fence with an AC between its lines does not say to close it above the AC: $(_dm_brief 600)"
+  # (h) a fence line under a tag, its closing line left out and the tag's block ended by a blank line; (i) closed in a later tag's block, none
+  printf '# PRD-004 — Lists\n\n<details>\n```\nx\n\n# y\n</details>\n\ntext\n' > "$SB_WORK/requirements/PRD-004-lists.md"
+  _dm_py scripts/design/check-design-links.py
+  { _dm_line_has "$_dm_out" "FENCE" "requirements/PRD-004-lists.md:4: " && _dm_line_has "$_dm_out" "FENCE" "Next: put a blank line directly above line 4 and close the fence"; } || cf "(h) no FENCE line for a fence line under a tag that nothing closes: $(_dm_brief 600)"
+  printf '# PRD-004 — Lists\n\n<details>\n```\nx\n\n# y\n<div>\n```\n</details>\n\ntext\n' > "$SB_WORK/requirements/PRD-004-lists.md"
+  _dm_py scripts/design/check-design-links.py
+  _dm_has "$_dm_out" "FENCE " && cf "(i) a fence line closed in a later HTML block gets a FENCE line: $(_dm_brief 400)"
   finish "$L"
   teardown
 }
