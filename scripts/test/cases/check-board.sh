@@ -1637,18 +1637,25 @@ pair D-21 D-22;|Prices follow **D-20.** Supersedes D-21.
 pair D-21 D-22;|The new hours supersede the approx. hours of D-21.
 tie D-21 D-22;|D-21 allowed CSV only. This supersedes it for PRD-020.
 pair D-21 D-22;|Supersedes the format PRD-020 was written against. See D-21.
-tie D-21 D-22;|D-21 no longer holds. This entry supersedes it, as the owner signed under D-20.
-tie D-21 D-22;|D-21 no longer holds. This supersedes that, as signed under D-20.
-tie D-21 D-22;|D-21 set the hours. This supersedes it. See D-20 for why.
-pair D-21 D-22;|Prices follow D-20. The clock rule is gone. This supersedes it (D-21).
-pair D-21 D-22;|Prices follow D-20. This supersedes that of D-21.
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This entry supersedes it, as the owner signed under D-20.
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This supersedes that ruling, as D-20 allows.
+tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. We overturned **them** under D-20.
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns both under D-20.
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns those (see D-20).
+tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns these; the vote is D-20.
+tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. Superseded here, as signed under D-20.
+tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. It is now superseded, as signed under D-20.
+tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. They were overturned under D-20.
+tie D-21 D-22;pair D-20 D-22;|D-21 set the hours. This supersedes it. See D-20 for why.
+tie D-20 D-22;pair D-21 D-22;|Prices follow D-20. The clock rule is gone. This supersedes it (D-21).
 pair D-21 D-22;|Prices follow D-20. This supersedes the earlier ruling. [decision: D-21]
 pair D-21 D-22;|The new hours supersede the old ones. Ref: D-21.
 pair D-21 D-22;|The new hours supersede the old ones. Was D-21.
+|The new hours supersede the old ones. Refunds follow D-21.
 pair D-21 D-22;|The new hours supersede the old ones. Compare D-21.
 pair D-21 D-22;|Every shop reopens on Monday. Its hours follow D-21.
 ROWS
-  [ "$n" -eq 66 ] || cf "(control) $n rows were read, not 66"
+  [ "$n" -eq 73 ] || cf "(control) $n rows were read, not 73"
   finish "arm (q): 'replace' counts only where it takes a decision id as its object, another word counts across a stop except in a plain sentence about something else, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
 }
 

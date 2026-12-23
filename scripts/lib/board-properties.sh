@@ -692,26 +692,30 @@ _bp_entry_spans() {
 # _bp_sentences <id-shape> — stdin, an entry's text. A word and an id near each other are a relationship whatever stops lie between them,
 # as an abbreviation, a quotation and "This supersedes it." all put some there. Two exceptions, each at a stop before a space and a capital or a mark:
 #   a sentence with a word and an id of its own, or a citation right after it ("See D-04.", "[decision: D-04]"), is read by itself, on a line of its
-#   own ("Prices follow D-03. Supersedes D-04."); not where the word takes "it" and the id comes later ("This supersedes it, as signed under D-05.");
+#   own ("Prices follow D-03. Supersedes D-04."). Where the word goes with a pronoun and an id stands earlier, both readings are reported:
+#   "D-04 set the hours. This supersedes it, as signed under D-05." names D-05 too, and the price is a rewording;
 #   a sentence with a word and no id loses the word where it is plainly about something else: "The shop reopens on Monday. Its hours follow
 #   D-04." That is an article, a subject and the verb, with no passive, pronoun or rule in it. In doubt it keeps the word.
 _bp_sentences() {
   _bp_awk -v shape="$1" '
+    BEGIN { w = "(reopen|supersed|overturn)[a-z]*"; p = "(it|they|them|both|that|those|these|here)"
+            pronoun = "(" w " +[^a-z0-9 ]*" p "|(^|[^a-z])" p " +(is|are|was|were|has|have)( [a-z]+)* +" w ")([^a-z]|$)" }
     function word(t) { return tolower(t) ~ /reopen|supersed|overturn/ }
     function put(t) {
       if (!word(t)) return t
-      if (t ~ shape) return t ~ /(reopen|supersed|overturn)[a-z]* +((it|them)[,.]?|(both|that|here),) +[A-Za-z]/ ? t : "\n " t "\n "
+      if (t ~ shape && out ~ shape && tolower(t) ~ pronoun) { alone = alone "\n " t; return t }
+      if (t ~ shape) return "\n " t "\n "
       if (t ~ /^[^A-Za-z]*(The|An?|Our) ([A-Za-z-]+ )+(reopen|supersede|overturn)(s|e?d)?[^A-Za-z]/ &&
           t !~ /[^A-Za-z](is|are|was|were|be|been|it|this|that|them|both|entry|ruling|rule|decision)[^A-Za-z]/) gsub(/reopen|supersed|overturn/, "-------", t)
       return t
     }
-    { out = " "; t = ""; s = $0
+    { out = " "; alone = t = ""; s = $0
       while (match(s, /[.!?][])"*_`]*[[:space:]]+[^a-z0-9]/)) {
         t = t substr(s, 1, RSTART + RLENGTH - 2); s = substr(s, RSTART + RLENGTH - 1)
-        if (word(t) && t !~ shape && s ~ ("^[^A-Za-z]*(See |Cf|Ref|Was |Compare |decision:|" shape "([)]|[^ ]*$))")) continue
+        if (word(t) && t !~ shape && s ~ ("^[^A-Za-z]*(See |Cf|Ref[.: ]|Was |Compare |decision:|" shape "([)]|[^ ]*$))")) continue
         out = out put(t); t = ""
       }
-      print out put(t s) }'
+      out = out put(t s); print out alone }'
 }
 
 # _bp_reopen_pairs <holder-id> <id-shape> <entry body> — one line per reopen relationship the body
