@@ -173,8 +173,8 @@ fi
 #    pin file, where one exists. Orchestrator/coordination and XS/mechanical have no leaf-worker
 #    file of their own, so their pin is empty: the ladder row is still written, the pin step is a
 #    no-op named as such. The label is matched as a literal row-opening substring ("| **<label>"),
-#    never reconstructed from the class key, because the ladder's own wording differs from
-#    model-provisioning.md § B.2's (e.g. "Dev" vs "Implementer (Dev)").
+#    never reconstructed from the class key, because the ladder words a class its own
+#    way (e.g. pm-mint is "PM-hat mint").
 ALL_CLASSES="$KIT_MODEL_CLASSES"
 
 # kit_ladder_has <class> — does process/MODELS.md's table carry a row for this class RIGHT NOW? The

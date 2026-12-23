@@ -31,13 +31,12 @@ schema/API/logic feature and visible over-process for a one-word relabel.
 **The effort riders are a SHAPE here and a set of names in your project's instance.** This sheet
 fixes the shape: each tier has a default effort; **above it sits an escalation that is nobody's
 default and needs the sign-off your instance names**, on TIER 3 as much as anywhere — the approving
-hat is a project blank, filled in `model-provisioning.md` § B.2's standing rider, not fixed to the
-PM here (the shipped role docs fill it with the PM, and a role doc binds where they differ); and **below sits a floor nobody
+hat is your project's to name in `process/MODELS.md` (its Dev row ships naming the PM); and **below sits a floor nobody
 dispatches at**. Every worker dispatched at any tier is a **leaf** (no sub-spawning) — that part is
 this sheet's and is not negotiable.
 
 **Which named settings fill those positions is written in
-[`model-provisioning.md`](model-provisioning.md) § B.2, not here** — the tiers are
+`process/MODELS.md`, not here** — the tiers are
 project-independent; the effort names bolted to them are not.
 
 **The binding-gate decision rule.** Run the project's declared binding extra gate
@@ -53,13 +52,13 @@ a week-long TIER-2 change draw identical ceremony from the table above, correctl
 **how much ceremony**, and nothing in it decides **how big a bite**. Read it for the second question
 and it answers confidently and wrongly.
 
-**Scope is decided at two moments.**
+**Scope is decided at these moments.**
 
 - **At mint, as an estimate.** The size rule lives with the role that mints —
   `.claude/roles/pm.md` § *Workflow* (the PRD-first path) (`S` ≤ 1 session, `M` 2–4, **`L` means split**), and
-  the issue template's own `size:` field. **At dispatch**, the same judgement is the Orchestrator's:
-  *any issue too big for one clean PR* takes the subtask split. Both are stated where they live and
-  are **not** restated here.
+  the issue template's own `size:` field.
+- **At dispatch, by the Orchestrator:** any issue too big for one clean PR takes the subtask split
+  (`.claude/roles/orchestrator.md` § Sub-issues).
 - **In flight, as evidence.** An estimate is made before the
   work exists; the work then produces a fact about its own size, and nobody was asking.
 

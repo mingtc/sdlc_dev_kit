@@ -1086,8 +1086,8 @@ case_finish_pr_qa_verdict_quote_checks_refuse() {
     || cf "(a) no progress record carries refusal=qa-verdict-quote-missing: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null)"
   printf '%s\n' "$out" | grep -F 'A pipe inside a quote is written' >/dev/null \
     || cf "(a2) the refusal does not say that a pipe inside a quote is written \\|, so a reader whose quote holds one (a Go ||) is told only that a quote is missing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  grep -F 'a pipe inside the quote is written' "$REAL_REPO_ROOT/.claude/templates/ISSUE.template.md" >/dev/null \
-    || cf "(a3) the ISSUE template's QA Verdict section does not say that a pipe inside a quote is written \\|"
+  grep -F 'in the quote a pipe is written' "$REAL_REPO_ROOT/.claude/roles/qa.md" >/dev/null \
+    || cf "(a3) qa.md step 4, which every card template cites, does not say that a pipe inside a quote is written \\|"
 
   # (b) a resolving pointer whose quote is real text, but not present on the cited line — the
   # motivating shape: real-looking, resolves, and does not show the claim. Line 1 is the archive's
