@@ -705,9 +705,9 @@ _bp_reopen_pairs() {
   # The entry's own id is masked first, so a fragment that starts at it ("D-05 — reopening D-04" in
   # D-05's heading) does not swallow the word the cited id needs.
   # One sentence a line: a word and an id on two sides of a sentence's end ("The shop reopens. Its hours follow D-04.") are no relationship.
-  # An abbreviation's full stop ends no sentence, and a citation after one ("... the earlier ruling. [decision: D-04]", "(D-04)") belongs to the sentence before it.
+  # An abbreviation's full stop ends no sentence, and a citation after one ("... the earlier ruling. [decision: D-04]", "(D-04)") belongs to the sentence before it; a bracket that holds more, or a link, opens the next.
   body="$(printf '%s\n' "$body" | sed -E -e 's/(^|[^A-Za-z.])(i\.e|e\.g|cf|vs|viz|nos?|incl|approx|Mrs?|St|Dr)\.([[:space:]])/\1\2\3/g' \
-    -e "s/[.!?]([])\"*_\`]*[[:space:]]+[[(](decision: *)?${shape})/\1/g" -e 's/([.!?][])"*_`]*)[[:space:]]+([^[:lower:][:digit:]])/\1\
+    -e "s/[.!?]([])\"*_\`]*[[:space:]]+([[(]decision: *${shape}|[[(]${shape}(, *${shape})*[])]([^(]|\$)))/\1/g" -e 's/([.!?][])"*_`]*)[[:space:]]+([^[:lower:][:digit:]])/\1\
  \2/g' -e "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g")"
   while IFS= read -r frag; do
     [ -n "$frag" ] || continue
