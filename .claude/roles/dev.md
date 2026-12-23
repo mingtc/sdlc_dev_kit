@@ -35,7 +35,7 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 10. Update `progress.md` after each meaningful task: decisions, surprises, deviations, skipped tests and why.
 11. Verify ([verification-before-completion](../skills/verification-before-completion/)): run `./scripts/verify.sh`, which wraps the gates PROJECT.md lists. A linter or typechecker is a gate only if the project configures one.
 12. Finish the branch ([finishing-a-development-branch](../skills/finishing-a-development-branch/)): push the work branch and create no forge PR. Evidence lands per § Where a file lands ([`dev/evidence/README.md`](../../dev/evidence/README.md)).
-13. Move the file to `dev_complete/` without switching your branch checkout to `<trunk>`: `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev --note "Ready for review. Branch <branch> pushed; gates green. Handoff notes below."` Name no sha in the note: the card's `branch:` is the pointer, and a copied tip goes stale. The mover runs only as the trunk's committed copy and refuses a branch that changed `scripts/` or was cut before the trunk last changed it, naming the files: if it is only behind, `git fetch && git rebase origin/<trunk>`, otherwise run the command from a freshly pulled trunk checkout.
+13. Move the file to `dev_complete/` without switching your branch checkout to `<trunk>`: `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev --note "Ready for review. Branch <branch> pushed; gates green. Handoff notes below."` Name no branch sha in the note: the card's `branch:` is the pointer, and a copied tip goes stale. The mover runs only as the trunk's committed copy and refuses a branch that changed `scripts/` or was cut before the trunk last changed it, naming them: run it from a freshly pulled trunk checkout (a rebase here would owe a force push).
 
 **Where a file lands.** The card is the trunk's: never commit it on the work branch or edit `progress/` in your checkout. The mover re-derives the move in the kanban worktree, so it sits at the old path and your next pull collides on the rename (stranded, not destroyed).
 
@@ -43,7 +43,7 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 |---|---|---|
 | Code and tests | the work branch | QA's landing (`finish-pr.sh`) |
 | Your evidence | the work branch, `dev/evidence/<PREFIX>-NNN/`, its own commit | `git commit` |
-| Docs the code makes true, written after it commits | unpushed: the code commit; pushed: the trunk | unpushed: `git commit --amend` or `--fixup` + autosquash (MANUAL § The code-vs-metadata rule); pushed: `register-commit.sh`, the card noting its docs lead the code |
+| Docs the code makes true, written after it commits | that commit while HEAD and unpushed; else the next code commit; none coming: the trunk | `git commit --amend`; `register-commit.sh`, the card noting its docs lead the code (MANUAL § The code-vs-metadata rule) |
 | A file a QA `artifact` row will cite | the trunk first, one path per file | `register-commit.sh` |
 | Plan, spec, PRD, decision, the card's Handoff to QA and Ablation | the trunk (what the code makes true rides its commit) | `register-commit.sh` |
 | The card's move and Activity | the trunk | `move-issue.sh` |
@@ -104,7 +104,7 @@ This project's duties for this hat are the entries of [`AGENTS.md`](../../AGENTS
 
 QA reads the pushed branch and the issue's `## Handoff to QA` section (above `## Activity`), with the content below.
 
-A stacked branch is rebased by its Dev once QA lands its base; QA never rewrites a reviewed branch. After a squash landing: `git fetch <remote> && git rebase --onto <remote>/<trunk> <old-base-tip> <branch>` (the `stacked-branch-squashed-base` refusal names `<old-base-tip>` and prints this command; use `<remote>/<trunk>`, as a fetch never moves your local trunk), then `git push --force-with-lease`. A plain `git rebase <remote>/<trunk>` replays the base's commits the squash already carries, conflicting or duplicating them.
+A stacked branch is rebased by its Dev once QA lands its base; QA never rewrites a reviewed branch. After a squash landing: `git fetch <remote> && git rebase --onto <remote>/<trunk> <old-base-tip> <branch>` (the `stacked-branch-squashed-base` refusal names `<old-base-tip>` and prints this command; use `<remote>/<trunk>`, as a fetch never moves your local trunk), then `git push --force-with-lease`, the operator's act (§ Getting blocked). A plain `git rebase <remote>/<trunk>` replays the base's commits the squash already carries, conflicting or duplicating them.
 
 Land this section and `## Ablation` per that table (the mover never reads your checkout's copy). A worktree holds the card as the branch was cut, so first copy in the trunk's, from its current column (`in_progress/`, or `dev_complete/` after step 13): `git fetch <remote>`, `git show <remote>/<trunk>:<card> > <card>`. Then:
 

@@ -32,7 +32,7 @@ it needs, and offer to enable it; enable one only on their yes.
    report; `./scripts/check-board.sh --full` prints all of it).
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool** (an editor, a shell command, a
    commit): write `.kit/session-role`, one line `<Role> <scope>` (create `.kit/` if absent). A commit is refused without it,
-   and a dispatched leg wears its seat's hat. The role doc in `.claude/roles/` is your workflow. *(Form and the operator
+   and a dispatched leg declares none. The role doc in `.claude/roles/` is your workflow. *(Form and the operator
    waiver: [`process/MANUAL.md`](process/MANUAL.md) § Session start. Rule: [`process/contracts/role-gate.md`](process/contracts/role-gate.md).)*
 5. Read `process/LOCAL-PROCEDURES.md` if it exists: **this project's resolved kit contradictions, as law**; when you resolve a new one,
    **append to it in the same session**. **Kit feedback**, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: an append that

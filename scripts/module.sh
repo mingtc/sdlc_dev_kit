@@ -33,7 +33,7 @@
 # a role the module added is unknown to its role arm until that commit is pushed.
 #
 # Every refusal leaves a progress record (refusal=<rule-id>) where the project has one to write to.
-# Exit 2: a usage error, as scripts/finish-pr.sh's exit table defines it. Exit 1: any other
+# Exit 2: a usage error, a missing command or module name included. Exit 1: any other
 # refusal, including a surplus positional argument — it looks like a usage error but is not one.
 
 set -uo pipefail
