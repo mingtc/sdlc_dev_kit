@@ -26,7 +26,7 @@ The worker role docs point here and hold no table of their own; nor does this on
 > the model is `inherit`, the session's own, because the kit names no vendor's model. Choose each class's by its tier
 > (`process/doctrine/model-provisioning.md` § B.2) and write it with `set-models.sh`, which changes the row and the pin
 > together: *a table that disagrees with the pins is worse than no table.* A name you write goes stale on the vendor's
-> schedule with nothing in the kit to detect it: re-ratify when the model under it changes (same file, § A, item 6).
+> schedule with nothing in the kit to detect it: re-ratify when the model under it changes (same file, § A, item 6), or write a full model id: an alias is the vendor's to move.
 
 Standing riders, binding wherever this ladder is cited. These travel with the kit and are
 not per-project choices:
