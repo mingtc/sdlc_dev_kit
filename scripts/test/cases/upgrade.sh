@@ -2992,7 +2992,7 @@ case_the_undo_a_part_written_upgrade_prints_puts_the_tree_back() {
 # copy in git; (no manifest) the same with no process/KIT-MANIFEST, where no row says what the old kit shipped; (ladder) and (config)
 # two failed runs in a row over a project whose model ladder, or stamped values, the first run converted: the undo the SECOND prints
 # puts back or removes the converted files too; (config edited) a value the project changed in the converted scripts/config.sh
-# between the two runs is kept.
+# between the two runs is kept, and so is the library that file reads, which the first run added: the file still sources.
 # =============================================================================
 case_the_undo_after_two_failed_upgrades_puts_the_converted_files_back_and_keeps_an_ignored_doc() {
   cf_reset
@@ -3031,10 +3031,12 @@ case_the_undo_after_two_failed_upgrades_puts_the_converted_files_back_and_keeps_
     cmd="$(grep '^  cd ' "$SB_TMP/up.out")"
     [ -n "$cmd" ] || { cf "($row) the refusal prints no undo command: $(_ku_out up)"; continue; }
     ( cd "$KU_ELSE" && bash -c "$cmd" ) > "$SB_TMP/undo.out" 2>&1 || cf "($row) the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300) from: $cmd"
-    st="$(git -C "$KU_T" status --porcelain)"
+    st="$(git -C "$KU_T" status --porcelain --untracked-files=all)"
     if [ "$row" = "config edited" ]; then
       grep -F 'Renamed Since' "$KU_T/scripts/config.sh" >/dev/null || cf "($row) the printed undo threw away a value changed since the first run"
-      st="$(printf '%s\n' "$st" | grep -vxF ' M scripts/config.sh')"
+      ( cd "$KU_T" && bash -c '. ./scripts/config.sh && [ "$PROJECT_NAME" = "Renamed Since" ]' ) > "$SB_TMP/cfg.out" 2>&1 \
+        || cf "($row) scripts/config.sh, kept with its edit, does not source after the printed undo: $(tr '\n' '|' < "$SB_TMP/cfg.out" | cut -c1-200)"
+      st="$(printf '%s\n' "$st" | grep -vxF -e ' M scripts/config.sh' -e '?? scripts/lib/config-lib.sh')"
     fi
     [ -z "$st" ] || cf "($row) after the printed undo the tree is not as it was: $(printf '%s' "$st" | tr '\n' '|' | cut -c1-300)"
     case "$row" in ignored|"no manifest") [ -f "$KU_T/$doc" ] || cf "($row) the printed undo deleted $doc, which git holds no copy of" ;; esac
