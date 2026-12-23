@@ -346,8 +346,8 @@ _kit_agent_unrunnable() {
   case "$cause" in
     no-verdict) next="Next: QA commits the card's ## QA Verdict table on the trunk first, then the landing runs again; $over" ;;
     ambiguous) next="Next: re-commit the verdict table from one session, so the commit has one identity; $over" ;;
-    legs) next="Next: have the review committed from a separate session or terminal, as a changed ## QA Verdict table on the trunk; or, where another agent of this session did the review, $other" ;;
-    unset|set) next="Next: have a session that wrote none of this code commit a changed ## QA Verdict table on the trunk with KIT_SESSION_ID $([ "$cause" = unset ] && echo unset || echo "set to that session's own id"), as it was for the code, then run the landing again; or, where another session did this review, $other" ;;
+    legs) next="Next: have the review committed from a separate session or terminal (not one the same editor or server process runs), as a changed ## QA Verdict table on the trunk; or, where another agent of this session did the review, $other" ;;
+    unset|set) next="Next: have a session that wrote none of this code commit a changed ## QA Verdict table on the trunk with KIT_SESSION_ID $([ "$cause" = unset ] && echo "unset (once that session has run ten minutes)" || echo "set to that session's own id"), as it was for the code, then run the landing again; or, where another session did this review, $other" ;;
     unstable) next="Next: the commit's lineage could not be told from a one-call intermediate (a session younger than ten minutes, a python3 -c child, a per-call launcher), so it is not read as a second agent: commit from a plain shell in a session that has run ten minutes, have the harness export KIT_SESSION_ID (and KIT_AGENT_ID) from its next session on (set now, it does not make this session a second one), or wire the harness hooks (copy .claude/settings.json.example to .claude/settings.json, then restart the session), which record the agent itself; $over" ;;
     *)
       if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then
@@ -491,7 +491,7 @@ kit_agent_landing_check() {
       fi
     elif [ -n "$no_claude" ] && [ -n "$near$blind" ]; then
       # An agent dispatched from this session would pass rule 1 and meet rule 3 or 4, a second refusal after a whole re-review, so the route names only what gets past both.
-      redo="have a fresh session, or a terminal that made none of these commits, re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. Not an agent dispatched from this session: the harness recorded no agent for $no_claude, so git's record is read, and that agent shares this session's.${blind:+ The re-run will then need --unchecked \"<reason>\", because git has no usable record of $blind.} --unchecked does not waive this refusal."
+      redo="have a fresh session, or a terminal that made none of these commits, re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused. Not an agent dispatched from this session: the harness recorded no agent for $no_claude, so git's record is read, and that agent shares this session's, as does a session the same editor or server process runs.${blind:+ The re-run will then need --unchecked \"<reason>\", because git has no usable record of $blind.} --unchecked does not waive this refusal."
     fi
     # The first code commit the verdict's identity claimed, and everyone who claimed it; and every other one it claimed (hits), so a re-walk
     # that answers the first is not refused again on the next.
@@ -541,12 +541,12 @@ kit_agent_landing_check() {
       if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then
         wired="the Claude hooks are wired here, and the git record was read because these commits carry no Claude record: $no_claude (made outside a recorded call: a terminal, a run_in_background call, git commit-tree)"
       else
-        wired="or wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, or, under a harness other than Claude Code, have it export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent from its next session on, which the git record reads first (set now, it does not make this session a second one)"
+        wired="or, for the cards after this one, wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, or, under a harness other than Claude Code, have it export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent from its next session on, which the git record reads first (set now, it does not make this session a second one)"
       fi
       kit_refuse 1 qa-verdict-same-agent \
         "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip), as git recorded it: $v_used$cross." \
         "       The checker must not be the author. This is the git record, which sees a commit's session and cannot tell a dispatched leg from the session that dispatched it." \
-        "Next: ${ev_lead}have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine); $wired; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
+        "Next: ${ev_lead}have the review committed from a separate session or terminal (a fresh session, a second terminal, another machine; not one the same editor or server process runs, which git reads as this one whatever KIT_SESSION_ID says); $wired; then commit a changed ## QA Verdict table on the trunk and re-run the command that refused. --unchecked does not waive this." \
         ${ev_alt:+"$ev_alt"} \
         "       NOTHING WAS CHANGED."
     fi
