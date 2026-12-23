@@ -112,6 +112,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 . "$SCRIPT_DIR/lib/usage.sh"
 # shellcheck source=lib/refuse.sh
 . "$SCRIPT_DIR/lib/refuse.sh"
+# shellcheck source=lib/platform.sh
+. "$SCRIPT_DIR/lib/platform.sh"
 # shellcheck source=lib/branch-rev.sh
 . "$SCRIPT_DIR/lib/branch-rev.sh"
 # shellcheck source=lib/card-field.sh
@@ -125,6 +127,7 @@ usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see l
 # A usage request always succeeds, in any position, before any argument is interpreted
 # (issue-creation.md § 3).
 for _a in "$@"; do case "$_a" in -h|--help) usage; exit 0 ;; esac; done
+kit_platform_check
 # need_val — refuse an option whose value is missing: exit 2, naming it (issue-creation.md § 3).
 need_val() {
   [ "$#" -ge 2 ] || { echo "Error: $1 requires a value." >&2; exit 2; }

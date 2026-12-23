@@ -27,6 +27,8 @@ cd "$ROOT"
 # Refusals go through the one helper: a `refusal=` record and a Next: line.
 # shellcheck source=scripts/lib/refuse.sh
 . "$ROOT/scripts/lib/refuse.sh"
+# shellcheck source=scripts/lib/platform.sh
+. "$ROOT/scripts/lib/platform.sh"
 
 log()  { printf '%s\n' "$*" >&2; }
 warn() { printf 'WARN: %s\n' "$*" >&2; }
@@ -60,6 +62,8 @@ case "$1" in
 esac
 shift
 done
+
+kit_platform_check
 
 FAILURES=0
 note_fail() { warn "$*"; FAILURES=$((FAILURES + 1)); }

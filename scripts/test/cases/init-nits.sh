@@ -564,3 +564,64 @@ case_check_board_in_no_repository_names_git_init() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — THE FOUR SCRIPTS A PERSON RUNS FIRST STOP IN A WINDOWS SHELL, NAME WSL 2 AND CHANGE NOTHING.
+# In Git Bash git writes a folder as C:/x where bash calls it /c/x, so day one stopped half way, with commits made. Operands: install-kit.sh, setup.sh,
+# scripts/kit-init.sh and scripts/kit-upgrade.sh, with a stand-in `uname` first on PATH:
+#   (a) uname -s of Git Bash, MSYS2 and Cygwin: exit 1, the shell named, a Next: with wsl --install, ~/ and /mnt/c;  (b) the same with a uname that is
+#   absent or fails and bash's own OSTYPE msys;  (c) nothing written: no commit, no hooks path, no change in the tree, no target folder;
+#   (d) --help is still answered;  (e) control: uname -s Linux, and kit-init and setup.sh go on to their own checks.
+# =============================================================================
+case_the_first_scripts_stop_in_a_windows_shell_and_name_wsl_2() {
+  cf_reset
+  local L="install-kit.sh, setup.sh, kit-init.sh and kit-upgrade.sh, started in Git Bash, MSYS2 or Cygwin (uname -s, or bash's OSTYPE where uname does not answer), exit 1 before anything is written and name WSL 2 as the route; --help is answered there, and on Linux none of them says it"
+  make_sandbox
+  local bin="$SB_TMP/uname-bin" new="$SB_TMP/new-project" head hp st sys ost s out rc inst=""
+  mkdir -p "$bin"
+  if [ -f "$REAL_REPO_ROOT/install-kit.sh" ]; then inst=install; elif ! _member_removed install-kit.sh; then cf "install-kit.sh is not at the tree's root"; fi
+  _win_uname() { if [ -n "$1" ]; then printf '#!/bin/sh\necho %s\n' "$1"; else printf '#!/bin/sh\nexit 127\n'; fi > "$bin/uname"; chmod +x "$bin/uname"; }
+  _win_run() {   # <script> <OSTYPE> [--help] -> out, rc
+    local -a c=()
+    case "$1" in
+      install) c=(bash "$REAL_REPO_ROOT/install-kit.sh" "${3:-$new}") ;;
+      setup)   c=(./setup.sh "${3:---kit-only}") ;;
+      init)    c=(./scripts/kit-init.sh --trunk "$SB_TRUNK" ${3:+"$3"}) ;;
+      upgrade) c=(./scripts/kit-upgrade.sh --into "$SB_WORK" ${3:+"$3"}) ;;
+    esac
+    rc=0; out="$( cd "$SB_WORK" && PATH="$bin:$PATH" OSTYPE="$2" "${c[@]}" </dev/null 2>&1 )" || rc=$?
+  }
+  head="$(git -C "$SB_WORK" rev-parse HEAD)"; hp="$(git -C "$SB_WORK" config core.hooksPath || true)"; st="$(git -C "$SB_WORK" status --porcelain)"
+  while IFS='|' read -r sys ost; do
+    _win_uname "$sys"
+    for s in $inst setup init upgrade; do
+      _win_run "$s" "$ost"
+      [ "$rc" -eq 1 ] || cf "(a,b) $s with uname '$sys', OSTYPE '$ost': exit $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+      case "$out" in *"Git Bash"*"Nothing was changed"*"Next: "*"wsl --install"*"~/"*"/mnt/c"*) ;; *) cf "(a,b) $s with uname '$sys', OSTYPE '$ost' does not name the shell and the route to WSL 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+    done
+  done <<'EOF'
+MINGW64_NT-10.0-26100|linux-gnu
+MSYS_NT-10.0-26100|linux-gnu
+CYGWIN_NT-10.0-26100|linux-gnu
+|msys
+|cygwin
+EOF
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$head" ] || cf "(c) a commit was made"
+  [ "$(git -C "$SB_WORK" config core.hooksPath || true)" = "$hp" ] || cf "(c) core.hooksPath was set"
+  [ "$(git -C "$SB_WORK" status --porcelain)" = "$st" ] || cf "(c) the tree changed: $(git -C "$SB_WORK" status --porcelain | tr '\n' '|' | cut -c1-200)"
+  [ ! -e "$new" ] || cf "(c) install-kit.sh made its target folder"
+  _win_uname MINGW64_NT-10.0-26100
+  for s in $inst setup init upgrade; do
+    _win_run "$s" msys --help
+    [ "$rc" -eq 0 ] || cf "(d) $s --help in Git Bash: exit $rc, want 0"
+  done
+  _win_uname Linux
+  for s in setup init; do
+    _win_run "$s" linux-gnu
+    case "$out" in *"Git Bash"*) cf "(e) $s on Linux says it is in Git Bash" ;; esac
+  done
+  case "$out" in *"--prefix is required"*) ;; *) cf "(e) kit-init.sh on Linux did not reach its own preflight (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  unset -f _win_uname _win_run
+  finish "$L"
+  teardown
+}
