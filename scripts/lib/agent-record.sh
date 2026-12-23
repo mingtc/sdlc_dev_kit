@@ -327,8 +327,9 @@ _kit_agent_verdict_section() {
     | LC_ALL=C awk 'done { next } /^## QA Verdict[[:space:]]*$/ { on = 1; print; next } on && /^## / { done = 1; next } on { print }'
 }
 
-# _kit_agent_route <repo> <code shas, one a line> <card id> <role> — who can review this card so that the landing goes through, and how that review lands. EVERY Next of the check below is built from it, and says
-# nothing of its own about who may review: a route written by hand forgot, three times, something the code commits' records ask for. It sets, in its caller's locals:
+# _kit_agent_route <repo> <code shas, one a line> <card id> <role> [<leg>] — who can review this card so that the landing goes through, and how that review lands. EVERY Next of the check below that names a reviewer
+# takes the words from here: a route written by hand forgot, four times, something the code commits' records ask for. It reads every code commit, so it runs only where a refusal is about to print. <leg> is non-empty where
+# git tells the verdict's session from every code commit the harness recorded no agent for: an agent dispatched from THAT session lands, one from a younger session or from such a commit's own does not. It sets, in its caller's locals:
 #   dark    the code commits no comparison can read, whatever the next verdict is: empty where the harness recorded an agent for every one, else each with no git record or an `unstable` one;
 #   agents  1 where the harness recorded an agent for every code commit, so an agent dispatched from any session is told from the author;
 #   who     the reviewer: with `agents`, a dispatched agent or a fresh session with the hooks on; else a session or terminal git can tell from the author's, which takes ten minutes and another process where a code
@@ -336,7 +337,7 @@ _kit_agent_verdict_section() {
 #   land    how that review lands: from the session that wrote it, under <role>'s hat, since a verdict by a session's own thread is refused under another (qa-verdict-seat-hat), and with --unchecked over `dark`;
 #   route   the two in one sentence; `already` the way past for a review that is already on the card; `later` what to set up so that the next card needs none of this.
 _kit_agent_route() {
-  local repo="$1" shas="$2" id="$3" role="$4" sha c g proc="" var="" bare="" hat when=""
+  local repo="$1" shas="$2" id="$3" role="$4" leg="${5:-}" sha c g proc="" var="" bare="" hat when=""
   dark=""; agents=""
   while IFS= read -r sha; do
     [ -n "$sha" ] || continue
@@ -358,14 +359,15 @@ _kit_agent_route() {
   else
     who="a fresh session, or a terminal in this clone, that made none of these commits${proc:+ (not one the same editor or server process runs)}${var:+, with a KIT_SESSION_ID of its own,}"; [ -z "$proc" ] || when=" once it has run ten minutes,"
   fi
-  [ -z "$dark" ] || land="$land; the landing will then need --unchecked \"<reason>\", because git has no usable record of code commit $dark, and no new verdict changes that"
+  [ -z "$dark" ] || land="$land; the landing will then need --unchecked \"<reason>\", because git has no usable record of code commit $dark"
   route="have $who re-walk the AC on the branch and${when:+,$when} commit a changed ## QA Verdict table on the trunk, $land"
+  if [ -n "$leg" ] && [ -z "$agents$dark" ]; then route="have a dispatched QA agent, from the session that committed this verdict, re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused; or $route"; fi
   already="where a session or agent that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --unchecked \"<reason>\"); the reason is written into the squash body and the card's Activity line"
   later="for the cards after this one, wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, or, under a harness other than Claude Code, have it export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent from each session's start, before the code (set now, it does not make this session a second one)"
 }
 
 # _kit_agent_unrunnable <repo> <why> <cause> <unchecked reason> — the check could not run. Prints the UNRUNNABLE line, then either returns 0 (the override, or the self-test's lenient seam) or refuses
-# agent-check-unrunnable. Its Next is _kit_agent_route's, read from its caller's locals, and <cause> adds what explains the state: unrecorded (the verdict has no record: the hooks are or are not wired here), unstable,
+# agent-check-unrunnable. Its Next is _kit_agent_route's, over the caller's shas, id and role, and <cause> adds what explains the state: unrecorded (the verdict has no record: the hooks are or are not wired here), unstable,
 # no-verdict, no-code, ambiguous, or untold (git cannot say whether one session made both, or which agent of it). A code commit nobody can read comes before any cause. The lenient seam is honoured only behind a test-stub guard the
 # production landing path refuses, as the gate command's is; nothing else turns this into a pass.
 _kit_agent_unrunnable() {
@@ -380,8 +382,9 @@ _kit_agent_unrunnable() {
     echo "AGENT_CHECK: UNCHECKED — $KIT_AGENT_CHECK_UNCHECKED_REASON"; return 0
   fi
   if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then wired=1; fi
+  _kit_agent_route "$repo" "$shas" "$id" "$role"
   case "${dark:+dark:}$cause" in
-    no-code) next="Next: commit and push the card's code on its branch, or name the branch that holds it (--branch <name>), then re-run the command that refused." ;;
+    no-code) next="Next: commit and push the card's code on its branch and have QA walk the AC on it, or name the branch that holds it (--branch <name>), then re-run the command that refused." ;;
     dark:no-verdict) next="Next: $route." ;;
     dark:*) next="Next: code commit $dark has no usable record (made before the hooks were wired, outside a recorded call, or in a session's first ten minutes), and no new verdict changes that: $already. Otherwise $route." ;;
     no-verdict) next="Next: $route." ;;
@@ -428,9 +431,8 @@ kit_agent_landing_check() {
     if [ -n "$new" ] && [ "$new" != "$old" ]; then verdict="$c"; break; fi
   done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)$root/*/${id}-*.md" 2>/dev/null)"
 
-  shas="$(git -C "$repo" rev-list "$trunk..$branch" 2>/dev/null)"
+  shas="$(git -C "$repo" rev-list "$trunk..$branch" 2>/dev/null)" || shas=""   # a branch git cannot resolve has no code commit to read: refused below, by name
   tip="$(git -C "$repo" rev-parse --short=9 "$branch" 2>/dev/null || printf '%s' "$branch")"
-  _kit_agent_route "$repo" "$shas" "$id" "$role"
   if [ -z "$verdict" ]; then
     _kit_agent_unrunnable "$repo" "no commit on $trunk wrote ${id}'s ## QA Verdict section, so there is no verdict commit to attribute." no-verdict "$unchecked"
     return 0
@@ -447,11 +449,12 @@ kit_agent_landing_check() {
   if [ -n "$hat" ] && [ -n "$role" ] && [ "$(printf '%s' "$hat" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$role" | tr 'A-Z' 'a-z')" ]; then
     case "$v_agents" in
       "agent=main session="*)
+        _kit_agent_route "$repo" "$shas" "$id" "$role"
         a=""; [ -z "$dark" ] || a=" (either landing needs --unchecked \"<reason>\": git has no usable record of code commit $dark)"
         kit_refuse 1 qa-verdict-seat-hat \
           "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by a session's own thread, this one or another ($v_agents), and this session's declared hat is '$hat', not '$role'." \
           "       A verdict the seat wrote itself and then landed is the checker being the author under another name." \
-          "Next: if THIS session is the reviewing one, declare the $role hat first (write \"$role $id\" to ${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout -- scripts/lib/hat-file.sh)}, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session, which lands it itself$a. Otherwise the review is still owed: $route." \
+          "Next: if THIS session is the reviewing one, declare the $role hat first (write \"$role $id\" to ${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout -- scripts/lib/hat-file.sh)}, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session$a. Otherwise the review is still owed: $route." \
           "       NOTHING WAS CHANGED." ;;
     esac
   fi
@@ -525,11 +528,11 @@ kit_agent_landing_check() {
         _kit_agent_unrunnable "$repo" "the QA verdict commit ${verdict:0:9} and code on the branch (tip $tip) came from one session, as git recorded it ($v_used), and git cannot tell two agents of a session apart; the harness recorded an agent for some of these commits and none for: $no_claude." untold "$unchecked"
         return 0
       fi
-    elif [ -n "$near$dark" ]; then
+    fi
+    _kit_agent_route "$repo" "$shas" "$id" "$role" "$([ "$ns_used" = git ] || [ -n "$near" ] || echo 1)"
+    if [ "$ns_used" = claude ] && [ -n "$near$dark" ]; then
       # An agent dispatched from this session would pass rule 1 and meet rule 3 or 4, a second refusal after a whole re-review, so the route offers none.
       redo="$route. Not an agent dispatched from this session: the harness recorded no agent for $no_claude, so git's record is read, and that agent shares this session's."
-    elif [ -z "$agents" ]; then
-      redo="have a dispatched QA agent re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused; or $route."
     fi
     # The first code commit the verdict's identity claimed, and everyone who claimed it; and every other one it claimed (hits), so a re-walk
     # that answers the first is not refused again on the next.
