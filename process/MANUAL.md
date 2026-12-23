@@ -277,7 +277,7 @@ that is refused does not retry another way (another tool, an edit to the example
 that sentence and carries on with the hooks off. `kit-init.sh` makes the same copy on its one run at adoption unless `--no-hooks` is passed (a second run
 refuses), and a `.claude/settings.json` that differs from the example is the project's own: the run finishes and says to merge. An agent running `kit-init.sh` does not pass `--no-hooks` unless the human said no to the hooks;
 after adoption the `cp` is the only route. Unattended, `scripts/ask.sh` refuses until `PROJECT.md` names the principal (SEED step 3), which comes after `kit-init.sh`.
-A decision to decline the hooks is recorded as a register entry. `scripts/check-board.sh`'s graduation arm reports `hooks: off` while the file is absent.
+A decision to decline the hooks is recorded as a register entry. `scripts/check-board.sh`'s graduation arm reports `hooks: off` while the file does not wire `scripts/hooks/`.
 
 **Never optional — the binding gates.** Every project has a small set of gates that are run on
 **every** change and are never traded away; **the project doc names them**, and the project's
