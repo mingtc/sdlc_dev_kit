@@ -51,7 +51,8 @@ that width. To shoot a page at a phone width, put it in a frame of that size and
 <iframe src="<the page's path or URL>"></iframe>
 ```
 
-**Open the PNG once before committing it.** QA reads no image the card has not opted in, so nothing after you would see a crop.
+**The PNG is opened once before its verdict counts:** nothing else would show a crop. A dispatched leg reads no image, so its PNG
+gets the Orchestrator's look (`.claude/roles/orchestrator.md` § QA fresh-eyes rule); otherwise open it yourself before committing.
 
 ## Mutants — what QA writes so the landing can run the boundary
 

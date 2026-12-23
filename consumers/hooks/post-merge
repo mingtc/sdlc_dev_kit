@@ -27,6 +27,9 @@
 #     cp scripts/<vendored-name>-post-merge.hook .git/hooks/post-merge
 #     chmod +x .git/hooks/post-merge
 #
+# Where core.hooksPath is set (a kit project sets it) git never reads that copy: run
+# scripts/<vendored-name>-post-merge.hook yourself after a pull.
+#
 # The identical body also works as `.git/hooks/post-checkout` if you prefer to
 # be nagged on branch switches too (noisier). One hook is plenty.
 # ─────────────────────────────────────────────────────────────────────────────
