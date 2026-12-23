@@ -1822,6 +1822,36 @@ _qvp_refused() {
 }
 
 # =============================================================================
+# CASE — A CARD LONGER THAN A PIPE IS READ LIKE ANY OTHER.
+# The rows are read from a pipe, so a reader that leaves at the next heading ends its writer by SIGPIPE once the rest does not fit, and
+# pipefail ends the landing: exit 141, nothing printed. (a) a sound card with 200 KB below its table lands; (b) the same length
+# below a FAIL_AC row is refused, by its rule.
+# =============================================================================
+case_finish_pr_reads_the_verdict_of_a_card_longer_than_a_pipe() {
+  cf_reset
+  make_sandbox
+  local ida="$SB_PREFIX-974" idb="$SB_PREFIX-975" f
+  seed_issue dev_complete "$ida" longpass chore "A long card" "feature/$ida-work"
+  _qvt_card "$idb" longfail '| AC1 | FAIL_AC | file:line | CHANGE975.txt:1 "a real change" |'
+  for f in "$SB_WORK/progress/dev_complete/$ida-longpass.md" "$SB_WORK/progress/dev_complete/$idb-longfail.md"; do
+    awk 'BEGIN { print "\n## Long notes\n"; for (i = 1; i <= 2500; i++) print "- line " i " of the notes somebody kept on this card, long enough to look like one" }' >> "$f"
+    [ "$(wc -c < "$f")" -gt 150000 ] || _fixture_die "${FUNCNAME[0]}: $f is not longer than a pipe"
+  done
+  publish_sandbox
+  seed_branch "$ida" work CHANGE974.txt
+  seed_branch "$idb" work CHANGE975.txt
+
+  _qvt_land "$ida"
+  [ "$_QVP_RC" -eq 0 ] || cf "(a) a sound card of 200 KB: finish-pr.sh exited $_QVP_RC: $(printf '%s' "$_QVP_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$ida-longpass.md" || cf "(a) the card did not advance to qa_complete/"
+  _qvt_land "$idb"
+  _qvp_refused "(b) a FAIL_AC row above 200 KB of notes" "$idb" longfail qa-verdict-fail
+
+  finish "finish-pr.sh reads the QA Verdict of a card longer than a pipe: a sound one lands (a), and a FAIL_AC row above the long text is refused by its rule (b)"
+  teardown
+}
+
+# =============================================================================
 # CASE — A ROW THAT CITES SEVERAL LOCATIONS IS CHECKED POINTER BY POINTER.
 # Each quote is read against the path:line it follows: (a)/(b) two true pointers land in either
 # order; (c) a false quote on the second pointer is refused naming THAT pointer; (d) a fabricated

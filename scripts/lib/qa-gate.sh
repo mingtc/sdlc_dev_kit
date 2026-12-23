@@ -1366,8 +1366,8 @@ kit_qa_verdict_rows() {
         else if (table && (/^[ \t>]*([0-9<]|[-*+][ \t\r]*$)/ || (match($0, /[^ \t>]/) < table && !/^[ \t>]*[-*+][ \t]/))) lost = 1
         else if (/^[-|:>[:space:]]*$/ && /[|:]/) { s = $0; gsub(/\t/, "    ", s); table = match(s, /[^ >]/) } }   # the row under the header, by its indent
       /^## QA Verdict[[:space:]]*$/ { f = 1; next }
-      f && /^## / { exit }
-      !f { next }
+      f && /^## / { over = 1 }   # and read on: an exit here ends the printf above by SIGPIPE on a card longer than a pipe, and the landing with it
+      !f || over { next }
       { L[++n] = $0 }
       v == "3" { open = !lost; top = 0; nh = 0 }
       v == "7" { if (/^[|]/) top = 1; else if (/^ ? ? ?[|]/) H[++nh] = n }
@@ -2289,7 +2289,7 @@ _forks_cited_ids() {
   new_body="$(LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}' "$src")"
   if [ -n "$leave_commit" ]; then
     old_body="$(git -C "$repo" show "${leave_commit}^:${leave_path}" 2>/dev/null \
-      | LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{exit} {print}')"
+      | LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{over=1} !over{print}')"
   fi
   while IFS= read -r ac; do
     [ -n "$ac" ] || continue
