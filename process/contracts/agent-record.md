@@ -31,7 +31,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   of claimants and refuses it only under a verdict by one of them, and a verdict commit so claimed as
   UNRUNNABLE (ambiguous), since it has no one identity to compare; neither is read as unrecorded. One exception,
   where the commit's git record (below) says whose it is: a call whose own lineage key is stable does
-  not claim a commit whose git record holds a stable key when its own key is none of that record's keys.
+  not claim a commit whose git record holds a stable key when its own key is none of that record's keys; where the record holds a Claude session's id, that id decides instead.
   The record holds, beneath its identity, every stable ancestor's key, so a commit a session made through
   a long-lived program (a `make` older than ten minutes, whose key is the identity) is still that session's
   and is claimed by its calls. Two agents of one session
@@ -70,10 +70,10 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   of them, Dev and QA, so it is neither a refusal nothing waives nor a pass.
 - **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
   (and `post-merge` for a merge commit, which git makes without running `post-commit`) writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
-  harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
+  harness exports them, else from the agent's own session variable (`KIT_AGENT_TABLE` in `scripts/lib/agent-record.sh`: every one that is set, each with its agent's name, since an agent started from another's shell inherits that one's), and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. Beneath a stable identity the git record
   also holds a `lineage=<key>` line for every ancestor old enough to have a key, and beneath the variables' the nearest one's as `key=<key>`.
-  The exception above reads them, and so does 3 where one commit was made with `KIT_SESSION_ID` and the other without: one nearest process is
+  The exception above reads them, and so does 3 where two commits name their session in two ways (`KIT_SESSION_ID`, the agent's own variable, the process): one nearest process is
   the same session; one inside the other's chain, or no `key=`, is UNRUNNABLE; else two sessions, whatever older process they share. An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
   limit of ten minutes), so its key is `unstable`: UNRUNNABLE, never a second agent. *Why not skip it and take the next
