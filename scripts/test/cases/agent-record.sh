@@ -1100,6 +1100,9 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
 #   (e) two Claude sessions whose calls overlap, no ps: the commit is claimed by the one that made it; the ids are in the record and in the hooks' messages;
 #   (f) code by A's process and verdict by A with Claude's variable (a card in flight when the kit is upgraded): refused; (f2) code with Claude's variable, verdict by A with KIT_SESSION_ID: refused;
 #       (f3) the same verdict by B: lands; (f4) as (f2) with no ps: agent-check-unrunnable;
+#   (h) Claude in one pane and a person in another, whose nearest process is the server both run in: lands, (h2) either way round; (h3) the process BENEATH Claude's: agent-check-unrunnable;
+#   (i) one Claude, a second agent's variable set for the code alone: refused, (i2) or for the verdict alone; (i3) with no ps: agent-check-unrunnable; (i4) Codex started by that Claude, in a process of its own: lands;
+#   (a-generic) a variable any program may set (AGENT_SESSION_ID) names no session;
 #   (g) no variable and no ps: the refusal does not say to wait ten minutes, nor to copy Claude's settings; (g2) ps answers and the session is young: it says ten minutes; (g3) a Claude session: it names the settings.
 # =============================================================================
 _tv_commit() { local vars="$1"; shift; ( [ -z "$vars" ] || export $vars; _mk_commit "$@" ); }   # <"VAR=value …"> <_mk_commit's arguments…>
@@ -1117,7 +1120,7 @@ _tv_record() {   # <row> <variables> <KIT_SESSION_ID | -> <want> — one commit 
 }
 case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_ways_of_naming_a_session_are_compared() {
   cf_reset
-  local A=9900102 B=9900122 sha
+  local A=9900102 B=9900122 M=9900150 S=9900103 sha
   _ba_setup
   make_sandbox; publish_sandbox
   _tv_record a-claude "CLAUDE_CODE_SESSION_ID=c1" - "agent=git session=claude:c1"
@@ -1127,7 +1130,7 @@ case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_ways_of_nam
   _tv_record a-opencode "OPENCODE_SESSION_ID=o1" - "agent=git session=opencode:o1"
   _tv_record a-qwen "QWEN_CODE_SESSION_ID=q1" - "agent=git session=qwen:q1"
   _tv_record a-qwen-leg "QWEN_CODE_SESSION_ID=q1 QWEN_CODE_AGENT_ID=q2" - "agent=qwen:q2 session=qwen:q1"
-  _tv_record a-goose "AGENT_SESSION_ID=e1" - "agent=git session=goose:e1"
+  _tv_record a-generic "AGENT_SESSION_ID=dev" - "agent=git session=unstable"
   _tv_record d "CODEX_SESSION_ID=x1 CLAUDE_CODE_SESSION_ID=c1" - "agent=git session=claude:c1+codex:x1"
   _tv_record d2 "CLAUDE_CODE_SESSION_ID=c1" kit-1 "agent=main session=kit-1"
   _ba_hook pre main sess-A tu-tv-a nops; _ba_hook pre main sess-B tu-tv-b nops
@@ -1144,6 +1147,13 @@ case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_ways_of_nam
   _tv_card 906 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" late; _mk_land f2 same; teardown
   _tv_card 907 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c2" "$B" qa-own; _mk_land f3 lands; teardown
   _tv_card 908 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c1" nops late; _mk_land f4 cannot; _mk_says f4 "with KIT_SESSION_ID unset, as it was for that commit"; teardown
+  _tv_card 910 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "" "$S" -; _mk_land h lands; teardown
+  _tv_card 911 "" "$S" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land h2 lands; teardown
+  _tv_card 912 "" "$M" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land h3 cannot; teardown
+  _tv_card 913 "CLAUDE_CODE_SESSION_ID=c1 OPENCODE_SESSION_ID=o1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land i same; _mk_says i "a variable set for one of the two"; teardown
+  _tv_card 914 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1 OPENCODE_SESSION_ID=o1" "$A" -; _mk_land i2 same; teardown
+  _tv_card 915 "CLAUDE_CODE_SESSION_ID=c1 OPENCODE_SESSION_ID=o1" nops - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land i3 cannot; teardown
+  _tv_card 916 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1 CODEX_SESSION_ID=x1 CODEX_THREAD_ID=t1" "$M" -; _mk_land i4 lands; teardown
   _tv_card 909 "" nops - "" nops -; _mk_land g cannot; _mk_says g "KIT_SESSION_ID"
   case "$MK_OUT" in *"ten minutes"*|*settings.json*) cf "(g) with no ps and no Claude session the Next advises ten minutes or Claude's settings: $(printf '%s' "$MK_OUT" | grep '^Next' | cut -c1-300)" ;; esac
   KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$A" _mk_land g2 cannot; _mk_says g2 "ten minutes"

@@ -82,14 +82,14 @@
 [ -r "$(dirname "${BASH_SOURCE[0]}")/hat-file.sh" ] && . "$(dirname "${BASH_SOURCE[0]}")/hat-file.sh"
 
 # THE AGENTS' OWN SESSION VARIABLES, one row an agent: its name here, the variable that holds its session's id, the one that holds its leg's (a dispatched agent's; `-` where its legs share the session's), and how
-# the row is known: `live` (seen in a commit's hook under that agent), `source` or `docs` (read, not tried). A variable that is absent falls through to the process lineage; one that names a session and
-# its legs alike refuses an honest landing, which is seen. The one list: kit_agent_git_identity reads it, and the self-test unsets every variable in it.
-KIT_AGENT_TABLE='claude CLAUDE_CODE_SESSION_ID - live
-codex CODEX_SESSION_ID CODEX_THREAD_ID source
-antigravity ANTIGRAVITY_ROOT_CONVERSATION_ID ANTIGRAVITY_CONVERSATION_ID live
-opencode OPENCODE_SESSION_ID - source
-qwen QWEN_CODE_SESSION_ID QWEN_CODE_AGENT_ID source
-goose AGENT_SESSION_ID - docs'
+# the row is known, with the date: `live` (seen in a commit's hook under that agent) or `source` (read, not tried). A variable that is absent falls through to the process lineage; one that names a session and
+# its legs alike refuses an honest landing, which is seen. A NAME ANOTHER PROGRAM COULD SET IS NOT ADDED UNTIL A RECORDED SESSION SHOWS IT (Goose's AGENT_SESSION_ID): in an .env or a shell profile it would
+# name one session twice, or two terminals alike. The one list: kit_agent_git_identity reads it, and the self-test unsets every variable in it.
+KIT_AGENT_TABLE='claude CLAUDE_CODE_SESSION_ID - live 2026-12-24 2.1.355
+codex CODEX_SESSION_ID CODEX_THREAD_ID source 2026-12-23 0.180.0, whose binary holds both names
+antigravity ANTIGRAVITY_ROOT_CONVERSATION_ID ANTIGRAVITY_CONVERSATION_ID live 2026-12-23 1.6.3
+opencode OPENCODE_SESSION_ID - source 2026-12-23
+qwen QWEN_CODE_SESSION_ID QWEN_CODE_AGENT_ID source 2026-12-23'
 
 KIT_AGENT_NS="refs/kit-agent"
 KIT_AGENT_REMOTE_NS="refs/kit-agent-remote"
@@ -176,10 +176,13 @@ _kit_agent_ids_in() {
 }
 
 # _kit_agent_ids_for <repo> <sha> <claude|git> <verdict sha> — what the landing compares for <sha>: _kit_agent_ids_in's lines and, in the git record, one line more where <sha> and the verdict are of UNLIKE
-# KINDS (_kit_agent_kind: KIT_SESSION_ID, an agent's own variable, a process), whose identities can never match as strings:
+# KINDS (_kit_agent_kind: KIT_SESSION_ID, an agent's own variable, a process), whose identities can never match as strings, or where one's agents are the other's and more (_kit_agent_nested: a variable
+# set for one commit and not for the other):
 #   the verdict's own identity   one nearest process made both, so they are one session;
 #   `untold <why>`               one ran inside the other's process, or one named by a variable has no `key=` line: git cannot say.
-# Nothing is added where neither chain holds the other's nearest process: those are two sessions, whatever older process they share (an editor, a tmux server). Two of one kind are compared as they stand.
+# Nothing is added where neither chain holds the other's nearest process: those are two sessions, whatever older process they share (an editor, a tmux server). Nor where a commit with no variable was made
+# straight under a process ABOVE an agent's: a person in another pane of the tmux server, or terminal of the editor, the agent runs in. The agent's own commits never key to that server: its process is
+# nearer, and one younger than 600 s ends the walk (`unstable`). The other way round, a process beneath the agent's, may be the agent's own. Any other two of one kind are compared as they stand.
 _kit_agent_ids_for() {
   local repo="$1" sha="$2" ns="$3" verdict="$4" ids vi vb cb vk ck id vn cn untold=""
   ids="$(_kit_agent_ids_in "$repo" "$sha" "$ns")"
@@ -192,19 +195,33 @@ _kit_agent_ids_for() {
   while IFS= read -r id; do
     case "$id" in *" session=unstable") continue ;; esac
     vn="$(_kit_agent_kind "$vi")"; cn="$(_kit_agent_kind "$id")"
-    [ "$vn" != "$cn" ] || continue
+    [ "$vn" != "$cn" ] || { [ "$vn" = own ] && _kit_agent_nested "$vi" "$id"; } || continue
     vk=""; ck=""
     if [ "$vn" = process ]; then vk="${vi#*session=}"; else case "$vb" in *$'\n'key=*) vk="${vb#*$'\n'key=}"; vk="${vk%%$'\n'*}" ;; esac; fi
     if [ "$cn" = process ]; then ck="${id#*session=}"; else case "$cb" in *$'\n'key=*) ck="${cb#*$'\n'key=}"; ck="${ck%%$'\n'*}" ;; esac; fi
     if [ -z "$vk" ] || [ -z "$ck" ]; then untold="untold no process is recorded for one of them"; continue; fi
     [ "$vk" != "$ck" ] || { printf '%s\n' "$vi"; return 0; }
-    case "$vb" in *$'\n'"lineage=$ck"$'\n'*) untold="untold one was made inside the other's process" ;; esac
-    case "$cb" in *$'\n'"lineage=$vk"$'\n'*) untold="untold one was made inside the other's process" ;; esac
+    [ "$vn" != "$cn" ] || continue
+    case "$vn:$cn:$vb" in own:process:*) ;; *$'\n'"lineage=$ck"$'\n'*) untold="untold one was made inside the other's process" ;; esac
+    case "$cn:$vn:$cb" in own:process:*) ;; *$'\n'"lineage=$vk"$'\n'*) untold="untold one was made inside the other's process" ;; esac
   done <<< "$ids"
   [ -n "$untold" ] || return 0
   # Both made in calls the harness recorded: the Claude record has already told their agents apart, so there is nothing left to ask git.
   [ -z "$(_kit_agent_ids_in "$repo" "$sha" claude)" ] || [ -z "$(_kit_agent_ids_in "$repo" "$verdict" claude)" ] || return 0
   printf '%s\n' "$untold"
+}
+
+# _kit_agent_nested <identity line> <identity line> — 0 where one's session is the other's and more (`claude:x` and `claude:x+codex:y`) and they do not name two different legs.
+_kit_agent_nested() {
+  local a="${1##* session=}" b="${2##* session=}" la="${1#agent=}" lb="${2#agent=}" p
+  la="${la%% *}"; lb="${lb%% *}"
+  case "$la:$lb" in git:*|*:git|"$lb:$la") ;; *) return 1 ;; esac   # return-class: predicate
+  [ "$a" != "$b" ] || return 1   # return-class: predicate
+  [ "${#a}" -lt "${#b}" ] || { p="$a"; a="$b"; b="$p"; }
+  while [ -n "$a" ]; do
+    p="${a%%+*}"; a="${a#"$p"}"; a="${a#+}"
+    case "+$b+" in *"+$p+"*) ;; *) return 1 ;; esac   # return-class: predicate
+  done
 }
 
 # _kit_agent_git_bodies <repo> <sha> — every line of <sha>'s git record, the local one and the fetched one.
