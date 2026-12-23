@@ -128,7 +128,7 @@ Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../pr
 
 ## QA fresh-eyes rule (non-negotiable)
 
-QA is dispatched fresh with zero implementation context: the work branch, the AC, the PRD stories and the `qa.md` lens only. *Conductor reconciliation:* you hold the dev phase's known limitations and put none of them in QA's dispatch (what QA reads of the handoff is `qa.md`'s to say); once its verdict is in, check that its evidence covered each flagged gap and follow up (re-QA, or file) on one it did not. *The look:* before promoting a verdict on an `artifact` row for a rendered UI, open the image and write on the card one line of what you saw; a leg reads one only when its brief names it as read by the reviewer (`dev/evidence/README.md`'s opt-in), describing none. A read costs quota, hence the default; taste goes to the owner as HUMAN_NEEDED.
+QA is dispatched fresh with zero implementation context: the work branch, the AC, the PRD stories and the `qa.md` lens only. *Conductor reconciliation:* keep the dev phase's known limitations out of QA's dispatch (what QA reads of the handoff is `qa.md`'s to say); once its verdict is in, follow up (re-QA, or file) on each flagged gap its evidence did not cover. *The look:* before promoting a verdict on an `artifact` row for a rendered UI (leave its `signoff` unset: a runner leg lands on its PASS), open the image and write on the card one line of what you saw; a leg reads one only when its brief names it as read by the reviewer (`dev/evidence/README.md`'s opt-in), describing none. A read costs quota; taste goes to the owner as HUMAN_NEEDED.
 
 ## Sub-issues, not new top-level issues
 

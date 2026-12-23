@@ -21,7 +21,7 @@
 #       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
 #       worktrees ([f6]) (advisory); then, under a fifth,
 #       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
-#   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` is absent, and whether
+#   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` wires none of the kit's, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
 #       exist (advisory);
@@ -1387,8 +1387,9 @@ echo "      (span, both homes: commits REACHABLE FROM A REF. A commit reachable 
 # A card's branch is `<kind>/<ID>-<slug>`; the landing deletes it, so one still on the remote
 # after its card reached done/ or qa_complete/ is a re-cut or an aborted landing's leftover. Read
 # from the remote-tracking refs as last fetched (no fetch), against the cards in THIS source's
-# done/ and qa_complete/. A branch for a card still open or blocked is correctly left alone.
-f3_ids=""; f3_ran=1
+# done/ and qa_complete/. A branch for a card still open or blocked is correctly left alone, and a closed `type: spike`
+# card's is kept on purpose (process/MANUAL.md § The default path is lite), so it is counted apart, never as a leftover.
+f3_ids=""; f3_spikes=""; f3_ran=1
 command -v kit_card_id_of_path >/dev/null 2>&1 || f3_ran=""
 for f3_col in done qa_complete; do
   [ -d "$CB_TREE/progress/$f3_col" ] || continue
@@ -1396,6 +1397,7 @@ for f3_col in done qa_complete; do
     [ -f "$f3_f" ] || continue
     f3_id="$(kit_card_id_of_path "$f3_f" 2>/dev/null || true)"
     [ -n "$f3_id" ] && f3_ids="$f3_ids $f3_id "
+    [ -n "$f3_id" ] && [ "$(kit_card_field "$f3_f" type 2>/dev/null | tr -d "\"'")" = spike ] && f3_spikes="$f3_spikes $f3_id "
   done
 done
 echo
@@ -1406,7 +1408,7 @@ if [ -z "$f3_ran" ]; then
 elif [ -z "$f3_refs" ]; then
   echo "      [f3] remote branches: no $remote/* ref in this checkout  (skipped) — inspected: refs/remotes/$remote/ (as last fetched)"
 else
-  f3_n=0; f3_card=0; f3_stale=""
+  f3_n=0; f3_card=0; f3_stale=""; f3_kept=""
   while IFS= read -r f3_r; do
     f3_b="${f3_r#"$remote"/}"
     [ "$f3_b" = "HEAD" ] || [ "$f3_b" = "$remote" ] && continue
@@ -1415,13 +1417,16 @@ else
     f3_id="$(printf '%s\n' "$f3_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
     [ -n "$f3_id" ] || continue
     f3_card=$((f3_card+1))
+    case "$f3_spikes" in *" $f3_id "*) f3_kept="$f3_kept $f3_b"; continue ;; esac
     case "$f3_ids" in *" $f3_id "*) f3_stale="${f3_stale}${f3_stale:+, }$f3_b" ;; esac
   done <<< "$f3_refs"
+  [ -z "$f3_kept" ] || f3_kept="; kept, a closed spike's record:$f3_kept"
+  f3_none="none for a card in done/ or qa_complete/"; [ -z "$f3_kept" ] || f3_none="none left over"
   if [ -n "$f3_stale" ]; then
     # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch> — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, none for a card in done/ or qa_complete/  ✓ — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, $f3_none  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   fi
 fi
 
@@ -1699,7 +1704,8 @@ else
   # setting is per clone (.git/config is never committed), so a fresh clone has none until setup.sh runs.
   g_hp="$(git -C "$REPO_ROOT" config --get core.hooksPath 2>/dev/null || true)"
   case "$g_hp" in scripts/githooks|*/scripts/githooks) g_hp_ok=1 ;; *) g_hp_ok=0 ;; esac
-  [ -f "$CB_TREE/.claude/settings.json" ] || echo "      hooks: off (\`.claude/settings.json\` absent) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
+  g_hk="absent"; [ ! -f "$CB_TREE/.claude/settings.json" ] || g_hk="wires none of the kit's"
+  grep -q '"command".*scripts/hooks/' "$CB_TREE/.claude/settings.json" 2>/dev/null || echo "      hooks: off (\`.claude/settings.json\` $g_hk) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
   if [ "$g_hp_ok" -eq 1 ]; then
     echo "      git hooks: core.hooksPath = $g_hp  ✓ (the commit-message and pre-commit guards run) — read from: git config core.hooksPath"
   else
@@ -1955,19 +1961,21 @@ else
       g_arr_none=""
       g_arr_decl=0
       g_arr_entries=""
+      g_arr_bad=""
       # lib/glob-array.sh's kit_glob_array, the reader the ablation check uses too: an `E|` line per
       # real array entry, an `N|` line per entry its own line marks `# DECLARED NONE` (a decided
       # absence, counted apart and never matched against files), and a `D` line if, and only if, a
       # comment line inside the same parens is the whole-line `# DECLARED EMPTY …` sentinel (or every
-      # entry is an `N`). The tag is the first character of the line so the shell loop below can
+      # entry is an `N`); a `U|` line per line the reader cannot read. The tag is the first character of the line so the shell loop below can
       # branch on it with a plain `case`.
       while IFS= read -r g_arr_tagged; do
         case "$g_arr_tagged" in
           E\|*) g_arr_n=$((g_arr_n+1)); g_arr_entries="${g_arr_entries}${g_arr_tagged#E|}"$'\n' ;;
           N\|*) g_arr_nn=$((g_arr_nn+1)); g_arr_none="${g_arr_none}${g_arr_tagged#N|}"$'\n' ;;
+          U\|*) g_arr_bad="${g_arr_bad}${g_arr_bad:+; }${g_arr_tagged#U|}" ;;
           D) g_arr_decl=1 ;;
         esac
-      done < <(kit_glob_array "$g_arr" "$g_cfg")
+      done < <(kit_glob_array "$g_arr" "$g_cfg" 2>/dev/null)   # its stderr says what the finding below says
       # Marked entries that match a file (see the finding printed after the lines below).
       g_none_live=""
       if [ "$g_arr_nn" -gt 0 ]; then
@@ -2048,6 +2056,8 @@ else
             echo "      FILL (TEST_GLOBS vs scripts/test/**): all $g_st_n file(s) under scripts/test/ are covered by a declared entry  ✓ — $(cb_src)"
           fi
         fi
+      elif [ -n "$g_arr_bad" ]; then
+        g_measured=$((g_measured+1))   # the finding below is the line for this array
       elif [ "$g_arr_nn" -gt 0 ] && [ -n "$g_none_live" ]; then
         :   # the finding below is the line for this array, and it counts the array
       elif [ "$g_arr_nn" -gt 0 ]; then
@@ -2059,6 +2069,10 @@ else
       else
         echo "      FILL (scripts/config.sh $g_arr): empty, and not declared deliberately empty  ⚠ SHIPPED EMPTY ON PURPOSE means UNDECLARED, which the consumer reads as UNENFORCED — fill it, or add a '# DECLARED EMPTY —' comment line inside its parens if that is this project's real answer — $(cb_src)"
         g_find=1; g_measured=$((g_measured+1))
+      fi
+      if [ -n "$g_arr_bad" ]; then
+        echo "      FILL (scripts/config.sh $g_arr): holds a line that cannot be read, so nothing on that line is enforced  ⚠ $g_arr_bad — Next: write each entry as a plain quoted glob, for example 'src/*' — $(cb_src)"
+        g_find=1
       fi
       # `# DECLARED NONE` says an entry matches nothing on purpose. An entry that matches a file is not
       # that: the marker would switch off enforcement over a path that exists. It is a finding, and it

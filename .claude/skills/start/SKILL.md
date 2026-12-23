@@ -24,7 +24,7 @@ your memory of it.
   `AGENTS.md`, so every session starts with no instructions and nothing says so; if older, stop and tell the human to update first.
   A `CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it also stops it reading `AGENTS.md`: if one exists
   without the line `@AGENTS.md`, have the human add it.
-- **The Claude Code hooks are wired by default** by `kit-init.sh` (`--no-hooks` leaves them off). Until `.claude/settings.json` exists, the editor-tool hat gate and the
+- **The Claude Code hooks are wired by default** by `kit-init.sh` (`--no-hooks` leaves them off). Until `.claude/settings.json` wires `scripts/hooks/`, the editor-tool hat gate and the
   agent record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
   `./scripts/check-board.sh` reads it back (its "git hooks:" line, which a default run prints only as a warning), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
   Turning them on after a `--no-hooks` run is the human's decision, not yours, and the harness will refuse your own write of
@@ -44,7 +44,7 @@ your memory of it.
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
   `process/contracts/role-gate.md`), with `Edit` (an empty `old_string` creates it) or `Write`; an
   unattended profile allows this one path. Run `mkdir -p .kit` first if it is absent. With the Claude Code hooks on
-  (`.claude/settings.json` present) the SessionStart hook clears it each session; with them off
+  (`.claude/settings.json` wires `scripts/hooks/`) the SessionStart hook clears it each session; with them off
   nothing does, so `Read` it for whose a standing one is and replace its line with yours using `Write` (`Edit` refuses an empty `old_string` on a file that exists, and `Write` an unread one). Where `core.hooksPath`
   is wired (above), the git commit guard refuses a commit without it either way.
 - **Run `./scripts/check-board.sh`** if it exists at the repo root. It is the kit's drift
