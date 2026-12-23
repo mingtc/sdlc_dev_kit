@@ -50,7 +50,7 @@ needs no canvas (the registry, tokens, citations) continues.
 
 ### The packaged commands
 
-`/design-pull` and `/design-publish` (`.claude/skills/`) are this section's steps as commands: use them. Each states which surface it is written for and how to tell the other,
+`/design-pull` and `/design-publish` (`.claude/skills/design-pull/SKILL.md`, `.claude/skills/design-publish/SKILL.md`) are this section's steps as commands: use them, or open the file and follow it. Each states which surface it is written for and how to tell the other,
 makes the sign-in call (`list_artifacts`) first, and ends with a `Next:` when you are not signed in or have no artifact tools; the human is asked to look, to decide on a
 diff and to approve, and to carry nothing. The pull compares shas from one list, reads only what differs one path at a time and verifies each, runs
 `scripts/design/normalise-canvas.py` (a page save re-serialises `canvas.json` and a board's `data-props` without a value moving; it gives them the spelling an agent writes), resolves each

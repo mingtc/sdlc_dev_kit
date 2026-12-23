@@ -26,7 +26,8 @@ mind — that's where the skills, agent definitions and hooks under `.claude/` a
 `--no-hooks`; `process/MANUAL.md` § The default path is lite says what it wires) — with a
 bridge for other agents: day one bootstraps from a single `AGENTS.md`, which Claude Code (**v2.1.277
 or later**; an older version silently reads no instructions at all, and `/start` checks this; an existing
-`CLAUDE.md` or `CLAUDE.local.md` stops it reading `AGENTS.md` unless it holds the line `@AGENTS.md`) and most other coding agents already read, and the process itself (the roles, the board, the Dev → QA
+`CLAUDE.md` or `CLAUDE.local.md` stops it reading `AGENTS.md` unless it holds the line `@AGENTS.md`) and several other coding agents read by themselves (give one that does not a line in the
+file it does read: "Read `AGENTS.md` first and follow it."), and the process itself (the roles, the board, the Dev → QA
 boundary) is documented as plain rules any agent can follow even without `.claude/`'s automation.
 
 ## Why

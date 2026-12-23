@@ -66,6 +66,8 @@ orchestrator	Orchestrator	process/MANUAL.md		on-demand	a step cites a section of
 orchestrator	Orchestrator	process/MANUAL.md	### The leg-report contract	read		Read every leg's report by its contract			
 orchestrator	Orchestrator	process/MODULES.md		on-demand	the person asks for something a disabled module provides	ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs (`./scripts/module.sh list` prints it): read the section a step cites			
 orchestrator	Orchestrator	process/contracts/role-gate.md		on-demand	a commit is refused for the missing hat, or the form of `.kit/session-role` is in doubt	Rule: [`process/contracts/role-gate.md`]			
+orchestrator	Orchestrator	.claude/skills/subagent-driven-development/SKILL.md		on-demand	a multi-slice plan is dispatched				
+orchestrator	Orchestrator	.claude/skills/dispatching-parallel-agents/SKILL.md		on-demand	independent issues are dispatched at once				
 pm	PM	.claude/roles/pm.md		read			28006	28006	
 pm	PM	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
 pm	PM	PROJECT.md	## Build order	read		§ Build order			
@@ -78,6 +80,7 @@ pm	PM	process/contracts/role-gate.md		on-demand	a commit is refused for the miss
 pm	PM	progress.md		on-demand	the seat writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			
 pm	PM	.claude/skills/write-spec/SKILL.md		on-demand	a PRD is written				
 pm	PM	.claude/skills/product-brainstorming/SKILL.md		on-demand	the product question is open				
+pm	PM	.claude/skills/orchestrate/SKILL.md		on-demand	the cards are landed and the seat goes on to build them				
 day-one	-	AGENTS.md		read			72643	72643	
 day-one	-	.claude/skills/start/SKILL.md		read					
 day-one	-	.claude/skills/*/SKILL.md	@descriptions	read					

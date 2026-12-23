@@ -43,10 +43,10 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 
 | Skill | Auto-triggers when | Invoke manually when |
 | --- | --- | --- |
-| [refactor-audit](../skills/refactor-audit/) | Session start — every Refactorer pass begins with an audit | n/a — always runs first |
-| [refactor-planning](../skills/refactor-planning/) | Per HIGH or MED target identified by the audit | n/a — runs per target from the audit output |
-| [safety-net-check](../skills/safety-net-check/) | Per target, after planning, before any kanban issue is created | Skip only when the target is a pure mechanical rename or dead-code deletion (see the skill's "you can skip when" list) |
-| [migration-planning](../skills/migration-planning/) | Per target whose planning surfaces a public-surface change | Skip when no planned move touches public surface |
+| [refactor-audit](../skills/refactor-audit/SKILL.md) | Session start — every Refactorer pass begins with an audit | n/a — always runs first |
+| [refactor-planning](../skills/refactor-planning/SKILL.md) | Per HIGH or MED target identified by the audit | n/a — runs per target from the audit output |
+| [safety-net-check](../skills/safety-net-check/SKILL.md) | Per target, after planning, before any kanban issue is created | Skip only when the target is a pure mechanical rename or dead-code deletion (see the skill's "you can skip when" list) |
+| [migration-planning](../skills/migration-planning/SKILL.md) | Per target whose planning surfaces a public-surface change | Skip when no planned move touches public surface |
 
 ## Workflow: milestone closed → refactor pass doc + kanban issues
 
@@ -61,11 +61,11 @@ End state: one refactor pass doc at `dev/refactor/<YYYY-MM-DD>-<scope>-pass.md`,
    - Per-target Detail (one block per HIGH/MED target — filled by `refactor-planning` + `safety-net-check` + `migration-planning`)
    - Risk Calls (aggregated from all per-target outputs)
    - Issue Map (filled in step 7)
-3. Run the audit. Invoke [refactor-audit](../skills/refactor-audit/). Output goes into the Audit Findings + Target List sections of the doc. The Pareto cut is mandatory — top ~30% HIGH, next ~30% MED, remainder LOW.
+3. Run the audit. Invoke [refactor-audit](../skills/refactor-audit/SKILL.md). Output goes into the Audit Findings + Target List sections of the doc. The Pareto cut is mandatory — top ~30% HIGH, next ~30% MED, remainder LOW.
 4. Plan + check + migrate, per HIGH/MED target. For each HIGH / MED target in order:
-   - Invoke [refactor-planning](../skills/refactor-planning/) — produce the desired shape, move sequence, vertical/horizontal scope, size estimate. Output → Per-target Detail block.
-   - Invoke [safety-net-check](../skills/safety-net-check/) — verify tests cover the target, add characterization tests for gaps, tag a baseline commit. Output → Per-target Detail block. If the verdict is DEFER, downgrade the target to LOW in the Target List and move on; don't create a kanban issue for it.
-   - If any planned move touches public surface, invoke [migration-planning](../skills/migration-planning/). Output → Per-target Detail block + Risk Calls aggregation.
+   - Invoke [refactor-planning](../skills/refactor-planning/SKILL.md) — produce the desired shape, move sequence, vertical/horizontal scope, size estimate. Output → Per-target Detail block.
+   - Invoke [safety-net-check](../skills/safety-net-check/SKILL.md) — verify tests cover the target, add characterization tests for gaps, tag a baseline commit. Output → Per-target Detail block. If the verdict is DEFER, downgrade the target to LOW in the Target List and move on; don't create a kanban issue for it.
+   - If any planned move touches public surface, invoke [migration-planning](../skills/migration-planning/SKILL.md). Output → Per-target Detail block + Risk Calls aggregation.
 5. Surface Risk Calls. Aggregate all `pending` items from the per-target Migration Plans (and any performance-grey-area calls — see below) into the doc's top-level Risk Calls section. Status: `pending` until the human / PM / Dev decides. Refactorer does not advance `pending` items without a decision.
 6. Create kanban issues. For each HIGH/MED target with verdict SAFE TO PROCEED or PROCEED WITH CARVEOUT:
    ```
