@@ -4950,12 +4950,12 @@ case_a_design_pin_must_be_a_commit_the_trunk_holds_at_landing_and_a_local_only_p
   _dm_land "a (UI) AC commented out"; trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
   _dm_hook_rows
   [ "$rc" -eq 0 ] || cf "(a4) the rows check asks a row for an AC in a comment (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  # (a5) a CRLF card with no design row is refused as the LF one is
+  # (a5) a card that pins a screen, with no (UI) AC and no design row: a CRLF one is refused as the LF one is
   for x in lf crlf; do
-    grep -v '^| AC2 |' "$SB_TMP/sound.md" > "$card"; [ "$x" = lf ] || perl -pi -e 's/\n/\r\n/' "$card"
+    grep -v -e '^| AC2 |' -e '^- \[ \] AC2 ' "$SB_TMP/sound.md" > "$card"; [ "$x" = lf ] || perl -pi -e 's/\n/\r\n/' "$card"
     _dm_land "the card with no design row ($x)"; trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
     _dm_hook_rows
-    { [ "$rc" -eq 3 ] && _dm_has "$out" "AC2"; } || cf "(a5) a card with $x line ends and no row for its design AC is not refused naming it (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    { [ "$rc" -eq 3 ] && _dm_has "$out" "UX-001#default"; } || cf "(a5) a card with $x line ends that pins a screen and has no design row is not refused naming the pin (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done
   cp "$SB_TMP/sound.md" "$card"
   PIN="$P" NEW="$Q" perl -0pi -e 's/\@$ENV{PIN}/\@$ENV{NEW}/g' "$card"
@@ -5239,6 +5239,9 @@ a fence with an info string is its own|<div>\nF\n\nF js\nAC9 — (UI) x\nF\n|non
 a fence of another character is its own|<div>\nF\n\n~~~\nAC9 — (UI) x\n~~~\n|none|
 a shorter fence is its own|<div>\nF`\n\nF\nAC9 — (UI) x\nF\n|none|
 an example in a closed fence is none|F\nAC9 — (UI) x\nF\n|none|
+an example in a comment, above a fence never closed|<!--\nF\nAC9 — (UI) x\nF\n-->\nF\ny\n|none|
+a fence line and an AC in a comment a tag above it holds|<div>\n<!--\n\nF\nAC9 — (UI) x\n|none|
+a closed comment before the box of an AC a fence hides|F\nx\n<!-- was B3 -->AC1 — (UI) a\n|1 AC1 3 close the fence before line 3|F\nx\nF\n<!-- was B3 -->AC1 — (UI) a\n
 a fence never closed|- a\n  F\nAC1 — (UI) a\nF\nAC2 — (UI) b\n|4 AC2 5 close the fence before line 5, or, if that AC is an example's, close the one opened on line 2|- a\n  F\nAC1 — (UI) a\nF\nF\nAC2 — (UI) b\n
 a closing line indented too far, a later one closes|F\nx\n\tF\nAC1 — (UI) a\n\nF\ny\nF\n|1 AC1 4 indent line 3 as the fence's opening line is|F\nx\nF\nAC1 — (UI) a\n\nF\ny\nF\n
 a closing line indented too far, and no other|F\nx\n    F\nAC1 — (UI) a\n|1 AC1 4 indent line 3 as the fence's opening line is|F\nx\nF\nAC1 — (UI) a\n
