@@ -200,7 +200,9 @@ ${DOC_LINES}
      chmod +x .git/hooks/post-merge
 
    Then a future 'git pull' prints '[${VENDORED_NAME}] UPDATE AVAILABLE …' when
-   there is one. For a pipeline reminder instead of (or as well as) the hook,
+   there is one. Where core.hooksPath is set (a kit project sets it) git never
+   reads that copy: run scripts/${VENDORED_NAME}-post-merge.hook yourself after
+   a pull. For a pipeline reminder instead of (or as well as) the hook,
    see the opt-in templates in ${SCRIPT_DIR}/ci/ (in the checkout you ran this from; they are not copied here).
 
 Refresh later — always DELIBERATE, never automatic:

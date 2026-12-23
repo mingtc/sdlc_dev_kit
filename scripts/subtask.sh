@@ -23,7 +23,7 @@
 #   ./scripts/subtask.sh move <PARENT-ID>-<suffix> <target> [--role <R>] [--note "..."] [--unchecked "<reason>"] [--discard-dirty]
 #       → git mv within the subtask tree + append Activity + commit "[ROLE] <id> → <target>: NOTE".
 #
-#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, or an option missing its value.
+#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, an option missing its value, or a required option left out.
 #
 #   <R> = @ROLE_SET@
 #
@@ -31,11 +31,16 @@
 # (blocked and declined each need --note, as in move-issue.sh: the blocker, or the reason a slice
 # will not be done, is the record)
 #
-#   SUBTASK_ROLE   the seat this script commits as (default: Orchestrator). The tag
-#                  is CHECKED against your declared role set before anything moves.
-#                  A `--role <R>` option wins over it, as it does on the `move` arm
-#                  and defaults to Orchestrator without consulting this variable.
+# A move to qa_complete runs a landing's checks on the slice first: `forks:`, the QA Verdict table, the Ablation, the
+# mutants, the board properties and the same-agent check.
 #
+#   SUBTASK_ROLE   the seat `new` commits as (default: Orchestrator); `--role <R>` wins over it.
+#                  `move` does not read it: pass --role. The tag is CHECKED against your
+#                  declared role set before anything moves.
+#
+# --unchecked "<reason>": on a move to qa_complete, move although the same-agent check could not run
+#   (AGENT_CHECK: UNRUNNABLE). It writes `AGENT_CHECK: UNCHECKED — <reason>` into the Activity entry and waives
+#   nothing else, a same-agent refusal included.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync. Read move-issue.sh's warning about it first:
 #   the worktree is shared between lanes. (There is deliberately no --no-commit:

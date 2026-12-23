@@ -122,7 +122,9 @@ project=$(basename "$(git rev-parse --show-toplevel)")
 # BRANCH_NAME is the value of the card's `branch:` frontmatter (`.claude/roles/dev.md` § Workflow, step 5):
 # the landing script looks for that branch, so no other name will do.
 
-git worktree add "$path" -b "$BRANCH_NAME"
+# Cut from the trunk, never from this checkout's HEAD, which may be another card's branch or behind.
+git fetch <remote>
+git worktree add --no-track -b "$BRANCH_NAME" "$path" <remote>/<trunk>
 cd "$path"
 ```
 
