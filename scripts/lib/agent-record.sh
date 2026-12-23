@@ -177,7 +177,7 @@ _kit_agent_ids_in() {
 
 # _kit_agent_ids_for <repo> <sha> <claude|git> <verdict sha> — what the landing compares for <sha>: _kit_agent_ids_in's lines and, in the git record, one line more where <sha> and the verdict are of UNLIKE
 # KINDS (_kit_agent_kind: KIT_SESSION_ID, an agent's own variable, a process), whose identities can never match as strings, or where one's agents are the other's and more (_kit_agent_nested: a variable
-# set for one commit and not for the other):
+# set for one commit and not for the other), or where both carry ONE name from two processes: a tool with no variable of its own, started by an agent, carries that agent's, and so does the agent's own `make`:
 #   the verdict's own identity   one nearest process made both, so they are one session;
 #   `untold <why>`               one ran inside the other's process, or one named by a variable has no `key=` line: git cannot say.
 # Nothing is added where neither chain holds the other's nearest process: those are two sessions, whatever older process they share (an editor, a tmux server). Nor where a commit with no variable was made
@@ -195,13 +195,14 @@ _kit_agent_ids_for() {
   while IFS= read -r id; do
     case "$id" in *" session=unstable") continue ;; esac
     vn="$(_kit_agent_kind "$vi")"; cn="$(_kit_agent_kind "$id")"
-    [ "$vn" != "$cn" ] || { [ "$vn" = own ] && _kit_agent_nested "$vi" "$id"; } || continue
+    [ "$vn" != "$cn" ] || { [ "$vn" = own ] && { [ "$vi" = "$id" ] || _kit_agent_nested "$vi" "$id"; }; } || continue
     vk=""; ck=""
     if [ "$vn" = process ]; then vk="${vi#*session=}"; else case "$vb" in *$'\n'key=*) vk="${vb#*$'\n'key=}"; vk="${vk%%$'\n'*}" ;; esac; fi
     if [ "$cn" = process ]; then ck="${id#*session=}"; else case "$cb" in *$'\n'key=*) ck="${cb#*$'\n'key=}"; ck="${ck%%$'\n'*}" ;; esac; fi
+    [ "$vi" != "$id" ] || { [ -n "$vk" ] && [ -n "$ck" ] && [ "$vk" != "$ck" ]; } || continue   # one name, and no second process seen: the match above stands
     if [ -z "$vk" ] || [ -z "$ck" ]; then untold="untold no process is recorded for one of them"; continue; fi
     [ "$vk" != "$ck" ] || { printf '%s\n' "$vi"; return 0; }
-    [ "$vn" != "$cn" ] || continue
+    [ "$vn" != "$cn" ] || [ "$vi" = "$id" ] || continue
     case "$vn:$cn:$vb" in own:process:*) ;; *$'\n'"lineage=$ck"$'\n'*) untold="untold one was made inside the other's process" ;; esac
     case "$cn:$vn:$cb" in own:process:*) ;; *$'\n'"lineage=$vk"$'\n'*) untold="untold one was made inside the other's process" ;; esac
   done <<< "$ids"
@@ -446,7 +447,8 @@ _kit_agent_route() {
   already="where a session or agent that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --unchecked \"<reason>\"); the reason is written into the squash body and the card's Activity line"
   later="have the harness export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent from each session's start, before the code (set now, it does not make this session a second one)"
   [ -z "$claude" ] || later="wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, or $later"
-  [ -z "$unhooked" ] || [ -z "$dark" ] || later="run git config core.hooksPath scripts/githooks, so that git records every commit; then $later"
+  # kit-route: ./setup.sh --kit-only => the operator's act, named so on this line
+  [ -z "$unhooked" ] || [ -z "$dark" ] || later="run ./setup.sh --kit-only (it sets core.hooksPath; the operator's act: file it through ./scripts/ask.sh and carry on), so that git records every commit; then $later"
   later="for the cards after this one, $later"
 }
 
@@ -477,7 +479,8 @@ _kit_agent_unrunnable() {
     unstable) next="Next: the verdict's commit named no session (made $young, or by a python3 -c child or a per-call launcher, with no session variable set), so it is not read as a second agent: $route; or, $already." ;;
     unrecorded)
       if [ -n "$wired" ]; then next="Next: the hooks are wired here, so the verdict was committed outside a recorded call (a terminal, git commit-tree, a run_in_background call, or before the hooks were wired): $route; or, $already."
-      else next="Next: run git config core.hooksPath scripts/githooks, so that a commit is recorded, then $route; or, $already."; fi ;;
+      # kit-route: ./setup.sh --kit-only => the operator's act, named so in this Next:
+      else next="Next: run ./setup.sh --kit-only (it sets core.hooksPath in the shared .git/config; the operator's act: file it through ./scripts/ask.sh and carry on), so that a commit is recorded, then $route; or, $already."; fi ;;
   esac
   case "$cause" in no-code|ambiguous) ;; *) [ -n "$wired" ] || next="$next And $later." ;; esac
   kit_refuse 1 agent-check-unrunnable \
@@ -588,7 +591,7 @@ kit_agent_landing_check() {
   done
   if [ -z "$ns_used" ] && [ -n "$untold" ] && [ "$unstable_seen" -eq 0 ] && [ -z "$bare" ]; then
     a="${untold#*$'\n'}"; a="${a%%$'\n'*}"
-    _kit_agent_unrunnable "$repo" "of the QA verdict commit ${verdict:0:9} ($vi) and code commit ${untold%%$'\n'*} ($a) each names its session another way (KIT_SESSION_ID, the agent's own variable, or its process), and ${untold##*untold }, so git cannot tell whether one session made both." untold "$unchecked"
+    _kit_agent_unrunnable "$repo" "of the QA verdict commit ${verdict:0:9} ($vi) and code commit ${untold%%$'\n'*} ($a) $([ "$a" = "$vi" ] && echo "both carry one session's name" || echo "each names its session another way (KIT_SESSION_ID, the agent's own variable, or its process)"), and ${untold##*untold }, so git cannot tell whether one session made both." untold "$unchecked"
     return 0
   fi
   if [ -z "$ns_used" ]; then

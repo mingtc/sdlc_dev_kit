@@ -70,10 +70,10 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   of them, Dev and QA, so it is neither a refusal nothing waives nor a pass.
 - **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
   (and `post-merge` for a merge commit, which git makes without running `post-commit`) writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
-  harness exports them, else from the agent's own session variable (`KIT_AGENT_TABLE` in `scripts/lib/agent-record.sh`: every one that is set, each with its agent's name, since an agent started from another's shell inherits that one's; an agent with no variable of its own is recorded there as the outer one, and refused beside it), and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
+  harness exports them, else from the agent's own session variable (`KIT_AGENT_TABLE` in `scripts/lib/agent-record.sh`: every one that is set, each with its agent's name, since an agent started from another's shell inherits that one's; one with no variable of its own is recorded under the outer one's name alone), and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. Beneath a stable identity the git record
   also holds a `lineage=<key>` line for every ancestor old enough to have a key, and beneath the variables' the nearest one's as `key=<key>`.
-  The exception above reads them, and so does 3 where two commits name their session in two ways (`KIT_SESSION_ID`, the agent's own variable, the process), or one names an agent more: one nearest process is
+  The exception above reads them, and so does 3 where two commits name their session in two ways (`KIT_SESSION_ID`, the agent's own variable, the process), one names an agent more, or both carry one agent's name from two processes, one inside the other's chain (a tool with no variable, or that agent's own `make`: UNRUNNABLE): one nearest process is
   the same session; no `key=`, or one way inside the other's chain, is UNRUNNABLE; else two sessions, whatever older process they share, as is a commit made straight under a process above an agent's (a person in the next pane). An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
   limit of ten minutes), so its key is `unstable`: UNRUNNABLE, never a second agent. *Why not skip it and take the next
@@ -96,7 +96,7 @@ QA-verdict commit is the newest trunk commit that changed the card's `## QA Verd
 `main` in one session on both sides is a refusal: one undispatched seat wore both hats. A match in
 the git record (`agent=git session=<lineage key>`, or the harness's own variables) refuses only as § 2 says.
 The refusal's `Next:` line names the way out: a different agent or session re-walks the AC and
-commits a changed table on the trunk, and that session lands it under the role's hat (a dispatched agent's: the command is re-run).
+commits a changed table on the trunk, and that session lands it under the role's hat (a dispatched agent's, or a slice's: the command is re-run).
 
 `finish-pr.sh` also refuses, with rule id `qa-verdict-seat-hat`, a verdict whose commit is recorded
 `agent=main` (a session's own thread: this session's or another's, which the record cannot tell apart)
