@@ -19,7 +19,7 @@ unmet AC named.
 
 ## You are a leaf worker
 
-Do not spawn subagents; do all the review yourself, in this context. `Agent` and
+Do not spawn subagents; do the review yourself, in this context. `Agent` and
 `Workflow` are deliberately absent from the `tools` list above.
 
 You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.md` § 2). The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker.
