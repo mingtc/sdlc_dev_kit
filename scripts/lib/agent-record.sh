@@ -422,7 +422,7 @@ kit_agent_landing_check() {
   #   3. else the git namespace is read on the same terms. It names a session, not a leg: another session is clean, and a match refuses only where no commit here has a Claude record. Where one has, two legs of
   #      that session may be in play, so the match is UNRUNNABLE: a refusal would call two agents one with no way past it, and a pass would let one session's verdict and code through in silence.
   #      Where the verdict commit has a Claude record, a code commit with one of its own is no match here: 1 has already told its author from the reviewer;
-  #      There a commit made with KIT_SESSION_ID and one made without are compared by process (_kit_agent_ids_for): one is a match, two are clean, and one git cannot tell goes to 4;
+  #      There a commit made with KIT_SESSION_ID and one made without are compared by process (_kit_agent_ids_for): one is a match, two are clean, and one git cannot tell goes to 4 where no other commit is a match;
   #   4. else the check is UNRUNNABLE. A git record that says `unstable` is no identity.
   # A CODE COMMIT CLAIMED BY SEVERAL IDENTITIES (two calls running when it appeared) is read as its set of claimants, never as unrecorded: its author is one of them, so a verdict by an identity outside the
   # set is not the author's, and one inside it is refused. Only a commit with NO identity in a namespace sends the check to the next one, so two legs of one session are never read through the git record,
@@ -451,10 +451,12 @@ kit_agent_landing_check() {
           # A commit with no record in EITHER namespace (made where no hook ran) is named in the UNRUNNABLE reason: it is the one to look at.
           [ -n "$bare" ] || [ -n "$(_kit_agent_ids_in "$repo" "$sha" "$([ "$ns" = claude ] && echo git || echo claude)")" ] || bare="${sha:0:9}"
         else
-          case $'\n'"$a"$'\n' in *" session=unstable"$'\n'*) unstable_seen=1; ok=0 ;; *$'\n'"untold "*) ok=0; [ -n "$untold" ] || untold="${sha:0:9}"$'\n'"$a" ;; *) ci="${ci}${a}"$'\n' ;; esac
+          case $'\n'"$a"$'\n' in *" session=unstable"$'\n'*) unstable_seen=1; ok=0 ;; *$'\n'"untold "*) [ -n "$untold" ] || untold="${sha:0:9}"$'\n'"$a" ;; *) ci="${ci}${a}"$'\n' ;; esac
         fi
       done <<< "$shas"
     fi
+    # A commit git cannot tell from the verdict's session leaves nothing to conclude, except where another one is certainly that session's: that is a refusal, whatever else is on the branch.
+    if [ -n "$untold" ]; then case $'\n'"$ci" in *$'\n'"$vi"$'\n'*) ;; *) ok=0 ;; esac; fi
     if [ -n "$same" ]; then ok=1; ci="$same"$'\n'; fi
     if [ "$ok" -eq 1 ]; then ns_used="$ns"; v_used="$vi"; code_agents="$ci"; break; fi
   done

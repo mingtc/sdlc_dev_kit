@@ -991,6 +991,7 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
 #       before the `key=` line;
 #   (g) the code through A's `make` and the verdict with the variable, each recorded by the harness for an agent of its own, and a second code commit by B with no such record: lands, since the harness has
 #       told the first two apart; (h) the same agent on both, and the second code commit through A's `make`: refused, and the Next offers no agent dispatched from this session;
+#   (i) code and verdict by A's process, and a second code commit with the variable and no key: refused, and --unchecked does not waive it: one certain match is enough;
 #   (e) both with the variable, two values, one process: lands (a harness that names its own sessions is believed, as before);
 #   (f) session B's call overlaps a commit A makes with the variable set: A's claim alone (both before).
 # =============================================================================
@@ -1046,6 +1047,7 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
   _mk_commit "$B" - _mk_rewalk; _mk_land d2 lands; teardown
   _mk_card 889 nops dev-own "$B" -; _mk_land d3 cannot; _mk_says d3 "KIT_SESSION_ID set to that session's own id, as it was for the code"
   _mk_commit "$B" qa-own _mk_rewalk; _mk_land d4 lands; teardown
+  _mk_card 892 "$A" - "$A" -; _mk_commit nops dev-own _sm_second; _mk_land i same --unchecked "the second commit"; teardown
   _mk_card 888 "$A" dev-own "$A" qa-own; _mk_land e lands; teardown
   # (g), (h): the harness's record beside git's. The code by agent dev, a second code commit it saw no agent for, the verdict.
   _mk_card 890 "$M" - "$A" qa-own; _mk_commit "$B" - _sm_second; _mk_claims dev qa
