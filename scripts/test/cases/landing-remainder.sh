@@ -135,6 +135,8 @@ case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_
   case "$out" in *zz-staged-code.txt*) : ;; *) cf "(a) the refusal does not list the staged path" ;; esac
   case "$out" in *"NOT under progress/"*) : ;; *) cf "(a) the Next: does not say a path outside progress/ is not taken by the commit: $(printf '%s' "$out" | tail -9 | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"reset --hard HEAD"*) : ;; *) cf "(a) the Next: does not name reset --hard HEAD for staged code" ;; esac
+  # register-commit.sh stages metadata outside progress/ in the same worktree, so a killed one leaves the same state and is no landing's code
+  case "$out" in *"by a register-commit.sh cut short"*) : ;; *) cf "(a) the Next: calls every path outside progress/ a landing's code" ;; esac
   git -C "$wt" reset -q --hard HEAD >/dev/null 2>&1
   _lr_move_again 884   # the way out works: with the staged code set aside the op goes through
   [ "$rc" -eq 0 ] || cf "(a) after reset --hard HEAD the op still refused (exit $rc): $(printf '%s' "$out" | tail -3 | tr '\n' '|')"
@@ -144,6 +146,7 @@ case_the_dirty_board_worktree_refusal_names_the_way_out_for_staged_code_and_the_
   [ "$rc" -eq 1 ] || cf "(b) the attached refusal exited $rc, not 1: $(printf '%s' "$out" | tail -3 | tr '\n' '|')"
   case "$out" in *"NOT under progress/"*) : ;; *) cf "(b) the attached refusal's Next: does not say a path outside progress/ is not taken by the commit: $(printf '%s' "$out" | tail -9 | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"reset --hard HEAD"*) : ;; *) cf "(b) the attached refusal does not name reset --hard HEAD for staged code" ;; esac
+  case "$out" in *"by a register-commit.sh cut short"*) : ;; *) cf "(b) the attached refusal calls every path outside progress/ a landing's code" ;; esac
   grep -F 'remote likely advanced' "$lib" >/dev/null && cf "(c) kanban-worktree.sh still labels a refused push 'remote likely advanced', beside git's own reason"
   grep -F 'it still holds the staged change' "$lib" >/dev/null && cf "(c) kanban-worktree.sh still says the worktree 'still holds the staged change' where the put-back's failure cannot know"
   grep -F 'may still hold the staged change' "$lib" >/dev/null || cf "(c) the failed put-back does not say the worktree 'may still hold the staged change'"
