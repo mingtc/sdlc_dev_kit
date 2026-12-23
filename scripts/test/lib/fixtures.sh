@@ -1177,6 +1177,7 @@ _fence_shape() {
     quote-item-fence) tail="$(printf '%s\n' "> - $f" '>   code' ">   $f" '- [ ] AC2 — (UI) b.')" ;;
     item-task-box) tail="$(printf '%s\n' "- [ ] $f" '  code' '- [ ] AC2 — (UI) b.')" ;;
     item-code-five) tail="$(printf '%s\n' "-     $f" '  y' '- [ ] AC2 — (UI) b.')" ;;
+    item-ends-quote-fence) tail="$(printf '%s\n' "- $f" "> $f" '> - [ ] AC9 — (UI) ex.' "> $f" '- [ ] AC2 — (UI) b.')" ;;   # the '>' line ends the item and its fence, and is read again as a quote
     item-info-tick) tail="$(printf '%s\n' "- $f a\`b" '- [ ] AC2 — (UI) b.')" ;;
     hr-dashes)     tail="$(printf '%s\n' '- - -' "    $f" '- [ ] AC2 — (UI) b.')" ;;
     hr-stars)      tail="$(printf '%s\n' '* * *' "    $f" '- [ ] AC2 — (UI) b.')" ;;
@@ -1202,7 +1203,7 @@ _fence_shape() {
   esac
   printf '%s\n%s\n' "$head" "$tail"
 }
-_fence_shapes="nested-tilde longer-outer unclosed four-indented tab-indented inline-span trailing-text in-item context-open item-four item-five item-tab top-tab top-tab-code quote-fence quote-open deep-nested deep-unclosed ten-item frontmatter doctest shell-continue gt-in-fence quote-item-open quote-bare-end item-fence item-tilde-open numbered-fence item-quote-fence ten-quote-fence two-markers quote-item-fence item-task-box item-code-five item-info-tick hr-dashes hr-stars quote-tab-card quote-tab-body quote-space-tab quote-tab-two marker-tab quote-bare-gt quote-blank-hole quote-blank-deep quote-bare-same"
+_fence_shapes="nested-tilde longer-outer unclosed four-indented tab-indented inline-span trailing-text in-item context-open item-four item-five item-tab top-tab top-tab-code quote-fence quote-open deep-nested deep-unclosed ten-item frontmatter doctest shell-continue gt-in-fence quote-item-open quote-bare-end item-fence item-tilde-open numbered-fence item-quote-fence ten-quote-fence two-markers quote-item-fence item-task-box item-code-five item-info-tick hr-dashes hr-stars quote-tab-card quote-tab-body quote-space-tab quote-tab-two marker-tab quote-bare-gt quote-blank-hole quote-blank-deep quote-bare-same item-ends-quote-fence"
 # _fence_shape_cm <name> — what a CommonMark parser makes of that shape, for the shapes whose answer shows in the
 # fence lines and not in the ids: one flag per line of the body (1 for a fence delimiter or a line inside a fence),
 # then, after a space, the line the first fence nothing closes opened on. Read off markdown-it's commonmark preset
@@ -1216,6 +1217,7 @@ _fence_shape_cm() {
     quote-bare-gt|quote-blank-deep) echo "000000011010 8" ;;
     quote-blank-hole) echo "000000010010 8" ;;
     quote-bare-same) echo "000000011110" ;;
+    item-ends-quote-fence) echo "000000011110 8" ;;
     top-tab-code) echo "000000000000" ;;
   esac
 }

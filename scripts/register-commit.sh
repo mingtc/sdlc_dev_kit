@@ -574,7 +574,7 @@ fi
 # Every path must exist on one side BEFORE any is staged: a refusal part-way would leave the earlier
 # paths staged in the kanban worktree, which every other board op then refuses to touch.
 for rel in "${PATHS[@]}"; do
-  if [ ! -e "$CALLER_ROOT/$rel" ] && [ ! -e "$KWT/$rel" ] && [ ! -L "$KWT/$rel" ]; then
+  if [ ! -e "$CALLER_ROOT/$rel" ] && [ ! -L "$CALLER_ROOT/$rel" ] && [ ! -e "$KWT/$rel" ] && [ ! -L "$KWT/$rel" ]; then   # a dangling link is there: refused by name, below
     kit_refuse 1 path-not-found \
       "Error: '$rel' exists in neither your checkout ($CALLER_ROOT) nor the trunk ($KWT) — nothing to commit for it." \
       "Next: check the path (relative to your checkout's root) and write the file there before re-running."
@@ -610,6 +610,11 @@ done
 # file this user cannot read, a path the trunk's .gitignore covers. Asked here, before the first copy.
 for rel in "${PATHS[@]}"; do
   src="$CALLER_ROOT/$rel"
+  if [ -L "$src" ]; then
+    kit_refuse 1 register-path-is-link \
+      "Error: '$rel' is a symbolic link in your checkout, and this script lands a file's bytes: the trunk would get a copy of what the link leads to in place of the link. Nothing was changed on the trunk." \
+      "Next: name the file it leads to, if that is what you changed. A link itself lands as a commit made by hand on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on)."
+  fi
   [ -e "$src" ] || continue
   if [ -d "$src" ]; then
     kit_refuse 1 register-path-is-directory \

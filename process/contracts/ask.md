@@ -74,7 +74,7 @@ interactive prompt nothing will answer.
 | `ask-no-principal` | `PROJECT.md`'s `principal:` is missing or still `<angle-bracket>` |
 | `ask-no-channel` | `PROJECT.md`'s channel line is missing or still `<angle-bracket>` |
 | `ask-role-is-principal` | `--role` names the seat `PROJECT.md` declares as principal — the asker may not be the seat that answers; `Next:` re-run with the asking seat's own role, or decide it and record the ruling |
-| `ask-channel-unusable` | the declared channel is not a path inside the repository (by its words, or through a symbolic link), or cannot be created, or is not writable |
+| `ask-channel-unusable` | the channel line names no path, or more than one; or the channel is not a path inside the repository (by its words, or through a symbolic link), is a file that holds no question, cannot be created, or is not writable |
 | `ask-card-malformed` | `--card` names something that is not a card id (`<PREFIX>-N`, or a slice's `<PREFIX>-N-sM`), with an optional `:P<n>`; `Next:` re-run with the parked card's id (`ls progress/*/`), or leave `--card` off |
 | `ask-decision-malformed` | `--decision` is not an id of the shape the project's `REGISTERS` declares for `requirements/DECISIONS.md` (`D-[0-9]+` as shipped; letters, a hyphen and digits where nothing is declared), or holds a space or a newline; it reaches two patterns, so anything else would match other entries; `Next:` re-run with the register entry's id (`grep '^### ' requirements/DECISIONS.md`), or leave `--decision` off |
 | `ask-card-not-found` | `--card` is shaped like a card id but names no card under `progress/` in this checkout; `Next:` check the id, pull the trunk if the card is newer, or leave `--card` off |

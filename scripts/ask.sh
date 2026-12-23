@@ -365,8 +365,8 @@ PM="$ROOT/PROJECT.md"
   "Next: run this from the project root, where PROJECT.md lives. A project with no PROJECT.md has declared no principal and no channel: stop and hand off — the owner declares them (PROJECT.md § Who answers when nobody is watching)."
 
 # One line each: `**label:**` or `` `label:` ``, then its value — read by lib/pm-field.sh's
-# kit_pm_field, the ONE reader check-board.sh's [g2d] arm shares: the first backtick-delimited
-# span after the marker if there is one, else the rest of the line with Markdown emphasis and
+# kit_pm_field, the ONE reader check-board.sh's [g2d] arm shares: the backtick-delimited span the
+# value opens with, if it opens with one, else the rest of the line with Markdown emphasis and
 # surrounding whitespace stripped (a bare fill, with no backticks, is not unfilled). Blankness
 # itself is judged by the same file's kit_pm_blank, so this and [g2d] can never disagree.
 PRINCIPAL_LINE="$(kit_pm_field '`principal:`' "$PM")"
@@ -380,31 +380,34 @@ fi
 if kit_pm_blank "$CHANNEL_LINE"; then
   kit_refuse 1 ask-no-channel \
     "Error: PROJECT.md names no channel for the principal's questions — § Who answers when nobody is watching's \"Their channel\" line is missing or unfilled." \
-    "Next: the project's owner fills that line (a directory or file, e.g. \"dev/questions/\"), then re-run. A channel named by the asker is not a declaration: if you are not the owner, stop and hand off, naming this refusal."
+    "Next: the project's owner fills that line (a directory inside the repository, one file per question: - **Their channel:** \`dev/questions/\`), then re-run. A channel named by the asker is not a declaration: if you are not the owner, stop and hand off, naming this refusal."
 fi
 
 # THE ASKER MAY NOT BE THE PRINCIPAL: the non-blocking route exists for a question with no
 # PM/human session watching; if the declared principal IS the hat this session is wearing, an
 # "ask" would resolve to the asker answering itself under a different hat.
 # The principal line is prose a person wrote ("a name or role"), so both sides are put in one form
-# before they are compared: lower-cased, Markdown emphasis and backticks dropped, edge punctuation and
-# a leading article dropped, and a trailing "role"/"seat"/"hat" dropped — "the PM role" is PM.
+# before they are compared: lower-cased, Markdown emphasis, backticks and double quotes dropped, edge
+# punctuation, a leading article and a remark from its opening parenthesis on dropped, and a trailing
+# "role"/"seat"/"hat" dropped — "the PM role" and "the PM (Sam)" are PM. A seat named in backticks
+# further on ("Sam, the `PM`") is compared as well.
 _ask_norm() {
-  printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -d '`*' \
-    | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/[.,;:]+$//; s/^(the|a|an)[[:space:]]+//; s/[[:space:]]+(role|seat|hat)$//'
+  printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -d '`*"' \
+    | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/[.,;:]+$//; s/[[:space:]]+\(.*$//; s/^(the|a|an)[[:space:]]+//; s/[[:space:]]+(role|seat|hat)$//'
 }
 PRINCIPAL_CMP="$(_ask_norm "$PRINCIPAL_LINE")"
+PRINCIPAL_SPAN="$(_ask_norm "$(printf '%s\n' "$PRINCIPAL_LINE" | sed -n 's/^[^`]*`\([^`]*\)`.*$/\1/p')")"
 ROLE_CMP="$(_ask_norm "$ROLE")"
-if [ "$ROLE_CMP" = "$PRINCIPAL_CMP" ]; then
+if [ "$ROLE_CMP" = "$PRINCIPAL_CMP" ] || [ "$ROLE_CMP" = "$PRINCIPAL_SPAN" ]; then
   kit_refuse 1 ask-role-is-principal \
     "Error: --role $ROLE is this project's declared principal — § Who answers when nobody is watching's \`principal:\` line names the seat that wakes to answer, not the one asking." \
     "Next: if the seat asking is not the principal, re-run with --role naming it. If you ARE the principal's seat, nobody else answers this: decide it yourself and record the ruling in requirements/DECISIONS.md, or stop and hand off to a human."
 fi
 
 # The channel line is prose; lib/pm-field.sh's kit_pm_channel_token reads the path out of it (the
-# same reader check-board.sh's answered-question arm uses). A channel this project chose to write
-# as a bare filename (an earlier kit's form, which PROJECT.md no longer offers) is a FILE to append to; a token ending in `/`, or naming an existing
-# directory, is a directory (kit_pm_channel_dir decides).
+# same reader check-board.sh's answered-question arm uses), and never guesses one: a line that names
+# no path, or two, is refused. kit_pm_channel_class says what the path is: a directory, a FILE to append to
+# (an earlier kit's form, which PROJECT.md no longer offers), or nothing that can be read as either.
 CHANNEL_TOKEN="$(kit_pm_channel_token "$CHANNEL_LINE")"
 
 # The channel is a path INSIDE the repository: an absolute one would be re-rooted under it, and a
@@ -415,7 +418,7 @@ case "$_rc" in
   2) CHANNEL_DIR="$ROOT/$(dirname "$CHANNEL_TOKEN")"; CHANNEL_IS_DIR=0 ;;
   *) kit_refuse 1 ask-channel-unusable \
        "Error: $_why." \
-       "Next: the project's owner corrects PROJECT.md's \"Their channel\" line to a repo-relative path (e.g. \"dev/questions/\"), then re-run. Nothing was written; if you are not the owner, stop and hand off." ;;
+       "Next: the project's owner rewrites PROJECT.md's \"Their channel\" line so that it opens with one repo-relative directory ending in a slash, any remark after it: - **Their channel:** \`dev/questions/\`, one file per question. Then re-run. Nothing was written; if you are not the owner, stop and hand off." ;;
 esac
 
 # The check above is on the WORDS of the path. A component that is a symbolic link can still carry the
@@ -435,6 +438,15 @@ fi
 [ -z "$_link_why" ] || kit_refuse 1 ask-channel-unusable \
   "Error: $_link_why." \
   "Next: the project's owner corrects PROJECT.md's \"Their channel\" line to a path whose every component is a real directory inside the repository (or a real file, not a link), then re-run. Nothing was written; if you are not the owner, stop and hand off."
+
+# A FILE THAT IS NOT A QUESTION FILE IS NEVER APPENDED TO: it holds a question ask.sh wrote, or nothing but blank
+# lines, headings and one-line comments.
+if [ "$CHANNEL_IS_DIR" -eq 0 ] && [ -e "$ROOT/$CHANNEL_TOKEN" ] && ! grep -q '^# Question from ' "$ROOT/$CHANNEL_TOKEN" 2>/dev/null \
+   && { [ ! -f "$ROOT/$CHANNEL_TOKEN" ] || grep -qvE '^[[:space:]]*(#+[[:space:]].*|<!--.*-->[[:space:]]*)?$' "$ROOT/$CHANNEL_TOKEN" 2>/dev/null; }; then
+  kit_refuse 1 ask-channel-unusable \
+    "Error: the declared channel ($CHANNEL_TOKEN) is a file that holds no question, so a question appended to it would land in something else." \
+    "Next: the project's owner rewrites PROJECT.md's \"Their channel\" line so that it opens with a directory ending in a slash: - **Their channel:** \`dev/questions/\`, one file per question. Then re-run. Nothing was written; if you are not the owner, stop and hand off."
+fi
 
 if ! mkdir -p "$CHANNEL_DIR" 2>/dev/null || [ ! -w "$CHANNEL_DIR" ]; then
   kit_refuse 1 ask-channel-unusable \
