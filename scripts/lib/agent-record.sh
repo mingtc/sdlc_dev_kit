@@ -72,7 +72,7 @@
 # foreground limit), so the key is `unstable`, which reads as UNRUNNABLE and never as a second agent. Long-lived shared ancestors (a tmux server, an editor's pty host, the extension host when a human
 # commits from its terminal) make two terminals share a key and fail closed; a Windows-hosted harness with WSL as its shell has no stable ancestor at all (a fresh Relay for each call) and reads
 # UNRUNNABLE, its route being the Claude hook record or the two variables. kit_agent_of reads the Claude record alone where a commit has one (it separates legs by agent id) and the git record
-# only where it has none, so the two namespaces are never mixed in one comparison. Beneath a stable identity the record also holds one `lineage=<key>` line for every ancestor on the
+# only where it has none; the landing reads the two in turn, by the rules at kit_agent_landing_check, and never compares an identity of one with one of the other. Beneath a stable identity the record also holds one `lineage=<key>` line for every ancestor on the
 # chain that is old enough to have a key (kit_agent_lineage_keys). kit_agent_of takes none of them (it reads `agent=<id> session=<id>` lines alone); the Claude hook's post reads them to tell its
 # own session's commit, made through a long-lived program such as `make` whose key is the identity, from another session's. Beneath an identity from KIT_SESSION_ID the nearest one is also a `key=` line, and the landing reads both to compare that commit with
 # one recorded by its process (_kit_agent_ids_for).

@@ -38,7 +38,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   share a key, so their overlapping calls still both claim, and the landing reads that commit as both.
   *Why:* overlapping calls cannot tell whose the commit is; a guess could refuse a correct landing. The
   author is one of the claimants, so a verdict by anyone outside the set is not the author's, and the set
-  is no guess. A commit with two claims is not sent to the git record either, which cannot tell one
+  is no guess. Under a verdict with a Claude record, a commit with two claims is not compared in the git record, which cannot tell one
   session's legs apart and would read the verdict's leg as the code's. The
   git record is no guess: it is written inside the committing call, before any call's claim, by the
   committer's lineage, so the exception reads only what the commit itself recorded.
@@ -61,10 +61,10 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   the one below. In order:
   1. the verdict's identity in the Claude record of any one code commit: refused, whatever the other commits lack;
   2. else, a Claude record on the verdict commit and on every code commit: that record decides, and the landing goes on;
-  3. else the git record. Another session: the landing goes on. The same session: refused where none of these commits has a
-     Claude record, and UNRUNNABLE where one has. Under a verdict with a Claude record, a code commit with one of its own does
-     not count here: 1 has already told its author from the reviewer;
-  4. a commit the record being read does not hold, or holds as `unstable`: UNRUNNABLE.
+  3. else the git record, if it holds the verdict commit and every code commit, none as `unstable`. Another session: the landing
+     goes on. The same session: refused where none of these commits has a Claude record, and UNRUNNABLE where one has. Under a
+     verdict with a Claude record, a code commit with one of its own is no match here: 1 has already told its author from the reviewer;
+  4. else UNRUNNABLE.
 
   *Why:* the git record names a session, not an agent. Where the Claude record shows agents at work, a match in it may be two
   of them, Dev and QA, so it is neither a refusal nothing waives nor a pass.
@@ -132,7 +132,7 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
   skipping the review cost a forgery, not to make forgery impossible.
 - **A commit no hook saw** (`git commit-tree` with `update-ref`, which leaves no reflog entry; or one made outside the
   harness where `core.hooksPath` is not `scripts/githooks`) has no record, so the check is UNRUNNABLE for it. One made in a
-  terminal with the githooks on has the git record.
+  terminal with the githooks on has the git record, unless `git am` made it: git runs no `post-commit` for that.
 - **A forge that squashes or rebases on merge** changes the shas the records name.
 - **A human committing while an agent's Bash call is open** is recorded as that agent unless the
   agent also commits it — the same limit overlapping calls have, without the second claim.
