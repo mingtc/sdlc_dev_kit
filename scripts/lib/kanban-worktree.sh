@@ -672,16 +672,23 @@ kwt__registered() {
   git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | grep -xF "worktree $KWT" >/dev/null
 }
 # kwt__relink_moved — after the project folder was renamed or moved, $KWT is on disk and its .git file names a git directory that is gone:
-# `git worktree repair` links the two again, with the commits and changes it holds. A .git file whose git directory still exists belongs
-# to another repository (a copied project folder) and is left alone. What it cannot link is left as it was, for the refusal below.
+# the two are linked again, with the commits and changes it holds. A .git file whose git directory still exists in another repository (a
+# copied project folder) is left alone. What it cannot link is left as it was, for the refusal below.
+# Not `git worktree repair`: it re-points every worktree in the registry, and a copied project's registry still lists the original's.
 kwt__relink_moved() {
-  local gd
+  local gd adm old
   [ -f "$KWT/.git" ] && ! kwt__registered || return 0
   gd="$(sed -n 's/^gitdir: //p' "$KWT/.git" 2>/dev/null || true)"
-  case "$gd" in /*) [ ! -e "$gd" ] || return 0 ;; *) return 0 ;; esac
-  git -C "$MAIN_ROOT" worktree repair "$KWT" >/dev/null 2>&1 || true
+  adm="$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null)/worktrees/${gd##*/}"
+  # A .git file that already names $adm is this function's own first half, left by a kill: it is finished.
+  case "$gd" in "$adm") ;; /*) [ ! -e "$gd" ] || return 0 ;; *) return 0 ;; esac
+  old="$(cat "$adm/gitdir" 2>/dev/null || true)"
+  case "$old" in */"${KWT##*/}/.git") [ ! -e "$old" ] || return 0 ;; *) return 0 ;; esac
+  # Each side is written whole or not at all (a rename).
+  { printf 'gitdir: %s\n' "$adm" > "$adm/kit-relink" && mv -f "$adm/kit-relink" "$KWT/.git" \
+    && printf '%s\n' "$KWT/.git" > "$adm/kit-relink" && mv -f "$adm/kit-relink" "$adm/gitdir"; } 2>/dev/null || true
   if kwt__registered && git -C "$KWT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
-    echo "Note: the project folder was renamed or moved since the last board op; the board worktree is linked to it again (git worktree repair), with the commits and changes it held." >&2
+    echo "Note: the project folder was renamed or moved since the last board op; the board worktree is linked to it again, with the commits and changes it held." >&2
   fi
 }
 # kwt__lost_commit — "<HEAD> <path>" of the first registered board worktree whose folder is gone and whose HEAD no ref holds, else nothing.
@@ -712,13 +719,13 @@ kwt_bootstrap() {
   _kwt_lost="$(kwt__lost_commit)"
   if [ -e "$KWT" ]; then
     # kit-route: mv => the operator's act, named so on this line
-    _kwt_aside="It goes inside the git directory, where git status does not list it and a blanket add cannot carry it into a commit (the operator's act):  mv $(kwt__sq "$KWT") $(kwt__sq "$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null || echo "$MAIN_ROOT/.git")/kanban-wt.stale-$(date +%Y%m%d%H%M%S)")"
+    _kwt_aside="It goes inside the git directory, where git status does not list it and a blanket add cannot carry it into a commit (the operator's act: file it through ./scripts/ask.sh and carry on):  mv $(kwt__sq "$KWT") $(kwt__sq "$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null || echo "$MAIN_ROOT/.git")/kanban-wt.stale-$(date +%Y%m%d%H%M%S)")"
   fi
   if [ -n "$_kwt_lost" ]; then
     local _kwt_h="${_kwt_lost%% *}" _kwt_p="${_kwt_lost#* }" _kwt_state
     if [ -n "$_kwt_aside" ]; then
       _kwt_state="$KWT exists but is not a registered worktree, and the board worktree git has registered, $_kwt_p, has no folder"
-      _kwt_aside=" Then look at what the folder holds (ls -a '$KWT') and move it aside. $_kwt_aside"
+      _kwt_aside="      Then look at what the folder holds (ls -a '$KWT') and move it aside. $_kwt_aside"
     else
       _kwt_state="the board worktree git has registered, $_kwt_p, has no folder"
     fi
@@ -726,7 +733,8 @@ kwt_bootstrap() {
     # kit-route: git worktree prune => the operator's act, named so in this Next:
     kit_refuse 1 kanban-wt-unregistered \
       "Error: $_kwt_state (a renamed, moved or deleted folder). Its HEAD $_kwt_h is a commit no branch or remote holds: a board change that was never published. NOTHING WAS CHANGED, and that registration is all that keeps the commit." \
-      "Next: keep the commit first (the operator's act: file it through ./scripts/ask.sh and carry on):  git branch kanban-wt-rescue-${_kwt_h:0:9} $_kwt_h$_kwt_aside" \
+      "Next: keep the commit first (the operator's act: file it through ./scripts/ask.sh and carry on):  git branch kanban-wt-rescue-${_kwt_h:0:9} $_kwt_h" \
+      ${_kwt_aside:+"$_kwt_aside"} \
       "      Then re-run, which makes the board worktree again. It does not publish that commit: read it (git show $_kwt_h) and run the command that made it again. To drop the commit instead of keeping it, the operator's act is  git worktree prune"
   fi
   git -C "$MAIN_ROOT" worktree prune 2>/dev/null || true
@@ -737,7 +745,7 @@ kwt_bootstrap() {
   if [ -e "$KWT" ]; then
     kit_refuse 1 kanban-wt-unregistered \
       "Error: $KWT exists but is not a registered worktree." \
-      "Next: look at what it holds (ls -a '$KWT'), then move it aside, which loses nothing it still holds (the operator's act: file it through ./scripts/ask.sh and carry on), and re-run, which recreates it as the board worktree. $_kwt_aside"
+      "Next: look at what it holds (ls -a '$KWT'), then move it aside, which loses nothing it still holds, and re-run, which recreates it as the board worktree. $_kwt_aside"
   fi
 
   if ! git -C "$MAIN_ROOT" worktree add --detach "$KWT" "$DEFAULT_BRANCH" --quiet 2>/dev/null; then

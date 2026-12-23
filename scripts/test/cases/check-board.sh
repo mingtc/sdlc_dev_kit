@@ -1528,6 +1528,8 @@ case_check_board_register_shape_reads_the_direction_of_a_supersession() {
     && cf "(a) D-16, the successor, was reported as reopened: $sec"
   printf '%s\n' "$sec" | grep -E '⚠ D-14 — reopened or superseded by D-16 .*carries no stamp' >/dev/null \
     || cf "(b) D-14, superseded in part by D-16 and carrying only an italic note, was not reported: $sec"
+  printf '%s\n' "$sec" | grep -F 'Where no ruling was reopened, reword the sentence in D-16 that reads as one' >/dev/null \
+    || cf "the finding offers only a stamp, which would be false for an ordinary sentence"
   printf '%s\n' "$sec" | grep -F 'Write **<word> <YYYY-MM-DD>.** inside the entry' | grep -F 'Amended, CONFIRMED, Clarified, SUPERSEDED, WITHDRAWN, WORKING DEFAULT' >/dev/null \
     || cf "(c) the unstamped finding does not print the stamp's form and its words: $sec"
   printf '%s\n' "$sec" | grep -E '⚠ D-21 — reopened or superseded by D-22 ' >/dev/null \
@@ -1600,8 +1602,14 @@ pair D-22 D-21;|D-21 replaces D-22.
 pair D-21 D-22;|The form stays. Supersedes D-21.
 pair D-21 D-22;|Overturns the v. 2 rule of D-21.
 tie D-21 D-22;|D-22 — reopening D-21
+pair D-21 D-22;|This supersedes the earlier ruling. [decision: D-21]
+pair D-21 D-22;|**This supersedes the earlier ruling.** [decision: D-21]
+pair D-21 D-22;|The clock rule is gone. This overturns it. (D-21)
+pair D-21 D-22;|This supersedes the hours rule, cf. D-21.
+pair D-21 D-22;|This supersedes the hours rule, i.e. D-21.
+|The answer is no. The shop reopens on Monday. Its hours follow D-21.
 ROWS
-  [ "$n" -eq 22 ] || cf "(control) $n rows were read, not 22"
+  [ "$n" -eq 28 ] || cf "(control) $n rows were read, not 28"
   finish "arm (q): 'replace' counts only where it takes a decision id as its object, no word counts across a sentence's end, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
 }
 

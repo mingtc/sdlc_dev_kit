@@ -469,7 +469,9 @@ case_a_failed_publish_and_the_unpushed_refusal_name_the_discard_route() {
 #   (s) renamed, and the board worktree's .git file lost, so nothing can be linked: refused, the SAME way twice, naming the commit and the branch that keeps
 #       it; the commit is still registered after both; the printed commands run, the op lands and the branch holds the commit;
 #   (t) the board worktree's folder deleted over an unpublished commit: refused, and `git worktree prune`, as printed, lets the op land;
-#   (u) a COPIED project folder whose original is still there: the original's board worktree stays the original's.
+#   (u) a COPIED project folder whose original is still there: the original's board worktree stays the original's;
+#   (v) that copy, with its own remote and its own board worktree, renamed: it is linked again, and the original's next op still publishes to the original's remote;
+#   (w) a link cut short after its first half (the .git file written, the registry not): the next op finishes it.
 # =============================================================================
 case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_see_it() {
   cf_reset
@@ -518,6 +520,7 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
     [ "$rc" -eq 1 ] || cf "(s) op $n over a board worktree that cannot be linked exited $rc, not 1"
     printf '%s\n' "$out" | grep -F 'Error:' | grep -F "$lost" >/dev/null || cf "(s) refusal $n does not name the commit only the registration holds ($lost): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
     printf '%s\n' "$out" | grep -F "git branch kanban-wt-rescue-${lost:0:9} $lost" >/dev/null || cf "(s) refusal $n does not print the branch that keeps the commit"
+    printf '%s\n' "$out" | grep -E "git branch kanban-wt-rescue-[0-9a-f]+ $lost\$" >/dev/null || cf "(s) refusal $n runs its branch command into the text after it"
     printf '%s\n' "$out" | grep -F 'loses nothing' >/dev/null && cf "(s) refusal $n says moving the folder aside loses nothing, over a commit that would be lost"
     git -C "$SB_WORK" worktree list --porcelain | grep -F "HEAD $lost" >/dev/null || cf "(s) after refusal $n git no longer has the registration that holds $lost"
   done
@@ -543,6 +546,27 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
     rc=0; out="$( cd "$cp" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "in the copy" 2>&1 )" || rc=$?
     printf '%s\n' "$out" | grep -F 'exists but is not a registered worktree' >/dev/null || cf "(u) an op in a copied project folder did not refuse over the copied board worktree (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     git -C "$SB_WORK" worktree list --porcelain | grep -F "/${SB_WORK##*/}/.kanban-wt" >/dev/null || cf "(u) the original project no longer has its own board worktree registered"
+    # (v) the copy renamed: its registry still lists the original's worktrees
+    local orem="$SB_TMP/copied.remote.git" cp2="$cp-renamed" adm oid
+    cp -R "$(git -C "$SB_WORK" remote get-url origin)" "$orem" && git -C "$cp" remote set-url origin "$orem" || _fixture_die "${FUNCNAME[0]}: (v) no remote for the copy"
+    cmd="$(printf '%s\n' "$out" | sed -n "s/.*\(mv '[^']*' '[^']*'\).*/\1/p" | head -1)"
+    ( cd "$cp" && bash -c "${cmd:-false}" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "in the copy" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (v) the copy got no board worktree of its own"
+    oid="$(cat "$kw/.git")"
+    mv "$cp" "$cp2"
+    rc=0; out="$( cd "$cp2" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "in the renamed copy" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(v) an op in the renamed copy exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    [ "$(cat "$kw/.git")" = "$oid" ] || cf "(v) an op in the renamed copy re-pointed the original's board worktree: '$oid' became '$(cat "$kw/.git")'"
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "only the original" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(v) the original's next op exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    git -C "$(git -C "$SB_WORK" remote get-url origin)" grep -qF "only the original" "$SB_TRUNK" -- progress/ || cf "(v) the original's op exited $rc and its own remote does not hold the change"
+    git -C "$orem" grep -qF "only the original" "$SB_TRUNK" -- progress/ && cf "(v) the original's op published on the copy's remote"
+    # (w) a link cut short between its two halves
+    _kwt_strand "$cp2" "stranded w"
+    mv "$cp2" "$cp"; adm="$(git -C "$cp" rev-parse --absolute-git-dir)/worktrees/$(sed -n 's#^gitdir: .*/##p' "$cp/.kanban-wt/.git")"
+    [ -f "$adm/gitdir" ] && printf 'gitdir: %s\n' "$adm" > "$cp/.kanban-wt/.git" || _fixture_die "${FUNCNAME[0]}: (w) could not plant the half link"
+    rc=0; out="$( cd "$cp" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "after w" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(w) an op over a half-made link exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    git -C "$orem" merge-base --is-ancestor "$lost" "$SB_TRUNK" 2>/dev/null || cf "(w) the commit the board worktree had not published is not on the trunk after the op"
     rm -rf "$cp"
   else
     cf "(t) (control) no board worktree to delete"

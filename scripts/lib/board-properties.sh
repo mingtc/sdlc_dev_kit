@@ -705,7 +705,9 @@ _bp_reopen_pairs() {
   # The entry's own id is masked first, so a fragment that starts at it ("D-05 — reopening D-04" in
   # D-05's heading) does not swallow the word the cited id needs.
   # One sentence a line: a word and an id on two sides of a sentence's end ("The shop reopens. Its hours follow D-04.") are no relationship.
-  body="$(printf '%s\n' "$body" | sed -E -e 's/([.!?][])"*_`]*)[[:space:]]+([^[:lower:][:digit:]])/\1\
+  # An abbreviation's full stop ends no sentence, and a citation after one ("... the earlier ruling. [decision: D-04]", "(D-04)") belongs to the sentence before it.
+  body="$(printf '%s\n' "$body" | sed -E -e 's/(^|[^A-Za-z.])(i\.e|e\.g|cf|vs|viz|nos?|incl|approx|Mrs?|St|Dr)\.([[:space:]])/\1\2\3/g' \
+    -e "s/[.!?]([])\"*_\`]*[[:space:]]+[[(](decision: *)?${shape})/\1/g" -e 's/([.!?][])"*_`]*)[[:space:]]+([^[:lower:][:digit:]])/\1\
  \2/g' -e "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g")"
   while IFS= read -r frag; do
     [ -n "$frag" ] || continue
@@ -905,7 +907,7 @@ $qa $qb"
       q_by="$(printf '%s\n' "$q_reopeners" | _bp_awk -v t="$qtgt" '$1==t{print $2}' | sort -u | tr '\n' ' ')"
       qk=()
       for qby_one in $q_by; do qk+=("q:$qtgt:unstamped:$qby_one"); done
-      _bp_hit "      ⚠ $qtgt — reopened or superseded by ${q_by}but carries no stamp of its own (pm.md: \"a ruling is not done until the predecessor carries its stamp, in the same change\"). Write ${_BP_STAMP_FORM}; a plain-text or italic note is not read" "${qk[@]}"
+      _bp_hit "      ⚠ $qtgt — reopened or superseded by ${q_by}but carries no stamp of its own (pm.md: \"a ruling is not done until the predecessor carries its stamp, in the same change\"). Write ${_BP_STAMP_FORM}; a plain-text or italic note is not read. Where no ruling was reopened, reword the sentence in ${q_by}that reads as one instead" "${qk[@]}"
     fi
   done <<< "$(printf '%s\n' "$q_reopeners" | _bp_awk 'NF{print $1}' | sort -u)"
 

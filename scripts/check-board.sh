@@ -1629,7 +1629,7 @@ else
     drift=1
   done
   if [ -n "$f7_cut" ]; then
-    echo "      [f7] landed, not moved: ⚠ THIS CHECK DID NOT RUN for $f7_cut — this clone is shallow and its history starts after the move into dev_complete/, so a squash commit there cannot be seen and the verdict below is not clean. Next: git fetch --unshallow $remote, then re-run — $f7_read"
+    echo "      [f7] landed, not moved: ⚠ THIS CHECK DID NOT RUN for $f7_cut — this clone is shallow and its history starts at or after the move into dev_complete/, so a squash commit there cannot be seen and the verdict below is not clean. Next: git fetch --unshallow $remote, then re-run — $f7_read"
     drift=1
   elif [ "$f7_hits" -eq 0 ]; then
     echo "      [f7] landed, not moved: $f7_n card(s) in dev_complete/ read, none with a squash commit on $f7_ref later than its move there  ✓ — $f7_read"
