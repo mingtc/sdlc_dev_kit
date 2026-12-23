@@ -105,6 +105,11 @@ guard can see a commit the operator makes by hand.
   explicitly asked for them to be discarded. The `Next:` asks first: an op leaves such changes only
   when it failed mid-write, and keeping them (commit and push) is offered only for that, as a
   publication of unchecked work.
+- The auxiliary checkout's registration names a folder that is gone (the project folder renamed, moved, or the
+  checkout deleted) ⇒ link it again where it is on disk, and it alone (a copied project's registry still names the original's
+  checkouts), and go on; where that cannot be done and its HEAD is a commit no ref holds, refuse, naming the commit, the
+  branch that keeps it and the prune that drops it, and prune nothing: which of the two is the operator's act.
+  *Why:* the registration is that commit's only reference.
 - The auxiliary checkout holds commits not on the published trunk ⇒ refuse, naming each with its
   author and subject. There is no opt-out: discarding a commit is a deliberate hand command. The
   `Next:` says that publishing puts every one of them on the trunk unchecked, that it is the operator's

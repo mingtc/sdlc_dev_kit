@@ -21,7 +21,7 @@
 #       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
 #       worktrees ([f6]) (advisory); then, under a fifth,
 #       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
-#   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` is absent, and whether
+#   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` wires none of the kit's, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
 #       exist (advisory);
@@ -901,7 +901,8 @@ pmd="$CB_TREE/progress.md"
 if [ -f "$pmd" ]; then
   if [ -z "${KIT_LOG_HEADING_ERE:-}" ]; then
     # The heading is declared in scripts/lib/lived-probe.sh; without it there is no § Log to find.
-    echo "[c] progress.md § Log SLICE: THIS CHECK DID NOT RUN — ${CB_LIVED_LIB_ERR:-scripts/lib/lived-probe.sh declares no KIT_LOG_HEADING_ERE}, and that file declares the '## Log' heading  (skipped) — $(cb_src)"
+    echo "[c] progress.md § Log SLICE: ⚠ THIS CHECK DID NOT RUN — ${CB_LIVED_LIB_ERR:-scripts/lib/lived-probe.sh declares no KIT_LOG_HEADING_ERE}, and that file declares the '## Log' heading, so the verdict below is not clean  (nothing was checked, which is not a pass) — $(cb_src)"
+    drift=1
   elif grep -qE "$KIT_LOG_HEADING_ERE" "$pmd"; then
     cb_rd_begin
     logbytes="$(cb_awk -v re="$KIT_LOG_HEADING_ERE" -v dh="$CB_LOG_DATED_H2" '
@@ -1233,7 +1234,8 @@ fi
 #     Span: commits reachable from a ref. An orphaned commit (reachable from no ref) is outside
 #     it and needs the reflog; the arm says so at its foot.
 #     The main worktree is found through --git-common-dir, so the arm is correct from a linked
-#     worktree. It skips, never warns, when .kanban-wt or the remote ref is absent.
+#     worktree. It skips, never warns, when .kanban-wt or the remote ref is absent. A .kanban-wt git does not know (the project
+#     folder was renamed or moved), or a registered one whose folder is gone over an unpublished commit, was not read: a ⚠, and `drift`.
 #     It never fetches: <remote>/<trunk> is read as last fetched, so a push the remote accepted after that (a client
 #     killed before it wrote the tracking ref) still counts as ahead. [f2] says "as of the last fetch" and its Next
 #     gives the fetch and the re-run; it cannot know the remote's tip offline, and a report does no network read.
@@ -1250,6 +1252,21 @@ esac
 kwt_dir="$kwt_main/.kanban-wt"
 remote="$CB_REMOTE"
 def="$CB_TRUNK"
+# The board worktree, as [f2] and [f5] both read it: `ok`, `none`, or `unlinked` (its folder is there and git does not list it, or git lists it at a
+# folder that is gone, holding a commit no ref holds: lib/kanban-worktree.sh's kwt__lost_commit). `git -C` alone cannot tell: in a folder with no .git it answers for the main checkout.
+kwt_state=none; kwt_unread=""
+kwt_porc="$(git -C "$kwt_main" worktree list --porcelain 2>/dev/null || true)"
+if [ -e "$kwt_dir" ]; then
+  if [ "$(git -C "$kwt_dir" rev-parse --show-toplevel 2>/dev/null)" = "$(cd "$kwt_dir" 2>/dev/null && pwd -P)" ]; then kwt_state=ok
+  else kwt_state=unlinked; kwt_unread="$kwt_dir is there and git does not know it as a worktree"; fi
+fi
+if [ "$kwt_state" != ok ]; then
+  while read -r kwt_h kwt_p; do
+    [ -n "$kwt_h" ] && [ -z "$(git -C "$kwt_main" for-each-ref --count=1 --contains "$kwt_h" 2>/dev/null)" ] || continue
+    kwt_state=unlinked
+    kwt_unread="${kwt_unread:+$kwt_unread; }git has it registered at $kwt_p, a folder that is gone, holding ${kwt_h:0:9}, a commit no branch or remote holds"
+  done <<< "$(printf '%s\n' "$kwt_porc" | awk '/^worktree /{ w = substr($0, 10); h = "" } /^HEAD /{ h = $2 } /^prunable/ && h != "" && w ~ /\/\.kanban-wt$/ { print h, w }')"
+fi
 # cb_arm_reads_path <path> <question-channel prefix> — a path an arm below would read if it were committed: the board, requirements, PROJECT.md,
 # a declared register, the question channel. [f0] and [f6] both ask it, so what counts as "where an arm reads" is stated once.
 cb_arm_reads_path() {
@@ -1342,12 +1359,12 @@ else
 fi
 
 # ── [f2] THE BOARD MOVER'S PUBLICATION PATH. ─────────────────────────────────
-if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if [ "$kwt_state" = ok ]; then
   if [ -n "$def" ] && git -C "$kwt_dir" rev-parse --verify --quiet "$remote/$def" >/dev/null 2>&1; then
     ahead="$(git -C "$kwt_dir" rev-list --count "$remote/$def..HEAD" 2>/dev/null || echo 0)"
     if [ "${ahead:-0}" -gt 0 ]; then
-      echo "      [f2] .kanban-wt: HEAD is $ahead commit(s) AHEAD of $remote/$def as of the last fetch  ⚠ a board move committed and not on $remote/$def as this checkout last saw it — read from: WORKING TREE at $kwt_dir"
-      echo "           Next: this arm does not fetch, so a push the remote accepted after the last fetch (one whose client was killed before it recorded it, too) is not seen here: git fetch $remote $def, then re-run. If they are still listed, read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on. The operator's criterion for publishing: an op of yours failed and named every one of them, so name that op in the ask, with the commands it printed; if you saw none fail, ask that none be published or discarded (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
+      echo "      [f2] .kanban-wt: HEAD is $ahead commit(s) AHEAD of $remote/$def as of the last fetch  ⚠ a board change (a move, a record, a landing's squash) committed and not on $remote/$def as this checkout last saw it — read from: WORKING TREE at $kwt_dir"
+      echo "           Next: nothing by hand for a commit a board op made: the next board op publishes it as it was made, or refuses and says what it needs. This arm does not fetch, so a push the remote accepted after the last fetch (one whose client was killed before it recorded it, too) is not seen here: git fetch $remote $def, then re-run. If a board op refuses over them, or no op made them, read them (git log $remote/$def..$(git -C "$kwt_dir" rev-parse HEAD)). Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on. The operator's criterion for publishing: an op of yours failed and named every one of them, so name that op in the ask, with the commands it printed; if you saw none fail, ask that none be published or discarded (./scripts/ask.sh --role <role> \"<question>\" --default \"leave them and stop\")."
       drift=1
     else
       echo "      [f2] .kanban-wt: 0 commit(s) ahead of $remote/$def  ✓ — read from: WORKING TREE at $kwt_dir"
@@ -1355,6 +1372,10 @@ if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/
   else
     echo "      [f2] .kanban-wt: $remote/${def:-<unresolved trunk>} unavailable (offline?)  (skipped) — inspected: $kwt_dir"
   fi
+elif [ "$kwt_state" = unlinked ]; then
+  echo "      [f2] .kanban-wt: ⚠ THIS CHECK DID NOT RUN — $kwt_unread (a renamed, moved or deleted folder), so no commit of it was compared with $remote/$def and the verdict below is not clean"
+  echo "           Next: run no git worktree prune, which drops the commits it holds. The next board op links a renamed project's board worktree again and publishes what an op left there, or refuses (kanban-wt-unregistered) and says how to keep it."
+  drift=1
 else
   echo "      [f2] .kanban-wt: no registered worktree at $kwt_dir  (skipped)"
 fi
@@ -1366,8 +1387,9 @@ echo "      (span, both homes: commits REACHABLE FROM A REF. A commit reachable 
 # A card's branch is `<kind>/<ID>-<slug>`; the landing deletes it, so one still on the remote
 # after its card reached done/ or qa_complete/ is a re-cut or an aborted landing's leftover. Read
 # from the remote-tracking refs as last fetched (no fetch), against the cards in THIS source's
-# done/ and qa_complete/. A branch for a card still open or blocked is correctly left alone.
-f3_ids=""; f3_ran=1
+# done/ and qa_complete/. A branch for a card still open or blocked is correctly left alone, and a closed `type: spike`
+# card's is kept on purpose (process/MANUAL.md § The default path is lite), so it is counted apart, never as a leftover.
+f3_ids=""; f3_spikes=""; f3_ran=1
 command -v kit_card_id_of_path >/dev/null 2>&1 || f3_ran=""
 for f3_col in done qa_complete; do
   [ -d "$CB_TREE/progress/$f3_col" ] || continue
@@ -1375,6 +1397,7 @@ for f3_col in done qa_complete; do
     [ -f "$f3_f" ] || continue
     f3_id="$(kit_card_id_of_path "$f3_f" 2>/dev/null || true)"
     [ -n "$f3_id" ] && f3_ids="$f3_ids $f3_id "
+    [ -n "$f3_id" ] && [ "$(kit_card_field "$f3_f" type 2>/dev/null | tr -d "\"'")" = spike ] && f3_spikes="$f3_spikes $f3_id "
   done
 done
 echo
@@ -1385,7 +1408,7 @@ if [ -z "$f3_ran" ]; then
 elif [ -z "$f3_refs" ]; then
   echo "      [f3] remote branches: no $remote/* ref in this checkout  (skipped) — inspected: refs/remotes/$remote/ (as last fetched)"
 else
-  f3_n=0; f3_card=0; f3_stale=""
+  f3_n=0; f3_card=0; f3_stale=""; f3_kept=""
   while IFS= read -r f3_r; do
     f3_b="${f3_r#"$remote"/}"
     [ "$f3_b" = "HEAD" ] || [ "$f3_b" = "$remote" ] && continue
@@ -1394,13 +1417,16 @@ else
     f3_id="$(printf '%s\n' "$f3_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
     [ -n "$f3_id" ] || continue
     f3_card=$((f3_card+1))
+    case "$f3_spikes" in *" $f3_id "*) f3_kept="$f3_kept $f3_b"; continue ;; esac
     case "$f3_ids" in *" $f3_id "*) f3_stale="${f3_stale}${f3_stale:+, }$f3_b" ;; esac
   done <<< "$f3_refs"
+  [ -z "$f3_kept" ] || f3_kept="; kept, a closed spike's record:$f3_kept"
+  f3_none="none for a card in done/ or qa_complete/"; [ -z "$f3_kept" ] || f3_none="none left over"
   if [ -n "$f3_stale" ]; then
     # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch> — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, none for a card in done/ or qa_complete/  ✓ — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, $f3_none  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   fi
 fi
 
@@ -1469,15 +1495,17 @@ fi
 # A landed card's worktree is [f4]'s and is left to it. Nothing is changed, fetched or removed.
 echo
 echo "[f] Uncommitted work in the board worktree and in the linked worktrees (reports only — never changes the verdict below):"
-if [ -d "$kwt_dir" ] && git -C "$kwt_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if [ "$kwt_state" = ok ]; then
   f5_rows="$(cb_status_rows "$kwt_dir" no)"
   if [ -z "$f5_rows" ]; then
     echo "      [f5] .kanban-wt working tree (reports only): no tracked path uncommitted  ✓ — read from: WORKING TREE at $kwt_dir"
   else
     f5_n="$(printf '%s\n' "$f5_rows" | awk 'END { print NR }')"
     f5_list="$(printf '%s\n' "$f5_rows" | cut -f2 | sed -n '1,3p' | paste -sd, - | sed 's/,/, /g')"
-    echo "      [f5] .kanban-wt working tree (reports only): $f5_n tracked path(s) uncommitted  ⚠ $f5_list$([ "$f5_n" -le 3 ] || echo " (+$((f5_n - 3)) more)") — a board op was killed or failed mid-write; the next board op refuses with kanban-sync-dirty, and that refusal's Next: says what to do with them (a path outside progress/ is a landing cut short) — read from: WORKING TREE at $kwt_dir"
+    echo "      [f5] .kanban-wt working tree (reports only): $f5_n tracked path(s) uncommitted  ⚠ $f5_list$([ "$f5_n" -le 3 ] || echo " (+$((f5_n - 3)) more)") — a board op was killed or failed mid-write; the next board op refuses with kanban-sync-dirty, and that refusal's Next: says what to do with them (a path outside progress/ was left by a landing or a register-commit.sh cut short) — read from: WORKING TREE at $kwt_dir"
   fi
+elif [ "$kwt_state" = unlinked ]; then
+  echo "      [f5] .kanban-wt working tree (reports only): ⚠ NOT READ — git does not know this folder as a worktree, or its folder is gone; [f2] above says which and what to do"
 else
   echo "      [f5] .kanban-wt working tree: no registered worktree at $kwt_dir  (skipped)"
 fi
@@ -1553,7 +1581,8 @@ elif [ -z "$def" ] || ! git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/rem
   echo "      [f7] landed, not moved: $remote/${def:-<unresolved trunk>} unavailable (never fetched? offline?)  (skipped) — inspected: refs/remotes/$remote/ as last fetched"
 else
   # FETCH_HEAD is per worktree, and a board op fetches in .kanban-wt: the newer of the main checkout's and the board worktree's is when the remote ref was last read.
-  f7_when="no fetch recorded in $kwt_main or $kwt_dir"; f7_best=0
+  # A fetch that fails empties the file and still stamps it: an empty one is a failed fetch, not a reading.
+  f7_when="no fetch recorded in $kwt_main or $kwt_dir"; f7_best=0; f7_fail=0
   for f7_dir in "$kwt_main" "$kwt_dir"; do
     [ -d "$f7_dir" ] || continue
     f7_fh="$(git -C "$f7_dir" rev-parse --git-path FETCH_HEAD 2>/dev/null || true)"
@@ -1562,19 +1591,33 @@ else
     [ -f "$f7_fh" ] || continue
     f7_m="$(stat -c %Y "$f7_fh" 2>/dev/null || stat -f %m "$f7_fh" 2>/dev/null || echo 0)"
     case "$f7_m" in ''|*[!0-9]*) f7_m=0 ;; esac
-    [ "$f7_m" -le "$f7_best" ] || f7_best="$f7_m"
+    if [ -s "$f7_fh" ]; then [ "$f7_m" -le "$f7_best" ] || f7_best="$f7_m"
+    else [ "$f7_m" -le "$f7_fail" ] || f7_fail="$f7_m"; fi
   done
-  [ "$f7_best" -le 0 ] || f7_when="last fetched $(( ($(date +%s) - f7_best) / 60 )) minute(s) ago"
+  if [ "$f7_fail" -gt 0 ] && [ "$f7_fail" -ge "$f7_best" ]; then
+    f7_when="the last fetch, $(( ($(date +%s) - f7_fail) / 60 )) minute(s) ago, FAILED, so how old that reading is is not known"
+  elif [ "$f7_best" -gt 0 ]; then
+    f7_when="last fetched $(( ($(date +%s) - f7_best) / 60 )) minute(s) ago"
+  fi
   f7_tip="$(git -C "$REPO_ROOT" log -1 --format='%h committed %cI' "refs/remotes/$f7_ref" 2>/dev/null || true)"
   f7_read="$f7_ref read as last fetched (tip $f7_tip; this checkout: $f7_when; the report never fetches, so a card landed since is not seen until it does)"
   f7_n=0; f7_hits=0
+  # In a shallow clone, a card whose move into dev_complete/ is at or past the cut (the search finds it at a boundary commit) may have landed in
+  # the history this clone lacks: it was not looked for, and is named.
+  f7_cut=""; f7_sf="$(kit_shallow_file "$REPO_ROOT" 2>/dev/null || true)"; [ -s "$f7_sf" ] || f7_sf=""
   for f7_f in "$CB_TREE"/progress/dev_complete/*.md; do
     [ -f "$f7_f" ] || continue
     f7_id="$(kit_card_id_of_path "$f7_f" 2>/dev/null || true)"
     [ -n "$f7_id" ] || continue
     f7_n=$((f7_n+1))
     f7_hit="$(kit_landed_squash "$REPO_ROOT" "refs/remotes/$f7_ref" "$f7_id" "progress/dev_complete/$(basename "$f7_f")" 2>/dev/null || true)"
-    [ -n "$f7_hit" ] || continue
+    if [ -z "$f7_hit" ]; then
+      if [ -n "$f7_sf" ]; then
+        f7_add="$(git -C "$REPO_ROOT" log -1 --no-renames --diff-filter=A --format=%H "refs/remotes/$f7_ref" -- ":(top)progress/dev_complete/$(basename "$f7_f")" 2>/dev/null || true)"
+        [ -z "$f7_add" ] || ! grep -qxF -- "$f7_add" "$f7_sf" || f7_cut="${f7_cut:+$f7_cut, }$f7_id"
+      fi
+      continue
+    fi
     f7_hits=$((f7_hits+1))
     f7_sha="${f7_hit%%$'\t'*}"; f7_subj="${f7_hit#*$'\t'}"
     f7_role="${f7_subj#\[}"; f7_role="${f7_role%%]*}"
@@ -1590,7 +1633,10 @@ else
     esac
     drift=1
   done
-  if [ "$f7_hits" -eq 0 ]; then
+  if [ -n "$f7_cut" ]; then
+    echo "      [f7] landed, not moved: ⚠ THIS CHECK DID NOT RUN for $f7_cut — this clone is shallow and its history starts at or after the move into dev_complete/, so a squash commit there cannot be seen and the verdict below is not clean. Next: git fetch --unshallow $remote, then re-run — $f7_read"
+    drift=1
+  elif [ "$f7_hits" -eq 0 ]; then
     echo "      [f7] landed, not moved: $f7_n card(s) in dev_complete/ read, none with a squash commit on $f7_ref later than its move there  ✓ — $f7_read"
   else
     echo "           ($f7_n card(s) in dev_complete/ read, $f7_hits landed and not moved; $f7_read)"
@@ -1658,7 +1704,8 @@ else
   # setting is per clone (.git/config is never committed), so a fresh clone has none until setup.sh runs.
   g_hp="$(git -C "$REPO_ROOT" config --get core.hooksPath 2>/dev/null || true)"
   case "$g_hp" in scripts/githooks|*/scripts/githooks) g_hp_ok=1 ;; *) g_hp_ok=0 ;; esac
-  [ -f "$CB_TREE/.claude/settings.json" ] || echo "      hooks: off (\`.claude/settings.json\` absent) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
+  g_hk="absent"; [ ! -f "$CB_TREE/.claude/settings.json" ] || g_hk="wires none of the kit's"
+  grep -q '"command".*scripts/hooks/' "$CB_TREE/.claude/settings.json" 2>/dev/null || echo "      hooks: off (\`.claude/settings.json\` $g_hk) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
   if [ "$g_hp_ok" -eq 1 ]; then
     echo "      git hooks: core.hooksPath = $g_hp  ✓ (the commit-message and pre-commit guards run) — read from: git config core.hooksPath"
   else
@@ -1914,19 +1961,21 @@ else
       g_arr_none=""
       g_arr_decl=0
       g_arr_entries=""
+      g_arr_bad=""
       # lib/glob-array.sh's kit_glob_array, the reader the ablation check uses too: an `E|` line per
       # real array entry, an `N|` line per entry its own line marks `# DECLARED NONE` (a decided
       # absence, counted apart and never matched against files), and a `D` line if, and only if, a
       # comment line inside the same parens is the whole-line `# DECLARED EMPTY …` sentinel (or every
-      # entry is an `N`). The tag is the first character of the line so the shell loop below can
+      # entry is an `N`); a `U|` line per line the reader cannot read. The tag is the first character of the line so the shell loop below can
       # branch on it with a plain `case`.
       while IFS= read -r g_arr_tagged; do
         case "$g_arr_tagged" in
           E\|*) g_arr_n=$((g_arr_n+1)); g_arr_entries="${g_arr_entries}${g_arr_tagged#E|}"$'\n' ;;
           N\|*) g_arr_nn=$((g_arr_nn+1)); g_arr_none="${g_arr_none}${g_arr_tagged#N|}"$'\n' ;;
+          U\|*) g_arr_bad="${g_arr_bad}${g_arr_bad:+; }${g_arr_tagged#U|}" ;;
           D) g_arr_decl=1 ;;
         esac
-      done < <(kit_glob_array "$g_arr" "$g_cfg")
+      done < <(kit_glob_array "$g_arr" "$g_cfg" 2>/dev/null)   # its stderr says what the finding below says
       # Marked entries that match a file (see the finding printed after the lines below).
       g_none_live=""
       if [ "$g_arr_nn" -gt 0 ]; then
@@ -2007,6 +2056,8 @@ else
             echo "      FILL (TEST_GLOBS vs scripts/test/**): all $g_st_n file(s) under scripts/test/ are covered by a declared entry  ✓ — $(cb_src)"
           fi
         fi
+      elif [ -n "$g_arr_bad" ]; then
+        g_measured=$((g_measured+1))   # the finding below is the line for this array
       elif [ "$g_arr_nn" -gt 0 ] && [ -n "$g_none_live" ]; then
         :   # the finding below is the line for this array, and it counts the array
       elif [ "$g_arr_nn" -gt 0 ]; then
@@ -2018,6 +2069,10 @@ else
       else
         echo "      FILL (scripts/config.sh $g_arr): empty, and not declared deliberately empty  ⚠ SHIPPED EMPTY ON PURPOSE means UNDECLARED, which the consumer reads as UNENFORCED — fill it, or add a '# DECLARED EMPTY —' comment line inside its parens if that is this project's real answer — $(cb_src)"
         g_find=1; g_measured=$((g_measured+1))
+      fi
+      if [ -n "$g_arr_bad" ]; then
+        echo "      FILL (scripts/config.sh $g_arr): holds a line that cannot be read, so nothing on that line is enforced  ⚠ $g_arr_bad — Next: write each entry as a plain quoted glob, for example 'src/*' — $(cb_src)"
+        g_find=1
       fi
       # `# DECLARED NONE` says an entry matches nothing on purpose. An entry that matches a file is not
       # that: the marker would switch off enforcement over a path that exists. It is a finding, and it
@@ -2713,7 +2768,8 @@ case "$n_set" in
     if [ ! -f "$CB_TREE/progress.md" ]; then
       echo "      no progress.md in this source  (skipped — nothing to check)"
     elif [ -z "${KIT_LOG_HEADING_ERE:-}" ]; then
-      echo "      THIS CHECK DID NOT RUN — ${CB_LIVED_LIB_ERR:-scripts/lib/lived-probe.sh declares no KIT_LOG_HEADING_ERE}, and that file declares the '## Log' heading  (skipped)"
+      echo "      ⚠ THIS CHECK DID NOT RUN — ${CB_LIVED_LIB_ERR:-scripts/lib/lived-probe.sh declares no KIT_LOG_HEADING_ERE}, and that file declares the '## Log' heading, so the verdict below is not clean  (nothing was checked, which is not a pass)"
+      drift=1
     else
       # The NEWEST dated entry: the last dated `### ` (or `## `) block in § Log (entries are appended). The first
       # line out is <its line>|<dated headings after § Log ends>|<the last of them>|<the ending line>|<its text>.
@@ -2919,10 +2975,10 @@ fi
 echo
 echo "[t] Answered, not reconciled (reports only; never changes the verdict below unless it could not run) — $(cb_src):"
 t_pm="$CB_TREE/PROJECT.md"
-t_line=""; t_tok=""; t_dir=""; t_skip=""; t_dead=""
+t_line=""; t_tok=""; t_dir=""; t_skip=""; t_dead=""; t_nolib=""
 cb_rd_begin
 if ! command -v kit_pm_field >/dev/null 2>&1 || ! command -v kit_pm_channel_token >/dev/null 2>&1 || ! command -v kit_pm_channel_dir >/dev/null 2>&1 || ! command -v kit_answer_present >/dev/null 2>&1 || ! command -v kit_question_is_v2 >/dev/null 2>&1; then
-  t_skip="scripts/lib/pm-field.sh, the reader it shares with ask.sh, did not load"
+  t_nolib=1
 elif [ ! -f "$t_pm" ]; then
   t_skip="no PROJECT.md in this source, so no channel is declared"
 else
@@ -2937,7 +2993,10 @@ else
     if [ "$t_rc" -eq 0 ]; then t_dir="$t_why"; else t_skip="$t_why"; fi
   fi
 fi
-if [ -n "$t_dead" ]; then
+if [ -n "$t_nolib" ]; then
+  echo "      ⚠ THIS CHECK DID NOT RUN — scripts/lib/pm-field.sh, the reader it shares with ask.sh, did not load, so no question was read and the verdict below is not clean  (nothing was checked, which is not a pass)"
+  drift=1
+elif [ -n "$t_dead" ]; then
   cb_rd_say "      "
 elif [ -n "$t_skip" ]; then
   echo "      – $t_skip  (skipped)"

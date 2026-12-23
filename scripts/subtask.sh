@@ -245,10 +245,10 @@ for _a in "$@"; do case "$_a" in -h|--help) usage_help; exit 0 ;; esac; done
 # mints one (`--prd` is shape-checked, never minted), so the "THE PREFIX HAS ONE AUTHORITY" block
 # is not copied here. It is the configuration SEAM, so a missing file still gets a named
 # cause (process/contracts/config-seam.md), in the same shape as the other seam readers.
-# The `|| ! . "$CONFIG"` half is kept for that consistency only: under `set -e` an
-# unsourceable seam aborts inside the `.`, before this refusal can print.
+# A file that is there and does not load is refused by kit_config_loads.
 # shellcheck source=config.sh
 CONFIG="$SCRIPT_DIR/config.sh"
+kit_config_loads "$CONFIG"
 if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
   kit_refuse 1 config-seam-missing \
     "Error: scripts/config.sh is missing." \
@@ -256,7 +256,6 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       It is the configuration SEAM, and this script sources it for the shared" \
     "       validators (process/contracts/config-seam.md). It reads no prefix from it," \
     "       so there is nothing to guess and nothing to fall back to." \
-    "       (This check sees ABSENCE only — an unsourceable file aborts before this message.)" \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree" \
     "       that HAD it. ON A FRESH REPO, initialize the kit instead (it refuses one" \
     "       that has already lived):" \

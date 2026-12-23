@@ -576,6 +576,21 @@ EOF
   _bpf_end "$idd" shaped
   _bpf_expect_landed "(d) a branch adding a well-shaped entry beside a misshapen one" "$idd" shaped "d i l p r q" "none"
 
+  # (e) the branch adds an entry that uses "replaces" as an ordinary word near an id: LANDS, and no stamp is asked of D-09.
+  local ide="$SB_PREFIX-765"
+  # D-09 is named too: a hunk that reaches its trailing blank line counts as touching it.
+  _bpf_begin "$ide" ordinary "[D-09, D-10]"
+  cat >> "$SB_WORK/requirements/DECISIONS.md" <<'EOF'
+
+### D-10
+
+**Ruling.** [cross-cutting] The welcome letter replaces the phone call. Its table follows D-09. An email replaces the reminder; its rows use D-09's format.
+**Why.** Because.
+**Provenance.** Here.
+EOF
+  _bpf_end "$ide" ordinary
+  _bpf_expect_landed "(e) a branch adding an entry that says one thing replaces another, near an id" "$ide" ordinary "d i l p r q" "none"
+
   finish "finish-pr.sh refuses a branch that changes the register to add an entry with a fourth field, or a second stacked amendment onto an entry that already has one (refusal=board-register-shape, nothing merged), and lands an unrelated branch over a misshapen entry (the arm did not run) and a well-shaped entry beside one"
   teardown
 }

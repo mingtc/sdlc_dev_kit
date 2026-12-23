@@ -22,7 +22,7 @@ is acting as.
   not an intention held in the actor's context.
   *Why:* an undeclared role is unverifiable after the fact, which is the same as no role at all.
 - **The declaration is per session and does NOT survive one.** A new session starts with no hat
-  wherever the session-start hook is wired (`.claude/settings.json` present); without that file
+  wherever the session-start hook is wired (in `.claude/settings.json`); where it is not
   nothing clears the declaration, so a new session reads whose it is and overwrites it with its own.
   *Why:* a role that outlives its session becomes a permanent global claim, and the next actor
   inherits an assertion nobody made.

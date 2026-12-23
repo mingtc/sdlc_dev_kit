@@ -74,7 +74,7 @@ and the pre-commit guard refuses a commit without it.
 > whitespace-only file declares nothing, and the commit guard refuses it too), and the line's job is to tell
 > the next reader (and you, an hour later) which hat is on. The one comparison made is a warning:
 > `commit-msg` prints one when a subject's role tag differs from the file's first word, and commits anyway. Where the hooks are on
-> (`.claude/settings.json` present), the `session-start` hook **deletes the file when a new session
+> (`.claude/settings.json` wires `scripts/hooks/`), the `session-start` hook **deletes the file when a new session
 > starts** (a startup, a clear, a fork, or a start it cannot identify), so each session re-confirms its hat rather than
 > inheriting the last one's; a resume or a compaction is the same session, and the file stays. The file is one per
 > checkout, so a second live session there takes the first one's hat: give it its own worktree (`role-gate.md` § 2). Where they are
