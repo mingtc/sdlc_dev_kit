@@ -334,11 +334,13 @@ case_the_verdict_table_reader_skips_an_aligned_separator_and_a_header_in_any_cas
 #   (a) indented by one and by three spaces, (b) with no opening `|`: refused as a FAIL row;
 #   (c) CONTROLS, still accepted: the same line indented by four spaces (code), after a blank line without an opening `|`, inside a
 #       comment line right below the table, and a line of prose with a `|` above the table;
-#   (d) a table written with no outer pipes at all is read row for row (its AC1 PASS accepts it).
+#   (d) a table written with no outer pipes at all is read row for row (its AC1 PASS accepts it);
+#   (f) tool output with pipes in a fence under a list item is no row; (g) an indented FAIL row stays a row where the fence is none on the page
+#       (in a comment, in an HTML block, ended by its list item), is never closed, or holds a row in column 1, which the gate reads there.
 # =============================================================================
 case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
   cf_reset
-  local L="kit_qa_verdict_check refuses a FAIL row indented by one or three spaces, or written without its opening pipe, reads a table with no outer pipes, and does not read a line of code, prose or a comment as a row"
+  local L="kit_qa_verdict_check refuses a FAIL row indented by one or three spaces, or written without its opening pipe, reads a table with no outer pipes, and does not read a line of code, prose or a comment as a row, nor one of tool output in a fence under a list item"
   make_sandbox
   local id="$SB_PREFIX-786" f c="$SB_TMP/ri.md" n=0 out rc x tail='| test | ARCHIVE.md:1 "condensed index of completed issues" |'
   seed_issue dev_complete "$id" rows chore "Rows as a reader sees them" "feature/$id-work"
@@ -369,10 +371,24 @@ case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
     _ri_below "$x"
     [ "$rc" -eq 0 ] || cf "(e) a line below the table's end [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as a row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done
+  _ri_below $'\n- Coverage as printed:\n\n  ```\n  | file | pct |\n  | s.js | 100 |\n  ```'
+  [ "$rc" -eq 0 ] || cf "(f) tool output in a fence under a list item is read as rows: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  local th=$' | AC id | verdict | evidence kind | evidence pointer |\n |---|---|---|---|\n' fr=" | AC1 | FAIL_AC $tail"
+  while IFS='@' read -r x out; do
+    [ -n "$x" ] || continue
+    _ri_below "$(printf '%b' "$out" | TH="$th" FR="$fr" perl -pe 's/TH/$ENV{TH}/; s/FR/$ENV{FR}/')"
+    case "$rc:$out" in 0:*) cf "(g: $x) the table with an indented FAIL row PASSED the gate" ;; *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(g: $x) the row is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  done <<'RI_ROWS'
+a fence in a comment@\n<!-- c\n ```\n-->\n\nTHFR\n\n ```\n x\n ```
+a fence in an HTML block@\n<div>\n ```\n</div>\n\nTHFR\n\n ```\n x\n ```
+a fence its list item ended@\n- x\n  ```\n  y\nTHFR\n\n  ```\n  x\n  ```
+a fence never closed@\n- x\n\n  ```\n FR
+a fence with a row in column 1@\n```\n| AC1 | PASS | test | x |\nFR\n```
+RI_ROWS
   _ri_below "<b>AC1</b> | FAIL_AC $tail"
   case "$rc:$out" in 0:*) cf "(e) a row that opens with an inline tag is not read" ;; *"AC1"*) : ;; *) cf "(e) the row that opens with an inline tag is not the one refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   _ri_below $'The kinds are test | file:line.'
-  case "$rc:$out" in 0:*) cf "(e) a line with a pipe right below the table is not read as its row" ;; *"a line that is not a row goes after a blank line"*) : ;; *) cf "(e) the Next does not say where a line that is not a row goes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$rc:$out" in 0:*) cf "(e) a line with a pipe right below the table is not read as its row" ;; *"a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence"*) : ;; *) cf "(e) the Next does not say where a line that is not a row goes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   perl -0pe 's/^(## QA Verdict[ \t]*\n)/$1\nA kind is one of test | file:line.\n/m' "$f" > "$c"
   cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[0]}: (c) the prose line was not planted"
   _ri_gate

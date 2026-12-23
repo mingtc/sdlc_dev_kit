@@ -109,12 +109,37 @@ def split_cells(ln):
     return [c.strip().replace('\\|', '|') for c in cells]
 
 
+def tool_output_blanked(text):
+    """The lines of text, with each `|` line of the QA Verdict section that is indented by one to three spaces left empty when it stands in a
+    fence that opens and closes in the section and holds no `|` in column 1: tool output, not a row (the core's rule, kit_qa_verdict_rows)."""
+    lines, digit, on, live, held = text.split('\n'), {}, False, False, []
+    cdl.cut_comments(text, digit)
+    for n, ln in enumerate(lines, 1):
+        if re.match(r'^## QA Verdict\s*$', ln):
+            on = True
+            continue
+        if on and ln.startswith('## '):
+            break
+        d = digit.get(n) if on else None
+        if d == 3:
+            live, held = True, []
+        elif d == 7:
+            live = live and not ln.startswith('|')
+            held += [n] if re.match(r' {1,3}\|', ln) else []
+        else:
+            for m in held if d == 6 and live else []:
+                lines[m - 1] = ''
+            live = False
+    return lines
+
+
 def verdict_rows(text):
     """[[cell, ...]] of the data rows of the card's `## QA Verdict` table."""
     # The rows lib/qa-gate.sh kit_qa_verdict_rows reads, by its rule: a `|` line indented by up to three spaces, and in a table a line
-    # with a `|` it does not open with. A blank line, another block's start and a fence end the table.
+    # with a `|` it does not open with. A blank line, another block's start and a fence end the table. tool_output_blanked says which
+    # indented lines a fence keeps from being rows; one in column 1 is read in a fence too.
     out, on, table, fence = [], False, False, None
-    for ln in text.splitlines():
+    for ln in tool_output_blanked(text):
         if re.match(r'^## QA Verdict\s*$', ln):
             on, table, fence = True, False, None
             continue
