@@ -714,7 +714,7 @@ kit_card_placeholder_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFA
 #    heading is one, across all templates (ISSUE/BUG/REFACTOR's 'AC1'/'B1', SUBTASK's 'AC<n>').
 #    An evidence pointer into code (a path the trunk's CODE_GLOBS names) is read against $BRANCH, the
 #    revision being landed, same as kit_forks_check's new_rev above, never the caller's own working tree;
-#    a pointer into any other path is a record, read at the trunk, where QA commits it after Dev's push
+#    a pointer into any other path is a record, read at the trunk, where QA commits it after Dev's push, then at the branch if it changed it
 #    (lib/qa-gate.sh _qav_ptr_rev; with CODE_GLOBS undeclared every pointer is read at $BRANCH).
 #    The branch tip is resolved once: the gate reads that commit and the Activity note names it.
 #    An `artifact` row is QA's own file, committed on the trunk, so it is read at the trunk, never at

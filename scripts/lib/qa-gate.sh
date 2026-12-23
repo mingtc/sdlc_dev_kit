@@ -16,7 +16,7 @@
 #     in <repo> with `git cat-file`/`git show`) — a pointer into code is checked against IT, never
 #     the caller's working tree; a pointer into any other path (a path the TRUNK's CODE_GLOBS does
 #     not name: a record, a doc, QA's evidence) is checked at <trunk-rev>, where the code-vs-metadata
-#     rule puts it, and with CODE_GLOBS undeclared every pointer is read at <rev> (_qav_ptr_rev).
+#     rule puts it, and at <rev> only where it does not hold there and the card's own branch changed that path, and with CODE_GLOBS undeclared every pointer is read at <rev> (_qav_ptr_rev).
 #     An `artifact` row names a file committed on the trunk, so its
 #     pointer (`<path> <full blob sha>`) resolves at <trunk-rev> instead, which defaults to <rev>:
 #     a caller that lands a branch passes the trunk, because the branch's author controls the branch.
@@ -693,7 +693,9 @@ _qav_squeeze() {
 # <rev>, the branch being landed, when <path> matches one of <code globs> (one a line: the `E|` entries of the trunk's CODE_GLOBS),
 # or when <code globs> is empty (CODE_GLOBS undeclared or declared empty: nothing tells code from a record, so every pointer is
 # read at <rev>, as before); otherwise <trunk-rev>. A path with a `.` or `..` component is read at <trunk-rev> whatever it matches. The code-vs-metadata rule puts every path that is not code on the trunk, where QA commits its
-# evidence after Dev's push, so a branch cut before that commit does not hold it, and a branch cannot vouch for a record. Matched
+# evidence after Dev's push, so a branch cut before that commit does not hold it. A record is read at the trunk first, always: one that
+# does not hold there (its path, its line or a quote) is read at <rev> when the card's own branch changed that path (_qav_branch_shows),
+# since metadata the code makes true rides the code commit (process/MANUAL.md § The code-vs-metadata rule). Matched
 # with `case` against the path from the repository root, as the pre-commit hook matches it. Sets a variable, never prints: it runs
 # once per pointer.
 _qav_ptr_rev() {
@@ -711,8 +713,40 @@ _qav_ptr_rev() {
   _QAV_PTR_REV="$3"
 }
 
+# _qav_branch_shows <repo> <path> <rev> <trunk-rev> <range, or N for a name> <pointer's quotes, one a line> — true if a record pointer that does
+# not hold at <trunk-rev> holds at <rev>, and <rev>'s own commits (merge base to <rev>) changed <path>. A pointer holds when the path is a file,
+# the range is in it (or the name, the first quote, occurs once) and every quote is found there and is long enough or the whole range.
+# <rev> given as `HEAD` is the pre-commit hook's check of a hand move, which lands no branch: never true.
+_qav_ptr_holds() {   # <repo> <rev> <path> <range|N> <quotes>
+  local _lo _hi _n _q _first=1
+  [ "$(git -C "$1" cat-file -t "${2}:${3}" 2>/dev/null)" = blob ] || return 1   # return-class: predicate
+  if [ "$4" != N ]; then
+    _lo="${4%-*}"; _hi="${4#*-}"
+    _n="$(git -C "$1" show "${2}:${3}" 2>/dev/null | LC_ALL=C awk 'END { print NR }')"
+    { [ "$_lo" -ge 1 ] && [ "$_hi" -ge "$_lo" ] && [ "$_hi" -le "$_n" ]; } 2>/dev/null || return 1   # return-class: predicate
+  fi
+  while IFS= read -r _q; do
+    [ -n "$_q" ] || continue
+    if [ "$4" = N ] && [ "$_first" -eq 1 ]; then
+      _n="$(_qav_name_lines "$1" "$2" "$3" "$_q")"; [ "${_n% *}" -eq 1 ] || return 1   # return-class: predicate
+      _lo="${_n#* }"; _hi="$_lo"; _first=0
+    fi
+    _qav_quote_in_range "$1" "$2" "$3" "$_lo" "$_hi" "$_q" || return 1   # return-class: predicate
+    _q="$(_qav_squeeze "$_q")"
+    [ "${#_q}" -ge "$KIT_QAV_MIN_QUOTE" ] || [ "$(_qav_range_text "$1" "$2" "$3" "$_lo" "$_hi")" = "$_q" ] || return 1   # return-class: predicate
+  done <<< "$5"
+}
+_qav_branch_shows() {
+  local _base _rc=0
+  [ "$3" != HEAD ] || return 1   # return-class: predicate
+  ! _qav_ptr_holds "$1" "$4" "$2" "$5" "$6" || return 1   # return-class: predicate
+  _base="$(git -C "$1" merge-base "$4" "$3" 2>/dev/null)" || return 1   # return-class: predicate
+  GIT_LITERAL_PATHSPECS=1 git -C "$1" diff --quiet "$_base" "$3" -- "$2" >/dev/null 2>&1 || _rc=$?
+  [ "$_rc" -eq 1 ] && _qav_ptr_holds "$1" "$3" "$2" "$5" "$6"
+}
+
 # _qav_cell_events <repo> <rev> <cell> [<kind> [<trunk-rev> <code globs>]] — <cell> read left to right, one event per line, in the order
-# written: `P <path:line> OK <lo> <hi>` or `P <path:line> BAD <why>` for each path:line/path:a-b
+# written: `P <path:line> OK <lo> <hi>` (`OKB` for a record read at <rev> by _qav_branch_shows) or `P <path:line> BAD <why>` for each path:line/path:a-b
 # token outside double quotes (checked at the revision _qav_ptr_rev names for its path, <rev> when no <code globs> are given:
 # git cat-file for existence, a line count for range), and `Q <text>` for each non-blank double-quoted string that is a pointer's quote: the first
 # one after the pointer, then each that follows the previous quote with only whitespace or `;` between
@@ -724,61 +758,17 @@ _qav_ptr_rev() {
 # (_qav_name_lines). It is read as `P path:"name" OK <n> <n>` then `Q name`, so the quote checks run on
 # it as on any other. In every other row, and anywhere else in a test row, `word:"` is prose as before.
 _qav_cell_events() {
-  local repo="$1" tip="$2" cell="$3" kind="${4:-}" trunk="${5:-$2}" globs="${6:-}" rev _nm=0 _kind _tok _path _range _lo _hi _nlines _name _tk _count _first
+  local repo="$1" tip="$2" cell="$3" kind="${4:-}" trunk="${5:-$2}" globs="${6:-}" rev _nm=0 _kind _tok _path _range _lo _hi _nlines _name _tk _count _first _all _at=0 _ok
   [ "$kind" != test ] || _nm=1
-  while IFS=' ' read -r _kind _tok; do
-    [ -n "$_kind" ] || continue
-    if [ "$_kind" = Q ]; then
-      printf 'Q %s\n' "$_tok"
-      continue
-    fi
-    if [ "$_kind" = N ]; then
-      _path="${_tok%% *}"; _name="$(_qav_squeeze "${_tok#* }")"
-      _qav_ptr_rev "$_path" "$tip" "$trunk" "$globs"; rev="$_QAV_PTR_REV"
-      _tk="${_name// /$'\001'}"   # the token carries no space; the reader of the event puts them back
-      if ! git -C "$repo" cat-file -e "${rev}:${_path}" 2>/dev/null; then
-        printf 'P %s:"%s" BAD %s\n' "$_path" "$_tk" "the test name's file does not exist at ${rev}"
-        continue
-      fi
-      if [ "$(git -C "$repo" cat-file -t "${rev}:${_path}" 2>/dev/null)" != blob ]; then
-        printf 'P %s:"%s" BAD %s\n' "$_path" "$_tk" "the test name's path is a directory, not a file, at ${rev}"
-        continue
-      fi
-      read -r _count _first <<< "$(_qav_name_lines "$repo" "$rev" "$_path" "$_name")"
-      if [ "$_count" -eq 1 ]; then
-        printf 'P %s:"%s" OK %s %s\nQ %s\n' "$_path" "$_tk" "$_first" "$_first" "$_name"
-      elif [ "$_count" -eq 0 ]; then
-        printf 'P %s:"%s" BAD %s\n' "$_path" "$_tk" "the test name is not in ${_path} at ${rev}"
-      else
-        printf 'P %s:"%s" BAD %s\n' "$_path" "$_tk" "the test name is in ${_path} ${_count} times at ${rev}, and a name must occur exactly once"
-      fi
-      continue
-    fi
-    _path="${_tok%%:*}"
-    _qav_ptr_rev "$_path" "$tip" "$trunk" "$globs"; rev="$_QAV_PTR_REV"
-    _range="${_tok#*:}"
-    case "$_range" in
-      *-*) _lo="${_range%-*}"; _hi="${_range#*-}" ;;
-      *)   _lo="$_range"; _hi="$_range" ;;
-    esac
-    if ! git -C "$repo" cat-file -e "${rev}:${_path}" 2>/dev/null; then
-      printf 'P %s BAD %s\n' "$_tok" "does not exist at ${rev}"
-      continue
-    fi
-    if [ "$(git -C "$repo" cat-file -t "${rev}:${_path}" 2>/dev/null)" != blob ]; then
-      printf 'P %s BAD %s\n' "$_tok" "${_path} is a directory, not a file, at ${rev}"
-      continue
-    fi
-    # awk counts a last line with no final newline, as sed -n (which reads the quote's range) prints it.
-    _nlines="$(git -C "$repo" show "${rev}:${_path}" 2>/dev/null | LC_ALL=C awk 'END { print NR }')"
-    if [ -z "$_lo" ] || [ -z "$_hi" ] || ! [ "$_lo" -ge 1 ] 2>/dev/null || ! [ "$_hi" -ge "$_lo" ] 2>/dev/null; then
-      printf 'P %s BAD %s\n' "$_tok" "malformed line range"
-    elif [ "$_hi" -gt "$_nlines" ]; then
-      printf 'P %s BAD %s\n' "$_tok" "line ${_hi} is past ${_path}'s ${_nlines} line(s) at ${rev}"
-    else
-      printf 'P %s OK %s %s\n' "$_tok" "$_lo" "$_hi"
-    fi
-  done <<< "$(printf '%s\n' "$cell" | LC_ALL=C awk -v nm="$_nm" '{
+  # _qav_ev_rev <path> <range|N> [<name>] — sets rev and _ok for the pointer on line _at of _all, whose quotes are the Q lines right after it
+  _qav_ev_rev() {
+    _qav_ptr_rev "$1" "$tip" "$trunk" "$globs"; rev="$_QAV_PTR_REV"; _ok=OK
+    [ "$rev" != "$tip" ] || return 0
+    case "/$1/" in */./*|*/../*) return 0 ;; esac
+    if _qav_branch_shows "$repo" "$1" "$tip" "$trunk" "$2" "${3:-}${3:+$'\n'}$(printf '%s\n' "$_all" | LC_ALL=C awk -v n="$_at" 'NR > n { if (!/^Q /) exit; print substr($0, 3) }')"; then rev="$tip"; _ok=OKB; fi
+    return 0
+  }
+  _all="$(printf '%s\n' "$cell" | LC_ALL=C awk -v nm="$_nm" '{
     gsub(/\\"/, "\001")
     n = split($0, part, "\"")
     ptr = 0; state = "fresh"; pend = ""
@@ -810,6 +800,60 @@ _qav_cell_events() {
       }
     }
   }')"
+  while IFS=' ' read -r _kind _tok; do
+    _at=$((_at + 1))
+    [ -n "$_kind" ] || continue
+    if [ "$_kind" = Q ]; then
+      printf 'Q %s\n' "$_tok"
+      continue
+    fi
+    if [ "$_kind" = N ]; then
+      _path="${_tok%% *}"; _name="$(_qav_squeeze "${_tok#* }")"
+      _qav_ev_rev "$_path" N "$_name"
+      _tk="${_name// /$'\001'}"   # the token carries no space; the reader of the event puts them back
+      if ! git -C "$repo" cat-file -e "${rev}:${_path}" 2>/dev/null; then
+        printf 'P %s:"%s" BAD %s\n' "$_path" "$_tk" "the test name's file does not exist at ${rev}"
+        continue
+      fi
+      if [ "$(git -C "$repo" cat-file -t "${rev}:${_path}" 2>/dev/null)" != blob ]; then
+        printf 'P %s:"%s" BAD %s\n' "$_path" "$_tk" "the test name's path is a directory, not a file, at ${rev}"
+        continue
+      fi
+      read -r _count _first <<< "$(_qav_name_lines "$repo" "$rev" "$_path" "$_name")"
+      if [ "$_count" -eq 1 ]; then
+        printf 'P %s:"%s" %s %s %s\nQ %s\n' "$_path" "$_tk" "$_ok" "$_first" "$_first" "$_name"
+      elif [ "$_count" -eq 0 ]; then
+        printf 'P %s:"%s" BAD %s\n' "$_path" "$_tk" "the test name is not in ${_path} at ${rev}"
+      else
+        printf 'P %s:"%s" BAD %s\n' "$_path" "$_tk" "the test name is in ${_path} ${_count} times at ${rev}, and a name must occur exactly once"
+      fi
+      continue
+    fi
+    _path="${_tok%%:*}"
+    _range="${_tok#*:}"
+    _qav_ev_rev "$_path" "$_range"
+    case "$_range" in
+      *-*) _lo="${_range%-*}"; _hi="${_range#*-}" ;;
+      *)   _lo="$_range"; _hi="$_range" ;;
+    esac
+    if ! git -C "$repo" cat-file -e "${rev}:${_path}" 2>/dev/null; then
+      printf 'P %s BAD %s\n' "$_tok" "does not exist at ${rev}"
+      continue
+    fi
+    if [ "$(git -C "$repo" cat-file -t "${rev}:${_path}" 2>/dev/null)" != blob ]; then
+      printf 'P %s BAD %s\n' "$_tok" "${_path} is a directory, not a file, at ${rev}"
+      continue
+    fi
+    # awk counts a last line with no final newline, as sed -n (which reads the quote's range) prints it.
+    _nlines="$(git -C "$repo" show "${rev}:${_path}" 2>/dev/null | LC_ALL=C awk 'END { print NR }')"
+    if [ -z "$_lo" ] || [ -z "$_hi" ] || ! [ "$_lo" -ge 1 ] 2>/dev/null || ! [ "$_hi" -ge "$_lo" ] 2>/dev/null; then
+      printf 'P %s BAD %s\n' "$_tok" "malformed line range"
+    elif [ "$_hi" -gt "$_nlines" ]; then
+      printf 'P %s BAD %s\n' "$_tok" "line ${_hi} is past ${_path}'s ${_nlines} line(s) at ${rev}"
+    else
+      printf 'P %s %s %s %s\n' "$_tok" "$_ok" "$_lo" "$_hi"
+    fi
+  done <<< "$_all"
 }
 
 # _qav_artifact_events <repo> <trunk-rev> <card-id> <cell> — an `artifact` row's pointer cell, read as
@@ -1401,7 +1445,7 @@ kit_qa_verdict_check() {
   fi
 
   # WHERE A POINTER IS READ: a path the TRUNK's CODE_GLOBS names is code, read at <rev>; any other path is a record, read at
-  # <trunk-rev> (_qav_ptr_rev). The trunk's declaration, so a branch cannot move a path to the side it controls. Undeclared, or
+  # <trunk-rev>, then at <rev> if it does not hold there and the branch changed it (_qav_ptr_rev). The trunk's declaration, so a branch cannot move a path to the side it controls. Undeclared, or
   # a caller that reads one revision, reads every pointer at <rev> as before, and an unresolved pointer's Next says which.
   local _qav_code_globs="" _qav_globs_read="" _qav_split=0 _qav_cur_rev="" _qav_unres_trunk="" _qav_unres_tip=""
   if [ "$rev" != "$trunk_rev" ]; then
@@ -1515,6 +1559,7 @@ kit_qa_verdict_check() {
             _qav_ev_detail="${_qav_ev_rest#* }"
             _qav_cur_quotes=0
             _qav_ptr_rev "${_qav_cur%%:*}" "$rev" "$trunk_rev" "$_qav_code_globs"; _qav_cur_rev="$_QAV_PTR_REV"
+            [ "$_qav_cur_state" != OKB ] || { _qav_cur_state=OK; _qav_cur_rev="$rev"; }
             if _qav_is_own_card "${_qav_cur%%:*}" "$issue_id"; then
               _qav_cur_state=SELF
               _qav_self="${_qav_self}${_qav_self:+, }${_qid} (${_qav_cur})"
@@ -1713,14 +1758,14 @@ kit_qa_verdict_check() {
       _qav_where_next="CODE_GLOBS ${_qav_globs_how}, so every pointer was read at the branch tip, which does not hold a record (evidence, a doc, a note) committed to the trunk after the branch was cut: declare CODE_GLOBS on the trunk (a path it does not name is then read at the trunk), or cite such a file as an artifact row's '<path> <full blob sha>'. If the file is code missing from the branch, that is a defect on the branch: send the card back to Dev. "
     elif [ "$_qav_split" -eq 1 ]; then
       _qav_where_next=""
-      [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it: one only the branch holds, or not yet committed, is not read there. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
+      [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it, and at the branch tip only where the trunk does not show the line and this branch's own commits changed the file: here neither shows it. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
       [ -z "$_qav_unres_tip" ] || _qav_where_next="${_qav_where_next}A path CODE_GLOBS names is code, read at the branch tip: if the file is missing from the branch, that is a defect on the branch: send the card back to Dev. "
     fi
     [ -z "$_qav_name_bad" ] || _qav_name_next="For a test named in a pointer (path:\"name\"), quote the name as the file spells it, enough of it that it occurs exactly once in the file, or cite its line as path:line; in a test row, prose that opens the cell or follows a ';' as word:\"...\" is read as a test name, so put a space after the colon. "
     kit_refuse 1 qa-verdict-pointer-unresolved \
       "Error: ${issue_id}'s QA Verdict table has row(s) whose evidence pointer does not resolve at the revision it is read at: ${_qav_unresolved}" \
       "       A file:line/path:a-b token must name a file that exists at the revision it is read at (code, a path the trunk's" \
-      "       CODE_GLOBS names, at the revision being landed; any other path at the trunk), at a line (or range) within its length, or a path:\"name\" whose name occurs once in the file; an artifact row's '<path> <full blob sha>'" \
+      "       CODE_GLOBS names, at the revision being landed; any other path at the trunk, or there if the branch changed it), at a line (or range) within its length, or a path:\"name\" whose name occurs once in the file; an artifact row's '<path> <full blob sha>'" \
       "       must name a file that exists on the trunk with exactly that blob sha. (.claude/roles/qa.md step 4.)" \
       "Next: re-read the file each row cites and give the pointer that is actually there at the revision it is read at — a pointer edited to resolve without re-reading is not a fix. ${_qav_where_next}${_qav_artifact_next}${_qav_dir_next}${_qav_name_next}${_qav_num_next}${_qav_word_next}Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
@@ -1752,7 +1797,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has row(s) whose quote is not on the cited line: ${_qav_quote_not_found}" \
       "       The quote (surrounding whitespace normalised) must be a substring of the lines of the" \
       "       path:line/path:a-b it follows, at the revision it is read at (code at the revision being landed, any other path at" \
-      "       the trunk, when the trunk's CODE_GLOBS is declared). (.claude/roles/qa.md step 4.)" \
+      "       the trunk, or there if the branch changed it, when the trunk's CODE_GLOBS is declared). (.claude/roles/qa.md step 4.)" \
       "Next: re-read the cited line at the revision it is read at and quote what it says, or cite where the code now is. If the code no longer shows what the AC needs, the row is a FAIL (.claude/roles/qa.md § Definition of Pass vs Fail), not a re-quote. Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi

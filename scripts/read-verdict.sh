@@ -15,7 +15,7 @@
 # 'waiting on a human:' line naming the question it cites, since that REFUSE is a wait, not a defect. A card
 # whose REFUSE is an evidence pointer or quote that does not resolve on the trunk, and whose `branch:` resolves
 # (lib/branch-rev.sh) and is not merged into the trunk tip, also gets a note. The table is read a second time as the
-# landing reads it (code at the branch, records at the trunk): accepted there, the REFUSE is expected until the landing
+# landing reads it (lib/qa-gate.sh _qav_ptr_rev): accepted there, the REFUSE is expected until the landing
 # merges; refused there too, the note says so and names --branch. A merged branch, or none, gets no note; a card in
 # 'dev_complete/' whose branch does not resolve here gets one that says it could not be read.
 # It writes no board change, in either mode. The gate's would-REFUSE writes no record, with or without
@@ -32,7 +32,7 @@
 # names the rule and nothing is recorded); an ACCEPT still exits 0, and every other status above is unchanged.
 # A deferred landing's expected REFUSE exits 3 too: the note above says why.
 #
-# --branch [<ref>] reads the table as the landing will: code at the branch tip, records at the trunk tip
+# --branch [<ref>] reads the table as the landing will: code at the branch tip, records at the trunk tip (or the branch's own change)
 # (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev). With no <ref> it is the card's `branch:` as a LOCAL
 # branch only, exactly as finish-pr.sh resolves it (lib/branch-rev.sh, kit_card_branch_rev with `-`): a branch
 # only the remote has refuses (exit 1, `read-verdict-branch-unresolved`), as the landing would, and its Next names
@@ -173,7 +173,7 @@ if [ "$BRANCH_MODE" -eq 1 ]; then
       "Error: --branch: ${ID}'s branch: line names '${_rv_name:-}', and no local branch of that name exists here. The landing reads the local branch only (finish-pr.sh refuses branch-not-found), so there is nothing to read as it would. Nothing was read." \
       "Next: create the local branch from the remote and re-run:  git fetch ${TRUNK_REF%%/*} '${_rv_name:-<branch>}:${_rv_name:-<branch>}'  or read the pushed tip explicitly: ./scripts/read-verdict.sh --branch ${TRUNK_REF%%/*}/${_rv_name:-<branch>} ${ID}. Without --branch it reads the trunk alone."
   fi
-  echo "read at ${_rv_name}@$(git -C "$ROOT" rev-parse --short "$READ_REV") for code, ${TRUNK_REF} @ $(git -C "$ROOT" rev-parse --short "$TIP") for records (as the landing reads them; not fetched now)"
+  echo "read at ${_rv_name}@$(git -C "$ROOT" rev-parse --short "$READ_REV") for code, ${TRUNK_REF} @ $(git -C "$ROOT" rev-parse --short "$TIP") for records, or the branch for one it changed and the trunk does not show (as the landing reads them; not fetched now)"
 fi
 
 echo "verdicts:"
@@ -227,17 +227,17 @@ else
     done
   fi
   if [ "$deferred_rule" -eq 1 ]; then
-    # The REFUSE is the wait for a merge only when the landing's own read of this table (code at the branch, records at the trunk)
-    # accepts it: a record only the branch holds, or a line the branch does not have, is refused at the landing too.
+    # The REFUSE is the wait for a merge only when the landing's own read of this table (code at the branch, a record at the
+    # trunk or where the branch changed it) accepts it: a record neither holds, or a line the branch does not have, is refused there too.
     _rv_branch="$(kit_card_field "$CARD" branch)"
     if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_branch" "${TRUNK_REF%%/*}")"; then
       if git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null; then
         :   # merged (or no commit of its own): nothing is waiting, the REFUSE is real
       elif ( KIT_PROGRESS_DIR="$SCRATCH/rec-landing" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$(git -C "$ROOT" rev-parse "${_rv_ref}^{commit}")" "$TIP" ) >/dev/null 2>&1; then
-        echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. The code its rows cite is on its branch, and read as the landing reads it the table is accepted, so this REFUSE is expected until the landing merges."
+        echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. What its rows cite is on its branch, and read as the landing reads it the table is accepted, so this REFUSE is expected until the landing merges."
       else
         _rv_show="${_rv_ref#refs/heads/}"; _rv_show="${_rv_show#refs/remotes/}"
-        echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}, but the landing would refuse this table too: it reads code at the branch and every other path (evidence, a doc) at the trunk. See why with  ./scripts/read-verdict.sh --branch=${_rv_show} ${ID}"
+        echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}, but the landing would refuse this table too: it reads code at the branch, and every other path (evidence, a doc) at the trunk, or at the branch where the branch changed it. See why with  ./scripts/read-verdict.sh --branch=${_rv_show} ${ID}"
       fi
     elif [ "$COLUMN" = "dev_complete" ]; then
       case "$_rv_branch" in ''|n/a|null) ;; *)

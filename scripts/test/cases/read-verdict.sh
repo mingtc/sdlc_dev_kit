@@ -250,18 +250,18 @@ case_read_verdict_branch_reads_the_table_as_the_landing_does() {
 
 # =============================================================================
 # CASE — read-verdict.sh CALLS A REFUSE EXPECTED ONLY WHEN THE LANDING WOULD ACCEPT THE TABLE.
-# The note went by the rule id and the column, so a row citing a record only the branch holds, which the landing reads at the trunk and
-# refuses, was told "this REFUSE is expected until the landing merges". CODE_GLOBS names src/*; every card is in dev_complete/:
+# The note went by the rule id and the column, so a row citing a record nobody committed, which the landing refuses, was told "this REFUSE is expected until the landing merges". CODE_GLOBS names src/*; every card is in dev_complete/:
 #   (a) AC1 cites code on the pushed branch: expected (the control);
-#   (b) AC1 cites dev/evidence/…, on the branch only: not called expected; the note says the landing would refuse it too, and the
+#   (b) AC1 cites dev/evidence/…, committed nowhere: not called expected; the note says the landing would refuse it too, and the
 #       --branch command it prints, run as printed, reads REFUSE;
-#   (c) the same row once the record is on the trunk: ACCEPT, no note;
+#   (c) the same row once the record is on the branch: expected, since the landing reads a record the branch changed there; and once it
+#       is on the trunk: ACCEPT, no note;
 #   (d) AC1 cites code the branch does not hold: the same as (b);
 #   (e) the branch is in no local or fetched ref: the note says it was not read, never "expected".
 # =============================================================================
 case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
   cf_reset
-  local L="read-verdict.sh notes a REFUSE as expected only when the landing's own read of the table accepts it: a record only the branch holds, and code the branch lacks, are said to be refused at the landing too, with a --branch command that shows why, and a branch that resolves nowhere is said to be unread"
+  local L="read-verdict.sh notes a REFUSE as expected only when the landing's own read of the table accepts it: a record nobody committed, and code the branch lacks, are said to be refused at the landing too, with a --branch command that shows why, and a branch that resolves nowhere is said to be unread"
   make_sandbox
   _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
   local code="$SB_PREFIX-711" rec="$SB_PREFIX-712" gone="$SB_PREFIX-713" none="$SB_PREFIX-714" id f out cmd ptr
@@ -279,14 +279,12 @@ case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
   publish_sandbox
   for id in "$code" "$rec" "$gone"; do
     git -C "$SB_WORK" checkout -q -b "feature/$id-work" "$SB_TRUNK" >/dev/null 2>&1
-    mkdir -p "$SB_WORK/src" "$SB_WORK/dev/evidence/$id"
+    mkdir -p "$SB_WORK/src"
     printf 'function f(value) {\n  // the change\n  return value + 1\n}\n' > "$SB_WORK/src/feature.js"
-    printf 'twelve checks ran and passed\n' > "$SB_WORK/dev/evidence/$id/run.txt"
-    git -C "$SB_WORK" add src "dev/evidence/$id/run.txt" >/dev/null 2>&1; sbcommit -m "[Dev] $id: the change" --quiet >/dev/null 2>&1
+    git -C "$SB_WORK" add src >/dev/null 2>&1; sbcommit -m "[Dev] $id: the change" --quiet >/dev/null 2>&1
     git -C "$SB_WORK" push -q origin "feature/$id-work" >/dev/null 2>&1
     git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
   done
-  git -C "$SB_WORK" cat-file -e "origin/feature/$rec-work:dev/evidence/$rec/run.txt" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: the record is not on the pushed branch"
   _rvn() { out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$1" 2>&1 )" || cf "($1) exit $?, want 0"; }
   _rvn_one() { printf '%s' "$out" | tr '\n' '|' | cut -c1-600; }
   _rvn "$code"
@@ -303,6 +301,10 @@ case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
   _rvn "$none"
   case "$out" in *"expected until"*) cf "(e) a branch that resolves nowhere: the REFUSE is called expected: $(_rvn_one)" ;; esac
   case "$out" in *"note: "*"was not read: git fetch origin"*) : ;; *) cf "(e) a branch that resolves nowhere is not said to be unread: $(_rvn_one)" ;; esac
+  git -C "$SB_WORK" checkout -q "feature/$rec-work" >/dev/null 2>&1; mkdir -p "$SB_WORK/dev/evidence/$rec"; printf 'twelve checks ran and passed\n' > "$SB_WORK/dev/evidence/$rec/run.txt"
+  git -C "$SB_WORK" add "dev/evidence/$rec/run.txt" >/dev/null 2>&1; sbcommit -m "[Dev] $rec: the record" --quiet >/dev/null 2>&1; git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  _rvn "$rec"
+  case "$out" in *"would REFUSE"*"expected until the landing merges"*) : ;; *) cf "(c) a record on the card's branch: the REFUSE is not called expected: $(_rvn_one)" ;; esac
   mkdir -p "$SB_WORK/dev/evidence/$rec"; printf 'twelve checks ran and passed\n' > "$SB_WORK/dev/evidence/$rec/run.txt"
   git -C "$SB_WORK" add "dev/evidence/$rec/run.txt" >/dev/null 2>&1; sbcommit -m "[QA] $rec: the record" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
   _rvn "$rec"
