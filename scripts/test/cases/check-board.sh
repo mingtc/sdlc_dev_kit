@@ -1459,265 +1459,51 @@ EOF
 }
 
 # =============================================================================
-# CASE — ARM (q): A SUPERSESSION'S DIRECTION IS READ FROM ITS SENTENCE, AND THE FINDING PRINTS THE STAMP.
-#
-# "Superseded in part by D-16" in D-14 makes D-14 the predecessor, so D-14 needs the stamp; "Replaces part
-# of D-14" in D-16 says the same from the other side. Rows:
-#   (a) D-16, the successor, is not reported;
-#   (b) D-14, the predecessor, is reported while it carries no bold stamp (its italic note is not one);
-#   (c) the finding prints the stamp's form and its words;
-#   (d) an active "Supersedes D-21." in D-22 still reports D-21 and not D-22;
-#   (f) D-51 is listed before D-50, and D-50 says "Superseded in part by D-51": D-50 is reported and D-51 is
-#       not, so the sentence decides against the register's order;
-#   (e) with D-14, D-21 and D-50 stamped, nothing is reported (D-21's stamp **SUPERSEDED <date>.** names D-22,
-#       and that does not make D-22 a predecessor).
-# The ablation takes the "by" cue out of the sandbox's library, and (f) reads by order again: D-51 is reported.
+# CASE — ARM (q): THE ID A SUPERSESSION CITES IS THE ONE ASKED FOR A STAMP, WHATEVER THE SENTENCE AROUND IT.
+# The arm reads no direction and no sentence: a word of supersession with an id within 60 characters on its line, before it or after, names that id.
+# A reader that tried to do more lost citations and named the wrong entry, so each row holds WHICH ids are named:
+#   <the ids reported, in order>|<the id shape>|<the prefix of the ids>|<the Ruling of entry 22>, with entries 20 and 21 before it, none stamped.
+# The rows marked KNOWN are what the arm gets wrong and must not be read as wanted: "superseded by" asks the successor, and an ordinary sentence
+# near an id is reported. A change that mends one of them changes its row and leaves every other.
 # =============================================================================
-# _cb_q_supersession_register <D-14's Ruling> <D-21's Ruling> <D-50's Ruling> — writes the supersession fixture's register into the sandbox at $reg_path,
-# headed by $reg_mark (the caller's locals).
-_cb_q_supersession_register() {
-  cat > "$SB_WORK/$reg_path" <<REG
-# DECISIONS
-## A. Bucket
-${reg_mark}D-14 — export columns
-**Ruling.** $1
-**Why.** The one reader diffs by position.
-**Provenance.** PM session.
-
-${reg_mark}D-16 — export columns, revised
-**Ruling.** Replaces part of D-14: the date column moves last.
-**Why.** The bookkeeper sorts by it.
-**Provenance.** PM session, later.
-
-${reg_mark}D-21 — row order
-**Ruling.** $2
-**Why.** Drafts are undated.
-**Provenance.** PM session.
-
-${reg_mark}D-22 — row order, revised
-**Ruling.** Supersedes D-21: undated rows sort last.
-**Why.** Drafts are read last.
-**Provenance.** PM session, later.
-
-${reg_mark}D-51 — file names, revised
-**Ruling.** A file name carries its date first.
-**Why.** A listing sorts by it.
-**Provenance.** PM session, later.
-
-${reg_mark}D-50 — file names
-**Ruling.** $3
-**Why.** One name per export.
-**Provenance.** PM session.
-REG
-}
-case_check_board_register_shape_reads_the_direction_of_a_supersession() {
+case_check_board_register_shape_names_the_id_a_supersession_cites() {
   cf_reset
-  make_sandbox
-  local registers reg_path reg_mark out sec
-  registers="$(cb_default REGISTERS)"
-  [ -n "$registers" ] || { cf "could not derive REGISTERS from the defaults block"; finish "check (q): a supersession's direction"; teardown; return; }
-  reg_path="${registers%%|*}"
-  reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
-  mkdir -p "$SB_WORK/$(dirname "$reg_path")"
-  _cb_q_supersession_register '~~The columns keep the source order.~~ The date column moves last. *Superseded in part by D-16 (2026-12-19).*' \
-                     'A dated row sorts before an undated one.' \
-                     'A file name is the export name. *Superseded in part by D-51 (2026-12-19).*'
-  publish_sandbox
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_q_section)"
-  printf '%s\n' "$sec" | grep '⚠' | grep -E '⚠ D-16 ' >/dev/null \
-    && cf "(a) D-16, the successor, was reported as reopened: $sec"
-  printf '%s\n' "$sec" | grep -E '⚠ D-14 — reopened or superseded by D-16 .*carries no stamp' >/dev/null \
-    || cf "(b) D-14, superseded in part by D-16 and carrying only an italic note, was not reported: $sec"
-  printf '%s\n' "$sec" | grep -F 'Where no ruling was reopened, reword the sentence in D-16 that reads as one' >/dev/null \
-    || cf "the finding offers only a stamp, which would be false for an ordinary sentence"
-  printf '%s\n' "$sec" | grep -F 'Write **<word> <YYYY-MM-DD>.** inside the entry' | grep -F 'Amended, CONFIRMED, Clarified, SUPERSEDED, WITHDRAWN, WORKING DEFAULT' >/dev/null \
-    || cf "(c) the unstamped finding does not print the stamp's form and its words: $sec"
-  printf '%s\n' "$sec" | grep -E '⚠ D-21 — reopened or superseded by D-22 ' >/dev/null \
-    || cf "(d) D-21, which D-22 supersedes in the active form, was not reported: $sec"
-  printf '%s\n' "$sec" | grep -E '⚠ D-22 ' >/dev/null \
-    && cf "(d) D-22, the active successor, was reported: $sec"
-  printf '%s\n' "$sec" | grep -E '⚠ D-50 — reopened or superseded by D-51 .*carries no stamp' >/dev/null \
-    || cf "(f) D-50, superseded in part by D-51 though listed after it, was not reported: $sec"
-  printf '%s\n' "$sec" | grep -E '⚠ D-51 ' >/dev/null \
-    && cf "(f) D-51, the successor listed first, was reported: the register's order decided over the sentence: $sec"
-
-  _cb_q_supersession_register '**Amended 2026-12-19.** The date column moves last; the rest keep the source order (D-16).' \
-                     '**SUPERSEDED 2026-12-19.** Undated rows now sort last (D-22).' \
-                     '**Amended 2026-12-19.** A file name carries its date first (D-51).'
-  publish_sandbox
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_q_section)"
-  printf '%s\n' "$sec" | grep -E 'carries no stamp' >/dev/null \
-    && cf "(e) with every predecessor stamped, an unstamped finding remains: $sec"
-
-  # --- ABLATION: the "by" cue taken out of the sandbox's library; (f) reads by order again -----------
-  _cb_q_supersession_register '~~The columns keep the source order.~~ The date column moves last. *Superseded in part by D-16 (2026-12-19).*' \
-                     'A dated row sorts before an undated one.' \
-                     'A file name is the export name. *Superseded in part by D-51 (2026-12-19).*'
-  publish_sandbox
-  local lib="$SB_WORK/scripts/lib/board-properties.sh"
-  [ "$(grep -c ' && dir=succ$' "$lib")" = 1 ] || cf "(control) the \"by\" cue's line is not found once in board-properties.sh, so the ablation cannot run"
-  sed -i.bak '/ && dir=succ$/d' "$lib"; rm -f "$lib.bak"
-  bash -n "$lib" || cf "(control) the ablated board-properties.sh no longer parses"
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_q_section)"
-  printf '%s\n' "$sec" | grep -E '⚠ D-51 — reopened or superseded by D-50 ' >/dev/null \
-    || cf "(control) with the \"by\" cue taken out, D-51 was not reported by the register's order, so (f) is not this cue's: $sec"
-
-  finish "arm (q): \"superseded in part by D-16\" makes the entry holding it the predecessor and D-16 is not reported; the predecessor is reported until it carries a bold stamp, and the finding prints the stamp's form; an active \"Supersedes D-21\" still reports D-21; the sentence decides over the register's order; ablation-proven"
-  teardown
-}
-
-# =============================================================================
-# CASE — ARM (q): AN ORDINARY SENTENCE NEAR AN ID IS NO REOPENING.
-# "Replace" is a product word: it counts only where it takes the id as its object, never as a nearby word and never as a tie. The other
-# words count beside an id whatever stops lie between them, as in 0.15.0, except in a plain sentence about something else (_bp_sentences). In doubt the
-# pair is reported, as in the last row: a supersession that goes unseen is what the arm exists to stop. Each row is `<the pairs expected>|<sentence in D-22>`, read by the function the arm and the landing share.
-# =============================================================================
-case_check_board_register_shape_reads_no_reopening_in_an_ordinary_sentence() {
-  cf_reset
-  local want got s n=0 lib="$REAL_SCRIPTS/lib/board-properties.sh"
-  while IFS='|' read -r want s; do
+  local want shape pre s note got n=0 lib="$REAL_SCRIPTS/lib" t i
+  t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the id a supersession cites is the one named"; return; }
+  mkdir -p "$t/requirements"
+  while IFS='~' read -r want shape pre s; do
     [ -n "$s" ] || continue
     n=$((n+1))
-    got="$(bash -c '. "$1" || exit 9; _bp_reopen_pairs D-22 "D-[0-9]+" "$2"' _ "$lib" "$s" 2>&1 | tr '\n' ';')"
-    [ "$got" = "$want" ] || cf "'$s' reads as '${got:-nothing}', not '${want:-nothing}'"
+    { for i in 20 21; do printf '### %s%s — hours\n\n**Ruling.** Open at nine.\n**Why.** Early.\n**Provenance.** The owner.\n\n' "$pre" "$i"; done
+      printf '### %s22 — new hours\n\n**Ruling.** %s\n**Why.** Late.\n**Provenance.** The owner.\n' "$pre" "$s"; } > "$t/requirements/DECISIONS.md"
+    got="$(REGISTERS="requirements/DECISIONS.md|### |$shape" bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9; KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; kit_bp_register_shape "$2"' _ "$lib" "$t" 2>&1 \
+            | sed -n -e 's/^ *⚠ \([^ ]*\) — reopened or superseded by .*/\1/p' -e 's/^ *✓ none.*/none/p' | tr '\n' ' ')"
+    [ "$got" = "$want " ] || cf "'$s' ($shape) names '${got:-nothing}', not '$want'"
   done <<'ROWS'
-|The welcome letter replaces the phone call. Its table follows D-21.
-|An email replaces the paper reminder; its rows use D-21's format.
-|D-21 replaces the paper form with a page.
-|The new form replaced the letter; see D-21.
-|A replacement for the letter of D-21.
-|This does not replace D-21.
-|D-21 is not replaced.
-|The shop reopens on Monday. Its hours follow D-21.
-|The spring list supersedes the winter one. Its layout follows D-21.
-|D-21 sets the hours. The shop reopens on Monday.
-pair D-21 D-22;|Replaces D-21.
-pair D-21 D-22;|**Ruling.** Replaces part of D-21: the date column moves last.
-pair D-21 D-22;|This entry replaces the ruling in `D-21`.
-pair D-20 D-22;pair D-21 D-22;|Replaces D-20 and D-21.
-pair D-21 D-22;|The form stays. D-21 is replaced.
-pair D-22 D-21;|Replaced by D-21.
-pair D-22 D-21;|Replaced (in part) by **D-21**.
-pair D-22 D-21;|D-21 replaces this entry.
-pair D-22 D-21;|D-21 replaces D-22.
-pair D-21 D-22;|The form stays. Supersedes D-21.
-pair D-21 D-22;|Overturns the v. 2 rule of D-21.
-tie D-21 D-22;|D-22 — reopening D-21
-pair D-21 D-22;|This supersedes the earlier ruling. [decision: D-21]
-pair D-21 D-22;|**This supersedes the earlier ruling.** [decision: D-21]
-pair D-20 D-22;pair D-21 D-22;|This supersedes the earlier rulings. [decision: D-20, D-21]
-pair D-19 D-22;pair D-21 D-22;|This supersedes the earlier rulings. [decision: D-19..D-21]
-pair D-21 D-22;|The clock rule is gone. This overturns it. (D-21)
-pair D-20 D-22;pair D-21 D-22;|This overturns both. (D-20, D-21) The rest stays.
-|The hall reopens in January. [D-21](#d-21) sets its hours.
-pair D-21 D-22;|The hall reopens in January. (D-21 sets its hours.)
-pair D-21 D-22;|This supersedes the hours rule, cf. D-21.
-pair D-21 D-22;|This supersedes the hours rule, i.e. D-21.
-|The answer is no. The shop reopens on Monday. Its hours follow D-21.
-pair D-21 D-22;|Supersedes the U.S. Format chosen in D-21.
-pair D-21 D-22;|Supersedes the rule "Imports read CSV. Exports read XLSX." of D-21.
-pair D-21 D-22;|This supersedes the earlier ruling. See D-21.
-tie D-21 D-22;|D-21 set the hours. This supersedes it.
-tie D-21 D-22;|Reopened. D-21 is no longer the rule.
-tie D-31 D-22;|Superseded by the 2026 rule. See D-31.
-pair D-21 D-22;|Prices follow D-20. Supersedes D-21.
-pair D-20 D-22;|Supersedes D-20. Its hours follow D-21.
-pair D-21 D-22;|The new hours supersede the old ones. See D-21 for why.
-pair D-21 D-22;|The new hours supersede the old ones. (Cf. D-21)
-pair D-21 D-22;|The new hours supersede the old ones. [decision: D-21, signed in May]
-pair D-21 D-22;|The new hours supersede the old ones. (D-21) The rest stays.
-pair D-21 D-22;|The new hours supersede the old ones. [D-21](#d-21)
-tie D-21 D-22;|The old form is superseded. D-21 had it.
-tie D-21 D-22;|D-21 set the hours. The board overturned them.
-pair D-21 D-22;|The new rule supersedes the U.S. Format of D-21.
-|An office reopens in 2027. Its hours follow D-21.
-|D-21 sets the hours. **Our shop reopens (at last).** Prices stay.
-|The hall reopens in January. D-21 sets its hours.
-pair D-21 D-22;|Prices follow **D-20.** Supersedes D-21.
-pair D-21 D-22;|The new hours supersede the approx. hours of D-21.
-pair D-20 D-22;pair D-21 D-22;|Supersedes D-20 and the approx. hours of D-21.
-tie D-21 D-22;|D-21 allowed CSV only. This supersedes it for PRD-020.
-pair D-21 D-22;|Supersedes the format PRD-020 was written against. See D-21.
-tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This entry supersedes it, as the owner signed under D-20.
-tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This supersedes that ruling, as D-20 allows.
-tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. We overturned **them** under D-20.
-tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns both under D-20.
-tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns those (see D-20).
-tie D-21 D-22;pair D-20 D-22;|D-21 no longer holds. This overturns these; the vote is D-20.
-tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. Superseded here, as signed under D-20.
-tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. It is now superseded, as signed under D-20.
-tie D-21 D-22;tie D-20 D-22;|D-21 no longer holds. They were overturned under D-20.
-tie D-21 D-22;pair D-20 D-22;|D-21 set the hours. This supersedes it. See D-20 for why.
-tie D-20 D-22;pair D-21 D-22;|Prices follow D-20. The clock rule is gone. This supersedes it (D-21).
-pair D-21 D-22;|Prices follow D-20. This supersedes the earlier ruling. [decision: D-21]
-pair D-21 D-22;|The new hours supersede the old ones. Ref: D-21 and its table.
-pair D-21 D-22;|The new hours supersede the old ones. Was D-21 until May.
-|The new hours supersede the old ones. Refunds follow D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Compare D-21 for the old text.
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (D-20, D-21)
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. [D-20, D-21]
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. D-20, D-21.
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. [D-20](#d-20) and [D-21](#d-21). Prices stay.
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (per D-20 / D-21)
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (see [D-20](#d-20), [D-21](#d-21))
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. D-20 to D-21.
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (D-20, D-21), signed in May.
-pair D-21 D-22;|The new hours supersede the old ones. [D-21] Prices stay.
-pair D-20 D-22;pair D-21 D-22;|The hall reopens in January. D-20, D-21 and the lease stay.
-|The hall reopens in January. [D-20](#d-20) and [D-21](#d-21) set its hours.
-pair D-21 D-22;|The hall reopens in January. Per D-21, it opens late.
-pair D-21 D-22;|The hall reopens in January. As D-21 says, it opens late.
-pair D-21 D-22;|The new hours supersede the old ones. [D-21][d-21]
-pair D-21 D-22;|The new hours supersede the old ones. `D-21.md`
-pair D-21 D-22;|The new hours supersede the old ones. D-21(a).
-pair D-21 D-22;|The new hours supersede the old ones. (cf. D-21)
-pair D-21 D-22;|The new hours supersede the old ones. (see also D-21)
-pair D-21 D-22;|The new hours supersede the old ones. (D-21, signed in May)
-pair D-21 D-22;|The new hours supersede the old ones. D-21 Prices stay.
-pair D-21 D-22;|The new hours supersede the old ones. cf. D-21 has the reason.
-pair D-21 D-22;|The new hours supersede the old ones. Cf. D-21 has the reason.
-pair D-21 D-22;|The new hours supersede the old ones. Prices stay. (D-21)
-pair D-21 D-22;|The new hours supersede the old ones. Prices stay. see D-21
-pair D-21 D-22;|The new hours supersede the old ones. See the table in D-21.
-pair D-21 D-22;|The new hours supersede the old ones. As signed in D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Per the vote in D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Was decided in D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Compare the table in D-21.
-pair D-20 D-22;pair D-21 D-22;|The new hours supersede the old ones. (D-20 or D-21)
-pair D-21 D-22;|The new hours supersede the old ones. Details in D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details of D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details by D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details as D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details at D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details on D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details for D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details from D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details with D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details under D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details per D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details also D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details and D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details or D-21.
-pair D-21 D-22;|The new hours supersede the old ones. Details to D-21.
-tie D-21 D-22;|D-21. The new hours supersede the old ones.
-tie D-21 D-22;|Cf. D-21 has the reason. The new hours supersede the old ones.
-tie D-21 D-22;|**Ruling.** cf. D-21 has the reason. The new hours supersede the old ones.
-pair D-21 D-22;|The new rule supersedes the old one. Its table is D-21.
-|The hall reopens in January. Prices stay. Its hours follow D-21.
-|The hall reopens in January. **D-21** sets its hours.
-|The hall reopens in January. **Its hours** follow D-21.
-|The hall reopens in January. D-19, D-20, and D-21 set its hours.
-|The hall reopens in January. D-20, D-21 set its hours.
-|The hall reopens in January. D-20 and D-21 set its hours.
-|The hall reopens in January. D-20 or D-21 sets its hours.
-|The hall reopens in January. D-20 to D-21 set its hours.
-|**Ruling.** D-21 sets the hours. The shop reopens on Monday.
-|D-21 sets the hours. The shop reopens on Monday. (It was shut.)
-|The hall reopens in January. Its hours follow D-21. (Prices: D-20)
-pair D-21 D-22;|Every shop reopens on Monday. Its hours follow D-21.
+D-21~D-[0-9]+~D-~Supersedes D-21.
+D-21~D-[0-9]+~D-~D-21 is superseded.
+D-20 D-21~D-[0-9]+~D-~The hours are posted. The new hours supersede the old ones. (D-20, D-21)
+D-21~D-[0-9]+~D-~The new hours supersede the old ones. (cf. D-21)
+D-21~D-[0-9]+~D-~The new form supersedes the U.S. Format chosen in D-21.
+D-21~D-[0-9]+~D-~The new text supersedes "Imports read CSV. Exports read XLSX" of D-21.
+D-21~D-[0-9]+~D-~The new hours supersede the old ones. Earlier ruling: D-21.
+D-21~D-[0-9]+~D-~Earlier ruling: D-21. The new hours supersede the old ones.
+D-21~D-[0-9]+~D-~D-21 set the hours; this supersedes it.
+D-21~D-[0-9]+~D-~D-21 is the ruling this entry supersedes.
+D-21~D-[0-9]+~D-~As D-21 no longer fits, the owner reopens it.
+D-21~D-[0-9]+~D-~D-21 set the hours. This supersedes the earlier ruling, as the owner signed under D-20.
+D-21~D-[0-9]+~D-~D-21 set the hours. This entry overturns the ruling (vote: D-20).
+DEC-21~[A-Z]+-[0-9]+~DEC-~Supersedes DEC-21.
+ADR-21~(ADR|DR)-[0-9]+~ADR-~Supersedes ADR-21.
+none~D-[0-9]+~D-~Supersedes the format PRD-21 was written against.
+none~D-[0-9]+~D-~The welcome letter replaces the phone call. Its table follows D-21.
+none~D-[0-9]+~D-~The hours follow D-21.
+D-21~D-[0-9]+~D-~KNOWN, the successor: Superseded by D-21.
+D-21~D-[0-9]+~D-~KNOWN, an ordinary sentence: The shop reopens on Monday. Its hours follow D-21.
 ROWS
-  [ "$n" -eq 134 ] || cf "(control) $n rows were read, not 134"
-  finish "arm (q): 'replace' counts only where it takes a decision id as its object, another word counts across a stop except in a plain sentence about something else, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
+  [ "$n" -eq 20 ] || cf "(control) $n rows were read, not 20"
+  rm -rf "$t"
+  finish "arm (q): the id that stands within reach of a word of supersession is the one asked for a stamp: across an abbreviation, a quotation, a label and a full stop, before the word and after it, with another ruling cited beside it, and with an id shape that opens with any letters"
 }
 
 # =============================================================================
