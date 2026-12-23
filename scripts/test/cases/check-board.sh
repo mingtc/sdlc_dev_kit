@@ -5975,7 +5975,7 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
   seed_issue todo "$SB_PREFIX-911" recut chore "Recut"
   seed_issue todo "$SB_PREFIX-912" live chore "Still open"
   seed_issue todo "$SB_PREFIX-913" qa chore "Landed to qa_complete"
-  seed_issue todo "$SB_PREFIX-914" proto spike "Closed spike"
+  seed_issue todo "$SB_PREFIX-914" proto '"spike"' "Closed spike"   # quoted, as YAML allows
   publish_sandbox
   seed_branch "$SB_PREFIX-911" recut m911
   seed_branch "$SB_PREFIX-912" live m912
@@ -6008,7 +6008,7 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
   # (b) the stale branches deleted: the same section reads clean, with its population.
   git -C "$SB_WORK" push origin --delete "feature/$SB_PREFIX-911-recut" "feature/$SB_PREFIX-913-qa" --quiet >/dev/null 2>&1
   out="$(cb_run)"; sec="$(_sec "$out")"
-  printf '%s\n' "$sec" | grep -F '3 read, 2 named for a card, none for a card in done/' >/dev/null \
+  printf '%s\n' "$sec" | grep -F '3 read, 2 named for a card, none left over  ✓; kept, ' >/dev/null \
     || cf "(b) with the stale branches deleted the section did not read clean with its population: ${sec:-no section}"
   finish "check-board arm [f]: a remote branch named for a card in done/ or qa_complete/ is named with its population, a branch of an open card is not, a closed spike's is named as kept, the verdict does not move, and deleting the stale branch clears it"
   teardown
@@ -6163,7 +6163,7 @@ case_check_board_graduation_reports_hooks_off() {
   sbcommit -m "[PM] the attribution key alone" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
   bare="$(cb_run | _cb_g_section)"
-  printf '%s\n' "$bare" | grep -F 'hooks: off (`.claude/settings.json` wires none)' >/dev/null \
+  printf '%s\n' "$bare" | grep -F 'hooks: off (`.claude/settings.json` wires none of the kit'\''s)' >/dev/null \
     || cf "a .claude/settings.json holding only the attribution key was read as hooks on: $bare"
   # Not a finding: the same lines minus the report line.
   # (the trunk's short sha in each "read from:" label moved with the commit above, so it is masked)

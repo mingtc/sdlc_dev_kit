@@ -174,9 +174,10 @@ kit_refuse_flush() {
 # load, with the shell's own words, so an edit gone wrong is never reported as a missing file. An absent file is the caller's
 # refusal. It is tried in a subshell because bash 3.2 ends the script inside a `.` that meets a syntax error.
 kit_config_loads() {
-  local err
+  local err rc
   [ -f "$1" ] || return 0
   err="$( { ( . "$1" ) >/dev/null; } 2>&1 )" && return 0
+  rc=$?; [ -n "$err" ] || err="nothing: the file ended with status $rc and printed no error."
   kit_refuse 1 config-seam-unloadable \
     "Error: scripts/config.sh is there and does not load, so its values cannot be read (process/contracts/config-seam.md). The shell says:" \
     "$(printf '%s\n' "$err" | sed 's/^/       /')" \

@@ -194,6 +194,14 @@ ROWS
   printf "CODE_GLOBS=( 'src/*' \"lib/*\" ) # one line\n" > "$d/c.sh"; got="$(_ga_read "$d/c.sh" | tr '\n' ' ')"
   [ "$got" = "E|src/* E|lib/* " ] || cf "(a) an array on one line read as '$got'"
 
+  # A name outside ASCII, unquoted, in a UTF-8 locale: BSD awk hands the reader half a character at a time.
+  row="$(_pt_utf8_locale)"
+  if [ -z "$row" ]; then echo "  NOT RUN: no UTF-8 locale installed (locale -a lists none) — the row of names outside ASCII did not execute"
+  else
+    printf 'CODE_GLOBS=(\n  源码/*\n  é/* "ü b/*"\n  src/*\n)\n' > "$d/c.sh"; got="$(LC_ALL="$row" _ga_read "$d/c.sh" | tr '\n' ' ')"
+    [ "$got" = "E|源码/* E|é/* E|ü b/* E|src/* " ] && [ ! -s "$d/err" ] || cf "(a) names outside ASCII, unquoted, under $row read as '$got' ($(cat "$d/err"))"
+  fi
+
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     printf 'CODE_GLOBS=(\n  %s\n)\n' "$row" > "$d/c.sh"; got="$(_ga_read "$d/c.sh")"
@@ -202,10 +210,23 @@ ROWS
   done <<'ROWS'
 "$SRC/*"
 {src,lib}/*
+[0]='src/*'
 'src/*
 ROWS
   printf 'CODE_GLOBS="src/*"\n' > "$d/c.sh"; got="$(_ga_read "$d/c.sh")"
   [ "$got" = 'U|CODE_GLOBS="src/*"' ] || cf "(b) a plain string in place of the array is not named as unread: '$got'"
+  while IFS= read -r row; do   # an assignment that does not open its line
+    [ -n "$row" ] || continue
+    printf '%s\n' "$row" > "$d/c.sh"; got="$(_ga_read "$d/c.sh" | grep '^U|')"
+    [ "$got" = "U|$row" ] || cf "(b) [$row] is not named as unread: '$got'"
+  done <<'ROWS'
+[ -d lib ] && CODE_GLOBS+=('lib/*')
+if true; then CODE_GLOBS=('src/*'); fi
+CODE_GLOBS=('src/*'); CODE_GLOBS+=('lib/*')
+for g in a b; do CODE_GLOBS+=("$g/*"); done
+ROWS
+  printf "MY_CODE_GLOBS=('x/*')\n# CODE_GLOBS=('x/*')\nX=1 # CODE_GLOBS=('x/*')\n: \"\${CODE_GLOBS[@]}\"\n" > "$d/c.sh"; got="$(_ga_read "$d/c.sh")"
+  [ -z "$got" ] && [ ! -s "$d/err" ] || cf "(b) another name, a comment or a use of the array read as '$got' ($(cat "$d/err"))"
 
   printf "CODE_GLOBS=(\n  # DECLARED EMPTY — none\n)\n" > "$d/c.sh"; got="$(_ga_read "$d/c.sh")"
   [ "$got" = D ] || cf "(c) a declared-empty array read as '$got'"
@@ -262,6 +283,8 @@ case_a_config_that_does_not_load_is_not_called_missing() {
     { cat "$SB_TMP/config.good"; printf 'if then\n'; } > "$cfg"; sum="$(cksum < "$cfg")"
     _cl_run; _cl_judge "syntax error" 'syntax error near unexpected token'
     [ "$(cksum < "$cfg")" = "$sum" ] || cf "(syntax error) $s changed scripts/config.sh"
+    { cat "$SB_TMP/config.good"; printf 'false\n'; } > "$cfg"
+    _cl_run; _cl_judge "a last command that fails in silence" 'ended with status 1 and printed no error'
     cp "$SB_TMP/config.good" "$cfg"; rm -f "$lib"
     _cl_run; _cl_judge "library gone" 'scripts/lib/config-lib.sh is missing or broken'
     cp "$SB_TMP/config-lib.good" "$lib"; rm -f "$cfg"

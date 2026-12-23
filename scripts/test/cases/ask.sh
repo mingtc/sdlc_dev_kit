@@ -2391,7 +2391,7 @@ _pr_verdict() {
 _pr_problems() {
   local prof="$1" awkf="$2" root="$3" k w t op lb r v push
   shift 3
-  ( cd "$root" && awk -f "$awkf" "$@" ) | sort -u | while IFS="$(printf '\t')" read -r k w t op lb r; do
+  ( cd "$root" && LC_ALL=C awk -f "$awkf" "$@" ) | sort -u | while IFS="$(printf '\t')" read -r k w t op lb r; do
     push=""; printf '%s\n' "$t" | grep -E 'git( -[cC] [^ ]+)* push( |$)' >/dev/null && push=1
     case "$k" in
       S) printf 'stale\t%s\t%s\n' "$w" "$t" ;;

@@ -21,7 +21,7 @@
 #       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
 #       worktrees ([f6]) (advisory); then, under a fifth,
 #       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
-#   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` wires none, and whether
+#   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` wires none of the kit's, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
 #       exist (advisory);
@@ -1376,7 +1376,7 @@ for f3_col in done qa_complete; do
     [ -f "$f3_f" ] || continue
     f3_id="$(kit_card_id_of_path "$f3_f" 2>/dev/null || true)"
     [ -n "$f3_id" ] && f3_ids="$f3_ids $f3_id "
-    [ -n "$f3_id" ] && [ "$(kit_card_field "$f3_f" type 2>/dev/null || true)" = spike ] && f3_spikes="$f3_spikes $f3_id "
+    [ -n "$f3_id" ] && [ "$(kit_card_field "$f3_f" type 2>/dev/null | tr -d "\"'")" = spike ] && f3_spikes="$f3_spikes $f3_id "
   done
 done
 echo
@@ -1400,11 +1400,12 @@ else
     case "$f3_ids" in *" $f3_id "*) f3_stale="${f3_stale}${f3_stale:+, }$f3_b" ;; esac
   done <<< "$f3_refs"
   [ -z "$f3_kept" ] || f3_kept="; kept, a closed spike's record:$f3_kept"
+  f3_none="none for a card in done/ or qa_complete/"; [ -z "$f3_kept" ] || f3_none="none left over"
   if [ -n "$f3_stale" ]; then
     # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
     echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, none for a card in done/ or qa_complete/  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, $f3_none  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   fi
 fi
 
@@ -1662,7 +1663,7 @@ else
   # setting is per clone (.git/config is never committed), so a fresh clone has none until setup.sh runs.
   g_hp="$(git -C "$REPO_ROOT" config --get core.hooksPath 2>/dev/null || true)"
   case "$g_hp" in scripts/githooks|*/scripts/githooks) g_hp_ok=1 ;; *) g_hp_ok=0 ;; esac
-  g_hk="absent"; [ ! -f "$CB_TREE/.claude/settings.json" ] || g_hk="wires none"
+  g_hk="absent"; [ ! -f "$CB_TREE/.claude/settings.json" ] || g_hk="wires none of the kit's"
   grep -q '"command".*scripts/hooks/' "$CB_TREE/.claude/settings.json" 2>/dev/null || echo "      hooks: off (\`.claude/settings.json\` $g_hk) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
   if [ "$g_hp_ok" -eq 1 ]; then
     echo "      git hooks: core.hooksPath = $g_hp  ✓ (the commit-message and pre-commit guards run) — read from: git config core.hooksPath"
@@ -2029,7 +2030,7 @@ else
         g_find=1; g_measured=$((g_measured+1))
       fi
       if [ -n "$g_arr_bad" ]; then
-        echo "      FILL (scripts/config.sh $g_arr): holds a line that cannot be read, so nothing in it is enforced  ⚠ $g_arr_bad — Next: write each entry as a plain quoted glob, for example 'src/*' — $(cb_src)"
+        echo "      FILL (scripts/config.sh $g_arr): holds a line that cannot be read, so nothing on that line is enforced  ⚠ $g_arr_bad — Next: write each entry as a plain quoted glob, for example 'src/*' — $(cb_src)"
         g_find=1
       fi
       # `# DECLARED NONE` says an entry matches nothing on purpose. An entry that matches a file is not
