@@ -80,8 +80,10 @@ if [ -n "$_top" ] && [ "$(cd "$_top" && pwd -P)" != "$(cd "$ROOT" && pwd -P)" ];
 elif git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   if [ -f "$ROOT/scripts/githooks/commit-msg" ]; then
     chmod +x "$ROOT/scripts/githooks"/* 2>/dev/null || true
+    _hp="$(kit_hooks_replaced "$ROOT")"
     git -C "$ROOT" config core.hooksPath scripts/githooks
     log "✓ git hooks wired: core.hooksPath = scripts/githooks (every hook in it: commit-message prefix guard, pre-commit hat/metadata guard)."
+    [ -z "$_hp" ] || log "$_hp"
   else
     note_fail "scripts/githooks/commit-msg is missing — the role-prefix guard cannot be wired."
   fi

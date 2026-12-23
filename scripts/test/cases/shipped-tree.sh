@@ -573,7 +573,7 @@ case_usage_text_states_what_scope_and_approve_shipped_do() {
 # =============================================================================
 # CASE — NO SHIPPED FILE NAMES A GREP BINARY BY ITS PATH. A script runs under a non-interactive shell,
 # where `grep` is the file on PATH and never an interactive function, so a hard-coded path protects
-# nothing and fails on a system that keeps grep elsewhere. The population is every path the shipped manifest lists, read from the tree; the pattern is
+# nothing and fails on a system that keeps grep elsewhere. The population is every path the shipped manifest lists and every pack member on disk, read from the tree; the pattern is
 # assembled so this file does not match itself, and a control proves the scan sees a planted hit.
 # =============================================================================
 case_no_shipped_file_hard_codes_the_grep_path() {
@@ -591,11 +591,11 @@ case_no_shipped_file_hard_codes_the_grep_path() {
     case "$rel" in */KIT-RELEASE-NOTES.md|*/KIT-RELEASE-HISTORY.md|process/KIT-RELEASE-NOTES.md|process/KIT-RELEASE-HISTORY.md) continue ;; esac
     grep -F -- "$needle" "$f" >/dev/null 2>&1 && hits="$hits $rel"
   done <<EOF_MAN
-$(awk '!/^#/ && NF >= 2 { print $2 }' "$man")
+$(_shipped_paths "$REAL_REPO_ROOT")
 EOF_MAN
-  [ "$n" -gt 0 ] || cf "(control) no path was read from process/KIT-MANIFEST, so the scan covered nothing"
+  [ "$n" -gt 0 ] || cf "(control) no shipped path was read, from process/KIT-MANIFEST or a pack, so the scan covered nothing"
   [ -z "$hits" ] || cf "a shipped file names a grep binary by its path — use plain grep (a non-interactive shell resolves it from PATH), or move the reason beside the one test that needs a specific binary:$hits"
-  finish "no file in the shipped manifest hard-codes a grep binary's path"
+  finish "no file the kit ships, in the manifest or in an unpacked pack, hard-codes a grep binary's path"
 }
 
 # =============================================================================

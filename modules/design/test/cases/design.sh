@@ -7008,7 +7008,7 @@ case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
   want="size 20x17 chunks IHDR,IDAT,IEND top 7-13 left 6-11 bottom none right none corners 0 other 0 interior $(_dm_sa_read pixsha "$f/h.png")"
   [ "$got" = "$want" ] || cf "(a) drawable-hdpi/frame.9.png reads $got, not $want (the insets 4.5 round outward to 5)"
   for k in xhdpi xxhdpi xxxhdpi; do [ -e "$o/android/drawable-$k" ] && cf "(a) drawable-$k was written with no raster supplied for it"; done
-  /usr/bin/grep -F '"decoration_check": "passed' "$o/frame.slice.json" >/dev/null 2>&1 || cf "(a) frame.slice.json does not record the decoration check as passed: $(tr '\n' ' ' < "$o/frame.slice.json" 2>&1 | cut -c1-300)"
+  grep -F '"decoration_check": "passed' "$o/frame.slice.json" >/dev/null 2>&1 || cf "(a) frame.slice.json does not record the decoration check as passed: $(tr '\n' ' ' < "$o/frame.slice.json" 2>&1 | cut -c1-300)"
 
   # (b) deterministic: a second run writes the same bytes. Both runs are on this host, so a zlib that compresses differently from
   # zlib's own (zlib-ng) cannot make this row red; the fixed answers above are read through the case's decoder, never a hash of the
@@ -7063,7 +7063,7 @@ case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
   { [ -f "$o/web/frame.css" ] && [ -f "$o/ios/frame.imageset/Contents.json" ]; } || cf "(f) the web and iOS outputs were not written without a raster"
   [ ! -e "$o/android" ] || cf "(f) the .9.png files of the earlier run were left beside a record that no longer covers them"
   { _dm_has "$_dm_out" "REMOVED $o/android/drawable-mdpi/frame.9.png" && _dm_has "$_dm_out" "REMOVED $o/android/drawable-hdpi/frame.9.png"; } || cf "(f) the .9.png files the run removed are not named: $(_dm_brief 400)"
-  /usr/bin/grep -F '"decoration_check": "unchecked: no raster"' "$o/frame.slice.json" >/dev/null 2>&1 || cf "(f) frame.slice.json does not record the decoration check as unchecked: $(tr '\n' ' ' < "$o/frame.slice.json" 2>&1 | cut -c1-300)"
+  grep -F '"decoration_check": "unchecked: no raster"' "$o/frame.slice.json" >/dev/null 2>&1 || cf "(f) frame.slice.json does not record the decoration check as unchecked: $(tr '\n' ' ' < "$o/frame.slice.json" 2>&1 | cut -c1-300)"
 
   # (g) the usage
   _dm_sa --help
@@ -7132,10 +7132,10 @@ case_slice_asset_keeps_its_inputs_stops_its_browser_and_says_what_it_did_not_com
   _dm_sa_read make "$SB_TMP/d/m.png" 12 10 3 5 3 5 clean >/dev/null; _dm_sa_read make "$SB_TMP/d/x.png" 24 20 6 10 6 10 clean >/dev/null
   _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png"
   { [ "$_dm_rc" -eq 3 ] && _dm_has "$_dm_out" "DECORATION-UNCHECKED: no density could compare the top, bottom, centre." && ! _dm_has "$_dm_out" "checked at mdpi: none" \
-    && /usr/bin/grep -F '"decoration_check": "unchecked for top, bottom, centre at mdpi' "$SB_TMP/o-d/frame.slice.json" >/dev/null 2>&1; } || cf "(d) a run that compared no top, bottom or centre pixel does not say so, record it and exit 3 (exit $_dm_rc): $(_dm_brief 500)"
+    && grep -F '"decoration_check": "unchecked for top, bottom, centre at mdpi' "$SB_TMP/o-d/frame.slice.json" >/dev/null 2>&1; } || cf "(d) a run that compared no top, bottom or centre pixel does not say so, record it and exit 3 (exit $_dm_rc): $(_dm_brief 500)"
   _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png" --raster "xhdpi=$SB_TMP/d/x.png"
   { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "Not compared (nothing left between the skipped bands): mdpi: top, bottom, centre." \
-    && /usr/bin/grep -F 'not compared at mdpi: top, bottom, centre"' "$SB_TMP/o-d/frame.slice.json" >/dev/null 2>&1; } || cf "(d) with xhdpi beside it the cells mdpi could not compare are not named, or the run does not exit 0 (exit $_dm_rc): $(_dm_brief 500)"
+    && grep -F 'not compared at mdpi: top, bottom, centre"' "$SB_TMP/o-d/frame.slice.json" >/dev/null 2>&1; } || cf "(d) with xhdpi beside it the cells mdpi could not compare are not named, or the run does not exit 0 (exit $_dm_rc): $(_dm_brief 500)"
   _dm_sa_record "$SB_TMP/d/frame.asset.json" '"licence": "CC0-1.0", ' 1 4 3 4
   _dm_sa_read make "$SB_TMP/d/m.png" 12 10 1 4 3 4 clean >/dev/null
   _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png"

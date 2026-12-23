@@ -51,7 +51,7 @@ _gq_patch() {   # <id> <patch name> <file> <perl expression> — a mutant of <fi
   mkdir -p "$d"; _gq_edit "$SB_WORK/$3" "$4"
   { printf 'AC: AC1\nBoundary: input exactly 10 is accepted\nExpect: RED: ten should be ok\n\n'; git -C "$SB_WORK" diff -- "$3"; } > "$d/$2"
   git -C "$SB_WORK" checkout -q -- "$3"
-  /usr/bin/grep -q '^@@' "$d/$2" || _fixture_die "_gq_patch: '$4' changed nothing in $3"
+  grep -q '^@@' "$d/$2" || _fixture_die "_gq_patch: '$4' changed nothing in $3"
 }
 _gq_mutant_world() {   # <id> — the trunk's code is src/é.sh and its test tests/é.sh
   _mz_world "$1"
@@ -76,7 +76,7 @@ case_the_landing_reads_a_changed_file_with_a_non_ascii_name() {
   _gq_patch "$id" "AC1-$GQ_E.patch" "src/$GQ_E.sh" 's/-le 10/-le 9/'
   _mz_commit_trunk "$id"; _gq_mutant_branch "$id"; _mz_land "$id" a
   [ "$MZ_RC" -eq 0 ] || cf "(a) finish-pr.sh exited $MZ_RC: $(printf '%s' "$MZ_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)"
-  case "$MZ_OUT" in *"MUTANT_CHECK: PASS — 2 killed (AC1 2)"*) : ;; *) cf "(a) no 'MUTANT_CHECK: PASS — 2 killed (AC1 2)' line: $(printf '%s' "$MZ_OUT" | /usr/bin/grep -F MUTANT_CHECK | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$MZ_OUT" in *"MUTANT_CHECK: PASS — 2 killed (AC1 2)"*) : ;; *) cf "(a) no 'MUTANT_CHECK: PASS — 2 killed (AC1 2)' line: $(printf '%s' "$MZ_OUT" | grep -F MUTANT_CHECK | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
 
   make_sandbox; id="$SB_PREFIX-795"
@@ -84,7 +84,7 @@ case_the_landing_reads_a_changed_file_with_a_non_ascii_name() {
   _gq_patch "$id" AC1-01.patch "tests/$GQ_E.sh" 's/ok 10/ok 11/'
   _mz_commit_trunk "$id"; _gq_mutant_branch "$id"; _mz_land "$id" b
   [ "$MZ_RC" -ne 0 ] && _mz_refused_with b mutant-unusable || cf "(b) a mutant of a test file was not refused mutant-unusable (exit $MZ_RC): $(printf '%s' "$MZ_OUT" | tail -4 | tr '\n' '|' | cut -c1-300)"
-  case "$MZ_OUT" in *"touches tests/$GQ_E.sh, a test or gate path"*) : ;; *) cf "(b) the refusal does not name the test path: $(printf '%s' "$MZ_OUT" | /usr/bin/grep -F 'AC1-01' | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$MZ_OUT" in *"touches tests/$GQ_E.sh, a test or gate path"*) : ;; *) cf "(b) the refusal does not name the test path: $(printf '%s' "$MZ_OUT" | grep -F 'AC1-01' | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
 
   make_sandbox; id="$SB_PREFIX-796"
@@ -136,7 +136,7 @@ case_a_board_file_with_a_non_ascii_name_is_found_in_gits_listing() {
     echo edit >> "$SB_WORK/.kanban-wt/progress/dev_complete/$two-$GQ_E.md"
     out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$id" blocked --role "$SB_ROLE" --note "stop" 2>&1 )"; rc=$?
     [ "$rc" -ne 0 ] || cf "(b) a board op ran over an uncommitted card"
-    case "$out" in *"progress/dev_complete/$two-$GQ_E.md"*) : ;; *) cf "(b) the refusal does not name the uncommitted card as it is on disk: $(printf '%s' "$out" | /usr/bin/grep -F "$two" | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$out" in *"progress/dev_complete/$two-$GQ_E.md"*) : ;; *) cf "(b) the refusal does not name the uncommitted card as it is on disk: $(printf '%s' "$out" | grep -F "$two" | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
     git -C "$SB_WORK/.kanban-wt" checkout -q -- progress
   else cf "(b) the move made no kanban worktree to dirty"; fi
 
@@ -177,8 +177,8 @@ case_a_board_file_with_a_non_ascii_name_is_found_in_gits_listing() {
   else cf "(f) no commit put $id in in_progress/, so the register window could not be read"; fi
 
   out="$(cb_run)"
-  printf '%s\n' "$out" | /usr/bin/grep -F 'scripts/config.sh TEST_GLOBS' >/dev/null || cf "(g) check-board printed no TEST_GLOBS line"
-  printf '%s\n' "$out" | /usr/bin/grep -F 'scripts/config.sh TEST_GLOBS' | /usr/bin/grep -F 'match no file' >/dev/null && cf "(g) check-board calls tests/* dead though tests/$GQ_E.txt matches it"
+  printf '%s\n' "$out" | grep -F 'scripts/config.sh TEST_GLOBS' >/dev/null || cf "(g) check-board printed no TEST_GLOBS line"
+  printf '%s\n' "$out" | grep -F 'scripts/config.sh TEST_GLOBS' | grep -F 'match no file' >/dev/null && cf "(g) check-board calls tests/* dead though tests/$GQ_E.txt matches it"
 
   if [ -x "$SB_WORK/scripts/githooks/pre-commit" ]; then
     seed_issue dev_complete "$thr" "$GQ_E" chore "A third" "feature/$thr-x"
@@ -216,12 +216,12 @@ case_the_landing_names_a_conflicted_card_with_a_non_ascii_name() {
   case "$out" in
     *"Conflict check: not run"*) : ;;
     *"(conflicting: $rel "*) : ;;
-    *) cf "(a) the dry run does not name the conflicted file as it is on disk: $(printf '%s' "$out" | /usr/bin/grep -F 'Conflict check' | cut -c1-300)" ;;
+    *) cf "(a) the dry run does not name the conflicted file as it is on disk: $(printf '%s' "$out" | grep -F 'Conflict check' | cut -c1-300)" ;;
   esac
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(b) a conflicting branch landed"
   case "$out" in *"The trunk holds it at '$rel'"*) : ;; *) cf "(b) the refusal does not name the card on the trunk: $(printf '%s' "$out" | head -5 | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$out" in *"git checkout "*" -- '$rel'"*) : ;; *) cf "(b) the refusal does not print the route that puts the card back: $(printf '%s' "$out" | /usr/bin/grep -F 'git checkout' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"git checkout "*" -- '$rel'"*) : ;; *) cf "(b) the refusal does not print the route that puts the card back: $(printf '%s' "$out" | grep -F 'git checkout' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
   finish "the landing's conflict warning and squash-conflict refusal name a conflicted card with a non-ASCII name as it is on disk, with the route that puts it back"
   teardown
 }

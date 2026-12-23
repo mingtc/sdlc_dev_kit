@@ -138,8 +138,29 @@ case_check_board_does_not_read_clean_over_a_check_that_did_not_run() {
   printf '%s\n' "$out" | grep -F 'board-drift: clean' >/dev/null && cf "(d) an awk that exits 2 inside arm [d] — the verdict reads clean"
   printf '%s\n' "$out" | grep -F 'DID NOT RUN to its end' >/dev/null || cf "(d) an awk that exits 2 inside arm [d] — the arm does not say it did not run to its end: $(printf '%s' "$out" | grep -A3 '^\[d\]' | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -A6 '^\[d\]' | grep '✓ none' >/dev/null && cf "(d) arm [d] printed ✓ none although its reader failed"
+  teardown
 
-  finish "check-board.sh never ends board-drift: clean over an arm that did not run: board-properties.sh absent, half loaded, or an awk failing inside arm [d] each print DID NOT RUN and a findings verdict, and a byte the locale cannot decode no longer hides a finding"
+  # (f): the readers [t], [n] and [c]'s § Log slice take from a library, each library away in turn.
+  local lib arm
+  make_sandbox
+  seed_issue todo "$SB_PREFIX-873" fine chore "A well-formed card" >/dev/null
+  printf '# Progress\n\n## Log\n\n### 2026-01-02 [Dev] an entry\n- kit-feedback: none\n' > "$SB_WORK/progress.md"
+  publish_sandbox
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep -F 'board-drift: clean' >/dev/null || cf "(f) control: the sandbox does not read clean: $(printf '%s' "$out" | grep '⚠' | head -3 | tr '\n' '|')"
+  for lib in pm-field.sh lived-probe.sh; do
+    mv "$SB_WORK/scripts/lib/$lib" "$SB_TMP/away"
+    out="$(cb_run)"
+    printf '%s\n' "$out" | grep -F 'board-drift: clean' >/dev/null && cf "(f) $lib absent — the verdict reads clean over an arm that did not run"
+    for arm in t n c; do
+      case "$lib $arm" in "pm-field.sh t"|"lived-probe.sh n"|"lived-probe.sh c") : ;; *) continue ;; esac
+      printf '%s\n' "$out" | awk -v a="[$arm]" 'index($0, a) == 1 { f = 1; print; next } /^\[/ { f = 0 } f' | grep -F '⚠' | grep -F 'DID NOT RUN' >/dev/null \
+        || cf "(f) $lib absent — [$arm] has no ⚠ line that says it DID NOT RUN"
+    done
+    mv "$SB_TMP/away" "$SB_WORK/scripts/lib/$lib"
+  done
+
+  finish "check-board.sh never ends board-drift: clean over an arm that did not run: board-properties.sh absent, half loaded, pm-field.sh ([t]) or lived-probe.sh ([n], [c]'s slice) absent, or an awk failing inside arm [d] each print DID NOT RUN and a findings verdict, and a byte the locale cannot decode no longer hides a finding"
   teardown
 }
 
@@ -490,7 +511,7 @@ a|a|END{print l}|✓ none across|1
 c|c|if (inlog) exit|Log SLICE: 0 /|0
 j|j|Wake condition|no open row claims a landed issue ✓|1
 m|m|k=prd|landed issue(s) carry prd|1
-nproject|n|kit-feedback:[[:space:]]|newest entry|1
+nproject|n|kit-feedback[|newest entry|1
 nlog|n|have = 1|newest entry|1
 tchannel|t|marker|does not cite it since the answer|1
 tcard|t|Parks card|no card named|0

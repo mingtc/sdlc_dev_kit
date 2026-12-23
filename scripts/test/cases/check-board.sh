@@ -1528,6 +1528,8 @@ case_check_board_register_shape_reads_the_direction_of_a_supersession() {
     && cf "(a) D-16, the successor, was reported as reopened: $sec"
   printf '%s\n' "$sec" | grep -E '⚠ D-14 — reopened or superseded by D-16 .*carries no stamp' >/dev/null \
     || cf "(b) D-14, superseded in part by D-16 and carrying only an italic note, was not reported: $sec"
+  printf '%s\n' "$sec" | grep -F 'Where no ruling was reopened, reword the sentence in D-16 that reads as one' >/dev/null \
+    || cf "the finding offers only a stamp, which would be false for an ordinary sentence"
   printf '%s\n' "$sec" | grep -F 'Write **<word> <YYYY-MM-DD>.** inside the entry' | grep -F 'Amended, CONFIRMED, Clarified, SUPERSEDED, WITHDRAWN, WORKING DEFAULT' >/dev/null \
     || cf "(c) the unstamped finding does not print the stamp's form and its words: $sec"
   printf '%s\n' "$sec" | grep -E '⚠ D-21 — reopened or superseded by D-22 ' >/dev/null \
@@ -1562,6 +1564,58 @@ case_check_board_register_shape_reads_the_direction_of_a_supersession() {
 
   finish "arm (q): \"superseded in part by D-16\" makes the entry holding it the predecessor and D-16 is not reported; the predecessor is reported until it carries a bold stamp, and the finding prints the stamp's form; an active \"Supersedes D-21\" still reports D-21; the sentence decides over the register's order; ablation-proven"
   teardown
+}
+
+# =============================================================================
+# CASE — ARM (q): AN ORDINARY SENTENCE NEAR AN ID IS NO REOPENING.
+# "Replace" is a product word: it counts only where it takes the id as its object, never as a nearby word and never as a tie. The other
+# words count within one sentence. Each row is `<the pairs expected>|<sentence in D-22>`, read by the function the arm and the landing share.
+# =============================================================================
+case_check_board_register_shape_reads_no_reopening_in_an_ordinary_sentence() {
+  cf_reset
+  local want got s n=0 lib="$REAL_SCRIPTS/lib/board-properties.sh"
+  while IFS='|' read -r want s; do
+    [ -n "$s" ] || continue
+    n=$((n+1))
+    got="$(bash -c '. "$1" || exit 9; _bp_reopen_pairs D-22 "D-[0-9]+" "$2"' _ "$lib" "$s" 2>&1 | tr '\n' ';')"
+    [ "$got" = "$want" ] || cf "'$s' reads as '${got:-nothing}', not '${want:-nothing}'"
+  done <<'ROWS'
+|The welcome letter replaces the phone call. Its table follows D-21.
+|An email replaces the paper reminder; its rows use D-21's format.
+|D-21 replaces the paper form with a page.
+|The new form replaced the letter; see D-21.
+|A replacement for the letter of D-21.
+|This does not replace D-21.
+|D-21 is not replaced.
+|The shop reopens on Monday. Its hours follow D-21.
+|The spring list supersedes the winter one. Its layout follows D-21.
+|D-21 sets the hours. The shop reopens on Monday.
+pair D-21 D-22;|Replaces D-21.
+pair D-21 D-22;|**Ruling.** Replaces part of D-21: the date column moves last.
+pair D-21 D-22;|This entry replaces the ruling in `D-21`.
+pair D-20 D-22;pair D-21 D-22;|Replaces D-20 and D-21.
+pair D-21 D-22;|The form stays. D-21 is replaced.
+pair D-22 D-21;|Replaced by D-21.
+pair D-22 D-21;|Replaced (in part) by **D-21**.
+pair D-22 D-21;|D-21 replaces this entry.
+pair D-22 D-21;|D-21 replaces D-22.
+pair D-21 D-22;|The form stays. Supersedes D-21.
+pair D-21 D-22;|Overturns the v. 2 rule of D-21.
+tie D-21 D-22;|D-22 — reopening D-21
+pair D-21 D-22;|This supersedes the earlier ruling. [decision: D-21]
+pair D-21 D-22;|**This supersedes the earlier ruling.** [decision: D-21]
+pair D-20 D-22;pair D-21 D-22;|This supersedes the earlier rulings. [decision: D-20, D-21]
+pair D-19 D-22;pair D-21 D-22;|This supersedes the earlier rulings. [decision: D-19..D-21]
+pair D-21 D-22;|The clock rule is gone. This overturns it. (D-21)
+pair D-20 D-22;pair D-21 D-22;|This overturns both. (D-20, D-21) The rest stays.
+|The hall reopens in January. [D-21](#d-21) sets its hours.
+|The hall reopens in January. (D-21 sets its hours.)
+pair D-21 D-22;|This supersedes the hours rule, cf. D-21.
+pair D-21 D-22;|This supersedes the hours rule, i.e. D-21.
+|The answer is no. The shop reopens on Monday. Its hours follow D-21.
+ROWS
+  [ "$n" -eq 33 ] || cf "(control) $n rows were read, not 33"
+  finish "arm (q): 'replace' counts only where it takes a decision id as its object, no word counts across a sentence's end, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
 }
 
 # =============================================================================
@@ -2863,7 +2917,7 @@ case_check_board_graduation() {
 # A blank the template ships and AGENTS.md still holds is reported, never counted: the line warns and
 # moves neither [g]'s verdict nor the board's. The operand is the template in the tree, so the synthetic
 # one here is honoured as a customised one would be; state (c) copies the shipped template verbatim,
-# the unfilled adapter the blind audit reproduced.
+# the unfilled adapter.
 # =============================================================================
 _cb_g_ab_line() { _cb_g_section | grep 'ADAPTER BLANKS:'; }   # reads a check-board report on stdin
 case_check_board_graduation_reports_the_adapter_blanks_the_template_ships() {
@@ -3364,7 +3418,7 @@ case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused()
       || cf "(a) the DELETE-IF-UNUSED finding did not name $p: $out"
   done
 
-  # (b) all five removed, every other declaring member discharged: COMPLETE.
+  # (b) all four removed, every other declaring member discharged: COMPLETE.
   for p in $routes; do rm -f "$SB_WORK/$p"; done
   _cb_g_discharge_delete_if_unused none-left-after-removing
   publish_sandbox
@@ -3626,7 +3680,7 @@ case_check_board_model_pins_arm() {
   # 2c. NO EFFORT RIDER — the arm says the effort is not checked, and the verdict does not move.
   local orch="$SB_WORK/.claude/roles/orchestrator.md"   # the rider stays in the role doc; the ladder is process/MODELS.md
   sed -i.bak 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch"; rm -f "$orch.bak"
-  /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "route 2c: the fixture could not reword the rider line"
+  grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "route 2c: the fixture could not reword the rider line"
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   printf '%s\n' "$sec" | grep -F 'no effort rider in .claude/roles/orchestrator.md; effort not checked' >/dev/null \
@@ -5975,13 +6029,16 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
   seed_issue todo "$SB_PREFIX-911" recut chore "Recut"
   seed_issue todo "$SB_PREFIX-912" live chore "Still open"
   seed_issue todo "$SB_PREFIX-913" qa chore "Landed to qa_complete"
+  seed_issue todo "$SB_PREFIX-914" proto '"spike"' "Closed spike"   # quoted, as YAML allows
   publish_sandbox
   seed_branch "$SB_PREFIX-911" recut m911
   seed_branch "$SB_PREFIX-912" live m912
   seed_branch "$SB_PREFIX-913" qa m913
+  seed_branch "$SB_PREFIX-914" proto m914
   git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-911-recut.md" "progress/done/$SB_PREFIX-911-recut.md" >/dev/null 2>&1
   git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-913-qa.md" "progress/qa_complete/$SB_PREFIX-913-qa.md" >/dev/null 2>&1
-  sbcommit -m "[QA] board: 911 and 913 landed" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-914-proto.md" "progress/qa_complete/$SB_PREFIX-914-proto.md" >/dev/null 2>&1
+  sbcommit -m "[QA] board: 911 and 913 landed, 914 closed" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1
   local out sec
   _sec() { printf '%s\n' "$1" | awk '/^\[f\] remote branches/ { f = 1; print; next } f && /^\[[a-z]\]/ { exit } f && /^──/ { exit } f'; }
@@ -5992,17 +6049,22 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
     || cf "(a) a branch for a card in qa_complete/ was not named: $sec"
   printf '%s\n' "$sec" | grep -F "feature/$SB_PREFIX-912-live" >/dev/null \
     && cf "(a) the branch of a card still open was named: $sec"
-  printf '%s\n' "$sec" | grep -F '4 read, 3 named for a card' >/dev/null \
-    || cf "(a) the population was not printed (4 branches read incl. the trunk, 3 named for a card): $sec"
+  printf '%s\n' "$sec" | grep -F '5 read, 4 named for a card' >/dev/null \
+    || cf "(a) the population was not printed (5 branches read incl. the trunk, 4 named for a card): $sec"
+  # A closed spike's branch is the record its findings cite (MANUAL.md): named as kept, never among the leftovers.
+  printf '%s\n' "$sec" | grep -F '⚠' | sed 's/ — a leftover.*//' | grep -F "$SB_PREFIX-914" >/dev/null \
+    && cf "(a) a closed spike's kept branch was called a leftover: $sec"
+  printf '%s\n' "$sec" | grep -F "kept, a closed spike's record: feature/$SB_PREFIX-914-proto" >/dev/null \
+    || cf "(a) a closed spike's branch was not named as kept: $sec"
   printf '%s\n' "$sec" | grep -F 'reports only' >/dev/null \
     || cf "(a) the section's header does not declare itself advisory (reports only): $(printf '%s\n' "$sec" | head -1)"
 
   # (b) the stale branches deleted: the same section reads clean, with its population.
   git -C "$SB_WORK" push origin --delete "feature/$SB_PREFIX-911-recut" "feature/$SB_PREFIX-913-qa" --quiet >/dev/null 2>&1
   out="$(cb_run)"; sec="$(_sec "$out")"
-  printf '%s\n' "$sec" | grep -F '2 read, 1 named for a card, none for a card in done/' >/dev/null \
+  printf '%s\n' "$sec" | grep -F '3 read, 2 named for a card, none left over  ✓; kept, ' >/dev/null \
     || cf "(b) with the stale branches deleted the section did not read clean with its population: ${sec:-no section}"
-  finish "check-board arm [f]: a remote branch named for a card in done/ or qa_complete/ is named with its population, a branch of an open card is not, the verdict does not move, and deleting the stale branch clears it"
+  finish "check-board arm [f]: a remote branch named for a card in done/ or qa_complete/ is named with its population, a branch of an open card is not, a closed spike's is named as kept, the verdict does not move, and deleting the stale branch clears it"
   teardown
 }
 
@@ -6125,8 +6187,8 @@ case_check_board_fill_arm_reports_test_globs_missing_the_kits_own_tests() {
 }
 
 # =============================================================================
-# CASE — arm [g] reports `hooks: off` while .claude/settings.json is absent, and says nothing once
-# it exists. A report line only: the verdict lines are the same in both runs.
+# CASE — arm [g] reports `hooks: off` while .claude/settings.json is absent or wires no hook, and says nothing once
+# it wires them. A report line only: the verdict lines are the same in both runs.
 # =============================================================================
 case_check_board_graduation_reports_hooks_off() {
   cf_reset
@@ -6134,7 +6196,7 @@ case_check_board_graduation_reports_hooks_off() {
   seed_issue todo "$SB_PREFIX-431" hookswatch chore "Hooks watch"
   publish_sandbox
 
-  local off on
+  local off on bare
   rm -f "$SB_WORK/.claude/settings.json"
   off="$(cb_run | _cb_g_section)"
   printf '%s\n' "$off" | grep 'enabled by:' >/dev/null || cf "(precondition) the arm is not enabled, so the report line could not be judged: $off"
@@ -6142,19 +6204,27 @@ case_check_board_graduation_reports_hooks_off() {
     || cf "with .claude/settings.json absent the arm did not print the hooks-off line: $off"
 
   # The arm reads the trunk's copy, so the file is committed and pushed as kit-init does.
-  mkdir -p "$SB_WORK/.claude"; printf '{}\n' > "$SB_WORK/.claude/settings.json"
+  mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
   sbcommit -m "[PM] turn the hooks on" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
   on="$(cb_run | _cb_g_section)"
   printf '%s\n' "$on" | grep 'enabled by:' >/dev/null || cf "(precondition) the arm is not enabled once the file exists: $on"
   printf '%s\n' "$on" | grep 'hooks: off' >/dev/null && cf "the arm printed hooks: off with .claude/settings.json present: $on"
+  # A settings file that wires no hook (only the attribution key, which a hooks-off project may add) is not hooks on.
+  printf '{\n  "attribution": { "commit": "", "pr": "" }\n}\n' > "$SB_WORK/.claude/settings.json"
+  git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
+  sbcommit -m "[PM] the attribution key alone" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
+  bare="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$bare" | grep -F 'hooks: off (`.claude/settings.json` wires none of the kit'\''s)' >/dev/null \
+    || cf "a .claude/settings.json holding only the attribution key was read as hooks on: $bare"
   # Not a finding: the same lines minus the report line.
   # (the trunk's short sha in each "read from:" label moved with the commit above, so it is masked)
   [ "$(printf '%s\n' "$off" | grep -v 'hooks: off' | sed -E 's/@ [0-9a-f]{7,}/@ SHA/g')" = "$(printf '%s\n' "$on" | grep -v 'hooks: off' | sed -E 's/@ [0-9a-f]{7,}/@ SHA/g')" ] \
     || cf "the hooks-off report changed another line of the arm (it must be a report, not a verdict input)"
 
-  finish "arm [g] prints 'hooks: off (.claude/settings.json absent)' when the file is absent and not when it is present, and the rest of the arm is identical in both runs"
+  finish "arm [g] prints 'hooks: off (.claude/settings.json absent)' when the file is absent, says so of one that wires no hook, and not when it wires them, and the rest of the arm is identical in both runs"
   teardown
 }
 
@@ -6881,7 +6951,7 @@ case_check_board_fold_keeps_the_graduation_verdict_and_the_hooks_line() {
       END { if (h != "" && !keep && h !~ /^\[g\]/) print h }')"
   [ -z "$noisy" ] || cf "(3b) a clean graduated tree's default report still prints arm(s) that found nothing: $(printf '%s' "$noisy" | cut -c1-60 | tr '\n' '|')"
   # With hooks on, the line is absent from both and the verdict stays.
-  mkdir -p "$SB_WORK/.claude"; printf '{}\n' > "$SB_WORK/.claude/settings.json"
+  mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
   sbcommit -m "[PM] turn the hooks on" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
@@ -7773,6 +7843,7 @@ case_check_board_push_advice_follows_the_witness_rule() {
   printf '%s\n' "$f2" | grep -F './scripts/ask.sh' >/dev/null || cf "[f2] names no ask route: $f2"
   printf '%s\n' "$f2" | grep -F "Publishing, discarding and replaying them are the operator's act: file it through ./scripts/ask.sh and carry on" >/dev/null \
     || cf "[f2] does not say what the board worktree's own refusal (kanban-sync-unpushed) says: publishing, discarding and replaying are the operator's act: $f2"
+  printf '%s\n' "$f2" | grep -F 'Next: nothing by hand for a commit a board op made: the next board op publishes it' >/dev/null || cf "[f2] sends the reader to the operator first, for a commit the next board op publishes: $f2"
   printf '%s\n' "$f1" | grep -F 'if you made them' >/dev/null || cf "[f1] does not say who publishes the main checkout's commits: $f1"
   printf '%s\n' "$f1" | grep -F './scripts/ask.sh' >/dev/null || cf "[f1] names no ask route: $f1"
   printf '%s\n' "$f1" | grep -F 'carry on: git push' >/dev/null && cf "[f1]'s Fix line has two colons in a row ('carry on: git push'): $f1"
@@ -7853,6 +7924,7 @@ case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_wor
   case "$f5" in *kanban-sync-dirty*) : ;; *) cf "(1) [f5] does not name the refusal the next board op will give (kanban-sync-dirty): $f5" ;; esac
   case "$f5" in *"reports only"*) : ;; *) cf "(1) [f5] lacks the 'reports only' token: $f5" ;; esac
   [ "$(_verdict "$out")" = "$v0" ] || cf "(1) [f5] moved the verdict: '$v0' before, '$(_verdict "$out")' after"
+  case "$f5" in *"a landing or a register-commit.sh cut short"*) : ;; *) cf "(1) [f5] calls every path outside progress/ a landing's, where a killed register-commit.sh leaves metadata: $f5" ;; esac
   git -C "$kw" reset -q --hard >/dev/null 2>&1
   out="$(cb_run)"; f5="$(printf '%s\n' "$out" | grep -F '[f5]')"
   case "$f5" in *⚠*) cf "(1 control) [f5] still has a ⚠ after the worktree was reset: $f5" ;; esac
@@ -7892,6 +7964,43 @@ case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_wor
   out="$(cb_run)"
   printf '%s\n' "$out" | grep -F -e '[f5]' -e '[f6]' >/dev/null && cf "(control) the ablation left [f5] or [f6] printing"
   finish "check-board: [f5] names a board worktree holding tracked changes and the refusal the next op gives, [f6] names a linked worktree's uncommitted work with a ⚠ only where an arm would read it and leaves a landed card's worktree to [f4], neither moves the verdict, and each goes with its block"
+  teardown
+}
+
+# =============================================================================
+# CASE — [f2] AND [f5] DO NOT SKIP A BOARD WORKTREE GIT NO LONGER KNOWS, AND THE VERDICT IS NOT CLEAN OVER IT.
+# After the project folder is renamed, .kanban-wt is on disk and git does not know it: both lines read as in a project that never ran a board op.
+#   (0) no .kanban-wt at all: both skip, clean;  (1) renamed over an unpublished commit: [f2] ⚠ DID NOT RUN, names the commit, [f5] ⚠ and no ✓, not clean;
+#   (2) a .kanban-wt folder with no .git file, where git answers for the main checkout: the same;  (3) the folder deleted, the commit only registered: [f2] ⚠ names it.
+# =============================================================================
+case_check_board_names_a_board_worktree_git_does_not_know() {
+  cf_reset
+  make_sandbox
+  seed_issue todo "$SB_PREFIX-958" one chore "A card"
+  publish_sandbox
+  local kw="$SB_WORK/.kanban-wt" ren="$SB_TMP/renamed" home="$SB_WORK" out f2 f5 v h
+  _ukw() { out="$(cb_run)"; f2="$(printf '%s\n' "$out" | grep -F '[f2]')"; f5="$(printf '%s\n' "$out" | grep -F '[f5]')"; v="$(printf '%s\n' "$out" | grep '^── board-drift')"; }
+  _ukw
+  case "$f2$f5" in *⚠*) cf "(0) a ⚠ in a project with no board worktree: $f2 | $f5" ;; esac
+  case "$v" in *clean*) : ;; *) cf "(0) the control does not read clean: $v" ;; esac
+  git -C "$SB_WORK" worktree add -q --detach "$kw" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: no board worktree"
+  MSG_OK=1 git -C "$kw" commit -q --no-verify --allow-empty -m "[Dev] never pushed" >/dev/null 2>&1; h="$(git -C "$kw" rev-parse HEAD)"
+  mv "$SB_WORK" "$ren" || _fixture_die "${FUNCNAME[0]}: could not rename the project"; SB_WORK="$ren"
+  _ukw
+  case "$f2" in *⚠*"DID NOT RUN"*"${h:0:9}"*) : ;; *) cf "(1) [f2] does not say it did not run over a board worktree git does not know, or does not name its commit ${h:0:9}: $f2" ;; esac
+  case "$f5" in *⚠*) : ;; *) cf "(1) [f5] has no ⚠: $f5" ;; esac
+  case "$f5" in *✓*|*skipped*) cf "(1) [f5] reads as nothing to see: $f5" ;; esac
+  case "$v" in *clean*) cf "(1) the verdict is clean over an unread board worktree: $v" ;; esac
+  rm -f "$SB_WORK/.kanban-wt/.git"
+  _ukw
+  case "$f2" in *⚠*"DID NOT RUN"*) : ;; *) cf "(2) with no .git file [f2] answers for the main checkout: $f2" ;; esac
+  case "$f5" in *✓*) cf "(2) [f5] has a ✓ for the main checkout's tree: $f5" ;; esac
+  rm -rf "$SB_WORK/.kanban-wt"
+  _ukw
+  case "$f2" in *⚠*"${h:0:9}"*) : ;; *) cf "(3) [f2] does not name the commit of a deleted board worktree: $f2" ;; esac
+  case "$v" in *clean*) cf "(3) the verdict is clean: $v" ;; esac
+  mv "$ren" "$home"; SB_WORK="$home"
+  finish "check-board: a board worktree git does not know (the project folder renamed, its .git file or its folder gone) is a ⚠ on [f2] and [f5], names the commit only its registration holds, and the verdict is not clean"
   teardown
 }
 
@@ -7952,7 +8061,7 @@ case_check_board_names_an_upgrade_staged_in_this_checkout_and_not_on_the_trunk()
 #   (c) the route as printed, run, lands the card: the line is gone and the verdict is what it was before the landings;
 #   (d) CONTROLS, silent: a card with a QA-verdict commit and no squash; a card landed once and re-cut (its squash older than its last move into dev_complete/); a card whose
 #       id another branch's squash quotes in its title;
-#   (e) the line says when the remote ref was last read, since the report never fetches.
+#   (e) the line says when the remote ref was last read, since the report never fetches; (g) the newer of the two checkouts' fetches; (h) never a failed one.
 # =============================================================================
 _f7_land() {  # <id> <slug> <leave-branch-on-remote: 1|0> — squash the card's branch onto the trunk the way finish-pr.sh does, push; prints the squash sha
   local id="$1" slug="$2" keep="$3" br="feature/$1-$2"
@@ -8030,11 +8139,17 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   # (g) WHEN THE REMOTE REF WAS LAST READ is the newer of the main checkout's FETCH_HEAD and the board worktree's (FETCH_HEAD is per worktree, and board ops fetch in .kanban-wt).
   kd="$SB_WORK/.kanban-wt"
   if git -C "$kd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    : > "$SB_WORK/.git/FETCH_HEAD"; touch -t 202001010000 "$SB_WORK/.git/FETCH_HEAD"
-    fh="$(git -C "$kd" rev-parse --absolute-git-dir 2>/dev/null)/FETCH_HEAD"; : > "$fh"
+    printf 'x\n' > "$SB_WORK/.git/FETCH_HEAD"; touch -t 202001010000 "$SB_WORK/.git/FETCH_HEAD"
+    fh="$(git -C "$kd" rev-parse --absolute-git-dir 2>/dev/null)/FETCH_HEAD"; printf 'x\n' > "$fh"
     out="$(cb_run)"; sec="$(_sec "$out")"
     n="$(printf '%s\n' "$sec" | sed -n 's/.*last fetched \([0-9][0-9]*\) minute.*/\1/p' | head -1)"
     { [ -n "$n" ] && [ "$n" -lt 60 ]; } || cf "(g) with the main checkout's FETCH_HEAD years old and the board worktree's just written, the line says '${n:-nothing}' minute(s), not the newer one: $sec"
+    # (h) a fetch that FAILS empties FETCH_HEAD and stamps it now: it read nothing, and the line must not call it a reading
+    touch -t 202001010000 "$fh"
+    git -C "$SB_WORK" fetch -q "$SB_TMP/no-such-remote.git" "$SB_TRUNK" >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: (h) the fetch from a missing remote did not fail"
+    out="$(cb_run)"; sec="$(_sec "$out")"
+    printf '%s\n' "$sec" | grep 'last fetched [0-9][0-9]* minute' >/dev/null && cf "(h) after a fetch that failed the line gives its time as the last reading: $sec"
+    printf '%s\n' "$sec" | grep -F 'the last fetch, ' | grep -F 'FAILED' >/dev/null || cf "(h) the line does not say the last fetch failed: $sec"
   else
     _control_did_not_run "no board worktree after the printed moves, so the FETCH_HEAD of two worktrees cannot be compared"
   fi
@@ -8137,11 +8252,12 @@ ROWS
 # CASE — [f7] SAYS SO WHEN IT DID NOT RUN AND WHEN THERE IS NO TRUNK REF TO READ; IT IS NEVER A SILENT CLEAN.
 #   (a) lib/branch-rev.sh missing, so kit_landed_squash is not defined: the [f7] line carries a ⚠ and says THIS CHECK DID NOT RUN, and the verdict is not clean
 #       (a check nobody made must not read as a pass), where with the library present the same board reads clean;
-#   (b) no `<remote>/<trunk>` ref in the checkout (never fetched, or offline): the line says it is unavailable and skipped, claims no ✓ and carries no ⚠.
+#   (b) no `<remote>/<trunk>` ref in the checkout (never fetched, or offline): the line says it is unavailable and skipped, claims no ✓ and carries no ⚠;
+#   (s) a shallow clone whose history starts after a card's landing: a ⚠ naming the card, no ✓, not clean; one that reaches back past the card's move: ✓.
 # =============================================================================
 case_check_board_f7_says_when_it_did_not_run_and_when_the_trunk_ref_is_absent() {
   cf_reset
-  local L="check-board arm [f7] prints a ⚠ and sets the verdict when lib/branch-rev.sh did not load, and a skipped line with no ✓ and no ⚠ when the trunk ref is absent"
+  local L="check-board arm [f7] prints a ⚠ and sets the verdict when lib/branch-rev.sh did not load or a shallow clone holds no history back to the card's move, and a skipped line with no ✓ and no ⚠ when the trunk ref is absent"
   make_sandbox
   local id="$SB_PREFIX-959" out sec v0 v1 ref
   seed_issue dev_complete "$id" quiet chore "A card in dev_complete/" "feature/$id-quiet"
@@ -8156,6 +8272,25 @@ case_check_board_f7_says_when_it_did_not_run_and_when_the_trunk_ref_is_absent() 
   case "$v1" in *clean*) cf "(a) the verdict still reads clean over a check that did not run: '$v1'" ;; esac
   [ "$v0" != "$v1" ] || cf "(a) the verdict did not move when the check did not run: '$v0'"
   git -C "$SB_WORK" checkout -q -- scripts/lib/branch-rev.sh 2>/dev/null || cp "$REAL_SCRIPTS/lib/branch-rev.sh" "$SB_WORK/scripts/lib/branch-rev.sh"
+  local sh="$SB_TMP/f7-shallow" d want
+  MSG_OK=1 git -C "$SB_WORK" commit -q --no-verify --allow-empty -m "[QA] $id: A card (squash-merge feature/$id-quiet)" >/dev/null 2>&1
+  MSG_OK=1 git -C "$SB_WORK" commit -q --no-verify --allow-empty -m "[PM] a later commit" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (s) the push failed"
+  out="$(cb_run)"; _sec "$out" | grep -F "$id  ⚠" >/dev/null || _fixture_die "${FUNCNAME[0]}: (s) the full clone does not name the landed card"
+  for d in 1 3; do
+    rm -rf "$sh"; git clone -q --depth "$d" "file://$(git -C "$SB_WORK" remote get-url origin)" "$sh" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (s) no shallow clone"
+    out="$( cd "$sh" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh --full 2>&1 )"; sec="$(_sec "$out")"
+    printf '%s\n' "$sec" | grep -F "$id" >/dev/null || cf "(s) a depth-$d clone does not name the card it could not look up: $sec"
+    printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(s) a depth-$d clone claims a ✓ over a card that landed: $sec"
+    case "$(printf '%s\n' "$out" | grep '^── board-drift:')" in *clean*) cf "(s) a depth-$d clone reads clean over a card that landed" ;; esac
+  done
+  printf 'x\n' >> "$SB_WORK/progress/dev_complete/$id-quiet.md"
+  git -C "$SB_WORK" mv "progress/dev_complete/$id-quiet.md" "progress/dev_complete/$id-moved.md" >/dev/null 2>&1; sbcommit -qam "[Dev] $id: handed over again" >/dev/null 2>&1
+  MSG_OK=1 git -C "$SB_WORK" commit -q --no-verify --allow-empty -m "[PM] another" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  rm -rf "$sh"; git clone -q --depth 3 "file://$(git -C "$SB_WORK" remote get-url origin)" "$sh" >/dev/null 2>&1
+  [ -s "$sh/.git/shallow" ] || _fixture_die "${FUNCNAME[0]}: (s) the depth-3 clone is not shallow"
+  sec="$(_sec "$( cd "$sh" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh --full 2>&1 )")"
+  printf '%s\n' "$sec" | grep -F '✓' >/dev/null || cf "(s control) a shallow clone that holds the card's move and all after it does not read clean: $sec"
   for ref in "refs/remotes/origin/$SB_TRUNK"; do git -C "$SB_WORK" update-ref -d "$ref" >/dev/null 2>&1; done
   out="$(cb_run)"; sec="$(_sec "$out")"
   printf '%s\n' "$sec" | grep -F 'skipped' >/dev/null || cf "(b) with no origin/$SB_TRUNK ref the [f7] line does not say it was skipped: ${sec:-no section}"
