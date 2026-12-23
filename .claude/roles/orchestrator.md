@@ -22,13 +22,11 @@ ships blank, unratified until they do it. *An unratified ladder is a habit with 
 Fill it with `scripts/set-models.sh` (what it writes: [`process/contracts/model-provisioning-seam.md`](../../process/contracts/model-provisioning-seam.md)).
 The worker role docs point here and hold no table of their own; nor does this one.
 
-> The pins, not the table, are a starting position. The leaf-worker definitions in
-> [`.claude/agents/`](../agents/) pin a model and an effort in frontmatter — that is the
-> seed default; as shipped they are bare aliases (`opus`), which the vendor moves, so re-ratify when the model under one changes (`process/doctrine/model-provisioning.md` § A, item 6) or pin a full model id with `set-models.sh`. Fill the ladder to match those pins, and change both in the same commit if
-> you change either: *a table that disagrees with the pins is worse than no table.* Those pins are
-> a vendor's product names and go stale on the vendor's schedule with nothing in the kit to detect
-> it; *when you are deciding whether to re-provision them*, the carve-out and its reasoning are in
-> `process/EXTRACTION.md` § 1, the COPY table's `.claude/agents/` row.
+> The leaf-worker definitions in [`.claude/agents/`](../agents/) pin a model and an effort in frontmatter. As shipped
+> the model is `inherit`, the session's own, because the kit names no vendor's model. Choose each class's by its tier
+> (`process/doctrine/model-provisioning.md` § B.2) and write it with `set-models.sh`, which changes the row and the pin
+> together: *a table that disagrees with the pins is worse than no table.* A name you write goes stale on the vendor's
+> schedule with nothing in the kit to detect it: re-ratify when the model under it changes (same file, § A, item 6), or write a full model id: an alias is the vendor's to move.
 
 Standing riders, binding wherever this ladder is cited. These travel with the kit and are
 not per-project choices:

@@ -2,7 +2,7 @@
 name: refactorer-worker
 description: Behavior-preserving code-health work wearing the Refactorer hat — audit, move planning, safety-net check, then the ordered moves. A leaf worker: it never spawns another agent.
 tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop, Skill
-model: opus
+model: inherit
 effort: high
 ---
 

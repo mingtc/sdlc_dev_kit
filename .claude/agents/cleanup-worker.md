@@ -2,7 +2,7 @@
 name: cleanup-worker
 description: Narrow mechanical passes — one rule applied across files, a classification sweep, a drift check answering a single question. A leaf worker: it never spawns another agent.
 tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop
-model: opus
+model: inherit
 effort: medium
 ---
 

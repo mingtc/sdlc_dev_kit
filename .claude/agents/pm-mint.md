@@ -2,7 +2,7 @@
 name: pm-mint
 description: Mints PRDs and issues wearing the PM hat — problem, scope, and testable AC written so every downstream Dev and QA worker pays less. A leaf worker: it never spawns another agent and never implements.
 tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop, Skill
-model: opus
+model: inherit
 effort: high
 ---
 

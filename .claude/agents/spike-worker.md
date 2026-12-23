@@ -2,7 +2,7 @@
 name: spike-worker
 description: Time-boxed investigation — probe an external surface or an unknown, answer the question with evidence, ship findings rather than a feature. A leaf worker: it never spawns another agent.
 tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop, Skill
-model: opus
+model: inherit
 effort: high
 ---
 
