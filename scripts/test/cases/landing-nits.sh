@@ -328,6 +328,55 @@ case_the_verdict_table_reader_skips_an_aligned_separator_and_a_header_in_any_cas
 }
 
 # =============================================================================
+# CASE — A VERDICT ROW A READER OF THE CARD SEES IS READ: INDENTED, OR WITHOUT ITS OUTER PIPE.
+# kit_qa_verdict_rows took a line as a row only with `|` in column 1, so ` | AC1 | FAIL_AC | …` beside a PASS row was dropped and the
+# table landed. Rows, each a FAIL row added below a passing table, through kit_qa_verdict_check:
+#   (a) indented by one and by three spaces, (b) with no opening `|`: refused as a FAIL row;
+#   (c) CONTROLS, still accepted: the same line indented by four spaces (code), after a blank line without an opening `|`, inside a
+#       comment line right below the table, and a line of prose with a `|` above the table;
+#   (d) a table written with no outer pipes at all is read row for row (its AC1 PASS accepts it).
+# =============================================================================
+case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
+  cf_reset
+  local L="kit_qa_verdict_check refuses a FAIL row indented by one or three spaces, or written without its opening pipe, reads a table with no outer pipes, and does not read a line of code, prose or a comment as a row"
+  make_sandbox
+  local id="$SB_PREFIX-786" f c="$SB_TMP/ri.md" n=0 out rc x tail='| test | ARCHIVE.md:1 "condensed index of completed issues" |'
+  seed_issue dev_complete "$id" rows chore "Rows as a reader sees them" "feature/$id-work"
+  f="$SB_WORK/progress/dev_complete/$id-rows.md"
+  publish_sandbox
+  _ri_gate() {
+    n=$((n + 1)); rc=0
+    out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/ri-rec-$n" bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_check "$@"' _ "$c" "$id" "$SB_WORK" HEAD 2>&1 )" || rc=$?
+  }
+  _ri_below() {   # <line> — the seeded card with <line> right below its shadow-check row
+    LINE="$1" perl -0pe 's/^(\| shadow-check [^\n]*\n)/$1$ENV{LINE}\n/m' "$f" > "$c"
+    cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[1]}: nothing was planted below the shadow-check row"
+    _ri_gate
+  }
+  cp "$f" "$c"; _ri_gate
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the seeded table does not pass, so no row measures its subject: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for x in " | AC1 | FAIL_AC $tail" "   | AC1 | FAIL_AC $tail" "AC1 | FAIL_AC $tail" "  AC1 | FAIL_AC $tail"; do
+    _ri_below "$x"
+    [ "$rc" -ne 0 ] || cf "(a/b) the table with the row [$(printf '%s' "$x" | cut -c1-24)] PASSED the gate"
+    case "$out" in *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(a/b) the row [$(printf '%s' "$x" | cut -c1-24)] is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  done
+  for x in "    | AC1 | FAIL_AC $tail" $'\n'"AC1 | FAIL_AC $tail" "<!-- AC1 | FAIL_AC $tail -->"; do
+    _ri_below "$x"
+    [ "$rc" -eq 0 ] || cf "(c) a line that is no table row [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
+  perl -0pe 's/^(## QA Verdict[ \t]*\n)/$1\nA kind is one of test | file:line.\n/m' "$f" > "$c"
+  cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[0]}: (c) the prose line was not planted"
+  _ri_gate
+  [ "$rc" -eq 0 ] || cf "(c) a line of prose with a pipe above the table is read as a row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  perl -ne 'if (/^## /) { $q = /^## QA Verdict\s*$/ } if ($q && /^\|/) { s/^\|\s*//; s/\s*\|\s*$/\n/ } print' "$f" > "$c"
+  grep -E '^AC1 \| PASS ' "$c" >/dev/null || _fixture_die "${FUNCNAME[0]}: (d) the table did not lose its outer pipes"
+  _ri_gate
+  [ "$rc" -eq 0 ] || cf "(d) a table with no outer pipes is not read: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — verify.sh DOES NOT SAY "NOTHING WAS MEASURED" OF A GATE THAT PRINTED ITS OWN RESULTS.
 # Any gate exit of 126 or 127 was reported as "the command never executed; NOTHING was measured", including a gate that ran, printed
 # "3 checks run" and then met a missing inner tool. The line now says that the gate, or a command inside it, could not be executed, and

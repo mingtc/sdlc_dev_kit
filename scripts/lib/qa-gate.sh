@@ -1285,14 +1285,22 @@ $KIT_GATE_PREP_TAIL"
   esac
 }
 
-# kit_qa_verdict_rows <card-file> — the '## QA Verdict' table's data rows, one per line: the
-# section's '|' lines without the header row (its first cell 'AC id', any case) and without a row whose EVERY cell is a
+# kit_qa_verdict_rows <card-file> — the '## QA Verdict' table's data rows, one per line, each printed from its first '|': a row a
+# reader of the rendered card sees as one is read. That is a '|' line indented by up to three spaces, and, in a table (below a '|'
+# line or a separator row, up to a blank line, a line indented by four or a tab, or a heading, quote, list, fence or comment), a
+# line that holds a '|' and does not open with one, printed with the '|' it lacks. Without the header row (its first cell 'AC id', any case) and without a row whose EVERY cell is a
 # separator (':?-+:?', so an aligned '|:---|:---:|' too) or blank. A row with anything else in it is a data row, its id cell
 # a lone '-' included: a filter on the first cell alone dropped a FAIL row whose id was '-', unread. Empty when the card has
 # no such section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
 kit_qa_verdict_rows() {
   LC_ALL=C awk '/^## QA Verdict[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$1" \
-    | { grep -E '^\|' || true; } \
+    | LC_ALL=C awk '
+      { b = $0; gsub(/\\[|]/, "x", b); row = 0 }
+      /^ ? ? ?[|]/ { row = 1; t = 1 }
+      !row && b ~ /^ ? ? ?:?-+:?[ \t]*([|][ \t]*:?-+:?[ \t]*)+[|]?[ \t\r]*$/ { t = 1; next }
+      !row && (/^[ \t\r]*$/ || /^(    | ? ? ?\t)/ || /^ ? ? ?(#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t]|```|~~~|<!--)/) { t = 0 }
+      !row && t && b ~ /[|]/ { row = 1; sub(/^ */, "| ") }
+      row { sub(/^ +/, ""); print }' \
     | LC_ALL=C awk '{
         s = $0; gsub(/\\[|]/, "x", s); n = split(s, c, "|"); last = n
         if (c[n] ~ /^[[:space:]]*$/) last = n - 1
@@ -1661,8 +1669,8 @@ kit_qa_verdict_check() {
 
   if [ -n "$_qav_evidence_bad" ]; then
     local _qav_malformed_next=""
-    [ -z "$_qav_artifact_malformed" ] || _qav_malformed_next="for an artifact row, write each file as '<path> <full blob sha>' (git rev-parse origin/<trunk>:<path>) and put any note in double quotes, which the gate does not read; "
-    [ -z "$_qav_ruling_malformed" ] || _qav_malformed_next="${_qav_malformed_next}for a ruling row, write the question file as '<question file> <full blob sha>' (git rev-parse origin/<trunk>:<path>); "
+    [ -z "$_qav_artifact_malformed" ] || _qav_malformed_next="for an artifact row, write each file as '<path> <full blob sha>' (git rev-parse ${KWT_REMOTE:-origin}/<trunk>:<path>) and put any note in double quotes, which the gate does not read; "
+    [ -z "$_qav_ruling_malformed" ] || _qav_malformed_next="${_qav_malformed_next}for a ruling row, write the question file as '<question file> <full blob sha>' (git rev-parse ${KWT_REMOTE:-origin}/<trunk>:<path>); "
     kit_refuse 1 qa-verdict-evidence-missing \
       "Error: ${issue_id}'s QA Verdict table has row(s) with no usable evidence: ${_qav_evidence_bad}" \
       "       A PASS needs an evidence kind from ${_qav_kinds// /|}, and a real" \
@@ -1682,8 +1690,8 @@ kit_qa_verdict_check() {
 
   if [ -n "$_qav_unresolved" ]; then
     local _qav_artifact_next=""
-    [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse origin/<trunk>:<path>, all forty characters. "
-    [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the question is a file scripts/ask.sh wrote in the channel PROJECT.md declares, its \`**Parks card:**\` line names this card (a file holding several questions is read one block at a time), the principal's answer is the closed \`**Answer (<date>, <who>):**\` block below that question's own \`**To answer:**\` line, with text in it and not the placeholder, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse origin/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). A channel that is one file holds no ruling (every answer is added at the end of it, so none is tied to its question): the project's owner declares a directory in PROJECT.md (dev/questions/, one file per question). A file that holds more than one question is refused in any channel (an answer added at its end is read as the last question's): split it, one question per file, each with its own answer below its own \`**To answer:**\` line, then cite the file for this card. "
+    [ -z "$_qav_artifact_bad" ] || _qav_artifact_next="For an artifact row, commit the artefact on the trunk first (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), then paste its blob sha from git rev-parse ${KWT_REMOTE:-origin}/<trunk>:<path>, all forty characters. "
+    [ -z "$_qav_ruling_bad" ] || _qav_artifact_next="${_qav_artifact_next}A ruling row cites a question that is ON THE TRUNK, at the blob you name: the question is a file scripts/ask.sh wrote in the channel PROJECT.md declares, its \`**Parks card:**\` line names this card (a file holding several questions is read one block at a time), the principal's answer is the closed \`**Answer (<date>, <who>):**\` block below that question's own \`**To answer:**\` line, with text in it and not the placeholder, and the answered file is committed on the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>) before its sha is pasted from git rev-parse ${KWT_REMOTE:-origin}/<trunk>:<path>. A question only the branch holds, or one edited after the row named it, is not read; an unanswered question is not a ruling (the card stays in blocked/ until it is answered). A channel that is one file holds no ruling (every answer is added at the end of it, so none is tied to its question): the project's owner declares a directory in PROJECT.md (dev/questions/, one file per question). A file that holds more than one question is refused in any channel (an answer added at its end is read as the last question's): split it, one question per file, each with its own answer below its own \`**To answer:**\` line, then cite the file for this card. "
     # A v2 question (process/contracts/ask.md § 5a): each reason its own sentence, since each routes to a different act.
     [ -z "$_qav_ruling_open" ] || _qav_artifact_next="${_qav_artifact_next}A point a card parks is ruled by its own \`P<n>:\` line in the answer block ask.sh wrote at the end of the file: until the principal fills that line, the card stays in blocked/. "
     [ -z "$_qav_ruling_habit" ] || _qav_artifact_next="${_qav_artifact_next}The principal fills the answer block above, the one ask.sh wrote, whose header names the question's id; an appended block without the id is not read. Move the answer into that block's \`P<n>:\` lines, land the file, and cite its new sha. "

@@ -4896,6 +4896,13 @@ case_a_design_pin_must_be_a_commit_the_trunk_holds_at_landing_and_a_local_only_p
   _dm_hook_rows() { rc=0; out="$( bash "$hook" "$id" dev_complete qa_complete QA "$card" "$SB_WORK" "$trunk" 2>&1 </dev/null )" || rc=$?; }
   _dm_hook_rows
   [ "$rc" -eq 0 ] || cf "(a) a pin on the trunk is refused (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # (a2) the design row indented by two spaces is the same table row, as the QA gate reads it
+  perl -pi -e 's/^(\| AC2 \|)/  $1/' "$card"; grep -E '^  \| AC2 \|' "$card" >/dev/null || _fixture_die "${FUNCNAME[0]}: (a2) the AC2 row was not indented"
+  _dm_land "the design row indented"
+  trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+  _dm_hook_rows
+  [ "$rc" -eq 0 ] || cf "(a2) a design row indented by two spaces is not read (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  perl -pi -e 's/^  (\| AC2 \|)/$1/' "$card"
   PIN="$P" NEW="$Q" perl -0pi -e 's/\@$ENV{PIN}/\@$ENV{NEW}/g' "$card"
   _dm_land "the card re-pinned to a local-only commit"
   trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"

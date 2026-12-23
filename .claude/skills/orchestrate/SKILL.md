@@ -144,7 +144,7 @@ Per issue:
    The verdict is read from the card, not from the leg's reply. Before acting on or recording any QA reply
    (direct-to-trunk cards included), fetch the trunk and run `./scripts/read-verdict.sh <PREFIX>-NNN`: it prints
    the card's column, each row's verdict and whether the landing gate would accept the table. A deferred PASS
-   reads `would REFUSE`: its evidence is on its branch and the gate reads the trunk, so that is expected until the
+   reads `would REFUSE`, since its code is on its branch; its `note:` line says whether that is expected until the
    landing merges. The committed table is the verdict; a disagreement goes in the run report.
 4. Discovered tech-debt or todos → file it (a subtask if this is decomposition) and surface
    it; never halt for it (role doc § Discovered tech-debt).

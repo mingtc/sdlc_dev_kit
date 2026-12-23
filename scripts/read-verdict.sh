@@ -12,11 +12,12 @@
 # kit_qa_verdict_check's own verdict on that card at that tip — the verdict half of what a move to
 # qa_complete/ runs (the move then also runs the AC-drift check, which this does not): one
 # 'landing gate:' line, and on a REFUSE up to three lines of the gate's message; each HUMAN_NEEDED row adds a
-# 'waiting on a human:' line naming the question it cites, since that REFUSE is a wait, not a defect. A card in
-# 'dev_complete/' whose REFUSE is an evidence pointer or quote that does not resolve on the trunk also
-# gets a note: a deferred landing's evidence lives on its branch, which this never reads, so that
-# REFUSE is expected until the landing merges. A card in any other column gets the same note when its
-# `branch:` resolves (lib/branch-rev.sh) and is not merged into the trunk tip; a merged branch, or none, gets none.
+# 'waiting on a human:' line naming the question it cites, since that REFUSE is a wait, not a defect. A card
+# whose REFUSE is an evidence pointer or quote that does not resolve on the trunk, and whose `branch:` resolves
+# (lib/branch-rev.sh) and is not merged into the trunk tip, also gets a note. The table is read a second time as the
+# landing reads it (code at the branch, records at the trunk): accepted there, the REFUSE is expected until the landing
+# merges; refused there too, the note says so and names --branch. A merged branch, or none, gets no note; a card in
+# 'dev_complete/' whose branch does not resolve here gets one that says it could not be read.
 # It writes no board change, in either mode. The gate's would-REFUSE writes no record, with or without
 # --check; the script's own refusals (exit 1) leave the usual refusal record.
 #
@@ -112,7 +113,7 @@ if [ "$rc" -ne 0 ]; then
   # kit-route: git remote set-head => the operator's act, named so in this Next:
   kit_refuse 1 trunk-unreadable \
     "Error: ${ID}'s card cannot be read: no remote-tracking trunk ref resolves in this repository." \
-    "Next: run it from inside the project's git checkout; if the remote has no HEAD, setting the trunk once (git remote set-head origin <your-trunk>) is the operator's act: file it through ./scripts/ask.sh and carry on; then  git fetch origin <your-trunk>."
+    "Next: run it from inside the project's git checkout, after  git fetch ${KWT_REMOTE:-origin} <your-trunk>  (the remote is '${KWT_REMOTE:-origin}'; KWT_REMOTE in the environment names another). If the remote then has no HEAD here, setting the trunk once (git remote set-head ${KWT_REMOTE:-origin} <your-trunk>) is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
 fi
 TIP="$(git -C "$ROOT" rev-parse --verify --quiet "refs/remotes/${TRUNK_REF}^{commit}")"  # card-read-exempt: the trunk, not a card branch
 
@@ -225,15 +226,23 @@ else
       case "$cls" in qa-verdict-pointer-unresolved|qa-verdict-quote-not-found) ;; *) deferred_rule=0 ;; esac
     done
   fi
-  if [ "$COLUMN" = "dev_complete" ] && [ "$deferred_rule" -eq 1 ]; then
-    echo "note: ${ID} is in dev_complete/. A deferred landing's evidence is on its branch, not on ${TRUNK_REF}, so this REFUSE is expected until the landing merges."
-  elif [ "$deferred_rule" -eq 1 ]; then
-    # Any other column (a card parked in blocked/, say) whose branch resolves and is not merged is the same case: code its
-    # rows cite is on that branch, which this never reads. A branch already merged, or none, gets no note: the REFUSE is real.
+  if [ "$deferred_rule" -eq 1 ]; then
+    # The REFUSE is the wait for a merge only when the landing's own read of this table (code at the branch, records at the trunk)
+    # accepts it: a record only the branch holds, or a line the branch does not have, is refused at the landing too.
     _rv_branch="$(kit_card_field "$CARD" branch)"
-    if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_branch" "${TRUNK_REF%%/*}")" \
-       && ! git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null; then
-      echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. Code its rows cite is on that branch, which this never reads, so this REFUSE is expected until the landing merges."
+    if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_branch" "${TRUNK_REF%%/*}")"; then
+      if git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null; then
+        :   # merged (or no commit of its own): nothing is waiting, the REFUSE is real
+      elif ( KIT_PROGRESS_DIR="$SCRATCH/rec-landing" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$(git -C "$ROOT" rev-parse "${_rv_ref}^{commit}")" "$TIP" ) >/dev/null 2>&1; then
+        echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. The code its rows cite is on its branch, and read as the landing reads it the table is accepted, so this REFUSE is expected until the landing merges."
+      else
+        _rv_show="${_rv_ref#refs/heads/}"; _rv_show="${_rv_show#refs/remotes/}"
+        echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}, but the landing would refuse this table too: it reads code at the branch and every other path (evidence, a doc) at the trunk. See why with  ./scripts/read-verdict.sh --branch=${_rv_show} ${ID}"
+      fi
+    elif [ "$COLUMN" = "dev_complete" ]; then
+      case "$_rv_branch" in ''|n/a|null) ;; *)
+        echo "note: ${ID} is in dev_complete/ and its branch ${_rv_branch} is in no local or fetched ref here, so whether the landing would accept this table was not read: git fetch ${TRUNK_REF%%/*} and re-run." ;;
+      esac
     fi
   fi
   if [ "$CHECK" -eq 1 ]; then

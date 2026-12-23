@@ -97,19 +97,31 @@ def card_text(repo, trunk, card_id):
 
 def split_cells(ln):
     cells = re.split(r'(?<!\\)\|', ln.strip())
-    return [c.strip().replace('\\|', '|') for c in cells[1:-1]]
+    if cells and not cells[0].strip():
+        cells = cells[1:]
+    if cells and not cells[-1].strip():
+        cells = cells[:-1]
+    return [c.strip().replace('\\|', '|') for c in cells]
 
 
 def verdict_rows(text):
     """[[cell, ...]] of the data rows of the card's `## QA Verdict` table."""
-    out, on = [], False
+    # The rows lib/qa-gate.sh kit_qa_verdict_rows reads, by its rule: a `|` line indented by up to three spaces, and in a table a line
+    # with a `|` it does not open with.
+    out, on, table = [], False, False
     for ln in text.splitlines():
         if re.match(r'^## QA Verdict\s*$', ln):
             on = True
             continue
         if on and ln.startswith('## '):
             break
-        if on and ln.startswith('|'):
+        bare = ln.replace('\\|', 'x')
+        row = bool(re.match(r' {0,3}\|', ln))
+        if row or re.match(r' {0,3}:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?\s*$', bare):
+            table = True
+        elif not ln.strip() or re.match(r'    | {0,3}(\t|#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t]|```|~~~|<!--)', ln):
+            table = False
+        if on and (row or (table and '|' in bare)):
             cells = split_cells(ln)
             if cells and not re.match(r'^(AC id|-+)$', cells[0].replace(':', '')):
                 out.append(cells)
