@@ -789,7 +789,7 @@ _bp_reopen_pairs() {
 # Neither is recorded for a landing.
 # CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a reopen relationship
 # in words the vocabulary does not cover, or more than 60 characters from the id it names; a direction a
-# sentence states some other way than the cues above, or past a stop after a sentence `_bp_sentences` takes to be about something else ("The new hours supersede the old ones. They were in D-04."); a stamp that is present but false; a Ruling change whose
+# sentence states some other way than the cues above, or past a stop after a sentence `_bp_sentences` takes to be about something else ("The new hours supersede the old ones. They were in D-04."), or a second id past an abbreviation ("Supersedes D-03 and the U.S. Format of D-04." names D-03); a stamp that is present but false; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
 kit_bp_register_shape() {
