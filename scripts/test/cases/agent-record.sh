@@ -1102,7 +1102,7 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
 #       (f3) the same verdict by B: lands; (f4) as (f2) with no ps: agent-check-unrunnable;
 #   (h) Claude in one pane and a person in another, whose nearest process is the server both run in: lands, (h2) either way round; (h3) the process BENEATH Claude's: agent-check-unrunnable;
 #   (i) one Claude, a second agent's variable set for the code alone: refused, (i2) or for the verdict alone; (i3) with no ps: agent-check-unrunnable; (i4) Codex started by that Claude, in a process of its own: lands;
-#   (k) Claude's code, and the verdict by an older tool Claude started, which has no variable of its own and so carries Claude's: agent-check-unrunnable, waivable, (k2) either way round (k3) with --unchecked it lands; (k4) one process: refused;
+#   (k) Claude's code, and the verdict by an older tool Claude started, which has no variable of its own and so carries Claude's: agent-check-unrunnable, waivable, (k2) either way round (k3) with --unchecked it lands; (k4) one process: refused; (k5), (k6) a process recorded for one of the two alone: agent-check-unrunnable;
 #   (a-generic) a variable any program may set (AGENT_SESSION_ID) names no session;
 #   (g) no variable and no ps: the refusal does not say to wait ten minutes, nor to copy Claude's settings; (g2) ps answers and the session is young: it says ten minutes; (g3) a Claude session: it names the settings.
 # =============================================================================
@@ -1158,6 +1158,8 @@ case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_ways_of_nam
   _tv_card 917 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$M" -; _mk_land k cannot; _mk_says k "one was made inside the other's process"; _mk_land k3 lands --unchecked "a tool with no variable reviewed it"; teardown
   _tv_card 918 "CLAUDE_CODE_SESSION_ID=c1" "$M" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land k2 cannot; teardown
   _tv_card 919 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land k4 same; teardown
+  _tv_card 920 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land k5 cannot; _mk_says k5 "whose session id code commit"; teardown
+  _tv_card 921 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land k6 cannot; teardown
   _tv_card 909 "" nops - "" nops -; _mk_land g cannot; _mk_says g "KIT_SESSION_ID"
   case "$MK_OUT" in *"ten minutes"*|*settings.json*) cf "(g) with no ps and no Claude session the Next advises ten minutes or Claude's settings: $(printf '%s' "$MK_OUT" | grep '^Next' | cut -c1-300)" ;; esac
   KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$A" _mk_land g2 cannot; _mk_says g2 "ten minutes"

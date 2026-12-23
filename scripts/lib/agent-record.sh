@@ -199,7 +199,7 @@ _kit_agent_ids_for() {
     vk=""; ck=""
     if [ "$vn" = process ]; then vk="${vi#*session=}"; else case "$vb" in *$'\n'key=*) vk="${vb#*$'\n'key=}"; vk="${vk%%$'\n'*}" ;; esac; fi
     if [ "$cn" = process ]; then ck="${id#*session=}"; else case "$cb" in *$'\n'key=*) ck="${cb#*$'\n'key=}"; ck="${ck%%$'\n'*}" ;; esac; fi
-    [ "$vi" != "$id" ] || { [ -n "$vk" ] && [ -n "$ck" ] && [ "$vk" != "$ck" ]; } || continue   # one name, and no second process seen: the match above stands
+    [ "$vi" != "$id" ] || [ "$vk" != "$ck" ] || continue   # one name, and one process or none at all: the match above stands. A process for one of the two alone tells nothing
     if [ -z "$vk" ] || [ -z "$ck" ]; then untold="untold no process is recorded for one of them"; continue; fi
     [ "$vk" != "$ck" ] || { printf '%s\n' "$vi"; return 0; }
     [ "$vn" != "$cn" ] || [ "$vi" = "$id" ] || continue
@@ -431,8 +431,8 @@ _kit_agent_route() {
     who="a fresh session, or a terminal in this clone, that made none of these commits${cross:+ (not one the same editor or server process runs)}"
   elif [ -n "$own" ] && { [ -n "$own0" ] || [ -z "$proc$kit" ]; }; then
     cross="$proc$kit"
-    who="a fresh session of the agent that made code commit ${own0%% *}, with KIT_SESSION_ID unset, as it was for that commit${cross:+ (not one the same editor or server process runs)},"
-    [ -n "$own0" ] || who="a fresh session of the agent that made code commit $own, with KIT_SESSION_ID unset, as it was for that commit, or, once it has run ten minutes, a terminal in this clone that made none of these commits (not one the same editor or server process runs),"
+    who="a fresh session of the agent whose session id code commit ${own0%% *} carries (a tool started inside it can carry the same id), with KIT_SESSION_ID unset, as it was for that commit${cross:+ (not one the same editor or server process runs)},"
+    [ -n "$own0" ] || who="a fresh session of the agent whose session id code commit $own carries (a tool started inside it can carry the same id), with KIT_SESSION_ID unset, as it was for that commit, or, once it has run ten minutes, a terminal in this clone that made none of these commits (not one the same editor or server process runs),"
   else
     cross="$proc$own"
     who="a fresh session, or a terminal in this clone, that made none of these commits${cross:+ (not one the same editor or server process runs)}${kit:+, with a KIT_SESSION_ID of its own,}"
