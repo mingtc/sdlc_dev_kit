@@ -658,12 +658,18 @@ _rc_fm="$(git -C "$CALLER_ROOT" config --bool core.fileMode 2>/dev/null || echo 
 _rc_mode_of() {   # <repo> <tree-ish> <rel> — the mode that tree records for <rel>, or nothing
   local m; m="$(git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null)"; printf '%s' "${m%% *}"
 }
+UNBIT=()   # the paths whose executable bit this call takes off the trunk: named after the landing, never in silence
 _rc_want_mode() {   # <rel> — prints 100755 or 100644 when the caller changed the bit (or the trunk lacks the file), else nothing
   local c h
   if [ "$_rc_fm" = false ]; then
     c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
     [ "$c" = 100755 ] || c=100644
-  elif [ -x "$CALLER_ROOT/$1" ]; then c=100755; else c=100644; fi
+  elif [ -x "$CALLER_ROOT/$1" ]; then c=100755
+  else
+    # A bit staged and not yet on the file (`git add --chmod=+x`, the spelling the kit's refusals print) is a bit the caller set.
+    c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
+    [ "$c" = 100755 ] && [ "$(_rc_mode_of "$CALLER_ROOT" HEAD "$1")" != 100755 ] || c=100644
+  fi
   if [ ! -e "$KWT/$1" ] && [ ! -L "$KWT/$1" ]; then printf '%s' "$c"; return 0; fi
   h="$(_rc_mode_of "$CALLER_ROOT" "${BASE:-HEAD}" "$1")"
   case "$h" in 100644|100755) [ "$c" = "$h" ] || printf '%s' "$c" ;; esac
@@ -681,6 +687,7 @@ for rel in "${PATHS[@]}"; do
     if [ ! -e "$dst" ] && [ ! -L "$dst" ]; then CREATED+=("$rel"); fi
     CHANGED+=("$rel")   # before the copy, so a copy that dies half-way is undone with the rest
     _rc_x=""; case "$want" in 100755) _rc_x=+x ;; 100644) _rc_x=-x ;; esac
+    [ "$_rc_x" != -x ] || [ "$(_rc_mode_of "$KWT" HEAD "$rel")" != 100755 ] || UNBIT+=("$rel")
     if ! { mkdir -p "$(dirname "$dst")" && cp "$src" "$dst" && { [ -z "$_rc_x" ] || chmod "$_rc_x" "$dst"; } \
            && git -C "$KWT" add -- "$rel" \
            && { [ -z "$_rc_x" ] || GIT_LITERAL_PATHSPECS=1 git -C "$KWT" update-index --chmod="$_rc_x" -- "$rel"; }; }; then
@@ -728,6 +735,9 @@ SHA=$(git -C "$KWT" rev-parse --short HEAD)
 echo "Commit: ${SHA} — made locally in the kanban worktree; publishing to the trunk next."
 echo "Paths:  ${CHANGED[*]}"
 [ ${#DELETED[@]} -eq 0 ] || echo "Deleted: ${DELETED[*]}"
+for rel in ${UNBIT[@]+"${UNBIT[@]}"}; do
+  echo "Note: $rel LOSES ITS EXECUTABLE BIT on ${DEFAULT_BRANCH} (100755 there, 100644 in this checkout). If you did not mean that, put it back from a checkout at ${DEFAULT_BRANCH}'s new tip:  git add --chmod=+x $(kwt__sq "$rel")  then this script again with the same path."
+done
 
 # A push failure AFTER the local commit is FATAL, same as move-issue.sh: propagate it rather
 # than reporting success on a commit that never reached the remote.

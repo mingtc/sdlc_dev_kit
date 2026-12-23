@@ -608,7 +608,7 @@ review leg, `LEG_ABORTED` for a Dev leg. In a free-text report, "awaiting comple
 
 **What this does not catch.** The runner checks that a claim is typed and shaped like its proof, not that
 the command ran or the quote is there. For a PASS that reaches the trunk, the landing gate resolves each
-`test`/`file:line` row's pointer and quote, code at the branch and a record at the trunk; nothing resolves a claim that never
+`test`/`file:line` row's pointer and quote, code at the branch, a record at the trunk first; nothing resolves a claim that never
 reaches a `## QA Verdict` row.
 
 ### The direct-to-trunk lite variant (docs / process / metadata issues)

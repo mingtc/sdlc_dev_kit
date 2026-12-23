@@ -1380,8 +1380,8 @@ _kit_mod_role_tags() {
 # opens with `[<tag>] `. check-board's [e] judges every trunk commit against the role set as it is NOW, so a
 # role that history uses cannot leave the set without the board reporting drift.
 _kit_mod_history_uses_role() {
-  local refs="HEAD" subjects
-  git -C "$KIT_MOD_ROOT" rev-parse --verify --quiet "refs/remotes/origin/HEAD" >/dev/null 2>&1 && refs="$refs refs/remotes/origin/HEAD"   # card-read-exempt: the trunk's ref, not a card's branch
+  local refs="HEAD" subjects remote="${KWT_REMOTE:-origin}"
+  git -C "$KIT_MOD_ROOT" rev-parse --verify --quiet "refs/remotes/$remote/HEAD" >/dev/null 2>&1 && refs="$refs refs/remotes/$remote/HEAD"   # card-read-exempt: the trunk's ref, not a card's branch
   # shellcheck disable=SC2086
   subjects="$(git -C "$KIT_MOD_ROOT" log --format=%s $refs 2>/dev/null || true)"
   # The tag opens the subject, as the commit hook and the board read it; a tag named in the middle of one does not count.

@@ -4933,6 +4933,22 @@ case_a_design_pin_must_be_a_commit_the_trunk_holds_at_landing_and_a_local_only_p
   _dm_hook_rows() { rc=0; out="$( bash "$hook" "$id" dev_complete qa_complete QA "$card" "$SB_WORK" "$trunk" 2>&1 </dev/null )" || rc=$?; }
   _dm_hook_rows
   [ "$rc" -eq 0 ] || cf "(a) a pin on the trunk is refused (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # (a2) the design row indented by two spaces is the same table row, as the QA gate reads it
+  perl -pi -e 's/^(\| AC2 \|)/  $1/' "$card"; grep -E '^  \| AC2 \|' "$card" >/dev/null || _fixture_die "${FUNCNAME[0]}: (a2) the AC2 row was not indented"
+  _dm_land "the design row indented"
+  trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+  _dm_hook_rows
+  [ "$rc" -eq 0 ] || cf "(a2) a design row indented by two spaces is not read (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  perl -pi -e 's/^  (\| AC2 \|)/$1/' "$card"
+  # (a3) the row reader, by its rows: a block below the table ends it, an inline tag and an id of a lone `-` are still rows, as the QA gate reads them
+  local rd="import sys; sys.path.insert(0, sys.argv[1]); from importlib import import_module as m; print(' '.join(r[0] for r in m('check-design-cell').verdict_rows(sys.stdin.read())))" b v
+  local head=$'## QA Verdict\n\n| AC id | Verdict | Evidence kind | Pointer |\n|---|---|---|---|\n| AC1 | PASS | test | x |\n'
+  for b in $'<details>\nrun.sh | tee x\n</details>=AC1' $'---\nkinds: test | design=AC1' $'```\nname | value\n--- | ---\nAC9 | PASS\n```=AC1' $'<b>AC2</b> | PASS | design | x=AC1 <b>AC2</b>' $'| - | FAIL_AC | test | x |=AC1 -'; do
+    v="$(printf '%s%s\n' "$head" "${b%=*}" | PYTHONDONTWRITEBYTECODE=1 python3 -c "$rd" "$SB_WORK/scripts/design" 2>&1)"
+    [ "$v" = "${b##*=}" ] || cf "(a3) below the table, [$(printf '%s' "${b%=*}" | tr '\n' '~' | cut -c1-24)] reads the rows [$v], want [${b##*=}]"
+    v="$(printf '%s%s\n' "$head" "${b%=*}" > "$SB_TMP/a3.md"; cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_rows "$1"' _ "$SB_TMP/a3.md" | sed 's/^| *//; s/ *|.*//' | tr '\n' ' ')"
+    [ "${v% }" = "${b##*=}" ] || cf "(a3) the QA gate reads the rows [${v% }] there, want [${b##*=}]"
+  done
   PIN="$P" NEW="$Q" perl -0pi -e 's/\@$ENV{PIN}/\@$ENV{NEW}/g' "$card"
   _dm_land "the card re-pinned to a local-only commit"
   trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"

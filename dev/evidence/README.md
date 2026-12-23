@@ -35,8 +35,8 @@ A file is committed in one place, by Dev or the project's tooling, and which pla
 - **A file is never edited after a verdict cites it.** A changed render is a new file, cited from that AC's row.
 - The table still needs one row the gate re-reads a line for: a `test` or `file:line` row with a quote, or an `artifact` row whose pointer cell ends `; <path>:<line> "<quote>"` (the gate re-reads that line; a `"` in a quote is written `\"`, a `|` `\|`); a passing `qa-cell` check does not stand in for it.
 - **Where a cited line is read.** A `path:line` into this directory, a doc or any other record (a path the trunk's
-  `CODE_GLOBS` does not name) is read at the trunk, so the file is committed there before the row cites it, as the pair is;
-  a `path:line` into code is read at the branch tip being landed. With `CODE_GLOBS` undeclared every one is read at the tip
+  `CODE_GLOBS` does not name) is read at the trunk, where QA commits the file before the row cites it; one that does not hold
+  there is read at the branch tip if the branch's own commits changed the file. A `path:line` into code is read at that tip. With `CODE_GLOBS` undeclared every one is read at the tip
   (`process/contracts/landing-gate.md` § 3). A note in an `artifact` row is written in double quotes, which the gate does
   not read: an unquoted word is read as a `<path> <sha>` pair and refused.
 

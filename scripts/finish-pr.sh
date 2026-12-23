@@ -715,7 +715,7 @@ kit_card_placeholder_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFA
 #    heading is one, across all templates (ISSUE/BUG/REFACTOR's 'AC1'/'B1', SUBTASK's 'AC<n>').
 #    An evidence pointer into code (a path the trunk's CODE_GLOBS names) is read against $BRANCH, the
 #    revision being landed, same as kit_forks_check's new_rev above, never the caller's own working tree;
-#    a pointer into any other path is a record, read at the trunk, where QA commits it after Dev's push
+#    a pointer into any other path is a record, read at the trunk, where QA commits it after Dev's push, then at the branch if it changed it
 #    (lib/qa-gate.sh _qav_ptr_rev; with CODE_GLOBS undeclared every pointer is read at $BRANCH).
 #    The branch tip is resolved once: the gate reads that commit and the Activity note names it.
 #    An `artifact` row is QA's own file, committed on the trunk, so it is read at the trunk, never at
@@ -816,12 +816,27 @@ if [ "$ALLOW_STUB" != "true" ]; then
         git checkout -- scripts/verify.sh
   ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       elif [ -n "$_gate_on" ] && [ "$_gate_on" = "$BRANCH" ]; then
+        # The pre-commit hook refuses a commit whose every path is metadata on a branch, and scripts/verify.sh is metadata where that checkout's
+        # CODE_GLOBS is declared and does not name it: the commit is then the branch's next code commit, or the operator's under MSG_OK=1.
+        _gate_commit="then commit that and push the branch"
+        _gate_globs="$(kit_glob_array CODE_GLOBS "$GATE_WORKTREE/scripts/config.sh" 2>/dev/null | sed -n 's/^E|//p')" || _gate_globs=""
+        if [ -n "$_gate_globs" ]; then
+          _gate_code=0
+          # shellcheck disable=SC2254 # the glob is the pattern
+          while IFS= read -r _gate_g; do case scripts/verify.sh in $_gate_g) _gate_code=1 ;; esac; done <<< "$_gate_globs"
+          [ "$_gate_code" -eq 1 ] || _gate_commit="then commit it with the branch's next code change, that change staged by name (git commit -a and git add -A take the
+  bit off again, since the file lacks it), and push the branch. CODE_GLOBS does not name scripts/verify.sh, so the
+  pre-commit hook refuses a commit of it alone here, and the ./scripts/register-commit.sh it prints lands on ${DEFAULT_BRANCH}, not on this branch.
+  With no code left to change, that commit alone is the operator's act (file it through ./scripts/ask.sh and carry on):
+        MSG_OK=1 git commit -m '[Dev] ${ISSUE_ID}: record the executable bit of scripts/verify.sh'
+  then push the branch"
+        fi
         _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_ref}, the card's branch) records it without its executable bit
   (${_gate_mode:-not committed}; under core.fileMode=false  git add  records a new file as 100644). Do NOT write a new runner over it; record the
   bit and commit it on '${BRANCH}':
         ${_gate_cd}
         git add --chmod=+x scripts/verify.sh
-  then commit that and push the branch; the commit holds the bit and the file does not, so  git checkout -- scripts/verify.sh  there sets it on
+  ${_gate_commit}; the commit holds the bit and the file does not, so  git checkout -- scripts/verify.sh  there sets it on
   the file. ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}. The pre-merge gate runs the copy the branch tip commits, so the bit must
   be in the commit, not only on this file."
       elif [ "$(git -C "$MAIN_ROOT" ls-tree "$QA_READ_FULL" -- scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ]; then
@@ -837,7 +852,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
   and carry on. Its steps:
         ${_gate_trcd}
         git add --chmod=+x scripts/verify.sh
-  then commit that on ${DEFAULT_BRANCH} and push it (not with ./scripts/register-commit.sh: it lands metadata, and the gate runner is code). ${_gate_fm}
+  then commit that on ${DEFAULT_BRANCH} and push it (there, not with ./scripts/register-commit.sh, which refuses a path CODE_GLOBS names). ${_gate_fm}
   Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       fi
     elif [ -n "$_gate_absent" ]; then
