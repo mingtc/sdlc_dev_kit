@@ -81,6 +81,11 @@ def png_problem(data):
     return None
 
 
+def text_of(data):
+    """git's bytes as text, each line end a line feed, as the link check's read() gives a file: a CRLF card has its frontmatter here too."""
+    return (data or b'').decode('utf-8', 'replace').replace('\r\n', '\n').replace('\r', '\n')
+
+
 def card_text(repo, trunk, card_id):
     """The card, or the slice, named by card_id at trunk: progress/<shelf>/<file> or progress/subtasks/<parent>/<shelf>/<file>."""
     rc, out = git(repo, 'ls-tree', '-r', '--name-only', '-z', trunk, '--', 'progress')
@@ -91,7 +96,7 @@ def card_text(repo, trunk, card_id):
         if len(parts) == 3 and parts[1] != 'history' or len(parts) == 5 and parts[1] == 'subtasks':
             rc, body = git(repo, 'show', f'{trunk}:{p}')
             if rc == 0:
-                return body.decode('utf-8', 'replace')
+                return text_of(body)
     return None
 
 
@@ -123,7 +128,7 @@ def registry_at(repo, rev):
     for p in out.decode('utf-8', 'replace').split('\0'):
         if p.endswith('/' + cdl.REGISTRY_NAME) and Path(p).parent.parent.as_posix() == cdl.DESIGN_REL:
             body = bytes_at(repo, rev, p)
-            rr, _ = cdl.parse_registry((body or b'').decode('utf-8', 'replace'), p, Path(p).parent)
+            rr, _ = cdl.parse_registry(text_of(body), p, Path(p).parent)
             for row in rr:
                 rows.setdefault(row['ux'], row)
     return rows
@@ -137,7 +142,7 @@ def wireframe_problem(repo, rev, ux):
     if row['mode'] != 'wireframe':
         return 'its CANVAS.md has no Mode line wireframe'
     body = bytes_at(repo, rev, f'{Path(cdl.DESIGN_REL).parent.as_posix()}/DECISIONS.md')
-    register = None if body is None else cdl.register_from_text(body.decode('utf-8', 'replace'))
+    register = None if body is None else cdl.register_from_text(text_of(body))
     return cdl.mode_problem(register, Path(cdl.DESIGN_REL).parent.as_posix(), row['mode_waivers'])
 
 

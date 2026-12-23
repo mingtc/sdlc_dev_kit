@@ -1811,6 +1811,8 @@ case_a_real_kit_upgrade_with_a_module_enabled_runs_to_finish() {
   grep -F 'A line the new version adds to the role doc.' "$old/.claude/roles/example.md" >/dev/null || cf "(a) the role doc was not replaced by the module's new version"
   grep -F 'the project own line' "$old/.claude/skills/example-skill/SKILL.md" >/dev/null || cf "(a) the project's edit to the skill was lost"
   grep -F "module example, Action required, [$newv] item 1: Take the sign-off line." "$cl" | grep '^- \[ \] ' >/dev/null || cf "(a) no unmarked item carries the module's Action required entry"
+  { grep -F "module example, Action required, [$newv] item 1" "$cl" | grep -F -- "— .kit-upgrade/module-notes/example.kit-new § [$newv]" >/dev/null && grep -F "## [$newv]" "$old/.kit-upgrade/module-notes/example.kit-new" >/dev/null; } \
+    || cf "(a) the module's item does not name the staged notes, or the entry is not in them; a packed project has no modules/example/RELEASE-NOTES.md: $(grep -F 'module example, Action' "$cl" | cut -c1-300)"
   grep -F 'merge .claude/skills/example-skill/SKILL.md — module example' "$cl" | grep '^- \[ \] ' >/dev/null || cf "(a) no unmarked item asks for the skill's merge"
   [ "$(grep -c '^- \[ \] ' "$cl")" = 2 ] || cf "(a) the checklist holds $(grep -c '^- \[ \] ' "$cl") item(s), want the module's two and nothing else: $(grep '^- \[' "$cl" | cut -c1-120 | tr '\n' '|')"
 

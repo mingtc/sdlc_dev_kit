@@ -1789,7 +1789,7 @@ _dm_gate_move() { _dm_gate_to "$1" in_progress; }
 # =============================================================================
 case_the_card_gate_refuses_a_card_arriving_in_progress_or_dev_complete_that_the_design_record_does_not_back() {
   cf_reset
-  local L="the board mover refuses a card arriving in in_progress/ or dev_complete/ from todo/ or blocked/ whose design: entry is unpinned, pinned to a commit that does not exist or to a screen whose gate1 is not approved, or whose design: is none or lacks a screen its AC cites, with the check's reason and a Next: line and the card left where it was, allows a pinned card on an approved screen, design: none with no screen in the card, todo/ to blocked/, and a card back from blocked/ that was in progress before (its approval since changed), and a gate whose tool is missing, exits 0 or exits 1 without its summary line is refused as broken"
+  local L="the board mover refuses a card arriving in in_progress/ or dev_complete/ from todo/ or blocked/ whose design: entry is unpinned, pinned to a commit that does not exist or to a screen whose gate1 is not approved, or whose design: is none or lacks a screen its AC cites, with the check's reason and a Next: line and the card left where it was, allows a pinned card on an approved screen, design: none with no screen in the card, todo/ to blocked/, and a card back from blocked/ that was in progress before (its approval since changed), and a gate whose tool is missing, exits 0 or exits 1 without its summary line is refused as broken; a (UI) AC a code fence hides is refused as FENCE with the edit after which it is judged, a fence that hides none is not, and an AC in a comment is no AC"
   if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
@@ -1870,9 +1870,10 @@ case_the_card_gate_refuses_a_card_arriving_in_progress_or_dev_complete_that_the_
   # (l7) a fence right under a tag: the tag's block ends at the blank line in it, so its closing line opens a fence, which the next one closes;
   # (l8) a closing line indented too far closes nothing, and the next fence line does; (l9) to (l11) the fence never closed stands after the AC, so
   # the one named must be the one the AC sits in: under a tag in an item its body leaves, in a comment a comment in it ends, and with its closing
-  # line left out; the Next done word for word, each is judged (DESIGN-NONE)
+  # line left out; the Next done word for word, each is judged (DESIGN-NONE); (l12) a closed comment before an AC's box does not hide the AC;
+  # (l13) an AC in a comment is none, so the card moves
   local fj=$'  F json\n{"a": 1}\n  F\n' fl nl f1 f2 ac want ED
-  for fl in 'l 851 wrapped' 'l2 852 plain' 'l3 853 none' 'l4 854 mended' 'l5 855 comment' 'l6 856 example' 'l7 857 tag' 'l8 858 deep' 'l9 859 body' 'l10 860 draft' 'l11 861 missing'; do
+  for fl in 'l 851 wrapped' 'l2 852 plain' 'l3 853 none' 'l4 854 mended' 'l5 855 comment' 'l6 856 example' 'l7 857 tag' 'l8 858 deep' 'l9 859 body' 'l10 860 draft' 'l11 861 missing' 'l12 891 behind' 'l13 892 dropped'; do
     set -- $fl
     case "$3" in comment) _dm_seed "$2" "design: [UX-001#default@$X]" ;; *) _dm_seed "$2" "design: none" ;; esac
     id="$_DM_CARD"
@@ -1887,6 +1888,8 @@ case_the_card_gate_refuses_a_card_arriving_in_progress_or_dev_complete_that_the_
       body)    nl=$'- [ ] AC2 — the API answers\n  <details>\n  F\n{}\n  F\n  </details>\n- [ ] AC3 — the page shows it (UI)\n\nF\ny\nF\n' ;;
       draft)   nl=$'<!-- old draft:\nF js\nlet a\n<!-- note -->\nlet b\nF\n-->\n\n- [ ] AC3 — the page shows it (UI)\n\nF\ny\nF\n' ;;
       missing) nl=$'F\n{}\n\n- [ ] AC3 — the page shows it (UI)\n\nF\ny\nF\n' ;;
+      behind)  nl=$'<!-- was AC2 -->- [ ] AC3 — the page shows it (UI)' ;;
+      dropped) nl=$'<!-- a draft we dropped:\n- [ ] AC3 — the page shows it (UI)\n-->\n- [ ] AC2 — the API logs it' ;;
       mended)  nl=$'- [ ] AC2 — the API answers with this\nbody:\n\n'"${fj/\{/  \{}"'- [ ] AC3 — the page shows it (UI)' ;;
     esac
     NL="${nl//F/\`\`\`}" perl -0pi -e 's/(## Acceptance Criteria\n\n)/$1$ENV{NL}\n/' "$SB_WORK/progress/todo/$id-gate.md"
@@ -1900,6 +1903,8 @@ case_the_card_gate_refuses_a_card_arriving_in_progress_or_dev_complete_that_the_
         printf '%s\n' "$_dm_out" | grep "^Next: make the card's design: key" >/dev/null && cf "($1) the refusal for the fence alone also prints the design: key route" ;;
       none) { [ "$_dm_rc" -eq 0 ] && origin_has_path "progress/in_progress/$id-gate.md"; } || cf "($1) an unclosed fence that hides no (UI) AC is refused at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
       comment) { [ "$_dm_rc" -eq 0 ] && origin_has_path "progress/in_progress/$id-gate.md"; } || cf "($1) a pinned card with a lone fence line in a comment above its ACs is refused at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
+      behind) { [ "$_dm_rc" -ne 0 ] && _dm_has "$_dm_out" "DESIGN-NONE" && _dm_has "$_dm_out" "AC3"; } || cf "($1) a (UI) AC behind a closed comment is not judged at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
+      dropped) { [ "$_dm_rc" -eq 0 ] && origin_has_path "progress/in_progress/$id-gate.md"; } || cf "($1) an AC in a comment is judged at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
       example) { [ "$_dm_rc" -eq 0 ] && origin_has_path "progress/in_progress/$id-gate.md"; } || cf "($1) an AC in a fenced example inside a comment is judged at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
       tag)
         nl="$(grep -n '^```' "$SB_WORK/progress/todo/$id-gate.md" | sed -n '1p;2p' | cut -d: -f1 | tr '\n' ' ')"
@@ -1995,6 +2000,12 @@ case_the_qa_gate_refuses_a_design_row_the_trunk_does_not_back_and_passes_one_it_
   _dm_row_card "$good"
   _dm_qa_gate "$card" "$SB_TRUNK" "$SB_TRUNK"
   [ "$_dm_rc" -eq 0 ] || cf "(a) a design row the trunk backs is refused (exit $_dm_rc): $(printf '%s' "$_dm_out" | tr '\n' '|' | cut -c1-300)"
+  # (a2) the same card with CRLF line ends on the trunk: the pin is read from it as from the other
+  perl -pi -e 's/\n/\r\n/' "$SB_WORK/progress/dev_complete/$_DM_QID-cell.md"; _dm_land "the card with CRLF line ends"
+  _dm_row_card "$good"
+  _dm_qa_gate "$card" "$SB_TRUNK" "$SB_TRUNK"
+  [ "$_dm_rc" -eq 0 ] || cf "(a2) a design row of a CRLF card is refused (exit $_dm_rc): $(printf '%s' "$_dm_out" | tr '\n' '|' | cut -c1-400)"
+  perl -pi -e 's/\r\n/\n/' "$SB_WORK/progress/dev_complete/$_DM_QID-cell.md"; _dm_land "the card with LF line ends"
   refused() {  # <label> <cell> <text the refusal must hold>
     _dm_row_card "$2"
     _dm_qa_gate "$card" "$SB_TRUNK" "$SB_TRUNK"
@@ -4914,7 +4925,7 @@ case_a_design_pin_must_be_a_commit_the_trunk_holds_at_landing_and_a_local_only_p
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
   _dm_links_fixture || { finish "$L"; teardown; return; }
-  local id="$SB_PREFIX-862" P Q card hook trunk rc out
+  local id="$SB_PREFIX-862" P Q card hook trunk rc out x
   _dm_png "$SB_WORK/requirements/design/app/renders/A-default.png" LIST
   _dm_png "$SB_WORK/requirements/design/app/renders/B-default.png" EDIT
   _dm_land "renders at the pin"; P="$(git -C "$SB_WORK" rev-parse HEAD)"
@@ -4933,6 +4944,20 @@ case_a_design_pin_must_be_a_commit_the_trunk_holds_at_landing_and_a_local_only_p
   _dm_hook_rows() { rc=0; out="$( bash "$hook" "$id" dev_complete qa_complete QA "$card" "$SB_WORK" "$trunk" 2>&1 </dev/null )" || rc=$?; }
   _dm_hook_rows
   [ "$rc" -eq 0 ] || cf "(a) a pin on the trunk is refused (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # (a4) an AC in a comment is no AC to the core, so the rows check asks no row for it
+  cp "$card" "$SB_TMP/sound.md"
+  perl -0pi -e 's/(- \[ \] AC2 — [^\n]*\n)/$1<!-- dropped:\n- [ ] AC3 — (UI) from PRD-001-F1-S1: an empty list. [design: UX-001#empty]\n-->\n/' "$card"
+  _dm_land "a (UI) AC commented out"; trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+  _dm_hook_rows
+  [ "$rc" -eq 0 ] || cf "(a4) the rows check asks a row for an AC in a comment (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # (a5) a CRLF card with no design row is refused as the LF one is
+  for x in lf crlf; do
+    grep -v '^| AC2 |' "$SB_TMP/sound.md" > "$card"; [ "$x" = lf ] || perl -pi -e 's/\n/\r\n/' "$card"
+    _dm_land "the card with no design row ($x)"; trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+    _dm_hook_rows
+    { [ "$rc" -eq 3 ] && _dm_has "$out" "AC2"; } || cf "(a5) a card with $x line ends and no row for its design AC is not refused naming it (status $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
+  cp "$SB_TMP/sound.md" "$card"
   PIN="$P" NEW="$Q" perl -0pi -e 's/\@$ENV{PIN}/\@$ENV{NEW}/g' "$card"
   _dm_land "the card re-pinned to a local-only commit"
   trunk="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
@@ -5080,6 +5105,23 @@ case_the_card_reader_takes_any_ac_id_and_a_slices_drift_line_names_the_slice() {
   core="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; _qav_ac_ids "$(cat "$1")"' _ "$cf2" 2>&1 | grep -v '^AC4$' | tr '\n' ' ' | sed 's/ $//')"
   [ "$mine" = "AC1 AC2 AC3 B1" ] || cf "(c) the module reads '$mine' as the (UI) ACs of a card whose ACs are AC1, a numbered AC2, a quoted AC3 and B1, with a Context bullet that says (UI), one that cites a screen and fenced example bullets: want 'AC1 AC2 AC3 B1'"
   [ "$mine" = "$core" ] || cf "(c) the module's AC reader ('$mine') and the core's ('$core') read different bullets"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE MODULE AND THE CORE READ THE SAME ACS FROM A CARD, WHATEVER ITS FENCES, HTML BLOCKS AND COMMENTS HOLD, AND AN EXAMPLE COUNTS NOWHERE.
+#   Operand: card_facts, hidden_ac and fence_scan of check-design-links.py beside _qav_ac_ids and _qav_unclosed_fence of lib/qa-gate.sh, over
+#   the fence shapes of the core's fence-rule case and one row per reason; then a PRD, the register and a registry over examples in a fence.
+# =============================================================================
+case_the_card_reader_reads_fences_html_blocks_and_comments_as_the_core_does() {
+  cf_reset
+  local L="the module's card reader finds the ACs and the unclosed fence the core finds in every fence shape, reads no AC a fence or a comment hides and reads the one a closed comment stands in front of, names the fence that hides a (UI) AC with a Next after which it is read, takes nothing a fenced example under an HTML tag holds for a PRD's, a register's or a registry's own, and ends a line at a line feed or a carriage return only"
+  if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
+  _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
+  _dm_links_fixture || { finish "$L"; teardown; return; }
+  local cf2="$SB_TMP/h2card.md" core
   # (c2) the fence shapes of the core's fence-rule case: the module and the core read the same ids from each
   local shp m_ids c_ids m_open c_open cm
   for shp in $_fence_shapes; do
@@ -5149,8 +5191,9 @@ a quote line that ended an item's fence is read again|- F\n> F\n|11
 a quote line that ended an item's HTML block is read again|- <div>\n> F\n|01
 a line after the quote line that ended an item's fence is out of the quote|- i\n  F\n> F\nx\n|0110
 ROWS
-  # (c2c) a pair of fence lines inside a comment is an example, so an AC between them is none; a lone one hides nothing: the (UI) ACs the
-  # module reads, and the core's beside them where the row says so (the core reads no AC in a comment, and the module does outside a pair)
+  # (c2c) a pair of fence lines inside a comment is an example, so an AC between them is none; a lone one hides nothing. An AC a comment
+  # hides is none, and a closed comment in front of an AC's box or its separator hides only itself: the (UI) ACs the module reads, and the
+  # core's beside them where the row says so (the core does not ask for the tag)
   while IFS='|' read -r lz lzt cm core; do
     lzt="${lzt//F/\`\`\`}"; printf -- "${lzt//AC/- [ ] AC}" > "$cf2"
     _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(' '.join(sorted(a for a, _ in m.card_facts(open('$cf2').read())[0])))"
@@ -5166,8 +5209,15 @@ a fence line in an HTML block is text|<div>\nF\nAC1 — (UI) a\nF\n</div>\n|AC1|
 another character closes no example|<!--\n~~~\nF\nAC9 — (UI) x\nF\n~~~\n-->\nAC1 — (UI) a\n|AC1|core
 a shorter run closes no example|<!--\nF`\nF\nAC9 — (UI) x\nF\nF`\n-->\nAC1 — (UI) a\n|AC1|core
 a run with an info string closes no example|<!--\nF\nF js\nAC9 — (UI) x\nF\n-->\nAC1 — (UI) a\n|AC1|core
-a longer run is not the example's start|<!--\nF``\nF\nAC1 — (UI) a\nF\n|AC1|
-a code span opens no example|<!--\nF `x`\nAC1 — (UI) a\nF\n-->\n|AC1|
+a longer run is not the example's start|<!--\nF``\nF\nAC1 — (UI) a\nF\n||core
+a code span opens no example|<!--\nF `x`\nAC1 — (UI) a\nF\n-->\n||core
+an AC in a comment|<!--\nAC2 — (UI) b\n-->\nAC1 — (UI) a\n|AC1|core
+an AC in a comment on its own line|<!-- AC2 — (UI) b -->\nAC1 — (UI) a\n|AC1|core
+a closed comment before the box|<!-- was B3 -->AC1 — (UI) a\n|AC1|core
+a closed comment before the separator|AC1 <!-- was B3 -->— (UI) a\n|AC1|core
+an AC behind the comment that ends on its line|<!-- b\n-->AC1 — (UI) a\n|AC1|core
+a tag in a comment is no tag|AC1 — the API answers <!-- not (UI) -->\nAC2 — (UI) b\n|AC2|
+a comment nothing closes, mid-line|AC1 — (UI) a <!-- b\nAC2 — (UI) c\n|AC1 AC2|core
 ROWS
   # (c2d) the (UI) AC a card's fence hides, as hidden_ac names it: fence line, id, AC line and the Next; then the text with that Next done word
   # for word, where the AC must be read (a finding that is only gone would leave it unjudged). none: an example a fence holds whole
@@ -6665,9 +6715,10 @@ case_a_design_checker_takes_help_and_names_an_artboard_it_cannot_read() {
 
 # =============================================================================
 # CASE — THE LINK CHECK READS AN EMPTY COMMENT AS CLOSED. check-design-links.py strips HTML comments before it reads an
-# artboard's links, a PRD's Mode line and the register's rulings. '<!-->' and '<!--->' are whole, empty comments:
+# artboard's links, a canvas's Mode line and the register's rulings. '<!-->' and '<!--->' are whole, empty comments:
 #   (m1) a Mode line after a '<!-->' line, with a closed comment below it, is read; (m2) the same after '<!--->';
-#   (d1) a register entry after a '<!-->' line is read;  (h1) a link after '<!-->' in an artboard stays to be checked;
+#   (d1) a register entry after a '<!-->' line is read;  (h1) a link after '<!-->' in an artboard stays to be checked, and the artboard
+#   readers themselves (h2) list it and (h3) read a style block there, (h4) CONTROL: not a link inside a comment;
 #   (c1) CONTROL: a Mode line inside a closed '<!--' ... '-->' is still not read.
 # A browser closes a comment at '--!>' too: (b1) a Mode line and (b2) a link after one are read; (c2) CONTROL: '-!>' closes
 # nothing.
@@ -6692,6 +6743,9 @@ rows = [
   ("c1", len(c.read_mode("<!--\n- **Mode:** wireframe\n-->\n")) == 0),
   ("b1", len(c.read_mode("<!-- a --!>\n- **Mode:** wireframe\n<!-- a note -->\n")) == 1),
   ("b2", "gone.css" in c.HTML_COMMENT.sub(" ", "<!-- a --!><link rel=\"stylesheet\" href=\"gone.css\"><!-- a note -->")),
+  ("h2", "gone.css" in str(c.refs_kinds("<!--><link rel=\"stylesheet\" href=\"gone.css\"><!-- a note -->"))),
+  ("h3", "#123456" in str(c.style_texts("<!--><style>:root{--a: #123456}</style><!-- a note -->"))),
+  ("h4", "gone.css" not in str(c.refs_kinds("<!-- a <link rel=\"stylesheet\" href=\"gone.css\"> -->"))),
   ("c2", len(c.read_mode("<!-- a -!>\n- **Mode:** wireframe\n-->\n")) == 0),
 ]
 print("failed:" + "".join(" " + n for n, ok in rows if not ok))' "$REAL_REPO_ROOT/modules/design/scripts/design/check-design-links.py"
@@ -6810,6 +6864,16 @@ def make(out, w, h, t, r, b, l, variant):
         px[0][w // 2] = (30, 60, 200, 255)
     elif variant == 'decoleft':  # one pixel of decoration in the left edge, beyond the band
         px[h // 2][0] = (40, 200, 120, 255)
+    elif variant == 'decobottom':
+        px[h - 1][w // 2] = (30, 200, 60, 255)
+    elif variant == 'decoright':
+        px[h // 2][w - 1] = (120, 200, 40, 255)
+    elif variant == 'decocentre':
+        px[h // 2][w // 2 + 1] = (250, 240, 20, 255)
+    elif variant == 'off3':     # one step past the tolerance
+        px[0][w // 2] = px[0][w // 2][:2] + (px[0][w // 2][2] + 3, 255)
+    elif variant == 'clear':
+        px = [[(0, 0, 0, 0)] * w for _ in range(h)]
     enc(out, px)
 
 
@@ -6951,12 +7015,12 @@ case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
     _dm_sa "$f/frame.svg" --out "$SB_TMP/o-$k" --raster "hdpi=$SB_TMP/$k.png"
     [ "$_dm_rc" -eq 0 ] || cf "(d) a $k raster is refused (exit $_dm_rc): $(_dm_brief 300)"
   done
-  for k in deco:top decoleft:left; do
+  for k in deco:top decoleft:left decobottom:bottom decoright:right decocentre:centre off3:top; do
     _dm_sa_read make "$SB_TMP/${k%%:*}.png" 18 15 5 6 5 6 "${k%%:*}" >/dev/null
     _dm_sa "$f/frame.svg" --out "$SB_TMP/o-${k%%:*}" --raster "hdpi=$SB_TMP/${k%%:*}.png"
     { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "DECORATION-OUTSIDE-CORNERS" && _dm_has "$_dm_out" "${k#*:}" \
       && _dm_has "$_dm_out" "±2 per channel" && _dm_has "$_dm_out" "band" && [ ! -e "$SB_TMP/o-${k%%:*}" ]; } \
-      || cf "(d) one pixel of decoration in the ${k#*:} edge beyond the band is not refused as DECORATION-OUTSIDE-CORNERS naming the ${k#*:} edge, the tolerance and the band, with nothing written (exit $_dm_rc): $(_dm_brief 300)"
+      || cf "(d) one pixel of decoration (${k%%:*}) beyond the band is not refused as DECORATION-OUTSIDE-CORNERS naming the ${k#*:}, the tolerance and the band, with nothing written (exit $_dm_rc): $(_dm_brief 300)"
   done
 
   # (e) the refusals that write nothing
@@ -6979,6 +7043,7 @@ case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
     || cf "(f) with no raster and no Chrome it does not exit 3 saying CHROME-ABSENT and that the decoration rule was not checked (exit $_dm_rc): $(_dm_brief 300)"
   { [ -f "$o/web/frame.css" ] && [ -f "$o/ios/frame.imageset/Contents.json" ]; } || cf "(f) the web and iOS outputs were not written without a raster"
   [ ! -e "$o/android" ] || cf "(f) the .9.png files of the earlier run were left beside a record that no longer covers them"
+  { _dm_has "$_dm_out" "REMOVED $o/android/drawable-mdpi/frame.9.png" && _dm_has "$_dm_out" "REMOVED $o/android/drawable-hdpi/frame.9.png"; } || cf "(f) the .9.png files the run removed are not named: $(_dm_brief 400)"
   /usr/bin/grep -F '"decoration_check": "unchecked: no raster"' "$o/frame.slice.json" >/dev/null 2>&1 || cf "(f) frame.slice.json does not record the decoration check as unchecked: $(tr '\n' ' ' < "$o/frame.slice.json" 2>&1 | cut -c1-300)"
 
   # (g) the usage
@@ -6986,6 +7051,99 @@ case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
   { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "usage"; } || cf "(g) --help does not exit 0 with its usage (exit $_dm_rc): $(_dm_brief 200)"
   _dm_sa "$f/frame.svg" --bogus
   { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "--bogus"; } || cf "(g) an unknown option does not exit 2 naming it (exit $_dm_rc): $(_dm_brief 200)"
+  finish "$L"
+  teardown
+}
+
+#   Operand: slice-asset.py over frame.svg and copies of it, with stand-in browsers (a script that copies a PNG, one that sleeps).
+case_slice_asset_keeps_its_inputs_stops_its_browser_and_says_what_it_did_not_compare() {
+  cf_reset
+  local L="slice-asset.py refuses an SVG or a record that stands where it would write, an SVG with no width and height, a fractional width or no SVG namespace, and a browser picture with nothing in it, writing nothing; TERM, HUP and INT stop its browser and leave no scratch directory; an edge or a centre with nothing to compare is named and recorded as not compared, and exits 3 when no density compared it; an output it cannot write and a PNG it cannot read end in a named failure, and a terminal without the characters it prints changes no status"
+  if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
+  _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
+  [ -f "$REAL_REPO_ROOT/modules/design/scripts/design/slice-asset.py" ] \
+    || { cf "(prereq) modules/design/scripts/design/slice-asset.py is absent"; finish "$L"; return; }
+  _md_sandbox
+  local f="$SB_TMP/sa" d="$SB_TMP/in" k w before pid bp n
+  _dm_sa_fixture "$f"
+  _dm_sa_read make "$f/m.png" 12 10 3 4 3 4 clean >/dev/null
+
+  # (a) an input at one of the run's own output paths is kept: the SVG in web/, both files in the image set, and the SVG reached through a link
+  mkdir -p "$d/web" "$d/ios/frame.imageset" "$d/two"
+  cp "$f/frame.svg" "$f/frame.asset.json" "$d/web/"; cp "$f/frame.svg" "$f/frame.asset.json" "$d/ios/frame.imageset/"; ln -s ../web "$d/two/web"
+  before="$(find "$d" | sort)"
+  for k in "web/frame.svg|." "ios/frame.imageset/frame.svg|." "web/frame.svg|two"; do
+    _dm_sa "$d/${k%%|*}" --out "$d/${k#*|}" --raster "mdpi=$f/m.png"
+    { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "INPUT-IN-OUTPUT" && [ "$(find "$d" | sort)" = "$before" ] && cmp -s "$f/frame.svg" "$d/web/frame.svg"; } \
+      || cf "(a) ${k%%|*} with --out ${k#*|} is not refused as INPUT-IN-OUTPUT with every file left (exit $_dm_rc): $(_dm_brief 300)"
+  done
+  _dm_sa "$f/frame.svg" --record "$d/ios/frame.imageset/frame.asset.json" --out "$d" --raster "mdpi=$f/m.png"
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "INPUT-IN-OUTPUT" && [ -f "$d/ios/frame.imageset/frame.asset.json" ]; } || cf "(a) a record inside the image set is not refused and kept (exit $_dm_rc): $(_dm_brief 300)"
+
+  # (b) an SVG a browser gives no size of its own, or another size, and one it cannot draw
+  mkdir -p "$SB_TMP/b"; cp "$f/frame.asset.json" "$SB_TMP/b/"
+  for k in 's/ width="12" height="10"//|width="12" height="10"' 's/ height="10" viewBox/ viewBox/|height is absent' 's/ width="12"/ width="12.5"/|width is "12.5"' 's/ width="12"/ width="100%"/|width is "100%"' 's/ xmlns="[^"]*"//|xmlns="http://www.w3.org/2000/svg"'; do
+    sed "1${k%|*}" "$f/frame.svg" > "$SB_TMP/b/frame.svg"
+    cmp -s "$f/frame.svg" "$SB_TMP/b/frame.svg" && _fixture_die "${FUNCNAME[0]}: (b) ${k%|*} changed nothing"
+    _dm_sa "$SB_TMP/b/frame.svg" --out "$SB_TMP/o-b" --raster "mdpi=$f/m.png"
+    { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "BAD-SVG" && _dm_has "$_dm_out" "${k##*|}" && [ ! -e "$SB_TMP/o-b" ]; } || cf "(b) the SVG after ${k%|*} is not refused as BAD-SVG saying ${k##*|} (exit $_dm_rc): $(_dm_brief 300)"
+  done
+  _dm_sa_read make "$SB_TMP/clear.png" 12 10 3 4 3 4 clear >/dev/null
+  printf '#!/bin/sh\nfor a in "$@"; do case "$a" in --screenshot=*) cp "%s" "${a#--screenshot=}" ;; esac; done\n' "$SB_TMP/clear.png" > "$SB_TMP/blank-chrome"; chmod +x "$SB_TMP/blank-chrome"
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/o-b" --densities mdpi --chrome "$SB_TMP/blank-chrome"
+  { [ "$_dm_rc" -eq 1 ] && _dm_has "$_dm_out" "RASTER-FAILED" && _dm_has "$_dm_out" "drew nothing" && [ ! -e "$SB_TMP/o-b" ]; } || cf "(b) a picture with nothing in it is taken for the art (exit $_dm_rc): $(_dm_brief 300)"
+
+  # (c) a signal stops the browser and removes the scratch directory
+  printf '#!/bin/sh\necho $$ > "%s"\nexec sleep 300\n' "$SB_TMP/browser.pid" > "$SB_TMP/slow-chrome"; chmod +x "$SB_TMP/slow-chrome"
+  for k in TERM:143 HUP:129 INT:130; do
+    rm -rf "$SB_TMP/t" "$SB_TMP/browser.pid"; mkdir -p "$SB_TMP/t"
+    TMPDIR="$SB_TMP/t" PYTHONDONTWRITEBYTECODE=1 python3 "$REAL_REPO_ROOT/modules/design/scripts/design/slice-asset.py" "$f/frame.svg" --out "$SB_TMP/o-c" --densities mdpi --chrome "$SB_TMP/slow-chrome" >/dev/null 2>&1 </dev/null &
+    pid=$!; n=0
+    while [ ! -s "$SB_TMP/browser.pid" ] && [ "$n" -lt 300 ]; do sleep 0.1; n=$((n + 1)); done
+    bp="$(cat "$SB_TMP/browser.pid" 2>/dev/null)"
+    [ -n "$bp" ] || { kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; _fixture_die "${FUNCNAME[0]}: (c) the stand-in browser never started"; }
+    kill -"${k%%:*}" "$pid"; w=0; wait "$pid" || w=$?
+    [ "$w" -eq "${k#*:}" ] || cf "(c) ${k%%:*} ends the run with $w, not ${k#*:}"
+    if kill -0 "$bp" 2>/dev/null; then cf "(c) ${k%%:*} leaves the browser running"; kill -KILL "$bp" 2>/dev/null; fi
+    [ -z "$(ls "$SB_TMP/t")" ] || cf "(c) ${k%%:*} leaves $(ls "$SB_TMP/t" | tr '\n' ' ')in TMPDIR"
+  done
+
+  # (d) insets 3 5 3 5 of 12x10 leave a centre two pixels wide at mdpi, all of it in the skipped band; at xhdpi it is four
+  mkdir -p "$SB_TMP/d"; cp "$f/frame.svg" "$SB_TMP/d/"; _dm_sa_record "$SB_TMP/d/frame.asset.json" '"licence": "CC0-1.0", ' 3 5 3 5
+  _dm_sa_read make "$SB_TMP/d/m.png" 12 10 3 5 3 5 clean >/dev/null; _dm_sa_read make "$SB_TMP/d/x.png" 24 20 6 10 6 10 clean >/dev/null
+  _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png"
+  { [ "$_dm_rc" -eq 3 ] && _dm_has "$_dm_out" "DECORATION-UNCHECKED: no density could compare the top, bottom, centre." && ! _dm_has "$_dm_out" "checked at mdpi: none" \
+    && /usr/bin/grep -F '"decoration_check": "unchecked for top, bottom, centre at mdpi' "$SB_TMP/o-d/frame.slice.json" >/dev/null 2>&1; } || cf "(d) a run that compared no top, bottom or centre pixel does not say so, record it and exit 3 (exit $_dm_rc): $(_dm_brief 500)"
+  _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png" --raster "xhdpi=$SB_TMP/d/x.png"
+  { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "Not compared (nothing left between the skipped bands): mdpi: top, bottom, centre." \
+    && /usr/bin/grep -F 'not compared at mdpi: top, bottom, centre"' "$SB_TMP/o-d/frame.slice.json" >/dev/null 2>&1; } || cf "(d) with xhdpi beside it the cells mdpi could not compare are not named, or the run does not exit 0 (exit $_dm_rc): $(_dm_brief 500)"
+  _dm_sa_record "$SB_TMP/d/frame.asset.json" '"licence": "CC0-1.0", ' 1 4 3 4
+  _dm_sa_read make "$SB_TMP/d/m.png" 12 10 1 4 3 4 clean >/dev/null
+  _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png"
+  { [ "$_dm_rc" -eq 3 ] && _dm_has "$_dm_out" "no density could compare the top."; } || cf "(d) a top edge one pixel thick, all of it in the band, is not named as unchecked (exit $_dm_rc): $(_dm_brief 500)"
+  _dm_sa_record "$SB_TMP/d/frame.asset.json" '"licence": "CC0-1.0", ' 3 5 3 6
+  _dm_sa_read make "$SB_TMP/d/m.png" 12 10 3 5 3 6 clean >/dev/null
+  _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png"
+  { ! _dm_has "$_dm_out" "compare the top" && ! _dm_has "$_dm_out" "mdpi: top"; } || cf "(d) an edge that stretches one pixel, which cannot differ, is named as not compared: $(_dm_brief 500)"
+
+  # (e) what cannot be written, and what cannot be read
+  mkdir -p "$SB_TMP/o-e"; echo x > "$SB_TMP/o-e/android"
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/o-e" --raster "mdpi=$f/m.png"
+  { [ "$_dm_rc" -eq 1 ] && _dm_has "$_dm_out" "WRITE-FAILED $SB_TMP/o-e/android" && _dm_has "$_dm_out" "only the files named WROTE above are new" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(e) a file where android/ goes is not a WRITE-FAILED that says what is left (exit $_dm_rc): $(_dm_brief 400)"
+  python3 -c 'import struct, sys
+g = b"\x89PNG\r\n\x1a\n"
+open(sys.argv[1] + "/short.9.png", "wb").write(g + struct.pack(">I", 5) + b"IHDR" + b"\0" * 9)
+open(sys.argv[1] + "/zero.9.png", "wb").write(g + struct.pack(">I", 13) + b"IHDR" + struct.pack(">IIBBBBB", 0, 0, 8, 6, 0, 0, 0) + b"\0" * 4 + struct.pack(">I", 8) + b"IDAT" + bytes.fromhex("789c030000000001") + b"\0" * 4)' "$SB_TMP"
+  for k in short zero; do
+    _dm_sa --check "$SB_TMP/$k.9.png"
+    { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "BAD-PNG" && ! _dm_has "$_dm_out" "Traceback"; } || cf "(e) --check on a PNG with a $k header is not a BAD-PNG with exit 2 (exit $_dm_rc): $(_dm_brief 300)"
+  done
+
+  # (f) an ASCII terminal
+  PYTHONIOENCODING=ascii _dm_sa "$f/frame.svg" --out "$SB_TMP/o-f" --raster "mdpi=$f/m.png"
+  [ "$_dm_rc" -eq 0 ] || cf "(f) with an ASCII stdout a clean run exits $_dm_rc: $(_dm_brief 300)"
+  PYTHONIOENCODING=ascii _dm_sa --help
+  [ "$_dm_rc" -eq 0 ] || cf "(f) with an ASCII stdout --help exits $_dm_rc: $(_dm_brief 300)"
   finish "$L"
   teardown
 }
@@ -7019,6 +7177,9 @@ case_slice_asset_rasterises_the_svg_through_chrome_and_holds_each_density_to_its
   _dm_sa "$f/frame_deco.svg" --out "$SB_TMP/o-deco" --densities mdpi,hdpi --chrome "$chrome" --timeout "$tmo"
   { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "DECORATION-OUTSIDE-CORNERS" && [ ! -e "$SB_TMP/o-deco" ]; } \
     || cf "(b) frame_deco.svg, a dot in its top edge, is not refused as DECORATION-OUTSIDE-CORNERS with nothing written (exit $_dm_rc): $(_dm_brief 400)"
+  # (c) a picture that does not load is no raster: Chrome's broken-image icon was taken for the art. The size check refuses this SVG first, so the renderer is asked itself.
+  got="$(cd "$SB_TMP" && env PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from importlib import import_module as m; print(m("slice-asset").chrome_raster(sys.argv[2], b"<svg width=\"96\" height=\"96\"><rect width=\"96\" height=\"96\"/></svg>", 96, 96, 1, float(sys.argv[3]))[1])' "$REAL_REPO_ROOT/modules/design/scripts/design" "$chrome" "$tmo" 2>&1)"
+  _dm_has "$got" "Chrome drew nothing" || cf "(c) an SVG Chrome cannot load gives a raster: $(printf '%s' "$got" | tail -1 | cut -c1-300)"
   finish "$L"
   teardown
 }

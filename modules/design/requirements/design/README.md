@@ -93,7 +93,7 @@ or desktop row of the same screen (symmetric). `gate1` and `gate2` hold one of t
   row is approved (`approved@<sha>`, an ancestor of the pin and still true at HEAD) or waived, and a card whose ACs cite a screen
   does not say `design: none` or leave one out. The card gate, a move check on `in_progress/` and `dev_complete/` read from the trunk,
   refuses a card arriving from `todo/` (or from `blocked/` when it was never in progress; one back from `blocked/` is checked only
-  for being pinned) with a `Next:` line and changes nothing;
+  for being pinned and for a code fence that hides a `(UI)` AC) with a `Next:` line and changes nothing;
   `python3 scripts/design/check-design-links.py --leaving <card file>` (the card's path) is the same check, to run first.
 - **Drift is reported, not blocked.** `check-board.sh` prints, for every card past `todo/` and not in `done/`, `declined/` or
   `history/`, each pinned state as `clean`, `moved`, `drift`, `gone`, `unresolved` or `uncompared` (`[+design-drift]`; the last means
@@ -229,7 +229,7 @@ Vector art is authored as SVG. A raster made by a model is an adapter's (a local
 A **stretchable asset** (a frame, a bubble, a button's ground: art that grows to fit what it holds) is one SVG plus its **slice insets
 as data**, and every platform's form is generated from those two, never drawn again by hand:
 
-- `requirements/design/assets/<name>.svg`: the art at 1x, its size in whole pixels (`width` and `height`, or a `viewBox`). The name is
+- `requirements/design/assets/<name>.svg`: the art at 1x, its `width` and `height` in whole pixels (a `viewBox` alone is refused). The name is
   a lowercase letter, then lowercase letters, digits and underscores, because Android names its resources that way.
 - `requirements/design/assets/<name>.asset.json`: `prompt`, `model`, `seed` and `licence`, none empty (a hand-drawn SVG says
   `"model": "none"` and `"seed": "none"`), and `slice` with `top`, `right`, `bottom` and `left` in whole pixels at 1x: the size of the
@@ -240,11 +240,13 @@ as data**, and every platform's form is generated from those two, never drawn ag
 `python3 scripts/design/slice-asset.py requirements/design/assets/<name>.svg` writes `requirements/design/assets/<name>/`: a web
 `border-image` (`web/<name>.css`, the insets as its slice), an iOS image set whose `Contents.json` holds them as cap insets
 (`ios/<name>.imageset/`), an Android `.9.png` for each density (`android/drawable-<dpi>/`, the insets rounded outward at a fractional
-density so a corner never stretches) and `<name>.slice.json`, which says what it wrote from what. Commit them with the SVG and its record.
+density so a corner never stretches) and `<name>.slice.json`, which says what it wrote from what. A run replaces all of it: a `.9.png` for a
+density it did not rasterise is removed, and named (`REMOVED`). Commit them with the SVG and its record. Dev copies the form its platform
+needs from here, at the card's pin, and never edits it.
 
 It reads the decoration rule on each density's raster, which headless Chrome makes (or `--raster`), and refuses an edge or a centre that
 differs along its stretch axis by more than 2 per channel, skipping the one-pixel band either side of each slice line, where resampling
-bleeds across it (`DECORATION-OUTSIDE-CORNERS`, naming the cell, the two pixels and their colours). With no Chrome and no raster it writes
-the web and iOS forms, says the rule was not checked and records `unchecked` in `<name>.slice.json`: run it again where Chrome is before
-the asset is relied on. `slice-asset.py --check <file>.9.png --expect T,R,B,L@<scale>` reads a `.9.png`'s markers back.
+bleeds across it (`DECORATION-OUTSIDE-CORNERS`, naming the cell, the two pixels and their colours). A cell too small to compare at a density is named and
+recorded as not compared there. With no Chrome and no raster it writes the web and iOS forms, removes the `.9.png` files, says the rule was
+not checked and records `unchecked`: run it again where Chrome is before the asset is relied on or its removal committed. `slice-asset.py --check <file>.9.png --expect T,R,B,L@<scale>` reads a `.9.png`'s markers back.
 **Not checked by this module:** the `aapt2` compile of a `.9.png`, `actool` on the image set, and a Kotlin or Swift build that uses them.

@@ -5,9 +5,10 @@
 usage: slice-asset.py ASSET.svg [--record PATH] [--out DIR] [--densities LIST | --raster DENSITY=PNG ...] [--chrome PATH] [--timeout S]
        slice-asset.py --check FILE.9.png [--expect T,R,B,L@SCALE]
 
-  ASSET.svg    the art, its size in its width and height (px or unitless) or else its viewBox, in whole pixels. Its name, the file name
-               without .svg, is the asset's name on every platform, so it is what Android allows: a lowercase letter, then lowercase
-               letters, digits and underscores.
+  ASSET.svg    the art, its size in its width and height, whole pixels (px or unitless): a viewBox alone is refused, because a browser
+               fits an SVG with no size of its own to the element before it takes the slice. Its name, the file name without .svg, is
+               the asset's name on every platform, so it is what Android allows: a lowercase letter, then lowercase letters, digits
+               and underscores.
   --record     the asset's provenance record (default: ASSET.asset.json beside the SVG), a JSON object with a non-empty "prompt",
                "model", "seed" and "licence" (a hand-drawn SVG says "model": "none" and "seed": "none") and "slice": {"top", "right",
                "bottom", "left"}, whole pixels at 1x, the corner cells' size. requirements/design/README.md § Stretchable assets has the rule.
@@ -16,8 +17,8 @@ usage: slice-asset.py ASSET.svg [--record PATH] [--out DIR] [--densities LIST | 
                  ios/<name>.imageset/                    the SVG and a Contents.json holding the cap insets (9-part, the centre stretched)
                  android/drawable-<dpi>/<name>.9.png     the art at that density inside the one-pixel frame of nine-patch markers
                  <name>.slice.json                       what was written from what, and whether the decoration rule was checked
-               A run replaces this asset's own files there and no others; a .9.png a run does not write is removed, so no output is
-               left beside a record that no longer covers it.
+               A run replaces this asset's own files there and no others; a .9.png a run does not write is removed and named
+               (REMOVED), so no output is left beside a record that no longer covers it.
   --densities  the Android densities Chrome rasterises: mdpi (1), hdpi (1.5), xhdpi (2), xxhdpi (3), xxxhdpi (4); default all five.
   --raster     DENSITY=PNG, repeatable: a raster you supply for that density (8-bit RGB or RGBA), used instead of Chrome. The densities
                written are then those given. Its size must be the art's at that density, each side rounded half up (RASTER-SIZE).
@@ -31,13 +32,16 @@ so Android pads to the stretch span.
 THE DECORATION RULE (DECORATION-OUTSIDE-CORNERS): decoration sits only in the corner cells. On each raster, an edge cell must be the
 same along its stretch axis (the top and bottom edges along x, the left and right along y) and the centre the same throughout, to
 within 2 per channel (anti-aliasing); the one-pixel band either side of each slice line is skipped, because that is where resampling
-bleeds across it. The rule is read on a raster only: a run with no raster (no Chrome and no --raster) writes the web and iOS outputs,
-says the rule was not checked, records it so in <name>.slice.json, and exits 3.
+bleeds across it. An edge or a centre with nothing left to compare at a density (a span of two pixels, an edge one pixel thick) is named
+as not compared there and recorded so in <name>.slice.json. The rule is read on a raster only: a run with no raster (no Chrome and no
+--raster) writes the web and iOS outputs, says the rule was not checked, records it so in <name>.slice.json, and exits 3.
 
 Refused, exit 2, nothing written: BAD-NAME, BAD-SVG, BAD-RECORD, PROVENANCE-INCOMPLETE, BAD-INSETS (not whole pixels, negative, or no
-centre cell at a density), BAD-DENSITY, BAD-RASTER, RASTER-SIZE, DECORATION-OUTSIDE-CORNERS, an argument error. Exit 1: Chrome ran and
-wrote no raster of the right size (RASTER-FAILED), nothing written. Exit 3: CHROME-ABSENT, as above. Exit 0: everything written, the
-rule checked on every raster.
+centre cell at a density), BAD-DENSITY, BAD-RASTER, RASTER-SIZE, DECORATION-OUTSIDE-CORNERS, INPUT-IN-OUTPUT (the SVG, its record or a
+raster is a file the run would replace), an argument error. Exit 1: Chrome ran and gave no raster of the art (RASTER-FAILED), nothing
+written; or an output could not be written (WRITE-FAILED), which says what is left. Exit 3: everything a run could write is written, and
+the rule was not checked: CHROME-ABSENT, as above, or DECORATION-UNCHECKED, a cell no density could compare. Exit 0: everything written,
+each cell compared on one raster at least. A TERM, HUP or INT stops Chrome and removes the scratch directory.
 
 --check reads a .9.png and holds its frame to what this tool writes, exit 1 on any finding: every frame pixel transparent or opaque
 black (MARKER-NOT-BLACK), the four frame corners transparent (CORNER-SET), one run on the top edge and one on the left (RUN-MISSING,
@@ -49,11 +53,11 @@ written with one IDAT, no time or text chunk and zlib level 9, so two runs give 
 (a zlib-ng build can compress differently; the pixels are the same).
 Python 3 standard library only; Chrome is needed only to rasterise.
 """
-import argparse, hashlib, json, math, os, re, shutil, struct, subprocess, sys, tempfile, zlib
+import argparse, hashlib, json, math, os, re, shutil, signal, struct, subprocess, sys, tempfile, zlib
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render import find_chrome, kill_group  # noqa: E402  (render.py sits beside this tool; both are placed together)
+from render import Signalled, find_chrome, kill_group, on_signal  # noqa: E402  (render.py sits beside this tool; both are placed together)
 
 DENSITIES = [('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)]
 SCALE = dict(DENSITIES)
@@ -66,6 +70,10 @@ NOT_VERIFIED = 'the aapt2 compile of the .9.png files, actool on the image set, 
 
 
 class Refused(Exception):
+    pass
+
+
+class WriteFailed(Exception):
     pass
 
 
@@ -94,6 +102,8 @@ def png_read(path):
         n, t = struct.unpack('>I4s', d[pos:pos + 8])
         body = d[pos + 8:pos + 8 + n]
         if t == b'IHDR':
+            if len(body) < 13:
+                raise Refused('BAD-RASTER %s: the IHDR chunk is short' % path)
             ihdr = struct.unpack('>IIBBBBB', body[:13])
         elif t == b'IDAT':
             idat += body
@@ -106,6 +116,8 @@ def png_read(path):
     if depth != 8 or ctype not in (2, 6) or inter != 0:
         raise Refused('BAD-RASTER %s: bit depth %d, colour type %d, interlace %d; this tool reads 8-bit RGB or RGBA, not interlaced'
                       % (path, depth, ctype, inter))
+    if not w or not h:
+        raise Refused('BAD-RASTER %s: its size is %dx%d' % (path, w, h))
     bpp = 4 if ctype == 6 else 3
     stride = w * bpp
     try:
@@ -155,30 +167,26 @@ def png_bytes(px):
 
 # ---- the rules ---------------------------------------------------------------------------------------------------------------
 
-def svg_size(path):
+def svg_size(path, art):
     try:
-        root = ET.parse(path).getroot()
-    except (OSError, ET.ParseError) as e:
+        root = ET.fromstring(art)
+    except (ET.ParseError, ValueError, LookupError) as e:
         raise Refused('BAD-SVG %s: %s' % (path, e))
-    if not root.tag.endswith('svg'):
-        raise Refused('BAD-SVG %s: the root element is <%s>, not <svg>' % (path, root.tag))
+    if root.tag != '{http://www.w3.org/2000/svg}svg':
+        raise Refused('BAD-SVG %s: the root element is <%s>, not an <svg> with xmlns="http://www.w3.org/2000/svg", and a browser draws no other'
+                      % (path, root.tag))
 
     def whole(v):
         v = (v or '').strip()
         if v.endswith('px'):
             v = v[:-2].strip()
-        try:
-            f = float(v)
-        except ValueError:
-            return None
-        return int(f) if f > 0 and f == int(f) else None
+        return int(float(v)) if re.match(r'^\+?[0-9]+(\.0*)?$', v) and float(v) > 0 else None
     w, h = whole(root.get('width')), whole(root.get('height'))
     if w is None or h is None:
-        vb = (root.get('viewBox') or '').replace(',', ' ').split()
-        if len(vb) == 4:
-            w, h = whole(vb[2]), whole(vb[3])
-    if w is None or h is None:
-        raise Refused('BAD-SVG %s: no size in whole pixels: give the <svg> a width and height in px (or unitless), or a viewBox of whole numbers' % path)
+        vb = [whole(v) for v in (root.get('viewBox') or '').replace(',', ' ').split()[2:]]
+        said = ' and '.join('%s is %s' % (k, 'absent' if root.get(k) is None else '"%s"' % root.get(k)) for k in ('width', 'height'))
+        raise Refused('BAD-SVG %s: %s. Give the <svg> both in whole pixels%s: with no size of its own a browser fits the art to the element '
+                      'before it takes the slice.' % (path, said, ', as its viewBox has them: width="%d" height="%d"' % tuple(vb) if len(vb) == 2 and all(vb) else ''))
     return w, h
 
 
@@ -214,13 +222,20 @@ def cells(w, h, s, ins):
 
 
 def decoration(px, w, h, t, r, b, l):
-    """The first pixel of each edge cell and of the centre that differs from its reference by more than TOL in a channel."""
+    """-> (the first pixel of each edge cell and of the centre that differs from its reference by more than TOL in a channel, the cells with
+    nothing to compare). A cell one pixel long is the same along its axis whatever it holds, so it counts as compared."""
     def same(p, q):
         return (p[3] <= TOL and q[3] <= TOL) or all(abs(p[i] - q[i]) <= TOL for i in range(4))
     bandx, bandy = {l - 1, l, w - r - 1, w - r}, {t - 1, t, h - b - 1, h - b}
     cx = [x for x in range(l, w - r) if x not in bandx]
     cy = [y for y in range(t, h - b) if y not in bandy]
-    found = []
+    found, bare = [], []
+    for cell, n, rest, along, span in (('top', t, set(range(0, t)) - bandy, cx, w - l - r), ('bottom', b, set(range(h - b, h)) - bandy, cx, w - l - r),
+                                       ('left', l, set(range(0, l)) - bandx, cy, h - t - b), ('right', r, set(range(w - r, w)) - bandx, cy, h - t - b)):
+        if n and span > 1 and (not rest or len(along) < 2):
+            bare.append(cell)
+    if len(cx) * len(cy) < 2 and (w - l - r) * (h - t - b) > 1:
+        bare.append('centre')
     for cell, rows in (('top', range(0, t)), ('bottom', range(h - b, h))):
         for y in rows:
             if y in bandy or len(cx) < 2:
@@ -241,7 +256,7 @@ def decoration(px, w, h, t, r, b, l):
         hit = next(((x, y) for y in cy for x in cx if not same(px[y][x], px[cy[0]][cx[0]])), None)
         if hit:
             found.append(('centre', hit, (cx[0], cy[0])))
-    return [(c, a, px[a[1]][a[0]], ref, px[ref[1]][ref[0]]) for c, a, ref in found]
+    return [(c, a, px[a[1]][a[0]], ref, px[ref[1]][ref[0]]) for c, a, ref in found], bare
 
 
 def ninepatch(px, w, h, t, r, b, l):
@@ -254,14 +269,15 @@ def ninepatch(px, w, h, t, r, b, l):
 
 # ---- Chrome ------------------------------------------------------------------------------------------------------------------
 
-def chrome_raster(chrome, svg, w, h, s, timeout):
-    tmp = tempfile.mkdtemp(prefix='slice-asset-')
+def chrome_raster(chrome, art, w, h, s, timeout):
+    tmp, proc = tempfile.mkdtemp(prefix='slice-asset-'), None
     try:
-        shutil.copyfile(svg, os.path.join(tmp, 'a.svg'))
+        with open(os.path.join(tmp, 'a.svg'), 'wb') as fh:
+            fh.write(art)
         page, shot = os.path.join(tmp, 'page.html'), os.path.join(tmp, 'shot.png')
         with open(page, 'w', encoding='utf-8') as fh:
             fh.write('<!doctype html><html><head><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}'
-                     'img{display:block;width:%dpx;height:%dpx}</style></head><body><img src="a.svg"></body></html>' % (w, h))
+                     'img{display:block;width:%dpx;height:%dpx}</style></head><body><img src="a.svg" onerror="this.remove()"></body></html>' % (w, h))
         cmd = [chrome, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
                '--user-data-dir=' + os.path.join(tmp, 'profile'), '--force-device-scale-factor=%s' % s,
                '--default-background-color=00000000', '--screenshot=' + shot, '--window-size=%d,%d' % (w, h), 'file://' + page]
@@ -269,16 +285,20 @@ def chrome_raster(chrome, svg, w, h, s, timeout):
         try:
             proc.wait(timeout)
         except subprocess.TimeoutExpired:
-            kill_group(proc)
             return None, 'Chrome took longer than %ss' % timeout
-        kill_group(proc)
+        kill_group(proc)      # its helpers may still be writing
         if not os.path.isfile(shot):
             return None, 'Chrome wrote no PNG (exit %s)' % proc.returncode
         try:
-            return png_read(shot), None
+            got = png_read(shot)
         except Refused as e:
             return None, str(e)
+        if not any(p[3] for row in got[2] for p in row):      # onerror took a picture that did not load out of the page
+            return None, 'Chrome drew nothing: the SVG did not load, or it is transparent throughout'
+        return got, None
     finally:
+        if proc:
+            kill_group(proc)
         shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -315,6 +335,15 @@ def own_paths(out, name):
     return p
 
 
+def replaced(out, name, given):
+    """The first of the GIVEN files that is one a run replaces, by the file itself: another spelling of its path, or a link to it, counts."""
+    own = []
+    for p in own_paths(out, name):
+        own += [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs] if os.path.isdir(p) and not os.path.islink(p) else [p]
+    ids = {(st.st_dev, st.st_ino) for st in (os.lstat(p) for p in own if os.path.lexists(p))}
+    return next((g for g in given for st in (os.lstat(g), os.stat(g)) if (st.st_dev, st.st_ino) in ids), None)
+
+
 def clear_own(out, name):
     for p in own_paths(out, name):
         if os.path.isdir(p) and not os.path.islink(p):
@@ -329,9 +358,12 @@ def clear_own(out, name):
 
 
 def write(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, 'wb') as fh:
-        fh.write(data)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as fh:
+            fh.write(data)
+    except OSError as e:
+        raise WriteFailed('%s: %s' % (path, e.strerror))
     print('WROTE ' + path)
 
 
@@ -395,12 +427,17 @@ def generate(a):
     if not name or not re.match(r'^[a-z][a-z0-9_]*$', name):
         raise Refused('BAD-NAME %s: the SVG is <name>.svg, the name a lowercase letter then lowercase letters, digits and underscores '
                       '(what Android allows a resource)' % svg)
-    w, h = svg_size(svg)
+    try:
+        with open(svg, 'rb') as fh:
+            art = fh.read()
+    except OSError as e:
+        raise Refused('BAD-SVG %s: %s' % (svg, e.strerror))
+    w, h = svg_size(svg, art)
     rec_path = a.record or svg[:-4] + '.asset.json'
     rec, ins = read_record(rec_path)
     if ins['left'] + ins['right'] >= w or ins['top'] + ins['bottom'] >= h:
         raise Refused('BAD-INSETS %s: top %d, right %d, bottom %d, left %d leave no centre cell in %dx%d' % ((rec_path,) + tuple(ins[k] for k in SIDES) + (w, h)))
-    out = a.out or os.path.join(os.path.dirname(svg) or '.', name)
+    rec_sha, out = sha(rec_path), a.out or os.path.join(os.path.dirname(svg) or '.', name)
 
     supplied = {}
     for r in a.raster:
@@ -423,6 +460,13 @@ def generate(a):
             raise Refused('BAD-INSETS %s: at %s the insets round outward to %d %d %d %d and leave no centre cell in %dx%d' % (rec_path, d, t, r, b, l, sw, sh))
 
     rasters, source, chrome, absent = {}, {}, None, None
+    for p in supplied.values():
+        if not os.path.isfile(p):
+            raise Refused('BAD-RASTER %s: no such file' % p)
+    hit = replaced(out, name, [svg, rec_path] + list(supplied.values()))
+    if hit:
+        raise Refused('INPUT-IN-OUTPUT %s: this run would replace that file, and it is an input. Move it out of the output directory (%s), or give '
+                      'another --out.' % (hit, out))
     if supplied:
         for d in want:
             sw, sh = scaled(w, SCALE[d]), scaled(h, SCALE[d])
@@ -443,7 +487,7 @@ def generate(a):
         failed = []
         for d in ([] if absent else want):
             sw, sh = scaled(w, SCALE[d]), scaled(h, SCALE[d])
-            got, why = chrome_raster(chrome, svg, w, h, SCALE[d], a.timeout)
+            got, why = chrome_raster(chrome, art, w, h, SCALE[d], a.timeout)
             if got and (got[0], got[1]) != (sw, sh):
                 got, why = None, 'Chrome wrote %dx%d, and the art at %s is %dx%d' % (got[0], got[1], d, sw, sh)
             if not got:
@@ -456,12 +500,13 @@ def generate(a):
             print('Nothing was written.', file=sys.stderr)
             return 1
 
-    found = []
+    found, bare = [], {}
     for d in want:
         if d not in rasters:
             continue
         sw, sh, t, r, b, l = cells(w, h, SCALE[d], ins)
-        for cell, at, p, ref, q in decoration(rasters[d], sw, sh, t, r, b, l):
+        hits, bare[d] = decoration(rasters[d], sw, sh, t, r, b, l)
+        for cell, at, p, ref, q in hits:
             found.append('DECORATION-OUTSIDE-CORNERS %s, the %s %s: (%d,%d) is #%02x%02x%02x%02x and (%d,%d) is #%02x%02x%02x%02x, more than '
                          '±2 per channel apart. Compared along the cell\'s stretch axis, the one-pixel band either side of each slice line '
                          'skipped. Decoration belongs in the corner cells: move it into one, or widen the insets to take it in.'
@@ -469,9 +514,11 @@ def generate(a):
     if found:
         raise Refused('\n'.join(found))
 
-    clear_own(out, name)
-    with open(svg, 'rb') as fh:
-        art = fh.read()
+    old = [p for p in own_paths(out, name) if p.endswith('.9.png') and os.path.lexists(p)]
+    try:
+        clear_own(out, name)
+    except OSError as e:
+        raise WriteFailed('%s: %s' % (e.filename, e.strerror))
     write(os.path.join(out, 'web', name + '.css'), css(name, ins).encode('utf-8'))
     write(os.path.join(out, 'web', name + '.svg'), art)
     write(os.path.join(out, 'ios', name + '.imageset', name + '.svg'), art)
@@ -483,21 +530,36 @@ def generate(a):
         sw, sh, t, r, b, l = cells(w, h, SCALE[d], ins)
         write(os.path.join(out, 'android', 'drawable-' + d, name + '.9.png'), png_bytes(ninepatch(rasters[d], sw, sh, t, r, b, l)))
         android[d] = {'raster': source[d], 'size': [sw + 2, sh + 2], 'insets': {'top': t, 'right': r, 'bottom': b, 'left': l}}
-    checked = 'passed at %s (%s)' % (', '.join(android), RULE) if android else 'unchecked: no raster'
+    for p in old:
+        if not os.path.lexists(p):
+            print('REMOVED ' + p + ' (this run made no raster for it)')
+    never = [c for c in ('top', 'bottom', 'left', 'right', 'centre') if android and all(c in bare[d] for d in android)]
+    gaps = '; '.join('%s: %s' % (d, ', '.join(bare[d])) for d in android if bare[d])
+    if not android:
+        checked = 'unchecked: no raster'
+    else:
+        checked = '%s at %s (%s)' % ('unchecked for ' + ', '.join(never) if never else 'passed', ', '.join(android), RULE) + ('; not compared at ' + gaps if gaps else '')
     stamp = {'tool': 'scripts/design/slice-asset.py', 'name': name, 'size': [w, h], 'insets': ins,
-             'svg_sha256': hashlib.sha256(art).hexdigest(), 'record_sha256': sha(rec_path),
+             'svg_sha256': hashlib.sha256(art).hexdigest(), 'record_sha256': rec_sha,
              'android': android, 'decoration_check': checked, 'not_verified': NOT_VERIFIED}
     write(os.path.join(out, name + '.slice.json'), (json.dumps(stamp, indent=2, sort_keys=True, ensure_ascii=False) + '\n').encode('utf-8'))
     if absent:
         print('CHROME-ABSENT: %s; no .9.png was written.' % absent, file=sys.stderr)
         print('DECORATION-OUTSIDE-CORNERS not checked: no raster. Give --raster DENSITY=PNG, or install Chrome or Chromium, and run it again.', file=sys.stderr)
         return 3
-    print('DECORATION-OUTSIDE-CORNERS checked at %s: none (%s).' % (', '.join(android), RULE))
+    if gaps:
+        print('Not compared (nothing left between the skipped bands): %s.' % gaps)
     print('Not verified here: %s.' % NOT_VERIFIED)
+    if never:
+        print('DECORATION-UNCHECKED: no density could compare the %s. Add a larger density, or look at it by eye.' % ', '.join(never), file=sys.stderr)
+        return 3
+    print('DECORATION-OUTSIDE-CORNERS checked at %s: none (%s).' % (', '.join(android), RULE))
     return 0
 
 
 def main(argv):
+    for f in (sys.stdout, sys.stderr):
+        f.reconfigure(errors='replace')      # a terminal that cannot show a character shows a '?', and the exit status stands
     ap = argparse.ArgumentParser(prog='slice-asset.py', usage=__doc__.split('\n\n')[1].replace('usage: ', '', 1),
                                  description=__doc__.split('\n\n', 2)[2], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('svg', nargs='?')
@@ -524,7 +586,16 @@ def main(argv):
         print(str(e), file=sys.stderr)
         print('Nothing was written.', file=sys.stderr)
         return 2
+    except WriteFailed as e:
+        print('WRITE-FAILED %s' % e, file=sys.stderr)
+        print("This asset's earlier outputs may be gone, and only the files named WROTE above are new. Clear what stands in the way and run it again.", file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    for sg in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(sg, on_signal)
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Signalled as e:
+        sys.exit(128 + e.n)

@@ -5,7 +5,7 @@
 #
 # A move out of in_progress/ is not judged (the card arrived there judged). Any other arrival is judged in full, unless the card has been
 # in in_progress/ on the trunk before (it was judged then; a later drift is reported, not blocked): then only whether its entries are
-# pinned at all. The judgement is the trunk's: the trunk's design record is unpacked to a scratch directory, the card as it stands is put
+# pinned at all and no code fence hides a (UI) AC. The judgement is the trunk's: the trunk's design record is unpacked to a scratch directory, the card as it stands is put
 # in it, and scripts/design/check-design-links.py --leaving reads that tree, so a checkout that has not pushed the design record, or has
 # edited the tool, is not what judges the move.
 case "${1:-}" in -h|--help) printf '%s\n' "usage: 50-design-pin.sh <id> <from> <to> <role> <card-file> <repo> <trunk-commit>  (run by the board mover; status 0 allows, 3 refuses, other: did not run)"; exit 0 ;; esac

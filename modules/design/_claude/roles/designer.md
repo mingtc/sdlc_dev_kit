@@ -238,7 +238,7 @@ Today I need help with: <task>
 | Reads | Writes (the Designer owns these) | Never writes |
 |---|---|---|
 | PRDs, ACs, `requirements/DECISIONS.md` | The canvas (§ The canvas); `requirements/design/<canvas>/`: `CANVAS.md`, `COMMENTS.md`, `project/` equal to the canvas, `renders/` | **PRD text, ACs, issue cards, `DECISIONS.md` entries** |
-| The canvas, its sent comments, the PNGs a human copies | `requirements/design/tokens/*.tokens.json` | product code and tests |
+| The canvas, its sent comments, the PNGs a human copies | `requirements/design/tokens/*.tokens.json`; `requirements/design/assets/`: each stretchable asset, its record and what `slice-asset.py` writes | product code and tests |
 | Review threads | `dev/questions/` files `scripts/ask.sh` wrote (the Designer may commit these) | the `design:` key of a card in `todo/` |
 
 ## The rules

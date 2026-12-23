@@ -1538,7 +1538,7 @@ MODPEND_EOF
       while IFS="$(printf '\t')" read -r sec n t _ vcmd; do
         [ -n "$sec" ] && [ "$sec" != Unreleased ] || continue
         [ "$(ver_cmp "$sec" "$KMU_OLD_VERSION")" = 1 ] && [ "$(ver_cmp "$sec" "$KMU_VERSION")" != 1 ] || continue
-        mline="module $mn, Action required, [$sec] item $n: $t — modules/$mn/$KMU_NOTES § [$sec]"
+        mline="module $mn, Action required, [$sec] item $n: $t — $STAGE_DIR/$STAGED_MODULE_NOTES/$mn.kit-new § [$sec]"
         [ -z "$vcmd" ] || mline="$mline — $(verify_say "$vcmd")"
         MOD_ACTION+=("$mline")
       done <<MODITEMS_EOF
