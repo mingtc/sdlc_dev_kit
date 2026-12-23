@@ -21,6 +21,7 @@ case_read_verdict_reads_the_trunk_and_writes_nothing() {
   perl -i -pe 's/^(\| AC1 \| )PASS( \| test \|.*\|)$/${1}FAIL_AC${2}/' "$SB_WORK/progress/qa_complete/$bad-direct.md"
   grep -qF '| AC1 | FAIL_AC |' "$SB_WORK/progress/qa_complete/$bad-direct.md" \
     || _fixture_die "case_read_verdict_reads_the_trunk_and_writes_nothing: the FAIL_AC row was not planted"
+  seed_issue qa_complete "$SB_PREFIX-709" "é-slug" chore "A slug git quotes in a listing" "n/a"
   publish_sandbox
   seed_issue dev_complete "$off" local chore "In a local commit only" "n/a"
   git -C "$SB_WORK" add -A >/dev/null 2>&1
@@ -37,6 +38,9 @@ case_read_verdict_reads_the_trunk_and_writes_nothing() {
   case "$out" in *"column: qa_complete"*) : ;; *) cf "(a) no 'column: qa_complete': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   printf '%s\n' "$out" | grep -E '^ +AC1 +PASS$' >/dev/null || cf "(a) no AC1 PASS row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   case "$out" in *"would ACCEPT"*) : ;; *) cf "(a) the gate's verdict is not ACCEPT: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+
+  out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$SB_PREFIX-709" 2>&1 )"; rc=$?
+  case "$rc:$out" in 0:*"column: qa_complete"*) : ;; *) cf "(a) a card whose slug is not ASCII is not found (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
 
   out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$bad" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) the FAIL card: exit $rc, want 0 — a FAIL row is printed, not refused"
@@ -116,8 +120,14 @@ case_read_verdict_names_the_deferred_landing() {
   grep -qF '| AC1 | PASS | test | |' "$f" \
     || _fixture_die "case_read_verdict_names_the_deferred_landing: the empty evidence cell was not planted in $f"
   publish_sandbox
-  # (d)'s branch is pushed and not merged; (e)'s branch is the trunk's own tip, so it is merged.
-  seed_branch "$park" work CHANGE704.txt
+  # (a)'s and (d)'s branches hold the cited line, are pushed and not merged; (e)'s branch is the trunk's own tip, so it is merged.
+  for f in "$def" "$park"; do
+    git -C "$SB_WORK" checkout -q -b "feature/$f-work" "$SB_TRUNK" >/dev/null 2>&1
+    mkdir -p "$SB_WORK/src"; printf 'function f(value) {\n  // the change\n  return value + 1\n}\n' > "$SB_WORK/src/feature.js"
+    git -C "$SB_WORK" add src/feature.js >/dev/null 2>&1; sbcommit -m "[Dev] $f: the change" --quiet >/dev/null 2>&1
+    git -C "$SB_WORK" push -q origin "feature/$f-work" >/dev/null 2>&1
+    git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  done
   git -C "$SB_WORK" push -q origin "$SB_TRUNK:refs/heads/feature/$merged-work" >/dev/null 2>&1
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   git -C "$SB_WORK" rev-parse -q --verify "refs/remotes/origin/feature/$merged-work" >/dev/null \
@@ -239,5 +249,107 @@ case_read_verdict_branch_reads_the_table_as_the_landing_does() {
   case "$out" in *"git fetch origin '$br:$br'"*"--branch origin/$br $id"*) : ;; *) cf "(f) the Next does not name both routes (create the local branch, or --branch origin/<b>): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
 
   finish "read-verdict.sh --branch reads code at the branch tip and records at the trunk, as the landing does: a deferred table it would REFUSE without the flag (a) reads ACCEPT at the card's branch with 'read at <branch>@<sha>' and no deferred note (b), or at a <ref> given after the id (c); a ref naming no commit (d), a card with no branch (e) and a branch only the remote has (f) are refused read-verdict-branch-unresolved, and an empty <ref> (g) or an id-shaped one (h) is a usage error that says so"
+  teardown
+}
+
+# =============================================================================
+# CASE — read-verdict.sh CALLS A REFUSE EXPECTED ONLY WHEN THE LANDING WOULD ACCEPT THE TABLE.
+# The note went by the rule id and the column, so a row citing a record nobody committed, which the landing refuses, was told "this REFUSE is expected until the landing merges". CODE_GLOBS names src/*; every card is in dev_complete/:
+#   (a) AC1 cites code on the pushed branch: expected (the control);
+#   (b) AC1 cites dev/evidence/…, committed nowhere: not called expected; the note says the landing would refuse it too, and the
+#       --branch command it prints, run as printed, reads REFUSE;
+#   (c) the same row once the record is on the branch: expected, since the landing reads a record the branch changed there; and once it
+#       is on the trunk: ACCEPT, no note;
+#   (d) AC1 cites code the branch does not hold: the same as (b);
+#   (e) the branch is in no local or fetched ref: the note says it was not read, never "expected".
+# =============================================================================
+case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
+  cf_reset
+  local L="read-verdict.sh notes a REFUSE as expected only when the landing's own read of the table accepts it: a record nobody committed, and code the branch lacks, are said to be refused at the landing too, with a --branch command that shows why, and a branch that resolves nowhere is said to be unread"
+  make_sandbox
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
+  local code="$SB_PREFIX-711" rec="$SB_PREFIX-712" gone="$SB_PREFIX-713" none="$SB_PREFIX-714" id f out cmd ptr
+  for id in "$code" "$rec" "$gone" "$none"; do
+    seed_issue dev_complete "$id" note chore "A deferred table" "feature/$id-work"
+    f="$SB_WORK/progress/dev_complete/$id-note.md"
+    case "$id" in
+      "$rec") ptr="dev/evidence/$rec/run.txt:1 \"twelve checks ran and passed\"" ;;
+      "$gone") ptr='src/other.js:3 "return value + 1"' ;;
+      *) ptr='src/feature.js:3 "return value + 1"' ;;
+    esac
+    PTR="$ptr" perl -i -pe 's/^(\| AC1 \| PASS \| test \| ).*$/$1$ENV{PTR} |/' "$f"
+    grep -qF "$ptr" "$f" || _fixture_die "${FUNCNAME[0]}: the pointer was not planted in $f"
+  done
+  publish_sandbox
+  for id in "$code" "$rec" "$gone"; do
+    git -C "$SB_WORK" checkout -q -b "feature/$id-work" "$SB_TRUNK" >/dev/null 2>&1
+    mkdir -p "$SB_WORK/src"
+    printf 'function f(value) {\n  // the change\n  return value + 1\n}\n' > "$SB_WORK/src/feature.js"
+    git -C "$SB_WORK" add src >/dev/null 2>&1; sbcommit -m "[Dev] $id: the change" --quiet >/dev/null 2>&1
+    git -C "$SB_WORK" push -q origin "feature/$id-work" >/dev/null 2>&1
+    git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  done
+  _rvn() { out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$1" 2>&1 )" || cf "($1) exit $?, want 0"; }
+  _rvn_one() { printf '%s' "$out" | tr '\n' '|' | cut -c1-600; }
+  _rvn "$code"
+  case "$out" in *"would REFUSE"*"note: "*"expected until the landing merges"*) : ;; *) cf "(a) code on the pushed branch: the REFUSE is not called expected: $(_rvn_one)" ;; esac
+  for id in "$rec" "$gone"; do
+    _rvn "$id"
+    case "$out" in *"would REFUSE"*) : ;; *) cf "($id) no would-REFUSE line: $(_rvn_one)" ;; esac
+    case "$out" in *"expected until"*) cf "($id) a table the landing refuses too is called expected: $(_rvn_one)" ;; esac
+    case "$out" in *"note: "*"the landing would refuse this table too"*) : ;; *) cf "($id) no note that the landing would refuse it too: $(_rvn_one)" ;; esac
+    cmd="$(printf '%s\n' "$out" | sed -n 's/^note: .*See why with  \(.*\)$/\1/p')"
+    out="$( cd "$SB_WORK" && eval "${cmd:-false}" 2>&1 )" || cf "($id) the printed command failed: ${cmd:-none printed}"
+    case "$out" in *"read at feature/$id-work@"*"would REFUSE"*) : ;; *) cf "($id) the printed command does not read the branch and REFUSE: $(_rvn_one)" ;; esac
+  done
+  _rvn "$none"
+  case "$out" in *"expected until"*) cf "(e) a branch that resolves nowhere: the REFUSE is called expected: $(_rvn_one)" ;; esac
+  case "$out" in *"note: "*"was not read: git fetch origin"*) : ;; *) cf "(e) a branch that resolves nowhere is not said to be unread: $(_rvn_one)" ;; esac
+  git -C "$SB_WORK" checkout -q "feature/$rec-work" >/dev/null 2>&1; mkdir -p "$SB_WORK/dev/evidence/$rec"; printf 'twelve checks ran and passed\n' > "$SB_WORK/dev/evidence/$rec/run.txt"
+  git -C "$SB_WORK" add "dev/evidence/$rec/run.txt" >/dev/null 2>&1; sbcommit -m "[Dev] $rec: the record" --quiet >/dev/null 2>&1; git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  _rvn "$rec"
+  case "$out" in *"would REFUSE"*"expected until the landing merges"*) : ;; *) cf "(c) a record on the card's branch: the REFUSE is not called expected: $(_rvn_one)" ;; esac
+  mkdir -p "$SB_WORK/dev/evidence/$rec"; printf 'twelve checks ran and passed\n' > "$SB_WORK/dev/evidence/$rec/run.txt"
+  git -C "$SB_WORK" add "dev/evidence/$rec/run.txt" >/dev/null 2>&1; sbcommit -m "[QA] $rec: the record" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  _rvn "$rec"
+  case "$out" in *"would ACCEPT"*) : ;; *) cf "(c) the record on the trunk: not ACCEPT: $(_rvn_one)" ;; esac
+  case "$out" in *"note: "*) cf "(c) an accepted table carries a note: $(_rvn_one)" ;; esac
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A REFUSAL THAT NAMES THE REMOTE NAMES THE PROJECT'S (KWT_REMOTE), NOT `origin`.
+#   (a) read-verdict.sh with the remote named upstream and its trunk never fetched: refused trunk-unreadable, and the two commands in its
+#       Next, run in the order printed, make the re-run read the card;
+#   (b) the verdict gate's two refusals that print `git rev-parse <remote>/<trunk>:<path>` (a malformed artifact cell, and a sha the
+#       trunk does not hold) print upstream/<trunk>;
+#   (c) CONTROL: with KWT_REMOTE unset both print origin.
+# =============================================================================
+case_a_refusal_that_names_the_remote_names_the_projects_own() {
+  cf_reset
+  local L="read-verdict.sh's trunk-unreadable refusal and the verdict gate's artifact refusals print the remote KWT_REMOTE names, and the printed fetch and set-head make the card readable"
+  make_sandbox
+  local id="$SB_PREFIX-715" f c="$SB_TMP/rm.md" out rc r cell fe sh
+  seed_issue dev_complete "$id" remote chore "A remote of another name" "n/a"
+  f="$SB_WORK/progress/dev_complete/$id-remote.md"
+  publish_sandbox
+  git -C "$SB_WORK" remote rename origin upstream >/dev/null 2>&1
+  git -C "$SB_WORK" remote set-head upstream -d >/dev/null 2>&1; git -C "$SB_WORK" update-ref -d "refs/remotes/upstream/$SB_TRUNK"
+  git -C "$SB_WORK" for-each-ref refs/remotes | grep . >/dev/null && _fixture_die "${FUNCNAME[0]}: a remote-tracking ref is left"
+  rc=0; out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rm-rec" KWT_REMOTE=upstream ./scripts/read-verdict.sh "$id" 2>&1 )" || rc=$?
+  grep -q 'refusal=trunk-unreadable' "$SB_TMP"/rm-rec/*.tsv 2>/dev/null || cf "(a premise) not refused trunk-unreadable (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  fe="$(printf '%s\n' "$out" | sed -n 's/^Next: .*\(git fetch [^ ]* <your-trunk>\).*/\1/p')"; sh="$(printf '%s\n' "$out" | sed -n 's/^Next: .*(\(git remote set-head [^ ]* <your-trunk>\)).*/\1/p')"
+  [ "$fe" = "git fetch upstream <your-trunk>" ] && [ "$sh" = "git remote set-head upstream <your-trunk>" ] || cf "(a) the Next does not name the project's remote: $(printf '%s' "$out" | grep '^Next:' | cut -c1-400)"
+  ( cd "$SB_WORK" && eval "${fe/<your-trunk>/$SB_TRUNK}" && eval "${sh/<your-trunk>/$SB_TRUNK}" ) >/dev/null 2>&1 || cf "(a) the printed commands fail: $fe; $sh"
+  out="$( cd "$SB_WORK" && KWT_REMOTE=upstream ./scripts/read-verdict.sh "$id" 2>&1 )" || cf "(a) after the printed commands the card is still not read: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for r in upstream origin; do
+    for cell in 'ARCHIVE.md' "ARCHIVE.md 0123456789012345678901234567890123456789"; do
+      CELL="$cell" perl -pe 's/^\| AC1 \| PASS \| test \|.*$/| AC1 | PASS | artifact | $ENV{CELL} |/' "$f" > "$c"
+      out="$( cd "$SB_WORK" && if [ "$r" = origin ]; then unset KWT_REMOTE; else export KWT_REMOTE="$r"; fi; KIT_PROGRESS_DIR="$SB_TMP/rm-rec2" bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_check "$@"' _ "$c" "$id" "$SB_WORK" HEAD 2>&1 )"
+      case "$out" in *"git rev-parse $r/<trunk>:<path>"*) : ;; *) cf "(b/c) with the remote $r the artifact refusal for [$cell] does not print git rev-parse $r/<trunk>:<path>: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+    done
+  done
+  finish "$L"
   teardown
 }

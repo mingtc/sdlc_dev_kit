@@ -2272,6 +2272,9 @@ case_finish_pr_gate_absent_says_write_one() {
 # the ref it is on, and every route is  cd '<checkout>'  then a bare git command (the unattended profile allows no  git -C  spelling):
 #   (b) HEAD records 100755 and this checkout lost the bit (an unpack, a copy): the Next restores the checkout's copy;
 #   (c) on the card's branch, HEAD records 100644 (committed under core.fileMode=false): the Next records it with  git add --chmod=+x  on the branch;
+#   (c2) the same where CODE_GLOBS is declared and does not name the runner: the pre-commit hook refuses the bit committed alone, so the
+#       Next says to commit it with a code change, or alone under MSG_OK=1 as the operator's act; both, run with the hooks on, pass;
+#   (c3) CONTROL: CODE_GLOBS names scripts/*: the plain commit, which the hook passes, and no MSG_OK;
 #   (d) on the card's branch, the runner is UNTRACKED: the same route, and running the two printed lines records 100755 in the index
 #       (`git update-index --chmod=+x` refuses an untracked file);
 #   (e) the gate checkout is on the TRUNK, whose HEAD records 100644, and the branch tip records 100755: gate from a checkout of the branch;
@@ -2333,6 +2336,43 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
   printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null || cf "(c) the gate checkout is on the card's branch and the Next does not say to commit it there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(c)" "$SB_PREFIX-797" modeless "$br" CHANGE797.txt
   teardown
+
+  # --- (c2) and (c3) the same, by what CODE_GLOBS names ------------------------------
+  local globs opc
+  for globs in src scripts; do
+    make_sandbox
+    _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS "  \"$globs/*\""
+    seed_issue dev_complete "$SB_PREFIX-797" modeless chore "Gate committed without its bit" "feature/$SB_PREFIX-797-modeless"
+    publish_sandbox
+    seed_branch "$SB_PREFIX-797" modeless CHANGE797.txt
+    br="feature/$SB_PREFIX-797-modeless"
+    git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
+    chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1
+    sbcommit -q -m "[Dev] $SB_PREFIX-797: the runner committed without its bit" >/dev/null 2>&1
+    git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1
+    [ "$(git -C "$SB_WORK" ls-tree "origin/$br" scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: (c2, $globs) the pushed branch does not record 100644"
+    out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-797" 2>&1 )"; rc=$?
+    nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+    _grb_common "c2, $globs"
+    git -C "$SB_WORK" config core.hooksPath scripts/githooks
+    ( cd "$SB_WORK" && git add --chmod=+x scripts/verify.sh ) || _fixture_die "${FUNCNAME[0]}: (c2, $globs) the printed git add failed"
+    opc="$(printf '%s\n' "$nx" | sed -n 's/^ *\(MSG_OK=1 git commit -m .*\)$/\1/p' | sed -n '1p')"
+    if [ "$globs" = scripts ]; then
+      [ -z "$opc" ] || cf "(c3) CODE_GLOBS names the runner and the Next prints the operator's bypass"
+      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $SB_PREFIX-797: the bit" ) >/dev/null 2>&1 || cf "(c3) the plain commit the Next prints is refused by the hook"
+    else
+      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $SB_PREFIX-797: the bit" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: (c2) the hook passed the bit committed alone, so this row measures nothing"
+      printf '%s\n' "$nx" | grep -F "commit it with the branch's next code change" >/dev/null || cf "(c2) the Next does not say to commit the bit with a code change: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-600)"
+      printf '%s\n' "$nx" | grep -F "operator's act (file it through ./scripts/ask.sh" >/dev/null || cf "(c2) the commit under MSG_OK is not named the operator's act"
+      mkdir -p "$SB_WORK/src"; echo 'code' > "$SB_WORK/src/more.js"; git -C "$SB_WORK" add src/more.js
+      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $SB_PREFIX-797: more code, and the bit" ) >/dev/null 2>&1 || cf "(c2) the bit committed with a code change is refused by the hook"
+      git -C "$SB_WORK" reset -q --soft HEAD^ >/dev/null 2>&1; git -C "$SB_WORK" reset -q -- src/more.js
+      if [ -z "$opc" ]; then cf "(c2) the Next prints no commit of the bit alone that passes the hook: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-600)"
+      else ( cd "$SB_WORK" && eval "$opc" ) >/dev/null 2>&1 || cf "(c2) the printed commit failed: $opc"; fi
+    fi
+    [ "$(git -C "$SB_WORK" ls-tree HEAD scripts/verify.sh | cut -c1-6)" = 100755 ] || cf "(c2, $globs) after the printed route the branch does not record 100755"
+    teardown
+  done
 
   # --- (d) on the branch, the runner untracked; the printed lines record the bit ------
   make_sandbox
