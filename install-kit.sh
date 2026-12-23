@@ -63,6 +63,10 @@ MAN="$SRC/$MAN_REL"
 TARGET="$1"
 REUNZIP="unzip -q project-kit-vX.Y.Z.zip -d <an empty scratch folder>, then run bash <that folder>/install-kit.sh $(_q "$TARGET")"
 
+# A copy that lost scripts/ has no library to ask: the manifest check below names that.
+# shellcheck source=scripts/lib/platform.sh
+if [ -f "$SRC/scripts/lib/platform.sh" ]; then . "$SRC/scripts/lib/platform.sh"; kit_platform_check; fi
+
 [ -f "$MAN" ] || kit_refuse 1 install-no-manifest \
   "Error: $MAN_REL is not beside install-kit.sh (in $SRC), so there is no list of the kit's files to copy. Nothing was written." \
   "Next: unzip the kit again and run that copy: $REUNZIP"

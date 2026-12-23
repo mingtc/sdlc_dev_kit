@@ -47,6 +47,8 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # Refusals go through the one helper: a `refusal=` record and a Next: line.
 # shellcheck source=lib/refuse.sh
 . "$SCRIPT_DIR/lib/refuse.sh"
+# shellcheck source=lib/platform.sh
+. "$SCRIPT_DIR/lib/platform.sh"
 
 # The kanban scripts resolve their repository from the CURRENT WORKING DIRECTORY
 # (kwt_resolve has no -C), so kit-init works from the root of the repository it initializes.
@@ -295,6 +297,7 @@ validate_project_name() {
 # A usage request always succeeds, in any position, before any argument is interpreted
 # (issue-creation.md § 3): in a value slot it would otherwise be stamped, committed and pushed.
 for _a in "$@"; do case "$_a" in -h|--help) usage; exit 0 ;; esac; done
+kit_platform_check
 # The arguments as typed, for the refusal's re-run line.
 ORIG_ARGS=("$@")
 
