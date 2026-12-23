@@ -97,7 +97,7 @@ case_the_example_module_is_read_by_what_it_registers_with_while_enabled_and_by_n
   head="$(git -C "$SB_WORK" rev-parse HEAD)"
   ( bash "$chk" "$id" AC1 dev/note.md:1 "$SB_WORK" "$head" "$head" >/dev/null 2>&1 ) || cf "(d) the cell check refused a note under dev/ that the landed revision holds"
   out="$( bash "$chk" "$id" AC1 src/note.md:1 "$SB_WORK" "$head" "$head" 2>&1 )" && cf "(d) the cell check passed a pointer outside dev/"
-  printf '%s\n' "$out" | grep '^Next:' >/dev/null || cf "(d) the cell check refused without a Next: line"
+  printf '%s\n' "$out" | grep '^Next:' | grep -F "dev/evidence/$id/" >/dev/null || cf "(d) the cell check's refusal has no Next: naming dev/evidence/$id/, the folder of dev/ a card's branch may commit to: $out"
 
   # (e) the fragments are minted into a new PRD and a new card.
   prd="$( _ex_mint prd )"; issue="$( _ex_mint issue )"

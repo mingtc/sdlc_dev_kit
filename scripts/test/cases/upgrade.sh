@@ -2348,7 +2348,8 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   [ "$rc" -eq 0 ] || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: kit-init exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|')"
   sandbox_hat_declare
   # SEED's day-one blanks, each in the shape arm [g] reads.
-  perl -i -pe 'BEGIN{$c=0} $o=/<!--/; $x=/-->/; unless($c||$o){ s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $c=1 if $o&&!$x; $c=0 if $x;' "$SB_WORK/PROJECT.md"
+  # Read as one text: [g] counts a blank wrapped over lines too.
+  perl -0777 -i -pe '@p = split /(<!--.*?-->)/s; for my $q (@p) { next if $q =~ /^<!--/; $q =~ s{<([a-z](?:[^<>\n]|\n(?![ \t]*\n))*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $_ = join "", @p;' "$SB_WORK/PROJECT.md"
   # The question channel as a graduated project declares it: a directory. The generic fill makes it one file, which a
   # released line has an upgrader migrate off, so it would fail here on a fixture no correctly adopted tree matches.
   perl -i -pe 's{^(- \*\*Their channel:\*\* )`FIXTURE`}{$1`dev/questions/`}' "$SB_WORK/PROJECT.md"
@@ -2523,8 +2524,8 @@ EOF
 
 # =============================================================================
 # CASE — THE Verify: LINES FOR THE QUESTION CHANNEL AND THE GATES TABLE PASS A PROJECT WITH NOTHING TO DO.
-#   channel: (a) a line that names no path (`DECLARED NONE`, `none`, `n/a`, a chat room, a URL): 0;  (b) a directory, here or with a trailing /: 0;  (c) one file, there or not yet: 1, and --split is offered only for
-#   a file that exists;  (d) a bare path with no directory of that name: 1;  (e) a file in the directory holding two questions: 1, holding one: 0;
+#   channel: (a) a line that names no path (`DECLARED NONE`, `none`, `n/a`, a chat room, a URL): 0;  (b) a directory, here, with a trailing /, or a path not here that has no extension: 0;  (c) one file, there or not yet: 1, and --split is offered only for
+#   a file that exists;  (d) a line offering two directories, and a directory with a space in its name: 1;  (e) a file in the directory holding two questions: 1, holding one: 0;
 #   gates: (f) a one-line table, a `GATES+=` block and an ordinary row whose command holds a `|`: 1, each refused by verify.sh too;  (g) a sound row whose trailing comment holds one, a comment line holding one, and the
 #   empty table: 0.
 # =============================================================================
@@ -2556,10 +2557,13 @@ case_the_channel_and_gates_verify_lines_pass_a_project_with_nothing_to_do() {
 0~
 0~`dev/questions/`, one file per question
 0~`dev/here`
+0~[`dev/here/`](dev/here/), e-mail/Slack
+1~`dev/here/` or `dev/two/`
+1~`dev/my questions/`
 1~`dev/old.md`
 1~`dev/new.md`
 1~`QUESTIONS.md`
-1~`dev/questions`
+0~`dev/questions`
 1~`dev/two/`
 EOF
   v="$SB_WORK/scripts/verify.sh"; cp "$v" "$SB_TMP/verify.asis"
