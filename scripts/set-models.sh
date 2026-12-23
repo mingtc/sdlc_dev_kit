@@ -48,8 +48,8 @@
 # kit's, so it stays in the role doc; the rows are the project's, in process/MODELS.md). No such line: a
 # stderr note, and the effort is not checked.
 #
-# Model ids are written EXACTLY as given — this script never hard-codes one (EXTRACTION.md, "THE
-# MODEL PINS ARE PRODUCT NAMES"). It writes only what you pass, and refuses (exit 2) an id it could not
+# Model ids are written EXACTLY as given — this script never hard-codes one (EXTRACTION.md, "NO
+# LEAF-WORKER DEFINITION NAMES A VENDOR'S MODEL"). It writes only what you pass, and refuses (exit 2) an id it could not
 # write as given: one that does not start with a letter or digit, or holds anything but letters, digits
 # and . _ : / @ [ ] - (an apostrophe breaks the runner's JavaScript, a backslash is read by awk, a `|`
 # adds a column to the ladder's table row).

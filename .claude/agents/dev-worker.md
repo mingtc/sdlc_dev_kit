@@ -2,7 +2,7 @@
 name: dev-worker
 description: Implements one issue end to end wearing the Dev hat — TDD on a work branch (or direct-to-trunk on the docs path), gates green, board moved to dev_complete. A leaf worker: it never spawns another agent.
 tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop, Skill
-model: opus
+model: inherit
 effort: medium
 ---
 

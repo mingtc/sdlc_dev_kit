@@ -67,7 +67,8 @@ ladder is calibrated to one workload, one price sheet and one date.
 1. **Defaults are structural, and that is where the ladder lives.** Every worker type's
    `(model, effort)` pair is pinned in its agent definition's frontmatter — `.claude/agents/<worker>.md`,
    the `model:` and `effort:` keys. A plain spawn of that type is correctly provisioned with **no
-   per-call action**. **Frontmatter effort OUTRANKS the session's**, which cuts both ways: defaults
+   per-call action**. As shipped, `model:` says `inherit`: the worker runs on the session's own model until
+   `set-models.sh` writes a name there, which is § A.7's inheritance chosen on purpose, so fill the ladder early. **Frontmatter effort OUTRANKS the session's**, which cuts both ways: defaults
    cannot drift with a window's setting, and no session toggle can reach a pinned worker.
 2. **Check whether the spawn tool takes an effort parameter** (the paragraph below says how). Where it
    takes only `model`, "explicit model on every spawn" is a rule you can keep and effort never travels
@@ -108,6 +109,19 @@ write what you find into `process/MODELS.md` with the date you checked.**
 ---
 
 ## B.2 Your project's ladder — **filled in `process/MODELS.md`**
+
+**Choose each class's model by its tier.** The kit names no vendor's model; it says what the work needs. The classes are
+spelled as the ladder's rows spell them.
+
+| Tier | Means | Classes |
+|---|---|---|
+| **Advanced** | the strongest model you have for long tasks | Orchestrator, Refactorer, PM-hat mint, Spike / probe |
+| **Normal** | your everyday coding model | Dev, QA |
+| **Light** | a cheaper model that still lands a card through every gate with nothing waived; a Normal one will do | XS / mechanical, Cleanup / classifier |
+
+- **QA is never given a lower tier than Dev.** No script checks it.
+- With one model, write it in every row. The table is a starting point and changes no other rule.
+- An agent may propose the names from its own current list of models; the person who ratifies the ladder approves them.
 
 > **PROJECT INSTANCE.** The rows are that file's (§ A.4), blank as shipped and no default. **Fill them with
 > `scripts/set-models.sh --class <class> --model <id> --effort <tier>`** (or `--all` for one pair across every

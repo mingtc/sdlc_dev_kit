@@ -2,7 +2,7 @@
 name: qa-worker
 description: Fresh-eyes QA review of one dev_complete issue — walks the AC, runs the project's declared gates, then lands it or bounces it. A leaf worker: it never spawns another agent, and it never fixes the code itself.
 tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop, Skill
-model: opus
+model: inherit
 effort: medium
 ---
 

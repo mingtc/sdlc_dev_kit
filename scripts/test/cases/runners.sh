@@ -2732,14 +2732,13 @@ OUT_EOF
 # CASE — THE AGENT MODEL PINS MATCH WHAT THIS TREE DECLARES ABOUT THEM.
 #
 # TWO DIFFERENT TREES, TWO DIFFERENT ASSERTIONS (doctrine/model-provisioning.md § B.1/B.2):
-# on the SHIPPED tree, the kit's own pristine pattern — every pin agrees except the one
-# declared exception, named BY FILE in EXTRACTION.md. On an ADOPTED tree, that declaration
-# describes the KIT's starting position, not the project's; the project's own ladder
+# on the SHIPPED tree, the kit's own pattern — every worker says `model: inherit`, the session's own model, because a
+# vendor's model name is a product fact and none ships (EXTRACTION.md § 4.10), and each still names an effort, which is no
+# vendor's. On an ADOPTED tree that is the KIT's starting position, not the project's; the project's own ladder
 # (process/MODELS.md, under orchestrator.md § Model & effort contract) is the authority instead, and a class whose row
 # is still unfilled has nothing to check — N/A, never a silent pass on a widened rule
 # (_tree_has_lived, shared with case_ship_state so the two cannot disagree about one tree).
-# THIS ASSERTS THE SHAPE, NEVER THE VALUE: a named model here would hard-code the product fact
-# and redden on the vendor's rename.
+# `inherit` is compared by equality, not against a list of vendors' names: a list passes the first name it lacks.
 #
 # THIS CASE READS REAL_REPO_ROOT — it can only ever exercise whichever branch matches the tree
 # the suite runs from (the shipped branch, on every ordinary run). The adopted branch's own
@@ -2790,49 +2789,106 @@ case_agent_model_pins_match_their_declaration() {
     return
   fi
 
-  # ── SHIPPED TREE: the kit's own pristine pattern. ──────────────────────────────────────
-  # Derive (file, pin) pairs. The VALUES are compared to each other, never to a literal.
-  local pins n f val minority majority mcount
-  pins="$( for f in "$ad"/*.md; do
-             [ -e "$f" ] || continue
-             val="$(sed -n 's/^model:[[:space:]]*//p' "$f" | head -1)"
-             [ -n "$val" ] && printf '%s\t%s\n' "$(basename "$f")" "$val"
-           done )"
-  n="$(printf '%s\n' "$pins" | grep -c . || true)"
-  [ "${n:-0}" -ge 2 ] \
-    || _fixture_die "case_agent_model_pins_match_their_declaration: only ${n:-0} pinned definition(s) — the comparison below is vacuous."
+  # ── SHIPPED TREE: no worker definition names a vendor's model. ──────────────────────────
+  local f n=0 val eff
+  for f in "$ad"/*.md; do
+    [ -e "$f" ] || continue
+    n=$((n + 1))
+    val="$(sed -n 's/^model:[[:space:]]*//p' "$f" | head -1)"; eff="$(sed -n 's/^effort:[[:space:]]*//p' "$f" | head -1)"
+    [ "$val" = inherit ] || cf "${f##*/} ships 'model: ${val:-<none>}', want 'model: inherit' (a vendor's model name is the project's to choose, and it goes stale on the vendor's schedule)"
+    case "$eff" in ''|inherit) cf "${f##*/} ships no effort of its own ('${eff:-<none>}')" ;; esac
+  done
+  [ "$n" -ge 2 ] \
+    || _fixture_die "case_agent_model_pins_match_their_declaration: only $n shipped definition(s) — the comparison above is vacuous."
 
-  # The majority pin, and the files that differ from it.
-  majority="$(printf '%s\n' "$pins" | awk -F'\t' '{c[$2]++} END{m=0; for(v in c) if(c[v]>m){m=c[v]; b=v} print b}')"
-  mcount="$(printf '%s\n' "$pins" | awk -F'\t' -v m="$majority" '$2!=m{print $1}' | grep -c . || true)"
-  minority="$(printf '%s\n' "$pins" | awk -F'\t' -v m="$majority" '$2!=m{print $1}')"
+  finish "every shipped leaf-worker definition ($n) says 'model: inherit', the session's own model, and names an effort; no vendor's model name ships in one"
+  teardown
+}
 
-  # THE DECLARATION must exist and must name the exception BY FILE.
-  local ex="$REAL_REPO_ROOT/process/EXTRACTION.md"
-  [ -f "$ex" ] || { skp "agent model pins match their declaration" "process/EXTRACTION.md absent"; teardown; return; }
-  grep -q 'THE MODEL PINS ARE PRODUCT NAMES' "$ex" \
-    || cf "the kit ships vendor product names in its agent frontmatter and declares that nowhere — EXTRACTION § 4.10 excludes exactly this class, so an undeclared pin is indistinguishable from an oversight"
-
-  if [ "${mcount:-0}" -eq 0 ]; then
-    sed -n '/THE MODEL PINS ARE PRODUCT NAMES/,/THE DEBT, STATED/p' "$ex" | grep '^| `[a-z0-9-]*\.md`' >/dev/null \
-      && cf "every definition now carries the SAME pin, but the declaration still names an exception — the table describes a tree that no longer exists"
-  else
-    [ "${mcount}" -eq 1 ] \
-      || cf "$mcount definitions differ from the majority pin ($(printf '%s' "$minority" | tr '\n' ' ')), and the declaration describes exactly ONE deliberate exception — a new divergent pin is undeclared"
-    grep -qF "$minority" "$ex" \
-      || cf "the definition that differs from the rest ($minority) is NOT the one the declaration names as the exception — either the pin moved or the table did"
+# =============================================================================
+# CASE — THE DOCTRINE'S TIER TABLE GIVES EVERY LADDER CLASS ONE TIER, AND QA NONE BELOW DEV'S.
+# The classes are lib/model-pins.sh's, by the label the ladder row carries; the tiers are the rows of
+# process/doctrine/model-provisioning.md § B.2, strongest first. A class no row names leaves whoever fills
+# process/MODELS.md with nothing to choose by, and one two rows name leaves two answers.
+#   (ablation) on a copy with QA moved to the last row, the order is reported; with a class dropped, so is that.
+# =============================================================================
+_tier_problems() {  # <doctrine file> — one line per class with no tier or more than one, and one when QA's tier is below Dev's
+  local c label
+  { . "$REAL_SCRIPTS/lib/model-pins.sh"
+    for c in $KIT_MODEL_CLASSES; do printf '%s\n' "$(kit_model_class_label "$c")"; done; } | awk -v doc="$1" '
+    BEGIN {
+      while ((getline l < doc) > 0) {
+        if (l ~ /^## /) on = (l ~ /^## B\.2 /)
+        if (!on || l !~ /^\| \*\*(Advanced|Normal|Light)\*\* \|/) continue
+        rows++; split(l, f, "|"); k = split(f[4], w, ",")
+        for (i = 1; i <= k; i++) { gsub(/^[ \t]+|[ \t]+$/, "", w[i]); n[w[i]]++; tier[w[i]] = rows }
+      }
+      if (rows != 3) print "the table holds " rows + 0 " tier row(s), want 3"
+    }
+    n[$0] != 1 { print $0 " is in " n[$0] + 0 " tier row(s), want 1" }
+    END { if (tier["QA"] > tier["Dev"]) print "QA is given a lower tier than Dev" }'
+}
+case_the_tier_table_gives_every_ladder_class_one_tier() {
+  cf_reset
+  local L="model-provisioning.md § B.2's tier table names every work class of the ladder in exactly one tier, and gives QA no lower tier than Dev"
+  local doc="$REAL_REPO_ROOT/process/doctrine/model-provisioning.md" out
+  [ -f "$doc" ] && [ -f "$REAL_SCRIPTS/lib/model-pins.sh" ] || { skp "$L" "process/doctrine/model-provisioning.md or scripts/lib/model-pins.sh is absent"; return; }
+  SB_TMP="$(mktemp -d)"; _scratch_register "$SB_TMP"
+  out="$(_tier_problems "$doc")"
+  [ -z "$out" ] || cf "$(printf '%s' "$out" | tr '\n' ';')"
+  if [ -z "$out" ]; then
+    awk '/^\| \*\*Normal\*\* \|/ { sub(/, QA/, "") } /^\| \*\*Light\*\* \|/ { sub(/ \|[ \t]*$/, ", QA |") } { print }' "$doc" > "$SB_TMP/low.md"
+    [ "$(_tier_problems "$SB_TMP/low.md")" = "QA is given a lower tier than Dev" ] || cf "(ablation) QA moved to the Light row reads: '$(_tier_problems "$SB_TMP/low.md" | tr '\n' ';')'"
+    awk '/^\| \*\*Normal\*\* \|/ { sub(/, QA/, "") } { print }' "$doc" > "$SB_TMP/none.md"
+    case "$(_tier_problems "$SB_TMP/none.md")" in *"QA is in 0 tier row(s)"*) ;; *) cf "(ablation) QA dropped from the table is not reported" ;; esac
   fi
+  finish "$L"
+}
 
-  # THE VALUES MUST NOT BE WRITTEN INTO THE DECLARATION, which is what keeps it from
-  # going stale on the vendor's schedule.
-  printf '%s\n' "$pins" | awk -F'\t' '{print $2}' | sort -u | while IFS= read -r val; do
-    [ -n "$val" ] || continue
-    grep -qF -- "$val" "$ex" \
-      && echo "LEAK:$val"
-  done | grep '^LEAK:' >/dev/null \
-    && cf "the declaration WRITES a pin's value — a second copy of a vendor product name, in the document that exists to say the copy is a debt. Derive them instead."
+# =============================================================================
+# CASE — A WORKER THAT SAYS `model: inherit` IS SET, AND REPORTED, LIKE ANY OTHER PIN.
+# The state the kit ships, and the one a project is in when it has taken the kit's copy of a file it had set.
+#   (blank)  every worker `inherit`, the ladder blank, no record: nothing is compared and nothing disagrees;
+#   (class)  --class dev writes Dev's pin and row and leaves the other workers `inherit`;
+#   (all)    --all leaves no worker `inherit`, and the ladder and the pins agree;
+#   (taken)  the ladder filled, dev-worker.md back to `inherit`: the one disagreement named is that file's;
+#   (chosen) `inherit` given as the model on purpose is written to the row and the pin, and they agree.
+# =============================================================================
+case_a_worker_pin_that_says_inherit_is_set_and_reported_like_any_other() {
+  cf_reset
+  make_sandbox
+  local L="a leaf worker that says 'model: inherit' is no disagreement while the ladder is blank, is rewritten by set-models.sh --class and --all, and is named against a filled ladder row that says otherwise"
+  local ad lad f out rc
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
+  if [ -z "$ad" ] || [ ! -f "$SB_WORK/scripts/set-models.sh" ]; then skp "$L" "no .claude/agents, orchestrator.md or set-models.sh in the real tree"; teardown; return; fi
+  _inh() { awk '/^model:/ { print "model: inherit"; next } { print }' "$1" > "$1.new" && mv "$1.new" "$1"; grep -qx 'model: inherit' "$1" || _fixture_die "$1 did not take 'model: inherit'"; }
+  _drift() { bash -c '. "$1/scripts/lib/model-pins.sh"; kit_model_drift "$1"' _ "$SB_WORK" 2>&1; }
+  rm -f "$SB_WORK/.claude/model-pins.record"
+  for f in "$ad"/*.md; do _inh "$f"; done
 
-  finish "the agent model pins match their declaration: $n pinned definition(s), exactly ${mcount:-0} deliberate exception named by file, and no pin VALUE is copied into the declaration"
+  out="$(_drift)"
+  case "$out" in *"⚠"*) cf "(blank) a disagreement is reported: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"0 pin field(s) compared with the ladder"*"nothing was compared"*) ;; *) cf "(blank) the report does not say that nothing was compared: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model test-model --effort medium 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] && grep -qx 'model: test-model' "$ad/dev-worker.md" && [ "$(_model_ladder_row "$lad" Dev)" = test-model ] \
+    || cf "(class) --class dev exited $rc and did not write the pin and the row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for f in "$ad"/*.md; do [ "${f##*/}" = dev-worker.md ] || grep -qx 'model: inherit' "$f" || cf "(class) --class dev changed ${f##*/}"; done
+
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model test-model --effort medium 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(all) --all exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -lx 'model: inherit' "$ad"/*.md >/dev/null 2>&1 && cf "(all) a worker still says inherit: $(grep -lx 'model: inherit' "$ad"/*.md | tr '\n' ' ')"
+  case "$(_drift)" in *"⚠"*) cf "(all) the ladder and the pins disagree after --all" ;; esac
+
+  _inh "$ad/dev-worker.md"; out="$(_drift | grep '⚠')"
+  case "$out" in *"dev-worker.md model: the pin says 'inherit', the ladder's Dev row says 'test-model'"*) ;; *) cf "(taken) the kit's copy taken over a set pin is not named: '$out'" ;; esac
+  [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] || cf "(taken) more than that one file is named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+
+  rc=0; ( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model inherit --effort medium ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] && [ "$(_model_ladder_row "$lad" Dev)" = inherit ] || cf "(chosen) --model inherit exited $rc and the Dev row reads '$(_model_ladder_row "$lad" Dev)'"
+  case "$(_drift)" in *"⚠"*) cf "(chosen) inherit in both places is reported as a disagreement" ;; esac
+  unset -f _inh _drift
+  finish "$L"
   teardown
 }
 

@@ -22,11 +22,12 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   Setting a class writes the ladder's row and the pin(s) together, in the same act.
   *Why:* a pin edited without its row, or a row filled without its pin, is exactly the
   disagreement this contract exists to prevent.
-- **A declared carve-out is never silently overwritten.** A definition the kit's own declaration
-  names as a deliberate exception (`process/EXTRACTION.md`'s pin table) is left alone unless the
-  caller names it explicitly.
-  *Why:* the exception records an intent ("this role is parked"), not an oversight; a blanket
-  rewrite would erase the distinction the declaration exists to keep.
+- **No shipped pin names a vendor's model.** It says `inherit`, the session's own model, until the project
+  sets one.
+  *Why:* a model's name is a vendor's product fact, and one shipped here goes stale with nothing to detect it.
+- **A definition the ladder has no row for is never overwritten.** Its pin is edited by hand.
+  *Why:* the missing row records an intent ("this role is parked", or one the project added), not an oversight; a
+  blanket rewrite would erase it.
 - **A class the project's ladder does not name is refused, not guessed.** The mechanism reads the
   ladder to learn which classes exist; it does not invent one.
   *Why:* a work class is a project decision (`model-provisioning.md` § B.2, your project's ladder); a tool that accepts
@@ -56,7 +57,7 @@ ladder and tooling still expect. This contract is what "changed" must mean.
 ## 4. WHAT GREEN MEANS
 
 1. For a set class: its agent pin file(s) and its ladder row carry the same (model, effort) pair.
-2. A declared carve-out is unchanged unless named explicitly.
+2. A definition with no ladder row is unchanged.
 3. For a runner-default set: both workflow runners carry the same pair.
 4. Running the same set again is a no-op: nothing changes on the second call.
 5. A pin edited by hand shows as a disagreement: `check-board.sh` arm `[s]` compares each pin with its
@@ -91,5 +92,5 @@ itself.
   record, shared by `set-models.sh` and `check-board.sh` arm `[s]`.
 - The self-test's `case_agent_model_pins_match_their_declaration`
   (`scripts/test/cases/runners.sh`, in the `selftest` pack) is the consistency check this contract's § 2 invariants are
-  measured by, distinguishing the shipped tree (asserts the kit's own declared pattern) from an
+  measured by, distinguishing the shipped tree (asserts that no pin names a vendor's model) from an
   adopted one (asserts agreement with the project's own ladder, or N/A while it is unfilled).

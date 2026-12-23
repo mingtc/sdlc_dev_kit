@@ -262,7 +262,8 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
   if sessions here will ever run in parallel, the standing-obligations line step 8 seeds** (its section says why);
 - **`PRD-001` exists** (step 6) and the first issue cites it;
 - **the model ladder's rows in `process/MODELS.md` are filled.** `./scripts/set-models.sh` fills
-  them (what it writes: `process/contracts/model-provisioning-seam.md`);
+  them (what it writes: `process/contracts/model-provisioning-seam.md`; the tier each class
+  needs: `process/doctrine/model-provisioning.md` § B.2);
   `check-board`'s `[s]` counts the rows still `<fill in>` (it reports, it does not gate). A row for a
   class this project does not use says `DECLARED NONE` anywhere in it and is not counted, as is a class whose
   worker file was removed;
