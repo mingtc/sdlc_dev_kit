@@ -968,8 +968,8 @@ case_kit_upgrade_probe_reads_mutant_files_and_never_executes_mutant_cmd() {
   git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "declare the lever and add a malformed mutant" >/dev/null 2>&1
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
-  /usr/bin/grep -F 'open card ROTA-007 (dev_complete)' "$cl" | /usr/bin/grep -F 'mutant-unusable' >/dev/null \
-    || cf "(a) no item names ROTA-007 and mutant-unusable: $(/usr/bin/grep -F ROTA-007 "$cl" | tr '\n' '|' | cut -c1-400)"
+  grep -F 'open card ROTA-007 (dev_complete)' "$cl" | grep -F 'mutant-unusable' >/dev/null \
+    || cf "(a) no item names ROTA-007 and mutant-unusable: $(grep -F ROTA-007 "$cl" | tr '\n' '|' | cut -c1-400)"
   [ ! -e "$SB_TMP/ku-ran" ] || cf "(b) the upgrade ran MUTANT_CMD"
   finish "$L"
   teardown
@@ -2491,32 +2491,32 @@ case_kit_upgrade_probe_lists_an_open_card_that_still_carries_the_templates_text(
   f="$KU_T/progress/dev_complete/ROTA-008-card.md"; sed -i.bak 's/^title: .*/title: "<one-line summary>"/' "$f" && rm -f "$f.bak"
   f="$KU_T/progress/in_progress/ROTA-009-card.md"; sed -i.bak 's/^- \[ \] AC1 — .*/- [ ] AC1 — from <story id>: <statement>/' "$f" && rm -f "$f.bak"
   f="$KU_T/progress/in_progress/ROTA-011-card.md"; FAC="$fac" LC_ALL=C awk '/^- \[ \] AC1 / { print ENVIRON["FAC"]; next } { print }' "$f" > "$f.new" && mv "$f.new" "$f"
-  /usr/bin/grep -qxF -- "$fac" "$f" || _fixture_die "${FUNCNAME[0]}: ROTA-011 does not carry the template's fixed criterion"
+  grep -qxF -- "$fac" "$f" || _fixture_die "${FUNCNAME[0]}: ROTA-011 does not carry the template's fixed criterion"
   # Slices: one in progress/subtasks/<parent>/in_progress/ whose AC bullet is the SUBTASK template's own (read from the template the
   # trunk holds), one in blocked/ whose title is, one written, and one in dev_complete/ that is past the move that refuses it.
-  local ac; ac="$(/usr/bin/grep -m1 '^- \[ \] AC' "$KU_T/.claude/templates/SUBTASK.template.md")"
+  local ac; ac="$(grep -m1 '^- \[ \] AC' "$KU_T/.claude/templates/SUBTASK.template.md")"
   [ -n "$ac" ] || cf "the fixture found no AC bullet in the SUBTASK template"
   _ku_slice in_progress ROTA-009-s1 'title: slice one' "$ac"
-  _ku_slice blocked ROTA-009-s2 "$(/usr/bin/grep -m1 '^title:' "$KU_T/.claude/templates/SUBTASK.template.md")" '- [ ] AC1 — the slice behaves.'
+  _ku_slice blocked ROTA-009-s2 "$(grep -m1 '^title:' "$KU_T/.claude/templates/SUBTASK.template.md")" '- [ ] AC1 — the slice behaves.'
   _ku_slice in_progress ROTA-009-s3 'title: slice three' '- [ ] AC1 — the slice behaves.'
   _ku_slice dev_complete ROTA-009-s4 'title: slice four' "$ac"
   git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "three cards and two slices that carry the template text" >/dev/null 2>&1
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
-  /usr/bin/grep -F 'open card ROTA-008 (dev_complete)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
-    || cf "(a) no item names ROTA-008 (no branch) and card-template-placeholder: $(/usr/bin/grep -F ROTA-008 "$cl" | tr '\n' '|' | cut -c1-400)"
-  /usr/bin/grep -F 'open card ROTA-009 (in_progress)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
-    || cf "(b) no item names ROTA-009 (an AC placeholder) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009 "$cl" | tr '\n' '|' | cut -c1-400)"
-  /usr/bin/grep -F 'ROTA-010' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+  grep -F 'open card ROTA-008 (dev_complete)' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(a) no item names ROTA-008 (no branch) and card-template-placeholder: $(grep -F ROTA-008 "$cl" | tr '\n' '|' | cut -c1-400)"
+  grep -F 'open card ROTA-009 (in_progress)' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(b) no item names ROTA-009 (an AC placeholder) and card-template-placeholder: $(grep -F ROTA-009 "$cl" | tr '\n' '|' | cut -c1-400)"
+  grep -F 'ROTA-010' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
     && cf "(c) a card with its own title and criterion was listed as a template-placeholder card"
-  /usr/bin/grep -F 'ROTA-011' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
+  grep -F 'ROTA-011' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
     && cf "(d) a card carrying the template's fixed criterion, whose < is prose, was listed as a template-placeholder card"
-  /usr/bin/grep -F 'open card ROTA-009-s1 (subtasks/ROTA-009/in_progress)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
-    || cf "(e) no item names the slice ROTA-009-s1 (the SUBTASK template's AC bullet) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009-s "$cl" | tr '\n' '|' | cut -c1-400)"
-  /usr/bin/grep -F 'open card ROTA-009-s2 (subtasks/ROTA-009/blocked)' "$cl" | /usr/bin/grep -F 'card-template-placeholder' >/dev/null \
-    || cf "(f) no item names the blocked slice ROTA-009-s2 (the SUBTASK template's title) and card-template-placeholder: $(/usr/bin/grep -F ROTA-009-s "$cl" | tr '\n' '|' | cut -c1-400)"
-  /usr/bin/grep -F 'ROTA-009-s3' "$cl" >/dev/null && cf "(g) a written slice was listed: $(/usr/bin/grep -F ROTA-009-s3 "$cl" | cut -c1-300)"
-  /usr/bin/grep -F 'ROTA-009-s4' "$cl" >/dev/null && cf "(h) a slice already in dev_complete/, past the move that refuses it, was listed: $(/usr/bin/grep -F ROTA-009-s4 "$cl" | cut -c1-300)"
+  grep -F 'open card ROTA-009-s1 (subtasks/ROTA-009/in_progress)' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(e) no item names the slice ROTA-009-s1 (the SUBTASK template's AC bullet) and card-template-placeholder: $(grep -F ROTA-009-s "$cl" | tr '\n' '|' | cut -c1-400)"
+  grep -F 'open card ROTA-009-s2 (subtasks/ROTA-009/blocked)' "$cl" | grep -F 'card-template-placeholder' >/dev/null \
+    || cf "(f) no item names the blocked slice ROTA-009-s2 (the SUBTASK template's title) and card-template-placeholder: $(grep -F ROTA-009-s "$cl" | tr '\n' '|' | cut -c1-400)"
+  grep -F 'ROTA-009-s3' "$cl" >/dev/null && cf "(g) a written slice was listed: $(grep -F ROTA-009-s3 "$cl" | cut -c1-300)"
+  grep -F 'ROTA-009-s4' "$cl" >/dev/null && cf "(h) a slice already in dev_complete/, past the move that refuses it, was listed: $(grep -F ROTA-009-s4 "$cl" | cut -c1-300)"
   finish "$L"
   teardown
 }
@@ -2573,8 +2573,8 @@ _lm_pair() {
 # merge item; (e) process/MODELS.md the same, orchestrator.md left as it was, its new copy staged, and its item says to delete
 # the ladder rows there because they are in process/MODELS.md; (renamed) a role doc whose section heading the project renamed
 # is not moved, and its merge item says it holds ladder rows to copy into process/MODELS.md first.
-# RED FIRST: the role doc, edited by the project and changed by the kit, is a merge item with the plain reason, and
-# process/MODELS.md is added blank.
+# The rows fail on a kit-upgrade.sh with no ladder move: the role doc, edited by the project and changed by the kit, is then a
+# merge item with the plain reason, and process/MODELS.md is added blank.
 # =============================================================================
 case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
   cf_reset
@@ -2645,7 +2645,7 @@ case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
 # CASE — AFTER THE MOVE, THE NEXT UPGRADE OF THE ROLE DOC IS A CLEAN REPLACE AND THE LADDER IS KEPT (f).
 # The upgrade of (d) is finished; a later kit changes orchestrator.md again and ships process/MODELS.md unchanged. Rows: the
 # role doc is the later kit's copy and no merge item; process/MODELS.md keeps the project's rows; neither is staged.
-# RED FIRST: the first upgrade leaves the filled rows in the role doc, so the later one is a hand merge again.
+# It fails on a kit-upgrade.sh with no ladder move: the first upgrade leaves the filled rows in the role doc, so the later one is a hand merge again.
 # =============================================================================
 case_kit_upgrade_after_the_ladder_move_replaces_the_role_doc_cleanly() {
   cf_reset
@@ -2693,7 +2693,7 @@ case_kit_upgrade_after_the_ladder_move_replaces_the_role_doc_cleanly() {
 case_kit_upgrade_ladder_move_survives_a_kill_at_every_write() {
   cf_reset
   make_sandbox
-  local L="a kit-upgrade that moves the ladder, killed before each of its writes in turn, leaves the project's rows in orchestrator.md or process/MODELS.md, and a rerun reaches the tree an uninterrupted run leaves, with the rows in process/MODELS.md alone"
+  local L="a kit-upgrade that moves the ladder, killed before each of a chosen set of its writes (every one with KIT_TEST_KILL_ALL=1), leaves the project's rows in orchestrator.md or process/MODELS.md, and a rerun reaches the tree an uninterrupted run leaves, with the rows in process/MODELS.md alone"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   _lm_pair

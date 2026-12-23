@@ -1742,6 +1742,7 @@ case_a_second_enable_or_disable_refuses_while_the_first_holds_the_project_lock()
       || cf "(read-only) a git directory that cannot be written was not refused as module-no-lock (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
     [ "$(_md_recs module-no-lock)" = 1 ] || cf "(read-only) no single refusal=module-no-lock record"
     printf '%s\n' "$_md_out" | grep -F 'module-busy' >/dev/null && cf "(read-only) the refusal says busy"
+  else L="$L — NOT COVERED as root, who writes into a read-only directory: the lock directory that cannot be made"
   fi
   finish "$L"
   teardown
@@ -2223,6 +2224,7 @@ case_an_enable_over_kept_files_keeps_their_record_when_killed_or_failed() {
     [ "$_md_rc" -eq 1 ] || cf "(c) the premise failed: an enable into a directory that cannot be written exited $_md_rc"
     grep -E '^kept example ' "$rec" >/dev/null || cf "(c) the failed re-enable took out the kept record: $(tr '\n' '|' < "$rec" 2>/dev/null | cut -c1-200)"
     grep -E '^pending example ' "$rec" >/dev/null && cf "(c) the failed re-enable left a pending record"
+  else L="$L — NOT COVERED as root, who writes into a read-only directory: row (c)"
   fi
   finish "$L"
   teardown

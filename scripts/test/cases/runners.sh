@@ -3534,7 +3534,7 @@ case_set_models_list_changes_nothing() {
 #   (unmoved)  ladder rows in orchestrator.md § Model & effort contract beside a filled home: ladder-unmoved, naming both
 #              files, so two tables never both stand; with no home as well, the Next: restores process/MODELS.md first;
 #   (runners)  --runners reads no ladder, and writes the runners with the home missing.
-# RED FIRST: set-models.sh reads orchestrator.md's table, so (missing) and (empty) write it and (unmoved) writes it too.
+# (missing), (empty) and (unmoved) fail on a set-models.sh that reads orchestrator.md's table, which writes in all three.
 # =============================================================================
 case_set_models_refuses_a_missing_or_unmoved_ladder_home() {
   cf_reset
@@ -3589,6 +3589,10 @@ SM_HOME_ROWS
   # (runners) the runner fallback is no ladder row: it is written with the home missing.
   rm -rf "$SB_WORK" && cp -R "$base" "$SB_WORK" && rm -f "$SB_WORK/process/MODELS.md"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --runners --model m-r --effort high 2>&1 )"; rc=$?
+  for n in wave-runner.js tranche-runner.js; do
+    [ -f "$base/.claude/workflows/$n" ] || continue
+    grep -q "'m-r'" "$SB_WORK/.claude/workflows/$n" || cf "(runners) --runners with no process/MODELS.md did not write m-r into $n: $(grep defaultModel "$SB_WORK/.claude/workflows/$n" | tr '\n' '|')"
+  done
   [ "$rc" -eq 0 ] || cf "(runners) --runners with no process/MODELS.md exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   finish "$L"
   teardown

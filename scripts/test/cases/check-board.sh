@@ -2863,7 +2863,7 @@ case_check_board_graduation() {
 # A blank the template ships and AGENTS.md still holds is reported, never counted: the line warns and
 # moves neither [g]'s verdict nor the board's. The operand is the template in the tree, so the synthetic
 # one here is honoured as a customised one would be; state (c) copies the shipped template verbatim,
-# the unfilled adapter the blind audit reproduced.
+# the unfilled adapter.
 # =============================================================================
 _cb_g_ab_line() { _cb_g_section | grep 'ADAPTER BLANKS:'; }   # reads a check-board report on stdin
 case_check_board_graduation_reports_the_adapter_blanks_the_template_ships() {
@@ -3364,7 +3364,7 @@ case_the_release_route_ships_packed_and_the_refactor_route_is_delete_if_unused()
       || cf "(a) the DELETE-IF-UNUSED finding did not name $p: $out"
   done
 
-  # (b) all five removed, every other declaring member discharged: COMPLETE.
+  # (b) all four removed, every other declaring member discharged: COMPLETE.
   for p in $routes; do rm -f "$SB_WORK/$p"; done
   _cb_g_discharge_delete_if_unused none-left-after-removing
   publish_sandbox
@@ -3620,7 +3620,7 @@ case_check_board_model_pins_arm() {
   # 2c. NO EFFORT RIDER — the arm says the effort is not checked, and the verdict does not move.
   local orch="$SB_WORK/.claude/roles/orchestrator.md"   # the rider stays in the role doc; the ladder is process/MODELS.md
   sed -i.bak 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch"; rm -f "$orch.bak"
-  /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "route 2c: the fixture could not reword the rider line"
+  grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "route 2c: the fixture could not reword the rider line"
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   printf '%s\n' "$sec" | grep -F 'no effort rider in .claude/roles/orchestrator.md; effort not checked' >/dev/null \

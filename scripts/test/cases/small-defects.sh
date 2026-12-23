@@ -51,7 +51,7 @@ SM_ROWS
   # (norider) a ladder whose effort rider is gone is not checked, and the script says so on stderr, then writes
   local orch="$SB_WORK/.claude/roles/orchestrator.md"   # the rider is the role doc's; the ladder is process/MODELS.md
   sed 's/^- Never `max` effort, anywhere\./- Max effort is never used./' "$orch" > "$orch.new" && mv "$orch.new" "$orch"
-  /usr/bin/grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "(norider) the fixture could not reword the rider line"
+  grep -F 'Max effort is never used.' "$orch" >/dev/null || cf "(norider) the fixture could not reword the rider line"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model claude-x --effort max 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(norider) with no rider the effort was refused ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -E 'no effort rider in .*orchestrator\.md; effort not checked' >/dev/null \

@@ -257,7 +257,7 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
 
 # =============================================================================
 # CASE — THE VERDICT TABLE'S READER COMPARES A TOKEN BY EQUALITY, KEEPS EVERY ROW THAT HOLDS ANYTHING, AND READS ONE TABLE.
-# Three ways a table that should refuse passed (a blind audit landed the first end to end), and one good table refused:
+# Three ways a table that should refuse passed (the first landed end to end), and one good table refused:
 #   (a) a cell reading `FAIL_AC FAIL_REGRESSION` matched the token list as a substring, so it was neither a FAIL row nor a bad token:
 #       refused qa-verdict-token-invalid; so is `PASS_AC_CORRECTED FAIL_AC`; and the landing refuses the first (red before: it landed);
 #   (b) a FAIL row whose id is `-` was dropped by the reader's first-cell separator filter, and one with an empty id was skipped:
@@ -385,8 +385,9 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   perl -0pi -e 's/^\| AC1 \| PASS \|/| AC1 | FAIL_AC FAIL_REGRESSION |/m' "$f"
   publish_sandbox
   seed_branch "$id" work CHANGE771.txt
-  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/qr-rec-land" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(a) finish-pr.sh landed a card whose only AC row reads 'FAIL_AC FAIL_REGRESSION'"
+  grep -q 'refusal=qa-verdict-token-invalid' "$SB_TMP/qr-rec-land"/*.tsv 2>/dev/null || cf "(a) the landing did not refuse the two-token cell as qa-verdict-token-invalid (exit $rc): $(_qr_one)"
   origin_has_path "CHANGE771.txt" && cf "(a) the branch was merged"
 
   finish "$L"
@@ -1411,8 +1412,8 @@ case_qa_gate_ac_bullet_block_is_the_list_item() {
   _pair diff "a '<divx>' line (no such block name) under the AC is a lazy line, and it changed" "$(printf '%s\n%s' "$line" '<divx> one')" "$(printf '%s\n%s' "$line" '<divx> two')"
   # A lazy line two items down keeps the whole chain open, and a break or an HTML start under a nested item ends it
   _pair diff "a lazy line under a nested item stays in the AC, and it changed" "$(printf '%s\n%s\n%s' "$line" '  - sub' 'lazy one')" "$(printf '%s\n%s\n%s' "$line" '  - sub' 'lazy two')"
-  # A lazy line keeps the item open, so a fence below it indented to the item's text is the item's (the owner's ruling,
-  # 2026-12-12: intended, per the readers memo); a blank line and an unindented paragraph end the item, and the fence is not.
+  # A lazy line keeps the item open, so a fence below it indented to the item's text is the item's, as
+  # CommonMark reads it; a blank line and an unindented paragraph end the item, and the fence is not.
   _pair diff "a fence under a lazy line is the item's, and its body changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" 'lazy text.' "  $f" '  body one' "  $f")" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" 'lazy text.' "  $f" '  body two' "  $f")"
   _pair same "a fence under a blank-separated unindented paragraph is not the item's, and its body changed" "$(printf '%s\n\n%s\n%s\n%s\n%s' "$line" 'Notes.' "  $f" '  body one' "  $f")" "$(printf '%s\n\n%s\n%s\n%s\n%s' "$line" 'Notes.' "  $f" '  body two' "  $f")"
   _pair same "a line after an HTML start under a nested item changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '<div>' 'x')" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '<div>' 'y')"
@@ -1859,7 +1860,7 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   git -C "$SB_WORK" checkout -q -b "feature/$idf-work" "$SB_TRUNK" >/dev/null 2>&1
   echo "a real change" > "$SB_WORK/CHANGE736.txt"; echo "a record only the branch holds" > "$SB_WORK/docs/branch-736.md"
   git -C "$SB_WORK" add CHANGE736.txt docs/branch-736.md >/dev/null 2>&1
-  sbcommit -q -m "[Dev] $idf: a change and a record" >/dev/null 2>&1 || _fixture_die "case 1073: (f)'s branch commit failed"
+  sbcommit -q -m "[Dev] $idf: a change and a record" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (f)'s branch commit failed"
   git -C "$SB_WORK" push -q -u origin "feature/$idf-work" >/dev/null 2>&1
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
   # (j)'s branch widens CODE_GLOBS to docs/* in its own config.sh, beside the doc it cites and a code change.
@@ -1867,10 +1868,10 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "CHANGE*"' '  "docs/*"'
   echo "a real change" > "$SB_WORK/CHANGE740.txt"; echo "a record the branch declared code" > "$SB_WORK/docs/forged-740.md"
   git -C "$SB_WORK" add scripts/config.sh CHANGE740.txt docs/forged-740.md >/dev/null 2>&1
-  sbcommit -q -m "[Dev] $idj: a change, a record, and docs/* declared code" >/dev/null 2>&1 || _fixture_die "case 1073: (j)'s branch commit failed"
+  sbcommit -q -m "[Dev] $idj: a change, a record, and docs/* declared code" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (j)'s branch commit failed"
   git -C "$SB_WORK" push -q -u origin "feature/$idj-work" >/dev/null 2>&1
   out="$(git -C "$SB_WORK" show "origin/feature/$idj-work:scripts/config.sh" 2>/dev/null)"
-  case "$out" in *'"docs/*"'*) : ;; *) _fixture_die "case 1073: (j)'s branch does not declare docs/* code" ;; esac
+  case "$out" in *'"docs/*"'*) : ;; *) _fixture_die "${FUNCNAME[0]}: (j)'s branch does not declare docs/* code" ;; esac
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
   # After every branch is cut, QA's evidence and the owner's note reach the trunk, and the guide gains a line at its top.
   mkdir -p "$SB_WORK/dev/evidence/$ida" "$SB_WORK/dev/evidence/$idb"
@@ -1879,7 +1880,7 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   printf 'a line the trunk added later\n%s\n%s\n' "$one" "$two" > "$SB_WORK/docs/guide.md"
   echo "omega code line the trunk wrote later" > "$SB_WORK/CHANGEbase-739.txt"
   _qvt_trunk_commit "[QA] evidence and notes after the branches were cut" "$eva" "$evb" docs/note-731.md docs/guide.md CHANGEbase-739.txt
-  [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK:$eva")" = "$sha" ] || _fixture_die "case 1073: the artifact's blob on the trunk is not the sha the rows cite"
+  [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK:$eva")" = "$sha" ] || _fixture_die "${FUNCNAME[0]}: the artifact's blob on the trunk is not the sha the rows cite"
 
   # (c)/(d) read-verdict.sh reads the trunk: what it says is what the landing must do.
   rv="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idc" 2>&1 )"
@@ -3290,7 +3291,7 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # (inline-closed-then-open, para-closed-then-open, line-closed-then-open, block-closes-then-open).
 # Opening its line is at most three columns past the container's text: three spaces open a block (indent-3-opens),
 # four spaces or a tab are indented code or a paragraph's continuation and hide nothing (indent-4-literal,
-# tab-literal), by the owner's ruling to follow CommonMark (2026-12-12). '<!-->' and '<!--->' are whole, empty
+# tab-literal), as CommonMark reads them. '<!-->' and '<!--->' are whole, empty
 # comments that open nothing, on a line of their own, in an item, before a '-->' or before an opener (empty-block,
 # empty-dash-block, empty-in-item, empty-then-close, empty-then-open; empty-inline, four-dashes-block and spaced-block
 # are controls). A comment closes at '--!>' as at '-->', as a browser reads raw HTML (bang-block, bang-closes-block,
@@ -3494,7 +3495,7 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
       [ -z "$ul" ] || cf "($shape) a fence-shaped line no reader opens a fence at is reported unclosed at '$ul'" ;;
     esac
     case "$shape" in two-opens) continue ;; esac
-    act="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "$2" | _qav_section_lines activity' _ "$REAL_SCRIPTS" "$body" 2>&1 | /usr/bin/grep -o 'AC[0-9]' | sort -u | tr '\n' ' ' | sed 's/ $//')"
+    act="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "$2" | _qav_section_lines activity' _ "$REAL_SCRIPTS" "$body" 2>&1 | grep -o 'AC[0-9]' | sort -u | tr '\n' ' ' | sed 's/ $//')"
     want_act="$want"; case "$shape" in block-unclosed|indent-3-opens) want_act="" ;; esac   # the block comment above '## Activity' hides it whole
     [ "$act" = "$want_act" ] || cf "($shape) the Activity reader sees '$act': the population has '$want_act'"
   done

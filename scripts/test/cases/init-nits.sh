@@ -389,7 +389,7 @@ case_kit_init_names_the_route_when_its_first_push_is_refused() {
 }
 
 # =============================================================================
-# CASE — kit-init.sh's day-one nits from the blind audit: a gate command that opens with an assignment, a
+# CASE — kit-init.sh's day-one nits: a gate command that opens with an assignment, a
 # tracked hat file, the first mint, the half-run recipe, a remote HEAD that names no branch, the help's exit 2.
 #   (a) --gate-command "FOO=1 true" is refused at the preflight (exit 1), naming the assignment, HEAD unmoved;
 #   (b) a hat file the repository tracks (committed, unmodified) is named by the self-check as tracked;

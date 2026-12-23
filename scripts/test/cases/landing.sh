@@ -708,7 +708,7 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
   fi
   teardown
 
-  finish "finish-pr.sh: a fresh post-merge worktree is prepared by the landed tree's declared POST_MERGE_PREP and the reading says so (P1), nothing runs when none is declared and the note says to commit or stash (P2), a failed prep reads UNRUNNABLE and the gate does not run (P3), a declared prep sends a clean checkout's reading to a fresh worktree it prepares, never moving or preparing the checkout (P4), so an unprepared primary on a green trunk reads PASS, not "may be red" (P6), an environment-supplied prep is ignored (P5), a declaration that cannot be read for want of a temporary file reads UNRUNNABLE, not in place (P7), and with none declared an in-place FAIL names the installed dependencies it read and the route, declaring POST_MERGE_PREP (P8)"
+  finish "finish-pr.sh: a fresh post-merge worktree is prepared by the landed tree's declared POST_MERGE_PREP and the reading says so (P1), nothing runs when none is declared and the note says to commit or stash (P2), a failed prep reads UNRUNNABLE and the gate does not run (P3), a declared prep sends a clean checkout's reading to a fresh worktree it prepares, never moving or preparing the checkout (P4), so an unprepared primary on a green trunk reads PASS, not 'may be red' (P6), an environment-supplied prep is ignored (P5), a declaration that cannot be read for want of a temporary file reads UNRUNNABLE, not in place (P7), and with none declared an in-place FAIL names the installed dependencies it read and the route, declaring POST_MERGE_PREP (P8)"
 }
 
 case_finish_pr_post_merge_names_the_dirty_paths() {
@@ -1111,19 +1111,7 @@ case_finish_pr_gates_the_squash_result_lands_a_behind_green_branch_and_refuses_a
 }
 
 # =============================================================================
-# CASE — A LANDING'S SQUASH LEFT UNPUBLISHED IS PUBLISHED ONLY AS IT WAS GATED, OR DROPPED WITH ITS RE-RUN NAMED.
-# The landing's push fails as an unreachable host does (landing-push-failed), so its squash stays in the board worktree, recorded as a landing.
-#   (a) the trunk moves (another clone adds OTHER.txt), and a move stranded offline sits on top of the squash; the next board op's sync drops
-#       the squash and its record, keeps the stranded move and publishes it, goes on, and its Note names ./scripts/finish-pr.sh <id>; the re-run
-#       lands, gated on a tree with OTHER.txt (red before: the sync rebased the squash onto the new tip and published it, a tree no gate read);
-#   (b) the trunk does not move: the next op publishes the squash as the fast-forward its gate read, the very commit;
-#   (c) the trunk moves and the branch is gone, here and as last fetched: the next op refuses kanban-sync-landing-stale, publishes and drops
-#       nothing, and its Next keeps the work as a branch before the drop (red before: the rebased squash was published);
-#   (d) the trunk moves and the next op's sync fetch fails once, so it builds on the squash offline: its own push does not rebase the squash
-#       onto the moved trunk; it is refused with everything left recorded, and the op after it drops the squash and publishes that op's move;
-#   (e) the sync's unpushed refusal over the squash never offers the fetch-and-rebase an ordinary commit gets: every commit recorded, the
-#       trunk unmoved and the op's push down, the plain push; a commit no record names on top, the trunk unmoved, no push and the ask; the
-#       trunk moved, every drop, then every re-run.
+# The helpers of the two cases below: a landing whose push failed, a trunk that moves, and the next board op.
 # =============================================================================
 _fpr_lu_fail() {  # <id> — the landing, its push failing as an unreachable host does; sets FPR_PM_OUT, FPR_PM_RC, LU_SQ (the squash it left)
   _fpr_sq_shim "$SB_TMP/lu-bin"
@@ -1215,6 +1203,21 @@ case_finish_pr_dry_run_publishes_nothing_and_names_what_a_real_run_publishes_fir
   finish "$L"
 }
 
+# =============================================================================
+# CASE — A LANDING'S SQUASH LEFT UNPUBLISHED IS PUBLISHED ONLY AS IT WAS GATED, OR DROPPED WITH ITS RE-RUN NAMED.
+# The landing's push fails as an unreachable host does (landing-push-failed), so its squash stays in the board worktree, recorded as a landing.
+#   (a) the trunk moves (another clone adds OTHER.txt), and a move stranded offline sits on top of the squash; the next board op's sync drops
+#       the squash and its record, keeps the stranded move and publishes it, goes on, and its Note names ./scripts/finish-pr.sh <id>; the re-run
+#       lands, gated on a tree with OTHER.txt (red before: the sync rebased the squash onto the new tip and published it, a tree no gate read);
+#   (b) the trunk does not move: the next op publishes the squash as the fast-forward its gate read, the very commit;
+#   (c) the trunk moves and the branch is gone, here and as last fetched: the next op refuses kanban-sync-landing-stale, publishes and drops
+#       nothing, and its Next keeps the work as a branch before the drop (red before: the rebased squash was published);
+#   (d) the trunk moves and the next op's sync fetch fails once, so it builds on the squash offline: its own push does not rebase the squash
+#       onto the moved trunk; it is refused with everything left recorded, and the op after it drops the squash and publishes that op's move;
+#   (e) the sync's unpushed refusal over the squash never offers the fetch-and-rebase an ordinary commit gets: every commit recorded, the
+#       trunk unmoved and the op's push down, the plain push; a commit no record names on top, the trunk unmoved, no push and the ask; the
+#       trunk moved, every drop, then every re-run.
+# =============================================================================
 case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_re_run_named() {
   cf_reset
   local L="a landing's squash left unpublished (its push failed) is published by the next board op only as the fast-forward its gate read (b); when the trunk moved the op drops it and its record, keeps a move stranded on top of it, goes on and names the re-run, which lands gated on the new tip (a); when the branch no longer holds the work it refuses kanban-sync-landing-stale and drops nothing (c); an op whose sync ran offline over the squash does not rebase it with its own push (d); and the unpushed refusal offers no rebase over a landing's squash (e)"
@@ -2453,13 +2456,6 @@ case_finish_pr_worktree_through_a_symlink() {
 }
 
 # =============================================================================
-# CASE — A RELATIVE --worktree READS THE SAME GATE AFTER THE MERGE AS BEFORE IT.
-#
-# The post-merge reading runs the gate from inside the gate checkout. A relative --worktree
-# spelled from the caller's directory names nothing from there, and a green trunk would be
-# reported as POST_MERGE_GATE: FAIL. `../x/wt` is the shape that shows it: `../wt` resolves to
-# itself from inside wt, by coincidence.
-# =============================================================================
 # CASE — finish-pr.sh RUNS ONLY WHERE THE GUARD HOOKS ARE THE TRUNK'S COMMITTED COPIES.
 # A commit hook or a harness hook decides what a landing may rest on, and nothing the landing sources names it, so a branch that edited one was judged by its own edit once QA landed it from the branch's
 # checkout. finish-pr.sh now lists every file under scripts/githooks/ and scripts/hooks/ with the libraries it holds, and refuses (lander-not-trunk-copy) a lander whose copy of one differs from the trunk's.
@@ -2495,6 +2491,13 @@ case_finish_pr_runs_only_where_the_guard_hooks_are_the_trunks_copies() {
   teardown
 }
 
+# =============================================================================
+# CASE — A RELATIVE --worktree READS THE SAME GATE AFTER THE MERGE AS BEFORE IT.
+#
+# The post-merge reading runs the gate from inside the gate checkout. A relative --worktree
+# spelled from the caller's directory names nothing from there, and a green trunk would be
+# reported as POST_MERGE_GATE: FAIL. `../x/wt` is the shape that shows it: `../wt` resolves to
+# itself from inside wt, by coincidence.
 # =============================================================================
 case_finish_pr_relative_worktree() {
   cf_reset
@@ -4480,17 +4483,17 @@ SHIM
 # the runner's executable bit before the branch was cut, so the branch changes nothing about the file and the trunk's copy is not staged beside it. Reached by no case until now.
 #   (a) refused with premerge-gate-runner-absent, saying the tree holds no executable scripts/verify.sh and nothing about a GATES table;
 #   (b) nothing merged: the card is still in dev_complete/, the branch exists, the trunk did not move;
-#   (c) ABLATION: with the class line taken out of the library's copy the refusal is not premerge-gate-runner-absent, so (a) is the line's own text.
+#   (c) ABLATION: with the class line taken out of the trunk's library the same landing refuses premerge-gate-refused-to-run instead, so (a) is the line's own text.
 # A POST_MERGE_PREP prepares the fresh tree AFTER the checkout and BEFORE the runner is tried, so it is a second way to the arm, and it can go either way:
 #   (d) a declared prep that removes the runner's executable bit, over a runner committed executable on both the trunk and the checkout: the same refusal, with nothing merged; the
-#       same landing under a prep that changes nothing is not that refusal, so the prep is what reached the arm; and the class line removed, (d) is not that refusal either;
-#   (e) a declared prep that restores the bit, over a trunk that committed the runner without it: the gate runs, the arm is not reached.
+#       same landing under a prep that changes nothing lands, so the prep is what reached the arm; and the class line removed, (d) is premerge-gate-refused-to-run;
+#   (e) a declared prep that restores the bit, over a trunk that committed the runner without it: the gate runs and the card lands.
 # core.fileMode=false is no route of its own and has no row: a fresh worktree takes the bit from the committed mode, and the setting only changes how the mode got committed
 # (`git add` records 100644 under it), which is the state (a) builds.
 # =============================================================================
 case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_nothing() {
   cf_reset
-  local L="finish-pr.sh refuses a landing whose pre-merge tree has no executable scripts/verify.sh (the checkout it was given has one) as premerge-gate-runner-absent, naming the runner and not a GATES table, merging and moving nothing, and so does a declared POST_MERGE_PREP that removes the bit; a prep that restores it runs the gate; without the library's class line it is not that refusal"
+  local L="finish-pr.sh refuses a landing whose pre-merge tree has no executable scripts/verify.sh (the checkout it was given has one) as premerge-gate-runner-absent, naming the runner and not a GATES table, merging and moving nothing, and so does a declared POST_MERGE_PREP that removes the bit; a prep that restores it, or changes nothing, lands; without the library's class line the refusal is premerge-gate-refused-to-run"
   make_sandbox
   local id="$SB_PREFIX-1064" br tip0 out rc ctl first gw="$SB_TMP/gate-checkout"
   br="feature/$id-pm"
@@ -4531,8 +4534,9 @@ case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_
   if cmp -s "$ctl" "$SB_WORK/scripts/lib/qa-gate.sh"; then cf "(c ablation) the class line is not in scripts/lib/qa-gate.sh: re-anchor this case"
   else
     cat "$ctl" > "$SB_WORK/scripts/lib/qa-gate.sh"
+    publish_sandbox   # the landing tool must be the trunk's committed copy, or it refuses on that before the gate
     rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" ./scripts/finish-pr.sh "$id" --worktree "$gw" 2>&1 )" || rc=$?
-    grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-c"/*.tsv 2>/dev/null && cf "(c ablation) with the class line removed the refusal is still premerge-gate-runner-absent"
+    grep -q 'refusal=premerge-gate-refused-to-run' "$SB_TMP/rec-c"/*.tsv 2>/dev/null || cf "(c ablation) with the class line removed the landing did not reach the gate and refuse premerge-gate-refused-to-run (rc=$rc): $(cat "$SB_TMP/rec-c"/*.tsv 2>/dev/null | tr '\n' '|' | cut -c1-300) $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
   fi
   # (d) a prep that removes the bit: the runner is committed executable on the trunk and in the checkout, and it is the prep that leaves the fresh tree without it
   teardown; make_sandbox
@@ -4546,12 +4550,12 @@ case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_
   origin_has_path "progress/dev_complete/$id-pm.md" || cf "(d) the card left dev_complete/ during a refusal"
   git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null 2>&1 || cf "(d) the branch is gone after a refusal"
   [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "(d) the trunk moved during a refused landing"
-  # the control: the same trunk and branch under a prep that changes nothing is not this refusal, so the prep above is what reached the arm
+  # the control: the same trunk and branch under a prep that changes nothing lands, so the prep above is what reached the arm
   teardown; make_sandbox
   id="$SB_PREFIX-1066"
   _pmr_prep_sandbox "$id" "POST_MERGE_PREP=':'"
   rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-d0" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
-  grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-d0"/*.tsv 2>/dev/null && cf "(d control) a prep that changes nothing was refused as premerge-gate-runner-absent: the refusal is not the prep's"
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-pm.md"; } || cf "(d control) a landing whose prep changes nothing did not land (rc=$rc), so (d)'s refusal is not shown to be the prep's: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
   # the ablation: (d)'s landing with the class line out of the library's copy is not that refusal
   teardown; make_sandbox
   id="$SB_PREFIX-1067"
@@ -4561,8 +4565,9 @@ case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_
   if cmp -s "$ctl" "$SB_WORK/scripts/lib/qa-gate.sh"; then cf "(d ablation) the class line is not in scripts/lib/qa-gate.sh: re-anchor this case"
   else
     cat "$ctl" > "$SB_WORK/scripts/lib/qa-gate.sh"
+    publish_sandbox   # the landing tool must be the trunk's committed copy, or it refuses on that before the gate
     rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-da" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
-    grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-da"/*.tsv 2>/dev/null && cf "(d ablation) with the class line removed the refusal is still premerge-gate-runner-absent"
+    grep -q 'refusal=premerge-gate-refused-to-run' "$SB_TMP/rec-da"/*.tsv 2>/dev/null || cf "(d ablation) with the class line removed the landing did not reach the gate and refuse premerge-gate-refused-to-run (rc=$rc): $(cat "$SB_TMP/rec-da"/*.tsv 2>/dev/null | tr '\n' '|' | cut -c1-300) $(printf '%s' "$out" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
   fi
   # (e) a prep that restores the bit over a trunk that committed the runner without it: the gate runs, as it does for any tree the declared prep prepares
   teardown; make_sandbox
@@ -4579,7 +4584,7 @@ case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_
   git -C "$SB_WORK" worktree add -q --detach "$gw" "$first" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the gate checkout"
   [ "$(git -C "$SB_WORK" ls-files -s scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: the trunk's runner is committed executable, so (e) would not be the prep's doing"
   rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-e" ./scripts/finish-pr.sh "$id" --worktree "$gw" 2>&1 )" || rc=$?
-  grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-e"/*.tsv 2>/dev/null && cf "(e) a prep that restores the runner's bit was refused as premerge-gate-runner-absent: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-pm.md"; } || cf "(e) a landing whose prep restores the runner's bit did not land (rc=$rc): $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
   finish "$L"
   teardown
 }

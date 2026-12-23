@@ -137,7 +137,7 @@ case_a_board_lock_that_records_no_holder_is_reaped_by_age_and_a_young_one_names_
   local L="a board lock with no holder recorded is reaped once old by the lock directory's time, a young one stays and the refusal names its age, one the reaper cannot remove prints the removal while it still reads abandoned and not once a live op holds it, the failed removal warns once whenever it happens, and a lock already stamped is never stamped over"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
-  local a="$SB_PREFIX-881" b="$SB_PREFIX-882" c="$SB_PREFIX-883" d="$SB_PREFIX-884" out rc lock="$SB_WORK/.kanban-wt.lock"
+  local a="$SB_PREFIX-881" b="$SB_PREFIX-882" c="$SB_PREFIX-883" d="$SB_PREFIX-884" out rc lock="$SB_WORK/.kanban-wt.lock" root=""
   seed_issue todo "$a" unstamped chore "A card behind a lock with no info"
   seed_issue todo "$b" corrupt chore "A card behind another host's lock with no epoch"
   seed_issue todo "$c" young chore "A card behind a fresh lock with no info"
@@ -173,7 +173,7 @@ case_a_board_lock_that_records_no_holder_is_reaped_by_age_and_a_young_one_names_
 
   # (d) an old lock with no info that the reaper cannot remove (a directory inside it that cannot be emptied).
   if [ "$(id -u)" = 0 ]; then
-    : # root removes it whatever the modes say: no row
+    root=" — NOT COVERED as root, who removes the lock whatever the modes say: rows (d), (e) and (f)"
   else
     # `gone` is an entry the removal does take, which resets the directory's time: the ages printed are still the lock's from before the reap.
     mkdir -p "$lock/held" && : > "$lock/held/f" && : > "$lock/gone" && chmod 555 "$lock/held" && touch -t 200001010000 "$lock" \
@@ -270,7 +270,7 @@ SHIM
   grep -Fx 'token=other' "$lock/info" >/dev/null 2>&1 || cf "(g) the op overwrote another op's stamp: $(cat "$lock/info" 2>/dev/null | tr '\n' '|')"
   origin_has_path "progress/in_progress/$g-prestamped.md" && cf "(g) the card reached the trunk under another op's lock"
   kill "$live" 2>/dev/null; wait "$live" 2>/dev/null; rm -rf "$lock" "$sh_dir"
-  finish "$L"
+  finish "$L$root"
   teardown
 }
 

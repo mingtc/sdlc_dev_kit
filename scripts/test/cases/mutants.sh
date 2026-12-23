@@ -146,7 +146,7 @@ case_finish_pr_mutant_red_line_is_cut_on_a_character_and_read_against_the_baseli
   _mz_refused mutant-wrong-red a "red line"
   case "$MZ_OUT" in *"the first new line naming a failure word was: RED: $uni"*) : ;; *) cf "(a) the refusal does not show the 100-character line whole (a cut inside a character): $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$MZ_OUT" in *"was: 0 failed"*) cf "(b) a TMPDIR holding a backslash made the baseline unreadable: the refusal names a line both runs print: $(printf '%s' "$MZ_OUT" | tr '\n' '|' | cut -c1-500)" ;; esac
-  [ "$(/usr/bin/grep -c 'panic' "$REAL_SCRIPTS/lib/mutants.sh")" -eq 1 ] || cf "(c) the failure-word list (panic is in it) is written $(/usr/bin/grep -c 'panic' "$REAL_SCRIPTS/lib/mutants.sh") times in lib/mutants.sh, not once"
+  [ "$(grep -c 'panic' "$REAL_SCRIPTS/lib/mutants.sh")" -eq 1 ] || cf "(c) the failure-word list (panic is in it) is written $(grep -c 'panic' "$REAL_SCRIPTS/lib/mutants.sh") times in lib/mutants.sh, not once"
   finish "$L"
   teardown
 }
@@ -375,7 +375,7 @@ case_a_mutant_is_read_at_the_root_when_the_landing_or_the_move_starts_in_a_subdi
   _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
   _mz_commit_trunk "$id"
   out="$( cd "$SB_WORK/tests" && env KIT_PROGRESS_DIR="$SB_TMP/rec-ii" "$SB_WORK/scripts/move-issue.sh" "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
-  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-ii"/*.tsv 2>/dev/null && cf "(ii) from tests/, the move was refused mutant-unusable (rc=$rc): $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-ii"/*.tsv 2>/dev/null && cf "(ii) from tests/, the move was refused mutant-unusable (rc=$rc): $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
   case "$out" in *"git cannot read it as a patch"*) cf "(ii) from tests/, the move read a correct mutant as no patch: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"MUTANT_CHECK (static): 1 mutant file(s) read"*) : ;; *) cf "(ii) the move printed no 'MUTANT_CHECK (static): 1 mutant file(s) read' line (rc=$rc): $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
   finish "$L"
@@ -405,7 +405,7 @@ case_finish_pr_mutant_runs_are_reaped_on_a_signal() {
   ls "$SB_TMP/tmpsig" 2>/dev/null | grep 'finish-pr-mutants' >/dev/null && cf "the mutant check left its scratch directory after a signal: $(ls "$SB_TMP/tmpsig" | tr '\n' ' ')"
   origin_has_path "src/other.sh" && cf "the branch was merged"
   # The shell must not narrate the kill: bash reports a background job that died of a signal ("Terminated: 15") on the shell's own stderr, and the reap is not an event to print.
-  /usr/bin/grep -q 'Terminated' "$SB_TMP/sig.out" 2>/dev/null && cf "a TERM printed bash's job-status line: $(/usr/bin/grep 'Terminated' "$SB_TMP/sig.out" | head -n 2 | tr '\n' '|')"
+  grep -q 'Terminated' "$SB_TMP/sig.out" 2>/dev/null && cf "a TERM printed bash's job-status line: $(grep 'Terminated' "$SB_TMP/sig.out" | head -n 2 | tr '\n' '|')"
   finish "a TERM to finish-pr.sh while the mutant runs are going reaps the run's whole process tree and removes its scratch directory"
   teardown
 }
@@ -464,7 +464,7 @@ case_finish_pr_verdict_refusal_comes_before_the_mutant_runs() {
 # CASE - AN ARMED LEVER WITH NO CARD TO RUN IT AGAINST SAYS SO.
 # The line `MUTANT_CHECK: did not run - the card is not in progress/dev_complete/ on the trunk` was printed before any card sat in that column whether or not
 # MUTANT_CMD was declared, so a dry read on a freshly snapshotted arm read the same in the lever arm and in the control arm and proved nothing about whether the
-# command was armed (found by a dogfood run). With MUTANT_CMD declared, the line names it and says there is no card to run it against; undeclared, it is the old line.
+# command was armed. With MUTANT_CMD declared, the line names it and says there is no card to run it against; undeclared, it is the old line.
 # =============================================================================
 case_finish_pr_mutant_line_says_armed_when_no_card_is_in_dev_complete() {
   cf_reset
@@ -479,7 +479,7 @@ case_finish_pr_mutant_line_says_armed_when_no_card_is_in_dev_complete() {
   _mz_branch "$id"
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$id" --dry-run 2>&1 )"
   case "$out" in *"MUTANT_CHECK"*) : ;; *) _fixture_die "${FUNCNAME[0]}: the dry run printed no MUTANT_CHECK line, so the premise is gone: $(printf '%s' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$out" in *"MUTANT_CHECK: did not run"*"armed"*"sh tests/run.sh"*"no card to run it against"*) : ;; *) cf "(a) a declared MUTANT_CMD with no card in dev_complete/ is not said to be armed with no card to run it against: $(printf '%s' "$out" | /usr/bin/grep 'MUTANT_CHECK' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"MUTANT_CHECK: did not run"*"armed"*"sh tests/run.sh"*"no card to run it against"*) : ;; *) cf "(a) a declared MUTANT_CMD with no card in dev_complete/ is not said to be armed with no card to run it against: $(printf '%s' "$out" | grep 'MUTANT_CHECK' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
   make_sandbox
   _mz_world "$id" -
@@ -488,7 +488,8 @@ case_finish_pr_mutant_line_says_armed_when_no_card_is_in_dev_complete() {
   git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the move (b)"
   _mz_branch "$id"
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/finish-pr.sh" "$id" --dry-run 2>&1 )"
-  case "$out" in *"armed"*"no card to run it against"*) cf "(b) (control) with MUTANT_CMD undeclared the line says the lever is armed: $(printf '%s' "$out" | /usr/bin/grep 'MUTANT_CHECK' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"MUTANT_CHECK: did not run"*"the card is not in progress/dev_complete/"*) : ;; *) cf "(b) (control) with MUTANT_CMD undeclared the old line is not printed: $(printf '%s' "$out" | grep 'MUTANT_CHECK' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"armed"*"no card to run it against"*) cf "(b) (control) with MUTANT_CMD undeclared the line says the lever is armed: $(printf '%s' "$out" | grep 'MUTANT_CHECK' | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
   finish "$L"
   teardown
 }
@@ -510,7 +511,7 @@ _ms_config() {
 # CASE - THE STATIC MUTANT CHECK RUNS AT THE MOVER AND AT A SLICE'S MOVE, AND NEITHER EXECUTES THE DECLARED COMMAND.
 # The format checks on QA's mutant files (header, AC binding, the patch's paths and size, Expect: not ?) were made only inside finish-pr.sh's run, so a malformed file sat on
 # the trunk until the landing and a card moved to qa_complete/ by hand or as a slice never met them. They are the one function (lib/mutants.sh), called with the card's own table
-# and the trunk's files, and they run nothing: a command that executed an adopter's test suite at every move would be a cost nobody agreed to (DESIGN § 4.6).
+# and the trunk's files, and they run nothing: a command that executed an adopter's test suite at every move would be a cost nobody agreed to.
 #   (a) move-issue.sh to qa_complete/ over a card whose mutant says `Expect: ?`: refusal=mutant-unusable, the file named, a Next, the card in dev_complete/;
 #   (b) the same file made well-formed: no mutant-unusable refusal;
 #   (c) both ways, MUTANT_CMD (which leaves a marker when it runs) never ran;
@@ -527,14 +528,14 @@ case_the_static_mutant_check_runs_at_the_mover_and_a_slices_move_and_executes_no
   _mz_commit_trunk "$id"
   out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(a) a card whose mutant says Expect: ? moved to qa_complete/ (exit 0)"
-  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=mutant-unusable: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-500)"
+  grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=mutant-unusable: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-500)"
   case "$out" in *"AC1-01.patch: Expect: ?"*) : ;; *) cf "(a) the refusal does not name AC1-01.patch and its reason: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"Next:"*"register-commit.sh --role QA"*) : ;; *) cf "(a) the refusal's Next does not name the route that lands QA's mutant file: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
   origin_has_path "progress/dev_complete/$id-mut.md" || cf "(a) the card left dev_complete/ on a refused move"
   _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
   _mz_commit_trunk "$id"
   out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-b" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
-  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-b"/*.tsv 2>/dev/null && cf "(b) a well-formed mutant file was refused as unusable: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  [ "$rc" -eq 0 ] || cf "(b) a card whose mutant file is well-formed did not move to qa_complete/ (exit $rc): $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
   [ ! -e "$SB_TMP/ms-ran" ] || cf "(c) the mover ran MUTANT_CMD"
   teardown
   make_sandbox
@@ -545,7 +546,7 @@ case_the_static_mutant_check_runs_at_the_mover_and_a_slices_move_and_executes_no
   publish_sandbox
   out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-d" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(d) a slice whose mutant says Expect: ? moved to qa_complete/ (exit 0)"
-  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-d"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=mutant-unusable: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-500)"
+  grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-d"/*.tsv 2>/dev/null || cf "(d) no progress record carries refusal=mutant-unusable: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-500)"
   origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s1-slice.md" || cf "(d) the slice left dev_complete/ on a refused move"
   [ ! -e "$SB_TMP/ms-ran2" ] || cf "(c) subtask.sh ran MUTANT_CMD"
   finish "$L"
@@ -553,7 +554,7 @@ case_the_static_mutant_check_runs_at_the_mover_and_a_slices_move_and_executes_no
 }
 
 # =============================================================================
-# CASE - A SLICE WITH ITS OWN BRANCH RUNS ITS MUTANTS AT ITS MOVE, AND A SLICE WITHOUT ONE SAYS IT DID NOT (DESIGN § 4.6, decision 14).
+# CASE - A SLICE WITH ITS OWN BRANCH RUNS ITS MUTANTS AT ITS MOVE, AND A SLICE WITHOUT ONE SAYS IT DID NOT.
 # subtask.sh move <slice> qa_complete read a slice's mutant files for their format and ran nothing, so a slice whose own branch carried a mutant no test noticed moved on, and the
 # parent's landing ran the parent's mutants only. A slice has no squash and no lock, so there is no second run to re-check under: the runs are the same ones the landing makes, on the
 # slice's own branch, at its move.
@@ -581,7 +582,7 @@ case_a_slice_with_its_own_branch_runs_its_mutants_at_its_move_and_one_without_sa
   git -C "$SB_WORK" push -u origin "feature/${p}-s1" --quiet >/dev/null 2>&1; git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
   out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/subtask.sh" move "${p}-s1" qa_complete 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(a) a slice whose mutant survives moved to qa_complete/ (exit 0)"
-  /usr/bin/grep -q 'refusal=mutant-survived' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=mutant-survived: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  grep -q 'refusal=mutant-survived' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=mutant-survived: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
   case "$out" in *"AC1-01.patch"*) : ;; *) cf "(a) the refusal does not name the surviving mutant: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s1-work.md" || cf "(a) the slice left dev_complete/ on a refused move"
   _mz_mutant "${p}-s1" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
@@ -631,14 +632,14 @@ _ms_slice() {
 # _ms_fake_mktemp <dir> — a mktemp in <dir> that fails for the mutant check's scratch directory and passes every other call to the real one.
 _ms_fake_mktemp() {
   mkdir -p "$1"
-  printf '#!/bin/sh\ncase "$*" in *finish-pr-mutants*) exit 1 ;; esac\nexec /usr/bin/mktemp "$@"\n' > "$1/mktemp"
+  printf '#!/bin/sh\ncase "$*" in *finish-pr-mutants*) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v mktemp)" > "$1/mktemp"
   chmod +x "$1/mktemp"
 }
 
 # =============================================================================
 # CASE - A SLICE'S MUTANT RUNS ARE MADE BEFORE THE KANBAN LOCK, AND THE INPUTS THEY READ ARE RE-CHECKED UNDER IT.
 # The runs last as long as the project's test command, times the mutants, and every other kanban operation gives up after KWT_LOCK_WAIT seconds of the lock, so a run made while subtask.sh
-# holds it stalls the board for an hour (DESIGN § The lock decides where the mutants run). The slice's move takes the same two steps a landing does: the runs before the lock, from what this
+# holds it stalls the board for an hour. The slice's move takes the same two steps a landing does: the runs before the lock, from what this
 # repository last fetched of the trunk, and under the lock the key of every input they read, refused (mutant-inputs-changed) when it moved.
 #   (a) while the declared command runs, the kanban lock directory is NOT held, and the slice moves with the PASS line;
 #   (b) a mutant file's trunk copy edited while the command runs: the move is refused mutant-inputs-changed, the move's route named, the slice left in dev_complete/;
@@ -685,7 +686,7 @@ BUMP_EOF
   publish_sandbox
   out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" "$SB_WORK/scripts/subtask.sh" move "${p}-s2" qa_complete 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(c) a slice with no branch, lever off — subtask.sh move exited $rc: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)"
-  case "$out" in *"MUTANT_CHECK"*) cf "(c) a slice with no branch of its own in a project whose lever is off printed a MUTANT_CHECK line: $(printf '%s' "$out" | /usr/bin/grep 'MUTANT_CHECK' | head -n 2 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"MUTANT_CHECK"*) cf "(c) a slice with no branch of its own in a project whose lever is off printed a MUTANT_CHECK line: $(printf '%s' "$out" | grep 'MUTANT_CHECK' | head -n 2 | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
   make_sandbox
   p="$SB_PREFIX-796"; fake="$SB_TMP/fakebin"; _ms_fake_mktemp "$fake"
@@ -888,11 +889,12 @@ case_the_mover_reads_the_structure_of_a_mutant_file_and_leaves_the_coverage_to_t
   _mz_world "$id" "sh tests/run.sh"
   f="$SB_WORK/progress/dev_complete/$id-mut.md"
   LC_ALL=C awk '{ print } /^- \[ \] AC1 — / { print "- [ ] AC2 — a second behaviour." } /^\| AC1 \| PASS \| / { print "| AC2 | PASS | test | ARCHIVE.md:1 \"condensed index of completed issues\" |" }' "$f" > "$f.new" && mv "$f.new" "$f"
-  /usr/bin/grep -q '^| AC2 | PASS' "$f" || _fixture_die "${FUNCNAME[0]}: the card holds no AC2 row, so the case has no uncovered PASS row to read"
+  grep -q '^| AC2 | PASS' "$f" || _fixture_die "${FUNCNAME[0]}: the card holds no AC2 row, so the case has no uncovered PASS row to read"
   _mz_mutant "$id" AC1 01 'RED: ten should be ok' 's/-le 10/-lt 10/'
   _mz_commit_trunk "$id"
   out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/move-issue.sh "$id" qa_complete --role QA --note "Review" 2>&1 )"; rc=$?
-  /usr/bin/grep -q 'refusal=mutant-unusable' "$SB_TMP/rec-a"/*.tsv 2>/dev/null && cf "(a) a PASS row with no mutant and no waiver was refused at the mover, which reads the structure only: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-mut.md"; } || cf "(a) a card with a PASS row that has no mutant and no waiver did not move to qa_complete/ (exit $rc); the mover reads the structure only: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)"
+  case "$out" in *"MUTANT_CHECK (static): 1 mutant file(s) read"*) : ;; *) cf "(a) the mover does not say it read the one mutant file: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"a PASS row with no mutant"*) cf "(a) the mover printed the coverage finding: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
   finish "$L"
   teardown

@@ -891,7 +891,7 @@ case_the_upgrades_module_duties_are_listed_once() {
 # =============================================================================
 case_a_killed_kit_upgrade_is_finished_by_running_it_again() {
   cf_reset
-  local L="a kit-upgrade killed before each of its writes in turn leaves a project that module.sh disable takes back without keeping any file the module wrote, and running the upgrade again reaches the tree an uninterrupted run leaves, with no stray file and no 'nothing was changed' after a write; a write that fails is refused as upgrade-write-failed naming what was written and how to finish"
+  local L="a kit-upgrade killed before each of a chosen set of its writes (every one with KIT_TEST_KILL_ALL=1) leaves a project that module.sh disable takes back without keeping any file the module wrote, and running the upgrade again reaches the tree an uninterrupted run leaves, with no stray file and no 'nothing was changed' after a write; a write that fails is refused as upgrade-write-failed naming what was written and how to finish"
   _mu_reason="$(_mu_example_reason)"; if [ -n "$_mu_reason" ]; then skp_lived "$L" "$_mu_reason"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _mu_subject_ok || { finish "$L"; return; }
@@ -994,6 +994,7 @@ case_a_killed_kit_upgrade_is_finished_by_running_it_again() {
       _md_snap "$run" > "$SB_TMP/run.snap"
       cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(write failure in $f) the rerun did not reach the tree an uninterrupted run leaves: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
     done
+  else L="$L — NOT COVERED as root, who writes into a read-only directory: a write that fails part-way"
   fi
 
   finish "$L"
@@ -1036,7 +1037,7 @@ _mu_trace_last() { awk -F'\t' -v re="$2" '$3 ~ re { n = $1 } END { if (n != "") 
 # =============================================================================
 case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_again() {
   cf_reset
-  local L="kit-upgrade --finish killed before each of its writes in turn is finished by --finish again, reaching the tree an uninterrupted --finish leaves with one archive, no part file and no record left (a stale record, outliving the checklist, finishes nothing); after such a kill a hand edit of the version is still refused upgrade-target-dirty and a replaced archive upgrade-archive-exists"
+  local L="kit-upgrade --finish killed before each of a chosen set of its writes (every one with KIT_TEST_KILL_ALL=1) is finished by --finish again, reaching the tree an uninterrupted --finish leaves with one archive, no part file and no record left (a stale record, outliving the checklist, finishes nothing); after such a kill a hand edit of the version is still refused upgrade-target-dirty and a replaced archive upgrade-archive-exists"
   _mu_reason="$(_mu_example_reason)"; if [ -n "$_mu_reason" ]; then skp_lived "$L" "$_mu_reason"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _mu_subject_ok || { finish "$L"; return; }
