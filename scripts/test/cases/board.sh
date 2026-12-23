@@ -1127,6 +1127,10 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-f3" ./scripts/register-commit.sh --role PM --message "record f3" note-l.md 2>&1 )" || rc=$?
   { [ "$rc" -eq 1 ] && grep -q 'refusal=register-path-is-link' "$SB_TMP/rec-f3"/*.tsv 2>/dev/null; } || cf "(f3) a symbolic link was not refused register-path-is-link (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_has_path note-l.md && cf "(f3) the link reached the trunk as a file"
+  # (f4) a link that leads nowhere is refused the same way, not as a path that is in neither place
+  rm -f "$SB_WORK/note-l.md"; ln -s note-gone.md "$SB_WORK/note-l.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-f4" ./scripts/register-commit.sh --role PM --message "record f4" note-l.md 2>&1 )" || rc=$?
+  { [ "$rc" -eq 1 ] && grep -q 'refusal=register-path-is-link' "$SB_TMP/rec-f4"/*.tsv 2>/dev/null; } || cf "(f4) a link that leads nowhere was not refused register-path-is-link (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   rm -f "$SB_WORK/note-l.md" "$SB_WORK/note-t.md"
 
   # (g) a STAGED exact copy and an UNTRACKED exact copy landed together: both cleared, one line each, the index clean for both.

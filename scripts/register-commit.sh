@@ -572,7 +572,7 @@ fi
 # Every path must exist on one side BEFORE any is staged: a refusal part-way would leave the earlier
 # paths staged in the kanban worktree, which every other board op then refuses to touch.
 for rel in "${PATHS[@]}"; do
-  if [ ! -e "$CALLER_ROOT/$rel" ] && [ ! -e "$KWT/$rel" ] && [ ! -L "$KWT/$rel" ]; then
+  if [ ! -e "$CALLER_ROOT/$rel" ] && [ ! -L "$CALLER_ROOT/$rel" ] && [ ! -e "$KWT/$rel" ] && [ ! -L "$KWT/$rel" ]; then   # a dangling link is there: refused by name, below
     kit_refuse 1 path-not-found \
       "Error: '$rel' exists in neither your checkout ($CALLER_ROOT) nor the trunk ($KWT) — nothing to commit for it." \
       "Next: check the path (relative to your checkout's root) and write the file there before re-running."
