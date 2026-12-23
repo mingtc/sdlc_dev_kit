@@ -539,6 +539,12 @@ case "$CMD" in
           "Error: --note holds a newline. A note is written as ONE Activity entry; a second line would be a second entry under another role and date. Nothing was changed." \
           "Next: re-run with the note on one line (say it in one sentence, or run subtask.sh move once per entry)." ;;
     esac
+    # ONE TARGET READS IT: on any other the reason would be dropped without a word.
+    if [ "$UNCHECKED_SET" = true ] && [ "$TARGET" != qa_complete ]; then
+      kit_refuse 1 unchecked-wrong-target \
+        "Error: --unchecked belongs to a move to qa_complete, the one move that runs the same-agent check (got '$TARGET'). Nothing was changed." \
+        "Next: re-run without --unchecked (say why in --note, if it matters)."
+    fi
     # THE OVERRIDE NEEDS A REASON, as finish-pr.sh has it: it is written into the slice's Activity entry.
     if [ "$UNCHECKED_SET" = true ] && [ -z "$(printf '%s' "$UNCHECKED_REASON" | tr -d '[:space:]')" ]; then
       kit_refuse 2 unchecked-reason-missing \

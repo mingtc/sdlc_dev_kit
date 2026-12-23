@@ -8240,6 +8240,9 @@ case_check_board_t_reads_a_v2_question_per_point_and_a_v1_file_as_before() {
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_t_section)"
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$r1" | grep -F "answered but not on origin/$SB_TRUNK" | grep -F '(uncommitted)' >/dev/null \
     || cf "(d) P2's uncommitted answer is not named (the trunk already holds P1's): $sec"
+  # (d2) the card named is the one parked on the point answered here, not the file's first
+  printf '%s\n' "$sec" | grep -F "answered but not on origin/$SB_TRUNK" | grep -F "$r1 — card: $c2 — " >/dev/null \
+    || cf "(d2) P2's uncommitted answer does not name $c2, the card P2 parks: $sec"
 
   # (e) P2 pushed
   publish_sandbox

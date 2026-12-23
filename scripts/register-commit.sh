@@ -608,6 +608,11 @@ done
 # file this user cannot read, a path the trunk's .gitignore covers. Asked here, before the first copy.
 for rel in "${PATHS[@]}"; do
   src="$CALLER_ROOT/$rel"
+  if [ -L "$src" ]; then
+    kit_refuse 1 register-path-is-link \
+      "Error: '$rel' is a symbolic link in your checkout, and this script lands a file's bytes: the trunk would get a copy of what the link leads to in place of the link. Nothing was changed on the trunk." \
+      "Next: name the file it leads to, if that is what you changed. A link itself lands as a commit made by hand on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on)."
+  fi
   [ -e "$src" ] || continue
   if [ -d "$src" ]; then
     kit_refuse 1 register-path-is-directory \

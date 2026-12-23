@@ -706,7 +706,7 @@ drift=0
 echo "── check-board.sh — board-drift report @ $(date +%Y-%m-%dT%H:%M:%S)"
 echo "   repo: $REPO_ROOT"
 git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-  || echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read nothing. Make one with git init (process/SEED.md step 1)."
+  || echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read this folder's files only: nothing about a trunk, a branch or a commit was read. Make one with git init (process/SEED.md step 1)."
 echo "   $(cb_src)"
 if [ "$CB_SRC_KIND" = "ref" ]; then
   echo "   (not fetched — this is the last known state of $CB_REF; refresh with: git fetch $CB_REMOTE $CB_TRUNK)"
@@ -2998,9 +2998,9 @@ $t_regs
 T_CITES
     return 1
   }
-  # t_parks <file> [P<n>]: the cards its `**Parks card:**` lines above `**Question:**` park on that point (every line, with no point given), comma-joined.
+  # t_parks <file, or - for stdin> [P<n>]: the cards its `**Parks card:**` lines above `**Question:**` park on that point (every line, with no point given), comma-joined.
   t_parks() {
-    tr -d '\r' < "$1" | LC_ALL=C awk -v k="${2:-}" '/^\*\*Question:\*\*/ { exit } /^\*\*Parks card:\*\*/ { s = $0; sub(/^\*\*Parks card:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s)
+    { if [ "$1" = - ]; then cat; else cat -- "$1"; fi; } | tr -d '\r' | LC_ALL=C awk -v k="${2:-}" '/^\*\*Question:\*\*/ { exit } /^\*\*Parks card:\*\*/ { s = $0; sub(/^\*\*Parks card:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s)
       c = s; sub(/[ \t].*/, "", c); r = substr(s, length(c) + 1); gsub(/^[ \t]+/, "", r)
       if (k == "" || r == "" || r == "(" k ")") o = o (o == "" ? "" : ", ") (k == "" || r != "(" k ")" && r != "" ? s : c) } END { print o }'
   }
@@ -3124,9 +3124,22 @@ T_ANSC
         if [ -n "$(git -C "$REPO_ROOT" status --porcelain -- "$t_rel" 2>/dev/null)" ]; then t_state="uncommitted"
         else t_state="committed on a branch other than $CB_TRUNK"; fi
       else continue; fi
+      t_blob="$t_wt_blob"; [ "$t_state" != "committed, unpushed" ] || t_blob="$t_lref_blob"
       CB_RD_WHAT="the Parks card of $t_rel"
       t_card="$(printf '%s\n' "$t_wt_blob$t_lref_blob" | cb_awk '/^\*\*Parks card:\*\*/ { sub(/^\*\*Parks card:\*\*[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }')" || t_card="unread: its reader failed"
       CB_RD_WHAT=""
+      # A v2 question parks a card on a point: the cards named are those of the points answered here and not on the trunk.
+      if printf '%s\n' "$t_blob" | t_v2; then
+        t_card=""
+        while IFS= read -r t_pt; do
+          [ -n "$t_pt" ] || continue
+          case $'\n'"$t_rset"$'\n' in *$'\n'"$t_pt"$'\n'*) continue ;; esac
+          t_card="${t_card:+$t_card, }$(printf '%s\n' "$t_blob" | t_parks - "$t_pt")"
+        done <<T_PTL
+$(printf '%s\n' "$t_blob" | t_aset)
+T_PTL
+        t_card="$(printf '%s\n' "$t_card" | awk '{ n = split($0, c, ", "); for (i = 1; i <= n; i++) if (c[i] != "" && !s[c[i]]++) o = o (o == "" ? "" : ", ") c[i]; print o }')"
+      fi
       echo "      ⚠ $t_rel — card: ${t_card:-no card named} — answered but not on $CB_REF ($t_state)"
       t_local=$((t_local + 1))
       [ "$t_state" = "committed, unpushed" ] && t_local_push=1 || t_local_land=1

@@ -1110,6 +1110,24 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   printf '%s\n' "$out" | grep -F "Cleared 'note-f.md'" >/dev/null && cf "(f) a copy whose staged entry differs from what landed was cleared"
   printf '%s\n' "$out" | grep -F 'note-f.md' | grep -F "the operator's act" >/dev/null || cf "(f) no note names unstaging the differing copy as the operator's act: $(printf '%s' "$out" | grep -F 'note-f.md' | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F "$route 'note-f.md'" >/dev/null && cf "(f) a note prints the checkout route for a path HEAD lacks, which stages it"
+  # (f2) a branch cut before the path existed takes the trunk's copy by the stale-copy refusal's own route, which stages it, and edits it: the staged entry is the
+  # trunk's, so once the edit lands the copy is cleared and the branch's next code commit carries nothing.
+  local wf="$SB_TMP/side-f2"
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" worktree add -q -b side-f2 "$wf" "$(git -C "$SB_WORK" rev-list --max-parents=0 "origin/$SB_TRUNK" | sed -n 1p)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the worktree of (f2)"
+  git -C "$wf" rev-parse --verify --quiet HEAD:note-f.md >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the worktree of (f2) has note-f.md at its HEAD"
+  git -C "$wf" checkout -q "origin/$SB_TRUNK" -- note-f.md scripts >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the route of (f2) failed"
+  printf 'v3\n' >> "$wf/note-f.md"
+  [ "$(git -C "$wf" status --porcelain -- note-f.md | cut -c1-2)" = AM ] || _fixture_die "${FUNCNAME[0]}: the premise of (f2), the trunk's copy staged and then edited, is not state AM"
+  rc=0; out="$( cd "$wf" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record f2" note-f.md 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] && origin_file_contains note-f.md '^v3$' || _fixture_die "${FUNCNAME[0]}: the landing of (f2) exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ -z "$(git -C "$wf" status --porcelain -- note-f.md)" ] || cf "(f2) the copy whose staged entry is the trunk's previous one was left: $(git -C "$wf" status --porcelain -- note-f.md): $(printf '%s' "$out" | grep -F note-f.md | tr '\n' '|' | cut -c1-300)"
+  # (f3) a symbolic link is refused by name, and the trunk gets no file in its place
+  printf 'target\n' > "$SB_WORK/note-t.md"; ln -s note-t.md "$SB_WORK/note-l.md"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-f3" ./scripts/register-commit.sh --role PM --message "record f3" note-l.md 2>&1 )" || rc=$?
+  { [ "$rc" -eq 1 ] && grep -q 'refusal=register-path-is-link' "$SB_TMP/rec-f3"/*.tsv 2>/dev/null; } || cf "(f3) a symbolic link was not refused register-path-is-link (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path note-l.md && cf "(f3) the link reached the trunk as a file"
+  rm -f "$SB_WORK/note-l.md" "$SB_WORK/note-t.md"
 
   # (g) a STAGED exact copy and an UNTRACKED exact copy landed together: both cleared, one line each, the index clean for both.
   printf 'g1\n' > "$SB_WORK/note-g1.md"; git -C "$SB_WORK" add note-g1.md >/dev/null 2>&1
