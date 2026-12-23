@@ -2827,14 +2827,19 @@ case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
   [ -f "$KU_T/.kit-upgrade/files/_claude/roles/orchestrator.md.kit-new" ] || cf "(e) orchestrator.md's new copy is not staged"
 
   # (spaced) a row whose spaces a table formatter set moves with the others: left behind, the item's "delete the ladder rows here"
-  # would drop it.
+  # would drop it. Moved, each opens `| **`, the one spelling set-models.sh, check-board.sh [s] and the item's own Verify: line read:
+  # with every row written `|**`, a row moved as it stood is a row none of them finds.
   _lm_pair
-  sed 's/^| \*\*Dev\*\*/|  **Dev**  /' "$KU_T/.claude/roles/orchestrator.md" > "$SB_TMP/orch.spaced" && cp "$SB_TMP/orch.spaced" "$KU_T/.claude/roles/orchestrator.md"
+  sed -e 's/^| \*\*Dev\*\*/|  **Dev**  /' -e 's/^| \*\*QA\*\*/|**QA**/' -e 's/^| \*\*Orch/|	**Orch/' "$KU_T/.claude/roles/orchestrator.md" > "$SB_TMP/orch.spaced" && cp "$SB_TMP/orch.spaced" "$KU_T/.claude/roles/orchestrator.md"
   grep -q '^|  \*\*Dev\*\*' "$KU_T/.claude/roles/orchestrator.md" || _fixture_die "case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file: the Dev row was not re-spaced"
   git -C "$KU_T" commit -qam "format the table" >/dev/null 2>&1
   _ku_run ups --into "$KU_T"
   [ "$(_ku_rc ups)" = 0 ] || cf "(spaced) the upgrade exited $(_ku_rc ups): $(_ku_out ups)"
-  grep '^|  \*\*Dev\*\*.*`m-dev`' "$KU_T/process/MODELS.md" >/dev/null || cf "(spaced) the re-spaced Dev row is not in process/MODELS.md: $(grep -F Dev "$KU_T/process/MODELS.md" | tr '\n' '|')"
+  grep '^| \*\*Dev\*\*   |.*`m-dev`' "$KU_T/process/MODELS.md" >/dev/null || cf "(spaced) the re-spaced Dev row is not in process/MODELS.md opening '| **': $(grep -F Dev "$KU_T/process/MODELS.md" | tr '\n' '|')"
+  [ "$(_lm_rows "$KU_T/process/MODELS.md" | grep -c .)" -eq 3 ] || cf "(spaced) $(_lm_rows "$KU_T/process/MODELS.md" | grep -c .) of the 3 moved rows open '| **', the spelling their readers look for: $(grep '\*\*' "$KU_T/process/MODELS.md" | tr '\n' '|' | cut -c1-300)"
+  if [ -f "$REAL_SCRIPTS/lib/model-pins.sh" ]; then
+    [ "$( . "$REAL_SCRIPTS/lib/model-pins.sh" && kit_model_ladder_cell "$KU_T/process/MODELS.md" QA model )" = m-qa ] || cf "(spaced) the ladder's reader does not find the QA row that stood as '|**QA**'"
+  fi
   [ "$(grep -cE '^\|[[:space:]]*\*\*' "$KU_T/process/MODELS.md")" -eq 3 ] || cf "(spaced) process/MODELS.md does not hold the three rows once each"
 
   # (renamed) the project renamed the § Model & effort contract heading, so the move cannot find the rows: the role doc's merge item
@@ -2944,7 +2949,9 @@ case_kit_upgrade_ladder_move_survives_a_kill_at_every_write() {
 # A write that fails part-way refuses upgrade-write-failed and prints one command. Run as printed, in a folder whose name holds a
 # space and an apostrophe, it leaves git status as it was before the run: the files the run replaced are back, the ones it added
 # are gone (a checkout leaves those, a live git hook among them), and an uncommitted edit of the project's in a file the run does
-# not write is kept. Rows: (undo) with no edit of the project's; (own edit) with one in a merge item and one in a file the kit
+# not write is kept. (record) the project's process/MODULES holds an enable nobody has committed: the run did not write the record, so
+# the undo leaves it; (record written) an upgrade's own `pending` rows are in it, over the committed record: the undo puts it back.
+# Rows: (undo) with no edit of the project's; (own edit) with one in a merge item and one in a file the kit
 # dropped; (kit edit) with one in the merge item alone, a path the new kit ships; (late edit) one made after the command was printed.
 # =============================================================================
 case_the_undo_a_part_written_upgrade_prints_puts_the_tree_back() {
@@ -2954,7 +2961,10 @@ case_the_undo_a_part_written_upgrade_prints_puts_the_tree_back() {
   _ku_subject_or_fail "$L" || return
   if [ "$(id -u)" = 0 ]; then cf "the case cannot run as root, where a read-only file is still writable"; finish "$L"; teardown; return; fi
   local row cmd before
-  for row in undo "own edit" "kit edit" "late edit"; do
+  local modrec='# a test fixture
+module aa 1.0.0
+file 0000000000000000000000000000000000000000000000000000000000000000 dev/aa.md'
+  for row in undo "own edit" "kit edit" "late edit" record "record written"; do
     _ku_pair 0.1.0 0.2.0
     mkdir -p "$KU_NEW/scripts/githooks"; printf '#!/bin/sh\nexit 0\n' > "$KU_NEW/scripts/githooks/post-merge"; chmod +x "$KU_NEW/scripts/githooks/post-merge"
     printf 'z1\n' > "$KU_OLD/z.txt"; printf 'z2\n' > "$KU_NEW/z.txt"
@@ -2964,8 +2974,12 @@ case_the_undo_a_part_written_upgrade_prints_puts_the_tree_back() {
     case "$row" in "own edit"|"kit edit") printf 'the project own line\n' >> "$KU_T/b.txt" ;; esac
     printf 'c1 mine\n' > "$KU_T/c.txt"; git -C "$KU_T" commit -qm "own c" -- c.txt >/dev/null 2>&1
     [ "$row" != "own edit" ] || printf 'uncommitted\n' >> "$KU_T/c.txt"
+    case "$row" in record*) printf '%s\n' "$modrec" > "$KU_T/process/MODULES"; git -C "$KU_T" add process/MODULES >/dev/null 2>&1; git -C "$KU_T" commit -qm "a module" >/dev/null 2>&1 ;; esac
+    [ "$row" != record ] || printf 'module bb 1.0.0\nfile 1111111111111111111111111111111111111111111111111111111111111111 dev/bb.md\n' >> "$KU_T/process/MODULES"
     # b.txt is a merge item (never written), c.txt is gone upstream (never written): both may carry an edit.
-    before="$(git -C "$KU_T" status --porcelain; cat "$KU_T/a.txt" "$KU_T/b.txt" "$KU_T/c.txt" "$KU_T/z.txt")"
+    before="$(git -C "$KU_T" status --porcelain; cat "$KU_T/a.txt" "$KU_T/b.txt" "$KU_T/c.txt" "$KU_T/z.txt"; cat "$KU_T/process/MODULES" 2>/dev/null)"
+    # what _kit_mod_state_ahead writes before a module's files: a pending section beside the enabled module's own
+    [ "$row" != "record written" ] || printf 'pending aa 2.0.0\nfile 2222222222222222222222222222222222222222222222222222222222222222 dev/aa.md\n' >> "$KU_T/process/MODULES"
     chmod a-w "$KU_T/z.txt"
     _ku_run up --into "$KU_T"
     chmod u+w "$KU_T/z.txt"
@@ -2977,7 +2991,7 @@ case_the_undo_a_part_written_upgrade_prints_puts_the_tree_back() {
     [ "$row" != "late edit" ] || { printf 'after the command was printed\n' >> "$KU_T/b.txt"; before="$(cat "$KU_T/b.txt")"; }
     ( cd "$KU_ELSE" && bash -c "$cmd" ) > "$SB_TMP/undo.out" 2>&1 || cf "($row) the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300) from: $cmd"
     [ "$row" != "late edit" ] || { [ "$(cat "$KU_T/b.txt")" = "$before" ] || cf "($row) the printed undo took an edit made after it was printed"; continue; }
-    [ "$(git -C "$KU_T" status --porcelain; cat "$KU_T/a.txt" "$KU_T/b.txt" "$KU_T/c.txt" "$KU_T/z.txt")" = "$before" ] \
+    [ "$(git -C "$KU_T" status --porcelain; cat "$KU_T/a.txt" "$KU_T/b.txt" "$KU_T/c.txt" "$KU_T/z.txt"; cat "$KU_T/process/MODULES" 2>/dev/null)" = "$before" ] \
       || cf "($row) after the printed undo the tree is not as it was: $(git -C "$KU_T" status --porcelain | tr '\n' '|' | cut -c1-300)"
     [ ! -e "$KU_T/scripts/githooks/post-merge" ] || cf "($row) the printed undo left the git hook the run added"
   done
