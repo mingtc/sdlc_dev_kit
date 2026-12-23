@@ -70,6 +70,7 @@ case "$mode" in
     . "$(dirname "$0")/../lib/agent-record.sh" 2>/dev/null || { rm -f "$marker"; exit 0; }
     agent="$(_field agent_id)"; [ -n "$agent" ] || agent=main
     session="$(_field session_id)"; [ -n "$session" ] || session=unknown
+    name="$(_field kit_agent)"; [ -n "$name" ] || name=claude
     now="$(_tips)"
     new="$(printf '%s\n' "$now" | grep -vxF -f "$marker")"
     if [ -n "$new" ]; then
@@ -85,18 +86,18 @@ case "$mode" in
       _another_session() {   # <sha> — 0 when <sha>'s git record holds a stable lineage key and this hook's own key is none of its keys
         local body line other=1
         body="$(kit_agent_record_body . "$KIT_AGENT_GIT_NS/$1")" || return 1
-        # Claude's own session id, where the commit's record holds one: the payload has it too, and no process has to be read.
+        # The agent's own session id, where the commit's record holds one: the message has it too, and no process has to be read. Only ITS OWN: an agent started from Claude's shell inherits Claude's variable, and
+        # Claude's id there says nothing of who committed (kit_agent: the name agent-message.sh hands over; absent, the message is Claude's).
         while IFS= read -r line; do
           case "$line" in "agent="*" session="*) ;; *) continue ;; esac
-          case "+${line##* session=}+" in *"+claude:${session//[!A-Za-z0-9._:@-]/_}+"*) return 1 ;; *"+claude:"*) return 0 ;; esac
+          case "+${line##* session=}+" in *"+$name:${session//[!A-Za-z0-9._:@-]/_}+"*) return 1 ;; *"+$name:"*) return 0 ;; esac
         done <<< "$body"
         [ -n "$own" ] || own="$(kit_agent_lineage_key "$$")"
         [ "$own" != unstable ] || return 1
         while IFS= read -r line; do
           case "$line" in
             "agent=git session=$own"|"lineage=$own") return 1 ;;
-            "agent=git session=unstable") ;;
-            "agent=git session="?*|"key="?*) other=0 ;;
+            "agent=git session="[0-9]*@*@*|"key="?*) other=0 ;;   # a process; an identity a variable gave is no key
           esac
         done <<< "$body"
         return "$other"

@@ -2,17 +2,20 @@
 # KIT-CLASS: KIT — the one JSON reader the hooks use. Sourced, never run. See process/contracts/role-gate.md § 6.
 #
 #   kit_json_get <path>   the JSON document on stdin → the string at <path>, decoded; nothing where there is no string there. <path> is object keys joined by dots, from the top
-#                         (`tool_input.file_path`), so a key of that name inside a value, or at another depth, is never taken for it. Status 2 where the document cannot be read (cut off, or no JSON).
+#                         (`tool_input.file_path`), so a key of that name inside a value, or at another depth, is never taken for it. Status 2 where the document cannot be read (cut off, or no JSON); a string that stood
+#                         whole before the fault is still printed, so a caller that would rather have it (the commit record) takes it, and one that must not (agent-message.sh) reads the status.
 #
-# `jq` where there is one, else the awk below: the kit needs git and bash only. KIT_JSON_NO_JQ=1 takes the awk route on a machine that has jq (the self-test reads every message both ways).
+# `jq` where there is one and it can read the document, else the awk below: the kit needs git and bash only, and jq refuses what a command's output can hold (half of an emoji cut in two, a raw control character). KIT_JSON_NO_JQ=1 takes the awk route on a machine that has jq (the self-test reads every message both ways).
 # The awk reads tokens, not lines, by regular expression over the whole document: a hook message can hold a whole file as one string, and a walk by character would make each edit wait for it.
 kit_json_get() {
-  local doc
+  local doc out
   doc="$(cat)"
   case "$doc" in *[![:space:]]*) ;; *) return 2 ;; esac   # return-class: internal
   if [ -z "${KIT_JSON_NO_JQ:-}" ] && command -v jq >/dev/null 2>&1; then
-    printf '%s' "$doc" | jq -r --arg p "$1" '(try getpath($p / ".") catch null) | strings' 2>/dev/null || return 2   # return-class: internal
-    return 0
+    if out="$(printf '%s' "$doc" | jq -r --arg p "$1" '(try getpath($p / ".") catch null) | strings' 2>/dev/null)"; then
+      [ -z "$out" ] || printf '%s\n' "$out"
+      return 0
+    fi
   fi
   printf '%s' "$doc" | LC_ALL=C awk -v want="$1" '
     function hex(h,  k, d, n) { n = 0; h = tolower(h); for (k = 1; k <= 4; k++) { d = index("0123456789abcdef", substr(h, k, 1)) - 1; if (d < 0 || length(h) < 4) { n = 63; break }; n = n * 16 + d } return n }
@@ -33,16 +36,20 @@ kit_json_get() {
             v = hex(substr(a[i + 1], 2, 4))
             if (v >= 56320 && v < 57344) { u = 65536 + (u - 55296) * 1024 + v - 56320; i++; r = substr(a[i], 6) }
           }
+          if (u >= 55296 && u < 57344) u = 65533   # half of one, alone
           if (u > 0) utf8(u)
         }
         else if (c == "n") printf "\n"
         else if (c == "r") printf "\r"
         else if (c == "t") printf "\t"
-        else if (c != "b" && c != "f") printf "%s", c
+        else if (c == "b") printf "\b"
+        else if (c == "f") printf "\f"
+        else printf "%s", c
         printf "%s", r
       }
     }
     function at(  k, p) { p = ""; for (k = 1; k <= d; k++) p = p (k > 1 ? SUBSEP : "") (kind[k] == "{" ? key[k] : "[]"); return p }
+    function bad() { if (found && hit != "") { decode(hit); printf "\n" }; exit 2 }
     { doc = doc (NR > 1 ? "\n" : "") $0 }
     END {
       gsub(/\./, SUBSEP, want); d = 0; need = "value"; found = 0   # need: value, key, colon, next (a comma or a close), done
@@ -51,29 +58,29 @@ kit_json_get() {
         if (doc == "") break
         c = substr(doc, 1, 1)
         if (c == "\"") {
-          if (!match(doc, /^"([^"\\]|\\.)*"/)) exit 2
+          if (!match(doc, /^"([^"\\]|\\.)*"/)) bad()
           s = substr(doc, 2, RLENGTH - 2); doc = substr(doc, RLENGTH + 1)
           if (need == "key" || need == "key0") { key[d] = s; need = "colon"; continue }
-          if (need != "value" && need != "value0") exit 2
+          if (need != "value" && need != "value0") bad()
           if (at() == want) { hit = s; found = 1 }
           need = d ? "next" : "done"; continue
         }
         if (c == "{" || c == "[") {
-          if (need != "value" && need != "value0") exit 2
+          if (need != "value" && need != "value0") bad()
           d++; kind[d] = c; need = (c == "{") ? "key0" : "value0"
         } else if (c == "}" || c == "]") {
-          if (!d || kind[d] != (c == "}" ? "{" : "[") || (need != "next" && need != (c == "}" ? "key0" : "value0"))) exit 2
+          if (!d || kind[d] != (c == "}" ? "{" : "[") || (need != "next" && need != (c == "}" ? "key0" : "value0"))) bad()
           d--; need = d ? "next" : "done"
-        } else if (c == ":") { if (need != "colon") exit 2; need = "value" }
-        else if (c == ",") { if (need != "next") exit 2; need = (kind[d] == "{") ? "key" : "value" }
+        } else if (c == ":") { if (need != "colon") bad(); need = "value" }
+        else if (c == ",") { if (need != "next") bad(); need = (kind[d] == "{") ? "key" : "value" }
         else {
-          if ((need != "value" && need != "value0") || !match(doc, /^(true|false|null|-?[0-9][0-9.eE+-]*)/)) exit 2
+          if ((need != "value" && need != "value0") || !match(doc, /^(true|false|null|-?[0-9][0-9.eE+-]*)/)) bad()
           if (at() == want) found = 0
           doc = substr(doc, RLENGTH + 1); need = d ? "next" : "done"; continue
         }
         doc = substr(doc, 2)
       }
-      if (need != "done") exit 2
-      if (found) { decode(hit); printf "\n" }
+      if (need != "done") bad()
+      if (found && hit != "") { decode(hit); printf "\n" }
     }' || return 2   # return-class: internal
 }

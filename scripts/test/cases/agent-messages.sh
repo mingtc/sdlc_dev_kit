@@ -66,6 +66,10 @@ _am_allowed() {   # <row> <agent> [unread] — nothing said, or with `unread` on
   grep -F 'was not read' "$SB_WORK/.git/kit-agent-unread/$2-require-role.sh" >/dev/null 2>&1 || cf "($1) an unread message left no mark"
   rm -rf "$SB_WORK/.git/kit-agent-unread"
 }
+_am_read() {   # <row> <document> <want: value:status> — the reader alone, by the route AM_ENV names
+  local got; got="$(export ${AM_ENV:-AM_NONE=}; printf '%s' "$2" | kit_json_get a; echo ":$?")"; got="${got/$'\n':/:}"
+  [ "$got" = "$3" ] || cf "($1) the reader gives [$got], want [$3]"
+}
 _am_setup() { make_sandbox; . "$SB_WORK/scripts/lib/hook-json.sh"; AM_HAT="$SB_WORK/$(_sandbox_hat_file)"; mkdir -p "$(dirname "$AM_HAT")"; rm -f "$AM_HAT"; }
 
 # =============================================================================
@@ -73,10 +77,13 @@ _am_setup() { make_sandbox; . "$SB_WORK/scripts/lib/hook-json.sh"; AM_HAT="$SB_W
 # The hat gate reads Claude's `tool_input.file_path`. Codex names its files inside a patch and Antigravity under `toolCall.args`, so the gate found no path and allowed every edit, in silence.
 # Each row runs twice, with jq and with the awk route:
 #   (a) an edit with no hat: refused; (b) with a hat: allowed; (c) an edit of the hat file itself: allowed; (sub) Antigravity's sub-agent is told that a leg declares no hat;
-#   (d) a Codex patch of two files, the second inside the repository: refused; (e) one that moves a file in: refused; (e2) a header the patch reader would trim; (e3) wholly outside: allowed;
+#   (d) a Codex patch of two files, the second inside the repository: refused; (e) one that moves a file in: refused; (e2) a header indented after an added file, which Codex trims and takes; (e3) wholly outside: allowed;
+#       (e4) the same words indented beneath an Update File, where they are the file's own text: allowed; (e5) the hat file named on a line that ends in a carriage return: allowed;
 #   (f) a path with a space, an escaped quote and a letter outside ASCII: refused, and the refusal names it;
 #   (g) a file whose TEXT holds `"file_path": "/elsewhere"` or `"Path"`: judged by the file it changes, also in Claude's own message; (g2) an object of the message with a key of that name, at another depth: the same;
 #   (h) a message cut off, inside a string or between two values, one that names no file, an agent the table lacks: allowed, one line on stderr, a mark under the git directory;
+#   (j) a notebook edit: refused by its own key; (k) a file name with a character of two halves (an emoji): refused, and the refusal names it;
+#   (l) the reader itself: a value that stood whole before the message was cut off, inside a string or after one, is printed with status 2; half an emoji, a raw control character and a raw line break are read; \b and \f are kept;
 #   (i) CLAUDE_PROJECT_DIR of another project, inherited from the session that started this agent: not read.
 # =============================================================================
 case_an_edit_with_no_hat_is_refused_under_codex_and_antigravity_in_their_own_form() {
@@ -98,6 +105,15 @@ case_an_edit_with_no_hat_is_refused_under_codex_and_antigravity_in_their_own_for
     _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c3 "*** Begin Patch\\n*** Update File: $SB_TMP/out.txt\\n*** Move to: in.txt\\n*** End Patch")"; _am_refused "e/$r" codex
     _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c4 "$p  *** Delete File: README.md\\r\\n*** End Patch")"; _am_refused "e2/$r" codex
     _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c5 "$p*** End Patch")"; _am_allowed "e3/$r" codex
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c5b "*** Begin Patch\\n*** Update File: $SB_TMP/out.txt\\n@@\\n *** Add File: README.md\\n-a\\n+b\\n*** End Patch")"; _am_allowed "e4/$r" codex
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c5c "*** Begin Patch\\n*** Add File: $(_sandbox_hat_file)\\r\\n+Dev X\\n*** End Patch")"; _am_allowed "e5/$r" codex
+    _am claude require-role.sh <<< "{\"session_id\":\"s\",\"cwd\":\"$w\",\"tool_name\":\"NotebookEdit\",\"tool_input\":{\"notebook_path\":\"$w/n.ipynb\"}}"; _am_refused "j-message/$r" claude
+    AM_RC=0; AM_ERR="$(printf '{"tool_name":"NotebookEdit","tool_input":{"new_source":"x","notebook_path":"%s/n.ipynb"}}' "$w" | env -u CLAUDE_PROJECT_DIR ${AM_ENV:+"$AM_ENV"} "$w/scripts/hooks/require-role.sh" 2>&1)" || AM_RC=$?
+    _am_refused "j/$r" claude
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c5d '*** Begin Patch\n*** Add File: notes/\ud83d\ude00.txt\n+x\n*** End Patch')"; _am_refused "k/$r" codex
+    case "$AM_ERR" in *'notes/😀.txt'*) : ;; *) cf "(k/$r) the refusal does not name the file: $(printf '%s' "$AM_ERR" | grep Target)" ;; esac
+    _am_read "l-cut/$r" '{"a":"x","b":"cut' "x:2"; _am_read "l-cut2/$r" '{"a":"x"' "x:2"; _am_read "l-half/$r" '{"b":"\ud83d","a":"x"}' "x:0"
+    _am_read "l-raw/$r" $'{"b":"\001 \n","a":"x"}' "x:0"; _am_read "l-bf/$r" '{"a":"1\b2\f3"}' $'1\b2\f3:0'
     e='notes/a b \"q\" \u00e9.txt'
     _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c6 "*** Begin Patch\\n*** Add File: $e\\n+x\\n*** End Patch")"; _am_refused "f-codex/$r" codex
     case "$AM_ERR" in *'notes/a b "q" é.txt'*) : ;; *) cf "(f-codex/$r) the refusal does not name the file: $(printf '%s' "$AM_ERR" | grep Target)" ;; esac
@@ -128,8 +144,18 @@ case_an_edit_with_no_hat_is_refused_under_codex_and_antigravity_in_their_own_for
 # =============================================================================
 # CASE — A COMMIT UNDER CODEX AND ANTIGRAVITY IS RECORDED TO ITS SESSION AND ITS SUB-AGENT, AND A SUB-AGENT'S START CLEARS NO HAT.
 #   (a) Antigravity's session commits: `main` in the ROOT conversation; (b) its sub-agent: that conversation's id in the same session; (c), (d) the same for Codex; each with jq and without;
+#   (g) Codex started from a Claude session's shell, so that its commits carry Claude's variable, with its own beside it (g2) or alone: each commit is recorded to the Codex session that made it, and (g3) another Codex session's, seen
+#       appear in this one's call, is not; (h) two such Codex sessions, code and verdict: lands; (h2) one: refused qa-verdict-same-agent;
+#   (m) the messages the reader once lost, each on a commit: half an emoji, a raw control character or line break in the command's output, and a message cut off after both ids: recorded;
 #   (e) Antigravity's session start clears the hat and answers in JSON with the board's report in it; (f) its sub-agent's start keeps the seat's hat and says nothing.
 # =============================================================================
+_am_codex_call() {   # <session> <call id> <variables> <command…> — the command inside one call of that Codex session, whose shell carries <variables>; no ps answers for the commit
+  local s="$1" id="$2" vars="$3" m; shift 3
+  m="$(_am_typed_codex PreToolUse Bash "$id" 'git commit -m x')"; printf '%s' "${m/codex-s1/$s}" | "$SB_WORK/scripts/hooks/agent-message.sh" codex agent-record.sh pre
+  ( cd "$SB_WORK" && export $vars KIT_AGENT_PS=/nonexistent && "$@" ) >/dev/null 2>&1
+  m="$(_am_typed_codex PostToolUse Bash "$id" 'git commit -m x')"; printf '%s' "${m/codex-s1/$s}" | "$SB_WORK/scripts/hooks/agent-message.sh" codex agent-record.sh post
+}
+_am_claim() { git -C "$SB_WORK" cat-file blob "refs/kit-agent/$(git -C "$SB_WORK" rev-parse HEAD)" 2>/dev/null; }
 case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_clears_no_hat() {
   cf_reset
   local r n=0 row agent pre post want got sha root="00000001-0000-4000-8000-000000000001" sub="00000002-0000-4000-8000-000000000002"
@@ -160,6 +186,30 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
     printf '%s' "$AM_OUT" | kit_json_get x >/dev/null || cf "(e/$r) the answer is not whole JSON"
   done
   AM_ENV=""
-  finish "a commit under Codex (typed messages) and Antigravity (recorded ones) is recorded to its session and its sub-agent, with jq and without; Antigravity's session start answers in JSON, and its sub-agent's start clears no hat"
+  _am_codex_call codex-s1 g1 "CLAUDE_CODE_SESSION_ID=outer CODEX_SESSION_ID=codex-s1 CODEX_THREAD_ID=codex-s1" _ar_commit g1.txt "[Dev] g1"
+  [ "$(_am_claim)" = "agent=main session=codex-s1" ] || cf "(g) a commit of Codex in Claude's shell is recorded [$(_am_claim)], want Codex's session"
+  _am_codex_call codex-s1 g2 "CLAUDE_CODE_SESSION_ID=outer" _ar_commit g2.txt "[Dev] g2"
+  [ "$(_am_claim)" = "agent=main session=codex-s1" ] || cf "(g2) a commit of Codex, only Claude's variable in its shell, is recorded [$(_am_claim)], want Codex's session"
+  _am_codex_call codex-s1 g3 "CLAUDE_CODE_SESSION_ID=outer CODEX_SESSION_ID=codex-s2" _ar_commit g3.txt "[Dev] g3"
+  [ -z "$(_am_claim)" ] || cf "(g3) a commit whose record names another Codex session is claimed [$(_am_claim)]"
+  n=0
+  for got in 'x\ud83d' $'x\001' $'x\ny' cut; do for r in jq awk; do
+    n=$((n + 1)); pre="{\"session_id\":\"s-m\",\"cwd\":\"$SB_WORK\",\"tool_use_id\":\"m$n\",\"tool_name\":\"Bash\",\"tool_response\":{\"stdout\":\"$got"
+    post="$pre\"}}"; [ "$got" != cut ] || post="$pre"
+    ( cd "$SB_WORK" && [ "$r" = jq ] || export KIT_JSON_NO_JQ=1; printf '%s' "$pre\"}}" | scripts/hooks/agent-record.sh pre; _ar_commit "m$n.txt" "[Dev] m$n"; printf '%s' "$post" | scripts/hooks/agent-record.sh post ) >/dev/null 2>&1
+    [ "$(_am_claim)" = "agent=main session=s-m" ] || cf "(m/$r) a commit whose message holds [$(printf '%s' "$got" | tr -d '\n\001')] is recorded [$(_am_claim)], want its session"
+  done; done
   teardown
+  for row in h:codex-s2:0 h2:codex-s1:1; do
+    want="${row##*:}"; got="${row%:*}"; got="${got#*:}"; row="${row%%:*}"; n=$((n + 1))
+    _ag_setup "$SB_PREFIX-93$n"
+    _am_codex_call codex-s1 "$row-a" "CLAUDE_CODE_SESSION_ID=outer" seed_branch "$AG_ID" agentcheck agentcheck.txt
+    _am_codex_call "$got" "$row-b" "CLAUDE_CODE_SESSION_ID=outer" _ag_qa
+    sandbox_hat_declare; printf 'QA %s\n' "$AG_ID" > "$SB_WORK/$(_sandbox_hat_file)"
+    _ag_land
+    [ "$AG_RC" -eq "$want" ] || cf "($row) two calls, code by codex-s1 and verdict by $got: finish-pr exited $AG_RC, want $want: $(printf '%s' "$AG_OUT" | tail -4 | tr '\n' '|' | cut -c1-400)"
+    [ "$want" = 0 ] || case "$AG_OUT" in *qa-verdict-same-agent*|*"same agent, in the same session"*) : ;; *) cf "($row) not refused as the same agent" ;; esac
+    teardown
+  done
+  finish "a commit under Codex (typed messages) and Antigravity (recorded ones) is recorded to its session and its sub-agent, with jq and without; Antigravity's session start answers in JSON, and its sub-agent's start clears no hat"
 }

@@ -67,7 +67,7 @@ unset CLAUDE_PROJECT_DIR   # inherited from a Claude session this agent was star
 
 _hand() {   # <path of the edit> [the hook's arguments] — the message as the hooks read it, to the hook
   local edit="$1" m; shift
-  m="{\"session_id\":\"$(_js "$session")\",\"cwd\":\"$(_js "$cwd")\",\"tool_use_id\":\"$(_js "$call")\",\"tool_name\":\"$(_js "$tool")\",\"source\":\"$(_js "$src")\""
+  m="{\"kit_agent\":\"$(_js "$agent")\",\"session_id\":\"$(_js "$session")\",\"cwd\":\"$(_js "$cwd")\",\"tool_use_id\":\"$(_js "$call")\",\"tool_name\":\"$(_js "$tool")\",\"source\":\"$(_js "$src")\""
   [ -z "$leg" ] || m="$m,\"agent_id\":\"$(_js "$leg")\""
   printf '%s\n' "$m,\"tool_input\":{\"file_path\":\"$(_js "$edit")\"}}" | "$here/$hook" "$@"
 }
@@ -92,8 +92,9 @@ case "$hook" in
   require-role.sh)
     case "$f_edit" in
       patch:*)
-        # A header may be indented: a patch reader that trims the line would take it, and the gate would not have seen that file.
-        edits="$(_at "${f_edit#patch:}" | LC_ALL=C sed -nE -e $'s/\r$//' -e 's/^[[:blank:]]*\*\*\* ((Add|Update|Delete) File|Move to): *(.*)$/\3/p')"
+        # As Codex's own patch reader does (codex-rs/apply-patch, read 2026-12-24): it trims a line before it looks for a header, except beneath an Update File, where a line that begins with a blank is the file's own text.
+        edits="$(_at "${f_edit#patch:}" | LC_ALL=C awk '{ sub(/[ \t\r]+$/, ""); if (!update) sub(/^[ \t]+/, "") }
+          /^[*][*][*] ((Add|Update|Delete) File|Move to):/ { update = /^[*][*][*] (Update|Move)/; sub(/^[^:]*: */, ""); print }')"
         [ -n "$edits" ] || _unread "its patch names no file"
         while IFS= read -r edit; do [ -z "$edit" ] || _judge "$edit" "$@"; done <<< "$edits" ;;
       *) edit="$(_at "$f_edit")"; [ -n "$edit" ] || _unread "it names no file"
