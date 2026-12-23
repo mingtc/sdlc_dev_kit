@@ -994,6 +994,7 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
 #   (i) code and verdict by A's process, and a second code commit with the variable and no key: refused, and --unchecked does not waive it: one certain match is enough;
 #   (j) two sessions one process runs (an editor, a server), the reviewer with a variable of its own: refused, since git cannot tell them apart, and the Next says so and that the variable is for the cards
 #       after this one; (j2) a session outside that process follows the Next: lands;
+#   (l) the code with the variable and the verdict without, one process: refused, and the Next asks for a session with a value of its own, not for another process; (l2) one in the same process follows it: lands;
 #   (k) as (a), in a clone that holds only the fetched records: refused;
 #   (e) both with the variable, two values, one process: lands (a harness that names its own sessions is believed, as before);
 #   (f) session B's call overlaps a commit A makes with the variable set: A's claim alone (both before).
@@ -1056,8 +1057,11 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
   _mk_card 889 nops dev-own "$B" -; _mk_land d3 cannot; _mk_says d3 "KIT_SESSION_ID set to that session's own id, as it was for the code"
   _mk_commit "$B" qa-own _mk_rewalk; _mk_land d4 lands; teardown
   _mk_card 892 "$A" - "$A" -; _mk_commit nops dev-own _sm_second; _mk_land i same --unchecked "the second commit"; teardown
-  _mk_card 893 "$A" - "$A" qa-own; _mk_land j same; _mk_says j "not one the same editor or server process runs"; _mk_says j "for the cards after this one"
+  _mk_card 893 "$A" - "$A" qa-own; _mk_land j same; _mk_says j "not a session the same editor or server process runs"; _mk_says j "for the cards after this one"
   _mk_commit "$B" qa-own _mk_rewalk; _mk_land j2 lands; teardown
+  _mk_card 895 "$A" dev-own "$A" -; _mk_land l same; _mk_says l "with a KIT_SESSION_ID of its own"
+  case "$MK_OUT" in *"the same editor or server process"*) cf "(l) the code carries the variable, and the Next still sends the review out of the process" ;; esac
+  _mk_commit "$A" qa-own _mk_rewalk; _mk_land l2 lands; teardown
   _mk_card 894 "$A" - "$A" late; _mk_only_fetched; _mk_land k same; teardown
   _mk_card 888 "$A" dev-own "$A" qa-own; _mk_land e lands; teardown
   # (g), (h): the harness's record beside git's. The code by agent dev, a second code commit it saw no agent for, the verdict.
