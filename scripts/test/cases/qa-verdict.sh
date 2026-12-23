@@ -1242,7 +1242,7 @@ _fence_shape_ids() {
     item-unclosed) echo "AC1 AC3" ;;
     quote-fence|quote-open|deep-nested|deep-unclosed|frontmatter|doctest|shell-continue|gt-in-fence|quote-item-open|quote-bare-end) echo "AC1 AC2" ;;
     ten-item) echo "AC1 AC3 AC4" ;;
-    item-fence|item-tilde-open|numbered-fence|item-quote-fence|ten-quote-fence|two-markers|quote-item-fence|item-task-box|item-code-five|item-info-tick) echo "AC1 AC2" ;;
+    item-fence|item-tilde-open|numbered-fence|item-quote-fence|ten-quote-fence|two-markers|quote-item-fence|item-task-box|item-code-five|item-info-tick|item-ends-quote-fence) echo "AC1 AC2" ;;
     hr-dashes|hr-stars|quote-tab-card|quote-tab-body|quote-space-tab|quote-tab-two|marker-tab|quote-bare-gt|quote-blank-deep|quote-bare-same) echo "AC1 AC2" ;;
     quote-blank-hole) echo "AC1 AC2 AC9" ;;
     context-open) echo "" ;;
