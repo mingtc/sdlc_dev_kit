@@ -295,7 +295,7 @@ kwt__discard_next() {
 # and a commit made by hand in this exact shape does what the printed command does, through the mover's checks.
 kwt__replay_line() {
   local sha="$1" ns num status src dest dcol scol base id role after tgt note enote subj added rest line q
-  ns="$(git -C "$KWT" diff-tree -r -M --no-commit-id --name-status "$sha" 2>/dev/null)"
+  ns="$(git -C "$KWT" -c core.quotePath=off diff-tree -r -M --no-commit-id --name-status "$sha" 2>/dev/null)"
   num="$(git -C "$KWT" diff-tree -r -M --no-commit-id --numstat "$sha" 2>/dev/null)"
   # One path changed (one line of each listing), one line added and none removed.
   case "$ns" in ''|*$'\n'*) return 1 ;; esac   # return-class: predicate
@@ -609,7 +609,7 @@ kwt_unlock() {
   # (an untracked one) is not put back, since a reset restores tracked paths only.
   if [ "$KWT_LOCK_HELD" = "true" ] && [ "$KWT_CLEAN_AT_SYNC" = "true" ] && [ "$_kwt_midrebase" = "false" ] && [ -n "${KWT:-}" ]; then
     local _kwt_left
-    _kwt_left="$(git -C "$KWT" status --porcelain --untracked-files=no 2>/dev/null || true)"
+    _kwt_left="$(git -C "$KWT" -c core.quotePath=off status --porcelain --untracked-files=no 2>/dev/null || true)"
     if [ -n "$_kwt_left" ]; then
       if git -C "$KWT" reset -q --hard HEAD >/dev/null 2>&1; then
         echo "Note: this op ended before its commit; the kanban worktree is put back as its sync left it, and its own uncommitted change is dropped: $(printf '%s' "$_kwt_left" | tr '\n' ';' | cut -c1-300)" >&2
@@ -726,7 +726,7 @@ kwt__ensure_detached() {
   fi
 
   local dirty untracked detail
-  dirty="$(git -C "$KWT" status --porcelain --untracked-files=no 2>/dev/null || true)"
+  dirty="$(git -C "$KWT" -c core.quotePath=off status --porcelain --untracked-files=no 2>/dev/null || true)"
   if [ -n "$dirty" ] && [ "$KWT_DISCARD_DIRTY" != "true" ]; then
     detail="$(
       echo "       uncommitted tracked changes — refusing to repair it while they're there."
@@ -737,7 +737,7 @@ kwt__ensure_detached() {
       # Untracked files are listed as CONTEXT, not refused on: the refusal is scoped to what
       # `reset --hard` destroys, but untracked files accumulate and the remedy below would
       # commit them.
-      untracked="$(git -C "$KWT" ls-files --others --exclude-standard 2>/dev/null || true)"
+      untracked="$(git -C "$KWT" -c core.quotePath=off ls-files --others --exclude-standard 2>/dev/null || true)"
       if [ -n "$untracked" ]; then
         echo ""
         echo "  ALSO PRESENT, untracked — NOT what the refusal above is about, and NOT destroyed by a"
@@ -1027,7 +1027,7 @@ kwt_sync() {
   # Dirty guard FIRST: it is local, so it must run even when the fetch below fails.
   if [ "$KWT_DISCARD_DIRTY" != "true" ]; then
     local dirty untracked
-    dirty="$(git -C "$KWT" status --porcelain --untracked-files=no 2>/dev/null || true)"
+    dirty="$(git -C "$KWT" -c core.quotePath=off status --porcelain --untracked-files=no 2>/dev/null || true)"
     if [ -n "$dirty" ]; then
       detail="$(
         echo "       Syncing would 'git reset --hard $KWT_REMOTE/$DEFAULT_BRANCH' and DESTROY them."
@@ -1038,7 +1038,7 @@ kwt_sync() {
         # Untracked files are listed as CONTEXT, not refused on: the refusal is scoped to what
         # `reset --hard` destroys, but untracked files accumulate and the remedy below would
         # commit them.
-        untracked="$(git -C "$KWT" ls-files --others --exclude-standard 2>/dev/null || true)"
+        untracked="$(git -C "$KWT" -c core.quotePath=off ls-files --others --exclude-standard 2>/dev/null || true)"
         if [ -n "$untracked" ]; then
           echo ""
           echo "  ALSO PRESENT, untracked — NOT what the refusal above is about, and NOT destroyed by a"
@@ -1312,15 +1312,29 @@ KWT_CLEAR_EOF
   return 0
 }
 
+# kwt__path_held_blob <commit> <path> <blob> — status 0 when a commit in <commit>'s history left <path> holding <blob>: a staged entry of that blob is
+# the trunk's own, and dropping it loses nothing.
+kwt__path_held_blob() {
+  local s
+  while IFS= read -r s; do
+    [ -n "$s" ] || continue
+    [ "$(git -C "$KWT" rev-parse --verify --quiet "$s:$2" 2>/dev/null || true)" != "$3" ] || return 0
+  done <<KWT_HELD_EOF
+$(GIT_LITERAL_PATHSPECS=1 git -C "$KWT" log --format=%H "$1" -- "$2" 2>/dev/null)
+KWT_HELD_EOF
+  return 1   # return-class: predicate
+}
+
 # kwt__clear_absent_copies <checkout root> <landed commit> — in that checkout, remove each copy of a path <landed commit> added or changed that the checkout's
 # HEAD LACKS, when the copy is the blob <landed commit> holds there: its object id (hash-object, what `git add` would store) is that blob's, its raw bytes
-# are what checking the commit out writes, and the index holds no entry for the path or an entry of that same blob. The blob is read from the commit this
+# are what checking the commit out writes, and the index holds no entry for the path, an entry of that same blob, or an entry of a blob the trunk held at that
+# path before (the trunk's copy, staged by the stale-copy refusal's own route, `git checkout <remote>/<trunk> -- <path>`, before the edit was made on it). The blob is read from the commit this
 # landing pushed, never from the trunk as it stands later. Nothing is lost: the trunk holds it. WHY: in a checkout whose HEAD lacks the path,
 # `git checkout <remote>/<trunk> -- <path>` STAGES it, and a staged add outlives the trunk moving the path: the checkout then sits behind the trunk
 # with the card staged, every later landing leaves it untouched, and the one allowed command that unstages it, `git checkout --no-overlay HEAD -- <path>`,
 # deletes the file too, so it is no agent's route. Path by path, whether or not a fast-forward follows. Left as they are: a path HEAD has, a path git
 # reports no copy of (a path under a symlinked directory among them: git does not read past the link, so nothing outside the checkout is touched),
-# a copy that differs, a staged entry of another blob, a symlink, a path holding a newline. One line per path it removes, naming it. A staged entry of exactly
+# a copy that differs, a staged entry of a blob the trunk never held there, a symlink, a path holding a newline. One line per path it removes, naming it. A staged entry of exactly
 # that blob whose file is already gone (`AD`) is cleared too, with a line. When the file cannot be removed the entry just dropped goes back and a line says so: the
 # copy is never left half cleared.
 # THERE IS A WINDOW, as in kwt__clear_landed_copies: each copy is compared and later removed with no second comparison between, so a copy edited in
@@ -1348,7 +1362,7 @@ kwt__clear_absent_copies() {
     [ -f "$root/$rel" ] && [ ! -L "$root/$rel" ] || continue
     [ "$(git -C "$root" hash-object -- "$rel" 2>/dev/null || true)" = "$want" ] || continue
     git -C "$root" cat-file --filters "$c:$rel" 2>/dev/null | cmp -s - "$root/$rel" || continue
-    [ -z "$idx" ] || [ "$idx" = "$want" ] || continue
+    [ -z "$idx" ] || [ "$idx" = "$want" ] || kwt__path_held_blob "$c" "$rel" "$idx" || continue
     if [ -n "$idx" ]; then GIT_LITERAL_PATHSPECS=1 git -C "$root" rm -q --cached -f -- "$rel" >/dev/null 2>&1 || continue; fi
     if ! rm -f -- "$root/$rel" 2>/dev/null; then
       # Never a half-state: the entry just dropped goes back with the mode it had (update-index, not `git add`: add refuses a path the ignore rules name once its entry is gone),

@@ -87,19 +87,20 @@
 #   `AGENT_CHECK: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to UNRUNNABLE only and never waives a
 #   same-agent refusal (qa-verdict-same-agent), and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
-#   them instead of aborting the sync — propagated to the move sub-step.
+#   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
+#   the worktree is shared between lanes (single operator only).
 # --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
-# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0; over commits an earlier op recorded and could not
-#            publish, which a real run's sync publishes first, it lists them and stops there, exit 0, publishing nothing
+# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0
 #   before the blocking pre-merge gate runs, so a clean dry run does not predict that the gate,
-#   or the landing, will pass. The plan ends with a conflict check of the branch against the trunk (a three-way merge into a tree
+#   or the landing, will pass. Over commits an earlier op recorded and could not publish, which a real run's sync
+#   publishes first, it lists them and stops there, exit 0, publishing nothing. The plan ends with a conflict check of the branch against the trunk (a three-way merge into a tree
 #   object, git 2.38 or later): a branch the squash would refuse as squash-conflict is named there, with its conflicting paths.
 #
 # The gate checkout (the main one, or --worktree's) must hold a committed, unmodified scripts/verify.sh, and need not be
 # on the branch: the gate reads a fresh tree of the squash being landed. A decomposed
 # issue's subtasks (progress/subtasks/<ID>/) must all be in qa_complete/ or declined/; and this
-# script, the mover it runs and every library either sources must be byte-identical to <trunk>'s
-# committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
+# script, the mover it runs, check-board.sh, every hook under scripts/githooks/ and scripts/hooks/, and
+# every library they source must be byte-identical to <trunk>'s committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
 # was forked before <trunk>'s copy last changed, lands from the main checkout on <trunk>, with
 # --worktree). Otherwise this refuses before anything moves.
 #
@@ -409,7 +410,7 @@ if [ -n "$WORKTREE" ]; then
     kit_refuse 1 worktree-not-a-gate-checkout \
       "Error: $_err — refusing before any destructive step." \
       "       --worktree must name a genuine worktree of this repo that holds scripts/verify.sh committed and" \
-      "       unmodified (the gate itself runs in a fresh detached worktree at the branch tip; the executable is never caller-chosen)." \
+      "       unmodified (the gate itself runs in a fresh detached worktree of the squash that would land; the executable is never caller-chosen)." \
       "Next: pass --worktree <path> naming a worktree of THIS repo (git worktree list) whose scripts/verify.sh is committed and unmodified, or omit --worktree to gate the main checkout."
   fi
   # ABSOLUTE: the post-merge reading runs the gate from inside this checkout, where a relative
@@ -458,7 +459,7 @@ if [ "$DRY_RUN" = "true" ] && [ -n "${KWT_WOULD_PUBLISH:-}" ]; then
       [ -n "$_dl_sha" ] || continue
       if [ "$_dl_what" = published ]; then
         echo "  Among them is the squash ${_dl_sha:0:9} of ${_dl_iss}'s landing ('${_dl_br}'). ${KWT_REMOTE}/${DEFAULT_BRANCH} has not moved, so a run without --dry-run publishes them all as made, that squash as the tree its gate read, before anything else, unless the push is refused."
-        [ "$_dl_iss" != "$ISSUE_ID" ] || _dry_then="and that squash is ${ISSUE_ID}'s own: once it is published '${BRANCH:-its branch}' has landed, and the run refuses it as already landed, naming the move that records the landing"
+        [ "$_dl_iss" != "$ISSUE_ID" ] || _dry_then="and that squash is ${ISSUE_ID}'s own: once it is published '${_dl_br}' has landed, and the run refuses it as already landed, naming the move that records the landing"
       else
         echo "  Among them is the squash ${_dl_sha:0:9} of ${_dl_iss}'s landing ('${_dl_br}'). ${KWT_REMOTE}/${DEFAULT_BRANCH} has moved since its gate read it, so a run without --dry-run drops that squash ('${_dl_br}' still holds the work), keeps every other commit and publishes them unless the replay or the push is refused, and names the landing's re-run: ./scripts/finish-pr.sh ${_dl_iss}"
       fi
@@ -714,7 +715,7 @@ kit_card_placeholder_check "$SRC" "$ISSUE_ID" "$MAIN_ROOT" "${KWT_REMOTE}/${DEFA
 #    heading is one, across all templates (ISSUE/BUG/REFACTOR's 'AC1'/'B1', SUBTASK's 'AC<n>').
 #    An evidence pointer into code (a path the trunk's CODE_GLOBS names) is read against $BRANCH, the
 #    revision being landed, same as kit_forks_check's new_rev above, never the caller's own working tree;
-#    a pointer into any other path is a record, read at the trunk, where QA commits it after Dev's push
+#    a pointer into any other path is a record, read at the trunk, where QA commits it after Dev's push, then at the branch if it changed it
 #    (lib/qa-gate.sh _qav_ptr_rev; with CODE_GLOBS undeclared every pointer is read at $BRANCH).
 #    The branch tip is resolved once: the gate reads that commit and the Activity note names it.
 #    An `artifact` row is QA's own file, committed on the trunk, so it is read at the trunk, never at
@@ -767,8 +768,8 @@ kit_move_checks "$MAIN_ROOT" "refs/remotes/${KWT_REMOTE}/${DEFAULT_BRANCH}" "$IS
 
 # ── THE GATE CHECKOUT MUST HOLD THE COMMITTED, UNMODIFIED verify.sh
 #    (contracts/landing-gate.md § 2), on both paths, and the refusal names which check failed
-#    (§ 3). It need not be on the branch: the pre-merge gate below reads a fresh tree at the branch
-#    tip, and the post-merge block reads the landed commit. It runs after kwt_sync because
+#    (§ 3). It need not be on the branch: the pre-merge gate below reads a fresh tree of the squash
+#    that would land, and the post-merge block reads the landed commit. It runs after kwt_sync because
 #    `branch:` is read from the kanban worktree; nothing the contract protects has been touched yet.
 if [ "$ALLOW_STUB" != "true" ]; then
   _gate_v="$GATE_WORKTREE/scripts/verify.sh"
@@ -815,12 +816,27 @@ if [ "$ALLOW_STUB" != "true" ]; then
         git checkout -- scripts/verify.sh
   ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       elif [ -n "$_gate_on" ] && [ "$_gate_on" = "$BRANCH" ]; then
+        # The pre-commit hook refuses a commit whose every path is metadata on a branch, and scripts/verify.sh is metadata where that checkout's
+        # CODE_GLOBS is declared and does not name it: the commit is then the branch's next code commit, or the operator's under MSG_OK=1.
+        _gate_commit="then commit that and push the branch"
+        _gate_globs="$(kit_glob_array CODE_GLOBS "$GATE_WORKTREE/scripts/config.sh" 2>/dev/null | sed -n 's/^E|//p')" || _gate_globs=""
+        if [ -n "$_gate_globs" ]; then
+          _gate_code=0
+          # shellcheck disable=SC2254 # the glob is the pattern
+          while IFS= read -r _gate_g; do case scripts/verify.sh in $_gate_g) _gate_code=1 ;; esac; done <<< "$_gate_globs"
+          [ "$_gate_code" -eq 1 ] || _gate_commit="then commit it with the branch's next code change, that change staged by name (git commit -a and git add -A take the
+  bit off again, since the file lacks it), and push the branch. CODE_GLOBS does not name scripts/verify.sh, so the
+  pre-commit hook refuses a commit of it alone here, and the ./scripts/register-commit.sh it prints lands on ${DEFAULT_BRANCH}, not on this branch.
+  With no code left to change, that commit alone is the operator's act (file it through ./scripts/ask.sh and carry on):
+        MSG_OK=1 git commit -m '[Dev] ${ISSUE_ID}: record the executable bit of scripts/verify.sh'
+  then push the branch"
+        fi
         _gate_next="Next: scripts/verify.sh is there, and the gate checkout's HEAD (${_gate_ref}, the card's branch) records it without its executable bit
   (${_gate_mode:-not committed}; under core.fileMode=false  git add  records a new file as 100644). Do NOT write a new runner over it; record the
   bit and commit it on '${BRANCH}':
         ${_gate_cd}
         git add --chmod=+x scripts/verify.sh
-  then commit that and push the branch; the commit holds the bit and the file does not, so  git checkout -- scripts/verify.sh  there sets it on
+  ${_gate_commit}; the commit holds the bit and the file does not, so  git checkout -- scripts/verify.sh  there sets it on
   the file. ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}. The pre-merge gate runs the copy the branch tip commits, so the bit must
   be in the commit, not only on this file."
       elif [ "$(git -C "$MAIN_ROOT" ls-tree "$QA_READ_FULL" -- scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ]; then
@@ -836,7 +852,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
   and carry on. Its steps:
         ${_gate_trcd}
         git add --chmod=+x scripts/verify.sh
-  then commit that on ${DEFAULT_BRANCH} and push it (not with ./scripts/register-commit.sh: it lands metadata, and the gate runner is code). ${_gate_fm}
+  then commit that on ${DEFAULT_BRANCH} and push it (there, not with ./scripts/register-commit.sh, which refuses a path CODE_GLOBS names). ${_gate_fm}
   Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       fi
     elif [ -n "$_gate_absent" ]; then
@@ -863,7 +879,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
       "       Refusing BEFORE any destructive step: no squash, no push, no branch" \
       "       deletion, no issue advance." \
       "       The gate checkout must hold scripts/verify.sh committed and unmodified." \
-      "       The pre-merge gate itself reads a fresh tree at the branch tip, and where the" \
+      "       The pre-merge gate itself reads a fresh tree of the squash that would land, and where the" \
       "       branch changes the runner the trunk's copy judges it" \
       "       (process/contracts/landing-gate.md § 2-3)." \
       "" \
@@ -900,7 +916,7 @@ fi
 if [ "$DRY_RUN" = "true" ]; then
   # THE PLAN READS THE CONFLICT: the squash below would refuse as squash-conflict, and a plan that says nothing of it reads as a green one. The probe is
   # git's own three-way merge into a tree object (nothing is staged or moved: git 2.38 and later; an older git prints that the check did not run).
-  _dry_mt=0; _dry_mt_out="$(git -C "$KWT" merge-tree --write-tree --name-only HEAD "$QA_READ_FULL" 2>/dev/null)" || _dry_mt=$?
+  _dry_mt=0; _dry_mt_out="$(git -C "$KWT" -c core.quotePath=off merge-tree --write-tree --name-only HEAD "$QA_READ_FULL" 2>/dev/null)" || _dry_mt=$?
   echo ""
   case "$_dry_mt" in
     0) echo "Conflict check: '${BRANCH}' merges cleanly onto ${KWT_REMOTE}/${DEFAULT_BRANCH}." ;;
@@ -946,7 +962,7 @@ _squash_pending=true
 if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
   # Name the issue file only when it IS a conflicted path, matched by basename (the mover may
   # already have moved it on the trunk).
-  _fpr_conflicted="$(git -C "$KWT" diff --name-only --diff-filter=U 2>/dev/null)"
+  _fpr_conflicted="$(git -C "$KWT" -c core.quotePath=off diff --name-only --diff-filter=U 2>/dev/null)"
   _fpr_card_conflict=""
   case "$(printf '%s\n' "$_fpr_conflicted" | sed 's|.*/||')" in
     *"${ISSUE_ID}-"*.md*) _fpr_card_conflict=yes ;;
@@ -964,7 +980,7 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
         [ -n "$_fpr_p" ] || continue
         case "${_fpr_p##*/}" in "${ISSUE_ID}-"*.md) ;; *) continue ;; esac
         if git -C "$KWT" cat-file -e "$_fpr_mb:$_fpr_p" 2>/dev/null; then _fpr_back="$_fpr_back $(kwt__sq "$_fpr_p")"; else _fpr_extra="$_fpr_extra $(kwt__sq "$_fpr_p")"; fi
-      done < <(git -C "$KWT" diff --name-only --no-renames "$_fpr_mb" "$QA_READ_FULL" -- progress/ 2>/dev/null)
+      done < <(git -C "$KWT" -c core.quotePath=off diff --name-only --no-renames "$_fpr_mb" "$QA_READ_FULL" -- progress/ 2>/dev/null)
     fi
     _fpr_card_note="       The conflict includes the ISSUE FILE: the branch changes the card, and the card is the trunk's, never a work branch's."
     [ -z "$_fpr_tp" ] || _fpr_card_note="$_fpr_card_note
@@ -1431,7 +1447,7 @@ else
   elif ! _pm_clean "$GATE_WORKTREE"; then
     _pm_why="has uncommitted tracked changes"
     _pm_hint="  Commit or stash the tracked changes in the gate checkout to read it in place (its installed dependencies are then part of the reading)."
-    _pm_dirty="$( { git -C "$GATE_WORKTREE" diff --name-only; git -C "$GATE_WORKTREE" diff --cached --name-only; } 2>/dev/null | sort -u )"
+    _pm_dirty="$( { git -C "$GATE_WORKTREE" -c core.quotePath=off diff --name-only; git -C "$GATE_WORKTREE" -c core.quotePath=off diff --cached --name-only; } 2>/dev/null | sort -u )"
   elif [ -z "$_pm_ref" ] && [ "$_pm_head" = "$_pm_landed" ]; then
     PM_TREE="$GATE_WORKTREE"
     PM_HOW="the gate checkout, detached at the landed commit"

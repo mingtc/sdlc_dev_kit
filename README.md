@@ -210,7 +210,8 @@ The way through is the **local bare repository** the kit already treats as a fir
 3. Author your project's content and drive your first issue.
 4. Squash the whole history to a single commit, re-point `origin` at the host, and push that one
    commit; then discard the board worktree's pre-squash history —
-   `git -C .kanban-wt reset --hard origin/<trunk>` — or the next board command refuses.
+   `git -C .kanban-wt reset --hard origin/<trunk>` — or the next board command refuses, and set
+   `prd_at:` on every open card to the squash commit, since a clone lacks the commit it names.
 
 **The kit does not do any of step 4 for you, and there is no flag that will.** The squash and the
 re-point are the operator's, deliberately: rewriting history is safe *here* only because nothing has

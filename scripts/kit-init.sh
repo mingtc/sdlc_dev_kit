@@ -640,7 +640,7 @@ _untracked_not_ours() {  # names on stdin → the names that are not one of the 
 # the init commit: the script and its contract say it commits only what it writes. Refused here, before anything is written, naming the
 # files; ignored files are not the commit's and are not asked about. (A shipped kit path left uncommitted is the check above's.)
 if [ -z "${UNCOMMITTED_KIT:-}" ] && git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1 && [ ${#_kc_present[@]} -gt 0 ]; then
-  _own_untracked="$(git -C "$ROOT" ls-files --others --exclude-standard -- "${_kc_present[@]}" 2>/dev/null || true)"
+  _own_untracked="$(git -C "$ROOT" -c core.quotePath=off ls-files --others --exclude-standard -- "${_kc_present[@]}" 2>/dev/null || true)"
   # Two files are the initializer's own to commit and are not asked about: `.gitignore` (it adds the entries the kit needs and commits the file),
   # and `.claude/settings.json` when it is byte-equal to the example (what --enable-hooks would make; a differing one is the project's own).
   _own_untracked="$(printf '%s\n' "$_own_untracked" | _untracked_not_ours)"
@@ -1342,7 +1342,7 @@ WITH_ROWS_EOF
 fi
 git -C "$ROOT" add -A -- "${ADD_PATHS[@]}"
 # (The stamp always changes scripts/config.sh, so something is always staged here: a second run is refused before this point.)
-git -C "$ROOT" diff --cached --name-only | sed 's/^/    /'
+git -C "$ROOT" -c core.quotePath=off diff --cached --name-only | sed 's/^/    /'
 ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, trunk $TRUNK"
 # THROUGH THE RETRY HELPER, here and at the self-check pushes below: a bare push that loses
 # a race leaves the commit local. Its rebase-on-rejection is safe because the preflight

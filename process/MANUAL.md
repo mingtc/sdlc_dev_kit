@@ -183,8 +183,8 @@ version control by the initializer, not left for each actor to discover
    except on an AC bullet unchanged since it left `todo/` or, outside the acceptance criteria, one of a ruling the register held then and has not changed since (not one the trunk has since withdrawn or the branch retires), or an entry added to the trunk's register since the card left `todo/` whose Provenance (else the subject of the
    commit that added it) names the card — that `forks:` does not name. An added entry no card on the trunk is named for refuses too, unless its
    Provenance names none and says `no work item`; the refusal names the exits: `forks:`, the owning card's id in the Provenance, or `no work item`. `forks:` names every fork the card **resolved**, not merely cited: an AC bullet unchanged since `todo/`, or a line outside the acceptance criteria, that cites a ruling already made is applying it, not resolving it, and stays out of `forks:`.
-   A register entry the branch adds must also be cited by a PRD or marked `[cross-cutting]`, or the landing's
-   board-corpus-coverage check refuses it.
+   A register entry the branch adds must also be cited by a PRD, named in the `forks:` of a card with `prd: n/a`, or
+   marked `[cross-cutting]`, or the landing's board-corpus-coverage check refuses it.
    A ruling can also be written straight into an AC's own text with no register entry at all: an AC
    whose text changed after the card left its `todo/` column needs a `[decision: D-NN]` citation
    on that bullet's own checklist line, or the landing refuses and names the bullet; a citation
@@ -478,7 +478,7 @@ is the Dev's act.
      prevent; **(2) amend the AC** in the issue file, replacing the wrong illustration with the
      corrected one **and its source**, and cite, on the amended AC bullet itself, the register entry that records the correction
      (`[decision: D-NN]`; record it first — yours in the same change, or the PM's already on trunk; one added
-     on the branch is also named in `forks:` and cited by a PRD or marked `[cross-cutting]`) — an AC
+     on the branch also meets item 6's rule for an entry) — an AC
      changed after the card left `todo/` is refused at landing without one (§ Execution discipline,
      item 6); **(3) leave a PM note** — the ruling is the PM's to keep or revise, and a silently-corrected
      AC teaches nobody.
@@ -507,7 +507,7 @@ produces this.
 
 | Outcome | Composed from | Meaning |
 |---|---|---|
-| `LANDED` | verdict `PASS` or `PASS_AC_CORRECTED` · landing `landed` or `not_applicable` | reviewed green and the change is on the trunk, or had nothing to land |
+| `LANDED` | verdict `PASS` or `PASS_AC_CORRECTED` · landing `landed` or `not_applicable` | reviewed green and the change is on the trunk, or had nothing to land; halts when `post_merge_gate` is `FAIL` (the trunk may be red) |
 | `LAND_READY` | verdict `PASS` or `PASS_AC_CORRECTED` · landing `deferred` | reviewed green, landing correctly not attempted — **a SUCCESS** |
 | `PARKED_OK` | — | parked, **and the park itself was verified** |
 | `PARK_UNVERIFIED` | — | parked, park not verifiable as written — the LAST park review returned a FAIL verdict — halts |
@@ -557,7 +557,7 @@ was left, and reports green over work nobody finished.
 **What a runner returns for each issue, and why the free text rides on every outcome.** Each record
 is `{ id, outcome, … }`, plus the fields its outcome needs: `error` on `LEG_ABORTED`, the replies
 of the legs that decided it on a failure or a park (`dev`, `qa`, `park`), and `qa_evidence` and
-`gates` on `LANDED` and `LAND_READY`. **Every record with an outcome also carries `leg_notes`**: one entry per leg
+`gates` on `LANDED` and `LAND_READY`, with `post_merge_gate` on `LANDED`. **Every record with an outcome also carries `leg_notes`**: one entry per leg
 that replied, in call order — `{ leg, summary, deviations, notes, premise_refuted,
 precondition_failure, observed, inferred, not_checked }`, each field present only when the leg filled it. It is on the success path
 on purpose: a caveat, a surprise or a kit finding reported on a success must reach the orchestrator,
@@ -608,7 +608,7 @@ review leg, `LEG_ABORTED` for a Dev leg. In a free-text report, "awaiting comple
 
 **What this does not catch.** The runner checks that a claim is typed and shaped like its proof, not that
 the command ran or the quote is there. For a PASS that reaches the trunk, the landing gate resolves each
-`test`/`file:line` row's pointer and quote, code at the branch and a record at the trunk; nothing resolves a claim that never
+`test`/`file:line` row's pointer and quote, code at the branch, a record at the trunk first; nothing resolves a claim that never
 reaches a `## QA Verdict` row.
 
 ### The direct-to-trunk lite variant (docs / process / metadata issues)
@@ -679,7 +679,8 @@ worktree).
 canvas runs against what the trunk holds, and a metadata commit runs no gate, so one can turn the trunk
 red unseen. List every such path in `CODE_GLOBS`: a change to it is then made on a card's branch and
 gated. Declaring `CODE_GLOBS` switches on the pre-commit hook's refusals (a metadata-only commit made
-off the trunk, a change to a `dev/evidence/` file the trunk already holds) but keeps no code path off the trunk.
+off the trunk, a change to a `dev/evidence/` file the trunk already holds) and makes `register-commit.sh` refuse the paths it
+names; a plain commit of one on the trunk is still not refused.
 
 **A linked worktree on a branch of its own — not the trunk ref — is a different shape, and needs
 a route rather than a detach.** Tooling that creates a linked worktree commonly puts it on a
@@ -700,9 +701,9 @@ judged as a fresh commit.
 **Metadata MAY ride its code branch as part of the same change, which means the same commit.** A register entry, a matrix
 row, a doc correction the code change *makes true* belongs in the commit that makes it true — splitting it onto the trunk
 publishes a claim about code not yet landed, and leaves the branch's reviewer a diff with its explanation missing. Written
-later on an unpushed branch, it joins that commit (`git commit --amend` while it is HEAD, else `git commit --fixup=<sha>`
-then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`); once pushed, it rides the next code commit (a force push is
-the operator's act). A commit of its own is refused. The direct-to-trunk rule governs metadata changed **on its own**, never
+later, it joins that commit while it is HEAD and unpushed (`git commit --amend`); after that it rides the branch's next code
+commit or, with none coming, goes to the trunk with `register-commit.sh`, the card noting that its docs lead the code (a force
+push is the operator's act). A commit of its own on the branch is refused. The direct-to-trunk rule governs metadata changed **on its own**, never
 a code change carrying its own documentation. **The card is the trunk's: never commit it on a work branch.** Its edits go
 through `register-commit.sh` and the board movers, so the squash never meets two edits to one card; a branch that did edit it
 commits only the card put back as its merge base had it ([`contracts/kanban-worktree.md`](contracts/kanban-worktree.md)).

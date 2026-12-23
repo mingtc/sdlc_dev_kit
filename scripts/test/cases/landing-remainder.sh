@@ -324,7 +324,11 @@ case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
 #   (f) CONTROL: a checkout whose HEAD predates another clone's `chmod +x` on the trunk lands a byte edit and the trunk keeps 100755;
 #   (g) a linked worktree whose branch committed `chmod +x` (HEAD and file both 100755): the trunk records 100755;
 #   (h) under core.fileMode=false, a 100755 file another clone deleted from the trunk, landed again from a checkout whose HEAD and
-#       index still hold it: the trunk records 100755 (`git add` of a path new to the index records 100644 under that setting).
+#       index still hold it: the trunk records 100755 (`git add` of a path new to the index records 100644 under that setting);
+#   (i) a branch that committed a trunk 100755 file as 100644, then `git add --chmod=+x` (staged, not on the file): the bit is the
+#       caller's, equal to the trunk's, so the call has nothing to commit and the trunk keeps 100755;
+#   (d) and (i2), the same branch with nothing staged: the bit goes, and the output names the path and how to put it back; that route,
+#       run from a checkout at the trunk's tip, does. (a) says no such thing.
 # =============================================================================
 case_register_commit_carries_an_executable_bit_the_caller_changed() {
   cf_reset
@@ -348,6 +352,7 @@ case_register_commit_carries_an_executable_bit_the_caller_changed() {
   chmod +x "$SB_WORK/docs/m.txt"
   _rcx_land a "chmod m" docs/m.txt; _rcx_mode docs/m.txt
   [ "$mode" = 100755 ] || cf "(a) after a chmod +x alone the trunk records docs/m.txt as $mode, want 100755"
+  case "$out" in *"LOSES ITS EXECUTABLE BIT"*) cf "(a) a call that adds a bit says the trunk loses one" ;; esac
   printf 'b2\n' >> "$SB_WORK/docs/b.txt"; chmod +x "$SB_WORK/docs/b.txt"
   _rcx_land b "edit and chmod b" docs/b.txt; _rcx_mode docs/b.txt
   [ "$mode" = 100755 ] || cf "(b) after bytes and chmod +x the trunk records docs/b.txt as $mode, want 100755"
@@ -358,6 +363,7 @@ case_register_commit_carries_an_executable_bit_the_caller_changed() {
   chmod -x "$SB_WORK/docs/x.txt"
   _rcx_land d "chmod -x x" docs/x.txt; _rcx_mode docs/x.txt
   [ "$mode" = 100644 ] || cf "(d) after a chmod -x alone the trunk records docs/x.txt as $mode, want 100644"
+  case "$out" in *"docs/x.txt LOSES ITS EXECUTABLE BIT on $SB_TRUNK"*) : ;; *) cf "(d) the trunk's bit went and the output does not say so: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   # (f) before (e): another clone makes docs/s.txt executable on the trunk; this checkout's HEAD still records 100644.
   git clone --no-local -q "$SB_ORIGIN" "$cl" >/dev/null 2>&1 \
     && git -C "$cl" checkout -q "$SB_TRUNK" >/dev/null 2>&1 \
@@ -376,6 +382,27 @@ case_register_commit_carries_an_executable_bit_the_caller_changed() {
   [ "$rc" -eq 0 ] || cf "(g) the call from the branch worktree exited $rc, want 0: $(printf '%s' "$out" | grep -v '^NOTE: CODE_GLOBS' | tr '\n' '|' | cut -c1-240)"
   _rcx_mode docs/g.txt
   [ "$mode" = 100755 ] || cf "(g) a chmod +x the branch committed left docs/g.txt as $mode on the trunk, want 100755"
+  local li="$SB_TMP/leg-i" back
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+  git -C "$SB_WORK" worktree add -q -b bitless-branch "$li" "origin/$SB_TRUNK" >/dev/null 2>&1 \
+    && [ "$(git -C "$li" ls-tree HEAD docs/b.txt | cut -c1-6)" = 100755 ] && chmod -x "$li/docs/b.txt" && git -C "$li" add docs/b.txt \
+    && git -C "$li" -c core.hooksPath=/dev/null -c user.name=leg -c user.email=leg@example.invalid commit -q --no-verify -m "b without its bit" >/dev/null 2>&1 \
+    && git -C "$li" add --chmod=+x docs/b.txt \
+    || _fixture_die "${FUNCNAME[0]}: (i) could not make the branch that lost the bit and staged it back"
+  rc=0; out="$( cd "$li" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "b's bit" docs/b.txt 2>&1 )" || rc=$?
+  _rcx_mode docs/b.txt
+  [ "$mode" = 100755 ] || cf "(i) a bit staged with git add --chmod=+x on a branch that lost it left docs/b.txt as $mode on the trunk, want 100755"
+  case "$out" in *"Nothing to commit"*) : ;; *) cf "(i) the staged bit equals the trunk's and the call is not refused as nothing to commit (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  git -C "$li" reset -q -- docs/b.txt
+  rc=0; out="$( cd "$li" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "b without its bit" docs/b.txt 2>&1 )" || rc=$?
+  _rcx_mode docs/b.txt
+  [ "$rc" -eq 0 ] && [ "$mode" = 100644 ] || cf "(i2 premise) the branch's committed 100644 did not land (exit $rc, mode $mode)"
+  case "$out" in *"docs/b.txt LOSES ITS EXECUTABLE BIT on $SB_TRUNK"*) : ;; *) cf "(i2) the trunk's bit went and the output does not say so: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  back="$(printf '%s\n' "$out" | sed -n 's/^Note: .*new tip:  \(git add --chmod=+x .*\)  then this script.*/\1/p' | sed -n '1p')"
+  git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/leg-back" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (i2) no checkout at the trunk's tip"
+  ( cd "$SB_TMP/leg-back" && eval "${back:-false}" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "b's bit back" docs/b.txt ) >/dev/null 2>&1 || cf "(i2) the printed way back failed: ${back:-none printed}"
+  _rcx_mode docs/b.txt
+  [ "$mode" = 100755 ] || cf "(i2) after the printed way back the trunk records docs/b.txt as $mode, want 100755"
   git -C "$SB_WORK" config core.fileMode false
   git -C "$SB_WORK" update-index --chmod=+x docs/f.txt
   _rcx_land e "chmod f in the index" docs/f.txt; _rcx_mode docs/f.txt

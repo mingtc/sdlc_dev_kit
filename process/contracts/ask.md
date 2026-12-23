@@ -74,7 +74,7 @@ interactive prompt nothing will answer.
 | `ask-no-principal` | `PROJECT.md`'s `principal:` is missing or still `<angle-bracket>` |
 | `ask-no-channel` | `PROJECT.md`'s channel line is missing or still `<angle-bracket>` |
 | `ask-role-is-principal` | `--role` names the seat `PROJECT.md` declares as principal — the asker may not be the seat that answers; `Next:` re-run with the asking seat's own role, or decide it and record the ruling |
-| `ask-channel-unusable` | the declared channel is not a path inside the repository (by its words, or through a symbolic link), or cannot be created, or is not writable |
+| `ask-channel-unusable` | the channel line names no path, or more than one; or the channel is not a path inside the repository (by its words, or through a symbolic link), is a file that holds no question, cannot be created, or is not writable |
 | `ask-card-malformed` | `--card` names something that is not a card id (`<PREFIX>-N`, or a slice's `<PREFIX>-N-sM`), with an optional `:P<n>`; `Next:` re-run with the parked card's id (`ls progress/*/`), or leave `--card` off |
 | `ask-decision-malformed` | `--decision` is not an id of the shape the project's `REGISTERS` declares for `requirements/DECISIONS.md` (`D-[0-9]+` as shipped; letters, a hyphen and digits where nothing is declared), or holds a space or a newline; it reaches two patterns, so anything else would match other entries; `Next:` re-run with the register entry's id (`grep '^### ' requirements/DECISIONS.md`), or leave `--decision` off |
 | `ask-card-not-found` | `--card` is shaped like a card id but names no card under `progress/` in this checkout; `Next:` check the id, pull the trunk if the card is newer, or leave `--card` off |
@@ -132,7 +132,7 @@ the principal's decision in a file nobody opens.
 
 ## 5a. THE QUESTION FILE'S FORMAT, AND HOW AN ANSWER IS READ
 
-This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_state` is its one reader.
+This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_state` reads it per point.
 
 - **v2** is what `ask.sh` writes into a directory channel. It carries `**Question id:** <id>` (the file's stem); the first such line is the file's id. It may list
   points under `**Points:**`, one `- **P<n>:** <text>` line each. `ask.sh` numbers them by position, and the
@@ -143,11 +143,11 @@ This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_s
   then one `P<n>: <yes | no | your words>` line per point. The principal edits that block and nothing else. A block
   appended below it without the id is no answer and reads open; the file's own `**To answer:**` line and the gate's
   `Next:` both say so.
-- **v1** is a file with no `**Question id:**` line of its own (below): one point, `P1`. Its answer is the block the
-  principal adds below `**To answer:**`. Every file `ask.sh` wrote before v2 is v1 and reads as it did, and a
+- **v1** is a file with no `**Question id:**` line of its own (below): one point, `P1`, unless it lists `**Points:**`. Its answer is the block the
+  principal adds below `**To answer:**`. The report and the landing ask `kit_answer_present` whether it holds one, and there an unclosed or placeholder block counts as an answer (a `ruling` row still needs a closed one with text). Every file `ask.sh` wrote before v2 is v1 and reads as it did, and a
   one-file channel stays v1 (`ask-points-need-directory`), since its questions share one file.
 - **Migration.** `ask.sh --split <file>` writes each `# Question from` block of a one-file channel, or of a file
-  holding several questions, to a v1 file of its own in the declared directory channel (else `<file without .md>/`).
+  holding several questions, to a file of its own (v1, unless the block carries a `**Question id:**`, which it keeps) in the declared directory channel (else `<file without .md>/`).
   It places no answer, since one at the end of a shared file follows the question asked before it, which is not
   always the one it answers: it prints each answer verbatim with the file it follows, for the principal to attach,
   and leaves the source as it is.

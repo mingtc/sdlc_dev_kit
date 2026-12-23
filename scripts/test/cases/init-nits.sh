@@ -567,6 +567,9 @@ case_check_board_in_no_repository_names_git_init() {
     printf '%s\n' "$out" | sed -n '1,8p' | grep -F 'NOT A GIT REPOSITORY' | grep -F 'git init' >/dev/null \
       || cf "(a) the header does not say there is no repository and name git init: $(printf '%s' "$out" | sed -n '1,6p' | tr '\n' '|' | cut -c1-400)"
   fi
+  # (a2) the arms do read the folder's files, so the header does not say they read nothing
+  [ -z "${out:-}" ] || printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' | grep -F "this folder's files only" >/dev/null \
+    || cf "(a2) the header does not say what the arms read in a folder with no repository: $(printf '%s' "$out" | sed -n '1,6p' | tr '\n' '|' | cut -c1-400)"
   out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh 2>&1 )"
   printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' >/dev/null && cf "(b) a repository's report says it is no repository"
   finish "$L"

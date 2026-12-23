@@ -40,13 +40,13 @@ REQ, DESIGN = 'requirements', 'requirements/design'
 def read_markers(prd_path, prd_id):
     """[(story_id, ac_or_None, ux, state_or_None, line_no)] for the markers that sit under a story heading."""
     out, story = [], None
-    for n, line in cdl.prd_lines(prd_path):
-        if re.match(r'^#{1,6}\s', line):
+    for n, line, aside in cdl.story_lines(prd_path):
+        if re.match(r'^#{1,6}\s', line) and not aside:
             m = STORY_H.match(line)
             story = f'{prd_id}-{m.group(1)}' if m else None   # any heading that is not a story ends the story
-        if story is None:
-            continue
         am = AC_LINE.match(line)
+        if story is None or (aside and not am):
+            continue
         ac = am.group(1) if am else None
         for ref in cdl.markers_in(line):
             mm = cdl.UXREF.match(ref)
@@ -56,7 +56,7 @@ def read_markers(prd_path, prd_id):
 
 
 def stories_of(prd_path, prd_id):
-    text = '\n'.join(l for _, l in cdl.prd_lines(prd_path))
+    text = '\n'.join(l for _, l, _ in cdl.story_lines(prd_path))
     return {f'{prd_id}-{s}' for s in set(cdl.STORY_ROW.findall(text)) | set(cdl.STORY_HEAD.findall(text))}
 
 

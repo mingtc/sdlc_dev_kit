@@ -102,6 +102,7 @@
 # Options:
 #   --into <dir>   the project to upgrade: the top level of a git work tree. Required.
 #   --finish       stamp the upgrade once every checklist item is marked.
+#   --dry-run      print the first run's plan and write nothing; not with --finish.
 #   -h, --help     this text.
 
 set -uo pipefail

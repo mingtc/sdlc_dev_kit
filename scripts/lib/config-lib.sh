@@ -233,7 +233,7 @@ validate_issue_id() {
   local ref rc=0 idre="(^|[^A-Za-z0-9])${ISSUE_PREFIX}-0*${num}([^0-9]|\$)"
   ref="$(kit_trunk_ref "$root")" || rc=$?
   if [ "$rc" -eq 0 ]; then
-    existing="$(git -C "$root" ls-tree -r --name-only "refs/remotes/$ref" -- progress 2>/dev/null | kit_first_card_numbered "$num")"
+    existing="$(git -C "$root" -c core.quotePath=off ls-tree -r --name-only "refs/remotes/$ref" -- progress 2>/dev/null | kit_first_card_numbered "$num")"
     if [ -n "$existing" ]; then
       case "${existing##*/}" in "${id}-"*) ;; *) spelled=" (the same number, spelled differently)" ;; esac
       kit_refuse 1 issue-id-taken \

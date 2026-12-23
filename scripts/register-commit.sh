@@ -20,6 +20,8 @@
 # Usage:
 #   ./scripts/register-commit.sh --role <R> --message "..." <path>... [--delete] [--discard-dirty]
 #
+#   Exit status: 0 done; 1 refused (the refusal names its Next:); 2 a usage error, no <path> included.
+#
 #   <R> = @ROLE_SET@
 #
 #   --message   The commit subject. The script prefixes `[<R>] ` unless the message already begins
@@ -572,7 +574,7 @@ fi
 # Every path must exist on one side BEFORE any is staged: a refusal part-way would leave the earlier
 # paths staged in the kanban worktree, which every other board op then refuses to touch.
 for rel in "${PATHS[@]}"; do
-  if [ ! -e "$CALLER_ROOT/$rel" ] && [ ! -e "$KWT/$rel" ] && [ ! -L "$KWT/$rel" ]; then
+  if [ ! -e "$CALLER_ROOT/$rel" ] && [ ! -L "$CALLER_ROOT/$rel" ] && [ ! -e "$KWT/$rel" ] && [ ! -L "$KWT/$rel" ]; then   # a dangling link is there: refused by name, below
     kit_refuse 1 path-not-found \
       "Error: '$rel' exists in neither your checkout ($CALLER_ROOT) nor the trunk ($KWT) — nothing to commit for it." \
       "Next: check the path (relative to your checkout's root) and write the file there before re-running."
@@ -608,6 +610,11 @@ done
 # file this user cannot read, a path the trunk's .gitignore covers. Asked here, before the first copy.
 for rel in "${PATHS[@]}"; do
   src="$CALLER_ROOT/$rel"
+  if [ -L "$src" ]; then
+    kit_refuse 1 register-path-is-link \
+      "Error: '$rel' is a symbolic link in your checkout, and this script lands a file's bytes: the trunk would get a copy of what the link leads to in place of the link. Nothing was changed on the trunk." \
+      "Next: name the file it leads to, if that is what you changed. A link itself lands as a commit made by hand on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on)."
+  fi
   [ -e "$src" ] || continue
   if [ -d "$src" ]; then
     kit_refuse 1 register-path-is-directory \
@@ -651,12 +658,18 @@ _rc_fm="$(git -C "$CALLER_ROOT" config --bool core.fileMode 2>/dev/null || echo 
 _rc_mode_of() {   # <repo> <tree-ish> <rel> — the mode that tree records for <rel>, or nothing
   local m; m="$(git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null)"; printf '%s' "${m%% *}"
 }
+UNBIT=()   # the paths whose executable bit this call takes off the trunk: named after the landing, never in silence
 _rc_want_mode() {   # <rel> — prints 100755 or 100644 when the caller changed the bit (or the trunk lacks the file), else nothing
   local c h
   if [ "$_rc_fm" = false ]; then
     c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
     [ "$c" = 100755 ] || c=100644
-  elif [ -x "$CALLER_ROOT/$1" ]; then c=100755; else c=100644; fi
+  elif [ -x "$CALLER_ROOT/$1" ]; then c=100755
+  else
+    # A bit staged and not yet on the file (`git add --chmod=+x`, the spelling the kit's refusals print) is a bit the caller set.
+    c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
+    [ "$c" = 100755 ] && [ "$(_rc_mode_of "$CALLER_ROOT" HEAD "$1")" != 100755 ] || c=100644
+  fi
   if [ ! -e "$KWT/$1" ] && [ ! -L "$KWT/$1" ]; then printf '%s' "$c"; return 0; fi
   h="$(_rc_mode_of "$CALLER_ROOT" "${BASE:-HEAD}" "$1")"
   case "$h" in 100644|100755) [ "$c" = "$h" ] || printf '%s' "$c" ;; esac
@@ -674,6 +687,7 @@ for rel in "${PATHS[@]}"; do
     if [ ! -e "$dst" ] && [ ! -L "$dst" ]; then CREATED+=("$rel"); fi
     CHANGED+=("$rel")   # before the copy, so a copy that dies half-way is undone with the rest
     _rc_x=""; case "$want" in 100755) _rc_x=+x ;; 100644) _rc_x=-x ;; esac
+    [ "$_rc_x" != -x ] || [ "$(_rc_mode_of "$KWT" HEAD "$rel")" != 100755 ] || UNBIT+=("$rel")
     if ! { mkdir -p "$(dirname "$dst")" && cp "$src" "$dst" && { [ -z "$_rc_x" ] || chmod "$_rc_x" "$dst"; } \
            && git -C "$KWT" add -- "$rel" \
            && { [ -z "$_rc_x" ] || GIT_LITERAL_PATHSPECS=1 git -C "$KWT" update-index --chmod="$_rc_x" -- "$rel"; }; }; then
@@ -721,6 +735,9 @@ SHA=$(git -C "$KWT" rev-parse --short HEAD)
 echo "Commit: ${SHA} — made locally in the kanban worktree; publishing to the trunk next."
 echo "Paths:  ${CHANGED[*]}"
 [ ${#DELETED[@]} -eq 0 ] || echo "Deleted: ${DELETED[*]}"
+for rel in ${UNBIT[@]+"${UNBIT[@]}"}; do
+  echo "Note: $rel LOSES ITS EXECUTABLE BIT on ${DEFAULT_BRANCH} (100755 there, 100644 in this checkout). If you did not mean that, put it back from a checkout at ${DEFAULT_BRANCH}'s new tip:  git add --chmod=+x $(kwt__sq "$rel")  then this script again with the same path."
+done
 
 # A push failure AFTER the local commit is FATAL, same as move-issue.sh: propagate it rather
 # than reporting success on a commit that never reached the remote.

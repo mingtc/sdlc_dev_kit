@@ -116,7 +116,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   operands read from the trunk. A finding the trunk already carries is the report's, not the
   branch's: refusing it would hold every landing shut on a defect nobody in the branch made.
 - The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the
-  ratified tokens, a FAIL row, a `HUMAN_NEEDED` row (a question to a human, not a PASS), evidence of the wrong kind, a `path:line` that does not resolve where it is read (a URL is not one: a token that is exactly `<scheme>://<host>:<port>`, after any `<`, `[`, quote or `*`; anything glued to a URL, `x.js:9;http://h:1` or `http://h;x.js:9`, is read as a path; a path the trunk's `CODE_GLOBS` names is code, read at the branch tip being landed; any other path is a record, read at the trunk, where QA commits it after Dev's push; with `CODE_GLOBS` undeclared every one is read at the tip), a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
+  ratified tokens, a FAIL row, a `HUMAN_NEEDED` row (a question to a human, not a PASS), evidence of the wrong kind, a `path:line` that does not resolve where it is read (a URL is not one: a token that is exactly `<scheme>://<host>:<port>`, after any `<`, `[`, quote or `*`; anything glued to a URL, `x.js:9;http://h:1` or `http://h;x.js:9`, is read as a path; a path the trunk's `CODE_GLOBS` names is code, read at the branch tip being landed; any other path is a record, read at the trunk, where QA commits it after Dev's push, and at the tip only where it does not hold at the trunk (path, line or quote) and the branch's own commits changed that path; with `CODE_GLOBS` undeclared every one is read at the tip), a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
   to the card's own file (in any board column, `progress/<status>/`: the card records the review, it is not the content reviewed),
   a pointer with no quote of its own, a quote shorter than eight characters (unless it is the cited range's
   whole text) or not on the line its own pointer cites (backticks ignored on both sides; a pointer's
@@ -185,8 +185,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - The identity (session, agent) recorded for the commit that wrote the item's review verdict is
   one recorded for the branch's own commits ⇒ refuse before any destructive step: the checker must
   not be the author; or that verdict commit is the session's own thread's and the session's declared hat is not the role the landing signs as (`qa-verdict-seat-hat`).
-  When either side has no record, say the check did not run and refuse, unless the lander names a
-  reason to land unchecked ([`agent-record.md`](agent-record.md)).
+  When either side has no record, or the records cannot tell two agents of one session apart, say the
+  check did not run and refuse, unless the lander names a reason to land unchecked ([`agent-record.md`](agent-record.md)).
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive
   step, naming each such child: the advance after the landing would refuse and leave it landed.
 - The publication of the landed commit fails ⇒ report that the merge exists locally and did not

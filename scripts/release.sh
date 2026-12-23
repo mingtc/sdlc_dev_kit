@@ -703,7 +703,7 @@ fi
 if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
   kit_refuse 1 working-tree-dirty \
     "release.sh: working tree is not clean (a cut must be reproducible)." \
-    "$(git status --short 2>&1)" \
+    "$(git -c core.quotePath=off status --short 2>&1)" \
     "Next: commit or stash the changes above, then re-run."
 fi
 

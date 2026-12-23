@@ -49,7 +49,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
 - **The landing reads the record before the squash.** The squash replaces the branch's commits
   with one the lander makes, so the code commits are read on the branch before it.
 - **No record is UNRUNNABLE, printed, and the landing REFUSES it, never a pass.** A verdict commit
-  with no single recorded identity, or a branch with no code commit that has one, prints
+  with no single recorded identity, or a landing the comparison below cannot judge, prints
   `AGENT_CHECK: UNRUNNABLE — <why>` and refuses (`agent-check-unrunnable`); the one named route past it is
   `--unchecked "<reason>"`, which writes the reason into the squash body and the card's Activity line
   (`AGENT_CHECK: UNCHECKED — <reason>`), so the ledger separates checked landings from unchecked ones.
@@ -57,12 +57,22 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   that holds only where the hooks happened to be on. A project without the hooks wired (a harness that
   records nothing, a card whose commits predate them) still lands, by naming the reason once, not by default.
   The override applies to UNRUNNABLE only; it never waives `qa-verdict-same-agent`.
+- **The comparison never sets one record against the other.** The Claude record is the harness hooks'; the git record is
+  the one below. In order:
+  1. the verdict's identity in the Claude record of any one code commit: refused, whatever the other commits lack;
+  2. else, a Claude record on the verdict commit and on every code commit: that record decides, and the landing goes on;
+  3. else the git record. Another session: the landing goes on. The same session: refused where none of these commits has a
+     Claude record, and UNRUNNABLE where one has. Under a verdict with a Claude record, a code commit with one of its own does
+     not count here: 1 has already told its author from the reviewer;
+  4. a commit the record being read does not hold, or holds as `unstable`: UNRUNNABLE.
+
+  *Why:* the git record names a session, not an agent. Where the Claude record shows agents at work, a match in it may be two
+  of them, Dev and QA, so it is neither a refusal nothing waives nor a pass.
 - **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
   (and `post-merge` for a merge commit, which git makes without running `post-commit`) writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
   harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing
   process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
-  time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. The Claude record is read alone where a commit has one (it separates legs by agent id); the git record is
-  read only where it has none, so the two are never mixed in one comparison. Beneath a stable lineage identity the git record
+  time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. Beneath a stable lineage identity the git record
   also holds one `lineage=<key>` line for every ancestor on the chain old enough to have a key; no identity comparison reads
   them, and only the exception above does. An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
@@ -84,8 +94,8 @@ type; the harness's identity is not, so the bar rises from switching hats to for
 anything moves, through `kit_refuse` with rule id `qa-verdict-same-agent`, when the identity recorded
 for the QA-verdict commit is one of the identities recorded for the branch's code commits. The
 QA-verdict commit is the newest trunk commit that changed the card's `## QA Verdict` section.
-`main` in one session on both sides is a refusal: one undispatched seat wore both hats. The same holds
-for the git record (`agent=git session=<lineage key>`, or the harness's own variables).
+`main` in one session on both sides is a refusal: one undispatched seat wore both hats. A match in
+the git record (`agent=git session=<lineage key>`, or the harness's own variables) refuses only as § 2 says.
 The refusal's `Next:` line names the way out: a different agent or session re-walks the AC and
 commits a changed table on the trunk, and the landing is re-run.
 
@@ -110,8 +120,9 @@ lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` re
    `main` in two sessions) lands. A code commit two legs of one session both claimed lands under a
    third leg's verdict and is refused under either's. A merge commit is compared like any other. A
    slice's move is refused the same way.
-4. A landing with no record on either side prints `AGENT_CHECK: UNRUNNABLE` and is refused (`agent-check-unrunnable`, its Next by cause: hooks not wired, a
-   commit made outside a recorded call, a lineage that could not be told, no verdict commit, an ambiguous one); `--unchecked "<reason>"` lands it and records the reason.
+4. A landing the comparison (§ 2) cannot judge prints `AGENT_CHECK: UNRUNNABLE` and is refused (`agent-check-unrunnable`, its Next by cause: hooks not wired, a
+   commit made outside a recorded call, a lineage that could not be told, no verdict commit, an ambiguous one, one session whose agents git cannot tell apart); `--unchecked "<reason>"` lands it and records the reason.
+5. A slice whose branch has no commit of its own has no code to compare: its move prints `AGENT_CHECK: not applicable` and goes on.
 
 The self-test's agent-record cases demonstrate each line with the payloads the harness sends.
 
@@ -119,8 +130,9 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
 
 - **A record is forgeable by anyone who can write refs** (`git update-ref`). The aim is to make
   skipping the review cost a forgery, not to make forgery impossible.
-- **A commit made without a reflog entry** (`git commit-tree` with `update-ref`), or outside the
-  harness (a terminal, another tool), has no record, so the check is UNRUNNABLE for it.
+- **A commit no hook saw** (`git commit-tree` with `update-ref`, which leaves no reflog entry; or one made outside the
+  harness where `core.hooksPath` is not `scripts/githooks`) has no record, so the check is UNRUNNABLE for it. One made in a
+  terminal with the githooks on has the git record.
 - **A forge that squashes or rebases on merge** changes the shas the records name.
 - **A human committing while an agent's Bash call is open** is recorded as that agent unless the
   agent also commits it — the same limit overlapping calls have, without the second claim.
