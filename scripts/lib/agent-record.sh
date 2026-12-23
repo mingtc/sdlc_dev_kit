@@ -381,13 +381,14 @@ _kit_agent_verdict_section() {
 #   route   the two in one sentence; `already` the way past for a review that is already on the card; `later` what to set up so that the next card needs none of this (Claude's settings file only where a Claude session is in it);
 #   young, odd  why a commit can lack a usable record here, for the Nexts that say so.
 _kit_agent_route() {
-  local repo="$1" shas="$2" id="$3" role="$4" leg="${5:-}" sha c g i key proc="" kit="" own="" kit0="" own0="" cross="" bare="" hat when="" claude=""
+  local repo="$1" shas="$2" id="$3" role="$4" leg="${5:-}" sha c g i key proc="" kit="" own="" kit0="" own0="" cross="" bare="" hat when="" claude="" unhooked=""
   dark=""; agents=""; odd=""
   case "${CLAUDE_CODE_SESSION_ID:+claude:}${v_agents:-}" in *claude:*) claude=1 ;; esac   # Claude's settings file helps a Claude session and no other
   while IFS= read -r sha; do
     [ -n "$sha" ] || continue
     c="$(_kit_agent_ids_in "$repo" "$sha" claude)"; g="$(_kit_agent_ids_in "$repo" "$sha" git)"
     [ -n "$c" ] && claude=1 || bare=1
+    [ -n "$g" ] || unhooked=1
     case "$g" in *claude:*) claude=1 ;; esac
     case $'\n'"$g"$'\n' in
       $'\n\n'|*" session=unstable"$'\n'*) dark="${dark}${dark:+ }${sha:0:9}" ;;
@@ -428,6 +429,7 @@ _kit_agent_route() {
   already="where a session or agent that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --unchecked \"<reason>\"); the reason is written into the squash body and the card's Activity line"
   later="have the harness export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent from each session's start, before the code (set now, it does not make this session a second one)"
   [ -z "$claude" ] || later="wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, or $later"
+  [ -z "$unhooked" ] || [ -z "$dark" ] || later="run git config core.hooksPath scripts/githooks, so that git records every commit; then $later"
   later="for the cards after this one, $later"
 }
 
