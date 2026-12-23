@@ -3661,7 +3661,9 @@ case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_repl
 # own record had changed. Rows: (walk) the printed steps, run as printed over a project with its own .gitignore and no commit yet,
 # after a refusal inside git and one before `git init`: no record is committed and kit-init exits 0; (tracked) a project whose
 # trunk already holds the folder is refused before anything is written, and the printed command clears it; (lived) one a run has
-# stamped since is refused as already lived, whose own steps git refuses over that change, so the command stands before them; (staged) one that has
+# stamped since is refused as already lived, whose own steps git refuses over that change, so the command stands before them; (behind) the same in
+# a checkout behind its trunk, every printed step run as printed: the merge is a fast-forward only while no new commit stands before it. These
+# three run with a role set that has no PM and the hooks on, so a command that names a role of its own is refused; (staged) one that has
 # it in the index alone, with no commit, is given the command for that.
 # =============================================================================
 case_the_recipe_a_kit_init_refusal_prints_commits_no_progress_record() {
@@ -3669,8 +3671,8 @@ case_the_recipe_a_kit_init_refusal_prints_commits_no_progress_record() {
   local T="the recipe a kit-init refusal prints, walked as printed in a project with its own .gitignore, commits no .progress-records/ and ends in an adopted project; a project that already tracks the folder is refused with the command that untracks it"
   if ! has_kit_init; then skp "$T" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$T" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local out rc row bare rec step n0
-  _rk_run() { out="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' 2>&1 </dev/null)" && rc=0 || rc=$?; }
+  local out rc row bare rec step n0 hat="" set_=""
+  _rk_run() { out="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ${hat:+"KIT_INIT_ROLE=$hat"} ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' ${set_:+--roles "$set_"} 2>&1 </dev/null)" && rc=0 || rc=$?; }
   for row in "inside git" "before git"; do
     kit_init_sandbox
     _neu_array "$SB_WORK/scripts/verify.sh" GATES
@@ -3699,6 +3701,7 @@ RK_STEPS_EOF
   done
 
   # (tracked) the folder is on the trunk already, as the recipe used to leave it.
+  set_="$(printf '%s' "$KIT_NEUTRAL_ROLE_PREFIXES" | tr '|' '\n' | grep -vx "$(_ki_hat_doc)" | sed -n 1,2p | tr '\n' '|')"; set_="${set_%|}"; hat="${set_%%|*}"
   kit_init_sandbox
   _neu_array "$SB_WORK/scripts/verify.sh" GATES
   printf 'node_modules/\n' > "$SB_WORK/.gitignore"
@@ -3720,9 +3723,25 @@ RK_STEPS_EOF
     printf '%s\n' "$out" | grep -F 'already lived' >/dev/null || cf "(lived) (premise) a second kit-init was not refused as already lived: $(printf '%s\n' "$out" | grep '✗' | cut -c1-200)"
     printf '%s\n' "$out" | awk '/git rm -r .*\.progress-records/ && !/git push/ { rm = NR } /git revert --no-commit/ { rv = NR } END { exit !(rm && rv && rm < rv) }' \
       || cf "(lived) the refusal does not print the untrack command, without a push, before its git revert: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-400)"
+    # (behind) the trunk holds one commit more than this checkout.
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q --allow-empty -m "a later commit" >/dev/null 2>&1
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null push -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard HEAD~1
+    _rk_run
+    rec="$(printf '%s\n' "$out" | grep -E '^        (cd|git|[A-Z_]+=[^ ]+ git|rm) ' | sed 's/^ *//')"
+    printf '%s\n' "$rec" | grep -F 'git merge --ff-only' >/dev/null && printf '%s\n' "$rec" | grep -F 'git rm -r' >/dev/null \
+      || cf "(behind) (premise) the refusal does not print both a fast-forward and the untrack command: $(printf '%s' "$rec" | tr '\n' '|' | cut -c1-400)"
+    while IFS= read -r step; do
+      [ -n "$step" ] || continue
+      ( cd "$SB_WORK" && bash -c "$step" ) >"$SB_TMP/rk.out" 2>&1 </dev/null || cf "(behind) the printed step failed: $step — $(tr '\n' '|' < "$SB_TMP/rk.out" | cut -c1-300)"
+    done <<RK_BEHIND_EOF
+$rec
+RK_BEHIND_EOF
+    _rk_run
+    [ "$rc" -eq 0 ] || cf "(behind) kit-init after the printed steps exited $rc: $(printf '%s\n' "$out" | grep -E '✗|[Ee]rror|cannot|•' | head -4 | tr '\n' '|' | cut -c1-300)"
   else cf "(tracked) the refusal prints no git rm command: $(printf '%s\n' "$out" | tail -5 | tr '\n' '|' | cut -c1-300)"; fi
   teardown
 
+  hat=""; set_=""
   # (staged) in the index, in no commit: a commit command would have nothing to commit, or would commit the kit under the wrong subject.
   kit_init_sandbox
   printf 'node_modules/\n' > "$SB_WORK/.gitignore"
@@ -3733,6 +3752,14 @@ RK_STEPS_EOF
   step="$(printf '%s\n' "$out" | grep -F 'git rm -r' | sed 's/^ *//')"
   case "$step" in ''|*commit*) cf "(staged) the refusal's command for a folder no commit holds is '${step:-missing}', want a git rm alone" ;; esac
   ( cd "$SB_WORK" && bash -c "${step:-false}" ) >/dev/null 2>&1 && [ -z "$(git -C "$SB_WORK" ls-files -- .progress-records)" ] || cf "(staged) after the printed command the folder is still in the index"
+  teardown
+
+  # (link) a folder that is a symbolic link leads to a directory of somebody's own, which must not start ignoring its files.
+  kit_init_sandbox
+  rm -rf "$SB_WORK/.progress-records"; mkdir -p "$SB_TMP/rk-own"; ln -s "$SB_TMP/rk-own" "$SB_WORK/.progress-records"
+  ( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR bash -c '. ./scripts/lib/progress-record.sh; kit_progress kit-init.sh info "a record"' ) >/dev/null 2>&1
+  ls "$SB_TMP/rk-own/"*.tsv >/dev/null 2>&1 || cf "(link) (premise) no record was written through the link"
+  [ ! -e "$SB_TMP/rk-own/.gitignore" ] || cf "(link) an ignore file was written through the link, into a directory that is not the kit's"
   teardown
   unset -f _rk_run
   finish "$T"

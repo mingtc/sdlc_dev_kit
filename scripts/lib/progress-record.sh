@@ -153,8 +153,8 @@ kit_progress() {
   mkdir -p "$dir" 2>/dev/null || return 0
   [ -w "$dir" ] || return 0
   # THE FOLDER IGNORES ITSELF, so no `git add -A` takes it in a project whose .gitignore does not name it yet, and one made
-  # before `git init` is covered too. Only the default folder: KIT_PROGRESS_DIR may name one that holds other files.
-  [ -n "${KIT_PROGRESS_DIR:-}" ] || [ -e "$dir/.gitignore" ] || { printf '*\n' > "$dir/.gitignore"; } 2>/dev/null || true
+  # before `git init` is covered too. Only the default folder: KIT_PROGRESS_DIR, or a symbolic link, may name one that holds other files.
+  [ -n "${KIT_PROGRESS_DIR:-}" ] || [ -L "$dir" ] || [ -e "$dir/.gitignore" ] || { printf '*\n' > "$dir/.gitignore"; } 2>/dev/null || true
   _pr_expire "$dir"
 
   local ts day

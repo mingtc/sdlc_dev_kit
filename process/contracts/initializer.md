@@ -108,8 +108,9 @@ the only thing that can, because a clone starts with neither.
   override. No manifest, or one with no readable paths ⇒ no check, and the run says so; no commits
   yet ⇒ the no-commits refusal already stands.
 - The progress records are TRACKED ⇒ refuse, with the command that untracks them and keeps them on disk; the
-  already-lived refusal prints it before its own steps. *Why:* every refusal appends a record, so the tree is
-  changed again by each run and the initializer's own push stops on it **after** stamping (measured).
+  already-lived refusal prints it too, after its fast-forward and before its rebase or its revert. *Why:* every
+  refusal appends a record, so the tree is changed again by each run and the initializer's own push stops on it
+  **after** stamping (measured).
 - A path the initializer will COMMIT is ignored ⇒ refuse, naming it and the rule's finder, with a
   remedy that un-ignores it in the repository. *Why:* the commit step names these paths explicitly,
   and version control refuses an explicit path an ignore rule matches even when everything beneath it

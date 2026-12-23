@@ -1739,7 +1739,8 @@ made_here() {
 #   put back   a changed tracked file that this run writes (it was refused upgrade-target-dirty had it held an edit of the project's),
 #              or that holds what this upgrade writes there (an earlier run of it, cut short). Never `checkout -- .`: a merge item,
 #              a file the kit did not change and any other file may hold an edit that no commit has. process/MODULES only where
-#              an upgrade's own rows are all that changed in it: an enable or a disable not committed yet stays.
+#              an upgrade's own rows are all that changed in it: an enable or a disable not committed yet stays. So does a file whose
+#              index copy holds a module's block and which this run does not write: a disable leaves it with the kit's own bytes.
 #   removed    an untracked file that was absent before this run, or that the old kit did not ship and holds what this upgrade writes
 #              there. An untracked file the old kit shipped (a project that ignores .claude/) has no copy in git, and is left.
 #              So is the library scripts/config.sh reads, where that file is left for the edit it holds: without it no script starts.
@@ -1758,7 +1759,7 @@ undo_cmd() {
   news="$NL$(printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"})$NL"
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" && ! git -C "$TGT" show ":$p" 2>/dev/null | grep 'KIT-MODULE:.* BEGIN' >/dev/null || continue ;; esac
     ours="$ours $(kit_shq "$p")"
   done < <(git -C "$TGT" -c core.quotePath=false diff --name-only 2>/dev/null)
   while IFS= read -r p; do
