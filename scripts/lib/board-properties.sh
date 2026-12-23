@@ -695,34 +695,47 @@ _bp_entry_spans() {
 #   own ("Prices follow D-03. Supersedes D-04."). Where the word goes with a pronoun and an id stands earlier, both readings are reported:
 #   "D-04 set the hours. This supersedes it, as signed under D-05." names D-05 too, and the price is a rewording;
 #   a sentence with a word and no id loses the word where it is plainly about something else: "The shop reopens on Monday. Its hours follow
-#   D-04." That is an article, a subject and the verb, with no passive, pronoun or rule in it. In doubt it keeps the word.
+#   D-04." That is an article, a subject and the verb, with no passive, pronoun or rule in it, and ordinary sentences up to the id, before it or
+#   after. In doubt it keeps the word: whatever else stands there, a bracket, a list, a word alone, is read as the citation of the ruling.
 _bp_sentences() {
   _bp_awk -v shape="$1" '
-    # cites(s) — s opens with a citation: one of the words below, or ids, a word before them or none ("(per D-04, D-05)"), and then the end, a ")" or a
-    # capital. "D-04 and D-05 set its hours." goes on in small letters: it is a sentence.
-    function cites(s) {
-      if (s ~ /^[^A-Za-z]*(See |Cf|Ref[.: ]|Was |Compare |decision:)/) return 1
-      gsub(/[]][(][^) ]*[)]/, "", s)
-      if (!sub("^[^A-Za-z]*([A-Za-z]+:? [^A-Za-z]*)?" shape, "", s)) return 0
-      gsub(shape, "", s)
-      return s ~ /^([^A-Za-z)]|and |to )*([)A-Z]|$)/
+    # ordinary(s) — s opens as a plain sentence does: a capitalised word, or ids (bare, marked or linked), and then a small word that carries it on:
+    # "Its hours follow D-04.", "D-04 and D-05 set its hours." A preposition there makes a note of it: "Details in D-04.", "D-04 as amended."
+    # So does a stop inside it, before a small letter: "Prices stay. see D-04".
+    function ordinary(s, rest) {
+      if (match(s, stop)) s = substr(s, 1, RSTART + RLENGTH - 2)
+      if (s ~ inner) return 0
+      if (!match(s, "^" id "((, and|,| and| or| to) " id ")*") && !match(s, /^[*_]*[A-Z][a-z]*/)) return 0
+      rest = substr(s, RLENGTH + 1)
+      return rest ~ /^ [a-z]/ && rest !~ /^ (and|or|to|in|of|by|as|at|on|for|from|with|under|per|also)[^a-z]/ && s !~ /^[*_]*(See|As|Per|Was|Compare) /
     }
-    BEGIN { w = "(reopen|supersed|overturn)[a-z]*"; p = "(it|they|them|both|that|those|these|here)"
+    # apart(s) — every sentence of s is ordinary, up to and with the first that names an id.
+    function apart(s) {
+      while (s ~ shape && ordinary(s)) {
+        if (!match(s, stop) || substr(s, 1, RSTART) ~ shape) return 1   # return-class: predicate
+        s = substr(s, RSTART + RLENGTH - 1)
+      }
+      return s !~ shape
+    }
+    BEGIN { stop = "[.!?][])\"*_`]*[[:space:]]+[^a-z0-9]"; inner = "[.!?][])\"*_`]*[[:space:]]+[^[:space:]]"
+            id = "[*_`]*(" shape "|[[][*_`]*" shape "[*_`]*[]][(][^ )]*[)])[*_`]*"
+            w = "(reopen|supersed|overturn)[a-z]*"; p = "(it|they|them|both|that|those|these|here)"
             pronoun = "(" w " +[^a-z0-9 ]*" p "|(^|[^a-z])" p " +(is|are|was|were|has|have)( [a-z]+)* +" w ")([^a-z]|$)" }
     function word(t) { return tolower(t) ~ /reopen|supersed|overturn/ }
     function put(t) {
       if (!word(t)) return t
       if (t ~ shape && out ~ shape && tolower(t) ~ pronoun) { alone = alone "\n " t; return t }
       if (t ~ shape) return "\n " t "\n "
-      if (t ~ /^[^A-Za-z]*(The|An?|Our) ([A-Za-z-]+ )+(reopen|supersede|overturn)(s|e?d)?[^A-Za-z]/ &&
+      if (!cited && t !~ inner && t ~ /^[^A-Za-z]*(The|An?|Our) ([A-Za-z-]+ )+(reopen|supersede|overturn)(s|e?d)?[^A-Za-z]/ &&
           t !~ /[^A-Za-z](is|are|was|were|be|been|it|this|that|them|both|entry|ruling|rule|decision)[^A-Za-z]/) gsub(/reopen|supersed|overturn/, "-------", t)
       return t
     }
-    { out = " "; alone = t = ""; s = $0
-      while (match(s, /[.!?][])"*_`]*[[:space:]]+[^a-z0-9]/)) {
+    { out = " "; alone = t = ""; cited = odd = 0; s = $0
+      while (match(s, stop)) {
         t = t substr(s, 1, RSTART + RLENGTH - 2); s = substr(s, RSTART + RLENGTH - 1)
-        if (word(t) && t !~ shape && cites(s)) continue
-        out = out put(t); t = ""
+        if (word(t) && t !~ shape && !apart(s)) continue
+        out = out put(t); if (t ~ shape && (odd || !ordinary(t))) cited = 1
+        odd = !ordinary(t) && t !~ /^ *[*][*][A-Za-z]+[.][*][*] *$/; t = ""
       }
       out = out put(t s); print out alone }'
 }
