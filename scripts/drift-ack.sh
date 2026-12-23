@@ -25,6 +25,8 @@
 #   - accept a reason that is missing, empty or spans lines, or a role the project does not declare;
 #   - run while progress/drift-acknowledged.tsv holds uncommitted changes in your checkout.
 #
+# Exit 2: a usage error, a missing or second <sha> included.
+#
 # THE ROW lands on the trunk through scripts/register-commit.sh, as `[<R>] drift-ack: <12 hex>`, in a
 # commit that appends that one row to that one file. Any other commit that touches the file is itself a
 # finding of the report ([e2]), so write it with this script, never by hand. Your checkout's copy of

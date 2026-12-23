@@ -3,8 +3,8 @@
      upgrade replaces it. The creating script writes the card's own id and dates; the prefix is
      `ISSUE_PREFIX` in scripts/config.sh and the trunk is the project's single trunk branch.
      Everything else in angle brackets is for the author to fill in — never leave one in a live
-     issue: the move to dev_complete only warns, and only the Ablation's and QA Verdict's blanks are refused, where
-     those sections require them. -->
+     issue: the move to dev_complete and the landing refuse the template's own title and acceptance lines, and the
+     Ablation's and QA Verdict's blanks are refused where those sections require them; any other blank only warns. -->
 
 <!-- LINKS IN THIS FILE ARE RELATIVE TO WHERE IT LANDS — progress/todo/ — NOT to the directory it
      sits in: a link written for where the template sits is dead in every card. The self-test
@@ -111,8 +111,8 @@ Filled by QA at review time ([qa.md § Workflow: review pass / fail](../../.clau
 > **Worked example.** A filled RIDER body for a real bug — one that names an exact
 > `file:line`, quotes the wrong output, and states why the severity is Critical rather than
 > Blocker — is worth more than this skeleton. **Keep the first good one your project files as
-> the house reference** and link it from here; do not paste a fictional one, because an
-> invented example teaches invented facts.
+> the house reference**, linked from `process/LOCAL-PROCEDURES.md`; do not paste a fictional one,
+> because an invented example teaches invented facts.
 
 ## Activity
 

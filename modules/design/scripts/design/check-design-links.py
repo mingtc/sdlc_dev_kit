@@ -74,7 +74,8 @@ Reports (each line starts with its class)
                 tracked file only in case resolves on a case-insensitive one, so ARTBOARD stays silent there and STALE-APPROVAL
                 (which reads git) still reports a missing approved file
   FENCE         a PRD with a code fence never closed, or whose list item or quote ended before it closed: everything after it is prose to this check;
-                (with --leaving) a card whose fence never closed hides an AC line tagged (UI) or carrying a [design: ...] marker
+                or one that closes a fence an HTML block held (a fence right under a tag with a blank line in it, or in a comment a '-->' in it ended), so it opens a fence instead;
+                (with --leaving) a card where a fence of either kind, or one whose closing line is missing or indented too far to close it, hides an AC line tagged (UI) or carrying a [design: ...] marker: the Next is the edit after which that AC is read
   LITERAL-COLOUR an artboard holding a colour literal (#hex, rgb(), hsl(), oklch() ...) in a style block, a style attribute, a
                 presentation attribute, or in a local stylesheet or imported artboard it loads (comments, strings and url() left out),
                 except a custom property whose name is a token's (where a screen, a :root rule or a token sheet holds a token's value), unless the screen's registry row carries a
@@ -1063,9 +1064,10 @@ def read_mode(text):
     """-> [(mode word, [D-NN cited], line number)] for each `- **Mode:**` header line outside code fences and HTML comments."""
     text = HTML_COMMENT.sub(lambda m: '\n' * m.group(0).count('\n'), text)
     out = []
-    for n, ln in fence_scan(text)[0]:
+    lines, _, _, _, inner, *_ = fence_scan(text)
+    for n, ln in lines:
         m = MODE_LINE.match(ln)
-        if m:
+        if m and n not in inner:
             out.append((re.match(r'[`*_ ]*([A-Za-z-]*)', WAIVER_MARK.sub('', m.group(1))).group(1).lower(), WAIVER_MARK.findall(m.group(1)), n))
     return out
 
@@ -1121,16 +1123,17 @@ def parse_registry(text, label, canvas):
 LIST_ITEM = re.compile(r'[ \t]*([-*+]|[0-9]+[.)])([ \t]+|$)')
 HR = re.compile(r'[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$')
 ATX = re.compile(r'#{1,6}(?:[ \t]|$)')
+BLANK = re.compile(r'^$')
+COMMENT_END = re.compile(r'-->')
 HTML_ENDS = (   # what opens a CommonMark HTML block of kinds 1 to 5, and what ends it
     (re.compile(r'<(?:script|pre|style|textarea)(?:[ \t>]|$)', re.I), re.compile(r'</(?:script|pre|style|textarea)>', re.I)),
-    (re.compile(r'<!--'), re.compile(r'-->')), (re.compile(r'<\?'), re.compile(r'\?>')),
+    (re.compile(r'<!--'), COMMENT_END), (re.compile(r'<\?'), re.compile(r'\?>')),
     (re.compile(r'<!\[CDATA\['), re.compile(r'\]\]>')), (re.compile(r'<![A-Za-z]'), re.compile(r'>')))
 HTML6 = re.compile(   # kind 6: a blank line ends it, as it does kind 7
     r'</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset'
     r'|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol'
     r'|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[ \t]|/?>|$)', re.I)
 HTML7 = re.compile(r'(?:<[A-Za-z][A-Za-z0-9-]*(?:[ \t][^<>]*)?/?>|</[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$')
-BLANK = re.compile(r'^$')
 
 
 def html_block(t, para):
@@ -1179,17 +1182,33 @@ def fence_parse(ln, cols=(), iqs=(), maxq=None):
     return d, j, s, ind
 
 
+class Split:
+    """A fence line whose fence, or the HTML block that held it as text, ended before its closing line, so the closing line opens a fence: the
+    character, length and line; `end`, what ends the HTML block (None: it was a fence); `left`: a line after it left its list item or quote; `sure`:
+    False until a line shows it (the end text again, in the fence); `to`: the line that opened one; `shut`: the line of a later HTML block that closed the example."""
+    def __init__(self, mark, end=None, left=False, sure=True):
+        (self.ch, self.len, self.line), self.end, self.left, self.sure, self.to, self.shut = mark, end, left, sure, None, None
+
+
 def fence_scan(text):
-    """-> ([(line_no, text)] outside code fences, the line of a fence never closed or None). The rule is the core's (qa-gate.sh
+    """-> ([(line_no, text)] outside code fences, the line of a fence never closed or None, the fences, quiet, inner, block, the first fence line
+    whose HTML block ended and that no later line closes or None). Three are line numbers in an HTML block: `quiet`, the lines of a pair of fence lines inside an HTML comment (an example: `read_lines` leaves them out); `inner`, every line from
+    a fence line on to its pair or the block's end (text, so a heading or a field there is an example's); `block`, every line but its first. Each of the fences is [the line it opened on, its `Split`
+    or None, (line, whether it has no info string) of a fence line in it indented too far to close it and not paired by another, or None, the first
+    line in it that would open a fence (it has an info string) or None]. The rule is the core's (qa-gate.sh
     `_QAV_FENCE_FN`): a fence opens on three or more backticks or tildes (a backtick fence's info string holds no backtick) at most three
     columns past its container, and closes on a line of the same character, at least as long, with nothing else; a block quote
     (`>` markers) and the list items, kept as the column their text starts at, are the containers: a line indented less than an
     item's text ends the item unless it is lazy (text that continues an open paragraph, so no blank line, heading, break, fence, item, quote
     or HTML block comes between or opens there), one with fewer markers (a blank line included) ends the quote, and a fence its container ends first is
-    never closed. A thematic break is no item; what follows an item's marker on its line is read as the item's first line, so it may open
+    never closed. A line inside an HTML block or a multi-line comment opens no fence, item or quote, and an empty item ends at a blank line. A
+    line that ends the container of a fence or an HTML block is read again without it. A thematic break is no item; what follows an item's marker on its line is read as the item's first line, so it may open
     a quote, a nested item or a fence; a tab expands to the next multiple of four columns; lines end at '\\n' only (a carriage return is
     stripped, a form feed or U+2028 is no line end). YAML frontmatter is no fence: its lines are returned as they are."""
     out, icol, iq, fch, flen, fdepth, fq, qd, fopened, unclosed, infm = [], [], [], None, 0, 0, 0, 0, None, None, False
+    quiet, inner, block, mark, empty = set(), set(), set(), None, None   # a fence line an HTML block holds, not yet paired: (character, length, line); the last empty item: (line, level)
+    lone = []   # each Split of an HTML block its blank line or end text ended
+    fences, stray, sdepth, sq, note = [], None, 0, 0, False   # every fence opened; the last Split and its container; a comment open since
     para, pcol, pq, html, hdepth, hq = False, 0, 0, None, 0, 0   # an open paragraph and its container; an open HTML block's end and its container
     lines = text.split('\n')
     if lines and lines[-1] == '':
@@ -1203,8 +1222,12 @@ def fence_scan(text):
             infm = not re.match(r'---[ \t\r]*$', raw)
             out.append((n, raw))
             continue
-        d, j, s, ind = fence_parse(raw.expandtabs(4), icol, iq, fq if fch else None)
-        held, d0, ind0, pushed = (icol[:], iq[:]), d, ind, False
+        if stray and not stray.sure:
+            ends = stray.end.search(raw)
+            stray.sure = bool(fch and not note and '<!--' not in raw and ends and not raw[ends.end():].strip())
+            note = '-->' not in raw[raw.rfind('<!--'):] if '<!--' in raw else note and '-->' not in raw
+        d, j, s, ind = fence_parse(raw.expandtabs(4), icol, iq, fq if fch else hq if html else None)
+        held, pushed, inside = (icol[:], iq[:]), False, fch or html
         if s.strip(' \t'):
             keep = j
             while keep < len(icol) and iq[keep] == d:
@@ -1212,16 +1235,20 @@ def fence_scan(text):
             del icol[keep:], iq[keep:]
             if d != qd:
                 if fch and fq > d:
-                    unclosed, fch = unclosed or fopened, None
+                    unclosed, stray, fch = unclosed or fopened, Split((fch, flen, fopened), left=True), None
                 qd = d
             while icol and iq[-1] == d and ind < icol[-1]:
                 icol.pop()
                 iq.pop()
             if fch and len(icol) < fdepth:
-                unclosed, fch = unclosed or fopened, None
+                unclosed, stray, fch = unclosed or fopened, Split((fch, flen, fopened), left=True), None
             if html and (d < hq or len(icol) < hdepth):
-                html = None
-            if not fch and ind < (icol[-1] if icol and iq[-1] == d else 0) + 4:
+                stray, html = Split(mark, html, left=True) if mark else stray, None
+            if inside and not (fch or html):
+                d, j, s, ind = fence_parse(raw.expandtabs(4), icol, iq)
+                qd = d
+            d0, ind0 = d, ind
+            if not fch and not html and ind < (icol[-1] if icol and iq[-1] == d else 0) + 4:
                 m = LIST_ITEM.match(s)
                 if m and para and d == pq and ind >= pcol and (m.end() == len(s) or not re.match(r'(?:[-*+]|0*1[.)])$', m.group(1))):
                     m = None   # an empty item, or one not at 1, cannot interrupt a paragraph
@@ -1241,16 +1268,25 @@ def fence_scan(text):
                         qd = d
                         lead = len(s) - len(s.lstrip(' '))
                     m = LIST_ITEM.match(s) if lead < 4 else None
+                if pushed and not s.strip(' \t') and iq[-1] == d:
+                    empty = n, len(icol)
                 if pushed:   # the rest of the line keeps its absolute column, as the awk's padding does
                     s, ind = ' ' * off + s, off + len(s) - len(s.lstrip(' '))
         else:
-            if d > 0:
-                keep = j
-                while keep < len(icol) and iq[keep] == d:
-                    keep += 1
-                del icol[keep:], iq[keep:]
+            keep = j
+            while keep < len(icol) and iq[keep] == d:
+                keep += 1
+            del icol[keep:], iq[keep:]
             if fch and (len(icol) < fdepth or fq > d):
-                unclosed, fch = unclosed or fopened, None
+                unclosed, stray, fch = unclosed or fopened, Split((fch, flen, fopened), left=True), None
+            if html and d < hq:
+                stray, html = Split(mark, html, left=True) if mark else stray, None
+            if empty == (n - 1, len(icol)) and iq[-1] == d:
+                icol.pop()
+                iq.pop()
+            d0, ind0 = d, ind
+        if stray and (len(icol) < sdepth or d < sq):
+            stray.left = True
         lim = ((icol[-1] if icol and iq[-1] == d else 0) if not fch else (icol[fdepth - 1] if fdepth else 0)) + 3
         t = s.lstrip(' \t')
         c, run = t[:1], 0
@@ -1259,13 +1295,41 @@ def fence_scan(text):
                 run += 1
         rest = t[run:]
         if not fch:
-            if run >= 3 and not (c == '`' and '`' in rest):
+            if run >= 3 and not html and not (c == '`' and '`' in rest):
                 fch, flen, fopened, fdepth, fq, para = c, run, n, len(icol), d, False
+                if stray and (c != stray.ch or run < stray.len or rest.strip(' \t')):
+                    stray = None   # it could not close that fence, so it opens one of its own
+                if stray:
+                    stray.to = stray.to or n
+                fences.append([n, stray, None, None])
                 continue
             out.append((n, raw))
             if not t:
                 para = False
-            if html and html.search(t):
+            if html:
+                block.add(n)
+                inner.update([n] if mark and not (stray and stray.shut == mark[2]) else ())   # below the line that closed an example is none's
+            if html and run >= 3:
+                if stray and not stray.shut and not mark and c == stray.ch and run >= stray.len and not rest.strip(' \t'):   # it closes the example a block before this one held
+                    real = any(STORY_H.match(x) for x in lines[stray.line:n - 1])   # no example's: keep what it holds
+                    (block if real else inner).update(range(stray.line, n))
+                    stray.shut = n
+                if mark and stray and stray.shut == mark[2] and not (c == '`' and '`' in rest):
+                    mark = c, run, n   # that line closed an example, so this one opens the next
+                elif mark and c == mark[0] and run >= mark[1] and not rest.strip(' \t'):
+                    quiet.update(range(mark[2], n + 1) if html is COMMENT_END else ())
+                    mark = None
+                elif not mark and not (c == '`' and '`' in rest):
+                    mark = c, run, n
+            ends = html and html.search(t)
+            if ends:
+                after = html is BLANK or t[ends.end():].strip(' \t')
+                if mark and (after or ends.start()):   # the end text alone on its line ends the block where it was meant to
+                    ended = stray and stray.shut == mark[2]   # that line closed an example: it is no opening one
+                    stray, sdepth, sq = Split(mark, html, sure=bool(after)), hdepth, hq
+                    stray.shut = n if ended else None
+                    lone.append(stray)
+                    note = False
                 html = None
                 continue
             if html or not t:
@@ -1278,7 +1342,7 @@ def fence_scan(text):
             else:
                 end = html_block(t, cont)
                 if end:
-                    html, hdepth, hq = None if end.search(t) else end, len(icol), d
+                    html, hdepth, hq, mark = None if end.search(t) else end, len(icol), d, None
                 para = not (end or t[0] == '>' or ATX.match(t) or HR.match(t) or (cont and not lazy and re.match(r'(?:=+|-+)[ \t]*$', t)))
             if para and lazy:
                 icol, iq = held   # a lazy line ends no item
@@ -1286,19 +1350,68 @@ def fence_scan(text):
                 pcol, pq = base, d
         elif run >= 3 and c == fch and run >= flen and not rest.strip(' \t'):
             fch = None
+        elif run >= flen and c == fch and not (c == '`' and '`' in rest):
+            fences[-1][3] = fences[-1][3] or n
+        elif ind > lim and re.match(re.escape(fch) + '{%d,}' % flen, t):
+            bare = not t.lstrip(fch).strip(' \t')
+            if not fences[-1][2]:
+                fences[-1][2] = n, bare
+            elif bare:
+                fences[-1][2] = None
     if fch:
         unclosed = unclosed or fopened
-    return out, unclosed
+    for f in fences:
+        f[1] = f[1] if f[1] and f[1].sure else None
+    return out, unclosed, fences, quiet, inner, block, next((x.line for x in lone if x.sure and not x.to and not x.shut), None)
+
+
+def read_lines(text):
+    """[(line_no, text)] with fenced blocks removed, a fenced example inside an HTML comment too."""
+    lines, _, _, quiet, *_ = fence_scan(text)
+    return [(n, ln) for n, ln in lines if n not in quiet]
 
 
 def prd_lines(path):
     """[(line_no, text)] with fenced blocks removed (a fenced marker is prose)."""
-    return fence_scan(read(path))[0]
+    return read_lines(read(path))
 
 
-def unclosed_fence(path):
-    """The line of a code fence the PRD never closes, or None."""
-    return fence_scan(read(path))[1]
+def story_lines(path):
+    """[(line_no, text, whether the line is an aside)] of a PRD: its lines outside fences and with no line an HTML block holds as an example's (a
+    heading, field, table row or marker there is not the PRD's), but for an AC line, which is read always. An aside is a line from a `#` line that
+    an HTML block holds and that is no story's heading on, down to the next heading: the text of the block or a heading right under a tag, so it
+    ends the section, yet the story keeps the AC lines after it, which would be lost without a word."""
+    inner, block = fence_scan(read(path))[4:6]
+    out, aside = [], False
+    for n, ln in prd_lines(path):
+        if n in inner and not AC_LINE.match(ln):
+            continue
+        if re.match(r'#{1,6}\s', ln):
+            aside = n in block and not STORY_H.match(ln)
+        out.append((n, ln, aside))
+    return out
+
+
+def broken_fence(path):
+    """-> (the line of a code fence the PRD never closes, or None; the first (line, Split) of a fence that closes one an HTML block held, or None;
+    the line of a fence line an HTML block held and nothing closes, or None)."""
+    _, unclosed, fences, _, _, _, lone = fence_scan(read(path))
+    return unclosed, next(((f[0], f[1]) for f in fences if f[1] and f[1].end), None), lone
+
+
+def split_said(sp, lines):
+    """-> (what became of the fence line of the Split `sp`, the Next that mends it); `lines` are the text's, `sp.line` counting from 1."""
+    keep = f"line of the fence, down to line {sp.to}, to the text of the list item it sits in (in a quote, start it with the quote's '>')"
+    if sp.end is None:
+        return (f"the code fence opened on this line is never closed (a line indented less than its list item's text ends the item and the fence), so line {sp.to} opens one",
+                f"indent every {keep}")
+    gap = "a line holding only the quote's '>'" if re.match(r' {0,3}>', lines[sp.line - 1]) else 'a blank line'
+    acts = [f"put {gap} directly above line {sp.line}"] if sp.end is BLANK else []
+    ends = sp.end is not BLANK and next((m.group(0) for ln in lines[sp.line - 1:sp.to] for m in [sp.end.search(ln)] if m), '')
+    acts += [f"take every '{ends}' out of lines {sp.line} to {sp.to}"] if ends else []
+    acts += [f"indent every {keep}"] if sp.left else []
+    why = 'its list item or quote ended' if sp.left else 'a blank line ended it' if sp.end is BLANK else f"the '{ends}' in it ended it"
+    return f"this line opens a code fence, because the fence line {sp.line} opens none: it sits in an HTML block, and {why} before this line", ' and '.join(acts)
 
 
 def markers_in(ln):
@@ -1311,11 +1424,13 @@ def markers_in(ln):
 
 def scan_prd(path, prd_id):
     """One pass over a PRD. Returns dict with stories {id: {...}}, pending sections and all markers."""
-    lines = prd_lines(path)
-    heads = [(n, len(m.group(1)), l) for n, l in lines for m in [re.match(r'^(#{1,6})\s', l)] if m]
+    lines = story_lines(path)
+    heads = [(n, len(m.group(1)), l) for n, l, _ in lines for m in [re.match(r'^(#{1,6})\s', l)] if m]
     stories, cur, markers, pend = {}, None, [], []
-    for n, l in lines:
+    for n, l, aside in lines:
         hm = re.match(r'^#{1,6}\s', l)
+        if hm and aside:
+            continue
         if hm:
             sm = STORY_H.match(l)
             cur = f'{prd_id}-{sm.group(2)}' if sm else None
@@ -1330,10 +1445,10 @@ def scan_prd(path, prd_id):
             end = next((h[0] for h in heads if h[0] > n and h[1] <= level), 10 ** 9)
             pend.append((n, start, end))
         refs = markers_in(l)
+        am = AC_LINE.match(l)
         for r in refs:
-            markers.append((cur, n, r))
-        if cur:
-            am = AC_LINE.match(l)
+            markers.append((cur if am or not aside else None, n, r))
+        if cur and (am or not aside):
             if am:
                 stories[cur]['acs'].append({'ac': am.group(1), 'line': n, 'ui': '(UI)' in am.group(2), 'refs': refs})
             else:
@@ -1343,23 +1458,41 @@ def scan_prd(path, prd_id):
                 if refs:
                     stories[cur]['notes_cite'] = True
     # story tables (| F1-S1 | ... |) define ids too
-    text = '\n'.join(l for _, l in lines)
+    text = '\n'.join(l for _, l, _ in lines)
     for sid in set(STORY_ROW.findall(text)):
         stories.setdefault(f'{prd_id}-{sid}', {'head': 0, 'acs': [], 'ui_field': None, 'notes_cite': False})
     return {'stories': stories, 'markers': markers, 'pending': pend}
 
 
 def hidden_ac(text):
-    """-> (the line of a card's first fence never closed, the id and line of the first AC after it that a fence hides and that is tagged (UI)
-    or carries a [design: ...] marker), or None: no reader of the card's ACs sees that one, so it could not be judged."""
+    """-> (the line of the fence, the id and line of the first AC it hides that is tagged (UI) or carries a [design: ...] marker, what is wrong
+    with the fence, the Next that makes the AC read), or None. The fence is one written to close a fence that an HTML block held or that ended with
+    its list item, one whose closing line is indented too far or missing, or, in a card with a fence never closed, the one the AC sits in: no reader
+    of the card's ACs sees that one, so it could not be judged."""
     m = re.search(r'^---\n(.*?)\n---', text, re.S | re.M)
-    body, before = (text[m.end():], text[:m.end()].count('\n')) if m else (text, 0)
-    lines, opened = fence_scan(body)
+    at = m.end() if m else 0
+    body = re.sub(r'[^\n]+', '', text[:at]) + text[at:]   # the frontmatter's lines stay, empty, so a line keeps its number
+    lines, opened, fences, *_ = fence_scan(body)
     seen = {n for n, _ in lines}
     for n, ln in enumerate(body.split('\n'), 1):
         am = CARD_AC.match(ln)
-        if opened and n > opened and n not in seen and am and ('(UI)' in ln or CITE.search(CODESPAN.sub('', ln))):
-            return before + opened, am.group(1), before + n
+        if n not in seen and am and ('(UI)' in ln or CITE.search(CODESPAN.sub('', ln))):
+            at, sp, deep, new = [f for f in fences if f[0] < n][-1]
+            if sp and any(CARD_AC.match(x) for x in body.split('\n')[sp.line:sp.to]):
+                sp = None   # an AC stands between the two, so the second was not written to close the first
+            shut = f"close the fence before line {n}"
+            split = sp and (at if sp.end else sp.line, am.group(1), n) + split_said(sp, body.split('\n'))
+            if sp and sp.to == at:
+                return split   # a later fence than that one is judged by its own lines first
+            if deep and deep[1] and n > deep[0]:
+                return at, am.group(1), n, f"the code fence opened on this line goes on past line {deep[0]}, which is indented too far to close it (more than three columns past the margin, or past the text of the list item the fence sits in)", f"indent line {deep[0]} as the fence's opening line is"
+            new = new or (deep and deep[0])
+            if n < (new or 0):
+                return at, am.group(1), n, f"the code fence opened on this line is still open at line {new}, which was written to open another", shut
+            if split:
+                return split
+            if opened:
+                return at, am.group(1), n, "the code fence opened on this line is never closed" if at == opened else f"the code fence opened on this line is open here, and the one opened on line {opened} is never closed, so a closing line is missing", shut + ('' if at == opened else f", or, if that AC is an example's, close the one opened on line {opened}")
     return None
 
 
@@ -1374,8 +1507,7 @@ def card_facts(text):
         sm = re.search(r'^stories:\s*\[([^\]]*)\]', m.group(1), re.M)
         stories = [x.strip() for x in sm.group(1).split(',') if x.strip()] if sm else []
     acs = []
-    lines, _ = fence_scan(body)
-    for _, ln in lines:
+    for _, ln in read_lines(body):
         am = CARD_AC.match(ln)
         if not am:
             continue
@@ -1431,7 +1563,8 @@ def register_ids(root, requirements):
 
 def register_from_text(text):
     """{D-NN: has a current ruling} read from the text of a DECISIONS.md (register_ids' reader, for text taken from any revision)."""
-    lines = [ln for _, ln in fence_scan(HTML_COMMENT.sub(lambda m: '\n' * m.group(0).count('\n'), text))[0]]
+    lines, _, _, _, inner, *_ = fence_scan(HTML_COMMENT.sub(lambda m: '\n' * m.group(0).count('\n'), text))
+    lines = [ln for n, ln in lines if n not in inner]
     entries, cur, ruling = {}, None, None
     for ln in lines + ['### END']:
         m = re.match(r'### (D-\d+)\b', ln)
@@ -1574,9 +1707,16 @@ def analyse(root, requirements='requirements', design=None, cards='progress', le
 
     for p, sc in scans.items():
         rel = p.relative_to(root)
-        fence = unclosed_fence(p)
-        if fence:
+        fence, turned, lone = broken_fence(p)
+        if turned:
+            why, mend = split_said(turned[1], read(p).split('\n'))
+            ac = next((n for n, ln in enumerate(read(p).split('\n'), 1) if turned[1].line < n < turned[1].to and AC_LINE.match(ln)), None)
+            mend += f' and close the fence of line {turned[1].line} before line {ac}' if ac else ''
+            out.append(line('FENCE', f"{rel}:{turned[0]}: {why}; the lines after it are read as code. Next: {mend}"))
+        elif fence:
             out.append(line('FENCE', f'{rel}:{fence}: the code fence opened on this line is never closed (a list item or quote that ends before the closing line leaves it open too); everything after it is read as prose. Next: close the fence, or indent every line of it to the item\'s text'))
+        elif lone:
+            out.append(line('FENCE', f"{rel}:{lone}: this fence line opens no fence, because it sits in an HTML block, the block ended below it and no line closes the fence; what follows the block is read as the PRD's own. Next: put a blank line directly above line {lone} and close the fence at the end of the example"))
         for story, n, ref in sc['markers']:
             check_ref(f'{rel}:{n}', ref)
         pending_story = {s for s, v in sc['stories'].items() if any(a <= v['head'] <= b for _, a, b in sc['pending'])}
@@ -1726,7 +1866,7 @@ def analyse(root, requirements='requirements', design=None, cards='progress', le
         acs, cstories = card_facts(ctext)
         hidden = hidden_ac(ctext) if leave else None
         if hidden:
-            out.append(line('FENCE', f"{where}:{hidden[0]}: the code fence opened on this line is never closed (a line indented less than its list item's text ends the item and the fence), and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: indent every line of the fence to the item's text, or close the fence when it has no closing line"))
+            out.append(line('FENCE', f"{where}:{hidden[0]}: {hidden[3]}, and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: {hidden[4]}"))
         if shelf_name != 'todo' or leave:
             ui_why, story_why = None, None
             if acs:

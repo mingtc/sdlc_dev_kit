@@ -140,7 +140,7 @@ guard can see a commit the operator makes by hand.
   create a second copy of a card the trunk holds elsewhere), `register-checkout-stale` (the caller's
   copy lacks a line the trunk gained, so landing it would delete that work), `register-path-absent` (a named path is
   absent from the caller's checkout and present on the trunk, and the call lacks `--delete`), `register-card-column-move` (a card absent
-  from one `progress/` folder and present in another, in one call, with or without `--delete`), `register-code-path` (a named path matches an entry of `CODE_GLOBS` in the trunk's `scripts/config.sh`: code lands through a branch and `finish-pr.sh`; where `CODE_GLOBS` is not declared the call lands with one `NOTE:` line), `register-cites-unlanded-answer`
+  from one `progress/` folder and present in another, in one call, with or without `--delete`), `register-code-path` (a named path matches an entry of `CODE_GLOBS` in the trunk's `scripts/config.sh`, that file itself excepted: code lands through a branch and `finish-pr.sh`; where `CODE_GLOBS` is not declared the call lands with one `NOTE:` line), `register-cites-unlanded-answer`
   (a register path's landing adds a line naming a question file whose `**Answer` is in the caller's
   checkout and not on the trunk, and the file is not among the paths), the path-shape family `register-path-*`
   (a named path that is outside the project, not canonical, has a control character, differs only in letter case from another or from the trunk's spelling, is a directory, is unreadable, is ignored, is a symbolic link, or passes through one),
@@ -166,8 +166,8 @@ guard can see a commit the operator makes by hand.
   bring the trunk in with a plain merge. Any outcome but the library's own card-content refusal (a library
   that cannot load, a status it does not use) is refused as `pre-commit-qa-check-broken`, which keeps the
   library's own `Next:` when it printed one. `MSG_OK=1` is the declared bypass.
-- **A mutant file staged by hand**, raised by the same hook as `pre-commit-mutant-unusable`: a commit that stages `dev/evidence/<card>/mutants/*.patch`, when the trunk declares
-  `MUTANT_CMD`, has each file's format read from the index (the header, `Expect:` not `?`, the patch's paths and size: `dev/evidence/README.md`); it runs nothing. A commit that stages
+- **A mutant file staged by hand**, raised by the same hook as `pre-commit-mutant-unusable`: a commit that stages `dev/evidence/<card>/mutants/*.patch`, when `HEAD` declares
+  `MUTANT_CMD` (a branch cut before that is read at the move and the landing), has each file's format read from the index (the header, `Expect:` not `?`, the patch's paths and size: `dev/evidence/README.md`); it runs nothing. A commit that stages
   none pays one `git diff --cached` with that pathspec. The standing kanban worktree is not judged; a library that cannot load is `pre-commit-mutant-check-broken`.
 
 ## 4. WHAT GREEN MEANS

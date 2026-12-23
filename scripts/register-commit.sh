@@ -20,6 +20,8 @@
 # Usage:
 #   ./scripts/register-commit.sh --role <R> --message "..." <path>... [--delete] [--discard-dirty]
 #
+#   Exit status: 0 done; 1 refused (the refusal names its Next:); 2 a usage error, no <path> included.
+#
 #   <R> = @ROLE_SET@
 #
 #   --message   The commit subject. The script prefixes `[<R>] ` unless the message already begins

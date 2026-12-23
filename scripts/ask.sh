@@ -34,14 +34,15 @@
 #      it is too, the session proceeds under it, and this call's --default is a proposal only.
 #      Without --decision, or with
 #      an id naming no live entry: records nothing in the register — the question file itself IS
-#      where the default is recorded, and the principal answers by adding an `**Answer` block to it.
+#      where the default is recorded, and the principal answers by filling the answer block at its end (a file
+#      channel: by adding one there).
 #   3. writes ONE progress record (class=info, actor <role>, `asked=<rule-id-shaped slug>`) so
 #      every ask is countable.
 #   4. RETURNS 0. The session carries on — under the working default, or under the entry's
 #      standing ruling where one exists; nothing here blocks it.
 #
 # It refuses through kit_refuse — never asking is not a silent success: a required argument
-# missing (exit 2), --role not among the declared roles (exit 1), --card not shaped like a card id
+# missing or a second question (exit 2), --role not among the declared roles (exit 1), --card not shaped like a card id
 # (exit 2) or naming no card on the board (exit 1), --decision not an id of the declared shape (exit 2),
 # a question or default holding a line that starts `**Answer` (exit 1), no principal or channel declared in
 # PROJECT.md, an unusable channel, or --role equal to the declared principal (exit 1; the asker
@@ -519,7 +520,7 @@ case "$DECISION_STATE" in
     if [ -n "$DECISION" ]; then
       ANSWER_ROUTE="--decision $DECISION does not name a live entry in requirements/DECISIONS.md (no '### $DECISION' heading) — this file is where the default is recorded instead"
     else
-      ANSWER_ROUTE="this file — the principal (or whoever answers on their behalf) adds an Answer block to it; the file is never cleared, and a register line naming its path, written at or after the answer, records it"
+      ANSWER_ROUTE="this file — the principal (or whoever answers on their behalf) answers in it as its \`To answer:\` line says; the file is never cleared, and a register line naming its path, written at or after the answer, records it"
     fi
     ;;
 esac

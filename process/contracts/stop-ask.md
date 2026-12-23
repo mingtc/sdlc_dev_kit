@@ -10,9 +10,10 @@ than relying on a role or skill to remember to route the question through
 
 And to stop it from ending on a refused call. The harness answers a call its permission mode
 refuses with text that tells the model to stop and let the user decide, and nobody is there to decide:
-one improvised spelling then ends the whole session. The hook is the channel that sees every such
+one improvised spelling then ends the whole session. The hook is the channel that sees such a
 refusal after it happens (the set the harness refuses is its own and changes with its version, so the
-kit cannot predict it), and it tells the session what a refusal means and how to carry on.
+kit cannot predict it), bar one that comes after the session's last stop and one the harness records as
+user-rejected, and it tells the session what a refusal means and how to carry on.
 
 ## 2. HARD INVARIANTS
 
