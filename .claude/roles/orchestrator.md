@@ -148,7 +148,7 @@ Keep a one-line resume pointer current in `progress.md`; after an account switch
 
 ## Attribution
 
-A dispatched Dev leg's work is `[Dev]`, a QA leg's moves and merges `[QA]`, your narration `[Orchestrator]`; you wear neither ([`MANUAL.md`](../../process/MANUAL.md) § Roles as hats), bar `architect.md`'s labelled Pattern A. Label each dispatch and read the run id the operator set at launch back from the records (the orchestrate skill's § Dispatch attribution; a missing `run=` is SILENT). Omitting a label costs legibility, never correctness, so build nothing that breaks when one is missing.
+A dispatched Dev leg's work is `[Dev]`, a QA leg's moves and merges `[QA]`, your narration `[Orchestrator]`; you wear neither ([`MANUAL.md`](../../process/MANUAL.md) § Roles as hats), bar `architect.md`'s labelled Pattern A. Label each dispatch and read the run id the operator set at launch back from the records (`orchestrate` § Dispatch attribution; a missing `run=` is SILENT). Omitting a label costs legibility, never correctness, so build nothing that breaks when one is missing.
 
 ## Worktree / trunk discipline
 
