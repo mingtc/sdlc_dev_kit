@@ -243,8 +243,7 @@ unattended run sends its issues through tranche-runner.js, one at a time) — th
   declared setup command) inside the worktree. If your gates need credentials, copy the main
   repo's ${CFG.secretsFile} into the worktree (gitignored; never commit it).
 - Run the gates from the worktree, using the worktree's own environment.
-- Board moves and the landing run from the MAIN repo dir. Land with --worktree, or the
-  landing detaches the main checkout under the other leg.
+- Run board moves and the landing (--worktree, or it detaches the main checkout) from the MAIN repo dir.
 - On completion (or any stop): git worktree remove --force your worktree, from the main repo
   dir. Leave nothing mounted.
 `
