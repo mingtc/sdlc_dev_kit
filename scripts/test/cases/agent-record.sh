@@ -979,6 +979,94 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
 }
 
 # =============================================================================
+# CASE — KIT_SESSION_ID SET PARTWAY THROUGH A CARD DOES NOT MAKE ONE SESSION TWO.
+# A commit made with KIT_SESSION_ID set is recorded by it, one made without by its process. The landing compared the two as strings, which never match, so one session that set (or dropped) the variable between
+# its code and its verdict landed its own review in silence. Beneath an identity from the variable the git record now holds the committer's process keys, its nearest as `key=`, and two identities of
+# different kinds are compared by them: one nearest process is one session; one inside the other's chain, or a commit with no key, cannot be told; two chains apart are two sessions.
+# The lineages are _ba_setup's fake ps (sessions A and B under one editor, a `make` under A).
+#   (a0) code and verdict by A's process: refused, and the Next says the variable set now does not make this session a second one; (a) A sets it, commits a changed table and lands again: refused the
+#       same way (landed before); (a3) session B commits a changed table: lands; (a2) the code with the variable, the verdict without: refused;
+#   (b) code by A's process, verdict by B with the variable set: lands, though A and B share the editor's key; (b2) the other way round;
+#   (c) code through A's `make`, verdict by A with the variable: agent-check-unrunnable, and the Next names how the code was recorded; (c2) the same with --unchecked: lands; (c3) the other way round;
+#   (d) code by A's process, verdict with the variable where ps answers nothing: agent-check-unrunnable; (d2) B follows the Next: lands; (d3), (d4) the other way round, a record like those written
+#       before the `key=` line;
+#   (g) the code through A's `make` and the verdict with the variable, each recorded by the harness for an agent of its own, and a second code commit by B with no such record: lands, since the harness has
+#       told the first two apart; (h) the same agent on both, and the second code commit through A's `make`: refused, and the Next offers no agent dispatched from this session;
+#   (i) code and verdict by A's process, and a second code commit with the variable and no key: refused, and --unchecked does not waive it: one certain match is enough;
+#   (e) both with the variable, two values, one process: lands (a harness that names its own sessions is believed, as before);
+#   (f) session B's call overlaps a commit A makes with the variable set: A's claim alone (both before).
+# =============================================================================
+_mk_commit() {   # <pid of _ba_setup's table | nops> <KIT_SESSION_ID | -> <command…> — runs the command in $SB_WORK as that session's, with the variable set or not
+  local root="$1" var="$2"; shift 2
+  ( cd "$SB_WORK" && unset KIT_SESSION_ID KIT_AGENT_ID
+    export KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$root" KIT_AGENT_MACHINE_ID_FILES="$BA_DIR/mid"
+    [ "$root" != nops ] || export KIT_AGENT_PS="$BA_DIR/nops/ps"
+    [ "$var" = - ] || export KIT_SESSION_ID="$var"
+    "$@" ) >/dev/null 2>&1
+}
+_mk_rewalk() { awk '{ print } /^## QA Verdict$/ { print ""; print "Walked again." }' "$AG_FULL" > "$AG_FULL.2" && mv "$AG_FULL.2" "$AG_FULL" && _ag_qa; }   # a changed table, committed on the trunk
+_mk_land() {   # <row> <lands|same|cannot> [<finish-pr argument>…]
+  local row="$1" want="$2" rc tail5
+  shift 2
+  MK_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$AG_ID" "$@" 2>&1 )"; rc=$?
+  tail5="$(printf '%s' "$MK_OUT" | tail -5 | tr '\n' '|' | cut -c1-400)"
+  case "$want" in
+    lands) [ "$rc" -eq 0 ] || cf "($row) want a landing, finish-pr exited $rc: $tail5" ;;
+    same) [ "$rc" -eq 1 ] || cf "($row) one session's code and verdict: finish-pr exited $rc, want 1: $tail5"
+          case "$MK_OUT" in *"same agent, in the same session"*) : ;; *) cf "($row) the refusal is not qa-verdict-same-agent: $tail5" ;; esac ;;
+    cannot) [ "$rc" -eq 1 ] || cf "($row) want agent-check-unrunnable, finish-pr exited $rc: $tail5"
+          case "$MK_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "($row) the refusal is not agent-check-unrunnable: $tail5" ;; esac ;;
+  esac
+}
+_mk_says() { case "$MK_OUT" in *"$2"*) : ;; *) cf "($1) the refusal does not say '$2': $(printf '%s' "$MK_OUT" | grep '^Next' | cut -c1-300)" ;; esac; }   # <row> <text>
+_mk_claims() {   # <agent of the card's first code commit> <agent of its verdict> — the Claude record's lines, as one session's two calls would leave them
+  ( cd "$SB_WORK" && . scripts/lib/agent-record.sh && kit_agent_claim . "$(git rev-parse "feature/$AG_ID-agentcheck~1")" "$1" sess-1 && kit_agent_claim . "$(git rev-parse "$SB_TRUNK")" "$2" sess-1 ) || _control_did_not_run "plant the Claude claims of $AG_ID"
+}
+_mk_card() {   # <card number> <code pid> <code var> <verdict pid> <verdict var> — the card, its code and its verdict, ready to land; the caller tears it down
+  local id="$SB_PREFIX-$1"
+  _ag_setup "$id"
+  _mk_commit "$2" "$3" seed_branch "$id" agentcheck agentcheck.txt
+  _mk_commit "$4" "$5" _ag_qa
+  sandbox_hat_declare; printf 'QA %s\n' "$id" > "$SB_WORK/$(_sandbox_hat_file)"   # the landing seat wears QA's hat, so the seat-hat arm has nothing to say
+}
+case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two() {
+  cf_reset
+  local A=9900102 B=9900122 M=9900150 sha
+  _ba_setup
+  _mk_card 881 "$A" - "$A" -; _mk_land a0 same
+  _mk_says a0 "set now, it does not make this session a second one"
+  _mk_commit "$A" late _mk_rewalk; _mk_land a same; _mk_says a "does not make them two sessions"
+  _mk_commit "$B" - _mk_rewalk; _mk_land a3 lands; teardown
+  _mk_card 882 "$A" early "$A" -; _mk_land a2 same; teardown
+  _mk_card 883 "$A" - "$B" qa-own; _mk_land b lands; teardown
+  _mk_card 884 "$A" dev-own "$B" -; _mk_land b2 lands; teardown
+  _mk_card 885 "$M" - "$A" late; _mk_land c cannot; _mk_says c "KIT_SESSION_ID unset, as it was for the code"; _mk_says c "inside the other's process"
+  case "$MK_OUT" in *"ten minutes"*) cf "(c) the Next gives the advice for a young session, which does not answer this" ;; esac
+  _mk_land c2 lands --unchecked "the review was a second session's"; teardown
+  _mk_card 886 "$A" early "$M" -; _mk_land c3 cannot; teardown
+  _mk_card 887 "$A" - nops qa-own; _mk_land d cannot
+  _mk_commit "$B" - _mk_rewalk; _mk_land d2 lands; teardown
+  _mk_card 889 nops dev-own "$B" -; _mk_land d3 cannot; _mk_says d3 "KIT_SESSION_ID set to that session's own id, as it was for the code"
+  _mk_commit "$B" qa-own _mk_rewalk; _mk_land d4 lands; teardown
+  _mk_card 892 "$A" - "$A" -; _mk_commit nops dev-own _sm_second; _mk_land i same --unchecked "the second commit"; teardown
+  _mk_card 888 "$A" dev-own "$A" qa-own; _mk_land e lands; teardown
+  # (g), (h): the harness's record beside git's. The code by agent dev, a second code commit it saw no agent for, the verdict.
+  _mk_card 890 "$M" - "$A" qa-own; _mk_commit "$B" - _sm_second; _mk_claims dev qa
+  _mk_land g lands; teardown
+  _mk_card 891 "$A" - "$A" qa-own; _mk_commit "$M" - _sm_second; _mk_claims dev dev
+  _mk_land h same; _mk_says h "Not an agent dispatched from this session"; teardown
+  make_sandbox; publish_sandbox
+  _ba_hook pre main sess-A tu-mk-a "$A"; _ba_hook pre main sess-B tu-mk-b "$B"
+  _mk_commit "$A" sess-A _ar_commit f.txt "[Dev] f"
+  _ba_hook post main sess-A tu-mk-a "$A"; _ba_hook post main sess-B tu-mk-b "$B"
+  sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  case "$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)" in *"agent=main session=sess-A"*) : ;; *) _control_did_not_run "(f) record a commit by the variable" ;; esac
+  [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;" ] || cf "(f) a commit A made with the variable set, overlapped by B's call, is claimed [$(_ba_claims "$sha")], want A's claim alone"
+  teardown
+  finish "KIT_SESSION_ID set or dropped between a card's code and its verdict does not make one session two: one nearest process is refused qa-verdict-same-agent, two sessions under one editor land, a chain inside the other or a commit with no key is agent-check-unrunnable with a Next that says how the code was recorded, and another session's overlapping call does not claim the commit"
+}
+
+# =============================================================================
 # CASE — A CODE COMMIT TWO LEGS CLAIMED IS READ AS ITS SET OF CLAIMANTS, NEVER THROUGH THE GIT RECORD.
 # Two legs of one session whose Bash calls ran while a commit was made both claim it. The check sent such a commit to the git record, which cannot tell one session's legs apart, so a third leg's verdict was
 # refused qa-verdict-same-agent, which --unchecked does not waive. The commit's author is one of its claimants, so it is compared as the set: a verdict by anyone outside it lands, one inside it is refused.
