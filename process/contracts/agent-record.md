@@ -82,7 +82,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   for its first ten minutes, which the refusal's `Next:` says.
   *What this claims:* the verdict commit and the code commits did not come from ONE PROCESS LINEAGE. It catches the accident (one
   session made both) and not the adversary: `setsid`, a fresh `claude -p` or another OS user each change a lineage (`nohup` does not: it is skipped, and the key is the same), and a
-  `python3` driver that outlives ten minutes, or a backgrounded one, is not caught. A different OS user or a container separates two
+  `python3` driver that outlives ten minutes, or a backgrounded one, is not caught; nor, on Linux, one session across a step of the system clock (a virtual machine waking), since the key holds a start time that follows it: `KIT_SESSION_ID` and the hooks do not depend on it. A different OS user or a container separates two
   agents with no mechanism at all, and is the strong tier. `KIT_SESSION_ID`, `KIT_AGENT_ID`, and the self-test's three seams (`KIT_AGENT_PS`, `KIT_AGENT_IOREG`, `KIT_AGENT_MACHINE_ID_FILES`) can each be set by an author to give a different key: deliberate evasion, out of scope.
   *Where it fails closed:* a long-lived shared ancestor (a tmux server, an editor's pty host, the extension host when a human commits
   from its terminal) gives two terminals one key; a harness hosted on Windows with WSL as its shell has a fresh Relay and
@@ -97,7 +97,7 @@ QA-verdict commit is the newest trunk commit that changed the card's `## QA Verd
 `main` in one session on both sides is a refusal: one undispatched seat wore both hats. A match in
 the git record (`agent=git session=<lineage key>`, or the harness's own variables) refuses only as § 2 says.
 The refusal's `Next:` line names the way out: a different agent or session re-walks the AC and
-commits a changed table on the trunk, and the landing is re-run.
+commits a changed table on the trunk, and that session lands it under the role's hat (a dispatched agent's: the command is re-run).
 
 `finish-pr.sh` also refuses, with rule id `qa-verdict-seat-hat`, a verdict whose commit is recorded
 `agent=main` (a session's own thread: this session's or another's, which the record cannot tell apart)
