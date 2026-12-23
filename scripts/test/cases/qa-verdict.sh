@@ -280,11 +280,12 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
 #       file:line row whose only token is a URL is still refused (the control: nothing that needed a pointer loses the need); and a
 #       path glued to a URL on either side ('nope.js:99;http://h:1', 'http://h:1;nope.js:99', each one token) is read and
 #       refused, not skipped as a URL;
-#   (e) the AC-mismatch Next says an id-shaped checklist bullet above the table is an AC id.
+#   (e) the AC-mismatch Next says an id-shaped checklist bullet above the table is an AC id;
+#   (f) a table under a later heading is not read: a FAIL one does not refuse a sound card, a PASS one does not stand in for the table.
 # =============================================================================
 case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_reads_one_table() {
   cf_reset
-  local L="kit_qa_verdict_check refuses a verdict cell holding two tokens, a FAIL row with a dash or empty id, and a second QA Verdict heading, passes a URL in a gate-diff cell, and the landing refuses the two-token cell"
+  local L="kit_qa_verdict_check refuses a verdict cell holding two tokens, a FAIL row with a dash or empty id, and a second QA Verdict heading, passes a URL in a gate-diff cell, reads no table under a later heading, and the landing refuses the two-token cell"
   make_sandbox
   local id="$SB_PREFIX-771" f c="$SB_TMP/qr.md" n=0 out rc
   seed_issue dev_complete "$id" reader chore "A table the reader must read whole" "feature/$id-work"
@@ -388,6 +389,17 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   _qr_gate "$c"
   case "$out" in *"Missing from the table: Tests"*) : ;; *) cf "(e) the plan checklist bullet is not read as the AC id 'Tests' (exit $rc): $(_qr_one)" ;; esac
   case "$out" in *"below the table"*) : ;; *) cf "(e) the mismatch Next does not say an id-shaped checklist bullet above the table is an AC id: $(_qr_one)" ;; esac
+
+  # (f) a table below a later heading is no part of the verdict: a FAIL one there does not refuse a sound card, and a PASS one there does
+  #     not stand in for the missing table
+  local old=('' '## An older round' '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|')
+  cp "$f" "$c"; printf '%s\n' "${old[@]}" "| AC1 | FAIL_AC | test | ARCHIVE.md:1 $row |" >> "$c"
+  _qr_gate "$c"
+  [ "$rc" -eq 0 ] || cf "(f) a FAIL table under a later heading refused a card whose own table passes: $(_qr_one)"
+  _qr_add 's/^## QA Verdict\n/## QA Verdict\n\nNot walked yet.\n\n## An older round\n/m'; grep -qF 'Not walked yet.' "$c" || _fixture_die "${FUNCNAME[0]}: (f) the table was not moved below a later heading"
+  _qr_gate "$c"
+  [ "$rc" -ne 0 ] || cf "(f) a card whose only table stands under a later heading PASSED the gate"
+  case "$out" in *"Missing from the table: AC1"*) : ;; *) cf "(f) the refusal does not say that the verdict has no row for AC1: $(_qr_one)" ;; esac
 
   # (a) end to end: the landing refuses the two-token cell and merges nothing
   perl -0pi -e 's/^\| AC1 \| PASS \|/| AC1 | FAIL_AC FAIL_REGRESSION |/m' "$f"

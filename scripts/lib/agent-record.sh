@@ -383,6 +383,7 @@ _kit_agent_unrunnable() {
   fi
   if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then wired=1; fi
   _kit_agent_route "$repo" "$shas" "$id" "$role"
+  next="Next: $route; or, $already."   # on a line of its own: the census of Next lines reads no assignment inside a case arm
   case "${dark:+dark:}$cause" in
     no-code) next="Next: commit and push the card's code on its branch and have QA walk the AC on it, or name the branch that holds it (--branch <name>), then re-run the command that refused." ;;
     dark:no-verdict) next="Next: $route." ;;
@@ -393,7 +394,6 @@ _kit_agent_unrunnable() {
     unrecorded)
       if [ -n "$wired" ]; then next="Next: the hooks are wired here, so the verdict was committed outside a recorded call (a terminal, git commit-tree, a run_in_background call, or before the hooks were wired): $route; or, $already."
       else next="Next: run git config core.hooksPath scripts/githooks, so that a commit is recorded, then $route; or, $already."; fi ;;
-    *) next="Next: $route; or, $already." ;;
   esac
   case "$cause" in no-code|ambiguous) ;; *) [ -n "$wired" ] || next="$next And $later." ;; esac
   kit_refuse 1 agent-check-unrunnable \
