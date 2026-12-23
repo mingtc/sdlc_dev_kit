@@ -336,7 +336,8 @@ case_the_verdict_table_reader_skips_an_aligned_separator_and_a_header_in_any_cas
 #       comment line right below the table, and a line of prose with a `|` above the table;
 #   (d) a table written with no outer pipes at all is read row for row (its AC1 PASS accepts it);
 #   (f) tool output with pipes in a fence under a list item is no row; (g) an indented FAIL row stays a row where the fence is none on the page
-#       (in a comment, in an HTML block, ended by its list item), is never closed, or holds a row in column 1, which the gate reads there.
+#       (in a comment, in an HTML block, ended by its list item, or misread from a number, an empty bullet, a tag or a less indented line
+#       right below a table on, in the section or (h) above it), is never closed, or holds a row in column 1, which the gate reads there.
 # =============================================================================
 case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
   cf_reset
@@ -371,8 +372,10 @@ case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
     _ri_below "$x"
     [ "$rc" -eq 0 ] || cf "(e) a line below the table's end [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as a row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done
-  _ri_below $'\n- Coverage as printed:\n\n  ```\n  | file | pct |\n  | s.js | 100 |\n  ```'
-  [ "$rc" -eq 0 ] || cf "(f) tool output in a fence under a list item is read as rows: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for x in $'\n' '' $'\n-   | a | b |\n    |---|---|\n'; do
+    _ri_below "$x"$'- Coverage as printed:\n\n  ```\n  | file | pct |\n  | s.js | 100 |\n  ```'
+    [ "$rc" -eq 0 ] || cf "(f) tool output in a fence under a list item [after $(printf '%s' "$x" | tr '\n' '~')] is read as rows: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
   local th=$' | AC id | verdict | evidence kind | evidence pointer |\n |---|---|---|---|\n' fr=" | AC1 | FAIL_AC $tail"
   while IFS='@' read -r x out; do
     [ -n "$x" ] || continue
@@ -383,12 +386,19 @@ a fence in a comment@\n<!-- c\n ```\n-->\n\nTHFR\n\n ```\n x\n ```
 a fence in an HTML block@\n<div>\n ```\n</div>\n\nTHFR\n\n ```\n x\n ```
 a fence its list item ended@\n- x\n  ```\n  y\nTHFR\n\n  ```\n  x\n  ```
 a fence never closed@\n- x\n\n  ```\n FR
+a list item not at 1 right below the table@2. x\n    ```\n    y\n   ```\n\nTHFR\n\n```\nx\n```
+an empty bullet right below the table@-\n    ```\n    y\n  ```\n\nTHFR\n\n```\nx\n```
+a line indented less than the table in a list item right above it@\n1. | a | b |\n   |---|---|\n  x\n   ```\n\n ```\ny\n\nTHFR\n\n```
+a tag right below the table@<br>\n```\n\nTHFR\n```
 a fence with a row in column 1@\n```\n| AC1 | PASS | test | x |\nFR\n```
 RI_ROWS
+  X=$'| a | b |\n|---|---|\n<br>\n```\n\n```\n' Y=$'\n```\n\n'"$th$fr"$'\n\n```\n' perl -0pe 's/^(?=## QA Verdict[ \t]*\n)/$ENV{X}/m; s/^(\| shadow-check [^\n]*\n)/$1$ENV{Y}/m' "$f" > "$c"
+  _ri_gate
+  case "$rc:$out" in 0:*) cf "(h) the table with an indented FAIL row PASSED the gate" ;; *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(h) the row is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   _ri_below "<b>AC1</b> | FAIL_AC $tail"
   case "$rc:$out" in 0:*) cf "(e) a row that opens with an inline tag is not read" ;; *"AC1"*) : ;; *) cf "(e) the row that opens with an inline tag is not the one refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   _ri_below $'The kinds are test | file:line.'
-  case "$rc:$out" in 0:*) cf "(e) a line with a pipe right below the table is not read as its row" ;; *"a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence"*) : ;; *) cf "(e) the Next does not say where a line that is not a row goes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$rc:$out" in 0:*) cf "(e) a line with a pipe right below the table is not read as its row" ;; *"a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence below a blank line"*) : ;; *) cf "(e) the Next does not say where a line that is not a row goes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   perl -0pe 's/^(## QA Verdict[ \t]*\n)/$1\nA kind is one of test | file:line.\n/m' "$f" > "$c"
   cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[0]}: (c) the prose line was not planted"
   _ri_gate

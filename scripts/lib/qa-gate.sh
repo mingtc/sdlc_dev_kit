@@ -1352,17 +1352,24 @@ $KIT_GATE_PREP_TAIL"
 # no such section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
 # A fence does not hide a row in column 1: one is read inside it too. A '|' line indented by one to three spaces is no row in a fence the
 # comment cut reads (_qav_cut_flags, which knows quotes, lists, HTML blocks and comments), as tool output under a list item is, when that
-# fence opens and closes in the section and holds no '|' in column 1. Anything less certain is read: a FAIL row the page shows is never dropped.
+# fence opens and closes in the section and holds no '|' in column 1. The cut takes a table for a paragraph, so it takes for its text what starts a
+# block right below one on the page: a tag, a number, an empty bullet, or a line indented less than it that is no bullet. From there on, in the
+# section or above it, no fence hides a row. Anything less certain is read: a FAIL row the page shows is never dropped.
 kit_qa_verdict_rows() {
   local card
   card="$(cat "$1" || true)"
   printf '%s\n' "$card" | KQR_FX="$(_qav_cut_flags "$card")" LC_ALL=C awk '
       BEGIN { fx = ENVIRON["KQR_FX"] }
+      { v = substr(fx, NR, 1) }   # 3 opens a fence, 7 is inside it, 6 closes it
+      v !~ /[367]/ {
+        if (/^[ \t\r>]*$/) table = 0
+        else if (table && (/^[ \t>]*([0-9<]|[-*+][ \t\r]*$)/ || (match($0, /[^ \t>]/) < table && !/^[ \t>]*[-*+][ \t]/))) lost = 1
+        else if (/^[-|:>[:space:]]*$/ && /[|:]/) { s = $0; gsub(/\t/, "    ", s); table = match(s, /[^ >]/) } }   # the row under the header, by its indent
       /^## QA Verdict[[:space:]]*$/ { f = 1; next }
       f && /^## / { exit }
       !f { next }
-      { L[++n] = $0; v = substr(fx, NR, 1) }   # 3 opens a fence, 7 is inside it, 6 closes it
-      v == "3" { open = 1; top = 0; nh = 0 }
+      { L[++n] = $0 }
+      v == "3" { open = !lost; top = 0; nh = 0 }
       v == "7" { if (/^[|]/) top = 1; else if (/^ ? ? ?[|]/) H[++nh] = n }
       v == "6" { if (open && !top) for (i = 1; i <= nh; i++) L[H[i]] = "" }
       v != "3" && v != "7" { open = 0 }
@@ -1871,7 +1878,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has row(s) whose verdict is not one of the ratified tokens: ${_qav_token_bad}" \
       "       A row's verdict is exactly one of ${KIT_QAV_VERDICTS// / | }," \
       "       spelled so (case-sensitive) and nothing else. (.claude/roles/qa.md § Definition of Pass vs Fail.)" \
-      "Next: a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence; set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md § Definition of Pass vs Fail); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence below a blank line; set each row named above to the token its own evidence shows (a failing row is FAIL_AC or FAIL_REGRESSION, and then this is not a PASS landing — .claude/roles/qa.md § Definition of Pass vs Fail); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1916,7 +1923,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table's AC ids do not match its AC checklist one for one." \
       "       Missing from the table: ${_qav_missing:-none}. Extra in the table: ${_qav_extra:-none}${_qav_noid_txt}." \
       "       (.claude/roles/qa.md step 4.)" \
-      "Next: walk each missing AC and add its row, remove each extra row (a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence); ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
+      "Next: walk each missing AC and add its row, remove each extra row (a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence below a blank line); ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -2135,7 +2142,7 @@ _qav_refuse_unclosed_fence() {
   fi
   kit_refuse 1 forks-ac-unclosed-fence \
     "Error: ${issue_id} has a code fence that opens on line ${uc_open} and is never closed above its '## QA Verdict', so everything after it reads as code." \
-    "Next: close the fence on line ${uc_open}: add a line holding only its backticks or tildes (as many as it opened with) after its last line, commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. NOTHING WAS CHANGED."
+    "Next: close the fence on line ${uc_open}: add a line holding only its backticks or tildes (as many as it opened with) after its last line; if it is closed and quotes that heading, quote the heading without its leading '#'s. Then commit the card to the trunk with ./scripts/register-commit.sh and re-run the command that refused. NOTHING WAS CHANGED."
 }
 
 # ── kit_ac_drift_check <card-file> <card-id> <repo> <leave-commit> <leave-path> ────────────────

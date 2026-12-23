@@ -1720,7 +1720,7 @@ def hidden_ac(text):
             if split:
                 return split
             if opened:
-                return at, am.group(1), n, f"the code fence opened on this line is never closed{above}" if at == opened else f"the code fence opened on this line is open here, and the one opened on line {opened} is never closed{above}, so a closing line is missing", shut + ('' if at == opened else f", or, if that AC is an example's, close the one opened on line {opened}")
+                return at, am.group(1), n, f"the code fence opened on this line is never closed{above}" if at == opened else f"the code fence opened on this line is open here, and the one opened on line {opened} is never closed{above}, so a closing line is missing", shut + ((above and ", or, if the fence quotes that heading, quote the heading without its leading '#'s") if at == opened else f", or, if that AC is an example's, close the one opened on line {opened}")
     return None
 
 
