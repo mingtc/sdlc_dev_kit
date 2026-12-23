@@ -500,7 +500,7 @@ else
   esac
   if [ "$_rel" = 1 ]; then
     if [ -d "$ROOT/$REMOTE_URL" ]; then
-      pf "the '$REMOTE' remote URL '$REMOTE_URL' is a RELATIVE path — the kanban worktree runs git from .kanban-wt/, where it resolves somewhere else. Make it absolute:  git remote set-url $REMOTE \"\$(cd '$REMOTE_URL' && pwd -P)\""
+      pf "the '$REMOTE' remote URL '$REMOTE_URL' is a RELATIVE path — the kanban worktree runs git from .kanban-wt/, where it resolves somewhere else. Make it absolute:  git remote set-url $REMOTE \"\$(cd $(kit_sq "$REMOTE_URL") && pwd -P)\""
     else
       pf "the '$REMOTE' remote URL '$REMOTE_URL' is a RELATIVE path that does not exist from $ROOT — the kanban worktree runs git from .kanban-wt/, where it resolves somewhere else. Set the remote to an absolute path or a URL:  git remote set-url $REMOTE <absolute-path-or-url>"
     fi
@@ -595,17 +595,27 @@ KIT_COMMIT_PATHS=(scripts .claude progress progress.md ARCHIVE.md .gitignore pro
 if git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
   _kc_present=()
   for _p in "${KIT_COMMIT_PATHS[@]}"; do [ -e "$ROOT/$_p" ] && _kc_present+=("$_p"); done
-  if [ ${#_kc_present[@]} -gt 0 ] && ! _kc_out="$(git -C "$ROOT" add -A --dry-run -- "${_kc_present[@]}" 2>&1)"; then
+  # A rule such as `*.md` stops no `git add` of a directory: git skips the ignored files in it and says nothing. The cards are
+  # such files, and every script that writes one adds it by name, so a card's path is asked about in each folder of the board.
+  _kc_cards=""
+  for _p in ${STATUS_FOLDERS[@]+"${STATUS_FOLDERS[@]}"}; do
+    ! git -C "$ROOT" check-ignore --no-index -q -- "progress/$_p/KIT-${SCRATCH_NUM}-${SCRATCH_SLUG}.md" 2>/dev/null || _kc_cards="${_kc_cards:+$_kc_cards, }progress/$_p/"
+  done
+  _kc_out=""; _kc_bad=""
+  [ ${#_kc_present[@]} -eq 0 ] || _kc_out="$(git -C "$ROOT" add -A --dry-run -- "${_kc_present[@]}" 2>&1)" || _kc_bad=1
+  if [ -n "$_kc_bad" ] || [ -n "$_kc_cards" ]; then
     _kc_ign=()
     for _p in "${_kc_present[@]}"; do
       git -C "$ROOT" check-ignore --no-index -q -- "$_p" 2>/dev/null && _kc_ign+=("$_p")
     done
-    if [ ${#_kc_ign[@]} -gt 0 ]; then
+    if [ ${#_kc_ign[@]} -gt 0 ] || [ -n "$_kc_cards" ]; then
       _kc_neg=""
-      for _p in "${_kc_ign[@]}"; do
+      for _p in ${_kc_ign[@]+"${_kc_ign[@]}"}; do
         if [ -d "$ROOT/$_p" ]; then _kc_neg="$_kc_neg'!/$_p/' "; else _kc_neg="$_kc_neg'!/$_p' "; fi
       done
-      pf "path(s) kit-init commits are IGNORED: ${_kc_ign[*]} — its commit step would fail on them AFTER stamping, leaving a half-initialized repository with no resume path. 'git check-ignore -v --no-index <path>' names the rule. Un-ignore them in this repository (a line in .gitignore overrides .git/info/exclude and a global excludes file), commit that, then push:
+      _kc_say="${_kc_ign[*]+${_kc_ign[*]}}"
+      if [ -n "$_kc_cards" ]; then _kc_neg="$_kc_neg'!/progress/**' "; _kc_say="${_kc_say:+$_kc_say, and }every card (*.md) under $_kc_cards"; fi
+      pf "path(s) kit-init commits are IGNORED: ${_kc_say} — its commit step would fail on them AFTER stamping, leaving a half-initialized repository with no resume path. 'git check-ignore -v --no-index <path>' names the rule. Un-ignore them in this repository (a line in .gitignore overrides .git/info/exclude and a global excludes file), commit that, then push:
           cd \"\$(git rev-parse --show-toplevel)\" && { [ -z \"\$(tail -c1 .gitignore 2>/dev/null)\" ] || echo; printf '%s\\n' ${_kc_neg}; } >> .gitignore && git add .gitignore && ${KIT_HAT_ENV}=PM git commit -m '[PM] un-ignore the paths the kit commits' && git push"
     else
       pf "git cannot stage the paths kit-init commits (a dry run of its own 'git add' failed) — it would fail AFTER stamping. git said: $(printf '%s' "$_kc_out" | tr '\n' ' ' | cut -c1-300)"
@@ -747,6 +757,15 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     $2 ~ /^\[[^]]*\] kit-init self-check: (mint scratch card [^ ]+|commit-msg hook accepts a role-tagged subject|remove the scratch card — the board is yours, empty)$/ { print $1 }
     $2 ~ /^\[[^]]*\] [^ ]+ → [a-z_]+: kit-init self-check → [a-z_]+$/ { print $1 }' | tr '\n' ' ' || true)"
   _lv_shas="${_lv_shas% }"
+  # A scratch card no commit holds (a run cut off between writing it and committing it) is out of the revert's reach, and
+  # the next run would refuse over it again.
+  _lv_card=""
+  for _p in ${STATUS_FOLDERS[@]+"${STATUS_FOLDERS[@]}"}; do
+    for _f in "$ROOT/progress/$_p/"*"-${SCRATCH_NUM}-${SCRATCH_SLUG}.md"; do
+      [ -f "$_f" ] && ! git -C "$ROOT" ls-files --error-unmatch -- "${_f#"$ROOT/"}" >/dev/null 2>&1 || continue
+      _lv_card="$_lv_card $(kit_shq "${_f#"$ROOT/"}")"
+    done
+  done
   if [ -n "$_lv_shas" ]; then
     kit_refuse 1 repository-already-lived \
       "✗ kit-init REFUSES: this repository has already lived." \
@@ -765,6 +784,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       "        git revert --no-commit ${_lv_shas}" \
       "        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'" \
       "        git push" \
+      ${_lv_card:+"        rm -f$_lv_card   # the self-check's scratch card, which no commit holds"} \
       "  On a repository that has lived, make the changes by hand."
   fi
   kit_refuse 1 repository-already-lived \
@@ -926,7 +946,7 @@ if [ ${#PF[@]} -gt 0 ]; then
   fact on the bare side, at creation — without it the bare repo's HEAD keeps git's
   own default branch name, and a clone of it checks out nothing. Do both."
   fi
-  _pf_head="✗ kit-init REFUSES — $( [ ${#PF[@]} -eq 1 ] && echo "1 precondition" || echo "${#PF[@]} preconditions" ) unmet. NOTHING WAS WRITTEN (a refusal makes one thing, its own record under .progress-records/, which git ignores)."
+  _pf_head="✗ kit-init REFUSES — $( [ ${#PF[@]} -eq 1 ] && echo "1 precondition" || echo "${#PF[@]} preconditions" ) unmet. NOTHING WAS WRITTEN (a refusal makes one thing, its own record under .progress-records/, which is never committed)."
   # A required option left out is a usage error (2); any other unmet precondition is a state refusal (1).
   if [ "$PF_STATUS" -eq 2 ]; then
     kit_refuse 2 preflight-unmet "$_pf_head" "" "${_pf_list%$'\n'}" "" "$_pf_next"
@@ -1228,7 +1248,7 @@ fi
 # An adopter's .gitignore whose last line has no newline would take the first entry onto that line
 # (`node_modules/.kanban-wt/`), breaking both rules with no error: a newline goes first, and only when an
 # entry is about to be added, so a run that adds nothing leaves the file as it was.
-KIT_IGNORE_ENTRIES=('.kanban-wt/' '.kanban-wt.lock/' '.kanban-wt.lock.reap/' "$KIT_HAT_FILE_REL" '.env' '.env.*' '!.env.example')
+KIT_IGNORE_ENTRIES=('.kanban-wt/' '.kanban-wt.lock/' '.kanban-wt.lock.reap/' "$KIT_HAT_FILE_REL" '.progress-records/' '.env' '.env.*' '!.env.example')
 touch "$ROOT/.gitignore"
 IGN_ADDED=0
 for entry in "${KIT_IGNORE_ENTRIES[@]}"; do
@@ -1237,7 +1257,7 @@ for entry in "${KIT_IGNORE_ENTRIES[@]}"; do
   printf '%s\n' "$entry" >> "$ROOT/.gitignore"; IGN_ADDED=$((IGN_ADDED+1))
 done
 if [ "$IGN_ADDED" -eq 1 ]; then _ign_word=entry; else _ign_word=entries; fi
-say "  .gitignore: ${IGN_ADDED} ${_ign_word} added (kanban worktree, $KIT_HAT_FILE_REL, .env secrets)"
+say "  .gitignore: ${IGN_ADDED} ${_ign_word} added (kanban worktree, $KIT_HAT_FILE_REL, .progress-records/, .env secrets)"
 
 # =============================================================================
 # 4. HOOKS
@@ -1247,8 +1267,24 @@ step "Wiring the git hooks"
 # (setup.sh repairs only its own checkout). A hand copy can drop it, and git then IGNORES a
 # non-executable hook and the commit succeeds.
 chmod +x "$ROOT"/scripts/githooks/* 2>/dev/null || true
+# git runs the hooks of one directory only, so the project's own stop here: say which, and how to keep them.
+_hp_was="$(git -C "$ROOT" config --get core.hooksPath 2>/dev/null || true)"
+_hp_dir="$(cd "$ROOT" && _d="$(git rev-parse --git-path hooks 2>/dev/null)" && cd "$_d" 2>/dev/null && pwd -P || true)"
+_hp_names=""
+if [ "$_hp_dir" != "$(cd "$ROOT/scripts/githooks" 2>/dev/null && pwd -P)" ]; then
+  for _f in "$_hp_dir"/*; do
+    [ -n "$_hp_dir" ] && [ -f "$_f" ] && [ -x "$_f" ] || continue
+    case "${_f##*/}" in *.*|_*) continue ;; esac   # git's *.sample files, a hook manager's own helpers
+    _hp_names="${_hp_names:+$_hp_names, }${_f##*/}"
+  done
+else _hp_was=""; fi
 git -C "$ROOT" config core.hooksPath scripts/githooks
 say "  core.hooksPath = scripts/githooks  (proven below by a real rejected commit)"
+if [ -n "$_hp_was" ] || [ -n "$_hp_names" ]; then
+  say "  ⚠ YOUR OWN GIT HOOKS NO LONGER RUN: $( [ -n "$_hp_was" ] && printf "core.hooksPath was '%s'" "$_hp_was" || printf 'they are in .git/hooks' )${_hp_names:+ ($_hp_names)}, and git runs the hooks of one directory only."
+  say "    The files are still there. To keep a check, call it from the kit's hook of the same name in scripts/githooks/"
+  say "    (a later kit upgrade then offers that hook as a merge), or make it a gate in scripts/verify.sh."
+fi
 
 # The Claude Code hooks are separate from the git hooks above. The copy is made unless --no-hooks (or a tree without the example) said otherwise.
 if [ "$ENABLE_HOOKS" = "true" ]; then
@@ -1331,10 +1367,10 @@ ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, t
 # yet, so ./scripts/ask.sh has nobody to ask. No preflight can see this coming: a `git push --dry-run`
 # does not run the remote's hooks.
 if ! git_push_with_retry "$ROOT" "$REMOTE" "$TRUNK"; then
-  # kit-route: git -C '$ROOT' push $REMOTE $TRUNK => the operator's act, named so in this Next:
+  # kit-route: git -C $(kit_sq "$ROOT") push $REMOTE $TRUNK => the operator's act, named so in this Next:
   kit_refuse 1 first-push-refused \
     "✗ kit-init STOPPED: the initialization is committed in this checkout and is NOT on $REMOTE/$TRUNK, and the self-check has not run." \
-    "Next: do not re-run kit-init.sh (it refuses a repository that has lived). Answer what refused the push (git's words above), then push it, the operator's act:  git -C '$ROOT' push $REMOTE $TRUNK" \
+    "Next: do not re-run kit-init.sh (it refuses a repository that has lived). Answer what refused the push (git's words above), then push it, the operator's act:  git -C $(kit_sq "$ROOT") push $REMOTE $TRUNK" \
     "      Then run ./scripts/check-board.sh and ./scripts/test/run.sh --core in place of the self-check." \
     "      If $REMOTE refuses every push to $TRUNK (a protected branch, a pre-receive rule), the project is in process/GIT-HOSTING.md § 6's blocked-push regime; a trunk another authority owns is outside the kit's scope (process/GIT-HOSTING.md § 2)."
 fi

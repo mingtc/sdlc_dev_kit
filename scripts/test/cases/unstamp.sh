@@ -587,6 +587,7 @@ case_upgrade_gives_the_plain_reason_for_an_edited_file_that_holds_no_stamp() {
   [ -n "$item" ] || cf "dev.md is not a merge item: $(grep -c . "$cl") line(s) in the checklist"
   [[ "$item" == *"this project changed it, and so did the kit"* ]] || cf "dev.md's merge item does not say the project changed it and so did the kit: $item"
   [[ "$item" != *"cannot tell this project's own edits from kit-init's stamps"* ]] || cf "dev.md holds no stamp, and its item still says the kit cannot tell edits from stamps: $item"
+  grep -F 'could not be rebuilt: diff this project' "$cl" >/dev/null && cf "the checklist tells the reader to rebuild for \"each merge item above whose old shipped copy could not be rebuilt\", and no item says that"
   grep -F 'stamped files that could not be shown' "$SB_TMP/up.out" >/dev/null && cf "the summary counts a file that holds no stamp as a stamped file it could not prove: $(grep -F 'stamped files' "$SB_TMP/up.out")"
   [ -f "$KU_T/.kit-upgrade/files/_claude/roles/dev.md.kit-new" ] || cf "dev.md's new copy is not staged"
   finish "$L"

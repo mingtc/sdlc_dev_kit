@@ -186,3 +186,9 @@ kit_require_issue_id() {
     "       A bare prefix, or an id with more after its number, would match other cards. Nothing was read or changed." \
     "Next: name the card by its full id (ls progress/*/ lists them) and re-run."
 }
+
+# kit_sq <text>: <text> as one shell word in single quotes, for a command a script prints.
+# kit_shq <text>: the same, bare where no character of it needs quoting. A printed command that carries a path goes through
+# one of the two: a folder's name may hold a space or an apostrophe, and the command is pasted as it is printed.
+kit_sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+kit_shq() { case "$1" in ''|*[!A-Za-z0-9_./+:@%,=-]*) kit_sq "$1" ;; *) printf '%s' "$1" ;; esac; }

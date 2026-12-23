@@ -245,6 +245,17 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
   done
   [ -x "$d/t-a/scripts/tool.sh" ] || cf "(a) an executable row lost its executable bit"
 
+  # (quoted) the commands it prints run as printed for a folder whose name holds a space and an apostrophe
+  local nx
+  rc=0; out="$(bash "$src/install-kit.sh" "$d/the owner's app" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(quoted) the install exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  nx="$(printf '%s\n' "$out" | sed -n 's/^Next: \(cd .*\)   then open it.*/\1/p')"
+  [ -n "$nx" ] && ( eval "$nx" && [ -f process/KIT-MANIFEST ] ) >/dev/null 2>&1 || cf "(quoted) the closing cd fails as printed: $(printf '%s\n' "$out" | tail -1)"
+  mkdir -p "$d/lossy-q"; cp -R "$src"/* "$d/lossy-q/"
+  out="$(bash "$d/lossy-q/install-kit.sh" "$d/my new app" 2>&1)"
+  nx="$(printf '%s\n' "$out" | sed -n 's/.*<that folder>\/install-kit.sh \(.*\)$/\1/p' | tail -1)"
+  [ "$(eval "set -- $nx"; printf '%s:%s' "$#" "${1:-}")" = "1:$d/my new app" ] || cf "(quoted) the re-unzip route does not pass the folder as one argument: $nx"
+
   # (b) a folder that holds one row's path
   mkdir -p "$d/t-b"; printf 'mine\n' > "$d/t-b/.gitignore"
   rc=0; out="$(bash "$src/install-kit.sh" "$d/t-b" 2>&1)" || rc=$?

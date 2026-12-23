@@ -53,12 +53,15 @@ kit_refuse() { local st="$1"; shift 2; printf '%s\n' "$@" >&2; exit "$st"; }   #
 [ "$#" -eq 1 ] && [ -n "$1" ] || { usage >&2; exit 2; }
 case "$1" in -*) usage >&2; exit 2 ;; esac
 
+# _q <path>: one shell word, for a command this prints: bare, or in single quotes where a character of it needs them.
+_q() { case "$1" in ''|*[!A-Za-z0-9_./+:@%,=-]*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;; *) printf '%s' "$1" ;; esac; }
+
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd -P)" \
   || { echo "Error: could not read the folder that holds install-kit.sh." >&2; exit 3; }   # exit-class: internal
 MAN_REL="process/KIT-MANIFEST"
 MAN="$SRC/$MAN_REL"
 TARGET="$1"
-REUNZIP="unzip -q project-kit-vX.Y.Z.zip -d <an empty scratch folder>, then run bash <that folder>/install-kit.sh $TARGET"
+REUNZIP="unzip -q project-kit-vX.Y.Z.zip -d <an empty scratch folder>, then run bash <that folder>/install-kit.sh $(_q "$TARGET")"
 
 [ -f "$MAN" ] || kit_refuse 1 install-no-manifest \
   "Error: $MAN_REL is not beside install-kit.sh (in $SRC), so there is no list of the kit's files to copy. Nothing was written." \
@@ -157,7 +160,7 @@ if [ -n "$TAKEN" ]; then
     "Error: $TARGET already holds $(printf '%s' "$TAKEN" | grep -c .) of the kit's paths with other content (a file with the kit's bytes is skipped), and install-kit.sh never overwrites; nothing was written:" \
     "$(_list "$TAKEN")" \
     ${GI:+"$GI"} \
-    "Next: either install into an empty folder (bash $SRC/install-kit.sh <new folder>) and merge the paths above into your project by hand," \
+    "Next: either install into an empty folder (bash $(_q "$SRC/install-kit.sh") <new folder>) and merge the paths above into your project by hand," \
     "      or move the paths above out of $TARGET, run this again, and merge them back."
 fi
 
@@ -186,4 +189,4 @@ if [ -n "$SHA" ]; then
 else
   echo "Checked: every row of $MAN_REL is there and executable where it was; its sha256 was not compared (no shasum or sha256sum on PATH)."
 fi
-echo "Next: cd $TARGET, open it in Claude Code (or your agent) and run /start; without a harness, read AGENTS.md."
+echo "Next: cd $(_q "$TARGET")   then open it in Claude Code (or your agent) and run /start; without a harness, read AGENTS.md."

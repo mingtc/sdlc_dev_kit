@@ -164,7 +164,7 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) ย
 | `upgrade-target-older` | the new kit is older than the tree |
 | `upgrade-checklist-other-version` | an upgrade to another version is already in progress |
 | `upgrade-target-dirty` | a path it would write holds uncommitted changes of the project's; the message names those paths. A `--finish` finishing a killed one's last writes (ยง 4 item 3) reads the version and the manifest as that run's work when they hold what its record holds |
-| `upgrade-write-failed` | a write failed (a kit file, a module file, the record, the checklist, a scratch directory); the message says how many kit files were written and how to finish or undo |
+| `upgrade-write-failed` | a write failed (a kit file, a module file, the record, the checklist, a scratch directory); the message says how many kit files were written, how to finish, and the command that undoes them, the files the run added included |
 | `upgrade-staging-link` | the staging directory `.kit-upgrade/`, or a path inside it, is a symbolic link, so a staged copy would land, or one `--finish` reads would come from, wherever it points; nothing is written |
 | `upgrade-modules-no-sha` | the tree has enabled modules and the machine has no sha256 tool, so their files cannot be told from the project's edits; nothing is written |
 | `module-fragment-bad` | an enabled module's new copy in the kit would write, or stage for a merge, a fragment that every mint of its template refuses (a `KIT-MODULES` slot line of its own, or a byte 035 to 037), as `module enable` refuses it; the message names the module's source in the new kit; nothing is written |
@@ -182,7 +182,8 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) ย
 
 **Refused by the modules library:** an enabled module's record, or the new kit's manifest for it, that does not read is refused
 with that library's own rule id ([`module-lifecycle.md`](module-lifecycle.md) ยง 3), while the run is still reading and before it writes;
-so is a module lock held by a live process (`module-busy`) or one that cannot be made (`module-no-lock`), before the run reads the record.
+so is a module lock held by a live process (`module-busy`) or one that cannot be made (`module-no-lock`), before the run reads the record;
+`--finish` takes that lock first of all, with a module enabled or not.
 A write that fails after the first file is written is always `upgrade-write-failed`.
 
 **Not a refusal:** no sha256 tool (with a module enabled it is `upgrade-modules-no-sha`), or no manifest in the tree. Every file the kit changed that differs
@@ -197,17 +198,19 @@ there becomes a merge item, and the run says why. Never a guess.
 3. After finishing: the version and the manifest are the new kit's, the staging is gone, and the
    marked checklist is at `process/upgrades/<from>-to-<to>.md` (`-2`, `-3`, โ€ฆ added when the versions are equal and the name is taken), ending in a section that lists each
    Action required item as verified or as declared and unverified. A `--finish` killed after its checks is finished
-   by running it again: before its first write it records the archive's name and text and the two files in the git
-   directory, then writes the archive, the manifest and the version last, and a re-run finishes those writes from the
-   record while the checklist is still there; once the checklist is gone those writes are known done, so the record
-   is dropped and the re-run refuses as it would without one. A first run killed inside a copy leaves the file old or
+   by running it again: before its first write it records in the git directory the archive's name and text, the two
+   files as they were and as they will be, and the staging, then writes the archive, the manifest and the version last.
+   A re-run while the checklist is still there puts those writes back from the record and runs every check again, so
+   what changed since the kill is judged like anything else; once the checklist is gone the writes are known done, so
+   the record is dropped and the re-run refuses as it would without one. A first run killed inside a copy leaves the file old or
    new, never part of one: each file is written beside itself (`<path>.kit-up-part`) and renamed over it. So a
    replaced file is a new file: it takes the kit copy's mode as the umask allows and belongs to whoever runs the
    upgrade (its old mode, ownership, ACLs and extended attributes are not kept), a hard link to the old file keeps
    the old bytes, and a file this user cannot write, or one in a directory this user cannot write, is refused
    `upgrade-write-failed`. A part file a killed run left is removed when the re-run writes that path again, and stays
    when it no longer does. *Why:* a kill runs no trap, so only an order a re-run can read makes the last writes safe,
-   and the version goes last because every reader takes it as the kit the project runs.
+   the version goes last because every reader takes it as the kit the project runs, and a check that passed before the
+   kill says nothing about a tree changed after it.
 4. Against a tree made from the same kit: nothing is written at all.
 5. With a module enabled: the files it placed are the new version's where the project had not edited them,
    `process/MODULES` is true of them, and each file the project edited that the module changed is a checklist
