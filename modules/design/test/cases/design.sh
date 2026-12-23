@@ -1864,6 +1864,31 @@ case_the_card_gate_refuses_a_card_arriving_in_progress_or_dev_complete_that_the_
   _dm_seed 845 "design: [UX-001#empty@$(git -C "$SB_WORK" rev-parse HEAD)]"; id="$_DM_CARD"
   _dm_gate_move "$id" PM
   [ "$_dm_rc" -eq 0 ] || cf "(k2) a pin on the commit that holds the render is refused (exit $_dm_rc): $(printf '%s' "$_dm_out" | tr '\n' '|' | cut -c1-240)"
+  # (l) an unclosed fence that hides an AC tagged (UI): the gate cannot judge that AC, so it says so and how to mend the fence; mended, the AC
+  # is judged. F is three backticks. The row (l2) is the same under an AC of one line; (l3) hides no such AC, so it is no finding here
+  local fj=$'  F json\n{"a": 1}\n  F\n' fl nl
+  for fl in 'l 851 wrapped' 'l2 852 plain' 'l3 853 none' 'l4 854 mended'; do
+    set -- $fl
+    _dm_seed "$2" "design: none"; id="$_DM_CARD"
+    case "$3" in
+      wrapped) nl=$'- [ ] AC2 — the API answers with this\nbody:\n\n'"$fj"'- [ ] AC3 — the page shows it (UI)' ;;
+      plain)   nl=$'- [ ] AC2 — the API answers with this body:\n\n'"$fj"'- [ ] AC3 — the page shows it (UI)' ;;
+      none)    nl=$'- [ ] AC2 — the API answers with this\nbody:\n\n'"$fj"'- [ ] AC3 — the API logs it' ;;
+      mended)  nl=$'- [ ] AC2 — the API answers with this\nbody:\n\n'"${fj/\{/  \{}"'- [ ] AC3 — the page shows it (UI)' ;;
+    esac
+    NL="${nl//F/\`\`\`}" perl -0pi -e 's/(## Acceptance Criteria\n\n)/$1$ENV{NL}\n/' "$SB_WORK/progress/todo/$id-gate.md"
+    _dm_land "a card with a fence ($3)"
+    _dm_gate_move "$id" PM
+    case "$3" in
+      wrapped|plain)
+        nl="$(grep -n '``` json' "$SB_WORK/progress/todo/$id-gate.md" | cut -d: -f1)"
+        { [ "$_dm_rc" -ne 0 ] && printf '%s\n' "$_dm_out" | grep -E "^ *FENCE +progress/todo/$id-gate\.md:${nl:-none}: .* AC3 on line " >/dev/null; } || cf "($1) an unclosed fence that hides a (UI) AC is not refused as FENCE naming line $nl and AC3 (exit $_dm_rc): $(_dm_brief 300)"
+        printf '%s\n' "$_dm_out" | grep '^Next: indent every line of the fence' >/dev/null || cf "($1) the refusal's Next: does not say to mend the fence: $(_dm_brief 600)"
+        printf '%s\n' "$_dm_out" | grep "^Next: make the card's design: key" >/dev/null && cf "($1) the refusal for the fence alone also prints the design: key route" ;;
+      none) { [ "$_dm_rc" -eq 0 ] && origin_has_path "progress/in_progress/$id-gate.md"; } || cf "($1) an unclosed fence that hides no (UI) AC is refused at the card gate (exit $_dm_rc): $(_dm_brief 300)" ;;
+      mended) { [ "$_dm_rc" -ne 0 ] && _dm_has "$_dm_out" "DESIGN-NONE" && _dm_has "$_dm_out" "AC3" && ! _dm_has "$_dm_out" "FENCE "; } || cf "($1) the card with its fence mended is not refused as DESIGN-NONE for AC3 (exit $_dm_rc): $(_dm_brief 300)" ;;
+    esac
+  done
   # (i) a tool that cannot answer: missing, silent with status 0, or failing with status 1 and no summary line: refused as broken, never as a record fault
   cp "$SB_WORK/scripts/design/check-design-links.py" "$SB_TMP/real-links.py"
   printf 'import sys\nsys.exit(0)\n' > "$SB_WORK/scripts/design/check-design-links.py"
@@ -5030,15 +5055,9 @@ case_the_card_reader_takes_any_ac_id_and_a_slices_drift_line_names_the_slice() {
     _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.fence_scan(open('$cf2').read())[1] or '')"
     m_open="$_dm_out"
     c_open="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; _qav_unclosed_fence "$(cat "$1")"' _ "$cf2" 2>&1 | cut -d' ' -f1)"
-    if [ "$shp" = top-tab ]; then
-      # KNOWN DISAGREEMENT, the core right and the module behind: 'Some prose.' is a lazy line, which keeps AC1's item, so the tab
-      # line opens a fence in the item that AC2's item ends (markdown-it reads it so). The core's fences are its comment cut's, which
-      # keeps the item; the module's scan ends the item at the lazy line and reads no fence. Goes red when the module learns it.
-      [ -z "$m_open" ] && [ "$c_open" = "$(grep -n "$(printf '\t')\`\`\`" "$cf2" | head -1 | cut -d: -f1)" ] \
-        || cf "(c2) fence shape 'top-tab': the known disagreement moved: the module finds the unclosed fence at '$m_open' and the core at '$c_open'"
-    else
-      [ "$m_open" = "$c_open" ] || cf "(c2) fence shape '$shp': the module finds the unclosed fence at '$m_open' and the core at '$c_open'"
-    fi
+    [ "$m_open" = "$c_open" ] || cf "(c2) fence shape '$shp': the module finds the unclosed fence at '$m_open' and the core at '$c_open'"
+    # a lazy line ('Some prose.') keeps AC1's item, so the tab line opens a fence in it that AC2's item ends (markdown-it reads it so)
+    [ "$shp" != top-tab ] || [ "$m_open" = "$(grep -n "$(printf '\t')\`\`\`" "$cf2" | head -1 | cut -d: -f1)" ] || cf "(c2) fence shape 'top-tab': the module finds the unclosed fence at '$m_open', not on the tab line"
     # the fence lines and the unclosed line CommonMark has, for the shapes that carry them: two readers can agree on the wrong answer
     cm="$(_fence_shape_cm "$shp")"
     if [ -n "$cm" ]; then
@@ -5048,6 +5067,37 @@ case_the_card_reader_takes_any_ac_id_and_a_slices_drift_line_names_the_slice() {
       [ "$m_open" = "$cm" ] || cf "(c2) fence shape '$shp': the module finds the unclosed fence at '$m_open': CommonMark has '$cm'"
     fi
   done
+  # (c2b) which line is lazy and which ends the item, one row per reason: <what>|<text, for printf>|<CommonMark's fence lines, 1 for fenced>,
+  # read off markdown-it's commonmark preset. The last line of each is a fence only if the item above it is still open there.
+  local lz lzt
+  while IFS='|' read -r lz lzt cm; do
+    printf -- "${lzt//F/\`\`\`}" > "$cf2"
+    _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); t = open('$cf2').read(); k = {n for n, _ in m.fence_scan(t)[0]}; print(''.join('0' if i in k else '1' for i in range(1, t.count(chr(10)) + 1)))"
+    [ "$_dm_out" = "$cm" ] || cf "(c2b) $lz: the module reads the fence lines as '$_dm_out': CommonMark has '$cm'"
+  done <<'ROWS'
+a lazy line in a quoted item|> - a\n   b\n>     F\n|001
+a lazy line that only looks like a setext underline|- a\n===\n\tF\n|001
+a tag that cannot interrupt a paragraph is lazy|- a\n<b>\n\tF\n|001
+a paragraph after a comment that closed|- <!-- c\n  c -->\n  a\nb\n\tF\n|00001
+a paragraph in the item after an HTML block's|- <div>\n- a\nb\n\tF\n|0001
+a comment ends the item|- a\n<!-- c -->\n\tF\n|000
+no paragraph after a heading|- # h\nb\n\tF\n|000
+no paragraph after a setext underline|- a\n  ===\nb\n\tF\n|0000
+no paragraph in an HTML block|- <div>\n  a\nb\n\tF\n|0000
+an item not at 1 under a paragraph is none|a\n2. b\nc\n\tF\n|0000
+an empty item under a paragraph is none|- a\n  *\nb\n\tF\n|0001
+no paragraph after a thematic break in the item|- a\n  ***\nb\n\tF\n|0000
+no paragraph after a fence in the item|- a\n  F\n  F\nb\n\tF\n|01100
+an item's own line opens an HTML block under a paragraph|a\n- <b>\nb\n\tF\n|0000
+a quote's first line opens an HTML block under a paragraph|- a\n  > <b>\nb\n\tF\n|0000
+an item outside a quote's paragraph is no lazy line|> a\n1. b\n\tF\n|001
+an empty item outside a quote's paragraph opens|> a\n*\n\tF\n|001
+an item not at 1 opens outside a paragraph's item|  2. a\n2. b\n\tF\n|001
+no paragraph in indented code|\tF\n2. b\n\tF\n|001
+a lazy line indented as code would be|> - a\n\tb\n>     F\n|001
+an HTML block ends with its quote|> <div>\n- a\nb\n\tF\n|0001
+a quote line that ended a fence holds no paragraph|- F\n> q\n2. b\n\tF\n|1001
+ROWS
   # (c3) the line splitter: a line ends at a line feed, a carriage return or both and nowhere else, so a form feed, a vertical tab,
   # \x1c, U+0085 and U+2028 inside a line leave the line numbers alone (the fence on line 3 below opens there and nothing closes it)
   local sep sepname

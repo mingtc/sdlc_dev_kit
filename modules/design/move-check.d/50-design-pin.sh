@@ -36,10 +36,15 @@ case "$rc" in 0|1) printf '%s\n' "$out" | grep -q '^design-links: ' || { printf 
 reports="$( cd "$scratch" && PYTHONDONTWRITEBYTECODE=1 python3 scripts/design/check-design-links.py --report-classes 2>/dev/null </dev/null )" || reports=''
 [ -n "$reports" ] || broken "scripts/design/check-design-links.py on the trunk does not list its report classes." "commit and push the design module's current files (./scripts/module.sh status design), then move $id again."
 found="$(printf '%s\n' "$out" | grep -v '^design-links:' | grep -E '^[A-Z][A-Z-]+ ' | grep -vE "^($reports) " | sed "s#progress/todo/#progress/$from/#" || true)"
-[ "$mode" = full ] || found="$(printf '%s\n' "$found" | grep -E '^(UNPINNED|BARE-PIN|DESIGN-KEY|DESIGN-NONE|DESIGN-MISSING) ' || true)"
+[ "$mode" = full ] || found="$(printf '%s\n' "$found" | grep -E '^(UNPINNED|BARE-PIN|DESIGN-KEY|DESIGN-NONE|DESIGN-MISSING|FENCE) ' || true)"
 case "$rc" in
   0|1) [ -n "$found" ] || exit 0
      printf '%s\n' "$found"
+     # a fence that hides an AC has its own route; the design: key's is printed only when another finding needs it
+     if printf '%s\n' "$found" | grep -q '^FENCE '; then
+       echo "Next: indent every line of the fence, its closing line included, to the text of the list item it sits in (or close it, when it has no closing line), commit the card to the trunk, then move $id again: the AC it hides is judged then."
+       printf '%s\n' "$found" | grep -qv '^FENCE ' || exit 3   # exit-class: internal — the check contract's refusal status
+     fi
      echo "Next: make the card's design: key list every screen its ACs cite, each entry pinned as UX-NNN#state@<commit> (the commit of the Designer's Pin-ready: line) of a screen whose gate1 is approved@<sha> (or cite a recorded [decision: D-NN] on the design: line), or take the (UI) tag or the [design: ...] marker off an AC of a card that builds no screen, commit the card to the trunk, then move $id again (requirements/design/README.md § 4)."
      exit 3   # exit-class: internal — the check contract's refusal status; the mover turns it into its own refusal
      ;;
