@@ -355,6 +355,14 @@ case_an_unpack_clears_the_temporary_file_a_killed_unpack_left() {
   [ -L "$t/d2/.kitpack.Lnk123" ] && [ "$(cat "$t/target")" = target ] || cf "(b) a symbolic link of the reader's own name, or what it points to, was removed or changed"
   printf '%s\n' "$out" | grep '^cleared' >/dev/null && cf "(b) the reader said it cleared something: $(printf '%s' "$out" | grep '^cleared' | tr '\n' '|')"
 
+  # (pid) the name carries its maker's pid: one whose maker is gone is cleared, one whose maker runs is that unpack's and stays
+  local gone; gone="$( sh -c 'echo $$' )"
+  mkdir -p "$t/d3"; printf 'part' > "$t/d3/.kitpack.$gone.Ab12Cd"; printf 'live' > "$t/d3/.kitpack.$$.Ab12Cd"
+  rc=0; out="$(sh "$kp" unpack --missing "$t/p.kitpack" "$t/d3" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(pid) unpack exited $rc: $(printf '%s' "$out" | head -2 | tr '\n' '|')"
+  [ ! -e "$t/d3/.kitpack.$gone.Ab12Cd" ] || cf "(pid) the temporary file of an unpack that is gone was left"
+  [ "$(cat "$t/d3/.kitpack.$$.Ab12Cd" 2>/dev/null)" = live ] || cf "(pid) the temporary file of an unpack that still runs was removed"
+
   if [ -f "$REAL_SCRIPTS/pack.sh" ]; then
     _pkc_project "$t/p" || _fixture_die "case_an_unpack_clears_the_temporary_file_a_killed_unpack_left: the project was not built"
     printf 'part' > "$t/p/docs/.kitpack.Qw34Er"
@@ -1378,11 +1386,11 @@ EOF_SMK_MAN
 # The reader writes each member through a `.kitpack.XXXXXX` file beside it, which a SIGKILL leaves behind and no record names.
 # `remove` treats a directory that holds only such files as empty, removes them and the directory, and leaves a directory
 # that holds anything else (the project's own file, and the temp file with it) as it is. pack.sh ends through its exit
-# trap on a TERM, so the copy of the record it was tidying (`<name>.wrote.part`) goes with it.
+# trap on a TERM, so the copy of the record it was tidying (`<name>.<pid>.wrote.part`) goes with it, and that copy is its own: another unpack tidying the same record takes nothing from it.
 # =============================================================================
 case_a_killed_readers_temp_file_does_not_stop_the_prune_and_a_signal_leaves_no_part_file() {
   cf_reset
-  local L="pack.sh remove prunes a directory that holds only a killed reader's .kitpack.XXXXXX file and keeps one that holds anything else; an unpack ended by TERM while it tidies its record leaves no .wrote.part"
+  local L="pack.sh remove prunes a directory that holds only a killed reader's .kitpack.XXXXXX file and keeps one that holds anything else; an unpack ended by TERM while it tidies its record leaves no .wrote.part, and one whose record another unpack tidies in between still ends 0"
   local t; t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
   _scratch_register "$t"
   [ -f "$REAL_SCRIPTS/pack.sh" ] || { cf "scripts/pack.sh is absent: there is no verb to drive"; finish "$L"; rm -rf "$t"; return; }
@@ -1404,7 +1412,16 @@ case_a_killed_readers_temp_file_does_not_stop_the_prune_and_a_signal_leaves_no_p
   chmod +x "$t/shim/cp"
   PKC_OUT="$( cd "$t/q" && env PATH="$t/shim:$PATH" ./scripts/pack.sh unpack fix </dev/null 2>&1 )"; PKC_RC=$?
   [ "$PKC_RC" -eq 143 ] || cf "(c) the unpack ended by TERM exited $PKC_RC, not 143: $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')"
-  [ ! -e "$t/q/$PKC_PDIR/fix.wrote.part" ] || cf "(c) a TERM during the tidy left $PKC_PDIR/fix.wrote.part"
+  [ -z "$(find "$t/q/$PKC_PDIR" -name '*.part')" ] || cf "(c) a TERM during the tidy left $(cd "$t/q" && find "$PKC_PDIR" -name '*.part' | tr '\n' ' ')"
+  # (d) another unpack of the pack tidies the same record in between: the stand-in cp runs one, once, after its own copy
+  _pkc_project "$t/r" || _fixture_die "${FUNCNAME[0]}: the third project was not built"
+  mkdir -p "$t/shim2"
+  printf '%s\n' '#!/bin/sh' 'for a in "$@"; do last="$a"; done' '/bin/cp "$@" || exit $?' 'case "$last" in *.wrote.part) [ -e "$SECOND" ] || { : > "$SECOND"; PATH="$PLAIN" ./scripts/pack.sh unpack fix > "$SECOND" 2>&1; echo "rc=$?" >> "$SECOND"; } ;; esac' 'exit 0' > "$t/shim2/cp"
+  chmod +x "$t/shim2/cp"
+  PKC_OUT="$( cd "$t/r" && env SECOND="$t/second" PLAIN="$PATH" PATH="$t/shim2:$PATH" ./scripts/pack.sh unpack fix </dev/null 2>&1 )"; PKC_RC=$?
+  grep -qx 'rc=0' "$t/second" 2>/dev/null || cf "(d) (premise) the second unpack did not run to its end: $(tr '\n' '|' < "$t/second" 2>/dev/null | cut -c1-240)"
+  [ "$PKC_RC" -eq 0 ] || cf "(d) an unpack whose record another unpack tidied in between exited $PKC_RC: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|' | cut -c1-300)"
+  [ "$(LC_ALL=C sort -u "$t/r/$PKC_PDIR/fix.wrote" | wc -l | tr -d ' ')" -eq 3 ] || cf "(d) the record does not name the three members: $(tr '\n' ' ' < "$t/r/$PKC_PDIR/fix.wrote")"
   finish "$L"
   rm -rf "$t"
 }

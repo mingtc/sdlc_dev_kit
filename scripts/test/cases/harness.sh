@@ -1085,7 +1085,7 @@ $pm"
 # CASE — THE SELECTOR: NAMED CASES RUN, AND A SELECTED RUN IS PARTIAL, WITH ITS OWN EXIT STATUS.
 #   `run.sh --cases <names>` and `KIT_TEST_CASES=<names>` run only the named cases, after the
 #   case-list check, and print a `partial:` line; the run exits 1 when a selected case FAILs, 3 (never 0)
-#   when every selected case passed, and 2 (before anything runs) for a name no case_* defines or an
+#   when no selected case failed, and 2 (before anything runs) for a name no case_* defines or an
 #   empty list. `--list` prints the names and runs nothing. Every run prints each case's seconds.
 #   The proof is a REAL run of a copy of run.sh over a miniature harness (three stand-in cases), as the
 #   add-on case above does: the selector cannot be driven from inside a run that has already loaded its cases.

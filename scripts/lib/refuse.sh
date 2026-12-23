@@ -200,3 +200,30 @@ kit_require_issue_id() {
     "       A bare prefix, or an id with more after its number, would match other cards. Nothing was read or changed." \
     "Next: name the card by its full id (ls progress/*/ lists them) and re-run."
 }
+
+# kit_sq <text>: <text> as one shell word in single quotes, for a command a script prints.
+# kit_shq <text>: the same, bare where no character of it needs quoting. A printed command that carries a path goes through
+# one of the two: a folder's name may hold a space or an apostrophe, and the command is pasted as it is printed.
+kit_sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+kit_shq() { case "$1" in ''|*[!A-Za-z0-9_./+:@%,=-]*) kit_sq "$1" ;; *) printf '%s' "$1" ;; esac; }
+
+# kit_hooks_replaced <root>: what wiring core.hooksPath to scripts/githooks is about to stop, as the text to print once it is wired;
+# nothing where no hook of the project's own is in force. Git runs the hooks of one directory only. Call it BEFORE the config is set.
+kit_hooks_replaced() {
+  local was dir f names=""
+  was="$(git -C "$1" config --get core.hooksPath 2>/dev/null || true)"
+  case "$was" in /dev/null|scripts/githooks|*/scripts/githooks) return 0 ;; esac
+  dir="$(cd "$1" && f="$(git rev-parse --git-path hooks 2>/dev/null)" && cd "$f" 2>/dev/null && pwd -P || true)"
+  if [ -n "$dir" ]; then
+    for f in "$dir"/*; do
+      [ -f "$f" ] && [ -x "$f" ] || continue
+      case "${f##*/}" in *.*|_*) continue ;; esac   # git's *.sample files, a hook manager's own helpers
+      names="${names:+$names, }${f##*/}"
+    done
+  fi
+  [ -n "$was" ] || [ -n "$names" ] || return 0
+  if [ -n "$was" ]; then was="core.hooksPath was '$was'"; else was="they are in .git/hooks"; fi
+  printf '%s\n' "  ⚠ YOUR OWN GIT HOOKS NO LONGER RUN: $was${names:+ ($names)}, and git runs the hooks of one directory only." \
+    "    The files are still there. To keep a check, call it from the kit's hook of the same name in scripts/githooks/" \
+    "    (a later kit upgrade then offers that hook as a merge), or make it a gate in scripts/verify.sh."
+}

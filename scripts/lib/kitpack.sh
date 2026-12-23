@@ -17,7 +17,7 @@
 #                                     each path is appended to <file> before its member is written, so a
 #                                     run that stops partway has named every member it may have written.
 #                                     A temporary file a killed unpack left in a directory it writes to
-#                                     (.kitpack.XXXXXX) is removed and printed as "cleared <path>".
+#                                     (.kitpack.<its pid>.XXXXXX) is removed and printed as "cleared <path>".
 #   build  <srcdir> <out> <name> <epoch> [<zlib level, default 9>]
 #                                     the builder's half: every file under <srcdir> becomes a member.
 #                                     The bytes are a function of the members, the name and the epoch.
@@ -260,13 +260,17 @@ pack_unpack() {  # [--missing] [--check] [--record <file>] <pack> <dest>: every 
     [ -z "$record" ] || printf '%s\n' "$p" >> "$record" || _pk_die 3 "unpack: could not record $p in $record (it was not written)."
     mkdir -p "$dest/$(dirname "$p")" || _pk_die 3 "unpack: could not create the directory for $p."
     # A killed unpack leaves its temporary file beside the member; the next unpack into that directory clears it and
-    # says so. Only a regular file of this reader's own name (mktemp's six characters) is taken.
-    for _pu_t in "$dest/$(dirname "$p")"/.kitpack.??????; do
+    # says so. Only a regular file of this reader's own name (its pid, then mktemp's six characters; a kit before the pid
+    # was in it wrote the six alone) is taken, and never one whose pid still runs: that unpack is at work beside this one.
+    for _pu_t in "$dest/$(dirname "$p")"/.kitpack.?????? "$dest/$(dirname "$p")"/.kitpack.[0-9]*.??????; do
       [ -f "$_pu_t" ] && [ ! -L "$_pu_t" ] || continue
+      _pu_o="${_pu_t##*/.kitpack.}"
+      case "$_pu_o" in *.*) _pu_o="${_pu_o%.*}"; case "$_pu_o" in *[!0-9]*) continue ;; esac
+        ! kill -0 "$_pu_o" 2>/dev/null || continue ;; esac
       rm -f "$_pu_t" || _pk_die 3 "unpack: could not remove $_pu_t, the leftover of a killed unpack."
       _pu_r="${_pu_t#"$dest/"}"; printf 'cleared %s\n' "${_pu_r#./}"
     done
-    PK_T="$(mktemp "$dest/$(dirname "$p")/.kitpack.XXXXXX")" || _pk_die 3 "unpack: could not create a file beside $p."
+    PK_T="$(mktemp "$dest/$(dirname "$p")/.kitpack.$$.XXXXXX")" || _pk_die 3 "unpack: could not create a file beside $p."
     git cat-file blob "$sha" > "$PK_T" || _pk_die 3 "unpack: could not write $p."
     if [ "$mode" = 100755 ]; then chmod 755 "$PK_T"; else chmod 644 "$PK_T"; fi
     mv "$PK_T" "$dest/$p" || _pk_die 3 "unpack: could not put $p in place."

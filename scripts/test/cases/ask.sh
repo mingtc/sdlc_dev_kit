@@ -1736,16 +1736,18 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 # only read a variable the author sets). Under `dontAsk` a call no allow rule covers is denied, so the narrow route is the allow list: the pushes the role docs name, the branch push, and nothing wider. The
 # Edit denies of the guard files were written relative to the session's directory; the documentation's Read and Edit patterns are gitignore-style and `**/` matches at any depth, so the denies are written
 # `Edit(**/scripts/...)` and reach a linked worktree's copy (`.worktrees/<branch>/scripts/hooks/...`) too.
-#   (a) no `Bash(git push:*)` allow rule; the branch push is allowed in the two spellings the skills type (`git push -u origin feature/*` and `git push origin feature/*`);
+#   (a) the allow list's push rules are the branch pushes and nothing else: the two spellings the skills type (`git push -u origin <kind>/*` and `git push origin <kind>/*`) for each branch kind (e), and no other
+#       allow rule, however it is spelled, covers a push to the trunk;
 #   (b) each guard file's Edit deny is written twice, bare (the spelling released Verify lines name) and in the `**/` form: githooks, hooks, config.sh, lib/hat-file.sh, lib/qa-gate.sh, run-it.sh and its probe list;
 #   (c) the guard file the landing holds, lib/qa-gate.sh, has its `git mv` deny beside its Edit deny;
-#   (d) the profile no longer says a worktree copy matches none of the rules, and says what it rests on.
+#   (d) the profile no longer says a worktree copy matches none of the rules, and says what it rests on;
+#   (e) the branch kinds are read from the Dev role doc, and each is pushable in both spellings;
+#   (f) no role doc tells an agent to push a card to the trunk with a bare push.
 # =============================================================================
 case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_match_at_any_depth() {
   cf_reset
   local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" n
   [ -f "$f" ] || { skp "the unattended profile allows only the branch push and its guard denies match at any depth" ".claude/settings.unattended.json.example is absent from this tree"; return; }
-  grep -qF '"Bash(git push:*)"' "$f" && cf "(a) the allow list still holds Bash(git push:*), every push"
   for n in 'Bash(git push -u origin feature/*)' 'Bash(git push origin feature/*)'; do
     grep -qF "\"$n\"" "$f" || cf "(a) the allow list does not hold the branch push $n"
   done
@@ -1764,6 +1766,21 @@ case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_mat
       grep -qF "\"Bash(git push origin $k/*)\"" "$f" || cf "(e) the allow list does not hold the push of a $k/ branch (git push origin $k/*), a kind the Dev role doc names"
     done
   fi
+  # (a) nothing wider: every push rule is one of the derived pair, and no other rule covers a push to a trunk
+  local rule nr=0
+  while IFS= read -r rule; do
+    [ -n "$rule" ] || continue
+    nr=$((nr + 1))
+    case "$rule" in
+      'Bash(git push'*)
+        n=""; for k in ${kinds:-feature fix refactor}; do case "$rule" in "Bash(git push -u origin $k/*)"|"Bash(git push origin $k/*)") n=1 ;; esac; done
+        [ -n "$n" ] || cf "(a) the allow list holds a push that is no branch push: $rule" ;;
+      *) _up_match "$rule" Bash "git push origin some-trunk" && cf "(a) an allow rule covers a push to the trunk: $rule" ;;
+    esac
+  done <<UP_PUSH_EOF
+$(_up_list "$f" allow)
+UP_PUSH_EOF
+  [ "$nr" -gt 0 ] || cf "(a) (control) no allow rule was read from the profile, so the scan covered nothing"
   # (f) no role doc tells an agent to push a card to the trunk with a bare push, which the narrowed profile refuses: it lands through register-commit.sh
   for k in "$REAL_REPO_ROOT/.claude/roles/dev.md" "$REAL_REPO_ROOT/.claude/roles/pm.md"; do
     [ -f "$k" ] || continue
@@ -2775,28 +2792,52 @@ EOF
 
 # =============================================================================
 # CASE — THE SHIPPED SELF-TEST NAMES NO RUN, AUDIT OR BENCH OF THE MAINTAINING REPOSITORY.
-# A comment or a printed case label that cites an audit, a dogfood run or a bench of the maintaining repository points at a record an adopter
-# cannot open, and a label prints in the outcome table of the adopter's own run. The property is stated directly instead. The referents are written with a
-# bracket in one letter, so this file's own text is not what it finds.
+# A comment or a printed case label that cites an audit, a bench or a dogfooding run, a card number, a design note or a dated ruling of the maintaining repository points
+# at a record an adopter cannot open, and a label prints in the outcome table of the adopter's own run. The property is stated directly instead. The pattern reads
+# the shapes such a citation takes, not one sentence each; a line that names a tool's own audit, a reviewer or a sandbox's ruling is none of them, and the
+# control lines hold both sides. Each shape is written with a bracket in one letter, and the control lines are split, so this file's own text is not what it finds.
 # =============================================================================
 case_the_shipped_self_test_names_no_run_audit_or_bench_of_the_maintaining_repository() {
   cf_reset
-  local f hits="" n=0 abl="$SB_TMP" ctl_own=""
-  local re='the audit [a]sked|past dogfood [r]un|a bench [l]et'
-  for f in "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR"/cases/*.sh; do
+  local f hits="" n=0 h t A="au""dit" D="dog""food" O="own""er" E=""
+  local re='blind[- ][a]udit|the [a]udit (asked|found|named|reproduced)|the [a]udit.s [A-Z]+[0-9]|(a|past|by|in) [d]ogfood run|a [b]ench (let|found|showed)|readers [m]emo|DESIGN [§]|state [A-Z][0-9]+ of the [r]eview|decision [0-9]+[)]|(^|[^A-Za-z_])[c]ase [0-9]{3,}:|[o]wner(.s)? rul(ed|ing)[^"]{0,60}20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+  # THE PATTERN, over planted lines: each shape is found, and ordinary words are not.
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    printf '%s\n' "$t" | grep -E "$re" >/dev/null || cf "(control) the pattern does not find a referent in a planted line: $t"
+  done <<REFERENT_EOF
+# the deny list holds the rules the $A asked for
+# passed (a blind $A landed the first end to end)
+# in both hook states (the $A's C1)
+# proved nothing (found by a $D run)
+# a cost nobody agreed to (DE${E}SIGN § 4.6)
+# at its move (the plan, decis${E}ion 14)
+# a fence under it is the item's, per the readers me${E}mo
+# when the squash runs (the state N1 of the re${E}view names)
+  _fixture_die "ca${E}se 1073: the branch's commit failed"
+# config.sh is exempt (the $O ruled on 2026-12-12)
+REFERENT_EOF
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    printf '%s\n' "$t" | grep -E "$re" >/dev/null && cf "(control) the pattern takes an ordinary line for a referent: $t"
+  done <<ORDINARY_EOF
+  cf "(m) the $A does not name the pair it measured"
+# the Next sends the reviewer to a dispatched QA agent; the review found it landed
+  _forks_add_entry D-02 "Product $O message, 2026-10-16; card." "[PM] record the $O's ruling"
+# the unattended posture pays for a $D round; case 3: the third row
+ORDINARY_EOF
+  while IFS= read -r f; do
+    case "$f" in scripts/test/*|modules/*/test/*) f="$REAL_REPO_ROOT/$f" ;; *) continue ;; esac
     [ -f "$f" ] || continue
     n=$(( n + 1 ))
-    grep -E "$re" "$f" >/dev/null && hits="$hits ${f#"$HARNESS_DIR"/}"
-  done
+    h="$(grep -nE "$re" "$f" | cut -c1-120 | head -3 | tr '\n' '|')"
+    [ -z "$h" ] || hits="$hits ${f#"$REAL_REPO_ROOT"/}: $h"
+  done <<REFERENT_FILES_EOF
+$(_shipped_paths "$REAL_REPO_ROOT")
+REFERENT_FILES_EOF
   [ "$n" -ge 1 ] || { skp "the shipped self-test names no run, audit or bench of the maintaining repository" "no self-test files on disk to read (a pack not unpacked)"; return; }
   [ -z "$hits" ] || cf "self-test text refers to the maintaining repository's own history, which an adopter cannot resolve (state the property directly):$hits"
-  # REDDENING CONTROL: a copy carrying one referent must be found.
-  [ -n "$abl" ] || { abl="$(mktemp -d)"; _scratch_register "$abl"; ctl_own=1; }
-  printf '%s\n' "# the deny list holds the rules the audit a""sked for" > "$abl/ctl-referent.sh"
-  grep -E "$re" "$abl/ctl-referent.sh" >/dev/null || cf "(control) the referent pattern does not find an audit referent in a planted line — the scan cannot bite"
-  rm -f "$abl/ctl-referent.sh"
-  [ -z "$ctl_own" ] || rm -rf "$abl"
-  finish "the shipped self-test's text (run.sh, lib/, cases/) refers to no audit, dogfood run or bench of the maintaining repository ($n file(s) read, the pattern proven on a planted line)"
+  finish "the shipped self-test's text (run.sh, lib/, cases/, and each add-on's cases) refers to no $A, $D run, bench, card, design note or dated ruling of the maintaining repository ($n file(s) read, the pattern proven on planted lines both ways)"
 }
 
 # =============================================================================
@@ -3359,7 +3400,7 @@ case_ask_writes_a_v2_question_with_its_points_and_the_answer_block() {
   printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" | grep -F 'names no question id' >/dev/null || cf "(e) an id-less block appended below the answer block is not named as one: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-200)"
   sed '$d' "$qe" | sed '$d' > "$qe.t" && mv "$qe.t" "$qe"; answer_question "$qe" "yes"; publish_sandbox
   sec="$(cb_run | _cb_t_section)"
-  printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" >/dev/null || cf "(e control) the filled block is not listed as answered: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-200)"
+  printf '%s\n' "$sec" | grep '⚠' | grep -F "$re" | grep -F -- '— answered' >/dev/null || cf "(e control) the filled block is not listed as answered: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-200)"
 
   # (f) a one-file channel stays v1
   _ask_pm_section 'Sam, the owner' 'dev/questions.md' > "$SB_WORK/PROJECT.md"

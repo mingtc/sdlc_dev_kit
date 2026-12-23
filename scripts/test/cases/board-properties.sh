@@ -939,13 +939,15 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
   # (h) interrupted mid-comparison: a line planted where the scratch worktree exists marks the moment and waits.
   #     INT is Ctrl-C (bash 3.2 lets the function run on to its own cleanup); TERM ends the subshell, and only the
   #     EXIT trap's reap can leave nothing, so TERM is the row an absent trap turns red.
-  local sig
-  _plant_in_function "$SB_WORK/scripts/lib/qa-gate.sh" _bpc_new_findings ': > "${CBB_TEST_MARK:?}"; sleep 30' "${FUNCNAME[0]}"
+  #     The wait's status must be the signal's own: a run that ended by itself was not interrupted. INT is set back to its
+  #     default first, because a harness started with a plain `&` in a non-interactive script hands it down ignored.
+  local sig st want
+  _plant_in_function "$SB_WORK/scripts/lib/qa-gate.sh" _bpc_new_findings ': > "${CBB_TEST_MARK:?}"; sleep 90' "${FUNCNAME[0]}"
   _cbb_trunk "plant a wait in _bpc_new_findings"   # on the trunk, so the copy is the one the landing would run
   before="$(_cbb_state)"   # the plant's commit is the test's own change to the refs; the run must add nothing to them
   for sig in INT TERM; do
     rm -f "$mark"
-    ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); exec @ARGV' env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" CBB_TEST_MARK="$mark" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$br" > "$SB_TMP/cbb-$sig.out" 2>&1 ) &
+    ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV' env -u CLAUDE_PROJECT_DIR TMPDIR="$tmpd" CBB_TEST_MARK="$mark" KIT_PROGRESS_DIR="$SB_TMP/rec-cbb" ./scripts/check-board.sh --branch "$br" > "$SB_TMP/cbb-$sig.out" 2>&1 ) &
     pid=$!
     for i in $(seq 1 300); do [ -e "$mark" ] && break; sleep 0.2; done
     if [ ! -e "$mark" ]; then
@@ -957,7 +959,9 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
     kill -"$sig" "-$pid" 2>/dev/null
     for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
     if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "(h) $sig: check-board.sh --branch was still running 30 s after it"; fi
-    wait "$pid" 2>/dev/null
+    st=0; wait "$pid" 2>/dev/null || st=$?
+    case "$sig" in INT) want=130 ;; *) want=143 ;; esac
+    [ "$st" -eq "$want" ] || cf "(h) $sig: check-board.sh --branch ended with status $st, not $want: the signal did not end it, so what it left behind says nothing about an interrupted run"
     sleep 1
     after="$(_cbb_state)"
     [ "$before" = "$after" ] || cf "(h) $sig: an interrupted --branch changed the worktree list, the status or a ref: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' '|' | cut -c1-300)"
