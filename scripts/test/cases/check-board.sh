@@ -1604,12 +1604,17 @@ pair D-21 D-22;|Overturns the v. 2 rule of D-21.
 tie D-21 D-22;|D-22 — reopening D-21
 pair D-21 D-22;|This supersedes the earlier ruling. [decision: D-21]
 pair D-21 D-22;|**This supersedes the earlier ruling.** [decision: D-21]
+pair D-20 D-22;pair D-21 D-22;|This supersedes the earlier rulings. [decision: D-20, D-21]
+pair D-19 D-22;pair D-21 D-22;|This supersedes the earlier rulings. [decision: D-19..D-21]
 pair D-21 D-22;|The clock rule is gone. This overturns it. (D-21)
+pair D-20 D-22;pair D-21 D-22;|This overturns both. (D-20, D-21) The rest stays.
+|The hall reopens in January. [D-21](#d-21) sets its hours.
+|The hall reopens in January. (D-21 sets its hours.)
 pair D-21 D-22;|This supersedes the hours rule, cf. D-21.
 pair D-21 D-22;|This supersedes the hours rule, i.e. D-21.
 |The answer is no. The shop reopens on Monday. Its hours follow D-21.
 ROWS
-  [ "$n" -eq 28 ] || cf "(control) $n rows were read, not 28"
+  [ "$n" -eq 33 ] || cf "(control) $n rows were read, not 33"
   finish "arm (q): 'replace' counts only where it takes a decision id as its object, no word counts across a sentence's end, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
 }
 
