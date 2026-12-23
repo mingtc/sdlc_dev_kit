@@ -3602,7 +3602,7 @@ case_the_hooks_act_is_worded_the_same_wherever_the_kit_names_it() {
 # `*.md` in the project's .gitignore stops no `git add` of a directory, so the preflight passed, and the run stamped, committed and
 # pushed before `git add` refused its scratch card, with git's words and no Next:. Rows: (cards) refused with no commit made and the
 # rule's un-ignore command printed; (recipe) that command run as printed, kit-init completes; (hooks) the core.hooksPath and the hook
-# the project had are named in the output, with how to keep them; (no hooks) a project with none sees no such line.
+# the project had are named in the output, with how to keep them; (setup) setup.sh names them too, and a second run says nothing; (no hooks) a project with none sees no such line.
 # =============================================================================
 case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_replaces() {
   cf_reset
@@ -3634,6 +3634,14 @@ case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_repl
     printf '%s\n' "$out" | grep -F "core.hooksPath was '.husky' (pre-commit)" >/dev/null || cf "(hooks) the output does not name the replaced core.hooksPath and its hook: $(printf '%s\n' "$out" | grep -i 'hook' | head -4 | tr '\n' '|' | cut -c1-400)"
     printf '%s\n' "$out" | grep -F 'To keep a check, call it from' >/dev/null || cf "(hooks) the output does not say how to keep the project's own checks"
     [ -x "$SB_WORK/.husky/pre-commit" ] || cf "(hooks) the project's own hook file was changed"
+    if [ -f "$SB_WORK/setup.sh" ]; then
+      git -C "$SB_WORK" config core.hooksPath .husky
+      out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )" || true
+      printf '%s\n' "$out" | grep -F "core.hooksPath was '.husky' (pre-commit)" >/dev/null || cf "(setup) setup.sh does not name the core.hooksPath it replaces: $(printf '%s\n' "$out" | grep -i 'hook' | head -4 | tr '\n' '|' | cut -c1-400)"
+      out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )" || true
+      printf '%s\n' "$out" | grep -F 'git hooks wired' >/dev/null || cf "(setup) (control) a second setup.sh does not say the hooks are wired"
+      printf '%s\n' "$out" | grep -F 'YOUR OWN GIT HOOKS' >/dev/null && cf "(setup) a second setup.sh takes the kit's own hooks for the project's"
+    fi
   else cf "(recipe) no un-ignore command to run"; fi
   teardown
   kit_init_sandbox

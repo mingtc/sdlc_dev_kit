@@ -1267,24 +1267,10 @@ step "Wiring the git hooks"
 # (setup.sh repairs only its own checkout). A hand copy can drop it, and git then IGNORES a
 # non-executable hook and the commit succeeds.
 chmod +x "$ROOT"/scripts/githooks/* 2>/dev/null || true
-# git runs the hooks of one directory only, so the project's own stop here: say which, and how to keep them.
-_hp_was="$(git -C "$ROOT" config --get core.hooksPath 2>/dev/null || true)"
-_hp_dir="$(cd "$ROOT" && _d="$(git rev-parse --git-path hooks 2>/dev/null)" && cd "$_d" 2>/dev/null && pwd -P || true)"
-_hp_names=""
-if [ "$_hp_dir" != "$(cd "$ROOT/scripts/githooks" 2>/dev/null && pwd -P)" ]; then
-  for _f in "$_hp_dir"/*; do
-    [ -n "$_hp_dir" ] && [ -f "$_f" ] && [ -x "$_f" ] || continue
-    case "${_f##*/}" in *.*|_*) continue ;; esac   # git's *.sample files, a hook manager's own helpers
-    _hp_names="${_hp_names:+$_hp_names, }${_f##*/}"
-  done
-else _hp_was=""; fi
+_hp="$(kit_hooks_replaced "$ROOT")"
 git -C "$ROOT" config core.hooksPath scripts/githooks
 say "  core.hooksPath = scripts/githooks  (proven below by a real rejected commit)"
-if [ -n "$_hp_was" ] || [ -n "$_hp_names" ]; then
-  say "  ⚠ YOUR OWN GIT HOOKS NO LONGER RUN: $( [ -n "$_hp_was" ] && printf "core.hooksPath was '%s'" "$_hp_was" || printf 'they are in .git/hooks' )${_hp_names:+ ($_hp_names)}, and git runs the hooks of one directory only."
-  say "    The files are still there. To keep a check, call it from the kit's hook of the same name in scripts/githooks/"
-  say "    (a later kit upgrade then offers that hook as a merge), or make it a gate in scripts/verify.sh."
-fi
+[ -z "$_hp" ] || say "$_hp"
 
 # The Claude Code hooks are separate from the git hooks above. The copy is made unless --no-hooks (or a tree without the example) said otherwise.
 if [ "$ENABLE_HOOKS" = "true" ]; then
