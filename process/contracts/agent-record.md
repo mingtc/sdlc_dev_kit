@@ -43,7 +43,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   git record is no guess: it is written inside the committing call, before any call's claim, by the
   committer's lineage, so the exception reads only what the commit itself recorded.
 - **The hook rewrites nothing, blocks nothing and prints nothing.** It always exits 0 and discards
-  its own output; a payload it cannot read records nothing.
+  its own output; a payload it cannot read records nothing. Codex's and Antigravity's reach it through `scripts/hooks/agent-message.sh`.
   *Why:* it runs around every Bash call, so a defect in it must never be able to stop one, and a
   rewritten command would change what an adopter's permission rules see.
 - **The landing reads the record before the squash.** The squash replaces the branch's commits

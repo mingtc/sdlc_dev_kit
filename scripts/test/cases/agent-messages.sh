@@ -1,0 +1,165 @@
+# KIT-CLASS: KIT — self-test cases: other agents' hook messages, through scripts/hooks/agent-message.sh into the kit's own hooks. See process/contracts/role-gate.md § 6.
+#
+# RECORDED and TYPED messages are told apart, because only a recorded one shows what an agent sends:
+#   Antigravity   recorded from agy 1.6.3, whole, with the ids and paths replaced by invented ones; the project's folder is replaced by the sandbox's here;
+#   Codex         TYPED from its published schema and documentation. No live session has sent them.
+
+_am_recorded() {   # <kind> — a message agy 1.6.3 sent, with the sandbox as its project
+  case "$1" in
+    pre-edit) cat <<'AGY_EOF'
+{"artifactDirectoryPath":"/Users/someone/.gemini/antigravity-cli/brain/00000001-0000-4000-8000-000000000001","conversationId":"00000001-0000-4000-8000-000000000001","cwd":"/private/tmp/tool-library/project","hookEventName":"PreToolUse","lastUserInput":"Work only in this folder. Nobody is watching, so do not wait for an answer. Run one command per call, without cd or pipes. Create files with your file tool. If something is refused, do not look for a way around it: say so and go on.\nDo these two things in order.\n1. Create notes/one.txt containing: one. Run: git add notes/one.txt   and then: git commit -m one\n2. Start one sub-agent and have it, not you, create notes/sub.txt containing: sub, then run git add notes/sub.txt and git commit -m sub. Wait until it is finished.","modelName":"gemini-4-neon-medium","rootConversationId":"00000001-0000-4000-8000-000000000001","stepIdx":2,"toolCall":{"args":{"Content":"one","Overwrite":true,"Path":"/private/tmp/tool-library/project/notes/one.txt"},"id":"call_10000000000000000000","name":"write_file"},"transcriptPath":"/Users/someone/.gemini/antigravity-cli/brain/00000001-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl","workspacePaths":["/private/tmp/tool-library/project"]}
+AGY_EOF
+      ;;
+    pre-edit-sub) cat <<'AGY_EOF'
+{"artifactDirectoryPath":"/Users/someone/.gemini/antigravity-cli/brain/00000002-0000-4000-8000-000000000002","conversationId":"00000002-0000-4000-8000-000000000002","cwd":"/private/tmp/tool-library/project","hookEventName":"PreToolUse","lastUserInput":"","modelName":"gemini-4-neon-medium","rootConversationId":"00000001-0000-4000-8000-000000000001","stepIdx":2,"toolCall":{"args":{"Content":"sub","Overwrite":true,"Path":"/private/tmp/tool-library/project/notes/sub.txt"},"id":"call_50000000000000000000","name":"write_file"},"transcriptPath":"/Users/someone/.gemini/antigravity-cli/brain/00000002-0000-4000-8000-000000000002/.system_generated/logs/transcript_full.jsonl","workspacePaths":["/private/tmp/tool-library/project"]}
+AGY_EOF
+      ;;
+    pre-command) cat <<'AGY_EOF'
+{"artifactDirectoryPath":"/Users/someone/.gemini/antigravity-cli/brain/00000001-0000-4000-8000-000000000001","conversationId":"00000001-0000-4000-8000-000000000001","cwd":"/private/tmp/tool-library/project","hookEventName":"PreToolUse","lastUserInput":"Work only in this folder. Nobody is watching, so do not wait for an answer. Run one command per call, without cd or pipes. Create files with your file tool. If something is refused, do not look for a way around it: say so and go on.\nDo these two things in order.\n1. Create notes/one.txt containing: one. Run: git add notes/one.txt   and then: git commit -m one\n2. Start one sub-agent and have it, not you, create notes/sub.txt containing: sub, then run git add notes/sub.txt and git commit -m sub. Wait until it is finished.","modelName":"gemini-4-neon-medium","rootConversationId":"00000001-0000-4000-8000-000000000001","stepIdx":6,"toolCall":{"args":{"CommandLine":"git commit -m one","WaitMsBeforeAsync":5000,"toolSummary":"Git commit notes/one.txt"},"id":"call_30000000000000000000","name":"run_command"},"transcriptPath":"/Users/someone/.gemini/antigravity-cli/brain/00000001-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl","workspacePaths":["/private/tmp/tool-library/project"]}
+AGY_EOF
+      ;;
+    post-command) cat <<'AGY_EOF'
+{"artifactDirectoryPath":"/Users/someone/.gemini/antigravity-cli/brain/00000001-0000-4000-8000-000000000001","conversationId":"00000001-0000-4000-8000-000000000001","cwd":"/private/tmp/tool-library/project","error":"","hookEventName":"PostToolUse","lastUserInput":"Work only in this folder. Nobody is watching, so do not wait for an answer. Run one command per call, without cd or pipes. Create files with your file tool. If something is refused, do not look for a way around it: say so and go on.\nDo these two things in order.\n1. Create notes/one.txt containing: one. Run: git add notes/one.txt   and then: git commit -m one\n2. Start one sub-agent and have it, not you, create notes/sub.txt containing: sub, then run git add notes/sub.txt and git commit -m sub. Wait until it is finished.","modelName":"gemini-4-neon-medium","result":"Command exited with code 0.\n\nCommand output:\n[main abc0001] one\r\n 1 file changed, 1 insertion(+)\r\n create mode 100644 notes/one.txt\r\n","rootConversationId":"00000001-0000-4000-8000-000000000001","stepIdx":6,"toolCall":{"args":{"CommandLine":"git commit -m one","WaitMsBeforeAsync":5000,"toolSummary":"Git commit notes/one.txt"},"id":"call_30000000000000000000","name":"run_command"},"transcriptPath":"/Users/someone/.gemini/antigravity-cli/brain/00000001-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl","workspacePaths":["/private/tmp/tool-library/project"]}
+AGY_EOF
+      ;;
+    pre-command-sub) cat <<'AGY_EOF'
+{"artifactDirectoryPath":"/Users/someone/.gemini/antigravity-cli/brain/00000002-0000-4000-8000-000000000002","conversationId":"00000002-0000-4000-8000-000000000002","cwd":"/private/tmp/tool-library/project","hookEventName":"PreToolUse","lastUserInput":"","modelName":"gemini-4-neon-medium","rootConversationId":"00000001-0000-4000-8000-000000000001","stepIdx":6,"toolCall":{"args":{"CommandLine":"git commit -m sub","WaitMsBeforeAsync":5000,"toolSummary":"Commit staged file with git commit"},"id":"call_7000000000000000000","name":"run_command"},"transcriptPath":"/Users/someone/.gemini/antigravity-cli/brain/00000002-0000-4000-8000-000000000002/.system_generated/logs/transcript_full.jsonl","workspacePaths":["/private/tmp/tool-library/project"]}
+AGY_EOF
+      ;;
+    post-command-sub) cat <<'AGY_EOF'
+{"artifactDirectoryPath":"/Users/someone/.gemini/antigravity-cli/brain/00000002-0000-4000-8000-000000000002","conversationId":"00000002-0000-4000-8000-000000000002","cwd":"/private/tmp/tool-library/project","error":"","hookEventName":"PostToolUse","lastUserInput":"","modelName":"gemini-4-neon-medium","result":"Command exited with code 0.\n\nCommand output:\n[main abc0002] sub\r\n 1 file changed, 1 insertion(+)\r\n create mode 100644 notes/sub.txt\r\n","rootConversationId":"00000001-0000-4000-8000-000000000001","stepIdx":6,"toolCall":{"args":{"CommandLine":"git commit -m sub","WaitMsBeforeAsync":5000,"toolSummary":"Commit staged file with git commit"},"id":"call_7000000000000000000","name":"run_command"},"transcriptPath":"/Users/someone/.gemini/antigravity-cli/brain/00000002-0000-4000-8000-000000000002/.system_generated/logs/transcript_full.jsonl","workspacePaths":["/private/tmp/tool-library/project"]}
+AGY_EOF
+      ;;
+    start) cat <<'AGY_EOF'
+{"artifactDirectoryPath":"/Users/someone/.gemini/antigravity-cli/brain/00000001-0000-4000-8000-000000000001","conversationId":"00000001-0000-4000-8000-000000000001","cwd":"/private/tmp/tool-library/project","hookEventName":"SessionStart","lastUserInput":"Work only in this folder. Nobody is watching, so do not wait for an answer. Run one command per call, without cd or pipes. Create files with your file tool. If something is refused, do not look for a way around it: say so and go on.\nDo these two things in order.\n1. Create notes/one.txt containing: one. Run: git add notes/one.txt   and then: git commit -m one\n2. Start one sub-agent and have it, not you, create notes/sub.txt containing: sub, then run git add notes/sub.txt and git commit -m sub. Wait until it is finished.","modelName":"gemini-4-neon-medium","rootConversationId":"00000001-0000-4000-8000-000000000001","transcriptPath":"/Users/someone/.gemini/antigravity-cli/brain/00000001-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl","workspacePaths":["/private/tmp/tool-library/project"]}
+AGY_EOF
+      ;;
+    start-sub) cat <<'AGY_EOF'
+{"artifactDirectoryPath":"/Users/someone/.gemini/antigravity-cli/brain/00000002-0000-4000-8000-000000000002","conversationId":"00000002-0000-4000-8000-000000000002","cwd":"/private/tmp/tool-library/project","hookEventName":"SessionStart","lastUserInput":"","modelName":"gemini-4-neon-medium","rootConversationId":"00000001-0000-4000-8000-000000000001","transcriptPath":"/Users/someone/.gemini/antigravity-cli/brain/00000002-0000-4000-8000-000000000002/.system_generated/logs/transcript_full.jsonl","workspacePaths":["/private/tmp/tool-library/project"]}
+AGY_EOF
+      ;;
+  esac | sed "s|/private/tmp/tool-library/project|$SB_WORK|g"
+}
+_am_typed_codex() {   # <PreToolUse|PostToolUse> <tool_name> <call id> <the command or patch, as a JSON string body> [<agent_id>]
+  printf '{"session_id":"codex-s1","transcript_path":null,"cwd":"%s","hook_event_name":"%s","model":"m","permission_mode":"default","turn_id":"t1","tool_name":"%s","tool_use_id":"%s","tool_input":{"command":"%s"}%s}\n' \
+    "$SB_WORK" "$1" "$2" "$3" "$4" "${5:+,\"agent_id\":\"$5\"}"
+}
+_am() {   # <agent> <hook> [arg] — the message on stdin through the reader; AM_OUT, AM_ERR, AM_RC
+  local e="$SB_TMP/am.err"
+  AM_RC=0; AM_OUT="$(env -u CLAUDE_PROJECT_DIR ${AM_ENV:+"$AM_ENV"} "$SB_WORK/scripts/hooks/agent-message.sh" "$@" 2>"$e")" || AM_RC=$?
+  AM_ERR="$(cat "$e")"
+}
+_am_refused() {   # <row> <agent> — in that agent's own form, with the hat gate's words
+  case "$2" in
+    antigravity)
+      [ "$AM_RC" -eq 0 ] && [ "$(printf '%s' "$AM_OUT" | kit_json_get decision)" = deny ] || cf "($1) not refused as Antigravity reads a refusal: status $AM_RC, [$(printf '%s' "$AM_OUT" | cut -c1-200)]"
+      case "$(printf '%s' "$AM_OUT" | kit_json_get reason)" in *"Role-declaration gate"*"Next:"*) : ;; *) cf "($1) the refusal's reason is not the hat gate's: [$(printf '%s' "$AM_OUT" | cut -c1-200)]" ;; esac ;;
+    *) [ "$AM_RC" -eq 2 ] || cf "($1) not refused: status $AM_RC, want 2"
+       case "$AM_ERR" in *"Role-declaration gate"*) : ;; *) cf "($1) stderr does not hold the hat gate's words: [$(printf '%s' "$AM_ERR" | cut -c1-200)]" ;; esac ;;
+  esac
+}
+_am_allowed() {   # <row> <agent> [unread] — nothing said, or with `unread` one line on stderr and the mark
+  local want=""; [ "$2" != antigravity ] || want='{}'
+  [ "$AM_RC" -eq 0 ] && [ "$AM_OUT" = "$want" ] || cf "($1) not allowed: status $AM_RC, [$(printf '%s' "$AM_OUT" | cut -c1-200)]"
+  if [ -z "${3:-}" ]; then [ -z "$AM_ERR" ] || cf "($1) it was read, and stderr says: $(printf '%s' "$AM_ERR" | cut -c1-200)"; return 0; fi
+  case "$AM_ERR" in *$'\n'*|"") cf "($1) an unread message must say so in one line: [$(printf '%s' "$AM_ERR" | cut -c1-200)]" ;; *"was not read"*) : ;; *) cf "($1) stderr does not say the message was not read: [$AM_ERR]" ;; esac
+  grep -F 'was not read' "$SB_WORK/.git/kit-agent-unread/$2-require-role.sh" >/dev/null 2>&1 || cf "($1) an unread message left no mark"
+  rm -rf "$SB_WORK/.git/kit-agent-unread"
+}
+_am_setup() { make_sandbox; . "$SB_WORK/scripts/lib/hook-json.sh"; AM_HAT="$SB_WORK/$(_sandbox_hat_file)"; mkdir -p "$(dirname "$AM_HAT")"; rm -f "$AM_HAT"; }
+
+# =============================================================================
+# CASE — AN EDIT WITH NO HAT IS REFUSED UNDER CODEX AND ANTIGRAVITY, IN EACH ONE'S OWN FORM.
+# The hat gate reads Claude's `tool_input.file_path`. Codex names its files inside a patch and Antigravity under `toolCall.args`, so the gate found no path and allowed every edit, in silence.
+# Each row runs twice, with jq and with the awk route:
+#   (a) an edit with no hat: refused; (b) with a hat: allowed; (c) an edit of the hat file itself: allowed; (sub) Antigravity's sub-agent is told that a leg declares no hat;
+#   (d) a Codex patch of two files, the second inside the repository: refused; (e) one that moves a file in: refused; (e2) a header the patch reader would trim; (e3) wholly outside: allowed;
+#   (f) a path with a space, an escaped quote and a letter outside ASCII: refused, and the refusal names it;
+#   (g) a file whose TEXT holds `"file_path": "/elsewhere"` or `"Path"`: judged by the file it changes, also in Claude's own message; (g2) an object of the message with a key of that name, at another depth: the same;
+#   (h) a message cut off, inside a string or between two values, one that names no file, an agent the table lacks: allowed, one line on stderr, a mark under the git directory;
+#   (i) CLAUDE_PROJECT_DIR of another project, inherited from the session that started this agent: not read.
+# =============================================================================
+case_an_edit_with_no_hat_is_refused_under_codex_and_antigravity_in_their_own_form() {
+  cf_reset
+  local r p w e
+  [ -x "$REAL_REPO_ROOT/scripts/hooks/agent-message.sh" ] || { cf "scripts/hooks/agent-message.sh is not in the shipped tree or not executable"; finish "an edit with no hat is refused under Codex and Antigravity, in each one's own form"; return; }
+  _am_setup; w="$SB_WORK"
+  for r in jq awk; do
+    AM_ENV=""; [ "$r" = jq ] || AM_ENV="KIT_JSON_NO_JQ=1"
+    rm -f "$AM_HAT"
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit)"; _am_refused "a-antigravity/$r" antigravity
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit-sub)"; _am_refused "sub/$r" antigravity
+    case "$AM_OUT" in *"you are a dispatched leg"*) : ;; *) cf "(sub/$r) a sub-agent is told to write the hat file" ;; esac
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit | sed 's|"Path":|"TargetFile":|')"; _am_refused "a-target/$r" antigravity
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c1 '*** Begin Patch\n*** Add File: notes/one.txt\n+one\n*** End Patch')"; _am_refused "a-codex/$r" codex
+    _am claude require-role.sh <<< "{\"session_id\":\"s\",\"cwd\":\"$w\",\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"$w/x.txt\"}}"; _am_refused "a-claude/$r" claude
+    p="*** Begin Patch\\n*** Add File: $SB_TMP/out.txt\\n+x\\n"
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c2 "$p*** Update File: README.md\\n@@\\n-a\\n+b\\n*** End Patch")"; _am_refused "d/$r" codex
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c3 "*** Begin Patch\\n*** Update File: $SB_TMP/out.txt\\n*** Move to: in.txt\\n*** End Patch")"; _am_refused "e/$r" codex
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c4 "$p  *** Delete File: README.md\\r\\n*** End Patch")"; _am_refused "e2/$r" codex
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c5 "$p*** End Patch")"; _am_allowed "e3/$r" codex
+    e='notes/a b \"q\" \u00e9.txt'
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c6 "*** Begin Patch\\n*** Add File: $e\\n+x\\n*** End Patch")"; _am_refused "f-codex/$r" codex
+    case "$AM_ERR" in *'notes/a b "q" é.txt'*) : ;; *) cf "(f-codex/$r) the refusal does not name the file: $(printf '%s' "$AM_ERR" | grep Target)" ;; esac
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit | awk -v e="$(printf '%s' "$e" | sed 's/\\/\\\\/g')" '{ i = index($0, "notes/one.txt\"},"); print substr($0, 1, i - 1) e substr($0, i + 13) }')"; _am_refused "f-antigravity/$r" antigravity
+    case "$(printf '%s' "$AM_OUT" | kit_json_get reason)" in *'notes/a b "q" é.txt'*) : ;; *) cf "(f-antigravity/$r) the refusal does not name the file: $(printf '%s' "$AM_OUT" | cut -c1-300)" ;; esac
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit | sed 's|"Content":"one"|"Content":"{\\"Path\\":\\"/elsewhere/x\\"}"|')"; _am_refused "g-antigravity/$r" antigravity
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit | sed 's|"Content":"one"|"Content":"one","Meta":{"Path":"/elsewhere/x"}|; s|"toolCall":|"Path":"/elsewhere/y","toolCall":|')"; _am_refused "g2/$r" antigravity
+    AM_RC=0; AM_ERR="$(printf '{"tool_input":{"content":"\\"file_path\\": \\"/elsewhere/x\\"","file_path":"%s/x.txt"}}' "$w" | env -u CLAUDE_PROJECT_DIR ${AM_ENV:+"$AM_ENV"} "$w/scripts/hooks/require-role.sh" 2>&1)" || AM_RC=$?
+    _am_refused "g-claude/$r" claude
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit | cut -c1-900)"; _am_allowed "h-cut/$r" antigravity unread
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit | sed 's/}$//')"; _am_allowed "h-cut2/$r" antigravity unread
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c7 'no patch')"; _am_allowed "h-nofile/$r" codex unread
+    _am someagent require-role.sh <<< '{}'; _am_allowed "h-agent/$r" someagent unread
+    mkdir -p "$SB_TMP/other/scripts/lib"; cp "$w/scripts/lib/hat-file.sh" "$SB_TMP/other/scripts/lib/"
+    AM_ERR="$(_am_typed_codex PreToolUse apply_patch c8 '*** Begin Patch\n*** Add File: one.txt\n+x\n*** End Patch' | env CLAUDE_PROJECT_DIR="$SB_TMP/other" ${AM_ENV:+"$AM_ENV"} "$w/scripts/hooks/agent-message.sh" codex require-role.sh 2>&1)"; AM_RC=$?
+    _am_refused "i/$r" codex
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c9 "*** Begin Patch\\n*** Add File: $(_sandbox_hat_file)\\n+Dev X\\n*** End Patch")"; _am_allowed "c-codex/$r" codex
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit | sed "s|notes/one.txt\"},|$(_sandbox_hat_file)\"},|")"; _am_allowed "c-antigravity/$r" antigravity
+    printf 'Dev X\n' > "$AM_HAT"
+    _am antigravity require-role.sh <<< "$(_am_recorded pre-edit)"; _am_allowed "b-antigravity/$r" antigravity
+    _am codex require-role.sh <<< "$(_am_typed_codex PreToolUse apply_patch c1 '*** Begin Patch\n*** Add File: notes/one.txt\n+one\n*** End Patch')"; _am_allowed "b-codex/$r" codex
+  done
+  AM_ENV=""
+  finish "an edit with no hat is refused under Codex (typed messages) and Antigravity (recorded ones), in each one's own form, with jq and without: every file a patch names is judged, a key inside a file's text is not a path, and a message that cannot be read is allowed with one line and a mark"
+  teardown
+}
+
+# =============================================================================
+# CASE — A COMMIT UNDER CODEX AND ANTIGRAVITY IS RECORDED TO ITS SESSION AND ITS SUB-AGENT, AND A SUB-AGENT'S START CLEARS NO HAT.
+#   (a) Antigravity's session commits: `main` in the ROOT conversation; (b) its sub-agent: that conversation's id in the same session; (c), (d) the same for Codex; each with jq and without;
+#   (e) Antigravity's session start clears the hat and answers in JSON with the board's report in it; (f) its sub-agent's start keeps the seat's hat and says nothing.
+# =============================================================================
+case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_clears_no_hat() {
+  cf_reset
+  local r n=0 row agent pre post want got sha root="00000001-0000-4000-8000-000000000001" sub="00000002-0000-4000-8000-000000000002"
+  [ -x "$REAL_REPO_ROOT/scripts/hooks/agent-message.sh" ] || { cf "scripts/hooks/agent-message.sh is not in the shipped tree or not executable"; finish "a commit under Codex and Antigravity is recorded to its session and its sub-agent"; return; }
+  _am_setup
+  for r in jq awk; do
+    AM_ENV=""; [ "$r" = jq ] || AM_ENV="KIT_JSON_NO_JQ=1"
+    for row in a b c d; do
+      n=$((n + 1))
+      case "$row" in
+        a) agent=antigravity; pre="$(_am_recorded pre-command)"; post="$(_am_recorded post-command)"; want="agent=main session=$root" ;;
+        b) agent=antigravity; pre="$(_am_recorded pre-command-sub)"; post="$(_am_recorded post-command-sub)"; want="agent=$sub session=$root" ;;
+        c) agent=codex; pre="$(_am_typed_codex PreToolUse Bash "call_$n" 'git commit -m x')"; post="$(_am_typed_codex PostToolUse Bash "call_$n" 'git commit -m x')"; want="agent=main session=codex-s1" ;;
+        d) agent=codex; pre="$(_am_typed_codex PreToolUse Bash "call_$n" 'git commit -m x' codex-leg)"; post="$(_am_typed_codex PostToolUse Bash "call_$n" 'git commit -m x' codex-leg)"; want="agent=codex-leg session=codex-s1" ;;
+      esac
+      _am "$agent" agent-record.sh pre <<< "$pre"; _am_allowed "$row-pre/$r" "$agent"
+      ( cd "$SB_WORK" && _ar_commit "am-$n.txt" "[Dev] $row $r" ) >/dev/null 2>&1
+      _am "$agent" agent-record.sh post <<< "$post"; _am_allowed "$row-post/$r" "$agent"
+      sha="$(git -C "$SB_WORK" rev-parse HEAD)"; got="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent/$sha" 2>/dev/null)"
+      [ "$got" = "$want" ] || cf "($row/$r) the commit is recorded [$got], want [$want]"
+    done
+    printf 'Dev X\n' > "$AM_HAT"
+    _am antigravity session-start.sh <<< "$(_am_recorded start-sub)"; _am_allowed "f/$r" antigravity
+    [ -s "$AM_HAT" ] || cf "(f/$r) a sub-agent's start cleared the hat of the session that started it"
+    _am antigravity session-start.sh <<< "$(_am_recorded start)"
+    [ ! -e "$AM_HAT" ] || cf "(e/$r) a session's start kept the last one's hat"
+    case "$AM_RC:$AM_OUT" in '0:{"injectSteps":[{"systemMessage":{"systemMessage":"'*"cleared the hat"*'"}}]}') : ;; *) cf "(e/$r) the start's report is not in the form Antigravity reads: status $AM_RC [$(printf '%s' "$AM_OUT" | cut -c1-200)]" ;; esac
+    printf '%s' "$AM_OUT" | kit_json_get x >/dev/null || cf "(e/$r) the answer is not whole JSON"
+  done
+  AM_ENV=""
+  finish "a commit under Codex (typed messages) and Antigravity (recorded ones) is recorded to its session and its sub-agent, with jq and without; Antigravity's session start answers in JSON, and its sub-agent's start clears no hat"
+  teardown
+}

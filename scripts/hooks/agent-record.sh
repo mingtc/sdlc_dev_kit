@@ -38,32 +38,10 @@ mode="${1:-}"
 payload="$(cat 2>/dev/null || true)"
 exec >/dev/null 2>&1
 
-# The harness writes JSON, and JSON escapes: `\/` for a slash, `\uXXXX` for a character outside ASCII. A value read
-# without decoding names no directory, so the hook recorded nothing and said nothing. jq reads the payload when it is
-# there; without it (or when it cannot parse the payload) the field is cut out with sed and decoded by _unescape.
-_unescape() {   # a JSON string body on stdin → the text it stands for (\\ \" \/ \n \r \t and \uXXXX up to U+FFFF)
-  LC_ALL=C awk '
-    function hex(h,  k, d, n) { n = 0; h = tolower(h); for (k = 1; k <= length(h); k++) { d = index("0123456789abcdef", substr(h, k, 1)) - 1; if (d < 0) return 63; n = n * 16 + d } return n }
-    function utf8(n) { if (n < 128) return sprintf("%c", n); if (n < 2048) return sprintf("%c%c", 192 + int(n / 64), 128 + n % 64); return sprintf("%c%c%c", 224 + int(n / 4096), 128 + int(n / 64) % 64, 128 + n % 64) }
-    { s = $0; out = ""
-      while ((i = index(s, "\\")) > 0) {
-        out = out substr(s, 1, i - 1); c = substr(s, i + 1, 1); s = substr(s, i + 2)
-        if (c == "u") { out = out utf8(hex(substr(s, 1, 4))); s = substr(s, 5) }
-        else if (c == "n") out = out "\n"
-        else if (c == "r") out = out "\r"
-        else if (c == "t") out = out "\t"
-        else out = out c
-      }
-      print out s }'
-}
-_field() {   # a top-level JSON string field of the payload, decoded; empty if absent
-  local v=""
-  if command -v jq >/dev/null 2>&1; then
-    v="$(printf '%s' "$payload" | jq -r --arg k "$1" '.[$k] | strings' 2>/dev/null || true)"
-  fi
-  [ -n "$v" ] || v="$(printf '%s' "$payload" | sed -nE "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"(([^\"\\\\]|\\\\.)*)\".*/\\1/p" | _unescape)"
-  printf '%s' "$v"
-}
+# The harness writes JSON, and JSON escapes: `\/` for a slash, `\uXXXX` for a character outside ASCII. A value read without decoding names no directory, so the hook recorded nothing and said nothing: the one reader decodes.
+# shellcheck source=../lib/hook-json.sh
+. "$(dirname "$0")/../lib/hook-json.sh" 2>/dev/null || exit 0
+_field() { printf '%s' "$payload" | kit_json_get "$1"; }   # a top-level JSON string field of the payload, decoded; empty if absent
 
 id="$(_field tool_use_id)"
 cwd="$(_field cwd)"

@@ -146,7 +146,7 @@ declared, never that it was the right one. (The one **warning** a mismatching su
 > One implementation, not the definition.
 
 - `scripts/hooks/require-role.sh` — KIT-CLASS: KIT. The pre-mutation gate, with the
-  allow-first, fail-open behaviour above. It reads the declaration only in the checkout the session
+  allow-first, fail-open behaviour above. `agent-message.sh` beside it hands it Codex's and Antigravity's edits and answers in their form; one it cannot read is allowed with a line on stderr and a mark. It reads the declaration only in the checkout the session
   started in (`CLAUDE_PROJECT_DIR`): a session started in the main checkout declares there, even to
   edit a linked worktree.
 - `scripts/githooks/pre-commit` — KIT-CLASS: KIT. The commit gate: it refuses a commit while the
