@@ -96,7 +96,7 @@ QA-verdict commit is the newest trunk commit that changed the card's `## QA Verd
 `main` in one session on both sides is a refusal: one undispatched seat wore both hats. A match in
 the git record (`agent=git session=<lineage key>`, or the harness's own variables) refuses only as § 2 says.
 The refusal's `Next:` line names the way out: a different agent or session re-walks the AC and
-commits a changed table on the trunk, and that session lands it under the role's hat (a dispatched agent's: the command is re-run).
+commits a changed table on the trunk, and that session lands it under the role's hat (a dispatched agent's, or a slice's: the command is re-run).
 
 `finish-pr.sh` also refuses, with rule id `qa-verdict-seat-hat`, a verdict whose commit is recorded
 `agent=main` (a session's own thread: this session's or another's, which the record cannot tell apart)
