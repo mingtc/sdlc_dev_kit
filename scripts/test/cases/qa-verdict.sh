@@ -1287,6 +1287,9 @@ case_qa_gate_fence_rule_shapes() {
   [ "$flags" = "1 1 1 " ] || cf "(r) a heading after an unclosed fence is not flagged as inside it: flags '$flags', want '1 1 1 '"
   flags="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "\`\`\`\`" "\`\`\`" "## Out of Scope" "\`\`\`" "\`\`\`\`" "## Activity" | _qav_fence_flags | tr "\n" " "' _ "$REAL_SCRIPTS" 2>&1)"
   [ "$flags" = "1 1 1 1 1 0 " ] || cf "(s) a heading inside a longer outer fence is not flagged as inside it: flags '$flags', want '1 1 1 1 1 0 '"
+  # a '>' line that ends an item, and the item's fence with it, is read again as a quote, so it opens a fence there
+  flags="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "- \`\`\`" "> \`\`\`" "> x" "> \`\`\`" "after" | _qav_fence_flags | tr "\n" " "' _ "$REAL_SCRIPTS" 2>&1)"
+  [ "$flags" = "1 1 1 1 0 " ] || cf "(y) the fence in a quote that ends an item's fence is not read: flags '$flags', want '1 1 1 1 0 '"
   # (t) a fence inside an AC's item, deeper than three spaces, hides what it holds from the stray check
   local st
   for shape in item-four item-five item-tab deep-nested ten-item quote-fence; do
@@ -3314,7 +3317,12 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # stays hidden (div-comment-code-hidden); and a paragraph there is still open below the item that ends the comment, so a
 # '</pre>' continues it and opens no block (item-comment-lazy-para). A '>' line inside an HTML block no quote holds is text of the block, not a blank
 # line (div-comment-quote-line, table-quote-line), unless it is indented less than the item that holds the block, which it
-# ends (item-table-quote). The controls hide AC9: a paragraph's
+# ends (item-table-quote). A lazy '===' or '--' is text of the item's paragraph, not its underline, so the item goes on and a tab
+# line below it opens a fence there (item-lazy-setext, item-lazy-dashes; left open, item-lazy-setext-open; in a quote,
+# quote-item-lazy-setext); one in the item is an underline (code-under-item-setext, a control), and one outside the paragraph's quote is text of it
+# (code-quote-lazy-setext). A '>' line that ends an item, and
+# with it the item's fence or HTML block, is read again as the quote it is, so a fence it holds opens there
+# (item-fence-quote-fence, item-div-quote-fence, item-pre-quote-fence). The controls hide AC9: a paragraph's
 # continuation, one past a bare '*' (an empty item cannot interrupt a paragraph), a lazy quote line, a line in a
 # '<div>' block, a paragraph in an item, a '<!DOCTYPE>' inside a '<div>', which ends nothing, a '<div>' in a quote and
 # one in an item, and an item a lazy line keeps (its comment is an HTML block). Each fixture is read three ways, the id
@@ -3333,7 +3341,9 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 # that hid every bullet below it and was reported unclosed (fence-in-div-then-comment; comment-leaves-fence, red before
 # the HTML-block rules were written too); a comment's lines past its '<div>' were read for its close alone, so the closer
 # of a fence there opened one (div-comment-fence) and a fence nothing closes was missed (div-comment-open-fence);
-# a '>' line ended an HTML block no quote holds, so a '```' below it opened a fence (table-quote-line).
+# a '>' line ended an HTML block no quote holds, so a '```' below it opened a fence (table-quote-line); a lazy '===' ended its
+# item (the item-lazy-* and quote-item-lazy-setext shapes) or its quote's paragraph (code-quote-lazy-setext); a '>' line that ends an item's fence was not read as a quote
+# (item-fence-quote-fence), nor one that ends an item's HTML block (the two item-*-quote-fence shapes).
 # =============================================================================
 _comment_shape() {
   case "$1" in
@@ -3415,6 +3425,15 @@ _comment_shape() {
     div-comment-para-tag) printf '%s\n' '## Acceptance Criteria' '<div>' '<!-- note' '' 'text' '<br>' '```' '-->' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     div-comment-code-hidden) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' '' '<div>' '<!-- note' '' '    AC9 hidden' '-->' ;;
     item-comment-lazy-para) printf '%s\n' '## Acceptance Criteria' '- x' '' '  <table>' '  <!-- open' '' '  - nested' '</pre>' '<!-- b' '' '  ```' '-->' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    item-lazy-setext) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '===' $'\t```' $'\tAC9 in the fence' $'\t```' '- AC2 noted' ;;
+    item-lazy-dashes) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '--' $'\t```' $'\tAC9 in the fence' $'\t```' '- AC2 noted' ;;
+    item-lazy-setext-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '===' $'\t```' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    quote-item-lazy-setext) printf '%s\n' '## Acceptance Criteria' '> - [ ] AC1 — x' '> ===' $'>\t```' '> - [ ] AC2 — y' '' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    code-under-item-setext) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '  ===' '      <!-- AC2 noted -->' ;;
+    code-quote-lazy-setext) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> x' '===' '>     <!-- AC9 hidden -->' '' '- AC2 noted' ;;
+    item-fence-quote-fence) printf '%s\n' '## Acceptance Criteria' '- ```' '> ```' '> - [ ] AC9 — in the fence' '> ```' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    item-div-quote-fence) printf '%s\n' '## Acceptance Criteria' '- <div>' '> ```' '> - [ ] AC9 — in the fence' '> ```' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
+    item-pre-quote-fence) printf '%s\n' '## Acceptance Criteria' '- <pre>' '> ```' '> - [ ] AC9 — in the fence' '> ```' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
     comment-leaves-fence) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- c --> ```' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
   esac
 }
@@ -3435,6 +3454,7 @@ _comment_shape_ids() {
     fence-in-div-then-comment|comment-leaves-fence|div-comment-fence|div-comment-second-div) echo "AC1 AC2" ;;
     div-comment-code-tag|div-comment-quote-line|table-quote-line|div-comment-fence-holds-close|div-comment-code-hidden|item-comment-lazy-para) echo "AC1 AC2" ;;
     div-comment-open-fence|div-comment-para-tag|item-table-quote) echo "" ;;
+    item-lazy-setext|item-lazy-dashes|item-lazy-setext-open|quote-item-lazy-setext|code-under-item-setext|code-quote-lazy-setext|item-fence-quote-fence|item-div-quote-fence|item-pre-quote-fence) echo "AC1 AC2" ;;
     two-opens) echo "AC1 AC2 AC3" ;;
   esac
 }
@@ -3454,19 +3474,22 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
                code-after-item-open-comment code-after-ordered-open-comment code-after-quoted-open-comment \
                fence-in-div-then-comment comment-leaves-fence div-comment-fence div-comment-second-div div-comment-open-fence \
                div-comment-code-tag div-comment-quote-line table-quote-line item-table-quote \
-               div-comment-fence-holds-close div-comment-para-tag div-comment-code-hidden item-comment-lazy-para; do
+               div-comment-fence-holds-close div-comment-para-tag div-comment-code-hidden item-comment-lazy-para \
+               item-lazy-setext item-lazy-dashes item-lazy-setext-open quote-item-lazy-setext code-under-item-setext code-quote-lazy-setext \
+               item-fence-quote-fence item-div-quote-fence item-pre-quote-fence; do
     want="$(_comment_shape_ids "$shape")"
     body="$(_comment_shape "$shape")"
     got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
     [ "$got" = "$want" ] || cf "($shape) the population reads '$got': want '$want'"
     then="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids_then "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
     [ "$then" = "$got" ] || cf "($shape) the freeze reads '$then' and the population '$got': they must agree"
-    ul=""; case "$shape" in div-comment-open-fence) ul_want=5 ;; div-comment-para-tag) ul_want=7 ;; item-table-quote) ul_want=6 ;; *) ul_want="" ;; esac
+    ul=""; case "$shape" in div-comment-open-fence) ul_want=5 ;; div-comment-para-tag) ul_want=7 ;; item-table-quote) ul_want=6 ;;
+      item-lazy-setext-open|quote-item-lazy-setext) ul_want="4 5" ;; item-fence-quote-fence) ul_want="2 3" ;; *) ul_want="" ;; esac
     case "$ul_want" in ?*)
       ul="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1)"
       [ "$ul" = "$ul_want" ] || cf "($shape) the fence nothing closes is reported at '$ul': want '$ul_want'" ;;
     esac
-    case "$shape" in fence-in-comment|fence-in-div-then-comment|comment-leaves-fence|div-comment-fence|div-comment-second-div|div-comment-code-tag|div-comment-quote-line|table-quote-line|div-comment-fence-holds-close|div-comment-code-hidden|item-comment-lazy-para)
+    case "$shape" in fence-in-comment|fence-in-div-then-comment|comment-leaves-fence|div-comment-fence|div-comment-second-div|div-comment-code-tag|div-comment-quote-line|table-quote-line|div-comment-fence-holds-close|div-comment-code-hidden|item-comment-lazy-para|item-lazy-setext|item-lazy-dashes|item-div-quote-fence|item-pre-quote-fence)
       ul="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1)"
       [ -z "$ul" ] || cf "($shape) a fence-shaped line no reader opens a fence at is reported unclosed at '$ul'" ;;
     esac
@@ -3475,7 +3498,7 @@ case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
     want_act="$want"; case "$shape" in block-unclosed|indent-3-opens) want_act="" ;; esac   # the block comment above '## Activity' hides it whole
     [ "$act" = "$want_act" ] || cf "($shape) the Activity reader sees '$act': the population has '$want_act'"
   done
-  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, a comment closes at '--!>' too, a comment in indented code is kept as code while one a paragraph or an HTML block holds is still cut, an item's own line, an empty item, a setext '-', a lazy line, a '<!--' on an item's own line and an HTML block's quote and item are read as CommonMark reads them, the fences skipped and reported unclosed are the cut's own, and the population, the freeze and the Activity reader give one answer"
+  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, a comment closes at '--!>' too, a comment in indented code is kept as code while one a paragraph or an HTML block holds is still cut, an item's own line, an empty item, a setext '-', a lazy line, a '<!--' on an item's own line and an HTML block's quote and item are read as CommonMark reads them, a lazy '===' ends no item and a '>' line that ends an item's fence or HTML block opens its own, the fences skipped and reported unclosed are the cut's own, and the population, the freeze and the Activity reader give one answer"
 }
 
 # =============================================================================

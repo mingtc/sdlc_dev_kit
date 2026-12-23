@@ -2301,6 +2301,44 @@ case_the_freeze_compares_an_ac_between_two_html_blocks_that_each_hold_a_fence_sh
   teardown
 }
 
+# =============================================================================
+# CASE — A LAZY '===' ENDS NO ITEM, AND A '>' LINE THAT ENDS ONE IS A QUOTE, FOR THE FREEZE. Operand: kit_ac_drift_check, as in
+# the cases above. A tab line below a lazy '===' (or '--') opens a fence in the AC's item, which the next item ends:
+#   (a) three quoted ACs, a '===' and a fence under the first two, AC2 reworded and uncited: refused, the fence unclosed. Read at
+#       the quote's own level, the first fence holds AC2 and the second closes it, so nothing is unclosed and the change lands;
+#   (b) one such fence in an AC's item, no quote: refused as unclosed;  (c) the fence closed in the item, unchanged: lands;
+#   (d) (c) with a line in the fence changed: refused naming AC1.
+# A '>' line that ends an item:
+#   (e) the item holds a '<div>', the quote a fence with a draft of AC1; the real AC1 below, reworded: refused naming AC1;
+#   (f) (e) unchanged: lands;  (g) the item holds a fence: refused as unclosed, its own fence being one.
+# RED FIRST: (a) and (b) land; where the '>' line does not end the '<div>', the draft is counted, and (e) and (f) are refused as two
+# lines sharing AC1.
+# =============================================================================
+case_the_freeze_reads_a_fence_below_a_lazy_underline_and_one_in_a_quote_that_ends_an_item() {
+  cf_reset
+  make_sandbox
+  local q c d out
+  q=$'\n> ===\n>\t```\n'
+  c=$'\n===\n\t```\n\tnpm test\n\t```\n'
+  d=$'- <div>\n> ```\n> - [ ] AC1 — draft\n> ```\n\n'
+  out="$(_ac_run "> - [ ] AC1 — one$q> - [ ] AC2 — real a$q> - [ ] AC3 — three" "> - [ ] AC1 — one$q> - [ ] AC2 — real b$q> - [ ] AC3 — three" - yes)"
+  _ac_want a "$out" 1 "has a code fence that opens on line"
+  out="$(_ac_run $'- [ ] AC1 — one\n===\n\t```\n- [ ] AC2 — two' $'- [ ] AC1 — one\n===\n\t```\n- [ ] AC2 — two' - yes)"
+  _ac_want b "$out" 1 "has a code fence that opens on line"
+  out="$(_ac_run "- [ ] AC1 — one$c- [ ] AC2 — two" "- [ ] AC1 — one$c- [ ] AC2 — two" - yes)"
+  _ac_want c "$out" 0
+  out="$(_ac_run "- [ ] AC1 — one$c- [ ] AC2 — two" "- [ ] AC1 — one${c/npm test/npm run all}- [ ] AC2 — two" - yes)"
+  _ac_want d "$out" 1 "of its own: AC1"
+  out="$(_ac_run "$d- [ ] AC1 — real a" "$d- [ ] AC1 — real b" - yes)"
+  _ac_want e "$out" 1 "of its own: AC1"
+  out="$(_ac_run "$d- [ ] AC1 — real a" "$d- [ ] AC1 — real a" - yes)"
+  _ac_want f "$out" 0
+  out="$(_ac_run "${d/<div>/\`\`\`}- [ ] AC1 — real a" "${d/<div>/\`\`\`}- [ ] AC1 — real b" - yes)"
+  _ac_want g "$out" 1 "has a code fence that opens on line"
+  finish "the freeze reads the fence a tab line opens below a lazy '===' in an AC's item, refuses it when the next item ends it, compares the item when it closes, and reads a quote that ends an item's HTML block or fence as a quote"
+  teardown
+}
+
 # _forks_midwork_entry <id> <slug> <entry-id> <forks-value> — the card is picked up, its branch is cut,
 # and only then does a ruling naming the card land on the trunk, published; the card's trunk copy gets
 # <forks-value>. The branch never holds the entry and is not merged with the trunk.
