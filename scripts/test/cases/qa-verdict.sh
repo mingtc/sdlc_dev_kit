@@ -103,7 +103,7 @@ case_finish_pr_qa_verdict_evidence_missing_refuses() {
 #   (h) move-issue.sh <id> qa_complete on a direct-to-trunk card with the three defects: refused once, naming all three, one record,
 #       the card still in dev_complete/;
 #   (i) read-verdict.sh's deferred-landing note, on dev_complete/ cards whose first class is qa-verdict-pointer-unresolved: withheld
-#       beside a missing quote (a real defect), given beside a quote not found (both deferred);
+#       beside a missing quote (a real defect), given beside a quote not found (both deferred, their lines on the card's branch);
 #   (j) a refuse.sh with no kit_refuse_flush: the collected table fails closed (exit 1, a plain Error), never returns 0;
 #   (k) kit_refuse_flush prints its head as text, a % in it as itself; (l) a call that refuses at once removes the collector's file.
 # =============================================================================
@@ -116,18 +116,26 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
   seed_issue dev_complete "$id" three chore "Three defects in one table" "feature/$id-work"
   f="$SB_WORK/progress/dev_complete/$id-three.md"
   seed_issue dev_complete "$idm" direct chore "Three defects in one table"
-  seed_issue dev_complete "$idr" real chore "A deferred pointer beside a real defect" "n/a"
-  seed_issue dev_complete "$idd" deferred chore "Two deferred pointers" "n/a"
-  # (i)'s plants: AC2 a pointer past the file's end (unresolved, the first class), AC3 a missing quote (real) or a quote not on its line (deferred)
-  for x in "$idr-real|| AC3 | PASS | test | ARCHIVE.md:1 |" "$idd-deferred|| AC3 | PASS | test | ARCHIVE.md:1 \"this text is on no line of that file\" |"; do
-    KIT_R="${x#*|}" perl -0pi -e 's/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n- [ ] AC3 — the third behaviour holds.\n/; s/^(\| AC1 \| PASS \| test \|[^\n]*\|)$/$1\n| AC2 | PASS | test | ARCHIVE.md:99999 "a line past the end of the file" |\n$ENV{KIT_R}/m' "$SB_WORK/progress/dev_complete/${x%%|*}.md"
-    grep -qF '| AC2 | PASS | test | ARCHIVE.md:99999' "$SB_WORK/progress/dev_complete/${x%%|*}.md" || _fixture_die "${FUNCNAME[0]}: (i)'s rows were not planted in ${x%%|*}"
+  seed_issue dev_complete "$idr" real chore "A deferred pointer beside a real defect" "feature/$idr-work"
+  seed_issue dev_complete "$idd" deferred chore "Two deferred pointers" "feature/$idd-work"
+  # (i)'s plants: AC2 a pointer past the end of the trunk's file (unresolved, the first class), AC3 a missing quote (real) or a quote not on the trunk's line
+  # (deferred). Each card's branch holds the lines cited.
+  for x in "$idr-real|| AC3 | PASS | test | ARCHIVE.md:1 |" "$idd-deferred|| AC3 | PASS | test | ARCHIVE.md:1 \"this text is on the branch alone\" |"; do
+    KIT_R="${x#*|}" perl -0pi -e 's/(- \[ \] AC1 — [^\n]*\n)/$1- [ ] AC2 — the second behaviour holds.\n- [ ] AC3 — the third behaviour holds.\n/; s/^(\| AC1 \| PASS \| test \|[^\n]*\|)$/$1\n| AC2 | PASS | test | ARCHIVE.md:999 "a line past the end of the file" |\n$ENV{KIT_R}/m' "$SB_WORK/progress/dev_complete/${x%%|*}.md"
+    grep -qF '| AC2 | PASS | test | ARCHIVE.md:999' "$SB_WORK/progress/dev_complete/${x%%|*}.md" || _fixture_die "${FUNCNAME[0]}: (i)'s rows were not planted in ${x%%|*}"
   done
   seed_issue qa_complete "$idg" asked chore "A question to a human, and no shadow-check row" "n/a"
   perl -0pi -e 's/^(\| AC1 \| )PASS( \| test \|[^\n]*\|)$/${1}HUMAN_NEEDED${2}/m; s/^\| shadow-check \|[^\n]*\n//m' "$SB_WORK/progress/qa_complete/$idg-asked.md"
   grep -qF '| AC1 | HUMAN_NEEDED |' "$SB_WORK/progress/qa_complete/$idg-asked.md" && ! grep -q '^| shadow-check |' "$SB_WORK/progress/qa_complete/$idg-asked.md" \
     || _fixture_die "${FUNCNAME[0]}: the HUMAN_NEEDED card was not planted"
   publish_sandbox
+  for x in "$idr" "$idd"; do
+    git -C "$SB_WORK" checkout -q -b "feature/$x-work" "$SB_TRUNK" >/dev/null 2>&1
+    awk 'NR == 1 { print $0 " this text is on the branch alone"; next } { print } END { for (i = NR + 1; i < 999; i++) print "pad " i; print "a line past the end of the file" }' "$SB_WORK/ARCHIVE.md" > "$SB_TMP/archive"
+    cat "$SB_TMP/archive" > "$SB_WORK/ARCHIVE.md"; echo "a real change" > "$SB_WORK/CHANGE-$x.txt"; git -C "$SB_WORK" add ARCHIVE.md "CHANGE-$x.txt"
+    sbcommit -q -m "[Dev] $x: the change and the lines its rows cite" >/dev/null 2>&1 && [ "$(git -C "$SB_WORK" show "HEAD:ARCHIVE.md" | sed -n 999p)" = "a line past the end of the file" ] || _fixture_die "${FUNCNAME[0]}: (i)'s branch of $x was not made"
+    git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  done
   _qvc_gate() {   # <card file> — the gate on it at HEAD; out, rc, and the records in $SB_TMP/qvc-rec-<n>
     n=$((n + 1))
     out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/qvc-rec-$n" bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_check "$@"' _ "$1" "$id" "$SB_WORK" HEAD 2>&1 )"; rc=$?
@@ -183,10 +191,10 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
   # (i) the deferred-landing note: withheld beside a real defect, given when every class is a deferred one
   out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idr" 2>&1 )"; rc=$?
   case "$out" in *"has 2 problems: qa-verdict-pointer-unresolved, qa-verdict-quote-missing."*) : ;; *) cf "(i) the real-defect card is not refused for an unresolved pointer and a missing quote: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$out" in *"A deferred landing's evidence"*) cf "(i) the deferred-landing note is given beside a missing quote, a real defect" ;; esac
+  case "$out" in *"expected until the landing merges"*) cf "(i) the deferred-landing note is given beside a missing quote, a real defect" ;; esac
   out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$idd" 2>&1 )"; rc=$?
   case "$out" in *"has 2 problems: qa-verdict-pointer-unresolved, qa-verdict-quote-not-found."*) : ;; *) cf "(i) the deferred card is not refused for an unresolved pointer and a quote not found: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$out" in *"A deferred landing's evidence"*) : ;; *) cf "(i) the deferred-landing note is withheld when both classes are deferred ones" ;; esac
+  case "$out" in *"expected until the landing merges"*) : ;; *) cf "(i) the deferred-landing note is withheld when both classes are deferred ones and the branch holds the lines" ;; esac
 
   # (h) move-issue.sh qa_complete on a direct-to-trunk card with the three defects
   _qvc_plant3 "$SB_WORK/progress/dev_complete/$idm-direct.md" "progress/dev_complete/$idm-direct.md"
