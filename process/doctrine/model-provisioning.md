@@ -132,9 +132,9 @@ spelled as the ladder's rows spell them.
 
 - **Never used at all:** what the orchestrator's § "Model & effort contract" fixes for every project, and
   `<any further tier/effort combination your project has decided is waste>`.
-- **Needs sign-off to exceed:** `<the ceiling>`, and **whose** sign-off.
+- **Needs sign-off to exceed:** the ceiling, and **whose** sign-off, both written in `process/MODELS.md`.
   **THIS IS THE SANCTION GATE:** workers are capped by what the project has sanctioned, not by the
-  model the seat happens to run, which would cap them by accident. **If this blank is unfilled, the
+  model the seat happens to run, which would cap them by accident. **If that file names no ceiling, the
   ceiling is the tier the seat is running: never provision a worker above it.** Once written, the
   sanctioned ceiling governs and the seat's class is not a ceiling. A project that fills this in is
   choosing something better; one that has not is not left ungoverned.

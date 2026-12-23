@@ -21,7 +21,7 @@
 # it: ambiguous, so the landing refused it. Where the two calls are two SESSIONS the git record settles
 # it: githooks/post-commit wrote refs/kit-agent-git/<sha> inside the committing call, before any post
 # runs, keyed by the committer's lineage (kit_agent_lineage_key) with every stable ancestor's key beneath
-# it (`lineage=` lines), and this hook has a lineage of its own, the same session process. A post whose own
+# it (`lineage=` lines; a commit made with KIT_SESSION_ID has its key as a `key=` line), and this hook has a lineage of its own, the same session process. A post whose own
 # key is stable skips a commit whose git record holds a stable key when its own is none of the record's
 # keys. So a commit this session made through a long-lived program (a `make` older than ten minutes, whose
 # key is the identity) is still claimed: the session's key is on its lineage. Anything less certain claims
@@ -112,7 +112,7 @@ case "$mode" in
           case "$line" in
             "agent=git session=$own"|"lineage=$own") return 1 ;;
             "agent=git session=unstable") ;;
-            "agent=git session="?*) other=0 ;;
+            "agent=git session="?*|"key="?*) other=0 ;;
           esac
         done <<< "$body"
         return "$other"

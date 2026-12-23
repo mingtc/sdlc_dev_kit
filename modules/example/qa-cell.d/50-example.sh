@@ -8,5 +8,5 @@ case "$path" in
          echo "$2: the note $path is not at the landed revision." ;;
   *)     echo "$2: an example-note pointer names a file under dev/, and '$path' is not." ;;
 esac
-echo "Next: commit the note on the card's branch under dev/evidence/$1/ and point the row at it."
+echo "Next: have the card's Dev commit the note on its branch under dev/evidence/$1/ (never QA: a QA commit there makes QA an author of the branch, and the landing refuses its verdict), then point the row at it."
 exit 3   # exit-class: internal — the check contract's refusal status; the gate turns it into its own refusal
