@@ -134,11 +134,11 @@ to change and making every change self-recording.
   (`role-not-on-trunk`) with landing the declaration on the trunk as the next act, or, when the sync was offline and the trunk could not be read, with `role-trunk-unread` and reconnecting as the next act. A role the operator's checkout lacks and the trunk declares is refused at the first check, whose `Next:` also says to merge the trunk into the branch (or run from the trunk), because `git pull` does nothing on a feature branch; `archive.sh`, `finish-pr.sh`, `subtask.sh` and `register-commit.sh` refuse it the same way. Those four ask the trunk's set after the sync and before any write (`register-commit.sh` after laying its paths over the worktree, so a call that carries the declaration lands, and it puts the worktree back when it refuses).
 - The target container does not exist ⇒ refuse **before** moving anything.
 - A move into the hand-off state (`dev_complete`) of a card whose `forks:` field the landing's own check
-  would refuse ⇒ refuse with that check's refusal, from the same reader, before moving anything. The
+  would refuse, or that still carries the card template's own text ([`landing-gate.md`](landing-gate.md) § 3) ⇒ refuse with that check's refusal, from the same reader, before moving anything. The
   author meets the rule at hand-off, not the reviewer at the landing; the landing keeps its check.
 - A move into the reviewed state (`qa_complete`) of a card whose `## QA Verdict` table the landing's own
   check would refuse ⇒ refuse with that check's refusal, from the same reader, read on the publication
-  area's copy of the card at the trunk tip, before moving anything. The move also runs the landing's
+  area's copy of the card at the trunk tip, before moving anything. The move also reads QA's mutant files for their format (`landing-gate.md` § 3) and runs the landing's
   AC-drift check: an AC bullet whose text changed after the card left `todo/` needs `[decision: D-NN]`
   on that bullet (skipped for the landing script's own move, below). A card that skips the landing script
   (direct to the trunk, or squash-merged by hand) is judged here; a table that exists only in an

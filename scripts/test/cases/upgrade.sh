@@ -2348,7 +2348,8 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   [ "$rc" -eq 0 ] || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: kit-init exited $rc: $(printf '%s' "$out" | tail -5 | tr '\n' '|')"
   sandbox_hat_declare
   # SEED's day-one blanks, each in the shape arm [g] reads.
-  perl -i -pe 'BEGIN{$c=0} $o=/<!--/; $x=/-->/; unless($c||$o){ s{<([a-z][^<>]*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $c=1 if $o&&!$x; $c=0 if $x;' "$SB_WORK/PROJECT.md"
+  # Read as one text: [g] counts a blank wrapped over lines too.
+  perl -0777 -i -pe '@p = split /(<!--.*?-->)/s; for my $q (@p) { next if $q =~ /^<!--/; $q =~ s{<([a-z](?:[^<>\n]|\n(?![ \t]*\n))*)>}{ $1 =~ m{://} ? "<$1>" : "FIXTURE" }ge } $_ = join "", @p;' "$SB_WORK/PROJECT.md"
   # The question channel as a graduated project declares it: a directory. The generic fill makes it one file, which a
   # released line has an upgrader migrate off, so it would fail here on a fixture no correctly adopted tree matches.
   perl -i -pe 's{^(- \*\*Their channel:\*\* )`FIXTURE`}{$1`dev/questions/`}' "$SB_WORK/PROJECT.md"
@@ -2385,6 +2386,204 @@ $rows
 VERIFY_ROWS
   [ "$got" -gt 0 ] || _fixture_die "case_every_shipped_verify_line_passes_on_a_graduated_tree: no Verify: line was read, so a pass would say nothing"
   [ "$got" -eq "$want" ] || cf "the notes and the history carry $want Verify: line(s) and notes_items read $got: a line it does not read is never run at --finish"
+  finish "$L"
+  teardown
+}
+
+# _vl_row <line> <want: 0 or 1> <row's name> [<text the output must hold>] — runs a Verify: line as `--finish` does (its own bash, the project's root, no stdin) and reports a wrong status or a missing text; VL_OUT is its output.
+_vl_row() {
+  local rc=0
+  VL_OUT="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR -u CLAUDE_PROJECT_DIR bash -c "$1" </dev/null 2>&1 )" || rc=$?
+  [ "$rc" -eq "$2" ] || cf "$3: exit $rc, want $2: $(printf '%s' "$VL_OUT" | tr '\n' '|' | cut -c1-250)"
+  [ -z "${4:-}" ] || case "$VL_OUT" in *"$4"*) ;; *) cf "$3: the output does not say '$4': $(printf '%s' "$VL_OUT" | tr '\n' '|' | cut -c1-250)" ;; esac
+}
+
+# =============================================================================
+# CASE — THE Verify: LINE FOR A RECORD A QA VERDICT CITES READS THE PROJECT'S OWN REMOTE, AND AGREES WITH THE LANDING.
+# `--finish` refuses while the line fails, so on a project whose publication remote is not named origin (KWT_REMOTE) a line that reads origin refuses a
+# sound upgrade and prints a route that cannot work. Each state on origin and on upstream:
+#   (a) a dev_complete/ card whose cited record is on the trunk: 0;  (b) a card whose record only its branch holds: 1, naming it and the command that reads as the landing does;
+#   (c) the same card, its branch on the remote only: 1; and (h) the route it prints (never an artifact row, which is read at the trunk too), run: 0;
+#   (i) a slice in progress/subtasks/<parent>/dev_complete/ whose record only its branch holds: 1, naming the slice;
+#   (d) upstream, KWT_REMOTE not exported: 1, naming KWT_REMOTE;  (e) upstream, its trunk never fetched: 1, and the printed route, run, clears it;  (f) no remote at all: 0;
+#   (g) it leaves no progress record in the project.
+# =============================================================================
+case_the_cited_record_verify_line_reads_the_projects_own_remote() {
+  cf_reset
+  local L="the Verify: line for a record a QA Verdict cites exits 0 when the record is on the trunk and 1 when only the branch holds it, with the remote named origin or upstream, and its route for an unknown trunk works"
+  [ -n "$(notes_files)" ] || { skp_lived "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local line item="- **Commit to the trunk every record an in-flight card" ok="$SB_PREFIX-771" bad="$SB_PREFIX-772" id c r route slice
+  line="$(notes_verify_line "$item")" || line=""
+  if [ -z "$line" ]; then
+    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "neither the notes nor the history carries the item"; return; fi
+    cf "(prereq) neither the notes nor the history carries a Verify: line under the item on cited records"; finish "$L"; return
+  fi
+  make_sandbox
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
+  for id in "$ok" "$bad"; do
+    seed_issue dev_complete "$id" rec chore "A card that cites a record" "feature/$id"
+    c="$SB_WORK/progress/dev_complete/$id-rec.md"
+    KIT_ROW="| AC1 | PASS | file:line | dev/evidence/$id/run.txt:1 \"the run printed ten\" |" perl -i -pe 's/^\| AC1 \| PASS \|.*$/$ENV{KIT_ROW}/' "$c"
+    grep -qF "dev/evidence/$id/run.txt:1" "$c" || _fixture_die "${FUNCNAME[0]}: the row of $id was not planted"
+  done
+  slice="$(_seed_subtask "$ok" s1 dev_complete rec "A slice that cites a record" "feature/$ok-s1")"; slice="${slice#"$SB_WORK/"}"
+  KIT_ROW="| AC1 | PASS | file:line | dev/evidence/$ok-s1/run.txt:1 \"the run printed ten\" |" perl -i -pe 's/^\| AC1 \| PASS \|.*$/$ENV{KIT_ROW}/' "$SB_WORK/$slice"
+  grep -qF "dev/evidence/$ok-s1/run.txt:1" "$SB_WORK/$slice" || _fixture_die "${FUNCNAME[0]}: the slice's row was not planted in $slice"
+  mkdir -p "$SB_WORK/dev/evidence/$ok"; printf 'the run printed ten\n' > "$SB_WORK/dev/evidence/$ok/run.txt"
+  publish_sandbox
+  for id in "$ok" "$bad" "$ok-s1"; do
+    git -C "$SB_WORK" checkout -q -b "feature/$id" "$SB_TRUNK" 2>/dev/null
+    mkdir -p "$SB_WORK/dev/evidence/$id"; printf 'the run printed ten\n' > "$SB_WORK/dev/evidence/$id/run.txt"
+    git -C "$SB_WORK" add -A; sbcommit -m "[Dev] $id: the run" --allow-empty --quiet >/dev/null 2>&1
+    git -C "$SB_WORK" push -q origin "feature/$id" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q "$SB_TRUNK" 2>/dev/null
+  done
+  mv "$SB_WORK/progress/dev_complete/$bad-rec.md" "$SB_TMP/bad.md"; mv "$SB_WORK/$slice" "$SB_TMP/slice.md"
+  for r in origin upstream; do
+    [ "$r" = origin ] || git -C "$SB_WORK" remote rename origin upstream >/dev/null 2>&1
+    git -C "$SB_WORK" rev-parse -q --verify "refs/remotes/$r/$SB_TRUNK" >/dev/null || _fixture_die "${FUNCNAME[0]}: $r/$SB_TRUNK does not resolve"
+    c="export KWT_REMOTE=$r; $line"
+    _vl_row "$c" 0 "(a) $r, the record on the trunk"
+    cp "$SB_TMP/bad.md" "$SB_WORK/progress/dev_complete/$bad-rec.md"
+    _vl_row "$c" 1 "(b) $r, the record on the branch only" "$bad"
+    case "$VL_OUT" in *"$ok"*) cf "(b) $r: the line names $ok, whose record is on the trunk" ;; esac
+    case "$VL_OUT" in *artifact*) cf "(h) $r: the line offers an artifact row, which is read at the trunk too: $VL_OUT" ;; esac
+    case "$VL_OUT" in *"read-verdict.sh --branch"*) ;; *) cf "(b) $r: the line does not name the command that reads as the landing does: $VL_OUT" ;; esac
+    git -C "$SB_WORK" branch -q -m "feature/$bad" "aside-$r"
+    _vl_row "$c" 1 "(c) $r, the branch on the remote only" "$bad"
+    git -C "$SB_WORK" branch -q -m "aside-$r" "feature/$bad"; rm -f "$SB_WORK/progress/dev_complete/$bad-rec.md"
+  done
+  # (i) the slice, then (h) the printed route for the card and the slice: each record committed to the trunk and pushed
+  _vl_row "export KWT_REMOTE=upstream; $line" 0 "(i premise) neither the card nor the slice is there"
+  cp "$SB_TMP/slice.md" "$SB_WORK/$slice"
+  _vl_row "export KWT_REMOTE=upstream; $line" 1 "(i) a slice whose record only its branch holds" "$ok-s1"
+  cp "$SB_TMP/bad.md" "$SB_WORK/progress/dev_complete/$bad-rec.md"
+  for id in "$bad" "$ok-s1"; do mkdir -p "$SB_WORK/dev/evidence/$id"; printf 'the run printed ten\n' > "$SB_WORK/dev/evidence/$id/run.txt"; git -C "$SB_WORK" add "dev/evidence/$id"; done
+  sbcommit -m "[QA] the records" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q upstream "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the records were not pushed"
+  _vl_row "export KWT_REMOTE=upstream; $line" 0 "(h) after the printed route"
+  _vl_row "unset KWT_REMOTE; $line" 1 "(d) the remote is upstream and KWT_REMOTE is not exported" "KWT_REMOTE"
+  git -C "$SB_WORK" remote set-head upstream --delete >/dev/null 2>&1; git -C "$SB_WORK" update-ref -d "refs/remotes/upstream/$SB_TRUNK"
+  _vl_row "export KWT_REMOTE=upstream; $line" 1 "(e) upstream's trunk was never fetched"
+  route="$(printf '%s\n' "$VL_OUT" | sed -n 's/.*else \(git fetch .*\) <trunk>;.*/\1/p')"
+  { [ -n "$route" ] && ( cd "$SB_WORK" && bash -c "$route $SB_TRUNK" ) >/dev/null 2>&1; } || cf "(e) the printed route does not run: '$route'"
+  _vl_row "export KWT_REMOTE=upstream; $line" 0 "(e) after the printed route"
+  git -C "$SB_WORK" remote remove upstream
+  _vl_row "unset KWT_REMOTE; $line" 0 "(f) no remote at all"
+  [ -z "$(ls "$SB_WORK/.progress-records" 2>/dev/null)" ] || cf "(g) the line left a progress record in the project"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE Verify: LINES FOR A COPIED UNATTENDED PROFILE ASK FOR WHAT THEIR ITEMS ASK FOR, NO MORE AND NO LESS.
+# Each state is the shipped profile with lines taken out, as .claude/settings.unattended.json:
+#   git mv item: (a) every rule: 0; (b) a listed rule missing beside its Edit deny: 1, naming it; (c) a path the copy denies no Edit of needs no rule: 0; (d) the item's own text lists every rule the line can ask for;
+#   push item: (e) every change made: 0; (f) every push allowed: 1; (g) no `**/scripts/` deny: 1; (h) no qa-gate.sh Edit deny: 1; (i) a guard file whose bare deny was removed: 0;
+#   both: (j) no copy at all: 0.
+# =============================================================================
+case_the_unattended_profile_verify_lines_ask_for_what_their_items_ask() {
+  cf_reset
+  local L="the Verify: lines for a copied unattended profile fail each change their items ask for that the copy lacks, and pass a copy that made them or denies no edit of the path"
+  local ex="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" mv push head f m
+  [ -f "$ex" ] || { skp "$L" ".claude/settings.unattended.json.example is absent from this tree"; return; }
+  [ -n "$(notes_files)" ] || { skp_lived "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  mv="$(notes_verify_line '- **If you keep a copy of the unattended profile, add a `git mv` deny')" || mv=""
+  push="$(notes_verify_line '- **If you keep a copy of the unattended profile, narrow its push rule')" || push=""
+  if [ -z "$mv" ] || [ -z "$push" ]; then
+    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "neither the notes nor the history carries both items"; return; fi
+    cf "(prereq) a profile item carries no Verify: line"; finish "$L"; return
+  fi
+  make_sandbox; mkdir -p "$SB_WORK/.claude"; f="$SB_WORK/.claude/settings.unattended.json"
+  _vl_row "$mv" 0 "(j) git mv item, no copy"; _vl_row "$push" 0 "(j) push item, no copy"
+  cp "$ex" "$f"
+  _vl_row "$mv" 0 "(a) the shipped profile"; _vl_row "$push" 0 "(e) the shipped profile"
+  grep -vF '"Bash(git mv *scripts/lib/qa-gate.sh*)"' "$ex" > "$f"
+  _vl_row "$mv" 1 "(b) no git mv deny of qa-gate.sh" 'Bash(git mv *scripts/lib/qa-gate.sh*)'
+  _vl_row "$push" 1 "(h) no git mv deny of qa-gate.sh" 'Bash(git mv *scripts/lib/qa-gate.sh*)'
+  grep -vF '"Bash(git mv *scripts/hooks/*)"' "$ex" > "$f"; _vl_row "$mv" 1 "(b) no git mv deny of the hooks" 'Bash(git mv *scripts/hooks/*)'
+  grep -vE '"(Edit\(\./|Bash\(git mv \*)\.env' "$ex" > "$f"; _vl_row "$mv" 0 "(c) neither an Edit deny nor a git mv deny of the .env files"
+  head="$(notes_item_head '- **If you keep a copy of the unattended profile, add a `git mv` deny')"
+  while IFS= read -r m; do
+    case "$head" in *"$m"*) ;; *) cf "(d) the item's text does not list $m, a rule the shipped profile holds" ;; esac
+  done <<EOF
+$(grep -o '"Bash(git mv \*[^"]*)"' "$ex")
+EOF
+  sed 's|"Bash(git push origin feature/\*)"|"Bash(git push:*)"|' "$ex" > "$f"; grep -qF '"Bash(git push:*)"' "$f" || _fixture_die "${FUNCNAME[0]}: the wide push rule was not planted"
+  _vl_row "$push" 1 "(f) every push allowed" "every push"
+  grep -vF '"Edit(**/scripts/' "$ex" > "$f"; _vl_row "$push" 1 "(g) no guard file denied at any depth" 'Edit(**/scripts/'
+  grep -vF '"Edit(scripts/lib/qa-gate.sh)"' "$ex" > "$f"; _vl_row "$push" 1 "(h) no Edit deny of qa-gate.sh" 'Edit(scripts/lib/qa-gate.sh)'
+  grep -vE '"(Edit\((\*\*/)?|Bash\(git mv \*)scripts/config\.sh' "$ex" > "$f"
+  _vl_row "$push" 0 "(i) config.sh left editable"; _vl_row "$mv" 0 "(i) config.sh left editable, git mv item"
+  perl -i -pe 's|^(\s*)"allow": \[|$1"ask": [ "Edit(scripts/config.sh)", "Edit(scripts/hooks/**)" ],\n$1"allow": [|' "$f"; grep -qF '"ask": [ "Edit(scripts/config.sh)"' "$f" || _fixture_die "${FUNCNAME[0]}: the ask list was not planted"
+  _vl_row "$push" 0 "(k) config.sh under ask, not deny"; _vl_row "$mv" 0 "(k) config.sh under ask, git mv item"
+  perl -0pe 's|"Edit\(scripts/lib/qa-gate\.sh\)",\s*||; s|"allow": \[|"allow": [\n      "Edit(scripts/lib/qa-gate.sh)",|' "$ex" > "$f"
+  _vl_row "$push" 1 "(l) the Edit rule of qa-gate.sh under allow, not deny" 'Edit(scripts/lib/qa-gate.sh)'
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE Verify: LINES FOR THE QUESTION CHANNEL AND THE GATES TABLE PASS A PROJECT WITH NOTHING TO DO.
+#   channel: (a) a line that names no path (`DECLARED NONE`, `none`, `n/a`, a chat room, a URL): 0;  (b) a directory, here, with a trailing /, or a path not here that has no extension: 0;  (c) one file, there or not yet: 1, and --split is offered only for
+#   a file that exists;  (d) a line offering two directories, and a directory with a space in its name: 1;  (e) a file in the directory holding two questions: 1, holding one: 0;
+#   gates: (f) a one-line table, a `GATES+=` block and an ordinary row whose command holds a `|`: 1, each refused by verify.sh too;  (g) a sound row whose trailing comment holds one, a comment line holding one, and the
+#   empty table: 0.
+# =============================================================================
+case_the_channel_and_gates_verify_lines_pass_a_project_with_nothing_to_do() {
+  cf_reset
+  local L="the Verify: lines for the question channel and the GATES table exit 1 on a one-file channel, a file of several questions and a gate command holding a |, however the table is laid out, and 0 on a channel that names no path and a | in a comment"
+  local chan gates row c want out rc v
+  [ -n "$(notes_files)" ] || { skp_lived "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  chan="$(notes_verify_line "- **If \`PROJECT.md\`'s question channel names one file")" || chan=""
+  gates="$(notes_verify_line "- **Move any gate command in \`scripts/verify.sh\`'s \`GATES\` table")" || gates=""
+  if [ -z "$chan" ] || [ -z "$gates" ]; then
+    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "neither the notes nor the history carries both items"; return; fi
+    cf "(prereq) the channel item or the GATES item carries no Verify: line"; finish "$L"; return
+  fi
+  make_sandbox; mkdir -p "$SB_WORK/dev/here" "$SB_WORK/dev/two"; printf '# Question from Dev\n' > "$SB_WORK/dev/here/q.md"; cp "$SB_WORK/dev/here/q.md" "$SB_WORK/dev/old.md"
+  printf '# Question from Dev\n\n# Question from QA\n' > "$SB_WORK/dev/two/q.md"
+  while IFS='~' read -r want c; do
+    printf -- '- **Their channel:** %s\n' "$c" > "$SB_WORK/PROJECT.md"
+    _vl_row "$chan" "$want" "(channel) '$c'"
+    case "$VL_OUT" in *--split*) case "$c" in *old.md*|*two*) ;; *) cf "(channel) '$c': the line offers to split a file that does not exist: $VL_OUT" ;; esac ;; esac
+  done <<'EOF'
+0~DECLARED NONE
+0~none
+0~n/a
+0~Slack #dev
+0~https://chat.example.com/dev
+0~Slack/Teams
+0~github.com/acme/app/issues
+0~
+0~`dev/questions/`, one file per question
+0~`dev/here`
+0~[`dev/here/`](dev/here/), e-mail/Slack
+1~`dev/here/` or `dev/two/`
+1~`dev/my questions/`
+1~`dev/old.md`
+1~`dev/new.md`
+1~`QUESTIONS.md`
+0~`dev/questions`
+1~`dev/two/`
+EOF
+  v="$SB_WORK/scripts/verify.sh"; cp "$v" "$SB_TMP/verify.asis"
+  _vl_row "$gates" 0 "(g) the empty table"
+  while IFS='~' read -r want row; do
+    TABLE="$(printf "$row")" awk '/^GATES=\($/ { print ENVIRON["TABLE"]; skip = 1; next } skip && /^\)/ { skip = 0; next } !skip' "$SB_TMP/verify.asis" > "$v"
+    rc=0; out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec" bash scripts/verify.sh 2>&1 )" || rc=$?
+    case "$want:$out" in 1:*"carries shell syntax"*|0:*) ;; *) cf "(premise) verify.sh does not refuse the table '$row': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+    [ "$want" = 1 ] || [ "$rc" -eq 0 ] || cf "(premise) verify.sh does not pass the table '$row' (exit $rc)"
+    _vl_row "$gates" "$want" "(gates) $row"
+  done <<'EOF'
+1~GATES=("unit|core|echo ok | false")
+1~GATES=(\n  "unit|core|echo ok | false"\n)
+1~declare -a GATES=(\n  "unit|core|echo ok | false"\n)
+1~  GATES=(\n  "unit|core|echo ok | false"\n)
+1~GATES=(\n  "unit|core|true"\n)\nGATES+=(\n  "lint|core|echo ok | false"\n)
+0~GATES=(\n  "unit|core|true"   # was: pytest | tee log\n)
+0~GATES=(\n  # "old|core|echo ok | false"\n  "unit|core|true"\n)
+0~GATES=("unit|core|true")
+EOF
   finish "$L"
   teardown
 }

@@ -32,8 +32,9 @@ You are acting as the QA Engineer. After the adapter's Session start:
    awaiting review, what is recently done, what bugs are already filed.
    (Older shipped work lives in progress/done/.)
 3. Read each issue file in progress/dev_complete/ I plan to review (id, prd,
-   stories, AC), its PRD at requirements/PRD-NNN-*.md, and Dev's handoff notes
-   in the issue file: the issue file IS the handoff record, and there is no
+   stories, AC), its PRD stories as prd_at: pins them, and as much of Dev's
+   handoff notes as qa.md's review workflow, step 1, allows before the
+   verdict: the issue file IS the handoff record, and there is no
    PR/MR object to fetch, view, or approve.
 4. Check out the work branch (qa.md's review workflow, step 2).
 

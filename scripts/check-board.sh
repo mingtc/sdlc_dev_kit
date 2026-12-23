@@ -47,8 +47,7 @@
 #       that cell is unfilled, with what scripts/set-models.sh last wrote; and a line counting the
 #       ladder rows still `<fill in>` (advisory).
 #   (t) answered, not reconciled — a question file in the project's question channel that carries an
-#       `**Answer` block below its own `**To answer:**` line and that no register line has named since
-#       the answer, with the card it parks; and one whose answer this checkout holds but the trunk does not (advisory).
+#       answer (process/contracts/ask.md § 5a) that no register line has named since, with the card it parks; and one whose answer this checkout holds but the trunk does not (advisory).
 #   (u) unquoted card titles that are not valid plain YAML — a `title:` holding `: ` or ` #`, ending
 #       in `:`, or starting with a YAML indicator (advisory; never part of a landing's property check).
 #   (v) scripts/ against process/KIT-MANIFEST — a listed file missing from the trunk, and a script the
@@ -75,7 +74,7 @@
 # PRESENTATION (process/contracts/drift-report.md § 4 item 6): by default the findings print first and
 # the arms that found nothing fold into one named line; --full prints every arm in the order below, with
 # each one's count and source, and alone walks a register's history (arm (q)). Both end on the same
-# verdict line.
+# verdict line. --branch [<ref>] prints, in place of the report, what a landing of <ref> would refuse (--help).
 # Callers: the SessionStart hook (scripts/hooks/session-start.sh); release.sh gate (d) and
 # kit-init.sh self-check (3), which both key on its verdict line; a human at session close.
 # Exit 0 whatever it finds (drift is in the output, not the exit status); 2 on a usage error.
@@ -115,7 +114,7 @@ for _a in "$@"; do
       echo "CORPUS_FILE (arm [p]'s manifest), and CLAUDE_PROJECT_DIR (the project root, followed only"
       echo "when this script sits in no git repository; otherwise the report is about its own)."
       echo ""
-      echo "Informational by convention: it exits 0 whatever it finds (2 only for an unknown option), because drift belongs in the"
+      echo "Informational by convention: it exits 0 whatever it finds (2 only for a usage error), because drift belongs in the"
       echo "output and not in the exit status. Read-only — it inspects files and the repository's"
       echo "status, and never mutates."
       exit 0 ;;
@@ -706,7 +705,7 @@ drift=0
 echo "── check-board.sh — board-drift report @ $(date +%Y-%m-%dT%H:%M:%S)"
 echo "   repo: $REPO_ROOT"
 git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-  || echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read nothing. Make one with git init (process/SEED.md step 1)."
+  || echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read this folder's files only: nothing about a trunk, a branch or a commit was read. Make one with git init (process/SEED.md step 1)."
 echo "   $(cb_src)"
 if [ "$CB_SRC_KIND" = "ref" ]; then
   echo "   (not fetched — this is the last known state of $CB_REF; refresh with: git fetch $CB_REMOTE $CB_TRUNK)"
@@ -1736,7 +1735,8 @@ else
   #     most real blanks in the shipped sheet sit inside them.
   # Limits: an adopter's own lone `<input.csv>` span still counts (the lone-span hint names it and
   # its two rewrites, since an adopted tree holds no pristine copy of the sheet to tell its blanks by); `<host>:<port>` in one span
-  # does not; a span wrapped across lines is not seen as one.
+  # does not. A blank wrapped over lines is one blank, as far as its paragraph, list item or quote goes
+  # (a blank line, a heading, a table row, a fence or a new item ends it); one wrapped past that is not seen.
   g_pm="$CB_TREE/PROJECT.md"
   g_fill_state=""
   if [ ! -f "$g_pm" ]; then
@@ -1778,6 +1778,17 @@ else
         }
         return out rest
       }
+      # A paragraph, a list item, a quote, a heading or a table row is read as one line, since a blank and a code span may
+      # each be wrapped inside it, and neither runs past its end.
+      function flush() { if (open) print spans(joined); open = 0; joined = "" }
+      function emit(line,   one) {
+        one = (line ~ /^[ \t]*#+[ \t]/ || line ~ /^[ \t]*[|]/)
+        if (one || line ~ /^[ \t]*$/ || line ~ /^[ \t]*([-*+]|[0-9]+[.)])[ \t]/ || (line ~ /^ ? ? ?>/) != quoted) flush()
+        if (open && quoted) sub(/^ ? ? ?>[ \t]?/, "", line)
+        else if (!open) quoted = (line ~ /^ ? ? ?>/)
+        joined = open ? joined " " line : line; open = 1
+        if (one) flush()
+      }
       # FENCES ARE MATCHED BY SHAPE, NEVER TOGGLED. An opener: up to 3 spaces, then 3+ of one
       # char; a backtick opener whose info string holds a backtick is an inline span instead.
       # A closer: the SAME char, AT LEAST as long, nothing after it. Anything else inside is code.
@@ -1813,12 +1824,12 @@ else
         }
         if (wasinc && !left) next
         if (fence) { if (fence_close(line)) fence = 0; else held[++nh] = line; next }
-        if (fence_open(line)) { fence = 1; nh = 0; next }
-        print spans(line)
+        if (fence_open(line)) { flush(); fence = 1; nh = 0; next }
+        emit(line)
       }
       # A FENCE STILL OPEN AT END OF FILE HIDES NOTHING: its lines are read as prose, so a
       # blank after a broken fence still counts. The error runs toward a red, never a clean.
-      END { if (fence) for (k = 1; k <= nh; k++) print spans(held[k])
+      END { if (fence) for (k = 1; k <= nh; k++) emit(held[k]); flush()
       }' "$g_pm" 2>/dev/null)" && g_read=ok || g_read=""
     # An unread sheet is not a clean one: the count is taken only from a reading that completed.
     g_blanks="$(printf '%s\n' "$g_text" | grep -oE '<[a-z][^<>]*>' | grep -v '://' | wc -l | tr -d ' ')"
@@ -2021,7 +2032,7 @@ else
   fi
 
   # (g2d) `principal:`, in PROJECT.md — read the same way scripts/ask.sh reads it: the ONE
-  # shared reader, lib/pm-field.sh's kit_pm_field (a backtick span after the marker if there is
+  # shared reader, lib/pm-field.sh's kit_pm_field (the backtick span the value opens with if there is
   # one, else the rest of the line with Markdown emphasis stripped — a natural fill with no
   # backticks is not unfilled), and judged blank by that same file's kit_pm_blank — the ONE
   # blank test, so this arm and ask.sh can never disagree. `"nobody"` is PROJECT.md's own
@@ -2689,8 +2700,8 @@ echo
 echo "[n] kit-feedback line (reports only — a missing line is reported, never refused, and never changes the verdict below unless it could not run) — $(cb_src):"
 n_set=""
 cb_rd_begin
-[ -f "$CB_TREE/PROJECT.md" ] && n_set="$(cb_awk 'match($0, /^[[:space:]]*[-*][[:space:]]*`?kit-feedback:[[:space:]]*[A-Za-z]+/) {
-    v = substr($0, RSTART, RLENGTH); sub(/.*kit-feedback:[[:space:]]*/, "", v); print v; exit }' "$CB_TREE/PROJECT.md" 2>/dev/null || true)"
+[ -f "$CB_TREE/PROJECT.md" ] && n_set="$(cb_awk 'match($0, /^[[:space:]]*[-*+][[:space:]]*[`"*_]*kit-feedback[`"*_]*:[`"*_[:space:]]*[A-Za-z]+/) {
+    v = substr($0, RSTART, RLENGTH); sub(/.*:[^A-Za-z]*/, "", v); print tolower(v); exit }' "$CB_TREE/PROJECT.md" 2>/dev/null || true)"
 if cb_rd_dead; then
   cb_rd_say "      "
 else
@@ -2986,9 +2997,9 @@ $t_regs
 T_CITES
     return 1
   }
-  # t_parks <file> [P<n>]: the cards its `**Parks card:**` lines above `**Question:**` park on that point (every line, with no point given), comma-joined.
+  # t_parks <file, or - for stdin> [P<n>]: the cards its `**Parks card:**` lines above `**Question:**` park on that point (every line, with no point given), comma-joined.
   t_parks() {
-    tr -d '\r' < "$1" | LC_ALL=C awk -v k="${2:-}" '/^\*\*Question:\*\*/ { exit } /^\*\*Parks card:\*\*/ { s = $0; sub(/^\*\*Parks card:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s)
+    { if [ "$1" = - ]; then cat; else cat -- "$1"; fi; } | tr -d '\r' | LC_ALL=C awk -v k="${2:-}" '/^\*\*Question:\*\*/ { exit } /^\*\*Parks card:\*\*/ { s = $0; sub(/^\*\*Parks card:\*\*[ \t]*/, "", s); sub(/[ \t]+$/, "", s)
       c = s; sub(/[ \t].*/, "", c); r = substr(s, length(c) + 1); gsub(/^[ \t]+/, "", r)
       if (k == "" || r == "" || r == "(" k ")") o = o (o == "" ? "" : ", ") (k == "" || r != "(" k ")" && r != "" ? s : c) } END { print o }'
   }
@@ -3112,9 +3123,22 @@ T_ANSC
         if [ -n "$(git -C "$REPO_ROOT" status --porcelain -- "$t_rel" 2>/dev/null)" ]; then t_state="uncommitted"
         else t_state="committed on a branch other than $CB_TRUNK"; fi
       else continue; fi
+      t_blob="$t_wt_blob"; [ "$t_state" != "committed, unpushed" ] || t_blob="$t_lref_blob"
       CB_RD_WHAT="the Parks card of $t_rel"
       t_card="$(printf '%s\n' "$t_wt_blob$t_lref_blob" | cb_awk '/^\*\*Parks card:\*\*/ { sub(/^\*\*Parks card:\*\*[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }')" || t_card="unread: its reader failed"
       CB_RD_WHAT=""
+      # A v2 question parks a card on a point: the cards named are those of the points answered here and not on the trunk.
+      if printf '%s\n' "$t_blob" | t_v2; then
+        t_card=""
+        while IFS= read -r t_pt; do
+          [ -n "$t_pt" ] || continue
+          case $'\n'"$t_rset"$'\n' in *$'\n'"$t_pt"$'\n'*) continue ;; esac
+          t_card="${t_card:+$t_card, }$(printf '%s\n' "$t_blob" | t_parks - "$t_pt")"
+        done <<T_PTL
+$(printf '%s\n' "$t_blob" | t_aset)
+T_PTL
+        t_card="$(printf '%s\n' "$t_card" | awk '{ n = split($0, c, ", "); for (i = 1; i <= n; i++) if (c[i] != "" && !s[c[i]]++) o = o (o == "" ? "" : ", ") c[i]; print o }')"
+      fi
       echo "      ⚠ $t_rel — card: ${t_card:-no card named} — answered but not on $CB_REF ($t_state)"
       t_local=$((t_local + 1))
       [ "$t_state" = "committed, unpushed" ] && t_local_push=1 || t_local_land=1
@@ -3288,9 +3312,13 @@ else
   else
     cb_rd_begin
     # the row's command: ./scripts/run-it.sh when any code span of its second cell names it (the template's shape,
-    # `<run command>`; unattended: `./scripts/run-it.sh`), else the cell's first code span
-    w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t]*Run it[ \t]*$/ { c = $3; f = ""
+    # `<run command>`; unattended: `./scripts/run-it.sh`), else the cell's first code span, else the cell's own words
+    # up to a semicolon or a parenthesis. The label may be bold. "None" and "N/A", in a span or not, are none.
+    w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t*_]*Run it[ \t*_]*$/ { c = $3; f = ""; b = c
+      gsub(/[*]/, "", b); sub(/[;(].*$/, "", b); gsub(/^[ \t_]+/, "", b); gsub(/[ \t_]+$/, "", b)
       while (match(c, /`[^`]+`/)) { s = substr(c, RSTART + 1, RLENGTH - 2); c = substr(c, RSTART + RLENGTH); if (f == "") f = s; if (s == "./scripts/run-it.sh") { f = s; break } }
+      if (f == "") f = b
+      if (tolower(f) ~ /^(none|n\/a|-|—)([^A-Za-z0-9].*)?$/) f = "none"
       print f; exit }' "$CB_TREE/PROJECT.md")"
     # w_allows <command>: prints yes when an allow rule of the profile covers it (an awk that exits non-zero is a failed reader)
     w_allows() {

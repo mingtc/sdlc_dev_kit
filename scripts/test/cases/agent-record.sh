@@ -1397,7 +1397,13 @@ case_a_newline_in_unchecked_is_refused_before_anything_moves() {
   [ "$rc" -eq 1 ] || cf "(b) a newline in --unchecked: subtask.sh move exited $rc, want 1: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
   grep -q 'refusal=unchecked-holds-newline' "$SB_TMP/rec-nl2"/*.tsv 2>/dev/null || cf "(b) no progress record carries refusal=unchecked-holds-newline"
   origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s1-work.md" || cf "(b) the slice left dev_complete/"
-  finish "a newline in --unchecked is refused at parse time (unchecked-holds-newline, exit 1) by finish-pr.sh and subtask.sh move, with nothing moved and no code on the trunk"
+  # (c) a target that reads no --unchecked: refused, never dropped without a word; (control) the same move without it is made
+  rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-nl3" ./scripts/subtask.sh move "${p}-s1" in_progress --unchecked "legacy card" 2>&1 )" || rc=$?
+  { [ "$rc" -eq 1 ] && grep -q 'refusal=unchecked-wrong-target' "$SB_TMP/rec-nl3"/*.tsv 2>/dev/null; } || cf "(c) --unchecked on a move to in_progress was not refused unchecked-wrong-target (exit $rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
+  origin_has_path "progress/subtasks/${p}/dev_complete/${p}-s1-work.md" || cf "(c) the slice left dev_complete/"
+  rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-nl4" ./scripts/subtask.sh move "${p}-s1" in_progress 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) (control) the same move without --unchecked exited $rc: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)"
+  finish "--unchecked is refused on a slice's move to any target but qa_complete, and a newline in --unchecked is refused at parse time (unchecked-holds-newline, exit 1) by finish-pr.sh and subtask.sh move, with nothing moved and no code on the trunk"
   teardown
 }
 

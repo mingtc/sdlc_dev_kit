@@ -1,10 +1,10 @@
-<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B.1 is Claude Code's own MECHANISM (travels); § B.2 is the fill-in ladder. -->
+<!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B.1 is Claude Code's own MECHANISM (travels); § B.2 is the ladder's fill-in riders. -->
 # Model-provisioning doctrine — the ladder, not habit
 
 **KIT-CLASS: KIT.** § A states the **PATTERN** a project adopts. § B.1 states the **MECHANISM** —
 how the ladder is actually set in the Claude Code harness, which travels as written because it is a
-fact about the harness rather than about any project. § B.2 is the **ladder table itself**, which is
-one project's calibration and is therefore a blank you fill.
+fact about the harness rather than about any project. § B.2 is **your project's calibration**:
+the ladder's rows, filled in `process/MODELS.md`, and its riders.
 
 ## A. The pattern (this is the transferable part)
 
@@ -52,7 +52,7 @@ one project's calibration and is therefore a blank you fill.
    pressure. *(Stated with [`subagent-control.md`](subagent-control.md) § A.2, which is where the
    briefing side of this rule lives.)*
 
-**How to adopt:** copy the points above, then write your own § B.2 — one table, work class by
+**How to adopt:** copy the points above, then fill `process/MODELS.md` — one table, work class by
 work class, ratified by whoever owns the budget. Do **not** copy a table from another project; a
 ladder is calibrated to one workload, one price sheet and one date.
 
@@ -90,7 +90,7 @@ ladder is calibrated to one workload, one price sheet and one date.
 
 Per-spawn effort on the spawn tool may or may not exist in the harness you are running.
 **Do not take this sheet's word for it either way — check the spawn tool's own parameter list, and
-write what you find into your § B.2 with the date you checked.**
+write what you find into `process/MODELS.md` with the date you checked.**
 
 5. **Every place a model is actually set, derived rather than counted:**
    ```sh
@@ -107,29 +107,17 @@ write what you find into your § B.2 with the date you checked.**
 
 ---
 
-## B.2 Your project's ladder — **fill this in**
+## B.2 Your project's ladder — **filled in `process/MODELS.md`**
 
-> **PROJECT INSTANCE.** The table below is a **shape with blanks**, not a default. Fill it, have it
-> ratified by whoever owns the budget, date the ratification, and cite it from the role docs
-> (§ A.4). An unratified ladder is a habit with a table. **Fill your project's copy
-> (`process/MODELS.md`, under `.claude/roles/orchestrator.md` § Model & effort contract) with `scripts/set-models.sh
-> --class <class> --model <id> --effort <tier>`** (or `--all` for one pair across every class), so
-> the row you ratify and the pin it governs are written in the same act.
-
-| Role / work class | Model tier | Effort |
-|---|---|---|
-| **Orchestrator / coordination** | `<tier>` | `<effort>` |
-| **Refactorer** | `<tier>` | `<effort>` |
-| **Spec mint (PM hat)** | `<tier>` | `<effort>` |
-| **Spike / probe** | `<tier>` | `<effort>` |
-| **Implementer (Dev)** | `<tier>` | `<default>`; `<higher>` for `<the class that earns it>`; `<ceiling>` **only by sign-off** |
-| **Reviewer (QA)** | `<tier>` | `<default>`; `<higher>` for `<the class that earns it>` |
-| **XS / mechanical (any role)** | `<cheaper tier>` | `<effort>` |
-| **Cleanup / classifier** | `<tier>` | `<effort>` |
+> **PROJECT INSTANCE.** The rows are that file's (§ A.4), blank as shipped and no default. **Fill them with
+> `scripts/set-models.sh --class <class> --model <id> --effort <tier>`** (or `--all` for one pair across every
+> class), so the row you ratify and the pin it governs are written in the same act. Have the table ratified by
+> whoever owns the budget and date the ratification: an unratified ladder is a habit with a table.
 
 **Standing riders — write yours, and keep the third one verbatim:**
 
-- **Never used at all:** `<the tier/effort combination your project has decided is waste>`.
+- **Never used at all:** what the orchestrator's § "Model & effort contract" fixes for every project, and
+  `<any further tier/effort combination your project has decided is waste>`.
 - **Needs sign-off to exceed:** `<the ceiling>`, and **whose** sign-off.
   **THIS IS THE SANCTION GATE:** workers are capped by what the project has sanctioned, not by the
   model the seat happens to run, which would cap them by accident. **If this blank is unfilled, the

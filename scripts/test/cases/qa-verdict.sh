@@ -1029,8 +1029,8 @@ case_finish_pr_qa_verdict_quote_checks_refuse() {
     || cf "(a) no progress record carries refusal=qa-verdict-quote-missing: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null)"
   printf '%s\n' "$out" | grep -F 'A pipe inside a quote is written' >/dev/null \
     || cf "(a2) the refusal does not say that a pipe inside a quote is written \\|, so a reader whose quote holds one (a Go ||) is told only that a quote is missing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  grep -F 'a pipe inside the quote is written' "$REAL_REPO_ROOT/.claude/templates/ISSUE.template.md" >/dev/null \
-    || cf "(a3) the ISSUE template's QA Verdict section does not say that a pipe inside a quote is written \\|"
+  grep -F 'in the quote a pipe is written' "$REAL_REPO_ROOT/.claude/roles/qa.md" >/dev/null \
+    || cf "(a3) qa.md step 4, which every card template cites, does not say that a pipe inside a quote is written \\|"
 
   # (b) a resolving pointer whose quote is real text, but not present on the cited line — the
   # motivating shape: real-looking, resolves, and does not show the claim. Line 1 is the archive's
@@ -1243,7 +1243,7 @@ _fence_shape_ids() {
     item-unclosed) echo "AC1 AC3" ;;
     quote-fence|quote-open|deep-nested|deep-unclosed|frontmatter|doctest|shell-continue|gt-in-fence|quote-item-open|quote-bare-end) echo "AC1 AC2" ;;
     ten-item) echo "AC1 AC3 AC4" ;;
-    item-fence|item-tilde-open|numbered-fence|item-quote-fence|ten-quote-fence|two-markers|quote-item-fence|item-task-box|item-code-five|item-info-tick) echo "AC1 AC2" ;;
+    item-fence|item-tilde-open|numbered-fence|item-quote-fence|ten-quote-fence|two-markers|quote-item-fence|item-task-box|item-code-five|item-info-tick|item-ends-quote-fence) echo "AC1 AC2" ;;
     hr-dashes|hr-stars|quote-tab-card|quote-tab-body|quote-space-tab|quote-tab-two|marker-tab|quote-bare-gt|quote-blank-deep|quote-bare-same) echo "AC1 AC2" ;;
     quote-blank-hole) echo "AC1 AC2 AC9" ;;
     context-open) echo "" ;;
@@ -2850,6 +2850,18 @@ case_finish_pr_qa_verdict_ruling_is_refused_where_the_channel_is_one_file() {
   for id in "$idq1" "$idq2"; do seed_branch "$id" work "CHANGE$id.txt"; done
   _qvr_refused_one_file q1 "$idq1"
   _qvr_refused_one_file q2 "$idq2"
+  teardown
+  # (r) a line that names two directories names no channel: the row is refused for that, though its file sits in the first of them
+  make_sandbox
+  id="$SB_PREFIX-866"; seed_issue dev_complete "$id" card chore "ruling row $id" "feature/$id-work"
+  mkdir -p "$SB_WORK/dev/questions"
+  printf '# PROJECT.md\n\n- **`principal:`** `owner`\n- **Their channel:** `dev/questions/` or `docs/questions/`\n' > "$SB_WORK/PROJECT.md"
+  _qvr_q "$id" text > "$SB_WORK/dev/questions/a-ask.md"
+  _qva_add_ac2 "$SB_WORK/progress/dev_complete/$id-card.md" ruling "dev/questions/a-ask.md $(git -C "$SB_WORK" hash-object "$SB_WORK/dev/questions/a-ask.md")"
+  publish_sandbox; seed_branch "$id" work "CHANGE$id.txt"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-r" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
+  _qva_refused r "$id" qa-verdict-pointer-unresolved "$out" "$rc" "$SB_TMP/rec-r"
+  case "$out" in *"names no path, or more than one"*) : ;; *) cf "(r) the refusal does not say the channel line names two: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   finish "a ruling row cited from a project whose declared channel is a single file is refused, whichever question of the file is answered and wherever the one appended answer sits (the second question's card is not given the first's answer), with the channel named as one file and a directory channel named as the route"
   teardown
 }
