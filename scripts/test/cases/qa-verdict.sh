@@ -1977,6 +1977,7 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   [ "$_QVP_RC" -eq 0 ] || cf "(c) a doc pointer written as the trunk reads was refused, while read-verdict.sh accepts it (exit $_QVP_RC): $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)"
   _qvt_land "$idd"
   _qvp_refused "(d) a doc pointer written as the stale branch reads, which read-verdict.sh refuses" "$idd" movedtip qa-verdict-quote-not-found
+  case "$(printf '%s' "$_QVP_OUT" | tr -s '\n ' ' ')" in *"any other path at the trunk, else at that revision if the branch changed it"*) : ;; *) cf "(d) the refusal does not say the trunk is read first and the branch's revision only for a file it changed: $(printf '%s' "$_QVP_OUT" | tr '\n' '|' | cut -c1-600)" ;; esac
   case "$_QVP_OUT" in *"it is at docs/guide.md:2 now"*) : ;; *) cf "(d) the refusal does not name the line the quote is at on the trunk: $(printf '%s' "$_QVP_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
   _qvt_land "$ide"
   [ "$_QVP_RC" -eq 0 ] || cf "(e) a code pointer, whose file only the branch holds, was refused (exit $_QVP_RC): $(printf '%s' "$_QVP_OUT" | grep -E 'Error|AC1' | head -3 | tr '\n' '|' | cut -c1-400)"
@@ -1984,6 +1985,7 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _qvt_land "$idf"
   _qvp_refused "(f) a doc neither the trunk nor the branch holds" "$idf" nodoc qa-verdict-pointer-unresolved
   out="$(printf '%s' "$_QVP_OUT" | tr '\n' ' ')"
+  case "$out" in *"any other path at the trunk, else at that revision if the branch changed it"*) : ;; *) cf "(f) the refusal does not say the trunk is read first and the branch's revision only for a file it changed: $(printf '%s' "$out" | cut -c1-900)" ;; esac
   case "$out" in *"does not exist at origin/$SB_TRUNK: docs/nowhere-736.md:1"*) : ;; *) cf "(f) the refusal does not say the doc was read at the trunk: $(printf '%s' "$out" | cut -c1-400)" ;; esac
   case "$out" in *"send the card back to Dev"*) cf "(f) the Next sends a trunk-only record back to Dev: $(printf '%s' "$out" | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-400)" ;; esac
   case "$out" in *"Next:"*"read at the trunk"*"register-commit.sh"*) : ;; *) cf "(f) the Next does not name the trunk route for a record: $(printf '%s' "$out" | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-500)" ;; esac

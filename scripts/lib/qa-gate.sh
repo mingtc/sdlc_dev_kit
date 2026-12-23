@@ -1804,7 +1804,7 @@ kit_qa_verdict_check() {
     kit_refuse 1 qa-verdict-pointer-unresolved \
       "Error: ${issue_id}'s QA Verdict table has row(s) whose evidence pointer does not resolve at the revision it is read at: ${_qav_unresolved}" \
       "       A file:line/path:a-b token must name a file that exists at the revision it is read at (code, a path the trunk's" \
-      "       CODE_GLOBS names, at the revision being landed; any other path at the trunk, or there if the branch changed it), at a line (or range) within its length, or a path:\"name\" whose name occurs once in the file; an artifact row's '<path> <full blob sha>'" \
+      "       CODE_GLOBS names, at the revision being landed; any other path at the trunk, else at that revision if the branch changed it), at a line (or range) within its length, or a path:\"name\" whose name occurs once in the file; an artifact row's '<path> <full blob sha>'" \
       "       must name a file that exists on the trunk with exactly that blob sha. (.claude/roles/qa.md step 4.)${_qav_unres_trunk:+$_qav_hand_why}" \
       "Next: re-read the file each row cites and give the pointer that is actually there at the revision it is read at — a pointer edited to resolve without re-reading is not a fix. ${_qav_where_next}${_qav_artifact_next}${_qav_dir_next}${_qav_name_next}${_qav_num_next}${_qav_word_next}Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
@@ -1836,7 +1836,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has row(s) whose quote is not on the cited line: ${_qav_quote_not_found}" \
       "       The quote (surrounding whitespace normalised) must be a substring of the lines of the" \
       "       path:line/path:a-b it follows, at the revision it is read at (code at the revision being landed, any other path at" \
-      "       the trunk, or there if the branch changed it, when the trunk's CODE_GLOBS is declared). (.claude/roles/qa.md step 4.)${_qav_quote_trunk:+$_qav_hand_why}" \
+      "       the trunk, else at that revision if the branch changed it, when the trunk's CODE_GLOBS is declared). (.claude/roles/qa.md step 4.)${_qav_quote_trunk:+$_qav_hand_why}" \
       "Next: re-read the cited line at the revision it is read at and quote what it says, or cite where the code now is. If the code no longer shows what the AC needs, the row is a FAIL (.claude/roles/qa.md § Definition of Pass vs Fail), not a re-quote. Otherwise commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
