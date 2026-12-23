@@ -5,31 +5,44 @@
 # scripts/ask.sh and check-board.sh arm [g] both read the `principal:` and channel lines through
 # kit_pm_field, and both judge whether a value is filled through kit_pm_blank, so the two can
 # never disagree about either. The channel's path is read from that line by kit_pm_channel_token,
-# and kit_pm_channel_dir judges whether it is a directory; ask.sh, register-commit.sh and
+# and kit_pm_channel_class judges whether it is a directory (kit_pm_channel_dir over a tree on disk,
+# qa-gate.sh's ruling reader over the trunk); ask.sh, register-commit.sh and
 # check-board.sh's answered-question arm share both, and kit_answer_state reads a question file's
 # answer per point (kit_answer_present is its wrapper), so no two readers of an answer can disagree.
 #
 # kit_pm_field <marker-regex> <file>
 #   Reads the FIRST line in <file> matching <marker-regex> (an awk ERE, the same shape both
 #   callers already passed: `` `principal:` `` or `\*\*Their channel:\*\*` ) and echoes the
-#   value that follows the marker on that line:
-#     - the first backtick-delimited span after the marker, if there is one;
+#   value that follows the marker on that line, with every `<!-- … -->` on it dropped first:
+#     - the backtick-delimited span the value OPENS with, if it opens with one (a span further on
+#       is part of a remark, never the value);
 #     - otherwise the REST OF THE LINE, with leading and trailing Markdown emphasis (`*`, `_`)
 #       and whitespace stripped — a bare fill (`PM`, `nobody`) is read as that text, and a bare
 #       path keeps its own underscores.
+#   One pair of quotes around the whole value is dropped. A span holding a path that is followed by
+#   another path (`a/` or `b/`) is given whole, so kit_pm_channel_token can see that it names two.
 #   Echoes nothing if the marker is not found.
 kit_pm_field() {
   awk -v marker="$1" '
+    function unquote(v,   c) {
+      c = substr(v, 1, 1)
+      if (length(v) >= 2 && (c == "\"" || c == "\047") && substr(v, length(v), 1) == c && index(substr(v, 2, length(v) - 2), c) == 0) v = substr(v, 2, length(v) - 2)
+      return v
+    }
     match($0, marker) {
-      rest = substr($0, RSTART + RLENGTH)
-      if (match(rest, /`[^`]*`/)) {
-        print substr(rest, RSTART + 1, RLENGTH - 2)
-        exit
+      rest = substr($0, RSTART + RLENGTH); v = ""
+      while ((i = index(rest, "<!--")) > 0) {
+        v = v substr(rest, 1, i - 1); rest = substr(rest, i + 4)
+        i = index(rest, "-->"); rest = i ? substr(rest, i + 3) : ""
       }
-      v = rest
+      v = v rest
       gsub(/^[*_ \t]+/, "", v)
-      gsub(/[*_ \t]+$/, "", v)
-      print v
+      gsub(/[*_ \t\r]+$/, "", v)
+      if (match(v, /^`[^`]*`/)) {
+        span = substr(v, 2, RLENGTH - 2); rest = substr(v, RLENGTH + 1)
+        if (!(span ~ /\// && rest ~ /^[ \t]*([,;]|or |and |else |then |also |& |[+] )[^\/]*\//)) v = span
+      }
+      print unquote(v)
       exit
     }' "$2"
 }
@@ -161,38 +174,97 @@ kit_answer_present() {
 }
 
 # kit_pm_channel_token <channel-line-value>
-#   Echoes the channel PATH a channel line (as kit_pm_field extracted it) names. The channel line is
-#   prose ("dev/questions/, one dated file per question"): the FIRST token that looks like a
-#   repo-relative path is the channel, else the line's first word; a trailing comma is dropped, and
-#   a word written in one pair of quotes ("dev/questions/" or 'dev/questions/', as an example is
-#   easily copied) is read as the path inside them. A
-#   trailing `/` means a directory; a bare name is a directory only if it exists (kit_pm_channel_dir),
-#   else a file. scripts/ask.sh (which writes there)
-#   and check-board.sh's answered-question arm (which reads there) both call this, so the two
-#   cannot name different places.
+#   Echoes the channel PATH a channel line (as kit_pm_field extracted it) names, or, where the line
+#   names no one path, the line itself, which kit_pm_channel_class then refuses: a path is never guessed.
+#   PROJECT.md asks for a directory, and people write a remark after it ("dev/questions/, one dated file per
+#   question"), so:
+#     - a value that OPENS with a path names that path, and what follows is a remark, unless what follows
+#       offers a second path ending in `/` ("a/ or b/"): then it names neither. One with a space in it
+#       ("docs/my questions/") is given back whole too;
+#     - a value that opens with other words names the one directory (a path ending in `/`) it holds, else the
+#       one path it holds; with two of them it names neither;
+#     - a value with no path in it names its first word where that word stands alone (or before a comma or a
+#       parenthesis) or ends in .md, .markdown or .txt, and holds no character a path is not read with.
+#   Quotes, backticks, parentheses and closing punctuation around a word are dropped; a URL and `n/a` are no path.
+#   A Markdown link `[text](target)` is read as its target.
+#   scripts/ask.sh (which writes there) and check-board.sh's answered-question arm (which reads there) both call
+#   this, so the two cannot name different places.
 kit_pm_channel_token() {
-  local tok bare
-  bare='function bare(f,    c) { sub(/,$/, "", f); c = substr(f, 1, 1); if (length(f) >= 2 && (c == "\"" || c == q) && substr(f, length(f), 1) == c) f = substr(f, 2, length(f) - 2); return f }'
-  tok="$(printf '%s' "$1" | awk -v q="'" "$bare"' { for (i=1;i<=NF;i++) { f = bare($i); if (f ~ /^[A-Za-z0-9._-]+\/?([A-Za-z0-9._\/-]*)?$/ && f ~ /\//) { print f; exit } } }')"
-  [ -n "$tok" ] || tok="$(printf '%s' "$1" | awk -v q="'" "$bare"' { print bare($1) }')"
-  printf '%s\n' "${tok%,}"
+  printf '%s\n' "$1" | awk '
+    function clean(f) {
+      gsub(/^[`"\047(*]+/, "", f); gsub(/[`"\047)*,;:]+$/, "", f)
+      if (f ~ /[^.]\.$/) f = substr(f, 1, length(f) - 1)
+      gsub(/[`"\047)*]+$/, "", f)
+      return f
+    }
+    function plain(f) { return f !~ /[]<>|?*"`:\\(){}[]/ && f !~ /^[@#]/ }
+    function ispath(f) { return f ~ /\// && plain(f) && tolower(f) != "n/a" }
+    function word(f) { f = tolower(f); return f == "or" || f == "and" || f == "else" || f == "then" || f == "also" || f == "&" || f == "+" }
+    {
+      while (match($0, /\[[^][]*\]\([^() \t]*\)/)) {
+        a = substr($0, RSTART, RLENGTH - 1); sub(/^[^]]*\]\(/, "", a)
+        $0 = substr($0, 1, RSTART - 1) a substr($0, RSTART + RLENGTH)
+      }
+      for (i = 1; i <= NF; i++) c[i] = clean($i)
+      if (ispath(c[1])) {
+        if (c[1] !~ /\/$/ && $0 ~ /^[^(,;:]*\/[`"\047]*([.]?|[ \t]*[(,;].*)$/) { print $0; exit }
+        for (j = 2; j <= NF && word(c[j]); j++) ;
+        if (j <= NF && (j > 2 || $1 ~ /[,;][`"\047)]*$/) && ispath(c[j]) && c[j] ~ /\/$/ && c[j] != c[1]) print $0
+        else print c[1]
+        exit
+      }
+      for (i = 1; i <= NF; i++) if (ispath(c[i]) && !(c[i] in seen)) {
+        seen[c[i]] = 1; np++; p = c[i]
+        if (c[i] ~ /\/$/) { nd++; d = c[i] }
+      }
+      if (nd == 1) print d
+      else if (nd == 0 && np == 1) print p
+      else if (np == 0 && plain(c[1]) && (NF == 1 || $1 ~ /,$/ || $2 ~ /^\(/ || c[1] ~ /\.(md|markdown|txt)$/)) print c[1]
+      else print $0
+      exit
+    }'
+}
+
+# kit_pm_channel_class <token> <tree|blob|"">
+#   The ONE reading of what a channel token is, for every caller; the second word says what the token names where
+#   the caller looks (a directory, a file, or nothing there). Prints the repo-relative path without a trailing `/`
+#   and returns 0 for a directory: a token ending in `/`, one that names a directory, or a path that is not there
+#   yet and has no extension (PROJECT.md asks for a directory). Otherwise prints a reason and returns 2 when it is
+#   one file holding several questions (it names a file, or is not there and ends in .md, .markdown or .txt), or 1
+#   when it names no one path inside the repository.
+kit_pm_channel_class() {
+  local tok="$1" kind="${2:-}" low
+  case "$tok" in ./?*) tok="${tok#./}" ;; esac
+  low="$(printf '%s' "$tok" | tr 'A-Z' 'a-z')"
+  case "$low" in
+    ''|n/a|n/a/|none|nobody) printf 'the question channel (%s) names no path\n' "$tok"; return 1 ;;   # return-class: predicate
+    *[[:space:]]*) printf 'the question channel line (%s) names no path, or more than one, so none is read from it\n' "$tok"; return 1 ;;   # return-class: predicate
+    *[]\[\<\>\|\?\*\"\`\(\)\{\}]*) printf 'the question channel (%s) holds a character no path is read with\n' "$tok"; return 1 ;;   # return-class: predicate
+    /*|..|../*|*/../*|*/..) printf 'the declared channel (%s) is not a path inside the repository\n' "$tok"; return 1 ;;   # return-class: predicate
+    *://*) printf 'the declared channel (%s) is an address, not a path inside the repository\n' "$tok"; return 1 ;;   # return-class: predicate
+    */) printf '%s\n' "${tok%/}"; return 0 ;;
+  esac
+  case "$kind" in tree) printf '%s\n' "$tok"; return 0 ;; esac
+  if [ "$kind" != blob ]; then
+    case "$low" in
+      *.md|*.markdown|*.txt) : ;;
+      *.*|[!/]*) case "$low" in
+          */*) case "${low##*/}" in *.*) : ;; *) printf '%s\n' "$tok"; return 0 ;; esac ;;
+        esac
+        printf 'the question channel (%s) is a name that is not here, and nothing says whether it is a directory\n' "$tok"; return 1 ;;   # return-class: predicate
+    esac
+  fi
+  printf 'the channel (%s) is one file, or a directory that is not here: no answer in it can be tied to one question\n' "$tok"
+  return 2   # return-class: predicate
 }
 
 # kit_pm_channel_dir <root> <token>
-#   The ONE reading of whether a channel token is a directory, for every caller. On a directory it
-#   prints the repo-relative path without a trailing `/` and returns 0: a token ending in `/`, or a
-#   bare token that names an existing directory under <root>. Otherwise it prints a reason on stdout
-#   and returns 1 when the token is not a path inside the repository (absolute, or with `..`), or 2
-#   when it is a file: one file holding several questions.
+#   kit_pm_channel_class over the tree at <root>: prints the repo-relative directory and returns 0, or prints a
+#   reason and returns 1 (no one path inside the repository) or 2 (one file).
 kit_pm_channel_dir() {
-  local root="$1" tok="$2"
-  case "$tok" in
-    /*|..|../*|*/../*|*/..) printf 'the declared channel (%s) is not a path inside the repository\n' "$tok"; return 1 ;;   # return-class: predicate
-    */) printf '%s\n' "${tok%/}"; return 0 ;;
-  esac
-  if [ -d "$root/$tok" ]; then printf '%s\n' "$tok"; return 0; fi
-  printf 'the channel (%s) is one file, or a directory that is not here: no answer in it can be tied to one question\n' "$tok"
-  return 2   # return-class: predicate
+  local kind=""
+  if [ -d "$1/$2" ]; then kind=tree; elif [ -e "$1/$2" ]; then kind=blob; fi
+  kit_pm_channel_class "$2" "$kind"
 }
 
 # kit_pm_blank <value> — status 0 if <value> (as kit_pm_field extracted it) carries no usable

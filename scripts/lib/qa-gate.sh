@@ -935,7 +935,7 @@ WANT_EOF
 # A v2 question (process/contracts/ask.md § 5a) is read by _qav_ruling_v2_events instead of the Parks and Answer reading here.
 # The gate cannot see WHO typed an Answer block (seats land the principal's text); it reads that the question was asked for this card, answered, and committed on the trunk at the blob cited.
 _qav_ruling_events() {
-  local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" kind blk parks mine seen text nq v2out
+  local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" chan_bad="" why wrc kind blk parks mine seen text nq v2out
   local -a toks=()
   ev="$(_qav_artifact_events "$repo" "$trunk" "$id" "$cell")"
   if [ -n "$ev" ]; then printf '%s\n' "$ev"; return 0; fi
@@ -949,13 +949,15 @@ _qav_ruling_events() {
   line="$(kit_pm_field '\\*\\*Their channel:\\*\\*' "$tmp/PROJECT.md")"
   if ! kit_pm_blank "$line"; then
     ctok="$(kit_pm_channel_token "$line")"
-    case "$ctok" in
-      */) chan_dir="${ctok%/}" ;;
-      *) kind="$(git -C "$repo" cat-file -t "${trunk}:${ctok}" 2>/dev/null || true)"; if [ "$kind" = tree ]; then chan_dir="$ctok"; else chan_file="$ctok"; fi ;;
-    esac
+    kind="$(git -C "$repo" cat-file -t "${trunk}:${ctok%/}" 2>/dev/null || true)"
+    wrc=0; why="$(kit_pm_channel_class "$ctok" "$kind")" || wrc=$?
+    case "$wrc" in 0) chan_dir="$why" ;; 2) chan_file="$ctok" ;; *) chan_bad="$why" ;; esac
   fi
   while [ "$i" -lt "$n" ]; do
     path="${toks[i]}"; i=$((i+2))
+    if [ -n "$chan_bad" ]; then
+      printf 'BAD %s\n' "${path} cannot be read as a ruling: ${chan_bad} (PROJECT.md § Who answers when nobody is watching, \"Their channel\"), so no file is one this project's principal was asked in; the project's owner writes the line with one directory, ending in a slash: dev/questions/"; continue
+    fi
     if [ -z "$chan_dir$chan_file" ]; then
       printf 'BAD %s\n' "${path} cannot be read as a ruling: PROJECT.md declares no question channel (§ Who answers when nobody is watching, \"Their channel\"), so no file is one this project's principal was asked in"; continue
     fi
