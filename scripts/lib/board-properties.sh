@@ -690,22 +690,28 @@ _bp_entry_spans() {
 }
 
 # _bp_sentences <id-shape> — stdin, an entry's text. A word and an id near each other are a relationship whatever stops lie between them,
-# as an abbreviation, a quotation, "See D-04." and "This supersedes it." all put some there. Two exceptions, each at a stop before a space and a capital or a mark:
-#   a sentence with a word and an id of its own is read by itself, on a line of its own ("Prices follow D-03. Supersedes D-04.");
+# as an abbreviation, a quotation and "This supersedes it." all put some there. Two exceptions, each at a stop before a space and a capital or a mark:
+#   a sentence with a word and an id of its own, or a citation right after it ("See D-04.", "[decision: D-04]"), is read by itself, on a line of its
+#   own ("Prices follow D-03. Supersedes D-04."); not where the word takes "it" and the id comes later ("This supersedes it, as signed under D-05.");
 #   a sentence with a word and no id loses the word where it is plainly about something else: "The shop reopens on Monday. Its hours follow
-#   D-04." That is an article, a subject and the verb, with no passive, pronoun or rule in it and no citation after it. In doubt it keeps the word.
+#   D-04." That is an article, a subject and the verb, with no passive, pronoun or rule in it. In doubt it keeps the word.
 _bp_sentences() {
   _bp_awk -v shape="$1" '
-    function put(t, rest) {
-      if (tolower(t) !~ /reopen|supersed|overturn/) return t
-      if (t ~ shape) return "\n " t "\n "
-      if (t ~ /^[^A-Za-z]*(The|An?|Our) ([A-Za-z-]+ )+(reopen|supersede|overturn)(s|e?d)?[^A-Za-z]/ && rest !~ ("^[^A-Za-z]*(See |Cf|decision:|" shape "([)]|[^ ]*$))") &&
+    function word(t) { return tolower(t) ~ /reopen|supersed|overturn/ }
+    function put(t) {
+      if (!word(t)) return t
+      if (t ~ shape) return t ~ /(reopen|supersed|overturn)[a-z]* +((it|them)[,.]?|(both|that|here),) +[A-Za-z]/ ? t : "\n " t "\n "
+      if (t ~ /^[^A-Za-z]*(The|An?|Our) ([A-Za-z-]+ )+(reopen|supersede|overturn)(s|e?d)?[^A-Za-z]/ &&
           t !~ /[^A-Za-z](is|are|was|were|be|been|it|this|that|them|both|entry|ruling|rule|decision)[^A-Za-z]/) gsub(/reopen|supersed|overturn/, "-------", t)
       return t
     }
-    { out = " "; s = $0
-      while (match(s, /[.!?][])"*_`]*[[:space:]]+[^a-z0-9]/)) { t = substr(s, 1, RSTART + RLENGTH - 2); s = substr(s, RSTART + RLENGTH - 1); out = out put(t, s) }
-      print out put(s, "") }'
+    { out = " "; t = ""; s = $0
+      while (match(s, /[.!?][])"*_`]*[[:space:]]+[^a-z0-9]/)) {
+        t = t substr(s, 1, RSTART + RLENGTH - 2); s = substr(s, RSTART + RLENGTH - 1)
+        if (word(t) && t !~ shape && s ~ ("^[^A-Za-z]*(See |Cf|Ref|Was |Compare |decision:|" shape "([)]|[^ ]*$))")) continue
+        out = out put(t); t = ""
+      }
+      print out put(t s) }'
 }
 
 # _bp_reopen_pairs <holder-id> <id-shape> <entry body> — one line per reopen relationship the body
@@ -722,8 +728,8 @@ _bp_sentences() {
 _bp_reopen_pairs() {
   local holder="$1" shape="$2" body="$3" frag low w ids id side dir lead rid
   # The entry's own id is masked first, so a fragment that starts at it ("D-05 — reopening D-04" in
-  # D-05's heading) does not swallow the word the cited id needs.
-  body="$(printf '%s\n' "$body" | sed -E "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g" | _bp_sentences "$shape")"
+  # D-05's heading) does not swallow the word the cited id needs. A longer id that ends like one of these (PRD-014) is none.
+  body="$(printf '%s\n' "$body" | sed -E -e "s/[A-Za-z]+${shape}/Another/g" -e "s/(^|[^A-Za-z0-9])${holder}([^0-9]|\$)/\1this entry\2/g" | _bp_sentences "$shape")"
   while IFS= read -r frag; do
     [ -n "$frag" ] || continue
     low="$(printf '%s' "$frag" | tr 'A-Z' 'a-z')"
@@ -789,7 +795,7 @@ _bp_reopen_pairs() {
 # Neither is recorded for a landing.
 # CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a reopen relationship
 # in words the vocabulary does not cover, or more than 60 characters from the id it names; a direction a
-# sentence states some other way than the cues above, or past a stop after a sentence `_bp_sentences` takes to be about something else ("The new hours supersede the old ones. They were in D-04."), or a second id past an abbreviation ("Supersedes D-03 and the U.S. Format of D-04." names D-03); a stamp that is present but false; a Ruling change whose
+# sentence states some other way than the cues above, or past a stop after a sentence `_bp_sentences` takes to be about something else ("The new hours supersede the old ones. They were in D-04."), or a second id past a stop ("Supersedes D-03. Also D-04." names D-03); a stamp that is present but false; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
 kit_bp_register_shape() {

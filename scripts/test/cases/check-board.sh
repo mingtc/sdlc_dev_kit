@@ -1635,9 +1635,20 @@ pair D-21 D-22;|The new rule supersedes the U.S. Format of D-21.
 |The hall reopens in January. D-21 sets its hours.
 pair D-21 D-22;|Prices follow **D-20.** Supersedes D-21.
 pair D-21 D-22;|The new hours supersede the approx. hours of D-21.
+tie D-21 D-22;|D-21 allowed CSV only. This supersedes it for PRD-020.
+pair D-21 D-22;|Supersedes the format PRD-020 was written against. See D-21.
+tie D-21 D-22;|D-21 no longer holds. This entry supersedes it, as the owner signed under D-20.
+tie D-21 D-22;|D-21 no longer holds. This supersedes that, as signed under D-20.
+tie D-21 D-22;|D-21 set the hours. This supersedes it. See D-20 for why.
+pair D-21 D-22;|Prices follow D-20. The clock rule is gone. This supersedes it (D-21).
+pair D-21 D-22;|Prices follow D-20. This supersedes that of D-21.
+pair D-21 D-22;|Prices follow D-20. This supersedes the earlier ruling. [decision: D-21]
+pair D-21 D-22;|The new hours supersede the old ones. Ref: D-21.
+pair D-21 D-22;|The new hours supersede the old ones. Was D-21.
+pair D-21 D-22;|The new hours supersede the old ones. Compare D-21.
 pair D-21 D-22;|Every shop reopens on Monday. Its hours follow D-21.
 ROWS
-  [ "$n" -eq 55 ] || cf "(control) $n rows were read, not 55"
+  [ "$n" -eq 66 ] || cf "(control) $n rows were read, not 66"
   finish "arm (q): 'replace' counts only where it takes a decision id as its object, another word counts across a stop except in a plain sentence about something else, and a real 'replaces D-x' or 'replaced by D-x' still gives its direction"
 }
 
