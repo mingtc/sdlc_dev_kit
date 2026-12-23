@@ -4220,7 +4220,7 @@ case_every_skill_a_role_doc_names_has_a_path_to_its_file() {
   out="$(_skp_check "$REAL_REPO_ROOT")"
   printf '%s\n' "$out" | awk '$1 == "READ" && $2 > 0 && $3 > 0 { ok = 1 } END { exit !ok }' \
     || cf "(instrument) the check read no role doc, or found no skill named in one"
-  printf '%s\n' "$out" | grep -q '^S' && cf "$(printf '%s\n' "$out" | awk '/^S/ { printf "%s%s", sep, $0; sep = "; " }')"
+  printf '%s\n' "$out" | grep '^S' >/dev/null && cf "$(printf '%s\n' "$out" | awk '/^S/ { printf "%s%s", sep, $0; sep = "; " }')"
 
   # Each fixture plants one fault in a copy of the role docs and must draw its own finding, and only the first none.
   fx="$(mktemp -d)"; _scratch_register "$fx"
