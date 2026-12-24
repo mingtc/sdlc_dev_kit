@@ -12,7 +12,7 @@ What you do, once, before the Designer is useful. The checkers need Python 3.9 o
    must match it.
 4. **Fill the Designer's project duties** in `.claude/roles/designer.md`: the canvas and its owner, the design system you start
    from, the breakpoint. Write *"this project declares none"* where it is so.
-5. **If you use Claude Design:** run the Designer in a Claude Code CLI or desktop session signed in with `/login` (artifacts are off by
+5. **If you use Claude Design:** an agent draws on the canvas only in Claude Code signed in to claude.ai, so run the Designer in a CLI or desktop session signed in with `/login` (artifacts are off by
    default in the Agent SDK and with `-p`); the Designer creates the canvas and keeps `CANVAS.md` current. **The Designer authors the
    screens** with the artifact tools and carries nothing to you: you look at the canvas, approve the gates and may change it by hand.
    Two habits matter. To make the Designer act on a comment, use **Send to Claude**: a plain comment was invisible to it (seen on the claude-artifacts server), and a sent one is answered only while a session watches the canvas (the module's `README.md`, which `./scripts/pack.sh unpack design` writes out where the module ships packed). To have a
