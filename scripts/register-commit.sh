@@ -1,21 +1,10 @@
 #!/usr/bin/env bash
 # KIT-CLASS: KIT — ad hoc metadata commits, routed the way move-issue.sh routes board moves. See process/EXTRACTION.md.
-# Land a hand-made metadata edit — a register entry, a PRD, a dev/ record, an issue body's
-# Handoff-to-QA section — on the trunk from WHEREVER your checkout sits, including a linked
-# worktree on a branch of its own. It never commits in your checkout.
-#
-# The code-vs-metadata rule (process/MANUAL.md § The code-vs-metadata rule) sends metadata
-# commits direct to the trunk. This script is that route from a linked worktree that is NOT on the
-# trunk ref: it reads the named paths' CURRENT CONTENT out of your checkout, writes that content
-# into the standing kanban worktree (already synced to the trunk tip), and commits + pushes there,
-# the machinery move-issue.sh uses for a board move, for any metadata path instead of only progress/.
-#
-# YOUR CHECKOUT AFTER A LANDING: in the MAIN checkout, a copy that holds exactly what landed is cleared when the fast-forward
-# follows (the move machinery's kwt__clear_landed_copies, which reads that checkout only, says so in a Note). A copy of a path your checkout's HEAD lacks that holds exactly the
-# blob this landing pushed (untracked, or staged as that blob) is removed whether or not a fast-forward follows, one line a
-# path, because the only route that would clear it there stages it (kwt__clear_absent_copies). Any other edited or untracked
-# copy stays, named in a Note that says whether it is exactly what landed, and a later `git pull --ff-only` is refused for it until you discard it: `git checkout -- <path>`, or delete
-# the file if it was untracked.
+# Land a hand-made metadata edit (a register entry, a PRD, a dev/ record, a card's text) on the trunk
+# from wherever your checkout sits, a linked worktree on its own branch included. It copies the named
+# paths' current content into the standing worktree .kanban-wt/, commits and pushes there, and never
+# commits in your checkout. The rule: process/MANUAL.md § The code-vs-metadata rule. The refusals, by
+# id: process/contracts/kanban-worktree.md § 3.
 #
 # Usage:
 #   ./scripts/register-commit.sh --role <R> --message "..." <path>... [--delete] [--discard-dirty]
@@ -24,79 +13,35 @@
 #
 #   <R> = @ROLE_SET@
 #
-#   --message   The commit subject. The script prefixes `[<R>] ` unless the message already begins
-#               with the tag `[<R>]`; a tag followed by `:` or by no space is still that tag, and the
-#               subject lands with it once and a space after it (`[PM]: x` lands as `[PM] x`). A
-#               message beginning with another role's tag is refused.
+#   --message   The commit subject. `[<R>] ` is put in front unless it is there already (`[<R>]: x` lands
+#               as `[<R>] x`); another role's tag is refused.
+#   <path>...   Relative to your checkout's root. What lands is the file ON DISK, staged or not, with an
+#               executable bit you changed (or staged with git add --chmod).
+#   --delete    Take each named path your checkout lacks as a deletion from the trunk, listed on a `Deleted:`
+#               line. A rename names both paths and passes it; a card changing column is move-issue.sh's.
+#   --discard-dirty   Discard uncommitted tracked changes in the kanban worktree instead of aborting. It is
+#               SHARED between lanes, so they may be another lane's work: SINGLE-OPERATOR-ONLY. Read the
+#               warning in ./scripts/move-issue.sh --help first.
 #
-#   <path>...   One or more paths, relative to your checkout's root, whose CURRENT ON-DISK
-#               CONTENT (tracked or not, staged or not — this reads the working tree, not the
-#               index) is what lands, with an executable bit you changed since your HEAD's
-#               merge base with the trunk (the file's, or one you staged with git add --chmod;
-#               the index's under core.fileMode=false). A path absent from your checkout but
-#               present on the trunk is REFUSED unless the call passes --delete. Every path must
-#               be metadata: a CODE path is refused (below).
+# YOUR COPY AFTER A LANDING: in the main checkout a copy that holds exactly what landed is cleared by the
+# fast-forward; in any checkout one whose path your HEAD lacks, holding exactly what landed, is removed, one
+# line a path. Any other copy stays, named in a Note, and blocks a later `git pull --ff-only` until you
+# discard it: `git checkout -- <path>`, or delete the file if it was untracked.
 #
-# --delete    Takes every named path that is absent from your checkout as a deletion from the
-#              trunk, and prints a `Deleted:` line naming them. Without it such a path is refused,
-#              because a checkout cut before the trunk gained a file lacks it too. A card moved
-#              between progress/ columns is refused with or without it: the board mover makes that move.
+# What it will NOT do (each exits 1 with nothing changed on the trunk):
+#   - land a path CODE_GLOBS names (scripts/config.sh excepted): code lands through a branch and
+#     ./scripts/finish-pr.sh. With CODE_GLOBS not declared it lands, with a NOTE:.
+#   - skip a path that exists nowhere, pass through a symbolic link, or delete what --delete did not name.
+#   - land while the local trunk holds commits its remote lacks, or a second copy of a card.
+#   - land a register entry citing a question file whose answer the trunk lacks: name that file in the same call.
+#   - land a STALE copy: one that lacks a line the trunk's copy gained since yours was taken. Run it from a
+#     checkout at the trunk tip, or bring the trunk's copy in and re-apply your edit. It does NOT catch a line the
+#     trunk REMOVED that your copy keeps, or a path you delete whole with --delete; where your checkout shares no
+#     history with the trunk and has landed nothing, it says on stderr that the guard did not run.
 #
-# --discard-dirty   If the kanban worktree holds uncommitted tracked changes (a half-applied
-#                    prior op), discard them instead of aborting. Mirrors move-issue.sh's flag;
-#                    read its warning before using it — the worktree is shared between lanes.
-#
-# What it will NOT do:
-#   - It will not land a CODE path (exit 1, refusal register-code-path, nothing changed): a path
-#     of the call that matches an entry of CODE_GLOBS in the trunk's scripts/config.sh (scripts/config.sh itself is exempt: the declaration lives there). Code lands
-#     through a branch and ./scripts/finish-pr.sh; this script is the route for metadata, and the
-#     pre-commit hook (scripts/githooks/pre-commit) makes the same split for a bare `git commit`.
-#     Where CODE_GLOBS is not declared (a project that has not said what its code is) nothing can
-#     be told apart and the call lands, with one NOTE: line saying so; a declaration of none on
-#     purpose (# DECLARED EMPTY) says nothing.
-#   - It will not invent content: a path that does not exist ANYWHERE (not in your checkout, not
-#     on the trunk) is refused rather than silently skipped. Every path is checked before any is
-#     staged, so a refusal leaves the kanban worktree as it found it.
-#   - It will not land through a symbolic link (exit 1, nothing changed): a path that is one, or passes
-#     through one, in your checkout (register-path-is-link) or on the trunk (register-path-through-link).
-#   - It will not delete what you did not say to delete (exit 1, refusal register-path-absent, nothing
-#     changed): a path your checkout lacks and the trunk holds. Bring the trunk's copy into your checkout
-#     and re-apply your edit, or pass --delete if removing it is meant. A card present under another
-#     progress/ column in the same call is a move, refused as register-card-column-move whatever the
-#     flag: move it with move-issue.sh. A rename inside one column names both paths and passes --delete.
-#   - It will not land while the local trunk holds commits its remote lacks (exit 1, refusal
-#     trunk-ahead, or trunk-diverged when the remote also holds commits the local trunk lacks;
-#     nothing changed): a landing goes on the remote's tip beside them. Push them, or merge the
-#     remote's trunk in and push, as the refusal's Next: says, then run it again. A trunk only
-#     behind its remote, or equal to it, lands as usual.
-#   - It will not land a STALE copy (exit 1, refusal register-checkout-stale, nothing changed on the
-#     trunk): a path whose trunk copy gained a line that your file lacks, counted from the copy your
-#     file derives from (the one this checkout last landed, the merge-base's or its HEAD copy, whichever
-#     your file differs from least; where two differ equally, only a line the last landing added may be
-#     the one missing). A template blank you filled in a card that changed column since is not such a
-#     line. Run it from a checkout at the trunk tip, or bring the trunk's copy in and
-#     re-apply your edit. It does not catch a line the trunk REMOVED that your copy keeps, or a path you
-#     delete whole with --delete; where your checkout shares no history with the trunk and has landed
-#     nothing, it says on stderr that the guard did not run.
-#   - It will not land a second copy of a card (exit 1, refusal register-card-moved): a new
-#     `progress/**/<ID>-*.md` path while the trunk holds that id at another path. Make the edit in the
-#     trunk's copy. A landing that also deletes the old path in the same folder (--delete) is a rename and lands.
-#   - It will not land a register entry that cites an answer the trunk lacks (exit 1, refusal
-#     register-cites-unlanded-answer, nothing changed): a declared register path (REGISTERS in
-#     scripts/check-board.sh) whose landing adds a line naming a question file in the project's question
-#     channel, when a point the line cites (`<path>#P<n>`, every point for the bare path:
-#     process/contracts/ask.md § 5) reads answered in your checkout and not on the trunk (§ 5a), and the
-#     file is not among the paths. Add the question file to the same call: the answer lands, as given, with
-#     the entry that cites it.
-#
-# Examples:
-#   ./scripts/register-commit.sh --role PM --message "<PREFIX>-014: record D-NN answered" \
-#     requirements/DECISIONS.md
-#   ./scripts/register-commit.sh --role Dev --message "<PREFIX>-014: Handoff to QA notes" \
-#     progress/dev_complete/<PREFIX>-014-slug.md
-#
-#   The `--role` value above IS AN EXAMPLE VALUE: this tree accepts the set rendered at `<R> =`,
-#   which process/EXTRACTION.md § 2.4 locates. Substitute one of yours.
+# Example:
+#   ./scripts/register-commit.sh --role PM --message "<PREFIX>-014: record D-NN answered" requirements/DECISIONS.md
+#   The `--role` value above IS AN EXAMPLE VALUE: use one of the set at `<R> =` (process/EXTRACTION.md § 2.4).
 
 set -euo pipefail
 

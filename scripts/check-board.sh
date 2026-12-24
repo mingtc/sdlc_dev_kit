@@ -3,78 +3,46 @@
 #   the log, recent history, the publication homes and the root scaffolding, each FROM A NAMED
 #   SOURCE it prints. See process/EXTRACTION.md.
 # Board-drift report: the mechanical checks of MANUAL § "Session close ritual", read-only.
-# Contract: process/contracts/drift-report.md. The arms, one line each, in print order:
-#   (a) folder vs last-Activity drift, every column in STATUS_FOLDERS but a named skip list, and the slice
-#       cards under progress/subtasks/; a source with no declared column; paths under progress/ no arm reads
-#       (advisory);
-#   (b) qa_complete/ depth vs the archive.sh sweep threshold;
-#   (c) progress.md § Log bytes vs the rotation threshold, plus the whole file (advisory), plus
-#       the code commits made since progress.md was last touched (advisory);
-#   (d) frontmatter id integrity across every column and the slice tree, plus the declared registers;
-#   (e) [Role]-prefix scan of every trunk commit since the commit hook was added (the last ROLE_SCAN_N when
-#       that start cannot be derived); a commit scripts/drift-ack.sh recorded is listed, not counted;
-#   (f) [f0] the main checkout's uncommitted and untracked paths (advisory); then, under its own header,
-#       unpublished work in both homes the process writes to — [f1] trunk ref and [f2] .kanban-wt;
-#       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
-#       changes) left by a card already in done/ or qa_complete/ (advisory); then, under a fourth, the
-#       board worktree's uncommitted tracked changes ([f5]; under a header of its own, and setting the verdict, when one stands
-#       outside progress/ and no running op holds the board lock) and the uncommitted work in the other linked
-#       worktrees ([f6]) (advisory); then, under a fifth,
-#       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
-#   (g) graduation — has day one finished, a `hooks: off` line while the agent's hook file (process/AGENT.md names it; Claude Code's with no form) wires none of the kit's, and whether
-#       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
-#       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
-#       exist (advisory), and whether scripts/agent-check.sh has passed for the agent the form names (a finding only while the form of a new project says that day one waits);
-#   (h) generated-trailer scan of the same commits as (e), acknowledged ones listed the same way;
-#   (i) blocks:/blocked_by: symmetry (advisory here; a landing refuses a finding it introduces);
-#   (j) downtime-queue claim drift (advisory);
-#   (k) declined/ depth, a count (advisory);
-#   (l) declared reference integrity — every cited register id resolves;
-#   (m) how many landed issues carry `prd: n/a`, and how many name neither a PRD nor a reason; and, for a PRD that keeps a
-#       change trail (`pending_changes:` or `## Changes`), the tickets that disagree with it (advisory);
-#   (n) whether the newest session entry ends with its `kit-feedback:` line (advisory);
-#   (o) the kit upgrade: KIT-VERSION's form, and an open upgrade checklist's unmarked items (advisory).
-#   (p) CORPUS.md forward-reference integrity — a dangling id, a landed id not flipped to present,
-#       and a SEED-step marker once day one has closed.
-#   (q) declared-register entry SHAPE — every `D-NN` entry is exactly three fields, and one
-#       a later entry's `**Supersedes.**` line names is stamped or retired; under --full,
-#       a commit that changed a Ruling carries a stamp; `## Findings` numbering does not collide
-#       (advisory here; a landing that changes a register refuses a shape finding it introduces).
-#   (r) declared reverse coverage — a live register entry that CONSTRAINS a PRD but that PRD never
-#       cites; a `[cross-cutting]` entry, or one a `prd: n/a` card's `forks:` names, is exempt (advisory here; a landing that changes
-#       `requirements/` refuses a finding it introduces).
-#   (s) model pins vs the ladder — a leaf-worker pin that disagrees with its ladder cell, or, where
-#       that cell is unfilled, with what scripts/set-models.sh last wrote; and a line counting the
-#       ladder rows still `<fill in>` (advisory).
-#   (t) answered, not reconciled — a question file in the project's question channel that carries an
-#       answer (process/contracts/ask.md § 5a) that no register line has named since, with the card it parks; and one whose answer this checkout holds but the trunk does not (advisory).
-#   (w) PROJECT.md's Run it row against the unattended profile, where the project runs unattended — a run
-#       command no rule covers, or a scripts/run-it.sh it cannot run (advisory).
-# After the lettered arms, scripts/check-board.d/<NN>-<name>.sh run as `[+<name>]` arms (the contract
-# is process/contracts/drift-report.md § 5, implemented at the loop below); they carry no letter, so
-# the letter lists below stay exact. Any other file there but README.md and dot files is named as not run.
-# Arms (d), (i), (l), (p), (q), (r) are lib/board-properties.sh's functions, the same ones
-# lib/qa-gate.sh's kit_board_property_check runs at a landing, so the report and the refusal
-# cannot disagree about a property.
+# Contract: process/contracts/drift-report.md. The arms, in print order ("advisory": it never sets the verdict
+# for what it finds):
+#   (a) folder vs last-Activity drift, slice cards included; paths under progress/ no arm reads (advisory)
+#   (b) qa_complete/ depth vs the archive.sh sweep threshold
+#   (c) progress.md § Log bytes vs the rotation threshold; the whole file, and the code commits since it was touched (advisory)
+#   (d) id integrity across every column, the slice tree and the declared registers
+#   (e) [Role]-prefix scan of the trunk's commits since the commit hook was added
+#   (f) unpublished and leftover work: [f0] the main checkout's uncommitted paths (advisory); [f1] trunk ref and [f2] .kanban-wt
+#       commits; a landed card's [f3] remote branch and [f4] worktree (advisory); [f5] the board worktree's and [f6] other
+#       worktrees' uncommitted changes (advisory, but [f5] outside progress/ with no op running decides); [f7] a card in
+#       dev_complete/ whose squash is on the trunk
+#   (g) graduation: has day one finished, and is the agent wired to the hooks and to AGENTS.md
+#   (h) generated-trailer scan of the same commits as (e)
+#   (i) blocks:/blocked_by: symmetry (advisory; a landing refuses one it introduces)
+#   (j) downtime-queue claim drift (advisory)
+#   (k) declined/ depth, a count (advisory)
+#   (l) declared reference integrity: every cited register id resolves
+#   (m) landed issues with `prd: n/a` or no PRD, and tickets that disagree with their PRD's change trail (advisory)
+#   (n) whether the newest session entry ends with its `kit-feedback:` line (advisory)
+#   (o) the kit upgrade: KIT-VERSION's form, an open checklist's unmarked items (advisory)
+#   (p) CORPUS.md forward references: a dangling id, a landed id not flipped to present, a leftover SEED-step marker
+#   (q) register entry shape: three fields, a superseded entry stamped, a changed Ruling stamped (--full) (advisory; a landing refuses one it introduces)
+#   (r) a live register entry that constrains a PRD the PRD never cites (advisory; a landing refuses one it introduces)
+#   (s) model pins vs the ladder in process/MODELS.md (advisory)
+#   (t) answered, not reconciled: a question's answer no register line names since, or that the trunk lacks (advisory)
+#   (w) PROJECT.md's Run it row against the unattended profile (advisory)
+# Then scripts/check-board.d/<NN>-<name>.sh run as `[+<name>]` arms (drift-report.md § 5).
+# Arms (d), (i), (l), (p), (q), (r) are lib/board-properties.sh's functions, which a landing runs too.
 # This list and the print order must hold the same letters, in the same order, once each:
 #   grep -oE '^[[:space:]]*echo "\[[a-z][0-9]*\]' scripts/check-board.sh | grep -oE '\[[a-z][0-9]*\]' | uniq
 #   grep -E '^#   \([a-z][0-9]*\)' scripts/check-board.sh | sed -E 's/^#   (\([a-z][0-9]*\)).*/\1/'
 #
-# EVERY ARM NAMES THE SOURCE IT READ, AND SAYS SO WHEN IT COULD NOT READ ONE. A trunk property is
-# read from <remote>/<trunk> by name, never from the current checkout: from a branch, arm (d)
-# cannot see a collision that exists only on the trunk, and would print ✓. Arm (f) is local by
-# design and names each home it reads. With no <remote>/<trunk> ref the arms read the working
-# tree and say so. NO FETCH: a hang at session start is worse than a dated answer, so the ref is
-# read as it stands and labelled with its sha.
+# EVERY ARM NAMES THE SOURCE IT READ, AND SAYS SO WHEN IT COULD NOT READ ONE. A trunk property is read from
+# <remote>/<trunk> by name, never from the current checkout; with no such ref, from the working tree, saying so.
+# NO FETCH: the ref is read as it stands and labelled with its sha.
 #
-# PRESENTATION (process/contracts/drift-report.md § 4 item 6): by default the findings print first and
-# the arms that found nothing fold into one named line; --full prints every arm in the order below, with
-# each one's count and source, and alone walks a register's history (arm (q)). Both end on the same
-# verdict line. --branch [<ref>] prints, in place of the report, what a landing of <ref> would refuse (--help).
-# Callers: the SessionStart hook (scripts/hooks/session-start.sh); release.sh gate (d) and
-# kit-init.sh self-check (3), which both key on its verdict line; a human at session close.
-# Exit 0 whatever it finds (drift is in the output, not the exit status); 2 on a usage error.
-# Read-only; it never mutates.
+# Findings print first and clean arms fold into one line; --full prints every arm; --branch [<ref>] prints
+# what a landing of <ref> would refuse (--help). Callers that key on the verdict line: the SessionStart hook
+# (scripts/hooks/session-start.sh), release.sh gate (d), kit-init.sh self-check (3).
+# Exit 0 whatever it finds; 2 on a usage error. Read-only; it never mutates.
 set -uo pipefail
 # Every arm reads cards and registers byte-wise: an awk that fails on a byte its locale cannot decode
 # prints nothing, and nothing reads as "no finding" (process/contracts/drift-report.md § 4 item 7).

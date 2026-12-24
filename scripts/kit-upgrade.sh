@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KIT-CLASS: KIT — the kit upgrade, run from the NEW kit against an adopted tree. See process/EXTRACTION.md.
 # Take a newer kit into a project that runs an older one, without overwriting what the project
-# changed. Contract: process/contracts/kit-upgrade.md.
+# changed. Contract, with every rule and refusal: process/contracts/kit-upgrade.md.
 #
 # Run the NEW release's copy, from outside the tree it upgrades:
 #   unzip -q project-kit-v<X.Y.Z>.zip -d <scratch>
@@ -9,102 +9,33 @@
 #   ...work through process/UPGRADE-CHECKLIST.md, marking each item "- [x]" ("- [k]": a merge file kept as it is)...
 #   <your project>/scripts/kit-upgrade.sh --finish --into <your project>
 #
-# To see what the first run would do, run it with --dry-run: it classifies every path as the first run does,
-# prints the plan and writes nothing in the project (no file, no staging, no checklist, no record, no refusal record),
-# and refuses what the first run would refuse. process/contracts/kit-upgrade.md § 5 has the guarantee.
-#
-# The kit this script sits in is the NEW kit. The project's process/KIT-MANIFEST records every kit
-# file as its release shipped it, so for each file the new kit ships:
-#   the kit did not change it           kept as the project has it, edited or not
-#   the project already has the new one nothing
-#   the project's copy is as shipped    replaced by the new one
-#   new upstream, absent here           added; install-kit.sh never is, and the run says so
-#   new copy is day-one scaffolding,    NEVER written: the checklist says so instead (below)
-#   the project's copy no longer is
-#   a symbolic link, or under one       NEVER written through: staged and a merge item, as below
-#   anything else                       NEVER overwritten: the new one is staged under
-#                                       .kit-upgrade/files/ and the checklist says merge it
-# A STAGED COPY NEVER CARRIES A LIVE NAME: each `.claude` path component is written `_claude`, and
-# every staged copy of a file the project may already have ends in `.kit-new`. Under its own
-# name a staged skill, agent doc, or AGENTS.md would be loaded by a harness, and a staged
-# .gitignore or .gitattributes would govern the staging tree. Each checklist item names its
-# staged copy exactly.
-# A file the new kit no longer ships is listed, never deleted; where the hashes show the project
-# changed it, its item says it is the project's own now. With no sha256 tool (shasum or
-# sha256sum), or no process/KIT-MANIFEST in the project, every file the kit changed that differs
-# here is a merge item, and the run says why.
-#
-# THE SCAFFOLDING GUARD: a project past day one no longer carries the sentinel in its copy of a
-# scaffolding path, and the new kit's stub there would tell the next agent to start over. Where the
-# project's adapter is still CLAUDE.md (a kit before AGENTS.md was the adapter), the checklist item
-# is the move `git mv -f CLAUDE.md AGENTS.md`. Where the template such a file was made from changed (TPL_FILES), an item prints the
-# command that shows the difference.
-#
-# The checklist gets one item per Action required entry in each process/KIT-RELEASE-NOTES.md
-# (and process/KIT-RELEASE-HISTORY.md, which holds older releases' entries) section newer than the project's process/KIT-VERSION (an X.Y.Z+<tree> version is read as
-# process/KIT-RELEASE-NOTES.md § How versions work defines it), plus one per merge, removal or blocked scaffolding path.
-# The first run never stamps process/KIT-VERSION. --finish refuses while any item is "- [ ]", or
-# while the marked checklist is uncommitted or lacks an item the first run wrote, or while a staged
-# copy of the new kit's notes is missing or edited, or while an Action required item that carries a Verify:
-# command fails it (below); then it writes the new process/KIT-VERSION and
-# process/KIT-MANIFEST, moves the marked checklist to process/upgrades/<from>-to-<to>.md (with -2, -3, ... when the versions are equal and the name is taken; the
-# record of what was done, which survives any merge strategy), and removes .kit-upgrade/.
-#
-# THE ENABLED MODULES (process/MODULES): the files a module placed are judged by the sha256 enable recorded, which the
-# manifest above cannot see; process/contracts/module-lifecycle.md § 2 has the rules for a file and
-# process/contracts/kit-upgrade.md § 2 what the checklist carries. The checklist is written LAST, after a work order for each
-# module's record (.kit-upgrade/module-records/), so a run killed anywhere is finished by running this again.
-#
-# A PROJECT AN OLDER kit-init.sh STAMPED holds role documents, templates, scripts/config.sh (and, with --roles, role-set scripts) with its
-# prefix, trunk and role set written into them. For each such file the pass reverses the stamps (lib/unstamp.sh) and compares the result with the
-# project's own old manifest row: equal, and the new kit's copy replaces it (scripts/config.sh becomes the values stub, its values copied;
-# the role set moves to process/ROLES); not equal, and the file is untouched and, when the kit changed it, a merge item that says why.
-# process/contracts/kit-upgrade.md § 2 has the rule. The library and this block are deleted two releases after the stamping stopped.
-#
-# THE MODEL LADDER'S MOVE: a project whose .claude/roles/orchestrator.md still holds the ladder's rows (a kit before process/MODELS.md
-# kept them there, and day one filled them) gets them written, cells unchanged, into the new kit's process/MODELS.md, its own file from
-# then on, and the role doc replaced when the fill was its only edit there, else a merge item that says to delete the rows. MODELS.md
-# is written first, so a run killed between the two leaves the rows in both files and a run again finishes the move.
-#
-# THE OPEN CARDS: the new kit's landing checks (forks:, the QA Verdict table, the Ablation section),
-# read from the staged copy of the NEW kit's scripts/lib/ in .kit-upgrade/lib/ and never from the
-# project's own, are run over every *.md file in progress/in_progress, dev_complete and blocked
-# (the board's own definition of a card, a leading comment above the frontmatter included). A card
-# they would refuse gets one checklist item naming the rule; --finish runs them again and refuses
-# while any still would. A card whose branch does not resolve (a file with no frontmatter has no
-# branch, and reads as `<none>`) cannot be checked: its item says so. A card whose branch does not
-# contain the trunk gets an item naming the branch: it carries the scripts the project had before the
-# upgrade. The forks: check runs on every such card; the QA Verdict check runs on a card in any of
-# the three whose table QA has begun to fill (a verdict cell that is no longer a placeholder),
-# and a card with no verdict yet is counted, to be judged at its own landing; the Ablation check
-# runs at dev_complete alone. progress/todo is not read, and the summary counts what it skipped.
-#
-# THE VERIFY: LINES: an Action required entry in the new kit's release notes may carry one
-# `Verify: <shell command>` line (process/contracts/kit-upgrade.md § 7). The first run copies it into
-# that entry's checklist item and stages the notes and the history beside them as
-# .kit-upgrade/KIT-RELEASE-NOTES.md.kit-new and .kit-upgrade/KIT-RELEASE-HISTORY.md.kit-new;
-# --finish runs each command, in the project's top level, with bash, and refuses while one exits
-# non-zero. The command is read from that staged copy of the NEW kit's notes, never from the
-# checklist's text, which whoever marks the item can edit; which items run is read from
-# .kit-upgrade/action-items, staged beside them, and a checklist that lost one is refused. --finish derives
-# the kit's items again from the staged notes and refuses a list that differs, and a module item needs an entry
-# in its staged notes. The staged copies are trusted as committed, not as tamper-proof: --finish refuses one
-# edited since it was staged, or one whose sha256 differs from the staged KIT-MANIFEST's row, and the archive
-# records each sha256 so a reviewer can compare it with the kit; edits to the notes and the manifest together,
-# committed, pass. An item with no Verify: is declared by
-# whoever marked it: the archived checklist says so, item by item. An enabled module's own notes are
-# staged as .kit-upgrade/module-notes/<name>.kit-new and read the same way.
-#
-# It never commits: the upgrade is ordinary work, committed through the project's own board.
-# Every refusal leaves a progress record (refusal=<rule-id>) in the project's record directory.
-# Exit 2: a usage error, as scripts/finish-pr.sh's exit table defines it. Exit 1: any other
-# refusal, including a surplus positional argument — it looks like a usage error but is not one.
-#
 # Options:
 #   --into <dir>   the project to upgrade: the top level of a git work tree. Required.
-#   --finish       stamp the upgrade once every checklist item is marked.
 #   --dry-run      print the first run's plan and write nothing; not with --finish.
+#   --finish       stamp the upgrade once every checklist item is marked and the marked checklist is committed.
 #   -h, --help     this text.
+#
+# Exit status: 0 done. 2: a usage error, as scripts/finish-pr.sh's exit table defines it. 1: any other
+# refusal, including a surplus positional argument — it looks like a usage error but is not one.
+#
+# THE FIRST RUN, for each file the new kit ships, by the project's process/KIT-MANIFEST:
+#   the kit did not change it, or the project has the new one   left as it is
+#   the project's copy is as shipped                            replaced
+#   new in the kit, absent here                                 added
+#   anything else, a symbolic link included                     NEVER overwritten: the new copy is staged under
+#                                                               .kit-upgrade/files/ (`.claude` written `_claude`, the
+#                                                               name ending `.kit-new`) and the checklist says merge it
+#   day-one scaffolding the project has replaced                NEVER written: the checklist says so
+# With no process/KIT-MANIFEST here, or no sha256 tool, every file the kit changed that differs here is a merge item.
+# A file the kit no longer ships is listed, never deleted. The checklist also gets each Action required entry newer
+# than the project's version, and each open card the new landing checks would refuse. A run killed anywhere is
+# finished by running it again.
+#
+# --finish refuses while an item is unmarked, a file marked merged is unchanged, an open card would still be refused, or
+# an entry's `Verify:` command fails. Then it stamps process/KIT-VERSION and process/KIT-MANIFEST, moves the checklist
+# to process/upgrades/ and removes .kit-upgrade/.
+#
+# It never commits: the upgrade is ordinary work, committed through the project's own board.
 
 set -uo pipefail
 
@@ -1396,7 +1327,7 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     n_current=$((n_current + 1))
     continue
   fi
-  # The scaffolding guard (header).
+  # The scaffolding guard (process/contracts/kit-upgrade.md § 2).
   if is_scaffold "$src" && [ -e "$dst" ] && ! is_scaffold "$dst"; then
     BLOCKED+=("$p"); continue
   fi
