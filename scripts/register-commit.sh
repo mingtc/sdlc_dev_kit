@@ -35,8 +35,7 @@
 #               merge base with the trunk (the file's, or one you staged with git add --chmod;
 #               the index's under core.fileMode=false). A path absent from your checkout but
 #               present on the trunk is REFUSED unless the call passes --delete. Every path must
-#               be metadata: this script does not itself check the code-vs-metadata split (your
-#               adapter's own list does that); it is the route for the metadata side, not a bypass for the code side.
+#               be metadata: a CODE path is refused (below).
 #
 # --delete    Takes every named path that is absent from your checkout as a deletion from the
 #              trunk, and prints a `Deleted:` line naming them. Without it such a path is refused,

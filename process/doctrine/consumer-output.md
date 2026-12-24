@@ -243,27 +243,3 @@ them. Filling it in is what makes § A enforceable here rather than admirable.
    whose scope list lags is a sheet that silently stops binding.
 2. **Where a fix under A.6 splits a figure, the fixtures for each half being empty while the other is
    not land with it** — the cost named in A.6, paid by the change that incurs it.
-
----
-
-## Why this is its own sheet and not a section of an existing one
-
-Because the sheets it is nearest to are **looked up by different people at different moments**, which
-is this kit's own test for a sheet boundary ([`negative-claims.md`](negative-claims.md) states it about
-itself).
-
-- **`instruments.md`** binds *whoever builds the instrument* and *whoever consumes the result* — of a
-  **guard**. A product's consumer is neither, and would never reach a guard-builder's sheet looking for
-  what a label may say. Routing a product-surface rule into that sheet would also re-commit A.7's own
-  error: placing the rule where its subject lives rather than where its reader is standing.
-- **`negative-claims.md`** is reached through a lexicon check, and none of the failures above ships
-  a word from its lexicon. The doctrine would be unreachable at the moment it is needed — a gap in the
-  **mechanism**, not only in the prose.
-- **`staleness.md` § C** governs a number in maintained prose, read by someone who can open the source.
-  Here the reader cannot.
-
-**Size, and why it is not an argument in either direction.** A doctrine sheet is exempt from
-[`lookup-tables.md`](lookup-tables.md) § A.1's byte trigger **by how it is read** — addressed on demand,
-never loaded at session start — so neither this sheet's size nor a neighbour's decides where a rule
-lives. Derive the sizes with the command § A.1 names before using one in an argument; the trigger binds
-on the **role-mandatory-read** axis only.

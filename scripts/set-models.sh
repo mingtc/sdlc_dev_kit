@@ -144,12 +144,12 @@ RUNNERS=("$CLAUDE_DIR/workflows/wave-runner.js" "$CLAUDE_DIR/workflows/tranche-r
 #    Rows still in the role doc are a tree a kit before the move left (kit-upgrade.sh moves them): refused, so two
 #    tables never both stand. Checked before the rider and every write.
 if [ "$DO_RUNNERS" = false ]; then
-  if awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\| \*\*/ { f = 1 } END { exit !f }' "$ORCH_DOC"; then
+  if LC_ALL=C awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\|[[:space:]]*\*\*/ { f = 1 } END { exit !f }' "$ORCH_DOC"; then
     kit_refuse 1 ladder-unmoved \
       "Error: $ORCH_DOC § Model & effort contract still holds ladder rows; the ladder's rows live in process/MODELS.md, this project's own file." \
-      "Next: $( [ -f "$LADDER" ] || printf 'restore process/MODELS.md from the release zip first (it ships the blank ladder); then ' )move each ladder row (a line starting '| **' in that section) into process/MODELS.md in place of its row for the same class, delete them and their table from $ORCH_DOC, then re-run; kit-upgrade.sh makes this move when it takes a kit that ships process/MODELS.md."
+      "Next: $( [ -f "$LADDER" ] || printf 'restore process/MODELS.md from the release zip first (it ships the blank ladder); then ' )move each ladder row (a line opening a bold cell, '| **', in that section) into process/MODELS.md in place of its row for the same class, delete them and their table from $ORCH_DOC, then re-run; kit-upgrade.sh makes this move when it takes a kit that ships process/MODELS.md."
   fi
-  [ -f "$LADDER" ] && grep -qE '^\| \*\*' "$LADDER" || kit_refuse 1 ladder-home-missing \
+  [ -f "$LADDER" ] && grep -qE '^\|[[:space:]]*\*\*' "$LADDER" || kit_refuse 1 ladder-home-missing \
     "Error: $LADDER $( [ -f "$LADDER" ] && echo "holds no ladder row" || echo "does not exist" ): it is the ladder's home, one row per work class." \
     "Next: restore process/MODELS.md from version control, or from the release zip (it ships the blank ladder), then re-run."
 fi
@@ -172,7 +172,7 @@ fi
 #    work class — its ladder-row label (as process/MODELS.md's table spells it) and its leaf-worker
 #    pin file, where one exists. Orchestrator/coordination and XS/mechanical have no leaf-worker
 #    file of their own, so their pin is empty: the ladder row is still written, the pin step is a
-#    no-op named as such. The label is matched as a literal row-opening substring ("| **<label>"),
+#    no-op named as such. The label is matched as a literal row-opening substring ("| **<label>", however spaced),
 #    never reconstructed from the class key, because the ladder words a class its own
 #    way (e.g. pm-mint is "PM-hat mint").
 ALL_CLASSES="$KIT_MODEL_CLASSES"
@@ -187,7 +187,7 @@ ALL_CLASSES="$KIT_MODEL_CLASSES"
 # (`spike-worker`)"), so anchoring on the bold CLOSE as well would miss them.
 kit_ladder_has() {
   local label; label="$(kit_model_class_label "$1")" || return 1
-  grep -qE "^\| \*\*${label}" "$LADDER"
+  LC_ALL=C grep -qE "^\|[[:space:]]*\*\*${label}" "$LADDER"
 }
 
 if [ "$LIST" = true ]; then
@@ -260,7 +260,7 @@ kit_set_pin() {
 
 # kit_check_ladder_row <label> — refuse a ladder with no row for <label>. Writes nothing.
 kit_check_ladder_row() {
-  grep -qE "^\| \*\*${1}" "$LADDER" \
+  LC_ALL=C grep -qE "^\|[[:space:]]*\*\*${1}" "$LADDER" \
     || kit_refuse 1 ladder-row-missing "Error: process/MODELS.md has no ladder row for '${1}'." "Next: restore that row in $LADDER's table from version control or the release zip, then re-run."
   kit_check_writable "$LADDER"
 }
@@ -276,7 +276,7 @@ kit_check_ladder_row() {
 # After the label cell, the FIRST backticked token is Model and the SECOND is Effort.
 kit_set_ladder_row() {
   local label="$1"
-  awk -v want="| **${label}" -v m="$MODEL" -v e="$EFFORT" '
+  LC_ALL=C awk -v want="| **${label}" -v m="$MODEL" -v e="$EFFORT" '
     # Replace the k-th backtick-delimited token of s, backticks included, with `val`.
     function nth(s, val, k,    p1, p2, pre) {
       pre = ""
@@ -291,7 +291,8 @@ kit_set_ladder_row() {
       }
     }
     {
-      if (index($0, want) == 1) {
+      l = $0
+      if (sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1) {
         c = index(substr($0, 2), "|")          # the pipe that closes the label cell
         head = substr($0, 1, c + 1); rest = substr($0, c + 2)
         rest = nth(rest, m, 1)
@@ -373,8 +374,8 @@ kit_say_skipped() {
   local c label pin
   for c in $SKIPPED; do
     label="$(kit_model_class_label "$c")"; pin="$(kit_model_class_pin "$c")"
-    if awk -v want="| **${label}" 'index($0, want) == 1 && index($0, "`<fill in") > 0 { f = 1 } END { exit !f }' "$LADDER"; then
-      awk -v want="| **${label}" 'index($0, want) == 1 && index($0, "`<fill in") > 0 { next } { print }' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
+    if LC_ALL=C awk -v want="| **${label}" '{ l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 && index($0, "`<fill in") > 0 { f = 1 } END { exit !f }' "$LADDER"; then
+      LC_ALL=C awk -v want="| **${label}" '{ l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 && index($0, "`<fill in") > 0 { next } { print }' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
       echo "set-models: ${c} skipped — ${pin} was removed from this project, so its blank ladder row was removed."
     else
       echo "set-models: ${c} skipped — ${pin} was removed from this project; its filled ladder row and pin are left as they are (delete the row by hand if the ladder should drop it)."

@@ -9,9 +9,9 @@ for* — and a measurement is worth having precisely because it is allowed to co
 Reach for one when you want the answer, not on a schedule.
 
 They are the acceptance half of the same idea as
-[`conformance-tier.md`](conformance-tier.md): the tier states *which tests would have to pass after
+[`../contracts/acceptance-tier.md`](../contracts/acceptance-tier.md): the tier states *which tests would have to pass after
 a rebuild*, and these rituals are how you find out whether that is true. Run either one and the
-tier is the acceptance criterion; read the tier's doctrine first.
+tier is the acceptance criterion; read the tier's sheet first.
 
 **The third ritual is [`dogfooding.md`](dogfooding.md) — a round**, and it belongs to this family on
 the same terms: available, never an obligation, and its deliverable is findings rather than code.

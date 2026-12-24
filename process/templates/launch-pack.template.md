@@ -57,7 +57,7 @@
 > **<PREFIX>-<a> → <PREFIX>-<b> → <PREFIX>-<c>** (<one clause per ordering decision — why this
 > one is first, why the largest is last>). <Provenance of the issues: which were already on the
 > board, which were minted for this pack and by which commit.>
-> Charter: `<dev/…-charter-or-goals-doc.md>`. Plan of record: `<dev/…/PLAN.md § N>`
+> Charter (what this run is for): `<dev/…-charter-or-goals-doc.md>`. Plan of record: `<dev/…/PLAN.md § N>`
 > (+ any ruling whose recorded reason binds a particular issue's choices).
 > Current state: `<dev/handoffs/<date>-standing-handoff.md>`. Prior run:
 > `<dev/launch/<date>-<name>-run-report.md>` (<what in it bears on this run — e.g. its dominant
@@ -190,18 +190,17 @@ never commit from it.
 (a plain spawn of the named worker type), and which legs are **escalated** and therefore must
 travel the escalation route your harness actually has — name it, and name the fallback. Budget
 escalated dispatches **for FAIL paths too**: a FAIL costs a fix leg and a second review leg at
-the same tier, which is the forecast error every run makes.> The standing riders bind: explicit
-model on every spawn, never the ceiling tier without sign-off, **workers are leaves** (a
-dispatched worker does not spawn subagents). The doctrine is
+the same tier, which is the forecast error every run makes.> The standing riders bind: a
+model on every spawn that § B.1, point 1 of the doctrine does not exempt, never the ceiling tier without sign-off,
+**workers are leaves** (a dispatched worker does not spawn subagents). The doctrine is
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md).
 
 ---
 
-## Standing discipline (compact; prior packs' full statements bind)
+## Standing discipline (compact; the role docs and doctrine sheets bind)
 
 > **GUIDANCE.** This section is deliberately a compressed checklist — the full statements live in
-> the role docs and the doctrine sheets, and *prior packs' statements bind* so you are not
-> re-deriving them. Keep it to one paragraph of semicolon-separated clauses. The recurring
+> the role docs and the doctrine sheets. Keep it to one paragraph of semicolon-separated clauses. The recurring
 > members, each of which has been earned by a real failure:
 
 Branch per issue by type; tests-first where a guard applies; **behavior preservation is the
@@ -218,8 +217,8 @@ second fresh-eyes QA → else park with evidence and CONTINUE** (the pause law:
 Orchestrator role doc states the enforcement); `git status -sb` after any hand commit;
 `./scripts/check-board.sh` after every board move.
 
-**The belt runs between every leg** and its readings are recorded in the report — the ledger
-hash, the tree, the board, the remote, and the returned leg's own gate transcript. It exists
+**The checks between legs run after every leg** and their readings are recorded in the report — the ledger
+hash, the tree, the board, the remote, and the returned leg's own gate transcript. They exist
 because self-reports miss what a two-line instrument catches.
 
 ---

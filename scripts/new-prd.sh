@@ -27,7 +27,7 @@ usage() {
 # (issue-creation.md § 3).
 for _a in "$@"; do
   case "$_a" in
-    -h|--help) [ -f "$CONFIG" ] && . "$CONFIG" || true; usage; exit 0 ;;
+    -h|--help) ( . "$CONFIG" ) >/dev/null 2>&1 && . "$CONFIG" || true; usage; exit 0 ;;
   esac
 done
 case "${1:-}" in

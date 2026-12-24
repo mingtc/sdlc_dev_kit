@@ -228,6 +228,9 @@ case_release_gate_c_skip_shape() {
   printf '%s\n' "$out" | grep 'SKIP: live read-canary' >/dev/null \
     || cf "(skip) the gate's third state never reached the operator — a canary that could not run passed SILENTLY, which is the false green this example exists to teach against: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
 
+  printf '%s\n' "$out" | grep -F 'Not checked here' | grep -F 'process/hygiene-checklist.md' >/dev/null \
+    || cf "(sweep) the preflight does not say that the pre-cut sweep is unchecked and where it is described"
+
   # INSTRUMENT: the needle must DISCRIMINATE. If it also matches a run where the canary
   # DID run, leg (i) proves nothing.
   rc=0
