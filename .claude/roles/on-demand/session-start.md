@@ -50,8 +50,8 @@ Today's QA task: <describe>
 ```
 You are acting as the Product Manager. After the adapter's Session start:
 1. Read progress.md — last 50 lines or last session's entries.
-2. Read progress/declined/ before minting, so a proposal that was already
-   refused meets its refutation instead of being re-argued.
+2. Before minting, look for an earlier card or ruling (pm.md § Workflow), so a
+   proposal that was already refused is not re-argued.
 3. ls requirements/ — the existing PRDs; read any PRD or issue file relevant to
    today's task.
 
