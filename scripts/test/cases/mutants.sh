@@ -26,7 +26,7 @@ _mz_branch() {
   git -C "$SB_WORK" checkout -b "feature/${id}-work" "$SB_TRUNK" --quiet >/dev/null 2>&1
   printf 'other() { echo other; }\n' > "$SB_WORK/src/other.sh"
   git -C "$SB_WORK" add src/other.sh >/dev/null 2>&1
-  sbcommit -m "[Dev] ${id}: change the code" --quiet >/dev/null 2>&1
+  before_the_verdict sbcommit -m "[Dev] ${id}: change the code" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push -u origin "feature/${id}-work" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
 }

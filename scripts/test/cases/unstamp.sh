@@ -538,15 +538,22 @@ case_unstamp_survives_a_kill_at_every_write() {
   [ "$_us_rc" -eq 0 ] || { cf "(control) the uninterrupted upgrade exited $_us_rc: $(printf '%s' "$_us_out" | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
   [ -f "$clean/scripts/lib/config-lib.sh" ] && grep -qx -- '-Refactorer' "$clean/process/ROLES" || cf "(control) the uninterrupted upgrade did not convert the stamped project (no library, or no -Refactorer line): the kill points below would measure nothing"
   _md_snap "$clean" > "$SB_TMP/clean.snap"
-  rm -rf "$run"; cp -R "$KU_T" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"
-  _us_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace"
+  rm -rf "$run"; cp -R "$KU_T" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"; rm -rf "$SB_TMP/images"; mkdir "$SB_TMP/images"
+  _us_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace" KILL_IMAGES="$SB_TMP/images" KILL_CP="$(command -v cp)"
   total="$(cat "$SB_TMP/count")"
   [ "$total" -ge 10 ] || cf "(control) the kill stand-ins counted only $total write(s) in the upgrade"
   pts="$(_md_kill_points "$SB_TMP/trace" "$rootp" 'scripts/config\.sh|scripts/lib/|process/ROLES|githooks/commit-msg|UPGRADE-CHECKLIST')"
-  for n in $pts; do
+  for n in $(_md_real_kills $pts); do   # the kills themselves, at three of the points: the copies the loop below reads are what they leave
     rm -rf "$run"; cp -R "$KU_T" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
     _us_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" KILL_COUNT="$SB_TMP/count"
     if [ "$_us_rc" -ne 137 ]; then cf "(write $n) exit $_us_rc, want the kill's 137"; continue; fi
+    _md_same_state "write $n" "$run" "$SB_TMP/images/$n"
+  done
+  _MD_STATES=" "; _MD_SAME=0
+  for n in $pts; do
+    [ -d "$SB_TMP/images/$n" ] || { cf "(write $n) no state was copied before it"; continue; }
+    if _md_seen_state "$SB_TMP/images/$n"; then continue; fi
+    _md_take_state "$SB_TMP/images/$n" "$run"
     # (a) the project's values still source
     t="$(bash -c 'cd "$1" && . scripts/config.sh && printf "%s|%s" "$ISSUE_PREFIX" "$(type -t validate_slug)"' _ "$run" 2>&1)"
     [ "$t" = "XYZ|function" ] || cf "(write $n) after the kill scripts/config.sh gives '$t', want XYZ|function"
@@ -561,7 +568,7 @@ case_unstamp_survives_a_kill_at_every_write() {
     _md_snap "$run" > "$SB_TMP/run.snap"
     cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(write $n) the rerun did not reach the tree an uninterrupted run leaves: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
   done
-  echo "      (the upgrade makes $total write(s) into the project; $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them were kill points)"
+  echo "      (the upgrade makes $total write(s) into the project; $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them were kill points, $_MD_SAME of those in a state equal to an earlier one's)"
   finish "$L"
   teardown
 }

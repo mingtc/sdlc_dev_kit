@@ -8,7 +8,8 @@
 #   1. PREFLIGHT   — every precondition, all reported at once, then refuse.
 #   2. STAMP       — the prefix / trunk / project name / role set / gate command,
 #                    into the files that are THE PROJECT'S: the values in scripts/config.sh,
-#                    the blanks of PROJECT.md, the gate in scripts/verify.sh and the role
+#                    the blanks of PROJECT.md, README.md (your project's page in place of
+#                    the kit's; a README of yours is left alone), the gate in scripts/verify.sh and the role
 #                    set in process/ROLES. It writes NO kit file: the role documents, the
 #                    card templates and the scripts stay byte-identical to the zip, so an
 #                    upgrade replaces them, and it COUNTS that (see "The census" in --help).
@@ -91,8 +92,9 @@ received the copy-list.
   process/); this script's preflight then checks a hand-listed minimum of that
   list and refuses, naming what is missing. It is not a manifest check: a file
   that travels but is not in the minimum is not caught. It reads the shipped
-  process/KIT-MANIFEST for one other question only, and refuses while any
-  shipped path is on disk but not committed. Nothing is written unless every
+  process/KIT-MANIFEST for two other questions: it refuses while any shipped
+  path is on disk but not committed, and it replaces README.md only while that
+  still hashes to its row. Nothing is written unless every
   precondition passes.
 
 Usage:
@@ -585,6 +587,16 @@ if [ -f "$KIT_MANIFEST_FILE" ] && git -C "$ROOT" rev-parse --verify --quiet HEAD
           if [ -e "$ROOT/$_p" ]; then printf '%s\n' "$_p"; fi
         done | sort -u) \
       <(git -C "$ROOT" ls-files -c -z 2>/dev/null | tr '\0' '\n' | sort -u))"
+    # A shipped path tracked under another case of its name, on a disk that ignores case, is one file: adding it changes nothing, so git mv it.
+    _uk_mv=""; _uk_mv_eg=""
+    while IFS= read -r _t && IFS= read -r _p; do
+      { [ "$ROOT/$_t" -ef "$ROOT/$_p" ] && [ ! -L "$ROOT/$_p" ]; } || continue
+      _uk_mv="$_uk_mv && git mv $(kit_sq "$_t") $(kit_sq "$_p")"; _uk_mv_eg="${_uk_mv_eg:-$_t for $_p}"
+      UNCOMMITTED_KIT="$(printf '%s\n' "$UNCOMMITTED_KIT" | grep -vxF -- "$_p" || true)"
+    done < <(awk 'NR == FNR { t[tolower($0)] = $0; next } tolower($0) in t { print t[tolower($0)]; print }' \
+      <(git -C "$ROOT" ls-files -c -z 2>/dev/null | tr '\0' '\n') <(printf '%s\n' "$UNCOMMITTED_KIT"))
+    [ -z "$_uk_mv" ] || pf "shipped kit path(s) are tracked under another case of the name (e.g. ${_uk_mv_eg}), and on this disk the two names are one file, so 'git add' changes nothing. Rename them in git, then push:
+          cd \"\$(git rev-parse --show-toplevel)\"$_uk_mv && ${KIT_HAT_ENV}=PM git commit -m '[PM] spell the kit paths as the kit does' && git push"
     if [ -n "$UNCOMMITTED_KIT" ]; then
       _uk_n="$(printf '%s\n' "$UNCOMMITTED_KIT" | wc -l | tr -d ' ')"
       _uk_eg="$(printf '%s\n' "$UNCOMMITTED_KIT" | sed -n '1,5p' | tr '\n' ' ')"
@@ -628,6 +640,27 @@ fi
 # whatever kit-init later creates inside it.
 # THE LIST IS DECLARED ONCE, here, and § 5 reads it.
 KIT_COMMIT_PATHS=(scripts .claude progress progress.md ARCHIVE.md .gitignore process requirements dev PROJECT.md)
+# README.md joins it only where this run writes it: over the kit's own page, or where the project has none. The kit's page holds the
+# scaffolding line, whole, and still hashes to its process/KIT-MANIFEST row, a checkout's CR line endings aside: a page somebody wrote into,
+# or one that cannot be compared, is left, and check-board.sh [g] holds day one open over it.
+README_DO="yours, left as it is"; README_TPL=process/templates/README.template.md
+if [ -f "$ROOT/README.md" ] && [ ! -L "$ROOT/README.md" ] \
+   && LC_ALL=C tr -d '\r' < "$ROOT/README.md" | grep -xF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' >/dev/null; then
+  _rd_row="$(awk '$2 == "README.md" { print $1 }' "$KIT_MANIFEST_FILE" 2>/dev/null || true)"
+  _rd_sum="$( . "$SCRIPT_DIR/lib/kit-manifest.sh" && _kit_manifest_sha256 <(LC_ALL=C tr -d '\r' < "$ROOT/README.md") || true )"
+  case "$_rd_row:$_rd_sum" in
+    :*|*:|*no-sha256-tool-on-this-host*)
+      README_DO="the kit's page, left as it is: it may hold words of yours, and it could not be compared with the page the kit shipped (process/KIT-MANIFEST has no hash for it, or there is no shasum or sha256sum here); write your own over it from $README_TPL" ;;
+    "$_rd_sum:$_rd_row") README_DO=replace ;;
+    *) README_DO="the kit's page with changes in it, left as it is; write your own over it from $README_TPL" ;;
+  esac
+elif [ ! -e "$ROOT/README.md" ] && [ ! -L "$ROOT/README.md" ] && [ -z "$(find "$ROOT/." -maxdepth 1 \( -iname readme -o -iname 'readme.*' \))" ]; then
+  if [ ! -s "$ROOT/$README_TPL" ] || git -C "$ROOT" check-ignore -q -- README.md 2>/dev/null; then README_DO="none here, and none written: git ignores the name, or $README_TPL is missing"
+  else README_DO=new; fi
+fi
+[ "$README_DO" != replace ] || [ -s "$ROOT/$README_TPL" ] \
+  || pf "$README_TPL is missing or empty — your project's README.md is written from it, over the kit's page. Copy that file from the kit's zip, commit it and push."
+case "$README_DO" in replace|new) KIT_COMMIT_PATHS+=(README.md) ;; esac
 # An agent's file outside those (.codex, .agents) is committed by its own name, unless the project ignores it.
 if [ "$ENABLE_HOOKS" = "true" ]; then
   for _af in ${AGENT_FILES[@]+"${AGENT_FILES[@]}"}; do
@@ -818,6 +851,10 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     [ -z "$(git -C "$ROOT" ls-tree --name-only HEAD -- .progress-records 2>/dev/null)" ] || _lv_prco=1
     [ -n "$(git -C "$ROOT" ls-tree --name-only "$_lv_tip" -- .progress-records 2>/dev/null)" ] || [ -z "$_lv_prco" ] || _pr_rm=""
   fi
+  # The page the initialization put in README.md, filled in since: the revert cannot take it back, and stops on it.
+  _lv_page=""; _lv_init="${_lv_shas##* }"
+  if [ -n "$_lv_init" ] && [ -n "$(git -C "$ROOT" show --format= --name-only "$_lv_init" -- README.md 2>/dev/null)" ] \
+     && git -C "$ROOT" cat-file -e "$_lv_ref:README.md" 2>/dev/null && ! git -C "$ROOT" diff --quiet "$_lv_init" "$_lv_ref" -- README.md 2>/dev/null; then _lv_page=1; fi
   if [ -n "$_lv_shas" ]; then
     kit_refuse 1 repository-already-lived \
       "✗ kit-init REFUSES: this repository has already lived." \
@@ -843,6 +880,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_div:+"  This checkout has diverged from ${_lv_div}: bring it up to date first, then run kit-init again for the full list:"} \
       ${_lv_div:+"        git pull --rebase ${REMOTE} ${TRUNK}"} \
       "        git revert --no-commit ${_lv_shas}" \
+      ${_lv_page:+"  README.md has changed since kit-init wrote it, so the revert may stop on it. This step keeps your page:"} \
+      ${_lv_page:+"        ${_lv_top}git checkout HEAD -- README.md"} \
       "        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'" \
       "        git push" \
       "  On a repository that has lived, make the changes by hand."
@@ -1098,6 +1137,19 @@ if [ -f "$PM" ]; then
   say "  PROJECT.md: <project name>, ${PREFIX_PLACEHOLDER}, <trunk> → ${NEW_NAME}, ${PREFIX}, ${TRUNK} (${PM_HITS} blank(s))"
 fi
 
+# --- README.md: the project's own page in place of the kit's (README_DO, decided in the preflight) ---
+_rd_next=""; _rd_own=""
+case "$README_DO" in
+  replace|new)
+    _rd_next="README.md's blanks and "
+    awk 'NR == 1 && /^<!-- KIT-CLASS/ { c = 1 } c { if (/-->/) c = 0; next } { print }' "$ROOT/$README_TPL" \
+      | sed "s|<project name>|${NEW_NAME}|g" > "$ROOT/README.md"
+    _rd_n="$( { grep -oE '<[a-z][^<>]*>' "$ROOT/README.md" || true; } | wc -l | tr -d ' ')"
+    if [ "$README_DO" = new ]; then say "  README.md: there was none, so your project's is written, ${_rd_n} blank(s) to fill"
+    else say "  README.md: replaced the kit's page with your project's, ${_rd_n} blank(s) to fill"; fi ;;
+  *) say "  README.md: $README_DO"; case "$README_DO" in "the kit's page"*) _rd_own=" + README.md" ;; esac ;;
+esac
+
 # --- the role set: the project's own file, process/ROLES -------------------
 # THE CANONICAL READ — byte-identical to scripts/lib/role-set.sh's _kit_role_base (this script
 # does not source lib/role-set.sh; the self-test holds the sites identical). FALLBACK POLICY
@@ -1349,7 +1401,9 @@ if [ "$ENABLE_HOOKS" = "true" ]; then
         else say "  $_af: could not be written"; HOOKS_LEFT="$HOOKS_LEFT $_af"; fi ;;
       same)  say "  $_af: already what the kit writes, left alone" ;;
       wired) say "  $_af: yours, and it names every hook command of the kit; left alone" ;;
-      *)     say "  $_af: yours or a link, and left alone"
+      *)     _as="$(kit_aform_other "$ROOT" "$AGENT")"
+             if [ "$_af" = "$KIT_AFORM_REL" ] && [ -n "$_as" ]; then say "  $_as"
+             else say "  $_af: yours or a link, and left alone"; fi
              [ "$_af" = "$KIT_AFORM_REL" ] || HOOKS_LEFT="$HOOKS_LEFT $_af" ;;
     esac
   done
@@ -1688,7 +1742,7 @@ step "Result"
 if [ "$SC_FAIL" -eq 0 ]; then
   say "  ✓ kit-init COMPLETE and PROVEN — prefix $PREFIX, trunk $TRUNK, role tag [$SELF_ROLE] …"
   say ""
-  say "  Next: write your project doc + adapter, fill scripts/config.sh's CODE_GLOBS and TEST_GLOBS$( [ -n "$PREP_CMD" ] || printf ' (and POST_MERGE_PREP if your gate needs installed dependencies)' ),"
+  say "  Next: write your project doc + adapter${_rd_own}, fill ${_rd_next}scripts/config.sh's CODE_GLOBS and TEST_GLOBS$( [ -n "$PREP_CMD" ] || printf ' (and POST_MERGE_PREP if your gate needs installed dependencies)' ),"
   if [ -n "$GATE_MODE" ]; then
     say "  extend scripts/verify.sh's gate table as the project grows, then write PRD-001"
   else

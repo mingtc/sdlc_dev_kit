@@ -128,7 +128,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   *"nothing to graduate from"* reads as a clean bill, and a reader has to be able to tell an unrun
   check from a passing one — the same distinction every other check in this sheet owes. While the
   project still carries the kit's scaffolding — a `REPLACE`-class file that has not been replaced, a
-  `FILL`-class file that still holds a blank, a `DELETE-IF-UNUSED` option kept with no recorded
+  `FILL`-class file that still holds a blank, a project README that still holds one its template ships, a `DELETE-IF-UNUSED` option kept with no recorded
   decision — or no PRD exists, or no card has passed QA (`qa_complete` or `done`) — the report says so and names what is missing. So does a new project's agent form whose check has not passed ([`agent-setup.md`](agent-setup.md) § 5a). **The verdict
   line stays a statement about the board.**
   *Why the separation is an invariant and not a preference:* the verdict is what other tools consume.
@@ -442,7 +442,7 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   would read. It reports only, under its own `[f]` header. So do **[f3]**, a remote branch left behind by a landed card, and
   **[f4]**, a linked worktree left behind; both print under another. **[f5]**, the board worktree's uncommitted tracked changes (a board op killed
   mid-write), and **[f6]**, a linked worktree's uncommitted work, print under a fourth and report only: [f6] carries a `⚠` only for a path in a place an arm
-  would read, and leaves a landed card's worktree to [f4]. A board worktree git does not know (a renamed project folder), or one whose folder is gone over a commit no ref holds, was not read: [f2] says so with a `⚠`, naming the commit, and sets the verdict. Arm (o) names, as one `⚠` line, an upgrade staged in the checkout that the trunk does not
+  would read, leaves a landed card's worktree to [f4], and names one whose folder is not where git lists it as not read. A board worktree git does not know (a renamed project folder), or one whose folder is gone over a commit no ref holds, was not read: [f2] says so with a `⚠`, naming the commit, and sets the verdict. Arm (o) names, as one `⚠` line, an upgrade staged in the checkout that the trunk does not
   hold. **[f7]** is the exception to "reports only": a card in `dev_complete/` whose squash commit is on the trunk, later than the card's last move there, is a landing a killed `finish-pr.sh` left unfinished, so its line sets the verdict and carries no `reports only` token. It reads `<remote>/<trunk>` as last fetched, never fetches, and says when it was last read (a failed fetch is no reading). In a shallow clone it names a card whose move there is past the cut, which it cannot look up, and sets the verdict. Invariant 5's scan and its record
   check are **[e]** and **[e2]** in `check-board.sh`, and **[h]** reads the same record, over the window
   `scripts/lib/drift-window.sh` derives and the record only `scripts/drift-ack.sh` writes.

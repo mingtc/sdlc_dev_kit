@@ -22,6 +22,7 @@
 #                  is still blank and left once filled, and a line says which. A definition the ladder carries no row for (a
 #                  parked role's, or one you added) is off this script's ladder entirely and is never
 #                  touched by --all or --class; re-provision it by editing its pin by hand.
+#                  A row that says DECLARED NONE is left as it is, with its pin, by --all and --class; a line says so.
 # --runners        refused by name (runners-target-removed): the kit ships no batch runner, so there is no
 #                  third place to write.
 # --list           print the classes the ladder declares, and exit. Read-only.
@@ -305,26 +306,36 @@ kit_class_removed() {
   [ -n "$pin" ] && kit_model_class_optional "$1" && [ ! -e "$AGENTS_DIR/$pin" ]
 }
 
-# kit_plan <class>... — the classes to write, in order, in PLANNED; the removed ones in SKIPPED. Every
+# kit_row_declared_none <class> — succeeds when the class's ladder row says DECLARED NONE, as kit_model_blank_rows reads it:
+# the project has no use for the class, and the row may hold no cell to write.
+kit_row_declared_none() {
+  LC_ALL=C awk -v want="| **$(kit_model_class_label "$1")" '{ l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 && /DECLARED NONE([^A-Za-z0-9_]|$)/ { f = 1 } END { exit !f }' "$LADDER"
+}
+
+# kit_plan <class>... — the classes to write, in order, in PLANNED; the removed and the declared-none ones in SKIPPED. Every
 # ladder row and pin file a planned class will write is checked here, before anything is written.
 PLANNED=""; SKIPPED=""
 kit_plan() {
   local c pin
   for c in "$@"; do
-    if kit_class_removed "$c"; then SKIPPED="$SKIPPED $c"; continue; fi
+    if kit_class_removed "$c" || kit_row_declared_none "$c"; then SKIPPED="$SKIPPED $c"; continue; fi
     kit_check_ladder_row "$(kit_model_class_label "$c")"
     pin="$(kit_model_class_pin "$c")"
     [ -z "$pin" ] || kit_check_pin "$pin"
     PLANNED="$PLANNED $c"
   done
 }
-# kit_say_skipped — settle each removed class's ladder row, then say what became of it: a row still
-# blank goes with the role; a filled row is the owner's record and stays.
+# kit_say_skipped — settle each skipped class's ladder row, then say what became of it: a removed role's row
+# goes while it is still blank; a filled row is the owner's record and stays, as does a row that says DECLARED NONE where the role is still there.
 # Called only once every refusal check has passed, so the deletion is never half of a refused run.
 kit_say_skipped() {
   local c label pin
   for c in $SKIPPED; do
     label="$(kit_model_class_label "$c")"; pin="$(kit_model_class_pin "$c")"
+    if ! kit_class_removed "$c"; then
+      echo "set-models: ${c} skipped — its ladder row says DECLARED NONE; row${pin:+ and pin} left as they are. To use the class, write \`<fill in>\` in the row's Model and Effort cells in place of those words, and run this again."
+      continue
+    fi
     if LC_ALL=C awk -v want="| **${label}" '{ l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 && index($0, "`<fill in") > 0 { f = 1 } END { exit !f }' "$LADDER"; then
       LC_ALL=C awk -v want="| **${label}" '{ l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 && index($0, "`<fill in") > 0 { next } { print }' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
       echo "set-models: ${c} skipped — ${pin} was removed from this project, so its blank ladder row was removed."

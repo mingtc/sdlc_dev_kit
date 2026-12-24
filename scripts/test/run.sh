@@ -384,6 +384,8 @@ RUN_AGENT_PS_DIR="$(_tmp_make d kit-run-agent-ps)" || { echo "run.sh: REFUSING �
 printf '#!/bin/sh\nexit 1\n' > "$RUN_AGENT_PS_DIR/ps" && chmod +x "$RUN_AGENT_PS_DIR/ps" \
   || { echo "run.sh: REFUSING — could not write the run's identity-free ps." >&2; exit 2; }
 export KIT_AGENT_PS="$RUN_AGENT_PS_DIR/ps"
+# Where lib/fixtures.sh keeps the neutral scripts/ it copies into each sandbox: inside a directory the trap above removes.
+KIT_SANDBOX_TPL_DIR="$RUN_AGENT_PS_DIR/sandbox-scripts"
 
 # ── THE CASE LIST. Explicit for ORDER, derived for COMPLETENESS. ─────────────
 # The array is the smoke list and the cases that must run first, ending with case_isolation. The rest of the cases

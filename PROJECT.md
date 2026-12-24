@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — the project-facts sheet, blank. Fill every <angle-bracket>; delete a section
+<!-- KIT-CLASS: KIT — the project-facts sheet. Fill every <angle-bracket>; delete a section
      only when you can say why this project does not have it. -->
 <!-- KIT-DISPOSITION: FILL — not done until no <angle-bracket> blank remains (usage placeholders in a code sample are not blanks). -->
 # PROJECT.md — <project name>
@@ -7,9 +7,8 @@
 
 This file is the **project-specific half** of the process:
 [`process/MANUAL.md`](process/MANUAL.md) holds the transferable half, and [`AGENTS.md`](AGENTS.md) is
-the adapter that points at both — *on day one it is still the bootstrap stub, and you replace it with
-your adapter at [`process/SEED.md`](process/SEED.md) step 5.* **Read the section a step cites, never
-the whole file.**
+the adapter that points at both, written at [`process/SEED.md`](process/SEED.md) step 5. **Read the
+section a step cites, never the whole file.**
 
 ## What <project name> is
 
@@ -120,7 +119,7 @@ blank in this table is filled, delete this paragraph.
 | The non-blocking ask — a question that returns | `./scripts/ask.sh` | [`process/contracts/ask.md`](process/contracts/ask.md) |
 | The model-provisioning seam — one pair per work class, everywhere it is written | `./scripts/set-models.sh` | [`process/contracts/model-provisioning-seam.md`](process/contracts/model-provisioning-seam.md) |
 | The unattended Stop hook (optional — launched only with the unattended profile) | `<e.g. the Stop hook in .claude/settings.unattended.json.example>` | [`process/contracts/stop-ask.md`](process/contracts/stop-ask.md) |
-| The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the hooks ./scripts/agent-setup.sh wires; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
+| The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the hooks agent-setup.sh wires; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
 | The module lifecycle — enable and disable an optional module without a hand edit | `./scripts/module.sh` | [`process/contracts/module-lifecycle.md`](process/contracts/module-lifecycle.md) |
 | Packs — shipped files that leave the default unpack, put on disk and taken off again without a hand edit | `./scripts/pack.sh` | [`process/contracts/pack.md`](process/contracts/pack.md) |
 

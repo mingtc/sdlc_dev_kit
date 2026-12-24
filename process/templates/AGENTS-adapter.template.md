@@ -27,7 +27,7 @@ it needs, and offer to enable it; enable one only on their yes.
 ## Session start
 
 1. Read the sections of [`PROJECT.md`](PROJECT.md) your role doc names (read the section a step cites, never the whole file).
-2. Check the board: `<the command that lists the status folders>` — the folder IS the status. Unless dispatched, read the newest dated file in `dev/handoffs/`.
+2. Check the board: `<the command that lists the status folders>` — the folder IS the status. Unless dispatched, read the newest dated file in `dev/handoffs/`, if any.
 3. Run the drift report: `<your check-board command>`, unless the session-start hook printed it whole (the hook cuts a long
    report; `./scripts/check-board.sh --full` prints all of it).
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool** (an editor, a shell command, a
@@ -86,12 +86,12 @@ Examples: `[<Role>] <PREFIX>-001: <what changed>` · `[<Role>] <PREFIX>-001 → 
 | Kit feature | State here, and why |
 |---|---|
 | Specs / subtask trees | <on / on for feature-area work only / off> — <why> |
-| Orchestrated runs (Dev/QA subagents) | <on/off> — <why> |
+| Orchestrated runs (Dev/QA legs) | <on/off> — <why> |
 | The role gate hook | <on/off> — <why> |
 | The archive sweep threshold | `QA_COMPLETE_THRESHOLD` in `scripts/config.sh` — <why that value> |
 | The acceptance tier (a lens, never a gate) | <on/off> — <why> |
 | Retirement under a ledger (else: park only) | <on/off> — <why> |
-| Unattended launches (`.claude/settings.unattended.json.example`, an opt-in profile passed at launch) | <on/off> — <the launch route, or "not used"> |
+| Unattended launches (opt-in: `./scripts/agent-setup.sh --unattended`, with your agent's name) | <on/off> — <the launch route, or "not used"> |
 | <your own> | <…> |
 
 ## The binding gates here

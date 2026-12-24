@@ -71,7 +71,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   recorded for the item's review must not be the author of its code (§ 3, [`agent-record.md`](agent-record.md)). The script reads the hat the session
   declared and **warns, before anything moves,** when it is not the role the landing signs as. The warning alone cannot become a refusal, because the declaration is session
   state a hookless or unattended run does not have ([`role-gate.md`](role-gate.md) § 5: the gate checks that a hat was declared, never that it was the right one).
-  A dispatched leg declares no hat (its brief says so), so the hat the script reads is the dispatching session's: the warning is then expected of a QA leg and is no reason to stop.
+  A sub-agent declares no hat ([`role-gate.md`](role-gate.md) § 2), so the hat the script reads is the dispatching session's: the warning is then expected of a QA sub-agent and is no reason to stop.
   **It refuses when both halves agree**: the hat is not the role *and* the verdict commit is recorded to a session's own thread (`agent=main`: this session's or another's), the seat landing a transcription ([`agent-record.md`](agent-record.md) § 3).
   *Why:* "QA lands, Dev never does" was held by a default role tag alone, and nothing said so in one place.
 
@@ -192,6 +192,14 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   not be the author; or that verdict commit is the session's own thread's and the session's declared hat is not the role the landing signs as (`qa-verdict-seat-hat`).
   When either side has no record, or the records cannot tell two agents of one session apart, say the
   check did not run and refuse, unless the lander names a reason to land unchecked ([`agent-record.md`](agent-record.md)).
+- The code that lands is not the code the review verdict saw ⇒ refuse (`qa-verdict-code-changed`) until the reviewing seat has read it and stated its verdict again. *Why:* a PASS is
+  of the code that was read. The comparison is one, and of content: the code change the branch makes now (its diff from where it left the trunk, lines and their places) against the one it made
+  when the item's verdict section was last committed. So a rebase, a squash or a merge of the trunk that leaves that change equal keeps the verdict, and a decomposed item's own verdict
+  answers for every slice on its branch. Code is a path `CODE_GLOBS` or `TEST_GLOBS` names; with no `CODE_GLOBS` declared the landing says the check did not run. What the branch held then
+  is the newest entry in the landing clone's logs of it, local and last fetched, else its newest commit no younger than the verdict; where neither answers, or those logs end before other commits dated before the verdict (a clone that fetched
+  late), the check is UNRUNNABLE and refuses unless the lander names a reason to land unchecked. A local branch older than the one last fetched is brought to it
+  before anything is read again, and no commit is lost. *What it does not see:* a line moved within a file that the trunk changed too, once the branch has taken
+  that trunk, because the places shift by themselves; code committed before the verdict, which counts as read, whether it was or not; and it trusts the committers' clocks.
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive
   step, naming each such child: the advance after the landing would refuse and leave it landed.
 - The publication of the landed commit fails ⇒ report that the merge exists locally and did not

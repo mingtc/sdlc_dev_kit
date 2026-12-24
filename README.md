@@ -8,9 +8,9 @@
 **Files you add to a project, so that the AI agent building your software works step by step and has its work checked.**
 (SDLC: software development life cycle.)
 
-> **This page is about the kit.** When you set a project up with it, the project's own README replaces this page: write it
-> afresh at step 5 of [`process/SEED.md`](process/SEED.md), do not edit this one. What you still need from here afterwards
-> is in [`process/README.md`](process/README.md).
+> **This page is about the kit.** Do not edit it: when you set a project up, `scripts/kit-init.sh` puts the project's own
+> README in its place, and you fill that in at step 5 of [`process/SEED.md`](process/SEED.md). What you still need from
+> here afterwards is in [`process/README.md`](process/README.md).
 
 ## What it is
 
@@ -61,9 +61,9 @@ In more technical terms:
 | System | macOS, Linux, or Windows through WSL 2, with the project in WSL's own filesystem (`~/…`), not under `/mnt/c`. Native Windows (Git Bash, PowerShell) is not supported. |
 | Tools | git, and bash 3.2 or later. A module may need more. |
 | Repository | A git remote whose main branch you may push to. An empty (bare) repository in another folder on your own disk is enough; no hosting service is needed. |
-| Agent | One that can edit files and run commands. We recommend frontier models, such as Claude, Gemini and Codex, and aim to work with any agent. If yours does not read `AGENTS.md` by itself, give it one line in the file it does read: "Read `AGENTS.md` first and follow it." |
+| Agent | One that can edit files and run commands. We recommend frontier models, such as Claude, Gemini and Codex, and aim to work with any agent ([`process/MANUAL.md`](process/MANUAL.md) § What the kit needs of an agent). If yours does not read `AGENTS.md` by itself, give it one line in the file it does read: "Read `AGENTS.md` first and follow it." |
 | Claude Code | v2.1.277 or later: an older one does not read `AGENTS.md`, and does not say so. If you have a `CLAUDE.md`, it must hold the line `@AGENTS.md`. |
-| Another agent | `./scripts/agent-setup.sh` writes the hooks for Antigravity or Codex (Codex's are not tested with a live session). Have work reviewed in a separate session. Where the kit cannot tell the reviewer from the author, it refuses and says what to do next. |
+| Another agent | The kit writes the hooks for Antigravity or Codex (Codex's are not tested with a live session). For any other it writes a short form, `process/AGENT.md`, for your agent to fill. Have work reviewed in a separate session. Where the kit cannot tell the reviewer from the author, it refuses and says what to do next. |
 
 ## Install
 
@@ -92,12 +92,14 @@ does the same. The agent then:
 
 After that, open the project the same way each day: the agent looks at where the work stands and offers what is next.
 
-Setup also wires hooks: small checks that run by themselves when the agent commits and, in Claude Code, around its
-edits and commands. The Claude Code hooks are on by default; `--no-hooks` on `./scripts/kit-init.sh` leaves them off.
+Setup also wires hooks: small checks that run by themselves when the agent commits, and around its edits and commands.
+The agent's hooks are on by default, and setup ends by printing what you must still do for them; `--no-hooks` on
+`./scripts/kit-init.sh` leaves them off.
 
 ## Day one, the mechanical version
 
-The agent does this for you. To do the first two steps by hand, run them in the project folder.
+The agent does this for you, unless it may not write to `.git`: by default Codex and Antigravity may not. Then run the
+first two steps by hand, in the project folder; `./scripts/agent-setup.sh --print <agent>` says what to allow for the rest.
 
 **1. The repository.** Name the main branch as you create it (the kit's documents call it the trunk), then commit the kit
 as it came; `PM` is the role you commit in. (`-b` needs git 2.28 or newer; on an older one,
@@ -130,8 +132,11 @@ git remote set-head origin main
 ./scripts/kit-init.sh --prefix XYZ --trunk main --gate-command '<your test command>'
 ```
 
+Run in your own terminal, this wires Claude Code. For another agent add `--agent codex`, `--agent antigravity`, or
+`--agent` and your agent's own name.
+
 No test command yet? Leave that option out and list your checks in `scripts/verify.sh` later: until that file has
-one, no code lands. Then go on from step 3 of [`process/SEED.md`](process/SEED.md). To keep these setup commits out
+one, no code lands. Then go on from the rest of step 2 of [`process/SEED.md`](process/SEED.md). To keep these setup commits out
 of what you publish, see [`process/GIT-HOSTING.md`](process/GIT-HOSTING.md) § 3.1 first.
 
 ## Status

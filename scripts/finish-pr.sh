@@ -83,9 +83,9 @@
 #   LANDED COMMIT, where the post-merge check reads the trunk; if it has uncommitted tracked
 #   changes it is not moved, and a fresh worktree is read instead (prepared by POST_MERGE_PREP when config.sh declares one).
 # --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
-# --unchecked "<reason>": land although the same-agent check could not run (AGENT_CHECK: UNRUNNABLE refuses otherwise, agent-check-unrunnable). It needs a reason (exit 2 without one), writes
-#   `AGENT_CHECK: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to UNRUNNABLE only and never waives a
-#   same-agent refusal (qa-verdict-same-agent), and is a flag, never an environment variable.
+# --unchecked "<reason>": land although the same-agent check (AGENT_CHECK), or the check that the verdict saw this code (VERDICT_CODE_CHECK), could not run: each prints UNRUNNABLE and refuses otherwise. It needs
+#   a reason (exit 2 without one), writes `<check>: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to
+#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
 #   the worktree is shared between lanes (single operator only).
@@ -321,7 +321,7 @@ esac
 if [ "$UNCHECKED_SET" = true ] && [ -z "$(printf '%s' "$UNCHECKED_REASON" | tr -d '[:space:]')" ]; then
   kit_refuse 2 unchecked-reason-missing \
     "Error: --unchecked needs a reason: it is written into the squash body and the card's Activity line, and an empty one records nothing. Nothing was changed." \
-    "Next: re-run with --unchecked \"<why the same-agent check could not run for this card>\"."
+    "Next: re-run with --unchecked \"<why the check could not run for this card>\"."
 fi
 # THE REASON IS ONE LINE, as a note is: it becomes part of one Activity entry, which the mover refuses to hold a newline, and the refusal there would come after the squash and the push.
 case "$UNCHECKED_REASON" in
@@ -362,8 +362,8 @@ if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$
     echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). This warning alone stops nothing, but a verdict this session's own thread"
     echo "         committed is refused under another hat (qa-verdict-seat-hat). If '$_hat_decl' wrote"
     echo "         this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
-    echo "         A dispatched leg declares no hat (its brief says so), so the hat named here is the dispatching session's, not the leg's: for a"
-    echo "         QA leg landing as QA the warning is expected, and it is not a refusal or a reason to stop."
+    echo "         A sub-agent declares no hat (its brief says so), so the hat named here is the dispatching session's, not the sub-agent's: for a"
+    echo "         QA sub-agent landing as QA the warning is expected, and it is not a refusal or a reason to stop."
   } >&2
 fi
 
@@ -659,7 +659,7 @@ _stk_refuse_if_squashed() {
           "       ${BRANCH} still carries that base's own, un-squashed commits up to ${cand:0:9};" \
           "       landing '${BRANCH}' as-is would re-apply them and conflict." \
           ${note:+"$note"} \
-          "Next: hand the branch to its Dev to rebase past the squash, then re-run:" \
+          "Next: hand the branch to its Dev to rebase past the squash; QA then reads the branch's new diff and commits its verdict again, before the landing is re-run:" \
           "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} ${cand} '${BRANCH}'" \
           "       NOTHING WAS CHANGED."
       fi
@@ -692,7 +692,7 @@ if [ -n "$_stk_ahead" ]; then
       "Error: '${BRANCH}' is stacked on '${_stk_old_base}', which has not landed on ${DEFAULT_BRANCH}." \
       "       ${BRANCH} carries ${_stk_old_base}'s commits; landing it now would try to land ${_stk_old_base}'s" \
       "       work too, unreviewed under this issue." \
-      "Next: land or drop '${_stk_old_base}', hand the branch to its Dev to rebase, then re-run:" \
+      "Next: land or drop '${_stk_old_base}', hand the branch to its Dev to rebase; QA then reads the branch's new diff and commits its verdict again, before the landing is re-run:" \
       "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} '${_stk_old_base}' '${BRANCH}'" \
       "       NOTHING WAS CHANGED."
   fi
@@ -761,6 +761,13 @@ _unchecked_subject=""; _unchecked_clause=""
 if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject=$'\n\n'"AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}"
   _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}."
+fi
+
+#    The code that lands is the code the verdict saw (contracts/landing-gate.md § 3). After the same-agent check, whose refusal asks for a new verdict too: one re-read answers both.
+kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$UNCHECKED_REASON"
+if [ "${KIT_VERDICT_CODE_UNCHECKED_USED:-}" = 1 ]; then
+  _unchecked_subject="${_unchecked_subject:-$'\n'}"$'\n'"VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
+  _unchecked_clause="${_unchecked_clause} VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
 fi
 
 #    An add-on's move checks (scripts/move-check.d/qa_complete/, lib/addon-check.sh) for the move this
@@ -895,13 +902,13 @@ if [ "$ALLOW_STUB" != "true" ]; then
         _gate_next="Next: ${DEFAULT_BRANCH} holds scripts/verify.sh and the gate checkout '$GATE_WORKTREE' does not, and '${BRANCH}' did not delete it. Gate from a worktree that has it:
         ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>"
         ! git -C "$GATE_WORKTREE" cat-file -e HEAD:scripts/verify.sh 2>/dev/null || _gate_next="$_gate_next
-  or restore the committed copy in this one, then re-run:
+  or restore the committed copy in this one (a staged edit of it is dropped), then re-run:
         ${_gate_cd}
         git checkout HEAD -- scripts/verify.sh"
       fi
     elif [ -n "$_gate_noexec" ]; then
-      # The routes are printed as  cd <checkout>  and then a bare git command, the spelling the unattended profile allows (it allows no  git -C  form), and
-      # `git add --chmod=+x` records the bit for a tracked and an untracked file alike, and under core.fileMode=false. Which route: a link names its target; a
+      # The routes print  cd <checkout>  and a bare git command, each a call of its own: the unattended profile allows no  git -C  form, and the harness runs a  cd  inside its working
+      # directories without a rule. `git add --chmod=+x` records the bit, tracked or not, and under core.fileMode=false. Which route: a link names its target; a
       # HEAD that records 100755 lost the bit in this checkout; otherwise the bit is committed where the gate checkout's HEAD is: on the card's branch, a
       # commit there; on any other ref (the main checkout is often on the trunk), a commit on the trunk is the operator's act, or, when the branch tip already
       # records the bit, gating from a checkout of the branch.
@@ -919,7 +926,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
   this checkout (an unpack, a copy). Do NOT write a new runner over it; restore the committed copy, which brings the bit back (and drops any
   edit to the file):
         ${_gate_cd}
-        git checkout -- scripts/verify.sh
+        git checkout HEAD -- scripts/verify.sh
   ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       elif [ -n "$_gate_on" ] && [ "$_gate_on" = "$BRANCH" ]; then
         # The pre-commit hook refuses a commit whose every path is metadata on a branch, and scripts/verify.sh is metadata where that checkout's
@@ -970,9 +977,11 @@ if [ "$ALLOW_STUB" != "true" ]; then
         ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'
       (kit-init REFUSES a repository that has already lived; if yours has, write it.)"
     else
+      _gate_back=", or restore the
+      committed copy with  git checkout HEAD -- scripts/verify.sh  run there"
+      case "$_gate_err" in "NOT TRACKED"*) _gate_back="" ;; esac   # its HEAD holds none
       _gate_next="Next: land ${ISSUE_ID} one of two conforming ways:
-    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it, or restore the
-      committed copy with  git checkout -- scripts/verify.sh  run there), then re-run
+    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it${_gate_back}), then re-run
     • or gate against a worktree that holds it that way:
         ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>
   Either way, the post-merge check then reads ${DEFAULT_BRANCH} at the landed commit: the gate

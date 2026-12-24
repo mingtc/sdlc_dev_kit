@@ -1998,8 +1998,8 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _qvt_card "$idi" codemoved "| AC1 | PASS | file:line | CHANGEbase-739.txt:1 \"alpha code line of the base\" |"
   publish_sandbox
   local x
-  for x in "$ida" "$idb" "$idc" "$idd" "$ide" "$idg" "$idi"; do seed_branch "$x" work "CHANGE${x##*-}.txt"; done
-  seed_branch "$idf" work CHANGE736.txt
+  for x in "$ida" "$idb" "$idc" "$idd" "$ide" "$idg" "$idi"; do before_the_verdict seed_branch "$x" work "CHANGE${x##*-}.txt"; done
+  before_the_verdict seed_branch "$idf" work CHANGE736.txt
   # These branches carry a doc beside their code: the commit is not metadata alone, so the hook lets it ride the branch.
   for x in "$idk" "$idl" "$idm" "$idn" "$idp" "$idq" "$idr" "$ids" "$idt"; do
     git -C "$SB_WORK" checkout -q -b "feature/$x-work" "$SB_TRUNK" >/dev/null 2>&1
@@ -2012,7 +2012,7 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
     esac
     git -C "$SB_WORK" add "CHANGE${x##*-}.txt" docs >/dev/null 2>&1
     [ "$x" != "$idt" ] || git -C "$SB_WORK" update-index --chmod=+x docs/mode-749.md
-    sbcommit -q -m "[Dev] $x: a change and the doc it makes true" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: $x's branch commit failed"
+    before_the_verdict sbcommit -q -m "[Dev] $x: a change and the doc it makes true" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: $x's branch commit failed"
     git -C "$SB_WORK" push -q -u origin "feature/$x-work" >/dev/null 2>&1
     git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
   done
@@ -2021,7 +2021,7 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "CHANGE*"' '  "docs/*"'
   echo "a real change" > "$SB_WORK/CHANGE740.txt"; echo "a record the branch declared code" > "$SB_WORK/docs/forged-740.md"
   git -C "$SB_WORK" add scripts/config.sh CHANGE740.txt docs/forged-740.md >/dev/null 2>&1
-  sbcommit -q -m "[Dev] $idj: a change, a record, and docs/* declared code" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (j)'s branch commit failed"
+  before_the_verdict sbcommit -q -m "[Dev] $idj: a change, a record, and docs/* declared code" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (j)'s branch commit failed"
   git -C "$SB_WORK" push -q -u origin "feature/$idj-work" >/dev/null 2>&1
   out="$(git -C "$SB_WORK" show "origin/feature/$idj-work:scripts/config.sh" 2>/dev/null)"
   case "$out" in *'"docs/*"'*) : ;; *) _fixture_die "${FUNCNAME[0]}: (j)'s branch does not declare docs/* code" ;; esac

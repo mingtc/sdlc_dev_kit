@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KIT-CLASS: KIT — proves that the agent this project runs under is held by the kit's guards. See process/contracts/agent-setup.md § 5a.
+# KIT-CLASS: KIT — proves that the agent this project runs under is held by the kit's guards. See process/EXTRACTION.md, and process/contracts/agent-setup.md § 5a.
 # agent-check.sh — check the setup process/AGENT.md describes, and write the result there.
 #
 # Run it in a session of that agent, at the project root. It does what a script can do, prints the one act that is left, and

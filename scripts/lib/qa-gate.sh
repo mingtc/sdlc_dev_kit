@@ -2915,3 +2915,95 @@ kit_card_placeholder_check() {
     "$(printf '%s\n' "$hits" | sed 's/^/    line /')" \
     "Next: replace each line above with the card's own title and acceptance criteria (its author writes them; a Dev holding it parks it with a question, ./scripts/ask.sh), land the card with ./scripts/register-commit.sh, then run the same command again. NOTHING WAS CHANGED."
 }
+
+# ── kit_verdict_code_check <repo> <trunk-rev> <card-id> <card-path> <branch> <tip> <remote> <role> [<unchecked reason>] ──
+#     THE CODE THAT LANDS IS THE CODE THE VERDICT SAW (process/contracts/landing-gate.md § 3 states the rule and its limits). One comparison: the code change the branch makes at its
+#     tip against the one it made when the card's newest verdict was committed, by content. One refusal, qa-verdict-code-changed. Where git does not know what the
+#     branch held then, it prints UNRUNNABLE and refuses the same way, unless <unchecked reason> is given: KIT_VERDICT_CODE_UNCHECKED_USED is then 1.
+#     Needs lib/agent-record.sh sourced beside this file (its reader of the card's verdict section finds the verdict commit here as it does there) and lib/push-retry.sh (the set-aside command).
+kit_verdict_code_check() {
+  local repo="$1" trunk="$2" id="$3" card="$4" branch="$5" tip="$6" remote="$7" role="$8" unchecked="${9:-}"
+  local arr line c new old at="" now by ref r held="" why="" last="" seen="" next name cmd kept _vcc_globs=()
+  KIT_VERDICT_CODE_UNCHECKED_USED=""
+  for arr in CODE_GLOBS TEST_GLOBS; do
+    while IFS= read -r line; do
+      case "$line" in E\|*) _vcc_globs+=("${line#E|}") ;; esac
+    done < <({ git -C "$repo" show "$trunk:scripts/config.sh" 2>/dev/null || :; git -C "$repo" show "$tip:scripts/config.sh" 2>/dev/null || :; } | kit_glob_array "$arr" -)
+    [ ${#_vcc_globs[@]} -gt 0 ] || { echo "VERDICT_CODE_CHECK: did not run — CODE_GLOBS is undeclared or declared empty in scripts/config.sh, so nothing tells code from a record."; return 0; }
+  done
+
+  # When: the newest trunk commit that changed the card's section, as kit_agent_landing_check finds it, by its author date (a replay after a lost push race keeps it).
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    new="$(_kit_agent_verdict_section "$repo" "$c" "$id" progress)"
+    old="$(_kit_agent_verdict_section "$repo" "$c^" "$id" progress 2>/dev/null || true)"
+    if [ -n "$new" ] && [ "$new" != "$old" ]; then at="$(git -C "$repo" show -s --format=%at "$c")"; break; fi
+  done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)progress/*/${id}-*.md" 2>/dev/null)"
+
+  # What the branch held then: the newest entry in this clone's logs of it and of what was last fetched of it, else its newest commit no younger than the verdict. The commits' dates come last and
+  # never overrule a log: they cannot show a commit dropped since, and a rebase renews them all. What no log had by then may only be a late fetch, which is not known, so the answer is UNRUNNABLE.
+  # Of two entries of one second the fetched one is read first, unless the local branch holds it.
+  set -- "refs/heads/$branch" "refs/remotes/$remote/$branch"
+  git -C "$repo" merge-base --is-ancestor "$2" "$tip" 2>/dev/null || set -- "$2" "$1"
+  for by in logs dates; do
+    [ -n "$at" ] || break
+    if [ $by = logs ]; then
+      r="$(for ref in "$@"; do git -C "$repo" log -g --date=unix --format='%gd %H' "$ref" -- 2>/dev/null || :; done | LC_ALL=C sed -n 's/^.*@{\([0-9]*\)} /\1 /p' | LC_ALL=C sort -s -k1,1nr)"
+      last="${r%%$'\n'*}"; last="${last#* }"
+    else
+      r="$(git -C "$repo" log --first-parent --format='%ct %H' "$trunk..$tip" 2>/dev/null)" || r=""
+    fi
+    r="$(printf '%s\n' "$r" | LC_ALL=C awk -v t="$at" 'NF == 2 && $1 + 0 <= t + 0 { print $2 }')"
+    [ -n "$r" ] || continue
+    [ $by = dates ] || seen="$r"
+    r="${r%%$'\n'*}"
+    { now="$(_vcc_change "$repo" "$trunk" "$tip" "$r")" && old="$(_vcc_change "$repo" "$trunk" "$r" "$tip")"; } || { held=""; why="git could not compare the branch's code with what it was at ${r:0:9}"; break; }
+    if [ "$old" = "$now" ]; then
+      if [ $by = logs ] || [ -z "$held" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes the code as it did at ${r:0:9}, when the QA verdict was committed."; return 0; fi
+      # shellcheck disable=SC2086 # one commit id a word
+      [ -z "$(git -C "$repo" rev-list -1 "$r" --not $seen 2>/dev/null)" ] || { why="this clone had the branch at ${held:0:9} when QA's verdict was committed, and ${r:0:9}, dated before the verdict, came here later: QA may have read it or not"; held=""; }
+    fi
+    [ -n "$held$why" ] || held="$r"
+  done
+  if [ -n "$held" ]; then
+    why="when QA's verdict was committed the branch was at ${held:0:9} and made another change to the code"
+  else
+    if r="$(_vcc_change "$repo" "$trunk" "$tip" "$tip")" && [ "$r" = "$(git -C "$repo" hash-object --stdin < /dev/null)" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes no code path."; return 0; fi
+    [ -n "$why" ] || why="git does not know what the branch held when QA's verdict was committed, so a harmless rebase cannot be told from a change"
+    echo "VERDICT_CODE_CHECK: UNRUNNABLE — $why."
+    [ -z "$unchecked" ] || { KIT_VERDICT_CODE_UNCHECKED_USED=1; echo "VERDICT_CODE_CHECK: UNCHECKED — $unchecked"; return 0; }
+  fi
+  next="the reviewing seat, never the one that wrote the code, reads the branch's change and states its verdict again:
+         git diff ${trunk}...${tip:0:9}
+         On ${trunk#"$remote"/}, freshly pulled, bring the ## QA Verdict rows of $card up to date and add, below the table and a blank line:
+         Re-read at ${tip:0:9}: <what changed, and what you checked again>
+         ./scripts/register-commit.sh --role $role --message \"$id: verdict re-read at ${tip:0:9}\" $card"
+  # The local branch is older than the last fetch: a verdict stated again would be held against the fetched one each time.
+  if [ -n "$last" ] && [ "$last" != "$tip" ] && ! git -C "$repo" merge-base --is-ancestor "$last" "$tip" 2>/dev/null; then
+    name="$branch-local-${tip:0:9}"; cmd="$(git__set_aside_cmd "$repo" "$remote" "$branch" "$name")"; kept=" (its own commits stay on '$name')"
+    ! git -C "$repo" merge-base --is-ancestor "$tip" "$last" 2>/dev/null || { cmd="${cmd/git *$name $branch && /}"; kept=""; }
+    next="'$branch' here (${tip:0:9}) is not the one this clone last fetched (${last:0:9}): bring it there$kept and land again:
+         $cmd"
+  fi
+  kit_refuse 1 qa-verdict-code-changed \
+    "Error: the code on '$branch' (tip ${tip:0:9}) is not known to be the code QA's verdict on ${id} was given on: $why." \
+    "Next: $next
+         ./scripts/finish-pr.sh $id" \
+    "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason. NOTHING WAS CHANGED."
+}
+
+# _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.
+# Context and blob ids are left out. Line positions stay, so a moved line is a change, except in a file the trunk changed between the two revisions' bases, where they shift by
+# themselves. Each option states what a user's git config could change; xargs takes any number of paths, and `.git`, which matches none, keeps it from running git without one.
+_vcc_change() {
+  local base other f g
+  { base="$(git -C "$1" merge-base "$2" "$3")" && other="$(git -C "$1" merge-base "$2" "$4")"; } 2>/dev/null || return 1   # return-class: predicate
+  ( set -o pipefail
+    { git -C "$1" diff --raw --no-abbrev --no-renames --no-relative "$base" "$other" && echo && git -C "$1" diff -z --name-only --no-renames --no-relative "$base" "$3" | {
+        printf '.git\0'
+        # shellcheck disable=SC2254 # the glob is the pattern, as the pre-commit hook matches it
+        while IFS= read -r -d '' f; do for g in "${_vcc_globs[@]}"; do case "$f" in $g) printf '%s\0' "$f"; break ;; esac; done; done
+      } | GIT_LITERAL_PATHSPECS=1 xargs -0 git -C "$1" diff -U0 --inter-hunk-context=0 --binary --full-index --submodule=short --no-renames --no-relative --no-color --no-ext-diff --no-textconv "$base" "$3" --
+    } 2>/dev/null | LC_ALL=C awk '!body { if ($0 == "") body = 1; else { moved[$3]; moved[$4] }; next }
+      /^index / { split($2, blob, /\.\./); next } /^@@ / && blob[1] in moved { next } { print }' | git hash-object --stdin )
+}

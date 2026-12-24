@@ -24,6 +24,7 @@ a value — see § The three documents and § Seams.
 - **hat**: the role a session wears for its work. **Seat**: the session that keeps the context and wears the hat, as against the workers it dispatches.
 - **leg**: one dispatched worker's piece of a run. **Belt**: the checks the orchestrator (the *conductor*) makes between two legs.
 - **slate, tranche**: a batch of cards. **Charter**: the page that says what a run is for.
+- **runner**: the gate runner, `scripts/verify.sh`, which runs every declared gate.
 - **arm**: one check inside a script, named by its letter, as `[g]` in `check-board.sh`.
 - **operand**: what a check reads. **Floor**: a minimum; the text beside it says of what.
 - **ring**: a group of tests that runs only when it is asked for by its marker.
@@ -55,12 +56,11 @@ project doc tells you what "green" means here.
 gates and rituals; `process/contracts/` states, per gate, what **any** implementation must
 guarantee, when it must **refuse**, and what **green** means in countable terms — one sheet per
 gate, indexed in [`contracts/README.md`](contracts/README.md), written for a reader who will
-never open the scripts. It is the **machine-facing complement** to these pages: where a sentence here says *what we do*, the matching sheet says
+never open the scripts. Where a sentence here says *what we do*, the matching sheet says
 *what must hold*, and its section 6 marks the shipped script as **one implementation, not the
 definition**. **Where a sheet and any prose disagree, the sheet wins.** A project reimplementing this kit in another language owes the contracts, not the
-shell. **Both directions want guarding** — a gate with no sheet, or a sheet citing a gate that no
-longer exists — and the kit's self-test guards the first (`case_travelling_scripts_have_a_sheet`);
-the second is still the project's to write.
+shell. The kit's self-test catches a gate with no sheet (`case_travelling_scripts_have_a_sheet`); a sheet citing a
+gate that no longer exists is the project's to catch.
 
 Some sheets there are not about a script at all — read each one's § 6 for the set rather than trusting a count here:
 [`contracts/acceptance-tier.md`](contracts/acceptance-tier.md) — **the acceptance (conformance)
@@ -71,6 +71,23 @@ than this implementation*.
 
 ---
 
+## What the kit needs of an agent
+
+The kit recommends frontier models, such as Claude, Gemini and Codex, and aims to work with any agent. Yours must:
+
+- run shell commands and edit files in a git checkout, and commit with the git hooks on;
+- follow `AGENTS.md` from a session's start, read by itself or through one line in the file it does read;
+- have work reviewed by a second session, or a sub-agent, that did not write it;
+- hold a long task, with about 200,000 tokens of context *actually served*: a local server may serve far less, unsaid;
+- follow an exact format: the landing reads commit tags, tables and quotes.
+
+It needs no slash commands and no skills feature: `/<name>` is the file `.claude/skills/<name>/SKILL.md`, read and followed.
+
+**The test:** finish day one, then land one small card with a second session as QA, with no `--unchecked`, no `--no-verify`, and no
+person fixing files.
+
+---
+
 ## Session start
 
 The steps are the adapter's `## Session start` in `AGENTS.md`; this section holds what the adapter
@@ -78,7 +95,7 @@ points here for, and the close is § Session close ritual below.
 
 **Declaring the hat.** Say which role you are wearing (see § Roles as hats) and write
 `.kit/session-role` before you change anything, by any tool: an editor, a shell command, a commit.
-Create `.kit/` if absent; the path is outside `.claude/` because the harness refuses a session's
+Create `.kit/` if absent; the path is outside `.claude/` because Claude Code refuses a session's
 write there in every mode but bypass. The declaration is made whether or not any hook is wired; the
 `require-role` hook (`./scripts/agent-setup.sh` wires it) refuses an editor-tool change without it,
 and the pre-commit guard refuses a commit without it.
@@ -124,14 +141,14 @@ is SESSION STATE, never repository content** — whatever holds the declaration 
 version control by the initializer, not left for each actor to discover
 ([`contracts/role-gate.md`](contracts/role-gate.md) § 2).
 
-**Moving cards through Dev → QA, the recommended route is `/orchestrate`; a session per hat is the manual one.**
+**Moving cards through Dev → QA, the recommended route is `/orchestrate` ([its file](../.claude/skills/orchestrate/SKILL.md)); a session per hat is the manual one.**
 
 ## Execution discipline
 
 1. **Confirm the hat before changing anything.** Read-only work needs no hat; a repo mutation
-   does. (The `require-role` PreToolUse hook enforces this when activated.)
+   does. (The `require-role` hook enforces this when activated.)
 2. **The Orchestrator does not write code itself.** It **spawns a Dev-hat subagent** to
-   implement (TDD, failing test first) and a **QA-hat subagent** to verify, then **checks their
+   implement (TDD, failing test first) and a **QA-hat subagent** to verify (with no sub-agents, a separate session each), then **checks their
    work** against the AC and the gates before advancing the board. Orchestrator commits are
    **narration only**; the actual Dev/QA commits carry the Dev/QA prefixes. The two hard parts of
    delegating — briefing a subagent that has none of your context, and deciding what to believe from
@@ -149,7 +166,7 @@ version control by the initializer, not left for each actor to discover
    > **Where the named practices live.** `verification-before-completion`, `requesting-code-review`,
    > `test-driven-development`, `systematic-debugging` and the rest are **skills**: one directory
    > each under [`.claude/skills/`](../.claude/skills/), holding a `SKILL.md` that is the
-   > workflow, invoked by name. The role docs chain them (most carry a *"Skills used in
+   > workflow. The role docs chain them (most carry a *"Skills used in
    > this role"* section); `.claude/skills/README.md` is the index. **Which skills exist is a
    > project decision** — when this manual names one it is naming a *practice*, and a project without that skill
    > directory still owes the practice.
@@ -157,7 +174,7 @@ version control by the initializer, not left for each actor to discover
    [`contracts/liveness-watchdog.md`](contracts/liveness-watchdog.md), whose § 1a is the split.
    **(i) DURATION — *is this long run still alive?*** Any background run expected to exceed ~30 minutes
    gets a **watchdog armed at launch**; liveness is **artifact freshness, never absence-of-news**, keyed
-   on a signal that actually moves mid-run (a workflow's transcript-file mtimes, symlinks resolved first,
+   on a signal that actually moves mid-run (a transcript file's mtime, symlinks resolved first,
    or the worker **process itself**: CPU-time deltas across samples, plus exited-without-completion-marker); an alert is a trigger to **probe, not to conclude**; and the
    run that armed it **retires it in the act that ends the run**, by enumerating what it armed and
    reading the scheduler back, never by walking the handles it happens to hold.
@@ -267,8 +284,7 @@ lands via `move-issue.sh <ID> qa_complete` instead of `finish-pr.sh`. Either way
 **This rule does not repeal day one's `PRD-001`.** [`SEED.md`](SEED.md) step 6 mandates a real PM
 session minting `PRD-001` because that spec **scopes the PRODUCT** — the one thing no subsequent
 issue can establish. **The lite rule above governs SUBSEQUENT small work**, not the product's own
-scoping. A reader meeting both texts and concluding one is wrong has found a silence, not a
-contradiction: both stand.
+scoping. Both stand.
 
 **Full ceremony — feature-area-scale work only.** A spec in `requirements/` (PM → `write-spec`),
 story→issue decomposition, and subtask trees are reserved for a **feature area spanning multiple
@@ -281,12 +297,10 @@ saying why the PRD stays true; otherwise lite work is how a PRD drifts from what
 **On by default:** the agent's hooks. `kit-init.sh` writes its hook file on day one unless `--no-hooks` is passed (`./scripts/agent-setup.sh --print <agent>`
 shows what it wires), and `process/AGENT.md`, the form that names that file ([`contracts/agent-setup.md`](contracts/agent-setup.md)). They are what lets the landing tell the agent that made a verdict from the agent that made the code, so they are on unless the human turns them off.
 
-**Opt-in — off unless you turn it on:** the unattended launch profile (`.claude/settings.unattended.json.example`, passed at
-launch with `--settings`), and specs / subtasks (above).
+**Opt-in — off unless you turn it on:** the unattended launch (`./scripts/agent-setup.sh --unattended <agent>` prints the line and
+what holds the run), and specs / subtasks (above).
 
-**Turning the hooks on after `--no-hooks`, or on a project that predates the default — the one act, worded the same wherever the kit names it (this is the canonical
-sentence; the self-test holds the kit's other copies of it,
-`case_the_hooks_act_is_worded_the_same_wherever_the_kit_names_it`).** In your own terminal, at the project root, run
+**Turning the hooks on after `--no-hooks`, or on a project that predates the default.** (The self-test holds the kit's copies of this act to one wording.) In your own terminal, at the project root, run
 `./scripts/agent-setup.sh <agent>` (`claude`, `codex`, `antigravity`, or your agent's own name), then restart the session — or approve the prompt, if an
 interactive session shows one. An agent may not wire itself: the command refuses inside an agent's session, and Claude Code protects `.claude/settings.json`. So an agent
 that is refused does not retry another way (another tool, a git setting): it hands the human
@@ -340,8 +354,8 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
 ## The Dev → QA handoff (the boundary)
 
 The one hard boundary in the process. Dev hands a `dev_complete/` issue to QA; QA lands it or
-bounces it, and never rewrites a branch it reviewed: the verdict is of those commits, and a rebase
-is the Dev's act.
+bounces it, and never rewrites a branch it reviewed: the verdict is of the code it read, and a rebase
+is the Dev's act. `finish-pr.sh` refuses code that changed after the verdict until QA has read it and says so on the card.
 
 1. **Dev reaches `dev_complete`.** Work branch pushed; the project's gates green; self-review
    done (`requesting-code-review` / `verification-before-completion`). Dev moves the issue
@@ -465,9 +479,9 @@ is the Dev's act.
      broken, and the red line it produced — `.claude/roles/dev.md`, `doctrine/instruments.md` §
      A.2); fill it before this step, not after the refusal. Its other refusals (a board-property
      finding the branch introduces, a `## QA Verdict` committed by the same agent and session as the
-     code) are listed in [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3, and
-     `.claude/roles/qa.md` § Definition of Pass vs Fail says what to do on each. Append to `progress.md`,
-     under this session's heading: `YYYY-MM-DD [QA] review of <ID>: PASS — landed.`
+     code, code changed after the verdict) are listed in
+     [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3, and `.claude/roles/qa.md` § Definition of
+     Pass vs Fail says what to do on each. Append to `progress.md`, under this session's heading: `YYYY-MM-DD [QA] review of <ID>: PASS — landed.`
    - **FAIL on AC** — one or more AC bullets unmet. Move the issue back to `in_progress` with a
      note listing the unmet AC; Dev resumes on the same branch.
    - **FAIL on regression** — a previously-green **test** broke, at any severity (a red suite), or
@@ -505,10 +519,9 @@ is the Dev's act.
 ### The RUN-OUTCOME vocabulary (an orchestrated run's summary of one leg)
 
 **THIS LIST IS THE AUTHORING SITE FOR THE RUN-OUTCOME VOCABULARY.** The Orchestrator records one of
-these for each issue, and every text that carries an outcome **copies this list** (the self-test holds the kit's own to it). It is placed here, as
-a sibling of the verdict table above, because an outcome is **composed from** a verdict and a
-landing — not because the handoff produces one. The handoff produces the two inputs; an orchestrator
-produces this.
+these for each issue, and every text that carries an outcome **copies this list** (the self-test holds the kit's own to it). It stands here
+because an outcome is **composed from** a verdict and a landing, the handoff's two outputs; an orchestrator
+produces it.
 
 | Outcome | Composed from | Meaning |
 |---|---|---|
@@ -523,19 +536,15 @@ produces this.
 | `LEG_ABORTED` | — | a leg did not start or was cut off — a budget ran out, the call was refused — or a Dev leg returned nothing (or a status outside its brief's), before the issue reached an outcome: **state unknown, not failed** — halts |
 
 **`LANDED` and `LAND_READY` are both a passing verdict** (`PASS` or `PASS_AC_CORRECTED`) and differ only in whether the landing happened.
-That is why a gate treats both as success, and it is the composition rule that makes the next
-sentence enforceable:
+That is why a gate treats both as success:
 
 > **A new member that encodes a verdict the table above does not have is a second verdict
 > vocabulary wearing another name.** Before adding one, say which verdict and which landing it is
 > composed from. If you cannot, the thing you need is a verdict, and it belongs in § step 6.
 
 **`NO_VERDICT` is composed from the ABSENCE of a verdict, and that is not a second verdict
-vocabulary** — it encodes no verdict at all. It is step 6's precondition failure (*"halts before a
-verdict is formed, reported as itself"*) surfacing at the outcome layer, which otherwise
-had only `FAILED_AFTER_FIX_ROUND` — composed from a verdict FAIL — to spend on it, and filing it there
-asserted a FAIL verdict that was never formed. So the test above is met rather than waived: the composition is
-*no verdict · no landing*, and the thing it names already exists in step 6.
+vocabulary:** it is step 6's precondition failure at the outcome layer. Filed as `FAILED_AFTER_FIX_ROUND`,
+it would assert a FAIL verdict that was never formed.
 
 **A fix Dev that answers `blocked` leaves the issue `FAILED_AFTER_FIX_ROUND`, not `BLOCKED_DEV`**
 (one that returns nothing, or a status outside its brief's, is `LEG_ABORTED`, below). The issue holds a
@@ -725,8 +734,7 @@ your own** rather than a `git switch` in the shared root, and keep the multi-ses
 a fresh copy of `progress.md` before each entry, since two appends at its end conflict.
 
 **And know what your detector cannot see.** A commit dropped by somebody's rebase is reachable from
-no ref, which is **outside the span `check-board.sh` prints** — `check-board.sh --full` says so on every
-run, in its span line (the default report folds an arm with no finding into one named line). So a displaced commit is not something the drift report will surface for you; if a leg
+no ref, so it is **outside the span `check-board.sh` prints** (`--full` prints the span line on every run): if a leg
 rebases the trunk under you, the reflog is the only witness.
 
 ### Role-attribution commit prefixes

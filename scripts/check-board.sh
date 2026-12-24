@@ -41,7 +41,7 @@
 #       a commit that changed a Ruling carries a stamp; `## Findings` numbering does not collide
 #       (advisory here; a landing that changes a register refuses a shape finding it introduces).
 #   (r) declared reverse coverage — a live register entry that CONSTRAINS a PRD but that PRD never
-#       cites; a `[cross-cutting]` entry is exempt (advisory here; a landing that changes
+#       cites; a `[cross-cutting]` entry, or one a `prd: n/a` card's `forks:` names, is exempt (advisory here; a landing that changes
 #       `requirements/` refuses a finding it introduces).
 #   (s) model pins vs the ladder — a leaf-worker pin that disagrees with its ladder cell, or, where
 #       that cell is unfilled, with what scripts/set-models.sh last wrote; and a line counting the
@@ -320,6 +320,7 @@ GRADUATION_FILL_MEMBERS='.gitignore|# FILL ME.
 GRADUATION_LOCAL_PROCEDURES='process/LOCAL-PROCEDURES.md'
 # Arm [g]'s (g6) ADAPTER BLANKS line: the template AGENTS.md is built from, whose own blanks are the operand.
 GRADUATION_ADAPTER_TEMPLATE='process/templates/AGENTS-adapter.template.md'
+GRADUATION_README_TEMPLATE='process/templates/README.template.md'
 
 # Repo root: the repository this script sits in (scripts/..). An inherited CLAUDE_PROJECT_DIR may name
 # another project, so it is followed only by a copy that sits in no repository.
@@ -343,6 +344,8 @@ cb_staged() { [ -n "$CB_STAGE_DIR" ] || return 1; case "$1" in "$CB_STAGE_DIR"/*
 CB_LOG_DATED_H2='^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
 
 CB_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)/lib"
+# shellcheck source=lib/hold-output.sh
+[ ! -f "$CB_LIB_DIR/hold-output.sh" ] || { . "$CB_LIB_DIR/hold-output.sh"; kwt_hold_output; }   # a reader that stops early gets its lines and no write error
 CB_LIVED_LIB_ERR=""
 # shellcheck source=lib/lived-probe.sh
 if [ ! -f "$CB_LIB_DIR/lived-probe.sh" ] || ! . "$CB_LIB_DIR/lived-probe.sh"; then
@@ -1428,7 +1431,7 @@ else
   f3_none="none for a card in done/ or qa_complete/"; [ -z "$f3_kept" ] || f3_none="none left over"
   if [ -n "$f3_stale" ]; then
     # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing, or a branch another clone has deleted since. Run git fetch --prune $remote first; then delete one that is still named, if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
     echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, $f3_none  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   fi
@@ -1518,7 +1521,7 @@ if [ -z "$f6_porc" ]; then
   echo "      [f6] linked worktrees: no worktree list from $REPO_ROOT  (skipped) — inspected: git worktree list"
 else
   f6_chan="$(cb_channel)"
-  f6_n=0; f6_dirty=0; f6_hot=0; f6_list=""; f6_blk=0; f6_path=""; f6_br=""
+  f6_n=0; f6_gone=""; f6_dirty=0; f6_hot=0; f6_list=""; f6_blk=0; f6_path=""; f6_br=""
   while IFS= read -r f6_l || [ -n "$f6_l" ]; do
     case "$f6_l" in
       "worktree "*) f6_path="${f6_l#worktree }"; f6_br=""; continue ;;
@@ -1534,7 +1537,8 @@ else
     f6_seg="${f6_br:+${f6_br##*/}}"; [ -n "$f6_seg" ] || f6_seg="${f6_path##*/}"
     f6_id="$(printf '%s\n' "$f6_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
     if [ -n "$f6_id" ]; then case "${f3_ids:-}" in *" $f6_id "*) f6_path=""; continue ;; esac; fi   # a landed card's worktree: [f4]
-    if [ -d "$f6_path" ]; then
+    if [ ! -d "$f6_path" ]; then f6_n=$((f6_n-1)); f6_gone="${f6_gone}${f6_gone:+, }$f6_path"
+    else
       f6_rows="$(cb_status_rows "$f6_path" all)"
       if [ -n "$f6_rows" ]; then
         f6_dirty=$((f6_dirty+1))
@@ -1553,12 +1557,14 @@ F6_ROWS
     f6_path=""
   done <<< "$f6_porc"$'\n'
   if [ "$f6_dirty" -eq 0 ]; then
-    echo "      [f6] linked worktrees (reports only): $f6_n read, none holds uncommitted work  ✓ — inspected: git worktree list (a landed card's worktree is [f4]'s)"
+    f6_ok="none holds uncommitted work  ✓"; [ -z "$f6_gone" ] || f6_ok="none of those holds uncommitted work"
+    echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_ok — inspected: git worktree list (a landed card's worktree is [f4]'s)"
   elif [ "$f6_hot" -gt 0 ]; then
     echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work  ⚠ $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — nothing in a worktree reaches the trunk until it is committed there; a metadata file (a question, a register): ./scripts/register-commit.sh --role <role> --message \"<what changed>\" <path>, run from that worktree"
   else
     echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work, none where an arm would read it: $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — a live lane's own work in progress reads the same"
   fi
+  [ -z "$f6_gone" ] || echo "           ↳ NOT READ, no folder there: $f6_gone — moved with the project, it may hold uncommitted work:  git worktree repair <its path now>  (never in a copy whose original is still there: it takes the original's worktrees); deleted:  git worktree remove <that path>"
 fi
 # END [f5]
 
@@ -1717,7 +1723,10 @@ else
     if [ "$g_hf" = none ]; then g_hk="$KIT_AFORM_REL says this agent has none"
     elif [ -f "$CB_TREE/$g_hf" ]; then g_hk="\`$g_hf\` wires none of the kit's"
     else g_hk="\`$g_hf\` absent"; fi
-    echo "      hooks: off ($g_hk) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
+    if [ -f "$CB_TREE/$KIT_AFORM_REL" ] && [ -z "$(kit_aform_get "$CB_TREE/$KIT_AFORM_REL" "hook file")" ]; then
+      g_hk="the hook file line of $KIT_AFORM_REL is blank, so Claude Code's was read: $g_hk"
+    fi
+    echo "      hooks: off ($g_hk) — the editor-tool hat gate and the agent's own record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
   fi
   if [ "$g_hp_ok" -eq 1 ]; then
     echo "      git hooks: core.hooksPath = $g_hp  ✓ (the commit-message and pre-commit guards run) — read from: git config core.hooksPath"
@@ -1791,7 +1800,7 @@ else
     sed -n '1,12p' "$CB_TREE/$f" | grep -E "$g_decl" >/dev/null || continue
     if cb_staged "$f"; then g_skip=$((g_skip+1)); continue; fi
     g_repl_pop="$g_repl_pop $f"
-    grep -qxF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' "$CB_TREE/$f" 2>/dev/null && g_repl="$g_repl $f"
+    LC_ALL=C tr -d '\r' < "$CB_TREE/$f" | grep -xF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' >/dev/null && g_repl="$g_repl $f"
   done < <(git -C "$REPO_ROOT" grep -lzE "$g_decl" ${CB_REF:+"$CB_REF"} -- 2>/dev/null || true)
   # The output never quotes the sentinel string (that would be one more copy of it). The clearing line must NOT contain "still scaffolding": cases assert that
   # phrase only on the complaining branch.
@@ -1805,14 +1814,15 @@ else
     echo "      REPLACE: 0 file(s) in this tree declare KIT-DISPOSITION: REPLACE  ✓ (whole tree scanned; graduated and never-shipped are indistinguishable from here) — $(cb_src)"
     g_measured=$((g_measured+1))
   elif [ -n "$g_repl" ]; then
-    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from $GRADUATION_ADAPTER_TEMPLATE — $(cb_src)"
+    g_why=""; [ "${g_repl/ README.md/}" = "$g_repl" ] || g_why=", README.md from $GRADUATION_README_TEMPLATE"
+    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from $GRADUATION_ADAPTER_TEMPLATE$g_why — $(cb_src)"
     g_find=1; g_measured=$((g_measured+1))
   else
     echo "      REPLACE:$g_repl_pop carry no scaffolding sentinel  ✓ — $(cb_src)"
     g_measured=$((g_measured+1))
   fi
 
-  # (g2) FILL class — unfilled <angle-bracket> blanks, in PROJECT.md ONLY: the other FILL members
+  # (g2) FILL class — unfilled <angle-bracket> blanks, in PROJECT.md (README.md and CORPUS.md use its reader, below): the other FILL members
   # write blanks in shell or ignore-file syntax (the span line below says so).
   # Read when PROJECT.md declares `KIT-DISPOSITION: FILL` or declares nothing (its marker is
   # stripped at graduation, and rewrites drop it); not when it declares another disposition.
@@ -1826,19 +1836,11 @@ else
   # its two rewrites, since an adopted tree holds no pristine copy of the sheet to tell its blanks by); `<host>:<port>` in one span
   # does not. A blank wrapped over lines is one blank, as far as its paragraph, list item or quote goes
   # (a blank line, a heading, a table row, a fence or a new item ends it); one wrapped past that is not seen.
-  g_pm="$CB_TREE/PROJECT.md"
-  g_fill_state=""
-  if [ ! -f "$g_pm" ]; then
-    g_fill_state="absent"
-  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*FILL\b' "$g_pm" 2>/dev/null; then
-    g_fill_state="declared"
-  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:' "$g_pm" 2>/dev/null; then
-    g_fill_state="other"
-  else
-    g_fill_state="undeclared"
-  fi
-  if [ "$g_fill_state" = "declared" ] || [ "$g_fill_state" = "undeclared" ]; then
-    g_text="$(awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
+  # cb_blank_text <file> [nospan]: its text with comments, fences and code samples gone (nospan: every code span);
+  # cb_blank_list: the blanks in such text, one a line.
+  cb_blank_list() { LC_ALL=C tr -s ' \t' '  ' | LC_ALL=C grep -oE '<[a-z][^<>]*>' | grep -v '://' || true; }
+  cb_blank_text() {
+    awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
       # A span: a run of N backticks closed by the next run of EXACTLY N on the line.
       function run_at(s, n,   p, k, m) {
         p = 1
@@ -1862,7 +1864,7 @@ else
           c = substr(after, 1, j - 1); rest = substr(after, j + n)
           gsub(/^[ \t]+/, "", c); gsub(/[ \t]+$/, "", c)
           # A one-word span is marked with \001, for the lone-span hint: it is also the shape of an HTML tag (<video>).
-          if (c ~ /^<[a-z][^<>]*>$/) out = out " " ((c ~ /^<[a-z][a-z0-9.-]*>$/) ? "\001" : "") c " "
+          if (!nospan && c ~ /^<[a-z][^<>]*>$/) out = out " " ((c ~ /^<[a-z][a-z0-9.-]*>$/) ? "\001" : "") c " "
           else out = out " "
         }
         return out rest
@@ -1919,9 +1921,23 @@ else
       # A FENCE STILL OPEN AT END OF FILE HIDES NOTHING: its lines are read as prose, so a
       # blank after a broken fence still counts. The error runs toward a red, never a clean.
       END { if (fence) for (k = 1; k <= nh; k++) emit(held[k]); flush()
-      }' "$g_pm" 2>/dev/null)" && g_read=ok || g_read=""
+      }' nospan="${2:-}" "$1" 2>/dev/null
+  }
+  g_pm="$CB_TREE/PROJECT.md"
+  g_fill_state=""
+  if [ ! -f "$g_pm" ]; then
+    g_fill_state="absent"
+  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*FILL\b' "$g_pm" 2>/dev/null; then
+    g_fill_state="declared"
+  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:' "$g_pm" 2>/dev/null; then
+    g_fill_state="other"
+  else
+    g_fill_state="undeclared"
+  fi
+  if [ "$g_fill_state" = "declared" ] || [ "$g_fill_state" = "undeclared" ]; then
+    g_text="$(cb_blank_text "$g_pm")" && g_read=ok || g_read=""
     # An unread sheet is not a clean one: the count is taken only from a reading that completed.
-    g_blanks="$(printf '%s\n' "$g_text" | grep -oE '<[a-z][^<>]*>' | grep -v '://' | wc -l | tr -d ' ')"
+    g_blanks="$(printf '%s\n' "$g_text" | cb_blank_list | wc -l | tr -d ' ')"
     if [ "$g_fill_state" = "undeclared" ]; then
       g_why="PROJECT.md carries no KIT-DISPOSITION declaration (graduated, or the line was dropped in a rewrite) and"
     else
@@ -2150,6 +2166,42 @@ else
       echo "      FILL (PROJECT.md principal:): declared  ✓ (read the same way scripts/ask.sh reads it) — $(cb_src)"
       g_measured=$((g_measured+1))
     fi
+  fi
+
+  # (g2e) README.md, held to the exact blanks its template ships, so a usage line such as `tool <file>` is none of them; the template puts
+  # none in a code span, so no span is one. One left keeps day one open. An absent README, or one with no text, is REPORTED ONLY, as are
+  # CORPUS.md's blanks and setup.sh's box below: a project that finished day one before this was read must not become unfinished by upgrading.
+  g_more=""
+  if case " $g_repl " in *" README.md "*) false ;; esac; then
+    g_text=""; [ ! -f "$CB_TREE/README.md" ] || g_text="$(LC_ALL=C cb_blank_text "$CB_TREE/README.md" nospan)" || g_text=unread
+    g_left="$(awk 'NR == FNR { t[$0] = 1; next } ($0 in t) && !s[$0]++ && ++n <= 5 { printf "%s%s", (n > 1 ? ", " : ""), $0 } END { if (n > 5) printf ", and %d more", n - 5 }' \
+      <(LC_ALL=C cb_blank_text "$CB_TREE/$GRADUATION_README_TEMPLATE" | cb_blank_list) <(printf '%s\n' "$g_text" | cb_blank_list))"
+    if [ -n "$g_left" ]; then
+      echo "      FILL (README.md): still holds blank(s) $GRADUATION_README_TEMPLATE ships: $g_left  ⚠ fill each with your project's answer (\"Nothing yet.\" is one) — $(cb_src)"
+      g_find=1; g_measured=$((g_measured+1))
+    elif [ ! -f "$CB_TREE/README.md" ] && [ -n "$(find "$CB_TREE/." -maxdepth 1 \( -iname readme -o -iname 'readme.*' \))" ]; then
+      echo "      FILL (README.md): none, and your README has another name  ✓ — $(cb_src)"
+      g_measured=$((g_measured+1))
+    elif [ -z "${g_text//[[:space:]]/}" ]; then
+      echo "      README.md: absent, or holds no text  ⚠ copy $GRADUATION_README_TEMPLATE over it and fill its blanks; reported only, it does not change the verdict below — $(cb_src)"
+      g_more=README.md
+    elif [ "$g_text" = unread ] || [ ! -f "$CB_TREE/$GRADUATION_README_TEMPLATE" ]; then
+      echo "      FILL (README.md): not read — the reader failed on it, or this source has no $GRADUATION_README_TEMPLATE to read it against  (reported only) — $(cb_src)"
+    else
+      echo "      FILL (README.md): holds none of the blanks $GRADUATION_README_TEMPLATE ships  ✓ — $(cb_src)"
+      g_measured=$((g_measured+1))
+    fi
+  fi
+  g_corpus="${CORPUS_FILE:-requirements/CORPUS.md}"
+  g_text=""; [ ! -f "$CB_TREE/$g_corpus" ] || g_text="$(LC_ALL=C cb_blank_text "$CB_TREE/$g_corpus" | cb_blank_list)"
+  if [ -n "$g_text" ]; then
+    case "$g_text" in *'<function>'*'<arg>'*'<doc>'*'<section>'*) g_why=" (\`<function>\`, \`<arg>\`, \`<doc>\` and \`<section>\` are an older copy's example, not yours to fill: take the kit's new line)" ;; *) g_why="" ;; esac
+    echo "      CORPUS.md: $g_corpus still holds $(printf '%s\n' "$g_text" | wc -l | tr -d ' ') blank(s)  ⚠ fill each when you reach what it describes$g_why; reported only, it does not change the verdict below — $(cb_src)"
+    g_more="${g_more:+$g_more and }CORPUS.md"
+  fi
+  if grep -q '^# │ FILL ME\.' "$CB_TREE/setup.sh" 2>/dev/null; then
+    echo "      setup.sh: still holds its FILL ME box  ⚠ write its runtime half and delete the box; reported only, it does not change the verdict below — $(cb_src)"
+    g_more="${g_more:+$g_more and }setup.sh"
   fi
 
   # (g3) DELETE-IF-UNUSED class. The population is every tracked file whose HEADER BLOCK (first
@@ -2401,6 +2453,7 @@ else
   elif [ "$g_find" -eq 0 ]; then
     g_rep=""
     [ -n "$g_dof_missing" ] && g_rep="DAY-ONE FILES"
+    [ -n "$g_more" ] && g_rep="${g_rep:+$g_rep and }$g_more"
     [ "$g_ab_warn" -eq 1 ] && g_rep="${g_rep:+$g_rep and }ADAPTER BLANKS"
     if [ -n "$g_rep" ]; then
       case "$g_rep" in

@@ -2852,6 +2852,75 @@ case_check_board_graduation() {
 }
 
 # =============================================================================
+# CASE — arm [g] reads README.md for the blanks its template ships, and reports CORPUS.md's blanks and setup.sh's box.
+#
+# A template blank left in README.md holds day one open and is named, and so does the kit's page, CR line endings or not, with the line that names
+# the template; one inside a code span is an example, and a README.rst is a README. An absent README, one with no text, a blank left in CORPUS.md and
+# setup.sh's FILL ME box are reported and move no verdict: a project that finished day one must not become unfinished by upgrading.
+# =============================================================================
+case_check_board_graduation_reads_the_readme_and_reports_the_corpus_and_setup() {
+  cf_reset
+  make_sandbox
+  local tpl="process/templates/README.template.md" row want warn done_ out sec verdict v page
+  page="$(printf '<!-- KIT-DISPOSITION: REPLACE -->\n%s\n# The kit' "$KIT_SCAFFOLD_MARK")"
+  printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
+  printf '# my project\n' > "$SB_WORK/AGENTS.md"
+  printf '<!-- %s — synthetic fill sheet, FILLED. -->\n# PROJECT.md\n\nTrunk: main\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Fixture Owner`\n- **Their channel:** `dev/questions/`\n' \
+    "$KIT_FILL_DISPOSITION" > "$SB_WORK/PROJECT.md"
+  _cb_g_declare_empty_seams
+  _cb_g_discharge_delete_if_unused
+  _cb_g_discharge_gitignore_env
+  _cb_g_land_day_one_work
+  mkdir -p "$SB_WORK/process/templates" "$SB_WORK/requirements"
+  printf '<!-- KIT-CLASS: KIT — fill every <angle-bracket> -->\n# <project name>\n\n<what it is, in one line>\n\n## Use\n\n<an example, or "Nothing yet.">\n' > "$SB_WORK/$tpl"
+  printf '#!/usr/bin/env bash\n' > "$SB_WORK/setup.sh"
+  verdict=""
+  # <row>|<want the line, an ERE>|<yes: it warns>|<yes: graduation COMPLETE>
+  while IFS='|' read -r row want warn done_; do
+    printf '# Tool\n\nIt sorts files.\n\n## Use\n\n`tool <file>`, or tool <file> --all; `<project name>` is your folder\n' > "$SB_WORK/README.md"; rm -f "$SB_WORK/README.rst"
+    printf '# CORPUS.md\n\nThe corpus regenerates the tool.\n<!-- <a hint> -->\n' > "$SB_WORK/requirements/CORPUS.md"
+    printf '#!/usr/bin/env bash\n# the fenced block marked FILL ME\n' > "$SB_WORK/setup.sh"
+    case "$row" in
+      blank)   printf '# Tool\n\n<what it is, in\none line>\n<!-- <an example, or "Nothing yet."> -->\n' > "$SB_WORK/README.md" ;;
+      absent)  rm "$SB_WORK/README.md" ;;
+      empty)   printf '<!-- KIT-CLASS: KIT -->\n\n' > "$SB_WORK/README.md" ;;
+      rst)     rm "$SB_WORK/README.md"; printf 'Tool\n' > "$SB_WORK/README.rst" ;;
+      page)    printf '%s\n' "$page" > "$SB_WORK/README.md" ;;
+      crlf)    printf '%s\n' "$page" | sed "s/\$/$(printf '\r')/" > "$SB_WORK/README.md" ;;
+      old)     printf '# CORPUS.md\n\n*"`<function>` takes `<arg>`; belongs in `<doc>` § `<section>`"*\n' > "$SB_WORK/requirements/CORPUS.md" ;;
+      latin1)  printf '# Caf\351\n\nIt sorts files.\n' > "$SB_WORK/README.md" ;;
+      corpus)  printf '# CORPUS.md\n\n> **<one sentence>**\n\n| `<path>` | in `<dir>/` |\n' > "$SB_WORK/requirements/CORPUS.md" ;;
+      box)     printf '#!/usr/bin/env bash\n# │ FILL ME. Everything between the two markers is a placeholder. │\n' > "$SB_WORK/setup.sh" ;;
+    esac
+    publish_sandbox
+    out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+    v="$(printf '%s\n' "$out" | grep '^── board-drift')"; [ -n "$verdict" ] || verdict="$v"
+    [ "$v" = "$verdict" ] || cf "($row) the board verdict moved: '$verdict' became '$v'"
+    if [ "$done_" = yes ]; then printf '%s\n' "$sec" | grep 'graduation COMPLETE' >/dev/null || cf "($row) [g] is not COMPLETE: $(printf '%s\n' "$sec" | grep -E '⚠|→' | cut -c1-200)"
+    else printf '%s\n' "$sec" | grep 'day one is not finished\.' >/dev/null || cf "($row) [g] does not hold day one open: $(printf '%s\n' "$sec" | grep '→' | cut -c1-200)"; fi
+    if [ "$warn" = yes ]; then printf '%s\n' "$sec" | grep -E "$want" | grep -F '⚠' >/dev/null || cf "($row) no ⚠ line matching '$want': $(printf '%s\n' "$sec" | grep -E 'README|CORPUS|setup' | cut -c1-200)"
+    else
+      printf '%s\n' "$sec" | grep -E "$want" | grep -F '✓' >/dev/null || cf "($row) no ✓ line matching '$want': $(printf '%s\n' "$sec" | grep -E 'README|CORPUS|setup' | cut -c1-200)"
+      printf '%s\n' "$sec" | grep -E '^      (CORPUS.md|setup.sh):' >/dev/null && cf "($row) a filled CORPUS.md or setup.sh is reported: $(printf '%s\n' "$sec" | grep -E '^      (CORPUS.md|setup.sh):' | cut -c1-200)"
+    fi
+  done <<'CBG_ROWS'
+filled|FILL \(README.md\): holds none|no|yes
+blank|FILL \(README.md\): .*ships: <what it is, in one line>  |yes|no
+absent|README.md: absent|yes|yes
+empty|README.md: absent, or holds no text|yes|yes
+latin1|FILL \(README.md\): holds none|no|yes
+rst|FILL \(README.md\): none, and your README has another name|no|yes
+page|REPLACE: still scaffolding — README.md .* README.md from process/templates/README.template.md|yes|no
+crlf|REPLACE: still scaffolding — README.md .* README.md from process/templates/README.template.md|yes|no
+old|CORPUS.md: .* still holds 4 blank.*older copy's example|yes|yes
+corpus|CORPUS.md: .* still holds 2 blank|yes|yes
+box|setup.sh: still holds its FILL ME box|yes|yes
+CBG_ROWS
+  finish "check (g): a README.md blank its template ships holds day one open and is named, and so does the kit's page, CR line endings or not; a usage line and a code span are none, and a README.rst is a README; an absent or empty README, CORPUS.md's blanks and setup.sh's FILL ME box are reported and move no verdict"
+  teardown
+}
+
+# =============================================================================
 # CASE — arm [g]'s ADAPTER BLANKS line: AGENTS.md read against the adapter template the trunk holds
 #
 # A blank the template ships and AGENTS.md still holds is reported, never counted: the line warns and
@@ -5993,6 +6062,8 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
     || cf "(a) a branch for a card in qa_complete/ was not named: $sec"
   printf '%s\n' "$sec" | grep -F "feature/$SB_PREFIX-912-live" >/dev/null \
     && cf "(a) the branch of a card still open was named: $sec"
+  printf '%s\n' "$sec" | grep 'git fetch --prune origin.*git push origin --delete' >/dev/null \
+    || cf "(a) the pruning fetch, which clears a branch another clone deleted, is not named before the delete: $sec"
   printf '%s\n' "$sec" | grep -F '5 read, 4 named for a card' >/dev/null \
     || cf "(a) the population was not printed (5 branches read incl. the trunk, 4 named for a card): $sec"
   # A closed spike's branch is the record its findings cite (MANUAL.md): named as kept, never among the leftovers.
@@ -7861,7 +7932,7 @@ case_check_board_f2_says_it_reads_the_trunk_as_last_fetched_and_names_the_fetch(
 # for a path in a place an arm would read (the rule [f0] uses), names the rest without one, and leaves a landed card's worktree to [f4].
 #   (0) clean tree and no linked worktree: each line is there, no ⚠;  (1) a staged rename in .kanban-wt: [f5] ⚠ names the path and the refusal;
 #   reset, and it is clean again;  (2) an untracked requirements/ file in a linked worktree: [f6] ⚠ names the worktree, the path and the route;
-#   (3) only a modified tracked script: named, no ⚠;  (4) a landed card's dirty worktree is [f4]'s, not [f6]'s;  (5) the block stripped: both lines go.
+#   (3) only a modified tracked script: named, no ⚠;  (3b) a moved worktree: not read, and said, in the default report too;  (4) a landed card's dirty worktree is [f4]'s, not [f6]'s;  (5) the block stripped: both lines go.
 # =============================================================================
 case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_worktrees() {
   cf_reset
@@ -7912,6 +7983,13 @@ case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_wor
   git -C "$wt/live" checkout -q -- scripts/verify.sh >/dev/null 2>&1
   out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -F '[f6]')"
   case "$f6" in *"$wt/live"*) cf "(3 control) [f6] still names a worktree that holds nothing: $f6" ;; esac
+  # (3b) its folder moved, holding work: named as not read, and no tick
+  mv "$wt/live" "$wt/moved"; printf 'unsaved\n' > "$wt/moved/notes.txt"
+  out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -A1 -F '[f6]')"
+  case "$f6" in *✓*|*"1 read"*) cf "(3b) [f6] counts a moved worktree it could not read as read: $f6" ;; esac
+  case "$f6" in *"NOT READ"*"$wt/live"*"git worktree repair"*) : ;; *) cf "(3b) [f6] does not name the worktree it could not read and the repair: $f6" ;; esac
+  out="$(cb_run_default)"; case "$out" in *"NOT READ"*"$wt/live"*) : ;; *) cf "(3b) the default report folds the line that names a moved worktree and its repair away" ;; esac
+  rm -f "$wt/moved/notes.txt"; mv "$wt/moved" "$wt/live"
   # (4) a card in done/ has its worktree named by [f4], not here
   git -C "$SB_WORK" worktree add -q -b "feature/$SB_PREFIX-953-gone" "$wt/gone" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not add the landed card's worktree"
   git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-953-gone.md" "progress/done/$SB_PREFIX-953-gone.md" >/dev/null 2>&1
