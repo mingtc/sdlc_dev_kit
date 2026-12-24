@@ -315,16 +315,16 @@ this axis exists to make visible and finite.
 **A census number written in prose is exactly the kind of claim that rots,** and this manifest's entire job is to be true when read.
 
 **So this manifest carries no census numbers.** Run the command; its output is the only digit that
-is ever correct:
+is ever correct (the first counts every classified file, plus any that quote the marker; the contracts' includes the index):
 
 ```bash
-git grep -l "KIT-CLASS:" | wc -l                                      # every classified file, plus any that quote the marker
-find scripts -type f | wc -l                                          # scripts/
-find .claude/roles -type f | wc -l                                    # role docs
-find process -type f | wc -l                                          # process/ itself
-find process/doctrine -type f | wc -l                                 # doctrine sheets
-find process/contracts -type f | wc -l                                # contract sheets + the index
-find process/templates -type f | wc -l                                # templates
+git grep -l "KIT-CLASS:" | wc -l
+find scripts -type f | wc -l
+find .claude/roles -type f | wc -l
+find process -type f | wc -l
+find process/doctrine -type f | wc -l
+find process/contracts -type f | wc -l
+find process/templates -type f | wc -l
 ```
 
 The rule generalizes past this file, and it is doctrine:
@@ -690,11 +690,11 @@ row above; none is safe to ignore; and what a lifecycle change costs each one di
   broken script:** the agent is told to move an issue to a column that does not exist, and the failure
   surfaces as the mover refusing mid-run, at whatever hour the run reached that step.
 
-Derive both populations, and do not trust a single-column probe:
+Derive both populations, and do not trust a single-column probe (the first finds what carries the SET, the second what names ANY column):
 
 ```sh
-grep -rlE '(todo[|, ]+in_progress|STATUS_FOLDERS)' scripts/ setup.sh .claude/   # carries the SET
-grep -rlE 'in_progress|dev_complete|qa_complete'   scripts/ setup.sh .claude/   # names ANY column
+grep -rlE '(todo[|, ]+in_progress|STATUS_FOLDERS)' scripts/ setup.sh .claude/
+grep -rlE 'in_progress|dev_complete|qa_complete'   scripts/ setup.sh .claude/
 ```
 
 Neither returns `setup.sh` (it loads the declaration) or `scripts/hygiene/staleness_greps.py` (it names `done/`
@@ -785,23 +785,23 @@ the ladder's rows still `<fill in>`, so a role with no row is not reported.
 
 **Derive the register of seams that carry the kit's role set rather than trusting this table to be current**
 — the table is the statement of intent, the recipe is the measurement, and a disagreement
-between them is a finding:
+between them is a finding (the `grep` prints the ENFORCING register):
 
 ```sh
 ROLES="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" scripts/githooks/commit-msg | head -1)"
-grep -lF -- "$ROLES" scripts/*.sh scripts/githooks/*        # the ENFORCING register
+grep -lF -- "$ROLES" scripts/*.sh scripts/githooks/*
 ```
 
 **BOTH DIRECTIONS OR NEITHER, and the second one is the one this recipe was missing.** *Does the
 correct list appear* is a different question from *does an incorrect one survive*, and only the
 first was ever asked. When the set changes (a hand edit of the hook's line, or a project an older
-initializer rewrote), the survival question is the one that matters:
+initializer rewrote), the survival question is the one that matters.
+THE NEGATIVE DIRECTION, and it is SHAPE-INSENSITIVE on purpose: find every alternation of
+role-shaped tokens anywhere in the tree, normalize the spacing away, and report the ones that
+are NOT the declared set. Not "does the old set survive" — the old set is whatever it was, and
+after a rename nobody remembers it. The question is: does anything here disagree with the hook?
 
 ```sh
-# THE NEGATIVE DIRECTION, and it is SHAPE-INSENSITIVE on purpose: find every alternation of
-# role-shaped tokens anywhere in the tree, normalize the spacing away, and report the ones that
-# are NOT the declared set. Not "does the old set survive" — the old set is whatever it was, and
-# after a rename nobody remembers it. The question is: does anything here disagree with the hook?
 grep -rnoE '[A-Z][A-Za-z]+([[:space:]]*\|[[:space:]]*[A-Z][A-Za-z]+){2,}' \
      scripts consumers setup.sh .claude 2>/dev/null \
   | awk -v ok="$ROLES" -F: '

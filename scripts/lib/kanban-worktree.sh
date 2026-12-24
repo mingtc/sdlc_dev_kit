@@ -258,10 +258,10 @@ KWT_REBASE_OURS=false
 # The commands that publish a commit left in $KWT; kwt_finalize's push failure and kwt_unlock each print them
 # under their own `Next:` line.
 kwt__publish_next() {
-  # kit-route: git -C '$KWT' => the operator's act, named so on this line
-  echo "         git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH   # the operator's act"
-  # kit-route: git -C '$KWT' => the operator's act, named so on this line
-  echo "         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+  # kit-route: git -C '$KWT' => the operator's act, named so in this statement
+  echo "       Each of the two commands is the operator's act:
+         git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH
+         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
 }
 
 # What happens to a LANDING's squash left unpublished in $KWT (KWT_UNPUSHED_LANDING), for kwt_finalize's push failure and kwt_unlock: the next
@@ -274,19 +274,19 @@ kwt__landing_left_next() {
   else
     echo "       It is a landing's squash, recorded as one: once $KWT_REMOTE answers, the next board op's sync publishes it if $KWT_REMOTE/$DEFAULT_BRANCH has not moved (a fast-forward, the tree its gate read), and if the trunk has moved it drops the squash and its record and names the re-run of the landing, ./scripts/finish-pr.sh <id>, which gates it on the trunk as it is then."
   fi
-  echo "Next: nothing by hand; the next board op does the above. To publish it yourself instead, only while $KWT_REMOTE/$DEFAULT_BRANCH has not moved (the operator's act: file it through ./scripts/ask.sh and carry on; a refused push means the trunk moved, so leave it to the next board op):"
-  # kit-route: git -C '$KWT' => the operator's act, named so on this line
-  echo "         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+  # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
+  echo "Next: nothing by hand; the next board op does the above. To publish it yourself instead, only while $KWT_REMOTE/$DEFAULT_BRANCH has not moved (the operator's act: file it through ./scripts/ask.sh and carry on; a refused push means the trunk moved, so leave it to the next board op):
+         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
 }
 
 # The other way out of a commit left in $KWT, for kwt_finalize's push failure and kwt_sync's unpushed refusal: when the
 # commit is one op's own and that op's command is still known, the operator discards it and the reader runs the command again. Printed as an
 # option under the publish route, never as the route: a commit that is not one op's own is not this tool's to discard.
 kwt__discard_next() {
-  echo "      Or, if EVERY commit left there is one op's own and you still have that op's command, the operator's act is to discard them,"
-  echo "      and yours then to run that command again; the board is then as the trunk has it, and nothing else is lost:"
-  # kit-route: git -C '$KWT' => the operator's act, named so on this line
-  echo "         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH   # the operator's act"
+  # kit-route: git -C '$KWT' => the operator's act, named so in this statement
+  echo "      Or, if EVERY commit left there is one op's own and you still have that op's command, the operator's act is to discard them,
+      and yours then to run that command again; the board is then as the trunk has it, and nothing else is lost:
+         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH"
 }
 
 # kwt__replay_line <sha> — print the move-issue.sh command that makes the board move commit <sha> made, or return 1. A commit is a board
@@ -830,9 +830,9 @@ kwt__ensure_detached() {
     kit_refuse 1 kanban-wt-attached-no-remote \
       "Error: the kanban worktree ($KWT) is ATTACHED to '$branch', and $KWT_REMOTE/$branch does" \
       "$detail" \
-      "Next: give the branch a remote counterpart, or detach deliberately by hand (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run:" \
-      "        git -C '$KWT' push -u $KWT_REMOTE '$branch'      # then re-run" \
-      "        git -C '$KWT' switch --detach                    # abandon the attachment as-is"
+      "Next: give the branch a remote counterpart (the first command), or detach and abandon the attachment as it is (the second), by hand (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run:" \
+      "        git -C '$KWT' push -u $KWT_REMOTE '$branch'" \
+      "        git -C '$KWT' switch --detach"
   fi
 
   local unpub
@@ -1197,9 +1197,9 @@ kwt_sync() {
     kit_refuse 1 kanban-sync-landing-stale \
       "Error: the kanban worktree holds the squash ${sl_sha:0:9} of a landing that was never published (${sl_iss}, '${sl_br}', read at ${sl_rd:0:9}), and $KWT_REMOTE/$DEFAULT_BRANCH has moved since, so it is not the tree its gate read — refusing to publish it." \
       "       It would be dropped and the landing re-run, but '${sl_br}' no longer holds the commit the landing read (deleted or moved by hand, here and as last fetched), so the squash is the only copy of that work. Nothing was published or dropped." \
-      "Next: keep the work as a branch, then drop the squash (each the operator's act: file it through ./scripts/ask.sh and carry on; the drop keeps every commit made on top of it, which the next sync then refuses over until it is published), then send ${sl_iss} back to Dev to land it again from what was kept:" \
-      "         git -C '$MAIN_ROOT' branch '${sl_br}-unlanded' ${sl_sha}   # the operator's act" \
-      "         git -C '$KWT' rebase --onto ${sl_sha}^ ${sl_sha}   # the operator's act" \
+      "Next: keep the work as a branch (the operator's act), then drop the squash (the operator's act too: file both through ./scripts/ask.sh and carry on; the drop keeps every commit made on top of it, which the next sync then refuses over until it is published), then send ${sl_iss} back to Dev to land it again from what was kept:" \
+      "         git -C '$MAIN_ROOT' branch '${sl_br}-unlanded' ${sl_sha}" \
+      "         git -C '$KWT' rebase --onto ${sl_sha}^ ${sl_sha}" \
       "         ./scripts/move-issue.sh ${sl_iss} in_progress --role QA --note \"<why: its landing was never published and its branch no longer holds the work>\""
   fi
   if [ -n "$unpushed" ]; then
@@ -1231,7 +1231,7 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
         if [ -z "$lask" ]; then
           lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved and every commit is one a record names, so the plain push publishes them as made, the squash as its gate read it, with no fetch and no rebase. If that push is refused and $KWT_REMOTE/$DEFAULT_BRANCH has moved, run this op again: its sync drops the squash and names the re-run; if it is refused for another reason, git's words say why: ask (./scripts/ask.sh). The command is the operator's act: file it through ./scripts/ask.sh and carry on:"
           # kit-route: git -C '$KWT' push => the operator's act, named so on this line
-          lcmd="        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+          lcmd="        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"   # the operator's act: lwhy, printed above it, says so
         else
           lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved, but a push would publish a commit no record names along with the squash, so none is offered:"
         fi
@@ -1240,7 +1240,7 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
         while IFS=$'\t' read -r lsha liss lbr lrd; do
           [ -n "$lsha" ] || continue
           # kit-route: git -C '$KWT' rebase --onto => the operator's act, named so on this line
-          lcmd="        git -C '$KWT' rebase --onto ${lsha}^ ${lsha}   # the operator's act"$'\n'"$lcmd"
+          lcmd="        git -C '$KWT' rebase --onto ${lsha}^ ${lsha}"$'\n'"$lcmd"   # the operator's act: lwhy, printed above it, says so
           lrun="$lrun"$'\n'"        ./scripts/finish-pr.sh ${liss}"
         done <<< "$lp"
         lcmd="${lcmd%$'\n'}"
@@ -1299,7 +1299,8 @@ kwt_commit() {
   kit_refuse 1 kanban-commit-refused \
     "Error: the commit in the kanban worktree was refused (the reason is printed above), so ${what} was not made." \
     "       The kanban worktree could NOT be put back: it may still hold the staged change (a landing ended by a signal resets it on exit), and every board op refuses while it does." \
-    "Next: putting the board worktree back is the operator's act: file it through ./scripts/ask.sh and carry on: git -C '$KWT' reset --hard HEAD   # then fix what the refusal named and run the same command again"
+    "Next: putting the board worktree back is the operator's act: file it through ./scripts/ask.sh and carry on. Once it is back, fix what the refusal named and run the same command again:" \
+    "         git -C '$KWT' reset --hard HEAD"
 }
 
 # kwt__sq <string> — the string as one single-quoted shell word (an embedded ' becomes '\''), for a command a Note prints.
@@ -1505,10 +1506,10 @@ kwt_finalize() {
         echo "Error: the push reported success, but $(git -C "$KWT" rev-parse --short "$post_head" 2>/dev/null || echo "$post_head") is NOT an ancestor of $KWT_REMOTE/$DEFAULT_BRANCH."
         echo "       The commit this op made is not on the trunk. It is not lost — it is"
         echo "       UNREFERENCED, which is the state no board check can see."
-        echo "Next: confirm what it carried, then replay it onto the trunk (the operator's act: file it through ./scripts/ask.sh and carry on), before the next kanban op (reflog expiry is the only clock on it):"
-        echo "         git log -1 $post_head          # confirm what it carried"
         # kit-route: git -C '$MAIN_ROOT' cherry-pick => the operator's act, named so in this Next:
-        echo "         git -C '$MAIN_ROOT' cherry-pick $post_head   # replay it onto the trunk (the operator's act)"
+        echo "Next: confirm what it carried, then replay it onto the trunk (the operator's act: file it through ./scripts/ask.sh and carry on), before the next kanban op (reflog expiry is the only clock on it):
+         git log -1 $post_head
+         git -C '$MAIN_ROOT' cherry-pick $post_head"
         echo "       (cherry-pick preserves the original author and [Role]-prefixed subject.)"
         # Only $pre_head tells a rebased commit from a lost one.
         if [ -n "$pre_head" ] && [ "$pre_head" != "$post_head" ]; then

@@ -1663,10 +1663,10 @@ if [ "$SC_FAIL" -eq 0 ]; then
   # (process/contracts/id-minting.md: where numbering starts is a decision). next-id.sh takes
   # over from the second mint.
   _prd="${PRD_PREFIX_NEW:-PRD}"
+  say "    the FIRST id, a literal because this board is empty and next-id.sh correctly refuses:"
   say "      ./scripts/new-issue.sh <slug> --id ${PREFIX}-001 --prd ${_prd}-001 --stories ${_prd}-001-F1-S1,…"
-  say "          # the FIRST id: this board is empty, so next-id.sh correctly refuses"
+  say "    every mint AFTER the first:"
   say "      ./scripts/new-issue.sh <slug> --id \"\$(./scripts/next-id.sh)\" --prd ${_prd}-001 --stories …"
-  say "          # every mint AFTER the first"
   say ""
   say "  Declare your hat before you commit anything: mkdir -p $(dirname "$KIT_HAT_FILE_REL"), then write"
   say "  $KIT_HAT_FILE_REL, one line  <Role> <scope>"

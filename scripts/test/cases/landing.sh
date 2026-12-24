@@ -705,7 +705,7 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
       || _control_did_not_run "(P8) get the unprepared primary to read FAIL in place: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'POST_MERGE_GATE|post-merge verify' | tr '\n' '|')"
     case "$FPR_PM_OUT" in *"FRESH worktree"*) cf "(P8) with no prep declared and a clean primary on the trunk, the reading went to a fresh worktree, not in place" ;; esac
     case "$FPR_PM_OUT" in *"taken in place, with the gate checkout's own installed dependencies"*) : ;; *) cf "(P8) the in-place FAIL does not say it read the gate checkout's installed dependencies: $(printf '%s\n' "$FPR_PM_OUT" | grep -A3 'post-merge verify' | tr '\n' '|')" ;; esac
-    case "$FPR_PM_OUT" in *"POST_MERGE_PREP"*"scripts/config.sh"*"register-commit.sh --role"*"scripts/config.sh   # the operator's act"*) : ;; *) cf "(P8) the in-place FAIL does not point at declaring POST_MERGE_PREP in scripts/config.sh with the labelled route: $(printf '%s\n' "$FPR_PM_OUT" | grep -A6 'post-merge verify' | tr '\n' '|')" ;; esac
+    case "$FPR_PM_OUT" in *"POST_MERGE_PREP"*"scripts/config.sh"*"the operator's act"*"register-commit.sh --role"*) : ;; *) cf "(P8) the in-place FAIL does not point at declaring POST_MERGE_PREP in scripts/config.sh with the labelled route: $(printf '%s\n' "$FPR_PM_OUT" | grep -A6 'post-merge verify' | tr '\n' '|')" ;; esac
     [ ! -e "$SB_WORK/.prepared" ] || cf "(P8) something prepared the primary checkout in place"
   fi
   teardown
@@ -1335,13 +1335,13 @@ case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_r
     case "$LU_OUT" in *"among them a landing's squash ($SB_PREFIX-964)"*) : ;; *) cf "(e, $lu_v) the refusal does not name the landing among the commits" ;; esac
     case "$lu_v" in
       recorded)
-        case "$LU_OUT" in *"push origin HEAD:$SB_TRUNK   # the operator's act"*) : ;; *) cf "(e, recorded) the refusal does not offer the plain push: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+        case "$LU_OUT" in *"The command is the operator's act"*"push origin HEAD:$SB_TRUNK"*) : ;; *) cf "(e, recorded) the refusal does not offer the plain push: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
         case "$LU_OUT" in *"A commit no record names"*) cf "(e, recorded) the refusal says a commit no record names is among them, when every one is recorded" ;; esac ;;
       hand)
         case "$LU_OUT" in *"push origin HEAD:$SB_TRUNK"*) cf "(e, hand) the refusal offers a push that would publish the hand commit no record names" ;; esac
         case "$LU_OUT" in *"A commit no record names"*"ask (./scripts/ask.sh"*) : ;; *) cf "(e, hand) the refusal does not say to ask over the commit no record names: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac ;;
       moved)
-        case "$LU_OUT" in *"rebase --onto ${LU_SQ}^ ${LU_SQ}   # the operator's act"*"Then re-run each landing:"*"./scripts/finish-pr.sh $SB_PREFIX-964"*) : ;; *) cf "(e, moved) the refusal does not offer every drop, then every re-run: $(printf '%s' "$LU_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac ;;
+        case "$LU_OUT" in *"Each drop is the operator's act"*"rebase --onto ${LU_SQ}^ ${LU_SQ}"*"Then re-run each landing:"*"./scripts/finish-pr.sh $SB_PREFIX-964"*) : ;; *) cf "(e, moved) the refusal does not offer every drop, then every re-run: $(printf '%s' "$LU_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac ;;
     esac
     _fpr_pm_landed
     [ -z "$FPR_PM_SQUASH" ] || cf "(e, $lu_v) the squash reached the trunk"
@@ -1489,7 +1489,7 @@ case_finish_pr_refusals_name_a_route_out() {
   printf '%s\n' "$out" | grep -F "./scripts/move-issue.sh $id qa_complete --role" | grep -F -- "--landed-at" >/dev/null \
     || cf "(a) the landed-at move is not printed as ./scripts/move-issue.sh $id qa_complete --role ... --landed-at: $(printf '%s' "$out" | grep -F 'qa_complete --role' | head -1 | cut -c1-240)"
   # the branch's deletes, here and on the remote, are printed, each the operator's act
-  case "$out" in *"git branch -D '$br'   # the operator's act"*"git push origin --delete '$br'   # the operator's act"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"Deleting it here is the operator's act, and deleting it on origin is the operator's act too"*"git branch -D '$br'"*"git push origin --delete '$br'"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   teardown
 
   make_sandbox
@@ -1611,10 +1611,10 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
   out="$( cd "$SB_WORK" && bash -c '. scripts/lib/push-retry.sh; git_report_ahead_behind "$1" origin "$2"' _ "$SB_WORK" "$SB_TRUNK" 2>&1 )"
   printf '%s\n' "$out" | grep -F "merge origin/$SB_TRUNK" >/dev/null \
     || cf "(d) a trunk both ahead and behind is not told to merge origin/$SB_TRUNK first: $(printf '%s' "$out" | tr '\n' '|')"
-  printf '%s\n' "$out" | grep -F "Push it:" >/dev/null && cf "(d) a trunk behind the remote is sent a bare push"
+  printf '%s\n' "$out" | grep -F "Push it" >/dev/null && cf "(d) a trunk behind the remote is sent a bare push"
   git -C "$SB_WORK" merge -q --no-edit "origin/$SB_TRUNK" >/dev/null 2>&1
   out="$( cd "$SB_WORK" && bash -c '. scripts/lib/push-retry.sh; git_report_ahead_behind "$1" origin "$2"' _ "$SB_WORK" "$SB_TRUNK" 2>&1 )"
-  printf '%s\n' "$out" | grep -F "Push it:" >/dev/null || cf "(d) after the merge the trunk is only ahead and the warning lost its push: $(printf '%s' "$out" | tr '\n' '|')"
+  printf '%s\n' "$out" | grep -E "Push it \(the operator.s act[^)]*\): git push" >/dev/null || cf "(d) after the merge the trunk is only ahead and the warning lost its push: $(printf '%s' "$out" | tr '\n' '|')"
   fi
   teardown
 

@@ -704,7 +704,7 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
     rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$park" ) >"$SB_TMP/follow-c2.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -eq 0 ] || cf "(b) the printed park of the card in blocked/ failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-c2.out" | cut -c1-300)"
   fi
-  rebase="$(printf '%s\n' "$nxt" | sed -n "s|^ *Dev:  \(git fetch origin && git rebase origin/$SB_TRUNK .*\)\$|\1|p" | head -1)"
+  rebase="$(printf '%s\n' "$nxt" | sed -n "s|^ *\(git fetch origin && git rebase origin/$SB_TRUNK .*\)\$|\1|p" | head -1)"
   [ -n "$rebase" ] || cf "(b) no 'git fetch origin && git rebase origin/$SB_TRUNK …' line to follow in the Next"
   if [ -n "$rebase" ]; then
     ( cd "$SB_WORK" && env -u MSG_OK GIT_EDITOR=true bash -c "$rebase" ) >/dev/null 2>&1 </dev/null || :   # stops on the conflict, as a Dev meets it

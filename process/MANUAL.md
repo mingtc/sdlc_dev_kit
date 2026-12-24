@@ -789,13 +789,13 @@ a team wants MR ceremony; see the `finish-pr.sh` header and
 
 ### Log-filtering recipes
 
-Substitute the project's own prefixes and ID scheme:
+Every QA action, every Dev commit, one issue's whole trail, every issue that landed (substitute your prefixes and IDs):
 
 ```bash
-git log --grep='^\[QA\]' --oneline          # every QA action
-git log --grep='^\[Dev\]' --oneline         # every Dev commit
-git log --grep='<ID>' --oneline             # one issue's whole trail
-git log --grep='→ qa_complete' --oneline    # every issue that landed
+git log --grep='^\[QA\]' --oneline
+git log --grep='^\[Dev\]' --oneline
+git log --grep='<ID>' --oneline
+git log --grep='→ qa_complete' --oneline
 ```
 
 ---

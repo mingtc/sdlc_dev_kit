@@ -97,8 +97,8 @@ git_push_with_retry() {
           printf '%s\n' "$push_err" | sed 's/^/         /'
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
-          echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then the push, which is the operator's act:"
-          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+          echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then the push, which is the operator's act: file it through ./scripts/ask.sh and carry on:
+         git -C '$repo' push $remote HEAD:$branch"
         } >&2
         return 1   # return-class: internal
         ;;
@@ -116,8 +116,8 @@ git_push_with_retry() {
           printf '%s\n' "$push_err" | sed 's/^/         /'
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
-          echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then the push, which is the operator's act:"
-          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+          echo "       Whatever refused it (a hook, a branch protection, a credential, the network) has to be answered first; then the push, which is the operator's act: file it through ./scripts/ask.sh and carry on:
+         git -C '$repo' push $remote HEAD:$branch"
         } >&2
         return 1   # return-class: internal
       fi
@@ -150,9 +150,9 @@ git_push_with_retry() {
           echo "       aborted, so HEAD is back where this attempt started: $at_head."
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
-          echo "       Resolving the conflict and the push are the operator's act: file it through ./scripts/ask.sh and carry on:"
-          echo "         git -C '$repo' rebase $remote/$branch   # fix conflicts, git rebase --continue"
-          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+          echo "       Resolving the conflict and the push are the operator's act: file it through ./scripts/ask.sh and carry on: run the rebase, fix the conflicts it stops at (git rebase --continue after each), then push:
+         git -C '$repo' rebase $remote/$branch
+         git -C '$repo' push $remote HEAD:$branch"
         } >&2
       elif grep -q 'Commit-message guard' <<< "$rb_err"; then
         {
@@ -162,9 +162,9 @@ git_push_with_retry() {
           echo "       The rebase was aborted, so HEAD is back where this attempt started: $at_head."
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
-          echo "       Replay them with the escape (it also waives the guard's trailer rule for them; process/MANUAL.md, § Role-attribution commit prefixes), then push:"
-          echo "         MSG_OK=1 git -C '$repo' rebase $remote/$branch"
-          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+          echo "       Replay them with the escape (it also waives the guard's trailer rule for them; process/MANUAL.md, § Role-attribution commit prefixes), then push (the operator's act: file it through ./scripts/ask.sh and carry on):
+         MSG_OK=1 git -C '$repo' rebase $remote/$branch
+         git -C '$repo' push $remote HEAD:$branch"
         } >&2
       else
         {
@@ -174,9 +174,9 @@ git_push_with_retry() {
           echo "       The rebase was aborted, so HEAD is back where this attempt started: $at_head."
           echo "       Commits that did NOT land:"
           git -C "$repo" log --oneline "$remote/$branch..$at_head" 2>/dev/null | sed 's/^/         /'
-          echo "       Fix what git names, then:"
-          echo "         git -C '$repo' rebase $remote/$branch"
-          echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+          echo "       Fix what git names, then rebase and push (the push is the operator's act: file it through ./scripts/ask.sh and carry on):
+         git -C '$repo' rebase $remote/$branch
+         git -C '$repo' push $remote HEAD:$branch"
         } >&2
       fi
       return 1   # return-class: internal
@@ -188,8 +188,8 @@ git_push_with_retry() {
     echo "Error: git_push_with_retry: exhausted $max attempts pushing to $remote/$branch."
     echo "       Commits that did NOT land:"
     git -C "$repo" log --oneline "$remote/$branch..HEAD" 2>/dev/null | sed 's/^/         /'
-    echo "       Resolve whatever kept losing the race, then push; the push is the operator's act:"
-    echo "         git -C '$repo' push $remote HEAD:$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    echo "       Resolve whatever kept losing the race, then push; the push is the operator's act: file it through ./scripts/ask.sh and carry on:
+         git -C '$repo' push $remote HEAD:$branch"
   } >&2
   return 1   # return-class: internal
 }
@@ -219,7 +219,7 @@ git__set_aside_cmd() {
   elif [ -n "$holder" ]; then
     printf -v qh '%q' "$holder"
     # kit-route: git -C => the operator's act, named so on this line
-    printf '%s' "git -C $qd branch $name $branch && git -C $qh reset --keep $remote/$branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    printf '%s' "(the operator's act: file it through ./scripts/ask.sh and carry on)  git -C $qd branch $name $branch && git -C $qh reset --keep $remote/$branch"
   fi
 }
 
@@ -232,10 +232,10 @@ git__merge_then_push_cmd() {
   if [ -n "$holder" ]; then
     printf -v qh '%q' "$holder"
     # kit-route: git -C => the operator's act, named so on this line
-    printf '%s' "git -C $qh merge $remote/$branch && git -C $qh push $remote $branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    printf '%s' "git -C $qh merge $remote/$branch && git -C $qh push $remote $branch"   # the operator's act: each caller prints the words before it
   else
     # kit-route: git -C => the operator's act, named so on this line
-    printf '%s' "git -C $qd switch $branch && git -C $qd merge $remote/$branch && git -C $qd push $remote $branch   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    printf '%s' "git -C $qd switch $branch && git -C $qd merge $remote/$branch && git -C $qd push $remote $branch"   # the operator's act: each caller prints the words before it
   fi
 }
 
@@ -255,11 +255,11 @@ git_report_ahead_behind() {
   ahead="$(printf '%s' "$counts" | awk '{print $2}')"
   if [ "${ahead:-0}" != "0" ] && [ "${behind:-0}" != "0" ]; then
     echo "Warning: '$dir' local $branch is ${ahead} commit(s) AHEAD of $remote/$branch and NOT pushed, and ${behind} BEHIND it (the looks-pushed check)." >&2
-    echo "         A plain push is rejected; merge first, then push: $(git__merge_then_push_cmd "$dir" "$remote" "$branch")" >&2
+    echo "         A plain push is rejected; merge first, then push (the operator's act: file it through ./scripts/ask.sh and carry on): $(git__merge_then_push_cmd "$dir" "$remote" "$branch")" >&2
   elif [ "${ahead:-0}" != "0" ]; then
     echo "Warning: '$dir' local $branch is ${ahead} commit(s) AHEAD of $remote/$branch and NOT pushed (the looks-pushed check)." >&2
     # kit-route: git push $remote $branch => the operator's act, named so on this line
-    echo "         Push it: git push $remote $branch   # the operator's act: file it through ./scripts/ask.sh and carry on" >&2
+    echo "         Push it (the operator's act: file it through ./scripts/ask.sh and carry on): git push $remote $branch" >&2
   else
     # Names the tree it read: an all-clear without a subject reads as a global clearance.
     echo "Ahead/behind $remote/$branch in '$dir': ahead=${ahead:-0} behind=${behind:-0} — nothing local left unpushed THERE." >&2

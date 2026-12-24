@@ -1492,11 +1492,11 @@ _ku_hook_live() {
   env -u MSG_OK KIT_COMMIT_HAT=Dev git -C "$KU_T" commit -q --allow-empty -m "no role tag here" >/dev/null 2>&1 && cf "the hook is not live: an untagged subject was committed"
 }
 # _ku_printed_commit <tag> <role> <command> — the command a refusal printed declares <role> for its own commit and wears its
-# tag, carries no escape, cites the manual, and runs as printed under both hooks with no hat file.
+# tag, carries no escape, has the manual cited on the line above it, and runs as printed under both hooks with no hat file.
 _ku_printed_commit() {
   case "$3" in *MSG_OK*) cf "$1: the printed command uses MSG_OK: $3" ;; esac
   case "$3" in *"KIT_COMMIT_HAT=$2 git -C "*"-m '[$2] "*) : ;; *) cf "$1: the printed command does not declare the hat $2 and wear its tag: $3" ;; esac
-  case "$3" in *'process/MANUAL.md'*) : ;; *) cf "$1: the printed command does not cite the manual: $3" ;; esac
+  PC_CMD="$3" awk '$0 == ENVIRON["PC_CMD"] && last ~ /process\/MANUAL\.md/ { f = 1 } { last = $0 } END { exit !f }' "$SB_TMP"/*.out || cf "$1: the line above the printed command does not cite the manual: $3"
   local pc; pc="$( env -u MSG_OK -u KIT_COMMIT_HAT bash -c "$3" 2>&1 )" || cf "$1: the printed command failed under the commit hooks: $(printf '%s' "$pc" | tr '\n' '|' | cut -c1-300)"
 }
 case_kit_upgrade_finish_judges_with_the_new_kits_files() {

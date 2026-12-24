@@ -133,15 +133,13 @@ because you have decided not to keep the *gate* is different — say why *in the
 removing it silently.
 
 To prove every **contract-sheet** reference in this file resolves, and that no sheet is missing a
-row, from the repository root. *It checks that class and no other:* command 1 greps only
+row, from the repository root. *It checks that class and no other:* command 1 (every link points at a real sheet) greps only
 `process/contracts/[a-z-]*\.md`, so this file's other references — the manual, the adapter, the
-role docs — are outside it. Say what a check covers, or its green is read as covering everything:
+role docs — are outside it; command 2 asks that every sheet has a row in the gates table (a mention elsewhere is not a row). Say what a check covers, or its green is read as covering everything:
 
 ```sh
-# 1. every link points at a real sheet
 grep -o 'process/contracts/[a-z-]*\.md' PROJECT.md | sort -u |
   while read -r p; do [ -f "$p" ] || echo "MISSING $p"; done
-# 2. every sheet has a row in the gates table (a mention elsewhere in this file is not a row)
 rows=$(awk '/^\| Gate \|/ { t=1 } t && !/^\|/ { t=0 } t' PROJECT.md)
 for p in process/contracts/*.md; do
   case "$p" in */README.md) continue ;; esac

@@ -671,8 +671,8 @@ fr_tail() {
   echo "  If a handoff in dev/handoffs/ describes this upgrade as unfinished, write a newer one pointing at $ARCHIVE_REL."
   exit 0
 }
-# What a printed commit command cites, as a comment after it.
-HAT_CITE='the hat for this one commit: process/MANUAL.md, § Role-attribution commit prefixes'
+# What a printed commit command cites, on the line before it.
+HAT_CITE='  (the commit in it declares its hat: process/MANUAL.md, § Role-attribution commit prefixes)'
 # st_hat — the role a printed commit command wears: the pre-role hat PM (process/contracts/role-gate.md § 2a) when the
 # target's declared set holds it or cannot be read, else that set's first tag, so the target's commit-msg hook takes it.
 st_hat() {
@@ -685,12 +685,12 @@ st_discard_cmd() {
   local r t; r="$(st_hat)"; t="$(kit_sq "$TGT")"
   # A checklist already gone, its removal committed, is a pathspec git knows nothing of, and naming it would fail the add.
   if [ ! -e "$CL" ] && ! (cd "$TGT" && git ls-files --error-unmatch -- "$UPGRADE_CHECKLIST") >/dev/null 2>&1; then
-    printf "  rm -rf %s ; git -C %s add -A -- '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s'  # %s" \
-      "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$STAGE_DIR" "$HAT_CITE"
+    printf "%s\n  rm -rf %s ; git -C %s add -A -- '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s'" \
+      "$HAT_CITE" "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$STAGE_DIR"
     return 0
   fi
-  printf "  rm -f %s && rm -rf %s ; git -C %s add -A -- '%s' '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s' '%s'  # %s" \
-    "$(kit_sq "$TGT/$UPGRADE_CHECKLIST")" "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$HAT_CITE"
+  printf "%s\n  rm -f %s && rm -rf %s ; git -C %s add -A -- '%s' '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s' '%s'" \
+    "$HAT_CITE" "$(kit_sq "$TGT/$UPGRADE_CHECKLIST")" "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST" "$STAGE_DIR"
 }
 # cl_restore_cmd — a command line putting back a checklist that is gone while its upgrade is still staged: from the index
 # or HEAD when only the working tree lost it, else from the commit before the one that removed it, committing that;
@@ -706,8 +706,8 @@ cl_restore_cmd() {
   c="$(cd "$TGT" && git log --diff-filter=D --format=%H -1 -- "$UPGRADE_CHECKLIST" 2>/dev/null)"
   [ -n "$c" ] || return 0
   r="$(st_hat)"
-  printf "  git -C %s checkout '%s^' -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the kit upgrade checklist' -- '%s'  # %s" \
-    "$t" "$c" "$UPGRADE_CHECKLIST" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST" "$HAT_CITE"
+  printf "%s\n  git -C %s checkout '%s^' -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the kit upgrade checklist' -- '%s'" \
+    "$HAT_CITE" "$t" "$c" "$UPGRADE_CHECKLIST" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST"
 }
 # cl_gone_lines — what to do when the checklist is gone and its upgrade is still staged, as printed lines: restore it,
 # or discard the staging and start over.
@@ -727,7 +727,7 @@ st_restore_cmd() {
   c="$(cd "$TGT" && git log --diff-filter=A --format=%H -1 -- "$rel" 2>/dev/null)"
   [ -n "$c" ] || return 0
   r="$(st_hat)"
-  printf "  git -C %s checkout %s -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the staged %s' -- '%s'  # %s" "$t" "$c" "$rel" "$KIT_HAT_ENV" "$r" "$t" "$r" "$1" "$rel" "$HAT_CITE"
+  printf "%s\n  git -C %s checkout %s -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the staged %s' -- '%s'" "$HAT_CITE" "$t" "$c" "$rel" "$KIT_HAT_ENV" "$r" "$t" "$r" "$1" "$rel"
 }
 # st_changed <path under the stage> — status 0 when git holds that file differently from the commit that added it.
 st_changed() {

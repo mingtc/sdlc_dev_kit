@@ -161,13 +161,10 @@ that organization** as a separate act, performed by the account owner in a web U
 is registered. Symptom: authentication succeeds, the repository "does not exist".
 
 **Therefore: `ssh -T` is not the proof.** It tests that the host recognizes you, which is the
-question you did not need answered.
+question you did not need answered. `git ls-remote` is: it says this key can read this repository through this org.
 
 ```
-# NOT the proof — only says the host knows who you are:
 ssh -T git@<host>
-
-# THE PROOF — says this key can read this repository through this org:
 git ls-remote git@<host>:<org>/<repo>.git
 ```
 

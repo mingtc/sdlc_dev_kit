@@ -99,11 +99,10 @@ async function gitInit(directory: string) {
 If something appears during tests but you don't know which test:
 
 Use the bisection script `find-polluter.sh` in this directory, run from the project root (it
-searches, and checks the path, relative to where it runs):
+searches, and checks the path, relative to where it runs). `-path` matches the WHOLE emitted path (hence the leading `./`), and its `*` crosses `/`, so
+`'./src/*.test.ts'` covers nested ones too:
 
 ```bash
-# -path matches the WHOLE emitted path (hence the leading ./), and its `*` crosses `/`, so
-# './src/*.test.ts' covers nested directories too.
 TEST_CMD="npm test --" .claude/skills/systematic-debugging/find-polluter.sh 'packages/core/.git' './src/*.test.ts'
 ```
 

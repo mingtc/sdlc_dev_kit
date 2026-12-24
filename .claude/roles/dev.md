@@ -106,11 +106,11 @@ QA reads the pushed branch and the issue's `## Handoff to QA` section (above `##
 
 A stacked branch is rebased by its Dev once QA lands its base; QA never rewrites a reviewed branch. After a squash landing: `git fetch <remote> && git rebase --onto <remote>/<trunk> <old-base-tip> <branch>` (the `stacked-branch-squashed-base` refusal names `<old-base-tip>` and prints this command; use `<remote>/<trunk>`, as a fetch never moves your local trunk), then `git push --force-with-lease`, the operator's act (§ Getting blocked). A plain `git rebase <remote>/<trunk>` replays the base's commits the squash already carries, conflicting or duplicating them.
 
-Land this section and `## Ablation` per that table (the mover never reads your checkout's copy). A worktree holds the card as the branch was cut, so first copy in the trunk's, from its current column (`in_progress/`, or `dev_complete/` after step 13): `git fetch <remote>`, `git show <remote>/<trunk>:<card> > <card>`. Then:
+Land this section and `## Ablation` per that table (the mover never reads your checkout's copy). A worktree holds the card as the branch was cut, so first copy in the trunk's, from its current column (`in_progress/`, or `dev_complete/` after step 13, in the command below too): `git fetch <remote>`, `git show <remote>/<trunk>:<card> > <card>`. Then:
 
 ```sh
 ./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: Handoff to QA notes" \
-  progress/in_progress/<PREFIX>-NNN-<slug>.md    # or progress/dev_complete/... if step 13 already ran
+  progress/in_progress/<PREFIX>-NNN-<slug>.md
 ```
 
 ```markdown

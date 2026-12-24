@@ -210,6 +210,45 @@ case_the_printed_recipes_declare_a_hat_and_every_msg_ok_offer_states_one_conditi
 }
 
 # =============================================================================
+# CASE — THE DAY-ONE COMMAND BLOCKS HOLD NO REMARK.
+# A person pastes them into an interactive zsh, which reads no `#` as a comment: `git init -b main   # name it` made no
+# repository. Every sh, bash or unmarked block of the sections a person sets up from holds no word that starts with `#`.
+# A section is read from its heading to the next heading of its level or above; a section with no block is a failure of the
+# reader, except in a README.md that is no longer the kit's.
+# =============================================================================
+_day_one_blocks() {   # <file> <heading prefix> — "N<TAB>blocks" last, "R<TAB>line<TAB>text" for each remark
+  awk -v h="$2" '
+    /^ *```/ { if (!fence) { fence = 1; info = $0; sub(/^ *```/, "", info); if (on) { shell = (info ~ /^(sh|bash)?[ \t]*$/); n += shell } } else { fence = 0; shell = 0 } next }
+    !fence && /^#+ / { match($0, /^#+/); if (on && RLENGTH <= lvl) on = 0; if (index($0, h) == 1) { on = 1; lvl = RLENGTH } }
+    on && shell && /(^|[ \t])#/ { printf "R\t%d\t%s\n", FNR, $0 }
+    END { printf "N\t%d\n", n }' "$1"
+}
+case_the_day_one_command_blocks_hold_no_remark() {
+  cf_reset
+  local L="no command block a person sets a project up from (README.md, GIT-HOSTING § 3 and § 4.3, SEED step 2, MODULES § Using a module, EXTRACTION § 1.3) holds a remark, which an interactive zsh reads as arguments"
+  local f h got t='```'
+  while IFS='|' read -r f h; do
+    [ -f "$REAL_REPO_ROOT/$f" ] || { cf "$f is absent"; continue; }
+    [ "$f" != README.md ] || grep -F '## Day one, the mechanical version' "$REAL_REPO_ROOT/$f" >/dev/null || continue
+    got="$(_day_one_blocks "$REAL_REPO_ROOT/$f" "$h")"
+    case "$got" in *"N"$'\t'"0") cf "$f: no command block read under \"$h\": the heading or the block moved, so nothing here is checked" ;; esac
+    ! grep '^R' <<< "$got" >/dev/null || cf "$f holds a remark in a command block: $(grep '^R' <<< "$got" | cut -f2- | head -3 | tr '\t\n' ' |' | cut -c1-240). Put it in the prose above the block"
+  done <<'DAY_ONE_EOF'
+README.md|## Get it
+README.md|## Day one, the mechanical version
+process/GIT-HOSTING.md|## 3.
+process/GIT-HOSTING.md|### 4.3
+process/SEED.md|## Step 2, in full
+process/MODULES.md|## Using a module
+process/EXTRACTION.md|### 1.3
+DAY_ONE_EOF
+  # The reader itself: it finds a remark, and passes a `#` inside a word, another kind of block, and the next section.
+  got="$(printf '%s\n' '## A' "${t}sh" 'git init   # name it' 'echo a#b' "$t" "${t}markdown" '# a title' "$t" '## B' "$t" '# later' "$t" | _day_one_blocks - '## A' | tr '\t\n' ' |')"
+  [ "$got" = "R 3 git init   # name it|N 1|" ] || cf "(instrument) the reader gave [$got] on the control page"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — THE COMMIT-MESSAGE GUARD EXEMPTS ONLY THE SHAPES GIT AND THE HOST WRITE.
 # `Merge branch x` (no quote), `Merge tag x`, an unnumbered `Merge pull request` and git's squash template all passed rule (1)
 # unprefixed, because the exemption globs stopped at the second word. git quotes the branch, the tag and the ref, and a

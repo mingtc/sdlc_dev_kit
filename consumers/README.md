@@ -179,10 +179,12 @@ When the nag tells you an update exists — or any time you choose — run **you
 refresh script from your repo root:
 
 ```bash
-scripts/update_vendored.sh            # build + vendor the LATEST release tag
-scripts/update_vendored.sh v1.2.0     # build + vendor a specific tag
-scripts/update_vendored.sh --check    # report-only: is a newer tag available?
+scripts/update_vendored.sh
+scripts/update_vendored.sh v1.2.0
+scripts/update_vendored.sh --check
 ```
+
+In order: build + vendor the LATEST release tag; a specific tag; report only, is a newer tag available?
 
 After a real (non-`--check`) run, re-pin the line it prints and re-install it into your
 environment (Step 2, refresh column). That is the *entire* update loop — nothing about it is

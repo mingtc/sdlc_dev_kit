@@ -196,13 +196,21 @@ requires; sends comments to Claude; copies a PNG; shares and deletes.
 Python 3, read-only except `prd-view.py --md` and `slice-asset.py`; each prints one finding per line. Run them from the project's top directory.
 
 ```
-python3 scripts/design/check-design-links.py                  # the registry, the markers, the approvals, the pins, both ways (a MODE line names a wireframe canvas)
-python3 scripts/design/check-design-links.py --leaving <card file> # the PM's check before a card leaves todo/ (the card's path, e.g. progress/todo/<id>-<slug>.md): pinned, resolves, approved or waived
-python3 scripts/design/prd-view.py PRD-NNN [--md]             # the screens and states one PRD reaches; --md writes views/PRD-NNN.md
-python3 scripts/design/flow-from-links.py requirements/design/<canvas>/project  # the screen-flow graph from the artboards' links, as Mermaid
-python3 scripts/design/pin-drift.py                           # each pinned state against HEAD; `check-board.sh` runs it as [+design-drift]
-python3 scripts/design/slice-asset.py requirements/design/assets/<name>.svg  # a stretchable asset's web, iOS and Android forms, the decoration rule read (requirements/design/README.md § 9); you commit what it writes
+python3 scripts/design/check-design-links.py
+python3 scripts/design/check-design-links.py --leaving <card file>
+python3 scripts/design/prd-view.py PRD-NNN [--md]
+python3 scripts/design/flow-from-links.py requirements/design/<canvas>/project
+python3 scripts/design/pin-drift.py
+python3 scripts/design/slice-asset.py requirements/design/assets/<name>.svg
 ```
+
+In order:
+- the registry, the markers, the approvals, the pins, both ways (a MODE line names a wireframe canvas);
+- the PM's check before a card leaves todo/ (the card's path, e.g. `progress/todo/<id>-<slug>.md`): pinned, resolves, approved or waived;
+- the screens and states one PRD reaches; `--md` writes `views/PRD-NNN.md`;
+- the screen-flow graph from the artboards' links, as Mermaid;
+- each pinned state against HEAD; `check-board.sh` runs it as [+design-drift];
+- a stretchable asset's web, iOS and Android forms, the decoration rule read (requirements/design/README.md § 9); you commit what it writes.
 
 An `UNCLASSIFIED` or `UNREAD` line is a report line, not a finding. A `LITERAL-COLOUR`, `TOKEN-VALUE` or `TOKEN-UNDECLARED` line is a finding and
 fails the gate: **you correct the screen with the artifact tools** (pull first, edit the screen to `var(--<token>)` or fix the

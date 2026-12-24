@@ -49,8 +49,8 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       (process/contracts/config-seam.md). This script REFUSES to guess a" \
     "       prefix: a guessed prefix mints ids under a name nobody chose." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree that HAD it." \
-    "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived; the operator's act: file it through ./scripts/ask.sh and carry on):" \
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>"
 fi
 CARDLIB="$ROOT/scripts/lib/card-head.sh"
 if [ ! -f "$CARDLIB" ] || ! . "$CARDLIB"; then

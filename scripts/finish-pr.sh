@@ -647,9 +647,9 @@ _stk_refuse_if_squashed() {
             "       A landing cut short after its push leaves this state: the commit is on ${DEFAULT_BRANCH} and the card is still in dev_complete/." \
             "Next: record the landing, then delete '${BRANCH}' if it is still there:" \
             "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${t} --note '<what the review found>'" \
-            "       The deletes, here and on ${KWT_REMOTE}, are the operator's act: file them through ./scripts/ask.sh and carry on:" \
-            "         git branch -D '${BRANCH}'   # the operator's act" \
-            "         git push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act" \
+            "       Deleting it here is the operator's act, and deleting it on ${KWT_REMOTE} is the operator's act too: file both through ./scripts/ask.sh and carry on:" \
+            "         git branch -D '${BRANCH}'" \
+            "         git push ${KWT_REMOTE} --delete '${BRANCH}'" \
             "       NOTHING WAS CHANGED."
         fi
         kit_refuse 1 stacked-branch-squashed-base \
@@ -964,8 +964,8 @@ if [ "$ALLOW_STUB" != "true" ]; then
   precondition, not a recommendation (process/contracts/verify-gate.md):
     • write it — scripts/verify.sh ships as a frame with an EMPTY gate table;
       declare your gates in it
-    • or, ON A FRESH REPO, generate one:
-        ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'   # the operator's act: file it through ./scripts/ask.sh and carry on
+    • or, ON A FRESH REPO, generate one (the operator's act: file it through ./scripts/ask.sh and carry on):
+        ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'
       (kit-init REFUSES a repository that has already lived; if yours has, write it.)"
     else
       _gate_next="Next: land ${ISSUE_ID} one of two conforming ways:
@@ -1110,8 +1110,9 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
     "       Nothing was pushed." \
     "Next: hand '${BRANCH}' back to its Dev to rebase on ${DEFAULT_BRANCH}; ${ROLE} does not resolve a conflict on a branch it reviewed, and the board worktree is no place to merge in." \
     "         ${ROLE}:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role ${ROLE} --note \"squash conflict: rebase '${BRANCH}' on ${DEFAULT_BRANCH}\"" \
-    "         Dev:  git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'   # resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh --card ${ISSUE_ID}, park ${ISSUE_ID} (./scripts/move-issue.sh ${ISSUE_ID} blocked --role Dev --note \"Blocked: <the question's path>\") and carry on with other work; once the push has landed, move ${ISSUE_ID} to dev_complete" \
-    "         ${ROLE}:  ./scripts/finish-pr.sh ${ISSUE_ID}   # reads the new tip"
+    "         Dev:  rebase it with the line below and resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh --card ${ISSUE_ID}, park ${ISSUE_ID} (./scripts/move-issue.sh ${ISSUE_ID} blocked --role Dev --note \"Blocked: <the question's path>\") and carry on with other work; once the push has landed, move ${ISSUE_ID} to dev_complete:" \
+    "               git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'" \
+    "         ${ROLE}, which reads the new tip:  ./scripts/finish-pr.sh ${ISSUE_ID}"
 fi
 
 # ── Empty merge: the branch has no net change vs the trunk. Abort non-zero WITHOUT deleting the
@@ -1289,9 +1290,9 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   echo ""
   echo "── LANDED. Steps 1-2 of 4 are DONE and are on ${KWT_REMOTE}/${DEFAULT_BRANCH}."
   echo "   If this run stops here — killed, timed out, disconnected — the landing is"
-  echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 is the operator's act: file it through ./scripts/ask.sh and carry on):"
-  # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in the line above
-  echo "     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act"
+  # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in this statement
+  echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 is the operator's act: file it through ./scripts/ask.sh and carry on):
+     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'"
   echo "     4. ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   echo "   Both are safe to re-run: each half of step 3 may report the branch not found, and"
   echo "   step 4 refuses an issue that is no longer in dev_complete/."
@@ -1397,9 +1398,9 @@ case "$_probe_rc" in
         echo "WARNING: could NOT delete remote branch '${KWT_REMOTE}/${BRANCH}' — the push exited ${_push_rc} and git said:"
         printf '%s\n' "$_push_out" | sed 's/^/           /'
         echo "         The LANDING IS FINE: '${BRANCH}' is merged and ${DEFAULT_BRANCH} is pushed."
-        echo "         What survived is the remote branch. Finish the job (the operator's act: file it through ./scripts/ask.sh and carry on):"
-        # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so in the line above
-        echo "           git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act"
+        # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so in this statement
+        echo "         What survived is the remote branch. Finish the job (the operator's act: file it through ./scripts/ask.sh and carry on):
+           git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'"
       } >&2
     elif [ "$_confirm_rc" -ne 0 ]; then
       REMOTE_DELETE_STATE="unconfirmed"
@@ -1690,8 +1691,8 @@ else
     echo "  That reading was taken in place, with the gate checkout's own installed dependencies: if this landing changed what" >&2
     echo "  must be installed (a lockfile, a manifest), they may be stale and the FAIL theirs, not ${DEFAULT_BRANCH}'s. Declaring" >&2
     echo "  POST_MERGE_PREP (an install step) in scripts/config.sh on ${DEFAULT_BRANCH} sends the next landing's reading to a fresh" >&2
-    echo "  worktree it prepares. From a checkout of ${DEFAULT_BRANCH}, set it there and land that one file (the operator's act: file it through ./scripts/ask.sh and carry on):" >&2
-    echo "    ./scripts/register-commit.sh --role ${ROLE} --message \"declare POST_MERGE_PREP\" scripts/config.sh   # the operator's act: file it through ./scripts/ask.sh and carry on" >&2
+    echo "  worktree it prepares. From a checkout of ${DEFAULT_BRANCH}, set it there and land that one file (the operator's act: file it through ./scripts/ask.sh and carry on):
+    ./scripts/register-commit.sh --role ${ROLE} --message \"declare POST_MERGE_PREP\" scripts/config.sh" >&2
   fi
   [ -z "$PM_FRESH_DIR" ] || kit_prep_hint "$ROLE" "$DEFAULT_BRANCH" "the next landing prepares that tree" >&2
   echo "POST_MERGE_GATE: FAIL"
@@ -1707,9 +1708,9 @@ if [ -n "$PM_FRESH_DIR" ]; then
     {
       echo "WARNING: the fresh post-merge worktree could NOT be removed and is still on disk:"
       echo "           ${PM_FRESH_DIR}"
-      echo "         It is a throwaway reading of ${DEFAULT_BRANCH}, not a working checkout. Removing it is the operator's act: file it through ./scripts/ask.sh and carry on:"
-      # kit-route: chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' => the operator's act, named so in the line above
-      echo "           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}'   # the operator's act"
+      # kit-route: chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' => the operator's act, named so in this statement
+      echo "         It is a throwaway reading of ${DEFAULT_BRANCH}, not a working checkout. Removing it is the operator's act: file it through ./scripts/ask.sh and carry on:
+           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}'"
     } >&2
   fi
 fi

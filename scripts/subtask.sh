@@ -258,8 +258,8 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       so there is nothing to guess and nothing to fall back to." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree" \
     "       that HAD it. ON A FRESH REPO, initialize the kit instead (it refuses one" \
-    "       that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    "       that has already lived; the operator's act: file it through ./scripts/ask.sh and carry on):" \
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>"
 fi
 
 # Loaded below the usage arm: a usage request must not depend on it.

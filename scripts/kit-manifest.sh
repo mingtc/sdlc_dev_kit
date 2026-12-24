@@ -117,4 +117,4 @@ cp "$tmp/$KIT_MANIFEST_REL" "$OUT" || kit_refuse 1 manifest-copy-failed \
   "Next: check that process/ is writable in the clone, then run ./scripts/kit-manifest.sh again."
 
 echo "kit-manifest: wrote $KIT_MANIFEST_REL — $(grep -vc '^#' "$OUT" | tr -d ' ') file(s), read from commit $(git -C "$ROOT" rev-parse --short HEAD)."
-echo "Next: it goes with the files you copy from this clone; to adopt this clone in place, commit it first (kit-init.sh needs every kit file committed): git add -f $KIT_MANIFEST_REL && $KIT_HAT_ENV=PM git commit -m '[PM] Add the kit manifest'  # the hat for this one commit: process/MANUAL.md, § Role-attribution commit prefixes"
+echo "Next: it goes with the files you copy from this clone; to adopt this clone in place, commit it first (kit-init.sh needs every kit file committed; the hat this one commit declares: process/MANUAL.md, § Role-attribution commit prefixes): git add -f $KIT_MANIFEST_REL && $KIT_HAT_ENV=PM git commit -m '[PM] Add the kit manifest'"

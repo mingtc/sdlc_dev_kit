@@ -23,10 +23,9 @@ GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
 BRANCH=$(git branch --show-current)
 ```
 
-**Submodule guard:** `GIT_DIR != GIT_COMMON` is also true inside git submodules. Before concluding "already in a worktree," verify you are not in a submodule:
+**Submodule guard:** `GIT_DIR != GIT_COMMON` is also true inside git submodules. Before concluding "already in a worktree," verify you are not in a submodule. If this returns a path, you are in one, not in a worktree — treat as normal repo:
 
 ```bash
-# If this returns a path, you're in a submodule, not a worktree — treat as normal repo
 git rev-parse --show-superproject-working-tree 2>/dev/null
 ```
 
@@ -68,8 +67,8 @@ Follow this priority order. Explicit user preference always beats observed files
 
 2. **Check for an existing project-local worktree directory:**
    ```bash
-   ls -d .worktrees 2>/dev/null     # Preferred (hidden)
-   ls -d worktrees 2>/dev/null      # Alternative
+   ls -d .worktrees 2>/dev/null
+   ls -d worktrees 2>/dev/null
    ```
    If found, use it. If both exist, `.worktrees` wins.
 
@@ -97,11 +96,10 @@ Record the choice for the steps below: `WORKTREE_DIR=<the directory chosen>` (fo
 
 #### Safety Verification (project-local directories only)
 
-**MUST verify directory is ignored before creating worktree:**
+**MUST verify directory is ignored before creating worktree.** Test the directory § Directory Selection actually CHOSE — not a guess at its name. The trailing
+slash lets a `dir/` ignore pattern match before the directory exists.
 
 ```bash
-# Test the directory § Directory Selection actually CHOSE — not a guess at its name. The trailing
-# slash lets a `dir/` ignore pattern match before the directory exists.
 git check-ignore -q "$WORKTREE_DIR/"
 ```
 
@@ -113,16 +111,14 @@ Global directories (`~/.config/superpowers/worktrees/`) need no verification.
 
 #### Create the Worktree
 
+Set `path` from the chosen location first: project-local, `path="$WORKTREE_DIR/$BRANCH_NAME"`;
+global, `path="$HOME/.config/superpowers/worktrees/$project/$BRANCH_NAME"`, with
+`project=$(basename "$(git rev-parse --show-toplevel)")`.
+`BRANCH_NAME` is the value of the card's `branch:` frontmatter (`.claude/roles/dev.md` § Workflow, step 5):
+the landing script looks for that branch, so no other name will do.
+Cut from the trunk, never from this checkout's HEAD, which may be another card's branch or behind.
+
 ```bash
-project=$(basename "$(git rev-parse --show-toplevel)")
-
-# Determine path based on chosen location
-# For project-local: path="$WORKTREE_DIR/$BRANCH_NAME"
-# For global: path="$HOME/.config/superpowers/worktrees/$project/$BRANCH_NAME"
-# BRANCH_NAME is the value of the card's `branch:` frontmatter (`.claude/roles/dev.md` § Workflow, step 5):
-# the landing script looks for that branch, so no other name will do.
-
-# Cut from the trunk, never from this checkout's HEAD, which may be another card's branch or behind.
 git fetch <remote>
 git worktree add --no-track -b "$BRANCH_NAME" "$path" <remote>/<trunk>
 cd "$path"
@@ -134,13 +130,10 @@ cd "$path"
 
 Prefer the project's own declared setup command (the adapter names it — commonly a
 `setup.sh` at the repo root). If there is none, auto-detect from the dependency manifest
-present. Examples across ecosystems — use whichever matches:
+present. The project's declared setup wins when it exists; the rest are examples across ecosystems, not exhaustive:
 
 ```bash
-# Project-declared setup wins when it exists
 if [ -x ./setup.sh ]; then ./setup.sh; fi
-
-# Otherwise auto-detect by manifest (illustrative, not exhaustive)
 if [ -f package.json ];      then npm ci || npm install; fi
 if [ -f Cargo.toml ];        then cargo build; fi
 if [ -f go.mod ];            then go mod download; fi
@@ -150,12 +143,7 @@ if [ -f requirements.txt ];  then pip install -r requirements.txt; fi
 
 ## Step 3: Verify Clean Baseline
 
-Run tests to ensure workspace starts clean:
-
-```bash
-# Use the project's declared test/gate command — the adapter names it
-<the project's test command>
-```
+Run the project's declared test/gate command (the adapter names it) to ensure workspace starts clean.
 
 **If tests fail:** Report failures, ask whether to proceed or investigate.
 
