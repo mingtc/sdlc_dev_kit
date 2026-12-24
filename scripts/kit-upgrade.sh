@@ -120,6 +120,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 . "$SCRIPT_DIR/lib/hat-file.sh"
 # shellcheck source=lib/role-set.sh
 . "$SCRIPT_DIR/lib/role-set.sh"
+# shellcheck source=lib/marker-block.sh
+. "$SCRIPT_DIR/lib/marker-block.sh"
 
 usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see lib/usage.sh
 # A usage request always succeeds, in any position, before any argument is interpreted
@@ -1740,10 +1742,14 @@ made_here() {
 #              or that holds what this upgrade writes there (an earlier run of it, cut short). Never `checkout -- .`: a merge item,
 #              a file the kit did not change and any other file may hold an edit that no commit has. process/MODULES only where
 #              an upgrade's own rows are all that changed in it: an enable or a disable not committed yet stays. So does a file whose
-#              index copy holds a module's block and which this run does not write: a disable leaves it with the kit's own bytes.
-#   removed    an untracked file that was absent before this run, or that the old kit did not ship and holds what this upgrade writes
-#              there. An untracked file the old kit shipped (a project that ignores .claude/) has no copy in git, and is left.
+#              index copy holds a module's block and which no run of this upgrade writes: a disable leaves it with the kit's own bytes.
+#              The copy itself is asked, never a record of enabled modules: the index is what a checkout restores, no upgrade
+#              replaces a whole file that holds a block, and a record can be missing, or staged without the file it speaks for.
+#   removed    an untracked file that was absent before this run, or that the project did not have and holds what this upgrade writes
+#              there. An untracked file it had (a project that ignores .claude/) has no copy in git, and is left.
 #              So is the library scripts/config.sh reads, where that file is left for the edit it holds: without it no script starts.
+#   said       every changed tracked file of the kit's or an enabled module's not put back, and every untracked one that holds this
+#              upgrade's bytes and is left. Not a deleted file, nor one no kit ships: an upgrade wrote neither.
 # undo_record_ours — status 0 when process/MODULES differs from the index by nothing but `pending` sections of enabled modules: the
 # rows an upgrade records before a module's files, which no enable or disable writes. This run's or an earlier, killed one's.
 undo_record_ours() {
@@ -1752,30 +1758,53 @@ undo_record_ours() {
   [ -n "$UNDO_DIR" ] && git -C "$TGT" show :process/MODULES > "$UNDO_DIR/rec" 2>/dev/null || return 1   # return-class: predicate
   [ "$(awk "$strip" "$UNDO_DIR/rec" "$UNDO_DIR/rec")" = "$(awk "$strip" "$TGT/process/MODULES" "$TGT/process/MODULES" 2>/dev/null)" ]
 }
+# undo_mod_wrote — each path a `pending` section of an enabled module names and that holds what its row says: what a run of an
+# upgrade, this one or an earlier one, wrote there.
+undo_mod_wrote() {
+  local mn kind sha p
+  while IFS= read -r mn; do
+    [ -n "$mn" ] || continue
+    while read -r kind sha p _; do
+      [ -n "$kind" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] || continue
+      if [ "$kind" = file ]; then [ "$(_kit_mod_sha "$TGT/$p")" = "$sha" ] || continue
+      else kit_mod_upgrade_own_work "$p" || continue; fi
+      printf '%s\n' "$p"
+    done < <(kit_mod_pending_rows "$mn")
+  done < <(printf '%s' "$MOD_LIVE")
+}
 undo_cmd() {
-  local p ours="" added="" tracked wrote news
+  local p ours="" added="" left="" tracked wrote news had modw kits
   tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
-  wrote="$NL$(undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
+  modw="$NL$(undo_mod_wrote)$NL"
+  wrote="$modw$(undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
   news="$NL$(printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"})$NL"
+  # what the project had before: the files the old kit shipped that this upgrade changes, those this run replaces, and the enabled modules'
+  had="$NL$( { printf '%s\n' ${WRITE[@]+"${WRITE[@]}"}
+      [ ! -f "$OLD_MAN" ] || printf '%s\n' "$JOINED" | awk -F'\t' '$2 != "-" && $3 != "" && $2 != $3 { print $1 }'
+      printf '%s' "$MOD_LIVE" | while IFS= read -r p; do _kit_mod_rows_of "$p" module; done | awk '{ print $3 }'; } )$NL"
+  kits="$had$(printf '%s\n' "$JOINED" | cut -f1)${NL}process/MODULES$NL"
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" && ! git -C "$TGT" show ":$p" 2>/dev/null | grep 'KIT-MODULE:.* BEGIN' >/dev/null || continue ;; esac
+    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" && ! git -C "$TGT" show ":$p" 2>/dev/null | kit_mb_any - || {
+      case "$kits" in *"$NL$p$NL"*) [ ! -e "$TGT/$p" ] || left="$left    $p$NL" ;; esac; continue; } ;; esac
     ours="$ours $(kit_shq "$p")"
   done < <(git -C "$TGT" -c core.quotePath=false diff --name-only 2>/dev/null)
   while IFS= read -r p; do
     [ -n "$p" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] || continue
     case "$tracked" in *"$NL$p$NL"*) continue ;; esac
-    case "$news" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    case "$news$modw" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    case "$news" in *"$NL$p$NL"*) ;; *) case "$had" in *"$NL$p$NL"*) left="$left    $p$NL"; continue ;; esac ;; esac
     if [ "$p" = scripts/lib/config-lib.sh ] && grep -qF 'lib/config-lib.sh' "$TGT/scripts/config.sh" 2>/dev/null; then
-      case "$ours " in *" scripts/config.sh "*) ;; *) continue ;; esac
+      case "$ours " in *" scripts/config.sh "*) ;; *) left="$left    $p$NL"; continue ;; esac
     fi
     added="$added $(kit_shq "$p")"
-  done < <( { printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"}
+  done < <( { printf '%s' "$news$modw$had"
       [ ! -f "$OLD_MAN" ] || printf '%s\n' "$JOINED" | awk -F'\t' '$1 != "" && $2 != "-" && $3 == "" { print $1 }'; } | LC_ALL=C sort -u )
   printf '  cd %s' "$(kit_sq "$TGT")"
   [ -z "$ours" ] || printf ' && git checkout --%s' "$ours"
   [ -z "$added" ] || printf ' && rm -f --%s' "$added"
   printf " && rm -rf -- '%s' '%s' '%s'" "$STAGE_DIR" "$UPGRADE_CHECKLIST" "$UPGRADE_CHECKLIST.new"
+  [ -z "$left" ] || printf '\n%s\n%s' "  It leaves these as they are, because each may hold a change of the project's own, or git has no copy of it to put back; look at each:" "${left%"$NL"}"
 }
 fail_write() {
   scratch_on_exit; UNDO_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-undo.XXXXXX" 2>/dev/null)" || UNDO_DIR=""

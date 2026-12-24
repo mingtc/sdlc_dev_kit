@@ -3005,26 +3005,36 @@ file 0000000000000000000000000000000000000000000000000000000000000000 dev/aa.md'
 # (ignored) a project that ignores .claude/ keeps the role doc the old kit shipped, which holds the new kit's bytes too and has no
 # copy in git; (no manifest) the same with no process/KIT-MANIFEST, where no row says what the old kit shipped; (ladder) and (config)
 # two failed runs in a row over a project whose model ladder, or stamped values, the first run converted: the undo the SECOND prints
-# puts back or removes the converted files too; (config edited) a value the project changed in the converted scripts/config.sh
+# puts back or removes the converted files too; (marker named) the same for a kit file whose committed copy names a module block's
+# marker lines and holds no block; (config edited) a value the project changed in the converted scripts/config.sh
 # between the two runs is kept, and so is the library that file reads, which the first run added: the file still sources.
+# What an undo leaves at the new version it names: the ignored role doc the kit changed, and the two files of (config edited); in
+# every other row nothing is left, and it says nothing.
 # =============================================================================
 case_the_undo_after_two_failed_upgrades_puts_the_converted_files_back_and_keeps_an_ignored_doc() {
   cf_reset
   make_sandbox
-  local L="the undo a kit-upgrade.sh prints after a second failed run also puts back the files the first run converted (scripts/config.sh, process/ROLES, process/MODELS.md), keeps a value changed in one since, and deletes no role doc of a project that ignores .claude/"
+  local L="the undo a kit-upgrade.sh prints after a second failed run also puts back the files the first run converted (scripts/config.sh, process/ROLES, process/MODELS.md), keeps a value changed in one since, deletes no role doc of a project that ignores .claude/, and names each file it leaves at the new version"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
-  local row n cmd st doc=.claude/roles/dev.md
-  for row in ignored "no manifest" ladder config "config edited"; do
+  local row n cmd st says want doc=.claude/roles/dev.md
+  for row in ignored "no manifest" "marker named" ladder config "config edited"; do
     case "$row" in
       ignored|"no manifest")
         _ku_pair 0.1.0 0.2.0
         mkdir -p "$KU_OLD/.claude/roles" "$KU_NEW/.claude/roles"; printf 'the same in both kits\n' | tee "$KU_OLD/$doc" > "$KU_NEW/$doc"
+        printf 'old\n' > "$KU_OLD/.claude/roles/changed.md"; printf 'new\n' > "$KU_NEW/.claude/roles/changed.md"
         _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
         rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
         printf '.claude/\n' >> "$KU_T/.gitignore"; git -C "$KU_T" rm -rq --cached .claude >/dev/null 2>&1
         [ "$row" = ignored ] || rm -f "$KU_T/process/KIT-MANIFEST"
         git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "ignore .claude" >/dev/null 2>&1 ;;
+      "marker named")
+        _ku_pair 0.1.0 0.2.0
+        printf '#   <!-- KIT-MODULE:<id> BEGIN -->\n#   <!-- KIT-MODULE:<id> END -->\ngrep "KIT-MODULE:.* BEGIN" "$1"\n' > "$KU_OLD/named.sh"
+        { cat "$KU_OLD/named.sh"; echo '# the next version'; } > "$KU_NEW/named.sh"
+        _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+        rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1 ;;
       ladder) _lm_pair ;;
       config*) [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || continue; _us_upgrade_pair none 'PM|Dev|QA|Architect' ;;
     esac
@@ -3038,6 +3048,7 @@ case_the_undo_after_two_failed_upgrades_puts_the_converted_files_back_and_keeps_
       [ "$row$n" != "config edited1" ] || { sed 's/^PROJECT_NAME=.*/PROJECT_NAME="Renamed Since"/' "$KU_T/scripts/config.sh" > "$SB_TMP/cfg" && cat "$SB_TMP/cfg" > "$KU_T/scripts/config.sh"; }
     done
     case "$row" in
+      "marker named") cmp -s "$KU_NEW/named.sh" "$KU_T/named.sh" || cf "($row) (premise) the first run did not write named.sh" ;;
       ladder) grep -F '| **' "$KU_T/process/MODELS.md" >/dev/null 2>&1 || cf "($row) (premise) the first run did not convert process/MODELS.md" ;;
       config*) grep -F 'lib/config-lib.sh' "$KU_T/scripts/config.sh" >/dev/null || cf "($row) (premise) the first run did not convert scripts/config.sh"
                grep -qx -- '-Refactorer' "$KU_T/process/ROLES" 2>/dev/null || cf "($row) (premise) the first run did not write the role set to process/ROLES" ;;
@@ -3053,6 +3064,9 @@ case_the_undo_after_two_failed_upgrades_puts_the_converted_files_back_and_keeps_
       st="$(printf '%s\n' "$st" | grep -vxF -e ' M scripts/config.sh' -e '?? scripts/lib/config-lib.sh')"
     fi
     [ -z "$st" ] || cf "($row) after the printed undo the tree is not as it was: $(printf '%s' "$st" | tr '\n' '|' | cut -c1-300)"
+    says="$(sed -n '/^  It leaves these/,$p' "$SB_TMP/up.out" | sed -n 's/^    //p' | tr '\n' ' ')"; want=""
+    case "$row" in ignored) want=".claude/roles/changed.md " ;; "config edited") want="scripts/config.sh scripts/lib/config-lib.sh " ;; esac
+    [ "$says" = "$want" ] || cf "($row) the undo names '$says' as left, want '$want'"
     case "$row" in ignored|"no manifest") [ -f "$KU_T/$doc" ] || cf "($row) the printed undo deleted $doc, which git holds no copy of" ;; esac
   done
   finish "$L"

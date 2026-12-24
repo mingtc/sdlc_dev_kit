@@ -773,15 +773,19 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     $2 ~ /^\[[^]]*\] kit-init self-check: (mint scratch card [^ ]+|commit-msg hook accepts a role-tagged subject|remove the scratch card — the board is yours, empty)$/ { print $1 }
     $2 ~ /^\[[^]]*\] [^ ]+ → [a-z_]+: kit-init self-check → [a-z_]+$/ { print $1 }' | tr '\n' ' ' || true)"
   _lv_shas="${_lv_shas% }"
-  # A scratch card no commit holds (a run cut off between writing it and committing it) is out of the revert's reach, and
-  # the next run would refuse over it again.
-  _lv_card=""
+  # A scratch card this checkout's HEAD does not hold (a run cut off between writing it and committing it) is out of the
+  # revert's reach, and one in the index would join the undo's commit. One a run took out of the index, cut off before
+  # that commit, makes the revert conflict. So the steps for both come before every other step, the owner's own commit
+  # included: it would take the card, or its removal, with it. No remark behind a command, and no apostrophe in the prose
+  # between two: an interactive zsh reads no # as a comment, and a quote it opens swallows the lines pasted after it.
+  _lv_card=""; _lv_top='cd "$(git rev-parse --show-toplevel)" && '
   for _p in ${STATUS_FOLDERS[@]+"${STATUS_FOLDERS[@]}"}; do
     for _f in "$ROOT/progress/$_p/"*"-${SCRATCH_NUM}-${SCRATCH_SLUG}.md"; do
-      [ -f "$_f" ] && ! git -C "$ROOT" ls-files --error-unmatch -- "${_f#"$ROOT/"}" >/dev/null 2>&1 || continue
+      [ -f "$_f" ] && ! git -C "$ROOT" cat-file -e "HEAD:${_f#"$ROOT/"}" 2>/dev/null || continue
       _lv_card="$_lv_card $(kit_shq "${_f#"$ROOT/"}")"
     done
   done
+  _lv_gone="$(git -C "$ROOT" diff --cached --no-renames --name-only --diff-filter=D HEAD -- "progress/*-${SCRATCH_NUM}-${SCRATCH_SLUG}.md" 2>/dev/null || true)"
   if [ -n "$_lv_shas" ]; then
     kit_refuse 1 repository-already-lived \
       "✗ kit-init REFUSES: this repository has already lived." \
@@ -793,8 +797,13 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       "  there is no resume path." \
       "Next: do not initialize this repository. If this is a re-run you meant to make, or an earlier run was cut off" \
       "  after its commits, undo every commit kit-init made, then run it again:" \
+      ${_lv_card:+"  The scratch card of the self-check is here and not committed. Delete it before any other step:"} \
+      ${_lv_card:+"        ${_lv_top}git rm -q -f --cached --ignore-unmatch --$_lv_card && rm -f --$_lv_card"} \
+      ${_lv_gone:+"  The scratch card of the self-check is removed and its removal not committed. Put it back before any other step:"} \
+      ${_lv_gone:+"        ${_lv_top}git checkout HEAD -- $(kit_shq "$_lv_gone")"} \
       ${_lv_ff:+${_lv_fetch:+"        ${_lv_fetchcmd}"}} \
       ${_lv_ff:+"        git merge --ff-only ${_lv_ff}"} \
+      "  The steps below commit what is staged and push every commit of this branch, so commit or unstage work of yours now:" \
       ${_pr_rm:+"  .progress-records/ is tracked, and git refuses the steps below over a change in it, so untrack it first${_pr_only}:"} \
       ${_pr_rm:+"        $_pr_rm"} \
       ${_lv_div:+"  This checkout has diverged from ${_lv_div}: bring it up to date first, then run kit-init again for the full list:"} \
@@ -802,7 +811,6 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       "        git revert --no-commit ${_lv_shas}" \
       "        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'" \
       "        git push" \
-      ${_lv_card:+"        rm -f$_lv_card   # the self-check's scratch card, which no commit holds"} \
       "  On a repository that has lived, make the changes by hand."
   fi
   kit_refuse 1 repository-already-lived \
