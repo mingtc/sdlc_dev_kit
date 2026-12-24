@@ -183,3 +183,54 @@ there is one runner, one order and one summary* is the contract.
   one.*
 - The count-line invariant in § 2 wants a regression test of its own in the project's suite — the
   one guard whose absence is invisible, because its failure mode is a run that *looks* clean.
+
+## 7. BRINGING THE RUNNER BACK
+
+`finish-pr.sh` refuses a landing whose gate checkout holds no committed, unmodified, executable `scripts/verify.sh`
+(`landing-gate-unusable`), and one that would leave the trunk without a runner (`premerge-gate-runner-absent`). Never write a new
+runner over one that is there: its gates go with it. The gate checkout is the one the refusal names, the main one or `--worktree`'s.
+What its commit holds decides the row; run there (for `premerge-gate-runner-absent`, in a checkout of the card's branch):
+
+```sh
+git ls-tree HEAD -- scripts/verify.sh
+```
+
+| It prints | Do this |
+|---|---|
+| `100755`: the file is missing, edited, or lost its bit in this checkout only | **(a)** in that checkout; an edit of the file is dropped, so land one you want on a branch first. **(c)** if the branch emptied it |
+| `100644`: committed without its executable bit | **(b)** on the card's branch; **(f)** where the branch's commit holds the bit and `<trunk>`'s does not |
+| `120000`: a link | (a) if the link itself is missing or edited; otherwise the row that fits the file it names, with that file's path in the commands |
+| nothing, and `<trunk>` holds the runner | **(c)** if the card's branch deleted or moved it; otherwise **(d)** |
+| nothing, and `<trunk>` holds none | **(e)** |
+
+A change of the branch is its Dev's: QA hands the card back first
+(`./scripts/move-issue.sh <id> in_progress --role QA --note "<what the runner lacks>"`). Dev commits, pushes and hands off, QA reads the new
+tip, and the landing is re-run, with **(d)** where the main checkout is not on that branch.
+
+```sh
+# (a) the committed copy, its bit included
+git checkout HEAD -- scripts/verify.sh
+# (b) record the bit; after the commit, (a) sets it on the file. `git commit -a` or `git add -A` before the commit takes it off again
+git add --chmod=+x scripts/verify.sh
+# (c) the trunk's copy (and the file it names, where it is a link)
+git fetch origin
+git checkout origin/<trunk> -- scripts/verify.sh
+# (d) gate from a checkout whose commit holds the runner: `git worktree list` names them
+./scripts/finish-pr.sh <id> --worktree <path>
+# (f) the bit on the trunk, from a checkout at its tip
+git add --chmod=+x scripts/verify.sh
+./scripts/register-commit.sh --role Dev --message "record the gate runner's executable bit" scripts/verify.sh
+git pull --ff-only
+git checkout HEAD -- scripts/verify.sh
+```
+
+- **(e)** A file that is there and untracked: (b), then commit it. No file: write one on the branch (the kit ships it as a frame with an
+  empty gate table) and declare your gates, or, on a fresh repository, generate it with `./scripts/kit-init.sh --prefix <P> --trunk
+  <trunk> --gate-command '<your test command>'`, the operator's act.
+- **The commit.** Where `CODE_GLOBS` is declared and does not name `scripts/verify.sh`, the pre-commit hook refuses the runner committed
+  alone on a branch: stage it by name with the branch's next code change. With no code left to change, committing it alone under
+  `MSG_OK=1` is the operator's act (file it through `./scripts/ask.sh` and carry on). Where it does name the file, `register-commit.sh`
+  refuses (f), and a commit made on `<trunk>` and pushed is the operator's act too.
+- **`core.fileMode=false`.** Git does not see the bit on the file, so (a) may leave it off: `chmod +x scripts/verify.sh`, the operator's act.
+- **A runner that moves** leaves an executable `scripts/verify.sh` that runs the new one, because the landing, the mover and
+  `release.sh` run that path: `exec "$(dirname "$0")/../<path of the new runner>" "$@"`.

@@ -1162,7 +1162,7 @@ kit_md_row_cell() {
 #   --stub <cmd> <dir>      the test seam: <cmd> runs in <dir> in the runner's place, and nothing is measured (--stub-quiet silences it)
 # It sets KIT_GATE_CLASS to pass, unavailable (no tree could be made), prep-failed (KIT_GATE_PREP_RC; the command in KIT_GATE_PREP_CMD and, for a
 # quiet run, its last lines in KIT_GATE_PREP_TAIL), stage-failed, runner-absent (the tree
-# holds no scripts/verify.sh, or one that is not executable: nothing ran, and the runner's own status is not read), refused (runner
+# holds no scripts/verify.sh, or an empty one, or one that is not executable: nothing ran, and the runner's own status is not read), refused (runner
 # status 2), empty-table (exit 2, and `--list` says the table is empty), could-not-run (3) or failed (anything else), and KIT_GATE_RC. It
 # returns 0 whatever the class, so the caller decides; the worktree and the staged runner are gone when it returns, and a TERM, HUP or INT
 # while it runs removes them before the caller's own traps (saved here and put back) turn the signal into an exit.
@@ -1248,8 +1248,9 @@ kit_gate_run() {
       staged=1
     fi
     if [ -n "$staged" ]; then printf '%s\n' "${sbanner//%TREE%/$tree}"; else printf '%s\n' "${banner//%TREE%/$tree}"; fi
-    if [ -x "$runner" ]; then ( cd "$tree" && "$runner" --quick ) || rc=$?; else rc=2; KIT_GATE_CLASS=runner-absent; fi
-    if [ "$rc" -eq 2 ] && [ -x "$runner" ]; then
+    # the tree's own runner is read even where the trunk's judges it: a tree without one would leave the trunk with no gate
+    if [ -x "$runner" ] && [ -f "$tree/scripts/verify.sh" ] && [ -x "$tree/scripts/verify.sh" ] && [ -s "$tree/scripts/verify.sh" ]; then ( cd "$tree" && "$runner" --quick ) || rc=$?; else rc=2; KIT_GATE_CLASS=runner-absent; fi
+    if [ "$rc" -eq 2 ] && [ -z "$KIT_GATE_CLASS" ]; then
       list="$("$runner" --list 2>/dev/null || true)"
       case "$list" in *"the table is empty"*) KIT_GATE_CLASS=empty-table ;; esac
     fi
