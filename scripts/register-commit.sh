@@ -382,17 +382,23 @@ BASE=""
 LANDED_LOG="$(git -C "$CALLER_ROOT" rev-parse --git-path register-commit-landed 2>/dev/null || true)"
 case "$LANDED_LOG" in /*|"") ;; *) LANDED_LOG="$CALLER_ROOT/$LANDED_LOG" ;; esac
 STALE_LINE=""; GUARD_SKIPPED=""
-_card_at_cut() {   # $1 = a progress/ path; prints the merge-base's copy of the same card id, 1 where its tree holds none or several
-  local id p at=""
+_card_at_cut() {   # $1 = a progress/ path; prints the copy of the same card id in the merge-base's tree or, where that holds none, in the
+                   # tree of the first commit after it that touches the card (the one that filed it); 1 where that tree holds none or several
+  local id p at="" c="$BASE"
   case "$1" in progress/*.md) ;; *) return 1 ;; esac
-  id="$(kit_card_id_of_path "$1")"; [ -n "$id" ] && [ -n "$BASE" ] || return 1
-  while IFS= read -r p; do
-    case "$p" in */"$id".md|*/"$id"-*.md) ;; *) continue ;; esac
-    [ "$(kit_card_id_of_path "$p")" = "$id" ] || continue
-    [ -z "$at" ] || return 1
-    at="$p"
-  done < <(git -C "$KWT" ls-tree -r -z --name-only "$BASE" -- progress 2>/dev/null | tr '\0' '\n')
-  [ -n "$at" ] && git -C "$KWT" show "$BASE:$at" 2>/dev/null
+  id="$(kit_card_id_of_path "$1")"; [ -n "$id" ] && [ -n "$c" ] || return 1
+  while :; do
+    while IFS= read -r p; do
+      case "$p" in */"$id".md|*/"$id"-*.md) ;; *) continue ;; esac
+      [ "$(kit_card_id_of_path "$p")" = "$id" ] || continue
+      [ -z "$at" ] || return 1
+      at="$p"
+    done < <(git -C "$KWT" ls-tree -r -z --name-only "$c" -- progress 2>/dev/null | tr '\0' '\n')
+    [ -z "$at" ] && [ "$c" = "$BASE" ] || break
+    c="$(git -C "$KWT" rev-list --topo-order --reverse "$BASE..$TIP" -- ":(glob)progress/**/$id.md" ":(glob)progress/**/$id-*.md" 2>/dev/null | sed -n '1p')"
+    [ -n "$c" ] || return 1
+  done
+  [ -n "$at" ] && git -C "$KWT" show "$c:$at" 2>/dev/null
 }
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
   local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p b2_real="" blank
@@ -431,7 +437,7 @@ _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the
   : >"$tmp/own"
   # The index lines the file replaced (diff's change hunks), never a line it dropped or never had.
   if [ -f "$tmp/ix" ]; then { diff "$tmp/ix" "$CALLER_ROOT/$rel" || true; } | awk '/^[0-9]/ { op = ($0 ~ /c/); next } op && sub(/^< /, "")' >>"$tmp/own"; fi
-  # A card that changed column after the cut stood at its old path in the merge-base's tree. Excused: a line that stood there, holds a template blank, stands in the trunk's copy
+  # A card that changed column after the cut stood at its old path in the merge-base's tree, and one filed after it in the filing commit's. Excused: a line that stood there, holds a template blank, stands in the trunk's copy
   # no more often than there, and is replaced in a hunk that adds at least as many lines as it takes out blanks (so a blank dropped beside a longer fill passes).
   # The index cannot say this: `git show <ref>:<path> > <path>` leaves no copy in it.
   if [ ! -f "$tmp/c.1" ] && [ -z "$b2_real" ] && [ ! -s "$tmp/c.3" ] && _card_at_cut "$rel" >"$tmp/cut"; then

@@ -767,6 +767,60 @@ case_a_card_filled_after_its_move_lands_and_no_line_another_session_wrote_is_los
 }
 
 # =============================================================================
+# CASE — THE SAME COPY FROM A BRANCH CUT BEFORE THE CARD WAS FILED.
+# The merge-base holds the card at no path, so the blanks are those of the commit that filed it. Refused as before: (a) a blank dropped,
+# (b) a copy older than a line another session wrote, (c) a blank another session added after the filing, written over, (d) a
+# sentence of the filed card written over. (e) The recipe lands and keeps every line of another session.
+# =============================================================================
+case_a_card_filled_from_a_branch_cut_before_it_was_filed_lands_and_no_other_line_is_lost() {
+  cf_reset
+  local id="$SB_PREFIX-883" slug=late leg f out rc t
+  f="progress/dev_complete/$id-$slug.md"
+  make_sandbox
+  publish_sandbox
+  leg="$SB_TMP/leg-late"
+  git -C "$SB_WORK" worktree add -q --detach "$leg" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not cut the leg's copy."
+  seed_issue in_progress "$id" "$slug" chore "Filed after the cut" "feature/$id-$slug"
+  printf '\n## Ablation\n\nThe old sentence the PM wrote.\nBroken: <placeholder>\nRed line: <placeholder>\n\n## Notes\n\n' >> "$SB_WORK/progress/in_progress/$id-$slug.md"
+  publish_sandbox
+  mkdir -p "$SB_WORK/progress/dev_complete" "$leg/progress/dev_complete"
+  git -C "$SB_WORK" mv "progress/in_progress/$id-$slug.md" "$f" >/dev/null 2>&1
+  _clf_push() { sbcommit -am "$1" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1; }
+  _clf_push "[Dev] $id → dev_complete: ready"
+  origin_has_path "$f" || _fixture_die "${FUNCNAME[0]}: the move did not reach the trunk."
+  [ -z "$(git -C "$leg" ls-files "progress/*/$id-*")" ] || _fixture_die "${FUNCNAME[0]}: the leg's branch holds the card, so it was not cut before the filing."
+  _clf_take() { git -C "$leg" fetch -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$leg" show "origin/$SB_TRUNK:$f" > "$leg/$f"; }
+  _clf_edit() { sed "$@" "$leg/$f" > "$SB_TMP/clf.md" && cp "$SB_TMP/clf.md" "$leg/$f"; }
+  _clf_land() { rc=0; out="$( cd "$leg" && ./scripts/register-commit.sh --role Dev --message "$id: Handoff to QA notes" "$f" 2>&1 )" || rc=$?; }
+  _clf_refused() {   # $1 = row, $2 = the trunk line that must be there still
+    [ "$rc" -eq 1 ] || cf "$1 landed or failed otherwise (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    case "$out" in *'lacks a line the trunk gained'*"$2"*) ;; *) cf "$1 the refusal does not name '$2': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    origin_file_contains "$f" "^$2" || cf "$1 the trunk lost '$2'"
+  }
+  _clf_take; cp "$leg/$f" "$SB_TMP/late-before.md"
+  _clf_edit -e '/^Broken: /d'; _clf_land; _clf_refused "(a) a blank dropped" 'Broken: <placeholder>'
+
+  awk '/^Red line: /{ print "Run it on <host> only, says the other session." } { print }' "$SB_WORK/$f" > "$SB_TMP/clf.md" && cp "$SB_TMP/clf.md" "$SB_WORK/$f"
+  _clf_push "[PM] $id: a line beside the blank"
+  origin_file_contains "$f" '^Run it on <host>' || _fixture_die "${FUNCNAME[0]}: the other session's line did not reach the trunk."
+  cp "$SB_TMP/late-before.md" "$leg/$f"
+  _clf_edit -e 's/^Broken: .*/Broken: mine/' -e 's/^Red line: .*/Red line: mine/'; _clf_land; _clf_refused "(b) a copy older than the other session's line" 'Run it on <host> only'
+  _clf_take
+  _clf_edit -e 's/^Broken: .*/Broken: mine/' -e 's/^Run it on .*/a line of mine/' -e 's/^Red line: .*/Red line: mine/'; _clf_land; _clf_refused "(c) the other session's blank written over" 'Run it on <host> only'
+  _clf_take
+  _clf_edit -e 's/^The old sentence.*/a line of mine/' -e 's/^Broken: .*/Broken: mine/'; _clf_land; _clf_refused "(d) a sentence of the filed card written over" 'The old sentence the PM wrote'
+  _clf_take
+  _clf_edit -e 's/^Broken: .*/Broken: mine/' -e 's/^Red line: .*/Red line: mine/'; printf '\n## Handoff to QA\n\nMy notes.\n' >> "$leg/$f"; _clf_land
+  [ "$rc" -eq 0 ] || cf "(e) the blanks filled in a fresh copy of the trunk's card were refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for t in 'Broken: mine' 'Red line: mine' 'My notes' 'Run it on <host> only' 'The old sentence the PM wrote'; do
+    origin_file_contains "$f" "^$t" || cf "(e) after the landing the trunk lacks '$t'"
+  done
+  unset -f _clf_push _clf_take _clf_edit _clf_land _clf_refused
+  finish "a card filled in the trunk's copy lands from a branch cut before the card was filed, and a blank dropped or a line another session wrote is still refused"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE LINEAGE KEY NAMES THE SESSION A COMMIT CAME FROM, WITHOUT THE HARNESS, AND SAYS `unstable` WHERE IT CANNOT.
 # lib/agent-record.sh's kit_agent_lineage_key walks the ancestors of the process that made a commit (the post-commit hook passes its parent, git) and keys the commit by the NEAREST ancestor that
 # is not a shell, git or a transparent wrapper: `<pid>@<start time>@<host>`. A key is never read from anything the author types. An ancestor younger than 600 s is not a session (every
