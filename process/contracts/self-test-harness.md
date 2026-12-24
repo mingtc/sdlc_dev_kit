@@ -120,7 +120,7 @@ a disposable repository, so that the tools that guard the project are themselves
 
 **In:** the process machinery under test; a disposable working area.
 **Out:** one line per case, then the four counts, then a non-zero exit if any case failed. `run.sh --list` prints the
-cases a run would run, and the count of any held in a pack, and runs none.
+cases a run would run, alone on standard output, and the count of any held in a pack on standard error, and runs none.
 **Not in:** the project's own product tests. Different subject, different runner.
 
 ## 6. REFERENCE IMPLEMENTATION
