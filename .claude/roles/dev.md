@@ -130,7 +130,7 @@ Land this section and `## Ablation` per that table (the mover never reads your c
 3. <steps QA can follow>
 
 ### Binding-gate evidence
-<on a declared risk surface: the gate's own output, before/after; the before from a state the change never ran in, its making stated (`instruments.md` § A.9)>
+<on a declared risk surface: the gate's own output, before/after; the before from a state the change never ran in, its making stated>
 
 ### Known limitations
 <what QA should not flag as a bug, e.g. a case deferred to <PREFIX>-NNN>

@@ -25,7 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 
 # ── THE PREFIX HAS ONE AUTHORITY: scripts/config.sh — as new-issue.sh states; change one, change all.
 # Arguments are read first (issue-creation.md § 3): a usage request always succeeds, in any
-# position, and must never print a mintable id; anything else exits 2.
+# position, and must never print a mintable id; an unknown option exits 2, a surplus argument 1.
 for _a in "$@"; do
   case "$_a" in
     -h|--help)

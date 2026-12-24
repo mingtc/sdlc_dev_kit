@@ -47,7 +47,7 @@ The form is `process/AGENT.md`: one line for each fact, `- <name>: <value>`.
 
 | Line | What it says | Read by |
 |---|---|---|
-| `agent` | the name given to the command | the command, the initializer |
+| `agent` | the name given to the command | the command, the initializer, the board report, the check |
 | `checked with` | the version, how it was checked, and when | people |
 | `instruction file` | what the agent reads by itself at session start | people |
 | `hook file` | the project file that wires the kit's hooks, or `none` | the board report, the landing's advice |

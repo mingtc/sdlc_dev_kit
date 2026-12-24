@@ -107,7 +107,7 @@ write what you find into `process/MODELS.md` with the date you checked.**
 ## B.2 Your project's ladder — **filled in `process/MODELS.md`**
 
 **Choose each class's model by its tier.** The kit names no vendor's model; it says what the work needs. The classes are
-spelled as the ladder's rows spell them.
+named as the ladder's rows name them; `--class` takes the slug `set-models.sh --list` prints.
 
 | Tier | Means | Classes |
 |---|---|---|

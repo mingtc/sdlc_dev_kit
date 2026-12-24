@@ -45,7 +45,7 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 | --- | --- | --- |
 | [refactor-audit](../skills/refactor-audit/SKILL.md) | Session start — every Refactorer pass begins with an audit | n/a — always runs first |
 | [refactor-planning](../skills/refactor-planning/SKILL.md) | Per HIGH or MED target identified by the audit | n/a — runs per target from the audit output |
-| [safety-net-check](../skills/safety-net-check/SKILL.md) | Per target, after planning, before any kanban issue is created | Skip only when the target is a pure mechanical rename or dead-code deletion (see the skill's "you can skip when" list) |
+| [safety-net-check](../skills/safety-net-check/SKILL.md) | Per target, after planning, before any kanban issue is created | Skip only when the target is a pure mechanical rename or dead-code deletion (see the skill's "you can skip when" list), and write its verdict as SAFE TO PROCEED, with the reason |
 | [migration-planning](../skills/migration-planning/SKILL.md) | Per target whose planning surfaces a public-surface change | Skip when no planned move touches public surface |
 
 ## Workflow: milestone closed → refactor pass doc + kanban issues

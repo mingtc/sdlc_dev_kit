@@ -2,7 +2,7 @@
 # KIT-CLASS: KIT — the executable bootstrap: stamp the seams, create the board, wire the git hooks path, self-check. See process/EXTRACTION.md.
 # =============================================================================
 # scripts/kit-init.sh — initialize THE KIT in a repository that has already
-# received the copy-list (process/EXTRACTION.md § 1, or process/SEED.md step 2).
+# received the copy-list (process/EXTRACTION.md § 1, or process/SEED.md step 1).
 #
 # WHAT IT DOES (in this order — nothing is written until every check passes)
 #   1. PREFLIGHT   — every precondition, all reported at once, then refuse.

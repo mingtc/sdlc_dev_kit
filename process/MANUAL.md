@@ -832,7 +832,7 @@ open-ended *"whenever something goes wrong"* trigger.
    - (b) did it bypass or override a kit hook, refusal or gate? Read this session's refusals from
      the record rather than from memory: in the main checkout,
      `find .progress-records -name '*.tsv' -exec awk -F'\t' '$3 == "error" && $5 ~ /refusal=/ { print $1, $2, $5 }' {} +`
-     (§ Progress records). It spans every retained day and every actor, so account only for this
+     (§ Progress records; unattended, open the day files: `find -exec` is not allowed). It spans every retained day and every actor, so account only for this
      session's own lines.
    - (c) did a kit script or gate report something false?
    - (d) did it hit a kit instruction it could not follow as written, or follow none because the

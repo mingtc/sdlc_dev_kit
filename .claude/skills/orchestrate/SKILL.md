@@ -96,7 +96,8 @@ its readings go in the run report.
 
 A Dev, QA or park-review leg's brief is
 [`process/templates/leg-brief.template.md`](../../../process/templates/leg-brief.template.md) § The
-message, filled; the leg reads the rest. A planning leg's is Step 1's list, a PM-hat leg's the role doc's
+message, filled; the leg reads the rest. A slice before the last gets
+`subagent-driven-development`'s prompt and statuses instead. A planning leg's is Step 1's list, a PM-hat leg's the role doc's
 four acts, each with the template's § Every leg. Name the model and effort of a leg whose worker type pins
 none, from its class's ladder row (a planning leg's is Dev's): left out, the leg takes yours.
 
@@ -276,8 +277,8 @@ clone, and it is stale on the next run. Clear it when the run ends.
 
 Then read it back. Every worktree of one repository writes its records to the main checkout's
 `.progress-records/`, so after a leg's first shipped-script command, read the tail of that checkout's
-day file (open it: the unattended profile has no `grep`), look for `run=<id>` and name it in
-the run report. Records written with no `run=` mean the launch set none, and the report says so. Where
+day file, look for `run=<id>` and name it in the run
+report. Records written with no `run=` mean the launch set none, and the report says so. Where
 the record is absent (a bare repository's linked worktree, a submodule or a `--separate-git-dir`
 repository's linked worktree writes to its own tree, and a leg that cannot write the main checkout's
 directory writes nothing), the operator also sets an absolute `KIT_PROGRESS_DIR` at launch, the same
