@@ -271,14 +271,14 @@ _mu_ki_sandbox() {
   rm -f "$SB_WORK/.claude/roles/example.md"
   if [ -d "$REAL_REPO_ROOT/modules" ]; then cp -R "$REAL_REPO_ROOT/modules" "$SB_WORK/modules"; else mkdir -p "$SB_WORK/modules"; fi   # DELETE-IF-UNUSED
   [ -z "${1:-}" ] || printf '%s\n' "$1" >> "$SB_WORK/modules/example/module.manifest"
-  # fixture modules that place a path kit-init itself writes: the Claude Code settings it copies unless --no-hooks, and progress.md
+  # fixture modules that place a path kit-init itself writes: the Claude Code settings it writes unless --no-hooks, and progress.md
   mkdir -p "$SB_WORK/modules/hooky" "$SB_WORK/modules/notey" "$SB_WORK/.claude"
   printf 'name: hooky\nversion: 0.1.0\npurpose: A fixture module that places the settings file.\nfile: h.json -> .claude/settings.json\n' > "$SB_WORK/modules/hooky/module.manifest"
   printf '{"hooks": {}}\n' > "$SB_WORK/modules/hooky/h.json"
   printf 'name: notey\nversion: 0.1.0\npurpose: A fixture module that places the progress log.\nfile: n.md -> progress.md\n' > "$SB_WORK/modules/notey/module.manifest"
   printf '# a progress log a module placed\n' > "$SB_WORK/modules/notey/n.md"
   # fixture modules that place one path between them (ca and cb), or two spellings of it (ca and cc), and one that spells
-  # the settings file kit-init copies in another case
+  # the settings file kit-init writes in another case
   local c
   for c in "ca docs/same.txt" "cb docs/same.txt" "cc docs/SAME.txt" "hookycase .claude/Settings.json"; do
     mkdir -p "$SB_WORK/modules/${c%% *}"
@@ -295,7 +295,6 @@ _mu_ki_sandbox() {
   mkdir -p "$SB_WORK/modules/ga"
   printf 'name: ga\nversion: 0.1.0\npurpose: A fixture module whose ignore block covers a path.\ngitignore: ignore.txt\n' > "$SB_WORK/modules/ga/module.manifest"
   printf 'docs/g/\n' > "$SB_WORK/modules/ga/ignore.txt"
-  printf '{}\n' > "$SB_WORK/.claude/settings.json.example"
   printf '# <project name> — PROJECT.md (sandbox)\n\nIssue ids are <PREFIX>-NNN on <trunk>.\n\n| Gate | Your command | The contract it implements |\n|---|---|---|\n| g | `x` | y |\n\n<!-- KIT-MODULES:gates the slot -->\n\ntail\n' > "$SB_WORK/PROJECT.md"
   publish_sandbox
 }

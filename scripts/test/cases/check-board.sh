@@ -6118,7 +6118,7 @@ case_check_board_graduation_reports_hooks_off() {
     || cf "with .claude/settings.json absent the arm did not print the hooks-off line: $off"
 
   # The arm reads the trunk's copy, so the file is committed and pushed as kit-init does.
-  mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
+  mkdir -p "$SB_WORK/.claude"; ( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && kit_aform_text "$SB_WORK" claude .claude/settings.json ) > "$SB_WORK/.claude/settings.json"
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
   sbcommit -m "[PM] turn the hooks on" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
@@ -6865,7 +6865,7 @@ case_check_board_fold_keeps_the_graduation_verdict_and_the_hooks_line() {
       END { if (h != "" && !keep && h !~ /^\[g\]/) print h }')"
   [ -z "$noisy" ] || cf "(3b) a clean graduated tree's default report still prints arm(s) that found nothing: $(printf '%s' "$noisy" | cut -c1-60 | tr '\n' '|')"
   # With hooks on, the line is absent from both and the verdict stays.
-  mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
+  mkdir -p "$SB_WORK/.claude"; ( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && kit_aform_text "$SB_WORK" claude .claude/settings.json ) > "$SB_WORK/.claude/settings.json"
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
   sbcommit -m "[PM] turn the hooks on" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1

@@ -155,6 +155,9 @@ kit_init_sandbox() {   # [work_subdir] — passed to make_sandbox
   if [ -d "$REAL_REPO_ROOT/.claude/templates" ]; then
     cp -R "$REAL_REPO_ROOT/.claude/templates" "$SB_WORK/.claude/templates"
   fi
+  # The blank kit-init fills for process/AGENT.md.
+  mkdir -p "$SB_WORK/process/templates"
+  [ ! -f "$REAL_REPO_ROOT/process/templates/AGENT.template.md" ] || cp "$REAL_REPO_ROOT/process/templates/AGENT.template.md" "$SB_WORK/process/templates/"
   # The role docs are in the substitution pass; copying them gives the census an operand.
   if [ -d "$REAL_REPO_ROOT/.claude/roles" ]; then
     cp -R "$REAL_REPO_ROOT/.claude/roles" "$SB_WORK/.claude/roles"
