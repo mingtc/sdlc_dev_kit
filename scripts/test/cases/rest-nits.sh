@@ -1,8 +1,8 @@
 # KIT-CLASS: MIXED — self-test harness, remaining-nits cases. See process/EXTRACTION.md.
 # =============================================================================
 # scripts/test/cases/rest-nits.sh — sourced by scripts/test/run.sh, never run on its own.
-# Small defects in the arguments the kit validates and in two instruments: a value tested line by line, a
-# gate command's characters, the cold-signal scan's first report on an adopted tree, and the verify.sh header.
+# Small defects in the arguments the kit validates: a value tested line by line, a
+# gate command's characters, and the verify.sh header.
 # =============================================================================
 
 # =============================================================================
@@ -10,30 +10,31 @@
 # `grep` reads line by line, so a value with ONE matching line passed a `printf '%s' "$v" | grep -qE '^…$'` test: a
 # `--prefix` of `SBX<newline>x` was accepted, and a card id or a version followed by a second line was read as the
 # first line alone. Each site now refuses a value that holds a newline.
-#   (a) kit-init.sh refuses a --prefix, a --prd-prefix and a --roles value holding a newline, writing nothing;
+#   (a) kit-init.sh refuses a --prefix, a --prd-prefix and a --roles value holding a newline, and a --prd-prefix holding a dash, writing nothing;
 #   (b) read-verdict.sh refuses a card id holding a newline with its usage error (exit 2);
 #   (c) release.sh refuses a version holding a newline as "not an X.Y.Z semver".
 # =============================================================================
 case_a_prefix_a_roles_list_a_card_id_and_a_version_are_tested_as_a_whole_string() {
   cf_reset
-  local L="kit-init.sh refuses a --prefix, --prd-prefix or --roles value holding a newline, read-verdict.sh a card id, and release.sh a version, each by the whole value"
+  local L="kit-init.sh refuses a --prefix, --prd-prefix or --roles value holding a newline and a --prd-prefix of REQ-2, read-verdict.sh a card id, and release.sh a version, each by the whole value"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local row before out rc
   local -a args
-  for row in prefix prd-prefix roles; do
+  for row in prefix prd-prefix prd-prefix-dash roles; do
     kit_init_sandbox
     publish_sandbox
     before="$(git -C "$SB_WORK" rev-parse HEAD)"
     case "$row" in
       prefix)     args=(--prefix $'SBX\nabc' --trunk "$SB_TRUNK") ;;
       prd-prefix) args=(--prefix SBX --prd-prefix $'PRD\nabc' --trunk "$SB_TRUNK") ;;
+      prd-prefix-dash) args=(--prefix SBX --prd-prefix REQ-2 --trunk "$SB_TRUNK"); row=prd-prefix ;;
       roles)      args=(--prefix SBX --roles $'Dev\nabc' --trunk "$SB_TRUNK") ;;
     esac
     rc=0; out="$("$SB_WORK/scripts/kit-init.sh" "${args[@]}" 2>&1)" || rc=$?
-    [ "$rc" -ne 0 ] || cf "(a) --$row with a newline in its value: kit-init completed"
-    printf '%s\n' "$out" | grep -F -e "--$row" >/dev/null || cf "(a) --$row with a newline in its value: the refusal does not name the option, so it was refused for another reason: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-    [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$before" ] || cf "(a) --$row with a newline in its value: HEAD moved"
+    [ "$rc" -ne 0 ] || cf "(a) --$row (${args[*]}): kit-init completed"
+    printf '%s\n' "$out" | grep -F -e "--$row" >/dev/null || cf "(a) --$row (${args[*]}): the refusal does not name the option, so it was refused for another reason: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$before" ] || cf "(a) --$row (${args[*]}): HEAD moved"
     teardown
   done
   make_sandbox
@@ -48,38 +49,6 @@ case_a_prefix_a_roles_list_a_card_id_and_a_version_are_tested_as_a_whole_string(
   fi
   teardown
   finish "$L"
-}
-
-# =============================================================================
-# CASE — THE COLD-SIGNAL SCAN'S FIRST REPORT ON AN ADOPTED TREE IS NOT THE KIT'S OWN MACHINERY.
-# The default exclusions named a project's source, tests and build, but not the kit's own `scripts/test/` or `modules/`, so
-# on an adopted tree the first report listed the kit's own self-test and modules. Both are
-# excluded by default now; `--no-excludes` still walks them, so nothing is hidden.
-#   (a) a committed, cold, uncited file under scripts/test/ and under modules/ is not reported by default;
-#   (b) control: a file of the project's own (docs/) is reported, and both kit files are reported with --no-excludes.
-# =============================================================================
-case_the_cold_signal_scan_leaves_the_kits_own_test_tree_and_modules_out_by_default() {
-  cf_reset
-  local L="cold_signal.py leaves scripts/test/ and modules/ out of its default walk, still reports a project's own cold file, and walks both with --no-excludes"
-  if ! command -v python3 >/dev/null 2>&1; then skp "$L" "python3 absent: the instruments are advisory and Python is their declared carve-out"; return; fi
-  make_sandbox
-  local cs="$SB_WORK/scripts/hygiene/cold_signal.py" out all
-  if [ ! -f "$cs" ]; then skp "$L" "scripts/hygiene/cold_signal.py absent"; teardown; return; fi
-  mkdir -p "$SB_WORK/scripts/test" "$SB_WORK/modules/probe-mod" "$SB_WORK/docs"
-  printf 'a kit self-test note nobody cites\n' > "$SB_WORK/scripts/test/zzprobe-note.md"
-  printf 'a module readme nobody cites\n' > "$SB_WORK/modules/probe-mod/zzprobe-readme.md"
-  printf 'a project note nobody cites\n' > "$SB_WORK/docs/zzprobe-own.md"
-  publish_sandbox
-  out="$( cd "$SB_WORK" && PYTHONDONTWRITEBYTECODE=1 python3 "$cs" --root "$SB_WORK" --days 0 --limit 0 2>&1 )"
-  all="$( cd "$SB_WORK" && PYTHONDONTWRITEBYTECODE=1 python3 "$cs" --root "$SB_WORK" --days 0 --limit 0 --no-excludes 2>&1 )"
-  printf '%s\n' "$all" | grep -F 'docs/zzprobe-own.md' >/dev/null || _fixture_die "case_the_cold_signal_scan_leaves_the_kits_own_test_tree_and_modules_out_by_default: the un-excluded walk did not report the project's own probe file, so this fixture has no subject: $(printf '%s' "$all" | tail -4 | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$all" | grep -F 'scripts/test/zzprobe-note.md' >/dev/null || cf "(b) control: --no-excludes did not walk scripts/test/"
-  printf '%s\n' "$all" | grep -F 'modules/probe-mod/zzprobe-readme.md' >/dev/null || cf "(b) control: --no-excludes did not walk modules/"
-  printf '%s\n' "$out" | grep -F 'docs/zzprobe-own.md' >/dev/null || cf "(b) control: the default walk did not report the project's own cold file"
-  printf '%s\n' "$out" | grep -F 'scripts/test/zzprobe-note.md' >/dev/null && cf "(a) the default walk reported a file under scripts/test/"
-  printf '%s\n' "$out" | grep -F 'modules/probe-mod/zzprobe-readme.md' >/dev/null && cf "(a) the default walk reported a file under modules/"
-  finish "$L"
-  teardown
 }
 
 # =============================================================================

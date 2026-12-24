@@ -1153,8 +1153,8 @@ EOF
 # =============================================================================
 # CASE — NO SHIPPED SCRIPT REACHES PAST THE DECLARED FLOOR.
 #
-# The kit REQUIRES git and bash and carves out its optional extras by name (the
-# Python hygiene tools; one skill's Node companion). A shell program that invokes another
+# The kit REQUIRES git and bash and carves out its optional extra by name (one
+# skill's Node companion). A shell program that invokes another
 # interpreter must check for it with `command -v` first, and a check for one it no longer
 # invokes is stale. A floor nobody checks is a claim.
 #

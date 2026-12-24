@@ -377,10 +377,9 @@ if [ -n "$PREFIX" ] && [ -n "$_cfg_head" ] && [ -z "$_cfg_stamped" ]; then
     pf "--prefix '$PREFIX' is the placeholder the kit ships, so stamping it would change nothing and the self-check would fail after the commit. Choose your project's own prefix (e.g. --prefix XYZ)."
   fi
 fi
-# THE SAME RULE FOR --prd-prefix: the hygiene instruments derive their PRD id pattern
-# (`[A-Za-z0-9]+`) from it, so a prefix outside that class makes them silently miss PRD ids.
+# THE SAME RULE FOR --prd-prefix.
 if [ -n "$PRD_PREFIX_NEW" ] && ! _kit_whole "$PRD_PREFIX_NEW" '^[A-Za-z][A-Za-z0-9]*$'; then
-  pf "--prd-prefix '$PRD_PREFIX_NEW' must be alphanumeric and start with a letter (it becomes ${PRD_PREFIX_NEW}-001-<slug>.md, and the hygiene instruments derive their id pattern from it)."
+  pf "--prd-prefix '$PRD_PREFIX_NEW' must be alphanumeric and start with a letter (it becomes ${PRD_PREFIX_NEW}-001-<slug>.md)."
 fi
 # AND FOR --roles, which is split on '|' into lines of process/ROLES and matched against the hook's set:
 # '&', '@' and a quote each mis-stamp or break a seam.

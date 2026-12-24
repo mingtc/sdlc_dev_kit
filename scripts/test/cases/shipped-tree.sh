@@ -2,7 +2,7 @@
 # =============================================================================
 # scripts/test/cases/shipped-tree.sh — sourced by scripts/test/run.sh, never run on its own.
 # Conformance over the shipped set: skills, CLI shape, help windows, the floor, doctrine,
-# template links, travelling sheets, hygiene, exit codes, seam shape, scaffolding, the manifest.
+# template links, travelling sheets, exit codes, seam shape, scaffolding, the manifest.
 # =============================================================================
 
 # =============================================================================
@@ -759,8 +759,8 @@ _cli_exempt_prefixes() {
 # ── WHAT COUNTS AS A SHIPPED PROGRAM, and HOW IT IS INVOKED. ─────────────────
 # ONE derivation, used by every case that walks the shipped programs, so a widening lands at
 # every site at once. Membership and invocation form both come from the shebang: a shell
-# program is executed directly; the Python tools are deliberately NOT executable, so they run
-# through their interpreter (executed directly they exit 126, a false red).
+# program is executed directly; a Python tool is deliberately NOT executable, so it runs
+# through its interpreter (executed directly they exit 126, a false red).
 # Prints the argv prefix to invoke <file> with, or nothing if <file> is not a shipped program.
 _cli_invocation() {  # <abs-path-in-real-tree> — echoes the command prefix, or nothing
   local sb; sb="$(head -1 "$1" 2>/dev/null)"
@@ -1318,160 +1318,6 @@ WSEOF
   unset -f _bs_start _bs_stop _bs_expect _bs_dir
   teardown
   finish "$L"
-}
-
-# =============================================================================
-# CASE — EVERY HYGIENE INSTRUMENT DECLARES ITS BLIND SPOTS, AND THE LIST IS NOT EMPTY
-#
-# A consumer reads `"blind_spots": []` as "this walk has no blind spots", which is false: the
-# walker skips symlinks and prunes a directory set. The notice has ONE authoring site
-# (walk_blind_spots in citation_index.py). The ablation empties that site in a copy and requires
-# every instrument's list to come out empty, which is what the check above reads as a failure; one that
-# still reports lines takes its list from somewhere else. Python is these instruments' declared
-# carve-out: no interpreter SKIPs.
-# PYTHONDONTWRITEBYTECODE keeps __pycache__ out of the measured tree. --root is passed
-# explicitly: the default is inferred from where the FILE sits, and for the ablation copy
-# that would walk the whole scratch area.
-# =============================================================================
-case_hygiene_instruments_declare_blind_spots() {
-  cf_reset
-  if ! command -v python3 >/dev/null 2>&1; then
-    skp "hygiene instruments declare their blind spots" "python3 absent — these are advisory instruments and Python is their declared carve-out"
-    return
-  fi
-  make_sandbox
-  seed_issue todo "$SB_PREFIX-310" hygiene chore "Hygiene blind-spot probe"
-  publish_sandbox   # cold_signal reads git history, so the sandbox must have some
-
-  local hy="$SB_WORK/scripts/hygiene" inst n_inst=0 empty="" missing="" broke=""
-  if [ ! -d "$hy" ]; then
-    skp "hygiene instruments declare their blind spots" "scripts/hygiene/ absent — this kit ships no advisory instruments"
-    teardown; return
-  fi
-
-  # THE LIST IS DERIVED, never typed: a new instrument is covered the day it lands.
-  local instruments; instruments="$(cd "$hy" && ls ./*.py 2>/dev/null | sed 's@^\./@@' | sort)"
-  [ -n "$instruments" ] \
-    || _fixture_die "case_hygiene_instruments_declare_blind_spots: scripts/hygiene/ contains no *.py — the scan lost its operand rather than finding a clean set."
-
-  for inst in $instruments; do
-    n_inst=$(( n_inst + 1 ))
-    local out rc
-    out="$( cd "$SB_WORK" && PYTHONDONTWRITEBYTECODE=1 python3 "$hy/$inst" --root "$SB_WORK" --json 2>&1 )"; rc=$?
-    if [ "$rc" -ne 0 ]; then broke="$broke $inst"; continue; fi
-    # The payload is an object, and it CARRIES the key — a missing key is a different
-    # defect from an empty one and must not be reported as the same thing.
-    if ! printf '%s' "$out" | PYTHONDONTWRITEBYTECODE=1 python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if isinstance(d,dict) and "blind_spots" in d else 1)' 2>/dev/null; then
-      missing="$missing $inst"; continue
-    fi
-    printf '%s' "$out" | PYTHONDONTWRITEBYTECODE=1 python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["blind_spots"] else 1)' 2>/dev/null \
-      || empty="$empty $inst"
-  done
-
-  # A non-zero exit is its own finding: the payload may be readable, but a refusal is not a
-  # blind-spot report.
-  [ -z "$broke" ]   || cf "instrument(s) exited non-zero under --json:$broke — the payload may be perfectly readable; a non-zero exit makes it a REFUSAL rather than a blind-spot report, and a declaration cannot be read out of a refusal"
-  [ -z "$missing" ] || cf "instrument(s) emitted a payload with no 'blind_spots' key:$missing — a missing key is not an empty list, and removing the key would turn a false claim into a missing one"
-  [ -z "$empty" ]   || cf "instrument(s) reported \"blind_spots\": [] :$empty — that asserts THERE ARE NONE, and this walker skips symlinks and prunes a directory set in the very run that printed it"
-
-  # THE ABLATION, on a COPY of the instruments, never the real ones.
-  local probe="$SB_TMP/hygiene-probe" still="" a_out
-  rm -rf "$probe"; mkdir -p "$probe"; cp -R "$hy" "$probe/hygiene" 2>/dev/null
-  PYTHONDONTWRITEBYTECODE=1 python3 - "$probe/hygiene/citation_index.py" 2>/dev/null <<'HY_ABLATE'
-import re, sys
-p = sys.argv[1]
-s = open(p, encoding="utf-8").read()
-s = re.sub(r"(\ndef walk_blind_spots\(\) -> list:.*?)\n    return \[", r"\1\n    return []\n    _ablated_unused = [", s, count=1, flags=re.S)
-open(p, "w", encoding="utf-8").write(s)
-HY_ABLATE
-  if ! grep -qF '_ablated_unused' "$probe/hygiene/citation_index.py" 2>/dev/null; then
-    cf "(ablation) the edit did not take on the copy, so nothing shows the empty-list check can fire"
-  else
-    for inst in $instruments; do
-      a_out="$( cd "$SB_WORK" && PYTHONDONTWRITEBYTECODE=1 python3 "$probe/hygiene/$inst" --root "$SB_WORK" --json 2>/dev/null )"
-      printf '%s' "$a_out" | PYTHONDONTWRITEBYTECODE=1 python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("blind_spots") == [] else 1)' 2>/dev/null \
-        || still="$still $inst"
-    done
-    [ -z "$still" ] || cf "(ablation) with the one derivation emptied in a copy, these did not report an empty list:$still"
-  fi
-
-  finish "every hygiene instrument declares its blind spots and the list is NON-EMPTY ($n_inst instrument(s): $(printf '%s' "$instruments" | tr '\n' ' ')) — an empty list asserts THERE ARE NONE, which is a false claim about the subject — and emptying the one derivation in a copy empties every instrument's list, so that check can fire"
-  teardown
-}
-
-# =============================================================================
-# CASE — A NON-ASCII FILENAME SURVIVES THE COLD-SIGNAL HISTORY WALK.
-#
-# Asserts BEHAVIOUR, not a measurement: the walk's key for a non-ASCII path must be the real
-# name, as `citation_index.iter_files()` spells it. Under git's default core.quotePath=true,
-# `git log --name-only` returns `"caf\303\251.md"`, quotes included; survey() misses it and
-# drops the file before any threshold, so the instrument under-counts with no warning. The
-# probe file is planted and committed here; the board's fixtures stay ASCII. The ablation
-# strips the two `-c core.quotePath=false` arguments from a copy and requires the same probe
-# to go red. Python is the declared carve-out: no interpreter SKIPs.
-# =============================================================================
-case_cold_signal_reads_non_ascii_paths() {
-  cf_reset
-  if ! command -v python3 >/dev/null 2>&1; then
-    skp "the cold-signal walk keys a non-ASCII path by its real name" "python3 absent — these are advisory instruments and Python is their declared carve-out"
-    return
-  fi
-  make_sandbox
-  local hy="$SB_WORK/scripts/hygiene"
-  if [ ! -f "$hy/cold_signal.py" ]; then
-    skp "the cold-signal walk keys a non-ASCII path by its real name" "scripts/hygiene/cold_signal.py absent — this kit ships no cold-signal instrument"
-    teardown; return
-  fi
-
-  # THE FIXTURE, and it is asserted rather than assumed. A filesystem that normalises or
-  # rejects the name would otherwise make this case green by having no subject.
-  local probe_name='café.md'
-  printf 'seeded so the walk has a non-ASCII path to key\n' > "$SB_WORK/$probe_name"
-  [ -f "$SB_WORK/$probe_name" ] \
-    || _fixture_die "case_cold_signal_reads_non_ascii_paths: could not create '$probe_name' in the sandbox — this filesystem did not keep the name, so there is no subject to measure."
-  publish_sandbox   # the walk reads git history, so the path must be COMMITTED, not just present
-  git -C "$SB_WORK" log --name-only --format= -- "$probe_name" | grep . >/dev/null \
-    || _fixture_die "case_cold_signal_reads_non_ascii_paths: '$probe_name' is not in the sandbox's history after publish_sandbox — the walk would correctly report nothing and this case would assert it."
-
-  # THE PROBE, written once and run against two trees: the shipped instrument and the
-  # ablated copy. It prints one word — the key's fate — and asserts nothing itself, so the
-  # shell below owns both the green and the red.
-  local probe_py="$SB_TMP/non-ascii-probe.py"
-  cat > "$probe_py" <<'PY'
-import sys
-from pathlib import Path
-sys.dont_write_bytecode = True
-sys.path.insert(0, sys.argv[1])
-from cold_signal import git_history
-stats = git_history(Path(sys.argv[2]))
-print("HIT" if sys.argv[3] in stats else "MISS")
-PY
-
-  local seen
-  seen="$( PYTHONDONTWRITEBYTECODE=1 python3 "$probe_py" "$hy" "$SB_WORK" "$probe_name" 2>&1 )" || seen="probe failed: $seen"
-  [ "$seen" = "HIT" ] \
-    || cf "the shipped cold_signal.py keyed '$probe_name' as something other than its real name (probe said: $seen) — under git's default core.quotePath=true the key is the C-quoted \"caf\\303\\251.md\", survey() misses it, and the file is dropped before any threshold, so the instrument UNDER-COUNTS while printing a confident answer"
-
-  # ── THE ABLATION, on a COPY: strip the two `-c core.quotePath=false` arguments from the
-  #    invocation only, leaving the docstring that explains them.
-  local ab="$SB_TMP/cold-signal-ablated"; rm -rf "$ab"; mkdir -p "$ab"
-  cp -R "$hy/." "$ab/" 2>/dev/null
-  if [ ! -f "$ab/cold_signal.py" ]; then
-    _control_did_not_run "copy scripts/hygiene/ for the ablation"
-  else
-    perl -0777 -i -pe 's/"-c", "core\.quotePath=false",\n\s*//' "$ab/cold_signal.py"
-    if grep -q '"-c", "core.quotePath=false"' "$ab/cold_signal.py"; then
-      cf "(control) the ablation did not take on the copy — the invocation's arguments did not match the anchor, so nothing above establishes that the assertion can fire"
-    else
-      local ab_seen
-      ab_seen="$( PYTHONDONTWRITEBYTECODE=1 python3 "$probe_py" "$ab" "$SB_WORK" "$probe_name" 2>&1 )" || ab_seen="probe failed: $ab_seen"
-      [ "$ab_seen" = "MISS" ] \
-        || cf "(control) stripping -c core.quotePath=false from the copy did NOT lose '$probe_name' (probe said: $ab_seen) — the assertion above is a green that could not go red, so either git's default changed or the flag is no longer what carries the name"
-    fi
-  fi
-
-  finish "the cold-signal history walk keys the non-ASCII path '$probe_name' by its real name, and stripping -c core.quotePath=false from a copy loses it"
-  teardown
 }
 
 # =============================================================================
@@ -3818,54 +3664,6 @@ case_contract_rule_id_tables_match_the_ids_raised() {
 
   [ -z "$bad" ] || cf "a contract sheet's '| Rule id |' table and the ids its script raises through kit_refuse differ (SHEET-ONLY: listed, never raised; SCRIPT-ONLY: raised, not listed):$bad"
   finish "the '| Rule id |' table of each of the $n contract sheet(s) that carries one lists exactly the rule ids its script raises through kit_refuse, in both directions — the diff was shown to report a planted phantom row and a dropped row"
-}
-
-# =============================================================================
-# CASE — THE REACHABILITY WALK'S SELF-TEST FAILS WHEN EDGE (d) IS ABLATED.
-# `--self-test` claims to re-prove the leading-`$VAR/` strip. The claim holds only if the
-# self-test goes red when the strip is gone, so it is run twice over copies of the instruments:
-# as shipped (the fixture must report edge (d) resolving) and with the strip loop replaced by
-# `pass` (it must report edge (d) unresolved and end in SELF-TEST FAIL). The tree under --root is
-# the sandbox, which has no kit starter roots, so the verdict line alone is not the signal: the
-# `edge (d)` line is.
-# Python is the declared carve-out: no interpreter SKIPs.
-# =============================================================================
-case_reachability_self_test_fails_when_edge_d_is_ablated() {
-  cf_reset
-  if ! command -v python3 >/dev/null 2>&1; then
-    skp "the reachability self-test fails when edge (d) is ablated" "python3 absent — these are advisory instruments and Python is their declared carve-out"
-    return
-  fi
-  make_sandbox
-  local hy="$SB_WORK/scripts/hygiene"
-  if [ ! -f "$hy/reachability_walk.py" ]; then
-    skp "the reachability self-test fails when edge (d) is ablated" "scripts/hygiene/reachability_walk.py absent — this kit ships no advisory instruments"
-    teardown; return
-  fi
-  local probe="$SB_TMP/edge-d-probe" out_ok out_ablated line_ok line_ablated
-  rm -rf "$probe"; mkdir -p "$probe"
-  cp -R "$hy" "$probe/hygiene" 2>/dev/null
-  out_ok="$( cd "$SB_WORK" && PYTHONDONTWRITEBYTECODE=1 python3 "$probe/hygiene/reachability_walk.py" --self-test --root "$SB_WORK" 2>&1 )"
-  line_ok="$(printf '%s\n' "$out_ok" | grep '^edge (d)')"
-  case "$line_ok" in
-    *resolves) ;;
-    *) cf "(control) the shipped self-test does not report edge (d) resolving: ${line_ok:-no 'edge (d)' line at all in: $(printf '%s' "$out_ok" | tr '\n' '|' | cut -c1-200)}" ;;
-  esac
-  perl -0777 -i -pe 's{    while segments and _VAR_SEG\.match\(segments\[0\]\):\n        segments = segments\[1:\]\n}{    pass\n}' "$probe/hygiene/citation_index.py"
-  if grep -q 'while segments and _VAR_SEG' "$probe/hygiene/citation_index.py"; then
-    cf "(control) the ablation did not take on the copy — the anchor moved, so nothing below shows the self-test can go red"
-  else
-    out_ablated="$( cd "$SB_WORK" && PYTHONDONTWRITEBYTECODE=1 python3 "$probe/hygiene/reachability_walk.py" --self-test --root "$SB_WORK" 2>&1 )"
-    line_ablated="$(printf '%s\n' "$out_ablated" | grep '^edge (d)')"
-    case "$line_ablated" in
-      *"DOES NOT RESOLVE") ;;
-      *) cf "edge (d) ablated, the self-test still does not report it unresolved: ${line_ablated:-no 'edge (d)' line at all in: $(printf '%s' "$out_ablated" | tr '\n' '|' | cut -c1-200)}" ;;
-    esac
-    printf '%s\n' "$out_ablated" | grep '^SELF-TEST FAIL' >/dev/null \
-      || cf "edge (d) ablated, the self-test did not end in SELF-TEST FAIL: $(printf '%s' "$out_ablated" | tail -3 | tr '\n' '|')"
-  fi
-  finish "the reachability walk's --self-test reports edge (d) resolving on a fixture only that edge can resolve, and with the leading-\$VAR/ strip ablated reports it unresolved and ends in SELF-TEST FAIL"
-  teardown
 }
 
 # =============================================================================

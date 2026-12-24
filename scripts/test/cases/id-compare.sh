@@ -291,17 +291,17 @@ case_a_heading_id_ends_at_the_same_place_in_every_reader() {
 
 # =============================================================================
 # CASE — AN ID STARTS AT THREE DIGITS AND WIDENS PAST 999 WITHOUT A MISREAD. The kit was written
-# width-free almost everywhere, and no case seeded an id above 999, so the two sites that were not
-# (archive.sh's newest-first sort, and the staleness report's three-digit match) had nothing to fail.
+# width-free almost everywhere, and no case seeded an id above 999, so the site that was not
+# (archive.sh's newest-first sort) had nothing to fail.
 # Rows, each read back by the reader that consumes the id: the minting readers (next-id.sh over a board
 # at 999 and 9999 and over an ARCHIVE.md holding only 0999, new-prd.sh at PRD-999 and PRD-9999), the
 # creators (new-issue.sh --id at 1000 and 10000; the same number again, spelled 1000 and 01000, refused),
 # check-board.sh over the widened ids (no finding; two spellings of one number are a duplicate), the
-# mover at width, read-verdict.sh at width, and the two sites that broke: archive.sh lists and indexes
-# newest first by NUMBER, and the staleness report reads a four- and five-digit id.
+# mover at width, read-verdict.sh at width, and the site that broke: archive.sh lists and indexes
+# newest first by NUMBER.
 # Controls (green at the base this case was written against): the minting readers, the creators,
-# check-board, the mover and read-verdict. Seen red first: the archive order and the staleness reports.
-# Each of those two carries an ablation: the same script with its fix taken out is run over the same
+# check-board, the mover and read-verdict. Seen red first: the archive order.
+# It carries an ablation: the same script with its fix taken out is run over the same
 # fixture and must fail the same row, so the row is shown to distinguish the fix.
 # =============================================================================
 _idw_line_of() {   # <text> <needle> -> the number of the first line containing needle, or empty
@@ -309,7 +309,7 @@ _idw_line_of() {   # <text> <needle> -> the number of the first line containing 
 }
 case_ids_widen_past_three_digits() {
   cf_reset
-  local L="an id widens past 999: the minting readers, the creators, check-board, the mover and read-verdict take 1000 and 10000, archive.sh lists newest first by number, and the staleness report reads a four- and five-digit id"
+  local L="an id widens past 999: the minting readers, the creators, check-board, the mover and read-verdict take 1000 and 10000, and archive.sh lists newest first by number"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
@@ -396,29 +396,6 @@ case_ids_widen_past_three_digits() {
   la="$(_idw_line_of "$(cat "$SB_WORK/ARCHIVE.md")" "$n-1002")"; lb="$(_idw_line_of "$(cat "$SB_WORK/ARCHIVE.md")" "$n-997")"
   { [ -n "$la" ] && [ -n "$lb" ] && [ "$la" -lt "$lb" ]; } \
     || cf "(g2) ARCHIVE.md does not list $n-1002 above $n-997 (lines '$la' and '$lb')"
-  # (h) the staleness report reads a four- and five-digit id. SEEN RED FIRST.
-  local hy="$REAL_SCRIPTS/hygiene/staleness_greps.py" root="$SB_TMP/stale" got p
-  if command -v python3 >/dev/null 2>&1 && [ -f "$hy" ]; then
-    mkdir -p "$root/scripts" "$root/progress/done" "$root/process"
-    printf 'ISSUE_PREFIX="${ISSUE_PREFIX:-PFX}"\nPRD_PREFIX="${PRD_PREFIX:-PRD}"\n' > "$root/scripts/config.sh"
-    for id in 123 1234 12345; do printf '# x\n' > "$root/progress/done/PFX-$id-x.md"; done
-    printf 'PFX-123 is still open.\nPFX-1234 is still open.\nPFX-12345 is still open.\nPFX-12 is still open.\n' > "$root/process/probe.md"
-    for p in "$hy" "$SB_TMP/staleness-ablated.py"; do
-      if [ "$p" != "$hy" ]; then
-        sed 's/\\d{{3,}}/\\d{{3}}/g' "$hy" > "$p"
-        cmp -s "$hy" "$p" && cf "(h ablation) the three-digit match was not put back: the ablated copy is the shipped script"
-      fi
-      rc=0; ( cd "$SB_TMP" && PYTHONDONTWRITEBYTECODE=1 python3 -I "$p" --root "$root" >"$SB_TMP/sgw.out" 2>&1 ) || rc=$?
-      got="$(grep -E '^\[[a-z-]+\] process/probe\.md:[0-9]+$' "$SB_TMP/sgw.out" | sed 's/^.*://' | tr '\n' ' ')"
-      if [ "$p" = "$hy" ]; then
-        [ "$rc" -eq 0 ] || cf "(h) staleness_greps.py exited $rc: $(tr '\n' '|' < "$SB_TMP/sgw.out" | cut -c1-200)"
-        [ "$got" = "1 2 3 " ] || cf "(h) the staleness report named lines '$got' of the probe, want '1 2 3 ' (three, four and five digits; the two-digit id is no id): $(tr '\n' '|' < "$SB_TMP/sgw.out" | cut -c1-200)"
-      else
-        [ "$got" != "1 2 3 " ] || cf "(h ablation) the three-digit match reported lines '$got' as well: row (h) does not tell the fix from its absence"
-      fi
-    done
-    rm -f "$SB_TMP/staleness-ablated.py"
-  fi
   finish "$L"
   teardown
 }

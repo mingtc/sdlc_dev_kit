@@ -18,19 +18,13 @@ tool or a forge. Where a skill needs a concrete command it says
 **git + bash**; a module you enable (`process/MODULES.md`) places its own skills and may need more,
 which its manifest states.
 
-> **Optional extras sit above that floor, and each is deletable without loss.** They are
-> named here, beside the floor, so that neither the claim nor its exceptions can travel alone.
+> **One optional extra sits above that floor.**
 >
 > - `brainstorming`'s optional **visual companion** ships a small local server
 >   (`brainstorming/scripts/server.cjs`) that needs **Node** to run. It is **opt-in per
 >   question** — the skill works fully without it, and declining the companion costs you nothing.
-> - The hygiene instruments under `scripts/hygiene/` are **Python 3, standard library only**, and
->   are **advisory, never a gate**: they run only by hand, no gate calls them, and
->   `process/hygiene-checklist.md` states every shape they look for in prose, so deleting the
->   directory costs only the measurements.
 >
-> If your project forbids either, say so in the adapter; the companion stays unused and the
-> instruments are deleted.
+> If your project forbids it, say so in the adapter; the companion stays unused.
 
 ## How skills work
 

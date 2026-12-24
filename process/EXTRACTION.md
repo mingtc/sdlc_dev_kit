@@ -78,15 +78,9 @@ case below them included; *the list is the list.*
 other underscore-prefixed notes. *A convention that cannot be expressed in a file's own syntax is
 expressed in that file's own terms, not abandoned.*
 
-**A carve-out to the FLOOR, stated here because this is where the rule lives.** The kit's core assumes **git and
-bash 3.2 or later** — and `scripts/hygiene/` is **Python 3, standard library only**. Those files are
-**advisory instruments, never a gate**: they run only by hand, no gate calls them, no consumer inherits
-them, and **a project that forbids Python deletes the directory and loses only the measurements** —
-[`hygiene-checklist.md`](hygiene-checklist.md) states every shape in prose, so each one is
-re-implementable in whatever the project already runs. Say so in the adapter if your project forbids
-Python, the same way the shipped skill set handles its one optional Node dependency
-(`.claude/skills/README.md`). *The floor is a claim about what the kit REQUIRES, not about what it
-contains; an instrument you can delete is not a requirement.*
+**A carve-out to the FLOOR, stated here because this is where the rule lives.** The kit's core requires **git and
+bash 3.2 or later**; one skill has an optional Node companion (`.claude/skills/README.md`). *The floor is a claim about
+what the kit REQUIRES, not about what it contains; a part you can leave unused is not a requirement.*
 **A module is the other carve-out, and the general one.** Anything that needs more than the floor ships as a
 module ([`MODULES.md`](MODULES.md)): stored disarmed, enabled per project, and free to be as stack-specific as its
 job needs. The core does not name one.
@@ -363,7 +357,7 @@ names the guard whose job is to keep it honest.
 | `process/templates/` | Fill-in-the-blank shapes — including `KIT-FEEDBACK.skeleton.md`, the one document that flows OUTWARD, sent only when the project chooses (`doctrine/distribution.md` § A.8): copy it to `process/KIT-FEEDBACK.md` on day one, empty rather than fabricated, and write its About block by hand. **Hand-filled** — the initializer fills only the README's name, so they carry no prefix literal. Blanks are `<angle brackets>`. **A FILL file has no template here: it ships as its own blank instance and is filled in place.** *A template nothing stamps drifts from the instance it claims to be — every edit reaches the live sheet and none reaches the copy, and nothing in the tree compares them.* The round templates are in the `rituals` pack. |
 | `process/templates/README.template.md` | The project's own front page. The one template `kit-init.sh` fills: it writes the page over the kit's `README.md`, with the project's name in; the rest is yours at SEED step 5. |
 | `process/templates/RELEASE-NOTES.template.md` | The notes a project's users read, copied to `RELEASE_NOTES.md` before the first release. It travels in the `release` pack, with the `scripts/release.sh` that asks for it. |
-| `process/hygiene-checklist.md` | The hygiene pass (four readers walk your documents), the pre-cut sweep, and the shapes the instruments look for. **The pass is advisory; the pre-cut sweep is MANDATORY when the slate came from a round.** Adopt unedited. |
+| `process/hygiene-checklist.md` | The hygiene pass (four readers walk your documents), the pre-cut sweep, and the shapes to look for. **The pass is advisory; the pre-cut sweep is MANDATORY when the slate came from a round.** Adopt unedited. |
 | `process/EXTRACTION.md` | This file. Update its § 4 as you pay the debts down, and **add the debts you discover**. |
 | `.claude/roles/` | The role docs. Read each one's marker rather than assuming a split: `grep -l 'KIT-CLASS: MIXED' .claude/roles/*.md` returns nothing in this seed, and § 4.2 says why the pull toward `MIXED` was real anyway. |
 | `.claude/skills/` | The named practices, one directory each, plus an index. |
@@ -451,10 +445,6 @@ remote's freshest ref and **exits 3 on STALLED**, and takes `--quiet-minutes` an
 It sits in its own category because this
 section's own claim — *every category below is named exhaustively, so counting its own list is the
 census* — is falsified by any file that belongs to none.
-
-**Advisory instruments (KIT, never a gate):** everything under `scripts/hygiene/` — they read the
-tree, print a report, and change nothing. Described by
-[`hygiene-checklist.md`](hygiene-checklist.md).
 
 **The non-blocking question (KIT):** `ask.sh` — writes one question file to the channel
 `PROJECT.md`'s `principal:` section declares, so work records a question for a human who may not
@@ -665,7 +655,6 @@ left to open by hand.
 | `scripts/kit-upgrade.sh` | `in_progress`, `dev_complete` and `blocked` **by name** in the loop that re-checks open cards, and `todo` for the cards it only counts | a renamed or added open column is never re-checked, and the upgrade reports the cards it did not read as fine |
 | `scripts/githooks/pre-commit` | `qa_complete` **by name**, in executing code: the staged-add pathspec `progress/qa_complete/*.md` that finds a card entering the column, and the `progress/qa_complete/*/*` case that skips a slice's tree | a renamed or added terminal column is never checked at its first commit, while the constant beside it reads correctly |
 | `scripts/read-verdict.sh` | `dev_complete` **by name**, in the comparison that adds a note when the card's branch is in no ref of this clone; `progress/qa_complete` and `progress/done`, in the test that a card has landed | the note that the branch was not read stops appearing; a landed card whose branch was kept is told to wait for its landing |
-| `scripts/hygiene/staleness_greps.py` (optional, Python) | `progress/done/` as a path literal, in the test for "this card has landed" | a landed card is not recognised, and a stale claim about it goes unflagged |
 | `.claude/skills/orchestrate/SKILL.md` | the **RUNNABLE** columns, derived by exclusion: `ls progress/*/` lists every column, and the skill sets aside what it prints under `done/`, `declined/` and `history/`, the terminal ones (`progress.md`, its skeleton and `scripts/kit-init.sh` carry a listing that keeps `declined/`). The exclusion is **written in prose** beside the command (a terminal column is not runnable), so the next reader meets a decision rather than a silence | a new terminal column is LISTED as if it were runnable, and a reader is told work is waiting where none is. **The cost of the other direction:** an omission that is correct and an omission that is a miss look identical, so an exclusion here must be WRITTEN or it will be re-litigated every time |
 
 **Other files name columns without carrying the set, and they are not all the same kind.** None is a
@@ -702,8 +691,7 @@ grep -rlE '(todo[|, ]+in_progress|STATUS_FOLDERS)' scripts/ setup.sh .claude/
 grep -rlE 'in_progress|dev_complete|qa_complete'   scripts/ setup.sh .claude/
 ```
 
-Neither returns `setup.sh` (it loads the declaration) or `scripts/hygiene/staleness_greps.py` (it names `done/`
-alone), both rows above.
+Neither returns `setup.sh` (it loads the declaration), a row above.
 
 **Never drop the `.claude/` operand:** much of this seam lives there, and without it the search answers a
 smaller question than it appears to.

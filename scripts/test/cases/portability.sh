@@ -103,7 +103,7 @@ case_a_checkout_through_autocrlf_runs_every_shipped_shell_program() {
   local with="$d/with" without="$d/without" f n
   _pt_make() {  # <dir> <1 to include .gitattributes>
     mkdir -p "$1"
-    ( cd "$REAL_REPO_ROOT" && tar cf - --exclude=scripts/test --exclude=scripts/hygiene setup.sh scripts consumers/hooks ) | ( cd "$1" && tar xf - )
+    ( cd "$REAL_REPO_ROOT" && tar cf - --exclude=scripts/test setup.sh scripts consumers/hooks ) | ( cd "$1" && tar xf - )
     [ "$2" = 1 ] && cp "$attr" "$1/.gitattributes"
     # No automatic maintenance on this commit: on a git that runs it (2.54.0 measured), the commit detaches a `repack -d` that
     # packs and deletes the loose objects while the local clone below copies them, and the clone fails ("unable to read tree")
