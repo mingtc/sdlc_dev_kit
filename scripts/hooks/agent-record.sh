@@ -21,7 +21,8 @@
 # it: ambiguous, so the landing refused it. Where the two calls are two SESSIONS the git record settles
 # it: githooks/post-commit wrote refs/kit-agent-git/<sha> inside the committing call, before any post
 # runs, keyed by the committer's lineage (kit_agent_lineage_key) with every stable ancestor's key beneath
-# it (`lineage=` lines; a commit made with KIT_SESSION_ID has its key as a `key=` line), and this hook has a lineage of its own, the same session process. A post whose own
+# it (`lineage=` lines; a commit whose session a variable names has its key as a `key=` line, and one with
+# Claude's own id is told by that id, which the payload has too), and this hook has a lineage of its own, the same session process. A post whose own
 # key is stable skips a commit whose git record holds a stable key when its own is none of the record's
 # keys. So a commit this session made through a long-lived program (a `make` older than ten minutes, whose
 # key is the identity) is still claimed: the session's key is on its lineage. Anything less certain claims
@@ -106,6 +107,11 @@ case "$mode" in
       _another_session() {   # <sha> — 0 when <sha>'s git record holds a stable lineage key and this hook's own key is none of its keys
         local body line other=1
         body="$(kit_agent_record_body . "$KIT_AGENT_GIT_NS/$1")" || return 1
+        # Claude's own session id, where the commit's record holds one: the payload has it too, and no process has to be read.
+        while IFS= read -r line; do
+          case "$line" in "agent="*" session="*) ;; *) continue ;; esac
+          case "+${line##* session=}+" in *"+claude:${session//[!A-Za-z0-9._:@-]/_}+"*) return 1 ;; *"+claude:"*) return 0 ;; esac
+        done <<< "$body"
         [ -n "$own" ] || own="$(kit_agent_lineage_key "$$")"
         [ "$own" != unstable ] || return 1
         while IFS= read -r line; do

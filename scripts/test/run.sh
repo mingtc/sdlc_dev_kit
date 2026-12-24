@@ -373,12 +373,12 @@ export MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true
 # The same-agent check REFUSES where it cannot run (agent-check-unrunnable); the self-test's hundreds of landings made in sandboxes with no identity record read it as the old
 # printed UNRUNNABLE, which lib/agent-record.sh honours only behind a test-seam guard above. The cases that hold the refusal set it to 0.
 export KIT_AGENT_CHECK_LENIENT=1
-# NO SANDBOX COMMIT CARRIES THE IDENTITY OF THE SESSION THAT LAUNCHED THE RUN. The post-commit hook keys a commit by an exported KIT_SESSION_ID, else by the nearest
+# NO SANDBOX COMMIT CARRIES THE IDENTITY OF THE SESSION THAT LAUNCHED THE RUN. The post-commit hook keys a commit by an exported KIT_SESSION_ID or an agent's own session variable (the table in lib/agent-record.sh), else by the nearest
 # ancestor older than 600 s that is not a shell: in a sandbox that is the launcher, so from a session or terminal older than ten minutes every sandbox commit carried
 # one stable key, a case's Dev commit and its QA verdict read as one agent, and the landing was refused qa-verdict-same-agent on that host alone. So the variables
 # go, and the walk gets a `ps` that answers nothing: a commit a case does not attribute itself is `unstable` on every host, as it already was where no ancestor
 # is stable. THE COST: only the agent-record cases, which set their own identity, hold the same-agent check; every other landing passes it by the lenient seam.
-unset KIT_SESSION_ID KIT_AGENT_ID
+for v in $(. "$REAL_REPO_ROOT/scripts/lib/agent-record.sh" 2>/dev/null && kit_agent_session_vars); do unset "$v"; done; unset KIT_SESSION_ID KIT_AGENT_ID v
 RUN_AGENT_PS_DIR="$(_tmp_make d kit-run-agent-ps)" || { echo "run.sh: REFUSING — could not create a scratch directory for the run's identity-free ps." >&2; exit 2; }
 printf '#!/bin/sh\nexit 1\n' > "$RUN_AGENT_PS_DIR/ps" && chmod +x "$RUN_AGENT_PS_DIR/ps" \
   || { echo "run.sh: REFUSING — could not write the run's identity-free ps." >&2; exit 2; }
