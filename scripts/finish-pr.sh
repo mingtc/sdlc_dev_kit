@@ -133,6 +133,7 @@ githooks/post-commit
 githooks/post-merge
 githooks/pre-commit
 githooks/prepare-commit-msg
+hooks/agent-message.sh
 hooks/agent-record.sh
 hooks/require-role.sh
 hooks/session-start.sh
@@ -148,6 +149,7 @@ lib/exit-trap.sh
 lib/glob-array.sh
 lib/hat-file.sh
 lib/hold-output.sh
+lib/hook-json.sh
 lib/kanban-worktree.sh
 lib/mutants.sh
 lib/pm-field.sh

@@ -21,8 +21,9 @@
 # it: ambiguous, so the landing refused it. Where the two calls are two SESSIONS the git record settles
 # it: githooks/post-commit wrote refs/kit-agent-git/<sha> inside the committing call, before any post
 # runs, keyed by the committer's lineage (kit_agent_lineage_key) with every stable ancestor's key beneath
-# it (`lineage=` lines; a commit whose session a variable names has its key as a `key=` line, and one with
-# Claude's own id is told by that id, which the payload has too), and this hook has a lineage of its own, the same session process. A post whose own
+# it (`lineage=` lines; a commit whose session a variable names has its key as a `key=` line; one that holds
+# an id under the calling agent's own name is told by that id, which the message has too, and one that names
+# another agent and not Claude is not Claude's), and this hook has a lineage of its own, the same session process. A post whose own
 # key is stable skips a commit whose git record holds a stable key when its own is none of the record's
 # keys. So a commit this session made through a long-lived program (a `make` older than ten minutes, whose
 # key is the identity) is still claimed: the session's key is on its lineage. Anything less certain claims
@@ -38,32 +39,10 @@ mode="${1:-}"
 payload="$(cat 2>/dev/null || true)"
 exec >/dev/null 2>&1
 
-# The harness writes JSON, and JSON escapes: `\/` for a slash, `\uXXXX` for a character outside ASCII. A value read
-# without decoding names no directory, so the hook recorded nothing and said nothing. jq reads the payload when it is
-# there; without it (or when it cannot parse the payload) the field is cut out with sed and decoded by _unescape.
-_unescape() {   # a JSON string body on stdin → the text it stands for (\\ \" \/ \n \r \t and \uXXXX up to U+FFFF)
-  LC_ALL=C awk '
-    function hex(h,  k, d, n) { n = 0; h = tolower(h); for (k = 1; k <= length(h); k++) { d = index("0123456789abcdef", substr(h, k, 1)) - 1; if (d < 0) return 63; n = n * 16 + d } return n }
-    function utf8(n) { if (n < 128) return sprintf("%c", n); if (n < 2048) return sprintf("%c%c", 192 + int(n / 64), 128 + n % 64); return sprintf("%c%c%c", 224 + int(n / 4096), 128 + int(n / 64) % 64, 128 + n % 64) }
-    { s = $0; out = ""
-      while ((i = index(s, "\\")) > 0) {
-        out = out substr(s, 1, i - 1); c = substr(s, i + 1, 1); s = substr(s, i + 2)
-        if (c == "u") { out = out utf8(hex(substr(s, 1, 4))); s = substr(s, 5) }
-        else if (c == "n") out = out "\n"
-        else if (c == "r") out = out "\r"
-        else if (c == "t") out = out "\t"
-        else out = out c
-      }
-      print out s }'
-}
-_field() {   # a top-level JSON string field of the payload, decoded; empty if absent
-  local v=""
-  if command -v jq >/dev/null 2>&1; then
-    v="$(printf '%s' "$payload" | jq -r --arg k "$1" '.[$k] | strings' 2>/dev/null || true)"
-  fi
-  [ -n "$v" ] || v="$(printf '%s' "$payload" | sed -nE "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"(([^\"\\\\]|\\\\.)*)\".*/\\1/p" | _unescape)"
-  printf '%s' "$v"
-}
+# The harness writes JSON, and JSON escapes: `\/` for a slash, `\uXXXX` for a character outside ASCII. A value read without decoding names no directory, so the hook recorded nothing and said nothing: the one reader decodes.
+# shellcheck source=../lib/hook-json.sh
+. "$(dirname "$0")/../lib/hook-json.sh" 2>/dev/null || exit 0
+_field() { printf '%s' "$payload" | kit_json_get "$1"; }   # a top-level JSON string field of the payload, decoded; empty if absent
 
 id="$(_field tool_use_id)"
 cwd="$(_field cwd)"
@@ -92,6 +71,7 @@ case "$mode" in
     . "$(dirname "$0")/../lib/agent-record.sh" 2>/dev/null || { rm -f "$marker"; exit 0; }
     agent="$(_field agent_id)"; [ -n "$agent" ] || agent=main
     session="$(_field session_id)"; [ -n "$session" ] || session=unknown
+    name="$(_field kit_agent)"; [ -n "$name" ] || name=claude
     now="$(_tips)"
     new="$(printf '%s\n' "$now" | grep -vxF -f "$marker")"
     if [ -n "$new" ]; then
@@ -105,20 +85,24 @@ case "$mode" in
               done | sort -u)"
       own=""   # this hook's lineage key, read once and only for a commit that has a git record
       _another_session() {   # <sha> — 0 when <sha>'s git record holds a stable lineage key and this hook's own key is none of its keys
-        local body line other=1
+        local body line other=1 foreign=""
         body="$(kit_agent_record_body . "$KIT_AGENT_GIT_NS/$1")" || return 1
-        # Claude's own session id, where the commit's record holds one: the payload has it too, and no process has to be read.
+        # The agent's own session id, where the commit's record holds one: the message has it too, and no process has to be read. Only ITS OWN: an agent started from Claude's shell inherits Claude's variable, and
+        # Claude's id there says nothing of who committed (kit_agent: the name agent-message.sh hands over; absent, the message is Claude's).
         while IFS= read -r line; do
           case "$line" in "agent="*" session="*) ;; *) continue ;; esac
-          case "+${line##* session=}+" in *"+claude:${session//[!A-Za-z0-9._:@-]/_}+"*) return 1 ;; *"+claude:"*) return 0 ;; esac
+          case "+${line##* session=}+" in *"+$name:${session//[!A-Za-z0-9._:@-]/_}+"*) return 1 ;; *"+$name:"*) return 0 ;; esac
+          # Claude's variable is in every command Claude runs, so a record that names another agent and not Claude is not Claude's commit, whatever its process says. Not so the other way round: an agent of whose variable
+          # nothing is proven may leave Claude's name alone on its own commit.
+          [ "$name" != claude ] || [ "$(_kit_agent_kind "$line")" != own ] || foreign=1
         done <<< "$body"
+        [ -z "$foreign" ] || return 0
         [ -n "$own" ] || own="$(kit_agent_lineage_key "$$")"
         [ "$own" != unstable ] || return 1
         while IFS= read -r line; do
           case "$line" in
             "agent=git session=$own"|"lineage=$own") return 1 ;;
-            "agent=git session=unstable") ;;
-            "agent=git session="?*|"key="?*) other=0 ;;
+            "agent=git session="[0-9]*@*@*|"key="?*) other=0 ;;   # a process; an identity a variable gave is no key
           esac
         done <<< "$body"
         return "$other"

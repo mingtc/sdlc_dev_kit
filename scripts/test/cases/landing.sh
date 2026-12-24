@@ -3180,6 +3180,7 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
   local rows="finish-pr.sh:finish-pr.sh,move-issue.sh move-issue.sh:move-issue.sh subtask.sh:subtask.sh" row
   for row in $rows; do
     s="${row%%:*}"; roots="${row#*:}"; roots="${roots//,/ }"
+    roots="$roots $(_held_listed "$d/scripts/$s" | grep -E '^(githooks|hooks)/' | tr '\n' ' ' || true)"   # a guard hook on the list is run too (by git or the harness), so what it sources is held as the rest is
     grep -q '^_held_files="$' "$d/scripts/$s" || cf "scripts/$s carries no _held_files list"
     miss="$(_held_missing "$d/scripts" "$s" $roots)"
     [ -z "$miss" ] || cf "$s runs files its list does not name: $(printf '%s' "$miss" | tr '\n' ' ')"
@@ -3198,6 +3199,8 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
   printf '%s\n' ':' > "$d/scripts/githooks/zz-planted-guard"
   _held_listed "$d/scripts/finish-pr.sh" | grep -Fx 'githooks/zz-planted-guard' >/dev/null && cf "(h control) a guard hook planted under scripts/githooks/ is already on the list"
   rm -f "$d/scripts/githooks/zz-planted-guard"
+  printf '%s\n' ':' > "$d/scripts/lib/zz-guard.sh"; printf '%s\n' '. "$(dirname "$0")/../lib/zz-guard.sh"' >> "$d/scripts/hooks/agent-message.sh"
+  [ "$(_held_missing "$d/scripts" finish-pr.sh finish-pr.sh move-issue.sh hooks/agent-message.sh)" = lib/zz-guard.sh ] || cf "(h control) a library only a guard hook sources was not found missing"
   # THE CONTROL: a library sourced directly by each tool, and one sourced only through another library.
   printf '%s\n' ':' > "$d/scripts/lib/zz-deep.sh"
   printf '%s\n' '. "$(dirname "${BASH_SOURCE[0]}")/zz-deep.sh" || return 1' >> "$d/scripts/lib/usage.sh"

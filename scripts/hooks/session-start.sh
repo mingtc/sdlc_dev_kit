@@ -32,7 +32,9 @@ fi
 #    an empty stdin or a payload with no `source` reads as a fresh start, and the read waits at most two seconds.
 _payload=""
 if [ ! -t 0 ]; then IFS= read -r -t 2 _payload 2>/dev/null || true; fi
-_source="$(printf '%s' "$_payload" | sed -nE 's/.*"source"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p')"
+_source=""
+# shellcheck source=../lib/hook-json.sh
+if . "$(dirname "${BASH_SOURCE[0]:-$0}")/../lib/hook-json.sh" 2>/dev/null; then _source="$(printf '%s' "$_payload" | kit_json_get source)"; fi
 # shellcheck source=../lib/hat-file.sh
 if [ -r "$ROOT/scripts/lib/hat-file.sh" ]; then
   . "$ROOT/scripts/lib/hat-file.sh"
