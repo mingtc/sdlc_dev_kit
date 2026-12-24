@@ -1790,7 +1790,7 @@ _dm_gate_move() { _dm_gate_to "$1" in_progress; }
 # =============================================================================
 case_the_card_gate_refuses_a_card_arriving_in_progress_or_dev_complete_that_the_design_record_does_not_back() {
   cf_reset
-  local L="the board mover refuses a card arriving in in_progress/ or dev_complete/ from todo/ or blocked/ whose design: entry is unpinned, pinned to a commit that does not exist or to a screen whose gate1 is not approved, or whose design: is none or lacks a screen its AC cites, with the check's reason and a Next: line and the card left where it was, allows a pinned card on an approved screen, design: none with no screen in the card, todo/ to blocked/, and a card back from blocked/ that was in progress before (its approval since changed), and a gate whose tool is missing, exits 0 or exits 1 without its summary line is refused as broken; a (UI) AC a code fence hides is refused as FENCE with the edit after which it is judged, a fence that hides none is not, and an AC in a comment is no AC"
+  local L="the board mover refuses a card arriving in in_progress/ or dev_complete/ from todo/ or blocked/ whose design: entry is unpinned, pinned to a commit that does not exist or to a screen whose gate1 is not approved, or whose design: is none or lacks a screen its AC cites, with the check's reason and a Next: line and the card left where it was, allows a pinned card on an approved screen, design: none with no screen in the card, todo/ to blocked/, and a card back from blocked/ that was in progress before (its approval since changed), and a gate whose tool is missing, exits 0 or exits 1 without its summary line is refused as broken; and a (UI) AC in a code fence or a comment is judged like any other"
   if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): enable refuses without one"; return; }
   _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
@@ -5075,13 +5075,13 @@ case_the_card_reader_takes_any_ac_id_and_a_slices_drift_line_names_the_slice() {
   { [ "$_dm_rc" -eq 1 ] && _dm_has "$_dm_out" "STALE-APPROVAL"; } || cf "(b2) (prereq) the edit did not stale the approval: $(_dm_brief 300)"
   _dm_sh "$v"
   [ "$_dm_rc" -eq 0 ] || cf "(b2) the 0.3.0 Verify line fails on a stale approval alone, which the note says does not hold the upgrade (exit $_dm_rc): $(_dm_brief 300)"
-  # (c) the bullets the core reads: a checkbox bullet, numbered or quoted; a plain bullet that mentions (UI) or cites a screen is no AC
+  # (c) the bullets the core reads: a checkbox bullet, numbered or quoted; a plain bullet that mentions (UI) or cites a screen is no AC, and an AC in a code block is one
   local cf2="$SB_TMP/h2card.md" mine core
   printf -- '---\nid: %s-866\ntype: chore\n---\n\n## Context\n\n- Note: the list is a (UI) concern, see the story.\n- Screen: [design: UX-001#default] is the one to read.\n\n## Acceptance Criteria\n\n- [ ] AC1 — (UI) the list shows.\n1. [ ] AC2 — (UI) a numbered AC.\n> - [ ] AC3 — (UI) a quoted AC.\n- [ ] B1 — (UI) a behaviour.\n- [ ] AC4 — a plain AC.\n\n```\n- [ ] AC9 — (UI) an example inside a code fence.\n```\n~~~\n- [ ] AC8 — (UI) a tilde-fenced example.\n~~~\n' "$SB_PREFIX" > "$cf2"
   _dm_py -c "import importlib.util; s = importlib.util.spec_from_file_location('c', 'scripts/design/check-design-links.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(' '.join(sorted(a for a, _ in m.card_facts(open('$cf2').read())[0])))"
   mine="$_dm_out"
   core="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; _qav_ac_ids "$(cat "$1")"' _ "$cf2" 2>&1 | grep -v '^AC4$' | tr '\n' ' ' | sed 's/ $//')"
-  [ "$mine" = "AC1 AC2 AC3 B1" ] || cf "(c) the module reads '$mine' as the (UI) ACs of a card whose ACs are AC1, a numbered AC2, a quoted AC3 and B1, with a Context bullet that says (UI), one that cites a screen and fenced example bullets: want 'AC1 AC2 AC3 B1'"
+  [ "$mine" = "AC1 AC2 AC3 AC8 AC9 B1" ] || cf "(c) the module reads '$mine' as the (UI) ACs of a card whose ACs are AC1, a numbered AC2, a quoted AC3 and B1, with a Context bullet that says (UI), one that cites a screen, and AC8 and AC9 in code blocks, which count (a card is read as it stands): want 'AC1 AC2 AC3 AC8 AC9 B1'"
   [ "$mine" = "$core" ] || cf "(c) the module's AC reader ('$mine') and the core's ('$core') read different bullets"
   finish "$L"
   teardown
