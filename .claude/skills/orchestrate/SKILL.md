@@ -131,7 +131,7 @@ Per issue:
    the verdict per the confidence rubric and makes its moves and its merge as QA:
    - clear PASS → it lands the branch, and the next issue builds on the merge; under `hold` it does not:
      `LAND_READY`.
-   - clear FAIL → it moves the card to `in_progress` and/or files a bug, then one fix round: a Dev leg whose brief quotes the unmet AC and QA's notes, on the same branch, at the same model and
+   - clear FAIL → it moves the card to `in_progress` (bug cards: `qa.md` § Bug filing format), then one fix round: a Dev leg whose brief quotes the unmet AC and QA's notes, on the same branch, at the same model and
      effort, then a fresh QA leg. A second FAIL, or a fix Dev that answers `blocked`, is
      `FAILED_AFTER_FIX_ROUND`: no third leg (`process/doctrine/fix-execution.md` § A.5c); continue with the next independent issue.
    - uncertain → `HUMAN_NEEDED`: it files the question and parks the card in `blocked/`, the branch

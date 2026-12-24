@@ -28,7 +28,7 @@ The verdict procedure is this doc, not a skill. QA's one skill: [test-driven-dev
 
 ## Workflow: review pass / fail
 
-End state: a verdict (PASS or FAIL), the issue file moved to its next folder, and either a squash-merge into `<trunk>` (via `./scripts/finish-pr.sh`) or new bug file(s) in `progress/todo/`.
+End state: a verdict (PASS or FAIL), the issue file moved to its next folder, on PASS a squash-merge into `<trunk>`, and any bug filed in `progress/todo/`.
 
 1. Read context: the issue file in `progress/dev_complete/` (pass over Dev's `### What changed` and `### Known limitations` in it until your verdict is formed), the linked PRD stories as `prd_at:` pins them (`git show <prd_at>:requirements/<PRD file>`; renamed: MANUAL § A PRD stays current; no pin: as it reads now). AC is the contract; anything outside it is out of scope for this review.
 2. Check out the branch (the issue's `branch:` frontmatter). If a worktree already holds it (`git worktree list` names it; the Dev keeps `.worktrees/<branch>/` at handoff), `git switch` refuses: review and gate in that worktree (pull latest) and land with `--worktree <its absolute path>`. Otherwise `git switch <branch>` and pull latest, unless the branch does not contain the trunk's tip (`git merge-base --is-ancestor <remote>/<trunk> <branch>` fails): switching puts its older tracked hooks and scripts in force in this checkout, so add a worktree (`git worktree add <path> <branch>`) and land with `--worktree <path>`. A branch only behind the trunk is reviewed as it is; the landing reads its delta. QA does not rewrite a branch it reviewed, not even to rebase it, and its own evidence, cited or not, goes on the trunk with `register-commit.sh --role QA`, never on the work branch (the landing refuses a verdict whose author wrote a branch commit): a stacked branch whose base has landed, and a `stacked-branch-*` refusal on PASS, go back to the Dev to rebase ([dev.md](dev.md#handoff-to-qa-procedure-and-template) has the command; with no Dev seat running, spawn a Dev worker).
@@ -77,15 +77,15 @@ FAIL means any of: an AC bullet unmet; a `Blocker` or `Critical` bug found; a te
 
 FAIL on AC unmet:
 - `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role QA --note "Review — FAIL on AC. AC unmet: <which>."`
-- The verdict and per-AC evidence go in the `## QA Verdict` table, the review record (there is no PR to comment on); `--note` is the Activity line.
+- The verdict and per-AC evidence go in the `## QA Verdict` table, the review record; `--note` is the Activity line.
 - `progress.md`, likewise: `… FAIL — AC unmet.`
 
 FAIL on regression (a previously-green test broke, a red gate, at any severity; or a `Blocker` or `Critical` bug in behavior the suite does not cover, whether or not the AC is met):
-- File each bug from the trunk, one that only the branch holds too (its Reproduction names it; `next-id.sh` reads it only as last fetched): in the primary checkout, `git switch <trunk> && git pull --ff-only`, then `./scripts/new-bug.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ... --discovered-in <PREFIX>-NNN (or <PREFIX>-NNN-sM for a slice) --severity <its severity>`, then commit and push the card with `./scripts/register-commit.sh --role QA --message "<PREFIX>-NNN: mint" progress/todo/<PREFIX>-NNN-<slug>.md` before citing its id.
-- `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role QA --note "Review — FAIL_REGRESSION. Bugs filed: <PREFIX>-NNN."` Do not merge.
-- `progress.md`, likewise: `… FAIL — bugs <PREFIX>-NNN, <PREFIX>-NNN filed.`
+- File each bug the trunk has too (§ Bug filing format), from the trunk (`next-id.sh` reads it only as last fetched): in the primary checkout, `git switch <trunk> && git pull --ff-only`, then `./scripts/new-bug.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ... --discovered-in <PREFIX>-NNN (or <PREFIX>-NNN-sM for a slice) --severity <its severity>`, then land the card with `./scripts/register-commit.sh --role QA --message "<PREFIX>-NNN: mint" progress/todo/<PREFIX>-NNN-<slug>.md` before citing its id.
+- `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role QA --note "Review — FAIL_REGRESSION. <the fault, or Bugs filed: <PREFIX>-NNN>."` Do not merge.
+- `progress.md`, likewise: `… FAIL — <the same>.`
 
-`Major` and `Minor` bugs in behavior the suite does not cover do not fail the review. File them the same way with `--severity <Major|Minor>` and land as in Action on PASS: `./scripts/finish-pr.sh <PREFIX>-NNN --note "Review — PASS. Bugs filed: <PREFIX>-NNN."`, plus `--worktree <the checkout you reviewed in>` per step 2; the PM decides defer-or-fix.
+`Major` and `Minor` bugs in behavior the suite does not cover do not fail the review. File them the same way (the Reproduction names the branch if the trunk lacks the fault) with `--severity <Major|Minor>` and land as in Action on PASS: `./scripts/finish-pr.sh <PREFIX>-NNN --note "Review — PASS. Bugs filed: <PREFIX>-NNN."`, plus `--worktree <the checkout you reviewed in>` per step 2; the PM decides defer-or-fix.
 
 ### PASS-with-AC-correction
 
@@ -107,17 +107,19 @@ When the project holds a dogfooding round, QA grades it: [on-demand/qa-variation
 
 First look for the fault in every `progress/` folder and `requirements/DECISIONS.md`: cite an open card, or a ruling that allows it, and file nothing; cite a finished card in the new bug.
 
-A bug is a file with `type: bug` and a RIDER body, scaffolded by `./scripts/new-bug.sh` from [BUG.template.md](../templates/BUG.template.md), which defines the RIDER elements.
+A fault the trunk does not have, on a branch that fails the review, gets no card (the trunk has nothing to fix): its reproduction goes below the `## QA Verdict` table, after a blank line, the card's Dev fixes it on that branch, and it closes with the card.
+
+A bug is a `type: bug` file with a RIDER body, made by `./scripts/new-bug.sh` from [BUG.template.md](../templates/BUG.template.md), which defines the RIDER elements.
 
 ## Severity scale
 
-Defined here; `BUG.template.md` carries the four labels and points back. The default actions reflect a moderate quality bar; adjust for your project per PROJECT.md.
+Defined here; `BUG.template.md` carries the four labels. The default actions suit a moderate quality bar; adjust them per PROJECT.md.
 
 | Severity | Definition | Default action |
 | --- | --- | --- |
-| Blocker | The product is unusable; the core flow cannot execute. | Auto-FAIL. Original issue back to `in_progress/`. Fix before any merge to the trunk. |
-| Critical | A major feature is broken with no workaround; a key flow doesn't work. | Auto-FAIL. Original issue back to `in_progress/`. Fix before the next release. |
-| Major | A feature is degraded but a workaround exists. | In behavior the suite does not cover, it does not fail the review (§ Definition of Pass vs Fail): file it; the PM decides defer-or-fix. |
+| Blocker | The product is unusable; the core flow cannot execute. | Auto-FAIL. Fix before any merge to the trunk. |
+| Critical | A major feature is broken with no workaround; a key flow doesn't work. | Auto-FAIL. Fix before the next release. |
+| Major | A feature is degraded but a workaround exists. | In behavior the suite does not cover, no FAIL: file it; the PM decides defer-or-fix. |
 | Minor | Cosmetic / edge case / polish. | As Major, but file it for the backlog. |
 
 ## Getting blocked
@@ -126,6 +128,6 @@ A decision that blocks a card, and a denied tool call in an unattended session, 
 
 ## Session end checklist
 
-- [ ] Every new bug file has a full RIDER body, a severity and `discovered_in`, created via `./scripts/new-bug.sh`.
+- [ ] Every new bug file has a full RIDER body, a severity and `discovered_in`.
 - [ ] No output files (gate diffs, sample artifacts) are left untracked that should be in git.
 - [ ] The common close, once: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.
