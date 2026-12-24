@@ -1,25 +1,11 @@
 #!/usr/bin/env bash
 # KIT-CLASS: KIT — the board move — the one way status changes. See process/EXTRACTION.md.
-# Move an issue file between progress/* folders, append an Activity log
-# entry, and commit on the trunk — the atomic status transition.
+# Move a card between progress/ folders, append its Activity entry, and publish both as one commit
+# on the trunk. Contract: process/contracts/board-mover.md.
 #
-# All kanban git ops happen inside a STANDING worktree pinned to the trunk
-# (`.kanban-wt/`, gitignored, bootstrapped on first use). The operator's
-# current checkout is NEVER switched. The script:
-#   0. Probes the TRUNK REF for the named card first (`git ls-tree` on <remote>/<trunk>,
-#      no checkout), so a mistyped id refuses without leaving a worktree behind. The
-#      probe may only REFUSE; it falls through whenever it cannot answer.
-#   1. Takes a lock, bootstraps + syncs the kanban worktree to <remote>/<trunk>.
-#   2. Moves the file (git mv) inside the worktree.
-#   3. Appends `- DATE [ROLE] → TARGET: NOTE` to the end of the file (--note-only: `- DATE [ROLE] NOTE: <note>`).
-#   4. Commits with `[ROLE] <ID> → TARGET: NOTE`, pushes HEAD → <trunk>.
-#   5. Fast-forwards the main checkout IF it's clean-on-<trunk> (board view).
-#
-# There is no dirty-tree refusal and no detached-HEAD refusal — the kanban
-# worktree is a separate working surface, so the current checkout's state is
-# irrelevant, except that its scripts/ must be the trunk's committed copy (it refuses
-# naming the files otherwise). Run this from anywhere else (the trunk, a feature
-# worktree, or .kanban-wt).
+# The work happens in the standing worktree .kanban-wt/ (process/contracts/kanban-worktree.md). Your
+# checkout is never switched and its state does not matter, except that its scripts/ must be the
+# trunk's committed copy. There is no --no-commit: an uncommitted move blocks every later board operation.
 #
 # Usage:
 #   ./scripts/move-issue.sh <ID> <target> --role <R> [--note "..."] [--discard-dirty] [--set-pr <val>] [--landed-at <sha> | --squash <sha>]
@@ -29,53 +15,23 @@
 #
 #   <R> = @ROLE_SET@
 #
-# TWO OPERATIONS, and they are not a flag apart — they are different acts:
-#   A MOVE changes the card's container, which IS its status, and records that it
-#   did. A NOTE-ONLY APPEND records something on the card and changes no status.
-#   Exactly one of them per invocation.
-#
-#   Use --note-only when a card must carry a record BEFORE the act it authorizes (a budget,
-#   a ruling) while it already sits in the right column; the move refuses that as a no-op.
-#
 # Target folders: @TARGET_FOLDERS@
-#   (done/ is the permanent home for completed stories, populated by archive.sh sweeping
-#    qa_complete/; a move there from any other column is refused.)
-#   (declined/ is for a card that was considered and REFUSED. Like blocked/, it
-#    requires --note: the reason is the entire reason to keep the card. It is not
-#    swept — its value is being browsable.)
-#   (dev_complete/ refuses a card that still carries the card template's own title or acceptance line, or
-#    whose `forks:` field the landing's own check would refuse, so the author meets it at hand-off; the card's `branch:` tip is read when it resolves.)
-#   (qa_complete/ and done/ refuse a PARENT while any card under progress/subtasks/<ID>/
-#    is outside qa_complete/ and declined/: a parent advances only when every subtask is reviewed
-#    or declined.)
-#   (qa_complete/ also refuses a card whose `## QA Verdict` table the landing would refuse, read on the
-#    trunk's copy of the card and its pointers at the trunk tip: the direct-to-trunk route and a
-#    by-hand landing meet the same check finish-pr.sh runs. A table filled in a local commit that is
-#    not on the trunk is the template to this check; commit it to the trunk with
-#    ./scripts/register-commit.sh first. It also refuses an AC bullet whose text changed after the
-#    card left todo/ without a `[decision: D-NN]` on that bullet: the landing's AC-drift check. Without
-#    --landed-at it then runs the trunk's `scripts/verify.sh --quick` on the trunk tip in a fresh worktree
-#    and refuses on a red, a runner that did not run or a gate that could not run: a card no finish-pr.sh
-#    landing gated does not reach qa_complete/ over a red trunk.)
-#   (in_progress/ and dev_complete/ warn, never refuse, when a `blocked_by` card is not in
-#    qa_complete/ or done/ on the trunk.)
-#   (a move also runs each scripts/move-check.d/<target>/<NN>-<name>.sh the trunk holds, after the
-#    checks above and before anything changes; one that refuses, or fails to answer, refuses the move
-#    — process/contracts/board-mover.md § 3. finish-pr.sh runs them before its squash, so its
-#    --landed-at move runs none.)
+#   blocked/, declined/       need --note: the reason is what the card is kept for. A declined card is never swept.
+#   in_progress/, dev_complete/  warn, never refuse, when a `blocked_by` card is not in qa_complete/ or done/ on the trunk.
+#   dev_complete/             refuses the template's own text left in the card, and a `forks:` field the landing would refuse.
+#   qa_complete/              refuses what the landing would: the `## QA Verdict` table (read on the trunk, so land it
+#                             first with ./scripts/register-commit.sh), an AC bullet changed since todo/ with no
+#                             `[decision: D-NN]`, and, without --landed-at, a trunk whose quick gate is not green.
+#   qa_complete/, done/       refuse a parent with a subtask that is neither reviewed nor declined.
+#   done/                     is filled by archive.sh, from qa_complete/ only.
+#   A project's own checks in scripts/move-check.d/<target>/ run last and may refuse (board-mover.md § 3).
 #
 # Flags:
-#   --note-only      Append an Activity entry and publish it WITHOUT moving the
-#                    card. Takes no target; --note is REQUIRED (the note is the
-#                    entire content). The entry is written so the drift report
-#                    reads it as un-judgeable rather than as a status
-#                    declaration, and a note that would read as one is refused.
-#   --note "..."     Activity-log body. On a move it defaults to "git mv to
-#                    <target>/." — except for blocked/, which requires a real one:
-#                    a parked card whose blocker is not written down cannot be
-#                    unparked by anyone but whoever parked it. A move to qa_complete/
-#                    that checks the verdict itself ends the entry with
-#                    " (verdict read at <sha>)", the revision the QA Verdict was read at.
+#   --note-only      Append an Activity entry and publish it WITHOUT moving the card, for a record a card must
+#                    carry before the act it authorizes. No target; --note is REQUIRED, and one that reads as a
+#                    status declaration is refused.
+#   --note "..."     The Activity entry's text; on a move it defaults to "git mv to <target>/.". A move to
+#                    qa_complete/ that checks the verdict adds " (verdict read at <sha>)".
 #   --discard-dirty  If the kanban worktree holds uncommitted tracked changes (a
 #                    half-applied move, a loose pr: edit), discard them instead of
 #                    aborting. Without it, such state ABORTS the op rather than
@@ -95,42 +51,18 @@
 #                    a second lane — a parallel worker, an orchestrated tranche, a
 #                    background job that also moves cards — it can destroy work you
 #                    never saw.
-#   --landed-at <sha>  Normally passed by finish-pr.sh (by hand only in the recovery it prints after its checks), on a
-#                    move to qa_complete: the squash commit it just
-#                    landed after checking the branch. The `## QA Verdict` and AC-drift checks are skipped for
-#                    that move (a refusal after the squash would leave the code merged with the card still
-#                    in dev_complete/). <sha> must be one of that card's squash commits on the trunk later
-#                    than its last move into the column it leaves, or the move is refused; the skip is
-#                    printed and recorded. Without it, the one such squash is recorded and nothing is
-#                    skipped, and two or more refuse (landed-at-ambiguous), naming each with --squash.
-#   --squash <sha>   On a move to qa_complete: names which of the card's squash commits (as above) is its
-#                    landing, where it has two or more. It is recorded, and every check still runs.
-#   --set-pr <val>   Persist <val> into the moved file's `pr:` frontmatter, staged
-#                    into the SAME commit as the rename + Activity append.
-#                    Because the rewrite happens AFTER kwt_sync (in $KWT), it survives
-#                    the sync's reset --hard. Idempotent: an already-correct `pr:` line
-#                    is left byte-unchanged (no spurious diff). Any trailing comment on
-#                    the line is dropped.
+#   --landed-at <sha>  On a move to qa_complete: the card's squash commit finish-pr.sh just landed after its
+#                    checks; the verdict, AC-drift, gate and project checks are skipped, and the skip is recorded. By
+#                    hand only in the recovery finish-pr.sh prints.
+#   --squash <sha>   On a move to qa_complete: which of the card's squash commits is its landing, where it has
+#                    two or more. It is recorded, and every check still runs.
+#   --set-pr <val>   Write <val> into the card's `pr:` field in the same commit; a line already right is left
+#                    as it is, and a trailing comment on a rewritten one is dropped. For a forge flavour
+#                    (process/GIT-HOSTING.md): nothing shipped passes it.
 #
-#                    WHO CALLS IT: nothing shipped does. A FORGE FLAVOUR would pass its
-#                    PR/MR reference here (process/GIT-HOSTING.md); the shipped
-#                    finish-pr.sh has none to pass.
-#
-# (There is deliberately no --no-commit: an uncommitted batch blocks every later board
-#  operation. Each move commits + pushes.)
-#
-# Examples:
-#   ./scripts/move-issue.sh <PREFIX>-001 in_progress --role Dev \
-#     --note "Picked up. Branch: feature/<PREFIX>-001-<slug>."
-#
-#   ./scripts/move-issue.sh <PREFIX>-001 dev_complete --role Dev \
-#     --note "Ready for review. Branch pushed; gates green."
-#
-#   ./scripts/move-issue.sh <PREFIX>-014 in_progress --role QA \
-#     --note "Review — FAIL on AC. AC unmet: help text missing the example."
-#
-#   The `--role` value above IS AN EXAMPLE VALUE: this tree accepts the set rendered at `<R> =`,
-#   which process/EXTRACTION.md § 2.4 locates. Substitute one of yours.
+# Example:
+#   ./scripts/move-issue.sh <PREFIX>-001 dev_complete --role Dev --note "Ready for review. Branch pushed; gates green."
+#   The `--role` value above IS AN EXAMPLE VALUE: use one of the set at `<R> =` (process/EXTRACTION.md § 2.4).
 
 set -euo pipefail
 
