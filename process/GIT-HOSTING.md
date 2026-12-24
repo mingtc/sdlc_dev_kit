@@ -125,6 +125,22 @@ question entirely.
 - Adding a hosted remote later is a URL change, not a migration of the process — but read § 5
   first, because *adding* a second writable remote is exactly where projects get hurt.
 
+### 3.1 If your first *published* commit must be your project's own
+
+`kit-init.sh` needs a commit to exist, then makes and **pushes** its own, and more while it checks itself
+(`--skip-self-check` stops only those). So on a hosted remote the history others see begins with the kit's setup. To
+avoid that, do day one against a local bare repository and publish afterwards:
+
+1. Point `origin` at a throwaway bare repository made by the steps above, outside your project.
+2. Do day one as usual, its self-check included: that is what proves day one worked.
+3. Write your project's content and take its first work item to the end.
+4. Squash the history to one commit, point `origin` at the host and push that commit. Then run
+   `git -C .kanban-wt reset --hard origin/<trunk>`, or the next board command refuses, and set `prd_at:` on every open
+   card to the new commit, since a clone lacks the one it names.
+
+**Step 4 is yours; no flag does it.** Rewriting history is safe here only because nothing has been published, and a
+tool could not know that. Write what you ran in `process/LOCAL-PROCEDURES.md` for whoever comes next.
+
 ---
 
 ## 4. OPTIONAL — a hosted forge
@@ -170,7 +186,7 @@ git ls-remote git@<host>:<org>/<repo>.git
 
 Make `ls-remote` the gate in any migration or setup checklist, and make its output — the refs it
 printed — the recorded evidence. It is also the cheapest between-leg liveness reading a run has
-(§ 6, and the between-leg belt in [`doctrine/orchestration.md`](doctrine/orchestration.md)).
+(§ 6, and the checks between legs in [`doctrine/orchestration.md`](doctrine/orchestration.md)).
 
 ### 4.3 Commit identity
 

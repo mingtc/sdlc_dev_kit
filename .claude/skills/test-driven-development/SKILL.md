@@ -18,15 +18,9 @@ Write the test first. Watch it fail. Write minimal code to pass.
 **Always:**
 - New features
 - Bug fixes
-- Refactoring
 - Behavior changes
 
-**Exceptions (ask your human partner):**
-- Throwaway prototypes
-- Generated code
-- Configuration files
-
-**In this kit the exception rule is the Dev role's** (`.claude/roles/dev.md`, step 7), and it replaces this list.
+**The exceptions are the Dev role's** (`.claude/roles/dev.md`, step 7). A refactor that changes no behavior keeps the existing tests green instead (`.claude/roles/on-demand/dev-variations.md` § Refactor variation).
 
 Thinking "skip TDD just this once"? Stop. That's rationalization.
 

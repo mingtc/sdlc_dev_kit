@@ -236,7 +236,7 @@ case_the_day_one_command_blocks_hold_no_remark() {
     case "$got" in *"N"$'\t'"0") cf "$f: no command block read under \"$h\": the heading or the block moved, so nothing here is checked" ;; esac
     ! grep '^R' <<< "$got" >/dev/null || cf "$f holds a remark in a command block: $(grep '^R' <<< "$got" | cut -f2- | head -3 | tr '\t\n' ' |' | cut -c1-240). Put it in the prose above the block"
   done <<'DAY_ONE_EOF'
-README.md|## Get it
+README.md|## Install
 README.md|## Day one, the mechanical version
 process/GIT-HOSTING.md|## 3.
 process/GIT-HOSTING.md|### 4.3

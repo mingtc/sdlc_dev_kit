@@ -7,7 +7,7 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's scheme (prefix: `ISS
 
 ## When to put on the PM hat
 
-When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, writing a stakeholder update, and triaging `progress/blocked/` (unblock, or kill: § Moving an issue). Cadence: PROJECT.md.
+When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, stakeholder updates, triaging `progress/blocked/` (unblock, or kill: § Moving an issue), and running the pre-cut sweep before a release that follows a round of findings (`process/hygiene-checklist.md` § Before a cut). Cadence: PROJECT.md.
 
 ## Model & effort contract
 
@@ -53,7 +53,7 @@ PM's moves: triaging `progress/blocked/` (answer the blocker, then return the ca
 ./scripts/move-issue.sh <PREFIX>-NNN declined --role PM --note "Refused: <why, in enough detail that the next person proposing this meets the argument>."
 ```
 
-The script moves it in the standing kanban worktree, logs it, commits as `[PM] <PREFIX>-NNN → <target>: <note>` and pushes (`--help` lists targets). `declined/` is PM's column and requires `--note` with the *reasoning*, not the verdict: a decline with no recorded why is a deletion with extra steps. It is terminal.
+The script moves it in the standing kanban worktree, logs it, commits as `[PM] <PREFIX>-NNN → <target>: <note>` and pushes (`--help` lists targets). `declined/` is PM's column, terminal, and its `--note` holds the *reasoning*, not the verdict.
 
 ## Dogfooding rounds — the PM's half
 
@@ -78,7 +78,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 
 ## Handoff to Dev
 
-What Dev reads is [dev.md](dev.md)'s to say. The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
+The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
 
 ## Project duties
 

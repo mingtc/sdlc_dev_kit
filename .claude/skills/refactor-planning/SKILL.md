@@ -129,7 +129,7 @@ Each numbered move is one commit. Each commit message names the Fowler primitive
 Either fits as one kanban issue / one work branch. The commit pattern differs:
 
 - **Vertical:** commits ordered by the move sequence (one Fowler move per commit).
-- **Horizontal:** commits grouped by directory or rule scope, with each commit named for the rule application (e.g. `Rename old_helper → new_helper across src/<module>/`).
+- **Horizontal:** commits grouped by directory or rule scope, with each commit named for the rule application (e.g. `[Dev] <PREFIX>-NNN: Rename old_helper → new_helper across src/<module>/`).
 
 Don't mix vertical and horizontal in one issue. Split them.
 

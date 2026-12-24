@@ -35,7 +35,8 @@ forks: none              # or a bracketed list [D-NN, ...], one id per fork reso
 > A **subtask** of `<parent card>`, on the board. It lives under
 > `progress/subtasks/<PREFIX>-NNN/`, in the folder that is its status. The parent advances to
 > `qa_complete/` only when every subtask has reached `qa_complete/` or been declined with its reason;
-> the mover, the lander and the sweep refuse it otherwise. Move this card with `scripts/subtask.sh`, not `move-issue.sh`.
+> the mover, the lander and the sweep refuse it otherwise. Move this card with `scripts/subtask.sh`, not `move-issue.sh`;
+> land any other edit to it with `./scripts/register-commit.sh`, never on a work branch.
 
 ## Why this slice exists
 
@@ -51,14 +52,14 @@ parent's AC set is the **union** of all its subtasks' AC; no AC is dropped or in
 
 ## Ablation
 
-Filled by Dev, only if this slice's own diff (against its declared `branch:`, where one exists) touches a path the project's `TEST_GLOBS` (`scripts/config.sh`) declares as a test path — `subtask.sh move <id> qa_complete` refuses such a move if this section is absent or not well formed (a non-empty `Broken:` line and a non-empty `Red line:` line). Not required, and left as-is, when the diff touches no declared test path. If the red line appears only after a build step (a test that reads built output), name that step on the `Broken:` line. The card is the trunk's: land this section's edit with `./scripts/register-commit.sh`, never on a work branch.
+Dev fills this only if this slice's own diff (against its `branch:`) touches a `TEST_GLOBS` path (`scripts/config.sh`): what was broken, with any build step between it and the red, then the red line it gave. Otherwise leave it as it is.
 
 Broken: <placeholder>
 Red line: <placeholder>
 
 ## QA Verdict
 
-Filled by QA at review time ([qa.md § Workflow: review pass / fail](../../../../.claude/roles/qa.md#workflow-review-pass--fail), step 4, which gives the row rules), one row per AC id above, plus the fixed `shadow-check` row, whose bracketed prompt you replace with `assertions removed: none` or each removed or weakened assertion with its replacement. `verdict` is one of the tokens the first row's blank lists; `evidence kind` is one of the kinds `kit_qa_evidence_kinds` reads (`scripts/lib/qa-gate.sh`); a `test`/`file:line` pointer is a `path:line` and a short verbatim quote in double quotes, e.g. `src/add.js:12 "return a + b"`, and the other kinds' pointer forms are in that step and `dev/evidence/README.md`. `subtask.sh move <id> qa_complete` refuses the move when the table breaks a rule in `process/contracts/landing-gate.md` § 3. `PASS_AC_CORRECTED` amends a bullet frozen since the card left `todo/`, so it needs a decision citation on that bullet (`process/MANUAL.md` § Execution discipline, item 6). The card is the trunk's: land this section's edit with `./scripts/register-commit.sh`, never on a work branch.
+QA fills this by [qa.md § Workflow: review pass / fail](../../../../.claude/roles/qa.md#workflow-review-pass--fail), step 4: one row per AC id above, plus `shadow-check`. The evidence kinds are the ones `kit_qa_evidence_kinds` reads (`scripts/lib/qa-gate.sh`).
 
 | AC id | verdict | evidence kind | evidence pointer |
 |---|---|---|---|
