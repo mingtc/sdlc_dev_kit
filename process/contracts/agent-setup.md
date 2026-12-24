@@ -51,8 +51,8 @@ The form is `process/AGENT.md`: one line for each fact, `- <name>: <value>`.
 | `hook file` | the project file that wires the kit's hooks, or `none` | the board report, the landing's advice |
 | `session variable` | what names the session to a command, or `KIT_SESSION_ID`, set by whoever starts it | people |
 | `fresh reviewer` | how to start a session that wrote none of the code | people |
-| `sub-agents` | told apart, or one session per role | people |
-| `hooks claimed` | which of the hooks run, or commit only | people |
+| `sub-agents` | `told apart` (each has an id of its own in the commit record), or `one session per role` | people |
+| `hooks claimed` | which hooks run, by commas: `edit gate`, `hat cleared` (at a new session), `commit record`; or `commit only` | people |
 | `permissions` | what a person must allow | people |
 
 With no form, or with that line blank, the hook file is Claude Code's. A path outside the project is not read.

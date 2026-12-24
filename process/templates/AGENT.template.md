@@ -16,6 +16,6 @@ line means: [`contracts/agent-setup.md`](contracts/agent-setup.md) § 5.
 - hook file: <the project file that wires scripts/hooks/, or none>
 - session variable: <the variable its commands see that names the session, or KIT_SESSION_ID, which whoever starts the session sets>
 - fresh reviewer: <the command or act that starts a session which wrote none of the code>
-- sub-agents: <told apart, or one session per role>
-- hooks claimed: <the edit gate, the hat cleared at a new session, the commit record; or commit only>
+- sub-agents: <told apart, or: one session per role>
+- hooks claimed: <edit gate, hat cleared, commit record: those that run; or: commit only>
 - permissions: <what a person must allow before it can commit, land and push>

@@ -220,8 +220,8 @@ _kit_aform_value() {   # <agent> <name>
     claude:"fresh reviewer") echo 'a dispatched QA agent (`/orchestrate` starts one), or a new `claude` session' ;;
     codex:"fresh reviewer") echo 'a new `codex` session, or `codex exec "…"`' ;;
     antigravity:"fresh reviewer") echo 'a new `agy` session, or `agy -p "…"`' ;;
-    claude:sub-agents|codex:sub-agents|antigravity:sub-agents) echo "told apart, by the commit record" ;;
-    claude:"hooks claimed"|codex:"hooks claimed"|antigravity:"hooks claimed") echo "the edit gate, the hat cleared at a new session, the commit record" ;;
+    claude:sub-agents|codex:sub-agents|antigravity:sub-agents) echo "told apart" ;;
+    claude:"hooks claimed"|codex:"hooks claimed"|antigravity:"hooks claimed") echo "edit gate, hat cleared, commit record" ;;
     claude:permissions) echo "none needed; each command is approved as the session asks" ;;
     codex:permissions) echo 'the profile `kit` in `.codex/config.toml` opens `.git`; a person allows the network, to push' ;;
     antigravity:permissions) echo "an allow list in the person's own settings, write access to this project's \`.git\` in it: without that no commit is possible" ;;
