@@ -1977,6 +1977,8 @@ _up_class() {
     './scripts/read-verdict.sh <PREFIX>-NNN'|'./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev'|'git check-ignore -q .claude/settings.local.json') echo allow ;;
     # a work branch read with no cd (the cd / git -C ban stands): three spellings the profile allows as written
     'git log <branch>'|'git diff <trunk>...<branch>'|'git show <branch>:<path>') echo allow ;;
+    # the worktree a leg that is a separate session starts in
+    'git worktree add --detach <path> <remote>/<trunk>') echo allow ;;
     # a tree read the board contract names (process/contracts/board-mover.md): read-only plumbing, allowed as a prefix
     'git ls-tree'*) echo allow ;;
     # a spelling the skill tells the reader NOT to use: the profile must not allow it, or the skill's warning is false
