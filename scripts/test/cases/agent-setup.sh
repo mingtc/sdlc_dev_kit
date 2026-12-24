@@ -122,6 +122,7 @@ case_agent_setup_refuses_inside_an_agents_session() {
 #   (b) one that holds every part beside settings of its own: unchanged, and not said to be unwired; (b2) the same in one line, as a formatter leaves it;
 #   (c) .codex a link to a folder outside: nothing is written there, and it is said; (c2) the file itself a link to nothing: the same;
 #   (d) killed after the first of two files: one whole file, no form; the next run writes the rest and leaves no scratch file;
+#   (b3) a link to a file that holds every hook is read, never written through; (b4) a hook command with the project's full path in it is the same command;
 #   (e) a config.toml of the project's own is unchanged and the lines it lacks are printed, a line in a comment being no line;
 #   (f) a form that names another agent is unchanged, and it is said.
 # =============================================================================
@@ -137,7 +138,7 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   [ -f "$SB_WORK/process/AGENT.md" ] || cf "(a) the form was not written"
   _as_text claude .claude/settings.json | sed 's/session-start\.sh/mine.sh/' > "$s"
   _as --yes claude
-  [ "$(printf '%s\n' "$AS_OUT" | sed -n '/It lacks:/,/^Merge/p' | grep -c '"')" -eq 1 ] || cf "(a2) with one hook missing, the list is not that hook alone: $(_as_said)"
+  [ "$(printf '%s\n' "$AS_OUT" | sed -n '/It lacks:/,/^Merge/p' | grep -c 'scripts/hooks/')" -eq 1 ] || cf "(a2) with one hook missing, the list is not that hook alone: $(_as_said)"
   { echo '{'; echo '  "model": "mine",'; _as_text claude .claude/settings.json | sed 1d; } > "$s"; sum="$(cksum < "$s")"
   _as --yes claude
   case "$AS_OUT" in *"NOT WIRED"*) cf "(b) a file that holds every part is said to be unwired: $(_as_said)" ;; esac
@@ -145,10 +146,17 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   real="$(tr -d '\n' < "$s")"; printf '%s\n' "$real" > "$s"
   _as --yes claude
   case "$AS_OUT" in *"NOT WIRED"*) cf "(b2) the same file on one line is said to be unwired: $(_as_said)" ;; esac
+  mv "$s" "$SB_WORK/shared.json"; ln -s ../shared.json "$s"
+  _as --yes claude
+  case "$AS_OUT" in *"NOT WRITTEN"*) cf "(b3) a link to a file that holds every hook is said to be unwired: $(_as_said)" ;; *"names every hook command of the kit"*) : ;; *) cf "(b3) what the link leads to was not read: $(_as_said)" ;; esac
   sum="$(cksum < "$SB_WORK/process/AGENT.md")"
   _as --yes antigravity
   [ "$(cksum < "$SB_WORK/process/AGENT.md")" = "$sum" ] || cf "(f) a form that names another agent was changed"
   case "$AS_OUT" in *"process/AGENT.md describes claude, not antigravity"*) : ;; *) cf "(f) it does not say the form names another agent: $(_as_said)" ;; esac
+  # What the output's own third step has a person do: the project's full path in place of the command that finds it.
+  s="$SB_WORK/.agents/hooks.json"; sed 's|\$(git rev-parse --show-toplevel)|/full/path|' "$s" > "$SB_TMP/h" && cp "$SB_TMP/h" "$s"
+  _as --yes antigravity
+  case "$AS_OUT" in *"NOT WIRED"*) cf "(b4) the hooks with the project's full path written in are said to be missing: $(_as_said)" ;; esac
   teardown
 
   _as_setup; mkdir "$SB_TMP/outside"; ln -s "$SB_TMP/outside" "$SB_WORK/.codex"
@@ -181,7 +189,7 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
 # CASE — AN AGENT THE KIT DOES NOT KNOW GETS THE BLANK FORM, AND THE NEXT RUN READS IT; THE BOARD AND THE LANDING READ THE HOOK FILE IT NAMES.
 #   (a) an unknown name: the form alone, with blanks, the name filled in, the variable too where the table has one; (b) a second run names the blanks; (c) filled in: the named file is read, absent, then wired; (d) one outside the project is said and not read;
 #   (e) check-board [g]: a wired Antigravity project is not `hooks: off`; its file gone, it is, by that name; a form that says none says so (no form, which reads Claude's: case_check_board_graduation_reports_hooks_off);
-#   (f) the landing's own question reads the same file.
+#   (f) the landing's own question reads the same file; (h) a hook-file line that is neither one path nor `none` is refused by its words, and the board names it, not a file that is absent.
 # =============================================================================
 case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   cf_reset
@@ -216,6 +224,14 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   g="$(cb_run | _cb_g_section)"
   printf '%s\n' "$g" | grep -F 'hooks: off (`.agents/hooks.json` absent)' >/dev/null || cf "(e) with the form's hook file gone, the line does not name it: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
   ( . "$SB_WORK/scripts/lib/agent-record.sh" && _kit_agent_hooks_wired "$SB_WORK" ) && cf "(f) the landing reads a project with no hook file as wired"
+  for text in 'None' 'none.' '`.agents/hooks.json` (shared)'; do
+    sed "s|^- hook file: .*|- hook file: $text|" "$form" > "$SB_TMP/f" && cp "$SB_TMP/f" "$form"; text="$(printf '%s' "$text" | tr -d '`')"
+    _as antigravity </dev/null
+    case "$AS_RC:$AS_OUT" in "1:"*"reads '$text'"*"Next: "*) : ;; *) cf "(h) a hook-file line '$text' was not refused by its words (exit $AS_RC): $(_as_said)" ;; esac
+  done
+  _as_push "odd"
+  g="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$g" | grep -F 'hooks: not read' | grep -F '(shared)' >/dev/null || cf "(h) the board does not name the line it cannot read: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
   text="$(sed 's/^- hook file: .*/- hook file: none/' "$form")"; printf '%s\n' "$text" > "$form"; _as_push "none"
   g="$(cb_run | _cb_g_section)"
   printf '%s\n' "$g" | grep -F 'hooks: off (process/AGENT.md says this agent has none)' >/dev/null || cf "(e) a form that says none is not reported as such: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"

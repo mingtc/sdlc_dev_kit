@@ -1339,7 +1339,7 @@ if [ "$ENABLE_HOOKS" = "true" ]; then
         if kit_aform_put "$ROOT" "$AGENT" "$_af"; then say "  $_af: written"
         else say "  $_af: could not be written"; HOOKS_LEFT="$HOOKS_LEFT $_af"; fi ;;
       same)  say "  $_af: already what the kit writes, left alone" ;;
-      wired) say "  $_af: yours, and it holds the kit's hooks already; left alone" ;;
+      wired) say "  $_af: yours, and it names every hook command of the kit; left alone" ;;
       *)     say "  $_af: yours or a link, and left alone"
              [ "$_af" = "$KIT_AFORM_REL" ] || HOOKS_LEFT="$HOOKS_LEFT $_af" ;;
     esac
