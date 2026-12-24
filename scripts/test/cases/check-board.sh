@@ -6036,6 +6036,8 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
     || cf "(a) a branch for a card in qa_complete/ was not named: $sec"
   printf '%s\n' "$sec" | grep -F "feature/$SB_PREFIX-912-live" >/dev/null \
     && cf "(a) the branch of a card still open was named: $sec"
+  printf '%s\n' "$sec" | grep 'git fetch --prune origin.*git push origin --delete' >/dev/null \
+    || cf "(a) the pruning fetch, which clears a branch another clone deleted, is not named before the delete: $sec"
   printf '%s\n' "$sec" | grep -F '5 read, 4 named for a card' >/dev/null \
     || cf "(a) the population was not printed (5 branches read incl. the trunk, 4 named for a card): $sec"
   # A closed spike's branch is the record its findings cite (MANUAL.md): named as kept, never among the leftovers.

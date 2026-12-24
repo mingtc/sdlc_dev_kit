@@ -787,7 +787,8 @@ NEEDS_EOF
 # _kit_mod_reader_blockers <needs-file> — one line per extension point the module uses whose reader is
 # missing from THIS project's copy of the kit, nothing when every reader is there. A project that took
 # an older kit and then enabled a module would otherwise get a check that is placed and never run; the
-# reader is found by the token it must carry, in the file that holds it.
+# reader is found by the token it must carry, in the file that holds it. A reader the project deleted as an unused option is
+# no blocker: nothing is left that would run without the module.
 _kit_mod_reader_blockers() {
   local point a b f tok why
   {
@@ -821,10 +822,17 @@ _kit_mod_reader_blockers() {
       esac
     done
   } | sort -u | while IFS='|' read -r f tok why; do
-    if [ ! -f "$KIT_MOD_ROOT/$f" ]; then echo "  $f is absent: $why"
+    if [ ! -f "$KIT_MOD_ROOT/$f" ]; then _kit_mod_deleted_option "$f" || echo "  $f is absent: $why"
     elif ! grep -qF -- "$tok" "$KIT_MOD_ROOT/$f"; then echo "  $f does not carry '$tok': $why"; fi
   done
   return 0
+}
+
+# _kit_mod_deleted_option <path> — status 0 when the path is absent and process/KIT-MANIFEST marks it DELETE-IF-UNUSED, the
+# mark check-board.sh's [v] reads. With no manifest nothing is known to be an option.
+_kit_mod_deleted_option() {
+  [ ! -e "$KIT_MOD_ROOT/$1" ] && [ -f "$KIT_MOD_ROOT/process/KIT-MANIFEST" ] || return 1   # return-class: predicate
+  awk -F'  ' -v p="$1" '!/^#/ && $2 == p && $4 == "DELETE-IF-UNUSED" { f = 1 } END { exit !f }' "$KIT_MOD_ROOT/process/KIT-MANIFEST"
 }
 
 # ── conflicts ─────────────────────────────────────────────────────────────────
@@ -1332,6 +1340,9 @@ kit_mod_enable() {
   awk -F' ' '{ print "    " $3 }' "$rows" | sort -u
   _kit_mod_req_lines "$KIT_MOD_TMP/req-results" warn
   _kit_mod_name_note "$plan" "$name"
+  if awk '$1 == "fragment" && $2 != "PRD" { f = 1 } END { exit !f }' "$plan.needs" && _kit_mod_deleted_option scripts/new-refactor.sh; then
+    echo "  scripts/new-refactor.sh was deleted as unused. If it comes back, take it from this kit's release: an older copy may write cards without this module's text."
+  fi
   if [ -n "$KIT_MOD_SETUP" ]; then
     echo "  setup — the steps no script can do:"
     sed -e '/^<!-- KIT-CLASS:.*-->$/d' -e 's/^/    /' "$(_kit_mod_src)/$KIT_MOD_SETUP"

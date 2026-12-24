@@ -791,6 +791,7 @@ case_set_models_unknown_class_refuses() {
 #   (a) refactorer-worker.md deleted: --all exits 0, says the Refactorer was skipped, removes its
 #       blank ladder row, and every remaining class's pin matches its ladder row;
 #   (b) dev-worker.md stripped of its pair: --all refuses and the whole .claude/ tree is unchanged.
+#   (c) a row whose Model cell says DECLARED NONE: --all and --class leave the row and its pin byte for byte, say so, and --all writes the others.
 # RED FIRST: (a) exits nonzero at the missing pin after rewriting the ladder rows; (b) leaves the
 # ladder rows rewritten.
 # =============================================================================
@@ -831,6 +832,18 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   _run_model_pins_vs_ladder "$ad" "$lad"
   [ "${MPL_CHECKED:-0}" -ge 1 ] || cf "(a) the ladder/pin comparison checked no class"
   [ -f "$ad/refactorer-worker.md" ] && cf "(a) --all recreated the removed pin file"
+
+  # (c) the project has no use for the cleanup class.
+  local target
+  awk 'index($0, "| **Cleanup / classifier**") == 1 { print "| **Cleanup / classifier** | DECLARED NONE | `low` |"; next } { print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
+  grep -F 'DECLARED NONE | `low`' "$lad" >/dev/null || _fixture_die "the ladder has no Cleanup row to declare"
+  cp "$lad" "$SB_TMP/lad.c"; cp "$ad/cleanup-worker.md" "$SB_TMP/cleanup.c"
+  for target in "--class cleanup" --all; do
+    out="$( cd "$SB_WORK" && ./scripts/set-models.sh $target --model m-c --effort high 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] && grep -F 'cleanup skipped' <<< "$out" | grep -F 'DECLARED NONE' >/dev/null || cf "(c) $target exited $rc or does not say the declared row was skipped: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    [ "$(grep -F '**Cleanup' "$lad")" = "$(grep -F '**Cleanup' "$SB_TMP/lad.c")" ] && cmp -s "$SB_TMP/cleanup.c" "$ad/cleanup-worker.md" || cf "(c) $target changed the row that says DECLARED NONE, or its pin: $(grep -F '**Cleanup' "$lad")"
+  done
+  grep -E '^\| \*\*Dev' "$lad" | grep -F '`m-c`' >/dev/null && grep -qx 'model: m-c' "$ad/dev-worker.md" || cf "(c) --all did not write the Dev row and pin"
 
   finish "set-models.sh --all with the Refactorer removed exits 0, says it skipped the Refactorer, removes its blank ladder row and leaves the ladder and every remaining pin agreeing; a pin it cannot rewrite refuses before any file changes"
   teardown
