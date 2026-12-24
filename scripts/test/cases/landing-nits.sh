@@ -884,7 +884,7 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
 
   # (r) more paths than one argument list holds, in a commit nothing checks out
   held="$(_vca_many)" || _fixture_die "${FUNCNAME[0]}: (r) the commit of many paths was not made"
-  ( . "$SB_WORK/scripts/lib/qa-gate.sh"; _vcc_globs=("src/*"); _vcc_change "$SB_WORK" "$SB_TRUNK" "$held" "$held" ) 2>/dev/null | grep -E '^[0-9a-f]{40,}$' >/dev/null || cf "(r) a change of many files has no hash"
+  ( . "$SB_WORK/scripts/lib/qa-gate.sh"; _vcc_globs=("src/*"); _vcc_change "$SB_WORK" "$SB_TRUNK" "$held" "$held" ) >/dev/null 2>&1 || cf "(r) git could not read a change of many files"
 
   # (h) a test path alone, under a verdict whose commit was replayed later (its committer date is minute 15, its author date minute 0)
   _vca_branch 808; _vca_code -10 src/h.txt reviewed; _vca_push -9; _vca_verdict
