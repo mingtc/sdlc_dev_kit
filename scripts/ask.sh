@@ -389,14 +389,15 @@ fi
 # The principal line is prose a person wrote ("a name or role"), so the role is compared with each part of
 # it: the text between punctuation (a comma, a parenthesis, a slash, a spaced or long dash, a backtick, a quote),
 # lower-cased, Markdown emphasis, a leading article and a trailing "role"/"seat"/"hat" dropped. "the PM role",
-# "PM, Sam", "Sam (PM)" and "Sam, the `PM`" all name the PM seat; a line that opens with "nobody" names none.
+# "PM, Sam", "Sam (PM)" and "Sam, the `PM`" all name the PM seat; a line that opens with
+# "nobody", "no one" or "none" names none, and neither does what follows a "not" ("PM (not Dev, QA)").
 _ask_parts() {
   printf '%s\n' "$1" | tr 'A-Z' 'a-z' | tr -d '*' | awk '{
     gsub(/[][,;:()`"\/|]|[.]([ \t]|$)|[ \t]-+[ \t]|–|—|“|”|‘|’/, "\n"); n = split($0, p, "\n")
     for (i = 1; i <= n; i++) {
       sub(/^[ \t]+/, "", p[i]); sub(/[ \t]+$/, "", p[i]); sub(/^(the|a|an)[ \t]+/, "", p[i]); sub(/[ \t]+(role|seat|hat)$/, "", p[i])
       if (p[i] == "") continue
-      if (p[i] == "nobody" && !any) exit
+      if (p[i] ~ /^not( |$)/ || (!any && p[i] ~ /^(nobody|no one|none)( |$)/)) exit
       any = 1; print p[i]
     }
   }'

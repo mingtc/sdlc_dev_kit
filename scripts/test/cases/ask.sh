@@ -332,9 +332,11 @@ case_ask_principal_phrase_is_normalised() {
   _ask_pm_section 'nobody: Dev works from the recorded default' 'dev/questions/' > "$SB_WORK/PROJECT.md"
   out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-c2" ./scripts/ask.sh --role Dev "q2?" --default "d" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(control) --role Dev against a 'nobody: …' principal exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
-  _ask_pm_section 'nobody (Dev, QA and PM work from the default)' 'dev/questions/' > "$SB_WORK/PROJECT.md"
-  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-c3" ./scripts/ask.sh --role Dev "q3?" --default "d" 2>&1 )"; rc=$?
-  [ "$rc" -eq 0 ] || cf "(control) --role Dev against a principal line that opens with nobody and names Dev after it exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  for phrase in 'nobody (Dev, QA and PM work from the default)' 'no one: Dev, QA work on' 'none (Dev, QA)' 'PM (not QA, Dev)'; do
+    n=$((n+1)); _ask_pm_section "$phrase" 'dev/questions/' > "$SB_WORK/PROJECT.md"
+    out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role Dev "q$n?" --default "d" 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] || cf "(control) --role Dev against principal '$phrase', which does not name Dev, exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  done
 
   finish "ask.sh reads a principal written as a phrase ('the PM role', 'The PM Seat', 'PM role.') as the PM seat and refuses --role PM, and a different asker, or a 'nobody: …' principal, still asks"
   teardown
@@ -431,7 +433,16 @@ d dev/questions|`dev/questions/`, e-mail/Slack
 d dev/questions|dev/questions/ and PRs/issues
 d dev/questions|in `dev/questions/` (not `docs/here/`)
 d dev/questions|`dev/questions/`, then `docs/here/` once answered
-d dev/questions|dev/questions landing in docs/here/
+d dev/questions|one file per question in `dev/questions/`, read by PM/QA
+d dev/questions|one file per question in `dev/questions/`; answers by e-mail/Slack
+d dev/questions|The `dev/questions/` directory, checked daily/weekly
+d dev/questions|in `dev/questions/`, template process/contracts/ask.md
+d dev/questions|in dev/questions/, read by PM/QA
+d dev/questions|The PM/owner reads `dev/questions/`
+d dev/questions|PM and/or Sam in `dev/questions/`
+d dev/questions|Not https://chat.example.com/room/ but `dev/questions/`
+d dev/questions|dev/questions, one file per question; answers in docs/here/
+d dev/questions|dev/questions — one per file, answers in docs/here/
 d dev/questions|in dev/questions (not docs/here/)
 d dev/questions|“dev/questions/”, one file per question
 d dev/questions|‘dev/questions/’
@@ -447,6 +458,13 @@ x|`docs/here`, or `dev/questions/`
 x|`dev/questions/*.md`
 x|`dev/questions/<date>-ask.md`
 x|dev/questions/{a,b}/
+x|Dev/QA questions go in `dev/questions/`
+x|Dev/QA questions: `dev/questions/`
+x|dev/QA questions are in docs/here/
+x|docs/questions to the owner/
+x|dev/questions landing in docs/here/
+x|in `dev/questions`, answered in `docs/here/`
+x|in `dev/questions/`, never `docs/here/`
 x|dev/questions/ and then docs/here/
 x|dev/questions or in docs/here/
 x|in dev/questions and docs/here/

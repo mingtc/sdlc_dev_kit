@@ -180,12 +180,15 @@ kit_answer_present() {
 #   question"), so:
 #     - a value that OPENS with a path names that path, and what follows is a remark, unless what follows
 #       offers a second path ending in `/` ("a/ or b/"): then it names neither. ("a/, then b/" names the first.)
+#       Where the first has no closing `/`, any later path that has one makes it neither ("Dev/QA questions go in
+#       `dev/questions/`", "docs/my questions/"), unless punctuation or a parenthesis follows the first at once.
 #     - a value that opens with other words names the one directory (a path ending in `/`) it holds, else the
 #       one path it holds; with two of them it names neither. A path in parentheses counts only where none
-#       stands outside them.
-#     - a space may be part of a folder's name ("docs/my questions/", "my notes/questions/"), so a bare path after
-#       other words is read only where the word before it introduces a path ("in", "the"; intro() has the list) or
-#       is punctuation; else the line names none.
+#       stands outside them. A path with no closing `/` before the directory is a second one, unless it is bare and
+#       the directory stands in backticks ("the PM/owner reads `dev/questions/`"); after it, a remark ("read by PM/QA").
+#     - a space may be part of a folder's name ("my notes/questions/"), so after other words that one path is read
+#       only in backticks or quotes, or where the word before it introduces a path ("in", "the"; intro() has the
+#       list) or is punctuation; else the line names none.
 #     - a value with no path in it names its first word where that word stands alone (or before a comma or a
 #       parenthesis) or ends in .md, .markdown or .txt, and holds no character a path is not read with.
 #   Quotes (straight or curly), backticks, parentheses and closing punctuation around a word are dropped, and a dash
@@ -215,10 +218,8 @@ kit_pm_channel_token() {
       }
       for (i = 1; i <= NF; i++) c[i] = clean($i)
       if (ispath(c[1])) {
-        if (c[1] !~ /\/$/) for (j = 2; j <= NF && $(j - 1) !~ /[,;:][`"\047)]*$/ && $j !~ /^\(/; j++) {
-          if (word(c[j])) joined = 1
-          if (c[j] ~ /\/$/ && (joined || !intro(j - 1))) { print $0; exit }
-        }
+        if (c[1] !~ /\/$/ && $1 !~ /[,;:][`"\047)]*$/ && $2 !~ /^\(/ && ($2 ~ /[A-Za-z0-9]/ || word($2)))
+          for (j = 2; j <= NF; j++) if (c[j] ~ /\/$/) { print $0; exit }
         for (j = 2; j <= NF && (word(c[j]) || (j > 2 && c[j] == "then")); j++) ;
         if (j <= NF && (j > 2 || $1 ~ /[,;][`"\047)]*$/) && ispath(c[j]) && c[j] ~ /\/$/ && c[j] != c[1]) print $0
         else print c[1]
@@ -230,12 +231,11 @@ kit_pm_channel_token() {
         if ($i ~ /\)[`"\047,;:.]*$/) paren = 0
       }
       for (i = 1; i <= NF; i++) if ((i in at) && at[i] == (n[0] ? 0 : 1) && !(c[i] in seen)) {
-        seen[c[i]] = 1; np++
-        if ($i !~ /^[`"\047(]/ && !intro(i - 1)) odd = 1
-        if (c[i] ~ /\/$/) { nd++; d = c[i] } else { p = c[i]; if (!nd && p !~ /[.][^\/]*$/) nf++ }
+        seen[c[i]] = 1; np++; tick = ($i ~ /^[("\047*]*`[^`]+`/)
+        if (c[i] ~ /\/$/) { nd++; d = i; dtick = tick } else { p = i; if (!nd && c[i] !~ /[.][^\/]*$/) rival[tick + 0] = 1 }
       }
-      if (nd == 1 && !nf && !odd) print d
-      else if (nd == 0 && np == 1 && !odd) print p
+      if (nd == 1) ok = !(1 in rival) && (dtick || !(0 in rival)); else { ok = (nd == 0 && np == 1); d = p }
+      if (ok && ($d ~ /^[`"\047(]/ || intro(d - 1))) print c[d]
       else if (np == 0 && plain(c[1]) && (NF == 1 || $1 ~ /,$/ || $2 ~ /^\(/ || c[1] ~ /\.(md|markdown|txt)$/)) print c[1]
       else print $0
       exit
