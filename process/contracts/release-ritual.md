@@ -85,8 +85,8 @@ rather than deleting the row, so the decision is visible.
   the refusal is about reaching the remote rather than about the tree. An offline cut is legitimate
   and is taken by declaring it, never by the ritual quietly skipping the check.
 - Any gate is red ⇒ refuse, naming the gate.
-- Any required release document lacks the version's section ⇒ refuse, naming **that** document
-  and what to write in it.
+- Any required release document is missing, or lacks the version's section, or holds nothing in it but
+  headings and blanks ⇒ refuse, naming **that** document and what to write in it.
 - The board is not clean ⇒ refuse. A release cut over a drifting board mislabels what shipped.
 - **What leaves the building is a declared, approved list.** Where the project publishes from its
   own repository (no build step), it declares a ship manifest: the paths that may leave, each
@@ -112,7 +112,9 @@ rather than deleting the row, so the decision is visible.
    e.g. a project whose next point is `42.x` shows that value in each place it was written.
 3. **One** attributed commit and **one** annotated name exist at the trunk's tip, both printed —
    and printed as **local only**, with the commands that finish the job, before item 4 is attempted.
-4. Both were **pushed**, and only then was the artifact built at the named point and published.
+4. Both were **pushed**, and only then was the artifact built at the named point and published, and the
+   **release page** printed: its title, with the version and its date, and the text of the version's
+   section in the notes for users. The dry mode prints it too, so a person can read it before the cut.
 5. A dry mode exists that performs item 1 and reports 2–4 while changing **nothing**.
 6. Where the slate came from a round, the **pre-cut sweep ran, and the report names its owner** —
    an unnamed owner is a finding about the ritual, not a pass.
@@ -122,7 +124,7 @@ rather than deleting the row, so the decision is visible.
 **In:** the proposed version; the trunk; the gate set; the required release documents.
 **Out:** each gate's verdict, the files bumped, the commit and name identifiers, the push result,
 the publication result — and a dry mode that prints all of it and mutates nothing.
-**Not in:** what the version *means*. Ordering is the contract; semantics are the project's.
+**Not in:** creating the page on a forge, whose releases page holds a copy, never the master; and what the version *means*. Ordering is the contract; semantics are the project's.
 
 ## 6. REFERENCE IMPLEMENTATION
 

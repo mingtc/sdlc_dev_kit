@@ -19,7 +19,7 @@
 # --all            every class the ladder declares, to the SAME (model, effort) pair: the whole-fleet
 #                  re-provisioning. A class whose optional pin file the project
 #                  removed (the Refactorer's) is skipped: its ladder row is removed while it
-#                  is still blank and left once filled, and a line says which. A definition the ladder carries no row for (a
+#                  is still blank and left once filled, and a line says which. A class with no ladder row keeps its pin, and a line on stderr says so. A definition the ladder carries no row for (a
 #                  parked role's, or one you added) is off this script's ladder entirely and is never
 #                  touched by --all or --class; re-provision it by editing its pin by hand.
 #                  A row that says DECLARED NONE is left as it is, with its pin, by --all and --class; a line says so.
@@ -30,7 +30,8 @@
 #
 # --class, --all and --list read process/MODELS.md and refuse, before any write, when it is missing or holds no
 # ladder row (ladder-home-missing), or while orchestrator.md's § Model & effort contract still holds ladder rows
-# (ladder-unmoved: the rows of a kit older than the move, which kit-upgrade.sh moves).
+# (ladder-unmoved: the rows of a kit older than the move, which kit-upgrade.sh moves). --class and --all also refuse a
+# row they would write whose Model or Effort cell holds no name in backticks (ladder-cell-bare).
 #
 # Every file it will write is checked for shape and writability before the first write, so those refusals change
 # nothing. A write that fails anyway (a full disk) refuses as pin-write-failed and names the writes already made;
@@ -166,8 +167,8 @@ fi
 #    work class — its ladder-row label (as process/MODELS.md's table spells it) and its leaf-worker
 #    pin file, where one exists. Orchestrator/coordination and XS/mechanical have no leaf-worker
 #    file of their own, so their pin is empty: the ladder row is still written, the pin step is a
-#    no-op named as such. The label is matched as a literal row-opening substring ("| **<label>", however spaced),
-#    never reconstructed from the class key, because the ladder words a class its own
+#    no-op named as such. A class's row is the one kit_model_ladder_line finds for its label, for every check and write below as for
+#    the drift report; the label is never reconstructed from the class key, because the ladder words a class its own
 #    way (e.g. pm-mint is "PM-hat mint").
 ALL_CLASSES="$KIT_MODEL_CLASSES"
 
@@ -175,13 +176,9 @@ ALL_CLASSES="$KIT_MODEL_CLASSES"
 # refusal reads the LIVE table, never the class list above alone: a project that trimmed its own
 # ladder to fewer classes has thereby un-named the rest (model-provisioning.md § A, How to adopt — the ladder
 # is the project's own calibration).
-#
-# THE LABEL IS MATCHED AS A PREFIX inside the bold span, not the whole span: some rows carry
-# trailing qualifiers inside the same "**...**" ("XS / mechanical (any role)", "Spike / probe
-# (`spike-worker`)"), so anchoring on the bold CLOSE as well would miss them.
 kit_ladder_has() {
   local label; label="$(kit_model_class_label "$1")" || return 1
-  LC_ALL=C grep -qE "^\|[[:space:]]*\*\*${label}" "$LADDER"
+  [ -n "$(kit_model_ladder_line "$LADDER" "$label")" ]
 }
 
 if [ "$LIST" = true ]; then
@@ -252,10 +249,22 @@ kit_set_pin() {
   kit_model_record_set "$CLAUDE_DIR" "$1" "$MODEL" "$EFFORT" || kit_write_failed "$CLAUDE_DIR/$KIT_MODEL_RECORD_NAME"
 }
 
-# kit_check_ladder_row <label> — refuse a ladder with no row for <label>. Writes nothing.
+# kit_check_ladder_row <label> — refuse a ladder with no row for <label>, or whose row has a Model or Effort cell with nothing in
+# backticks: the write replaces what the backticks hold, and words outside them may be the owner's. Writes nothing.
 kit_check_ladder_row() {
-  LC_ALL=C grep -qE "^\|[[:space:]]*\*\*${1}" "$LADDER" \
-    || kit_refuse 1 ladder-row-missing "Error: process/MODELS.md has no ladder row for '${1}'." "Next: restore that row in $LADDER's table from version control or the release zip, then re-run."
+  local bare n
+  n="$(kit_model_ladder_line "$LADDER" "$1")"
+  [ -n "$n" ] || kit_refuse 1 ladder-row-missing "Error: process/MODELS.md has no ladder row for '${1}'." "Next: restore that row in $LADDER's table from version control or the release zip, then re-run."
+  bare="$(LC_ALL=C awk -v n="$n" "$BP_AWK_CELLS"'
+    NR == n {
+      bp_cells($0, f)
+      if (f[3] !~ /`[^`]*`/) b = "second cell (Model)"
+      if (f[4] !~ /`[^`]*`/) b = (b == "" ? "" : b " and its ") "third cell (Effort)"
+      print b; exit
+    }' "$LADDER")"
+  [ -z "$bare" ] || kit_refuse 1 ladder-cell-bare \
+    "Error: line $n of $LADDER, the '${1}' row, holds no name in backticks in its $bare, so there is no value there to replace. Nothing was changed." \
+    "Next: on line $n, in its $bare, write \`<fill in>\`, backticks included, in place of the name typed there (words after it may stay), then re-run. A class this project has no use for says DECLARED NONE in its row instead."
   kit_check_writable "$LADDER"
 }
 
@@ -264,37 +273,26 @@ kit_check_ladder_row() {
 # filled, never the row's trailing prose (the Dev and QA rows carry riders after their cells that
 # must survive). The label cell is skipped: it may carry backticks of its own.
 #
-# LABEL, MODEL, EFFORT are matched and substituted as LITERAL STRINGS (awk's index()/substr()),
-# never as a regex: a label containing a metacharacter ("XS / mechanical") or a model id
-# containing one would otherwise need escaping, needlessly, for a floor tool with no \Q...\E.
-# After the label cell, the FIRST backticked token is Model and the SECOND is Effort.
+# MODEL and EFFORT are substituted as LITERAL STRINGS (awk's substr()), never as a regex: a model id
+# containing a metacharacter would otherwise need escaping, needlessly, for a floor tool with no \Q...\E.
+# Each value goes into its own cell, the second (Model) and the third (Effort); a pipe written `\|` closes no cell.
 kit_set_ladder_row() {
-  local label="$1"
-  LC_ALL=C awk -v want="| **${label}" -v m="$MODEL" -v e="$EFFORT" '
-    # Replace the k-th backtick-delimited token of s, backticks included, with `val`.
-    function nth(s, val, k,    p1, p2, pre) {
-      pre = ""
-      for (;; k--) {
-        p1 = index(s, "`")
-        if (p1 == 0) return pre s
-        p2 = index(substr(s, p1 + 1), "`")
-        if (p2 == 0) return pre s
-        if (k == 1) return pre substr(s, 1, p1 - 1) "`" val "`" substr(s, p1 + p2 + 1)
-        pre = pre substr(s, 1, p1 + p2)
-        s = substr(s, p1 + p2 + 1)
+  LC_ALL=C awk -v n="$(kit_model_ladder_line "$LADDER" "$1")" -v m="$MODEL" -v e="$EFFORT" '
+    # Replace the first backticked token of the k-th cell of row s, backticks included, with `val`.
+    function put(s, k, val,    i, n, a, z, c) {
+      z = length(s) + 1
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\" && substr(s, i + 1, 1) == "|") { i++; continue }
+        if (c != "|") continue
+        if (++n == k) a = i + 1
+        else if (n == k + 1) { z = i; break }
       }
+      if (!a || !match(substr(s, a, z - a), /`[^`]*`/)) return s
+      return substr(s, 1, a + RSTART - 2) "`" val "`" substr(s, a + RSTART + RLENGTH - 1)
     }
-    {
-      l = $0
-      if (sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1) {
-        c = index(substr($0, 2), "|")          # the pipe that closes the label cell
-        head = substr($0, 1, c + 1); rest = substr($0, c + 2)
-        rest = nth(rest, m, 1)
-        rest = nth(rest, e, 2)
-        $0 = head rest
-      }
-      print
-    }
+    NR == n { $0 = put(put($0, 2, m), 3, e) }
+    { print }
   ' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
 }
 
@@ -309,7 +307,7 @@ kit_class_removed() {
 # kit_row_declared_none <class> — succeeds when the class's ladder row says DECLARED NONE, as kit_model_blank_rows reads it:
 # the project has no use for the class, and the row may hold no cell to write.
 kit_row_declared_none() {
-  LC_ALL=C awk -v want="| **$(kit_model_class_label "$1")" '{ l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 && /DECLARED NONE([^A-Za-z0-9_]|$)/ { f = 1 } END { exit !f }' "$LADDER"
+  LC_ALL=C awk -v n="$(kit_model_ladder_line "$LADDER" "$(kit_model_class_label "$1")")" 'NR == n && /DECLARED NONE([^A-Za-z0-9_]|$)/ { f = 1 } END { exit !f }' "$LADDER"
 }
 
 # kit_plan <class>... — the classes to write, in order, in PLANNED; the removed and the declared-none ones in SKIPPED. Every
@@ -329,15 +327,15 @@ kit_plan() {
 # goes while it is still blank; a filled row is the owner's record and stays, as does a row that says DECLARED NONE where the role is still there.
 # Called only once every refusal check has passed, so the deletion is never half of a refused run.
 kit_say_skipped() {
-  local c label pin
+  local c n pin
   for c in $SKIPPED; do
-    label="$(kit_model_class_label "$c")"; pin="$(kit_model_class_pin "$c")"
+    n="$(kit_model_ladder_line "$LADDER" "$(kit_model_class_label "$c")")"; pin="$(kit_model_class_pin "$c")"
     if ! kit_class_removed "$c"; then
       echo "set-models: ${c} skipped — its ladder row says DECLARED NONE; row${pin:+ and pin} left as they are. To use the class, write \`<fill in>\` in the row's Model and Effort cells in place of those words, and run this again."
       continue
     fi
-    if LC_ALL=C awk -v want="| **${label}" '{ l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 && index($0, "`<fill in") > 0 { f = 1 } END { exit !f }' "$LADDER"; then
-      LC_ALL=C awk -v want="| **${label}" '{ l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 && index($0, "`<fill in") > 0 { next } { print }' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
+    if LC_ALL=C awk -v n="$n" 'NR == n && index($0, "`<fill in") > 0 { f = 1 } END { exit !f }' "$LADDER"; then
+      LC_ALL=C awk -v n="$n" 'NR != n { print }' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
       echo "set-models: ${c} skipped — ${pin} was removed from this project, so its blank ladder row was removed."
     else
       echo "set-models: ${c} skipped — ${pin} was removed from this project; its filled ladder row and pin are left as they are (delete the row by hand if the ladder should drop it)."
@@ -383,5 +381,12 @@ else
     [ -z "$pin" ] || kit_set_pin "$pin"
   done
   kit_say_skipped
+  # A class with no row and a pin still there: parked on purpose, or a row relabelled so that it no longer reads as the class's.
+  for _c in $ALL_CLASSES; do
+    pin="$(kit_model_class_pin "$_c")"
+    case " $_in_ladder " in *" $_c "*) continue ;; esac
+    [ -n "$pin" ] && [ -e "$AGENTS_DIR/$pin" ] || continue
+    echo "set-models: ${_c} passed over: no ladder row opens **$(kit_model_class_label "$_c")**; its pin ${pin} is left as it is." >&2
+  done
   echo "set-models: ladder classes set (${PLANNED# }) -> model=${MODEL} effort=${EFFORT}"
 fi

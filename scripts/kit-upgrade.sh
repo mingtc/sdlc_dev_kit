@@ -37,7 +37,8 @@
 # THE SCAFFOLDING GUARD: a project past day one no longer carries the sentinel in its copy of a
 # scaffolding path, and the new kit's stub there would tell the next agent to start over. Where the
 # project's adapter is still CLAUDE.md (a kit before AGENTS.md was the adapter), the checklist item
-# is the move `git mv -f CLAUDE.md AGENTS.md`.
+# is the move `git mv -f CLAUDE.md AGENTS.md`. Where the template such a file was made from changed (TPL_FILES), an item prints the
+# command that shows the difference.
 #
 # The checklist gets one item per Action required entry in each process/KIT-RELEASE-NOTES.md
 # (and process/KIT-RELEASE-HISTORY.md, which holds older releases' entries) section newer than the project's process/KIT-VERSION (an X.Y.Z+<tree> version is read as
@@ -1610,6 +1611,36 @@ fi
   "  NOTHING WAS CHANGED." \
   "Next: fix each file named above under $SRC (take the line or the byte out), then run this again."
 
+# ── THE PROJECT'S FILES MADE FROM A SHIPPED TEMPLATE ───────────────────────────
+# <template>|<the project's file>. The upgrade replaces the template and never reads the file as its copy, so without an item nothing
+# says what the template changed. A file the kit ships at the project's own path (PROJECT.md, requirements/) is a merge item already.
+TPL_FILES='process/templates/AGENTS-adapter.template.md|AGENTS.md
+process/templates/README.template.md|README.md'
+TPL_HEAD="$(git -C "$TGT" rev-parse --short=12 -q --verify 'HEAD^{commit}' 2>/dev/null || true)"
+TPL_CHANGED=()   # <project file>|<the item's words>
+# tpl_say <project file> — the words of its row, or nothing.
+tpl_say() {
+  local r
+  for r in ${TPL_CHANGED[@]+"${TPL_CHANGED[@]}"}; do [ "${r%%|*}" != "$1" ] || printf '%s' "${r#*|}"; done
+}
+while IFS='|' read -r tpl own; do
+  [ -n "$TPL_HEAD" ] && [ -f "$SRC/$tpl" ] && [ -f "$TGT/$own" ] && ! is_scaffold "$TGT/$own" || continue
+  # The kit changed it: this pass replaces it or asks for a merge, or a killed run of this upgrade already wrote it.
+  tpl_nh="$(printf '%s\n' "$JOINED" | awk -F'\t' -v p="$tpl" '$1 == p { print ($2 == $3) ? "same" : "changed"; exit }')"
+  [ "$tpl_nh" = changed ] || continue
+  tpl_old="$(git -C "$TGT" show "$TPL_HEAD:$tpl" 2>/dev/null)" && [ -n "$tpl_old" ] || continue   # new in this version: nothing to compare
+  [ "$tpl_old" != "$(cat "$SRC/$tpl")" ] || continue
+  # The commit is the project's own before the upgrade, so the command prints the same before the upgrade is committed and after.
+  # `:/` names the path from the root: without it the command prints nothing, and succeeds, in a subfolder.
+  tpl_cmd="git diff $TPL_HEAD -- :/$tpl"; tpl_where=""
+  for p in ${MERGE[@]+"${MERGE[@]}"}; do
+    [ "$p" != "$tpl" ] || { tpl_cmd="git show $TPL_HEAD:$tpl | diff -u - $(staged_rel "$tpl")"; tpl_where=", run at the project root, until --finish removes the staged copy,"; }
+  done
+  TPL_CHANGED+=("$own|the template for it, $tpl, changed in this version: \`$tpl_cmd\`$tpl_where prints how; carry over what applies")
+done <<TPL_EOF
+$TPL_FILES
+TPL_EOF
+
 total=$(( ${#ACTION[@]} + ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#PK_PART[@]} + ${#MOD_ACTION[@]} + MOD_N_MERGE + MOD_N_REMOVED ))
 if [ "$CUR_V" = "$NEW_V" ] && [ "$total" -eq 0 ] && [ "${#WRITE[@]}" -eq 0 ] && [ "$MOD_N_WRITE" -eq 0 ] && [ "$MOD_N_RECORD" -eq 0 ] \
    && [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -eq 0 ]; then
@@ -1666,6 +1697,7 @@ if [ "$DRY" = true ]; then
     done
   fi
   dry_list "kept, not replaced (this project is past the kit's day-one scaffolding there)" "${#BLOCKED[@]}" ${BLOCKED[@]+"${BLOCKED[@]}"}
+  [ "${#TPL_CHANGED[@]}" -eq 0 ] || dry_list "your own files whose template changed, one checklist item each" "${#TPL_CHANGED[@]}" "${TPL_CHANGED[@]%%|*}"
   dry_list "stamped by an older kit-init and would be put back to the kit's copy" "${#UNS_STAMPED[@]}" ${UNS_STAMPED[@]+"${UNS_STAMPED[@]}"}
   # The phrases are set apart, not in a $( case … ) inside the echo: bash 3.2 reads an unparenthesised pattern's `)` there as the
   # substitution's end, prints a syntax error and echoes the source text.
@@ -1959,6 +1991,9 @@ MODNAMES_EOF
   echo "An item ending \`Verify: <command>\` is checked by --finish: the command runs in this tree and must exit 0."
   # +H: without it an interactive bash reads a `!` inside double quotes as history, as zsh does, and runs nothing.
   echo "To run one yourself, start \`bash +H\`, paste it there, and leave with \`exit\`."
+  if [ "${#MERGE[@]}" -gt 0 ]; then
+    echo "Git can do a merge item three ways: process/KIT-RELEASE-NOTES.md § Or let git do step 3, \"One merge item\"."
+  fi
   echo "Until every item is marked, keep this file committed: it is the upgrade's record for whoever"
   echo "comes next. Then \`./scripts/kit-upgrade.sh --finish --into .\` stamps process/KIT-VERSION,"
   echo "moves this file to process/upgrades/ and removes \`$STAGE_DIR/\`."
@@ -2000,7 +2035,7 @@ MODNAMES_EOF
   fi
 
   MERGE_ITEMS=0   # the merge items the checklist carries: a deleted add-on's directory is one, however many files it stages
-  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#PK_PART[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
+  if [ "$(( ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#TPL_CHANGED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#PK_PART[@]} + MOD_N_MERGE + MOD_N_REMOVED ))" -gt 0 ]; then
     echo; echo "## Files"; echo
     i=0; GRP_DIRS=""; GRP_N=""
     while [ "$i" -lt "${#MERGE[@]}" ]; do
@@ -2084,8 +2119,14 @@ MODNAMES_EOF
       if [ "$p" = AGENTS.md ] && [ -n "$migrate_claude" ]; then
         echo "- [ ] move your adapter onto the new name: \`git mv -f CLAUDE.md AGENTS.md\` — the kit's files now name AGENTS.md as the adapter, and it is the file every harness reads; until then your current AGENTS.md is kept"
       else
-        echo "- [ ] kept, not replaced: $p — the new kit ships this as day-one scaffolding, and this project is past day one; your own copy is kept"
+        tpl_words="$(tpl_say "$p")"
+        echo "- [ ] kept, not replaced: $p — the new kit ships this as day-one scaffolding, and this project is past day one; your own copy is kept${tpl_words:+; $tpl_words}"
+        [ -z "$tpl_words" ] || tpl_told="${tpl_told:-}|$p|"
       fi
+    done
+    for l in ${TPL_CHANGED[@]+"${TPL_CHANGED[@]}"}; do
+      case "${tpl_told:-}" in *"|${l%%|*}|"*) continue ;; esac   # said on its "kept, not replaced" item above
+      echo "- [ ] your own ${l%%|*}, which no upgrade writes: ${l#*|}"
     done
   fi
 } > "$CL.new" && mv "$CL.new" "$CL" || fail_write "$UPGRADE_CHECKLIST"

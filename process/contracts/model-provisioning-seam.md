@@ -49,6 +49,8 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   optional role's (`KIT-DISPOSITION: DELETE-IF-UNUSED`) and was removed: that class is skipped, with a
   line saying so; its ladder row is removed while blank and left once filled. A class whose row says `DECLARED NONE` is
   skipped too, row and pin untouched.
+- A row to be written has a Model or Effort cell with no name in backticks ⇒ refuse before any write, naming the line, the
+  cell and the form to write there: words typed there are the project's, and are not written over or around.
 
 ## 4. WHAT GREEN MEANS
 
@@ -82,8 +84,8 @@ itself.
 - `scripts/set-models.sh` — KIT-CLASS: KIT. Reads the ladder row labels from
   `process/MODELS.md` (and the effort rider from `.claude/roles/orchestrator.md`), writes the matching agent pin(s) under `.claude/agents/` and the
   ladder row. `--runners` is refused by name: the kit ships no runner.
-- `scripts/lib/model-pins.sh` — KIT-CLASS: KIT. The class table, the ladder-cell and pin readers and the
-  record, shared by `set-models.sh` and `check-board.sh` arm `[s]`.
+- `scripts/lib/model-pins.sh` — KIT-CLASS: KIT. The class table, the one rule for which row is a class's
+  (`kit_model_ladder_line`: in the ladder's own table, the label whole), the ladder-cell and pin readers and the record, shared by `set-models.sh` and `check-board.sh` arm `[s]`.
 - The self-test's `case_agent_model_pins_match_their_declaration`
   (`scripts/test/cases/models.sh`, in the `selftest` pack) is the consistency check this contract's § 2 invariants are
   measured by, distinguishing the shipped tree (asserts that no pin names a vendor's model) from an

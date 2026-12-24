@@ -7924,14 +7924,15 @@ case_check_board_f2_says_it_reads_the_trunk_as_last_fetched_and_names_the_fetch(
 }
 
 # =============================================================================
-# CASE — the report names uncommitted work in the board worktree and in the linked worktrees, and moves no verdict.
+# CASE — the report names uncommitted work in the board worktree and in the linked worktrees, and moves the verdict only for what a landing cut short left.
 #
 # A mover killed between its `git mv` and its commit leaves tracked changes in .kanban-wt: the next board op refuses (kanban-sync-dirty),
 # and nothing before it said so ([f2] reads commits, not the tree). A question file or a Dev's edits in a linked worktree were read by
 # no arm either, since [f0] reads the main checkout only. [f5] is the first, [f6] the second; both report only. [f6] carries a ⚠ only
 # for a path in a place an arm would read (the rule [f0] uses), names the rest without one, and leaves a landed card's worktree to [f4].
 #   (0) clean tree and no linked worktree: each line is there, no ⚠;  (1) a staged rename in .kanban-wt: [f5] ⚠ names the path and the refusal;
-#   reset, and it is clean again;  (2) an untracked requirements/ file in a linked worktree: [f6] ⚠ names the worktree, the path and the route;
+#   reset, and it is clean again;  (1b) a path outside progress/ staged there, the lock a dead op's or none: not clean, under a header without the token, in the
+#   default report too;  (1c) the same while a live op holds the lock: no ⚠ and the verdict unmoved;  (2) an untracked requirements/ file in a linked worktree: [f6] ⚠ names the worktree, the path and the route;
 #   (3) only a modified tracked script: named, no ⚠;  (3b) a moved worktree: not read, and said, in the default report too;  (4) a landed card's dirty worktree is [f4]'s, not [f6]'s;  (5) the block stripped: both lines go.
 # =============================================================================
 case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_worktrees() {
@@ -7963,6 +7964,30 @@ case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_wor
   git -C "$kw" reset -q --hard >/dev/null 2>&1
   out="$(cb_run)"; f5="$(printf '%s\n' "$out" | grep -F '[f5]')"
   case "$f5" in *⚠*) cf "(1 control) [f5] still has a ⚠ after the worktree was reset: $f5" ;; esac
+  # (1b) a landing killed while its gate ran: the squash staged, the lock left by a process that is gone
+  local lk="$SB_WORK/.kanban-wt.lock" dead
+  printf '# landed code\n' >> "$kw/scripts/verify.sh"; git -C "$kw" add scripts/verify.sh
+  ( : ) & dead=$!; wait "$dead" 2>/dev/null
+  _lock() { mkdir -p "$lk"; printf 'pid=%s\nepoch=%s\nhost=%s\ntoken=t\n' "$1" "$(date +%s)" "$(hostname)" > "$lk/info"; }
+  _lock "$dead"
+  for s in "a dead op's lock" "no lock"; do
+    out="$(cb_run)"; f5="$(printf '%s\n' "$out" | grep -F '[f5]')"
+    case "$f5" in *⚠*scripts/verify.sh*kanban-sync-dirty*) : ;; *) cf "(1b, $s) [f5] does not name the staged squash with a ⚠: $f5" ;; esac
+    case "$(_verdict "$out")" in *"findings above"*) : ;; *) cf "(1b, $s) the verdict is clean over a squash a killed landing left staged: $(_verdict "$out")" ;; esac
+    printf '%s\n' "$out" | awk '/^\[/ { h = $0 } /\[f5\]/ { print h $0 }' | grep -F 'reports only' >/dev/null && cf "(1b, $s) the line that sets the verdict, or its header, says 'reports only'"
+    printf '%s\n' "$out" | awk '/^\[/ { h = $0 } /\[f6\]/ { print h }' | grep -F 'reports only' >/dev/null || cf "(1b, $s) [f6] is no longer under a header that says 'reports only'"
+    out="$(cb_run_default)"; case "$out" in *"[f5]"*⚠*scripts/verify.sh*) : ;; *) cf "(1b, $s) the default report folds the line away" ;; esac
+    rm -rf "$lk"
+  done
+  # (1c) the same tree while the landing runs; a file whose time alone moved is what makes git status rewrite the index, under a lock the op's own commit would meet
+  _lock "$$"
+  s="$(git -C "$kw" rev-parse --absolute-git-dir)/index"; touch -t 202001010101 "$kw/progress/todo/$SB_PREFIX-951-mover.md"; cp "$s" "$SB_TMP/index.1c"
+  out="$(cb_run)"; f5="$(printf '%s\n' "$out" | grep -F '[f5]')"
+  cmp -s "$s" "$SB_TMP/index.1c" || cf "(1c) the report rewrote the board worktree's index while an op ran"
+  git -C "$kw" status >/dev/null 2>&1; cmp -s "$s" "$SB_TMP/index.1c" && _fixture_die "${FUNCNAME[0]}: a plain git status leaves this index alone, so (1c) cannot see a rewrite"
+  case "$f5" in *⚠*) cf "(1c) [f5] has a ⚠ for what a running op has staged: $f5" ;; *scripts/verify.sh*"a board op is running"*) : ;; *) cf "(1c) [f5] does not say a board op is running: $f5" ;; esac
+  [ "$(_verdict "$out")" = "$v0" ] || cf "(1c) a running landing moved the verdict: '$v0' before, '$(_verdict "$out")' after"
+  rm -rf "$lk"; git -C "$kw" reset -q --hard >/dev/null 2>&1
   # (2) an untracked file where an arm reads, in a linked worktree
   git -C "$SB_WORK" worktree add -q -b "feature/$SB_PREFIX-952-live" "$wt/live" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not add the lane's worktree"
   mkdir -p "$wt/live/requirements"; printf 'a ruling nobody committed\n' > "$wt/live/requirements/NOTE.md"
@@ -8005,7 +8030,7 @@ case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_wor
   bash -n "$s" || cf "(control) the ablated check-board.sh no longer parses"
   out="$(cb_run)"
   printf '%s\n' "$out" | grep -F -e '[f5]' -e '[f6]' >/dev/null && cf "(control) the ablation left [f5] or [f6] printing"
-  finish "check-board: [f5] names a board worktree holding tracked changes and the refusal the next op gives, [f6] names a linked worktree's uncommitted work with a ⚠ only where an arm would read it and leaves a landed card's worktree to [f4], neither moves the verdict, and each goes with its block"
+  finish "check-board: [f5] names a board worktree holding tracked changes and the refusal the next op gives, [f6] names a linked worktree's uncommitted work with a ⚠ only where an arm would read it and leaves a landed card's worktree to [f4], neither moves the verdict but for a change outside progress/ that no running op holds, and each goes with its block"
   teardown
 }
 
@@ -8097,7 +8122,7 @@ case_check_board_names_an_upgrade_staged_in_this_checkout_and_not_on_the_trunk()
 #   A landing is two trunk commits, the squash and then the move to qa_complete/. A finish-pr.sh killed between them leaves the squash on the trunk and the card in
 #   dev_complete/ (the branch still on the remote, or deleted), and every arm read that as clean: no successor re-ran the script that would have printed the route.
 #   The line is [f7], under a header with no `reports only`, because it sets the verdict.
-#   (a) the squash on the trunk, the branch still on the remote (shape A): named, with the `move-issue.sh <ID> qa_complete --role QA --landed-at <sha>` route and the branch delete
+#   (a) the squash on the trunk, the branch still on the remote (shape A): named, with the `move-issue.sh <ID> qa_complete --role QA --squash <sha>` route and the branch delete
 #       as the operator's act, and the verdict is not clean;
 #   (b) the squash on the trunk, the branch deleted in both places (shape B): named, with the move and with no branch delete;
 #   (c) the route as printed, run, lands the card: the line is gone and the verdict is what it was before the landings;
@@ -8117,7 +8142,7 @@ _f7_land() {  # <id> <slug> <leave-branch-on-remote: 1|0> — squash the card's 
 }
 case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   cf_reset
-  local L="check-board arm [f7] names a card in dev_complete/ whose squash is on the trunk later than its move there, with the landed-at move and the branch delete where the branch is still on the remote, sets the verdict, says when the remote ref was last read, and stays silent for a QA-verdict commit, a re-cut card and another branch's squash that quotes the id"
+  local L="check-board arm [f7] names a card in dev_complete/ whose squash is on the trunk later than its move there, with the --squash move and the branch delete where the branch is still on the remote, sets the verdict, says when the remote ref was last read, and stays silent for a QA-verdict commit, a re-cut card and another branch's squash that quotes the id"
   make_sandbox
   local ida="$SB_PREFIX-951" idb="$SB_PREFIX-952" idc="$SB_PREFIX-953" idd="$SB_PREFIX-954" ide="$SB_PREFIX-955" idf="$SB_PREFIX-957"
   local out sec v1 v2 v3 sha_a sha_b sha_f cmd rc id n kd fh
@@ -8154,13 +8179,13 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   out="$(cb_run)"; sec="$(_sec "$out")"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   printf '%s\n' "$sec" | grep -F "$ida" | grep -F '⚠' >/dev/null || cf "(a) shape A ($ida: squash on the trunk, branch on the remote) was not named with a ⚠: ${sec:-no section}"
   printf '%s\n' "$sec" | grep -F "$idb" | grep -F '⚠' >/dev/null || cf "(b) shape B ($idb: squash on the trunk, branch deleted) was not named with a ⚠: ${sec:-no section}"
-  printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $ida qa_complete --role QA --landed-at $sha_a" >/dev/null || cf "(a) the route for $ida is not the landed-at move at $sha_a: $sec"
-  printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $idb qa_complete --role QA --landed-at $sha_b" >/dev/null || cf "(b) the route for $idb is not the landed-at move at $sha_b: $sec"
+  printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $ida qa_complete --role QA --squash $sha_a" >/dev/null || cf "(a) the route for $ida is not the --squash move at $sha_a: $sec"
+  printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $idb qa_complete --role QA --squash $sha_b" >/dev/null || cf "(b) the route for $idb is not the --squash move at $sha_b: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$ida-shapea" >/dev/null || cf "(a) the branch still on the remote is not named for deletion as the operator's act: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idb-shapeb" >/dev/null && cf "(b) a branch that is gone was named for deletion: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-other" >/dev/null || cf "(f) the delete does not name the branch the squash subject names (feature/$idf-other): $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-field" >/dev/null && cf "(f) the delete names the card's branch: field, not the branch that was squashed: $sec"
-  printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --landed-at $sha_f" >/dev/null || cf "(f) no landed-at route at $sha_f for $idf: $sec"
+  printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --squash $sha_f" >/dev/null || cf "(f) no --squash route at $sha_f for $idf: $sec"
   printf '%s\n' "$sec" | grep -F 'still on origin as last fetched' >/dev/null || cf "(a) the branch line does not say the remote ref is read as last fetched: $sec"
   for id in "$idc" "$idd" "$ide"; do
     printf '%s\n' "$sec" | grep -F "$id" >/dev/null && cf "(d) control $id was named once two other cards landed: $sec"

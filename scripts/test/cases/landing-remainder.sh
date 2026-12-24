@@ -578,18 +578,18 @@ _lr_bad_mover_token() {
 }
 
 # =============================================================================
-# CASE — A LANDING KILLED AFTER THE BRANCH DELETE: finish-pr.sh RE-RUN BY A SESSION THAT SAW NO RECOVERY TEXT NAMES THE LANDED-AT MOVE.
+# CASE — A LANDING KILLED AFTER THE BRANCH DELETE: finish-pr.sh RE-RUN BY A SESSION THAT SAW NO RECOVERY TEXT NAMES THE MOVE THAT RECORDS THE LANDING.
 #   The landing is two trunk commits with the branch deleted, here and on the remote, between: a re-run finds no branch while the work is on the trunk.
 #   (a) the squash commit on the trunk, the branch gone in both places, the card in dev_complete/: refused as branch-not-found, the Next names the
-#       `--landed-at <that commit>` move to qa_complete and does not send the card back to in_progress; the printed move, run as printed, lands the card;
-#   (b) CONTROL: the same state with no squash commit on the trunk keeps the send-back route and names no --landed-at;
+#       `--squash <that commit>` move to qa_complete and does not send the card back to in_progress; the printed move, run as printed, lands the card;
+#   (b) CONTROL: the same state with no squash commit on the trunk keeps the send-back route and names no squash;
 #   (c) CONTROL: a trunk commit of another branch that quotes this card's id in its title is not this card's squash: the send-back stays;
 #   (d) a card landed once and re-cut with the same branch name, its branch gone: the squash older than its last move into dev_complete/ is
-#       not this landing, so the send-back stays and no --landed-at is offered (the search is bounded as [f7]'s and the mover's are).
+#       not this landing, so the send-back stays and no --squash is offered (the search is bounded as [f7]'s and the mover's are).
 # =============================================================================
 case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move() {
   cf_reset
-  local L="finish-pr.sh re-run after a landing killed past the branch delete (squash on the trunk, branch gone here and on the remote) names the move qa_complete --landed-at <the squash>, not a send-back; with no squash on the trunk, or only one older than the card's last move into dev_complete/, it keeps the send-back; the printed move lands the card"
+  local L="finish-pr.sh re-run after a landing killed past the branch delete (squash on the trunk, branch gone here and on the remote) names the move qa_complete --squash <the squash>, not a send-back; with no squash on the trunk, or only one older than the card's last move into dev_complete/, it keeps the send-back; the printed move lands the card"
   make_sandbox
   local ida="$SB_PREFIX-961" idb="$SB_PREFIX-962" idc="$SB_PREFIX-964" idd="$SB_PREFIX-966" br out rc cmd sha bad t
   seed_issue dev_complete "$ida" killed chore "Killed after the delete" "feature/$ida-killed"
@@ -609,7 +609,7 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" ./scripts/finish-pr.sh "$ida" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(a) the re-run exited $rc, not the refusal's 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   grep -q 'refusal=branch-not-found' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=branch-not-found"
-  case "$out" in *"--landed-at ${sha}"*) : ;; *) cf "(a) the Next does not name --landed-at ${sha:0:9}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"--squash ${sha}"*) : ;; *) cf "(a) the Next does not name --squash ${sha:0:9}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$out" in *"in_progress"*) cf "(a) the Next still sends a landed card back to in_progress: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   # ONE READING: the refusal's first line says the card landed, as its Next does, and not that the branch is merely missing and is to be checked out.
   case "$out" in *"check it out first"*) cf "(a) the Error line still says the branch is not found and is to be checked out, above a Next that says ${ida} has landed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
@@ -619,7 +619,7 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   cmd="$(printf '%s\n' "$out" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh ${ida} qa_complete .*\)$|\1|p" | head -1)"
   [ -n "$cmd" ] || cf "(a) no ./scripts/move-issue.sh ${ida} qa_complete line to follow in: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
   bad="$(_lr_bad_mover_token "$(printf '%s\n' "$out" | awk '/qa_complete --role/ && !f { print; f = 1 }')")"
-  [ -z "$bad" ] || cf "(a) the landed-at move names the mover as '$bad', not ./scripts/move-issue.sh, which the unattended profile does not allow"
+  [ -z "$bad" ] || cf "(a) the printed move names the mover as '$bad', not ./scripts/move-issue.sh, which the unattended profile does not allow"
   if [ -n "$cmd" ]; then
     rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$cmd" ) >"$SB_TMP/follow-a.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -eq 0 ] || cf "(a) the printed move failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-a.out" | cut -c1-300)"
@@ -629,7 +629,7 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-b" ./scripts/finish-pr.sh "$idb" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(b) the control exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   case "$out" in *"move-issue.sh ${idb} in_progress"*) : ;; *) cf "(b) with nothing landed the send-back route is gone: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$out" in *"--landed-at"*) cf "(b) a card with no squash on the trunk is offered --landed-at" ;; esac
+  case "$out" in *"--squash"*|*"--landed-at"*) cf "(b) a card with no squash on the trunk is told of one" ;; esac
   case "$out" in *"not found. Pass --branch or check it out first"*) : ;; *) cf "(b) with nothing landed the Error line no longer says the branch is not found: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   # (c) another branch's squash whose title quotes this card's id.
   sbcommit --allow-empty -q -m "[QA] $SB_PREFIX-965: Mentions [x] $idc: in its title (squash-merge feature/$SB_PREFIX-965-other)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the quoting commit failed"
@@ -637,7 +637,7 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-d" ./scripts/finish-pr.sh "$idc" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(c) the control exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   case "$out" in *"move-issue.sh ${idc} in_progress"*) : ;; *) cf "(c) another branch's squash that quotes the id replaced the send-back: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$out" in *"--landed-at"*) cf "(c) another branch's squash that quotes the id is offered as --landed-at" ;; esac
+  case "$out" in *"--squash"*|*"--landed-at"*) cf "(c) another branch's squash that quotes the id is offered as its landing" ;; esac
   # (d) a card landed once and re-cut with the same branch name, its branch gone in both places: the older squash is not this landing.
   sbcommit --allow-empty -q -m "[QA] $idd: Landed once, then re-cut (squash-merge feature/$idd-recut)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) the squash commit failed"
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) the squash push failed"
@@ -648,8 +648,103 @@ case_finish_pr_a_landing_killed_after_the_branch_delete_names_the_landed_at_move
   done
   rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-e" ./scripts/finish-pr.sh "$idd" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(d) the re-cut card exited $rc, not 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  case "$out" in *"--landed-at"*) cf "(d) a re-cut card is offered its older squash as --landed-at: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"--squash"*|*"--landed-at"*) cf "(d) a re-cut card is offered its older squash as its landing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"move-issue.sh ${idd} in_progress"*) : ;; *) cf "(d) the re-cut card is not given the send-back route: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE MOVE A LANDED CARD IS GIVEN READS ITS VERDICT, AND STILL FINISHES A KILLED LANDING.
+#   A squash-form subject on the trunk does not show that finish-pr.sh made the commit, so the three places that find one and print the move ([f7], and
+#   finish-pr.sh for a branch still there and for one that is gone) print --squash, never --landed-at, which skips the checks. Each line is run as printed.
+#   (u) a plain commit in the squash form, the card's table the template: [f7]'s line is refused by the verdict check, the card stays;
+#   (b) a branch squashed by hand, the table the template, the branch still there: the same for finish-pr.sh's line;
+#   (g) the same with the branch gone here and on the remote;
+#   (o) a filled verdict and a hand squash under a subject that is not finish-pr.sh's: the mover reads no squash there, so the line names none, and it lands;
+#   (n) the same with the branch gone here and on the remote: beside the send-back the refusal offers the bare move, and it lands;
+#   (s) a killed landing whose verdict cites a line the trunk moved since: [f7]'s line is refused, the table is corrected through register-commit.sh as the
+#       refusal says, and the same line then lands the card, with its checks recorded as run and the revision in its Activity entry.
+# =============================================================================
+case_the_move_printed_for_a_landed_card_reads_its_verdict_and_still_finishes_a_killed_landing() {
+  cf_reset
+  local L="the move [f7] and finish-pr.sh print for a card whose squash is on the trunk is refused where no verdict was filed (u, b, g), lands a reviewed card squashed under another subject (o, n), and lands a killed landing whose stale verdict is corrected as the refusal says (s)"
+  make_sandbox
+  local p="$SB_PREFIX" row id slug out rc cmd sha f
+  local idu="$p-971" idb="$p-972" idg="$p-973" ids="$p-974" ido="$p-976" idn="$p-977"
+  for row in "$idu docs" "$idb byhand" "$idg gone" "$ids stale" "$ido other" "$idn othergone"; do
+    id="${row% *}"; slug="${row#* }"
+    seed_issue dev_complete "$id" "$slug" chore "Landed $slug" "feature/$id-$slug"
+    f="$SB_WORK/progress/dev_complete/$id-$slug.md"
+    if [ "$id" = "$ids" ]; then
+      KIT_ROW="| AC1 | PASS | file:line | LP-$ids.txt:1 \"a real change\" |" perl -i -pe 's/^\| AC1 \| PASS \|.*$/$ENV{KIT_ROW}/' "$f"
+      grep -qF "LP-$ids.txt:1" "$f" || _fixture_die "${FUNCNAME[0]}: (s) the pointer was not planted"
+    elif [ "$id" != "$ido" ] && [ "$id" != "$idn" ]; then _mvq_template_table "$f"; fi
+  done
+  publish_sandbox
+  sbcommit --allow-empty -q -m "[PM] $idu: a note on the docs (squash-merge feature/anything)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (u) the commit failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (u) the push failed"
+  for row in "$idb byhand" "$idg gone" "$ids stale"; do
+    id="${row% *}"; slug="${row#* }"
+    seed_branch "$id" "$slug" "LP-$id.txt"
+    git -C "$SB_WORK" merge --squash "feature/$id-$slug" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the squash of $id failed"
+    sbcommit -q -m "[QA] $id: Landed $slug (squash-merge feature/$id-$slug)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the squash commit of $id failed"
+    git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the push of $id failed"
+    [ "$id" != "$ids" ] || sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+    [ "$id" != "$idb" ] || continue
+    git -C "$SB_WORK" branch -q -D "feature/$id-$slug" >/dev/null 2>&1
+    git -C "$SB_WORK" push -q origin --delete "feature/$id-$slug" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the delete of $id's branch failed"
+  done
+  for row in "$ido other" "$idn othergone"; do
+    id="${row% *}"; slug="${row#* }"
+    seed_branch "$id" "$slug" "LP-$id.txt"
+    git -C "$SB_WORK" merge --squash "feature/$id-$slug" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the squash of $id failed"
+    sbcommit -q -m "Landed $slug (#12)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the squash commit of $id failed"
+    git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the push of $id failed"
+  done
+  git -C "$SB_WORK" branch -q -D "feature/$idn-othergone" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin --delete "feature/$idn-othergone" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (n) the delete of the branch failed"
+  # (s) the trunk moves the line the verdict cites, after the landing
+  printf 'a line above\na real change\n' > "$SB_WORK/LP-$ids.txt"
+  sbcommit -q -a -m "[Dev] $p-975: a line above" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (s) the trunk edit failed"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (s) the trunk edit's push failed"
+  _lr_follow() {  # <row> <id> <text that prints the move> — run the printed move as printed; sets cmd and rc, its output in $SB_TMP/lp-<row>.out
+    cmd="$(printf '%s\n' "$3" | sed -n "s|.*[[:space:]]\(\./scripts/move-issue.sh $2 qa_complete .*\)$|\1|p" | sed -n 1p)"
+    [ -n "$cmd" ] || { cf "($1) no ./scripts/move-issue.sh $2 qa_complete line to follow in: $(printf '%s' "$3" | tr '\n' '|' | cut -c1-500)"; rc=99; return; }
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-lp-$1" bash -c "$cmd" ) > "$SB_TMP/lp-$1.out" 2>&1 </dev/null || rc=$?
+  }
+  _lr_refused() {  # <row> <id> <slug> <rule>
+    [ "$rc" -eq 1 ] || cf "($1) the printed move exited $rc, not the verdict check's refusal: $cmd: $(tail -4 "$SB_TMP/lp-$1.out" 2>/dev/null | tr '\n' '|' | cut -c1-300)"
+    grep -F "refusal=$4" "$SB_TMP/rec-lp-$1"/*.tsv >/dev/null 2>&1 || cf "($1) no record carries refusal=$4: $(tail -6 "$SB_TMP/lp-$1.out" 2>/dev/null | tr '\n' '|' | cut -c1-400)"
+    origin_has_path "progress/dev_complete/$2-$3.md" || cf "($1) the card left dev_complete/ through the printed move"
+  }
+  out="$(cb_run)"
+  _lr_follow u "$idu" "$out"; _lr_refused u "$idu" docs qa-verdict-evidence-missing
+  _lr_follow s "$ids" "$out"; _lr_refused s "$ids" stale qa-verdict-quote-not-found
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$idb" 2>&1 )"
+  _lr_follow b "$idb" "$out"; _lr_refused b "$idb" byhand qa-verdict-evidence-missing
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$idg" 2>&1 )"
+  _lr_follow g "$idg" "$out"; _lr_refused g "$idg" gone qa-verdict-evidence-missing
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$ido" 2>&1 )"
+  _lr_follow o "$ido" "$out"
+  [ "$rc" -eq 0 ] || cf "(o) the printed move exited $rc: $cmd: $(tail -4 "$SB_TMP/lp-o.out" 2>/dev/null | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$ido-other.md" || cf "(o) the reviewed card is not in qa_complete/ after the printed move"
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$idn" 2>&1 )"
+  _lr_follow n "$idn" "$out"
+  [ "$rc" -eq 0 ] || cf "(n) the printed move exited $rc: $cmd: $(tail -4 "$SB_TMP/lp-n.out" 2>/dev/null | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$idn-othergone.md" || cf "(n) the reviewed card is not in qa_complete/ after the printed move"
+  # (s) the way the refusal names: the pointer corrected, the card committed by register-commit.sh, the same command again
+  f="progress/dev_complete/$ids-stale.md"
+  perl -i -pe 's/\.txt:1 "/.txt:2 "/' "$SB_WORK/$f"
+  ( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role QA --message "$ids: the verdict's pointer read again" "$f" ) > "$SB_TMP/lp-rc.out" 2>&1 </dev/null \
+    || cf "(s) register-commit.sh did not take the corrected table: $(tail -4 "$SB_TMP/lp-rc.out" | tr '\n' '|' | cut -c1-300)"
+  _lr_follow s2 "$ids" "$(cb_run)"
+  [ "$rc" -eq 0 ] || cf "(s) the same move after the correction exited $rc: $(tail -6 "$SB_TMP/lp-s2.out" 2>/dev/null | tr '\n' '|' | cut -c1-400)"
+  origin_has_path "progress/qa_complete/$ids-stale.md" || cf "(s) the killed landing's card is not in qa_complete/"
+  grep -F 'qa_check=verdict-checked' "$SB_TMP/rec-lp-s2"/*.tsv 2>/dev/null | grep -F "landed_at=chosen:${sha:0:12}" >/dev/null \
+    || cf "(s) the record does not say the checks ran and name the squash: $(cat "$SB_TMP/rec-lp-s2"/*.tsv 2>/dev/null | cut -c1-300)"
+  git -C "$SB_WORK" show "origin/$SB_TRUNK:progress/qa_complete/$ids-stale.md" 2>/dev/null | grep -F 'qa_complete: ' | grep -F '(verdict read at ' >/dev/null \
+    || cf "(s) the Activity entry does not name the revision the verdict was read at"
   finish "$L"
   teardown
 }
@@ -1305,7 +1400,7 @@ case_a_clear_of_a_copy_the_head_lacks_leaves_no_half_state_and_names_a_staged_en
 # =============================================================================
 # CASE — finish-pr.sh PRINTS THE MOVER AS `./scripts/move-issue.sh` WHEREVER A ROUTE NAMES IT.
 # The unattended profile's allow rules match the `./scripts/` spelling; a printed path to the script's own directory (quoted or not) is denied, and a seat that copies the
-# route verbatim is refused. The squash-conflict hand-back and the two --landed-at routes are held by the cases above and in landing.sh, which read the printed text; the
+# route verbatim is refused. The squash-conflict hand-back and the two routes that record a landing are held by the cases above and in landing.sh, which read the printed text; the
 # routes only a push failure, a killed landing or a failed move print are not reachable by a fixture, so this case reads the script: no line but the one that runs the mover
 # names it through the script's directory. (The control is that the running call is still there, so a grep that finds nothing cannot read as a pass.)
 # =============================================================================
@@ -1488,10 +1583,10 @@ case_a_template_line_whose_angle_bracket_is_prose_is_not_a_placeholder() {
   local L="a customised template's fixed title or criterion whose < is prose is not a placeholder line: a card carrying it moves, a real placeholder is still refused, a change to the fixed criterion is a changed ruling, and the notes' Verify line agrees"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" vline
-  [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
-  vline="$(awk '/^  Verify: .*cards still carrying a template/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
-  [ -n "$vline" ] || { cf "the notes carry no Verify line that lists the cards still carrying a template's own text"; finish "$L"; return; }
+  local vline
+  [ -n "$(notes_files)" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  vline="$(notes_verify_line '- **Replace any template text left in the title')" || vline=""
+  case "$vline" in *"cards still carrying a template"*) : ;; *) cf "neither the notes nor the history carries a Verify line that lists the cards still carrying a template's own text"; finish "$L"; return ;; esac
   kit_init_sandbox
   local fac='- [ ] AC4 — p95 latency < 200ms on the search page' fti='title: "Search stays under p95 < 200ms"'
   local it="$SB_WORK/.claude/templates/ISSUE.template.md" bt="$SB_WORK/.claude/templates/BUG.template.md"

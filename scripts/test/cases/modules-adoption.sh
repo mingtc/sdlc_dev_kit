@@ -177,11 +177,16 @@ _mu_nosha_path() {
   done
   printf '%s' "$d"
 }
-# _mu_clone_tree <dir> — the tree under test as it stands, working-tree changes included, as a git repository of its own.
+# _mu_clone_tree <dir> [kit] — the tree under test as it stands, working-tree changes included, as a git repository of its own. With `kit` the
+# clone stands for a release: an optional member the project deleted leaves its manifest, since a kit that lacks a file its manifest names is refused.
 _mu_clone_tree() {
-  local d="$1"
+  local d="$1" rel
   git clone --no-local -q "$REAL_REPO_ROOT" "$d" 2>/dev/null || return 1   # return-class: predicate
   ( cd "$REAL_REPO_ROOT" && tar -cf - --exclude=.git . ) | ( cd "$d" && tar -xf - ) || return 1   # return-class: predicate
+  [ -z "${2:-}" ] || while IFS= read -r rel; do
+    [ ! -e "$d/$rel" ] && _member_removed "$rel" || continue
+    awk -F'  ' -v p="$rel" '$2 != p' "$d/process/KIT-MANIFEST" > "$d/process/KIT-MANIFEST.new" && mv "$d/process/KIT-MANIFEST.new" "$d/process/KIT-MANIFEST" || return 1   # return-class: predicate
+  done <<< "$(awk -F'  ' '!/^#/ && NF > 1 { print $2 }' "$d/process/KIT-MANIFEST" 2>/dev/null)"
   if [ -n "$(git -C "$d" status --porcelain 2>/dev/null)" ]; then
     git -C "$d" add -A >/dev/null 2>&1
     MSG_OK=1 git -C "$d" -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false commit -q -m "the tree as it stands" >/dev/null 2>&1 || return 1   # return-class: predicate
@@ -265,6 +270,7 @@ case_kit_init_with_enables_a_module_inside_the_initialization_commit() {
 # the gate table's slot: kit_init_sandbox does not copy modules/, and a module's table needs a host.
 _mu_ki_sandbox() {
   kit_init_sandbox
+  _md_mint_reader
   # a tree with the module enabled carries its role doc in the roles kit_init_sandbox copies: day one has none
   rm -f "$SB_WORK/.claude/roles/example.md"
   if [ -d "$REAL_REPO_ROOT/modules" ]; then cp -R "$REAL_REPO_ROOT/modules" "$SB_WORK/modules"; else mkdir -p "$SB_WORK/modules"; fi   # DELETE-IF-UNUSED
@@ -1817,7 +1823,7 @@ case_a_real_kit_upgrade_with_a_module_enabled_runs_to_finish() {
   local old="$SB_TMP/old" new="$SB_TMP/new" else_dir="$SB_TMP/else" G f rc=0 out cl m oldv newv
   G=(git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false)
   mkdir -p "$else_dir"
-  _mu_clone_tree "$old" && _mu_clone_tree "$new" || _fixture_die "${FUNCNAME[0]}: could not clone the tree under test."
+  _mu_clone_tree "$old" && _mu_clone_tree "$new" kit || _fixture_die "${FUNCNAME[0]}: could not clone the tree under test."
   [ -f "$old/scripts/module.sh" ] && [ -f "$new/scripts/kit-upgrade.sh" ] || { cf "(prereq) the clone holds no scripts/module.sh or scripts/kit-upgrade.sh"; finish "$L"; teardown; return; }
   # the old project: a stamp (a clone of a tree kit-init has not run in has none), a PROJECT.md with the slot, the module enabled.
   if ! grep -q '^# Stamped by scripts/kit-init.sh' "$old/scripts/config.sh"; then

@@ -723,11 +723,11 @@ BUMP_EOF
 case_the_notes_line_for_slice_mutant_coverage_names_a_slice_the_move_would_refuse() {
   cf_reset
   local L="the release notes' Verify line for slice mutant coverage exits 1 naming a slice whose PASS row has no mutant and no waiver in an armed project, and 0 once a waiver or a mutant covers it or the lever is off"
-  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line p id out rc card
-  [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  local line p id out rc card
+  [ -n "$(notes_files)" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  line="$(awk '/^  Verify: .*mutants.*waivers[.]txt/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
-  [ -n "$line" ] || { cf "the notes carry no Verify line that reads a slice's mutants and waivers.txt"; finish "$L"; return; }
+  line="$(notes_verify_line '- **If you declare `MUTANT_CMD`, give each in-flight slice')" || line=""
+  case "$line" in *mutants*waivers.txt*) : ;; *) cf "neither the notes nor the history carries a Verify line that reads a slice's mutants and waivers.txt"; finish "$L"; return ;; esac
   make_sandbox
   p="$SB_PREFIX-793"; id="${p}-s1"
   _ms_slice "$p" "sh tests/run.sh" nomutant

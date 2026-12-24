@@ -18,7 +18,8 @@
 #       unpublished work in both homes the process writes to — [f1] trunk ref and [f2] .kanban-wt;
 #       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
 #       changes) left by a card already in done/ or qa_complete/ (advisory); then, under a fourth, the
-#       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
+#       board worktree's uncommitted tracked changes ([f5]; under a header of its own, and setting the verdict, when one stands
+#       outside progress/ and no running op holds the board lock) and the uncommitted work in the other linked
 #       worktrees ([f6]) (advisory); then, under a fifth,
 #       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
 #   (g) graduation — has day one finished, a `hooks: off` line while the agent's hook file (process/AGENT.md names it; Claude Code's with no form) wires none of the kit's, and whether
@@ -86,6 +87,9 @@ set -uo pipefail
 # project's own command and answers in the locale it was launched in.
 if [ "${LC_ALL+x}" = x ]; then CB_CALLER_LC_SET=1; CB_CALLER_LC="$LC_ALL"; else CB_CALLER_LC_SET=0; CB_CALLER_LC=""; fi
 export LC_ALL=C
+# `git status` writes the index it refreshed, and that lock can refuse a commit another session is making in the worktree this report reads.
+# The variable form of --no-optional-locks: a git older than the option ignores it, where the option itself would fail the read.
+export GIT_OPTIONAL_LOCKS=0
 
 # ── ARGUMENT SHAPE (process/contracts/issue-creation.md § 3): a usage request is answered first,
 #    in any position; an unknown option exits 2 before any inspection. The exit-0 convention
@@ -1496,21 +1500,44 @@ fi
 
 # ── [f5] [f6] UNCOMMITTED WORK IN THE OTHER CHECKOUTS ────────────────────────
 # BEGIN [f5]
-# Reports only, under its own header, like [f0]. [f2] reads the board worktree's COMMITS, so a mover killed between its `git mv` and its commit
+# Reports only, under its own header, like [f0], but for one shape of [f5] (below). [f2] reads the board worktree's COMMITS, so a mover killed between its `git mv` and its commit
 # left tracked changes there that nothing named until the next board op refused (kanban-sync-dirty); [f0] reads the main checkout only, so a
 # question file or a Dev's edits in a linked worktree were read by no arm. A ⚠ only where the rule [f0] uses finds a path an arm would read
 # (cb_arm_reads_path); every other worktree holding changes is named without one, because a live lane's own work in progress reads the same.
 # A landed card's worktree is [f4]'s and is left to it. Nothing is changed, fetched or removed.
-echo
-echo "[f] Uncommitted work in the board worktree and in the linked worktrees (reports only — never changes the verdict below):"
+# THE SHAPE THAT SETS THE VERDICT: a tracked change outside progress/ while no running op holds the board lock, what a finish-pr.sh or a
+# register-commit.sh cut short leaves. No other arm names it, and every board op refuses until it is cleared. A running landing has the
+# same change staged for as long as its gate runs, so the lock's own rule (kwt__lock_abandoned) is asked, and the tree is read twice: an op
+# that ended or began between two readings is not a finding. A library that does not load leaves the finding standing.
+cb_kwt_op_running() {
+  [ -d "$kwt_main/.kanban-wt.lock" ] || return 1   # return-class: predicate
+  [ "$( . "$CB_LIB_DIR/kanban-worktree.sh" >/dev/null 2>&1 || { echo yes; exit 0; }; KWT_LOCK="$kwt_main/.kanban-wt.lock"; kwt__lock_abandoned )" != yes ]
+}
+f5_rows=""; f5_live=0; f5_cut=0
 if [ "$kwt_state" = ok ]; then
-  f5_rows="$(cb_status_rows "$kwt_dir" no)"
+  for _ in 1 2; do
+    f5_rows="$(cb_status_rows "$kwt_dir" no)"
+    [ -n "$f5_rows" ] || break
+    if cb_kwt_op_running; then f5_live=1; break; fi
+  done
+  [ "$f5_live" -eq 1 ] || f5_cut="$(printf '%s\n' "$f5_rows" | awk -F'\t' '$2 != "" && $2 !~ /^progress\// { n = 1 } END { print n + 0 }')"
+fi
+f5_hdr="[f] Uncommitted work in the board worktree and in the linked worktrees (reports only — never changes the verdict below):"
+echo
+if [ "$f5_cut" -eq 1 ]; then echo "[f] An uncommitted change outside progress/ in the board worktree, usually what a landing or a register-commit.sh cut short left:"; f5_ro=""; else echo "$f5_hdr"; f5_ro=" (reports only)"; fi
+if [ "$kwt_state" = ok ]; then
   if [ -z "$f5_rows" ]; then
     echo "      [f5] .kanban-wt working tree (reports only): no tracked path uncommitted  ✓ — read from: WORKING TREE at $kwt_dir"
   else
     f5_n="$(printf '%s\n' "$f5_rows" | awk 'END { print NR }')"
     f5_list="$(printf '%s\n' "$f5_rows" | cut -f2 | sed -n '1,3p' | paste -sd, - | sed 's/,/, /g')"
-    echo "      [f5] .kanban-wt working tree (reports only): $f5_n tracked path(s) uncommitted  ⚠ $f5_list$([ "$f5_n" -le 3 ] || echo " (+$((f5_n - 3)) more)") — a board op was killed or failed mid-write; the next board op refuses with kanban-sync-dirty, and that refusal's Next: says what to do with them (a path outside progress/ was left by a landing or a register-commit.sh cut short) — read from: WORKING TREE at $kwt_dir"
+    f5_list="$f5_list$([ "$f5_n" -le 3 ] || echo " (+$((f5_n - 3)) more)")"
+    if [ "$f5_live" -eq 1 ]; then
+      echo "      [f5] .kanban-wt working tree (reports only): $f5_n tracked path(s) uncommitted: $f5_list — a board op is running (it holds $kwt_main/.kanban-wt.lock) and these are its own; run this again when it has ended — read from: WORKING TREE at $kwt_dir"
+    else
+      echo "      [f5] .kanban-wt working tree$f5_ro: $f5_n tracked path(s) uncommitted  ⚠ $f5_list — a board op was killed or failed mid-write; the next board op refuses with kanban-sync-dirty, and that refusal's Next: says what to do with them (a path outside progress/ was left by a landing or a register-commit.sh cut short) — read from: WORKING TREE at $kwt_dir"
+      if [ "$f5_cut" -eq 1 ]; then drift=1; echo; echo "$f5_hdr"; fi
+    fi
   fi
 elif [ "$kwt_state" = unlinked ]; then
   echo "      [f5] .kanban-wt working tree (reports only): ⚠ NOT READ — git does not know this folder as a worktree, or its folder is gone; [f2] above says which and what to do"
@@ -1576,8 +1603,9 @@ fi
 # <remote>/<trunk> AS LAST FETCHED (it never fetches), through the one squash search (lib/branch-rev.sh's kit_landed_squash): a squash
 # commit of the card LATER than the card's last move into dev_complete/ (an earlier one belongs to a landing of a card since re-cut).
 # IT SETS `drift`: the defect is a verdict that read clean on a landing that is not finished, so its header carries NO `reports only`
-# token and its hit line is a ⚠ line. It prints the move that finishes the landing (move-issue.sh checks the sha it is given) and, where
-# the card's branch is still on the remote, the delete the landing never reached (the operator's act). A stale remote ref is the arm's
+# token and its hit line is a ⚠ line. It prints the move that finishes the landing, with --squash: a squash on the trunk does not show that
+# finish-pr.sh made it, so the move reads the verdict and the trunk gate. Where the card's branch is still on the remote it also prints the delete the
+# landing never reached (the operator's act). A stale remote ref is the arm's
 # one blind spot, so every line says when the remote ref was last read.
 echo
 echo "[f] A card that landed and is still in dev_complete/ (the trunk holds its squash commit; sets the verdict below):"
@@ -1632,8 +1660,8 @@ else
     f7_hits=$((f7_hits+1))
     f7_sha="${f7_hit%%$'\t'*}"; f7_subj="${f7_hit#*$'\t'}"
     f7_role="${f7_subj#\[}"; f7_role="${f7_role%%]*}"
-    echo "      [f7] landed, not moved: $f7_id  ⚠ its squash commit ${f7_sha:0:9} ($f7_subj) is on $f7_ref and the card is still in dev_complete/ — a finish-pr.sh cut short after the squash. Record the landing (the mover checks the sha; run it from the main checkout):"
-    echo "           ./scripts/move-issue.sh $f7_id qa_complete --role $f7_role --landed-at $f7_sha --note '<what the review found>'"
+    echo "      [f7] landed, not moved: $f7_id  ⚠ its squash commit ${f7_sha:0:9} ($f7_subj) is on $f7_ref and the card is still in dev_complete/ — a finish-pr.sh cut short after the squash, or a squash made by hand. Record the landing (the move reads the QA Verdict, AC drift, the trunk gate and the project's move checks, not who gave the verdict or on which code; run it from the main checkout):"
+    echo "           ./scripts/move-issue.sh $f7_id qa_complete --role $f7_role --squash $f7_sha --note '<what the review found>'"
     # The branch is the one the squash subject names (finish-pr.sh --branch <other> lands a branch that is not the card's `branch:`).
     f7_br="${f7_subj##* (squash-merge }"; f7_br="${f7_br%)}"
     case "$f7_br" in ''|n/a|null) : ;; *)

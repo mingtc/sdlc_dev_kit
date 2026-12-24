@@ -58,8 +58,8 @@ In more technical terms:
 
 | | |
 |---|---|
-| System | macOS, Linux, or Windows through WSL 2, with the project in WSL's own filesystem (`~/…`), not under `/mnt/c`. Native Windows (Git Bash, PowerShell) is not supported. |
-| Tools | git, and bash 3.2 or later. A module may need more. |
+| System | macOS, Linux, or Windows through WSL 2, with the project in WSL's own filesystem (`~/…`), not under `/mnt/c`, where file permissions are lost and `A.md` and `a.md` are one file. Native Windows (Git Bash, PowerShell) is not supported. |
+| Tools | git, and bash 3.2 or later. `unzip` (or another zip tool) for the download. A module may need more. |
 | Repository | A git remote whose main branch you may push to. An empty (bare) repository in another folder on your own disk is enough; no hosting service is needed. |
 | Agent | One that can edit files and run commands. We recommend frontier models, such as Claude, Gemini and Codex, and aim to work with any agent ([`process/MANUAL.md`](process/MANUAL.md) § What the kit needs of an agent). If yours does not read `AGENTS.md` by itself, give it one line in the file it does read: "Read `AGENTS.md` first and follow it." |
 | Claude Code | v2.1.277 or later: an older one does not read `AGENTS.md`, and does not say so. If you have a `CLAUDE.md`, it must hold the line `@AGENTS.md`. |
@@ -90,7 +90,8 @@ does the same. The agent then:
 3. writes down with you what the first version must do (a spec), and takes one small item from start to finish to
    prove it all works.
 
-After that, open the project the same way each day: the agent looks at where the work stands and offers what is next.
+On a later day, open the folder and say **"Read AGENTS.md and tell me what is next"** (in Claude Code, `/start`): the
+agent looks at where the work stands and offers what to do.
 
 Setup also wires hooks: small checks that run by themselves when the agent commits, and around its edits and commands.
 The agent's hooks are on by default, and setup ends by printing what you must still do for them; `--no-hooks` on
@@ -110,6 +111,9 @@ git init -b main
 git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'
 ```
 
+The push below and step 2 publish setup commits. To keep them out of what you publish, first read
+[`process/GIT-HOSTING.md`](process/GIT-HOSTING.md) § 3.1.
+
 If the remote is to be a folder on your own disk, create it now, so that the HEAD of the bare side names the trunk
 ([`process/GIT-HOSTING.md`](process/GIT-HOSTING.md) § 3 says why):
 
@@ -118,7 +122,7 @@ git init --bare /abs/path/to/<project>.git
 git -C /abs/path/to/<project>.git symbolic-ref HEAD refs/heads/main
 ```
 
-Connect the remote and push. Nothing warns you if you leave the last line out:
+Connect the remote and push. Without the last line git says nothing, but step 2 refuses and prints the cure:
 
 ```sh
 git remote add origin <url-or-ABSOLUTE-path-to-a-bare-repo>
@@ -126,18 +130,19 @@ git push -u origin main
 git remote set-head origin main
 ```
 
-**2. Your values:** a prefix for work items, the main branch, and the command that runs your tests (`--help` has every option):
+**2. Your values:** a prefix for work items, the main branch, and the command that runs your tests (`--help` has every option).
+It runs once; choose first:
+
+- **Your agent.** Run in your own terminal, it wires Claude Code. For another agent add `--agent codex`,
+  `--agent antigravity`, or `--agent` and your agent's own name.
+- **No test command yet?** Leave that option out and list your checks in `scripts/verify.sh` later: until that file has
+  one, no code lands.
 
 ```sh
 ./scripts/kit-init.sh --prefix XYZ --trunk main --gate-command '<your test command>'
 ```
 
-Run in your own terminal, this wires Claude Code. For another agent add `--agent codex`, `--agent antigravity`, or
-`--agent` and your agent's own name.
-
-No test command yet? Leave that option out and list your checks in `scripts/verify.sh` later: until that file has
-one, no code lands. Then go on from the rest of step 2 of [`process/SEED.md`](process/SEED.md). To keep these setup commits out
-of what you publish, see [`process/GIT-HOSTING.md`](process/GIT-HOSTING.md) § 3.1 first.
+Then go on from the rest of step 2 of [`process/SEED.md`](process/SEED.md).
 
 ## Status
 
@@ -157,6 +162,18 @@ To test the kit on your machine, run `./scripts/test/run.sh` in a project made f
 which needs perl. After `./scripts/pack.sh unpack --all` the same command runs every test, which takes hours, and
 `--core` runs a part of them in minutes. Run it as an ordinary user, not root; in a container, start with an init
 (`docker run --init`).
+
+## Release history
+
+| Version | Date | What it brought |
+|---|---|---|
+| [0.16.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.16.0) | 24 Dec 2026 | Refuses code when it cannot tell who checked it, adds an installer, and lets you answer an agent's question point by point. |
+| [0.15.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.15.0) | 14 Dec 2026 | Changes to requirements become work items of their own, and checks that need a secret key can run from a list you approve. |
+| [0.14.6](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.6) | 11 Dec 2026 | An agent working unsupervised can start your program to test it, through one script that you write and it may not edit. |
+| [0.14.5](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.5) | 10 Dec 2026 | An unsupervised agent that is refused one command is now told to carry on, where the refusal used to end its whole session. |
+| [0.14.4](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.4) | 9 Dec 2026 | Unsupervised batches are no longer held up by instructions of the kit's that used commands its own settings refused. |
+
+The newest five versions. [All releases](https://github.com/mingtc/sdlc_dev_kit/releases).
 
 ## License
 

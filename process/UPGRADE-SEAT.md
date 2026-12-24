@@ -73,14 +73,17 @@ tree and checklist (step 2), the marked checklist (step 3), the archive (step 6)
 3. **Work the checklist item by item**, mark each `- [x]` as it is done (`- [k]`: a merge file you keep unchanged), and land the marks once every
    item is marked, or when you stop short, so the next session reads them. An item that tells you to
    rename or replace a file that governs you is covered by the authority above.
+   Git can do a merge item three ways: [`KIT-RELEASE-NOTES.md`](KIT-RELEASE-NOTES.md) § Or let git do step 3, "One merge item".
    Mark an **Action required** item only when its work is done, never to get past its `Verify:` line
    (`--finish` runs it against the tree: [`contracts/kit-upgrade.md`](contracts/kit-upgrade.md) § 7). An item you cannot apply as written is a `K-NN` in
    `process/KIT-FEEDBACK.md` (kit feedback is off if `PROJECT.md` says so); an item blocked on the
    project's own decision is a card on its board.
 4. **Verify the kit's side, in the worktree:** `./scripts/test/run.sh`, which runs the install smoke alone unless
    `./scripts/pack.sh unpack --all` ran first (then `./scripts/pack.sh remove <name>` before the landing for each pack you do not keep, so what that
-   unpack wrote is not committed; `remove` keeps a member the project already committed). The full run is longer than one tool call:
-   run it in the background and wait for it to finish inside the same turn. Never end the turn on a
+   unpack wrote is not committed; `remove` keeps a member the project already committed). The full run is longer than one tool call,
+   and on a busy machine so is the short one: run it in the background and wait for it to finish inside the same turn.
+   Run nothing else in this worktree meanwhile, step 5's `verify.sh` included: a file or record written there fails the
+   run (`case_isolation`). Never end the turn on a
    statement while it runs, since a headless session's exit stops its background work. Put its tally in
    the handoff; a run started in the background skips the signalled-cut case's HUP leg, because HUP is
    ignored there, and that is expected. Then
