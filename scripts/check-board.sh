@@ -609,8 +609,7 @@ if [ "$CB_BRANCH" -eq 1 ]; then
     # worktree registered under it is removed, then the directory. Bash runs that trap when TERM or HUP ends the
     # subshell too; an INT (Ctrl-C) may end only the step it lands in (bash 3.2 does), and the function runs on to its
     # own cleanup.
-    # Its cleanup's bare `git worktree prune` would also drop a registration of the user's whose directory is gone,
-    # so it is skipped here, and this reap removes its own by the path git lists, folder or none. The body is a function, called
+    # This reap removes its own registration by the path git lists, folder or none. The body is a function, called
     # inside the command substitution (the subshell its trap and exits belong to): bash 3.2 cannot parse a `case`
     # written inside $( ).
     cbb_compare() {
@@ -621,11 +620,10 @@ if [ "$CB_BRANCH" -eq 1 ]; then
         local w
         rm -rf "$cbb_tmp" 2>/dev/null
         while IFS= read -r w; do
-          case "$w" in "worktree $cbb_tmp"/*) command git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || true ;; esac
-        done < <(command git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
+          case "$w" in "worktree $cbb_tmp"/*) git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || true ;; esac
+        done < <(git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
       }
       trap cbb_reap EXIT
-      git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
       { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
       unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha"
     }

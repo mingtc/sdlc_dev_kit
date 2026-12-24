@@ -2685,7 +2685,6 @@ kit_board_property_check() {
   _bpc_cleanup() {
     git -C "$repo" worktree remove --force "$tree" >/dev/null 2>&1 || true
     rm -rf "$scratch" 2>/dev/null || true
-    git -C "$repo" worktree prune >/dev/null 2>&1 || true
   }
   # An arm that could not read refuses; which side it died on decides who owns the repair.
   _bpc_refuse_dead() {  # <base|new>

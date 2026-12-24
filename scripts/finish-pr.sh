@@ -1334,6 +1334,8 @@ kwt_unlock
 # ── Delete the branch (local unless a worktree holds it, and remote). If the operator's main checkout is sitting
 #    ON the branch (the common "board moves from a feature branch" case), switch it
 #    to the trunk first — the work has landed, so returning to the trunk is correct.
+#    A worktree deleted by hand outside the project folder still holds its branch (a board op leaves its registration: kwt__drop_deleted), so the landing prunes here, and nowhere before it has landed.
+git -C "$MAIN_ROOT" worktree prune >/dev/null 2>&1 || true
 MAIN_HEAD="$(git -C "$MAIN_ROOT" symbolic-ref --short HEAD 2>/dev/null || echo "")"
 if [ "$MAIN_HEAD" = "$BRANCH" ]; then
   if git -C "$MAIN_ROOT" diff --quiet 2>/dev/null && git -C "$MAIN_ROOT" diff --cached --quiet 2>/dev/null; then
