@@ -737,6 +737,56 @@ case_the_kill_cases_tree_readers_tell_two_trees_apart() {
 }
 
 # =============================================================================
+# CASE — EVERY PLAIN-TEXT N/A REASON NAMES A FILE.
+#   skp_lived turns a reason that names no file into a FAIL, but only on the tree that takes that branch: a project past day one, or one that
+#   deleted a member. So the slip is green on the shipped tree and red at a cut or in an adopter's run. This puts every reason written as plain
+#   text on the line of its call to the helper's own test, on any tree.
+#   NOT READ: a reason that holds a variable, one on the line after its call, and one with a quote in it.
+#   CONTROL: of two planted calls, the one whose reason names no file is reported and the other is not.
+# =============================================================================
+# _na_plain_reasons <file>… — "<file>:<line>:<reason>" for each skp_lived call whose title and reason are quoted on one line, the reason with no $ in it.
+_na_plain_reasons() {
+  grep -noE 'skp_lived "[^"]*" "[^"$]*"' /dev/null "$@" | sed 's/skp_lived "[^"]*" "\(.*\)"$/\1/'
+}
+# _na_unnamed <file>… — READ <n> for the reasons read, then each one the helper refuses.
+_na_unnamed() {
+  local row n=0 bad=""
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    n=$((n + 1))
+    _lived_names_a_file "${row#*:*:}" || bad="$bad$row
+"
+  done <<NA_ROWS_EOF
+$(_na_plain_reasons "$@")
+NA_ROWS_EOF
+  printf 'READ %s\n%s' "$n" "$bad"
+}
+case_every_plain_text_na_reason_names_a_file_the_helper_accepts() {
+  cf_reset
+  local L="every plain-text reason a case gives skp_lived names a file, so no N/A turns into a FAIL on the tree that takes it"
+  local out n row fx f w=skp_lived
+  local files=()
+  for f in "$REAL_SCRIPTS"/test/cases/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh; do [ ! -f "$f" ] || files+=("$f"); done
+  [ "${#files[@]}" -gt 0 ] || { cf "(prereq) no case file found under scripts/test/cases"; finish "$L"; return; }
+  out="$(_na_unnamed "${files[@]}")"
+  n="$(printf '%s\n' "$out" | awk '$1 == "READ" { print $2; exit }')"
+  [ "${n:-0}" -gt 0 ] || cf "(instrument) no plain-text reason was read from ${#files[@]} case file(s): the call's shape has moved"
+  while IFS= read -r row; do
+    case "$row" in ''|'READ '*) ;; *) cf "${row#"$REAL_REPO_ROOT"/} — names no file, so skp_lived refuses it. Next: name the file that decides" ;; esac
+  done <<NA_OUT_EOF
+$out
+NA_OUT_EOF
+  fx="$(mktemp -d)" || { cf "(prereq) no scratch directory"; finish "$L"; return; }
+  _scratch_register "$fx"
+  printf '  %s "%s" "%s"\n' "$w" '$L' 'this project replaced it' "$w" '$L' 'PROJECT.md is absent from this tree' > "$fx/planted.sh"
+  out="$(_na_unnamed "$fx/planted.sh")"
+  [ "$out" = "READ 2
+$fx/planted.sh:1:this project replaced it" ] || cf "(control) of two planted calls, the one naming no file should be the one reported: $out"
+  rm -rf "$fx"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — SHIP STATE. The control the neutralizer costs us.
 #
 # Every sandbox is reset to the KIT_NEUTRAL_* values, so no other case sees the shipped
