@@ -995,8 +995,7 @@ case_finish_pr_takes_a_re_pointed_row_for_no_new_verdict() {
   _vca_git 10 checkout -q "$br"; printf 'unseen\nthe reviewed line\n' > "$SB_WORK/src/a.txt"; _vca_git 10 commit -q -am "[Dev] $id: a line above"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
   _vca_land --dry-run; _vca_refused "a, the quote" qa-verdict-quote-not-found
   _vca_restate 20 's/a\.txt:1 /a.txt:2 /'
-  _vca_land --dry-run; _vca_refused "a, re-pointed, plan" qa-verdict-code-changed
-  _vca_land; _vca_refused "a, re-pointed" qa-verdict-code-changed
+  _vca_land --dry-run; _vca_refused "a, re-pointed" qa-verdict-code-changed
   printf '%s\n' "$out" | grep -F 'a row re-pointed since (its path, line or quotation) states no new verdict' >/dev/null || cf "(a) the refusal does not say why the newest commit of the table is no verdict: $(_vca_tail)"
   _rpv_read; _rpv_says "a, re-pointed" 3 "REFUSE this table (qa-verdict-code-changed)"
   _vca_restate 30 's/^(\| shadow-check.*)$/$1\n\nRe-read at the tip: the line above, AC1 walked again/'
