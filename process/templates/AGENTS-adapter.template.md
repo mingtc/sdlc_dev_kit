@@ -86,12 +86,12 @@ Examples: `[<Role>] <PREFIX>-001: <what changed>` · `[<Role>] <PREFIX>-001 → 
 | Kit feature | State here, and why |
 |---|---|
 | Specs / subtask trees | <on / on for feature-area work only / off> — <why> |
-| Orchestrated runs (Dev/QA subagents) | <on/off> — <why> |
+| Orchestrated runs (Dev/QA legs) | <on/off> — <why> |
 | The role gate hook | <on/off> — <why> |
 | The archive sweep threshold | `QA_COMPLETE_THRESHOLD` in `scripts/config.sh` — <why that value> |
 | The acceptance tier (a lens, never a gate) | <on/off> — <why> |
 | Retirement under a ledger (else: park only) | <on/off> — <why> |
-| Unattended launches (`.claude/settings.unattended.json.example`, an opt-in profile passed at launch) | <on/off> — <the launch route, or "not used"> |
+| Unattended launches (opt-in: `./scripts/agent-setup.sh --unattended`, with your agent's name) | <on/off> — <the launch route, or "not used"> |
 | <your own> | <…> |
 
 ## The binding gates here

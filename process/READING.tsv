@@ -90,6 +90,7 @@ pm	PM	.claude/skills/orchestrate/SKILL.md		on-demand	the cards are landed and th
 day-one	-	AGENTS.md		read			72643	72643	
 day-one	-	.claude/skills/start/SKILL.md		read					
 day-one	-	.claude/skills/*/SKILL.md	@descriptions	read					
+day-one	-	.claude/skills/orchestrate/SKILL.md		on-demand	SEED step 7 takes the first card through Dev and QA				
 day-one	-	process/SEED.md		read		**Read [`process/SEED.md`](process/SEED.md).**			
 day-one	-	process/MANUAL.md		on-demand	a step cites a section of it	Read the section a step cites			
 day-one	-	PROJECT.md		read		the gate commands go in [`PROJECT.md`](PROJECT.md)			
