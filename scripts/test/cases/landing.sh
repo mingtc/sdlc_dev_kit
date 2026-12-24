@@ -2109,6 +2109,7 @@ case_finish_pr_gate_revision() {
   [ "$rc" -ne 0 ] || cf "(ii) finish-pr LANDED with a locally-modified gate — the gate that ran is not the one that ships: $out"
   printf '%s\n' "$out" | grep -i 'LOCALLY MODIFIED' >/dev/null \
     || cf "(ii) the refusal does not name the modification as the cause (the gate is committed here, so only the cleanliness check can catch it): $out"
+  printf '%s\n' "$out" | grep -F 'git checkout HEAD -- scripts/verify.sh' >/dev/null || cf "(ii) the restore it prints would leave a staged edit in place: $out"
   git -C "$SB_WORK" rev-parse --verify --quiet "refs/heads/$br" >/dev/null 2>&1 \
     || cf "(ii) the local branch was deleted during a refusal"
   origin_has_path "progress/dev_complete/$SB_PREFIX-781-dirtygate.md" \
@@ -2318,7 +2319,7 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
   nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
   _grb_common b
   printf '%s\n' "$nx" | grep -E "^ *cd '" >/dev/null || cf "(b) the Next does not give the  cd '<checkout>'  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -E '^ *git checkout -- scripts/verify\.sh$' >/dev/null || cf "(b) the Next does not give a bare  git checkout -- scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -E '^ *git checkout HEAD -- scripts/verify\.sh$' >/dev/null || cf "(b) the Next does not give a bare  git checkout HEAD -- scripts/verify.sh  line, which restores a staged loss too: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F '100755' >/dev/null || cf "(b) the Next does not say HEAD records the runner executable (100755): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(b)" "$SB_PREFIX-796" noexec "$br" CHANGE796.txt
   teardown
