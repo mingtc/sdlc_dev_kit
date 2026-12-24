@@ -21,6 +21,11 @@
 #   Prints the items of a list-valued key (`blocked_by:`), one per line: a flow list `[A, B]`, a bare
 #   scalar, or a block list of `- A` lines; a trailing `# comment` is removed. Prints nothing for an
 #   absent or empty key, and always returns 0.
+#
+# kit_card_deps <card-file>...
+#   The dependency record of many cards at once, tab-separated: `C <id>` for each card that has an id, then `B <id> <item>` for
+#   each item of its `blocks:` and `D <id> <item>` for each of its `blocked_by:`, in the cards' order. The same values kit_card_field and
+#   kit_card_list give, read by one program where they start three a card. When it fails, those two read every card instead.
 _kit_card_scan() {
   LC_ALL=C awk -v k="$2" -v mode="$3" '
     /^---[[:space:]]*$/ { n++; next }
@@ -97,6 +102,56 @@ kit_card_list() {
       if (inlist && line ~ /^[[:space:]]*-[[:space:]]+[^[:space:]]/) { sub(/^[[:space:]]*-[[:space:]]*/, "", line); add(line); next }
       if (inlist && line !~ /^[[:space:]]*$/) inlist = 0
     }' "$1" || _kit_card_note "$?" "$1"
+  return 0
+}
+
+# The rules of kit_card_field (the first `id:` line) and kit_card_list, for two keys in one pass: a change to either belongs here too.
+# case_the_dependency_reader_of_many_cards_agrees_with_the_readers_of_one holds them equal.
+_kit_card_deps_scan() {
+  LC_ALL=C awk '
+    function add(k, t) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", t); if (t != "") item[k, ++count[k]] = t }
+    function list(k, line,    m, i, p) {
+      if (index(line, k ":") == 1) {
+        sub(/^[^:]*:[[:space:]]*/, "", line); gsub(/[[:space:]]+$/, "", line)
+        if (line ~ /^\[/) {
+          gsub(/^\[|\]$/, "", line); m = split(line, p, /[[:space:]]*,[[:space:]]*/)
+          for (i = 1; i <= m; i++) add(k, p[i])
+        } else if (line != "") add(k, line)
+        else inlist[k] = 1
+        return
+      }
+      if (inlist[k] && line ~ /^[[:space:]]*-[[:space:]]+[^[:space:]]/) { sub(/^[[:space:]]*-[[:space:]]*/, "", line); add(k, line); return }
+      if (inlist[k] && line !~ /^[[:space:]]*$/) inlist[k] = 0
+    }
+    function flush(    i) {
+      if (id != "") {
+        print "C\t" id
+        for (i = 1; i <= count["blocks"]; i++) print "B\t" id "\t" item["blocks", i]
+        for (i = 1; i <= count["blocked_by"]; i++) print "D\t" id "\t" item["blocked_by", i]
+      }
+      n = 0; id = ""; got = 0; count["blocks"] = count["blocked_by"] = inlist["blocks"] = inlist["blocked_by"] = 0
+    }
+    FNR == 1 { flush() }
+    /^---[[:space:]]*$/ { n++; next }
+    n != 1 { next }
+    !got && index($0, "id:") == 1 { got = 1; id = $0; sub(/^[^:]*:[[:space:]]*/, "", id); sub(/(^|[[:space:]]+)#.*$/, "", id); sub(/[[:space:]]+$/, "", id) }
+    { line = $0; sub(/(^|[[:space:]]+)#.*$/, "", line); list("blocks", line); list("blocked_by", line) }
+    END { flush() }' "$@"
+}
+kit_card_deps() {
+  local _kcd_out _kcd_f _kcd_id _kcd_it
+  [ "$#" -gt 0 ] || return 0
+  if _kcd_out="$(_kit_card_deps_scan "$@" 2>/dev/null)"; then
+    [ -z "$_kcd_out" ] || printf '%s\n' "$_kcd_out"
+    return 0
+  fi
+  for _kcd_f in "$@"; do
+    _kcd_id="$(kit_card_field "$_kcd_f" id)"
+    [ -n "$_kcd_id" ] || continue
+    printf 'C\t%s\n' "$_kcd_id"
+    kit_card_list "$_kcd_f" blocks     | while IFS= read -r _kcd_it; do printf 'B\t%s\t%s\n' "$_kcd_id" "$_kcd_it"; done
+    kit_card_list "$_kcd_f" blocked_by | while IFS= read -r _kcd_it; do printf 'D\t%s\t%s\n' "$_kcd_id" "$_kcd_it"; done
+  done
   return 0
 }
 

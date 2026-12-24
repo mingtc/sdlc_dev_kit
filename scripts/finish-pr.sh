@@ -181,12 +181,33 @@ _held_off=""; _held_noref=false
 # repository holds a commit; with no commit at all, an empty repository, the bootstrap refuses it by name.
 if [ "$_held_help" = true ]; then
   :
-elif git rev-parse --verify --quiet "$_held_rem/$_held_trunk^{commit}" >/dev/null 2>&1; then
+elif _held_c="$(git rev-parse --verify --quiet "$_held_rem/$_held_trunk^{commit}" 2>/dev/null)" && [ -n "$_held_c" ]; then
+  # ONE LISTING OF ONE COMMIT JUDGES EVERY FILE, and one hash-object reads the files here as they are on disk (--no-filters: a checkout that converted line
+  # endings differs, as it does byte by byte; a mode is not compared). A listing that fails names no file, so every file here is one the trunk lacks. A hash
+  # that fails or comes back short is taken again file by file, and a file still without one differs: neither can pass.
+  _held_nl=$'\n'; _held_tab=$'\t'; _held_ps=(); _held_at=(); _held_i=0
   for _f in $_held_files; do
-    if git cat-file -e "$_held_rem/$_held_trunk:scripts/$_f" 2>/dev/null; then
-      [ -e "$SCRIPT_DIR/$_f" ] && git show "$_held_rem/$_held_trunk:scripts/$_f" 2>/dev/null | cmp -s - "$SCRIPT_DIR/$_f" 2>/dev/null \
-        || _held_off="$_held_off scripts/$_f"
-    elif [ -e "$SCRIPT_DIR/$_f" ]; then   # here, and not on the trunk
+    _held_ps+=("scripts/$_f")
+    [ ! -e "$SCRIPT_DIR/$_f" ] || _held_at+=("$SCRIPT_DIR/$_f")
+  done
+  _held_ls="$(git ls-tree --full-tree "$_held_c" "${_held_ps[@]}" 2>/dev/null)" || _held_ls=""
+  _held_ls="$_held_nl$_held_ls$_held_nl"
+  _held_h="$(git hash-object --no-filters ${_held_at[@]+"${_held_at[@]}"} 2>/dev/null)" || _held_h=""
+  _held_h=($_held_h)
+  if [ "${#_held_h[@]}" -ne "${#_held_at[@]}" ]; then
+    _held_h=()
+    for _f in ${_held_at[@]+"${_held_at[@]}"}; do
+      _held_id="$(git hash-object --no-filters "$_f" 2>/dev/null)" || _held_id=""
+      _held_h+=("${_held_id:-unread}")
+    done
+  fi
+  for _f in $_held_files; do
+    _held_id=""   # the trunk's, empty when it lacks the file
+    case "$_held_ls" in *"${_held_tab}scripts/$_f$_held_nl"*) _held_id="${_held_ls%%"${_held_tab}scripts/$_f$_held_nl"*}"; _held_id="${_held_id##* }" ;; esac
+    if [ "$SCRIPT_DIR/$_f" = "${_held_at[$_held_i]:-}" ]; then
+      { [ -n "$_held_id" ] && [ "${_held_h[$_held_i]}" = "$_held_id" ]; } || _held_off="$_held_off scripts/$_f"
+      _held_i=$((_held_i + 1))
+    elif [ -n "$_held_id" ]; then   # on the trunk, and not here
       _held_off="$_held_off scripts/$_f"
     fi
   done
@@ -230,7 +251,7 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
   printf '%s\n%s\n' "$_held_err" "$_held_next" >&2
   exit 1   # exit-class: internal
 fi
-unset _held_files _held_help _held_rem _held_trunk _held_off _held_noref _held_rl _a _f
+unset _held_files _held_help _held_rem _held_trunk _held_off _held_noref _held_rl _held_c _held_nl _held_tab _held_ps _held_at _held_i _held_ls _held_h _held_id _a _f
 
 # shellcheck source=lib/kanban-worktree.sh
 . "$SCRIPT_DIR/lib/kanban-worktree.sh"
