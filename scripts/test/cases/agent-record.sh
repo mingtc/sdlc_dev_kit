@@ -696,7 +696,7 @@ case_a_leg_that_writes_its_whole_stale_copy_over_the_trunks_after_the_route_is_s
 # branch was cut, HEAD and the merge-base hold it at in_progress/ only, and the filled `Broken: <placeholder>` read as a line the trunk gained.
 #   Refused, the trunk's text intact: (a) a blank dropped; (b) one blank filled and its neighbour dropped; (c) a line another session added beside the blank after the copy was
 #   taken; (d) that line, which holds an angle bracket itself, written over in a fresh copy; (e) a sentence without a blank that stood at the cut, written over;
-#   (g) a blank another session filled first. (f) The recipe on a fresh copy lands and keeps the neighbours. (h) The token is KIT_TEMPLATE_TOKEN.
+#   (g) a blank another session filled first; (i) a second blank of the same words, added after the copy was taken. (f) The recipe on a fresh copy lands and keeps the neighbours. (h) The token is KIT_TEMPLATE_TOKEN.
 # =============================================================================
 case_a_card_filled_after_its_move_lands_and_no_line_another_session_wrote_is_lost() {
   cf_reset
@@ -728,8 +728,17 @@ case_a_card_filled_after_its_move_lands_and_no_line_another_session_wrote_is_los
   cp "$SB_TMP/before.md" "$leg/$f"
   _cfl_edit -e '/^Broken: /d' -e 's/^Red line: .*/Red line: mine/'; _cfl_land "$leg"; _cfl_refused "(b) one blank filled, its neighbour dropped" 'Broken: <placeholder>'
 
-  # Another session adds a line between the two blanks.
+  # (i) Another session adds a blank that reads as one of the first two.
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  echo 'Red line: <placeholder>' >> "$SB_WORK/$f"
+  sbcommit -am "[PM] $id: a second red line to fill" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  [ "$(git -C "$SB_WORK" show "origin/$SB_TRUNK:$f" | grep -c '^Red line: <placeholder>')" = 2 ] || _fixture_die "${FUNCNAME[0]}: the second blank did not reach the trunk."
+  cp "$SB_TMP/before.md" "$leg/$f"
+  _cfl_edit -e 's/^Broken: .*/Broken: mine/' -e 's/^Red line: .*/Red line: mine/'; _cfl_land "$leg"; _cfl_refused "(i) an older copy that lacks the second of two like blanks" 'Red line: <placeholder>'
+
+  # That blank goes again, and a line comes between the first two.
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  sed '$d' "$SB_WORK/$f" > "$SB_TMP/cfl.md" && cp "$SB_TMP/cfl.md" "$SB_WORK/$f"
   awk '/^Red line: /{ print "Run it on <host> only, says the other session." } { print }' "$SB_WORK/$f" > "$SB_TMP/cfl.md" && cp "$SB_TMP/cfl.md" "$SB_WORK/$f"
   sbcommit -am "[PM] $id: a line beside the blank" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
   origin_file_contains "$f" '^Run it on <host>' || _fixture_die "${FUNCNAME[0]}: the other session's line did not reach the trunk."

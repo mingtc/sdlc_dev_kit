@@ -391,7 +391,7 @@ _card_at_cut() {   # $1 = a progress/ path; prints the merge-base's copy of the 
     [ "$(kit_card_id_of_path "$p")" = "$id" ] || continue
     [ -z "$at" ] || return 1
     at="$p"
-  done < <(git -C "$KWT" ls-tree -r --name-only "$BASE" -- progress 2>/dev/null)
+  done < <(git -C "$KWT" ls-tree -r -z --name-only "$BASE" -- progress 2>/dev/null | tr '\0' '\n')
   [ -n "$at" ] && git -C "$KWT" show "$BASE:$at" 2>/dev/null
 }
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
@@ -431,19 +431,20 @@ _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the
   : >"$tmp/own"
   # The index lines the file replaced (diff's change hunks), never a line it dropped or never had.
   if [ -f "$tmp/ix" ]; then { diff "$tmp/ix" "$CALLER_ROOT/$rel" || true; } | awk '/^[0-9]/ { op = ($0 ~ /c/); next } op && sub(/^< /, "")' >>"$tmp/own"; fi
-  # A card the trunk moved to another column after the cut stood at its old path in the merge-base's tree, so a template blank that stood there is no line the trunk
-  # gained. It is excused where the file filled it in place: a change hunk against the trunk's copy that puts in at least as many lines as it takes out blanks. Never excused: a line
-  # written after the cut, a line that holds no blank, a blank the file dropped. The index cannot say this: `git show <ref>:<path> > <path>` leaves no copy in it.
+  # A card that changed column after the cut stood at its old path in the merge-base's tree. Excused: a line that stood there, holds a template blank, stands in the trunk's copy
+  # no more often than there, and is replaced in a hunk that adds at least as many lines as it takes out blanks (so a blank dropped beside a longer fill passes).
+  # The index cannot say this: `git show <ref>:<path> > <path>` leaves no copy in it.
   if [ ! -f "$tmp/c.1" ] && [ -z "$b2_real" ] && [ ! -s "$tmp/c.3" ] && _card_at_cut "$rel" >"$tmp/cut"; then
     { diff "$d" "$CALLER_ROOT/$rel" || true; } >"$tmp/hunks"
     blank='<[^<>[:space:][:digit:]=!-][^<>]*>'   # lib/qa-gate.sh's KIT_TEMPLATE_TOKEN, byte for byte
     LC_ALL=C awk -v tok="$blank" '
-      function flush(  i) { if (op && ins >= n) for (i = 1; i <= n; i++) print del[i]; n = 0; ins = 0 }
-      FILENAME == ARGV[1] { if ($0 ~ tok) cut[$0] = 1; next }
+      function flush(  i) { if (op && ins >= n) for (i = 1; i <= n; i++) if (tr[del[i]] <= cut[del[i]]) print del[i]; n = 0; ins = 0 }
+      FILENAME == ARGV[1] { if ($0 ~ tok) cut[$0]++; next }
+      FILENAME == ARGV[2] { tr[$0]++; next }
       /^[0-9]/ { flush(); op = ($0 ~ /c/); next }
       /^< / && (substr($0, 3) in cut) { del[++n] = substr($0, 3) }
       /^> ./ && substr($0, 3) !~ /^[[:space:]]*$/ { ins++ }
-      END { flush() }' "$tmp/cut" "$tmp/hunks" >>"$tmp/own"
+      END { flush() }' "$tmp/cut" "$d" "$tmp/hunks" >>"$tmp/own"
   fi
   case "$ties" in
     *" "*)
