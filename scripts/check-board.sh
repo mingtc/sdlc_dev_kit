@@ -2134,7 +2134,7 @@ else
   g_more=""
   if case " $g_repl " in *" README.md "*) false ;; esac; then
     g_text=""; [ ! -f "$CB_TREE/README.md" ] || g_text="$(LC_ALL=C cb_blank_text "$CB_TREE/README.md")" || g_text=unread
-    g_left="$(awk 'NR == FNR { t[$0] = 1; next } ($0 in t) && !s[$0]++ { printf "%s%s", (n++ ? ", " : ""), $0 }' \
+    g_left="$(awk 'NR == FNR { t[$0] = 1; next } ($0 in t) && !s[$0]++ && ++n <= 5 { printf "%s%s", (n > 1 ? ", " : ""), $0 } END { if (n > 5) printf ", and %d more", n - 5 }' \
       <(LC_ALL=C cb_blank_text "$CB_TREE/$GRADUATION_README_TEMPLATE" | cb_blank_list) <(printf '%s\n' "$g_text" | cb_blank_list))"
     if [ -n "$g_left" ]; then
       echo "      FILL (README.md): still holds blank(s) $GRADUATION_README_TEMPLATE ships: $g_left  ⚠ fill each with your project's answer (\"Nothing yet.\" is one) — $(cb_src)"
