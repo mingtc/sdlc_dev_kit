@@ -2923,7 +2923,7 @@ kit_card_placeholder_check() {
 #     Needs lib/agent-record.sh sourced beside this file: its reader of the card's verdict section finds the verdict commit here as it does there.
 kit_verdict_code_check() {
   local repo="$1" trunk="$2" id="$3" card="$4" branch="$5" tip="$6" remote="$7" role="$8" unchecked="${9:-}"
-  local arr line c new old at="" now ref r held="" why="" _vcc_globs=()
+  local arr line c new old at="" now by ref r held="" why="" _vcc_globs=()
   KIT_VERDICT_CODE_UNCHECKED_USED=""
   for arr in CODE_GLOBS TEST_GLOBS; do
     while IFS= read -r line; do
@@ -2940,12 +2940,12 @@ kit_verdict_code_check() {
     if [ -n "$new" ] && [ "$new" != "$old" ]; then at="$(git -C "$repo" show -s --format=%at "$c")"; break; fi
   done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)progress/*/${id}-*.md" 2>/dev/null)"
 
-  # What the branch held then: git's own log of it in this clone, then of what was last fetched of it, then its newest commit no younger than the verdict. The commits' dates come last and
+  # What the branch held then: the newest entry in this clone's logs of it and of what was last fetched of it, else its newest commit no younger than the verdict. The commits' dates come last and
   # never overrule a log: they cannot show a commit dropped since, and a rebase renews them all. A log they run ahead of may only be a late fetch, which is not known, so the answer is UNRUNNABLE.
-  for ref in "refs/heads/$branch" "refs/remotes/$remote/$branch" ""; do
+  for by in logs dates; do
     [ -n "$at" ] || break
-    if [ -n "$ref" ]; then
-      r="$(git -C "$repo" log -g --date=unix --format='%gd %H' "$ref" -- 2>/dev/null | LC_ALL=C sed -n 's/^.*@{\([0-9]*\)} /\1 /p')" || r=""
+    if [ $by = logs ]; then
+      r="$(for ref in "refs/heads/$branch" "refs/remotes/$remote/$branch"; do git -C "$repo" log -g --date=unix --format='%gd %H' "$ref" -- 2>/dev/null || :; done | LC_ALL=C sed -n 's/^.*@{\([0-9]*\)} /\1 /p' | LC_ALL=C sort -s -k1,1nr)"
     else
       r="$(git -C "$repo" log --first-parent --format='%ct %H' "$trunk..$tip" 2>/dev/null)" || r=""
     fi
@@ -2953,7 +2953,7 @@ kit_verdict_code_check() {
     [ -n "$r" ] || continue
     { now="$(_vcc_change "$repo" "$trunk" "$tip" "$r")" && old="$(_vcc_change "$repo" "$trunk" "$r" "$tip")"; } || { held=""; why="git could not compare the branch's code with what it was at ${r:0:9}"; break; }
     if [ "$old" = "$now" ]; then
-      if [ -n "$ref" ] || [ -z "$held" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes the code as it did at ${r:0:9}, when the QA verdict was committed."; return 0; fi
+      if [ $by = logs ] || [ -z "$held" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes the code as it did at ${r:0:9}, when the QA verdict was committed."; return 0; fi
       ! git -C "$repo" merge-base --is-ancestor "$held" "$r" 2>/dev/null || { why="this clone had the branch at ${held:0:9} when QA's verdict was committed, and ${r:0:9}, dated before the verdict, came here later: QA may have read it or not"; held=""; }
     fi
     [ -n "$held$why" ] || held="$r"

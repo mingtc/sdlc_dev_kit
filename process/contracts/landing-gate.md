@@ -196,7 +196,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   of the code that was read. The comparison is one, and of content: the code change the branch makes now (its diff from where it left the trunk, lines and their places) against the one it made
   when the item's verdict section was last committed. So a rebase, a squash or a merge of the trunk that leaves that change equal keeps the verdict, and a decomposed item's own verdict
   answers for every slice on its branch. Code is a path `CODE_GLOBS` or `TEST_GLOBS` names; with no `CODE_GLOBS` declared the landing says the check did not run. What the branch held then
-  is git's log of it in the landing clone, else its newest commit no younger than the verdict; where neither answers, or that log ends before other commits dated before the verdict (a clone that fetched
+  is the newest entry in the landing clone's logs of it, local and last fetched, else its newest commit no younger than the verdict; where neither answers, or those logs end before other commits dated before the verdict (a clone that fetched
   late), the check is UNRUNNABLE and refuses unless the lander names a reason to land unchecked. *What it does not see:* a line moved within a file that the trunk changed too, once the branch has taken
   that trunk, because the places shift by themselves; code committed before the verdict, which counts as read, whether it was or not; and it trusts the committers' clocks.
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive

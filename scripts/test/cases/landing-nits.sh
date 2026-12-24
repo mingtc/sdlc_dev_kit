@@ -865,6 +865,10 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_git 10 checkout -q "$br"; _vca_code 10 src/p.txt unseen; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; rm -f "$SB_WORK/.git/logs/refs/heads/$br"
   _vca_land --dry-run --unchecked "a reason"; _vca_refused p2 qa-verdict-code-changed
 
+  # (s) a local branch left at round one in the clone that fetched, and read, round two: what lands is the local one
+  _vca_branch 822; _vca_code -12 src/s.txt "round one"; _vca_push -12; _vca_git -11 checkout -q --detach; _vca_code -10 src/s.txt "round two"; _vca_git -9 push -q origin "HEAD:$br"; _vca_verdict
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused s qa-verdict-code-changed
+
   # (q) all the code removed, a note left; (q2) a branch of notes alone owes nothing, also where git does not know what it held
   _vca_branch 820; _vca_code -10 src/q.txt reviewed; _vca_push -9; _vca_verdict
   _vca_git 10 checkout -q "$br"; _vca_git 10 rm -q src/q.txt; _vca_code 10 docs/q.md "a note"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
