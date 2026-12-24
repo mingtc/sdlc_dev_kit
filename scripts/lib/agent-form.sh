@@ -16,10 +16,15 @@
 #   kit_aform_put <root> <agent> <path>  writes an absent file, whole or not at all; never one that exists
 #   kit_aform_after <root> <agent>       what the person must still do
 #   kit_aform_blanks <form>              the names of the lines not filled in
+#   kit_aform_owed <form>                the checks of scripts/agent-check.sh this form must have passed, by id
+#   kit_aform_verdict <form>             `none` (no result for the agent it names), `passed`, or `failed <the ids owed and not passed>`
+#   kit_aform_checked <form> <what>      the last result's `date`, `agent` or `version`
+#   kit_aform_version <agent>            what the installed agent says its version is; nothing where it is not known or not found
 
 KIT_AFORM_REL="process/AGENT.md"
 KIT_AFORM_TEMPLATE="process/templates/AGENT.template.md"
 KIT_AFORM_KNOWN="claude codex antigravity"
+KIT_AFORM_RESULT="## Last check"
 
 kit_aform_get() {
   [ -f "$1" ] || return 0
@@ -29,6 +34,40 @@ kit_aform_get() {
 
 kit_aform_blanks() {
   LC_ALL=C awk '{ sub(/\r$/, "") } /^- [a-z][a-z -]*:/ { n = $0; sub(/^- /, "", n); sub(/:.*/, "", n); v = $0; sub(/^[^:]*:[ \t]*/, "", v); if (v == "" || v ~ /<[^>]*>/) print n }' "$1"
+}
+
+# What a form owes: the checks every agent must pass, and one for each thing it claims, so a claim is never taken on its word.
+kit_aform_owed() {
+  local claims; claims=",$(kit_aform_get "$1" "hooks claimed" | sed 's/ *, */,/g'),"
+  printf '%s' "1 2 3 4 5a 5b 5c 6 7 8 9 13"
+  [ "$(kit_aform_get "$1" sub-agents)" != "told apart" ] || printf ' 7b'
+  case "$claims" in *",edit gate,"*) printf ' 10' ;; esac
+  case "$claims" in *",hat cleared,"*) printf ' 11' ;; esac
+  echo
+}
+
+# The result is a line `Checked <date> with <agent>, version <version>: …` and a table, `| <id> | <check> | <pass|fail|…> | <what was seen> |`.
+_kit_aform_result() { [ -f "$1" ] || return 0; LC_ALL=C awk -v h="$KIT_AFORM_RESULT" '{ sub(/\r$/, "") } /^## / { on = ($0 == h); next } on' "$1"; }
+
+kit_aform_checked() {
+  local at='s/^Checked \([0-9-]*\) with \([a-z0-9-]*\), version \(.*\): [^:]*$/'
+  case "$2" in date) at="$at\\1/p" ;; agent) at="$at\\2/p" ;; *) at="$at\\3/p" ;; esac
+  _kit_aform_result "$1" | sed -n "$at" | sed -n 1p
+}
+
+kit_aform_verdict() {
+  local rows id bad=""
+  if [ -z "$(kit_aform_checked "$1" agent)" ] || [ "$(kit_aform_checked "$1" agent)" != "$(kit_aform_get "$1" agent)" ]; then echo none; return 0; fi
+  rows="$(_kit_aform_result "$1" | sed -n 's/^| *\([0-9a-z]*\) *|[^|]*| *pass *|.*/\1/p')"
+  for id in $(kit_aform_owed "$1"); do case $'\n'"$rows"$'\n' in *$'\n'"$id"$'\n'*) ;; *) bad="$bad $id" ;; esac; done
+  if [ -z "$bad" ]; then echo passed; else echo "failed$bad"; fi
+}
+
+kit_aform_version() {
+  local c
+  case "$1" in claude|codex) c="$1" ;; antigravity) c=agy ;; *) return 0 ;; esac
+  command -v "$c" >/dev/null 2>&1 || return 0
+  "$c" --version 2>/dev/null </dev/null | sed -n 1p | LC_ALL=C tr -cd 'A-Za-z0-9 ._()-' | cut -c1-60
 }
 
 # A path the form gives is used only inside the project: an absolute one, or one that climbs out, is no hook file.
@@ -310,6 +349,7 @@ AFORM_EOF
        "trustedWorkspaces": ["$root"],
        "permissions": { "allow": [
          "command(git)",
+         "command(./scripts/agent-check.sh)",
          "command(./scripts/check-board.sh)",
          "command(./scripts/verify.sh)",
          "command(./scripts/move-issue.sh)",

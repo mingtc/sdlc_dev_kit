@@ -1744,6 +1744,31 @@ else
   g_unmeasured=""
   g_skip=0
 
+  # THE AGENT'S CHECK. A form (process/AGENT.md) says what holds the agent; scripts/agent-check.sh proves it and writes the result
+  # there, and day one is open until it has. NO FORM CHANGES NOTHING: a project that finished day one before there was a form stays
+  # finished. A result for another version of the agent is said and changes no verdict: a new version may read its hooks otherwise.
+  if ! command -v kit_aform_verdict >/dev/null 2>&1; then :   # the hooks line above has said that the library is missing
+  elif [ ! -f "$CB_TREE/$KIT_AFORM_REL" ]; then
+    echo "      agent check: none, for there is no $KIT_AFORM_REL (reported only) — $(cb_src)"
+  else
+    g_measured=$((g_measured+1)); g_af="$CB_TREE/$KIT_AFORM_REL"; g_aa="$(kit_aform_get "$g_af" agent)"; g_av="$(kit_aform_verdict "$g_af")"
+    case "$g_av" in
+      passed)
+        g_was="$(kit_aform_checked "$g_af" version)"; g_now="$(kit_aform_version "$g_aa")"
+        if [ -n "$g_now" ] && [ "$g_now" != "$g_was" ]; then
+          echo "      agent check: passed on $(kit_aform_checked "$g_af" date) with $g_aa $g_was; $g_now is installed here  ⚠ reported only: have a session of $g_aa run ./scripts/agent-check.sh again — $(cb_src)"
+        else
+          echo "      agent check: passed on $(kit_aform_checked "$g_af" date) with $g_aa $g_was  ✓ — $(cb_src)"
+        fi ;;
+      none)
+        echo "      agent check: $KIT_AFORM_REL holds no result for ${g_aa:-an agent it names}  ⚠ nothing has shown that the kit's guards hold it. Next: have a session of ${g_aa:-the agent} run ./scripts/agent-check.sh and do what it prints (one act is a person's: starting a second session) — $(cb_src)"
+        g_find=$((g_find+1)) ;;
+      *)
+        echo "      agent check: not passed for $g_aa (check ${g_av#failed })  ⚠ $KIT_AFORM_REL § Last check says what was seen. Next: put that right, or take back the claim on the form, then have a session of $g_aa run ./scripts/agent-check.sh again — $(cb_src)"
+        g_find=$((g_find+1)) ;;
+    esac
+  fi
+
   # (g1) REPLACE class. The population is every tracked file whose HEADER BLOCK (first 12 lines)
   # declares `KIT-DISPOSITION: REPLACE` — process/EXTRACTION.md's derivation; a manual quoting the
   # marker further down is not a member. git grep reads the ref this report reads, or the tracked
