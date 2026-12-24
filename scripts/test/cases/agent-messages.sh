@@ -145,20 +145,22 @@ case_an_edit_with_no_hat_is_refused_under_codex_and_antigravity_in_their_own_for
 # CASE — A COMMIT UNDER CODEX AND ANTIGRAVITY IS RECORDED TO ITS SESSION AND ITS SUB-AGENT, AND A SUB-AGENT'S START CLEARS NO HAT.
 #   (a) Antigravity's session commits: `main` in the ROOT conversation; (b) its sub-agent: that conversation's id in the same session; (c), (d) the same for Codex; each with jq and without;
 #   (g) Codex started from a Claude session's shell, so that its commits carry Claude's variable, with its own beside it (g2) or alone: each commit is recorded to the Codex session that made it, and (g3) another Codex session's, seen
-#       appear in this one's call, is not; (h) two such Codex sessions, code and verdict: lands; (h2) one: refused qa-verdict-same-agent;
+#       appear in this one's call, is not; (g4) as (g2), where the hook can read its own process and the commit's record holds none; (h) two such Codex sessions, code and verdict: lands; (h2) one: refused qa-verdict-same-agent;
+#   (n) code by Claude, and the verdict by a Codex session with no process in its record, made while a call of that Claude runs: Claude does not claim it, and it lands, with Codex's hooks on, (n2) off, and (n3) where Claude's own
+#       process cannot be told either;
 #   (m) the messages the reader once lost, each on a commit: half an emoji, a raw control character or line break in the command's output, and a message cut off after both ids: recorded;
 #   (e) Antigravity's session start clears the hat and answers in JSON with the board's report in it; (f) its sub-agent's start keeps the seat's hat and says nothing.
 # =============================================================================
-_am_codex_call() {   # <session> <call id> <variables> <command…> — the command inside one call of that Codex session, whose shell carries <variables>; no ps answers for the commit
+_am_codex_call() {   # <session> <call id> <variables> <command…> — the command inside one call of that Codex session, whose shell carries <variables>; no ps answers for the commit, nor for the hooks unless AM_PS names one (`_ba_env <pid>`)
   local s="$1" id="$2" vars="$3" m; shift 3
-  m="$(_am_typed_codex PreToolUse Bash "$id" 'git commit -m x')"; printf '%s' "${m/codex-s1/$s}" | "$SB_WORK/scripts/hooks/agent-message.sh" codex agent-record.sh pre
+  m="$(_am_typed_codex PreToolUse Bash "$id" 'git commit -m x')"; printf '%s' "${m/codex-s1/$s}" | $AM_PS "$SB_WORK/scripts/hooks/agent-message.sh" codex agent-record.sh pre
   ( cd "$SB_WORK" && export $vars KIT_AGENT_PS=/nonexistent && "$@" ) >/dev/null 2>&1
-  m="$(_am_typed_codex PostToolUse Bash "$id" 'git commit -m x')"; printf '%s' "${m/codex-s1/$s}" | "$SB_WORK/scripts/hooks/agent-message.sh" codex agent-record.sh post
+  m="$(_am_typed_codex PostToolUse Bash "$id" 'git commit -m x')"; printf '%s' "${m/codex-s1/$s}" | $AM_PS "$SB_WORK/scripts/hooks/agent-message.sh" codex agent-record.sh post
 }
 _am_claim() { git -C "$SB_WORK" cat-file blob "refs/kit-agent/$(git -C "$SB_WORK" rev-parse HEAD)" 2>/dev/null; }
 case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_clears_no_hat() {
   cf_reset
-  local r n=0 row agent pre post want got sha root="00000001-0000-4000-8000-000000000001" sub="00000002-0000-4000-8000-000000000002"
+  local AM_PS="" r n=0 row agent pre post want got sha root="00000001-0000-4000-8000-000000000001" sub="00000002-0000-4000-8000-000000000002"
   [ -x "$REAL_REPO_ROOT/scripts/hooks/agent-message.sh" ] || { cf "scripts/hooks/agent-message.sh is not in the shipped tree or not executable"; finish "a commit under Codex and Antigravity is recorded to its session and its sub-agent"; return; }
   _am_setup; publish_sandbox; rm -f "$AM_HAT"
   for r in jq awk; do
@@ -190,6 +192,9 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
   [ "$(_am_claim)" = "agent=main session=codex-s1" ] || cf "(g) a commit of Codex in Claude's shell is recorded [$(_am_claim)], want Codex's session"
   _am_codex_call codex-s1 g2 "CLAUDE_CODE_SESSION_ID=outer" _ar_commit g2.txt "[Dev] g2"
   [ "$(_am_claim)" = "agent=main session=codex-s1" ] || cf "(g2) a commit of Codex, only Claude's variable in its shell, is recorded [$(_am_claim)], want Codex's session"
+  _ba_setup; AM_PS="_ba_env 9900122"
+  _am_codex_call codex-s1 g4 "CLAUDE_CODE_SESSION_ID=outer" _ar_commit g4.txt "[Dev] g4"; AM_PS=""
+  [ "$(_am_claim)" = "agent=main session=codex-s1" ] || cf "(g4) as (g2), the hook's own process read: recorded [$(_am_claim)], want Codex's session"
   _am_codex_call codex-s1 g3 "CLAUDE_CODE_SESSION_ID=outer CODEX_SESSION_ID=codex-s2" _ar_commit g3.txt "[Dev] g3"
   [ -z "$(_am_claim)" ] || cf "(g3) a commit whose record names another Codex session is claimed [$(_am_claim)]"
   n=0
@@ -209,6 +214,21 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
     _ag_land
     [ "$AG_RC" -eq "$want" ] || cf "($row) two calls, code by codex-s1 and verdict by $got: finish-pr exited $AG_RC, want $want: $(printf '%s' "$AG_OUT" | tail -4 | tr '\n' '|' | cut -c1-400)"
     [ "$want" = 0 ] || case "$AG_OUT" in *qa-verdict-same-agent*|*"same agent, in the same session"*) : ;; *) cf "($row) not refused as the same agent" ;; esac
+    teardown
+  done
+  for row in n:9900102:on n2:9900102:off n3:nops:on; do
+    got="${row#*:}"; got="${got%:*}"; want="${row##*:}"; row="${row%%:*}"; n=$((n + 1))
+    _ag_setup "$SB_PREFIX-93$n"
+    _ba_hook pre main sess-A "$row-a" "$got"
+    ( cd "$SB_WORK" && export CLAUDE_CODE_SESSION_ID=sess-A KIT_AGENT_PS=/nonexistent && seed_branch "$AG_ID" agentcheck agentcheck.txt ) >/dev/null 2>&1
+    _ba_hook post main sess-A "$row-a" "$got"; _ba_hook pre main sess-A "$row-b" "$got"
+    if [ "$want" = on ]; then _am_codex_call codex-s2 "$row-c" "CODEX_SESSION_ID=codex-s2" _ag_qa
+    else ( cd "$SB_WORK" && export CODEX_SESSION_ID=codex-s2 KIT_AGENT_PS=/nonexistent && _ag_qa ) >/dev/null 2>&1; fi
+    _ba_hook post main sess-A "$row-b" "$got"
+    case "$(_am_claim)" in *session=sess-A*) cf "($row) Claude claims a commit whose record names a Codex session: [$(_am_claim | tr '\n' ';')]" ;; esac
+    sandbox_hat_declare; printf 'QA %s\n' "$AG_ID" > "$SB_WORK/$(_sandbox_hat_file)"
+    _ag_land
+    [ "$AG_RC" -eq 0 ] || cf "($row) code by Claude, verdict by Codex: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | tail -4 | tr '\n' '|' | cut -c1-400)"
     teardown
   done
   finish "a commit under Codex (typed messages) and Antigravity (recorded ones) is recorded to its session and its sub-agent, with jq and without; Antigravity's session start answers in JSON, and its sub-agent's start clears no hat"

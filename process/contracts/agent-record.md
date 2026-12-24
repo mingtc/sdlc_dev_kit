@@ -31,7 +31,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   of claimants and refuses it only under a verdict by one of them, and a verdict commit so claimed as
   UNRUNNABLE (ambiguous), since it has no one identity to compare; neither is read as unrecorded. One exception,
   where the commit's git record (below) says whose it is: a call whose own lineage key is stable does
-  not claim a commit whose git record holds a stable key when its own key is none of that record's keys; where the record holds a Claude session's id, that id decides instead.
+  not claim a commit whose git record holds a stable key when its own key is none of that record's keys; where the record holds an id under the calling agent's own name, that id decides instead, and Claude claims none that names another agent and not Claude.
   The record holds, beneath its identity, every stable ancestor's key, so a commit a session made through
   a long-lived program (a `make` older than ten minutes, whose key is the identity) is still that session's
   and is claimed by its calls. Two agents of one session
