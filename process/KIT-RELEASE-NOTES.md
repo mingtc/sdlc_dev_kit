@@ -215,8 +215,9 @@ the route.
   review any change gets.
 - **Enabled modules and unpacked packs stay at the old version.** Once this upgrade is committed, the new
   release's `kit-upgrade.sh --into <your project>`, run as above, brings the modules up. It leaves an unpacked
-  pack's files as they are: for each such pack, run `xargs rm -f -- < packs/<name>.wrote && ./scripts/pack.sh unpack <name>`;
-  `git diff` then shows any edit of yours to put back.
+  pack's files as they are. For each such pack, with a clean tree (`git status --short` prints nothing) and any of
+  its files that git does not track copied aside, run
+  `xargs rm -f -- < packs/<name>.wrote && ./scripts/pack.sh unpack <name>`; `git diff` then shows any edit of yours to put back.
 - **A tree an older `kit-init.sh` stamped conflicts on every stamped line.** From the release that stopped
   stamping, `kit-init.sh` writes no kit file, so there is nothing to stamp by hand after this route; but a
   tree that was stamped before holds the project's prefix, trunk and role set inside its role documents, card
