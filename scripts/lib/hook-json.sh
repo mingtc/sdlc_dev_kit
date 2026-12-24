@@ -49,7 +49,7 @@ kit_json_get() {
       }
     }
     function at(  k, p) { p = ""; for (k = 1; k <= d; k++) p = p (k > 1 ? SUBSEP : "") (kind[k] == "{" ? key[k] : "[]"); return p }
-    function bad() { if (found && hit != "") { decode(hit); printf "\n" }; exit 2 }
+    function bad() { if (found && hit != "") { decode(hit); printf "\n" }; exit 2 }   # exit-class: internal
     { doc = doc (NR > 1 ? "\n" : "") $0 }
     END {
       gsub(/\./, SUBSEP, want); d = 0; need = "value"; found = 0   # need: value, key, colon, next (a comma or a close), done
