@@ -52,9 +52,9 @@
 #                    a second lane — a parallel worker, an orchestrated tranche, a
 #                    background job that also moves cards — it can destroy work you
 #                    never saw.
-#   --landed-at <sha>  On a move to qa_complete: the card's squash commit finish-pr.sh just landed after its
-#                    checks; the verdict, AC-drift, gate and project checks are skipped, and the skip is recorded. By
-#                    hand only in the recovery finish-pr.sh prints.
+#   --landed-at <sha>  On a move to qa_complete: the card's squash commit, just landed after the checks.
+#                    Normally passed by finish-pr.sh; by hand only in the recovery it prints. The verdict, AC-drift,
+#                    gate and project checks are skipped, and the skip is recorded.
 #   --squash <sha>   On a move to qa_complete: which of the card's squash commits is its landing, where it has
 #                    two or more. It is recorded, and every check still runs.
 #   --set-pr <val>   Write <val> into the card's `pr:` field in the same commit; a line already right is left
