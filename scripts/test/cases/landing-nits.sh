@@ -331,7 +331,7 @@ _gdr_make() {   # <n> <slug> <change> — a dev_complete card whose pushed branc
   seed_branch "$id" "$2" "CHANGE$1.txt"
   git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not check out $br"
   ( cd "$SB_WORK" && eval "$3" ) >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not apply the change of $br"
-  sbcommit -q -m "[Dev] $id: change the gate runner" >/dev/null 2>&1 && git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not publish $br"
+  before_the_verdict sbcommit -q -m "[Dev] $id: change the gate runner" >/dev/null 2>&1 && git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not publish $br"
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not go back to $SB_TRUNK"
 }
 _gdr_land() { rc=0; out="$( cd "$SB_WORK" && env FINISH_PR_ROLE=QA KIT_PROGRESS_DIR="$SB_TMP/rec-gdr" ./scripts/finish-pr.sh "$id" "$@" 2>&1 )" || rc=$?; }
