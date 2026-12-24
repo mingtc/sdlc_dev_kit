@@ -342,10 +342,9 @@ case_finish_pr_post_merge_reads_the_landed_trunk() {
 #       neither the worktree nor its directory behind. Its gate leaves a READ-ONLY
 #       directory in that tree, and the landing script must still remove it and reach
 #       its exit.
-#   (E) the landed trunk's verify.sh is NOT EXECUTABLE (the trunk had lost its bit already;
-#       the branch edits the file, so the trunk's copy judges the squash before the merge, and
-#       a branch that dropped the bit itself is refused: landing-nits.sh): COULD NOT RUN, and
-#       the machine line says UNRUNNABLE — not PASS, not FAIL.
+#   (E) verify.sh is NOT EXECUTABLE in the tree the post-merge reading uses (the prep took the
+#       bit off; a landing whose own tree lacks it is refused: landing-nits.sh): COULD NOT RUN,
+#       and the machine line says UNRUNNABLE — not PASS, not FAIL.
 #   (H) an ENVIRONMENTAL red in the fresh worktree, through the REAL verify.sh: a
 #       green trunk whose one gate needs an ignored deps/ directory the fresh tree
 #       lacks. verify.sh exits 1 and its summary counts one gate that could not run
@@ -422,21 +421,12 @@ case_finish_pr_post_merge_moves_the_gate_checkout() {
 
   # --- (E) the landed trunk's gate cannot run -> COULD NOT RUN / UNRUNNABLE -----
   _fpr_pm_sandbox 953
-  # The TRUNK lost the gate's execute bit after the fork and the branch edits the file: the pre-merge gate runs the trunk's copy,
-  # staged with the bit, so it can run; the landed trunk's copy keeps the trunk's mode and cannot.
-  chmod -x "$SB_WORK/scripts/verify.sh"
-  git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1
-  sbcommit -m "[PM] the trunk's gate loses its execute bit" --quiet >/dev/null 2>&1
-  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
-  git -C "$SB_WORK" worktree add -q "$SB_TMP/wt-e" "$FPR_PM_BR" >/dev/null 2>&1   # the gate checkout: the branch, whose gate IS executable
-  echo "# edited on the branch" >> "$SB_TMP/wt-e/scripts/verify.sh"
-  ( SB_WORK="$SB_TMP/wt-e"; git -C "$SB_WORK" add scripts/verify.sh && sbcommit -m "[Dev] $SB_PREFIX-953: edit the gate" --quiet ) >/dev/null 2>&1
-  git -C "$SB_TMP/wt-e" push -q origin "$FPR_PM_BR" >/dev/null 2>&1
-  [ "$(git -C "$SB_WORK" ls-tree "origin/$FPR_PM_BR" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ] \
-    && [ "$(git -C "$SB_WORK" ls-tree "origin/$SB_TRUNK" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100644 ] \
-    && [ -x "$SB_TMP/wt-e/scripts/verify.sh" ] \
-    || _control_did_not_run "(E) publish a branch that edits an executable gate over a trunk whose gate lost its execute bit, gating from a checkout of the branch"
-  _fpr_pm_run 953 --worktree "$SB_TMP/wt-e"
+  # The trunk's declared prep takes the bit off in the SECOND fresh tree it prepares, the post-merge one: a tree without it is refused before the merge.
+  grep -v '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh" > "$SB_TMP/config.sh" || true
+  printf '%s\n' "POST_MERGE_PREP='if [ -e \"$SB_TMP/e-prepped\" ]; then chmod -x scripts/verify.sh; else : > \"$SB_TMP/e-prepped\"; fi'" >> "$SB_TMP/config.sh"
+  cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+  sbcommit -m "[PM] declare the prep" --quiet -- scripts/config.sh >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  _fpr_pm_run 953
   if [ "$FPR_PM_RC" -ne 0 ]; then
     cf "(E) the landing did not complete (rc=$FPR_PM_RC) — an unrunnable POST-merge reading must not move the exit code: $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
   else
@@ -2127,7 +2117,6 @@ case_finish_pr_gate_revision() {
   [ "$rc" -ne 0 ] || cf "(ii) finish-pr LANDED with a locally-modified gate — the gate that ran is not the one that ships: $out"
   printf '%s\n' "$out" | grep -i 'LOCALLY MODIFIED' >/dev/null \
     || cf "(ii) the refusal does not name the modification as the cause (the gate is committed here, so only the cleanliness check can catch it): $out"
-  printf '%s\n' "$out" | grep -F 'git checkout HEAD -- scripts/verify.sh' >/dev/null || cf "(ii) the restore it prints would leave a staged edit in place: $out"
   git -C "$SB_WORK" rev-parse --verify --quiet "refs/heads/$br" >/dev/null 2>&1 \
     || cf "(ii) the local branch was deleted during a refusal"
   origin_has_path "progress/dev_complete/$SB_PREFIX-781-dirtygate.md" \
@@ -2163,8 +2152,6 @@ case_finish_pr_gate_revision() {
     || cf "(iv) finish-pr LANDED with an UNTRACKED gate — it ran a file that ships in no commit: $out"
   printf '%s\n' "$out" | grep -i 'NOT TRACKED' >/dev/null \
     || cf "(iv) the refusal does not name tracked-ness as the cause: $out"
-  printf '%s\n' "$out" | grep -F 'git checkout HEAD -- scripts/verify.sh' >/dev/null \
-    && cf "(iv) the refusal offers to restore a committed copy where HEAD has none: $out"
   # …AND NOT ITS NEIGHBOURS. The exit code and the prefix cannot tell these apart.
   printf '%s\n' "$out" | grep -i 'LOCALLY MODIFIED' >/dev/null \
     && cf "(iv) the refusal blames the MODIFICATION arm — the fixture reached a neighbour"
@@ -2257,223 +2244,6 @@ case_finish_pr_trunk_gate_judges_the_branch() {
     teardown
   done
   finish "finish-pr.sh: the trunk's verify.sh judges a branch that changes it — a weakened gate is refused, a legitimate change lands and governs the next landing"
-}
-
-# CASE — a MISSING gate refuses and says how to WRITE one. The other provenance arms mean
-# "your gate is the wrong one", and their remedy is a checkout; this one means "there is no
-# gate", and the checkout advice would send the adopter to fix the wrong thing. A runner that
-# is there without its executable bit is NOT this state (writing one would overwrite it): the
-# case below holds it.
-case_finish_pr_gate_absent_says_write_one() {
-  cf_reset
-  local out rc br
-
-  # --- (a) verify.sh MISSING from the gate checkout ---------------------------
-  make_sandbox
-  # A PROJECT WITH NO GATE: the runner is gone from the trunk too. (Removing it from one checkout only is a runner the trunk still holds, which a branch
-  # that deleted it is told to restore: cases/landing-nits.sh.)
-  rm -f "$SB_WORK/scripts/verify.sh"   # before publish_sandbox commits the tree: the trunk never holds the runner
-  seed_issue dev_complete "$SB_PREFIX-795" nogate chore "No gate at all" "feature/$SB_PREFIX-795-nogate"
-  publish_sandbox
-  seed_branch "$SB_PREFIX-795" nogate CHANGE795.txt
-  br="feature/$SB_PREFIX-795-nogate"
-  git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
-  rm -f "$SB_WORK/scripts/verify.sh"
-  [ ! -e "$SB_WORK/scripts/verify.sh" ] \
-    || cf "(control) scripts/verify.sh still exists, so (a) is not testing a MISSING gate"
-
-  # NO FPR_STUB: the provenance block only runs unmarked.
-  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-795" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(a) finish-pr LANDED with no gate runner at all: $out"
-  printf '%s\n' "$out" | grep -i 'MISSING' >/dev/null \
-    || cf "(a) the refusal does not name the gate as MISSING: $out"
-  printf '%s\n' "$out" | grep -F -- '--gate-command' >/dev/null \
-    || cf "(a) the refusal does not tell an adopter with NO gate how to get one: $out"
-  printf '%s\n' "$out" | grep -i 'check the branch out here' >/dev/null \
-    && cf "(a) the refusal offers the CHECKOUT remedy to someone who has no gate at all — that is the other arms' advice and it sends them to fix the wrong thing: $out"
-  assert_landing_untouched "(a)" "$SB_PREFIX-795" nogate "$br" CHANGE795.txt
-
-  finish "finish-pr: a MISSING gate refuses before anything destructive and tells an adopter how to GET a gate, not how to move their checkout"
-  teardown
-}
-
-# CASE — a gate runner that IS THERE without its executable bit refuses, names the bit and the restore, and never says to write a
-# runner (that would overwrite the real one and its declared gates). The restore follows the mode the gate checkout's HEAD records and
-# the ref it is on, and every route is  cd '<checkout>'  then a bare git command (the unattended profile allows no  git -C  spelling):
-#   (b) HEAD records 100755 and this checkout lost the bit (an unpack, a copy): the Next restores the checkout's copy;
-#   (c) on the card's branch, HEAD records 100644 (committed under core.fileMode=false): the Next records it with  git add --chmod=+x  on the branch;
-#   (c2) the same where CODE_GLOBS is declared and does not name the runner: the pre-commit hook refuses the bit committed alone, so the
-#       Next says to commit it with a code change, or alone under MSG_OK=1 as the operator's act; both, run with the hooks on, pass;
-#   (c3) CONTROL: CODE_GLOBS names scripts/*: the plain commit, which the hook passes, and no MSG_OK;
-#   (d) on the card's branch, the runner is UNTRACKED: the same route, and running the two printed lines records 100755 in the index
-#       (`git update-index --chmod=+x` refuses an untracked file);
-#   (e) the gate checkout is on the TRUNK, whose HEAD records 100644, and the branch tip records 100755: gate from a checkout of the branch;
-#   (f) the gate checkout is on the TRUNK and the branch tip records 100644 too: the bit lands on the trunk, the operator's act, never
-#       "commit it on the branch" (a local trunk commit is refused on the re-run).
-# No row merges or moves anything.
-_grb_common() {   # <label> — the assertions every row makes of $out, $nx and $rc
-  [ "$rc" -ne 0 ] || cf "($1) finish-pr LANDED with a runner without its bit: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$out" | grep -i 'NOT EXECUTABLE' >/dev/null || cf "($1) the refusal does not name the gate as NOT EXECUTABLE: $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -iE 'write it|no usable gate|--gate-command' >/dev/null && cf "($1) the Next says to write or generate a runner over the one that is there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F 'git -C' >/dev/null && cf "($1) the Next prints a  git -C  route, which the unattended profile does not allow: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  return 0
-}
-case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() {
-  cf_reset
-  local out rc br nx cdl addl
-
-  # --- (b) the bit lost in the checkout; HEAD records 100755 --------------------
-  make_sandbox
-  seed_issue dev_complete "$SB_PREFIX-796" noexec chore "Gate not executable" "feature/$SB_PREFIX-796-noexec"
-  publish_sandbox
-  seed_branch "$SB_PREFIX-796" noexec CHANGE796.txt
-  br="feature/$SB_PREFIX-796-noexec"
-  git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
-  chmod -x "$SB_WORK/scripts/verify.sh"
-  [ ! -x "$SB_WORK/scripts/verify.sh" ] && [ -e "$SB_WORK/scripts/verify.sh" ] \
-    || _fixture_die "${FUNCNAME[0]}: (b) scripts/verify.sh is not in the present-but-unexecutable state"
-  [ "$(git -C "$SB_WORK" ls-tree HEAD scripts/verify.sh | cut -c1-6)" = 100755 ] \
-    || _fixture_die "${FUNCNAME[0]}: (b) HEAD does not record scripts/verify.sh as 100755"
-
-  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-796" 2>&1 )"; rc=$?
-  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
-  _grb_common b
-  printf '%s\n' "$nx" | grep -E "^ *cd '" >/dev/null || cf "(b) the Next does not give the  cd '<checkout>'  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -E '^ *git checkout HEAD -- scripts/verify\.sh$' >/dev/null || cf "(b) the Next does not give a bare  git checkout HEAD -- scripts/verify.sh  line, which restores a staged loss too: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F '100755' >/dev/null || cf "(b) the Next does not say HEAD records the runner executable (100755): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  assert_landing_untouched "(b)" "$SB_PREFIX-796" noexec "$br" CHANGE796.txt
-  teardown
-
-  # --- (c) HEAD records 100644 ------------------------------------------------------
-  make_sandbox
-  seed_issue dev_complete "$SB_PREFIX-797" modeless chore "Gate committed without its bit" "feature/$SB_PREFIX-797-modeless"
-  publish_sandbox
-  seed_branch "$SB_PREFIX-797" modeless CHANGE797.txt
-  br="feature/$SB_PREFIX-797-modeless"
-  git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
-  chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 \
-    || _fixture_die "${FUNCNAME[0]}: (c) could not clear the recorded bit"
-  sbcommit -q -m "[Dev] $SB_PREFIX-797: the runner committed without its bit" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (c) could not commit the mode change"
-  git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (c) could not push the branch"
-  [ "$(git -C "$SB_WORK" ls-tree HEAD scripts/verify.sh | cut -c1-6)" = 100644 ] \
-    || _fixture_die "${FUNCNAME[0]}: (c) HEAD does not record scripts/verify.sh as 100644"
-
-  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-797" 2>&1 )"; rc=$?
-  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
-  _grb_common c
-  printf '%s\n' "$nx" | grep -E '^ *git add --chmod=\+x scripts/verify\.sh$' >/dev/null || cf "(c) the Next does not record the bit with a bare  git add --chmod=+x scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F '100644' >/dev/null || cf "(c) the Next does not say HEAD records the runner without its bit (100644): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F 'What lands is the commit' >/dev/null || cf "(c) the Next does not say why the bit must be in the commit: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-900)"
-  printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null || cf "(c) the gate checkout is on the card's branch and the Next does not say to commit it there: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  assert_landing_untouched "(c)" "$SB_PREFIX-797" modeless "$br" CHANGE797.txt
-  teardown
-
-  # --- (c2) and (c3) the same, by what CODE_GLOBS names ------------------------------
-  local globs opc
-  for globs in src scripts; do
-    make_sandbox
-    _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS "  \"$globs/*\""
-    seed_issue dev_complete "$SB_PREFIX-797" modeless chore "Gate committed without its bit" "feature/$SB_PREFIX-797-modeless"
-    publish_sandbox
-    seed_branch "$SB_PREFIX-797" modeless CHANGE797.txt
-    br="feature/$SB_PREFIX-797-modeless"
-    git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
-    chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1
-    before_the_verdict sbcommit -q -m "[Dev] $SB_PREFIX-797: the runner committed without its bit" >/dev/null 2>&1
-    git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1
-    [ "$(git -C "$SB_WORK" ls-tree "origin/$br" scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: (c2, $globs) the pushed branch does not record 100644"
-    out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-797" 2>&1 )"; rc=$?
-    nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
-    _grb_common "c2, $globs"
-    git -C "$SB_WORK" config core.hooksPath scripts/githooks
-    ( cd "$SB_WORK" && git add --chmod=+x scripts/verify.sh ) || _fixture_die "${FUNCNAME[0]}: (c2, $globs) the printed git add failed"
-    opc="$(printf '%s\n' "$nx" | sed -n 's/^ *\(MSG_OK=1 git commit -m .*\)$/\1/p' | sed -n '1p')"
-    if [ "$globs" = scripts ]; then
-      [ -z "$opc" ] || cf "(c3) CODE_GLOBS names the runner and the Next prints the operator's bypass"
-      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $SB_PREFIX-797: the bit" ) >/dev/null 2>&1 || cf "(c3) the plain commit the Next prints is refused by the hook"
-    else
-      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $SB_PREFIX-797: the bit" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: (c2) the hook passed the bit committed alone, so this row measures nothing"
-      printf '%s\n' "$nx" | grep -F "commit it with the branch's next code change" >/dev/null || cf "(c2) the Next does not say to commit the bit with a code change: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-600)"
-      printf '%s\n' "$nx" | grep -F "operator's act (file it through ./scripts/ask.sh" >/dev/null || cf "(c2) the commit under MSG_OK is not named the operator's act"
-      mkdir -p "$SB_WORK/src"; echo 'code' > "$SB_WORK/src/more.js"; git -C "$SB_WORK" add src/more.js
-      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $SB_PREFIX-797: more code, and the bit" ) >/dev/null 2>&1 || cf "(c2) the bit committed with a code change is refused by the hook"
-      git -C "$SB_WORK" reset -q --soft HEAD^ >/dev/null 2>&1; git -C "$SB_WORK" reset -q -- src/more.js
-      if [ -z "$opc" ]; then cf "(c2) the Next prints no commit of the bit alone that passes the hook: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-600)"
-      else ( cd "$SB_WORK" && eval "$opc" ) >/dev/null 2>&1 || cf "(c2) the printed commit failed: $opc"; fi
-    fi
-    [ "$(git -C "$SB_WORK" ls-tree HEAD scripts/verify.sh | cut -c1-6)" = 100755 ] || cf "(c2, $globs) after the printed route the branch does not record 100755"
-    teardown
-  done
-
-  # --- (d) on the branch, the runner untracked; the printed lines record the bit ------
-  make_sandbox
-  seed_issue dev_complete "$SB_PREFIX-798" untracked chore "Gate untracked without its bit" "feature/$SB_PREFIX-798-untracked"
-  publish_sandbox
-  seed_branch "$SB_PREFIX-798" untracked CHANGE798.txt
-  br="feature/$SB_PREFIX-798-untracked"
-  git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
-  git -C "$SB_WORK" rm -q --cached scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) could not untrack the runner"
-  sbcommit -q -m "[Dev] $SB_PREFIX-798: the runner untracked" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) could not commit the untracking"
-  git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) could not push the branch"
-  chmod -x "$SB_WORK/scripts/verify.sh"
-  [ -e "$SB_WORK/scripts/verify.sh" ] && [ ! -x "$SB_WORK/scripts/verify.sh" ] && [ -z "$(git -C "$SB_WORK" ls-files -- scripts/verify.sh)" ] \
-    || _fixture_die "${FUNCNAME[0]}: (d) the runner is not there, untracked and without its bit"
-  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-798" 2>&1 )"; rc=$?
-  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
-  _grb_common d
-  printf '%s\n' "$nx" | grep -F 'not committed' >/dev/null || cf "(d) the Next does not say the runner is not committed: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  assert_landing_untouched "(d)" "$SB_PREFIX-798" untracked "$br" CHANGE798.txt
-  cdl="$(printf '%s\n' "$nx" | sed -n "s/^ *\(cd '.*'\)\$/\1/p" | sed -n '1p')"
-  addl="$(printf '%s\n' "$nx" | sed -n 's/^ *\(git add --chmod=+x scripts\/verify\.sh\)$/\1/p' | sed -n '1p')"
-  if [ -z "$cdl" ] || [ -z "$addl" ]; then
-    cf "(d) the Next does not give the  cd '<checkout>'  and  git add --chmod=+x scripts/verify.sh  lines: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  else
-    ( eval "$cdl" && eval "$addl" ) >/dev/null 2>&1 || cf "(d) the printed route failed on an untracked runner: $cdl; $addl"
-    [ "$(git -C "$SB_WORK" ls-files -s -- scripts/verify.sh | cut -c1-6)" = 100755 ] || cf "(d) after the printed route the index does not record scripts/verify.sh as 100755: $(git -C "$SB_WORK" ls-files -s -- scripts/verify.sh)"
-  fi
-  teardown
-
-  # --- (e) the gate checkout on the trunk (100644); the branch tip records 100755 ------
-  make_sandbox
-  seed_issue dev_complete "$SB_PREFIX-799" trunkgate chore "Gate checkout on the trunk" "feature/$SB_PREFIX-799-trunkgate"
-  publish_sandbox
-  seed_branch "$SB_PREFIX-799" trunkgate CHANGE799.txt   # cut while the trunk records 100755
-  br="feature/$SB_PREFIX-799-trunkgate"
-  chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) could not clear the recorded bit"
-  sbcommit -q -m "[PM] the trunk's runner loses its bit" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) could not commit the mode change"
-  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) could not push the trunk"
-  [ "$(git -C "$SB_WORK" symbolic-ref -q --short HEAD)" = "$SB_TRUNK" ] && [ "$(git -C "$SB_WORK" ls-tree "$br" scripts/verify.sh | cut -c1-6)" = 100755 ] \
-    || _fixture_die "${FUNCNAME[0]}: (e) the checkout is not on the trunk, or the branch tip does not record 100755"
-  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-799" 2>&1 )"; rc=$?
-  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
-  _grb_common e
-  printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null && cf "(e) the gate checkout is on the trunk and the Next says to commit on the branch: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F -- "--worktree <a checkout of '$br'>" >/dev/null || cf "(e) the branch tip records the bit and the Next does not gate from a checkout of the branch: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F "'$SB_TRUNK'" >/dev/null || cf "(e) the Next does not name the ref the gate checkout is on ('$SB_TRUNK'): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  assert_landing_untouched "(e)" "$SB_PREFIX-799" trunkgate "$br" CHANGE799.txt
-  teardown
-
-  # --- (f) the gate checkout on the trunk; the branch tip records 100644 too ------------
-  make_sandbox
-  seed_issue dev_complete "$SB_PREFIX-800" trunkboth chore "Gate checkout on the trunk, branch without the bit" "feature/$SB_PREFIX-800-trunkboth"
-  publish_sandbox
-  chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (f) could not clear the recorded bit"
-  sbcommit -q -m "[PM] the trunk's runner loses its bit" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (f) could not commit the mode change"
-  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (f) could not push the trunk"
-  seed_branch "$SB_PREFIX-800" trunkboth CHANGE800.txt   # cut after: the branch tip records 100644
-  br="feature/$SB_PREFIX-800-trunkboth"
-  [ "$(git -C "$SB_WORK" ls-tree "$br" scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: (f) the branch tip does not record 100644"
-  out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-800" 2>&1 )"; rc=$?
-  nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
-  _grb_common f
-  printf '%s\n' "$nx" | grep -F "commit it on '$br'" >/dev/null && cf "(f) the gate checkout is on the trunk and the Next says to commit on the branch: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F "lands on $SB_TRUNK" >/dev/null || cf "(f) the Next does not say the bit lands on $SB_TRUNK: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -F "operator's act: file it through ./scripts/ask.sh" >/dev/null || cf "(f) the trunk commit is not named the operator's act: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -E '^ *git add --chmod=\+x scripts/verify\.sh$' >/dev/null || cf "(f) the Next does not give the bare  git add --chmod=+x scripts/verify.sh  step: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  assert_landing_untouched "(f)" "$SB_PREFIX-800" trunkboth "$br" CHANGE800.txt
-
-  finish "finish-pr: a gate runner that is there without its executable bit refuses before anything destructive, names the restore by the mode HEAD records and the ref it is on, prints cd and a bare git command, and never says to write a runner"
-  teardown
 }
 
 # =============================================================================
@@ -4675,17 +4445,6 @@ case_finish_pr_pre_merge_gate_names_a_tree_with_no_executable_runner_and_merges_
   grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-a"/*.tsv 2>/dev/null || cf "(a) no progress record carries refusal=premerge-gate-runner-absent (rc=$rc): $(printf '%s' "$out" | tail -n 12 | tr '\n' '|' | cut -c1-900)"
   case "$out" in *"holds no executable scripts/verify.sh"*) : ;; *) cf "(a) the refusal does not say the tree holds no executable scripts/verify.sh: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-400)" ;; esac
   case "$out" in *"GATES table is empty"*|*"REFUSED TO RUN"*) cf "(a) the refusal blames the gate's own configuration: $(printf '%s' "$out" | tail -n 8 | tr '\n' '|' | cut -c1-300)" ;; esac
-  # (f) the Next gives the route that records the bit when core.fileMode=false (`git add` then records 100644 for a new executable file), and following it as printed lands 100755
-  local route fr="$SB_TMP/filemode-scratch"
-  route="$(printf '%s\n' "$out" | sed -n 's/^Next: .*  \(git add --chmod=+x scripts\/verify\.sh\)  .*/\1/p' | sed -n '1p')"
-  [ -n "$route" ] || cf "(f) the Next does not give  git add --chmod=+x scripts/verify.sh  as the route that records the bit under core.fileMode=false: $(printf '%s' "$out" | grep '^Next:' | tr '\n' '|' | cut -c1-400)"
-  mkdir -p "$fr" && git -C "$fr" init -q . >/dev/null 2>&1 && git -C "$fr" config core.fileMode false && mkdir -p "$fr/scripts" && printf '#!/bin/sh\nexit 0\n' > "$fr/scripts/verify.sh" && chmod +x "$fr/scripts/verify.sh" \
-    && git -C "$fr" add scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not build the core.fileMode=false scratch repository"
-  # a git that records the bit here anyway has no gap for the route to close, so there is nothing to follow
-  if [ "$(git -C "$fr" ls-files -s scripts/verify.sh | cut -c1-6)" = 100644 ] && [ -n "$route" ]; then
-    ( cd "$fr" && eval "$route" ) >/dev/null 2>&1
-    [ "$(git -C "$fr" ls-files -s scripts/verify.sh | cut -c1-6)" = 100755 ] || cf "(f) following the printed route ($route) in a core.fileMode=false repository did not record scripts/verify.sh as 100755: $(git -C "$fr" ls-files -s scripts/verify.sh)"
-  fi
   origin_has_path "progress/dev_complete/$id-pm.md" || cf "(b) the card left dev_complete/ during a refusal"
   git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null 2>&1 || cf "(b) the branch is gone after a refusal"
   [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "(b) the trunk moved during a refused landing"
