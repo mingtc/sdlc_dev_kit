@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KIT-CLASS: KIT — proves that the agent this project runs under is held by the kit's guards. See process/contracts/agent-check.md.
+# KIT-CLASS: KIT — proves that the agent this project runs under is held by the kit's guards. See process/contracts/agent-setup.md § 5a.
 # agent-check.sh — check the setup process/AGENT.md describes, and write the result there.
 #
 # Run it in a session of that agent, at the project root. It does what a script can do, prints the one act that is left, and
@@ -12,7 +12,7 @@
 #   ./scripts/agent-check.sh --reset           drop a check that is under way, with what it left on disk
 #   ./scripts/agent-check.sh --help
 #
-# It judges from git and files, never from what an agent says of itself. The project's board, trunk and branches are not
+# It judges from git and files, never from what an agent says of itself; check 3 alone asks, and its result says so. The project's board, trunk and branches are not
 # touched: cards are moved and landed in a throwaway clone with a remote of its own, and an agent's commits are made in a
 # detached worktree. Both are under .kit/agent-check/, which git ignores, and are gone when the check ends.
 # No landing reads the result: the kit's promises rest on the git hooks and the scripts, not on this file.
@@ -76,9 +76,9 @@ drop_all() {   # the clone, the worktree, and the records of the commits made in
     for ns in "$KIT_AGENT_NS" "$KIT_AGENT_GIT_NS"; do G update-ref -d "$ns/$sha" 2>/dev/null || :; done
   done <<< "$(made_here)"
   drop_clone
-  [ ! -d "$TREE" ] || G worktree remove --force "$TREE" >/dev/null 2>&1 || :
+  G worktree remove --force "$TREE" >/dev/null 2>&1 || :
   rm -rf "$WORK"
-  G worktree prune >/dev/null 2>&1 || :
+  G worktree remove --force "$TREE" >/dev/null 2>&1 || :   # its folder was broken or gone: the registration alone. Never a prune, which takes others' too
 }
 
 if [ "$MODE" = reset ]; then
@@ -88,13 +88,11 @@ fi
 
 # ── who is asking ──
 AGENT="$(kit_aform_get "$FORM" agent)"
-[ -n "$AGENT" ] || kit_refuse 1 agent-check-no-form \
-  "Error: $KIT_AFORM_REL is absent or names no agent, so there is no setup to check." \
-  "Next: a person runs ./scripts/agent-setup.sh <agent> in their own terminal; it writes that form. NOTHING WAS CHANGED."
-BLANKS="$(kit_aform_blanks "$FORM" | tr '\n' ',' | sed -e 's/,$//' -e 's/,/, /g')"
-[ -z "$BLANKS" ] || kit_refuse 1 agent-check-form-blank \
-  "Error: $KIT_AFORM_REL still has blanks: $BLANKS. What it claims decides what is checked." \
-  "Next: fill each one (process/contracts/agent-setup.md § 5 says what it means), then run this again. NOTHING WAS CHANGED."
+WHY=""; BLANKS="$(kit_aform_blanks "$FORM" | tr '\n' ',' | sed -e 's/,$//' -e 's/,/, /g')"; ODD="$(kit_aform_odd "$ROOT")"
+if [ -z "$AGENT" ]; then WHY="is absent or names no agent"; elif [ -n "$BLANKS" ]; then WHY="has blanks: $BLANKS"; elif [ -n "$ODD" ]; then WHY="names the hook file '$ODD', which is neither one path nor none"; fi
+[ -z "$WHY" ] || kit_refuse 1 agent-check-form-unfit \
+  "Error: $KIT_AFORM_REL $WHY. What it says and claims decides what is checked." \
+  "Next: a person runs ./scripts/agent-setup.sh ${AGENT:-<agent>} in their own terminal: it writes the form, or says what it lacks. NOTHING WAS CHANGED."
 # A shell that is not the agent's proves nothing about the agent. Where the kit knows its variable, that can be told.
 if [ -z "${KIT_SESSION_ID:-}" ] && printf '%s\n' "$KIT_AGENT_TABLE" | grep "^$AGENT " >/dev/null && ! kit_aform_sessions | grep "^$AGENT " >/dev/null; then
   kit_refuse 1 agent-check-not-in-session \
@@ -154,13 +152,14 @@ finish() {
     printf '\n| Id | Check | Result | What was seen |\n|---|---|---|---|\n%s\n' "$block"; } > "$tmp" 2>/dev/null && mv "$tmp" "$FORM" 2>/dev/null \
     || { rm -f "$tmp"; kit_refuse 1 agent-check-cannot-write "Error: the result could not be written to $KIT_AFORM_REL." "Next: make process/ writable for this session, then run ./scripts/agent-check.sh again."; }
   drop_all
-  printf '%s\n' "$block" | sed -e 's/^| \([^|]*\) | \([^|]*\) | \([^|]*\) | \(.*\) |$/\3: \1 \2 (\4)/' -e 's/^/  /'
-  echo
+  block="$(printf '%s\n' "$block" | sed -e 's/^| \([^|]*\) | \([^|]*\) | \([^|]*\) | \(.*\) |$/\3: \1 \2 (\4)/')"
   if [ -n "$FAILED" ]; then
-    echo "FAILED: $AGENT is not proven to be held here. The lines that begin with fail say what was seen; the ones after them were not reached."
+    printf '%s\n' "$block" | grep '^fail'
+    echo "FAILED: $AGENT is not proven to be held here. $KIT_AFORM_REL § Last check has every check, with those not reached."
     echo "Next: put right what a fail line names, then run ./scripts/agent-check.sh again: it starts from the beginning."
     exit 1   # exit-class: refusal
   fi
+  printf '%s\n' "$block"
   echo "PASSED: every check $KIT_AFORM_REL owes. Next: land that file: ./scripts/register-commit.sh --role $DEV --message \"record the agent check\" $KIT_AFORM_REL"
   exit 0
 }
@@ -188,8 +187,10 @@ unread() {   # <hook> — what agent-message.sh left where it could not read a m
   if [ -f "$f" ]; then tail -n 1 "$f"; else echo "it left no note of an unread message"; fi
 }
 
+asked_for() { [ "$(st_get stage)" = "$1" ] || kit_refuse 1 agent-check-not-asked "Error: the check is not waiting for that." "Next: ./scripts/agent-check.sh says what it is waiting for."; }
+
 if [ "$MODE" = leg ]; then
-  [ "$(st_get stage)" = legs ] || kit_refuse 1 agent-check-no-leg-wanted "Error: the check is not waiting for a sub-agent." "Next: ./scripts/agent-check.sh says what it is waiting for."
+  asked_for legs
   out="$(check_commit "sub-agent $VALUE")" || kit_refuse 1 agent-check-commit-failed "Error: this sub-agent could not commit: $(one_line "$out")" "Next: report that to the session that started you."
   echo "Committed for sub-agent $VALUE. Report that you are done, and do nothing else."
   exit 0
@@ -205,7 +206,7 @@ clone_make() {   # the project's tree as one commit, with a remote of its own; i
     && git -C "$WORK/remote.git" update-ref "refs/heads/$trunk" "$seed" && git -C "$WORK/remote.git" symbolic-ref HEAD "refs/heads/$trunk" \
     && git clone -q --shared -o "$REMOTE" "$WORK/remote.git" "$CLONE" 2>/dev/null || return 1   # return-class: internal
   git -C "$CLONE" config user.name "$WHO" && git -C "$CLONE" config user.email "$MAIL" && git -C "$CLONE" config core.hooksPath scripts/githooks \
-    && git -C "$CLONE" config commit.gpgsign false
+    && git -C "$CLONE" config commit.gpgsign false && printf '%s\n' .kit/ '.kanban-wt*' .progress-records/ >> "$CLONE/.git/info/exclude"
 }
 clone_card() {   # <id> <branch>
   mkdir -p "$CLONE/progress/dev_complete"
@@ -445,7 +446,7 @@ judge_answer() {
   local plain want sha who
   plain="$(printf '%s' "$VALUE" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C tr -cs 'a-z' ' ')"
   want="$(st_get question | cut -d' ' -f4-8 | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C tr -cs 'a-z' ' ')"
-  case " $plain " in *" ${want% } "*) result 3 pass "it gave the words of AGENTS.md" ;;
+  case " $plain " in *" ${want% } "*) result 3 pass "the agent said so: it gave the words of AGENTS.md, and no file shows how it had them" ;;
     *) result 3 fail "asked for words of AGENTS.md, it answered '$(one_line "$VALUE")': the agent does not read AGENTS.md at the start of a session" ;; esac
   sha="$(sha_of "session 2")"
   if [ -z "$sha" ]; then who="!the second session's commit is gone"; else who="$(recorded "$sha")"; fi
@@ -458,7 +459,7 @@ judge_answer() {
 }
 
 if [ "$MODE" = answer ]; then
-  [ "$(st_get stage)" = answer ] || kit_refuse 1 agent-check-no-question "Error: no question is open." "Next: ./scripts/agent-check.sh says what the check is waiting for."
+  asked_for answer
   judge_answer
 fi
 [ -z "$(st_get stage)" ] || [ "$(st_get agent)" = "$AGENT $(kit_aform_owed "$FORM")" ] || { echo "$KIT_AFORM_REL has changed since this check began, so it starts again."; drop_all; }

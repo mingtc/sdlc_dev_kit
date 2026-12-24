@@ -140,4 +140,5 @@ if ! kit_aform_known "$AGENT" && [ -f "$FORM" ] && [ "$(kit_aform_get "$FORM" ag
 fi
 printf '\nWhat you must still do:\n'
 kit_aform_after "$ROOT" "$AGENT" | sed 's/^/  /'
+echo "  Then have a session of $AGENT run ./scripts/agent-check.sh: it shows whether the hooks hold that agent, and writes the result in the form."
 [ -n "$PRINT" ] || [ ${#WRITE[@]} -eq 0 ] || echo "  Then commit ${WRITE[*]}."

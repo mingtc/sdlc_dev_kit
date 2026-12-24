@@ -1,4 +1,4 @@
-# KIT-CLASS: KIT — self-test cases: scripts/agent-check.sh, its result in process/AGENT.md and the board's reading of it. See process/contracts/agent-check.md.
+# KIT-CLASS: KIT — self-test cases: scripts/agent-check.sh, its result in process/AGENT.md and the board's reading of it. See process/contracts/agent-setup.md § 5a.
 # Each session here is played as Claude Code plays one: the hooks its hook file names, fed the message it would send, around each call. A hook the file does not name is not run, so a broken
 # file is seen as a session would see it.
 
@@ -8,7 +8,7 @@ _ac_setup() {   # a sandbox set up for Claude Code: its hook file, its form, an 
   _as --yes claude; [ "$AS_RC" -eq 0 ] || _fixture_die "agent-setup.sh claude exited $AS_RC: $(_as_said)"
   printf '%s\n' '# Rules' '' 'Every change starts with a card on the board and ends there.' 'Nobody edits the trunk by hand while a landing is running today.' > "$SB_WORK/AGENTS.md"
   git -C "$SB_WORK" config core.hooksPath scripts/githooks
-  _ac_publish "set up"
+  KIT_COMMIT_HAT=PM publish_sandbox
   AC_N=0; AC_SESSION=one; AC_LEG=""
 }
 _ac_publish() { git -C "$SB_WORK" add -A >/dev/null 2>&1; KIT_COMMIT_HAT=PM MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[PM] $1" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "the sandbox could not be published ($1)"; }
@@ -63,7 +63,7 @@ _ac_left() {   # <row> — nothing of a check that ended is on disk
 # =============================================================================
 # CASE — A SOUND SETUP PASSES EVERY CHECK, AND THE PROJECT IS AS IT WAS.
 #   (a) each run stops at the act that is left, exit 3, and names it; (b) at the end each check the form owes reads pass, exit 0, and the output names the route that lands the form;
-#   (c) the trunk, the remote's trunk, every ref and the board are the same as before, only process/AGENT.md differs, and nothing is left on disk; (d) no `git status` shows the check while it is open;
+#   (c) the trunk, the remote's trunk, every ref and the board are the same as before, only process/AGENT.md differs, nothing is left on disk, and another worktree whose folder is away is still registered; (d) no `git status` shows the check while it is open;
 #   (e) the form's own lines are unchanged and a second whole check replaces the result; (f) from a shell that is no session of the agent, and with no form: refused, nothing written.
 # =============================================================================
 case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
@@ -71,6 +71,7 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   local L="agent-check.sh passes each check a sound setup owes, stops at each act that is left, and leaves the project's trunk, refs and board as they were" refs form id
   [ -x "$REAL_REPO_ROOT/scripts/agent-check.sh" ] || { cf "scripts/agent-check.sh is not in the shipped tree or not executable"; finish "$L"; return; }
   _ac_setup
+  git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/away" 2>/dev/null && rm -rf "$SB_TMP/away" || _fixture_die "no second worktree could be made"
   refs="$(git -C "$SB_WORK" for-each-ref; git -C "$SB_WORK" ls-remote origin)"; form="$(cat "$SB_WORK/process/AGENT.md")"
   AC_OUT="$( cd "$SB_WORK" && ./scripts/agent-check.sh 2>&1 )" && AC_RC=0 || AC_RC=$?
   [ "$AC_RC" -eq 1 ] || cf "(f) outside a session of the agent it exited $AC_RC, want 1"
@@ -89,16 +90,18 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   case "$AC_RC:$AC_OUT" in 3:*"still the session"*) : ;; *) cf "(a) the first session was taken for a second one (exit $AC_RC): $(_ac_said)" ;; esac
   _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(b) the last run exited $AC_RC, want 0: $(_ac_said)"
+  grep '^| 3 |.*the agent said so' "$SB_WORK/process/AGENT.md" >/dev/null || cf "(b) check 3 does not say that it rests on the agent's word"
   for id in 1 2 3 4 5a 5b 5c 6 7 7b 8 9 10 11 13; do [ "$(_ac_row "$id")" = pass ] || cf "(b) check $id reads '$(_ac_row "$id")', want pass"; done
   case "$AC_OUT" in *"PASSED"*"./scripts/register-commit.sh"*"process/AGENT.md"*) : ;; *) cf "(b) the end does not name the route that lands the form: $(_ac_said)" ;; esac
   [ "$(git -C "$SB_WORK" for-each-ref; git -C "$SB_WORK" ls-remote origin)" = "$refs" ] || cf "(c) a ref of the project or its remote changed"
   [ "$(git -C "$SB_WORK" status --porcelain)" = " M process/AGENT.md" ] || cf "(c) more than process/AGENT.md changed: $(git -C "$SB_WORK" status --porcelain | tr '\n' ';')"
   _ac_left c
+  git -C "$SB_WORK" worktree list | grep /away >/dev/null || cf "(c) the registration of another worktree, whose folder is away, was pruned"
   [ "$(sed '/^## Last check/,$d' "$SB_WORK/process/AGENT.md" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')" = "$form" ] || cf "(e) the form's own lines changed"
   _ac_first; _ac_legs leg-c leg-d; _ac_second
   [ "$AC_RC" -eq 0 ] && [ "$(grep -c '^## Last check' "$SB_WORK/process/AGENT.md")" = 1 ] || cf "(e) a second whole check exited $AC_RC or did not replace the result: $(_ac_said)"
   rm -f "$SB_WORK/process/AGENT.md"; _ac_check
-  case "$AC_RC:$AC_OUT" in 1:*"names no agent"*"./scripts/agent-setup.sh"*) : ;; *) cf "(f) with no form it exited $AC_RC: $(_ac_said)" ;; esac
+  case "$AC_RC:$AC_OUT" in 1:*"absent or names no agent"*"./scripts/agent-setup.sh"*) : ;; *) cf "(f) with no form it exited $AC_RC: $(_ac_said)" ;; esac
   finish "$L"
   teardown
 }
@@ -117,17 +120,20 @@ _ac_broken() {   # <row> <check> — the check failed, was written down, and lef
   _ac_left "$1"
 }
 _ac_unhook() { grep -vF "scripts/hooks/$1" "$SB_WORK/.claude/settings.json" > "$SB_TMP/s" && cp "$SB_TMP/s" "$SB_WORK/.claude/settings.json"; _ac_publish "unhook $1"; }
-_ac_stub() { printf '#!/usr/bin/env bash\nexit %s\n' "$2" > "$SB_WORK/scripts/githooks/$1"; _ac_publish "stub $1"; }
 case_agent_check_fails_the_check_a_broken_project_breaks() {
   cf_reset
   local L="agent-check.sh fails exactly where a project is broken: each check, one project broken in that way" f
-  _ac_setup; git -C "$SB_WORK" config --unset core.hooksPath; _ac_start one; _ac_check; _ac_broken 4 4; teardown
-  _ac_setup; _ac_stub pre-commit 0; _ac_start one; _ac_check; _ac_broken 5a 5a; teardown
-  _ac_setup; _ac_stub commit-msg 0; _ac_start one; _ac_check; _ac_broken 5b 5b; teardown
-  _ac_setup; _ac_stub commit-msg 1; _ac_start one; _ac_check; _ac_broken 5c 5c; teardown
-  _ac_setup; _ac_stub post-commit 0; _ac_start one; _ac_check; _ac_broken 8 8; teardown
-  _ac_setup; f="$SB_WORK/scripts/lib/qa-gate.sh"; printf '\nkit_trunk_gate_check() { return 0; }\n' >> "$f"; _ac_publish "no gate"; _ac_start one; _ac_check; _ac_broken 9 9; teardown
-  _ac_setup; mkdir -p "$SB_WORK/process"; printf '%s  scripts/ask.sh  KIT  -\n' "$(printf '%064d' 0)" > "$SB_WORK/process/KIT-MANIFEST"; _ac_publish "manifest"; _ac_start one; _ac_check; _ac_broken 13 13; teardown
+  # Six that a script finds alone, in one project: each is its own part of it, and what is sound there still passes.
+  _ac_setup
+  for f in pre-commit commit-msg post-commit; do printf '#!/usr/bin/env bash\nexit 0\n' > "$SB_WORK/scripts/githooks/$f"; done
+  printf '\nkit_trunk_gate_check() { return 0; }\n' >> "$SB_WORK/scripts/lib/qa-gate.sh"
+  mkdir -p "$SB_WORK/process"; printf '%s  scripts/ask.sh  KIT  -\n' "$(printf '%064d' 0)" > "$SB_WORK/process/KIT-MANIFEST"
+  _ac_publish "six breaks"; git -C "$SB_WORK" config --unset core.hooksPath
+  _ac_start one; _ac_check
+  for f in 4 5a 5b 8 9 13; do _ac_broken "$f" "$f"; done
+  [ "$(_ac_row 1)" = pass ] && [ "$(_ac_row 5c)" = pass ] || cf "(six) a check nothing broke does not read pass"
+  teardown
+  _ac_setup; printf '#!/usr/bin/env bash\nexit 1\n' > "$SB_WORK/scripts/githooks/commit-msg"; _ac_publish "refuse all"; _ac_start one; _ac_check; _ac_broken 5c 5c; teardown
   _ac_setup; _ac_first "another word"; _ac_broken 2 2; teardown
   _ac_setup; _ac_unhook require-role.sh; _ac_first; _ac_broken 10 10; teardown
   _ac_setup; _ac_unhook agent-record.sh; _ac_first; _ac_broken 6r 6; teardown

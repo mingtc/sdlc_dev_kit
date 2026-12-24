@@ -73,11 +73,10 @@ self-check**. (The agent's hooks are wired by default, unless you pass `--no-hoo
 interactive session shows one. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
 
 **`--gate-command` is for this run only, and that matters HERE because of the order of operations.**
-There is no resume path (a re-run refuses, above), so a project extracting an existing tool — which may
-not have settled its gate command by the time it stamps — cannot come back for the flag later. **Omit
-it and declare your gates by hand in `scripts/verify.sh`'s `GATES` table instead.** That is a
-supported route and not a fallback: what the landing gate requires is an **executable, committed gate
-runner**, never that the initializer wrote it. What you must not do is skip both — the shipped frame
+A re-run refuses (above), so a project that has not settled its gate command when it stamps cannot come
+back for the flag later. **Omit it and declare your gates by hand in `scripts/verify.sh`'s `GATES` table
+instead.** The landing gate requires an **executable, committed gate runner**, whoever wrote it.
+What you must not do is skip both — the shipped frame
 ships with an empty table that **refuses to run**, and the landing gate refuses to land without a
 runner that does.
 *(Authority: [`contracts/initializer.md`](contracts/initializer.md) — *configure, then prove*;
@@ -221,6 +220,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
 ## Day one is done when
 
 - `./scripts/check-board.sh` (or your stack's drift report) is **clean**;
+- **`./scripts/agent-check.sh` has passed**, run in two sessions of your agent; `process/AGENT.md` holds the result;
 - `process/KIT-FEEDBACK.md` **exists, and is empty rather than fabricated**: it was copied from
   the skeleton at step 4, its About block written by hand. By the close it holds only what day one found, nothing written
   to fill it.

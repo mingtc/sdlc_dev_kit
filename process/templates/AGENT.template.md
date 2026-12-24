@@ -7,8 +7,8 @@
 # The agent this project runs under
 
 Facts about one agent, for a person and for the kit's scripts. No rule and no gate is here, and no model: those are in
-[`MODELS.md`](MODELS.md). A line is `- <name>: <value>` on one line; the scripts read `agent` and `hook file`. What each
-line means: [`contracts/agent-setup.md`](contracts/agent-setup.md) § 5.
+[`MODELS.md`](MODELS.md). A line is `- <name>: <value>` on one line; the scripts read `agent`, `hook file`,
+`sub-agents` and `hooks claimed`, and `./scripts/agent-check.sh` writes its result below. What each line means: [`contracts/agent-setup.md`](contracts/agent-setup.md) § 5.
 
 - agent: <the name you give ./scripts/agent-setup.sh>
 - checked with: <the version, how it was checked, and when>

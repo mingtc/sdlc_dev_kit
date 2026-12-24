@@ -24,7 +24,7 @@
 #   (g) graduation — has day one finished, a `hooks: off` line while the agent's hook file (process/AGENT.md names it; Claude Code's with no form) wires none of the kit's, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
-#       exist (advisory);
+#       exist (advisory), and whether scripts/agent-check.sh has passed for the agent the form names (no form, no finding);
 #   (h) generated-trailer scan of the same commits as (e), acknowledged ones listed the same way;
 #   (i) blocks:/blocked_by: symmetry (advisory here; a landing refuses a finding it introduces);
 #   (j) downtime-queue claim drift (advisory);

@@ -47,7 +47,7 @@ about counting).
 | The configuration seam | [config-seam.md](config-seam.md) | one definition per adopter value |
 | The initializer | [initializer.md](initializer.md) | configure, then **prove** |
 | The role gate | [role-gate.md](role-gate.md) | declare the hat before mutating |
-| The agent's wiring | [agent-setup.md](agent-setup.md) | one agent's hook files and its form, written by one command |
+| The agent's wiring | [agent-setup.md](agent-setup.md) | one agent's hook files and its form, written by one command and proven by another |
 | The process self-test harness | [self-test-harness.md](self-test-harness.md) | the tools tested in a sandbox (MIXED — kit half only) |
 | The acceptance tier | [acceptance-tier.md](acceptance-tier.md) | which tests pin the PRODUCT — **non-travelling reference** |
 | Retention completeness | [retention-completeness.md](retention-completeness.md) | a deletion under the retained area requires a same-change ledger row — **non-travelling reference** |
