@@ -3796,6 +3796,7 @@ case_finish_pr_stacked_branch_squashed_base_refuses() {
   # Either spelling is taken, so the STALE row below, not this pattern, decides where it rebases onto.
   rebase_cmd="$(printf '%s\n' "$out" | grep -oE "(git fetch origin && )?git rebase --onto [^ ]+ [0-9a-f]+ 'feature/$SB_PREFIX-821-b'" | head -1)"
   [ -n "$rebase_cmd" ] || cf "(red) refusal does not print a git rebase --onto step naming the branch: $out"
+  printf '%s\n' "$out" | grep "^Next: .*QA then reads .* commits its verdict again" >/dev/null || cf "(red) the Next does not say that QA reads the rebased branch before the landing is re-run: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-822-bstacked.md" \
     && cf "(red) NOTHING WAS CHANGED was violated — the issue advanced anyway"
 
