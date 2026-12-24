@@ -159,7 +159,7 @@ git branch -D <feature-branch>
 ### Step 6: Cleanup Workspace
 
 **Only runs for Option 3 (Discard).** Options 1 and 2 always preserve the worktree — option 1
-because the reviewer needs the branch checked out to land it, option 2 because the work is not
+because the reviewer needs the branch checked out to review it, option 2 because the work is not
 finished.
 
 ```bash

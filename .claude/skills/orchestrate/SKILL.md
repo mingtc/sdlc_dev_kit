@@ -34,8 +34,8 @@ fresh-eyes rule, the sub-issue rule, the confidence rubric, and what stays human
    flag with `printenv KIT_UNATTENDED`, as its own call. Ignore `done/`, `declined/` and `history/`: none holds work you can pick up (declining is PM's call, not yours). One command per call: an
    unattended profile refuses a joined call whole when any part is not allowed.
 2. Resolve the issue set: bare `/orchestrate` → study the board and pick the runnable set
-   yourself; with args → that set. Each must already exist in `progress/todo/` (PM-created
-   feature/spike/chore, or QA-filed bug) and be unblocked (`blocked_by` all landed).
+   yourself; with args → that set. Each must already exist in `progress/todo/` or,
+   freed by an answer, in the folder it came from, and be unblocked (`blocked_by` all landed).
    **Never create top-level issue ids** — that stream belongs to PM and QA. Drop or flag
    anything not ready. An answered, unreconciled question comes first: `./scripts/check-board.sh`
    lists them, each is ready work, and you dispatch the PM-hat leg for it before the set above,
@@ -64,7 +64,7 @@ brief; wait for it; read its report and the card. With no sub-agents, or where
 `process/AGENT.md` says "one session per role", start a separate session in a worktree of its own
 (`git worktree add --detach <path> <remote>/<trunk>`): in your checkout it would clear your hat.
 
-Dispatch one planning leg per issue. Each:
+Dispatch one planning leg per issue above TIER 1. Each:
 
 - reads the issue AC, the PRD stories, the relevant code, and precedent plans for house style;
 - invokes the project's planning discipline (`writing-plans`-shaped, TDD-sliced output);
@@ -98,7 +98,7 @@ A Dev, QA or park-review leg's brief is
 [`process/templates/leg-brief.template.md`](../../../process/templates/leg-brief.template.md) § The
 message, filled; the leg reads the rest. A planning leg's is Step 1's list, a PM-hat leg's the role doc's
 four acts, each with the template's § Every leg. Name the model and effort of a leg whose worker type pins
-none, from its class's ladder row: left out, the leg takes yours.
+none, from its class's ladder row (a planning leg's is Dev's): left out, the leg takes yours.
 
 **Nothing but you enforces this step**: the one fix round, the review of a park, the shape of a reply,
 the halt, the skip behind a parked card, one outcome for every issue dispatched, and whether a PASS
@@ -118,7 +118,7 @@ Per issue:
 2. Dev (role doc § Dev-phase execution) — isolate (a worktree, or a plain work branch in
    the main checkout for a single tightly-coupled slice), confirm a green baseline, then:
    single coupled slice → one scoped leg, locked to the touched files; multi-slice plan →
-   `subagent-driven-development` with TDD inside each task. The leg pushes the branch and moves the
+   `subagent-driven-development` with TDD inside each task. The leg (of several, the last) pushes the branch and moves the
    card (`dev.md` steps 12-13) and merges nothing. When it returns, verify before you dispatch QA:
    re-run at least the changed-area tests and read the diff yourself; never relay a self-report. What
    you will not send on goes back to a Dev leg. Honor the worktree/trunk split (role doc § Worktree /
@@ -288,7 +288,7 @@ settings edit made mid-session, any other harness.
 
 ## Scaling notes
 
-- N=1 → one planning leg and one issue. N>1 → serial, merge-before-next. No run has parallel waves.
+- N=1 → one issue. N>1 → serial, merge-before-next. No run has parallel waves.
 - A leg cannot pause for human input: that is *why* GATE A sits between the two phases, and why an
   uncertain QA verdict parks-and-reports instead of blocking.
 - Provisioning each worker (model + effort): the rigor-tier ladder ([`process/doctrine/rigor-tiers.md`](../../../process/doctrine/rigor-tiers.md)) and [`orchestrator.md`](../../roles/orchestrator.md) § "Model & effort contract" (the contract, the standing riders, the leaf clause, the two escalation mechanisms; the ladder's rows are in [`process/MODELS.md`](../../../process/MODELS.md)); this skill states no provisioning policy of its own.

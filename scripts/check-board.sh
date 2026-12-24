@@ -1962,14 +1962,14 @@ else
   # (g2c) CODE_GLOBS / TEST_GLOBS, in scripts/config.sh — read by lib/glob-array.sh's kit_glob_array,
   # the reader the ablation check in scripts/lib/qa-gate.sh uses too (its header says what it reads):
   # never a second, divergent reader of the same array. Both ship EMPTY ON PURPOSE —
-  # config.sh's own comment says so — and empty means UNDECLARED to both consumers, which means
+  # lib/config-lib.sh says so — and empty means UNDECLARED to both consumers, which means
   # UNENFORCED, not "this project has no code/tests". That is exactly the gap this member closes:
   # nothing before this arm told the adopter the seam exists, so an empty array read as silence.
   #
   # DELIBERATELY EMPTY: an adopter who has decided (not merely not-yet-decided) that a seam stays
   # empty says so with a `# DECLARED EMPTY —` comment line inside that array's parens — the one
-  # mechanical form, the same shape for both arrays, documented once beside them in config.sh. A
-  # declaring line still reads config.sh's rule (empty means unenforced); it only stops THIS arm
+  # mechanical form, the same shape for both arrays, documented once in lib/config-lib.sh. A
+  # declaring line still reads that file's rule (empty means unenforced); it only stops THIS arm
   # from reporting the emptiness as an oversight.
   g_cfg="$CB_TREE/scripts/config.sh"
   if [ -n "$CB_GLOB_LIB_ERR" ]; then

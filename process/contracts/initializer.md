@@ -193,7 +193,7 @@ reimplementation may leave it to `unzip`), creating a remote, or choosing the pr
 > One implementation, not the definition.
 
 - `scripts/kit-init.sh` — KIT-CLASS: KIT. Configure, create the board, wire the attribution
-  guard, write the ignore entries, commit and publish, then the placeholder-free self-check.
+  guard, write the ignore entries, commit and publish, then the self-check.
 - [`../EXTRACTION.md`](../EXTRACTION.md) § 1.3 — the precondition table it performs, which doubles
   as the manual fallback for an adopter reimplementing it.
 - Note for a reimplementer: given a gate command, that script **fills** the shipped gate runner's

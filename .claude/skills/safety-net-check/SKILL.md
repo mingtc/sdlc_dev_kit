@@ -127,7 +127,7 @@ For each gap on Option A:
 
 > **Why land them first, rather than inside the refactor branch?** The characterization tests are part of the safety net, not the refactor itself. If the refactor is abandoned, the characterization tests stay — they're free behavior documentation. They also need to exist before Dev creates the refactor branch so that Dev can see green-on-baseline.
 
-**Then tag the baseline.** Do it last, when every test above is on the trunk; with no gap to fill, do it now. If the run is red, stop as in Phase 1:
+**Then tag the baseline**, and push the tag if a remote exists. Do it last, when every test above is on the trunk; with no gap to fill, do it now. If the run is red, stop as in Phase 1:
 
 ```
 git switch <trunk>
