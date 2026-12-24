@@ -66,7 +66,8 @@ Some sheets there are not about a script at all — read each one's § 6 for the
 [`contracts/acceptance-tier.md`](contracts/acceptance-tier.md) — **the acceptance (conformance)
 tier**. Its reference implementation is deliberately **non-travelling** (one test runner's marker), so its
 invariants and its floor-guard assertions — non-empty selection, a count at or above a declared floor,
-selection-neutrality — are the whole of what an adopter owes.
+selection-neutrality — are the whole of what an adopter owes. It answers *which tests pin the product rather
+than this implementation*.
 
 ---
 
@@ -975,7 +976,6 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`negative-claims.md`](doctrine/negative-claims.md) | **Enumerate the attempts, or say "unmeasured"** — a shipped *cannot / impossible / not supported / does not exist* lists the forms actually tried; a claim names the route that produced it, and a **second route** is owed where it is load-bearing. | The implementer role doc's *Definition of Done* and the reviewer role doc's cross-cut checks |
 | [`commit-hygiene.md`](doctrine/commit-hygiene.md) | What a commit owes beyond its content: no generated co-author trailers, a role-prefixed subject enforced at write time, hand the commit then read `git status -sb`, never end a landing on an unpushed looks-pushed state, and — where a change's operands straddle the two commit lanes — the gate's unit is the **set**, not the file. | § Branching and role attribution |
 | [`model-provisioning.md`](doctrine/model-provisioning.md) | How a dispatched worker is provisioned (model + effort per work class), the leaf rule (a worker does not spawn workers), and the rule that a ladder is only real where a harness knob exists. | The role docs that carry a *"Model & effort contract"* section |
-| [`conformance-tier.md`](doctrine/conformance-tier.md) | **Which tests pin the PRODUCT rather than this implementation** — one question (*"if this fails after a rewrite, is the product wrong, or merely different?"*), sorted into tiers, marked by whoever writes the test. | Here |
 | `calibration.md` (`rituals` *pack*) | **The two available rituals that measure the kit's own claims** — a regeneration spike and a seed acceptance test; the **findings list is the deliverable**. Available, never an obligation. | § The measurement rituals |
 | [`retention.md`](doctrine/retention.md) | **Park beats delete, and the one narrow class that may be retired** — a SPENT, unreferenced prose document, ledgered under a contract of named fields and verified by a retirement-QA leg that runs the fetch-back. | The project doc's § Retained evidence |
 | [`staleness.md`](doctrine/staleness.md) | **Retirement is paid by the change that causes it** — each trigger owed in the same commit as its cause, never a sweep; the stamp fields a retirement carries; "derive, date, or do not state" for numbers in prose; **one home per rule** — a rule stated in prose is a list in prose, so every other surface cites or derives it. | The implementer role doc's *Definition of Done* |

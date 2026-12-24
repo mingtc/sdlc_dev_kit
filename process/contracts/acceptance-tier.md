@@ -7,6 +7,16 @@ To keep a standing, countable answer to *"which of our tests would still have to
 product were built again from its own documents?"* — so that the claim *the corpus is sufficient*
 can be **measured** instead of believed.
 
+*Built again from its own documents* means: a competent implementer is handed what
+[`../../requirements/CORPUS.md`](../../requirements/CORPUS.md) lists and nothing else, and writes the
+product again. A member is also called a **conformance** test, and every other test a **regression**
+test: it pins this implementation, which a rewrite may change.
+
+**It is worth marking even if nobody ever rebuilds anything.** Asking the question of a test family is
+the cheapest way to learn whether the family tests anything a consumer would notice. A family that
+cannot answer it is usually pinning an internal that was never a promise, and it will fight every
+refactor for no consumer's benefit.
+
 ## 2. HARD INVARIANTS
 
 - **A TIER MEMBER MUST SURVIVE A REWRITE FROM THE CORPUS.** The single question that decides
@@ -20,7 +30,8 @@ can be **measured** instead of believed.
   built to expose.
 - **THE TIER IS A LENS, NEVER A GATE.** No gate, release ritual or routine run may select on
   membership, and nothing may run **less** of the suite because the tier exists. It adds a way to
-  ask a question of the suite, never a way to shrink it.
+  ask a question of the suite, never a way to shrink it. It is no quality ranking either, and no
+  permission to delete, merge or rewrite a test: a regression test can be the most valuable one you have.
   *Why:* the moment membership decides what runs, every author is under pressure to mark for speed
   rather than for truth, and the answer stops meaning anything.
 - **MEMBERSHIP IS DECIDED AT WRITE TIME, BY WHOEVER WRITES THE TEST.** Never by a later
@@ -48,6 +59,10 @@ can be **measured** instead of believed.
   time.
   *Why:* with no path to remove it, a face-wrong mark stays in the selection for good. The floor guard
   sees the set shrink, but nothing sees it fill with noise.
+- **ONE MARK, ON A FILE OR ON A TEST.** A file whose every test answers the same way carries one
+  file-level mark with a one-line comment saying why it pins the product; in a mixed file the
+  individual tests carry it. It is **added** beside a mark the test already has, never in place of it.
+  *Why:* a family marked function by function by the hundred is a family nobody re-reads.
 - **THE MARKED SET IS A FLOOR, NOT A CENSUS.** Whatever is unmarked is **unexamined**, not judged;
   an incomplete classification must be declared as such wherever the total is published.
   *Why:* a partial pass presented as complete converts an honest gap into a false claim of
@@ -62,6 +77,35 @@ can be **measured** instead of believed.
   its value is evidence, and evidence is a different class from membership.
   *Why:* marking presentation as product guarantees a false alarm on the first legitimate rewrite,
   and one false alarm retires the question for everybody.
+
+### Interactive UI states — semantics against rendering
+
+*Contributed by an external adoption run* of a real interactive application. The rules are
+framework-agnostic, and the question above does not change: for a UI it falls along one line.
+
+- **A UI TEST IS A MEMBER ONLY WHEN IT DOES BOTH:** it drives a **real input event** through the
+  framework's own driver, never a method call on a widget; **and** it asserts an **observable
+  semantic** (a state word, a documented key's effect, an exit status, a count) in a form that
+  **survives re-rendering**: tokens or patterns over the composited frame, never byte-equality of it.
+  *Why both:* without the first the test pins the view-model and not the product a user touches;
+  without the second it pins this implementation's pixels.
+- **A GOLDEN IS NEVER A MEMBER** (the evidence invariant above). It has two modes. **Zero-drift**, the
+  default gate: a snapshot failure is an unintended regression until proven otherwise.
+  **Consented change:** the change lands with regenerated goldens, the golden diff is its spec record,
+  and only the goldens the AC names may move. Re-baselining is a human act: no gate regenerates one.
+- **"GOLDEN" IS EARNED:** the output geometry is declared in the test, never inherited; the captured
+  state comes from a frozen-clock, scripted fixture, so no wall-clock age, process id, elapsed duration
+  or child-process timing reaches it; and determinism is shown by two consecutive runs with zero diffs,
+  quoted.
+  *Why:* otherwise the artifact is a flake with a filename.
+- **TWO GROUPS OF RUNTIME TESTS.** In-process driver tests, one per AC, run in the ordinary gate.
+  Boundary tests use the real installed entry point, real child processes, input delivered as bytes at
+  the real terminal boundary and frames parsed by hand; they bind any change that touches the line
+  between the UI and the operating system, and the **reviewer runs them fresh**, never on the
+  implementer's evidence.
+  *Why:* they catch what a fully green in-process suite cannot, such as a child-process hang.
+- **THE ASSERTION DECIDES THE TIER, NOT THE LOCATOR.** A test that finds its target by a rendering
+  detail and then asserts a semantic stays a member, and the locator is recorded as a finding.
 
 ### The floor guard — the three assertions any implementation owes
 
@@ -131,7 +175,9 @@ read, never a selector a gate obeys.
 - Three things an implementation needs a home for, wherever your stack keeps them: **where the mark
   is registered**, **where the default selection is defined** (so selection-neutrality can be
   asserted against it), and **the constant carrying the floor plus its sizing reason in a comment**.
-- [`../doctrine/conformance-tier.md`](../doctrine/conformance-tier.md) — the reasoning, the marking
-  convention, the UI seam, and the place a project records which families it marked.
+- **What a project records**, in a document of its own that the tier's row in `PROJECT.md` § Quality
+  gates names: each marked family with its count, its files and **why it pins the product** (a family with no
+  reason is unmarked by the next refactor and nobody notices); the families deliberately left unmarked,
+  and why; and the findings.
 - `../doctrine/calibration.md` (`rituals` pack) — the available rituals that exercise
   this contract end to end. Neither ritual may amend the tier, mark a test, or move a floor.
