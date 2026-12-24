@@ -102,31 +102,17 @@ two sentences together or the first one reads as covering the second.**
 
 ## Before a cut — the pre-cut sweep (MANDATORY when the slate came from a round)
 
-**Owner: the PM.** `doctrine/fix-execution.md` § A.4b: **one fresh-context checker per consumer-facing
-surface**, verifying that surface's claims against the tree as it stands. **Your surface list lives in
-the project doc** (`PROJECT.md` § The pre-cut sweep's surface list) — if it is still blank, the sweep
-cannot be dispatched, because *"one checker per surface"* has no leg count until the list exists.
+**Owner: the PM. When: after the last landing, before the version is written.** The rule is
+[`doctrine/fix-execution.md`](doctrine/fix-execution.md) § A.4b: one fresh-context checker per
+consumer-facing surface, reading it as a consumer who has never seen the repository and running
+whatever can be run, and **another round after every fix round, until a round finds nothing**; a
+surface whose files did not change keeps its verdict on that section's terms. **Your surface list
+lives in the project doc** (`PROJECT.md` § The pre-cut sweep's surface list): while it is blank the
+sweep has no leg count and cannot be dispatched.
 
-**IT RE-RUNS AFTER EVERY FIX ROUND, until a round finds nothing.** A sweep certifies the tree as it
-was *before* its own findings were fixed — and fixing a finding is a landing that edits the very
-surfaces the next reader meets. One pass is a pass over a tree that does not ship.
-
-**Where a surface can be EXECUTED, execute it.** A claim about what a command prints, what a refusal
-says or what a flag does is checkable by running it, and reading is the weaker instrument for exactly
-those. **Usage and `--help` text are surfaces.**
-
-**Brief the checkers adversarially and as NAIVE CONSUMERS** — the question is *"does this tell someone
-who has never seen this repository something false?"*, not *"can I reconstruct what the author
-meant?"* An author-stance read repairs the sentence silently while reading it.
-
-**This is a checklist item and not a gate, deliberately, and the reason is worth knowing:** a gate here
-would have to check an **artifact** the sweep produces rather than the sweep itself, and an artifact
-that is trivially satisfiable makes the gate self-certifying — which is the defect
-`doctrine/instruments.md` is about, wired into the release path. **A gate is the better answer once the
-surface list is machine-readable; it is the worse answer before that.**
-
-**The honest counter-argument, recorded rather than hidden:** a checklist item is only as good as the
-person who runs it, and a checklist item nobody runs ships the false statement it exists to catch.
+**This is a checklist item and not a gate, deliberately:** a gate could only check an **artifact** the
+sweep produces, and one that is trivially satisfiable makes the gate certify itself
+(`doctrine/instruments.md`). Once the surface list is machine-readable a gate is the better answer.
 **If you skip this twice, build the gate.**
 
 ## The instruments

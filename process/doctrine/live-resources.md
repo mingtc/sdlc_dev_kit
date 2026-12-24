@@ -117,7 +117,7 @@ The consent variable's value is **the id of the issue that authorized the work**
 
 - **Unset ⇒ loud skip** naming the variable. **Set to something that is not an issue id ⇒ loud
   skip saying so.** Never a silent run, and never a silent pass either.
-- **Nothing auto-sets it.** The environment template ships the line **commented out**, so a fresh
+- **Nothing auto-sets it.** Add the line to `.env.example` **commented out**, so a fresh
   clone's setup leaves the ring unarmed. A default-armed fence is not a fence.
 - **The echo is a recorded claim, not a permission check.** There is no allow-list of ids; the
   authority is the PM's word in the named issue file, and the reviewer reads both. What the
@@ -326,7 +326,7 @@ A probe whose method writes (anything but GET or HEAD) also falls under the cons
 4. **The selection fence** — how destructive tests are deselected by default, in the runner's own
    configuration, quoted. `<fill-in>`
 5. **The consent fence** — the exact variable name, where it is wired, the exact refusal message,
-   and the fact that the environment template ships it commented out. `<fill-in>`
+   and that `.env.example` carries it commented out. `<fill-in>`
 6. **The command**, verbatim, for an authorized destructive run. `<fill-in>`
 7. **The disposable naming convention** and where in the harness it is defined (read it from
    there, never retype it). `<fill-in>`

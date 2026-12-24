@@ -67,16 +67,16 @@ the closed set and the trailer rule below included: a verbatim import carries wh
 trailers its author wrote, and checking either would make that import impossible again. It stays an
 operator's act. Both belong in the contract rather than only in the implementation: an installation that
 re-implements this sheet literally rejects its own first commit, and the day-one recipe depends on the escape.*
+- The message carries a **generated co-author trailer or a *"Generated with"* line** ⇒ reject, naming the
+  line ([`../doctrine/commit-hygiene.md`](../doctrine/commit-hygiene.md) § A.1).
 - An automated entry path is not covered by the same rule ⇒ that is a defect in the installation,
   discoverable by the drift report rather than at the next audit.
 
 Deliberately **not** a refusal here: message length, tense or wording. Those are the adapter's
 conventions, and stacking them into this gate makes the one enforced rule negotiable.
 
-**One convention is doctrine rather than adapter taste, and it belongs beside this gate rather than
-inside it:** **no generated co-author trailers**, ever
-([`../doctrine/commit-hygiene.md`](../doctrine/commit-hygiene.md) § A.1). Whether you enforce it
-here, in a separate hook, or by review is your call; that it is a rule is not.
+The trailer rule is doctrine rather than adapter taste. In your own implementation, whether you enforce it
+in this gate, in a separate hook, or by review is your call; that it is a rule is not.
 
 ## 4. WHAT GREEN MEANS
 
@@ -101,7 +101,7 @@ judgement about the change's content.
 > One implementation, not the definition.
 
 - `scripts/githooks/commit-msg` — KIT-CLASS **MIXED**: this sheet describes the **kit half**
-  (the closed set, enforced at write time, with an instructive refusal). The set's *membership*
+  (the closed set and the trailer rule, enforced at write time, with an instructive refusal). The set's *membership*
   is the project's law and is set on adoption — `kit-init --roles` writes the project's difference from the kit's set into `process/ROLES`.
 - `scripts/githooks/applypatch-msg` — KIT-CLASS: KIT. The same rule on the patch-application
   entrance.

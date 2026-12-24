@@ -197,11 +197,10 @@ model on every spawn that § B.1, point 1 of the doctrine does not exempt, never
 
 ---
 
-## Standing discipline (compact; prior packs' full statements bind)
+## Standing discipline (compact; the role docs and doctrine sheets bind)
 
 > **GUIDANCE.** This section is deliberately a compressed checklist — the full statements live in
-> the role docs and the doctrine sheets, and *prior packs' statements bind* so you are not
-> re-deriving them. Keep it to one paragraph of semicolon-separated clauses. The recurring
+> the role docs and the doctrine sheets. Keep it to one paragraph of semicolon-separated clauses. The recurring
 > members, each of which has been earned by a real failure:
 
 Branch per issue by type; tests-first where a guard applies; **behavior preservation is the

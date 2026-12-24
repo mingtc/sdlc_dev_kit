@@ -927,8 +927,8 @@ Two of those are steps the lifecycle above does not otherwise have:
   cannot reach — the surfaces no diff touched.
 
 **Who holds the pen:** the scrutiny pass is a reviewer wearing fresh eyes (QA, or a dedicated leg —
-**never the minter**); the two-bucket sort and the ruling records are the PM's; the sweep is
-dispatched one leg per surface. The reasoning, and the rules behind these two steps, are
+**never the minter**); the two-bucket sort, the ruling records and the sweep are the PM's, the sweep
+by [`hygiene-checklist.md`](hygiene-checklist.md) § Before a cut. The reasoning, and the rules behind these two steps, are
 [`doctrine/fix-execution.md`](doctrine/fix-execution.md).
 
 ## Seams — what this file deliberately does not know
