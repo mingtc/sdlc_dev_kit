@@ -344,6 +344,7 @@ names the guard whose job is to keep it honest.
 | `.gitattributes` | Pins every program the kit ships to LF line endings, so a checkout with `core.autocrlf=true` still runs them. `KIT`. Adopt unedited. |
 | `docs/README.md` | The `docs/` directory's purpose statement — reference material the project did not write. Travels unedited; **everything else you put in there is yours.** |
 | `dev/` | The working-records tree. Its index (`dev/README.md`) carries a discipline that travels and rows that are yours — every file you add there gets one; the folder READMEs travel unedited; `dev/downtime-queue.md` is `MIXED` — the queue's shape travels, every row is yours. Everything you add there is yours. |
+| `process/README.md` | What the kit is in a finished project: whose each file is, where to look things up, the version and its source. Adopt unedited; it names no project. |
 | `process/MANUAL.md` | The transferable operating manual. Adopt unedited. |
 | `process/SEED.md` | The you-have-nothing front door. Adopt unedited; it names no project. |
 | `process/GIT-HOSTING.md` | Local-only, bare-repo and hosted-forge options. The kit assumes **git**, not a forge. |
