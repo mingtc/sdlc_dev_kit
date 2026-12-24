@@ -308,6 +308,180 @@ case_a_branch_that_deletes_the_gate_runner_is_told_to_restore_it_not_to_write_on
 }
 
 # =============================================================================
+# CASE — A LANDING THAT WOULD LEAVE THE TRUNK WITH NO GATE RUNNER IS REFUSED, HOWEVER IT IS STARTED.
+# The trunk's copy of scripts/verify.sh judges a branch that changes it, so a branch that deleted the runner passed its own landing, and the trunk was left
+# with none: every later landing and move then had no gate. The check reads the tree that lands (the squash), so it holds from any checkout. Rows:
+#   (a) deleted, landed from the trunk's checkout; (b) deleted, landed with --worktree <a checkout that has the runner>; (c) moved to another path;
+#   (d) its executable bit taken off; (e) emptied: each refused as landing-drops-gate-runner, with nothing moved;
+#   (f) the plan (--dry-run) of such a landing says so; (g) from the branch's own checkout the missing-gate refusal offers no --worktree, which cannot land it;
+#   (h) the printed route, followed as printed, lands: with CODE_GLOBS not naming the runner the restore rides a code commit, and the operator's own commit passes the hook;
+#   (j) scripts/verify.sh made a link to a runner whose bit is off, beside an executable file of the same bytes: refused naming the file the link leads to, and the
+#       printed line sets the bit on that file, as the plain lost-bit line does on its own;
+#   (k) a parent whose slice is reviewed: the slice's code reaches the trunk on the parent's branch only, and the parent's landing is refused;
+#   (l) from the branch's own checkout, a runner staged for deletion there but held by the branch: the printed restore brings it back;
+#   (m) what _runner_state reads, on trees of its own: links by path through folders and one another, one out of the tree, a dangling one, a loop;
+#   (n) a git that cannot probe the merge: the plan says the runner check did not run;
+#   (i) CONTROLS that land: a branch that edits the runner, one that replaces its whole content as an upgrade carried on a branch does, one that keeps scripts/verify.sh as a short script that runs a moved runner, one that makes
+#       it a link to one, and a branch cut before the trunk had its present runner.
+# =============================================================================
+_gdr_make() {   # <n> <slug> <change> — a dev_complete card whose pushed branch applies <change> (shell, run on the branch in $SB_WORK)
+  id="$SB_PREFIX-$1"; br="feature/$id-$2"
+  seed_issue dev_complete "$id" "$2" chore "A branch that changes the gate runner" "$br"
+  publish_sandbox
+  seed_branch "$id" "$2" "CHANGE$1.txt"
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not check out $br"
+  ( cd "$SB_WORK" && eval "$3" ) >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not apply the change of $br"
+  sbcommit -q -m "[Dev] $id: change the gate runner" >/dev/null 2>&1 && git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not publish $br"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not go back to $SB_TRUNK"
+}
+_gdr_land() { rc=0; out="$( cd "$SB_WORK" && env FINISH_PR_ROLE=QA KIT_PROGRESS_DIR="$SB_TMP/rec-gdr" ./scripts/finish-pr.sh "$id" "$@" 2>&1 )" || rc=$?; }
+_gdr_tail() { printf '%s' "$out" | tail -n 14 | tr '\n' '|' | cut -c1-900; }
+case_a_landing_that_leaves_the_trunk_without_its_gate_runner_is_refused_from_every_checkout() {
+  cf_reset
+  local L="finish-pr.sh refuses a landing whose tree deletes, moves, empties or unsets the executable bit of the scripts/verify.sh the trunk holds, from the main checkout and with --worktree, says so in the plan, prints a route that lands, and still lands a branch that edits the runner or keeps it as the entry to a moved one"
+  local id br out rc row tip0 t want got rgit mv='mkdir -p tools && git mv scripts/verify.sh tools/gate.sh' nx opc globs
+  make_sandbox
+  if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ] || [ ! -f "$SB_WORK/scripts/verify.sh" ]; then skp "$L" "finish-pr.sh or verify.sh absent"; teardown; return; fi
+  teardown
+  for row in 'a|git rm -q scripts/verify.sh' 'b|git rm -q scripts/verify.sh' "c|$mv" 'd|git update-index --chmod=-x scripts/verify.sh; chmod -x scripts/verify.sh' 'e|: > scripts/verify.sh; git add scripts/verify.sh'; do
+    make_sandbox
+    _gdr_make 791 drop "${row#*|}"; row="${row%%|*}"
+    origin_fetch_or_die; tip0="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+    if [ "$row" = b ]; then
+      git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/gdr-wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the gate checkout"
+      _gdr_land --worktree "$SB_TMP/gdr-wt"
+    else _gdr_land; fi
+    [ "$rc" -eq 1 ] || cf "($row) the landing exited $rc, not 1: $(_gdr_tail)"
+    grep -q 'refusal=landing-drops-gate-runner' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null || cf "($row) no progress record carries refusal=landing-drops-gate-runner: $(_gdr_tail)"
+    origin_fetch_or_die
+    [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "($row) the trunk moved during a refused landing"
+    origin_has_path "progress/dev_complete/$id-drop.md" || cf "($row) the card left dev_complete/"
+    printf '%s\n' "$out" | grep -F -- '--worktree' >/dev/null && cf "($row) the refusal offers --worktree, which cannot land this branch: $(_gdr_tail)"
+    if [ "$row" = a ]; then
+      _gdr_land --dry-run
+      printf '%s\n' "$out" | grep -E '^Gate runner check: WARNING' >/dev/null || cf "(f) the plan does not say the landing would be refused: $(_gdr_tail)"
+      git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1
+      _gdr_land
+      printf '%s\n' "$out" | grep -F 'landing gate is MISSING' >/dev/null || cf "(g prereq) the landing from the branch's checkout is not the missing-gate refusal: $(_gdr_tail)"
+      printf '%s\n' "$out" | grep -F -- '--worktree <' >/dev/null && cf "(g) the branch deleted the runner and the refusal offers --worktree: $(_gdr_tail)"
+    fi
+    teardown
+  done
+
+  # --- (h) the printed route, by what CODE_GLOBS names
+  for globs in src scripts; do
+    make_sandbox
+    _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS "  \"$globs/*\""
+    _gdr_make 792 back 'git rm -q scripts/verify.sh'
+    _gdr_land
+    nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+    git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1; git -C "$SB_WORK" config core.hooksPath scripts/githooks
+    opc="$(printf '%s\n' "$nx" | sed -n 's/^ *\(git fetch .*\)$/\1/p' | sed -n '1p')"
+    [ -n "$opc" ] || cf "(h, $globs) the Next prints no line that restores the runner: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-700)"
+    ( cd "$SB_WORK" && eval "$opc" ) >/dev/null 2>&1 || cf "(h, $globs) the printed restore failed: $opc"
+    opc="$(printf '%s\n' "$nx" | sed -n 's/^ *\(MSG_OK=1 git commit -m .*\)$/\1/p' | sed -n '1p')"
+    if [ "$globs" = scripts ]; then
+      [ -z "$opc" ] || cf "(h, scripts) CODE_GLOBS names the runner and the Next prints the operator's bypass"
+      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $id: restore the gate runner" ) >/dev/null 2>&1 || cf "(h, scripts) the plain commit is refused by the hook"
+    else
+      printf '%s\n' "$nx" | grep -F "with the branch's next code change" >/dev/null || cf "(h, src) the Next does not say to commit the restore with a code change: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-900)"
+      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $id: restore the gate runner" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: (h) the hook passed the restore committed alone, so this row measures nothing"
+      if [ -z "$opc" ]; then cf "(h, src) the Next prints no commit of the restore alone that passes the hook"
+      else ( cd "$SB_WORK" && eval "$opc" ) >/dev/null 2>&1 || cf "(h, src) the printed commit failed: $opc"; fi
+    fi
+    git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+    _gdr_land
+    { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-back.md"; } || cf "(h, $globs) the branch with its runner restored did not land (rc=$rc): $(_gdr_tail)"
+    teardown
+  done
+
+  # --- (j) the bit is the linked file's; followed as printed
+  make_sandbox
+  _gdr_make 795 link "$mv; cp tools/gate.sh tools/copy.sh; git add tools/copy.sh; chmod -x tools/gate.sh; git update-index --chmod=-x tools/gate.sh; ln -s ../tools/gate.sh scripts/verify.sh; git add scripts/verify.sh"
+  [ "$(git -C "$SB_WORK" ls-tree "$br" tools/gate.sh | cut -c1-6) $(git -C "$SB_WORK" ls-tree "$br" tools/copy.sh | cut -c1-6)" = "100644 100755" ] || _fixture_die "${FUNCNAME[0]}: (j) the branch does not hold a runner without its bit beside an executable copy"
+  _gdr_land
+  grep -q 'refusal=landing-drops-gate-runner' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null || cf "(j) a link to a runner without its bit was not refused (rc=$rc): $(_gdr_tail)"
+  opc="$(printf '%s\n' "$out" | sed -n 's/^ *\(git add --chmod=+x .*\)$/\1/p' | sed -n '1p')"
+  printf '%s\n' "$out" | grep -F 'git commit -a' >/dev/null || cf "(j) the lost-bit route does not say that git commit -a takes the bit off again: $(_gdr_tail)"
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1
+  ( cd "$SB_WORK" && [ -n "$opc" ] && eval "$opc" ) >/dev/null 2>&1 || cf "(j) the printed line fails: ${opc:-none printed}"
+  sbcommit -q -m "[Dev] $id: the bit" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1
+  opc="$(printf '%s\n' "$out" | sed -n 's/^ *\(git checkout HEAD -- .*[^ ]\)  sets it on the file\.$/\1/p' | sed -n '1p')"
+  ( cd "$SB_WORK" && [ -n "$opc" ] && eval "$opc" && [ -x scripts/verify.sh ] ) >/dev/null 2>&1 || cf "(j) the printed checkout does not set the bit on the file: ${opc:-none printed}"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  _gdr_land
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-link.md"; } || cf "(j) the branch with the bit set as printed did not land (rc=$rc): $(_gdr_tail)"
+  teardown
+
+  # --- (k) a parent whose slice is reviewed
+  make_sandbox
+  mkdir -p "$SB_WORK/progress/subtasks/$SB_PREFIX-796/qa_complete"
+  seed_issue "subtasks/$SB_PREFIX-796/qa_complete" "$SB_PREFIX-796-s1" part chore "A reviewed slice"
+  _gdr_make 796 parent 'git rm -q scripts/verify.sh'
+  _gdr_land
+  grep -q 'refusal=landing-drops-gate-runner' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null || cf "(k) the landing of a parent with a slice is not refused as landing-drops-gate-runner (rc=$rc): $(_gdr_tail)"
+  teardown
+
+  # --- (l) and (n): a branch that holds the runner, its checkout with the file staged for deletion; then a git that cannot probe the merge
+  make_sandbox
+  _gdr_make 797 staged 'echo more > MORE.txt; git add MORE.txt'
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 && git -C "$SB_WORK" rm -q scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (l) could not stage the deletion"
+  _gdr_land
+  opc="$(printf '%s\n' "$out" | sed -n 's/^ *\(git checkout .*-- scripts\/verify\.sh\)$/\1/p' | sed -n '1p')"
+  ( cd "$SB_WORK" && [ -n "$opc" ] && eval "$opc" && [ -x scripts/verify.sh ] ) >/dev/null 2>&1 || cf "(l) the printed restore does not bring back a runner staged for deletion: ${opc:-none printed} $(_gdr_tail)"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  rgit="$(command -v git)"; mkdir -p "$SB_TMP/oldgit"
+  printf '#!/usr/bin/env bash\nfor a in "$@"; do [ "$a" != merge-tree ] || exit 129; done\nexec "%s" "$@"\n' "$rgit" > "$SB_TMP/oldgit/git"; chmod +x "$SB_TMP/oldgit/git"
+  rc=0; out="$( cd "$SB_WORK" && env PATH="$SB_TMP/oldgit:$PATH" FINISH_PR_ROLE=QA ./scripts/finish-pr.sh "$id" --dry-run 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -E '^Gate runner check: not run' >/dev/null || cf "(n) under a git that cannot probe the merge the plan does not say the runner check did not run (rc=$rc): $(_gdr_tail)"
+  teardown
+
+  # --- (m) the reader alone
+  make_sandbox
+  t="$SB_TMP/gdr-tree"; mkdir -p "$t" && git -C "$t" init -q . >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (m) could not make the scratch repository"
+  { sed -n '/^_runner_file()/,/^}/p;/^_runner_state()/,/^}/p' "$SB_WORK/scripts/finish-pr.sh"; printf 'KWT=%q\n_runner_state "$1"\n' "$t"; } > "$SB_TMP/gdr-read.sh"
+  for row in 'ok|mkdir scripts; cp ../x scripts/verify.sh' \
+             'ok|mkdir scripts tools; cp ../x tools/g; ln -s g tools/f; ln -s ../tools/./f scripts/verify.sh' \
+             'ok|mkdir s; cp ../x s/verify.sh; ln -s s scripts' \
+             'noexec|mkdir -p a/b s; cp ../x s/verify.sh; chmod -x s/verify.sh; ln -s ../../s a/b/l; ln -s a/b/l scripts; cp ../x copy' \
+             'empty|mkdir scripts; : > scripts/e; chmod +x scripts/e; ln -s e scripts/verify.sh' \
+             'absent|mkdir scripts; ln -s ../../x scripts/verify.sh' 'absent|mkdir scripts; ln -s /bin/sh scripts/verify.sh' \
+             'absent|mkdir scripts; ln -s none scripts/verify.sh' 'absent|mkdir scripts; ln -s verify.sh scripts/verify.sh' \
+             'absent|mkdir -p scripts/verify.sh; cp ../x scripts/verify.sh/x' 'absent|echo n > n'; do
+    printf '#!/bin/sh\nexit 0\n' > "$SB_TMP/x"; chmod +x "$SB_TMP/x"
+    git -C "$t" rm -rqf --ignore-unmatch . >/dev/null 2>&1; find "$t" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+    want="${row%%|*}"
+    ( cd "$t" && eval "${row#*|}" && git add -A ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (m) could not build: ${row#*|}"
+    got="$(bash "$SB_TMP/gdr-read.sh" "$(git -C "$t" write-tree)" 2>&1)"
+    [ "$got" = "$want" ] || cf "(m) read '$got', want '$want', of: ${row#*|}"
+  done
+  teardown
+
+  # --- (i) controls: these land
+  for row in "edit|printf '# a comment\n' >> scripts/verify.sh; git add scripts/verify.sh" \
+             "replace|printf '#!/usr/bin/env bash\necho another runner\n' > scripts/verify.sh; git add scripts/verify.sh" \
+             "entry|$mv; printf '#!/usr/bin/env bash\nexec \"\$(dirname \"\$0\")/../tools/gate.sh\" \"\$@\"\n' > scripts/verify.sh; chmod +x scripts/verify.sh; git add --chmod=+x scripts/verify.sh" \
+             "link|$mv; ln -s ../tools/gate.sh scripts/verify.sh; git add scripts/verify.sh"; do
+    make_sandbox
+    _gdr_make 793 keep "${row#*|}"; row="${row%%|*}"
+    _gdr_land
+    { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-keep.md"; } || cf "(i, $row) a branch that keeps a runner at scripts/verify.sh did not land (rc=$rc): $(_gdr_tail)"
+    teardown
+  done
+  # the branch was cut from a trunk with no usable runner and does not touch it; the trunk has one since: the squash keeps the trunk's
+  make_sandbox
+  git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh; chmod -x "$SB_WORK/scripts/verify.sh"
+  _gdr_make 794 old 'echo more > MORE.txt; git add MORE.txt'
+  [ "$(git -C "$SB_WORK" ls-tree "$br" scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: (i, old) the branch's runner is executable, so the row measures nothing"
+  chmod +x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=+x scripts/verify.sh
+  sbcommit -q -m "[PM] the runner's bit" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (i, old) could not publish the trunk's runner"
+  _gdr_land
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-old.md"; } || cf "(i, old) a branch cut before the trunk had its present runner did not land (rc=$rc): $(_gdr_tail)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE VERDICT-TABLE READER SKIPS AN ALIGNED SEPARATOR AND A HEADER IN ANY CASE.
 # kit_qa_verdict_rows dropped the header and the separator with `AC id` (exact case) and `-+`; a table written `AC ID` or aligned with
 # colons (`|:---|:---:|`) gave two extra "rows", which the landing then refused under a confusing row name.

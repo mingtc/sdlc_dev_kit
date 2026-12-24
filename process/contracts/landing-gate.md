@@ -81,6 +81,10 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - The work branch named by the item does not exist ⇒ refuse rather than guessing a branch.
 - The gate definition is missing, not executable, not tracked, or
   locally modified ⇒ refuse **before** any destructive step, saying which of the four it was.
+- The tree that would land leaves the trunk with no gate runner it can run (deleted, moved, emptied, or without its executable
+  bit) while the trunk holds one ⇒ refuse, from whatever checkout the landing was started, naming the way back. The trunk's
+  definition judges the branch (§ 2), so the gate itself passes such a branch, and every later landing would have none. A
+  project that moves its runner keeps an executable file at the old path that runs the new one.
 - A gate command was supplied by the caller without the test-only marker ⇒ refuse, and say that
   the gate chooses its own executable.
 - The landing tool itself differs from the trunk's committed copy — a branch's, or a local edit ⇒
