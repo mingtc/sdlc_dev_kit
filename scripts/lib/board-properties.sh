@@ -8,7 +8,7 @@
 #   kit_bp_blocks             [i]  blocks:/blocked_by: symmetry
 #   kit_bp_citations          [l]  every cited register id resolves to a live entry, and none is retired
 #   kit_bp_corpus             [p]  CORPUS.md forward-reference integrity
-#   kit_bp_register_shape     [q]  every register entry is exactly three fields; a reopened entry is stamped
+#   kit_bp_register_shape     [q]  every register entry is exactly three fields; a superseded entry is stamped
 #   kit_bp_reverse_coverage   [r]  every live, non-exempt register entry is cited by a PRD
 # A second copy of any of them is the one that disagrees with the first, so a fix lands here once.
 #
@@ -687,23 +687,24 @@ _bp_entry_spans() {
 # Every `D-NN` entry is exactly three things (`**Ruling.**`, `**Why.**`, `**Provenance.**`, each at
 # the start of its own line, once, in that order); no OTHER bold-labelled line appears (what
 # catches a stacked, dated amendment or a fourth field without counting them); Why is one
-# paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry cited by a LATER
-# entry with reopen/supersede wording is reported if its own body carries no stamp word.
+# paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry may have one line more,
+# `**Supersedes.** <id>, <id>`; each id on it is another entry, stamped, or a retired id. No sentence is read
+# for a supersession: which of two entries is the old one cannot be told from prose.
 # A WITHDRAWN or WORKING DEFAULT entry states its token at the head of the Ruling field, in the
 # same three fields, so a legally-shaped one reads clean.
 # REPORT-ONLY, and only where the caller names a git history (KIT_BP_HIST_*): a commit that changed
 # an existing entry's Ruling text with no stamp among the lines it added; and a numbered item that
 # restarts or collides after `## Findings`, which is how findings end up outside that section.
 # Neither is recorded for a landing.
-# CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a reopen relationship
-# in words the vocabulary does not cover; a stamp that is present but false; a Ruling change whose
+# CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a supersession told
+# in prose with no Supersedes line; a stamp that is present but false, or older than the supersession; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
 kit_bp_register_shape() {
-  local tree="$1" q_reg_read=0 q_entries=0 q_stamped="" q_reopeners=""
+  local tree="$1" q_reg_read=0 q_entries=0 q_answers="" q_claims="" q_sup q_re='^ ? ? ?[*][*]Supersedes[.:]?[*][*][.:]?'
   local qreg_path qreg_mark qreg_shape qreg_file q_spans qid qstart qend qbody
   local r_line w_line p_line r_n w_n p_n q_missing q_extra q_n_extra q_why_body q_after q_trailing qtgt
-  local q_by q_ekeys eline efrag qby_one
+  local eline efrag
   local -a qk
   _bp_reset
   while IFS='|' read -r qreg_path qreg_mark qreg_shape; do
@@ -712,11 +713,21 @@ kit_bp_register_shape() {
     [ -f "$qreg_file" ] || continue
     q_reg_read=$((q_reg_read+1))
     q_spans="$(_bp_entry_spans "$qreg_file" "$qreg_mark" "$qreg_shape")"
+    q_answers="$q_answers
+$(kit_decision_register_retired "$qreg_file" "$qreg_shape")"
 
     while read -r qid qstart qend; do
       [ -n "$qid" ] || continue
       q_entries=$((q_entries+1))
       qbody="$(sed -n "${qstart},${qend}p" "$qreg_file")"
+
+      # The Supersedes line, taken out before the three fields are read: one "<this entry>|<id>" per item.
+      q_sup="$(_bp_awk -v re="$q_re" -v q="$qid" 'sub(re,"") { sub(/[[:space:]`.,]+$/,""); n=split($0,a,","); if (!n) n=1
+        for (i=1;i<=n;i++) { gsub(/^[[:space:]`]+|[[:space:]`]+$/,"",a[i]); print q "|" a[i] } }' <<< "$qbody")"
+      if [ -n "$q_sup" ]; then
+        q_claims="$q_claims"$'\n'"$q_sup"
+        qbody="$(LC_ALL=C sed -E "/$q_re/d" <<< "$qbody")"
+      fi
 
       r_line="$(printf '%s\n' "$qbody" | grep -n '^\*\*Ruling\.\*\*' | head -1 | cut -d: -f1)"
       w_line="$(printf '%s\n' "$qbody" | grep -n '^\*\*Why\.\*\*' | head -1 | cut -d: -f1)"
@@ -772,22 +783,11 @@ kit_bp_register_shape() {
         fi
       fi
 
-      # Stamp words, for the reopened-without-stamp check below.
-      if grep -qiE -- "\*\*(${_BP_STAMP_WORDS})\b" <<< "$qbody"; then
-        q_stamped="$q_stamped
+      # A stamped entry: a stamp word in bold, or a state token at the head of its Ruling.
+      if grep -qiE -- "\*\*(${_BP_STAMP_WORDS})\b" <<< "$qbody" || _bp_added_state_head "$qbody"; then
+        q_answers="$q_answers
 $qid"
       fi
-
-      # Reopen/supersede vocabulary naming another id, either order, the id never matched inside a
-      # longer identifier (a preceding letter, as in PRD-NNN, disqualifies it).
-      while read -r qtgt; do
-        [ -n "$qtgt" ] || continue
-        [ "$qtgt" = "$qid" ] && continue
-        q_reopeners="$q_reopeners
-$qtgt $qid"
-      done < <(printf '%s\n' "$qbody" \
-                 | grep -oiE "([^A-Za-z]${qreg_shape}.{0,60}(reopen|supersed|overturn)[a-z]*|(reopen|supersed|overturn)[a-z]*.{0,60}[^A-Za-z]${qreg_shape})" \
-                 | grep -oE "$qreg_shape" || true)
     done <<< "$q_spans"
   done <<< "$(printf '%s\n' "$REGISTERS")"
 
@@ -808,24 +808,20 @@ $qtgt $qid"
     [ -n "$qreg_path" ] || continue
     [ -f "$tree/$qreg_path" ] && _bp_findings_numbering "$tree/$qreg_path" "$qreg_path"
   done <<< "$(printf '%s\n' "$REGISTERS")"
-  while read -r qtgt; do
-    [ -n "$qtgt" ] || continue
-    if ! grep -qx -- "$qtgt" <<< "$q_stamped"; then
-      q_by="$(printf '%s\n' "$q_reopeners" | _bp_awk -v t="$qtgt" '$1==t{print $2}' | sort -u | tr '\n' ' ')"
-      qk=()
-      for qby_one in $q_by; do qk+=("q:$qtgt:unstamped:$qby_one"); done
-      _bp_hit "      ⚠ $qtgt — reopened or superseded by ${q_by}but carries no stamp of its own (pm.md § Rulings: a ruling that overturns another is not done until the predecessor carries its stamp)" "${qk[@]}"
-    fi
-  done <<< "$(printf '%s\n' "$q_reopeners" | _bp_awk 'NF{print $1}' | sort -u)"
+  while IFS='|' read -r qid qtgt; do
+    [ -n "$qid" ] || continue
+    case "$qtgt" in ''|"$qid") : ;; *) ! grep -qxF -- "$qtgt" <<< "$q_answers" || continue ;; esac
+    _bp_hit "      ⚠ ${qtgt:-(nothing)} — $qid says it supersedes this (**Supersedes.**), and no declared register holds another entry of that id, stamped or retired. Next: if $qid's line is wrong, correct it (older ids and commas only); if this still holds in part, write **Amended <YYYY-MM-DD>.** $qid rules <what> inside its Ruling (or another bold stamp: ${_BP_STAMP_WORDS//|/, }); if nothing of it holds, delete it and put this line, with no bullet before it, under ## Retired ids: \`${qtgt:-<id>}\` — retired <YYYY-MM-DD>; now $qid." "q:$qtgt:unstamped:$qid"
+  done <<< "$(printf '%s\n' "$q_claims" | sort -u)"
 
   [ -z "$KIT_BP_HIST_NOTE" ] || [ "$KIT_BP_NHITS" -eq 0 ] || echo "      – $KIT_BP_HIST_NOTE"
   if [ "$q_entries" -eq 0 ]; then
     echo "      – 0 entr(ies) in the register(s) read  (nothing to check)"
   elif [ "$KIT_BP_NHITS" -eq 0 ]; then
     if [ "$q_hist_n" -ge 0 ]; then
-      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, no unstamped reopen, no Ruling change without a stamp in $q_hist_n commit(s) of history, Findings numbered cleanly)"
+      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, every superseded one stamped or retired, no Ruling change without a stamp in $q_hist_n commit(s) of history, Findings numbered cleanly)"
     else
-      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, no unstamped reopen; ${KIT_BP_HIST_NOTE:-no git history was named, so Ruling changes were not read})"
+      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, every superseded one stamped or retired; ${KIT_BP_HIST_NOTE:-no git history was named, so Ruling changes were not read})"
     fi
   fi
   return 0

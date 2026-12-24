@@ -36,8 +36,8 @@
 #   (o) the kit upgrade: KIT-VERSION's form, and an open upgrade checklist's unmarked items (advisory).
 #   (p) CORPUS.md forward-reference integrity — a dangling id, a landed id not flipped to present,
 #       and a SEED-step marker once day one has closed.
-#   (q) declared-register entry SHAPE — every `D-NN` entry is exactly three fields, and a later
-#       entry that reopens or supersedes an earlier one names a stamp on the earlier entry; under --full,
+#   (q) declared-register entry SHAPE — every `D-NN` entry is exactly three fields, and one
+#       a later entry's `**Supersedes.**` line names is stamped or retired; under --full,
 #       a commit that changed a Ruling carries a stamp; `## Findings` numbering does not collide
 #       (advisory here; a landing that changes a register refuses a shape finding it introduces).
 #   (r) declared reverse coverage — a live register entry that CONSTRAINS a PRD but that PRD never
