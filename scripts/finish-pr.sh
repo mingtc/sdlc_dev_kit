@@ -139,6 +139,7 @@ hooks/require-role.sh
 hooks/session-start.sh
 hooks/stop-ask.sh
 lib/addon-check.sh
+lib/agent-form.sh
 lib/agent-record.sh
 lib/attrib-trailer.sh
 lib/board-properties.sh

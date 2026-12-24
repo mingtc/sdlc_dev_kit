@@ -63,7 +63,7 @@ In more technical terms:
 | Repository | A git remote whose main branch you may push to. An empty (bare) repository in another folder on your own disk is enough; no hosting service is needed. |
 | Agent | One that can edit files and run commands. We recommend frontier models, such as Claude, Gemini and Codex, and aim to work with any agent. If yours does not read `AGENTS.md` by itself, give it one line in the file it does read: "Read `AGENTS.md` first and follow it." |
 | Claude Code | v2.1.277 or later: an older one does not read `AGENTS.md`, and does not say so. If you have a `CLAUDE.md`, it must hold the line `@AGENTS.md`. |
-| Another agent | Have work reviewed in a separate session: only Claude Code is wired today to record which agent did what within one. Where the kit cannot tell the reviewer from the author, it refuses and says what to do next. |
+| Another agent | `./scripts/agent-setup.sh` writes the hooks for Antigravity or Codex (Codex's are not tested with a live session). Have work reviewed in a separate session. Where the kit cannot tell the reviewer from the author, it refuses and says what to do next. |
 
 ## Install
 

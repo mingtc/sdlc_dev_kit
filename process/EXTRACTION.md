@@ -73,8 +73,8 @@ case below them included; *the list is the list.*
   project-specific its entries become, while a feedback log you invent for your own use never had
   one.
 
-**And the settings examples carry their class as data because JSON cannot carry a comment:**
-each settings example (`.claude/settings.json.example`, `.claude/settings.unattended.json.example`) is JSON, so its classification is the `_KIT_CLASS` key beside its
+**And the settings example carries its class as data because JSON cannot carry a comment:**
+`.claude/settings.unattended.json.example` is JSON, so its classification is the `_KIT_CLASS` key beside its
 other underscore-prefixed notes. *A convention that cannot be expressed in a file's own syntax is
 expressed in that file's own terms, not abandoned.*
 
@@ -381,7 +381,7 @@ kit states the tier each work class needs (`doctrine/model-provisioning.md` § B
 `process/MODELS.md` and in the pins `scripts/set-models.sh` writes. The workflow runners' fallback for an untyped leg is
 the exception left: it still names one, and `set-models.sh --runners` changes it.
 
-**`.claude/settings.json.example` is COPY** — nothing inside it is yours to fill in; what it asks is whether to activate the hooks at all, which execute shell. § 2.8.
+**No hook file ships**: `scripts/agent-setup.sh` writes your agent's. What it asks is whether to activate the hooks at all, which execute shell. § 2.8.
 
 ### 1.1 The kanban script set
 
@@ -398,6 +398,9 @@ it takes what the project never changed, stages the rest behind a checklist, and
 module placed, by the sha256 `process/MODULES` records ([`MODULES.md`](MODULES.md)).
 
 **Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not. It refuses in a tree that has started (the probe `kit-init.sh` uses): a project upgrades from a release zip, and a manifest written over its files would list its own as the kit's.
+
+**The agent's wiring (KIT):** `agent-setup.sh` — writes one agent's hook file and `process/AGENT.md`, run by a person; `lib/agent-form.sh` holds each
+agent's text and is the form's one reader (`process/contracts/agent-setup.md`).
 
 **Modules (KIT):** `module.sh` — lists, enables and disables the optional modules under `modules/`; `lib/modules.sh` is its
 manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module;
@@ -419,7 +422,7 @@ route: `move-issue.sh`'s kanban-worktree machinery, generalized from a board mov
 register/PRD/`dev/` path, for a caller sitting in a linked worktree on a branch of its own. `drift-ack.sh` is the one
 writer of `progress/drift-acknowledged.tsv`, which `check-board.sh` reads (`process/contracts/drift-report.md` § 2).
 
-**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/config-lib.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/hook-json.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/mutants.sh` · `lib/pack-overlay.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/unstamp.sh` · `lib/usage.sh` ·
+**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-form.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/config-lib.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/hook-json.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/mutants.sh` · `lib/pack-overlay.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/unstamp.sh` · `lib/usage.sh` ·
 `hooks/agent-message.sh` (hands another agent's hook message to the three hooks after it) · `hooks/agent-record.sh` · `hooks/require-role.sh` · `hooks/session-start.sh` · `hooks/stop-ask.sh` (wired only in the
 unattended launch profile — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
 `githooks/commit-msg`, which is MIXED — the table below — its role line being the base every
@@ -943,23 +946,21 @@ session. The adapter's own CODE row (`process/templates/AGENTS-adapter.template.
 `scripts/config.sh` the same way its TEST_GLOBS row already does; its prose is documentation of
 your answer, not a second place to declare it.
 
-### 2.8 `.claude/settings.json.example` — COPY, and activating it is the decision
+### 2.8 The agent's hook file — WRITTEN, and activating it is the decision
 
-It is the opt-in harness hook wiring; the command in [`MANUAL.md` § The default path is lite](MANUAL.md) lists what it wires, so
+`./scripts/agent-setup.sh <agent>` writes it, in the format of the agent you run under, with `process/AGENT.md`, the form that names it
+([`process/contracts/agent-setup.md`](contracts/agent-setup.md)); `--print` lists what it wires, so
 no second list is kept here. One of those hooks records, around every Bash call, the agent that made each commit, which
 `finish-pr.sh` reads to refuse a QA verdict committed by the same agent, in the same session, as the code
 ([`process/contracts/agent-record.md`](contracts/agent-record.md)).
-**Copy it as it stands — and the human makes the copy.** In your own terminal, at the project root, run
-`cp .claude/settings.json.example .claude/settings.json`, then restart the session (on day one
-`kit-init.sh` makes the copy itself unless `--no-hooks` is passed); an agent is refused the write, as the example's own `_README`
-says. The decision it asks of you is *whether to activate the hooks at all* —
-they execute shell on tool use and at session start — not what to put inside it.
+**The human runs it.** In your own terminal, at the project root, run
+`./scripts/agent-setup.sh <agent>`, then restart the session (on day one
+`kit-init.sh` writes the same files itself unless `--no-hooks` is passed); inside an agent's session it refuses.
+The decision it asks of you is *whether to activate the hooks at all* —
+they execute shell on tool use and at session start — not what to put inside the file. It holds no trunk name, code-path
+glob or role list to replace: those live where they are used (the adapter, `scripts/config.sh`).
 
-**It is not CONFIGURE:** it holds no trunk name, code-path glob, project filename or role-prefix list
-to replace. The trunk policy lives in the adapter, and the file's own
-`_WHERE_THE_TRUNK_POLICY_ACTUALLY_LIVES` key says so.
-
-**`.claude/settings.unattended.json.example` is COPY too, and it is a SEPARATE file, not a key
+**`.claude/settings.unattended.json.example` is COPY, and it is a SEPARATE file, not a key
 inside the one above.** It denies the harness's interactive-question tool for a launch nobody is
 watching, sets `env.KIT_UNATTENDED=1`, and wires a **Stop hook** (`scripts/hooks/stop-ask.sh`)
 that blocks a turn once when it ends on an unaddressed question, naming `scripts/ask.sh` as the

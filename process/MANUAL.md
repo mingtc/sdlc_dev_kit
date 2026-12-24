@@ -64,7 +64,7 @@ points here for, and the close is § Session close ritual below.
 `.kit/session-role` before you change anything, by any tool: an editor, a shell command, a commit.
 Create `.kit/` if absent; the path is outside `.claude/` because the harness refuses a session's
 write there in every mode but bypass. The declaration is made whether or not any hook is wired; the
-`require-role` hook (see `.claude/settings.json.example`) refuses an editor-tool change without it,
+`require-role` hook (`./scripts/agent-setup.sh` wires it) refuses an editor-tool change without it,
 and the pre-commit guard refuses a commit without it.
 
 > **What goes in `.kit/session-role`.** **One line:** `<Role> <scope>` — e.g.
@@ -74,7 +74,7 @@ and the pre-commit guard refuses a commit without it.
 > whitespace-only file declares nothing, and the commit guard refuses it too), and the line's job is to tell
 > the next reader (and you, an hour later) which hat is on. The one comparison made is a warning:
 > `commit-msg` prints one when a subject's role tag differs from the file's first word, and commits anyway. Where the hooks are on
-> (`.claude/settings.json` wires `scripts/hooks/`), the `session-start` hook **deletes the file when a new session
+> (the agent's hook file wires `scripts/hooks/`), the `session-start` hook **deletes the file when a new session
 > starts** (a startup, a clear, a fork, or a start it cannot identify), so each session re-confirms its hat rather than
 > inheriting the last one's; a resume or a compaction is the same session, and the file stays. The file is one per
 > checkout, so a second live session there takes the first one's hat: give it its own worktree (`role-gate.md` § 2). Where they are
@@ -262,8 +262,8 @@ issues**. Reaching for that machinery on a small fix is **visible over-process**
 describes names that PRD and either comes with a change ticket (§ A PRD stays current, below) or gives one `prd_reason:` line
 saying why the PRD stays true; otherwise lite work is how a PRD drifts from what is built.
 
-**On by default:** the Claude Code hooks (shipped as `.claude/settings.json.example`; `kit-init.sh` copies it to `.claude/settings.json` on day one unless `--no-hooks` is passed; `grep '"command"' .claude/settings.json.example | grep -o 'scripts/[a-z/.-]*\.sh' | sort -u`
-lists what it wires). They are what lets the landing tell the agent that made a verdict from the agent that made the code, so they are on unless the human turns them off.
+**On by default:** the agent's hooks. `kit-init.sh` writes its hook file on day one unless `--no-hooks` is passed (`./scripts/agent-setup.sh --print <agent>`
+shows what it wires), and `process/AGENT.md`, the form that names that file ([`contracts/agent-setup.md`](contracts/agent-setup.md)). They are what lets the landing tell the agent that made a verdict from the agent that made the code, so they are on unless the human turns them off.
 
 **Opt-in — off unless you turn it on:** the unattended launch profile (`.claude/settings.unattended.json.example`, passed at
 launch with `--settings`), and specs / subtasks (above).
@@ -271,13 +271,13 @@ launch with `--settings`), and specs / subtasks (above).
 **Turning the hooks on after `--no-hooks`, or on a project that predates the default — the one act, worded the same wherever the kit names it (this is the canonical
 sentence; the self-test holds the kit's other copies of it,
 `case_the_hooks_act_is_worded_the_same_wherever_the_kit_names_it`).** In your own terminal, at the project root, run
-`cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve the prompt, if an
-interactive session shows one. Claude Code protects `.claude/settings.json` from an agent's write, so an agent
-that is refused does not retry another way (another tool, an edit to the example, a git setting): it hands the human
-that sentence and carries on with the hooks off. `kit-init.sh` makes the same copy on its one run at adoption unless `--no-hooks` is passed (a second run
-refuses), and a `.claude/settings.json` that differs from the example is the project's own: the run finishes and says to merge. An agent running `kit-init.sh` does not pass `--no-hooks` unless the human said no to the hooks;
-after adoption the `cp` is the only route. Unattended, `scripts/ask.sh` refuses until `PROJECT.md` names the principal (SEED step 3), which comes after `kit-init.sh`.
-A decision to decline the hooks is recorded as a register entry. `scripts/check-board.sh`'s graduation arm reports `hooks: off` while the file does not wire `scripts/hooks/`.
+`./scripts/agent-setup.sh <agent>` (`claude`, `codex`, `antigravity`, or your agent's own name), then restart the session — or approve the prompt, if an
+interactive session shows one. An agent may not wire itself: the command refuses inside an agent's session, and Claude Code protects `.claude/settings.json`. So an agent
+that is refused does not retry another way (another tool, a git setting): it hands the human
+that sentence and carries on with the hooks off. A hook file that exists and differs is the project's own: `kit-init.sh` and the command leave it alone, and the command prints
+what to merge. An agent running `kit-init.sh` does not pass `--no-hooks` unless the human said no to the hooks.
+Unattended, `scripts/ask.sh` refuses until `PROJECT.md` names the principal (SEED step 3), which comes after `kit-init.sh`.
+A decision to decline the hooks is recorded as a register entry. `scripts/check-board.sh`'s graduation arm reports `hooks: off` while the hook file does not wire `scripts/hooks/`.
 
 **Never optional — the binding gates.** Every project has a small set of gates that are run on
 **every** change and are never traded away; **the project doc names them**, and the project's
