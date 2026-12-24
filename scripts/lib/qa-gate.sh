@@ -2989,7 +2989,7 @@ kit_verdict_code_check() {
     "Error: the code on '$branch' (tip ${tip:0:9}) is not known to be the code QA's verdict on ${id} was given on: $why." \
     "Next: $next
          ./scripts/finish-pr.sh $id" \
-    "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason. NOTHING WAS CHANGED."
+    "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason; where that reason passes AGENT_CHECK too, it names VERDICT_CODE_CHECK. NOTHING WAS CHANGED."
 }
 
 # _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.

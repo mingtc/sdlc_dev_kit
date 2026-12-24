@@ -748,7 +748,7 @@ SHIM
 #   (c) notes, evidence and card-only commits after it land; (d) a rebase over a trunk that changed a line beside the branch's, two commits made one: lands;
 #   (e) a merge of the trunk that brings another card's code: passes; (e2) the same with a code line of its own in the merge: refused;
 #   (f) an amended commit, its author date kept: refused; (g) a reviewed commit taken off the branch: refused; (h) a declared test path alone, under a verdict commit replayed later: refused;
-#   (j) git's log of the branch gone, the branch rebased: git cannot tell, refused, and --unchecked lands it with the reason in the squash body and on the card; with the log gone too: (k) a merge
+#   (j) git's log of the branch gone, the branch rebased: git cannot tell, refused, also under a --unchecked reason the same-agent check used, unless it names this check: then it lands, the reason in the squash body and on the card; with the log gone too: (k) a merge
 #   of the trunk only: passes; (k2) a commit after the PASS: refused, --unchecked or not; (k3) another branch's older code merged in after the PASS: refused;
 #   (l) a parent whose slice's code came after the parent's PASS: refused, and passes once the parent's verdict is stated again;
 #   (m) a verdict given before the branch had any code: refused; (n) CODE_GLOBS undeclared: a line says the check did not run.
@@ -866,12 +866,13 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_forget; _vca_git 0 update-ref -d "refs/remotes/origin/$br"; _vca_git -11 update-ref --create-reflog -m fetch "refs/remotes/origin/$br" "$held"; _vca_git 5 fetch -q origin
   _vca_land --dry-run; _vca_refused p qa-verdict-code-changed
   printf '%s\n' "$out" | grep "^VERDICT_CODE_CHECK: UNRUNNABLE — this clone had the branch at ${held:0:9}" >/dev/null || cf "(p) nothing says this clone cannot tell: $(_vca_tail)"
-  _vca_land --dry-run --unchecked "a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNCHECKED — a reason' >/dev/null; } || cf "(p, --unchecked) the plan did not pass with the reason (rc=$rc): $(_vca_tail)"
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused "p, a reason given for the same-agent check" qa-verdict-code-changed
+  _vca_land --dry-run --unchecked "VERDICT_CODE_CHECK: a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNCHECKED — .*a reason' >/dev/null; } || cf "(p, --unchecked) the plan did not pass with the reason (rc=$rc): $(_vca_tail)"
   _vca_git 10 checkout -q "$br"; _vca_code 10 src/p.txt unseen; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; rm -f "$SB_WORK/.git/logs/refs/heads/$br"
   _vca_land --dry-run --unchecked "a reason"; _vca_refused p2 qa-verdict-code-changed
   _vca_branch 825; _vca_code -12 src/p3.txt first; held="$(git -C "$SB_WORK" rev-parse HEAD)"; _vca_put src/p3.txt "the fix"; _vca_git -10 commit -q --amend --no-edit; _vca_push -9; _vca_verdict
   _vca_forget; _vca_git 0 update-ref -d "refs/remotes/origin/$br"; _vca_git -11 update-ref --create-reflog -m fetch "refs/remotes/origin/$br" "$held"; _vca_git 5 fetch -q origin
-  _vca_land --dry-run --unchecked "a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep "^VERDICT_CODE_CHECK: UNRUNNABLE — this clone had the branch at ${held:0:9}" >/dev/null; } || cf "(p3) a late clone of an amended branch was told that the code changed (rc=$rc): $(_vca_tail)"
+  _vca_land --dry-run --unchecked "VERDICT_CODE_CHECK: a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep "^VERDICT_CODE_CHECK: UNRUNNABLE — this clone had the branch at ${held:0:9}" >/dev/null; } || cf "(p3) a late clone of an amended branch was told that the code changed (rc=$rc): $(_vca_tail)"
 
   # (s) a local branch left at round one in the clone that fetched, and read, round two: what lands is the local one
   _vca_branch 822; _vca_code -12 src/s.txt "round one"; _vca_push -12; _vca_git -11 checkout -q --detach; _vca_code -10 src/s.txt "round two"; _vca_git -9 push -q origin "HEAD:$br"; _vca_verdict
@@ -915,9 +916,11 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
   _vca_land; _vca_refused j qa-verdict-code-changed
   printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNRUNNABLE' >/dev/null || cf "(j) nothing says the check could not run: $(_vca_tail)"
-  _vca_land --unchecked "the old tip's diff was compared by hand"; _vca_landed "j, --unchecked"
-  git -C "$SB_ORIGIN" log -1 --format=%b --grep="] $id: .*squash-merge" "$SB_TRUNK" 2>/dev/null | grep -F "VERDICT_CODE_CHECK: UNCHECKED — the old tip's diff was compared by hand" >/dev/null || cf "(j) the squash body does not carry the reason"
-  git -C "$SB_ORIGIN" show "$SB_TRUNK:progress/qa_complete/$id-code.md" 2>/dev/null | grep -F "VERDICT_CODE_CHECK: UNCHECKED — the old tip's diff was compared by hand" >/dev/null || cf "(j) the card's Activity does not carry the reason"
+  _vca_land --unchecked "QA committed from a terminal"; _vca_refused "j, a reason given for the same-agent check" qa-verdict-code-changed
+  { printf '%s\n' "$out" | grep '^AGENT_CHECK: UNCHECKED — QA committed' >/dev/null && printf '%s\n' "$out" | grep -F 'passes AGENT_CHECK too, it names VERDICT_CODE_CHECK' >/dev/null; } || cf "(j) the refusal does not say that the reason was the same-agent check's: $(_vca_tail)"
+  _vca_land --unchecked "no hooks here; VERDICT_CODE_CHECK: the old tip's diff was compared by hand"; _vca_landed "j, --unchecked"
+  git -C "$SB_ORIGIN" log -1 --format=%b --grep="] $id: .*squash-merge" "$SB_TRUNK" 2>/dev/null | grep -F "VERDICT_CODE_CHECK: UNCHECKED — no hooks here; VERDICT_CODE_CHECK: the old tip's diff was compared by hand" >/dev/null || cf "(j) the squash body does not carry the reason"
+  git -C "$SB_ORIGIN" show "$SB_TRUNK:progress/qa_complete/$id-code.md" 2>/dev/null | grep -F "VERDICT_CODE_CHECK: UNCHECKED — no hooks here; VERDICT_CODE_CHECK: the old tip's diff was compared by hand" >/dev/null || cf "(j) the card's Activity does not carry the reason"
   git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
   _vca_branch 814; _vca_code -10 src/k.txt reviewed; _vca_push -9; _vca_verdict
   _vca_git 10 checkout -q "$br"; _vca_code 10 src/k.txt unseen; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget

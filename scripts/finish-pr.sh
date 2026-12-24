@@ -85,7 +85,7 @@
 # --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
 # --unchecked "<reason>": land although the same-agent check (AGENT_CHECK), or the check that the verdict saw this code (VERDICT_CODE_CHECK), could not run: each prints UNRUNNABLE and refuses otherwise. It needs
 #   a reason (exit 2 without one), writes `<check>: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to
-#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, and is a flag, never an environment variable.
+#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, passes both checks only where the reason names VERDICT_CODE_CHECK, and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
 #   the worktree is shared between lanes (single operator only).
@@ -757,14 +757,16 @@ kit_board_property_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_REA
 #    either side prints AGENT_CHECK: UNRUNNABLE and refuses, unless --unchecked names a reason.
 kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
 kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE" "$UNCHECKED_REASON"
-_unchecked_subject=""; _unchecked_clause=""
+_unchecked_subject=""; _unchecked_clause=""; _vcc_unchecked="$UNCHECKED_REASON"
 if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject=$'\n\n'"AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}"
   _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}."
+  # the reason was given for this check; it waives the next one only where it names it
+  case "$UNCHECKED_REASON" in *VERDICT_CODE_CHECK*) ;; *) _vcc_unchecked="" ;; esac
 fi
 
 #    The code that lands is the code the verdict saw (contracts/landing-gate.md § 3). After the same-agent check, whose refusal asks for a new verdict too: one re-read answers both.
-kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$UNCHECKED_REASON"
+kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$_vcc_unchecked"
 if [ "${KIT_VERDICT_CODE_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject="${_unchecked_subject:-$'\n'}"$'\n'"VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
   _unchecked_clause="${_unchecked_clause} VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
