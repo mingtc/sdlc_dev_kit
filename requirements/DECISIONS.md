@@ -172,7 +172,7 @@ corollary: record and keep working, never stop the session to wait for it).
 
 **So say it — in the same three fields, never as a fourth.**
 
-**Ruling.** `WORKING DEFAULT (provisional, asked <YYYY-MM-DD>, <channel-relative question file>) —
+**Ruling.** `WORKING DEFAULT (provisional, asked <YYYY-MM-DD>, <root-relative question file>) —
 <the default itself, stated as law, exactly as a settled ruling would be>.` **The question file's
 path is IN the token — this is the ONE place it is written.** A reader of the register alone can
 then find the record without a second lookup, and nothing elsewhere restates the path as a second

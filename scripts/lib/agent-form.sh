@@ -244,7 +244,7 @@ _kit_aform_value() {   # <agent> <name>
   case "$1:$2" in
     *:agent) echo "$1" ;;
     *:"session variable") [ -z "$row" ] || echo "\`${row%% *}\`" ;;
-    claude:"checked with"|antigravity:"checked with") printf '%s\n' "$row" | awk '{ print "version " $5 ", in a live session, " $4 }' ;;
+    claude:"checked with"|antigravity:"checked with") printf '%s\n' "$row" | awk '{ print "version " $5 ", in a live session, " $4 " (by the makers of the kit, not here)" }' ;;
     codex:"checked with") echo "its documentation, 2026-12-24; not tested with a live session" ;;
     claude:"instruction file"|codex:"instruction file"|antigravity:"instruction file") echo '`AGENTS.md`' ;;
     claude:"hook file") echo '`.claude/settings.json`' ;;
