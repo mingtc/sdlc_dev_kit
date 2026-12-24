@@ -1719,7 +1719,7 @@ case_ask_refuses_a_question_that_carries_an_answer_line() {
 # a script the kit no longer ships is dead weight that reads as measured. The harness's own matching is not demonstrable here (no harness binary), so this holds what is:
 #   (a) every `Bash(./scripts/<name>.sh:*)` or `Bash(./scripts/<name>.sh)` allow rule names a script the kit ships, but `run-it.sh`, the one the project writes
 #       (PROJECT.md § Stack & run commands), which must be allowed in its exact spelling only;
-#   (b) every `./scripts/<name>.sh` the role docs, the skills, the board report and the session-start hook name is allowed, or named in `_NOT_ALLOWED_UNATTENDED` (the exemption's own first words);
+#   (b) every `./scripts/<name>.sh` the role docs, the skills, the board report, the upgrade and the session-start hook name is allowed, or named in `_NOT_ALLOWED_UNATTENDED` (the exemption's own first words);
 #   (c) every script that exemption names is still one the docs name (a stale exemption hides a gap);
 #   (d) the deny list holds a rule for each of: the .env read, a force push, the MSG_OK escape, edits under scripts/githooks/;
 #   (e) the launch line carries `dontAsk`, a turn cap and a spend cap, and the start skill points at the line instead of restating it.
@@ -1727,7 +1727,7 @@ case_ask_refuses_a_question_that_carries_an_answer_line() {
 # =============================================================================
 _ask_posture_allowed() { grep -oE '"Bash\(\./scripts/[a-z0-9-]+\.sh(:\*)?\)"' "$1" | sed -E 's/.*scripts\/([a-z0-9-]+\.sh).*/\1/' | sort -u; }
 _ask_posture_exempt() { grep -E '^[[:space:]]*"_NOT_ALLOWED_UNATTENDED"' "$1" | sed -E 's/^[^:]*:[[:space:]]*"//; s/ — .*//' | grep -oE '[a-z0-9-]+\.sh' | sort -u; }
-_ask_posture_named() { grep -rhoE '\./scripts/[a-z0-9-]+\.sh' "$1/.claude/roles" "$1/.claude/skills" "$1/scripts/check-board.sh" "$1/scripts/hooks/session-start.sh" 2>/dev/null | sed 's#\./scripts/##' | sort -u; }
+_ask_posture_named() { grep -rhoE '\./scripts/[a-z0-9-]+\.sh' "$1/.claude/roles" "$1/.claude/skills" "$1/scripts/check-board.sh" "$1/scripts/kit-upgrade.sh" "$1/scripts/hooks/session-start.sh" 2>/dev/null | sed 's#\./scripts/##' | sort -u; }
 # _ask_posture_gaps <settings file> <tree> — prints the names the docs run that the list neither allows nor exempts, then, after a line `--`, the allowed names the tree does not ship.
 _ask_posture_gaps() {
   local f="$1" t="$2" n
@@ -1762,7 +1762,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   [ -z "$n" ] || cf "(a) the allow list names script(s) the kit does not ship: $n"
   ! grep -qF '"Bash(./scripts/run-it.sh:' "$f" || cf "(a) the allow list lets ./scripts/run-it.sh take arguments: the project's own script is allowed in its exact spelling only"
   for n in $(_ask_posture_exempt "$f"); do
-    _ask_posture_named "$t" | grep -x "$n" >/dev/null || cf "(c) _NOT_ALLOWED_UNATTENDED exempts $n, which no role doc or skill names any more"
+    _ask_posture_named "$t" | grep -x "$n" >/dev/null || cf "(c) _NOT_ALLOWED_UNATTENDED exempts $n, which no role doc, skill, board report, upgrade or session-start hook names any more"
   done
   for n in 'Read(./.env)' 'Bash(git push --force' 'Bash(MSG_OK=*)' 'Edit(**/scripts/githooks/**)'; do
     grep -qF "\"$n" "$f" || cf "(d) the deny list does not hold $n"
