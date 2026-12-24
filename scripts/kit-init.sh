@@ -950,7 +950,7 @@ if [ ${#PF[@]} -gt 0 ]; then
   The remote + trunk recipe (skip a step already done; step 1 is the OFFLINE case — a local
   bare repo is a perfectly good '$REMOTE', and needs no forge account):
 
-    1.  A bare repository whose HEAD names the trunk, as the remote:
+    1.  A bare repository as the remote, made so that the bare side's HEAD names the trunk:
         git init --bare /path/to/${_bare}
         git -C /path/to/${_bare} symbolic-ref HEAD refs/heads/${TRUNK:-<your-trunk>}
         git remote add $REMOTE /path/to/${_bare}

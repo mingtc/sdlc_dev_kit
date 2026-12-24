@@ -2219,7 +2219,9 @@ EOF3
 # the parsed head of `_NOT_ALLOWED_UNATTENDED`, or covered by the operator's-act words on its line or a declaration. (4) A `set`, `fix`, `declare` or `restore` clause after a marker
 # that says `in scripts/config.sh` (an edit the profile denies) needs the same words. Out of scope: a `git checkout -- scripts/config.sh` restore (a command, read above), the board
 # report's FILL lines (no step). Stated limits, each a miss: a route printed by `printf %s`, by `$name` or through `$SCRIPT_DIR`, a path without `./`, a `./scripts/run-it.sh <positional>` read as the bare name (which the profile allows), one label covering two routes or a `;`-joined echo after it on a line, an uppercase `NOTE:`, a backticked config path, and an edit stated over a continuation line or with no marker on its line (kit_prep_hint's "set it there", labelled by hand).
-# SCOPE: the scripts the profile's allow list names, `lib/`, `githooks/` and `hooks/`. A script the allow list does not name is one an unattended session cannot run, so what it prints
+# (5) A ` # ` in a string, behind a command, is a remark an interactive zsh does not read as one: it hands the words to the command, or opens a quote at an apostrophe. It fails in every
+# shipped shell file, setup.sh, install-kit.sh and a module's own included. Not read: a remark a variable carries, one in a heredoc body, a script's header that --help prints, and one on a line of its own.
+# SCOPE of the others: the scripts the profile's allow list names, `lib/`, `githooks/` and `hooks/`. A script the allow list does not name is one an unattended session cannot run, so what it prints
 # reaches an operator.
 # The model is proven first on planted scripts: an undeclared denied route, a declared one with and without its reason, an allowed one, a stale declaration, a deny rule over an allow, a
 # compound, an operator script, and prose that must not read as a route.
@@ -2446,7 +2448,7 @@ _pr_problems() {
 _pr_has() { printf '%s\n' "$out" | grep -F "$(printf '%s\t' "$1")" | grep -F "$2" >/dev/null; }
 case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_profile_or_is_the_operators_act_or_carries_its_reason() {
   cf_reset
-  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl awkf out k w t n sc="$REAL_REPO_ROOT/scripts" files
+  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl awkf out k w t n sc="$REAL_REPO_ROOT/scripts" files rest
   [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -d "$sc" ] || { skp "every printed command is allowed, the operator's act or carries its reason" "scripts/ is absent from this tree"; return; }
   ctl="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp -d failed"
@@ -2486,7 +2488,8 @@ echo "Next: (git fetch plant-compound && git rm plant-compound-denied) then re-r
 echo "Next: touch the card and git mv on a branch; the git branch name; a git said so; cd into the project"
 echo "Next: chmod u+r 'plant-chmod'"
 echo "         ./scripts/kit-init.sh --plant-script-bare <P>"
-echo "         ./scripts/kit-init.sh --plant-script-said <P>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+echo "       the operator's act: file it through ./scripts/ask.sh and carry on:
+         ./scripts/kit-init.sh --plant-script-said <P>"
 echo "Next: run ./scripts/module.sh --plant-script-exempt"
 echo "Note: ./scripts/run-it.sh cannot run it here (plant-runit-prose)"
 echo "Note: ./scripts/run-it.sh --plant-runit-flag"
@@ -2508,11 +2511,13 @@ echo "Note: the unpushed commits and a pushed branch, rm --force plant-unpushed"
 echo "Note: push plant-includes-bare with --force-if-includes"
 echo "       then, by hand:"
 echo "         git -C plant-d push plant-origin plant-echo-bare"
-echo "         git -C plant-d push plant-origin plant-echo-own   # the operator's act: file it through ./scripts/ask.sh and carry on"
+echo "       the operator's act: file it through ./scripts/ask.sh and carry on:
+         git -C plant-d push plant-origin plant-echo-own"
 echo "         git -C plant-d fetch plant-origin plant-echo-fetch-not-read"
 printf '%s\n' "         git -C plant-d reset --hard plant-echo-reset-not-read"
 echo "         git -c plant.k=v push plant-origin plant-c-bare"
-echo "         git -C plant-d -c plant.k=v push plant-origin plant-c-own   # the operator's act: file it through ./scripts/ask.sh and carry on"
+echo "       the operator's act: file it through ./scripts/ask.sh and carry on:
+         git -C plant-d -c plant.k=v push plant-origin plant-c-own"
 # kit-route: git push plant-origin plant-one-a => the operator's act, named so in this Next:
 # kit-route: git push plant-origin plant-one-b => the operator's act, named so in this Next:
 kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/ask.sh, then git push plant-origin plant-one-a" "       and git push plant-origin plant-one-b"
@@ -2546,6 +2551,14 @@ a heredoc body's apostrophe and a " quote
 PLANT_HD
 # kit-route: git rm plant-lexed-heredoc => a label, not a step
 echo "Next: git rm plant-lexed-heredoc (read from: here)"
+echo "         git log plant-rem-double   # a remark"
+printf '         git -C %s log plant-rem-single  # %s\n' "$d" "$c"
+plant_rm="first, then
+        git log plant-rem-line     # a remark"
+echo "         ${z:+"        git log plant-rem-nested   # a remark"}"
+echo "a remark" ; git log plant-rem-code   # a comment of the script's own
+echo "a count: # plant-rem-prose"
+awk '{ print }   # plant-rem-awk' plant-file
 GATES=(
   "g|core|./scripts/plant-gates-elsewhere.sh --x"
 )
@@ -2589,6 +2602,8 @@ PR_PLANT_EOF
   _pr_has no-reason  "./scripts/release.sh plant-unnamed" || cf "(model) a declared route to a script the profile neither allows nor names was not refused"
   _pr_has undeclared "git rm plant-compound-denied"  || cf "(model) the denied half of a compound was not found"
   ! printf '%s\n' "$out" | grep -F 'plant-compound ' >/dev/null || cf "(model) the allowed half of a compound was refused"
+  for w in double single line nested; do _pr_has remark "plant-rem-$w" || cf "(model) a remark behind a printed command was not found: plant-rem-$w"; done
+  ! printf '%s\n' "$out" | grep "$(printf '^remark\t')" | grep -E 'plant-rem-(code|prose|awk)' >/dev/null || cf "(model) a script's own comment, a # in prose or one in an awk program was read as a remark behind a printed command"
   _pr_has undeclared "chmod u+r 'plant-chmod'"       || cf "(model) an undeclared chmod was not found"
   _pr_has undeclared "./scripts/kit-init.sh --plant-script-bare <P>" || cf "(model) a printed route to a script the profile neither allows nor names, with no marker word and no label, was not found"
   ! printf '%s\n' "$out" | grep -F 'plant-script-said' >/dev/null || cf "(model) a printed script route that says it is the operator's act was refused"
@@ -2623,6 +2638,11 @@ PR_PLANT_EOF
   [ -n "$files" ] || cf "(a) no script is in scope: the profile's allow list names none the tree ships"
   # shellcheck disable=SC2086
   out="$(cd "$REAL_REPO_ROOT" && _pr_problems "$prof" "$awkf" "$REAL_REPO_ROOT" $files)"
+  # (i) reads every shipped shell file, the profile's or not: a command an operator's script prints is the one a person pastes.
+  rest="$(cd "$REAL_REPO_ROOT" && { ls setup.sh install-kit.sh scripts/*.sh; find modules -name '*.sh' ! -path '*/test/*'; } 2>/dev/null | grep -vxF -e "$files" || true)"
+  # shellcheck disable=SC2086
+  [ -z "$rest" ] || out="$out
+$(cd "$REAL_REPO_ROOT" && LC_ALL=C awk -f "$awkf" $rest | awk -F'\t' '$1 == "R" { print "remark\t" $2 "\t" $3 } $1 == "U" { print "unclosed\t" $2 "\t" $3 }')"
   while IFS="$(printf '\t')" read -r k w t; do
     [ -n "$k" ] || continue
     case "$k" in
@@ -2631,6 +2651,10 @@ PR_PLANT_EOF
       push-label) cf "(e) $w declares the push \`$t\` with a reason that is not the operator's act: an allowed push goes past the gate" ;;
       no-reason)  cf "(b) $w declares \`$t\`, which the profile does not allow, with no reason after ' => '" ;;
       flag)       cf "(f) $w prints a push with \`$t\`, a flag the unattended profile denies, in text that does not say it is the operator's act (the profile names the force push as the operator's: say \"the operator's act: file it through ./scripts/ask.sh and carry on\" in that statement)" ;;
+      remark)
+        # Two lines two other lanes of the same release change; the lane that lands last takes them, and this exemption, out.
+        case "$t" in *"rm -rf '\${PM_FRESH_DIR}'"*|*'rm -f$_lv_card'*) continue ;; esac
+        cf "(i) $w prints a command with a remark behind it, which an interactive zsh reads as arguments, or as an open quote: \`$t\`. Put the remark on a line of its own above the command" ;;
       stale)      cf "(c) $w declares \`$t\`, which the statement below it does not print" ;;
       unclosed)   cf "(h) $w opens a \"…\" string the census never sees closed, so it read nothing after it in that file (an escape or a quote it does not model)" ;;
       config-edit) cf "(g) $w tells the agent to \`$t\`, an edit of scripts/config.sh the unattended profile denies, in a statement that does not say it is the operator's act" ;;
