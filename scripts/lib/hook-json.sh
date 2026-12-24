@@ -4,6 +4,7 @@
 #   kit_json_get <path>   the JSON document on stdin → the string at <path>, decoded; nothing where there is no string there. <path> is object keys joined by dots, from the top
 #                         (`tool_input.file_path`), so a key of that name inside a value, or at another depth, is never taken for it. Status 2 where the document cannot be read (cut off, or no JSON); a string that stood
 #                         whole before the fault is still printed, so a caller that would rather have it (the commit record) takes it, and one that must not (agent-message.sh) reads the status.
+#                         A last key `[]` stands for each string of the list there: one a line.
 #
 # `jq` where there is one and it can read the document, else the awk below: the kit needs git and bash only, and jq refuses what a command's output can hold (half of an emoji cut in two, a raw control character). KIT_JSON_NO_JQ=1 takes the awk route on a machine that has jq (the self-test reads every message both ways).
 # The awk reads tokens, not lines, by regular expression: a hook message can hold a whole file as one string, and a walk by character would make each edit wait for it. It cuts them from a window on the document, since
@@ -13,7 +14,7 @@ kit_json_get() {
   doc="$(cat)"
   case "$doc" in *[![:space:]]*) ;; *) return 2 ;; esac   # return-class: internal
   if [ -z "${KIT_JSON_NO_JQ:-}" ] && command -v jq >/dev/null 2>&1; then
-    if out="$(printf '%s' "$doc" | jq -r --arg p "$1" '(try getpath($p / ".") catch null) | strings' 2>/dev/null)"; then
+    if out="$(printf '%s' "$doc" | jq -r --arg p "$1" '($p / ".") as $k | (try (if $k[-1] == "[]" then getpath($k[:-1])[] else getpath($k) end) catch null) | strings' 2>/dev/null)"; then
       [ -z "$out" ] || printf '%s\n' "$out"
       return 0
     fi
@@ -55,7 +56,7 @@ kit_json_get() {
     function cut(n) { win = substr(win, n + 1); pos += n }
     { doc = doc (NR > 1 ? "\n" : "") $0 }
     END {
-      gsub(/\./, SUBSEP, want); d = 0; need = "value"; found = 0; pos = 1; total = length(doc); size = 1024; look(size)   # need: value, key, colon, next (a comma or a close), done
+      each = (want ~ /\.\[\]$/); gsub(/\./, SUBSEP, want); d = 0; need = "value"; found = 0; pos = 1; total = length(doc); size = 1024; look(size)   # need: value, key, colon, next (a comma or a close), done
       while (1) {
         if (!last && length(win) < 64) look(size)
         if (match(win, /^[ \t\r\n]+/)) { cut(RLENGTH); continue }
@@ -67,7 +68,7 @@ kit_json_get() {
           if (n > size) look(size)
           if (need == "key" || need == "key0") { key[d] = s; need = "colon"; continue }
           if (need != "value" && need != "value0") bad()
-          if (at() == want) { hit = s; found = 1 }
+          if (at() == want) { if (each) { decode(s); printf "\n" } else { hit = s; found = 1 } }
           need = d ? "next" : "done"; continue
         }
         if (c == "{" || c == "[") {

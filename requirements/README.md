@@ -8,7 +8,7 @@
 | [CORPUS.md](CORPUS.md) | **The manifest** — what this project's requirements corpus *is*: which paths are corpus, how every root document and top-level directory is classified, and which member wins when two disagree. A *shape*, filled once and amended as the tree grows. |
 | [DECISIONS.md](DECISIONS.md) | **The register** — every standing ruling as its **current** ruling + one line of why + provenance, under a stable `D-NN` id that is retired rather than reused. A *projection of what is true now*, never a history. |
 
-Both exist from day one, both nearly empty. They answer different questions: *"what may I read to
+Both start on day one, nearly empty, and grow with the project. They answer different questions: *"what may I read to
 rebuild this?"* (CORPUS) and *"what is currently true?"* (DECISIONS).
 
 ## PRDs live here too

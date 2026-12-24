@@ -964,6 +964,12 @@ case_finish_pr_refuses_on_unrunnable_by_cause_and_unchecked_is_the_one_named_rou
 #       not say it of the verdict; (b3) the other way round, with the hooks wired: the Next names setup.sh, not a verdict made outside a recorded call, and (b4) as (b) with them wired it names that call;
 #   (c) the verdict has both records, the code commit only a git record, one session behind both: never a pass, and UNRUNNABLE, not a refusal --unchecked cannot waive (the case below has the rule).
 # =============================================================================
+_ag_blames() {   # <row> <the Next's words for the state> <words that would blame the wrong commit> — over AG_OUT
+  local next; next="$(printf '%s\n' "$AG_OUT" | grep '^Next')"
+  [ "$AG_RC" -eq 1 ] || cf "($1) finish-pr exited $AG_RC, want 1"
+  case "$next" in *"$2"*) : ;; *) cf "($1) the Next does not say '$2': $(printf '%s' "$next" | cut -c1-300)" ;; esac
+  case "$next" in *"$3"*) cf "($1) the Next blames the wrong record: '$3'" ;; esac
+}
 _ag_setup() {   # <id> — a sandbox in the real landing order up to the verdict: the card in dev_complete/ without its table, published; sets AG_ID, AG_CARD, AG_FULL
   AG_ID="$1"
   make_sandbox
@@ -976,12 +982,6 @@ _ag_setup() {   # <id> — a sandbox in the real landing order up to the verdict
 _ag_qa() { cp "$AG_FULL" "$AG_CARD" && git add "$AG_CARD" && MSG_OK=1 git commit -q -m "[QA] ${AG_ID}: QA verdict" && git push -q origin "$SB_TRUNK"; }
 _ag_with_session() { local s="$1"; shift; ( export KIT_SESSION_ID="$s" KIT_AGENT_ID=gr-leg; "$@" ); }
 _ag_land() { AG_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$AG_ID" 2>&1 )"; AG_RC=$?; }
-_ag_blames() {   # <row> <the Next's words for the state> <words that would blame the wrong commit> — over AG_OUT
-  local next; next="$(printf '%s\n' "$AG_OUT" | grep '^Next')"
-  [ "$AG_RC" -eq 1 ] || cf "($1) finish-pr exited $AG_RC, want 1"
-  case "$next" in *"$2"*) : ;; *) cf "($1) the Next does not say '$2': $(printf '%s' "$next" | cut -c1-300)" ;; esac
-  case "$next" in *"$3"*) cf "($1) the Next blames the wrong record: '$3'" ;; esac
-}
 case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_names_a_route_it_can_take() {
   cf_reset
   local id="$SB_PREFIX-896"

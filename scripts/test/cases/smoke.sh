@@ -61,6 +61,8 @@ _cb_g_discharge_gitignore_env() {
     > "$SB_WORK/.gitignore"
   printf '# .env.example\n# ── project credentials ──\n# READ_TOKEN=   # read-only\n' \
     > "$SB_WORK/.env.example"
+  # setup.sh's box is reported only, and a [g] that reports anything does not fold.
+  [ ! -f "$SB_WORK/setup.sh" ] || { sed -i.bak '/^# │ FILL ME\./d' "$SB_WORK/setup.sh"; rm -f "$SB_WORK/setup.sh.bak"; }
 }
 
 # _cb_g_seed_prd / _cb_g_seed_landed_card <folder> — the day-one work arm [g] asks for (SEED steps 6

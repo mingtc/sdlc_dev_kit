@@ -25,7 +25,7 @@ sequence with you. What follows is what `/start` runs; read it either way, in th
    names the authority that actually governs it. Do not improvise the order — the sequence exists
    because each step out of place fails **later and in disguise**.
 2. **Interview the human about what this project IS before writing its own content into it** (the stamp's values come first, SEED step 2) — the
-   conversations of SEED step 3 (`PROJECT.md`) and step 6 (the first PRD). This is the step most likely to be skipped under pressure to look
+   conversations of SEED step 3 (`PROJECT.md`, the README's blanks) and step 6 (the first PRD). This is the step most likely to be skipped under pressure to look
    productive, and a repository configured before anyone has said what it is for gets configured
    wrong in ways that are expensive to unwind.
 3. **At `process/SEED.md` step 5, REPLACE THIS FILE** with the adapter you build from
@@ -65,7 +65,7 @@ the contracts they encode** — those are process law and apply to every agent, 
 
 | What lives in `.claude/` | What binds you |
 |---|---|
-| `roles/*.md` — one doc per role | **The role set, and each role's workflow.** You wear one hat at a time and declare it (a dispatched leg declares none): write `.kit/session-role` (create `.kit/` if absent), one line `<Role> <scope>`, before your first change or commit ([`process/contracts/role-gate.md`](process/contracts/role-gate.md)). That hat's doc is your workflow for the session; the Architect doc binds only the seated architect instance and never a subagent. |
+| `roles/*.md` — one doc per role | **The role set, and each role's workflow.** You wear one hat at a time and declare it (a dispatched sub-agent declares none): write `.kit/session-role` (create `.kit/` if absent), one line `<Role> <scope>`, before your first change or commit ([`process/contracts/role-gate.md`](process/contracts/role-gate.md)). That hat's doc is your workflow for the session; the Architect doc binds only the seated architect instance and never a subagent. |
 | `templates/*.md` — the shape of every issue type, PRD and subtask | **The shape of anything you create.** An issue you author by hand must carry the same frontmatter and sections the template does, because the board scripts and the drift report read them. |
 | `agents/*.md` — leaf worker definitions | **The leaf rule:** a dispatched worker does not spawn further workers. Fan-out is the orchestrating seat's job. |
 | `skills/*/SKILL.md` — named procedures | **The ones the manual names are steps you owe.** They are plain files: an agent that does not find them by itself opens `.claude/skills/<name>/SKILL.md` and follows it. The kit keeps no second copy in `.agents/skills/`: Claude Code scans only `.claude/`, so the files live there. |

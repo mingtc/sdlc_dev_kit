@@ -3466,12 +3466,14 @@ case_shipped_tree_is_citation_clean_after_kit_init() {
   kit_init_sandbox
   local e name notes="process/KIT-RELEASE-NOTES.md"
   # Every shipped top-level entry the sandbox does not already have, taken from the real tree
-  # BEFORE the stamp (process/, docs/, requirements/, dev/ and the root documents).
+  # BEFORE the stamp (docs/, requirements/, dev/ and the root documents), and the whole of
+  # process/, of which kit_init_sandbox holds only a part.
   for e in "$REAL_REPO_ROOT"/* "$REAL_REPO_ROOT"/.[!.]*; do
     [ -e "$e" ] || continue
     name="$(basename "$e")"
     case "$name" in .git|.claude) continue ;; esac
-    [ -e "$SB_WORK/$name" ] || cp -R "$e" "$SB_WORK/$name"
+    if [ "$name" = process ]; then cp -R "$e/." "$SB_WORK/$name"
+    else [ -e "$SB_WORK/$name" ] || cp -R "$e" "$SB_WORK/$name"; fi
   done
   [ -f "$SB_WORK/$notes" ] \
     || { cf "the sandbox carries no $notes — the scan has lost the file this case exists for"; finish "shipped tree is [l]-clean after kit-init"; teardown; return; }

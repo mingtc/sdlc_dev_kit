@@ -198,11 +198,8 @@ _mu_subject_ok() {
 
 # =============================================================================
 # CASE — kit-init --with ENABLES A MODULE INSIDE THE INITIALIZATION COMMIT.
-#   Operand: the commit kit-init makes, read back from git. The module's role doc, skill, record, table
-#   and ignore block are in THAT commit (not left beside it), carry this project's prefix and name, and
-#   the trunk has them. The self-check that follows mints a card and moves it through the module's own move
-#   check, so the fragment the module adds is in the card. Without --with nothing is enabled. A name given
-#   twice is enabled once.
+#   Operand: the commit kit-init makes, read back from git. What the module places is in THAT commit, carries this project's prefix and
+#   name, and is on the trunk. The self-check's card passes the module's own move check. Without --with nothing is enabled.
 # =============================================================================
 case_kit_init_with_enables_a_module_inside_the_initialization_commit() {
   cf_reset
@@ -224,7 +221,8 @@ case_kit_init_with_enables_a_module_inside_the_initialization_commit() {
 
   # the module also places a file in docs/, which no part of kit-init's own commit names: it joins through the record
   _mu_ki_sandbox 'file: gitignore.txt -> docs/example-note.txt'
-  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --with example --with example 2>&1)"; rc=$?
+  _mn_late_writer "$SB_TMP/late.sh"   # module.sh's lines are printed up to one of them: a reader that stopped there must not end the run
+  out="$(BASH_ENV="$SB_TMP/late.sh" "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --with example --with example 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) kit-init --with example exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep 'kit-init COMPLETE and PROVEN' >/dev/null || cf "(a) no COMPLETE-and-PROVEN line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep '✗' >/dev/null && cf "(a) a self-check assertion failed with the module enabled: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

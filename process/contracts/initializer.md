@@ -10,13 +10,17 @@ precondition the process depends on and then demonstrating each one working.
 
 - **It CONFIGURES; it does not copy the process in, and it writes no kit file.** The list of what travels is authored in the
   manifest, and the initializer does not carry a second copy of it. What it writes is the project's own: the values in
-  `scripts/config.sh`, the blanks of `PROJECT.md`, the gate in `scripts/verify.sh` and the role set in `process/ROLES`. Every
+  `scripts/config.sh`, the blanks of `PROJECT.md`, the project's `README.md`, the gate in `scripts/verify.sh` and the role set in `process/ROLES`. Every
   other file stays the bytes the zip carried, so an upgrade replaces it; a file the initializer stamped was a hand merge at every release.
   *Why:* two copy-lists drift, and the executable one wins by accident.
   The build ships a machine-readable manifest, `process/KIT-MANIFEST`, generated from the tree;
-  reading it is not carrying a second copy. The preflight uses it for exactly ONE question — is any
-  shipped path on disk and not committed (§ 3) — and enforces presence only for a **hand-listed
+  reading it is not carrying a second copy. The preflight asks it two questions, is any
+  shipped path on disk and not committed (§ 3), and is the root README still the shipped page, and enforces presence only for a **hand-listed
   minimum**, for the reason § 3 gives.
+- **It replaces the kit's own page and no other README.** Where the root `README.md` is the page the kit shipped, unchanged, or there is
+  none, the project's is written from the template; any other is left byte for byte, a page it cannot compare with the shipped one
+  included, and the run says which it did.
+  *Why:* a page about the kit is the wrong front for a project, and a README somebody wrote is not the initializer's to lose.
 - **It PROVES what it claims, by exercising it.** After configuring, it creates a throwaway work
   item, moves it, asks the drift report for a verdict, and forces a deliberately-invalid commit to
   be rejected.
@@ -99,7 +103,7 @@ the only thing that can, because a clone starts with neither.
   that travels but is not in the minimum is not caught here** — say so rather than implying a
   coverage the tool does not have.
 - A shipped path — per the shipped `process/KIT-MANIFEST` — is on disk but not committed ⇒ refuse,
-  naming them and the command that commits the kit. *Why:* the initializer commits only the paths it
+  naming them and the command that commits the kit (for one tracked under another case of its name, the command that renames it). *Why:* the initializer commits only the paths it
   writes and trusts the first commit to hold the rest of the kit; an empty first commit made that
   false, and the run still reported success with the root documents, the adapter stub and the setup
   script untracked and absent from the trunk (measured). **On disk AND not tracked, never merely

@@ -1056,7 +1056,7 @@ $rcid"; break; fi
     grep -qx -- "$rid" <<< "$r_exempt" && continue
     grep -qx -- "$rid" <<< "$r_forked" && continue
     if ! grep -qx -- "$rid" <<< "$r_cited"; then
-      _bp_hit "      ⚠ $rid is not cited by any PRD under $PRD_SURFACE, and is not declared [cross-cutting] — if it constrains a requirement, cite it there; if it is project law no single PRD should cite, mark it [cross-cutting], its line beginning **Ruling.** [cross-cutting] <the ruling>" "r:$rid"
+      _bp_hit "      ⚠ $rid is not cited by any PRD under $PRD_SURFACE, and is not declared [cross-cutting] — if it constrains a requirement, cite it there; if a card with prd: n/a resolved it, name it in that card's forks:; if it is project law no single PRD should cite, mark it [cross-cutting], its line beginning **Ruling.** [cross-cutting] <the ruling>" "r:$rid"
       r_hits=$((r_hits+1))
     fi
   done <<< "$r_live"

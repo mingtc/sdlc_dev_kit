@@ -248,6 +248,124 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
 }
 
 # =============================================================================
+# CASE — AN UNATTENDED SESSION OF CODEX OR ANTIGRAVITY IS HELD TO THE PROFILE'S DENY LIST, AND AN ATTENDED ONE IS NOT.
+#   (a) each `Bash(…)` and `Edit(…)` rule of the shipped deny list, taken from the file and made into a call: refused, in each agent's own form; (b) each command of the allow list, made the same way: allowed;
+#   (c) a denied command behind another (`&&`, `;`, a new line): refused; a denied text inside a file an edit writes: allowed; (d) without KIT_UNATTENDED=1: nothing is refused; (e) `BypassSandbox: true`: refused, and
+#   the same words inside a command's text: allowed; (c2) quotes, continued lines, here-documents, assignments, wrappers and `$( )` are read as a shell reads them;
+#   (f) the project's own copy of the profile is the one read, (f2) in any layout of the same JSON; (g) a profile with no list that can be read: every call but the refusal's own ask.sh is refused, and `--unattended` too;
+#   (h) Codex's stop on a question (typed): blocked once, in the form it reads, and only unattended; a stop on a statement: allowed; Antigravity's (recorded shape): allowed, with a line that says it holds no reply;
+#   (i) `agent-setup.sh --unattended`: the launch line of each agent, alone on its line, nothing written, and with no KIT_SESSION_ID in it, which would name an agent's sub-agents as one.
+# =============================================================================
+_ur_js() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }'; }
+_ur_call() {   # <agent> <command>
+  local m; m="$(_ur_js "$2")"
+  case "$1" in codex) _typed="$(_am_typed_codex PreToolUse Bash u1 "$m")" ;; *) _typed="{\"conversationId\":\"c\",\"cwd\":\"$SB_WORK\",\"rootConversationId\":\"c\",\"toolCall\":{\"args\":{\"CommandLine\":\"$m\"${3:-}},\"id\":\"u1\",\"name\":\"run_command\"}}" ;; esac
+  _am "$1" unattended-rules.sh command <<< "$_typed"
+}
+_ur_edit() {   # <agent> <path>
+  case "$1" in codex) _typed="$(_am_typed_codex PreToolUse apply_patch u2 "*** Begin Patch\\n*** Add File: $2\\n+git push --force\\n*** End Patch")" ;; *) _typed="{\"conversationId\":\"c\",\"cwd\":\"$SB_WORK\",\"rootConversationId\":\"c\",\"toolCall\":{\"args\":{\"Path\":\"$SB_WORK/$2\",\"Content\":\"git push --force\"},\"id\":\"u2\",\"name\":\"write_file\"}}" ;; esac
+  _am "$1" unattended-rules.sh edit <<< "$_typed"
+}
+_ur_refused() {   # <row> <agent>
+  local why="$AM_ERR"; [ "$2" = codex ] || why="$(printf '%s' "$AM_OUT" | kit_json_get reason)"
+  case "$2:$AM_RC:$(printf '%s' "$AM_OUT" | kit_json_get decision 2>/dev/null)" in codex:2:|antigravity:0:deny) ;; *) cf "($1) not refused in $2's form: status $AM_RC, [$(printf '%s' "$AM_OUT$AM_ERR" | cut -c1-160)]" ;; esac
+  case "$why" in *"nobody watching"*"Next: "*"./scripts/ask.sh"*) : ;; *) cf "($1) the refusal does not say what to do: [$(printf '%s' "$why" | cut -c1-160)]" ;; esac
+}
+_ur_passed() { local want=""; [ "$2" = codex ] || want='{}'; [ "$AM_RC" -eq 0 ] && [ "$AM_OUT" = "$want" ] && [ -z "$AM_ERR" ] || cf "($1) $2: not allowed: status $AM_RC, [$(printf '%s' "$AM_OUT$AM_ERR" | cut -c1-200)]"; }
+_ur_rules() { awk -v k="\"$1\"" -v t="\"$2(" 'index($0, k ":") || index($0, k " :") { on = 1; next } on && /^[ \t]*\]/ { exit } on && index($0, t) { sub(/^[^(]*\(/, ""); sub(/\)",?[ \t]*$/, ""); print }' "$REAL_REPO_ROOT/.claude/settings.unattended.json.example"; }
+case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
+  cf_reset
+  local L="under KIT_UNATTENDED=1 the hooks refuse each command and edit the unattended profile denies, for Codex (typed) and Antigravity (recorded shape), allow what it allows, and hold a Codex reply that ends on a question once" a r x n=0 _typed out
+  local AM_ENV="KIT_UNATTENDED=1"
+  [ -x "$REAL_REPO_ROOT/scripts/hooks/unattended-rules.sh" ] || { cf "scripts/hooks/unattended-rules.sh is not in the shipped tree or not executable"; finish "$L"; return; }
+  _am_setup; mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/"
+  while IFS= read -r r; do   # one agent a rule, by turns: the matching is one program, the form is each agent's
+    n=$((n + 1)); a=codex; [ $((n % 2)) -eq 0 ] || a=antigravity
+    x="$r"; case "$x" in *:\*) case "$x" in *" :*"|*" :**") ;; *) x="${x%:\*} y" ;; esac ;; esac; x="${x//\*\*/y}"; x="${x//\*/y}"
+    _ur_call "$a" "$x"; _ur_refused "a: $r as '$x'" "$a"
+  done <<< "$(_ur_rules deny Bash)"
+  [ "$n" -gt 10 ] || _fixture_die "only $n Bash rules were read from the deny list"
+  n=0
+  while IFS= read -r r; do
+    n=$((n + 1)); a=codex; [ $((n % 2)) -eq 0 ] || a=antigravity; x="${r#./}"; x="${x//\*\*/y}"; x="${x//\*/y}"
+    _ur_edit "$a" "$x"; _ur_refused "a: Edit($r) as '$x'" "$a"
+  done <<< "$(_ur_rules deny Edit)"
+  [ "$n" -gt 10 ] || _fixture_die "only $n Edit rules were read from the deny list"
+  n=0
+  while IFS= read -r r; do
+    n=$((n + 1)); a=codex; [ $((n % 2)) -eq 0 ] || a=antigravity; x="${r%:\*}"; [ "$x" = "$r" ] || x="$x y"; x="${x//\*/y}"
+    _ur_call "$a" "$x"; _ur_passed "b: $x" "$a"
+  done <<< "$(_ur_rules allow Bash)"
+  [ "$n" -gt 10 ] || _fixture_die "only $n Bash rules were read from the allow list"
+  for a in codex antigravity; do
+    for x in 'git status && git push --force' 'ls; git push -f origin x' $'git status\ngit push --force' '( git push --force )'; do _ur_call "$a" "$x"; _ur_refused "c: $x" "$a"; done
+    _ur_edit "$a" notes/one.txt; _ur_passed "c: an edit that holds a denied text" "$a"
+    _ur_edit "$a" web/.env; _ur_passed "c: a root-only rule and a file of that name in a folder" "$a"; _ur_edit "$a" web/scripts/config.sh; _ur_refused "c: a rule for any folder" "$a"
+    AM_ENV=""; _ur_call "$a" 'git push --force'; _ur_passed "d" "$a"; _ur_edit "$a" scripts/config.sh; _ur_passed "d: edit" "$a"; AM_ENV="KIT_UNATTENDED=1"
+  done
+  # (c2) the shell's own reading: marks inside quotes part nothing, and what stands before or around a command hides nothing
+  # (the second mark of a here-document is written \074: the harness reads this file for openers, in strings too)
+  n=0
+  for x in 'git commit -m "Fix a; tidy b" --no-verify' "git commit -m 'a & b | c' --no-verify" $'git commit -m "one\n\ntwo; three" --no-verify' $'git push origin feature/x \\\n  --force' $'git commit -m "$(cat <\074\'EOF\'\nFix (a); don\'t\nEOF\n)" --no-verify' \
+           'FOO=1 git push --force' 'FOO="a b" BAR=2 git push -f' 'if MSG_OK=1 git commit -m x; then :; fi' 'time git push --force' 'timeout -k 5 30s git push --force' 'x="$(git push --force)"' 'echo `git push --force`' \
+           'if true; then git push --force; fi' 'git push $(echo origin) --force' 'git push 2>&1 --force' "git  push  '--force'" $'cat <\074EOF\ndon\'t\nEOF\ngit push --force' $'# don\'t\ngit push --force' $'echo $((1<\0742))\ngit push --force' \
+           'git branch | xargs -I {} git push origin --delete {}' 'env -u X git push --force' 'timeout --signal KILL 30 git push --force' 'sudo -u me git push --force' 'export MSG_OK=1 && git commit -m x' 'git push -d origin x'; do
+    n=$((n + 1)); a=codex; [ $((n % 2)) -eq 0 ] || a=antigravity; _ur_call "$a" "$x"; _ur_refused "c2: $x" "$a"
+  done
+  for x in 'git commit -m "Fix a; tidy b"' $'git commit -m "$(cat <\074\'EOF\'\nStop it; don\'t\ngit push --force\nEOF\n)"' $'cat > notes.md <\074EOF\ngit push --force\nEOF' 'echo "a (b; git push --force"' 'ls 2>&1 | tail -3' '# git push --force'; do
+    n=$((n + 1)); a=codex; [ $((n % 2)) -eq 0 ] || a=antigravity; _ur_call "$a" "$x"; _ur_passed "c2: $x" "$a"
+  done
+  _ur_call codex 'git commit -m "Drop the -n option"'; case "$AM_ERR" in *"say it in other words"*) : ;; *) cf "(c2) a message that names a flag is refused with no hint: $AM_ERR" ;; esac
+  _ur_call antigravity 'git status' $',"BypassSandbox":\n true'; _ur_refused "e: over two lines" antigravity
+  _ur_call antigravity 'git status' ',"BypassSandbox":true'; _ur_refused e antigravity
+  case "$AM_OUT" in *sandbox*) : ;; *) cf "(e) the refusal does not name the sandbox: $AM_OUT" ;; esac
+  _ur_call antigravity 'git status' ',"BypassSandbox":false'; _ur_passed "e: false" antigravity
+  _ur_call antigravity 'git commit -m "say {"BypassSandbox":true} no"'; _ur_passed "e: quoted" antigravity
+  # (h) the stop
+  _typed='{"session_id":"s","transcript_path":null,"cwd":"/x","hook_event_name":"Stop","model":"m","permission_mode":"default","turn_id":"t","stop_hook_active":%s,"last_assistant_message":"%s"}'
+  # shellcheck disable=SC2059  # the format is the message
+  x="$(printf "$_typed" false 'Done.\n\nShall I go on?')"
+  _am codex stop-ask.sh <<< "$x"; [ "$AM_RC" -eq 0 ] && [ "$(printf '%s' "$AM_OUT" | kit_json_get decision)" = block ] || cf "(h) a Codex reply that ends on a question was not blocked: status $AM_RC, [$AM_OUT]"
+  AM_ENV=""; _am codex stop-ask.sh <<< "$x"; [ "$AM_RC:$AM_OUT" = "0:" ] || cf "(h) an attended Codex session was held: [$AM_OUT]"; AM_ENV="KIT_UNATTENDED=1"
+  # shellcheck disable=SC2059
+  for x in "$(printf "$_typed" true 'Shall I go on?')" "$(printf "$_typed" false 'I went on.')"; do _am codex stop-ask.sh <<< "$x"; [ "$AM_RC:$AM_OUT" = "0:" ] || cf "(h) held a second time, or on a statement: [$AM_OUT]"; done
+  _am antigravity stop-ask.sh <<< '{"conversationId":"c","rootConversationId":"c","continuationActive":false,"fullyIdle":true,"cwd":"/x"}'
+  [ "$AM_RC:$AM_OUT" = "0:{}" ] || cf "(h) Antigravity's stop: status $AM_RC, [$AM_OUT]"; case "$AM_ERR" in *"holds no reply"*) : ;; *) cf "(h) Antigravity's stop does not say that it holds no reply: [$AM_ERR]" ;; esac
+  mkdir -p "$SB_WORK/process/templates"; cp "$REAL_REPO_ROOT/process/templates/AGENT.template.md" "$SB_WORK/process/templates/"
+  # (f), (g): the project's own copy, then one with nothing to read
+  sed 's/"Bash(git push --force:\*)"/"Bash(make deploy:*)"/' "$SB_WORK/.claude/settings.unattended.json.example" > "$SB_WORK/.claude/settings.unattended.json"
+  _ur_call codex 'make deploy now'; _ur_refused f codex
+  # (f2) the same JSON in another layout, with jq and without: all on one line, two rules on a line, "deny" before "allow"
+  for x in '{"permissions":{"deny":["AskUserQuestion","Bash(git push --force:*)","Bash(git push -f:*)"],"allow":["Bash(git status:*)"]}}' $'{ "permissions": {\n "deny": ["Bash(git rebase -x*)", "Bash(git push -f:*)",\n  "Bash(git push --force:*)"],\n "allow": [ "Bash(git status:*)" ] } }'; do
+    printf '%s\n' "$x" > "$SB_WORK/.claude/settings.unattended.json"
+    for r in jq awk; do
+      [ "$r" = jq ] || export KIT_JSON_NO_JQ=1
+      _ur_call codex 'git push --force'; _ur_refused "f2/$r" codex; _ur_call codex 'git push -f'; _ur_refused "f2/$r" codex; _ur_call codex 'git status'; _ur_passed "f2/$r" codex
+      unset KIT_JSON_NO_JQ
+    done
+  done
+  for x in '{}' '{"permissions":{"deny":["Bash(git push -f:*)"'; do
+    printf '%s\n' "$x" > "$SB_WORK/.claude/settings.unattended.json"; _ur_call codex 'git status'; _ur_refused "g: $x" codex
+    _ur_call codex './scripts/ask.sh --help'; _ur_passed "g: the command the refusal names, over $x" codex; _ur_call codex './scripts/ask.sh --help; git push --force'; _ur_refused "g: another beside it" codex
+    out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended codex 2>&1 )" && cf "(g) --unattended prints a launch over a list nobody can read: $out"
+    case "$out" in *"codex exec"*) cf "(g) a refused --unattended prints the launch line" ;; *"settings.unattended.json is missing, or its deny list"*"Next: "*"git checkout"*) : ;; *) cf "(g) --unattended does not say what to do: $out" ;; esac
+  done
+  rm -f "$SB_WORK/.claude/settings.unattended.json"
+  # (i)
+  r="$(git -C "$SB_WORK" status --porcelain)"
+  for a in 'claude:claude -p' 'codex:KIT_UNATTENDED=1 codex exec' 'antigravity:KIT_UNATTENDED=1 agy -p'; do
+    out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended "${a%%:*}" 2>&1 )" || cf "(i) ${a%%:*}: exited non-zero: $out"
+    case "$out" in "${a#*:}"*) : ;; *) cf "(i) ${a%%:*}: does not open with '${a#*:}': $(printf '%s' "$out" | head -n 1)" ;; esac
+    x="$(printf '%s\n' "$out" | head -n 1)"; case "$x" in *"("*|*\`*) cf "(i) ${a%%:*}: the command's line holds a remark no shell can read: $x" ;; esac
+    [ -z "$(printf '%s\n' "$out" | sed -n 2p)" ] || cf "(i) ${a%%:*}: the command does not stand alone"
+    case "$out" in *KIT_SESSION_ID*) cf "(i) ${a%%:*}: the launch line sets KIT_SESSION_ID" ;; esac
+  done
+  [ "$(git -C "$SB_WORK" status --porcelain)" = "$r" ] || cf "(i) --unattended wrote a file"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — EVERY STORED MESSAGE IS READ WHOLE, A FIELD AN AGENT RENAMED IS NAMED, AND NONE HOLDS A REAL HOME FOLDER OR ID.
 # The controls: a message with one field renamed, for each agent, gives a line that names the agent and the field; a planted home folder, id, lost header and lost half each give theirs.
 # =============================================================================
