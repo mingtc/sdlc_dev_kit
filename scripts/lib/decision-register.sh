@@ -349,3 +349,50 @@ kit_ruling_state() {
   esac
   return 0
 }
+
+# kit_decisions_cited_many <id-shapes, one per line>
+#   kit_decisions_cited's answer for many files in one pass. Reads `<number><TAB><marker>` lines, a file's together, and prints
+#   `<number><TAB><id>` for every id cited: file by file, and within one shape by shape. The rules are that function's, and a
+#   change to either belongs in both; case_the_citation_pass_of_many_files_agrees_with_the_reader_of_one holds them equal. The
+#   shape is matched by grep there and here, once for all the ids. Returns 1 when a stage failed, and the caller then asks
+#   kit_decisions_cited file by file, which names what it could not read.
+kit_decisions_cited_many() {
+  local _cm_tok _cm_words _cm_shape _cm_acc="" _cm_ok _cm_rc _cm_nl=$'\n'
+  # each marker cut at its commas; a tab inside an item stays, since only the first one parts the number from it
+  _cm_tok="$(set -o pipefail; kit_normalize_hyphens | LC_ALL=C awk '
+    { i = index($0, "\t"); k = substr($0, 1, i - 1); s = substr($0, i + 1); sub(/^[^:]*:/, "", s); sub(/\]$/, "", s)
+      m = split(s, p, ","); for (j = 1; j <= m; j++) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", p[j]); if (p[j] != "") print "T\t" k "\t" p[j] } }')" || return 1   # return-class: predicate
+  [ -n "$_cm_tok" ] || return 0
+  _cm_words="$(printf '%s\n' "$_cm_tok" | LC_ALL=C awk '
+    function w(t) { if (t != "" && !(t in seen)) { seen[t] = 1; print t } }
+    { t = substr($0, 3); t = substr(t, index(t, "\t") + 1); i = index(t, ".."); if (!i) { w(t); next }
+      w(substr(t, 1, i - 1)); while (i = index(t, "..")) t = substr(t, i + (substr(t, i + 2, 1) == "." ? 1 : 2)); w(t) }')" || return 1   # return-class: predicate
+  while IFS= read -r _cm_shape; do
+    [ -n "$_cm_shape" ] || continue
+    _cm_rc=0; _cm_ok="$(printf '%s\n' "$_cm_words" | grep -aE "^${_cm_shape}\$" 2>/dev/null)" || _cm_rc=$?
+    [ "$_cm_rc" -le 1 ] || return 1   # return-class: predicate
+    # S: a shape begins, by its literal head (kit_decisions_cited says what that is); A: a word it accepts
+    _cm_acc="${_cm_acc}S$(printf '\t%s' "$_cm_shape" | sed -E 's/[].[^$*+?(){|\\].*$//')$_cm_nl"
+    [ -z "$_cm_ok" ] || _cm_acc="${_cm_acc}A	${_cm_ok//$_cm_nl/${_cm_nl}A	}$_cm_nl"
+  done <<< "$1"
+  printf '%s%s\n' "$_cm_acc" "$_cm_tok" | LC_ALL=C awk '
+    function flush(    s, j, t, i, lo, hi, w, a, z, x) {
+      for (s = 1; s <= ns; s++) for (j = 1; j <= nt; j++) {
+        t = tok[j]; i = index(t, "..")
+        if (!i) { if ((s, t) in ok) print key "\t" t; continue }
+        lo = substr(t, 1, i - 1); while (i = index(t, "..")) t = substr(t, i + (substr(t, i + 2, 1) == "." ? 1 : 2)); hi = t
+        if (!((s, lo) in ok) || !((s, hi) in ok)) continue
+        if (index(lo, head[s]) == 1) lo = substr(lo, length(head[s]) + 1)
+        if (index(hi, head[s]) == 1) hi = substr(hi, length(head[s]) + 1)
+        if ((lo hi) ~ /[^0-9]/) continue
+        w = length(lo); z = hi + 0
+        for (a = lo + 0; a <= z; a++) { x = sprintf("%d", a); while (length(x) < w) x = "0" x; print key "\t" head[s] x }
+      }
+      nt = 0
+    }
+    { c = substr($0, 1, 1); r = substr($0, 3) }
+    c == "S" { head[++ns] = r; next }
+    c == "A" { ok[ns, r] = 1; next }
+    { i = index(r, "\t"); k = substr(r, 1, i - 1); if (k != key) { flush(); key = k }; tok[++nt] = substr(r, i + 1) }
+    END { flush() }' || return 1   # return-class: predicate
+}

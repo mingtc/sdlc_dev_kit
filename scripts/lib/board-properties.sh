@@ -443,6 +443,42 @@ _bp_grep_files() {
     | ( cd "$tree" && LC_ALL=C xargs -0 sh -c 'grep "$@" /dev/null || [ $? -eq 1 ] || exit 255' kit-bp-grep "$@" )
 }
 
+# _bp_has <id> <ids, one per line> — the list holds exactly this id.
+_bp_has() { case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }   # return-class: predicate
+
+# _bp_cited <tree> <paths, one per line> <id shapes, one per line> — `<id><TAB><path>` for every id those files cite by a
+# marker, file by file. One grep finds the markers of all the files and kit_decisions_cited_many reads them; when either
+# fails, kit_decisions_cited reads the files one by one, so the failing one is named and the arm says it did not run.
+_bp_cited() {
+  local tree="$1" files="$2" shapes="$3" open='\[[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][[:space:]]*:' hits ids cand f shp id
+  [ -n "$files" ] || return 0
+  # a hit is `./<path>:<marker>`, in the order of the paths; one that names no path of the list is a failure
+  if hits="$(set -o pipefail; _bp_grep_files "$tree" "$files" -aoE -e "${open}[^]]*\]" 2>/dev/null | LC_ALL=C tr -d '\000')" \
+     && ids="$(set -o pipefail; printf '%s\n\n%s\n' "$files" "$hits" | LC_ALL=C awk '
+          !cut { if ($0 == "") { cut = i = 1 } else p[++n] = "./" $0 ":"; next }
+          $0 == "" { next }
+          { while (i <= n && !(index($0, p[i]) == 1 && substr($0, length(p[i]) + 1, 1) == "[")) i++
+            if (i > n) exit 3
+            print i "\t" substr($0, length(p[i]) + 1) }' | kit_decisions_cited_many "$shapes")" \
+     && ids="$(set -o pipefail; [ -z "$ids" ] || printf '%s\n\n%s\n' "$files" "$ids" | LC_ALL=C awk '
+      !cut { if ($0 == "") cut = 1; else p[++n] = $0; next }
+      { i = index($0, "\t"); print substr($0, i + 1) "\t" p[substr($0, 1, i - 1) + 0] }' 2>/dev/null)"; then
+    [ -z "$ids" ] || printf '%s\n' "$ids"
+    return 0
+  fi
+  if cand="$(_bp_grep_files "$tree" "$files" -laiE -e "$open" 2>/dev/null)"; then cand="$(printf '%s\n' "$cand" | sed 's|^\./||')"; else cand="$files"; fi
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    while IFS= read -r shp; do
+      [ -n "$shp" ] || continue
+      while IFS= read -r id; do
+        [ -z "$id" ] || printf '%s\t%s\n' "$id" "$f"
+      done <<< "$(kit_decisions_cited "$tree/$f" "$shp" || true)"
+    done <<< "$shapes"
+  done <<< "$cand"
+  return 0
+}
+
 # ── [l] Declared reference integrity ─────────────────────────────────────────
 # Every register id cited ANYWHERE IN THE TREE, outside CITATION_EXCLUDE, resolves to a live entry,
 # and no RETIRED id is cited. Two findings, printed separately: a dangling id and a retired one.
@@ -454,7 +490,7 @@ _bp_grep_files() {
 kit_bp_citations() {
   local tree="$1" l_cites=0 l_files_read=0 l_live="" l_retired="" l_reg_named="" l_reg_read=0 l_shapes=""
   local lreg_path lreg_mark lreg_shape lreg_file l_live_n l_retired_n l_excl_named l_files lex lex_fixed
-  local l_bare=0 cfile l_cids lshp cid l_cand l_n only l_skip _kit_reg_what=""
+  local l_bare=0 cfile lshp cid l_n only l_skip _kit_reg_what=""
   local l_marker='\[[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][[:space:]]*:'
   _bp_reset
   while IFS='|' read -r lreg_path lreg_mark lreg_shape; do
@@ -506,39 +542,17 @@ $(kit_decision_register_retired "$lreg_file" "$lreg_shape" | { _kit_reg_run grep
     l_files="$(printf '%s\n' "$l_files" | grep -Fxf <(printf '%s\n' "$only") || true)"
   fi
   l_files_read="$(printf '%s\n' "$l_files" | grep -c . || true)"
-  # ONE PASS FINDS THE CITING FILES, so a whole-tree read starts no process per file: only a file that
-  # holds a marker's opening is read one by one. A batched read that fails reads every file that way
-  # instead, so the failing one is named and the arm says it did not run.
-  l_cand=""
-  if [ -n "$KIT_BP_ONLY" ]; then
-    l_cand="$l_files"   # a landing's touched files: few, each read one by one
-  elif [ "$l_files_read" -gt 0 ]; then
-    if l_cand="$(_bp_grep_files "$tree" "$l_files" -laiE -e "$l_marker" 2>/dev/null)"; then
-      l_cand="$(printf '%s\n' "$l_cand" | sed 's|^\./||')"
-    else
-      l_cand="$l_files"
+  # Every declared register's own id shape is read against each file — almost always one shape; each occurrence is counted
+  # once per shape it matches.
+  while IFS=$'\t' read -r cid cfile; do
+    [ -n "$cid" ] || continue
+    l_cites=$((l_cites+1))
+    if _bp_has "$cid" "$l_retired"; then
+      _bp_hit "    ⚠ $cfile cites $cid, which is RETIRED — a retired id is never reused, so this citation resolves to nothing; re-point it at the ruling that replaced it, or drop it" "l:retired:$cfile:$cid"
+    elif ! _bp_has "$cid" "$l_live"; then
+      _bp_hit "    ⚠ $cfile cites $cid, which is NOT an entry in $l_reg_named — a dangling citation; fix the id, or add the ruling it names" "l:dangling:$cfile:$cid"
     fi
-  fi
-  while IFS= read -r cfile; do
-    [ -n "$cfile" ] || continue
-    # Every declared register's own id shape is read against this file — almost always one shape,
-    # read once; each occurrence is counted once per shape it matches.
-    l_cids=""
-    while IFS= read -r lshp; do
-      [ -n "$lshp" ] || continue
-      l_cids="$l_cids
-$(kit_decisions_cited "$tree/$cfile" "$lshp" || true)"
-    done <<< "$l_shapes"
-    while IFS= read -r cid; do
-      [ -n "$cid" ] || continue
-      l_cites=$((l_cites+1))
-      if grep -qx -- "$cid" <<< "$l_retired"; then
-        _bp_hit "    ⚠ $cfile cites $cid, which is RETIRED — a retired id is never reused, so this citation resolves to nothing; re-point it at the ruling that replaced it, or drop it" "l:retired:$cfile:$cid"
-      elif ! grep -qx -- "$cid" <<< "$l_live"; then
-        _bp_hit "    ⚠ $cfile cites $cid, which is NOT an entry in $l_reg_named — a dangling citation; fix the id, or add the ruling it names" "l:dangling:$cfile:$cid"
-      fi
-    done <<< "$(printf '%s\n' "$l_cids" | _bp_awk 'NF')"
-  done <<< "$l_cand"
+  done <<< "$(_bp_cited "$tree" "$l_files" "$l_shapes")"
   # A bare id mention OUTSIDE any '[decision: ...]' bracket is never read as a citation above.
   # Counted here, over every file at once, by blanking every marker SPAN first (so an id already
   # counted as a citation is not counted twice), then matching the id shape(s) on what is left.
@@ -1006,50 +1020,35 @@ $rid"
 
   # Every id any PRD cites — the SAME marker reader arm [l] uses, against every declared
   # register's own id shape.
-  while IFS= read -r rpf; do
-    [ -n "$rpf" ] || continue
-    while IFS= read -r rshp; do
-      [ -n "$rshp" ] || continue
-      while IFS= read -r rcid; do
-        [ -n "$rcid" ] || continue
-        r_cited="$r_cited
-$rcid"
-      done <<< "$(kit_decisions_cited "$tree/$rpf" "$rshp" || true)"
-    done <<< "$r_shapes"
-  done <<< "$r_prds"
-  r_cited="$(printf '%s\n' "$r_cited" | _bp_awk 'NF' | sort -u || true)"
+  r_cited="$(_bp_cited "$tree" "$r_prds" "$r_shapes" | cut -f1 | sort -u || true)"
 
   # BEGIN lite-forks anchor
   # Every id the `forks:` of a lite-path card (`prd: n/a`) names, read with the card readers the landing's forks: check
   # uses and kept only where it matches a declared register's own id shape.
   kit_bp_card_files "$tree"; kit_bp_slice_files "$tree"
-  for rcard in ${KIT_BP_CARD_FILES[@]+"${KIT_BP_CARD_FILES[@]}"} ${KIT_BP_SLICE_FILES[@]+"${KIT_BP_SLICE_FILES[@]}"}; do
-    [ "$(kit_card_field "$rcard" prd)" = "n/a" ] || continue
-    while IFS= read -r rcid; do
-      [ -n "$rcid" ] || continue
-      while IFS= read -r rshp; do
-        [ -n "$rshp" ] || continue
-        if grep -qE "^(${rshp})\$" <<< "$rcid"; then r_forked="$r_forked
-$rcid"; break; fi
-      done <<< "$r_shapes"
-    done <<< "$(kit_card_list "$rcard" forks)"
-  done
+  rcard="$(kit_card_rows 'prd forks[]' ${KIT_BP_CARD_FILES[@]+"${KIT_BP_CARD_FILES[@]}"} ${KIT_BP_SLICE_FILES[@]+"${KIT_BP_SLICE_FILES[@]}"} \
+    | LC_ALL=C sed -n "s|^n/a$KIT_BP_US||p" | LC_ALL=C tr '\036' '\n' | sort -u || true)"
+  while IFS= read -r rshp; do
+    [ -n "$rshp" ] && [ -n "$rcard" ] || continue
+    r_forked="$r_forked
+$(printf '%s\n' "$rcard" | grep -aE "^(${rshp})\$" || true)"
+  done <<< "$r_shapes"
   r_forked="$(printf '%s\n' "$r_forked" | _bp_awk 'NF' | sort -u || true)"
   # END lite-forks anchor
   r_forked_n=0
   while read -r rid; do
     [ -n "$rid" ] || continue
-    grep -qx -- "$rid" <<< "$r_exempt" && continue
-    grep -qx -- "$rid" <<< "$r_cited" && continue
-    grep -qx -- "$rid" <<< "$r_forked" && r_forked_n=$((r_forked_n+1))
+    _bp_has "$rid" "$r_exempt" && continue
+    _bp_has "$rid" "$r_cited" && continue
+    _bp_has "$rid" "$r_forked" && r_forked_n=$((r_forked_n+1))
   done <<< "$r_live"
 
   echo "      PRDs read ($PRD_SURFACE): $r_prd_n file(s) — $r_live_n live id(s), $r_exempt_n declared [cross-cutting], $r_forked_n anchored by the forks: of a card with prd: n/a; registers read: $r_reg_named"
   while read -r rid; do
     [ -n "$rid" ] || continue
-    grep -qx -- "$rid" <<< "$r_exempt" && continue
-    grep -qx -- "$rid" <<< "$r_forked" && continue
-    if ! grep -qx -- "$rid" <<< "$r_cited"; then
+    _bp_has "$rid" "$r_exempt" && continue
+    _bp_has "$rid" "$r_forked" && continue
+    if ! _bp_has "$rid" "$r_cited"; then
       _bp_hit "      ⚠ $rid is not cited by any PRD under $PRD_SURFACE, and is not declared [cross-cutting] — if it constrains a requirement, cite it there; if a card with prd: n/a resolved it, name it in that card's forks:; if it is project law no single PRD should cite, mark it [cross-cutting], its line beginning **Ruling.** [cross-cutting] <the ruling>" "r:$rid"
       r_hits=$((r_hits+1))
     fi
@@ -1075,8 +1074,8 @@ kit_bp_ready() {
   KIT_BP_NOT_READY=""
   for f in kit_bp_ids kit_bp_blocks kit_bp_citations kit_bp_corpus kit_bp_register_shape kit_bp_reverse_coverage \
            kit_bp_registers_present kit_bp_card_files kit_bp_slice_files _bp_id_pass kit_bp_load_declarations kit_bp_tree_files _bp_grep_files \
-           kit_card_field kit_card_list kit_card_deps kit_decision_register_live kit_decision_register_retired \
-           kit_decisions_cited _kit_reg_run kit_declared_value kit_prd_surface kit_ruling_state; do
+           kit_card_field kit_card_list kit_card_rows kit_card_deps kit_decision_register_live kit_decision_register_retired \
+           kit_decisions_cited kit_decisions_cited_many _bp_has _bp_cited _kit_reg_run kit_declared_value kit_prd_surface kit_ruling_state; do
     command -v "$f" >/dev/null 2>&1 || KIT_BP_NOT_READY="${KIT_BP_NOT_READY}${KIT_BP_NOT_READY:+ }$f"
   done
   [ -z "$KIT_BP_NOT_READY" ]   # return-class: predicate

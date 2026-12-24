@@ -22,10 +22,16 @@
 #   scalar, or a block list of `- A` lines; a trailing `# comment` is removed. Prints nothing for an
 #   absent or empty key, and always returns 0.
 #
+# kit_card_rows "<key> <key>[] ..." <card-file>...
+#   One line for each card, in the cards' order: the keys' values parted by \037, as kit_card_field gives them, and for a key
+#   written `<key>[]` the items kit_card_list gives, parted by \036. A card that cannot be read, or is empty, is a line without
+#   values, so the lines stay in step with the cards. One program reads all the cards, where those two start one for each card and key. When it
+#   fails, those two read every card instead, and a card they cannot read is noted once.
+#
 # kit_card_deps <card-file>...
 #   The dependency record of many cards at once, tab-separated: `C <id>` for each card that has an id, then `B <id> <item>` for
-#   each item of its `blocks:` and `D <id> <item>` for each of its `blocked_by:`, in the cards' order. The same values kit_card_field and
-#   kit_card_list give, read by one program where they start three a card. When it fails, those two read every card instead.
+#   each item of its `blocks:` and `D <id> <item>` for each of its `blocked_by:`, in the cards' order, from kit_card_rows. When laying the records out fails, the
+#   readers of one card are asked instead.
 _kit_card_scan() {
   LC_ALL=C awk -v k="$2" -v mode="$3" '
     /^---[[:space:]]*$/ { n++; next }
@@ -105,43 +111,76 @@ kit_card_list() {
   return 0
 }
 
-# The rules of kit_card_field (the first `id:` line) and kit_card_list, for two keys in one pass: a change to either belongs here too.
+# The rules of kit_card_field and kit_card_list, for many keys and cards in one pass: a change to either belongs here too.
 # case_the_dependency_reader_of_many_cards_agrees_with_the_readers_of_one holds them equal.
-_kit_card_deps_scan() {
-  LC_ALL=C awk '
-    function add(k, t) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", t); if (t != "") item[k, ++count[k]] = t }
-    function list(k, line,    m, i, p) {
-      if (index(line, k ":") == 1) {
+_kit_card_rows_scan() {
+  local _kcs_keys="$1"; shift
+  LC_ALL=C awk -v keys="$_kcs_keys" '
+    BEGIN { nk = split(keys, K, " "); for (i = 1; i <= nk; i++) islist[i] = sub(/\[\]$/, "", K[i]) }
+    function add(i, t) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", t); if (t != "") { val[i] = val[i] (got[i] ? "\036" : "") t; got[i] = 1 } }
+    function list(i, line,    m, j, p) {
+      if (index(line, K[i] ":") == 1) {
         sub(/^[^:]*:[[:space:]]*/, "", line); gsub(/[[:space:]]+$/, "", line)
         if (line ~ /^\[/) {
           gsub(/^\[|\]$/, "", line); m = split(line, p, /[[:space:]]*,[[:space:]]*/)
-          for (i = 1; i <= m; i++) add(k, p[i])
-        } else if (line != "") add(k, line)
-        else inlist[k] = 1
+          for (j = 1; j <= m; j++) add(i, p[j])
+        } else if (line != "") add(i, line)
+        else inlist[i] = 1
         return
       }
-      if (inlist[k] && line ~ /^[[:space:]]*-[[:space:]]+[^[:space:]]/) { sub(/^[[:space:]]*-[[:space:]]*/, "", line); add(k, line); return }
-      if (inlist[k] && line !~ /^[[:space:]]*$/) inlist[k] = 0
+      if (inlist[i] && line ~ /^[[:space:]]*-[[:space:]]+[^[:space:]]/) { sub(/^[[:space:]]*-[[:space:]]*/, "", line); add(i, line); return }
+      if (inlist[i] && line !~ /^[[:space:]]*$/) inlist[i] = 0
     }
-    function flush(    i) {
-      if (id != "") {
-        print "C\t" id
-        for (i = 1; i <= count["blocks"]; i++) print "B\t" id "\t" item["blocks", i]
-        for (i = 1; i <= count["blocked_by"]; i++) print "D\t" id "\t" item["blocked_by", i]
-      }
-      n = 0; id = ""; got = 0; count["blocks"] = count["blocked_by"] = inlist["blocks"] = inlist["blocked_by"] = 0
+    function row(    i, s) {   # the line of card number a, and a clean slate for the next
+      s = val[1]; for (i = 2; i <= nk; i++) s = s "\037" val[i]
+      print s
+      n = 0; for (i = 1; i <= nk; i++) { val[i] = ""; got[i] = inlist[i] = 0 }
     }
-    FNR == 1 { flush() }
+    FNR == 1 { if (a) row(); a++; while (a < ARGC && ARGV[a] != FILENAME) { row(); a++ } }   # an empty card has no first line
     /^---[[:space:]]*$/ { n++; next }
     n != 1 { next }
-    !got && index($0, "id:") == 1 { got = 1; id = $0; sub(/^[^:]*:[[:space:]]*/, "", id); sub(/(^|[[:space:]]+)#.*$/, "", id); sub(/[[:space:]]+$/, "", id) }
-    { line = $0; sub(/(^|[[:space:]]+)#.*$/, "", line); list("blocks", line); list("blocked_by", line) }
-    END { flush() }' "$@"
+    {
+      line = $0; sub(/(^|[[:space:]]+)#.*$/, "", line)
+      for (i = 1; i <= nk; i++) {
+        if (islist[i]) list(i, line)
+        else if (!got[i] && index($0, K[i] ":") == 1) { got[i] = 1; v = $0; sub(/^[^:]*:[[:space:]]*/, "", v); sub(/(^|[[:space:]]+)#.*$/, "", v); sub(/[[:space:]]+$/, "", v); val[i] = v }
+      }
+    }
+    END { if (a) row(); while (++a < ARGC) row() }' "$@"
+}
+kit_card_rows() {
+  local _kcr_keys="$1" _kcr_out _kcr_f _kcr_k _kcr_v _kcr_row _kcr_rc
+  shift
+  [ "$#" -gt 0 ] || return 0
+  if _kcr_out="$(_kit_card_rows_scan "$_kcr_keys" "$@" 2>/dev/null && printf x)"; then
+    printf '%s' "${_kcr_out%x}"   # the x keeps the last cards' empty lines
+    return 0
+  fi
+  for _kcr_f in "$@"; do
+    _kcr_rc=0; _kit_card_scan "$_kcr_f" - has || _kcr_rc=$?
+    _kcr_row=""
+    if [ "$_kcr_rc" -ge 2 ]; then _kit_card_note "$_kcr_rc" "$_kcr_f"
+    else
+      for _kcr_k in $_kcr_keys; do
+        case "$_kcr_k" in
+          *'[]') _kcr_v="$(kit_card_list "$_kcr_f" "${_kcr_k%??}" | LC_ALL=C tr '\n' '\036')"; _kcr_v="${_kcr_v%$'\036'}" ;;
+          *)     _kcr_v="$(kit_card_field "$_kcr_f" "$_kcr_k")" ;;
+        esac
+        _kcr_row="$_kcr_row$_kcr_v"$'\037'
+      done
+    fi
+    printf '%s\n' "${_kcr_row%$'\037'}"
+  done
+  return 0
 }
 kit_card_deps() {
   local _kcd_out _kcd_f _kcd_id _kcd_it
-  [ "$#" -gt 0 ] || return 0
-  if _kcd_out="$(_kit_card_deps_scan "$@" 2>/dev/null)"; then
+  if _kcd_out="$(set -o pipefail; kit_card_rows 'id blocks[] blocked_by[]' "$@" | LC_ALL=C awk -F'\037' '
+    $1 != "" {
+      print "C\t" $1
+      m = split($2, p, "\036"); for (i = 1; i <= m; i++) print "B\t" $1 "\t" p[i]
+      m = split($3, p, "\036"); for (i = 1; i <= m; i++) print "D\t" $1 "\t" p[i]
+    }' 2>/dev/null)"; then
     [ -z "$_kcd_out" ] || printf '%s\n' "$_kcd_out"
     return 0
   fi
@@ -175,12 +214,10 @@ kit_prd_version() {
   return 0
 }
 
-# kit_prd_touched <repo-root> <ref> <path-under-root> <full-commit> — returns 0 when that commit is in the
-# file's history on <ref> (followed across a rename, as kit_prd_version reads it), 1 when it is not, and 2 when
-# the history could not be read (a caller that warns on 1 stays silent on 2).
-kit_prd_touched() {
-  git -C "$1" log --follow --format=%H "${2:-HEAD}" -- "$3" 2>/dev/null \
-    | LC_ALL=C awk -v c="$4" '$0 == c { f = 1 } END { exit !f }'
+# kit_prd_commits <repo-root> <ref> <path-under-root> — the full id of every commit in the file's history on <ref> (followed
+# across a rename, as kit_prd_version reads it), one per line. Non-zero when the history could not be read.
+kit_prd_commits() {
+  git -C "$1" log --follow --format=%H "${2:-HEAD}" -- "$3" 2>/dev/null
 }
 
 # kit_shallow_file <repo-root> — the path of the repository's shallow file, which need not exist (non-empty when the clone is shallow).

@@ -597,3 +597,62 @@ case_a_renamed_prd_keeps_its_version_and_qa_names_the_route_to_an_older_pin() {
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — ARM [m] ASKS GIT ONCE FOR EACH COMMIT, NOT ONCE A CARD, AND ANSWERS FROM THE COMMIT THE REPORT NAMES.
+# Most cards of a board pin the same few versions. (starts) git is asked as often about 3 pinned cards, open and landed, as about 12.
+# (moved) the trunk ref moves on to a commit that changes the PRD right after the cards were read: the pins are still judged against the version in the commit the report
+# names, not called behind. (tab) two pins that differ after a tab are two pins. (unread) a history git cannot read accuses no pin of naming a commit that never changed the PRD.
+# =============================================================================
+case_the_prd_trail_asks_git_once_a_commit_and_answers_from_the_commit_the_report_names() {
+  cf_reset
+  local L="check-board arm [m] asks git as often about 12 pinned cards as about 3, judges every pin against the trunk commit the report names though the trunk moves meanwhile, and accuses no pin over a history git could not read"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  local p="$SB_PREFIX" m v1 new i n3 n12 real
+  real="$(command -v git)"
+  # _pg_shim <name> <body> — a git that runs <body> first, and in place of itself where that exits
+  _pg_shim() { mkdir -p "$SB_TMP/$1"; printf '#!/bin/bash\n%s\nexec "$PG_GIT" "$@"\n' "$2" > "$SB_TMP/$1/git"; chmod +x "$SB_TMP/$1/git"; }
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-960 Goals: a landed change"
+  _pt_prd PRD-001 probe; _pt_publish "a PRD on the trail"; v1="$(_pt_version PRD-001-probe.md)"
+  for i in 1 2 3; do _pt_card todo "$p-97$i" open "prd: PRD-001" "prd_at: $v1"; _pt_card done "$p-98$i" landed "prd: PRD-001" "prd_at: $v1"; done
+  _pt_publish "three open and three landed tickets"
+  m="$(_pt_m "$(cb_run)")"
+  [ -z "$m" ] || cf "(control) tickets pinned at the PRD's version draw a line: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  _pt_card todo "$p-979" orphan "prd: PRD-001" "prd_at: $(git -C "$SB_WORK" log -1 --format=%h)"; _pt_publish "a pin at a commit that never changed the PRD"
+  _pt_m "$(cb_run)" | grep -F "$p-979" | grep -F 'never changed' >/dev/null || cf "(unread, control) a pin at another commit is not named"
+  _pg_shim unread 'case " $* " in *" --follow --format=%H "*) exit 128 ;; esac'
+  m="$(_pt_m "$( PATH="$SB_TMP/unread:$PATH" PG_GIT="$real" cb_run )")"
+  printf '%s\n' "$m" | grep -F 'never changed' >/dev/null && cf "(unread) a history git could not read accused a pin: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  # the trunk's next commit changes the PRD; the ref moves to it once the report has read the cards
+  git -C "$SB_WORK" rm -q "progress/todo/$p-979-orphan.md"; _pt_publish "the orphan is gone"
+  PT_BODY="$PT_BODY
+- 2026-01-03 $p-961 Goals: another"; _pt_prd PRD-001 probe; unset PT_BODY
+  git -C "$SB_WORK" add -A; sbcommit -q -m "[PM] the PRD moves on" >/dev/null 2>&1 || _fixture_die "case_the_prd_trail_asks_git_once…: could not commit the PRD's next version."
+  new="$(git -C "$SB_WORK" rev-parse HEAD)"; git -C "$SB_WORK" reset -q --hard HEAD~1
+  _pg_shim moving 'case " $* " in *" read-tree "*) "$PG_GIT" "$@"; r=$?; "$PG_GIT" -C "$PG_REPO" update-ref "$PG_REF" "$PG_NEW"; exit $r ;; esac'
+  m="$(_pt_m "$( PATH="$SB_TMP/moving:$PATH" PG_GIT="$real" PG_REPO="$SB_WORK" PG_REF="refs/remotes/origin/$SB_TRUNK" PG_NEW="$new" cb_run )")"
+  [ "$(git -C "$SB_WORK" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$new" ] || cf "(moved, control) the trunk ref never moved"
+  [ -z "$m" ] || cf "(moved) pins at the PRD's version in the commit the report names draw a line: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  _pt_m "$(cb_run)" | grep -F 'behind the PRD' >/dev/null || cf "(moved, control) read afresh, the same pins are not behind the PRD"
+  git -C "$SB_WORK" update-ref "refs/remotes/origin/$SB_TRUNK" HEAD
+  # only what git is asked about pins is counted: other sections of the report still start programs a card
+  _pg_shim pins 'case " $* " in *" --follow "*|*"^{commit} "*|*" merge-base "*) echo pin >> "$PG_LOG" ;; esac'
+  PATH="$SB_TMP/pins:$PATH" PG_GIT="$real" PG_LOG="$SB_TMP/n3" cb_run >/dev/null; n3="$(grep -c . "$SB_TMP/n3")"
+  for i in 1 2 3 4 5 6 7 8 9; do _pt_card todo "$p-95$i" open "prd: PRD-001" "prd_at: $v1"; _pt_card done "$p-94$i" landed "prd: PRD-001" "prd_at: $v1"; done
+  _pt_publish "nine more of each"
+  PATH="$SB_TMP/pins:$PATH" PG_GIT="$real" PG_LOG="$SB_TMP/n12" cb_run >/dev/null; n12="$(grep -c . "$SB_TMP/n12")"
+  { [ "$n3" -ge 3 ] && [ "$n3" = "$n12" ]; } || cf "(starts) git was asked $n3 times about pins for 3 open and 3 landed cards, and $n12 times for 12 and 12"
+  # a pin with a tab in it is another pin, and answers for none that is only its beginning
+  _pt_card todo "$p-930" tab "prd: PRD-001" "prd_at: $v1	x"; _pt_card todo "$p-931" plain "prd: PRD-001" "prd_at: $v1"
+  PT_BODY="## Changes
+
+- 2026-01-04 $p-960 Goals: a third"; _pt_prd PRD-001 probe; unset PT_BODY; _pt_publish "the PRD moves on, and a pin holds a tab"
+  m="$(_pt_m "$(cb_run)" | grep -F "$p-931 ")"
+  case "$m" in *'behind the PRD'*) ;; *) cf "(tab) a pin behind the PRD is not called so after a pin that begins with it and a tab: ${m:-no line}" ;; esac
+  unset -f _pg_shim
+  finish "$L"
+  teardown
+}

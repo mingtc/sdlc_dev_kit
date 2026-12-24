@@ -511,7 +511,7 @@ case_check_board_other_arms_say_did_not_run_when_their_reader_failed() {
 a|a|END{print l}|✓ none across|1
 c|c|if (inlog) exit|Log SLICE: 0 /|0
 j|j|Wake condition|no open row claims a landed issue ✓|1
-m|m|k=prd|landed issue(s) carry prd|1
+m|m|n++; next }|landed issue(s) carry prd|1
 nproject|n|kit-feedback[|newest entry|1
 nlog|n|have = 1|newest entry|1
 tchannel|t|marker|does not cite it since the answer|1
@@ -655,6 +655,7 @@ case_a_register_read_that_failed_says_did_not_run() {
   done
 
   # <row>@<command>@<fragment of its arguments>@<fragment of its stdin, or empty>@<arms that must not answer>
+  # A citation is read by the one pass over all files, and by the reader of one file when that fails: the cited rows break both.
   while IFS='@' read -r row cmd frag sfrag arms; do
     [ -n "$row" ] || continue
     _nr_shim_cmd "$SB_TMP/shim-$row" "$cmd" "$frag" "$sfrag"
@@ -677,8 +678,8 @@ filterretired@grep@-E ^(D-[0-9]+)$@D-00@l
 retiredawk@awk@BEGIN{c=0}@@l
 retiredfirst@grep@-oE ^[[:space:]]*@@l
 retiredid@grep@-oE D-[0-9]+@D-@l
-cited@grep@-IaoE@@l r
-citedtoken@grep@-qE ^D-[0-9]+$@@l r
+cited@grep@aoE@@l r
+citedtoken@grep@E ^D-[0-9]+$@@l r
 citednorm@sed@-e s/@@l r
 NR_ROWS
 
@@ -689,7 +690,8 @@ NR_ROWS
   _bpf_begin "$idr" liveids; _bpf_end "$idr" liveids
   _bpf_expect_landed "(landing control) no shim" "$idc" control "d i l" "p r q"
   mkdir -p "$SB_TMP/shim-lc" "$SB_TMP/shim-ll"
-  printf '#!/bin/sh\ncase "$*" in *-IaoE*board-props.*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$SB_TMP/shim-lc/grep"
+  # -aoE and -laiE are the two passes over all the files, -IaoE the read of one: this branch's files cite nothing, so with -laiE working no file would be read alone
+  printf '#!/bin/sh\ncase "$*" in *-aoE*|*-laiE*|*-IaoE*board-props.*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$SB_TMP/shim-lc/grep"
   printf '#!/bin/sh\ncase "$*" in *"-E ^### D-"*board-props.*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$SB_TMP/shim-ll/grep"
   chmod +x "$SB_TMP/shim-lc/grep" "$SB_TMP/shim-ll/grep"
   PATH="$SB_TMP/shim-lc:$oldp"
