@@ -10,7 +10,7 @@ Help turn ideas into fully formed designs and specs through natural collaborativ
 Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design and get user approval.
 
 <HARD-GATE>
-Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it. This applies whenever this skill is in use; `.claude/roles/dev.md` § Workflow says when to skip it. A small design can be a few sentences.
+Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it. This applies whenever this skill is in use; `.claude/roles/dev.md` § Workflow says when to skip it. A small design can be a few sentences: simple projects are where unexamined assumptions cause the most wasted work.
 </HARD-GATE>
 
 ## Checklist

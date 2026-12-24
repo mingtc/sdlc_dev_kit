@@ -145,7 +145,7 @@ if [ -f requirements.txt ];  then pip install -r requirements.txt; fi
 
 Run the project's declared test/gate command (the adapter names it) to ensure workspace starts clean.
 
-**If tests fail:** Report failures, ask whether to proceed or investigate.
+**If tests fail:** Report failures, ask whether to proceed or investigate, or you cannot tell a new bug from one that was there.
 
 **If tests pass:** Report ready.
 

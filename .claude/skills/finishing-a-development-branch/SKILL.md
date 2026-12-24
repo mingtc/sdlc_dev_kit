@@ -184,7 +184,7 @@ cd "$MAIN_ROOT"
 git worktree remove "$WORKTREE_PATH"
 ```
 
-The `cd` is needed: the removal fails when run from inside the worktree.
+The `cd` is needed: removing the worktree you stand in leaves the shell in a deleted folder, and the `git branch -D` after it fails.
 
 **Otherwise:** The host environment (harness) owns this workspace. Do NOT remove it. If your platform provides a workspace-exit tool, use it. Otherwise, leave the workspace in place.
 

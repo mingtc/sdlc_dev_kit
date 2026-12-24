@@ -9,7 +9,7 @@ can be **measured** instead of believed.
 
 *Built again from its own documents* means: a competent implementer is handed what
 [`../../requirements/CORPUS.md`](../../requirements/CORPUS.md) lists and nothing else, and writes the
-product again. A member is also called a **conformance** test, and every other test a **regression**
+product (consumer-observable contracts, measured external truths, recorded rulings) again. A member is also called a **conformance** test, and every other test a **regression**
 test: it pins this implementation, which a rewrite may change.
 
 **It is worth marking even if nobody ever rebuilds anything.** Asking the question of a test family is

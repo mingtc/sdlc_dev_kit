@@ -158,7 +158,7 @@ Mutation testing (Stryker for TS/JS, mutmut for Python, PIT for Java) auto-intro
 - The blast radius of a silent behavior break is high (payment paths, auth, persistence, anything with external consumers)
 - Phases 1–4 have surfaced gaps and the team still feels unconfident
 
-If mutation testing is escalated, treat its score as a *guide*, not a gate. Surviving mutants are leads for new characterization tests, not blockers.
+If mutation testing is escalated, treat its score as a *guide*, not a gate. Surviving mutants are leads for new characterization tests, not blockers. Land any test it adds as in Phase 4, then set a new tag and record that one.
 
 ## Phase 6: Output
 

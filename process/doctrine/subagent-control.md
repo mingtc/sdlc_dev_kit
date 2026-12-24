@@ -306,6 +306,7 @@ default and never doctrine.** State your own in § B; the numbered obligations b
 > **So the cadence obligation is written into the project's own working agreement** —
 > `process/LOCAL-PROCEDURES.md`, minted on day one ([`../SEED.md`](../SEED.md) step 8) — as a line
 > the session-start read order surfaces. The kit ships that line; § B names where yours went.
+> **What would falsify this:** workers keeping the cadence across restarts without that line.
 
 **An environment note, from one harness (background agent sessions) — a setting to check on
 yours, not a rule** ([`generality.md`](generality.md) § A.1: one environment is not independence):

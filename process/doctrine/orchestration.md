@@ -163,7 +163,7 @@ refusal the leg meets after the session's last Stop reaches no Stop hook (`scrip
 it cannot see). So the resume pointer names each leg in flight from its dispatch (its label), the last turn comes only after
 every leg has returned, and a leg the session stops itself is named in the run report. *Why both:* waiting alone leaves no
 record when a turn or budget cap ends the session first, and a record alone keeps every harm above. A wait spends no turns
-until a leg's result arrives, and the launch's caps still bound it.
+until a leg's result arrives, and the launch's caps still bound it. *Not established:* what ends a leg that is still running.
 
 ### A.6 — Decisions are batched between runs, never negotiated during them
 
