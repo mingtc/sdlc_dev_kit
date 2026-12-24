@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — the project-facts sheet, blank. Fill every <angle-bracket>; delete a section
+<!-- KIT-CLASS: KIT — the project-facts sheet. Fill every <angle-bracket>; delete a section
      only when you can say why this project does not have it. -->
 <!-- KIT-DISPOSITION: FILL — not done until no <angle-bracket> blank remains (usage placeholders in a code sample are not blanks). -->
 # PROJECT.md — <project name>
@@ -7,9 +7,8 @@
 
 This file is the **project-specific half** of the process:
 [`process/MANUAL.md`](process/MANUAL.md) holds the transferable half, and [`AGENTS.md`](AGENTS.md) is
-the adapter that points at both — *on day one it is still the bootstrap stub, and you replace it with
-your adapter at [`process/SEED.md`](process/SEED.md) step 5.* **Read the section a step cites, never
-the whole file.**
+the adapter that points at both, written at [`process/SEED.md`](process/SEED.md) step 5. **Read the
+section a step cites, never the whole file.**
 
 ## What <project name> is
 

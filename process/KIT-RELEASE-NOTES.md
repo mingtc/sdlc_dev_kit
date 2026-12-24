@@ -329,6 +329,12 @@ columns and never the cards.*
 
 ### Changed
 
+- **A new project has its own README from day one.** `kit-init.sh` puts `process/templates/README.template.md`, with your project's name in, in
+  place of the kit's page; a README that is not the kit's own page is left as it is. `[g]` holds day one open while `README.md` holds a blank
+  that template ships, and reports, without a verdict, a README that is absent or empty, the blanks left in `requirements/CORPUS.md`, and
+  `setup.sh`'s `FILL ME` box. A project past day one has nothing to do.
+- **`PROJECT.md`, `requirements/CORPUS.md` and `requirements/README.md` no longer say what was true only on day one.** Their wording changed, so an
+  upgrade hands you each one you filled to merge once; an example in `CORPUS.md` that reads as blanks is gone, so take that hunk too.
 - **A page in your project says what the kit is: [`process/README.md`](README.md).** It says which files are the kit's and which are yours, where to look things up, which version you run and where the next one comes from. The kit's own `README.md` is shorter and starts in plain words; the variant for a first published commit of your own moved from it to [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3.1. Nothing to do; you may link the page from your own README.
 - **Day one asks which agent the project runs under.** `kit-init.sh --agent <name>` writes the hook files for `claude`, `codex` or `antigravity`. Without the flag it takes the agent `process/AGENT.md` names, else the one whose session it runs in, else Claude Code, and prints which and why. `check-board.sh`'s `hooks: off` line and the landing's same-agent advice read the hook file the form names. A project with no form is read as before. Nothing to do.
 - **The scripts a person runs first stop in Git Bash and name WSL 2.** `install-kit.sh`, `setup.sh`, `kit-init.sh` and `kit-upgrade.sh`, started in Git Bash, MSYS2 or Cygwin, refuse `platform-windows-shell` before they change anything. The kit never supported those shells, and day one stopped half way there with commits made. A project worked on from one moves to WSL 2, in a clone under your home folder there. On macOS, Linux and WSL nothing changes. Nothing to do.

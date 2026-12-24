@@ -8,7 +8,8 @@
 #   1. PREFLIGHT   — every precondition, all reported at once, then refuse.
 #   2. STAMP       — the prefix / trunk / project name / role set / gate command,
 #                    into the files that are THE PROJECT'S: the values in scripts/config.sh,
-#                    the blanks of PROJECT.md, the gate in scripts/verify.sh and the role
+#                    the blanks of PROJECT.md, README.md (your project's page in place of
+#                    the kit's; a README of yours is left alone), the gate in scripts/verify.sh and the role
 #                    set in process/ROLES. It writes NO kit file: the role documents, the
 #                    card templates and the scripts stay byte-identical to the zip, so an
 #                    upgrade replaces them, and it COUNTS that (see "The census" in --help).
@@ -628,6 +629,21 @@ fi
 # whatever kit-init later creates inside it.
 # THE LIST IS DECLARED ONCE, here, and § 5 reads it.
 KIT_COMMIT_PATHS=(scripts .claude progress progress.md ARCHIVE.md .gitignore process requirements dev PROJECT.md)
+# README.md joins it only where this run writes it: over the kit's own page, or where the project has none. The kit's page holds the
+# scaffolding line, whole, and still hashes to its process/KIT-MANIFEST row where one can be read: a page somebody wrote into is theirs.
+README_DO="yours, left as it is"; README_TPL=process/templates/README.template.md
+if [ -f "$ROOT/README.md" ] && [ ! -L "$ROOT/README.md" ] && grep -qxF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' "$ROOT/README.md"; then
+  _rd_row="$(awk '$2 == "README.md" { print $1 }' "$KIT_MANIFEST_FILE" 2>/dev/null || true)"
+  [ -z "$_rd_row" ] || _rd_sum="$( . "$SCRIPT_DIR/lib/kit-manifest.sh" && _kit_manifest_sha256 "$ROOT/README.md" || true )"
+  if [ -z "$_rd_row" ] || [ "$_rd_sum" = "$_rd_row" ] || [ "$_rd_sum" = no-sha256-tool-on-this-host ]; then README_DO=replace
+  else README_DO="the kit's page with changes in it, left as it is; write your own from $README_TPL"; fi
+elif [ ! -e "$ROOT/README.md" ] && [ ! -L "$ROOT/README.md" ] && [ -z "$(find "$ROOT/." -maxdepth 1 \( -iname readme -o -iname 'readme.*' \))" ]; then
+  if [ ! -s "$ROOT/$README_TPL" ] || git -C "$ROOT" check-ignore -q -- README.md 2>/dev/null; then README_DO="none here, and none written: git ignores the name, or $README_TPL is missing"
+  else README_DO=new; fi
+fi
+[ "$README_DO" != replace ] || [ -s "$ROOT/$README_TPL" ] \
+  || pf "$README_TPL is missing or empty — your project's README.md is written from it, over the kit's page. Copy that file from the kit's zip, commit it and push."
+case "$README_DO" in replace|new) KIT_COMMIT_PATHS+=(README.md) ;; esac
 # An agent's file outside those (.codex, .agents) is committed by its own name, unless the project ignores it.
 if [ "$ENABLE_HOOKS" = "true" ]; then
   for _af in ${AGENT_FILES[@]+"${AGENT_FILES[@]}"}; do
@@ -1088,6 +1104,19 @@ if [ -f "$PM" ]; then
              -e "s|<trunk>|${TRUNK_R_PIPE}|g" "$PM"; rm -f "$PM.bak"
   say "  PROJECT.md: <project name>, ${PREFIX_PLACEHOLDER}, <trunk> → ${NEW_NAME}, ${PREFIX}, ${TRUNK} (${PM_HITS} blank(s))"
 fi
+
+# --- README.md: the project's own page in place of the kit's (README_DO, decided in the preflight) ---
+_rd_next=""
+case "$README_DO" in
+  replace|new)
+    _rd_next="README.md's blanks and "
+    awk 'NR == 1 && /^<!-- KIT-CLASS/ { c = 1 } c { if (/-->/) c = 0; next } { print }' "$ROOT/$README_TPL" \
+      | sed "s|<project name>|${NEW_NAME}|g" > "$ROOT/README.md"
+    _rd_n="$( { grep -oE '<[a-z][^<>]*>' "$ROOT/README.md" || true; } | wc -l | tr -d ' ')"
+    if [ "$README_DO" = new ]; then say "  README.md: there was none, so your project's is written, ${_rd_n} blank(s) to fill"
+    else say "  README.md: replaced the kit's page with your project's, ${_rd_n} blank(s) to fill"; fi ;;
+  *) say "  README.md: $README_DO" ;;
+esac
 
 # --- the role set: the project's own file, process/ROLES -------------------
 # THE CANONICAL READ — byte-identical to scripts/lib/role-set.sh's _kit_role_base (this script
@@ -1677,7 +1706,7 @@ step "Result"
 if [ "$SC_FAIL" -eq 0 ]; then
   say "  ✓ kit-init COMPLETE and PROVEN — prefix $PREFIX, trunk $TRUNK, role tag [$SELF_ROLE] …"
   say ""
-  say "  Next: write your project doc + adapter, fill scripts/config.sh's CODE_GLOBS and TEST_GLOBS$( [ -n "$PREP_CMD" ] || printf ' (and POST_MERGE_PREP if your gate needs installed dependencies)' ),"
+  say "  Next: write your project doc + adapter, fill ${_rd_next}scripts/config.sh's CODE_GLOBS and TEST_GLOBS$( [ -n "$PREP_CMD" ] || printf ' (and POST_MERGE_PREP if your gate needs installed dependencies)' ),"
   if [ -n "$GATE_MODE" ]; then
     say "  extend scripts/verify.sh's gate table as the project grows, then write PRD-001"
   else

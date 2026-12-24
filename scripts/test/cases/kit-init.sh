@@ -868,6 +868,89 @@ case_kit_init_stamps_project_md() {
 }
 
 # =============================================================================
+# CASE — kit-init PUTS THE PROJECT'S README IN PLACE OF THE KIT'S PAGE, AND TOUCHES NO OTHER README.
+# The kit's page here is synthetic (the scaffolding line and a body), so the case has its subject in a project whose README is its own.
+#   (a) the kit's page: README.md is the template without its first comment, the name in, in the initialization commit, and nothing else;
+#       the undo a second run prints, run line by line, puts the kit's page back;
+#   (b) any other README, byte for byte as it was, with the line that says so: one of the project's; one that quotes the scaffolding line
+#       inside a longer line; the kit's page with changes in it (it no longer hashes to its manifest row); a symbolic link; and one in a
+#       project reached through a symbolic link;
+#   (c) no README: the template lands; one of another name (README.rst): nothing is written;
+#   (d) no template: refused before anything is written, naming it;
+#   (e) every `##` heading of the template stands in the kit's own README, in the same order (only while that page is still here).
+# =============================================================================
+case_kit_init_puts_the_projects_readme_in_place_of_the_kits_and_touches_no_other() {
+  cf_reset
+  local L="kit-init puts the project's README in place of the kit's page and commits it, the printed undo brings the page back, any other README stays byte for byte, and a missing template is refused before anything is written"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local rel=process/templates/README.template.md name='My App 2.0' row out rc want h0 step run
+  local tpl="$REAL_REPO_ROOT/$rel"
+  [ -f "$tpl" ] || { skp "$L" "$rel absent"; return; }
+  _kr_page() { printf '<!-- the kit page -->\n%s\n# The kit\n\nThis page is about the kit.\n' "$KIT_SCAFFOLD_MARK"; }
+  _kr_run() { rc=0; out="$("$run/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --project-name "$name" --no-hooks --skip-self-check 2>&1 </dev/null)" || rc=$?; }
+  want="$(N="$name" perl -0777 -pe 's/\A<!-- KIT-CLASS.*?-->\n//s; s/<project name>/$ENV{N}/g' "$tpl")"
+  case "$want" in "# $name"*) ;; *) _fixture_die "${FUNCNAME[0]}: the template does not open with its name heading behind one KIT-CLASS comment, so the expected page cannot be built" ;; esac
+
+  for row in kits own quoted edited link linked-root none rst no-template; do
+    kit_init_sandbox
+    run="$SB_WORK"
+    mkdir -p "$SB_WORK/process/templates"; cp "$tpl" "$SB_WORK/$rel"
+    _kr_page > "$SB_WORK/README.md"
+    case "$row" in
+      own|linked-root) printf '# mine\n\nmy words\n' > "$SB_WORK/README.md" ;;
+      quoted) printf '# mine\n\nThe line reads %s in the kit.\n' "$KIT_SCAFFOLD_MARK" > "$SB_WORK/README.md" ;;
+      edited) printf '%s  README.md  KIT  REPLACE\n' "$(_old_sha "$SB_WORK/README.md")" > "$SB_WORK/process/KIT-MANIFEST"
+              printf 'my words\n' >> "$SB_WORK/README.md" ;;
+      link) mv "$SB_WORK/README.md" "$SB_WORK/page.md"; ln -s page.md "$SB_WORK/README.md" ;;
+      none) rm "$SB_WORK/README.md" ;;
+      rst)  rm "$SB_WORK/README.md"; printf 'mine\n' > "$SB_WORK/README.rst" ;;
+      no-template) rm "$SB_WORK/$rel" ;;
+    esac
+    publish_sandbox
+    # The manifest check asks whether shipped paths are committed; publish_sandbox commits the tree, so the row above cannot refuse for that.
+    [ "$row" != linked-root ] || { ln -s "$SB_WORK" "$SB_TMP/linked"; run="$SB_TMP/linked"; }
+    h0="$(cat "$SB_WORK/README.md" 2>/dev/null)"
+    _kr_run
+    case "$row" in
+      kits|none)
+        [ "$rc" -eq 0 ] || cf "($row) kit-init exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•|rror' | head -3 | tr '\n' '|' | cut -c1-300)"
+        [ "$(cat "$SB_WORK/README.md" 2>/dev/null)" = "$want" ] || cf "($row) README.md is not the template with the name in: $(diff <(printf '%s\n' "$want") "$SB_WORK/README.md" 2>&1 | head -4 | tr '\n' '|' | cut -c1-300)"
+        [ -z "$(git -C "$SB_WORK" status --porcelain -- README.md)" ] && git -C "$SB_WORK" show --name-only --format=%s HEAD | grep -x 'README.md' >/dev/null || cf "($row) README.md is not in the initialization commit"
+        printf '%s\n' "$out" | grep -E '^  README.md: .*[1-9][0-9]* blank\(s\) to fill$' >/dev/null || cf "($row) the run does not say what it did with README.md"
+        printf '%s\n' "$out" | grep "^  Next: .*README.md's blanks" >/dev/null || [ -z "$(printf '%s\n' "$out" | grep '^  Next: ')" ] || cf "($row) the closing Next: does not name README.md's blanks" ;;
+      no-template)
+        [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F "$rel is missing" >/dev/null || cf "($row) exit $rc, want a refusal that names $rel: $(printf '%s\n' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
+        [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "($row) the refusal wrote: $(git -C "$SB_WORK" status --porcelain | head -3 | tr '\n' '|')" ;;
+      *)
+        [ "$rc" -eq 0 ] || cf "($row) kit-init exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•|rror' | head -3 | tr '\n' '|' | cut -c1-300)"
+        [ "$(cat "$SB_WORK/README.md" 2>/dev/null)" = "$h0" ] || cf "($row) a README that is not the kit's own page was changed"
+        [ "$row" != link ] || [ -L "$SB_WORK/README.md" ] || cf "($row) the link was replaced"
+        [ "$row" != rst ] || [ ! -e "$SB_WORK/README.md" ] || cf "($row) a README.md was written beside the project's README.rst"
+        printf '%s\n' "$out" | grep '^  README.md: .*left as it is' >/dev/null || cf "($row) the run does not say that README.md was left as it is" ;;
+    esac
+    if [ "$row" = kits ] && [ "$rc" -eq 0 ]; then
+      _kr_run
+      while IFS= read -r step; do
+        [ -n "$step" ] || continue
+        ( cd "$SB_WORK" && bash -c "$step" ) >"$SB_TMP/kr.out" 2>&1 </dev/null || cf "(undo) the printed step failed: $step — $(tr '\n' '|' < "$SB_TMP/kr.out" | cut -c1-200)"
+      done <<KR_STEPS_EOF
+$(printf '%s\n' "$out" | grep -E '^        (cd|git|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')
+KR_STEPS_EOF
+      [ "$(cat "$SB_WORK/README.md")" = "$h0" ] || cf "(undo) after the printed undo README.md is not the kit's page: $(head -3 "$SB_WORK/README.md" | tr '\n' '|')"
+    fi
+    teardown
+  done
+  unset -f _kr_page _kr_run
+
+  if grep -qxF "$KIT_SCAFFOLD_MARK" "$REAL_REPO_ROOT/README.md" 2>/dev/null; then
+    [ "$(grep '^## ' "$REAL_REPO_ROOT/README.md" | grep -Fxf <(grep '^## ' "$tpl"))" = "$(grep '^## ' "$tpl")" ] \
+      || cf "(e) the template's headings do not all stand in the kit's README, in the same order"
+  fi
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — kit-init --roles WRITES THE SET ONCE, AND EVERY READER FOLLOWS IT.
 #
 # The set lives in process/ROLES. kit-init edits no script and no hook, so there is no seam to leave out; what is

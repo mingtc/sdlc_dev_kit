@@ -10,9 +10,12 @@ precondition the process depends on and then demonstrating each one working.
 
 - **It CONFIGURES; it does not copy the process in, and it writes no kit file.** The list of what travels is authored in the
   manifest, and the initializer does not carry a second copy of it. What it writes is the project's own: the values in
-  `scripts/config.sh`, the blanks of `PROJECT.md`, the gate in `scripts/verify.sh` and the role set in `process/ROLES`. Every
+  `scripts/config.sh`, the blanks of `PROJECT.md`, the project's `README.md`, the gate in `scripts/verify.sh` and the role set in `process/ROLES`. Every
   other file stays the bytes the zip carried, so an upgrade replaces it; a file the initializer stamped was a hand merge at every release.
   *Why:* two copy-lists drift, and the executable one wins by accident.
+- **It replaces the kit's own page and no other README.** Where the root `README.md` is the page the kit shipped, unchanged, or there is
+  none, the project's is written from the template; any other is left byte for byte, and the run says which it did.
+  *Why:* a page about the kit is the wrong front for a project, and a README somebody wrote is not the initializer's to lose.
   The build ships a machine-readable manifest, `process/KIT-MANIFEST`, generated from the tree;
   reading it is not carrying a second copy. The preflight uses it for exactly ONE question — is any
   shipped path on disk and not committed (§ 3) — and enforces presence only for a **hand-listed
