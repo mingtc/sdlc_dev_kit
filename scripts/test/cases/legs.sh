@@ -109,6 +109,7 @@ B;Dev leg;`git switch --no-track -c <branch> <remote>/<trunk>`;the branch from t
 B;Dev leg;`git switch --detach`;the branch freed for QA
 B;Dev leg;the same branch, never recreated;the fix round's branch
 B;Dev leg;`./scripts/verify.sh` green;the gate before the handoff
+B;Dev leg;push the branch, move the card to `dev_complete`;the push and the board move, which are the leg's
 B;Dev leg;`status`;the status field
 B;Dev leg;`branch`;the branch field
 B;Dev leg;`summary`;the summary field

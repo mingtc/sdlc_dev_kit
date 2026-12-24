@@ -119,26 +119,24 @@ Per issue:
    merged earlier in this batch). Material change → surface or park.
 2. Dev (role doc § Dev-phase execution) — isolate (a worktree, or a plain work branch in
    the main checkout for a single tightly-coupled slice), confirm a green baseline, then:
-   single coupled slice → one scoped leg (locked to the touched files; it pushes its branch, and
-   neither merges nor moves the card to `dev_complete`); multi-slice plan → `subagent-driven-development`
-   with TDD inside each task. When it returns, verify before handoff — re-run at least the
-   changed-area tests and read the diff yourself; never relay a self-report. Then hand off
-   the pushed work branch with the board mover
-   (`./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`), which commits and publishes the board move
-   itself. Honor the worktree/trunk split (role doc § Worktree / trunk discipline).
+   single coupled slice → one scoped leg, locked to the touched files; multi-slice plan →
+   `subagent-driven-development` with TDD inside each task. The leg pushes the branch and moves the
+   card (`dev.md` steps 12-13) and merges nothing. When it returns, verify before you dispatch QA:
+   re-run at least the changed-area tests and read the diff yourself; never relay a self-report. What
+   you will not send on goes back to a Dev leg. Honor the worktree/trunk split (role doc § Worktree /
+   trunk discipline).
    A docs/process/metadata issue skips the branch entirely and commits direct to
    `<trunk>`: `process/MANUAL.md` § The direct-to-trunk lite variant.
 3. QA (fresh eyes) — dispatch a fresh, context-isolated agent (work branch + AC + PRD
-   + the `qa.md` lens only; no dev rationale, no planning notes). Render the verdict per the
-   confidence rubric:
-   - clear PASS → land it with the project's landing script; advance the board; the next
-     issue builds on the merge.
-   - clear FAIL → bounce to `in_progress` and/or file a bug (the verdict is the issue's
+   + the `qa.md` lens only; no dev rationale, no planning notes). The leg renders
+   the verdict per the confidence rubric and makes its moves and its merge as QA:
+   - clear PASS → it lands the branch; the next issue builds on the merge.
+   - clear FAIL → it moves the card to `in_progress` and/or files a bug (the verdict is the issue's
      QA Verdict table — there is no forge object to comment on), then one fix round: a Dev leg
      whose brief quotes the unmet AC and QA's notes, on the same branch, at the same model and
      effort, then a fresh QA leg. A second FAIL is `FAILED_AFTER_FIX_ROUND`: no third leg
      (`process/doctrine/fix-execution.md` § A.5c); continue with the next independent issue.
-   - uncertain → park (branch unmerged, issue left in `dev_complete/`), add it to the run
+   - uncertain → parked (branch unmerged, issue left in `dev_complete/`): add it to the run
      report's batched decisions, and continue.
    After the verdict, reconcile QA's evidence against the dev phase's known-limitations
    (which QA never saw) — confirm the fresh review covered the flagged gaps, and follow up if
@@ -152,8 +150,7 @@ Per issue:
    § Park review: a park is a close, and every close is reviewed. PASS → `PARKED_OK`. FAIL → one
    park-fix leg and a second review; a second FAIL → `PARK_UNVERIFIED`, and the run halts. A Dev that
    finished the work instead goes to 3. Blocked with no park to review → `BLOCKED_DEV`.
-5. Discovered tech-debt or todos → file it (a subtask if this is decomposition) and surface
-   it; never halt for it (role doc § Discovered tech-debt).
+5. Discovered tech-debt or todos → note it as role doc § Discovered tech-debt says; mint no issue for it.
 
 Read every leg's report by its contract (`process/MANUAL.md` § The leg-report contract). Promote a
 verdict or a board move only on an OBSERVED claim — a command and its output, or a file and line

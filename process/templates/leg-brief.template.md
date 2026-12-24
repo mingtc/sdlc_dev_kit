@@ -32,11 +32,11 @@ Also: <none | live-resource rules, the spellings an unattended profile allows>
 
 1. Each card in *Waits for*: its `→ qa_complete` commit is on the trunk and its file is in `progress/qa_complete/` or `progress/done/`. If not, stop: `status: blocked`, with the evidence.
 2. First round: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role <hat> --note "Picked up."`, unless the card is already there. Code path, in your own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`. Docs path: commit on a fresh-pulled trunk and push; if the work needs a code path, stop as `blocked`: mis-scoped.
-3. Fix round: the same branch, never recreated (`git switch <branch>`), and exactly what the message quotes. Park fix: correct what it names and park again, or finish the work and hand off.
+3. Fix round: the card in `in_progress/` (move it there from `dev_complete/`), the same branch, never recreated (`git switch <branch>`), and exactly what the message quotes. Park fix: correct what it names and park again, or finish the work and hand off.
 4. Your role doc's workflow, at the message's tier: tier 1 skips brainstorming and writing-plans.
-5. `./scripts/verify.sh` green, the branch pushed, the card's Handoff to QA and the `progress.md` entry landed. You do not move the card to `dev_complete`: the Orchestrator does, once it has read the diff. Last, `git switch --detach`: it frees the branch for QA.
+5. `./scripts/verify.sh` green, then `dev.md` steps 12 and 13, which are yours: push the branch, move the card to `dev_complete`, land its Handoff to QA and the `progress.md` entry. Merge nothing. Last, `git switch --detach`: it frees the branch for QA.
 
-Fields: `status` (`dev_complete`, ready for that move, or `blocked`), `branch`, `summary` (what was built, the design choices), `test_evidence` (the gate's result line as printed), `deviations`.
+Fields: `status` (`dev_complete` or `blocked`), `branch`, `summary` (what was built, the design choices), `test_evidence` (the gate's result line as printed), `deviations`.
 
 ## QA leg
 
