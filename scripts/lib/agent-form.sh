@@ -18,6 +18,8 @@
 #   kit_aform_unattended <root> <agent>  the line that launches it with nobody watching, and what is then held
 #   kit_aform_after <root> <agent>       what the person must still do
 #   kit_aform_blanks <form>              the names of the lines not filled in
+#   kit_aform_other <root> <agent>       where the form names another agent: that, and how to change over; else nothing
+#   kit_aform_row <agent>                what becomes of the calls of an agent that scripts/hooks/agent-message.sh has no row for
 
 KIT_AFORM_REL="process/AGENT.md"
 KIT_AFORM_TEMPLATE="process/templates/AGENT.template.md"
@@ -66,6 +68,16 @@ kit_aform_sessions() {
     if [ -n "${!lead:-}" ]; then echo "$name $lead"
     elif [ "$leg" != - ] && [ -n "${!leg:-}" ]; then echo "$name $leg"; fi
   done <<< "${KIT_AGENT_TABLE:-}"
+}
+
+kit_aform_other() {
+  local was; [ -f "$1/$KIT_AFORM_REL" ] || return 0
+  was="$(kit_aform_get "$1/$KIT_AFORM_REL" agent)"
+  [ "$was" = "$2" ] || printf '%s\n' "$KIT_AFORM_REL describes ${was:-no agent}, not $2, and was left alone, so the board and the landing still read its hook file. To change over, delete $KIT_AFORM_REL and, in your own terminal, run ./scripts/agent-setup.sh $2."
+}
+
+kit_aform_row() {
+  printf '%s\n' "scripts/hooks/agent-message.sh lets a call go on unchecked when its table has no row for the agent. Unless it has one for $1, add it there, as the text above the table says. The file is the kit's: an upgrade asks you to merge your row."
 }
 
 kit_aform_known() { case " $KIT_AFORM_KNOWN " in *" $1 "*) return 0 ;; esac; return 1; }   # return-class: predicate
@@ -324,7 +336,7 @@ kit_aform_unattended() {   # <root> <agent>; 1, with the profile's path, where t
       printf '%s\n\nPut your own numbers for <turns> and <dollars> before you run it. %s\n' "${line%%   *}" "${line#*   }"; return 0 ;;
     codex) echo "KIT_UNATTENDED=1 codex exec \"$ask\"" ;;
     antigravity) echo "KIT_UNATTENDED=1 agy -p \"$ask\"" ;;
-    *) echo "The kit knows no launch line for $2. It must set KIT_UNATTENDED=1, and before each command and edit $2's hook file must run scripts/hooks/agent-message.sh with unattended-rules.sh."; return 0 ;;
+    *) echo "The kit knows no launch line for $2. It must set KIT_UNATTENDED=1, and before each command and edit $2's hook file must run scripts/hooks/agent-message.sh with unattended-rules.sh."; kit_aform_row "$2"; return 0 ;;
   esac
   cat <<AFORM_EOF
 
@@ -380,6 +392,7 @@ AFORM_EOF
    an edit with no hat declared is not refused, write the project's full path in .agents/hooks.json in place of \$(git rev-parse --show-toplevel).
 AFORM_EOF
     ;;
-    *) printf '%s\n' "Have your agent fill the blanks of $KIT_AFORM_REL and wire its own hook file to scripts/hooks/agent-message.sh, whose header names the fields it reads. Then run ./scripts/agent-setup.sh $2 again: it reads the form." ;;
+    *) printf '%s\n' "Have your agent fill the blanks of $KIT_AFORM_REL and wire its own hook file to scripts/hooks/agent-message.sh, whose header names the fields it reads. Then run ./scripts/agent-setup.sh $2 again: it reads the form."
+       kit_aform_row "$2" ;;
   esac
 }

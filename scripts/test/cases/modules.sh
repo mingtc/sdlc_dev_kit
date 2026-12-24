@@ -209,6 +209,30 @@ READERS_EOF
   { [ "$_md_rc" -eq 1 ] && printf '%s\n' "$_md_out" | grep -F 'scripts/lib/addon-check.sh is absent' >/dev/null; } || cf "(absent) a missing reader file was not refused by name (exit $_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-200)"
   cp "$keep" "$SB_WORK/scripts/lib/addon-check.sh"
 
+  # The refactor route is an option day one lets a project delete: the manifest marks its script, and its absence stops nothing. The mark is what
+  # decides: with none, and for a script it does not carry, an absent reader is refused; the route's script back in an older copy is refused too.
+  local man="$SB_WORK/process/KIT-MANIFEST"
+  cp "$SB_WORK/scripts/new-refactor.sh" "$keep"; rm -f "$SB_WORK/scripts/new-refactor.sh" "$man"
+  _md_mod enable example
+  { [ "$_md_rc" -eq 1 ] && printf '%s\n' "$_md_out" | grep -F 'scripts/new-refactor.sh is absent' >/dev/null; } || cf "(option) with no manifest an absent new-refactor.sh was not refused (exit $_md_rc)"
+  printf '0  scripts/new-refactor.sh  KIT  DELETE-IF-UNUSED\n0  scripts/new-bug.sh  KIT  -\n' > "$man"
+  _md_mod enable example
+  { [ "$_md_rc" -eq 0 ] && printf '%s\n' "$_md_out" | grep -F "scripts/new-refactor.sh was deleted as unused. If it comes back, take it from this kit's release" >/dev/null; } \
+    || cf "(option) with new-refactor.sh deleted as unused, enable exited $_md_rc or does not say what its return needs: $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-240)"
+  cp "$keep" "$SB_WORK/scripts/new-refactor.sh"
+  ( cd "$SB_WORK" && ./scripts/new-refactor.sh back --id "$SB_PREFIX-739" --prd n/a ) >/dev/null 2>&1
+  grep -F "$(sed -n '/./{p;q;}' "$SB_WORK/modules/example/fragments/issue-sign-off.txt")" "$SB_WORK/progress/todo/$SB_PREFIX-739-back.md" >/dev/null 2>&1 || cf "(option) the script back from this kit writes a card without the module's text"
+  rm -f "$SB_WORK/progress/todo/$SB_PREFIX-739-back.md"
+  _md_mod disable example
+  sed 's/kit_card_fragments/cut/g' "$keep" > "$SB_WORK/scripts/new-refactor.sh"
+  _md_mod enable example
+  { [ "$_md_rc" -eq 1 ] && printf '%s\n' "$_md_out" | grep -F 'scripts/new-refactor.sh does not carry' >/dev/null; } || cf "(option) an older copy of new-refactor.sh was not refused (exit $_md_rc)"
+  cp "$keep" "$SB_WORK/scripts/new-refactor.sh"
+  cp "$SB_WORK/scripts/new-bug.sh" "$keep"; rm -f "$SB_WORK/scripts/new-bug.sh"
+  _md_mod enable example
+  { [ "$_md_rc" -eq 1 ] && printf '%s\n' "$_md_out" | grep -F 'scripts/new-bug.sh is absent' >/dev/null; } || cf "(option) an absent new-bug.sh, which is no option, was not refused (exit $_md_rc)"
+  cp "$keep" "$SB_WORK/scripts/new-bug.sh"; rm -f "$man"
+
   # A move check for done/ needs the archive sweep to run it: archive.sh is a reader like the others.
   mkdir -p "$SB_WORK/modules/dn"
   printf 'name: dn\nversion: 0.1.0\npurpose: A fabricated module with a done/ move check.\nmove-check: c.sh -> done/50-x.sh\n' > "$SB_WORK/modules/dn/module.manifest"

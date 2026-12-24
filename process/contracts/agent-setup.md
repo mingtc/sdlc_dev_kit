@@ -69,7 +69,8 @@ is still not held the command prints. The line sets no `KIT_SESSION_ID`: it woul
 variable and make its sub-agents one. Allow rules are not applied, since an agent that reads files by command would stand still.
 
 **An agent the kit does not know** gets the form with blanks. The agent fills them and wires its own hook file; the same
-command, run again, says what is still blank and whether the named file runs the kit's hooks.
+command, run again, says what is still blank and whether the named file runs the kit's hooks. An agent with no row in the table of
+`scripts/hooks/agent-message.sh` goes on unchecked, and the command says so with it.
 
 ## 6. REFERENCE IMPLEMENTATION
 

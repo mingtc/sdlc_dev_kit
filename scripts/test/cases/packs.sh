@@ -715,6 +715,7 @@ case_pack_unpack_then_remove_leaves_the_tree_as_it_was() {
   _pkc_pack remove fix
   [ "$PKC_RC" -eq 0 ] || cf "(f) remove exited $PKC_RC: $(printf '%s' "$PKC_OUT" | head -3 | tr '\n' '|')"
   case "$PKC_OUT" in *"removed 3 member"*"kept 0"*) ;; *) cf "(f) remove did not say it removed 3 and kept 0: $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')" ;; esac
+  case "$PKC_OUT" in *"commit the removal"*) cf "(f) remove tells a project that committed nothing to commit the removal" ;; esac
   _pkc_same_tree "$t/before" "$t/p" || cf "(g) after unpack and remove the tree is not as it was: $(diff -r "$t/before" "$t/p" 2>&1 | head -3 | tr '\n' '|')"
   [ ! -e "$t/p/scripts/ex" ] || cf "(g) the directories the removal emptied (scripts/ex) were left"
   [ -f "$t/p/docs/other.md" ] || cf "(g) the project's own file, beside a member, went with it"

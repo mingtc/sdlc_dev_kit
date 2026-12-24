@@ -122,12 +122,8 @@ for rel in ${BLOCKED[@]+"${BLOCKED[@]}"}; do
 done
 for rel in ${LEFT[@]+"${LEFT[@]}"}; do
   if [ "$rel" = "$KIT_AFORM_REL" ]; then
-    was="$(kit_aform_get "$FORM" agent)"
-    if [ "$was" = "$AGENT" ]; then
-      echo "$rel: yours, left alone"
-    else
-      printf '\n%s\n' "$rel describes ${was:-no agent}, not $AGENT, and was left alone, so the board and the landing still read its hook file. To change over, delete $rel and run this again."
-    fi
+    was="$(kit_aform_other "$ROOT" "$AGENT")"
+    if [ -z "$was" ]; then echo "$rel: yours, left alone"; else printf '\n%s\n' "$was"; fi
     continue
   fi
   printf '\n%s\n' "NOT WIRED: $rel is yours and was left alone. It lacks:"
@@ -143,12 +139,15 @@ if ! kit_aform_known "$AGENT" && [ -f "$FORM" ] && [ "$(kit_aform_get "$FORM" ag
     raw="$(kit_aform_get "$FORM" "hook file")"
     if [ "$raw" = none ]; then echo "The form says $AGENT has no hook file: what git records at a commit is all there is."
     elif ! kit_aform_inside "$raw"; then echo "The form's hook file is outside the project ($raw), so nothing reads it. Name one inside it, or none."
-    elif kit_aform_wired "$ROOT"; then echo "$raw runs the kit's hooks."
+    elif kit_aform_wired "$ROOT"; then kit_aform_row "$AGENT"; echo "For the calls it can read, $raw runs the kit's hooks."
     else echo "NOT WIRED: $raw is absent, or runs none of scripts/hooks/."; fi
     exit 0
   fi
   printf '%s\n' "$KIT_AFORM_REL still has blanks: $(printf '%s' "$blanks" | tr '\n' ',' | sed 's/,/, /g')"
 fi
 printf '\nWhat you must still do:\n'
+for rel in ${LEFT[@]+"${LEFT[@]}"} ${BLOCKED[@]+"${BLOCKED[@]}"}; do
+  [ "$rel" = "$KIT_AFORM_REL" ] || echo "  First do what is printed above for $rel: until then not all of it is wired."
+done
 kit_aform_after "$ROOT" "$AGENT" | sed 's/^/  /'
-[ -n "$PRINT" ] || [ ${#WRITE[@]} -eq 0 ] || echo "  Then commit ${WRITE[*]}."
+[ -n "$PRINT" ] || [ ${#WRITE[@]} -eq 0 ] || echo "  Then commit and push ${WRITE[*]}: check-board.sh reads the trunk, and says hooks: off until the hook file is there."

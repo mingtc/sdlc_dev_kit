@@ -320,7 +320,7 @@ case "$CMD" in
       printf '%s: removed %s member(s) byte-equal to the pack'"'"'s copy; kept %s.\n' "$ARG" "$removed" "$nkept"
       [ "$nkept" -eq 0 ] || printf 'KEPT (edited, replaced or tracked by git; they are the project'"'"'s now):%s\n' "$kept"
       [ "$rec_tracked" -eq 0 ] || echo "The record $PACK_DIR/$ARG.wrote is tracked by git, so it stays."
-      echo "Nothing is committed. Next: review, then commit the removal."
+      echo "Nothing is committed, and there is no removal to commit: a file git tracks is never removed."
     fi ;;
 esac
 exit 0
