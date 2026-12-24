@@ -1479,7 +1479,7 @@ V
 # CASE — A REFUSAL'S PRINTED ROUTE LEADS OUT (finish-pr.sh).
 #   (a) a branch whose whole diff is already a squash commit on the trunk (a landing cut short
 #       after the push) is refused as ALREADY LANDED, naming the move that records it
-#       (--squash <sha>, so every check runs), and not as stacked with a rebase to run;
+#       (--squash <sha>, so the verdict is read), and not as stacked with a rebase to run;
 #   (b) a card with no branch anywhere: the fetch is not offered, the refusal says the card has
 #       no code and names the move back to in_progress;
 #   (c) the control: a branch only on the remote still gets the fetch;

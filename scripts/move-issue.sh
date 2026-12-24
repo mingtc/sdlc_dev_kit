@@ -738,7 +738,7 @@ else
       fi
       _mv_qa_check="skipped-landed-at:${_mv_landed:0:12}"
       _mv_landed_at="given:${_mv_landed:0:12}"
-      echo "QA Verdict check skipped — not run again here, nor were the AC-drift check and the trunk gate, on the word of --landed-at that finish-pr.sh ran its checks before landing ${_mv_landed:0:12}."
+      echo "QA Verdict check skipped: --landed-at says finish-pr.sh ran it before landing ${_mv_landed:0:12}. The AC-drift check and the trunk gate are not run again either."
     fi
   fi
 
@@ -789,7 +789,7 @@ else
   # finish-pr.sh runs the same checks (kit_move_checks) BEFORE its squash, so the skip below skips a
   # check that has already answered, not one that never runs.
   if [ -n "$LANDED_AT" ]; then
-    echo "Move checks skipped — not run again here, on the word of --landed-at that finish-pr.sh ran them before landing ${ISSUE_ID}; a refusal now would leave the code merged and the card in dev_complete/."
+    echo "Move checks skipped: --landed-at says finish-pr.sh ran them before landing ${ISSUE_ID}. A refusal now would leave the code merged and the card in dev_complete/."
   else
     kit_move_checks "$MAIN_ROOT" "refs/remotes/$KWT_REMOTE/$DEFAULT_BRANCH" "$ISSUE_ID" "$SRC_FOLDER" "$TARGET" "$ROLE" "$SRC"
   fi

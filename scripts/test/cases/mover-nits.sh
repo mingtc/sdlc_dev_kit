@@ -541,9 +541,9 @@ case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_
   # (f)
   _mn_move f "$idf" --landed-at "$sf"
   [ "$_MN_RC" -eq 0 ] || cf "(f) --landed-at naming the card's one squash exited $_MN_RC: $(_mn_short "$_MN_OUT")"
-  # What the mover says it knows: the checks were not run again, on the flag's word; not that finish-pr.sh checked this card.
+  # What the mover says it knows: the checks are skipped on the flag's word; not that finish-pr.sh checked this card.
   case "$_MN_OUT" in *"finish-pr.sh checked $idf"*) cf "(f) the mover says finish-pr.sh checked the card, which it does not know: $(_mn_short "$_MN_OUT")" ;; esac
-  [ "$(printf '%s\n' "$_MN_OUT" | grep -cF 'not run again here')" = 2 ] || cf "(f) the two skips do not each say the check was not run again: $(_mn_short "$_MN_OUT")"
+  [ "$(printf '%s\n' "$_MN_OUT" | grep -cF 'skipped: --landed-at says finish-pr.sh ran ')" = 2 ] || cf "(f) the two skips do not each say they rest on --landed-at's word: $(_mn_short "$_MN_OUT")"
   _mn_rec f | grep -F "qa_check=skipped-landed-at:${sf:0:12}" >/dev/null || cf "(f) the record does not say the check was skipped: $(_mn_rec f | cut -c1-300)"
   _mn_rec f | grep -F "landed_at=given:${sf:0:12}" >/dev/null || cf "(f) the record carries no landed_at=given:${sf:0:12}: $(_mn_rec f | cut -c1-300)"
   # (g) a red trunk gate: the derived and the chosen landing both run it.
