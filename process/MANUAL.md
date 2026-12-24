@@ -693,8 +693,8 @@ fresh branch by default, not the trunk: a metadata edit made there has nowhere d
 bare `git commit` would land it on that branch instead of the trunk. `scripts/register-commit.sh`
 is the route — it reads the edit out of that checkout and lands it on the trunk through the
 standing kanban worktree, the same machinery `move-issue.sh` uses for a board move, and never
-commits in the linked checkout itself; the edited copy stays there, so discard it
-(`git checkout -- <path>`) once landed, or a pull is refused for that path. Once `scripts/config.sh`'s `CODE_GLOBS` is declared (empty means
+commits in the linked checkout itself. A new file's copy there it clears; for an edited one it prints the
+command that does: run it, or that copy rides the branch's next code commit. Once `scripts/config.sh`'s `CODE_GLOBS` is declared (empty means
 unenforced, and nothing is refused), `scripts/githooks/pre-commit` refuses a metadata-only
 commit made this way (bar the two named below) and names both routes: the trunk, or the code commit the metadata describes
 (next paragraph). An amend is judged on the commit being made, HEAD's paths plus the staged ones, so a
