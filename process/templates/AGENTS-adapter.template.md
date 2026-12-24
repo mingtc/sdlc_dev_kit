@@ -27,7 +27,7 @@ it needs, and offer to enable it; enable one only on their yes.
 ## Session start
 
 1. Read the sections of [`PROJECT.md`](PROJECT.md) your role doc names (read the section a step cites, never the whole file).
-2. Check the board: `<the command that lists the status folders>` — the folder IS the status.
+2. Check the board: `<the command that lists the status folders>` — the folder IS the status. Unless dispatched, read the newest dated file in `dev/handoffs/`.
 3. Run the drift report: `<your check-board command>`, unless the session-start hook printed it whole (the hook cuts a long
    report; `./scripts/check-board.sh --full` prints all of it).
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool** (an editor, a shell command, a
@@ -59,10 +59,10 @@ ordered list in [`process/EXTRACTION.md`](process/EXTRACTION.md) § 2.4, and a r
 - **Trunk: `<trunk>`** — one trunk, **resolved and confirmed, never inferred**: the value the initializer stamped, equal to `<remote>/HEAD`.
 - **Work lives on per-work-item branches:** `feature/<PREFIX>-NNN-<slug>`, `fix/…`, `refactor/…`; **one branch per work item, never per role.**
 - **CODE is `scripts/config.sh`'s `CODE_GLOBS`, and a TEST PATH is its `TEST_GLOBS`** (left empty, the check does not run: fill it, or
-  declare it deliberately empty as `scripts/lib/config-lib.sh` documents). Only a code path goes through a branch (and the card's own Dev evidence, `process/MANUAL.md` § The code-vs-metadata rule); the rest is metadata and
+  declare it deliberately empty as `scripts/lib/config-lib.sh` documents). Only a code path goes through a branch (and the card's own Dev evidence); the rest is metadata and
   commits direct to `<trunk>`, and metadata may ride the code branch of the change that makes it true
-  ([`process/MANUAL.md`](process/MANUAL.md) § The code-vs-metadata rule). **A card is the trunk's, never committed on a work
-  branch:** its edits go through `register-commit.sh` and the board movers.
+  ([`process/MANUAL.md`](process/MANUAL.md) § The code-vs-metadata rule). **A card is never committed on a work
+  branch:** `register-commit.sh` and the board movers land it.
 
 <!-- GLOBS: real globs, one per entry, rooted at the repository root (`src/*`, `tests/*`, the ONE manifest or build file your
      language uses, and the lockfile). Entries are shell `case` patterns: `*` already matches across `/`, `**` is not special.

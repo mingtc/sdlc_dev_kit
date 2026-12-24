@@ -24,18 +24,18 @@ your memory of it.
   `AGENTS.md`, so every session starts with no instructions and nothing says so; if older, stop and tell the human to update first.
   A `CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it also stops it reading `AGENTS.md`: if one exists
   without the line `@AGENTS.md`, have the human add it.
-- **The Claude Code hooks are wired by default** by `kit-init.sh` (`--no-hooks` leaves them off). Until `.claude/settings.json` wires `scripts/hooks/`, the editor-tool hat gate and the
+- **The agent's hooks are wired by default** by `kit-init.sh` (`--no-hooks` leaves them off). Until its hook file (`process/AGENT.md` names it; `.claude/settings.json` for Claude Code) wires `scripts/hooks/`, the editor-tool hat gate and the
   agent record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
   `./scripts/check-board.sh` reads it back (its "git hooks:" line, which a default run prints only as a warning), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
   Turning them on after a `--no-hooks` run is the human's decision, not yours, and the harness will refuse your own write of
   that file. Hand the human this act: in your own terminal, at the project root, run
-  `cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve
+  `./scripts/agent-setup.sh <agent>` (`claude` for Claude Code), then restart the session — or approve
   the prompt, if an interactive session shows one. Do not try another route. The human runs `kit-init.sh` (or you, when asked) without `--no-hooks` unless they
-  said no to the hooks; once it has run, offer only the `cp` above;
+  said no to the hooks; once it has run, offer only the command above;
   unattended, ask through `scripts/ask.sh` once `PROJECT.md` names the principal (SEED step 3),
-  and on a yes the human runs that `cp`. Record a decision to decline as a register entry. With the hooks off the commit guard
-  still refuses Claude Code's co-author trailer, until the human puts the example's `attribution` key in
-  `.claude/settings.json` and restarts. An unattended
+  and on a yes the human runs it. Record a decision to decline as a register entry. With the hooks off the commit guard
+  still refuses Claude Code's co-author trailer, until the human puts the `attribution` key
+  `./scripts/agent-setup.sh --print claude` shows in `.claude/settings.json` and restarts. An unattended
   launch uses the line in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
 - **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
   needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only
@@ -43,8 +43,8 @@ your memory of it.
 - **Declare your hat before the first change or commit:** write `.kit/session-role`, one line
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
   `process/contracts/role-gate.md`), with `Edit` (an empty `old_string` creates it) or `Write`; an
-  unattended profile allows this one path. Run `mkdir -p .kit` first if it is absent. With the Claude Code hooks on
-  (`.claude/settings.json` wires `scripts/hooks/`) the SessionStart hook clears it each session; with them off
+  unattended profile allows this one path. Run `mkdir -p .kit` first if it is absent. With the agent's hooks on
+  the SessionStart hook clears it each session; with them off
   nothing does, so `Read` it for whose a standing one is and replace its line with yours using `Write` (`Edit` refuses an empty `old_string` on a file that exists, and `Write` an unread one). Where `core.hooksPath`
   is wired (above), the git commit guard refuses a commit without it either way.
 - **Run `./scripts/check-board.sh`** if it exists at the repo root. It is the kit's drift

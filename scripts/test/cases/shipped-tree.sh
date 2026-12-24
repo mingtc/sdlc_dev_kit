@@ -1543,7 +1543,7 @@ $rel
     # Cited by some sheet — literally, or in the placeholder form a sheet may legitimately
     # use for an adopter-instance path (self-test-harness.md's scripts/test/cases/<name>.sh).
     grep -rqF "$rel" "$cdir" 2>/dev/null && continue
-    grep -rqE "$(printf '%s' "${rel%/*}" | sed 's/[.[\*^$]/\\&/g')/<[a-z-]+>\.(sh|py)" "$cdir" 2>/dev/null && continue
+    grep -rqE "$(printf '%s' "${rel%/*}" | sed 's/[.[\*^$]/\\&/g')/<[a-z-]+>\.(sh|py|message)" "$cdir" 2>/dev/null && continue
     miss="$miss $rel"
   done <<EOF
 $(grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/setup.sh" "$REAL_REPO_ROOT/install-kit.sh" 2>/dev/null | sort)

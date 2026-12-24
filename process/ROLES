@@ -7,6 +7,8 @@
 # checklist). To REMOVE a role the kit's set holds, write `-<Tag>` on a line of its own (for example `-Refactorer`):
 # it leaves the set the hook and every --role check enforce, and never empties it. `kit-init --roles` writes these lines.
 #
+# The kit's set also accepts `UIDesigner`, a retired role, so an older project's commits still pass.
+#
 # A Tag is letters, digits, `_` or `-`, opening with a letter. `#` starts a comment. A line that does
 # not fit is skipped, and its role is then refused by the hook: the visible failure, never a guess.
 # Example (remove the `#` to use it):

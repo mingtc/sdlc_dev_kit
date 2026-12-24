@@ -139,6 +139,7 @@ hooks/require-role.sh
 hooks/session-start.sh
 hooks/stop-ask.sh
 lib/addon-check.sh
+lib/agent-form.sh
 lib/agent-record.sh
 lib/attrib-trailer.sh
 lib/board-properties.sh
@@ -882,6 +883,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
     _gate_err="LOCALLY MODIFIED — $_gate_v differs from the committed copy at ${_gate_head:0:9}"
   fi
   if [ -n "$_gate_err" ]; then
+    _gate_cd="cd $(kwt__sq "$GATE_WORKTREE")"   # the line before a git command the printed routes run in the gate checkout
     if [ ! -e "$_gate_v" ] && git -C "$KWT" cat-file -e HEAD:scripts/verify.sh 2>/dev/null; then
       # ${DEFAULT_BRANCH} holds the runner and this checkout does not. Writing one is the wrong advice. Where the branch dropped the runner no other checkout lands it
       # (landing-drops-gate-runner below), so --worktree is offered only for a branch that has it, or that was cut before ${DEFAULT_BRANCH} did.
@@ -893,7 +895,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
         ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>"
         ! git -C "$GATE_WORKTREE" cat-file -e HEAD:scripts/verify.sh 2>/dev/null || _gate_next="$_gate_next
   or restore the committed copy in this one, then re-run:
-        cd $(kwt__sq "$GATE_WORKTREE")
+        ${_gate_cd}
         git checkout HEAD -- scripts/verify.sh"
       fi
     elif [ -n "$_gate_noexec" ]; then
@@ -905,7 +907,6 @@ if [ "$ALLOW_STUB" != "true" ]; then
       _gate_mode="$(git -C "$GATE_WORKTREE" ls-tree HEAD -- scripts/verify.sh 2>/dev/null | cut -c1-6)"
       _gate_on="$(git -C "$GATE_WORKTREE" symbolic-ref -q --short HEAD 2>/dev/null || true)"
       _gate_ref="${_gate_on:+'$_gate_on'}"; _gate_ref="${_gate_ref:-detached at ${_gate_head:0:9}}"
-      _gate_cd="cd $(kwt__sq "$GATE_WORKTREE")"
       _gate_fm="Under core.fileMode=false git does not see the bit on the file; set it there with  chmod +x scripts/verify.sh  (the operator's act: file it through ./scripts/ask.sh and carry on)."
       if [ -L "$_gate_v" ]; then
         _gate_tgt="$(ls -ld "$_gate_v" 2>/dev/null | sed -n 's/^.* -> //p')"
