@@ -2652,8 +2652,6 @@ $(cd "$REAL_REPO_ROOT" && LC_ALL=C awk -f "$awkf" $rest | awk -F'\t' '$1 == "R" 
       no-reason)  cf "(b) $w declares \`$t\`, which the profile does not allow, with no reason after ' => '" ;;
       flag)       cf "(f) $w prints a push with \`$t\`, a flag the unattended profile denies, in text that does not say it is the operator's act (the profile names the force push as the operator's: say \"the operator's act: file it through ./scripts/ask.sh and carry on\" in that statement)" ;;
       remark)
-        # Two lines two other lanes of the same release change; the lane that lands last takes them, and this exemption, out.
-        case "$t" in *"rm -rf '\${PM_FRESH_DIR}'"*|*'rm -f$_lv_card'*) continue ;; esac
         cf "(i) $w prints a command with a remark behind it, which an interactive zsh reads as arguments, or as an open quote: \`$t\`. Put the remark on a line of its own above the command" ;;
       stale)      cf "(c) $w declares \`$t\`, which the statement below it does not print" ;;
       unclosed)   cf "(h) $w opens a \"…\" string the census never sees closed, so it read nothing after it in that file (an escape or a quote it does not model)" ;;

@@ -158,9 +158,6 @@ harness — see [`AGENTS.md`](AGENTS.md).
 your project's values (they go in `scripts/config.sh`, `PROJECT.md` and your gate, never into a kit file) and to prove it works. `/start` walks this with you conversationally;
 here is the same sequence as raw commands.
 
-Some commands the kit's scripts print carry a remark after a `#`: in zsh, macOS's default shell, run
-`setopt interactive_comments` first (or put it in `~/.zshrc`), or leave the remark out.
-
 **1. The git half**, which the initializer guides and never does for you:
 
 ```sh
