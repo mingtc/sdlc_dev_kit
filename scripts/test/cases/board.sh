@@ -3041,7 +3041,7 @@ case_register_commit_lands_from_a_linked_worktree() {
   printf '%s' "$out" | grep -F 'D-03: another lane' >/dev/null \
     || cf "the stale-checkout refusal does not name the trunk line the checkout lacks: $out"
   printf '%s' "$out" | grep -F 'git worktree add --detach' >/dev/null \
-    || cf "the stale-checkout refusal does not name the scratch-worktree route for a checkout already at the tip: $out"
+    || cf "the stale-checkout refusal does not name the worktree route for an edit that changes a line: $out"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   origin_file_contains "requirements-register.md" '^D-03: another lane.s ruling$' \
     || cf "the stale checkout's landing deleted D-03 from the trunk"
