@@ -207,6 +207,8 @@ paths_collide() {
 
 case "$CMD" in
   list)
+    # shellcheck source=lib/hold-output.sh
+    . "$SCRIPT_DIR/lib/hold-output.sh" && kwt_hold_output   # a reader that stops early gets its lines and no write error
     names="$(pack_names)"
     if [ -z "$names" ]; then echo "packs: none ($PACK_DIR/ holds no $PACK_EXT file)."
     else
