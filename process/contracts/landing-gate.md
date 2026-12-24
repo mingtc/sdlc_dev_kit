@@ -192,6 +192,17 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   not be the author; or that verdict commit is the session's own thread's and the session's declared hat is not the role the landing signs as (`qa-verdict-seat-hat`).
   When either side has no record, or the records cannot tell two agents of one session apart, say the
   check did not run and refuse, unless the lander names a reason to land unchecked ([`agent-record.md`](agent-record.md)).
+- The code change the branch makes is not the one it made when the item's review verdict was committed ⇒ refuse (`qa-verdict-code-changed`), naming
+  the newer commits and what to read; the reviewing seat reads the change and states its verdict again, and no flag waives it. *Why:* a PASS is of the code
+  that was read, and code added after it would land with nobody having reviewed it. Code is a path the trunk's or the branch's `CODE_GLOBS` or `TEST_GLOBS` names (with no `CODE_GLOBS`
+  declared the landing says the check did not run), so a card, a note, a doc or evidence never counts. What is compared is **the change, not the
+  commits**: a tip's diff from its merge base with the trunk, without line positions. So a rebase, a squash, a reworded message, a merge of the trunk, or a stacked branch
+  rebased past a base that has landed keeps the verdict when that change is equal; a merge's code from the trunk was reviewed under its own items, and the gate reads what the two make
+  together. A decomposed item's own verdict answers for its whole branch, slices included. What the branch held then is git's own log of it in the landing
+  clone; where that does not go back so far, commit dates answer, and a code commit only rewritten since (a rebase or an amended fix, which they cannot tell
+  apart) is refused as `qa-verdict-code-unreadable`, unless the lander names a reason to land unchecked (`--unchecked`, recorded as
+  `VERDICT_CODE_CHECK: UNCHECKED — <reason>`). *What it does not see:* the verdict is dated by the newest commit that changed its section, so code committed before that counts as read,
+  whether or not it was; the dates are the committers' clocks; a path no glob names is not code here.
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive
   step, naming each such child: the advance after the landing would refuse and leave it landed.
 - The publication of the landed commit fails ⇒ report that the merge exists locally and did not
