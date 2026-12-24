@@ -118,9 +118,14 @@ kit_agent_claim() {
 }
 
 kit_agent_of() {
-  local ids i
+  local ids
   ids="$(_kit_agent_ids_in "$1" "$2" claude)"
-  if [ -n "$ids" ]; then printf '%s\n' "$ids" | sed 's/^/hook /'; return 0; fi
+  if [ -n "$ids" ]; then printf '%s\n' "$ids" | sed 's/^/hook /'; else _kit_agent_git_name "$1" "$2"; fi
+}
+
+# _kit_agent_git_name <repo> <sha> — the name the git hook gave, whatever the harness recorded.
+_kit_agent_git_name() {
+  local i
   _kit_agent_ids_in "$1" "$2" git | while IFS= read -r i; do printf '%s %s\n' "$(_kit_agent_kind "$i")" "$i"; done
 }
 
@@ -168,10 +173,26 @@ _kit_agent_nested() {
   for p in ${1//+/ }; do case "+$2+" in *"+$p+"*) ;; *) return 1 ;; esac; done   # return-class: predicate
 }
 
-# _kit_agent_key <repo> <sha> — the nearest process beneath an identity from a variable, nothing where none is recorded.
-_kit_agent_key() {
+# _kit_agent_beneath <repo> <sha> <key|lineage> — the processes git recorded beneath the name: the nearest one (`key`, under a variable's name alone), or every one (`lineage`).
+_kit_agent_beneath() {
   local ref
-  for ref in "$KIT_AGENT_GIT_NS/$2" "$KIT_AGENT_GIT_REMOTE_NS/$2"; do kit_agent_record_body "$1" "$ref" || :; done | sed -n 's/^key=//p' | sort -u
+  for ref in "$KIT_AGENT_GIT_NS/$2" "$KIT_AGENT_GIT_REMOTE_NS/$2"; do kit_agent_record_body "$1" "$ref" || :; done | sed -n "s/^$3=//p" | sort -u
+}
+
+# _kit_agent_apart <repo> <sha> <its name> <sha> <its name> — 0 where two names git gave, not one text, are two agents'; 1 where they can be one's. Of one kind they are, unless one agent's name is inside the other's.
+# An agent's variable is in every command it runs, so a commit named by its process alone is another's, unless the first one's nearest process is in its chain (a session whose variable was missing for one commit).
+_kit_agent_apart() {
+  local k="" l
+  case "$3$5" in *$'\n'*) return 1 ;; esac   # return-class: predicate
+  case "${3%% *}/${5%% *}" in
+    own/own) [ "${3##* session=}" = "${5##* session=}" ] || { ! _kit_agent_nested "${3##* session=}" "${5##* session=}" && ! _kit_agent_nested "${5##* session=}" "${3##* session=}"; } ;;   # one session, two agents it names itself
+    kit/kit|process/process) return 0 ;;
+    own/process) k="$(_kit_agent_beneath "$1" "$2" key)"; l="$(_kit_agent_beneath "$1" "$4" lineage)"
+      case "$k" in ''|*$'\n'*) return 1 ;; esac   # return-class: predicate
+      case $'\n'"$l"$'\n' in $'\n\n'|*$'\n'"$k"$'\n'*) return 1 ;; esac ;;   # return-class: predicate
+    process/own) _kit_agent_apart "$1" "$4" "$5" "$2" "$3" ;;
+    *) return 1 ;;   # return-class: predicate
+  esac
 }
 
 # _kit_agent_walk <pid> <first|all> — the walk behind both functions below. `first` prints the key of the nearest ancestor that is not a shell, git or a transparent wrapper, and nothing (status 1)
@@ -353,7 +374,7 @@ _kit_agent_said() { if [ -n "$1" ]; then printf '%s\n' "$1" | sed 's/^[a-z]* //'
 
 kit_agent_landing_check() {
   local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
-  local c verdict="" new old v v_id a k sha n_code tip shas route as_git="" cannot="" loose="" hits="" hit_ids="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
+  local c verdict="" new old v v_id a g k sha n_code tip shas route as_git="" cannot="" loose="" hits="" hit_ids="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
   local hat_file="${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout -- scripts/lib/hat-file.sh)}"
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
 
@@ -380,6 +401,11 @@ kit_agent_landing_check() {
 
   shas="$(git -C "$repo" rev-list "$trunk..$branch" 2>/dev/null)" || shas=""   # a branch git cannot resolve has no code commit to read: refused below, by name
   tip="$(git -C "$repo" rev-parse --short=9 "$branch" 2>/dev/null || printf '%s' "$branch")"
+  if [ -z "$shas" ]; then
+    _kit_agent_unrunnable "the branch (tip $tip) has no commit of its own beyond $trunk, so there is no code to compare the verdict with." "$unchecked" \
+      "Next: commit and push the card's code on its branch and have QA walk the AC on it, or name the branch that holds it (--branch <name>), then re-run the command that refused."
+    return 0
+  fi
   if [ -z "$verdict" ]; then
     _kit_agent_unrunnable "no commit on $trunk wrote ${id}'s ## QA Verdict section, so there is no verdict commit to attribute." "$unchecked"
     return 0
@@ -407,35 +433,31 @@ kit_agent_landing_check() {
     esac
   fi
 
-  if [ -z "$shas" ]; then
-    _kit_agent_unrunnable "the branch (tip $tip) has no commit of its own beyond $trunk, so the verdict's ($v_id) has no code commit to be compared with." "$unchecked" \
-      "Next: commit and push the card's code on its branch and have QA walk the AC on it, or name the branch that holds it (--branch <name>), then re-run the command that refused."
-    return 0
-  fi
-
-  # ONE NAME AGAINST ONE NAME (kit_agent_of). The verdict's name among a code commit's is the same agent; a commit several calls claimed is read as all of them, since its author is one. Names of two kinds, or
-  # none, cannot be compared, and two of one kind only where they can be one session under two names or two agents under one:
-  #   nested     `claude:x` and `claude:x+codex:y`: a variable set for one commit alone, or an agent started by the other;
-  #   two keys   one agent's variable from two processes: a tool with no variable of its own carries the name of the agent that started it.
+  # ONE NAME AGAINST ONE NAME (kit_agent_of). The verdict's name among a code commit's is the same agent; a commit several calls claimed is read as all of them, since its author is one. Where the harness recorded
+  # one of the two commits, both are read by git's names, which show two sessions (_kit_agent_apart) and never one agent. One agent's variable from two processes is no match: a tool with no variable of its own
+  # carries the name of the agent that started it.
   # A match in the harness's record is final, whatever another commit lacks: it names the agent. One in git's names a session, so it refuses only where git named EVERY code commit: beside one the harness
   # recorded, two agents of that session may be at work, and beside one with no name nothing is whole. A refusal --unchecked cannot waive needs records that show one author.
   while IFS= read -r sha; do
-    a="$(kit_agent_of "$repo" "$sha")"
-    [ -n "$a" ] || { loose=1; [ -n "$cannot" ] || cannot="${sha:0:9} (recorded: nothing"; }
-    while [ -n "$a" ] && IFS= read -r c; do
-      k=""
-      case "${c%% *}" in hook|unstable) loose=1 ;; esac
-      if [ "$c" = "$v" ]; then
-        [ "${v%% *}" != own ] || [ "$(_kit_agent_key "$repo" "$verdict")" = "$(_kit_agent_key "$repo" "$sha")" ] || k=1
-        if [ -z "$k" ]; then hits="${hits}${hits:+ }$sha"; [ -n "$hit_ids" ] || hit_ids="$a"; fi
-      elif [ "${c%% *}" != "${v%% *}" ]; then k=1
-      elif [ "${v%% *}" = own ] && [ "${c##* session=}" != "${v##* session=}" ]; then
-        if _kit_agent_nested "${c##* session=}" "${v##* session=}" || _kit_agent_nested "${v##* session=}" "${c##* session=}"; then k=1; fi
-      fi
-      [ -z "$k" ] || [ -n "$cannot" ] || cannot="${sha:0:9} (recorded: $(_kit_agent_said "$a")"
-    done <<< "$a"
+    a="$(kit_agent_of "$repo" "$sha")"; k=""
+    case "$a" in ''|hook*|unstable*) loose=1 ;; esac
+    if [ -n "$a" ] && [ "${a%% *}" = hook ] && [ "${v%% *}" = hook ]; then
+      case $'\n'"$a"$'\n' in *$'\n'"$v"$'\n'*) k=same ;; esac
+    else
+      c="$(_kit_agent_git_name "$repo" "$sha")"; g="$(_kit_agent_git_name "$repo" "$verdict")"
+      if [ -n "$c" ] && [ "$c" = "$g" ]; then
+        k=same
+        case "$a:$v" in hook*|*:hook*) k=cannot ;; *:own*) [ "$(_kit_agent_beneath "$repo" "$verdict" key)" = "$(_kit_agent_beneath "$repo" "$sha" key)" ] || k=cannot ;; esac
+      else _kit_agent_apart "$repo" "$verdict" "$g" "$sha" "$c" || k=cannot; fi
+    fi
+    [ "$k" != same ] || { hits="${hits}${hits:+ }$sha"; [ -n "$hit_ids" ] || hit_ids="$a"; }
+    [ "$k" != cannot ] || [ -n "$cannot" ] || cannot="${sha:0:9} (recorded: $(_kit_agent_said "$a")"
   done <<< "$shas"
-  if [ -z "$hits" ] || { [ "${v%% *}" != hook ] && [ -n "$loose" ]; }; then
+  if [ -n "$hits" ] && [ "${v%% *}" != hook ] && [ -n "$loose" ]; then
+    [ -n "$cannot" ] || cannot="$(git -C "$repo" rev-parse --short=9 "${hits%% *}") (recorded: $(_kit_agent_said "$hit_ids")"
+    hits=""
+  fi
+  if [ -z "$hits" ]; then
     [ -n "$cannot" ] || return 0
     _kit_agent_unrunnable "the names of the QA verdict commit ${verdict:0:9} (recorded: $(_kit_agent_said "$v")) and of code commit $cannot) on the branch (tip $tip) do not say whether one agent made both." "$unchecked"
     return 0
