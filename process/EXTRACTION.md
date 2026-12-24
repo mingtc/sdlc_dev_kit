@@ -516,10 +516,11 @@ reimplements `kit-init.sh`.
 ### 1.3 Day one — RUN THE INITIALIZER
 
 ```bash
-./scripts/kit-init.sh --prefix XYZ --trunk main            # add --roles / --gate-command / --with <module> as needed
-./scripts/kit-init.sh --help                               # every option and the remote precondition
-                                                           # (the recipes print on refusal)
+./scripts/kit-init.sh --prefix XYZ --trunk main
 ```
+
+Add `--roles`, `--gate-command` or `--with <module>` as needed; `--help` has every option and the remote
+precondition, whose recipes print on refusal.
 
 **Copy the files in § 1 first, then run this.** `kit-init.sh` is **configure-only** — it does not
 copy the kit (there is no `--from` mode: the copy-list is authored here, and a second executable

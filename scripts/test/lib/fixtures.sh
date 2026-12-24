@@ -983,7 +983,7 @@ origin_fetch_or_die() {
 origin_has_path() {
   origin_fetch_or_die
   local paths  # ls-tree grows with the board; the reader below must DRAIN it (header: THE PIPEFAIL RULE)
-  paths="$(git -C "$SB_WORK" ls-tree -r --name-only "origin/$SB_TRUNK" 2>/dev/null)"
+  paths="$(git -C "$SB_WORK" -c core.quotePath=off ls-tree -r --name-only "origin/$SB_TRUNK" 2>/dev/null)"
   printf '%s\n' "$paths" | grep -xF "$1" >/dev/null
 }
 origin_file_contains() {  # <path> <pattern>

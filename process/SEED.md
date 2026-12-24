@@ -62,9 +62,10 @@ line (§ Who answers when nobody is watching), or `scripts/ask.sh` has nothing t
 **A. Your stack can run the shipped shell scripts → run the initializer.** The mechanical path:
 
 ```bash
-./scripts/kit-init.sh --prefix XYZ --trunk main      # + --roles / --gate-command / --prep-command / --with <module> as needed
-./scripts/kit-init.sh --help                         # every option and the remote precondition
+./scripts/kit-init.sh --prefix XYZ --trunk main
 ```
+
+Add `--roles`, `--gate-command`, `--prep-command` or `--with <module>` as needed; `--help` has every option.
 
 It writes your values into the files that are yours, creates the board, wires the git hooks path and then **proves the result with a
 self-check**. (The Claude Code hooks are wired by default, unless you pass `--no-hooks`. To turn them on after such a run, in your own terminal, at the project root, run

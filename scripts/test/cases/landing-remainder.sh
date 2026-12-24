@@ -813,7 +813,7 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
   make_sandbox
   local p="$SB_PREFIX" out rc wt replay line n
   seed_issue todo "$p-971" sandbox chore "Stranded one"
-  seed_issue todo "$p-972" sandbox chore "Stranded two"
+  seed_issue todo "$p-972" "$GQ_E" chore "Stranded two, a card whose name git would quote"
   seed_issue todo "$p-973" sandbox chore "Successor's own"
   seed_issue todo "$p-974" sandbox chore "Stranded with a hand commit"
   seed_issue todo "$p-975" sandbox chore "Edited"
@@ -849,7 +849,7 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
       [ "$rc" -eq 0 ] || cf "(a) the printed line failed (exit $rc): $line :: $(tr '\n' '|' < "$SB_TMP/replay.out" | cut -c1-300)"
     done <<< "$replay"
     origin_has_path "progress/in_progress/$p-971-sandbox.md" || cf "(a) ${p}-971 did not reach the trunk in in_progress/"
-    origin_has_path "progress/in_progress/$p-972-sandbox.md" || cf "(a) ${p}-972 did not reach the trunk in in_progress/"
+    origin_has_path "progress/in_progress/$p-972-$GQ_E.md" || cf "(a) ${p}-972 did not reach the trunk in in_progress/"
     [ -z "$(git -C "$wt" log "origin/$SB_TRUNK..HEAD" --format=%s)" ] || cf "(a) the board worktree still holds unpublished commits after the replay"
     rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" dev_complete --role Dev --note "successor" 2>&1 )" || rc=$?
     [ "$rc" -eq 0 ] || cf "(a) the successor's own op still fails after the replay (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

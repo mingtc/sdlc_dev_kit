@@ -954,26 +954,31 @@ if [ ${#PF[@]} -gt 0 ]; then
   _pf_next="Next: fix the above (change any value it refuses), then re-run (adding any option a line above names):
     ./scripts/kit-init.sh${_pf_args}"
   if [ "$PF_TOPOLOGY" -eq 1 ]; then
+    # Dragged over whole and pasted, the prose must not stop the commands: no quote, bracket or # in it (an interactive zsh reads no # as a comment).
     # Quoted for the shell: the directory's name may carry a space or an apostrophe.
     _bare="$(printf '%q' "$(basename "$ROOT").git")"
     _pf_next="$_pf_next
 
-  The remote + trunk recipe (skip a step already done; step 1 is the OFFLINE case — a local
-  bare repo is a perfectly good '$REMOTE', and needs no forge account):
+  The remote + trunk recipe. Skip a step already done. Step 1 is the OFFLINE case: a local
+  bare repo is a perfectly good $REMOTE, and needs no forge account.
 
-    1.  git init --bare /path/to/${_bare}
-        git -C /path/to/${_bare} symbolic-ref HEAD refs/heads/${TRUNK:-<your-trunk>}   # the bare side's HEAD names the trunk
+  Step 1, after which the HEAD of the bare side names the trunk:
+        git init --bare /path/to/${_bare}
+        git -C /path/to/${_bare} symbolic-ref HEAD refs/heads/${TRUNK:-<your-trunk>}
         git remote add $REMOTE /path/to/${_bare}
-    2.  git switch -c ${TRUNK:-<your-trunk>}          # if the trunk does not exist yet
-        git add -A && ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] init'   # if there are no commits yet: commit the kit AS UNZIPPED
-    3.  git push -u $REMOTE ${TRUNK:-<your-trunk>}
-    4.  git remote set-head $REMOTE ${TRUNK:-<your-trunk>}   # ← the step whose absence is SILENT
+  Step 2, the trunk if it does not exist yet, then, if there are no commits yet, the kit AS UNZIPPED:
+        git switch -c ${TRUNK:-<your-trunk>}
+        git add -A && ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] init'
+  Step 3, the first push:
+        git push -u $REMOTE ${TRUNK:-<your-trunk>}
+  Step 4, the step whose absence is SILENT:
+        git remote set-head $REMOTE ${TRUNK:-<your-trunk>}
 
-  Step 4 names the branch EXPLICITLY on purpose: 'set-head $REMOTE -a' asks the
-  remote what its own HEAD is, and a freshly created bare repo has none — it fails
-  with 'Cannot determine remote HEAD'. Step 1's symbolic-ref line writes the same
-  fact on the bare side, at creation — without it the bare repo's HEAD keeps git's
-  own default branch name, and a clone of it checks out nothing. Do both."
+  Step 4 names the branch EXPLICITLY on purpose: with -a in its place git asks the
+  remote what its own HEAD is, and a freshly created bare repo has none, so it fails
+  with Cannot determine remote HEAD. The symbolic-ref line of step 1 writes the same
+  fact on the bare side, at creation. Without it the HEAD of the bare repo keeps the
+  default branch name of git, and a clone of it checks out nothing. Do both."
   fi
   _pf_head="✗ kit-init REFUSES — $( [ ${#PF[@]} -eq 1 ] && echo "1 precondition" || echo "${#PF[@]} preconditions" ) unmet. NOTHING WAS WRITTEN (a refusal makes one thing, its own record under .progress-records/, which is never committed)."
   # A required option left out is a usage error (2); any other unmet precondition is a state refusal (1).

@@ -157,22 +157,37 @@ harness — see [`AGENTS.md`](AGENTS.md).
 
 **The copy is already done** — you are looking at the kit, in place. What is left is to give it
 your project's values (they go in `scripts/config.sh`, `PROJECT.md` and your gate, never into a kit file) and to prove it works. `/start` walks this with you conversationally;
-here is the same sequence as raw commands, for reference or for scripting it yourself:
+here is the same sequence as raw commands.
+
+Some commands the kit's scripts print carry a remark after a `#`: in zsh, macOS's default shell, run
+`setopt interactive_comments` first (or put it in `~/.zshrc`), or leave the remark out.
+
+**1. The git half**, which the initializer guides and never does for you:
 
 ```sh
-# 1. Prerequisites the initializer will not do for you (it guides, it never bootstraps):
-git init -b main                                 # -b NAMES the trunk — see the note below
-git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'   # the first commit, its hat declared for it
-# (a LOCAL bare remote? create it first, per process/GIT-HOSTING.md § 3:
-#    git init --bare /abs/path/to/<project>.git
-#    git -C /abs/path/to/<project>.git symbolic-ref HEAD refs/heads/main   # the bare side's HEAD names the trunk )
+git init -b main
+git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'
+```
+
+A LOCAL bare remote? Create it now, so that the HEAD of the bare side names the trunk ([§ 3](process/GIT-HOSTING.md)):
+
+```sh
+git init --bare /abs/path/to/<project>.git
+git -C /abs/path/to/<project>.git symbolic-ref HEAD refs/heads/main
+```
+
+Then the remote. The last line is the step whose absence is SILENT:
+
+```sh
 git remote add origin <url-or-ABSOLUTE-path-to-a-bare-repo>
 git push -u origin main
-git remote set-head origin main                  # ← the step whose absence is SILENT
+git remote set-head origin main
+```
 
-# 2. Stamp the kit: the issue prefix, the trunk, and your gate runner.
+**2. Stamp the kit:** the issue prefix, the trunk and your gate runner (`--help` has every option):
+
+```sh
 ./scripts/kit-init.sh --prefix XYZ --trunk main --gate-command '<your test command>'
-./scripts/kit-init.sh --help                     # every option, and the preconditions
 ```
 
 **Why `-b`.** A bare `git init` puts HEAD on `init.defaultBranch`, still `master` on many machines,

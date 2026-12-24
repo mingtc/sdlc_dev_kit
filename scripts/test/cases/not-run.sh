@@ -80,7 +80,8 @@ case_board_property_check_refuses_an_arm_that_did_not_answer() {
 # CASE — THE REPORT NEVER READS clean OVER A CHECK THAT DID NOT RUN.
 # (a) control: a card whose id disagrees is reported. (b) board-properties.sh removed, (c) the
 # library stops part way (some arm functions undefined), (d) the awk the [d] arm reads with fails,
-# (e) a card with an undecodable byte in a UTF-8 locale: every one still ends in findings and
+# (e) a card with an undecodable byte in a UTF-8 locale, (f) pm-field.sh or lived-probe.sh absent, which
+# [n] and [c]'s § Log slice, and [t], read with: every one still ends in findings and
 # says "did not run" or shows the finding, never `board-drift: clean` and never `✓ none` for [d].
 # =============================================================================
 case_check_board_does_not_read_clean_over_a_check_that_did_not_run() {

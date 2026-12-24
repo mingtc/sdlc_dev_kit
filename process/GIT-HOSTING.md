@@ -61,16 +61,28 @@ initializer has no business making for you, so it refuses and prints the recipe.
 ## 3. LOCAL-ONLY — the bare-repo recipe (a perfectly good remote)
 
 A local bare repository satisfies every requirement above. There is no reason to sign up for
-anything to start using this kit. Run all four steps; step 1 is the offline case.
+anything to start using this kit. In your repository, run all four steps.
+
+**Step 1**, the offline case, after which the HEAD of the bare side names the trunk:
 
 ```
-1.  git init --bare /path/to/<repo>.git
-    git -C /path/to/<repo>.git symbolic-ref HEAD refs/heads/<trunk>   # the bare side's HEAD names the trunk
-    git remote add <remote> /path/to/<repo>.git   # ABSOLUTE path — see below
-2.  git switch -c <trunk>                        # if the trunk does not exist yet
-    git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'   # if there are no commits yet: commit the kit AS UNZIPPED
-3.  git push -u <remote> <trunk>
-4.  git remote set-head <remote> <trunk>         # ← the step whose absence is SILENT
+git init --bare /path/to/<repo>.git
+git -C /path/to/<repo>.git symbolic-ref HEAD refs/heads/<trunk>
+git remote add <remote> /path/to/<repo>.git
+```
+
+**Step 2**, the trunk if it does not exist yet, then, if there are no commits yet, the kit AS UNZIPPED:
+
+```
+git switch -c <trunk>
+git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'
+```
+
+**Step 3** pushes the trunk. **Step 4**, the second line, is the step whose absence is SILENT:
+
+```
+git push -u <remote> <trunk>
+git remote set-head <remote> <trunk>
 ```
 
 **The remote URL must be ABSOLUTE.** A relative path appears to work here and the initializer
@@ -95,7 +107,7 @@ needed for your local record of it, and is all you can do when you do not contro
 
 The kit initializer prints this same recipe when it refuses.
 <!-- RULE-COPIES:BEGIN — deliberate copies of this recipe; the self-test holds them.
-key: the bare side's HEAD names the trunk
+key: the HEAD of the bare side names the trunk
 copies: README.md scripts/kit-init.sh
 RULE-COPIES:END -->
 
@@ -167,11 +179,12 @@ printed — the recorded evidence. It is also the cheapest between-leg liveness 
 
 The author email in your commits is a **separate identity** from your SSH key. If the email on
 your commits is not registered to your account on the host, the commits appear **unlinked** —
-correct content, no attribution. Check it before a long run, not after:
+correct content, no attribution. Before a long run, check what yours will
+claim, and what the last one claimed:
 
 ```
-git config user.email          # what your commits will claim
-git log -1 --format='%an <%ae>' # what the last one claimed
+git config user.email
+git log -1 --format='%an <%ae>'
 ```
 
 Neither the kit nor any script fixes this for you; it is one line of local config and one setting
