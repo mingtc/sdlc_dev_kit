@@ -92,7 +92,7 @@ SessionStart - $r antigravity session-start.sh"
 }
 
 # =============================================================================
-# CASE — IT REFUSES INSIDE AN AGENT'S SESSION, FOR EACH VARIABLE THE TABLE HOLDS.
+# CASE — IT REFUSES INSIDE AN AGENT'S SESSION, FOR EACH VARIABLE THE TABLE HOLDS, AND NOT UNDER KIT_SESSION_ID, WHICH A PERSON SETS.
 # =============================================================================
 case_agent_setup_refuses_inside_an_agents_session() {
   cf_reset
@@ -101,6 +101,7 @@ case_agent_setup_refuses_inside_an_agents_session() {
   vars="$(. "$SB_WORK/scripts/lib/agent-record.sh" && kit_agent_session_vars)"
   case "$vars" in *CLAUDE_CODE_SESSION_ID*) : ;; *) _fixture_die "kit_agent_session_vars names no CLAUDE_CODE_SESSION_ID" ;; esac
   for v in $vars; do
+    case "$v" in KIT_*) continue ;; esac   # a person sets these in their own terminal: no agent's session
     export "$v=as-1"
     _as --yes claude
     [ "$AS_RC" -eq 1 ] && [ "$(_as_tree)" = "$before" ] || cf "($v) exited $AS_RC (want 1) or wrote a file"
@@ -109,6 +110,8 @@ case_agent_setup_refuses_inside_an_agents_session() {
     [ "$AS_RC" -eq 0 ] || cf "($v) --print was refused (exit $AS_RC)"
     unset "$v"
   done
+  KIT_SESSION_ID=mine _as --yes claude
+  [ "$AS_RC" -eq 0 ] || cf "(KIT_SESSION_ID) a person's own terminal with it set was refused (exit $AS_RC)"
   finish "$L"
   teardown
 }
@@ -210,7 +213,8 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   printf '%s\n' "$g" | grep 'hooks: ' | grep -v 'git hooks: ' >/dev/null && cf "(e) a wired Antigravity project is reported: $(printf '%s\n' "$g" | grep 'hooks: ')"
   ( . "$SB_WORK/scripts/lib/agent-record.sh" && _kit_agent_hooks_wired "$SB_WORK" ) || cf "(f) the landing reads a wired Antigravity project as unwired"
   git -C "$SB_WORK" mv .agents/hooks.json .agents/off.json; _as_push "no hooks"
-  cb_run | _cb_g_section | grep -F 'hooks: off (`.agents/hooks.json` absent)' >/dev/null || cf "(e) with the form's hook file gone, the line does not name it"
+  g="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$g" | grep -F 'hooks: off (`.agents/hooks.json` absent)' >/dev/null || cf "(e) with the form's hook file gone, the line does not name it: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
   ( . "$SB_WORK/scripts/lib/agent-record.sh" && _kit_agent_hooks_wired "$SB_WORK" ) && cf "(f) the landing reads a project with no hook file as wired"
   text="$(sed 's/^- hook file: .*/- hook file: none/' "$form")"; printf '%s\n' "$text" > "$form"; _as_push "none"
   cb_run | _cb_g_section | grep -F 'hooks: off (process/AGENT.md says this agent has none)' >/dev/null || cf "(e) a form that says none is not reported as such"
