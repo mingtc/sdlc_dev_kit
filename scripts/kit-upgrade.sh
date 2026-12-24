@@ -18,7 +18,7 @@
 #   the kit did not change it           kept as the project has it, edited or not
 #   the project already has the new one nothing
 #   the project's copy is as shipped    replaced by the new one
-#   new upstream, absent here           added
+#   new upstream, absent here           added; install-kit.sh never is, and the run says so
 #   new copy is day-one scaffolding,    NEVER written: the checklist says so instead (below)
 #   the project's copy no longer is
 #   a symbolic link, or under one       NEVER written through: staged and a merge item, as below
@@ -895,8 +895,8 @@ if [ "$FINISH" = true ]; then
   # from it would stamp a tree that has since moved on).
   FR_RESUMED=""
   if [ -f "$CL" ] && fr_ok; then
-    echo "kit-upgrade: an earlier --finish was killed before its last writes; what it had written is put back, and every check runs again."
     fr_back
+    echo "kit-upgrade: an earlier --finish was killed before its last writes; what it had written is put back, and every check runs again."
     FR_RESUMED=1
   fi
   # A record that is not whole was never moved into place, so no write was made from it; one left with the checklist
@@ -1270,7 +1270,7 @@ unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/c
 # A kit before process/MODELS.md kept the model ladder's rows in .claude/roles/orchestrator.md § Model & effort contract, where day one
 # filled them, so every upgrade of that kit-owned doc was a hand merge. The new kit ships their home, process/MODELS.md, which the
 # project owns. Where this project's role doc still holds ladder rows (a line opening a bold label cell, `| **`, however its spaces are set, in that section) and the new kit's holds
-# none, the rows are written, each opened `| **` (the one spelling every reader of the ladder looks for) and otherwise byte for byte, into the new kit's process/MODELS.md in place of its blank rows: added where the project
+# none, the rows are written, each opened `| **` (the spelling the release notes' Verify: line looks for) and otherwise byte for byte, into the new kit's process/MODELS.md in place of its blank rows: added where the project
 # has no such file, current where it holds exactly that (an earlier run of this pass, killed before the role doc), and left alone
 # otherwise. The role doc is replaced when putting the new kit's blank rows back in place of the project's makes it hash to its old
 # manifest row (the fill was the project's only edit there); otherwise it is a merge item that says to delete the rows. A first upgrade
@@ -1279,12 +1279,13 @@ unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/c
 # never in neither, and a run again finishes the move.
 LM_ORCH=.claude/roles/orchestrator.md; LM_HOME=process/MODELS.md
 LM_DIR=""; LM_STATE=""; LM_ROLE=""; LM_WHY=""; LM_N=0
+# Read byte-wise: in a UTF-8 locale an awk or sed can stop at a byte that is not UTF-8, and every row after it would be lost.
 lm_rows() {  # <file> [all] — its ladder rows: those of § Model & effort contract, or with `all` every line opening a bold label cell
-  awk -v mode="${2:-}" '/^## / { s = ($0 ~ /^## Model & effort contract/) } (mode == "all" || s) && /^\|[[:space:]]*\*\*/' "$1" 2>/dev/null
+  LC_ALL=C awk -v mode="${2:-}" '/^## / { s = ($0 ~ /^## Model & effort contract/) } (mode == "all" || s) && /^\|[[:space:]]*\*\*/' "$1" 2>/dev/null
 }
-lm_moved() { lm_rows "$1" | sed 's/^|[[:space:]]*\*\*/| **/'; }  # <role doc> — its ladder rows as they are written into process/MODELS.md
+lm_moved() { lm_rows "$1" | LC_ALL=C sed 's/^|[[:space:]]*\*\*/| **/'; }  # <role doc> — its ladder rows as they are written into process/MODELS.md
 lm_splice() {  # <file> <rows file> [all] — the file with its run of ladder rows replaced by the lines of <rows file>, where the first stood
-  awk -v rf="$2" -v mode="${3:-}" '
+  LC_ALL=C awk -v rf="$2" -v mode="${3:-}" '
     BEGIN { while ((getline l < rf) > 0) r[++n] = l }
     /^## / { s = ($0 ~ /^## Model & effort contract/) }
     (mode == "all" || s) && /^\|[[:space:]]*\*\*/ { if (!d) for (i = 1; i <= n; i++) print r[i]; d = 1; next }
@@ -1651,6 +1652,7 @@ if [ "$DRY" = true ]; then
   echo "  Counts as a first run would print them: replaced ${#REPLACED[@]}, added ${#ADDED[@]}, to merge ${#MERGE[@]}, removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
   dry_list "would replace, as shipped and untouched" "${#REPLACED[@]}" ${REPLACED[@]+"${REPLACED[@]}"}
   dry_list "would add" "${#ADDED[@]}" ${ADDED[@]+"${ADDED[@]}"}
+  [ -z "$NO_INSTALLER" ] || echo "  would not add: install-kit.sh, which only puts a kit into a folder that has none"
   if [ "${#MERGE[@]}" -gt 0 ]; then
     echo "  would stage a new copy and ask for a merge (${#MERGE[@]}):"
     i=0; while [ "$i" -lt "${#MERGE[@]}" ]; do echo "    ${MERGE[$i]} — ${MERGE_WHY[$i]}"; i=$((i + 1)); done

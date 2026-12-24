@@ -1033,7 +1033,7 @@ _mu_trace_last() { awk -F'\t' -v re="$2" '$3 ~ re { n = $1 } END { if (n != "") 
 #   Killed after its last write to process/KIT-MANIFEST, process/KIT-VERSION still names the old kit: the version goes last.
 #   Killed after its record and before the archive, the version edited by hand is still the project's change
 #   (upgrade-target-dirty); killed after the archive, an archive replaced by hand is still another upgrade's record
-#   (upgrade-archive-exists); each refusal's own route then finishes.
+#   (upgrade-archive-exists); each refusal's own route then finishes, and only the run that put the killed one's writes back says so.
 # =============================================================================
 case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_again() {
   cf_reset
@@ -1143,8 +1143,10 @@ case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_agai
     printf '9.9.9\n' > "$run/process/KIT-VERSION"
     _mu_fin "$run"
     [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-target-dirty)" -ge 1 ] || cf "(edited version) a hand edit of process/KIT-VERSION after the kill was not refused upgrade-target-dirty (exit $_mu_rc): $(_mu_flat)"
+    case "$_mu_out" in *"is put back"*) cf "(edited version) the refused --finish says the killed run's writes are put back, and it put none back: $(_mu_flat)" ;; esac
     git -C "$run" checkout -q -- process/KIT-VERSION
     _mu_fin "$run"
+    case "$_mu_out" in *"is put back, and every check runs again"*) ;; *) cf "(edited version) (control) the --finish that put them back does not say so: $(_mu_flat)" ;; esac
     [ "$_mu_rc" -eq 0 ] || cf "(edited version) --finish after the edit was undone exited $_mu_rc: $(_mu_flat)"
     _md_snap "$run" > "$SB_TMP/run.snap"
     cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(edited version) the finished tree is not the uninterrupted one: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
