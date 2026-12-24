@@ -781,7 +781,7 @@ case_kit_init_records_any_legal_trunk_and_the_scripts_read_it_back() {
 #
 # kit-init used to rewrite every whole-word `main` in the role docs and templates when the trunk was not `main`, so a sentence that used the word for
 # the checkout, the session or the board came out as "the develop checkout". It writes no kit file now: after `--trunk develop`, no role document, template
-# or script differs from the tree before the run (config.sh and verify.sh are the project's own), the trunk's name appears in the documents as often as it
+# or script differs from the tree before the run (config.sh, verify.sh and the hook file .claude/settings.json are the project's own), the trunk's name appears in the documents as often as it
 # did, and no place reads as the trunk. The expected strings are typed here, not read from the tree judged. No part of this case may skip on a tree that has kit-init.sh.
 # =============================================================================
 case_kit_init_trunk_develop_leaves_the_word_main_alone() {
@@ -806,7 +806,7 @@ case_kit_init_trunk_develop_leaves_the_word_main_alone() {
   changed="$(git -C "$SB_WORK" diff --name-only "$pre" HEAD)"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    case "$f" in .claude/*|scripts/*) case "$f" in scripts/config.sh|scripts/verify.sh) ;; *) bad="$bad $f" ;; esac ;; esac
+    case "$f" in .claude/*|scripts/*) case "$f" in scripts/config.sh|scripts/verify.sh|.claude/settings.json) ;; *) bad="$bad $f" ;; esac ;; esac
   done <<CHG_EOF
 $changed
 CHG_EOF
