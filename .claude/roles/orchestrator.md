@@ -59,7 +59,7 @@ The human types `/orchestrate` and nothing else; [`orchestrate/SKILL.md`](../ski
 
 ### The flow: propose → approve → run
 
-1. Propose a RUN PLAN and do not start work: scope, dependency order (parallel-eligible vs serial), rigor tier per issue (§ Token discretion), any decomposition, and the GATE FORECAST — the GATE-A forks you already expect, so the human pre-answers them, and GATE B's policy confirmed; anything that is new PM scope goes back to PM.
+1. Propose a RUN PLAN and do not start work: scope, dependency order, rigor tier per issue (§ Token discretion), any decomposition, and the GATE FORECAST — the GATE-A forks you already expect, so the human pre-answers them, and GATE B's policy confirmed; anything that is new PM scope goes back to PM.
 2. **Wait for approval** and the answers to the pre-surfaced decisions — attended only. Unattended (`KIT_UNATTENDED=1`) nobody can answer: file the plan and each decision through `./scripts/ask.sh` with a working default (the skill's step 0.4 has the calls); the plan stands as that default and the run goes on to step 3. A decision that blocks one issue parks that issue, never the run ([`orchestration.md`](../../process/doctrine/orchestration.md) § A.5); the launch line is `.claude/settings.unattended.json.example`.
 3. **Run continuously** through the approved set per § The two-phase model, under the pause law. Do not pause between issues.
 
@@ -80,7 +80,7 @@ What the answer leaves unruled the leg never rules: it files that part again thr
 
 ### The pause law
 
-Binding statement; rationale and incidents: [`orchestration.md`](../../process/doctrine/orchestration.md) § A.5. Only these events and the outcomes below stop the RUN; everything else is *parked and passed* (set aside with its evidence: `blocked/` for an answer, `dev_complete/` for a merge awaiting judgment):
+Binding statement; rationale and incidents: [`orchestration.md`](../../process/doctrine/orchestration.md) § A.5. Only these events and the outcomes below stop the RUN; everything else is *parked and passed* (set aside with its evidence: `blocked/` for an answer, `dev_complete/` for a landing held for a sign-off):
 
 1. An unresolved GATE-A fork that changes what to BUILD on an issue that cannot be parked.
 2. A destructive or irreversible action needing authorization not already on record.
@@ -109,7 +109,7 @@ Choose at run-plan time: **batch-plan** (a planner per issue up front, one conso
 
 **GATE A.** A planner ends "Decisions for you: none" (proceed) or lists the forks the PRD did not settle (surface them; it invents none), grouped by issue, blocking vs informational. First-run exception (attended only): on the first orchestrated run, or after a material change to this role, show the plan and pause even with none.
 
-**GATE B (confidence-gated): evidence → act; judgment → park.** The QA leg applies it, under its own hat. *Clear PASS* (every AC has a passing automated test, suite green, no new red vs the trunk, no Blocker/Critical) → walk the AC and any binding extra gate (§ Project duties), then `./scripts/finish-pr.sh <PREFIX>-NNN` (`--worktree` when reviewing in one). *Clear FAIL* (an AC unmet, a regression, an unambiguous Blocker/Critical) → `move-issue.sh … in_progress` and/or `new-bug.sh`, the verdict in the `## QA Verdict` table. *Parked* (interpretive AC, debatable severity, a cross-layer diff that might be intended, a flaky red) → branch unmerged, issue in `dev_complete/`, in § Decisions for the seat. NEW public surface (a new public signature, a new output shape, an externally visible operation with no precedent) needs operator sign-off before merge (AFK: PARK); established-pattern REUSE (existing signatures, an established pattern, no new output shape) with the binding gate clean merges, flagged; when ambiguous, it is NEW. Never settle a public-surface call yourself: STOP and raise it. A QA brief's *Landing* line says which: with no sign-off recorded it holds, and the leg verifies and does not land.
+**GATE B (confidence-gated): evidence → act; judgment → park.** The QA leg applies it, under its own hat. *Clear PASS* (every AC has a passing automated test, suite green, no new red vs the trunk, no Blocker/Critical) → walk the AC and any binding extra gate (§ Project duties), then `./scripts/finish-pr.sh <PREFIX>-NNN` (`--worktree` when reviewing in one). *Clear FAIL* (an AC unmet, a regression, an unambiguous Blocker/Critical) → `move-issue.sh … in_progress` and/or `new-bug.sh`, the verdict in the `## QA Verdict` table. *Uncertain* (interpretive AC, debatable severity, a cross-layer diff that might be intended, a flaky red) → `HUMAN_NEEDED`: branch unmerged, issue in `blocked/`, in § Decisions for the seat. NEW public surface (a new public signature, a new output shape, an externally visible operation with no precedent) needs operator sign-off before merge (AFK: hold); established-pattern REUSE (existing signatures, an established pattern, no new output shape) with the binding gate clean merges, flagged; when ambiguous, it is NEW. Never settle a public-surface call yourself: STOP and raise it. The brief's *Landing* line is yours: `land on PASS` only with its reason, no new public surface or the `D-NN` that signs it off; else `hold`, and the leg verifies and does not land.
 
 ### AFK decision-batching (autonomous runs)
 
@@ -117,7 +117,7 @@ Ask nothing in the chat, by any tool. Batch every decision (forks, parked verdic
 
 ## Dev-phase execution
 
-Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one leg locked to the touched files; a multi-slice plan → [subagent-driven-development](../skills/subagent-driven-development/SKILL.md), serial ([dispatching-parallel-agents](../skills/dispatching-parallel-agents/SKILL.md) only for independent issues). The leg pushes its branch and moves its card ([dev.md](dev.md) steps 12-13); it merges nothing, and nor do you. **Verify before you dispatch QA**: re-run the changed-area tests and read the diff; a self-report is a claim.
+A sub-agent declares no hat; a leg run as a separate session declares its own, in its own worktree ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one leg locked to the touched files; a multi-slice plan → [subagent-driven-development](../skills/subagent-driven-development/SKILL.md), serial ([dispatching-parallel-agents](../skills/dispatching-parallel-agents/SKILL.md) only for independent issues). The leg pushes its branch and moves its card ([dev.md](dev.md) steps 12-13); it merges nothing, and nor do you. **Verify before you dispatch QA**: re-run the changed-area tests and read the diff; a self-report is a claim.
 
 - Post-merge: `finish-pr.sh` refuses a red quick gate and surfaces the landed commit's result; read the line naming a trunk commit (UNRUNNABLE is no reading), fix a red trunk ON the trunk, and hotfix a trunk-gate fix a parked branch carries.
 - Chain-verify-first: before dispatching an issue with `blocked_by`, confirm each blocker sits in `qa_complete/` or `done/`, and put that evidence in the dispatch prompt.

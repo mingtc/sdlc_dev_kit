@@ -3054,7 +3054,7 @@ case_the_unattended_profile_lets_a_dev_edit_env_example_and_denies_the_secret_fi
 #   (a) orchestrate's unattended leg paragraph (the one that bans `cd <dir>;`) names the `isolation` option and `worktree`;
 #   (b) dev.md's isolate step gives `git switch --no-track -c <branch> <remote>/<trunk>` for such a leg, and that command, blanks filled, is allowed;
 #   (c) the ban stands: `git -C <dir> add`, `cd <dir> && git add` and `git --git-dir` are not allowed;
-#   (d) the leg brief has the Dev leg branch in its copy and detach at the end.
+#   (d) the leg brief has the Dev leg branch in its copy, and every leg free the branch at the end.
 # =============================================================================
 case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_profile_allows() {
   cf_reset
@@ -3076,12 +3076,14 @@ case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_p
   for c in 'git -C .worktrees/feature/TST-901-probe add src/a.go' 'cd .worktrees/feature/TST-901-probe && git add src/a.go' 'git --git-dir=.worktrees/x/.git add src/a.go'; do
     d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(c) the profile allows \`$c\`, a route the cd / git -C ban closes"
   done
-  # (d) the leg brief does it: its Dev leg branches in its own copy with that spelling and ends detached, since a copy that keeps the branch
-  #     checked out makes QA's git switch fail
+  # (d) the leg brief does it: its Dev leg branches in its own copy with that spelling, and every leg frees the branch last, since a copy that
+  #     keeps it checked out makes the next leg's git switch fail
   c="$(awk '/^## Dev leg/ { on = 1; next } on && /^## / { exit } on' "$t/process/templates/leg-brief.template.md" 2>/dev/null)"
   printf '%s\n' "$c" | grep -F 'in your own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`' >/dev/null || cf "(d) the leg brief's Dev leg does not branch in its own working copy with git switch --no-track -c"
-  printf '%s\n' "$c" | grep -F 'Last, `git switch --detach`' >/dev/null || cf "(d) the leg brief's Dev leg does not end with git switch --detach"
-  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and the leg brief has it branch with switch --no-track -c and detach at the end; dev.md's isolate step branches there with git switch --no-track -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
+  c="$(awk '/^## Every leg/ { on = 1; next } on && /^## / { exit } on' "$t/process/templates/leg-brief.template.md" 2>/dev/null | grep '^- Last, ')"
+  printf '%s\n' "$c" | grep -F '`git switch --detach`' >/dev/null || cf "(d) the leg brief's § Every leg does not end by freeing the branch with git switch --detach"
+  d="$(_up_bash "$f" 'git worktree remove .worktrees/qa')"; [ "$d" = allowed ] || cf "(d) the profile does not allow git worktree remove <path>, the brief's other way to free it ($d)"
+  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and the leg brief has it branch with switch --no-track -c and every leg free the branch at the end; dev.md's isolate step branches there with git switch --no-track -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
 }
 
 # =============================================================================

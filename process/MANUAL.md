@@ -558,9 +558,8 @@ designed for.
 
 ### The leg-report contract (every dispatched leg's report types its claims)
 
-**THIS SECTION IS THE AUTHORING SITE FOR THE LEG-REPORT CONTRACT.** The leg brief, the leaf-worker
-definitions, the orchestrate skill, the orchestrator role doc and the orchestration doctrine project it by
-citation; none restates it. It governs the final report of every leg an Orchestrator dispatches.
+**THIS SECTION IS THE AUTHORING SITE FOR THE LEG-REPORT CONTRACT.** Every text a leg or
+its dispatcher reads cites it; none restates it. It governs the final report of every leg an Orchestrator dispatches.
 
 **Every claim in the report is one of three kinds:**
 
@@ -584,8 +583,8 @@ points at it. The Orchestrator reads the card from the trunk before promoting, w
 ([`contracts/agent-record.md`](contracts/agent-record.md)).
 
 **A leg that dispatches waits for every child.** A structured report carries `children`: `none` (it
-dispatched nothing) or `all_returned` (every child has returned and its answer is in this report). There is
-no waiting value, and a reply without one of the two is a leg that returned nothing: `NO_VERDICT` for a
+dispatched nothing) or `all_returned` (every child has returned and its answer is in this report). A reply
+with neither is a leg that returned nothing: `NO_VERDICT` for a
 review leg, `LEG_ABORTED` for a Dev leg. In a free-text report, "awaiting completion" is not a final report.
 
 **What this does not catch.** No script reads a leg's report: the Orchestrator applies this contract, and

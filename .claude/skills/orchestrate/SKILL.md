@@ -13,9 +13,6 @@ policy/constitution; this skill is the procedure that runs it. Do not restate th
 here; defer to the role doc for the pause law, the conductor's belt, the gates, the QA
 fresh-eyes rule, the sub-issue rule, the confidence rubric, and what stays human (§ Discovered tech-debt and todos).
 
-Throughout, `<PREFIX>-NNN` is an issue id in this project's own scheme (the prefix is `ISSUE_PREFIX`
-in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
-
 ## Invocation
 
 ```
@@ -62,8 +59,10 @@ in `scripts/config.sh`) and `<trunk>` is the project's single trunk branch.
 
 ### Step 1. Phase 1 — Batch Plan
 
-**To dispatch a leg**, here and in Step 3: start a separate session or sub-agent, as your agent
-does it, with the leg's brief; wait for it; read its report and the card.
+**To dispatch a leg**, here and in Step 3: start a sub-agent, as your agent does it, with the leg's
+brief; wait for it; read its report and the card. An agent with no sub-agents starts a separate
+session in a worktree of its own (`git worktree add --detach <path> <remote>/<trunk>`): in your
+checkout it would clear your hat.
 
 Dispatch one planning leg per issue. Each:
 
@@ -104,7 +103,8 @@ message, filled; the leg reads the rest. Name the model and effort of a leg whos
 none, from its class's ladder row: left out, the leg takes yours.
 
 **Nothing but you enforces this step**: the one fix round, the review of a park, the shape of a reply,
-the halt, the skip behind a parked card, one outcome for every issue dispatched.
+the halt, the skip behind a parked card, one outcome for every issue dispatched, and whether a PASS
+lands (the *Landing* line: role doc § The two gates, GATE B).
 
 Unattended, every leg's brief names the spellings the profile allows: one command per call, no
 `cd <dir>;` compound, no `git -C <dir>`. A call refused anyway is one refused spelling, not proof
@@ -134,10 +134,11 @@ Per issue:
    - clear FAIL → it moves the card to `in_progress` and/or files a bug (the verdict is the issue's
      QA Verdict table — there is no forge object to comment on), then one fix round: a Dev leg
      whose brief quotes the unmet AC and QA's notes, on the same branch, at the same model and
-     effort, then a fresh QA leg. A second FAIL is `FAILED_AFTER_FIX_ROUND`: no third leg
+     effort, then a fresh QA leg. A second FAIL, or a fix Dev that answers `blocked`, is
+     `FAILED_AFTER_FIX_ROUND`: no third leg
      (`process/doctrine/fix-execution.md` § A.5c); continue with the next independent issue.
-   - uncertain → parked (branch unmerged, issue left in `dev_complete/`): add it to the run
-     report's batched decisions, and continue.
+   - uncertain → `HUMAN_NEEDED`: it files the question and parks the card in `blocked/`, the branch
+     unmerged. Add it to the run report's batched decisions, and continue.
    After the verdict, reconcile QA's evidence against the dev phase's known-limitations
    (which QA never saw) — confirm the fresh review covered the flagged gaps, and follow up if
    it did not (role doc, the *Conductor reconciliation* paragraph).
@@ -146,7 +147,7 @@ Per issue:
    the card's column, each row's verdict and whether the landing gate would accept the table. A deferred PASS
    reads `would REFUSE`, since its code is on its branch; add `--branch` to read it as the landing will: a REFUSE
    there is real. The committed table is the verdict; a disagreement goes in the run report.
-4. A Dev leg that parked its card (`status` is `blocked`, the card is in `blocked/`) → a fresh QA leg with
+4. A Dev leg that parked its card before any verdict (`status` is `blocked`, the card is in `blocked/`) → a fresh QA leg with
    § Park review: a park is a close, and every close is reviewed. PASS → `PARKED_OK`. FAIL → one
    park-fix leg and a second review; a second FAIL → `PARK_UNVERIFIED`, and the run halts. A Dev that
    finished the work instead goes to 3. Blocked with no park to review → `BLOCKED_DEV`.
@@ -279,7 +280,7 @@ clone, and it is stale on the next run. Clear it when the run ends.
 
 Then read it back. Every worktree of one repository writes its records to the main checkout's
 `.progress-records/`, so after a leg's first shipped-script command, read the tail of that checkout's
-day file with the Read tool (the unattended profile has no `grep`), look for `run=<id>` and name it in
+day file (open it: the unattended profile has no `grep`), look for `run=<id>` and name it in
 the run report. Records written with no `run=` mean the launch set none, and the report says so. Where
 the record is absent (a bare repository's linked worktree, a submodule or a `--separate-git-dir`
 repository's linked worktree writes to its own tree, and a leg that cannot write the main checkout's

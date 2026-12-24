@@ -91,12 +91,15 @@ B;The message;Tier: <1 | 2 | 3>;the tier
 B;The message;Waits for:;the cards it depends on
 B;The message;Binding gates:;the binding gates
 B;The message;Pinned output:;the pinned paths
-B;The message;Landing: <land on PASS | hold;the sign-off
+B;The message;Landing: <land on PASS: <why> | hold;the sign-off, with its reason
 B;The message;live-resource rules;the live-resource rules
 B;The message;is not dispatched;the refusal of a card with no id, title or branch
 B;Every leg;start no subagent;the leaf rule
 B;Every leg;Read AGENTS.md first, then your role doc and the card;the read order
-B;Every leg;Declare no hat;the inherited hat
+B;Every leg;a sub-agent declares none;the inherited hat
+B;Every leg;a separate session declares its own, in its own worktree;the hat of a leg that is no sub-agent
+B;Every leg;`git switch --detach`;the branch freed for the next leg
+B;Every leg;`git worktree remove <path>`;the branch a worktree holds
 B;Every leg;no AI co-author trailer;the commit rule
 B;Every leg;The project's pinned output;the zero-drift rule
 B;Every leg;§ The leg-report contract;the report contract
@@ -106,8 +109,9 @@ B;Every leg;`not_checked`;the unchecked claims
 B;Every leg;`children: none`;the settled reply
 B;Dev leg;`→ qa_complete` commit is on the trunk;the dependency check
 B;Dev leg;`git switch --no-track -c <branch> <remote>/<trunk>`;the branch from the remote trunk
-B;Dev leg;`git switch --detach`;the branch freed for QA
-B;Dev leg;the same branch, never recreated;the fix round's branch
+B;Dev leg;`git switch <branch>`, never recreated;the branch an earlier round left
+B;Dev leg;the same branch;the fix round's branch
+B;Dev leg;say in `## Blocker` why it stays;the branch a park leaves
 B;Dev leg;`./scripts/verify.sh` green;the gate before the handoff
 B;Dev leg;push the branch, move the card to `dev_complete`;the push and the board move, which are the leg's
 B;Dev leg;`status`;the status field
@@ -118,7 +122,7 @@ B;Dev leg;`deviations`;the deviations field
 B;QA leg;fix no code;the reviewer's bound
 B;QA leg;a diff that matched none did NOT RUN;the empty zero-drift match
 B;QA leg;`./scripts/finish-pr.sh <PREFIX>-NNN`;the landing route
-B;QA leg;no merge by hand;the held landing
+B;QA leg;Otherwise no `finish-pr.sh` and no merge by hand;the held landing, also with no Landing line
 B;QA leg;`landing` (`landed`, `deferred` or `not_applicable`);the landing field
 B;QA leg;`ac_walk`;the AC walk field
 B;QA leg;`gate_evidence`;the gate evidence field
@@ -142,6 +146,9 @@ S;;one fix round;the fix round and its bound
 S;;a second FAIL → `PARK_UNVERIFIED`;the review of a park
 S;;is skipped, and the report names it;the skip behind a parked card
 S;;Nothing but you enforces this step;what no script checks any more
+S;;whether a PASS lands;the sign-off no script asks for
+S;;in a worktree of its own;the checkout of a leg that is a separate session
+S;;or a fix Dev that answers `blocked`, is `FAILED_AFTER_FIX_ROUND`;the fix round Dev could not finish
 S;;Name the model and effort of a leg;a leg with no worker type
 LG_PARTS_EOF
 }
