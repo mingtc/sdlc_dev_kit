@@ -5796,10 +5796,7 @@ case_prd_coverage_names_a_card_with_neither() {
 
 # =============================================================================
 # CASE — arm [g] flags a TEST_GLOBS entry that matches no file.
-#
-# The consumers (the ablation rule) match each entry with `case` against repository paths; an
-# entry nothing matches enforces nothing. One live entry and one dead one: the dead one is
-# named, the live one is not; with only the live one the line reads clean.
+# One live entry and one dead one: the dead one is named, the live one is not; with only the live one the line reads clean.
 # =============================================================================
 case_check_board_fill_arm_flags_a_test_glob_that_matches_no_file() {
   cf_reset
@@ -5829,7 +5826,7 @@ case_check_board_fill_arm_flags_a_test_glob_that_matches_no_file() {
   printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" \
     >> "$SB_WORK/scripts/config.sh"
   _cb_g_fill_glob_array CODE_GLOBS '  # DECLARED EMPTY -- fixture (CODE_GLOBS).'
-  mkdir -p "$SB_WORK/tests"; printf '# a test\n' > "$SB_WORK/tests/a.test.sh"
+  mkdir -p "$SB_WORK/tests"; printf '# a test\n' > "$SB_WORK/tests/$GQ_E.test.sh"   # a name git would quote
   _cb_g_fill_glob_array TEST_GLOBS '  "tests/*"'
   publish_sandbox
   out="$(cb_run)"
