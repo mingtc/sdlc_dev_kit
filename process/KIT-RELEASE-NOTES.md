@@ -414,6 +414,7 @@ columns and never the cards.*
 - **A `scripts/config.sh` that does not load is no longer called missing.** With a syntax error in it, the card scripts printed `git checkout -- scripts/config.sh`, which would have discarded your edit; they now show the shell's error and say to correct the line.
 - **The wave runner's worktree QA leg lands with `--worktree`.** Its landing detached the main checkout under the parallel leg. Nothing to do.
 - **`check-board.sh` prints `hooks: off` wherever the Claude Code hooks are not wired, and keeps a closed spike's branch.** It looked only for a `.claude/settings.json`, so a file holding nothing but the `attribution` key hid the line. `[f3]` listed a closed `type: spike` card's branch as a leftover to delete; it now names it as kept. Nothing to do.
+- **A command a script prints can be pasted into zsh as it is.** Many held a remark after a `#`, which an interactive zsh, macOS's default shell, reads as arguments or, at an apostrophe, as an open quote. The remark (whose act it is, what comes next) stands above the command now. Nothing to do.
 
 ## [0.15.0] — 2026-12-14
 
