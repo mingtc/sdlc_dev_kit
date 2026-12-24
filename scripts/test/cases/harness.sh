@@ -1220,7 +1220,7 @@ $pm"
 # =============================================================================
 case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_exit_status() {
   cf_reset
-  local L="run.sh --cases / KIT_TEST_CASES run only the named cases in list order after the case-list check, print a partial: line and exit 3 when they pass and 1 when one fails; an unknown name or an empty list refuses with status 2 and a Next:, --list runs nothing, --core runs the CORE_CASES list as a partial run, leaves out and names a listed case this tree does not define, and refuses a second selector, the full run is unchanged, and every run prints case-seconds: and run-seconds:"
+  local L="run.sh --cases / KIT_TEST_CASES run only the named cases in list order after the case-list check, print a partial: line and exit 3 when they pass and 1 when one fails; an unknown name or an empty list refuses with status 2 and a Next:, --list runs nothing, --core runs the CORE_CASES list as a partial run, leaves out and names a listed case this tree does not define, and refuses a second selector, the full run is unchanged, every run prints case-seconds: and run-seconds:, --list alone on standard output is the names, and no case reads the caller's input"
   if [ ! -f "$HARNESS_ENTRY" ]; then skp "$L" "scripts/test/run.sh is not where the harness says it is"; return; fi
   local P="case_" fx rc out ca cb cx
   ca="${P}fx_sel_a"; cb="${P}fx_sel_b"; cx="${P}fx_sel_bad"
@@ -1241,7 +1241,7 @@ case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_ex
   {
     printf ' isolation_snapshot() { :; }\n'
     printf ' %s() { ok "fx selector a ran"; }\n' "$ca"
-    printf ' %s() { ok "fx selector b ran"; }\n' "$cb"
+    printf ' %s() { IFS= read -r _ || :; ok "fx selector b ran"; }\n' "$cb"   # it reads its input, for (n)
     printf ' %s() { if [ -n "${FX_BAD:-}" ]; then bad "fx selector bad ran" "on purpose"; else ok "fx selector bad ran"; fi; }\n' "$cx"
   } > "$fx/scripts/test/cases/mini.sh"
   _fx_run() {  # <env assignment or ""> <run.sh arguments...>
@@ -1301,6 +1301,11 @@ case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_ex
   # (g) --list PRINTS THE NAMES AND RUNS NOTHING.
   _fx_run "" --list
   { [ "$rc" -eq 0 ] && [[ "$out" == *"$ca"* ]] && [[ "$out" == *"$cx"* ]] && [ "$(_fx_ran)" -eq 0 ]; } || cf "(g) --list did not print the case names, run nothing and exit 0 (exit $rc)"
+  # ... and standard output holds the names alone, so a loop can read it; what else it says is on standard error.
+  out="$( cd "$fx" && env -u KIT_TEST_CASES bash scripts/test/run.sh --list 2>/dev/null )"
+  [ "$out" = "$ca"$'\n'"$cb"$'\n'"$cx" ] || cf "(g) --list 2>/dev/null prints something beside the three names, or not all of them: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  out="$( cd "$fx" && env -u KIT_TEST_CASES bash scripts/test/run.sh --list 2>&1 >/dev/null )"
+  [[ "$out" == *"case list: 3 case(s)"* ]] || cf "(g) --list does not say how many cases there are on standard error"
 
   # (h) EVERY RUN PRINTS EACH CASE'S SECONDS AND ITS OWN: the measured list a partition is chosen from.
   _fx_run ""
@@ -1344,6 +1349,11 @@ case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_ex
   rc=0; out="$( cd "$fx" && bash scripts/test/run-none.sh --core 2>&1 )" || rc=$?
   out="$(printf '%s' "$out" | sed $'s/\x1b\\[[0-9;]*m//g')"
   { [ "$rc" -eq 2 ] && [[ "$out" == *"Next:"* ]] && [ "$(_fx_ran)" -eq 0 ]; } || cf "(m) a core list with no defined case did not refuse with status 2 and a Next: (exit $rc)"
+
+  # (n) A CASE THAT READS ITS INPUT TAKES NOTHING FROM THE CALLER'S: a list a loop feeds from loses no name.
+  printf 'one\ntwo\nthree\n' > "$fx/list"
+  out="$( cd "$fx" && { bash scripts/test/run.sh --cases "$cb" >/dev/null 2>&1; echo "exit $?"; cat; } < "$fx/list" )"
+  [ "$out" = $'exit 3\none\ntwo\nthree' ] || cf "(n) a case read lines of the run's own input: $(printf '%s' "$out" | tr '\n' '|') is left of a list of three, want exit 3 and all of it"
 
   rm -rf "${fx:?}"
   finish "$L"

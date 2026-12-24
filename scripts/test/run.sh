@@ -9,7 +9,7 @@
 #   ./scripts/test/run.sh --core   # the fast core: a partial run of the CORE_CASES list below (a measured, dated list);
 #                                  # a listed case this tree does not define is left out and named: one held in a pack
 #                                  # that is not unpacked says so, one of a removed add-on says that
-#   ./scripts/test/run.sh --list   # print the case names, one a line, and run nothing; cases held in a pack are counted, not listed
+#   ./scripts/test/run.sh --list   # print the case names, one a line, and run nothing; all else, the count of cases held in a pack included, goes to standard error
 #   UNPACK FIRST: the whole list and --core need ./scripts/pack.sh unpack --all, since a case held in a pack does not run.
 #   A SELECTED RUN IS A PARTIAL RUN, AND IS NEVER A GREEN FULL RUN: it prints a `partial:` line, exits 1 when a
 #   selected case FAILs and exits 3 (never 0) when none did, a case that SKIPped or was N/A included (the summary counts them). Exit 0 is the full list's alone.
@@ -119,6 +119,7 @@
 #   has no pipe and is unaffected. A variable that holds a list is read through a
 #   here-string (`grep -qx -- "$id" <<< "$list"`), never piped from `printf`.
 set -uo pipefail
+exec </dev/null   # no case reads the caller's input: a loop that feeds this run its names would lose some
 
 # A USAGE REQUEST IS ALWAYS LEGAL AND ALWAYS SUCCEEDS, IN ANY POSITION (process/contracts/issue-creation.md § 3). It is answered before anything asks git
 # for anything, so it succeeds where git cannot run.
@@ -158,6 +159,7 @@ while [ "$#" -gt 0 ]; do
        exit 2 ;;
   esac
 done
+[ -z "$SEL_LISTONLY" ] || exec 3>&1 1>&2   # --list: the names alone go to standard output, through fd 3
 
 # perl is required: nearly every sandbox is built with it, so there is no skip path.
 command -v perl >/dev/null 2>&1 || {
@@ -790,7 +792,7 @@ echo "case list: ${#CASES[@]} case(s), and every defined case_* is listed."
 echo
 
 # ── THE SELECTOR. Applied after the check above, so the full run is untouched. ───────────────────────────
-if [ -n "$SEL_LISTONLY" ]; then printf '%s\n' "${CASES[@]}"; exit 0; fi
+if [ -n "$SEL_LISTONLY" ]; then printf '%s\n' "${CASES[@]}" >&3; exit 0; fi
 PARTIAL=""
 if [ -n "$SEL_CORE" ]; then
   if [ -n "$SEL_VIA" ]; then
