@@ -1,11 +1,11 @@
 <!-- KIT-CLASS: KIT — the hygiene pass, the pre-cut sweep and the shapes no reader is asked to look for. Travels unedited. See process/EXTRACTION.md. -->
-# The hygiene checklist — two readings of your documents, and the shapes a tool can look for
+# The hygiene checklist — two readings of your documents, and the shapes to look for
 
 | Section | When | Binding? |
 |---|---|---|
 | [The hygiene pass](#the-hygiene-pass--four-readers-walk-your-documents) | when you ask for it, and once before a release | advisory: nothing waits for it |
 | [The pre-cut sweep](#before-a-cut--the-pre-cut-sweep-mandatory-when-the-slate-came-from-a-round) | before a cut whose slate came from a round | **required** |
-| [Shapes and instruments](#shapes-and-instruments) | when you suspect one of them | advisory |
+| [Shapes](#shapes) | when you suspect one of them | advisory |
 
 ## The hygiene pass — four readers walk your documents
 
@@ -76,19 +76,18 @@ sweep produces, and one that is trivially satisfiable makes the gate certify its
 (`doctrine/instruments.md`). Once the surface list is machine-readable a gate is the better answer.
 **If you skip this twice, build the gate.**
 
-## Shapes and instruments
+## Shapes
 
-What the walks are not asked to look for. The instruments under [`../scripts/hygiene/`](../scripts/hygiene/) are Python 3,
-standard library only: run by hand, never a gate, and every line they print is a suspicion to check. A project that forbids
-Python deletes the directory and loses only the measurements.
+What the walks are not asked to look for. Look by hand, or have your agent write a throwaway search; every hit is a
+suspicion to check.
 
-| Shape | What it looks like in the tree | Found by |
-|---|---|---|
-| Duplicated text | the same passage in two files | `duplication_scan.py` |
-| Orphans | a file nothing links to, though it is live | `reachability_walk.py` |
-| Cold evidence | raw output committed once and never read again | `cold_signal.py` |
-| Stale claims | "not yet measured", or a conclusion a later change overturned | `staleness_greps.py` |
-| Spent-plan decay | a closed plan whose banner still says it is live ([`doctrine/staleness.md`](doctrine/staleness.md) § B) | by hand |
-| Banner over-claiming | a stamp that says a question is settled when work on it only stopped ([`doctrine/supersession.md`](doctrine/supersession.md) § A.1) | by hand |
-| Giant files | a document too large to consult, with no index ([`doctrine/lookup-tables.md`](doctrine/lookup-tables.md)) | `wc -c` |
-| A blind instrument | it reports OK because it cannot see: plant one fault of its shape, watch it found, take it out ([`doctrine/instruments.md`](doctrine/instruments.md)) | by hand |
+| Shape | What it looks like in the tree |
+|---|---|
+| Duplicated text | the same passage in two files |
+| Orphans | a file nothing links to, though it is live |
+| Cold evidence | raw output committed once and never read again |
+| Stale claims | "not yet measured", or a conclusion a later change overturned |
+| Spent-plan decay | a closed plan whose banner still says it is live ([`doctrine/staleness.md`](doctrine/staleness.md) § B) |
+| Banner over-claiming | a stamp that says a question is settled when work on it only stopped ([`doctrine/supersession.md`](doctrine/supersession.md) § A.1) |
+| Giant files | a document too large to consult, with no index ([`doctrine/lookup-tables.md`](doctrine/lookup-tables.md)): `wc -c` |
+| A blind instrument | it reports OK because it cannot see: plant one fault of its shape, watch it found, take it out ([`doctrine/instruments.md`](doctrine/instruments.md)) |

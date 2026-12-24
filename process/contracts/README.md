@@ -106,15 +106,11 @@ reason.**
   here.)* The rule above says every travelling script has a sheet. Read
   literally it is false, and it should be — a sheet describes a **reimplementable behaviour**, and
   no class below has one.
-  1. **The optional extras.** `scripts/hygiene/` is Python 3, standard-library only, **never a gate,
-     and deletable without loss**. A reimplementer who omits every one of them has still built the
-     kit. Writing them contract sheets would assert the opposite of the carve-out that makes them
-     optional.
-  2. **The consumer-side integration surface** — `consumers/` (the `consumers` pack). These serve a DIFFERENT AUDIENCE:
+  1. **The consumer-side integration surface** — `consumers/` (the `consumers` pack). These serve a DIFFERENT AUDIENCE:
      not a project adopting this kit, but a downstream project that VENDORS an artifact from one.
      A reimplementer building this process from the sheets would not create `consumers/`, and would
      not be wrong — the test below, applied.
-  3. **Shared internals of contracted scripts** — `scripts/lib/`. These exist so that two or three
+  2. **Shared internals of contracted scripts** — `scripts/lib/`. These exist so that two or three
      consumers do not duplicate an idiom; the behaviour they carry is already specified by the
      sheets of the scripts that call them. **A reimplementer working from the sheets alone would not
      create these files, and would not be wrong.** A library is a factoring decision, not a contract.

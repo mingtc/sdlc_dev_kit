@@ -37,9 +37,7 @@ your memory of it.
   still refuses Claude Code's co-author trailer, until the human puts the `attribution` key
   `./scripts/agent-setup.sh --print claude` shows in `.claude/settings.json` and restarts. An unattended
   launch uses the line `./scripts/agent-setup.sh --unattended <agent>` prints; Claude Code's is in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
-- **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
-  needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only
-  (`python3 --version`).
+- **Optional, only if the project uses it:** `brainstorming`'s visual companion needs Node (`node --version`).
 - **Declare your hat before the first change or commit:** write `.kit/session-role`, one line
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
   `process/contracts/role-gate.md`), in Claude Code with `Edit` (an empty `old_string` creates it) or `Write`; an

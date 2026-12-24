@@ -32,9 +32,8 @@ section a step cites, never the whole file.**
 - **Dependency policy:** `<e.g. no new runtime dependency without its own decision; state the
   narrow class, if any, that is exempt and why>`
 - **What the tooling floor is:** `<the kit's core requires git + bash, at the floor process/EXTRACTION.md states; its optional
-  extras — the Python hygiene instruments and the Node visual companion — are deletable and never
-  gates, and a module you enable may need more (process/MODULES.md). Name anything else a contributor
-  must have installed>`
+  extra, the Node visual companion, is never a gate, and a module you enable may need more
+  (process/MODULES.md). Name anything else a contributor must have installed>`
 
 > `./setup.sh`'s **kit half is real and working** in a fresh seed. Its **runtime half is a
 > marked fill-in**: wire your language bootstrap there before the first issue, and put your test gate in `./scripts/verify.sh`, which

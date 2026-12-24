@@ -299,7 +299,7 @@ stated in full; every other surface cites it (naming a § or a symbol) or derive
   causing change rather than a later sweep.
 
 **The standing debt a hygiene pass makes visible.** [`../hygiene-checklist.md`](../hygiene-checklist.md)
-and its advisory instruments exist to make standing debt *visible*, and **they do not reinstate the
+exists to make standing debt *visible*, and **it does not reinstate the
 sweep this section abolishes**: the checklist **creates no retirement backlog**. What a pass finds is
 still paid by the change that lands the fix, under § D's rule above — a pass produces a **report, not
 a queue**, and a report nobody acts on costs nothing but the run. It fails no build: no guard, no
