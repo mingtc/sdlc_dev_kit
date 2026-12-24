@@ -217,7 +217,8 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   printf '%s\n' "$g" | grep -F 'hooks: off (`.agents/hooks.json` absent)' >/dev/null || cf "(e) with the form's hook file gone, the line does not name it: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
   ( . "$SB_WORK/scripts/lib/agent-record.sh" && _kit_agent_hooks_wired "$SB_WORK" ) && cf "(f) the landing reads a project with no hook file as wired"
   text="$(sed 's/^- hook file: .*/- hook file: none/' "$form")"; printf '%s\n' "$text" > "$form"; _as_push "none"
-  cb_run | _cb_g_section | grep -F 'hooks: off (process/AGENT.md says this agent has none)' >/dev/null || cf "(e) a form that says none is not reported as such"
+  g="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$g" | grep -F 'hooks: off (process/AGENT.md says this agent has none)' >/dev/null || cf "(e) a form that says none is not reported as such: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
   teardown
   finish "$L"
 }
