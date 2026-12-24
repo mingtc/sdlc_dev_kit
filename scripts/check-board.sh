@@ -111,7 +111,7 @@ for _a in "$@"; do
       echo "runs only from a copy of scripts/ that is the trunk's, as the landing does. Nothing is fetched. It exits 0."
       echo ""
       echo "Environment it reads: KWT_REMOTE (the remote, default origin), DQ_FILE (arm [j]'s queue),"
-      echo "CORPUS_FILE (arm [p]'s manifest), and CLAUDE_PROJECT_DIR (the project root, followed only"
+      echo "CORPUS_FILE (arm [p]'s manifest), KIT_UNATTENDED (1 turns arm [w] on), and CLAUDE_PROJECT_DIR (the project root, followed only"
       echo "when this script sits in no git repository; otherwise the report is about its own)."
       echo ""
       echo "Informational by convention: it exits 0 whatever it finds (2 only for a usage error), because drift belongs in the"
@@ -1933,8 +1933,7 @@ else
   done <<< "$(printf '%s\n' "$GRADUATION_FILL_MEMBERS")"
 
   # (g2c) CODE_GLOBS / TEST_GLOBS, in scripts/config.sh — read by lib/glob-array.sh's kit_glob_array,
-  # the reader the ablation check in scripts/lib/qa-gate.sh uses too (the one fixed shape:
-  # `VAR=(` opens, `)` closes, each held line un-quoted and stripped of a trailing comment):
+  # the reader the ablation check in scripts/lib/qa-gate.sh uses too (its header says what it reads):
   # never a second, divergent reader of the same array. Both ship EMPTY ON PURPOSE —
   # config.sh's own comment says so — and empty means UNDECLARED to both consumers, which means
   # UNENFORCED, not "this project has no code/tests". That is exactly the gap this member closes:

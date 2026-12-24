@@ -222,6 +222,7 @@ kit_hooks_replaced() {
     done
   fi
   [ -n "$was" ] || [ -n "$names" ] || return 0
+  [ -n "$names" ] || { printf '%s\n' "  Note: core.hooksPath was '$was', where no hook that runs was found; it is scripts/githooks now."; return 0; }
   if [ -n "$was" ]; then was="core.hooksPath was '$was'"; else was="they are in .git/hooks"; fi
   printf '%s\n' "  ⚠ YOUR OWN GIT HOOKS NO LONGER RUN: $was${names:+ ($names)}, and git runs the hooks of one directory only." \
     "    The files are still there. To keep a check, call it from the kit's hook of the same name in scripts/githooks/" \

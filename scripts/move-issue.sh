@@ -25,7 +25,7 @@
 #   ./scripts/move-issue.sh <ID> <target> --role <R> [--note "..."] [--discard-dirty] [--set-pr <val>] [--landed-at <sha> | --squash <sha>]
 #   ./scripts/move-issue.sh <ID> --note-only --role <R> --note "..."   # record WITHOUT moving
 #
-#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, an option missing its value, or a required option left out.
+#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, an option missing its value, or --role left out (a note that is required and missing is refused with 1).
 #
 #   <R> = @ROLE_SET@
 #
@@ -221,8 +221,8 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
        Untracked here (${_held_untr%% }): not part of the trunk's copy; commit and land it through the trunk's copy, or delete it (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run."
     fi
     _held_next="Next: bring the scripts here to the trunk's. A branch that is only behind them (it changed none of
-       them) is brought up to date in place:  git fetch ${_held_rem} && git rebase ${_held_rem}/${_held_trunk}
-       Otherwise run the trunk's copy of this command, from the main checkout on ${_held_trunk}, freshly pulled:
+       them) and not pushed is brought up to date in place:  git fetch ${_held_rem} && git rebase ${_held_rem}/${_held_trunk}
+       Otherwise (a pushed branch, rebased, owes a force push, the operator's act) run the trunk's copy of this command, from the main checkout on ${_held_trunk}, freshly pulled:
          git switch ${_held_trunk} && git pull --ff-only && ./scripts/move-issue.sh <the same arguments>${_held_edit}
        If the trunk's copy cannot do this, ask the human: there is no override."
   fi
