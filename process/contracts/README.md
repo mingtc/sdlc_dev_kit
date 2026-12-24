@@ -47,6 +47,7 @@ about counting).
 | The configuration seam | [config-seam.md](config-seam.md) | one definition per adopter value |
 | The initializer | [initializer.md](initializer.md) | configure, then **prove** |
 | The role gate | [role-gate.md](role-gate.md) | declare the hat before mutating |
+| The agent's wiring | [agent-setup.md](agent-setup.md) | one agent's hook files and its form, written by one command |
 | The process self-test harness | [self-test-harness.md](self-test-harness.md) | the tools tested in a sandbox (MIXED — kit half only) |
 | The acceptance tier | [acceptance-tier.md](acceptance-tier.md) | which tests pin the PRODUCT — **non-travelling reference** |
 | Retention completeness | [retention-completeness.md](retention-completeness.md) | a deletion under the retained area requires a same-change ledger row — **non-travelling reference** |
@@ -70,6 +71,7 @@ reason.**
 | The configuration seam | The one place an adopter edits — leaving it uncontracted leaves adoption itself undefined. |
 | The initializer | Day one is a gate: it either proves the installation or it does not. |
 | The role gate | The process's first rule ("confirm the hat") is otherwise enforced only by prose. |
+| The agent's wiring | It arms the hooks two other sheets rely on, for whichever agent the project runs. |
 | The process self-test harness | It carries the other half of the landing gate's test-only-marker invariant. |
 | The acceptance tier | **The mirror-image case: the only artifact class with no travelling spec at all.** Its reference implementation is deliberately **non-travelling** (one test runner's marker), which is exactly why the invariants had to be written here — the whole *"a rewrite from the corpus is acceptable"* claim rests on a tier an adopter can reimplement. |
 | Retention completeness | The retention doctrine's one venue-change mechanism, contracted so the rule travels even though no implementation does. **Deliberately non-travelling** — its own § 6 says so, and none of the hooks in `scripts/githooks/` implements it. |

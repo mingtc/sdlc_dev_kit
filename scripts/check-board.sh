@@ -21,7 +21,7 @@
 #       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
 #       worktrees ([f6]) (advisory); then, under a fifth,
 #       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
-#   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` wires none of the kit's, and whether
+#   (g) graduation — has day one finished, a `hooks: off` line while the agent's hook file (process/AGENT.md names it; Claude Code's with no form) wires none of the kit's, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
 #       exist (advisory);
@@ -350,6 +350,10 @@ if [ ! -f "$CB_LIB_DIR/lived-probe.sh" ] || ! . "$CB_LIB_DIR/lived-probe.sh"; th
 elif ! command -v kit_lived_signals >/dev/null 2>&1; then
   CB_LIVED_LIB_ERR="scripts/lib/lived-probe.sh sourced, but kit_lived_signals is NOT DEFINED"
 fi
+
+# Which hook file is in force (arm [g]): the form's, or Claude Code's where there is no form.
+# shellcheck source=lib/agent-form.sh
+[ ! -f "$CB_LIB_DIR/agent-form.sh" ] || . "$CB_LIB_DIR/agent-form.sh"
 
 # The one reader of a config.sh glob array (CODE_GLOBS, TEST_GLOBS), shared with the ablation
 # check. Without it the arms that read those arrays cannot run: a recorded skip, never an exit
@@ -1704,8 +1708,17 @@ else
   # setting is per clone (.git/config is never committed), so a fresh clone has none until setup.sh runs.
   g_hp="$(git -C "$REPO_ROOT" config --get core.hooksPath 2>/dev/null || true)"
   case "$g_hp" in scripts/githooks|*/scripts/githooks) g_hp_ok=1 ;; *) g_hp_ok=0 ;; esac
-  g_hk="absent"; [ ! -f "$CB_TREE/.claude/settings.json" ] || g_hk="wires none of the kit's"
-  grep -q '"command".*scripts/hooks/' "$CB_TREE/.claude/settings.json" 2>/dev/null || echo "      hooks: off (\`.claude/settings.json\` $g_hk) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
+  if ! command -v kit_aform_wired >/dev/null 2>&1; then
+    echo "      hooks: not read — scripts/lib/agent-form.sh is missing. Restore it:  git checkout -- scripts/lib/agent-form.sh"
+  elif g_odd="$(kit_aform_odd "$CB_TREE")" && [ -n "$g_odd" ]; then
+    echo "      hooks: not read — the hook file line of $KIT_AFORM_REL reads \`$g_odd\`, which is neither one path nor \`none\`; write the one path there and nothing after it"
+  elif ! kit_aform_wired "$CB_TREE"; then
+    g_hf="$(kit_aform_hook_file "$CB_TREE")"
+    if [ "$g_hf" = none ]; then g_hk="$KIT_AFORM_REL says this agent has none"
+    elif [ -f "$CB_TREE/$g_hf" ]; then g_hk="\`$g_hf\` wires none of the kit's"
+    else g_hk="\`$g_hf\` absent"; fi
+    echo "      hooks: off ($g_hk) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
+  fi
   if [ "$g_hp_ok" -eq 1 ]; then
     echo "      git hooks: core.hooksPath = $g_hp  ✓ (the commit-message and pre-commit guards run) — read from: git config core.hooksPath"
   else
