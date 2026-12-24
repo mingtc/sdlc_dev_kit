@@ -7,7 +7,7 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's scheme (prefix: `ISS
 
 ## When to put on the PM hat
 
-When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, stakeholder updates, triaging `progress/blocked/` (unblock, or kill: § Moving an issue), and running the pre-cut sweep before a release that follows a round of findings (`process/hygiene-checklist.md` § Before a cut). Cadence: PROJECT.md.
+When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, stakeholder updates, triaging `progress/blocked/` (unblock, or kill: § Moving an issue), and running the pre-cut sweep before a release that follows a round of findings (`process/hygiene-checklist.md` § Before a cut).
 
 ## Model & effort contract
 
@@ -30,7 +30,7 @@ Three intake shapes:
 - **Lite (the default for small, well-understood work).** Mint one issue directly, no PRD: real AC, `prd: n/a` with a one-line `prd_reason:`, `stories: []`, no subtask tree, handed to Dev for `issue → branch → TDD → land` (the adapter § "The default path is lite"); if it changes behaviour a PRD describes, `prd_reason:` says why that PRD stays true, or file a change ticket (below). `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd n/a`, then fill `prd_reason:` by hand.
 - **Feedback-round** (a raw batch of operator complaints; never mint straight from the list): code-ground each item; the operator verifies the categorization (bug / polish / new scope / won't-do); QA vets each survivor read-only against actual behaviour; then mint the vetted issues, with a `dev/design-passes/<date>-<slug>-pass.md` rationale note for a multi-issue round. AFK, batch the sign-offs ([orchestrator.md § AFK decision-batching](orchestrator.md#afk-decision-batching-autonomous-runs)).
 - **PRD-first** (a feature area spanning multiple issues):
-  1. Frame the ask in one sentence (what problem, whose); if you cannot, run product-brainstorming first, and log a strategic decision that forecloses alternatives in `progress.md`.
+  1. Frame the ask in one sentence (what problem, whose); if you cannot, run product-brainstorming first, and log a strategic decision that forecloses alternatives in `progress.md` until this PRD can cite its register entry.
   2. Check the roadmap: is it in the current build layer (PROJECT.md)? Pulling something in means pushing something out.
   3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
   4. Split into issues: each maps to one or more stories; size `S` (≤1 session) or `M` (2–4); `L` means split.
@@ -40,7 +40,7 @@ Three intake shapes:
 
 ### Rulings: where a ruling goes
 
-*When your ruling overturns part of a PRD or story*, annotate the PRD's frontmatter `superseded_in_part: [<issue-id> → <section>]` in the same change ([`supersession.md`](../../process/doctrine/supersession.md) § A.2). **Every ruling in this hat gets its register entry in that same change** ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6; its shape, `**Supersedes.** D-NN` included: [`requirements/DECISIONS.md`](../../requirements/DECISIONS.md)).
+*When your ruling overturns part of a PRD or story*, annotate the PRD's frontmatter `superseded_in_part: [<issue-id> → <section>]` in the same change ([`supersession.md`](../../process/doctrine/supersession.md) § A.2). **Every ruling in this hat gets its register entry in that same change**, bar PRD-first step 1's ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6; its shape, `**Supersedes.** D-NN` included: [`requirements/DECISIONS.md`](../../requirements/DECISIONS.md)).
 
 **After a ruling that changes an earlier one, look for what it makes untrue**: PRDs, `README.md`, the program's `--help` and messages, tests, plans, open cards. Stamp an overtaken document in the same change; correct the rest there too, or mint one card that lists the places. Landed cards, delivered stories and dated notes keep their words. A clean `check-board.sh` is no proof: it names only what cites the old ruling.
 

@@ -105,8 +105,9 @@ and the pre-commit guard refuses a commit without it.
 > `none — operator override: <reason>`. The gate asks **that a hat is declared, never which**: the
 > `require-role` hook allows any mutation once the file holds a non-blank character (an empty or
 > whitespace-only file declares nothing, and the commit guard refuses it too), and the line's job is to tell
-> the next reader (and you, an hour later) which hat is on. The one comparison made is a warning:
-> `commit-msg` prints one when a subject's role tag differs from the file's first word, and commits anyway. Where the hooks are on
+> the next reader (and you, an hour later) which hat is on. A commit only
+> warns (`commit-msg`, when a subject's role tag differs from the file's first word); a landing refuses a verdict the
+> session's own thread committed under another hat than the landing's. Where the hooks are on
 > (the agent's hook file wires `scripts/hooks/`), the `session-start` hook **deletes the file when a new session
 > starts** (a startup, a clear, a fork, or a start it cannot identify), so each session re-confirms its hat rather than
 > inheriting the last one's; a resume or a compaction is the same session, and the file stays. The file is one per
@@ -335,6 +336,7 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
   reader who opens the PRD sees that a change is filed without knowing to look; commit the PRD with the card. The ticket's
   landing is the commit that edits the PRD, removes the id from `pending_changes:` and adds one line under `## Changes`:
   `- YYYY-MM-DD <ticket-id> <sections>: <what changed>`. The commit is derived from the file's history, never typed.
+  The card itself then closes as § The direct-to-trunk lite variant says.
 - **Changing the PRD and building the change are separate tickets**, because not every change is built at once. A change that
   has landed with no landed ticket checked against it yet is *not yet built*: `check-board.sh` reports that, derived, so
   nothing keeps the list by hand. While a change is filed a `completed` PRD is `approved` again; `superseded_in_part` stays for a
