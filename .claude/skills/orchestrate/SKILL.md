@@ -60,9 +60,9 @@ fresh-eyes rule, the sub-issue rule, the confidence rubric, and what stays human
 ### Step 1. Phase 1 — Batch Plan
 
 **To dispatch a leg**, here and in Step 3: start a sub-agent, as your agent does it, with the leg's
-brief; wait for it; read its report and the card. An agent with no sub-agents starts a separate
-session in a worktree of its own (`git worktree add --detach <path> <remote>/<trunk>`): in your
-checkout it would clear your hat.
+brief; wait for it; read its report and the card. With no sub-agents, or where
+`process/AGENT.md` says `one session per role`, start a separate session in a worktree of its own
+(`git worktree add --detach <path> <remote>/<trunk>`): in your checkout it would clear your hat.
 
 Dispatch one planning leg per issue. Each:
 

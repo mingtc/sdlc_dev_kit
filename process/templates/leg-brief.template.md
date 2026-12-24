@@ -22,7 +22,7 @@ Also: <none | live-resource rules, the spellings an unattended profile allows>
 
 - You are a leaf worker: start no subagent and no session.
 - Read AGENTS.md first, then your role doc and the card; of PROJECT.md only "## Stack & run commands" and "## Quality bar" (QA also "### The binding gate").
-- Targeted reads. Read no image (unless the card or the message names it) and no binary, and take no screenshot: verify an artifact by hash, size or listing. Run no suite or build beyond the gates named here.
+- Targeted reads. Read no image (unless the card or the message names it) and no binary, and take no screenshot: verify an artifact by hash, size or listing. Run no suite or build beyond the named gates.
 - Hat: a sub-agent declares none, the seat's covers it; a separate session declares its own, in its own worktree.
 - Every commit subject carries your role's prefix; no AI co-author trailer, no secrets file. The board moves only by `./scripts/move-issue.sh`.
 - The project's pinned output (goldens, snapshots, fixtures) does not move unless the card consents: a diff there is a bug in your change.
