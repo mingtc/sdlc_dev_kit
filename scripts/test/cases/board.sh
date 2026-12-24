@@ -4575,13 +4575,13 @@ ROWS
 }
 
 # =============================================================================
-# CASE — check-board [i] reads blocks:/blocked_by: through the one list reader (kit_card_list), so it
+# CASE — check-board [i] reads blocks:/blocked_by: as the one list reader (kit_card_list) does, through its form for many cards (kit_card_deps), so it
 # gives that reader's verdict on every form. Each row is one two-card board: A-1 declares
 # `blocks: [A-2]`; A-2's body is the row. Expected verdicts are typed here, never derived from a read.
 # =============================================================================
 case_board_property_i_reads_lists_through_the_one_reader() {
   cf_reset
-  local L="check-board [i] reads blocks:/blocked_by: through kit_card_list" lib="$REAL_REPO_ROOT/scripts/lib/board-properties.sh" d row body want got
+  local L="check-board [i] reads blocks:/blocked_by: as kit_card_list does" lib="$REAL_REPO_ROOT/scripts/lib/board-properties.sh" d row body want got
   [ -f "$lib" ] || { skp "$L" "lib/board-properties.sh is absent from this tree"; return; }
   d="$(mktemp -d)"; _scratch_register "$d"
   # <A-2 body, \n-separated> @@ <expected: 'clean N' | a substring of the output that must appear>
@@ -4608,6 +4608,82 @@ case_board_property_i_reads_lists_through_the_one_reader() {
 id: A-2\nblocked_by: [A-1]@@A-1 declares blocks: [A-2] — A-2 is not on this board
 ROWS
   rm -rf "$d"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — THE DEPENDENCY READER OF MANY CARDS GIVES WHAT THE READERS OF ONE CARD GIVE.
+# kit_card_deps reads `id:`, `blocks:` and `blocked_by:` of a whole board with one program, where kit_card_field and kit_card_list start three a card, so a landing no longer
+# slows with every card on the board. Each row is a card, by itself and in the board of all of them; its record is typed here and must also be the one the two readers of one card give.
+#   (starts) the whole board costs one awk. (failed) with a card that cannot be read, the others read as before and the failure is noted as before.
+# =============================================================================
+case_the_dependency_reader_of_many_cards_agrees_with_the_readers_of_one() {
+  cf_reset
+  local L="kit_card_deps gives, card by card and over a whole board with one awk, the id, blocks: and blocked_by: that kit_card_field and kit_card_list give, over every list shape, quoted ids, comments, CRLF, no closing fence and an empty card; a card that cannot be read costs only itself"
+  local lib="$REAL_REPO_ROOT/scripts/lib/card-field.sh" d row n=0 i name body want got one all="" files=()
+  [ -f "$lib" ] || { skp "$L" "lib/card-field.sh is absent from this tree"; return; }
+  d="$(mktemp -d)"; _scratch_register "$d"
+  # _dr_one <card> — the record as the readers of one card give it
+  _dr_one() {
+    local id it; id="$(kit_card_field "$1" id)"; [ -n "$id" ] || return 0
+    printf 'C\t%s\n' "$id"
+    kit_card_list "$1" blocks     | while IFS= read -r it; do printf 'B\t%s\t%s\n' "$id" "$it"; done
+    kit_card_list "$1" blocked_by | while IFS= read -r it; do printf 'D\t%s\t%s\n' "$id" "$it"; done
+  }
+  # <name> @@ <the card, \n and \r as printf %b reads them> @@ <its record, blanks for tabs and ; between lines>
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    name="${row%%@@*}"; body="${row#*@@}"; want="${body#*@@}"; body="${body%%@@*}"; n=$((n + 1))
+    printf '%b' "$body" > "$d/$n.md"; files+=("$d/$n.md")
+    got="$( . "$lib"; kit_card_deps "$d/$n.md" )"; one="$( . "$lib"; _dr_one "$d/$n.md" )"
+    [ "$got" = "$one" ] || cf "($name) many: [$(printf '%s' "$got" | tr '\t\n' ' ;')], one: [$(printf '%s' "$one" | tr '\t\n' ' ;')]"
+    [ "$(printf '%s' "$got" | tr '\t\n' ' ;')" = "$want" ] || cf "($name) gave [$(printf '%s' "$got" | tr '\t\n' ' ;')], and [$want] was owed"
+    [ -z "$got" ] || all="$all$got"$'\n'
+  done <<'ROWS'
+flow list@@---\nid: A-1\nblocks: [A-2, A-3]\nblocked_by: [A-4]\n---\n@@C A-1;B A-1 A-2;B A-1 A-3;D A-1 A-4
+empty card@@@@
+bare scalar@@---\nid: A-1\nblocks: A-2\n---\n@@C A-1;B A-1 A-2
+block list@@---\nid: A-1\nblocked_by:\n  - A-2\n- A-3\ntitle: x\n  - A-9\n---\n@@C A-1;D A-1 A-2;D A-1 A-3
+both lists, the second first@@---\nblocked_by:\n  - A-2\nblocks:\n  - A-3\nid: A-1\n---\n@@C A-1;B A-1 A-3;D A-1 A-2
+quoted@@---\nid: "A-1"\nblocks: ["A-2", A-3]\nblocked_by:\n  - "A-4"\n---\n@@C "A-1";B "A-1" "A-2";B "A-1" A-3;D "A-1" "A-4"
+comments@@---\n# top\nid: A-1 # c\nblocks: [A-2] # why\nblocked_by: # none yet\n  # in the list\n  - A-3 # x\n  - A-4#5\n---\n@@C A-1;B A-1 A-2;D A-1 A-3;D A-1 A-4#5
+CRLF@@---\r\nid: A-1\r\nblocks: [A-2, A-3]\r\nblocked_by:\r\n  - A-4\r\n---\r\nblocks: A-9\r\n@@C A-1;B A-1 A-2;B A-1 A-3;D A-1 A-4
+no closing fence@@---\nid: A-1\nblocks: [A-2]\n\n# Title\nblocked_by: A-3\n@@C A-1;B A-1 A-2;D A-1 A-3
+no fence@@id: A-1\nblocks: [A-2]\n@@
+no id@@---\nblocks: [A-2]\n---\n@@
+two ids@@---\nid: A-1\nid: A-9\nblocks: A-2\n---\n@@C A-1;B A-1 A-2
+an empty id first@@---\nid:\nid: A-9\nblocks: A-2\n---\n@@
+the body@@---\nid: A-1\n---\nblocks: [A-2]\n---\nblocked_by: [A-3]\n@@C A-1
+empty lists@@---\nid: A-1\nblocks: []\nblocked_by: [ , A-2,, ]\n---\n@@C A-1;D A-1 A-2
+a list over two lines@@---\nid: A-1\nblocks: [A-2,\n  A-3]\n---\n@@C A-1;B A-1 A-2
+a key twice@@---\nid: A-1\nblocks:\n  - A-2\nblocks: A-3\n  - A-4\n---\n@@C A-1;B A-1 A-2;B A-1 A-3;B A-1 A-4
+a blank line in a list@@---\nid: A-1\nblocks:\n\n  - A-2\n\n  - A-3\n---\n@@C A-1;B A-1 A-2;B A-1 A-3
+no last newline@@---\nid: A-1\nblocks: [A-2]@@C A-1;B A-1 A-2
+a list left open at the end@@---\nid: A-1\nblocks:\n@@C A-1
+an item no list of its own opened@@---\n- A-2\nid: A-1\n---\n@@C A-1
+ROWS
+  [ "$n" -ge 20 ] || cf "(control) $n rows were read"
+  got="$( . "$lib"; awk() { echo x >> "$d/starts"; command awk "$@"; }; kit_card_deps "${files[@]}" )"
+  [ "$got"$'\n' = "$all" ] || cf "(board) the board of all the cards does not give each card's record in turn: $(diff <(printf '%s' "$all") <(printf '%s\n' "$got") | head -4 | tr '\t\n' ' |')"
+  [ "$(grep -c x "$d/starts" 2>/dev/null)" = 1 ] || cf "(starts) $(grep -c x "$d/starts" 2>/dev/null) awk processes read $n cards; one was owed"
+  [ -z "$( . "$lib"; kit_card_deps )" ] || cf "(none) no card gave a record"
+  # the check a landing runs, over a board of 3 cards and one of 12: as many awk either way
+  for one in 3 12; do
+    mkdir -p "$d/b$one/progress/todo"; i=0
+    while [ "$i" -lt "$one" ]; do i=$((i + 1)); printf -- '---\nid: A-%s\nblocks: [A-0]\n---\n' "$i" > "$d/b$one/progress/todo/A-$i.md"; done
+    ( . "$REAL_REPO_ROOT/scripts/lib/board-properties.sh"; STATUS_FOLDERS=todo; FRONTMATTER_SCAN_LINES=40
+      awk() { echo x >> "$d/starts-$one"; command awk "$@"; }; kit_bp_blocks "$d/b$one" ) > "$d/out-$one" 2>&1
+    grep -F "$one card(s) read, $one dependency declaration(s)" "$d/out-$one" >/dev/null || cf "(board of $one, control) kit_bp_blocks did not read it: $(tail -2 "$d/out-$one" | tr '\n' '|')"
+  done
+  [ "$(grep -c x "$d/starts-3")" = "$(grep -c x "$d/starts-12")" ] || cf "(starts) kit_bp_blocks starts $(grep -c x "$d/starts-3") awk for 3 cards and $(grep -c x "$d/starts-12") for 12"
+  chmod 000 "$d/1.md"
+  if [ ! -r "$d/1.md" ]; then   # root reads it all the same
+    got="$( . "$lib"; KIT_CARD_FAIL_FILE="$d/fail"; kit_card_deps "${files[@]}" 2>/dev/null )"
+    [ "$got" = "$(printf '%s' "$all" | sed '1,4d')" ] || cf "(failed) with the first card unreadable the others did not read as before: $(printf '%s' "$got" | head -3 | tr '\t\n' ' |')"
+    grep -F "$d/1.md" "$d/fail" >/dev/null 2>&1 || cf "(failed) the card that could not be read is not noted"
+  fi
+  chmod 644 "$d/1.md"; unset -f _dr_one
+  rm -rf "${d:?}"
   finish "$L"
 }
 

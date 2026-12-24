@@ -401,21 +401,15 @@ kit_bp_ids() {
 # stray). A dangling reference is a different finding from an asymmetry and prints as one.
 # The count line separates "nothing to check" from "checked, nothing wrong".
 kit_bp_blocks() {
-  local tree="$1" i_out line f id it
+  local tree="$1" i_out line
   _bp_reset
   kit_bp_card_files "$tree"
   if [ "${#KIT_BP_CARD_FILES[@]}" -eq 0 ]; then
     echo "      – no issue file on the board  (skipped)"
     return 0
   fi
-  # One record per card (C) and per declared item (B blocks, D blocked_by), read through the one list reader.
-  i_out="$( { for f in "${KIT_BP_CARD_FILES[@]}"; do
-                id="$(kit_card_field "$f" id)"
-                [ -n "$id" ] || continue
-                printf 'C\t%s\n' "$id"
-                kit_card_list "$f" blocks     | while IFS= read -r it; do printf 'B\t%s\t%s\n' "$id" "$it"; done
-                kit_card_list "$f" blocked_by | while IFS= read -r it; do printf 'D\t%s\t%s\n' "$id" "$it"; done
-              done; } | _bp_awk -F'\t' '
+  # One record per card (C) and per declared item (B blocks, D blocked_by), read by lib/card-field.sh over all of them at once.
+  i_out="$(kit_card_deps "${KIT_BP_CARD_FILES[@]}" | _bp_awk -F'\t' '
     $1 == "C" { CARD[$2] = 1; next }
     $1 == "B" { DECL++; B[$2 "\x1f" $3] = 1; next }
     $1 == "D" { DECL++; BB[$2 "\x1f" $3] = 1; next }
@@ -1081,7 +1075,7 @@ kit_bp_ready() {
   KIT_BP_NOT_READY=""
   for f in kit_bp_ids kit_bp_blocks kit_bp_citations kit_bp_corpus kit_bp_register_shape kit_bp_reverse_coverage \
            kit_bp_registers_present kit_bp_card_files kit_bp_slice_files _bp_id_pass kit_bp_load_declarations kit_bp_tree_files _bp_grep_files \
-           kit_card_field kit_card_list kit_decision_register_live kit_decision_register_retired \
+           kit_card_field kit_card_list kit_card_deps kit_decision_register_live kit_decision_register_retired \
            kit_decisions_cited _kit_reg_run kit_declared_value kit_prd_surface kit_ruling_state; do
     command -v "$f" >/dev/null 2>&1 || KIT_BP_NOT_READY="${KIT_BP_NOT_READY}${KIT_BP_NOT_READY:+ }$f"
   done

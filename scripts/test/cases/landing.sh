@@ -3240,6 +3240,92 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
 }
 
 # =============================================================================
+# CASE — THE TOOL'S FILES ARE JUDGED AGAINST ONE TRUNK COMMIT BY ONE LISTING, AND WHAT GIT CANNOT ANSWER REFUSES.
+# finish-pr.sh, move-issue.sh and subtask.sh compare their own files with the trunk's before they source any. They asked git three times a file; now one ls-tree and
+# one hash-object answer for all of them. The rows run move-issue.sh in a directory with a space in its name; the block is the same text in the three.
+#   Named, and only they: a file missing here, one the trunk lacks, one byte changed, line endings converted by hand and under core.autocrlf, an unreadable file, a directory in a file's place.
+#   Not named: a changed mode, and bytes that are the trunk's though a clean filter would change them.
+#   (moved) the trunk ref moves right after the first read of it: every file is still judged against the commit read first.
+#   (git) a listing or a hash that fails, or comes back a line short, refuses.
+#   (starts) no git process a file.
+# =============================================================================
+case_the_tools_files_are_judged_by_one_listing_of_one_trunk_commit_and_a_failed_read_refuses() {
+  cf_reset
+  local s b first="" out list f="scripts/lib/usage.sh" real c2="" n k=0
+  make_sandbox "work dir"
+  publish_sandbox
+  real="$(command -v git)"
+  for s in finish-pr move-issue subtask; do   # built, not written out: case_minting_cases_probe_for_the_template takes the last name for a call
+    b="$(sed -n '/^_held_help=false$/,/^  _held_noref=true$/p' "$SB_WORK/scripts/$s.sh")"
+    [ -n "$b" ] || cf "(control) scripts/$s.sh holds no comparison block"
+    [ -n "$first" ] || first="$b"
+    [ "$b" = "$first" ] || cf "the comparison block of scripts/$s.sh is not the one of finish-pr.sh"
+  done
+  # _tl_row <label> <the files it must name, 'some', or nothing> [<directory put first on PATH>]
+  _tl_row() {
+    out="$( cd "$SB_WORK" && PATH="${3:+$3:}$PATH" TL_GIT="$real" TL_LOG="$SB_TMP/tl.log" TL_NEW="$c2" TL_REF="refs/remotes/origin/$SB_TRUNK" "$SB_WORK/scripts/move-issue.sh" "$SB_PREFIX-999" in_progress --role Dev --note x 2>&1 )"
+    list="$(printf '%s\n' "$out" | awk '/ these differ from$/ { n = NR + 2 } n && NR == n { gsub(/^ +| +$/, ""); print }')"
+    case "$2" in
+      '')   printf '%s\n' "$out" | grep -F 'lander-not-trunk-copy' >/dev/null && cf "($1) refused a tool whose files are the trunk's: $list"
+            printf '%s\n' "$out" | grep -F "$SB_PREFIX-999" >/dev/null || cf "($1, control) the run did not reach the card: $(printf '%s' "$out" | head -3 | tr '\n' '|')" ;;
+      some) [ -n "$list" ] || cf "($1) the tool ran although git had not answered: $(printf '%s' "$out" | head -3 | tr '\n' '|')" ;;
+      *)    [ "$list" = "$2" ] || cf "($1) named [$list], and [$2] was owed" ;;
+    esac
+  }
+  # _tl_aside — the file under test, or what stands in its place, moved out of the tree. _tl_back — scripts/ as committed again.
+  _tl_aside() { k=$((k + 1)); mv "$SB_WORK/$f" "$SB_TMP/aside-$k" || _fixture_die "case_the_tools_files_are_judged…: could not move $f aside."; }
+  _tl_back() { git -C "$SB_WORK" checkout -q -f -- scripts || _fixture_die "case_the_tools_files_are_judged…: could not restore scripts/."; }
+  # _tl_shim <name> <body> — a git that runs <body> first, the subcommand in $w; $TL_GIT is the real one
+  _tl_shim() { mkdir -p "$SB_TMP/$1"; printf '#!/bin/bash\nw=""; for a in "$@"; do case "$a" in ls-tree|hash-object|cat-file|show) w="$a"; break ;; esac; done\n%s\nexec "$TL_GIT" "$@"\n' "$2" > "$SB_TMP/$1/git"; chmod +x "$SB_TMP/$1/git"; }
+
+  _tl_row "clean" ""
+  _tl_aside;                                               _tl_row "missing here" "$f"; _tl_back
+  perl -0777 -i -pe 's/a/b/' "$SB_WORK/$f";                _tl_row "one byte" "$f"; _tl_back
+  perl -i -pe 's/\n/\r\n/' "$SB_WORK/$f";                  _tl_row "CRLF" "$f"
+  git -C "$SB_WORK" config core.autocrlf true;             _tl_row "CRLF under core.autocrlf" "$f"
+  git -C "$SB_WORK" config --unset core.autocrlf; _tl_back
+  chmod -x "$SB_WORK/scripts/check-board.sh"; chmod +x "$SB_WORK/$f"; _tl_row "modes" ""
+  chmod +x "$SB_WORK/scripts/check-board.sh"; chmod -x "$SB_WORK/$f"; _tl_back
+  printf '*.sh filter=up\n' > "$SB_WORK/.git/info/attributes"; git -C "$SB_WORK" config filter.up.clean 'tr a-z A-Z'
+  _tl_row "a clean filter" ""; : > "$SB_WORK/.git/info/attributes"; git -C "$SB_WORK" config --unset filter.up.clean
+  # a local `git replace` of the trunk's blob by the edited one hides nothing
+  b="$(git -C "$SB_WORK" rev-parse "HEAD:$f")"; perl -0777 -i -pe 's/a/b/' "$SB_WORK/$f"
+  git -C "$SB_WORK" replace "$b" "$(git -C "$SB_WORK" hash-object -w --no-filters "$SB_WORK/$f")" || _fixture_die "case_the_tools_files_are_judged…: could not make the replacement."
+  _tl_row "an edit under git replace" "$f"; git -C "$SB_WORK" replace -d "$b" >/dev/null; _tl_back
+  for s in LITERAL NOGLOB GLOB ICASE; do
+    export "GIT_${s}_PATHSPECS=1"; _tl_row "GIT_${s}_PATHSPECS" ""; unset "GIT_${s}_PATHSPECS"
+  done
+  _tl_aside; mkdir "$SB_WORK/$f";                          _tl_row "a directory here" "$f"; _tl_aside; _tl_back
+  chmod 000 "$SB_WORK/$f"
+  if [ ! -r "$SB_WORK/$f" ]; then _tl_row "unreadable" "$f"; fi   # root reads it all the same
+  chmod 644 "$SB_WORK/$f"; _tl_back
+
+  _tl_shim no-list '[ "$w" != ls-tree ] || exit 128';      _tl_row "git: no listing" some "$SB_TMP/no-list"
+  _tl_shim no-hash '[ "$w" != hash-object ] || exit 128';  _tl_row "git: no hash" some "$SB_TMP/no-hash"
+  _tl_shim cut-list '[ "$w" != ls-tree ] || { "$TL_GIT" "$@" | sed "\$d"; exit 0; }';     _tl_row "git: a listing one line short" some "$SB_TMP/cut-list"
+  _tl_shim cut-hash '[ "$w" != hash-object ] || { "$TL_GIT" "$@" | sed "\$d"; exit 0; }'; _tl_row "git: hashes one line short" some "$SB_TMP/cut-hash"
+
+  : > "$SB_TMP/tl.log"
+  _tl_shim count 'case "$w $*" in "ls-tree "*" scripts/"*|"hash-object "*"/scripts/"*|"cat-file "*:scripts/*|"show "*:scripts/*) echo "$w" >> "$TL_LOG" ;; esac'
+  _tl_row "starts" "" "$SB_TMP/count"; n="$(grep -c . "$SB_TMP/tl.log")"
+  { [ "$n" -ge 2 ] && [ "$n" -le 8 ]; } || cf "(starts) $n git processes read the tool's files; a listing, a hash and the few reads of the checks after them were owed"
+
+  # the trunk's next commit changes two files near the end of the list; the ref moves to it once the first read has been answered
+  ( cd "$SB_WORK" && printf '\n# x\n' >> scripts/lib/status-folders.sh && printf '\n# x\n' >> "$f" && git add scripts ) && sbcommit -q -m "[PM] the trunk moves" >/dev/null 2>&1 \
+    || _fixture_die "case_the_tools_files_are_judged…: could not make the trunk's next commit."
+  c2="$(git -C "$SB_WORK" rev-parse HEAD)"; git -C "$SB_WORK" reset -q --hard HEAD~1
+  _tl_shim moving 'case "$w" in ls-tree|cat-file) "$TL_GIT" "$@"; r=$?; [ -e "$TL_LOG.moved" ] || { : > "$TL_LOG.moved"; "$TL_GIT" update-ref "$TL_REF" "$TL_NEW"; }; exit $r ;; esac'
+  _tl_row "moved" "" "$SB_TMP/moving"
+  [ -e "$SB_TMP/tl.log.moved" ] || cf "(moved, control) the trunk ref never moved"
+
+  git -C "$SB_WORK" fetch -q origin; git -C "$SB_WORK" rm -q --cached "$f"; sbcommit -q -m "[PM] the trunk lacks a file" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  _tl_row "the trunk lacks it" "$f"
+  unset -f _tl_row _tl_aside _tl_back _tl_shim
+  finish "the lander, the mover and the slice tool judge their own files by one listing of one trunk commit: a file missing here, lacking there, changed by a byte or in its line endings, unreadable or a directory is named and nothing else is, a mode and a clean filter count for nothing, a trunk that moves meanwhile changes nothing, and a listing or a hash that fails or comes back short refuses"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE GATE-EXECUTABLE HARDENING. One case, four legs:
 #   (a) a caller-supplied FINISH_PR_PREMERGE_CMD is REFUSED on the production
 #       path (no marker) before ANY destructive step;
