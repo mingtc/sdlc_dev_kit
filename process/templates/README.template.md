@@ -5,6 +5,8 @@
 
 **<one sentence: what it is, and what it does for the person using it>**
 
+<!-- Hint: at the first release a short "What's new" goes here; process/templates/RELEASE-NOTES.template.md, in the release pack, has its shape. -->
+
 ## What it is
 
 <!-- Hint: write for someone who has never heard of this, and start with their situation. Good: "You run a small studio, and bookings reach you by text, email and phone." Bad: "A cloud-native, event-driven reservation platform." -->

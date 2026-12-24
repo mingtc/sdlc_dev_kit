@@ -171,10 +171,14 @@ seat acts on them:
      relevance filter (public symbols and flags, observable behavior changes, new refusals,
      credential/privilege requirements, every dependency add or pin move, known limitations —
      and *excludes* internal refactors, test/CI/board/process work, issue and PRD ids, role
-     names, batch labels). Authoring it is the seat's own duty, not delegable.
-  2. **The release script should refuse to tag a version missing either document's section**,
+     names, batch labels). Authoring it is the seat's own duty, not delegable: write the version's
+     section of `RELEASE_NOTES.md` when you propose the cut, from what landed since the last tag, in
+     words an ordinary user understands
+     (`process/templates/RELEASE-NOTES.template.md`, in the `release` pack, has the shape and an
+     example), and show the PM the page `release.sh <X.Y.Z> --dry-run` prints.
+  2. **The release script should refuse to tag a version missing a declared document's section**,
      with a distinct refusal per file — so a forgotten section stops the cut rather than
-     shipping silently. (`<fill in>`)
+     shipping silently. The notes for users are declared as shipped; a changelog is optional. (`<fill in>`)
 - **Architectural invariants and declared trade-offs** — the structures a refactor may not
   "clean up", and where each is recorded. (`<fill in>`)
 

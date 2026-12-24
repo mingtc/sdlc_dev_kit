@@ -8,7 +8,7 @@
 # =============================================================================
 # THE RELEASE FAMILY — driven through release.sh's DECLARED SEAMS.
 #
-# The frame ships with an empty config block, so each case fills it in inside the sandbox
+# The frame ships with a config block to fill, so each case fills it in inside the sandbox
 # (two version files, quoted and bare; two release documents; optionally the publish
 # config) and walks the real entry point. The cases are end to end because gates proven
 # one at a time can still leave the full cut path unsatisfiable.
@@ -691,6 +691,135 @@ case_release_doc_arms() {
   teardown
 
   finish "release.sh document arms: independent, distinctly worded, one refusal on both-missing, and the header-date gate bites and clears"
+}
+
+# =============================================================================
+# CASE — THE NOTES FOR USERS: the refusals' own routes lead to a cut, and the release page's text is printed.
+#   (a) the notes file does not exist: refused naming the file, the heading and the template; the shipped template copied over
+#       it with only the heading filled is EMPTY (blanks, hints and bare headings are no content); one sentence cuts.
+#   (b) a section of headings and a rule line is EMPTY.
+#   (c) a dry run prints the page, title and text, from the notes and not from the changelog declared before them, with the
+#       comments left out and the older section not in it, and changes nothing; the cut prints the same page after the push.
+#   (d) with no document declared nothing is printed and the cut goes on; a changelog alone gives the page.
+#   (e) README.md's "What's new" naming another version alone is warned of and the run goes on; naming this one, or no such
+#       section, says nothing.
+#   (f) notes and a README.md holding a byte that is no UTF-8, read under a UTF-8 locale, stop nothing.
+# =============================================================================
+case_release_prints_the_page_from_the_notes_for_users() {
+  cf_reset
+  local L="release.sh and the notes for users: a missing file is refused with the template to start from, the template unfilled and a section of bare headings are EMPTY, one sentence is enough; a dry run and a cut print the release page's title and text from the notes, not the changelog, without comments; README.md's What's new naming another version is a warning"
+  if ! has_release; then skp "$L" "scripts/release.sh absent"; return; fi
+  local tpl="$REAL_REPO_ROOT/process/templates/RELEASE-NOTES.template.md" out rc page cutpage
+  [ -f "$tpl" ] || [ -z "$(_tree_has_lived)" ] || { skp "$L" "process/templates/RELEASE-NOTES.template.md absent"; return; }
+  [ -f "$tpl" ] || { cf "scripts/release.sh is here and process/templates/RELEASE-NOTES.template.md, which its refusal names, is not"; finish "$L"; return; }
+  _rp_commit() { git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -qm "[Dev] $1" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1; }
+  _rp_page() { printf '%s\n' "$1" | awk '/^── the release page/ { on = 1 } on; /^── end of the release page/ { exit }'; }
+  _rp_flat() { printf '%s' "$1" | tr '\n' '|' | cut -c1-400; }
+
+  # --- (a) no file, then the shipped template, then one sentence -------------
+  make_sandbox
+  printf '%s\n' "$SB_REL_PRE_VERSION" > "$SB_WORK/VERSION"; printf 'version = "%s"\n' "$SB_REL_PRE_VERSION" > "$SB_WORK/pkg.conf"
+  rel_insert VERSION_FILES '"VERSION||"'
+  rel_insert RELEASE_DOCS "$(sed -n 's/^  \("RELEASE_NOTES\.md|.*"\)$/\1/p' "$REAL_SCRIPTS/release.sh" | grep . || echo '"RELEASE_NOTES.md|what a user will notice, from process/templates/RELEASE-NOTES.template.md"')"
+  publish_sandbox; write_board_stub "$SB_TMP/board-clean.sh" clean
+  rc=0; out="$(run_release 1.1.0)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) a cut with no RELEASE_NOTES.md exited $rc, not 1"
+  case "$out" in *"RELEASE_NOTES.md does not exist"*) : ;; *) cf "(a) the refusal does not say the file does not exist: $(_rp_flat "$out")" ;; esac
+  case "$out" in *"## [1.1.0] — "2[0-9][0-9][0-9]-*) : ;; *) cf "(a) the refusal does not print the heading to write, with a date" ;; esac
+  case "$out" in *process/templates/RELEASE-NOTES.template.md*) : ;; *) cf "(a) the refusal does not name the template" ;; esac
+  assert_release_unmutated 1.1.0
+  sed 's/^## \[X\.Y\.Z\].*/## [1.1.0] — 2026-07-24/' "$tpl" > "$SB_WORK/RELEASE_NOTES.md"
+  grep -qx '## \[1\.1\.0\] — 2026-07-24' "$SB_WORK/RELEASE_NOTES.md" || _fixture_die "${FUNCNAME[0]}: the template has no '## [X.Y.Z]' heading to fill"
+  _rp_commit "the template, unfilled"
+  rc=0; out="$(run_release 1.1.0)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) the template with only its heading filled was cut (rc=$rc)"
+  case "$out" in *EMPTY*"one sentence"*) : ;; *) cf "(a) the unfilled template is not refused as EMPTY with what is enough: $(_rp_flat "$out")" ;; esac
+  assert_release_unmutated 1.1.0
+  printf '# Release notes\n\n## [1.1.0] — 2026-07-24\n\nFixes a crash when a photo has no date.\n' > "$SB_WORK/RELEASE_NOTES.md"
+  _rp_commit "one sentence"
+  rc=0; out="$(run_release 1.1.0)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) one sentence under the heading did not cut (rc=$rc): $(_rp_flat "$out")"
+  case "$(_rp_page "$out")" in *"Title: v1.1.0 (24 July 2026)"*"Fixes a crash when a photo has no date."*) : ;; *) cf "(a) the cut of a first release did not print its page: $(_rp_flat "$(_rp_page "$out")")" ;; esac
+  teardown
+
+  # --- (b) bare headings, then (c) the page, dry and cut ---------------------
+  make_sandbox; seed_release_files 1.1.0; write_board_stub "$SB_TMP/board-clean.sh" clean
+  # seed_release_files inserts each record on top, so NOTES.md stands first: put the changelog before it.
+  perl -0pi -e 's/(  "NOTES\.md\|[^\n]*\n)(  "CHANGELOG\.md\|[^\n]*\n)/$2$1/' "$SB_WORK/scripts/release.sh"
+  [ "$(grep -nE '^  "(CHANGELOG|NOTES)\.md\|' "$SB_WORK/scripts/release.sh" | sed 's/^[0-9]*:  "//; s/\.md.*//' | tr '\n' ' ')" = "CHANGELOG NOTES " ] || _fixture_die "${FUNCNAME[0]}: the changelog is not the first record"
+  printf '# Release notes\n\n## [1.1.0] — 2026-07-24\n\n### New\n\n#### Better\n\n---\n\n## [1.0.0] — 2026-07-23\nseed\n' > "$SB_WORK/NOTES.md"
+  publish_sandbox
+  rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(b) a section of headings with nothing under them passed (rc=$rc)"
+  case "$out" in *"NOTES.md's '## [1.1.0]' section is EMPTY"*) : ;; *) cf "(b) the bare headings are not refused as EMPTY: $(_rp_flat "$out")" ;; esac
+  cat > "$SB_WORK/NOTES.md" <<'NOTES'
+# Release notes
+
+## [1.1.0] — 2026-07-24
+
+<!-- hint: one line -->
+Photos open twice as fast.
+
+### New
+
+<!-- a hint
+     over two lines -->
+- Sort by `<!-- date -->`.
+
+## [1.0.0] — 2026-07-23
+seed
+NOTES
+  _rp_commit "real notes"
+  rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+  page="$(_rp_page "$out")"
+  [ "$rc" -eq 0 ] || cf "(c) the dry run refused real notes (rc=$rc): $(_rp_flat "$out")"
+  [ "$(printf '%s\n' "$page" | sed '1d;$d')" = "$(printf 'Title: v1.1.0 (24 July 2026)\n\nPhotos open twice as fast.\n\n### New\n\n- Sort by `<!-- date -->`.')" ] \
+    || cf "(c) the page a dry run prints is not the title and the notes' section without its comments: $(_rp_flat "$page")"
+  case "$page" in *"copied from NOTES.md"*) : ;; *) cf "(c) the page does not say which document it is copied from: $(_rp_flat "$page")" ;; esac
+  assert_release_unmutated 1.1.0
+  rc=0; out="$(run_release 1.1.0)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(c) the cut failed (rc=$rc): $(_rp_flat "$out")"
+  cutpage="$(_rp_page "$out")"
+  [ -n "$page" ] && [ "$cutpage" = "$page" ] || cf "(c) the page of the cut is not the page of its dry run: $(_rp_flat "$cutpage")"
+  [ "$(printf '%s\n' "$out" | awk '/^✓ Cut v1\.1\.0/ { c = NR } /^── the release page/ { p = NR } END { print (c && p > c) ? "after" : "no" }')" = after ] || cf "(c) the page is not printed after the line that says the version is cut and pushed"
+  teardown
+
+  # --- (d) nothing declared; a changelog alone --------------------------------
+  make_sandbox; seed_release_files 1.1.0; write_board_stub "$SB_TMP/board-clean.sh" clean
+  perl -ni -e 'print unless /^  "NOTES\.md\|/' "$SB_WORK/scripts/release.sh"; publish_sandbox
+  rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+  { [ "$rc" -eq 0 ] && case "$(_rp_page "$out")" in *"copied from CHANGELOG.md"*"seeded section"*) true ;; *) false ;; esac; } || cf "(d) with a changelog alone the page is not its section (rc=$rc): $(_rp_flat "$(_rp_page "$out")")"
+  perl -ni -e 'print unless /^  "CHANGELOG\.md\|/' "$SB_WORK/scripts/release.sh"; _rp_commit "no documents"
+  rc=0; out="$(run_release 1.1.0)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) an empty RELEASE_DOCS did not cut (rc=$rc): $(_rp_flat "$out")"
+  [ -z "$(_rp_page "$out")" ] || cf "(d) a page was printed with no document declared"
+  teardown
+
+  # --- (e) README.md's What's new ---------------------------------------------
+  make_sandbox; seed_release_files 1.1.0; write_board_stub "$SB_TMP/board-clean.sh" clean; publish_sandbox
+  local row want body
+  while IFS='~' read -r row want body; do
+    [ -n "$row" ] || continue
+    printf "$body" > "$SB_WORK/README.md"; _rp_commit "README: $row"
+    rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(e $row) README.md stopped the run (rc=$rc): $(_rp_flat "$out")"
+    if [ "$want" = warn ]; then case "$out" in *"README.md"*"What's new"*"1.0.0, not 1.1.0"*) : ;; *) cf "(e $row) no warning that README.md names 1.0.0" ;; esac
+    else case "$out" in *"What's new"*) cf "(e $row) a warning where README.md is right: $(printf '%s\n' "$out" | grep "What's new" | tr '\n' '|')" ;; esac; fi
+  done <<'ROWS'
+old~warn~# App\n\n## What's new\n\n**v1.0.0** (23 July 2026): first.\n\n## License\n1.1.0\n
+subheading~warn~# App\n\n## What’s new\n\n### 1.0.0\nfirst\n\n## License\nMIT\n
+right~quiet~# App\n\n## What's new\n\n**v1.1.0** (24 July 2026): faster. Before: 1.0.0.\n
+none~quiet~# App\n\nNeeds 1.0.0 of the tool.\n
+unversioned~quiet~# App\n\n## What's new\n\nSee the release notes.\n
+ROWS
+  # --- (f) a byte that is no UTF-8 ---------------------------------------------
+  printf '# App \351\n\n## What\222s new\n\n1.1.0 \351\n' > "$SB_WORK/README.md"
+  printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\nCaf\351 opens.\n' > "$SB_WORK/NOTES.md"; _rp_commit "odd bytes"
+  rc=0; out="$(export LC_ALL=en_US.UTF-8; run_release 1.1.0 --dry-run)" || rc=$?
+  { [ "$rc" -eq 0 ] && [ -n "$(_rp_page "$out")" ]; } || cf "(f) a byte that is no UTF-8 stopped the run (rc=$rc): $(printf '%s\n' "$out" | tail -2 | tr '\n' '|')"
+  teardown
+  unset -f _rp_commit _rp_page _rp_flat
+  finish "$L"
 }
 
 # =============================================================================
