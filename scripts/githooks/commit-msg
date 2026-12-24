@@ -303,6 +303,7 @@ if printf '%s' "$subject" | grep -qE "^\[($ROLE_PREFIXES)\] "; then
       fi
     fi
   fi
+  case "$_hat_root" in */.kit/agent-check/tree) { echo commit-msg >> "$_hat_root/../hooks-ran"; } 2>/dev/null || : ;; esac   # as pre-commit does
   exit 0
 fi
 

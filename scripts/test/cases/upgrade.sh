@@ -2393,6 +2393,7 @@ case_every_shipped_verify_line_passes_on_a_graduated_tree() {
   _cb_g_discharge_delete_if_unused
   _cb_g_seed_prd
   _cb_g_seed_landed_card qa_complete
+  _cb_g_plant_agent_pass
   publish_sandbox
   out="$(cb_run)"
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \

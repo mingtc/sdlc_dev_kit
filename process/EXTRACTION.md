@@ -400,7 +400,7 @@ module placed, by the sha256 `process/MODULES` records ([`MODULES.md`](MODULES.m
 **Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not. It refuses in a tree that has started (the probe `kit-init.sh` uses): a project upgrades from a release zip, and a manifest written over its files would list its own as the kit's.
 
 **The agent's wiring (KIT):** `agent-setup.sh` — writes one agent's hook file and `process/AGENT.md`, run by a person; `lib/agent-form.sh` holds each
-agent's text and is the form's one reader (`process/contracts/agent-setup.md`).
+agent's text and is the form's one reader. `agent-check.sh` proves the setup, run by the agent (`process/contracts/agent-setup.md`).
 
 **Modules (KIT):** `module.sh` — lists, enables and disables the optional modules under `modules/`; `lib/modules.sh` is its
 manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module;

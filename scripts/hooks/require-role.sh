@@ -112,6 +112,9 @@ case "$abs" in
   *) exit 0 ;;
 esac
 
+# While scripts/agent-check.sh is waiting to see this gate work (its folder is there), a refusal leaves one line for it.
+[ ! -d "$REPO_ROOT/.kit/agent-check" ] || printf '%s\n' "$abs" 2>/dev/null >> "$REPO_ROOT/.kit/agent-check/edit-refused" || :
+
 # ── BLOCK — a repo file mutation with no declared hat. exit 2 → stderr to the agent. The helper is
 #    loaded only here, guarded: a tree without it still blocks, as the fallback below.
 # shellcheck source=../lib/refuse.sh

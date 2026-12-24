@@ -150,4 +150,5 @@ for rel in ${LEFT[@]+"${LEFT[@]}"} ${BLOCKED[@]+"${BLOCKED[@]}"}; do
   [ "$rel" = "$KIT_AFORM_REL" ] || echo "  First do what is printed above for $rel: until then not all of it is wired."
 done
 kit_aform_after "$ROOT" "$AGENT" | sed 's/^/  /'
+echo "  Then have a session of $AGENT run ./scripts/agent-check.sh: it shows whether the hooks hold that agent, and writes the result in the form."
 [ -n "$PRINT" ] || [ ${#WRITE[@]} -eq 0 ] || echo "  Then commit and push ${WRITE[*]}: check-board.sh reads the trunk, and says hooks: off until the hook file is there."

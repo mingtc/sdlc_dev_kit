@@ -117,6 +117,8 @@ if [ "$_hat_exempt" -eq 0 ]; then
     exit 1   # exit-class: fallback
   fi
 fi
+# A commit made for scripts/agent-check.sh leaves a line that this gate ran, for a commit past it leaves nothing. It never stops a commit.
+case "$ROOT" in */.kit/agent-check/tree) { echo pre-commit >> "$ROOT/../hooks-ran"; } 2>/dev/null || : ;; esac
 
 # THE HAT FILE IS NEVER COMMITTED: it is session state, and a tracked one forks per branch and
 # blocks a `git switch`. Refused in every checkout, the kanban worktree included, so every route

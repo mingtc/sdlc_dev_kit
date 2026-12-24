@@ -53,6 +53,16 @@ _cb_g_land_day_one_work() {
   [ -e "$SB_WORK/process/LOCAL-PROCEDURES.md" ] || printf '# LOCAL-PROCEDURES.md\n' > "$SB_WORK/process/LOCAL-PROCEDURES.md"
 }
 
+# _cb_g_plant_agent_pass — a passing result in the form kit-init.sh wrote, for a case that is not about the agent's check. No form, nothing.
+_cb_g_plant_agent_pass() {
+  local _f="$SB_WORK/process/AGENT.md" _id
+  [ -f "$_f" ] && [ -f "$SB_WORK/scripts/lib/agent-form.sh" ] || return 0
+  ( . "$SB_WORK/scripts/lib/agent-form.sh"
+    printf '\n%s\n\nChecked 2026-01-02 with %s, version 1, kit 1.0.0: passed.\n\n| id | check | result | seen |\n|---|---|---|---|\n' "$KIT_AFORM_RESULT" "$(kit_aform_get "$_f" agent)"
+    for _id in $(kit_aform_owed "$_f"); do printf '| %s | planted | pass | planted |\n' "$_id"; done ) > "$_f.planted"
+  cat "$_f.planted" >> "$_f"; rm -f "$_f.planted"
+}
+
 # _cb_g_a_declaring_file — one file the sandbox still carries that declares DELETE-IF-UNUSED, for a
 # case to expect a finding to NAME. Derived from the sandbox, never a typed path: a project may have
 # removed any member. Prints nothing when none remains.
@@ -1208,7 +1218,7 @@ case_check_board_prd_surface_follows_the_prd_prefix() {
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   publish_sandbox
-  local out rc
+  local out rc sec
   out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --prd-prefix FOO 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_check_board_prd_surface_follows_the_prd_prefix: kit-init --prd-prefix FOO exited $rc: $out"
   grep -qxF 'PRD_PREFIX="${PRD_PREFIX:-FOO}"' "$SB_WORK/scripts/config.sh" \
@@ -1242,6 +1252,7 @@ DECISIONS_EOF
   _cb_g_discharge_delete_if_unused
   _cb_g_discharge_gitignore_env
   _cb_g_seed_landed_card qa_complete
+  _cb_g_plant_agent_pass
   publish_sandbox
 
   out="$(cb_run)"
@@ -1249,6 +1260,21 @@ DECISIONS_EOF
     || cf "(g) a FOO PRD and a card in qa_complete/ were not counted, or the line does not name requirements/FOO-*.md: $(printf '%s\n' "$out" | _cb_g_section)"
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
     || cf "(g) a FOO PRD and a card in qa_complete/ did not reach graduation COMPLETE: $(printf '%s\n' "$out" | _cb_g_section)"
+  # The same project with a result that proves nothing, with no result, and then with no form (a project from before there was one).
+  if [ -f "$SB_WORK/process/AGENT.md" ]; then
+    for rc in '/| planted |/d' '/^## Last check/,$d'; do
+      sed "$rc" "$SB_WORK/process/AGENT.md" > "$SB_TMP/form"; cp "$SB_TMP/form" "$SB_WORK/process/AGENT.md"; publish_sandbox
+      out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+      case "$sec" in *'graduation COMPLETE'*) cf "(g) an agent's form with no passing check ($rc) still read graduation COMPLETE" ;; *'agent check:'*) : ;; *) cf "(g) the section says nothing of the agent's check: $sec" ;; esac
+    done
+    sed '/^- day one: /d' "$SB_WORK/process/AGENT.md" > "$SB_TMP/form"; cmp -s "$SB_TMP/form" "$SB_WORK/process/AGENT.md" && cf "(g) kit-init.sh wrote a new project's form without its day one line"
+    cp "$SB_TMP/form" "$SB_WORK/process/AGENT.md"; publish_sandbox
+    out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+    case "$sec" in *'graduation COMPLETE'*) : ;; *) cf "(g) a finished project that gets an agent's form (agent-setup.sh writes no day one line) no longer reads graduation COMPLETE: $sec" ;; esac
+    rm -f "$SB_WORK/process/AGENT.md"; publish_sandbox
+    out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+    case "$sec" in *'graduation COMPLETE'*) : ;; *) cf "(g) a graduated project with no agent's form no longer reads graduation COMPLETE: $sec" ;; esac
+  fi
   printf '%s\n' "$out" | grep -F 'PRDs read (requirements/FOO-*.md): 1 file(s)' >/dev/null \
     || cf "(r) arm [r] did not read the one FOO PRD: $(printf '%s\n' "$out" | grep 'PRDs read')"
   printf '%s\n' "$out" | grep '⚠' | grep -w 'D-18' | grep -F 'requirements/FOO-*.md' >/dev/null \

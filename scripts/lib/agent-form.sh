@@ -18,12 +18,17 @@
 #   kit_aform_unattended <root> <agent>  the line that launches it with nobody watching, and what is then held
 #   kit_aform_after <root> <agent>       what the person must still do
 #   kit_aform_blanks <form>              the names of the lines not filled in
+#   kit_aform_owed <form>                the checks of scripts/agent-check.sh this form must have passed, by id
+#   kit_aform_verdict <form>             `none` (no result for the agent it names), `passed`, or `failed <the ids owed that failed; where none did, those with no pass>`
+#   kit_aform_checked <form> <what>      the last result's `date`, `agent` or `version`
+#   kit_aform_version <agent>            what the installed agent says its version is; nothing where it is not known or not found
 #   kit_aform_other <root> <agent>       where the form names another agent: that, and how to change over; else nothing
 #   kit_aform_row <agent>                what becomes of the calls of an agent that scripts/hooks/agent-message.sh has no row for
 
 KIT_AFORM_REL="process/AGENT.md"
 KIT_AFORM_TEMPLATE="process/templates/AGENT.template.md"
 KIT_AFORM_KNOWN="claude codex antigravity"
+KIT_AFORM_RESULT="## Last check"
 
 kit_aform_get() {
   [ -f "$1" ] || return 0
@@ -34,6 +39,42 @@ kit_aform_get() {
 kit_aform_blanks() {
   [ -f "$1" ] || return 0
   LC_ALL=C awk '{ sub(/\r$/, "") } /^- [a-z][a-z -]*:/ { n = $0; sub(/^- /, "", n); sub(/:.*/, "", n); v = $0; sub(/^[^:]*:[ \t]*/, "", v); if (v == "" || v ~ /<[^>]*>/) print n }' "$1"
+}
+
+# What a form owes: the checks every agent must pass, and one for each thing it claims, so a claim is never taken on its word.
+kit_aform_owed() {
+  local claims; claims=",$(kit_aform_get "$1" "hooks claimed" | sed 's/ *, */,/g'),"
+  printf '%s' "2 3 4 6 7"
+  [ "$(kit_aform_get "$1" sub-agents)" != "told apart" ] || printf ' 7b'
+  case "$claims" in *",edit gate,"*) printf ' 10' ;; esac
+  case "$claims" in *",hat cleared,"*) printf ' 11' ;; esac
+  echo
+}
+
+# The result is a line `Checked <date> with <agent>, version <version>, kit <version>: …` and a table, `| <id> | <check> | <pass|fail|…> | <what was seen> |`.
+_kit_aform_result() { [ -f "$1" ] || return 0; LC_ALL=C awk -v h="$KIT_AFORM_RESULT" '{ sub(/\r$/, "") } /^## / { on = ($0 == h); next } on' "$1"; }
+
+kit_aform_checked() {
+  local at='s/^Checked \([0-9-]*\) with \([a-z0-9-]*\), version \(.*\), kit [^,:]*: [^:]*$/'
+  case "$2" in date) at="$at\\1/p" ;; agent) at="$at\\2/p" ;; *) at="$at\\3/p" ;; esac
+  _kit_aform_result "$1" | sed -n "$at" | sed -n 1p
+}
+
+kit_aform_verdict() {
+  local rows id bad="" fell=""
+  if [ -z "$(kit_aform_checked "$1" agent)" ] || [ "$(kit_aform_checked "$1" agent)" != "$(kit_aform_get "$1" agent)" ]; then echo none; return 0; fi
+  rows="$(_kit_aform_result "$1" | sed -n 's/^| *\([0-9a-z]*\) *|[^|]*| *pass *|.*/\1/p')"
+  for id in $(kit_aform_owed "$1"); do case $'\n'"$rows"$'\n' in *$'\n'"$id"$'\n'*) ;; *) bad="$bad $id" ;; esac; done
+  for id in $bad; do ! _kit_aform_result "$1" | grep "^| *$id *|[^|]*| *fail *|" >/dev/null || fell="$fell $id"; done   # a check that was never reached is not one that failed
+  [ -z "$fell" ] || bad="$fell"
+  if [ -z "$bad" ]; then echo passed; else echo "failed$bad"; fi
+}
+
+kit_aform_version() {
+  local c
+  case "$1" in claude|codex) c="$1" ;; antigravity) c=agy ;; *) return 0 ;; esac
+  command -v "$c" >/dev/null 2>&1 || return 0
+  "$c" --version 2>/dev/null </dev/null | sed -n 1p | LC_ALL=C tr -cd 'A-Za-z0-9 ._()-' | cut -c1-60
 }
 
 # A path the form gives is used only inside the project: an absolute one, or one that climbs out, is no hook file.
@@ -307,7 +348,7 @@ kit_aform_state() {
   if ! _kit_aform_clear "$1" "$3"; then   # a link is never written through, and what it leads to may be wired all the same
     if [ "$3" != "$KIT_AFORM_REL" ] && [ -f "$1/$3" ] && [ -z "$(kit_aform_missing "$@")" ]; then echo wired; else echo blocked; fi
   elif [ ! -e "$1/$3" ]; then echo absent
-  elif kit_aform_text "$@" | cmp -s - "$1/$3"; then echo same
+  elif sed '/^- day one: /d' "$1/$3" | cmp -s <(kit_aform_text "$@") -; then echo same   # that line is kit-init.sh's own
   elif [ "$3" != "$KIT_AFORM_REL" ] && [ -z "$(kit_aform_missing "$@")" ]; then echo wired
   else echo differs; fi
 }
@@ -378,6 +419,7 @@ AFORM_EOF
        "trustedWorkspaces": ["$root"],
        "permissions": { "allow": [
          "command(git)",
+         "command(./scripts/agent-check.sh)",
          "command(./scripts/check-board.sh)",
          "command(./scripts/verify.sh)",
          "command(./scripts/move-issue.sh)",
