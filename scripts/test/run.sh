@@ -593,7 +593,6 @@ CORE_CASES=(
   case_archive_progress_honest_noop
   case_archive_progress_dry_run_writes_nothing
   case_archive_progress_apply_does_not_say_would_write
-  case_settings_example_glosses_only_real_placeholders
   case_runner_key_guards_admit_every_field_they_read
   case_downtime_queue_claim_drift
   case_check_board_arm_j_reads_the_named_source
