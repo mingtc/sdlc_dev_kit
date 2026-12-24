@@ -601,11 +601,12 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
 #   (c) deleted outside the project folder: still registered;  (d) the project renamed, a link left at its old path: (a) holds there too;
 #   (e) a project folder moved up into its parent: a worktree that moved with it is still registered, one that was deleted is not;
 #   (f) the board worktree locked, then deleted: the refusal prints the unlock, and the op then lands;
-#   (g) another worktree moved into the board worktree's place: its registration, listed at the folder it left, stays.
+#   (g) another worktree moved into the board worktree's place: its registration, listed at the folder it left, stays;
+#   (h) .worktrees moved to another disk, a link left in its place, the disk away: still registered, its staged work there when the disk is back.
 # =============================================================================
 case_a_board_op_frees_the_branch_of_a_worktree_deleted_by_hand() {
   cf_reset
-  local L="a board op drops the registration of a worktree deleted by hand inside the project, so its branch is free, by a link at the project's old path too; it keeps one whose commit no ref holds, one outside the project and one that moved with the project; a locked board worktree that was deleted is refused with the unlock to run; a worktree moved into the board worktree's place keeps its registration"
+  local L="a board op drops the registration of a worktree deleted by hand inside the project, so its branch is free, by a link at the project's old path too; it keeps one whose commit no ref holds, one outside the project and one that moved with the project; a locked board worktree that was deleted is refused with the unlock to run; a worktree moved into the board worktree's place keeps its registration, and so does one behind a link to a disk that is away"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local id="$SB_PREFIX-879" out rc cmd loose w="$SB_WORK/.worktrees" ren="$SB_WORK-renamed" f="$SB_TMP/flat"
@@ -636,6 +637,13 @@ case_a_board_op_frees_the_branch_of_a_worktree_deleted_by_hand() {
   ( . "$SB_WORK/scripts/lib/kanban-worktree.sh" && cd "$f" && MAIN_ROOT="$(pwd -P)" && KWT="$MAIN_ROOT/.kanban-wt" && kwt__drop_deleted ) >/dev/null 2>&1 || cf "(e) kwt__drop_deleted failed or is not there"
   git -C "$f" worktree list --porcelain | grep -F 'branch refs/heads/moved' >/dev/null || cf "(e) the registration of a worktree that moved with its project was dropped, so git worktree repair has nothing to link"
   git -C "$f" worktree list --porcelain | grep -F 'branch refs/heads/gone' >/dev/null && cf "(e) a deleted worktree of a project moved up into its parent is still registered"
+  # (h) a disk that is away for a moment; before (f), which leaves the board worktree changed
+  { rm -rf "$w" && git -C "$SB_WORK" worktree add -q -b away "$w/away" && mv "$w" "$SB_TMP/disk" && ln -s "$SB_TMP/disk" "$w" \
+    && printf 'x\n' > "$w/away/staged.txt" && git -C "$w/away" add staged.txt && mv "$SB_TMP/disk" "$SB_TMP/disk.off"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (h) no worktree behind a link"
+  _kwt_op "$SB_WORK" "(h) the disk away"
+  mv "$SB_TMP/disk.off" "$SB_TMP/disk"
+  [ "$(git -C "$w/away" diff --cached --name-only 2>/dev/null)" = staged.txt ] || cf "(h) a board op while the disk behind .worktrees was away dropped the registration of the worktree on it, and its index with it"
+  rm -f "$w"
   # (f) the board worktree itself
   _kwt_op "$SB_WORK" "(f control) back at its place"
   git -C "$SB_WORK" worktree lock .kanban-wt >/dev/null 2>&1 && rm -rf "$SB_WORK/.kanban-wt" || _fixture_die "${FUNCNAME[0]}: (f) no locked board worktree"
