@@ -167,7 +167,7 @@ an unexplained change in what a gate skips is a finding, not noise.>
 > - **the generated/golden artifact diff** — empty, or the consented set enumerated.
 >
 > A gate claimed by a leg and not re-run by the orchestrator is labelled **relayed** and treated
-> as unverified. Prefer to re-run: it is cheap, and the belt's whole premise is that self-reports
+> as unverified. Prefer to re-run: it is cheap, and the whole premise of the checks between legs is that self-reports
 > miss what instruments catch.
 
 | Gate | Where | Verbatim summary | Exit |
@@ -228,7 +228,7 @@ an unexplained change in what a gate skips is a finding, not noise.>
 
 ---
 
-## 6. The belt readings
+## 6. The readings between legs
 
 > **GUIDANCE.** The between-leg checks and what they read. A table, or one line per boundary —
 > whichever is shorter. The point is that the readings **exist and are dated**, so a later

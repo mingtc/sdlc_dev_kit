@@ -18,6 +18,21 @@ a value — see § The three documents and § Seams.
 
 ---
 
+## Words this kit uses
+
+- **adapter**: your project's own `AGENTS.md`. **Seam**: a setting the project fills (§ Seams).
+- **hat**: the role a session wears for its work. **Seat**: the session that keeps the context and wears the hat, as against the workers it dispatches.
+- **leg**: one dispatched worker's piece of a run. **Belt**: the checks the orchestrator (the *conductor*) makes between two legs.
+- **slate, tranche**: a batch of cards. **Charter**: the page that says what a run is for.
+- **arm**: one check inside a script, named by its letter, as `[g]` in `check-board.sh`.
+- **operand**: what a check reads. **Floor**: a minimum; the text beside it says of what.
+- **ring**: a group of tests that runs only when it is asked for by its marker.
+- **ablation**: breaking the code on purpose and watching the test fail. **Mutant**: one such small break, kept as a patch that the landing runs (`dev/evidence/README.md`).
+- **shadow-check**: the row of the QA Verdict table that lists every assertion the change removed or weakened.
+- **stamp**: on day one, to write the project's values in; on a document, the note at its top that says it is outdated and what replaced it.
+
+---
+
 ## The three documents
 
 | Document | Holds | Changes when |

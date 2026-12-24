@@ -57,7 +57,7 @@
 > **<PREFIX>-<a> → <PREFIX>-<b> → <PREFIX>-<c>** (<one clause per ordering decision — why this
 > one is first, why the largest is last>). <Provenance of the issues: which were already on the
 > board, which were minted for this pack and by which commit.>
-> Charter: `<dev/…-charter-or-goals-doc.md>`. Plan of record: `<dev/…/PLAN.md § N>`
+> Charter (what this run is for): `<dev/…-charter-or-goals-doc.md>`. Plan of record: `<dev/…/PLAN.md § N>`
 > (+ any ruling whose recorded reason binds a particular issue's choices).
 > Current state: `<dev/handoffs/<date>-standing-handoff.md>`. Prior run:
 > `<dev/launch/<date>-<name>-run-report.md>` (<what in it bears on this run — e.g. its dominant
@@ -217,8 +217,8 @@ second fresh-eyes QA → else park with evidence and CONTINUE** (the pause law:
 Orchestrator role doc states the enforcement); `git status -sb` after any hand commit;
 `./scripts/check-board.sh` after every board move.
 
-**The belt runs between every leg** and its readings are recorded in the report — the ledger
-hash, the tree, the board, the remote, and the returned leg's own gate transcript. It exists
+**The checks between legs run after every leg** and their readings are recorded in the report — the ledger
+hash, the tree, the board, the remote, and the returned leg's own gate transcript. They exist
 because self-reports miss what a two-line instrument catches.
 
 ---

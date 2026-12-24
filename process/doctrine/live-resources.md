@@ -99,7 +99,7 @@ So the pattern is **two fences**:
 
 - **Fence 1 — selection.** By default the destructive tests are not selected. Clearing this is a
   normal, sometimes legitimate act (a full inventory of what exists, an artifact regeneration).
-- **Fence 2 — consent, at the ring itself.** The harness **refuses to execute** any
+- **Fence 2 — consent, at the destructive tests themselves.** The harness **refuses to execute** any
   destructive-marked test unless the run carries an explicit authorization, whatever the
   selection state. Not a warning. A refusal, with a **loud, named skip** that says which variable
   is missing.
@@ -118,7 +118,7 @@ The consent variable's value is **the id of the issue that authorized the work**
 - **Unset ⇒ loud skip** naming the variable. **Set to something that is not an issue id ⇒ loud
   skip saying so.** Never a silent run, and never a silent pass either.
 - **Nothing auto-sets it.** Add the line to `.env.example` **commented out**, so a fresh
-  clone's setup leaves the ring unarmed. A default-armed fence is not a fence.
+  clone's setup leaves them unarmed. A default-armed fence is not a fence.
 - **The echo is a recorded claim, not a permission check.** There is no allow-list of ids; the
   authority is the PM's word in the named issue file, and the reviewer reads both. What the
   variable buys is that the authorization becomes **part of the transcript** — the command that
@@ -149,7 +149,7 @@ was never written for the suite.
 state that destructive work would move:
 
 - the **hash and byte size** of the resource ledger, plus the per-class row counts;
-- the tree, the board, and the remote (the rest of the between-leg belt — see
+- the tree, the board, and the remote (the rest of the checks between legs — see
   [`orchestration.md`](orchestration.md)).
 
 Any movement outside a leg that **declared** live work is a breach: stop the leg, quarantine,
@@ -252,7 +252,7 @@ mechanism is owed.
 
 **Verify a fence in the condition its own tests cannot reach.** A safety fence's test suite
 usually cannot arrange the dangerous state (real credentials present, authorization absent) — so
-the conductor arranges it by hand, once: plant an inert destructive-marked case in a brand-new
+the orchestrator arranges it by hand, once: plant an inert destructive-marked case in a brand-new
 file with no registration anywhere, run with credentials available and the consent variable
 unset, and confirm the **loud skip naming the variable** plus an **unmoved ledger**. A fence
 tested only where it is easy to test is a fence of unknown strength.
@@ -333,7 +333,7 @@ A probe whose method writes (anything but GET or HEAD) also falls under the cons
 8. **The orphan enumerator** — what it is called, what it probes, and its cost model (how long a
    full sweep takes, and how that scales with ledger size, because a sweep nobody can afford is a
    sweep nobody runs). `<fill-in>`
-9. **The belt reading** — the exact commands that read the ledger hash and row counts between
+9. **The reading between legs** — the exact commands that read the ledger hash and row counts between
    legs. `<fill-in>`
 10. **Who authorizes** a budget and a destructive run in this project (which role, recorded
     where). `<fill-in>`

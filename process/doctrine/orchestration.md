@@ -5,7 +5,7 @@
 
 **This sheet is the rationale; the role docs are the enforcement.** The binding statements live in
 [`../../.claude/roles/orchestrator.md`](../../.claude/roles/orchestrator.md) (the runner's
-contract: the pause law, the between-leg belt, the run-plan gates) and
+contract: the pause law, the checks between legs, the run-plan gates) and
 [`../../.claude/roles/architect.md`](../../.claude/roles/architect.md) (the seat's contract: which
 delegation pattern to use, and the duty to verify independently). When this sheet and a role doc
 appear to differ, **the role doc binds** and the difference is a defect in this sheet.
@@ -100,7 +100,7 @@ re-checked between issues.
   gate transcript is unverified and gets re-measured by the runner. A leg's report types each
   claim as observed, inferred or not checked, and only an observed claim reaches a verdict
   ([`../MANUAL.md`](../MANUAL.md) § The leg-report contract). This is the cheap half of the
-  between-leg belt; the rest is in
+  checks between legs; the rest is in
   [`live-resources.md`](live-resources.md) § A.5 and the orchestrator role doc.
 
 ### A.5 — The pause law: a closed list of stops, and everything else parks and passes
@@ -194,8 +194,8 @@ Re-summarizing an incident is how details are lost.
 
 ### A.8 — The cycle: mint → verify → pack → launch → run → report → stamp → batch
 
-1. **Mint.** Issues are written with acceptance criteria by whoever owns scope, against a charter
-   and a plan of record.
+1. **Mint.** Issues are written with acceptance criteria by whoever owns scope, against the page
+   that says what the run is for and a plan of record.
 2. **Verify the mint.** The seat re-derives the load-bearing figures **from the tree** before the
    pack cites them — signatures, paths, counts, sizes. A stale baseline in a pack becomes a
    runner's false failure, and the most common mint defect is a number copied from an audit that
@@ -204,7 +204,7 @@ Re-summarizing an incident is how details are lost.
 3. **Pack.** The seat authors the pack: order with reasons, per-issue rigor lines, standing facts,
    hazards, the report's name and its run-specific deliverables.
 4. **Launch.** A fresh instance is started on the pack.
-5. **Run.** Serial legs, the belt between them, park-and-pass, the report kept current.
+5. **Run.** Serial legs, the checks between them, park-and-pass, the report kept current.
 6. **Report and stamp.** The report lands; the pack is stamped **SPENT against it by name in the
    same commit**; any mid-run document is stamped superseded; new documents are indexed.
 7. **Batch.** The seat answers the decisions, verifies independently, and folds what was learned
@@ -231,7 +231,7 @@ miss, and a rule whose reason is a documented incident survives its author.
    what prompt). `<fill-in>`
 2. **Where packs and reports live** (the directory, the naming convention, and the index they must
    be registered in). `<fill-in>`
-3. **This project's between-leg belt**, as exact commands. `<fill-in>`
+3. **This project's checks between legs**, as exact commands. `<fill-in>`
 4. **The provisioning ladder and the escalation mechanism** this harness actually has — see
    [`model-provisioning.md`](model-provisioning.md) § B.2 *Your project's ladder*. `<fill-in>`
 5. **Who may authorize a fix round beyond the budget**, and how it is recorded (the budget is
