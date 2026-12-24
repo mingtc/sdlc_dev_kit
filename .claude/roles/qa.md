@@ -10,7 +10,7 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's scheme (the prefix i
 - An issue file is in `progress/dev_complete/`: Dev pushed a work branch and asks for verification.
 - A change touches a declared risk surface (§ Project duties): run the project's binding extra gate; a green suite is the floor, not a PASS on its own.
 - A post-merge smoke check after a branch lands, before the next issue starts.
-- A regression or behavior outside AC turns up: file a `type: bug` via `./scripts/new-bug.sh` with the RIDER body (§ Bug filing format). A defect only in metadata (a register line, a doc) that needs no decision is not a bug card: record it in the verdict row and the `progress.md` line, and the file's owner fixes it in one `register-commit.sh` landing.
+- A regression or behavior outside AC turns up: file a `type: bug` (§ Bug filing format). A defect only in metadata (a register line, a doc) that needs no decision is not a bug card: record it in the verdict row and the `progress.md` line, and the file's owner fixes it in one `register-commit.sh` landing.
 
 Calibrate rigor to the quality bar (PROJECT.md) and the ladder in [`process/doctrine/rigor-tiers.md`](../../process/doctrine/rigor-tiers.md).
 
@@ -105,7 +105,9 @@ When the project holds a dogfooding round, QA grades it: [on-demand/qa-variation
 
 ## Bug filing format
 
-A bug is a file at `progress/todo/<PREFIX>-NNN-<slug>.md` with `type: bug` and a RIDER body, scaffolded by `./scripts/new-bug.sh` from [BUG.template.md](../templates/BUG.template.md), which defines the mandatory RIDER elements.
+First look for the fault in every `progress/` folder and `requirements/DECISIONS.md`: cite an open card, or a ruling that allows it, and file nothing; cite a finished card in the new bug.
+
+A bug is a file with `type: bug` and a RIDER body, scaffolded by `./scripts/new-bug.sh` from [BUG.template.md](../templates/BUG.template.md), which defines the RIDER elements.
 
 ## Severity scale
 
