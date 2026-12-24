@@ -566,8 +566,9 @@ NR_ROWS
 # =============================================================================
 # CASE — A CARD READ THAT FAILED INSIDE THE LANDING'S BOARD-PROPERTY CHECK IS board-property-unreadable.
 # check-board.sh records a failed card read (kit_card_field / kit_card_list, whose awk exited 2) and says
-# DID NOT RUN; the landing must refuse the same way, not read an empty id and pass. One awk shim per
-# reader exits 2 for that reader's own program, and only on a file under the check's scratch tree
+# DID NOT RUN; the landing must refuse the same way, not read an empty id and pass. The reader of many cards
+# hands a failed read to those two, so a shim that broke only one of the two ways would be answered by the other. One awk shim per
+# reader exits 2 for that reader's own program and for the reader of many, by a line both hold, and only on a file under the check's scratch tree
 # (board-props.*), so nothing else in the landing fails. (control) no shim: lands. (field) the field
 # reader fails; (list) the list reader fails: each refuses board-property-unreadable.
 # =============================================================================
@@ -593,17 +594,17 @@ case_landing_refuses_a_card_read_that_failed_in_the_board_property_check() {
 
   _bpf_expect_landed "(control) no shim" "$idc" control "d i l" "p r q"
 
-  _nr_shim_awk_scratch "$SB_TMP/shim-field" 'exit !found'
+  _nr_shim_awk_scratch "$SB_TMP/shim-field" 'n++; next }'
   PATH="$SB_TMP/shim-field:$oldp"
   _bpf_expect_refused "(field) kit_card_field's awk exited 2 inside the check" "$idf" field board-property-unreadable "board-property check could not read"
   PATH="$oldp"
 
-  _nr_shim_awk_scratch "$SB_TMP/shim-list" 'inlist = 1'
+  _nr_shim_awk_scratch "$SB_TMP/shim-list" 'm = split(line, p,'
   PATH="$SB_TMP/shim-list:$oldp"
   _bpf_expect_refused "(list) kit_card_list's awk exited 2 inside the check" "$idl" list board-property-unreadable "board-property check could not read"
   PATH="$oldp"
   # (new) the read fails only on the one card this branch adds: the refusal is the new side's, and says so
-  _nr_shim_awk_scratch "$SB_TMP/shim-new" 'exit !found' "$SB_PREFIX-935-extra"
+  _nr_shim_awk_scratch "$SB_TMP/shim-new" 'n++; next }' "$SB_PREFIX-935-extra"
   PATH="$SB_TMP/shim-new:$oldp"
   _bpf_expect_refused "(new) kit_card_field's awk exited 2 on a card the branch adds" "$idn" newcard board-property-unreadable "board-property check could not read"
   PATH="$oldp"
