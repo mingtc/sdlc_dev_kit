@@ -836,7 +836,9 @@ case_ship_state() {
   if [ -f "$rr" ]; then
     _ship_array_empty "$rr" VERSION_FILES
     _ship_array_empty "$rr" PREFLIGHT_GATES
-    _ship_array_empty "$rr" RELEASE_DOCS
+    # The one record that ships filled: the notes a project's users read, written before a version is cut.
+    [ "$(_neu_array_records "$rr" RELEASE_DOCS)" -eq 1 ] || cf "release.sh: RELEASE_DOCS does not ship with its one record"
+    grep -q '^  "RELEASE_NOTES\.md|.*process/templates/RELEASE-NOTES\.template\.md' "$rr" || cf "release.sh: RELEASE_DOCS does not ship the RELEASE_NOTES.md record that names its template"
     _ship_array_empty "$rr" DIST_DOCS
     # Publishing OFF by default is the one that can do outward-facing damage if it
     # ships wrong, so it is asserted by value and not merely by presence.
@@ -893,7 +895,7 @@ case_ship_state() {
       || cf ".claude/templates/ISSUE.template.md does not ship the prefix placeholder '$KIT_PREFIX_PLACEHOLDER' — the templates ship a stamped token, and every sandbox would then inherit it"
   fi
 
-  finish "ship state: the kit ships an empty gate table and guard floor, empty release seams, RELEASE_PUBLISH=false, the neutral config.sh seam values the neutralizer resets to, the prefix PLACEHOLDER in the shipped ISSUE template, and the shipped ROLE_PREFIXES the neutralizer declares"
+  finish "ship state: the kit ships an empty gate table and guard floor, empty release seams but for the RELEASE_NOTES.md record, RELEASE_PUBLISH=false, the neutral config.sh seam values the neutralizer resets to, the prefix PLACEHOLDER in the shipped ISSUE template, and the shipped ROLE_PREFIXES the neutralizer declares"
 }
 
 # =============================================================================

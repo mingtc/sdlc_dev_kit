@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KIT-CLASS: MIXED — kit SHAPE (preflight → bump seam → annotated tag → push → optional publish); PROJECT version files, build command and policy (the config block below, shipped EMPTY). See process/EXTRACTION.md.
+# KIT-CLASS: MIXED — kit SHAPE (preflight → bump seam → annotated tag → push → optional publish); PROJECT version files, build command and policy (the config block below, shipped EMPTY but for the RELEASE_NOTES.md record). See process/EXTRACTION.md.
 # scripts/release.sh — cut a release: preflight gates → version bump → annotated tag → push.
 #
 # A release is cut DELIBERATELY, LOCALLY, and with pure git — forge-agnostic, no
@@ -29,7 +29,7 @@
 #     3. ./scripts/verify.sh is green                          (gate b)
 #     4. every gate declared in PREFLIGHT_GATES passes         (gate c; project-declared)
 #     5. ./scripts/check-board.sh reports a clean board        (gate d)
-#     6. EVERY document in RELEASE_DOCS has a "## [X.Y.Z]" section  (gate e)
+#     6. EVERY document in RELEASE_DOCS has a "## [X.Y.Z]" section with more in it than headings  (gate e)
 #        — one INDEPENDENT arm per document, each with its OWN refusal naming its
 #          own file and what to write. A shared message leaves the author guessing
 #          which file is missing a section; fail-fast, first-declared first.
@@ -55,6 +55,8 @@
 #        after BOTH pushes above succeed, so a publish failure can never make a
 #        completed release look failed. A failure there prints that the RELEASE
 #        SUCCEEDED, never rolls back the tag, and names `--publish-only` as the retry.
+#    13. PRINT the release page's title and text, ready to paste; --dry-run prints them too. No forge
+#        tool is called: where the project has a releases page, a person or an agent puts them there.
 #
 # TEST SEAMS (the self-test's, scripts/test/cases/release.sh; leave unset in real use):
 #   RELEASE_TEST_ALLOW_STUB=1  THE MARKER THE TWO GATE-STUBBING SEAMS BELOW REQUIRE.
@@ -160,11 +162,15 @@ PREFLIGHT_GATES=(
 # "<path>|<what to write when it is missing>". The second field becomes part of
 # that document's OWN refusal message, so make it an instruction, not a label.
 #
-# A WORKED EXAMPLE — two documents, on purpose:
-#   "CHANGELOG.md|the internal engineering log: issue ids, refactor passes, test-count movements"
-#   "RELEASE_NOTES.md|the consumer-facing, filtered notes (four fixed subsections; the relevance filter is stated in that file's own header)"
+# SHIPPED WITH ONE: the notes the project's users read, whose shape and rules are the template's. The
+# CHANGELOG.md record is optional, for a project that keeps a technical log for its builders: remove its "#".
 # One arm each: a document without a gate arm of its own stops being maintained.
+#
+# THE RELEASE PAGE printed at the end is copied from the first document here whose name does not begin with
+# CHANGELOG, or from the first when all do.
 RELEASE_DOCS=(
+  "RELEASE_NOTES.md|say in plain words what a user will notice in this version and what they must do; process/templates/RELEASE-NOTES.template.md is the file to start from and says how"
+  # "CHANGELOG.md|list every technical change, with its ids"
 )
 
 # ── THE DISTRIBUTION BRANCH (step 12) — OFF by default. ──────────────────────
@@ -839,6 +845,35 @@ fi
 [ -z "${RELEASE_BOARD_CMD:-}" ] || echo "[d] board-drift: STUB — a test-only command ran in its place; nothing was measured."
 
 # ── Preflight 6 (gate e): every declared release document covers this version. ─
+# The section's lines under its heading, HTML comments left out: what gate (e) counts and the release page copies.
+# A comment is one that OPENS its line, as Markdown reads it, so a `<!--` quoted inside a sentence hides nothing.
+# The section ends at the next `## [` heading, or at one that opens with X.Y.Z or vX.Y.Z, the older versions of a
+# file that does not bracket them. Inside a code block nothing is a comment or a heading, but for `## [` and a digit:
+# that ends the section there too (a page that quotes one is cut short), so a block never closed cannot run on.
+_doc_section() {  # <document>
+  # FOUR BACKSLASHES, as in gate (f): with two, awk receives `^## [1.1.0]`, a CHARACTER
+  # CLASS, the heading never matches, and this gate refuses every release.
+  # LC_ALL=C: a byte that is no UTF-8 stops some awks.
+  LC_ALL=C awk -v num_re="^## \\\\[$NUM_RE\\\\]" '
+    { sub(/\r$/, "") }
+    inside && fence != "" && !/^## \[[0-9]/ {
+      print; t = $0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", t)
+      if (index(t, fence) == 1 && (t ~ /^`+$/ || t ~ /^~+$/)) fence = ""
+      next
+    }
+    !hidden && /^## \[/ { if (inside) exit; if ($0 ~ num_re) { inside = 1; next } }
+    !inside { next }
+    !hidden && /^##[[:space:]]+[Vv]?[0-9]+\.[0-9]+\.[0-9]+/ { exit }
+    !hidden && /^[[:space:]]*(([-*+]|[0-9]+[.)])[[:space:]]+)*(```+[^`]*|~~~+.*)$/ { match($0, /```+|~~~+/); fence = substr($0, RSTART, RLENGTH) }
+    !hidden && /^[[:space:]]*<!--/ { hidden = 1 }
+    hidden {
+      if (!(i = index($0, "-->"))) next
+      hidden = 0; $0 = substr($0, i + 3)
+      if ($0 ~ /^[[:space:]]*$/) next
+    }
+    { print }
+  ' "$REPO_ROOT/$1" 2>/dev/null
+}
 if [ "${#RELEASE_DOCS[@]}" -eq 0 ]; then
   echo "[e] RELEASE_DOCS is empty — no release document is gated. (Declare them in the"
   echo "    config block; a consumer-facing notes file that nothing enforces stops being"
@@ -852,23 +887,25 @@ for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
       "Next: rewrite the record in the config block as \"<path>|<what to write>\"."
   fi
   echo "[e] $doc has a ## [$NUM] section..."
-  if ! grep -qE "^## \[$NUM_RE\]" "$REPO_ROOT/$doc" 2>/dev/null; then
+  if ! LC_ALL=C grep -qE "^## \[$NUM_RE\]" "$REPO_ROOT/$doc" 2>/dev/null; then
+    _doc_why="has no '## [$NUM]' section"; _doc_do="add"; _doc_else=""
+    [ -f "$REPO_ROOT/$doc" ] || { _doc_why="does not exist, so it has no '## [$NUM]' section"
+                                  _doc_do="create the file and add"
+                                  _doc_else=" If you keep these notes in another file, name that file in RELEASE_DOCS, in this script's config block; if this project wants no such notes, delete that row there."; }
     kit_refuse 1 release-doc-section-missing \
-      "release.sh: $doc has no '## [$NUM]' section — refusing to tag an undocumented version." \
-      "Next: write it: ${what}. Then re-run."
+      "release.sh: $doc $_doc_why — refusing to tag an undocumented version." \
+      "Next: $_doc_do the heading '## [$NUM] — $(date +%Y-%m-%d)' (the day you cut) above any older version's. Under it, ${what}. Commit and push it, then re-run.$_doc_else"
   fi
-  # AND THE SECTION HAS CONTENT: a heading over a placeholder, a TODO or nothing is refused.
+  # AND THE SECTION HAS CONTENT: a heading over a placeholder, a TODO, other headings or nothing is refused.
   # Placeholders are recognised by shape (<angle brackets>, EXTRACTION.md's blanks convention).
   # Whether the notes are TRUE is not gateable; that is a human pass before the cut.
-  doc_body="$(awk -v num_re="^## \\\\[$NUM_RE\\\\]" '
-    # FOUR BACKSLASHES, as in gate (f): with two, awk receives `^## [1.1.0]`, a CHARACTER
-    # CLASS, the heading never matches, and this gate refuses every release.
-    BEGIN { inside = 0; n = 0 }
-    /^## \[/ { if (inside) exit; if ($0 ~ num_re) { inside = 1; next } }
-    inside {
+  doc_body="$(_doc_section "$doc" | LC_ALL=C awk '
+    {
       line = $0
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
       if (line == "") next
+      if (line ~ /^#+([[:space:]]|$)/) next   # a heading: what stands under it is the content
+      if (line ~ /^(---+|\*\*\*+|___+)$/) next   # a rule between two versions
       if (line ~ /^<.*>$/) next              # an angle-bracket placeholder
       if (line ~ /^[-*+][[:space:]]*$/) next # an empty bullet
       if (line ~ /^[-*+][[:space:]]*<.*>$/) next
@@ -876,11 +913,11 @@ for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
       n++
     }
     END { print n+0 }
-  ' "$REPO_ROOT/$doc" 2>/dev/null)"
+  ')"
   if [ "${doc_body:-0}" -eq 0 ]; then
     kit_refuse 1 release-doc-section-empty \
-      "release.sh: ${doc}'s '## [$NUM]' section is EMPTY — a heading with no content under it, or only placeholders. The heading being there is not the notes being there." \
-      "Next: write it: ${what}. Then re-run."
+      "release.sh: ${doc}'s '## [$NUM]' section is EMPTY — nothing stands under it but headings or placeholders. The heading being there is not the notes being there." \
+      "Next: under that heading, ${what}. For a tiny release one sentence, with no other heading, is enough. Commit and push it, then re-run."
   fi
 done
 
@@ -892,7 +929,7 @@ done
 for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
   doc="${rec%%|*}"
   echo "[f] ${doc}'s [$NUM] header date is not older than its own content..."
-  verdict="$(awk -v num_re="^## \\\\[$NUM_RE\\\\]" '
+  verdict="$(LC_ALL=C awk -v num_re="^## \\\\[$NUM_RE\\\\]" '
     BEGIN { inside = 0; header = ""; newest = "" }
     /^## \[/ {
       if (inside) { exit }
@@ -929,6 +966,48 @@ for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
       "Next: the section DATE is the CUTTER'S: set the header to the day you cut (at least $newest_date), then re-run."
   fi
 done
+
+# ── THE RELEASE PAGE, read here so that nothing after the push can fail on it. ──
+PAGE_DOC=""; PAGE_TITLE=""; PAGE_TEXT=""
+for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
+  doc="${rec%%|*}"
+  [ -n "$PAGE_DOC" ] || PAGE_DOC="$doc"
+  case "${doc##*/}" in [Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg]*) : ;; *) PAGE_DOC="$doc"; break ;; esac
+done
+if [ -n "$PAGE_DOC" ]; then
+  _pg_date="$(LC_ALL=C grep -m1 -E "^## \[$NUM_RE\]" "$REPO_ROOT/$PAGE_DOC" | LC_ALL=C grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | awk -F- '
+    { split("January February March April May June July August September October November December", m, " ")
+      if (NR == 1) { if (($2 + 0) in m) print $3 + 0, m[$2 + 0], $1; else print $0 } }')"
+  PAGE_TITLE="$TAG ($_pg_date)"
+  PAGE_TEXT="$(_doc_section "$PAGE_DOC" | LC_ALL=C awk 'NF { on = 1 } on')"   # $( ) drops the blank lines after it
+  # A line that is one <blank of several words>, outside a code block: a link or an HTML tag has no such shape.
+  _pg_blank="$(printf '%s\n' "$PAGE_TEXT" | LC_ALL=C awk '
+    /^[[:space:]]*(([-*+]|[0-9]+[.)])[[:space:]]+)*(```|~~~)/ { code = !code }
+    code || found { next }
+    { gsub(/^[[:space:]]+|[[:space:]]+$/, "") }
+    /^([-*+] +)?<[A-Za-z][^<>=\/]* [^<>=]*[^<>=\/]>$/ && !/<details / { print; found = 1 }')"
+  [ -z "$_pg_blank" ] || echo "⚠ $PAGE_DOC still has a blank to fill in: $_pg_blank. This does not stop the release."
+fi
+print_release_page() {
+  [ -n "$PAGE_DOC" ] || return 0
+  echo
+  echo "── the release page: where the project has a releases page, paste this there (copied from $PAGE_DOC)"
+  printf 'Title: %s\n\n%s\n' "$PAGE_TITLE" "$PAGE_TEXT"
+  echo "── end of the release page"
+}
+# README.md's "What's new" names the newest version. A README is the project's own, so this warns and never refuses.
+if [ -f "$REPO_ROOT/README.md" ]; then
+  _rm_old="$(LC_ALL=C awk -v num="$NUM" '
+    /^#+[[:space:]]/ {
+      match($0, /^#+/); if (on && RLENGTH <= on) exit
+      if (!on && tolower($0) ~ /what[^a-z]+s new/) on = RLENGTH
+    }
+    on { while (match($0, /[0-9]+\.[0-9]+\.[0-9]+/)) { v = substr($0, RSTART, RLENGTH); $0 = substr($0, RSTART + RLENGTH)
+           if (v == num) same = 1; else if (first == "") first = v } }
+    END { if (!same) print first }
+  ' "$REPO_ROOT/README.md")"
+  [ -z "$_rm_old" ] || echo "⚠ README.md's \"What's new\" names $_rm_old, not $NUM. This does not stop the release: correct it in a commit, before the cut or after it."
+fi
 
 # ── Preflight 8 (gate g): WHAT LEAVES THE BUILDING. ──────────────────────────
 # Runs BEFORE any mutation, against the state the ritual WILL produce (the bump is simulated):
@@ -1032,6 +1111,7 @@ if [ "$DRY_RUN" = "true" ]; then
   echo "(dry run) would: bump ${#VERSION_FILES[@]} version file(s) → $NUM, commit as"
   echo "          '[$ROLE] release: $TAG …', tag $TAG (annotated), push to $REMOTE."
   [ "$RELEASE_PUBLISH" = "true" ] && echo "          …then publish the $DIST_BRANCH branch."
+  print_release_page
   echo "(dry run — nothing was changed.)"
   exit 0
 fi
@@ -1223,4 +1303,5 @@ fi
 
 echo
 echo "✓ Cut $TAG: version $NUM committed on $DEFAULT_BRANCH, annotated tag pushed to $REMOTE."
+print_release_page
 exit 0
