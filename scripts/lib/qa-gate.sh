@@ -352,7 +352,7 @@ _qav_ac_bullet_read() {
       !on { if (match($0, start)) { on = 1; t = substr($0, RLENGTH + 1); ln = NR; quoted = /^>/ }; next }
       over { next }
       s ~ /^[ \t]*$/ { gap = 1; next }
-      s !~ /^[ \t]/ && (gap || s ~ /^([-*+]([ \t]|$)|1[.)]([ \t]|$)|[0-9]+[.)] \[|[#>]|```|~~~)/ ) { over = 1; next }
+      s !~ /^[ \t]/ && (gap || s ~ /^([-*+]([ \t]|$)|1[.)]([ \t]|$)|[0-9]+[.)] \[|[#>]|```|~~~)/) { over = 1; next }
       { t = t " " $0; ln = ln " " NR; gap = 0 }
       END { if (on) print (ENVIRON["KAB_MODE"] == "lines" ? ln : t) }' \
     | tr -s '[:space:]' ' ' | sed -E 's/^ //; s/ $//'
