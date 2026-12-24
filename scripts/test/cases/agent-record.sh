@@ -1368,6 +1368,7 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
   [ "$AG_RC" -eq 1 ] || cf "(iii) one session behind a code commit and a verdict with git records alone: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"Claude hooks are wired here"*"carry no Claude record: "*"${code:0:9}"*) : ;;
     *) cf "(iii) a wired project's git-record Next does not say so and name the code commit with no Claude record: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"Next:"*"a session started outside the project's folder or before the hooks were wired"*"Start the fresh session in the project's folder"*) : ;; *) cf "(iii) the Next does not name a session started in another folder, nor say where to start the fresh one" ;; esac
   case "$AG_OUT" in *"agent-setup.sh"*) cf "(iii) a wired project is told to wire the Claude hooks" ;; esac
   teardown
   finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants and every commit it claimed, and a wired project's git-record refusal names the commit with no Claude record instead of telling it to wire the hooks"

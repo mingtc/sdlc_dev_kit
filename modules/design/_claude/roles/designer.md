@@ -102,7 +102,7 @@ differs from it is found by you.
 | 409, a `changed` entry with `wouldOverwrite: true` | that file moved since `V` | pull it (`/design-pull`), redo your change on what it holds, send with the new `version` |
 | 409, `changed` with no `wouldOverwrite` | others moved; yours did not | list again, check that the files you send are unchanged, send the same set with the new `version` |
 | 409, `liveEntry: "page"` | a person saved on the page | pull and show them first (step 3) |
-| Success with `warnings` | the version before yours was a page save and you replaced a file in it | compare each named file's listed sha with the manifest's canvas sha: equal, the edit was pulled and your change sits on it, so tell the human, restore nothing and read back; otherwise **stop and tell the human which files**, restoring from your pull only if it holds their bytes (the tool will not copy them back from an earlier version) |
+| Success with `warnings` | the version before yours was a page save and you replaced a file in it | compare each named file's listed sha with the manifest's canvas sha: equal (the edit was pulled and your change sits on it), or a file the human named to restore: tell the human, restore nothing and read back; otherwise **stop and tell the human which files**, restoring from your pull only if it holds their bytes (the tool will not copy them back from an earlier version) |
 | Third refusal | | tell the human and stop |
 
 **Never resend your bytes with `live` over a file the 409 marks `wouldOverwrite`, or after `liveEntry: "page"`:** that publish
@@ -174,7 +174,7 @@ in a scratch directory: the next round regenerates from it, not from memory. Not
   `continues_reply_id`; an automatic reply is an acknowledgement, not the change.
 - `resolve_comment` after the change is published and read back. Both work unasked only on an artifact nobody else can open; on a
   shared one use `reply_shared_comment` and the user resolves.
-- Commit the sent threads in `COMMENTS.md`, which then holds only those; the `thread` column holds the thread's id, so a pull updates a thread it has and does not log it twice.
+- Commit the sent threads in `COMMENTS.md`, which holds those and what the human asked for in conversation (`thread` = `none`); the `thread` column holds the thread's id, so a pull updates a thread it has and does not log it twice.
 - **A comment an owner sent to Claude is the go-ahead for the change it asks.** Pull, make the change, publish, read back, reply and
   resolve without asking in the terminal; taking in the page edits a person made in the same pull is part of it. **Ask in the terminal
   first, and wait, when the change** (1) would send an approved row back to review (a `STALE-APPROVAL` line from the link check run over

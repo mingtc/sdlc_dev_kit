@@ -111,7 +111,9 @@ whole payload.
   branch that keeps it and the prune that drops it, and prune nothing: which of the two is the operator's act.
   *Why:* the registration is that commit's only reference.
 - Another worktree of the repository was deleted by hand inside the project folder ⇒ drop its registration alone, so its
-  branch is free, unless no ref holds its HEAD. No other registration goes: a renamed project's can still be repaired.
+  branch is free, unless no ref holds its HEAD. No other registration goes while the auxiliary checkout is sound: a renamed
+  project's can still be repaired. A landing, once it has landed, prunes every registration whose folder is gone, because a
+  worktree deleted outside the project folder would keep the landed branch.
 - The auxiliary checkout holds commits not on the published trunk ⇒ refuse, naming each with its
   author and subject. There is no opt-out: discarding a commit is a deliberate hand command. The
   `Next:` says that publishing puts every one of them on the trunk unchecked, that it is the operator's
@@ -229,7 +231,9 @@ other sheet carries them.
   checkout (a hand-made direct-to-trunk commit), under the same contract.
 - `scripts/lib/hold-output.sh` — KIT-CLASS: KIT. `kwt_hold_output`: keeps a script's stdout and stderr
   writable after its reader has closed the pipe (`op | head -1`), so the op is not stopped between
-  its commit and its push. Sourced by the worktree library; `scripts/release.sh` sources it too.
+  its commit and its push. Sourced by the worktree library; `scripts/release.sh` sources it too, and so do
+  the reports `check-board.sh`, `read-verdict.sh` and `pack.sh list`, which otherwise print a write error for
+  each line after the reader has gone.
 - The trunk-confirmation invariant in § 2 is a standing finding in
   [`../EXTRACTION.md`](../EXTRACTION.md) § 2: a resolution chain that ends in a hard-coded name
   can only guess (it warns, but cannot know it is right), so the **initializer** confirms the trunk up front.

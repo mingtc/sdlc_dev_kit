@@ -32,7 +32,7 @@ Starts from a `type: refactor` issue in `progress/todo/` (created by the Refacto
 | Multiple moves in one commit | Allowed (within a single AC slice) | **Forbidden.** Each Fowler primitive is its own commit. Horizontal sweeps may group commits by directory or rule application but never mix primitives. |
 | Verification | [verification-before-completion] on AC | Same skill, different assertion: **every behavior in "Behaviors Preserved" still passes** + the full gate runner green + **no behavior outside "Intentionally unconstrained" has observably changed**. |
 | Done bar | All AC pass | All Behaviors Preserved still pass + Move Sequence executed (no skipped moves without a `progress.md` deviation note) + no public surface changed beyond what's listed in Migration Plan. |
-| Handoff notes | Standard | Fill in the card's existing `## Behaviors Preserved` (do not add a second one) with each behavior's verifying test, and add a `## Commit-by-Move log` listing each Fowler primitive and its commit SHA. |
+| Handoff notes | Standard | Leave `## Behaviors Preserved` as written (its text is frozen once the card leaves `todo/`). Add a `## Commit-by-Move log`: each Fowler primitive and its commit SHA, then each B id and its verifying test. |
 
 ### Disagreeing with the plan
 
@@ -70,7 +70,7 @@ Seated: use a worktree for a new feature or chore, a multi-file bug fix, a multi
 
 ## Minting a follow-up
 
-Seated: from the primary checkout on the trunk (not your worktree or work branch), `git pull --ff-only` (`next-id.sh` reads the trunk only as last fetched), then `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ...`, and land the new `progress/todo/` card with `./scripts/register-commit.sh`. Reference it from the current issue's "Out of Scope" and `progress.md`; stay on the current ticket.
+Seated: look for an earlier card or ruling first ([pm.md](../pm.md) § Workflow). Then, from the primary checkout on the trunk (not your worktree or work branch), `git pull --ff-only` (`next-id.sh` reads the trunk only as last fetched), then `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ...`, and land the new `progress/todo/` card with `./scripts/register-commit.sh`. Reference it from the current issue's "Out of Scope" and `progress.md`; stay on the current ticket.
 
 ## Subagent strategy
 

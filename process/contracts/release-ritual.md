@@ -56,7 +56,9 @@ rather than deleting the row, so the decision is visible.
 
 - **Where a slate was minted from findings, the pre-cut sweep is a REQUIRED STEP of this ritual,
   with a NAMED OWNER, and it runs before the version is written.** The sweep reads the project's
-  declared consumer-facing surfaces; it is not the periodic hygiene cadence, which is advisory.
+  declared consumer-facing surfaces; it is not the hygiene pass of
+  [`../hygiene-checklist.md`](../hygiene-checklist.md), which is advisory and is run earlier, while
+  there is still time to fix what it finds.
   **Required step, not an automated check — and the distinction is deliberate, not a hedge.** This
   sheet requires that the sweep HAVE RUN and that its owner be named; it does **not** require a
   script arm that decides it. [`../hygiene-checklist.md`](../hygiene-checklist.md) says why
@@ -70,7 +72,7 @@ rather than deleting the row, so the decision is visible.
   touched. The sweep is the only instrument that finds a false claim in a file nobody edited, and a
   ritual that does not name it leaves the one check that catches that class to whoever remembers.
   **Naming an owner is part of the invariant:** an unowned checklist item is the thing that is
-  skipped when the cut is late. *(The shapes and the sweep's own definition are in
+  skipped when the cut is late. *(The sweep's own definition is in
   [`../hygiene-checklist.md`](../hygiene-checklist.md); this sheet only requires that the ritual
   run it and say who owns it.)*
 

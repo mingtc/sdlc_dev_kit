@@ -105,8 +105,9 @@ and the pre-commit guard refuses a commit without it.
 > `none — operator override: <reason>`. The gate asks **that a hat is declared, never which**: the
 > `require-role` hook allows any mutation once the file holds a non-blank character (an empty or
 > whitespace-only file declares nothing, and the commit guard refuses it too), and the line's job is to tell
-> the next reader (and you, an hour later) which hat is on. The one comparison made is a warning:
-> `commit-msg` prints one when a subject's role tag differs from the file's first word, and commits anyway. Where the hooks are on
+> the next reader (and you, an hour later) which hat is on. A commit only
+> warns (`commit-msg`, when a subject's role tag differs from the file's first word); a landing refuses a verdict the
+> session's own thread committed under another hat than the landing's. Where the hooks are on
 > (the agent's hook file wires `scripts/hooks/`), the `session-start` hook **deletes the file when a new session
 > starts** (a startup, a clear, a fork, or a start it cannot identify), so each session re-confirms its hat rather than
 > inheriting the last one's; a resume or a compaction is the same session, and the file stays. The file is one per
@@ -245,7 +246,7 @@ version control by the initializer, not left for each actor to discover
 - If `check-board.sh` arm `[c]` reports `progress.md` over its rotation threshold, rotate it with
   `./scripts/archive-progress.sh --milestone <name> --keep-last <N> --apply` (without `--apply` it previews; `--help` has the other knife):
   whoever's close sees it over does it. The hygiene pass
-  ([`hygiene-checklist.md`](hygiene-checklist.md)) is the PM's, at the pre-cut sweep's cadence.
+  ([`hygiene-checklist.md`](hygiene-checklist.md)) is the PM's, run by hand and once before a release.
 - **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** answer § Kit feedback's session-close questions (M2) and end your `progress.md` entry with the line it gives; a dispatched leg puts its `kit-finding:` lines there instead (M1).
 
 ## Kanban rules
@@ -335,6 +336,7 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
   reader who opens the PRD sees that a change is filed without knowing to look; commit the PRD with the card. The ticket's
   landing is the commit that edits the PRD, removes the id from `pending_changes:` and adds one line under `## Changes`:
   `- YYYY-MM-DD <ticket-id> <sections>: <what changed>`. The commit is derived from the file's history, never typed.
+  The card itself then closes as § The direct-to-trunk lite variant says.
 - **Changing the PRD and building the change are separate tickets**, because not every change is built at once. A change that
   has landed with no landed ticket checked against it yet is *not yet built*: `check-board.sh` reports that, derived, so
   nothing keeps the list by hand. While a change is filed a `completed` PRD is `approved` again; `superseded_in_part` stays for a
@@ -975,8 +977,8 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`generality.md`](doctrine/generality.md) | **When one consumer's request may become everyone's rule** — the questions asked before a request changes shipped behaviour; the load-bearing one is the **flip-flop test**: *would the opposite request be equally reasonable from a different consumer?* If yes it is a **setting**, answered by a declared seam with a default. § A.6 forbids wiring any of it as a gate. | Here |
 
 Neighbours of the doctrine directory, deliberately outside it:
-[`hygiene-checklist.md`](hygiene-checklist.md) (the shapes a periodic hygiene pass looks for, and
-the instruments that look — **the periodic cadence is advisory; the pre-cut sweep in it is
+[`hygiene-checklist.md`](hygiene-checklist.md) (the hygiene pass, in which four
+readers walk your documents — **advisory; the pre-cut sweep in it is
 MANDATORY when the slate came from a round**), [`GIT-HOSTING.md`](GIT-HOSTING.md) (the
 local-only-to-hosted spectrum), [`UPGRADE-SEAT.md`](UPGRADE-SEAT.md) (the brief for the seat that
 applies a kit upgrade) and [`MODULES.md`](MODULES.md) (what an optional module is, enabling and

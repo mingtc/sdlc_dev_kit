@@ -301,16 +301,15 @@ not a work problem.**
 
 When the route reopens, land deliberately, as its own piece of work:
 
-1. **Execute the whole day locally first** — every squash-merge, in the recorded order, with the
-   quick gate per landing and the full gate at milestones. If something is wrong, you find it
-   with nothing pushed.
-2. **Then push once**, and re-verify: remote trunk equals local head, tags present, board clean.
+1. **Rehearse the whole day in a scratch clone first**: every squash-merge, in the recorded order,
+   with the quick gate per landing and the full gate at milestones, so a fault is found with
+   nothing pushed.
+2. **Then land each with `./scripts/finish-pr.sh`**, in that order (it pushes each), and re-verify: remote trunk equals local head, tags present, board clean.
 3. **Never blind-union a conflict in a source file.** A mechanical union can glue a truncated
    statement together. Rebuild the region from both sides, deliberately.
 4. **Re-derive generated artifacts after each merge, not once at the end** — and if your project
    annotates predicted sizes, note that these predictions **compose additively** across merges,
-   which makes each landing's prediction independently checkable against measurement. Confirmed
-   predictions are the cheapest evidence you will ever collect.
+   which makes each landing's prediction independently checkable against measurement.
 5. **Reconstruct what a rewrite dropped.** A branch that rewrote a shared index file may have
    dropped index entries other branches added. The guard that enforces indexing is the
    reconstruction instrument: run it, and re-insert exactly what it names.

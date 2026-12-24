@@ -2685,7 +2685,6 @@ kit_board_property_check() {
   _bpc_cleanup() {
     git -C "$repo" worktree remove --force "$tree" >/dev/null 2>&1 || true
     rm -rf "$scratch" 2>/dev/null || true
-    git -C "$repo" worktree prune >/dev/null 2>&1 || true
   }
   # An arm that could not read refuses; which side it died on decides who owns the repair.
   _bpc_refuse_dead() {  # <base|new>
@@ -2919,12 +2918,12 @@ kit_card_placeholder_check() {
 
 # ── kit_verdict_code_check <repo> <trunk-rev> <card-id> <card-path> <branch> <tip> <remote> <role> [<unchecked reason>] ──
 #     THE CODE THAT LANDS IS THE CODE THE VERDICT SAW (process/contracts/landing-gate.md § 3 states the rule and its limits). One comparison: the code change the branch makes at its
-#     tip against the one it made when the card's newest verdict was committed, by content. One refusal, qa-verdict-code-changed. Where git does not know what the
+#     tip against the one it made when the card's newest verdict was committed, by content; a commit that only re-points rows is no verdict (_vcc_stated). One refusal, qa-verdict-code-changed. Where git does not know what the
 #     branch held then, it prints UNRUNNABLE and refuses the same way, unless <unchecked reason> is given: KIT_VERDICT_CODE_UNCHECKED_USED is then 1.
 #     Needs lib/agent-record.sh sourced beside this file (its reader of the card's verdict section finds the verdict commit here as it does there) and lib/push-retry.sh (the set-aside command).
 kit_verdict_code_check() {
   local repo="$1" trunk="$2" id="$3" card="$4" branch="$5" tip="$6" remote="$7" role="$8" unchecked="${9:-}"
-  local arr line c new old at="" now by ref r held="" why="" last="" seen="" next name cmd kept _vcc_globs=()
+  local arr line c new old at="" now by ref r held="" why="" last="" seen="" moved="" next name cmd kept _vcc_globs=()
   KIT_VERDICT_CODE_UNCHECKED_USED=""
   for arr in CODE_GLOBS TEST_GLOBS; do
     while IFS= read -r line; do
@@ -2933,12 +2932,15 @@ kit_verdict_code_check() {
     [ ${#_vcc_globs[@]} -gt 0 ] || { echo "VERDICT_CODE_CHECK: did not run — CODE_GLOBS is undeclared or declared empty in scripts/config.sh, so nothing tells code from a record."; return 0; }
   done
 
-  # When: the newest trunk commit that changed the card's section, as kit_agent_landing_check finds it, by its author date (a replay after a lost push race keeps it).
+  # When: the newest trunk commit that changed what the card's section states, by its author date (a replay after a lost push race keeps it). kit_agent_landing_check reads the newest that changed
+  # the section at all; here a row re-pointed after the code moved would make changed code read.
   while IFS= read -r c; do
     [ -n "$c" ] || continue
     new="$(_kit_agent_verdict_section "$repo" "$c" "$id" progress)"
     old="$(_kit_agent_verdict_section "$repo" "$c^" "$id" progress 2>/dev/null || true)"
-    if [ -n "$new" ] && [ "$new" != "$old" ]; then at="$(git -C "$repo" show -s --format=%at "$c")"; break; fi
+    [ -n "$new" ] && [ "$new" != "$old" ] || continue
+    if [ "$(_vcc_stated "$new")" != "$(_vcc_stated "$old")" ]; then at="$(git -C "$repo" show -s --format=%at "$c")"; break; fi
+    moved="; a row re-pointed since (its path, line or quotation) states no new verdict"
   done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)progress/*/${id}-*.md" 2>/dev/null)"
 
   # What the branch held then: the newest entry in this clone's logs of it and of what was last fetched of it, else its newest commit no younger than the verdict. The commits' dates come last and
@@ -2967,7 +2969,7 @@ kit_verdict_code_check() {
     [ -n "$held$why" ] || held="$r"
   done
   if [ -n "$held" ]; then
-    why="when QA's verdict was committed the branch was at ${held:0:9} and made another change to the code"
+    why="when QA's verdict was committed the branch was at ${held:0:9} and made another change to the code$moved"
   else
     if r="$(_vcc_change "$repo" "$trunk" "$tip" "$tip")" && [ "$r" = "$(git -C "$repo" hash-object --stdin < /dev/null)" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes no code path."; return 0; fi
     [ -n "$why" ] || why="git does not know what the branch held when QA's verdict was committed, so a harmless rebase cannot be told from a change"
@@ -2990,7 +2992,12 @@ kit_verdict_code_check() {
     "Error: the code on '$branch' (tip ${tip:0:9}) is not known to be the code QA's verdict on ${id} was given on: $why." \
     "Next: $next
          ./scripts/finish-pr.sh $id" \
-    "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason. NOTHING WAS CHANGED."
+    "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason; where that reason passes AGENT_CHECK too, it names VERDICT_CODE_CHECK. NOTHING WAS CHANGED."
+}
+
+# _vcc_stated <verdict section> — the section without where its evidence stands: each `path:line` and `path:"name"`, each quotation, and the blanks, `;` and `-` that move with them. Every other word is the verdict's.
+_vcc_stated() {
+  printf '%s\n' "$1" | LC_ALL=C sed -E 's/\\"//g; s/[^[:space:]|`]*:([0-9]+(-[0-9]+)?|"[^"]*")//g; s/"[^"]*"//g; s/[[:space:];-]//g'
 }
 
 # _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.
