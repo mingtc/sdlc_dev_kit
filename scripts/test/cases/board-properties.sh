@@ -956,6 +956,8 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
     fi
     git -C "$SB_WORK" worktree list | grep -F "$tmpd" >/dev/null \
       || _control_did_not_run "show the scratch worktree is registered under TMPDIR at the moment of the $sig (list: $(git -C "$SB_WORK" worktree list | tr '\n' '|'))"
+    # TERM: the scratch worktree has lost its .git file too, which git will not remove while the folder stands; (g)'s stale registration must survive that as well
+    [ "$sig" = INT ] || rm -f "$(git -C "$SB_WORK" worktree list --porcelain | sed -n 's/^worktree //p' | grep -F "$tmpd" | head -1)/.git"
     kill -"$sig" "-$pid" 2>/dev/null
     for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
     if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "(h) $sig: check-board.sh --branch was still running 30 s after it"; fi

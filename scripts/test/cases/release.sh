@@ -929,7 +929,11 @@ case_release_publish_recovery() {
   printf '%s' "$out" | grep -i "unknown option" >/dev/null && cf "--publish-only is advertised but not implemented: $out"
   [ "$rc" -ne 0 ] || cf "--publish-only reported success with a failing build stub: $out"
 
-  # Make the build work; the retry republishes.
+  # Make the build work; the retry republishes. It runs before every gate, so a registration whose folder is gone (a renamed
+  # project's board worktree) must outlive it: that may be the only reference to a commit.
+  git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/moved-wt" "$SB_TRUNK" >/dev/null 2>&1 && rm -rf "$SB_TMP/moved-wt" \
+    || _fixture_die "${FUNCNAME[0]}: could not plant a registration whose folder is gone"
+  before="$(git -C "$SB_WORK" worktree list --porcelain)"
   write_build_stub "$SB_TMP/build-stub.sh"
   out="$( cd "$SB_WORK" && RELEASE_BUILD_CMD="$SB_TMP/build-stub.sh" \
             "$SB_WORK/scripts/release.sh" 1.1.0 --publish-only 2>&1 )"; rc=$?
@@ -937,6 +941,8 @@ case_release_publish_recovery() {
   [ -n "$(git -C "$SB_ORIGIN" rev-parse -q --verify refs/heads/dist 2>/dev/null)" ] \
     || cf "--publish-only did not publish the dist branch"
   [ "$(dist_commit_count)" = "1" ] || cf "--publish-only produced $(dist_commit_count) commits"
+  after="$(git -C "$SB_WORK" worktree list --porcelain)"
+  [ "$before" = "$after" ] || cf "--publish-only changed the worktree list (it dropped a registration not its own, or left its own): $(printf '%s' "$after" | tr '\n' '|')"
 
   # --publish-only --dry-run PUSHES NOTHING. The --publish-only handler runs before the
   # dry-run stop point, so it must honour --dry-run itself; a rehearsal that pushed could

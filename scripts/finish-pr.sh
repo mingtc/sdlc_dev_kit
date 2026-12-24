@@ -1060,7 +1060,7 @@ case "$KIT_GATE_CLASS" in
     kit_refuse 1 premerge-tree-unavailable \
       "Error: could not make a fresh worktree of ${_land_what}, the tree being landed, to run the pre-merge gate in." \
       "       No squash commit, no push, no branch deletion, no issue advance." \
-      "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run finish-pr.sh." ;;
+      "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), then re-run finish-pr.sh." ;;
   prep-failed)
     kit_refuse 1 premerge-prep-failed \
       "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh pre-merge worktree — the gate did not run; refusing to merge '${BRANCH}'." \
@@ -1593,7 +1593,7 @@ if [ -n "$PM_FRESH_DIR" ]; then
       echo "           ${PM_FRESH_DIR}"
       echo "         It is a throwaway reading of ${DEFAULT_BRANCH}, not a working checkout. Removing it is the operator's act: file it through ./scripts/ask.sh and carry on:"
       # kit-route: chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' => the operator's act, named so in the line above
-      echo "           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' && git worktree prune   # the operator's act"
+      echo "           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}'   # the operator's act"
     } >&2
   fi
 fi

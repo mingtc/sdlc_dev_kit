@@ -1544,7 +1544,8 @@ case_finish_pr_refusals_name_a_route_out() {
 #       recreates it, with no "offline" warning and no "no file matching";
 #   (b) `.kanban-wt` with its .git file gone: refused as not a registered worktree, with the move that
 #       clears it, and not read as a failed fetch;
-#   (c) register-commit.sh's advice for a broken board worktree names `git worktree prune`;
+#   (c) no script and not the finishing skill sends a reader to a bare `git worktree prune`, which drops the board worktree's
+#       registration with a commit only it holds: the words stand only where the text forbids it or offers it to drop that commit;
 #   (d) local trunk both ahead of and behind the remote: the warning names the merge first;
 #       ahead only keeps the bare push.
 # =============================================================================
@@ -1573,8 +1574,14 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
     || cf "(b) the refusal does not say the directory is not a registered worktree: $(printf '%s' "$out" | tail -5 | tr '\n' '|')"
   printf '%s\n' "$out" | grep '^Next: ' >/dev/null || cf "(b) the refusal names no next step"
 
-  grep -F "git worktree prune" "$SB_WORK/scripts/register-commit.sh" >/dev/null \
-    || cf "(c) register-commit.sh's advice for a broken board worktree does not name git worktree prune"
+  local pr_all pr_bad pr_sk="$REAL_REPO_ROOT/.claude/skills/finishing-a-development-branch/SKILL.md"
+  [ -f "$pr_sk" ] || pr_sk=""
+  pr_all="$(find "$REAL_SCRIPTS" -path "$REAL_SCRIPTS/test" -prune -o -type f -name '*.sh' -exec grep -HF 'git worktree prune' {} + | grep -vE '^[^:]*:[[:space:]]*#')"
+  pr_bad="$(printf '%s\n' "$pr_all" | grep -vE 'run no git worktree prune|To drop the commit instead of keeping it' | grep . || true)"
+  [ -z "$pr_sk" ] || pr_bad="$pr_bad$(grep -F 'git worktree prune' "$pr_sk" || true)"
+  [ "$(printf '%s\n' "$pr_all" | grep -cE 'run no git worktree prune|To drop the commit instead of keeping it')" -eq 2 ] \
+    || _control_did_not_run "(c) find the two texts that name the prune with its condition: $(printf '%s' "$pr_all" | cut -c1-300)"
+  [ -z "$pr_bad" ] || cf "(c) a text sends the reader to a bare git worktree prune: $(printf '%s' "$pr_bad" | tr '\n' '|' | cut -c1-600)"
   teardown
 
   make_sandbox
@@ -1609,7 +1616,7 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
   fi
   teardown
 
-  finish "a hand-deleted .kanban-wt is pruned and recreated by the next op (a), one whose .git is gone is refused as not a registered worktree, with a next step, and not read as offline (b), register-commit.sh's advice names the prune (c), and a trunk both ahead of and behind the remote is told to merge first while an ahead-only trunk keeps its push (d)"
+  finish "a hand-deleted .kanban-wt is pruned and recreated by the next op (a), one whose .git is gone is refused as not a registered worktree, with a next step, and not read as offline (b), no script and not the finishing skill sends a reader to a bare git worktree prune (c), and a trunk both ahead of and behind the remote is told to merge first while an ahead-only trunk keeps its push (d)"
 }
 
 # =============================================================================

@@ -28,7 +28,7 @@ branch: refactor/<PREFIX>-NNN-<slug>
 pr: null   # forge PR/MR reference; stays null on the forge-agnostic path
 created_at: YYYY-MM-DD
 created_by: Refactorer
-blocks: []               # other <PREFIX>-NNN this issue blocks
+blocks: []               # other <PREFIX>-NNN this issue blocks; each names this one in its blocked_by
 blocked_by: []           # other <PREFIX>-NNN blocking this issue
 forks: none              # or a bracketed list [D-NN, ...], one id per fork resolved while working this card
 ---
