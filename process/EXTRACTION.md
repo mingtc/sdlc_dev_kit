@@ -423,8 +423,8 @@ register/PRD/`dev/` path, for a caller sitting in a linked worktree on a branch 
 writer of `progress/drift-acknowledged.tsv`, which `check-board.sh` reads (`process/contracts/drift-report.md` § 2).
 
 **Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-form.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/config-lib.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/hook-json.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/mutants.sh` · `lib/pack-overlay.sh` · `lib/platform.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/unstamp.sh` · `lib/usage.sh` ·
-`hooks/agent-message.sh` (hands another agent's hook message to the three hooks after it) · `hooks/agent-record.sh` · `hooks/require-role.sh` · `hooks/session-start.sh` · `hooks/stop-ask.sh` (wired only in the
-unattended launch profile — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
+`hooks/agent-message.sh` (hands another agent's hook message to the hooks beside it) · `hooks/agent-record.sh` · `hooks/require-role.sh` · `hooks/session-start.sh` · `hooks/stop-ask.sh` and `hooks/unattended-rules.sh` (unattended
+launches only — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
 `githooks/commit-msg`, which is MIXED — the table below — its role line being the base every
 project's `process/ROLES` extends or narrows) · `githooks/pre-commit` (KIT — it reads the project's
 `CODE_GLOBS` out of `scripts/config.sh` rather than carrying a project part of its own) · `githooks/post-commit` (KIT — it records which session made a commit, from the harness's own variables or the commit's process lineage, and never fails a commit) · `githooks/post-merge` (KIT — it hands a merge commit this repository made to `post-commit`, which git does not run for one)
@@ -967,7 +967,7 @@ that blocks a turn once when it ends on an unaddressed question, naming `scripts
 route, and blocks a stop once per NEW harness permission denial, naming the route round it (the
 refusal covers that spelling only, a refused file excepted; run the command the skill gives, as written, one per call) —
 opt-in, passed at launch rather than copied into `.claude/settings.json` by default,
-because the same deny and the same block are wrong for an attended session. Name which profile a
+because the same deny and the same block are wrong for an attended session. Another agent's hooks read its deny list. Name which profile a
 launch uses in the adapter (`process/templates/AGENTS-adapter.template.md` § What is ON and what
 is OFF here); the mechanism it pairs with is `scripts/ask.sh` (§ 2.10 below) and, inside `/start`,
 `KIT_UNATTENDED` (`.claude/skills/start/SKILL.md` § 4). See

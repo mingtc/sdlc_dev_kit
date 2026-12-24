@@ -9,6 +9,7 @@
 #   ./scripts/agent-setup.sh <agent>           show what it will write, ask once, write it, say what you must still do
 #   ./scripts/agent-setup.sh --yes <agent>     the same without the question
 #   ./scripts/agent-setup.sh --print <agent>   show it and write nothing (an agent's session may run this)
+#   ./scripts/agent-setup.sh --unattended <agent>  print the line that launches it with nobody watching; write nothing
 #   ./scripts/agent-setup.sh --help
 #
 #   claude        .claude/settings.json
@@ -36,11 +37,12 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 usage() { kit_usage "${BASH_SOURCE[0]}"; }
 for _a in "$@"; do case "$_a" in -h|--help) usage; exit 0 ;; esac; done
 
-YES=""; PRINT=""; AGENT=""
+YES=""; PRINT=""; UNATTENDED=""; AGENT=""
 for _a in "$@"; do
   case "$_a" in
     --yes) YES=1 ;;
     --print) PRINT=1 ;;
+    --unattended) UNATTENDED=1 ;;
     -*) echo "agent-setup.sh: unknown option '$_a'" >&2; usage >&2; exit 2 ;;
     *) [ -z "$AGENT" ] || { echo "agent-setup.sh: one agent at a time (got '$AGENT' and '$_a')." >&2; usage >&2; exit 2; }
        AGENT="$_a" ;;
@@ -57,6 +59,15 @@ if [ -z "${KIT_AGENT_TABLE:-}" ] || ! command -v kit_aform_put >/dev/null 2>&1 |
     "Error: scripts/lib/agent-record.sh, scripts/lib/agent-form.sh or process/templates/AGENT.template.md is missing, so nothing can be written." \
     "Next: git checkout -- scripts/lib/agent-record.sh scripts/lib/agent-form.sh process/templates/AGENT.template.md" \
     "       NOTHING WAS CHANGED."
+fi
+
+if [ -n "$UNATTENDED" ]; then
+  . "$SCRIPT_DIR/lib/hook-json.sh" 2>/dev/null
+  OUT="$(kit_aform_unattended "$ROOT" "$AGENT")" || kit_refuse 1 agent-setup-no-deny-list \
+    "Error: ${OUT:-the unattended profile} is missing, or its deny list or launch line cannot be read, so nothing would hold a run that nobody watches." \
+    "Next: a person restores it, then runs this again: git checkout -- ${OUT:-.claude/settings.unattended.json.example}" \
+    "       NOTHING WAS CHANGED."
+  printf '%s\n' "$OUT"; exit 0
 fi
 
 if [ -z "$PRINT" ]; then

@@ -503,7 +503,7 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   against that copy, else the shipped example. A `⚠` line when `scripts/run-it.sh` exists and is not executable
   or not allowed, or when the row's command is one no allow rule covers: beside the script, a session that types
   the row is refused; without it, a live run has no spelling an unattended session can type, so its card parks.
-  It reports only. *Why:* the binding gate
+  It reports only; under another agent than Claude Code it says that no allow list is read. *Why:* the binding gate
   and the profile are written apart, and nothing else reads one against the other before the night.
 - **The checks behind arms `[d]` `[i]` `[l]` `[p]` `[q]` `[r]` live in `scripts/lib/board-properties.sh`,
   and the landing calls the same functions** (`scripts/lib/qa-gate.sh`'s `kit_board_property_check`,

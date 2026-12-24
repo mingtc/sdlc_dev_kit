@@ -2590,7 +2590,7 @@ kit_ablation_check() {
   if [ ${#_abl_test_globs[@]} -eq 0 ] && [ -n "$_abl_declared_empty" ]; then
     echo "ABLATION_CHECK: did not run — TEST_GLOBS is declared empty in scripts/config.sh (a project's own \"none, on purpose\"): the ablation rule stays unenforced."
   elif [ ${#_abl_test_globs[@]} -eq 0 ]; then
-    echo "ABLATION_CHECK: did not run — TEST_GLOBS is undeclared in scripts/config.sh (adopter action required)."
+    echo "ABLATION_CHECK: did not run — TEST_GLOBS has no entry this check can read in scripts/config.sh (adopter action required)."
   else
     # --no-renames: a path RENAMED out of a declared glob must still surface under its OLD
     # name, or a weakened test moved out of TEST_GLOBS (e.g. test/*.test.js -> src/*.test.js)
