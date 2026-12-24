@@ -311,20 +311,28 @@ kit_aform_put() {
 }
 
 # How that agent is launched with nobody watching, and what then holds it. Nothing is written: Claude's rules are its profile, and another agent's hook file has the hooks that read the same rules.
-kit_aform_unattended() {   # <root> <agent>
-  local ask='Read .claude/skills/start/SKILL.md and do what it says.' p=.claude/settings.unattended.json
+kit_aform_unattended() {   # <root> <agent>; 1, with the profile's path, where that holds no deny list or no launch line
+  local ask='Read .claude/skills/start/SKILL.md and do what it says.' p=.claude/settings.unattended.json line deny
   [ -f "$1/$p" ] || p="$p.example"
+  line="$( { kit_json_get _LAUNCH_LINE < "$1/.claude/settings.unattended.json.example"; } 2>/dev/null)"
+  deny="$( { kit_json_get 'permissions.deny.[]' < "$1/$p"; } 2>/dev/null)" || deny=""   # a file cut off is no list, though a part of one can be read
+  case "$deny" in *"Bash("*) ;; *) echo "$p"; return 1 ;; esac   # return-class: predicate
   case "$2" in
-    claude) sed -n 's/^ *"_LAUNCH_LINE": "\(.*\)",$/\1/p' "$1/.claude/settings.unattended.json.example" | sed 's/\\"/"/g'; return 0 ;;
+    # The key holds the command, three blanks, and what to know about it, which no shell can read.
+    claude) [ -n "$line" ] || { echo .claude/settings.unattended.json.example; return 1; }   # return-class: predicate
+      printf '%s\n\nPut your own numbers for <turns> and <dollars> before you run it. %s\n' "${line%%   *}" "${line#*   }"; return 0 ;;
     codex) echo "KIT_UNATTENDED=1 codex exec \"$ask\"" ;;
     antigravity) echo "KIT_UNATTENDED=1 agy -p \"$ask\"" ;;
     *) echo "The kit knows no launch line for $2. It must set KIT_UNATTENDED=1, and before each command and edit $2's hook file must run scripts/hooks/agent-message.sh with unattended-rules.sh."; return 0 ;;
   esac
   cat <<AFORM_EOF
+
 Not tried in a live unattended run.
 Do first what ./scripts/agent-setup.sh $2 says is yours to do: with an untrusted hook, or a permission that is missing, the run is not held or stands still.
+All of this holds only if $2 hands KIT_UNATTENDED on to its hooks. Have such a run try git push --dry-run --force first, which changes nothing: the kit must refuse it.
 Held: the kit's hooks refuse what the deny list of $p names, for a command and for an edit$([ "$2" != antigravity ] || printf ', and a command that asks to leave the sandbox').
-Not held: a file the agent only reads ($(grep -c '^ *"Read(' "$1/$p") rules), and any command the list does not name, which is the sandbox's to stop.
+Not held: a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks and that list among them; a denied command inside another
+  program's text (bash -c, eval, a script) or behind an option of git's own (git -C); and any command the list does not name, which is the sandbox's to stop.
 Not seen: a call the agent itself refused$([ "$2" != antigravity ] || printf ', and a reply that ends on a question').
 No limit: the kit knows no flag that ends the run. Set one in whatever starts it.
 Judge the run by git log and the board, never by its exit status or its last words.

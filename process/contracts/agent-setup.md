@@ -63,8 +63,9 @@ With no form, or with that line blank, the hook file is Claude Code's. A path ou
 nothing, so a session may run it. The unattended profile's `deny` list is the one list for every agent: Claude Code enforces it,
 and for another agent the hooks do, for a command and an edit, only while `KIT_UNATTENDED` is `1`. *Why a hook, and not rules in
 each agent's own form:* those forms match the opening words of a command and cannot say what most of the list says, one of them
-binds attended sessions too, and one sits in a person's own settings. A profile that cannot be read refuses every call, since a
-list that is not read looks the same as one that is. The line sets no `KIT_SESSION_ID`: it would stand before the agent's own
+binds attended sessions too, and one sits in a person's own settings. A profile that cannot be read refuses every call but
+`./scripts/ask.sh`, since a list that is not read looks the same as one that is. A command is judged as the shell parts it, and what
+is still not held the command prints. The line sets no `KIT_SESSION_ID`: it would stand before the agent's own
 variable and make its sub-agents one. Allow rules are not applied, since an agent that reads files by command would stand still.
 
 **An agent the kit does not know** gets the form with blanks. The agent fills them and wires its own hook file; the same
