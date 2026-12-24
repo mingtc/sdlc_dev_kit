@@ -848,14 +848,15 @@ fi
 # The section's lines under its heading, HTML comments left out: what gate (e) counts and the release page copies.
 # A comment is one that OPENS its line, as Markdown reads it, so a `<!--` quoted inside a sentence hides nothing.
 # The section ends at the next `## [` heading, or at one that opens with X.Y.Z or vX.Y.Z, the older versions of a
-# file that does not bracket them. Inside a code block nothing is a comment or a heading.
+# file that does not bracket them. Inside a code block nothing is a comment or a heading, but for `## [` and a digit:
+# that ends the section there too (a page that quotes one is cut short), so a block never closed cannot run on.
 _doc_section() {  # <document>
   # FOUR BACKSLASHES, as in gate (f): with two, awk receives `^## [1.1.0]`, a CHARACTER
   # CLASS, the heading never matches, and this gate refuses every release.
   # LC_ALL=C: a byte that is no UTF-8 stops some awks.
   LC_ALL=C awk -v num_re="^## \\\\[$NUM_RE\\\\]" '
     { sub(/\r$/, "") }
-    inside && fence != "" {
+    inside && fence != "" && !/^## \[[0-9]/ {
       print; t = $0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", t)
       if (index(t, fence) == 1 && (t ~ /^`+$/ || t ~ /^~+$/)) fence = ""
       next
@@ -863,7 +864,7 @@ _doc_section() {  # <document>
     !hidden && /^## \[/ { if (inside) exit; if ($0 ~ num_re) { inside = 1; next } }
     !inside { next }
     !hidden && /^##[[:space:]]+[Vv]?[0-9]+\.[0-9]+\.[0-9]+/ { exit }
-    !hidden && /^[[:space:]]*(```+[^`]*|~~~+.*)$/ { match($0, /```+|~~~+/); fence = substr($0, RSTART, RLENGTH) }
+    !hidden && /^[[:space:]]*(([-*+]|[0-9]+[.)])[[:space:]]+)*(```+[^`]*|~~~+.*)$/ { match($0, /```+|~~~+/); fence = substr($0, RSTART, RLENGTH) }
     !hidden && /^[[:space:]]*<!--/ { hidden = 1 }
     hidden {
       if (!(i = index($0, "-->"))) next
@@ -981,7 +982,7 @@ if [ -n "$PAGE_DOC" ]; then
   PAGE_TEXT="$(_doc_section "$PAGE_DOC" | LC_ALL=C awk 'NF { on = 1 } on')"   # $( ) drops the blank lines after it
   # A line that is one <blank of several words>, outside a code block: a link or an HTML tag has no such shape.
   _pg_blank="$(printf '%s\n' "$PAGE_TEXT" | LC_ALL=C awk '
-    /^[[:space:]]*(```|~~~)/ { code = !code }
+    /^[[:space:]]*(([-*+]|[0-9]+[.)])[[:space:]]+)*(```|~~~)/ { code = !code }
     code || found { next }
     { gsub(/^[[:space:]]+|[[:space:]]+$/, "") }
     /^([-*+] +)?<[A-Za-z][^<>=\/]* [^<>=]*[^<>=\/]>$/ && !/<details / { print; found = 1 }')"

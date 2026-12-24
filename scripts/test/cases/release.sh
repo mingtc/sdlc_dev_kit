@@ -706,7 +706,8 @@ case_release_doc_arms() {
 #   (f) notes and a README.md holding a byte that is no UTF-8, read under a UTF-8 locale, stop nothing.
 #   (g) an older version headed without brackets, `## 1.0.0` or `## v1.0.0`, ends the section: it is not in the page, and it does not
 #       fill an empty section above it. A heading such as `## 2.5 times faster` ends nothing.
-#   (h) inside a code block a comment and a `## [x]` line are text.
+#   (h) inside a code block a comment and a `## [x]` line are text, one opened behind a list marker included; `## [` and a digit at a
+#       line's start ends the section there too, so a code block never closed brings no older version onto the page.
 #   (i) a blank of the template left in the section is a warning, given once; a link, an HTML tag and a tag in backticks are no blanks.
 # =============================================================================
 case_release_prints_the_page_from_the_notes_for_users() {
@@ -835,11 +836,23 @@ ROWS
     rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
     case "$rc $out" in 1\ *"NOTES.md's '## [1.1.0]' section is EMPTY"*) : ;; *) cf "(g) an empty section above '$old' is not refused as EMPTY (rc=$rc)" ;; esac
   done
-  body="$(printf 'Notes take code.\n\n```md\n<!-- kept -->\n<!-- open\n## [0.0.1]\n<your own words here>\n```\n\n<!-- left out -->\n- <br />\n- [a link](x)\n<details open>\n`<a b c>`\nEnd.')"
+  body="$(printf 'Notes take code.\n\n```md\n<!-- kept -->\n<!-- open\n## [x]\n<your own words here>\n```\n\n<!-- left out -->\n- <br />\n- [a link](x)\n<details open>\n`<a b c>`\nEnd.')"
   printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\n%s\n\n## [1.0.0] — 2026-07-23\nold text\n' "$body" > "$SB_WORK/NOTES.md"; _rp_commit "a code block"
   rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
   { [ "$rc" -eq 0 ] && [ "$(_rp_text "$out")" = "$(printf '%s\n' "$body" | grep -v 'left out')" ]; } || cf "(h) a code block is not copied as it stands (rc=$rc): $(_rp_flat "$(_rp_page "$out")")"
   case "$out" in *"a blank to fill in"*) cf "(i) a warning of a blank where there is none: $(printf '%s\n' "$out" | grep 'a blank to fill in' | tr '\n' '|')" ;; esac
+  # A list marker before the code block, above both forms of older heading (the bracketed one ends the section by itself), and a blank after it.
+  local mark
+  for mark in '- ' '1. '; do for old in '## [1.0.0] — 2026-07-23' '## 1.0.0'; do
+    body="$(printf '%s```sh\n   <!-- kept -->\n   ```\n%sb\n- <one more thing here>' "$mark" "$mark")"
+    printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\n%s\n\n%s\n\nold text\n' "$body" "$old" > "$SB_WORK/NOTES.md"; _rp_commit "a code block behind '$mark', $old"
+    rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+    { [ "$rc" -eq 0 ] && [ "$(_rp_text "$out")" = "$body" ]; } || cf "(h) a code block behind '$mark' above '$old' is not read as one (rc=$rc): $(_rp_flat "$(_rp_page "$out")")"
+    case "$out" in *"a blank to fill in: - <one more thing here>."*) : ;; *) cf "(i) a blank after a code block behind '$mark' above '$old' is not warned of" ;; esac
+  done; done
+  printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\n```sh\nx\n\n## [1.0.0] — 2026-07-23\n\nold text\n' > "$SB_WORK/NOTES.md"; _rp_commit "a code block never closed"
+  rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+  { [ "$rc" -eq 0 ] && [ "$(_rp_text "$out")" = "$(printf '```sh\nx')" ]; } || cf "(h) a code block never closed brings the older version onto the page (rc=$rc): $(_rp_flat "$(_rp_page "$out")")"
   printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\nFaster.\n\n### New\n\n%s\n%s\n' "$(grep -m1 '^- <' "$tpl")" '<one more thing here>' > "$SB_WORK/NOTES.md"; _rp_commit "blanks left"
   rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
   [ "$rc" -eq 0 ] || cf "(i) a blank left in the section stopped the run (rc=$rc)"
