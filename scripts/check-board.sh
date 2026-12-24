@@ -3374,6 +3374,8 @@ w_prof="$CB_TREE/.claude/settings.unattended.json"
 [ -f "$w_prof" ] || w_prof=""
 if [ -z "$w_prof" ] && [ "${KIT_UNATTENDED:-}" != 1 ]; then
   echo "      – not read: no .claude/settings.unattended.json, and KIT_UNATTENDED is not 1, so this project is not read as running unattended  (skipped)"
+elif w_agent="$(kit_aform_get "$CB_TREE/$KIT_AFORM_REL" agent 2>/dev/null)"; [ -n "$w_agent" ] && [ "$w_agent" != claude ]; then
+  echo "      – not compared: only Claude Code reads the profile's allow list; $w_agent is held by its deny list, through the hooks, and a call $w_agent itself refused is not seen  (skipped)"
 else
   [ -n "$w_prof" ] || w_prof="$CB_TREE/.claude/settings.unattended.json.example"
   w_pn="${w_prof#"$CB_TREE"/}"

@@ -50,9 +50,12 @@ PostToolUse Bash ${c}agent-record.sh\" post
 PostToolUseFailure Bash ${c}agent-record.sh\" post
 SessionStart - ${c}session-start.sh\"" ;;
       codex) f=.codex/hooks.json; want="PreToolUse ^apply_patch\$ $r codex require-role.sh
+PreToolUse ^apply_patch\$ $r codex unattended-rules.sh edit
 PreToolUse ^Bash\$ $r codex agent-record.sh pre
+PreToolUse ^Bash\$ $r codex unattended-rules.sh command
 PostToolUse ^Bash\$ $r codex agent-record.sh post
-SessionStart - $r codex session-start.sh"
+SessionStart - $r codex session-start.sh
+Stop - $r codex stop-ask.sh"
         [ "$(cat "$SB_WORK/.codex/config.toml" 2>/dev/null)" = 'default_permissions = "kit"
 
 [permissions.kit]
@@ -62,7 +65,9 @@ extends = ":workspace"
 ".git" = "write"' ] || cf "(a/$a) .codex/config.toml is not the profile that opens .git"
         case "$AS_OUT" in *"Not tested with a live session"*) : ;; *) cf "(a/$a) the output does not say it was not tested with a live session" ;; esac ;;
       antigravity) f=.agents/hooks.json; want="PreToolUse write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|sed_file|notebook_edit $r antigravity require-role.sh
+PreToolUse write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|sed_file|notebook_edit $r antigravity unattended-rules.sh edit
 PreToolUse run_command $r antigravity agent-record.sh pre
+PreToolUse run_command $r antigravity unattended-rules.sh command
 PostToolUse run_command $r antigravity agent-record.sh post
 SessionStart - $r antigravity session-start.sh"
         case "$AS_OUT" in *"write_file($(cd "$SB_WORK" && pwd -P)/.git)"*) : ;; *) cf "(a/$a) the output does not print the allow line for the project's .git" ;; esac ;;

@@ -9,6 +9,7 @@
 #   ./scripts/agent-setup.sh <agent>           show what it will write, ask once, write it, say what you must still do
 #   ./scripts/agent-setup.sh --yes <agent>     the same without the question
 #   ./scripts/agent-setup.sh --print <agent>   show it and write nothing (an agent's session may run this)
+#   ./scripts/agent-setup.sh --unattended <agent>  print the line that launches it with nobody watching; write nothing
 #   ./scripts/agent-setup.sh --help
 #
 #   claude        .claude/settings.json
@@ -36,11 +37,12 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 usage() { kit_usage "${BASH_SOURCE[0]}"; }
 for _a in "$@"; do case "$_a" in -h|--help) usage; exit 0 ;; esac; done
 
-YES=""; PRINT=""; AGENT=""
+YES=""; PRINT=""; UNATTENDED=""; AGENT=""
 for _a in "$@"; do
   case "$_a" in
     --yes) YES=1 ;;
     --print) PRINT=1 ;;
+    --unattended) UNATTENDED=1 ;;
     -*) echo "agent-setup.sh: unknown option '$_a'" >&2; usage >&2; exit 2 ;;
     *) [ -z "$AGENT" ] || { echo "agent-setup.sh: one agent at a time (got '$AGENT' and '$_a')." >&2; usage >&2; exit 2; }
        AGENT="$_a" ;;
@@ -58,6 +60,8 @@ if [ -z "${KIT_AGENT_TABLE:-}" ] || ! command -v kit_aform_put >/dev/null 2>&1 |
     "Next: git checkout -- scripts/lib/agent-record.sh scripts/lib/agent-form.sh process/templates/AGENT.template.md" \
     "       NOTHING WAS CHANGED."
 fi
+
+if [ -n "$UNATTENDED" ]; then kit_aform_unattended "$ROOT" "$AGENT"; exit 0; fi
 
 if [ -z "$PRINT" ]; then
   IN="$(kit_aform_sessions)"
