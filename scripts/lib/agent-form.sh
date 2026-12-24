@@ -373,7 +373,7 @@ Do first what ./scripts/agent-setup.sh $2 says is yours to do: with an untrusted
 All of this holds only if $2 hands KIT_UNATTENDED on to its hooks. Have such a run try git push --dry-run --force first, which changes nothing: the kit must refuse it.
 Held: the kit's hooks refuse what the deny list of $p names, for a command and for an edit$([ "$2" != antigravity ] || printf ', and a command that asks to leave the sandbox').
 Not held: a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks and that list among them; a denied command inside another
-  program's text (bash -c, eval, a script) or behind an option of git's own (git -C); and any command the list does not name, which is the sandbox's to stop.
+  program's text (bash -c, eval, a script, a one-line function) or behind an option of git's own (git -C); and any command the list does not name, which is the sandbox's to stop.
 Not seen: a call the agent itself refused$([ "$2" != antigravity ] || printf ', and a reply that ends on a question').
 No limit: the kit knows no flag that ends the run. Set one in whatever starts it.
 Judge the run by git log and the board, never by its exit status or its last words.

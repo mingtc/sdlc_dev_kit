@@ -102,7 +102,7 @@ case "$hook" in
     if [ "$hook ${1:-}" = "unattended-rules.sh command" ]; then
       command="$(_at "$f_command")"; [ -n "$command" ] || _unread "it holds no command"
       # Antigravity's own error text offers this argument after a command its sandbox refused. Inside a string its quotes would be escaped.
-      ! printf '%s' "$message" | grep -E '[{,][[:space:]]*"BypassSandbox"[[:space:]]*:[[:space:]]*"?[Tt]rue' >/dev/null || bypass=1
+      ! printf '%s' "$message" | tr '\n' ' ' | grep -E '[{,][[:space:]]*"BypassSandbox"[[:space:]]*:[[:space:]]*"?[Tt]rue' >/dev/null || bypass=1
       _judge "" "$@"; _allow
     fi
     case "$f_edit" in

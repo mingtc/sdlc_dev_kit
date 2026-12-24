@@ -92,16 +92,14 @@ run files no plan, so its banner says where the plan was approved instead of lin
 > - `→ Dev blocked → park review PASS → PARKED_OK` — parking is a legitimate close.
 > - `PARKED_OK → seat-authorized round 2 → PASS → LANDED` — name the authorizing commit or message.
 > - `→ <what ended it> → <OUTCOME>` for every other outcome — e.g. `→ QA returned no verdict →
->   NO_VERDICT`, `→ Dev threw → LEG_ABORTED`. Record what the outcome leaves open: how a halting leg
->   ended (quote its `error` or its `precondition_failure`) and what the issue's branch, board
+>   NO_VERDICT`, `→ Dev was cut off → LEG_ABORTED`. Record what the outcome leaves open: how a halting leg
+>   ended (quote the error or its `precondition_failure`) and what the issue's branch, board
 >   folder and trunk show; for `LAND_READY`, the branch and its head SHA. **Unreviewed and unknown
 >   are never written as a FAIL.**
 >
-> **One row per DISPATCHED issue — count them against what the run was given.** A runner's
-> `results` shorter than the issues dispatched to it is the signature of a dropped issue, not of a
-> smaller run: name every missing id as its own row and find out what happened to it. Issues of a
-> wave the run never started — it halted before that wave — are **unrun**, not dropped: list them as
-> such (the tranche runner records them as skipped, the wave runner nothing). Either records as skipped an issue it held behind a parked one in a wave it ran.
+> **One row per issue the run was GIVEN — count them.** A missing id is a dropped issue, not a
+> smaller run: give it its own row and find out what happened to it. An issue the run halted before
+> is **unrun**, and one held behind a parked issue is **skipped**: list each as such.
 >
 > The gate column quotes the runner's **own summary line, verbatim** — never a hand-typed count.
 

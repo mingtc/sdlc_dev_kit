@@ -72,8 +72,7 @@ ladder is calibrated to one workload, one price sheet and one date.
 2. **Check whether the spawn tool takes an effort parameter** (the paragraph below says how). Where it
    takes only `model`, effort never travels on the call.
 3. **Escalating one work item above its type default** — in preference order:
-   - **(a) The Workflow route.** Where the harness exposes a programmatic spawn
-     (`agent(prompt, { agentType: '<worker>', effort: 'high' })`), the per-call `effort` is the
+   - **(a) The per-call route.** Where the harness's spawn call takes an `effort`, that is the
      documented override: per-call, parallel-safe, no shared state touched. If a run ever observes
      a frontmatter pin winning over it, that is a harness discrepancy — report it in the run report
      and fall back to (b).
@@ -91,15 +90,14 @@ Per-spawn effort on the spawn tool may or may not exist in the harness you are r
 **Do not take this sheet's word for it either way — check the spawn tool's own parameter list, and
 write what you find into `process/MODELS.md` with the date you checked.**
 
-5. **Every place a model is actually set, derived rather than counted** (the pins, the ladder rows, the runners' fallback)**:**
+5. **Every place a model is actually set, derived rather than counted** (the pins, the ladder rows)**:**
    ```sh
    grep -n '^model:\|^effort:' .claude/agents/*.md
    grep '^| \*\*' process/MODELS.md
-   grep -n 'defaultModel\|defaultEffort' .claude/workflows/*.js
    ```
    **`scripts/set-models.sh` is the one way to change them**: `--all` writes every class's `(model, effort)`
-   pair to its pin(s) and its ladder row and to both runners' fallback together, so the three agree.
-   `--class` writes one class's pin(s) and ladder row and leaves the untyped-leg fallback alone, on purpose.
+   pair to its pin(s) and its ladder row together; `--class` writes one class's.
+   A leg with no worker type has no pin: its dispatch names the model and the effort, from the ladder.
    A parked role's pin is outside the ladder and the arm, and is edited by hand. Editing any other pin or the table by hand is how they drift. `check-board.sh` arm `[s]` reports a pin that
    disagrees with its ladder cell (or, where the cell is unfilled, with what `set-models.sh` last wrote). It also counts the
    ladder rows still unfilled, and ticks only over fields it compared. A running session keeps the pins it started with: a rewrite takes effect at the next session.
@@ -138,7 +136,7 @@ spelled as the ladder's rows spell them.
   sanctioned ceiling governs and the seat's class is not a ceiling. A project that writes one is
   choosing something better; one that has not is not left ungoverned.
 - **The leaf clause (§ A.3, binding, not optional):** *a worker spawned for a role does not spawn
-  subagents.* Coordinator-level fan-out is the seat's and the runner's job.
+  subagents.* Coordinator-level fan-out is the seat's and the Orchestrator's job.
 - **The seat is outside the ladder** — the human-partnered instance is not a provisionable worker,
   so it gets no row. Say so explicitly; otherwise someone provisions it.
 
