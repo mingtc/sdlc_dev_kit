@@ -361,7 +361,7 @@ AFORM_EOF
       root="$(printf '%s' "$root" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
       cat <<AFORM_EOF
 1. Trust this folder in Antigravity: project hooks do not load in Restricted Mode.
-2. Allow what a card needs, in your own agy settings, or in a file you pass with agy --settings <file>. The kit does not write there.
+2. Allow what day one and a card need, in your own agy settings, or in a file you pass with agy --settings <file>. The kit does not write there.
    Without the write_file line no commit is possible. A remote that is a folder on this machine needs a line of its own too:
        "trustedWorkspaces": ["$root"],
        "permissions": { "allow": [
@@ -373,6 +373,10 @@ AFORM_EOF
          "command(./scripts/read-verdict.sh)",
          "command(./scripts/finish-pr.sh)",
          "command(./scripts/ask.sh)",
+         "command(./scripts/set-models.sh)",
+         "command(./scripts/new-prd.sh)",
+         "command(./scripts/next-id.sh)",
+         "command(./scripts/new-issue.sh)",
          "write_file($root/.git)"
        ] }
    Add your own test and build commands.

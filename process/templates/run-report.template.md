@@ -9,7 +9,7 @@
 > opens `> **GUIDANCE`, the line-1 marker, the `LINKS IN THIS FILE` comment under it, this file's
 > own `# Run-report template` title, the `## The header and the independence clause` heading and the
 > `**No launch pack**` paragraph below the first block (the STATUS banner and the independence clause stay). Of the two opening blocks below keep the one that fits the run, without
-> its code fence, and delete the other. The report is written **by the runner that executed the pack**, and it
+> its code fence, and delete the other. The report is written **by the Orchestrator that executed the pack**, and it
 > is the deliverable that closes the pack: **when a launch pack commissioned the run,** the pack is
 > stamped `SPENT` **against this file, by name, in the same commit that lands it** ([`process/doctrine/staleness.md`](../../process/doctrine/staleness.md)).
 >
@@ -160,7 +160,7 @@ an unexplained change in what a gate skips is a finding, not noise.>
 > read from the summary block rather than from a piped `$?`. Then the two comparisons that catch
 > silent regressions:
 >
-> - **the collected-test-identifier diff against the trunk** (`+n / -m`) — what your runner calls
+> - **the collected-test-identifier diff against the trunk** (`+n / -m`) — what your test runner calls
 >   its test ids; a removal is a behavior change until an AC names it;
 > - **the generated/golden artifact diff** — empty, or the consented set enumerated.
 >
@@ -343,7 +343,7 @@ matched at open: <list>.
 
 ---
 
-## Closing checklist (the runner's, before the report lands)
+## Closing checklist (the Orchestrator's, before the report lands)
 
 - [ ] Every `<slot>` filled; every blockquote that opens `> **GUIDANCE` deleted, and the line-1
       `KIT-CLASS` marker and the `LINKS IN THIS FILE` comment with them (the header states the same

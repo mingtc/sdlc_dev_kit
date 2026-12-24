@@ -83,13 +83,10 @@ per-issue refresh step instead, and the standalone gate below does not fire.
 
 ### Step 2. GATE A — Plan review (conditional)
 
-- Consolidated list empty → proceed to Phase 2 (announce it, don't stop).
+- Consolidated list empty → proceed to Phase 2 (announce it, don't stop; the first-run exception: role doc § The two gates).
 - Non-empty → stop, present the decisions, resolve with the operator, then proceed.
   Unattended, step 0.4's filing applies instead: file the list, park the cards it blocks,
   proceed with the rest.
-- First-run exception (attended only): on the very first orchestrated run in a repo,
-  present the plan(s) and stop even with an empty list, for trust calibration. Steady-state,
-  honor the conditional rule.
 
 ### Step 3. Phase 2 — Execute Loop (one leg at a time, in dependency order)
 
@@ -99,7 +96,8 @@ its readings go in the run report.
 
 A Dev, QA or park-review leg's brief is
 [`process/templates/leg-brief.template.md`](../../../process/templates/leg-brief.template.md) § The
-message, filled; the leg reads the rest. Name the model and effort of a leg whose worker type pins
+message, filled; the leg reads the rest. A planning leg's is Step 1's list, a PM-hat leg's the role doc's
+four acts, each with the template's § Every leg. Name the model and effort of a leg whose worker type pins
 none, from its class's ladder row: left out, the leg takes yours.
 
 **Nothing but you enforces this step**: the one fix round, the review of a park, the shape of a reply,

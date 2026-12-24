@@ -13,7 +13,7 @@ your memory of it.
 ## 1. Check the environment
 
 - **Who is watching:** `printenv KIT_UNATTENDED` prints `1` on an unattended launch (§ 4) and nothing otherwise. An
-  unattended profile allows each probe as written: make each its own call, read a file with the Read tool; a call
+  unattended profile allows each probe as written: make each its own call, read a file with your read tool; a call
   joined by `;`, `&&`, `|`, a redirect, a loop may be denied whole. A branch, no `cd`: `git log <branch>`,
   `git diff <trunk>...<branch>`, `git show <branch>:<path>`.
 - **Git and bash** are the kit core's only hard requirement (`PROJECT.md` and an enabled module may name more).
@@ -117,7 +117,7 @@ signal; without it, a human just typed `/start` and is waiting for an answer.
 - **Unattended (`KIT_UNATTENDED=1`):** nobody typed `/start` to wait for a menu — a menu question
   here ends the turn addressed to no one. Instead:
   1. Read `PROJECT.md`'s declared principal: the `principal:` line of § Who answers when nobody is
-     watching, with the Read tool. It is who your questions go to, and `scripts/ask.sh` refuses a
+     watching. It is who your questions go to, and `scripts/ask.sh` refuses a
      `--role` equal to it, which checks your reading: file under the role you are acting as, never
      the principal's.
   2. Pick the single most useful next action from the status above — **an answered, unreconciled

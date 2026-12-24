@@ -10,7 +10,7 @@ things up, and how a newer version arrives. What the project itself does is in i
 | Where | Whose |
 |---|---|
 | `process/`, `.claude/`, `scripts/` | **The kit's.** Leave them unedited and an upgrade replaces them for you; one you changed is handed to you to merge. |
-| Inside those: `scripts/config.sh`, `scripts/verify.sh`, `process/ROLES`, `process/MODELS.md`, `process/LOCAL-PROCEDURES.md`, `process/KIT-FEEDBACK.md` | **Yours:** this project's settings, checks, roles, models, local rules, and notes about the kit. |
+| Inside those: `scripts/config.sh`, `scripts/verify.sh`, `process/ROLES`, `process/MODELS.md`, `process/LOCAL-PROCEDURES.md`, `process/KIT-FEEDBACK.md`, `process/AGENT.md`, `.claude/settings.json` | **Yours:** this project's settings, checks, roles, models, local rules, notes about the kit, and your agent's wiring. |
 | `README.md`, `AGENTS.md`, `PROJECT.md`, `progress.md`, and everything the kit did not bring | **Yours.** |
 | [`requirements/`](../requirements/README.md), [`dev/`](../dev/README.md), [`docs/`](../docs/README.md), `progress/` | The folders are the kit's idea; what is in them is yours: what the product must do and what was decided, working notes, documents others wrote, and the board. |
 | `LICENSE`, `LICENSE-CONTENT`, `LICENSE-THIRD-PARTY` | They cover the kit's files, not your project. |

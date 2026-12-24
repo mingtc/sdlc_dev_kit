@@ -59,8 +59,8 @@ it needs, and offer to enable it; enable one only on their yes.
 ## `.claude/` is Claude-specific machinery. Its CONTRACTS are not.
 
 The [`.claude/`](.claude/) directory holds mechanics only the Claude Code harness executes: agent
-frontmatter, effort levels, skill and hook wiring. **Ignore the mechanics. Obey
-the contracts they encode** — those are process law and apply to every agent, in every harness:
+frontmatter, effort levels, skill and hook wiring. **Ignore the mechanics**
+(its unattended deny list also holds Codex and Antigravity). **Obey the contracts they encode** — those are process law and apply to every agent, in every harness:
 
 | What lives in `.claude/` | What binds you |
 |---|---|
