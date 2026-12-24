@@ -64,7 +64,7 @@ or desktop row of the same screen (symmetric). `gate1` and `gate2` hold one of t
   separator (`AC1: (UI) …`; on a card, `AC1 — (UI) from <story id>: …`): the QA gate reads a checklist line only when the
   separator follows the id, and a line it cannot read is an AC that needs no verdict row.
 - The marker is `[design: UX-NNN#state]`, **on the AC line**, one per state, and one per width where a screen has a pair. A
-  range is not a citation. A marker in a code span or fenced block is prose. Cite by UX-id and state, never by path.
+  range is not a citation. A marker in a code span is prose, and so is one in a fenced block of a PRD; a card's AC lines are read in a fence too. Cite by UX-id and state, never by path.
 - A feature with UI and no screens yet carries `**Design:** pending — UX states needed: <state>, <state>`: the Designer's
   input. Replace it in the commit that lands the first marker. From the Designer's registering the row until then `--strict` reads
   `UNCOVERED` and `STALE-PENDING`: the PM lands the markers straight after the row.
@@ -93,7 +93,7 @@ or desktop row of the same screen (symmetric). `gate1` and `gate2` hold one of t
   row is approved (`approved@<sha>`, an ancestor of the pin and still true at HEAD) or waived, and a card whose ACs cite a screen
   does not say `design: none` or leave one out. The card gate, a move check on `in_progress/` and `dev_complete/` read from the trunk,
   refuses a card arriving from `todo/` (or from `blocked/` when it was never in progress; one back from `blocked/` is checked only
-  for being pinned and for a code fence that hides a `(UI)` AC) with a `Next:` line and changes nothing;
+  for being pinned) with a `Next:` line and changes nothing;
   `python3 scripts/design/check-design-links.py --leaving <card file>` (the card's path) is the same check, to run first.
 - **Drift is reported, not blocked.** `check-board.sh` prints, for every card past `todo/` and not in `done/`, `declined/` or
   `history/`, each pinned state as `clean`, `moved`, `drift`, `gone`, `unresolved` or `uncompared` (`[+design-drift]`; the last means

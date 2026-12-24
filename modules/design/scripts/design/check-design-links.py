@@ -75,7 +75,6 @@ Reports (each line starts with its class)
                 (which reads git) still reports a missing approved file
   FENCE         a PRD with a code fence never closed, or whose list item or quote ended before it closed: everything after it is prose to this check;
                 or one that closes a fence an HTML block held (a fence right under a tag with a blank line in it, or in a comment a '-->' in it ended), so it opens a fence instead;
-                (with --leaving) a card where a fence of either kind, or one whose closing line is missing or indented too far to close it, hides an AC line tagged (UI) or carrying a [design: ...] marker: the Next is the edit after which that AC is read
   LITERAL-COLOUR an artboard holding a colour literal (#hex, rgb(), hsl(), oklch() ...) in a style block, a style attribute, a
                 presentation attribute, or in a local stylesheet or imported artboard it loads (comments, strings and url() left out),
                 except a custom property whose name is a token's (where a screen, a :root rule or a token sheet holds a token's value), unless the screen's registry row carries a
@@ -1197,9 +1196,7 @@ def fence_scan(text):
     """-> ([(line_no, text)] outside code fences, the line of a fence never closed or None, the fences, quiet, inner, block, the first fence line
     whose HTML block ended and that no later line closes or None). Three are line numbers in an HTML block: `quiet`, the lines of a pair of fence lines inside an HTML comment (an example: `read_lines` leaves them out); `inner`, every line from
     a fence line on to its pair or the block's end (text, so a heading or a field there is an example's); `block`, every line but its first. Each of the fences is [the line it opened on, its `Split`
-    or None, (line, whether it has no info string) of a fence line in it indented too far to close it and not paired by another, or None, the first
-    line in it that would open a fence (it has an info string) or None]. The rule is the core's (qa-gate.sh
-    `_QAV_FENCE_FN`): a fence opens on three or more backticks or tildes (a backtick fence's info string holds no backtick) at most three
+    or None]. The rule is CommonMark's: a fence opens on three or more backticks or tildes (a backtick fence's info string holds no backtick) at most three
     columns past its container, and closes on a line of the same character, at least as long, with nothing else; a block quote
     (`>` markers) and the list items, kept as the column their text starts at, are the containers: a line indented less than an
     item's text ends the item unless it is lazy (text that continues an open paragraph, so no blank line, heading, break, fence, item, quote
@@ -1304,7 +1301,7 @@ def fence_scan(text):
                     stray = None   # it could not close that fence, so it opens one of its own
                 if stray:
                     stray.to = stray.to or n
-                fences.append([n, stray, None, None])
+                fences.append([n, stray])
                 continue
             out.append((n, raw))
             if not t:
@@ -1353,235 +1350,11 @@ def fence_scan(text):
                 pcol, pq = base, d
         elif run >= 3 and c == fch and run >= flen and not rest.strip(' \t'):
             fch = None
-        elif run >= flen and c == fch and not (c == '`' and '`' in rest):
-            fences[-1][3] = fences[-1][3] or n
-        elif ind > lim and re.match(re.escape(fch) + '{%d,}' % flen, t):
-            bare = not t.lstrip(fch).strip(' \t')
-            if not fences[-1][2]:
-                fences[-1][2] = n, bare
-            elif bare:
-                fences[-1][2] = None
     if fch:
         unclosed = unclosed or fopened
     for f in fences:
         f[1] = f[1] if f[1] and f[1].sure else None
     return out, unclosed, fences, quiet, inner, block, next((x.line for x in lone if x.sure and not x.to and not x.shut), None)
-
-
-CUT_INTERRUPTS = re.compile(r'>|```|~~~')
-CUT_BARE = re.compile(r'(?:[-*+]|[0-9]+[.)])[ \t]*$')
-
-
-class Cut:
-    """The state of cut_comments: the core's names (qa-gate.sh `_QAV_FENCE_FN`), so the two read side by side. Lists hold one entry per open item."""
-    def __init__(self):
-        self.fch, self.flen, self.fdepth, self.fq, self.qd, self.infm, self.iseq, self.mid = '', 0, 0, 0, 0, False, 0, False
-        self.icol, self.iq, self.iser = [], [], []
-
-    def parse(self, ln, qlim=0):
-        d, j, s, ind = fence_parse(ln.expandtabs(4), self.icol, self.iq, self.fq if self.fch else qlim - 1 if qlim else None)
-        self.pd, self.pj, self.ps, self.pind, self.pblank = d, j, s, ind, not s.strip(' \t')
-
-    def base(self, depth):
-        return self.icol[-1] if self.icol and self.iq[-1] == depth else 0
-
-    def trim(self, n):
-        del self.icol[n:], self.iq[n:], self.iser[n:]
-
-    def end(self):
-        self.fch, self.flen, self.fdepth = '', 0, 0
-
-    def line(self, n, ln):
-        """fence_line: True for a delimiter, a line in a fence or a frontmatter line; `mid` says whether a fence was open before it."""
-        self.mid = False
-        if n == 1 and re.match(r'---[ \t\r]*$', ln):
-            self.infm = True
-            return True
-        if self.infm:
-            self.infm = not re.match(r'---[ \t\r]*$', ln)
-            return True
-        self.parse(ln)
-        qs, qdp = self.ps, self.pd
-        keep = self.pj
-        while keep < len(self.icol) and self.iq[keep] == self.pd:
-            keep += 1
-        if not self.pblank:
-            held = self.icol[:], self.iq[:], self.iser[:]
-            self.trim(keep)
-            if self.pd != self.qd:
-                if self.fch and self.fq > self.pd:
-                    self.end()
-                self.qd = self.pd
-            while self.icol and self.iq[-1] == self.pd and self.pind < self.icol[-1]:
-                self.trim(len(self.icol) - 1)
-            if self.fch and len(self.icol) < self.fdepth:
-                self.end()
-                self.icol, self.iq, self.iser = held
-                return self.line(0, ln)
-            m = None if self.fch or self.pind >= self.base(self.pd) + 4 or HR.match(self.ps) else LIST_ITEM.match(self.ps)
-            if m:
-                off = self.pind
-                while m:
-                    after = qs[m.end(1):]
-                    sp = len(after) - len(after.lstrip(' \t'))
-                    sp = 1 if not after.strip(' \t') or sp > 4 else sp
-                    self.iseq += 1
-                    self.icol.append(off + len(m.group(1)) + sp)
-                    self.iq.append(qdp)
-                    self.iser.append(self.iseq)
-                    qs, off = after[sp:], self.icol[-1]
-                    lead = len(qs) - len(qs.lstrip(' '))
-                    while lead < 4 and qs[lead:lead + 1] == '>':
-                        qdp += 1
-                        self.qd, qs, off = qdp, qs[lead + 1:], 0
-                        qs = qs[1:] if qs[:1] == ' ' else qs
-                        lead = len(qs) - len(qs.lstrip(' '))
-                    m = None if lead >= 4 or HR.match(qs) else LIST_ITEM.match(qs)
-                qs = ' ' * off + qs
-        else:
-            if self.pd > 0:
-                self.trim(keep)
-            if self.fch and ((self.pd > 0 and len(self.icol) < self.fdepth) or self.fq > self.pd):
-                self.end()
-        self.fql = qs
-        lim = ((self.icol[self.fdepth - 1] if self.fdepth else 0) if self.fch else self.base(qdp)) + 3
-        t = qs.lstrip(' \t')
-        c, run = t[:1], 0
-        if c in ('`', '~') and len(qs) - len(t) <= lim:
-            run = len(t) - len(t.lstrip(c))
-        self.mid = bool(self.fch)
-        if self.fch:
-            if run >= 3 and c == self.fch and run >= self.flen and not t[run:].strip(' \t'):
-                self.fch, self.flen = '', 0
-            return True
-        if run >= 3 and not (c == '`' and '`' in t[run:]):
-            self.fch, self.flen, self.fdepth, self.fq = c, run, len(self.icol), qdp
-            return True
-        return False
-
-
-def cut_comments(text, fences=None):
-    """-> ([(line_no, what is left)], the numbers of the lines that start inside a comment). The lines are those a reader of the card sees: outside code fences and frontmatter, each with its HTML comments cut
-    out (a line inside one is left empty). The rule is the core's (qa-gate.sh `_qav_cut_comments unfenced`, whose comment says why each line
-    is here), so an AC bullet is one to both or to neither: a commented-out AC is none, and a closed comment before a bullet or in it hides
-    only itself. A `<!--` nothing closes hides what follows only where it opens its line, and then to the end of its list item if it sits in one.
-    `fences`, a dict, is given the core's digits (`_qav_cut_flags`): {line: 3 opens a fence, 7 is inside it, 6 closes it}, no line that starts in a comment."""
-    k, out, within = Cut(), [], set()
-    incom = past = para = inhtml = in67 = False
-    cbound = hpd = hisp = hser = pbase = ppd = eitem = eser = 0
-    hend = None
-    lines = text.split('\n')
-    if lines and lines[-1] == '':
-        lines.pop()
-    for n, raw in enumerate(lines, 1):
-        cl = raw[:-1] if raw.endswith('\r') else raw
-        co, closed, wasin, endh, inblk, opened, code, pe, eitem = '', False, incom, False, False, False, False, eitem, 0
-        if incom and cbound > 0 and cl.strip(' \t') and len(x := cl.expandtabs(4)) - len(x.lstrip(' ')) < cbound:
-            incom = wasin = inhtml = in67 = False
-            para = para and past
-        past = past and incom
-        if inhtml or in67:
-            k.parse(cl, hpd + 1)
-            if in67 and k.pblank:
-                in67, past = False, incom
-            elif not incom or past:
-                if k.pd < hpd or (not k.pblank and hisp > 0 and k.pd == hpd and (len(k.icol) < hisp or k.iser[hisp - 1] != hser or k.pind < k.icol[hisp - 1])):
-                    inhtml = in67 = False
-                else:
-                    inblk = True
-        if inhtml and hend.search(cl):
-            inhtml, endh = False, True
-        s0, held, wpara, fr, base, eind, t = k.iseq, (k.icol[:], k.iq[:], k.iser[:]), para, False, 0, 0, ''
-        within.update([n] if incom else ())
-        if (not incom or past) and not inblk:
-            fr = k.line(n, cl)
-            if fences is not None and fr and not incom:
-                fences[n] = 4 * k.mid + 2 + bool(k.fch)
-        if fr:
-            para = False
-            if not incom:
-                continue
-        if (not incom or past) and not fr:
-            base, t, eind = k.base(k.pd), k.ps.lstrip(' \t'), k.pind
-            if pe and k.pblank and len(k.icol) >= pe and k.iser[pe - 1] == eser:
-                k.trim(pe - 1)
-                base = k.base(k.pd)
-            if para and not k.pblank and k.pd > ppd:
-                para = False
-            if not inblk and k.iseq > s0 and not k.pblank:
-                mt = re.match(r'[-*+]|[0-9]+[.)]', t).group(0)
-                if para and k.pind >= pbase and k.pd == ppd and (not t[len(mt):].strip(' \t') or not re.match(r'(?:[-*+]|0*1[.)])$', mt)):
-                    while k.iser and k.iser[-1] > s0:
-                        k.trim(len(k.iser) - 1)
-                    base = k.base(k.pd)
-                elif k.qd == k.pd:
-                    para, opened = False, True
-                    t = k.fql.lstrip(' \t')
-                    eind, base = len(k.fql) - len(t), k.icol[-1]
-            if k.pblank:
-                para = in67 = False
-            else:
-                if para and k.pind < pbase and (html_block(t, True) or ATX.match(t) or HR.match(t) or CUT_INTERRUPTS.match(t)):
-                    para = False
-                code = not (inhtml or in67 or endh or para) and eind - base > 3
-                if code and not incom:
-                    out.append((n, cl))
-                    continue
-            if not (inblk or inhtml or in67 or endh) and eind - base <= 3:
-                end = html_block(t, para)
-                if end is BLANK:
-                    in67 = True
-                elif end and end.search(cl):
-                    endh = True
-                elif end:
-                    inhtml, hend = True, end
-                if in67 or inhtml:
-                    hpd, hisp = k.pd, len(k.icol) if k.icol and k.iq[-1] == k.pd else 0
-                    hser = k.iser[hisp - 1] if hisp else 0
-        while cl:
-            if incom:
-                m = re.search(r'--!?>', cl)
-                if not m:
-                    break
-                cl, incom, closed = cl[m.end():], False, True
-                continue
-            ci = cl.find('<!--')
-            if ci < 0:
-                co += cl
-                break
-            m = re.match(r'-?!?>', cl[ci + 4:])
-            if m:
-                co, cl, closed = co + cl[:ci], cl[ci + 4 + m.end():], True
-                continue
-            cp, cr = cl[:ci], cl[ci + 4:]
-            if '-->' not in cr:
-                if closed or cp.strip(' \t'):
-                    co += cl
-                    break
-                bound = k.icol[-1] if k.icol and k.iq[-1] == 0 else 0
-                cbound = bound
-                if len(cp.expandtabs(4)) - bound > 3:
-                    co += cl
-                    break
-            co, cl, incom = co + cp, cr, True
-        if (wasin and not past) or fr or code or endh or inhtml or in67:
-            para = False
-        elif not k.pblank:
-            if opened and not t.strip(' \t'):
-                para, eitem = False, len(k.icol)
-                eser = k.iser[-1]
-            elif eind - base <= 3 and (ATX.match(t) or HR.match(t) or (para and k.pind >= pbase and k.pd >= ppd and re.match(r'(?:=+|-+)[ \t]*$', t))
-                                       or ((not para or k.pind < pbase or k.pd < ppd) and CUT_BARE.match(t))):
-                para = False
-            else:
-                if not para:
-                    pbase, ppd = base, k.pd
-                para = True
-            if wpara and para and k.iseq == s0 and (k.pind < pbase or k.pd < ppd):
-                k.icol, k.iq, k.iser = held
-        if not fr:
-            out.append((n, co))
-    return out, within
 
 
 def read_lines(text):
@@ -1689,53 +1462,17 @@ def ac_part(text):
     return text[:m.start()] if m else text
 
 
-def hidden_ac(text):
-    """-> (the line of the fence, the id and line of the first AC it hides that is tagged (UI) or carries a [design: ...] marker, what is wrong
-    with the fence, the Next that makes the AC read), or None. The fence is one written to close a fence that an HTML block held or that ended with
-    its list item, one whose closing line is indented too far or missing, or, in a card with a fence never closed, the one the AC sits in: no reader
-    of the card's ACs sees that one, so it could not be judged. The text is ac_part's, so a fence that closes only below the table is never closed."""
-    above = " above the card's '## QA Verdict'" if VERDICT_H.search(text) else ''
-    text = ac_part(text)
-    m = re.search(r'^---\n(.*?)\n---', text, re.S | re.M)
-    at = m.end() if m else 0
-    body = re.sub(r'[^\n]+', '', text[:at]) + text[at:]   # the frontmatter's lines stay, empty, so a line keeps its number
-    lines, opened, fences, *_ = fence_scan(body)
-    read_, within = cut_comments(body)
-    # an AC a comment hides is none, whatever its fence, and one card_facts reads is judged
-    seen = {n for n, _ in lines} | within | {n for n, ln in read_ if CARD_AC.match(ln)}
-    for n, ln in enumerate(body.split('\n'), 1):
-        ln = HTML_COMMENT.sub('', ln)
-        am = CARD_AC.match(ln)
-        if n not in seen and am and ('(UI)' in ln or CITE.search(CODESPAN.sub('', ln))):
-            at, sp, deep, new = [f for f in fences if f[0] < n][-1]
-            if sp and any(CARD_AC.match(x) for x in body.split('\n')[sp.line:sp.to]):
-                sp = None   # an AC stands between the two, so the second was not written to close the first
-            shut = f"close the fence before line {n}"
-            split = sp and (at if sp.end else sp.line, am.group(1), n) + split_said(sp, body.split('\n'))
-            if sp and sp.to == at:
-                return split   # a later fence than that one is judged by its own lines first
-            if deep and deep[1] and n > deep[0]:
-                return at, am.group(1), n, f"the code fence opened on this line goes on past line {deep[0]}, which is indented too far to close it (more than three columns past the margin, or past the text of the list item the fence sits in)", f"indent line {deep[0]} as the fence's opening line is"
-            new = new or (deep and deep[0])
-            if n < (new or 0):
-                return at, am.group(1), n, f"the code fence opened on this line is still open at line {new}, which was written to open another", shut
-            if split:
-                return split
-            if opened:
-                return at, am.group(1), n, f"the code fence opened on this line is never closed{above}" if at == opened else f"the code fence opened on this line is open here, and the one opened on line {opened} is never closed{above}, so a closing line is missing", shut + ((above and ", or, if the fence quotes that heading, quote the heading without its leading '#'s") if at == opened else f", or, if that AC is an example's, close the one opened on line {opened}")
-    return None
-
-
 def card_facts(text):
-    """-> ([(AC id, [(UX id, state or None)])] for each AC line of a card that is tagged (UI) or carries a [design: ...] marker, outside code
-    fences and HTML comments (`cut_comments`) and above the verdict table (`ac_part`), [story ids] from the frontmatter `stories:` key). The one reading of a card's ACs for the link check and the cell check."""
+    """-> ([(AC id, [(UX id, state or None)])] for each AC line of a card that is tagged (UI) or carries a [design: ...] marker, above the
+    verdict table (`ac_part`), [story ids] from the frontmatter `stories:` key). The card is read as it stands, line by line, as the core reads it
+    (qa-gate.sh `_qav_ac_ids`): an AC line in a code fence or a comment is one too. The one reading of a card's ACs for the link check and the cell check."""
     m = re.search(r'^---\n(.*?)\n---', text, re.S | re.M)
     stories = []
     if m:
         sm = re.search(r'^stories:\s*\[([^\]]*)\]', m.group(1), re.M)
         stories = [x.strip() for x in sm.group(1).split(',') if x.strip()] if sm else []
     acs = []
-    for _, ln in cut_comments(ac_part(text))[0]:
+    for ln in ac_part(text).split('\n'):
         am = CARD_AC.match(ln)
         if not am:
             continue
@@ -2092,9 +1829,6 @@ def analyse(root, requirements='requirements', design=None, cards='progress', le
         where = str(card.relative_to(root))
         leave = where in leaving
         acs, cstories = card_facts(ctext)
-        hidden = hidden_ac(ctext) if leave else None
-        if hidden:
-            out.append(line('FENCE', f"{where}:{hidden[0]}: {hidden[3]}, and {hidden[1]} on line {hidden[2]}, tagged (UI) or citing a screen, is read as code. Next: {hidden[4]}"))
         if shelf_name != 'todo' or leave:
             ui_why, story_why = None, None
             if acs:

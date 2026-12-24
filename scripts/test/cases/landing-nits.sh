@@ -517,13 +517,12 @@ case_the_verdict_table_reader_skips_an_aligned_separator_and_a_header_in_any_cas
 #   (c) CONTROLS, still accepted: the same line indented by four spaces (code), after a blank line without an opening `|`, inside a
 #       comment line right below the table, and a line of prose with a `|` above the table;
 #   (d) a table written with no outer pipes at all is read row for row (its AC1 PASS accepts it);
-#   (f) tool output with pipes in a fence under a list item is no row; (g) an indented FAIL row stays a row where the fence is none on the page
-#       (in a comment, in an HTML block, ended by its list item, or misread from a number, an empty bullet, a tag or a less indented line
-#       right below a table on, in the section or (h) above it), is never closed, or holds a row in column 1, which the gate reads there.
+#   (e) a heading, a list item or a quote right below the table ends it, so a line with a pipe there is no row; an inline tag does not;
+#   (g) an indented FAIL row is a row wherever it stands in the section: in a closed fence, under a list item, in one never closed, below a comment.
 # =============================================================================
 case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
   cf_reset
-  local L="kit_qa_verdict_check refuses a FAIL row indented by one or three spaces, or written without its opening pipe, reads a table with no outer pipes, and does not read a line of code, prose or a comment as a row, nor one of tool output in a fence under a list item"
+  local L="kit_qa_verdict_check refuses a FAIL row indented by one or three spaces, or written without its opening pipe, reads a table with no outer pipes, reads a FAIL row a fence or a comment holds, and does not read a line indented by four or prose as a row"
   make_sandbox
   local id="$SB_PREFIX-786" f c="$SB_TMP/ri.md" n=0 out rc x tail='| test | ARCHIVE.md:1 "condensed index of completed issues" |'
   seed_issue dev_complete "$id" rows chore "Rows as a reader sees them" "feature/$id-work"
@@ -540,23 +539,19 @@ case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
   }
   cp "$f" "$c"; _ri_gate
   [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the seeded table does not pass, so no row measures its subject: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  for x in " | AC1 | FAIL_AC $tail" "   | AC1 | FAIL_AC $tail" "AC1 | FAIL_AC $tail" "  AC1 | FAIL_AC $tail"; do
+  for x in " | AC1 | FAIL_AC $tail" "   | AC1 | FAIL_AC $tail" "AC1 | FAIL_AC $tail" "  AC1 | FAIL_AC $tail" $'<!--\n'"| AC1 | FAIL_AC $tail"$'\n-->'; do
     _ri_below "$x"
     [ "$rc" -ne 0 ] || cf "(a/b) the table with the row [$(printf '%s' "$x" | cut -c1-24)] PASSED the gate"
     case "$out" in *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(a/b) the row [$(printf '%s' "$x" | cut -c1-24)] is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   done
-  for x in "    | AC1 | FAIL_AC $tail" $'\n'"AC1 | FAIL_AC $tail" "<!-- AC1 | FAIL_AC $tail -->"; do
+  for x in "    | AC1 | FAIL_AC $tail" $'\n'"AC1 | FAIL_AC $tail"; do
     _ri_below "$x"
     [ "$rc" -eq 0 ] || cf "(c) a line that is no table row [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done
   # (e) another block right below the table ends it, so its lines with a pipe are no rows; an inline tag opens no block
-  for x in $'<details><summary>How it was run</summary>\nrun.sh | tee out.txt\n</details>' $'---\nThe kinds are test | file:line.' $'***\nThe kinds are test | file:line.' $'```\nname | value\n--- | ---\nAC1 | FAIL_AC\n```'; do
+  for x in $'### Notes\nThe kinds are test | file:line.' '- The kinds are test | file:line.' '> The kinds are test | file:line.'; do
     _ri_below "$x"
     [ "$rc" -eq 0 ] || cf "(e) a line below the table's end [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as a row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  done
-  for x in $'\n' '' $'\n-   | a | b |\n    |---|---|\n' $'\n> | a | b |\n> |---|---|\n>\n> x\n\n'; do
-    _ri_below "$x"$'- Coverage as printed:\n\n  ```\n  | file | pct |\n  | s.js | 100 |\n  ```'
-    [ "$rc" -eq 0 ] || cf "(f) tool output in a fence under a list item [after $(printf '%s' "$x" | tr '\n' '~')] is read as rows: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done
   local th=$' | AC id | verdict | evidence kind | evidence pointer |\n |---|---|---|---|\n' fr=" | AC1 | FAIL_AC $tail"
   while IFS='@' read -r x out; do
@@ -564,27 +559,24 @@ case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
     _ri_below "$(printf '%b' "$out" | TH="$th" FR="$fr" perl -pe 's/TH/$ENV{TH}/; s/FR/$ENV{FR}/')"
     case "$rc:$out" in 0:*) cf "(g: $x) the table with an indented FAIL row PASSED the gate" ;; *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(g: $x) the row is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   done <<'RI_ROWS'
-a fence in a comment@\n<!-- c\n ```\n-->\n\nTHFR\n\n ```\n x\n ```
-a fence in an HTML block@\n<div>\n ```\n</div>\n\nTHFR\n\n ```\n x\n ```
-a fence its list item ended@\n- x\n  ```\n  y\nTHFR\n\n  ```\n  x\n  ```
+a closed fence under a list item@\n- Coverage as printed:\n\n  ```\n FR\n  ```
 a fence never closed@\n- x\n\n  ```\n FR
-a list item not at 1 right below the table@2. x\n    ```\n    y\n   ```\n\nTHFR\n\n```\nx\n```
-an empty bullet right below the table@-\n    ```\n    y\n  ```\n\nTHFR\n\n```\nx\n```
-a line indented less than the table in a list item right above it@\n1. | a | b |\n   |---|---|\n  x\n   ```\n\n ```\ny\n\nTHFR\n\n```
-a tag right below the table@<br>\n```\n\nTHFR\n```
+a comment above it@\n<!-- c\n ```\n-->\n\nTHFR
 a fence with a row in column 1@\n```\n| AC1 | PASS | test | x |\nFR\n```
 RI_ROWS
-  X=$'| a | b |\n|---|---|\n<br>\n```\n\n```\n' Y=$'\n```\n\n'"$th$fr"$'\n\n```\n' perl -0pe 's/^(?=## QA Verdict[ \t]*\n)/$ENV{X}/m; s/^(\| shadow-check [^\n]*\n)/$1$ENV{Y}/m' "$f" > "$c"
-  _ri_gate
-  case "$rc:$out" in 0:*) cf "(h) the table with an indented FAIL row PASSED the gate" ;; *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(h) the row is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   _ri_below "<b>AC1</b> | FAIL_AC $tail"
   case "$rc:$out" in 0:*) cf "(e) a row that opens with an inline tag is not read" ;; *"AC1"*) : ;; *) cf "(e) the row that opens with an inline tag is not the one refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   _ri_below $'The kinds are test | file:line.'
-  case "$rc:$out" in 0:*) cf "(e) a line with a pipe right below the table is not read as its row" ;; *"a line that is not a row goes after a blank line, and one that opens with a | goes, indented, in a closed fence below a blank line"*) : ;; *) cf "(e) the Next does not say where a line that is not a row goes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$rc:$out" in 0:*) cf "(e) a line with a pipe right below the table is not read as its row" ;; *"a line that is not a row goes after a blank line, and one that opens with a | is indented by four spaces below a blank line"*) : ;; *) cf "(e) the Next does not say where a line that is not a row goes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
   perl -0pe 's/^(## QA Verdict[ \t]*\n)/$1\nA kind is one of test | file:line.\n/m' "$f" > "$c"
   cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[0]}: (c) the prose line was not planted"
   _ri_gate
   [ "$rc" -eq 0 ] || cf "(c) a line of prose with a pipe above the table is read as a row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # (h) the verdict check alone, as read-verdict.sh runs it, refuses a heading a comment of the criteria section holds
+  perl -0pe 's/^(## Acceptance Criteria[^\n]*\n)/$1\n<!-- note\n## Old\n-->\n/m' "$f" > "$c"
+  cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[0]}: (h) the comment was not planted"
+  _ri_gate
+  case "$rc:$out" in 0:*) cf "(h) a '## ' line inside a comment of the criteria passed the verdict check" ;; *"with a '## ' heading inside it"*) : ;; *) cf "(h) the hidden heading is not what is refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   perl -ne 'if (/^## /) { $q = /^## QA Verdict\s*$/ } if ($q && /^\|/) { s/^\|\s*//; s/\s*\|\s*$/\n/ } print' "$f" > "$c"
   grep -E '^AC1 \| PASS ' "$c" >/dev/null || _fixture_die "${FUNCNAME[0]}: (d) the table did not lose its outer pipes"
   _ri_gate
