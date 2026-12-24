@@ -2832,8 +2832,7 @@ case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
   [ -f "$KU_T/.kit-upgrade/files/_claude/roles/orchestrator.md.kit-new" ] || cf "(e) orchestrator.md's new copy is not staged"
 
   # (spaced) a row whose spaces a table formatter set moves with the others: left behind, the item's "delete the ladder rows here"
-  # would drop it. Moved, each opens `| **`, the one spelling set-models.sh, check-board.sh [s] and the item's own Verify: line read:
-  # with every row written `|**`, a row moved as it stood is a row none of them finds.
+  # would drop it. Moved, each opens `| **`, the spelling the item's own Verify: line reads.
   _lm_pair
   sed -e 's/^| \*\*Dev\*\*/|  **Dev**  /' -e 's/^| \*\*QA\*\*/|**QA**/' -e 's/^| \*\*Orch/|	**Orch/' "$KU_T/.claude/roles/orchestrator.md" > "$SB_TMP/orch.spaced" && cp "$SB_TMP/orch.spaced" "$KU_T/.claude/roles/orchestrator.md"
   grep -q '^|  \*\*Dev\*\*' "$KU_T/.claude/roles/orchestrator.md" || _fixture_die "case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file: the Dev row was not re-spaced"
